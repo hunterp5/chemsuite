@@ -232,16 +232,31 @@ def sum_of_pairs(partner, weight, starts, rows, weights):  # pragma: no cover - 
 
 
 @numba.njit(cache=True, nogil=True)
-def _posterior(a, b, odds, delta, epsilon):  # noqa: C901 - forward, backward, posterior  # pragma: no cover
+def _posterior(a, b, odds, delta, epsilon, end_delta, end_epsilon):  # noqa: C901 - forward, backward, posterior  # pragma: no cover
     """The (n, m) probability that residue i of a and j of b are aligned under a three-state
     pair HMM (match, and a gap in either), by forward-backward with each row scaled.
 
     Match emits with the odds ``odds[a_i, b_j]`` (target over background frequencies), gaps
-    with 1; a gap opens with ``delta`` and goes on with ``epsilon``.
+    with 1. Inside, a gap opens with ``delta``, goes on with ``epsilon`` and closes with
+    ``1 - epsilon``; an overhang at either end (a gap in row 0 or n, or column 0 or m) uses
+    ``end_delta`` and ``end_epsilon`` instead, so a long terminal extension is not charged
+    as an internal gap.
     """
     n, m = len(a), len(b)
     stay = 1.0 - 2.0 * delta
-    leave = 1.0 - epsilon
+    # open, extend and close a gap in X (a against nothing) by column, in Y by row
+    open_x = np.full(m + 1, delta)
+    ext_x = np.full(m + 1, epsilon)
+    open_y = np.full(n + 1, delta)
+    ext_y = np.full(n + 1, epsilon)
+    for k in (0, m):
+        open_x[k] = end_delta
+        ext_x[k] = end_epsilon
+    for k in (0, n):
+        open_y[k] = end_delta
+        ext_y[k] = end_epsilon
+    close_x = 1.0 - ext_x
+    close_y = 1.0 - ext_y
     fm = np.zeros((n + 1, m + 1))
     fx = np.zeros((n + 1, m + 1))
     fy = np.zeros((n + 1, m + 1))
@@ -249,7 +264,7 @@ def _posterior(a, b, odds, delta, epsilon):  # noqa: C901 - forward, backward, p
     # row 0: the start acts as a match at (0, 0)
     fm[0, 0] = 1.0
     for j in range(1, m + 1):
-        fy[0, j] = delta * fm[0, j - 1] + epsilon * fy[0, j - 1]
+        fy[0, j] = open_y[0] * fm[0, j - 1] + ext_y[0] * fy[0, j - 1]
     total = 0.0
     for j in range(m + 1):
         total += fm[0, j] + fy[0, j]
@@ -259,13 +274,15 @@ def _posterior(a, b, odds, delta, epsilon):  # noqa: C901 - forward, backward, p
         fy[0, j] /= total
     for i in range(1, n + 1):
         ai = a[i - 1]
-        fx[i, 0] = delta * fm[i - 1, 0] + epsilon * fx[i - 1, 0]
+        fx[i, 0] = open_x[0] * fm[i - 1, 0] + ext_x[0] * fx[i - 1, 0]
         for j in range(1, m + 1):
             fm[i, j] = odds[ai, b[j - 1]] * (
-                stay * fm[i - 1, j - 1] + leave * (fx[i - 1, j - 1] + fy[i - 1, j - 1])
+                stay * fm[i - 1, j - 1]
+                + close_x[j - 1] * fx[i - 1, j - 1]
+                + close_y[i - 1] * fy[i - 1, j - 1]
             )
-            fx[i, j] = delta * fm[i - 1, j] + epsilon * fx[i - 1, j]
-            fy[i, j] = delta * fm[i, j - 1] + epsilon * fy[i, j - 1]
+            fx[i, j] = open_x[j] * fm[i - 1, j] + ext_x[j] * fx[i - 1, j]
+            fy[i, j] = open_y[i] * fm[i, j - 1] + ext_y[i] * fy[i, j - 1]
         total = 0.0
         for j in range(m + 1):
             total += fm[i, j] + fx[i, j] + fy[i, j]
@@ -292,9 +309,9 @@ def _posterior(a, b, odds, delta, epsilon):  # noqa: C901 - forward, backward, p
                 down = bx[i + 1, j] / scale[i + 1]
             if j < m:
                 right = by[i, j + 1]
-            bm[i, j] = stay * diag_m + delta * down + delta * right
-            bx[i, j] = leave * diag_m + epsilon * down
-            by[i, j] = leave * diag_m + epsilon * right
+            bm[i, j] = stay * diag_m + open_x[j] * down + open_y[i] * right
+            bx[i, j] = close_x[j] * diag_m + ext_x[j] * down
+            by[i, j] = close_y[i] * diag_m + ext_y[i] * right
     post = np.zeros((n, m))
     for i in range(1, n + 1):
         for j in range(1, m + 1):
@@ -303,7 +320,9 @@ def _posterior(a, b, odds, delta, epsilon):  # noqa: C901 - forward, backward, p
 
 
 @numba.njit(cache=True, nogil=True, parallel=True)
-def posteriors(codes, starts, odds, delta, epsilon, keep, floor):  # pragma: no cover - compiled
+def posteriors(
+    codes, starts, odds, delta, epsilon, end_delta, end_epsilon, keep, floor
+):  # pragma: no cover - compiled
     """Every pair's match posteriors, both directions, as ``(partner, weight)`` (count, total,
     keep): each residue's strongest partners in every other sequence above ``floor``; and the
     expected accuracy of each pair (the posterior mass over the shorter length), for the tree."""
@@ -321,7 +340,7 @@ def posteriors(codes, starts, odds, delta, epsilon, keep, floor):  # pragma: no 
         b = codes[starts[t] : starts[t + 1]]
         if len(a) == 0 or len(b) == 0:
             continue
-        post = _posterior(a, b, odds, delta, epsilon)
+        post = _posterior(a, b, odds, delta, epsilon, end_delta, end_epsilon)
         accuracy[s, t] = accuracy[t, s] = post.sum() / min(len(a), len(b))
         _keep_rows(post, partner[t], weight[t], starts[s], keep, floor)
         _keep_rows(post.T.copy(), partner[s], weight[s], starts[t], keep, floor)

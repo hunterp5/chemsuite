@@ -26,12 +26,15 @@ from chemsuite.macromolecule.align import library, matrices
 DELTA, EPSILON = 0.05, 0.6
 
 
-def _brute_force(a: np.ndarray, b: np.ndarray, odds: np.ndarray) -> np.ndarray:
-    """Match posteriors by summing the probability of every path through the pair HMM."""
+def _brute_force(a, b, odds, end_delta: float, end_epsilon: float) -> np.ndarray:
+    """Match posteriors by summing the weight of every path through the pair HMM, gaps in the
+    first or last row or column paying the end probabilities."""
     n, m = len(a), len(b)
-    stay, leave = 1 - 2 * DELTA, 1 - EPSILON
-    moves = {"M": {"M": stay, "X": DELTA, "Y": DELTA},
-             "X": {"M": leave, "X": EPSILON}, "Y": {"M": leave, "Y": EPSILON}}  # fmt: skip
+    stay = 1 - 2 * DELTA
+
+    def gap(along_edge: bool) -> tuple[float, float]:
+        return (end_delta, end_epsilon) if along_edge else (DELTA, EPSILON)
+
     post = np.zeros((n, m))
     total = 0.0
 
@@ -42,25 +45,38 @@ def _brute_force(a: np.ndarray, b: np.ndarray, odds: np.ndarray) -> np.ndarray:
             for x, y in matched:
                 post[x, y] += p
             return
-        for nxt, t in moves[state].items():
-            if nxt == "M" and i < n and j < m:
-                walk(i + 1, j + 1, "M", p * t * odds[a[i], b[j]], [*matched, (i, j)])
-            elif nxt == "X" and i < n:
-                walk(i + 1, j, "X", p * t, matched)
-            elif nxt == "Y" and j < m:
-                walk(i, j + 1, "Y", p * t, matched)
+        if i < n and j < m:  # to a match
+            if state == "M":
+                step = stay
+            elif state == "X":
+                step = 1 - gap(j in (0, m))[1]
+            else:
+                step = 1 - gap(i in (0, n))[1]
+            walk(i + 1, j + 1, "M", p * step * odds[a[i], b[j]], [*matched, (i, j)])
+        if i < n and state in "MX":  # a against nothing, in column j
+            opening, extending = gap(j in (0, m))
+            walk(i + 1, j, "X", p * (opening if state == "M" else extending), matched)
+        if j < m and state in "MY":  # b against nothing, in row i
+            opening, extending = gap(i in (0, n))
+            walk(i, j + 1, "Y", p * (opening if state == "M" else extending), matched)
 
     walk(0, 0, "M", 1.0, [])
     return post / total
 
 
 @pytest.mark.parametrize(("a", "b"), [("WAC", "WC"), ("MKT", "KTA"), ("HEAG", "PAW")])
-def test_posteriors_match_every_path_summed(a: str, b: str) -> None:
+@pytest.mark.parametrize(("end_delta", "end_epsilon"), [(DELTA, EPSILON), (0.3, 0.95)])
+def test_posteriors_match_every_path_summed(
+    a: str, b: str, end_delta: float, end_epsilon: float
+) -> None:
     table = matrices.matrix("BLOSUM62")
     _, odds = matrices.odds("BLOSUM62")
     codes_a, codes_b = table.encode(a), table.encode(b)
-    ours = library._posterior(codes_a, codes_b, np.ascontiguousarray(odds), DELTA, EPSILON)
-    assert ours == pytest.approx(_brute_force(codes_a, codes_b, odds), abs=1e-9)
+    ours = library._posterior(
+        codes_a, codes_b, np.ascontiguousarray(odds), DELTA, EPSILON, end_delta, end_epsilon
+    )
+    expected = _brute_force(codes_a, codes_b, odds, end_delta, end_epsilon)
+    assert ours == pytest.approx(expected, abs=1e-9)
 
 
 @pytest.mark.parametrize("name", ["BLOSUM45", "BLOSUM62", "BLOSUM80"])

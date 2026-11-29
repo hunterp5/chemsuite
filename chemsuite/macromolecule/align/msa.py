@@ -42,14 +42,16 @@ from . import profile as profiles
 #: what a multiple alignment uses by default, tuned on BAliBASE 3's training half (A0 review)
 MATRIX, GAP_OPEN, GAP_EXTEND = "BLOSUM62", 11.0, 1.0
 #: the library's weight against the substitution score (0: no consistency)
-LIBRARY = 4.0
+LIBRARY = 20.0
 #: the most sequences consistency is used for; above it, progressive alignment and refinement
 CONSISTENCY = 60
 #: where the library comes from: pair-HMM match posteriors, or identity-weighted alignments
 POSTERIOR, PAIRS = "posterior", "pairs"
 SOURCE = POSTERIOR
-#: the pair HMM's gap open and gap extend probabilities, and the consistency rounds
-DELTA, EPSILON, TRANSFORMS = 0.02, 0.8, 2
+#: the pair HMM's gap open and gap extend probabilities, inside and at the ends, and the
+#: consistency rounds
+DELTA, EPSILON, TRANSFORMS = 0.01, 0.9, 2
+END_DELTA, END_EPSILON = 0.05, 0.97
 #: posteriors below this are left out of the library
 FLOOR = 0.01
 
@@ -90,6 +92,8 @@ def align(
     source: str = SOURCE,
     delta: float = DELTA,
     epsilon: float = EPSILON,
+    end_delta: float = END_DELTA,
+    end_epsilon: float = END_EPSILON,
     transforms: int = TRANSFORMS,
     passes: int = refine.PASSES,
     cancel: CancelToken | None = None,
@@ -119,8 +123,9 @@ def align(
 
         _, odds = matrices.odds(matrix)
         check(cancel)
-        partner, pair_weight, _ = lib.posteriors(joined, starts, odds, delta, epsilon, lib.KEEP,
-                                                 FLOOR)  # fmt: skip
+        partner, pair_weight, _ = lib.posteriors(
+            joined, starts, odds, delta, epsilon, end_delta, end_epsilon, lib.KEEP, FLOOR
+        )
         for _ in range(transforms):
             check(cancel)
             partner, pair_weight = lib.transform(partner, pair_weight, starts, lib.KEEP, FLOOR)
