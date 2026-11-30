@@ -156,6 +156,7 @@ def test_benzamidine_in_trypsin_is_the_amidinium(model) -> None:
     assert _charge(s, r, "N1") + _charge(s, r, "N2") == 1
 
 
+@pytest.mark.slow
 def test_acetazolamide_binds_zinc_as_the_sulfonamide_anion(model) -> None:
     """Carbonic anhydrase II with acetazolamide (4G0C, neutron): N1 keeps one D, on the Zn."""
     done = _prepared("4g0c_pocket.cif.gz", 7.8, model)
@@ -173,6 +174,7 @@ def test_acetazolamide_binds_zinc_as_the_sulfonamide_anion(model) -> None:
         ("NCCCC[C@H](N)C(=O)O", 1),  # lysine
     ],
 )
+@pytest.mark.slow
 def test_the_model_gives_the_textbook_charge_at_ph_7(model, smiles, charge) -> None:
     mol = Chem.MolFromSmiles(smiles)
     forms = ligand_sites._model_forms(mol, set(), 7.0, mol, model)

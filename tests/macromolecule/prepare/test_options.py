@@ -60,6 +60,7 @@ def test_a_lone_missing_residue_can_be_left_out(egfr) -> None:
     assert "A/ILE 706" not in {s.residue_label(r) for r in range(s.n_residues)}
 
 
+@pytest.mark.slow
 def test_side_chains_can_be_left_as_the_file_has_them(crambin, egfr) -> None:
     cut = _without(crambin, "A/ARG 10", {"CD", "NE", "CZ", "NH1", "NH2"})
     done = pipeline.prepare(cut, _replace(side_chains=False))

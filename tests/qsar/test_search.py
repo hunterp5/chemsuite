@@ -72,6 +72,7 @@ def classes_pool(rows: int = 200, noise: int = 30, seed: int = 0):
 
 
 # -- the two that matter --------------------------------------------------------------------
+@pytest.mark.slow
 def test_it_recovers_a_model_that_is_really_there():
     x, y = a_pool()
     outcome = search.run(x, y, np.arange(len(y)), a_recipe())
@@ -106,6 +107,7 @@ def test_every_row_is_predicted_out_of_fold_exactly_once():
     assert np.isfinite(outcome.predicted).all()
 
 
+@pytest.mark.slow
 def test_the_headline_score_is_the_out_of_fold_score_not_the_fit():
     x, y = a_pool(rows=120, noise=10)
     outcome = search.run(x, y, np.arange(len(y)), a_recipe())
@@ -118,6 +120,7 @@ def test_the_headline_score_is_the_out_of_fold_score_not_the_fit():
     assert own_fit["rmse"] <= outcome.scores["rmse"] + 1e-9, "a fit flatters itself"
 
 
+@pytest.mark.slow
 def test_the_leaderboard_covers_the_candidates_and_is_sorted():
     """The one test on the whole Quick zoo, random forest and neural network included."""
     x, y = a_pool(rows=140, noise=10)
@@ -132,6 +135,7 @@ def test_the_leaderboard_covers_the_candidates_and_is_sorted():
     assert all(s.title for s in outcome.leaderboard)
 
 
+@pytest.mark.slow
 def test_the_kept_model_is_one_of_the_candidates_and_can_predict_again():
     x, y = a_pool(rows=120, noise=10)
     outcome = search.run(x, y, np.arange(len(y)), a_recipe())
@@ -141,6 +145,7 @@ def test_the_kept_model_is_one_of_the_candidates_and_can_predict_again():
     assert np.isfinite(again).all()
 
 
+@pytest.mark.slow
 def test_a_classification_comes_back_with_class_scores():
     x, y, classes = classes_pool()
     outcome = search.run(x, y, np.arange(len(y)), a_recipe(task="classification"), classes=classes)
@@ -150,6 +155,7 @@ def test_a_classification_comes_back_with_class_scores():
     assert set(outcome.predicted.tolist()) <= {0, 1}
 
 
+@pytest.mark.slow
 def test_the_same_seed_gives_the_same_model():
     x, y = a_pool(rows=120, noise=10)
     first = search.run(x, y, np.arange(len(y)), a_recipe(seed=5))
@@ -166,6 +172,7 @@ def test_a_hole_in_the_pool_is_filled_not_fatal():
     assert math.isfinite(outcome.scores["rmse"])
 
 
+@pytest.mark.slow
 def test_only_the_rows_given_are_used():
     x, y = a_pool(rows=160, noise=10)
     rows = np.arange(0, 120)
@@ -176,6 +183,7 @@ def test_only_the_rows_given_are_used():
 
 
 # -- the inner loop -------------------------------------------------------------------------
+@pytest.mark.slow
 def test_choosing_returns_one_best_trial_per_candidate_best_first():
     x, y = a_pool(rows=120, noise=10)
     recipe = a_recipe()
@@ -221,6 +229,7 @@ def test_progress_counts_up_and_cancel_stops_the_search():
         search.run(x, y, np.arange(len(y)), a_recipe(), progress=stop, cancel=token)
 
 
+@pytest.mark.slow
 def test_a_scaffold_like_split_is_honored():
     x, y = a_pool(rows=150, noise=10)
     groups = as_groups([f"series{i % 5}" for i in range(len(y))])

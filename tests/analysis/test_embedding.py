@@ -41,6 +41,7 @@ def _separated(coords: np.ndarray, labels: np.ndarray) -> bool:
     return bool((d.argmin(axis=1) == labels).all())
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("method", ["pca", "umap", "tsne", "pacmap"])
 def test_maps_separate_groups(method) -> None:
     columns, labels = _blobs()
@@ -52,6 +53,7 @@ def test_maps_separate_groups(method) -> None:
     assert _separated(coords[:-1], labels)
 
 
+@pytest.mark.slow
 def test_pca_explained_and_fingerprints() -> None:
     columns, _ = _blobs()
     result = embed(Features.from_columns(columns), "pca")
@@ -169,6 +171,7 @@ def test_three_dimensional_maps(method) -> None:
         assert len(result.explained) == 3 and "PC3" in result.notes[0]
 
 
+@pytest.mark.slow
 def test_pacmap_on_fingerprints_and_settings() -> None:
     smiles = ["CCO", "CCCO", "CCCCO", "c1ccccc1", "Cc1ccccc1", "CCc1ccccc1", "", "CCCCCO"] * 3
     features = Features.from_fingerprints(compute_fingerprints(smiles))

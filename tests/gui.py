@@ -135,7 +135,9 @@ def graphics_state():
 
 @pytest.fixture
 def window(qtbot):
-    """A main window on a small table (ID, pIC50), closed without a save prompt."""
+    """A main window on a small table (ID, pIC50), closed without a save prompt, with every
+    window the test opened from it (a new document, rows copied to one)."""
+    from chemsuite.app.document import main_window
     from chemsuite.app.document.main_window import MainWindow, Workspace
     from chemsuite.app.shell.jobs import JobRunner
     from chemsuite.app.table.cells import StructureImages
@@ -154,6 +156,10 @@ def window(qtbot):
     qtbot.waitUntil(lambda: not runner.jobs_of(w), timeout=10_000)
     w.workspace.mark_saved(w.workspace.table.history.checkpoint(), w.workspace.lists.revision)
     w.close()
+    # left open, a window stays in main_window._windows for the next test on this process
+    for other in [x for x in main_window._windows if x is not w]:
+        main_window._windows.remove(other)
+        destroy_now(other)
     runner.shutdown()
     destroy_now(w)
 

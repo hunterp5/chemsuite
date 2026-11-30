@@ -88,6 +88,7 @@ def test_the_same_compound_measured_again_replaces_its_old_value() -> None:
     assert np.allclose(merged.y, changed)
 
 
+@pytest.mark.slow
 def test_a_new_compound_joins_the_training_set() -> None:
     fitted, pool, y, keys = a_fit()
     extra_y = np.concatenate([y, y[:4]])
@@ -126,6 +127,7 @@ def test_an_unchanged_refit_reports_no_change() -> None:
 
 
 # -- refitting -------------------------------------------------------------------------------
+@pytest.mark.slow
 def test_a_refit_adds_exactly_one_line_of_history() -> None:
     fitted, pool, y, keys = a_fit()
     again = a_refit(fitted, pool, y, keys)
@@ -138,6 +140,7 @@ def test_a_refit_adds_exactly_one_line_of_history() -> None:
     assert len(third.model.lineage) == 3
 
 
+@pytest.mark.slow
 def test_a_refit_reports_its_own_score_not_the_old_one() -> None:
     fitted, pool, y, keys = a_fit()
     more_pool, more_y, _names, more_keys = a_dataset(ROWS + 40, seed=1)

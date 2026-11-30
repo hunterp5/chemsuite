@@ -193,6 +193,7 @@ def test_the_recipe_follows_the_fields(chem) -> None:
 
 
 # -- a real fit ------------------------------------------------------------------------------
+@pytest.mark.slow
 def test_a_fit_writes_its_columns_and_keeps_the_model(chem, qtbot) -> None:
     table = chem.workspace.table
     dialog = chem.open_tool("auto_qsar")
@@ -295,6 +296,7 @@ def test_the_column_names_put_the_target_first() -> None:
     ]
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("task", ["regression", "classification"])
 def test_every_name_gets_exactly_one_column_of_values(task: str) -> None:
     from chemsuite.tools.qsar.columns import names_for, values_for

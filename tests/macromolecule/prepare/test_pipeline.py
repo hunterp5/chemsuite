@@ -149,6 +149,7 @@ def test_gaps_and_cut_ends_take_neutral_caps(egfr) -> None:
     assert sum(f.kind == inspect.CAP for f in done.report) == len(caps)
 
 
+@pytest.mark.slow
 def test_a_chain_end_too_incomplete_to_cap_is_removed_and_the_one_before_capped(egfr) -> None:
     """4AGC's last residue is deposited as its N alone: no C to cap, so Minimize refused it
     ("The chain ends without an OXT or a cap"). It is removed and the residue before capped."""

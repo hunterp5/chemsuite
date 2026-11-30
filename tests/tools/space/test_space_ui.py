@@ -80,6 +80,7 @@ def test_pca_map_of_number_columns(chem, qtbot) -> None:
     assert dialog.plot.spec().x == "PCA 1" and dialog.plot.spec().color == "pIC50"
 
 
+@pytest.mark.slow
 def test_umap_map_of_fingerprints(chem, qtbot) -> None:
     table = chem.workspace.table
     dialog = chem.open_tool("space_map_umap")
@@ -199,6 +200,7 @@ def test_pacmap_map_in_3d(chem, qtbot) -> None:
     assert not dialog2._method_section.is_row_visible(dialog2.settings.components)  # PC1-3
 
 
+@pytest.mark.slow
 def test_maps_never_overwrite_and_combine_features(chem, qtbot) -> None:
     from chemsuite.tools.space.map_dialog import map_columns
 
@@ -272,6 +274,7 @@ def test_feature_options_follow_the_fingerprint(chem) -> None:
     assert more.is_row_visible(features.weight) and more.is_row_visible(features.scaling)
 
 
+@pytest.mark.slow
 def test_umap_fit_guide_and_counts(chem, qtbot) -> None:
     table = chem.workspace.table
     chem.workspace.lists.add("Reference", table.oids[:12].tolist())
@@ -295,6 +298,7 @@ def test_umap_fit_guide_and_counts(chem, qtbot) -> None:
     assert len(chem.tool_panels.docks) == 0
 
 
+@pytest.mark.slow
 def test_dialogs_remember_their_settings(chem, qtbot) -> None:
     dialog = chem.open_tool("space_map_tsne")
     dialog.settings.perplexity.setValue(12)
@@ -360,6 +364,7 @@ def test_som_panels_of_older_documents_are_square(chem) -> None:
     assert panel.state()["hexagonal"] is False and panel.state()["wrap"] is False
 
 
+@pytest.mark.slow
 def test_pca_writes_up_to_the_plotted_components_in_3d_with_size(chem, qtbot) -> None:
     table = chem.workspace.table
     dialog = chem.open_tool("space_map_pca")

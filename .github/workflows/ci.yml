@@ -56,8 +56,8 @@ jobs:
           pip install -e ".[dev]"
       - name: Tests
         # everything but benchmarks, slow tests included, one worker per core; one file stays on
-        # one worker so its module fixtures are built once. The 40 slowest show for `slow` marks
-        run: python -m pytest -n auto --dist loadfile --durations=40 --durations-min=3
+        # one worker so its module fixtures are built once. The 100 slowest show for `slow` marks
+        run: python -m pytest -n auto --dist loadfile --durations=100 --durations-min=3
       - name: 3D drawing (Linux, Mesa on a virtual display)
         if: runner.os == 'Linux'
         env:

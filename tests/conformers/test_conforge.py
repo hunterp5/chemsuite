@@ -72,6 +72,7 @@ def test_energies_sorted_and_settings_honoured() -> None:
     assert min(rms) >= 0.5 - 0.05  # prune_rms, measured CONFORGE's way within a tolerance
 
 
+@pytest.mark.slow
 @needs_cdpkit
 def test_macrocycle_gets_conformers() -> None:
     result = generate(Chem.MolFromSmiles(MACROCYCLE), _settings(count=10))

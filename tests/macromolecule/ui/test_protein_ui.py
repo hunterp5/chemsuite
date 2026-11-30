@@ -1025,6 +1025,7 @@ def test_the_tree_shows_what_is_selected(panel) -> None:
     assert chain_i.background(0).style() == Qt.BrushStyle.NoBrush and not top.font(0).bold()
 
 
+@pytest.mark.slow
 def test_the_viewers_own_keys_while_focus_is_inside(panel, qtbot) -> None:
     from PySide6.QtCore import Qt
     from PySide6.QtGui import QGuiApplication

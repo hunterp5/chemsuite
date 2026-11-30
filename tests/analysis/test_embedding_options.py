@@ -62,6 +62,7 @@ def test_column_scalings() -> None:
         standardize([column], "log")
 
 
+@pytest.mark.slow
 def test_fingerprint_weight_shares_the_variance() -> None:
     fps = fp.compute_fingerprints(SMILES)
     logp = np.linspace(0, 5, len(SMILES))
@@ -120,6 +121,7 @@ def test_count_fingerprints_map_by_counts() -> None:
 
 
 # -- fitting on some rows ----------------------------------------------------------------------
+@pytest.mark.slow
 def test_pca_fitted_on_some_rows_projects_the_rest() -> None:
     from sklearn.decomposition import PCA
 
@@ -152,6 +154,7 @@ def test_pca_writes_more_components_and_loadings() -> None:
     assert embed(fps, "pca").loadings is None  # bit loadings mean nothing
 
 
+@pytest.mark.slow
 def test_umap_fitted_on_some_rows_and_guided() -> None:
     columns, labels = _blobs()
     features = Features.from_columns(columns)

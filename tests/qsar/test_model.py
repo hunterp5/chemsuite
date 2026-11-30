@@ -141,6 +141,7 @@ def test_the_model_knows_what_it_was_trained_on():
     assert model.kept_names()[0].startswith("c:col")
 
 
+@pytest.mark.slow
 def test_the_scores_are_the_out_of_fold_ones():
     fitted, _pool = a_fit()
     assert fitted.model.scores == fitted.outcome.scores
@@ -177,6 +178,7 @@ def test_a_not_a_number_score_survives_the_manifest(tmp_path):
 
 
 # -- classification -------------------------------------------------------------------------
+@pytest.mark.slow
 def test_a_classification_model_round_trips_with_its_class_sets(tmp_path):
     fitted, pool = a_fit("classification")
     back = load(fitted.model.save(tmp_path / "m.csqm"))
@@ -190,6 +192,7 @@ def test_a_classification_model_round_trips_with_its_class_sets(tmp_path):
     assert any(name in ("low", "high") for name in names)
 
 
+@pytest.mark.slow
 def test_a_prediction_set_can_be_empty_or_both():
     fitted, pool = a_fit("classification")
     said = fitted.model.predict(pool)
@@ -197,6 +200,7 @@ def test_a_prediction_set_can_be_empty_or_both():
     assert sizes.min() >= 0 and sizes.max() <= 2
 
 
+@pytest.mark.slow
 def test_asking_a_regression_for_class_names_is_refused():
     fitted, pool = a_fit()
     with pytest.raises(ValueError, match="no class sets"):
@@ -260,6 +264,7 @@ def test_a_model_is_named_for_what_it_predicts():
     assert named.title == "Solubility, March"
 
 
+@pytest.mark.slow
 def test_a_model_can_be_kept_as_a_document_asset(tmp_path):
     """The document stores a model as an asset, so it must satisfy core.assets.Packable:
     able to turn itself back into bytes, and able to say how much it is holding."""

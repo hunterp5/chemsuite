@@ -111,6 +111,7 @@ def test_summaries_leave_cores_without_values_blank() -> None:
         summarise(con, values, "mode")
 
 
+@pytest.mark.slow
 def test_cores_are_placed_on_a_map() -> None:
     few = constellation([("CCCCO",), ("CCCCO",)])
     assert place(few).shape == (1, 2)
