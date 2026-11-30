@@ -36,7 +36,7 @@ from pathlib import Path
 
 import numpy as np
 import shiboken6
-from PySide6.QtCore import QEvent, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QImage, QPainter
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -90,6 +90,8 @@ COLOURS = {ELEMENT: "Element", BY_ROW: "Carbons by Conformer or Row"}
 
 
 class StructureViewer(ToolPanel):
+    row_shown = Signal(object)  #: the row shown changed (its oid, or None)
+
     def __init__(
         self,
         table: Table,
@@ -515,8 +517,8 @@ class StructureViewer(ToolPanel):
         self._index = index
         oid = int(self._oids[index]) if index >= 0 else None
         if oid != self.oid:
-            self.oid = oid
-            self.conformer = 0
+            self.oid, self.conformer = oid, 0
+            self.row_shown.emit(oid)
 
     def go(self, index: int) -> None:
         """Show the *index*-th browsed row (clamped) and make it the table's current row."""

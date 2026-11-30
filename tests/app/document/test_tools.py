@@ -192,6 +192,15 @@ def test_descriptor_dialog_end_to_end(chem, qtbot) -> None:
     assert table.cell("MW (2)", int(table.oids[1])) == ""
 
 
+def test_descriptor_dialog_starts_with_nothing_ticked(chem, monkeypatch) -> None:
+    from chemsuite.tools.descriptors import dialog as descriptors
+
+    monkeypatch.setattr(descriptors, "_last_keys", descriptors.DEFAULT_KEYS)  # a new session
+    dialog = chem.open_tool("descriptors")
+    assert dialog.chosen_keys() == [] and not dialog.primary.isEnabled()
+    dialog.reject()
+
+
 def test_descriptor_dialog_never_replaces_a_column(chem, qtbot) -> None:
     table = chem.workspace.table
     table.add_column("TPSA", ["x"] * 3)

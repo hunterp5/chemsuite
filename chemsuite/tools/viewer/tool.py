@@ -62,18 +62,31 @@ def open_viewer(
     def run(label, work, on_done):  # 3D made for the view: never holds up closing
         return ctx.run(label, work, on_done, lane=QUICK, background=True)
 
+    def watch_current(callback):
+        """The table's current row, followed; stopping it (the panel closing) also clears
+        the row's mark in the table."""
+        stop = ctx.watch_current(callback)
+
+        def stop_marking() -> None:
+            stop()
+            ctx.mark_row(None)
+
+        return stop_marking
+
     panel = StructureViewer(
         ctx.table,
         ctx.selection,
         current=ctx.current_oid,
         run=run,
-        move_to=ctx.set_current_oid,
-        watch_current=ctx.watch_current,
+        move_to=ctx.browse_to,
+        watch_current=watch_current,
         mode=mode or "2d",
         reference_of=reference_finder(ctx),
     )
+    panel.row_shown.connect(ctx.mark_row)  # the row shown is marked in the table at once
     if state is not None:
         panel.set_state(state)
+    ctx.mark_row(panel.oid)
     ctx.add_panel(panel, panel.title())
     panel.setFocus()
     return panel

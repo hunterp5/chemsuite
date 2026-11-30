@@ -23,8 +23,10 @@ is a column's chosen layout core. What a drawing *marks* is in :mod:`.highlights
 
 from __future__ import annotations
 
+import time
 from collections import OrderedDict
 from dataclasses import dataclass
+from functools import partial
 
 import numpy as np
 from PySide6.QtCore import QEvent, QModelIndex, QRect, QSize, Qt
@@ -35,6 +37,7 @@ from PySide6.QtWidgets import (
     QStyle,
     QStyledItemDelegate,
     QStyleOptionViewItem,
+    QTableView,
     QToolTip,
     QWidget,
 )
@@ -43,12 +46,15 @@ from rdkit import Chem
 from chemsuite.core.depict import aligned_mol, render_png, render_reaction_png
 from chemsuite.core.table.columns import REACTION, STRUCTURE, ParsedColumn
 
+from .drawing_queue import DrawingQueue
 from .highlights import AtomHighlight, AtomSource, Highlight, marked, resolve
 from .structure_preview import preview_html
 from .table_model import KIND_ROLE, STATUS_ROLE, STRUCTURE_ROLE
 
 #: Column kinds whose cells are drawn as pictures.
 DRAWN = (STRUCTURE, REACTION)
+#: the narrowest characters of common fonts, which bound how much text a cell can show
+NARROW_GLYPHS = " .,'|!:;il"
 
 
 @dataclass(frozen=True)
@@ -60,12 +66,52 @@ class Alignment:
 
 
 class StructureImages:
-    """Rendered structure pictures, keyed by molecule, size and highlight, within a byte budget."""
+    """Rendered structure pictures, keyed by molecule, size and highlight, within a byte budget.
+
+    Also remembers, for each drawing whatever its size, the key of the last one made, so a
+    cell whose size changed can show its old drawing scaled until the new one is made
+    (:meth:`stand_in`), and which drawings RDKit could not make, so they are not tried again.
+    """
 
     def __init__(self, max_bytes: int = 192 * 1024**2) -> None:
         self._cache: OrderedDict[tuple, QImage] = OrderedDict()
         self._bytes = 0
         self.max_bytes = max_bytes
+        #: the key without its size -> the key of the last drawing made at any size
+        self._latest: dict[tuple, tuple] = {}
+        self._failed: set[tuple] = set()
+
+    @staticmethod
+    def key(
+        column: ParsedColumn,
+        slot: int,
+        size: QSize,
+        dpr: float,
+        dark: bool,
+        highlight: Highlight | AtomHighlight | None = None,
+        alignment: Alignment | None = None,
+    ) -> tuple | None:
+        """What a drawing is cached under; None for a cell with no structure."""
+        if column.obj(slot) is None:  # parses a pending cell on first use
+            return None
+        return (
+            column.blobs(np.array([slot]))[0],
+            round(dpr, 2),
+            dark,
+            highlight.key if highlight else None,
+            alignment.text if alignment and column.kind != REACTION else None,
+            size.width(),
+            size.height(),
+        )
+
+    def has(self, key: tuple) -> bool:
+        """Whether the drawing under *key* is made (or could not be)."""
+        return key in self._cache or key in self._failed
+
+    def stand_in(self, key: tuple) -> QImage | None:
+        """The same cell's drawing at another size, to scale while the right one is made."""
+        latest = self._latest.get(key[:-2])
+        return self._cache.get(latest) if latest is not None else None
 
     def image(
         self,
@@ -77,27 +123,19 @@ class StructureImages:
         highlight: Highlight | AtomHighlight | None = None,
         alignment: Alignment | None = None,
     ):
-        mol = column.obj(slot)  # parses a pending cell on first use
-        if mol is None:
+        key = self.key(column, slot, size, dpr, dark, highlight, alignment)
+        if key is None or key in self._failed:
             return None
-        blob = column.blobs(np.array([slot]))[0]
-        key = (
-            blob,
-            size.width(),
-            size.height(),
-            round(dpr, 2),
-            dark,
-            highlight.key if highlight else None,
-            alignment.text if alignment and column.kind != REACTION else None,
-        )
         image = self._cache.get(key)
         if image is not None:
             self._cache.move_to_end(key)
             return image
+        mol = column.obj(slot)
         width, height = int(size.width() * dpr), int(size.height() * dpr)
         if column.kind == REACTION:
             png = render_reaction_png(mol, width, height, scale=dpr, dark=dark)
             if png is None:
+                self._failed.add(key)
                 return None
         else:
             atoms: list[int] = []
@@ -120,6 +158,7 @@ class StructureImages:
         image = QImage.fromData(png, "PNG")
         image.setDevicePixelRatio(dpr)
         self._cache[key] = image
+        self._latest[key[:-2]] = key
         self._bytes += image.sizeInBytes()
         while self._bytes > self.max_bytes and self._cache:
             _, old = self._cache.popitem(last=False)
@@ -128,7 +167,38 @@ class StructureImages:
 
     def clear(self) -> None:
         self._cache.clear()
+        self._latest.clear()
+        self._failed.clear()
         self._bytes = 0
+
+
+def visible_text(text: str, option: QStyleOptionViewItem) -> str:
+    """*text* cut to what its cell can show, each line to as many characters as the narrowest
+    glyph fits across the cell (so a cut line still overflows and Qt still elides it with
+    "…"), and no more lines than fit down it. Qt lays out a cell's whole text on every paint,
+    so a 1,600-character sequence cost ten times what the cell shows."""
+    metrics = option.fontMetrics
+    narrowest = max(1, min(metrics.horizontalAdvance(c) for c in NARROW_GLYPHS))
+    per_line = option.rect.width() // narrowest + 2
+    if len(text) <= per_line:
+        return text
+    lines = option.rect.height() // max(1, metrics.lineSpacing()) + 1
+    return "\n".join(line[:per_line] for line in text.split("\n", lines)[:lines])
+
+
+def _paint_scaled(painter: QPainter, rect: QRect, image: QImage) -> None:
+    """*image* (another size's drawing) fitted into *rect*, centered, its shape kept."""
+    size = (
+        image.deviceIndependentSize()
+        .toSize()
+        .scaled(rect.size(), Qt.AspectRatioMode.KeepAspectRatio)
+    )
+    target = QRect(rect.topLeft(), size)
+    target.moveCenter(rect.center())
+    painter.save()
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+    painter.drawImage(target, image)
+    painter.restore()
 
 
 class CellDelegate(QStyledItemDelegate):
@@ -137,14 +207,26 @@ class CellDelegate(QStyledItemDelegate):
     def __init__(self, images: StructureImages, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._images = images
+        self._painting = False
+        #: drawings left over by a paint, made between frames
+        self.drawings = DrawingQueue(self.draw_ahead, self)
         #: column name -> what to highlight in that column's drawings
         self.highlights: dict[str, Highlight | AtomSource] = {}
         #: column name -> the core its drawings are aligned to
         self.alignments: dict[str, Alignment] = {}
 
+    def initStyleOption(self, option: QStyleOptionViewItem, index: QModelIndex) -> None:
+        super().initStyleOption(option, index)
+        if self._painting:  # not for sizeHint: fitting a column measures the whole text
+            option.text = visible_text(option.text, option)
+
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: QModelIndex) -> None:
         if index.data(KIND_ROLE) not in DRAWN:
-            super().paint(painter, option, index)
+            self._painting = True
+            try:
+                super().paint(painter, option, index)
+            finally:
+                self._painting = False
             return
         opt = QStyleOptionViewItem(option)
         self.initStyleOption(opt, index)
@@ -161,13 +243,71 @@ class CellDelegate(QStyledItemDelegate):
         if status != "invalid":
             dark = option.palette.color(QPalette.ColorRole.Base).lightness() < 128
             dpr = painter.device().devicePixelRatioF() if painter.device() else 1.0
-            highlight = self.highlight_for(index, slot)
-            alignment = self.alignment_for(index)
-            image = self._images.image(column, slot, rect.size(), dpr, dark, highlight, alignment)
+            args = self._drawing_args(index, column, slot, rect.size(), dpr, dark)
+            key = self._images.key(*args)
+            view = widget if isinstance(widget, QTableView) else None
+            waits = key is not None and view is not None and not self._images.has(key)
+            if waits and not self.drawings.may_draw():
+                self.drawings.wait(key, view, index, partial(self._images.image, *args))
+                stand_in = self._images.stand_in(key)
+                if stand_in is not None:
+                    _paint_scaled(painter, rect, stand_in)
+                return
+            start = time.perf_counter()
+            image = self._images.image(*args)
+            self.drawings.drew(time.perf_counter() - start)
+            if view is not None:
+                self.drawings.painted(view)
             if image is not None:
                 painter.drawImage(rect.topLeft(), image)
                 return
         self._paint_invalid(painter, rect, column.display(slot))
+
+    def _drawing_args(self, index: QModelIndex, column, slot: int, size: QSize, dpr, dark):
+        """What :meth:`StructureImages.image` takes for *index*'s cell."""
+        return (
+            column, slot, size, dpr, dark, self.highlight_for(index, slot),
+            self.alignment_for(index),
+        )  # fmt: skip
+
+    def draw_ahead(self, view: QTableView, deadline: float) -> int:
+        """Draw the structures of the page above and the page below *view*'s visible rows,
+        until *deadline* (a ``time.perf_counter`` time); returns how many it drew."""
+        model, viewport = view.model(), view.viewport()
+        first = view.rowAt(0)
+        if first < 0:
+            return 0
+        last = view.rowAt(viewport.height() - 1)
+        last = model.rowCount() - 1 if last < 0 else last
+        page = last - first + 1
+        rows = [*range(last + 1, min(last + 1 + page, model.rowCount())),
+                *range(first - 1, max(first - 1 - page, -1), -1)]  # fmt: skip
+        left, right = view.columnAt(0), view.columnAt(viewport.width() - 1)
+        right = model.columnCount() - 1 if right < 0 else right
+        columns = [
+            c for c in range(max(left, 0), right + 1)
+            if not view.isColumnHidden(c) and model.index(0, c).data(KIND_ROLE) in DRAWN
+        ]  # fmt: skip
+        dpr = viewport.devicePixelRatioF()
+        dark = viewport.palette().color(QPalette.ColorRole.Base).lightness() < 128
+        drawn = 0
+        for row in rows:
+            for c in columns:
+                if time.perf_counter() >= deadline:
+                    return drawn + 1  # more to do
+                index = model.index(row, c)
+                if index.data(STATUS_ROLE) != "ok":
+                    continue
+                column, slot = index.data(STRUCTURE_ROLE)
+                size = view.visualRect(index).adjusted(3, 3, -3, -3).size()  # as painted
+                if size.width() < 8 or size.height() < 8:
+                    continue
+                args = self._drawing_args(index, column, slot, size, dpr, dark)
+                key = self._images.key(*args)
+                if key is not None and not self._images.has(key):
+                    self._images.image(*args)
+                    drawn += 1
+        return drawn
 
     def highlight_for(self, index: QModelIndex, slot: int) -> Highlight | AtomHighlight | None:
         """What to mark in the drawing of *index*'s cell, resolved for its row."""

@@ -13,16 +13,19 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""File ▸ Append… and File ▸ Merge…, another file's rows brought into the open document as
-one undoable step (:mod:`chemsuite.core.table.combine`), and File ▸ Export (with a dialog
+"""File ▸ New from Shown Rows and New from Selected Rows (a copy in a new document),
+File ▸ Append… and File ▸ Merge…, another file's rows brought into the open document as one
+undoable step (:mod:`chemsuite.core.table.combine`), and File ▸ Export (with a dialog
 for the delimiter and header of text and SMILES files)."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+import numpy as np
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QMessageBox
 
 from chemsuite.core.document import SUFFIX as DOCUMENT_SUFFIX
@@ -47,6 +50,31 @@ KEY_WORDS = ("id", "name", "compound", "cmpd", "number", "code")
 TEXT_SUFFIXES = (".txt", ".smi")
 #: columns a SMILES file takes its names from when the table has one
 NAME_COLUMNS = ("Name", "Title", "ID")
+
+
+def add_new_actions(window: MainWindow, menu, action: Callable) -> None:
+    """New from Shown Rows and New from Selected Rows in the File menu."""
+    for rows in ("shown", "selected"):
+        title = f"New from {rows.title()} Rows"
+        slot = partial(rows_to_new_document, window, rows)
+        menu.addAction(action(f"data.copy_{rows}_rows", title, slot))
+
+
+def rows_to_new_document(window: MainWindow, rows: str) -> MainWindow | None:
+    """A new, unsaved window holding a copy of the ``"shown"`` rows (in view order) or the
+    ``"selected"`` ones (in sort order, hidden ones included), with the proteins they name."""
+    table = window.workspace.table
+    if rows == "shown":
+        slots = table.view()
+    else:
+        order = table.ordered_oids()
+        picked = order[np.isin(order, window.workspace.selection.as_array())]
+        slots = table.slots_of(picked)
+    if not len(slots):
+        window.show_message(f"No rows are {rows}")
+        return None
+    message = f"{len(slots):,} of {len(table):,} rows from {window.document_name}"
+    return window.open_table(table.rows_copy(slots), message)
 
 
 def add_actions(window: MainWindow, menu, action: Callable) -> None:

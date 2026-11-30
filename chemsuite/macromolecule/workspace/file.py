@@ -133,7 +133,8 @@ def remap_assets(assets: Iterable[Asset], ids: Mapping[str, str]) -> list[Asset]
 def remap(state: Mapping[str, Any], ids: Mapping[str, str]) -> dict[str, Any]:
     """A saved workspace *state* with every structure id renamed by *ids*: displays, named
     selections, focus, labels, measurements; reports, poses, reviews and preparation records
-    (their keys, the structure each names, and the one a minimised structure came from)."""
+    (their keys, the structure each names, and the one a minimised structure came from); and
+    the proteins of the alignments' rows."""
     if not ids:
         return dict(state)
     out = dict(state)
@@ -144,7 +145,18 @@ def remap(state: Mapping[str, Any], ids: Mapping[str, str]) -> dict[str, Any]:
             out[key] = _keyed(out[key], ids, lambda v: _record(v, ids))
     if "poses" in out:
         out["poses"] = _keyed(out["poses"], ids, lambda runs: _runs(runs, ids))
+    if isinstance(out.get("alignments"), list):
+        out["alignments"] = [_alignment(a, ids) for a in out["alignments"]]
     return out
+
+
+def _alignment(saved: Any, ids: Mapping[str, str]) -> Any:
+    """A saved alignment with each row's protein renamed."""
+    if not isinstance(saved, dict) or not isinstance(saved.get("rows"), list):
+        return saved
+    rows = [{**row, "protein": _to(row.get("protein"), ids)} if isinstance(row, dict) else row
+            for row in saved["rows"]]  # fmt: skip
+    return {**saved, "rows": rows}
 
 
 def _to(name: Any, ids: Mapping[str, str]) -> Any:

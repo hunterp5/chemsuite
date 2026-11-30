@@ -181,6 +181,26 @@ class ToolContext:
         view.scrollTo(target, QAbstractItemView.ScrollHint.EnsureVisible)
         return True
 
+    def browse_to(self, oid: int) -> bool:
+        """For the Browser: make *oid* the current row, scrolled to the top of the table (not
+        sideways) and marked (:meth:`mark_row`); the selection is left alone. False when the
+        row is hidden by a filter or gone (it is still marked, for when it shows again)."""
+        self.mark_row(oid)
+        view, model = self._window.view, self._window.workspace.model
+        sideways = view.horizontalScrollBar().value()
+        if not self.set_current_oid(oid):
+            return False
+        row = int(model.rows_of_oids([oid])[0])
+        view.scrollTo(model.index(row, 0), QAbstractItemView.ScrollHint.PositionAtTop)
+        view.horizontalScrollBar().setValue(sideways)
+        return True
+
+    def mark_row(self, oid: int | None) -> None:
+        """Outline and tint *oid*'s row in the table without selecting it (None clears it)."""
+        from chemsuite.app.table.row_mark import set_row_mark
+
+        set_row_mark(self._window.view, oid)
+
     def watch_current(self, callback: Callable[[int | None], None]) -> Callable[[], None]:
         """Call *callback* with the new current row whenever the table's current row changes;
         returns the function that stops it."""

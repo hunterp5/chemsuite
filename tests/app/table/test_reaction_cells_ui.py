@@ -109,6 +109,7 @@ def test_f2_opens_the_sketcher_but_typing_edits_in_place(reactions, qtbot) -> No
 def test_a_reaction_cell_does_not_take_a_lone_structure(reactions) -> None:
     window = reactions
     dialog = window.draw_reaction(window.workspace.model.oid_at(0), "Rxn")
+    assert not dialog.isModal()  # the window stays usable while it is open
     dialog.canvas.set_sketch(convert.from_text("CCO"), "Paste")
     dialog.accept()
     assert dialog.isVisible() and "arrow" in dialog.info.text()

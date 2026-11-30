@@ -26,6 +26,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QDockWidget
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
@@ -477,6 +478,34 @@ def test_browses_selected_rows_in_display_order(window, browser, qtbot) -> None:
     assert len(window.workspace.selection) == 3
 
 
+def test_the_row_shown_is_marked_in_the_table_not_selected(window, browser) -> None:
+    model = window.workspace.model
+    assert model.marked_oid == browser.oid
+    browser.go(2)
+    assert model.marked_oid == browser.oid and not len(window.workspace.selection)
+    window.view.setCurrentIndex(model.index(1, 0))  # followed from the table
+    assert model.marked_oid == browser.oid == model.oid_at(1)
+    dock = browser.parentWidget()
+    while not isinstance(dock, QDockWidget):
+        dock = dock.parentWidget()
+    dock.close()  # closing the pane clears the mark
+    assert model.marked_oid is None
+
+
+def test_the_row_browsed_to_goes_to_the_top_of_the_table(window, browser, qtbot) -> None:
+    table, view = window.workspace.table, window.view
+    table.add_rows({"ID": [f"R{i}" for i in range(200)]}, undoable=False)
+    qtbot.waitUntil(lambda: len(browser.browsed) == 204)
+    for column in range(view.model().columnCount()):
+        view.setColumnWidth(column, 800)  # wide enough to scroll sideways
+    qtbot.waitUntil(lambda: view.horizontalScrollBar().maximum() > 300)
+    view.horizontalScrollBar().setValue(300)
+    assert view.horizontalScrollBar().value() == 300
+    browser.go(100)
+    assert view.rowAt(0) == window.workspace.model.rows_of_oids([browser.oid])[0] == 100
+    assert view.horizontalScrollBar().value() == 300  # not sideways
+
+
 def test_keys_and_messages(window, browser, qtbot) -> None:
     qtbot.keyClick(browser, Qt.Key.Key_End)
     assert shown_id(browser) == "D"
@@ -506,6 +535,7 @@ def test_deselecting_while_browsing_selected_stays_in_place(window, browser, qtb
     qtbot.waitUntil(lambda: len(browser.browsed) == 2)
     assert shown_id(browser) == "C"
     assert browser.count_label.text() == "of 2"
+    assert window.workspace.model.marked_oid == browser.oid  # the mark moved on with it
 
 
 def test_empty_scope(window, browser, qtbot) -> None:

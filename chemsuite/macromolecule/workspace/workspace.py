@@ -25,11 +25,12 @@ There is one per document, whether or not the viewer's window is open:
   knows it needs saving.
 
 The saved form (:meth:`capture`) is versioned: ``{"version": 1, "session": …, "view": …,
-"reports": …, "poses": …, "reviews": …, "prepared": …}``, ``view`` holding the background,
-depth cue and camera, ``reports`` each protein's last preparation report (:mod:`.reports`),
-``poses`` each protein's docking runs (:mod:`.poses`), ``reviews`` each preparation still
-being reviewed (:mod:`.reviews`) and ``prepared`` what each preparation left besides the
-structure (:mod:`.prepared`; the last four were added later, so each is optional and an older
+"reports": …, "poses": …, "reviews": …, "prepared": …, "alignments": …}``, ``view`` holding
+the background, depth cue and camera, ``reports`` each protein's last preparation report
+(:mod:`.reports`), ``poses`` each protein's docking runs (:mod:`.poses`), ``reviews`` each
+preparation still being reviewed (:mod:`.reviews`), ``prepared`` what each preparation left
+besides the structure (:mod:`.prepared`) and ``alignments`` the alignments made
+(:mod:`.alignments`; the last five were added later, so each is optional and an older
 chemsuite simply ignores it). A state from a newer chemsuite is kept as it was and saved back
 unchanged rather than half read.
 """
@@ -43,6 +44,8 @@ from typing import Any
 
 from chemsuite.core.assets import AssetHost
 
+from .alignments import Alignments
+from .events import Event
 from .poses import DockedPoses, runs_from_json
 from .prepared import PreparedRecord
 from .reports import PrepareReport
@@ -83,6 +86,11 @@ class MacromoleculeWorkspace:
         self.reviews: dict[str, Review] = {}
         #: what each protein's preparation (and minimisation) left beside it, by protein id
         self.records: dict[str, PreparedRecord] = {}
+        #: the alignments made, in order
+        self.alignments = Alignments()
+        self.alignments.changed.connect(self._count)
+        #: emitted with a protein id when its docking runs change (kept, removed or moved)
+        self.runsChanged = Event()
         #: while the viewer is open: its view settings now
         self.view_source: Callable[[], dict] | None = None
         self._newer: Any = None  # a state from a newer chemsuite, kept as it was
@@ -121,6 +129,11 @@ class MacromoleculeWorkspace:
             made = PreparedRecord.from_json(record)
             if made is not None and isinstance(protein, str):
                 self.records[protein] = made
+        self.alignments.load(saved.get("alignments"))
+        self._changes = 0
+
+    def _count(self) -> None:
+        self._changes += 1
 
     # -- the session --------------------------------------------------------------------------
     @property
@@ -209,6 +222,7 @@ class MacromoleculeWorkspace:
         run = replace(run, number=max((kept.number for kept in runs), default=0) + 1)
         runs.append(run)
         self._changes += 1
+        self.runsChanged.emit(run.protein)
         return run
 
     def drop_docked(self, protein: str, number: int | None = None) -> bool:
@@ -222,7 +236,17 @@ class MacromoleculeWorkspace:
         else:
             del self.poses[protein]
         self._changes += 1
+        self.runsChanged.emit(protein)
         return True
+
+    def put_runs(self, protein: str, runs: tuple[DockedPoses, ...]) -> None:
+        """Set *protein*'s runs as they are (an undoable edit that moved them, or its undo)."""
+        if runs:
+            self.poses[protein] = list(runs)
+        else:
+            self.poses.pop(protein, None)
+        self._changes += 1
+        self.runsChanged.emit(protein)
 
     # -- preparations being reviewed ----------------------------------------------------------
     def review(self, protein: str) -> Review | None:
@@ -254,12 +278,14 @@ class MacromoleculeWorkspace:
     def take(self, saved: Any, *, replace: bool) -> None:
         """A session file's saved state, its structures added already under ids free here:
         with *replace* it stands in for the session's (focus and view included); otherwise
-        it is added beside what is here. Reports, poses, reviews and records come with it."""
+        it is added beside what is here. Reports, poses, reviews, records and alignments come
+        with it."""
         incoming = MacromoleculeWorkspace(self.store, saved)
         state = incoming._pending
         if replace:  # what the structures had before is not the session's
             for kept in (self.reports, self.poses, self.reviews, self.records):
                 kept.clear()
+            self.alignments.clear()
             self.session().set_state(state)
             if incoming.view:
                 self.view = dict(incoming.view)
@@ -269,6 +295,8 @@ class MacromoleculeWorkspace:
         self.poses.update(incoming.poses)
         self.reviews.update(incoming.reviews)
         self.records.update(incoming.records)
+        for alignment in incoming.alignments:
+            self.alignments.add(alignment)
         self._changes += 1
 
     def clear(self) -> None:
@@ -303,7 +331,8 @@ class MacromoleculeWorkspace:
         docked = {id: run for id, run in self.poses.items() if id in here}
         pending = {id: review for id, review in self.reviews.items() if id in here}
         records = {id: record for id, record in self.records.items() if id in here}
-        if not (session or view or kept or docked or pending or records):
+        aligned = self.alignments.to_json(here)
+        if not (session or view or kept or docked or pending or records or aligned):
             return None
         saved = {"version": VERSION, "session": session, "view": view}
         if kept:
@@ -314,6 +343,8 @@ class MacromoleculeWorkspace:
             saved["reviews"] = {id: review.to_json() for id, review in pending.items()}
         if records:
             saved["prepared"] = {id: record.to_json() for id, record in records.items()}
+        if aligned:
+            saved["alignments"] = aligned
         return saved
 
     def close(self) -> None:

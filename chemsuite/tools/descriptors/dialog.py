@@ -53,7 +53,9 @@ POOL_MIN_ROWS = 2000
 PKA_POOL_MIN_ROWS = 1  # chemsuite pKa takes seconds per molecule: always in worker processes
 KEY_ROLE = Qt.ItemDataRole.UserRole
 
-_last_keys: tuple[str, ...] = COMMON  # remembered for the session
+#: what is ticked the first time the dialog opens in a session: nothing
+DEFAULT_KEYS: tuple[str, ...] = ()
+_last_keys: tuple[str, ...] = DEFAULT_KEYS  # remembered for the session
 _last_fingerprints: tuple[str, ...] = ()
 FINGERPRINTS = [kind for kind in KINDS.values() if kind.listed]
 

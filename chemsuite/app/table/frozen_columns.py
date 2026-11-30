@@ -46,6 +46,8 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QEvent, QItemSelectionModel, QModelIndex, QSize, Qt
 from PySide6.QtWidgets import QAbstractItemView, QFrame, QHeaderView, QTableView
 
+from .row_mark import marked_row, paint_row_mark
+
 if TYPE_CHECKING:
     from .table_view import TableView
 
@@ -200,6 +202,11 @@ class _Overlay(QTableView):
         index = self.indexAt(event.pos())
         if index.isValid():
             self.main.cellMenuRequested.emit(index, event.globalPos())
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        # open on the right where the row carries on in the table beside the frozen columns
+        paint_row_mark(self, marked_row(self.main.table_model), closed=self.follows_horizontal)
 
     def wheelEvent(self, event) -> None:
         self.main.wheelEvent(event)  # scroll the table (and so the overlays) as one

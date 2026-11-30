@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtCore import QMimeData
+from PySide6.QtCore import QMimeData, Qt
 from PySide6.QtGui import QGuiApplication
 from rdkit import Chem
 
@@ -117,6 +117,14 @@ def test_cancel_changes_nothing(structures) -> None:
     sketcher.reject()
     assert window.workspace.table.cell("SMILES", model.oid_at(0)) == "CCO"
     assert not window.isWindowModified()
+
+
+def test_the_sketcher_leaves_the_window_usable(structures) -> None:
+    window = structures
+    oid = window.workspace.model.oid_at(0)
+    for sketcher in (window.draw_structure(oid, "SMILES"), window.add_compound()):
+        assert not sketcher.isModal() and sketcher.windowModality() == Qt.WindowModality.NonModal
+        sketcher.reject()
 
 
 def test_add_compound_appends_a_row(structures) -> None:

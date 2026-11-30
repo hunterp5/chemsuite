@@ -78,6 +78,8 @@ class TableModel(QAbstractTableModel):
         #: column name -> (min, max) of its numbers, for gradient colours; cleared on any change
         self._ranges: dict[str, tuple[float, float] | None] = {}
         self._unsubscribe = table.subscribe(self._on_table_event)
+        #: the Browser's row, marked in the views without being selected (see ``row_mark``)
+        self.marked_oid: int | None = None
 
     def set_alignment(self, horizontal: str, vertical: str) -> None:
         """Text cells take *horizontal*; numbers stay right-aligned; both take *vertical*."""

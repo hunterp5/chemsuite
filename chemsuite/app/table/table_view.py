@@ -61,6 +61,7 @@ from chemsuite.core.table.columns import REACTION, STRUCTURE, ReactionColumn
 from .cells import DRAWN, Alignment, CellDelegate, StructureImages
 from .frozen_columns import RowHeader, quiet_column_header
 from .highlights import AtomSource, Highlight
+from .row_mark import marked_row, paint_row_mark
 from .row_size import RowSizer
 from .snap import follow_selection, rows_for
 from .structure_clipboard import rxn_text_from_mime, structure_text_from_mime
@@ -748,6 +749,10 @@ class TableView(QTableView):
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
         self.place_frozen()
+
+    def paintEvent(self, event) -> None:
+        super().paintEvent(event)
+        paint_row_mark(self, marked_row(self.table_model))
 
     def scrollTo(self, index, hint=QAbstractItemView.ScrollHint.EnsureVisible) -> None:
         """Scroll as usual, then make sure a cell right of the frozen part is not under it.

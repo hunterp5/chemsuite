@@ -40,7 +40,7 @@ Each document has its own window. From top to bottom:
 
   | Menu | Holds |
   |---|---|
-  | File | New, New from Shown Rows, Open, Append, Merge, Save, Export ▸ Table, Visible Rows, Selected Rows or Conformers (SDF), Close (clears the window to a new, empty document; with other windows open it closes this one) |
+  | File | New, New from Shown Rows, New from Selected Rows, Open, Append, Merge, Save, Export ▸ Table, Visible Rows, Selected Rows or Conformers (SDF), Close (clears the window to a new, empty document; with other windows open it closes this one) |
   | Edit | Undo, Copy and Paste, selecting rows (Select All, Invert, Clear, Delete Selection) |
   | Tools | Random ▸ (Random Numbers and Random Rows) and Standardize Values; Calculator and Notepad; Sketcher |
   | Chemistry | Standardize; Calculate ▸ (Descriptors, pKa) and 3D ▸ (Generate Conformers, Superpose); Similarity ▸ (Similarity Search, Diverse Subset), Reaction ▸ (Split Reactions, Retrosynthesis), Enumerate ▸ (Reaction Products, R-Groups on a Core, Recombine Fragments), Decompose ▸ (R-Group Decomposition, Fragments, Central Ring), Routes |
@@ -410,6 +410,8 @@ From Data ▸ Table ▸ Operations:
 - **File ▸ New from Shown Rows** puts exactly the rows you can see, in their shown
   order, into a new untitled document. Column types are kept, and the proteins the rows name
   in their **Protein** column come with them.
+- **File ▸ New from Selected Rows** does the same with the selected rows, in their sort
+  order (selected rows a filter hides come too).
 
 ---
 
@@ -446,6 +448,10 @@ row has the same height.
   **Reset Structure Size** (Ctrl+0) do the same from the keyboard. Reset puts the rows back to
   the Settings height and leaves the column widths alone.
 - Rows go from 40 to 800 pixels. The height you choose is saved with the document's layout.
+- Drawings are made a few at a time so scrolling and resizing stay smooth. A structure scrolled
+  into view for the first time can appear a moment after its row, and while a row or column is
+  being resized its drawing is stretched to fit until the new one is made. The rows just above
+  and below the window are drawn ahead.
   New documents start at the height under Settings ▸ Theme (110 pixels to begin with), and
   changing it there resizes every open table.
 - Drag a column's edge to make that column wider or narrower.
@@ -1248,6 +1254,8 @@ The toolbar in the plot's header has five buttons:
 - **Hover** over a point to see its structure and values (see Point cards above).
 - The plot shows only the rows the table shows, and redraws when the data, filters or columns
   change.
+- While you resize the plot's panel or the window, the plot is stretched to follow, then drawn
+  properly at its new size a moment after you stop.
 - Plots are saved with the document and reopen with it.
 - Click a bar (bar chart) or a cell (density) to select its rows. On a radar plot, click a
   corner of a selected row's outline to select only that row.
@@ -1404,7 +1412,9 @@ existing columns** under **More Options**. Hover over **Plot** for what the plot
 Chemistry ▸ Calculate ▸ Descriptors…
 
 Pick a structure column, the rows (All, Shown or Selected), and the properties you want.
-**Find** narrows the list; **Common Set**, **All** and **None** tick or untick many at once.
+Nothing is ticked the first time the dialog opens; after a run it keeps what you ticked
+until the app closes. **Find** narrows the list; **Common Set**, **All** and **None** tick or
+untick many at once.
 Each property becomes a number (or text) column. An existing column is never replaced:
 calculating MW again adds "MW (2)".
 
@@ -1850,8 +1860,12 @@ they are, and a 3D view you turned is still turned when you come back to it.
 
 - **Browsing rows:** ‹ and › under the view (or ← and →, Home and End) step through the rows
   in the table's order; type a number in the row box to jump to it. The table's current row
-  moves along (the selection is left alone), and clicking a row in the table shows it in the
-  viewer. Which rows are browsed is set in the options menu (gear):
+  moves along and scrolls to the top of the table (the table does not scroll sideways), and
+  clicking a row in the table shows it in the viewer. While the Browser is open, the row it
+  shows is outlined and lightly tinted in the table, and the outline moves whenever the row
+  shown changes; the selection is left alone, so the outline also shows rows that are not
+  selected.
+  Which rows are browsed is set in the options menu (gear):
   - **Browse Selected:** only the selected rows. It starts on when the Browser is opened
     with more than one row selected, so a set picked in the table is what you step through.
   - **Browse Visible** (on by default): only the rows the filters and search show.

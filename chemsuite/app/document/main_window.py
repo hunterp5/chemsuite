@@ -553,13 +553,7 @@ class MainWindow(QMainWindow):
         self._building = "File"
         file_menu = bar.addMenu("&File")
         file_menu.addAction(A("file.new", "&New", self.new_window, QKeySequence.StandardKey.New))
-        file_menu.addAction(
-            A(
-                "data.copy_shown_rows",
-                "New from Shown Rows",
-                self.copy_shown_rows_to_new_document,
-            )
-        )
+        file_actions.add_new_actions(self, file_menu, A)  # New from Shown/Selected Rows
         file_menu.addAction(
             A("file.open", "&Open…", self.open_dialog, QKeySequence.StandardKey.Open)
         )
@@ -1218,7 +1212,7 @@ class MainWindow(QMainWindow):
 
         dialog.accepted.connect(accepted)
         dialog.finished.connect(lambda _r: dialog.deleteLater())
-        dialog.open()
+        self.show_dialog(dialog)
         return dialog
 
     def draw_reaction(self, oid: int, name: str):
@@ -1259,7 +1253,7 @@ class MainWindow(QMainWindow):
 
         dialog.accepted.connect(accepted)
         dialog.finished.connect(lambda _r: dialog.deleteLater())
-        dialog.open()
+        self.show_dialog(dialog)
         return dialog
 
     def add_compound(self):
@@ -1274,7 +1268,7 @@ class MainWindow(QMainWindow):
 
         dialog.accepted.connect(accepted)
         dialog.finished.connect(lambda _r: dialog.deleteLater())
-        dialog.open()
+        self.show_dialog(dialog)
         return dialog
 
     def append_compound(self, text: str, parsed=None) -> int | None:
@@ -1309,17 +1303,10 @@ class MainWindow(QMainWindow):
 
     # -- files -------------------------------------------------------------------------------
     def copy_shown_rows_to_new_document(self) -> MainWindow | None:
-        """A new window holding the rows the filters and searches leave shown, in view order."""
-        table = self.workspace.table
-        shown = table.view()
-        if not len(shown):
-            self.show_message("No rows are shown")
-            return None
-        copy = table.rows_copy(shown)
-        window = MainWindow(self._runner, self._images, Workspace(copy, unsaved=True))
-        window.show()
-        window.show_message(f"{len(shown):,} of {len(table):,} rows from {self.document_name}")
-        return window
+        return file_actions.rows_to_new_document(self, "shown")
+
+    def copy_selected_rows_to_new_document(self) -> MainWindow | None:
+        return file_actions.rows_to_new_document(self, "selected")
 
     def open_table(self, table: Table, message: str = "") -> MainWindow:
         """A new, unsaved document window holding *table* (a tool's results)."""

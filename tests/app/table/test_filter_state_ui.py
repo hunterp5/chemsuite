@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Filters saved with the document, named filter sets, and copying shown rows."""
+"""Filters saved with the document, named filter sets, and copying shown or selected rows."""
 
 from __future__ import annotations
 
@@ -128,4 +128,21 @@ def test_copy_shown_rows_to_a_new_document(chem) -> None:
         assert new.document_name == "Untitled"
     finally:
         new.workspace.mark_saved(table.history.checkpoint(), new.workspace.lists.revision)
+        new.close()
+
+
+def test_copy_selected_rows_to_a_new_document(chem) -> None:
+    table = chem.workspace.table
+    table.set_sort([("ID", False)])
+    assert chem.copy_selected_rows_to_new_document() is None  # nothing selected
+    chem.workspace.selection.set([int(table.oids[i]) for i in (1, 3, 4)], "test")
+    new = chem.copy_selected_rows_to_new_document()
+    try:
+        copy = new.workspace.table
+        assert [copy.cell("ID", int(o)) for o in copy.oids] == ["C4", "C3", "C1"]
+        assert copy.column_names == table.column_names and copy.kind("SMILES") == "structure"
+        assert new.document_name == "Untitled" and new.workspace.is_modified
+        assert "data.copy_selected_rows" in chem._commands
+    finally:
+        new.workspace.mark_saved(copy.history.checkpoint(), new.workspace.lists.revision)
         new.close()

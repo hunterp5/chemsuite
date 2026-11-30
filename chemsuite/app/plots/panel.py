@@ -72,6 +72,7 @@ from .controls import CONSTELLATION, KINDS, KINDS_3D, STATE_KEYS, PlotControls
 from .finder import Finder, Runner
 from .graph import GRAPH_KINDS, NETWORK, TMAP, GraphFinder, GraphRenderer
 from .gtm import GTM, GtmRenderer
+from .live_resize import LivePlotWidget
 from .renderers import RENDERERS
 from .spec import Hover, PlotSpec
 from .view_box import BOX, LASSO, ZOOM, SelectViewBox
@@ -175,7 +176,7 @@ class PlotPanel(ToolPanel):
         self._glyphs[export] = "export"
 
         self.view_box = SelectViewBox()
-        self.plot_widget = pg.PlotWidget(viewBox=self.view_box)
+        self.plot_widget = LivePlotWidget(viewBox=self.view_box)
         self.plot = self.plot_widget.getPlotItem()
         self.plot.showGrid(x=True, y=True, alpha=0.15)
         self.plot.setMenuEnabled(False)
