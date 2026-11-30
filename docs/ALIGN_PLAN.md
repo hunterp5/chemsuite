@@ -2,8 +2,13 @@
 
 Plan approved 2026-11-26. ROADMAP §7a 1 (Alignment and correspondence). A0's licence
 decisions taken with the user the same day (in CLAUDE.md "Decided": matrices shipped with
-citations; benchmark sets local only; comparators in the WSL env `cs-align-bench`); the
-benchmark itself is next.
+citations; benchmark sets local only; comparators in the WSL env `cs-align-bench`).
+
+**Status (2026-11-29):** A0 done; A1 done; A2 done except conservation; A3's sequence
+consistency done (pair-HMM posteriors, decided with the user over the identity-weighted
+library) and on the held-out BAliBASE half it meets the RV11/RV12 and speed gates
+([a0-review.md](align/a0-review.md)); the gates themselves await the user's sign-off.
+Structure-aware library entries, conservation, then A4 are next.
 
 ## Context
 
