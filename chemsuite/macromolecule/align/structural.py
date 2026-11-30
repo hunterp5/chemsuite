@@ -182,18 +182,23 @@ def seeds(post, floor):  # pragma: no cover - compiled
     return sa, sb
 
 
-#: the seed floors tried, the best fit (most summed closeness) kept
+#: the seed floors tried, the best fit (most summed closeness) kept; the lower ones only while
+#: the pairs found cover less than :data:`ENOUGH` of the shorter chain
 SEED_FLOORS = (0.5, 0.2, 0.05)
+ENOUGH = 0.5
 
 
 @numba.njit(cache=True, nogil=True)
 def best(post, xa, xb, rounds):  # pragma: no cover - compiled
-    """:func:`correspond` seeded from the posteriors at each of :data:`SEED_FLOORS`; the
-    result with the most summed closeness."""
+    """:func:`correspond` seeded from the posteriors at each of :data:`SEED_FLOORS` in turn,
+    until one covers :data:`ENOUGH`; the result with the most summed closeness."""
     out_a = np.zeros(0, np.int64)
     out_b = np.zeros(0, np.int64)
     out_w = np.zeros(0)
+    shorter = min(xa.shape[0], xb.shape[0])
     for floor in SEED_FLOORS:
+        if len(out_a) >= ENOUGH * shorter:
+            break
         sa, sb = seeds(post, floor)
         pa, pb, pw = correspond(xa, xb, sa, sb, rounds)
         if pw.sum() > out_w.sum():
