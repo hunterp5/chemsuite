@@ -41,6 +41,8 @@ confab = ["openbabel>=3.2.0"]
 dev = [
     "pytest>=8",
     "pytest-qt>=4.4",
+    "pytest-timeout>=2.3",
+    "pytest-xdist>=3.6",
     "hypothesis>=6.100",
     "ruff>=0.6",
 ]
@@ -64,9 +66,12 @@ include = ["chemsuite*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers"
+# benchmarks never run by default (`pytest -m bench`); a test stuck for 5 minutes fails, with
+# every thread's stack, instead of hanging the run
+addopts = "-ra --strict-markers -m 'not bench' --timeout=300"
 markers = [
     "bench: performance benchmarks; run with `pytest -m bench`",
+    "slow: over about 5 s on CI; left out of the quick broad check (`-m 'not slow and not bench'`)",
     "openmm: needs an OpenMM environment named by CHEMSUITE_OPENMM_PYTHON; `pytest -m openmm`",
 ]
 qt_api = "pyside6"

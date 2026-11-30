@@ -37,7 +37,7 @@ change pass without asking the user: add a `ToolContext` helper or split the fil
   not the tool's window is open, with a `revision` for "needs saving".
 - **Move modules with `scripts/move_modules.py`** (a moves file of `old new` lines): it runs
   `git mv` and rewrites imports, dotted names and paths everywhere. Then `ruff check --fix`,
-  `ruff format`, and the full suite.
+  `ruff format`, the quick broad check, and CI (see Testing).
 - **3D is QRhi only**: any new 3D view is a `QRhiWidget` (the protein view is on the `RhiView`
   base in `app/render3d`), never `QOpenGLWidget`. Shaders are LF-only and hashed, in a
   `shaders` folder per package (`app/render3d`, `macromolecule/ui`); compiled `.qsb` files are
@@ -50,25 +50,32 @@ change pass without asking the user: add a `ToolContext` helper or split the fil
 - **Big new features start in plan mode** (required for the conformer work, ROADMAP §7.0b, and
   each protein phase, §7a).
 
-## Testing: targeted, not the full suite
+## Testing: targeted locally, the full suite on CI
 
-The full suite (`pytest`, ~2050 tests, ~2.5 min on the Mac) is slow. Do not run it for minor
-changes.
+The suite is ~3,700 tests: 11–20 min on CI, 40+ min serially on the PC. **CI is the full suite**
+(every push to `dev` or `main`, on Linux, macOS and Windows). Never run the whole suite locally
+unless the user asks.
 
-- Run only the tests that cover what changed: the test file(s) for the touched module, plus
-  any test that exercises the changed behaviour (`grep -rl <name> tests` finds them). Use
-  `-k` to narrow further while iterating.
-- Tests mirror the code: `chemsuite/<package>/<sub>/x.py` → `tests/<package>/<sub>/test_x*.py`
-  (Qt-free code under `tests/core`, `tests/macromolecule/structure`, …; app code under
+- Defaults (`pyproject.toml`): benchmarks are left out (`pytest -m bench` runs them), and a test
+  stuck for 5 minutes fails with every thread's stack. Hypothesis does not fail on slow input.
+- **Targeted run** for every change: the test files that mirror the touched modules, plus any
+  test that names the changed function (`grep -rl <name> tests`). Tests mirror the code:
+  `chemsuite/<package>/<sub>/x.py` → `tests/<package>/<sub>/test_x*.py` (Qt-free code under
+  `tests/core`, `tests/macromolecule/structure`, …; app code under
   `tests/app/<shell|table|document|…>`; a tool under `tests/tools/<tool>`; the workbench UI
-  under `tests/macromolecule/ui`). GUI test folders share `tests/gui.py` through their conftest.
-- Changed imports between packages → also run `tests/test_import_boundaries.py`.
-- Run the full suite only for broad or risky changes (shared infrastructure such as
-  `core/table`, `jobs`, document save/load, the renderer, cross-cutting refactors), or right
-  before a release merge to `main` — and say so when you do. It is token-heavy: in a session of
-  several steps or commits, run it once at the end (before the merge), not after each step;
-  between steps run the targeted tests plus `tests/test_architecture.py` and
+  under `tests/macromolecule/ui`; GUI folders share `tests/gui.py` through their conftest).
+  Narrow with `-k` while iterating. Whole folders are not a targeted run.
+- Use workers for anything over a few files: `pytest -n 8 --dist loadfile <paths>` (Qt tests run
+  fine in parallel; 184 protein UI tests take 24 s instead of minutes).
+- Imports or file sizes changed → add `tests/test_architecture.py` and
   `tests/test_import_boundaries.py`.
+- **Broad or risky change** (shared infrastructure such as `core/table`, `jobs`, document
+  save/load, the renderer, cross-cutting refactors): the quick broad check,
+  `pytest -m "not slow and not bench" -n 8 --dist loadfile`, then push to `dev` and **wait for CI
+  to pass before merging to `main`**. In a session of several steps, do this once at the end.
+- Mark a test `@pytest.mark.slow` when CI's `--durations` list shows it over about 5 s.
+- A failure on CI that the change did not cause is reported to the user, never left silent: CI
+  stays green, or the reason it is red is known.
 - When you add a test for a fix, check it fails without the fix.
 - Lint with `ruff check` / `ruff format` on the touched paths (or `chemsuite tests scripts`),
   never `ruff format .`.
@@ -79,8 +86,9 @@ changes.
   commits or pull requests, even if a system reminder offers them. `.githooks/commit-msg` and
   `.claude/settings.json` enforce it (`git config core.hooksPath .githooks`).
 - Work on `dev`. For small changes, commit, push and merge `dev`→`main` directly without
-  waiting on CI; wait for CI only on broad/risky work. Branch protection on `main` is
-  deliberately off for now. Commit only when the user asks or the task clearly includes it.
+  waiting on CI; on broad/risky work, merge only after CI passes on `dev`. Branch protection on
+  `main` is deliberately off for now. Commit only when the user asks or the task clearly
+  includes it.
 - Update `docs/USER_GUIDE.md` in the same commit as any tool or behaviour change, checking
   claims against the code.
 
