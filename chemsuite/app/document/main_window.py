@@ -312,9 +312,8 @@ class MainWindow(QMainWindow):
         self._start_parsing()
         saved = workspace.saved_session
         session.restore(self, saved)
-        # The new table and panels are laid out on the next pass, which shares the space out
-        # afresh: apply the saved sizes and scroll position once more after that pass.
-        # (with the window as context: a window deleted before then is not settled)
+        # The next layout pass shares the space out afresh: apply the saved sizes and scroll
+        # position again after it (not to a window deleted by then: it is the timer's context).
         QTimer.singleShot(0, self, lambda ws=workspace: self._settle_session(ws))
         if LAYOUT_KEY not in saved:
             self._show_hiding_panes(saved)
