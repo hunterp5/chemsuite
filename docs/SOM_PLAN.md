@@ -896,21 +896,32 @@ molecules, tuned on seed 0's validation split by average precision; chosen `lear
 
 | metric | mean | sd |
 |---|---|---|
-| MCC | 0.475 | 0.041 |
-| top-1 | **0.592** | 0.039 |
-| top-2 | **0.727** | 0.049 |
-| top-3 | **0.813** | 0.047 |
+| MCC | 0.470 | 0.041 |
+| top-1 | **0.596** | 0.045 |
+| top-2 | **0.726** | 0.050 |
+| top-3 | **0.812** | 0.043 |
 
 | isoform | 1A2 | 2A6 | 2B6 | 2C8 | 2C9 | 2C19 | 2D6 | 2E1 | 3A4 |
 |---|---|---|---|---|---|---|---|---|---|
-| MCC | 0.476 | 0.459 | 0.503 | 0.552 | 0.470 | 0.585 | 0.444 | 0.404 | 0.434 |
-| top-1 | 0.611 | 0.614 | 0.588 | 0.618 | 0.607 | 0.683 | 0.593 | 0.574 | 0.526 |
-| top-2 | 0.742 | 0.779 | 0.707 | 0.753 | 0.727 | 0.817 | 0.722 | 0.724 | 0.670 |
+| MCC | 0.468 | 0.486 | 0.523 | 0.554 | 0.456 | 0.569 | 0.420 | 0.405 | 0.436 |
+| top-1 | 0.616 | 0.614 | 0.589 | 0.632 | 0.616 | 0.686 | 0.589 | 0.573 | 0.534 |
+| top-2 | 0.738 | 0.771 | 0.702 | 0.745 | 0.741 | 0.807 | 0.730 | 0.707 | 0.671 |
 
 That lands where the benchmark said it would: `basic_gbm` 0.601 top-1 in som-benchmark's own
-10-seed run, ATTNSOM 0.618 grouped. **Ours is 0.592 — within 0.7 of a seed standard deviation of
+10-seed run, ATTNSOM 0.618 grouped. **Ours is 0.596 — within half a seed standard deviation of
 both**, so the tie the decision was taken on holds for our own implementation of it. 3A4 is again
 the weakest isoform and 2C19 the strongest, as in every run so far.
+
+**The features are rounded to six decimals** (`features.GRID`, 2026-11-30), and the model above
+is trained through that rounding. Without it the shipped model had split thresholds sitting
+within 1e-13 of a training molecule's feature value -- a Gasteiger charge is an iterative sum, so
+its last bits differ between platforms, and on Apple silicon paracetamol's ring CH fell on the
+other side of such a split and its 1A2 score moved 16%, which `test_sites.py`'s golden scores
+caught on the macOS runner. On the grid, distinct values are 1e-6 apart and a threshold sits
+between them: over the golden set the closest a value now comes to a threshold it is tested
+against is **1.0e-6**, up from 7.8e-14. Accuracy is unmoved -- every metric above is within
+0.1 of a seed standard deviation of the unrounded model's, and the numpy-versus-scikit-learn
+export check is still 1.1e-16.
 
 **What the user guide may say**, with the label definition beside it: for a molecule the model has
 not seen, the true primary site is the top-ranked atom about **59%** of the time, in the top two

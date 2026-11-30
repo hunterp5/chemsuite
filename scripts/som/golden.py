@@ -74,6 +74,7 @@ def main() -> None:
         )
         + "\n",
         encoding="utf-8",
+        newline="\n",  # the repo is LF on both machines (.gitattributes)
     )
     atoms = sum(len(next(iter(by_isoform.values()))) for by_isoform in molecules.values())
     print(

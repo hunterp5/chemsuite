@@ -34,6 +34,13 @@ Three things here are load-bearing, and all three are "whatever training did":
 * **Non-finite values become 0.0.** Gasteiger charges diverge on a few valences and come
   back NaN or infinite; upstream's ``_safe`` guard is kept, because a NaN here would
   reach the trees as a missing value and take the other branch.
+* **Every value is rounded to** :data:`GRID`. A Gasteiger charge is an iterative sum, so its
+  last bits differ between platforms; unrounded, distinct values came within 1e-13 of each
+  other, the thresholds trained between them landed that close to a value, and an atom took
+  the other branch on Apple silicon (paracetamol's ring CH, 16% of its 1A2 score). On the
+  grid two distinct values are 1e-6 apart, so a threshold sits 5e-7 from either side --
+  nine orders of magnitude more than the arithmetic differs. Training rounds through this
+  same function, so the grid is part of the model's contract: changing it needs a retrain.
 """
 
 from __future__ import annotations
@@ -90,6 +97,10 @@ FEATURE_NAMES = (*ATOM_FEATURE_NAMES, *(f"isoform_{i}" for i in ISOFORMS))
 #: Columns in the atom block (34) and in the model's input (43).
 N_ATOM_FEATURES = len(ATOM_FEATURE_NAMES)
 N_FEATURES = len(FEATURE_NAMES)
+
+
+#: every feature is rounded to this many decimals (see the module docstring)
+GRID = 6
 
 
 def _safe(value: float) -> float:
@@ -181,7 +192,8 @@ def atom_block(mol: Chem.Mol) -> np.ndarray:
                 float(np.mean(neighbor_charges)),
             ]
         )
-    return np.asarray(rows, dtype=np.float64).reshape(mol.GetNumAtoms(), N_ATOM_FEATURES)
+    block = np.asarray(rows, dtype=np.float64).reshape(mol.GetNumAtoms(), N_ATOM_FEATURES)
+    return np.round(block, GRID)
 
 
 #: Radii of the atom environments the applicability domain is measured over.
