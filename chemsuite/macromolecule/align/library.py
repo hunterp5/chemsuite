@@ -33,6 +33,7 @@ from __future__ import annotations
 import numba
 import numpy as np
 
+from . import structural
 from .kernels import gotoh
 
 #: the strongest partners kept for each residue in each other sequence
@@ -321,11 +322,15 @@ def _posterior(a, b, odds, delta, epsilon, end_delta, end_epsilon):  # noqa: C90
 
 @numba.njit(cache=True, nogil=True, parallel=True)
 def posteriors(
-    codes, starts, odds, delta, epsilon, end_delta, end_epsilon, keep, floor
+    codes, starts, odds, delta, epsilon, end_delta, end_epsilon, keep, floor, xyz, has_xyz, alpha
 ):  # pragma: no cover - compiled
     """Every pair's match posteriors, both directions, as ``(partner, weight)`` (count, total,
     keep): each residue's strongest partners in every other sequence above ``floor``; and the
-    expected accuracy of each pair (the posterior mass over the shorter length), for the tree."""
+    expected accuracy of each pair (the posterior mass over the shorter length), for the tree.
+
+    Where both sequences have coordinates (``xyz`` (total, 3) anchors, NaN where none;
+    ``has_xyz`` per sequence), the library holds ``(1 - alpha) P + alpha S``: S the
+    closeness of the structural pairs (:func:`.structural.best`), 0 elsewhere."""
     count = len(starts) - 1
     total = starts[count]
     partner = np.full((count, total, keep), -1, np.int32)
@@ -341,6 +346,13 @@ def posteriors(
         if len(a) == 0 or len(b) == 0:
             continue
         post = _posterior(a, b, odds, delta, epsilon, end_delta, end_epsilon)
+        if alpha > 0.0 and has_xyz[s] and has_xyz[t]:
+            xa = xyz[starts[s] : starts[s + 1]]
+            xb = xyz[starts[t] : starts[t + 1]]
+            pa, pb, pw = structural.best(post, xa, xb, structural.ROUNDS)
+            post *= 1.0 - alpha
+            for k in range(len(pa)):
+                post[pa[k], pb[k]] += alpha * pw[k]
         accuracy[s, t] = accuracy[t, s] = post.sum() / min(len(a), len(b))
         _keep_rows(post, partner[t], weight[t], starts[s], keep, floor)
         _keep_rows(post.T.copy(), partner[s], weight[s], starts[t], keep, floor)

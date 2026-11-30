@@ -54,6 +54,8 @@ DELTA, EPSILON, TRANSFORMS = 0.01, 0.9, 2
 END_DELTA, END_EPSILON = 0.05, 0.97
 #: posteriors below this are left out of the library
 FLOOR = 0.01
+#: the structural pairs' share of a library entry where both chains have coordinates
+STRUCTURE = 0.9
 
 
 def align_strings(sequences: Sequence[str], **options) -> list[str]:
@@ -96,6 +98,8 @@ def align(
     end_epsilon: float = END_EPSILON,
     transforms: int = TRANSFORMS,
     passes: int = refine.PASSES,
+    anchors: Sequence[np.ndarray | None] | None = None,
+    structure: float = STRUCTURE,
     cancel: CancelToken | None = None,
 ) -> np.ndarray:
     """The (sequences x columns) matrix of positions of a multiple alignment."""
@@ -124,8 +128,9 @@ def align(
         _, odds = matrices.odds(matrix)
         check(cancel)
         partner, pair_weight, _ = lib.posteriors(
-            joined, starts, odds, delta, epsilon, end_delta, end_epsilon, lib.KEEP, FLOOR
-        )
+            joined, starts, odds, delta, epsilon, end_delta, end_epsilon, lib.KEEP, FLOOR,
+            *_anchor_arrays(anchors, [len(c) for c in codes]), structure,
+        )  # fmt: skip
         for _ in range(transforms):
             check(cancel)
             partner, pair_weight = lib.transform(partner, pair_weight, starts, lib.KEEP, FLOOR)
@@ -242,3 +247,23 @@ def _spread(rows: np.ndarray, columns: np.ndarray) -> np.ndarray:
     present = columns >= 0
     out[:, present] = rows[:, columns[present]]
     return out
+
+
+def _anchor_arrays(
+    anchors: Sequence[np.ndarray | None] | None, lengths: list[int]
+) -> tuple[np.ndarray, np.ndarray]:
+    """Per-sequence anchors (``(length, 3)``, NaN where none, or None) as one ``(total, 3)``
+    array and a per-sequence flag."""
+    xyz = np.full((sum(lengths), 3), np.nan)
+    has = np.zeros(len(lengths), np.bool_)
+    if anchors is None:
+        return xyz, has
+    start = 0
+    for s, (length, found) in enumerate(zip(lengths, anchors, strict=True)):
+        if found is not None:
+            if found.shape != (length, 3):
+                raise ValueError(f"sequence {s}: anchors {found.shape}, expected ({length}, 3)")
+            xyz[start : start + length] = found
+            has[s] = True
+        start += length
+    return xyz, has
