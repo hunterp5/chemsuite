@@ -38,6 +38,7 @@ jobs:
         os: [ubuntu-latest, macos-latest, windows-latest]
     env:
       QT_QPA_PLATFORM: offscreen
+      LANG: C.UTF-8  # the runners' "C" locale makes Qt warn in every process it starts
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

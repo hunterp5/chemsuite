@@ -123,6 +123,8 @@ def test_the_timeout_is_for_silence_so_events_keep_a_request_alive(worker) -> No
 
 
 def test_a_stoppable_request_is_stopped_and_the_worker_stays_warm(worker) -> None:
+    # started first: on a loaded machine starting the process can outlast the 0.3 s below
+    assert worker.request("echo", {"body": 0}, timeout=30)["body"] == 0
     cancel = CancelToken()
     threading.Timer(0.3, cancel.cancel).start()
     with pytest.raises(Cancelled) as raised:
