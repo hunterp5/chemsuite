@@ -111,3 +111,14 @@ def odds(name: str = DEFAULT) -> tuple[float, np.ndarray]:
     out[:20, :20] = np.exp(lam * core)
     out.setflags(write=False)
     return lam, out
+
+
+@cache
+def background(name: str = DEFAULT) -> np.ndarray:
+    """The 20 standard letters' background frequencies a matrix implies (see :func:`odds`),
+    in :attr:`Matrix.letters` order."""
+    lam, _ = odds(name)
+    core = matrix(name).scores[:20, :20]
+    found = np.linalg.solve(np.exp(lam * core), np.ones(20))
+    found.setflags(write=False)
+    return found
