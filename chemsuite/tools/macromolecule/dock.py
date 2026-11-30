@@ -413,6 +413,18 @@ def show_runs(ctx: ToolContext, protein: str, number: int | None = None):
         remove=lambda run: remove_run(ctx, panel, run),
     )
     panel.fill(runs, number)
+
+    def changed(moved: str) -> None:
+        """A protein's runs changed (moved with their protein, or that undone): refill."""
+        shown = panel.run
+        if shown is None or shown.protein != moved:
+            return
+        now = macromolecule_workspace(ctx).runs(moved)
+        if now:
+            panel.fill(now, shown.number)
+
+    stop = macromolecule_workspace(ctx).runsChanged.connect(changed)
+    panel.destroyed.connect(lambda *_: stop())
     ctx.add_panel(panel, panel.title(), beside=ctx.find_panel(TOOL_ID))
     return panel
 

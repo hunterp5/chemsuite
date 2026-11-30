@@ -33,6 +33,9 @@ from . import pairwise
 ANCHOR = {AMINO: "CA", NUCLEIC: "C4'"}
 #: PyMOL's defaults: reject pairs beyond 2 × RMSD, five rounds
 CUTOFF, CYCLES = 2.0, 5
+#: a pair closer than this (Å) is never rejected, so a near-perfect fit (an RMSD of rounding
+#: noise) keeps its pairs
+KEEP_WITHIN = 0.5
 #: the fewest pairs a fit is made from
 MIN_PAIRS = 3
 #: a pocket is the reference residues with an atom this close to the ligand or selection (Å)
@@ -80,7 +83,7 @@ def fit(
     for _ in range(cycles):
         moved = mobile @ transform[:3, :3].T + transform[:3, 3]
         distance = np.linalg.norm(moved - reference, axis=1)
-        keep = kept & (distance <= cutoff * rmsd)
+        keep = kept & (distance <= max(cutoff * rmsd, KEEP_WITHIN))
         if keep.sum() == kept.sum() or keep.sum() < MIN_PAIRS:
             break
         kept = keep
