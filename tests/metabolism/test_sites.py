@@ -62,13 +62,14 @@ def test_scoring_one_isoform_matches_scoring_all_of_them():
 
 
 def test_sites_come_back_best_first_with_ties_broken_by_the_lower_atom():
-    # ibuprofen's two isobutyl methyls are symmetry-equivalent, so they score identically
+    # ibuprofen's two isobutyl methyls, atoms 0 and 2, are symmetry-equivalent
     molecule = mol("CC(C)Cc1ccc(C(C)C(=O)O)cc1")
     ranked = predict_sites(molecule, ("2C9",))["2C9"]
     scores = [site.score for site in ranked]
     assert scores == sorted(scores, reverse=True)
-    assert ranked[0].score == pytest.approx(ranked[1].score)
-    assert ranked[0].atom < ranked[1].atom
+    places = {site.atom: (position, site.score) for position, site in enumerate(ranked)}
+    assert places[0][1] == places[2][1]  # the same score, to the bit
+    assert places[0][0] + 1 == places[2][0]  # next to each other, the lower atom first
 
 
 @pytest.mark.parametrize(

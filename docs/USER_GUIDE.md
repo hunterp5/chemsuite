@@ -1567,11 +1567,11 @@ scores a molecule in about a millisecond.
 
   | | top-1 | top-2 | top-3 | MCC |
   |---|---|---|---|---|
-  | All isoforms | 0.59 | 0.73 | 0.81 | 0.48 |
-  | CYP3A4 | 0.53 | 0.67 | 0.76 | 0.43 |
-  | CYP2D6 | 0.59 | 0.72 | 0.81 | 0.44 |
-  | CYP2C9 | 0.61 | 0.73 | 0.83 | 0.47 |
-  | CYP1A2 | 0.61 | 0.74 | 0.84 | 0.48 |
+  | All isoforms | 0.60 | 0.73 | 0.81 | 0.47 |
+  | CYP3A4 | 0.53 | 0.67 | 0.76 | 0.44 |
+  | CYP2D6 | 0.59 | 0.73 | 0.82 | 0.42 |
+  | CYP2C9 | 0.62 | 0.74 | 0.83 | 0.46 |
+  | CYP1A2 | 0.62 | 0.74 | 0.83 | 0.47 |
 
   So the measured site is the top-ranked atom about three times in five, and among the top three
   atoms about four times in five. CYP3A4 is the weakest isoform even though it has the most data:
