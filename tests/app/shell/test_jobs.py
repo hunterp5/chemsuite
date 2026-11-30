@@ -217,7 +217,10 @@ def test_idle_worker_processes_end_and_come_back(qtbot, runner: JobRunner) -> No
     assert start is not None
     assert runner.end_idle_workers(start + jobs.POOL_IDLE_S - 1) == []
     assert runner.end_idle_workers(start + jobs.POOL_IDLE_S) == ["pool"]
-    assert runner.end_idle_workers(start + jobs.WIDE_IDLE_S) == ["wide"]
+    state = (runner._busy(), runner._idle_since == start, runner._wide is wide)
+    ended = runner.end_idle_workers(start + jobs.WIDE_IDLE_S)
+    # intermittent on the macOS and Windows runners: say which condition held it
+    assert ended == ["wide"], f"busy, same idle start, same wide: {state}"
     assert first._shutdown_thread and wide._shutdown_thread
     assert not runner._idle_check.isActive()
     job = runner.submit("t", lambda job: runner.process_pool())
