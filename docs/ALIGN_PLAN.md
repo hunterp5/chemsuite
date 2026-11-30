@@ -4,11 +4,12 @@ Plan approved 2026-11-26. ROADMAP §7a 1 (Alignment and correspondence). A0's li
 decisions taken with the user the same day (in CLAUDE.md "Decided": matrices shipped with
 citations; benchmark sets local only; comparators in the WSL env `cs-align-bench`).
 
-**Status (2026-11-29):** A0 done; A1 done; A2 done except conservation; A3's sequence
-consistency done (pair-HMM posteriors, decided with the user over the identity-weighted
-library) and on the held-out BAliBASE half it meets the RV11/RV12 and speed gates
-([a0-review.md](align/a0-review.md)); the gates themselves await the user's sign-off.
-Structure-aware library entries, conservation, then A4 are next.
+**Status (2026-11-30):** A0 done; A1 done; A2 done except conservation; A3 done: sequence
+consistency from pair-HMM posteriors and a structure-aware library, meeting the RV11/RV12,
+speed and structure gates on held-out halves ([a0-review.md](align/a0-review.md)), gates
+approved by the user. A4's Qt-free core (`align/superpose.py`) done. Next: conservation, then
+A5 (the app). Note for A5: `superpose.fit`'s outlier cutoff is in multiples of the RMSD
+(PyMOL's convention), so the dialog labels it "× RMSD", not Å.
 
 ## Context
 

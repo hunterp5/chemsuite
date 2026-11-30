@@ -1,7 +1,7 @@
 # Alignment A0 review: licences, kernel speed, benchmark
 
-Part of [ALIGN_PLAN.md](../ALIGN_PLAN.md). Sequence gates measured 2026-11-29; the structure
-gate (BALIS, SABRE) is still to run.
+Part of [ALIGN_PLAN.md](../ALIGN_PLAN.md). Sequence gates measured 2026-11-29, the structure
+gate 2026-11-30; the gates were approved by the user on 2026-11-30.
 
 ## Licences (decided with the user, 2026-11-26)
 
@@ -98,7 +98,7 @@ MUSCLE 5 is the most accurate tool here overall, at 23 times L-INS-i's time.
 47 s for L-INS-i measured earlier was contended by the benchmark jobs running beside it.
 
 Not yet measured: the "beats our ClustalW-style baseline in all six categories" gate (the
-no-library run, cs-v2, exists only on the train half) and the structure gate.
+no-library run, cs-v2, exists only on the train half).
 
 What it took to get there, measured on a 58-family sample of the train half:
 - The first progressive version scored Q 0.664: residues were set against gappy profile
@@ -108,6 +108,65 @@ What it took to get there, measured on a 58-family sample of the train half:
 - Refinement on the weighted sum-of-pairs score: 0.804 / 0.491 (two passes; more gain nothing).
 - The consistency library (A3), weight 4 with BLOSUM62 11 / 1: 0.832 / 0.567, against
   L-INS-i's 0.862 / 0.591 on the same sample.
+
+## The structure gate (2026-11-30)
+
+**Coordinates.** The sets hold sequences only; `scripts/review/align_structures.py` fetches
+each named entry from RCSB (CC0; wwPDB's obsolete archive as a fallback, never needed: every
+entry was found) and keeps each chain's modelled amino acids and Cα, in
+`samples/align/structures/` (local). A sequence counts as having a structure when 95% of its
+residues map onto a same-letter modelled residue (a local alignment); a family counts when every
+sequence does: BALIS 87 of 90 (train) and 85 of 90 (test), SABRE 216 of 216 and 206 of 207.
+BALIS and SABRE stand in for the plan's SABmark Twilight and HOMSTRAD: SABRE is SABmark (its
+Twilight and Superfamilies sets) made consistent, and BALIS is BAliBASE's structural subset.
+
+**How structure enters.** For each pair of chains with coordinates (`align/structural.py`):
+superpose on the pairs whose sequence posterior is above 0.5 (then 0.2, then 0.05, while the
+pairs found cover under half the shorter chain), realign on a TM-score-like closeness by
+dynamic programming, refit on the pairs within 5 Å, three rounds; the final pairs within 4 Å
+are the correspondences. The library entry becomes `0.1 P + 0.9 S` (S the closeness of those
+pairs) before the two consistency transformations, so structure reaches sequences through
+third ones too. Sequences without coordinates keep their posteriors only.
+
+**The correspondences alone** (train half, against the reference core pairs; precision /
+recall):
+
+| %id | SABRE, posterior > 0.5 | SABRE, structural | BALIS, posterior > 0.5 | BALIS, structural |
+|---|---|---|---|---|
+| < 20 | 0.583 / 0.173 | 0.704 / 0.385 | 0.666 / 0.266 | 0.706 / 0.413 |
+| 20–30 | 0.856 / 0.562 | 0.924 / 0.776 | 0.835 / 0.570 | 0.863 / 0.707 |
+| 30–50 | 0.932 / 0.753 | 0.956 / 0.865 | 0.938 / 0.805 | 0.946 / 0.865 |
+
+(The structural columns for BALIS are from the single-seed version; the seed fallbacks were
+added after.) The weight was tried at 0.5, 0.8, 0.9 and 0.97 on the train half and set at
+0.9 (a plateau from 0.8 up).
+
+**The held-out test half, run once** (mean Q / TC, n families):
+
+| %id | BALIS, sequence only | BALIS, with structure | SABRE, sequence only | SABRE, with structure |
+|---|---|---|---|---|
+| < 20 | 0.330 / 0.088 (13) | **0.494 / 0.233** | 0.352 / 0.107 (82) | **0.597 / 0.357** |
+| 20–30 | 0.714 / 0.529 (37) | **0.830 / 0.686** | 0.675 / 0.464 (75) | **0.874 / 0.752** |
+| 30–50 | 0.892 / 0.763 (31) | **0.923 / 0.820** | 0.871 / 0.751 (45) | **0.940 / 0.887** |
+| ≥ 50 | 0.935 / 0.840 (4) | **0.996 / 0.985** | 0.993 / 0.990 (4) | **1.000 / 1.000** |
+| all | 0.730 / 0.562 (85) | **0.820 / 0.680** | 0.595 / 0.395 (206) | **0.780 / 0.629** |
+
+For scale, the sequence-only tools on the same halves (all families): BALIS L-INS-i
+0.739 / 0.580, MUSCLE 5 0.760 / 0.591, FAMSA 0.730 / 0.559; SABRE L-INS-i 0.597 / 0.395,
+MUSCLE 5 0.631 / 0.427, FAMSA 0.597 / 0.401.
+
+**Structure gate: met.** With structures every bin scores at least as well as without, and
+the bins under 30% identity gain 12–25 Q. Sequence-only, chemsuite matches L-INS-i on SABRE.
+
+**The limit.** The first fit is seeded from the sequence posteriors. Below about 25% identity
+the seeds can be wrong or bunched in one segment, and then the fit is wrong (a synthetic family
+at 25% identity was recovered on one seed of four). A seed-free start (fragment
+superpositions, as TM-align does) would lift that bin further; it is the "fold alignment"
+the plan leaves for later.
+
+**Speed with structures** (50 × 400, synthetic coordinates, Windows, idle): 9.3 s, against
+7.3 s for the same run without them (the sequence-only figure above, 6.5 s, was measured on
+an earlier day; the difference is machine noise). Inside the 10 s gate, with little room.
 
 ## Kernel micro-benchmark (2026-11-26, Windows PC, Python 3.12, numpy 2.5.4, numba 0.68.1)
 
