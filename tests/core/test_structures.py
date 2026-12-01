@@ -29,6 +29,8 @@ from chemsuite.core.table.columns import (
     StructureColumn,
     TextColumn,
     concat_columns,
+    contents_hash,
+    flat_inputs,
 )
 
 from .conftest import DRUGS, molblock
@@ -79,6 +81,21 @@ def test_cell_states() -> None:
     assert column.pending_mask().tolist() == [False, False, False]
     assert column.invalid_mask().tolist() == [False, False, True]
     assert column.displays(np.arange(3)) == ["CCO", "", "C1CC"]
+
+
+def test_drawing_a_cell_leaves_its_contents_hash_but_an_edit_changes_it() -> None:
+    table = Table()
+    table.add_rows({"Structure": StructureColumn.from_texts(["CCO", "CCN", ""])})
+    slots = np.arange(3)
+    before = contents_hash(table.column("Structure"), slots)
+    cells = flat_inputs(table.column("Structure"), slots)
+    table.column("Structure").mol(0)  # parsed (its blob kept), as drawing it does
+    assert flat_inputs(table.column("Structure"), slots) != cells  # the blob is handed over
+    assert contents_hash(table.column("Structure"), slots) == before  # but it is the same
+    table.set_cells("Structure", [1], ["c1ccccc1"])
+    assert contents_hash(table.column("Structure"), slots) != before
+    with pytest.raises(TypeError):
+        contents_hash(TextColumn.from_texts(["a"]), np.arange(1))
 
 
 def test_molecules_are_cached() -> None:

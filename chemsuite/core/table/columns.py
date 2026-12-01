@@ -676,6 +676,17 @@ def flat_inputs(column: Column, slots: np.ndarray) -> list[bytes | str | None]:
     raise TypeError(f"{column.kind} cells are not structures")
 
 
+def contents_hash(column: Column, slots: np.ndarray) -> int:
+    """A hash of what the cells at *slots* of a parsed column hold, the same before and after
+    they are parsed: parsing keeps a blob made from a cell's text and leaves the text, while an
+    edit changes the text. (:func:`flat_inputs` hands over the blob once there is one, so a
+    hash of those changed whenever the table drew a structure for the first time.)"""
+    if not isinstance(column, ParsedColumn):
+        raise TypeError(f"{column.kind} cells are not structures")
+    texts, blobs = column._texts[slots].tolist(), column._blobs[slots].tolist()
+    return hash(tuple(text or blob for text, blob in zip(texts, blobs, strict=True)))
+
+
 def _plain_smiles(text: str) -> bool:
     return bool(text) and "\n" not in text and not any(s in text for s in _SMARTS_ONLY)
 

@@ -254,8 +254,6 @@ def test_tmap_keeps_its_mhfp6_values(window, qtbot, monkeypatch) -> None:
     import chemsuite.app.plots.graph as graph
 
     panel = open_plot(window, qtbot, "tmap")
-    panel.set_spec(fingerprint="mhfp6")
-    qtbot.waitUntil(lambda: panel.renderer.data is not None, timeout=60_000)
     calls = []
     real = graph.compute_mhfp
     monkeypatch.setattr(
@@ -263,9 +261,21 @@ def test_tmap_keeps_its_mhfp6_values(window, qtbot, monkeypatch) -> None:
         "compute_mhfp",
         lambda cells, *a, **kw: calls.append(len(cells)) or real(cells, *a, **kw),
     )
+    finder = panel.finders[graph.GraphFinder]
+
+    def built(neighbours: int) -> bool:  # the tree for these settings is drawn
+        key = finder._key
+        return key is not None and key[2:4] == (neighbours, "mhfp6") and not panel.waiting()
+
+    panel.set_spec(fingerprint="mhfp6")
+    qtbot.waitUntil(lambda: built(panel.spec().neighbours), timeout=60_000)
+    table = window.workspace.table
+    structures = table.column(panel.spec().structure)
+    for slot in table.slots_of(table.oids):
+        structures.obj(int(slot))  # the table draws them: each parsed, its blob kept
     panel.set_spec(neighbours=4)
-    qtbot.waitUntil(lambda: panel.renderer.data is not None, timeout=60_000)
-    assert calls == []  # the first build kept them
+    qtbot.waitUntil(lambda: built(4), timeout=60_000)
+    assert calls == [8]  # encoded once: drawing the cells did not make them look new
 
 
 def test_tmap_keeps_its_fingerprints(window, qtbot, monkeypatch) -> None:

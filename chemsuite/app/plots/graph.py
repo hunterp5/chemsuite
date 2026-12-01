@@ -46,7 +46,7 @@ from chemsuite.analysis.graphs.csn import (
 from chemsuite.analysis.graphs.mhfp import MinHashes, compute_mhfp
 from chemsuite.analysis.graphs.tmap import Tree, tmap
 from chemsuite.core.table import Table
-from chemsuite.core.table.columns import NUMBER, flat_inputs
+from chemsuite.core.table.columns import NUMBER, contents_hash, flat_inputs
 from chemsuite.plotting.data import numbers
 from chemsuite.plotting.style import scale_bins, scale_colors
 from chemsuite.sar.sali import EPSILON, within_groups
@@ -108,7 +108,8 @@ class GraphFinder(Finder):
         if len(oids) < 3:
             self.message = "⚠ Fewer than three structures."
             return None
-        self._cells = flat_inputs(table.column(column), table.slots_of(oids))
+        structures, slots = table.column(column), table.slots_of(oids)
+        self._cells = flat_inputs(structures, slots)
         if spec.kind == TMAP:
             settings: tuple = (spec.neighbours, spec.fingerprint)
         else:
@@ -121,7 +122,7 @@ class GraphFinder(Finder):
                 spec.edge_groups,
                 self._groups_hash(spec, oids),
             )
-        self._cells_hash = hash(tuple(self._cells))
+        self._cells_hash = contents_hash(structures, slots)  # not changed by drawing them
         return (spec.kind, column, *settings, oids.tobytes(), self._cells_hash)
 
     def _groups_hash(self, spec: PlotSpec, oids: np.ndarray) -> int:
