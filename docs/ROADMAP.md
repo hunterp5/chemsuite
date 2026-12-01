@@ -620,7 +620,11 @@ pip extra.
    chain or a pocket, with the linked ligand rows moving in the same undo step; predicted
    models (AlphaFold DB, PDB-REDO) fetched by accession. First because everything later needs
    residue correspondence: ensembles, PLIF across proteins, FEP mapping. **Plan approved
-   2026-11-26** in [ALIGN_PLAN.md](ALIGN_PLAN.md), phases A0–A6; A0 (licences, benchmark) next.
+   2026-11-26** in [ALIGN_PLAN.md](ALIGN_PLAN.md), phases A0–A6. **A0–A5 done (2026-11-30):**
+   the aligner meets its gates against MAFFT L-INS-i; Tools ▸ Align Sequences… and Superpose
+   Proteins… (one undo step moves the protein, its runs and its rows' ligands); kept
+   alignments in the Sequence window with a conservation row; Color ▸ By Conservation.
+   A6 (AlphaFold DB, PDB-REDO) next.
 2. **Docking and PLIF.** AutoDock Vina as an external program on every platform, Gnina optional
    (Linux, Windows through WSL); the box from a ligand or a selection; Meeko for PDBQT; one
    process per ligand with progress, cancel and finished rows kept; poses kept in the viewer's

@@ -4,12 +4,18 @@ Plan approved 2026-11-26. ROADMAP §7a 1 (Alignment and correspondence). A0's li
 decisions taken with the user the same day (in CLAUDE.md "Decided": matrices shipped with
 citations; benchmark sets local only; comparators in the WSL env `cs-align-bench`).
 
-**Status (2026-11-30):** A0 done; A1 done; A2 done except conservation; A3 done: sequence
-consistency from pair-HMM posteriors and a structure-aware library, meeting the RV11/RV12,
-speed and structure gates on held-out halves ([a0-review.md](align/a0-review.md)), gates
-approved by the user. A4's Qt-free core (`align/superpose.py`) done. Next: conservation, then
-A5 (the app). Note for A5: `superpose.fit`'s outlier cutoff is in multiples of the RMSD
-(PyMOL's convention), so the dialog labels it "× RMSD", not Å.
+**Status (2026-11-30):** A0–A5 done. A3: sequence consistency from pair-HMM posteriors
+and a structure-aware library, meeting the RV11/RV12, speed and structure gates on held-out
+halves ([a0-review.md](align/a0-review.md)), gates approved by the user. A4: `align/superpose.py`
+(PyMOL-style rejection in multiples of the RMSD, never below 0.5 Å). A5: alignments kept with
+the document (`workspace/alignments.py`); Superpose Proteins… moves the protein, its docking
+runs and its rows' 3D ligands in one undo step (`workspace/superpose.py`,
+`tools/macromolecule/superpose.py`); Align Sequences… and Superpose Proteins… dialogs; the
+Sequence window's aligned mode with a conservation row (`ui/aligned_rows.py`); Color ▸ By
+Conservation in ConSurf's nine grades (`workspace/conservation.py`). Next: A6 (AlphaFold DB
+and PDB-REDO). Not measured: the ClustalW-baseline gate on the test half. Known limit: the
+structural library is seeded by sequence posteriors, so below about 25% identity a fit can
+start from the wrong pairs; a seed-free fold alignment would lift that.
 
 ## Context
 
