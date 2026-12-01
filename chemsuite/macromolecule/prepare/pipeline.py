@@ -322,7 +322,7 @@ class _Repaired:
     filled: list[str] = field(default_factory=list)  # lone residues built
     closed: list[loops.Closed] = field(default_factory=list)  # loops built
     stubs: list[str] = field(default_factory=list)  # residues removed
-    shared: list[tuple[str, str]] = field(default_factory=list)  # ions removed, and kept
+    shared: list[tuple[str, str]] = field(default_factory=list)  # occupants removed, and those kept
 
 
 def _repair(
@@ -332,9 +332,9 @@ def _repair(
     library: Library,
     cancel: CancelToken | None,
 ) -> _Repaired:
-    """The repair stage: one ion per site, one location per atom, stubs removed, gaps built
+    """The repair stage: one occupant per site, one location per atom, stubs removed, gaps built
     (lone residues, then loops), missing atoms built and the ends left open capped."""
-    s, shared = repair.shared_ion_sites(s)
+    s, shared = repair.shared_sites(s)
     located = repair.one_location(s, _altlocs(s, chosen.altlocs, options.altloc))
     located, stubs = repair.remove_stubs(located)
     filled: list[str] = []

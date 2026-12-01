@@ -95,7 +95,7 @@ MID_CHAIN_ONLY = frozenset(["ASH", "GLH", "LYN", "CYM", "SEP", "S1P", "TPO", "T1
 #: the forms Prepare records (``prepare.solve.RECORDED``), as this module names them
 NEUTRAL_N = "N-neutral"  # ``prepare.sites.NEUTRAL_N``
 PROTEIN_STATES = frozenset(["HID", "HIE", "HIP", "ASH", "GLH", "LYN", "CYM", "TYM", NEUTRAL_N])
-OVERLAP = 0.5  # Å: two atoms of different residues closer than this cannot be simulated
+OVERLAP = 0.5  # Å: two heavy atoms of different residues closer than this cannot be simulated
 
 
 @dataclass(frozen=True)
@@ -232,11 +232,12 @@ class _Builder:
         self.overlaps()
 
     def overlaps(self) -> None:
-        """A problem for each pair of atoms of different residues closer than
-        :data:`OVERLAP`: the minimiser's forces between them are infinite (6H1M's Mg and Mn on
-        one site, before Prepare kept only one)."""
+        """A problem for each pair of heavy atoms of different residues closer than
+        :data:`OVERLAP`: held near where they start, they cannot part, and the forces between
+        them are infinite (6H1M's Mg and Mn on one site, before Prepare kept only one).
+        Hydrogens move freely in the first stage, so two of them this close part there."""
         s = self.s
-        shown = np.flatnonzero(self.active)
+        shown = np.flatnonzero(self.active & (s.element != 1))
         tree = cKDTree(s.xyz(0)[shown])
         for a, b in sorted(tree.query_pairs(OVERLAP)):
             i, j = int(shown[a]), int(shown[b])

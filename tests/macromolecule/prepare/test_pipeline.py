@@ -185,18 +185,26 @@ def _one_site(s: Structure, occupancies: tuple[float, float]) -> Structure:
     return replace(s, coords=coords, occupancy=occupancy)
 
 
-def test_two_ions_sharing_a_site_become_one(kinase) -> None:
+def test_two_occupants_sharing_a_site_become_one(kinase) -> None:
     shared = _one_site(kinase, (0.12, 0.38))
-    s, pairs = repair.shared_ion_sites(shared)
+    s, pairs = repair.shared_sites(shared)
     assert pairs == [("E/MN 351", "E/MN 352")] and s.n_atoms == kinase.n_atoms - 1
     # each fully there is no shared site: left for the simulation's build to refuse
-    s, pairs = repair.shared_ion_sites(_one_site(kinase, (1.0, 1.0)))
+    s, pairs = repair.shared_sites(_one_site(kinase, (1.0, 1.0)))
     assert not pairs and s.n_atoms == kinase.n_atoms
-    assert repair.shared_ion_sites(kinase)[1] == []
+    assert repair.shared_sites(kinase)[1] == []
     done = pipeline.prepare(shared, pipeline.Options(waters=pipeline.NONE))
     (removed,) = [f for f in done.report if f.kind == inspect.REMOVED]
     assert (removed.label, removed.text) == ("E/MN 351", "Removed: shares its site with E/MN 352")
     assert (done.structure.res_name == "MN").sum() == 1
+    # an ion and a water share a site as well (6L46's Cl- and a water): the water stays
+    ion, water = (kinase.atoms_of(_residue(kinase, label)).start
+                  for label in ("E/MN 351", "E/HOH 400"))  # fmt: skip
+    coords, occupancy = kinase.coords.copy(), kinase.occupancy.copy()
+    coords[:, water] = coords[:, ion]
+    occupancy[[ion, water]] = (0.3, 0.7)
+    pairs = repair.shared_sites(replace(kinase, coords=coords, occupancy=occupancy))[1]
+    assert pairs == [("E/MN 351", "E/HOH 400")]
 
 
 def test_crowded_waters_are_removed_and_reported(kinase) -> None:

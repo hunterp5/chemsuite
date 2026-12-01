@@ -2294,8 +2294,9 @@ X-ray maps cannot tell an Asn's oxygen from its nitrogen, so these are worked ou
   is **removed** (⚠ in the report, under Residues removed) and the residue before or after it
   takes the cap instead: 4AGC ends in a GLN 1169 that is only its N. A file without a deposited sequence (no SEQRES or
   entity sequence) keeps its chain ends as charged termini.
-- Two ions on one site, each partly there and not marked as alternate locations (6H1M's Mg
-  and Mn), are one ion: the more occupied is kept and the other **removed** (⚠). A water whose
+- Two ions, waters, ligands or additives on one site, each partly there and not marked as
+  alternate locations (6H1M's Mg and Mn, 6L46's Cl⁻ and a water, 9KVL's MPD and MRD), are
+  one: the more occupied is kept and the other **removed** (⚠). A water whose
   O is under 2.0 Å from another heavy atom (not an ion) is **removed** too (⚠, with the
   distance and what it was beside): no hydrogen bond is that short, and a minimization
   diverges there. Of two such waters, the one with the higher B-factor goes. A water kept by
@@ -2439,8 +2440,8 @@ disulfide, a ligand bonded to the protein, nucleic acids and glycans. A crosslin
 declares (6BBU's CYS 944 CB–LYS 953 NZ) can be broken by deleting one of its two atoms in the
 original structure and preparing again: Prepare rebuilds the atom without the link. A
 ligand OpenFF cannot take stops it too, named with OpenFF's reason: a heme (its charge model
-takes no iron) or a peroxide (Sage has no O–O bond). So do two atoms of different residues
-on top of each other. A run that diverges, ending with no energy or a force above
+takes no iron) or a peroxide (Sage has no O–O bond). So do two heavy atoms of different
+residues on top of each other. A run that diverges, ending with no energy or a force above
 10⁵ kJ/mol/nm, stops and names the residue where it did: two atoms there started too close.
 
 Each new protein is shown in place of the one it was made from, which is hidden; Undo removes

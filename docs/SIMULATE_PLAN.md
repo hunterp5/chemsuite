@@ -269,7 +269,7 @@ without instability and keeps the ligand in the pocket. It becomes Prepare's def
 if the clash score improves, the RMSD limit holds, the neutron marks do not regress, and the MD
 runs clean.
 
-**M5a done 2026-11-24** (the minimization metrics; M5b, the MD gate, is planned with §7a 5).
+**M5a done 2026-11-24, rerun 2026-12-01** (the minimization metrics; M5b, the MD gate, is planned with §7a 5).
 `scripts/review/minimise_review.py run` prepares each of the 262 P0 neutron entries as the
 `chemsuite` variant and minimizes it with `MinimiseSettings()` (ff14SB + Sage + TIP3P, GBn2,
 CUDA), writing both models from the same run (`out/chemsuite-prep`, `out/chemsuite-min`) and
@@ -278,57 +278,60 @@ the numbers (`out/minimise/<ID>.json`); `score` reports them.
 1.5 h on the Windows PC. The slow part is Prepare's ligand pKa (up to 10 min on some ligands,
 about 13 s per protonation form), not OpenMM (median 7 s).
 
-- **Coverage:** 167 of 262 minimized. 76 fail by design: 23 nonstandard residues (LLP, PCA,
-  SUI, CRQ…), 18 hemes (OpenFF's charge model refuses iron), 13 glycans, 11 covalent
-  ligands, 7 nucleic acids, 4 ligands with atoms missing. **19 fail for a defect**, the
-  test's ratchet:
-  - ligand hydrogen missing (6): the carbonic anhydrase sulfonamides bound to Zn (4G0C,
-    a named case, 5C8I, 6BBS, 6BC9, 6BCC; "an atom is missing a hydrogen (S)") and 13HO.
-    **The five sulfonamides fixed 2026-11-24** (14 defects left): RDKit's `AssignRadicals`
-    gives an aromatic S with a fixed hydrogen count a radical, so `prepared_form` now checks on a
-    Kekulé copy. They minimized, but **the Zn site collapsed in all five**: the sulfonamide N⁻
-    went from 2.0–2.4 to 1.71 Å, a sulfonyl O came in to 1.8 Å, and in 4G0C and 6BBS a water
-    came in and His119 left. Every metal site did the same (76 transition metals in 49
-    entries: contacts changed by a median 0.34 Å, max 2.75; Asp/Glu and waters came in to
-    1.6–2.1 Å on Ni, Co, Cu, Mn and Cd). A bare nonbonded ion overbinds; the RMSD limit did not
-    catch it. **Fixed 2026-11-24 with restraints** (`minimise.metal_contacts`/`metal_shell`,
-    `Stage.contacts`): each transition metal's contacts as Prepare reads them (an N, O or S
-    within 2.9 Å) are held at their prepared distance at 1000 kcal/mol/Å² (100 let the N⁻ in by
-    0.6 Å against a 2500 kJ/mol/nm pull), and its other heavy atoms within 6 Å kept no closer
-    than they start (4 Å let Glu106 in from 4.06 Å in 4G0C). After: contacts change by a median
-    0.04 Å, max 0.10, nothing comes in; RMSD and clashes unchanged, ligands median 0.63 →
-    0.55 Å. The bench test holds it (`test_the_metal_sites_hold`). A real metal model for MD
-    is in ROADMAP §7a 5. 13HO is something else: its A1D has no dictionary entry and the
-    geometry guess left every bond single;
-  - Prepare picks tyrosinate (TYM), which has no ff14SB template (5): 5TKI, 7T5D, 7T5E,
-    8E1W, 8RK1;
-  - a chain end left without OXT or cap (3): 1IU6, 3VXF, 5KWF;
-  - Mn(III) with no ion template (2): 6KK8, 7KKS;
-  - one each: an Arg with 22 atoms for a 24-atom template (2INQ), a ligand topology OpenFF
-    refuses (5VG1), NaN coordinates in the worker (6H1M).
-  Hemes fail in the worker with OpenFF's raw `ValueError`; build should name them as a
-  `Problem` instead.
-- **Heavy atoms held** (from the prepared start): RMSD median 0.26, p95 0.30, max 0.41 Å; two
-  entries over the 0.3 Å limit (2XQZ, 3INS), nine with a ⚠. Pocket median 0.31, p95 0.62 Å;
-  ligand median 0.38, p95 1.04, max 2.79 Å. The ligands that move most are additives in the
-  solvent (FMT, MPD, NO2, PEO, D3O in 9KVM, 9KVL, 4AR4, 9BVY); real ligands moving about 1 Å
-  are ADP in two kinases (21FE, 7F4X) and 8DG in 9MBE. Whether stage 3 holds ligands tightly
-  enough is a question for M5b.
+- **Coverage (rerun 2026-12-01 on current Prepare):** 179 of 262 minimized. 81 fail by
+  design: 20 nonstandard residues (LLP, PCA, SUI, CRQ, HIC…), 18 hemes (OpenFF's charge model
+  takes no iron; now a named problem, not a traceback), 14 glycans, 11 covalent ligands, 8
+  nucleic acids, 4 ligands with atoms missing, and 6 metal sites with no parameters: tyrosinate
+  bound to Cu or Fe (5TKI, 7T5D, 7T5E, 8RK1; correct, the deposits have no H on that OH) and
+  Mn(III) (6KK8, 7KKS; the Li–Merz sets have Mn²⁺ and Fe³⁺ only). Both wait for a bonded metal
+  model (§7a 5). **2 fail for a defect**, the test's ratchet: 1XQN (Glu183 OE1 starts 1.76 Å
+  from Ser185 OG; the run diverges, now refused) and 5VG1 (a peroxide, PER, which Sage has no
+  O–O bond for).
+- **What the 2026-11-24 run's 19 defects became:** the uncapped chain ends (1IU6, 5KWF) and
+  2INQ's Arg without CA were stub removal (2026-11-24); 13HO was the bench's PDB-format input
+  cutting A1DEY to A1D (`minimise_review.read_input` restores it; it then minimizes); 6H1M was
+  Mg and Mn on one point (0.38 + 0.12), now one site (`repair.shared_sites`, also 6L46's Cl⁻
+  and a water, 9KVL's MPD and MRD, four more in the set). The Zn sulfonamides were fixed the
+  same day (an RDKit radical on aromatic S, checked on a Kekulé copy), and their metal sites
+  collapsed until held: a bare nonbonded ion overbinds; the RMSD limit did not
+  catch it. **Fixed 2026-11-24 with restraints** (`minimise.metal_contacts`/`metal_shell`,
+  `Stage.contacts`): each transition metal's contacts as Prepare reads them (an N, O or S
+  within 2.9 Å) are held at their prepared distance at 1000 kcal/mol/Å² (100 let the N⁻ in by
+  0.6 Å against a 2500 kJ/mol/nm pull), and its other heavy atoms within 6 Å kept no closer
+  than they start (4 Å let Glu106 in from 4.06 Å in 4G0C). After: contacts change by a median
+  0.04 Å, max 0.10, nothing comes in; RMSD and clashes unchanged, ligands median 0.63 →
+  0.55 Å. The bench test holds it (`test_the_metal_sites_hold`). A real metal model for MD
+  is in ROADMAP §7a 5.
+- **Hidden blow-ups (found 2026-12-01):** eight entries counted as minimized in the first run
+  had diverged (6H1M, 9MBF, 1XQN, 9V6C, 5RSA, 9V6B, 5ZN0, 1IO5): energies to −3.6·10⁷ kJ/mol,
+  forces of 10⁸–10⁹ left (a minimized protein's largest is under 10⁴), RMSD near 0. Each
+  starts with two O under 1.8 Å apart, and a polar hydrogen (no van der Waals radius in Amber)
+  falls into one. `minimise.diverged` now refuses such a run (no energy, or a force above
+  10⁵ kJ/mol/nm), and Prepare removes a water whose O starts under 2.0 Å from another heavy
+  atom that is not an ion (`waters.crowded`; 367 of 48,627 waters in the set), which fixes
+  seven; 1XQN is protein–protein. The build refuses heavy atoms of two residues within 0.5 Å.
+- **Heavy atoms held** (from the prepared start): RMSD median 0.26, p95 0.29, max 0.30 Å; none
+  over the 0.3 Å limit, none with a ⚠. Pocket median 0.30, p95 0.51 Å; ligand median 0.43,
+  p95 1.01, max 1.59 Å. The ligands that move most are additives in the solvent (PEO, D3O in
+  9BVY, 4AR4); real ligands moving about 1 Å are 6U4 in 9MBF, 8DG in 9MBE and ADP in two
+  kinases (21FE, 7F4X). Whether stage 3 holds ligands tightly enough is a question for M5b.
 - **Clash score** (our own, Probe-like: pairs more than three bonds apart, hydrogens
   included, overlapping by 0.4 Å or more, H-bonds excepted, per 1000 atoms): median
-  28.3 → 2.3, p95 65.7 → 10.2; worse after in no entry.
-- **Neutron marks** (the same 167 entries): unchanged. Asn orientation 85.6 → 85.8%, ligand
-  polar-H count 95.9 → 95.6%, every other mark equal.
+  27.7 → 2.2, p95 62.1 → 4.7; worse after in no entry.
+- **Neutron marks** (the same 179 entries): unchanged. Asn orientation 85.4 → 85.5%, ligand
+  polar-H count 96.4 → 96.1%, every other mark equal.
 - **Polar hydrogens against the deposit's D**, as the share whose parent→H direction is
   turned more than 60° from the deposit's (drift of the parent atom cannot cause that):
-  Ser/Thr/Tyr/Cys 39.0 → 37.6% and waters 47.0 → 41.5% (better); Lys NH₃ 0.9 → 8.9% and
-  N-termini 3.7 → 7.2% (worse: surface amines swing in implicit solvent, the CE–NZ axis
-  tilting, not only the NH₃ turning); ligands 25.1 → 26.4%. Distance alone misleads here:
+  Ser/Thr/Tyr/Cys 38.9 → 37.4% and waters 46.8 → 41.0% (better); Lys NH₃ 0.8 → 9.4% and
+  N-termini 4.1 → 8.5% (worse: surface amines swing in implicit solvent, the CE–NZ axis
+  tilting, not only the NH₃ turning); ligands 24.1 → 25.5%. Distance alone misleads here:
   the held atoms drift by about 0.25 Å, carrying their hydrogens with them.
-- Named cases: 4PDJ, 7D6G, 2ZYE, 5MO0, 5MOQ, 4JEC and 5T8H all minimize (RMSD 0.24–0.28 Å,
-  ligand 0.17–0.57 Å, clashes 69–112 → 3–8); 4G0C fails (above).
+- **Metal sites:** 76 transition metals in 49 entries; contacts change by a median 0.05 Å,
+  max 0.10.
+- Named cases: all eight minimize, 4G0C included (RMSD 0.24–0.28 Å, ligand 0.17–0.65 Å,
+  clashes 69–119 → 3–17).
 
-Prepare's Minimize stays off by default: M5b is still owed, and the 19 defects come first.
+Prepare's Minimize stays off by default: M5b is still owed.
 
 ## Later phases this design carries (ROADMAP §7a 5–7, stated here so nothing is painted into a corner)
 

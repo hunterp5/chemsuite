@@ -684,11 +684,13 @@ other machine can pick it up. Update it at the end of a session that leaves work
   new protein `X-prep`/`X-min`; see M4 in the plan). **M5a is done** (2026-11-24, Windows PC:
   `scripts/review/minimise_review.py`, `tests/simulate/test_bench_minimise.py`; numbers under
   M5 in the plan): 167 of 262 neutron entries minimize, RMSD and clash score pass, neutron marks
-  unchanged, surface Lys NH₃ swing in GBn2. The five Zn sulfonamides (4G0C…) now build (an
-  RDKit radical on aromatic S), and every transition-metal site is held as Prepare left it
-  (they collapsed onto the bare ion before). **Next: the 14 defects left** (TYM with no
-  template; uncapped chain ends; Mn(III); 13HO's guessed bonds; heme refused as a raw OpenFF
-  error), lowering the test's `DEFECTS` ratchet as each is fixed.
+  unchanged, surface Lys NH₃ swing in GBn2. **Rerun 2026-12-01 on current Prepare: 179 of 262
+  minimize, 2 defects left** (1XQN: Glu183 OE1 starts 1.76 Å from Ser185 OG and the run
+  diverges; 5VG1: a peroxide Sage has no O–O bond for), the `DEFECTS` ratchet at 2. Eight runs
+  in the first M5a had diverged and passed as minimized (forces of 10⁸–10⁹ left); Minimise now
+  refuses those, and Prepare removes waters starting under 2.0 Å from another heavy atom and
+  keeps one occupant of a site shared partly by two. Metal-bound tyrosinate and Mn(III) count
+  as unsupported (user's call, 2026-12-01). Details under M5 in the plan.
   The run's outputs are local (`samples/prepare/out/{chemsuite-prep,chemsuite-min,minimise}`),
   so the Mac needs its own run (`run --only ID,…` reruns some). On Windows `run` keeps the PC
   awake itself (it slept mid-run once); on the Mac use `caffeinate -i`. A by-hand run with the real env (Prepare + Minimise on 181L)

@@ -24,8 +24,9 @@
   the CCD's ideal geometry). The side chain takes the ideal conformation, which is not
   checked for clashes. A residue missing on its own is built here (:func:`fill_single_gaps`);
   longer gaps are closed by :mod:`.loops`.
-- **Shared ion sites**: two ions on one site, each partly occupied and not marked as
-  alternate locations, are one ion: the more occupied is kept (:func:`shared_ion_sites`).
+- **Shared sites**: two ions, waters, ligands or additives on one site, each partly occupied
+  and not marked as alternate locations, are one: the more occupied is kept
+  (:func:`shared_sites`).
 - **Stubs**: an amino acid missing CA or C (or, at the C-side end of a stretch, its O) has
   nothing to build on or cap from, so it is removed (:func:`remove_stubs`). Its neighbours
   then end at a gap, which is filled or capped like any other (4AGC's last residue, GLN 1169,
@@ -46,7 +47,7 @@ from scipy.spatial import cKDTree
 from chemsuite.core.jobs import CancelToken, check
 
 from ..structure import edit
-from ..structure.model import AMINO, ION, Structure
+from ..structure.model import ADDITIVE, AMINO, ION, LIGAND, WATER, Structure
 from .hydrogens import HYDROGEN
 from .inspect import BACKBONE, CAPS, POLYMER, ends, last_in_chain, missing_atoms
 from .inspect import SPAN as BETWEEN  # this module's SPAN is a distance
@@ -62,7 +63,8 @@ CONTACT = 3.2  # Å: a built side-chain atom closer than this to another residue
 # ion's) is crowded
 TURN = 30  # degrees, the steps a built side chain is turned through
 BACKBONE_ATOMS = frozenset(["N", "CA", "C", "O", "OXT"])
-SAME_SITE = 0.5  # Å: two ions closer than this are one site
+SAME_SITE = 0.5  # Å: two residues with heavy atoms closer than this share a site
+SITED = (ION, WATER, LIGAND, ADDITIVE)  # what a deposit may put two of on one site
 
 
 def one_location(s: Structure, altlocs: dict[int, str] | None = None) -> Structure:
@@ -74,35 +76,43 @@ def one_location(s: Structure, altlocs: dict[int, str] | None = None) -> Structu
                    occupancy=np.ones(kept.n_atoms, dtype=kept.occupancy.dtype))  # fmt: skip
 
 
-def shared_ion_sites(s: Structure) -> tuple[Structure, list[tuple[str, str]]]:
-    """*s* with one ion on each site that a deposit fills with two, partly each and not as
-    alternate locations (6H1M's Mg 301 and Mn 302: 0.38 and 0.12 on the same point): of two
-    ions within :data:`SAME_SITE` whose occupancies add up to no more than one, the less
-    occupied (or, at equal occupancy, the later) is removed. Returns (removed, kept) labels."""
-    ions = [r for r in np.flatnonzero(s.res_kind == ION)
-            if s.atoms_of(int(r)).stop - s.atoms_of(int(r)).start == 1
-            and s.altloc[s.atoms_of(int(r)).start] == ""]  # fmt: skip
-    if len(ions) < 2:
+def shared_sites(s: Structure) -> tuple[Structure, list[tuple[str, str]]]:
+    """*s* with one occupant on each site that a deposit fills with two, partly each and not
+    as alternate locations: 6H1M's Mg and Mn (0.38 and 0.12 on one point), 6L46's Cl⁻ and a
+    water (0.29 and 0.68), 9KVL's MPD and MRD (0.70 and 0.30). Of two ions, waters, ligands
+    or additives with heavy atoms within :data:`SAME_SITE` of each other whose occupancies
+    (each its heavy atoms' mean) add up to no more than one, the less occupied (or, at equal
+    occupancy, the later) is removed. Returns (removed, kept) labels."""
+    heavy = np.flatnonzero(np.isin(s.atom_kind, list(SITED)) & (s.element != HYDROGEN)
+                           & (s.altloc == ""))  # fmt: skip
+    if len(heavy) < 2:
         return s, []
-    atom = np.array([s.atoms_of(int(r)).start for r in ions])
-    occupancy = s.occupancy[atom].astype(float)
-    rank = {k: n for n, k in enumerate(sorted(range(len(ions)), key=lambda k: (-occupancy[k], k)))}
-    tree = cKDTree(s.coords[0][atom])
-    removed: set[int] = set()
-    pairs: list[tuple[str, str]] = []
-    for k in sorted(rank, key=rank.__getitem__):
-        if k in removed:
-            continue
-        for j in tree.query_ball_point(s.coords[0][atom[k]], SAME_SITE):
-            if rank[j] <= rank[k] or j in removed or occupancy[k] + occupancy[j] > 1 + 1e-3:
-                continue
-            removed.add(j)
-            pairs.append((s.residue_label(int(ions[j])), s.residue_label(int(ions[k]))))
-    gone = np.zeros(s.n_atoms, dtype=bool)
-    gone[atom[sorted(removed)]] = True
+    residue = s.residue_of
+    pairs = {
+        (int(residue[heavy[a]]), int(residue[heavy[b]]))
+        for a, b in cKDTree(s.coords[0][heavy]).query_pairs(SAME_SITE)
+    }
+    pairs = {(min(p), max(p)) for p in pairs if p[0] != p[1]}
     if not pairs:
         return s, []
-    return edit.delete(s, gone), pairs
+    involved = sorted({r for p in pairs for r in p})
+    occupancy = {r: float(s.occupancy[heavy[residue[heavy] == r]].mean()) for r in involved}
+    first = sorted(involved, key=lambda r: (-occupancy[r], r))
+    removed: dict[int, int] = {}
+    for kept in first:
+        if kept in removed:
+            continue
+        for a, b in sorted(pairs):
+            other = b if a == kept else a if b == kept else None
+            if (other is None or other in removed or first.index(other) < first.index(kept)
+                    or occupancy[kept] + occupancy[other] > 1 + 1e-3):  # fmt: skip
+                continue
+            removed[other] = kept
+    if not removed:
+        return s, []
+    gone = np.isin(residue, list(removed))
+    labels = [(s.residue_label(r), s.residue_label(k)) for r, k in sorted(removed.items())]
+    return edit.delete(s, gone), labels
 
 
 def remove_stubs(s: Structure) -> tuple[Structure, list[str]]:

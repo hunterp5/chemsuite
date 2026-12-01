@@ -189,6 +189,19 @@ def test_two_atoms_on_top_of_each_other_block(kinase) -> None:
     coords[:, second] = coords[:, first]
     found = _texts(build.problems(replace(s, coords=coords), kinase.states))
     assert "E/MN 351: On top of E/MN 352: remove one of them" in found
+    # two hydrogens part in the first stage (3R98's Tyr HH 0.36 Å from a water's H)
+    hydrogens = np.flatnonzero(s.element == 1)
+    one, other = (
+        hydrogens[0],
+        next(i for i in hydrogens if s.residue_of[i] != s.residue_of[hydrogens[0]]),
+    )
+    coords = s.coords.copy()
+    coords[:, other] = coords[:, one]
+    assert not [
+        t
+        for t in _texts(build.problems(replace(s, coords=coords), kinase.states))
+        if "On top of" in t
+    ]
 
 
 def test_a_crosslink_between_amino_acids_blocks(crambin) -> None:
