@@ -20,7 +20,6 @@ from __future__ import annotations
 
 import math
 from collections.abc import Callable, Sequence
-from functools import lru_cache
 
 import numpy as np
 from PySide6.QtCore import QItemSelectionModel, QPointF, Qt, Signal
@@ -32,12 +31,13 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-from rdkit import Chem, rdBase
+from rdkit import Chem
 
 from chemsuite.app.document.tools import ToolContext, ToolPanel
 from chemsuite.app.widgets.result_table import Drawing
 from chemsuite.core.depict import render_png
 from chemsuite.sar.mmp import Pair, Transform, pair_depiction, readable
+from chemsuite.sar.mmp_layout import group_layout
 from chemsuite.tools.similarity.common import labels
 
 from .common import ResultTable, cell_mol
@@ -62,23 +62,13 @@ def transform_rows(found: list[Transform]) -> list[list]:
     ]
 
 
-@lru_cache(maxsize=2048)
-def _fragment_mol(group: str) -> Chem.Mol | None:
-    """A changing group as drawn: its attachment point a wavy line, map numbers left out."""
-    params = Chem.SmilesParserParams()
-    params.removeHs = False  # keep the H of the hydrogen group
-    with rdBase.BlockLogs():
-        mol = Chem.MolFromSmiles(group, params)
-    if mol is None:
-        return None
-    for atom in mol.GetAtoms():
-        atom.SetAtomMapNum(0)
-    return mol
+def fragment_drawing(group: str, reference: str | None = None) -> Drawing:
+    """A changing group drawn with its attachment point (a wavy line) on the left; a "to"
+    group is given its "from" group as *reference*, so the two are drawn the same way round
+    (:func:`group_layout`)."""
 
-
-def fragment_drawing(group: str) -> Drawing:
     def draw(width: int, height: int, scale: float, dark: bool) -> bytes | None:
-        mol = _fragment_mol(group)
+        mol = group_layout(group, reference)
         if mol is None:
             return None
         return render_png(mol, width, height, scale=scale, dark=dark, attachments=True)
@@ -209,13 +199,16 @@ class MmpPanel(ToolPanel):
         self.by_row: dict[int, list[int]] | None = None  # input row → its transformations
         self.shown: list[int] = []  # the transformations listed (indices into found)
         texts = rows if rows is not None else transform_rows(found)
-        fragments: dict[str, Drawing] = {}
+        fragments: dict[tuple[str, str | None], Drawing] = {}
+
+        def drawing(group: str, reference: str | None = None) -> Drawing:
+            key = (group, reference)
+            if key not in fragments:
+                fragments[key] = fragment_drawing(group, reference)
+            return fragments[key]
+
         self.rows = [
-            [
-                fragments.setdefault(t.from_group, fragment_drawing(t.from_group)),
-                fragments.setdefault(t.to_group, fragment_drawing(t.to_group)),
-                *text[2:],
-            ]
+            [drawing(t.from_group), drawing(t.to_group, t.from_group), *text[2:]]
             for t, text in zip(found, texts, strict=True)
         ]
         self.transforms = ResultTable(

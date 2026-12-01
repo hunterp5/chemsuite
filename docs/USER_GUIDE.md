@@ -2648,7 +2648,8 @@ reopened file still has its routes.
 ### Statistics
 
 Data ▸ Table ▸ Statistics… opens a panel with five tabs. It works on the shown rows, all rows, or the
-selected rows, and recalculates as the data, filters or selection change.
+selected rows, and recalculates as the data, filters or selection change. Every tab's choices
+are saved with the document. Hover over a method or test for what it does.
 
 | Tab | What it gives |
 |---|---|
@@ -3050,7 +3051,11 @@ at one place. H → X changes are included.
   **Pairs**, **Mean Δ**, **SD**, and how many pairs go **Up** and **Down**. Δ is the "to"
   compound's activity minus the "from" compound's.
 - The panel draws each transformation's **From** and **To** groups, the attachment point as a
-  wavy line. They sort, and **Copy Transformations** copies them, as SMILES (`*Cl`, `H`).
+  wavy line. Every group is drawn the same way round: the attachment on the left, the bond
+  from it pointing right, branches above the line. The **To** group is then laid out on its
+  **From** group wherever the two share a shape, whatever the elements: H → Me puts the two
+  atoms in the same place, and 3-chlorophenyl → 3-fluorophenyl puts the F where the Cl was.
+  They sort, and **Copy Transformations** copies them, as SMILES (`*Cl`, `H`).
 - Choosing a transformation (or several) lists its pairs below, both compounds drawn the same
   way round on the part they share, with the changed part highlighted (for H, the atom it sits
   on).
