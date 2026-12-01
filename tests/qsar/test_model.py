@@ -77,6 +77,7 @@ def a_fit(task: str = "regression", rows: int = 140, **changes):
 
 
 # -- the three that matter ------------------------------------------------------------------
+@pytest.mark.slow
 def test_a_saved_model_predicts_the_same_numbers_when_reopened(tmp_path):
     fitted, pool = a_fit()
     path = fitted.model.save(tmp_path / "model")
@@ -89,6 +90,7 @@ def test_a_saved_model_predicts_the_same_numbers_when_reopened(tmp_path):
     assert np.allclose(before.distance, after.distance)
 
 
+@pytest.mark.slow
 def test_reopening_a_model_never_unpickles(tmp_path):
     """A model file can be mailed around, so the loader must not be a way to run code."""
     buffer = io.BytesIO()
@@ -101,6 +103,7 @@ def test_reopening_a_model_never_unpickles(tmp_path):
     assert b"pickle" not in path.read_bytes().lower()
 
 
+@pytest.mark.slow
 def test_a_fresh_interpreter_applies_it_without_scikit_learn(tmp_path):
     """The point of the arrays: no scikit-learn on the apply path, and nothing imports it."""
     fitted, pool = a_fit()
@@ -131,6 +134,7 @@ def test_a_fresh_interpreter_applies_it_without_scikit_learn(tmp_path):
 
 
 # -- what the archive carries ---------------------------------------------------------------
+@pytest.mark.slow
 def test_the_model_knows_what_it_was_trained_on():
     fitted, _pool = a_fit(rows=140)
     model = fitted.model
@@ -149,6 +153,7 @@ def test_the_scores_are_the_out_of_fold_ones():
     assert fitted.model.objective == "rmse"
 
 
+@pytest.mark.slow
 def test_the_leaderboard_and_the_lineage_are_saved(tmp_path):
     fitted, _pool = a_fit()
     back = load(fitted.model.save(tmp_path / "m.csqm"))
@@ -159,6 +164,7 @@ def test_the_leaderboard_and_the_lineage_are_saved(tmp_path):
     assert back.lineage[0]["rows"] == len(back.training)
 
 
+@pytest.mark.slow
 def test_a_refit_adds_a_line_to_the_lineage():
     fitted, _pool = a_fit()
     again = fitted.model.with_lineage("refit", {"rmse": 0.3}, rows=200)
@@ -167,6 +173,7 @@ def test_a_refit_adds_a_line_to_the_lineage():
     assert len(fitted.model.lineage) == 1, "the model itself did not change"
 
 
+@pytest.mark.slow
 def test_a_not_a_number_score_survives_the_manifest(tmp_path):
     fitted, _pool = a_fit()
     broken = model_module.Model(
@@ -208,6 +215,7 @@ def test_asking_a_regression_for_class_names_is_refused():
 
 
 # -- refusals -------------------------------------------------------------------------------
+@pytest.mark.slow
 def test_a_pool_of_the_wrong_width_is_refused_with_advice():
     fitted, pool = a_fit()
     with pytest.raises(ModelError, match="Rebuild it from the model's own recipe"):
@@ -257,6 +265,7 @@ def test_a_training_row_needs_both_a_key_and_a_value():
         Training(np.array(["a", "b"]), np.array([1.0]))
 
 
+@pytest.mark.slow
 def test_a_model_is_named_for_what_it_predicts():
     fitted, _pool = a_fit()
     assert fitted.model.title.startswith("y (")

@@ -26,6 +26,8 @@ import sys
 import time
 from pathlib import Path
 
+import pytest
+
 from tests.gui import gui
 from tests.processes import alive, kill
 
@@ -107,6 +109,7 @@ if __name__ == "__main__":
 """
 
 
+@pytest.mark.slow
 @gui
 def test_closing_the_last_window_ends_everything(tmp_path) -> None:
     script = tmp_path / "app.py"

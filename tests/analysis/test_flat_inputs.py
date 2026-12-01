@@ -139,6 +139,7 @@ def test_constellation_cores_are_the_same(cells) -> None:
     assert cores_chunk((0.67, before)) == cores_chunk((0.67, after))
 
 
+@pytest.mark.slow
 def test_pka_is_the_same() -> None:
     """The pKa model makes its own conformers from SMILES, so a cell's do not reach it."""
     cells = [three_d(s) for s in ("CC(C)Cc1ccc(C(C)C(=O)O)cc1", "CN(C)CCCc1ccccc1")]

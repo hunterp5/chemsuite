@@ -147,6 +147,7 @@ def test_map_options_follow_the_method(chem) -> None:
     assert options["epochs"] is None and options["guide"] is None and options["dims"] == 2
 
 
+@pytest.mark.slow
 def test_pca_map_on_other_components(chem, qtbot) -> None:
     table = chem.workspace.table
     dialog = chem.open_tool("space_map_pca")

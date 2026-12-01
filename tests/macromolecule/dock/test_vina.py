@@ -76,6 +76,7 @@ def test_an_output_whose_scores_are_missing_is_an_error() -> None:
         vina._poses(silent)
 
 
+@pytest.mark.slow
 def test_docking_a_ligand_back_into_its_own_pocket_finds_its_pose(pocket) -> None:
     """The real binary, at the lowest exhaustiveness there is: poses, ranked, inside the box."""
     poses = vina.dock_one(

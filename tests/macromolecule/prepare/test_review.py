@@ -216,6 +216,7 @@ def test_without_repair_the_file_keeps_its_locations_and_offers_no_choice(lysozy
     assert not any(c.kind == review.ALTLOC for c in found.choices)
 
 
+@pytest.mark.slow
 def test_each_crystal_water_can_be_kept_or_dropped(kinase) -> None:
     near = pipeline.Options(waters=pipeline.NEAR_LIGANDS)
     found = review.survey("PKA", kinase, near)

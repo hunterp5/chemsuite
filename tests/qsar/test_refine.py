@@ -99,6 +99,7 @@ def test_a_new_compound_joins_the_training_set() -> None:
     assert "4 new" in merged.summary
 
 
+@pytest.mark.slow
 def test_a_compound_the_table_no_longer_has_is_carried_and_counted() -> None:
     """Its features are not in this pool, so it cannot be refitted — and that is reported."""
     fitted, pool, y, keys = a_fit()
@@ -110,6 +111,7 @@ def test_a_compound_the_table_no_longer_has_is_carried_and_counted() -> None:
     assert (merged.rows[-10:] < 0).all(), "a carried row has no place in the pool"
 
 
+@pytest.mark.slow
 def test_a_structure_that_cannot_be_read_counts_as_new() -> None:
     """With no key there is nothing to match on, so it is never mistaken for a known one."""
     fitted, pool, y, keys = a_fit()
@@ -151,6 +153,7 @@ def test_a_refit_reports_its_own_score_not_the_old_one() -> None:
     assert len(again.model.training) == len(again.rows)
 
 
+@pytest.mark.slow
 def test_a_refit_keeps_the_recipe_and_the_name() -> None:
     fitted, pool, y, keys = a_fit()
     named = fitted.model.__class__(**{**fitted.model.__dict__, "label": "March model"})
@@ -169,6 +172,7 @@ def test_a_refit_keeps_the_recipe_and_the_name() -> None:
     assert again.model.created == named.created
 
 
+@pytest.mark.slow
 def test_more_effort_can_be_asked_for_on_a_refit() -> None:
     """A model first fitted Quick can be refitted harder once the data is worth it.
 

@@ -50,6 +50,7 @@ def test_a_water_points_a_hydrogen_at_each_pair_of_neighbours() -> None:
     assert np.cross(h1, h2) @ np.cross(a, b) != 0  # in their plane, one each side
 
 
+@pytest.mark.slow
 def test_waters_near_ligands_are_sites_and_every_water_gets_hydrogens() -> None:
     s = load("5mo0_pocket.cif.gz")
     s = s.subset(s.element != 1)

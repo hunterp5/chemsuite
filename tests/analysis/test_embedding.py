@@ -93,6 +93,7 @@ def test_self_organising_map() -> None:
     assert 220 <= rows * columns <= 330 and rows <= columns
 
 
+@pytest.mark.slow
 def test_fingerprint_pca_matches_sklearn() -> None:
     from sklearn.decomposition import PCA
 
@@ -152,6 +153,7 @@ def test_umap_and_tsne_settings() -> None:
     assert _separated(result.coords[:-1], labels)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("method", ["pca", "umap", "tsne", "pacmap"])
 def test_three_dimensional_maps(method) -> None:
     columns, labels = _blobs()
@@ -187,6 +189,7 @@ def test_pacmap_on_fingerprints_and_settings() -> None:
         embed(features, "pacmap", dims=4)
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("method", ["tsne", "pacmap"])
 def test_bit_distances_without_pca_keep_the_series_apart(method) -> None:
     chains = ["C" * i + "O" for i in range(2, 12)]
@@ -223,6 +226,7 @@ def test_bit_neighbours_are_the_nearest_rows(monkeypatch) -> None:
         assert sorted(differ[near[row]]) == sorted(differ)[:3]
 
 
+@pytest.mark.slow
 def test_combined_features_weigh_both_blocks() -> None:
     smiles = ["CCO", "CCCO", "CCCCO", "c1ccccc1", "Cc1ccccc1", "CCc1ccccc1", "", "CCCCCO"]
     fps = compute_fingerprints(smiles)

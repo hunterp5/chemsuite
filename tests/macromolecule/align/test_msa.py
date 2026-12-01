@@ -43,6 +43,7 @@ def _random_family(rng: np.random.Generator, count: int) -> list[str]:
     return out
 
 
+@pytest.mark.slow
 @pytest.mark.parametrize("library", [0.0, msa.LIBRARY])
 def test_every_residue_is_placed_once_in_order(library: float) -> None:
     rng = np.random.default_rng(5)

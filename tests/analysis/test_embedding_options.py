@@ -140,6 +140,7 @@ def test_pca_fitted_on_some_rows_projects_the_rest() -> None:
     assert np.allclose(alone, placed)
 
 
+@pytest.mark.slow
 def test_pca_writes_more_components_and_loadings() -> None:
     columns, _labels = _blobs()
     constant = np.ones(60)

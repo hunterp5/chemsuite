@@ -230,6 +230,7 @@ def test_a_fit_writes_its_columns_and_keeps_the_model(chem, qtbot) -> None:
 
 
 # -- the document part -----------------------------------------------------------------------
+@pytest.mark.slow
 def test_the_part_keeps_models_as_assets_and_saves_only_their_ids(chem) -> None:
     from chemsuite.tools.qsar.part import MODEL_KIND, QsarModels
 
@@ -251,6 +252,7 @@ def test_the_part_keeps_models_as_assets_and_saves_only_their_ids(chem) -> None:
     assert np.allclose(again.model(asset).predict(pool).predicted, model.predict(pool).predicted)
 
 
+@pytest.mark.slow
 def test_an_undone_fit_takes_its_model_out_of_the_list(chem) -> None:
     from chemsuite.tools.qsar.part import QsarModels
 
@@ -312,6 +314,7 @@ def test_every_name_gets_exactly_one_column_of_values(task: str) -> None:
         assert len(column) == len(fitted.rows), name
 
 
+@pytest.mark.slow
 def test_the_written_prediction_is_the_out_of_fold_one() -> None:
     """The table must not show the model marking its own homework.
 
@@ -341,6 +344,7 @@ def test_refine_says_what_to_do_when_there_is_no_model(chem) -> None:
     assert not dialog.primary.isEnabled()
 
 
+@pytest.mark.slow
 def test_a_saved_model_can_be_applied_from_a_file(chem, tmp_path, qtbot) -> None:
     """A model is a file a colleague can be sent; this is the receiving end."""
     from chemsuite.qsar.model import load
@@ -356,6 +360,7 @@ def test_a_saved_model_can_be_applied_from_a_file(chem, tmp_path, qtbot) -> None
     dialog.close()
 
 
+@pytest.mark.slow
 def test_the_pickle_export_is_refused_for_a_reopened_model(chem) -> None:
     """The archive keeps arrays, not a scikit-learn object, so there is nothing to pickle."""
     from chemsuite.tools.qsar.export_python import exportable
@@ -369,6 +374,7 @@ def test_the_pickle_export_is_refused_for_a_reopened_model(chem) -> None:
     assert "Save Model" in why
 
 
+@pytest.mark.slow
 def test_applying_a_model_that_needs_a_column_this_document_lacks_is_refused(chem) -> None:
     """A recipe travels with the model, and can name a column another document never had.
 
@@ -401,6 +407,7 @@ def test_applying_a_model_that_needs_a_column_this_document_lacks_is_refused(che
     assert np.isnan(read["Nothing At All"]).all()
 
 
+@pytest.mark.slow
 def test_a_model_and_its_panel_come_back_when_the_document_reopens(chem, qtbot, tmp_path) -> None:
     """Documents reopen exactly as saved, and a model belongs to the document.
 

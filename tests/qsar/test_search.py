@@ -80,6 +80,7 @@ def test_it_recovers_a_model_that_is_really_there():
     assert set(SIGNAL) <= set(outcome.model.selection.kept.tolist())
 
 
+@pytest.mark.slow
 def test_a_shuffled_target_scores_nothing():
     """The leakage test. Selection and tuning sit inside the folds, so there is nothing to
     find here and the search must report that it found nothing."""
@@ -90,6 +91,7 @@ def test_a_shuffled_target_scores_nothing():
     assert abs(outcome.scores["spearman"]) < 0.3, outcome.scores
 
 
+@pytest.mark.slow
 def test_a_shuffled_class_label_scores_a_coin_toss():
     x, y, classes = classes_pool()
     shuffled = np.random.default_rng(7).permutation(y)
@@ -99,6 +101,7 @@ def test_a_shuffled_class_label_scores_a_coin_toss():
 
 
 # -- what comes back ------------------------------------------------------------------------
+@pytest.mark.slow
 def test_every_row_is_predicted_out_of_fold_exactly_once():
     x, y = a_pool(rows=120, noise=10)
     outcome = search.run(x, y, np.arange(len(y)), a_recipe())
@@ -165,6 +168,7 @@ def test_the_same_seed_gives_the_same_model():
     assert first.scores == again.scores
 
 
+@pytest.mark.slow
 def test_a_hole_in_the_pool_is_filled_not_fatal():
     x, y = a_pool(rows=140, noise=10)
     x[::7, 0] = np.nan

@@ -129,6 +129,7 @@ def _prepared(name: str, ph: float, pka) -> pipeline.Prepared:
     return pipeline.prepare(s, pipeline.Options(ph=ph, waters=pipeline.NONE), ligand_model=pka)
 
 
+@pytest.mark.slow
 def test_the_report_names_the_model_or_says_the_ligands_are_as_drawn() -> None:
     for model, line in ((Stub(), "Protonation states by stub"),
                         (None, "Kept as drawn: no pKa model")):  # fmt: skip
@@ -146,6 +147,7 @@ def model() -> ModelStates:
     return ModelStates(weights.predictor())
 
 
+@pytest.mark.slow
 def test_benzamidine_in_trypsin_is_the_amidinium(model) -> None:
     """Trypsin with benzamidine (5MO0, neutron): both N carry two D, the charge on Asp189."""
     done = _prepared("5mo0_pocket.cif.gz", BENZAMIDINE_PH, model)

@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import subprocess
 
+import pytest
 from rdkit import Chem
 
 from chemsuite.macromolecule.dock import export, vina
@@ -115,6 +116,7 @@ def test_a_ligand_meeko_cannot_type_is_reported_and_the_rest_written(tmp_path) -
     assert [r["name"] for r in export.read_manifest(tmp_path / export.MANIFEST)] == ["ok"]
 
 
+@pytest.mark.slow
 def test_the_saved_folder_docks_at_the_command_line(pocket, tmp_path) -> None:
     """The point of the feature: the folder chemsuite writes runs as it stands, with the
     ligands passed as one --batch argument, and Vina names its output after each input."""
