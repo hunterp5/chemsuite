@@ -65,6 +65,22 @@ def a_pool(rows: int = 160, noise: int = 40, seed: int = 0, strength: float = 1.
     return x, y
 
 
+#: the plumbing tests are about rows and folds, not which model wins: no boosting either
+PLUMBING = ("rf", "mlp", "hgb")
+
+
+@pytest.fixture(scope="module")
+def searched():
+    """One search on the 120-row pool, shared by the tests that only read its outcome, with
+    the progress it reported along the way."""
+    x, y = a_pool(rows=120, noise=10)
+    seen: list[tuple[int, int]] = []
+    outcome = search.run(
+        x, y, np.arange(len(y)), a_recipe(), progress=lambda d, t: seen.append((d, t))
+    )
+    return x, y, outcome, seen
+
+
 def classes_pool(rows: int = 200, noise: int = 30, seed: int = 0):
     x, raw = a_pool(rows, noise, seed)
     y = (raw > np.median(raw)).astype(np.int64)
@@ -102,18 +118,16 @@ def test_a_shuffled_class_label_scores_a_coin_toss():
 
 # -- what comes back ------------------------------------------------------------------------
 @pytest.mark.slow
-def test_every_row_is_predicted_out_of_fold_exactly_once():
-    x, y = a_pool(rows=120, noise=10)
-    outcome = search.run(x, y, np.arange(len(y)), a_recipe())
+def test_every_row_is_predicted_out_of_fold_exactly_once(searched):
+    _x, _y, outcome, _seen = searched
     assert (outcome.fold >= 0).all()
     assert sorted(set(outcome.fold.tolist())) == list(range(a_recipe().budget_spec.outer))
     assert np.isfinite(outcome.predicted).all()
 
 
 @pytest.mark.slow
-def test_the_headline_score_is_the_out_of_fold_score_not_the_fit():
-    x, y = a_pool(rows=120, noise=10)
-    outcome = search.run(x, y, np.arange(len(y)), a_recipe())
+def test_the_headline_score_is_the_out_of_fold_score_not_the_fit(searched):
+    x, y, outcome, _seen = searched
     from chemsuite.qsar.metrics import regression_scores
 
     own_fit = regression_scores(y, search.predict(outcome.model, x, np.arange(len(y))))
@@ -139,9 +153,8 @@ def test_the_leaderboard_covers_the_candidates_and_is_sorted():
 
 
 @pytest.mark.slow
-def test_the_kept_model_is_one_of_the_candidates_and_can_predict_again():
-    x, y = a_pool(rows=120, noise=10)
-    outcome = search.run(x, y, np.arange(len(y)), a_recipe())
+def test_the_kept_model_is_one_of_the_candidates_and_can_predict_again(searched):
+    x, _y, outcome, _seen = searched
     assert outcome.model.candidate in {c.key for c in zoo.for_task("regression")}
     again = search.predict(outcome.model, x, np.arange(10))
     assert again.shape == (10,)
@@ -159,10 +172,9 @@ def test_a_classification_comes_back_with_class_scores():
 
 
 @pytest.mark.slow
-def test_the_same_seed_gives_the_same_model():
-    x, y = a_pool(rows=120, noise=10)
-    first = search.run(x, y, np.arange(len(y)), a_recipe(seed=5))
-    again = search.run(x, y, np.arange(len(y)), a_recipe(seed=5))
+def test_the_same_seed_gives_the_same_model(searched):
+    x, y, first, _seen = searched
+    again = search.run(x, y, np.arange(len(y)), a_recipe())
     assert first.model.candidate == again.model.candidate
     assert first.model.params == again.model.params
     assert first.scores == again.scores
@@ -172,7 +184,7 @@ def test_the_same_seed_gives_the_same_model():
 def test_a_hole_in_the_pool_is_filled_not_fatal():
     x, y = a_pool(rows=140, noise=10)
     x[::7, 0] = np.nan
-    outcome = search.run(x, y, np.arange(len(y)), a_recipe())
+    outcome = search.run(x, y, np.arange(len(y)), a_recipe(without=PLUMBING))
     assert math.isfinite(outcome.scores["rmse"])
 
 
@@ -181,7 +193,7 @@ def test_only_the_rows_given_are_used():
     x, y = a_pool(rows=160, noise=10)
     rows = np.arange(0, 120)
     y[120:] = np.nan  # the rows left out have no value at all
-    outcome = search.run(x, y, rows, a_recipe())
+    outcome = search.run(x, y, rows, a_recipe(without=PLUMBING))
     assert (outcome.fold[120:] == -1).all()
     assert math.isfinite(outcome.scores["r2"])
 
@@ -216,10 +228,8 @@ def test_the_basis_is_fitted_on_the_training_rows_alone():
     assert basis.selection.kept.tolist() == only.selection.kept.tolist()
 
 
-def test_progress_counts_up_and_cancel_stops_the_search():
-    x, y = a_pool(rows=120, noise=10)
-    seen: list[tuple[int, int]] = []
-    search.run(x, y, np.arange(len(y)), a_recipe(), progress=lambda d, t: seen.append((d, t)))
+def test_progress_counts_up_and_cancel_stops_the_search(searched):
+    x, y, _outcome, seen = searched
     assert seen and [d for d, _ in seen] == sorted(d for d, _ in seen)
     assert seen[-1][0] <= seen[-1][1]
 
@@ -237,7 +247,8 @@ def test_progress_counts_up_and_cancel_stops_the_search():
 def test_a_scaffold_like_split_is_honored():
     x, y = a_pool(rows=150, noise=10)
     groups = as_groups([f"series{i % 5}" for i in range(len(y))])
-    outcome = search.run(x, y, np.arange(len(y)), a_recipe(split="scaffold"), groups=groups)
+    recipe = a_recipe(split="scaffold", without=PLUMBING)
+    outcome = search.run(x, y, np.arange(len(y)), recipe, groups=groups)
     assert math.isfinite(outcome.scores["rmse"])
 
 

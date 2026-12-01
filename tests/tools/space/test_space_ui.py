@@ -27,6 +27,28 @@ ALCOHOLS = [f"{'C' * k}O" for k in range(1, 11)]
 AROMATICS = [f"c1ccccc1{'C' * k}" for k in range(10)]
 
 
+@pytest.fixture(scope="module")
+def one_wide_process():
+    """The worker process UMAP, t-SNE and PaCMAP run in, shared by the whole file.
+
+    Each window's job runner starts its own, so every test would import UMAP and compile its
+    numba code again in a fresh process (most of a minute on CI). One thread, as the test
+    workers already fill the cores.
+    """
+    from chemsuite.core.jobs.parallel import process_pool
+
+    pool = process_pool(1, threads=1)
+    yield pool
+    pool.shutdown(cancel_futures=True)
+
+
+@pytest.fixture(autouse=True)
+def shared_wide_process(monkeypatch, one_wide_process):
+    from chemsuite.app.shell.jobs import JobRunner
+
+    monkeypatch.setattr(JobRunner, "wide_process", lambda _runner: one_wide_process)
+
+
 @pytest.fixture
 def chem(window):
     from chemsuite.app.document.main_window import Workspace

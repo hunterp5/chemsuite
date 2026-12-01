@@ -22,6 +22,7 @@ much quicker, and check what the app does with it.
 
 from __future__ import annotations
 
+import functools
 import warnings
 
 import numpy as np
@@ -73,8 +74,10 @@ def chem(window):
     return window
 
 
+@functools.cache
 def a_model(task: str = "regression", kind: str = "d"):
-    """A fitted model, built straight from the engine: no structures, so it is quick.
+    """A fitted model, built straight from the engine: no structures, so it is quick. Built
+    once per task and kind and shared: a fitted model is frozen, so no test can change it.
 
     *kind* is the pool prefix its features carry: "d" for descriptors, which any document
     with structures can rebuild, or "c" for table columns, which a document may not have.
