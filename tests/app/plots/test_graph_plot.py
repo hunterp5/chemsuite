@@ -139,6 +139,48 @@ def test_matched_pair_edges(network, qtbot) -> None:
     assert not panel.options.form.isRowVisible(panel.controls.threshold)
 
 
+def test_nearest_neighbor_edges(network, qtbot) -> None:
+    window, panel = network
+    panel.set_spec(edges="nearest", network_neighbors=1, threshold=0.3)
+    qtbot.waitUntil(lambda: panel.renderer.spec.edges == "nearest", timeout=60_000)
+    qtbot.waitUntil(lambda: panel.renderer.data is not None, timeout=60_000)
+    graph = panel.renderer.data.graph
+    degree = graph.degree()
+    assert len(graph.a) and (graph.similarity >= 0.3).all()
+    assert len(graph.a) <= len(degree)  # one neighbor each: at most one edge per compound
+    form, controls = panel.options.form, panel.controls
+    assert form.isRowVisible(controls.network_neighbors) and form.isRowVisible(controls.threshold)
+    assert form.isRowVisible(controls.network_fingerprint)
+    panel.set_spec(edges="mmp")
+    assert not form.isRowVisible(controls.network_neighbors)
+    assert not form.isRowVisible(controls.network_fingerprint)
+
+
+def test_edges_stay_within_a_group_and_the_fingerprint_is_chosen(network, qtbot) -> None:
+    window, panel = network
+    table = window.workspace.table
+    groups = ["x", "y", "x", "y", "x", "x", "y", ""]
+    table.add_column("Assay", groups)
+    panel.set_spec(edges="similarity", threshold=0.3, edge_groups="Assay")
+    qtbot.waitUntil(lambda: panel.renderer.spec.edge_groups == "Assay", timeout=60_000)
+    qtbot.waitUntil(lambda: panel.renderer.data is not None, timeout=60_000)
+    data = panel.renderer.data
+    of = {int(o): table.cell("Assay", int(o)) for o in data.oids}
+    for a, b in zip(data.graph.a, data.graph.b, strict=True):
+        left, right = of[int(data.oids[a])], of[int(data.oids[b])]
+        assert left == right and left != ""
+    panel.set_spec(network_fingerprint="maccs")
+    qtbot.waitUntil(lambda: panel.renderer.spec.network_fingerprint == "maccs", timeout=60_000)
+    state = panel.state()
+    assert (state["edge_groups"], state["network_fingerprint"]) == ("Assay", "maccs")
+    again = window.open_tool("scatter")
+    again.set_state({**state, "network_fingerprint": "pattern"})  # not offered: the default
+    assert again.spec().network_fingerprint == "morgan2"
+    again.set_state(state)
+    qtbot.waitUntil(lambda: again.renderer.data is not None, timeout=60_000)
+    assert again.spec() == panel.spec()
+
+
 def test_too_many_edges_says_so(network, qtbot, monkeypatch) -> None:
     import chemsuite.app.plots.graph as module
     from chemsuite.analysis.fingerprints import TooManyPairs
@@ -212,8 +254,6 @@ def test_tmap_keeps_its_mhfp6_values(window, qtbot, monkeypatch) -> None:
     import chemsuite.app.plots.graph as graph
 
     panel = open_plot(window, qtbot, "tmap")
-    panel.set_spec(fingerprint="mhfp6")
-    qtbot.waitUntil(lambda: panel.renderer.data is not None, timeout=60_000)
     calls = []
     real = graph.compute_mhfp
     monkeypatch.setattr(
@@ -221,9 +261,21 @@ def test_tmap_keeps_its_mhfp6_values(window, qtbot, monkeypatch) -> None:
         "compute_mhfp",
         lambda cells, *a, **kw: calls.append(len(cells)) or real(cells, *a, **kw),
     )
+    finder = panel.finders[graph.GraphFinder]
+
+    def built(neighbours: int) -> bool:  # the tree for these settings is drawn
+        key = finder._key
+        return key is not None and key[2:4] == (neighbours, "mhfp6") and not panel.waiting()
+
+    panel.set_spec(fingerprint="mhfp6")
+    qtbot.waitUntil(lambda: built(panel.spec().neighbours), timeout=60_000)
+    table = window.workspace.table
+    structures = table.column(panel.spec().structure)
+    for slot in table.slots_of(table.oids):
+        structures.obj(int(slot))  # the table draws them: each parsed, its blob kept
     panel.set_spec(neighbours=4)
-    qtbot.waitUntil(lambda: panel.renderer.data is not None, timeout=60_000)
-    assert calls == []  # the first build kept them
+    qtbot.waitUntil(lambda: built(4), timeout=60_000)
+    assert calls == [8]  # encoded once: drawing the cells did not make them look new
 
 
 def test_tmap_keeps_its_fingerprints(window, qtbot, monkeypatch) -> None:

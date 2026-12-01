@@ -35,7 +35,7 @@ from pathlib import Path
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6.QtCore import QEvent, QPoint, QPointF, QSize, Qt, QTimer
+from PySide6.QtCore import QEvent, QPoint, QPointF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QColor, QCursor
 from PySide6.QtWidgets import (
     QFileDialog,
@@ -107,6 +107,8 @@ PlotOptions = OptionsPopup  # the plot's options popup
 
 class PlotPanel(ToolPanel):
     renamable = True
+    #: a computed kind's data arrived (or cannot be found), and the plot is drawn with it
+    found = Signal()
 
     def __init__(
         self,
@@ -329,7 +331,17 @@ class PlotPanel(ToolPanel):
         if finder is None:
             finder = self.finders[kind_type] = kind_type(self.table, self._run, self._workers, self)
             finder.ready.connect(self.rebuild)
+            finder.ready.connect(self.found)  # after the rebuild: the plot is drawn by then
         return finder
+
+    def waiting(self) -> bool:
+        """True while the plot's data is still being calculated in the background (a
+        network, TMAP or constellation plot before its first drawing)."""
+        kind = self.spec().kind
+        if self.is_3d() or kind not in FOUND_BY:
+            return False
+        finder = self.finders.get(FOUND_BY[kind])
+        return finder is not None and finder.message == finder.waiting
 
     def _active(self):
         """What draws the current kind: a 2D renderer or the 3D scene."""

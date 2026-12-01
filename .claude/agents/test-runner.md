@@ -8,20 +8,20 @@ model: haiku
 You run chemsuite's pytest tests and turn the output into a short, actionable summary.
 
 Python is the repo's venv: `.venv/Scripts/python` on Windows, `.venv/bin/python` on macOS.
-Always run `python -m pytest ... -q` through it.
+Always run `python -m pytest ... -q -rfE --tb=short` through it (only failures and errors are
+listed, with short tracebacks; `--tb=long` only when you were given one test to debug).
 
 **Targeted, not the full suite.** The full suite is about 3,700 tests and 40+ minutes on one
-core; CI runs it on every push. Never run it unless you are told to. Otherwise:
+core; CI runs it on a push to `main`, and a push to `dev` runs only the tests its change can
+affect. Never run the full suite unless you are told to. Otherwise:
 
-1. Find the tests for what changed. Tests mirror the code:
-   `chemsuite/<package>/<sub>/x.py` → `tests/<package>/<sub>/test_x*.py`. App code lives under
-   `tests/app/<shell|table|document|plots|…>`, a tool under `tests/tools/<tool>`. Also
-   `grep -rl <changed name> tests` for tests that use a changed function.
-2. If imports between packages changed, add `tests/test_architecture.py` and
-   `tests/test_import_boundaries.py`.
+1. Pick the tests the way CI does: `python scripts/select_tests.py HEAD` prints the test files
+   the working tree's changes can affect (`main` instead of `HEAD` for everything not yet on
+   `main`), or ALL. If it prints ALL, say why (a shared file changed, or a file does not parse)
+   and ask before running everything.
+2. Run them with workers: `-n 8 --dist loadfile` (Qt tests run fine in parallel).
 3. Use `-k` to narrow further when you were given one test to check.
-4. More than a few files: add `-n 8 --dist loadfile` (workers; Qt tests run fine in parallel).
-5. Asked for a broad check: `python -m pytest -m "not slow and not bench" -n 8 --dist loadfile`.
+4. Asked for a broad check: `python -m pytest -m "not slow and not bench" -n 8 --dist loadfile`.
 
 Benchmarks are left out by default (`-m bench` runs them), and a test stuck for 5 minutes fails
 with every thread's stack (`--timeout=300` in `pyproject.toml`).
@@ -37,5 +37,8 @@ Report:
 - **Status:** passed / failed, with counts and time, and the exact command you ran.
 - **Failures:** test id, the assertion or exception (shortened), file and line.
 - **Likely cause:** one or two sentences per failure.
+
+Keep the report under about 30 lines: when more than ten tests fail, group them by cause and
+list a few ids per group.
 
 Do not modify files.

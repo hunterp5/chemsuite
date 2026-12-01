@@ -376,7 +376,8 @@ Right-click a column header for:
   cells show.
 - **Hover over a structure cell** for a larger drawing of the structure, drawn as the cell
   draws it: whatever the column marks (Highlight Atoms, or a structure search's match) marked
-  on it, and laid out on the column's core if it is aligned.
+  on it, and laid out on the column's core if it is aligned. Stereocenters and double bonds are
+  labeled with their CIP descriptors, as in the [Browser](#browser).
 - Precision, Logarithmic and colors are saved in the document and can be undone.
 - **Hover over a column's header** for a summary of the column: how many cells are filled and
   blank, and for numbers the range, mean ± standard deviation and median, or for text the
@@ -1318,9 +1319,10 @@ The 3D plots use the same toolbar as the 2D ones:
 | Core size | The share of a compound's heavy atoms a core must keep (67 % to start, as in the paper). |
 | Series labels | Writes each series' number beside its largest core (up to 400 cores). |
 
-- Cores are found in the background for the rows the table shows. The plot says "Finding
-  cores…" until they are ready. Each structure's cores are remembered, so changing a filter
-  or Min compounds only regroups and maps them again.
+- Cores are found in the background for the rows the table shows. A new plot opens once they
+  are ready, with the job in the status bar meanwhile (cancelling it opens no plot); afterwards
+  the plot says "Finding cores…" while they are found again. Each structure's cores are
+  remembered, so changing a filter or Min compounds only regroups and maps them again.
 - Click a core, or box or lasso several, to select their compounds' rows. A core holding a
   selected row is ringed.
 - Hover over a core to see its structure, its series, its number of compounds and its
@@ -1334,11 +1336,18 @@ The 3D plots use the same toolbar as the 2D ones:
 are alike (Maggiora and Bajorath, *J. Comput.-Aided Mol. Des.* 2014, 28, 795; Zwierzyna et al.,
 *J. Comput.-Aided Mol. Des.* 2015, 29, 113).
 
-- **Edges.** **Similarity** joins every pair whose Tanimoto similarity (Morgan fingerprints,
-  radius 2) reaches the **Threshold**. **Matched Pairs** joins every matched molecular pair, as
-  in Data ▸ SAR ▸ Matched Pairs.
+- **Edges.** **Similarity** joins every pair whose Tanimoto similarity (on the chosen
+  **Fingerprint**, Morgan radius 2 to start) reaches the **Threshold**. **Nearest Neighbors**
+  joins each compound only to its most similar compounds (**Neighbors**, 3 to start) that reach
+  the threshold, as DataWarrior's activity-cliff map does: a large series stays readable, since
+  no compound gets more than a few edges of its own. **Matched Pairs** joins every matched
+  molecular pair, as in Data ▸ SAR ▸ Matched Pairs.
+- **Separate by** keeps only edges between compounds with the same value in a column (an assay,
+  a target); compounds with a blank value get no edges.
 - **Layout.** Each connected cluster is laid out by force, so tightly joined compounds sit
-  together, and the clusters are placed in rows, largest first. Compounds with no edge
+  together, and the clusters are placed in rows, largest first. With Nearest Neighbors edges, the
+  more alike two compounds are, the harder their edge pulls (up to three times as hard for
+  twins as at the threshold), so near twins sit closest. Compounds with no edge
   (singletons) come after them, in rows; untick **Singletons** to leave them out.
 - **Color and Size** work as on a scatter plot. **Edge color** colors each edge by its
   similarity, by the difference in the two compounds' Color values, or by their **SALI**,
@@ -1350,9 +1359,12 @@ are alike (Maggiora and Bajorath, *J. Comput.-Aided Mol. Des.* 2014, 28, 795; Zw
 | Setting | What it does |
 |---|---|
 | Structure | The structure column. |
-| Edges | Similarity or Matched Pairs. |
-| Threshold | The similarity a pair needs (0.65 to start). Similarity edges only. |
-| Edge color | Plain, Similarity, Activity Difference or SALI (of the Color column; SALI needs Similarity edges). |
+| Edges | Similarity, Nearest Neighbors or Matched Pairs. |
+| Neighbors | How many of its most similar compounds each compound is joined to (1–10, 3 to start). Nearest Neighbors only. |
+| Threshold | The similarity a pair needs (0.65 to start). Similarity and Nearest Neighbors. |
+| Fingerprint | The fingerprint similarity is measured on (Tanimoto). Similarity and Nearest Neighbors. |
+| Separate by | A column: only compounds with the same value in it are joined. |
+| Edge color | Plain, Similarity, Activity Difference or SALI (of the Color column; SALI needs Similarity or Nearest Neighbors edges). |
 | Singletons | Draws compounds with no edge. |
 
 ### TMAP
@@ -1385,8 +1397,10 @@ branches; distances between far branches mean little.
 
 Both plots:
 
-- are built in the background for the rows the table shows, saying "Finding neighbors…" until
-  they are ready, and are built again when a filter changes;
+- are built in the background for the rows the table shows, and are built again when a filter
+  changes. A new plot opens once it is built, with the job in the status bar meanwhile
+  (cancelling it opens no plot); afterwards the plot says "Finding neighbors…" while it is
+  built again;
 - select rows as a scatter plot does (click, box, lasso), and the table scrolls to them; hover
   shows the row's card and how many edges it has;
 - are drawn the same way every time, so a reopened document shows the same picture.
@@ -1883,6 +1897,10 @@ they are, and a 3D view you turned is still turned when you come back to it.
   version reopens as a Browser.
 
 **In 2D** the structure is drawn as in the table, larger; ↑ and ↓ step through the rows too.
+Stereocenters are labeled *(R)* or *(S)* (*(r)* or *(s)* for pseudoasymmetric centers, such as
+the ring carbons of *cis*- or *trans*-4-methylcyclohexanol) and double bonds *(E)* or
+*(Z)*, from RDKit's CIP labeler. Centers in an enhanced-stereo AND or OR group are labeled with
+the group instead (*and1*, *or1*); undefined centers have no label.
 
 **In 3D:**
 
@@ -3116,13 +3134,32 @@ Data ▸ SAR ▸ Activity Cliffs… lists similar compounds with very different 
 - Only pairs at least **Min. similarity** alike are considered.
 - **Identical: Skip identical fingerprints** ignores salts and stereoisomers, which would otherwise divide
   by zero.
+- **More Options ▸ Separate by** compares only compounds with the same value in a column (an
+  assay, a target, a species), so activities measured in different assays are never set
+  against each other. Compounds with a blank value are left out of the pairs.
 - Each compound's highest SALI goes in a **Max SALI** column, and the partner it reaches it
   with in **Cliff Partner**.
+- **List** shows the steepest pairs (up to 2,000) side by side. The second compound is drawn
+  in the same orientation as the first, on the part they share (their maximum common
+  substructure, found within a second), and the atoms each has that the other lacks are
+  highlighted. Pairs are laid out in the background as they scroll into view, so a pair's names
+  may show for a moment before its drawings.
+- **Map** is a SAS map (structure–activity similarity map; Shanmugasundaram and Maggiora,
+  2001): one point per pair (up to 200,000), at its similarity (across) and the size of its
+  activity difference (up), colored by SALI. Two dashed lines, **Similar at** (0.7 or the Min.
+  similarity, whichever is higher) and **Large Δ** (the standard deviation of the activities),
+  split it into four: similar pairs with very different activity are **Activity Cliffs** (top
+  right), similar pairs with similar activity **Smooth SAR** (bottom right), dissimilar pairs
+  with similar activity **Scaffold Hops** (bottom left), and the rest **Nondescript** (top
+  left). Hover a point for its pair; click it to draw the pair under the map and choose it in
+  the List (if it is among the pairs listed). Pairs chosen in the List are ringed on the map. Both lines are saved with the
+  document.
 - **Show Network** opens a [Chemical Space Network](#chemical-space-network) of the rows the
-  table shows, as an activity-cliff map (as in DataWarrior): compounds joined at the **Min. similarity**,
-  edges colored by SALI, points colored by activity and sized by Max SALI, singletons left
-  out. The network compares ECFP4 (Morgan, radius 2) Tanimoto similarity, so with another
-  fingerprint or metric its edges can differ from the pairs in the list.
+  table shows, as DataWarrior's activity-cliff map: each compound joined to its three nearest
+  neighbors at the **Min. similarity** (closer the more alike), on the same fingerprint and
+  within the same **Separate by** groups, edges colored by SALI, points colored by activity and
+  sized by Max SALI, singletons left out. The network's similarity is always Tanimoto, so with
+  another metric its edges can differ from the pairs in the list.
 
 ### Scaffold Tree
 

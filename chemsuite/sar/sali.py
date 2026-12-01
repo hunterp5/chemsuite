@@ -17,12 +17,14 @@
 
 Large values flag activity cliffs: very similar compounds with very different activity.
 Only pairs at least *min_similarity* alike are considered (the interesting ones, and it keeps
-the pair count manageable).
+the pair count manageable). With *groups* (an assay, a target, a species per row), only
+compounds of the same group are compared, as DataWarrior's "Separate groups by" does: an
+activity measured in one assay says nothing about a cliff to a value from another.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -58,6 +60,15 @@ class Cliffs:
         return np.where(np.isfinite(best), best, np.nan), partner
 
 
+def within_groups(a: np.ndarray, b: np.ndarray, groups: np.ndarray | None) -> np.ndarray:
+    """Which pairs ``(a[i], b[i])`` share a group (all, without *groups*); a blank group ("" or
+    None) shares with nothing."""
+    if groups is None:
+        return np.ones(len(a), dtype=bool)
+    labels = np.asarray(["" if g is None else str(g) for g in groups], dtype=object)
+    return (labels[a] == labels[b]) & (labels[a] != "")
+
+
 def sali_pairs(
     fps: Fingerprints,
     activity: np.ndarray,
@@ -65,17 +76,20 @@ def sali_pairs(
     min_similarity: float = 0.6,
     metric: str = "tanimoto",
     skip_identical: bool = False,
+    groups: Sequence[object] | None = None,
     progress: Callable[[int, int], None] | None = None,
     cancel: CancelToken | None = None,
 ) -> Cliffs:
-    """Every pair at least *min_similarity* alike where both activities are numbers,
-    highest SALI first."""
+    """Every pair at least *min_similarity* alike where both activities are numbers (and, with
+    *groups*, both rows are in the same group), highest SALI first."""
     activity = np.asarray(activity, dtype=np.float64)
     usable = Fingerprints(fps.kind, fps.packed, fps.valid & np.isfinite(activity))
     indptr, indices = neighbours(usable, min_similarity, metric, progress=progress, cancel=cancel)
     rows = np.repeat(np.arange(len(fps)), np.diff(indptr))
     keep = rows < indices
     a, b = rows[keep], indices[keep]
+    same = within_groups(a, b, None if groups is None else np.asarray(groups, dtype=object))
+    a, b = a[same], b[same]
     words = fps.words
     common = np.bitwise_count(words[a] & words[b]).sum(axis=1)
     sim = from_counts(common, fps.counts[a], fps.counts[b], metric)

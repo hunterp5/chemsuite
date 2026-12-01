@@ -266,6 +266,16 @@ def test_sali_skips_identical_fingerprints() -> None:
     assert len(kept) and (kept.similarity < 1.0).all()
 
 
+def test_sali_compares_only_rows_of_the_same_group() -> None:
+    smiles = ["c1ccccc1CCO", "c1ccccc1CCN", "c1ccccc1CCC", "c1ccccc1CCCl"]
+    act = np.array([5.0, 8.0, 5.2, 7.0])
+    fps = compute_fingerprints(smiles)
+    every = sali_pairs(fps, act, min_similarity=0.3)
+    split = sali_pairs(fps, act, min_similarity=0.3, groups=["A", "A", "B", None])
+    assert len(every) == 6
+    assert list(zip(split.a.tolist(), split.b.tolist(), strict=True)) == [(0, 1)]
+
+
 def test_hansch(tmp_path) -> None:
     constants_file = tmp_path / "constants.csv"
     constants_file.write_text(

@@ -75,9 +75,15 @@ def a_refit(fitted, pool, y, keys, rows=None, **changes):
         return refine(fitted.model, pool, names, keys, y, rows, recipe=a_recipe(**changes))
 
 
+@pytest.fixture(scope="module")
+def base():
+    """One fit, shared by the tests that merge into it or refit it (none changes it)."""
+    return a_fit()
+
+
 # -- merging ---------------------------------------------------------------------------------
-def test_the_same_compound_measured_again_replaces_its_old_value() -> None:
-    fitted, pool, y, keys = a_fit()
+def test_the_same_compound_measured_again_replaces_its_old_value(base) -> None:
+    fitted, pool, y, keys = base
     changed = y.copy()
     changed[:5] += 1.0  # the first five were remeasured
     merged = merge(fitted.model, keys, changed, np.arange(len(y)))
@@ -89,8 +95,8 @@ def test_the_same_compound_measured_again_replaces_its_old_value() -> None:
 
 
 @pytest.mark.slow
-def test_a_new_compound_joins_the_training_set() -> None:
-    fitted, pool, y, keys = a_fit()
+def test_a_new_compound_joins_the_training_set(base) -> None:
+    fitted, pool, y, keys = base
     extra_y = np.concatenate([y, y[:4]])
     extra_keys = [*keys, "NEW00001", "NEW00002", "NEW00003", "NEW00004"]
     merged = merge(fitted.model, extra_keys, extra_y, np.arange(len(extra_y)))
@@ -100,9 +106,9 @@ def test_a_new_compound_joins_the_training_set() -> None:
 
 
 @pytest.mark.slow
-def test_a_compound_the_table_no_longer_has_is_carried_and_counted() -> None:
+def test_a_compound_the_table_no_longer_has_is_carried_and_counted(base) -> None:
     """Its features are not in this pool, so it cannot be refitted — and that is reported."""
-    fitted, pool, y, keys = a_fit()
+    fitted, pool, y, keys = base
     kept = np.arange(ROWS - 10)  # ten compounds dropped out of the table
     merged = merge(fitted.model, keys, y, kept)
     assert merged.carried == 10
@@ -112,17 +118,17 @@ def test_a_compound_the_table_no_longer_has_is_carried_and_counted() -> None:
 
 
 @pytest.mark.slow
-def test_a_structure_that_cannot_be_read_counts_as_new() -> None:
+def test_a_structure_that_cannot_be_read_counts_as_new(base) -> None:
     """With no key there is nothing to match on, so it is never mistaken for a known one."""
-    fitted, pool, y, keys = a_fit()
+    fitted, pool, y, keys = base
     blanked = ["", *keys[1:]]
     merged = merge(fitted.model, blanked, y, np.arange(len(y)))
     assert merged.added == 1
     assert merged.carried == 1, "the compound it should have matched is carried instead"
 
 
-def test_an_unchanged_refit_reports_no_change() -> None:
-    fitted, pool, y, keys = a_fit()
+def test_an_unchanged_refit_reports_no_change(base) -> None:
+    fitted, pool, y, keys = base
     merged = merge(fitted.model, keys, y, np.arange(len(y)))
     assert merged.summary == "no change"
     assert (merged.added, merged.changed, merged.carried) == (0, 0, 0)
@@ -130,8 +136,8 @@ def test_an_unchanged_refit_reports_no_change() -> None:
 
 # -- refitting -------------------------------------------------------------------------------
 @pytest.mark.slow
-def test_a_refit_adds_exactly_one_line_of_history() -> None:
-    fitted, pool, y, keys = a_fit()
+def test_a_refit_adds_exactly_one_line_of_history(base) -> None:
+    fitted, pool, y, keys = base
     again = a_refit(fitted, pool, y, keys)
     assert len(fitted.model.lineage) == 1
     assert len(again.model.lineage) == 2, "one line per round, not two"
@@ -143,8 +149,8 @@ def test_a_refit_adds_exactly_one_line_of_history() -> None:
 
 
 @pytest.mark.slow
-def test_a_refit_reports_its_own_score_not_the_old_one() -> None:
-    fitted, pool, y, keys = a_fit()
+def test_a_refit_reports_its_own_score_not_the_old_one(base) -> None:
+    fitted, pool, y, keys = base
     more_pool, more_y, _names, more_keys = a_dataset(ROWS + 40, seed=1)
     again = a_refit(fitted, more_pool, more_y, more_keys)
     assert again.model.scores == again.outcome.scores
@@ -154,8 +160,8 @@ def test_a_refit_reports_its_own_score_not_the_old_one() -> None:
 
 
 @pytest.mark.slow
-def test_a_refit_keeps_the_recipe_and_the_name() -> None:
-    fitted, pool, y, keys = a_fit()
+def test_a_refit_keeps_the_recipe_and_the_name(base) -> None:
+    fitted, pool, y, keys = base
     named = fitted.model.__class__(**{**fitted.model.__dict__, "label": "March model"})
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -173,7 +179,7 @@ def test_a_refit_keeps_the_recipe_and_the_name() -> None:
 
 
 @pytest.mark.slow
-def test_more_effort_can_be_asked_for_on_a_refit() -> None:
+def test_more_effort_can_be_asked_for_on_a_refit(base) -> None:
     """A model first fitted Quick can be refitted harder once the data is worth it.
 
     Only ridge is left in the zoo here: a full Standard search over five candidates is
@@ -187,8 +193,8 @@ def test_more_effort_can_be_asked_for_on_a_refit() -> None:
     assert again.model.candidate == "ridge"
 
 
-def test_refining_against_a_table_of_strangers_is_refused() -> None:
+def test_refining_against_a_table_of_strangers_is_refused(base) -> None:
     """Nothing to fit: a model cannot be refined on compounds it has no features for."""
-    fitted, pool, y, keys = a_fit()
+    fitted, pool, y, keys = base
     with pytest.raises(NoModel, match="nothing to fit"):
         a_refit(fitted, pool, y, keys, rows=np.array([], dtype=np.int64))

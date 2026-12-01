@@ -55,8 +55,11 @@ class PlotSpec:
     labels: bool = True  # constellation: name each analog series
     neighbours: int = 10  # TMAP: the nearest neighbours each compound is joined to
     fingerprint: str = "ecfp4"  # TMAP: a key of graph.FINGERPRINTS
-    edges: str = "similarity"  # network: "similarity" or "mmp" (matched pairs)
+    edges: str = "similarity"  # network: a key of graph.EDGES
     threshold: float = 0.65  # network: the Tanimoto similarity an edge needs
+    network_neighbors: int = 3  # network, "nearest" edges: the neighbors each compound joins
+    network_fingerprint: str = "morgan2"  # network: a listed key of fingerprints.KINDS
+    edge_groups: str | None = None  # network: edges only within a value of this column
     edge_color: str = "plain"  # network: a key of graph.EDGE_COLORS
     singletons: bool = True  # network: draw compounds with no edge
     gtm_map: str | None = None  # GTM: the map's asset id (None: the newest)

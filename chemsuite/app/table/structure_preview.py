@@ -83,7 +83,8 @@ def preview_html(
 
     *highlight* and *alignment* are the cell's own (see :mod:`.highlights` and
     :class:`.cells.Alignment`), so resting the pointer on a cell enlarges the drawing it
-    already shows: the same atoms marked, laid out on the same core.
+    already shows: the same atoms marked, laid out on the same core, with its stereocenters
+    and double bonds labeled (R/S, E/Z), which the cell leaves out for room.
     """
     screen = QGuiApplication.primaryScreen() if QGuiApplication.instance() else None
     dpr = float(screen.devicePixelRatio()) if screen is not None else 1.0
@@ -114,6 +115,7 @@ def preview_html(
             highlight_atoms=atoms,
             highlight_bonds=bonds,
             highlight_colors=colors,
+            stereo_labels=True,
         )
         image = base64.b64encode(png).decode("ascii")
         _cache[cache_key] = image

@@ -64,6 +64,7 @@ from ..widgets.panel import ToolPanel as ToolPanel  # what a tool's panel is bui
 from .panel_window import PanelWindow
 
 if TYPE_CHECKING:
+    from ..widgets.pair_scatter import PairScatter
     from .main_window import MainWindow
 
 
@@ -589,6 +590,12 @@ class ToolContext:
     def open_table(self, table: Table, message: str = "") -> Any:
         """Show *table* (e.g. an enumerated library) in a new, unsaved document window."""
         return self._window.open_table(table, message)
+
+    def pair_scatter(self) -> PairScatter:
+        """A scatter plot of compound pairs (a SAS map), for a panel to place."""
+        from ..widgets.pair_scatter import PairScatter
+
+        return PairScatter()
 
     def open_tool(self, tool_id: str) -> Any:
         """Open another tool (e.g. a scatter plot from a correlation) and return what it opened."""

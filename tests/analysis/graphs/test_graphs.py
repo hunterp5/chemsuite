@@ -29,7 +29,13 @@ from chemsuite.analysis.fingerprints import (
     compute_fingerprints,
     pack,
 )
-from chemsuite.analysis.graphs.csn import mmp_edges, network, similarity_edges
+from chemsuite.analysis.graphs.csn import (
+    mmp_edges,
+    nearest_edges,
+    neighbor_strength,
+    network,
+    similarity_edges,
+)
 from chemsuite.analysis.graphs.knn import knn, knn_edges, lsh_neighbours, minhash
 from chemsuite.analysis.graphs.layout import force, layout, multilevel
 from chemsuite.analysis.graphs.layout import pack as pack_layout
@@ -194,6 +200,25 @@ def test_force_keeps_a_pair_at_its_edge_length() -> None:
     assert np.hypot(*(pos[0] - pos[1])) == pytest.approx(1.0, abs=0.05)
 
 
+def test_a_stronger_edge_is_drawn_shorter() -> None:
+    # a star: the centre's edge to node 1 pulls three times as hard as the others
+    a, b = np.zeros(5, dtype=np.int64), np.arange(1, 6)
+    start = np.random.default_rng(0).normal(size=(6, 2)) * 3
+    strength = np.array([3.0, 1.0, 1.0, 1.0, 1.0])
+    pos = force(start, a, b, k=1.0, strength=strength)
+    length = np.hypot(*(pos[b] - pos[a]).T)
+    assert length[0] < 0.85 * length[1:].min()
+    plain = force(start, a, b, k=1.0)
+    assert np.array_equal(force(start, a, b, k=1.0, strength=np.ones(5)), plain)
+
+
+def test_layout_without_strength_is_unchanged() -> None:
+    a, b = np.arange(0, 199), np.arange(1, 200)
+    labels = components(200, a, b)
+    ones = np.ones(len(a))
+    assert np.array_equal(layout(200, a, b, labels), layout(200, a, b, labels, strength=ones))
+
+
 def test_packed_components_do_not_overlap() -> None:
     rng = np.random.default_rng(4)
     labels = np.repeat(np.arange(6), [40, 20, 10, 5, 1, 1])
@@ -247,6 +272,30 @@ def test_mmp_edges_are_the_matched_pairs() -> None:
     expected = find_pairs(smiles, np.zeros(len(smiles)))
     assert list(zip(a.tolist(), b.tolist(), strict=True)) == [(p.a, p.b) for p in expected]
     assert len(a) >= 3
+
+
+def test_nearest_edges_join_each_row_to_its_closest_rows_above_the_floor() -> None:
+    fps = clustered(150, clusters=6)
+    sim = brute(fps)
+    a, b, s = nearest_edges(fps, 2, 0.5)
+    assert (a < b).all() and len(set(zip(a.tolist(), b.tolist(), strict=True))) == len(a)
+    assert (s >= 0.5).all() and np.allclose(s, sim[a, b])
+    degree = np.bincount(np.concatenate([a, b]), minlength=150)
+    for row in range(150):  # each row reaches its 2 best partners that are at least 0.5 alike
+        top = -np.sort(-sim[row])[:2]
+        cut = top[-1]
+        # Tanimoto ties are common: any of the partners tied at the cut may be the second one
+        better = {int(j) for j in np.flatnonzero((sim[row] > cut) & (sim[row] >= 0.5))}
+        tied = {int(j) for j in np.flatnonzero((sim[row] == cut) & (sim[row] >= 0.5))}
+        joined = set(b[a == row].tolist()) | set(a[b == row].tolist())
+        assert better <= joined
+        assert len(joined & (better | tied)) >= int((top >= 0.5).sum())
+    assert degree.max() < 150 // 2  # a neighborhood, not every pair above the threshold
+
+
+def test_neighbor_strength_runs_from_one_at_the_threshold() -> None:
+    s = neighbor_strength(np.array([0.6, 0.8, 1.0, 0.4]), 0.6)
+    assert s.tolist() == pytest.approx([1.0, 2.0, 3.0, 1.0])
 
 
 def test_network_hides_singletons_and_invalid_rows() -> None:

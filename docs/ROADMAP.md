@@ -389,8 +389,8 @@ together.
 ### 7.0h More chemical-space views: GTM, a scaffold tree, PCoA (added 2026-11-24)
 
 Already built: PCA, UMAP, t-SNE, PaCMAP and LocalMAP (Data ▸ Dimensionality Reduction), SOM,
-TMAP, Chemical Space Networks, the Constellation Plot, SALI and the 3D Landscape. Each item
-below shows something none of those does. GTM and the scaffold tree are big new features, so
+TMAP, Chemical Space Networks (with nearest-neighbor edges, as DataWarrior's activity-cliff map),
+the Constellation Plot, SALI with its SAS map, and the 3D Landscape. Each item below shows something none of those does. GTM and the scaffold tree are big new features, so
 each starts in plan mode.
 
 1. **Generative Topographic Mapping (GTM).** Bishop, C. M., Svensén, M. and Williams, C. K. I.
@@ -594,6 +594,38 @@ calling a compound); and **Caco-2 is data-limited** — three pools and three es
 identical scores, so the Esaki 2024 ChEMBL curation (+1,661 entries) is the next lever, not
 more tuning. The `pka` arm was abandoned on measured cost, about 60 CPU-seconds per molecule,
 which the plan records along with how to settle its accuracy later.
+
+### 7.0i High priority: generative design with REINVENT4 (added 2026-11-30)
+
+A **Design** menu: a chemist picks rows and asks for analogs, or marks a scaffold's attachment
+points and asks for R-groups, and the generated molecules open as a new table that every
+chemical-space view, model and plot in the app already applies to. Then chemsuite becomes the
+*objective* a REINVENT run optimizes against. Full design, limitations, phases and the open
+questions: [GENERATE_PLAN.md](GENERATE_PLAN.md).
+
+**Its own interpreter, like OpenMM and AiZynthFinder.** REINVENT4 pins `torch==2.13.0` and its
+priors are 534.6 MB, so it is never imported into the app: a path in Settings ▸ External and a
+subprocess driven by a TOML chemsuite writes. REINVENT4 is Apache-2.0 and the Zenodo priors are
+Apache-2.0 (© 2025 AstraZeneca) with per-file md5s, so they download and pin exactly as
+AiZynthFinder's data does. The `openeye` extra (proprietary, ROCS) and the `isim` git extra
+(licence unverified) are never installed.
+
+**Why it fits this app rather than the reverse.** REINVENT has the generators (Mol2Mol,
+LibInvent, LinkInvent, Pepinvent, de novo); chemsuite has the objectives — the `qsar` `.csqm`
+zoo applied in numpy at ~13 ms a row, permeability, Uni-pKa, sites of metabolism, descriptors,
+alerts, medchem filters, and Vina with meeko. REINVENT's `ExternalProcess` component takes
+SMILES on stdin and JSON on stdout, so all of that scores an RL run **in chemsuite's own
+interpreter**: torch stays out of the app, GPL code stays out of REINVENT's environment, and
+one MPO profile renders twice — as the table column `tools/mpo` already produces and as a
+`[stage.scoring]` block. Generated molecules land as rows, so TMAP, GTM, SOM, PCoA, CSNs, the
+scaffold tree, activity cliffs and Free-Wilson all apply untouched; an RL run projected onto
+the training set's landscape answers whether it left the series.
+
+**Scope agreed 2026-11-30:** phase 0 (measure native Windows against WSL, time sampling and a
+short RL run, settle cancel-and-checkpoint, and find out which priors actually exist — the
+configs name three the Zenodo v2 record does not hold), then phase 1 (sampling) and phase 2
+(the scorer bridge) in detail. Staged learning and transfer learning are sketched, not
+committed. Nothing about speed is claimed until phase 0 produces numbers.
 
 ### 7a. Proteins: from viewer to medicinal-chemistry workspace (revised 2026-11-11)
 

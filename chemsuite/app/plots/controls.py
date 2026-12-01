@@ -39,6 +39,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from chemsuite.analysis.fingerprints import KINDS as FINGERPRINT_KINDS
 from chemsuite.analysis.medchem_space import GUIDES
 from chemsuite.analysis.statistics import CURVE_MODELS
 from chemsuite.core.table import Table
@@ -49,7 +50,15 @@ from chemsuite.plotting.style import COLOR_MAPS, DEFAULT_MAP, parse_range
 from chemsuite.sar.constellation import MAPS, SUMMARIES
 
 from ..widgets.flow_layout import compact
-from .graph import EDGE_COLORS, EDGES, FINGERPRINTS, GRAPH_KINDS, NETWORK, TMAP
+from .graph import (
+    EDGE_COLORS,
+    EDGES,
+    FINGERPRINTS,
+    GRAPH_KINDS,
+    NETWORK,
+    SIMILARITY_EDGES,
+    TMAP,
+)
 from .gtm import DENSITY, GTM, gtm_maps
 from .spec import PlotSpec, Range
 
@@ -118,6 +127,9 @@ STATE_KEYS = (
     "threshold",
     "edge_color",
     "singletons",
+    "network_neighbors",
+    "network_fingerprint",
+    "edge_groups",
     "gtm_map",
     "gtm_value",
 )
@@ -268,7 +280,10 @@ class PlotControls(QObject):
             ("Neighbours", self.neighbours),
             ("Fingerprint", self.fingerprint),
             ("Edges", self.edges),
+            ("Neighbors", self.network_neighbors),
             ("Threshold", self.threshold),
+            ("Fingerprint", self.network_fingerprint),
+            ("Separate by", self.edge_groups),
             ("Edge color", self.edge_color),
             ("Map", self.gtm_map),
             ("Landscape", self.gtm_value),
@@ -290,11 +305,12 @@ class PlotControls(QObject):
         for combo in (self.x, self.y, self.z, self.curve, self.guide, self.aggregate, self.cmap):
             combo.currentIndexChanged.connect(self.changed)
         for combo in (
-            self.structure, self.core_summary, self.layout, self.edge_color, self.fingerprint
+            self.structure, self.core_summary, self.layout, self.edge_color, self.fingerprint,
+            self.network_fingerprint, self.edge_groups,
         ):  # fmt: skip
             combo.currentIndexChanged.connect(self.changed)
         self.edges.currentIndexChanged.connect(self._column_changed)  # Threshold shows or hides
-        for spin in (self.neighbours, self.threshold):
+        for spin in (self.neighbours, self.threshold, self.network_neighbors):
             spin.valueChanged.connect(self.changed)
         self.singletons.toggled.connect(self.changed)
         for combo in (self.gtm_map, self.gtm_value):
@@ -423,7 +439,31 @@ class PlotControls(QObject):
         self.singletons = QCheckBox("Singletons")
         self.singletons.setChecked(True)
         self.singletons.setToolTip("Draw compounds with no edge, in rows after the clusters")
-        compact(self.edges, self.edge_color, self.fingerprint, chars=16)
+        self.network_neighbors = QSpinBox()
+        self.network_neighbors.setRange(1, 10)
+        self.network_neighbors.setValue(3)
+        self.network_neighbors.setToolTip(
+            "Each compound is joined to this many of its most similar compounds that reach the "
+            "Threshold; more similar pairs are drawn closer (DataWarrior's activity-cliff map)"
+        )
+        self.network_fingerprint = QComboBox()
+        for key, kind in FINGERPRINT_KINDS.items():
+            if kind.listed:
+                self.network_fingerprint.addItem(kind.title, key)
+        self.network_fingerprint.setToolTip("The fingerprint compared, by Tanimoto")
+        self.edge_groups = QComboBox()
+        self.edge_groups.setToolTip(
+            "Join only compounds with the same value in this column (an assay, a target): "
+            "activities from different groups are not compared"
+        )
+        compact(
+            self.edges,
+            self.edge_color,
+            self.fingerprint,
+            self.network_fingerprint,
+            self.edge_groups,
+            chars=16,
+        )
 
     @property
     def controls(self) -> tuple[QObject, ...]:
@@ -462,6 +502,9 @@ class PlotControls(QObject):
             self.threshold,
             self.edge_color,
             self.singletons,
+            self.network_neighbors,
+            self.network_fingerprint,
+            self.edge_groups,
             self.gtm_map,
             self.gtm_value,
         )
@@ -509,9 +552,20 @@ class PlotControls(QObject):
             threshold=round(self.threshold.value(), 2),
             edge_color=self.edge_color.currentData(),
             singletons=self.singletons.isChecked(),
+            network_neighbors=self.network_neighbors.value(),
+            network_fingerprint=self.network_fingerprint.currentData(),
+            edge_groups=name(self.edge_groups),
             gtm_map=self.gtm_map.currentData(),
             gtm_value=None if name(self.gtm_value) in (None, DENSITY) else name(self.gtm_value),
         )
+
+    def _network_rows(self) -> tuple[QWidget, ...]:
+        edges = self.edges.currentData()
+        rows: tuple[QWidget, ...] = (self.structure, self.edges)
+        rows += (self.network_neighbors,) if edges == "nearest" else ()
+        if edges in SIMILARITY_EDGES:
+            rows += (self.threshold, self.network_fingerprint)
+        return rows + (self.edge_groups, self.edge_color, self.singletons, self.color, self.size)
 
     def _set_threshold(self, value: object) -> None:
         number = isinstance(value, int | float) and not isinstance(value, bool)
@@ -563,6 +617,9 @@ class PlotControls(QObject):
             "threshold": spec.threshold,
             "edge_color": spec.edge_color,
             "singletons": spec.singletons,
+            "network_neighbors": spec.network_neighbors,
+            "network_fingerprint": spec.network_fingerprint,
+            "edge_groups": spec.edge_groups,
             "gtm_map": spec.gtm_map,
             "gtm_value": spec.gtm_value,
         }
@@ -577,16 +634,19 @@ class PlotControls(QObject):
                 self.fill_columns()
             combos = {"x": self.x, "y": self.y, "z": self.z, "color": self.color}
             combos["size"], combos["structure"] = self.size, self.structure
+            combos["edge_groups"] = self.edge_groups
             pick = {"curve": self.curve, "guide": self.guide, "aggregate": self.aggregate}
             pick["fit_model"] = self.fit_model
             pick["summary"], pick["layout"] = self.core_summary, self.layout
             pick["edges"], pick["edge_color"] = self.edges, self.edge_color
             pick["fingerprint"], pick["gtm_map"] = self.fingerprint, self.gtm_map
+            pick["network_fingerprint"] = self.network_fingerprint
             checks = {"fit": self.fit, "errors": self.errors, "drop": self.drop}
             checks["reverse"], checks["labels"] = self.reverse, self.series_labels
             checks["singletons"] = self.singletons
             spins = {"min_compounds": self.min_compounds, "core_percent": self.core_percent}
             spins["neighbours"], spins["fit_degree"] = self.neighbours, self.fit_degree
+            spins["network_neighbors"] = self.network_neighbors
             setters = {
                 "bins": lambda v: self.bins.setValue(v if isinstance(v, int) else 0),
                 "columns": self.set_axes,
@@ -654,6 +714,7 @@ class PlotControls(QObject):
             self.color: [NONE, *(numbers if kind == CONSTELLATION else colorable_columns(table))],
             self.structure: [n for n in table.column_names if table.kind(n) == STRUCTURE],
             self.size: [NONE, *numbers],
+            self.edge_groups: [NONE, *groupable],
             self.gtm_value: [DENSITY, *colorable_columns(table)],
         }
         for combo, names in lists.items():
@@ -703,9 +764,7 @@ class PlotControls(QObject):
                 self.point_sizes,
             ),
             TMAP: (self.structure, self.neighbours, self.fingerprint, self.color, self.size),
-            NETWORK: (self.structure, self.edges, self.edge_color, self.singletons)
-            + ((self.threshold,) if self.edges.currentData() == "similarity" else ())
-            + (self.color, self.size),
+            NETWORK: self._network_rows(),
             GTM: (self.gtm_map, self.gtm_value, self.color, self.size),
         }[kind]
         numbered = self._is_number(self.color) and kind in (*COLORED, CONSTELLATION)

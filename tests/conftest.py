@@ -16,7 +16,21 @@
 
 """Settings for the whole suite."""
 
-from hypothesis import HealthCheck, settings
+import os
+
+# One OpenMP/BLAS thread per test worker, set before numpy or scikit-learn loads: the workers
+# already fill the cores, and a pool per worker on top made the QSAR tests 40% slower. numba is
+# left alone (its thread count is under test).
+for _name in (
+    "OMP_NUM_THREADS",
+    "OPENBLAS_NUM_THREADS",
+    "MKL_NUM_THREADS",
+    "VECLIB_MAXIMUM_THREADS",
+    "NUMEXPR_NUM_THREADS",
+):
+    os.environ.setdefault(_name, "1")
+
+from hypothesis import HealthCheck, settings  # noqa: E402
 
 # Parallel workers and a busy machine slow input generation and examples: neither is a failure
 settings.register_profile("chemsuite", suppress_health_check=[HealthCheck.too_slow], deadline=None)

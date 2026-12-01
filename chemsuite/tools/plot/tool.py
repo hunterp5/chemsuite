@@ -17,11 +17,51 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from chemsuite.app.document.tools import Tool, ToolContext
-from chemsuite.app.shell.jobs import QUICK
+from chemsuite.app.shell.jobs import QUICK, Job
+
+if TYPE_CHECKING:
+    from chemsuite.app.plots.panel import PlotPanel
 
 #: rows of structures whose cores are worth the worker processes
 CORES_POOL_MIN_ROWS = 500
+
+
+class _Docking:
+    """Docks a plot that is still calculating once its data is found, so it never shows
+    blank first. The plot is dropped if its calculation ends without drawing it: cancelled,
+    failed, or its result dropped because the document was closed meanwhile."""
+
+    def __init__(self, ctx: ToolContext) -> None:
+        self.ctx = ctx
+        self.panel: PlotPanel | None = None  # set while the plot waits to be docked
+        self.latest: Job | None = None
+
+    def run(self, label, work, on_done) -> Job:
+        # finding cores ahead: never holds up closing
+        job = self.ctx.run(label, work, on_done, lane=QUICK, background=True)
+        self.latest = job
+        job.done.connect(lambda: self._ended(job))  # after its result has been drawn
+        return job
+
+    def hold(self, panel: PlotPanel) -> None:
+        self.panel = panel
+        panel.found.connect(self._found)
+
+    def _found(self) -> None:
+        panel = self.panel
+        if panel is not None and not panel.waiting():
+            self.panel = None
+            self.ctx.add_panel(panel, panel.title())
+
+    def _ended(self, job: Job) -> None:
+        panel = self.panel
+        if panel is not None and job is self.latest:  # an older request's end is unheard
+            self.panel = None
+            panel.close_panel()
+            panel.deleteLater()
 
 
 def _open(ctx: ToolContext, kind: str, state: dict | None = None):
@@ -31,8 +71,8 @@ def _open(ctx: ToolContext, kind: str, state: dict | None = None):
         column = ctx.default_structure_column()
         return ctx.structure_image(column, oid, size, fit=True) if column else None
 
-    def run(label, work, on_done):  # finding cores ahead: never holds up closing
-        return ctx.run(label, work, on_done, lane=QUICK, background=True)
+    docking = _Docking(ctx)
+    run = docking.run
 
     panel = PlotPanel(
         ctx.table,
@@ -45,7 +85,10 @@ def _open(ctx: ToolContext, kind: str, state: dict | None = None):
     panel.tool_id = "scatter"  # any plot tool restores any plot kind
     if state:
         panel.set_state(state)
-    ctx.add_panel(panel, panel.title())
+    if state is None and panel.waiting():  # a reopened document keeps its layout at once
+        docking.hold(panel)
+    else:
+        ctx.add_panel(panel, panel.title())
     return panel
 
 

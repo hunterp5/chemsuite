@@ -31,8 +31,10 @@ from functools import lru_cache
 
 import numpy as np
 from rdkit import Chem, rdBase
-from rdkit.Chem import rdDepictor, rdFMCS
+from rdkit.Chem import rdFMCS
 from rdkit.Geometry import Point2D
+
+from chemsuite.core.depict import pinned_layout
 
 #: a shared part that takes longer than this to find is not used (groups are small)
 MCS_TIMEOUT_S = 1
@@ -59,22 +61,6 @@ def _attachment(mol: Chem.Mol) -> int | None:
     if len(dummies) != 1 or mol.GetAtomWithIdx(dummies[0]).GetDegree() != 1:
         return None
     return dummies[0]
-
-
-def _compute(mol: Chem.Mol, pinned: dict[int, Point2D] | None = None) -> None:
-    """RDKit's own 2D layout, which keeps *pinned* atoms exactly where they are put. The app
-    prefers CoordGen for depiction (``core.depict``), which treats them as a rough guide, so
-    that preference is lifted meanwhile."""
-    prefer = rdDepictor.GetPreferCoordGen()
-    rdDepictor.SetPreferCoordGen(False)
-    try:
-        with rdBase.BlockLogs():
-            if pinned:
-                rdDepictor.Compute2DCoords(mol, coordMap=pinned, canonOrient=False)
-            else:
-                rdDepictor.Compute2DCoords(mol)
-    finally:
-        rdDepictor.SetPreferCoordGen(prefer)
 
 
 def _set_positions(mol: Chem.Mol, xy: np.ndarray) -> None:
@@ -105,7 +91,7 @@ def _layout(group: str) -> Chem.Mol | None:
     if mol is None:
         return None
     attach = _attachment(mol)
-    _compute(mol)
+    pinned_layout(mol)
     if attach is not None:
         _orient(mol, attach)
     return mol
@@ -177,7 +163,7 @@ def group_layout(group: str, reference: str | None = None) -> Chem.Mol | None:
     positions = ref.GetConformer().GetPositions()
     pinned = {m: Point2D(float(positions[r][0]), float(positions[r][1])) for r, m in pairs}
     try:
-        _compute(mol, pinned)
+        pinned_layout(mol, pinned)
     except (ValueError, RuntimeError):
         return _layout(group)
     attach = _attachment(mol)

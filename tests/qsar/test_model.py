@@ -76,10 +76,21 @@ def a_fit(task: str = "regression", rows: int = 140, **changes):
     return fitted, pool
 
 
+@pytest.fixture(scope="module")
+def regression():
+    """One regression fit, shared by the tests that only read it (none changes it)."""
+    return a_fit()
+
+
+@pytest.fixture(scope="module")
+def classification():
+    return a_fit("classification")
+
+
 # -- the three that matter ------------------------------------------------------------------
 @pytest.mark.slow
-def test_a_saved_model_predicts_the_same_numbers_when_reopened(tmp_path):
-    fitted, pool = a_fit()
+def test_a_saved_model_predicts_the_same_numbers_when_reopened(tmp_path, regression):
+    fitted, pool = regression
     path = fitted.model.save(tmp_path / "model")
     assert path.suffix == SUFFIX
     before = fitted.model.predict(pool)
@@ -91,22 +102,22 @@ def test_a_saved_model_predicts_the_same_numbers_when_reopened(tmp_path):
 
 
 @pytest.mark.slow
-def test_reopening_a_model_never_unpickles(tmp_path):
+def test_reopening_a_model_never_unpickles(tmp_path, regression):
     """A model file can be mailed around, so the loader must not be a way to run code."""
     buffer = io.BytesIO()
     np.savez(buffer, _format=np.array(1, dtype=np.int32), evil=np.array(pickle.dumps(len)))
     with pytest.raises(ModelError):
         unpack(buffer.getvalue())
 
-    fitted, _pool = a_fit()
+    fitted, _pool = regression
     path = fitted.model.save(tmp_path / "model.csqm")
     assert b"pickle" not in path.read_bytes().lower()
 
 
 @pytest.mark.slow
-def test_a_fresh_interpreter_applies_it_without_scikit_learn(tmp_path):
+def test_a_fresh_interpreter_applies_it_without_scikit_learn(tmp_path, regression):
     """The point of the arrays: no scikit-learn on the apply path, and nothing imports it."""
-    fitted, pool = a_fit()
+    fitted, pool = regression
     path = fitted.model.save(tmp_path / "model.csqm")
     np.save(tmp_path / "pool.npy", pool)
     expected = fitted.model.predict(pool).predicted
@@ -135,8 +146,8 @@ def test_a_fresh_interpreter_applies_it_without_scikit_learn(tmp_path):
 
 # -- what the archive carries ---------------------------------------------------------------
 @pytest.mark.slow
-def test_the_model_knows_what_it_was_trained_on():
-    fitted, _pool = a_fit(rows=140)
+def test_the_model_knows_what_it_was_trained_on(regression):
+    fitted, _pool = regression
     model = fitted.model
     assert len(model.training) == 140
     assert model.training.keys[0] == "KEY0000"
@@ -146,16 +157,16 @@ def test_the_model_knows_what_it_was_trained_on():
 
 
 @pytest.mark.slow
-def test_the_scores_are_the_out_of_fold_ones():
-    fitted, _pool = a_fit()
+def test_the_scores_are_the_out_of_fold_ones(regression):
+    fitted, _pool = regression
     assert fitted.model.scores == fitted.outcome.scores
     assert fitted.model.scores["r2"] > 0.8
     assert fitted.model.objective == "rmse"
 
 
 @pytest.mark.slow
-def test_the_leaderboard_and_the_lineage_are_saved(tmp_path):
-    fitted, _pool = a_fit()
+def test_the_leaderboard_and_the_lineage_are_saved(tmp_path, regression):
+    fitted, _pool = regression
     back = load(fitted.model.save(tmp_path / "m.csqm"))
     assert len(back.leaderboard) == len(fitted.outcome.leaderboard)
     assert {entry["candidate"] for entry in back.leaderboard}
@@ -165,8 +176,8 @@ def test_the_leaderboard_and_the_lineage_are_saved(tmp_path):
 
 
 @pytest.mark.slow
-def test_a_refit_adds_a_line_to_the_lineage():
-    fitted, _pool = a_fit()
+def test_a_refit_adds_a_line_to_the_lineage(regression):
+    fitted, _pool = regression
     again = fitted.model.with_lineage("refit", {"rmse": 0.3}, rows=200)
     assert len(again.lineage) == 2
     assert again.lineage[-1]["note"] == "refit"
@@ -174,8 +185,8 @@ def test_a_refit_adds_a_line_to_the_lineage():
 
 
 @pytest.mark.slow
-def test_a_not_a_number_score_survives_the_manifest(tmp_path):
-    fitted, _pool = a_fit()
+def test_a_not_a_number_score_survives_the_manifest(tmp_path, regression):
+    fitted, _pool = regression
     broken = model_module.Model(
         **{**fitted.model.__dict__, "scores": {"rmse": 0.5, "spearman": math.nan}}
     )
@@ -186,8 +197,8 @@ def test_a_not_a_number_score_survives_the_manifest(tmp_path):
 
 # -- classification -------------------------------------------------------------------------
 @pytest.mark.slow
-def test_a_classification_model_round_trips_with_its_class_sets(tmp_path):
-    fitted, pool = a_fit("classification")
+def test_a_classification_model_round_trips_with_its_class_sets(tmp_path, classification):
+    fitted, pool = classification
     back = load(fitted.model.save(tmp_path / "m.csqm"))
     before = fitted.model.predict(pool)
     after = back.predict(pool)
@@ -200,24 +211,24 @@ def test_a_classification_model_round_trips_with_its_class_sets(tmp_path):
 
 
 @pytest.mark.slow
-def test_a_prediction_set_can_be_empty_or_both():
-    fitted, pool = a_fit("classification")
+def test_a_prediction_set_can_be_empty_or_both(classification):
+    fitted, pool = classification
     said = fitted.model.predict(pool)
     sizes = said.sets.sum(axis=1)
     assert sizes.min() >= 0 and sizes.max() <= 2
 
 
 @pytest.mark.slow
-def test_asking_a_regression_for_class_names_is_refused():
-    fitted, pool = a_fit()
+def test_asking_a_regression_for_class_names_is_refused(regression):
+    fitted, pool = regression
     with pytest.raises(ValueError, match="no class sets"):
         fitted.model.predict(pool).set_names(np.array(["a"]))
 
 
 # -- refusals -------------------------------------------------------------------------------
 @pytest.mark.slow
-def test_a_pool_of_the_wrong_width_is_refused_with_advice():
-    fitted, pool = a_fit()
+def test_a_pool_of_the_wrong_width_is_refused_with_advice(regression):
+    fitted, pool = regression
     with pytest.raises(ModelError, match="Rebuild it from the model's own recipe"):
         fitted.model.predict(pool[:, :4])
 
@@ -266,20 +277,20 @@ def test_a_training_row_needs_both_a_key_and_a_value():
 
 
 @pytest.mark.slow
-def test_a_model_is_named_for_what_it_predicts():
-    fitted, _pool = a_fit()
+def test_a_model_is_named_for_what_it_predicts(regression):
+    fitted, _pool = regression
     assert fitted.model.title.startswith("y (")
     named = Model(**{**fitted.model.__dict__, "label": "Solubility, March"})
     assert named.title == "Solubility, March"
 
 
 @pytest.mark.slow
-def test_a_model_can_be_kept_as_a_document_asset(tmp_path):
+def test_a_model_can_be_kept_as_a_document_asset(tmp_path, regression):
     """The document stores a model as an asset, so it must satisfy core.assets.Packable:
     able to turn itself back into bytes, and able to say how much it is holding."""
     from chemsuite.core.assets import Packable
 
-    fitted, pool = a_fit()
+    fitted, pool = regression
     model = fitted.model
     assert isinstance(model, Packable)
     assert model.nbytes > 0

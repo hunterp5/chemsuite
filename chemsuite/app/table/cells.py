@@ -176,14 +176,27 @@ def visible_text(text: str, option: QStyleOptionViewItem) -> str:
     """*text* cut to what its cell can show, each line to as many characters as the narrowest
     glyph fits across the cell (so a cut line still overflows and Qt still elides it with
     "…"), and no more lines than fit down it. Qt lays out a cell's whole text on every paint,
-    so a 1,600-character sequence cost ten times what the cell shows."""
+    so a 1,600-character sequence cost ten times what the cell shows.
+
+    Each line keeps the part its elide mode shows: the start (elided on the right), the end
+    (on the left) or both (in the middle)."""
     metrics = option.fontMetrics
     narrowest = max(1, min(metrics.horizontalAdvance(c) for c in NARROW_GLYPHS))
     per_line = option.rect.width() // narrowest + 2
     if len(text) <= per_line:
         return text
     lines = option.rect.height() // max(1, metrics.lineSpacing()) + 1
-    return "\n".join(line[:per_line] for line in text.split("\n", lines)[:lines])
+    mode = option.textElideMode
+    return "\n".join(_shown(line, per_line, mode) for line in text.split("\n", lines)[:lines])
+
+
+def _shown(line: str, keep: int, mode: Qt.TextElideMode) -> str:
+    """The characters of *line* that eliding it to *keep* characters' width can show."""
+    if mode == Qt.TextElideMode.ElideLeft:
+        return line[-keep:]
+    if mode == Qt.TextElideMode.ElideMiddle:
+        return line if len(line) <= 2 * keep else line[:keep] + line[-keep:]
+    return line[:keep]
 
 
 def _paint_scaled(painter: QPainter, rect: QRect, image: QImage) -> None:
