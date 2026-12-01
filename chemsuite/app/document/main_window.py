@@ -651,8 +651,7 @@ class MainWindow(QMainWindow):
         self._tool_actions: dict[str, QAction] = {}
         chemistry = _menu(bar, "&Chemistry")  # Standardize | Calculate ▸, 3D ▸ | the other tools
         standardize_end = chemistry.addSeparator()
-        calculate = _menu(chemistry, "Calculate")
-        three_d = _menu(chemistry, "3D")
+        calculate, three_d = _menu(chemistry, "Calculate"), _menu(chemistry, "3D")
         chemistry.addSeparator()
         similarity = _menu(chemistry, "Si&milarity")  # first of the other tools
         data = _menu(bar, "&Data")
@@ -702,10 +701,6 @@ class MainWindow(QMainWindow):
         data.addMenu(search)
         filters = self.filter_dock.toggleViewAction()  # shows or hides the pane, unticked
         data.addAction(A("view.filters", "&Filters", filters.trigger, "Ctrl+Shift+F"))
-        self._building = "Design"
-        # made here rather than on demand so it sits after Data, and so its mnemonic is the
-        # "g": Alt+D already belongs to &Data
-        design = _menu(bar, "Desi&gn")  # Generate…, and the rest of the generative tools
         menus: dict[tuple[str, ...], Any] = {
             ("File",): file_menu,
             ("File", "Export"): export_menu,
@@ -725,7 +720,7 @@ class MainWindow(QMainWindow):
             ("Data", "MedChem"): medchem,
             ("Data", "SAR"): sar,
             ("Data", "QSAR"): qsar,
-            ("Design",): design,
+            ("Design",): _menu(bar, "Desi&gn"),  # after Data, and &Data holds Alt+D
         }
         #: tools in these menus go before this action instead of at the end
         self._tool_slots = {("Data", "Search"): search_tools, ("Data",): plots_end}

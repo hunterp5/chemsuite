@@ -158,13 +158,8 @@ class GenerateDialog(ToolDialog):
         """The structures to generate from, in row order (blank cells are not seeds)."""
         if self.chosen().seeds == 0:
             return []
-        table = self.ctx.table
-        name = self.structure.currentText()
-        if name not in table:
-            return []
-        slots = table.slots_of(self.rows.oids())
-        texts = [str(text or "").strip() for text in table.column(name).displays(slots)]
-        return [text for text in texts if text]
+        texts = self.ctx.texts(self.structure.currentText(), self.rows.oids())
+        return [text.strip() for text in texts if text.strip()]
 
     def options(self) -> SampleOptions:
         return SampleOptions(
