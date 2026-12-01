@@ -18,7 +18,7 @@ made between frames when a paint cannot afford them."""
 
 from __future__ import annotations
 
-from PySide6.QtCore import QRect, QSize
+from PySide6.QtCore import QRect, QSize, Qt
 from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtWidgets import QStyledItemDelegate, QStyleOptionViewItem
 
@@ -30,12 +30,13 @@ pytestmark = gui
 SEQUENCE = "MKTAYIAKQRQISFVKSHFSRQ LEERLGLIEV " * 50  # 1,700 characters, with spaces
 
 
-def _paint(delegate, view, index, rect: QRect) -> QImage:
+def _paint(delegate, view, index, rect: QRect, elide=Qt.TextElideMode.ElideRight) -> QImage:
     image = QImage(rect.size(), QImage.Format.Format_ARGB32)
     image.fill(QColor("white"))
     option = QStyleOptionViewItem()
     option.initFrom(view.viewport())
     option.rect = rect
+    option.textElideMode = elide  # as the view sets it (a bare option elides in the middle)
     painter = QPainter(image)
     delegate.paint(painter, option, index)
     painter.end()
@@ -58,10 +59,12 @@ def test_long_text_is_cut_to_what_the_cell_shows_and_looks_the_same(window) -> N
     delegate._painting = False
     assert 0 < len(option.text) < 320  # a few hundred characters of 1,700
 
+    modes = (Qt.TextElideMode.ElideRight, Qt.TextElideMode.ElideMiddle, Qt.TextElideMode.ElideLeft)
     for rect in (QRect(0, 0, 320, 24), QRect(0, 0, 90, 60)):
-        mine = _paint(delegate, view, index, rect)
-        qt = _paint(QStyledItemDelegate(), view, index, rect)  # Qt laying out all of it
-        assert mine == qt
+        for mode in modes:  # each keeps the part it shows: the start, both ends, the end
+            mine = _paint(delegate, view, index, rect, mode)
+            qt = _paint(QStyledItemDelegate(), view, index, rect, mode)  # Qt laying out all
+            assert mine == qt, (rect, mode)
 
     # Fitting a column to its contents still measures the whole text.
     option = QStyleOptionViewItem()
