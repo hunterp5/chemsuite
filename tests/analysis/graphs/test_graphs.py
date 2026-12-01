@@ -282,10 +282,14 @@ def test_nearest_edges_join_each_row_to_its_closest_rows_above_the_floor() -> No
     assert (s >= 0.5).all() and np.allclose(s, sim[a, b])
     degree = np.bincount(np.concatenate([a, b]), minlength=150)
     for row in range(150):  # each row reaches its 2 best partners that are at least 0.5 alike
-        best = np.argsort(-sim[row])[:2]
-        wanted = {int(j) for j in best if sim[row, j] >= 0.5}
+        top = -np.sort(-sim[row])[:2]
+        cut = top[-1]
+        # Tanimoto ties are common: any of the partners tied at the cut may be the second one
+        better = {int(j) for j in np.flatnonzero((sim[row] > cut) & (sim[row] >= 0.5))}
+        tied = {int(j) for j in np.flatnonzero((sim[row] == cut) & (sim[row] >= 0.5))}
         joined = set(b[a == row].tolist()) | set(a[b == row].tolist())
-        assert wanted <= joined
+        assert better <= joined
+        assert len(joined & (better | tied)) >= int((top >= 0.5).sum())
     assert degree.max() < 150 // 2  # a neighborhood, not every pair above the threshold
 
 
