@@ -35,9 +35,12 @@ from chemsuite.analysis.group_tests import (
     compare_groups,
     dunn,
     find_outliers_by_group,
+    fit_by_group,
+    fitted_values,
     holm,
     summarize_groups,
 )
+from chemsuite.analysis.statistics import fit_curve
 
 #: Four small groups with ties (3.0, 4.0 and 4.4 repeat).
 TIED = (
@@ -170,3 +173,29 @@ def test_summaries_and_outliers_per_group() -> None:
     found = find_outliers_by_group(values, codes, ["low", "high"], "iqr")
     assert np.flatnonzero(found.mask).tolist() == [4]
     assert "within each of 2 groups" in found.description
+
+
+def test_curves_fit_each_group_on_its_own() -> None:
+    x = np.array([1.0, 2, 3, 4, 1, 2, 3, 4, 5, 9])
+    y = np.array([2.0, 4, 6, 8, 10, 8, 6, 4, 2, 1])
+    codes = np.array([0, 0, 0, 0, 1, 1, 1, 1, 1, -1])
+    fits = fit_by_group(x, y, codes, ["up", "down"], "polynomial", x_name="cLogP")
+    assert [label for label, _fit in fits] == ["up", "down"]
+    assert fits[0][1].coefficients == pytest.approx(fit_curve(x[:4], y[:4]).coefficients)
+    assert fits[1][1].coefficients == pytest.approx((-2.0, 12.0))
+    assert "cLogP" in fits[0][1].equation
+    fitted = fitted_values(x, fits, codes)
+    assert fitted[:9] == pytest.approx(y[:9])
+    assert math.isnan(fitted[9]), "a row in no group gets no value"
+    (whole,) = fit_by_group(x, y, None, [], "polynomial")
+    assert whole[0] == "" and whole[1].n == 10
+
+
+def test_fitted_values_leave_unfittable_groups_blank() -> None:
+    x = np.array([1.0, 2, 3, 4, -1.0, 2.0])
+    y = np.array([1.0, 2, 3, 4, 1.0, 2.0])
+    codes = np.array([0, 0, 0, 0, 1, 1])
+    fits = fit_by_group(x, y, codes, ["a", "b"], "logx")
+    assert fits[0][1].ok and not fits[1][1].ok
+    fitted = fitted_values(x, fits, codes)
+    assert np.isfinite(fitted[:4]).all() and np.isnan(fitted[4:]).all()

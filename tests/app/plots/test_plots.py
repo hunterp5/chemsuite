@@ -316,6 +316,8 @@ def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -
         "size": None,
         "bins": None,
         "fit": True,
+        "fit_model": "polynomial",
+        "fit_degree": 1,
         "curve": None,
         "guide": None,
         "aggregate": "mean",
@@ -358,7 +360,7 @@ def test_damaged_saved_panels_are_skipped(data) -> None:
 def test_histogram_curve_and_series_fits(data) -> None:
     panel = data.open_tool("histogram")
     panel.set_spec(x="pIC50", curve="normal")
-    assert not panel.curve.isHidden() and panel.fit.isHidden()
+    assert not panel.curve.isHidden() and panel.controls.fit_row.isHidden()
     assert "Normal fit: μ = 7, σ = 1.581" in panel.summary.text()
     assert panel.renderer._curve is not None
     panel.set_spec(curve="lognormal")
@@ -377,6 +379,44 @@ def test_histogram_curve_and_series_fits(data) -> None:
     # x has two plotted points (no fit); y has four, so it gets its own line.
     assert len(scatter.renderer._fit_lines) == 1
     assert "y: R² =" in scatter.summary.text()
+
+
+def test_scatter_fits_a_chosen_curve_model(data) -> None:
+    import numpy as np
+
+    from chemsuite.analysis.statistics import fit_curve
+
+    scatter = data.open_tool("scatter")
+    controls = scatter.controls
+    assert not controls.fit_model.isEnabled(), "the model waits for Fit"
+    scatter.set_spec(x="MW", y="pIC50", fit=True, fit_model="power")
+    assert controls.fit_model.isEnabled() and not controls.fit_degree.isEnabled()
+    (curve,) = scatter.renderer._fit_lines
+    xs, ys = curve.getData()
+    assert len(xs) == 200 and xs[0] == 100 and xs[-1] == 400
+    expected = fit_curve(np.array([100.0, 200, 300, 400]), np.array([5.0, 6, 7, 8]), "power")
+    assert ys == pytest.approx(expected.predict(xs))
+    assert "R² = " in scatter.summary.text() and "x^" in scatter.summary.text()
+    scatter.set_spec(fit_model="polynomial", fit_degree=2)
+    assert controls.fit_degree.isEnabled()
+    assert scatter.state()["fit_degree"] == 2
+    # A document saved before the models came keeps its straight line.
+    old = data.open_tool("scatter")
+    old.set_state({"kind": "scatter", "x": "MW", "y": "pIC50", "fit": True})
+    assert old.spec().fit_model == "polynomial" and old.spec().fit_degree == 1
+    assert "r = 1.000" in old.summary.text()
+
+
+def test_a_plot_can_draw_rows_of_its_own(data) -> None:
+    from chemsuite.app.plots.panel import PlotPanel
+
+    table = data.workspace.table
+    chosen = table.oids[:2]
+    plot = PlotPanel(table, data.workspace.selection, rows=lambda: chosen)
+    plot.set_spec(kind="scatter", x="MW", y="pIC50")
+    assert sorted(plot.renderer.oids.tolist()) == sorted(chosen.tolist())
+    assert plot.summary.text().startswith("2 points")
+    plot.close_panel()
 
 
 def test_options_open_from_the_dock_settings_button(data, qtbot) -> None:

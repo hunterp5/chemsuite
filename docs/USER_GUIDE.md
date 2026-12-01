@@ -1194,7 +1194,7 @@ takes Color, Density also takes Bins).
 | Bins | — | Number of bins, or Auto | — |
 | Curve | — | Overlay a Normal or Log-normal fit | — |
 | Guide | BOILED-Egg, Golden Triangle or LipE lines drawn behind the points | — | — |
-| Fit line | Least-squares line; one per category when coloured by text | — | — |
+| Fit | A least-squares curve: Polynomial (pick its **Degree**; 1 is a straight line), Exponential, Logarithmic or Power. One per category when colored by text | — | — |
 
 A **bar chart** has **Group by** (a text column), **Values** (a number column, or (none) to
 count rows), **Summary** (Mean, Median, Sum, Minimum, Maximum or Count) and **Error bars**.
@@ -1215,7 +1215,7 @@ Constellation Plot (where **Compounds** takes the place of Size range). The colo
 applies to the Density counts and the 3D Landscape heights. A range end that is not a number goes back to
 Auto. These settings are saved with the plot.
 
-Hover over **Fit line** (or **Curve**) to see what was drawn: how many points there are, how
+Hover over **Fit** (or **Curve**) to see what was drawn: how many points there are, how
 many rows were left out for missing values, and the fit's equation and R² (or μ and σ for a
 fitted curve).
 
@@ -2660,13 +2660,19 @@ assay run. Summary, Outliers and Tests then work per group; Correlation and Curv
 every row together. Groups are listed in natural order (Series 2 before Series 10), rows
 with a blank group cell are left out, and a column with more than 40 values cannot be used.
 
+**Plots.** Outliers, Curve Fit and the group tests draw a plot below their results: drag the
+divider between them to share the height. A plot shows the rows chosen above (when grouped, the
+rows in a group), with structure cards on hover, and selecting points selects their rows.
+With a number column as Group by, the Curve Fit plot colors on a scale and draws one curve,
+while its table still fits each group.
+
 | Tab | What it gives |
 |---|---|
 | Summary | N, missing, mean, SD, min, 5%, Q1, median, Q3, 95%, max, skew, kurtosis for every number column, or for every column and group. |
 | Correlation | Pearson r or Spearman ρ matrix. On big tables it runs as a background job when you ask. |
-| Outliers | IQR (Tukey fences), Z-score or modified Z (median and MAD), with a threshold; label rows by a column. Grouped, each value is judged against its own group's quartiles, mean or median. |
-| Curve Fit | Polynomial (choose the degree), exponential, logarithmic or power fit of Y on X. |
-| Tests | Welch t-test, paired t-test, Mann-Whitney U, one-sample t-test, Shapiro-Wilk normality. Grouped, also the group tests below. |
+| Outliers | IQR (Tukey fences), Z-score or modified Z (median and MAD), with a threshold; label rows by a column. Grouped, each value is judged against its own group's quartiles, mean or median. A box plot shows the column (per group). **Add Flag Column** adds "<column> Outlier": yes or no for each row judged, blank for a row without a number (or, grouped, without a group). |
+| Curve Fit | Polynomial (choose the degree), exponential, logarithmic or power fit of Y on X; grouped, one fit per group. A table gives each fit's equation, N, R² and RMSE, above a scatter plot with the curves. **Add Fit Columns** adds "<Y> Fitted" (each row's value on its own group's curve) and "<Y> Residual" (Y minus it). |
+| Tests | Welch t-test, paired t-test, Mann-Whitney U, one-sample t-test, Shapiro-Wilk normality. Grouped, also the group tests below, with a box plot per group. |
 
 Each test reports how big the difference is, not only its p-value:
 

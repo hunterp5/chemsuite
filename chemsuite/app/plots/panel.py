@@ -118,9 +118,12 @@ class PlotPanel(ToolPanel):
         *,
         run: Runner | None = None,
         workers: Callable[[int], Executor | None] | None = None,
+        rows: Callable[[], np.ndarray] | None = None,
     ) -> None:
         super().__init__(parent)
         self.table = table
+        #: the rows to draw (None: the rows the table shows), for a plot inside another panel
+        self._rows = rows
         self.selection = selection
         self._images = images
         self._origin = f"plot:{id(self)}"
@@ -237,6 +240,10 @@ class PlotPanel(ToolPanel):
     def spec(self) -> PlotSpec:
         return self.controls.spec()
 
+    def oids(self) -> np.ndarray:
+        """The rows drawn: those the table shows, unless the panel was given its own."""
+        return self._rows() if self._rows is not None else shown_oids(self.table)
+
     def is_3d(self) -> bool:
         return self.kind.currentData() in KINDS_3D
 
@@ -285,14 +292,14 @@ class PlotPanel(ToolPanel):
             if self.renderer is not None:  # leave nothing of a 2D kind behind
                 self.renderer.clear()
                 self.renderer = None
-            self.summary.setText(self.scene3d.build(self.table, spec, shown_oids(self.table)))
+            self.summary.setText(self.scene3d.build(self.table, spec, self.oids()))
         else:
             renderer_type = DRAWN_BY.get(spec.kind, RENDERERS["scatter"])
             if not isinstance(self.renderer, renderer_type):
                 if self.renderer is not None:
                     self.renderer.clear()
                 self.renderer = renderer_type(self.plot)
-            oids = shown_oids(self.table)
+            oids = self.oids()
             if isinstance(self.renderer, ConstellationRenderer | GraphRenderer):
                 finder = self.finder(spec.kind)
                 self.renderer.data = finder.result(spec, oids)

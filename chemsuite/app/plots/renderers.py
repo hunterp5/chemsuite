@@ -43,7 +43,6 @@ from chemsuite.plotting.stats import (
     density_grid,
     fit_distribution,
     histogram_edges,
-    linear_fit,
     mean_by_x,
     unit_scale,
 )
@@ -58,6 +57,7 @@ from chemsuite.plotting.style import (
     scale_colors,
 )
 
+from .fit_lines import NEUTRAL, draw_fits
 from .scatter_item import ScatterItem
 from .spec import Hover, PlotSpec
 
@@ -136,7 +136,7 @@ class ScatterRenderer:
         if data.missing:
             parts.append(f"{data.missing:,} rows without both values")
         if spec.fit:
-            parts.extend(self._draw_fits())
+            parts.extend(self._draw_fits(spec))
         return " · ".join(parts)
 
     def _draw_points(self, table: Table, spec: PlotSpec) -> None:
@@ -204,27 +204,17 @@ class ScatterRenderer:
             self.plot.addItem(text, ignoreBounds=True)
             self._guide_items.append(text)
 
-    def _draw_fits(self) -> list[str]:
-        """One line overall, or one per category when colouring by a text column."""
+    def _draw_fits(self, spec: PlotSpec) -> list[str]:
+        """One curve overall, or one per category when colouring by a text column."""
         if self._color_labels is None or self._color_codes is None:
-            groups = [(np.ones(len(self.x), dtype=np.bool_), (120, 120, 120), None)]
+            groups = [(np.ones(len(self.x), dtype=np.bool_), NEUTRAL, None)]
         else:
             groups = [
                 (self._color_codes == code, category_color(code, label, special=SPECIAL), label)
                 for code, label in enumerate(self._color_labels)
             ]
-        notes = []
-        for mask, rgb, label in groups:
-            fit = linear_fit(self.x[mask], self.y[mask])
-            if fit is None:
-                continue
-            xs = np.array([self.x[mask].min(), self.x[mask].max()])
-            line = self.plot.plot(xs, fit.slope * xs + fit.intercept, pen=pg.mkPen(rgb, width=2))
-            line.setZValue(8)
-            self._fit_lines.append(line)
-            notes.append(
-                fit.describe() if label is None else f"{label}: R² = {fit.r2:.2f} (n = {fit.n:,})"
-            )
+        lines, notes = draw_fits(self.plot, self.x, self.y, groups, spec.fit_model, spec.fit_degree)
+        self._fit_lines.extend(lines)
         return notes
 
     def _groups(self, table: Table, spec: PlotSpec):

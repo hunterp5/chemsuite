@@ -99,7 +99,8 @@ def test_statistics_panel_tabs(data, qtbot) -> None:
     panel.tabs.setCurrentWidget(panel.fit)
     panel.fit.x.setCurrentText("pIC50")
     panel.fit.y.setCurrentText("hERG pIC50")
-    assert "R²" in panel.fit.report.toPlainText()
+    fit = panel.fit.grid
+    assert fit.horizontalHeaderItem(2).text() == "R²" and fit.item(0, 0).text().startswith("hERG")
 
     panel.tabs.setCurrentWidget(panel.tests)
     panel.tests.test.setCurrentIndex(panel.tests.test.findData("shapiro"))

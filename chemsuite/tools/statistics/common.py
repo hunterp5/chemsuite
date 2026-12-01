@@ -65,6 +65,14 @@ class Rows(Protocol):
 
     def oids(self) -> np.ndarray: ...
 
+    def grouped_oids(self) -> np.ndarray:
+        """The rows in a group (all of them when not grouped)."""
+        ...
+
+    def group_column(self) -> str | None:
+        """The Group by column, or None."""
+        ...
+
     def groups(self, oids: np.ndarray) -> Groups | None:
         """*oids* split by the Group by column, or None when nothing is chosen."""
         ...

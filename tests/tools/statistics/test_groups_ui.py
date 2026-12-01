@@ -151,3 +151,88 @@ def test_grouped_state_round_trips(data) -> None:
     again.tests.refresh()
     assert again.state() == state
     assert "Cliff's δ" in again.tests.report.toPlainText()
+
+
+def _numbers(table, name):
+    return np.array([float(table.cell(name, int(o)) or "nan") for o in table.oids])
+
+
+def test_curve_fit_per_group_with_its_plot_and_columns(data) -> None:
+    from chemsuite.analysis.statistics import fit_curve
+
+    table = data.workspace.table
+    table.add_column("cLogP", [f"{(i * 37 % 50) / 10:.1f}" for i in range(len(SERIES))])
+    table.convert_column("cLogP", "number")
+    panel = _panel(data)
+    panel.tabs.setCurrentWidget(panel.fit)
+    fit = panel.fit
+    fit.x.setCurrentText("cLogP")
+    fit.y.setCurrentText("pIC50")
+    fit.model.setCurrentIndex(fit.model.findData("polynomial"))
+    fit.degree.setValue(2)
+    grid = fit.grid
+    assert [grid.item(r, 0).text() for r in range(3)] == ["Series 1", "Series 2", "Series 10"]
+    assert grid.horizontalHeaderItem(1).text() == "Equation"
+    spec = fit.plot.spec()
+    assert (spec.kind, spec.x, spec.y, spec.color) == ("scatter", "cLogP", "pIC50", "Series")
+    assert spec.fit and (spec.fit_model, spec.fit_degree) == ("polynomial", 2)
+    assert len(fit.plot.renderer._fit_lines) == 3, "one curve per group"
+
+    names = fit.add_columns()
+    assert set(names.values()) == {"pIC50 Fitted", "pIC50 Residual"}
+    assert table.history.undo_label == "Fit pIC50 on cLogP"
+    x, y = _numbers(table, "cLogP"), _numbers(table, "pIC50")
+    member = np.array(SERIES) == "Series 2"
+    own = fit_curve(x[member], y[member], "polynomial", degree=2)
+    fitted = _numbers(table, "pIC50 Fitted")
+    assert fitted[member] == pytest.approx(own.predict(x[member]), abs=1e-4)
+    residual = _numbers(table, "pIC50 Residual")
+    assert residual[member] == pytest.approx(y[member] - fitted[member], abs=2e-4)
+    blank = np.array(SERIES) == ""
+    assert np.isnan(fitted[blank]).all(), "rows in no group get no fitted value"
+    table.undo()
+    assert "pIC50 Fitted" not in table and "pIC50 Residual" not in table
+
+
+def test_box_plots_follow_the_tests_and_outliers(data) -> None:
+    panel = _panel(data)
+    panel.tabs.setCurrentWidget(panel.tests)
+    tests = panel.tests
+    tests.a.setCurrentText("pIC50")
+    tests.refresh()
+    assert not tests.plot.isHidden()
+    spec = tests.plot.spec()
+    assert (spec.kind, spec.x, spec.y) == ("box", "Series", "pIC50")
+    tests.test.setCurrentIndex(tests.test.findData("shapiro"))
+    assert tests.plot.isHidden(), "a column test has no groups to draw"
+
+    panel.tabs.setCurrentWidget(panel.outliers)
+    outliers = panel.outliers
+    outliers.column.setCurrentText("pIC50")
+    outliers.refresh()
+    spec = outliers.plot.spec()
+    assert (spec.kind, spec.x, spec.y) == ("box", "Series", "pIC50")
+    names = outliers.add_column()
+    assert names == {"pIC50 Outlier": "pIC50 Outlier"}
+    table = data.workspace.table
+    flags = [table.cell("pIC50 Outlier", int(o)) for o in table.oids]
+    assert flags[0] == "yes" and flags[12] == "yes"
+    assert set(flags[:37]) == {"yes", "no"}
+    assert set(flags[37:]) == {""}, "rows in no group are not judged"
+    assert table.history.undo_label == "Flag outliers in pIC50"
+
+
+def test_plots_draw_the_panels_rows_and_close_with_it(data) -> None:
+    panel = _panel(data, group="")
+    table = data.workspace.table
+    panel.scope.setCurrentIndex(panel.scope.findData("selected"))
+    data.workspace.selection.set(table.oids[:5].tolist(), "test")
+    panel.tabs.setCurrentWidget(panel.outliers)
+    panel.outliers.column.setCurrentText("pIC50")
+    panel.invalidate(now=True)
+    assert sorted(panel.outliers.plot.renderer.oids.tolist()) == table.oids[:5].tolist()
+    closed = []
+    for tab in (panel.fit, panel.outliers, panel.tests):
+        tab.plot.close_panel = lambda tab=tab: closed.append(tab)
+    panel.close_panel()
+    assert len(closed) == 3

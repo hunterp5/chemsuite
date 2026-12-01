@@ -32,7 +32,9 @@ class PlotSpec:
     color: str | None = None
     size: str | None = None
     bins: int | None = None  # None: automatic
-    fit: bool = False  # scatter: least-squares line(s)
+    fit: bool = False  # scatter: least-squares curve(s)
+    fit_model: str = "polynomial"  # scatter fit: a key of analysis.statistics.CURVE_MODELS
+    fit_degree: int = 1  # scatter fit, polynomial: 1 is a straight line
     curve: str | None = None  # histogram: "normal" or "lognormal" density overlay
     guide: str | None = None  # scatter: a key of GUIDES (BOILED-Egg, Golden Triangle, LipE)
     aggregate: str = "mean"  # bar: a key of AGGREGATES

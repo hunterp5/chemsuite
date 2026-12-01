@@ -49,6 +49,7 @@ from .common import (
     restore_number,
     restore_text,
 )
+from .plots import embedded_plot, show_spec, split
 
 TEST_TIPS = {
     "welch_anova": "Do the groups' means differ? Does not assume equal variances. Each pair "
@@ -84,6 +85,8 @@ class HypothesisTab(QWidget):
         self.group_a = column_combo()
         self.group_b = column_combo()
         self._wanted_groups: tuple[object, object] = (None, None)
+        #: the group column the plot shows (None: no plot, as for the column tests)
+        self._plotted: str | None = None
         self.mean = QDoubleSpinBox()
         self.mean.setRange(-1e9, 1e9)
         self.mean.setDecimals(4)
@@ -106,11 +109,16 @@ class HypothesisTab(QWidget):
         copy_row = QHBoxLayout()
         copy_row.addStretch(1)
         copy_row.addWidget(self.copy_pairs)
+        results = QWidget()
+        inner = QVBoxLayout(results)
+        inner.setContentsMargins(0, 0, 0, 0)
+        inner.addWidget(self.report, 1)
+        inner.addWidget(self.pairs, 2)
+        inner.addLayout(copy_row)
+        self.plot = embedded_plot(panel.ctx, panel.grouped_oids, "box")
         layout = QVBoxLayout(self)
         layout.addLayout(self.form)
-        layout.addWidget(self.report, 1)
-        layout.addWidget(self.pairs, 2)
-        layout.addLayout(copy_row)
+        layout.addWidget(split(results, self.plot), 1)
         self.fill_tests(grouped=False)
         for signal in (
             self.test.currentIndexChanged,
@@ -205,7 +213,15 @@ class HypothesisTab(QWidget):
     def refresh(self) -> None:
         test = self.test.currentData()
         self._show_fields(test)
+        self._plotted = None
         self._show(self._run(test))
+        self._show_plot()
+
+    def _show_plot(self) -> None:
+        """The column's spread in each group, for the tests that compare groups."""
+        self.plot.setVisible(self._plotted is not None)
+        if self._plotted is not None:
+            show_spec(self.plot, kind="box", x=self._plotted, y=self.a.currentText())
 
     def _run(self, test: str) -> TestResult:
         a, b = self.a.currentText(), self.b.currentText()
@@ -232,6 +248,7 @@ class HypothesisTab(QWidget):
     def _compare(self, test: str, groups: Groups, column: str, oids) -> TestResult:
         if groups.problem:
             return TestResult(False, [groups.problem])
+        self._plotted = groups.column
         self._fill_groups(groups.labels)
         return compare_groups(
             test,

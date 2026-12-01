@@ -33,12 +33,14 @@ from chemsuite.analysis.effect_sizes import (
 )
 from chemsuite.analysis.statistics import (
     OUTLIER_METHODS,
+    CurveFit,
     Outliers,
     Pair,
     Summary,
     TestResult,
     effect_text,
     find_outliers,
+    fit_curve,
     p_text,
     summarize,
     two_samples,
@@ -90,6 +92,52 @@ def find_outliers_by_group(
     title, _label, default = OUTLIER_METHODS[method]
     t = default if threshold is None else float(threshold)
     return Outliers(mask, f"{title}, threshold {t:g}, within each of {len(labels)} groups")
+
+
+# -- curve fits ---------------------------------------------------------------------------------
+def fit_by_group(
+    x: np.ndarray,
+    y: np.ndarray,
+    codes: np.ndarray | None,
+    labels: Sequence[str],
+    model: str = "polynomial",
+    *,
+    degree: int = 1,
+    x_name: str = "x",
+    y_name: str = "y",
+) -> list[tuple[str, CurveFit]]:
+    """:func:`fit_curve` of *y* on *x* for each group, or once over every row (label "")
+    when *codes* is None."""
+    x = np.asarray(x, dtype=np.float64)
+    y = np.asarray(y, dtype=np.float64)
+    if codes is None:
+        return [("", fit_curve(x, y, model, degree=degree, x_name=x_name, y_name=y_name))]
+    codes = np.asarray(codes, dtype=np.int64)
+    return [
+        (
+            label,
+            fit_curve(
+                x[codes == g], y[codes == g], model, degree=degree, x_name=x_name, y_name=y_name
+            ),
+        )
+        for g, label in enumerate(labels)
+    ]
+
+
+def fitted_values(
+    x: np.ndarray, fits: Sequence[tuple[str, CurveFit]], codes: np.ndarray | None
+) -> np.ndarray:
+    """Each row's value on its own group's curve (the one curve when *codes* is None); NaN
+    for a row in no group, in a group that could not be fitted, or off the curve's domain."""
+    x = np.asarray(x, dtype=np.float64)
+    fitted = np.full(len(x), np.nan)
+    for g, (_label, fit) in enumerate(fits):
+        if not fit.ok:
+            continue
+        member = np.ones(len(x), dtype=np.bool_) if codes is None else np.asarray(codes) == g
+        fitted[member] = fit.predict(x[member])
+    fitted[~np.isfinite(fitted)] = np.nan
+    return fitted
 
 
 # -- post-hoc tests ----------------------------------------------------------------------------

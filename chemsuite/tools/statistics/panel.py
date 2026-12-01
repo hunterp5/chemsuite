@@ -124,6 +124,14 @@ class StatisticsPanel(ToolPanel):
         name = self.group.currentText()
         return name if self.group.currentIndex() > 0 and name in self.table else None
 
+    def grouped_oids(self) -> np.ndarray:
+        """The rows the plots draw: those in a group (all rows when not grouped)."""
+        oids = self.oids()
+        groups = self.groups(oids)
+        if groups is None or groups.problem:
+            return oids
+        return oids[groups.codes >= 0]
+
     def groups(self, oids: np.ndarray) -> Groups | None:
         name = self.group_column()
         if name is None:
@@ -239,3 +247,5 @@ class StatisticsPanel(ToolPanel):
         self._unsubscribe_table()
         self._unsubscribe_selection()
         self.correlation.cancel()
+        for tab in (self.fit, self.outliers, self.tests):
+            tab.plot.close_panel()

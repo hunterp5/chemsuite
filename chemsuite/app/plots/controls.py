@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.analysis.medchem_space import GUIDES
+from chemsuite.analysis.statistics import CURVE_MODELS
 from chemsuite.core.table import Table
 from chemsuite.core.table.columns import NUMBER, STRUCTURE, TEXT
 from chemsuite.plotting.data import colorable_columns, number_columns
@@ -91,6 +92,8 @@ STATE_KEYS = (
     "size",
     "bins",
     "fit",
+    "fit_model",
+    "fit_degree",
     "curve",
     "guide",
     "aggregate",
@@ -199,8 +202,7 @@ class PlotControls(QObject):
         self.bins = QSpinBox()
         self.bins.setRange(0, 200)
         self.bins.setSpecialValueText("Auto")
-        self.fit = QCheckBox("Fit line")
-        self.fit.setToolTip("Least-squares line; one per category when coloured by text")
+        self._make_fit()
         self.curve = QComboBox()
         self.curve.addItem("None", None)
         for key, title in CURVES.items():
@@ -278,7 +280,7 @@ class PlotControls(QObject):
             label = QLabel(title + ":")
             self.labels[widget] = label
             form.addRow(label, widget)
-        form.addRow("", self.fit)
+        form.addRow("", self.fit_row)
         form.addRow("", self.errors)
         form.addRow("", self.drop)
         form.addRow("", self.series_labels)
@@ -303,6 +305,7 @@ class PlotControls(QObject):
             spin.valueChanged.connect(self.changed)
         for box in (self.fit, self.errors, self.drop, self.reverse, self.series_labels):
             box.toggled.connect(self.changed)
+        self._connect_fit()
         for edit in (self.color_range, self.size_range):
             edit.changed.connect(self.changed)
 
@@ -434,6 +437,8 @@ class PlotControls(QObject):
             self.size,
             self.bins,
             self.fit,
+            self.fit_model,
+            self.fit_degree,
             self.curve,
             self.guide,
             self.aggregate,
@@ -478,6 +483,8 @@ class PlotControls(QObject):
             if kind in ("histogram", "density", "landscape")
             else None,
             fit=self.fit.isChecked() and kind == "scatter",
+            fit_model=self.fit_model.currentData(),
+            fit_degree=self.fit_degree.value(),
             curve=self.curve.currentData() if kind == "histogram" else None,
             guide=self.guide.currentData() if kind == "scatter" else None,
             aggregate=self.aggregate.currentData() if kind == "bar" else "mean",
@@ -530,6 +537,8 @@ class PlotControls(QObject):
             "size": spec.size,
             "bins": spec.bins,
             "fit": spec.fit,
+            "fit_model": spec.fit_model,
+            "fit_degree": spec.fit_degree,
             "curve": spec.curve,
             "guide": spec.guide,
             "aggregate": self.aggregate.currentData(),
@@ -569,6 +578,7 @@ class PlotControls(QObject):
             combos = {"x": self.x, "y": self.y, "z": self.z, "color": self.color}
             combos["size"], combos["structure"] = self.size, self.structure
             pick = {"curve": self.curve, "guide": self.guide, "aggregate": self.aggregate}
+            pick["fit_model"] = self.fit_model
             pick["summary"], pick["layout"] = self.core_summary, self.layout
             pick["edges"], pick["edge_color"] = self.edges, self.edge_color
             pick["fingerprint"], pick["gtm_map"] = self.fingerprint, self.gtm_map
@@ -576,7 +586,7 @@ class PlotControls(QObject):
             checks["reverse"], checks["labels"] = self.reverse, self.series_labels
             checks["singletons"] = self.singletons
             spins = {"min_compounds": self.min_compounds, "core_percent": self.core_percent}
-            spins["neighbours"] = self.neighbours
+            spins["neighbours"], spins["fit_degree"] = self.neighbours, self.fit_degree
             setters = {
                 "bins": lambda v: self.bins.setValue(v if isinstance(v, int) else 0),
                 "columns": self.set_axes,
@@ -606,6 +616,7 @@ class PlotControls(QObject):
         finally:
             for control in self.controls:
                 control.blockSignals(False)
+        self._enable_fit()
         self._show_rows()
 
     def _set_point_sizes(self, value: object) -> None:
@@ -672,7 +683,7 @@ class PlotControls(QObject):
     def _show_rows(self) -> None:
         kind = self.kind.currentData()
         shown = {
-            "scatter": (self.x, self.y, self.color, self.size, self.fit, self.guide),
+            "scatter": (self.x, self.y, self.color, self.size, self.fit_row, self.guide),
             "line": (self.x, self.y, self.color),
             "density": (self.x, self.y, self.bins),
             "histogram": (self.x, self.bins, self.curve),
@@ -705,7 +716,7 @@ class PlotControls(QObject):
         shown += (self.core_summary,) if numbered and kind == CONSTELLATION else ()
         for widget in self.labels:
             self.form.setRowVisible(widget, widget in shown)
-        for widget in (self.fit, self.errors, self.drop, self.series_labels, self.singletons):
+        for widget in (self.fit_row, self.errors, self.drop, self.series_labels, self.singletons):
             self.form.setRowVisible(widget, widget in shown)
         self.labels[self.x].setText("Group by:" if kind in ("box", "bar") else "X:")
         self.labels[self.y].setText("Values:" if kind in ("box", "bar") else "Y:")
@@ -723,6 +734,36 @@ class PlotControls(QObject):
     def _is_number(self, combo: QComboBox) -> bool:
         name = combo.currentText()
         return name in self.table and self.table.kind(name) == NUMBER
+
+    def _make_fit(self) -> None:
+        """Scatter fits: Fit, the curve model, and the polynomial's degree, in one row."""
+        self.fit = QCheckBox("Fit")
+        self.fit.setToolTip("Least-squares curve; one per category when colored by text")
+        self.fit_model = QComboBox()
+        for key, title in CURVE_MODELS.items():
+            self.fit_model.addItem(title.split("  ")[0], key)  # "Power", not its equation
+            self.fit_model.setItemData(
+                self.fit_model.count() - 1, title, Qt.ItemDataRole.ToolTipRole
+            )
+        self.fit_degree = QSpinBox()
+        self.fit_degree.setRange(1, 6)
+        self.fit_degree.setPrefix("Degree ")
+        self.fit_degree.setToolTip("1 is a straight line")
+        self.fit_row = _row(self.fit, self.fit_model, self.fit_degree)
+
+    def _connect_fit(self) -> None:
+        self.fit.toggled.connect(self._enable_fit)
+        self.fit_model.currentIndexChanged.connect(self._enable_fit)
+        self.fit_model.currentIndexChanged.connect(self.changed)
+        self.fit_degree.valueChanged.connect(self.changed)
+        self._enable_fit()
+
+    def _enable_fit(self) -> None:
+        """The model needs Fit ticked; the degree, a polynomial too."""
+        self.fit_model.setEnabled(self.fit.isChecked())
+        self.fit_degree.setEnabled(
+            self.fit.isChecked() and self.fit_model.currentData() == "polynomial"
+        )
 
     def _kind_changed(self) -> None:
         self.fill_columns()

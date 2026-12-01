@@ -17,10 +17,11 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 from PySide6.QtWidgets import (
     QDoubleSpinBox,
-    QHBoxLayout,
     QLabel,
     QPushButton,
     QTableWidget,
@@ -30,10 +31,12 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.analysis.group_tests import find_outliers_by_group
-from chemsuite.analysis.statistics import OUTLIER_METHODS, find_outliers
+from chemsuite.analysis.statistics import OUTLIER_METHODS, Outliers, find_outliers
+from chemsuite.app.widgets.flow_layout import FlowRow
 from chemsuite.core.table.columns import TEXT
 
 from .common import (
+    Groups,
     Rows,
     choice_combo,
     column_combo,
@@ -45,6 +48,7 @@ from .common import (
     restore_number,
     restore_text,
 )
+from .plots import embedded_plot, show_spec, split
 
 MAX_OUTLIERS_LISTED = 1000
 ROW_LABEL = "(row number)"
@@ -56,6 +60,17 @@ METHOD_TIPS = {
     "modified_z": "Like the Z-score, but from the median and the median absolute deviation, "
     "which outliers barely move (Iglewicz and Hoaglin 1993).",
 }
+
+
+@dataclass(frozen=True)
+class Found:
+    """The outliers found in one column over the panel's rows."""
+
+    column: str
+    oids: np.ndarray
+    values: np.ndarray
+    result: Outliers
+    groups: Groups | None
 
 
 class OutlierTab(QWidget):
@@ -81,20 +96,30 @@ class OutlierTab(QWidget):
         self.grid.horizontalHeader().setStretchLastSection(True)
         self.select_button = QPushButton("Select These Rows")
         self.select_button.clicked.connect(self.select_rows)
+        self.add_button = QPushButton("Add Flag Column")
+        self.add_button.setToolTip(
+            'Add "<column> Outlier": yes or no for each row with a number, over the rows chosen.'
+        )
+        self.add_button.clicked.connect(lambda: self.add_column())
         layout_form = form()
         layout_form.addRow("Column:", self.column)
         layout_form.addRow("Method:", self.method)
         self.threshold_label = QLabel()
         layout_form.addRow(self.threshold_label, self.threshold)
         layout_form.addRow("Label rows by:", self.label_column)
-        bottom = QHBoxLayout()
-        bottom.addStretch(1)
+        bottom = FlowRow()  # wraps when the panel is docked narrow
+        bottom.addWidget(self.add_button)
         bottom.addWidget(self.select_button)
+        results = QWidget()
+        inner = QVBoxLayout(results)
+        inner.setContentsMargins(0, 0, 0, 0)
+        inner.addWidget(self.description)
+        inner.addWidget(self.grid, 1)
+        inner.addWidget(bottom)
+        self.plot = embedded_plot(panel.ctx, panel.grouped_oids, "box")
         layout = QVBoxLayout(self)
         layout.addLayout(layout_form)
-        layout.addWidget(self.description)
-        layout.addWidget(self.grid, 1)
-        layout.addLayout(bottom)
+        layout.addWidget(split(results, self.plot), 1)
         self.method.currentIndexChanged.connect(self._method_changed)
         for signal in (
             self.column.currentIndexChanged,
@@ -145,35 +170,45 @@ class OutlierTab(QWidget):
         for widget in widgets:
             widget.blockSignals(False)
 
-    def refresh(self) -> None:
+    def _find(self) -> Found | str:
+        """The outliers among the panel's rows, or the problem that stops the search."""
         name = self.column.currentText()
-        self.grid.setRowCount(0)
-        self.flagged = np.empty(0, dtype=np.int64)
         if not name:
-            self.description.setText("No number columns.")
-            self.select_button.setEnabled(False)
-            return
+            return "No number columns."
         panel = self.panel
         oids = panel.oids()
         groups = panel.groups(oids)
         if groups is not None and groups.problem:
-            self.description.setText(groups.problem)
-            self.select_button.setEnabled(False)
-            return
+            return groups.problem
         values = panel.values(name, oids)
         method, threshold = self.method.currentData(), self.threshold.value()
         if groups is None:
             result = find_outliers(values, method, threshold)
-            centers = np.full(len(values), np.nanmedian(values) if len(values) else np.nan)
         else:
             result = find_outliers_by_group(values, groups.codes, groups.labels, method, threshold)
+        return Found(name, oids, values, result, groups)
+
+    def refresh(self) -> None:
+        self.grid.setRowCount(0)
+        self.flagged = np.empty(0, dtype=np.int64)
+        found = self._find()
+        self.plot.setVisible(not isinstance(found, str))
+        if isinstance(found, str):
+            self.description.setText(found)
+            self.select_button.setEnabled(False)
+            self.add_button.setEnabled(False)
+            return
+        values, groups = found.values, found.groups
+        if groups is None:
+            centers = np.full(len(values), np.nanmedian(values) if len(values) else np.nan)
+        else:
             centers = _group_medians(values, groups.codes, len(groups.labels))
-        hits = np.flatnonzero(result.mask)
+        hits = np.flatnonzero(found.result.mask)
         hits = hits[np.argsort(-np.abs(values[hits] - centers[hits]))]  # most extreme first
-        self.flagged = oids[hits]
+        self.flagged = found.oids[hits]
         shown = hits[:MAX_OUTLIERS_LISTED]
         label = self.label_column.currentText()
-        labels = panel.ctx.row_labels(None if label == ROW_LABEL else label, oids[shown])
+        labels = self.panel.ctx.row_labels(None if label == ROW_LABEL else label, found.oids[shown])
         heads = ["Row", "Value"] + (["Group"] if groups is not None else [])
         self.grid.setColumnCount(len(heads))
         self.grid.setHorizontalHeaderLabels(heads)
@@ -185,8 +220,30 @@ class OutlierTab(QWidget):
                 code = int(groups.codes[shown[i]])
                 self.grid.setItem(i, 2, QTableWidgetItem(groups.labels[code]))
         more = f" (listing {MAX_OUTLIERS_LISTED:,})" if len(hits) > MAX_OUTLIERS_LISTED else ""
-        self.description.setText(f"{result.description}\n{len(hits):,} outlier(s){more}")
+        self.description.setText(f"{found.result.description}\n{len(hits):,} outlier(s){more}")
         self.select_button.setEnabled(len(hits) > 0)
+        self.add_button.setEnabled(bool(np.isfinite(values).any()))
+        show_spec(
+            self.plot, kind="box", x=None if groups is None else groups.column, y=found.column
+        )
+
+    def add_column(self) -> dict[str, str]:
+        """Add "<column> Outlier" as one undo step: yes or no for each row judged, blank for a
+        row without a number (or, when grouped, without a group)."""
+        found = self._find()
+        if isinstance(found, str):
+            return {}
+        flags = np.where(found.result.mask, "yes", "no").astype(object)
+        flags[~np.isfinite(found.values)] = ""
+        if found.groups is not None:
+            flags[found.groups.codes < 0] = ""
+        ctx = self.panel.ctx
+        names = ctx.apply_results(
+            {f"{found.column} Outlier": (found.oids, flags.tolist())},
+            label=f"Flag outliers in {found.column}",
+        )
+        ctx.show_message(f"Added {', '.join(names.values())}")
+        return names
 
     def select_rows(self) -> None:
         self.panel.ctx.selection.set(self.flagged.tolist(), "statistics")
