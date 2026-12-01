@@ -1319,9 +1319,10 @@ The 3D plots use the same toolbar as the 2D ones:
 | Core size | The share of a compound's heavy atoms a core must keep (67 % to start, as in the paper). |
 | Series labels | Writes each series' number beside its largest core (up to 400 cores). |
 
-- Cores are found in the background for the rows the table shows. The plot says "Finding
-  cores…" until they are ready. Each structure's cores are remembered, so changing a filter
-  or Min compounds only regroups and maps them again.
+- Cores are found in the background for the rows the table shows. A new plot opens once they
+  are ready, with the job in the status bar meanwhile (cancelling it opens no plot); afterwards
+  the plot says "Finding cores…" while they are found again. Each structure's cores are
+  remembered, so changing a filter or Min compounds only regroups and maps them again.
 - Click a core, or box or lasso several, to select their compounds' rows. A core holding a
   selected row is ringed.
 - Hover over a core to see its structure, its series, its number of compounds and its
@@ -1396,8 +1397,10 @@ branches; distances between far branches mean little.
 
 Both plots:
 
-- are built in the background for the rows the table shows, saying "Finding neighbors…" until
-  they are ready, and are built again when a filter changes;
+- are built in the background for the rows the table shows, and are built again when a filter
+  changes. A new plot opens once it is built, with the job in the status bar meanwhile
+  (cancelling it opens no plot); afterwards the plot says "Finding neighbors…" while it is
+  built again;
 - select rows as a scatter plot does (click, box, lasso), and the table scrolls to them; hover
   shows the row's card and how many edges it has;
 - are drawn the same way every time, so a reopened document shows the same picture.
