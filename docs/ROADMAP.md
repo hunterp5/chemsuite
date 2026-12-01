@@ -317,8 +317,9 @@ bioactive conformation**: the pose of a ligand crystallised in its protein.
 - **Shipped (checked 2026-11-19).** CONFORGE is the default behind the same tool, and ETKDG
   stays available. It keeps partial results on cancel and runs in the process pool. The user
   guide states the benchmark numbers.
-- **Defaults moved to the benchmark's best (2026-12-01):** 50 conformers, energy window off
-  (`tools/conformers/dialog.DEFAULT_COUNT`). See the close-out below.
+- **Defaults moved to the benchmark's best (2026-12-01):** 50 conformers, energy window off,
+  in one Qt-free place (`conformers/defaults.py`) that Generate Conformers, shape alignment and
+  docking all read. See the close-out below.
 
 **Closed 2026-12-01.** The item asked for a generator measurably better than ETKDGv3 + MMFF94
 at reproducing the bioactive pose, on a benchmark built first. Both halves are done: the

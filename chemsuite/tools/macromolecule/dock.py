@@ -39,7 +39,8 @@ import numpy as np
 from rdkit import Chem
 
 from chemsuite.app.document.tools import ToolContext
-from chemsuite.conformers.etkdg import ConformerSettings, generate
+from chemsuite.conformers import defaults
+from chemsuite.conformers.etkdg import generate
 from chemsuite.core.jobs import Cancelled
 from chemsuite.core.mols import mol_from_blob, mol_from_text
 from chemsuite.core.wording import plural
@@ -68,7 +69,7 @@ POSE_COLUMNS = (
 )
 HYDROGEN = 1
 #: one conformer, for a ligand whose column holds no 3D coordinates
-ONE_CONFORMER = ConformerSettings(count=1)
+ONE_CONFORMER = defaults.default_settings(1)
 
 
 def has_hydrogens(s: Structure) -> bool:
@@ -174,11 +175,12 @@ def ligand_inputs(
     """The ligand files a save should write, and how many rows had no structure.
 
     A row keeps the conformers it already carries (the Conformers tool's, or a pose); a row
-    with none, or with a flat drawing, gets *conformers* made for it. Vina searches the
-    rotatable bonds itself, so more than one is worth sending only where the geometry it holds
-    fixed differs — the pucker of a saturated ring.
+    with none, or with a flat drawing, gets *conformers* made for it, on Generate Conformers'
+    own defaults (`conformers/defaults.py`: CONFORGE where cdpkit is installed, no energy
+    window). Vina searches the rotatable bonds itself, so more than one is worth sending only
+    where the geometry it holds fixed differs — the pucker of a saturated ring.
     """
-    settings = ConformerSettings(count=max(1, int(conformers)))
+    settings = defaults.default_settings(max(1, int(conformers)))
     out: list[export.LigandInput] = []
     skipped = 0
     for i, mol in enumerate(mols):

@@ -30,7 +30,7 @@ import numpy as np
 from rdkit import Chem, rdBase
 from rdkit.Chem import rdMolAlign
 
-from chemsuite.conformers import conforge
+from chemsuite.conformers import defaults
 from chemsuite.conformers.energies import delta_of
 from chemsuite.conformers.etkdg import Cell, ConformerSettings, generate
 from chemsuite.core.jobs import Cancelled, CancelToken
@@ -88,10 +88,9 @@ def prepare_reference(mol: Chem.Mol) -> Chem.Mol:
 
 
 def conformer_settings(count: int) -> ConformerSettings:
-    """As Generate Conformers' default: CONFORGE where installed, else ETKDG with no window."""
-    if conforge.available():
-        return ConformerSettings(count=count, method="conforge")
-    return ConformerSettings(count=count, energy_window=None)
+    """As Generate Conformers' default (`conformers/defaults.py`): CONFORGE where installed,
+    else ETKDG, with no energy window either way."""
+    return defaults.default_settings(count)
 
 
 def mol_of_cell(cell: Cell) -> Chem.Mol | None:

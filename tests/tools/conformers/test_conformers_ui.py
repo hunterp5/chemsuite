@@ -101,9 +101,11 @@ def test_conforge_choice(window, monkeypatch) -> None:
 
 
 def test_defaults(monkeypatch) -> None:
-    from chemsuite.conformers import conforge
+    from chemsuite.conformers import conforge, defaults
     from chemsuite.tools.conformers.dialog import default_settings
 
+    # the dialog opens on the shared defaults, which shape alignment and docking use too
+    assert default_settings is defaults.default_settings
     # 50 conformers with no energy window, by either generator: the bench's most accurate
     # settings that cost no more time than 10 did (docs/conformers/bench.md)
     monkeypatch.setattr(conforge, "available", lambda: True)

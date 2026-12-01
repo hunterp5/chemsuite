@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
 
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import RowsChoice, Segmented, ToolDialog, inline
-from chemsuite.conformers import conforge
+from chemsuite.conformers import conforge, defaults
 from chemsuite.conformers.etkdg import ConformerSettings, generate_conformers
 from chemsuite.core.table.columns import NumberColumn, StructureColumn
 from chemsuite.core.wording import plural
@@ -47,16 +47,9 @@ METHODS = {"etkdg": "ETKDG (RDKit)", "conforge": "CONFORGE (CDPKit)"}
 _last: ConformerSettings | None = None  # remembered for the session
 
 
-#: the conformers asked for by default. Fifty with no energy window is the most accurate setting
-#: the bench measured that is still free: CONFORGE's median is 0.02 s a molecule at 10 and at 50.
-DEFAULT_COUNT = 50
-
-
-def default_settings() -> ConformerSettings:
-    """Fifty conformers with no energy window, by CONFORGE where cdpkit is installed and by ETKDG
-    otherwise: the closest to crystal poses in the bench (docs/conformers/bench.md)."""
-    method = "conforge" if conforge.available() else "etkdg"
-    return ConformerSettings(count=DEFAULT_COUNT, energy_window=None, method=method)
+#: the dialog opens on the shared defaults (`conformers/defaults.py`), which shape alignment and
+#: docking start from too.
+default_settings = defaults.default_settings
 
 
 def output_name(structure: str) -> str:

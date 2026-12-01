@@ -29,6 +29,7 @@ from rdkit import Chem
 from rdkit.Chem import AllChem
 
 from chemsuite.app.document.tools import ToolContext
+from chemsuite.conformers import conforge, defaults
 from chemsuite.macromolecule.dock import export
 from chemsuite.macromolecule.dock import run as dock_run
 from chemsuite.macromolecule.dock.vina import Pose
@@ -202,6 +203,30 @@ def test_a_ligand_with_no_3d_gets_a_conformer() -> None:
     grown = dock.with_coordinates(flat)
     assert grown is not None and grown.GetConformer().Is3D()
     assert dock.with_coordinates(None) is None
+
+
+def test_docking_generates_on_generate_conformers_defaults() -> None:
+    """A row with no 3D gets conformers from the shared defaults (`conformers/defaults.py`):
+    CONFORGE where cdpkit is installed, which is what it is in the app for, and no energy
+    window. Before 2026-12-01 docking asked ETKDG for them with a 10 kcal/mol window."""
+    assert defaults.default_settings(1) == dock.ONE_CONFORMER
+    assert dock.ONE_CONFORMER.energy_window is None
+    if conforge.available():
+        assert dock.ONE_CONFORMER.method == "conforge"
+
+    seen: list[object] = []
+    real = dock.generate
+
+    def spy(mol, settings):
+        seen.append(settings)
+        return real(mol, settings)
+
+    flat = Chem.MolFromSmiles("C1CCCCC1C(=O)O")  # a ring, so a pucker is worth a conformer
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(dock, "generate", spy)
+        inputs, skipped = dock.ligand_inputs([flat], ["lig"], np.array([1]), 4)
+    assert skipped == 0 and inputs
+    assert seen == [defaults.default_settings(4)]
 
 
 def test_the_poses_of_a_run_name_their_source() -> None:

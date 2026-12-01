@@ -497,6 +497,14 @@ other machine can pick it up. Update it at the end of a session that leaves work
     alive after the 30 s `waitUntil`. It passed on macOS the run before, and locally the panel
     closes 0.45 s after the cancel, so it is not a slow test: something in how a cancelled
     calculated plot closes can miss on macOS. Not investigated further.
+  - **Known intermittent local crash (2026-12-01):** a parallel worker can die in Qt window
+    teardown instead of failing a test — `Fatal Python error: Aborted` with
+    `Windows fatal exception: access violation` inside `tests/gui.py`'s
+    `delete_leftover_windows`, which then takes xdist down with an INTERNALERROR (a KeyError on
+    another worker) and prints no test id, since the session dies before the `-rfE` summary.
+    Seen once on the Windows PC on a 184-file targeted run; the identical rerun passed (1,864
+    passed, 40 skipped). It is in shared GUI teardown, not in any one feature. If it recurs,
+    take the test id from the console output rather than the summary.
   - CI's `lint` job had also been failing for several pushes: six files had no GPL header.
     `scripts/check_gpl_headers.py --fix` writes CRLF, so run `ruff format` or convert to LF
     before committing on Windows.
@@ -706,10 +714,12 @@ other machine can pick it up. Update it at the end of a session that leaves work
    call, 2026-12-01): 0.661 Å AMR-R against 0.837 Å for the old 10-with-window default, at the
    same median 0.02 s a molecule. The ETKDG fallback gains too (0.985 → 0.773 Å) but costs about
    2 s a molecule at 50 rather than 0.5 s. Nothing is left open except a macrocycle accuracy
-   benchmark, which would be new work. **Not changed, and worth a decision:** the same window
-   is still on by default where `superpose/run.py` generates conformers for shape alignment
-   (its CONFORGE branch inherits 10 kcal/mol, its ETKDG branch does not) and in
-   `tools/macromolecule/dock.py`.
+   benchmark, which would be new work. The defaults now live in one Qt-free place,
+   `conformers/defaults.py`: the dialog, shape alignment (`superpose/run.py`) and docking
+   (`tools/macromolecule/dock.py`) all read them, so the window cannot be on in one place and
+   off in another again. Docking had been asking ETKDG for its conformers with a 10 kcal/mol
+   window, which was an inherited dataclass default, not a choice; it now generates with
+   CONFORGE like everything else (the user's call, 2026-12-01).
    (Graceful exit is done and checked on Windows; on the Mac, run its three tests and the
    by-hand checks in ROADMAP §7.0.)
 
