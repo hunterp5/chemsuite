@@ -73,6 +73,7 @@ FILE_FILTER = "Structure files (*.pdb *.ent *.cif *.mmcif *.pdb.gz *.ent.gz *.ci
 def open_viewer(ctx: ToolContext, state: dict | None = None):
     """Bring the open Macromolecule Viewer forward, or open one (with *state* when reopening)."""
     from chemsuite.macromolecule.ui.panel import (
+        ALIGN,
         CLEAR,
         DOCK,
         DUPLICATE,
@@ -89,6 +90,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         RESCORE,
         SAVE_SESSION,
         SHOW_TABLE,
+        SUPERPOSE,
         MacromoleculePanel,
     )
 
@@ -118,6 +120,8 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         MINIMISE: lambda: open_minimise(ctx),
         DOCK: lambda: open_dock(ctx),
         RESCORE: lambda: open_rescore(ctx),
+        ALIGN: lambda: open_align(ctx),
+        SUPERPOSE: lambda: open_superpose(ctx),
         SHOW_TABLE: lambda: show_table(ctx),
     }
 
@@ -361,6 +365,18 @@ def open_dock(ctx: ToolContext):
 
 def open_rescore(ctx: ToolContext):
     from .dock_dialog import open_rescore as show
+
+    return show(ctx)
+
+
+def open_align(ctx: ToolContext):
+    from .align_dialog import open_align as show
+
+    return show(ctx)
+
+
+def open_superpose(ctx: ToolContext):
+    from .superpose_dialog import open_superpose as show
 
     return show(ctx)
 

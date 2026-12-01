@@ -2468,6 +2468,50 @@ too to score a pose moved by hand in the sketcher.
 
 Docking is not yet covalent, does not move side chains, and docks one receptor at a time.
 
+### Align Sequences
+
+**Tools ▸ Align Sequences…** aligns chains of the document's proteins, from any of them, and
+keeps the alignment with the document.
+
+- **Chains** lists every protein chain of every protein, the first of each ticked to begin
+  with.
+- **Method**: **Multiple** aligns every ticked chain at once; the pairwise methods take exactly
+  two. **Free End Gaps** suits chains whose termini are missing from one model, **Global**
+  aligns end to end, **Local** finds the best-matching stretch.
+- **Structures ▸ Use coordinates** (Multiple only, on to begin with): chains with coordinates
+  are also matched by superposing them pair by pair, which lines up distant homologs that
+  sequence alone cannot. Chains without coordinates are aligned by sequence.
+- **More Options** holds the **Matrix** (BLOSUM45, 62, 80; PAM30, 70, 250) and the **Gap
+  Open** and **Gap Extend** costs (each method's own defaults for the matrix).
+
+The multiple aligner is chemsuite's own, measured on the BAliBASE, BALIS and SABRE benchmarks
+against MAFFT L-INS-i, MUSCLE 5 and FAMSA: by sequence alone it is close to L-INS-i (level on
+the RV12 set, slightly behind on the most distant RV11 set) at a fraction of its time; with
+coordinates it is well ahead of every sequence-only tool on remote homologs. Above 60 chains
+it skips the slowest step (consistency), so large sets stay quick.
+
+### Superpose Proteins
+
+**Tools ▸ Superpose Proteins…** moves proteins onto a reference by their sequences: each
+chain to move is aligned to the reference chain (free end gaps) and its Cα atoms are fitted
+onto the reference's paired ones.
+
+- **Reference** stays where it is; **Chain** is the one the others are fitted onto.
+- **Move** lists the other proteins' chains: tick one chain of each protein to move. A
+  protein moves as a whole, every model of it.
+- **Fit On ▸ Whole Chain** uses every aligned pair; **Pocket** only the reference residues
+  within 6 Å of the focused ligand (or of the selection in the reference), so a binding site
+  can be overlaid even when the rest of the fold differs.
+- **More Options**: after each fit, pairs further apart than the **Outlier Cutoff** (a
+  multiple of the RMSD, 2 to begin with; pairs within 0.5 Å are always kept) are left out and
+  the fit made again, for up to **Cycles** rounds, as PyMOL's `align` does.
+
+Each moved protein takes its docked poses and the 3D ligands of the rows linked to it along,
+so they stay in their pocket; everything moves in one step, and one **Undo** puts it all back.
+A protein whose preparation is still under review in **Inspect** cannot be moved until the
+review is applied or discarded. The status line gives each fit's RMSD and how many Cα pairs
+it kept, and the alignment each fit used is kept with the document.
+
 ### Setting up OpenMM
 
 Minimising a prepared complex (and, later, molecular dynamics and binding free energies) runs in

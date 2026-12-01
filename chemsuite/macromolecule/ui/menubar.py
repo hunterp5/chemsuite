@@ -76,6 +76,8 @@ INSPECT = "inspect"  # every issue and choice, to tick and overrule (Tools ▸ I
 MINIMISE = "minimise"  # a prepared protein minimised, as a new one (Tools ▸ Minimise…)
 DOCK = "dock"  # dock the table's ligands into a pocket (Tools ▸ Dock…)
 RESCORE = "rescore"  # score poses that already exist (Tools ▸ Rescore Poses…)
+ALIGN = "align"  # chains aligned and kept with the document (Tools ▸ Align Sequences…)
+SUPERPOSE = "superpose"  # proteins moved onto a reference (Tools ▸ Superpose Proteins…)
 SHOW_TABLE = "show_table"  # bring the document's table window forward
 Commands = Mapping[str, Callable[..., object]]
 MENUS = ("File", "Edit", "Select", "Display", "Tools", "View")
@@ -317,6 +319,16 @@ def _tools(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     rescore = _command(menu, "Rescore Poses…", commands, RESCORE)
     rescore.setEnabled(RESCORE in commands and bool(panel.session.displays))
     rescore.setToolTip("Score poses that already exist where they stand")
+    menu.addSeparator()
+    several = len(panel.session.displays) >= 2
+    align = _command(menu, "Align Sequences…", commands, ALIGN)
+    align.setEnabled(ALIGN in commands and bool(panel.session.displays))
+    align.setToolTip("Align chains of the proteins, two or many; the alignment is kept and "
+                     "shown in the Sequence window")  # fmt: skip
+    superpose = _command(menu, "Superpose Proteins…", commands, SUPERPOSE)
+    superpose.setEnabled(SUPERPOSE in commands and several)
+    superpose.setToolTip("Move proteins onto a reference chain by their sequences, with their "
+                         "docked poses and the ligands of their rows")  # fmt: skip
     menu.addSeparator()
     menus.fill_measure(menu.addMenu("Measure"), panel.session)
     menu.addSeparator()

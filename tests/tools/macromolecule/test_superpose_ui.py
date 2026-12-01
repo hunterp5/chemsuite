@@ -114,3 +114,63 @@ def test_a_chain_with_too_few_pairs_says_so(two) -> None:
                                    store.as_structure(table.assets[copy].payload))],
                                  pocket, 2.0, 5)  # fmt: skip
     assert outcomes[0].fit is None and "at least 3" in outcomes[0].error
+
+
+def test_the_superpose_dialog_moves_the_ticked_protein(two, qtbot) -> None:
+    from chemsuite.tools.macromolecule.superpose_dialog import SuperposeDialog
+
+    ctx, crambin, copy = two
+    dialog = SuperposeDialog(ctx)
+    dialog.reference.setCurrentIndex(dialog.reference.findData("1CRN"))
+    assert dialog.problem() == ""
+    assert dialog.verb() == "Superpose 1 Protein"
+    dialog.scope.set_value(superpose.POCKET)
+    assert "focused ligand" in dialog.problem()
+    dialog.scope.set_value(superpose.WHOLE)
+    job = dialog.run()
+    qtbot.waitUntil(lambda: not job.running, timeout=30_000)
+    moved = store.as_structure(ctx.table.assets[copy].payload).xyz()
+    assert np.allclose(moved, crambin.xyz(), atol=1e-2)
+    dialog.close()
+
+
+def test_a_protein_under_review_is_not_moved(two) -> None:
+    from chemsuite.macromolecule.workspace.reviews import Review
+    from chemsuite.tools.macromolecule.superpose_dialog import SuperposeDialog
+
+    ctx, _, copy = two
+    tool.macromolecule_workspace(ctx).set_review(Review(copy))
+    dialog = SuperposeDialog(ctx)
+    dialog.reference.setCurrentIndex(dialog.reference.findData("1CRN"))
+    assert "under review" in dialog.problem()
+    dialog.close()
+
+
+def test_the_align_dialog_keeps_the_alignment(two, qtbot) -> None:
+    from chemsuite.macromolecule.align.model import MSA
+    from chemsuite.tools.macromolecule.align_dialog import AlignDialog
+
+    ctx, _, copy = two
+    dialog = AlignDialog(ctx)
+    assert dialog.problem() == "" and dialog.verb() == "Align 2 Chains"
+    job = dialog.run()
+    qtbot.waitUntil(lambda: not job.running, timeout=60_000)
+    (kept,) = tool.macromolecule_workspace(ctx).alignments
+    assert kept.kind == MSA and [r.protein for r in kept.rows] == ["1CRN", copy]
+    assert (kept.rows[0].positions == kept.rows[1].positions).all()  # the same sequence
+    assert kept.parameters["structures"] == 2
+    dialog.method.setCurrentIndex(dialog.method.findData("global"))
+    assert dialog.problem() == ""
+    dialog.chains.item(0).setCheckState(dialog.chains.item(0).checkState().Unchecked)
+    assert dialog.problem() == "Tick two chains or more"
+    dialog.close()
+
+
+def test_the_dialogs_say_what_is_missing_in_an_empty_document(window) -> None:
+    from chemsuite.tools.macromolecule.align_dialog import AlignDialog
+    from chemsuite.tools.macromolecule.superpose_dialog import SuperposeDialog
+
+    ctx = ToolContext(window)
+    for made in (AlignDialog(ctx), SuperposeDialog(ctx)):
+        assert "needs two" in made.problem()
+        made.close()
