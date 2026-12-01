@@ -18,10 +18,12 @@ from __future__ import annotations
 
 import time
 
+import pytest
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
-from chemsuite.core.depict import depiction_mol, render_png
+from chemsuite.core import depict
+from chemsuite.core.depict import cip_labeled, depiction_mol, render_png
 
 from .conftest import DRUGS
 
@@ -52,6 +54,37 @@ def test_attachment_points_draw_differently_from_dummy_atoms() -> None:
     plain = render_png(fragment, 120, 60)
     attached = render_png(fragment, 120, 60, attachments=True)
     assert attached.startswith(b"\x89PNG") and attached != plain
+
+
+def _labels(mol: Chem.Mol) -> tuple[list[str], list[str]]:
+    atoms = [a.GetProp("_CIPCode") for a in mol.GetAtoms() if a.HasProp("_CIPCode")]
+    bonds = [b.GetProp("_CIPCode") for b in mol.GetBonds() if b.HasProp("_CIPCode")]
+    return atoms, bonds
+
+
+def test_stereo_labels_come_from_the_true_cip_ranking() -> None:
+    assert _labels(cip_labeled(Chem.MolFromSmiles("C[C@H](N)C(=O)O"))) == (["S"], [])
+    assert _labels(cip_labeled(Chem.MolFromSmiles("C/C=C/C"))) == ([], ["E"])
+    # pseudoasymmetric ring carbons, which the legacy ranking leaves unlabeled
+    trans = Chem.MolFromSmiles("O[C@H]1CC[C@@H](O)CC1")
+    assert _labels(cip_labeled(trans)) == (["s", "s"], [])
+    assert not trans.GetAtomWithIdx(1).HasProp("_CIPCode")  # the molecule given is untouched
+
+
+def test_stereo_labels_fall_back_when_ranking_runs_over_budget(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(depict, "_CIP_BUDGET", 1)
+    mol = Chem.MolFromSmiles("O[C@H]1CC[C@@H](O)CC1")
+    assert _labels(cip_labeled(mol)) == ([], [])
+    assert render_png(mol, 160, 120, stereo_labels=True).startswith(b"\x89PNG")
+
+
+def test_stereo_labels_are_drawn_only_when_asked() -> None:
+    mol = Chem.MolFromSmiles("C[C@H](N)C(=O)O")
+    assert render_png(mol, 160, 120, stereo_labels=True) != render_png(mol, 160, 120)
+    racemic = Chem.MolFromSmiles("CC(N)C(=O)O")
+    assert render_png(racemic, 160, 120, stereo_labels=True) == render_png(racemic, 160, 120)
 
 
 def test_unkekulizable_structure_still_draws() -> None:

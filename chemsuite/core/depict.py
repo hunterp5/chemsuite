@@ -26,7 +26,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from rdkit import Chem, rdBase
-from rdkit.Chem import rdChemReactions, rdDepictor
+from rdkit.Chem import rdChemReactions, rdCIPLabeler, rdDepictor
 from rdkit.Chem.Draw import rdMolDraw2D
 from rdkit.Geometry import Point2D
 
@@ -37,6 +37,9 @@ rdDepictor.SetPreferCoordGen(True)
 _BOND_PX = 22.0
 #: Property carrying an atom's index in the molecule as given, while hydrogens are removed.
 _SOURCE = "_depictSourceAtom"
+#: The CIP labeler's budget: well past what drug-like molecules and peptides need (it reports
+#: under 10,000 comparisons for most), and about a tenth of a second at worst.
+_CIP_BUDGET = 100_000
 
 
 def pinned_layout(mol: Chem.Mol, pinned: Mapping[int, Point2D] | None = None) -> None:
@@ -193,6 +196,7 @@ def render_png(
     highlight_bonds: list[int] | None = None,
     highlight_colors: Mapping[int, tuple[float, float, float]] | None = None,
     attachments: bool = False,
+    stereo_labels: bool = False,
 ) -> bytes:
     """PNG bytes of *mol* centred in a transparent ``width x height`` pixel box.
 
@@ -201,8 +205,12 @@ def render_png(
     atoms and bonds (the same as *mol*'s unless *mol* is 3D); *highlight_colors* gives an atom
     a color of its own (see :func:`graded_colors`) instead of the one color for all. With
     *attachments*, dummy atoms (``*``) are drawn as attachment points (a wavy line) and methyl
-    groups are written out, as for a substituent.
+    groups are written out, as for a substituent. With *stereo_labels*, stereocenters and
+    double bonds are labeled with their CIP descriptors (see :func:`cip_labeled`).
     """
+    shown = depiction_mol(mol)
+    if stereo_labels:
+        shown = cip_labeled(shown)
     drawer = rdMolDraw2D.MolDraw2DCairo(max(int(width), 1), max(int(height), 1))
     options = drawer.drawOptions()
     if dark:
@@ -215,12 +223,12 @@ def render_png(
     options.bondLineWidth = max(1.0, 1.4 * scale)
     options.minFontSize = int(9 * scale)
     options.maxFontSize = int(15 * scale)
-    options.addStereoAnnotation = False
+    options.addStereoAnnotation = stereo_labels
     with rdBase.BlockLogs():
         try:
             rdMolDraw2D.PrepareAndDrawMolecule(
                 drawer,
-                depiction_mol(mol),
+                shown,
                 highlightAtoms=highlight_atoms or [],
                 highlightBonds=highlight_bonds or [],
                 highlightAtomColors=dict(highlight_colors or {}),
@@ -229,9 +237,26 @@ def render_png(
             drawer = rdMolDraw2D.MolDraw2DCairo(max(int(width), 1), max(int(height), 1))
             drawer.drawOptions().clearBackground = False
             drawer.drawOptions().prepareMolsBeforeDrawing = False
-            drawer.DrawMolecule(depiction_mol(mol))
+            drawer.DrawMolecule(shown)
     drawer.FinishDrawing()
     return drawer.GetDrawingText()
+
+
+def cip_labeled(mol: Chem.Mol) -> Chem.Mol:
+    """A copy of *mol* whose stereocenters and double bonds carry CIP labels from RDKit's
+    true CIP ranking (Hanson et al., JCIM 2018), which also tells pseudoasymmetric centers
+    (r/s) that the legacy ranking misses; the drawing shows them as (R), (S), (E), (Z).
+
+    A structure too symmetric to rank within the budget keeps the legacy labels the drawing
+    assigns itself. Centers in an AND/OR group are drawn with the group (and1, or1) instead.
+    """
+    copy = Chem.Mol(mol)
+    with rdBase.BlockLogs():
+        try:
+            rdCIPLabeler.AssignCIPLabels(copy, maxRecursiveIterations=_CIP_BUDGET)
+        except (RuntimeError, ValueError):
+            return Chem.Mol(mol)
+    return copy
 
 
 def render_reaction_png(

@@ -376,7 +376,8 @@ Right-click a column header for:
   cells show.
 - **Hover over a structure cell** for a larger drawing of the structure, drawn as the cell
   draws it: whatever the column marks (Highlight Atoms, or a structure search's match) marked
-  on it, and laid out on the column's core if it is aligned.
+  on it, and laid out on the column's core if it is aligned. Stereocenters and double bonds are
+  labeled with their CIP descriptors, as in the [Browser](#browser).
 - Precision, Logarithmic and colors are saved in the document and can be undone.
 - **Hover over a column's header** for a summary of the column: how many cells are filled and
   blank, and for numbers the range, mean ± standard deviation and median, or for text the
@@ -1893,6 +1894,10 @@ they are, and a 3D view you turned is still turned when you come back to it.
   version reopens as a Browser.
 
 **In 2D** the structure is drawn as in the table, larger; ↑ and ↓ step through the rows too.
+Stereocenters are labeled *(R)* or *(S)* (*(r)* or *(s)* for pseudoasymmetric centers, such as
+the ring carbons of *cis*- or *trans*-4-methylcyclohexanol) and double bonds *(E)* or
+*(Z)*, from RDKit's CIP labeler. Centers in an enhanced-stereo AND or OR group are labeled with
+the group instead (*and1*, *or1*); undefined centers have no label.
 
 **In 3D:**
 

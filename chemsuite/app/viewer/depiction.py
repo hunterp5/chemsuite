@@ -31,8 +31,16 @@ RESIZE_MS = 60
 
 
 def structure_image(mol: Chem.Mol, width: int, height: int, dpr: float, dark: bool) -> QImage:
-    """*mol* drawn in a ``width x height`` (device-independent) box at *dpr*."""
-    png = render_png(mol, int(width * dpr), int(height * dpr), scale=dpr * SCALE, dark=dark)
+    """*mol* drawn in a ``width x height`` (device-independent) box at *dpr*, its
+    stereocenters and double bonds labeled (R/S, E/Z)."""
+    png = render_png(
+        mol,
+        int(width * dpr),
+        int(height * dpr),
+        scale=dpr * SCALE,
+        dark=dark,
+        stereo_labels=True,
+    )
     image = QImage.fromData(png, "PNG")
     image.setDevicePixelRatio(dpr)
     return image
