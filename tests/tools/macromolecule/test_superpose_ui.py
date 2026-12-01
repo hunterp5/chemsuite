@@ -159,6 +159,7 @@ def test_the_align_dialog_keeps_the_alignment(two, qtbot) -> None:
     assert kept.kind == MSA and [r.protein for r in kept.rows] == ["1CRN", copy]
     assert (kept.rows[0].positions == kept.rows[1].positions).all()  # the same sequence
     assert kept.parameters["structures"] == 2
+    assert ctx.find_panel(tool.TOOL_ID).sequence_alignment() == kept.id  # shown at once
     dialog.method.setCurrentIndex(dialog.method.findData("global"))
     assert dialog.problem() == ""
     dialog.chains.item(0).setCheckState(dialog.chains.item(0).checkState().Unchecked)

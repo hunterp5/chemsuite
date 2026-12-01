@@ -2010,8 +2010,10 @@ the right-click menus:
   forward) and **Full Screen**. Background, projection and depth cue are saved with the
   document.
 - **Sequence** (pinned at the far right of the menu bar; on macOS, the last menu): **Sequence
-  Viewer** (Ctrl+Shift+L) opens the sequence in a window of its own, and **Rows ▸** chooses
-  which of its rows for ligands, glycans, additives, ions and waters show (below).
+  Viewer** (Ctrl+Shift+L) opens the sequence in a window of its own, **Rows ▸** chooses
+  which of its rows for ligands, glycans, additives, ions and waters show (below),
+  **Alignment ▸** shows a kept alignment in place of the chains, and **Show Conservation**
+  adds a conservation row under it.
 
 **Figures.** **File ▸ Export Image…** draws the view again at the size you ask for, rather
 than enlarging the screen: give the width in pixels, centimetres or inches with a resolution
@@ -2063,7 +2065,17 @@ additives, ions and waters, every residue in a cell of its own named by its resi
 (`HOH`, `NO3`), numbered above. So one water among hundreds can be found, selected and
 deleted. Point at a cell to light the residue up in 3D and read its name and number in the
 window's status line. The window closes with the viewer and is saved with the document, open
-or not, with the rows you chose.
+or not, with the rows you chose and the alignment it shows.
+
+**Alignments in the Sequence window.** **Sequence ▸ Alignment ▸** lists the alignments kept
+with the document (from **Tools ▸ Align Sequences…**, which shows its result here at once, and
+from **Tools ▸ Superpose Proteins…**); choosing one shows its chains column for column, a gap
+as `-`, and **None** goes back to the chains. Selecting, pointing and the keys work on the
+aligned rows as on a chain's own. Under the rows, **Show Conservation** draws a bar per column,
+as tall as the column is conserved (Jensen–Shannon divergence, Capra & Singh 2007, with
+sequence weights so near-duplicate chains do not count twice; gaps lower a column's score). A
+row whose protein is hidden is left out, and so is one whose chain has changed since it was
+aligned.
 
 - **Selecting.** Click selects an atom; on a cartoon, where no atom is drawn, it selects the
   residue. Double-click selects the residue, Alt-click (Option-click) the chain; Shift adds and

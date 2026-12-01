@@ -136,6 +136,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         commands=commands,
         run=run,
         linked=TableRow(ctx),
+        alignments=workbench.alignments,
     )
     panel.set_view_state(workbench.view)
     if state is not None:

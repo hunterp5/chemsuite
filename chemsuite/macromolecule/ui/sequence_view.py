@@ -23,6 +23,10 @@ selects a residue, drag or Shift-click a range, Ctrl-click (Cmd on macOS) toggle
 a row's name selects the whole row; hovering a cell lights the residue up in 3D. Only the
 visible part is painted, so long chains stay fast.
 
+The strip can show a kept alignment instead (:mod:`.aligned_rows`): its chains in column
+space, gaps as ``-``, with a conservation row under them, each column's bar as tall as the
+column is conserved.
+
 The strip lives in the :class:`SequenceWindow`, the viewer's Sequence window.
 """
 
@@ -43,14 +47,17 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QLabel, QScrollArea, QVBoxLayout, QWidget
 
+from chemsuite.macromolecule.align.model import Alignment
 from chemsuite.macromolecule.structure.sequence import (
     ChainSequence,
     KindRow,
     chain_sequences,
     kind_rows,
 )
+from chemsuite.macromolecule.workspace.alignments import Alignments
 from chemsuite.macromolecule.workspace.session import ADD, SET, TOGGLE
 
+from .aligned_rows import aligned_rows
 from .session import SessionSignals
 
 _PAD = 4
@@ -58,6 +65,7 @@ _EVERY = 10  # a residue number above every tenth letter
 _EVERY_WIDE = 5  # and every fifth residue name
 _WIDE = 3  # a residue name takes this many letters' room
 POLYMER = -1  # a row's kind when it is a chain
+CONSERVATION = -2  # the conservation row under an alignment
 
 
 @dataclass(frozen=True)
@@ -69,6 +77,7 @@ class _Row:
     numbers: np.ndarray  # author residue number at each modelled position
     kind: int = POLYMER
     span: int = field(default=1)  # letters' room per position
+    scores: np.ndarray | None = None  # the conservation row's: each column's, 0 to 1
 
     @property
     def every(self) -> int:
@@ -88,6 +97,10 @@ class SequenceStrip(QWidget):
         self.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
         self.rows: list[_Row] = []
         self.hidden_kinds: set[int] = set()  # kind rows not shown (the Sequence menu's Rows)
+        #: the document's kept alignments, and the one shown instead of the chains (None: none)
+        self.alignments: Alignments | None = None
+        self.alignment: str | None = None
+        self.conservation = True  # the conservation row under an alignment
         self._cache: dict[int, tuple[list[ChainSequence], list[KindRow]]] = {}
         self._hover: tuple[int, int] | None = None  # row, position
         self._anchor: tuple[int, int] | None = None
@@ -117,6 +130,37 @@ class SequenceStrip(QWidget):
         return max(widths, default=0) + 3 * _PAD
 
     def reload(self) -> None:
+        aligned = self._aligned()
+        self.rows = aligned if aligned is not None else self._chain_rows()
+        self._hover = None
+        self._cursor = self._anchor = None
+        self.updateGeometry()
+        self.resize(self.sizeHint())  # adjustSize waits until the strip is placed
+        self.update()
+
+    def shown_alignment(self) -> Alignment | None:
+        """The kept alignment shown, if it is still kept."""
+        if self.alignments is None or self.alignment is None:
+            return None
+        return self.alignments.get(self.alignment)
+
+    def _aligned(self) -> list[_Row] | None:
+        """The rows of the alignment shown, or None when none is."""
+        found = self.shown_alignment()
+        if found is None:
+            return None
+        made, scores = aligned_rows(found, self.session)
+        rows = [_Row(r.protein, r.label, r.sequence, r.letters, r.numbers) for r in made]
+        if self.conservation and len(rows) >= 2:
+            first = rows[0].sequence
+            blank = ChainSequence(first.chain, np.full(len(scores), "", "<U5"),
+                                  np.full(len(scores), -1, np.int32))  # fmt: skip
+            rows.append(_Row("", "Conservation", blank, [""] * len(scores),
+                             np.zeros(len(scores), np.int64), CONSERVATION,
+                             scores=scores))  # fmt: skip
+        return rows
+
+    def _chain_rows(self) -> list[_Row]:
         rows = []
         for shown in self.session.displays:
             if not shown.visible:
@@ -141,12 +185,7 @@ class SequenceStrip(QWidget):
                                  kind.kind, _WIDE))  # fmt: skip
         live = {id(d.structure) for d in self.session.displays}
         self._cache = {k: v for k, v in self._cache.items() if k in live}
-        self.rows = rows
-        self._hover = None
-        self._cursor = self._anchor = None
-        self.updateGeometry()
-        self.resize(self.sizeHint())  # adjustSize waits until the strip is placed
-        self.update()
+        return rows
 
     def sizeHint(self) -> QSize:
         longest = max((len(r.letters) * r.span for r in self.rows), default=0)
@@ -197,6 +236,16 @@ class SequenceStrip(QWidget):
             painter.setPen(faint)
             painter.drawText(QRect(_PAD, top + line, label_width, line),
                              Qt.AlignmentFlag.AlignVCenter, row.label)  # fmt: skip
+            if row.scores is not None:  # the conservation row: a bar per column
+                last = min(len(row.scores), (area.right() - label_width) // width + 2)
+                room = 2 * line - 2
+                for k in range(first, last):
+                    tall = int(round(float(row.scores[k]) * room))
+                    if tall > 0:
+                        painter.fillRect(QRect(label_width + k * width + 1,
+                                               top + 2 * line - tall, width - 2, tall),
+                                         selected_fill)  # fmt: skip
+                continue
             shown = self.session.display(row.protein)
             chosen = (
                 np.zeros(0, np.int64)
@@ -377,10 +426,16 @@ class SequenceWindow(QWidget):
     pointer. A window of the viewer's own (it closes with it); its rows and place are saved
     with the viewer."""
 
-    def __init__(self, signals: SessionSignals, parent: QWidget) -> None:
+    def __init__(
+        self, signals: SessionSignals, parent: QWidget, alignments: Alignments | None = None
+    ) -> None:
         super().__init__(parent, Qt.WindowType.Window)
         self.setWindowTitle("Sequence")
         self.view = SequenceView(signals)
+        self.strip.alignments = alignments
+        if alignments is not None:
+            stop = alignments.changed.connect(self.strip.reload)
+            self.destroyed.connect(lambda *_: stop())
         self.status = QLabel()
         self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout = QVBoxLayout(self)
@@ -402,19 +457,33 @@ class SequenceWindow(QWidget):
             self.strip.hidden_kinds.discard(kind)
         self.strip.reload()
 
+    def set_alignment(self, id: str | None) -> None:
+        """Show kept alignment *id* in place of the chains (None: the chains again)."""
+        self.strip.alignment = id
+        self.strip.reload()
+
+    def set_conservation(self, on: bool) -> None:
+        self.strip.conservation = on
+        self.strip.reload()
+
     def state(self) -> dict:
         place = self.geometry()
         return {
             "open": self.isVisible(),
             "geometry": [place.x(), place.y(), place.width(), place.height()],
             "hidden": sorted(self.strip.hidden_kinds),
+            "alignment": self.strip.alignment if self.strip.shown_alignment() else None,
+            "conservation": self.strip.conservation,
         }
 
     def set_state(self, state: Mapping) -> None:
         hidden = state.get("hidden")
         if isinstance(hidden, list):
             self.strip.hidden_kinds = {int(k) for k in hidden if isinstance(k, int)}
-            self.strip.reload()
+        alignment = state.get("alignment")
+        self.strip.alignment = alignment if isinstance(alignment, str) else None
+        self.strip.conservation = state.get("conservation") is not False
+        self.strip.reload()
         place = state.get("geometry")
         if isinstance(place, list) and len(place) == 4 and all(isinstance(v, int) for v in place):
             self.setGeometry(*place)

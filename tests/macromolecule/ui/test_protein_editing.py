@@ -74,7 +74,7 @@ def test_the_sequence_has_its_own_window_from_the_pinned_menu(panel, qtbot) -> N
     assert len(waters.letters) == 50 and set(waters.letters) == {"HOH"}
     # the strip is as wide as its longest row from the start (no row cut short)
     assert window.strip.width() == window.strip.sizeHint().width() > window.width()
-    action_in(menu_of(panel, "Sequence").actions()[-1].menu(), "Waters").trigger()
+    action_in(action_in(menu_of(panel, "Sequence"), "Rows").menu(), "Waters").trigger()
     assert all(r.kind != WATER for r in window.strip.rows)
     assert panel.sequence_hidden_kinds() == {WATER}
 

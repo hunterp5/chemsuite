@@ -353,6 +353,26 @@ def _sequence(menu: QMenu, panel: MacromoleculePanel) -> None:
         action = rows.addAction(title, lambda k=kind: panel.hide_sequence_kind(k, k not in hidden))
         action.setCheckable(True)
         action.setChecked(kind not in hidden)
+    kept = list(panel.alignments) if panel.alignments is not None else []
+    chosen = panel.sequence_alignment()
+    alignment = menu.addMenu("Alignment")
+    alignment.setEnabled(bool(kept))
+    alignment.setToolTip("Show a kept alignment in place of the chains (Tools ▸ Align "
+                         "Sequences…, or a superposition, keeps one)")  # fmt: skip
+    group = QActionGroup(alignment)
+    for id, title in [(None, "None"), *((a.id, a.title) for a in kept)]:
+        action = alignment.addAction(title, lambda i=id: panel.show_alignment(i))
+        action.setCheckable(True)
+        action.setChecked(id == chosen)
+        group.addAction(action)
+    conservation = menu.addAction("Show Conservation",
+                                  lambda: panel.show_conservation(not on))  # fmt: skip
+    on = panel.sequence_conservation()
+    conservation.setCheckable(True)
+    conservation.setChecked(on)
+    conservation.setEnabled(chosen is not None)
+    conservation.setToolTip("A row under the alignment, each column's bar as tall as the "
+                            "column is conserved (Jensen–Shannon divergence)")  # fmt: skip
 
 
 def save_selection(panel: MacromoleculePanel, path: str | None = None) -> str:

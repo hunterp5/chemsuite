@@ -200,9 +200,21 @@ class AlignDialog(ToolDialog):
                 ctx.show_message(f"Could not align: {error}")
                 return
             kept = macromolecule_workspace(ctx).alignments.add(alignment)
+            show_alignment(ctx, kept.id)
             ctx.show_message(f"Aligned {len(kept.rows)} chains ({kept.width} columns)")
 
         return ctx.run(f"Aligning {len(chosen)} chains…", work, done)
+
+
+def show_alignment(ctx: ToolContext, id: str) -> None:
+    """Show kept alignment *id* in the viewer's Sequence window, when the viewer is open."""
+    from chemsuite.macromolecule.ui.panel import MacromoleculePanel
+
+    from .tool import TOOL_ID
+
+    panel = ctx.find_panel(TOOL_ID)
+    if isinstance(panel, MacromoleculePanel):
+        panel.show_alignment(id)
 
 
 def _number(low: float, high: float) -> QDoubleSpinBox:

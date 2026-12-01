@@ -59,6 +59,7 @@ from chemsuite.macromolecule.chem import ligands
 from chemsuite.macromolecule.look import scene as scenes
 from chemsuite.macromolecule.structure import io as protein_io
 from chemsuite.macromolecule.structure.edit import EditError
+from chemsuite.macromolecule.workspace.alignments import Alignments
 from chemsuite.macromolecule.workspace.session import ADD, SET, TOGGLE, WorkbenchSession
 from chemsuite.molview.camera import Camera
 
@@ -110,10 +111,13 @@ class MacromoleculePanel(ToolPanel):
         commands: menubar.Commands | None = None,
         run: Run | None = None,
         linked: LinkedRow | None = None,
+        alignments: Alignments | None = None,
     ) -> None:
         super().__init__(parent)
         self.tool_id = TOOL_ID
         self.linked = linked
+        #: the document's kept alignments, for the Sequence window (None: none are kept)
+        self.alignments = alignments
         #: the panel made its session (no document keeps one for it): it closes it too
         self._owns_session = session is None
         if session is None:
@@ -490,7 +494,7 @@ class MacromoleculePanel(ToolPanel):
     def sequence_window(self) -> SequenceWindow:
         """The Sequence window, made when first asked for."""
         if self._sequence_window is None:
-            window = SequenceWindow(self.signals, self)
+            window = SequenceWindow(self.signals, self, self.alignments)
             window.strip.residueHovered.connect(self._sequence_hovered)
             for key in (QKeySequence.StandardKey.Delete, QKeySequence(Qt.Key.Key_Backspace)):
                 QShortcut(QKeySequence(key), window, self.delete_selection)
@@ -525,6 +529,28 @@ class MacromoleculePanel(ToolPanel):
 
     def hide_sequence_kind(self, kind: int, hidden: bool) -> None:
         self.sequence_window.set_hidden(kind, hidden)
+
+    def show_alignment(self, id: str | None) -> None:
+        """Show kept alignment *id* in the Sequence window (None: the chains), and open it."""
+        self.sequence_window.set_alignment(id)
+        if id is not None:
+            self.show_sequence()
+
+    def sequence_alignment(self) -> str | None:
+        """The kept alignment the Sequence window shows, if any."""
+        if self._sequence_window is not None:
+            shown = self._sequence_window.strip.shown_alignment()
+            return shown.id if shown is not None else None
+        saved = self._sequence_state.get("alignment")
+        return saved if isinstance(saved, str) else None
+
+    def sequence_conservation(self) -> bool:
+        if self._sequence_window is not None:
+            return self._sequence_window.strip.conservation
+        return self._sequence_state.get("conservation") is not False
+
+    def show_conservation(self, on: bool) -> None:
+        self.sequence_window.set_conservation(on)
 
     def _context_menu(self, atom: int, where) -> None:
         menu = menus.context_menu(
