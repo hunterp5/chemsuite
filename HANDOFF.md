@@ -489,6 +489,12 @@ other machine can pick it up. Update it at the end of a session that leaves work
     `end_idle_workers(start + POOL_IDLE_S)` returned `[]`, so the runner still counted itself
     busy just after `job.done`. It passed 5 of 5 times locally on Windows; a red CI on this
     test alone means nothing new until someone looks at the job runner's bookkeeping.
+  - **Known intermittent CI failure (2026-12-01):**
+    `tests/tools/plot/test_plot_tool.py::test_a_cancelled_network_is_never_docked` (added in
+    `4aa5af0`) on macOS, run 46617607079 on `8a8f35b`: the cancelled network's panel was still
+    alive after the 30 s `waitUntil`. It passed on macOS the run before, and locally the panel
+    closes 0.45 s after the cancel, so it is not a slow test: something in how a cancelled
+    calculated plot closes can miss on macOS. Not investigated further.
   - CI's `lint` job had also been failing for several pushes: six files had no GPL header.
     `scripts/check_gpl_headers.py --fix` writes CRLF, so run `ruff format` or convert to LF
     before committing on Windows.
