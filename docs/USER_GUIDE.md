@@ -2294,6 +2294,12 @@ X-ray maps cannot tell an Asn's oxygen from its nitrogen, so these are worked ou
   is **removed** (⚠ in the report, under Residues removed) and the residue before or after it
   takes the cap instead: 4AGC ends in a GLN 1169 that is only its N. A file without a deposited sequence (no SEQRES or
   entity sequence) keeps its chain ends as charged termini.
+- Two ions on one site, each partly there and not marked as alternate locations (6H1M's Mg
+  and Mn), are one ion: the more occupied is kept and the other **removed** (⚠). A water whose
+  O is under 2.0 Å from another heavy atom (not an ion) is **removed** too (⚠, with the
+  distance and what it was beside): no hydrogen bond is that short, and a minimization
+  diverges there. Of two such waters, the one with the higher B-factor goes. A water kept by
+  hand in Inspect stays.
 - Ions take their formal charge from the file, else from the component (``FE`` is Fe³⁺, ``FE2``
   Fe²⁺, ``CU1`` Cu⁺) or the element (Na⁺, Mg²⁺, Zn²⁺, Cl⁻). An ion with neither is marked ⚠:
   set its charge by hand (Edit ▸ Charge).
@@ -2431,7 +2437,11 @@ Anything else stops the run, each residue named with the reason: another modifie
 phosphorylated residue at a chain end, a crosslink between two amino acids other than a
 disulfide, a ligand bonded to the protein, nucleic acids and glycans. A crosslink the file
 declares (6BBU's CYS 944 CB–LYS 953 NZ) can be broken by deleting one of its two atoms in the
-original structure and preparing again: Prepare rebuilds the atom without the link.
+original structure and preparing again: Prepare rebuilds the atom without the link. A
+ligand OpenFF cannot take stops it too, named with OpenFF's reason: a heme (its charge model
+takes no iron) or a peroxide (Sage has no O–O bond). So do two atoms of different residues
+on top of each other. A run that diverges, ending with no energy or a force above
+10⁵ kJ/mol/nm, stops and names the residue where it did: two atoms there started too close.
 
 Each new protein is shown in place of the one it was made from, which is hidden; Undo removes
 the new ones and shows the original again. The minimisation runs in three stages: hydrogens
@@ -2476,7 +2486,9 @@ is turned away with a line pointing at **Tools ▸ Prepare…**.
 
 - **Protein** is the receptor; **Ligands** the structure column to dock, over the rows you
   choose (All, Shown or Selected). A row whose structure has no 3D coordinates gets one
-  conformer first; a row with no structure at all is skipped and counted.
+  conformer first, made as [Generate Conformers](#generate-conformers) makes them (CONFORGE
+  where it is installed, else ETKDG, with no energy window); a row with no structure at all is
+  skipped and counted.
 - **Box ▸ Around** is where the search box comes from: the **Focused Ligand** in the viewer,
   the **Selection** there, the **Whole Protein**, or **Typed** numbers of your own.
   **Padding** is the room left around those atoms. The centre and size are shown either way,

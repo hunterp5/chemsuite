@@ -110,6 +110,32 @@ def _worker():
     return Simulator(Interpreter(python))
 
 
+def read_input(pdb_id: str):
+    """The entry's input (side chains flipped, ``prepare_review inputs``) with the full name of
+    each component that has more than three characters: the PDB format cuts 13HO's A1DEY to
+    A1D, which no dictionary has, where the app would read the deposit's mmCIF whole."""
+    from dataclasses import replace
+
+    from chemsuite.macromolecule.structure import io
+
+    s = io.read(pr.DATA / "inputs" / f"{pdb_id}.pdb")
+    deposit = io.read(pr.deposit(pdb_id))
+    full = {}
+    for r in range(deposit.n_residues):
+        name = str(deposit.res_name[r])
+        if len(name) > 3:
+            label = deposit.residue_label(r)
+            full[(label.split("/")[0], label.rsplit(" ", 1)[1], name[:3])] = name
+    if not full:
+        return s
+    names = s.res_name.copy()
+    for r in range(s.n_residues):
+        label = s.residue_label(r)
+        names[r] = full.get((label.split("/")[0], label.rsplit(" ", 1)[1], str(names[r])),
+                            names[r])  # fmt: skip
+    return replace(s, res_name=names)
+
+
 def _one(worker, pdb_id: str, ccd, ligand_model) -> dict:
     from chemsuite.macromolecule.prepare.pipeline import Options, prepare
     from chemsuite.macromolecule.structure import io
@@ -122,8 +148,7 @@ def _one(worker, pdb_id: str, ccd, ligand_model) -> dict:
     try:
         options = Options(ph=pr.crystal_ph(pdb_id), weights=pr.FITTED,
                           **pr.VARIANTS["chemsuite"])  # fmt: skip
-        done = prepare(io.read(pr.DATA / "inputs" / f"{pdb_id}.pdb"), options, ccd,
-                       ligand_model=ligand_model)  # fmt: skip
+        done = prepare(read_input(pdb_id), options, ccd, ligand_model=ligand_model)
     except (ValueError, RuntimeError, KeyError) as error:
         return {**numbers, "failed": "prepare", "reason": str(error)}
     s = done.structure
@@ -211,15 +236,18 @@ UNSUPPORTED = (
     ("is bonded to", "covalent ligand"),
     ("bond orders are a guess", "ligand with atoms missing"),
     ("forbidden element 26", "heme (iron)"),
+    # correct states with no parameters: a metal site needs a bonded model (ROADMAP §7a 5);
+    # every TYM in the set is a tyrosinate bound to Cu or Fe (5TKI, 8RK1…)
+    ("Tyrosinate (TYM)", "metal-bound tyrosinate"),
+    ("has no MN3 template", "Mn(III) ion"),
 )
 #: defects: chemsuite should have prepared and minimised these
 DEFECTS = (
     ("missing a hydrogen", "ligand hydrogen missing"),
     ("without an OXT or a cap", "chain end not capped"),
-    ("Tyrosinate (TYM)", "TYM chosen, no template"),
     ("do not match the", "residue does not match its template"),
-    ("has no MN3 template", "Mn(III) ion, no template"),
     ("Particle coordinate is NaN", "NaN in minimisation"),
+    ("minimization diverged", "minimization diverged"),
     ("Topology indices", "ligand topology refused"),
 )
 

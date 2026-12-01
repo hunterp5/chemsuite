@@ -45,6 +45,8 @@ POCKET = 5.0  # Å: heavy atoms this near a small molecule's are its pocket
 CONTACT_SEARCH = 4.0  # Å: contacts are looked for this far out
 MOVED_MOST = 5  # residues listed as moving most
 #: Å: heavy atoms this near a metal that are not its contacts are kept from coming closer
+DIVERGED = 1e5  # kJ/mol/nm: a force left above this is a run that diverged (a minimized
+# protein's largest is under about 1e4)
 METAL_SHELL = 6.0
 
 
@@ -87,7 +89,22 @@ def minimise(
         if not isinstance(partial, Minimised):
             raise
         raise Cancelled(Done(charged, measure(charged, start, partial, free, versions))) from None
+    diverged(charged, done)
     return Done(charged, measure(charged, start, done, free, versions))
+
+
+def diverged(system: SystemSpec, done: Minimised) -> None:
+    """Raise :class:`~.build.BuildError` naming the residue where *done* diverged: an energy
+    that is not a number, or a force left above :data:`DIVERGED`. A polar hydrogen (no
+    van der Waals radius in Amber) between two oxygens that start under about 1.8 Å apart falls
+    into one of them, and the energy runs away (9MBF's water 1.47 Å from an Asn)."""
+    if np.isfinite(done.energy_after) and done.max_force <= DIVERGED:
+        return
+    label = system.residues[system.residue_of()[done.max_force_atom]].label
+    raise build.BuildError([build.Problem(label, "The minimization diverged here (a force of "
+                                          f"{done.max_force:.1e} kJ/mol/nm on "
+                                          f"{system.name[done.max_force_atom]}): two atoms start "
+                                          "too close together")])  # fmt: skip
 
 
 def free_atoms(system: SystemSpec, built: Iterable[int]) -> np.ndarray:

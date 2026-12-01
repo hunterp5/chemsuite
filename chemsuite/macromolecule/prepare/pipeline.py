@@ -234,8 +234,13 @@ def prepare(
         repaired = _repair(s, options, chosen, library, cancel)
     s, caps, filled, closed, stubs = (repaired.structure, repaired.caps, repaired.filled,
                                       repaired.closed, repaired.stubs)  # fmt: skip
+    shared = repaired.shared
     check(cancel)
     s = keep_waters(s, options.waters, chosen, options.water_reach, options.water_b_max)
+    before = s
+    s, gone = waters.crowded(before, frozenset(residues_named(before, chosen.keep_waters)))
+    crowded = [(before.residue_label(r), before.residue_label(near), distance)
+               for r, near, distance in gone]  # fmt: skip
     protonated = hydrogens.add_hydrogens(s, library, ccd, cancel)
     kept = frozenset(n.residue for n in protonated.notes if n.text == hydrogens.KEPT)
     # what was found on the file, its residues renumbered for the structure that comes out
@@ -246,6 +251,10 @@ def prepare(
               if not (f.kind == MISSING and f.label in stubs)]  # fmt: skip
     report += [Finding(REMOVED, label, "Removed: too incomplete to build on or cap", warn=True)
                for label in stubs]  # fmt: skip
+    report += [Finding(REMOVED, label, f"Removed: shares its site with {kept}", warn=True)
+               for label, kept in shared]  # fmt: skip
+    report += [Finding(REMOVED, label, f"Removed: {distance:.2f} Å from {near}", warn=True)
+               for label, near, distance in crowded]  # fmt: skip
     report += [Finding(FILLED, label, "The missing residue built", warn=True, residue=where[label])
                for label in filled]  # fmt: skip
     # a loop's line is named, and selects, as its gap's: from the residue before it
@@ -313,6 +322,7 @@ class _Repaired:
     filled: list[str] = field(default_factory=list)  # lone residues built
     closed: list[loops.Closed] = field(default_factory=list)  # loops built
     stubs: list[str] = field(default_factory=list)  # residues removed
+    shared: list[tuple[str, str]] = field(default_factory=list)  # ions removed, and kept
 
 
 def _repair(
@@ -322,8 +332,9 @@ def _repair(
     library: Library,
     cancel: CancelToken | None,
 ) -> _Repaired:
-    """The repair stage: one location per atom, stubs removed, gaps built (lone residues, then
-    loops), missing atoms built and the ends left open capped."""
+    """The repair stage: one ion per site, one location per atom, stubs removed, gaps built
+    (lone residues, then loops), missing atoms built and the ends left open capped."""
+    s, shared = repair.shared_ion_sites(s)
     located = repair.one_location(s, _altlocs(s, chosen.altlocs, options.altloc))
     located, stubs = repair.remove_stubs(located)
     filled: list[str] = []
@@ -342,7 +353,7 @@ def _repair(
     caps: list[repair.Cap] = []
     if options.caps:
         s, caps = repair.cap_ends(s)
-    return _Repaired(s, caps, filled, closed, stubs)
+    return _Repaired(s, caps, filled, closed, stubs, shared)
 
 
 def _has_ligand(s: Structure) -> bool:

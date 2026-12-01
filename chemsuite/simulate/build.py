@@ -41,6 +41,7 @@ from dataclasses import dataclass
 
 import numpy as np
 from rdkit import Chem
+from scipy.spatial import cKDTree
 
 from chemsuite.core.jobs import CancelToken, check
 from chemsuite.macromolecule.chem import ligands
@@ -94,6 +95,7 @@ MID_CHAIN_ONLY = frozenset(["ASH", "GLH", "LYN", "CYM", "SEP", "S1P", "TPO", "T1
 #: the forms Prepare records (``prepare.solve.RECORDED``), as this module names them
 NEUTRAL_N = "N-neutral"  # ``prepare.sites.NEUTRAL_N``
 PROTEIN_STATES = frozenset(["HID", "HIE", "HIP", "ASH", "GLH", "LYN", "CYM", "TYM", NEUTRAL_N])
+OVERLAP = 0.5  # Å: two atoms of different residues closer than this cannot be simulated
 
 
 @dataclass(frozen=True)
@@ -227,6 +229,21 @@ class _Builder:
                 self.problems.append(Problem(label, "Glycans cannot be simulated yet"))
             else:
                 self.problems.append(Problem(label, "Of no kind a force field here describes"))
+        self.overlaps()
+
+    def overlaps(self) -> None:
+        """A problem for each pair of atoms of different residues closer than
+        :data:`OVERLAP`: the minimiser's forces between them are infinite (6H1M's Mg and Mn on
+        one site, before Prepare kept only one)."""
+        s = self.s
+        shown = np.flatnonzero(self.active)
+        tree = cKDTree(s.xyz(0)[shown])
+        for a, b in sorted(tree.query_pairs(OVERLAP)):
+            i, j = int(shown[a]), int(shown[b])
+            if s.residue_of[i] != s.residue_of[j]:
+                self.problems.append(Problem(s.residue_label(int(s.residue_of[i])),
+                                             f"On top of {s.residue_label(int(s.residue_of[j]))}: "
+                                             "remove one of them"))  # fmt: skip
 
     def add(self, r: int, atoms: list[int], name: str, kind: str) -> None:
         s = self.s

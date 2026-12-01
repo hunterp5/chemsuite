@@ -36,7 +36,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from ..structure import edit
-from ..structure.model import LIGAND, WATER, Structure
+from ..structure.model import ION, LIGAND, WATER, Structure
 from . import sites
 from .hydrogens import HYDROGEN, Protonated
 from .sites import POLAR, Site, State
@@ -50,6 +50,48 @@ OH, HOH = 0.9572, np.radians(104.52)
 BOND = 2.6  # Å: an N or O this close to a far water's hydrogen counts as its hydrogen bond
 TOO_CLOSE = 1.6  # Å from a far water's hydrogen to any atom
 CLASH = 10.0  # what such a contact costs, against one hydrogen bond's 1
+CROWDED = 2.0  # Å: a water's O this close to another heavy atom (not an ion) is removed; the
+# shortest real O-H...O bonds are about 2.4 Å
+
+
+def crowded(
+    s: Structure, keep: frozenset[int] = frozenset()
+) -> tuple[Structure, list[tuple[int, int, float]]]:
+    """*s* less each water whose O starts within :data:`CROWDED` of another heavy atom that is
+    not an ion. Amber gives a polar hydrogen no van der Waals radius, so one between two O
+    that close falls into the other and the minimization diverges (9MBF's water 1.47 Å from an
+    Asn's OD1). Of two waters, the one with the higher B-factor goes (at equal B, the later).
+    Residues in *keep* (the chemist's own keeps) stay. Returns the structure and, for each
+    water removed, (its residue, the residue it was too close to, the distance), as residue
+    indices of *s*."""
+    active = s.active() & (s.element != HYDROGEN) & (s.atom_kind != ION)
+    heavy = np.flatnonzero(active)
+    if not (s.atom_kind[heavy] == WATER).any():
+        return s, []
+    x = s.xyz()
+    residue = s.residue_of
+    is_water = s.atom_kind == WATER
+    pairs = []
+    for a, b in cKDTree(x[heavy]).query_pairs(CROWDED):
+        i, j = int(heavy[a]), int(heavy[b])
+        if residue[i] != residue[j] and (is_water[i] or is_water[j]):
+            pairs.append((float(np.linalg.norm(x[i] - x[j])), i, j))
+    gone: set[int] = set()
+    removed: list[tuple[int, int, float]] = []
+    for distance, i, j in sorted(pairs):
+        ri, rj = int(residue[i]), int(residue[j])
+        if ri in gone or rj in gone:
+            continue
+        candidates = [r for r, atom in ((ri, i), (rj, j)) if is_water[atom] and r not in keep]
+        if not candidates:
+            continue
+        # a water beside anything else goes; of two waters, the higher B (then the later)
+        loser = max(candidates, key=lambda r: (float(s.b[s.atoms_of(r)].mean()), r))
+        gone.add(loser)
+        removed.append((loser, rj if loser == ri else ri, distance))
+    if not gone:
+        return s, []
+    return s.subset(~np.isin(residue, sorted(gone))), removed
 
 
 def find(p: Protonated) -> list[Site]:

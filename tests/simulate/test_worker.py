@@ -28,8 +28,11 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
+from rdkit import Chem
+from rdkit.Geometry import Point3D
 
 from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.macromolecule.chem.poses import from_mol
 from chemsuite.simulate import build, spec
 from chemsuite.simulate.config import Interpreter
 from chemsuite.simulate.minimise import free_atoms, measure
@@ -120,6 +123,28 @@ def test_the_force_fields_the_dialogs_offer_build(worker, protein, solvent, wate
             worker.build(charged, forcefield)
     else:
         assert worker.build(charged, forcefield) == charged.n_atoms
+
+
+def _alone(smiles: str, name: str) -> spec.SystemSpec:
+    """*smiles* as a structure of one ligand, its atoms 1.5 Å apart in a line, as a spec."""
+    mol = Chem.AddHs(Chem.MolFromSmiles(smiles))
+    conformer = Chem.Conformer(mol.GetNumAtoms())
+    for i in range(mol.GetNumAtoms()):
+        conformer.SetAtomPosition(i, Point3D(1.5 * i, 0.1 * i * i, 0.0))
+    conformer.Set3D(True)
+    mol.AddConformer(conformer)
+    return build.system_spec(from_mol(mol, name), smiles={0: smiles})
+
+
+def test_a_molecule_openff_cannot_take_is_a_problem_named_by_its_residue(worker) -> None:
+    """5VG1's peroxide (Sage has no O-O bond) and a heme's iron (NAGL charges no metal) were
+    tracebacks from OpenFF; each is the molecule's problem."""
+    forcefield = spec.MinimiseSettings().forcefield()
+    peroxide = worker.charges(_alone("[O-][O-]", "PER"), forcefield)
+    with pytest.raises(build.BuildError, match="PER 1: .* has no parameters for it"):
+        worker.build(peroxide, forcefield)
+    with pytest.raises(build.BuildError, match="FEC 1: OpenFF's charge model refuses it"):
+        worker.charges(_alone("Cl[Fe]Cl", "FEC"), forcefield)
 
 
 @pytest.mark.parametrize("protein", [spec.FF14SB, spec.FF19SB])

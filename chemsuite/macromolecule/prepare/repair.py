@@ -24,6 +24,8 @@
   the CCD's ideal geometry). The side chain takes the ideal conformation, which is not
   checked for clashes. A residue missing on its own is built here (:func:`fill_single_gaps`);
   longer gaps are closed by :mod:`.loops`.
+- **Shared ion sites**: two ions on one site, each partly occupied and not marked as
+  alternate locations, are one ion: the more occupied is kept (:func:`shared_ion_sites`).
 - **Stubs**: an amino acid missing CA or C (or, at the C-side end of a stretch, its O) has
   nothing to build on or cap from, so it is removed (:func:`remove_stubs`). Its neighbours
   then end at a gap, which is filled or capped like any other (4AGC's last residue, GLN 1169,
@@ -60,6 +62,7 @@ CONTACT = 3.2  # Å: a built side-chain atom closer than this to another residue
 # ion's) is crowded
 TURN = 30  # degrees, the steps a built side chain is turned through
 BACKBONE_ATOMS = frozenset(["N", "CA", "C", "O", "OXT"])
+SAME_SITE = 0.5  # Å: two ions closer than this are one site
 
 
 def one_location(s: Structure, altlocs: dict[int, str] | None = None) -> Structure:
@@ -69,6 +72,37 @@ def one_location(s: Structure, altlocs: dict[int, str] | None = None) -> Structu
     kept = s.subset(s.active(altlocs))
     return replace(kept, altloc=np.full(kept.n_atoms, "", dtype=kept.altloc.dtype),
                    occupancy=np.ones(kept.n_atoms, dtype=kept.occupancy.dtype))  # fmt: skip
+
+
+def shared_ion_sites(s: Structure) -> tuple[Structure, list[tuple[str, str]]]:
+    """*s* with one ion on each site that a deposit fills with two, partly each and not as
+    alternate locations (6H1M's Mg 301 and Mn 302: 0.38 and 0.12 on the same point): of two
+    ions within :data:`SAME_SITE` whose occupancies add up to no more than one, the less
+    occupied (or, at equal occupancy, the later) is removed. Returns (removed, kept) labels."""
+    ions = [r for r in np.flatnonzero(s.res_kind == ION)
+            if s.atoms_of(int(r)).stop - s.atoms_of(int(r)).start == 1
+            and s.altloc[s.atoms_of(int(r)).start] == ""]  # fmt: skip
+    if len(ions) < 2:
+        return s, []
+    atom = np.array([s.atoms_of(int(r)).start for r in ions])
+    occupancy = s.occupancy[atom].astype(float)
+    rank = {k: n for n, k in enumerate(sorted(range(len(ions)), key=lambda k: (-occupancy[k], k)))}
+    tree = cKDTree(s.coords[0][atom])
+    removed: set[int] = set()
+    pairs: list[tuple[str, str]] = []
+    for k in sorted(rank, key=rank.__getitem__):
+        if k in removed:
+            continue
+        for j in tree.query_ball_point(s.coords[0][atom[k]], SAME_SITE):
+            if rank[j] <= rank[k] or j in removed or occupancy[k] + occupancy[j] > 1 + 1e-3:
+                continue
+            removed.add(j)
+            pairs.append((s.residue_label(int(ions[j])), s.residue_label(int(ions[k]))))
+    gone = np.zeros(s.n_atoms, dtype=bool)
+    gone[atom[sorted(removed)]] = True
+    if not pairs:
+        return s, []
+    return edit.delete(s, gone), pairs
 
 
 def remove_stubs(s: Structure) -> tuple[Structure, list[str]]:

@@ -180,6 +180,17 @@ def test_what_no_template_covers_blocks_the_build(kinase, egfr, crambin) -> None
     assert any("two hydrogens" in t for t in _texts(build.problems(edit.delete(w, mask))))
 
 
+def test_two_atoms_on_top_of_each_other_block(kinase) -> None:
+    """Two ions fully on one site (Prepare keeps one of two only when they share it): the
+    minimiser would meet an infinite force and give NaN coordinates (6H1M)."""
+    s = kinase.structure
+    first, second = (s.atoms_of(_residue(s, label)).start for label in ("E/MN 351", "E/MN 352"))
+    coords = s.coords.copy()
+    coords[:, second] = coords[:, first]
+    found = _texts(build.problems(replace(s, coords=coords), kinase.states))
+    assert "E/MN 351: On top of E/MN 352: remove one of them" in found
+
+
 def test_a_crosslink_between_amino_acids_blocks(crambin) -> None:
     s = crambin.structure
     cb, nz = _atom(s, "A/THR 2/CB"), _atom(s, "A/ARG 10/CZ")

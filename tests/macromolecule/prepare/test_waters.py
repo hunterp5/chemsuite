@@ -22,9 +22,10 @@ import numpy as np
 import pytest
 from scipy.spatial import cKDTree
 
-from chemsuite.macromolecule.prepare import pipeline, sites, waters
-from chemsuite.macromolecule.structure.model import LIGAND, WATER
+from chemsuite.macromolecule.prepare import pipeline, repair, sites, waters
+from chemsuite.macromolecule.structure.model import LIGAND, WATER, Structure
 from tests.macromolecule.conftest import load
+from tests.macromolecule.prepare.test_hydrogens import _residue
 from tests.macromolecule.prepare.test_ligand_sites import _protonated
 
 
@@ -99,3 +100,24 @@ def test_far_waters_take_tip3p_geometry_and_point_at_their_neighbours() -> None:
             bonded += any(out.residue_of[j] != r for j in near)
     assert bonded / hydrogens > 0.5  # most hydrogens reach an N or O
     assert waters.complete(out) is out  # nothing left to do
+
+
+def _removed(s: Structure, keep: frozenset[int] = frozenset()) -> dict[str, str]:
+    out, gone = waters.crowded(s, keep)
+    assert out.n_residues == s.n_residues - len(gone)
+    return {s.residue_label(r): s.residue_label(near) for r, near, _ in gone}
+
+
+def test_a_water_crowding_another_heavy_atom_is_removed() -> None:
+    """A polar hydrogen between two O this close falls into one and the minimization diverges
+    (9MBF's water 1.47 Å from an Asn). 1ATP has two such waters."""
+    s = repair.one_location(load("1atp.cif.gz"))
+    assert _removed(s) == {"E/HOH 424": "E/TYR 164", "E/HOH 605": "E/ASN 326"}
+    # the chemist's keep stands
+    assert _removed(s, frozenset([_residue(s, "E/HOH 424")])) == {"E/HOH 605": "E/ASN 326"}
+    # of two waters, the higher B-factor goes: 403 (18.5) beside 402 (18.2)
+    near, far = (s.atoms_of(_residue(s, label)).start for label in ("E/HOH 403", "E/HOH 402"))
+    coords = s.coords.copy()
+    coords[:, far] = coords[:, near] + np.array([1.7, 0.0, 0.0], dtype=coords.dtype)
+    moved = s.with_coords(coords[0])
+    assert _removed(moved)["E/HOH 403"] == "E/HOH 402"

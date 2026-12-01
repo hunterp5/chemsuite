@@ -175,6 +175,39 @@ def test_a_chain_end_too_incomplete_to_cap_is_removed_and_the_one_before_capped(
     assert not any(p.label in (label, before) for p in blocking)
 
 
+def _one_site(s: Structure, occupancies: tuple[float, float]) -> Structure:
+    """*s* (1ATP) with its second Mn moved onto its first, the two given *occupancies*: one
+    site filled partly by each, as 6H1M's Mg and Mn are."""
+    first, second = (s.atoms_of(_residue(s, label)).start for label in ("E/MN 351", "E/MN 352"))
+    coords, occupancy = s.coords.copy(), s.occupancy.copy()
+    coords[:, second] = coords[:, first]
+    occupancy[[first, second]] = occupancies
+    return replace(s, coords=coords, occupancy=occupancy)
+
+
+def test_two_ions_sharing_a_site_become_one(kinase) -> None:
+    shared = _one_site(kinase, (0.12, 0.38))
+    s, pairs = repair.shared_ion_sites(shared)
+    assert pairs == [("E/MN 351", "E/MN 352")] and s.n_atoms == kinase.n_atoms - 1
+    # each fully there is no shared site: left for the simulation's build to refuse
+    s, pairs = repair.shared_ion_sites(_one_site(kinase, (1.0, 1.0)))
+    assert not pairs and s.n_atoms == kinase.n_atoms
+    assert repair.shared_ion_sites(kinase)[1] == []
+    done = pipeline.prepare(shared, pipeline.Options(waters=pipeline.NONE))
+    (removed,) = [f for f in done.report if f.kind == inspect.REMOVED]
+    assert (removed.label, removed.text) == ("E/MN 351", "Removed: shares its site with E/MN 352")
+    assert (done.structure.res_name == "MN").sum() == 1
+
+
+def test_crowded_waters_are_removed_and_reported(kinase) -> None:
+    done = pipeline.prepare(kinase, pipeline.Options(waters=pipeline.ALL))
+    removed = {f.label: f.text for f in done.report if f.kind == inspect.REMOVED}
+    assert removed == {"E/HOH 424": "Removed: 1.14 Å from E/TYR 164",
+                       "E/HOH 605": "Removed: 1.95 Å from E/ASN 326"}  # fmt: skip
+    labels = {done.structure.residue_label(r) for r in range(done.structure.n_residues)}
+    assert "E/HOH 424" not in labels and "E/HOH 400" in labels
+
+
 def test_one_location_is_kept(lysozyme) -> None:
     one = repair.one_location(lysozyme)
     assert (one.altloc == "").all() and one.n_atoms == int(lysozyme.active().sum())

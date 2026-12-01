@@ -228,15 +228,28 @@ def charges(request):
     system = request["system"]
     model = nagl_model(request.get("small_molecule") or "openff-2.3.0")
     out = []
+    refused = []
     for molecule in system["molecules"]:
         if molecule.get("charges"):
             continue
         off = off_molecule(molecule["molblock"])
-        off.assign_partial_charges(model, toolkit_registry=NAGLToolkitWrapper())
+        try:
+            off.assign_partial_charges(model, toolkit_registry=NAGLToolkitWrapper())
+        except ValueError as err:  # NAGL takes no metal: "contains forbidden element 26"
+            refused.append((system["residues"]["label"][molecule["residue"]],
+                            f"OpenFF's charge model refuses it ({_first(err)})"))
+            continue
         values = [float(q) for q in off.partial_charges.m_as("elementary_charge")]
         name = model[:-3] if model.endswith(".pt") else model
         out.append({"residue": molecule["residue"], "charges": values, "model": name})
+    if refused:
+        raise Problems(refused)
     return {"charges": out}
+
+
+def _first(err, lines=2):
+    """The first *lines* lines of an error's message that are not blank, as one line."""
+    return " ".join([line.strip(" -") for line in str(err).splitlines() if line.strip()][:lines])
 
 
 # -- build --------------------------------------------------------------------------------------
@@ -266,6 +279,7 @@ def build(request):
 
 
 def _build(spec, ff):
+    from openff.interchange.exceptions import InterchangeException
     from openff.units import unit as off_unit
     from openmm import NonbondedForce, app, unit
     from openmm.app.element import Element
@@ -289,7 +303,17 @@ def _build(spec, ff):
         molecules.append(off)
     if molecules:
         generator = SMIRNOFFTemplateGenerator(molecules=molecules, forcefield=ff["small_molecule"])
-        forcefield.registerTemplateGenerator(generator.generator)
+
+        def named(forcefield, residue):
+            # a molecule the small-molecule force field has no term for (5VG1's peroxide: no
+            # O-O bond) is a problem of that residue, not a traceback
+            try:
+                return generator.generator(forcefield, residue)
+            except InterchangeException as err:
+                raise Problems([(labels[residue.index], f"{ff['small_molecule']} has no "
+                                                        f"parameters for it ({_first(err)})")])
+
+        forcefield.registerTemplateGenerator(named)
 
     topology = app.Topology()
     chain = None

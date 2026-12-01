@@ -29,6 +29,7 @@ from chemsuite.simulate.config import Interpreter
 from chemsuite.simulate.minimise import (
     Done,
     closest_contact,
+    diverged,
     free_atoms,
     measure,
     metal_contacts,
@@ -50,6 +51,19 @@ def _index(system: SystemSpec, label: str) -> int:
 
 def _done(xyz: np.ndarray, worst: int = 0) -> Minimised:
     return Minimised(xyz, (), -100.0, -200.0, 9.0, worst, "CPU", False)
+
+
+def test_a_run_that_diverged_is_a_problem_of_the_residue_it_diverged_in(crambin) -> None:
+    """9MBF: a water's hydrogen fell into an Asn's oxygen, the energy -36 million kJ/mol and a
+    force of 3e9 left, and it passed as minimized."""
+    system = build.system_spec(crambin.structure, crambin.states)
+    worst = _index(system, "A/THR 2/OG1")
+    xyz = np.zeros((system.n_atoms, 3))
+    diverged(system, _done(xyz, worst))  # a force of 9: converged
+    for energy, force in ((-3.6e7, 3.0e9), (float("nan"), 50.0)):
+        done = Minimised(xyz, (), -100.0, energy, force, worst, "CPU", False)
+        with pytest.raises(build.BuildError, match=r"A/THR 2: The minimization diverged here"):
+            diverged(system, done)
 
 
 def test_built_atoms_are_free_and_left_out_of_what_moved(lysozyme) -> None:
