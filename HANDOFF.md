@@ -1,4 +1,4 @@
-# Handoff: state of play (updated 2026-11-25, on Windows)
+# Handoff: state of play (updated 2026-12-01, on Windows)
 
 The rules live in `CLAUDE.md`; this file is only what is in flight, so the next session on the
 other machine can pick it up. Update it at the end of a session that leaves work open.
@@ -422,7 +422,8 @@ other machine can pick it up. Update it at the end of a session that leaves work
   removed. The weights ship in the package (`ionisation/unipka/data/chemsuite-pka-1.npz`,
   88 MB, committed to git): no download, prompt or cache. About 5 s per drug-sized molecule
   (3 conformers + 2D).
-- **CONFORGE conformers** (§7.0b, plan approved 2026-11-14): the default Generator in Generate
+- **CONFORGE conformers** (§7.0b, plan approved 2026-11-14; the item was **closed 2026-12-01**,
+  close-out in the roadmap): the default Generator in Generate
   Conformers since 2026-11-15 (`conformers/conforge.py`); `cdpkit` is a base dependency with
   platform markers (no wheel on Windows 3.11/3.13 or Intel Macs: ETKDG there).
   Benchmark: `scripts/review/conformer_bench.py` on Wang et al.'s 3,354 crystal ligands
@@ -432,7 +433,8 @@ other machine can pick it up. Update it at the end of a session that leaves work
   (platensimycin, 3i8p_840), now dropped in `etkdg._embed` ("could not embed in 3D"). The
   four ETKDG variants were restarted after the fix (they resume; log
   `samples/conformers/wang/out/bench.log`); scored in `docs/conformers/bench.md` (2026-11-15).
-  CONFORGE's macrocycle sampling is capped at 200 (provisional). Committed and merged.
+  CONFORGE's macrocycle sampling is capped at 200, chosen on timing (the benchmark's drug-like
+  set has too few macrocycles to score the cap on accuracy). Committed and merged.
 - **Decomposition and enumeration** (done 2026-11-14, ROADMAP §6): Chemistry ▸ Decompose
   (R-Group Decomposition, Fragments, Central Ring), Chemistry ▸ Enumerate (Reaction
   Products with 28 named templates in `analysis/reaction_templates.py`, R-Groups on a Core,
@@ -698,7 +700,16 @@ other machine can pick it up. Update it at the end of a session that leaves work
    `macromolecule/align/` (Qt-free engine), `workspace/{alignments,superpose,conservation}.py`,
    `ui/aligned_rows.py`, `tools/macromolecule/{superpose,align_dialog,superpose_dialog}.py`;
    the benchmark is `scripts/review/align_bench.py` with the WSL env `cs-align-bench`.
-   Bioactive conformers (§7.0b) still waits, starting in plan mode.
+   Bioactive conformers (§7.0b) are **closed (2026-12-01)**: see the close-out under §7.0b in
+   the roadmap, which records how each candidate step ended. CONFORGE ships as the default, and
+   Generate Conformers now opens at **50 conformers with the energy window off** (the user's
+   call, 2026-12-01): 0.661 Å AMR-R against 0.837 Å for the old 10-with-window default, at the
+   same median 0.02 s a molecule. The ETKDG fallback gains too (0.985 → 0.773 Å) but costs about
+   2 s a molecule at 50 rather than 0.5 s. Nothing is left open except a macrocycle accuracy
+   benchmark, which would be new work. **Not changed, and worth a decision:** the same window
+   is still on by default where `superpose/run.py` generates conformers for shape alignment
+   (its CONFORGE branch inherits 10 kcal/mol, its ETKDG branch does not) and in
+   `tools/macromolecule/dock.py`.
    (Graceful exit is done and checked on Windows; on the Mac, run its three tests and the
    by-hand checks in ROADMAP §7.0.)
 

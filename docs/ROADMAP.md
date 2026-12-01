@@ -273,7 +273,7 @@ and `tests/app/shell/test_exit.py` (the process-group path has not run yet); by 
 several ligands, close the window mid-run and check Activity Monitor or `ps`; and check that
 ⌘Q from the application menu goes through the same prompt and shutdown.
 
-### 7.0b High priority: bioactive-quality conformers (added 2026-11-11)
+### 7.0b Done (closed 2026-12-01): bioactive-quality conformers (added 2026-11-11)
 
 Good drug-like conformers are essential to chemsuite: docking, 3D similarity, pharmacophores,
 superposition and the protein work all start from them. Today Chemistry ▸ Generate
@@ -307,16 +307,58 @@ bioactive conformation**: the pose of a ligand crystallised in its protein.
   conformers, and force-field clean-up no help for bioactive poses, so the benchmark also scores
   ETKDG without MMFF, without the energy window, and at larger counts.
 - **Bench run (2026-11-15, `docs/conformers/bench.md`):** CONFORGE is the most accurate
-  (AMR-R 0.837 / 0.582 Å at 10 / 250 conformers, against 0.985 / 0.725 Å for the ETKDG
-  default). The default's energy window and MMFF clean-up make ETKDG worse at 50 and 250;
+  generator measured, at every count. As the app ships it (`conforge`, energy window on) it
+  gives AMR-R 0.837 / 0.622 Å at 10 / 250 conformers, against 0.985 / 0.725 Å for the ETKDG
+  default; without the window (`conforge-wide`) it reaches 0.582 Å at 250, ahead of OMEGA
+  (0.591) and ConfGenX (0.597) in Wang et al.'s table and behind only torsional diffusion
+  (0.574). The ETKDG default's energy window and MMFF clean-up make it worse at 50 and 250;
   plain ETKDG gives 0.747 / 0.623 Å there. CONFORGE is now the default Generator, with
   `cdpkit` in the base install where it has wheels. Where ETKDG is the default (no cdpkit), its energy window starts off.
 - **Shipped (checked 2026-11-19).** CONFORGE is the default behind the same tool, and ETKDG
   stays available. It keeps partial results on cancel and runs in the process pool. The user
   guide states the benchmark numbers.
+- **Defaults moved to the benchmark's best (2026-12-01):** 50 conformers, energy window off
+  (`tools/conformers/dialog.DEFAULT_COUNT`). See the close-out below.
 
-**Process:** this work starts in plan mode. Write the plan (benchmark set, licences, metrics,
-candidate methods, acceptance threshold) and get it approved before writing code.
+**Closed 2026-12-01.** The item asked for a generator measurably better than ETKDGv3 + MMFF94
+at reproducing the bioactive pose, on a benchmark built first. Both halves are done: the
+benchmark is `scripts/review/conformer_bench.py` over Wang et al.'s 3,354 crystal ligands
+(`-m bench`, never in the regular suite), and the generator it chose ships as the default.
+CONFORGE is ahead of the old default by 0.15 Å AMR-R at 10 conformers and by 0.10 Å at 250,
+and it is faster per molecule, so the threshold is met with nothing left to trade off.
+
+How each candidate step ended:
+
+- **Torsion-library (CSD-derived) knowledge** — adopted, as CONFORGE's own fragment and torsion
+  libraries. This is what won the benchmark, so it replaced the step rather than adding to it.
+- **Energy windows and RMSD pruning tuned for coverage** — measured, and it moved the
+  defaults (2026-12-01, the user's call). Generate Conformers now opens at **50 conformers
+  with the energy window off**, by either generator: the window discards poses close to the
+  crystal one (CONFORGE 0.661 against 0.677 Å at 50, 0.582 against 0.622 Å at 250), and for
+  CONFORGE 50 conformers cost no more time than 10 (median 0.02 s a molecule either way), so
+  the old 10-with-window default gave up 0.18 Å for nothing. ETKDG was already windowless
+  where it is the default and goes from 0.985 Å at 10 to 0.773 Å at 50, but it pays about 2 s
+  a molecule there against 0.5 s at 10. RMSD pruning stays at 0.5 Å: without it ETKDG returns
+  duplicates, and with it the MMFF clean-up is the more accurate of the two windowless ETKDG
+  variants (0.773 against 0.796 Å at 50).
+- **Macrocycle-aware settings** — adopted (`conformers/conforge.py`, `MACROCYCLE_SAMPLES = 200`,
+  chosen on timing: CONFORGE's own 2,000 took 40–70 s on plain 13- and 18-membered rings, 200
+  takes about 7 s). Not tuned for accuracy: Wang et al.'s Dataset I is drug-like and carries too
+  few macrocycles to score them separately. A macrocycle benchmark of its own would be new work,
+  not a loose end of this item.
+- **Force-field clean-up (MMFF94/UFF)** — measured: it does not bring poses closer to the
+  crystal on its own, as Wang et al. found. It stays on for ETKDG because, with pruning at
+  0.5 Å, it is the more accurate windowless variant and its energies are what the ΔE and
+  population columns report.
+- **Correct protonation and tautomer states** — not pursued here. Standardize's Protonate and
+  chemsuite pKa already set the state before conformers are generated, so this belongs to the
+  pKa and standardizing work (`chemsuite/ionisation`), not to the generator.
+- **Solvent-aware or implicit-solvent minimization** — not pursued. It was a fix for gas-phase
+  MMFF collapsing polar ligands, and the benchmark removed the reason by dropping the
+  minimization step.
+- **ML or semi-empirical rescoring (xtb)** — not pursued. CONFORGE already reaches the published
+  OMEGA and ConfGenX numbers; xtb's install size would buy at most the 0.008 Å that separates
+  `conforge-wide` from torsional diffusion.
 
 ### 7.0f High priority: hundreds of conformers per molecule without slowing the app (added 2026-11-12)
 

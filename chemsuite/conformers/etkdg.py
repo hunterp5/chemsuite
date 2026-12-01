@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Conformers with RDKit's ETKDG, optimised with MMFF94 (or UFF where MMFF has no parameters),
+"""Conformers with RDKit's ETKDG, optimized with MMFF94 (or UFF where MMFF has no parameters),
 or with CONFORGE (:mod:`.conforge`) when the settings ask for it.
 
 Each molecule's conformers are stored together in one RDKit molecule, explicit hydrogens
@@ -78,7 +78,7 @@ class Conformers:
 
     mol: Chem.Mol | None
     energies: list[float] = field(default_factory=list)
-    force_field: str = ""  # "MMFF94", "UFF" or "" (not optimised)
+    force_field: str = ""  # "MMFF94", "UFF" or "" (not optimized)
     error: str = ""
 
     @property
@@ -119,7 +119,7 @@ def _optimize(mol: Chem.Mol, settings: ConformerSettings) -> tuple[list[float], 
 
 
 def _distinct(mol: Chem.Mol, order: list[int], prune_rms: float) -> list[int]:
-    """*order* without conformers that optimised onto an earlier (lower-energy) one."""
+    """*order* without conformers that optimized onto an earlier (lower-energy) one."""
     if prune_rms <= 0 or len(order) < 2:
         return order
     heavy = Chem.RemoveHs(mol)  # heavy-atom RMS with symmetry, on a copy (aligning moves atoms)

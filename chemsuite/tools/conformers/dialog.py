@@ -38,7 +38,6 @@ from chemsuite.io.sdf import ADD_H, AS_STORED, REMOVE_H
 
 #: Below this many rows the work runs on the job's thread: starting worker processes costs more.
 POOL_MIN_ROWS = 50
-#: Past this many conformers in total, warn about memory and time.
 SUFFIX = " 3D"
 COUNT_COLUMN = "Conformers"
 SPAN_COLUMN = "Conformer Energy Range"
@@ -48,12 +47,16 @@ METHODS = {"etkdg": "ETKDG (RDKit)", "conforge": "CONFORGE (CDPKit)"}
 _last: ConformerSettings | None = None  # remembered for the session
 
 
+#: the conformers asked for by default. Fifty with no energy window is the most accurate setting
+#: the bench measured that is still free: CONFORGE's median is 0.02 s a molecule at 10 and at 50.
+DEFAULT_COUNT = 50
+
+
 def default_settings() -> ConformerSettings:
-    """CONFORGE where cdpkit is installed, else ETKDG without the energy window: the closest to
-    crystal poses in the bench (docs/conformers/bench.md)."""
-    if conforge.available():
-        return ConformerSettings(method="conforge")
-    return ConformerSettings(energy_window=None)
+    """Fifty conformers with no energy window, by CONFORGE where cdpkit is installed and by ETKDG
+    otherwise: the closest to crystal poses in the bench (docs/conformers/bench.md)."""
+    method = "conforge" if conforge.available() else "etkdg"
+    return ConformerSettings(count=DEFAULT_COUNT, energy_window=None, method=method)
 
 
 def output_name(structure: str) -> str:

@@ -1752,22 +1752,27 @@ order of the ChEMBL structure pipeline and RDKit's MolStandardize:
   ships one: Windows with Python 3.12, Linux on x86-64, and Macs with Apple silicon. Elsewhere
   (Windows with Python 3.11 or 3.13, Intel Macs) the choice is greyed out and ETKDG is used.
   - It reproduced crystal poses best of the generators tested: on 3,354 drug-like PDB
-    ligands (Wang et al., *J. Chem. Inf. Model.* 2023, 63, 6525), the closest of 10
-    conformers was 0.84 Å from the crystal pose on average, against 0.99 Å for ETKDG with
-    its default settings.
+    ligands (Wang et al., *J. Chem. Inf. Model.* 2023, 63, 6525), the closest of the 50
+    conformers it makes by default was 0.66 Å from the crystal pose on average, and 43% of
+    ligands had a conformer within 0.5 Å.
   - CONFORGE gives the same conformers every run, uses its own force field (**Optimize with**
-    and **Seed** are greyed out), and always applies the energy window if it is ticked.
+    and **Seed** are greyed out), and applies the energy window if it is ticked.
   - Macrocycles are sampled with 200 trial conformers each, which takes several seconds per
     molecule (an 18-membered lactam: about 7 s).
-- **ETKDG (RDKit)**: distance geometry, then optimisation with MMFF94 (UFF where MMFF has no
-  parameters). Where it is the default (no CONFORGE), the **Energy window** starts unticked:
-  in the same benchmark the window only dropped conformers close to the crystal pose.
+- **ETKDG (RDKit)**: distance geometry, then optimization with MMFF94 (UFF where MMFF has no
+  parameters). Where it is the default (no CONFORGE), the closest of 50 conformers was 0.77 Å
+  from the crystal pose in the same benchmark. It is slower than CONFORGE: about 2 s a
+  molecule for 50 conformers, against hundredths of a second.
 
 - **Input:** the structure column and **All**, **Shown** or **Selected** rows.
-- **Method:** the **Generator**, **Conformers** per molecule, **Distinct above** (the RMSD for
-  two conformers to count as distinct), the force field (**Optimize with**), and an **Energy
-  window** (tick it to drop conformers more than that many kcal/mol above the lowest). The
-  random **Seed** is under **More Options**.
+- **Method:** the **Generator**, **Conformers** per molecule (**50** by default), **Distinct
+  above** (the RMSD for two conformers to count as distinct), the force field (**Optimize
+  with**), and an **Energy window**, unticked by default (tick it to drop conformers more than
+  that many kcal/mol above the lowest). The random **Seed** is under **More Options**.
+  - The defaults are the benchmark's most accurate settings: the energy window throws away
+    conformers close to the crystal pose, costing 0.02 Å at 50 conformers and 0.04 Å at 250,
+    and asking CONFORGE for 50 rather than 10 costs no measurable time. Tick the window when
+    you want only low-energy conformers rather than the best coverage of poses.
 - **Output.** The conformers go into a new 3D structure column, lowest energy first, with
   columns **Conformers** (the count) and **Conformer Energy Range (kcal/mol)**.
   - Each conformer keeps its energy (kcal/mol, from MMFF94, UFF or CONFORGE's MMFF94s), its

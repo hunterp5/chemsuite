@@ -83,11 +83,14 @@ def test_conforge_choice(window, monkeypatch) -> None:
     index = dialog.method.findData("conforge")
     dialog.method.setCurrentIndex(index)
     dialog.force_field.setCurrentIndex(dialog.force_field.findData(None))
-    # CONFORGE has its own force field and no seed; its energy window still applies
+    # CONFORGE has its own force field and no seed; its energy window is off by default but
+    # still applies when it is ticked
     assert not dialog.force_field.isEnabled() and not dialog.seed.isEnabled()
     assert dialog.use_window.isEnabled()
+    assert dialog.settings().method == "conforge"
+    dialog.use_window.setChecked(True)
     settings = dialog.settings()
-    assert settings.method == "conforge" and settings.energy_window is not None
+    assert settings.method == "conforge" and settings.energy_window == dialog.window.value()
     dialog.reject()
     # without cdpkit the choice is there but disabled
     monkeypatch.setattr(conforge, "available", lambda: False)
@@ -101,11 +104,14 @@ def test_defaults(monkeypatch) -> None:
     from chemsuite.conformers import conforge
     from chemsuite.tools.conformers.dialog import default_settings
 
+    # 50 conformers with no energy window, by either generator: the bench's most accurate
+    # settings that cost no more time than 10 did (docs/conformers/bench.md)
     monkeypatch.setattr(conforge, "available", lambda: True)
-    assert default_settings().method == "conforge" and default_settings().energy_window == 10.0
-    # ETKDG keeps more of its conformers: its energy window only lost poses in the bench
+    assert default_settings().method == "conforge"
+    assert default_settings().count == 50 and default_settings().energy_window is None
     monkeypatch.setattr(conforge, "available", lambda: False)
-    assert default_settings().method == "etkdg" and default_settings().energy_window is None
+    assert default_settings().method == "etkdg"
+    assert default_settings().count == 50 and default_settings().energy_window is None
 
 
 def test_export_conformers(window, qtbot, tmp_path) -> None:

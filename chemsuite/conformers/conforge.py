@@ -38,8 +38,9 @@ FORCE_FIELD = "MMFF94s"
 #: an energy window wide enough to keep every conformer (``energy_window=None``)
 _NO_WINDOW = 1.0e6
 #: conformers sampled for a macrocycle (CONFORGE's stochastic mode). Its default, 2,000, took
-#: 40–70 s on plain 13- and 18-membered rings (ETKDG: under 1 s); 200 took 7 s. Provisional
-#: until the benchmark (docs/conformers/bench.md) tunes it.
+#: 40–70 s on plain 13- and 18-membered rings (ETKDG: under 1 s); 200 took 7 s. Chosen on that
+#: timing: the benchmark's drug-like set (docs/conformers/bench.md) holds too few macrocycles to
+#: score them on accuracy.
 MACROCYCLE_SAMPLES = 200
 #: the MOL block format: V2000 unless the molecule is too big for it
 _V2000_ATOMS = 999
@@ -58,7 +59,7 @@ def _messages() -> dict[int, str]:
         code.TIMEOUT: "timed out",
         code.ABORTED: "aborted",
         code.FORCEFIELD_SETUP_FAILED: "no MMFF94 parameters",
-        code.FORCEFIELD_MINIMIZATION_FAILED: "force-field minimisation failed",
+        code.FORCEFIELD_MINIMIZATION_FAILED: "force-field minimization failed",
         code.FRAGMENT_CONF_GEN_FAILED: "fragment conformers failed",
         code.FRAGMENT_CONF_GEN_TIMEOUT: "fragment conformers timed out",
         code.TORSION_DRIVING_FAILED: "torsion driving failed",
