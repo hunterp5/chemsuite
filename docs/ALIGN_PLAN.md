@@ -4,7 +4,7 @@ Plan approved 2026-11-26. ROADMAP §7a 1 (Alignment and correspondence). A0's li
 decisions taken with the user the same day (in CLAUDE.md "Decided": matrices shipped with
 citations; benchmark sets local only; comparators in the WSL env `cs-align-bench`).
 
-**Status (2026-11-30):** A0–A5 done. A3: sequence consistency from pair-HMM posteriors
+**Status (2026-12-01):** A0–A6 done. A3: sequence consistency from pair-HMM posteriors
 and a structure-aware library, meeting the RV11/RV12, speed and structure gates on held-out
 halves ([a0-review.md](align/a0-review.md)), gates approved by the user. A4: `align/superpose.py`
 (PyMOL-style rejection in multiples of the RMSD, never below 0.5 Å). A5: alignments kept with
@@ -12,8 +12,11 @@ the document (`workspace/alignments.py`); Superpose Proteins… moves the protei
 runs and its rows' 3D ligands in one undo step (`workspace/superpose.py`,
 `tools/macromolecule/superpose.py`); Align Sequences… and Superpose Proteins… dialogs; the
 Sequence window's aligned mode with a conservation row (`ui/aligned_rows.py`); Color ▸ By
-Conservation in ConSurf's nine grades (`workspace/conservation.py`). Next: A6 (AlphaFold DB
-and PDB-REDO). Not measured: the ClustalW-baseline gate on the test half. Known limit: the
+Conservation in ConSurf's nine grades (`workspace/conservation.py`). A6: File ▸ Fetch
+Structure… with a Source of RCSB PDB, PDB-REDO or AlphaFold DB (`structure/fetch.py`; the
+AlphaFold file named by the API's `cifUrl`, accepted only under `alphafold.ebi.ac.uk/files/`),
+the credit kept in `meta`, and a Confidence (pLDDT) color scheme that AlphaFold models open
+with. Not measured: the ClustalW-baseline gate on the test half. Known limit: the
 structural library is seeded by sequence posteriors, so below about 25% identity a fit can
 start from the wrong pairs; a seed-free fold alignment would lift that.
 
@@ -198,6 +201,14 @@ This file is the approved plan, linked from ROADMAP §7a 1 and HANDOFF. Phases a
 - **FetchDialog** gets a Source choice. For AlphaFold models, the B-factor field holds pLDDT, so
   the B-factor color scheme shows confidence.
 - **Tests** use a fake opener, with no network.
+- **Done (2026-12-01).** Checked live first: the AlphaFold DB API
+  (`/api/prediction/{accession}`) returns a list of records, the model's own `AF-{acc}-F1` and
+  sometimes an isoform's; model files are at v6 (v4 is gone), so the file is the record's
+  `cifUrl`; an unknown accession answers 404. The API refuses a bare `chemsuite` User-Agent
+  (403), so `core/download` now sends `chemsuite/<version>`. PDB-REDO's
+  `db/{id}/{id}_final.cif` is plain mmCIF and an unknown entry answers HTTP 500. Licences:
+  AlphaFold DB is CC-BY-4.0; PDB-REDO's files are free of copyright for any use, with credit
+  to PDB-REDO and the original authors (pdb-redo.eu/license). Neither is shipped.
 
 Each phase updates `docs/USER_GUIDE.md` (A5 and A6), and ROADMAP and HANDOFF, in the same commit.
 

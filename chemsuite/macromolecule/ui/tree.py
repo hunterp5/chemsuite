@@ -121,7 +121,8 @@ class StructureTree(QTreeWidget):
             )
             meta = shown.structure.meta
             facts = [meta.get("title", ""), meta.get("method", "").title(),
-                     f"{meta['resolution']} Å" if "resolution" in meta else ""]  # fmt: skip
+                     f"{meta['resolution']} Å" if "resolution" in meta else "",
+                     meta.get("credit", "")]  # fmt: skip
             top.setToolTip(0, "\n".join(f for f in facts if f))
             self._fill(top, shown.id, shown.structure)
             self.addTopLevelItem(top)

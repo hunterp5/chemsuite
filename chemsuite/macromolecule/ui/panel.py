@@ -161,7 +161,7 @@ class MacromoleculePanel(ToolPanel):
         self._sequence_window: SequenceWindow | None = None
         self._sequence_state: dict = {}  # saved, for the window when it is first made
         self.views = QStackedWidget()
-        self.empty = QWidget()  # an empty workspace: File ▸ Open… or Fetch from PDB…
+        self.empty = QWidget()  # an empty workspace: File ▸ Open… or Fetch Structure…
         self.views.addWidget(self.empty)
         self.models_bar = ModelsBar(self.signals)
         middle = QWidget()

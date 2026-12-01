@@ -161,10 +161,10 @@ def test_the_viewer_menus_open_and_fetch(window, monkeypatch) -> None:
     panel = tool.open_viewer(ToolContext(window))
     file_menu = menu_of(panel, "File")
     titles = [a.text() for a in file_menu.actions() if a.text()]
-    assert titles == ["Open…", "Fetch from PDB…", "Save…", "Save Session…", "Save Selection…",
+    assert titles == ["Open…", "Fetch Structure…", "Save…", "Save Session…", "Save Selection…",
                       "Export Image…", "Clear Session…"]  # fmt: skip
     for action in file_menu.actions():
-        if action.text() in ("Open…", "Fetch from PDB…"):
+        if action.text() in ("Open…", "Fetch Structure…"):
             action.trigger()
     assert calls == ["open", "fetch"]
     titles = [a.text() for a in panel.menu_bar.actions() if a.menu() is not panel.menu_bar.sequence]
@@ -301,6 +301,43 @@ def test_fetch_downloads_by_id(window, qtbot, monkeypatch) -> None:
     assert list(window.workspace.table.assets) == ["1CRN"]
 
 
+def test_fetch_from_alphafold_db(window, qtbot, monkeypatch) -> None:
+    from chemsuite.macromolecule.structure import fetch as pdb
+    from chemsuite.tools.macromolecule.dialogs import FetchDialog
+
+    model = "https://alphafold.ebi.ac.uk/files/AF-P69905-F1-model_v6.cif"
+    files = {
+        pdb.AFDB_API.format(acc="P69905"): json.dumps(
+            [{"entryId": "AF-P69905-F1", "cifUrl": model, "latestVersion": 6}]
+        ).encode(),
+        model: (DATA / "1crn.cif.gz").read_bytes(),  # gzipped: read all the same
+    }
+    asked: list[str] = []
+
+    def opener(request, timeout=None):
+        import io
+
+        asked.append(request.full_url)
+        return io.BytesIO(files[request.full_url])
+
+    monkeypatch.setattr(pdb, "fetch_bytes", _with_opener(pdb.fetch_bytes, opener))
+    dialog = FetchDialog(ToolContext(window))
+    qtbot.addWidget(dialog)
+    dialog.code.setText("1ATP")
+    dialog.source.setCurrentIndex(dialog.source.findData(pdb.ALPHAFOLD))
+    assert dialog.entry.caption(dialog.code).text() == "UniProt Accession"
+    assert "not a UniProt accession" in dialog.status.text() and not dialog.primary.isEnabled()
+    dialog.code.setText("p69905")
+    assert dialog.primary.text() == "Fetch P69905"
+    dialog.accept()
+    qtbot.waitUntil(lambda: not dialog.job.running, timeout=30_000)
+    assert asked == list(files)
+    asset = window.workspace.table.assets["1CRN"]
+    assert asset.meta["source"] == "AlphaFold DB 1CRN v6" and "CC-BY-4.0" in asset.meta["credit"]
+    panel = ToolContext(window).find_panel("protein")
+    assert panel.session.display("1CRN").scheme == "confidence"
+
+
 def test_fetch_says_when_downloads_are_off(window, qtbot, tmp_path, monkeypatch) -> None:
     from chemsuite.tools.macromolecule.dialogs import FetchDialog
 
@@ -310,6 +347,9 @@ def test_fetch_says_when_downloads_are_off(window, qtbot, tmp_path, monkeypatch)
     dialog = FetchDialog(ToolContext(window))
     qtbot.addWidget(dialog)
     dialog.code.setText("1ATP")
+    assert "turned off" in dialog.status.text() and not dialog.primary.isEnabled()
+    dialog.source.setCurrentIndex(dialog.source.count() - 1)  # every source
+    dialog.code.setText("P17612")
     assert "turned off" in dialog.status.text() and not dialog.primary.isEnabled()
 
 

@@ -690,10 +690,11 @@ other machine can pick it up. Update it at the end of a session that leaves work
    for a decision: 2D-only work on a 3D column loads every conformer (the report's two
    options). Owed: the by-hand pass on a 1k × 300 document and the same benches on the Mac.
    Conformer energies (2026-11-17) are also owed a by-hand run in the app with 3D drawing.
-2. Protein alignment (§7a 1, [`docs/ALIGN_PLAN.md`](docs/ALIGN_PLAN.md)): A0–A5 done
-   2026-11-30 (status at the top of the plan). Next: A6, AlphaFold DB and PDB-REDO fetch.
-   Owed: a by-hand pass in the app (fetch 1ATP and another PKA structure, align them,
-   superpose on the pocket with a docked run and linked rows, Undo, save and reopen). Code:
+2. Protein alignment (§7a 1, [`docs/ALIGN_PLAN.md`](docs/ALIGN_PLAN.md)): A0–A6 done
+   2026-12-01 (status at the top of the plan); A6 is File ▸ Fetch Structure… from RCSB,
+   PDB-REDO or AlphaFold DB, with Color ▸ Confidence (pLDDT). Owed: a by-hand pass in the app
+   (fetch 1ATP and the AlphaFold model of PKA, P17612, align them, superpose on the pocket
+   with a docked run and linked rows, Undo, save and reopen). Code:
    `macromolecule/align/` (Qt-free engine), `workspace/{alignments,superpose,conservation}.py`,
    `ui/aligned_rows.py`, `tools/macromolecule/{superpose,align_dialog,superpose_dialog}.py`;
    the benchmark is `scripts/review/align_bench.py` with the WSL env `cs-align-bench`.

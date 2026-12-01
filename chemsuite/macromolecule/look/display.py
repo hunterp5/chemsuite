@@ -49,6 +49,7 @@ import numpy as np
 from chemsuite.molview.geometry import HYDROGENS, POLAR_H
 
 from ..chem import interactions as contacts
+from ..structure.fetch import holds_plddt
 from ..structure.model import AMINO, NUCLEIC, Structure
 from . import cartoon as cartoons
 from . import colours as schemes
@@ -149,6 +150,8 @@ class Display:
         self.styles = scenes.default_styles(s, self.located, cartoon=bool(polymer.any()))
         self.surface = np.zeros(s.n_atoms, bool)
         self.pocket = np.zeros(s.n_atoms, bool)
+        if self.scheme == schemes.ELEMENT and holds_plddt(s):
+            self.scheme = schemes.CONFIDENCE  # a predicted model opens showing its confidence
         self.colours = schemes.colour(s, self.scheme)
         self.selected = np.zeros(s.n_atoms, bool)
         self.ghost = np.zeros(s.n_atoms, bool)

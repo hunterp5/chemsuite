@@ -18,6 +18,8 @@
 - The machine policy can forbid the network (``"network_allowed": false``, see
   :mod:`chemsuite.core.settings`): then nothing is fetched and :class:`NetworkBlocked` says so.
 - Only HTTPS. Each request is written to the audit log with its purpose.
+- Requests name chemsuite and its version (``chemsuite/0.1.0``): some servers, AlphaFold DB's
+  API among them, refuse a bare product name.
 - :func:`download_file` writes ``<name>.part`` and renames it only when complete, so a finished
   file is never a truncated one; an interrupted ``.part`` resumes with an HTTP range request
   where the server allows it; a cancel stops within one chunk and keeps the ``.part``.
@@ -42,6 +44,7 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+from chemsuite import __version__
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.core.logbook import audit
 
@@ -51,6 +54,7 @@ CHUNK = 1 << 20  # 1 MiB
 TIMEOUT_S = 60.0
 MAX_BYTES = 256 << 20  # fetch_bytes refuses more than this
 SYSTEM_CERTS = Path("/etc/ssl/cert.pem")
+USER_AGENT = f"chemsuite/{__version__}"
 
 Opener = Callable[..., Any]  # urllib.request.urlopen(request, timeout=…) -> response
 
@@ -97,7 +101,7 @@ def _start(url: str, purpose: str) -> urllib.request.Request:
     if not url.startswith("https://"):
         raise DownloadError(f"Refusing a download that is not HTTPS: {url}")
     audit("network", url=url, purpose=purpose)
-    return urllib.request.Request(url, headers={"User-Agent": "chemsuite"})
+    return urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
 
 
 def fetch_bytes(

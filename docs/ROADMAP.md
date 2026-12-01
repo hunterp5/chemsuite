@@ -656,7 +656,8 @@ pip extra.
    the aligner meets its gates against MAFFT L-INS-i; Tools ▸ Align Sequences… and Superpose
    Proteins… (one undo step moves the protein, its runs and its rows' ligands); kept
    alignments in the Sequence window with a conservation row; Color ▸ By Conservation.
-   A6 (AlphaFold DB, PDB-REDO) next.
+   **A6 done (2026-12-01):** File ▸ Fetch Structure… from RCSB, PDB-REDO or AlphaFold DB;
+   AlphaFold models open colored by Confidence (pLDDT).
 2. **Docking and PLIF.** AutoDock Vina as an external program on every platform, Gnina optional
    (Linux, Windows through WSL); the box from a ligand or a selection; Meeko for PDBQT; one
    process per ligand with progress, cancel and finished rows kept; poses kept in the viewer's

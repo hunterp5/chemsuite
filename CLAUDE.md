@@ -171,6 +171,9 @@ benchmark steps. Never run the whole suite locally unless the user asks.
   in a WSL conda env, `cs-align-bench`, never in the app. The DP kernels are numba (a direct
   dependency since 2026-11-26): numpy took 8–11 s for the 1,225 pairs of 50 × 400 aa, numba 0.7 s
   (`docs/align/a0-review.md`).
+- Fetched structures (A6, 2026-12-01): AlphaFold DB models are CC-BY-4.0 and PDB-REDO's files
+  are copyright-free with credit to PDB-REDO and the original authors; both are fetched on
+  request only, never shipped, and the credit is kept in the structure's `meta`.
 - The user's email is private; never put it in requests to outside services.
 
 ## Two machines

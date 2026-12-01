@@ -158,7 +158,7 @@ def _file(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     shown = panel.session.displays
     visible = any(d.visible for d in shown)
     _command(menu, "Open…", commands, OPEN).setShortcut(QKeySequence.StandardKey.Open)
-    _command(menu, "Fetch from PDB…", commands, FETCH).setShortcut(QKeySequence("Ctrl+Shift+O"))
+    _command(menu, "Fetch Structure…", commands, FETCH).setShortcut(QKeySequence("Ctrl+Shift+O"))
     menu.addSeparator()
     save = menu.addAction("Save…", lambda: save_structures(panel))
     save.setShortcut(QKeySequence.StandardKey.Save)

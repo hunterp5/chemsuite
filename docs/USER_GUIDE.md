@@ -1961,7 +1961,7 @@ everything the viewer does (preparing, minimizing, docking, rescoring) is in its
 the right-click menus:
 
 - **File:** **Open…** (Ctrl+O; PDB or mmCIF files, gzipped or not, and session files,
-  `.cspx`), **Fetch from PDB…** (Ctrl+Shift+O; download an entry by its ID, such as 1ATP),
+  `.cspx`), **Fetch Structure…** (Ctrl+Shift+O; download by ID, below),
   **Save…** (Ctrl+S), **Save Session…** (Ctrl+Shift+S), **Save Selection…** (PDB or mmCIF),
   **Export Image…** (Ctrl+E, below) and **Clear Session…**. Ctrl+W closes the window.
   - **Save…** writes every shown structure to one PDB or mmCIF file. One structure is written
@@ -2118,7 +2118,8 @@ aligned.
   carbons are **purple** and ions amber, so a ligand reads at once against the pocket around
   it.
 - **Show, Hide, Color** act on the selection: wire, sticks, ball and stick, spacefill,
-  cartoon, surface; color by element, chain, secondary structure, B-factor, hydrophobicity,
+  cartoon, surface; color by element, chain, secondary structure, B-factor, confidence
+  (pLDDT, below), hydrophobicity,
   residue kind or a color you choose. **Color ▸ By Conservation** (while the Sequence window
   shows an alignment) colors every aligned residue of the shown proteins by its column's
   conservation, in ConSurf's nine grades from teal (variable) through white to maroon
@@ -2234,8 +2235,27 @@ Surfaces, interactions and the cartoons of very large proteins are built in the 
 so the viewer never stops answering: each appears as soon as it is ready, and until then the
 previous one stays on screen.
 
-Everything shown, selected, focused and measured is saved with the document. Fetch from PDB
-only sends the ID, over HTTPS; when IT turns downloads off it says so instead.
+Everything shown, selected, focused and measured is saved with the document.
+
+**Fetch Structure…** downloads by ID from one of three sources (the dialog remembers the last):
+
+- **RCSB PDB:** the deposited entry, by PDB ID (1ATP, or pdb_00001atp).
+- **PDB-REDO:** the same entry re-refined, and often rebuilt, from its diffraction data by
+  PDB-REDO. It is added as *ID*-REDO (1ATP-REDO), so it sits beside the deposited 1ATP. Only
+  entries with diffraction data have one; for the others it says PDB-REDO has no model.
+  PDB-REDO's files are free for any use; credit PDB-REDO and the entry's original authors.
+- **AlphaFold DB:** a predicted model, by UniProt accession (P17612, or P17612-2 for an
+  isoform), under CC-BY-4.0: credit AlphaFold DB (Jumper et al., Nature 2021; Bertoni et al.,
+  Nucleic Acids Res. 2025). Its B-factor field holds pLDDT, the model's per-residue confidence
+  from 0 to 100, so it opens colored by **Confidence (pLDDT)** in AlphaFold DB's four bands:
+  dark blue above 90 (very high), light blue to 90 (confident), yellow to 70 (low) and orange
+  at 50 and below (very low, often disordered). A residue with no pLDDT (a docked ligand) is
+  gray. Color ▸ B-factor still shows the raw values.
+
+Hovering a structure in the structures list shows its title, method and resolution, and, for a
+PDB-REDO or AlphaFold model, how to credit it. Only the ID is sent (to files.rcsb.org,
+pdb-redo.eu or alphafold.ebi.ac.uk), over HTTPS; when IT turns downloads off the dialog says so
+instead.
 
 ### Prepare
 

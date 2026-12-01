@@ -27,6 +27,7 @@ import numpy as np
 from chemsuite.molview.elements import colours as element_colours
 from chemsuite.molview.elements import rgb
 
+from ..structure.fetch import holds_plddt
 from ..structure.model import (
     ADDITIVE,
     AMINO,
@@ -45,6 +46,7 @@ ELEMENT = "element"
 CHAIN = "chain"
 SECONDARY = "secondary"
 B_FACTOR = "b_factor"
+CONFIDENCE = "confidence"
 HYDROPHOBICITY = "hydrophobicity"
 KIND = "kind"
 SCHEMES = {
@@ -52,6 +54,7 @@ SCHEMES = {
     CHAIN: "Chain",
     SECONDARY: "Secondary Structure",
     B_FACTOR: "B-factor",
+    CONFIDENCE: "Confidence (pLDDT)",
     HYDROPHOBICITY: "Hydrophobicity",
     KIND: "Residue Kind",
 }
@@ -92,6 +95,13 @@ KYTE_DOOLITTLE = {
     "H": -3.2, "I": 4.5, "L": 3.8, "K": -3.9, "M": 1.9, "F": 2.8, "P": -1.6, "S": -0.8,
     "T": -0.7, "W": -0.9, "Y": -1.3, "V": 4.2,
 }  # fmt: skip
+
+
+#: a predicted model's confidence: AlphaFold DB's four bands of pLDDT (very low, up to 50;
+#: low, to 70; confident, to 90; very high), as alphafold.ebi.ac.uk draws them
+PLDDT_BANDS = np.array([50.0, 70.0, 90.0])
+PLDDT_COLORS = np.array([rgb(c) for c in (0xFF7D45, 0xFFDB13, 0x65CBF3, 0x0053D6)], np.float32)
+NO_CONFIDENCE = np.array(rgb(0xC8CCD2), np.float32)  # a structure that is not a prediction
 
 
 #: conservation in nine grades, variable (teal) through white to conserved (maroon): ConSurf's
@@ -144,6 +154,10 @@ def colour(structure: Structure, scheme: str = ELEMENT) -> np.ndarray:
         return _rgba(table[structure.atom_kind])
     if scheme == B_FACTOR:
         return _rgba(_ramp(_scaled(structure.b)))
+    if scheme == CONFIDENCE:
+        if not holds_plddt(structure):
+            return _rgba(np.broadcast_to(NO_CONFIDENCE, (structure.n_atoms, 3)))
+        return _rgba(_confidence(structure))
     if scheme == HYDROPHOBICITY:
         values = np.array([KYTE_DOOLITTLE.get(one_letter(str(n)), 0.0) for n in structure.res_name])
         return _rgba(_ramp((values[structure.residue_of] + 4.5) / 9.0, hydrophobic=True))
@@ -153,6 +167,17 @@ def colour(structure: Structure, scheme: str = ELEMENT) -> np.ndarray:
     out[carbon & polymer, :3] = chain_colours(structure)[structure.atom_chain[carbon & polymer]]
     out[carbon & (structure.atom_kind == LIGAND), :3] = LIGAND_CARBON
     return out
+
+
+def _confidence(structure: Structure) -> np.ndarray:
+    """RGB per atom: its residue's pLDDT band, by the residue's highest value (an atom added
+    later, such as a hydrogen from Prepare, has none of its own); gray for a residue with
+    none."""
+    best = np.zeros(structure.n_residues, np.float64)
+    np.maximum.at(best, structure.residue_of, structure.b)
+    out = PLDDT_COLORS[np.searchsorted(PLDDT_BANDS, best, side="left")]
+    out[best <= 0] = NO_CONFIDENCE
+    return out[structure.residue_of]
 
 
 def _scaled(values: np.ndarray) -> np.ndarray:
