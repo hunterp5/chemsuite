@@ -53,7 +53,7 @@ Each document has its own window. From top to bottom:
   | Macromolecule | A button, not a menu: opens the Macromolecule Viewer, the workspace for proteins, with its own menus (on macOS, a menu holding Macromolecule Viewer) |
   | Settings | Theme, Hotkeys, External and General (each its own dialog), Status Bar, User Guide (this guide), Log Folder, About |
 
-  - Every command that a tool adds appears in these menus. If a command is greyed out, its
+  - Every command that a tool adds appears in these menus. If a command is grayed out, its
     tooltip says why: for example, there is no structure column, or an external program is
     missing.
 - **Search bar.** Hidden until you ask for it with Data ▸ Search ▸ Search Rows (Ctrl+F). See
@@ -140,7 +140,7 @@ way, top to bottom:
   the name is taken, the result goes to a new column named "Cluster (2)", "Cluster (3)" and so
   on, so earlier results are kept.
 - **Problems.** If something has to be fixed first, the problem appears above the buttons,
-  marked ⚠, and the main button is greyed out. Otherwise there is no text there.
+  marked ⚠, and the main button is grayed out. Otherwise there is no text there.
 - **Main button.** It names the action and how many rows it covers, such as **Cluster 1,204
   Rows**.
 - **Guide.** The button at the bottom left opens the tool's section of this guide.
@@ -1049,7 +1049,7 @@ a row is shown only if it passes every enabled card.
 - **Adding a card.** The **+** button in the panel's header lists the kinds of card. Pick one
   and it starts on a suitable column (for Category, the first column with a short list of
   values); choose its column in the box at the top of the card. Switching the column keeps the
-  card's place, on/off and Not. A kind with no suitable column is greyed out. A column
+  card's place, on/off and Not. A kind with no suitable column is grayed out. A column
   header's **Filter** adds the best kind of card for that column directly. The
   panel header's other buttons are **Filter Sets** and **Remove All Filters**; point at Remove
   All for how many rows are showing.
@@ -1750,13 +1750,13 @@ order of the ChEMBL structure pipeline and RDKit's MolStandardize:
   and scores them with MMFF94s (Seidel et al., *J. Chem. Inf. Model.* 2023, 63, 5549). It
   comes from the `cdpkit` package (LGPL-2.1), which installs with chemsuite wherever CDPKit
   ships one: Windows with Python 3.12, Linux on x86-64, and Macs with Apple silicon. Elsewhere
-  (Windows with Python 3.11 or 3.13, Intel Macs) the choice is greyed out and ETKDG is used.
+  (Windows with Python 3.11 or 3.13, Intel Macs) the choice is grayed out and ETKDG is used.
   - It reproduced crystal poses best of the generators tested: on 3,354 drug-like PDB
     ligands (Wang et al., *J. Chem. Inf. Model.* 2023, 63, 6525), the closest of the 50
     conformers it makes by default was 0.66 Å from the crystal pose on average, and 43% of
     ligands had a conformer within 0.5 Å.
   - CONFORGE gives the same conformers every run, uses its own force field (**Optimize with**
-    and **Seed** are greyed out), and applies the energy window if it is ticked.
+    and **Seed** are grayed out), and applies the energy window if it is ticked.
   - Macrocycles are sampled with 200 trial conformers each, which takes several seconds per
     molecule (an 18-membered lactam: about 7 s).
 - **ETKDG (RDKit)**: distance geometry, then optimization with MMFF94 (UFF where MMFF has no
@@ -1950,7 +1950,7 @@ Direct3D on Windows and OpenGL on Linux. The 3D view is only created when you fi
 it, so the 2D view works on any computer. On Windows, if the graphics card cannot draw 3D
 (common on remote desktops, virtual machines and VDI), Windows draws it in software instead:
 slower, but it works. chemsuite checks the graphics when it starts; where 3D cannot be drawn,
-the viewer stays in 2D, the 3D switch and the 3D plot types are greyed out, and their
+the viewer stays in 2D, the 3D switch and the 3D plot types are grayed out, and their
 tooltips give the reason. Settings ▸ General ▸ 3D graphics can force software drawing
 (Windows and Linux) or turn 3D off.
 
@@ -2004,8 +2004,8 @@ the right-click menus:
   - **Delete** (or press Delete) deletes the part.
 - **Including and leaving out parts:** each chain, ligand and group has a box. Untick it to
   leave that part out of calculations: it is no longer drawn or selectable, and Prepare,
-  Minimise and Dock run without it. It stays in the structure, and ticking the box brings it
-  back. A box is half-ticked when only some of the part is left out. Prepare and Minimise carry
+  Minimize and Dock run without it. It stays in the structure, and ticking the box brings it
+  back. A box is half-ticked when only some of the part is left out. Prepare and Minimize carry
   a part left out into their results (**X-prep**, **X-min**, or the protein prepared in place)
   exactly as it was, with no hydrogens added and not moved, and still left out; their report
   ends with a **Left out** line naming it. Include it later and it needs preparing. Dock
@@ -2022,7 +2022,7 @@ the right-click menus:
   Selection…** and **Clear Selection**.
 - **Display:** **Show**, **Hide**, **Color** and **Label** (on the selection), **Hydrogens**
   (on every protein) and **Surface ▸** (below).
-- **Tools:** **Prepare…**, **Inspect…**, **Minimise…**, **Dock…** and **Rescore Poses…**
+- **Tools:** **Prepare…**, **Inspect…**, **Minimize…**, **Dock…** and **Rescore Poses…**
   (below), **Measure ▸**, **Ligands to Table** and **Interactions to Table** (below).
 - **View:** **Frame Selection** (F), **Reset View**, **Ligand ▸** (**Focus ▸** a ligand in
   its pocket, **Pocket Surface ▸**, **Clear Focus**), **Interactions**, **Interaction Types ▸**,
@@ -2288,7 +2288,7 @@ X-ray maps cannot tell an Asn's oxygen from its nitrogen, so these are worked ou
   loop ("Loop of 4 residues built"). A loop that cannot be closed, or is longer than Longest
   Loop, is capped as before. Built loops are a model, not the deposit: on the benchmark, the
   typical loop of up to 4 residues lands within 0.5 Å of where the deposit has it, one of 6 to
-  8 residues within 1.6 to 2.4 Å, and longer ones about 5 Å off. **Tools ▸ Minimise…** lets
+  8 residues within 1.6 to 2.4 Å, and longer ones about 5 Å off. **Tools ▸ Minimize…** lets
   the built residues move, so run it after a loop is built. A residue deposited without its CA or C (or, where
   a stretch stops, its backbone O) has nothing to build a side chain on or to cap from, so it
   is **removed** (⚠ in the report, under Residues removed) and the residue before or after it
@@ -2306,7 +2306,7 @@ X-ray maps cannot tell an Asn's oxygen from its nitrogen, so these are worked ou
   set its charge by hand (Edit ▸ Charge).
 - Phosphoserine, phosphothreonine and phosphotyrosine (SEP, TPO, PTR) take a dianionic
   phosphate (charge −2), their form at neutral pH. A protein prepared before chemsuite did
-  this has a neutral phosphate, which Minimise cannot take, and preparing it again keeps it
+  this has a neutral phosphate, which Minimize cannot take, and preparing it again keeps it
   (Prepare keeps the hydrogens a residue already has): prepare the original structure again.
 - **Optimise** chooses each Asn/Gln flip, each His tautomer (HID, HIE or HIP) and each
   hydroxyl, thiol and amine orientation by the hydrogen bonds they make, the choices solved
@@ -2412,24 +2412,24 @@ document surveys the structure again and puts your decisions back, so the costs 
 always worked out from the structure as it is. Decisions name their residues by chain, name
 and number, so an edit elsewhere in the structure in the meantime does not move them.
 
-### Minimise
+### Minimize
 
 A prepared structure can be relaxed in [OpenMM](https://openmm.org), so that hydrogens, rebuilt
 side chains and flipped groups settle against their neighbours while the deposited atoms stay
 near where the file put them. OpenMM must be set up first (see
-[Setting up OpenMM](#setting-up-openmm)); until it is, Minimise is greyed out and says why.
+[Setting up OpenMM](#setting-up-openmm)); until it is, Minimize is grayed out and says why.
 
-- **Tools ▸ Prepare…** with **Minimise** ticked leaves the protein as it was and adds two
+- **Tools ▸ Prepare…** with **Minimize** ticked leaves the protein as it was and adds two
   new ones in **one** step: **X-prep**, the prepared structure, and **X-min**, the same
-  minimised. Minimise needs **Repair** with **Side Chains** and **Cap Ends** on, since a force
-  field has no template for half a residue. If the minimisation cannot run, X-prep is still
+  minimized. Minimize needs **Repair** with **Side Chains** and **Cap Ends** on, since a force
+  field has no template for half a residue. If the minimization cannot run, X-prep is still
   added, and its report's first line (⚠) says why.
-- **Tools ▸ Minimise…** (in the viewer's **Tools** menu) adds **X-min** for a protein
+- **Tools ▸ Minimize…** (in the viewer's **Tools** menu) adds **X-min** for a protein
   already prepared. A protein edited after it was prepared must be prepared again first. A
-  minimised protein is never minimised or prepared again: its restraints would hold it to the
+  minimized protein is never minimized or prepared again: its restraints would hold it to the
   first result instead of the deposit, so start again from the one it came from. Each new
-  minimisation of the same protein is another copy (**X-min-2**…). With several models (NMR),
-  the model shown is minimised.
+  minimization of the same protein is another copy (**X-min-2**…). With several models (NMR),
+  the model shown is minimized.
 
 Besides the 20 amino acids and the ACE, NME and NH2 caps, the force fields take
 phosphoserine, phosphothreonine and phosphotyrosine (SEP, TPO, PTR, as dianions or with one
@@ -2445,7 +2445,7 @@ residues on top of each other. A run that diverges, ending with no energy or a f
 10⁵ kJ/mol/nm, stops and names the residue where it did: two atoms there started too close.
 
 Each new protein is shown in place of the one it was made from, which is hidden; Undo removes
-the new ones and shows the original again. The minimisation runs in three stages: hydrogens
+the new ones and shows the original again. The minimization runs in three stages: hydrogens
 only; then side chains and waters, with the backbone, ligands and ions held; then the whole
 complex, each heavy atom held near its deposited position. Atoms Prepare built are never held.
 A transition metal (Zn, Cu, Ni, Co, Fe, Mn, Cd…) keeps its site as Prepare left it: each N, O
@@ -2461,16 +2461,16 @@ held twice as hard (up to three times).
 | **RMSD Limit** | 0.30 Å | The heavy-atom RMSD the run must end within; above it, the report marks ⚠. |
 | **Platform** | Auto | Where OpenMM runs: Auto takes the fastest that works (CUDA, OpenCL, CPU). The others are listed once OpenMM has run this session. |
 
-In Prepare these settings are under **Minimisation**; Prepare and Minimise share them, and
+In Prepare these settings are under **Minimization**; Prepare and Minimize share them, and
 they are remembered until chemsuite closes.
 
-The **report** of a minimised protein gives the energy before and after, how far the heavy
+The **report** of a minimized protein gives the energy before and after, how far the heavy
 atoms moved (RMSD overall, in the pocket — the deposited atoms within 5 Å of a small molecule
 — and of the ligand), the closest contact before and after, where the largest force is left,
 the five residues that moved most (click one to zoom to it), the force fields and ligand
 charges used, the platform, the time and the OpenMM version. A run that ends beyond the RMSD
 Limit, or with two atoms closer than 2.2 Å, is marked ⚠. The report, and how the protein was
-prepared and minimised, are saved with the document.
+prepared and minimized, are saved with the document.
 
 ### Dock
 
@@ -2586,11 +2586,11 @@ it kept, and the alignment each fit used is kept with the document.
 
 ### Setting up OpenMM
 
-Minimising a prepared complex (and, later, molecular dynamics and binding free energies) runs in
+Minimizing a prepared complex (and, later, molecular dynamics and binding free energies) runs in
 [OpenMM](https://openmm.org) with the Amber ff14SB protein force field and
 [OpenFF Sage 2.3](https://openforcefield.org) for ligands, whose partial charges come from
 OpenFF's NAGL model. These live in a Python environment of their own, kept warm in the
-background once started. **Minimise** (see [Minimise](#minimise)) is the first thing that
+background once started. **Minimize** (see [Minimize](#minimize)) is the first thing that
 uses it.
 
 1. Install [Miniforge](https://conda-forge.org/download/) (or any conda).

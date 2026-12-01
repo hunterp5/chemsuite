@@ -309,7 +309,7 @@ def _tools(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     inspect.setEnabled(INSPECT in commands and bool(panel.session.displays))
     inspect.setToolTip("Everything a preparation would find and decide, to tick and overrule "
                        "before it is applied")  # fmt: skip
-    relax = _command(menu, "Minimise…", commands, MINIMISE)
+    relax = _command(menu, "Minimize…", commands, MINIMISE)
     relax.setEnabled(MINIMISE in commands and bool(panel.session.displays))
     relax.setToolTip("Relax a prepared protein in OpenMM, added as a new protein")
     menu.addSeparator()

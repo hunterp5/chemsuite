@@ -392,8 +392,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
     - a per-gap memo in `loops.py`.
 
     Next: L3's run by hand in the app (Prepare + Minimize on an 8-residue gap). Open:
-    length-1 gaps (not benchmarked); a Minimize failure on 1I1J's partial N-terminal Met; the
-    menu item still reads "Minimise…" (British).
+    length-1 gaps (not benchmarked); a Minimize failure on 1I1J's partial N-terminal Met.
   - **Relax after preparation** (optional minimisation) is on the roadmap (§7a 3) and gets its
     own plan after P1.
 

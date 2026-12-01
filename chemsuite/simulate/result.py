@@ -78,7 +78,7 @@ class MinimiseResult:
         it moved is no longer in *s*."""
         found = s.indices(np.array(self.uid, dtype=np.int64))
         if (found < 0).any():
-            raise SpecError("Atoms of the minimisation are no longer in the structure")
+            raise SpecError("Atoms of the minimization are no longer in the structure")
         out = s.xyz(model).astype(np.float32).copy()
         out[found] = np.array(self.xyz, dtype=np.float32).reshape(-1, 3)
         return out
@@ -119,7 +119,7 @@ class MinimiseResult:
         """The result *saved* holds (from the worker or the document); :class:`SpecError`
         when it is not one."""
         if not isinstance(saved, dict):
-            raise SpecError("A minimisation result is a JSON object")
+            raise SpecError("A minimization result is a JSON object")
         uid = saved.get("uid")
         flat = saved.get("xyz")
         if (not isinstance(uid, list) or not all(_int(u) for u in uid)

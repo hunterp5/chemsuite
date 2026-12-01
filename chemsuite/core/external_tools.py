@@ -62,7 +62,7 @@ TOOLS: tuple[ExternalTool, ...] = (
     ExternalTool(
         "openmm_python",
         "OpenMM Python",
-        "Python interpreter of the OpenMM environment, for minimisation and simulation.",
+        "Python interpreter of the OpenMM environment, for minimization and simulation.",
     ),
     ExternalTool(
         "openmm_wsl_python",

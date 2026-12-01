@@ -84,7 +84,7 @@ def test_minimise_is_in_the_viewers_tools_menu(opened) -> None:
     panel = ToolContext(opened).find_panel("protein")
     menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Tools")
     menu.aboutToShow.emit()
-    action = next(a for a in menu.actions() if a.text() == "Minimise…")
+    action = next(a for a in menu.actions() if a.text() == "Minimize…")
     assert action.isEnabled()
     action.trigger()
     dialog = next(d for d in panel.window().findChildren(MinimiseDialog))
@@ -152,7 +152,7 @@ def test_prepare_and_minimise_adds_two_proteins_in_one_step(opened, qtbot, fake)
     panel = ToolContext(opened).find_panel(REPORT_ID)
     assert isinstance(panel, PrepareReportPanel) and panel.report.protein == "1CRN-min"
     assert any(row.text.startswith("Heavy atoms moved") for row in panel.report.rows)
-    assert table.history.undo_label == "Prepare and minimise 1CRN"
+    assert table.history.undo_label == "Prepare and minimize 1CRN"
     table.undo()
     assert list(table.assets) == ["1CRN"] and shown(opened, "1CRN")
 
@@ -169,7 +169,7 @@ def test_a_minimisation_that_cannot_run_still_adds_the_prepared_protein(
     report = tool.macromolecule_workspace(ToolContext(opened)).report("1CRN-prep")
     assert report is not None
     first = report.rows[0]
-    assert first.warn and first.text == "Not minimised: ff14SB has no template for A/TYR 29"
+    assert first.warn and first.text == "Not minimized: ff14SB has no template for A/TYR 29"
 
 
 def test_minimise_adds_the_minimised_protein_beside_the_prepared_one(opened, qtbot, fake) -> None:
@@ -179,7 +179,7 @@ def test_minimise_adds_the_minimised_protein_beside_the_prepared_one(opened, qtb
     wait(qtbot, minimise.minimise_protein(ctx, "1CRN", MinimiseSettings()))
     table = opened.workspace.table
     assert list(table.assets) == ["1CRN", "1CRN-min"]
-    assert table.history.undo_label == "Minimise 1CRN"
+    assert table.history.undo_label == "Minimize 1CRN"
     s = store.as_structure(table.assets["1CRN-min"].payload)
     workspace = tool.macromolecule_workspace(ctx)
     record = workspace.prepared("1CRN-min")
@@ -188,11 +188,11 @@ def test_minimise_adds_the_minimised_protein_beside_the_prepared_one(opened, qtb
     assert report is not None and report.rows[0].text.startswith("Energy")
     # never minimised twice: the restraints would hold it to the first result, not the deposit
     assert minimise.problem(ctx, "1CRN-min", MinimiseSettings()) == (
-        "1CRN-min is minimised already: minimise 1CRN instead"
+        "1CRN-min is minimized already: minimize 1CRN instead"
     )
     dialog = prepare_dialog.PrepareDialog(ctx)
     dialog.protein.setCurrentIndex(dialog.protein.findData("1CRN-min"))
-    assert dialog.problem() == "1CRN-min is minimised already: prepare 1CRN instead"
+    assert dialog.problem() == "1CRN-min is minimized already: prepare 1CRN instead"
     dialog.close()
     # a second minimisation of the prepared protein is a new copy
     wait(qtbot, minimise.minimise_protein(ctx, "1CRN", MinimiseSettings()))

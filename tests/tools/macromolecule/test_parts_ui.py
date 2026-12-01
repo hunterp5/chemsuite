@@ -91,7 +91,7 @@ def test_prepare_and_minimise_carry_the_parts_left_out_untouched(lysozyme, qtbot
         assert record is not None and record.matches(out), protein
         assert (out.element[~excluded] == 1).any()  # the rest was prepared
     report = workspace.report("3HTB-min")
-    assert report is not None and not any(r.text.startswith("Not minimised") for r in report.rows)
+    assert report is not None and not any(r.text.startswith("Not minimized") for r in report.rows)
     (row,) = [r for r in report.rows if r.label == minimise.LEFT_OUT]
     assert "A/JZ4 167" in row.text and "waters" in row.text
     prep_report = workspace.report("3HTB-prep")

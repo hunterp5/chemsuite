@@ -373,7 +373,7 @@ class MinimiseSpec:
 
     def __post_init__(self) -> None:
         if not self.stages:
-            raise SpecError("A minimisation has at least one stage")
+            raise SpecError("A minimization has at least one stage")
         if self.tolerance <= 0 or self.max_iterations < 0 or self.rmsd_limit <= 0:
             raise SpecError("Tolerance and RMSD limit are positive, iterations not negative")
         if self.tighten < 0:
@@ -389,7 +389,7 @@ class MinimiseSpec:
     @classmethod
     def from_json(cls, saved: Any) -> MinimiseSpec:
         if not isinstance(saved, dict):
-            raise SpecError("A minimisation is a JSON object")
+            raise SpecError("A minimization is a JSON object")
         stages = []
         for s in _list(saved, "stages"):
             if (not isinstance(s, dict) or not isinstance(s.get("name"), str)
@@ -403,7 +403,7 @@ class MinimiseSpec:
         )
         if not (_is(tolerance, float) and _is(iterations, int) and _is(limit, float)
                 and _is(tighten, int)):  # fmt: skip
-            raise SpecError("A minimisation has a tolerance, an iteration limit, an RMSD limit "
+            raise SpecError("A minimization has a tolerance, an iteration limit, an RMSD limit "
                             "and a tightening count")  # fmt: skip
         return cls(tuple(stages), float(tolerance), int(iterations), float(limit), int(tighten))
 
@@ -431,7 +431,7 @@ class MinimiseSettings:
         if self.protein not in WATERS:
             raise SpecError(f"No protein force field '{self.protein}'")
         if self.solvent not in MINIMISE_SOLVENTS:
-            raise SpecError(f"A minimisation is not run in '{self.solvent}'")
+            raise SpecError(f"A minimization is not run in '{self.solvent}'")
         if self.restraints <= 0 or self.rmsd_limit <= 0:
             raise SpecError("Restraints and the RMSD limit are positive")
 

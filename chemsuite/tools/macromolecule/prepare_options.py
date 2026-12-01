@@ -116,7 +116,7 @@ class OptionsFields:
                  help="Build each gap in the sequence up to this many residues long, closed "
                  "onto both ends with allowed backbone angles and clear of the rest. Longer "
                  "gaps are capped. Loops of more than 8 residues close cleanly but are rarely "
-                 "where the deposit has them. Tools ▸ Minimise… relaxes what is "
+                 "where the deposit has them. Tools ▸ Minimize… relaxes what is "
                  "built.")  # fmt: skip
         self.caps = more.row("Cap Ends", _check(d.caps),
                              help="Cap the ends the file cuts short of the sequence with ACE "

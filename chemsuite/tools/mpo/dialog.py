@@ -84,8 +84,8 @@ class MpoDialog(ToolDialog):
             self.grid.setColumnWidth(col, width)
         header.setSectionResizeMode(COLUMN, QHeaderView.ResizeMode.Stretch)
         tips = {
-            LOW: "Maximise: 0 here. Minimise: 1 here. Range: the lower limit.",
-            HIGH: "Maximise: 1 here. Minimise: 0 here. Range: the upper limit.",
+            LOW: "Maximize: 0 here. Minimize: 1 here. Range: the lower limit.",
+            HIGH: "Maximize: 1 here. Minimize: 0 here. Range: the upper limit.",
             TARGET: "Range: the best value (blank: the middle). Bell curve: the centre.",
             WIDTH: "Bell curve: the spread (one standard deviation).",
             WEIGHT: "How much this property counts (0 ignores it).",

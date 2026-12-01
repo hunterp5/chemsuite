@@ -31,7 +31,7 @@ from .tool import dialog_parent
 
 class MinimiseDialog(ToolDialog):
     def __init__(self, ctx: ToolContext) -> None:
-        super().__init__(dialog_parent(ctx), "Minimise Protein", guide="minimise")
+        super().__init__(dialog_parent(ctx), "Minimize Protein", guide="minimize")
         self.ctx = ctx
         inputs = self.section("Input")
         self.protein = QComboBox()
@@ -61,7 +61,7 @@ class MinimiseDialog(ToolDialog):
 
     def verb(self) -> str:
         name = self.protein.currentText()
-        return f"Minimise {name}" if name else "Minimise"
+        return f"Minimize {name}" if name else "Minimize"
 
     def run(self):
         protein = self.protein.currentData()

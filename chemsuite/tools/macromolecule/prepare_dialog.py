@@ -69,14 +69,14 @@ class PrepareDialog(ToolDialog):
 
         self.method = method = self.section("Method")
         self.fields = OptionsFields(method, self.section("More Options", collapsed=True))
-        self.minimise = method.row("Minimise", QCheckBox())
+        self.minimise = method.row("Minimize", QCheckBox())
         self.minimise.setChecked(_minimise_on)
         self.minimising = MinimiseFields(
-            self.section("Minimisation", collapsed=True), minimise.last_settings()
+            self.section("Minimization", collapsed=True), minimise.last_settings()
         )
         self._minimise_help = (
             "Relax the prepared structure in OpenMM, held near the deposited coordinates. The "
-            "protein is left as it was; the prepared and the minimised structures are added "
+            "protein is left as it was; the prepared and the minimized structures are added "
             "as new proteins (-prep and -min)."
         )
         for box in (self.fields.repair, self.fields.side_chains, self.fields.caps):
@@ -107,7 +107,7 @@ class PrepareDialog(ToolDialog):
             return why
         options = self.fields.options()
         if not (options.repair and options.side_chains and options.caps):
-            return "Minimising needs Repair, with Side Chains and Cap Ends on"
+            return "Minimizing needs Repair, with Side Chains and Cap Ends on"
         return ""
 
     def problem(self) -> str:
@@ -115,7 +115,7 @@ class PrepareDialog(ToolDialog):
             return "There are no proteins in this document"
         protein = self.protein.currentData()
         if isinstance(protein, str) and (why := minimise.minimised_already(self.ctx, protein)):
-            return why.replace(": minimise", ": prepare", 1)
+            return why.replace(": minimize", ": prepare", 1)
         return ""
 
     def minimise_settings(self) -> MinimiseSettings | None:
@@ -277,7 +277,7 @@ def _add_copies(
     if relaxed is not None:
         made = minimise.copy_id(ctx, protein, minimise.MINIMISED, {prep})
         ops.append(minimise.copy_op(made, prep, relaxed.structure, minimise.MINIMISED, meta))
-    label = f"Prepare and minimise {protein}" if made else f"Prepare {protein} as {prep}"
+    label = f"Prepare and minimize {protein}" if made else f"Prepare {protein} as {prep}"
     ctx.edit(label, ops)
     record = record_of(prep, prepared, options, earlier)
     workspace.set_prepared(record)

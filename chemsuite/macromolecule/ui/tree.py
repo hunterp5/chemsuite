@@ -59,7 +59,7 @@ _PART = Qt.ItemDataRole.UserRole + 2  # a part's kind: CHAIN, RESIDUE or GROUP
 CHAIN, RESIDUE, GROUP = "chain", "residue", "group"
 RENAME, DUPLICATE, DELETE = "rename", "duplicate", "delete"
 #: a part's tooltip: what its box does
-INCLUDED_TIP = "Ticked: included in Prepare, Minimise and Dock. Unticked: left out of them"
+INCLUDED_TIP = "Ticked: included in Prepare, Minimize and Dock. Unticked: left out of them"
 _GROUPS = ((ION, "Ions", "ion"), (WATER, "Waters", "water"), (ADDITIVE, "Additives", "additive"),
            (GLYCAN, "Glycans", "glycan"))  # fmt: skip
 

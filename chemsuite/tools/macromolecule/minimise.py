@@ -142,8 +142,8 @@ def minimised_already(ctx: ToolContext, protein: str) -> str:
         return ""
     asset = ctx.table.assets.get(protein)
     source = str(asset.meta.get(DERIVED_FROM, "")) if asset is not None else ""
-    instead = f": minimise {source} instead" if source in ctx.table.assets else ""
-    return f"{protein} is minimised already{instead}"
+    instead = f": minimize {source} instead" if source in ctx.table.assets else ""
+    return f"{protein} is minimized already{instead}"
 
 
 #: the report line naming the parts a calculation left out
@@ -237,15 +237,15 @@ def report_of(new: str, relaxed: Relaxed, ph: float) -> PrepareReport:
     zooms to it), and what it was run with."""
     s, result, settings = relaxed.structure, relaxed.done.result, relaxed.settings
     where = {s.residue_label(r): r for r in range(s.n_residues)}
-    rows = [Row("Minimised", f"Energy {result.energy_before:,.0f} → "
+    rows = [Row("Minimized", f"Energy {result.energy_before:,.0f} → "
                 f"{result.energy_after:,.0f} kJ/mol")]  # fmt: skip
-    rows += [Row("Minimised", text, True) for text in result.warnings(settings.rmsd_limit)]
+    rows += [Row("Minimized", text, True) for text in result.warnings(settings.rmsd_limit)]
     moved = f"Heavy atoms moved {result.rmsd:.2f} Å (RMSD)"
     if result.rmsd_pocket is not None:
         moved += f", pocket {result.rmsd_pocket:.2f} Å"
     if result.rmsd_ligand is not None:
         moved += f", ligand {result.rmsd_ligand:.2f} Å"
-    rows.append(Row("Minimised", moved))
+    rows.append(Row("Minimized", moved))
     rows.append(Row("Closest contact", f"Before: {_contact(result.contact_before)}; after: "
                     f"{_contact(result.contact_after)}"))  # fmt: skip
     if result.max_force_atom:
@@ -275,7 +275,7 @@ def report_of(new: str, relaxed: Relaxed, ph: float) -> PrepareReport:
 def failed_row(error: BaseException) -> Row:
     """The ⚠ line a preparation's report gets when its minimisation could not be run."""
     text = str(error).splitlines()[0] if str(error) else type(error).__name__
-    return Row("Minimised", f"Not minimised: {text}", True)
+    return Row("Minimized", f"Not minimized: {text}", True)
 
 
 # -- Tools ▸ Minimise… -------------------------------------------------------------------------
@@ -310,14 +310,14 @@ def minimise_protein(ctx: ToolContext, protein: str, settings: MinimiseSettings)
             return
         new = copy_id(ctx, protein, MINIMISED)
         meta = ctx.table.assets[protein].meta
-        ctx.edit(f"Minimise {protein}", [copy_op(new, protein, relaxed.structure, MINIMISED, meta)])
+        ctx.edit(f"Minimize {protein}", [copy_op(new, protein, relaxed.structure, MINIMISED, meta)])
         workspace.set_prepared(record_of(new, protein, record, relaxed))
         report = report_of(new, relaxed, record.ph)
         workspace.set_report(report)
         show_report(ctx, report)
         result = relaxed.done.result
         warned = f", {report.warnings} to check" if report.warnings else ""
-        ctx.show_message(f"Minimised {protein} as {new}: heavy atoms moved {result.rmsd:.2f} Å"
+        ctx.show_message(f"Minimized {protein} as {new}: heavy atoms moved {result.rmsd:.2f} Å"
                          f"{warned}")  # fmt: skip
 
     return ctx.run(f"Minimizing {protein}…", work, done)
