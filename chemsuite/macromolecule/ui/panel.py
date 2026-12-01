@@ -553,14 +553,14 @@ class MacromoleculePanel(ToolPanel):
     def show_conservation(self, on: bool) -> None:
         self.sequence_window.set_conservation(on)
 
-    def colour_by_conservation(self) -> int:
+    def color_by_conservation(self) -> int:
         """Color the residues of the alignment the Sequence window shows by conservation;
         returns how many were colored."""
         id = self.sequence_alignment()
         found = self.alignments.get(id) if self.alignments is not None and id else None
         if found is None:
             return 0
-        count = conservation.colour_by_conservation(self.session, found)
+        count = conservation.color_by_conservation(self.session, found)
         self.status.setText(
             f"Colored {count:,} residues by conservation ({found.title})"
             if count

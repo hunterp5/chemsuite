@@ -44,7 +44,7 @@ class ShownRow:
 
     @property
     def residues(self) -> np.ndarray:
-        """The residue at each column (-1 in a gap or where the residue is not modelled)."""
+        """The residue at each column (-1 in a gap or where the residue is not modeled)."""
         positions = self.row.positions
         safe = np.where(positions < 0, 0, positions)
         return np.where(positions < 0, -1, self.chain.residue_at[safe]).astype(np.int32)
@@ -72,7 +72,7 @@ def scores(rows: list[ShownRow], width: int) -> np.ndarray:
     return conservation.scores(gapped)
 
 
-def colour_by_conservation(session: WorkbenchSession, alignment: Alignment) -> int:
+def color_by_conservation(session: WorkbenchSession, alignment: Alignment) -> int:
     """Color each aligned residue of the shown proteins by its column's conservation grade
     (:data:`~chemsuite.macromolecule.look.colours.CONSERVATION_GRADES`); other atoms keep
     their colors, and so does the selection. Returns how many residues were colored."""

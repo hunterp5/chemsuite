@@ -53,7 +53,7 @@ def test_aligned_residues_take_their_columns_grade_and_the_rest_keep_theirs() ->
     before = one.colours.copy()
     session.select({"ONE": np.arange(one.structure.n_atoms) < 5})
     was = session.selection()
-    count = conservation.colour_by_conservation(session, alignment)
+    count = conservation.color_by_conservation(session, alignment)
     assert count == 45 + 46
     assert all((was[k] == v).all() for k, v in session.selection().items())  # kept
     rows = conservation.shown_rows(alignment, session)
@@ -70,5 +70,5 @@ def test_aligned_residues_take_their_columns_grade_and_the_rest_keep_theirs() ->
 def test_a_hidden_protein_leaves_too_few_rows() -> None:
     session, alignment = _session()
     session.display("TWO").visible = False
-    assert conservation.colour_by_conservation(session, alignment) == 0
+    assert conservation.color_by_conservation(session, alignment) == 0
     assert [r.row.protein for r in conservation.shown_rows(alignment, session)] == ["ONE"]

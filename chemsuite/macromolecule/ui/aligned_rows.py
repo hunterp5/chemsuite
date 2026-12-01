@@ -17,7 +17,7 @@
 
 Each row is the chain's sequence spread over the alignment's columns, ``-`` in a gap. Its
 ``residue_at`` gives the residue at each column (-1 in a gap or where the residue is not
-modelled), so selecting, hovering and scrolling to a residue work as they do on a chain's own
+modeled), so selecting, hovering and scrolling to a residue work as they do on a chain's own
 row. Which rows show, and the conservation over them, come from
 :mod:`chemsuite.macromolecule.workspace.conservation`, as the 3D view's conservation colors do.
 """

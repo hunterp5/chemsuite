@@ -2500,10 +2500,11 @@ keeps the alignment with the document.
   Open** and **Gap Extend** costs (each method's own defaults for the matrix).
 
 The multiple aligner is chemsuite's own, measured on the BAliBASE, BALIS and SABRE benchmarks
-against MAFFT L-INS-i, MUSCLE 5 and FAMSA: by sequence alone it is close to L-INS-i (level on
-the RV12 set, slightly behind on the most distant RV11 set) at a fraction of its time; with
-coordinates it is well ahead of every sequence-only tool on remote homologs. Above 60 chains
-it skips the slowest step (consistency), so large sets stay quick.
+against MAFFT L-INS-i, MUSCLE 5 and FAMSA. By sequence alone it is close to L-INS-i (level on
+the RV12 set, slightly behind on the most distant RV11 set), behind MUSCLE 5 and ahead of
+FAMSA; 50 chains of 400 residues take under 10 s. With coordinates it is ahead of all three
+sequence-only tools on BALIS and SABRE, most on chains under 30% identical. Above 60 chains it
+skips the slowest step (consistency), so large sets stay quick.
 
 ### Superpose Proteins
 
