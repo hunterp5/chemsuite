@@ -664,11 +664,26 @@ one MPO profile renders twice — as the table column `tools/mpo` already produc
 scaffold tree, activity cliffs and Free-Wilson all apply untouched; an RL run projected onto
 the training set's landscape answers whether it left the series.
 
-**Scope agreed 2026-11-30:** phase 0 (measure native Windows against WSL, time sampling and a
-short RL run, settle cancel-and-checkpoint, and find out which priors actually exist — the
-configs name three the Zenodo v2 record does not hold), then phase 1 (sampling) and phase 2
-(the scorer bridge) in detail. Staged learning and transfer learning are sketched, not
-committed. Nothing about speed is claimed until phase 0 produces numbers.
+**Scope agreed 2026-11-30:** phase 0, then phase 1 (sampling) and phase 2 (the scorer bridge) in
+detail. Staged learning and transfer learning are sketched, not committed.
+
+**Phase 0 done 2026-12-01 ([generate/phase0.md](generate/phase0.md)), REINVENT 4.9.34 in WSL
+with CUDA.** The decision is **WSL + CUDA and no native Windows install** — everything both
+phases need was verified there. Phase 1 offers **four** generators, each one sampled: Analogs
+(Mol2Mol), R-groups (LibInvent), Linker (LinkInvent), de novo. **Phase 2 is proven end to end**
+— a 25-step RL run scored entirely by chemsuite's own interpreter through `ExternalProcess`
+(score 0.59 → 0.74), the bridge costing **0.32 s a step**, about 2.7 minutes over a 500-step
+campaign. **No GPU is required**: warm, CUDA sampling is only ~2× faster than CPU on a job of
+seconds, so the Mac runs phase 1 too; the first run after an install costs ~138 s of CUDA
+warm-up and later runs ~5 s. A cancel keeps its molecules *and* its checkpoint, provided it
+signals the Linux pid rather than terminating `wsl.exe`.
+
+Five upstream defects were found and are worth reporting: `-d none` installs a REINVENT that
+cannot start (scipy undeclared); the prior registry the README documents is unreachable dead
+code, so configs must name absolute paths; the shipped example configs do not validate against
+their own schema; a scalar key in an `ExternalProcess` payload crashes a run deep in a `zip`;
+and every run logs `ERROR: … prior has invalid hash` for a file that matches its published md5
+— so a runner must never decide failure by finding `ERROR` in the log.
 
 ### 7a. Proteins: from viewer to medicinal-chemistry workspace (revised 2026-11-11)
 

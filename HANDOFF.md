@@ -5,6 +5,30 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **REINVENT4 phase 0 done** (2026-12-01, Windows; ROADMAP §7.0i,
+  [docs/generate/phase0.md](docs/generate/phase0.md)). Measurement only — **no app code written
+  yet**, so phase 1 starts from a clean tree. Decision: **WSL + CUDA, no native Windows
+  install**; all three of the plan's open questions are answered in that file, and its §7 lists
+  the ten things phase 1 must do that the plan as written did not know.
+
+  **On this PC, not in the repo** (so the Mac must redo it): conda env `reinvent4` (Python 3.11,
+  **7.0 GB**) at `~/miniconda3/envs/reinvent4` in WSL; the clone at `~/reinvent/REINVENT4`
+  (commit `0f075b3`, REINVENT 4.9.34); the 7 Zenodo priors (510 MB) at `~/reinvent/priors`, each
+  md5-verified, with our SHA-256s recorded in phase0.md §2a; runs under `~/reinvent/runs/`.
+  Install is `python install.py cu126 -d none` **plus an explicit `pip install scipy`** — `-d`
+  must never be omitted (its default pulls the forbidden `openeye` and `isim`) and `-d none`
+  alone leaves REINVENT unable to start.
+
+  Headline numbers: four generators sample (Analogs/Mol2Mol, R-groups/LibInvent,
+  Linker/LinkInvent, de novo); phase 2's bridge is **proven end to end** at **0.32 s a step**
+  with chemsuite's own `.venv` interpreter scoring an RL run from inside WSL; **no GPU needed**
+  for sampling (warm CUDA 4.8 s vs CPU 9.5 s per 1,000 molecules, but **138 s for the
+  first-ever run** — CUDA PTX warm-up); a cancel keeps molecules *and* checkpoint only if it
+  signals the Linux pid instead of terminating `wsl.exe`.
+
+  **Phase 1 has not been started**: no `chemsuite/generate/` package exists yet, so it begins
+  from phase0.md §7 and `GENERATE_PLAN.md` §4.
+
 - **Permeability** (2026-11-25, Windows, committed to `dev` as `647054e`; ROADMAP §7.0d, plan
   approved in-session). **Done and shipping:** two models at Chemistry ▸ Calculate ▸
   Permeability…, MDR1-MDCK ER (0.360 MAE, R² 0.512, SVR) and Caco-2 (0.354 MAE, R² 0.655,

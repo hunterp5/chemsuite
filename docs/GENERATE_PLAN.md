@@ -1,5 +1,14 @@
 # Plan: generative design with REINVENT4 (drafted 2026-11-30)
 
+> **Phase 0 is done (2026-12-01): [generate/phase0.md](generate/phase0.md).** REINVENT 4.9.34 is
+> installed in WSL with CUDA and measured. The decision is **WSL + CUDA, no native Windows
+> install**; all three open questions below (1, 2, 3) are answered there. Phase 1 offers **four**
+> generators — Analogs (Mol2Mol), R-groups (LibInvent), Linker (LinkInvent), de novo — all four
+> verified by sampling. Phase 2's bridge is proven end to end: a 25-step RL run scored by
+> chemsuite's own interpreter, 0.32 s a step for the bridge. §3 and §8 below are superseded by
+> that file; the rest of this plan stands, with the extra requirements phase 0 found listed in
+> its §7.
+
 Named for the feature, not the vendor, like `RETRO_PLAN.md` (AiZynthFinder) and
 `SIMULATE_PLAN.md` (OpenMM). Scope agreed in-session: **phases 1 and 2 in detail** (sampling,
 then the chemsuite scorer bridge), phases 3 and 4 sketched.
