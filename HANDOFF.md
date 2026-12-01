@@ -482,6 +482,13 @@ other machine can pick it up. Update it at the end of a session that leaves work
     numeric divergence in the shipped GBM, not a wrong model. Whoever picks up the SoM work
     should decide whether the golden scores get a platform tolerance or the export is made
     bit-stable; until then a red CI on macOS means nothing new.
+  - **Known intermittent CI failure (2026-12-01):**
+    `tests/app/shell/test_jobs.py::test_idle_worker_processes_end_and_come_back`. It has
+    failed on macOS and Windows (`088ebe7` made it say which condition held the wide worker),
+    and on Linux (run 46583992794, on `b3c490a`) at the earlier step:
+    `end_idle_workers(start + POOL_IDLE_S)` returned `[]`, so the runner still counted itself
+    busy just after `job.done`. It passed 5 of 5 times locally on Windows; a red CI on this
+    test alone means nothing new until someone looks at the job runner's bookkeeping.
   - CI's `lint` job had also been failing for several pushes: six files had no GPL header.
     `scripts/check_gpl_headers.py --fix` writes CRLF, so run `ruff format` or convert to LF
     before committing on Windows.
