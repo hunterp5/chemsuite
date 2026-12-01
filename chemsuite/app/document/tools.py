@@ -347,6 +347,24 @@ class ToolContext:
             return ["" for _ in np.asarray(oids, dtype=np.int64)]
         return list(table.column(column).displays(table.slots_of(oids)))
 
+    def row_numbers(self, oids: Sequence[int] | np.ndarray) -> np.ndarray:
+        """Each of *oids*' 0-based position among the shown rows, in *oids* order; -1 for a
+        row the filters hide. What a tool shows as "Row 12" when a row has no label."""
+        table = self.table
+        position = np.full(len(table), -1, dtype=np.int64)
+        view = table.view()
+        position[view] = np.arange(len(view))
+        return position[table.slots_of(oids)]
+
+    def row_labels(self, column: str | None, oids: Sequence[int] | np.ndarray) -> list[str]:
+        """*column*'s texts for *oids*, or "Row 12" (the number the table shows, "(hidden
+        row)" when filtered out) without a label column."""
+        if column and column in self.table:
+            return self.texts(column, oids)
+        return [
+            f"Row {r + 1:,}" if r >= 0 else "(hidden row)" for r in self.row_numbers(oids).tolist()
+        ]
+
     def distinct_values(self, column: str, oids: Sequence[int] | np.ndarray) -> list[str]:
         """*column*'s distinct cell texts over *oids*, first seen first, blanks left out.
 

@@ -125,8 +125,6 @@ COLUMN_INTERNALS_IN_TOOLS = {
     "chemsuite/tools/utilities/calculator.py": 7,  # formulas read whole columns by design
     "chemsuite/tools/reactions/enumerate.py": 3,
     "chemsuite/tools/reactions/common.py": 4,
-    "chemsuite/tools/similarity/common.py": 4,
-    "chemsuite/tools/statistics/panel.py": 4,
     "chemsuite/tools/medchem/dialog.py": 3,
     "chemsuite/tools/sar/matrix_panel.py": 3,
 }
@@ -154,7 +152,7 @@ def test_tools_use_the_table_through_the_context() -> None:
 #: Whole-package counts of patterns MolManager drowned in (it had ~2,000 getattr/hasattr
 #: fallbacks and 1,088 blind excepts). Each use should be rare and deliberate.
 BUDGETS = {
-    r"\b(?:getattr|hasattr)\(": 54,
+    r"\b(?:getattr|hasattr)\(": 53,
     r"except\s+(?:Exception|BaseException)\b": 16,
     r"#\s*type:\s*ignore": 29,
 }

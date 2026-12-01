@@ -295,3 +295,19 @@ def test_texts_gives_a_label_column_row_for_row(window) -> None:
     assert ctx.texts("Series", oids[::-1]) == ["base", "", "acid"], "in the order asked for"
     assert ctx.texts("No Such Column", oids) == ["", "", ""], "a missing column is blank"
     assert ctx.texts("", oids) == ["", "", ""]
+
+
+def test_row_labels_fall_back_to_the_shown_row_number(window) -> None:
+    from chemsuite.app.document.tools import ToolContext
+
+    table = window.workspace.table
+    table.add_column("Series", ["acid", "", "base"])
+    ctx = ToolContext(window)
+    oids = table.oids
+    assert ctx.row_labels("Series", oids[::-1]) == ["base", "", "acid"]
+    assert ctx.row_numbers(oids).tolist() == [0, 1, 2]
+    from chemsuite.core.table.filters import CategoryFilter
+
+    table.set_filter("test", CategoryFilter("Series", frozenset({"acid", "base"})))
+    assert ctx.row_numbers(oids).tolist() == [0, -1, 1]
+    assert ctx.row_labels(None, oids) == ["Row 1", "(hidden row)", "Row 2"]

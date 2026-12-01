@@ -430,10 +430,7 @@ def run_test(
             )
             fa = np.random.default_rng(0).choice(fa, SHAPIRO_MAX, replace=False)
         stat, p = stats.shapiro(fa)
-        lines += [
-            f"{a_name}: W = {stat:.4f}, p = {_p(p)} (n = {len(fa):,})",
-            "A small p (say below 0.05) suggests the values are not normally distributed.",
-        ]
+        lines.append(f"{a_name}: W = {stat:.4f}, p = {_p(p)} (n = {len(fa):,})")
     elif test == "one_sample_t":
         if len(fa) < 2:
             return TestResult(False, ["Needs at least 2 numbers."])

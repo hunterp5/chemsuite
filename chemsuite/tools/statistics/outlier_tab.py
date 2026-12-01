@@ -1,0 +1,174 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+"""The Outliers tab: the values of one column that a chosen rule flags."""
+
+from __future__ import annotations
+
+import numpy as np
+from PySide6.QtWidgets import (
+    QDoubleSpinBox,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from chemsuite.analysis.statistics import OUTLIER_METHODS, find_outliers
+from chemsuite.core.table.columns import TEXT
+
+from .common import (
+    Rows,
+    choice_combo,
+    column_combo,
+    form,
+    number_text,
+    read_only,
+    refill,
+    restore_data,
+    restore_number,
+    restore_text,
+)
+
+MAX_OUTLIERS_LISTED = 1000
+ROW_LABEL = "(row number)"
+
+METHOD_TIPS = {
+    "iqr": "Values more than k interquartile ranges below Q1 or above Q3 (Tukey 1977).",
+    "zscore": "Values more than the threshold standard deviations from the mean. The outliers "
+    "themselves widen the SD, so a large one can hide a smaller one.",
+    "modified_z": "Like the Z-score, but from the median and the median absolute deviation, "
+    "which outliers barely move (Iglewicz and Hoaglin 1993).",
+}
+
+
+class OutlierTab(QWidget):
+    def __init__(self, panel: Rows) -> None:
+        super().__init__()
+        self.panel = panel
+        self.flagged = np.empty(0, dtype=np.int64)
+        self.column = column_combo()
+        self.method = choice_combo(
+            {key: title for key, (title, _label, _default) in OUTLIER_METHODS.items()},
+            METHOD_TIPS,
+        )
+        self.threshold = QDoubleSpinBox()
+        self.threshold.setRange(0.1, 100.0)
+        self.threshold.setSingleStep(0.5)
+        self.label_column = column_combo()
+        self.label_column.setToolTip("The text column that names each row in the list.")
+        self.description = QLabel()
+        self.description.setWordWrap(True)
+        self.grid = QTableWidget(0, 2)
+        self.grid.setHorizontalHeaderLabels(["Row", "Value"])
+        read_only(self.grid)
+        self.grid.horizontalHeader().setStretchLastSection(True)
+        self.select_button = QPushButton("Select These Rows")
+        self.select_button.clicked.connect(self.select_rows)
+        layout_form = form()
+        layout_form.addRow("Column:", self.column)
+        layout_form.addRow("Method:", self.method)
+        self.threshold_label = QLabel()
+        layout_form.addRow(self.threshold_label, self.threshold)
+        layout_form.addRow("Label rows by:", self.label_column)
+        bottom = QHBoxLayout()
+        bottom.addStretch(1)
+        bottom.addWidget(self.select_button)
+        layout = QVBoxLayout(self)
+        layout.addLayout(layout_form)
+        layout.addWidget(self.description)
+        layout.addWidget(self.grid, 1)
+        layout.addLayout(bottom)
+        self.method.currentIndexChanged.connect(self._method_changed)
+        for signal in (
+            self.column.currentIndexChanged,
+            self.threshold.valueChanged,
+            self.label_column.currentIndexChanged,
+        ):
+            signal.connect(lambda *_: self.refresh())
+        self._method_changed()
+
+    def fill_columns(self) -> None:
+        refill(self.column, self.panel.number_columns())
+        table = self.panel.table
+        texts = [n for n in table.column_names if table.kind(n) == TEXT]
+        refill(self.label_column, texts, blank=ROW_LABEL)
+        if self.label_column.currentText() == ROW_LABEL:
+            preferred = next((n for n in ("ID", "Name", "Title") if n in texts), None)
+            if preferred:
+                self.label_column.setCurrentText(preferred)
+
+    def _show_threshold_label(self) -> None:
+        _title, label, _default = OUTLIER_METHODS[self.method.currentData()]
+        self.threshold_label.setText(f"{label[0].upper()}{label[1:]}:")
+
+    def _method_changed(self, *_args) -> None:
+        self._show_threshold_label()
+        self.threshold.blockSignals(True)
+        self.threshold.setValue(OUTLIER_METHODS[self.method.currentData()][2])
+        self.threshold.blockSignals(False)
+        self.refresh()
+
+    def state(self) -> dict:
+        return {
+            "column": self.column.currentText(),
+            "method": self.method.currentData(),
+            "threshold": self.threshold.value(),
+            "label": self.label_column.currentText(),
+        }
+
+    def set_state(self, state: dict) -> None:
+        widgets = (self.column, self.method, self.threshold, self.label_column)
+        for widget in widgets:
+            widget.blockSignals(True)
+        restore_text(self.column, state.get("column"))
+        restore_data(self.method, state.get("method"))
+        self._show_threshold_label()
+        restore_number(self.threshold, state.get("threshold"))
+        restore_text(self.label_column, state.get("label"))
+        for widget in widgets:
+            widget.blockSignals(False)
+
+    def refresh(self) -> None:
+        name = self.column.currentText()
+        self.grid.setRowCount(0)
+        self.flagged = np.empty(0, dtype=np.int64)
+        if not name:
+            self.description.setText("No number columns.")
+            self.select_button.setEnabled(False)
+            return
+        panel = self.panel
+        oids = panel.oids()
+        values = panel.values(name, oids)
+        result = find_outliers(values, self.method.currentData(), self.threshold.value())
+        hits = np.flatnonzero(result.mask)
+        hits = hits[np.argsort(-np.abs(values[hits] - np.nanmedian(values)))]  # most extreme first
+        self.flagged = oids[hits]
+        shown = hits[:MAX_OUTLIERS_LISTED]
+        label = self.label_column.currentText()
+        labels = panel.ctx.row_labels(None if label == ROW_LABEL else label, oids[shown])
+        self.grid.setRowCount(len(shown))
+        for i, (text, value) in enumerate(zip(labels, values[shown], strict=True)):
+            self.grid.setItem(i, 0, QTableWidgetItem(text))
+            self.grid.setItem(i, 1, QTableWidgetItem(number_text(float(value), 6)))
+        more = f" (listing {MAX_OUTLIERS_LISTED:,})" if len(hits) > MAX_OUTLIERS_LISTED else ""
+        self.description.setText(f"{result.description}\n{len(hits):,} outlier(s){more}")
+        self.select_button.setEnabled(len(hits) > 0)
+
+    def select_rows(self) -> None:
+        self.panel.ctx.selection.set(self.flagged.tolist(), "statistics")

@@ -57,14 +57,7 @@ def label_column(ctx: ToolContext) -> str | None:
 
 
 def labels(ctx: ToolContext, oids: np.ndarray) -> list[str]:
-    table = ctx.table
-    name = label_column(ctx)
-    if name is not None:
-        return table.column(name).displays(table.slots_of(oids))
-    position = np.full(len(table), -1, dtype=np.int64)
-    view = table.view()
-    position[view] = np.arange(len(view))
-    return [f"Row {p + 1}" if p >= 0 else "(hidden row)" for p in position[table.slots_of(oids)]]
+    return ctx.row_labels(label_column(ctx), oids)
 
 
 def fingerprint_task(

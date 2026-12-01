@@ -120,8 +120,43 @@ def test_statistics_panel_follows_edits_and_restores(data, qtbot) -> None:
     assert sum(1 for p in data.panels if getattr(p, "tool_id", "") == "statistics") == 2
 
 
+def test_statistics_panel_reopens_with_every_tab_as_left(data, qtbot) -> None:
+    panel = data.open_tool("statistics")
+    panel.scope.setCurrentIndex(panel.scope.findData("all"))
+    panel.correlation.method.setCurrentIndex(panel.correlation.method.findData("spearman"))
+    outliers = panel.outliers
+    outliers.column.setCurrentText("MW")
+    outliers.method.setCurrentIndex(outliers.method.findData("zscore"))
+    outliers.threshold.setValue(2.5)
+    outliers.label_column.setCurrentText("(row number)")
+    panel.fit.x.setCurrentText("cLogP")
+    panel.fit.y.setCurrentText("pIC50")
+    panel.fit.model.setCurrentIndex(panel.fit.model.findData("polynomial"))
+    panel.fit.degree.setValue(3)
+    panel.tests.test.setCurrentIndex(panel.tests.test.findData("one_sample_t"))
+    panel.tests.a.setCurrentText("MW")
+    panel.tests.mean.setValue(400.0)
+    panel.tabs.setCurrentWidget(panel.tests)
+    state = panel.state()
+
+    again = data.open_tool("statistics")
+    assert again is not panel
+    again.set_state(state)
+    assert again.state() == state
+    assert again.outliers.threshold_label.text() == "|Z| above:"
+    assert "400" in again.tests.report.toPlainText()
+
+
+def test_statistics_panel_opens_old_documents(data) -> None:
+    """Before 2026-11-30 a document kept only the correlation method, as a string."""
+    panel = data.open_tool("statistics")
+    panel.set_state({"scope": "all", "tab": 1, "correlation": "spearman"})
+    assert panel.correlation.method.currentData() == "spearman"
+    assert panel.tabs.currentIndex() == 1
+
+
 def test_big_correlations_wait_for_the_button(data, qtbot, monkeypatch) -> None:
-    from chemsuite.tools.statistics import panel as module
+    from chemsuite.tools.statistics import correlation_tab as module
 
     monkeypatch.setattr(module, "AUTO_CORRELATION_CELLS", 10)
     panel = data.open_tool("statistics")
