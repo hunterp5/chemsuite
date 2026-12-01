@@ -2100,8 +2100,11 @@ aligned.
   carbons are **purple** and ions amber, so a ligand reads at once against the pocket around
   it.
 - **Show, Hide, Color** act on the selection: wire, sticks, ball and stick, spacefill,
-  cartoon, surface; color by element, chain, secondary structure, B-factor, hydrophobicity or
-  a color you choose.
+  cartoon, surface; color by element, chain, secondary structure, B-factor, hydrophobicity,
+  residue kind or a color you choose. **Color ▸ By Conservation** (while the Sequence window
+  shows an alignment) colors every aligned residue of the shown proteins by its column's
+  conservation, in ConSurf's nine grades from teal (variable) through white to maroon
+  (conserved); the rest keep their colors, and the colors are saved with the document.
 - **Bond orders** show in sticks and ball and stick: a double bond is two thinner sticks side
   by side, a triple bond three, and aromatic rings are drawn with alternating single and double
   bonds (a Kekulé form; a pyrrole-type NH, O or S takes no double bond). Wire stays one line

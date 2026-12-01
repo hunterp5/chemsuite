@@ -59,6 +59,7 @@ from chemsuite.macromolecule.chem import ligands
 from chemsuite.macromolecule.look import scene as scenes
 from chemsuite.macromolecule.structure import io as protein_io
 from chemsuite.macromolecule.structure.edit import EditError
+from chemsuite.macromolecule.workspace import conservation
 from chemsuite.macromolecule.workspace.alignments import Alignments
 from chemsuite.macromolecule.workspace.session import ADD, SET, TOGGLE, WorkbenchSession
 from chemsuite.molview.camera import Camera
@@ -551,6 +552,21 @@ class MacromoleculePanel(ToolPanel):
 
     def show_conservation(self, on: bool) -> None:
         self.sequence_window.set_conservation(on)
+
+    def colour_by_conservation(self) -> int:
+        """Color the residues of the alignment the Sequence window shows by conservation;
+        returns how many were colored."""
+        id = self.sequence_alignment()
+        found = self.alignments.get(id) if self.alignments is not None and id else None
+        if found is None:
+            return 0
+        count = conservation.colour_by_conservation(self.session, found)
+        self.status.setText(
+            f"Colored {count:,} residues by conservation ({found.title})"
+            if count
+            else "Conservation needs two of the aligned chains shown"
+        )
+        return count
 
     def _context_menu(self, atom: int, where) -> None:
         menu = menus.context_menu(

@@ -18,10 +18,8 @@
 Each row is the chain's sequence spread over the alignment's columns, ``-`` in a gap. Its
 ``residue_at`` gives the residue at each column (-1 in a gap or where the residue is not
 modelled), so selecting, hovering and scrolling to a residue work as they do on a chain's own
-row. A row whose protein is gone or not shown, or whose chain has changed since it was aligned
-(:func:`~chemsuite.macromolecule.workspace.alignments.resolve`), is left out. The conservation
-of each column (:mod:`chemsuite.macromolecule.align.conservation`) is worked out over the rows
-shown.
+row. Which rows show, and the conservation over them, come from
+:mod:`chemsuite.macromolecule.workspace.conservation`, as the 3D view's conservation colors do.
 """
 
 from __future__ import annotations
@@ -30,10 +28,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from chemsuite.macromolecule.align import conservation
 from chemsuite.macromolecule.align.model import Alignment
 from chemsuite.macromolecule.structure.sequence import ChainSequence
-from chemsuite.macromolecule.workspace.alignments import resolve
+from chemsuite.macromolecule.workspace.conservation import scores, shown_rows
 from chemsuite.macromolecule.workspace.session import WorkbenchSession
 
 GAP = "-"
@@ -52,26 +49,17 @@ def aligned_rows(
     alignment: Alignment, session: WorkbenchSession
 ) -> tuple[list[AlignedRow], np.ndarray]:
     """The rows of *alignment* that can be shown, and each column's conservation over them."""
+    found = shown_rows(alignment, session)
     rows = []
-    for row in alignment.rows:
-        shown = session.display(row.protein)
-        if shown is None or not shown.visible:
-            continue
+    for item in found:
+        shown, chain, positions = item.shown, item.chain, item.row.positions
         structure = shown.structure
-        chain = resolve(row, structure)
-        if chain is None:
-            continue
-        positions = row.positions
-        gap = positions < 0
-        safe = np.where(gap, 0, positions)
-        residue_at = np.where(gap, -1, chain.residue_at[safe]).astype(np.int32)
-        names = np.where(gap, GAP, chain.names[safe])
-        letters_of = chain.letters
-        letters = [GAP if p < 0 else letters_of[p] for p in positions.tolist()]
+        residue_at = item.residues
+        names = np.where(positions < 0, GAP, chain.names[np.maximum(positions, 0)])
+        text = chain.letters
+        letters = [GAP if p < 0 else text[p] for p in positions.tolist()]
         numbers = np.where(residue_at >= 0, structure.res_seq[np.maximum(residue_at, 0)], 0)
         spread = ChainSequence(chain.chain, names, residue_at)
         label = f"{shown.name} {structure.chain_label(chain.chain)}"
         rows.append(AlignedRow(shown.id, label, spread, letters, numbers))
-    scores = conservation.scores(["".join(r.letters) for r in rows]) if len(rows) >= 2 else \
-        np.zeros(alignment.width)  # fmt: skip
-    return rows, scores
+    return rows, scores(found, alignment.width)

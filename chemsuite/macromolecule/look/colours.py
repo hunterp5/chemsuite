@@ -94,6 +94,33 @@ KYTE_DOOLITTLE = {
 }  # fmt: skip
 
 
+#: conservation in nine grades, variable (teal) through white to conserved (maroon): ConSurf's
+#: scale (Ashkenazy et al., Nucleic Acids Res. 2016, 44, W344)
+CONSERVATION_GRADES = np.array(
+    [
+        rgb(c)
+        for c in (
+            0x10C8D1,
+            0x8CFFFF,
+            0xD7FFFF,
+            0xEAFFFF,
+            0xFFFFFF,
+            0xFCEDF4,
+            0xFAC9DE,
+            0xF07DAB,
+            0xA02560,
+        )
+    ],  # fmt: skip
+    np.float32,
+)
+
+
+def conservation_grade(scores: np.ndarray) -> np.ndarray:
+    """Each conservation score (0 to 1) as a grade, 0 (variable) to 8 (conserved)."""
+    grades = len(CONSERVATION_GRADES)
+    return np.clip((np.asarray(scores, float) * grades).astype(int), 0, grades - 1)
+
+
 def _rgba(rgb_rows: np.ndarray) -> np.ndarray:
     out = np.ones((len(rgb_rows), 4), np.float32)
     out[:, :3] = rgb_rows

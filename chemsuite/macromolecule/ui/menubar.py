@@ -224,7 +224,8 @@ def _display(menu: QMenu, panel: MacromoleculePanel) -> None:
     session = panel.session
     menus.fill_show(menu.addMenu("Show"), session)
     menus.fill_hide(menu.addMenu("Hide"), session)
-    menus.fill_colour(menu.addMenu("Color"), session, panel)
+    conservation = panel.colour_by_conservation if panel.sequence_alignment() else None
+    menus.fill_colour(menu.addMenu("Color"), session, panel, conservation)
     menus.fill_label(menu.addMenu("Label"), session)
     menu.addSeparator()
     menus.fill_hydrogens(menu.addMenu("Hydrogens"), session)

@@ -24,6 +24,7 @@ editing of the selection (:func:`fill_edit`).
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -78,11 +79,23 @@ def fill_hide(menu: QMenu, session: WorkbenchSession) -> None:
     _need_selection(menu, session)
 
 
-def fill_colour(menu: QMenu, session: WorkbenchSession, parent: QWidget) -> None:
+def fill_colour(
+    menu: QMenu,
+    session: WorkbenchSession,
+    parent: QWidget,
+    conservation: Callable[[], None] | None = None,
+) -> None:
+    """The Color menu; *conservation* (when given) colors by the alignment the Sequence window
+    shows."""
     menu.clear()
     selected = session.selected_count() > 0
     for key, title in colours.SCHEMES.items():
         menu.addAction(f"By {title}", lambda k=key: session.colour_by(k, everything=not selected))
+    by = menu.addAction("By Conservation", conservation or (lambda: None))
+    by.setEnabled(conservation is not None)
+    by.setToolTip("Color the aligned residues by how conserved their column is, in nine "
+                  "grades from teal (variable) to maroon (conserved), for the alignment the "
+                  "Sequence window shows")  # fmt: skip
     menu.addSeparator()
     pick = menu.addAction("Color…", lambda: _pick_colour(session, parent))
     pick.setEnabled(selected)
