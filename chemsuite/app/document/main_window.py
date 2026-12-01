@@ -702,6 +702,10 @@ class MainWindow(QMainWindow):
         data.addMenu(search)
         filters = self.filter_dock.toggleViewAction()  # shows or hides the pane, unticked
         data.addAction(A("view.filters", "&Filters", filters.trigger, "Ctrl+Shift+F"))
+        self._building = "Design"
+        # made here rather than on demand so it sits after Data, and so its mnemonic is the
+        # "g": Alt+D already belongs to &Data
+        design = _menu(bar, "Desi&gn")  # Generate…, and the rest of the generative tools
         menus: dict[tuple[str, ...], Any] = {
             ("File",): file_menu,
             ("File", "Export"): export_menu,
@@ -721,6 +725,7 @@ class MainWindow(QMainWindow):
             ("Data", "MedChem"): medchem,
             ("Data", "SAR"): sar,
             ("Data", "QSAR"): qsar,
+            ("Design",): design,
         }
         #: tools in these menus go before this action instead of at the end
         self._tool_slots = {("Data", "Search"): search_tools, ("Data",): plots_end}

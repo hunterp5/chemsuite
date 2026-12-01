@@ -49,6 +49,7 @@ QT_FREE = (
     "macromolecule",
     "metabolism",
     "simulate",
+    "generate",
     "superpose",
     "similarity",
 )
@@ -179,6 +180,16 @@ def test_the_simulation_side_never_loads_the_engines_or_the_table() -> None:
                  "chemsuite.macromolecule.ui")  # fmt: skip
     offenders = _offenders(paths, forbidden)
     assert paths and not offenders, "chemsuite.simulate imports:\n" + "\n".join(offenders)
+
+
+def test_the_generative_side_never_loads_reinvent_or_torch() -> None:
+    """chemsuite.generate writes REINVENT's config and drives its command line in REINVENT's own
+    interpreter: it never imports REINVENT or torch (neither is in the app's interpreter), and it
+    never touches the table — the tool builds that from the columns it is handed."""
+    paths = sorted((PACKAGE / "generate").rglob("*.py"))
+    forbidden = ("reinvent", "torch", "chemsuite.core.table", "chemsuite.macromolecule.ui")
+    offenders = _offenders(paths, forbidden)
+    assert paths and not offenders, "chemsuite.generate imports:\n" + "\n".join(offenders)
 
 
 def test_only_the_bridge_imports_the_workbench_ui() -> None:

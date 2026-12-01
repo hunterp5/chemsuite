@@ -1,0 +1,34 @@
+# REINVENT4 environment for chemsuite's generative design, Linux x86-64 (a cluster, or WSL on a
+# Windows PC; NVIDIA GPU optional — phase 0 measured a thousand molecules in about 5 s on a GPU
+# and 10 s on the CPU, so a GPU is faster but not needed).
+#
+#   conda env create --solver libmamba -f envs/reinvent-linux-64.yml
+#   conda activate chemsuite-reinvent
+#   git clone https://github.com/MolecularAI/REINVENT4.git && cd REINVENT4
+#   python install.py cu126 -d none
+#
+# Then set the env's bin/python as Settings > External > REINVENT Python (on Linux), or its Linux
+# path as REINVENT Python (WSL) (on Windows), and press Test. Download the prior models with the
+# Download button on the REINVENT priors row (about 294 MB from Zenodo).
+#
+# - REINVENT is not on PyPI: it is a git clone plus install.py, which only computes a pip command
+#   line. The processor type is positional and must come first — `install.py -d none cu126` fails,
+#   because -d takes nargs="+" and swallows it.
+# - `-d none` is deliberate. The default is `all`, which pulls the openeye (proprietary) and isim
+#   (license unverified) extras, both of which chemsuite must not use. It also pulls chemprop2;
+#   torch stays out of chemsuite's own interpreter either way, but there is no reason to install
+#   a second model framework here.
+# - scipy is listed below because upstream omits it: reinvent/runmodes/utils/plot.py imports
+#   scipy.stats, but scipy is not in REINVENT's [project.dependencies], so with `-d none` even
+#   `reinvent --version` dies with ModuleNotFoundError. See docs/generate/phase0.md section 1.
+# - install.py pins torch==2.13.0 and needs Python >= 3.11. The finished environment is about
+#   7 GB, nearly all of it torch and the CUDA toolkit.
+# - cuda-version must not exceed what the NVIDIA driver supports (nvidia-smi).
+name: chemsuite-reinvent
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.11
+  - pip
+  - scipy

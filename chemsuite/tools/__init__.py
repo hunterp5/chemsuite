@@ -37,6 +37,7 @@ TOOL_MODULES: tuple[str, ...] = (
     "chemsuite.tools.reactions.tool",
     "chemsuite.tools.fragments.tool",
     "chemsuite.tools.retro.tool",
+    "chemsuite.tools.generate.tool",
     "chemsuite.tools.plot.tool",
     "chemsuite.tools.medchem.tool",
     "chemsuite.tools.binning.tool",

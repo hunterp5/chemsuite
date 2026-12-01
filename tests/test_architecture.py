@@ -191,7 +191,15 @@ def test_files_stay_within_their_line_budgets() -> None:
 #: The only modules that start a program with ``subprocess.Popen`` themselves: the registry
 #: every other external program goes through, and the desktop notifier, whose short-lived
 #: helper hands the message to the system and must outlive nothing.
-POPEN_MODULES = {"chemsuite/core/jobs/children.py", "chemsuite/app/shell/notify.py"}
+#: ``generate/worker.py``'s match is inside its ``SCRIPT``, which runs in REINVENT's own
+#: interpreter, where chemsuite is not importable and ``children.start`` cannot be reached. That
+#: worker kills REINVENT on SIGTERM, SIGINT and stdin EOF; a SIGKILL of the worker itself is the
+#: one case it cannot cover, and the cancel path stops the worker rather than killing it.
+POPEN_MODULES = {
+    "chemsuite/core/jobs/children.py",
+    "chemsuite/app/shell/notify.py",
+    "chemsuite/generate/worker.py",
+}
 
 
 def test_external_programs_start_through_the_registry() -> None:

@@ -41,11 +41,12 @@ def chem(window):
 
 def test_menu_bar_order(window) -> None:
     titles = [a.text().replace("&", "") for a in window.menuBar().actions()]
-    assert titles[:7] == ["File", "Edit", "Tools", "Chemistry", "Data", "Macromolecule", "Settings"]
+    assert titles[:8] == ["File", "Edit", "Tools", "Chemistry", "Data", "Design",
+                          "Macromolecule", "Settings"]  # fmt: skip
     if window.menuBar().isNativeMenuBar():  # macOS: Layout and Log in a Window menu
-        assert titles[7:] == ["Window"]
+        assert titles[8:] == ["Window"]
     else:  # at the right end of the menu bar
-        assert titles[7:] == []
+        assert titles[8:] == []
         assert window.layout_button.text() == "Layout"
         assert window.log_button.text() == "Log"
     data = window.menuBar().actions()[4].menu()

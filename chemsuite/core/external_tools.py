@@ -18,8 +18,8 @@
 
 A path set in Settings (or forced by the IT policy) wins; otherwise the program is looked up on
 ``PATH`` under its usual name. Only programs a feature runs are listed: AiZynthFinder
-(retrosynthesis), OpenMM (minimisation and simulation) and, on Windows, WSL for an OpenMM
-inside it.
+(retrosynthesis), OpenMM (minimisation and simulation), REINVENT (generative design) and, on
+Windows, WSL for an OpenMM or a REINVENT inside it.
 """
 
 from __future__ import annotations
@@ -72,6 +72,29 @@ TOOLS: tuple[ExternalTool, ...] = (
         kind="file",
         version_args=(),
         windows_only=True,
+    ),
+    ExternalTool(
+        "generate_python",
+        "REINVENT Python",
+        "Python interpreter of the REINVENT environment, for generative design.",
+        kind="file",
+        version_args=(),
+    ),
+    ExternalTool(
+        "generate_wsl_python",
+        "REINVENT Python (WSL)",
+        "Python of a REINVENT environment inside WSL, as a Linux path; used when no native "
+        "REINVENT Python is set.",
+        kind="file",
+        version_args=(),
+        windows_only=True,
+    ),
+    ExternalTool(
+        "generate_priors",
+        "REINVENT priors",
+        "Folder holding REINVENT's prior model files; chemsuite can download them.",
+        kind="folder",
+        version_args=(),
     ),
     ExternalTool(
         "wsl",

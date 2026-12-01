@@ -110,6 +110,9 @@ def run_app(
     from chemsuite.simulate.runner import close_workers as close_simulation_workers
 
     close_simulation_workers()  # and the OpenMM ones (imported only now: not at start-up)
+    from chemsuite.generate.runner import close_workers as close_generate_workers
+
+    close_generate_workers()  # and REINVENT's, which would otherwise keep holding a GPU
     clean = runner.shutdown()
     logbook.audit("exit", code=code, forced=not clean)
     if clean:

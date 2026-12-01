@@ -22,13 +22,14 @@ read Ctrl as ⌘.
 8. [Background jobs](#8-background-jobs)
 9. [Plots](#9-plots)
 10. [Chemistry: descriptors, pKa, standardizing, conformers and retrosynthesis](#10-chemistry-descriptors-pka-standardizing-conformers-and-retrosynthesis)
-11. [Table and analysis tools](#11-table-and-analysis-tools)
-12. [Similarity](#12-similarity)
-13. [SAR and QSAR](#13-sar-and-qsar)
-14. [Chemical space](#14-chemical-space)
-15. [Settings](#15-settings)
-16. [The log and reporting problems](#16-the-log-and-reporting-problems)
-17. [Keyboard shortcuts](#17-keyboard-shortcuts)
+11. [Generative design](#11-generative-design)
+12. [Table and analysis tools](#12-table-and-analysis-tools)
+13. [Similarity](#13-similarity)
+14. [SAR and QSAR](#14-sar-and-qsar)
+15. [Chemical space](#15-chemical-space)
+16. [Settings](#16-settings)
+17. [The log and reporting problems](#17-the-log-and-reporting-problems)
+18. [Keyboard shortcuts](#18-keyboard-shortcuts)
 
 ---
 
@@ -47,6 +48,7 @@ Each document has its own window. From top to bottom:
   | Data | Table ▸ and Lists ▸; Scoring ▸, Cluster and Bin Values; Plot ▸, Dimensionality Reduction ▸, MedChem ▸, Constellation Plot, TMAP and Chemical Space Network; SAR ▸; Search ▸ and Filters; Browser |
   | Data ▸ Table | Operations ▸ (Add Compound, Add Rows, Add Column, Split Column, Join Columns), Statistics |
   | Data ▸ Search | Search Rows, Find and Replace, Advanced Search, Structure and Reaction Search, Clear Highlighting, Show All Rows |
+  | Design | Generate |
   | Data ▸ Dimensionality Reduction | PCA, UMAP, t-SNE, PaCMAP; Self-Organizing Map, Generative Topographic Map |
   | Data ▸ Plot | Scatter, Line, Bar Chart, Histogram, Box Plot, Density, Radar, 3D Scatter, 3D Landscape |
   | Data ▸ MedChem | BOILED-Egg, Golden Triangle, Lipophilic Efficiency (LipE) |
@@ -2703,7 +2705,80 @@ reopened file still has its routes.
 
 ---
 
-## 11. Table and analysis tools
+## 11. Generative design
+
+### Generate molecules
+
+Design ▸ Generate asks [REINVENT 4](https://github.com/MolecularAI/REINVENT4) (AstraZeneca,
+Apache-2.0) for new molecules and opens them as a table, so every descriptor, model, plot and
+chemical-space view in chemsuite applies to them straight away.
+
+Everything runs on your own machine, in REINVENT's own Python environment. chemsuite writes a
+configuration file, starts REINVENT on it and reads the molecules back; nothing about your
+structures is sent anywhere. REINVENT needs PyTorch, which chemsuite itself never loads, so it
+always lives in a separate environment.
+
+**Setting it up.**
+
+1. Create the environment from `envs/reinvent-linux-64.yml` and install REINVENT into it. The
+   file's header has the full recipe: a conda environment, a `git clone`, then
+   `python install.py cu126 -d none`. A GPU is optional — a thousand molecules take about five
+   seconds on one and ten on a CPU.
+2. In **Settings ▸ External**, set **REINVENT Python** to that environment's `python` and press
+   **Test**: it reports the REINVENT version it found. On Windows, an environment inside WSL
+   works too — set **REINVENT Python (WSL)** to its Linux path instead (such as
+   `/home/you/miniconda3/envs/reinvent4/bin/python`). It is used when no **REINVENT Python** is
+   set.
+3. Press **Download…** on the **REINVENT priors** row and choose a folder. chemsuite fetches
+   REINVENT's published prior models (about 294 MB, from Zenodo) in the background — follow it
+   in the Log window's Jobs tab — checks each file against its published checksum, and sets the
+   folder when it is done. Files already there are not fetched again, and a cancelled or
+   interrupted download resumes where it stopped. If you already have the priors, choose the
+   folder with **Browse…** instead.
+
+Downloading is the only time this feature uses the network. When IT turns network use off
+(policy `network_allowed: false`), Download… is greyed out and the priors have to be put in
+place by hand.
+
+Until the interpreter and the prior for the chosen generator are both there, Generate says what
+is missing and will not run.
+
+- **Generator** chooses what kind of molecules you get, and what the input means:
+
+  | Generator | Input | What it does |
+  |---|---|---|
+  | Analogs | A structure | Explores around each molecule, keeping the same scale and shape. |
+  | R-groups | A scaffold with two `[*]` attachment points | Grows substituents at the marked positions. |
+  | Linker | Two warheads separated by a pipe (`*c1ccccc1\|*C(=O)NC`) | Invents a linker joining them. |
+  | De novo | Nothing at all | Samples molecules from the whole model. |
+
+  A scaffold without two attachment points, or warheads without the pipe, is refused before the
+  run starts rather than after it fails.
+- **Input.** A structure column and the rows, as every tool takes them; the Input section
+  disappears for De novo, which needs none. Blank cells are skipped. Generation starts on the
+  selected rows when you have a selection.
+- **Molecules** is how many are asked of each input structure, so the button names the total.
+  Fewer usually arrive: REINVENT drops duplicates and molecules it cannot parse.
+- **More Options** holds the **Sampling** strategy, the **Temperature**, which device to **Run
+  on**, whether to keep only unique molecules, and whether to drop molecules identical to their
+  input. Multinomial sampling gives varied molecules; beam search returns the most likely ones
+  in order, which is reproducible but narrower, and always returns the input molecule itself as
+  its own top hit — which is why dropping those is on by default. Beam search ignores the
+  temperature, and only Analogs offers a strategy at all.
+- **Output** either opens the molecules in a new window or adds them to the table you started
+  from.
+- **Columns.** Every run gives a **Structure** column and REINVENT's **NLL** (its negative
+  log-likelihood: lower means the model finds the molecule more likely). Analogs add the
+  **Input Structure** each molecule came from and its **Tanimoto** similarity to it; R-groups
+  add the **Scaffold** and the **R-groups** fitted to it; Linker adds the **Warheads** and the
+  **Linker** it invented. Anything else a model reports gets its own column too.
+- **Cancelling** keeps the molecules already generated.
+- Each run leaves its configuration and log in a folder of its own under chemsuite's cache, so a
+  run that went wrong can be inspected afterwards.
+
+---
+
+## 12. Table and analysis tools
 
 ### Statistics
 
@@ -2898,7 +2973,7 @@ document as needing a save, and they reopen as you left them.
 - Pasting keeps the text's formatting but leaves out pictures.
 - Closing a note's pane (its ✕) deletes the note; when it has text, you are asked first.
 
-## 12. Similarity
+## 13. Similarity
 
 Diverse Subset and Cluster compare compounds either by **fingerprints** or by **number
 columns** (scaled Euclidean distance); Similarity Search uses fingerprints and the other
@@ -3022,7 +3097,7 @@ Data ▸ Cluster… groups compounds using one of three methods:
 
 ---
 
-## 13. SAR and QSAR
+## 14. SAR and QSAR
 
 ### Fragments
 
@@ -3351,7 +3426,7 @@ the same way the first one was. **Replace the old model** is on by default; turn
 both and compare their scores before dropping one.
 
 
-## 14. Chemical space
+## 15. Chemical space
 
 ### Dimensionality Reduction
 
@@ -3498,7 +3573,7 @@ a map exists) draws the map as a colored image, with each compound a point at it
 
 ---
 
-## 15. Settings
+## 16. Settings
 
 The **Settings** menu (after Macromolecule) opens each group of settings in a dialog of its own:
 **Theme…** (Ctrl+,), **Hotkeys…**, **External…** and **General…**, then **Status Bar**.
@@ -3510,7 +3585,7 @@ to be the Help menu: **User Guide**, **Log Folder** and **About**.
 |---|---|
 | Theme | Theme: System (follows your computer's light or dark mode), Light and Dark (fixed, whatever the computer uses), Groovy (a random colorful palette) or a custom theme. Switching repaints every open window and panel in the new colors. Also the application and table fonts, text alignment and structure row height. |
 | Hotkeys | Change any command's shortcut. |
-| External | Paths to the optional programs chemsuite runs: AiZynthFinder (its Python and config), [OpenMM](#setting-up-openmm) (its Python, or on Windows a Python inside WSL) and, on Windows, the WSL that runs it, each with a **Test** button. Tools that need a missing program are grayed out, and their tooltip says why. |
+| External | Paths to the optional programs chemsuite runs: AiZynthFinder (its Python and config), [OpenMM](#setting-up-openmm) (its Python, or on Windows a Python inside WSL), [REINVENT](#generate-molecules) (its Python, or one inside WSL, and its priors folder) and, on Windows, the WSL that runs them, each with a **Test** button. Tools that need a missing program are grayed out, and their tooltip says why. |
 | General | Whether to show the status bar, processor cores to use (0 = automatic: one per physical core but one, and fewer when the computer is short of memory, so the window and other programs stay responsive; a change applies the next time the workers start), 3D graphics (Automatic, Software on Windows and Linux, or Off; takes effect after a restart), recent files to keep, and whether a long job that finishes in the background posts a desktop notification. Background workers run at below-normal priority with one thread each. They close a minute after the last job ends, giving their memory back (the next job starts them again), and when chemsuite closes, even after a crash. |
 
 Your IT department can fix some settings for everyone. Those are shown grayed out with a
@@ -3518,7 +3593,7 @@ padlock.
 
 ---
 
-## 16. The log and reporting problems
+## 17. The log and reporting problems
 
 - The **Messages** tab of the Log window (**Log**, at the right end of the menu bar; Window ▸
   Log on macOS) shows the session's log. Filter it by level and text. A job's messages
@@ -3533,7 +3608,7 @@ padlock.
 
 ---
 
-## 17. Keyboard shortcuts
+## 18. Keyboard shortcuts
 
 You can change any of these in Settings ▸ Hotkeys.
 

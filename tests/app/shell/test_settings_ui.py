@@ -210,9 +210,15 @@ def test_the_openmm_test_button_asks_the_worker(window, monkeypatch) -> None:
 
 
 def test_external_tools_are_only_the_ones_chemsuite_runs(window) -> None:
-    wanted = {"aizynthfinder_python", "aizynthfinder_config", "openmm_python"}
+    wanted = {
+        "aizynthfinder_python",
+        "aizynthfinder_config",
+        "openmm_python",
+        "generate_python",
+        "generate_priors",
+    }
     if sys.platform == "win32":
-        wanted |= {"openmm_wsl_python", "wsl"}
+        wanted |= {"openmm_wsl_python", "generate_wsl_python", "wsl"}
     assert set(window.open_settings().tools.edits) == wanted
 
 
@@ -297,3 +303,42 @@ def test_a_new_theme_repaints_what_the_last_one_painted(window, qtbot) -> None:
         image = viewport.grab().toImage()
         corner = image.pixelColor(image.width() - 4, image.height() - 4)  # below the rows
         assert corner.name() == palette.color(QPalette.ColorRole.Base).name(), name
+
+
+def test_the_reinvent_test_button_asks_the_worker(window, monkeypatch) -> None:
+    """REINVENT's interpreter is tested by asking REINVENT its own version, not by
+    ``--version``; chemsuite's own interpreter is refused before anything starts, because
+    torch never belongs in the app's environment."""
+    from chemsuite.generate import runner
+    from chemsuite.generate.config import Interpreter
+
+    tools = window.open_settings().tools
+    assert tools.test("generate_python") == (False, "Not set.")
+    tools.edits["generate_python"].setText(sys.executable)
+    ok, message = tools.test("generate_python")
+    assert not ok and "own interpreter" in message
+    asked = []
+    version = "REINVENT 4.9.34"
+    monkeypatch.setattr(runner, "probe", lambda where: (asked.append(where) or True, version))
+    tools.edits["generate_python"].setText("C:/envs/reinvent/python.exe")
+    assert tools.test("generate_python") == (True, version)
+    assert asked == [Interpreter("C:/envs/reinvent/python.exe")]
+    assert tools.results["generate_python"].text() == "✓ " + version
+
+
+def test_the_priors_download_button_runs_a_job(window, qtbot, monkeypatch, tmp_path) -> None:
+    """Download fetches the priors as a job, one at a time, and sets the folder when it ends."""
+    from chemsuite.generate import download as module
+
+    tools = window.open_settings().tools
+    fetched = []
+    monkeypatch.setattr(module, "download_priors", lambda folder, **k: fetched.append(folder) or [])
+    job = tools.start_priors_download(tmp_path)
+    assert job is not None
+    assert not tools.priors_button.isEnabled()  # one download at a time
+    qtbot.waitUntil(lambda: not job.running, timeout=10_000)
+    assert fetched == [tmp_path]
+    assert tools.edits["generate_priors"].text() == str(tmp_path)
+    assert tools.results["generate_priors"].text().startswith("✓")
+    assert tools.priors_button.isEnabled()
+    assert settings_hub().settings.tool_paths["generate_priors"] == str(tmp_path)

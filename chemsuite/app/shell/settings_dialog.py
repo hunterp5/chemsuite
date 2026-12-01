@@ -66,6 +66,8 @@ from chemsuite.core.settings import (
     custom_theme_id,
     custom_theme_name,
 )
+from chemsuite.generate.config import PRIORS_TOOL as GENERATE_PRIORS_TOOL
+from chemsuite.generate.config import TOOLS as GENERATE_TOOLS
 from chemsuite.retro.config import CONFIG_TOOL as RETRO_CONFIG_TOOL
 from chemsuite.retro.config import PYTHON_TOOL as RETRO_PYTHON_TOOL
 from chemsuite.simulate.config import TOOLS as SIMULATE_TOOLS
@@ -426,6 +428,8 @@ RETRO_TOOLS = frozenset({RETRO_PYTHON_TOOL, RETRO_CONFIG_TOOL})
 NETWORK_OFF_TIP = "Downloads are turned off by your IT department (machine policy)."
 #: the AiZynthFinder data download in progress, so a reopened Settings cannot start a second
 _retro_download = None
+#: the same, for REINVENT's priors
+_priors_download = None
 
 
 class ToolsPage(QWidget):
@@ -452,6 +456,8 @@ class ToolsPage(QWidget):
             row.addWidget(browse)
             if tool.id == RETRO_CONFIG_TOOL:
                 row.addWidget(self._download_button())
+            elif tool.id == GENERATE_PRIORS_TOOL:
+                row.addWidget(self._priors_button())
             row.addWidget(test)
             box = QVBoxLayout()
             box.addLayout(row)
@@ -487,6 +493,8 @@ class ToolsPage(QWidget):
             ok, message = self._test_retro(tool_id)
         elif tool_id in SIMULATE_TOOLS:
             ok, message = self._test_openmm(tool_id)
+        elif tool_id in GENERATE_TOOLS:
+            ok, message = self._test_generate(tool_id)
         else:
             ok, message = et.test_tool(tool_id, path) if path else (False, "Not found.")
         self.results[tool_id].setText(("✓ " if ok else "✗ ") + message)
@@ -533,6 +541,116 @@ class ToolsPage(QWidget):
             return probe(found)
         finally:
             guard[1]()
+
+    def _test_generate(self, tool_id: str) -> tuple[bool, str]:
+        """Test the REINVENT environment itself: a worker reports REINVENT's own version.
+
+        ``et.test_tool`` cannot do it for the WSL entry, whose Linux path does not exist on
+        Windows, and a native ``--version`` would only prove the interpreter runs.
+        """
+        from chemsuite.generate.config import WSL_EXE_TOOL, WSL_TOOL, Interpreter, wsl_launcher
+        from chemsuite.generate.runner import probe
+
+        python = self.edits[tool_id].text().strip()
+        if not python:
+            return False, "Not set."
+        launcher = self.edits.get(WSL_EXE_TOOL)
+        found = Interpreter(python, wsl=tool_id == WSL_TOOL, launcher=wsl_launcher(
+            self.dialog.user, launcher.text() if launcher is not None else ""))  # fmt: skip
+        guard = QGuiApplication.setOverrideCursor, QGuiApplication.restoreOverrideCursor
+        guard[0](Qt.CursorShape.WaitCursor)  # importing torch takes a few seconds
+        try:
+            return probe(found)
+        finally:
+            guard[1]()
+
+    # -- REINVENT's prior models -----------------------------------------------------------------
+    def _priors_button(self) -> QPushButton:
+        from chemsuite.generate.download import approx_megabytes
+
+        self.priors_button = QPushButton("Download…")
+        self.priors_button.setToolTip(
+            f"Download REINVENT's prior models (about {approx_megabytes()} MB) from Zenodo "
+            "into a folder, and use that folder."
+        )
+        self.priors_button.clicked.connect(self.download_priors)
+        if self.dialog.hub.store.policy.get("network_allowed", True) is False:
+            self.priors_button.setEnabled(False)
+            self.priors_button.setToolTip(NETWORK_OFF_TIP)
+        elif self.dialog.hub.locked(f"tool_paths.{GENERATE_PRIORS_TOOL}"):
+            self.priors_button.setEnabled(False)
+            self.priors_button.setToolTip(LOCKED_TIP)
+        elif _priors_download is not None:
+            self.priors_button.setEnabled(False)
+        return self.priors_button
+
+    def download_priors(self) -> None:
+        from chemsuite.generate.download import approx_megabytes
+        from chemsuite.generate.priors import missing
+
+        current = self.edits[GENERATE_PRIORS_TOOL].text().strip()
+        start = str(Path(current).expanduser()) if current else os.path.expanduser("~")
+        folder = QFileDialog.getExistingDirectory(self, "Download REINVENT Priors To", start)
+        if not folder:
+            return
+        if missing(Path(folder)):
+            answer = QMessageBox.question(
+                self,
+                "Download REINVENT Priors",
+                f"Download about {approx_megabytes()} MB of REINVENT prior models to {folder}?",
+            )
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+        self.start_priors_download(Path(folder))
+
+    def start_priors_download(self, folder: Path):
+        """Fetch the priors in the background; the folder is set once they are all there."""
+        global _priors_download
+        from chemsuite.generate.download import download_priors
+
+        from .jobs import CANCELLED, FAILED, QUEUE
+
+        jobs = self.dialog.jobs
+        result = self.results[GENERATE_PRIORS_TOOL]
+        if jobs is None:
+            result.setText("✗ Open Settings from a document window to download.")
+            result.show()
+            return None
+
+        def work(job):
+            return download_priors(folder, cancel=job.cancel_token, progress=job.report)
+
+        def done(fetched) -> None:
+            def store(settings) -> None:
+                settings.tool_paths[GENERATE_PRIORS_TOOL] = str(folder)
+
+            settings_hub().update(store)
+            job.set_summary(f"Fetched {len(fetched)} prior models")
+            if shiboken6.isValid(self) and self.dialog.isVisible():
+                self.edits[GENERATE_PRIORS_TOOL].setText(str(folder))
+                result.setText(f"✓ Downloaded; priors folder {folder}")
+                result.show()
+            jobs.message(f"REINVENT priors downloaded to {folder}", 8000)
+
+        def ended() -> None:
+            global _priors_download
+            _priors_download = None
+            if not shiboken6.isValid(self):
+                return
+            self.priors_button.setEnabled(True)
+            if job.state == FAILED:
+                last = (job.error_text or "").strip().splitlines()[-1:] or ["Download failed."]
+                result.setText("✗ " + (last[0].partition(": ")[2] or last[0]))
+            elif job.state == CANCELLED:
+                result.setText("✗ Cancelled; Download again resumes where it stopped.")
+
+        job = jobs.run("Downloading REINVENT priors…", work, done, lane=QUEUE)
+        _priors_download = job
+        job.done.connect(ended)
+        self.priors_button.setEnabled(False)
+        result.setText("Downloading…")
+        result.show()
+        return job
 
     # -- AiZynthFinder's public data -------------------------------------------------------------
     def _download_button(self) -> QPushButton:

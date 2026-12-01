@@ -8,6 +8,14 @@
 > chemsuite's own interpreter, 0.32 s a step for the bridge. §3 and §8 below are superseded by
 > that file; the rest of this plan stands, with the extra requirements phase 0 found listed in
 > its §7.
+>
+> **Phase 1 is done (2026-12-01): Design ▸ Generate…**, built as §4 describes with three
+> deviations worth recording. The kit has no `OutputChoice`, so the output is a `Segmented`.
+> There is no separate scaffold or warheads text field: all four generators take their input
+> from the table's rows, which is what REINVENT itself does (it reads a file of scaffolds or
+> warhead pairs), and what every other tool in the app does. And `chemsuite/generate/worker.py`
+> is in `test_architecture.py`'s `POPEN_MODULES`, agreed with the user: its `Popen` is inside the
+> script that runs in REINVENT's interpreter, where `core.jobs.children` cannot be imported.
 
 Named for the feature, not the vendor, like `RETRO_PLAN.md` (AiZynthFinder) and
 `SIMULATE_PLAN.md` (OpenMM). Scope agreed in-session: **phases 1 and 2 in detail** (sampling,

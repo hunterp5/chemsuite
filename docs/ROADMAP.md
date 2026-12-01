@@ -686,6 +686,17 @@ their own schema; a scalar key in an `ExternalProcess` payload crashes a run dee
 and every run logs `ERROR: … prior has invalid hash` for a file that matches its published md5
 — so a runner must never decide failure by finding `ERROR` in the log.
 
+**Phase 1 done 2026-12-01: Design ▸ Generate…** The **Design** menu exists, with Generate… in
+it. The Qt-free `chemsuite/generate` writes REINVENT's TOML and seed file, drives its command
+line through a thin worker in REINVENT's own interpreter (`python -I -c`, through `wsl.exe -e`
+when configured that way) and reads the molecules back from the run's CSV; `chemsuite/tools/generate`
+is the only part that knows both the table and REINVENT. The four generators are offered, native
+and WSL interpreters are both supported with native preferred, and the priors download from
+Zenodo with every file checked against its published md5 and a pinned SHA-256 before it is kept.
+A cancel asks the worker to stop, which SIGTERMs REINVENT, and keeps the molecules already
+written. Phase 2 (the scorer bridge) is next and is unblocked: nothing in phase 1's shape stands
+in its way.
+
 ### 7a. Proteins: from viewer to medicinal-chemistry workspace (revised 2026-11-11)
 
 Proteins are stored in the document; ligands are table rows linked to their protein by a

@@ -31,6 +31,7 @@ from pathlib import Path
 
 from chemsuite.core.jobs.lines import is_app_python
 from chemsuite.core.settings import Settings
+from chemsuite.core.wsl import linux_path
 
 PYTHON_TOOL = "openmm_python"
 WSL_TOOL = "openmm_wsl_python"
@@ -69,18 +70,6 @@ def wsl_python(settings: Settings, text: str = "") -> str:
     if sys.platform != "win32":
         return ""
     return linux_path((text or "").strip() or settings.tool_paths.get(WSL_TOOL, "").strip())
-
-
-def linux_path(path: str) -> str:
-    """*path* as WSL sees it: Browse… gives a WSL file as ``\\\\wsl.localhost\\Ubuntu\\home\\…``
-    (or ``\\\\wsl$\\…``), which ``wsl.exe -e`` cannot run, so the share and distribution are
-    dropped (``/home/…``). Anything else is returned as it is."""
-    unc = path.replace("\\", "/")
-    for share in ("//wsl.localhost/", "//wsl$/"):
-        if unc.lower().startswith(share):
-            rest = unc[len(share) :].split("/", 1)
-            return "/" + rest[1] if len(rest) == 2 else path
-    return path
 
 
 def interpreter(

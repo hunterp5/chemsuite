@@ -26,8 +26,28 @@ other machine can pick it up. Update it at the end of a session that leaves work
   first-ever run** — CUDA PTX warm-up); a cancel keeps molecules *and* checkpoint only if it
   signals the Linux pid instead of terminating `wsl.exe`.
 
-  **Phase 1 has not been started**: no `chemsuite/generate/` package exists yet, so it begins
-  from phase0.md §7 and `GENERATE_PLAN.md` §4.
+- **REINVENT4 phase 1 done** (2026-12-01, Windows; ROADMAP §7.0i). **Design ▸ Generate…**
+  ships: the Qt-free `chemsuite/generate` (config, priors, download, worker, runner, result) and
+  the bridge `chemsuite/tools/generate` (tool, dialog, table), a new **Design** menu, the three
+  `generate_*` entries in `core/external_tools.py` with a **Test** button and a priors
+  **Download…** in Settings ▸ External, and `envs/reinvent-linux-64.yml`. User guide §11 is new.
+
+  **Two things to know before changing it.** `chemsuite/generate/worker.py` is listed in
+  `tests/test_architecture.py`'s `POPEN_MODULES`, agreed with the user on 2026-12-01: its
+  `Popen` is inside the `SCRIPT` that runs in REINVENT's interpreter, which cannot import
+  `core.jobs.children`; the worker reaps REINVENT on SIGTERM, SIGINT and stdin EOF, and a
+  SIGKILL of the worker is the one orphan case left. And an event line **must carry the
+  request's `id`** — `core/jobs/lines.py:225` drops a line whose id does not match *before* it
+  looks at the event, so an id-less event is silently discarded and never resets the silence
+  timer; the worker also beats every 10 s so a quiet run is not called hung.
+
+  `tests/generate/fake.py` builds a **real throwaway venv** with a stub `reinvent` package in
+  it, rather than retro's `/bin/sh` shim, so the worker suite (including both cancel paths)
+  runs on Windows as well as Linux. It runs chemsuite's own `worker.SCRIPT`, never a copy.
+
+  **Not yet done:** the manual pass against the real REINVENT install on this PC (Settings ▸
+  External → `/home/hp/miniconda3/envs/reinvent4/bin/python` and `~/reinvent/priors`, then each
+  of the four generators, and a cancelled de novo run). Phase 2 (the scorer bridge) is next.
 
 - **Permeability** (2026-11-25, Windows, committed to `dev` as `647054e`; ROADMAP §7.0d, plan
   approved in-session). **Done and shipping:** two models at Chemistry ▸ Calculate ▸
