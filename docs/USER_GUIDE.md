@@ -2655,13 +2655,41 @@ Data ▸ Table ▸ Statistics… opens a panel with five tabs. It works on the s
 selected rows, and recalculates as the data, filters or selection change. Every tab's choices
 are saved with the document. Hover over a method or test for what it does.
 
+**Group by** splits the rows by a text or number column's values, such as a series or an
+assay run. Summary, Outliers and Tests then work per group; Correlation and Curve Fit use
+every row together. Groups are listed in natural order (Series 2 before Series 10), rows
+with a blank group cell are left out, and a column with more than 40 values cannot be used.
+
 | Tab | What it gives |
 |---|---|
-| Summary | N, missing, mean, SD, min, 5%, Q1, median, Q3, 95%, max, skew, kurtosis for every number column. |
+| Summary | N, missing, mean, SD, min, 5%, Q1, median, Q3, 95%, max, skew, kurtosis for every number column, or for every column and group. |
 | Correlation | Pearson r or Spearman ρ matrix. On big tables it runs as a background job when you ask. |
-| Outliers | IQR (Tukey fences), Z-score or modified Z (median and MAD), with a threshold; label rows by a column. |
+| Outliers | IQR (Tukey fences), Z-score or modified Z (median and MAD), with a threshold; label rows by a column. Grouped, each value is judged against its own group's quartiles, mean or median. |
 | Curve Fit | Polynomial (choose the degree), exponential, logarithmic or power fit of Y on X. |
-| Tests | Welch t-test, paired t-test, Mann-Whitney U, one-sample t-test, Shapiro-Wilk normality. |
+| Tests | Welch t-test, paired t-test, Mann-Whitney U, one-sample t-test, Shapiro-Wilk normality. Grouped, also the group tests below. |
+
+Each test reports how big the difference is, not only its p-value:
+
+- **t-tests:** the difference (or the mean) with its 95% confidence interval, and Hedges' g,
+  Cohen's d_z (paired) or Cohen's d (one sample).
+- **Mann-Whitney U:** Cliff's δ.
+- **Sizes in words:** each is labeled negligible, small, medium or large, by Cohen's (1988)
+  conventions (Romano et al. 2006 for Cliff's δ).
+
+The group tests compare one column across the groups:
+
+| Test | Compares | Each pair by |
+|---|---|---|
+| Welch's ANOVA (the default) | Means, without assuming equal variances | Games-Howell |
+| One-way ANOVA | Means, assuming equal variances (also gives ω²) | Tukey HSD |
+| Kruskal-Wallis | Ranks: no assumption about the distributions (gives ε²) | Dunn, Holm-adjusted |
+| Welch t-test, Mann-Whitney U (two groups) | The two groups you choose under **Group** and **vs** | — |
+
+- **Who takes part.** Groups with fewer than 2 values are left out and named in the report.
+- **The pairs table.** The ANOVAs and Kruskal-Wallis list every pair of groups below the
+  report: the mean difference (median difference for Kruskal-Wallis), its 95% confidence
+  interval (ANOVAs only) and the adjusted p-value.
+- **Copy Table** copies the pairs table.
 
 ### MPO Score
 

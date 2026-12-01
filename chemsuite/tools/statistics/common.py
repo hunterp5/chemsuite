@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass, field
 from typing import Protocol
 
 import numpy as np
@@ -36,6 +37,25 @@ from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.flow_layout import compact
 from chemsuite.core.table import Table
 
+#: Group by refuses a column with more distinct values than this.
+MAX_GROUPS = 40
+
+
+@dataclass(frozen=True)
+class Groups:
+    """The rows split by a column's values: *codes* index *labels*, −1 for a blank cell."""
+
+    column: str
+    codes: np.ndarray = field(default_factory=lambda: np.empty(0, dtype=np.int64))
+    labels: list[str] = field(default_factory=list)
+    too_many: bool = False
+
+    @property
+    def problem(self) -> str:
+        if self.too_many:
+            return f"{self.column} has more than {MAX_GROUPS} groups."
+        return "" if self.labels else f"{self.column} has no values in these rows."
+
 
 class Rows(Protocol):
     """What a tab needs from the panel: the context, the rows chosen and their numbers."""
@@ -44,6 +64,10 @@ class Rows(Protocol):
     table: Table
 
     def oids(self) -> np.ndarray: ...
+
+    def groups(self, oids: np.ndarray) -> Groups | None:
+        """*oids* split by the Group by column, or None when nothing is chosen."""
+        ...
 
     def values(self, name: str, oids: np.ndarray | None = None) -> np.ndarray: ...
 

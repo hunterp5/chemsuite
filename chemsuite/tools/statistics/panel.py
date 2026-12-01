@@ -25,12 +25,15 @@ from typing import Protocol
 
 import numpy as np
 from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QComboBox, QHBoxLayout, QLabel, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QLabel, QTabWidget, QVBoxLayout, QWidget
 
 from chemsuite.app.document.tools import ToolContext, ToolPanel
+from chemsuite.app.widgets.flow_layout import FlowRow, compact, field
 from chemsuite.core.table import Changed
-from chemsuite.plotting.data import number_columns, numbers, shown_oids
+from chemsuite.core.table.columns import NUMBER, TEXT, natural_key
+from chemsuite.plotting.data import BLANK_LABEL, categories, number_columns, numbers, shown_oids
 
+from .common import MAX_GROUPS, Groups, refill, restore_text
 from .correlation_tab import CorrelationTab
 from .fit_tab import FitTab
 from .hypothesis_tab import HypothesisTab
@@ -39,6 +42,9 @@ from .summary_tab import SummaryTab
 
 SCOPES = {"shown": "Shown rows", "all": "All rows", "selected": "Selected rows"}
 DELAY_MS = 300
+NO_GROUPS = "(none)"
+GROUP_TIP = "Split the rows by this column's values: Summary, Outliers and Tests work per group."
+UNGROUPED_TIP = "Correlation and Curve Fit use every row together."
 
 
 class SavedTab(Protocol):
@@ -57,6 +63,10 @@ class StatisticsPanel(ToolPanel):
         self.scope = QComboBox()
         for key, title in SCOPES.items():
             self.scope.addItem(title, key)
+        self.group = QComboBox()
+        self.group.addItem(NO_GROUPS)
+        self.group.setToolTip(GROUP_TIP)
+        compact(self.group, chars=10)
         self.rows_label = QLabel()
         self.tabs = QTabWidget()
         self.summary = SummaryTab(self)
@@ -72,13 +82,13 @@ class StatisticsPanel(ToolPanel):
             (self.tests, "Tests"),
         ):
             self.tabs.addTab(tab, title)
-        top = QHBoxLayout()
-        top.addWidget(QLabel("Rows:"))
-        top.addWidget(self.scope)
-        top.addWidget(self.rows_label, 1)
+        self.bar = top = FlowRow()  # wraps when the panel is docked narrow
+        top.addWidget(field("Rows:", self.scope))
+        top.addWidget(field("Group by:", self.group))
+        top.addWidget(self.rows_label)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
-        layout.addLayout(top)
+        layout.addWidget(top)
         layout.addWidget(self.tabs, 1)
 
         self._stale: set[QWidget] = set()
@@ -87,10 +97,12 @@ class StatisticsPanel(ToolPanel):
         self._timer.setInterval(DELAY_MS)
         self._timer.timeout.connect(self.refresh)
         self.scope.currentIndexChanged.connect(lambda _i: self.invalidate())
-        self.tabs.currentChanged.connect(lambda _i: self.refresh())
+        self.group.currentIndexChanged.connect(lambda _i: self._group_changed())
+        self.tabs.currentChanged.connect(lambda _i: self._tab_changed())
         self._unsubscribe_table = self.table.subscribe(self._on_table_event)
         self._unsubscribe_selection = ctx.selection.subscribe(self._on_selection)
         self.columns_changed()
+        self._tab_changed()
         self.invalidate(now=True)
 
     # -- rows and values ----------------------------------------------------------------------
@@ -108,6 +120,27 @@ class StatisticsPanel(ToolPanel):
     def number_columns(self) -> list[str]:
         return number_columns(self.table)
 
+    def group_column(self) -> str | None:
+        name = self.group.currentText()
+        return name if self.group.currentIndex() > 0 and name in self.table else None
+
+    def groups(self, oids: np.ndarray) -> Groups | None:
+        name = self.group_column()
+        if name is None:
+            return None
+        found = categories(self.table, name, oids, limit=MAX_GROUPS)
+        labels, codes = list(found.labels), found.codes.copy()
+        if labels and labels[-1] == BLANK_LABEL:  # blank cells: left out
+            codes[codes == len(labels) - 1] = -1
+            labels.pop()
+        if len(labels) > MAX_GROUPS:  # categories lumped the rest into "Other"
+            return Groups(name, too_many=True)
+        order = sorted(range(len(labels)), key=lambda i: natural_key(labels[i]))
+        remap = np.empty(len(labels), dtype=np.int64)
+        remap[order] = np.arange(len(order))
+        codes = np.where(codes >= 0, remap[np.maximum(codes, 0)], -1) if len(labels) else codes
+        return Groups(name, codes, [labels[i] for i in order])
+
     def title(self) -> str:
         return "Statistics"
 
@@ -123,8 +156,22 @@ class StatisticsPanel(ToolPanel):
             self.invalidate()
 
     def columns_changed(self) -> None:
+        table = self.table
+        names = [n for n in table.column_names if table.kind(n) in (TEXT, NUMBER)]
+        refill(self.group, names, blank=NO_GROUPS)
         for tab in (self.outliers, self.fit, self.tests):
             tab.fill_columns()
+        self.tests.fill_tests(grouped=self.group_column() is not None)
+
+    def _group_changed(self) -> None:
+        self.tests.fill_tests(grouped=self.group_column() is not None)
+        self.invalidate()
+
+    def _tab_changed(self) -> None:
+        grouped = self.tabs.currentWidget() not in (self.correlation, self.fit)
+        self.group.setEnabled(grouped)
+        self.group.setToolTip(GROUP_TIP if grouped else UNGROUPED_TIP)
+        self.refresh()
 
     def invalidate(self, *, now: bool = False) -> None:
         """Mark every tab out of date; the visible one recomputes shortly."""
@@ -158,7 +205,11 @@ class StatisticsPanel(ToolPanel):
         }
 
     def state(self) -> dict:
-        state: dict = {"scope": self.scope.currentData(), "tab": self.tabs.currentIndex()}
+        state: dict = {
+            "scope": self.scope.currentData(),
+            "group": self.group_column() or "",
+            "tab": self.tabs.currentIndex(),
+        }
         for key, tab in self._parts().items():
             state[key] = tab.state()
         return state
@@ -167,6 +218,11 @@ class StatisticsPanel(ToolPanel):
         self.scope.blockSignals(True)
         self.scope.setCurrentIndex(max(0, self.scope.findData(state.get("scope"))))
         self.scope.blockSignals(False)
+        self.group.blockSignals(True)
+        self.group.setCurrentIndex(0)
+        restore_text(self.group, state.get("group"))
+        self.group.blockSignals(False)
+        self.tests.fill_tests(grouped=self.group_column() is not None)
         for key, tab in self._parts().items():
             saved = state.get(key)
             if isinstance(saved, str):  # before 2026-11-30: the correlation method alone

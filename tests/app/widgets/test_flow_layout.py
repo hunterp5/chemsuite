@@ -63,6 +63,7 @@ def test_plot_panels_can_be_docked_narrow(window) -> None:
 
 def test_statistics_panel_can_be_docked_narrow(window) -> None:
     panel = window.open_tool("statistics")
+    assert panel.bar.minimumSizeHint().width() <= MAX_PANEL_MIN_WIDTH, "the Rows and Group by bar"
     for i in range(panel.tabs.count()):
         width = panel.tabs.widget(i).minimumSizeHint().width()
         assert width <= MAX_PANEL_MIN_WIDTH, panel.tabs.tabText(i)

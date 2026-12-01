@@ -109,5 +109,14 @@ def test_hypothesis_tests_match_scipy() -> None:
     assert run_test("shapiro", a).p_value > 0.01
     assert not run_test("welch_t", a).ok
     assert not run_test("shapiro", np.array([1.0, np.nan])).ok
+    # Every comparison gives its effect size, and the t-tests a 95% confidence interval.
+    from chemsuite.analysis.effect_sizes import hedges_g
+
+    assert welch.effect == pytest.approx(hedges_g(a, b))
+    low, high = stats.ttest_ind(a, b, equal_var=False).confidence_interval(0.95)
+    assert f"95% CI {low:.4g} to {high:.4g}" in welch.report()
+    assert "Cohen's d_z" in paired.report() and "95% CI" in paired.report()
+    assert "Cohen's d =" in one.report() and "95% CI" in one.report()
+    assert "Cliff's δ" in run_test("mann_whitney", a, b).report()
     big = run_test("shapiro", RNG.normal(size=6000))
     assert big.ok and "5,000" in big.report()

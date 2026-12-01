@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from chemsuite.analysis.group_tests import find_outliers_by_group
 from chemsuite.analysis.statistics import OUTLIER_METHODS, find_outliers
 from chemsuite.core.table.columns import TEXT
 
@@ -154,21 +155,49 @@ class OutlierTab(QWidget):
             return
         panel = self.panel
         oids = panel.oids()
+        groups = panel.groups(oids)
+        if groups is not None and groups.problem:
+            self.description.setText(groups.problem)
+            self.select_button.setEnabled(False)
+            return
         values = panel.values(name, oids)
-        result = find_outliers(values, self.method.currentData(), self.threshold.value())
+        method, threshold = self.method.currentData(), self.threshold.value()
+        if groups is None:
+            result = find_outliers(values, method, threshold)
+            centers = np.full(len(values), np.nanmedian(values) if len(values) else np.nan)
+        else:
+            result = find_outliers_by_group(values, groups.codes, groups.labels, method, threshold)
+            centers = _group_medians(values, groups.codes, len(groups.labels))
         hits = np.flatnonzero(result.mask)
-        hits = hits[np.argsort(-np.abs(values[hits] - np.nanmedian(values)))]  # most extreme first
+        hits = hits[np.argsort(-np.abs(values[hits] - centers[hits]))]  # most extreme first
         self.flagged = oids[hits]
         shown = hits[:MAX_OUTLIERS_LISTED]
         label = self.label_column.currentText()
         labels = panel.ctx.row_labels(None if label == ROW_LABEL else label, oids[shown])
+        heads = ["Row", "Value"] + (["Group"] if groups is not None else [])
+        self.grid.setColumnCount(len(heads))
+        self.grid.setHorizontalHeaderLabels(heads)
         self.grid.setRowCount(len(shown))
         for i, (text, value) in enumerate(zip(labels, values[shown], strict=True)):
             self.grid.setItem(i, 0, QTableWidgetItem(text))
             self.grid.setItem(i, 1, QTableWidgetItem(number_text(float(value), 6)))
+            if groups is not None:
+                code = int(groups.codes[shown[i]])
+                self.grid.setItem(i, 2, QTableWidgetItem(groups.labels[code]))
         more = f" (listing {MAX_OUTLIERS_LISTED:,})" if len(hits) > MAX_OUTLIERS_LISTED else ""
         self.description.setText(f"{result.description}\n{len(hits):,} outlier(s){more}")
         self.select_button.setEnabled(len(hits) > 0)
 
     def select_rows(self) -> None:
         self.panel.ctx.selection.set(self.flagged.tolist(), "statistics")
+
+
+def _group_medians(values: np.ndarray, codes: np.ndarray, groups: int) -> np.ndarray:
+    """Each value's own group median (NaN for a row in no group)."""
+    centers = np.full(len(values), np.nan)
+    for g in range(groups):
+        member = codes == g
+        finite = values[member & np.isfinite(values)]
+        if len(finite):
+            centers[member] = np.median(finite)
+    return centers

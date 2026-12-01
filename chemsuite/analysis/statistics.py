@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from chemsuite.analysis.effect_sizes import cliffs_delta, cohens_d, hedges_g, magnitude
 from chemsuite.core.jobs import CancelToken, check
 
 # -- summaries ---------------------------------------------------------------------------------
@@ -385,18 +386,47 @@ SHAPIRO_MAX = 5000
 
 
 @dataclass(frozen=True)
+class Pair:
+    """One pairwise comparison of a post-hoc test."""
+
+    a: str
+    b: str
+    difference: float  # a − b, in the measure TestResult.pair_measure names
+    low: float  # 95% confidence interval of the difference (NaN when the test gives none)
+    high: float
+    p: float  # adjusted for the number of comparisons
+
+
+@dataclass(frozen=True)
 class TestResult:
+    __test__ = False  # not a pytest class
+
     ok: bool
     lines: list[str] = field(default_factory=list)
     statistic: float = math.nan
     p_value: float = math.nan
+    effect: float = math.nan
+    pairs: tuple[Pair, ...] = ()
+    pair_measure: str = "Mean difference"
 
     def report(self) -> str:
         return "\n".join(self.lines)
 
 
-def _p(p: float) -> str:
-    return "< 0.0001" if p < 1e-4 else f"{p:.4f}"
+def p_text(p: float) -> str:
+    """The p-value as a report shows it: p = 0.0123, or p < 0.0001."""
+    return "p < 0.0001" if p < 1e-4 else f"p = {p:.4f}"
+
+
+def effect_text(name: str, value: float, kind: str) -> str:
+    """An effect size with its size in words: Hedges' g = 0.52 (medium)."""
+    if not math.isfinite(value):
+        return f"{name}: not defined"
+    return f"{name} = {value:.3g} ({magnitude(kind, value)})"
+
+
+def ci_text(low: float, high: float) -> str:
+    return f"95% CI {low:.4g} to {high:.4g}"
 
 
 def run_test(
@@ -421,6 +451,7 @@ def run_test(
         b = np.asarray(b, dtype=np.float64)
         fb = b[np.isfinite(b)]
     lines: list[str] = []
+    effect = math.nan
     if test == "shapiro":
         if len(fa) < 3:
             return TestResult(False, ["Needs at least 3 numbers."])
@@ -430,36 +461,69 @@ def run_test(
             )
             fa = np.random.default_rng(0).choice(fa, SHAPIRO_MAX, replace=False)
         stat, p = stats.shapiro(fa)
-        lines.append(f"{a_name}: W = {stat:.4f}, p = {_p(p)} (n = {len(fa):,})")
+        lines.append(f"{a_name}: W = {stat:.4f}, {p_text(p)} (n = {len(fa):,})")
     elif test == "one_sample_t":
         if len(fa) < 2:
             return TestResult(False, ["Needs at least 2 numbers."])
-        stat, p = stats.ttest_1samp(fa, mean)
+        result = stats.ttest_1samp(fa, mean)
+        stat, p = result.statistic, result.pvalue
+        ci = result.confidence_interval(0.95)
+        effect = cohens_d(fa, mean)
         lines += [
-            f"{a_name}: mean {fa.mean():.4g} vs {mean:g}",
-            f"t = {stat:.4f}, p = {_p(p)} (n = {len(fa):,})",
+            f"{a_name}: mean {fa.mean():.4g} ({ci_text(ci.low, ci.high)}) vs {mean:g}",
+            f"t = {stat:.4f}, {p_text(p)} (n = {len(fa):,})",
+            effect_text("Cohen's d", effect, "d"),
         ]
     elif test == "paired_t":
         both = np.isfinite(a) & np.isfinite(b)
         if both.sum() < 2:
             return TestResult(False, ["Needs at least 2 rows with both values."])
-        stat, p = stats.ttest_rel(a[both], b[both])
+        result = stats.ttest_rel(a[both], b[both])
+        stat, p = result.statistic, result.pvalue
+        ci = result.confidence_interval(0.95)
         diff = float(np.mean(a[both] - b[both]))
+        effect = cohens_d(a[both] - b[both])
         lines += [
-            f"{a_name} − {b_name}: mean difference {diff:.4g}",
-            f"t = {stat:.4f}, p = {_p(p)} (pairs = {int(both.sum()):,})",
+            f"{a_name} − {b_name}: mean difference {diff:.4g} ({ci_text(ci.low, ci.high)})",
+            f"t = {stat:.4f}, {p_text(p)} (pairs = {int(both.sum()):,})",
+            effect_text("Cohen's d_z", effect, "d"),
         ]
     else:
         minimum = 2 if test == "welch_t" else 1
         if len(fa) < minimum or len(fb) < minimum:
             return TestResult(False, [f"Each column needs at least {minimum} number(s)."])
-        if test == "welch_t":
-            stat, p = stats.ttest_ind(fa, fb, equal_var=False)
-            lines.append(f"Means: {a_name} {fa.mean():.4g}, {b_name} {fb.mean():.4g}")
-            lines.append(f"t = {stat:.4f}, p = {_p(p)}")
-        else:
-            stat, p = stats.mannwhitneyu(fa, fb, alternative="two-sided")
-            lines.append(f"Medians: {a_name} {np.median(fa):.4g}, {b_name} {np.median(fb):.4g}")
-            lines.append(f"U = {stat:.4g}, p = {_p(p)}")
-        lines.append(f"n = {len(fa):,} and {len(fb):,}")
-    return TestResult(True, lines, float(stat), float(p))
+        stat, p, effect, compared = two_samples(test, fa, fb, a_name, b_name)
+        lines += compared
+    return TestResult(True, lines, float(stat), float(p), float(effect))
+
+
+def two_samples(
+    test: str, fa: np.ndarray, fb: np.ndarray, a_name: str, b_name: str
+) -> tuple[float, float, float, list[str]]:
+    """Welch's t-test ("welch_t") or Mann-Whitney U on two finite samples: ``(statistic, p,
+    effect size, report lines)``."""
+    from scipy import stats
+
+    if test == "welch_t":
+        result = stats.ttest_ind(fa, fb, equal_var=False)
+        stat, p = float(result.statistic), float(result.pvalue)
+        ci = result.confidence_interval(0.95)
+        effect = hedges_g(fa, fb)
+        diff = float(fa.mean() - fb.mean())
+        lines = [
+            f"Means: {a_name} {fa.mean():.4g}, {b_name} {fb.mean():.4g}",
+            f"Difference {diff:.4g} ({ci_text(ci.low, ci.high)})",
+            f"t = {stat:.4f}, {p_text(p)}",
+            effect_text("Hedges' g", effect, "d"),
+        ]
+    else:
+        result = stats.mannwhitneyu(fa, fb, alternative="two-sided")
+        stat, p = float(result.statistic), float(result.pvalue)
+        effect = cliffs_delta(stat, len(fa), len(fb))
+        lines = [
+            f"Medians: {a_name} {np.median(fa):.4g}, {b_name} {np.median(fb):.4g}",
+            f"U = {stat:.4g}, {p_text(p)}",
+            effect_text("Cliff's δ", effect, "delta"),
+        ]
+    lines.append(f"n = {len(fa):,} and {len(fb):,}")
+    return stat, p, effect, lines
