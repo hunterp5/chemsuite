@@ -29,15 +29,27 @@ from dataclasses import dataclass
 import numpy as np
 import pyqtgraph as pg
 
-from chemsuite.analysis.fingerprints import DEFAULT_KIND, TooManyPairs, fingerprint_task
-from chemsuite.analysis.graphs.csn import Network, mmp_edges, network, similarity_edges
+from chemsuite.analysis.fingerprints import (
+    DEFAULT_KIND,
+    KINDS,
+    TooManyPairs,
+    fingerprint_task,
+)
+from chemsuite.analysis.graphs.csn import (
+    Network,
+    mmp_edges,
+    nearest_edges,
+    neighbor_strength,
+    network,
+    similarity_edges,
+)
 from chemsuite.analysis.graphs.mhfp import MinHashes, compute_mhfp
 from chemsuite.analysis.graphs.tmap import Tree, tmap
 from chemsuite.core.table import Table
 from chemsuite.core.table.columns import NUMBER, flat_inputs
 from chemsuite.plotting.data import numbers
 from chemsuite.plotting.style import scale_bins, scale_colors
-from chemsuite.sar.sali import EPSILON
+from chemsuite.sar.sali import EPSILON, within_groups
 
 from .finder import Finder, Outcome
 from .renderers import ScatterRenderer
@@ -49,7 +61,9 @@ GRAPH_KINDS = (TMAP, NETWORK)
 #: what makes compounds a TMAP's neighbors (:attr:`PlotSpec.fingerprint`; saved names)
 FINGERPRINTS = {"ecfp4": "ECFP4", "mhfp6": "MHFP6"}
 #: how a network's edges join compounds (:attr:`PlotSpec.edges`)
-EDGES = {"similarity": "Similarity", "mmp": "Matched Pairs"}
+EDGES = {"similarity": "Similarity", "nearest": "Nearest Neighbors", "mmp": "Matched Pairs"}
+#: edges found by fingerprint similarity (a threshold and a fingerprint apply)
+SIMILARITY_EDGES = ("similarity", "nearest")
 #: how edges are coloured (:attr:`PlotSpec.edge_color`)
 EDGE_COLORS = {
     "plain": "Plain",
@@ -98,20 +112,36 @@ class GraphFinder(Finder):
         if spec.kind == TMAP:
             settings: tuple = (spec.neighbours, spec.fingerprint)
         else:
-            settings = (spec.edges, round(spec.threshold, 3), spec.singletons)
+            settings = (
+                spec.edges,
+                round(spec.threshold, 3),
+                spec.singletons,
+                spec.network_neighbors,
+                network_fingerprint(spec),
+                spec.edge_groups,
+                self._groups_hash(spec, oids),
+            )
         self._cells_hash = hash(tuple(self._cells))
         return (spec.kind, column, *settings, oids.tobytes(), self._cells_hash)
+
+    def _groups_hash(self, spec: PlotSpec, oids: np.ndarray) -> int:
+        """The edge groups' values, so editing them redraws the network."""
+        groups = edge_groups(self.table, spec, oids)
+        return 0 if groups is None else hash(tuple(groups.tolist()))
 
     def work(self, spec: PlotSpec, oids: np.ndarray) -> Callable[[object], Outcome]:
         oids = oids.copy()
         n = len(oids)
         executor = self.executor(n)
+        groups = edge_groups(self.table, spec, oids) if spec.kind == NETWORK else None
         if spec.kind == NETWORK and spec.edges == "mmp":
             cells = self._cells
             valid = np.array([c is not None and c != "" for c in cells], dtype=bool)
 
             def pairs(handle=None) -> Outcome:
                 a, b = mmp_edges(cells, executor=executor, **_job_args(handle))
+                same = within_groups(a, b, groups)
+                a, b = a[same], b[same]
                 net = network(
                     n, a, b, valid=valid, singletons=spec.singletons, cancel=_cancel(handle)
                 )
@@ -132,8 +162,9 @@ class GraphFinder(Finder):
                 return Drawn(oids, tmap(values, spec.neighbours, **job)), "", None
 
             return hashed
+        key = network_fingerprint(spec) if spec.kind == NETWORK else DEFAULT_KIND
         compute, remember = fingerprint_task(
-            self.table, spec.structure or "", DEFAULT_KIND, oids, lambda: executor
+            self.table, spec.structure or "", key, oids, lambda: executor
         )
 
         def job(handle=None) -> Outcome:
@@ -141,17 +172,50 @@ class GraphFinder(Finder):
             if spec.kind == TMAP:
                 tree = tmap(fps, spec.neighbours, **_job_args(handle))
                 return Drawn(oids, tree), "", lambda: remember(fps)
-            try:
-                a, b, s = similarity_edges(fps, spec.threshold, **_job_args(handle))
-            except TooManyPairs as many:
-                problem = f"Over {many.count:,} pairs at {spec.threshold:.2f}: raise the threshold."
-                return None, problem, lambda: remember(fps)
+            strength = None
+            if spec.edges == "nearest":
+                a, b, s = nearest_edges(
+                    fps, spec.network_neighbors, spec.threshold, **_job_args(handle)
+                )
+            else:
+                try:
+                    a, b, s = similarity_edges(fps, spec.threshold, **_job_args(handle))
+                except TooManyPairs as many:
+                    problem = (
+                        f"Over {many.count:,} pairs at {spec.threshold:.2f}: raise the threshold."
+                    )
+                    return None, problem, lambda: remember(fps)
+            same = within_groups(a, b, groups)
+            a, b, s = a[same], b[same], s[same]
+            if spec.edges == "nearest":  # near-twins pulled closest, as DataWarrior's map
+                strength = neighbor_strength(s, spec.threshold)
             net = network(
-                n, a, b, s, valid=fps.valid, singletons=spec.singletons, cancel=_cancel(handle)
+                n,
+                a,
+                b,
+                s,
+                valid=fps.valid,
+                singletons=spec.singletons,
+                strength=strength,
+                cancel=_cancel(handle),
             )
             return Drawn(oids, net), "", lambda: remember(fps)
 
         return job
+
+
+def network_fingerprint(spec: PlotSpec) -> str:
+    """The fingerprint a network's similarity edges use (the default for an unknown key)."""
+    kind = KINDS.get(spec.network_fingerprint)
+    return kind.key if kind is not None and kind.listed else DEFAULT_KIND
+
+
+def edge_groups(table: Table, spec: PlotSpec, oids: np.ndarray) -> np.ndarray | None:
+    """Each row's value of the column edges must stay within (None: no such column)."""
+    name = spec.edge_groups
+    if not name or name not in table:
+        return None
+    return np.asarray(table.column(name).displays(table.slots_of(oids)), dtype=object)
 
 
 def edge_sali(activity: np.ndarray, graph: Network) -> np.ndarray:

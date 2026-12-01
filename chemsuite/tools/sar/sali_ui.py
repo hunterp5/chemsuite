@@ -13,23 +13,17 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Activity Cliffs (SALI)…: similar compounds with very different activity."""
+"""Activity Cliffs (SALI)…: similar compounds with very different activity (the panel is in
+:mod:`.sali_panel`)."""
 
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtWidgets import (
-    QCheckBox,
-    QDoubleSpinBox,
-    QHBoxLayout,
-    QLabel,
-    QPushButton,
-    QVBoxLayout,
-)
+from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox
 
-from chemsuite.app.document.tools import ToolContext, ToolPanel
+from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import RowsChoice, ToolDialog
-from chemsuite.core.table.columns import NumberColumn
+from chemsuite.core.table.columns import NUMBER, TEXT, NumberColumn
 from chemsuite.core.wording import plural
 from chemsuite.plotting.data import numbers
 from chemsuite.sar.sali import Cliffs, sali_pairs
@@ -39,11 +33,11 @@ from chemsuite.tools.similarity.common import (
     labels,
 )
 
-from .common import RerunPanel, ResultTable, activity_combo, saved_rows
+from .common import RerunPanel, activity_combo, saved_rows, structure_cells
+from .sali_panel import SALI_COLUMN, SaliPanel
 
-SALI_COLUMN = "Max SALI"
 PARTNER_COLUMN = "Cliff Partner"
-SHOWN_PAIRS = 2000
+NO_GROUPS = "(none)"
 
 
 class SaliDialog(ToolDialog):
@@ -74,6 +68,18 @@ class SaliDialog(ToolDialog):
             self.skip_identical,
             help="Salts and stereoisomers share a fingerprint and would divide by zero.",
         )
+        more = self.section("More Options", collapsed=True)
+        self.groups = QComboBox()
+        table = ctx.table
+        self.groups.addItems(
+            [NO_GROUPS, *(n for n in table.column_names if table.kind(n) in (TEXT, NUMBER))]
+        )
+        more.row(
+            "Separate by",
+            self.groups,
+            help="Compare only compounds with the same value in this column (an assay, a "
+            "target, a species): activities from different groups are not compared.",
+        )
 
         for signal in (self.features.changed, self.activity.currentIndexChanged, self.rows.changed):
             signal.connect(lambda *_: self.refresh())
@@ -92,6 +98,7 @@ class SaliDialog(ToolDialog):
 
     def recipe(self) -> dict:
         """Everything the analysis needs, saved with its panel to rerun it on reopening."""
+        groups = self.groups.currentText()
         return {
             "oids": self.rows.oids().tolist(),
             "activity": self.activity.currentText(),
@@ -100,6 +107,7 @@ class SaliDialog(ToolDialog):
             "metric": self.features.metric.currentData(),
             "min_similarity": self.min_similarity.value(),
             "skip_identical": self.skip_identical.isChecked(),
+            "groups": groups if groups != NO_GROUPS else None,
         }
 
     def find(self):
@@ -107,12 +115,14 @@ class SaliDialog(ToolDialog):
         return _compute(
             self.ctx,
             recipe,
-            lambda oids, activity, cliffs: self.finish(
-                oids, activity, recipe["activity"], cliffs, recipe
+            lambda oids, activity, cliffs, cells: self.finish(
+                oids, activity, recipe["activity"], cliffs, recipe, cells
             ),
         )
 
-    def finish(self, oids, activity, name: str, cliffs: Cliffs, recipe: dict | None = None):
+    def finish(
+        self, oids, activity, name: str, cliffs: Cliffs, recipe: dict | None = None, cells=None
+    ):
         ctx = self.ctx
         best, partner = cliffs.per_row(len(oids))
         names = labels(ctx, oids)
@@ -126,7 +136,7 @@ class SaliDialog(ToolDialog):
         )
         if recipe is not None:
             recipe["sali_column"] = written[SALI_COLUMN]
-        self.panel = SaliPanel(ctx, oids, activity, name, cliffs, names, recipe)
+        self.panel = SaliPanel(ctx, oids, activity, name, cliffs, names, recipe, cells)
         ctx.add_panel(self.panel, self.panel.title())
         ctx.show_message(
             f"Scored {plural(len(cliffs), 'similar pair')}; highest SALI per compound in "
@@ -135,98 +145,16 @@ class SaliDialog(ToolDialog):
         return self.panel
 
 
-class SaliPanel(ToolPanel):
-    tool_id = "sali"
-
-    def __init__(
-        self, ctx: ToolContext, oids, activity, name, cliffs: Cliffs, names, recipe=None
-    ) -> None:
-        super().__init__()
-        self.ctx = ctx
-        self.recipe = recipe or {}
-        self.oids = np.asarray(oids)
-        self.name = name
-        shown = min(len(cliffs), SHOWN_PAIRS)
-        pairs = list(zip(cliffs.a[:shown].tolist(), cliffs.b[:shown].tolist(), strict=True))
-        self.table = ResultTable(
-            ["Compound A", "Compound B", "Similarity", f"{name} A", f"{name} B", "SALI"]
-        )
-        self.table.fill(
-            [
-                [names[a], names[b], cliffs.similarity[i], activity[a], activity[b], cliffs.sali[i]]
-                for i, (a, b) in enumerate(pairs)
-            ],
-            pairs,
-        )
-        self.table.doubleClicked.connect(lambda *_: self.select_pairs())
-        which = (
-            f"The {shown:,} steepest of {len(cliffs):,}"
-            if shown < len(cliffs)
-            else f"All {len(cliffs):,}"
-        )
-        note = QLabel(f"{which} similar pair(s). Double-click a pair to select both compounds.")
-        note.setWordWrap(True)
-        select = QPushButton("Select Compounds")
-        select.clicked.connect(lambda: self.select_pairs())
-        network = QPushButton("Show Network")
-        network.setToolTip(
-            "A Chemical Space Network of these compounds: edges colored by SALI, points "
-            "colored by activity and sized by their highest SALI"
-        )
-        network.clicked.connect(lambda: self.show_network())
-        copy = QPushButton("Copy")
-        copy.clicked.connect(lambda: self.table.copy_text())
-        buttons = QHBoxLayout()
-        buttons.addWidget(select)
-        buttons.addWidget(network)
-        buttons.addStretch(1)
-        buttons.addWidget(copy)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.addWidget(note)
-        layout.addWidget(self.table, 1)
-        layout.addLayout(buttons)
-
-    def title(self) -> str:
-        return f"Activity Cliffs: {self.name}"
-
-    def select_pairs(self) -> list[int]:
-        rows = sorted({r for pair in self.table.selected_data() if pair for r in pair})
-        oids = self.oids[rows].tolist()
-        if oids:
-            self.ctx.selection.set(oids, "sali")
-        return oids
-
-    def show_network(self):
-        """Open a Chemical Space Network laid out as DataWarrior's activity-cliff view."""
-        recipe = self.recipe
-        size = recipe.get("sali_column", SALI_COLUMN)
-        plot = self.ctx.open_tool("network")
-        plot.set_spec(
-            structure=recipe.get("structure"),
-            edges="similarity",
-            threshold=float(recipe.get("min_similarity", 0.6)),
-            color=self.name,
-            size=size if size in self.ctx.table else None,
-            edge_color="sali",
-            singletons=False,
-        )
-        return plot
-
-    def state(self) -> dict:
-        return dict(self.recipe)
-
-    def close_panel(self) -> None:
-        pass
-
-
 def _compute(ctx: ToolContext, recipe: dict, done):
     """Score the pairs *recipe* describes in the background; then
-    ``done(oids, activity, cliffs)``."""
+    ``done(oids, activity, cliffs, cells)`` (*cells*: the structures, for drawing pairs)."""
     oids = np.asarray(recipe["oids"], dtype=np.int64)
     activity = numbers(ctx.table, recipe["activity"], oids)
     threshold, metric = float(recipe["min_similarity"]), recipe["metric"]
     skip_identical = bool(recipe["skip_identical"])
+    column = recipe.get("groups")
+    groups = ctx.texts(column, oids) if column and column in ctx.table else None
+    cells = structure_cells(ctx, recipe["structure"], oids)
     compute, remember = fingerprint_task(ctx, recipe["structure"], recipe["fingerprint"], oids)
 
     def work(job):
@@ -237,6 +165,7 @@ def _compute(ctx: ToolContext, recipe: dict, done):
             min_similarity=threshold,
             metric=metric,
             skip_identical=skip_identical,
+            groups=groups,
             progress=job.report,
             cancel=job.cancel_token,
         )
@@ -245,7 +174,7 @@ def _compute(ctx: ToolContext, recipe: dict, done):
     def finished(result) -> None:
         fps, cliffs = result
         remember(fps)
-        done(oids, activity, cliffs)
+        done(oids, activity, cliffs, cells)
 
     return ctx.run("Finding activity cliffs…", work, finished)
 
@@ -253,13 +182,19 @@ def _compute(ctx: ToolContext, recipe: dict, done):
 def restore(ctx: ToolContext, state: dict) -> RerunPanel:
     """Reopen a saved panel: rerun the analysis on the rows it covered (columns stay as they
     were saved)."""
-    recipe = {**state, "oids": saved_rows(ctx, state, state["activity"], state["structure"])}
+    used = [
+        state["activity"],
+        state["structure"],
+        *([state["groups"]] if state.get("groups") else []),
+    ]
+    recipe = {**state, "oids": saved_rows(ctx, state, *used)}
     holder = RerunPanel(SaliPanel.tool_id, f"Activity Cliffs: {recipe['activity']}", recipe)
     ctx.add_panel(holder, holder.title())
 
-    def done(oids, activity, cliffs) -> None:
+    def done(oids, activity, cliffs, cells) -> None:
         names = labels(ctx, oids)
-        holder.fill(SaliPanel(ctx, oids, activity, recipe["activity"], cliffs, names, recipe))
+        panel = SaliPanel(ctx, oids, activity, recipe["activity"], cliffs, names, recipe, cells)
+        holder.fill(panel)
 
     holder.job = _compute(ctx, recipe, done)
     return holder

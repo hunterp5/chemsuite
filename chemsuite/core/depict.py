@@ -28,6 +28,7 @@ from collections.abc import Mapping, Sequence
 from rdkit import Chem, rdBase
 from rdkit.Chem import rdChemReactions, rdDepictor
 from rdkit.Chem.Draw import rdMolDraw2D
+from rdkit.Geometry import Point2D
 
 rdDepictor.SetPreferCoordGen(True)
 
@@ -36,6 +37,26 @@ rdDepictor.SetPreferCoordGen(True)
 _BOND_PX = 22.0
 #: Property carrying an atom's index in the molecule as given, while hydrogens are removed.
 _SOURCE = "_depictSourceAtom"
+
+
+def pinned_layout(mol: Chem.Mol, pinned: Mapping[int, Point2D] | None = None) -> None:
+    """Give *mol* RDKit's own 2D layout, with the *pinned* atoms (index → position) kept
+    exactly where they are put; ``canonOrient`` is off, so the pins set the orientation.
+
+    The app prefers CoordGen (set above), which treats pinned atoms only as a rough guide, so
+    that preference is lifted meanwhile. Raises RDKit's ``ValueError``/``RuntimeError`` when
+    the pins cannot be honored.
+    """
+    prefer = rdDepictor.GetPreferCoordGen()
+    rdDepictor.SetPreferCoordGen(False)
+    try:
+        with rdBase.BlockLogs():
+            if pinned:
+                rdDepictor.Compute2DCoords(mol, coordMap=dict(pinned), canonOrient=False)
+            else:
+                rdDepictor.Compute2DCoords(mol)
+    finally:
+        rdDepictor.SetPreferCoordGen(prefer)
 
 
 def depiction_mol(mol: Chem.Mol) -> Chem.Mol:

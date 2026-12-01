@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import math
 
+import numpy as np
 import pytest
 
 from tests.gui import gui
@@ -243,20 +244,119 @@ def test_sali(series, qtbot) -> None:
     panel = dialog.panel
     assert panel.table.rowCount() > 0
     top = panel.table.row_data(0)
+    pair = (int(panel.cliffs.a[top]), int(panel.cliffs.b[top]))
     panel.table.selectRow(0)
     oids = panel.select_pairs()
-    assert len(oids) == 2 and sorted(oids) == sorted(table.oids[list(top)].tolist())
+    assert len(oids) == 2 and sorted(oids) == sorted(table.oids[list(pair)].tolist())
     assert panel.state()["sali_column"] == "Max SALI"
+    # the pair is drawn side by side, the second compound laid out on the first
+    first = panel.table.model().value(0, 0)
+    assert first.caption == panel.names[pair[0]]
+    qtbot.waitUntil(lambda: panel.pair_drawing(top) is not None, timeout=10_000)
+    assert first.draw(200, 130, 1.0, False) and panel.pair_drawing(top).b.GetNumConformers() == 1
+
+
+def test_sali_pairs_are_laid_out_beside_the_window(series, qtbot, monkeypatch) -> None:
+    """Finding a pair's common part can take a second: it never holds up the window."""
+    import time
+
+    import chemsuite.tools.sar.sali_panel as module
+
+    slow_calls = []
+    real = module.cliff_depiction
+
+    def slow(a, b):
+        slow_calls.append(1)
+        time.sleep(0.5)
+        return real(a, b)
+
+    monkeypatch.setattr(module, "cliff_depiction", slow)
+    dialog = series.open_tool("sali")
+    dialog.min_similarity.setValue(0.3)
+    _run(qtbot, dialog)
+    panel = dialog.panel
+    panel.pair_drawing(0)  # perhaps already asked for by painting
+    start = time.perf_counter()
+    assert panel.pair_drawing(0) is None or 0 in panel._drawn
+    for i in range(1, 4):
+        panel.pair_drawing(i)
+    assert time.perf_counter() - start < 0.2
+    qtbot.waitUntil(lambda: all(i in panel._drawn for i in range(4)), timeout=10_000)
+    assert len(slow_calls) == len(panel._drawn) + len(panel._pending)  # each pair once
+
+
+def test_sali_map_picks_pairs_both_ways(series, qtbot) -> None:
+    dialog = series.open_tool("sali")
+    dialog.min_similarity.setValue(0.3)
+    _run(qtbot, dialog)
+    panel = dialog.panel
+    cliffs = panel.cliffs
+    assert len(panel.map.x) == len(cliffs)
+    assert np.allclose(panel.map.y, np.abs(cliffs.delta))
+    assert len(panel.map._labels) == 4  # the quadrants
+    panel.pick(2)  # a point clicked on the map
+    assert not panel.picked.isHidden() and panel.picked.row_data(0) == 2
+    assert panel.chosen() == [2]  # and chosen in the List
+    panel.table.selectRow(0)  # chosen in the List: ringed on the map
+    assert panel.map.rings.data["x"].tolist() == [panel.map.x[panel.table.row_data(0)]]
+    panel.similar_at.setValue(0.8)
+    panel.cliff_delta.setValue(1.5)
+    state = panel.state()
+    assert (state["similar_at"], state["cliff_delta"]) == (0.8, 1.5)
+    assert panel.map._guides[0].value() == pytest.approx(0.8)
+
+
+def test_sali_separate_by_compares_within_groups(series, qtbot) -> None:
+    table = series.workspace.table
+    groups = ["x" if i % 2 else "y" for i in range(len(table))]
+    table.add_column("Assay", groups)
+    dialog = series.open_tool("sali")
+    dialog.min_similarity.setValue(0.3)
+    dialog.groups.setCurrentText("Assay")
+    _run(qtbot, dialog)
+    panel = dialog.panel
+    assert panel.recipe["groups"] == "Assay" and len(panel.cliffs)
+    group = np.array(groups)
+    assert (group[panel.cliffs.a] == group[panel.cliffs.b]).all()
+    panel.similar_at.setValue(0.85)
+    panel.cliff_delta.setValue(0.4)
+    saved = series.panel_states()
+    for dock in list(series.tool_panels.docks):
+        dock.close()
+    qtbot.waitUntil(lambda: not series.tool_panels.docks)
+    series.restore_panels(saved)
+    (holder,) = series.panels
+    qtbot.waitUntil(lambda: holder.panel is not None, timeout=30_000)
+    again = holder.panel
+    assert again.recipe["groups"] == "Assay" and len(again.cliffs) == len(panel.cliffs)
+    assert (group[again.cliffs.a] == group[again.cliffs.b]).all()
+    assert (again.similar_at.value(), again.cliff_delta.value()) == (0.85, 0.4)
+    for dock in list(series.tool_panels.docks):
+        dock.close()
+    qtbot.waitUntil(lambda: not series.tool_panels.docks)
+    table.remove_columns(["Assay"])  # its groups are gone: the panel is not reopened
+    series.restore_panels(saved)
+    assert series.panels == []
 
 
 def test_sali_network(series, qtbot) -> None:
+    table = series.workspace.table
+    table.add_column("Assay", ["x"] * len(table))
     dialog = series.open_tool("sali")
     dialog.min_similarity.setValue(0.3)
+    dialog.groups.setCurrentText("Assay")
+    dialog.features.kind.setCurrentIndex(dialog.features.kind.findData("morgan3"))
     _run(qtbot, dialog)
     plot = dialog.panel.show_network()
     qtbot.waitUntil(lambda: plot.renderer.data is not None, timeout=60_000)
     spec = plot.renderer.spec
-    assert (spec.kind, spec.edge_color, spec.size) == ("network", "sali", "Max SALI")
+    assert (spec.kind, spec.edges, spec.edge_color, spec.size) == (
+        "network",
+        "nearest",
+        "sali",
+        "Max SALI",
+    )
+    assert (spec.network_fingerprint, spec.edge_groups) == ("morgan3", "Assay")
     assert spec.color == dialog.panel.name and spec.threshold == pytest.approx(0.3)
     assert not spec.singletons and len(plot.renderer._edges) >= 1
 

@@ -41,6 +41,11 @@ neighbors' sides rather than in a heap.
 
 **Packing.** Components are laid out alone and placed in rows, largest first.
 
+**Edge strength.** An edge can pull harder than another (a *strength* per edge, 1 as usual): a
+network of nearest neighbors weighted by similarity then keeps near-twins close and lets weaker
+links stretch, as DataWarrior's activity-cliff map does. Strength acts on the finest level only;
+the coarse levels merge edges and arrange the whole as usual.
+
 Every layout is seeded, so the same graph always gets the same picture.
 """
 
@@ -87,6 +92,7 @@ def _forces(
     weight: np.ndarray,
     k: float,
     reach: float,
+    strength: np.ndarray | None = None,
 ) -> np.ndarray:
     n = len(pos)
     disp = np.zeros((n, 2))
@@ -102,6 +108,8 @@ def _forces(
         delta = pos[a] - pos[b]
         d = np.sqrt(np.maximum((delta**2).sum(axis=1), 1e-12))
         pull = (d / k)[:, None] * delta  # d²/k along the unit vector
+        if strength is not None:
+            pull *= strength[:, None]
         for axis in (0, 1):
             disp[:, axis] -= np.bincount(a, pull[:, axis], minlength=n)
             disp[:, axis] += np.bincount(b, pull[:, axis], minlength=n)
@@ -118,10 +126,12 @@ def force(
     cutoff: float = CUTOFF,
     steps: int = FIRST_STEPS,
     temperature: float | None = None,
+    strength: np.ndarray | None = None,
     cancel: CancelToken | None = None,
 ) -> np.ndarray:
-    """*pos* (``n × 2``) after *steps* force steps; edges ``(a, b)`` want length *k*.
-    Repulsion reaches ``cutoff · k`` (``inf``: every pair)."""
+    """*pos* (``n × 2``) after *steps* force steps; edges ``(a, b)`` want length *k*, shorter
+    for an edge of more *strength* (per edge; None: all alike). Repulsion reaches
+    ``cutoff · k`` (``inf``: every pair)."""
     pos = np.array(pos, dtype=np.float64)
     if len(pos) < 2:
         return pos
@@ -130,7 +140,7 @@ def force(
     reach = cutoff * k
     for _ in range(steps):
         check(cancel)
-        disp = _forces(pos, a, b, weight, k, reach)
+        disp = _forces(pos, a, b, weight, k, reach, strength)
         length = np.sqrt((disp**2).sum(axis=1))
         scale = np.minimum(length, t) / np.maximum(length, 1e-12)
         pos += disp * scale[:, None]
@@ -172,11 +182,13 @@ def multilevel(
     a: np.ndarray,
     b: np.ndarray,
     *,
+    strength: np.ndarray | None = None,
     seed: int = SEED,
     progress: Progress | None = None,
     cancel: CancelToken | None = None,
 ) -> np.ndarray:
-    """``n × 2`` positions of a connected graph whose edges want length 1."""
+    """``n × 2`` positions of a connected graph whose edges want length 1 (shorter for more
+    *strength*, per edge, on the finest level)."""
     rng = np.random.default_rng(seed)
     if n <= 1:
         return np.zeros((n, 2))
@@ -209,6 +221,7 @@ def multilevel(
         k=k,
         cutoff=math.inf if small else COARSE_CUTOFF,
         steps=FIRST_STEPS if small else COARSE_STEPS,
+        strength=strength if not levels else None,  # not coarsened: the finest level
         cancel=cancel,
     )
     if progress is not None:
@@ -226,6 +239,7 @@ def multilevel(
             cutoff=CUTOFF if nf == n else COARSE_CUTOFF,
             steps=FINE_STEPS if nf == n else COARSE_STEPS,
             temperature=2 * k,
+            strength=strength if nf == n else None,
             cancel=cancel,
         )
         if progress is not None:
@@ -267,12 +281,13 @@ def layout(
     b: np.ndarray,
     labels: np.ndarray,
     *,
+    strength: np.ndarray | None = None,
     seed: int = SEED,
     progress: Progress | None = None,
     cancel: CancelToken | None = None,
 ) -> np.ndarray:
-    """``n × 2`` positions: each component (*labels*, 0 the largest) laid out alone with
-    :func:`multilevel`, then :func:`pack`\\ ed."""
+    """``n × 2`` positions (edges of more *strength* shorter): each component (*labels*, 0
+    the largest) laid out alone with :func:`multilevel`, then :func:`pack`\\ ed."""
     pos = np.zeros((n, 2))
     if n == 0:
         return pos
@@ -290,13 +305,18 @@ def layout(
         edges = edge_order[edge_bounds[c] : edge_bounds[c + 1]]
         local[nodes] = np.arange(len(nodes))
         pos[nodes] = multilevel(
-            len(nodes), local[a[edges]], local[b[edges]], seed=seed + int(c), cancel=cancel
+            len(nodes),
+            local[a[edges]],
+            local[b[edges]],
+            strength=strength[edges] if strength is not None else None,
+            seed=seed + int(c),
+            cancel=cancel,
         )
         if progress is not None:
             progress(int(bounds[c + 1]), n)
     small = (sizes[labels] > 1) & (sizes[labels] <= COARSEST)
     if small.any():
-        pos[small] = _small_components(a, b, labels, small, seed, cancel)
+        pos[small] = _small_components(a, b, labels, small, seed, cancel, strength)
     if progress is not None:
         progress(n, n)
     return pack(pos, labels)
@@ -309,6 +329,7 @@ def _small_components(
     small: np.ndarray,
     seed: int,
     cancel: CancelToken | None,
+    strength: np.ndarray | None = None,
 ) -> np.ndarray:
     """Positions of the nodes in *small* components, laid out together in one force run: each
     component starts in a cell of its own, farther from the others than repulsion reaches."""
@@ -317,13 +338,22 @@ def _small_components(
     local[rows] = np.arange(len(rows))
     keep = small[a]  # an edge lies within one component
     ea, eb = local[a[keep]], local[b[keep]]
+    pull = strength[keep] if strength is not None else None
     _, cell = np.unique(labels[rows], return_inverse=True)
     side = math.ceil(math.sqrt(int(cell.max()) + 1))
     spacing = 4 * math.sqrt(COARSEST) + CUTOFF * 4
     centre = np.column_stack([cell % side, cell // side]) * spacing
     rng = np.random.default_rng(seed)
     pos = centre + rng.normal(scale=1.0, size=(len(rows), 2))
-    return force(pos, ea, eb, steps=FIRST_STEPS, temperature=math.sqrt(COARSEST) / 2, cancel=cancel)
+    return force(
+        pos,
+        ea,
+        eb,
+        steps=FIRST_STEPS,
+        temperature=math.sqrt(COARSEST) / 2,
+        strength=pull,
+        cancel=cancel,
+    )
 
 
 def pack(pos: np.ndarray, labels: np.ndarray, gap: float = GAP) -> np.ndarray:

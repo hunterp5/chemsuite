@@ -389,8 +389,8 @@ together.
 ### 7.0h More chemical-space views: GTM, a scaffold tree, PCoA (added 2026-11-24)
 
 Already built: PCA, UMAP, t-SNE, PaCMAP and LocalMAP (Data ▸ Dimensionality Reduction), SOM,
-TMAP, Chemical Space Networks, the Constellation Plot, SALI and the 3D Landscape. Each item
-below shows something none of those does. GTM and the scaffold tree are big new features, so
+TMAP, Chemical Space Networks (with nearest-neighbor edges, as DataWarrior's activity-cliff map),
+the Constellation Plot, SALI with its SAS map, and the 3D Landscape. Each item below shows something none of those does. GTM and the scaffold tree are big new features, so
 each starts in plan mode.
 
 1. **Generative Topographic Mapping (GTM).** Bishop, C. M., Svensén, M. and Williams, C. K. I.
