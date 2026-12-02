@@ -69,7 +69,6 @@ from .builds import Builder, Run
 from .host import LinkedRow
 from .models_bar import ModelsBar
 from .pocket import PocketCamera
-from .selection_bar import SelectionBar
 from .sequence_view import SequenceView, SequenceWindow
 from .session import SessionSignals
 from .tree import StructureTree
@@ -146,8 +145,6 @@ class MacromoleculePanel(ToolPanel):
         self.pocket_camera = PocketCamera(self)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
-        self.selection_bar = SelectionBar(self.signals)
-
         self.tree = StructureTree(self.signals)
         self.tree.focusRequested.connect(self.frame_selection)
         for key, signal in ((REMOVE, self.tree.removeRequested),
@@ -181,7 +178,6 @@ class MacromoleculePanel(ToolPanel):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(8, 8, 8, 8)
         self.menu_bar = menubar.build(self, commands)
-        layout.addWidget(self.selection_bar)
         layout.addWidget(self.columns, 1)
         layout.addWidget(self.status)
 
@@ -206,7 +202,6 @@ class MacromoleculePanel(ToolPanel):
                 self._stop_rows = linked.watch(lambda oids: self._row_edited(current(), oids))
             self.signals.edited.connect(lambda: self.follow_row(current()))
 
-        QWidget.setTabOrder(self.selection_bar.field, self.tree)
         QWidget.setTabOrder(self.tree, self.views)
 
     def changeEvent(self, event: QEvent) -> None:

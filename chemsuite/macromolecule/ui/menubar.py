@@ -46,7 +46,7 @@ from chemsuite.macromolecule.chem import interactions as contacts
 from chemsuite.macromolecule.structure import io as protein_io
 from chemsuite.macromolecule.structure.sequence import KIND_ROWS
 
-from . import menus, surface_menu
+from . import menus, select_menu, surface_menu
 
 if TYPE_CHECKING:
     from .panel import MacromoleculePanel
@@ -211,10 +211,10 @@ def _step(verb: str, label: str | None) -> str:
 
 def _select(menu: QMenu, panel: MacromoleculePanel) -> None:
     session = panel.session
-    everything = menu.addAction("All", lambda: panel.selection_bar.pick("all"))
+    everything = menu.addAction("All", lambda: session.select_text("all"))
     everything.setShortcut(QKeySequence.StandardKey.SelectAll)
     menu.addSeparator()
-    panel.selection_bar.fill_menu(menu)
+    select_menu.fill(menu, session, panel, panel.status.setText)
     menu.addSeparator()
     clear = menu.addAction("Clear Selection", session.clear_selection)
     clear.setEnabled(session.selected_count() > 0)

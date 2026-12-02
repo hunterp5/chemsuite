@@ -2109,17 +2109,13 @@ aligned.
   use its keys: the arrows move a cursor, Shift+arrows select from where it started, Return
   selects the residue under it, Home and End jump to the ends of a row. In the viewer, Ctrl/⌘+A selects every atom, Ctrl/⌘+C copies the selection as PDB and F frames
   it (a text field keeps its own). The structures list highlights a chain or ligand that is wholly selected and puts
-  one partly selected in bold. Type in the selection field (point at it for the syntax): `chain A` (`chain ''` for a
-  chain without a name, as docking and MD files often have; the list calls it unnamed),
-  `segi PROA` (an MD file's segment: chains told apart only by segment are listed apart, as
-  `Chain PROA`, or `Chain PROA/A` when the chain has a name too; a PDB save keeps the
-  segments, an mmCIF save does not),
-  `resi 10-50`, `resn HIS+ASP`, `name CA`, `ligand`, `water`, `byres (polymer within 5 of
-  ligand)` (whole residues near a ligand; `byres` takes what follows it, hence the brackets),
-  `and`, `or`, `not`. The **Select** menu has the usual picks (each shows its expression in the
-  field), **Around ▸** (the residues or atoms within 3, 5, 8 or 10 Å of the selection, added to
-  it) and **Save Selection…**; saved selections are used as `$name`, and `$selection` is what
-  is selected now.
+  one partly selected in bold. The **Select** menu has the usual picks (ligands, the binding
+  site, protein, backbone, side chains, waters, ions, hetero atoms, hydrogens), **Chain ▸**,
+  **Around ▸** (the residues or atoms within 3, 5, 8 or 10 Å of the selection, added to it),
+  **Saved Selections ▸** and **Save Selection…**. A chain without a name (as docking and MD
+  files often have) is listed as unnamed; an MD file's segments tell chains apart (`Chain
+  PROA`, or `Chain PROA/A` when the chain has a name too; a PDB save keeps the segments, an
+  mmCIF save does not).
 - **A protein opens** with its chains as wire, its ligands and ions as sticks and balls, its
   glycans and additives as sticks, and its waters and non-polar hydrogens hidden. Ligand
   carbons are **purple** and ions amber, so a ligand reads at once against the pocket around
@@ -2198,12 +2194,14 @@ aligned.
   lone pair could point the right way, and the line runs heavy atom to heavy atom. Either way
   the distance reported is the donor–acceptor one.
 - **Focus ▸** a ligand shows its pocket (residues within 5 Å as sticks, the waters and ions
-  touching it) with its interactions and a see-through skin over the pocket coloured by
-  hydrophobicity, fades the rest of the protein and hides other small molecules. A slice of
+  touching it) with its interactions, fades the rest of the protein and hides other small
+  molecules. A slice of
   depth around the pocket follows the camera, with the back of the pocket fading into the
   background; faded parts of the protein between you and the ligand are cut away, so a ribbon
-  never crosses in front of it. **Pocket Surface ▸** in the same menu turns the skin off or on (**Show**) and
-  sets its **Style** and **Transparency**; the skin is of its protein's surface kind. **Clear
+  never crosses in front of it. **Pocket Surface ▸ Show** in the same menu adds a see-through
+  skin over the pocket, colored by hydrophobicity (off unless turned on; a document keeps
+  the choice), and sets its **Style** and **Transparency**; the skin is of its protein's
+  surface kind. **Clear
   Focus** undoes the fading.
 - **Measure ▸ Distance / Angle / Dihedral**, then click two, three or four atoms. Esc stops
   measuring.
@@ -2358,9 +2356,14 @@ covalent links, disulfides and metal sites, each flip, His state and uncommon pr
 state. A line marked ⚠ is worth your eye: a chain break or gap, a residue built from nothing,
 a residue with no template, an ion of unknown charge, or a choice whose next best was nearly as
 good. Click a
-line to select its residue and zoom the viewer onto it, with some of its surroundings; a line
-naming two residues (a gap, a chain break, a disulfide) zooms out to show both and selects the
-first. A hidden protein's residue is selected but not zoomed to. Hydroxyl and amine hydrogens with nothing to bind to
+line to select its residue and zoom the viewer onto it, with some of its surroundings, shown
+as sticks (and unfaded, if a Focus faded it) until another line is clicked or the report
+closes; a line naming two residues (a gap, a chain break, a disulfide) zooms out to show both
+and selects the first. A hidden protein's residue is selected but not zoomed to. On a prepared
+or minimized copy (**X-prep**, **X-min**), the residue's atoms are also drawn faded where they
+were in the protein it was made from, when they moved: a flipped amide or His, or a
+minimization's shift. A protein prepared in place has nothing left to compare with, so it
+shows no ghost. Hydroxyl and amine hydrogens with nothing to bind to
 are free to spin, so they are counted in one line rather than listed. The panel's title gives
 the pH and the structure's net charge; right-click (or Ctrl+C) copies the report as text. The
 report is saved with the document and comes back with it.

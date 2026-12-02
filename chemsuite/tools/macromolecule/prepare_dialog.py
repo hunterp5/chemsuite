@@ -37,8 +37,10 @@ from chemsuite.macromolecule.prepare import pipeline
 from chemsuite.macromolecule.prepare.inspect import SPAN
 from chemsuite.macromolecule.structure import parts, store
 from chemsuite.macromolecule.structure.model import Structure
+from chemsuite.macromolecule.workspace import inspected
 from chemsuite.macromolecule.workspace.prepared import PreparedRecord, carried_built
 from chemsuite.macromolecule.workspace.reports import PrepareReport, Row
+from chemsuite.macromolecule.workspace.session import DERIVED_FROM
 from chemsuite.simulate.spec import MinimiseSettings
 
 from ..pka import model as pka_model
@@ -338,7 +340,9 @@ def show_report(ctx: ToolContext, report: PrepareReport):
         panel.fill(report)
         return panel
     panel = PrepareReportPanel(
-        report, select=lambda id, residue, label: select(ctx, id, residue, label)
+        report,
+        select=lambda id, residue, label: look_at(ctx, id, residue, label),
+        stop=lambda: inspected.stop(macromolecule_workspace(ctx).session()),
     )
     ctx.add_panel(panel, panel.title(), beside=ctx.find_panel(TOOL_ID))
     return panel
@@ -375,6 +379,16 @@ def select(ctx: ToolContext, protein: str, residue: int, line: str = "") -> None
         if other:
             around |= s.residue_of == other[0]
     frame(ctx, protein, around)
+
+
+def look_at(ctx: ToolContext, protein: str, residue: int, line: str = "") -> None:
+    """Select *residue* and bring it into view as :func:`select` does, shown as sticks, with
+    where it was in the protein this one was made from as a ghost (a report line was
+    clicked)."""
+    select(ctx, protein, residue, line)
+    asset = ctx.table.assets.get(protein)
+    source = str(asset.meta.get(DERIVED_FROM, "")) if asset is not None else ""
+    inspected.look_at(macromolecule_workspace(ctx).session(), protein, residue, source)
 
 
 def frame(ctx: ToolContext, protein: str, atoms: np.ndarray) -> None:

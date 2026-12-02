@@ -106,7 +106,7 @@ is usually better than an exemption.
   a `Display` per protein holding how it looks, and a composed `Scene` the view uploads as a
   geometry buffer and a separate look buffer, so a selection change re-uploads colours only.
   The session (`macromolecule/workspace/session.py`, Qt-free, with plain events) is what the tree,
-  sequence, selection bar and view read and change, never each other; each viewer window
+  sequence, Select menu and view read and change, never each other; each viewer window
   relays its events as Qt signals (`macromolecule/ui/session.py`, `SessionSignals`), so a closing
   window lets go cleanly while the session lives on with the document.
 - **Document parts** (`app/document/workspace.py`, `ToolContext.document_part`): state a tool

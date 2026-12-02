@@ -197,6 +197,22 @@ def test_the_report_lines_select_their_residue_in_the_workbench(opened, qtbot) -
     assert item.text(1).startswith(shown.structure.residue_label(chosen))
 
 
+def test_a_report_line_shows_its_residue_as_sticks_until_the_report_closes(opened, qtbot) -> None:
+    from chemsuite.macromolecule.look import scene as scenes
+
+    panel = prepared(opened, qtbot)
+    session = tool.macromolecule_workspace(ToolContext(opened)).session()
+    shown = session.display("1CRN")
+    styles = shown.styles.copy()
+    rows = [i for i, row in enumerate(panel.report.rows) if row.residue >= 0]
+    panel.rows.setCurrentItem(panel.rows.topLevelItem(rows[0]))
+    first = shown.structure.residue_of == panel.report.rows[rows[0]].residue
+    assert (shown.styles[first & shown.active] == scenes.STICK).all()
+    assert len(session.all_displays()) == 1  # prepared in place: nothing to compare with
+    panel.close_panel()
+    assert np.array_equal(shown.styles, styles)
+
+
 @pytest.fixture
 def framed(opened, monkeypatch) -> list[np.ndarray]:
     """What the viewer is asked to zoom onto (the view itself cannot draw offscreen; its

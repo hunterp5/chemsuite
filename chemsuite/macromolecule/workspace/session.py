@@ -79,6 +79,7 @@ from chemsuite.macromolecule.structure.model import AMINO, LIGAND, NUCLEIC, Stru
 from chemsuite.macromolecule.structure.select import Mask, SelectionError, select
 from chemsuite.molview.measure import describe
 
+from . import inspected
 from .events import Event
 
 KIND = "protein"
@@ -153,10 +154,11 @@ class WorkbenchSession:
         self.pose_row: int | None = None  # that row
         self._posed_in = None  # the protein's structure the pose was placed in
         self._pose_atoms: np.ndarray | None = None  # the pose's own atoms in its display
+        self.inspection = inspected.Inspection()  # a report line's residue, looked at
         self._site: np.ndarray | None = None  # the focused pocket's residues (for its skin)
         self.measurements: list[tuple[Point, ...]] = []
         self.measuring = 0  # how many atoms the next measurement takes (0: not measuring)
-        self.pocket_surface = True  # Focus draws a skin over the pocket
+        self.pocket_surface = False  # Focus draws a skin over the pocket (when turned on)
         #: what is labelled, in order: (protein, atom uid, ATOM_LABEL or RESIDUE_LABEL); a
         #: residue's label is kept on its first atom
         self.labels: dict[tuple[str, int, str], None] = {}
@@ -261,8 +263,9 @@ class WorkbenchSession:
         return self.display(id)
 
     def all_displays(self) -> list[displays.Display]:
-        """The proteins' displays and the pose's."""
-        return self.displays + ([self.pose] if self.pose is not None else [])
+        """The proteins' displays, the pose's and an inspected residue's ghost."""
+        pose = [self.pose] if self.pose is not None else []
+        return self.displays + pose + self.inspection.drawn(self.displays)
 
     def set_visible(self, protein: str, visible: bool) -> None:
         shown = self.display(protein)
@@ -914,7 +917,7 @@ class WorkbenchSession:
                 shown.set_state(saved.pop(shown.id))
         self._pending = saved
         self.measurements = _points(state.get("measurements"))
-        self.pocket_surface = state.get("pocket_surface", True) is not False
+        self.pocket_surface = state.get("pocket_surface", False) is True
         self.labels = dict.fromkeys(_labels(state.get("labels")))
         self.labelsChanged.emit()
         focused = _points([[state.get("focused")]])

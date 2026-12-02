@@ -21,6 +21,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from chemsuite.app.document.tools import ToolContext
@@ -155,6 +156,22 @@ def test_prepare_and_minimise_adds_two_proteins_in_one_step(opened, qtbot, fake)
     assert table.history.undo_label == "Prepare and minimize 1CRN"
     table.undo()
     assert list(table.assets) == ["1CRN"] and shown(opened, "1CRN")
+
+
+def test_a_report_line_of_a_minimised_copy_shows_where_its_residue_was(opened, qtbot, fake) -> None:
+    from chemsuite.macromolecule.workspace.inspected import BEFORE
+
+    ctx = ToolContext(opened)
+    prepare(opened, qtbot, MinimiseSettings())
+    session = tool.macromolecule_workspace(ctx).session()
+    prep, made = session.display("1CRN-prep"), session.display("1CRN-min")
+    s = made.structure
+    moved = np.linalg.norm(made.xyz - prep.xyz[prep.structure.indices(s.uid)], axis=1) > 0.1
+    residue = int(s.residue_of[np.flatnonzero(moved)[0]])
+    prepare_dialog.look_at(ctx, "1CRN-min", residue)
+    ghost = session.all_displays()[-1]
+    assert ghost.id == BEFORE + "1CRN-min" and ghost in session.scene.displays
+    assert np.allclose(ghost.xyz, prep.xyz[prep.structure.indices(ghost.structure.uid)])
 
 
 def test_a_minimisation_that_cannot_run_still_adds_the_prepared_protein(

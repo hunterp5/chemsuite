@@ -18,8 +18,9 @@
 The panel shows a :class:`~chemsuite.macromolecule.workspace.reports.PrepareReport` (kept with the
 document, so it comes back with it). A line marked ⚠ needs the user's eye: a near tie between
 two states, a chain break, a residue with no template. Clicking a line selects its residue in
-the workbench, and the panel is told who to ask for that (*select*), so it knows nothing about
-the table or the tools.
+the workbench and shows it as sticks, and the panel is told who to ask for that (*select*, and
+*stop* to put the residue back when the panel closes), so it knows nothing about the table or
+the tools.
 """
 
 from __future__ import annotations
@@ -52,11 +53,16 @@ class PrepareReportPanel(ToolPanel):
     tool_id = TOOL_ID
 
     def __init__(
-        self, report: PrepareReport, select: Callable[[str, int, str], None] | None = None
+        self,
+        report: PrepareReport,
+        select: Callable[[str, int, str], None] | None = None,
+        stop: Callable[[], None] | None = None,
     ) -> None:
         super().__init__()
         self.report = report
         self._select = select
+        self._stop = stop
+        self._looking = False  # a line was clicked: its residue is shown as sticks
         self.rows = QTreeWidget()
         self.rows.setHeaderLabels(list(HEADERS))
         self.rows.setRootIsDecorated(False)
@@ -117,6 +123,7 @@ class PrepareReportPanel(ToolPanel):
             residue = item.data(0, Qt.ItemDataRole.UserRole)
             if isinstance(residue, int) and residue >= 0:
                 self._select(self.report.protein, residue, item.text(1))
+                self._looking = True
                 return
 
     def state(self) -> dict:
@@ -124,3 +131,6 @@ class PrepareReportPanel(ToolPanel):
 
     def close_panel(self) -> None:
         self._select = None
+        if self._stop is not None and self._looking:
+            self._stop()
+        self._stop = None

@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The Macromolecule Viewer panel: session, tree, sequence strip, selection bar, menus, state."""
+"""The Macromolecule Viewer panel: session, tree, sequence strip, menus, state."""
 
 from __future__ import annotations
 
@@ -125,20 +125,20 @@ def test_hiding_a_protein_takes_it_out_of_the_scene(panel, table) -> None:
 # selecting
 
 
-def test_the_selection_bar_selects_and_marks_mistakes(panel) -> None:
-    bar, session = panel.selection_bar, panel.session
-    bar.field.setText("ligand")
-    assert bar.apply()
+def test_the_select_menu_picks_and_there_is_no_selection_field(panel) -> None:
+    from PySide6.QtWidgets import QAbstractSpinBox, QLineEdit
+
+    session = panel.session
+    action_in(menu_of(panel, "Select"), "Ligands").trigger()
     assert session.selected_count() == 31
-    assert bar.count.text() == "31 atoms, 1 residues"
-    bar.field.setText("protein and")
-    assert not bar.apply()
-    assert bar.field.toolTip().startswith("⚠")
-    assert bar.field.cursorPosition() == len("protein and")
-    assert session.selected_count() == 31  # a mistake changes nothing
-    bar.field.setText("")
-    bar.apply()
+    action_in(menu_of(panel, "Select"), "Clear Selection").trigger()
     assert session.selected_count() == 0
+    action_in(menu_of(panel, "Select"), "All").trigger()
+    shown = session.display("1ATP")
+    assert shown.selected[shown.active].all()
+    fields = [f for f in panel.findChildren(QLineEdit)
+              if not isinstance(f.parent(), QAbstractSpinBox)]  # fmt: skip
+    assert not fields  # the selection bar is gone
 
 
 def test_saved_selections_survive_by_uid(panel) -> None:
@@ -478,13 +478,12 @@ def test_the_context_menu_labels_measures_and_adds_a_ligand(panel) -> None:
 
 
 def test_around_adds_what_lies_near_the_selection(panel) -> None:
-    from chemsuite.macromolecule.ui.selection_bar import AROUND
+    from chemsuite.macromolecule.ui.select_menu import AROUND
 
-    bar, session = panel.selection_bar, panel.session
+    session = panel.session
     around = action_in(menu_of(panel, "Select"), "Around")
     assert not around.isEnabled()  # nothing selected
-    bar.pick("resn ATP")
-    assert bar.field.text() == "resn ATP"
+    session.select_text("resn ATP")
     atp = session.selected_count()
     around = action_in(menu_of(panel, "Select"), "Around").menu()
     titles = [a.text() for a in around.actions() if a.text()]
@@ -493,7 +492,7 @@ def test_around_adds_what_lies_near_the_selection(panel) -> None:
     shown = session.display("1ATP")
     s = shown.structure
     grown = session.selected_count()
-    assert grown > atp and bar.field.text() == ""
+    assert grown > atp
     for residue in np.unique(s.residue_of[shown.selected]):  # whole residues
         span = s.atoms_of(int(residue))
         assert shown.selected[span][shown.active[span]].all()
@@ -765,8 +764,7 @@ def test_without_3d_the_view_says_why_and_the_rest_works(qtbot, table, monkeypat
     qtbot.addWidget(panel)
     assert panel.view is None
     assert panel.views.currentWidget().text() == f"⚠ {graphics.TURNED_OFF}"
-    panel.selection_bar.field.setText("ligand")
-    assert panel.selection_bar.apply()
+    assert panel.session.select_text("ligand")
     panel.frame_selection()
     panel.reset_view()
     assert "camera" not in panel.state()
@@ -889,6 +887,8 @@ def test_focus_draws_a_skin_over_the_pocket(panel) -> None:
     s = structure("1atp.cif.gz")
     atp = int(s.residue_of[_atp_atom("N6")])
     session.focus("1ATP", atp)
+    assert not len(session.scene.pocket.triangles)  # off until Pocket Surface ▸ Show
+    session.show_pocket_surface(True)
     shown = session.display("1ATP")
     skin = session.scene.pocket
     assert len(skin.triangles)
@@ -909,6 +909,7 @@ def test_a_saved_focus_brings_its_pocket_skin_back(panel, table, qtbot, monkeypa
     from chemsuite.macromolecule.ui.panel import MacromoleculePanel
 
     s = structure("1atp.cif.gz")
+    panel.session.show_pocket_surface(True)
     panel.session.focus("1ATP", int(s.residue_of[_atp_atom("N6")]))
     state = panel.state()
     monkeypatch.setattr(graphics, "_problem", None)
@@ -924,7 +925,7 @@ def test_a_saved_focus_brings_its_pocket_skin_back(panel, table, qtbot, monkeypa
 
 
 def test_the_binding_site_picks_whole_residues(panel) -> None:
-    from chemsuite.macromolecule.ui.selection_bar import PICKS
+    from chemsuite.macromolecule.ui.select_menu import PICKS
 
     session = panel.session
     for title in ("Binding Site", "Ligands and Binding Site"):
@@ -1047,12 +1048,6 @@ def test_the_viewers_own_keys_while_focus_is_inside(panel, qtbot) -> None:
     panel.frame_selection = lambda: framed.append(1)
     qtbot.keyClick(panel.tree, Qt.Key.Key_F)
     assert framed == [1]
-    field = panel.selection_bar.field  # a text field keeps its own ⌘A and its letters
-    assert field.text() == "all"  # Select ▸ All shows what it selected, as the other picks do
-    field.clear()
-    field.setFocus()
-    qtbot.keyClicks(field, "f")
-    assert field.text() == "f" and framed == [1]
     panel.setParent(None)  # the fixture's panel outlives the window
 
 
