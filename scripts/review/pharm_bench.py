@@ -30,10 +30,13 @@ Steps, each skipping work already done::
     python scripts/review/pharm_bench.py fetch
     python scripts/review/pharm_bench.py hypothesis --engine cdpkit
     python scripts/review/pharm_bench.py hypothesis --engine chemsuite
+    python scripts/review/pharm_bench.py selfmatch          # gate 1
+    python scripts/review/pharm_bench.py speed              # gate 4, our own half
     python scripts/review/pharm_bench.py score   # tables to paste into the review
 
-``docs/pharmacophore/h0-review.md`` holds the measurements **and** what they mean, so ``score``
-prints to the screen: paste its tables in rather than redirecting over the review.
+``docs/pharmacophore/h0-review.md`` (the hypotheses) and ``h1-review.md`` (the gates) hold the
+measurements **and** what they mean, so ``score`` prints to the screen: paste its tables in rather
+than redirecting over a review.
 
 **The gates** (PHARMACOPHORE_PLAN H0), reported with their numbers and never called met by
 hand-waving:
@@ -49,8 +52,10 @@ CDPKit is the comparator and never the engine: ``CDPL.Pharm`` is imported here a
 the app (``tests/test_architecture.py`` holds that). It ships a wheel on Windows 3.10/3.12/3.14,
 macOS 26+ arm64 and Linux x86-64, which is enough to measure on; the app runs everywhere.
 
-Gates 2 and 3 need a matcher, so ``screen`` lands with H1. ``hypothesis`` and ``score`` work
-now: ``--engine chemsuite`` says what is missing until ``chemsuite/pharmacophore`` exists.
+``selfmatch`` (gate 1) and ``speed`` (gate 4's own half) came with H1's matcher. **Gates 2 and
+3 still need CDPKit's matcher** (``Pharm.PharmacophoreAlignment``) fed the same hypothesis as
+ours, and gate 3 the ten DUD-E targets ``fetch`` downloads: neither is written yet, and
+``docs/pharmacophore/h1-review.md`` says so rather than leaving a number out.
 """
 
 from __future__ import annotations
@@ -62,6 +67,8 @@ import tarfile
 import time
 import urllib.request
 from pathlib import Path
+
+import numpy as np
 
 REPO = Path(__file__).resolve().parents[2]
 ROOT = REPO / "samples" / "pharmacophore"
@@ -120,6 +127,101 @@ def hypothesis(engine: str, only: list[str]) -> None:
     (folder / f"{engine}.json").write_text(json.dumps(made, indent=1, sort_keys=True))
 
 
+def selfmatch(only: list[str]) -> None:
+    """Gate 1: a native ligand's own conformer against its own receptor-derived hypothesis. The
+    answer must be the identity: every required feature met, RMSD 0, the ligand not moved."""
+    _app()
+    from chemsuite.macromolecule.chem import ligands
+    from chemsuite.macromolecule.structure import io as structures
+    from chemsuite.pharmacophore import match as matching
+    from chemsuite.pharmacophore import receptor
+
+    out = {}
+    for name, code in COMPLEXES:
+        path = REPO / "samples" / name
+        if (only and name not in only) or not path.exists():
+            print(f"{name}: not in samples/ (local data), skipped")
+            continue
+        structure = structures.read(str(path))
+        residue = receptor.residue_of_code(structure, code)
+        hypothesis = receptor.from_complex(structure, residue)
+        mol = ligands.to_mol(structure, residue).mol
+        xyz = np.array(mol.GetConformer().GetPositions())
+        start = time.perf_counter()
+        found = matching.match_molecule(hypothesis, mol)
+        seconds = time.perf_counter() - start
+        optional = sum(1 for f in hypothesis.features if f.optional)
+        row = {"features": len(hypothesis.enabled), "optional": optional,
+               "needed": hypothesis.needed, "seconds": round(seconds, 4)}  # fmt: skip
+        if found is None:
+            row["matched"] = 0
+            print(f"{name} {code}: NO MATCH of {row['features']} features", flush=True)
+        else:
+            row |= {"matched": len(found.pairs), "rmsd": round(found.rmsd, 4),
+                    "score": round(found.score, 4),
+                    "moved": round(float(np.abs(found.moved(xyz) - xyz).max()), 4)}  # fmt: skip
+            print(f"{name} {code}: {row['matched']}/{row['features']} features, "
+                  f"RMSD {row['rmsd']:.3f} Å, score {row['score']:.3f}, "
+                  f"moved {row['moved']:.3f} Å, {seconds * 1000:.0f} ms", flush=True)  # fmt: skip
+        out[name] = row
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "selfmatch.json").write_text(json.dumps(out, indent=1, sort_keys=True))
+
+
+def speed(conformers: int) -> None:
+    """Gate 4's own half: conformers matched a second on one core, with perception beside it, on
+    conformers generated afresh from each complex's ligand."""
+    _app()
+    from rdkit import Chem
+    from rdkit.Chem import AllChem
+
+    from chemsuite.macromolecule.chem import ligands
+    from chemsuite.macromolecule.structure import io as structures
+    from chemsuite.pharmacophore import match as matching
+    from chemsuite.pharmacophore import perceive, receptor
+
+    out = {}
+    for name, code in COMPLEXES:
+        path = REPO / "samples" / name
+        if not path.exists():
+            print(f"{name}: not in samples/ (local data), skipped")
+            continue
+        structure = structures.read(str(path))
+        residue = receptor.residue_of_code(structure, code)
+        hypothesis = receptor.from_complex(structure, residue)
+        native = ligands.to_mol(structure, residue).mol
+        probe = Chem.AddHs(Chem.MolFromSmiles(Chem.MolToSmiles(Chem.RemoveHs(native))))
+        if not len(AllChem.EmbedMultipleConfs(probe, numConfs=conformers, randomSeed=7)):
+            print(f"{name} {code}: would not embed")
+            continue
+        ids = [c.GetId() for c in probe.GetConformers()]
+        heavy = [atom.GetAtomicNum() != 1 for atom in probe.GetAtoms()]
+        start = time.perf_counter()
+        found = [perceive.perceive(probe, i) for i in ids]
+        perceiving = time.perf_counter() - start
+        start = time.perf_counter()
+        hits = 0
+        for i, features in zip(ids, found, strict=True):
+            xyz = np.array(probe.GetConformer(i).GetPositions())
+            hits += matching.match(hypothesis, features, xyz[heavy]) is not None
+        matched = time.perf_counter() - start
+        out[name] = {"ligand": code, "features": len(hypothesis.enabled),
+                     "exclusions": len(hypothesis.exclusions), "conformers": len(ids),
+                     "hits": hits, "match_ms": round(matched / len(ids) * 1000, 2),
+                     "perceive_ms": round(perceiving / len(ids) * 1000, 2)}  # fmt: skip
+        print(f"{name} {code}: {len(ids)} conformers, {hits} matched, "
+              f"{len(ids) / matched:,.0f} a second ({out[name]['match_ms']:.1f} ms each), "
+              f"perception {out[name]['perceive_ms']:.1f} ms each", flush=True)  # fmt: skip
+    OUT.mkdir(parents=True, exist_ok=True)
+    (OUT / "speed.json").write_text(json.dumps(out, indent=1, sort_keys=True))
+
+
+def _app() -> None:
+    """chemsuite on the path, for the steps that use the engine."""
+    if str(REPO) not in sys.path:
+        sys.path.insert(0, str(REPO))
+
+
 def score() -> None:
     """The gates, as a markdown table of what has been measured so far."""
     print("# Pharmacophore H0: the gates\n")
@@ -137,9 +239,47 @@ def score() -> None:
             kinds = ", ".join(f"{k} {n}" for k, n in sorted(_counts(run["features"]).items()))
             print(f"| {name} | {code} | {engine} | {len(run['features'])} | {kinds} | "
                   f"{run['exclusions']} | {run['seconds']:.2f} |")  # fmt: skip
-    for gate in ("self-match (gate 1)", "hit-set agreement with CDPKit (gate 2)",
-                 "enrichment on the ten DUD-E targets (gate 3)", "speed (gate 4)"):  # fmt: skip
-        print(f"\n## {gate}\n\nNot measured yet: it needs the matcher (H1).")
+    _gate_one()
+    _gate_four()
+    for gate, missing in (
+        ("hit-set agreement with CDPKit (gate 2)",
+         "Not measured: it needs CDPKit's own matcher (`Pharm.PharmacophoreAlignment`) fed the "
+         "hypothesis ours is fed, which is not written yet."),
+        ("enrichment on the ten DUD-E targets (gate 3)",
+         "Not measured: it needs gate 2's screen and the ten DUD-E targets (`fetch`), which are "
+         "not on this machine."),
+    ):  # fmt: skip
+        print(f"\n## {gate}\n\n{missing}")
+
+
+def _gate_one() -> None:
+    runs = _read(OUT / "selfmatch.json")
+    print("\n## self-match (gate 1)\n")
+    if not runs:
+        print("Not measured yet: run `pharm_bench.py selfmatch`.")
+        return
+    print("| Complex | Features | Optional | Matched | RMSD Å | Score | Moved Å | ms |")
+    print("|---|---|---|---|---|---|---|---|")
+    for name, run in sorted(runs.items()):
+        print(f"| {name} | {run['features']} | {run['optional']} | "
+              f"{run['matched']}/{run['features']} | {run.get('rmsd', float('nan')):.3f} | "
+              f"{run.get('score', float('nan')):.3f} | {run.get('moved', float('nan')):.3f} | "
+              f"{run['seconds'] * 1000:.0f} |")  # fmt: skip
+
+
+def _gate_four() -> None:
+    runs = _read(OUT / "speed.json")
+    print("\n## speed (gate 4)\n")
+    if not runs:
+        print("Not measured yet: run `pharm_bench.py speed`.")
+        return
+    print("| Complex | Ligand | Features | Exclusions | Conformers | Matched | "
+          "Match ms | Perceive ms |")  # fmt: skip
+    print("|---|---|---|---|---|---|---|---|")
+    for name, run in sorted(runs.items()):
+        print(f"| {name} | {run['ligand']} | {run['features']} | {run['exclusions']} | "
+              f"{run['conformers']} | {run['hits']} | {run['match_ms']:.1f} | "
+              f"{run['perceive_ms']:.1f} |")  # fmt: skip
 
 
 # --- the engines ---------------------------------------------------------------------------
@@ -192,8 +332,8 @@ def _cdpkit_hypothesis(path: Path, code: str) -> tuple[list[dict], int]:
 
 
 def _chemsuite_hypothesis(path: Path, code: str) -> tuple[list[dict], int]:
-    """Ours, once H1 has built it (chemsuite/pharmacophore/receptor.py)."""
-    sys.path.insert(0, str(REPO))
+    """Ours (chemsuite/pharmacophore/receptor.py)."""
+    _app()
     from importlib.util import find_spec
 
     if find_spec("chemsuite.pharmacophore") is None:
@@ -235,12 +375,20 @@ def main() -> None:
     p_hypothesis = steps.add_parser("hypothesis")
     p_hypothesis.add_argument("--engine", required=True, choices=["cdpkit", "chemsuite"])
     p_hypothesis.add_argument("--only", default="", help="complex files, comma separated")
+    p_selfmatch = steps.add_parser("selfmatch")
+    p_selfmatch.add_argument("--only", default="", help="complex files, comma separated")
+    p_speed = steps.add_parser("speed")
+    p_speed.add_argument("--conformers", type=int, default=50)
     steps.add_parser("score")
     args = parser.parse_args()
     if args.step == "fetch":
         fetch(args.target or list(TARGETS))
     elif args.step == "hypothesis":
         hypothesis(args.engine, [n for n in args.only.split(",") if n])
+    elif args.step == "selfmatch":
+        selfmatch([n for n in args.only.split(",") if n])
+    elif args.step == "speed":
+        speed(args.conformers)
     else:
         score()
 

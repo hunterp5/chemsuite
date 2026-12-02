@@ -98,8 +98,14 @@ TOLERANCE = {
     HALOGEN: 1.2,
 }
 
-#: default half-angle allowed off a direction, degrees
-ANGLE = {ACCEPTOR: 45.0, DONOR: 45.0, RING: 30.0, HALOGEN: 30.0}
+#: default half-angle allowed off a direction, degrees. A polar atom's is PLIP's own bisector
+#: cut-off (``interactions.HBOND_BISECTOR_ANGLE``), which is the cone a hydrogen or a lone pair is
+#: taken to sweep when the atom has two or more heavy neighbors to place it
+ANGLE = {ACCEPTOR: 50.0, DONOR: 50.0, RING: 30.0, HALOGEN: 30.0}
+#: and the cone it sweeps with only one: a hydroxyl's hydrogen turns about its single bond and a
+#: carbonyl's lone pairs stand out either side of it, so anything up to square to that bond is
+#: fair (``interactions.HBOND_NEIGHBOUR_ANGLE``)
+WIDE_ANGLE = 90.0
 
 
 def _point(value: Any, what: str) -> tuple[float, float, float]:

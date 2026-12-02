@@ -45,12 +45,15 @@ would swallow a ligand atom is dropped, so the ligand that made the hypothesis s
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 import numpy as np
 from scipy.spatial import cKDTree
 
-from chemsuite.macromolecule.chem import interactions
+from chemsuite.macromolecule.chem import interactions, ligands
 from chemsuite.macromolecule.structure.model import AMINO, WATER, Structure
 
+from . import perceive
 from .model import (
     ACCEPTOR,
     DONOR,
@@ -58,6 +61,7 @@ from .model import (
     HALOGEN,
     HYDROPHOBE,
     METAL,
+    NAMES,
     NEGATIVE,
     POSITIVE,
     RING,
@@ -124,13 +128,14 @@ def from_complex(
     theirs = interactions.features(s, near, active, model, smiles)
     xyz = s.xyz(model).astype(np.float64)
     neighbors = _neighbors(s)
+    own = _own_features(s, residue, active, model, smiles)
     features: dict[tuple[str, tuple[int, ...]], Feature] = {}
     for k in range(len(found)):
         if not query[int(found.a[k])]:
             continue  # a water bridge's far leg: the ligand is not on this side of it
-        made = _feature(s, found, k, mine, theirs, xyz, neighbors, water_bridges)
-        if made is not None:
-            key, feature = made
+        asked = _asked(s, found, k, mine, theirs, xyz, neighbors, water_bridges)
+        if asked is not None:
+            key, feature = _place(asked, own, xyz, neighbors)
             features.setdefault(key, feature)
     entry = s.meta.get("id", "")
     return Hypothesis(
@@ -142,7 +147,83 @@ def from_complex(
     )
 
 
-def _feature(
+def _own_features(
+    s: Structure,
+    residue: int,
+    active: np.ndarray,
+    model: int,
+    smiles: dict[int, str] | None,
+) -> dict[tuple[str, int], tuple[Feature, tuple[int, ...]]]:
+    """The ligand's **own** perceived features (:func:`~.perceive.located`), by the type and the
+    atom each covers.
+
+    A hypothesis puts its features where these are, so a conformer of the same ligand perceived
+    on its own meets them exactly: a hydrophobic contact on a phenyl's carbon becomes the ring's
+    lumped center, not that carbon, which is where perception would look for it.
+    """
+    try:
+        mol = ligands.to_mol(
+            s, residue, smiles=(smiles or {}).get(residue), active=active, model=model
+        ).mol
+    except (ValueError, RuntimeError):
+        return {}
+    index = [s.index_of_uid[atom.GetIntProp("uid")] for atom in mol.GetAtoms()]
+    out: dict[tuple[str, int], tuple[Feature, tuple[int, ...]]] = {}
+    for feature, atoms in perceive.located(mol):
+        mapped = tuple(sorted(index[atom] for atom in atoms))
+        for atom in mapped:
+            out.setdefault((feature.kind, atom), (feature, mapped))
+    return out
+
+
+@dataclass(frozen=True)
+class _Asked:
+    """What one interaction asks of a ligand: a type, the atoms it is on, a direction and a
+    plain-words origin."""
+
+    kind: str
+    atoms: tuple[int, ...]
+    direction: np.ndarray | None
+    origin: str
+
+
+def _place(
+    asked: _Asked,
+    own: dict[tuple[str, int], tuple[Feature, tuple[int, ...]]],
+    xyz: np.ndarray,
+    neighbors: dict[int, list[int]],
+) -> tuple[tuple[str, tuple[int, ...]], Feature]:
+    """One interaction's feature, on the ligand's own perceived feature where it has one.
+
+    Where it has none — an ML on an atom perception does not call a ligator, a D on an oxygen it
+    calls an acceptor only — the feature is still made, on the atom itself, but marked
+    **optional**: nothing the ligand's own perception produces could ever meet it, so a required
+    one would make the hypothesis unsatisfiable.
+    """
+    angle = perceive.cone(asked.kind, asked.atoms[0], neighbors)
+    hit = next((own[(asked.kind, atom)] for atom in asked.atoms if (asked.kind, atom) in own), None)
+    if hit is not None:
+        feature, members = hit
+        return (asked.kind, members), Feature.make(
+            asked.kind,
+            feature.center,
+            asked.direction if asked.direction is not None else feature.vector,
+            angle=angle,
+            label=NAMES[asked.kind],
+            origin=asked.origin,
+        )
+    return (asked.kind, tuple(sorted(asked.atoms))), Feature.make(
+        asked.kind,
+        xyz[list(asked.atoms)].mean(axis=0),
+        asked.direction,
+        angle=angle,
+        label=NAMES[asked.kind],
+        origin=f"{asked.origin} (not one of the ligand's own features)",
+        optional=True,
+    )
+
+
+def _asked(
     s: Structure,
     found: interactions.Interactions,
     k: int,
@@ -151,27 +232,23 @@ def _feature(
     xyz: np.ndarray,
     neighbors: dict[int, list[int]],
     water_bridges: bool,
-) -> tuple[tuple[str, tuple[int, ...]], Feature] | None:
-    """The ligand-side feature of one interaction, with the key two interactions share when
-    they ask for the same thing, or ``None`` for one that makes no feature."""
+) -> _Asked | None:
+    """What one interaction asks of the ligand, or ``None`` where it asks nothing."""
     kind = int(found.kind[k])
     a, b = int(found.a[k]), int(found.b[k])
     origin = interactions.describe(s, found, k)
     towards = xyz[b] - xyz[a]
     if kind == interactions.HBOND or (kind == interactions.WATER_BRIDGE and water_bridges):
-        polar = _polar_side(found, k, a, b, mine, theirs, xyz)
-        return (polar, (a,)), Feature.make(polar, xyz[a], towards, origin=origin)
+        return _Asked(_polar_side(found, k, a, b, mine, theirs, xyz), (a,), towards, origin)
     if kind == interactions.SALT_BRIDGE:
-        charge = POSITIVE if a in mine.positive else NEGATIVE
-        return (charge, (a,)), Feature.make(charge, xyz[a], origin=origin)
+        return _Asked(POSITIVE if a in mine.positive else NEGATIVE, (a,), None, origin)
     if kind == interactions.HYDROPHOBIC:
-        return (HYDROPHOBE, (a,)), Feature.make(HYDROPHOBE, xyz[a], origin=origin)
+        return _Asked(HYDROPHOBE, (a,), None, origin)
     if kind == interactions.HALOGEN:
         carbons = [n for n in neighbors.get(a, ()) if int(s.element[n]) == 6]
-        direction = None if not carbons else xyz[a] - xyz[carbons[0]]
-        return (HALOGEN, (a,)), Feature.make(HALOGEN, xyz[a], direction, origin=origin)
+        return _Asked(HALOGEN, (a,), None if not carbons else xyz[a] - xyz[carbons[0]], origin)
     if kind == interactions.METAL:
-        return (METAL, (a,)), Feature.make(METAL, xyz[a], origin=origin)
+        return _Asked(METAL, (a,), None, origin)
     if kind in (interactions.PI_STACK, interactions.CATION_PI):
         return _pi(a, mine, xyz, np.asarray(found.end[k], float), origin)
     return None
@@ -204,20 +281,18 @@ def _pi(
     xyz: np.ndarray,
     partner: np.ndarray,
     origin: str,
-) -> tuple[tuple[str, tuple[int, ...]], Feature] | None:
+) -> _Asked | None:
     """π-stacking, and a cation–π the ligand's ring or its cation makes. ``a`` is the ligand's
     atom: a ring's first atom, or the cation."""
     ring = next((r for r in mine.rings if r[0] == a), None)
     if ring is None:
-        if a in mine.positive:
-            return (POSITIVE, (a,)), Feature.make(POSITIVE, xyz[a], origin=origin)
-        return None
+        return _Asked(POSITIVE, (a,), None, origin) if a in mine.positive else None
     points = xyz[list(ring)]
     center = points.mean(axis=0)
     normal = np.linalg.svd(points - center)[2][2]
     if normal @ (partner - center) < 0.0:
         normal = -normal  # pointed at the partner; the matcher reads it either way about
-    return (RING, tuple(sorted(ring))), Feature.make(RING, center, normal, origin=origin)
+    return _Asked(RING, tuple(sorted(ring)), normal, origin)
 
 
 def _neighbors(s: Structure) -> dict[int, list[int]]:

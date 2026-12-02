@@ -4,9 +4,12 @@ Plan approved 2026-12-01. ROADMAP §7a 2 ("protein pharmacophores") and §6 Tier
 pharmacophore screen"), which `docs/SIMILARITY_PLAN.md` deferred. Phases are named H0 to H6
 (H for hypothesis), which keeps them apart from Prepare's P phases and Alignment's A phases.
 
-**Status (2026-12-01):** H0 done. **H1 half done:** `model.py`, `perceive.py` with
-`data/features.json`, and `receptor.py` are in, with their tests; `match.py` and `score.py`, and
-with them the four gates, are what is left of it.
+**Status (2026-12-01):** H0 and **H1 done** ([pharmacophore/h1-review.md](pharmacophore/h1-review.md)):
+the whole Qt-free engine is in with 49 tests. **Gate 1 (self-match) passes at RMSD 0.000 Å** on
+five sample complexes and nine test ones, and gate 4's own half is measured (34–184 conformers a
+second on one core). **Gates 2 and 3 are still open**: they need CDPKit's matcher fed our
+hypothesis, and the ten DUD-E targets, neither of which is written or fetched. H2 (kept with the
+document, drawn in the pocket) is next.
 
 ## Context
 
@@ -268,7 +271,8 @@ features in 3D.
   field intact.
 - Engine: self-match RMSD ≈ 0 on a native complex; a feature added by hand changes the match as
   expected; an exclusion sphere rejects a pose that otherwise fits.
-- Benchmark: `scripts/review/pharm_bench.py`, with its numbers in `docs/pharmacophore/h0-review.md`
+- Benchmark: `scripts/review/pharm_bench.py` (`hypothesis`, `selfmatch`, `speed`, `score`), with
+  its numbers in `docs/pharmacophore/h0-review.md` and `h1-review.md`
   and shown to the user before any gate is called met.
 - In the app: open `samples/5GNK.cif`, Prepare, focus the ligand, Tools ▸ Pharmacophore… from its
   interactions — spheres and direction cones draw in the pocket; edit a tolerance and a type;

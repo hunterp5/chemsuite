@@ -45,11 +45,13 @@ from rdkit import Chem
 
 from .model import (
     ACCEPTOR,
+    ANGLE,
     DIRECTED,
     DONOR,
     FROM_LIGAND,
     HALOGEN,
     NAMES,
+    WIDE_ANGLE,
     Feature,
     Hypothesis,
 )
@@ -101,6 +103,12 @@ def definitions() -> tuple[Definition, ...]:
 
 def perceive(mol: Chem.Mol, conformer: int = -1) -> tuple[Feature, ...]:
     """Every feature of *mol*'s conformer, in the order the definitions are listed."""
+    return tuple(feature for feature, _atoms in located(mol, conformer))
+
+
+def located(mol: Chem.Mol, conformer: int = -1) -> tuple[tuple[Feature, tuple[int, ...]], ...]:
+    """Every feature with the atoms it was perceived on, which is how a receptor-based hypothesis
+    puts its features where this molecule's own are (:mod:`.receptor`)."""
     if not mol.GetNumConformers():
         raise ValueError("a pharmacophore needs a molecule with 3D coordinates")
     xyz = np.array(mol.GetConformer(conformer).GetPositions(), float)
@@ -121,10 +129,11 @@ def perceive(mol: Chem.Mol, conformer: int = -1) -> tuple[Feature, ...]:
                     definition.kind,
                     center,
                     direction,
+                    angle=cone(definition.kind, atoms[0], neighbors),
                     label=NAMES[definition.kind],
                     origin=definition.name,
                 )
-    return tuple(_without_lumped_members(found).values())
+    return tuple((feature, key[1]) for key, feature in _without_lumped_members(found).items())
 
 
 def hypothesis(
@@ -188,6 +197,16 @@ def _without_lumped_members(found: dict) -> dict:
 
 
 # -- directions ---------------------------------------------------------------------------------
+
+
+def cone(kind: str, atom: int, neighbors: dict[int, list[int]]) -> float:
+    """How wide a cone a directed feature's direction stands for: a polar atom with one heavy
+    neighbor only says which half of space its hydrogen or lone pair is in
+    (:data:`~.model.WIDE_ANGLE`), where two or more place it (:data:`~.model.ANGLE`)."""
+    default = ANGLE.get(kind, 45.0)
+    if kind in (DONOR, ACCEPTOR) and len(neighbors.get(atom, ())) < 2:
+        return WIDE_ANGLE
+    return default
 
 
 def _neighbors(mol: Chem.Mol) -> dict[int, list[int]]:

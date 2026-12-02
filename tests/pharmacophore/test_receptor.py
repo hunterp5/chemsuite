@@ -76,9 +76,16 @@ def test_atp_is_charged_and_holds_two_manganese(kinase) -> None:
 
 
 def test_a_hydrophobic_pocket(lysozyme) -> None:
-    """JZ4 in T4 lysozyme: one hydrogen bond and a cage of hydrophobic contacts."""
+    """JZ4 in T4 lysozyme: one hydrogen bond and a cage of hydrophobic contacts, six of them,
+    which become four features — the ones on the phenol's ring share the ring's lumped
+    hydrophobe, which is the feature perception would look for."""
     found = receptor.from_complex(lysozyme, "JZ4")
-    assert found.counts() == {m.DONOR: 1, m.HYDROPHOBE: 6}
+    assert found.counts() == {m.DONOR: 1, m.HYDROPHOBE: 4}
+    xyz = lysozyme.xyz().astype(float)
+    off_atom = [
+        f for f in found.features if np.linalg.norm(xyz - np.array(f.center), axis=1).min() > 0.5
+    ]
+    assert len(off_atom) == 1 and off_atom[0].kind == m.HYDROPHOBE  # the ring's own center
 
 
 def test_water_bridges_are_offered_and_not_assumed(kinase) -> None:
@@ -111,6 +118,7 @@ def test_a_ligand_with_no_such_code(egfr) -> None:
 
 def _stacked_rings() -> Structure:
     """A benzene parallel to a phenylalanine's ring, 3.6 Å above it: π-stacking."""
+
     def ring(z: float, radius: float = 1.39):
         return [
             (radius * np.cos(k * np.pi / 3), radius * np.sin(k * np.pi / 3), z) for k in range(6)
