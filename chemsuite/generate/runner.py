@@ -53,8 +53,18 @@ from .config import (
     run_paths,
     wsl_file,
 )
+from .learn import LearnResult, StepLine, read_learned, step_of
+from .objective import Objective
 from .priors import prior_for
 from .result import Generated, read_csv
+from .stage import (
+    LearnOptions,
+    learn_paths,
+    seeds_file,
+    spec_file,
+    summary_csv,
+)
+from .stage import render_toml as render_learning
 
 log = logging.getLogger(__name__)
 
@@ -68,6 +78,8 @@ PROBE_TIMEOUT_S = 180.0
 
 #: called with each line of the run's log worth showing
 Messages = Callable[[str], None]
+#: called with each step a campaign reports, as its log line gave it
+Steps = Callable[[StepLine], None]
 
 
 class GenerateError(WorkerError):
@@ -210,6 +222,73 @@ def sample(
     return made
 
 
+def learn(
+    found: Interpreter,
+    folder: Path,
+    options: LearnOptions,
+    objective: Objective,
+    seeds: list[str],
+    priors: Path,
+    *,
+    progress: Progress | None = None,
+    cancel: CancelToken | None = None,
+    steps: Steps | None = None,
+    messages: Messages | None = None,
+    reuse: bool = True,
+) -> LearnResult:
+    """Run one reinforcement-learning campaign in *folder*, and read its molecules back.
+
+    *steps* is called with each step REINVENT reports, which is what draws the pane's curve. A
+    cancel raises :class:`~chemsuite.core.jobs.Cancelled` carrying the molecules of every step
+    that finished — unlike sampling, a stopped campaign keeps both those and its checkpoint
+    (``docs/generate/phase0.md`` §5), so the dialog runs this with ``keep_partial=True``.
+    """
+    generator = generator_for(options.generator)
+    folder.mkdir(parents=True, exist_ok=True)
+    if generator.seeds:
+        seeds_file(folder).write_text(render_seeds(seeds), encoding="utf-8", newline="\n")
+    spec_file(folder).write_text(objective.to_json(), encoding="utf-8")
+
+    for_worker = learn_paths(options, folder, priors, found.wsl)
+    toml = folder / "learn.toml"
+    toml.write_text(render_learning(options, for_worker, objective), encoding="utf-8", newline="\n")
+    log_file = folder / "learn.log"
+    output = summary_csv(folder)
+    wanted = max(1, int(options.steps))
+
+    def line(text: str) -> None:
+        found_step = step_of(text)
+        if found_step is not None:
+            if progress is not None:
+                progress(min(found_step.step, wanted), wanted)
+            if steps is not None:
+                steps(found_step)
+        if messages is not None:
+            messages(text)
+
+    if progress is not None:
+        progress(0, wanted)
+    worker = worker_for(found) if reuse else Worker(found)
+    try:
+        reply = worker.sample_one(
+            wsl_file(toml, found.wsl),
+            wsl_file(log_file, found.wsl),
+            options.device,
+            cancel,
+            line,
+        )
+    except Cancelled:
+        worker.close()
+        raise Cancelled(read_learned(output, limit=options.limit)) from None
+    finally:
+        if not reuse:
+            worker.close()
+
+    if not reply.ok:
+        raise GenerateError(f"{reply.error}\n{reply.tail}".strip())
+    return read_learned(output, limit=options.limit)
+
+
 def probe(found: Interpreter | None) -> tuple[bool, str]:
     """Whether REINVENT can be run, for Settings' Test button, and what it says it is.
 
@@ -238,7 +317,12 @@ def probe(found: Interpreter | None) -> tuple[bool, str]:
 
 def missing_prior(options: SampleOptions, priors: Path) -> str:
     """Why the chosen generator cannot run from *priors*, or ``""``."""
-    generator = generator_for(options.generator)
+    return missing_prior_for(options.generator, priors)
+
+
+def missing_prior_for(key: str, priors: Path) -> str:
+    """Why the generator *key* names cannot run from *priors*, or ``""``."""
+    generator = generator_for(key)
     path = prior_for(generator, priors)
     if path.is_file():
         return ""

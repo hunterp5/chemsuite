@@ -37,6 +37,11 @@ first seed            behaviour
 ``PARTIAL``           it writes some rows, then waits to be stopped
 anything else         the recorded rows, then a clean exit
 ====================  ==========================================================
+
+A ``staged_learning`` config has no seeds to signal with for de novo, so its knob is the
+``FAKE_REINVENT_LEARN`` environment variable (:func:`learning_environment`): ``""`` runs the
+config's steps and exits cleanly, ``fail`` exits 1 after two steps, and ``wait`` keeps stepping
+slowly so a test can cancel it.
 """
 
 from __future__ import annotations
@@ -71,6 +76,71 @@ def _log(text):
     sys.stderr.flush()
 
 
+def _smiles():
+    """The recorded molecules, SMILES only: what a learning step pretends to have sampled."""
+    recorded = os.environ.get("FAKE_REINVENT_ROWS", "")
+    rows = [line for line in recorded.splitlines() if line][1:]
+    return [line.split(",")[0] for line in rows] or ["c1ccccc1"]
+
+
+def _learn(config, parameters):
+    """A staged_learning run: a log line and a batch of rows a step, and a checkpoint.
+
+    The checkpoint is written each step rather than only at the end, which is where this differs
+    from REINVENT: a real run writes it when it is signalled, and Windows cannot deliver a signal
+    to a handler, so a cancel test would have nothing to look at.
+    """
+    mode = os.environ.get("FAKE_REINVENT_LEARN", "")
+    stage = config["stage"][0]
+    steps = int(stage["max_steps"])
+    batch = int(parameters.get("batch_size", 4))
+    names = [
+        item["name"]
+        for item in stage["scoring"]["component"][0]["ExternalProcess"]["endpoint"]
+    ]
+    header = ["Agent", "Prior", "Target", "Score", "SMILES", "SMILES_state"]
+    for name in names:
+        header += [name, "%s (raw)" % name]
+    header.append("step")
+    molecules = _smiles()
+
+    path = "%s_1.csv" % parameters["summary_csv_prefix"]
+    with open(path, "w", encoding="utf-8", newline="\n") as out:
+        out.write(",".join(header) + "\n")
+        out.flush()
+        for step in range(1, (300 if mode == "wait" else steps) + 1):
+            score = min(0.5 + 0.01 * step, 0.99)
+            for index in range(batch):
+                smiles = molecules[(step + index) % len(molecules)]
+                # the last of each batch does not parse, as a real run's batch has some
+                state = 0 if index == batch - 1 else 1
+                row = [
+                    "%.2f" % (40.0 - 0.1 * step),
+                    "38.00",
+                    "36.00",
+                    "%.3f" % (score if state else 0.0),
+                    smiles,
+                    str(state),
+                ]
+                for _ in names:
+                    row += ["%.3f" % score, "%.3f" % (score * 10.0)]
+                row.append(str(step))
+                out.write(",".join(row) + "\n")
+            out.flush()
+            with open(stage["chkpt_file"], "w", encoding="utf-8") as chkpt:
+                chkpt.write("step %d\n" % step)
+            _log(
+                "Score: %.2f Agent NLL: %.2f Valid:  %d%% Step: %d"
+                % (score, 40.0 - 0.1 * step, 100 * (batch - 1) // batch, step)
+            )
+            if mode == "fail" and step >= 2:
+                _log("RuntimeError: the fake was asked to fail")
+                raise SystemExit(1)
+            if mode == "wait":
+                time.sleep(0.1)
+    _log("Finished REINVENT")
+
+
 def main_script():
     args = [a for a in sys.argv[1:] if a]
     if "--version" in args:
@@ -83,6 +153,14 @@ def main_script():
     with open(args[-1], "rb") as handle:
         config = tomllib.load(handle)
     parameters = config["parameters"]
+
+    if config.get("run_type") == "staged_learning":
+        _log("Started REINVENT %s on a fake" % VERSION)
+        _log(HASH_NOISE % parameters["prior_file"])
+        _log("Using device %s" % device)
+        _log("Starting Staged Learning")
+        _learn(config, parameters)
+        return
 
     seeds = []
     smiles_file = parameters.get("smiles_file", "")
@@ -187,3 +265,9 @@ RECORDED_ANALOGS = "\n".join(
 def recorded_environment(monkeypatch, rows: str = RECORDED_DENOVO) -> None:
     """Put the recorded CSV where the stub will find it."""
     monkeypatch.setenv("FAKE_REINVENT_ROWS", rows)
+
+
+def learning_environment(monkeypatch, mode: str = "", rows: str = RECORDED_DENOVO) -> None:
+    """Put the recorded molecules in place and tell the stub how a campaign should go."""
+    recorded_environment(monkeypatch, rows)
+    monkeypatch.setenv("FAKE_REINVENT_LEARN", mode)

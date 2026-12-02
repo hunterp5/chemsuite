@@ -51,6 +51,12 @@ TITLES = {
     "R-groups": "R-groups",
     "Warheads": "Warheads",
     "Linker": "Linker",
+    # a staged-learning run's own columns (``docs/generate/phase2.md`` §4)
+    "Score": "Score",
+    "Agent": "Agent NLL",
+    "Prior": "Prior NLL",
+    "Target": "Target NLL",
+    "step": "Step",
 }
 #: read to decide what to keep, never shown
 VALIDITY = "SMILES_state"
@@ -85,7 +91,7 @@ def read_csv(path: Path, generator: Generator, *, drop_input: bool = True) -> Ge
     A missing file, an empty one or one with only a header gives an empty result rather than an
     error: a run that was cancelled before it wrote anything is a normal outcome.
     """
-    rows, header = _rows(path)
+    rows, header = rows_of(path)
     if not header:
         return Generated()
 
@@ -94,7 +100,7 @@ def read_csv(path: Path, generator: Generator, *, drop_input: bool = True) -> Ge
     invalid = 0
     same = 0
     for row in rows:
-        if not _valid(row, header):
+        if not is_valid(row, header):
             invalid += 1
             continue
         if drop_input and _is_its_input(row):
@@ -105,8 +111,12 @@ def read_csv(path: Path, generator: Generator, *, drop_input: bool = True) -> Ge
     return Generated(columns=columns, invalid=invalid, same_as_input=same)
 
 
-def _rows(path: Path) -> tuple[list[dict[str, str]], list[str]]:
-    """The CSV's rows and its header, or ``([], [])`` when there is nothing to read."""
+def rows_of(path: Path) -> tuple[list[dict[str, str]], list[str]]:
+    """The CSV's rows and its header, or ``([], [])`` when there is nothing to read.
+
+    Shared with :mod:`chemsuite.generate.learn`, which reads a campaign's summary CSV the same
+    header-driven way.
+    """
     if not Path(path).is_file():
         return [], []
     text = Path(path).read_text(encoding="utf-8", errors="replace")
@@ -119,7 +129,7 @@ def _rows(path: Path) -> tuple[list[dict[str, str]], list[str]]:
     return list(reader), header
 
 
-def _valid(row: dict[str, str], header: list[str]) -> bool:
+def is_valid(row: dict[str, str], header: list[str]) -> bool:
     """Whether REINVENT managed to parse this molecule.
 
     A generator that writes no validity flag is taken at its word.

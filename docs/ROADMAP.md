@@ -714,9 +714,22 @@ reverse/double sigmoid, three steps, value mapping and two exponential decays), 
 `maximize`/`minimize` curves cannot be rendered in its config at all: each endpoint's desirability
 is computed in chemsuite and REINVENT's block holds only the weights and the mean. And its CSV
 reporter **raises if the header changes between steps**, so a batch that fails must still answer
-with every key the objective names. There is no dialog yet — phase 3's Design ▸ Optimize… is where
-a chemist meets this, and it inherits `Objective.problem()` for its ⚠ and `LearnOptions.problem()`
-for its validation.
+with every key the objective names.
+
+**Phase 3 done 2026-12-02: Design ▸ Optimize… and the Campaign pane**
+([generate/phase3.md](generate/phase3.md)). A chemist builds an objective in the dialog's own grid
+— one row per endpoint, a descriptor, a `.csqm` model, a permeability model or an alert set, each
+with the MPO dialog's desirability curve and weight — picks a generator, steps and batch, and
+watches the score climb in the **Campaign** pane. `generate/learn.py` reads REINVENT's own
+per-step log line (which the worker has forwarded since phase 1) for the curve and its summary CSV
+for the molecules, best score first with duplicates collapsed; `runner.learn()` runs the campaign
+with progress and `keep_partial=True`, since a stopped campaign keeps both its molecules and its
+checkpoint. The campaigns are a **document part**, so closing the pane does not stop a run,
+reopening it picks the run back up, and a campaign comes back with its curve when the document
+does. `stage.py` gained `smiles_file`/`sample_strategy` for the three seeded generators and an
+optional `[diversity_filter]`. Continuing a campaign from its checkpoint is deliberately left for
+later. Checked against the real install with `scripts/review/generate_check.py --rl`, which now
+drives the shipped `runner.learn()` instead of the worker by hand.
 
 ### 7a. Proteins: from viewer to medicinal-chemistry workspace (revised 2026-11-11)
 

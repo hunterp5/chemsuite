@@ -57,8 +57,16 @@ from chemsuite.analysis.mpo import Desirability
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.generate import Interpreter, SampleOptions, missing, seed_problem
 from chemsuite.generate.config import generator_for, wsl_file
+from chemsuite.generate.learn import StepLine
 from chemsuite.generate.objective import ALERTS, DESCRIPTOR, Endpoint, Objective
-from chemsuite.generate.runner import close_workers, probe, sample, worker_for
+from chemsuite.generate.runner import (
+    GenerateError,
+    close_workers,
+    learn,
+    probe,
+    sample,
+    worker_for,
+)
 from chemsuite.generate.score import VALUE_SUFFIX
 from chemsuite.generate.stage import (
     LearnOptions,
@@ -221,11 +229,21 @@ def learning_run(found: Interpreter, priors: Path, folder: Path, steps: int) -> 
         return 1
 
     ours = folder / "chemsuite"
-    taken = one_campaign(found, priors, ours, options, objective)
-    if taken is None:
-        return 1
+    seen: list[StepLine] = []
+    start = time.monotonic()
+    made = learn(found, ours, options, objective, [], priors, steps=seen.append)
+    taken = time.monotonic() - start
     say(f"rl (chemsuite): {steps} steps in {taken:.1f} s, {taken / steps:.2f} s a step")
+    if seen:
+        say(
+            f"    score {seen[0].score:.3f} -> {seen[-1].score:.3f} over {len(seen)} steps, "
+            f"{made.count} molecules kept of {made.sampled} sampled"
+        )
+    else:
+        say("    FAILED: the run reported no steps, so nothing would draw the curve")
+        return 1
     failed = report_csv(summary_csv(ours), objective)
+    failed += seeded_campaign(found, priors, folder / "seeded", objective)
 
     baseline = one_campaign(found, priors, folder / "builtin", options, objective, builtin=True)
     if baseline is None:
@@ -272,6 +290,28 @@ def one_campaign(
         say(reply.tail[-800:])
         return None
     return taken
+
+
+def seeded_campaign(found: Interpreter, priors: Path, folder: Path, objective: Objective) -> int:
+    """A short Analogs campaign, to settle whether a seeded generator learns at all.
+
+    Phase 0 only ran de novo reinforcement learning, so the ``smiles_file`` and
+    ``sample_strategy`` keys phase 3 writes for the other three generators are measured here.
+    """
+    options = LearnOptions(generator="analogs", steps=5, batch_size=16)
+    seen: list[StepLine] = []
+    start = time.monotonic()
+    try:
+        made = learn(found, folder, options, objective, SEEDS["analogs"], priors, steps=seen.append)
+    except (GenerateError, OSError) as err:
+        say(f"rl (analogs, seeded): FAILED: {err}")
+        return 1
+    taken = time.monotonic() - start
+    say(
+        f"rl (analogs, seeded): {len(seen)} steps in {taken:.1f} s, "
+        f"{made.count} molecules kept of {made.sampled} sampled"
+    )
+    return 0 if seen else 1
 
 
 def report_csv(path: Path, objective: Objective) -> int:

@@ -94,6 +94,15 @@ class TestTheOptions:
             (LearnOptions(batch_size=0), "at least one molecule"),
             (LearnOptions(sigma=0), "Sigma is above 0"),
             (LearnOptions(rate=0), "learning rate is above 0"),
+            (
+                LearnOptions(filter_kind="IdenticalMurckoScaffold", bucket_size=0),
+                "at least one molecule per scaffold",
+            ),
+            (
+                LearnOptions(filter_kind="IdenticalMurckoScaffold", minscore=1.5),
+                "between 0 and 1",
+            ),
+            (LearnOptions(limit=-1), "0 (all of them) or more"),
         ],
     )
     def test_what_cannot_be_run_is_said_before_the_run_starts(
@@ -138,6 +147,36 @@ class TestTheConfig:
         # Mol2Mol warns and overrides us (phase 0 section 4a)
         assert "randomize_smiles" not in toml_of(LearnOptions(generator="analogs"))["parameters"]
         assert "randomize_smiles" in toml_of(LearnOptions(generator="denovo"))["parameters"]
+
+    def test_a_seeded_generator_is_told_where_its_structures_are(self) -> None:
+        parameters = toml_of(LearnOptions(generator="analogs"))["parameters"]
+
+        assert Path(parameters["smiles_file"]).name == "seeds.smi"
+        assert parameters["sample_strategy"] == "multinomial"
+
+    def test_de_novo_is_given_no_structures_at_all(self) -> None:
+        parameters = toml_of(LearnOptions(generator="denovo"))["parameters"]
+
+        assert "smiles_file" not in parameters
+        assert "sample_strategy" not in parameters
+
+    def test_only_the_transformer_models_take_a_sampling_strategy(self) -> None:
+        parameters = toml_of(LearnOptions(generator="rgroups"))["parameters"]
+
+        assert Path(parameters["smiles_file"]).name == "seeds.smi"
+        assert "sample_strategy" not in parameters
+
+    def test_no_diversity_filter_is_written_unless_one_is_asked_for(self) -> None:
+        assert "diversity_filter" not in toml_of()
+        found = toml_of(
+            LearnOptions(filter_kind="IdenticalMurckoScaffold", bucket_size=10, minscore=0.5)
+        )["diversity_filter"]
+
+        assert found == {
+            "type": "IdenticalMurckoScaffold",
+            "bucket_size": 10,
+            "minscore": 0.5,
+        }
 
     def test_the_summary_csv_is_where_the_runner_will_look_for_it(self) -> None:
         prefix = toml_of()["parameters"]["summary_csv_prefix"]

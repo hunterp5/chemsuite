@@ -2843,7 +2843,9 @@ REINVENT's interpreter and the priors under Settings ▸ External — and nothin
   column, a model with more than two classes — are not offered, and an objective loaded from a
   file that asks for one says so before the run starts.
 - **Generator** is De novo by default, which optimizes from scratch; Analogs, R-groups and Linker
-  each optimize around the input structures, marked up exactly as Generate wants them.
+  each optimize around the input structures, marked up exactly as Generate wants them. A seeded
+  generator is much slower a step than De novo — on one machine, 17 seconds a step against 2.4 —
+  so ask for fewer steps of one to begin with.
 - **Steps** is how long the campaign runs; **Batch** is how many molecules a step generates and
   scores. A hundred steps of 64 is a short campaign, several hundred a usual one. **Stop at
   score** ends it early once a batch's mean score reaches that.

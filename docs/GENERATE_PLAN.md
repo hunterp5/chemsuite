@@ -140,7 +140,24 @@ REINVENT's `ExternalProcess` component runs an executable, writes SMILES on stdi
 
 Measured before it ships: scorer throughput per batch, and the per-step overhead it adds.
 
-## 6. Phases 3 and 4 — sketch only
+## 6. Phase 3 — staged learning, as built
+
+**Done 2026-12-02 ([generate/phase3.md](generate/phase3.md)).** Design ▸ Optimize… collects the
+objective in a grid of its own (the MPO dialog's, with the first cell naming what to *compute*
+rather than a table column), runs the campaign through `runner.learn()`, and the Campaign pane
+draws the score curve from REINVENT's own per-step log line while the run goes. The campaign is a
+document part, so it outlives the pane and comes back with the document. The molecules reach the
+table **once, at the end** — the best unique ones by score, `Keep best` of them — rather than
+streaming step by step: a step's rows are mostly duplicates of the step before, and one table
+write is one undo step. The score curve is drawn in the pane rather than as a plot kind, because
+the molecules are in no table until the campaign ends; afterwards the table's own plots do more
+(`Score` against `Step`, colored by any endpoint).
+
+Left for later, deliberately: **continuing a campaign from its checkpoint** (`use_checkpoint` with
+the checkpoint as `agent_file`, which `Campaign.checkpoint()` already finds), and the three
+diversity filters that need a parameter of their own.
+
+The sketch this replaced:
 
 - **Phase 3, staged learning.** `run_type = "staged_learning"` with `prior_file`/`agent_file`,
   `[learning_strategy]` (`dap`, `sigma`, `rate`), an optional `[diversity_filter]`

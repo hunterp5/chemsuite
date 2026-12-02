@@ -19,11 +19,15 @@
 from __future__ import annotations
 
 from chemsuite.core.table.columns import StructureColumn
+from chemsuite.generate.learn import LearnResult
 from chemsuite.generate.result import Generated
 
 
-def table_of(made: Generated) -> dict[str, object]:
+def table_of(made: Generated | LearnResult) -> dict[str, object]:
     """*made* as columns for :func:`chemsuite.tools.reactions.enumerate.new_table`.
+
+    A sampling run's molecules and a campaign's are the same thing here: columns of text, some of
+    which are structures and some numbers.
 
     The structure columns are given explicitly so they are structures rather than text; a column
     whose every value is a number is handed over as numbers, so it sorts and plots as one.

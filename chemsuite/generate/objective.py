@@ -324,6 +324,46 @@ def _blank_columns(recipe: Recipe, rows: int) -> dict[str, np.ndarray]:
     return {name: np.full(rows, np.nan, dtype=np.float64) for name in recipe.columns}
 
 
+# -- what can be scored, for a dialog's lists ---------------------------------------------------
+
+
+def descriptor_choices() -> list[tuple[str, str]]:
+    """Every descriptor a run can be scored on, as (key, title), in the catalog's order.
+
+    The dialog offers only these, so :func:`Objective.problem`'s refusals are a last resort
+    rather than the normal way to learn that a descriptor is too slow or needs a conformer.
+    """
+    from chemsuite.descriptors.catalog import CATALOG
+
+    return [(key, item.title) for key, item in CATALOG.items() if not _descriptor_problem(key)]
+
+
+def alert_choices() -> list[tuple[str, str]]:
+    """The structural-alert sets, as (key, title)."""
+    from chemsuite.descriptors.alerts import ALERT_SETS
+
+    return [(key, item.title) for key, item in ALERT_SETS.items()]
+
+
+def permeability_choices() -> list[tuple[str, str]]:
+    """The permeability models that are installed, as (id, title)."""
+    from chemsuite.permeability import ENDPOINTS
+    from chemsuite.permeability.models import installed
+
+    return [(item.id, item.title) for item in ENDPOINTS if installed(item)]
+
+
+def choices_for(kind: str) -> list[tuple[str, str]]:
+    """What a kind of endpoint can be computed from, as (key, title); a model is a file."""
+    if kind == DESCRIPTOR:
+        return descriptor_choices()
+    if kind == ALERTS:
+        return alert_choices()
+    if kind == PERMEABILITY:
+        return permeability_choices()
+    return []
+
+
 # -- what cannot be scored ---------------------------------------------------------------------
 
 
