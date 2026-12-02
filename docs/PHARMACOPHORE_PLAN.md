@@ -4,12 +4,34 @@ Plan approved 2026-12-01. ROADMAP §7a 2 ("protein pharmacophores") and §6 Tier
 pharmacophore screen"), which `docs/SIMILARITY_PLAN.md` deferred. Phases are named H0 to H6
 (H for hypothesis), which keeps them apart from Prepare's P phases and Alignment's A phases.
 
-**Status (2026-12-01):** H0 and **H1 done** ([pharmacophore/h1-review.md](pharmacophore/h1-review.md)):
-the whole Qt-free engine is in with 49 tests. **Gate 1 (self-match) passes at RMSD 0.000 Å** on
-five sample complexes and nine test ones, and gate 4's own half is measured (34–184 conformers a
-second on one core). **Gates 2 and 3 are still open**: they need CDPKit's matcher fed our
-hypothesis, and the ten DUD-E targets, neither of which is written or fetched. H2 (kept with the
-document, drawn in the pocket) is next.
+**Status (2026-12-02):** H0, H1 ([pharmacophore/h1-review.md](pharmacophore/h1-review.md)) and
+**H2 done**: the Qt-free engine is in with 49 tests, and a pharmacophore is now kept with the
+document, drawn in the pocket and listed in **Tools ▸ Pharmacophores** (30 more tests).
+**Gate 1 (self-match) passes at RMSD 0.000 Å** on five sample complexes and nine test ones, and
+gate 4's own half is measured (34–184 conformers a second on one core). **Gates 2 and 3 are
+still open**: they need CDPKit's matcher fed our hypothesis, and the ten DUD-E targets, neither
+of which is written or fetched. H3 (building and editing it in the pocket) is next — until it
+lands nothing in the app makes a hypothesis, so the panel can only be empty.
+
+**H2 as built, against the plan above:**
+- The store's event is the collection's own `changed` (as `Alignments` has), not a
+  `pharmacophoresChanged` on the workspace: the workspace keeps a `Pharmacophores` and counts
+  its changes, so `workspace/session.py` was not touched at all.
+- Hiding is kept with the document, per hypothesis and per feature, and is **not**
+  `Feature.disabled`: a hidden feature is still matched.
+- `look/pharmacophore.py` takes a `Shown` (id, hypothesis, hidden) rather than the store's
+  `Kept`, so `look` does not import `workspace` (the layering is structure → chem/look →
+  workspace → ui).
+- Every vertex of the layer owns no atom (`NO_OWNER = -1`), so the view's hover cannot light a
+  feature by the number it happens to have; the panel's selection lights features through the
+  look's `SELECTED` flag instead.
+- **No branch in `ui/tree.py`**: its children are parts that select atoms and carry include
+  boxes, and a pharmacophore is neither. **Tools ▸ Pharmacophores** opens the panel, and the
+  panel reopens with the document.
+- `ui/panel.py` grew by 35 lines rather than one: the store, the redraw on its event, the
+  disconnect on close and `light_pharmacophores`.
+- Superpose moves a protein's pharmacophores with it (`MoveHypotheses` beside `MoveRuns`), in
+  the same undoable step.
 
 ## Context
 
@@ -216,6 +238,10 @@ the speed of RDKit's Pharm3D; apo-pocket methods; Pharmit's exclusion-sphere JSO
   one `view.set_mesh(PHARM, …, transparent=True)` line in `ui/panel.py::_redraw`.
 - Features are picked in the panel, not dragged in 3D: the view's pick points map to atoms only.
   Clicking a feature in 3D is a later nicety and is not in this plan.
+
+### H2 as built
+See the status at the top of this file: the store, the drawing and the panel are in, with the
+differences from the bullets above listed there.
 
 ### H3: building and editing it in the pocket
 **Tools ▸ Pharmacophore…** (`tools/macromolecule/pharmacophore_dialog.py` on the dialog kit,

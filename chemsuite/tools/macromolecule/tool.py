@@ -62,6 +62,8 @@ PREPARE_ID = "protein-prepare"
 POSES_ID = "protein-poses"
 #: Tools ▸ Inspect… and its panel (``chemsuite.macromolecule.ui.inspector.TOOL_ID``)
 INSPECT_ID = "protein-inspect"
+#: the Pharmacophores panel (``chemsuite.macromolecule.ui.pharmacophores.TOOL_ID``)
+PHARMACOPHORES_ID = "protein-pharmacophores"
 #: the document part holding the protein workspace
 WORKSPACE_KEY = "protein_workspace"  # a saved name: kept, so every document opens
 KIND = "protein"
@@ -83,6 +85,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         LIGAND,
         MINIMISE,
         OPEN,
+        PHARMACOPHORES,
         PREPARE,
         PROFILE,
         REMOVE,
@@ -120,6 +123,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         MINIMISE: lambda: open_minimise(ctx),
         DOCK: lambda: open_dock(ctx),
         RESCORE: lambda: open_rescore(ctx),
+        PHARMACOPHORES: lambda: show_pharmacophores(ctx),
         ALIGN: lambda: open_align(ctx),
         SUPERPOSE: lambda: open_superpose(ctx),
         SHOW_TABLE: lambda: show_table(ctx),
@@ -137,6 +141,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         run=run,
         linked=TableRow(ctx),
         alignments=workbench.alignments,
+        pharmacophores=workbench.pharmacophores,
     )
     panel.set_view_state(workbench.view)
     if state is not None:
@@ -394,6 +399,18 @@ def restore_poses(ctx: ToolContext, state: dict):
     return open_poses(ctx, state)
 
 
+def show_pharmacophores(ctx: ToolContext):
+    from .pharmacophore import open_pharmacophores
+
+    return open_pharmacophores(ctx)
+
+
+def restore_pharmacophores(ctx: ToolContext, state: dict):
+    from .pharmacophore import restore_pharmacophores as reopen
+
+    return reopen(ctx, state)
+
+
 def open_inspect(ctx: ToolContext):
     from .inspect_dialog import open_inspect as show
 
@@ -438,6 +455,16 @@ TOOLS = [
         requires=("gemmi",),
         tip="Everything a preparation would find and decide, each issue to fix or leave and "
         "each choice to overrule, applied as one undoable edit",
+    ),
+    Tool(
+        id=PHARMACOPHORES_ID,
+        title="Pharmacophores",
+        menu=(),  # the viewer's own Tools menu holds it; this entry reopens the panel
+        open=show_pharmacophores,
+        restore=restore_pharmacophores,
+        requires=("gemmi",),
+        tip="The pharmacophores kept with the document, listed beside the pockets they were "
+        "worked out in",
     ),
     Tool(
         id=POSES_ID,

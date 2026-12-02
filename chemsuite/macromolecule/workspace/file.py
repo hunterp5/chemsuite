@@ -19,7 +19,8 @@ A session is the SQLite container every chemsuite file uses (:mod:`chemsuite.cor
 the ``assets`` table holds the structures, and ``meta`` holds the format, its version and the
 workspace's saved state (``workspace``, the JSON of
 :meth:`~.workspace.MacromoleculeWorkspace.capture`: looks, named selections, focus, labels,
-measurements, the view, reports, poses, reviews and preparation records).
+measurements, the view, reports, poses, reviews, preparation records,
+alignments and pharmacophores).
 
 Opening a session beside structures already open may meet ids that are taken: :func:`remap`
 renames them everywhere the session names a structure.
@@ -133,8 +134,8 @@ def remap_assets(assets: Iterable[Asset], ids: Mapping[str, str]) -> list[Asset]
 def remap(state: Mapping[str, Any], ids: Mapping[str, str]) -> dict[str, Any]:
     """A saved workspace *state* with every structure id renamed by *ids*: displays, named
     selections, focus, labels, measurements; reports, poses, reviews and preparation records
-    (their keys, the structure each names, and the one a minimised structure came from); and
-    the proteins of the alignments' rows."""
+    (their keys, the structure each names, and the one a minimised structure came from); the
+    proteins of the alignments' rows; and the protein each pharmacophore was built in."""
     if not ids:
         return dict(state)
     out = dict(state)
@@ -147,6 +148,8 @@ def remap(state: Mapping[str, Any], ids: Mapping[str, str]) -> dict[str, Any]:
         out["poses"] = _keyed(out["poses"], ids, lambda runs: _runs(runs, ids))
     if isinstance(out.get("alignments"), list):
         out["alignments"] = [_alignment(a, ids) for a in out["alignments"]]
+    if isinstance(out.get("pharmacophores"), list):
+        out["pharmacophores"] = [_record(p, ids) for p in out["pharmacophores"]]
     return out
 
 

@@ -205,24 +205,25 @@ class Feature:
 
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> Feature:
+        """The feature *data* holds; :exc:`ValueError` for anything that is not one (a
+        document's saved state is read with no other exception to expect)."""
         try:
             kind = str(data["kind"])
-            center = _point(data["center"], "a center")
-        except (KeyError, TypeError, ValueError) as error:
+            direction = data.get("direction")
+            return cls(
+                kind=kind,
+                center=_point(data["center"], "a center"),
+                tolerance=float(data.get("tolerance", TOLERANCE.get(kind, 1.0))),
+                direction=None if direction is None else _unit(direction, "a direction"),
+                angle=float(data.get("angle", ANGLE.get(kind, 45.0))),
+                weight=float(data.get("weight", 1.0)),
+                optional=bool(data.get("optional", False)),
+                disabled=bool(data.get("disabled", False)),
+                label=str(data.get("label", "")),
+                origin=str(data.get("origin", "")),
+            )
+        except (AttributeError, KeyError, TypeError, ValueError) as error:
             raise ValueError(f"a feature cannot be read: {error}") from error
-        direction = data.get("direction")
-        return cls(
-            kind=kind,
-            center=center,
-            tolerance=float(data.get("tolerance", TOLERANCE.get(kind, 1.0))),
-            direction=None if direction is None else _unit(direction, "a direction"),
-            angle=float(data.get("angle", ANGLE.get(kind, 45.0))),
-            weight=float(data.get("weight", 1.0)),
-            optional=bool(data.get("optional", False)),
-            disabled=bool(data.get("disabled", False)),
-            label=str(data.get("label", "")),
-            origin=str(data.get("origin", "")),
-        )
 
 
 @dataclass(frozen=True)
@@ -257,7 +258,7 @@ class Exclusion:
             return cls(
                 center=_point(data["center"], "a center"), radius=float(data.get("radius", 1.2))
             )
-        except (KeyError, TypeError, ValueError) as error:
+        except (AttributeError, KeyError, TypeError, ValueError) as error:
             raise ValueError(f"an exclusion sphere cannot be read: {error}") from error
 
 
@@ -335,7 +336,14 @@ class Hypothesis:
 
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> Hypothesis:
-        version = int(data.get("version", VERSION))
+        """The hypothesis *data* holds; :exc:`ValueError` for anything that is not one, a
+        version from a newer chemsuite included."""
+        if not isinstance(data, dict):
+            raise ValueError("a pharmacophore must be an object")
+        try:
+            version = int(data.get("version", VERSION))
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"a pharmacophore's version cannot be read: {error}") from error
         if version > VERSION:
             raise ValueError(f"a pharmacophore written by a newer chemsuite (version {version})")
         features = data.get("features", [])
@@ -343,11 +351,15 @@ class Hypothesis:
         if not isinstance(features, list) or not isinstance(exclusions, list):
             raise ValueError("a pharmacophore's features and exclusions must be lists")
         required = data.get("required")
+        try:
+            wanted = None if required is None else int(required)
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"a pharmacophore's required count cannot be read: {error}") from error
         return cls(
             name=str(data.get("name", "Pharmacophore")),
             features=tuple(Feature.from_json(f) for f in features),
             exclusions=tuple(Exclusion.from_json(e) for e in exclusions),
             made=str(data.get("made", FROM_LIGAND)),
             source=str(data.get("source", "")),
-            required=None if required is None else int(required),
+            required=wanted,
         )

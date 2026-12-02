@@ -13,16 +13,21 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Triangle meshes the protein view draws (cartoons, surfaces), and their look.
+"""Triangle meshes the protein view draws (cartoons, surfaces, pharmacophores), and their look.
 
 Every vertex belongs to an *owner*: a residue for a cartoon, an atom for a surface. Colours
 and flags are given per owner and gathered per vertex (:func:`look`), so a selection or colour
 change rebuilds no mesh.
+
+Besides the meshes built from a structure there are the shapes drawn in a pocket:
+:func:`dashes` (an interaction), :func:`spheres` (an icosphere each, a pharmacophore's features
+and exclusion volumes) and :func:`cones` (a feature's direction).
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 
 import numpy as np
 
@@ -260,4 +265,127 @@ def dashes(starts: np.ndarray, ends: np.ndarray, radius: float = DASH_RADIUS) ->
         vertices.astype(np.float32),
         triangles.astype(np.uint32),
         np.repeat(line, 2 * s).astype(np.int64),
+    )
+
+
+#: how often an icosphere's faces are split in four (0: 20 triangles, 1: 80, 2: 320)
+SPHERE_DIVISIONS = 2
+_PHI = (1.0 + 5.0**0.5) / 2.0
+
+
+@lru_cache(maxsize=8)
+def unit_sphere(divisions: int = SPHERE_DIVISIONS) -> tuple[np.ndarray, np.ndarray]:
+    """A unit icosphere about the origin: its vertices (v, 3), each one its own normal, and its
+    triangles (t, 3), counter-clockwise seen from outside. An icosahedron split *divisions*
+    times, every new vertex pushed out onto the sphere, so the triangles stay even — which a
+    sphere of latitudes and longitudes does not.
+    """
+    points = np.array(
+        [[-1, _PHI, 0], [1, _PHI, 0], [-1, -_PHI, 0], [1, -_PHI, 0],
+         [0, -1, _PHI], [0, 1, _PHI], [0, -1, -_PHI], [0, 1, -_PHI],
+         [_PHI, 0, -1], [_PHI, 0, 1], [-_PHI, 0, -1], [-_PHI, 0, 1]],
+        float,
+    )  # fmt: skip
+    faces = np.array(
+        [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11],
+         [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+         [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9],
+         [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]],
+        np.int64,
+    )  # fmt: skip
+    points /= np.linalg.norm(points, axis=1, keepdims=True)
+    for _ in range(max(0, divisions)):
+        points, faces = _split(points, faces)
+    points.setflags(write=False)  # the cache hands the same arrays out again
+    faces.setflags(write=False)
+    return points, faces
+
+
+def _split(points: np.ndarray, faces: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Every triangle split in four, the new vertices on the unit sphere (each edge's midpoint
+    made once, so the surface stays closed)."""
+    edges = np.concatenate([faces[:, [0, 1]], faces[:, [1, 2]], faces[:, [2, 0]]])
+    edges = np.sort(edges, axis=1)
+    unique, numbered = np.unique(edges, axis=0, return_inverse=True)
+    middles = points[unique[:, 0]] + points[unique[:, 1]]
+    middles /= np.linalg.norm(middles, axis=1, keepdims=True)
+    out = np.concatenate([points, middles])
+    n = len(faces)
+    a, b, c = faces[:, 0], faces[:, 1], faces[:, 2]
+    ab = numbered[:n] + len(points)
+    bc = numbered[n : 2 * n] + len(points)
+    ca = numbered[2 * n :] + len(points)
+    made = np.concatenate(
+        [np.stack([a, ab, ca], axis=1), np.stack([ab, b, bc], axis=1),
+         np.stack([ca, bc, c], axis=1), np.stack([ab, bc, ca], axis=1)]
+    )  # fmt: skip
+    return out, made
+
+
+def spheres(centers: np.ndarray, radii: np.ndarray, divisions: int = SPHERE_DIVISIONS) -> Mesh:
+    """A sphere at each of *centers* (k, 3) with *radii* (k,): one icosphere per center, a
+    vertex's owner its center's index."""
+    centers = np.asarray(centers, np.float64).reshape(-1, 3)
+    radii = np.asarray(radii, np.float64).reshape(-1)
+    if not len(centers):
+        return Mesh.empty()
+    points, faces = unit_sphere(divisions)
+    k, v = len(centers), len(points)
+    positions = centers[:, None, :] + radii[:, None, None] * points[None]
+    normals = np.broadcast_to(points[None], (k, v, 3))
+    vertices = np.concatenate([positions, normals], axis=2).reshape(-1, VERTEX_FLOATS)
+    triangles = (faces[None] + (v * np.arange(k))[:, None, None]).reshape(-1, 3)
+    return Mesh(
+        vertices.astype(np.float32),
+        triangles.astype(np.uint32),
+        np.repeat(np.arange(k), v).astype(np.int64),
+    )
+
+
+#: how many sides a cone's ring has
+CONE_SIDES = 12
+
+
+def cones(bases: np.ndarray, tips: np.ndarray, radii: np.ndarray, sides: int = CONE_SIDES) -> Mesh:
+    """A closed cone from each of *bases* (k, 3) to the matching tip, *radii* (k,) wide at the
+    base: a direction drawn in the pocket. A vertex's owner is its cone's index; a cone whose
+    tip sits on its base is left out, so it cannot have no direction to stand on.
+    """
+    bases = np.asarray(bases, np.float64).reshape(-1, 3)
+    tips = np.asarray(tips, np.float64).reshape(-1, 3)
+    radii = np.asarray(radii, np.float64).reshape(-1)
+    axis = tips - bases
+    length = np.linalg.norm(axis, axis=1)
+    keep = np.flatnonzero(length > 1e-9)
+    if not len(keep):
+        return Mesh.empty()
+    bases, tips, radii, length = bases[keep], tips[keep], radii[keep], length[keep]
+    d = axis[keep] / length[:, None]
+    helper = np.where(np.abs(d[:, :1]) < 0.9, [[1.0, 0.0, 0.0]], [[0.0, 1.0, 0.0]])
+    u = np.cross(d, helper)
+    u /= np.linalg.norm(u, axis=1, keepdims=True)
+    v = np.cross(d, u)
+    angles = np.linspace(0.0, 2 * np.pi, sides, endpoint=False)
+    ring = np.cos(angles)[None, :, None] * u[:, None] + np.sin(angles)[None, :, None] * v[:, None]
+    rim = bases[:, None] + radii[:, None, None] * ring
+    # the slope's normal: perpendicular to the line from a rim point to the tip
+    slope = length[:, None, None] * ring + radii[:, None, None] * d[:, None]
+    slope /= np.linalg.norm(slope, axis=2, keepdims=True)
+    k = len(keep)
+    down = np.broadcast_to(-d[:, None], (k, sides, 3))
+    positions = np.concatenate([rim, tips[:, None], rim, bases[:, None]], axis=1)
+    normals = np.concatenate([slope, d[:, None], down, -d[:, None]], axis=1)
+    vertices = np.concatenate([positions, normals], axis=2).reshape(-1, VERTEX_FLOATS)
+    j = np.arange(sides)
+    nxt = (j + 1) % sides
+    tip, rim_cap, middle = sides, sides + 1, 2 * sides + 1
+    side_faces = np.stack([j, nxt, np.full(sides, tip)], axis=1)
+    cap_faces = np.stack([np.full(sides, middle), rim_cap + nxt, rim_cap + j], axis=1)
+    faces = np.concatenate([side_faces, cap_faces])
+    per = 2 * sides + 2
+    triangles = (faces[None] + (per * np.arange(k))[:, None, None]).reshape(-1, 3)
+    return Mesh(
+        vertices.astype(np.float32),
+        triangles.astype(np.uint32),
+        np.repeat(keep, per).astype(np.int64),
     )

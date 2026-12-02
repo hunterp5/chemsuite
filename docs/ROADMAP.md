@@ -775,7 +775,15 @@ pip extra.
    0.15–0.92 s), G3PS's matcher (`match.py`) and the fit score with ROC-AUC, EF and BEDROC
    (`score.py`). **Gate 1 passes at RMSD 0.000 Å** on fourteen complexes and the matcher puts a
    moved pose back to 1e-4 Å; gate 4 is 34–184 conformers a second on one core. Gates 2 and 3
-   wait on a CDPKit-matcher screen and the DUD-E download. The
+   wait on a CDPKit-matcher screen and the DUD-E download. **H2 done 2026-12-02:** a
+   pharmacophore is kept with the document in its protein's frame
+   (`macromolecule/workspace/pharmacophores.py`, saved under `pharmacophores`, remapped by
+   session files and moved with its protein by Superpose in the same undo step), drawn in the
+   pocket as its own translucent layer (`macromolecule/look/pharmacophore.py`, with an
+   icosphere and a cone in `look/mesh.py`) and listed in **Tools ▸ Pharmacophores**
+   (`macromolecule/ui/pharmacophores.py`, shown or hidden per hypothesis and per feature, the
+   selection lit in 3D). No tree branch: the structure tree's children are selectable parts
+   with include boxes, and a pharmacophore is neither. The
    receptor is prepared by `macromolecule/prepare` (phase 3's P1 is enough for docking).
    - **Progress (2026-11-14):** Stage A is Prepare (phase 3's P4). Stage B: AutoDock Vina 1.2.7
      bundled for Windows, macOS and Linux with its licence and pinned hashes

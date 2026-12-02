@@ -94,12 +94,15 @@ def test_the_table_only_opens_the_viewer(window) -> None:
         "protein",
         tool.PREPARE_ID,
         tool.INSPECT_ID,
+        tool.PHARMACOPHORES_ID,
         tool.POSES_ID,
     ]
     assert not [t.id for t in tool.TOOLS if t.menu]
+    from chemsuite.macromolecule.ui.pharmacophores import PharmacophorePanel
     from chemsuite.macromolecule.ui.poses import PosesPanel
 
     assert PosesPanel.tool_id == tool.POSES_ID
+    assert PharmacophorePanel.tool_id == tool.PHARMACOPHORES_ID
 
 
 def test_the_viewer_is_a_button_on_the_menu_bar(window, monkeypatch) -> None:

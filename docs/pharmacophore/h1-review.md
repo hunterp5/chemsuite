@@ -120,3 +120,12 @@ target), which are not on this machine. The shape-only baseline it must beat is
 - H6's ligand-based elucidation is gated on these numbers and stays deferred.
 - The engine is not in the app yet: no document part, no drawing, no dialog, no exports. That is
   H2 to H4, and nothing a chemist can see has changed.
+
+## What H2 added (2026-12-02)
+
+The engine is now in the app, as far as keeping and drawing goes: the store
+(`macromolecule/workspace/pharmacophores.py`), the layer
+(`macromolecule/look/pharmacophore.py`, on new `spheres` and `cones` in `look/mesh.py`) and the
+list (**Tools ▸ Pharmacophores**). Nothing yet makes a hypothesis inside the app — that is H3 —
+so the panel can only be empty until then; the paths are held by 30 tests that build one by
+hand. `docs/PHARMACOPHORE_PLAN.md` lists where H2 as built differs from H2 as planned.

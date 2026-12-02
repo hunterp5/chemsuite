@@ -15,8 +15,9 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Moving a protein (Superpose Proteins…) and what lies in its frame, as one undoable step.
 
-The protein's structure is replaced by its moved copy, and its docking runs move with it
-(:class:`MoveRuns`, an op of the same edit, so Undo puts both back). The rows a table links to
+The protein's structure is replaced by its moved copy, and its docking runs and
+pharmacophores move with it (:class:`MoveRuns` and :class:`MoveHypotheses`, ops of the same
+edit, so Undo puts them all back). The rows a table links to
 the protein are the bridge's to move (``tools/macromolecule/superpose.py``). Labels,
 measurements and the focus name atoms by uid, so they follow the atoms without being touched.
 
@@ -34,6 +35,7 @@ import numpy as np
 from chemsuite.core.assets import PutAsset
 from chemsuite.core.history import Op
 
+from .pharmacophores import Kept
 from .poses import DockedPoses
 
 if TYPE_CHECKING:
@@ -60,6 +62,28 @@ class MoveRuns(Op):
     @property
     def nbytes(self) -> int:
         return sum(len(p.molblock) for run in self.new for p in run.poses)
+
+
+@dataclass(eq=False)
+class MoveHypotheses(Op):
+    """Set one protein's pharmacophores (*new*), with *old* to put back: the workspace keeps
+    them, not the document, so the op holds the workspace and ignores its target."""
+
+    workspace: MacromoleculeWorkspace
+    protein: str
+    old: tuple[Kept, ...]
+    new: tuple[Kept, ...]
+    structural: bool = field(default=False)
+
+    def apply(self, target: object) -> None:
+        self.workspace.pharmacophores.put_of(self.protein, self.new)
+
+    def inverse(self) -> Op:
+        return MoveHypotheses(self.workspace, self.protein, self.new, self.old)
+
+    @property
+    def nbytes(self) -> int:
+        return sum(len(one.hypothesis.features) * 64 for one in self.new)
 
 
 def moved_xyz(xyz: np.ndarray, transform: np.ndarray) -> np.ndarray:
@@ -118,8 +142,8 @@ def moved_runs(runs: tuple[DockedPoses, ...], transform: np.ndarray) -> tuple[Do
 
 
 def move_ops(workspace: MacromoleculeWorkspace, protein: str, transform: np.ndarray) -> list[Op]:
-    """The ops that move *protein* (every model) and its docking runs by *transform*; none
-    when the protein is not in the document."""
+    """The ops that move *protein* (every model), its docking runs and its pharmacophores by
+    *transform*; none when the protein is not in the document."""
     from chemsuite.macromolecule.align.superpose import transformed
     from chemsuite.macromolecule.structure import store as structure_store
 
@@ -131,4 +155,8 @@ def move_ops(workspace: MacromoleculeWorkspace, protein: str, transform: np.ndar
     runs = workspace.runs(protein)
     if runs:
         ops.append(MoveRuns(workspace, protein, runs, moved_runs(runs, transform)))
+    kept = workspace.pharmacophores.of(protein)
+    if kept:
+        moved_kept = tuple(one.moved(transform) for one in kept)
+        ops.append(MoveHypotheses(workspace, protein, kept, moved_kept))
     return ops

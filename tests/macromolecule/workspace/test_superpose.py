@@ -82,3 +82,23 @@ def test_the_protein_and_its_runs_move_in_one_step_and_undo_together() -> None:
 
 def test_a_protein_not_in_the_document_gives_no_ops() -> None:
     assert move_ops(MacromoleculeWorkspace(AssetStore()), "nowhere", np.eye(4)) == []
+
+
+def test_a_pharmacophore_moves_with_its_protein_and_comes_back_on_undo() -> None:
+    from chemsuite.pharmacophore.model import ACCEPTOR, Feature, Hypothesis
+
+    store = AssetStore()
+    _add(store)
+    workspace = MacromoleculeWorkspace(store)
+    feature = Feature.make(ACCEPTOR, (1.0, 2.0, 3.0), (0.0, 0.0, 1.0))
+    kept = workspace.pharmacophores.add("1ATP", Hypothesis(features=(feature,)))
+    t = _transform()
+    store.edit("Superpose", move_ops(workspace, "1ATP", t))
+    (moved,) = workspace.pharmacophores.of("1ATP")
+    assert moved.id == kept.id
+    assert np.allclose(moved.hypothesis.features[0].point, t[:3, :3] @ feature.point + t[:3, 3])
+    assert np.allclose(moved.hypothesis.features[0].vector, t[:3, :3] @ feature.vector)
+    store.undo()
+    assert workspace.pharmacophores.of("1ATP") == (kept,)
+    store.redo()
+    assert workspace.pharmacophores.of("1ATP")[0].hypothesis == moved.hypothesis

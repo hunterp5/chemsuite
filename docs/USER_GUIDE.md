@@ -1977,7 +1977,8 @@ the right-click menus:
     selection across several structures is written the same way.
   - **Save Session…** writes the whole workspace to a session file: every structure, how each
     looks, saved selections, the focused ligand, labels, measurements, the view (background
-    and depth cue), and the preparation reports, poses and records. **Open…** on a session
+    and depth cue), and the preparation reports, poses, records, alignments and
+    pharmacophores. **Open…** on a session
     file brings it all back. With structures already open it asks: **Replace** them (their
     ligand rows in the table are kept; Undo takes the session's structures out and brings
     back those it replaced) or **Add** the session's beside them (a structure whose ID is taken
@@ -2025,7 +2026,8 @@ the right-click menus:
 - **Display:** **Show**, **Hide**, **Color** and **Label** (on the selection), **Hydrogens**
   (on every protein) and **Surface ▸** (below).
 - **Tools:** **Prepare…**, **Inspect…**, **Minimize…**, **Dock…** and **Rescore Poses…**
-  (below), **Measure ▸**, **Ligands to Table** and **Interactions to Table** (below).
+  (below), **Pharmacophores** (below), **Measure ▸**, **Ligands to Table** and **Interactions
+  to Table** (below).
 - **View:** **Frame Selection** (F), **Reset View**, **Ligand ▸** (**Focus ▸** a ligand in
   its pocket, **Pocket Surface ▸**, **Clear Focus**), **Interactions**, **Interaction Types ▸**,
   **Background ▸** (the
@@ -2583,11 +2585,42 @@ onto the reference's paired ones.
   multiple of the RMSD, 2 to begin with; pairs within 0.5 Å are always kept) are left out and
   the fit made again, for up to **Cycles** rounds, as PyMOL's `align` does.
 
-Each moved protein takes its docked poses and the 3D ligands of the rows linked to it along,
-so they stay in their pocket; everything moves in one step, and one **Undo** puts it all back.
+Each moved protein takes its docked poses, its pharmacophores and the 3D ligands of the rows
+linked to it along, so they stay in their pocket; everything moves in one step, and one **Undo** puts it all back.
 A protein whose preparation is still under review in **Inspect** cannot be moved until the
 review is applied or discarded. The status line gives each fit's RMSD and how many Cα pairs
 it kept, and the alignment each fit used is kept with the document.
+
+### Pharmacophores
+
+A pharmacophore is what a pocket asks of a ligand: where an acceptor, a donor, a hydrophobe, a
+charge or an aromatic ring has to sit, how far each may stray (its tolerance), which way a
+hydrogen bond or a ring has to point, and where the receptor itself leaves no room (exclusion
+volumes). chemsuite keeps a pharmacophore in the frame of the protein it was worked out in, so
+it belongs to that pocket and is saved with the document.
+
+**Tools ▸ Pharmacophores** opens the list, docked beside the pocket. Each pharmacophore is a
+row with its features under it: the feature's type (an acceptor, donor or ring that has a
+direction is marked ▸), the tolerance its sphere is drawn with, its weight, and what it was
+made from. Features the pocket asks for that the ligand's own chemistry cannot provide are
+marked *(optional)*: a match does not have to meet them.
+
+- A row's **check box** shows or hides it in the pocket — the whole pharmacophore, or one
+  feature of it. Hiding a feature only stops it being drawn; it still counts when a ligand is
+  matched. What is shown and hidden is saved with the document.
+- **Selecting** rows lights those features up in 3D.
+- **Remove** forgets the chosen pharmacophore. The protein and the ligand it was built from
+  stay as they are.
+
+In the pocket a feature is a translucent sphere as wide as its tolerance, colored by type
+(acceptor red, donor blue, hydrophobe gray, negative magenta, positive emerald, aromatic
+ring green, metal gold, halogen bond cyan), with a cone along its direction where it has one;
+an exclusion volume is a small gray sphere. A pharmacophore is drawn only while its protein is
+shown.
+
+Building a pharmacophore from a pocket, editing its features by hand, exporting it as MOE
+`.ph4` or LigandScout `.pml`, and matching ligands or poses against it are not in this release:
+what is here keeps, lists and draws them.
 
 ### Setting up OpenMM
 
@@ -2780,6 +2813,68 @@ is missing and will not run.
   there is little to lose.
 - Each run leaves its configuration and log in a folder of its own under chemsuite's cache, so a
   run that went wrong can be inspected afterwards.
+
+### Optimize molecules
+
+Design ▸ Optimize trains the generator instead of only sampling it. Each step generates a batch,
+chemsuite scores every molecule in it, and REINVENT learns from the score before generating the
+next one. Over a few hundred steps the molecules move towards what the objective asks for, and the
+Campaign pane shows whether they are.
+
+The scoring is chemsuite's own, in chemsuite's own Python: the same desirability curves as the MPO
+column, computed from the SMILES REINVENT just invented. It needs the same set-up as Generate —
+REINVENT's interpreter and the priors under Settings ▸ External — and nothing more.
+
+- **Objective** is the heart of it: one row per endpoint, each with a desirability curve and a
+  weight, exactly as the MPO dialog works. What differs is the first cell, because a molecule that
+  has just been invented is in no table, so it names what to *compute*:
+
+  | Kind | What it is |
+  |---|---|
+  | Descriptor | Any descriptor in the catalog that can be computed from a SMILES in milliseconds. |
+  | Model | A model saved as a `.csqm` file (save one from the QSAR Models pane first). |
+  | Permeability | One of the shipped permeability models. |
+  | Alerts | How many alerts of one set the molecule hits. |
+
+  **Shape**, **Low**, **High**, **Target**, **Width**, **Weight** and **Step** are the MPO
+  dialog's, and **Combine with** aggregates them the same way. **Load…** and **Save…** keep an
+  objective as a file to reuse. Endpoints too slow or impossible to compute for a generated
+  molecule — anything needing a pKa prediction or a 3D conformer, a model fitted on a table
+  column, a model with more than two classes — are not offered, and an objective loaded from a
+  file that asks for one says so before the run starts.
+- **Generator** is De novo by default, which optimizes from scratch; Analogs, R-groups and Linker
+  each optimize around the input structures, marked up exactly as Generate wants them.
+- **Steps** is how long the campaign runs; **Batch** is how many molecules a step generates and
+  scores. A hundred steps of 64 is a short campaign, several hundred a usual one. **Stop at
+  score** ends it early once a batch's mean score reaches that.
+- **More Options** holds **Sigma** (how hard the score pulls the generator away from its prior,
+  REINVENT's default 128), the **Learning rate**, the **Diversity filter** with its **Scaffold
+  memory** and the score to **Remember above**, the sampling strategy for a seeded generator,
+  which device to **Run on**, and whether to randomize the input SMILES. The diversity filter is
+  what stops a run settling on one scaffold: once that many molecules of a scaffold have scored
+  above the threshold, further ones score 0.
+- **Keep best** is how many molecules reach the table when the run ends, best score first; 0
+  keeps every one that was sampled. A molecule generated more than once is kept once, at its best
+  score. **Molecules** opens them in a new window or adds them to the table you started from.
+- **Columns.** Every campaign gives a **Structure**, the overall **Score**, each endpoint's
+  desirability and its raw value, REINVENT's three likelihoods (**Agent NLL**, **Prior NLL**,
+  **Target NLL**) and the **Step** the molecule was generated at. Plotting Score against Step
+  afterwards shows the whole run.
+- **Stopping** a campaign keeps everything up to the last finished step — the molecules and
+  REINVENT's checkpoint — unlike a cancelled Generate run.
+
+### The Campaign pane
+
+Design ▸ Campaign shows what a campaign is doing, or did: the generator, how far it got, the last
+and best score, how many molecules were valid, and the score curve — each step's mean score, with
+the best so far behind it. A run that has stopped improving shows it at a glance.
+
+The campaigns belong to the document, not to the pane, so closing the pane does not stop a run,
+reopening it picks the run back up, and saving the document keeps every campaign with its curve
+and its objective. **Stop** ends a run this window started (the Log window's Jobs tab stops any
+run). **Open Molecules** reads every molecule the run sampled back from its folder, best first,
+ignoring the Keep best limit. **Remove** takes a finished campaign out of the document; the run's
+folder in the cache is left alone.
 
 ---
 

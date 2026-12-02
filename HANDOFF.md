@@ -5,15 +5,31 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
-- **3D pharmacophores: H0 and H1 done** (2026-12-01, Windows; ROADMAP §7a 2,
+- **3D pharmacophores: H0, H1 and H2 done** (H2 on 2026-12-02, Windows; ROADMAP §7a 2,
   [docs/PHARMACOPHORE_PLAN.md](docs/PHARMACOPHORE_PLAN.md), phases H0–H6). H0 landed the plan, the
   licence decisions in CLAUDE.md, the gates with their margins, `scripts/review/pharm_bench.py`
   and the hypothesis measurements in
   [docs/pharmacophore/h0-review.md](docs/pharmacophore/h0-review.md). **H1 is the whole Qt-free
   engine** — `model.py`, `perceive.py` + `data/features.json`, `receptor.py`, `match.py` (G3PS)
   and `score.py` — with 49 tests in `tests/pharmacophore`, and everything measured in
-  [docs/pharmacophore/h1-review.md](docs/pharmacophore/h1-review.md). **Nothing a chemist can see
-  has changed yet: H2 (kept with the document, drawn in the pocket) is next.**
+  [docs/pharmacophore/h1-review.md](docs/pharmacophore/h1-review.md).
+
+  **H2 put it in the app, as far as keeping and drawing goes** (2026-12-02): the store
+  (`macromolecule/workspace/pharmacophores.py`: `Kept` = id, protein, hypothesis, visible,
+  hidden features; saved under `pharmacophores` of the protein workspace, remapped by session
+  files, moved with its protein by Superpose in the same undo step), the layer
+  (`macromolecule/look/pharmacophore.py`, on new `spheres`/`cones` in `look/mesh.py`) and
+  **Tools ▸ Pharmacophores** (`macromolecule/ui/pharmacophores.py`, the bridge in
+  `tools/macromolecule/pharmacophore.py`), 30 tests. Where it differs from the plan's H2
+  bullets is listed at the top of `docs/PHARMACOPHORE_PLAN.md` — worth reading before H3, in
+  particular: the store's event is the collection's own `changed`, so `workspace/session.py`
+  (997 of 1,000 lines) was not touched; `look` takes a `Shown`, not the store's `Kept`, to keep
+  the layering one-way; every vertex owns no atom (`NO_OWNER`) so hover cannot light a feature;
+  there is **no `ui/tree.py` branch** (its children are selectable parts with include boxes).
+  **H3 (Tools ▸ Pharmacophore…, building and editing in the pocket) is next, and until it lands
+  nothing in the app makes a hypothesis — the panel can only be empty.** One thing to keep in
+  mind there: the panel's own tick calls the store, which answers with `changed`, so `fill()`
+  refuses to rebuild while a box is being ticked (Qt is still inside the item).
 
   **Gate 1 (self-match) passes:** RMSD **0.000 Å** and the identity transform on five sample
   complexes and nine committed test ones; a pose moved anywhere comes back to 1e-4 Å; 0.2 Å of

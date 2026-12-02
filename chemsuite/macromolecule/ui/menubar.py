@@ -76,6 +76,7 @@ INSPECT = "inspect"  # every issue and choice, to tick and overrule (Tools ▸ I
 MINIMISE = "minimise"  # a prepared protein minimised, as a new one (Tools ▸ Minimise…)
 DOCK = "dock"  # dock the table's ligands into a pocket (Tools ▸ Dock…)
 RESCORE = "rescore"  # score poses that already exist (Tools ▸ Rescore Poses…)
+PHARMACOPHORES = "pharmacophores"  # the document's pharmacophores, listed (Tools ▸ Pharmacophores)
 ALIGN = "align"  # chains aligned and kept with the document (Tools ▸ Align Sequences…)
 SUPERPOSE = "superpose"  # proteins moved onto a reference (Tools ▸ Superpose Proteins…)
 SHOW_TABLE = "show_table"  # bring the document's table window forward
@@ -320,6 +321,10 @@ def _tools(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     rescore = _command(menu, "Rescore Poses…", commands, RESCORE)
     rescore.setEnabled(RESCORE in commands and bool(panel.session.displays))
     rescore.setToolTip("Score poses that already exist where they stand")
+    menu.addSeparator()
+    kept = _command(menu, "Pharmacophores", commands, PHARMACOPHORES)
+    kept.setEnabled(PHARMACOPHORES in commands)
+    kept.setToolTip("The pharmacophores kept with this document, drawn in their pockets")
     menu.addSeparator()
     several = len(panel.session.displays) >= 2
     align = _command(menu, "Align Sequences…", commands, ALIGN)

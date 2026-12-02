@@ -38,7 +38,7 @@ pockets.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 
 import numpy as np
 from PySide6.QtCore import QEvent, Qt
@@ -61,6 +61,7 @@ from chemsuite.macromolecule.structure import io as protein_io
 from chemsuite.macromolecule.structure.edit import EditError
 from chemsuite.macromolecule.workspace import conservation
 from chemsuite.macromolecule.workspace.alignments import Alignments
+from chemsuite.macromolecule.workspace.pharmacophores import Pharmacophores
 from chemsuite.macromolecule.workspace.session import ADD, SET, TOGGLE, WorkbenchSession
 from chemsuite.molview.camera import Camera
 
@@ -78,6 +79,7 @@ CARTOON = "cartoon"
 SURFACE = "surface"
 LINES = "interactions"
 POCKET = "pocket"
+PHARM = "pharmacophore"  # the layer the document's pharmacophores are drawn as
 SURFACE_WIRE = "surface wire"
 POCKET_WIRE = "pocket wire"
 #: Å of surroundings kept in view when a residue is framed (:meth:`MacromoleculePanel.frame_atoms`)
@@ -86,6 +88,7 @@ AROUND = 8.0
 OPEN, FETCH, EXTRACT, LIGAND = menubar.OPEN, menubar.FETCH, menubar.EXTRACT, menubar.LIGAND
 PROFILE, REMOVE, SHOW_TABLE = menubar.PROFILE, menubar.REMOVE, menubar.SHOW_TABLE
 PREPARE, DOCK, RESCORE = menubar.PREPARE, menubar.DOCK, menubar.RESCORE
+PHARMACOPHORES = menubar.PHARMACOPHORES
 INSPECT, MINIMISE = menubar.INSPECT, menubar.MINIMISE
 ALIGN, SUPERPOSE = menubar.ALIGN, menubar.SUPERPOSE
 RENAME, DUPLICATE, SAVE_SESSION, CLEAR = (
@@ -112,12 +115,19 @@ class MacromoleculePanel(ToolPanel):
         run: Run | None = None,
         linked: LinkedRow | None = None,
         alignments: Alignments | None = None,
+        pharmacophores: Pharmacophores | None = None,
     ) -> None:
         super().__init__(parent)
         self.tool_id = TOOL_ID
         self.linked = linked
         #: the document's kept alignments, for the Sequence window (None: none are kept)
         self.alignments = alignments
+        #: the document's pharmacophores, drawn in their proteins' pockets (None: none are kept)
+        self.pharmacophores = pharmacophores
+        self._pharmacophores_lit: tuple[tuple[str, int], ...] = ()
+        self._stop_pharmacophores: Callable[[], None] = lambda: None
+        if pharmacophores is not None:
+            self._stop_pharmacophores = pharmacophores.changed.connect(self.draw_pharmacophores)
         #: the panel made its session (no document keeps one for it): it closes it too
         self._owns_session = session is None
         if session is None:
@@ -332,6 +342,7 @@ class MacromoleculePanel(ToolPanel):
         for name, mesh, look in wires:
             view.set_mesh(name, mesh, look, owner=ATOM, transparent=True, lines=True)
         view.set_mesh(LINES, scene.lines, scene.lines_look, owner=ATOM)
+        self.draw_pharmacophores()
         new = {d.id for d in scene.displays if d is not self.session.pose} - self._fitted
         view.set_scene(scene.geometry, scene.sphere_look, scene.cylinder_look)
         if new:
@@ -340,6 +351,37 @@ class MacromoleculePanel(ToolPanel):
             view.fit()
             self._fitted |= new
         self.pocket_camera.apply()  # a focused pocket moves with the model shown
+
+    def shown_pharmacophores(self) -> list:
+        """What the pharmacophore layer draws: a ``look.pharmacophore.Shown`` for each kept
+        hypothesis that is shown and whose protein is shown."""
+        from chemsuite.macromolecule.look import pharmacophore as looks
+
+        if self.pharmacophores is None:
+            return []
+        here = {d.id for d in self.session.displays if d.visible}
+        return [
+            looks.Shown(one.id, one.hypothesis, one.hidden)
+            for one in self.pharmacophores
+            if one.visible and one.protein in here
+        ]
+
+    def draw_pharmacophores(self) -> None:
+        """Draw the visible proteins' pharmacophores as their own layer (the store changed, or
+        a protein appeared or went). Selecting rows in the Pharmacophores panel lights them:
+        the mesh carries no atom, so the view's hover cannot touch it."""
+        if self.view is None or self.pharmacophores is None:
+            return
+        from chemsuite.macromolecule.look import pharmacophore as looks
+
+        mesh, look = looks.drawn(self.shown_pharmacophores(), self._pharmacophores_lit)
+        self.view.set_mesh(PHARM, mesh, look, transparent=True)
+
+    def light_pharmacophores(self, lit: Sequence[tuple[str, int]]) -> None:
+        """Light the features *lit* names, (hypothesis id, feature index) each (the selection
+        in the Pharmacophores panel)."""
+        self._pharmacophores_lit = tuple(lit)
+        self.draw_pharmacophores()
 
     def _relook(self) -> None:
         if self.view is None:
@@ -711,6 +753,8 @@ class MacromoleculePanel(ToolPanel):
         self._stop_watching = lambda: None
         self._stop_rows()
         self._stop_rows = lambda: None
+        self._stop_pharmacophores()
+        self._stop_pharmacophores = lambda: None
         if self._sequence_window is not None:
             self._sequence_state = self._sequence_window.state()
             self._sequence_window.hide()
