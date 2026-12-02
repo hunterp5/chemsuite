@@ -370,8 +370,15 @@ def conda_root(python: str) -> Path | None:
 
 
 def is_app_python(python: str) -> bool:
-    """True when *python* is the interpreter running chemsuite itself."""
+    """True when *python* is the environment running chemsuite itself. Environments are
+    compared, not binaries: a venv's ``python`` on Linux and macOS is a symlink to the base
+    interpreter, which the app may run on too, yet the venv has packages of its own."""
+
+    def environment(path: str) -> Path:
+        found = Path(path).absolute()
+        return (conda_root(str(found)) or found).resolve()
+
     try:
-        return Path(python).resolve() == Path(sys.executable).resolve()
+        return environment(python) == environment(sys.executable)
     except OSError:
         return False

@@ -219,3 +219,16 @@ def test_a_conda_interpreter_finds_its_own_libraries(tmp_path, monkeypatch) -> N
     assert first == [str(root), str(root / "Library" / "bin")]
     assert env["CONDA_PREFIX"] == str(root)
     assert lines.is_app_python(sys.executable) and not lines.is_app_python(str(python))
+
+
+def test_a_venv_on_the_apps_own_interpreter_is_not_the_app(tmp_path) -> None:
+    """On Linux and macOS a venv's python is a symlink to the base interpreter: a REINVENT or
+    OpenMM venv made from the Python the app runs on resolves to the app's binary."""
+    import venv
+
+    venv.EnvBuilder(with_pip=False, symlinks=sys.platform != "win32").create(tmp_path / "env")
+    bin_dir = "Scripts" if sys.platform == "win32" else "bin"
+    python = tmp_path / "env" / bin_dir / ("python.exe" if sys.platform == "win32" else "python")
+    assert python.exists()
+    assert not lines.is_app_python(str(python))
+    assert lines.is_app_python(sys.executable)
