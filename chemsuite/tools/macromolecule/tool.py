@@ -85,6 +85,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         LIGAND,
         MINIMISE,
         OPEN,
+        PHARMACOPHORE,
         PHARMACOPHORES,
         PREPARE,
         PROFILE,
@@ -123,6 +124,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         MINIMISE: lambda: open_minimise(ctx),
         DOCK: lambda: open_dock(ctx),
         RESCORE: lambda: open_rescore(ctx),
+        PHARMACOPHORE: lambda: open_pharmacophore(ctx),
         PHARMACOPHORES: lambda: show_pharmacophores(ctx),
         ALIGN: lambda: open_align(ctx),
         SUPERPOSE: lambda: open_superpose(ctx),
@@ -397,6 +399,12 @@ def restore_poses(ctx: ToolContext, state: dict):
     from .dock import open_poses
 
     return open_poses(ctx, state)
+
+
+def open_pharmacophore(ctx: ToolContext):
+    from .pharmacophore_dialog import open_pharmacophore_dialog
+
+    return open_pharmacophore_dialog(ctx)
 
 
 def show_pharmacophores(ctx: ToolContext):

@@ -76,6 +76,7 @@ INSPECT = "inspect"  # every issue and choice, to tick and overrule (Tools ▸ I
 MINIMISE = "minimise"  # a prepared protein minimised, as a new one (Tools ▸ Minimise…)
 DOCK = "dock"  # dock the table's ligands into a pocket (Tools ▸ Dock…)
 RESCORE = "rescore"  # score poses that already exist (Tools ▸ Rescore Poses…)
+PHARMACOPHORE = "pharmacophore"  # build one from the pocket (Tools ▸ Pharmacophore…)
 PHARMACOPHORES = "pharmacophores"  # the document's pharmacophores, listed (Tools ▸ Pharmacophores)
 ALIGN = "align"  # chains aligned and kept with the document (Tools ▸ Align Sequences…)
 SUPERPOSE = "superpose"  # proteins moved onto a reference (Tools ▸ Superpose Proteins…)
@@ -322,6 +323,10 @@ def _tools(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     rescore.setEnabled(RESCORE in commands and bool(panel.session.displays))
     rescore.setToolTip("Score poses that already exist where they stand")
     menu.addSeparator()
+    build = _command(menu, "Pharmacophore…", commands, PHARMACOPHORE)
+    build.setEnabled(PHARMACOPHORE in commands and bool(panel.session.displays))
+    build.setToolTip("Build a pharmacophore from the ligand in the pocket: what it does there, "
+                     "everything it could do, or only the part of it picked")  # fmt: skip
     kept = _command(menu, "Pharmacophores", commands, PHARMACOPHORES)
     kept.setEnabled(PHARMACOPHORES in commands)
     kept.setToolTip("The pharmacophores kept with this document, drawn in their pockets")

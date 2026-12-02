@@ -116,6 +116,21 @@ def test_a_pharmacophore_is_drawn_as_spheres_and_a_cone_owned_by_no_atom() -> No
     assert not look[:, 4].any()  # nothing is selected
 
 
+def test_a_feature_whose_direction_is_switched_off_keeps_its_sphere_and_loses_its_cone() -> None:
+    from dataclasses import replace
+
+    from chemsuite.pharmacophore.model import ANY_DIRECTION
+
+    with_cone, _ = drawn([Shown("h1", HYPOTHESIS)])
+    off = replace(HYPOTHESIS, features=(
+        replace(HYPOTHESIS.features[0], angle=ANY_DIRECTION), HYPOTHESIS.features[1],
+    ))  # fmt: skip
+    mesh, look = drawn([Shown("h1", off)])
+    assert len(mesh) == len(with_cone) - (2 * meshes.CONE_SIDES + 2)
+    assert len(mesh) == 3 * len(meshes.unit_sphere(2)[0])  # the three spheres, no cone
+    assert len(mesh) == len(look)
+
+
 def test_a_hidden_feature_and_a_hidden_hypothesis_are_not_drawn() -> None:
     whole, _ = drawn([Shown("h1", HYPOTHESIS)])
     part, _ = drawn([Shown("h1", HYPOTHESIS, frozenset({0}))])

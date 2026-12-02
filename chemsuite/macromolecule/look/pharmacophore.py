@@ -100,9 +100,10 @@ def drawn(
             radii.append(max(feature.tolerance, MIN_RADIUS))
             colors.append((*rgb, FEATURE_ALPHA))
             flags.append(flag)
-            if feature.vector is not None:
+            vector = feature.vector if feature.directed else None  # switched off: no cone
+            if vector is not None:
                 bases.append(feature.point)
-                tips.append(feature.point + CONE_LENGTH * feature.vector)
+                tips.append(feature.point + CONE_LENGTH * vector)
                 cone_colors.append((*rgb, 1.0))
                 cone_flags.append(flag)
         flag = SELECTED if (one.id, EXCLUSIONS) in lit else 0.0

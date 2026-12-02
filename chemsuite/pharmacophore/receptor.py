@@ -108,12 +108,15 @@ def from_complex(
     water_bridges: bool = False,
     exclusions: bool = True,
     name: str = "",
+    exclusion_radius: float = EXCLUSION_RADIUS,
+    exclusion_near: float = EXCLUSION_NEAR,
 ) -> Hypothesis:
     """The hypothesis the bound *ligand* (a residue index, or its three-letter code) satisfies.
 
     *active*, *model* and *smiles* are passed straight through to
     :func:`~.interactions.features` and :func:`~.interactions.find`, so an altloc choice, an NMR
-    model and a ligand's known bond orders all carry over.
+    model and a ligand's known bond orders all carry over. *exclusion_radius* is how wide each
+    exclusion sphere is and *exclusion_near* how far from the ligand they are taken.
     """
     s = structure
     residue = residue_of_code(s, ligand) if isinstance(ligand, str) else int(ligand)
@@ -141,7 +144,9 @@ def from_complex(
     return Hypothesis(
         name=name or (f"{s.res_name[residue]} in {entry}" if entry else str(s.res_name[residue])),
         features=tuple(features.values()),
-        exclusions=_exclusions(s, query, near, xyz) if exclusions else (),
+        exclusions=(
+            _exclusions(s, query, near, xyz, exclusion_radius, exclusion_near) if exclusions else ()
+        ),
         made=FROM_RECEPTOR,
         source=f"{s.res_name[residue]} {s.residue_label(residue)}",
     )
@@ -306,11 +311,17 @@ def _neighbors(s: Structure) -> dict[int, list[int]]:
 
 
 def _exclusions(
-    s: Structure, query: np.ndarray, near: np.ndarray, xyz: np.ndarray
+    s: Structure,
+    query: np.ndarray,
+    near: np.ndarray,
+    xyz: np.ndarray,
+    radius: float = EXCLUSION_RADIUS,
+    within: float = EXCLUSION_NEAR,
 ) -> tuple[Exclusion, ...]:
-    """The pocket's heavy atoms as spheres: waters left out, as is any atom bonded to the ligand
-    (a covalent anchor is not a wall) or closer to it than :data:`EXCLUSION_CLEAR`, which would
-    swallow the ligand that made the hypothesis."""
+    """The pocket's heavy atoms as spheres, *radius* wide and taken *within* this far of the
+    ligand: waters left out, as is any atom bonded to the ligand (a covalent anchor is not a
+    wall) or closer to it than :data:`EXCLUSION_CLEAR`, which would swallow the ligand that
+    made the hypothesis."""
     wall = near & (s.element != 1) & (s.res_kind[s.residue_of] != WATER)
     atoms = np.flatnonzero(wall)
     if not atoms.size:
@@ -319,9 +330,7 @@ def _exclusions(
         a for a, b in s.bonds.tolist() if query[b]
     }
     distance = cKDTree(xyz[query]).query(xyz[atoms])[0]
-    keep = (distance > EXCLUSION_CLEAR) & (distance <= EXCLUSION_NEAR)
+    keep = (distance > EXCLUSION_CLEAR) & (distance <= within)
     return tuple(
-        Exclusion.make(xyz[atom], EXCLUSION_RADIUS)
-        for atom in atoms[keep].tolist()
-        if atom not in bonded
+        Exclusion.make(xyz[atom], radius) for atom in atoms[keep].tolist() if atom not in bonded
     )

@@ -180,6 +180,45 @@ class Pharmacophores:
         self.changed.emit()
         return True
 
+    def set_feature(self, id: str, index: int, feature: Feature) -> bool:
+        """Put *feature* in place of the one at *index* (its type, tolerance, weight, label or
+        direction edited in the panel). Every index stays where it was, so what is hidden and
+        what is lit still name the same features."""
+        found = self._kept.get(id)
+        features = () if found is None else found.hypothesis.features
+        if found is None or not 0 <= index < len(features) or features[index] == feature:
+            return False
+        edited = features[:index] + (feature,) + features[index + 1 :]
+        self._kept[id] = replace(found, hypothesis=replace(found.hypothesis, features=edited))
+        self.changed.emit()
+        return True
+
+    def add_feature(self, id: str, feature: Feature) -> Feature | None:
+        """Add *feature* to the end, where it moves no other feature's index."""
+        found = self._kept.get(id)
+        if found is None:
+            return None
+        features = (*found.hypothesis.features, feature)
+        self._kept[id] = replace(found, hypothesis=replace(found.hypothesis, features=features))
+        self.changed.emit()
+        return feature
+
+    def remove_feature(self, id: str, index: int) -> bool:
+        """Forget the feature at *index*, bringing what is hidden down with it: hidden features
+        are kept by index, so every index above the one removed moves down one."""
+        found = self._kept.get(id)
+        features = () if found is None else found.hypothesis.features
+        if found is None or not 0 <= index < len(features):
+            return False
+        hidden = frozenset(one if one < index else one - 1 for one in found.hidden if one != index)
+        self._kept[id] = replace(
+            found,
+            hypothesis=replace(found.hypothesis, features=features[:index] + features[index + 1 :]),
+            hidden=hidden,
+        )
+        self.changed.emit()
+        return True
+
     def set_visible(self, id: str, on: bool) -> bool:
         found = self._kept.get(id)
         if found is None or found.visible == on:

@@ -130,3 +130,21 @@ def test_a_hypothesis_of_a_ligand_alone_has_no_exclusion_spheres() -> None:
     assert found.name == "phenol" and found.source == "a test"
     assert found.exclusions == ()
     assert found.features and found.needed == len(found.features)
+
+
+def test_part_of_a_ligand_gives_the_features_wholly_inside_it() -> None:
+    """Picking atoms in the viewer prunes the ligand's own features: a ring's needs the whole
+    ring, an acceptor only its one atom."""
+    mol = embedded("c1ccccc1O")
+    whole = perceive.located(mol)
+    ring = next(atoms for feature, atoms in whole if feature.kind == m.RING)
+    oxygen = next(atoms for feature, atoms in whole if feature.kind in (m.DONOR, m.ACCEPTOR))
+    found = perceive.within(mol, set(ring) | set(oxygen), name="part", source="a selection")
+    assert found.made == m.FROM_SELECTION
+    assert found.name == "part" and found.source == "a selection"
+    assert found.exclusions == ()
+    assert {f.kind for f in found.features} >= {m.RING, m.DONOR}
+    assert perceive.within(mol, oxygen).features  # the acceptor's own atom is enough
+    short = perceive.within(mol, set(ring) - {ring[0]})  # a ring short of one atom is no ring
+    assert all(f.kind != m.RING for f in short.features)
+    assert perceive.within(mol, ()).features == ()

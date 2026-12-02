@@ -2026,8 +2026,8 @@ the right-click menus:
 - **Display:** **Show**, **Hide**, **Color** and **Label** (on the selection), **Hydrogens**
   (on every protein) and **Surface ▸** (below).
 - **Tools:** **Prepare…**, **Inspect…**, **Minimize…**, **Dock…** and **Rescore Poses…**
-  (below), **Pharmacophores** (below), **Measure ▸**, **Ligands to Table** and **Interactions
-  to Table** (below).
+  (below), **Pharmacophore…** and **Pharmacophores** (below), **Measure ▸**, **Ligands to
+  Table** and **Interactions to Table** (below).
 - **View:** **Frame Selection** (F), **Reset View**, **Ligand ▸** (**Focus ▸** a ligand in
   its pocket, **Pocket Surface ▸**, **Clear Focus**), **Interactions**, **Interaction Types ▸**,
   **Background ▸** (the
@@ -2599,6 +2599,27 @@ hydrogen bond or a ring has to point, and where the receptor itself leaves no ro
 volumes). chemsuite keeps a pharmacophore in the frame of the protein it was worked out in, so
 it belongs to that pocket and is saved with the document.
 
+**Tools ▸ Pharmacophore…** builds one from the ligand the pocket is showing — the focused
+ligand, or the 3D ligand of the table's current row, whichever is in front of you. **From**
+says what is read:
+
+- **Pocket**: the interactions the ligand actually makes with the protein — its hydrogen bonds
+  (with their directions), halogen bonds, hydrophobic contacts, charges, stacked rings and
+  metal contacts — placed where the ligand's own features are, so the same ligand perceived on
+  its own meets them exactly. This is the only source that carries **exclusion volumes**: the
+  protein's own heavy atoms near the ligand, waters left out. Under **More Options** their
+  **Radius** sets how wide each one is and **Within** how far from the ligand they are taken; a
+  sphere that would swallow a ligand atom is dropped either way. **Waters** offers hydrogen
+  bonds made through a pocket water, which a binding ligand may or may not keep.
+- **Ligand**: everything the ligand could do, wherever it is — the starting point to prune. No
+  exclusion volumes, since only a receptor knows them.
+- **Selection**: the features that sit wholly inside the atoms picked in the viewer. A ring's
+  feature needs the whole ring, an acceptor only its own atom.
+
+The dialog follows the viewer while it is open: focus another ligand, pick other atoms or move
+to another row and it builds from that instead, with the name following too until you type one
+of your own.
+
 **Tools ▸ Pharmacophores** opens the list, docked beside the pocket. Each pharmacophore is a
 row with its features under it: the feature's type (an acceptor, donor or ring that has a
 direction is marked ▸), the tolerance its sphere is drawn with, its weight, and what it was
@@ -2618,9 +2639,8 @@ ring green, metal gold, halogen bond cyan), with a cone along its direction wher
 an exclusion volume is a small gray sphere. A pharmacophore is drawn only while its protein is
 shown.
 
-Building a pharmacophore from a pocket, editing its features by hand, exporting it as MOE
-`.ph4` or LigandScout `.pml`, and matching ligands or poses against it are not in this release:
-what is here keeps, lists and draws them.
+Editing a pharmacophore's features by hand, exporting it as MOE `.ph4` or LigandScout `.pml`,
+and matching ligands or poses against it are not in this release.
 
 ### Setting up OpenMM
 

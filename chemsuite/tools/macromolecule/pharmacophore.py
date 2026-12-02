@@ -13,18 +13,203 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Pharmacophores in the viewer: the panel that lists them, on the document's store.
+"""Pharmacophores in the viewer: building one from a pocket, and the panel that lists them.
 
 The hypotheses live with the document (``macromolecule/workspace/pharmacophores.py``) and are
 drawn by the viewer itself; this module is the bridge between them and the Pharmacophores
 panel, which asks it to show, hide, light up or forget what it lists.
+
+It also holds the engine calls the build dialog (``pharmacophore_dialog.py``) makes: the ligand
+the viewer has in hand — the focused one, or the pose of the table's current row — becomes
+either the interactions it makes with its pocket (:func:`from_pocket`, the only source with
+exclusion volumes), everything it could do on its own (:func:`from_ligand`), or just the part
+of it that is picked (:func:`from_selection`).
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
+
+import numpy as np
+from rdkit import Chem
 
 from chemsuite.app.document.tools import ToolContext
+from chemsuite.macromolecule.chem import ligands
+from chemsuite.macromolecule.structure.model import Structure
+from chemsuite.pharmacophore import perceive, receptor
+from chemsuite.pharmacophore.model import Feature, Hypothesis
+
+#: how wide the exclusion volumes may be set, Å
+RADIUS_RANGE = (0.4, 2.5)
+#: and how far from the ligand they may be taken: beyond
+#: :data:`~chemsuite.macromolecule.chem.interactions.NEAR` no partner was looked for, and inside
+#: :data:`~chemsuite.pharmacophore.receptor.EXCLUSION_CLEAR` every atom is a clash, not a wall
+REACH_RANGE = (receptor.EXCLUSION_CLEAR + 0.4, 7.0)
+
+
+@dataclass(frozen=True)
+class Pocket:
+    """The ligand the viewer has in hand, ready for the engine: a focused ligand, or the pose
+    of the table's current row, in the frame its protein is drawn in."""
+
+    protein: str  # the protein asset the hypothesis is kept with
+    structure: Structure
+    residue: int
+    active: np.ndarray
+    model: int
+    smiles: str  # the ligand's bond orders, where a row's molecule knows them
+    selected: np.ndarray  # the atoms picked in the viewer, of this ligand's own
+
+    @property
+    def label(self) -> str:
+        return str(self.structure.residue_label(self.residue))
+
+    def molecule(self) -> Chem.Mol | None:
+        """The ligand as RDKit sees it, the way :func:`~.receptor.from_complex` reads it, so a
+        pruned hypothesis is a subset of the pocket's."""
+        try:
+            return ligands.to_mol(
+                self.structure,
+                self.residue,
+                smiles=self.smiles or None,
+                active=self.active,
+                model=self.model,
+            ).mol
+        except (ValueError, RuntimeError):
+            return None
+
+    def picked(self, mol: Chem.Mol) -> list[int]:
+        """*mol*'s atoms that are picked in the viewer (both are the same ligand, matched by the
+        structure's atom uids)."""
+        uids = set(self.structure.uid[self.selected].tolist())
+        return [atom.GetIdx() for atom in mol.GetAtoms() if int(atom.GetIntProp("uid")) in uids]
+
+
+def pocket(ctx: ToolContext) -> Pocket | str:
+    """The ligand the viewer has in hand, or why there is none: the focused ligand, or the pose
+    of the table's current row, whichever the pocket is showing."""
+    from .rows import LIGAND_COLUMN, mol_of
+    from .tool import macromolecule_workspace
+
+    workspace = macromolecule_workspace(ctx)
+    if not workspace.started:
+        return "Open a protein in the viewer first"
+    session = workspace.session()
+    found = session.focused_ligand()
+    if found is None:
+        return "Focus a ligand in the viewer, or choose a row with a 3D ligand"
+    shown, mine = found
+    atoms = np.flatnonzero(mine)
+    if not len(atoms):
+        return "Focus a ligand in the viewer, or choose a row with a 3D ligand"
+    smiles = ""
+    if session.pose is not None and session.pose_row is not None:
+        table = ctx.table
+        if LIGAND_COLUMN in table and table.kind(LIGAND_COLUMN) == "structure":
+            (given,) = ctx.structure_inputs(LIGAND_COLUMN, [session.pose_row])
+            row_mol = mol_of(given)
+            if row_mol is not None:
+                smiles = Chem.MolToSmiles(Chem.RemoveHs(row_mol))
+    protein = shown.name if session.pose is not None else shown.id
+    if protein not in ctx.table.assets:
+        return "This ligand's protein is not in the document"
+    return Pocket(
+        protein=protein,
+        structure=shown.structure,
+        residue=int(shown.structure.residue_of[atoms[0]]),
+        active=shown.active,
+        model=shown.model,
+        smiles=smiles,
+        selected=shown.selected & mine & shown.active,
+    )
+
+
+def from_pocket(
+    held: Pocket,
+    *,
+    name: str,
+    exclusions: bool = True,
+    radius: float = receptor.EXCLUSION_RADIUS,
+    reach: float = receptor.EXCLUSION_NEAR,
+    water_bridges: bool = False,
+) -> Hypothesis | str:
+    """What the ligand does in its pocket: the receptor-based hypothesis, the only one that
+    carries exclusion volumes."""
+    try:
+        return receptor.from_complex(
+            held.structure,
+            held.residue,
+            active=held.active,
+            model=held.model,
+            smiles={held.residue: held.smiles} if held.smiles else None,
+            water_bridges=water_bridges,
+            exclusions=exclusions,
+            name=name,
+            exclusion_radius=radius,
+            exclusion_near=reach,
+        )
+    except ValueError as error:
+        return str(error)
+
+
+def from_ligand(held: Pocket, *, name: str) -> Hypothesis | str:
+    """Everything the ligand could do, pocket or no pocket: the starting point to prune."""
+    mol = held.molecule()
+    if mol is None:
+        return f"{held.label} cannot be read as a molecule"
+    return perceive.hypothesis(mol, name=name, source=held.label)
+
+
+def from_selection(held: Pocket, *, name: str) -> Hypothesis | str:
+    """The features of the part of the ligand picked in the viewer."""
+    mol = held.molecule()
+    if mol is None:
+        return f"{held.label} cannot be read as a molecule"
+    picked = held.picked(mol)
+    if not picked:
+        return "Select atoms of the ligand in the viewer"
+    found = perceive.within(mol, picked, name=name, source=held.label)
+    if not found.features:
+        return "Nothing the engine knows sits wholly inside the selection"
+    return found
+
+
+def keep(ctx: ToolContext, protein: str, hypothesis: Hypothesis) -> str:
+    """Keep *hypothesis* with the document and show it: the message for the status bar."""
+    from chemsuite.core.wording import plural
+
+    from .tool import macromolecule_workspace
+
+    kept = macromolecule_workspace(ctx).pharmacophores.add(protein, hypothesis)
+    open_pharmacophores(ctx)
+    return f"Built {kept.name} ({plural(len(kept.hypothesis.features), 'feature')})"
+
+
+def add_feature(ctx: ToolContext, id: str, kind: str) -> bool:
+    """Put one feature of *kind* where the viewer's selection is, in the frame of the
+    pharmacophore's own protein (the panel's Add Feature)."""
+    from .tool import macromolecule_workspace
+
+    workspace = macromolecule_workspace(ctx)
+    if not workspace.started:
+        return False
+    store = workspace.pharmacophores
+    kept = store.get(id)
+    if kept is None:
+        return False
+    session = workspace.session()
+    posed = session.pose
+    shown = posed if posed is not None and posed.name == kept.protein else None
+    if shown is None:
+        shown = session.display(kept.protein)
+    if shown is None:
+        return False
+    chosen = shown.selected & shown.active
+    if not chosen.any():
+        return False
+    center = shown.structure.xyz(shown.model)[chosen].astype(float).mean(axis=0)
+    return store.add_feature(id, Feature.make(kind, center)) is not None
 
 
 def open_pharmacophores(ctx: ToolContext):

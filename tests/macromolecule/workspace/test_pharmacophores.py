@@ -194,3 +194,49 @@ def test_taking_a_session_file_brings_its_pharmacophores(tmp_path) -> None:
     stood_in.pharmacophores.add("1ATP", Hypothesis(name="here already"))
     stood_in.take(saved, replace=True)
     assert [one.name for one in stood_in.pharmacophores] == ["1ATP site"]
+
+
+def test_one_feature_is_edited_in_place_and_every_index_stays() -> None:
+    store = Pharmacophores()
+    kept = store.add("1ATP", HYPOTHESIS)
+    store.set_feature_visible(kept.id, 2, False)
+    seen = []
+    store.changed.connect(lambda: seen.append(len(store)))
+    wider = replace(HYPOTHESIS.features[1], tolerance=2.5, weight=1.5, label="hinge")
+    assert store.set_feature(kept.id, 1, wider)
+    edited = store.get(kept.id)
+    assert edited.hypothesis.features[1] == wider
+    assert edited.hypothesis.features[0] == HYPOTHESIS.features[0]
+    assert edited.hidden == frozenset({2})  # what is hidden still names the same feature
+    assert seen == [1]
+    assert not store.set_feature(kept.id, 1, wider)  # the same feature again changes nothing
+    assert not store.set_feature(kept.id, 7, wider) and not store.set_feature("h9", 0, wider)
+    assert not store.set_feature(kept.id, -1, wider)
+
+
+def test_a_feature_is_added_at_the_end_so_no_index_moves() -> None:
+    store = Pharmacophores()
+    kept = store.add("1ATP", HYPOTHESIS)
+    store.set_feature_visible(kept.id, 0, False)
+    one = Feature.make(ACCEPTOR, (9.0, 9.0, 9.0))
+    assert store.add_feature(kept.id, one) == one
+    after = store.get(kept.id)
+    assert after.hypothesis.features == (*HYPOTHESIS.features, one)
+    assert after.hidden == frozenset({0})
+    assert store.add_feature("h9", one) is None
+
+
+def test_removing_a_feature_brings_what_is_hidden_down_with_it() -> None:
+    store = Pharmacophores()
+    kept = store.add("1ATP", HYPOTHESIS)
+    store.set_feature_visible(kept.id, 0, False)
+    store.set_feature_visible(kept.id, 2, False)
+    assert store.get(kept.id).hidden == frozenset({0, 2})
+    assert store.remove_feature(kept.id, 1)
+    after = store.get(kept.id)
+    assert after.hypothesis.features == (HYPOTHESIS.features[0], HYPOTHESIS.features[2])
+    assert after.hidden == frozenset({0, 1})  # the hydrophobe was hidden and still is
+    assert after.hypothesis.exclusions == HYPOTHESIS.exclusions
+    assert store.remove_feature(kept.id, 0)
+    assert store.get(kept.id).hidden == frozenset({0})
+    assert not store.remove_feature(kept.id, 4) and not store.remove_feature("h9", 0)

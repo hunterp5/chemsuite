@@ -106,6 +106,10 @@ ANGLE = {ACCEPTOR: 50.0, DONOR: 50.0, RING: 30.0, HALOGEN: 30.0}
 #: carbonyl's lone pairs stand out either side of it, so anything up to square to that bond is
 #: fair (``interactions.HBOND_NEIGHBOUR_ANGLE``)
 WIDE_ANGLE = 90.0
+#: the angle of a direction that is switched off: a cone this wide holds every direction, so the
+#: matcher asks nothing of it. The vector stays, so switching the direction back on in the panel
+#: gets the same one back (the alternative, dropping it, cannot be undone)
+ANY_DIRECTION = 180.0
 
 
 def _point(value: Any, what: str) -> tuple[float, float, float]:
@@ -174,6 +178,12 @@ class Feature:
     @property
     def vector(self) -> np.ndarray | None:
         return None if self.direction is None else np.array(self.direction, float)
+
+    @property
+    def directed(self) -> bool:
+        """Whether the direction is asked for: a feature at :data:`ANY_DIRECTION` keeps its
+        vector but is matched and drawn as though it had none."""
+        return self.direction is not None and self.angle < ANY_DIRECTION
 
     def moved(self, transform: np.ndarray) -> Feature:
         """The same feature after a 4×4 rigid *transform*."""

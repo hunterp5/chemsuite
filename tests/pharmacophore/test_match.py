@@ -153,6 +153,20 @@ def test_a_feature_out_of_its_cone_is_not_paired() -> None:
     assert found is not None and len(found.pairs) == 2
 
 
+def test_a_direction_switched_off_asks_nothing_and_is_not_lost() -> None:
+    """Unticking Direction in the panel widens the cone to :data:`ANY_DIRECTION` rather than
+    dropping the vector, so the same pose that the cone turned away now fits and the direction
+    can be switched back on."""
+    hypothesis = _triangle()
+    turned = replace(hypothesis.features[2], direction=(0.0, -1.0, 0.0))  # 180° out
+    probe = _probe(hypothesis.features[0], hypothesis.features[1], turned)
+    assert mt.match(hypothesis, probe) is None
+    off = replace(hypothesis.features[2], angle=m.ANY_DIRECTION)
+    assert not off.directed and off.direction == hypothesis.features[2].direction
+    found = mt.match(replace(hypothesis, features=(*hypothesis.features[:2], off)), probe)
+    assert found is not None and len(found.pairs) == 3
+
+
 def test_a_probe_with_no_direction_of_its_own_is_not_refused() -> None:
     """An unknown direction is no reason against a match: a planar acceptor, or a hydroxyl whose
     hydrogen was never placed, has none to offer."""

@@ -36,6 +36,7 @@ a lumped one (a ring, a *tert*-butyl) is dropped, so a phenyl is one H and not s
 from __future__ import annotations
 
 import json
+from collections.abc import Collection
 from dataclasses import dataclass
 from functools import cache
 from importlib import resources
@@ -49,6 +50,7 @@ from .model import (
     DIRECTED,
     DONOR,
     FROM_LIGAND,
+    FROM_SELECTION,
     HALOGEN,
     NAMES,
     WIDE_ANGLE,
@@ -142,6 +144,22 @@ def hypothesis(
     """A hypothesis of everything *mol*'s conformer can do: the starting point a chemist then
     prunes. It carries no exclusion spheres, which only a receptor knows."""
     return Hypothesis(name=name, features=perceive(mol, conformer), made=FROM_LIGAND, source=source)
+
+
+def within(
+    mol: Chem.Mol,
+    atoms: Collection[int],
+    conformer: int = -1,
+    name: str = "Pharmacophore",
+    source: str = "",
+) -> Hypothesis:
+    """A hypothesis of what the part of *mol* in *atoms* can do: the features every one of whose
+    atoms is in *atoms* (a ring's feature needs the whole ring, an acceptor its one atom), which
+    is what picking part of a ligand in the viewer asks for. No exclusion spheres, as
+    :func:`hypothesis` has none."""
+    chosen = set(atoms)
+    features = tuple(feature for feature, on in located(mol, conformer) if chosen.issuperset(on))
+    return Hypothesis(name=name, features=features, made=FROM_SELECTION, source=source)
 
 
 # -- matching -----------------------------------------------------------------------------------

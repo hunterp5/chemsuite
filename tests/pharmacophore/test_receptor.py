@@ -150,3 +150,19 @@ def test_a_stacked_ring_becomes_a_ring_feature_with_its_normal() -> None:
     # square to the ring and pointed at the partner it stacks on, which is below it
     assert ring[0].direction == pytest.approx((0.0, 0.0, -1.0), abs=1e-3)
     assert "π-Stacking" in ring[0].origin
+
+
+def test_the_exclusion_spheres_take_a_radius_and_a_reach(egfr) -> None:
+    """What the dialog's More Options sets: how wide each wall is and how far out they are
+    taken."""
+    default = receptor.from_complex(egfr, "80U")
+    narrow = receptor.from_complex(egfr, "80U", exclusion_radius=0.8)
+    assert {round(one.radius, 3) for one in narrow.exclusions} == {0.8}
+    assert len(narrow.exclusions) >= len(default.exclusions)  # a smaller wall swallows less
+    close = receptor.from_complex(egfr, "80U", exclusion_near=3.0)
+    assert 0 < len(close.exclusions) < len(default.exclusions)
+    ligand = egfr.xyz().astype(float)[
+        it.ligand_query(egfr, receptor.residue_of_code(egfr, "80U")) & (egfr.element != 1)
+    ]
+    for exclusion in close.exclusions:
+        assert np.linalg.norm(ligand - np.array(exclusion.center), axis=1).min() <= 3.0
