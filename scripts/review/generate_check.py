@@ -21,10 +21,13 @@ This script is the check that closes that gap, and it is run when the supported 
 
     CHEMSUITE_REINVENT_PYTHON=/home/me/miniconda3/envs/reinvent4/bin/python \\
     CHEMSUITE_REINVENT_PRIORS=//wsl.localhost/Ubuntu/home/me/reinvent/priors \\
-    python scripts/review/generate_check.py [folder] [--wsl] [--per-input 20]
+    python scripts/review/generate_check.py [folder] [--wsl] [--per-input 20] [--rl]
 
 It probes the install, samples from each of the four generators with the markup phase 0 used,
-and cancels a long de novo run. It writes nothing into the repo: every run folder is under
+and cancels a long de novo run. With ``--rl`` it also runs reinforcement learning scored by
+chemsuite itself (phase 2): the same campaign twice, once through our ``ExternalProcess`` scorer
+and once through REINVENT's own QED component, which is what measures the bridge's share of a
+step. It writes nothing into the repo: every run folder is under
 *folder* (a temporary directory by default), with the TOML, the log and the CSV left in place.
 
 What a pass looks like (REINVENT 4.9.34, WSL + CUDA, 2026-12-01):
@@ -40,17 +43,30 @@ Fewer molecules than asked for is normal: REINVENT dedupes after sampling.
 from __future__ import annotations
 
 import argparse
+import csv
+import json
 import os
+import subprocess
 import sys
 import tempfile
 import threading
 import time
 from pathlib import Path
 
+from chemsuite.analysis.mpo import Desirability
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.generate import Interpreter, SampleOptions, missing, seed_problem
-from chemsuite.generate.config import generator_for
-from chemsuite.generate.runner import close_workers, probe, sample
+from chemsuite.generate.config import generator_for, wsl_file
+from chemsuite.generate.objective import ALERTS, DESCRIPTOR, Endpoint, Objective
+from chemsuite.generate.runner import close_workers, probe, sample, worker_for
+from chemsuite.generate.score import VALUE_SUFFIX
+from chemsuite.generate.stage import (
+    LearnOptions,
+    learn_paths,
+    spec_file,
+    summary_csv,
+)
+from chemsuite.generate.stage import render_toml as render_learning
 
 #: the seeds phase 0 sampled from, in REINVENT's own markup
 SEEDS: dict[str, list[str]] = {
@@ -62,13 +78,29 @@ SEEDS: dict[str, list[str]] = {
 #: asked of a run that is meant to outlast the cancel below
 CANCEL_WANTED = 300_000
 CANCEL_AFTER_S = 12.0
+#: steps of reinforcement learning, as phase 0 §4b ran
+RL_STEPS = 25
+#: molecules in the batch the scorer is timed on, on its own
+BATCH_ROWS = 128
+#: REINVENT's own QED component, which the chemsuite-scored campaign is measured against. It is
+#: written here rather than by chemsuite, which writes its own endpoints: this is the baseline.
+BUILTIN_BLOCK = """[stage.scoring]
+type = "geometric_mean"
+
+[[stage.scoring.component]]
+[stage.scoring.component.QED]
+[[stage.scoring.component.QED.endpoint]]
+name = "QED"
+weight = 1
+"""
 
 
 def say(text: str) -> None:
     print(text, flush=True)
 
 
-def check(found: Interpreter, priors: Path, root: Path, per_input: int) -> int:
+def check(found: Interpreter, priors: Path, root: Path, args: argparse.Namespace) -> int:
+    per_input = args.per_input
     absent = [item.name for item in missing(priors)]
     say(f"priors in {priors}: {'missing ' + ', '.join(absent) if absent else 'all present'}")
     if absent:
@@ -102,6 +134,9 @@ def check(found: Interpreter, priors: Path, root: Path, per_input: int) -> int:
             failed += 1
 
     failed += cancelled_run(found, priors, root / "cancel")
+    if args.rl:
+        scorer_alone(root / "scorer")
+        failed += learning_run(found, priors, root / "rl", args.steps)
     close_workers()
     return 1 if failed else 0
 
@@ -126,6 +161,149 @@ def cancelled_run(found: Interpreter, priors: Path, folder: Path) -> int:
     return 1
 
 
+def an_objective() -> Objective:
+    """What phase 2 measures with: one descriptor and one alert set, both cheap.
+
+    Nothing here needs a model file, so the campaign is reproducible on any machine that has the
+    install — a project's own ``.csqm`` would not be.
+    """
+    return Objective(
+        (
+            Endpoint(DESCRIPTOR, "QED", Desirability("QED", "maximize", 0.3, 0.9)),
+            Endpoint(ALERTS, "PAINS", Desirability("PAINS", "minimize", 0, 1, hard=True)),
+        )
+    )
+
+
+def scorer_alone(folder: Path) -> None:
+    """The scorer's own cost, paid the way REINVENT pays it: a fresh interpreter for every batch.
+
+    Twice, because the first run of a cold interpreter is not what a run of hundreds of steps
+    costs (phase 0 §6b).
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    spec = spec_file(folder)
+    spec.write_text(an_objective().to_json(), encoding="utf-8")
+    smiles = ["CC(=O)Oc1ccccc1C(=O)O", "CN1C=NC2=C1C(=O)N(C)C(=O)N2C"] * (BATCH_ROWS // 2)
+    for run in (1, 2):
+        start = time.monotonic()
+        done = subprocess.run(
+            [sys.executable, "-I", "-m", "chemsuite.generate.score", str(spec)],
+            input="\n".join(smiles),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        taken = time.monotonic() - start
+        payload = json.loads(done.stdout)["payload"] if done.stdout.strip() else {}
+        say(
+            f"scorer alone, run {run}: {len(smiles)} molecules in {taken:.2f} s "
+            f"({1000 * taken / len(smiles):.1f} ms a molecule), exit {done.returncode}, "
+            f"{len(payload)} values"
+        )
+
+
+def learning_run(found: Interpreter, priors: Path, folder: Path, steps: int) -> int:
+    """Reinforcement learning scored by chemsuite, and the same campaign scored by REINVENT.
+
+    The difference between the two is the bridge's share of a step, which is the number phase 2
+    is judged on (phase 0 §4b measured 0.32 s with a stand-in scorer).
+    """
+    objective = an_objective()
+    refused = objective.problem()
+    if refused:
+        say(f"rl: the objective is refused: {refused}")
+        return 1
+    options = LearnOptions(steps=steps)
+    problem = options.problem()
+    if problem:
+        say(f"rl: the options are refused: {problem}")
+        return 1
+
+    ours = folder / "chemsuite"
+    taken = one_campaign(found, priors, ours, options, objective)
+    if taken is None:
+        return 1
+    say(f"rl (chemsuite): {steps} steps in {taken:.1f} s, {taken / steps:.2f} s a step")
+    failed = report_csv(summary_csv(ours), objective)
+
+    baseline = one_campaign(found, priors, folder / "builtin", options, objective, builtin=True)
+    if baseline is None:
+        return 1
+    say(
+        f"rl (REINVENT's own QED): {steps} steps in {baseline:.1f} s, "
+        f"{baseline / steps:.2f} s a step"
+    )
+    say(f"the bridge's share: {(taken - baseline) / steps:.2f} s a step")
+    return failed
+
+
+def one_campaign(
+    found: Interpreter,
+    priors: Path,
+    folder: Path,
+    options: LearnOptions,
+    objective: Objective,
+    *,
+    builtin: bool = False,
+) -> float | None:
+    """One staged-learning run, scored by chemsuite or by REINVENT's own component.
+
+    Returns how long it took, or None when it failed. This is the one place that drives the
+    worker by hand: phase 2 ships no runner for learning, since it ships no panel either.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    for_worker = learn_paths(options, folder, priors, found.wsl)
+    spec_file(folder).write_text(objective.to_json(), encoding="utf-8")
+    text = render_learning(options, for_worker, objective)
+    if builtin:  # everything but the scoring block, which becomes REINVENT's own
+        text = text.split("[stage.scoring]")[0] + BUILTIN_BLOCK
+    toml = folder / "learn.toml"
+    toml.write_text(text, encoding="utf-8", newline="\n")
+    log = folder / "learn.log"
+    lines: list[str] = []
+    start = time.monotonic()
+    reply = worker_for(found).sample_one(
+        wsl_file(toml, found.wsl), wsl_file(log, found.wsl), options.device, None, lines.append
+    )
+    taken = time.monotonic() - start
+    if not reply.ok:
+        say(f"    FAILED: {reply.error}")
+        say(reply.tail[-800:])
+        return None
+    return taken
+
+
+def report_csv(path: Path, objective: Objective) -> int:
+    """What the campaign recorded: every endpoint as a column, and whether the score rose."""
+    if not path.is_file():
+        say(f"    FAILED: no summary CSV at {path}")
+        return 1
+    with path.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle))
+    if not rows:
+        say(f"    FAILED: {path.name} has no rows")
+        return 1
+    header = list(rows[0])
+    say(f"    {len(rows)} molecules, columns {header}")
+    # A metadata column is named "<our key> (<the component's first endpoint>)"
+    # (runmodes/RL/reports/csv_summmary.py:154), so the value columns are matched by their stem.
+    stems = {name.partition(" (")[0] for name in header}
+    absent = [name for name in objective.names if name not in header]
+    absent += [n + VALUE_SUFFIX for n in objective.names if n + VALUE_SUFFIX not in stems]
+    if absent:
+        say(f"    FAILED: the CSV is missing {absent}")
+        return 1
+    scores = [float(row["Score"]) for row in rows if row.get("Score")]
+    if not scores:
+        say("    FAILED: the CSV has no Score column")
+        return 1
+    first = sum(scores[:64]) / len(scores[:64])
+    last = sum(scores[-64:]) / len(scores[-64:])
+    say(f"    score: first batch {first:.3f} -> last batch {last:.3f}")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", nargs="?", default="", help="where the runs go")
@@ -133,6 +311,10 @@ def main(argv: list[str]) -> int:
         "--wsl", action="store_true", help="the interpreter is a Linux path inside WSL"
     )
     parser.add_argument("--per-input", type=int, default=20, help="molecules asked of each seed")
+    parser.add_argument(
+        "--rl", action="store_true", help="also run reinforcement learning scored by chemsuite"
+    )
+    parser.add_argument("--steps", type=int, default=RL_STEPS, help="steps of learning")
     args = parser.parse_args(argv)
 
     python = os.environ.get("CHEMSUITE_REINVENT_PYTHON", "")
@@ -147,9 +329,9 @@ def main(argv: list[str]) -> int:
     if args.folder:
         root = Path(args.folder)
         root.mkdir(parents=True, exist_ok=True)
-        return check(found, Path(priors), root, args.per_input)
+        return check(found, Path(priors), root, args)
     with tempfile.TemporaryDirectory(prefix="generate-check-") as temporary:
-        return check(found, Path(priors), Path(temporary), args.per_input)
+        return check(found, Path(priors), Path(temporary), args)
 
 
 if __name__ == "__main__":

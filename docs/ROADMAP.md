@@ -697,8 +697,26 @@ A cancel asks the worker to stop, which SIGTERMs REINVENT, and keeps nothing: th
 showed that REINVENT opens its output file only once sampling has finished, so a cancelled
 sampling run has no molecules to keep (`7366ab3`; phase 3's staged learning will, since its CSV
 grows as it goes). **Checked against the real install on 2026-12-01**, all four generators
-sampling through `chemsuite/generate`, repeatable as `scripts/review/generate_check.py`. Phase 2
-(the scorer bridge) is next and is unblocked: nothing in phase 1's shape stands in its way.
+sampling through `chemsuite/generate`, repeatable as `scripts/review/generate_check.py`.
+
+**Phase 2 done 2026-12-01: chemsuite is the objective** ([generate/phase2.md](generate/phase2.md)).
+`generate/objective.py` computes an endpoint from a bare SMILES — any descriptor-catalog key, a
+project's `.csqm` model, the shipped permeability models, an alert set's count — and applies
+`analysis/mpo.py`'s own `Desirability` to it; `generate/score.py` is the scorer REINVENT runs in
+chemsuite's interpreter; `generate/stage.py` writes the staged-learning config, with chemsuite as
+**one ordinary `ExternalProcess` component** so REINVENT's own components can sit beside it. A
+real 25-step campaign on the WSL install learns (mean score 0.595 → 0.842) scored entirely by
+chemsuite, at **0.92 s a step of bridge** — about 7.7 minutes over a 500-step campaign — and
+`scripts/review/generate_check.py --rl` repeats it.
+
+Two findings reversed the plan. REINVENT has **no linear transform** (its registry is sigmoid,
+reverse/double sigmoid, three steps, value mapping and two exponential decays), so our
+`maximize`/`minimize` curves cannot be rendered in its config at all: each endpoint's desirability
+is computed in chemsuite and REINVENT's block holds only the weights and the mean. And its CSV
+reporter **raises if the header changes between steps**, so a batch that fails must still answer
+with every key the objective names. There is no dialog yet — phase 3's Design ▸ Optimize… is where
+a chemist meets this, and it inherits `Objective.problem()` for its ⚠ and `LearnOptions.problem()`
+for its validation.
 
 ### 7a. Proteins: from viewer to medicinal-chemistry workspace (revised 2026-11-11)
 
@@ -749,12 +767,15 @@ pip extra.
    and docked poses. **H0 done 2026-12-01** ([pharmacophore/h0-review.md](pharmacophore/h0-review.md)):
    the gates and their margins, `scripts/review/pharm_bench.py`, and the comparator measured —
    CDPKit keeps a ligand's whole feature set, ours is interaction-only, so gate 2 compares hit
-   sets rather than hypotheses. **H1 half done 2026-12-01:** the Qt-free `chemsuite/pharmacophore`
-   has its model (`model.py`, versioned JSON), SMARTS perception adapted from RDKit's fdef
-   (`perceive.py`, `data/features.json` with RDKit's BSD-3 licence) and the receptor-based
-   generator (`receptor.py`), which builds a hypothesis of a bound ligand's interactions in
-   0.05–0.08 s against CDPKit's 0.15–0.92 s; the matcher and the fit score (`match.py`,
-   `score.py`) are what is left of H1, and the four gates wait on them. The
+   sets rather than hypotheses. **H1 done 2026-12-01**
+   ([pharmacophore/h1-review.md](pharmacophore/h1-review.md)): the Qt-free
+   `chemsuite/pharmacophore` is the model (`model.py`, versioned JSON), SMARTS perception adapted
+   from RDKit's fdef (`perceive.py`, `data/features.json` with RDKit's BSD-3 licence), the
+   receptor-based generator (`receptor.py`, a hypothesis in 0.05–0.08 s against CDPKit's
+   0.15–0.92 s), G3PS's matcher (`match.py`) and the fit score with ROC-AUC, EF and BEDROC
+   (`score.py`). **Gate 1 passes at RMSD 0.000 Å** on fourteen complexes and the matcher puts a
+   moved pose back to 1e-4 Å; gate 4 is 34–184 conformers a second on one core. Gates 2 and 3
+   wait on a CDPKit-matcher screen and the DUD-E download. The
    receptor is prepared by `macromolecule/prepare` (phase 3's P1 is enough for docking).
    - **Progress (2026-11-14):** Stage A is Prepare (phase 3's P4). Stage B: AutoDock Vina 1.2.7
      bundled for Windows, macOS and Linux with its licence and pinned hashes

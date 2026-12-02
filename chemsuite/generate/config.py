@@ -166,13 +166,13 @@ class SampleOptions:
         return replace(
             blank,
             generator=generator if generator in known else blank.generator,
-            per_input=_an_int(raw.get("per_input"), blank.per_input),
-            unique=_a_bool(raw.get("unique"), blank.unique),
-            randomize=_a_bool(raw.get("randomize"), blank.randomize),
+            per_input=an_int(raw.get("per_input"), blank.per_input),
+            unique=a_bool(raw.get("unique"), blank.unique),
+            randomize=a_bool(raw.get("randomize"), blank.randomize),
             strategy=strategy if strategy in ("multinomial", "beamsearch") else blank.strategy,
-            temperature=_a_float(raw.get("temperature"), blank.temperature),
+            temperature=a_float(raw.get("temperature"), blank.temperature),
             device=device if device in ("auto", "cuda", "cpu") else blank.device,
-            drop_input=_a_bool(raw.get("drop_input"), blank.drop_input),
+            drop_input=a_bool(raw.get("drop_input"), blank.drop_input),
         )
 
 
@@ -189,17 +189,17 @@ class RunPaths:
     seeds: str = ""
 
 
-def _an_int(value: object, fallback: int) -> int:
+def an_int(value: object, fallback: int) -> int:
     return value if isinstance(value, int) and not isinstance(value, bool) else fallback
 
 
-def _a_float(value: object, fallback: float) -> float:
+def a_float(value: object, fallback: float) -> float:
     if isinstance(value, bool):
         return fallback
     return float(value) if isinstance(value, (int, float)) else fallback
 
 
-def _a_bool(value: object, fallback: bool) -> bool:
+def a_bool(value: object, fallback: bool) -> bool:
     return value if isinstance(value, bool) else fallback
 
 
@@ -314,14 +314,14 @@ def render_toml(options: SampleOptions, paths: RunPaths) -> str:
     # it is deliberately not repeated here, where only "cuda:0" was ever seen accepted.
     generator = generator_for(options.generator)
     lines = ['run_type = "sampling"']
-    lines.extend(["", "[parameters]", f"model_file = {_toml_string(paths.prior)}"])
+    lines.extend(["", "[parameters]", f"model_file = {toml_string(paths.prior)}"])
     if generator.seeds:
-        lines.append(f"smiles_file = {_toml_string(paths.seeds)}")
-    lines.append(f"output_file = {_toml_string(paths.output)}")
+        lines.append(f"smiles_file = {toml_string(paths.seeds)}")
+    lines.append(f"output_file = {toml_string(paths.output)}")
     lines.append(f"num_smiles = {max(1, int(options.per_input))}")
-    lines.append(f"unique_molecules = {_toml_bool(options.unique)}")
+    lines.append(f"unique_molecules = {toml_bool(options.unique)}")
     if generator.randomizes:
-        lines.append(f"randomize_smiles = {_toml_bool(options.randomize)}")
+        lines.append(f"randomize_smiles = {toml_bool(options.randomize)}")
     if generator.strategies:
         lines.append(f'sample_strategy = "{options.strategy}"')
         if options.strategy == "multinomial":
@@ -329,12 +329,12 @@ def render_toml(options: SampleOptions, paths: RunPaths) -> str:
     return "\n".join(lines) + "\n"
 
 
-def _toml_string(value: str) -> str:
+def toml_string(value: str) -> str:
     """*value* as a TOML basic string: the escapes are JSON's, so a Windows path is safe."""
     return json.dumps(str(value))
 
 
-def _toml_bool(value: bool) -> str:
+def toml_bool(value: bool) -> str:
     return "true" if value else "false"
 
 

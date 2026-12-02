@@ -153,7 +153,11 @@ def test_tools_use_the_table_through_the_context() -> None:
 #: fallbacks and 1,088 blind excepts). Each use should be rare and deliberate.
 BUDGETS = {
     r"\b(?:getattr|hasattr)\(": 53,
-    r"except\s+(?:Exception|BaseException)\b": 16,
+    # 17, agreed with the user on 2026-12-01, for chemsuite/generate/score.py: REINVENT runs
+    # that scorer with check=True, so anything escaping it aborts a campaign of hours, and a
+    # narrower tuple would end one on the first type nobody listed. It catches, logs the reason
+    # to the run's own log, and still answers with a well-formed payload.
+    r"except\s+(?:Exception|BaseException)\b": 17,
     r"#\s*type:\s*ignore": 29,
 }
 

@@ -111,6 +111,14 @@ the OpenMM ones; a **Design** menu in the shell.
 
 ## 5. Phase 2 — chemsuite as the objective
 
+**Done 2026-12-01 ([generate/phase2.md](generate/phase2.md)), and one decision below is
+reversed on measured grounds.** The objective is *not* rendered as REINVENT transforms: its
+registry has no linear ramp, so the `maximize`/`minimize` curves cannot be expressed at all.
+Each endpoint's desirability is computed in chemsuite instead and sent as its own property, with
+REINVENT's `[stage.scoring]` block holding only the weights and the mean — exact rather than
+approximate, and chemsuite stays one ordinary component beside REINVENT's own. The rest of this
+section held up: the scorer CLI, the endpoint list, and the cost (0.92 s a step of bridge).
+
 REINVENT's `ExternalProcess` component runs an executable, writes SMILES on stdin and reads
 `{"payload": {"<property>": [score, …]}}` on stdout. So:
 

@@ -5,41 +5,39 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
-- **3D pharmacophores: H0 done, H1 half done** (2026-12-01, Windows; ROADMAP §7a 2,
-  [docs/PHARMACOPHORE_PLAN.md](docs/PHARMACOPHORE_PLAN.md), phases H0–H6). H0 landed the plan,
-  the licence decisions in CLAUDE.md, the gates with their margins,
-  `scripts/review/pharm_bench.py` (`fetch`, `hypothesis`, `score`) and the measurements in
-  [docs/pharmacophore/h0-review.md](docs/pharmacophore/h0-review.md).
+- **3D pharmacophores: H0 and H1 done** (2026-12-01, Windows; ROADMAP §7a 2,
+  [docs/PHARMACOPHORE_PLAN.md](docs/PHARMACOPHORE_PLAN.md), phases H0–H6). H0 landed the plan, the
+  licence decisions in CLAUDE.md, the gates with their margins, `scripts/review/pharm_bench.py`
+  and the hypothesis measurements in
+  [docs/pharmacophore/h0-review.md](docs/pharmacophore/h0-review.md). **H1 is the whole Qt-free
+  engine** — `model.py`, `perceive.py` + `data/features.json`, `receptor.py`, `match.py` (G3PS)
+  and `score.py` — with 49 tests in `tests/pharmacophore`, and everything measured in
+  [docs/pharmacophore/h1-review.md](docs/pharmacophore/h1-review.md). **Nothing a chemist can see
+  has changed yet: H2 (kept with the document, drawn in the pocket) is next.**
 
-  **H1 so far:** the Qt-free `chemsuite/pharmacophore` holds `model.py` (`Feature`, `Exclusion`,
-  `Hypothesis`, versioned JSON), `perceive.py` with `data/features.json` (SMARTS adapted from
-  RDKit's `BaseFeatures.fdef`, its BSD-3 licence beside it) and `receptor.py` (a hypothesis from a
-  complex), with 28 tests in `tests/pharmacophore`. `chem/interactions.py` gained one public
-  helper, `nearby()`, which `find` now uses and the generator shares. **What is left of H1:
-  `match.py` (G3PS) and `score.py`, and with them all four gates** — nothing in H0's review is
-  measured for the matcher yet.
+  **Gate 1 (self-match) passes:** RMSD **0.000 Å** and the identity transform on five sample
+  complexes and nine committed test ones; a pose moved anywhere comes back to 1e-4 Å; 0.2 Å of
+  noise on every atom still matches, 0.5 Å does not. **Gate 4** is 34–184 conformers a second on
+  one core (5–29 ms each, plus 1.4–2.7 ms to perceive one). **Gates 2 and 3 are open** and need
+  work, not a rerun: a screen in `pharm_bench.py` that drives **CDPKit's** matcher
+  (`Pharm.PharmacophoreAlignment`) with the hypothesis ours is given, and then the ten DUD-E
+  targets (`pharm_bench.py fetch`, ~20 MB each, **not on this PC**).
 
-  **Three things decided while building it.** A halogen bond keeps **its own type, XB**, an eighth
-  beside ML (asked and agreed in session): LigandScout has the feature, MOE does not, so `.ph4`
-  will drop it. Perception matches on a **hydrogen-suppressed copy** of the molecule, because the
-  fdef's `D` counts spelled-out hydrogens and a conformer would otherwise perceive differently
-  from a drawing. And a one-atom feature inside a group feature of its own type is dropped, so a
-  phenyl is one H and a carboxylate one N.
-
-  **Exclusion spheres are 4.0 Å** around the ligand's heavy atoms (`receptor.EXCLUSION_NEAR`),
-  measured: 31–55 spheres against CDPKit's 20–69, where 3.5 Å gives 9–24 and 5.0 Å gives 84–121.
-
-  **Two things to know before H1.** CDPKit's `InteractionPharmacophoreGenerator` keeps the
-  ligand's **whole** feature set plus the environment's (nine acceptor features on 80U where only
-  four of its acceptors hydrogen-bond in 5GNK), while ours is interaction-only — so gate 2
-  compares **hit sets** with the same hypothesis fed to both matchers, never feature counts. And
-  `CDPL.Pharm` may be imported by the bench script alone: `tests/test_architecture.py`
-  (`test_the_app_never_uses_cdpkits_pharmacophores`) holds that, because CDPKit has no wheel on
-  Windows 3.11/3.13, macOS Intel or Linux arm.
-
-  **Not fetched on this PC:** the ten DUD-E targets (`pharm_bench.py fetch`, about 20 MB a
-  target into `samples/pharmacophore/`, never committed). The self-match complexes are the
-  `samples/*.cif` already there.
+  **Four things to know before touching the engine.**
+  1. **A hypothesis sits on the ligand's own perceived features, not on its atoms**
+     (`receptor._own_features`). The first cut put features on contact atoms and *nothing*
+     self-matched, because perception lumps a phenyl into one hydrophobe at the ring's center.
+     Changing one half means changing the other.
+  2. **A feature perception cannot produce is kept but `optional`**, with the reason in its
+     `origin`; otherwise the hypothesis is unsatisfiable even by the crystal pose. Five such
+     features over nine complexes (carbons RDKit calls polar, a metal contact on an aromatic N).
+  3. **A direction is a constraint, not a gradient** (`score.fit` grades distance only). Grading
+     the angle put ATP's crystal pose at 0.68 instead of 1.00, because a receptor-derived vector
+     points at the partner and a ligand's own points along its lone pair. Cones: 50° (PLIP's
+     bisector cut-off), 90° on a polar atom with one heavy neighbor.
+  4. **numba was measured and not needed** — a match is 2–29 ms and the Kabsch fits are a small
+     part of it — so `match.py` is numpy, against what the plan assumed. Look again if gate 3's
+     screen turns out to be the hot path.
 
 - **REINVENT4 phase 0 done** (2026-12-01, Windows; ROADMAP §7.0i,
   [docs/generate/phase0.md](docs/generate/phase0.md)). Measurement only — **no app code written
@@ -100,7 +98,37 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
   **Still not done:** the GUI half — opening Design ▸ Generate… by hand, with the interpreter
   and priors set in Settings ▸ External, and watching one run of each generator land as rows.
-  Phase 2 (the scorer bridge) is next.
+
+- **REINVENT4 phase 2 done** (2026-12-01, Windows; ROADMAP §7.0i,
+  [docs/generate/phase2.md](docs/generate/phase2.md)). New and Qt-free:
+  `chemsuite/generate/objective.py` (an endpoint computed from a bare SMILES — a descriptor key, a
+  `.csqm` model, a shipped permeability model, an alert count — with `analysis/mpo.py`'s own
+  `Desirability` applied unchanged), `score.py` (the scorer REINVENT runs in chemsuite's own
+  interpreter) and `stage.py` (the staged-learning TOML, chemsuite as one `ExternalProcess`
+  component). `scripts/review/generate_check.py` gained `--rl`. **No UI**, by agreement: phase 3's
+  Design ▸ Optimize… is where a chemist meets it.
+
+  **Verified against the real install** (WSL, CUDA, REINVENT 4.9.34): a 25-step campaign scored
+  entirely by chemsuite learns, 0.595 → 0.842, at 2.48 s a step against 1.55 s for REINVENT's own
+  QED component — **0.92 s a step is the bridge**, ~7.7 min over 500 steps. A batch of 64 costs
+  0.69 s for QED + PAINS and 1.5–2.2 s once a `.csqm` is in the objective (the archive is read
+  once a step).
+
+  **Four things to know before changing it.** REINVENT's transform registry has **no linear
+  ramp**, which is why desirabilities are computed our side (the plan said otherwise). Its CSV
+  reporter **raises if the header changes between steps**, so a failed batch must still answer
+  with every key the objective names — `blank_payload` — while a failure *before* any molecule is
+  scored deliberately sends `{}` so the run stops at step 1. A metadata column is named
+  `<our key> (<the component's first endpoint>)`, which is why the value column is `<name> value`
+  and not `<name> (raw)`: REINVENT writes its own `(raw)` column. And `shlex.split` of
+  `params.args` is POSIX even on Windows, so the spec path is written with forward slashes while
+  `params.executable` is the app's python as *REINVENT* sees it (`/mnt/c/…/python.exe`) — the
+  asymmetry phase 0 §6a measured.
+
+  **Not done, for phase 3:** `runner.learn()` with progress, the score curve, the campaign as a
+  document part and `keep_partial=True` (a cancelled learning run does keep its molecules and its
+  checkpoint, unlike sampling). The check script drives the worker by hand instead, which works
+  because its `sample` op is run-type agnostic.
 
 - **Permeability** (2026-11-25, Windows, committed to `dev` as `647054e`; ROADMAP §7.0d, plan
   approved in-session). **Done and shipping:** two models at Chemistry ▸ Calculate ▸
