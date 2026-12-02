@@ -40,7 +40,7 @@ pytestmark = [
 RMSD_LIMIT = 0.3  # Å, MinimiseSettings' default
 #: entries that fail for a defect (``minimise_review.DEFECTS``; the rest of the failures are
 #: what chemsuite does not simulate by design). A ratchet: lower it as defects are fixed
-DEFECTS = 2
+DEFECTS = 1
 #: the share of minimised entries whose held heavy atoms end within the limit
 WITHIN_LIMIT = 0.95
 #: how far a neutron mark may fall from the prepared model's (minimisation keeps the states;

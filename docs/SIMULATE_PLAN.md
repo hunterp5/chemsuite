@@ -278,15 +278,17 @@ the numbers (`out/minimise/<ID>.json`); `score` reports them.
 1.5 h on the Windows PC. The slow part is Prepare's ligand pKa (up to 10 min on some ligands,
 about 13 s per protonation form), not OpenMM (median 7 s).
 
-- **Coverage (rerun 2026-12-01 on current Prepare):** 179 of 262 minimized. 81 fail by
+- **Coverage (rerun 2026-12-01 on current Prepare):** 179 of 262 minimized. 82 fail by
   design: 20 nonstandard residues (LLP, PCA, SUI, CRQ, HIC…), 18 hemes (OpenFF's charge model
   takes no iron; now a named problem, not a traceback), 14 glycans, 11 covalent ligands, 8
   nucleic acids, 4 ligands with atoms missing, and 6 metal sites with no parameters: tyrosinate
   bound to Cu or Fe (5TKI, 7T5D, 7T5E, 8RK1; correct, the deposits have no H on that OH) and
   Mn(III) (6KK8, 7KKS; the Li–Merz sets have Mn²⁺ and Fe³⁺ only). Both wait for a bonded metal
-  model (§7a 5). **2 fail for a defect**, the test's ratchet: 1XQN (Glu183 OE1 starts 1.76 Å
-  from Ser185 OG; the run diverges, now refused) and 5VG1 (a peroxide, PER, which Sage has no
-  O–O bond for).
+  model (§7a 5). 5VG1's peroxide (PER) is the last: Sage has no O–O bond for it, and a ligand
+  OpenFF refuses counts as unsupported, like the hemes (user's call, 2026-12-01). **1 fails for
+  a defect**, the test's ratchet: 1XQN (Glu183 OE1 starts 1.76 Å from Ser185 OG; the run
+  diverges, now refused). A check before the run for heavy atoms this close would not single it
+  out: 2INQ (0.98 Å), 3U2J (1.26), 1WQ2 (1.62) and 3Q3L (1.77) start closer and minimize.
 - **What the 2026-11-24 run's 19 defects became:** the uncapped chain ends (1IU6, 5KWF) and
   2INQ's Arg without CA were stub removal (2026-11-24); 13HO was the bench's PDB-format input
   cutting A1DEY to A1D (`minimise_review.read_input` restores it; it then minimizes); 6H1M was

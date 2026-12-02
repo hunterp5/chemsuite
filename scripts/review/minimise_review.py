@@ -236,6 +236,8 @@ UNSUPPORTED = (
     ("is bonded to", "covalent ligand"),
     ("bond orders are a guess", "ligand with atoms missing"),
     ("forbidden element 26", "heme (iron)"),
+    # OpenFF refuses the molecule: Sage has no term for it (5VG1's peroxide: no O–O bond)
+    ("has no parameters for it", "ligand OpenFF has no parameters for"),
     # correct states with no parameters: a metal site needs a bonded model (ROADMAP §7a 5);
     # every TYM in the set is a tyrosinate bound to Cu or Fe (5TKI, 8RK1…)
     ("Tyrosinate (TYM)", "metal-bound tyrosinate"),
@@ -248,7 +250,6 @@ DEFECTS = (
     ("do not match the", "residue does not match its template"),
     ("Particle coordinate is NaN", "NaN in minimisation"),
     ("minimization diverged", "minimization diverged"),
-    ("Topology indices", "ligand topology refused"),
 )
 
 
