@@ -1,0 +1,156 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+"""Design ▸ Generate against a real REINVENT install, by hand (docs/generate/phase0.md §3a).
+
+The test suite drives a stub interpreter, so it cannot see a schema change in REINVENT itself:
+the TOML chemsuite writes is only known to be accepted by the version it was measured against.
+This script is the check that closes that gap, and it is run when the supported version moves::
+
+    CHEMSUITE_REINVENT_PYTHON=/home/me/miniconda3/envs/reinvent4/bin/python \\
+    CHEMSUITE_REINVENT_PRIORS=//wsl.localhost/Ubuntu/home/me/reinvent/priors \\
+    python scripts/review/generate_check.py [folder] [--wsl] [--per-input 20]
+
+It probes the install, samples from each of the four generators with the markup phase 0 used,
+and cancels a long de novo run. It writes nothing into the repo: every run folder is under
+*folder* (a temporary directory by default), with the TOML, the log and the CSV left in place.
+
+What a pass looks like (REINVENT 4.9.34, WSL + CUDA, 2026-12-01):
+
+    probe: ok=True 'REINVENT 4.9.34 … using PyTorch 2.13.0+cu126.' (8.9 s)
+    analogs: 14 molecules in 7.0 s   rgroups: 20 in 4.5 s
+    linker:  18 molecules in 4.5 s   denovo:  17 in 4.3 s
+    cancel: Cancelled after 12.2 s, kept 0 (the CSV is written only when a run ends)
+
+Fewer molecules than asked for is normal: REINVENT dedupes after sampling.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.generate import Interpreter, SampleOptions, missing, seed_problem
+from chemsuite.generate.config import generator_for
+from chemsuite.generate.runner import close_workers, probe, sample
+
+#: the seeds phase 0 sampled from, in REINVENT's own markup
+SEEDS: dict[str, list[str]] = {
+    "analogs": ["O=S(=O)(c1cccc2cnccc12)N1CCCNCC1"],  # CHEMBL38380
+    "rgroups": ["[*:0]Cc2ccc1cncc(C[*:1])c1c2"],
+    "linker": ["Oc1cncc(*)c1|*c1ccoc1"],
+    "denovo": [],
+}
+#: asked of a run that is meant to outlast the cancel below
+CANCEL_WANTED = 300_000
+CANCEL_AFTER_S = 12.0
+
+
+def say(text: str) -> None:
+    print(text, flush=True)
+
+
+def check(found: Interpreter, priors: Path, root: Path, per_input: int) -> int:
+    absent = [item.name for item in missing(priors)]
+    say(f"priors in {priors}: {'missing ' + ', '.join(absent) if absent else 'all present'}")
+    if absent:
+        return 1
+
+    start = time.monotonic()
+    ok, version = probe(found)
+    say(f"probe: ok={ok} {version!r} ({time.monotonic() - start:.1f} s)")
+    if not ok:
+        return 1
+
+    failed = 0
+    for key, seeds in SEEDS.items():
+        problem = seed_problem(generator_for(key), seeds)
+        if problem:  # a bug in this script's markup, not in the install
+            say(f"{key}: the seeds are refused: {problem}")
+            return 1
+        options = SampleOptions(generator=key, per_input=per_input)
+        lines: list[str] = []
+        start = time.monotonic()
+        made = sample(found, root / key, options, seeds, priors, messages=lines.append)
+        say(
+            f"{key}: {made.count} of {per_input} molecules in {time.monotonic() - start:.1f} s "
+            f"(invalid {made.invalid}, same as input {made.same_as_input}); "
+            f"columns {list(made.columns)}"
+        )
+        for smiles in made.columns.get("Structure", [])[:3]:
+            say(f"    {smiles}")
+        if not made.count:
+            say(f"    FAILED: nothing generated. The log ended: {lines[-5:]}")
+            failed += 1
+
+    failed += cancelled_run(found, priors, root / "cancel")
+    close_workers()
+    return 1 if failed else 0
+
+
+def cancelled_run(found: Interpreter, priors: Path, folder: Path) -> int:
+    """A cancel ends the run cleanly. It keeps nothing, and that is the documented behavior:
+    REINVENT opens its output file once sampling has finished."""
+    options = SampleOptions(generator="denovo", per_input=CANCEL_WANTED)
+    cancel = CancelToken()
+    threading.Timer(CANCEL_AFTER_S, cancel.cancel).start()
+    start = time.monotonic()
+    try:
+        made = sample(found, folder, options, [], priors, cancel=cancel)
+    except Cancelled as stopped:
+        kept = getattr(stopped.partial, "count", None)
+        say(f"cancel: Cancelled after {time.monotonic() - start:.1f} s, kept {kept}")
+        return 0
+    say(
+        f"cancel: FAILED — the run finished before the cancel landed ({made.count} molecules). "
+        f"Raise CANCEL_WANTED."
+    )
+    return 1
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("folder", nargs="?", default="", help="where the runs go")
+    parser.add_argument(
+        "--wsl", action="store_true", help="the interpreter is a Linux path inside WSL"
+    )
+    parser.add_argument("--per-input", type=int, default=20, help="molecules asked of each seed")
+    args = parser.parse_args(argv)
+
+    python = os.environ.get("CHEMSUITE_REINVENT_PYTHON", "")
+    priors = os.environ.get("CHEMSUITE_REINVENT_PRIORS", "")
+    if not python or not priors:
+        sys.exit(
+            "Set CHEMSUITE_REINVENT_PYTHON to REINVENT's python and "
+            "CHEMSUITE_REINVENT_PRIORS to the priors folder"
+        )
+
+    found = Interpreter(python, wsl=args.wsl)
+    if args.folder:
+        root = Path(args.folder)
+        root.mkdir(parents=True, exist_ok=True)
+        return check(found, Path(priors), root, args.per_input)
+    with tempfile.TemporaryDirectory(prefix="generate-check-") as temporary:
+        return check(found, Path(priors), Path(temporary), args.per_input)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

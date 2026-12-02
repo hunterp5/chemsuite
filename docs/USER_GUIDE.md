@@ -2772,7 +2772,9 @@ is missing and will not run.
   **Input Structure** each molecule came from and its **Tanimoto** similarity to it; R-groups
   add the **Scaffold** and the **R-groups** fitted to it; Linker adds the **Warheads** and the
   **Linker** it invented. Anything else a model reports gets its own column too.
-- **Cancelling** keeps the molecules already generated.
+- **Cancelling** stops the run and keeps nothing: REINVENT writes its molecules out in one go
+  when sampling finishes, so a run stopped part way leaves none. Sampling takes seconds, so
+  there is little to lose.
 - Each run leaves its configuration and log in a folder of its own under chemsuite's cache, so a
   run that went wrong can be inspected afterwards.
 

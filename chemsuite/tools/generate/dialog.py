@@ -225,7 +225,10 @@ class GenerateDialog(ToolDialog):
         def done(made: Generated) -> None:
             finish(ctx, made, title, append=append)
 
-        return ctx.run(f"Generating molecules with {title}…", work, done, keep_partial=True)
+        # No keep_partial: REINVENT writes its CSV once, when the run ends (``run_sampling.py``
+        # opens the file after sampling), so a cancelled sampling run has nothing to keep and
+        # saying "partial results kept" would be a lie. Verified against 4.9.34 on 2026-12-01.
+        return ctx.run(f"Generating molecules with {title}…", work, done)
 
 
 def _stamp(generator: str) -> str:

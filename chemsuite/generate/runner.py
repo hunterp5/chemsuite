@@ -24,7 +24,11 @@ Two things here are not the retrosynthesis worker's shape, and both were measure
 
 - **A cancel is a stop, not a kill.** The request is sent ``stoppable=True``, so
   :mod:`chemsuite.core.jobs.lines` asks the worker to stop and the worker SIGTERMs REINVENT, which
-  writes its checkpoint (phase 0 §5). Whatever rows reached the CSV are kept.
+  writes its checkpoint (phase 0 §5). Whatever rows reached the CSV are read and carried on the
+  :class:`~chemsuite.core.jobs.Cancelled`, but for a *sampling* run that is nothing: REINVENT
+  opens its output file only once the run has finished (``run_sampling.py``), as a cancelled real
+  run confirmed on 2026-12-01. The read stays because the staged-learning runs of phase 3 do
+  grow their CSV as they go, and so the dialog does not promise what it cannot keep.
 - **Success is the exit code and a readable CSV**, never the absence of ``ERROR`` in the log:
   every run logs one for a prior whose embedded hash is stale upstream (phase 0 §5a).
 """
