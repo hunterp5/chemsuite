@@ -63,9 +63,26 @@ other machine can pick it up. Update it at the end of a session that leaves work
   it, rather than retro's `/bin/sh` shim, so the worker suite (including both cancel paths)
   runs on Windows as well as Linux. It runs chemsuite's own `worker.SCRIPT`, never a copy.
 
-  **Not yet done:** the manual pass against the real REINVENT install on this PC (Settings ▸
-  External → `/home/hp/miniconda3/envs/reinvent4/bin/python` and `~/reinvent/priors`, then each
-  of the four generators, and a cancelled de novo run). Phase 2 (the scorer bridge) is next.
+  **The engine half of the manual pass is done** (2026-12-01): `chemsuite/generate` drove the
+  real install in WSL and all four generators sampled — Analogs 14, R-groups 20, Linker 18,
+  de novo 17 of 20 asked, 4.3–7.0 s each — with the Test button reporting
+  `REINVENT 4.9.34 … PyTorch 2.13.0+cu126` in 8.9 s. It is repeatable as
+  `scripts/review/generate_check.py` (`CHEMSUITE_REINVENT_PYTHON`,
+  `CHEMSUITE_REINVENT_PRIORS`, `--wsl`), which is the by-hand check phase 0 §3a asked for when
+  the supported REINVENT version moves. A priors folder may be a UNC path into WSL
+  (`\\wsl.localhost\Ubuntu\home\hp\reinvent\priors`): `windows_to_wsl` turns it back into a
+  Linux path.
+
+  **It found one wrong claim, now fixed** (`7366ab3`): a cancelled *sampling* run keeps
+  nothing, because REINVENT opens its output file only when sampling has finished
+  (`run_sampling.py`) — a 300,000-molecule de novo run cancelled at 12 s left no CSV at all.
+  The dialog no longer passes `keep_partial`, and the user guide no longer promises the
+  molecules already generated. Phase 3's staged-learning runs do grow their CSV as they go, so
+  the runner still reads whatever is there.
+
+  **Still not done:** the GUI half — opening Design ▸ Generate… by hand, with the interpreter
+  and priors set in Settings ▸ External, and watching one run of each generator land as rows.
+  Phase 2 (the scorer bridge) is next.
 
 - **Permeability** (2026-11-25, Windows, committed to `dev` as `647054e`; ROADMAP §7.0d, plan
   approved in-session). **Done and shipping:** two models at Chemistry ▸ Calculate ▸

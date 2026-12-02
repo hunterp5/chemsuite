@@ -693,9 +693,12 @@ when configured that way) and reads the molecules back from the run's CSV; `chem
 is the only part that knows both the table and REINVENT. The four generators are offered, native
 and WSL interpreters are both supported with native preferred, and the priors download from
 Zenodo with every file checked against its published md5 and a pinned SHA-256 before it is kept.
-A cancel asks the worker to stop, which SIGTERMs REINVENT, and keeps the molecules already
-written. Phase 2 (the scorer bridge) is next and is unblocked: nothing in phase 1's shape stands
-in its way.
+A cancel asks the worker to stop, which SIGTERMs REINVENT, and keeps nothing: the real install
+showed that REINVENT opens its output file only once sampling has finished, so a cancelled
+sampling run has no molecules to keep (`7366ab3`; phase 3's staged learning will, since its CSV
+grows as it goes). **Checked against the real install on 2026-12-01**, all four generators
+sampling through `chemsuite/generate`, repeatable as `scripts/review/generate_check.py`. Phase 2
+(the scorer bridge) is next and is unblocked: nothing in phase 1's shape stands in its way.
 
 ### 7a. Proteins: from viewer to medicinal-chemistry workspace (revised 2026-11-11)
 
