@@ -207,14 +207,21 @@ def last_in_chain(s: Structure) -> set[int]:
 
 
 def missing_atoms(
-    s: Structure, r: int, library: Library, ends: set[int], cancel: CancelToken | None = None
+    s: Structure,
+    r: int,
+    library: Library,
+    ends: set[int],
+    cancel: CancelToken | None = None,
+    active: np.ndarray | None = None,
 ) -> list[str] | None:
     """The template's heavy atoms residue *r* lacks (None when it has no template); *ends*
-    are the residues that end their chains (:func:`last_in_chain`), which need an OXT."""
+    are the residues that end their chains (:func:`last_in_chain`), which need an OXT.
+    *active* is ``s.active()``, worked out once by a caller that asks of many residues."""
     template = library.get(str(s.res_name[r]), cancel)
     if template is None:
         return None
-    active = s.active()
+    if active is None:
+        active = s.active()
     span = s.atoms_of(r)
     here = {str(s.name[i]) for i in range(span.start, span.stop) if active[i]}
     leaving = set(template.leaving)
@@ -226,11 +233,12 @@ def missing_atoms(
 def _missing(s: Structure, library: Library, cancel: CancelToken | None) -> list[Finding]:
     found = []
     ends = last_in_chain(s)
+    active = s.active()
     for r in range(s.n_residues):
         if s.res_kind[r] not in POLYMER:
             continue
         check(cancel)
-        lacking = missing_atoms(s, r, library, ends, cancel)
+        lacking = missing_atoms(s, r, library, ends, cancel, active)
         label = s.residue_label(r)
         if lacking is None:
             found.append(Finding(UNKNOWN, label, "No template: its hydrogens come from RDKit",
