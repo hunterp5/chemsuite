@@ -796,7 +796,14 @@ pip extra.
    icosphere and a cone in `look/mesh.py`) and listed in **Tools ▸ Pharmacophores**
    (`macromolecule/ui/pharmacophores.py`, shown or hidden per hypothesis and per feature, the
    selection lit in 3D). No tree branch: the structure tree's children are selectable parts
-   with include boxes, and a pharmacophore is neither. The
+   with include boxes, and a pharmacophore is neither. **H3 done 2026-12-02:** **Tools ▸
+   Pharmacophore…** (`tools/macromolecule/pharmacophore_dialog.py`) builds one from the ligand
+   the pocket is showing — the focused ligand or the current row's pose — as the interactions it
+   makes there (with exclusion volumes, their radius and reach now parameters), everything it
+   could do, or only the part of it picked in the viewer; and every feature is edited in the
+   panel (name, type, tolerance, weight, optional, direction on or off, added where the
+   selection is, removed), with a direction switched off rather than dropped
+   (`ANY_DIRECTION`). The
    receptor is prepared by `macromolecule/prepare` (phase 3's P1 is enough for docking).
    - **Progress (2026-11-14):** Stage A is Prepare (phase 3's P4). Stage B: AutoDock Vina 1.2.7
      bundled for Windows, macOS and Linux with its licence and pinned hashes

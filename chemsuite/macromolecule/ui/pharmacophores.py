@@ -17,40 +17,120 @@
 
 Each hypothesis (:class:`~chemsuite.macromolecule.workspace.pharmacophores.Kept`, kept with the
 document) is a row with its features under it: the type, the tolerance the sphere is drawn
-with, the weight, and what the feature was made from. A row's check box shows or hides it in
-the pocket — the whole hypothesis, or one feature of it — and selecting rows lights them up in
-3D. The panel changes nothing itself: it is told who to ask (*show*, *show_feature*,
-*remove*, *lit*), so it knows nothing of the table, the tools or the engine.
+with, the weight, whether it is optional, whether its direction is asked for, and what the
+feature was made from. A row's check box in the first column shows or hides it in the pocket —
+the whole hypothesis, or one feature of it — and selecting rows lights them up in 3D.
+
+A feature is **edited here**: double-click its name, type, tolerance or weight, or tick
+Optional or Direction. One edit replaces one feature, so what is hidden and what is lit keep
+naming the same features; only a removal moves the ones above it, which the store brings down
+with it. The panel changes nothing itself: it is told who to ask (*show*, *show_feature*,
+*remove*, *lit*, *set_feature*, *add_feature*, *remove_feature*, *rename*), so it knows
+nothing of the table, the tools or the engine.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QModelIndex, Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QComboBox,
+    QDoubleSpinBox,
     QHBoxLayout,
     QHeaderView,
+    QLineEdit,
+    QMenu,
     QPushButton,
+    QStyledItemDelegate,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
+    QWidget,
 )
 
 from chemsuite.app.widgets.panel import ToolPanel
 from chemsuite.core.wording import plural
 from chemsuite.macromolecule.workspace.pharmacophores import Kept
-from chemsuite.pharmacophore.model import NAMES, Feature
+from chemsuite.pharmacophore.model import (
+    ANGLE,
+    ANY_DIRECTION,
+    DIRECTED,
+    NAMES,
+    TYPES,
+    Feature,
+)
 
 #: the tool that reopens this panel with the document
 TOOL_ID = "protein-pharmacophores"
-HEADERS = ("Pharmacophore", "Type", "Tolerance Å", "Weight", "From")
+HEADERS = ("Pharmacophore", "Type", "Tolerance Å", "Weight", "Optional", "Direction", "From")
+#: the columns, in that order
+NAME, TYPE, TOLERANCE, WEIGHT, OPTIONAL, DIRECTION, ORIGIN = range(len(HEADERS))
+#: the ones an editor opens on
+EDITED = (NAME, TYPE, TOLERANCE, WEIGHT)
+#: how far a tolerance or a weight may be set by hand
+TOLERANCE_RANGE = (0.1, 5.0)
+WEIGHT_RANGE = (0.1, 5.0)
 #: a row holds (hypothesis id, feature index), the index :data:`WHOLE` on a hypothesis's own row
 ROW = Qt.ItemDataRole.UserRole
 #: the exclusion volumes, as the look module numbers them
 EXCLUSIONS = -1
 WHOLE = -2
+
+
+class _FeatureDelegate(QStyledItemDelegate):
+    """A feature's name, type, tolerance or weight, edited in its own cell."""
+
+    def __init__(self, panel: PharmacophorePanel) -> None:
+        super().__init__(panel)
+        self.panel = panel
+
+    def createEditor(self, parent: QWidget, option, index: QModelIndex) -> QWidget | None:
+        found = self.panel.feature_at(index)
+        column = index.column()
+        if found is None:  # a hypothesis's own row: its name, and nothing else
+            return QLineEdit(parent) if self.panel.names(index) else None
+        _feature, _id, _at = found
+        if column == TYPE:
+            box = QComboBox(parent)
+            for kind in TYPES:
+                box.addItem(NAMES[kind], kind)
+            return box
+        if column in (TOLERANCE, WEIGHT):
+            spin = QDoubleSpinBox(parent)
+            spin.setRange(*(TOLERANCE_RANGE if column == TOLERANCE else WEIGHT_RANGE))
+            spin.setDecimals(1 if column == TOLERANCE else 2)
+            spin.setSingleStep(0.1 if column == TOLERANCE else 0.25)
+            spin.setSuffix(" Å" if column == TOLERANCE else "")
+            return spin
+        if column == NAME:
+            return QLineEdit(parent)
+        return None
+
+    def setEditorData(self, editor: QWidget, index: QModelIndex) -> None:
+        found = self.panel.feature_at(index)
+        if isinstance(editor, QLineEdit):
+            # the feature's own label, never the row's text, which falls back to "Acceptor 1"
+            editor.setText(self.panel.label_at(index))
+            return
+        if found is None:
+            return
+        feature, _id, _at = found
+        if isinstance(editor, QComboBox):
+            editor.setCurrentIndex(max(editor.findData(feature.kind), 0))
+        elif isinstance(editor, QDoubleSpinBox):
+            value = feature.tolerance if index.column() == TOLERANCE else feature.weight
+            editor.setValue(float(value))
+
+    def setModelData(self, editor: QWidget, model, index: QModelIndex) -> None:
+        if isinstance(editor, QLineEdit):
+            self.panel.set_label(index, editor.text().strip())
+        elif isinstance(editor, QComboBox):
+            self.panel.set_kind(index, str(editor.currentData()))
+        elif isinstance(editor, QDoubleSpinBox):
+            self.panel.set_number(index, editor.value())
 
 
 class PharmacophorePanel(ToolPanel):
@@ -65,6 +145,10 @@ class PharmacophorePanel(ToolPanel):
         show_feature: Callable[[str, int, bool], None] | None = None,
         remove: Callable[[str], None] | None = None,
         lit: Callable[[Sequence[tuple[str, int]]], None] | None = None,
+        set_feature: Callable[[str, int, Feature], None] | None = None,
+        add_feature: Callable[[str, str], None] | None = None,
+        remove_feature: Callable[[str, int], None] | None = None,
+        rename: Callable[[str, str], None] | None = None,
     ) -> None:
         super().__init__()
         self.kept: tuple[Kept, ...] = ()
@@ -72,6 +156,11 @@ class PharmacophorePanel(ToolPanel):
         self._show_feature = show_feature
         self._remove = remove
         self._lit = lit
+        self._set_feature = set_feature
+        self._add_feature = add_feature
+        self._remove_feature = remove_feature
+        self._rename = rename
+        self._can_add = False  # something is picked in the viewer to put a feature on
         self._filling = False
         self._ticking = False  # Qt is inside a ticked item: the rows already show the change
         self.rows = QTreeWidget()
@@ -84,13 +173,31 @@ class PharmacophorePanel(ToolPanel):
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         for column in range(1, len(HEADERS)):
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+        self.rows.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked
+                                  | QAbstractItemView.EditTrigger.SelectedClicked)  # fmt: skip
+        delegate = _FeatureDelegate(self)
+        for column in EDITED:
+            self.rows.setItemDelegateForColumn(column, delegate)
         self.rows.itemChanged.connect(self._ticked)
         self.rows.itemSelectionChanged.connect(self._selected)
+        self.add = QPushButton("Add Feature")
+        self.add.setToolTip("Put a feature of this type where the viewer's selection is.")
+        self.add.setEnabled(False)
+        self.kinds = QMenu(self.add)
+        for kind in TYPES:
+            self.kinds.addAction(NAMES[kind]).triggered.connect(
+                lambda _checked=False, kind=kind: self.add_chosen(kind)
+            )
+        self.add.setMenu(self.kinds)
         self.remove = QPushButton("Remove")
-        self.remove.setToolTip("Forget the chosen pharmacophore (what it was built from stays).")
+        self.remove.setToolTip(
+            "Forget the chosen features, or a whole pharmacophore when its own row is chosen "
+            "(what it was built from stays)."
+        )
         self.remove.setEnabled(False)
         self.remove.clicked.connect(self.remove_chosen)
         footer = QHBoxLayout()
+        footer.addWidget(self.add)
         footer.addStretch(1)
         footer.addWidget(self.remove)
         layout = QVBoxLayout(self)
@@ -114,25 +221,29 @@ class PharmacophorePanel(ToolPanel):
         for one in self.kept:
             counted = plural(len(one.hypothesis.features), "feature")
             where = one.hypothesis.source or one.protein
-            parent = _row([one.name, "", "", "", f"{where} · {counted}"],
-                          (one.id, WHOLE), one.visible)  # fmt: skip
+            texts = ["", "", "", "", "", "", f"{where} · {counted}"]
+            texts[NAME] = one.name
+            parent = _row(texts, (one.id, WHOLE), one.visible)
+            parent.setFlags(parent.flags() | Qt.ItemFlag.ItemIsEditable)  # its name
+            parent.setToolTip(NAME, "Double-click to rename.")
             for index, feature in enumerate(one.hypothesis.features):
-                parent.addChild(
-                    _row(
-                        [
-                            feature.label or f"{NAMES.get(feature.kind, feature.kind)} {index + 1}",
-                            _type(feature),
-                            f"{feature.tolerance:.1f}",
-                            f"{feature.weight:.2f}",
-                            feature.origin,
-                        ],
-                        (one.id, index),
-                        one.shows(index),
-                    )
+                child = _row(_texts(feature, index), (one.id, index), one.shows(index))
+                child.setFlags(child.flags() | Qt.ItemFlag.ItemIsEditable)
+                _tick(child, OPTIONAL, feature.optional)
+                if feature.direction is not None:
+                    _tick(child, DIRECTION, feature.directed)
+                child.setToolTip(NAME, "Double-click to rename.")
+                child.setToolTip(TYPE, "Double-click to choose another type.")
+                child.setToolTip(OPTIONAL, "An optional feature a match need not meet.")
+                child.setToolTip(
+                    DIRECTION,
+                    "Whether a match has to follow the direction (the cone in the pocket).",
                 )
+                parent.addChild(child)
             walls = len(one.hypothesis.exclusions)
             if walls:
-                texts = [plural(walls, "exclusion volume"), "", "", "", "the receptor"]
+                texts = ["", "", "", "", "", "", "the receptor"]
+                texts[NAME] = plural(walls, "exclusion volume")
                 parent.addChild(_row(texts, (one.id, EXCLUSIONS), True, tick=False))
             self.rows.addTopLevelItem(parent)
             parent.setExpanded(len(self.kept) == 1)
@@ -158,27 +269,171 @@ class PharmacophorePanel(ToolPanel):
         """The hypotheses the selection names, each once."""
         return list(dict.fromkeys(id for id, _ in self.chosen()))
 
+    # -- editing ------------------------------------------------------------------------------
+    def feature_at(self, index: QModelIndex) -> tuple[Feature, str, int] | None:
+        """The feature the row at *index* stands for, with its hypothesis and its place, or
+        None where the row is not a feature's (a hypothesis's own row, or its walls)."""
+        pair = self._pair(index)
+        if pair is None:
+            return None
+        id, at = pair
+        kept = self._kept(id)
+        if kept is None or not 0 <= at < len(kept.hypothesis.features):
+            return None
+        return kept.hypothesis.features[at], id, at
+
+    def names(self, index: QModelIndex) -> bool:
+        """Whether *index* is the name of a hypothesis's own row."""
+        pair = self._pair(index)
+        return pair is not None and pair[1] == WHOLE and index.column() == NAME
+
+    def label_at(self, index: QModelIndex) -> str:
+        """What an editor on the name column opens with: the name or label as it is kept, never
+        the row's text, which falls back to a type and a number."""
+        found = self.feature_at(index)
+        if found is not None:
+            return found[0].label
+        pair = self._pair(index)
+        return "" if pair is None else self._name(pair[0])
+
+    def set_label(self, index: QModelIndex, text: str) -> None:
+        found = self.feature_at(index)
+        if found is None:
+            pair = self._pair(index)
+            if pair is None or pair[1] != WHOLE or self._rename is None:
+                return
+            rename, id = self._rename, pair[0]
+            self._told(lambda: rename(id, text))
+            item = self.rows.itemFromIndex(index)
+            if item is not None:
+                self._filling = True
+                item.setText(NAME, text or self._name(id))
+                self._filling = False
+            self.titleChanged.emit(self.title())
+            return
+        feature, id, at = found
+        self._changed(id, at, replace(feature, label=text))
+
+    def set_kind(self, index: QModelIndex, kind: str) -> None:
+        found = self.feature_at(index)
+        if found is None or kind not in NAMES:
+            return
+        feature, id, at = found
+        directed = kind in DIRECTED and feature.direction is not None
+        angle = feature.angle if feature.angle >= ANY_DIRECTION else ANGLE.get(kind, 45.0)
+        self._changed(id, at, replace(
+            feature,
+            kind=kind,
+            direction=feature.direction if directed else None,
+            angle=angle,
+        ))  # fmt: skip
+
+    def set_number(self, index: QModelIndex, value: float) -> None:
+        found = self.feature_at(index)
+        if found is None:
+            return
+        feature, id, at = found
+        if index.column() == TOLERANCE:
+            self._changed(id, at, replace(feature, tolerance=float(value)))
+        else:
+            self._changed(id, at, replace(feature, weight=float(value)))
+
+    def _changed(self, id: str, at: int, feature: Feature) -> None:
+        """Hand one edited feature over and show it, without letting the store's answer rebuild
+        the rows while Qt is still inside the cell."""
+        if self._set_feature is None:
+            return
+        set_feature = self._set_feature
+        self._told(lambda: set_feature(id, at, feature))
+        item = self._item(id, at)
+        if item is None:
+            return
+        self._filling = True
+        for column, text in enumerate(_texts(feature, at)):
+            if column != ORIGIN:
+                item.setText(column, text)
+        _tick(item, OPTIONAL, feature.optional)
+        if feature.direction is None:
+            item.setData(DIRECTION, Qt.ItemDataRole.CheckStateRole, None)
+        else:
+            _tick(item, DIRECTION, feature.directed)
+        self._filling = False
+
+    def _told(self, ask: Callable[[], None]) -> None:
+        """Ask for a change, with the rows marked as already showing it."""
+        self._ticking = True
+        try:
+            ask()
+        finally:
+            self._ticking = False
+
+    def add_chosen(self, kind: str) -> bool:
+        """Add a feature of *kind* to the one chosen pharmacophore (the Add Feature menu)."""
+        ids = self.ids()
+        if len(ids) != 1 or self._add_feature is None or not self._can_add:
+            return False
+        self._add_feature(ids[0], kind)
+        return True
+
+    def set_add_enabled(self, on: bool) -> None:
+        """Whether there is anything picked in the viewer to put a feature on."""
+        self._can_add = on
+        self.add.setEnabled(on and len(self.ids()) == 1 and self._add_feature is not None)
+
     # -- the workbench ------------------------------------------------------------------------
     def _ticked(self, item: QTreeWidgetItem, column: int) -> None:
-        if self._filling or column != 0:
+        if self._filling or column not in (NAME, OPTIONAL, DIRECTION):
             return
         pair = item.data(0, ROW)
         if not isinstance(pair, tuple):
             return
         id, index = pair
-        on = item.checkState(0) == Qt.CheckState.Checked
-        self._ticking = True
-        try:
-            if index == WHOLE and self._show is not None:
-                self._show(id, on)
-            elif index >= 0 and self._show_feature is not None:
-                self._show_feature(id, index, on)
-        finally:
-            self._ticking = False
+        on = item.checkState(column) == Qt.CheckState.Checked
+        if column == NAME:
+            self._told(lambda: self._shown(id, index, on))
+            return
+        found = self._kept(id)
+        features = () if found is None else found.hypothesis.features
+        if not 0 <= index < len(features):
+            return
+        feature = features[index]
+        if column == OPTIONAL:
+            self._changed(id, index, replace(feature, optional=on))
+        elif feature.direction is not None:
+            angle = ANGLE.get(feature.kind, 45.0) if on else ANY_DIRECTION
+            self._changed(id, index, replace(feature, angle=angle))
+
+    def _shown(self, id: str, index: int, on: bool) -> None:
+        if index == WHOLE and self._show is not None:
+            self._show(id, on)
+        elif index >= 0 and self._show_feature is not None:
+            self._show_feature(id, index, on)
+
+    def _pair(self, index: QModelIndex) -> tuple[str, int] | None:
+        item = self.rows.itemFromIndex(index)
+        pair = None if item is None else item.data(0, ROW)
+        return pair if isinstance(pair, tuple) else None
+
+    def _kept(self, id: str) -> Kept | None:
+        return next((one for one in self.kept if one.id == id), None)
+
+    def _name(self, id: str) -> str:
+        kept = self._kept(id)
+        return "" if kept is None else kept.name
+
+    def _item(self, id: str, at: int) -> QTreeWidgetItem | None:
+        for item in self._every_row():
+            if item.data(0, ROW) == (id, at):
+                return item
+        return None
 
     def _selected(self) -> None:
         chosen = self.chosen()
-        self.remove.setEnabled(bool(chosen) and self._remove is not None)
+        removable = [pair for pair in chosen if pair[1] != EXCLUSIONS]
+        self.remove.setEnabled(bool(removable) and self._remove is not None)
+        self.add.setEnabled(
+            self._can_add and len(self.ids()) == 1 and self._add_feature is not None
+        )
         if self._lit is not None:
             self._lit([(id, index) for id, index in chosen if index != WHOLE])
 
@@ -201,12 +456,25 @@ class PharmacophorePanel(ToolPanel):
         return found
 
     def remove_chosen(self) -> list[str]:
-        """Ask for the chosen pharmacophores to be forgotten (the button)."""
-        ids = self.ids()
+        """Ask for what is chosen to be forgotten: whole pharmacophores where their own rows
+        are chosen, else the features (highest index first, since removing one brings the ones
+        above it down). Returns the pharmacophores forgotten whole."""
+        chosen = self.chosen()
+        # removing a feature brings the ones above it down, so a selection kept across the
+        # refill would name other features than the ones that were chosen
+        self.rows.clearSelection()
+        whole = list(dict.fromkeys(id for id, index in chosen if index == WHOLE))
         if self._remove is not None:
-            for id in ids:
+            for id in whole:
                 self._remove(id)
-        return ids
+        features = sorted(
+            ((id, index) for id, index in chosen if index >= 0 and id not in whole),
+            reverse=True,
+        )
+        if self._remove_feature is not None:
+            for id, index in features:
+                self._remove_feature(id, index)
+        return whole
 
     def state(self) -> dict:
         return {}
@@ -216,6 +484,10 @@ class PharmacophorePanel(ToolPanel):
         self._show_feature = None
         self._remove = None
         self._lit = None
+        self._set_feature = None
+        self._add_feature = None
+        self._remove_feature = None
+        self._rename = None
 
 
 def _row(
@@ -229,11 +501,15 @@ def _row(
     return item
 
 
-def _type(feature: Feature) -> str:
-    """A feature's type in words, with a mark when it is directed or optional."""
-    out = NAMES.get(feature.kind, feature.kind)
-    if feature.direction is not None:
-        out += " ▸"
-    if feature.optional:
-        out += " (optional)"
-    return out
+def _tick(item: QTreeWidgetItem, column: int, on: bool) -> None:
+    item.setCheckState(column, Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
+
+
+def _texts(feature: Feature, index: int) -> list[str]:
+    """One feature's cells; Optional and Direction are check boxes, so they carry no text."""
+    texts = ["", "", "", "", "", "", feature.origin]
+    texts[NAME] = feature.label or f"{NAMES.get(feature.kind, feature.kind)} {index + 1}"
+    texts[TYPE] = NAMES.get(feature.kind, feature.kind)
+    texts[TOLERANCE] = f"{feature.tolerance:.1f}"
+    texts[WEIGHT] = f"{feature.weight:.2f}"
+    return texts

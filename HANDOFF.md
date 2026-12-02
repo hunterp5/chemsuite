@@ -5,7 +5,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
-- **3D pharmacophores: H0, H1 and H2 done** (H2 on 2026-12-02, Windows; ROADMAP §7a 2,
+- **3D pharmacophores: H0, H1, H2 and H3 done** (H2 and H3 on 2026-12-02, Windows; ROADMAP §7a 2,
   [docs/PHARMACOPHORE_PLAN.md](docs/PHARMACOPHORE_PLAN.md), phases H0–H6). H0 landed the plan, the
   licence decisions in CLAUDE.md, the gates with their margins, `scripts/review/pharm_bench.py`
   and the hypothesis measurements in
@@ -26,10 +26,27 @@ other machine can pick it up. Update it at the end of a session that leaves work
   (997 of 1,000 lines) was not touched; `look` takes a `Shown`, not the store's `Kept`, to keep
   the layering one-way; every vertex owns no atom (`NO_OWNER`) so hover cannot light a feature;
   there is **no `ui/tree.py` branch** (its children are selectable parts with include boxes).
-  **H3 (Tools ▸ Pharmacophore…, building and editing in the pocket) is next, and until it lands
-  nothing in the app makes a hypothesis — the panel can only be empty.** One thing to keep in
-  mind there: the panel's own tick calls the store, which answers with `changed`, so `fill()`
-  refuses to rebuild while a box is being ticked (Qt is still inside the item).
+  One thing to keep in mind: the panel's own tick calls the store, which answers with
+  `changed`, so `fill()` refuses to rebuild while a box is being ticked (Qt is still inside the
+  item), and an edit updates the row's cells in place rather than refilling.
+
+  **H3 made it buildable and editable** (2026-12-02): **Tools ▸ Pharmacophore…**
+  (`tools/macromolecule/pharmacophore_dialog.py`, the engine calls beside it in
+  `pharmacophore.py`) builds from the one ligand the viewer has in hand — the focused one, or
+  the pose of the current row, through `session.focused_ligand()` — with **From** choosing what
+  is made of it: **Pocket** (receptor-based, the only source with exclusion volumes, whose
+  radius and reach are now parameters of `receptor.from_complex`), **Ligand**
+  (`perceive.hypothesis`) or **Selection** (`perceive.within`, the features wholly inside the
+  picked atoms). The dialog follows the session, since `show_dialog` is non-modal, and unhooks
+  in `done()` because the window keeps a closed dialog alive. In the panel every feature is
+  edited through a `QStyledItemDelegate` on the first four columns, with Optional and Direction
+  as their own check boxes, plus Add Feature (a menu of the eight types, put where the
+  selection is) and Remove taking features as well as whole hypotheses. A direction is switched
+  off, not dropped (`ANY_DIRECTION = 180`, a cone that holds everything: the matcher asks
+  nothing of it, the view draws no cone, and the vector stays so it can come back). 23 tests
+  (`tests/tools/macromolecule/test_pharmacophore_build.py` and the editing half of
+  `test_pharmacophore_ui.py`), and the differences from the plan are listed under "H3 as built"
+  in `docs/PHARMACOPHORE_PLAN.md`. **H4 (`.ph4` and `.pml`) is next.**
 
   **Gate 1 (self-match) passes:** RMSD **0.000 Å** and the identity transform on five sample
   complexes and nine committed test ones; a pose moved anywhere comes back to 1e-4 Å; 0.2 Å of

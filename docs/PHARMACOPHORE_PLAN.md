@@ -4,14 +4,15 @@ Plan approved 2026-12-01. ROADMAP §7a 2 ("protein pharmacophores") and §6 Tier
 pharmacophore screen"), which `docs/SIMILARITY_PLAN.md` deferred. Phases are named H0 to H6
 (H for hypothesis), which keeps them apart from Prepare's P phases and Alignment's A phases.
 
-**Status (2026-12-02):** H0, H1 ([pharmacophore/h1-review.md](pharmacophore/h1-review.md)) and
-**H2 done**: the Qt-free engine is in with 49 tests, and a pharmacophore is now kept with the
-document, drawn in the pocket and listed in **Tools ▸ Pharmacophores** (31 more tests).
+**Status (2026-12-02):** H0, H1 ([pharmacophore/h1-review.md](pharmacophore/h1-review.md)),
+H2 and **H3 done**: the Qt-free engine is in with 52 tests, a pharmacophore is kept with the
+document, drawn in the pocket and listed in **Tools ▸ Pharmacophores**, **Tools ▸
+Pharmacophore…** builds one from the ligand in the pocket, and every feature is edited in the
+panel (31 tests for H2, 23 more for H3).
 **Gate 1 (self-match) passes at RMSD 0.000 Å** on five sample complexes and nine test ones, and
 gate 4's own half is measured (34–184 conformers a second on one core). **Gates 2 and 3 are
 still open**: they need CDPKit's matcher fed our hypothesis, and the ten DUD-E targets, neither
-of which is written or fetched. H3 (building and editing it in the pocket) is next — until it
-lands nothing in the app makes a hypothesis, so the panel can only be empty.
+of which is written or fetched. H4 (`.ph4` and `.pml`) is next.
 
 **H2 as built, against the plan above:**
 - The store's event is the collection's own `changed` (as `Alignments` has), not a
@@ -250,6 +251,35 @@ with the engine calls in `pharmacophore.py` beside it, opened from `tool.py`'s `
   the selection in the viewer. **Exclusion volumes** from the pocket, with a radius.
 - Everything editable afterwards in the panel: type, tolerance, direction on or off, optional,
   weight, delete, rename; a feature added from whatever is selected in the viewer.
+
+### H3 as built
+- **From** is **Pocket · Ligand · Selection** rather than three different ligands: all three
+  read the one ligand the viewer has in hand — the focused one, or the pose of the table's
+  current row, which `session.focused_ligand()` gives either way — and differ in what is made
+  of it. The current row's 3D ligand is therefore the Ligand source while its pose is shown,
+  which is also the only frame it can honestly be built in.
+- The dialog **follows the session** (`focusChanged`, `selectionChanged`, `proteinsChanged` and
+  `ctx.watch_current`), which no other viewer dialog does, because `show_dialog` is not modal.
+  The hooks come off in `done()`, not on `destroyed`: the window keeps a closed dialog alive
+  (`WA_DeleteOnClose, False`).
+- Exclusion volumes take a **radius** and a **reach** (`exclusion_radius`, `exclusion_near` on
+  `receptor.from_complex`); both were module constants. Below `EXCLUSION_CLEAR` + a little
+  there are no walls at all, so the reach is clamped there and at `interactions.NEAR` (7 Å),
+  past which no partner was looked for.
+- A direction is **switched off, not dropped**: `ANY_DIRECTION = 180.0` is a cone that holds
+  every direction, so the matcher asks nothing of it and the view draws no cone, while the
+  vector stays for the box to be ticked again. `Feature.directed` is the one thing that reads
+  it. Changing a type to one that carries no direction does drop it, which is why the panel
+  says so in the user guide.
+- Editing is a **`QStyledItemDelegate` on the first four columns** (the repo's one precedent is
+  `ui/inspector.py`), with Optional and Direction as check boxes in their own columns, so
+  "(optional)" and "▸" left the Type text. An edit replaces one feature through the store's new
+  `set_feature`, so no index moves; only `remove_feature` moves them, and it brings `hidden`
+  down with it. `remove_chosen` clears the tree's selection first, since a selection kept
+  across the refill would name other features than the ones chosen.
+- `Add Feature` is a menu of the eight types, enabled only while something is picked in the
+  viewer and one pharmacophore is chosen; the bridge watches `selectionChanged` for it.
+- `ui/panel.py` grew by one re-export line and `workspace/session.py` not at all.
 
 ### H4: portability — `.ph4` and `.pml`
 - `pharmacophore/formats/ph4.py` and `formats/pml.py`, each reading **and** writing, clean-room

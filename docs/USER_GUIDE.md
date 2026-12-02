@@ -2621,26 +2621,34 @@ to another row and it builds from that instead, with the name following too unti
 of your own.
 
 **Tools ▸ Pharmacophores** opens the list, docked beside the pocket. Each pharmacophore is a
-row with its features under it: the feature's type (an acceptor, donor or ring that has a
-direction is marked ▸), the tolerance its sphere is drawn with, its weight, and what it was
-made from. Features the pocket asks for that the ligand's own chemistry cannot provide are
-marked *(optional)*: a match does not have to meet them.
+row with its features under it: the feature's name, its type, the tolerance its sphere is drawn
+with, its weight, whether it is **Optional** (a feature the pocket asks for that the ligand's
+own chemistry cannot provide: a match does not have to meet it), whether its **Direction** is
+asked for, and what it was made from.
 
-- A row's **check box** shows or hides it in the pocket — the whole pharmacophore, or one
-  feature of it. Hiding a feature only stops it being drawn; it still counts when a ligand is
-  matched. What is shown and hidden is saved with the document.
+- A row's **check box in the first column** shows or hides it in the pocket — the whole
+  pharmacophore, or one feature of it. Hiding a feature only stops it being drawn; it still
+  counts when a ligand is matched. What is shown and hidden is saved with the document.
 - **Selecting** rows lights those features up in 3D.
-- **Remove** forgets the chosen pharmacophore. The protein and the ligand it was built from
-  stay as they are.
+- **Double-click** a name, a type, a tolerance or a weight to change it; tick or clear
+  **Optional** and **Direction**. Clearing Direction leaves the feature's sphere and drops its
+  cone: a match no longer has to follow it, and ticking the box again brings the same direction
+  back. Changing a type to one that carries no direction (a hydrophobe, a charge) drops it for
+  good. The drawing in the pocket follows every change.
+- **Add Feature** puts one feature of the type you choose at the center of whatever is selected
+  in the viewer, in the pharmacophore chosen in the list — a hydrophobe on a side chain the
+  ligand should reach, say. It waits for a selection and for one pharmacophore to be chosen.
+- **Remove** forgets the chosen features, or a whole pharmacophore when its own row is chosen.
+  The protein and the ligand it was built from stay as they are.
 
 In the pocket a feature is a translucent sphere as wide as its tolerance, colored by type
 (acceptor red, donor blue, hydrophobe gray, negative magenta, positive emerald, aromatic
-ring green, metal gold, halogen bond cyan), with a cone along its direction where it has one;
-an exclusion volume is a small gray sphere. A pharmacophore is drawn only while its protein is
-shown.
+ring green, metal gold, halogen bond cyan), with a cone along its direction where one is asked
+for; an exclusion volume is a small gray sphere. A pharmacophore is drawn only while its
+protein is shown.
 
-Editing a pharmacophore's features by hand, exporting it as MOE `.ph4` or LigandScout `.pml`,
-and matching ligands or poses against it are not in this release.
+Exporting a pharmacophore as MOE `.ph4` or LigandScout `.pml`, and matching ligands or poses
+against it, are not in this release.
 
 ### Setting up OpenMM
 

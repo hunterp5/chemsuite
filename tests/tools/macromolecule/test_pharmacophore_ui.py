@@ -23,15 +23,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QLineEdit
 
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.macromolecule.ui.pharmacophores import EXCLUSIONS, WHOLE, PharmacophorePanel
 from chemsuite.pharmacophore.model import (
     ACCEPTOR,
+    ANY_DIRECTION,
     DONOR,
     HYDROPHOBE,
+    POSITIVE,
     Exclusion,
     Feature,
     Hypothesis,
@@ -78,11 +82,11 @@ def test_the_panel_lists_each_hypothesis_with_its_features_under_it(opened) -> N
     panel = _panel(opened)
     assert panel.rows.topLevelItemCount() == 1
     top = panel.rows.topLevelItem(0)
-    assert top.text(0) == "1CRN site" and top.text(4) == "1CRN · 3 features"
+    assert top.text(0) == "1CRN site" and top.text(6) == "1CRN · 3 features"
     assert panel.title() == "Pharmacophore: 1CRN site"
     assert top.childCount() == 4  # three features and the exclusion volumes
-    assert top.child(0).text(1).startswith("Acceptor")
-    assert "▸" in top.child(0).text(1)  # a directed feature says so
+    assert top.child(0).text(1) == "Acceptor"
+    assert top.child(0).checkState(5) == Qt.CheckState.Checked  # a direction is asked for
     assert top.child(2).text(1) == "Hydrophobe" and top.child(2).text(2) == "1.4"
     assert top.child(3).text(0) == "1 exclusion volume"
     # opening it twice fills the one panel rather than docking a second
@@ -240,3 +244,188 @@ def test_choosing_a_row_does_not_throw_the_viewer_window_forward(opened) -> None
     assert pharmacophore.viewer_panel(ctx) is viewer
     assert pharmacophore.light(ctx, [("h1", 0)])
     assert viewer._pharmacophores_lit == (("h1", 0),)
+
+
+# -- editing a feature in the panel -------------------------------------------------------------
+
+
+def _index(panel, item, column: int):
+    return panel.rows.indexFromItem(item, column)
+
+
+def _delegate(panel):
+    return panel.rows.itemDelegateForColumn(1)
+
+
+def test_the_delegate_opens_an_editor_only_where_a_cell_can_be_edited(opened) -> None:
+    panel = _panel(opened)
+    delegate = _delegate(panel)
+    top = panel.rows.topLevelItem(0)
+    feature, walls = top.child(0), top.child(3)
+    port = panel.rows.viewport()
+
+    def editor(item, column):
+        return delegate.createEditor(port, None, _index(panel, item, column))
+
+    assert isinstance(editor(feature, 0), QLineEdit)
+    assert isinstance(editor(feature, 1), QComboBox)
+    assert isinstance(editor(feature, 2), QDoubleSpinBox)
+    assert isinstance(editor(feature, 3), QDoubleSpinBox)
+    assert isinstance(editor(top, 0), QLineEdit)  # a hypothesis's own name
+    assert editor(top, 1) is None and editor(top, 2) is None  # and nothing else of it
+    assert editor(walls, 0) is None and editor(walls, 2) is None  # the exclusion volumes' row
+    spin = editor(feature, 2)
+    assert spin.minimum() > 0.0  # a tolerance of zero is no sphere, and the engine refuses it
+
+
+def test_the_editor_opens_with_what_is_kept_and_writes_it_back(opened) -> None:
+    panel = _panel(opened)
+    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    (kept,) = tuple(store)
+    delegate = _delegate(panel)
+    item = panel.rows.topLevelItem(0).child(2)  # the hydrophobe
+    at = _index(panel, item, 2)
+    spin = delegate.createEditor(panel.rows.viewport(), None, at)
+    delegate.setEditorData(spin, at)
+    assert spin.value() == pytest.approx(HYPOTHESIS.features[2].tolerance)
+    spin.setValue(2.2)
+    delegate.setModelData(spin, panel.rows.model(), at)
+    assert store.get(kept.id).hypothesis.features[2].tolerance == pytest.approx(2.2)
+    assert item.text(2) == "2.2"  # the row shows it without being rebuilt under Qt
+    assert panel.rows.topLevelItem(0).child(2) is item
+    assert store.get(kept.id).hypothesis.features[0] == HYPOTHESIS.features[0]
+
+    weight = _index(panel, item, 3)
+    box = delegate.createEditor(panel.rows.viewport(), None, weight)
+    delegate.setEditorData(box, weight)
+    box.setValue(2.0)
+    delegate.setModelData(box, panel.rows.model(), weight)
+    assert store.get(kept.id).hypothesis.features[2].weight == pytest.approx(2.0)
+    assert item.text(3) == "2.00"
+
+
+def test_a_features_type_can_be_changed_and_takes_its_direction_with_it(opened) -> None:
+    panel = _panel(opened)
+    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    (kept,) = tuple(store)
+    delegate = _delegate(panel)
+    item = panel.rows.topLevelItem(0).child(0)  # the directed acceptor
+    at = _index(panel, item, 1)
+    box = delegate.createEditor(panel.rows.viewport(), None, at)
+    delegate.setEditorData(box, at)
+    assert box.currentData() == ACCEPTOR
+    box.setCurrentIndex(box.findData(DONOR))
+    delegate.setModelData(box, panel.rows.model(), at)
+    changed = store.get(kept.id).hypothesis.features[0]
+    assert changed.kind == DONOR and changed.directed  # a donor is directed too
+    assert changed.direction == HYPOTHESIS.features[0].direction
+    assert item.text(1) == "Donor"
+
+    box.setCurrentIndex(box.findData(HYDROPHOBE))  # a hydrophobe carries no direction
+    delegate.setModelData(box, panel.rows.model(), at)
+    plain = store.get(kept.id).hypothesis.features[0]
+    assert plain.kind == HYDROPHOBE and plain.direction is None and not plain.directed
+    assert item.data(5, Qt.ItemDataRole.CheckStateRole) is None  # and no box to tick
+
+
+def test_a_features_label_is_edited_from_what_is_kept_not_from_the_row(opened) -> None:
+    """The row falls back to "Acceptor 1" where a feature has no label of its own, and a
+    no-op edit must not write that fallback in."""
+    panel = _panel(opened)
+    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    (kept,) = tuple(store)
+    delegate = _delegate(panel)
+    item = panel.rows.topLevelItem(0).child(0)
+    assert item.text(0) == "Acceptor 1" and not HYPOTHESIS.features[0].label
+    at = _index(panel, item, 0)
+    line = delegate.createEditor(panel.rows.viewport(), None, at)
+    delegate.setEditorData(line, at)
+    assert line.text() == ""  # the label, not the row's text
+    delegate.setModelData(line, panel.rows.model(), at)
+    assert store.get(kept.id).hypothesis.features[0].label == ""
+    line.setText("hinge acceptor")
+    delegate.setModelData(line, panel.rows.model(), at)
+    assert store.get(kept.id).hypothesis.features[0].label == "hinge acceptor"
+    assert item.text(0) == "hinge acceptor"
+
+
+def test_a_pharmacophore_is_renamed_in_its_own_row(opened) -> None:
+    panel = _panel(opened)
+    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    (kept,) = tuple(store)
+    delegate = _delegate(panel)
+    top = panel.rows.topLevelItem(0)
+    at = _index(panel, top, 0)
+    line = delegate.createEditor(panel.rows.viewport(), None, at)
+    delegate.setEditorData(line, at)
+    assert line.text() == "1CRN site"
+    line.setText("hinge pharmacophore")
+    delegate.setModelData(line, panel.rows.model(), at)
+    assert store.get(kept.id).name == "hinge pharmacophore"
+    assert top.text(0) == "hinge pharmacophore"
+    assert panel.title() == "Pharmacophore: hinge pharmacophore"
+
+
+def test_optional_and_direction_are_ticked_in_their_own_columns(opened) -> None:
+    panel = _panel(opened)
+    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    (kept,) = tuple(store)
+    item = panel.rows.topLevelItem(0).child(0)
+    assert item.checkState(4) == Qt.CheckState.Unchecked
+    item.setCheckState(4, Qt.CheckState.Checked)
+    assert store.get(kept.id).hypothesis.features[0].optional
+    assert store.get(kept.id).hypothesis.needed == 2  # one fewer must be met
+
+    assert item.checkState(5) == Qt.CheckState.Checked
+    item.setCheckState(5, Qt.CheckState.Unchecked)
+    off = store.get(kept.id).hypothesis.features[0]
+    assert not off.directed and off.angle == ANY_DIRECTION
+    assert off.direction == HYPOTHESIS.features[0].direction  # kept, so it can come back
+    item.setCheckState(5, Qt.CheckState.Checked)
+    assert store.get(kept.id).hypothesis.features[0].directed
+    # the hydrophobe has no direction, so it has no box
+    plain = panel.rows.topLevelItem(0).child(2)
+    assert plain.data(5, Qt.ItemDataRole.CheckStateRole) is None
+
+
+def test_a_feature_is_added_where_the_viewer_selection_is(opened) -> None:
+    ctx = ToolContext(opened)
+    tool.open_viewer(ctx)
+    panel = _panel(opened)
+    store = tool.macromolecule_workspace(ctx).pharmacophores
+    (kept,) = tuple(store)
+    session = tool.macromolecule_workspace(ctx).session()
+    assert not panel.add.isEnabled()  # nothing picked, and no pharmacophore chosen
+    panel.rows.topLevelItem(0).setSelected(True)
+    assert not panel.add.isEnabled()
+    s = session.display("1CRN").structure
+    picked = np.zeros(s.n_atoms, bool)
+    picked[:4] = True
+    session.select({"1CRN": picked})
+    assert panel.add.isEnabled()
+    assert panel.add_chosen(POSITIVE)
+    added = store.get(kept.id).hypothesis.features[-1]
+    assert added.kind == POSITIVE
+    assert np.allclose(added.center, s.xyz()[picked].astype(float).mean(axis=0), atol=1e-4)
+    assert len(store.get(kept.id).hypothesis.features) == 4
+    assert panel.rows.topLevelItem(0).childCount() == 5  # four features and the walls
+
+
+def test_remove_forgets_the_chosen_features_and_keeps_the_rest(opened) -> None:
+    panel = _panel(opened)
+    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    (kept,) = tuple(store)
+    store.set_feature_visible(kept.id, 2, False)
+    top = panel.rows.topLevelItem(0)
+    top.child(0).setSelected(True)
+    top.child(1).setSelected(True)
+    assert panel.remove.isEnabled()
+    assert panel.remove_chosen() == []  # no whole pharmacophore was chosen
+    left = store.get(kept.id)
+    assert left.hypothesis.features == (HYPOTHESIS.features[2],)
+    assert left.hidden == frozenset({0})  # the hidden hydrophobe came down with them
+    assert len(store) == 1
+    assert not panel.rows.selectedItems()  # the selection does not jump to other features
+    panel.rows.topLevelItem(0).child(1).setSelected(True)  # the exclusion volumes' row
+    assert panel.remove_chosen() == []  # nothing to forget there, and nothing is removed
+    assert store.get(kept.id).hypothesis.features == (HYPOTHESIS.features[2],)

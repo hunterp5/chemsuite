@@ -238,6 +238,10 @@ def open_pharmacophores(ctx: ToolContext):
         show_feature=lambda id, index, on: store.set_feature_visible(id, index, on),
         remove=lambda id: store.remove(id),
         lit=lambda chosen: light(ctx, chosen),
+        set_feature=lambda id, index, feature: store.set_feature(id, index, feature),
+        add_feature=lambda id, kind: add_feature(ctx, id, kind),
+        remove_feature=lambda id, index: store.remove_feature(id, index),
+        rename=lambda id, name: store.rename(id, name),
     )
 
     def changed() -> None:
@@ -245,7 +249,19 @@ def open_pharmacophores(ctx: ToolContext):
         a protein was removed or brought back."""
         panel.fill(listed())
 
-    stops = [store.changed.connect(changed), workspace.session().proteinsChanged.connect(changed)]
+    def picked() -> None:
+        """Add Feature puts one where the selection is, so it waits for one."""
+        posed = session.pose
+        on_pose = posed is not None and bool((posed.selected & posed.active).any())
+        panel.set_add_enabled(session.selected_count() > 0 or on_pose)
+
+    session = workspace.session()
+    stops = [
+        store.changed.connect(changed),
+        session.proteinsChanged.connect(changed),
+        session.selectionChanged.connect(picked),
+    ]
+    picked()
     panel.destroyed.connect(lambda *_: [stop() for stop in stops])
     ctx.add_panel(panel, panel.title(), beside=ctx.find_panel(TOOL_ID))
     return panel
