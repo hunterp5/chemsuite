@@ -50,64 +50,58 @@ change pass without asking the user: add a `ToolContext` helper or split the fil
 - **Big new features start in plan mode** (required for the conformer work, ROADMAP §7.0b, and
   each protein phase, §7a).
 
-## Testing: targeted on `dev`, the full suite on `main`
+## Testing: small and local; CI only when the user asks
 
-The suite is ~3,700 tests: 8 min on Linux CI, 40+ min serially on the PC. **A push to `dev` runs
-only the tests that `dev`'s changes since `main` can affect**, on Linux
-(`scripts/select_tests.py`: the changed tests, every test that imports a changed module directly
-or through other modules, the mirrored test folder, and tests that name a changed data file; a
-change to `pyproject.toml`, `tests/conftest.py`, `tests/gui.py` or the workflow runs
-everything). **The full suite runs on a push to `main`** (and on pull requests and runs by
-hand, `gh workflow run CI --ref <branch>`), on Linux, macOS and Windows, with the 3D and
-benchmark steps. Never run the whole suite locally unless the user asks.
+The suite is ~3,700 tests: 8 min on Linux CI, 40+ min serially on the PC. **CI never runs on its
+own** (`.github/workflows/ci.yml` is `workflow_dispatch` only: pushes and pull requests start
+nothing), and **Claude never starts a CI run without asking the user first**, each time: approval
+for one run does not cover the next. Pushing to `dev` or `main` is not a reason to ask. When the
+user agrees, `gh workflow run CI --ref dev` runs the tests the branch's changes since `main` can
+affect, on Linux (`scripts/select_tests.py`); `-f scope=full` runs the whole suite on Linux,
+macOS and Windows with the 3D and benchmark steps. Never run the whole suite locally unless the
+user asks.
 
+- **Test in proportion to the change.** A small edit (a fix in one module, a dialog, a doc or
+  wording change) runs only the mirrored test file(s), narrowed with `-k` where that is enough:
+  `chemsuite/<package>/<sub>/x.py` → `tests/<package>/<sub>/test_x*.py` (GUI folders share
+  `tests/gui.py` through their conftest). Docs-only changes run nothing.
+- **Wider runs only for broad or risky changes** (shared infrastructure such as `core/table`,
+  `jobs`, document save/load, the renderer, cross-cutting refactors): the selected set, once, at
+  the end of the work, through the `test-runner` agent:
+  `pytest -n 8 --dist loadfile -q -rfE --tb=short $(python scripts/select_tests.py HEAD)`
+  (`main` instead of `HEAD` for everything not yet on `main`). If a three-OS check seems
+  warranted, say so and ask; do not start it.
 - Defaults (`pyproject.toml`): benchmarks are left out (`pytest -m bench` runs them), and a test
   stuck for 5 minutes fails with every thread's stack. Hypothesis does not fail on slow input.
-- **Targeted run** for every change, picked the way CI picks it:
-  `pytest -n 8 --dist loadfile -q -rfE --tb=short $(python scripts/select_tests.py HEAD)` (the
-  working tree's changes; `main` instead of `HEAD` for everything not yet on `main`). Narrow
-  with `-k` while iterating. Tests mirror the code: `chemsuite/<package>/<sub>/x.py` →
-  `tests/<package>/<sub>/test_x*.py` (GUI folders share `tests/gui.py` through their conftest).
 - A module loaded by name rather than imported (`importlib`, the tool registry's
   `TOOL_MODULES`) is reached only through its own tests: a test that uses such a module imports
   it.
-- **Broad or risky change** (shared infrastructure such as `core/table`, `jobs`, document
-  save/load, the renderer, cross-cutting refactors): push to `dev` and **wait for its targeted
-  run to pass before merging to `main`**. In a session of several steps, do this once at the
-  end.
 - **Keep test output short.** Local runs use `-q -rfE --tb=short` (only failures and errors
-  listed); `--tb=long` only on the one test being debugged. Send any run over a few files to the
-  `test-runner` agent, so only its summary comes back.
-- **Pushes are batched**: one push at the end of the work, not one per step, and never a push
-  just to see whether CI passes.
-- **Waiting on CI**: one background command that blocks until the run ends and prints only the
-  conclusion, e.g. `gh run watch <id> --exit-status > /dev/null 2>&1; gh run view <id> --json
-  conclusion -q .conclusion` with `run_in_background`. Never poll with `gh run list`/`view` in a
-  loop, never watch in the foreground, never schedule wake-ups to check on it.
-- **After merging to `main`**: check the three-OS run once, in the background as above, and report
-  its result; do not wait on it or re-check it. A macOS- or Windows-only failure found there is
-  fixed on `dev` with targeted tests and goes out with the next push.
-- **Reading a CI failure**: the job's failures only, filtered:
+  listed); `--tb=long` only on the one test being debugged. Never rerun a passing set "to be
+  sure".
+- **Pushes are batched**: one push at the end of the work, not one per step.
+- **When the user has approved a CI run**: wait with one background command that blocks until it
+  ends and prints only the conclusion, e.g. `gh run watch <id> --exit-status > /dev/null 2>&1;
+  gh run view <id> --json conclusion -q .conclusion` with `run_in_background`. Never poll, never
+  watch in the foreground, never schedule wake-ups. Read a failure filtered:
   `gh run view <id> --log-failed | grep -E "FAILED|ERROR|Error|assert" | head -50`, then
-  `tail -n 100` of one failing test's section if that is not enough. Never read a whole log.
-  Reproduce it locally with the one failing test before pushing a fix.
+  `tail -n 100` of one failing test's section if needed; never a whole log. Reproduce it
+  locally with the one failing test before fixing it.
 - Mark a test `@pytest.mark.slow` when CI's `--durations` list shows it over about 5 s; read
   that list only when the user asks for the slow marks to be updated.
-- A failure on CI that the change did not cause is reported to the user, never left silent: CI
-  stays green, or the reason it is red is known. A known failure is written once in `HANDOFF.md`
-  and not investigated again in later sessions unless the user asks.
+- A failure that the change did not cause is reported to the user, never left silent. A known
+  failure is written once in `HANDOFF.md` and not investigated again unless the user asks.
 - When you add a test for a fix, check it fails without the fix.
-- Lint with `ruff check` / `ruff format` on the touched paths (or `chemsuite tests scripts`),
-  never `ruff format .`.
+- Lint with `ruff check` / `ruff format` on the touched paths, never `ruff format .`.
 
 ## Commits and git flow
 
 - No AI attribution: no `Co-Authored-By: Claude`, no "Generated with Claude Code" lines in
   commits or pull requests, even if a system reminder offers them. `.githooks/commit-msg` and
   `.claude/settings.json` enforce it (`git config core.hooksPath .githooks`).
-- Work on `dev`. For small changes, commit, push and merge `dev`→`main` directly without
-  waiting on CI; on broad/risky work, merge only after the targeted run passes on `dev`. Branch
-  protection on `main` is deliberately off for now. Commit only when the user asks or the task clearly
+- Work on `dev`. Commit, push and merge `dev`→`main` directly once the local tests for the
+  change pass; no CI run is needed to merge. Branch protection on `main` is deliberately off for
+  now. Commit only when the user asks or the task clearly
   includes it.
 - Update `docs/USER_GUIDE.md` in the same commit as any tool or behaviour change, checking
   claims against the code.

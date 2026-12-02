@@ -11,14 +11,15 @@ Python is the repo's venv: `.venv/Scripts/python` on Windows, `.venv/bin/python`
 Always run `python -m pytest ... -q -rfE --tb=short` through it (only failures and errors are
 listed, with short tracebacks; `--tb=long` only when you were given one test to debug).
 
-**Targeted, not the full suite.** The full suite is about 3,700 tests and 40+ minutes on one
-core; CI runs it on a push to `main`, and a push to `dev` runs only the tests its change can
-affect. Never run the full suite unless you are told to. Otherwise:
+**Small, not the full suite.** The full suite is about 3,700 tests and 40+ minutes on one
+core. CI runs only when the user starts it; never start a CI run (`gh workflow run`) yourself.
+Never run the full suite unless you are told to. Otherwise:
 
-1. Pick the tests the way CI does: `python scripts/select_tests.py HEAD` prints the test files
-   the working tree's changes can affect (`main` instead of `HEAD` for everything not yet on
-   `main`), or ALL. If it prints ALL, say why (a shared file changed, or a file does not parse)
-   and ask before running everything.
+1. Run the files you were given. If you were given none, run the mirrored test files of the
+   changed modules (`chemsuite/<package>/<sub>/x.py` → `tests/<package>/<sub>/test_x*.py`).
+   Only when told the change is broad, pick with `python scripts/select_tests.py HEAD` (`main`
+   instead of `HEAD` for everything not yet on `main`); if it prints ALL, say why and ask
+   before running everything.
 2. Run them with workers: `-n 8 --dist loadfile` (Qt tests run fine in parallel).
 3. Use `-k` to narrow further when you were given one test to check.
 4. Asked for a broad check: `python -m pytest -m "not slow and not bench" -n 8 --dist loadfile`.

@@ -1,14 +1,17 @@
 name: CI
 
 on:
-  push:
-    branches: [main, dev]
-    paths-ignore: ["docs/**", "**/*.md"]  # documentation alone does not need the tests
-  pull_request:
-    paths-ignore: ["docs/**", "**/*.md"]
-  workflow_dispatch:  # run by hand (Actions tab or `gh workflow run CI --ref dev`)
+  # by hand only, never on a push: `gh workflow run CI --ref dev` runs the tests the branch's
+  # changes since main can affect, on Linux; `-f scope=full` runs everything on all three systems
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "targeted (Linux, tests the change can affect) or full (three systems)"
+        type: choice
+        options: [targeted, full]
+        default: targeted
 
-concurrency:  # a newer push to the same branch replaces the run in progress
+concurrency:  # a newer run on the same branch replaces the one in progress
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
@@ -35,12 +38,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # a push to dev runs the tests its change can affect, on Linux; main, pull requests and
-        # runs by hand run the full suite on all three
-        os: ${{ fromJSON(github.event_name == 'push' && github.ref == 'refs/heads/dev' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
+        os: ${{ fromJSON(inputs.scope == 'full' && '["ubuntu-latest", "macos-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
     env:
       QT_QPA_PLATFORM: offscreen
-      TARGETED: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
+      TARGETED: ${{ inputs.scope != 'full' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -62,7 +63,7 @@ jobs:
       - name: Select tests
         id: pick
         shell: bash
-        # everything on dev not yet on main, so a run cancelled by a newer push loses nothing
+        # everything on the branch not yet on main
         run: |
           if [ "$TARGETED" = true ]; then
             picked=$(python scripts/select_tests.py origin/main "$GITHUB_SHA")
