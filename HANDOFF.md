@@ -121,7 +121,8 @@ other machine can pick it up. Update it at the end of a session that leaves work
   scored deliberately sends `{}` so the run stops at step 1. A metadata column is named
   `<our key> (<the component's first endpoint>)`, which is why the value column is `<name> value`
   and not `<name> (raw)`: REINVENT writes its own `(raw)` column. And `shlex.split` of
-  `params.args` is POSIX even on Windows, so the spec path is written with forward slashes while
+  `params.args` is POSIX even on Windows, so the spec path is `shlex.quote`d (single quotes are
+  the only POSIX quoting that keeps a Windows path's backslashes) while
   `params.executable` is the app's python as *REINVENT* sees it (`/mnt/c/…/python.exe`) — the
   asymmetry phase 0 §6a measured.
 

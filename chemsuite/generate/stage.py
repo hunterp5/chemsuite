@@ -29,11 +29,13 @@ The awkward part is which side of the WSL boundary each path belongs to, and it 
 - ``params.args`` keeps the **Windows** path of the objective, because the program that resolves
   that argument is the Windows interpreter, not WSL.
 - REINVENT splits ``args`` with :func:`shlex.split`, which is POSIX even on Windows, so a path
-  written there uses forward slashes and is quoted — a backslash would be eaten as an escape.
+  written there is quoted the POSIX way (:func:`shlex.quote`) — unquoted, a Windows path's
+  backslashes would be eaten as escapes.
 """
 
 from __future__ import annotations
 
+import shlex
 import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -184,14 +186,14 @@ def learn_paths(options: LearnOptions, folder: Path, priors: Path, wsl: bool) ->
 
 
 def scorer_args(spec: str) -> str:
-    """The command line REINVENT hands chemsuite's interpreter, as one string it will split."""
-    return f"-I -m {SCORER} {_shell_word(spec)}"
+    """The command line REINVENT hands chemsuite's interpreter, as one string it will split.
 
-
-def _shell_word(path: str) -> str:
-    """*path* as REINVENT's ``shlex.split`` will read it back: forward slashes, quoted."""
-    text = Path(path).as_posix()
-    return f'"{text}"' if any(space in text for space in " \t") else text
+    REINVENT splits this with :func:`shlex.split`, which is POSIX **even on Windows**, so the
+    path is quoted the way POSIX reads back literally: single quotes, which is what
+    :func:`shlex.quote` writes. Nothing else survives a Windows path — its backslashes are
+    escapes to that parser, inside double quotes as well as bare.
+    """
+    return f"-I -m {SCORER} {shlex.quote(str(spec))}"
 
 
 def render_scoring(objective: Objective, paths: LearnPaths) -> list[str]:

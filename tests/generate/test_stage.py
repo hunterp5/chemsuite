@@ -177,16 +177,20 @@ class TestTheScoringBlock:
         params = endpoints_of(toml_of())[0]["params"]
 
         assert params["executable"] == sys.executable
-        assert shlex.split(params["args"]) == ["-I", "-m", SCORER, spec_file(FOLDER).as_posix()]
+        assert shlex.split(params["args"]) == ["-I", "-m", SCORER, str(spec_file(FOLDER))]
 
-    def test_the_arguments_survive_reinvents_posix_split(self) -> None:
-        """REINVENT splits ``args`` with shlex, which is POSIX even on Windows, so a backslash
-        in a path would be eaten as an escape."""
-        spec = r"C:\Users\a chemist\runs\now\objective.json"
-        words = shlex.split(scorer_args(spec))
-
-        assert words[-1] == "C:/Users/a chemist/runs/now/objective.json"
-        assert len(words) == 4
+    @pytest.mark.parametrize(
+        "spec",
+        [
+            r"C:\Users\a chemist\runs\now\objective.json",
+            "/home/a chemist/runs/now/objective.json",
+            "/runs/now/objective.json",
+        ],
+    )
+    def test_the_path_survives_reinvents_posix_split(self, spec: str) -> None:
+        """REINVENT splits ``args`` with shlex, which is POSIX even on Windows: a backslash or a
+        space in the path has to come back out exactly as it went in, on either platform."""
+        assert shlex.split(scorer_args(spec)) == ["-I", "-m", SCORER, spec]
 
     @windows_only
     def test_a_wsl_run_sees_the_app_across_the_boundary_but_keeps_its_own_path(self) -> None:
@@ -196,7 +200,7 @@ class TestTheScoringBlock:
 
         assert params["executable"].startswith("/mnt/")
         assert params["executable"].endswith("python.exe")
-        assert shlex.split(params["args"])[-1].startswith("C:/")
+        assert shlex.split(params["args"])[-1].startswith("C:\\")
 
     @windows_only
     def test_a_wsl_run_keeps_reinvents_own_files_on_its_own_side(self) -> None:

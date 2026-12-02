@@ -61,7 +61,12 @@ in `runmodes/RL/reports/csv_summmary.py`, and it is the one that would have cost
 2. **Metadata is zipped**: a scalar in the payload dies as `TypeError: 'int' object is not
    iterable`, naming nothing. Every value is a list as long as the batch; diagnostics go to
    stderr, which lands in the run's log.
-3. **The executable is `os.path.abspath`'d**, so it is a path and never a name on `PATH`.
+3. **The executable is `os.path.abspath`'d**, so it is a path and never a name on `PATH`. And
+   `args` is split with `shlex.split`, which is POSIX **even on Windows**: a Windows path's
+   backslashes are escapes to that parser, bare or inside double quotes, so the spec path is
+   `shlex.quote`d — single quotes, the one POSIX quoting that returns a path unchanged. Linux CI
+   caught this: `Path.as_posix()` converts nothing on Linux, because a backslash is a legal
+   character in a filename there.
 4. **The CSV header may not change between steps.** `RLCSVReporter.submit` raises
    `RuntimeError: CSV header changed between steps. Expected […], got […]. Scoring components
    must declare metadata_keys for consistent headers.` So a batch that fails **must still answer
