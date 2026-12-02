@@ -5,11 +5,29 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
-- **3D pharmacophores: plan approved and H0 done** (2026-12-01, Windows; ROADMAP §7a 2,
-  [docs/PHARMACOPHORE_PLAN.md](docs/PHARMACOPHORE_PLAN.md), phases H0–H6). **No engine code yet:
-  H1 starts from a clean tree.** H0 landed the plan, the licence decisions in CLAUDE.md, the
-  gates with their margins, `scripts/review/pharm_bench.py` (`fetch`, `hypothesis`, `score`) and
-  the first measurements in [docs/pharmacophore/h0-review.md](docs/pharmacophore/h0-review.md).
+- **3D pharmacophores: H0 done, H1 half done** (2026-12-01, Windows; ROADMAP §7a 2,
+  [docs/PHARMACOPHORE_PLAN.md](docs/PHARMACOPHORE_PLAN.md), phases H0–H6). H0 landed the plan,
+  the licence decisions in CLAUDE.md, the gates with their margins,
+  `scripts/review/pharm_bench.py` (`fetch`, `hypothesis`, `score`) and the measurements in
+  [docs/pharmacophore/h0-review.md](docs/pharmacophore/h0-review.md).
+
+  **H1 so far:** the Qt-free `chemsuite/pharmacophore` holds `model.py` (`Feature`, `Exclusion`,
+  `Hypothesis`, versioned JSON), `perceive.py` with `data/features.json` (SMARTS adapted from
+  RDKit's `BaseFeatures.fdef`, its BSD-3 licence beside it) and `receptor.py` (a hypothesis from a
+  complex), with 28 tests in `tests/pharmacophore`. `chem/interactions.py` gained one public
+  helper, `nearby()`, which `find` now uses and the generator shares. **What is left of H1:
+  `match.py` (G3PS) and `score.py`, and with them all four gates** — nothing in H0's review is
+  measured for the matcher yet.
+
+  **Three things decided while building it.** A halogen bond keeps **its own type, XB**, an eighth
+  beside ML (asked and agreed in session): LigandScout has the feature, MOE does not, so `.ph4`
+  will drop it. Perception matches on a **hydrogen-suppressed copy** of the molecule, because the
+  fdef's `D` counts spelled-out hydrogens and a conformer would otherwise perceive differently
+  from a drawing. And a one-atom feature inside a group feature of its own type is dropped, so a
+  phenyl is one H and a carboxylate one N.
+
+  **Exclusion spheres are 4.0 Å** around the ligand's heavy atoms (`receptor.EXCLUSION_NEAR`),
+  measured: 31–55 spheres against CDPKit's 20–69, where 3.5 Å gives 9–24 and 5.0 Å gives 84–121.
 
   **Two things to know before H1.** CDPKit's `InteractionPharmacophoreGenerator` keeps the
   ligand's **whole** feature set plus the environment's (nine acceptor features on 80U where only

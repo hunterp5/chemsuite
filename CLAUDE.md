@@ -181,7 +181,10 @@ benchmark steps. Never run the whole suite locally unless the user asks.
   the app, and a test holds that. The feature scheme is Phase's
   six types (A, D, H, N, P, R) plus exclusion spheres, an optional direction on A, D and R, and
   a seventh metal type kept internally: they map one-to-one onto MOE's and LigandScout's, which
-  is what makes the exports faithful. Perception SMARTS are adapted from RDKit's
+  is what makes the exports faithful. An **eighth internal type, XB**, carries a halogen-bond
+  donor directed along C–X (agreed 2026-12-01: a halogen bond is directional and is not a
+  hydrophobe); LigandScout has the feature, MOE does not, so `.ph4` drops it and the user guide
+  says so. Perception SMARTS are adapted from RDKit's
   `BaseFeatures.fdef` and ship as `pharmacophore/data/features.json` with RDKit's BSD notice
   beside it (as `amber_charges.json` does with PDB2PQR's). The `.ph4` and `.pml` readers and
   writers are **clean-room** from third-party parsers' behavior (Schrödinger's

@@ -203,7 +203,7 @@ def _chemsuite_hypothesis(path: Path, code: str) -> tuple[list[dict], int]:
 
     structure = structures.read(str(path))
     found = receptor.from_complex(structure, code)
-    features = [{"kind": f.kind, "centre": [round(float(v), 3) for v in f.centre],
+    features = [{"kind": f.kind, "centre": [round(float(v), 3) for v in f.center],
                  "tolerance": round(float(f.tolerance), 3),
                  "directed": f.direction is not None} for f in found.features]  # fmt: skip
     return features, len(found.exclusions)

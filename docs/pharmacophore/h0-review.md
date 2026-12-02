@@ -7,10 +7,25 @@ Measured 2026-12-01 on win32, Python 3.12.
 | Complex | Ligand | Engine | Features | By type | Exclusions | Seconds |
 |---|---|---|---|---|---|---|
 | 5GNK.cif | 80U | cdpkit | 17 | AROMATIC 1, HALOGEN_BOND_DONOR 1, HYDROPHOBIC 5, H_BOND_ACCEPTOR 9, H_BOND_DONOR 1 | 32 | 0.92 |
+| 5GNK.cif | 80U | chemsuite | 10 | A 3, D 1, H 5, XB 1 | 55 | 0.54 |
 | 3QRI.cif | 919 | cdpkit | 29 | AROMATIC 4, HYDROPHOBIC 10, H_BOND_ACCEPTOR 11, H_BOND_DONOR 4 | 69 | 0.48 |
+| 3QRI.cif | 919 | chemsuite | 12 | A 2, D 3, H 7 | 52 | 0.08 |
 | 1B38.cif | ATP | cdpkit | 23 | HYDROPHOBIC 2, H_BOND_ACCEPTOR 14, H_BOND_DONOR 4, NEGATIVE_IONIZABLE 3 | 30 | 0.17 |
+| 1B38.cif | ATP | chemsuite | 12 | A 2, D 5, ML 3, N 2 | 49 | 0.06 |
 | 4agc.cif | AXI | cdpkit | 13 | AROMATIC 2, HYDROPHOBIC 5, H_BOND_ACCEPTOR 4, H_BOND_DONOR 2 | 27 | 0.15 |
+| 4agc.cif | AXI | chemsuite | 11 | A 2, D 2, H 5, R 2 | 47 | 0.06 |
 | 6BBU.cif | D7D | cdpkit | 9 | HYDROPHOBIC 4, H_BOND_ACCEPTOR 3, H_BOND_DONOR 2 | 20 | 0.16 |
+| 6BBU.cif | D7D | chemsuite | 4 | A 1, D 2, H 1 | 31 | 0.05 |
+
+The chemsuite rows are H1's `pharmacophore/receptor.py` (added 2026-12-01; the 0.54 s of the first
+row is the import and the SMARTS compiling, which the four after it reuse). They are **fewer
+features by design**, which is the next section: interaction-only against CDPKit's whole ligand.
+Every one of them is an interaction `chem/interactions.find` reports, so the 4 hydrogen bonds of
+80U give 4 polar features where CDPKit's generator gives 10 (9 acceptors and a donor), and the
+numbers line up with the interaction counts in the second table below rather than with CDPKit's.
+Exclusion spheres are chemsuite's own choice of 4.0 Å around the ligand's heavy atoms
+(`receptor.EXCLUSION_NEAR`): 31 to 55 against CDPKit's 20 to 69. At 3.5 Å it would be 9 to 24 and
+at 5.0 Å 84 to 121, so 4.0 Å is the setting that puts the wall where CDPKit puts it.
 
 ### What the comparator's numbers mean
 

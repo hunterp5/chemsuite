@@ -354,11 +354,7 @@ def find(
     if not query.any():
         return Interactions.empty()
     xyz = s.xyz(model).astype(np.float64)
-    tree = cKDTree(xyz[~query & active])
-    others = np.flatnonzero(~query & active)
-    near = np.zeros(s.n_atoms, bool)
-    for hits in tree.query_ball_point(xyz[query], NEAR):
-        near[others[hits]] = True
+    near = nearby(s, query, active, model)
     q = features(s, query, active, model, smiles)
     p = features(s, near, active, model, smiles)
     bonded = {tuple(sorted(pair)) for pair in s.bonds.tolist()}
@@ -656,6 +652,30 @@ def _leg_end(
     if acceptor and _points_at(xyz, neighbours, atom, water):
         return xyz[atom]
     return None
+
+
+def nearby(
+    structure: Structure,
+    query: np.ndarray,
+    active: np.ndarray | None = None,
+    model: int = 0,
+    distance: float = NEAR,
+) -> np.ndarray:
+    """The mask of the active atoms outside *query* within *distance* of one of its atoms: the
+    partners :func:`find` looks at, and the pocket a pharmacophore's exclusion spheres come
+    from."""
+    s = structure
+    if active is None:
+        active = s.active()
+    xyz = s.xyz(model).astype(np.float64)
+    others = np.flatnonzero(~query & active)
+    near = np.zeros(s.n_atoms, bool)
+    if not others.size or not query.any():
+        return near
+    tree = cKDTree(xyz[others])
+    for hits in tree.query_ball_point(xyz[query], distance):
+        near[others[hits]] = True
+    return near
 
 
 def ligand_query(structure: Structure, residue: int) -> np.ndarray:

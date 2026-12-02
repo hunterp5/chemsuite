@@ -4,7 +4,9 @@ Plan approved 2026-12-01. ROADMAP §7a 2 ("protein pharmacophores") and §6 Tier
 pharmacophore screen"), which `docs/SIMILARITY_PLAN.md` deferred. Phases are named H0 to H6
 (H for hypothesis), which keeps them apart from Prepare's P phases and Alignment's A phases.
 
-**Status (2026-12-01):** H0 in progress. No engine code yet.
+**Status (2026-12-01):** H0 done. **H1 half done:** `model.py`, `perceive.py` with
+`data/features.json`, and `receptor.py` are in, with their tests; `match.py` and `score.py`, and
+with them the four gates, are what is left of it.
 
 ## Context
 
@@ -182,9 +184,11 @@ the speed of RDKit's Pharm3D; apo-pocket methods; Pharmit's exclusion-sphere JSO
   charged groups from `chemsuite/ionisation` where a pH decides them.
 - `receptor.py`: a hypothesis from a complex. Each interaction `find()` reports becomes a feature
   on the **ligand** side — hydrogen bond → D or A with its direction, salt bridge → P or N,
-  π-stacking and cation–π → R with the ring normal, hydrophobic contact → H, halogen bond → its
-  own type, metal contact → ML — plus exclusion spheres from the pocket's heavy atoms clear of
-  the ligand.
+  π-stacking and cation–π → R with the ring normal, hydrophobic contact → H, halogen bond → XB
+  (its own type: agreed with the user 2026-12-01, an eighth type beside ML, since a halogen bond
+  is directional and is not a hydrophobe), metal contact → ML — plus exclusion spheres from the
+  pocket's heavy atoms clear of the ligand (4.0 Å, measured in h0-review.md). Water bridges are
+  off by default and offered.
 - `match.py`: G3PS's design — type-bucketed triplet seeds, Kabsch refinement (numba), the
   tolerance-sphere check, the exclusion clash check (`cKDTree`), direction angles checked after
   alignment, and partial matching (match *n* of *m*, features marked optional). Returns the

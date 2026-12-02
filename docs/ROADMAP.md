@@ -749,7 +749,12 @@ pip extra.
    and docked poses. **H0 done 2026-12-01** ([pharmacophore/h0-review.md](pharmacophore/h0-review.md)):
    the gates and their margins, `scripts/review/pharm_bench.py`, and the comparator measured —
    CDPKit keeps a ligand's whole feature set, ours is interaction-only, so gate 2 compares hit
-   sets rather than hypotheses. The
+   sets rather than hypotheses. **H1 half done 2026-12-01:** the Qt-free `chemsuite/pharmacophore`
+   has its model (`model.py`, versioned JSON), SMARTS perception adapted from RDKit's fdef
+   (`perceive.py`, `data/features.json` with RDKit's BSD-3 licence) and the receptor-based
+   generator (`receptor.py`), which builds a hypothesis of a bound ligand's interactions in
+   0.05–0.08 s against CDPKit's 0.15–0.92 s; the matcher and the fit score (`match.py`,
+   `score.py`) are what is left of H1, and the four gates wait on them. The
    receptor is prepared by `macromolecule/prepare` (phase 3's P1 is enough for docking).
    - **Progress (2026-11-14):** Stage A is Prepare (phase 3's P4). Stage B: AutoDock Vina 1.2.7
      bundled for Windows, macOS and Linux with its licence and pinned hashes

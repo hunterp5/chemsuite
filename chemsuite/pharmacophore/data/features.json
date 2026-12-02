@@ -1,0 +1,214 @@
+{
+  "source": "Adapted from RDKit's BaseFeatures.fdef (Gobbi & Poppinger definitions), which ships with RDKit under the BSD 3-clause licence in LICENSE-rdkit.txt beside this file. The fdef's AtomType macros are expanded into plain SMARTS here, the families are renamed to Phase's types, and the deviations listed below are chemsuite's own.",
+  "deviations": [
+    "RDKit's NDonor includes a trialkylamine, [Nv3](-C)(-C)-C, which has no hydrogen to donate: dropped.",
+    "RDKit has no halogen-bond family: XB is chemsuite's, a Cl, Br or I on carbon, directed along C-X (Auffinger et al., PNAS 2004, 101, 16789).",
+    "The ZnBinder family becomes Phase's ML, and the acidic, amidine, guanidine and tetrazole groups follow chemsuite's own ionisation SMARTS (macromolecule/chem/interactions.py) where they are more specific than the fdef's.",
+    "The positive and negative patterns match both the neutral and the ionized form of a group, so the feature is found whatever protonation state the molecule carries and the pKa model is not needed to perceive it."
+  ],
+  "definitions": [
+    {
+      "name": "SingleAtomDonor",
+      "kind": "D",
+      "smarts": "[$([N&!H0&v3]),$([N&!H0&+1&v4]),$([n&H1&+0]),$(n[n;H1]),$(nc[n;H1]),$([O,S;H1;+0])]",
+      "atoms": [0],
+      "place": "each"
+    },
+    {
+      "name": "SingleAtomAcceptor",
+      "kind": "A",
+      "smarts": "[$([O;H1;v2]),$([O;H0;v2;!$(O=N-*)]),$([O;-;!$(*-N=O)]),$([o;+0]),$([n;+0;!X3;!$([n;H1](cc)cc)]),$([N;H0]#[C&v4]),$([N&v3;H0;$(Nc)]),$([F;$(F-[#6]);!$(FC[F,Cl,Br,I])])]",
+      "atoms": [0],
+      "place": "each"
+    },
+    {
+      "name": "AcidicGroup",
+      "kind": "N",
+      "smarts": "[C,S](=[O,S,P])-[O;H1,H0&-1]",
+      "atoms": [0, 1, 2],
+      "place": "center"
+    },
+    {
+      "name": "PhosphorusAcid",
+      "kind": "N",
+      "smarts": "[PX4](=O)[O;H1,H0&-1]",
+      "atoms": [0, 1, 2],
+      "place": "center"
+    },
+    {
+      "name": "Tetrazole",
+      "kind": "N",
+      "smarts": "c1nn[nH]n1",
+      "atoms": [0, 1, 2, 3, 4],
+      "place": "center"
+    },
+    {
+      "name": "AnionicAtom",
+      "kind": "N",
+      "smarts": "[#8-,#16-;!$([#8-]-[#7+]);!$([#8-]-[#7]=O)]",
+      "atoms": [0],
+      "place": "each"
+    },
+    {
+      "name": "BasicGroup",
+      "kind": "P",
+      "smarts": "[$([N;H2&+0][C;!$(C=*)]),$([N;H1&+0]([C;!$(C=*)])[C;!$(C=*)]),$([N;H0&+0]([C;!$(C=*)])([C;!$(C=*)])[C;!$(C=*)]);!$(N[a])]",
+      "atoms": [0],
+      "place": "each"
+    },
+    {
+      "name": "PosN",
+      "kind": "P",
+      "smarts": "[#7;+;!$([N+]-[O-]);!$([N+]=O)]",
+      "atoms": [0],
+      "place": "each"
+    },
+    {
+      "name": "Guanidine",
+      "kind": "P",
+      "smarts": "[NX3][CX3](=[NX2;!a])[NX3]",
+      "atoms": [0, 1, 2, 3],
+      "place": "center"
+    },
+    {
+      "name": "Amidine",
+      "kind": "P",
+      "smarts": "[CX3;!$(C-[NX3]-[#6]=O)](=[NX2;!a])[NX3;!a]",
+      "atoms": [0, 1, 2],
+      "place": "center"
+    },
+    {
+      "name": "Imidazole",
+      "kind": "P",
+      "smarts": "c1ncnc1",
+      "atoms": [0, 1, 2, 3, 4],
+      "place": "center"
+    },
+    {
+      "name": "Arom5",
+      "kind": "R",
+      "smarts": "[a;r5,!R1&r4,!R1&r3]1:[a;r5,!R1&r4,!R1&r3]:[a;r5,!R1&r4,!R1&r3]:[a;r5,!R1&r4,!R1&r3]:[a;r5,!R1&r4,!R1&r3]:1",
+      "atoms": [0, 1, 2, 3, 4],
+      "place": "ring"
+    },
+    {
+      "name": "Arom6",
+      "kind": "R",
+      "smarts": "[a;r6,!R1&r5,!R1&r4,!R1&r3]1:[a;r6,!R1&r5,!R1&r4,!R1&r3]:[a;r6,!R1&r5,!R1&r4,!R1&r3]:[a;r6,!R1&r5,!R1&r4,!R1&r3]:[a;r6,!R1&r5,!R1&r4,!R1&r3]:[a;r6,!R1&r5,!R1&r4,!R1&r3]:1",
+      "atoms": [0, 1, 2, 3, 4, 5],
+      "place": "ring"
+    },
+    {
+      "name": "Arom4",
+      "kind": "R",
+      "smarts": "[a;r4,!R1&r3]1:[a;r4,!R1&r3]:[a;r4,!R1&r3]:[a;r4,!R1&r3]:1",
+      "atoms": [0, 1, 2, 3],
+      "place": "ring"
+    },
+    {
+      "name": "Arom7",
+      "kind": "R",
+      "smarts": "[a;r7,!R1&r6,!R1&r5,!R1&r4,!R1&r3]1:[a;r7,!R1&r6,!R1&r5,!R1&r4,!R1&r3]:[a;r7,!R1&r6,!R1&r5,!R1&r4,!R1&r3]:[a;r7,!R1&r6,!R1&r5,!R1&r4,!R1&r3]:[a;r7,!R1&r6,!R1&r5,!R1&r4,!R1&r3]:[a;r7,!R1&r6,!R1&r5,!R1&r4,!R1&r3]:[a;r7,!R1&r6,!R1&r5,!R1&r4,!R1&r3]:1",
+      "atoms": [0, 1, 2, 3, 4, 5, 6],
+      "place": "ring"
+    },
+    {
+      "name": "Arom8",
+      "kind": "R",
+      "smarts": "[a;r8,!R1&r7,!R1&r6,!R1&r5,!R1&r4,!R1&r3]1:[a;r8,!R1&r7,!R1&r6,!R1&r5,!R1&r4,!R1&r3]:[a;r8,!R1&r7,!R1&r6,!R1&r5,!R1&r4,!R1&r3]:[a;r8,!R1&r7,!R1&r6,!R1&r5,!R1&r4,!R1&r3]:[a;r8,!R1&r7,!R1&r6,!R1&r5,!R1&r4,!R1&r3]:[a;r8,!R1&r7,!R1&r6,!R1&r5,!R1&r4,!R1&r3]:[a;r8,!R1&r7,!R1&r6,!R1&r5,!R1&r4,!R1&r3]:[a;r8,!R1&r7,!R1&r6,!R1&r5,!R1&r4,!R1&r3]:1",
+      "atoms": [0, 1, 2, 3, 4, 5, 6, 7],
+      "place": "ring"
+    },
+    {
+      "name": "ThreeWayAttach",
+      "kind": "H",
+      "smarts": "[D3,D4;#6;+0;!$([#6]~[#7,#8,#9])]",
+      "atoms": [0],
+      "place": "each"
+    },
+    {
+      "name": "ChainTwoWayAttach",
+      "kind": "H",
+      "smarts": "[R0;D2;#6;+0;!$([#6]~[#7,#8,#9])]",
+      "atoms": [0],
+      "place": "each"
+    },
+    {
+      "name": "RH6_6",
+      "kind": "H",
+      "smarts": "[r6,!R1&r5,!R1&r4,!R1&r3;R;$([c,s,S&H0&v2,Br,I,$([#6;+0;!$([#6]~[#7,#8,#9])])])]1[r6,!R1&r5,!R1&r4,!R1&r3;R;$([c,s,S&H0&v2,Br,I,$([#6;+0;!$([#6]~[#7,#8,#9])])])][r6,!R1&r5,!R1&r4,!R1&r3;R;$([c,s,S&H0&v2,Br,I,$([#6;+0;!$([#6]~[#7,#8,#9])])])][r6,!R1&r5,!R1&r4,!R1&r3;R;$([c,s,S&H0&v2,Br,I,$([#6;+0;!$([#6]~[#7,#8,#9])])])][r6,!R1&r5,!R1&r4,!R1&r3;R;$([c,s,S&H0&v2,Br,I,$([#6;+0;!$([#6]~[#7,#8,#9])])])][r6,!R1&r5,!R1&r4,!R1&r3;R;$([c,s,S&H0&v2,Br,I,$([#6;+0;!$([#6]~[#7,#8,#9])])])]1",
+      "atoms": [0, 1, 2, 3, 4, 5],
+      "place": "center"
+    },
+    {
+      "name": "RH5_5",
+      "kind": "H",
+      "smarts": "[r5,!R1&r4,!R1&r3;R;$([c,s,S&H0&v2,Br,I,$([#6;+0;!$([#6]~[#7,#8,#9])])])]1[r5,!R1&r4,!R1&r3;R;$([c,s,S&H0&v2,Br,I,$([#6;+0;!$([#6]~[#7,#8,#9])])])][r5,!R1&r4,!R1&r3;R;$([c,s,S&H0&v2,Br,I,$([#6;+0;!$([#6]~[#7,#8,#9])])])][r5,!R1&r4,!R1&r3;R;$([c,s,S&H0&v2,Br,I,$([#6;+0;!$([#6]~[#7,#8,#9])])])][r5,!R1&r4,!R1&r3;R;$([c,s,S&H0&v2,Br,I,$([#6;+0;!$([#6]~[#7,#8,#9])])])]1",
+      "atoms": [0, 1, 2, 3, 4],
+      "place": "center"
+    },
+    {
+      "name": "tButyl",
+      "kind": "H",
+      "smarts": "[C;!R](-[CH3])(-[CH3])-[CH3]",
+      "atoms": [0],
+      "place": "center"
+    },
+    {
+      "name": "iPropyl",
+      "kind": "H",
+      "smarts": "[CH;!R](-[CH3])-[CH3]",
+      "atoms": [0, 1, 2],
+      "place": "center"
+    },
+    {
+      "name": "Nitro",
+      "kind": "H",
+      "smarts": "[N;D3;+](=O)[O-]",
+      "atoms": [0, 1, 2],
+      "place": "center"
+    },
+    {
+      "name": "Thiolate",
+      "kind": "ML",
+      "smarts": "[S;D1]-[#6]",
+      "atoms": [0],
+      "place": "each"
+    },
+    {
+      "name": "Hydroxamate",
+      "kind": "ML",
+      "smarts": "[#6]-C(=O)-N-[O;D1]",
+      "atoms": [2, 4],
+      "place": "center"
+    },
+    {
+      "name": "CarboxylateChelate",
+      "kind": "ML",
+      "smarts": "[#6]-C(=O)-[O;D1]",
+      "atoms": [2, 3],
+      "place": "center"
+    },
+    {
+      "name": "KetoThiol",
+      "kind": "ML",
+      "smarts": "[#6]-C(=O)-C-[S;D1]",
+      "atoms": [2, 4],
+      "place": "center"
+    },
+    {
+      "name": "PhosphonateChelate",
+      "kind": "ML",
+      "smarts": "[#6]-P(=O)(-O)-[C,O,N]",
+      "atoms": [2, 3],
+      "place": "center"
+    },
+    {
+      "name": "HalogenBondDonor",
+      "kind": "XB",
+      "smarts": "[Cl,Br,I;X1][#6]",
+      "atoms": [0],
+      "place": "each"
+    }
+  ]
+}
