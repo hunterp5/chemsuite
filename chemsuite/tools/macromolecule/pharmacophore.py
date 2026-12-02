@@ -69,15 +69,22 @@ def open_pharmacophores(ctx: ToolContext):
 def light(ctx: ToolContext, chosen: Sequence[tuple[str, int]]) -> bool:
     """Light the features *chosen* names in the pocket (the panel's selection); False when the
     viewer is not open."""
-    from chemsuite.macromolecule.ui.panel import MacromoleculePanel
-
-    from .tool import TOOL_ID
-
-    viewer = ctx.find_panel(TOOL_ID)
-    if not isinstance(viewer, MacromoleculePanel):
+    viewer = viewer_panel(ctx)
+    if viewer is None:
         return False
     viewer.light_pharmacophores(chosen)
     return True
+
+
+def viewer_panel(ctx: ToolContext):
+    """The open viewer, or None. Found without ``find_panel``, which brings its window
+    forward: choosing a row must not throw the viewer over whatever is in front."""
+    from chemsuite.macromolecule.ui.panel import MacromoleculePanel
+
+    for panel in ctx.parent.panels:
+        if isinstance(panel, MacromoleculePanel):
+            return panel
+    return None
 
 
 def restore_pharmacophores(ctx: ToolContext, state: dict):

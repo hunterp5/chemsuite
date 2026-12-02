@@ -231,3 +231,12 @@ def test_a_pharmacophore_whose_protein_was_removed_is_not_listed(opened, qtbot) 
     assert len(store) == 1 and panel.rows.topLevelItemCount() == 0
     opened.workspace.table.undo()
     assert panel.rows.topLevelItemCount() == 1
+
+
+def test_choosing_a_row_does_not_throw_the_viewer_window_forward(opened) -> None:
+    """The viewer is found without ``find_panel``, which raises the window it is in."""
+    ctx = ToolContext(opened)
+    viewer = tool.open_viewer(ctx)
+    assert pharmacophore.viewer_panel(ctx) is viewer
+    assert pharmacophore.light(ctx, [("h1", 0)])
+    assert viewer._pharmacophores_lit == (("h1", 0),)

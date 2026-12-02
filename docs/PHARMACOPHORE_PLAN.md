@@ -6,7 +6,7 @@ pharmacophore screen"), which `docs/SIMILARITY_PLAN.md` deferred. Phases are nam
 
 **Status (2026-12-02):** H0, H1 ([pharmacophore/h1-review.md](pharmacophore/h1-review.md)) and
 **H2 done**: the Qt-free engine is in with 49 tests, and a pharmacophore is now kept with the
-document, drawn in the pocket and listed in **Tools ▸ Pharmacophores** (30 more tests).
+document, drawn in the pocket and listed in **Tools ▸ Pharmacophores** (31 more tests).
 **Gate 1 (self-match) passes at RMSD 0.000 Å** on five sample complexes and nine test ones, and
 gate 4's own half is measured (34–184 conformers a second on one core). **Gates 2 and 3 are
 still open**: they need CDPKit's matcher fed our hypothesis, and the ten DUD-E targets, neither

@@ -20,7 +20,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   files, moved with its protein by Superpose in the same undo step), the layer
   (`macromolecule/look/pharmacophore.py`, on new `spheres`/`cones` in `look/mesh.py`) and
   **Tools ▸ Pharmacophores** (`macromolecule/ui/pharmacophores.py`, the bridge in
-  `tools/macromolecule/pharmacophore.py`), 30 tests. Where it differs from the plan's H2
+  `tools/macromolecule/pharmacophore.py`), 31 tests. Where it differs from the plan's H2
   bullets is listed at the top of `docs/PHARMACOPHORE_PLAN.md` — worth reading before H3, in
   particular: the store's event is the collection's own `changed`, so `workspace/session.py`
   (997 of 1,000 lines) was not touched; `look` takes a `Shown`, not the store's `Kept`, to keep
@@ -142,10 +142,37 @@ other machine can pick it up. Update it at the end of a session that leaves work
   `params.executable` is the app's python as *REINVENT* sees it (`/mnt/c/…/python.exe`) — the
   asymmetry phase 0 §6a measured.
 
-  **Not done, for phase 3:** `runner.learn()` with progress, the score curve, the campaign as a
-  document part and `keep_partial=True` (a cancelled learning run does keep its molecules and its
-  checkpoint, unlike sampling). The check script drives the worker by hand instead, which works
-  because its `sample` op is run-type agnostic.
+  Phase 3 built all of that; the check script now drives `runner.learn()` instead of the worker.
+
+- **REINVENT4 phase 3 done** (2026-12-02, Windows; ROADMAP §7.0i,
+  [docs/generate/phase3.md](docs/generate/phase3.md)). **Design ▸ Optimize…** and the **Campaign**
+  pane ship. New: `generate/learn.py` (REINVENT's per-step log line, and the summary CSV read back
+  best-first with duplicates collapsed), `runner.learn()`, `stage.py`'s `smiles_file` /
+  `sample_strategy` / `[diversity_filter]` / `limit`, `objective.choices_for`, and in
+  `tools/generate`: `campaign.py` (the document part), `optimize_dialog.py`, `objective_grid.py`,
+  `campaign_panel.py`, `curve.py`. User guide §11 has two new sections.
+
+  **Four things to know before changing it.**
+  1. **The curve is the log, not the CSV.** REINVENT logs
+     `Score: 0.59 Agent NLL: 36.17 Valid:  98% Step: 1` once a step and the worker has forwarded
+     it since phase 1 (`_notable` matches `Step:`), so nothing polls a file another process is
+     writing. A sampling run logs `Step:` lines without a score, which is why `step_of` needs
+     both.
+  2. **A step reaches the pane through the part, not the panel.** The job's `emit_partial` →
+     `job.partial` hop puts it on the GUI thread, the dialog writes it into the `Campaigns`
+     document part, and the pane follows the part's `changed` signal — so a pane opened mid-run
+     picks the run up, and closing it does not stop anything. **Stop** works only for a run this
+     window started (a job belongs to a window); the Jobs tab stops any.
+  3. **`keep_partial=True` here, unlike sampling.** A stopped campaign's CSV is complete to its
+     last finished step and its checkpoint is written (phase 0 §5).
+  4. **The fake's checkpoint is written each step**, not on the signal as REINVENT's is, because
+     Windows cannot deliver a signal to a handler and the cancel path is the one most worth
+     testing on both machines (`FAKE_REINVENT_LEARN` is its knob: `""`, `fail`, `wait`).
+
+  **Still not done:** the GUI half of the manual pass — opening Design ▸ Optimize… by hand,
+  watching a campaign's curve in the pane, stopping one mid-run, and reopening the document to
+  find the campaign still there. Continuing a campaign from its checkpoint is a later item by
+  agreement.
 
 - **Permeability** (2026-11-25, Windows, committed to `dev` as `647054e`; ROADMAP §7.0d, plan
   approved in-session). **Done and shipping:** two models at Chemistry ▸ Calculate ▸
