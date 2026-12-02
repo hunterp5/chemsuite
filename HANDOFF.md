@@ -1,4 +1,4 @@
-# Handoff: state of play (updated 2026-12-01, on Windows)
+# Handoff: state of play (updated 2026-12-02, on Windows)
 
 The rules live in `CLAUDE.md`; this file is only what is in flight, so the next session on the
 other machine can pick it up. Update it at the end of a session that leaves work open.
@@ -621,7 +621,10 @@ other machine can pick it up. Update it at the end of a session that leaves work
     `4aa5af0`) on macOS, run 46617607079 on `8a8f35b`: the cancelled network's panel was still
     alive after the 30 s `waitUntil`. It passed on macOS the run before, and locally the panel
     closes 0.45 s after the cancel, so it is not a slow test: something in how a cancelled
-    calculated plot closes can miss on macOS. Not investigated further.
+    calculated plot closes can miss. Not investigated further. **It is not macOS-only**
+    (2026-12-02): it failed on macOS again in run 46777189779 (`aa5b303`) and then on **Linux**
+    in run 46852514951 (`99e6587`), the same run in which macOS passed. So it is the test or the
+    teardown, not a platform.
   - **Known intermittent local crash (2026-12-01):** a parallel worker can die in Qt window
     teardown instead of failing a test — `Fatal Python error: Aborted` with
     `Windows fatal exception: access violation` inside `tests/gui.py`'s
