@@ -56,7 +56,7 @@ class PharmacophoreDialog(ToolDialog):
 
         self.more = self.section("More Options", collapsed=True)
         more = self.more
-        self.exclusions = QCheckBox("Take them from the pocket")
+        self.exclusions = QCheckBox()  # the caption says it; a second label would be helper text
         self.exclusions.setChecked(True)
         more.row("Exclusion Volumes", self.exclusions,
                  help="Spheres the protein's atoms fill, which a pose may not enter")  # fmt: skip
@@ -75,8 +75,8 @@ class PharmacophoreDialog(ToolDialog):
         self.reach.setValue(receptor.EXCLUSION_NEAR)
         more.row("Within", self.reach,
                  help="How far from the ligand the protein's atoms become walls")  # fmt: skip
-        self.waters = QCheckBox("Offer water bridges")
-        more.row("Waters", self.waters,
+        self.waters = QCheckBox()
+        more.row("Water Bridges", self.waters,
                  help="A hydrogen bond through a pocket water, as a feature on the ligand's "
                       "side of it: a water may or may not be kept on binding")  # fmt: skip
 
@@ -132,6 +132,9 @@ class PharmacophoreDialog(ToolDialog):
         held = pharmacophore.pocket(self.ctx)
         pocket = self.source.value() == POCKET
         more = self.more
+        # every option in it is the pocket's: an empty folded section is a header with nothing
+        # under it
+        more.setVisible(pocket)
         more.set_row_visible(self.exclusions, pocket)
         more.set_row_visible(self.radius, pocket and self.exclusions.isChecked())
         more.set_row_visible(self.reach, pocket and self.exclusions.isChecked())

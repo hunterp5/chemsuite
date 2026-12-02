@@ -197,3 +197,18 @@ def test_the_row_showing_its_own_3d_ligand_is_the_ligand_in_hand(pocket, qtbot) 
     drawn = np.array([one.center for one in kept.hypothesis.features])
     posed = np.array(mol.GetConformer().GetPositions())
     assert np.abs(drawn - posed.mean(axis=0)).max() < 15.0  # in the frame it is drawn in
+
+
+def test_the_options_are_the_pockets_so_a_ligand_build_hides_them(pocket) -> None:
+    dialog = _dialog(pocket, POCKET)
+    assert dialog.more.isVisibleTo(dialog)
+    assert dialog.more.is_row_visible(dialog.radius)
+    dialog.exclusions.setChecked(False)  # no walls, nothing to set about them
+    assert not dialog.more.is_row_visible(dialog.radius)
+    dialog.exclusions.setChecked(True)
+    dialog.source.set_value(LIGAND)
+    assert not dialog.more.isVisibleTo(dialog)  # an empty folded section is just a header
+    dialog.source.set_value(SELECTION)
+    assert not dialog.more.isVisibleTo(dialog)
+    dialog.source.set_value(POCKET)
+    assert dialog.more.isVisibleTo(dialog)

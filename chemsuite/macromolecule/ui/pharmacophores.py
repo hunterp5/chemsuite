@@ -170,9 +170,12 @@ class PharmacophorePanel(ToolPanel):
         self.rows.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         header = self.rows.header()
         header.setStretchLastSection(False)
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for column in range(1, len(HEADERS)):
+        for column in range(len(HEADERS)):
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+        # the two text columns stretch and elide, so seven columns still fit a docked panel
+        header.setSectionResizeMode(NAME, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(ORIGIN, QHeaderView.ResizeMode.Stretch)
+        header.setMinimumSectionSize(24)
         self.rows.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked
                                   | QAbstractItemView.EditTrigger.SelectedClicked)  # fmt: skip
         delegate = _FeatureDelegate(self)
