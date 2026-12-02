@@ -212,3 +212,56 @@ def test_the_options_are_the_pockets_so_a_ligand_build_hides_them(pocket) -> Non
     assert not dialog.more.isVisibleTo(dialog)
     dialog.source.set_value(POCKET)
     assert dialog.more.isVisibleTo(dialog)
+
+
+def test_picking_a_ligands_atoms_is_enough_without_focusing_it(pocket, qtbot) -> None:
+    """Choosing what the features sit on is itself a way of saying which ligand is meant."""
+    session = tool.macromolecule_workspace(pocket).session()
+    s = session.display("3HTB").structure
+    session.clear_focus()
+    assert isinstance(pharmacophore.pocket(pocket), str)
+    ligand = s.res_name[s.residue_of] == "JZ4"
+    session.select({"3HTB": ligand & (s.element == 8)})
+    held = pharmacophore.pocket(pocket)
+    assert not isinstance(held, str)
+    assert "JZ4" in held.label and held.selected.sum() == 1
+    dialog = _dialog(pocket, SELECTION)
+    assert dialog.problem() == ""
+    _ran(dialog, qtbot)
+    (kept,) = tuple(tool.macromolecule_workspace(pocket).pharmacophores)
+    assert kept.hypothesis.made == m.FROM_SELECTION and kept.hypothesis.features
+
+
+def test_a_pharmacophore_with_an_edited_feature_survives_being_saved(pocket, qtbot) -> None:
+    from dataclasses import replace
+
+    from chemsuite.macromolecule.workspace.pharmacophores import Kept
+
+    _ran(_dialog(pocket, POCKET), qtbot)
+    store = tool.macromolecule_workspace(pocket).pharmacophores
+    (kept,) = tuple(store)
+    (directed,) = [
+        index for index, one in enumerate(kept.hypothesis.features) if one.direction is not None
+    ][:1]
+    edited = replace(
+        kept.hypothesis.features[directed],
+        angle=kept.hypothesis.features[directed].angle + m.ANY_DIRECTION,
+        label="hinge",
+        optional=True,
+        tolerance=1.7,
+    )
+    assert store.set_feature(kept.id, directed, edited)
+    store.set_feature_visible(kept.id, directed, False)
+    again = Kept.from_json(store.get(kept.id).to_json())
+    assert again.protein == kept.protein and again.name == store.get(kept.id).name
+    assert len(again.hypothesis.features) == len(kept.hypothesis.features)
+    assert np.allclose(  # a saved center is rounded to four places, which is 0.1 pm
+        [one.center for one in again.hypothesis.features],
+        [one.center for one in store.get(kept.id).hypothesis.features],
+        atol=1e-4,
+    )
+    back = again.hypothesis.features[directed]
+    assert not back.directed and back.angle == edited.angle
+    assert np.allclose(back.direction, edited.direction, atol=1e-4)  # the vector is kept
+    assert back.label == "hinge" and back.optional and back.tolerance == pytest.approx(1.7)
+    assert again.hidden == frozenset({directed})

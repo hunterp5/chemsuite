@@ -97,12 +97,16 @@ def pocket(ctx: ToolContext) -> Pocket | str:
         return "Open a protein in the viewer first"
     session = workspace.session()
     found = session.focused_ligand()
+    if found is None:  # nothing focused: the ligand whose atoms are picked will do
+        found = _picked_ligand(session)
+    if isinstance(found, str):
+        return found
     if found is None:
-        return "Focus a ligand in the viewer, or choose a row with a 3D ligand"
+        return "Focus a ligand in the viewer, or select one's atoms"
     shown, mine = found
     atoms = np.flatnonzero(mine)
     if not len(atoms):
-        return "Focus a ligand in the viewer, or choose a row with a 3D ligand"
+        return "Focus a ligand in the viewer, or select one's atoms"
     smiles = ""
     if session.pose is not None and session.pose_row is not None:
         table = ctx.table
@@ -123,6 +127,28 @@ def pocket(ctx: ToolContext) -> Pocket | str:
         smiles=smiles,
         selected=shown.selected & mine & shown.active,
     )
+
+
+def _picked_ligand(session):
+    """The one ligand whose atoms are picked in a visible protein, its own atoms; None where
+    none is, or why there is more than one."""
+    found = []
+    for shown in session.displays:
+        if not shown.visible:
+            continue
+        s = shown.structure
+        chosen = shown.selected & shown.active
+        if not chosen.any():
+            continue
+        picked = set(np.unique(s.residue_of[chosen]).tolist())
+        for residue in sorted(picked & set(ligands.ligand_residues(s).tolist())):
+            found.append((shown, int(residue)))
+    if not found:
+        return None
+    if len(found) > 1:
+        return "Select atoms of one ligand"
+    shown, residue = found[0]
+    return shown, (shown.structure.residue_of == residue) & shown.active
 
 
 def from_pocket(

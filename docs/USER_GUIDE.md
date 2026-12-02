@@ -2600,8 +2600,8 @@ volumes). chemsuite keeps a pharmacophore in the frame of the protein it was wor
 it belongs to that pocket and is saved with the document.
 
 **Tools ▸ Pharmacophore…** builds one from the ligand the pocket is showing — the focused
-ligand, or the 3D ligand of the table's current row, whichever is in front of you. **From**
-says what is read:
+ligand, or the 3D ligand of the table's current row while its pose is shown. Picking a
+ligand's atoms is enough on its own when nothing is focused. **From** says what is read:
 
 - **Pocket**: the interactions the ligand actually makes with the protein — its hydrogen bonds
   (with their directions), halogen bonds, hydrophobic contacts, charges, stacked rings and
@@ -2609,7 +2609,7 @@ says what is read:
   its own meets them exactly. This is the only source that carries **exclusion volumes**: the
   protein's own heavy atoms near the ligand, waters left out. Under **More Options** their
   **Radius** sets how wide each one is and **Within** how far from the ligand they are taken; a
-  sphere that would swallow a ligand atom is dropped either way. **Waters** offers hydrogen
+  sphere that would swallow a ligand atom is dropped either way. **Water Bridges** offers hydrogen
   bonds made through a pocket water, which a binding ligand may or may not keep.
 - **Ligand**: everything the ligand could do, wherever it is — the starting point to prune. No
   exclusion volumes, since only a receptor knows them.
@@ -2632,8 +2632,8 @@ asked for, and what it was made from.
 - **Selecting** rows lights those features up in 3D.
 - **Double-click** a name, a type, a tolerance or a weight to change it; tick or clear
   **Optional** and **Direction**. Clearing Direction leaves the feature's sphere and drops its
-  cone: a match no longer has to follow it, and ticking the box again brings the same direction
-  back. Changing a type to one that carries no direction (a hydrophobe, a charge) drops it for
+  cone: a match no longer has to follow it, and ticking the box again asks for exactly the
+  direction and the width that were asked before. Changing a type to one that carries no direction (a hydrophobe, a charge) drops it for
   good. The drawing in the pocket follows every change.
 - **Add Feature** puts one feature of the type you choose at the center of whatever is selected
   in the viewer, in the pharmacophore chosen in the list — a hydrophobe on a side chain the
@@ -2905,6 +2905,58 @@ and its objective. **Stop** ends a run this window started (the Log window's Job
 run). **Open Molecules** reads every molecule the run sampled back from its folder, best first,
 ignoring the Keep best limit. **Remove** takes a finished campaign out of the document; the run's
 folder in the cache is left alone.
+
+### Fine-tune a generator
+
+Design ▸ Fine-tune teaches a generator the molecules you give it. The stock priors know PubChem;
+a fine-tuned model knows your series, and Generate and Optimize can use it in the prior's place.
+It needs the same set-up as Generate — REINVENT's interpreter and the priors under
+Settings ▸ External — and a GPU is worth having here more than anywhere else in chemsuite.
+
+- **Structures** and **Rows** are the molecules to train on; blank cells are skipped. Twenty is
+  the fewest the dialog accepts: a generator taught five molecules only learns to copy them.
+- **Generator** is De novo or Analogs. Those are the two REINVENT documents for transfer learning;
+  R-groups and Linker are not offered, because both leave only part of the molecule free and
+  upstream advises against fine-tuning them. **Analogs is far slower**: it trains on *pairs* of
+  the molecules you gave it, which on one machine took 96 seconds an epoch against De novo's 3.9.
+- **Epochs** is how many times the training sees every molecule. Ten to fifty is usual; too many
+  and the generator makes little but copies of the training set. **Batch** is how many molecules
+  it trains on at a time.
+- **More Options** holds **Hold back** — the share of the molecules kept out of the training to
+  measure the loss on, 10% by default. That is what lets chemsuite keep the epoch that trained
+  best rather than the last one, which is usually the most overfitted; 0 trains on all of them and
+  keeps the last epoch. **Measure every** is how often the training is measured and a model
+  written: each one is the size of the prior, so Automatic spreads about ten over the run.
+  **Pair similarity** (Analogs only) is how alike two molecules have to be to be trained on as a
+  pair. **Run on**, **Randomize** and **Standardize input SMILES** are the rest.
+- **Name** is what the model is called in this document and in the two other dialogs.
+- **Stopping** a fine-tune keeps the model it had reached, so stopping at epoch 12 of 50 gives you
+  that model.
+
+The model file is written into chemsuite's cache, and the document remembers where it is — it is
+22 to 95 MB, far too big to live inside the document itself. Clearing the cache, or opening the
+document on another computer, leaves the model listed but missing; **Save a Copy…** in the Models
+pane is how one survives.
+
+### The Models pane
+
+Design ▸ Models lists the models this document has fine-tuned: what each one was trained on, how
+many epochs it ran, which epoch was kept and its loss, and how big it is. **Generate from This…**
+opens Generate with the model already chosen, **Save a Copy…** writes the file somewhere of your
+own, and **Remove** takes it out of the document — the file itself is left where it is, since a
+run may be using it.
+
+### Using a fine-tuned model
+
+Generate and Optimize both have a **Model** row under the generator: *Prior (stock)*, any model
+this document fine-tuned from that same generator, or **Browse…** for a model file from elsewhere.
+Only models of the chosen generator are offered, because REINVENT reads a model's vocabulary from
+the file — a model fine-tuned as Analogs cannot be sampled as De novo. A model whose file has gone
+is refused before the run starts rather than halfway through it.
+
+In Generate the model simply replaces the prior. In Optimize it becomes what the campaign
+*trains*, while the stock prior stays the anchor the run is pulled back towards: that is what
+keeps a campaign from drifting away from chemistry altogether.
 
 ---
 

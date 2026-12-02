@@ -106,9 +106,11 @@ ANGLE = {ACCEPTOR: 50.0, DONOR: 50.0, RING: 30.0, HALOGEN: 30.0}
 #: carbonyl's lone pairs stand out either side of it, so anything up to square to that bond is
 #: fair (``interactions.HBOND_NEIGHBOUR_ANGLE``)
 WIDE_ANGLE = 90.0
-#: the angle of a direction that is switched off: a cone this wide holds every direction, so the
-#: matcher asks nothing of it. The vector stays, so switching the direction back on in the panel
-#: gets the same one back (the alternative, dropping it, cannot be undone)
+#: a direction is switched off by **adding** this to its angle: a cone 180° or wider holds every
+#: direction, so the matcher asks nothing of it, while the vector and the cone it had both stay,
+#: and taking this away again asks for exactly what was asked before (dropping the direction
+#: instead cannot be undone, and resetting the angle would lose a wide cone: a hydroxyl's
+#: hydrogen sweeps :data:`WIDE_ANGLE`, not :data:`ANGLE`)
 ANY_DIRECTION = 180.0
 
 

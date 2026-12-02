@@ -323,7 +323,9 @@ class PharmacophorePanel(ToolPanel):
             return
         feature, id, at = found
         directed = kind in DIRECTED and feature.direction is not None
-        angle = feature.angle if feature.angle >= ANY_DIRECTION else ANGLE.get(kind, 45.0)
+        # the new type's own cone, still switched off where it was
+        asked = feature.direction is None or feature.directed
+        angle = ANGLE.get(kind, 45.0) + (0.0 if asked else ANY_DIRECTION)
         self._changed(id, at, replace(
             feature,
             kind=kind,
@@ -403,8 +405,7 @@ class PharmacophorePanel(ToolPanel):
         if column == OPTIONAL:
             self._changed(id, index, replace(feature, optional=on))
         elif feature.direction is not None:
-            angle = ANGLE.get(feature.kind, 45.0) if on else ANY_DIRECTION
-            self._changed(id, index, replace(feature, angle=angle))
+            self._changed(id, index, _switched(feature, on))
 
     def _shown(self, id: str, index: int, on: bool) -> None:
         if index == WHOLE and self._show is not None:
@@ -504,6 +505,16 @@ def _row(
     return item
 
 
+def _switched(feature: Feature, on: bool) -> Feature:
+    """*feature* with its direction asked for, or not. The cone it was given is kept across the
+    switch — a hydroxyl's hydrogen sweeps a wide one and a hinge acceptor a narrow one — so
+    switching it off and on again asks for exactly what was asked before."""
+    cone = feature.angle - ANY_DIRECTION if feature.angle > ANY_DIRECTION else feature.angle
+    if not 0.0 < cone < ANY_DIRECTION:
+        cone = ANGLE.get(feature.kind, 45.0)
+    return replace(feature, angle=cone if on else cone + ANY_DIRECTION)
+
+
 def _tick(item: QTreeWidgetItem, column: int, on: bool) -> None:
     item.setCheckState(column, Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
 
@@ -511,7 +522,9 @@ def _tick(item: QTreeWidgetItem, column: int, on: bool) -> None:
 def _texts(feature: Feature, index: int) -> list[str]:
     """One feature's cells; Optional and Direction are check boxes, so they carry no text."""
     texts = ["", "", "", "", "", "", feature.origin]
-    texts[NAME] = feature.label or f"{NAMES.get(feature.kind, feature.kind)} {index + 1}"
+    kind = NAMES.get(feature.kind, feature.kind)
+    # perception labels a feature with its own type, which the Type column already says
+    texts[NAME] = feature.label if feature.label not in ("", kind) else f"Feature {index + 1}"
     texts[TYPE] = NAMES.get(feature.kind, feature.kind)
     texts[TOLERANCE] = f"{feature.tolerance:.1f}"
     texts[WEIGHT] = f"{feature.weight:.2f}"

@@ -42,11 +42,19 @@ other machine can pick it up. Update it at the end of a session that leaves work
   edited through a `QStyledItemDelegate` on the first four columns, with Optional and Direction
   as their own check boxes, plus Add Feature (a menu of the eight types, put where the
   selection is) and Remove taking features as well as whole hypotheses. A direction is switched
-  off, not dropped (`ANY_DIRECTION = 180`, a cone that holds everything: the matcher asks
-  nothing of it, the view draws no cone, and the vector stays so it can come back). 23 tests
-  (`tests/tools/macromolecule/test_pharmacophore_build.py` and the editing half of
-  `test_pharmacophore_ui.py`), and the differences from the plan are listed under "H3 as built"
-  in `docs/PHARMACOPHORE_PLAN.md`. **H4 (`.ph4` and `.pml`) is next.**
+  off, not dropped: `ANY_DIRECTION = 180` is **added** to the angle, a cone that holds
+  everything, so the matcher asks nothing of it and the view draws no cone while the vector and
+  the cone it had both stay (adding, not setting: `perceive` gives a hydroxyl's hydrogen 90°,
+  so setting 180 and back would narrow it to 50°). **H4's `.ph4`/`.pml` writers must read
+  `Feature.directed`, not `direction is not None`,** or a switched-off direction exports as a
+  cone. A ligand is also in hand when only its atoms are picked, with nothing focused.
+  28 tests (13 in `tests/tools/macromolecule/test_pharmacophore_build.py`, 8 more in
+  `test_pharmacophore_ui.py`, 3 in the store's, 3 in the engine's and 1 in the look's), and the
+  differences from the plan are listed under "H3 as built" in `docs/PHARMACOPHORE_PLAN.md`:
+  **From** is Pocket · Ligand · Selection on one ligand, not the three sources the plan named.
+  Feature edits and removals change the store, which is saved with the document, but they are
+  **not undoable** — as alignments and docking runs are not. **H4 (`.ph4` and `.pml`) is
+  next.**
 
   **Gate 1 (self-match) passes:** RMSD **0.000 Å** and the identity transform on five sample
   complexes and nine committed test ones; a pose moved anywhere comes back to 1e-4 Å; 0.2 Å of

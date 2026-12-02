@@ -21,6 +21,7 @@ panel and the viewer's own layer.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -36,6 +37,7 @@ from chemsuite.pharmacophore.model import (
     DONOR,
     HYDROPHOBE,
     POSITIVE,
+    WIDE_ANGLE,
     Exclusion,
     Feature,
     Hypothesis,
@@ -329,14 +331,14 @@ def test_a_features_type_can_be_changed_and_takes_its_direction_with_it(opened) 
 
 
 def test_a_features_label_is_edited_from_what_is_kept_not_from_the_row(opened) -> None:
-    """The row falls back to "Acceptor 1" where a feature has no label of its own, and a
+    """The row falls back to "Feature 1" where a feature has no label of its own, and a
     no-op edit must not write that fallback in."""
     panel = _panel(opened)
     store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
     (kept,) = tuple(store)
     delegate = _delegate(panel)
     item = panel.rows.topLevelItem(0).child(0)
-    assert item.text(0) == "Acceptor 1" and not HYPOTHESIS.features[0].label
+    assert item.text(0) == "Feature 1" and not HYPOTHESIS.features[0].label
     at = _index(panel, item, 0)
     line = delegate.createEditor(panel.rows.viewport(), None, at)
     delegate.setEditorData(line, at)
@@ -376,13 +378,17 @@ def test_optional_and_direction_are_ticked_in_their_own_columns(opened) -> None:
     assert store.get(kept.id).hypothesis.features[0].optional
     assert store.get(kept.id).hypothesis.needed == 2  # one fewer must be met
 
+    wide = replace(HYPOTHESIS.features[0], angle=WIDE_ANGLE)  # a hydroxyl's hydrogen sweeps one
+    store.set_feature(kept.id, 0, wide)
+    item = panel.rows.topLevelItem(0).child(0)
     assert item.checkState(5) == Qt.CheckState.Checked
     item.setCheckState(5, Qt.CheckState.Unchecked)
     off = store.get(kept.id).hypothesis.features[0]
-    assert not off.directed and off.angle == ANY_DIRECTION
+    assert not off.directed and off.angle == WIDE_ANGLE + ANY_DIRECTION
     assert off.direction == HYPOTHESIS.features[0].direction  # kept, so it can come back
     item.setCheckState(5, Qt.CheckState.Checked)
-    assert store.get(kept.id).hypothesis.features[0].directed
+    back = store.get(kept.id).hypothesis.features[0]
+    assert back.directed and back == wide  # the cone it had, not the type's default
     # the hydrophobe has no direction, so it has no box
     plain = panel.rows.topLevelItem(0).child(2)
     assert plain.data(5, Qt.ItemDataRole.CheckStateRole) is None

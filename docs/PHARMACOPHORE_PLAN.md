@@ -8,7 +8,7 @@ pharmacophore screen"), which `docs/SIMILARITY_PLAN.md` deferred. Phases are nam
 H2 and **H3 done**: the Qt-free engine is in with 52 tests, a pharmacophore is kept with the
 document, drawn in the pocket and listed in **Tools ▸ Pharmacophores**, **Tools ▸
 Pharmacophore…** builds one from the ligand in the pocket, and every feature is edited in the
-panel (31 tests for H2, 23 more for H3).
+panel (31 tests for H2, 28 more for H3).
 **Gate 1 (self-match) passes at RMSD 0.000 Å** on five sample complexes and nine test ones, and
 gate 4's own half is measured (34–184 conformers a second on one core). **Gates 2 and 3 are
 still open**: they need CDPKit's matcher fed our hypothesis, and the ten DUD-E targets, neither
@@ -258,6 +258,9 @@ with the engine calls in `pharmacophore.py` beside it, opened from `tool.py`'s `
   current row, which `session.focused_ligand()` gives either way — and differ in what is made
   of it. The current row's 3D ligand is therefore the Ligand source while its pose is shown,
   which is also the only frame it can honestly be built in.
+- A ligand is in hand when it is focused, when the current row's pose is shown, **or when its
+  own atoms are picked** and nothing is focused; atoms picked across two ligands say "Select
+  atoms of one ligand".
 - The dialog **follows the session** (`focusChanged`, `selectionChanged`, `proteinsChanged` and
   `ctx.watch_current`), which no other viewer dialog does, because `show_dialog` is not modal.
   The hooks come off in `done()`, not on `destroyed`: the window keeps a closed dialog alive
@@ -266,11 +269,15 @@ with the engine calls in `pharmacophore.py` beside it, opened from `tool.py`'s `
   `receptor.from_complex`); both were module constants. Below `EXCLUSION_CLEAR` + a little
   there are no walls at all, so the reach is clamped there and at `interactions.NEAR` (7 Å),
   past which no partner was looked for.
-- A direction is **switched off, not dropped**: `ANY_DIRECTION = 180.0` is a cone that holds
-  every direction, so the matcher asks nothing of it and the view draws no cone, while the
-  vector stays for the box to be ticked again. `Feature.directed` is the one thing that reads
-  it. Changing a type to one that carries no direction does drop it, which is why the panel
-  says so in the user guide.
+- A direction is **switched off, not dropped**: `ANY_DIRECTION = 180.0` is **added** to the
+  angle, making a cone that holds every direction, so the matcher asks nothing of it and the
+  view draws no cone, while the vector *and the cone it had* stay. Adding rather than setting
+  matters: `perceive` gives a hydroxyl's hydrogen `WIDE_ANGLE` (90°), not `ANGLE` (50°), and a
+  3HTB pocket build does exactly that, so setting the angle to 180 and back would silently
+  narrow it. `Feature.directed` (`angle < ANY_DIRECTION`) is the one thing that reads it — and
+  **H4's `.ph4` and `.pml` writers must read `directed`, not `direction is not None`**, or a
+  switched-off direction exports as a cone. Changing a type to one that carries no direction
+  does drop it, which is why the user guide says so.
 - Editing is a **`QStyledItemDelegate` on the first four columns** (the repo's one precedent is
   `ui/inspector.py`), with Optional and Direction as check boxes in their own columns, so
   "(optional)" and "▸" left the Type text. An edit replaces one feature through the store's new
