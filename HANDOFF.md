@@ -5,6 +5,24 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **3D pharmacophores: plan approved and H0 done** (2026-12-01, Windows; ROADMAP §7a 2,
+  [docs/PHARMACOPHORE_PLAN.md](docs/PHARMACOPHORE_PLAN.md), phases H0–H6). **No engine code yet:
+  H1 starts from a clean tree.** H0 landed the plan, the licence decisions in CLAUDE.md, the
+  gates with their margins, `scripts/review/pharm_bench.py` (`fetch`, `hypothesis`, `score`) and
+  the first measurements in [docs/pharmacophore/h0-review.md](docs/pharmacophore/h0-review.md).
+
+  **Two things to know before H1.** CDPKit's `InteractionPharmacophoreGenerator` keeps the
+  ligand's **whole** feature set plus the environment's (nine acceptor features on 80U where only
+  four of its acceptors hydrogen-bond in 5GNK), while ours is interaction-only — so gate 2
+  compares **hit sets** with the same hypothesis fed to both matchers, never feature counts. And
+  `CDPL.Pharm` may be imported by the bench script alone: `tests/test_architecture.py`
+  (`test_the_app_never_uses_cdpkits_pharmacophores`) holds that, because CDPKit has no wheel on
+  Windows 3.11/3.13, macOS Intel or Linux arm.
+
+  **Not fetched on this PC:** the ten DUD-E targets (`pharm_bench.py fetch`, about 20 MB a
+  target into `samples/pharmacophore/`, never committed). The self-match complexes are the
+  `samples/*.cif` already there.
+
 - **REINVENT4 phase 0 done** (2026-12-01, Windows; ROADMAP §7.0i,
   [docs/generate/phase0.md](docs/generate/phase0.md)). Measurement only — **no app code written
   yet**, so phase 1 starts from a clean tree. Decision: **WSL + CUDA, no native Windows

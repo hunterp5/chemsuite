@@ -1,0 +1,274 @@
+# 3D pharmacophores: in the pocket, portable, and queryable
+
+Plan approved 2026-12-01. ROADMAP §7a 2 ("protein pharmacophores") and §6 Tier 2 ("3D
+pharmacophore screen"), which `docs/SIMILARITY_PLAN.md` deferred. Phases are named H0 to H6
+(H for hypothesis), which keeps them apart from Prepare's P phases and Alignment's A phases.
+
+**Status (2026-12-01):** H0 in progress. No engine code yet.
+
+## Context
+
+Nothing 3D exists today. The only pharmacophore code in the app is the Gobbi **2D** fingerprint
+(`analysis/fingerprints.py`, a Similarity Search method) and RDKit's unexposed "color" features
+inside `superpose/shape.py`. The chemist cannot write down what a pocket wants.
+
+What this project gives them: work a pharmacophore out **in the pocket** — features from a bound
+ligand's real interactions, receptor-side features and exclusion volumes from the pocket itself,
+every one editable by hand — keep it with the document, match ligands and docked poses against
+it, and take it to MOE or Schrödinger.
+
+**Decided with the user (2026-12-01):**
+- **Viewer first, screen next.** This project is generation, editing, portability and in-pocket
+  matching. The table- and library-wide screen (§6 Tier 2, a `pharm3d` method in Similarity
+  Search beside shape and field) is the next project and is not built here.
+- **chemsuite's own engine, CDPKit as the bar.** A Qt-free `chemsuite/pharmacophore/` on numpy,
+  scipy and numba, reusing `macromolecule/chem/interactions.Features` and RDKit for perception
+  only. CDPKit (LGPL-2.1) is already a per-platform dependency for CONFORGE, but it has **no
+  wheel on Windows 3.11 or 3.13, macOS Intel, or Linux arm**, so it is a benchmark comparator,
+  never the engine. This is how the MSA aligner, the pKa model and the QSAR engine were decided.
+- **Exports: MOE `.ph4` and LigandScout `.pml`**, read and write. Native storage is a versioned
+  JSON document part.
+- **No vendor file to check against** (the user has no licensed MOE, Phase or LigandScout export
+  to hand). The writers are clean-room, from the published parsers' behavior; the user guide says
+  in plain words that round trips are **not verified with MOE, Phase or LigandScout**.
+
+**Goal:** the user can
+- build a pharmacophore from a bound ligand's interactions, from a ligand alone, or from what
+  they have selected in the pocket, with exclusion volumes from the receptor;
+- see it drawn in the pocket, and edit every feature's type, tolerance, direction and weight;
+- keep it with the document, and have it reopen exactly as saved;
+- export it as `.ph4` or `.pml` and read either back;
+- score a ligand, the current row's conformers, or a docking run's poses against it.
+
+## What research found (2026-12-01)
+
+### Interchange formats
+
+No vendor publishes a specification for any pharmacophore format. Everything below was read from
+third-party parsers and from Schrödinger's own read-only MOE converter.
+
+| Format | State | Verdict |
+|---|---|---|
+| **MOE `.ph4`** | ASCII, `#`-section markers: `#moe:ph4que`, a `#pharmacophore` line, a scheme line, a `#feature` block (a record count, then (name, type) column pairs: `tt`/`t` string, `r` float, `i` int, `ix` hex; columns include `expr`, `x`, `y`, `z`, `r`), optional `#constraint` lines, `#volumesphere` with a count and `x y z r` rows, `#endpharmacophore`. | **Write and read it.** The only route into both MOE and Phase. |
+| **LigandScout `.pml`** | XML, no public spec. Root `pharmacophore`; features are `point`, `vector` or `plane` elements with `name` of HBA, HBD, H, PI, NI, AR; a `position` child with `x3`, `y3`, `z3`, `tolerance`; vectors carry `origin`/`target` and `pointsToLigand`; aromatic rings a `normal`; exclusions are `volume` elements; other attributes `optional`, `disabled`, `weight`, `featureId`, `id`. | **Write and read a subset.** |
+| **Phase `.phypo`, `_phypo.maegz`** | A Maestro CT whose property schema Schrödinger does not document. | **Do not write.** Reached through `.ph4` instead. |
+| Pharmit/Pharmer JSON | Flat JSON: `points` with `name`, `x`, `y`, `z`, `radius`, `hasvec`, `svector`, `enabled`, `minsize`/`maxsize`; names Aromatic, HydrogenDonor, HydrogenAcceptor, Hydrophobic, PositiveIon, NegativeIon. Exclusion keys unconfirmed. | Later, not in this plan. |
+| Catalyst `.chm`, PharmaGist, dummy atoms in PDB/MOL2/SD | Undocumented, or no convention found. | Skip. |
+
+**Phase reads `.ph4`** through `phase_convert_MOE` (read-only, no writer). Its mapping is
+Don→D, Acc→A, Cat→P, Ani→N, Hyd/HydA/Any→H, Aro/PiR→R, Don2/Acc2→projected D/A, PiN→R normal,
+ML/ML2→dropped. Expressions may be `|`-joined labels; Pharmit emits one point per type, and so
+do we.
+
+**Round trips that have evidence:** chemsuite → `.ph4` → Phase (Phase documents the converter);
+`.ph4` → Pharmit; `.pml` → Pharmit; `.pml` ↔ pmapper. **No evidence found** for MOE reading
+`.pml`, or for Phase → MOE. None of it was tested in the vendors' software, and the user guide
+must say so.
+
+**Licence care:** Schrödinger's converter source is All Rights Reserved — its *behavior* is read,
+no code copied. Pharmit's own licence is unsettled (its README says BSD-3 or GPL-2, GitHub
+reports Apache-2.0), so it is a design reference, and its example files are used as fixtures only
+if that is settled first. pmapper is BSD-3. LigandScout's own licence bars reverse engineering of
+*the software*; the file format as documented by third parties is another matter, and we write
+clean-room from those facts.
+
+### Feature scheme
+
+**Phase's six types** — A (acceptor), D (donor), H (hydrophobe), N (negative), P (positive),
+R (aromatic ring) — plus exclusion spheres, and an optional direction (a vector, or a projected
+point) on A, D and R. They map one-to-one onto MOE's Acc/Don/Hyd/Ani/Cat/Aro and LigandScout's
+HBA/HBD/H/NI/PI/AR, which is what makes the exports faithful. Metal coordination is kept as a
+seventh type internally and written as MOE `ML` / LigandScout metal.
+
+Perception uses SMARTS adapted from RDKit's `BaseFeatures.fdef` (Gobbi & Poppinger definitions;
+the file carries no licence header, but the RDKit repository is BSD-3 — it ships as
+`pharmacophore/data/features.json` with RDKit's notice beside it, as `amber_charges.json` does
+with PDB2PQR's). Charged groups are decided with chemsuite's own ionisation and pKa code rather
+than static SMARTS where that applies.
+
+A **receptor-based** hypothesis needs no new perception: `macromolecule/chem/interactions.py`
+already finds hydrogen bonds, salt bridges, π-stacking, cation–π, hydrophobic contacts, halogen
+bonds, metal contacts and water bridges on PLIP's geometry, with ring normals and donor/acceptor
+directions in hand. A hypothesis is a map from each interaction kind to a feature type, placed on
+the ligand side, plus exclusion spheres from the pocket's heavy atoms.
+
+Apo-pocket methods (hot spots, GRID- or FTMap-like probes, PharmacoNet) were not verified and are
+a separate project.
+
+### Algorithms
+
+- **Matching: G3PS** (Permann, Seidel & Langer, *Molecules* 2021, 26(23):7201, CC BY 4.0).
+  Features encoded by type and neighbor distances; three-pair seeds; Kabsch refinement; up to
+  three small translations to clear exclusion-volume clashes; **direction vectors checked after
+  alignment, not during it**. On ten DUD-E targets its "Fast" setting (20 guesses) was about
+  2.3× quicker than LigandScout's rigid matching with all features required, and about 25.8×
+  quicker with two features omitted. This is the published design we follow, and the source of
+  the speed figures H0 measures against.
+- **Pharmer** (Koes & Camacho, *JCIM* 2011): a KDB-tree with Bloom fingerprints and triplet
+  matching. The tree is for database-scale search; unnecessary for conformers of a few rows,
+  and relevant only to the later screen.
+- **Phase** (Dixon et al., *JCAMD* 2006, 20:647): the engine's paper. Its survival-score weights
+  could **not** be verified from the abstract alone, so none are copied: the fit score is ours
+  and is documented where it is defined.
+- **Elucidation: PharmaGist** (Schneidman-Duhovny et al., *NAR* 2008): multiple flexible
+  alignment against a pivot ligand, which finds subset pharmacophores. The model for H6.
+- **RDKit `Chem.Pharm3D`** matches features against a distance-bounds matrix and can embed
+  conformers that satisfy a pharmacophore, but it has no rigid alignment and no pose scoring, and
+  it is plain Python loops. RDKit is used for perception only.
+- **Validation:** ROC-AUC, EF1% and BEDROC on DUD-E and LIT-PCBA.
+
+### Engines and data, with licences
+
+| Thing | Licence | Use |
+|---|---|---|
+| CDPKit 1.3.0 | LGPL-2.1 | Benchmark comparator, in the bench script only. Wheels: Windows 3.10/3.12/3.14, macOS 26+ arm64, Linux x86-64 — never the engine. |
+| Pharmit / Pharmer | Unsettled (README BSD-3 or GPL-2; GitHub Apache-2.0) | Design reference; a comparator only if the licence is settled. |
+| pmapper | BSD-3 | `.pml` reference and a possible test oracle. |
+| Pharao, PyPharao | None / NOASSERTION | Never used; papers only. |
+| OpenPharmacophore | MIT, unmaintained since 2023 | Skip. |
+| align-it, Open3DALIGN, Ancphore | Unverified | Papers only. |
+| DUD-E | "Free to use", cite Mysinger 2012; no licence text | Fetched into `samples/pharmacophore/`, never committed or shipped. |
+| LIT-PCBA | No licence stated | Same. |
+| DEKOIS 2.0 | Site unreachable (TLS error) | Unverified; not used. |
+
+**Not verified, and marked as such wherever it matters:** anything inside MOE, Phase or
+LigandScout; Phase's survival score and LigandScout's fit score; MOE's pharmacophore schemes
+(Unified, PCH); CDPKit's pharmacophore API names (its docs URL 404s — read from the installed
+package instead); DEKOIS licensing; open standards (CML, QSAR-ML, IUPAC) for 3D pharmacophores;
+the speed of RDKit's Pharm3D; apo-pocket methods; Pharmit's exclusion-sphere JSON keys.
+
+## What is reused
+
+| Need | Reuse |
+|---|---|
+| Donor/acceptor/charge/aromatic/hydrophobe/halogen/metal perception, protein **and** ligand | `macromolecule/chem/interactions.py`: `Features`, `features()`, `_points_at` (the lone-pair/H direction a projected point needs), `_ring_geometry` (centre and normal), `_heavy_neighbours`, `_Hydrogens` |
+| The interactions a receptor-based hypothesis is built from | `interactions.find()`, `ligand_query()`, `NAMES`, `COLOURS`, the PLIP cut-offs |
+| A ligand as an RDKit molecule with bond orders and `uid` back-mapping | `chem/ligands.to_mol()` |
+| Rigid fit and RMSD | `superpose/kabsch.py` (`fit`, `best_fit`, `rmsd`); the numba kernel style of `macromolecule/align/kernels.py` |
+| Conformers | `conformers/defaults.default_settings()` — never invent settings |
+| Charged state at a pH | `chemsuite/ionisation` |
+| State kept with the document | `macromolecule/workspace/poses.py` beside `workspace.py`'s optional `capture()` keys, and `workspace/file.py::remap` |
+| Drawing | `ui/view.py::set_mesh(..., transparent=True)` (the `blend` pass exists; no new shader), `look/mesh.py` (`join`, `look`, `dashes`), `ui/overlay.py` with `molview/camera.Camera.project` for labels |
+| Panel, menu, dialog | `ui/poses.py` (`ToolPanel`), `ui/menubar.py` command keys, `tools/macromolecule/dock_dialog.py` on `app/widgets/dialogs/kit.py` |
+| Per-item cancel | `core/jobs` `Cancelled(partial)` with `ctx.run(..., keep_partial=True)` |
+
+## Phases (each one a commit on `dev`, usable on its own)
+
+### H0: the benchmark and the licences, first (as P0 was for Prepare)
+- This file, with the research above.
+- `scripts/review/pharm_bench.py` and a `-m bench` test. Data under `samples/pharmacophore/`,
+  fetched by the script, **never committed or shipped**.
+- Data: the ten DUD-E targets of the G3PS paper (ACES, CDK2, DRD3, EGFR, FA10, GCR, PDE5A, PGH1,
+  THRB, VGFR2) for enrichment, and PDB complexes with bound ligands for the self-match check.
+- Comparator: CDPKit, which the dev install already has wherever it ships a wheel (this PC is
+  Windows on 3.12). `CDPL.Pharm` is imported by `scripts/review/pharm_bench.py` and nothing else:
+  a test in `tests/test_architecture.py` holds that the app never imports it, which is what keeps
+  it a comparator rather than the engine. No extra environment to build.
+- **The gates, written down before H1 and reported with their numbers:**
+  1. **self-match:** a native ligand's own conformer matches its own receptor-derived hypothesis,
+     RMSD ≈ 0;
+  2. **agreement:** the hit set on a small library matches CDPKit's, and any difference is
+     reported, not hidden;
+  3. **enrichment:** ROC-AUC and EF1% on the ten targets beat the shape-only baseline
+     (`superpose/shape.py`) and come within a stated margin of CDPKit;
+  4. **speed:** conformers matched per second per core, against G3PS's published ratios.
+- The licence decisions go in CLAUDE.md "Decided".
+
+### H1: the Qt-free engine, `chemsuite/pharmacophore/`
+- `model.py`: `Feature` (type, centre, tolerance, optional direction and angle, weight,
+  optional, disabled, provenance), `Exclusion` (centre, radius), `Hypothesis` (name, features,
+  exclusions, how it was made, what it came from), versioned `to_json`/`from_json`.
+- `data/features.json` and `perceive.py`: SMARTS perception for a ligand or a conformer, with
+  charged groups from `chemsuite/ionisation` where a pH decides them.
+- `receptor.py`: a hypothesis from a complex. Each interaction `find()` reports becomes a feature
+  on the **ligand** side — hydrogen bond → D or A with its direction, salt bridge → P or N,
+  π-stacking and cation–π → R with the ring normal, hydrophobic contact → H, halogen bond → its
+  own type, metal contact → ML — plus exclusion spheres from the pocket's heavy atoms clear of
+  the ligand.
+- `match.py`: G3PS's design — type-bucketed triplet seeds, Kabsch refinement (numba), the
+  tolerance-sphere check, the exclusion clash check (`cKDTree`), direction angles checked after
+  alignment, and partial matching (match *n* of *m*, features marked optional). Returns the
+  transform, the feature pairing and the fit score.
+- `score.py`: the fit score (ours, documented where defined) and the enrichment metrics.
+- Tests mirror the code in `tests/pharmacophore/`; the package joins the Qt-free list in
+  `tests/test_import_boundaries.py`.
+
+### H2: kept with the document, listed and drawn
+- `macromolecule/workspace/pharmacophores.py`: the store, saved as JSON under a new optional
+  `"pharmacophores"` key of `MacromoleculeWorkspace.capture()`, with a `pharmacophoresChanged`
+  event, `_changes += 1` on every change, hypotheses whose protein has gone dropped on the way
+  out, and an entry in `workspace/file.py::remap` so session files remap ids.
+  **`workspace/session.py` is at 994 of its 1,000-line budget: nothing new goes in it.**
+- `macromolecule/look/pharmacophore.py`, with an icosphere and a cone added to `look/mesh.py`:
+  feature spheres (translucent, colored by type), direction cones and exclusion spheres, as one
+  mesh.
+- `macromolecule/ui/pharmacophores.py`: a `ToolPanel` listing hypotheses and their features
+  (type, label, tolerance, optional, weight), shown or hidden per hypothesis and per feature;
+  the selected row lights up in 3D. Type labels ride the existing `QPainter` overlay.
+- One `PHARMACOPHORE` command key in `ui/menubar.py`'s `_tools()`, a branch in `ui/tree.py`, and
+  one `view.set_mesh(PHARM, …, transparent=True)` line in `ui/panel.py::_redraw`.
+- Features are picked in the panel, not dragged in 3D: the view's pick points map to atoms only.
+  Clicking a feature in 3D is a later nicety and is not in this plan.
+
+### H3: building and editing it in the pocket
+**Tools ▸ Pharmacophore…** (`tools/macromolecule/pharmacophore_dialog.py` on the dialog kit,
+with the engine calls in `pharmacophore.py` beside it, opened from `tool.py`'s `commands`):
+- **From**: the focused ligand's interactions (receptor-based), the current row's 3D ligand, or
+  the selection in the viewer. **Exclusion volumes** from the pocket, with a radius.
+- Everything editable afterwards in the panel: type, tolerance, direction on or off, optional,
+  weight, delete, rename; a feature added from whatever is selected in the viewer.
+
+### H4: portability — `.ph4` and `.pml`
+- `pharmacophore/formats/ph4.py` and `formats/pml.py`, each reading **and** writing, clean-room
+  from the format facts above.
+- Export and Import in the viewer's File menu. Our own reader is the acceptance test.
+- The user guide states that MOE, Phase and LigandScout round trips are unverified.
+
+### H5: matching in the pocket
+Score the focused ligand, the current row's conformers (`default_settings()`), or a docking run's
+poses against a hypothesis: the fit score, which features matched, the aligned pose drawn in the
+pocket, the results in the panel beside the run they scored. Per-item work keeps what finished on
+cancel (`Cancelled(partial)`, `keep_partial=True`) and runs in `ctx.run`'s quick lane.
+
+### H6: ligand-based elucidation (gated on H0)
+A common-feature hypothesis from several actives already aligned in the pocket (several
+proteins' ligands, or rows aligned by Superpose), PharmaGist-style: pivot alignment and a
+common-feature consensus. It ships only if it clears H0's gates; otherwise the numbers are
+reported and it is deferred.
+
+**Not in this plan:** the table and library screen (the next project), apo-pocket hot spots
+(their own research first), Phase `.phypo` and Catalyst `.chm` writers, Pharmit JSON, dragging
+features in 3D.
+
+## Constraints to respect
+
+- `macromolecule/ui` never imports the table, `app.document` or a tool; only
+  `tools/macromolecule` knows both sides. The engine imports neither Qt nor `core.table`.
+- No `getattr`/`hasattr` (the budget is full), no blind `except`, no `type: ignore`. Every new
+  file under 1,000 lines; `workspace/session.py` (994) and `ui/panel.py` (732) must not grow.
+- No new dependency: numpy, scipy, numba and RDKit are already in.
+- American spelling in everything the user sees; dialogs on the kit with no helper text, extra
+  settings in a folded "More Options", explanations in tooltips.
+- `docs/USER_GUIDE.md` updated in the same commit as any phase that changes behavior; ROADMAP
+  §7a 2 and §6 Tier 2 and `HANDOFF.md` updated as phases land.
+
+## Verification
+
+- Per phase, the targeted run CI would pick:
+  `pytest -n 8 --dist loadfile -q -rfE --tb=short $(python scripts/select_tests.py main)`, through
+  the `test-runner` agent when it is more than a few files. Always included:
+  `tests/pharmacophore`, `tests/macromolecule`, `tests/tools/macromolecule`,
+  `tests/test_architecture.py`, `tests/test_import_boundaries.py`.
+- `ruff check` and `ruff format` on the touched paths only.
+- Formats: a round trip inside chemsuite, and a `.ph4` and `.pml` we wrote read back with every
+  field intact.
+- Engine: self-match RMSD ≈ 0 on a native complex; a feature added by hand changes the match as
+  expected; an exclusion sphere rejects a pose that otherwise fits.
+- Benchmark: `scripts/review/pharm_bench.py`, with its numbers in `docs/pharmacophore/h0-review.md`
+  and shown to the user before any gate is called met.
+- In the app: open `samples/5GNK.cif`, Prepare, focus the ligand, Tools ▸ Pharmacophore… from its
+  interactions — spheres and direction cones draw in the pocket; edit a tolerance and a type;
+  export `.ph4` and `.pml` and read both back; score the ligand and a docking run's poses; save,
+  close and reopen the document, and the hypothesis comes back exactly as it was left.
+- Broad or risky parts (`workspace.py`'s save path, `look/mesh.py`, `ui/panel.py`): one push to
+  `dev` at the end, with its targeted run green before merging to `main`.

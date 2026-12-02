@@ -174,6 +174,23 @@ benchmark steps. Never run the whole suite locally unless the user asks.
 - Fetched structures (A6, 2026-12-01): AlphaFold DB models are CC-BY-4.0 and PDB-REDO's files
   are copyright-free with credit to PDB-REDO and the original authors; both are fetched on
   request only, never shipped, and the credit is kept in the structure's `meta`.
+- 3D pharmacophores (H0, 2026-12-01, `docs/PHARMACOPHORE_PLAN.md`): chemsuite's own Qt-free
+  engine (`chemsuite/pharmacophore/`) on numpy, scipy and numba, with RDKit for perception only.
+  **CDPKit is a benchmark comparator, never the engine** (no wheel on Windows 3.11/3.13, macOS
+  Intel or Linux arm): `CDPL.Pharm` is imported by `scripts/review/pharm_bench.py` only, never by
+  the app, and a test holds that. The feature scheme is Phase's
+  six types (A, D, H, N, P, R) plus exclusion spheres, an optional direction on A, D and R, and
+  a seventh metal type kept internally: they map one-to-one onto MOE's and LigandScout's, which
+  is what makes the exports faithful. Perception SMARTS are adapted from RDKit's
+  `BaseFeatures.fdef` and ship as `pharmacophore/data/features.json` with RDKit's BSD notice
+  beside it (as `amber_charges.json` does with PDB2PQR's). The `.ph4` and `.pml` readers and
+  writers are **clean-room** from third-party parsers' behavior (Schrödinger's
+  `phase_convert_MOE` is All Rights Reserved: its behavior is read, no code copied; Pharmit's own
+  licence is unsettled, so it is a design reference only and its files are not used as fixtures
+  until that is settled; pmapper is BSD-3). No vendor round trip is verified, and the user guide
+  says so. Phase's survival-score weights could not be verified and are not copied. DUD-E and
+  LIT-PCBA state no licence: fetched into `samples/pharmacophore/` for local measurement only,
+  never committed or shipped.
 - The user's email is private; never put it in requests to outside services.
 
 ## Two machines

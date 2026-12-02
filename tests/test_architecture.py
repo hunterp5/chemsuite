@@ -208,3 +208,14 @@ def test_external_programs_start_through_the_registry() -> None:
     assert not found, "start these programs with core.jobs.children.start:\n" + "\n".join(
         sorted(found)
     )
+
+
+def test_the_app_never_uses_cdpkits_pharmacophores() -> None:
+    """CDPKit is the pharmacophore engine's benchmark comparator, never the engine (it has no
+    wheel on Windows 3.11 or 3.13, macOS Intel or Linux arm). ``CDPL.ConfGen`` is another
+    matter: CONFORGE is an offered conformer generator where it installs."""
+    found = set(_count(r"CDPL\.Pharm|CDPL import Pharm"))
+    assert not found, (
+        "pharmacophores are chemsuite's own code (docs/PHARMACOPHORE_PLAN.md); CDPL.Pharm "
+        "belongs in scripts/review/pharm_bench.py alone:\n" + "\n".join(sorted(found))
+    )

@@ -224,7 +224,7 @@ modified.
 |---|---|
 | Confab conformers | Through the Open Babel path in Settings. (CONFORGE is in: a Generator choice in Generate Conformers, from the optional `cdpkit` package.) |
 | Superpose conformers, pharmacophore screen | **Superpose done (2026-11-16):** Chemistry ▸ 3D ▸ Superpose (`chemsuite/superpose`) fits rows onto a row or a protein's ligand by MCS or a core, O3A, shape, shape + features (RDKit's `rdShapeAlign`) or field (our own Gaussian ESP overlap), keeps each row's best conformer and its scores, and the Browser shows the reference. **Unified Similarity Search done (2026-11-17,** [SIMILARITY_PLAN.md](SIMILARITY_PLAN.md)**):** Chemistry ▸ Similarity ▸ Similarity Search… (`chemsuite/similarity`) scores the table or screens a library file against one or more references by fingerprints (Tversky too), the Gobbi 2D pharmacophore, MCS and scaffolds, and 3D shape, shape + features and field on the superpose engine, with a consensus score, a fingerprint prefilter for the slow methods, and the aligned 3D poses kept with their reference. **Next:** 3D pharmacophore point alignment (perhaps CDPKit's `PharmacophoreAlignment`), ErG and count fingerprints. |
-| 3D pharmacophore screen | Added 2026-11-17. MolManager's Pharmacophore Screen: build a 3D pharmacophore (feature points with tolerances, excluded volumes) from a reference row, several aligned actives or a protein's pocket (§7a 2), then screen the table or a library file by point alignment over each row's conformers, keeping the fit score and the aligned pose. A method in Similarity Search beside shape and field, perhaps on CDPKit's `PharmacophoreAlignment`. |
+| 3D pharmacophore screen | Added 2026-11-17. MolManager's Pharmacophore Screen: build a 3D pharmacophore (feature points with tolerances, excluded volumes) from a reference row, several aligned actives or a protein's pocket (§7a 2), then screen the table or a library file by point alignment over each row's conformers, keeping the fit score and the aligned pose. A method in Similarity Search beside shape and field, on chemsuite's own engine ([PHARMACOPHORE_PLAN.md](PHARMACOPHORE_PLAN.md); CDPKit is its benchmark comparator, not a dependency, since it has no wheel on Windows 3.11/3.13, macOS Intel or Linux arm). The viewer side (H0–H6) comes first and this screen is the project after it. |
 | External data: PubChem, ChEMBL, vendors, SureChEMBL patents, Open Reaction Database, SQL | Added in detail 2026-11-17. Network access, off by default under policy. Plain HTTPS REST calls, not MolManager's client libraries. Look up names, properties and identifiers for rows; bring in ChEMBL activities for a target; vendor availability; patents that contain a structure; reactions from ORD; random molecules from ChEMBL or PubChem as a new document. SQL through the standard library or an optional driver. The user's details never go into a request. |
 | Retrosynthesis | AiZynthFinder through its own Python interpreter (path in Settings). |
 | Sketcher | **Decided: needed.** A robust drawing sketcher that works with the table: edit a structure cell in place, draw a query for structure search and filters, and add new compounds. Plan: [SKETCHER_PLAN.md](SKETCHER_PLAN.md) (native, Ketcher rules as reference, verified; no MolManager iupac_* code). |
@@ -738,7 +738,15 @@ pip extra.
    Surface); interaction fingerprints across poses, building on Interactions to Table;
    **protein pharmacophores** (added 2026-11-17, from MolManager): feature points and excluded
    volumes from a pocket and its ligand's interactions, or from the empty site, drawn in the
-   viewer and used by the 3D pharmacophore screen (§6 Tier 2). The
+   viewer and used by the 3D pharmacophore screen (§6 Tier 2). **Plan approved 2026-12-01** in
+   [PHARMACOPHORE_PLAN.md](PHARMACOPHORE_PLAN.md), phases H0–H6: chemsuite's own Qt-free engine
+   (CDPKit is the benchmark comparator, never the engine), Phase's six feature types plus
+   exclusion spheres, kept with the document and drawn in the pocket, exported as MOE `.ph4` and
+   LigandScout `.pml` (clean-room, no vendor round trip verified), and matched against ligands
+   and docked poses. **H0 done 2026-12-01** ([pharmacophore/h0-review.md](pharmacophore/h0-review.md)):
+   the gates and their margins, `scripts/review/pharm_bench.py`, and the comparator measured —
+   CDPKit keeps a ligand's whole feature set, ours is interaction-only, so gate 2 compares hit
+   sets rather than hypotheses. The
    receptor is prepared by `macromolecule/prepare` (phase 3's P1 is enough for docking).
    - **Progress (2026-11-14):** Stage A is Prepare (phase 3's P4). Stage B: AutoDock Vina 1.2.7
      bundled for Windows, macOS and Linux with its licence and pinned hashes
