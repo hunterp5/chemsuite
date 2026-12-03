@@ -78,6 +78,9 @@ class Generator:
     key: str
     title: str
     prior: str
+    #: what REINVENT calls the model this generator samples, so a chemist reading REINVENT's own
+    #: documentation, configs or papers can tell which is which
+    engine: str = ""
     seeds: int = 1
     #: the model was trained on randomized SMILES, so ``randomize_smiles`` may be written
     randomizes: bool = False
@@ -85,6 +88,11 @@ class Generator:
     strategies: bool = False
     #: columns the run's CSV carries besides the SMILES, kept as the row's provenance
     provenance: tuple[str, ...] = ()
+
+    @property
+    def label(self) -> str:
+        """How the generator is named wherever it is chosen: ``Analogs (Mol2Mol)``."""
+        return f"{self.title} ({self.engine})" if self.engine else self.title
 
 
 #: the four generators with a prior that Zenodo actually publishes, each one sampled in phase 0.
@@ -95,6 +103,7 @@ GENERATORS: tuple[Generator, ...] = (
         "analogs",
         "Analogs",
         "pubchem_ecfp4_with_count_with_rank_reinvent4_dict_voc.prior",
+        engine="Mol2Mol",
         seeds=1,
         strategies=True,
         provenance=("Input_SMILES", "Tanimoto"),
@@ -103,6 +112,7 @@ GENERATORS: tuple[Generator, ...] = (
         "rgroups",
         "R-groups",
         "libinvent.prior",
+        engine="LibInvent",
         seeds=1,
         randomizes=True,
         provenance=("Scaffold", "R-groups"),
@@ -111,11 +121,14 @@ GENERATORS: tuple[Generator, ...] = (
         "linker",
         "Linker",
         "linkinvent.prior",
+        engine="LinkInvent",
         seeds=2,
         randomizes=True,
         provenance=("Warheads", "Linker"),
     ),
-    Generator("denovo", "De novo", "reinvent_pubchem.prior", seeds=0, randomizes=True),
+    Generator(
+        "denovo", "De novo", "reinvent_pubchem.prior", engine="Reinvent", seeds=0, randomizes=True
+    ),
 )
 GENERATOR_BY_KEY = {item.key: item for item in GENERATORS}
 
@@ -140,6 +153,9 @@ class SampleOptions:
     #: drop a generated molecule identical to the seed it came from (beamsearch always
     #: returns one, phase 0 §4a)
     drop_input: bool = True
+    #: a fine-tuned model to sample from instead of the generator's stock prior (phase 4),
+    #: as a path on *this* machine; ``""`` samples from the prior
+    model: str = ""
 
     def to_json(self) -> dict:
         return {
@@ -151,6 +167,7 @@ class SampleOptions:
             "temperature": float(self.temperature),
             "device": self.device,
             "drop_input": bool(self.drop_input),
+            "model": self.model,
         }
 
     @classmethod
@@ -173,6 +190,7 @@ class SampleOptions:
             temperature=a_float(raw.get("temperature"), blank.temperature),
             device=device if device in ("auto", "cuda", "cpu") else blank.device,
             drop_input=a_bool(raw.get("drop_input"), blank.drop_input),
+            model=a_str(raw.get("model"), blank.model),
         )
 
 
@@ -201,6 +219,10 @@ def a_float(value: object, fallback: float) -> float:
 
 def a_bool(value: object, fallback: bool) -> bool:
     return value if isinstance(value, bool) else fallback
+
+
+def a_str(value: object, fallback: str) -> str:
+    return value if isinstance(value, str) else fallback
 
 
 def wsl_launcher(settings: Settings, text: str = "") -> str:
@@ -292,12 +314,17 @@ def wsl_file(path: Path | str, wsl: bool) -> str:
     return windows_to_wsl(path) if wsl else str(path)
 
 
+def model_in(model: str, generator: Generator, priors: Path) -> Path:
+    """The model a run reads: a fine-tuned one when it was chosen, else *generator*'s prior."""
+    return Path(model) if model.strip() else priors / generator.prior
+
+
 def run_paths(options: SampleOptions, folder: Path, priors: Path, wsl: bool) -> RunPaths:
     """Where a run's prior, seeds and output are, named for the interpreter that will run it."""
     generator = generator_for(options.generator)
     seeds = folder / "seeds.smi" if generator.seeds else None
     return RunPaths(
-        prior=wsl_file(priors / generator.prior, wsl),
+        prior=wsl_file(model_in(options.model, generator, priors), wsl),
         output=wsl_file(folder / "sampled.csv", wsl),
         seeds="" if seeds is None else wsl_file(seeds, wsl),
     )

@@ -14,13 +14,14 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Design ▸ Generate… and Optimize… (docs/GENERATE_PLAN.md, phases 1 and 3)."""
+"""Design ▸ Generate…, Optimize… and Fine-tune… (docs/GENERATE_PLAN.md, phases 1, 3 and 4)."""
 
 from __future__ import annotations
 
 from chemsuite.app.document.tools import Tool, ToolContext
 
 CAMPAIGN_TOOL_ID = "generate_campaign"
+MODELS_TOOL_ID = "generate_models"
 
 
 def _generate(ctx: ToolContext):
@@ -33,6 +34,19 @@ def _optimize(ctx: ToolContext):
     from .optimize_dialog import OptimizeDialog
 
     return ctx.show_dialog(OptimizeDialog(ctx))
+
+
+def _tune(ctx: ToolContext):
+    from .tune_dialog import TuneDialog
+
+    return ctx.show_dialog(TuneDialog(ctx))
+
+
+def _models(ctx: ToolContext, state: dict | None = None):
+    """Open (or reopen) the Models pane. The document's fine-tuned models come back with it."""
+    from .models_panel import open_models
+
+    return open_models(ctx, state)
 
 
 def _campaigns(ctx: ToolContext, state: dict | None = None):
@@ -58,9 +72,18 @@ TOOLS = (
         menu=("Design",),
         open=_optimize,
         requires=("rdkit",),
-        separator_after=True,
         tip="Train a local REINVENT install to generate molecules that score well on an "
         "objective of chemsuite's own endpoints, and watch the score climb.",
+    ),
+    Tool(
+        id="fine_tune",
+        title="Fine-tune…",
+        menu=("Design",),
+        open=_tune,
+        requires=("rdkit",),
+        separator_after=True,
+        tip="Teach a generator the chosen molecules, and keep the model it learns for "
+        "Generate and Optimize.",
     ),
     Tool(
         id=CAMPAIGN_TOOL_ID,
@@ -70,5 +93,14 @@ TOOLS = (
         restore=_campaigns,
         requires=("rdkit",),
         tip="The generative campaigns this document holds, and how each one went.",
+    ),
+    Tool(
+        id=MODELS_TOOL_ID,
+        title="Models",
+        menu=("Design",),
+        open=_models,
+        restore=_models,
+        requires=("rdkit",),
+        tip="The generators this document has fine-tuned, and what each one learned.",
     ),
 )

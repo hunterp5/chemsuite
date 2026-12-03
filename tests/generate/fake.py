@@ -41,7 +41,8 @@ anything else         the recorded rows, then a clean exit
 A ``staged_learning`` config has no seeds to signal with for de novo, so its knob is the
 ``FAKE_REINVENT_LEARN`` environment variable (:func:`learning_environment`): ``""`` runs the
 config's steps and exits cleanly, ``fail`` exits 1 after two steps, and ``wait`` keeps stepping
-slowly so a test can cancel it.
+slowly so a test can cancel it. ``transfer_learning`` has the same knob under
+``FAKE_REINVENT_TUNE`` (:func:`tuning_environment`), with the same three settings.
 """
 
 from __future__ import annotations
@@ -141,6 +142,45 @@ def _learn(config, parameters):
     _log("Finished REINVENT")
 
 
+def _tune(config, parameters):
+    """A transfer_learning run: an epoch's line, a checkpoint on each save epoch, a model.
+
+    The epoch line is tqdm's, which is what a real run prints (its bar's description), and the
+    closing line is REINVENT's own verdict, which it logs only when there was a validation set.
+    """
+    mode = os.environ.get("FAKE_REINVENT_TUNE", "")
+    epochs = int(parameters["num_epochs"])
+    every = int(parameters.get("save_every_n_epochs", 1))
+    output = parameters["output_model_file"]
+    with open(parameters["smiles_file"], encoding="utf-8") as handle:
+        training = [line.strip() for line in handle if line.strip()]
+    _log("Read %d input SMILES from %s" % (len(training), parameters["smiles_file"]))
+    if "pairs" in parameters:
+        _log("Number of training pairs: %d" % (len(training) * 2))
+
+    best = 0
+    for epoch in range(1, (300 if mode == "wait" else epochs) + 1):
+        _log("Epoch %d|##########|00:0%d" % (epoch, epoch % 10))
+        if epoch % every == 0 or epoch == epochs:
+            with open("%s.%d.chkpt" % (output, epoch), "w", encoding="utf-8") as chkpt:
+                chkpt.write("a model, after %d epochs\n" % epoch)
+            best = epoch
+        if mode == "fail" and epoch >= 2:
+            _log("RuntimeError: the fake was asked to fail")
+            raise SystemExit(1)
+        if mode == "wait":
+            time.sleep(0.1)
+
+    with open(output, "w", encoding="utf-8") as model:
+        model.write("a model, after %d epochs\n" % epochs)
+    if parameters.get("validation_smiles_file"):
+        # The best epoch is the second-to-last save in the fake, so a test can tell the
+        # checkpoint that was kept from the final model.
+        best = max(1, best - every)
+        _log("Best validation loss (0.812) was at epoch %d" % best)
+    _log("Finished REINVENT")
+
+
 def main_script():
     args = [a for a in sys.argv[1:] if a]
     if "--version" in args:
@@ -153,6 +193,14 @@ def main_script():
     with open(args[-1], "rb") as handle:
         config = tomllib.load(handle)
     parameters = config["parameters"]
+
+    if config.get("run_type") == "transfer_learning":
+        _log("Started REINVENT %s on a fake" % VERSION)
+        _log(HASH_NOISE % parameters["input_model_file"])
+        _log("Using device %s" % device)
+        _log("Starting Transfer Learning")
+        _tune(config, parameters)
+        return
 
     if config.get("run_type") == "staged_learning":
         _log("Started REINVENT %s on a fake" % VERSION)
@@ -271,3 +319,8 @@ def learning_environment(monkeypatch, mode: str = "", rows: str = RECORDED_DENOV
     """Put the recorded molecules in place and tell the stub how a campaign should go."""
     recorded_environment(monkeypatch, rows)
     monkeypatch.setenv("FAKE_REINVENT_LEARN", mode)
+
+
+def tuning_environment(monkeypatch, mode: str = "") -> None:
+    """Tell the stub how a fine-tune should go: cleanly, ``fail``, or ``wait`` to be stopped."""
+    monkeypatch.setenv("FAKE_REINVENT_TUNE", mode)

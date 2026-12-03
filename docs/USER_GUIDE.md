@@ -2807,17 +2807,23 @@ place by hand.
 Until the interpreter and the prior for the chosen generator are both there, Generate says what
 is missing and will not run.
 
-- **Generator** chooses what kind of molecules you get, and what the input means:
+- **Generator** chooses what kind of molecules you get, and what the input means. Each one is
+  named for what it does, with REINVENT's own name for the model in brackets, so what you read in
+  REINVENT's documentation, configuration files or papers maps onto what you see here:
 
-  | Generator | Input | What it does |
-  |---|---|---|
-  | Analogs | A structure | Explores around each molecule, keeping the same scale and shape. |
-  | R-groups | A scaffold with two `[*]` attachment points | Grows substituents at the marked positions. |
-  | Linker | Two warheads separated by a pipe (`*c1ccccc1\|*C(=O)NC`) | Invents a linker joining them. |
-  | De novo | Nothing at all | Samples molecules from the whole model. |
+  | Generator | REINVENT's model | Input | What it does |
+  |---|---|---|---|
+  | Analogs | Mol2Mol | A structure | Explores around each molecule, keeping the same scale and shape. |
+  | R-groups | LibInvent | A scaffold with two `[*]` attachment points | Grows substituents at the marked positions. |
+  | Linker | LinkInvent | Two warheads separated by a pipe (`*c1ccccc1\|*C(=O)NC`) | Invents a linker joining them. |
+  | De novo | Reinvent | Nothing at all | Samples molecules from the whole model. |
 
   A scaffold without two attachment points, or warheads without the pipe, is refused before the
   run starts rather than after it fails.
+
+  Two more of REINVENT's models are not offered: **Pepinvent** (peptides) and the two
+  `*_transformer_pubchem` priors for LibInvent and LinkInvent, which write atom-map numbers into
+  their SMILES.
 - **Input.** A structure column and the rows, as every tool takes them; the Input section
   disappears for De novo, which needs none. Blank cells are skipped. Generation starts on the
   selected rows when you have a selection.
@@ -2915,9 +2921,9 @@ Settings ▸ External — and a GPU is worth having here more than anywhere else
 
 - **Structures** and **Rows** are the molecules to train on; blank cells are skipped. Twenty is
   the fewest the dialog accepts: a generator taught five molecules only learns to copy them.
-- **Generator** is De novo or Analogs. Those are the two REINVENT documents for transfer learning;
-  R-groups and Linker are not offered, because both leave only part of the molecule free and
-  upstream advises against fine-tuning them. **Analogs is far slower**: it trains on *pairs* of
+- **Generator** is De novo or Analogs, the two REINVENT itself documents for transfer learning.
+  R-groups and Linker are not offered: both leave only part of the molecule free, and REINVENT
+  advises against fine-tuning them. **Analogs is far slower**: it trains on *pairs* of
   the molecules you gave it, which on one machine took 96 seconds an epoch against De novo's 3.9.
 - **Epochs** is how many times the training sees every molecule. Ten to fifty is usual; too many
   and the generator makes little but copies of the training set. **Batch** is how many molecules

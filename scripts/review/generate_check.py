@@ -21,13 +21,17 @@ This script is the check that closes that gap, and it is run when the supported 
 
     CHEMSUITE_REINVENT_PYTHON=/home/me/miniconda3/envs/reinvent4/bin/python \\
     CHEMSUITE_REINVENT_PRIORS=//wsl.localhost/Ubuntu/home/me/reinvent/priors \\
-    python scripts/review/generate_check.py [folder] [--wsl] [--per-input 20] [--rl]
+    python scripts/review/generate_check.py [folder] [--wsl] [--per-input 20] [--rl] [--tune]
 
 It probes the install, samples from each of the four generators with the markup phase 0 used,
 and cancels a long de novo run. With ``--rl`` it also runs reinforcement learning scored by
 chemsuite itself (phase 2): the same campaign twice, once through our ``ExternalProcess`` scorer
 and once through REINVENT's own QED component, which is what measures the bridge's share of a
-step. It writes nothing into the repo: every run folder is under
+step.
+
+With ``--tune`` it fine-tunes a prior on molecules it sampled first (phase 4), then samples from
+the model it wrote, which is the only way to tell that a fine-tuned model is still a model
+REINVENT can read. It writes nothing into the repo: every run folder is under
 *folder* (a temporary directory by default), with the TOML, the log and the CSV left in place.
 
 What a pass looks like (REINVENT 4.9.34, WSL + CUDA, 2026-12-01):
@@ -65,6 +69,7 @@ from chemsuite.generate.runner import (
     learn,
     probe,
     sample,
+    tune,
     worker_for,
 )
 from chemsuite.generate.score import VALUE_SUFFIX
@@ -75,6 +80,7 @@ from chemsuite.generate.stage import (
     summary_csv,
 )
 from chemsuite.generate.stage import render_toml as render_learning
+from chemsuite.generate.tune import TuneOptions
 
 #: the seeds phase 0 sampled from, in REINVENT's own markup
 SEEDS: dict[str, list[str]] = {
@@ -88,6 +94,9 @@ CANCEL_WANTED = 300_000
 CANCEL_AFTER_S = 12.0
 #: steps of reinforcement learning, as phase 0 §4b ran
 RL_STEPS = 25
+#: molecules sampled to fine-tune on, and the epochs a fine-tune runs for (phase 4)
+TUNE_MOLECULES = 200
+TUNE_EPOCHS = 10
 #: molecules in the batch the scorer is timed on, on its own
 BATCH_ROWS = 128
 #: REINVENT's own QED component, which the chemsuite-scored campaign is measured against. It is
@@ -142,11 +151,85 @@ def check(found: Interpreter, priors: Path, root: Path, args: argparse.Namespace
             failed += 1
 
     failed += cancelled_run(found, priors, root / "cancel")
+    if args.tune:
+        failed += tuning_run(found, priors, root / "tune", args.epochs)
     if args.rl:
         scorer_alone(root / "scorer")
         failed += learning_run(found, priors, root / "rl", args.steps)
     close_workers()
     return 1 if failed else 0
+
+
+def tuning_run(found: Interpreter, priors: Path, folder: Path, epochs: int) -> int:
+    """Fine-tune a prior, then sample from the model it wrote.
+
+    The molecules trained on are sampled from the prior first, so the script needs no data of its
+    own; what is being measured is the plumbing and the clock, not whether a chemist's series can
+    be learned in ten epochs. Sampling from the result is the part that cannot be faked: a model
+    file REINVENT cannot read would fail only here.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    drawn = sample(
+        found,
+        folder / "input",
+        SampleOptions(generator="denovo", per_input=TUNE_MOLECULES),
+        [],
+        priors,
+    )
+    molecules = list(drawn.columns.get("Structure", []))
+    say(f"tune: {len(molecules)} molecules sampled to train on")
+    if len(molecules) < 20:
+        say("    FAILED: too few molecules to fine-tune on")
+        return 1
+
+    failed = 0
+    for key, wanted in (("denovo", epochs), ("analogs", max(1, epochs // 3))):
+        options = TuneOptions(generator=key, epochs=wanted)
+        seen: list[int] = []
+        start = time.monotonic()
+        try:
+            made = tune(found, folder / key, options, molecules, priors, epochs=seen.append)
+        except GenerateError as err:
+            say(f"tune ({key}): FAILED: {err}")
+            failed += 1
+            continue
+        taken = time.monotonic() - start
+        say(
+            f"tune ({key}): {made.epochs} of {wanted} epochs in {taken:.1f} s, "
+            f"{taken / max(1, made.epochs):.2f} s an epoch"
+        )
+        say(
+            f"    trained on {made.trained}, held back {made.held_back}, "
+            f"kept epoch {made.best_epoch} (loss {made.best_loss:.3f}), "
+            f"{made.size / 1024 / 1024:.0f} MB"
+        )
+        if not made.ok:
+            say("    FAILED: no model was written")
+            failed += 1
+            continue
+        if len(seen) != made.epochs:
+            say(f"    FAILED: {len(seen)} epochs reported, {made.epochs} run")
+            failed += 1
+        failed += sampled_from_model(found, priors, folder / f"{key}-after", key, made.model)
+    return failed
+
+
+def sampled_from_model(
+    found: Interpreter, priors: Path, folder: Path, key: str, model: Path
+) -> int:
+    """Generate from a fine-tuned model, which is what a chemist does with one."""
+    options = SampleOptions(generator=key, per_input=20, model=str(model))
+    seeds = SEEDS[key] if generator_for(key).seeds else []
+    start = time.monotonic()
+    try:
+        made = sample(found, folder, options, seeds, priors)
+    except GenerateError as err:
+        say(f"    FAILED: the fine-tuned model would not sample: {err}")
+        return 1
+    say(f"    sampled {made.count} molecules from it in {time.monotonic() - start:.1f} s")
+    for smiles in made.columns.get("Structure", [])[:3]:
+        say(f"        {smiles}")
+    return 0 if made.count else 1
 
 
 def cancelled_run(found: Interpreter, priors: Path, folder: Path) -> int:
@@ -355,6 +438,10 @@ def main(argv: list[str]) -> int:
         "--rl", action="store_true", help="also run reinforcement learning scored by chemsuite"
     )
     parser.add_argument("--steps", type=int, default=RL_STEPS, help="steps of learning")
+    parser.add_argument(
+        "--tune", action="store_true", help="also fine-tune a prior and sample from the model"
+    )
+    parser.add_argument("--epochs", type=int, default=TUNE_EPOCHS, help="epochs of fine-tuning")
     args = parser.parse_args(argv)
 
     python = os.environ.get("CHEMSUITE_REINVENT_PYTHON", "")

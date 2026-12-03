@@ -731,6 +731,62 @@ optional `[diversity_filter]`. Continuing a campaign from its checkpoint is deli
 later. Checked against the real install with `scripts/review/generate_check.py --rl`, which now
 drives the shipped `runner.learn()` instead of the worker by hand.
 
+**Phase 4 done 2026-12-02: Design ▸ Fine-tune… and the Models pane**
+([generate/phase4.md](generate/phase4.md)) — the last planned phase. A chemist picks rows, and the
+generator learns them: `generate/tune.py` writes the transfer-learning config and splits the
+molecules (a tenth held back, seeded so the same rows split the same way), `runner.tune()` runs it
+with progress by epoch and keeps **the epoch REINVENT called best**, renamed over `model.prior`,
+deleting the other checkpoints — each is the size of the prior, and REINVENT writes one every save
+epoch. The models are a **document part by path**, not in the document (22 MB for de novo, 77 for
+Mol2Mol), listed in the **Models** pane with what each learned, and offered to Generate and
+Optimize in a shared **Model** row — in a campaign as the *agent*, with the stock prior still the
+anchor the KL term pulls against. There is no loss curve, deliberately: REINVENT's per-epoch loss
+goes to TensorBoard or a `[responder]` URL and never to the console, so progress is epochs and the
+verdict is its own closing line. Measured on the real install through
+`scripts/review/generate_check.py --tune`: de novo 3.88 s an epoch, Analogs 96.45 s (it trains on
+*pairs*), and both models sampled afterwards — the one check a fake cannot do. De novo and Analogs
+only, on upstream's advice about LibInvent and LinkInvent.
+
+**What of REINVENT4 is still not exposed** (audited 2026-12-02 against the 4.9.34 install, in
+rough order of what a chemist would miss). None of it is in flight; each is its own piece of work.
+
+1. **REINVENT's own scoring components in the objective** — about thirty in its plugin registry:
+   `physchem`, `TPSA`, `similarity`, `path_similarity`, `matching_substructure`, `group_count`,
+   `mol_volume`, `PMI`, `SAScore`, `custom_alerts`, `reaction_filter`, `MMP`, and the external
+   ones (SynthSense/CAZP, DockStream, Icolos, maize, chemprop, QPTUNA, generic REST, OpenEye
+   ROCS). `stage.py` already writes chemsuite as **one ordinary `ExternalProcess` component** so
+   these can sit beside it; what is missing is a kind in the objective grid that names a REINVENT
+   component and its `params`, and a decision per component about which to offer (several need an
+   external install of their own, and OpenEye and QPTUNA are out on licence). The most wanted are
+   probably SAScore, `matching_substructure` as a hard constraint, and `reaction_filter`.
+2. **Several stages in a campaign** (curriculum learning). `[[stage]]` is a list upstream and its
+   own examples ship `stage1_scoring.toml`/`stage2_scoring.toml`: tighten the objective, or swap
+   it, once the first goal is reached. chemsuite writes exactly one stage. The Campaign pane would
+   have to draw a curve with the stage boundaries on it.
+3. **The rest of staged learning's own options**: **inception** (seeding the agent with known good
+   molecules, which upstream documents as the biggest early win), `use_checkpoint` to **continue a
+   campaign** from where it stopped (`Campaign.checkpoint()` already finds the file), the three
+   diversity filters that each need a parameter of their own (`ScaffoldSimilarity`,
+   `PenalizeSameSmiles`, `BitBirchDiversityFilter`), and the **learning strategy**:
+   `LearnOptions.strategy` and `stage.py` already carry all four REINVENT has (`dap`, `mauli`,
+   `mascof`, `sdap`) but the Optimize dialog has no field for it, so every campaign runs `dap`.
+   The strategy is one combo in More Options; the others are each a small piece.
+4. **The two run types chemsuite drives not at all**: `scoring` (score a file of SMILES with
+   REINVENT's components — largely redundant, since chemsuite scores a table better, and worth
+   building only if (1) lands) and `enumeration` (peptide variants with Pepinvent, "a nicety" when
+   the plan was written). **Pepinvent** itself, and the two `*_transformer_pubchem` priors for
+   LibInvent and LinkInvent, are not offered as generators either: peptides are a different
+   workflow, and those two priors write atom-map numbers into their SMILES that would have to be
+   stripped. Also unwritten: REINVENT's top-level `seed`, which would make a run reproducible, and
+   LibInvent/LinkInvent **fine-tuning**, which needs a two-column input file chemsuite does not
+   build and which upstream advises against.
+
+Also still open from the plan's own questions: whether REINVENT's SynthSense/CAZP should point at
+the AiZynthFinder environment chemsuite already configures or whether route counts come through
+chemsuite's own scorer (part of item 1), and **docking and route counts as endpoint kinds**, which
+cost seconds a molecule and so need a budget rather than a place in the objective's list. The
+**five upstream defects** phase 0 found are still worth reporting to MolecularAI.
+
 ### 7a. Proteins: from viewer to medicinal-chemistry workspace (revised 2026-11-11)
 
 Proteins are stored in the document; ligands are table rows linked to their protein by a

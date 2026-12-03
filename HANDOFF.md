@@ -199,6 +199,46 @@ other machine can pick it up. Update it at the end of a session that leaves work
   find the campaign still there. Continuing a campaign from its checkpoint is a later item by
   agreement.
 
+- **REINVENT4 phase 4 done — the last planned phase** (2026-12-02, Windows; ROADMAP §7.0i,
+  [docs/generate/phase4.md](docs/generate/phase4.md)). **Design ▸ Fine-tune…**, the **Models**
+  pane, and a **Model** row in Generate and Optimize. New: `generate/tune.py` (the
+  transfer-learning config, the seeded split, `epoch_of`/`best_epoch_of`), `runner.tune()` +
+  `TuneResult`, a `model` field on `SampleOptions` and `LearnOptions` (with `config.model_in`),
+  and in `tools/generate`: `models.py` (the document part), `tune_dialog.py`, `models_panel.py`,
+  `model_row.py`. `generate_check.py` gained `--tune`; user guide §11 has three new sections.
+
+  **Five things to know before changing it.**
+  1. **The model is kept by path, never in the document** — 22 MB for de novo, 77 for Mol2Mol.
+     A cleared cache or the other machine leaves it listed and `(missing)`, which
+     `ModelChoice.problem()` refuses before a run rather than halfway through one.
+  2. **The epoch kept is REINVENT's "best validation loss" epoch**, not the last: its checkpoint
+     is renamed over `model.prior` and the others are deleted, because REINVENT writes one every
+     save epoch *and* samples a batch for its own report there. That is why `save_every` spreads
+     about ten over the run instead of saving every epoch.
+  3. **There is no loss curve, by agreement.** The per-epoch loss reaches only TensorBoard or a
+     `[responder]` URL REINVENT POSTs JSON to; progress is epochs, read from tqdm's own bar
+     (`Epoch 3|…`, which arrives as a line because the worker reads its child in text mode) or
+     CUDA's per-epoch memory line.
+  4. **In a campaign the fine-tuned model is the `agent_file`**; `prior_file` stays the stock
+     prior, since that is what the KL term pulls against.
+  5. **The 20-structure floor is chemsuite's judgment**, not REINVENT's: the real install trains
+     on two molecules in 7 s (phase 4 §3). `FAKE_REINVENT_TUNE` is the fake's knob (`""`, `fail`,
+     `wait`).
+
+  Measured on the install: de novo **3.88 s an epoch**, Analogs **96.45 s** (Mol2Mol trains on
+  *pairs*), both models sampled afterwards.
+
+  **Still not done:** the GUI half of the manual pass — Design ▸ Fine-tune… on a real series,
+  the Models pane, Generate and Optimize with that model chosen, then save and reopen.
+
+  **What of REINVENT is still not exposed** was audited on 2026-12-02 and written up as four
+  numbered items at the end of ROADMAP §7.0i — REINVENT's own scoring components in the objective
+  (the one worth doing first), several stages in a campaign, the rest of staged learning's options
+  (inception, `use_checkpoint`, the three remaining diversity filters, the learning strategy
+  combo), and the `scoring`/`enumeration` run types with Pepinvent. Each generator is now labeled
+  with REINVENT's own name for its model (`Generator.engine`, so the combos read
+  **Analogs (Mol2Mol)**), which is what makes that list readable against REINVENT's documentation.
+
 - **Permeability** (2026-11-25, Windows, committed to `dev` as `647054e`; ROADMAP §7.0d, plan
   approved in-session). **Done and shipping:** two models at Chemistry ▸ Calculate ▸
   Permeability…, MDR1-MDCK ER (0.360 MAE, R² 0.512, SVR) and Caco-2 (0.354 MAE, R² 0.655,

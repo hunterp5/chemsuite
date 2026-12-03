@@ -167,12 +167,27 @@ The sketch this replaced:
   the panel is open; the score curve is one of our own plots, not TensorBoard; molecules stream
   into the table as the summary CSV grows. The interesting view is the run projected onto the
   training set's GTM/TMAP landscape — did it leave the series?
-- **Phase 4, transfer learning.** Fine-tune a prior on the rows of a project series
-  (`input_model_file`, `smiles_file`, `[parameters.pairs]` for Mol2Mol, `num_epochs`). This is
-  the one mode that genuinely wants a GPU, and it writes a model file the document must
-  reference by path, not contain.
 - Later or never: `enumeration` (peptide variants) is a nicety; their `data_pipeline` is
   skipped, we have our own standardizer.
+
+## 6a. Phase 4 — transfer learning, as built
+
+**Done 2026-12-02 ([generate/phase4.md](generate/phase4.md)).** Design ▸ Fine-tune… trains a prior
+on the rows a chemist chose through `runner.tune()`, and Generate and Optimize gain a **Model** row
+that runs the result in the prior's place — as `model_file` when sampling, and as `agent_file` with
+the stock prior still the anchor in a campaign. **De novo and Analogs only**, on upstream's own
+advice about LibInvent and LinkInvent. A tenth of the rows is held back by default, because
+REINVENT names the epoch that trained best only when it has a validation set — and that epoch's
+checkpoint, not the last one, is the model chemsuite keeps; every other checkpoint is deleted,
+since each is the size of the prior. There is **no loss curve**: REINVENT's per-epoch loss reaches
+only TensorBoard or a `[responder]` URL, so progress is epochs (tqdm's own bar, or CUDA's
+per-epoch memory line) and the verdict is its closing "best validation loss" line. The model file
+lives in the cache and the document keeps the **path**: at 22 to 95 MB it cannot live in the
+document, so a cleared cache or another machine leaves it listed and missing, which the Models
+pane says and the dialogs refuse.
+
+Left for later, deliberately: **continuing a campaign from its checkpoint**, the three diversity
+filters that need a parameter of their own, and LibInvent/LinkInvent fine-tuning.
 
 ## 7. Testing
 
@@ -190,5 +205,6 @@ module and through a real pipe, since REINVENT's end of it cannot be.
 3. Whether a cancelled staged-learning run can keep its checkpoint on Windows.
 4. Whether REINVENT's SynthSense/CAZP component should be pointed at the AiZynthFinder env we
    already have configured, or whether route counts come through our own scorer instead.
-5. Whether generated molecules default to a new document or to appended rows — the chemist's
-   habit decides, and it is worth asking after phase 1 is usable.
+5. ~~Whether generated molecules default to a new document or to appended rows.~~ **Answered
+   2026-12-02: a new window**, which is what Generate, Optimize and the panes' Open Molecules all
+   do; adding to the table you started from stays as the other choice in the Output section.

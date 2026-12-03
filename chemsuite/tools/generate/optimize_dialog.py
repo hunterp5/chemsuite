@@ -47,6 +47,7 @@ from chemsuite.generate.runner import learn, missing_prior_for
 from chemsuite.generate.stage import FILTERS, LearnOptions
 
 from .campaign import DONE, FAILED, PART_KEY, STOPPED, Campaigns, new_campaign
+from .model_row import ModelChoice
 from .objective_grid import ObjectiveGrid
 
 DEVICES = (("auto", "Automatic"), ("cuda", "GPU"), ("cpu", "CPU"))
@@ -68,6 +69,10 @@ STEPS_HELP = (
     "A few hundred steps is usual."
 )
 SCORE_HELP = "The run ends early once a batch's mean score reaches this."
+AGENT_HELP = (
+    "What the campaign trains: the prior REINVENT ships, or a model fine-tuned on this "
+    "document's own molecules. The stock prior stays the anchor either way."
+)
 SIGMA_HELP = "How hard the score pulls the generator away from its prior. REINVENT's default 128."
 RATE_HELP = "The optimizer's learning rate."
 FILTER_HELP = (
@@ -120,9 +125,11 @@ class OptimizeDialog(ToolDialog):
         method = self.section("Method")
         self.generator = QComboBox()
         for item in GENERATORS:
-            self.generator.addItem(item.title, item.key)
+            self.generator.addItem(item.label, item.key)
         self.generator.setCurrentIndex(max(0, self.generator.findData("denovo")))
         method.row("Generator", self.generator, help=GENERATOR_HELP)
+        self.model = ModelChoice(ctx)
+        method.row("Model", self.model, help=AGENT_HELP)
         self.steps = QSpinBox()
         self.steps.setRange(1, 100_000)
         self.steps.setValue(100)
@@ -183,6 +190,7 @@ class OptimizeDialog(ToolDialog):
         self.generator.currentIndexChanged.connect(self._follow_generator)
         self.filter_kind.currentIndexChanged.connect(self._follow_filter)
         self.grid.changed.connect(self.refresh)
+        self.model.changed.connect(self.refresh)
         self.remember(
             ctx,
             "generate_optimize",
@@ -219,6 +227,7 @@ class OptimizeDialog(ToolDialog):
         generator = self.chosen()
         self.inputs.setVisible(generator.seeds > 0)
         self.inputs.set_help(self.structure, SEED_HELP.get(generator.key, ""))
+        self.model.set_generator(generator.key)
         self.seed_strategy.setEnabled(generator.strategies)
         self.randomize.setEnabled(generator.randomizes)
         self.refresh()
@@ -251,12 +260,16 @@ class OptimizeDialog(ToolDialog):
             bucket_size=self.bucket.value(),
             minscore=self.minscore.value(),
             limit=self.limit.value(),
+            model=self.model.value(),
         )
 
     def problem(self) -> str:
         ready = ready_problem(settings_hub().settings)
         if ready:
             return ready
+        chosen = self.model.problem()
+        if chosen:
+            return chosen
         options = self.options()
         gap = missing_prior_for(options.generator, self.priors)
         if gap:
@@ -291,7 +304,7 @@ class OptimizeDialog(ToolDialog):
         key = _stamp(options.generator)
         folder = ctx.cache_folder("reinvent") / "campaigns" / key
         append = self.output.value() == "append"
-        title = self.chosen().title
+        title = self.chosen().label
 
         part: Campaigns = ctx.document_part(PART_KEY, Campaigns)
         campaign = part.add(new_campaign(key, title, options, objective, folder))

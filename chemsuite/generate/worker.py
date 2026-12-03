@@ -133,7 +133,18 @@ def _notable(line):
     REINVENT logs one ERROR for an intact prior whose embedded hash is stale (phase 0 section 5a),
     so nothing here decides success or failure; this only picks what the status bar shows.
     """
-    for mark in ("Starting", "Step:", "Sampled", "Collected", "Finished", "Time taken"):
+    # "Epoch" is transfer learning's: tqdm's own bar carries it, and so does a CUDA run's
+    # per-epoch memory line (phase 4), which is all the progress that run type prints.
+    for mark in (
+        "Starting",
+        "Step:",
+        "Epoch",
+        "epoch",
+        "Sampled",
+        "Collected",
+        "Finished",
+        "Time taken",
+    ):
         if mark in line:
             return True
     return False

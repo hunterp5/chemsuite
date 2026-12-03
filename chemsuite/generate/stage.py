@@ -44,8 +44,10 @@ from .config import (
     GENERATOR_BY_KEY,
     a_bool,
     a_float,
+    a_str,
     an_int,
     generator_for,
+    model_in,
     toml_bool,
     toml_string,
     wsl_file,
@@ -97,6 +99,9 @@ class LearnOptions:
     minscore: float = 0.4
     #: how many of the campaign's molecules reach the table, best score first (0: all of them)
     limit: int = 1000
+    #: a fine-tuned model to start the agent from (phase 4), as a path on *this* machine; the
+    #: prior it was fine-tuned from stays the prior, because that is what the KL term anchors to
+    model: str = ""
 
     def to_json(self) -> dict:
         return {
@@ -115,6 +120,7 @@ class LearnOptions:
             "bucket_size": int(self.bucket_size),
             "minscore": float(self.minscore),
             "limit": int(self.limit),
+            "model": self.model,
         }
 
     @classmethod
@@ -145,6 +151,7 @@ class LearnOptions:
             bucket_size=an_int(raw.get("bucket_size"), blank.bucket_size),
             minscore=a_float(raw.get("minscore"), blank.minscore),
             limit=an_int(raw.get("limit"), blank.limit),
+            model=a_str(raw.get("model"), blank.model),
         )
 
     def problem(self) -> str:
@@ -219,7 +226,9 @@ def learn_paths(options: LearnOptions, folder: Path, priors: Path, wsl: bool) ->
     prior = wsl_file(priors / generator.prior, wsl)
     return LearnPaths(
         prior=prior,
-        agent=prior,  # a fresh campaign starts the agent as a copy of the prior
+        # A fresh campaign starts the agent as a copy of the prior; a fine-tuned model takes the
+        # agent's place and leaves the prior alone, which is what the run's KL term pulls against.
+        agent=wsl_file(model_in(options.model, generator, priors), wsl),
         checkpoint=wsl_file(folder / CHECKPOINT, wsl),
         prefix=wsl_file(folder / PREFIX, wsl),
         executable=wsl_file(sys.executable, wsl),

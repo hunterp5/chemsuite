@@ -64,6 +64,15 @@ class TestTheGenerators:
         wanted = {item.prior for item in GENERATORS}
         assert wanted == {item.name for item in priors.NEEDED}
 
+    def test_each_one_is_labeled_with_the_model_reinvent_calls_it(self) -> None:
+        # So a chemist reading REINVENT's own configs, logs or papers can tell which is which.
+        assert {item.key: item.label for item in GENERATORS} == {
+            "analogs": "Analogs (Mol2Mol)",
+            "rgroups": "R-groups (LibInvent)",
+            "linker": "Linker (LinkInvent)",
+            "denovo": "De novo (Reinvent)",
+        }
+
     def test_an_unknown_key_is_an_error_rather_than_a_default(self) -> None:
         with pytest.raises(KeyError):
             generator_for("pepinvent")

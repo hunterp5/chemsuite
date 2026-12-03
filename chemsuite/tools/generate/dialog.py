@@ -38,6 +38,8 @@ from chemsuite.generate.priors import priors_folder
 from chemsuite.generate.result import Generated
 from chemsuite.generate.runner import missing_prior, sample
 
+from .model_row import STOCK, ModelChoice
+
 DEVICES = (("auto", "Automatic"), ("cuda", "GPU"), ("cpu", "CPU"))
 STRATEGIES = (("multinomial", "Multinomial"), ("beamsearch", "Beam search"))
 OUTPUTS = (("new", "New window"), ("append", "Add to this table"))
@@ -87,8 +89,10 @@ class GenerateDialog(ToolDialog):
         method = self.section("Method")
         self.generator = QComboBox()
         for item in GENERATORS:
-            self.generator.addItem(item.title, item.key)
+            self.generator.addItem(item.label, item.key)
         method.row("Generator", self.generator, help=GENERATOR_HELP)
+        self.model = ModelChoice(ctx)
+        method.row("Model", self.model, help=STOCK)
         self.per_input = QSpinBox()
         self.per_input.setRange(1, 100_000)
         self.per_input.setValue(100)
@@ -118,6 +122,7 @@ class GenerateDialog(ToolDialog):
 
         self.generator.currentIndexChanged.connect(self._follow_generator)
         self.strategy.changed.connect(self._follow_strategy)
+        self.model.changed.connect(self.refresh)
         self.remember(
             ctx,
             "generate",
@@ -143,6 +148,7 @@ class GenerateDialog(ToolDialog):
         generator = self.chosen()
         self.inputs.setVisible(generator.seeds > 0)
         self.inputs.set_help(self.structure, SEED_HELP.get(generator.key, ""))
+        self.model.set_generator(generator.key)
         self._follow_strategy()
 
     def _follow_strategy(self) -> None:
@@ -171,12 +177,16 @@ class GenerateDialog(ToolDialog):
             temperature=self.temperature.value(),
             device=self.device.value(),
             drop_input=self.drop_input.isChecked(),
+            model=self.model.value(),
         )
 
     def problem(self) -> str:
         ready = ready_problem(settings_hub().settings)
         if ready:
             return ready
+        chosen = self.model.problem()
+        if chosen:
+            return chosen
         gap = missing_prior(self.options(), self.priors)
         if gap:
             return gap
@@ -206,7 +216,7 @@ class GenerateDialog(ToolDialog):
         priors = self.priors
         folder = ctx.cache_folder("reinvent") / "runs" / _stamp(options.generator)
         append = self.output.value() == "append"
-        title = self.chosen().title
+        title = self.chosen().label
 
         def work(job):
             # No messages callback: every set_summary in the app is called from the GUI thread,

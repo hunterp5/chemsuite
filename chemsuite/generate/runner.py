@@ -65,6 +65,21 @@ from .stage import (
     summary_csv,
 )
 from .stage import render_toml as render_learning
+from .tune import (
+    MODEL_FILE,
+    TRAINING_FILE,
+    VALIDATION_FILE,
+    TuneOptions,
+    best_epoch_of,
+    checkpoint_for,
+    checkpoints_in,
+    epoch_of,
+    model_file,
+    render_smiles,
+    split,
+    tune_paths,
+)
+from .tune import render_toml as render_tuning
 
 log = logging.getLogger(__name__)
 
@@ -80,6 +95,8 @@ PROBE_TIMEOUT_S = 180.0
 Messages = Callable[[str], None]
 #: called with each step a campaign reports, as its log line gave it
 Steps = Callable[[StepLine], None]
+#: called with each epoch a fine-tune reaches
+Epochs = Callable[[int], None]
 
 
 class GenerateError(WorkerError):
@@ -287,6 +304,153 @@ def learn(
     if not reply.ok:
         raise GenerateError(f"{reply.error}\n{reply.tail}".strip())
     return read_learned(output, limit=options.limit)
+
+
+@dataclass(frozen=True)
+class TuneResult:
+    """What a fine-tune produced: the model worth keeping, and how the training went."""
+
+    #: the model file to use from now on, or None when the run wrote nothing
+    model: Path | None = None
+    #: molecules trained on, and molecules held back
+    trained: int = 0
+    held_back: int = 0
+    #: the last epoch the run reached
+    epochs: int = 0
+    #: the epoch REINVENT called best and its validation loss (0 and NaN without a validation set)
+    best_epoch: int = 0
+    best_loss: float = float("nan")
+    #: how big the model is, in bytes
+    size: int = 0
+
+    @property
+    def ok(self) -> bool:
+        return self.model is not None
+
+
+def tune(
+    found: Interpreter,
+    folder: Path,
+    options: TuneOptions,
+    smiles: list[str],
+    priors: Path,
+    *,
+    model: str = "",
+    progress: Progress | None = None,
+    cancel: CancelToken | None = None,
+    epochs: Epochs | None = None,
+    messages: Messages | None = None,
+    reuse: bool = True,
+) -> TuneResult:
+    """Fine-tune a prior on *smiles* in *folder*, and keep the model worth keeping.
+
+    The molecules are split into a training and a validation file (:func:`tune.split`), and when
+    there was a validation set the **checkpoint of the epoch REINVENT called best** is what is
+    kept, not the last one: the last epoch of a fine-tune is usually the most overfitted. Every
+    other checkpoint is deleted, because each is the size of the prior.
+
+    A cancel raises :class:`~chemsuite.core.jobs.Cancelled` carrying whatever checkpoint had been
+    written, since a half-trained model is still a model.
+    """
+    folder.mkdir(parents=True, exist_ok=True)
+    training, held = split(smiles, options)
+    (folder / TRAINING_FILE).write_text(render_smiles(training), encoding="utf-8", newline="\n")
+    if held:
+        (folder / VALIDATION_FILE).write_text(render_smiles(held), encoding="utf-8", newline="\n")
+
+    paths = tune_paths(options, folder, priors, found.wsl, model)
+    toml = folder / "tune.toml"
+    toml.write_text(render_tuning(options, paths), encoding="utf-8", newline="\n")
+    log_file = folder / "tune.log"
+    wanted = max(1, int(options.epochs))
+    seen = _Training()
+
+    def line(text: str) -> None:
+        if seen.read(text):
+            if progress is not None:
+                progress(min(seen.epoch, wanted), wanted)
+            if epochs is not None:
+                epochs(seen.epoch)
+        if messages is not None:
+            messages(text)
+
+    if progress is not None:
+        progress(0, wanted)
+    worker = worker_for(found) if reuse else Worker(found)
+    try:
+        reply = worker.sample_one(
+            wsl_file(toml, found.wsl),
+            wsl_file(log_file, found.wsl),
+            options.device,
+            cancel,
+            line,
+        )
+    except Cancelled:
+        worker.close()
+        raise Cancelled(_tuned(folder, seen, len(training), len(held))) from None
+    finally:
+        if not reuse:
+            worker.close()
+
+    if not reply.ok:
+        raise GenerateError(f"{reply.error}\n{reply.tail}".strip())
+    return _tuned(folder, seen, len(training), len(held))
+
+
+class _Training:
+    """What the run's log has said so far: the epoch it is on, and its verdict."""
+
+    def __init__(self) -> None:
+        self.epoch = 0
+        self.best_epoch = 0
+        self.best_loss = float("nan")
+
+    def read(self, text: str) -> bool:
+        """Take *text* in; True when it moved the epoch on."""
+        epoch, loss = best_epoch_of(text)
+        if epoch:
+            self.best_epoch, self.best_loss = epoch, loss
+            return False
+        found = epoch_of(text)
+        if found > self.epoch:
+            self.epoch = found
+            return True
+        return False
+
+
+def _tuned(folder: Path, seen: _Training, trained: int, held: int) -> TuneResult:
+    """The model to keep, with everything else the run wrote cleaned up."""
+    kept = _model_to_keep(folder, seen.best_epoch)
+    if kept is not None and kept.name != MODEL_FILE:
+        # The best epoch's checkpoint becomes the model: the last epoch of a fine-tune is
+        # usually the most overfitted one, and the chemist should not have to know that.
+        final = model_file(folder)
+        final.unlink(missing_ok=True)
+        kept = kept.replace(final)
+    for leftover in checkpoints_in(folder):
+        leftover.unlink(missing_ok=True)
+    return TuneResult(
+        model=kept,
+        trained=trained,
+        held_back=held,
+        epochs=seen.epoch,
+        best_epoch=seen.best_epoch,
+        best_loss=seen.best_loss,
+        size=kept.stat().st_size if kept is not None else 0,
+    )
+
+
+def _model_to_keep(folder: Path, best_epoch: int) -> Path | None:
+    """The best epoch's checkpoint, else the final model, else the last checkpoint written."""
+    if best_epoch:
+        chosen = checkpoint_for(folder, best_epoch)
+        if chosen.is_file():
+            return chosen
+    final = model_file(folder)
+    if final.is_file():
+        return final
+    written = checkpoints_in(folder)
+    return written[-1] if written else None
 
 
 def probe(found: Interpreter | None) -> tuple[bool, str]:
