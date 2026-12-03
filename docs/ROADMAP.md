@@ -7,26 +7,26 @@ conformers and the Data menu. This roadmap covers what comes next:
 - improvements to the tools chemsuite already has, starting with search;
 - the rest of MolManager's features, ranked by value and install cost.
 
-Decisions so far: QSAR, Auto QSAR and CoMSIA (phase 7d), skipped at first, are back on the
-roadmap since 2026-11-17 (§6 Tier 1). Metabolite prediction (BioTransformer: rule-based
+Decisions so far: QSAR, Auto QSAR and CoMSIA (phase 7d), skipped at first, came back on the
+roadmap on 2026-11-17 (§6 Tier 1); QSAR and Auto QSAR are built, CoMSIA is not. Metabolite prediction (BioTransformer: rule-based
 metabolite structures from an external Java tool) is dropped from the plan; **ML site-of-metabolism
 prediction, a different thing, is in since 2026-11-17** (§7.0f), with CYP inhibition after it.
 Groovy and custom themes stay. External
 tools (Gnina, AiZynthFinder…) will be integrated, so their paths are already in
 Settings. Settings… sits in the app menu on macOS and the Edit menu elsewhere. Tool dialogs close on OK
 and their jobs run in the background (§2). A robust drawing sketcher that works with the table
-is needed (§6, tier 2).
+was decided to be needed (§6, tier 2) and is built.
 
 ---
 
 ## 1. Where things stand
 
-| Area | chemsuite now | MolManager |
-|---|---|---|
-| Background work | `JobRunner`, 3 threads plus a process pool. Every job shows a **modal** progress dialog, so you can only wait or cancel. | A serial queue for heavy jobs, a fast lane for quick ones, and a **Processes** window (running, queued, elapsed time, cancel, clear queue). It keeps the computer awake while jobs run. |
-| Logging | Python `logging` to stderr only. Errors pop up a dialog. | An in-memory session log of 10,000 entries (logging, status messages, job events), a **Log** window with level filter and text search, and an audit log for IT. |
-| Search | A quick search bar (all columns; match case, whole cell, regex), Find and Replace, and filter cards (range, text, category). | A search panel with several criteria rows (column + text, partial or case options), **substructure search** with AND/OR term groups, saved with the session. |
-| Settings | In progress: settings core, IT policy, themes, command IDs, Open Recent, status bar toggle. | Theme, fonts, hotkeys, tool paths, status bar. |
+**All four gaps this roadmap opened with are closed** (re-checked against the code 2026-12-02):
+background work (§2: two lanes and the Jobs panel), logging (§3: the Logbook and the Log
+window), search (§4: structure, advanced and quick search with saved filter sets) and Settings
+(`app/shell/settings_dialog.py`, `settings_hub.py`, `custom_theme_dialog.py`, with the
+custom-theme editor). What is left is in §5 (the tools' remaining polish), §6 (the MolManager
+features still missing) and §7/§7a (the phased features).
 
 ---
 
@@ -139,7 +139,7 @@ sets. Data ▸ Copy Shown Rows to New Document opens the shown rows, in view ord
 unsaved document. Like the other view state, changing filters does not mark the document
 modified.
 
-1. **Structure search** (Edit ▸ Structure Search…, and a card in the Filters panel):
+1. ✅ **Structure search** (Edit ▸ Structure Search…, and a card in the Filters panel):
    - **Modes:**
      - *substructure*, from SMILES or SMARTS, drawn or pasted;
      - *exact match*, ignoring or respecting stereochemistry;
@@ -150,7 +150,7 @@ modified.
    - **Highlighting:** matched atoms are highlighted in the table's structure drawings.
      `render_png` already takes `highlight_atoms`.
    - **What happens to the matches:** show only them, select them, or add them to a list.
-2. **Advanced search** (Edit ▸ Advanced Search…, a panel):
+2. ✅ **Advanced search** (Edit ▸ Advanced Search…, a panel):
    - **Rows of criteria.** Each row is a column (or "any column"), an operator and a value.
      - Text operators: contains, equals, starts with, regex, is blank.
      - Number operators: =, ≠, <, >, between.
@@ -161,11 +161,8 @@ modified.
 3. ✅ **Quick search bar** (done 2026-11-07):
    - field syntax such as `ID:CPD-12`, `pIC50>7` or `"exact phrase"`;
    - a history dropdown, and a count of matches as you type.
-4. **Filters:**
-   - a **substructure card**;
-   - filters **saved with the document** (a noted follow-up);
-   - named filter sets ("Actives, MW < 450") you can switch between;
-   - "Copy filtered rows to a new document".
+4. ✅ **Filters** (all four done, see the status above): a substructure card, filters saved
+   with the document, named filter sets, and Data ▸ Copy Shown Rows to New Document.
 5. ✅ **Find and Replace** (done 2026-11-07): searching within the selection or within chosen
    columns, and replacing with regex groups.
 
@@ -182,59 +179,71 @@ modified.
     2026-11-07.
   - ✅ Larger hover previews, done 2026-11-07.
   - ✅ "Copy as SMILES / image" (cell menu ▸ Copy As).
-- **Plots**
-  - Colour-range controls and marker shapes.
-  - A density mode (hexbin) for 200k points.
-  - A radar plot for MPO profiles.
-  - Several Y columns on one plot.
-  - Saved plot templates.
-- **Browser:** sort options, a size slider, and pinning compounds to compare them
-  side by side.
+- **Plots** (checked against `app/plots/spec.py` and `controls.py`, 2026-12-02)
+  - ✅ Color-range controls (`color_range`, `size_range`, `point_sizes`, the color map and
+    its reverse switch).
+  - ✅ A density mode for 200k points (the **Density** kind, on `plotting.data.density_grid`).
+  - ✅ A radar plot for MPO profiles (the **Radar** kind, its axes in `spec.columns`).
+  - **Marker shapes** — still one shape for every series.
+  - **Several Y columns on one plot** — `spec.y` is one column; only Radar takes a set.
+  - **Saved plot templates** — a plot's choices are saved with the document, but there is no
+    named template to apply to another one.
+- **Browser** (`tools/viewer/`, `app/viewer/panel.py`): it follows the table's current row, one
+  compound at a time. Still to do: **sort options, a size slider, and pinning compounds to
+  compare them side by side.**
 - **SAR tools**
-  - MMP neighbourhood map and transform ledger (from MolManager; in §6 Tier 1).
-  - An activity-cliff network plot.
-  - Free-Wilson proposals sent to a design sheet (MolManager's Design Studio idea, without its
-    pKa heuristics).
-- **Similarity and clustering:** a cluster browser (representative compound plus members), and
-  Jarvis-Patrick and sphere exclusion (noted earlier).
+  - ✅ MMP neighborhood map and transform ledger (the Matched Pairs panel, `sar/mmp.py`,
+    `sar/mmp_layout.py`, `tools/sar/mmp_panel.py`).
+  - ✅ An activity-cliff plot: Data ▸ SAR ▸ Activity Cliffs… draws DataWarrior's cliff map,
+    and SALI has its SAS map (`sar/sali.py`, `sar/cliff_depiction.py`).
+  - ✅ Free-Wilson proposals, added as rows ("Add Free-Wilson proposals",
+    `tools/sar/free_wilson_ui.py`); the design sheet MolManager's Design Studio implied is now
+    the Design menu (§7.0i), so no separate sheet is planned.
+- **Similarity and clustering:** Cluster… has Butina, k-means and hierarchical
+  (`analysis/clustering.py`) and Diverse Subset… picks by MaxMin (`analysis/diversity.py`).
+  Still to do: **a cluster browser** (representative compound plus members), and
+  **Jarvis-Patrick and sphere exclusion**.
 
 ## 6. MolManager features not yet in chemsuite
+
+Re-checked against the code 2026-12-02: most of Tier 1 and half of Tier 2 are built. Each row
+says where it stands and, when it is built, where it lives.
 
 **Tier 1: no new dependencies, high daily value**
 
 | Feature | Notes |
 |---|---|
-| Calculator / formula columns | A safe expression language over columns, with math functions and chemistry functions such as `MW(Structure)`. Columns recompute when their inputs change. |
-| Potency standardisation | IC50, Ki or EC50 in any units to pIC50 / pKi, with unit detection. |
-| Structure preparation | RDKit MolStandardize: salt strip, largest fragment, neutralise, canonical tautomer, add or remove Hs. "Fast Prepare" uses sensible defaults. |
-| Scaffolds | Bemis–Murcko and generic scaffolds as columns, plus a scaffold tree or count view (the tree: §7.0h, built 2026-11-25). |
-| Decomposition and enumeration | **Done 2026-11-14:** Chemistry ▸ Decompose (R-Group Decomposition, Fragments by BRICS or RECAP, Central Ring) and Chemistry ▸ Enumerate (Reaction Products with 28 named templates, R-Groups on a Core, Recombine Fragments). **2026-11-15:** Prepare Reagents turns reagents into substituents (13 kinds, the leaving group replaced by an attachment point), and R-Groups on a Core takes a position's substituents From a File…, so a prepared set is reused across cores. |
-| Documents | Duplicate document, send selected rows to a new document, and Notes (a notepad saved in the `.csd`). |
-| Macros | Record and replay sequences of commands with their settings. The new command registry is the base for this. |
-| Random utilities | Random numbers and a random molecule sample. Low priority. Random Numbers and Random Rows are done; random molecules from outside the table (ChEMBL, PubChem) are under External data in Tier 2. |
-| QSAR, Auto QSAR | Added 2026-11-17. **Planned 2026-11-23, [QSAR_PLAN.md](QSAR_PLAN.md):** not MolManager's `qsar_models.py` / `auto_qsar*.py` port but chemsuite's own engine (`chemsuite/qsar/`) — a large descriptor and fingerprint pool, feature selection and model selection inside nested cross-validation, conformal prediction intervals and an applicability domain, regression and classification. Fitted with scikit-learn, applied in numpy; a `.csqm` model archive saves in the document and in a file, applies in another session and refines when rows are added. No new dependency; no chemprop and no torch (QSARtuna is the design reference only). **Built 2026-11-24:** the engine (`chemsuite/qsar/`, 18 modules) and the tool (Data ▸ QSAR ▸ Auto QSAR…, Apply Model…, Refine Model…, and the QSAR Models panel). Every zoo family is exported to flat arrays and checked against scikit-learn to 1e-9, so a saved model applies with numpy alone — a test applies one in a fresh interpreter with `sklearn` blocked at the import hook. Models are kept as document assets, so they save, undo and reopen with the document. |
-| CoMSIA | Added 2026-11-17. MolManager's `comsia.py` (780 lines): 3D-QSAR fields on aligned conformers. Builds on Superpose for the alignment. After QSAR. |
-| Sites of metabolism, CYP inhibition | Added 2026-11-17, see §7.0f and [SOM_PLAN.md](SOM_PLAN.md). Our own model: a score per atom per P450 isoform, then CYP inhibition on the same package. A gradient boosting machine over 34 RDKit atom descriptors and an isoform one-hot (decided 2026-11-18, after measuring it level with a graph network that cost 8.5M parameters). No external tool, no new dependency — scikit-learn is already one — and the trees are vendored in-tree at about 100 KB, so it works offline with no download. |
-| Structural alerts | Added 2026-11-17. **Done 2026-11-25:** Chemistry ▸ Calculate ▸ Structural Alerts… matches RDKit's FilterCatalog sets (PAINS, Brenk, NIH, ZINC, Glaxo, Dundee, BMS, MLSMR, Inpharmatica, SureChEMBL, LINT) and writes a count and a names column per set (`chemsuite/descriptors/alerts.py`, `chemsuite/tools/alerts/`). Matching is on the structure as drawn without explicit hydrogens, in worker processes from 500 rows, and a cancel keeps the rows already matched. Still to come: an alerts filter, and highlighting the matched atoms. |
-| MMP neighbourhood map and transform ledger | Added 2026-11-17. MolManager's `mmp_neighborhood_analysis.py` and its map, plot and ledger views: a compound's matched-pair neighbours around it, and every transform with its count and mean activity change. Builds on Matched Molecular Pairs. **2026-11-18:** the Matched Pairs panel draws transformations and pairs (the change highlighted), shows each transformation's Δ spread, and lists the current compound's transformations (Current Compound): a first step toward the neighborhood view. |
+| Calculator / formula columns | **Done.** Tools ▸ Calculator… (`analysis/formula.py`, `tools/utilities/calculator.py`): a safe expression language over columns, with math and chemistry functions, recomputed when its inputs change. |
+| Potency standardization | **Done.** Tools ▸ Standardize Values… (`tools/utilities/standardize_units.py`): IC50, Ki or EC50 in any units to pIC50 / pKi, with unit detection. |
+| Structure preparation | **Done.** Chemistry ▸ Standardize… (`analysis/standardize.py`, `tools/standardize/`): metal disconnection, salt and solvent stripping to the largest organic fragment, neutralization, optional canonical tautomer (never one that loses drawn stereo), hydrogens. |
+| Scaffolds | **Done.** Bemis–Murcko and generic scaffolds as columns (`descriptors/scaffold.py`) and the scaffold tree (§7.0h, built 2026-11-25). |
+| Decomposition and enumeration | **Done 2026-11-14:** Chemistry ▸ Decompose (R-Group Decomposition, Fragments by BRICS or RECAP, Central Ring) and Chemistry ▸ Enumerate (Reaction Products with 28 named templates, R-Groups on a Core, Recombine Fragments). **2026-11-15:** Prepare Reagents turns reagents into substituents (13 kinds, the leaving group replaced by an attachment point). |
+| Documents | **Part done.** Notes is Tools ▸ Notepad (`tools/notepad/`, a document part with fonts, colors and lists), and Data ▸ Copy Shown Rows to New Document sends the shown rows, in view order, to a new document. **Still to do: Duplicate Document** (the row menu's Duplicate copies rows, not the document). |
+| Macros | **Not started.** Record and replay sequences of commands with their settings. The command registry (`app/shell/commands.py`) is the base for this; nothing records yet. |
+| Random utilities | **Done** for what is in the table: Tools ▸ Random ▸ Random Numbers… and Random Rows… (`analysis/random_values.py`, `tools/utilities/random_dialogs.py`). Random molecules from outside the table (ChEMBL, PubChem) belong to External data, Tier 2. |
+| QSAR, Auto QSAR | **Done** (planned 2026-11-23 in [QSAR_PLAN.md](QSAR_PLAN.md), built as chemsuite's own engine, not a port of MolManager's `qsar_models.py` / `auto_qsar*.py`): `chemsuite/qsar/` (`features`, `search`, `select`, `fit`, `zoo`, `conformal`, `neighbors`, `refine`, `splits`, `apply`, `export`) under Data ▸ QSAR ▸ Auto QSAR…, Apply Model…, Refine Model… and the QSAR Models panel (`tools/qsar/`). Models are `.csqm` archives applied in numpy; the app never loads a pickle. |
+| CoMSIA | **Not started.** MolManager's `comsia.py` (780 lines): 3D-QSAR fields on aligned conformers. Builds on Superpose for the alignment, and now on `chemsuite/qsar` for the fit. |
+| Sites of metabolism, CYP inhibition | **Sites of metabolism done 2026-11-18** (§7.0f, [SOM_PLAN.md](SOM_PLAN.md)): Chemistry ▸ Calculate ▸ Sites of Metabolism… on `chemsuite/metabolism/` — a gradient boosting machine over 34 RDKit atom descriptors and a nine-wide isoform one-hot. **CYP inhibition is phase C and is next:** `scripts/cyp/{fetch,curate,benchmark}.py` exist, but nothing is in `chemsuite/metabolism/` or the app yet. |
+| Structural alerts | **Done 2026-11-25:** Chemistry ▸ Calculate ▸ Structural Alerts… matches RDKit's FilterCatalog sets (PAINS, Brenk, NIH, ZINC, Glaxo, Dundee, BMS, MLSMR, Inpharmatica, SureChEMBL, LINT) and writes a count and a names column per set (`descriptors/alerts.py`, `tools/alerts/`). |
+| MMP neighborhood map and transform ledger | **Done 2026-11-18:** the Matched Pairs panel draws transformations and pairs with the change highlighted, and shows each transform with its count and mean activity change (`sar/mmp.py`, `sar/mmp_layout.py`, `tools/sar/mmp_panel.py`). |
 
 **Tier 2: external tools or network access (optional, controlled by policy)**
 
 | Feature | Notes |
 |---|---|
-| Confab conformers | Through the Open Babel path in Settings. (CONFORGE is in: a Generator choice in Generate Conformers, from the optional `cdpkit` package.) |
-| Superpose conformers, pharmacophore screen | **Superpose done (2026-11-16):** Chemistry ▸ 3D ▸ Superpose (`chemsuite/superpose`) fits rows onto a row or a protein's ligand by MCS or a core, O3A, shape, shape + features (RDKit's `rdShapeAlign`) or field (our own Gaussian ESP overlap), keeps each row's best conformer and its scores, and the Browser shows the reference. **Unified Similarity Search done (2026-11-17,** [SIMILARITY_PLAN.md](SIMILARITY_PLAN.md)**):** Chemistry ▸ Similarity ▸ Similarity Search… (`chemsuite/similarity`) scores the table or screens a library file against one or more references by fingerprints (Tversky too), the Gobbi 2D pharmacophore, MCS and scaffolds, and 3D shape, shape + features and field on the superpose engine, with a consensus score, a fingerprint prefilter for the slow methods, and the aligned 3D poses kept with their reference. **Next:** 3D pharmacophore point alignment (perhaps CDPKit's `PharmacophoreAlignment`), ErG and count fingerprints. |
-| 3D pharmacophore screen | Added 2026-11-17. MolManager's Pharmacophore Screen: build a 3D pharmacophore (feature points with tolerances, excluded volumes) from a reference row, several aligned actives or a protein's pocket (§7a 2), then screen the table or a library file by point alignment over each row's conformers, keeping the fit score and the aligned pose. A method in Similarity Search beside shape and field, on chemsuite's own engine ([PHARMACOPHORE_PLAN.md](PHARMACOPHORE_PLAN.md); CDPKit is its benchmark comparator, not a dependency, since it has no wheel on Windows 3.11/3.13, macOS Intel or Linux arm). The viewer side (H0–H6) comes first and this screen is the project after it. |
-| External data: PubChem, ChEMBL, vendors, SureChEMBL patents, Open Reaction Database, SQL | Added in detail 2026-11-17. Network access, off by default under policy. Plain HTTPS REST calls, not MolManager's client libraries. Look up names, properties and identifiers for rows; bring in ChEMBL activities for a target; vendor availability; patents that contain a structure; reactions from ORD; random molecules from ChEMBL or PubChem as a new document. SQL through the standard library or an optional driver. The user's details never go into a request. |
-| Retrosynthesis | AiZynthFinder through its own Python interpreter (path in Settings). |
-| Sketcher | **Decided: needed.** A robust drawing sketcher that works with the table: edit a structure cell in place, draw a query for structure search and filters, and add new compounds. Plan: [SKETCHER_PLAN.md](SKETCHER_PLAN.md) (native, Ketcher rules as reference, verified; no MolManager iupac_* code). |
+| Confab conformers | **Not started**, and no Open Babel code is in the tree. (CONFORGE is in: a Generator choice in Generate Conformers, from the optional `cdpkit` package.) |
+| Superpose conformers | **Done 2026-11-16:** Chemistry ▸ 3D ▸ Superpose (`chemsuite/superpose`) fits rows onto a row or a protein's ligand by MCS or a core, O3A, shape, shape + features (RDKit's `rdShapeAlign`) or field (our own Gaussian ESP overlap), keeps each row's best conformer and its scores, and the Browser shows the reference. Similarity Search carries the 3D methods beside the 2D ones (`similarity/shape3d.py`). |
+| 3D pharmacophore screen (the table side) | **Next, and the only part of the pharmacophore work still unplanned.** The engine, the store, the drawing, building and editing are done in the viewer (§7a 2, phases H0–H3); [PHARMACOPHORE_PLAN.md](PHARMACOPHORE_PLAN.md) names "the table and library screen" as **the next project**, deliberately outside H0–H6: screen the table or a library file by point alignment over each row's conformers, keeping the fit score and the aligned pose, as a method in Similarity Search. H5 scores one ligand, a row's conformers or a docking run's poses inside the viewer; it is not the table screen. |
+| External data: PubChem, ChEMBL, vendors, SureChEMBL patents, Open Reaction Database, SQL | **Not started.** Nothing in the tree talks to any of them. The SQL half has an approved plan — [DATABASE_PLAN.md](DATABASE_PLAN.md), File ▸ Import from Database, read-only DB-API 2.0, approved 2026-11-12 — and is the piece to build first. Network access stays off by default under policy; plain HTTPS REST calls, not MolManager's client libraries. |
+| Retrosynthesis | **Done:** Chemistry ▸ Retrosynthesis… and the Routes panel on `chemsuite/retro/` (`config`, `download`, `routes`, `runner`, `worker`), AiZynthFinder through its own interpreter with its path in Settings ([RETRO_PLAN.md](RETRO_PLAN.md)). |
+| Sketcher | **Done** ([SKETCHER_PLAN.md](SKETCHER_PLAN.md)): `chemsuite/sketch/` (layout, geometry, stereo, valence, abbreviations, templates, reactions, CTfile I/O) with `app/sketcher/` and Tools ▸ Sketcher…, non-modal, editing a structure cell in place (a cell's Edit in Sketcher…), drawing a query for structure search, and adding compounds. Original code; Ketcher's rules as a cited reference only. |
 
 **Tier 3: heavy add-ons (a separate optional install)**
 
 | Feature | Notes |
 |---|---|
-| ~~Permeability models~~ | **Moved to the base install, 2026-11-25** — see §7.0d below and [PERMEABILITY_PLAN.md](PERMEABILITY_PLAN.md). It needs neither chemprop nor torch: the endpoint's state of the art is boosted trees over descriptors, which is what `chemsuite/qsar` already fits, so the models are `.csqm` archives shipped in-tree and applied in numpy. pKa was already done (Chemistry ▸ Calculate ▸ pKa, Standardize, the descriptors and Prepare; [UNIPKA_PLAN.md](UNIPKA_PLAN.md) U5, 2026-11-18). |
-| Protein viewer and editor, sequence alignment, docking, preparation, MD simulation | Planned in phases: see **§7a Proteins** below. Still missing from MolManager's macromolecule tools (added 2026-11-17): sequence alignment and MSA (§7a 1), PLIF across poses, pocket surfaces and protein pharmacophores (§7a 2), MD (§7a 5) and free energy, MolManager's FEP (§7a 6). |
+| ~~Permeability models~~ | **Moved to the base install, 2026-11-25, and done** — see §7.0d and [PERMEABILITY_PLAN.md](PERMEABILITY_PLAN.md). `chemsuite/permeability/` with Chemistry ▸ Calculate ▸ Permeability…: neither chemprop nor torch, `.csqm` archives fitted by `chemsuite/qsar` and applied in numpy. pKa was already done (§7.0e). |
+| Protein viewer and editor, sequence alignment, docking, preparation, MD simulation | Phased in **§7a** below. Done: the viewer, editing's first pass, preparation (P0–P4, loops L0–L2), minimization (M0–M5a), alignment and MSA (A0–A6), docking's first pass, pharmacophores H0–H3. Still open: PLIF across poses, pocket detection and druggability, Gnina, covalent and flexible docking, the rest of editing, **MD (§7a 5)** and **free energy (§7a 6)**. |
 
 ---
 
@@ -954,19 +963,41 @@ Windows (with WARP, its built-in software renderer, behind it, so it draws on an
 virtual desktops included), Metal on macOS, and OpenGL on Linux. A start-up check greys 3D out
 with the reason where the graphics cannot start.
 
-1. **Finish Settings** (in progress): the Settings window and custom-theme editor.
-2. **Jobs and log** (§2–3). Everything after this benefits from non-blocking jobs and a log.
-3. **Search and filters** (§4).
-4. **Packaging, pilot build** (phase 8 from `PLAN.md`). Putting a real installer in chemists'
-   hands now gives feedback before the long tail.
-5. **Table power tools:** formula columns, conditional colouring, structure preparation,
-   potency standardisation, scaffolds and decomposition (§5, §6 tier 1).
-6. **Visual and SAR improvements** (§5), and the 3D viewer (done: ligands and conformers).
-7. **Optional add-ons, as the team asks:** databases, external tools, predictions, protein.
+**The order, rewritten against the code 2026-12-02.** Steps 1–3 and 5–6 of the original list
+are done: Settings (window and custom-theme editor), jobs and the log (§2–3), search and
+filters (§4), and the table power tools and SAR work of §5 and §6 Tier 1, bar the items each
+section still marks open. **Packaging was step 4 and is still untouched** — no PyInstaller,
+Briefcase or Nuitka anywhere in the tree — so it has slipped behind a year's worth of features
+and is now the oldest unstarted thing on this roadmap.
+
+What is left, in the order it is worth doing:
+
+1. **CYP inhibition** (§6 Tier 1, §7.0f phase C): the scripts are written, the model and the
+   tool are not. It finishes a feature already half in the user's hands.
+2. **The pharmacophore work in flight** (§7a 2): H4 (`.ph4` and `.pml`), H5 (matching in the
+   pocket), H6 (ligand-based elucidation, gated), then **the table and library screen** that
+   closes §6 Tier 2.
+3. **Packaging and a pilot build** (phase 8 of `PLAN.md`). Everything below benefits from real
+   feedback, and nothing below blocks it.
+4. **Import from Database** (§6 Tier 2, [DATABASE_PLAN.md](DATABASE_PLAN.md), approved
+   2026-11-12 and not started), then the rest of External data.
+5. **MD** (§7a 5), which also unblocks §7.0g's M5b gate and so Prepare's Minimize being on by
+   default, and then **free energy** (§7a 6). The largest piece left by far.
+6. **Docking's second half** (§7a 2: Gnina, ensembles and consensus, covalent and flexible
+   side chains, pocket detection and druggability, PLIF across poses) and **the rest of
+   protein editing** (§7a 4).
+7. **The remaining small polish**: §5's marker shapes, several Y columns, saved plot templates,
+   the Browser's sort, size and pinning, the cluster browser, Jarvis-Patrick and sphere
+   exclusion; §6's Duplicate Document and Macros; §7.0h's PCoA; CoMSIA; Confab.
+8. **What REINVENT4 still does not expose** (§7.0i's audit of 2026-12-02), as the team asks for
+   it.
 
 ## 8. Open questions
 
-- Which tier 2 and 3 features does the team use most? This decides the order of step 7.
+- Which tier 2 and 3 features does the team use most? This decides how far up the order
+  External data and the optional add-ons belong.
 - **Branch protection on `main`** (changes only through a pull request with green CI): noted
   2026-11-10, not turned on yet. Revisit with the pilot build.
-- Is a **pilot build** after step 3 useful, or should packaging wait for the table power tools?
+- **When does packaging happen?** It was step 4 of the old order and never started, while the
+  table power tools it was meant to wait for are now done. It is step 3 above; the question is
+  whether it goes ahead of the pharmacophore work instead.
