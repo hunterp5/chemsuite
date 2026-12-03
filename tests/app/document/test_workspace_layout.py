@@ -60,11 +60,10 @@ def geometry(dock):
 
 
 def test_new_panels_tab_and_split_below_stacks_them(data, qtbot):
-    from chemsuite.app.document import dock_layout
 
     first, second = two_plots(data)
     assert second in data.tabifiedDockWidgets(first)
-    dock_layout.split(data, first, second, Qt.Orientation.Vertical)
+    data.tool_panels.split(first, second, Qt.Orientation.Vertical)
     qtbot.wait(50)
     assert not data.tabifiedDockWidgets(first)
     assert first.isVisible() and second.isVisible()
@@ -73,13 +72,12 @@ def test_new_panels_tab_and_split_below_stacks_them(data, qtbot):
 
 
 def test_split_beside_a_pane_that_has_tabs_keeps_its_tabs(data, qtbot):
-    from chemsuite.app.document import dock_layout
 
     first, second = two_plots(data)
     data.open_tool("scatter")
     third = data.tool_panels.docks[-1]
     assert set(data.tabifiedDockWidgets(first)) == {second, third}
-    dock_layout.split(data, first, third, Qt.Orientation.Horizontal)
+    data.tool_panels.split(first, third, Qt.Orientation.Horizontal)
     qtbot.wait(50)
     assert data.tabifiedDockWidgets(first) == [second]
     assert geometry(third)[0].x() > geometry(first)[0].x()
@@ -89,24 +87,23 @@ def test_arrange_all_and_move_to_a_side(data, qtbot):
     from chemsuite.app.document import dock_layout
 
     first, second = two_plots(data)
-    assert dock_layout.arrange(data, dock_layout.SIDE) == 2
+    assert data.tool_panels.arrange(dock_layout.SIDE) == 2
     qtbot.wait(50)
     assert geometry(second)[0].x() > geometry(first)[0].x()
-    dock_layout.arrange(data, dock_layout.GRID)
-    dock_layout.arrange(data, dock_layout.TABS)
+    data.tool_panels.arrange(dock_layout.GRID)
+    data.tool_panels.arrange(dock_layout.TABS)
     assert second in data.tabifiedDockWidgets(first)
-    dock_layout.move_to_area(data, second, BOTTOM)
+    data.tool_panels.move_to_area(second, BOTTOM)
     assert data.dockWidgetArea(second) == BOTTOM
-    dock_layout.move_to_area(data, first, LEFT)
+    data.tool_panels.move_to_area(first, LEFT)
     assert data.dockWidgetArea(first) == LEFT
 
 
 def test_arrange_menu_lists_the_other_panes(data):
-    from chemsuite.app.document import dock_layout
 
     first, second = two_plots(data)
     menu = QMenu()
-    dock_layout.fill_arrange_menu(menu, data, second)
+    data.tool_panels.fill_arrange(menu, second)
     titles = [a.text() for a in menu.actions()]
     assert titles[:3] == ["Beside", "Below", "Tab With"]
     below = menu.actions()[1].menu()
@@ -118,28 +115,29 @@ def test_arrange_menu_lists_the_other_panes(data):
 
 
 def test_layout_widths_and_search_are_saved_with_the_document(data, qtbot, tmp_path):
-    from chemsuite.app.document import dock_layout
     from chemsuite.app.document.main_window import Workspace
     from chemsuite.core.table import Table
 
     first, second = two_plots(data)
-    dock_layout.split(data, first, second, Qt.Orientation.Vertical)
+    data.tool_panels.split(first, second, Qt.Orientation.Vertical)
     viewer = data.show_browser()  # the Structure Viewer, a panel like the plots
     browser_dock = next(d for d in data.tool_panels.docks if d.widget() is viewer)
-    dock_layout.move_to_area(data, browser_dock, LEFT)
+    data.tool_panels.move_to_area(browser_dock, LEFT)
     data.view.set_column_widths({"MW": 211})
     data.search.focus()
     data.search.edit.setText("B")
     data.search.apply_now()
     target = tmp_path / "layout.csd"
     assert data._save_to(target)
-    assert [d.objectName() for d in data.tool_panels.docks] == ["Panel0", "Panel1", "Panel2"]
+    uids = [d.objectName() for d in data.tool_panels.docks]
+    assert len(set(uids)) == 3  # each dock has its own uid, which the saved layout names
 
     data._install(Workspace(Table()))
     data.open_path(target)
     qtbot.waitUntil(lambda: len(data.tool_panels.docks) == 3, timeout=10_000)
     qtbot.wait(50)
     first, second, browser_dock = data.tool_panels.docks
+    assert [d.objectName() for d in data.tool_panels.docks] == uids
     assert not data.tabifiedDockWidgets(first)  # still stacked, not tabbed
     assert geometry(second)[0].y() > geometry(first)[0].y()
     assert browser_dock.isVisible() and data.dockWidgetArea(browser_dock) == LEFT
@@ -153,14 +151,13 @@ def test_damaged_layout_is_ignored(data):
     from chemsuite.app.document import dock_layout
 
     dock_layout.restore(data, {"docks": "%%%", "widths": {"MW": "x"}, "search": 3})
+    dock_layout.restore(data, {"tree": {"version": 2, "areas": {"right": {"panes": 5}}}})
     dock_layout.restore(data, "junk")
 
 
 def test_tabbed_panes_show_their_tabs_in_the_header(data, qtbot):
     from PySide6.QtCore import QPointF
     from PySide6.QtWidgets import QTabBar
-
-    from chemsuite.app.document import dock_layout
 
     first, second = two_plots(data)
     qtbot.waitUntil(lambda: second.title_bar.tabs.isVisible())
@@ -184,7 +181,7 @@ def test_tabbed_panes_show_their_tabs_in_the_header(data, qtbot):
     first.title_bar.title.cancel()
     qtbot.waitUntil(lambda: first.title_bar.tabs.isVisible())
     # split apart: plain titles again
-    dock_layout.split(data, first, second, Qt.Orientation.Vertical)
+    data.tool_panels.split(first, second, Qt.Orientation.Vertical)
     qtbot.waitUntil(lambda: not second.title_bar.tabs.isVisible())
     assert second.title_bar.title.isVisible() and first.title_bar.title.isVisible()
 
@@ -198,13 +195,12 @@ def test_header_tabs_share_the_width_when_crowded():
 
 
 def test_splitter_positions_are_saved_with_the_document(data, qtbot, tmp_path):
-    from chemsuite.app.document import dock_layout
     from chemsuite.app.document.main_window import Workspace
     from chemsuite.core.table import Table
 
     data.resize(1400, 900)
     first, second = two_plots(data)
-    dock_layout.split(data, first, second, Qt.Orientation.Vertical)
+    data.tool_panels.split(first, second, Qt.Orientation.Vertical)
     qtbot.wait(50)
     data.resizeDocks([first], [380], Qt.Orientation.Horizontal)  # table | panes
     data.resizeDocks([first, second], [600, 200], Qt.Orientation.Vertical)  # pane | pane
@@ -242,15 +238,15 @@ def test_filters_stay_pinned_right_at_a_fixed_width(data, qtbot):
     assert not filters.titleBarWidget().arrange_button.isVisibleTo(filters)
     assert data.dockWidgetArea(filters) == RIGHT and filters.allowedAreas() == RIGHT
     for how in (dock_layout.SIDE, dock_layout.STACKED, dock_layout.GRID, dock_layout.TABS):
-        assert dock_layout.arrange(data, how) == 2  # Filters is not one of the arranged panes
+        assert data.tool_panels.arrange(how) == 2  # Filters is not one of the arranged panes
         qtbot.wait(50)
         assert geometry(filters)[0].x() >= max(right_edge(first), right_edge(second)) - 5
         assert filters.width() == dock_layout.FILTER_WIDTH
-    dock_layout.move_to_area(data, second, RIGHT)
+    data.tool_panels.move_to_area(second, RIGHT)
     qtbot.wait(50)
     assert geometry(filters)[0].x() >= right_edge(second) - 5
     menu = QMenu()
-    dock_layout.fill_arrange_menu(menu, data, second)
+    data.tool_panels.fill_arrange(menu, second)
     tab_with = menu.actions()[2].menu()
     assert filters.windowTitle() not in [a.text() for a in tab_with.actions()]
     filters.close()
@@ -262,7 +258,7 @@ def test_filters_stay_pinned_right_at_a_fixed_width(data, qtbot):
 
 def test_a_first_panel_takes_half_the_window_beside_filters(window, qtbot) -> None:
     """Re-pinning Filters on the right used to squeeze a new panel to a sliver."""
-    from chemsuite.app.document.main_window import PANEL_MIN_WIDTH
+    from chemsuite.app.document.panels import PANEL_MIN_WIDTH
 
     window.resize(1400, 900)
     window.show()

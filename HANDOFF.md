@@ -5,6 +5,16 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **Workspace layout reworked** (2026-12-02, Windows; plan in the session, rules in
+  `docs/ARCHITECTURE.md`): one `DockHost` (`app/document/dock_host.py`) for the table window
+  (`DocumentPanels`) and the viewer's `PanelWindow`, with `PanePolicy` for Filters (pinned) and
+  Advanced Search (float-only); arrangements are saved as a Qt-free `core/layout.py` tree keyed
+  by dock uid (`"tree"` under the `layout` key; a panel entry keeps its `uid`; a `PanelWindow`
+  entry its `layout`). Old documents' `"docks"` (Qt `saveState`, `Panel{i}` names) still open.
+  This fixed the viewer's panels reopening tabbed and its Arrange menu tabbing on split. Owed:
+  a Mac check of save/reopen. Possible next steps: fold the Sequence window and the viewer's
+  inner splitter into the tree; named layouts per user.
+
 - **3D pharmacophores: H0, H1, H2 and H3 done** (H2 and H3 on 2026-12-02, Windows; ROADMAP §7a 2,
   [docs/PHARMACOPHORE_PLAN.md](docs/PHARMACOPHORE_PLAN.md), phases H0–H6). H0 landed the plan, the
   licence decisions in CLAUDE.md, the gates with their margins, `scripts/review/pharm_bench.py`

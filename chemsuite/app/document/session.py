@@ -23,7 +23,8 @@ window state, each saved under its own key in the document's extras:
 * ``advanced_search`` – the advanced query, its recent searches, and whether it is applied
 * ``panels`` – tool panels (plots, statistics, maps, SAR results…), via each tool's ``restore``
 * ``view`` – selected rows, the current cell and the scroll position
-* ``layout`` – which panes are open and where, splitter sizes, column widths, the search bar
+* ``layout`` – which panes are open and where (a ``core.layout`` tree), column widths, the
+  search bar
 
 **Adding a feature with state of its own?** Add a :class:`Part` here (or, for a tool panel,
 make the panel a ``ToolPanel`` with a ``tool_id`` and ``state()``, and give its tool a
@@ -142,7 +143,7 @@ def _restore_panels(window: MainWindow, saved: Any) -> None:
 PARTS: tuple[Part, ...] = (
     Part(FILTERS_KEY, lambda w: w.filters.state(), _restore_filters),
     Part(ADVANCED_KEY, lambda w: w.advanced_search.state(), _restore_search),
-    # names the panels Panel0… as the layout refers to them, so it is captured before it
+    # each panel with its dock's uid, which the layout names it by
     Part(PANELS_KEY, lambda w: w.panel_states(), _restore_panels),
     Part(VIEW_KEY, capture_view, restore_view),
     Part(LAYOUT_KEY, dock_layout.capture, lambda w, saved: dock_layout.restore(w, saved)),

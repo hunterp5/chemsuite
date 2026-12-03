@@ -24,7 +24,8 @@ lasso…), then settings, undock and close. A panel (a ``ToolPanel``) opts into 
   it; an empty title goes back to the automatic one);
 * ``attach_header(bool)``: told when its top edge now meets the header, to square its corners.
 
-Where the headers' tabs come from and what Arrange offers is the window's :class:`DockHost`.
+Where the headers' tabs come from and what Arrange offers is the window's
+:class:`~chemsuite.app.document.dock_host.DockHost`.
 
 Mouse presses on the header's empty space and on the title (when not editing) fall through to
 the dock, so dragging the header still moves the panel.
@@ -37,9 +38,10 @@ click on another tab brings that pane forward, and double-clicking the current t
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 import shiboken6
-from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
     QColor,
     QFocusEvent,
@@ -55,7 +57,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLineEdit,
-    QMainWindow,
     QMenu,
     QSizePolicy,
     QToolButton,
@@ -65,6 +66,9 @@ from PySide6.QtWidgets import (
 
 from ..shell.glyphs import glyph
 from ..widgets.panel import ToolPanel
+
+if TYPE_CHECKING:
+    from .dock_host import DockHost
 
 #: panes sit flush against each other, as in native macOS split views
 INSET = 0
@@ -77,6 +81,12 @@ HIDE_DOCK_TABS = (
     " QMainWindow > QTabBar::tab { height: 0px; min-height: 0px; max-height: 0px;"
     " padding: 0px; margin: 0px; border: none; }"
 )
+
+
+def is_open(dock: QDockWidget) -> bool:
+    """Open, even when behind another tab (Qt reports a background tab as not visible) or in
+    a window not shown yet (whose docks' toggles Qt ticks only once they are shown)."""
+    return dock.toggleViewAction().isChecked() or not dock.isHidden()
 
 
 class TitleEdit(QLineEdit):
@@ -389,39 +399,6 @@ def _fit(widths: list[float], room: float, floor: float) -> list[float]:
     return [min(w, lo) for w in widths]
 
 
-class DockHost:
-    """What the panes' headers ask of the window they sit in: the panes in tab order, the
-    Arrange menu, and a refresh once Qt has finished regrouping them. The document window's
-    panels (``document_windows.DocumentPanels``) are one."""
-
-    def __init__(self, window: QMainWindow) -> None:
-        self.window = window
-        self._refresh_pending = False
-
-    def in_order(self) -> list[QDockWidget]:
-        """Every pane in a fixed order: the order of their tabs."""
-        return []
-
-    def fill_arrange(self, menu: QMenu, dock: QDockWidget) -> None:
-        """Fill a pane's Arrange menu."""
-
-    def refresh_headers(self) -> None:
-        """Bring every pane header's tabs up to date with how the panes are grouped."""
-        self._refresh_pending = False
-        for dock in self.window.findChildren(QDockWidget):
-            header = dock.titleBarWidget()
-            if isinstance(header, PanelHeader):
-                header.update_tabs()
-
-    def schedule_header_refresh(self) -> None:
-        """Refresh the headers once control returns to the event loop (Qt regroups docks in
-        several steps, and the grouping is only final afterwards)."""
-        if self._refresh_pending:
-            return
-        self._refresh_pending = True
-        QTimer.singleShot(0, self.window, self.refresh_headers)
-
-
 class PanelHeader(QWidget):
     """The dock's title bar: a flat strip over the pane, divided from it by a hairline."""
 
@@ -459,7 +436,7 @@ class PanelHeader(QWidget):
             self.float_button: "undock",
             self.close_button: "close",
         }
-        self.float_button.clicked.connect(lambda: dock.setFloating(not dock.isFloating()))
+        self.float_button.clicked.connect(lambda: host.toggle_floating(dock))
         # a pinned pane (Filters) is neither floated nor arranged; an always-floating one
         # (Advanced Search) cannot be docked
         pinned = not dock.features() & QDockWidget.DockWidgetFeature.DockWidgetFloatable
@@ -502,8 +479,6 @@ class PanelHeader(QWidget):
         """The panes tabbed with this one, in tab order (empty when it is not tabbed)."""
         if self.dock.isFloating():
             return []
-        from .dock_layout import is_open
-
         group = {d for d in self.host.window.tabifiedDockWidgets(self.dock) if is_open(d)}
         if not group:
             return []

@@ -66,7 +66,7 @@ def reopen(window, qtbot, path: Path) -> None:
 
 @pytest.mark.parametrize("open_when_saved", [False, True])
 def test_filters_pane_reopens_as_it_was(chem, qtbot, tmp_path, open_when_saved) -> None:
-    from chemsuite.app.document.dock_layout import is_open
+    from chemsuite.app.document.panel_dock import is_open
 
     chem.filters.add_filter("Series").set_checked({"A"})
     chem.filters.apply_now()

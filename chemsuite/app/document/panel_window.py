@@ -19,91 +19,22 @@ A workspace with a window of its own — the Macromolecule Viewer — computes t
 preparation decided, the poses a docking run produced. Those belong beside the structure they
 describe, not beside the table in another window, so :class:`PanelWindow` is a
 :class:`~chemsuite.app.shell.windows.ToolWindow` that can hold panel docks of its own, with
-the same headers, tabs and Arrange menu as the panes beside the table.
-
-:class:`WindowPanels` is its :class:`~chemsuite.app.document.panel_dock.DockHost`. Its Arrange
-menu is the plain Qt one (beside, below, tabbed, which edge, float): the table's
-``dock_layout`` knows about Filters, Search and saved arrangements, which a tool window has
-none of.
+the same headers, tabs and Arrange menu as the panes beside the table: its
+:class:`~chemsuite.app.document.dock_host.DockHost` is the same as the document window's,
+without Filters, Search or the Layout menu.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QDockWidget, QMenu, QMenuBar, QWidget
+from PySide6.QtWidgets import QMenuBar, QWidget
 
 from ..shell.windows import ToolWindow
 from ..widgets.panel import ToolPanel
-from .panel_dock import HIDE_DOCK_TABS, DockHost, PanelDock
-
-#: a first panel gets this much of the window, or half of it, whichever is larger
-PANEL_MIN_WIDTH = 320
-#: which edge a panel can be moved to, as the Arrange menu offers them
-AREAS = (
-    (Qt.DockWidgetArea.RightDockWidgetArea, "Right"),
-    (Qt.DockWidgetArea.LeftDockWidgetArea, "Left"),
-    (Qt.DockWidgetArea.BottomDockWidgetArea, "Bottom"),
-    (Qt.DockWidgetArea.TopDockWidgetArea, "Top"),
-)
-
-
-class WindowPanels(DockHost):
-    """The panel docks of one tool window."""
-
-    def __init__(self, window: PanelWindow) -> None:
-        super().__init__(window)
-        self.docks: list[PanelDock] = []
-
-    def in_order(self) -> list[QDockWidget]:
-        return list(self.docks)
-
-    def fill_arrange(self, menu: QMenu, dock: QDockWidget) -> None:
-        """Beside, below, tabbed with another panel, which edge, or floating."""
-        window = self.window
-        others = [d for d in self.docks if d is not dock and d.isVisible() and not d.isFloating()]
-        for title, orientation in (
-            ("Beside", Qt.Orientation.Horizontal),
-            ("Below", Qt.Orientation.Vertical),
-        ):
-            sub = menu.addMenu(title)
-            sub.setEnabled(bool(others))
-            for other in others:
-                sub.addAction(
-                    other.windowTitle(),
-                    lambda o=other, r=orientation: window.splitDockWidget(o, dock, r),
-                )
-        tabs = menu.addMenu("Tab With")
-        tabs.setEnabled(bool(others))
-        group = set(window.tabifiedDockWidgets(dock))
-        for other in others:
-            action = tabs.addAction(
-                other.windowTitle(), lambda o=other: window.tabifyDockWidget(o, dock)
-            )
-            action.setCheckable(True)
-            action.setChecked(other in group)
-        menu.addSeparator()
-        here = None if dock.isFloating() else window.dockWidgetArea(dock)
-        for area, title in AREAS:
-            action = menu.addAction(title, lambda a=area: self._move_to(dock, a))
-            action.setCheckable(True)
-            action.setChecked(area == here)
-        menu.addSeparator()
-        floating = menu.addAction("Float", lambda: dock.setFloating(not dock.isFloating()))
-        floating.setCheckable(True)
-        floating.setChecked(dock.isFloating())
-
-    def _move_to(self, dock: QDockWidget, area: Qt.DockWidgetArea) -> None:
-        dock.setFloating(False)
-        self.window.addDockWidget(area, dock, Qt.Orientation.Horizontal)
-        dock.show()
-        dock.raise_()
-
-    def forget(self, dock: PanelDock) -> None:
-        if dock in self.docks:
-            self.docks.remove(dock)
+from .dock_host import DockHost
+from .panel_dock import HIDE_DOCK_TABS, PanelDock
 
 
 class PanelWindow(ToolWindow):
@@ -120,7 +51,7 @@ class PanelWindow(ToolWindow):
     ) -> None:
         super().__init__(widget, title, name=name, menu_bar=menu_bar, on_close=on_close)
         self.setStyleSheet(HIDE_DOCK_TABS)  # the tabs are in the panes' own headers
-        self.panels = WindowPanels(self)
+        self.panels = DockHost(self)
 
     @property
     def docks(self) -> list[PanelDock]:
@@ -129,25 +60,7 @@ class PanelWindow(ToolWindow):
     def add_panel(self, widget: QWidget, title: str) -> PanelDock:
         """Show *widget* in a dock beside this window's own. Later panels join the last one
         as tabs, as they do beside the table."""
-        previous = [d for d in self.docks if d.isVisible() and not d.isFloating()]
-        dock = PanelDock(title, self.panels)
-        self.panels.docks.append(dock)
-        dock.destroyed.connect(lambda _o=None, d=dock: self.panels.forget(d))
-        dock.setObjectName(f"Panel{id(dock)}")
-        dock.setWidget(widget)
-        if isinstance(widget, ToolPanel):
-            widget.titleChanged.connect(dock.setWindowTitle)
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock, Qt.Orientation.Horizontal)
-        if previous:
-            self.tabifyDockWidget(previous[-1], dock)
-        else:
-            self.resizeDocks(
-                [dock], [max(PANEL_MIN_WIDTH, self.width() // 3)], Qt.Orientation.Horizontal
-            )
-        dock.show()
-        dock.raise_()
-        self.panels.schedule_header_refresh()
-        return dock
+        return self.panels.add_panel(widget, title)
 
     def find_panel(self, tool_id: str) -> QWidget | None:
         """The open panel of *tool_id* in this window, brought to the front."""
@@ -165,6 +78,5 @@ class PanelWindow(ToolWindow):
         return [dock.widget() for dock in self.docks]
 
     def closeEvent(self, event: QCloseEvent) -> None:
-        for dock in list(self.docks):
-            dock.close()
+        self.panels.close_docks()
         super().closeEvent(event)

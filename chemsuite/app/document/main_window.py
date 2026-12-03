@@ -86,10 +86,9 @@ from ..table.structure_copy import FORMATS as COPY_FORMATS
 from ..table.structure_copy import REACTION_FORMATS, copy_reactions, copy_structures
 from ..table.structure_search import StructureSearchDialog, StructureSearcher
 from ..table.table_view import TableView
-from ..widgets.panel import ToolPanel
 from . import dock_layout, file_actions, menu_corner, session
 from .dock_layout import LAYOUT_KEY
-from .panel_dock import HIDE_DOCK_TABS, PanelDock, PanelHeader
+from .panel_dock import HIDE_DOCK_TABS, PanelDock
 from .panels import DocumentPanels
 from .status_bar import StatusBar
 from .tools import BROWSER_TOOL, Tool, ToolContext, load_tools
@@ -136,7 +135,6 @@ SEPARATOR_STYLE = (
 )
 
 #: a new panel takes half the window, but never less than this
-PANEL_MIN_WIDTH = 360
 #: tools that share a submenu but come from different modules, in the order shown
 MENU_ORDER: dict[tuple[str, ...], tuple[str, ...]] = {
     ("Data",): ("cluster", "binning"),
@@ -175,36 +173,14 @@ class MainWindow(QMainWindow):
         self._lists: ListActions | None = None
         self.tool_panels = DocumentPanels(self)  # docked panels and tool windows
         self._dialogs: list[QDialog] = []  # open tool dialogs (they do not block the table)
+        # Filters is pinned to the window's right edge at a fixed width; Advanced Search is
+        # always its own floating window, so it never crowds Filters (dock_layout's policies).
         self.filter_dock = QDockWidget("Filters", self)
         self.filter_dock.setObjectName("FilterDock")
-        # Filters is pinned to the window's right edge at a fixed width: it cannot be dragged,
-        # floated or arranged elsewhere (dock_layout.pin_filters keeps it there).
-        self.filter_dock.setAllowedAreas(Qt.DockWidgetArea.RightDockWidgetArea)
-        self.filter_dock.setFeatures(QDockWidget.DockWidgetFeature.DockWidgetClosable)
-        self.filter_dock.setFixedWidth(dock_layout.FILTER_WIDTH)
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.filter_dock)
-        self.filter_dock.hide()
-        # panes added while Filters was closed went right of it; opening it moves it back
-        self.filter_dock.toggleViewAction().toggled.connect(
-            lambda on: on and dock_layout.pin_filters(self)
-        )
+        self.tool_panels.add_fixed(self.filter_dock, dock_layout.FILTERS)
         self.search_dock = QDockWidget("Advanced Search", self)
         self.search_dock.setObjectName("AdvancedSearchDock")
-        # Advanced Search is always its own floating window, so it never crowds the Filters
-        # pane: it cannot be docked (dock_layout.float_search keeps it floating).
-        self.search_dock.setAllowedAreas(Qt.DockWidgetArea.NoDockWidgetArea)
-        self.search_dock.setFeatures(
-            QDockWidget.DockWidgetFeature.DockWidgetClosable
-            | QDockWidget.DockWidgetFeature.DockWidgetFloatable
-        )
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, self.search_dock)
-        self.search_dock.hide()
-        self.search_dock.setFloating(True)
-        self.search_dock.toggleViewAction().toggled.connect(
-            lambda on: on and dock_layout.float_search(self)
-        )
-        for dock in (self.filter_dock, self.search_dock):
-            dock.setTitleBarWidget(PanelHeader(dock, self.tool_panels))  # one style for all
+        self.tool_panels.add_fixed(self.search_dock, dock_layout.ADVANCED_SEARCH)
         self._unsubscribe: Callable[[], None] | None = None
         self.arrangement = dock_layout.Arrangement()  # the Layout menu's last choice
         self.jobs_indicator = JobsIndicator(runner)
@@ -328,7 +304,7 @@ class MainWindow(QMainWindow):
             self.filter_dock.show()
         search = saved.get(session.ADVANCED_KEY)
         if isinstance(search, dict) and search.get("showing"):
-            dock_layout.float_search(self)
+            self.tool_panels.show_pane(self.search_dock)
 
     def show_dialog(self, dialog: QDialog) -> QDialog:
         """Show a tool dialog without blocking the window (see ``ToolContext.show_dialog``)."""
@@ -484,7 +460,7 @@ class MainWindow(QMainWindow):
 
     def show_advanced_search(self) -> AdvancedSearchPanel:
         """Edit ▸ Advanced Search…: its own window, over the table."""
-        dock_layout.float_search(self)
+        self.tool_panels.show_pane(self.search_dock)
         return self.advanced_search
 
     @property
@@ -885,23 +861,8 @@ class MainWindow(QMainWindow):
         return tool.open(ToolContext(self))
 
     def add_panel(self, widget: QWidget, title: str) -> PanelDock:
-        # Beside the table (left | right), not under it: tables and plots both want height.
-        # Later panels join the last one as tabs.
-        previous = [d for d in self.tool_panels.docks if d.isVisible() and not d.isFloating()]
-        dock = self.tool_panels.new_dock(title)
-        dock.setObjectName(f"Panel{id(dock)}")
-        dock.setWidget(widget)
-        if isinstance(widget, ToolPanel):
-            widget.titleChanged.connect(dock.setWindowTitle)
-        self.addDockWidget(Qt.DockWidgetArea.RightDockWidgetArea, dock, Qt.Orientation.Horizontal)
-        if previous:
-            self.tabifyDockWidget(previous[-1], dock)
-        dock.show()
-        dock_layout.pin_filters(self)  # the new panel goes left of Filters
-        if not previous:  # half the window, sized once Filters is back in place
-            dock_layout.widen(self, dock, max(PANEL_MIN_WIDTH, self.width() // 2))
-        dock.raise_()
-        return dock
+        """Beside the table, left of Filters; later panels join the last one as tabs."""
+        return self.tool_panels.add_panel(widget, title)
 
     def panel_states(self) -> list[dict]:
         return self.tool_panels.states()

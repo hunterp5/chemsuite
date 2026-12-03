@@ -157,7 +157,6 @@ def test_saved_with_the_document(chem, tmp_path, qtbot) -> None:
 
 
 def test_advanced_search_is_its_own_window(chem, qtbot) -> None:
-    from chemsuite.app.document import dock_layout
 
     chem.show()
     qtbot.waitExposed(chem)
@@ -168,7 +167,7 @@ def test_advanced_search_is_its_own_window(chem, qtbot) -> None:
     assert dock.allowedAreas() == Qt.DockWidgetArea.NoDockWidgetArea
     header = dock.titleBarWidget()
     assert not header.float_button.isVisibleTo(dock) and not header.arrange_button.isVisibleTo(dock)
-    assert dock not in dock_layout.docked(chem) and dock not in chem.tabifiedDockWidgets(
+    assert dock not in chem.tool_panels.docked() and dock not in chem.tabifiedDockWidgets(
         chem.filter_dock
     )
     moved = dock.pos()

@@ -43,6 +43,8 @@ changing code.
 | A panel that opens from a tool saves and reopens with the document. | Documents reopen exactly as saved. | `tests/app/document/test_session.py` |
 | A tool's panel is a `ToolPanel` (`app/widgets/panel.py`); docks, tool windows and the saved session ask it only what that class declares. | No duck-typed protocol: a host never asks whether a panel has something. | `test_every_tool_panel_is_saved_with_the_document`, the `getattr` ratchet |
 | A document window's docks and tool windows belong to its `DocumentPanels` (`app/document/panels.py`); nothing else keeps or changes those lists. | MolManager's helpers reached into the window's private state. | review; `window._x` reaches fail `test_tools_never_reach_into_the_window` for tools |
+| Every window with panes docked around it moves them through one `DockHost` (`app/document/dock_host.py`; the document window's is `DocumentPanels`, a `PanelWindow` has its own): adding, splitting, tabbing, edges, floating and the Layout menu's arrangements. The window's own fixed panes (Filters, Advanced Search) carry a `PanePolicy`, kept in one place (`DockHost.settle`). | One set of Qt workarounds, not one per window; no pane special-cased by name. | `tests/app/document/test_dock_host.py`, `test_workspace_layout.py` |
+| A window's arrangement is saved as a Qt-free `core.layout` tree (splits, tabs, floating panes, sizes as weights) naming each pane by its dock's uid, which the panel's saved entry keeps; never as Qt's `saveState`, which only older documents hold. | A layout can be checked, pruned when a pane is missing, and read without Qt. | `tests/core/test_layout.py`, `test_dock_host.py` |
 | Every window runs its work through a `JobHost` (`app/shell/job_host.py`): progress, failures, notices, kept partial results, results dropped once the document is gone. | One way to run work, whatever the window. | `tests/app/shell/test_jobs_ui.py` |
 | Work runs as jobs (`ctx.run`): the queue lane for heavy work, the quick lane for interactive work; per-row tools keep finished rows on cancel; work the user did not ask for is `background=True`. | The window never blocks; nothing is lost; closing never asks about work nobody started. | `tests/app/shell/test_jobs_ui.py` |
 | External programs (Vina, the AiZynthFinder worker, …) start through `core/jobs/children.start`; the process pools are stopped with `parallel.stop_pool`. | Quitting ends everything: each program and whatever it started (a process group on macOS and Linux, a kill-on-close Job Object on Windows), and busy pool workers. | `test_external_programs_start_through_the_registry` (`POPEN_MODULES`), `tests/app/shell/test_exit.py` |
@@ -123,7 +125,8 @@ is usually better than an exemption.
   `DocumentPanels` in `app/document/panels.py`) with the tool's own menu bar
   and no toolbar: the Macromolecule Viewer. It belongs to the document (closes with it, saved and
   reopened with it, geometry included) and its shortcuts are its own. Docks
-  (`add_panel`) stay for panels that sit beside the table.
+  (`add_panel`) stay for panels that sit beside the table; a `PanelWindow` holds panels of its
+  own through the same `DockHost`, and their arrangement is saved with the window's entry.
 - **Slow protein parts build in the background, never stale.** Surfaces, interactions, pocket
   skins and large cartoons are `Build`s from `Display.pending()`, run as quick background jobs
   (`macromolecule/ui/builds.py`); a result is kept only if the display is still shown, still holds
