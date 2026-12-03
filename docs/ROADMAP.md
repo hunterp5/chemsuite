@@ -193,6 +193,13 @@ modified.
   - **Several Y columns on one plot** — `spec.y` is one column; only Radar takes a set.
   - **Saved plot templates** — a plot's choices are saved with the document, but there is no
     named template to apply to another one.
+- ✅ **Desirability curves** (done 2026-12-03): the MPO dialog and the campaign's objective grid
+  both draw the chosen row's curve under the grid (`app/widgets/curve_view.py`), over a histogram
+  of the values it scores, with the mean and the share above 0.5. Every point of the curve drags
+  (the handle model is Qt-free, in `analysis/mpo.py`). Three S-curve shapes came with it —
+  `sigmoid`, `reversesigmoid` and `doublesigmoid`, with a `steepness` — parameterized so `low`
+  and `high` keep the meaning they have for `maximize`; they are still computed in chemsuite, not
+  handed to REINVENT (`docs/generate/phase2.md`).
 - **Browser** (`tools/viewer/`, `app/viewer/panel.py`): it follows the table's current row, one
   compound at a time. Still to do: **sort options, a size slider, and pinning compounds to
   compare them side by side.**

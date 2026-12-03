@@ -26,6 +26,7 @@ from chemsuite.app.shell.settings_hub import settings_hub
 from chemsuite.generate.learn import LearnResult
 from chemsuite.generate.objective import ALERTS, DESCRIPTOR, MODEL, Endpoint, Objective
 from chemsuite.generate.stage import LearnOptions
+from chemsuite.tools.generate.objective_grid import WEIGHT
 from tests.gui import gui
 
 pytestmark = gui
@@ -106,7 +107,7 @@ class TestWhatItRefuses:
     def test_every_weight_at_zero_is_refused(self, window, ready: Path) -> None:
         dialog = dialog_on(window)
         for row in range(dialog.grid.grid.rowCount()):
-            dialog.grid.grid.cellWidget(row, 6).setValue(0.0)
+            dialog.grid.grid.cellWidget(row, WEIGHT).setValue(0.0)
         assert "weight above 0" in dialog.problem()
 
     def test_a_bad_number_is_said_before_the_run_starts(self, window, ready: Path) -> None:
@@ -267,3 +268,60 @@ class TestWhenACampaignEnds:
         ctx.show_message = said.append
         finish(ctx, part, "now", LearnResult(), "De novo", LearnOptions(steps=100), append=False)
         assert "optimized nothing" in said[0]
+
+
+class TestTheCurvePanel:
+    """The objective grid's curve: what it draws, and what dragging it writes back."""
+
+    def grid_on(self, window, qtbot, curve: Desirability):
+        from chemsuite.tools.generate.objective_grid import ObjectiveGrid
+
+        grid = ObjectiveGrid(context(window))
+        qtbot.addWidget(grid)
+        grid.set_objective(Objective((Endpoint(DESCRIPTOR, "MolWt", curve),)))
+        grid.grid.setCurrentCell(0, 0)
+        return grid
+
+    def test_it_shows_the_chosen_row(self, window, qtbot) -> None:
+        grid = self.grid_on(window, qtbot, Desirability("MW", "doublesigmoid", 260, 480))
+        shown = grid.curve.curve()
+        assert shown.shape == "doublesigmoid" and shown.low == 260 and shown.high == 480
+
+    def test_a_drag_writes_back_into_the_row(self, window, qtbot) -> None:
+        from chemsuite.analysis.mpo import dragged, steepened
+        from chemsuite.tools.generate.objective_grid import LOW, STEEP
+
+        grid = self.grid_on(window, qtbot, Desirability("MW", "sigmoid", 260, 480))
+        grid._curve_dragged(dragged(grid.curve.curve(), "low", 300.0))
+        assert grid.grid.cellWidget(0, LOW).value() == pytest.approx(300.0)
+        grid._curve_dragged(steepened(grid.curve.curve(), 2.0))
+        assert grid.grid.cellWidget(0, STEEP).value() == pytest.approx(2.0)
+        found = grid.endpoints()[0].desirability
+        assert found.low == pytest.approx(300.0) and found.steepness == pytest.approx(2.0)
+
+    def test_the_histogram_is_the_document_s_own_molecules(self, window, qtbot) -> None:
+        """A generated molecule is in no table, so the endpoint is computed to draw it."""
+        smiles = ["CCO", "c1ccccc1O", "CC(=O)Nc1ccc(O)cc1", "OC(=O)c1ccccc1O"]
+        table = window.workspace.table
+        table.add_rows({"SMILES": smiles}, undoable=False)
+        table.convert_column("SMILES", "structure")
+        grid = self.grid_on(window, qtbot, Desirability("MW", "maximize", 100, 200))
+        qtbot.waitUntil(lambda: (DESCRIPTOR, "MolWt") in grid._measured, timeout=30_000)
+        measured = grid._measured[(DESCRIPTOR, "MolWt")]
+        assert len(measured) == len(smiles)
+        assert measured.min() > 45 and measured.max() < 155  # ethanol to paracetamol
+        grid._show_curve()
+        assert grid.curve._counts is not None
+        assert int(grid.curve._counts.sum()) == len(smiles)
+
+    def test_without_a_context_the_curve_is_drawn_bare(self, window, qtbot) -> None:
+        """The grid is usable on its own; only the histogram needs the document."""
+        from chemsuite.tools.generate.objective_grid import ObjectiveGrid
+
+        grid = ObjectiveGrid()
+        qtbot.addWidget(grid)
+        endpoint = Endpoint(DESCRIPTOR, "MolWt", Desirability("MW", "sigmoid"))
+        grid.set_objective(Objective((endpoint,)))
+        grid.grid.setCurrentCell(0, 0)
+        assert grid.curve.curve().shape == "sigmoid"
+        assert grid.curve._counts is None

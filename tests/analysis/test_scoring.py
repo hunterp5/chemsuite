@@ -22,7 +22,17 @@ import numpy as np
 import pytest
 
 from chemsuite.analysis.binning import BinSpec, assign, bin_values, parse_names, parse_numbers
-from chemsuite.analysis.mpo import Desirability, MpoProfile, combine
+from chemsuite.analysis.mpo import (
+    SHAPES,
+    STEEPNESS,
+    Desirability,
+    MpoProfile,
+    combine,
+    dragged,
+    handles,
+    span,
+    steepened,
+)
 from chemsuite.analysis.selectivity import looks_like_assay, selectivity
 
 NAN = math.nan
@@ -50,6 +60,110 @@ def test_gaussian_and_validation() -> None:
         Desirability("a", "sideways")
     with pytest.raises(ValueError):
         Desirability("a", weight=-1)
+
+
+def test_sigmoid_shapes() -> None:
+    x = np.array([2, 5, 8, 0, 10, NAN])
+    # low and high mean what they mean for maximize: 0.01 and 0.99, so the two are swappable
+    up = Desirability("a", "sigmoid", 2, 8).score(x)
+    assert up[:3] == pytest.approx([0.01, 0.5, 0.99]) and math.isnan(up[5])
+    assert up[3] < 0.01 and up[4] > 0.99
+    down = Desirability("a", "reversesigmoid", 2, 8).score(x)
+    assert down[:5] == pytest.approx(1 - up[:5])
+    band = Desirability("a", "doublesigmoid", 2, 8).score(x)
+    assert band[0] == pytest.approx(0.5) and band[2] == pytest.approx(0.5)
+    assert band[1] == pytest.approx(1.0, abs=1e-3)  # the peak only approaches 1
+    assert band[3] == pytest.approx(band[4])  # and the band is symmetric about its center
+
+
+def test_steepness_runs_from_a_slope_to_a_step() -> None:
+    x = np.array([3.5, 6.5])
+    gentle = Desirability("a", "sigmoid", 2, 8, steepness=0.2).score(x)
+    sharp = Desirability("a", "sigmoid", 2, 8, steepness=8).score(x)
+    assert gentle[0] > sharp[0] and gentle[1] < sharp[1]  # sharper hugs 0 and 1
+    assert sharp == pytest.approx([0, 1], abs=1e-6)
+    middle = Desirability("a", "sigmoid", 2, 8, steepness=8).score(np.array([5.0]))
+    assert middle[0] == pytest.approx(0.5)  # however sharp, the center is the halfway point
+    # a soft band overlaps itself, and says so rather than being scaled back up to 1
+    assert Desirability("a", "doublesigmoid", 2, 8, steepness=0.2).score(np.array([5.0]))[0] < 0.8
+    with pytest.raises(ValueError):
+        Desirability("a", "sigmoid", steepness=0)
+
+
+def test_a_shape_with_no_span_is_a_step() -> None:
+    x = np.array([4.0, 5.0, 6.0])
+    assert Desirability("a", "sigmoid", 5, 5).score(x) == pytest.approx([0, 1, 1])
+    assert Desirability("a", "reversesigmoid", 5, 5).score(x) == pytest.approx([1, 1, 0])
+    assert Desirability("a", "doublesigmoid", 5, 5).score(x) == pytest.approx([0, 1, 0])
+
+
+def test_a_desirability_saved_before_steepness_still_loads() -> None:
+    """Profiles and objectives written before the S-curves have no steepness field."""
+    old = {"column": "MW", "shape": "maximize", "low": 350.0, "high": 500.0, "weight": 1.0}
+    fields = Desirability.__dataclass_fields__
+    loaded = Desirability(**{k: v for k, v in old.items() if k in fields})
+    assert loaded == Desirability("MW", "maximize", 350.0, 500.0) and loaded.steepness == 1.0
+
+
+# -- dragging a curve by its own points ---------------------------------------------------------
+def test_every_handle_sits_on_the_curve() -> None:
+    """A handle drawn off the line would make a drag look broken, whatever it did."""
+    for shape in SHAPES:
+        curve = Desirability("a", shape, 2, 8, target=4, width=1.5)
+        for handle in handles(curve):
+            assert handle.y == pytest.approx(
+                float(curve.score(np.array([handle.x]))[0]), abs=1e-9
+            ), f"{shape}:{handle.key}"
+
+
+def test_which_points_each_shape_offers() -> None:
+    def keys(curve: Desirability) -> list[str]:
+        return [handle.key for handle in handles(curve)]
+
+    assert keys(Desirability("a", "maximize", 2, 8)) == ["low", "high"]
+    assert keys(Desirability("a", "target", 2, 8)) == ["low", "target", "high"]
+    assert keys(Desirability("a", "gaussian", target=4)) == ["target", "width"]
+    assert keys(Desirability("a", "sigmoid", 2, 8)) == ["low", "steepness", "high"]
+    # a hard limit is a step, so the limit it ignores is not offered as a dead handle
+    assert keys(Desirability("a", "maximize", 2, 8, hard=True)) == ["edge"]
+    assert keys(Desirability("a", "target", 2, 8, hard=True)) == ["low", "high"]
+    assert [handle.vertical for handle in handles(Desirability("a", "sigmoid", 2, 8))] == [
+        False,
+        True,
+        False,
+    ]
+
+
+def test_dragging_a_point_keeps_the_curve_valid() -> None:
+    curve = Desirability("a", "maximize", 2, 8)
+    assert dragged(curve, "low", 5).low == 5
+    assert dragged(curve, "low", 99) == Desirability("a", "maximize", 8, 8)  # never past high
+    assert dragged(curve, "high", -99) == Desirability("a", "maximize", 2, 2)
+    assert dragged(curve, "low", math.nan) == curve
+    assert dragged(curve, "nothing", 5) == curve
+    # a range's target stays inside it, a bell curve's goes where it is put
+    assert dragged(Desirability("a", "target", 2, 8), "target", 99).target == 8
+    assert dragged(Desirability("a", "gaussian", target=4), "target", 99).target == 99
+    assert dragged(Desirability("a", "gaussian", target=4, width=1), "width", 2.5).width == 1.5
+    # a step keeps its span when its one edge moves, so going back to a slope is unsurprising
+    step = Desirability("a", "maximize", 2, 8, hard=True)
+    assert dragged(step, "edge", 20) == Desirability("a", "maximize", 14, 20, hard=True)
+
+
+def test_bending_a_curve_only_applies_to_the_s_curves() -> None:
+    curve = Desirability("a", "sigmoid", 2, 8)
+    assert steepened(curve, 3).steepness == pytest.approx(3)
+    assert steepened(curve, 1e6).steepness == STEEPNESS[1]  # held inside its limits
+    assert steepened(curve, 1e-6).steepness == STEEPNESS[0]
+    assert steepened(curve, 0) == curve and steepened(curve, math.nan) == curve
+    assert steepened(Desirability("a", "maximize", 2, 8), 3).steepness == 1.0
+
+
+def test_the_span_to_draw_a_curve_over() -> None:
+    assert span(Desirability("a", "maximize", 2, 8)) == pytest.approx((0.2, 9.8))
+    assert span(Desirability("a", "gaussian", target=4, width=2)) == pytest.approx((-2, 10))
+    low, high = span(Desirability("a", "maximize", 5, 5))  # no span of its own: padded anyway
+    assert low < 5 < high
 
 
 def test_combine_methods_and_missing_values() -> None:

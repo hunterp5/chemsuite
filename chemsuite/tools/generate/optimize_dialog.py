@@ -99,7 +99,7 @@ class OptimizeDialog(ToolDialog):
         self.seed_input = SeedInput(ctx, self.inputs, "optimize around")
 
         goal = self.section("Objective")
-        self.grid = ObjectiveGrid()
+        self.grid = ObjectiveGrid(ctx)
         goal.wide(self.grid)
         self.method = QComboBox()
         for key, title in COMBINE.items():

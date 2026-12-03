@@ -2880,8 +2880,12 @@ REINVENT's interpreter and the priors under Settings ▸ External — and nothin
   | Permeability | One of the shipped permeability models. |
   | Alerts | How many alerts of one set the molecule hits. |
 
-  **Shape**, **Low**, **High**, **Target**, **Width**, **Weight** and **Step** are the MPO
-  dialog's, and **Combine with** aggregates them the same way. **Load…** and **Save…** keep an
+  **Shape**, **Low**, **High**, **Target**, **Width**, **Steepness**, **Weight** and **Step**
+  are the MPO dialog's — the S-curves included — and **Combine with** aggregates them the same
+  way. The curve panel below the grid works as the MPO dialog's too, and drags the same way;
+  because a generated molecule is in no table, the histogram behind the curve is the endpoint
+  computed for the document's own molecules (up to 500 of them), which appears once it is
+  ready. **Load…** and **Save…** keep an
   objective as a file to reuse. Endpoints too slow or impossible to compute for a generated
   molecule — anything needing a pKa prediction or a 3D conformer, a model fitted on a table
   column, a model with more than two classes — are not offered, and an objective loaded from a
@@ -3042,7 +3046,23 @@ and one of these desirability shapes:
 | Higher is better | Larger values are always preferred. |
 | Lower is better | Smaller values are always preferred. |
 | Within a range, best at a target | There is an ideal value inside a range. |
-| Near a centre (bell curve) | Values should cluster around a centre. |
+| Near a center (bell curve) | Values should cluster around a center. |
+| Higher is better (S-curve) | As above, but the limits should soften rather than cut. |
+| Lower is better (S-curve) | The same, falling. |
+| Within a range, soft edges | A band whose edges fade instead of stopping. |
+
+**Low** and **High** mean the same thing for the straight shapes and the S-curves: for
+**Higher is better**, 0 at **Low** rising to 1 at **High**. **Steepness** bends an S-curve
+around its middle — above 1 it approaches a step, below 1 it spreads the slope out past the
+two limits. **Within a range, soft edges** is half desirable at **Low** and at **High** and
+best between them; at a low steepness its two slopes overlap, so its best score falls short
+of 1, which the curve shows.
+
+**The curve.** Click a row and the panel below the grid draws its curve over a histogram of
+that column's values, with the share of them it scores (**mean**, and how many are **above
+0.5**). Drag a point on the curve to change the number behind it, and the row follows; the
+middle point of an S-curve bends it — up for a sharper edge, down for a gentler one. The arrow
+keys nudge the point last touched, Shift for a larger step.
 
 Then choose how the desirabilities combine:
 

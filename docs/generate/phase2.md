@@ -37,6 +37,14 @@ and REINVENT's scoring block carries only the weights and the mean. The curve is
 `chemsuite.analysis.mpo.Desirability`, used unchanged, so the number that drives the run is the
 number the table's MPO column shows. A test holds that (`test_the_desirabilities_are_the_tables_own`).
 
+chemsuite has since grown its own `sigmoid`, `reversesigmoid` and `doublesigmoid` shapes
+(2026-12-03), whose names match three of the transforms above. **That is not a reason to push them
+into REINVENT's config.** They are not the same curves: ours are parameterized so that `low` and
+`high` mean what they mean for `maximize` and `minimize` (0.01 and 0.99 at steepness 1), with a
+`steepness` that bends them around their center, where REINVENT's take a `k` and its own
+coefficients. Half the shapes would still have to be computed here in any case, and splitting them
+between the two sides is how the number on screen stops being the number driving the run.
+
 chemsuite goes in as **one ordinary component**, not a replacement for REINVENT's own: its
 components can sit in the same block, which the baseline run in §4 does.
 

@@ -36,15 +36,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.analysis.mpo import COMBINE, SHAPES, Desirability, MpoProfile
+from chemsuite.analysis.mpo import COMBINE, SHAPES, SIGMOIDS, STEEPNESS, Desirability, MpoProfile
 from chemsuite.app.document.tools import ToolContext
+from chemsuite.app.widgets.curve_view import CurveView
 from chemsuite.app.widgets.dialogs import RowsChoice, ToolDialog
 from chemsuite.core.table.columns import NumberColumn
 from chemsuite.core.wording import plural
 from chemsuite.plotting.data import number_columns, numbers
 
-HEADERS = ("Column", "Shape", "Low", "High", "Target", "Width", "Weight", "Step")
-COLUMN, SHAPE, LOW, HIGH, TARGET, WIDTH, WEIGHT, HARD = range(len(HEADERS))
+HEADERS = ("Column", "Shape", "Low", "High", "Target", "Width", "Steepness", "Weight", "Step")
+COLUMN, SHAPE, LOW, HIGH, TARGET, WIDTH, STEEP, WEIGHT, HARD = range(len(HEADERS))
 DEFAULT_OUTPUT = "MPO Score"
 FILE_FILTER = "MPO profiles (*.json)"
 
@@ -52,9 +53,9 @@ _last: MpoProfile | None = None  # remembered for the session
 _last_output = DEFAULT_OUTPUT
 
 
-def _spin(value: float = 0.0, *, minimum: float = -1e9) -> QDoubleSpinBox:
+def _spin(value: float = 0.0, *, minimum: float = -1e9, maximum: float = 1e9) -> QDoubleSpinBox:
     spin = QDoubleSpinBox()
-    spin.setRange(minimum, 1e9)
+    spin.setRange(minimum, maximum)
     spin.setDecimals(3)
     spin.setValue(value)
     spin.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
@@ -66,6 +67,7 @@ class MpoDialog(ToolDialog):
         super().__init__(ctx.parent, "MPO Score", guide="mpo-score")
         self.ctx = ctx
         self.columns = number_columns(ctx.table)
+        self._shown = -1  # the row the curve panel is editing
 
         inputs = self.section("Input")
         self.rows = inputs.row("Rows", RowsChoice(ctx))
@@ -75,19 +77,32 @@ class MpoDialog(ToolDialog):
         self.grid.setHorizontalHeaderLabels(HEADERS)
         self.grid.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.grid.verticalHeader().hide()
-        self.grid.setMinimumSize(860, 200)
+        self.grid.setMinimumSize(900, 180)
         header = self.grid.horizontalHeader()
         # Cell widgets do not size their columns: give each a fixed width.
-        widths = {SHAPE: 230, LOW: 84, HIGH: 84, TARGET: 84, WIDTH: 84, WEIGHT: 70, HARD: 44}
+        widths = {
+            SHAPE: 215,
+            LOW: 80,
+            HIGH: 80,
+            TARGET: 80,
+            WIDTH: 80,
+            STEEP: 80,
+            WEIGHT: 70,
+            HARD: 44,
+        }
         for col, width in widths.items():
             header.setSectionResizeMode(col, QHeaderView.ResizeMode.Fixed)
             self.grid.setColumnWidth(col, width)
         header.setSectionResizeMode(COLUMN, QHeaderView.ResizeMode.Stretch)
         tips = {
-            LOW: "Maximize: 0 here. Minimize: 1 here. Range: the lower limit.",
-            HIGH: "Maximize: 1 here. Minimize: 0 here. Range: the upper limit.",
-            TARGET: "Range: the best value (blank: the middle). Bell curve: the centre.",
+            LOW: "Maximize and the rising S-curve: 0 here. Minimize: 1 here. Range: the lower "
+            "limit.",
+            HIGH: "Maximize and the rising S-curve: 1 here. Minimize: 0 here. Range: the upper "
+            "limit.",
+            TARGET: "Range: the best value (blank: the middle). Bell curve: the center.",
             WIDTH: "Bell curve: the spread (one standard deviation).",
+            STEEP: "S-curves: how sharp the edge is. Above 1 approaches a step, below 1 "
+            "softens it.",
             WEIGHT: "How much this property counts (0 ignores it).",
             HARD: "A step instead of a slope: 1 on the good side of the limit, 0 elsewhere.",
         }
@@ -114,6 +129,8 @@ class MpoDialog(ToolDialog):
         for button in (load, save):
             row_buttons.addWidget(button)
         properties.wide(bar)
+        self.curve = CurveView()
+        properties.wide(self.curve)
 
         method = self.section("Method")
         self.method = QComboBox()
@@ -147,6 +164,8 @@ class MpoDialog(ToolDialog):
         load.clicked.connect(self.load_dialog)
         save.clicked.connect(self.save_dialog)
         self.rows.changed.connect(lambda *_: self.refresh())
+        self.grid.currentCellChanged.connect(lambda *_: self._show_curve())
+        self.curve.curveChanged.connect(self._curve_dragged)
         if _last is not None:
             self.set_profile(_last)
         self._update()
@@ -163,7 +182,7 @@ class MpoDialog(ToolDialog):
         target = QLineEdit()
         target.setPlaceholderText("middle")
         hard = QCheckBox()
-        holder = QWidget()  # centre the check box in its cell
+        holder = QWidget()  # center the check box in its cell
         box = QHBoxLayout(holder)
         box.setContentsMargins(0, 0, 0, 0)
         box.addWidget(hard, alignment=Qt.AlignmentFlag.AlignCenter)
@@ -174,13 +193,14 @@ class MpoDialog(ToolDialog):
             HIGH: _spin(1.0),
             TARGET: target,
             WIDTH: _spin(1.0, minimum=0.0),
+            STEEP: _spin(1.0, minimum=STEEPNESS[0], maximum=STEEPNESS[1]),
             WEIGHT: _spin(1.0, minimum=0.0),
             HARD: holder,
         }
         for col, widget in widgets.items():
             self.grid.setCellWidget(row, col, widget)
         hard.toggled.connect(lambda _on: self._update())
-        for col in (LOW, HIGH, WIDTH, WEIGHT):
+        for col in (LOW, HIGH, WIDTH, STEEP, WEIGHT):
             widgets[col].valueChanged.connect(lambda _v: self._update())
         target.textChanged.connect(lambda _t: self._update())
         shape.currentIndexChanged.connect(lambda _i: self._update())
@@ -211,6 +231,18 @@ class MpoDialog(ToolDialog):
         widget = self.grid.cellWidget(row, col)
         return widget.findChild(QCheckBox) if col == HARD else widget
 
+    def _row_ready(self, row: int) -> bool:
+        """Whether every cell of *row* is in place.
+
+        A row is built, and torn down, one cell at a time, and the grid names a current cell in
+        the middle of both — so the curve panel is asked for a row that is only half there.
+        """
+        if row < 0 or row >= self.grid.rowCount():
+            return False
+        return all(
+            self.grid.cellWidget(row, col) is not None for col in range(self.grid.columnCount())
+        )
+
     def _default_range(self, row: int) -> None:
         """Start from the column's 10th to 90th percentile, a sensible first guess."""
         if row < 0:
@@ -232,14 +264,80 @@ class MpoDialog(ToolDialog):
         if column.findText(spec.column) < 0:
             column.addItem(spec.column)  # a profile from another table: shown, flagged below
         column.setCurrentText(spec.column)
-        shape = self._widget(row, SHAPE)
-        shape.setCurrentIndex(max(0, shape.findData(spec.shape)))
-        self._widget(row, LOW).setValue(spec.low)
-        self._widget(row, HIGH).setValue(spec.high)
-        self._widget(row, TARGET).setText("" if spec.target is None else f"{spec.target:g}")
-        self._widget(row, WIDTH).setValue(spec.width)
         self._widget(row, WEIGHT).setValue(spec.weight)
-        self._widget(row, HARD).setChecked(spec.hard)
+        self._write_curve(row, spec)
+
+    def _write_curve(self, row: int, spec: Desirability) -> None:
+        """*spec*'s shape into the row's own widgets, without each one asking for a redraw."""
+        shape = self._widget(row, SHAPE)
+        target = self._widget(row, TARGET)
+        for widget in (shape, target, self._widget(row, HARD)):
+            widget.blockSignals(True)
+        for col in (LOW, HIGH, WIDTH, STEEP):
+            self._widget(row, col).blockSignals(True)
+        try:
+            shape.setCurrentIndex(max(0, shape.findData(spec.shape)))
+            self._widget(row, LOW).setValue(spec.low)
+            self._widget(row, HIGH).setValue(spec.high)
+            target.setText("" if spec.target is None else f"{spec.target:g}")
+            self._widget(row, WIDTH).setValue(spec.width)
+            self._widget(row, STEEP).setValue(spec.steepness)
+            self._widget(row, HARD).setChecked(spec.hard)
+        finally:
+            for widget in (shape, target, self._widget(row, HARD)):
+                widget.blockSignals(False)
+            for col in (LOW, HIGH, WIDTH, STEEP):
+                self._widget(row, col).blockSignals(False)
+
+    def _row_curve(self, row: int) -> Desirability:
+        """One row's desirability; raises ValueError with a message for the user."""
+        text = self._widget(row, TARGET).text().strip()
+        try:
+            target = float(text) if text else None
+        except ValueError:
+            raise ValueError(f"Row {row + 1}: the target must be a number.") from None
+        return Desirability(
+            column=self._widget(row, COLUMN).currentText(),
+            shape=self._widget(row, SHAPE).currentData(),
+            low=self._widget(row, LOW).value(),
+            high=self._widget(row, HIGH).value(),
+            target=target,
+            width=self._widget(row, WIDTH).value(),
+            weight=self._widget(row, WEIGHT).value(),
+            hard=self._widget(row, HARD).isChecked(),
+            steepness=self._widget(row, STEEP).value(),
+        )
+
+    # -- the curve ----------------------------------------------------------------------------
+    def _show_curve(self) -> None:
+        """Draw the current row's curve over its column's values."""
+        if self.curve.is_dragging():  # the view already shows what is being dragged
+            return
+        row = self.grid.currentRow()
+        if not self._row_ready(row):
+            row = 0 if self._row_ready(0) else -1
+        if row < 0:
+            self.curve.setEnabled(False)
+            return
+        try:
+            spec = self._row_curve(row)
+        except ValueError:
+            return  # a half-typed target: keep the last good curve until it is a number
+        self.curve.setEnabled(True)
+        self._shown = row
+        values = (
+            numbers(self.ctx.table, spec.column, self.rows.oids())
+            if spec.column in self.columns
+            else None
+        )
+        self.curve.set_values(values)
+        self.curve.set_curve(spec)
+
+    def _curve_dragged(self, spec: Desirability) -> None:
+        """A handle moved: the row the curve came from takes the new numbers."""
+        if 0 <= self._shown < self.grid.rowCount():
+            self._write_curve(self._shown, spec)
+            self._update()
 
     def remove_selected(self) -> None:
         rows = sorted({i.row() for i in self.grid.selectedIndexes()}, reverse=True)
@@ -252,25 +350,7 @@ class MpoDialog(ToolDialog):
     # -- the profile --------------------------------------------------------------------------
     def profile(self) -> MpoProfile:
         """The scheme as entered; raises ValueError with a message for the user."""
-        specs = []
-        for row in range(self.grid.rowCount()):
-            target_text = self._widget(row, TARGET).text().strip()
-            try:
-                target = float(target_text) if target_text else None
-            except ValueError:
-                raise ValueError(f"Row {row + 1}: the target must be a number.") from None
-            specs.append(
-                Desirability(
-                    column=self._widget(row, COLUMN).currentText(),
-                    shape=self._widget(row, SHAPE).currentData(),
-                    low=self._widget(row, LOW).value(),
-                    high=self._widget(row, HIGH).value(),
-                    target=target,
-                    width=self._widget(row, WIDTH).value(),
-                    weight=self._widget(row, WEIGHT).value(),
-                    hard=self._widget(row, HARD).isChecked(),
-                )
-            )
+        specs = [self._row_curve(row) for row in range(self.grid.rowCount())]
         if not specs:
             raise ValueError("Add at least one property.")
         if not any(s.weight > 0 for s in specs):
@@ -292,10 +372,14 @@ class MpoDialog(ToolDialog):
         for row in range(self.grid.rowCount()):
             shape = self._widget(row, SHAPE).currentData()
             bell = shape == "gaussian"
-            for col in (LOW, HIGH, HARD):
+            curvy = shape in SIGMOIDS
+            for col in (LOW, HIGH):
                 self._widget(row, col).setEnabled(not bell)
+            self._widget(row, HARD).setEnabled(not bell and not curvy)
             self._widget(row, TARGET).setEnabled(shape in ("target", "gaussian"))
             self._widget(row, WIDTH).setEnabled(bell)
+            self._widget(row, STEEP).setEnabled(curvy)
+        self._show_curve()
         self.refresh()
 
     def problem(self) -> str:

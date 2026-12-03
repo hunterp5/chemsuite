@@ -31,6 +31,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import numpy as np
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -47,7 +48,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.analysis.mpo import SHAPES, Desirability
+from chemsuite.analysis.mpo import SHAPES, SIGMOIDS, STEEPNESS, Desirability
+from chemsuite.app.document.tools import ToolContext
+from chemsuite.app.shell.jobs import QUICK, Job
+from chemsuite.app.widgets.curve_view import CurveView
 from chemsuite.generate.objective import (
     ALERTS,
     DESCRIPTOR,
@@ -60,8 +64,10 @@ from chemsuite.generate.objective import (
 )
 from chemsuite.qsar.model import SUFFIX
 
-HEADERS = ("Property", "Shape", "Low", "High", "Target", "Width", "Weight", "Step")
-PROPERTY, SHAPE, LOW, HIGH, TARGET, WIDTH, WEIGHT, HARD = range(len(HEADERS))
+HEADERS = ("Property", "Shape", "Low", "High", "Target", "Width", "Steepness", "Weight", "Step")
+PROPERTY, SHAPE, LOW, HIGH, TARGET, WIDTH, STEEP, WEIGHT, HARD = range(len(HEADERS))
+#: how many of the document's molecules the curve's histogram is measured on
+SAMPLE = 500
 #: the kinds offered, in the order a chemist reaches for them
 KINDS = (
     (DESCRIPTOR, "Descriptor"),
@@ -71,18 +77,21 @@ KINDS = (
 )
 MODEL_FILTER = f"chemsuite models (*{SUFFIX})"
 TIPS = {
-    LOW: "Higher is better: 0 here. Lower is better: 1 here. Range: the lower limit.",
-    HIGH: "Higher is better: 1 here. Lower is better: 0 here. Range: the upper limit.",
+    LOW: "Higher is better, and the rising S-curve: 0 here. Lower is better: 1 here. "
+    "Range: the lower limit.",
+    HIGH: "Higher is better, and the rising S-curve: 1 here. Lower is better: 0 here. "
+    "Range: the upper limit.",
     TARGET: "Range: the best value (blank: the middle). Bell curve: the center.",
     WIDTH: "Bell curve: the spread (one standard deviation).",
+    STEEP: "S-curves: how sharp the edge is. Above 1 approaches a step, below 1 softens it.",
     WEIGHT: "How much this endpoint counts (0 ignores it).",
     HARD: "A step instead of a slope: 1 on the good side of the limit, 0 elsewhere.",
 }
 
 
-def _spin(value: float = 0.0, *, minimum: float = -1e9) -> QDoubleSpinBox:
+def _spin(value: float = 0.0, *, minimum: float = -1e9, maximum: float = 1e9) -> QDoubleSpinBox:
     spin = QDoubleSpinBox()
-    spin.setRange(minimum, 1e9)
+    spin.setRange(minimum, maximum)
     spin.setDecimals(3)
     spin.setValue(value)
     spin.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
@@ -174,15 +183,28 @@ class ObjectiveGrid(QWidget):
 
     changed = Signal()
 
-    def __init__(self) -> None:
+    def __init__(self, ctx: ToolContext | None = None) -> None:
         super().__init__()
+        self.ctx = ctx
+        self._shown = -1  # the row the curve panel is editing
+        self._measured: dict[tuple[str, str], np.ndarray] = {}  # an endpoint's values, once each
+        self._measuring: tuple[str, str] | None = None
         self.grid = QTableWidget(0, len(HEADERS))
         self.grid.setHorizontalHeaderLabels(HEADERS)
         self.grid.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.grid.verticalHeader().hide()
-        self.grid.setMinimumSize(880, 170)
+        self.grid.setMinimumSize(900, 130)
         header = self.grid.horizontalHeader()
-        widths = {SHAPE: 230, LOW: 84, HIGH: 84, TARGET: 84, WIDTH: 84, WEIGHT: 70, HARD: 44}
+        widths = {
+            SHAPE: 215,
+            LOW: 80,
+            HIGH: 80,
+            TARGET: 80,
+            WIDTH: 80,
+            STEEP: 80,
+            WEIGHT: 70,
+            HARD: 44,
+        }
         for column, width in widths.items():
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
             self.grid.setColumnWidth(column, width)
@@ -209,15 +231,20 @@ class ObjectiveGrid(QWidget):
         for button in (load, save):
             bar.addWidget(button)
 
+        self.curve = CurveView()
+
         box = QVBoxLayout(self)
         box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(6)
         box.addWidget(self.grid)
         box.addLayout(bar)
+        box.addWidget(self.curve)
         add.clicked.connect(lambda: self.add_endpoint())
         remove.clicked.connect(self.remove_selected)
         load.clicked.connect(self.load_dialog)
         save.clicked.connect(self.save_dialog)
+        self.grid.currentCellChanged.connect(lambda *_: self._show_curve())
+        self.curve.curveChanged.connect(self._curve_dragged)
 
     # -- rows --------------------------------------------------------------------------------
     def add_endpoint(self, item: Endpoint | None = None) -> int:
@@ -241,6 +268,7 @@ class ObjectiveGrid(QWidget):
             HIGH: _spin(1.0),
             TARGET: target,
             WIDTH: _spin(1.0, minimum=0.0),
+            STEEP: _spin(1.0, minimum=STEEPNESS[0], maximum=STEEPNESS[1]),
             WEIGHT: _spin(1.0, minimum=0.0),
             HARD: holder,
         }
@@ -250,7 +278,7 @@ class ObjectiveGrid(QWidget):
         shape.currentIndexChanged.connect(lambda _i: self._update())
         target.textChanged.connect(lambda _t: self._update())
         hard.toggled.connect(lambda _on: self._update())
-        for column in (LOW, HIGH, WIDTH, WEIGHT):
+        for column in (LOW, HIGH, WIDTH, STEEP, WEIGHT):
             widgets[column].valueChanged.connect(lambda _v: self._update())
         if item is not None:
             self._set_row(row, item)
@@ -269,17 +297,61 @@ class ObjectiveGrid(QWidget):
         widget = self.grid.cellWidget(row, column)
         return widget.findChild(QCheckBox) if column == HARD else widget
 
+    def _row_ready(self, row: int) -> bool:
+        """Whether every cell of *row* is in place.
+
+        A row is built, and torn down, one cell at a time, and the grid names a current cell in
+        the middle of both — so the curve panel is asked for a row that is only half there.
+        """
+        if row < 0 or row >= self.grid.rowCount():
+            return False
+        return all(
+            self.grid.cellWidget(row, column) is not None
+            for column in range(self.grid.columnCount())
+        )
+
     def _set_row(self, row: int, item: Endpoint) -> None:
         self._widget(row, PROPERTY).set_endpoint(item)
-        curve = item.desirability
-        shape = self._widget(row, SHAPE)
-        shape.setCurrentIndex(max(0, shape.findData(curve.shape)))
-        self._widget(row, LOW).setValue(curve.low)
-        self._widget(row, HIGH).setValue(curve.high)
-        self._widget(row, TARGET).setText("" if curve.target is None else f"{curve.target:g}")
-        self._widget(row, WIDTH).setValue(curve.width)
-        self._widget(row, WEIGHT).setValue(curve.weight)
-        self._widget(row, HARD).setChecked(curve.hard)
+        self._widget(row, WEIGHT).setValue(item.desirability.weight)
+        self._write_curve(row, item.desirability)
+
+    def _write_curve(self, row: int, curve: Desirability) -> None:
+        """*curve*'s shape into the row's own widgets, without each one asking for a redraw."""
+        order = (SHAPE, TARGET, HARD, LOW, HIGH, WIDTH, STEEP)
+        held = [self._widget(row, column) for column in order]
+        for widget in held:
+            widget.blockSignals(True)
+        try:
+            shape = self._widget(row, SHAPE)
+            shape.setCurrentIndex(max(0, shape.findData(curve.shape)))
+            self._widget(row, LOW).setValue(curve.low)
+            self._widget(row, HIGH).setValue(curve.high)
+            self._widget(row, TARGET).setText("" if curve.target is None else f"{curve.target:g}")
+            self._widget(row, WIDTH).setValue(curve.width)
+            self._widget(row, STEEP).setValue(curve.steepness)
+            self._widget(row, HARD).setChecked(curve.hard)
+        finally:
+            for widget in held:
+                widget.blockSignals(False)
+
+    def _row_curve(self, row: int) -> Desirability:
+        """One row's desirability; raises ValueError with a message for the chemist."""
+        text = self._widget(row, TARGET).text().strip()
+        try:
+            target = float(text) if text else None
+        except ValueError:
+            raise ValueError(f"Row {row + 1}: the target must be a number.") from None
+        return Desirability(
+            column=self._widget(row, PROPERTY).title(),
+            shape=self._widget(row, SHAPE).currentData(),
+            low=self._widget(row, LOW).value(),
+            high=self._widget(row, HIGH).value(),
+            target=target,
+            width=self._widget(row, WIDTH).value(),
+            weight=self._widget(row, WEIGHT).value(),
+            hard=self._widget(row, HARD).isChecked(),
+            steepness=self._widget(row, STEEP).value(),
+        )
 
     # -- the objective -----------------------------------------------------------------------
     def endpoints(self) -> list[Endpoint]:
@@ -289,22 +361,7 @@ class ObjectiveGrid(QWidget):
             prop = self._widget(row, PROPERTY)
             if not prop.key():
                 raise ValueError(f"Row {row + 1}: choose what to score.")
-            text = self._widget(row, TARGET).text().strip()
-            try:
-                target = float(text) if text else None
-            except ValueError:
-                raise ValueError(f"Row {row + 1}: the target must be a number.") from None
-            curve = Desirability(
-                column=prop.title(),
-                shape=self._widget(row, SHAPE).currentData(),
-                low=self._widget(row, LOW).value(),
-                high=self._widget(row, HIGH).value(),
-                target=target,
-                width=self._widget(row, WIDTH).value(),
-                weight=self._widget(row, WEIGHT).value(),
-                hard=self._widget(row, HARD).isChecked(),
-            )
-            found.append(Endpoint(prop.kind_key(), prop.key(), curve))
+            found.append(Endpoint(prop.kind_key(), prop.key(), self._row_curve(row)))
         return found
 
     def objective(self, method: str = "geometric") -> Objective:
@@ -338,11 +395,89 @@ class ObjectiveGrid(QWidget):
         for row in range(self.grid.rowCount()):
             shape = self._widget(row, SHAPE).currentData()
             bell = shape == "gaussian"
-            for column in (LOW, HIGH, HARD):
+            curvy = shape in SIGMOIDS
+            for column in (LOW, HIGH):
                 self._widget(row, column).setEnabled(not bell)
+            self._widget(row, HARD).setEnabled(not bell and not curvy)
             self._widget(row, TARGET).setEnabled(shape in ("target", "gaussian"))
             self._widget(row, WIDTH).setEnabled(bell)
+            self._widget(row, STEEP).setEnabled(curvy)
+        self._show_curve()
         self.changed.emit()
+
+    # -- the curve ---------------------------------------------------------------------------
+    def _show_curve(self) -> None:
+        """Draw the current row's curve, over the document's own molecules where they are known.
+
+        A generated molecule is in no table, so unlike the MPO dialog's columns there is nothing
+        to read: the endpoint is computed for a sample of the document's structures, once per
+        endpoint, and the histogram appears when it is ready.
+        """
+        if self.curve.is_dragging():  # the view already shows what is being dragged
+            return
+        row = self.grid.currentRow()
+        if not self._row_ready(row):
+            row = 0 if self._row_ready(0) else -1
+        if row < 0:
+            self.curve.setEnabled(False)
+            return
+        try:
+            curve = self._row_curve(row)
+        except ValueError:
+            return  # a half-typed target: keep the last good curve until it is a number
+        self.curve.setEnabled(True)
+        self._shown = row
+        prop = self._widget(row, PROPERTY)
+        self.curve.set_values(self._values_for(prop.kind_key(), prop.key(), prop.title()))
+        self.curve.set_curve(curve)
+
+    def _values_for(self, kind: str, key: str, name: str) -> np.ndarray | None:
+        """What this endpoint says about the document's molecules, measuring it if need be."""
+        if not key or self.ctx is None:
+            return None
+        found = self._measured.get((kind, key))
+        if found is not None or (kind, key) == self._measuring:
+            return found
+        self._measure(kind, key, name)
+        return None
+
+    def _measure(self, kind: str, key: str, name: str) -> None:
+        """Compute one endpoint over a sample of the document's structures, off the GUI thread."""
+        ctx = self.ctx
+        if ctx is None:
+            return
+        column = ctx.default_structure_column()
+        if not column:
+            return
+        oids = ctx.table.oids[:SAMPLE]
+        smiles = [text.strip() for text in ctx.texts(column, oids) if text.strip()]
+        if not smiles:
+            return
+        endpoint = Endpoint(kind, key, Desirability(name or key))
+
+        def work(_job: Job) -> np.ndarray:
+            from chemsuite.generate.objective import values
+
+            goal = Objective((endpoint,))
+            if goal.problem():  # nothing a run could score either: leave the curve bare
+                return np.zeros(0, dtype=np.float64)
+            return np.asarray(values(goal, smiles)[endpoint.name], dtype=np.float64)
+
+        def done(found: np.ndarray) -> None:
+            self._measuring = None
+            self._measured[(kind, key)] = found
+            self._show_curve()
+
+        self._measuring = (kind, key)
+        # QUICK so it never waits behind a campaign; background so closing the document just
+        # drops it. An endpoint a run can use is milliseconds a molecule (``Objective.problem``).
+        ctx.run(f"Measure {key}", work, done, lane=QUICK, background=True)
+
+    def _curve_dragged(self, curve: Desirability) -> None:
+        """A handle moved: the row the curve came from takes the new numbers."""
+        if 0 <= self._shown < self.grid.rowCount():
+            self._write_curve(self._shown, curve)
+            self._update()
 
     def load_dialog(self) -> None:
         from PySide6.QtWidgets import QMessageBox
