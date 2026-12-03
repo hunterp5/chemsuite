@@ -42,6 +42,11 @@ from .trajectory import ADDED, Trajectory, count_frames
 #: seconds the worker may stay silent: starting (OpenMM and its plugins load), answering hello
 #: (a context is made on every platform, which compiles kernels on a GPU the first time), and
 #: computing (a build of a large system, or a stage's context, sends nothing meanwhile)
+#: Each is a limit on *silence*, not on how long the work may take: every event line resets it
+#: (``LineWorker._await``). So a run of hours needs no larger number — it needs only to keep
+#: reporting, which is why ``MdSpec.report_ps`` must stay well inside this and why the silent
+#: stretches are the ones that matter: solvation, and a minimization, both of which are a single
+#: blocking call into OpenMM.
 START_TIMEOUT_S = 180.0
 HELLO_TIMEOUT_S = 300.0
 WORK_TIMEOUT_S = 1800.0

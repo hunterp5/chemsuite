@@ -112,8 +112,9 @@ bench test's thresholds are provisional — reasoned rather than measured, to be
 review's own distribution. What the
 building changed or added beyond the plan:
 
-- **The script no longer travels in `-c`.** With the MD half the assembled script is 42,906
-  characters and Windows caps a command line at 32,767 (`WinError 206`). `worker.command()` now
+- **The script no longer travels in `-c`.** With the MD half the assembled script passed 40,000
+  characters (45,440 on the day it was built) and Windows caps a whole command line at 32,767
+  (`WinError 206`). `worker.command()` now
   passes a one-line bootstrap — `exec(base64.b64decode(sys.stdin.readline()))` — and the script
   itself goes as `LineWorker`'s new `preamble`, the first line the worker is sent. This is
   exactly the escape hatch the old test's own docstring prescribed.
