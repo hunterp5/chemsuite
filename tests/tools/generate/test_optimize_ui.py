@@ -122,12 +122,33 @@ class TestWhatItRefuses:
     def test_a_seeded_generator_needs_marked_up_structures(self, window, ready: Path) -> None:
         dialog = dialog_on(filled(window))
         dialog.generator.setCurrentIndex(dialog.generator.findData("rgroups"))
-        assert "attachment points" in dialog.problem()
+        assert "attachment point" in dialog.problem()
+
+    def test_one_attachment_point_is_enough(self, window, ready: Path) -> None:
+        """phase0.md §4d: LibInvent grows a single substituent off a fixed core."""
+        dialog = dialog_on(filled(window, "[*:1]c1ccc(C(=O)N)cc1"))
+        dialog.generator.setCurrentIndex(dialog.generator.findData("rgroups"))
+        assert dialog.problem() == ""
 
     def test_a_marked_up_scaffold_is_accepted(self, window, ready: Path) -> None:
         dialog = dialog_on(filled(window, SCAFFOLD))
         dialog.generator.setCurrentIndex(dialog.generator.findData("rgroups"))
         assert dialog.problem() == ""
+
+    def test_one_scaffold_can_seed_a_whole_campaign(self, window, ready: Path) -> None:
+        """A campaign grown off a single drawn core is the classic LibInvent job."""
+        dialog = dialog_on(filled(window))
+        dialog.generator.setCurrentIndex(dialog.generator.findData("rgroups"))
+        dialog.seed_input.source.set_value("single")
+        dialog.seed_input.single.set_text("[*:1]c1ccc(C(=O)N)cc1")
+        assert dialog.seeds() == ["[*:1]c1ccc(C(=O)N)cc1"]
+        assert dialog.problem() == ""
+
+    def test_a_blank_single_field_blocks_the_campaign(self, window, ready: Path) -> None:
+        dialog = dialog_on(filled(window))
+        dialog.generator.setCurrentIndex(dialog.generator.findData("analogs"))
+        dialog.seed_input.source.set_value("single")
+        assert dialog.problem() == "Enter a structure to optimize around."
 
     def test_de_novo_needs_no_structures_at_all(self, window, ready: Path) -> None:
         dialog = dialog_on(window)

@@ -1963,7 +1963,10 @@ Macromolecule Viewer**) opens a workspace for macromolecules —
 proteins, nucleic acids, glycans and their complexes: a window of its own, titled after the
 document, with its own menu bar (on macOS the menu bar at the top of the screen switches to the
 viewer's menus while it is in front). It is not docked beside the table; it closes with its
-document and reopens with it, in the same size and place. The table is only the way in:
+document and reopens with it, in the same size and place, and the panels docked in it (the
+preparation report, Inspect, Pharmacophores, docking poses) arranged as you left them: beside,
+stacked, tabbed or floating. Their headers have the same **Arrange** menu as the panels beside
+the table, with the window's four edges. The table is only the way in:
 everything the viewer does (preparing, minimizing, docking, rescoring) is in its own menus and
 the right-click menus:
 
@@ -2814,19 +2817,26 @@ is missing and will not run.
   | Generator | REINVENT's model | Input | What it does |
   |---|---|---|---|
   | Analogs | Mol2Mol | A structure | Explores around each molecule, keeping the same scale and shape. |
-  | R-groups | LibInvent | A scaffold with two `[*]` attachment points | Grows substituents at the marked positions. |
+  | R-groups | LibInvent | A scaffold with one or more `[*]` attachment points | Grows substituents at the marked positions. |
   | Linker | LinkInvent | Two warheads separated by a pipe (`*c1ccccc1\|*C(=O)NC`) | Invents a linker joining them. |
   | De novo | Reinvent | Nothing at all | Samples molecules from the whole model. |
 
-  A scaffold without two attachment points, or warheads without the pipe, is refused before the
-  run starts rather than after it fails.
+  A scaffold with no attachment point, or warheads without the pipe, is refused before the
+  run starts rather than after it fails. One attachment point is enough — a single substituent
+  grown off a fixed core — and there is no limit on how many a scaffold may carry. Numbering the
+  points does not steer which substituent lands where: REINVENT ignores the numbers, so `[*]`,
+  `[*:1]` and `[*:2]` all mean the same thing to it.
 
   Two more of REINVENT's models are not offered: **Pepinvent** (peptides) and the two
   `*_transformer_pubchem` priors for LibInvent and LinkInvent, which write atom-map numbers into
   their SMILES.
-- **Input.** A structure column and the rows, as every tool takes them; the Input section
-  disappears for De novo, which needs none. Blank cells are skipped. Generation starts on the
-  selected rows when you have a selection.
+- **Input.** **From** chooses where the structures come from. **Table** takes a structure column
+  and the rows, as every tool does: blank cells are skipped, and generation starts on the selected
+  rows when you have a selection. **One structure** takes a single structure instead, typed as
+  SMILES or drawn — **Draw…** opens the sketcher, where the **R** button places the attachment
+  points an R-groups scaffold needs, and **Current Row** fills the box from the table so you can
+  mark up a structure you already have. The whole Input section disappears for De novo, which
+  needs no structure at all; a document with no structure column opens on One structure.
 - **Molecules** is how many are asked of each input structure, so the button names the total.
   Fewer usually arrive: REINVENT drops duplicates and molecules it cannot parse.
 - **More Options** holds the **Sampling** strategy, the **Temperature**, which device to **Run
@@ -2880,6 +2890,9 @@ REINVENT's interpreter and the priors under Settings ▸ External — and nothin
   each optimize around the input structures, marked up exactly as Generate wants them. A seeded
   generator is much slower a step than De novo — on one machine, 17 seconds a step against 2.4 —
   so ask for fewer steps of one to begin with.
+- **Input** works as Generate's does: **From** takes the structures from the **Table**, or from
+  **One structure** typed or drawn. A whole campaign grown off a single scaffold you drew is a
+  normal way to use R-groups.
 - **Steps** is how long the campaign runs; **Batch** is how many molecules a step generates and
   scores. A hundred steps of 64 is a short campaign, several hundred a usual one. **Stop at
   score** ends it early once a batch's mean score reaches that.

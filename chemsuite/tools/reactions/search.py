@@ -84,7 +84,10 @@ class ReactionSearchDialog(ToolDialog):
         self._role_changed()
 
     def _role_changed(self) -> None:
-        self.query.set_reactions(self.role.currentData() == "reaction")
+        reaction = self.role.currentData() == "reaction"
+        self.query.set_reactions(reaction)
+        # Current Row reads the reaction column, so it means nothing in a structure role.
+        self.query.set_current_visible(reaction)
         self.refresh()
 
     def current_query(self) -> ReactionQuery:

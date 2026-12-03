@@ -274,20 +274,24 @@ def ready_problem(settings: Settings, native_text: str = "", wsl_text: str = "")
 def seed_problem(generator: Generator, seeds: list[str]) -> str:
     """Why *seeds* cannot be sampled from by *generator*, or ``""``.
 
-    De novo takes no seeds. LibInvent needs two attachment points on a scaffold, and LinkInvent
-    two warheads separated by a pipe; both are REINVENT's own markup, and a seed without it is
-    rejected after the run starts rather than before, so it is checked here.
+    De novo takes no seeds. LibInvent needs at least one attachment point on a scaffold, and
+    LinkInvent two warheads separated by a pipe; both are REINVENT's own markup, and a seed
+    without it is rejected after the run starts rather than before, so it is checked here.
+
+    One attachment point is enough, and three are fine: measured against REINVENT 4.9.34 in
+    ``docs/generate/phase0.md`` §4d, which also found that the model discards the points' map
+    numbers, so ``[*]``, ``[*:0]`` and ``[*:1]`` are one and the same seed.
     """
     if generator.seeds == 0:
         return ""
     if not seeds:
         return "There are no structures to generate from."
     if generator.key == "rgroups":
-        bad = [text for text in seeds if text.count(ATTACHMENT) < 2]
+        bad = [text for text in seeds if text.count(ATTACHMENT) < 1]
         if bad:
             return (
-                f"{_count(len(bad), len(seeds))} no two attachment points. Mark where the "
-                f"R-groups go with two {ATTACHMENT} atoms."
+                f"{_count(len(bad), len(seeds))} no attachment point. Mark where the "
+                f"R-groups go with a {ATTACHMENT} atom."
             )
     if generator.key == "linker":
         bad = [text for text in seeds if WARHEAD_SEPARATOR not in text]

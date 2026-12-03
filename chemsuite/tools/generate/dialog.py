@@ -24,7 +24,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QSpinBox
 
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.shell.settings_hub import settings_hub
-from chemsuite.app.widgets.dialogs import RowsChoice, Segmented, ToolDialog
+from chemsuite.app.widgets.dialogs import Segmented, ToolDialog
 from chemsuite.core.wording import plural
 from chemsuite.generate.config import (
     GENERATORS,
@@ -39,6 +39,7 @@ from chemsuite.generate.result import Generated
 from chemsuite.generate.runner import missing_prior, sample
 
 from .model_row import STOCK, ModelChoice
+from .seed_input import SeedInput
 
 DEVICES = (("auto", "Automatic"), ("cuda", "GPU"), ("cpu", "CPU"))
 STRATEGIES = (("multinomial", "Multinomial"), ("beamsearch", "Beam search"))
@@ -46,7 +47,7 @@ OUTPUTS = (("new", "New window"), ("append", "Add to this table"))
 
 GENERATOR_HELP = (
     "Analogs explores around each structure. R-groups grows substituents on a scaffold marked "
-    "with two [*] attachment points. Linker joins two warheads separated by a pipe. De novo "
+    "with [*] attachment points. Linker joins two warheads separated by a pipe. De novo "
     "needs no input structure at all."
 )
 STRATEGY_HELP = (
@@ -61,11 +62,6 @@ DEVICE_HELP = (
     "Automatic uses the GPU when REINVENT's environment has one. A thousand molecules take a "
     "few seconds either way."
 )
-SEED_HELP = {
-    "analogs": "The structures to find analogs of.",
-    "rgroups": "The scaffolds to grow R-groups on, each with two [*] attachment points.",
-    "linker": "The warhead pairs to link, the two parts separated by a pipe.",
-}
 
 
 class GenerateDialog(ToolDialog):
@@ -77,14 +73,7 @@ class GenerateDialog(ToolDialog):
         self.priors = priors_folder(settings, ctx.cache_folder("reinvent") / "priors")
 
         self.inputs = self.section("Input")
-        self.structure = QComboBox()
-        self.structure.addItems(ctx.structure_columns())
-        default = ctx.default_structure_column()
-        if default:
-            self.structure.setCurrentText(default)
-        self.inputs.row("Structures", self.structure)
-        start = "selected" if len(ctx.selection) else "all"
-        self.rows = self.inputs.row("Rows", RowsChoice(ctx, start))
+        self.seed_input = SeedInput(ctx, self.inputs, "generate from")
 
         method = self.section("Method")
         self.generator = QComboBox()
@@ -126,12 +115,13 @@ class GenerateDialog(ToolDialog):
         # The button says how many molecules the run asks for, which is the count times
         # the seeds: both have to bring it up to date as they are changed.
         self.per_input.valueChanged.connect(self.refresh)
-        self.rows.changed.connect(self.refresh)
+        self.seed_input.changed.connect(self.refresh)
         self.remember(
             ctx,
             "generate",
             {
                 "generator": self.generator,
+                "source": self.seed_input.source,
                 "per_input": self.per_input,
                 "strategy": self.strategy,
                 "temperature": self.temperature,
@@ -151,7 +141,7 @@ class GenerateDialog(ToolDialog):
         """De novo takes no input at all; the others name what their seeds are."""
         generator = self.chosen()
         self.inputs.setVisible(generator.seeds > 0)
-        self.inputs.set_help(self.structure, SEED_HELP.get(generator.key, ""))
+        self.seed_input.set_generator(generator)
         self.model.set_generator(generator.key)
         self._follow_strategy()
 
@@ -165,11 +155,10 @@ class GenerateDialog(ToolDialog):
         self.refresh()
 
     def seeds(self) -> list[str]:
-        """The structures to generate from, in row order (blank cells are not seeds)."""
+        """The structures to generate from: the table's, or the one that was typed or drawn."""
         if self.chosen().seeds == 0:
             return []
-        texts = self.ctx.texts(self.structure.currentText(), self.rows.oids())
-        return [text.strip() for text in texts if text.strip()]
+        return self.seed_input.seeds()
 
     def options(self) -> SampleOptions:
         return SampleOptions(
@@ -196,10 +185,9 @@ class GenerateDialog(ToolDialog):
             return gap
         generator = self.chosen()
         if generator.seeds:
-            if not self.structure.currentText():
-                return "There is no structure column to generate from."
-            if not len(self.rows.oids()):
-                return "There are no rows to generate from."
+            nothing = self.seed_input.problem()
+            if nothing:
+                return nothing
         return seed_problem(generator, self.seeds())
 
     def verb(self) -> str:

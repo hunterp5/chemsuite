@@ -167,11 +167,26 @@ class TestSeeds:
     def test_analogs_take_any_structure(self) -> None:
         assert seed_problem(generator_for("analogs"), [ANALOG]) == ""
 
-    def test_r_groups_need_two_attachment_points(self) -> None:
+    def test_r_groups_need_an_attachment_point(self) -> None:
         good = "[*:0]Cc2ccc1cncc(C[*:1])c1c2"
         assert seed_problem(generator_for("rgroups"), [good]) == ""
         problem = seed_problem(generator_for("rgroups"), [ANALOG])
-        assert "attachment points" in problem
+        assert "attachment point" in problem
+
+    @pytest.mark.parametrize(
+        "scaffold",
+        [
+            "[*:1]c1ccc(C(=O)N)cc1",  # one point, as the sketcher numbers them
+            "[*:0]c1ccc(C(=O)N)cc1",  # one point, as phase 0 numbered them
+            "[*]c1ccc(C(=O)N)cc1",  # one point, unnumbered
+            "[*:1]c1ccc(C(=O)N[*:2])c([*:3])c1",  # three points
+        ],
+    )
+    def test_one_attachment_point_is_enough_and_three_are_fine(self, scaffold: str) -> None:
+        """Measured against REINVENT 4.9.34 (``docs/generate/phase0.md`` §4d): LibInvent grows
+        one substituent off a fixed core, and fits three where three are marked. The old
+        two-point floor was chemsuite's own."""
+        assert seed_problem(generator_for("rgroups"), [scaffold]) == ""
 
     def test_a_linker_needs_two_warheads(self) -> None:
         assert seed_problem(generator_for("linker"), ["Oc1cncc(*)c1|*c1ccoc1"]) == ""

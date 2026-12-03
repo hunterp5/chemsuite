@@ -284,6 +284,51 @@ This is also a caution about every number above: the per-generator timings in §
 ~4–5 s of fixed interpreter and model start-up, so they compare generators fairly but overstate
 the marginal cost of more molecules.
 
+### 4d. What LibInvent accepts as a scaffold (measured 2026-12-02, after phase 4)
+
+§4 above records "LibInvent, 2 scaffolds, 100 each, giving 192" but not what those scaffolds
+looked like, so two things phase 1 built on were never measured: how the attachment points are
+marked, and how many there must be. `seed_problem` has refused a scaffold carrying fewer than two
+`*` characters since phase 1, and nothing established that REINVENT wanted that.
+
+Both measured with `scripts/review/libinvent_scaffold_check.py` (REINVENT 4.9.34, WSL + CUDA,
+`--per-input 20`). Seeds reach the model exactly as typed, since `render_seeds` writes them
+verbatim.
+
+**Notation makes no difference, because REINVENT discards the atom map numbers.** One scaffold in
+four spellings, all 20 of 20:
+
+| seed | `Scaffold` as REINVENT echoed it |
+|---|---|
+| `[*:0]Cc2ccc1cncc(C[*:1])c1c2` (§4's own markup) | `c1ncc(C[*])c2cc(C[*])ccc12` |
+| `[*:1]Cc2ccc1cncc(C[*:2])c1c2` (what the sketcher writes) | `c1ncc(C[*])c2cc(C[*])ccc12` |
+| `[*]Cc2ccc1cncc(C[*])c1c2` | `c1ncc2ccc(C[*])cc2c1C[*]` |
+| `*Cc2ccc1cncc(C*)c1c2` | `[*]Cc1cc2c(C[*])cncc2cc1` |
+
+Two consequences. A core drawn in the sketcher
+(`chemsuite.analysis.rgroup_library.core_from_drawing` numbers from 1) needs **no renumbering**
+before it is written as a seed. And a chemist **cannot** steer which substituent lands at which
+position by numbering the points: the numbers are decoration, so the user guide must not imply
+otherwise. The `[*:0]` in `generate_check.py`'s `SEEDS` is therefore arbitrary, not required.
+
+**One attachment point works, and so do three.** The same benzamide core at each count, in both
+numbering styles:
+
+| positions asked | molecules of 20 | groups fitted per molecule | `seed_problem` before this |
+|---|---|---|---|
+| 1 | 20, 20 | 1 | **refused** |
+| 2 | 19, 17 | 2 | accepted |
+| 3 | 18, 20 | 3 | accepted |
+
+Every molecule carried exactly as many groups as there were positions, and the one-point molecules
+are sensible substitutions on a fixed core (`[*:1]c1ccc(C(=O)N)cc1` gave `CN(C)c1ccc(C(N)=O)cc1`,
+`NC(=O)c1ccc(CCl)cc1`, an aminopyrimidine). **The two-point floor was ours, not REINVENT's**, and
+there is no ceiling at two either. Growing one substituent off a fixed core is an ordinary
+LibInvent job, and refusing it cost chemists a common use of the generator.
+
+This also confirms that REINVENT separates the `R-groups` cell with a pipe, which phase 1 assumed
+without recording: the fitted-group counts matched the positions asked for in all ten runs.
+
 ## 5. Cancel and checkpoint
 
 A 500-step run interrupted after 45 s, once with SIGINT and once with SIGTERM. **Both keep

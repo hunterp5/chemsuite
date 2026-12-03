@@ -92,14 +92,23 @@ class TestWhatItRefuses:
         assert "reinvent_pubchem.prior" in problem
         assert "Download" in problem
 
-    def test_an_empty_table_has_nothing_to_generate_from(self, window, ready: Path) -> None:
+    def test_a_table_without_structures_asks_for_one(self, window, ready: Path) -> None:
+        """With no structure column there is nothing to pick, so the dialog opens on One
+        structure and asks for it — where it used to refuse the run outright."""
         dialog = dialog_on(window, ready)
-        assert "no rows" in dialog.problem() or "no structure column" in dialog.problem()
+        assert dialog.seed_input.source.value() == "single"
+        assert dialog.problem() == "Enter a structure to generate from."
 
-    def test_a_scaffold_without_two_attachment_points_is_refused(self, window, ready: Path) -> None:
+    def test_a_scaffold_without_an_attachment_point_is_refused(self, window, ready: Path) -> None:
         dialog = dialog_on(filled(window), ready)
         dialog.generator.setCurrentIndex(dialog.generator.findData("rgroups"))
-        assert "attachment points" in dialog.problem()
+        assert "attachment point" in dialog.problem()
+
+    def test_one_attachment_point_is_enough(self, window, ready: Path) -> None:
+        """phase0.md §4d: LibInvent grows a single substituent off a fixed core."""
+        dialog = dialog_on(filled(window, "[*:1]c1ccc(C(=O)N)cc1"), ready)
+        dialog.generator.setCurrentIndex(dialog.generator.findData("rgroups"))
+        assert dialog.problem() == ""
 
     def test_a_marked_up_scaffold_is_accepted(self, window, ready: Path) -> None:
         dialog = dialog_on(filled(window, SCAFFOLD), ready)
@@ -142,10 +151,40 @@ class TestTheDialog:
         dialog.per_input.setValue(250)
         assert dialog.primary.text() == "Generate 750 Molecules"
 
+    def test_one_structure_seeds_the_run_on_its_own(self, window, ready: Path) -> None:
+        """A scaffold typed or drawn here needs no row of its own, which is the point."""
+        dialog = dialog_on(filled(window), ready)
+        dialog.generator.setCurrentIndex(dialog.generator.findData("rgroups"))
+        dialog.seed_input.source.set_value("single")
+        dialog.seed_input.single.set_text("[*:1]c1ccc(C(=O)N)cc1")
+        dialog.per_input.setValue(40)
+        assert dialog.seeds() == ["[*:1]c1ccc(C(=O)N)cc1"]
+        assert dialog.problem() == ""
+        assert dialog.primary.text() == "Generate 40 Molecules"  # one seed, not the three rows
+
+    def test_a_blank_single_field_blocks_the_run(self, window, ready: Path) -> None:
+        dialog = dialog_on(filled(window), ready)
+        dialog.seed_input.source.set_value("single")
+        assert dialog.problem() == "Enter a structure to generate from."
+
+    def test_a_single_structure_is_still_checked_for_markup(self, window, ready: Path) -> None:
+        dialog = dialog_on(filled(window), ready)
+        dialog.generator.setCurrentIndex(dialog.generator.findData("rgroups"))
+        dialog.seed_input.source.set_value("single")
+        dialog.seed_input.single.set_text("c1ccccc1")
+        assert "attachment point" in dialog.problem()
+
+    def test_de_novo_hides_the_whole_input_section_either_way(self, window, ready: Path) -> None:
+        dialog = dialog_on(filled(window), ready)
+        dialog.seed_input.source.set_value("single")
+        dialog.generator.setCurrentIndex(dialog.generator.findData("denovo"))
+        assert not dialog.inputs.isVisibleTo(dialog)
+        assert dialog.seeds() == []
+
     def test_the_button_follows_the_rows_chosen(self, window, ready: Path) -> None:
         dialog = dialog_on(filled(window), ready)
         dialog.per_input.setValue(10)
-        dialog.rows.set_value("selected")
+        dialog.seed_input.rows.set_value("selected")
         assert dialog.primary.text() == "Generate 10 Molecules"  # nothing is selected
 
     def test_only_the_transformer_model_takes_a_strategy(self, window, ready: Path) -> None:

@@ -88,6 +88,18 @@ class ReactionText(QWidget):
         self.reactions = on
         self.edit.setPlaceholderText("Reaction SMILES or SMARTS" if on else "SMILES or SMARTS")
         if self.current_button is not None:
+            what = "reaction" if on else "structure"
+            self.current_button.setToolTip(f"Use the {what} in the table's current row")
+
+    def set_current_visible(self, on: bool) -> None:
+        """Show or hide the Current Row button.
+
+        Separate from :meth:`set_reactions`, because whether the button means anything depends on
+        what *current* reads rather than on what the field takes: a callback giving the current
+        row's reaction is useless in a structure role, while one giving its structure is exactly
+        what a structure field wants.
+        """
+        if self.current_button is not None:
             self.current_button.setVisible(on)
 
     def set_drawn_text(self, convert: Callable[[object], str]) -> None:

@@ -32,7 +32,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QSpinBox
 from chemsuite.analysis.mpo import COMBINE
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.shell.settings_hub import settings_hub
-from chemsuite.app.widgets.dialogs import RowsChoice, Segmented, ToolDialog
+from chemsuite.app.widgets.dialogs import Segmented, ToolDialog
 from chemsuite.generate.config import (
     GENERATORS,
     generator_for,
@@ -49,6 +49,7 @@ from chemsuite.generate.stage import FILTERS, LearnOptions
 from .campaign import DONE, FAILED, PART_KEY, STOPPED, Campaigns, new_campaign
 from .model_row import ModelChoice
 from .objective_grid import ObjectiveGrid
+from .seed_input import SeedInput
 
 DEVICES = (("auto", "Automatic"), ("cuda", "GPU"), ("cpu", "CPU"))
 SEED_STRATEGIES = (("multinomial", "Multinomial"), ("beamsearch", "Beam search"))
@@ -61,7 +62,7 @@ FILTER_TITLES = {
 
 GENERATOR_HELP = (
     "De novo optimizes molecules from scratch. Analogs stays around each input structure, "
-    "R-groups grows substituents on a scaffold marked with two [*], and Linker joins two "
+    "R-groups grows substituents on a scaffold marked with [*] atoms, and Linker joins two "
     "warheads separated by a pipe."
 )
 STEPS_HELP = (
@@ -81,11 +82,6 @@ FILTER_HELP = (
 )
 KEEP_HELP = "The best molecules by score reach the table. 0 keeps every one that was sampled."
 DEVICE_HELP = "Automatic uses the GPU when REINVENT's environment has one."
-SEED_HELP = {
-    "analogs": "The structures to optimize around.",
-    "rgroups": "The scaffolds to grow R-groups on, each with two [*] attachment points.",
-    "linker": "The warhead pairs to link, the two parts separated by a pipe.",
-}
 
 #: the objective the dialog opens with, remembered for the session (as the MPO dialog does)
 _last: Objective | None = None
@@ -100,14 +96,7 @@ class OptimizeDialog(ToolDialog):
         self.priors = priors_folder(settings, ctx.cache_folder("reinvent") / "priors")
 
         self.inputs = self.section("Input")
-        self.structure = QComboBox()
-        self.structure.addItems(ctx.structure_columns())
-        default = ctx.default_structure_column()
-        if default:
-            self.structure.setCurrentText(default)
-        self.inputs.row("Structures", self.structure)
-        start = "selected" if len(ctx.selection) else "all"
-        self.rows = self.inputs.row("Rows", RowsChoice(ctx, start))
+        self.seed_input = SeedInput(ctx, self.inputs, "optimize around")
 
         goal = self.section("Objective")
         self.grid = ObjectiveGrid()
@@ -192,12 +181,13 @@ class OptimizeDialog(ToolDialog):
         self.grid.changed.connect(self.refresh)
         self.model.changed.connect(self.refresh)
         self.steps.valueChanged.connect(self.refresh)  # the button counts them
-        self.rows.changed.connect(self.refresh)
+        self.seed_input.changed.connect(self.refresh)
         self.remember(
             ctx,
             "generate_optimize",
             {
                 "generator": self.generator,
+                "source": self.seed_input.source,
                 "steps": self.steps,
                 "batch": self.batch,
                 "max_score": self.max_score,
@@ -228,7 +218,7 @@ class OptimizeDialog(ToolDialog):
     def _follow_generator(self) -> None:
         generator = self.chosen()
         self.inputs.setVisible(generator.seeds > 0)
-        self.inputs.set_help(self.structure, SEED_HELP.get(generator.key, ""))
+        self.seed_input.set_generator(generator)
         self.model.set_generator(generator.key)
         self.seed_strategy.setEnabled(generator.strategies)
         self.randomize.setEnabled(generator.randomizes)
@@ -241,11 +231,10 @@ class OptimizeDialog(ToolDialog):
         self.refresh()
 
     def seeds(self) -> list[str]:
-        """The structures to optimize around, in row order (blank cells are not seeds)."""
+        """The structures to optimize around: the table's, or the one typed or drawn."""
         if self.chosen().seeds == 0:
             return []
-        texts = self.ctx.texts(self.structure.currentText(), self.rows.oids())
-        return [text.strip() for text in texts if text.strip()]
+        return self.seed_input.seeds()
 
     def options(self) -> LearnOptions:
         return LearnOptions(
@@ -278,10 +267,9 @@ class OptimizeDialog(ToolDialog):
             return gap
         generator = self.chosen()
         if generator.seeds:
-            if not self.structure.currentText():
-                return "There is no structure column to optimize around."
-            if not len(self.rows.oids()):
-                return "There are no rows to optimize around."
+            nothing = self.seed_input.problem()
+            if nothing:
+                return nothing
         seeds = seed_problem(generator, self.seeds())
         if seeds:
             return seeds
