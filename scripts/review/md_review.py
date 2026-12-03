@@ -181,10 +181,15 @@ def minimised() -> list[str]:
     """The entries M5a minimized, which are the ones there is any point running.
 
     The other 82 of the P0 set are refused by design — hemes, glycans, covalent ligands,
-    nonstandard residues, metal sites (``minimise_review.UNSUPPORTED``) — and that refusal is
-    M5a's settled behaviour, not something dynamics can change. Running them again would spend
-    ten minutes of ligand pKa each to reach the same refusal, and would land in this review's
-    numbers as failures.
+    nonstandard residues (``minimise_review.UNSUPPORTED``) — and that refusal is M5a's settled
+    behaviour, not something dynamics can change. Running them again would spend ten minutes of
+    ligand pKa each to reach the same refusal, and would land in this review's numbers as
+    failures.
+
+    A metal site is **not** among those 82: restraints hold a metal still, so M5a minimized
+    4G0C's zinc perfectly well, and dynamics is the first thing that cannot (decision 3 of
+    ``docs/MD_PLAN.md``). Those entries are run as far as ``md`` and refused there, about a
+    minute each, and ``score`` counts them under "refused by design".
     """
     rows = mr.load()
     if not rows:
@@ -294,7 +299,10 @@ def score() -> None:
     print(f"- thermostat missed 300 K: **{len(hot)}** {[r['id'] for r in hot][:10]}")
     print(f"- a force over 1e5 kJ/mol/nm left at the end: **{len(forced)}** "
           f"{[r['id'] for r in forced][:10]}")  # fmt: skip
-    speeds = np.array([row["result"]["phases"][-1].get("ps", 0) / max(row["md_s"], 1e-9) * 86.4
+    # every phase's ps over the whole MD wall time: heating and equilibration are simulated at
+    # the same cost as production, so production alone over the whole clock reads far too slow
+    speeds = np.array([sum(p.get("ps", 0.0) for p in row["result"]["phases"])
+                       / max(row["md_s"], 1e-9) * 86.4
                        for row in good if row.get("md_s")])  # fmt: skip
     if len(speeds):
         print(f"- speed: {speeds.mean():.0f} ns/day mean, {speeds.min():.0f} slowest\n")
@@ -354,10 +362,13 @@ def score() -> None:
             moved = row.get("worst", {})
             state = (row.get("failed") and f"failed at {row['failed']}") or (
                 row.get("refused") and f"refused at {row['refused']}") or "ran"  # fmt: skip
-            ligand = moved.get("ligand")
-            print(f"| {row['id']} | {ligand:.2f} | " if ligand is not None
-                  else f"| {row['id']} | — | ", end="")  # fmt: skip
-            print(f"{moved.get('protein') or 0:.2f} | {state} |")
+            # an em dash, not 0.00: an entry that was refused or failed moved nothing because
+            # nothing ran, and a zero there reads as a perfectly rigid protein
+            cells = [
+                f"{moved[name]:.2f}" if moved.get(name) is not None else "—"
+                for name in ("ligand", "protein")
+            ]
+            print(f"| {row['id']} | {cells[0]} | {cells[1]} | {state} |")
 
 
 def _why(row: dict) -> str:
@@ -372,6 +383,9 @@ def _why(row: dict) -> str:
 
 
 if __name__ == "__main__":
+    # ångströms and Cα: `score`'s table is UTF-8, as minimise_review's is. The run's own lines
+    # stay ASCII (:func:`_line_of`), since those go to a cp1252 console rather than a file.
+    sys.stdout.reconfigure(encoding="utf-8")
     if "score" in sys.argv:
         score()
     elif "run" in sys.argv:

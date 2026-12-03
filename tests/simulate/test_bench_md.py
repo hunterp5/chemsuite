@@ -65,6 +65,11 @@ PROTEIN_LIMIT = 3.0
 PROTEIN_WITHIN = 0.95
 #: entries that failed for a defect, rather than being refused by design. A ratchet
 DEFECTS = 0
+#: the share of the entries run that must reach a trajectory. Every refusal the review records
+#: is a refusal by design, so a systematic fault at ``solvate`` or ``md`` — a template the
+#: solvated system has no form for, say — would file the whole set as "refused by design" and
+#: every other check here would pass on an empty set. Only the metal sites should be refused
+RAN_SHARE = 0.80
 
 
 @pytest.fixture(scope="module")
@@ -114,6 +119,21 @@ def test_nothing_failed_for_a_defect(review, rows, done) -> None:
     print(f"{len(done)} of {len(rows)} ran; {len(refused)} refused, {len(failed)} failed, "
           f"{len(defects)} of those for a defect: {defects[:6]}")  # fmt: skip
     assert len(defects) <= DEFECTS, defects
+
+
+def test_the_set_ran_rather_than_being_refused_wholesale(review, rows, done) -> None:
+    """Every refusal is one chemsuite means, and most of the set reached a trajectory.
+
+    Without this, a fault that refused every entry would leave the other checks measuring a
+    handful of runs, or none, and reporting that all is well.
+    """
+    refused = [r for r in rows if r.get("refused")]
+    unnamed = [(r["id"], r["refused"], str(r.get("reason", ""))[:120])
+               for r in refused if review._why(r) == "other"]  # fmt: skip
+    print(f"{len(done)} of {len(rows)} reached a trajectory; {len(refused)} refused, "
+          f"{len(unnamed)} of those for no reason this review knows: {unnamed[:6]}")  # fmt: skip
+    assert not unnamed, unnamed
+    assert len(done) / len(rows) >= RAN_SHARE
 
 
 def test_no_run_diverged(done) -> None:
@@ -171,7 +191,10 @@ def test_solvation_neutralises_every_entry(done) -> None:
 
 
 def test_the_runs_are_fast_enough_to_be_worth_offering(done) -> None:
-    speeds = np.array([_produced(r).get("ps", 0.0) / max(r["md_s"], 1e-9) * 86.4
+    # every phase's ps, as ``md_review.score`` counts it: heating and equilibration cost the
+    # same per step as production, so production alone over the whole clock reads far too slow
+    speeds = np.array([sum(p.get("ps", 0.0) for p in r["result"]["phases"])
+                       / max(r["md_s"], 1e-9) * 86.4
                        for r in done if r.get("md_s")])  # fmt: skip
     atoms = np.array([r["solvated_atoms"] for r in done if r.get("md_s")])
     print(f"{speeds.mean():.0f} ns/day mean, {speeds.min():.0f} slowest, "
