@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -33,7 +34,10 @@ from chemsuite.core.jobs.lines import LineWorker, WarmWorkers, WorkerError, chil
 
 from . import worker as worker_script
 from .config import Interpreter
+from .dynamics import MdResult, MdSpec, Phase
+from .solvate import Solvated, SolvationSpec
 from .spec import ForceFieldSpec, MinimiseSpec, SystemSpec
+from .trajectory import ADDED, Trajectory, count_frames
 
 #: seconds the worker may stay silent: starting (OpenMM and its plugins load), answering hello
 #: (a context is made on every platform, which compiles kernels on a GPU the first time), and
@@ -44,6 +48,8 @@ WORK_TIMEOUT_S = 1800.0
 
 #: what minimisation reports as it goes: (stage, iteration, energy in kJ/mol)
 Progress = Callable[[str, int, float], None]
+#: what a run reports as it goes: (step, picoseconds done, energy in kJ/mol, temperature in K)
+Running = Callable[[str, float, float, float], None]
 
 
 class SimulateError(WorkerError):
@@ -104,6 +110,7 @@ class Simulator(LineWorker):
             name="The OpenMM worker",
             env=None if where.wsl else child_environment(where.python),
             start_timeout=START_TIMEOUT_S,
+            preamble=worker_script.preamble(),
         )
 
     def hello(self, cancel: CancelToken | None = None) -> Hello:
@@ -183,6 +190,86 @@ class Simulator(LineWorker):
             ) from None
         return _minimised(self._ok(reply))
 
+    def solvate(
+        self,
+        system: SystemSpec,
+        forcefield: ForceFieldSpec,
+        xyz: np.ndarray,
+        solvation: SolvationSpec | None = None,
+        cancel: CancelToken | None = None,
+    ) -> tuple[SystemSpec, np.ndarray, Solvated]:
+        """*system* put in a box of water with counter-ions: the solvated spec, its positions
+        (Å, in the new spec's order) and what was added.
+
+        The original atoms keep their order and come first, so their uids still name them and
+        everything after is an atom the run added (:data:`~.trajectory.ADDED`).
+        """
+        body = {
+            "system": system.to_json(),
+            "forcefield": forcefield.to_json(),
+            "solvation": (solvation or SolvationSpec()).to_json(),
+            "positions": np.asarray(xyz, dtype=np.float64).reshape(-1).tolist(),
+        }
+        reply = self._ok(self.request("solvate", body, timeout=WORK_TIMEOUT_S, cancel=cancel))
+        solvated = SystemSpec.from_json(reply["system"])
+        positions = np.asarray(reply["positions"], dtype=np.float64).reshape(-1, 3)
+        if len(positions) != solvated.n_atoms:
+            raise SimulateError(
+                f"The worker solvated {solvated.n_atoms} atoms but sent {len(positions)} positions."
+            )
+        return solvated, positions, Solvated.from_json(reply["added"])
+
+    def md(
+        self,
+        system: SystemSpec,
+        forcefield: ForceFieldSpec,
+        xyz: np.ndarray,
+        protocol: MdSpec,
+        trajectory: Path | str,
+        *,
+        platform: str = "",
+        free: Sequence[int] = (),
+        complex_atoms: int = 0,
+        progress: Running | None = None,
+        cancel: CancelToken | None = None,
+    ) -> MdResult:
+        """Run *system* from *xyz* (Å), writing frames to *trajectory*.
+
+        *free* are atoms left out of the equilibration restraints (those Prepare built), and
+        *complex_atoms* how many atoms the system had before solvation, which is what
+        ``protocol.strip`` keeps. Cancelling stops the run at its next report:
+        :class:`~chemsuite.core.jobs.Cancelled` carries the :class:`~.dynamics.MdResult` of
+        what had been written.
+        """
+        protocol_json = protocol.to_json()
+        protocol_json["complex_atoms"] = int(complex_atoms)
+        body = {
+            "system": system.to_json(),
+            "forcefield": forcefield.to_json(),
+            "positions": np.asarray(xyz, dtype=np.float64).reshape(-1).tolist(),
+            "protocol": protocol_json,
+            "platform": platform,
+            "free": sorted(int(i) for i in free),
+            "trajectory": str(trajectory),
+        }
+
+        def event(found: dict) -> None:
+            if progress is not None:
+                progress(
+                    str(found["stage"]), float(found["time_ps"]), float(found["energy"]),
+                    float(found["temperature"]),
+                )  # fmt: skip
+
+        made = _trajectory_of(system, trajectory, protocol, complex_atoms)
+        try:
+            reply = self.request("md", body, timeout=WORK_TIMEOUT_S, cancel=cancel,
+                                 events=event, stoppable=True)  # fmt: skip
+        except Cancelled as stopped:
+            partial = stopped.partial
+            whole = isinstance(partial, dict) and partial.get("ok")
+            raise Cancelled(_md_result(partial, made) if whole else None) from None
+        return _md_result(self._ok(reply), made)
+
     def _ok(self, reply: dict) -> dict:
         if reply.get("ok"):
             return reply
@@ -210,6 +297,54 @@ def _minimised(reply: dict) -> Minimised:
         platform=str(reply["platform"]),
         stopped=bool(reply["stopped"]),
         rmsd=float(reply.get("rmsd", 0.0)),
+    )
+
+
+def _trajectory_of(
+    system: SystemSpec, path: Path | str, protocol: MdSpec, complex_atoms: int
+) -> Trajectory:
+    """The trajectory a run is about to write: its atoms, and the uid of each. Stripped frames
+    hold the atoms the system had before solvation, so their uids are the spec's own; a whole
+    box holds those and then the added solvent, which has none."""
+    kept = complex_atoms if protocol.strip and complex_atoms else system.n_atoms
+    uid = (
+        tuple(system.uid[:kept])
+        if kept <= len(system.uid)
+        else (tuple(system.uid) + (ADDED,) * (kept - len(system.uid)))
+    )
+    return Trajectory(
+        path=Path(path),
+        n_atoms=kept,
+        interval_ps=protocol.frame_ps,
+        uid=uid,
+        stripped=bool(protocol.strip and complex_atoms),
+    )
+
+
+def _md_result(reply: dict, made: Trajectory) -> MdResult:
+    """The worker's reply as a result, the trajectory's frames counted from the file it
+    actually wrote rather than from what the run meant to write."""
+    from dataclasses import replace as _replace
+
+    phases = tuple(
+        phase for phase in (Phase.from_json(p) for p in reply.get("phases", []))
+        if phase is not None
+    )  # fmt: skip
+    frames = 0
+    if Path(made.path).is_file():
+        frames = count_frames(made.path)
+    saved = reply.get("versions", [])
+    versions = tuple(
+        (str(pair[0]), str(pair[1])) for pair in saved
+        if isinstance(pair, (list, tuple)) and len(pair) == 2
+    ) if isinstance(saved, list) else ()  # fmt: skip
+    return MdResult(
+        trajectory=_replace(made, n_frames=frames),
+        phases=phases,
+        platform=str(reply.get("platform", "")),
+        stopped=bool(reply.get("stopped", False)),
+        versions=versions,
+        solvated_atoms=int(reply.get("solvated_atoms", 0) or 0),
     )
 
 

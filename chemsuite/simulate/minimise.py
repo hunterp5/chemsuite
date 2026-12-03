@@ -37,16 +37,14 @@ from chemsuite.macromolecule.prepare.hydrogens import METAL_CONTACT, SOFT_METALS
 from chemsuite.macromolecule.structure.model import Structure
 
 from . import build, spec
+from .analyse import POCKET
 from .result import Contact, MinimiseResult
 from .runner import Minimised, Progress, Simulator
-from .spec import ForceFieldSpec, MinimiseSpec, SystemSpec
+from .spec import DIVERGED, ForceFieldSpec, MinimiseSpec, SystemSpec
 
-POCKET = 5.0  # Å: heavy atoms this near a small molecule's are its pocket
 CONTACT_SEARCH = 4.0  # Å: contacts are looked for this far out
 MOVED_MOST = 5  # residues listed as moving most
 #: Å: heavy atoms this near a metal that are not its contacts are kept from coming closer
-DIVERGED = 1e5  # kJ/mol/nm: a force left above this is a run that diverged (a minimized
-# protein's largest is under about 1e4)
 METAL_SHELL = 6.0
 
 

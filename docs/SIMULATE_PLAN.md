@@ -335,6 +335,15 @@ about 13 s per protonation form), not OpenMM (median 7 s).
 
 Prepare's Minimize stays off by default: M5b is still owed.
 
+**M5b: the engine is built, the gate is not yet run (2026-12-03).** Explicit solvent, counter-ions,
+a thermostat, a barostat and a production loop now exist — `simulate/solvate.py`,
+`dynamics.py`, `trajectory.py`, `analyse.py` and the worker's `solvate` and `md` ops, with
+`scripts/review/md_review.py` and `tests/simulate/test_bench_md.py` (`-m bench`) to measure and
+gate on them; see [MD_PLAN.md](MD_PLAN.md) D0 for what it settles and what it changed.
+A run on T4 lysozyme is in that file. **Until `md_review.py run` has gone over the P0 set and
+the bench test passes, M5b is not met and Prepare's Minimize stays off**; the thresholds in the
+bench test are placeholders from one run, to be set from the review's own distribution.
+
 ## Later phases this design carries (ROADMAP §7a 5–7, stated here so nothing is painted into a corner)
 
 The `SystemSpec` + worker pair is the single entry point for all of it:

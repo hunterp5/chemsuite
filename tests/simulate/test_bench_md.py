@@ -1,0 +1,168 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Simulation M5b: the gate Prepare's Minimize default waits on (docs/MD_PLAN.md, D0).
+
+Reads what ``scripts/review/md_review.py run`` wrote under ``samples/prepare/out/md``
+(hours on the OpenMM worker); skipped without it. Run with ``pytest -m bench -s``.
+
+M5b's wording is "a short explicit-solvent MD on each benchmark complex runs without
+instability and keeps the ligand in the pocket", which is three questions: did any run blow up,
+did the thermostat hold, and did the ligands stay. The thresholds below come from the run's own
+numbers; each is a ratchet, to be tightened and never loosened without a reason written down.
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+REVIEW = ROOT / "scripts" / "review"
+NUMBERS = ROOT / "samples" / "prepare" / "out" / "md"
+
+pytestmark = [
+    pytest.mark.bench,
+    pytest.mark.skipif(not NUMBERS.is_dir(), reason="no md_review.py run to read"),
+]
+
+#: kJ/mol/nm left on an atom at the end of a run that did not diverge
+#: (:data:`chemsuite.simulate.spec.DIVERGED`)
+DIVERGED = 1e5
+#: K the review runs at (``MdSpec``'s default, which it does not override)
+WANTED_K = 300.0
+#: K the thermostat may be off that by, over production's second half
+TEMPERATURE_SLACK = 5.0
+#: Å a ligand's heavy atoms may move from the minimized pose, the rigid drift taken out. A
+#: ligand that has left the pocket moves much further than this; 2–3 Å is a ligand breathing
+#: in its site
+LIGAND_LIMIT = 3.0
+#: the share of entries with a ligand whose ligand stayed within that
+LIGAND_WITHIN = 0.90
+#: Å of α-carbon movement that says a protein has not unfolded over a short run
+PROTEIN_LIMIT = 3.0
+PROTEIN_WITHIN = 0.95
+#: entries that failed for a defect, rather than being refused by design. A ratchet
+DEFECTS = 0
+
+
+@pytest.fixture(scope="module")
+def review():
+    sys.path.insert(0, str(REVIEW))
+    try:
+        spec = importlib.util.spec_from_file_location("md_review", REVIEW / "md_review.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(REVIEW))
+    return module
+
+
+@pytest.fixture(scope="module")
+def rows(review) -> list[dict]:
+    found = review.load()
+    if not found:
+        pytest.skip(f"no entry numbers in {NUMBERS}")
+    return found
+
+
+@pytest.fixture(scope="module")
+def done(review, rows) -> list[dict]:
+    """The entries that ran and were measured."""
+    found = review.ran(rows)
+    if not found:
+        pytest.skip("no entry ran to completion")
+    return found
+
+
+def _produced(row: dict) -> dict:
+    return {p["step"]: p for p in row["result"]["phases"]}.get("produce", {})
+
+
+def test_nothing_failed_for_a_defect(rows, done) -> None:
+    failed = [r for r in rows if r.get("failed")]
+    refused = [r for r in rows if r.get("refused")]
+    print(f"{len(done)} of {len(rows)} ran; {len(refused)} refused by design, "
+          f"{len(failed)} failed: {[(r['id'], r['failed']) for r in failed][:10]}")  # fmt: skip
+    assert len(failed) <= DEFECTS, [(r["id"], r["failed"], r.get("reason", "")[:120])
+                                    for r in failed]  # fmt: skip
+
+
+def test_no_run_diverged(done) -> None:
+    blown = [r["id"] for r in done if any("diverged" in w for w in r.get("warnings", []))]
+    energies = np.array([_produced(r).get("energy", 0.0) for r in done])
+    print(f"{len(done)} runs, {len(blown)} with a NaN: {blown[:10]}")
+    assert not blown
+    assert np.isfinite(energies).all()  # every production energy is a number
+    assert (energies < 0).all()  # and a solvated system's is negative
+
+
+def test_no_run_ends_with_a_force_that_says_it_is_about_to(done) -> None:
+    forces = np.array([_produced(r).get("max_force", 0.0) for r in done])
+    over = [r["id"] for r, f in zip(done, forces, strict=True) if f > DIVERGED]
+    print(f"largest force left: median {np.median(forces):.1e}, max {forces.max():.1e} kJ/mol/nm")
+    assert not over, over
+
+
+def test_the_thermostat_holds_the_set_temperature(done) -> None:
+    got = np.array([_produced(r).get("temperature", 0.0) for r in done])
+    off = np.abs(got - WANTED_K)
+    print(f"production temperature: {got.mean():.1f} K mean, worst off by {off.max():.1f} K")
+    assert (off <= TEMPERATURE_SLACK).all(), [
+        (r["id"], round(t, 1))
+        for r, o, t in zip(done, off, got, strict=True)
+        if o > TEMPERATURE_SLACK
+    ]
+
+
+def test_the_ligands_stay_in_their_pockets(done) -> None:
+    with_ligand = [r for r in done if r.get("worst", {}).get("ligand") is not None]
+    assert with_ligand, "no entry in the set has a ligand"
+    moved = np.array([r["worst"]["ligand"] for r in with_ligand])
+    left = [(r["id"], round(m, 2))
+            for r, m in zip(with_ligand, moved, strict=True) if m > LIGAND_LIMIT]  # fmt: skip
+    print(f"ligand RMSD (fitted on the pocket): median {np.median(moved):.2f}, "
+          f"95th {np.percentile(moved, 95):.2f}, max {moved.max():.2f} Å; "
+          f"{len(left)} over {LIGAND_LIMIT:g} Å: {left[:10]}")  # fmt: skip
+    assert np.mean(moved <= LIGAND_LIMIT) >= LIGAND_WITHIN
+
+
+def test_the_proteins_do_not_unfold(done) -> None:
+    moved = np.array([r["worst"]["protein"] for r in done
+                      if r.get("worst", {}).get("protein") is not None])  # fmt: skip
+    print(f"α-carbon RMSD: median {np.median(moved):.2f}, max {moved.max():.2f} Å")
+    assert np.mean(moved <= PROTEIN_LIMIT) >= PROTEIN_WITHIN
+
+
+def test_solvation_neutralises_every_entry(done) -> None:
+    charges = [(r["id"], r["solvated_charge"]) for r in done if r.get("solvated_charge")]
+    print(f"{len(done)} solvated, {len(charges)} left with a net charge: {charges[:10]}")
+    assert not charges, charges
+    waters = np.array([r["waters"] for r in done])
+    assert (waters > 0).all()
+
+
+def test_the_runs_are_fast_enough_to_be_worth_offering(done) -> None:
+    speeds = np.array([_produced(r).get("ps", 0.0) / max(r["md_s"], 1e-9) * 86.4
+                       for r in done if r.get("md_s")])  # fmt: skip
+    atoms = np.array([r["solvated_atoms"] for r in done if r.get("md_s")])
+    print(f"{speeds.mean():.0f} ns/day mean, {speeds.min():.0f} slowest, "
+          f"on {atoms.mean():,.0f} atoms mean")  # fmt: skip
+    assert speeds.min() > 0

@@ -1,0 +1,189 @@
+# MD plan: explicit-solvent dynamics on the simulation worker (approved 2026-12-02)
+
+## Context
+
+ROADMAP §7a 5 is the largest unbuilt piece of the protein workbench, and one debt makes it
+urgent. [SIMULATE_PLAN.md](SIMULATE_PLAN.md)'s acceptance gate **M5b** — "a short
+explicit-solvent MD (100 ps–1 ns) on each benchmark complex runs without instability and keeps
+the ligand in the pocket" — has never been run, so **Prepare's Minimize is still off by
+default** even though M5a's minimization metrics passed (2026-11-24, rerun 2026-12-01). M5b was
+deferred in these words: it "needs solvation, ions, a thermostat and a production loop that
+`chemsuite/simulate` does not have yet, so it is planned with §7a 5".
+
+The first phase here therefore pays both debts with one engine: it gives `chemsuite/simulate`
+the pieces every later MD feature needs, and it runs the gate that lets Prepare minimize by
+default.
+
+What this builds on, all of it already in the tree:
+
+- `simulate/spec.py`: `SystemSpec` (atoms, bonds, each residue's Amber form, ligand molblocks
+  with their stored charges), `ForceFieldSpec` — whose `EXPLICIT` solvent constant nothing
+  honors yet — and `Stage`, whose restraint classes (`backbone`, `side_chains`, `ligands`,
+  `waters`, `ions`) equilibration reuses rather than inventing a second scheme.
+- `simulate/worker.py`: the script run with `python -I -c`, answering `hello`, `charges`,
+  `build` (every residue templated by name, each residue's force-field charge checked against
+  Prepare's formal charge) and `minimise` (staged, with metal restraints, event lines and a
+  cooperative stop). `_build` refuses explicit solvent today, in as many words.
+- `core/jobs/lines.py`: `LineWorker`, with events interleaved before a reply and a cooperative
+  stop — what a run of hours needs.
+- `simulate/minimise.py`: `diverged`, `metal_contacts`/`metal_shell`, and `measure` (RMSD
+  overall / pocket / ligand, closest contact, residues that moved most).
+- `scripts/review/minimise_review.py` with `tests/simulate/test_bench_minimise.py` (`-m bench`,
+  reading the run's JSON): the shape every gate in this plan copies.
+- `envs/openmm-*.yml`: OpenMM 8.4.0, openmmforcefields, OpenFF. Solvation needs **no new
+  package** — `app.Modeller.addSolvent` places the waters and ions.
+
+## Decisions (with the user, 2026-12-02)
+
+1. **Phases, gates first, D0 before any UI.** D0 is the engine and the measurement, with no
+   dialog at all; D0 *is* M5b.
+2. **Trajectories live in the cache folder and are referred to by path**, exactly as
+   `tools/generate/models.py` keeps fine-tuned models (each the size of its prior): the document
+   keeps the path and enough of the run to say what it is, and the pane says so when the file has
+   gone. A trajectory is the one thing besides a tuned model that cannot sit inside a `.csd`.
+3. **The worker writes DCD, and chemsuite reads it itself** — a Qt-free numpy reader in
+   `simulate/trajectory.py`, no new dependency and no mdtraj. A saved trajectory must open on a
+   machine with **no OpenMM environment configured**, because documents reopen as saved and the
+   project moves between two machines.
+4. **A metalloprotein is refused with a named problem**, as hemes and covalent ligands already
+   are in minimization. M5a holds metal contacts with restraints, and restraints are not
+   dynamics: a bare nonbonded ion overbinds. The bonded (MCPB.py-style) or cationic
+   dummy-atom model is **D6**, with the P0 metal entries as its benchmark.
+5. **Frames keep the whole box by default, with a choice to strip** them to the complex. This
+   shapes the data model: a solvated system's atoms are **not** the `Structure`'s atoms, so a
+   trajectory carries its own atom count and an explicit map from its atom indices to
+   `Structure` uids, with added solvent having none. Everything downstream (the player, RMSF,
+   occupancy, later GIST or WaterMap-style solvent analysis) reads frames through that map.
+
+## D0 — solvation, ions, a thermostat, a production loop, and the M5b gate
+
+No UI. Qt-free app code, the worker's new ops, a review script and a bench test.
+
+- `simulate/solvate.py` — `SolvationSpec`: water model, padding or an explicit box, the ion pair
+  (Na⁺/Cl⁻ by default), ionic strength, and whether the net charge is neutralized. A frozen
+  dataclass with `to_json`/`from_json`, validating in `__post_init__`, like every spec here. It
+  places nothing itself: OpenMM's `Modeller` must do that, so the waters match the force field's
+  own water model.
+- `simulate/dynamics.py` — `MdSpec`: the stages (minimize → heat → equilibrate under restraints
+  → produce), temperature, the barostat and its pressure, timestep, hydrogen-mass
+  repartitioning, friction, report and frame intervals, the seed, and `strip`. `MdResult`: the
+  frames written, the trajectory's path, per-stage energies and temperatures with their
+  drift, the wall time, and the stability verdict.
+- `simulate/trajectory.py` — `Trajectory` (path, atom count, the atom→uid map, frame count and
+  interval, whether stripped, the box) and `frames()`, reading the DCD that
+  `openmm/app/dcdfile.py` writes: little-endian, 4-byte record markers, `CORD`, 20 header words,
+  two 80-byte titles, and per frame the optional 48-byte unit cell (a, cos γ, b, cos β, cos α, c
+  in Å) then three float32 blocks of x, y, z in Å. A file still being written is read as far as
+  its last complete frame, so D1 can watch a run.
+- `simulate/worker_md.py` — the MD half of the embedded script, a second `SCRIPT` string that
+  `worker.command()` concatenates. `worker.py` is 616 of its 1,000 lines and this would take it
+  over; CLAUDE.md forbids raising a budget, so the script is split. New ops:
+  - `solvate` → the solvated `SystemSpec`, its positions, the box, and what was added. Added
+    residues are the `WATER` and `ION` kinds `build` already templates by name, so the solvated
+    spec goes back through the same `build` with no new template logic.
+  - `md` → the stages, with `{stage, step, time_ps, energy, temperature}` events, a stop honored
+    between reporter calls, DCD written at the frame interval, and `MdResult`'s numbers back.
+    A transition metal in the system is a named `Problems` entry (decision 4).
+- `simulate/runner.py` — `Simulator.solvate()` and `md()` beside `minimise`, with the same
+  `_ok`/`BuildError` handling. An MD run gets **its own `Simulator`**, not the warm one, so
+  `charges` and `minimise` stay answerable while it runs for hours.
+- `scripts/review/md_review.py` (`run`, `score`) — on M5a's 179 minimized P0 neutron entries and
+  the eight named cases: solvate, run the short MD, write `samples/prepare/out/md/<ID>.json`.
+  Metal entries are recorded as refused, not as failures.
+- `tests/simulate/test_bench_md.py` (`-m bench`) — M5b's wording as thresholds: no run diverges
+  (no NaN or infinite energy, no temperature blow-up, `minimise.diverged`'s force test on the
+  last frame), the ligand stays in the pocket, the protein does not unfold, and the thermostat
+  holds its set temperature. The thresholds are **set from the run's own numbers** and written
+  here with the distribution behind them; none is quoted before it is measured.
+- Ordinary tests: `test_solvate.py`, `test_dynamics.py` (round trips and `from_json` refusing
+  malformed input, as `test_spec.py` does), `test_trajectory.py` (a DCD built byte by byte in the
+  test, and one written by real OpenMM behind the `openmm` marker — a reader checked only
+  against a writer that shares its assumptions proves nothing), and `test_runner.py` extended
+  with the two new ops against the stand-in worker.
+
+**What D0 settles when it is run:** whether Prepare's Minimize goes on by default, which is
+written back into `SIMULATE_PLAN.md` M5b and ROADMAP §7.0g.
+
+## D0 as built (2026-12-03)
+
+Everything above is in the tree and its tests pass, the gate itself excepted: **the review has
+not been run yet**, so M5b is not settled and Prepare's Minimize stays off by default. What the
+building changed or added beyond the plan:
+
+- **The script no longer travels in `-c`.** With the MD half the assembled script is 42,906
+  characters and Windows caps a command line at 32,767 (`WinError 206`). `worker.command()` now
+  passes a one-line bootstrap — `exec(base64.b64decode(sys.stdin.readline()))` — and the script
+  itself goes as `LineWorker`'s new `preamble`, the first line the worker is sent. This is
+  exactly the escape hatch the old test's own docstring prescribed.
+- **`SystemSpec` gained an optional `box`** (Å, the periodic edge lengths). Without it a
+  solvated system could not be rebuilt or reopened: PME needs a periodic box and the spec is
+  what a document saves. It is written into the JSON **only when there is one**, so the
+  `digest()` of every system saved before it existed is unchanged and a document's minimization
+  does not look stale.
+- **`simulate/analyse.py` is new**, and D4 will build on it. The gate's RMSDs have to superpose
+  first: production is unrestrained and frames are unwrapped, so a complex translates and
+  tumbles freely, and an unfitted RMSD measures Brownian motion. Each frame is fitted with
+  `superpose.kabsch` — the protein on its α-carbons, the pocket on those, and **the ligand on
+  the pocket, never on itself**, since a ligand that has left the site still superposes on
+  itself perfectly.
+- **Frames are written unwrapped** (`enforcePeriodicBox=False`). Wrapped, a molecule is cut at
+  the boundary and the whole complex jumps a box length the moment it crosses one: the first
+  run measured 96 Å of movement in 8 ps, which is one box length in two axes. Each frame keeps
+  its box vectors, so a viewer can wrap for drawing if it wants to.
+- **The equilibration restraint uses `periodicdistance`, not `(x-x0)²`.** This was a real bug
+  and it only ever showed on the GPU: the CUDA platform wraps coordinates as it runs, so a plain
+  difference reads a whole box length the moment a restrained atom crosses a boundary, kicks it
+  at thousands of kJ/mol/nm, and the run is NaN a few hundred steps later. On the CPU platform
+  the same run was perfectly stable to 141 K, which is why no run-based test would have caught
+  it. `worker_md.RESTRAINT_ENERGY` is therefore a named constant the app and the worker share,
+  and `test_worker.py` measures what OpenMM does with that expression: an atom one box length
+  from its reference must have an energy of zero, and a 0.1 nm displacement must not.
+- **Stability is judged on NaN and leftover force, not on drift.** `Phase` carries `max_force`
+  and `MdResult.warnings()` reports a non-finite energy anywhere and a force over
+  `spec.DIVERGED` at the end. It deliberately says nothing about energy drift: with a thermostat
+  and a barostat the potential energy is not conserved, and a box still settling (331 → 315 nm³
+  in the first test run) shows a drift that means nothing.
+- **`DIVERGED` moved to `spec.py`**, so minimization and dynamics judge divergence by one
+  number; `POCKET` moved to `analyse.py` for the same reason, so both reports mean the same
+  thing by "pocket".
+- The run records **which OpenMM produced it** (`MdResult.versions`), since a trajectory in a
+  document should say what made it.
+
+Measured by hand on T4 lysozyme (3HTB, PO4 and BME left out), on CUDA with OpenMM 8.4.0:
+2,642 atoms → 31,463 solvated (9,587 waters, 26 Na⁺, 34 Cl⁻, a 69 Å cube), net charge +8 → 0;
+minimize, 2 ps heat, 2 ps equilibrate and 4 ps production in 26 s at ~275 ns/day; the DCD reads
+back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated start is 1.03 Å.
+
+## The phases after D0
+
+- **D1 — the run in the app.** Tools ▸ Simulate…, the run kept as a document part by path
+  (decision 2), a Runs pane listing each with its status, and progress as it goes. Follows the
+  Campaign pane (`tools/generate/campaign.py`) for a long run watched from a panel.
+- **D2 — playing it.** The models bar steps a trajectory's frames; its docstring already says
+  "trajectory frames later". This is where decision 5's map earns its place, since the frames
+  hold solvent the protein does not.
+- **D3 — restraints from any selection.** Positional with a force constant, distances between
+  picked atoms, frozen atoms; saved with the setup and drawn in the view.
+- **D4 — analysis.** RMSD, RMSF per residue coloring the cartoon, ligand RMSD and interaction
+  occupancy as rows for the line plots, clustered representative frames as rows.
+- **D5 — checkpoints and resuming**, and the GPU chosen per run.
+- **D6 — a real metal model** (bonded or cationic dummy atom, per metal), measured on the P0
+  metal entries, which lifts decision 4's refusal.
+
+Then MM-GBSA/PBSA (§7a 6) runs in the same worker, GBn2 needing no AmberTools; MM-PBSA, GIST and
+openfe RBFE are the pieces that need the WSL or Linux interpreter.
+
+## Verification
+
+- `pytest tests/simulate tests/test_architecture.py tests/test_import_boundaries.py`. The
+  ratchets bite here: the `getattr`/`hasattr` budget is full at 53, no blind excepts, and every
+  file stays under 1,000 lines — the regexes scan the embedded scripts' text too.
+- `pytest -m openmm tests/simulate` with `CHEMSUITE_OPENMM_PYTHON` set: the only tests that prove
+  solvation and the loop actually run.
+- `python scripts/review/md_review.py run`, then `score`, then
+  `pytest -m bench tests/simulate/test_bench_md.py`. Hours; it is the gate, run once.
+- `ruff check` / `ruff format` on the touched paths.
+- By hand on 5GNK: solvate, run 100 ps, read the DCD back with `trajectory.frames` and check the
+  frame count, the box, and that the first frame is the minimized coordinates.
+- Docs in the same commits: this file, `SIMULATE_PLAN.md` M5b, ROADMAP §7a 5 and §7.0g, and
+  `docs/USER_GUIDE.md` only if something a chemist sees changes — in D0 nothing does.

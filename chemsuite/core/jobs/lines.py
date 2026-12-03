@@ -21,6 +21,10 @@ in their own, kept warm between jobs. This is the client both use.
 
 **Protocol.** One JSON object per line each way.
 
+- A worker given a ``preamble`` is sent that one line first, before anything is asked of it.
+  It is not JSON: it is the worker's own source, for a script too long to travel in ``-c``
+  (Windows caps a whole command line at 32,767 characters), whose command is then a short
+  bootstrap that reads and runs it. Every later line is a request.
 - The worker's first line is ``{"id": 0, "ok": true, "ready": true}``.
 - A request is ``{"id": n, "op": "...", ...}``; its reply carries the same ``id`` and
   ``"ok": true`` or ``"ok": false, "error": "..."``. A failed request leaves the worker up.
@@ -81,12 +85,17 @@ class LineWorker:
         env: dict[str, str] | None = None,
         cwd: str | None = None,
         start_timeout: float = 180.0,
+        preamble: str | None = None,
     ) -> None:
         self.command = [str(part) for part in command]
         self.name = name
         self.env = env
         self.cwd = cwd
         self.start_timeout = start_timeout
+        #: one line written before anything is asked of the worker, for a script too long to
+        #: travel in ``-c`` (Windows caps a command line at 32,767 characters): the command is
+        #: then a short bootstrap that reads its own source from this line
+        self.preamble = preamble
         self._process: subprocess.Popen[str] | None = None
         self._lines: queue.Queue[dict | None] = queue.Queue()
         self._errors: list[str] = []
@@ -125,6 +134,8 @@ class LineWorker:
         process = self._process
         threading.Thread(target=_read_lines, args=(process, self._lines), daemon=True).start()
         threading.Thread(target=_read_errors, args=(process, self._errors), daemon=True).start()
+        if self.preamble is not None:
+            self._write(self.preamble)
         ready = self._await(0, self.start_timeout, cancel, None, stoppable=False)
         if not ready.get("ready"):
             raise self.error(self._died_message())
@@ -180,11 +191,15 @@ class LineWorker:
 
     # -- plumbing -----------------------------------------------------------------------------
     def _send(self, payload: dict) -> None:
+        self._write(json.dumps(payload))
+
+    def _write(self, line: str) -> None:
+        """One line to the worker's stdin (a request, or the preamble)."""
         process = self._process
         if process is None or process.stdin is None:
             raise self.error(f"{self.name} is not running.")
         try:
-            process.stdin.write(json.dumps(payload) + "\n")
+            process.stdin.write(line + "\n")
             process.stdin.flush()
         except (OSError, ValueError) as err:
             raise self.error(self._died_message()) from err

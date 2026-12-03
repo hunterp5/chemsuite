@@ -28,6 +28,11 @@ window), search (§4: structure, advanced and quick search with saved filter set
 custom-theme editor). What is left is in §5 (the tools' remaining polish), §6 (the MolManager
 features still missing) and §7/§7a (the phased features).
 
+This roadmap tracks work already decided on. [GAPS.md](GAPS.md) asks the separate question of
+what a chemist arriving from a commercial suite would reach for and not find (surveyed
+2026-12-02): dose-response curve fitting, report export, external data, hERG and clearance,
+pocket detection and torsion strain, with what is deliberately out of scope written down.
+
 ---
 
 ## 2. Job queue and Processes panel
@@ -243,7 +248,7 @@ says where it stands and, when it is built, where it lives.
 | Feature | Notes |
 |---|---|
 | ~~Permeability models~~ | **Moved to the base install, 2026-11-25, and done** — see §7.0d and [PERMEABILITY_PLAN.md](PERMEABILITY_PLAN.md). `chemsuite/permeability/` with Chemistry ▸ Calculate ▸ Permeability…: neither chemprop nor torch, `.csqm` archives fitted by `chemsuite/qsar` and applied in numpy. pKa was already done (§7.0e). |
-| Protein viewer and editor, sequence alignment, docking, preparation, MD simulation | Phased in **§7a** below. Done: the viewer, editing's first pass, preparation (P0–P4, loops L0–L2), minimization (M0–M5a), alignment and MSA (A0–A6), docking's first pass, pharmacophores H0–H3. Still open: PLIF across poses, pocket detection and druggability, Gnina, covalent and flexible docking, the rest of editing, **MD (§7a 5)** and **free energy (§7a 6)**. |
+| Protein viewer and editor, sequence alignment, docking, preparation, MD simulation | Phased in **§7a** below. Done: the viewer, editing's first pass, preparation (P0–P4, loops L0–L2), minimization (M0–M5a), alignment and MSA (A0–A6), docking's first pass, pharmacophores H0–H3, MD's engine (D0). Still open: PLIF across poses, pocket detection and druggability, Gnina, covalent and flexible docking, the rest of editing, **the rest of MD (§7a 5, D1–D6 and the M5b run)** and **free energy (§7a 6)**. |
 
 ---
 
@@ -568,9 +573,12 @@ protein). **M5, the benchmark,** splits: M5a is the minimization metrics on the
 P0 sets, **done 2026-11-24, rerun 2026-12-01** (179 of 262 neutron entries minimized; RMSD
 median 0.26 Å, clash score 28 → 2 per 1000 atoms, neutron marks unchanged; 2 entries fail for a
 defect, listed in the plan; eight runs that had diverged silently are now refused, and their
-cause, waters starting under 2 Å from another atom, removed by Prepare); M5b is the plan's short explicit-solvent MD gate,
-which needs solvation, ions, a thermostat and a production loop that `chemsuite/simulate` does
-not have yet, so it is planned with §7a 5. Prepare's Minimise stays off by default until M5b.
+cause, waters starting under 2 Å from another atom, removed by Prepare); M5b is the plan's short explicit-solvent MD gate.
+Its engine was built with §7a 5's phase D0 on 2026-12-03 ([MD_PLAN.md](MD_PLAN.md)): solvation,
+counter-ions, a thermostat, a barostat, a production loop, a DCD reader of our own and the
+fitted measurements the gate needs, with `scripts/review/md_review.py` and
+`tests/simulate/test_bench_md.py` to run and gate on it. **The review itself has not been run**,
+so Prepare's Minimise stays off by default until it has.
 A by-hand Prepare + Minimise run on 181L with the real env is still owed (see HANDOFF).
 Loops built by Prepare ([LOOPS_PLAN.md](LOOPS_PLAN.md)) are relaxed here: their atoms are in
 `Prepared.built`, so they move freely while the deposited atoms are held.
@@ -947,7 +955,14 @@ pip extra.
    protonation states and flips by hand; mutations from a rotamer library (licence checked)
    with the fewest clashes; Edit in Sketcher with an MCS-constrained re-embed back into the
    pocket.
-5. **MD** (OpenMM in its own interpreter). System setup (amber14 or CHARMM36 with GAFF2 or
+5. **MD** (OpenMM in its own interpreter). Phased in [MD_PLAN.md](MD_PLAN.md) (approved
+   2026-12-02); **D0, the engine and the M5b gate, built 2026-12-03** — explicit solvent and
+   counter-ions, minimise/heat/equilibrate/produce with a Langevin thermostat and a Monte Carlo
+   barostat, DCD frames read back by a numpy reader of our own so a saved run opens without an
+   OpenMM environment, and the fitted measurements a gate needs; the review that settles M5b has
+   yet to be run. D1–D6 are the dialog and Runs pane, playing a trajectory, restraints from a
+   selection, analysis, checkpoints, and a bonded metal model. The rest of this entry is what
+   those phases cover: system setup (amber14 or CHARMM36 with GAFF2 or
    OpenFF; explicit or implicit solvent; ions); **restraints from any selection** (positional
    with a force constant, distances between picked atoms, frozen atoms), saved with the setup
    and drawn in the view; minimise, heat, equilibrate and produce, resuming from checkpoints and
@@ -993,7 +1008,10 @@ What is left, in the order it is worth doing:
 4. **Import from Database** (§6 Tier 2, [DATABASE_PLAN.md](DATABASE_PLAN.md), approved
    2026-11-12 and not started), then the rest of External data.
 5. **MD** (§7a 5), which also unblocks §7.0g's M5b gate and so Prepare's Minimize being on by
-   default, and then **free energy** (§7a 6). The largest piece left by far.
+   default, and then **free energy** (§7a 6). The largest piece left by far. Phase **D0 (the
+   engine, no UI) is built** (2026-12-03, [MD_PLAN.md](MD_PLAN.md)); its benchmark run is the
+   next step, and D1–D6 (the dialog and Runs pane, playing a trajectory, restraints from a
+   selection, analysis, checkpoints, a bonded metal model) follow.
 6. **Docking's second half** (§7a 2: Gnina, ensembles and consensus, covalent and flexible
    side chains, pocket detection and druggability, PLIF across poses) and **the rest of
    protein editing** (§7a 4).

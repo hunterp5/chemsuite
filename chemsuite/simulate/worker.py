@@ -51,7 +51,9 @@ before anything is imported, so that a library's prints cannot corrupt the strea
 
 from __future__ import annotations
 
-#: ``python -I -c SCRIPT``: isolated, so the child's imports stay in its own environment
+import base64
+
+#: ``python -I -c BOOTSTRAP``: isolated, so the child's imports stay in its own environment
 ARGS = ("-I", "-c")
 
 SCRIPT = r'''
@@ -79,7 +81,9 @@ NM = 10.0  # angstroms in a nanometre
 PROTEIN_FILES = {"ff14SB": ["amber/ff14SB.xml", "amber/phosaa14SB.xml"],
                  "ff19SB": ["amber19/protein.ff19SB.xml", "amber/phosaa19SB.xml"]}
 WATER_FILES = {"tip3p": "amber14/tip3p.xml", "opc": "amber19/opc.xml"}
-SOLVENT_FILES = {"gbn2": ["implicit/gbn2.xml"], "vacuum": []}
+SOLVENT_FILES = {"gbn2": ["implicit/gbn2.xml"], "vacuum": [], "explicit": []}
+#: Å: the cutoff for PME in explicit solvent
+CUTOFF_A = 10.0
 PREFERRED = ("CUDA", "OpenCL", "CPU", "Reference")
 BACKBONE = frozenset(["N", "CA", "C", "O", "OXT"])
 #: the restraint classes, in the order of spec.RESTRAINED, by residue kind (protein: side chain)
@@ -267,29 +271,30 @@ _BUILT = {}
 
 
 def build(request):
-    key = hashlib.sha256(json.dumps([request["system"], request["forcefield"]],
+    # the dynamics flag belongs in the key: it chooses PME and constrained hydrogens, so a
+    # system built for a minimisation must not be handed to a run
+    dynamics = bool(request.get("dynamics"))
+    key = hashlib.sha256(json.dumps([request["system"], request["forcefield"], dynamics],
                                     sort_keys=True).encode("utf-8")).hexdigest()
     if key in _BUILT:
         return _BUILT[key]
-    made = _build(request["system"], request["forcefield"])
+    made = _build(request["system"], request["forcefield"], dynamics)
     while len(_BUILT) >= KEEP:
         del _BUILT[next(iter(_BUILT))]
     _BUILT[key] = made
     return made
 
 
-def _build(spec, ff):
+def _forcefield(spec, ff, problems):
+    """The ForceField for *spec*: its files, and a template generator for the small molecules
+    (each already carrying the charges the ``charges`` op computed). Shared with solvation,
+    which needs the same force field before any System exists."""
     from openff.interchange.exceptions import InterchangeException
     from openff.units import unit as off_unit
-    from openmm import NonbondedForce, app, unit
-    from openmm.app.element import Element
+    from openmm import app
     from openmmforcefields.generators import SMIRNOFFTemplateGenerator
 
-    atoms, rows = spec["atoms"], spec["residues"]
-    labels = rows["label"]
-    problems = []
-    if ff["solvent"] not in SOLVENT_FILES:
-        problems.append(("system", "explicit solvent is not available yet"))
+    labels = spec["residues"]["label"]
     files = [*PROTEIN_FILES[ff["protein"]], WATER_FILES[ff["water"]],
              *SOLVENT_FILES.get(ff["solvent"], [])]
     forcefield = app.ForceField(*files)
@@ -314,8 +319,21 @@ def _build(spec, ff):
                                                         f"parameters for it ({_first(err)})")])
 
         forcefield.registerTemplateGenerator(named)
+    return forcefield
 
+
+def _topology(spec):
+    """*spec*'s topology, the atoms in its own order: ``(topology, residues, residue_of)``.
+    A spec with a box is periodic, which is what PME needs."""
+    from openmm import Vec3, app, unit
+    from openmm.app.element import Element
+
+    atoms, rows = spec["atoms"], spec["residues"]
     topology = app.Topology()
+    box = spec.get("box")
+    if box:
+        edges = Vec3(float(box[0]), float(box[1]), float(box[2])) / NM
+        topology.setUnitCellDimensions(edges * unit.nanometer)
     chain = None
     residues = []
     created = []
@@ -332,12 +350,17 @@ def _build(spec, ff):
             residue_of.append(r)
     for i, j, _order in spec["bonds"]:
         topology.addBond(created[i], created[j])
+    return topology, residues, residue_of
 
-    # every residue but a small molecule takes its template by name: an ion's by name too, since
-    # FE (Fe3+) and FE2 are the same single atom to a graph match
-    # A template is checked against its residue here, atom for atom by element, because OpenMM
-    # reports a forced template that does not match with a bare Exception, which would end the
-    # worker. A wrong Amber form differs in its hydrogens, so it is caught too.
+
+def _templates(spec, ff, forcefield, residues, problems):
+    """Each residue's template by name — an ion's too, since FE (Fe3+) and FE2 are the same
+    single atom to a graph match. A template is checked against its residue atom for atom by
+    element, because OpenMM reports a forced template that does not match with a bare
+    Exception, which would end the worker; a wrong Amber form differs in its hydrogens, so it
+    is caught here too."""
+    rows = spec["residues"]
+    labels = rows["label"]
     templates = {}
     for r, residue in enumerate(residues):
         if rows["kind"][r] not in ("protein", "cap", "water", "ion"):
@@ -360,11 +383,40 @@ def _build(spec, ff):
                                         f"({len(have)} atoms, the template {len(wanted)})"))
             continue
         templates[residue] = residue.name
+    return templates
+
+
+def _build(spec, ff, dynamics=False):
+    """*spec* as an OpenMM System. For *dynamics* it is built for a run: PME in a periodic box,
+    hydrogen bond lengths constrained and water rigid, which is what a 2 fs timestep needs. A
+    minimisation gets the opposite — no cutoff and nothing constrained — so that crystal waters
+    and new hydrogens can settle."""
+    from openmm import NonbondedForce, app, unit
+
+    atoms, rows = spec["atoms"], spec["residues"]
+    labels = rows["label"]
+    problems = []
+    if ff["solvent"] not in SOLVENT_FILES:
+        problems.append(("system", f"chemsuite does not build a {ff['solvent']} system"))
+    forcefield = _forcefield(spec, ff, problems)
+    topology, residues, residue_of = _topology(spec)
+
+    templates = _templates(spec, ff, forcefield, residues, problems)
     if problems:
         raise Problems(problems)
+    explicit = ff["solvent"] == "explicit"
+    if explicit and topology.getPeriodicBoxVectors() is None:
+        raise Problems([("system", "an explicit-solvent system with no periodic box: "
+                                   "solvate it first")])
     try:
-        system = forcefield.createSystem(topology, nonbondedMethod=app.NoCutoff, constraints=None,
-                                         rigidWater=False, residueTemplates=templates)
+        system = forcefield.createSystem(
+            topology,
+            nonbondedMethod=app.PME if explicit else app.NoCutoff,
+            nonbondedCutoff=CUTOFF_A / NM * unit.nanometer,
+            constraints=app.HBonds if dynamics else None,
+            rigidWater=dynamics,
+            residueTemplates=templates,
+        )
     except ValueError as err:
         raise Problems([("system", str(err).splitlines()[0])]) from None
 
@@ -565,6 +617,18 @@ def _reporter(stage, ident, stop):
 
 
 # -- the loop -----------------------------------------------------------------------------------
+#: every request this worker answers: op name -> f(request, inbox, ident) -> the reply's body.
+#: A later part of the script (worker_md.py) adds its own, which is why this is a table and not
+#: a chain of ifs.
+OPS = {
+    "hello": lambda request, inbox, ident: hello(),
+    "charges": lambda request, inbox, ident: charges(request),
+    "build": lambda request, inbox, ident: {
+        "particles": build(request).system.getNumParticles()},  # takes "dynamics" too
+    "minimise": lambda request, inbox, ident: minimise(request, inbox, ident),
+}
+
+
 def main():
     inbox = Inbox()
     _send({"id": 0, "ok": True, "ready": True})
@@ -583,18 +647,11 @@ def main():
         if expected is None:
             expected = _expected()
         try:
-            if op == "hello":
-                body = hello()
-            elif op == "charges":
-                body = charges(request)
-            elif op == "build":
-                body = {"particles": build(request).system.getNumParticles()}
-            elif op == "minimise":
-                body = minimise(request, inbox, ident)
-            else:
+            answer = OPS.get(op)
+            if answer is None:
                 _send({"id": ident, "ok": False, "error": "unknown request " + repr(op)})
                 continue
-            _send({"id": ident, "ok": True, **body})
+            _send({"id": ident, "ok": True, **answer(request, inbox, ident)})
         except expected as err:
             reply = {"id": ident, "ok": False, "error": f"{type(err).__name__}: {err}",
                      "traceback": traceback.format_exc(limit=8)}
@@ -603,14 +660,30 @@ def main():
             _send(reply)
         finally:
             inbox.current = None
-
-
-main()
 '''
+
+#: The whole script is far too long for ``-c`` (Windows caps a command line at 32,767
+#: characters, and the minimisation half alone is 23,000), so ``-c`` carries this bootstrap and
+#: the source arrives as the worker's first stdin line, base64 so that it is one line whatever
+#: it holds. :func:`source` is that line's content; :data:`chemsuite.core.jobs.lines` writes it.
+BOOTSTRAP = "import base64,sys;exec(base64.b64decode(sys.stdin.readline()))"
+
+
+def source() -> str:
+    """The worker's whole source: this script, the MD half, and the call that starts the loop."""
+    from .worker_md import MD_SCRIPT
+
+    return f"{SCRIPT}\n{MD_SCRIPT}\n\nmain()\n"
+
+
+def preamble() -> str:
+    """The first line sent to the worker: its own source, encoded for one line."""
+    return base64.b64encode(source().encode("utf-8")).decode("ascii")
 
 
 def command(python: str, wsl: bool = False, launcher: str = "wsl.exe") -> list[str]:
     """Argv that starts the worker in *python* (a Linux path run through *launcher*, the
-    ``wsl.exe`` set in Settings, when *wsl*)."""
-    native = [str(python), *ARGS, SCRIPT]
+    ``wsl.exe`` set in Settings, when *wsl*). The script itself follows on stdin
+    (:func:`preamble`)."""
+    native = [str(python), *ARGS, BOOTSTRAP]
     return [launcher, "-e", *native] if wsl else native

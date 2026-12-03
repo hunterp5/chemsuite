@@ -1,0 +1,359 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+"""Simulation M5b: a short explicit-solvent run on the P0 set, measured (docs/MD_PLAN.md, D0).
+
+The gate M5a was accepted under: "a short explicit-solvent MD on each benchmark complex runs
+without instability and keeps the ligand in the pocket". This runs it. Each entry is prepared
+and minimised exactly as ``minimise_review`` does it (the same inputs, variant and settings, so
+the two reviews measure the same preparations), then solvated, heated, equilibrated and run for
+:data:`PRODUCE_PS`; ``out/md/<ID>.json`` holds what happened::
+
+    python scripts/review/md_review.py run [--redo] [--only ID,ID] [--ps 100]   # hours
+    python scripts/review/md_review.py score > samples/prepare/m5b-scores.md
+
+Trajectories are written to ``out/md/<ID>.dcd`` stripped to the complex: the water is what makes
+a frame large, and nothing measured here needs it. What is measured is the complex, with its
+rigid drift taken out (:mod:`chemsuite.simulate.analyse`) — an unrestrained complex translates
+and tumbles, so an unfitted RMSD measures Brownian motion rather than structure.
+
+An entry chemsuite refuses by design (a metal site, a covalent ligand, a glycan) is recorded as
+refused, not as a failure: the refusal is the behaviour M5a settled.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import time
+import traceback
+
+import minimise_review as mr
+import numpy as np
+import prepare_review as pr
+
+OUT = pr.DATA / "out"
+NUMBERS = OUT / "md"
+
+#: ps of production per entry. 100 ps is the short end of M5b's "100 ps – 1 ns": long enough
+#: for a loosely bound ligand to leave, short enough to run the whole set in an evening
+PRODUCE_PS = 100.0
+#: ps between frames, and between reports
+FRAME_PS = 5.0
+#: Å of padding around the complex; 10 Å keeps a protein from seeing its own image
+PADDING = 10.0
+
+
+def _option(name: str, fallback: str = "") -> str:
+    """``--name value`` from the command line."""
+    if name in sys.argv:
+        at = sys.argv.index(name)
+        if at + 1 < len(sys.argv):
+            return sys.argv[at + 1]
+    return fallback
+
+
+# -- the run -----------------------------------------------------------------------------------
+def protocol(produce_ps: float):
+    """The run every entry gets: the app's defaults, shortened to *produce_ps*."""
+    from chemsuite.simulate.dynamics import MdSpec
+
+    return MdSpec(
+        heat_ps=20.0,
+        equilibrate_ps=50.0,
+        produce_ps=produce_ps,
+        frame_ps=min(FRAME_PS, produce_ps),
+        report_ps=min(FRAME_PS, produce_ps),
+        seed=1,  # a fixed seed, so a rerun of one entry reproduces its numbers
+        strip=True,  # the complex alone: nothing measured here needs the water
+    )
+
+
+def _one(worker, pdb_id: str, ccd, ligand_model, produce_ps: float) -> dict:
+    """Prepare, minimise, solvate and run one entry; its numbers."""
+    from chemsuite.macromolecule.prepare.pipeline import Options, prepare
+    from chemsuite.simulate import build
+    from chemsuite.simulate.analyse import motion
+    from chemsuite.simulate.minimise import minimise
+    from chemsuite.simulate.solvate import SolvationSpec
+    from chemsuite.simulate.spec import EXPLICIT, ForceFieldSpec, MinimiseSettings
+    from chemsuite.simulate.trajectory import frames
+
+    numbers: dict = {"id": pdb_id}
+    try:
+        options = Options(ph=pr.crystal_ph(pdb_id), weights=pr.FITTED,
+                          **pr.VARIANTS["chemsuite"])  # fmt: skip
+        done = prepare(mr.read_input(pdb_id), options, ccd, ligand_model=ligand_model)
+    except (ValueError, RuntimeError, KeyError) as error:
+        return {**numbers, "failed": "prepare", "reason": str(error)}
+    s = done.structure
+    try:
+        system = build.system_spec(s, done.states, ccd=ccd)
+    except build.BuildError as error:
+        return {**numbers, "failed": "build", "reason": str(error)}
+
+    # minimise first, in implicit solvent, exactly as the app does before any dynamics
+    settings = MinimiseSettings()
+    began = time.perf_counter()
+    try:
+        relaxed = minimise(worker, s, system, settings.forcefield(), settings.protocol(),
+                           built=done.built, platform=settings.platform)  # fmt: skip
+    except (build.BuildError, worker.error) as error:
+        return {**numbers, "failed": "minimise", "reason": str(error)}
+    numbers["minimise_s"] = time.perf_counter() - began
+    charged = relaxed.system
+    start = np.array(relaxed.result.xyz)
+    numbers["atoms"] = charged.n_atoms
+    numbers["ligands"] = len(charged.molecules)
+    numbers["net_charge"] = charged.net_charge
+
+    water = ForceFieldSpec(protein=settings.forcefield().protein, water="tip3p", solvent=EXPLICIT)
+    began = time.perf_counter()
+    try:
+        solvated, xyz, added = worker.solvate(charged, water, start,
+                                              SolvationSpec(padding=PADDING))  # fmt: skip
+    except (build.BuildError, worker.error) as error:
+        return {**numbers, "refused" if isinstance(error, build.BuildError) else "failed":
+                "solvate", "reason": str(error)}  # fmt: skip
+    numbers.update(
+        solvate_s=time.perf_counter() - began,
+        solvated_atoms=solvated.n_atoms,
+        waters=added.waters,
+        ions=added.ions,
+        box=list(added.box),
+        solvated_charge=solvated.net_charge,
+    )
+
+    spec = protocol(produce_ps)
+    path = NUMBERS / f"{pdb_id}.dcd"
+    began = time.perf_counter()
+    try:
+        result = worker.md(solvated, water, xyz, spec, path, complex_atoms=charged.n_atoms)
+    except build.BuildError as error:
+        return {**numbers, "refused": "md", "reason": str(error)}
+    except worker.error as error:
+        return {**numbers, "failed": "md", "reason": str(error)}
+    numbers["md_s"] = time.perf_counter() - began
+    numbers["result"] = result.to_json()
+    numbers["warnings"] = result.warnings(spec.temperature)
+
+    # what moved, the rigid drift taken out. The frames are stripped, so they hold the
+    # complex's own atoms and the complex's spec measures them.
+    got = frames(path)
+    if len(got):
+        found = motion(charged, got.xyz, xyz[: charged.n_atoms])
+        numbers["motion"] = found.to_json()
+        numbers["last"] = {
+            name: found.last(series)
+            for name, series in (
+                ("protein", found.protein),
+                ("pocket", found.pocket),
+                ("ligand", found.ligand),
+            )  # fmt: skip
+        }
+        numbers["worst"] = {
+            name: found.worst(series)
+            for name, series in (
+                ("protein", found.protein),
+                ("pocket", found.pocket),
+                ("ligand", found.ligand),
+            )  # fmt: skip
+        }
+    return numbers
+
+
+def run() -> None:
+    from chemsuite.macromolecule.structure.components import CcdCache
+
+    NUMBERS.mkdir(parents=True, exist_ok=True)
+    produce_ps = float(_option("--ps", str(PRODUCE_PS)))
+    only = set(filter(None, _option("--only").split(",")))
+    redo = "--redo" in sys.argv
+    todo = [i for i in pr.entries() if (not only or i in only)
+            and (redo or not (NUMBERS / f"{i}.json").exists())]  # fmt: skip
+    ccd = CcdCache(pr.DATA / "ccd", offline=True)
+    ligand_model = pr._ligand_model()
+    if sys.platform == "win32":  # no sleep while this process runs (ES_CONTINUOUS | SYSTEM)
+        import ctypes
+
+        ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
+    worker = mr._worker()
+    print("worker:", worker.hello().versions, flush=True)
+    print(f"{len(todo)} entries, {produce_ps:g} ps each", flush=True)
+    try:
+        for k, pdb_id in enumerate(todo, 1):
+            try:
+                numbers = _one(worker, pdb_id, ccd, ligand_model, produce_ps)
+            except worker.error as error:  # the worker died: note it and start another
+                numbers = {"id": pdb_id, "failed": "worker", "reason": str(error)}
+                worker.close()
+                worker = mr._worker()
+            except Exception:  # noqa: BLE001 - a benchmark notes every failure and goes on
+                numbers = {"id": pdb_id, "failed": "error", "reason": traceback.format_exc()}
+            (NUMBERS / f"{pdb_id}.json").write_text(json.dumps(numbers, indent=1))
+            print(f"[{k}/{len(todo)}] {pdb_id}", _line_of(numbers), flush=True)
+    finally:
+        worker.close()
+
+
+def _line_of(numbers: dict) -> str:
+    """One line about an entry, for the run's own output."""
+    if numbers.get("failed") or numbers.get("refused"):
+        why = numbers.get("failed") or numbers.get("refused")
+        kind = "FAILED" if numbers.get("failed") else "refused"
+        return f"{kind} at {why}: {str(numbers.get('reason', ''))[:90]}"
+    worst = numbers.get("worst", {})
+    phases = {p["step"]: p for p in numbers.get("result", {}).get("phases", [])}
+    produce = phases.get("produce", {})
+    parts = [
+        f"{numbers.get('solvated_atoms', 0):,} atoms",
+        f"protein {worst.get('protein') or 0:.2f}",
+        f"ligand {worst['ligand']:.2f}" if worst.get("ligand") is not None else "no ligand",
+        f"{produce.get('temperature', 0):.0f} K",
+        f"{produce.get('max_force', 0):.0e} max force",
+        f"{numbers.get('md_s', 0) / 60:.1f} min",
+    ]
+    return ", ".join(parts) + (" ⚠ " + "; ".join(numbers["warnings"])
+                               if numbers.get("warnings") else "")  # fmt: skip
+
+
+# -- scoring -----------------------------------------------------------------------------------
+def load() -> list[dict]:
+    """Every entry's numbers that a run has written."""
+    return [json.loads(p.read_text()) for p in sorted(NUMBERS.glob("*.json"))]
+
+
+def ran(done: list[dict]) -> list[dict]:
+    """The entries that produced a trajectory."""
+    return [row for row in done if row.get("result") and row.get("motion")]
+
+
+def _values(rows: list[dict], where: str, name: str) -> np.ndarray:
+    found = [row[where][name] for row in rows if row.get(where, {}).get(name) is not None]
+    return np.array(found, dtype=float)
+
+
+def _spread(values: np.ndarray) -> str:
+    if not len(values):
+        return "—"
+    return (f"{values.mean():.2f} | {np.median(values):.2f} | "
+            f"{np.percentile(values, 95):.2f} | {values.max():.2f}")  # fmt: skip
+
+
+def score() -> None:
+    """The run's numbers as a table, with the gate's own questions answered."""
+    done = load()
+    if not done:
+        sys.exit(f"No numbers in {NUMBERS}: run `md_review.py run` first")
+    good = ran(done)
+    refused = [row for row in done if row.get("refused")]
+    failed = [row for row in done if row.get("failed")]
+    print("# M5b: a short explicit-solvent run on the P0 set\n")
+    print(f"{len(done)} entries: {len(good)} ran, {len(refused)} refused by design, "
+          f"{len(failed)} failed.\n")  # fmt: skip
+
+    diverged = [row for row in good if any("diverged" in w for w in row.get("warnings", []))]
+    hot = [row for row in good if any("not 300 K" in w for w in row.get("warnings", []))]
+    forced = [row for row in good
+              if any("is left at the end" in w for w in row.get("warnings", []))]  # fmt: skip
+    print("## Stability\n")
+    print(f"- diverged (a NaN anywhere): **{len(diverged)}** {[r['id'] for r in diverged][:10]}")
+    print(f"- thermostat missed 300 K: **{len(hot)}** {[r['id'] for r in hot][:10]}")
+    print(f"- a force over 1e5 kJ/mol/nm left at the end: **{len(forced)}** "
+          f"{[r['id'] for r in forced][:10]}")  # fmt: skip
+    speeds = np.array([row["result"]["phases"][-1].get("ps", 0) / max(row["md_s"], 1e-9) * 86.4
+                       for row in good if row.get("md_s")])  # fmt: skip
+    if len(speeds):
+        print(f"- speed: {speeds.mean():.0f} ns/day mean, {speeds.min():.0f} slowest\n")
+
+    print("## How far things moved (Å, the rigid drift taken out)\n")
+    print("| what | mean | median | 95th | worst |")
+    print("| --- | --- | --- | --- | --- |")
+    for name, label in (("protein", "protein (Cα)"), ("pocket", "pocket heavy atoms"),
+                        ("ligand", "ligand heavy atoms")):  # fmt: skip
+        print(f"| {label} | {_spread(_values(good, 'worst', name))} |")
+    print()
+
+    with_ligand = [row for row in good if row.get("worst", {}).get("ligand") is not None]
+    for limit in (2.0, 3.0, 5.0):
+        left = [row for row in with_ligand if row["worst"]["ligand"] > limit]
+        share = 1 - len(left) / len(with_ligand) if with_ligand else 0.0
+        print(f"- ligand stayed within {limit:g} Å: **{share:.1%}** "
+              f"({len(with_ligand) - len(left)}/{len(with_ligand)})")  # fmt: skip
+    print()
+
+    worst = sorted(with_ligand, key=lambda r: -r["worst"]["ligand"])[:15]
+    if worst:
+        print("## The ligands that moved most\n")
+        print("| entry | ligand Å | protein Å | pocket Å | atoms | waters | K |")
+        print("| --- | --- | --- | --- | --- | --- | --- |")
+        for row in worst:
+            produce = {p["step"]: p for p in row["result"]["phases"]}.get("produce", {})
+            print(f"| {row['id']} | {row['worst']['ligand']:.2f} | "
+                  f"{row['worst'].get('protein') or 0:.2f} | "
+                  f"{row['worst'].get('pocket') or 0:.2f} | {row['solvated_atoms']:,} | "
+                  f"{row['waters']:,} | {produce.get('temperature', 0):.0f} |")  # fmt: skip
+        print()
+
+    if refused:
+        print("## Refused by design\n")
+        kinds: dict[str, list[str]] = {}
+        for row in refused:
+            kinds.setdefault(mr.failure(row)[1] if "failed" in row else _why(row), []).append(
+                row["id"]
+            )
+        for why, ids in sorted(kinds.items(), key=lambda pair: -len(pair[1])):
+            print(f"- {why}: {len(ids)} ({', '.join(sorted(ids)[:8])})")
+        print()
+
+    if failed:
+        print("## Failures\n")
+        for row in failed:
+            print(f"- **{row['id']}** at {row['failed']}: {str(row.get('reason', ''))[:200]}")
+        print()
+
+    named = [row for row in done if row["id"] in mr.NAMED]
+    if named:
+        print("## The plan's named cases\n")
+        print("| entry | ligand Å | protein Å | what happened |")
+        print("| --- | --- | --- | --- |")
+        for row in sorted(named, key=lambda r: r["id"]):
+            moved = row.get("worst", {})
+            state = (row.get("failed") and f"failed at {row['failed']}") or (
+                row.get("refused") and f"refused at {row['refused']}") or "ran"  # fmt: skip
+            ligand = moved.get("ligand")
+            print(f"| {row['id']} | {ligand:.2f} | " if ligand is not None
+                  else f"| {row['id']} | — | ", end="")  # fmt: skip
+            print(f"{moved.get('protein') or 0:.2f} | {state} |")
+
+
+def _why(row: dict) -> str:
+    """What a refusal was about, in a few words."""
+    reason = str(row.get("reason", ""))
+    for text, name in mr.UNSUPPORTED:
+        if text in reason:
+            return name
+    if "metal" in reason.lower() or "needs a bonded" in reason:
+        return "metal site"
+    return "other"
+
+
+if __name__ == "__main__":
+    if "score" in sys.argv:
+        score()
+    elif "run" in sys.argv:
+        run()
+    else:
+        sys.exit(__doc__)

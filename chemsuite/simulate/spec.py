@@ -74,6 +74,11 @@ RESTRAINED = ("backbone", "side_chains", "ligands", "waters", "ions")
 HELD = (*RESTRAINED, "contacts")
 KCAL_PER_A2 = 418.4  # kJ/mol/nm² in one kcal/mol/Å²
 
+#: kJ/mol/nm: a force left above this is a run that diverged, whether it minimized or ran
+#: dynamics (a minimized system's largest force is a few thousand; see
+#: :func:`~.minimise.diverged` and :meth:`~.dynamics.MdResult.warnings`)
+DIVERGED = 1e5
+
 
 class SpecError(ValueError):
     """Saved or received JSON that is not a spec; the message says why."""
@@ -111,6 +116,10 @@ class SystemSpec:
     bonds: tuple[tuple[int, int, int], ...]  # atom indices (i < j) and the bond order
     disulfides: tuple[tuple[int, int], ...] = ()  # the two SG atoms
     molecules: tuple[Molecule, ...] = ()
+    #: the periodic box's edge lengths (Å) once the system has been solvated, else None. A
+    #: solvated system *is* periodic: without this a reopened document could not run it again.
+    #: Added after schema 1, so it is optional both ways — an older chemsuite passes it over.
+    box: tuple[float, float, float] | None = None
     schema: int = SCHEMA
 
     @property
@@ -120,6 +129,11 @@ class SystemSpec:
     @property
     def net_charge(self) -> int:
         return sum(self.formal)
+
+    @property
+    def periodic(self) -> bool:
+        """Whether this system has a box, which explicit solvent needs."""
+        return self.box is not None
 
     @property
     def charged(self) -> bool:
@@ -159,8 +173,11 @@ class SystemSpec:
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
     def to_json(self) -> dict[str, Any]:
+        """The system as JSON. ``box`` appears only on a solvated system: it is written at all
+        only when there is one, so that the :meth:`digest` of every system saved before the box
+        existed stays what it was, and a document's minimization does not look stale."""
         columns = ("name", "chain", "seq", "icode", "kind", "label", "first", "count")
-        return {
+        out = {
             "schema": self.schema,
             "atoms": {"uid": list(self.uid), "element": list(self.element),
                       "name": list(self.name), "formal": list(self.formal)},
@@ -171,6 +188,9 @@ class SystemSpec:
                            "charges": list(m.charges), "charge_model": m.charge_model}
                           for m in self.molecules],
         }  # fmt: skip
+        if self.box is not None:
+            out["box"] = list(self.box)
+        return out
 
     @classmethod
     def from_json(cls, saved: Any) -> SystemSpec:
@@ -206,7 +226,19 @@ class SystemSpec:
         disulfides = tuple(_tuple(d, 2, n, "disulfide") for d in _list(saved, "disulfides"))
         molecules = tuple(_molecule(m, residues) for m in _list(saved, "molecules"))
         return cls(tuple(uid), tuple(element), tuple(name), tuple(formal), residues,
-                   bonds, disulfides, molecules)  # fmt: skip
+                   bonds, disulfides, molecules, _box(saved.get("box")))  # fmt: skip
+
+
+def _box(saved: Any) -> tuple[float, float, float] | None:
+    """The periodic box *saved* holds, or None when there is none (a system from before
+    solvation, or one written before the box was kept)."""
+    if saved is None:
+        return None
+    if not isinstance(saved, list) or len(saved) != 3 or not all(_is(v, float) for v in saved):
+        raise SpecError("A box is three edge lengths")
+    if min(saved) <= 0:
+        raise SpecError("A box's edges are positive")
+    return (float(saved[0]), float(saved[1]), float(saved[2]))
 
 
 def _field(residue: Residue, column: str) -> Any:
