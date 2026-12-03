@@ -21,8 +21,12 @@ Reads what ``scripts/review/md_review.py run`` wrote under ``samples/prepare/out
 
 M5b's wording is "a short explicit-solvent MD on each benchmark complex runs without
 instability and keeps the ligand in the pocket", which is three questions: did any run blow up,
-did the thermostat hold, and did the ligands stay. The thresholds below come from the run's own
-numbers; each is a ratchet, to be tightened and never loosened without a reason written down.
+did the thermostat hold, and did the ligands stay.
+
+**The thresholds below are provisional**: they are reasoned from what these numbers mean, not
+read off a distribution, because no review run has produced one yet. The first full run sets
+them from its own numbers, and this note goes with them. After that each is a ratchet, to be
+tightened and never loosened without a reason written down.
 """
 
 from __future__ import annotations
@@ -96,13 +100,20 @@ def _produced(row: dict) -> dict:
     return {p["step"]: p for p in row["result"]["phases"]}.get("produce", {})
 
 
-def test_nothing_failed_for_a_defect(rows, done) -> None:
+def test_nothing_failed_for_a_defect(review, rows, done) -> None:
+    """A failure that is chemsuite's own, as against one of M5a's refusals by design.
+
+    The review only runs what M5a minimized, so a by-design refusal should not appear at all;
+    one that does is classified the way ``test_bench_minimise`` classifies it, so that a
+    regression in Prepare is not counted here as an MD failure.
+    """
     failed = [r for r in rows if r.get("failed")]
     refused = [r for r in rows if r.get("refused")]
-    print(f"{len(done)} of {len(rows)} ran; {len(refused)} refused by design, "
-          f"{len(failed)} failed: {[(r['id'], r['failed']) for r in failed][:10]}")  # fmt: skip
-    assert len(failed) <= DEFECTS, [(r["id"], r["failed"], r.get("reason", "")[:120])
-                                    for r in failed]  # fmt: skip
+    defects = [(r["id"], r["failed"], str(r.get("reason", ""))[:120]) for r in failed
+               if review.mr.failure(r)[0] == "defect"]  # fmt: skip
+    print(f"{len(done)} of {len(rows)} ran; {len(refused)} refused, {len(failed)} failed, "
+          f"{len(defects)} of those for a defect: {defects[:6]}")  # fmt: skip
+    assert len(defects) <= DEFECTS, defects
 
 
 def test_no_run_diverged(done) -> None:

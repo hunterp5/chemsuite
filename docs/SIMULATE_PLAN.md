@@ -342,7 +342,10 @@ a thermostat, a barostat and a production loop now exist — `simulate/solvate.p
 gate on them; see [MD_PLAN.md](MD_PLAN.md) D0 for what it settles and what it changed.
 A run on T4 lysozyme is in that file. **Until `md_review.py run` has gone over the P0 set and
 the bench test passes, M5b is not met and Prepare's Minimize stays off**; the thresholds in the
-bench test are placeholders from one run, to be set from the review's own distribution.
+bench test are **provisional** — reasoned from what the numbers mean, not read off a
+distribution, since no review run has produced one — and are to be set from the review's own
+numbers when it has. The review runs the 179 entries M5a minimized, the other 82 being refused
+by design in ways dynamics cannot change.
 
 ## Later phases this design carries (ROADMAP §7a 5–7, stated here so nothing is painted into a corner)
 

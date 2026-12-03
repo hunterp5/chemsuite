@@ -107,7 +107,9 @@ written back into `SIMULATE_PLAN.md` M5b and ROADMAP §7.0g.
 ## D0 as built (2026-12-03)
 
 Everything above is in the tree and its tests pass, the gate itself excepted: **the review has
-not been run yet**, so M5b is not settled and Prepare's Minimize stays off by default. What the
+not been run yet**, so M5b is not settled, Prepare's Minimize stays off by default, and the
+bench test's thresholds are provisional — reasoned rather than measured, to be set from the
+review's own distribution. What the
 building changed or added beyond the plan:
 
 - **The script no longer travels in `-c`.** With the MD half the assembled script is 42,906

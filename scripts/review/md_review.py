@@ -16,9 +16,11 @@
 """Simulation M5b: a short explicit-solvent run on the P0 set, measured (docs/MD_PLAN.md, D0).
 
 The gate M5a was accepted under: "a short explicit-solvent MD on each benchmark complex runs
-without instability and keeps the ligand in the pocket". This runs it. Each entry is prepared
-and minimised exactly as ``minimise_review`` does it (the same inputs, variant and settings, so
-the two reviews measure the same preparations), then solvated, heated, equilibrated and run for
+without instability and keeps the ligand in the pocket". This runs it. It runs the entries M5a
+minimized (:func:`minimised` reads them from that review's own numbers; the other 82 of the P0
+set are refused by design and dynamics cannot change that). Each is prepared and minimised
+exactly as ``minimise_review`` does it — the same inputs, variant and settings, so the two
+reviews measure the same preparations — then solvated, heated, equilibrated and run for
 :data:`PRODUCE_PS`; ``out/md/<ID>.json`` holds what happened::
 
     python scripts/review/md_review.py run [--redo] [--only ID,ID] [--ps 100]   # hours
@@ -124,9 +126,10 @@ def _one(worker, pdb_id: str, ccd, ligand_model, produce_ps: float) -> dict:
     try:
         solvated, xyz, added = worker.solvate(charged, water, start,
                                               SolvationSpec(padding=PADDING))  # fmt: skip
-    except (build.BuildError, worker.error) as error:
-        return {**numbers, "refused" if isinstance(error, build.BuildError) else "failed":
-                "solvate", "reason": str(error)}  # fmt: skip
+    except build.BuildError as error:  # a water model that cannot be placed, say
+        return {**numbers, "refused": "solvate", "reason": str(error)}
+    except worker.error as error:
+        return {**numbers, "failed": "solvate", "reason": str(error)}
     numbers.update(
         solvate_s=time.perf_counter() - began,
         solvated_atoms=solvated.n_atoms,
@@ -174,6 +177,21 @@ def _one(worker, pdb_id: str, ccd, ligand_model, produce_ps: float) -> dict:
     return numbers
 
 
+def minimised() -> list[str]:
+    """The entries M5a minimized, which are the ones there is any point running.
+
+    The other 82 of the P0 set are refused by design — hemes, glycans, covalent ligands,
+    nonstandard residues, metal sites (``minimise_review.UNSUPPORTED``) — and that refusal is
+    M5a's settled behaviour, not something dynamics can change. Running them again would spend
+    ten minutes of ligand pKa each to reach the same refusal, and would land in this review's
+    numbers as failures.
+    """
+    rows = mr.load()
+    if not rows:
+        sys.exit(f"Run minimise_review.py first: no numbers in {mr.NUMBERS}")
+    return [row["id"] for row in rows if "result" in row]
+
+
 def run() -> None:
     from chemsuite.macromolecule.structure.components import CcdCache
 
@@ -181,7 +199,8 @@ def run() -> None:
     produce_ps = float(_option("--ps", str(PRODUCE_PS)))
     only = set(filter(None, _option("--only").split(",")))
     redo = "--redo" in sys.argv
-    todo = [i for i in pr.entries() if (not only or i in only)
+    wanted = minimised()
+    todo = [i for i in wanted if (not only or i in only)
             and (redo or not (NUMBERS / f"{i}.json").exists())]  # fmt: skip
     ccd = CcdCache(pr.DATA / "ccd", offline=True)
     ligand_model = pr._ligand_model()
@@ -191,7 +210,7 @@ def run() -> None:
         ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
     worker = mr._worker()
     print("worker:", worker.hello().versions, flush=True)
-    print(f"{len(todo)} entries, {produce_ps:g} ps each", flush=True)
+    print(f"{len(todo)} of {len(wanted)} minimized entries, {produce_ps:g} ps each", flush=True)
     try:
         for k, pdb_id in enumerate(todo, 1):
             try:
@@ -225,8 +244,10 @@ def _line_of(numbers: dict) -> str:
         f"{produce.get('max_force', 0):.0e} max force",
         f"{numbers.get('md_s', 0) / 60:.1f} min",
     ]
-    return ", ".join(parts) + (" ⚠ " + "; ".join(numbers["warnings"])
-                               if numbers.get("warnings") else "")  # fmt: skip
+    # ASCII only: this prints once an entry for hours, and a console on Windows is cp1252,
+    # where a single character outside it would end the whole run with a UnicodeEncodeError
+    warned = "; ".join(numbers.get("warnings", []))
+    return ", ".join(parts) + (f" WARN: {warned}" if warned else "")
 
 
 # -- scoring -----------------------------------------------------------------------------------
