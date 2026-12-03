@@ -123,6 +123,10 @@ class GenerateDialog(ToolDialog):
         self.generator.currentIndexChanged.connect(self._follow_generator)
         self.strategy.changed.connect(self._follow_strategy)
         self.model.changed.connect(self.refresh)
+        # The button says how many molecules the run asks for, which is the count times
+        # the seeds: both have to bring it up to date as they are changed.
+        self.per_input.valueChanged.connect(self.refresh)
+        self.rows.changed.connect(self.refresh)
         self.remember(
             ctx,
             "generate",

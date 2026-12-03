@@ -142,6 +142,12 @@ class TestTheDialog:
         dialog.generator.setCurrentIndex(dialog.generator.findData("analogs"))
         assert dialog.inputs.isVisibleTo(dialog)
 
+    def test_the_button_follows_the_steps_as_they_are_typed(self, window, ready: Path) -> None:
+        # verb() alone is not enough: the button has to be told to ask for it again.
+        dialog = dialog_on(filled(window))
+        dialog.steps.setValue(250)
+        assert dialog.primary.text() == "Optimize for 250 Steps"
+
     def test_the_button_counts_the_steps(self, window, ready: Path) -> None:
         dialog = dialog_on(window)
         dialog.steps.setValue(500)

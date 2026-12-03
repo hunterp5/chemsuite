@@ -136,6 +136,18 @@ class TestTheDialog:
         dialog.generator.setCurrentIndex(dialog.generator.findData("denovo"))
         assert dialog.verb() == "Generate 250 Molecules"  # de novo has no seeds to multiply
 
+    def test_the_button_follows_the_count_as_it_is_typed(self, window, ready: Path) -> None:
+        # verb() alone is not enough: the button has to be told to ask for it again.
+        dialog = dialog_on(filled(window), ready)
+        dialog.per_input.setValue(250)
+        assert dialog.primary.text() == "Generate 750 Molecules"
+
+    def test_the_button_follows_the_rows_chosen(self, window, ready: Path) -> None:
+        dialog = dialog_on(filled(window), ready)
+        dialog.per_input.setValue(10)
+        dialog.rows.set_value("selected")
+        assert dialog.primary.text() == "Generate 10 Molecules"  # nothing is selected
+
     def test_only_the_transformer_model_takes_a_strategy(self, window, ready: Path) -> None:
         dialog = dialog_on(filled(window), ready)
         dialog.generator.setCurrentIndex(dialog.generator.findData("analogs"))

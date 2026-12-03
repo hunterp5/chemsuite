@@ -158,7 +158,7 @@ class TestReadingTheMolecules:
 class TestTheSummaryLine:
     def test_a_finished_campaign_says_what_it_kept(self) -> None:
         result = LearnResult(columns={"Structure": ["CCO"]}, sampled=64, steps=25, best=0.84)
-        assert summary(result, 25) == "25 steps, 1 molecule kept of 64 sampled, best score 0.840"
+        assert summary(result, 25) == "25 steps, 1 molecule kept of 64 sampled, best molecule 0.840"
 
     def test_a_stopped_campaign_says_how_far_it_got(self) -> None:
         result = LearnResult(columns={"Structure": ["CCO"]}, sampled=12, steps=3)

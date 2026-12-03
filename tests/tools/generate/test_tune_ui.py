@@ -102,6 +102,12 @@ class TestWhatItRefuses:
 
 
 class TestTheDialog:
+    def test_the_button_follows_the_epochs_as_they_are_typed(self, window, ready: Path) -> None:
+        # verb() alone is not enough: the button has to be told to ask for it again.
+        dialog = dialog_on(filled(window))
+        dialog.epochs.setValue(35)
+        assert dialog.primary.text() == "Fine-tune for 35 Epochs"
+
     def test_only_the_two_generators_upstream_documents_are_offered(
         self, window, ready: Path
     ) -> None:

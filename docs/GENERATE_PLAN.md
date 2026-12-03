@@ -191,6 +191,11 @@ filters that need a parameter of their own, and LibInvent/LinkInvent fine-tuning
 
 ## 7. Testing
 
+Two by-hand scripts stand outside the suite, since REINVENT is never installed on CI:
+`scripts/review/generate_check.py` drives `chemsuite/generate` against a real install, and
+`scripts/review/generate_gui_check.py` drives the dialogs and panes on a real window against the
+same install, rendering each one to a PNG. Both are run when the supported REINVENT version moves.
+
 REINVENT can never be installed on CI, so every test uses the `tests/retro/fake.py` pattern: a
 shim interpreter on PATH that recognises our TOML, writes a recorded CSV and emits recorded log
 lines, including a run that fails mid-way and a run that is cancelled. Mirrored as

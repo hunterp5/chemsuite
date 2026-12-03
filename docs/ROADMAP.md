@@ -756,6 +756,17 @@ verdict is its own closing line. Measured on the real install through
 *pairs*), and both models sampled afterwards — the one check a fake cannot do. De novo and Analogs
 only, on upstream's advice about LibInvent and LinkInvent.
 
+**The GUI pass is done (2026-12-02), and the phases are closed.** Every dialog and pane of the
+Design menu was driven against the WSL install on a real `MainWindow` by
+`scripts/review/generate_gui_check.py`, the counterpart to `generate_check.py`: Settings ▸
+External with both Tests passing, all four generators opening their molecules as a window, a
+12-step campaign filling the Campaign pane and a second stopped from its Stop button with its
+molecules kept, a de novo fine-tune listed in the Models pane and then sampled from in Generate,
+and the document saved and reopened with its campaigns and model. It found two defects, both
+fixed: the three dialogs' primary buttons never followed their own count or rows choice (the
+tests had checked `verb()`, not the button), and the Campaign pane called two different numbers
+"best" on one line (the summary now says "best molecule").
+
 **What of REINVENT4 is still not exposed** (audited 2026-12-02 against the 4.9.34 install, in
 rough order of what a chemist would miss). None of it is in flight; each is its own piece of work.
 

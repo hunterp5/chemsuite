@@ -213,5 +213,7 @@ def summary(result: LearnResult, steps: int) -> str:
     text = f"{result.steps:,} of {steps:,} steps" if result.steps < steps else f"{steps:,} steps"
     text += f", {plural(result.count, 'molecule')} kept of {result.sampled:,} sampled"
     if math.isfinite(result.best):
-        text += f", best score {result.best:.3f}"
+        # "best molecule", not "best score": the pane shows this line beside the best step mean,
+        # which is also a score, and two different numbers called "best" read as a contradiction.
+        text += f", best molecule {result.best:.3f}"
     return text

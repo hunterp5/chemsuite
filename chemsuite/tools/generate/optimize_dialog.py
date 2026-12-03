@@ -191,6 +191,8 @@ class OptimizeDialog(ToolDialog):
         self.filter_kind.currentIndexChanged.connect(self._follow_filter)
         self.grid.changed.connect(self.refresh)
         self.model.changed.connect(self.refresh)
+        self.steps.valueChanged.connect(self.refresh)  # the button counts them
+        self.rows.changed.connect(self.refresh)
         self.remember(
             ctx,
             "generate_optimize",

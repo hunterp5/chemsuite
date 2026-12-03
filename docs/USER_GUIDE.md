@@ -2903,7 +2903,9 @@ REINVENT's interpreter and the priors under Settings ▸ External — and nothin
 
 Design ▸ Campaign shows what a campaign is doing, or did: the generator, how far it got, the last
 and best score, how many molecules were valid, and the score curve — each step's mean score, with
-the best so far behind it. A run that has stopped improving shows it at a glance.
+the best so far behind it. A run that has stopped improving shows it at a glance. Every score
+there is a step's mean; the **best molecule** a finished run reached is named separately, since a
+single molecule usually scores higher than any batch's average.
 
 The campaigns belong to the document, not to the pane, so closing the pane does not stop a run,
 reopening it picks the run back up, and saving the document keeps every campaign with its curve

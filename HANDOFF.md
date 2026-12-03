@@ -137,8 +137,10 @@ other machine can pick it up. Update it at the end of a session that leaves work
   molecules already generated. Phase 3's staged-learning runs do grow their CSV as they go, so
   the runner still reads whatever is there.
 
-  **Still not done:** the GUI half — opening Design ▸ Generate… by hand, with the interpreter
-  and priors set in Settings ▸ External, and watching one run of each generator land as rows.
+  **The GUI half is done too** (2026-12-02): Settings ▸ External took the WSL interpreter and
+  the priors folder, both Tests passed, and all four generators ran from Design ▸ Generate… with
+  their molecules opening as a new window (analogs 15 of 20 in 7.2 s, R-groups 19 in 4.6 s,
+  linker 19 in 4.7 s, de novo 20 in 4.3 s). Repeatable as `scripts/review/generate_gui_check.py`.
 
 - **REINVENT4 phase 2 done** (2026-12-01, Windows; ROADMAP §7.0i,
   [docs/generate/phase2.md](docs/generate/phase2.md)). New and Qt-free:
@@ -194,10 +196,11 @@ other machine can pick it up. Update it at the end of a session that leaves work
      Windows cannot deliver a signal to a handler and the cancel path is the one most worth
      testing on both machines (`FAKE_REINVENT_LEARN` is its knob: `""`, `fail`, `wait`).
 
-  **Still not done:** the GUI half of the manual pass — opening Design ▸ Optimize… by hand,
-  watching a campaign's curve in the pane, stopping one mid-run, and reopening the document to
-  find the campaign still there. Continuing a campaign from its checkpoint is a later item by
-  agreement.
+  **The GUI half is done too** (2026-12-02, `generate_gui_check.py --only optimize`): a 12-step
+  campaign ran from the dialog and its curve filled the pane step by step (21.4 s, best step mean
+  0.830, 380 molecules of 384); a second was stopped from the pane's Stop at step 2 of 240 and
+  kept its 64 molecules; the document saved and reopened with both campaigns and the pane back on
+  the one it was showing. Continuing a campaign from its checkpoint is a later item by agreement.
 
 - **REINVENT4 phase 4 done — the last planned phase** (2026-12-02, Windows; ROADMAP §7.0i,
   [docs/generate/phase4.md](docs/generate/phase4.md)). **Design ▸ Fine-tune…**, the **Models**
@@ -228,8 +231,20 @@ other machine can pick it up. Update it at the end of a session that leaves work
   Measured on the install: de novo **3.88 s an epoch**, Analogs **96.45 s** (Mol2Mol trains on
   *pairs*), both models sampled afterwards.
 
-  **Still not done:** the GUI half of the manual pass — Design ▸ Fine-tune… on a real series,
-  the Models pane, Generate and Optimize with that model chosen, then save and reopen.
+  **The GUI half is done too** (2026-12-02, `generate_gui_check.py --only tune`): Design ▸
+  Fine-tune… trained de novo on a 40-molecule series (6 epochs in 12.9 s, 36 trained, 4 held back,
+  epoch 6 kept at loss 23.114, 22 MB), the Models pane opened on it, Generate sampled 20 molecules
+  from that model, and the document saved and reopened with the model still found on disk.
+
+  **What the GUI pass found and fixed** (2026-12-02, all four phases driven through
+  `scripts/review/generate_gui_check.py` against the WSL install): the primary button of all three
+  Design dialogs never followed its own count — Molecules, Steps and Epochs were not connected to
+  `refresh()`, so a chemist who typed 500 still read "Generate 100 Molecules" and the ⚠ problem
+  appeared only when something else changed (`RowsChoice` was unconnected too). `verb()` was right
+  all along, which is why the tests missed it: they called the method, not the button. The new
+  tests read `dialog.primary.text()`. And the Campaign pane put two different numbers both called
+  "best" on one line — the best step mean from the curve and the best single molecule from the
+  CSV; `learn.summary` now says "best molecule".
 
   **What of REINVENT is still not exposed** was audited on 2026-12-02 and written up as four
   numbered items at the end of ROADMAP §7.0i — REINVENT's own scoring components in the objective

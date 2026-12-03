@@ -134,6 +134,8 @@ class TuneDialog(ToolDialog):
         output.row("Name", self.name, help=NAME_HELP)
 
         self.generator.currentIndexChanged.connect(self._follow_generator)
+        self.epochs.valueChanged.connect(self.refresh)  # the button counts them
+        self.rows.changed.connect(self.refresh)  # and the molecule floor follows them
         self.remember(
             ctx,
             "generate_tune",
