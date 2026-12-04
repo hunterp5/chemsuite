@@ -181,6 +181,23 @@ def test_a_whole_run_is_measured_in_one_call() -> None:
     assert found.last(found.protein) == pytest.approx(found.protein[-1])
 
 
+def test_an_additive_is_left_out_when_the_ligands_are_named() -> None:
+    """Named ligands narrow the ligand and the pocket; a molecule not named, such as a nitrate
+    from the crystallization buffer, drifting off counts for nothing."""
+    system = _system()
+    label = system.residues[system.molecules[0].residue].label
+    start = np.zeros((14, 3))
+    start[:8] = [[0, 0, 0], [1, 0, 0], [2, 0, 0], [3, 0, 0],
+                 [50, 0, 0], [51, 0, 0], [52, 0, 0], [53, 0, 0]]  # fmt: skip
+    start[8:11] = [[2, 1, 0], [2, 2, 0], [2, 3, 0]]
+    start[11:] = [[0, 0, 60], [1, 0, 60], [2, 0, 60]]
+    assert list(ligand_heavy(system, frozenset({label}))) == [8, 9, 10]
+    assert list(ligand_heavy(system, frozenset())) == []
+    assert list(pocket_heavy(system, start, frozenset())) == []
+    found = motion(system, start[None], start, frozenset())
+    assert found.ligand == () and found.pocket == () and len(found.protein) == 1
+
+
 def test_a_motion_reports_nothing_when_it_holds_nothing() -> None:
     empty = Motion()
     assert empty.frames == 0

@@ -331,9 +331,9 @@ def _topology(spec):
     atoms, rows = spec["atoms"], spec["residues"]
     topology = app.Topology()
     box = spec.get("box")
-    if box:
-        edges = Vec3(float(box[0]), float(box[1]), float(box[2])) / NM
-        topology.setUnitCellDimensions(edges * unit.nanometer)
+    if box:  # three vectors, never edge lengths: a dodecahedron is not a rectangle
+        vectors = [Vec3(float(v[0]), float(v[1]), float(v[2])) / NM for v in box]
+        topology.setPeriodicBoxVectors(vectors * unit.nanometer)
     chain = None
     residues = []
     created = []

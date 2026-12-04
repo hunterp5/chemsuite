@@ -141,6 +141,33 @@ building changed or added beyond the plan:
   it. `worker_md.RESTRAINT_ENERGY` is therefore a named constant the app and the worker share,
   and `test_worker.py` measures what OpenMM does with that expression: an atom one box length
   from its reference must have an energy of zero, and a 0.1 nm displacement must not.
+- **The box is kept as its three vectors, not its edge lengths** (fixed 2026-12-04, after the
+  first review run). Solvation's default is a rhombic dodecahedron, whose third vector is
+  (d/2, d/2, d/√2); the first build kept only each vector's diagonal and rebuilt the cell with
+  `setUnitCellDimensions`, a rectangle d × d × 0.71 d with the same volume and the wrong
+  periodic images. Nothing in a phase's numbers showed it, and the by-hand 3HTB run used a cube.
+  A protein longer than 0.71 d along z overlapped its own image: 21FE and 2R24 went to NaN,
+  and the 18 entries that "ran" did so in the wrong cell, so the first 32 rows of the review
+  (18 ran, 2 failed, 12 refused at a metal) were thrown away. `SystemSpec.box` is now `((ax, 0, 0), (bx, by, 0), (cx, cy, cz))` in Å
+  (OpenMM's reduced form); three saved lengths still read as a rectangle.
+  `test_a_dodecahedral_box_is_run_as_a_dodecahedron` checks the DCD's cell angles after a run.
+  A failed run's row now also keeps the last progress report (`last_report`), naming the stage.
+- **The ligand the gate measures is the structure's ligands, not every small molecule**
+  (2026-12-04). A `SystemSpec` files a ligand and a crystallization additive alike as a
+  `molecule`, and the first rerun of 1LZN read a "ligand" RMSD of 7.3 Å that was five nitrates
+  drifting into the water. `analyse.motion` (and `ligand_heavy`, `pocket_heavy`) take an
+  optional set of residue labels; the review passes those the structure classifies as `LIGAND`
+  and records them as `ligand_labels`.
+- **Open, found 2026-12-04: phosphate cofactors reach MD neutral.** A ligand with more than
+  `unipka.ranges.MAX_MICROSTATES` (48) microstates is kept as its CCD component draws it
+  ("Kept as drawn: 94 protonation states" for 21FE's ADP, 97 for 2R24's NADP), and CCD draws
+  every phosphate OH protonated: ADP at net 0 at pH 7.5. In 2R24 the hydrogen on NADP's O2A
+  (Sage gives a polar H almost no Lennard-Jones radius) was watched collapsing onto the
+  geminal oxygen — 80,000 kJ/mol/nm, then NaN — 27 ps into equilibration. 21FE is likely the
+  same (a neutral ADP beside a Mg²⁺) but was not caught in the act: its blow-up is
+  intermittent on CUDA. M5a minimized these entries with the same neutral cofactors. The
+  review now records every "Kept as drawn" finding (`kept_as_drawn`), so the entries a fix
+  changes can be rerun with `--only`. How Prepare should protonate them is the user's call.
 - **Stability is judged on NaN and leftover force, not on drift.** `Phase` carries `max_force`
   and `MdResult.warnings()` reports a non-finite energy anywhere and a force over
   `spec.DIVERGED` at the end. It deliberately says nothing about energy drift: with a thermostat

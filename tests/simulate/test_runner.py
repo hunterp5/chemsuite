@@ -37,8 +37,12 @@ from chemsuite.simulate.spec import ForceFieldSpec, Molecule, Residue, SystemSpe
 from chemsuite.simulate.trajectory import ADDED
 
 #: answers as the OpenMM worker does, with made-up values
+#: a rhombic dodecahedron, d = 40 Å, as OpenMM reduces it
+DODECAHEDRON = [[40.0, 0.0, 0.0], [0.0, 40.0, 0.0], [20.0, 20.0, 28.284271247461902]]
+
 FAKE = r"""
 import json, sys, threading, time
+DODECAHEDRON = [[40.0, 0.0, 0.0], [0.0, 40.0, 0.0], [20.0, 20.0, 28.284271247461902]]
 stop = threading.Event()
 work = []
 
@@ -115,7 +119,7 @@ while True:
                                   ("label", "W/HOH %d" % (water + 1)),
                                   ("first", n + 3 * water), ("count", 3)):
                 rows[column] = rows[column] + [value]
-        system["atoms"], system["residues"], system["box"] = atoms, rows, [40.0, 40.0, 40.0]
+        system["atoms"], system["residues"], system["box"] = atoms, rows, DODECAHEDRON
         send({"id": ident, "ok": True, "system": system,
               "positions": request["positions"] + [1.0] * 18,
               "added": {"waters": 2, "positive": 0, "negative": 0, "box": [40.0, 40.0, 40.0]},
@@ -323,7 +327,8 @@ def test_solvation_comes_back_as_a_system_with_a_box_and_the_old_atoms_first(fak
     xyz = np.arange(system.n_atoms * 3, dtype=float).reshape(-1, 3)
     solvated, positions, added = fake.solvate(system, ForceFieldSpec(), xyz, SolvationSpec())
     assert solvated.n_atoms == system.n_atoms + 6 and len(positions) == solvated.n_atoms
-    assert solvated.periodic and solvated.box == (40.0, 40.0, 40.0)
+    # the box's vectors whole, off-diagonal parts and all, not its edge lengths
+    assert solvated.periodic and solvated.box == tuple(tuple(v) for v in DODECAHEDRON)
     # the system's own atoms keep their order and their uids; what follows was added
     assert solvated.uid[: system.n_atoms] == system.uid
     assert set(solvated.uid[system.n_atoms :]) == {ADDED}

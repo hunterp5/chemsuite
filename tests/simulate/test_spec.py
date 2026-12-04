@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -38,6 +39,37 @@ def test_a_spec_survives_plain_json(system) -> None:
     text = json.dumps(system.to_json())  # nothing but plain values
     again = SystemSpec.from_json(json.loads(text))
     assert again == system and again.digest() == system.digest()
+
+
+def test_a_box_keeps_its_vectors_and_an_unboxed_digest_is_unchanged(system) -> None:
+    """A dodecahedron's third vector leans: kept as edge lengths it would be rebuilt as a
+    rectangle with the wrong images, so the spec keeps all three vectors."""
+    d = 70.0
+    leaning = ((d, 0.0, 0.0), (0.0, d, 0.0), (d / 2, d / 2, d / 2**0.5))
+    boxed = replace(system, box=leaning)
+    again = SystemSpec.from_json(json.loads(json.dumps(boxed.to_json())))
+    assert again.box == leaning and again.periodic
+    assert spec.edges(leaning) == pytest.approx((d, d, d))
+    # no box, no key: a system saved before boxes existed keeps its digest
+    assert "box" not in system.to_json() and boxed.digest() != system.digest()
+    # three edge lengths, as the first D0 build wrote them, are a rectangle
+    legacy = {**system.to_json(), "box": [40.0, 50.0, 60.0]}
+    assert SystemSpec.from_json(legacy).box == ((40.0, 0.0, 0.0), (0.0, 50.0, 0.0),
+                                                (0.0, 0.0, 60.0))  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("box", "says"),
+    [
+        ([40.0, 50.0], "three vectors"),
+        ([[40.0, 0.0, 0.0], [0.0, 40.0, 0.0]], "three vectors"),
+        ([[40.0, 1.0, 0.0], [0.0, 40.0, 0.0], [0.0, 0.0, 40.0]], "along x"),
+        ([[40.0, 0.0, 0.0], [0.0, 40.0, 0.0], [0.0, 0.0, -40.0]], "positive"),
+    ],
+)
+def test_a_box_not_in_reduced_form_is_refused(system, box, says) -> None:
+    with pytest.raises(SpecError, match=says):
+        SystemSpec.from_json({**system.to_json(), "box": box})
 
 
 def test_charges_belong_to_the_topology_and_leave_its_digest_alone(system) -> None:

@@ -43,10 +43,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from dataclasses import dataclass, field, replace
 from typing import Any
 
 SCHEMA = 1
+#: a periodic box: three vectors in Å, OpenMM's reduced form (a along x, b in the xy plane)
+Box = tuple[tuple[float, float, float], tuple[float, float, float], tuple[float, float, float]]
 
 # residue kinds
 PROTEIN = "protein"  # an amino acid, in an Amber form (HID, ASH, CYX…; N- or C-terminal)
@@ -116,10 +119,13 @@ class SystemSpec:
     bonds: tuple[tuple[int, int, int], ...]  # atom indices (i < j) and the bond order
     disulfides: tuple[tuple[int, int], ...] = ()  # the two SG atoms
     molecules: tuple[Molecule, ...] = ()
-    #: the periodic box's edge lengths (Å) once the system has been solvated, else None. A
+    #: the periodic box's three vectors (Å) once the system has been solvated, else None. A
     #: solvated system *is* periodic: without this a reopened document could not run it again.
-    #: Added after schema 1, so it is optional both ways — an older chemsuite passes it over.
-    box: tuple[float, float, float] | None = None
+    #: Vectors, not edge lengths: a rhombic dodecahedron's third vector is (d/2, d/2, d/√2), and
+    #: rebuilt from its lengths alone it becomes a rectangle whose images are in the wrong
+    #: places. In OpenMM's reduced form: a along x, b in the xy plane. Added after schema 1, so
+    #: it is optional both ways — an older chemsuite passes it over.
+    box: Box | None = None
     schema: int = SCHEMA
 
     @property
@@ -189,7 +195,7 @@ class SystemSpec:
                           for m in self.molecules],
         }  # fmt: skip
         if self.box is not None:
-            out["box"] = list(self.box)
+            out["box"] = [list(v) for v in self.box]
         return out
 
     @classmethod
@@ -229,16 +235,34 @@ class SystemSpec:
                    bonds, disulfides, molecules, _box(saved.get("box")))  # fmt: skip
 
 
-def _box(saved: Any) -> tuple[float, float, float] | None:
+def _box(saved: Any) -> Box | None:
     """The periodic box *saved* holds, or None when there is none (a system from before
-    solvation, or one written before the box was kept)."""
+    solvation, or one written before the box was kept). Three edge lengths, as the first D0
+    build wrote, are a rectangular box."""
     if saved is None:
         return None
-    if not isinstance(saved, list) or len(saved) != 3 or not all(_is(v, float) for v in saved):
-        raise SpecError("A box is three edge lengths")
-    if min(saved) <= 0:
-        raise SpecError("A box's edges are positive")
-    return (float(saved[0]), float(saved[1]), float(saved[2]))
+    if isinstance(saved, list) and len(saved) == 3 and all(_is(v, float) for v in saved):
+        a, b, c = (float(v) for v in saved)
+        saved = [[a, 0.0, 0.0], [0.0, b, 0.0], [0.0, 0.0, c]]
+    if not (
+        isinstance(saved, list)
+        and len(saved) == 3
+        and all(isinstance(v, list) and len(v) == 3 and all(_is(x, float) for x in v)
+                for v in saved)
+    ):  # fmt: skip
+        raise SpecError("A box is three vectors of three numbers")
+    a, b, c = ((float(v[0]), float(v[1]), float(v[2])) for v in saved)
+    if a[1] or a[2] or b[2]:
+        raise SpecError("A box's first vector lies along x and its second in the xy plane")
+    if min(a[0], b[1], c[2]) <= 0:
+        raise SpecError("A box's vectors point along positive x, y and z")
+    return (a, b, c)
+
+
+def edges(box: Box) -> tuple[float, float, float]:
+    """*box*'s three edge lengths in Å, for saying how big it is."""
+    a, b, c = (math.sqrt(x * x + y * y + z * z) for x, y, z in box)
+    return (a, b, c)
 
 
 def _field(residue: Residue, column: str) -> Any:

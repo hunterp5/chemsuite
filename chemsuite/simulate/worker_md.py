@@ -175,13 +175,16 @@ def _solvated(spec, modeller, before):
         columns["first"].append(min(indices))
         columns["count"].append(len(indices))
     bonds = [[b[0].index, b[1].index, 1] for b in topology.bonds()]
+    # the whole of each vector: a dodecahedron's third is (d/2, d/2, d/√2), and its diagonal
+    # alone describes a rectangle with the same volume and the wrong periodic images
     vectors = topology.getPeriodicBoxVectors().value_in_unit(unit.angstrom)
-    edges = [float(vectors[i][i]) for i in range(3)]
+    box = [[float(x) for x in v] for v in vectors]
+    edges = [sum(x * x for x in v) ** 0.5 for v in box]
     out = dict(spec)
     out["atoms"] = kept
     out["residues"] = columns
     out["bonds"] = sorted([sorted(pair[:2]) + [pair[2]] for pair in bonds])
-    out["box"] = edges  # the solvated system is periodic, and says so
+    out["box"] = box  # the solvated system is periodic, and says so
     return {"system": out,
             "positions": [float(v) for xyz in positions for v in xyz],
             "added": {"waters": waters, "positive": positive, "negative": negative,

@@ -44,7 +44,7 @@ from chemsuite.simulate.dynamics import MdSpec
 from chemsuite.simulate.minimise import free_atoms, measure
 from chemsuite.simulate.runner import Simulator
 from chemsuite.simulate.solvate import SolvationSpec
-from chemsuite.simulate.spec import ForceFieldSpec, MinimiseSpec, Stage
+from chemsuite.simulate.spec import ForceFieldSpec, MinimiseSpec, Stage, edges
 from chemsuite.simulate.trajectory import frames, read_header
 
 from .test_build import _without
@@ -301,9 +301,9 @@ def test_solvation_boxes_the_complex_and_neutralises_it(worker, lysozyme) -> Non
                                           SolvationSpec(padding=6.0, shape="cube"))  # fmt: skip
     assert solvated.n_atoms > charged.n_atoms and len(xyz) == solvated.n_atoms
     assert solvated.net_charge == 0  # the counter-ions took the complex's charge away
-    assert solvated.periodic and min(solvated.box) > 0
+    assert solvated.periodic and min(edges(solvated.box)) > 0
     assert added.waters > 100 and added.ions > 0
-    assert added.box == pytest.approx(solvated.box)
+    assert added.box == pytest.approx(edges(solvated.box))
     # the complex keeps its atoms, its order and its coordinates; the rest was added
     assert solvated.uid[: charged.n_atoms] == charged.uid
     assert solvated.name[: charged.n_atoms] == charged.name
@@ -370,7 +370,7 @@ def test_a_short_run_writes_frames_that_read_back_where_the_complex_still_is(
     assert header.interval_ps == pytest.approx(protocol.frame_ps, rel=1e-3)
     got = frames(path)
     assert len(got) == 2 and got.n_atoms == solvated.n_atoms
-    assert np.allclose(got.lengths()[0], solvated.box, rtol=0.1)
+    assert np.allclose(got.lengths()[0], edges(solvated.box), rtol=0.1)
 
     # the complex is where it was, once its rigid drift is taken out: a few ångströms at most
     found = motion(solvated, got.xyz, xyz)
@@ -401,3 +401,29 @@ def test_a_run_of_an_unsolvated_system_in_explicit_water_is_refused(worker, cram
         worker.md(system, ff, build.positions(crambin.structure, system),
                   MdSpec(produce_ps=1.0, frame_ps=1.0), "run.dcd", platform="CPU")  # fmt: skip
     assert "solvate it first" in str(raised.value.problems[0].text)
+
+
+def test_a_dodecahedral_box_is_run_as_a_dodecahedron(worker, crambin, tmp_path) -> None:
+    """The box solvation built is the box the run uses, off-diagonal vectors and all.
+
+    A rhombic dodecahedron's third vector is (d/2, d/2, d/√2). Kept as three edge lengths and
+    rebuilt as a rectangle d × d × d/√2, the cell has the right volume and the wrong images: a
+    protein sees its own copy 0.71 d away along z, and the first M5b review ran every entry so,
+    with two of them going to NaN.
+    """
+    system = build.system_spec(crambin.structure, crambin.states)
+    ff = ForceFieldSpec(protein=spec.FF14SB, water="tip3p", solvent=spec.EXPLICIT)
+    charged = worker.charges(system, ff)
+    start = build.positions(crambin.structure, charged)
+    box = SolvationSpec(padding=6.0, shape="dodecahedron")
+    solvated, xyz, added = worker.solvate(charged, ff, start, box)
+    protocol = MdSpec(heat_ps=0.02, equilibrate_ps=0.02, produce_ps=0.02, frame_ps=0.02,
+                      report_ps=0.02, minimize_iterations=50, seed=3)  # fmt: skip
+    path = tmp_path / "run.dcd"
+    worker.md(solvated, ff, xyz, protocol, path, platform="CPU")
+    cell = frames(path).box[0]  # a, cos γ, b, cos β, cos α, c
+    # OpenMM's dodecahedron: α = β = 60°, γ = 90°, and three equal edges
+    assert cell[1] == pytest.approx(0.0, abs=1e-3)
+    assert cell[3] == pytest.approx(0.5, abs=1e-2) and cell[4] == pytest.approx(0.5, abs=1e-2)
+    assert cell[0] == pytest.approx(cell[2], rel=1e-2) == pytest.approx(cell[5], rel=1e-2)
+    assert added.box == pytest.approx((cell[0], cell[2], cell[5]), rel=1e-2)

@@ -101,24 +101,29 @@ def alpha_carbons(system: SystemSpec) -> np.ndarray:
     return np.array(wanted, dtype=int)
 
 
-def ligand_heavy(system: SystemSpec) -> np.ndarray:
-    """The indices of the heavy atoms of every small molecule in *system*."""
+def ligand_heavy(system: SystemSpec, only: frozenset[str] | None = None) -> np.ndarray:
+    """The indices of the heavy atoms of every small molecule in *system*, or of those whose
+    residue label is in *only*. A system spec files a ligand and a crystallization additive
+    alike as a small molecule, and five nitrates drifting off a lysozyme are not a ligand
+    leaving its pocket: a caller that knows which is which passes the ligands' labels."""
     small = {molecule.residue for molecule in system.molecules}
     wanted = [
         i
         for index, residue in enumerate(system.residues)
-        if index in small
+        if index in small and (only is None or residue.label in only)
         for i in range(residue.first, residue.first + residue.count)
         if system.element[i] != 1
     ]
     return np.array(wanted, dtype=int)
 
 
-def pocket_heavy(system: SystemSpec, start: np.ndarray) -> np.ndarray:
+def pocket_heavy(
+    system: SystemSpec, start: np.ndarray, only: frozenset[str] | None = None
+) -> np.ndarray:
     """The indices of the protein heavy atoms within :data:`POCKET` of a ligand heavy atom in
     the *start* coordinates — the site as it was before the run, so every frame is measured
-    against one definition of it."""
-    ligand = ligand_heavy(system)
+    against one definition of it. *only* is :func:`ligand_heavy`'s."""
+    ligand = ligand_heavy(system, only)
     if not len(ligand):
         return np.array([], dtype=int)
     heavy = np.array(
@@ -157,16 +162,22 @@ def displacement(
     return tuple(out)
 
 
-def motion(system: SystemSpec, frames: np.ndarray, reference: np.ndarray) -> Motion:
+def motion(
+    system: SystemSpec,
+    frames: np.ndarray,
+    reference: np.ndarray,
+    ligands: frozenset[str] | None = None,
+) -> Motion:
     """What *frames* did, measured against *reference* (the run's own first coordinates).
 
     *frames* is ``(n_frames, n_atoms, 3)`` in ångströms, holding the system's own atoms —
     a stripped trajectory's atoms are the complex's, which is what makes it measurable without
-    the water.
+    the water. *ligands*, the residue labels of the molecules that count as ligands, leaves
+    additives out of both the ligand and the pocket; None counts every small molecule.
     """
     carbons = alpha_carbons(system)
-    pocket = pocket_heavy(system, reference)
-    ligand = ligand_heavy(system)
+    pocket = pocket_heavy(system, reference, ligands)
+    ligand = ligand_heavy(system, ligands)
     return Motion(
         protein=displacement(frames, reference, carbons, carbons),
         pocket=displacement(frames, reference, pocket, carbons),

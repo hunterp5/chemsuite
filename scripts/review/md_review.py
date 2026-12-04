@@ -86,6 +86,7 @@ def protocol(produce_ps: float):
 def _one(worker, pdb_id: str, ccd, ligand_model, produce_ps: float) -> dict:
     """Prepare, minimise, solvate and run one entry; its numbers."""
     from chemsuite.macromolecule.prepare.pipeline import Options, prepare
+    from chemsuite.macromolecule.structure.model import LIGAND
     from chemsuite.simulate import build
     from chemsuite.simulate.analyse import motion
     from chemsuite.simulate.minimise import minimise
@@ -101,6 +102,11 @@ def _one(worker, pdb_id: str, ccd, ligand_model, produce_ps: float) -> dict:
     except (ValueError, RuntimeError, KeyError) as error:
         return {**numbers, "failed": "prepare", "reason": str(error)}
     s = done.structure
+    # a ligand Prepare left as its component draws it (too many microstates, say): CCD draws
+    # phosphates neutral, so these are the rows a change to ligand protonation must rerun
+    drawn = [f"{f.label}: {f.text}" for f in done.report if f.text.startswith("Kept as drawn")]
+    if drawn:
+        numbers["kept_as_drawn"] = drawn
     try:
         system = build.system_spec(s, done.states, ccd=ccd)
     except build.BuildError as error:
@@ -142,12 +148,19 @@ def _one(worker, pdb_id: str, ccd, ligand_model, produce_ps: float) -> dict:
     spec = protocol(produce_ps)
     path = NUMBERS / f"{pdb_id}.dcd"
     began = time.perf_counter()
+    # the last report before a failure says which stage it came in, and how far in
+    seen: dict = {}
+
+    def report(stage: str, time_ps: float, energy: float, temperature: float) -> None:
+        seen.update(stage=stage, time_ps=time_ps, energy=energy, temperature=temperature)
+
     try:
-        result = worker.md(solvated, water, xyz, spec, path, complex_atoms=charged.n_atoms)
+        result = worker.md(solvated, water, xyz, spec, path, complex_atoms=charged.n_atoms,
+                           progress=report)  # fmt: skip
     except build.BuildError as error:
         return {**numbers, "refused": "md", "reason": str(error)}
     except worker.error as error:
-        return {**numbers, "failed": "md", "reason": str(error)}
+        return {**numbers, "failed": "md", "reason": str(error), "last_report": seen}
     numbers["md_s"] = time.perf_counter() - began
     numbers["result"] = result.to_json()
     numbers["warnings"] = result.warnings(spec.temperature)
@@ -156,7 +169,12 @@ def _one(worker, pdb_id: str, ccd, ligand_model, produce_ps: float) -> dict:
     # complex's own atoms and the complex's spec measures them.
     got = frames(path)
     if len(got):
-        found = motion(charged, got.xyz, xyz[: charged.n_atoms])
+        # the ligands alone: an additive drifting into the water is not a ligand leaving
+        ligands = frozenset(
+            s.residue_label(r) for r in range(s.n_residues) if int(s.res_kind[r]) == LIGAND
+        )
+        numbers["ligand_labels"] = sorted(ligands)
+        found = motion(charged, got.xyz, xyz[: charged.n_atoms], ligands)
         numbers["motion"] = found.to_json()
         numbers["last"] = {
             name: found.last(series)

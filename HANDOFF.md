@@ -5,6 +5,21 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **MD's M5b review, rerun 2026-12-04 (Windows)** after two fixes (details under "D0 as built"
+  in `docs/MD_PLAN.md`): the solvated box is kept as three vectors, since a dodecahedron rebuilt
+  from its edge lengths was a rectangle with the wrong periodic images (the first 32 rows were
+  thrown away, log kept as `samples/prepare/out/md-run-boxbug.log`), and the gate's ligand is
+  the structure's ligands, not every small molecule. The full `run --redo` was started on
+  2026-12-04; next is `score` and `pytest -m bench tests/simulate/test_bench_md.py`.
+  **Open, the user's call:** 16 of the 179 entries have a ligand over
+  `unipka.ranges.MAX_MICROSTATES` (ADP, NAP/NDP, FAD/FDA, GNP, folates, methotrexate…), which
+  Prepare keeps as CCD draws it: phosphates and carboxylic acids neutral. 2R24's NADP was
+  watched going to NaN from its phosphate OH hydrogen. Recommended: fix by rule the sites no
+  plausible pH protonates (phosphate first OH, phosphodiester, sulfate/sulfonate, perhaps
+  carboxylic acids) on capped ligands only, and let the model do the rest; then rerun the rows
+  with `kept_as_drawn` using `--only`. Prepare's Minimize stays off by default until this is
+  settled.
+
 - **Workspace layout reworked** (2026-12-02, Windows; plan in the session, rules in
   `docs/ARCHITECTURE.md`): one `DockHost` (`app/document/dock_host.py`) for the table window
   (`DocumentPanels`) and the viewer's `PanelWindow`, with `PanePolicy` for Filters (pinned) and
