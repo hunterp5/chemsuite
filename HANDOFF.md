@@ -18,7 +18,9 @@ other machine can pick it up. Update it at the end of a session that leaves work
   from its edge lengths was a rectangle with the wrong periodic images (the first 32 rows were
   thrown away, log kept as `samples/prepare/out/md-run-boxbug.log`), and the gate's ligand is
   the structure's ligands, not every small molecule. The full `run --redo` was started on
-  2026-12-04; next is `score` and `pytest -m bench tests/simulate/test_bench_md.py`.
+  2026-12-04 and finished the same day: 123 ran stable, 49 metal refusals, 7 NaN failures, all
+  ligands with phosphate OH hydrogens (numbers under "D0 as built"). The bench test fails on
+  those 7 and on its 80%-reached floor, which counts the metal refusals; both await the user.
   **Open, the user's call:** 16 of the 179 entries have a ligand over
   `unipka.ranges.MAX_MICROSTATES` (ADP, NAP/NDP, FAD/FDA, GNP, folates, methotrexate…), which
   Prepare keeps as CCD draws it: phosphates and carboxylic acids neutral. 2R24's NADP was

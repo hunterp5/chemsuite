@@ -168,6 +168,16 @@ building changed or added beyond the plan:
   intermittent on CUDA. M5a minimized these entries with the same neutral cofactors. The
   review now records every "Kept as drawn" finding (`kept_as_drawn`), so the entries a fix
   changes can be rerun with `--only`. How Prepare should protonate them is the user's call.
+- **The review's second run (2026-12-04, both fixes in, 100 ps each, CUDA, ~5 h).** 179
+  entries: 123 ran, 49 refused at a metal site by design, 7 failed. Of the 123: no NaN, every
+  thermostat at 300 K, no force over 1e5 left; Cα RMSD mean 0.87 Å (95th 1.30, worst 1.63),
+  pocket 0.97 Å (95th 1.55), ligand 1.22 Å (95th 2.03, worst 3.05, 6NAF); 54 of 57 ligands
+  within 2 Å, all within 5 Å; 203 ns/day mean. **All 7 failures are NaN from ligands carrying
+  phosphate OH hydrogens**: six kept as drawn over the cap (21FE, 7F4X ADP; 2R24 NADP; 9MBF
+  6U4; 9V6B, 9V6C FAD), and 9MBE's 8-oxo-dGTP (8DG), which went through the model under the cap
+  and still came out with two triphosphate OH hydrogens. The bench test fails on those 7 and on
+  its provisional 80%-reached floor (123/179 = 69%, because 49 metal entries are refused by
+  design; 123/130 = 95% of those not refused). Scores in `samples/prepare/md-scores.md`.
 - **Stability is judged on NaN and leftover force, not on drift.** `Phase` carries `max_force`
   and `MdResult.warnings()` reports a non-finite energy anywhere and a force over
   `spec.DIVERGED` at the end. It deliberately says nothing about energy drift: with a thermostat
