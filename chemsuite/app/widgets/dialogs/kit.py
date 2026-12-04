@@ -41,7 +41,7 @@ from pathlib import Path
 
 import numpy as np
 import shiboken6
-from PySide6.QtCore import Qt, QUrl, Signal
+from PySide6.QtCore import QEvent, QObject, QSize, Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QFont, QPalette
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
@@ -58,7 +58,9 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
+    QStyle,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -367,6 +369,38 @@ class RowsChoice(Segmented):
         return {"all": "", "shown": "shown ", "selected": "selected "}[self.value()]
 
 
+class _FitScroll(QScrollArea):
+    """The sections at their full size, scrolling only when that would make the dialog
+    taller than the screen it is on."""
+
+    def __init__(self, dialog: ToolDialog, content: QWidget) -> None:
+        super().__init__()
+        self._dialog = dialog
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setWidgetResizable(True)
+        self.setWidget(content)
+        self.viewport().setAutoFillBackground(False)
+        content.setAutoFillBackground(False)
+        content.installEventFilter(self)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.LayoutRequest:  # rows shown, hidden or unfolded
+            self.updateGeometry()
+        return False
+
+    def sizeHint(self) -> QSize:
+        content = self.widget().sizeHint()
+        room = self._dialog.room_for_sections()
+        if content.height() <= room:
+            return content
+        bar = self.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent, None, self)
+        return QSize(content.width() + bar, room)
+
+    def minimumSizeHint(self) -> QSize:
+        return self.sizeHint()
+
+
 class ToolDialog(QDialog):
     """A tool's dialog: sections and footer (see the module notes)."""
 
@@ -377,8 +411,11 @@ class ToolDialog(QDialog):
         self.guide_anchor = guide
         self.memory = None  # see remember()
 
-        self.sections = QVBoxLayout()
+        content = QWidget()
+        self.sections = QVBoxLayout(content)
+        self.sections.setContentsMargins(0, 0, 0, 0)
         self.sections.setSpacing(6)
+        self._scroll = _FitScroll(self, content)
 
         rule = QFrame()
         rule.setFrameShape(QFrame.Shape.HLine)
@@ -421,7 +458,7 @@ class ToolDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 16, 18, 14)
         layout.setSpacing(6)
-        layout.addLayout(self.sections)
+        layout.addWidget(self._scroll)
         layout.addSpacing(4)
         layout.addWidget(rule)
         layout.addWidget(self.footer)
@@ -431,10 +468,36 @@ class ToolDialog(QDialog):
         bottom.addWidget(self.buttons)
         layout.addLayout(bottom)
         # The dialog is always exactly as big as its contents: rows that appear or disappear
-        # (another method's settings) resize it rather than leave gaps.
+        # (another method's settings) resize it rather than leave gaps. Only past the screen's
+        # height do the sections scroll instead (see _FitScroll).
         layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
         self.status.setFixedWidth(LABEL_WIDTH + 10 + FIELD_WIDTH - 20)
         self.footer.hide()
+
+    def room_for_sections(self) -> int:
+        """The most height the sections may take for the dialog to fit on its screen."""
+        screen = self.screen()
+        layout = self.layout()
+        if screen is None or layout is None:
+            return 1 << 20
+        margins = layout.contentsMargins()
+        used = margins.top() + margins.bottom()
+        for i in range(layout.count()):
+            item = layout.itemAt(i)
+            if item.widget() is self._scroll:
+                continue
+            if item.spacerItem() is not None:
+                used += item.sizeHint().height()
+            elif not item.isEmpty():
+                used += item.sizeHint().height() + layout.spacing()
+        # the title bar (its real height once shown; before that, a generous guess)
+        frame = self.frameGeometry().height() - self.geometry().height()
+        used += max(frame, 40)
+        return max(160, screen.availableGeometry().height() - used)
+
+    def showEvent(self, event) -> None:
+        self._scroll.updateGeometry()  # now on its screen, with its title bar
+        super().showEvent(event)
 
     # -- building ---------------------------------------------------------------------------
     def section(self, title: str, *, collapsed: bool | None = None) -> Section:
