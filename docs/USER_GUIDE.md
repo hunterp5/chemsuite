@@ -1693,6 +1693,88 @@ a number you had to distrust.
     dose as much as on permeability.
 - **Cancelling** keeps the rows already predicted.
 
+### ADMET
+
+Chemistry ▸ Calculate ▸ ADMET… predicts two liability endpoints: whether each structure blocks
+the cardiac hERG channel, and whether human liver microsomes turn it over. The models are built
+and read exactly as the permeability ones are — chemsuite's own Auto QSAR engine, applied in
+numpy from a file that is read without ever running code — and they ship with chemsuite, need no
+network, and score several thousand structures a minute from 2D descriptors alone.
+
+| Endpoint | What the assay measures | How to read it |
+|---|---|---|
+| hERG blockade | Block of the hERG potassium channel, pooled from patch clamp and radioligand binding | pIC50. Above about 5.0 (an IC50 of 10 µM) is usually read as a liability worth measuring. |
+| Human microsomal clearance | Whether human liver microsomes turn the compound over | *Stable* or *Cleared*, with a confidence. |
+
+**Clearance is a class and not a rate, on purpose.** 31% of the public measurements sit exactly
+on the assay's lower limit of quantitation — those are the compounds that did not turn over at
+all. A column that is a third pinned to its floor cannot honestly be fitted as a number, so the
+endpoint is thresholded at that limit into the two answers the data can actually support.
+
+**A hERG prediction near 4.5 to 5.0 means "no measurable block", not a precise number.** A
+compound that did not block is recorded in the public data as though it had been measured at the
+top test concentration, so 14% of the training values are exactly 5.00 (meaning "IC50 above
+10 µM") and another 13% sit on other round thresholds. Those rows are kept, because "did not
+block" is real information, but it leaves the bottom of the scale lumpy. Read a low prediction as
+*clean*, not as a measurement.
+
+- **Input.** A structure column and the rows, and one checkbox per endpoint. Salts are not
+  reduced for you — run Standardize first if your structures carry counter-ions, because the
+  models were fitted on single, neutralized fragments.
+- **Columns.** Each endpoint writes its own, and the prediction is always written. *Interval* and
+  *Applicability* are optional:
+
+  | Column | Meaning |
+  |---|---|
+  | hERG pIC50 Predicted | The predicted pIC50. |
+  | hERG pIC50 Low, hERG pIC50 High | The range the measured value should fall in, at the model's confidence. |
+  | HLM Clearance Predicted | *Stable* or *Cleared*. |
+  | HLM Clearance Confidence | How strongly the model prefers that class. |
+  | HLM Clearance Possible | Every class the interval cannot rule out. Both classes at once means the model is genuinely unsure, which is more useful than a forced answer. |
+  | *Endpoint* Distance | How far the compound sits from that model's training set. |
+  | *Endpoint* In Domain | Whether that distance is within the range the training compounds themselves span. |
+
+  Each run writes new columns and never changes an earlier run's. When a name is already taken,
+  all the columns of the run get the same suffix, (2), (3)…
+
+- **How accurate they are.** Measured out of fold on scaffold splits, so every figure describes a
+  compound the model had not seen:
+
+  | Endpoint | Compounds | Accuracy |
+  |---|---|---|
+  | hERG blockade | 21,313 | 0.44 log mean absolute error, R² 0.45, Spearman 0.66 |
+  | Human microsomal clearance | 3,086 | ROC-AUC 0.81, balanced accuracy 0.71 |
+
+  For hERG that is about 0.44 of a log unit typically — against training data whose own readings
+  were merged under a full log unit of tolerance, because every public hERG compilation pools
+  assay types and cell lines under one number. The model is close to as consistent as the data it
+  learned from, and a prediction quoted to two decimals is false precision.
+
+- **hERG holds up on unfamiliar chemistry, which is unusual.** On two external sets capped by
+  Tanimoto similarity to the training set — compounds deliberately unlike anything fitted — it
+  predicts at 0.59 and 0.53 log mean absolute error, with Spearman 0.56 and 0.66. For context, a
+  2026 natural-products benchmark found three commercial ADMET predictors correlating r =
+  0.05–0.10 with measurement once off their training chemistry. Accuracy does fall away from the
+  in-fold figure, but it does not collapse.
+- **Read the interval, and the class set, not just the answer.** Both are calibrated against
+  predictions the model never fitted on, so they mean what they say. For clearance, *Possible*
+  listing both classes is the model telling you it cannot separate them for this compound.
+- **A prediction outside the domain is one the interval was never calibrated for.** Worth knowing
+  from the measurement above: on those external sets the in-domain subset scored barely better
+  than the whole set, so the applicability flag is a warning about an individual compound sitting
+  far from anything seen, not a filter that rescues an average. When In Domain says No, treat the
+  number as a guess.
+- **Limits.**
+  - These are screening aids for ranking a series, not measurements, and neither replaces an
+    assay before a decision that matters.
+  - hERG block is one cardiac liability among several; Nav1.5 and Cav1.2 are not predicted here.
+  - Microsomes see cytochrome P450 and little else. A compound cleared by aldehyde oxidase, by a
+    UGT or in the gut wall can read *Stable* and still disappear in vivo, and nothing here
+    predicts human clearance or half-life.
+  - Rat clearance is not offered, though the same public file carries it.
+  - Beyond-Rule-of-5 space — macrocycles, peptides, PROTACs — is thin in both training sets.
+- **Cancelling** keeps the rows already predicted.
+
 ### Standardize
 
 Chemistry ▸ Standardize prepares structures for docking, or for any work that needs

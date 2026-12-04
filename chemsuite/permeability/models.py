@@ -33,25 +33,18 @@ megabytes and a run over a table would otherwise read one per chunk.
 
 from __future__ import annotations
 
-import hashlib
-import threading
-from dataclasses import dataclass
 from pathlib import Path
 
-from chemsuite.qsar.model import Model, load
+from chemsuite.qsar.model import Model
+from chemsuite.qsar.shipped import Pin, digest, model_once
+from chemsuite.qsar.shipped import mismatch as pin_mismatch
 
 from . import Endpoint, by_id
 
 DATA = Path(__file__).parent / "data"
 
-
-@dataclass(frozen=True)
-class Pin:
-    """What a shipped archive must be: its size in bytes and its SHA-256."""
-
-    size: int
-    sha256: str
-
+#: The training script to rerun when a pin is missing, named in the message.
+SCRIPT = "scripts/permeability/train.py"
 
 #: endpoint id -> the pin for its archive. Filled by ``train.py --ship``, which prints these
 #: lines; a model refitted without updating them fails the test rather than shipping silently.
@@ -60,60 +53,39 @@ PINS: dict[str, Pin] = {
     "caco2": Pin(8750375, "726b733a92ec370c468958c4e70ab3f18f5380a2c9aa65049a914bc5b2091e7c"),
 }
 
-_lock = threading.Lock()
-_models: dict[Path, Model] = {}
+
+def _found(endpoint: Endpoint | str) -> Endpoint:
+    return by_id(endpoint) if isinstance(endpoint, str) else endpoint
 
 
 def path_for(endpoint: Endpoint | str) -> Path:
     """Where the archive for *endpoint* is shipped."""
-    found = by_id(endpoint) if isinstance(endpoint, str) else endpoint
-    return DATA / found.file
-
-
-def digest(path: Path) -> str:
-    """*path*'s SHA-256, read in blocks so a large file needs no more memory than a small one."""
-    sha = hashlib.sha256()
-    with path.open("rb") as handle:
-        while block := handle.read(1 << 20):
-            sha.update(block)
-    return sha.hexdigest()
+    return DATA / _found(endpoint).file
 
 
 def mismatch(endpoint: Endpoint | str) -> str:
-    """Why the shipped archive is not the pinned one, or "" when it is.
-
-    A test calls this for every endpoint. Loading does not, because the file ships inside the
-    package: a digest per prediction run would buy nothing a release check does not.
-    """
-    found = by_id(endpoint) if isinstance(endpoint, str) else endpoint
-    pin = PINS.get(found.id)
-    path = path_for(found)
-    if pin is None or not pin.sha256:
-        return f"{found.id}: no pin recorded; rerun scripts/permeability/train.py --ship"
-    if not path.is_file():
-        return f"{found.id}: {path.name} is not shipped"
-    size = path.stat().st_size
-    if size != pin.size:
-        return f"{found.id}: {path.name} is {size} bytes, pinned at {pin.size}"
-    found_digest = digest(path)
-    if found_digest != pin.sha256:
-        return f"{found.id}: {path.name} hashes to {found_digest}, pinned at {pin.sha256}"
-    return ""
+    """Why the shipped archive is not the pinned one, or "" when it is."""
+    found = _found(endpoint)
+    return pin_mismatch(found, path_for(found), PINS.get(found.id), SCRIPT)
 
 
 def model(endpoint: Endpoint | str) -> Model:
     """The shipped model for *endpoint*, read once per process."""
-    path = path_for(endpoint)
-    with _lock:
-        if path not in _models:
-            if not path.is_file():
-                raise FileNotFoundError(
-                    f"the permeability model {path.name} is not installed at {path}"
-                )
-            _models[path] = load(path)
-        return _models[path]
+    return model_once(path_for(endpoint), "permeability")
 
 
 def installed(endpoint: Endpoint | str) -> bool:
     """Whether the archive for *endpoint* is there to be loaded."""
     return path_for(endpoint).is_file()
+
+
+__all__ = [
+    "DATA",
+    "PINS",
+    "Pin",
+    "digest",
+    "installed",
+    "mismatch",
+    "model",
+    "path_for",
+]

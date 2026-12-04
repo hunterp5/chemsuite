@@ -5,6 +5,31 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **ADMET done: hERG and clearance ship** (2026-12-04, Windows; [docs/ADMET_PLAN.md](docs/ADMET_PLAN.md),
+  ROADMAP tier 3). `chemsuite/admet/` with Chemistry ▸ Calculate ▸ ADMET…, both models fitted
+  and pinned, goldens written, 305 tests green. The shipped-model machinery and the dialog now
+  live once in `chemsuite/qsar/shipped.py` and `chemsuite/tools/qsar/endpoint_dialog.py`, with
+  permeability moved onto them (its goldens unchanged, which is what made that safe).
+  **What a reader should know before touching it:**
+  - **The `descriptors` pool ships for both** — the 2,048-column fingerprint block earned
+    nothing on either endpoint, as it earned nothing for permeability. On hERG the two arms tie
+    (0.438 vs 0.442 log MAE, a gap one fifteenth of the shipping margin); on clearance the
+    narrow pool wins outright and a different estimator wins with it.
+  - **hERG is fitted at `quick` on purpose**, and this is the one open follow-up: 237 fits and
+    91 min, against `standard`'s 2,489 fits and an estimated 8–15 h on this PC. A rerun needs
+    only a new pin and `golden.py` again.
+  - **`standard` bought nothing measurable on clearance** (ROC-AUC 0.812 against `quick`'s
+    0.832, same winning estimator, inside the scatter at 3,086 rows) — the opposite of what
+    permeability found at a similar size. Don't assume a budget transfers between endpoints.
+  - **The admet and golden tests are silent until a model is built** (they skip when the archive
+    is missing), so a green suite on a machine without `chemsuite/admet/data/*.csqm` says much
+    less than it looks like it does. That is how the first shipped clearance archive got as far
+    as being pinned with its classes stored as `0` and `1`: `CLASS_NAMES` in `train.py` now
+    names them **Stable** and **Cleared** and refuses an unnamed classification endpoint.
+  - `chemsuite/admet/data` is **24 MB** in the repository (hERG alone is 20.1 MB, because a
+    `.csqm` carries the keys and values of all 21,313 training compounds), on top of
+    permeability's 12 MB.
+
 - **REINVENT4 phases 5 and 6 done** (2026-12-04, Windows; `docs/generate/phase5.md`,
   `phase6.md`): REINVENT's own scoring components as a fifth objective Kind with the Must-contain
   penalty, and the rest of staged learning — Strategy, all five diversity filters, inception, and

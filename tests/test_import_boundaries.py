@@ -48,6 +48,7 @@ QT_FREE = (
     "retro",
     "macromolecule",
     "metabolism",
+    "admet",
     "simulate",
     "generate",
     "superpose",

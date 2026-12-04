@@ -1,0 +1,62 @@
+chemsuite ADMET models
+======================
+
+The model files in this folder (`*.csqm`) are part of chemsuite and are licensed
+GPL-3.0-or-later, the same as the rest of chemsuite. See the COPYING file at the root of
+the distribution for the full text.
+
+Each file is a fitted model: an uncompressed NumPy `.npz` archive holding a JSON manifest
+and plain numeric arrays, read with `allow_pickle=False`. Opening one never executes code.
+A `.csqm` also carries the identifiers (InChIKeys) and measured values of the compounds it
+was fitted on, so that the model can honestly be refined later with more data. Those
+compounds and values come from the public sources below.
+
+How they were made is recorded in docs/ADMET_PLAN.md, and the scripts that made them are
+scripts/admet/ — `fetch.py` (which pins every source file by SHA-256), `curate.py` and
+`train.py`.
+
+
+Training data
+-------------
+
+1. herg.csqm — hERG blockade (pIC50)
+
+   Arab, I.; Egghe, K.; Laukens, K.; Chen, K.; Barakat, K.; Bittremieux, W.
+   "Benchmarking of Small Molecule Feature Representations for hERG, Nav1.5, and Cav1.2
+   Cardiotoxicity Prediction." J. Chem. Inf. Model. 2023.
+   doi:10.1021/acs.jcim.3c01301
+
+   Data: https://zenodo.org/records/8359714 (version 5), doi:10.5281/zenodo.8359714
+   The hERG development set, `dataset/hERG/data_herg_dev.csv`, with the two external
+   evaluation sets used only for scoring.
+
+   That dataset is licensed CC BY 4.0 (Creative Commons Attribution 4.0 International),
+   https://creativecommons.org/licenses/by/4.0/. The citation above is the attribution the
+   license requires. The dataset was not modified in place; chemsuite's curation (salt
+   stripping, neutralization, InChIKey deduplication and a plausibility window on pIC50) is
+   recorded in scripts/admet/curate.py and docs/ADMET_PLAN.md.
+
+   The values aggregate patch clamp and radioligand binding measurements across cell lines
+   and conditions, and roughly a third of them are imputed non-detect thresholds rather than
+   measurements. docs/ADMET_PLAN.md states what that means for reading a prediction.
+
+2. hlm_clint.csqm — human liver microsomal intrinsic clearance (Stable / Cleared)
+
+   Fang, C.; Wang, Y.; Grater, R.; Kapadnis, S.; Black, C.; Trapa, P.; Sciabola, S.
+   "Prospective Validation of Machine Learning Algorithms for Absorption, Distribution,
+   Metabolism, and Excretion Prediction: An Industrial Perspective."
+   J. Chem. Inf. Model. 2023, 63 (11), 3263-3274. doi:10.1021/acs.jcim.3c00160
+
+   Data: https://github.com/molecularinformatics/Computational-ADME
+   The `LOG HLM_CLint (mL/min/kg)` column of `ADME_public_set_3521.csv`, thresholded at the
+   assay's lower limit of quantitation into two classes.
+
+   That dataset is distributed under the MIT License, a copy of which is in this folder as
+   LICENSE-biogen-adme.txt. Its copyright notice is retained there as the license requires.
+
+
+Not used
+--------
+
+No data from iBonD, DataWarrior, GOSTAR, hERGCentral or any other restricted compilation was
+used, and no proprietary or licensed dataset contributed to any model in this folder.

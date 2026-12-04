@@ -48,30 +48,9 @@ they were fitted on.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from chemsuite.qsar.shipped import LOG10, Endpoint, find
 
-#: Every regression endpoint's value is a base-10 logarithm, as the training data reports it.
-LOG10 = "log10"
-
-
-@dataclass(frozen=True)
-class Endpoint:
-    """One shipped model: what it predicts, what to call it, and which archive holds it."""
-
-    id: str
-    #: what the dialog calls it
-    title: str
-    #: the prefix of every column written for it ("Caco-2 Papp Predicted", "… Low", …)
-    column: str
-    #: "regression" or "classification"
-    task: str
-    #: the units a chemist reads the number in; "" for a classification
-    unit: str
-    #: the ``.csqm`` file in ``data/``
-    file: str
-    #: the tooltip: what the assay measures and how to read it. Dialogs show no helper text, so
-    #: this is where an explanation is allowed to live.
-    tip: str
+__all__ = ["COMMON", "ENDPOINTS", "LOG10", "Endpoint", "by_id"]
 
 
 ENDPOINTS: tuple[Endpoint, ...] = (
@@ -105,7 +84,4 @@ COMMON = ("mdck_er", "caco2")
 
 def by_id(endpoint_id: str) -> Endpoint:
     """The endpoint with this id."""
-    for endpoint in ENDPOINTS:
-        if endpoint.id == endpoint_id:
-            return endpoint
-    raise KeyError(f"unknown permeability endpoint {endpoint_id!r}")
+    return find(ENDPOINTS, endpoint_id, "permeability")

@@ -100,14 +100,15 @@ endpoints a safety or DMPK scientist asks about:
 | Endpoint | Status | Why it matters |
 |---|---|---|
 | CYP inhibition | **Next on the roadmap** (§7.0f phase C). `scripts/cyp/{fetch,curate,benchmark}.py` exist; nothing in `chemsuite/` or the app yet. The OpenADMET source's licence is unsettled and must be answered before anything fitted from it ships. | Drug-drug interactions. |
-| **hERG** | **Nothing.** Zero mentions in the tree. | The single safety endpoint chemists ask about most; cardiac liability kills programs late and expensively. |
-| **Metabolic clearance** (microsomal, hepatocyte) | **Nothing.** | Governs dose and half-life. The other half of the DMPK picture that permeability started. |
+| **hERG** | **Done 2026-12-03** ([ADMET_PLAN.md](ADMET_PLAN.md)): `chemsuite/admet/`, a pIC50 regression on 21,313 CC-BY-4.0 compounds. | The single safety endpoint chemists ask about most; cardiac liability kills programs late and expensively. |
+| **Metabolic clearance** (microsomal, hepatocyte) | **Done 2026-12-03**, human microsomal, as a *classification*: 31% of the public values sit on the assay's lower limit, so a rate could not be reported honestly. Rat clearance comes almost free from the same file. | Governs dose and half-life. The other half of the DMPK picture that permeability started. |
 | Plasma protein binding | Nothing. | Converts total to free concentration; needed to interpret everything else. |
 | Blood-brain barrier | Nothing. | Only matters for CNS programs, but matters absolutely there. |
 | Ames / mutagenicity | Alerts only, no model. | A regulatory gate. |
 
-hERG and clearance are the two worth doing first, and are being planned now — see
-[ADMET_PLAN.md](ADMET_PLAN.md).
+hERG and clearance were the two worth doing first and are **done**
+([ADMET_PLAN.md](ADMET_PLAN.md)); plasma protein binding, blood-brain barrier and Ames are what
+is left, plus CYP inhibition, which the roadmap already had next.
 
 The important structural point: **none of these need a new modelling package.** Permeability
 established the pattern — curate a licence-clean public set, fit through `chemsuite/qsar`, ship
@@ -182,8 +183,8 @@ claims that this survey does not try to override:
 
 1. **Dose-response fitting.** Nothing else in the app produces the primary data that everything
    downstream consumes, and the curve fitter is already there.
-2. **hERG, then clearance.** Riding the CYP curation pipeline while it is warm — in planning now
-   ([ADMET_PLAN.md](ADMET_PLAN.md)).
+2. ~~**hERG, then clearance.**~~ **Done 2026-12-03** ([ADMET_PLAN.md](ADMET_PLAN.md)), and the
+   pattern is now cheap to repeat: each further endpoint is curated data plus a row in a table.
 3. **Report export** (slides and PDF of compound cards). High visibility, no new science.
 4. **ChEMBL and PubChem lookup**, after the approved database import.
 5. **Pocket detection**, as the missing step before docking.
