@@ -35,6 +35,7 @@ from typing import Any
 
 from PySide6.QtCore import QObject, Signal
 
+from chemsuite.generate.constraints import Constraints
 from chemsuite.generate.learn import StepLine
 from chemsuite.generate.objective import Objective, ObjectiveError
 from chemsuite.generate.stage import CHECKPOINT, LearnOptions
@@ -65,6 +66,9 @@ class Campaign:
     options: dict[str, Any] = field(default_factory=dict)
     #: the objective as :meth:`chemsuite.generate.objective.Objective.to_json` writes it
     objective: dict[str, Any] = field(default_factory=dict)
+    #: the penalty and filter that are not endpoints
+    #: (:meth:`chemsuite.generate.constraints.Constraints.to_json`)
+    constraints: dict[str, Any] = field(default_factory=dict)
     #: the run's folder, as this machine sees it (another machine's document will not have it)
     folder: str = ""
     status: str = RUNNING
@@ -259,7 +263,12 @@ def _now() -> str:
 
 
 def new_campaign(
-    key: str, title: str, options: LearnOptions, objective: Objective, folder: Path
+    key: str,
+    title: str,
+    options: LearnOptions,
+    objective: Objective,
+    folder: Path,
+    constraints: Constraints | None = None,
 ) -> Campaign:
     """A campaign about to start, ready to be added to the document."""
     return Campaign(
@@ -267,6 +276,7 @@ def new_campaign(
         title=title,
         options=options.to_json(),
         objective=json.loads(objective.to_json()),
+        constraints=(constraints or Constraints()).to_json(),
         folder=str(folder),
         status=RUNNING,
         started=_now(),

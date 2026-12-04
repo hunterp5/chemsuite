@@ -782,30 +782,44 @@ fixed: the three dialogs' primary buttons never followed their own count or rows
 tests had checked `verb()`, not the button), and the Campaign pane called two different numbers
 "best" on one line (the summary now says "best molecule").
 
-**What of REINVENT4 is still not exposed** (audited 2026-12-02 against the 4.9.34 install, in
-rough order of what a chemist would miss). None of it is in flight; each is its own piece of work.
+**Phases 5 and 6 (2026-12-04)** closed two of the four audit items below.
 
-1. **REINVENT's own scoring components in the objective** — about thirty in its plugin registry:
-   `physchem`, `TPSA`, `similarity`, `path_similarity`, `matching_substructure`, `group_count`,
-   `mol_volume`, `PMI`, `SAScore`, `custom_alerts`, `reaction_filter`, `MMP`, and the external
-   ones (SynthSense/CAZP, DockStream, Icolos, maize, chemprop, QPTUNA, generic REST, OpenEye
-   ROCS). `stage.py` already writes chemsuite as **one ordinary `ExternalProcess` component** so
-   these can sit beside it; what is missing is a kind in the objective grid that names a REINVENT
-   component and its `params`, and a decision per component about which to offer (several need an
-   external install of their own, and OpenEye and QPTUNA are out on licence). The most wanted are
-   probably SAScore, `matching_substructure` as a hard constraint, and `reaction_filter`.
+**Phase 5 — REINVENT's own scoring components** (`docs/generate/phase5.md`). A fifth Kind in the
+objective grid names one of 45 of REINVENT's own components beside chemsuite's endpoints, and
+More Options gained the **Must contain** penalty. The finding that made it possible: chemsuite's
+desirability curves and REINVENT's transforms are the *same functions* for five of seven shapes
+(max deviation 1.5e-7, or 1e-4 for the double sigmoid), measured against the install and again
+against a rewrite of its formulas from source. The two with no counterpart — the soft linear
+ramps and `gaussian` — are refused rather than approximated. A 25-step campaign ran five
+endpoints across both sides at once, 5.02 s a step.
+
+**Phase 6 — the rest of staged learning** (`docs/generate/phase6.md`). The **Strategy** combo,
+all five diversity filters showing only the rows each reads, **inception** from the document's
+own rows, and **Continue** in the Campaign pane, which carries a campaign on from its checkpoint.
+Twelve new config shapes were validated by REINVENT's own pydantic model before any GPU time.
+Two latent crashes fixed: a one-step campaign wrote `min_steps = 1, max_steps = 1`, which
+REINVENT rejects after start-up (proved both ways against the install), and inception molecules
+carrying REINVENT's markup killed a run inside start-up with `unknown token *`, so they are
+refused in the dialog now. Measured: inception changed nothing over 24 steps (0.326 either way),
+and `PenalizeSameSmiles` roughly halves the reported Score from the first step, so scores are not
+comparable across filter choices.
+
+**What of REINVENT4 is still not exposed** (audited 2026-12-02 against the 4.9.34 install; items
+1 and 3 were done in phases 5 and 6, and what is left of them is listed here).
+
+1. **Done in phase 5**, except: the **reaction filter** has a data model and no UI, because
+   REINVENT's ReactionFilter wants *retro* reaction SMARTS (`product >> frag1.frag2`) while
+   chemsuite's named Hartenfeller templates run forwards — a question for the user, not a
+   conversion to invent. The components not offered, each with its reason, are in
+   `generate/components.py`'s `NOT_OFFERED`; SynthSense/CAZP against the AiZynthFinder
+   environment chemsuite already configures is still open.
 2. **Several stages in a campaign** (curriculum learning). `[[stage]]` is a list upstream and its
    own examples ship `stage1_scoring.toml`/`stage2_scoring.toml`: tighten the objective, or swap
    it, once the first goal is reached. chemsuite writes exactly one stage. The Campaign pane would
    have to draw a curve with the stage boundaries on it.
-3. **The rest of staged learning's own options**: **inception** (seeding the agent with known good
-   molecules, which upstream documents as the biggest early win), `use_checkpoint` to **continue a
-   campaign** from where it stopped (`Campaign.checkpoint()` already finds the file), the three
-   diversity filters that each need a parameter of their own (`ScaffoldSimilarity`,
-   `PenalizeSameSmiles`, `BitBirchDiversityFilter`), and the **learning strategy**:
-   `LearnOptions.strategy` and `stage.py` already carry all four REINVENT has (`dap`, `mauli`,
-   `mascof`, `sdap`) but the Optimize dialog has no field for it, so every campaign runs `dap`.
-   The strategy is one combo in More Options; the others are each a small piece.
+3. **Done in phase 6**, except the three `*_reinforce` learning strategies REINVENT accepts and
+   `STRATEGIES` does not carry, and BitBirch's `recluster_*` settings. Neither is exposed, so
+   neither can mislead a chemist.
 4. **The two run types chemsuite drives not at all**: `scoring` (score a file of SMILES with
    REINVENT's components — largely redundant, since chemsuite scores a table better, and worth
    building only if (1) lands) and `enumeration` (peptide variants with Pepinvent, "a nicety" when
@@ -816,9 +830,7 @@ rough order of what a chemist would miss). None of it is in flight; each is its 
    LibInvent/LinkInvent **fine-tuning**, which needs a two-column input file chemsuite does not
    build and which upstream advises against.
 
-Also still open from the plan's own questions: whether REINVENT's SynthSense/CAZP should point at
-the AiZynthFinder environment chemsuite already configures or whether route counts come through
-chemsuite's own scorer (part of item 1), and **docking and route counts as endpoint kinds**, which
+Also still open from the plan's own questions: **docking and route counts as endpoint kinds**, which
 cost seconds a molecule and so need a budget rather than a place in the objective's list. The
 **five upstream defects** phase 0 found are still worth reporting to MolecularAI.
 

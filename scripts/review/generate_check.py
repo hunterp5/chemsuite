@@ -55,14 +55,16 @@ import sys
 import tempfile
 import threading
 import time
+from dataclasses import replace
 from pathlib import Path
 
 from chemsuite.analysis.mpo import Desirability
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.generate import Interpreter, SampleOptions, missing, seed_problem
-from chemsuite.generate.config import generator_for, wsl_file
+from chemsuite.generate.config import generator_for, inception_problem, wsl_file
+from chemsuite.generate.constraints import Constraints
 from chemsuite.generate.learn import StepLine
-from chemsuite.generate.objective import ALERTS, DESCRIPTOR, Endpoint, Objective
+from chemsuite.generate.objective import ALERTS, DESCRIPTOR, REINVENT, Endpoint, Objective
 from chemsuite.generate.runner import (
     GenerateError,
     close_workers,
@@ -74,6 +76,7 @@ from chemsuite.generate.runner import (
 )
 from chemsuite.generate.score import VALUE_SUFFIX
 from chemsuite.generate.stage import (
+    CHECKPOINT,
     LearnOptions,
     learn_paths,
     spec_file,
@@ -99,6 +102,45 @@ TUNE_MOLECULES = 200
 TUNE_EPOCHS = 10
 #: molecules in the batch the scorer is timed on, on its own
 BATCH_ROWS = 128
+#: steps of a campaign that mixes chemsuite's endpoints with REINVENT's own components
+COMPONENT_STEPS = 25
+#: the curves ``--transforms`` measures, one per shape chemsuite allows on a component row and
+#: one per edge of the steepness range (``chemsuite/generate/scoring.py``'s own table)
+TRANSFORM_CURVES = (
+    Desirability("rising", "sigmoid", 2.0, 5.0),
+    Desirability("rising sharp", "sigmoid", 2.0, 5.0, steepness=3.0),
+    Desirability("rising gentle", "sigmoid", 2.0, 5.0, steepness=0.3),
+    Desirability("falling", "reversesigmoid", 0.3, 0.7),
+    Desirability("falling wide", "reversesigmoid", 100.0, 500.0, steepness=2.0),
+    Desirability("band", "doublesigmoid", 2.0, 5.0),
+    Desirability("band narrow", "doublesigmoid", 0.3, 0.5, steepness=2.0),
+    Desirability("at least", "maximize", 0.4, 0.9, hard=True),
+    Desirability("at most", "minimize", 0.0, 3.0, hard=True),
+    Desirability("between", "target", 0.3, 0.8, hard=True),
+)
+#: what counts as the same curve on each side of the boundary. The sigmoids agree to float32's
+#: own resolution; REINVENT's double sigmoid is two half-curves meeting in the middle where
+#: chemsuite's is a product of two logistics, so that one is close rather than equal.
+TRANSFORM_TOLERANCE = 1e-6
+DOUBLE_SIGMOID_TOLERANCE = 1e-3
+#: run in REINVENT's own interpreter: build its transforms from the config chemsuite wrote and
+#: apply them to the same values, so the comparison is against the install and not a rewrite
+TRANSFORM_SCRIPT = """
+import json, sys, tomllib
+import numpy as np
+from reinvent.scoring.config import get_components
+with open(sys.argv[1], "rb") as handle:
+    block = tomllib.load(handle)["scoring"]
+with open(sys.argv[2]) as handle:
+    wanted = json.load(handle)
+out = {}
+for data in get_components(block["component"]).scorers:
+    names, _component, transforms, _weights, _modulation = data.params
+    for name, transform in zip(names, transforms):
+        values = np.array(wanted[name], dtype=float)
+        out[name] = [float(number) for number in transform(values)]
+sys.stdout.write(json.dumps(out))
+"""
 #: REINVENT's own QED component, which the chemsuite-scored campaign is measured against. It is
 #: written here rather than by chemsuite, which writes its own endpoints: this is the baseline.
 BUILTIN_BLOCK = """[stage.scoring]
@@ -118,6 +160,14 @@ def say(text: str) -> None:
 
 def check(found: Interpreter, priors: Path, root: Path, args: argparse.Namespace) -> int:
     per_input = args.per_input
+    early = 0
+    if args.transforms:
+        # First, because it is the only check that needs neither the priors nor a GPU: it reads
+        # REINVENT's transforms, not its models. Asked for on its own, it is all that runs.
+        early = transform_check(found, root / "transforms")
+        if not (args.rl or args.tune or args.components):
+            return 1 if early else 0
+
     absent = [item.name for item in missing(priors)]
     say(f"priors in {priors}: {'missing ' + ', '.join(absent) if absent else 'all present'}")
     if absent:
@@ -129,7 +179,7 @@ def check(found: Interpreter, priors: Path, root: Path, args: argparse.Namespace
     if not ok:
         return 1
 
-    failed = 0
+    failed = early
     for key, seeds in SEEDS.items():
         problem = seed_problem(generator_for(key), seeds)
         if problem:  # a bug in this script's markup, not in the install
@@ -156,6 +206,11 @@ def check(found: Interpreter, priors: Path, root: Path, args: argparse.Namespace
     if args.rl:
         scorer_alone(root / "scorer")
         failed += learning_run(found, priors, root / "rl", args.steps)
+    if args.components:
+        failed += component_campaign(found, priors, root / "components", args.component_steps)
+        failed += fragment_campaign(found, priors, root / "fragment")
+    if args.staged:
+        failed += staged_campaign(found, priors, root / "staged", args.component_steps)
     close_workers()
     return 1 if failed else 0
 
@@ -339,6 +394,257 @@ def learning_run(found: Interpreter, priors: Path, folder: Path, steps: int) -> 
     return failed
 
 
+def transform_check(found: Interpreter, folder: Path) -> int:
+    """Every curve a REINVENT component may be scored on, measured against the install itself.
+
+    chemsuite draws the curve and REINVENT applies it, so the two have to be the same function.
+    The config is the one ``chemsuite/generate/scoring.py`` writes; the comparison runs inside
+    REINVENT's interpreter, where its own transform classes are, and the numbers printed here
+    are the ones that module's table records.
+    """
+    import numpy as np
+
+    from chemsuite.generate.scoring import transform_lines
+
+    folder.mkdir(parents=True, exist_ok=True)
+    lines = ["[scoring]", 'type = "geometric_mean"']
+    wanted: dict[str, list[float]] = {}
+    mine: dict[str, np.ndarray] = {}
+    for curve in TRANSFORM_CURVES:
+        low, high = sorted((curve.low, curve.high))
+        span = (high - low) or 1.0
+        x = np.linspace(low - span, high + span, 201)
+        wanted[curve.column] = [float(value) for value in x]
+        mine[curve.column] = np.asarray(curve.score(x), dtype=float)
+        # any component with no parameters of its own will do: only the transform is measured
+        lines.extend(
+            [
+                "",
+                "[[scoring.component]]",
+                "[scoring.component.QED]",
+                "[[scoring.component.QED.endpoint]]",
+                f"name = {json.dumps(curve.column)}",
+                *transform_lines(curve),
+            ]
+        )
+    config = folder / "transforms.toml"
+    config.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+    values = folder / "values.json"
+    values.write_text(json.dumps(wanted), encoding="utf-8")
+
+    argv = [found.python, "-I", "-c", TRANSFORM_SCRIPT, wsl_file(config, found.wsl)]
+    argv.append(wsl_file(values, found.wsl))
+    if found.wsl:
+        argv = [found.launcher, "-e", *argv]
+    done = subprocess.run(argv, capture_output=True, text=True, check=False)
+    if done.returncode:
+        say(f"transforms: FAILED to run in REINVENT's interpreter: {done.stderr[-800:]}")
+        return 1
+    try:
+        theirs = json.loads(done.stdout)
+    except json.JSONDecodeError as err:
+        say(f"transforms: FAILED: REINVENT's reply was not JSON ({err}): {done.stdout[:200]!r}")
+        return 1
+
+    failed = 0
+    for curve in TRANSFORM_CURVES:
+        name = curve.column
+        if name not in theirs:
+            say(f"transforms: FAILED: REINVENT never applied {name!r}")
+            failed += 1
+            continue
+        gap = float(np.max(np.abs(np.asarray(theirs[name], dtype=float) - mine[name])))
+        allowed = (
+            DOUBLE_SIGMOID_TOLERANCE if curve.shape == "doublesigmoid" else TRANSFORM_TOLERANCE
+        )
+        verdict = "ok" if gap <= allowed else f"FAILED (over {allowed:g})"
+        say(f"transforms: {name:14s} {curve.shape:14s} max deviation {gap:.2e} {verdict}")
+        failed += gap > allowed
+    return failed
+
+
+def component_campaign(found: Interpreter, priors: Path, folder: Path, steps: int) -> int:
+    """A campaign scored by chemsuite's endpoints and REINVENT's own components together.
+
+    This is what phase 5 is judged on: that the config chemsuite writes for the two side by side
+    is one REINVENT accepts, that every endpoint reaches the summary CSV as a column of its own,
+    and that the penalty, which is not an endpoint, does not disturb either.
+    """
+    objective = Objective(
+        (
+            Endpoint(DESCRIPTOR, "QED", Desirability("QED", "maximize", 0.3, 0.9)),
+            Endpoint(ALERTS, "PAINS", Desirability("PAINS", "minimize", 0, 1, hard=True)),
+            Endpoint(REINVENT, "SAScore", Desirability("SA score", "reversesigmoid", 2.0, 5.0)),
+            Endpoint(
+                REINVENT,
+                "TanimotoSimilarity",
+                # reachable from scratch: de novo molecules sit near 0.13 of this reference,
+                # and a band a campaign cannot enter would pin the geometric mean at nothing
+                Desirability("Similarity", "sigmoid", 0.05, 0.35),
+                SEEDS["analogs"][0],
+            ),
+            Endpoint(
+                REINVENT,
+                "GroupCount",
+                Desirability("Halogens", "minimize", 0.0, 2.0, hard=True),
+                "[F,Cl,Br,I]",
+            ),
+        )
+    )
+    constraints = Constraints(must_contain="c1ccccc1")
+    refused = objective.problem("denovo") or constraints.problem("denovo")
+    if refused:
+        say(f"components: the objective is refused: {refused}")
+        return 1
+
+    options = LearnOptions(steps=steps, batch_size=32)
+    seen: list[StepLine] = []
+    start = time.monotonic()
+    try:
+        made = learn(
+            found,
+            folder,
+            options,
+            objective,
+            [],
+            priors,
+            constraints=constraints,
+            steps=seen.append,
+        )
+    except (GenerateError, OSError) as err:
+        say(f"components: FAILED: {err}")
+        return 1
+    taken = time.monotonic() - start
+    say(
+        f"components: {steps} steps in {taken:.1f} s, {taken / steps:.2f} s a step, "
+        f"{made.count} molecules kept of {made.sampled} sampled"
+    )
+    if seen:
+        say(f"    score {seen[0].score:.3f} -> {seen[-1].score:.3f} over {len(seen)} steps")
+    else:
+        say("    FAILED: the run reported no steps")
+        return 1
+    failed = report_csv(summary_csv(folder), objective)
+    header = next(iter(csv.reader(summary_csv(folder).open(encoding="utf-8"))), [])
+    for name in ("SA score", "Similarity", "Halogens"):
+        if name not in header:
+            say(f"    FAILED: REINVENT's own {name!r} is not a column of the summary CSV")
+            failed += 1
+    say(f"    columns: {header}")
+    return failed
+
+
+def staged_campaign(found: Interpreter, priors: Path, folder: Path, steps: int) -> int:
+    """Phase 6: a campaign with inception, a filter REINVENT alone has, and then carried on.
+
+    The point of running it rather than trusting the config is that three of these were never
+    written before — ``[inception]``, ``PenalizeSameSmiles`` and a checkpoint handed back as the
+    agent — and each is only rejected once the run has started.
+    """
+    objective = Objective(
+        (
+            Endpoint(DESCRIPTOR, "QED", Desirability("QED", "maximize", 0.3, 0.9)),
+            Endpoint(REINVENT, "SAScore", Desirability("SA score", "reversesigmoid", 2.0, 5.0)),
+        )
+    )
+    options = LearnOptions(
+        steps=steps,
+        batch_size=32,
+        strategy="mauli",
+        filter_kind="PenalizeSameSmiles",
+        penalty_multiplier=0.5,
+        inception=20,
+        inception_sample=4,
+    )
+    refused = (
+        options.problem()
+        or objective.problem("denovo")
+        or inception_problem(list(SEEDS["analogs"]))
+    )
+    if refused:
+        say(f"staged: the settings are refused: {refused}")
+        return 1
+    seen: list[StepLine] = []
+    start = time.monotonic()
+    try:
+        made = learn(
+            found,
+            folder,
+            options,
+            objective,
+            [],
+            priors,
+            # whole molecules only: the memory is read through the prior's vocabulary, which
+            # holds no attachment point, so a LinkInvent warhead kills the run inside start-up
+            inception=list(SEEDS["analogs"]),
+            steps=seen.append,
+        )
+    except (GenerateError, OSError) as err:
+        say(f"staged: FAILED: {err}")
+        return 1
+    taken = time.monotonic() - start
+    say(
+        f"staged: inception + PenalizeSameSmiles + mauli, {steps} steps in {taken:.1f} s, "
+        f"{made.count} molecules kept"
+    )
+    if seen:
+        say(f"    score {seen[0].score:.3f} -> {seen[-1].score:.3f} over {len(seen)} steps")
+    checkpoint = folder / CHECKPOINT
+    if not checkpoint.is_file():
+        say("    FAILED: the run left no checkpoint to carry on from")
+        return 1
+
+    # Carrying on: the same objective, the checkpoint as the agent, its own folder.
+    more = folder.parent / "staged-again"
+    carried = replace(options, continue_from=str(checkpoint), inception=0, steps=max(2, steps // 4))
+    again: list[StepLine] = []
+    try:
+        learn(found, more, carried, objective, [], priors, steps=again.append, reuse=False)
+    except (GenerateError, OSError) as err:
+        say(f"    FAILED: carrying the campaign on: {err}")
+        return 1
+    if not again:
+        say("    FAILED: the continued run reported no steps")
+        return 1
+    say(
+        f"    carried on for {len(again)} more steps, score {again[0].score:.3f} -> "
+        f"{again[-1].score:.3f} (it starts where the first run left off, not at the prior)"
+    )
+    return 0
+
+
+def fragment_campaign(found: Interpreter, priors: Path, folder: Path) -> int:
+    """One of the fragment components, which score only the linker LinkInvent invented.
+
+    Upstream documents them for LinkInvent alone and nothing here had run one, so this is the
+    check that the catalog's claim about them is true of the install.
+    """
+    objective = Objective(
+        (
+            Endpoint(DESCRIPTOR, "QED", Desirability("QED", "maximize", 0.3, 0.9)),
+            Endpoint(
+                REINVENT,
+                "FragmentNumHeavyAtoms",
+                Desirability("Linker size", "target", 3.0, 9.0, hard=True),
+            ),
+        )
+    )
+    refused = objective.problem("linker")
+    if refused:
+        say(f"fragment: the objective is refused: {refused}")
+        return 1
+    options = LearnOptions(generator="linker", steps=5, batch_size=16)
+    try:
+        made = learn(found, folder, options, objective, SEEDS["linker"], priors)
+    except (GenerateError, OSError) as err:
+        say(f"fragment: FAILED: {err}")
+        return 1
+    header = next(iter(csv.reader(summary_csv(folder).open(encoding="utf-8"))), [])
+    ok = "Linker size" in header
+    say(f"fragment (linker): {made.count} molecules kept, 'Linker size' in the CSV: {ok}")
+    return 0 if ok else 1
+
+
 def one_campaign(
     found: Interpreter,
     priors: Path,
@@ -413,7 +719,9 @@ def report_csv(path: Path, objective: Objective) -> int:
     # (runmodes/RL/reports/csv_summmary.py:154), so the value columns are matched by their stem.
     stems = {name.partition(" (")[0] for name in header}
     absent = [name for name in objective.names if name not in header]
-    absent += [n + VALUE_SUFFIX for n in objective.names if n + VALUE_SUFFIX not in stems]
+    # Only chemsuite's own scorer sends a raw value as metadata; REINVENT writes its own
+    # components' raw numbers as a "<name> (raw)" column instead.
+    absent += [n + VALUE_SUFFIX for n in objective.local_names if n + VALUE_SUFFIX not in stems]
     if absent:
         say(f"    FAILED: the CSV is missing {absent}")
         return 1
@@ -442,6 +750,24 @@ def main(argv: list[str]) -> int:
         "--tune", action="store_true", help="also fine-tune a prior and sample from the model"
     )
     parser.add_argument("--epochs", type=int, default=TUNE_EPOCHS, help="epochs of fine-tuning")
+    parser.add_argument(
+        "--transforms",
+        action="store_true",
+        help="check every curve a REINVENT component may use against the install's own",
+    )
+    parser.add_argument(
+        "--components",
+        action="store_true",
+        help="also run a campaign scored by chemsuite and by REINVENT's own components",
+    )
+    parser.add_argument(
+        "--component-steps", type=int, default=COMPONENT_STEPS, help="steps of that campaign"
+    )
+    parser.add_argument(
+        "--staged",
+        action="store_true",
+        help="also run a campaign with inception and a filter of REINVENT's own, then carry it on",
+    )
     args = parser.parse_args(argv)
 
     python = os.environ.get("CHEMSUITE_REINVENT_PYTHON", "")

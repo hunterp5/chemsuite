@@ -2879,6 +2879,7 @@ REINVENT's interpreter and the priors under Settings ▸ External — and nothin
   | Model | A model saved as a `.csqm` file (save one from the QSAR Models pane first). |
   | Permeability | One of the shipped permeability models. |
   | Alerts | How many alerts of one set the molecule hits. |
+  | REINVENT | One of REINVENT's own scoring components (see below). |
 
   **Shape**, **Low**, **High**, **Target**, **Width**, **Steepness**, **Weight** and **Step**
   are the MPO dialog's — the S-curves included — and **Combine with** aggregates them the same
@@ -2890,6 +2891,27 @@ REINVENT's interpreter and the priors under Settings ▸ External — and nothin
   molecule — anything needing a pKa prediction or a 3D conformer, a model fitted on a table
   column, a model with more than two classes — are not offered, and an objective loaded from a
   file that asks for one says so before the run starts.
+- **REINVENT's own components** are the fifth kind, and they are scored inside REINVENT rather
+  than by chemsuite. Most of them are offered because REINVENT's documentation names them: its
+  **QED**, **SlogP**, **Molecular weight**, **TPSA**, **Synthetic accessibility** and the various
+  atom and ring counts compute the same numbers the **Descriptor** kind does, and the tooltip on
+  each says so — prefer the Descriptor kind unless you are following a REINVENT config. Three are
+  worth the kind on their own: **Similarity to reference** (ECFP4 Tanimoto to the nearest of the
+  structures you give it, one per line or comma separated), **Substructure count** (how many times
+  a SMARTS matches), and the **Fragment** group, which scores only the linker Linker invented
+  rather than the whole molecule and so is offered for that generator alone. **Shape (NPR1)**,
+  **Shape (NPR2)** and **Molecular volume** embed a conformer for every molecule of every batch,
+  which is slow.
+
+  Two things follow from the scoring happening in REINVENT. A component row offers **five of the
+  seven shapes** — the three S-curves, and Higher/Lower is better and Within a range with **Step**
+  checked — because REINVENT's own curves have no straight ramp and no bell; each of the five is
+  the same function on both sides, measured against the install. And there is no histogram behind
+  such a row's curve, because chemsuite cannot compute the property to draw one. Everything
+  REINVENT offers that chemsuite does not is listed with its reason in
+  `chemsuite/generate/components.py`: the external engines (DockStream, Icolos, Maize, a REST
+  server, SynthSense/CAZP), the ones whose licence the project will not take (OpenEye ROCS,
+  QPTUNA), ChemProp, and the two that need a precedence database.
 - **Generator** is De novo by default, which optimizes from scratch; Analogs, R-groups and Linker
   each optimize around the input structures, marked up exactly as Generate wants them. A seeded
   generator is much slower a step than De novo — on one machine, 17 seconds a step against 2.4 —
@@ -2900,12 +2922,38 @@ REINVENT's interpreter and the priors under Settings ▸ External — and nothin
 - **Steps** is how long the campaign runs; **Batch** is how many molecules a step generates and
   scores. A hundred steps of 64 is a short campaign, several hundred a usual one. **Stop at
   score** ends it early once a batch's mean score reaches that.
-- **More Options** holds **Sigma** (how hard the score pulls the generator away from its prior,
-  REINVENT's default 128), the **Learning rate**, the **Diversity filter** with its **Scaffold
-  memory** and the score to **Remember above**, the sampling strategy for a seeded generator,
-  which device to **Run on**, and whether to randomize the input SMILES. The diversity filter is
-  what stops a run settling on one scaffold: once that many molecules of a scaffold have scored
-  above the threshold, further ones score 0.
+- **More Options** holds **Must contain**, **Sigma** (how hard the score pulls the generator away
+  from its prior, REINVENT's default 128), the **Learning rate**, the **Strategy**, the
+  **Diversity filter**, **Start from** (inception), the sampling strategy for a seeded generator,
+  which device to **Run on**, and whether to randomize the input SMILES.
+- **Strategy** is how a batch's scores become one training step: *Direct (DAP)* is REINVENT's
+  default and the right first choice; *Augmented likelihood (MAULI)*, *Scaled cost (MASCOF)* and
+  *Sampled direct (SDAP)* weight the likelihoods differently and are worth trying when a run
+  stalls.
+- **Diversity filter** is what stops a run settling on one scaffold. There are five:
+  - *Murcko scaffold* and *Topological scaffold* count molecules per scaffold — once **Scaffold
+    memory** molecules of one have scored above **Remember above**, further ones score 0.
+  - *Similar scaffold* does the same but groups scaffolds that are merely alike, at **Same
+    scaffold above**.
+  - *Repeated molecule* multiplies a molecule's score by the **Repeat penalty** when it comes
+    back, growing with the **Penalty shape**. It reads neither the memory nor the threshold, so
+    those rows are hidden when you choose it.
+  - *Clustered (BitBIRCH)* keeps the batch spread over fingerprint clusters, merging two above
+    **Merge clusters above**.
+
+  Only the rows the chosen filter reads are shown. A filter lowers the Score column as well as
+  shaping the run — *Repeated molecule* roughly halves it from the first step — so scores are not
+  comparable between runs that used different filters.
+- **Start from** gives the campaign an inception memory: that many of the best molecules are kept
+  and **Mix in** of them join every step's training, so the generator learns from something worth
+  copying before it has found anything itself. The molecules come from the rows you choose, and
+  must be whole molecules — structures carrying REINVENT's own markup (the `[*]` attachment point
+  or the `|` between two warheads, as a LibInvent or Linker run writes them) are refused, because
+  the generator's vocabulary cannot read them.
+- **Must contain** is a SMARTS every molecule should keep, and it is not an endpoint: it has no
+  curve and no weight, because REINVENT applies it to the whole score afterwards. A molecule that
+  does not match has its score **halved**, not rejected — so it is a strong preference rather than
+  a hard constraint. **Match chirality** decides whether the match respects stereochemistry.
 - **Keep best** is how many molecules reach the table when the run ends, best score first; 0
   keeps every one that was sampled. A molecule generated more than once is kept once, at its best
   score. **Molecules** opens them in a new window or adds them to the table you started from.
@@ -2930,6 +2978,14 @@ and its objective. **Stop** ends a run this window started (the Log window's Job
 run). **Open Molecules** reads every molecule the run sampled back from its folder, best first,
 ignoring the Keep best limit. **Remove** takes a finished campaign out of the document; the run's
 folder in the cache is left alone.
+
+**Continue** carries a finished or stopped campaign on from the checkpoint it left behind. It
+opens Optimize with that campaign's generator, settings, objective and constraints already
+filled in, so you can lengthen the run or tighten the objective before starting it; the
+continuation gets its own folder and its own entry in the pane. The generator picks up where it
+left off rather than at the prior, and the diversity filter remembers what the first run had
+seen. The button is off when the checkpoint is not on this machine — the other machine's copy of
+the document lists the campaign but holds none of its files.
 
 ### Fine-tune a generator
 

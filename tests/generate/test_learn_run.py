@@ -130,6 +130,36 @@ class TestACampaign:
         assert "smiles_file" in text
         assert 'sample_strategy = "multinomial"' in text
 
+    def test_inception_writes_the_molecules_the_memory_starts_with(
+        self, fake: Interpreter, priors: Path, tmp_path: Path
+    ) -> None:
+        folder = tmp_path / "rl"
+        options = LearnOptions(steps=3, batch_size=4, inception=20, inception_sample=5)
+        learn(
+            fake,
+            folder,
+            options,
+            an_objective(),
+            [],
+            priors,
+            reuse=False,
+            inception=["c1ccccc1O", "CCO"],
+        )
+        written = (folder / "inception.smi").read_text(encoding="utf-8")
+        assert written.split() == ["c1ccccc1O", "CCO"]
+        text = (folder / "learn.toml").read_text(encoding="utf-8")
+        assert "[inception]" in text
+        assert "memory_size = 20" in text
+
+    def test_no_inception_file_when_the_memory_is_off(
+        self, fake: Interpreter, priors: Path, tmp_path: Path
+    ) -> None:
+        folder = tmp_path / "rl"
+        options = LearnOptions(steps=3, batch_size=4)
+        learn(fake, folder, options, an_objective(), [], priors, reuse=False)
+        assert not (folder / "inception.smi").exists()
+        assert "[inception]" not in (folder / "learn.toml").read_text(encoding="utf-8")
+
 
 class TestWhenItGoesWrong:
     def test_a_failed_campaign_is_reported_with_the_end_of_its_log(

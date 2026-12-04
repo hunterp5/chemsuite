@@ -27,7 +27,14 @@ from collections.abc import Mapping
 
 import numpy as np
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QSpinBox, QWidget
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDoubleSpinBox,
+    QLineEdit,
+    QSpinBox,
+    QWidget,
+)
 
 from .kit import FIELD_WIDTH, Segmented
 
@@ -81,6 +88,8 @@ def value_of(widget: QWidget) -> Value:
         return data if isinstance(data, (str, int, float, bool)) else widget.currentText()
     if isinstance(widget, Segmented):
         return widget.value()
+    if isinstance(widget, QLineEdit):
+        return widget.text()
     raise TypeError(f"cannot remember a {type(widget).__name__}")
 
 
@@ -112,6 +121,11 @@ def set_value(widget: QWidget, value: Value) -> bool:
         if value not in widget.buttons or not widget.buttons[value].isEnabled():
             return False
         widget.set_value(value)
+        return True
+    if isinstance(widget, QLineEdit):
+        if not isinstance(value, str):
+            return False
+        widget.setText(value)
         return True
     return False
 

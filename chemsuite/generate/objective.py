@@ -16,8 +16,12 @@
 """What a generative run is optimizing for: chemsuite's own endpoints, scored from SMILES.
 
 An objective is an MPO profile whose properties are *computed* rather than read from a table: a
-descriptor from the catalog, a saved ``.csqm`` model, a shipped permeability model, or the count
-of a structural-alert set. Each endpoint keeps a
+descriptor from the catalog, a saved ``.csqm`` model, a shipped permeability model, the count
+of a structural-alert set — or one of **REINVENT's own scoring components**
+(:mod:`chemsuite.generate.components`), which is the one kind this module never computes: it is
+named in the run's config and answered in REINVENT's interpreter, so :attr:`Objective.local` is
+what the scorer is asked for and :attr:`Objective.external` is what the config carries. Each
+endpoint keeps a
 :class:`chemsuite.analysis.mpo.Desirability` **unchanged**, so the number this module produces is
 the number the table's MPO column produces for the same molecule, and a profile's rows convert
 one for one.
@@ -67,7 +71,12 @@ MODEL = "model"
 PERMEABILITY = "permeability"
 #: how many alerts of one :data:`chemsuite.descriptors.alerts.ALERT_SETS` set a molecule hits
 ALERTS = "alerts"
-KINDS = (DESCRIPTOR, MODEL, PERMEABILITY, ALERTS)
+#: one of REINVENT's own scoring components (:mod:`chemsuite.generate.components`), computed in
+#: REINVENT's interpreter rather than this one
+REINVENT = "reinvent"
+KINDS = (DESCRIPTOR, MODEL, PERMEABILITY, ALERTS, REINVENT)
+#: the kinds chemsuite computes itself, through its scorer
+LOCAL_KINDS = (DESCRIPTOR, MODEL, PERMEABILITY, ALERTS)
 
 #: what a title looks like for each kind, for a dialog and for error messages
 KIND_TITLES = {
@@ -75,6 +84,7 @@ KIND_TITLES = {
     MODEL: "model",
     PERMEABILITY: "permeability model",
     ALERTS: "alert set",
+    REINVENT: "REINVENT component",
 }
 
 
@@ -93,6 +103,9 @@ class Endpoint:
     kind: str
     key: str
     desirability: Desirability
+    #: what the chemist filled in for a :data:`REINVENT` component that asks for something — a
+    #: SMARTS, or reference structures. Empty for every other kind.
+    param: str = ""
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
@@ -106,8 +119,16 @@ class Endpoint:
     def name(self) -> str:
         return self.desirability.column
 
+    @property
+    def local(self) -> bool:
+        """Whether chemsuite's own scorer computes this one."""
+        return self.kind in LOCAL_KINDS
+
     def to_json(self) -> dict:
-        return {"kind": self.kind, "key": self.key, "desirability": asdict(self.desirability)}
+        out = {"kind": self.kind, "key": self.key, "desirability": asdict(self.desirability)}
+        if self.param:
+            out["param"] = self.param
+        return out
 
     @classmethod
     def from_json(cls, raw: object) -> Endpoint:
@@ -121,7 +142,12 @@ class Endpoint:
             curve = Desirability(**{k: v for k, v in said.items() if k in fields})
         except (TypeError, ValueError) as err:
             raise ObjectiveError(f"an endpoint's desirability is not valid: {err}") from err
-        return cls(str(raw.get("kind", "")), str(raw.get("key", "")), curve)
+        return cls(
+            str(raw.get("kind", "")),
+            str(raw.get("key", "")),
+            curve,
+            str(raw.get("param") or ""),
+        )
 
 
 @dataclass(frozen=True)
@@ -146,22 +172,53 @@ class Objective:
     def names(self) -> tuple[str, ...]:
         return tuple(item.name for item in self.endpoints)
 
+    @property
+    def local(self) -> tuple[Endpoint, ...]:
+        """The endpoints chemsuite's own scorer computes, which is what its payload holds."""
+        return tuple(item for item in self.endpoints if item.local)
+
+    @property
+    def local_names(self) -> tuple[str, ...]:
+        return tuple(item.name for item in self.local)
+
+    @property
+    def external(self) -> tuple[Endpoint, ...]:
+        """The endpoints REINVENT computes with its own components."""
+        return tuple(item for item in self.endpoints if not item.local)
+
+    def by_component(self) -> dict[str, list[Endpoint]]:
+        """REINVENT's endpoints grouped by the component that computes them, in order.
+
+        Two endpoints of one component share one block in the config: that is how REINVENT reads
+        a component's parameters, collecting them into a list with one entry per endpoint.
+        """
+        from .components import by_key
+
+        out: dict[str, list[Endpoint]] = {}
+        for item in self.external:
+            found = by_key(item.key)
+            out.setdefault(found.name if found else item.key, []).append(item)
+        return out
+
     def as_profile(self) -> MpoProfile:
         """The same scoring as an MPO profile, which is what the table applies.
 
         The objective and the table column are the same arithmetic on the same curves; the only
-        difference is where the values came from.
+        difference is where the values came from. REINVENT's own components are left out: the
+        table has no column for a number only REINVENT computes.
         """
-        return MpoProfile(tuple(item.desirability for item in self.endpoints), self.method)
+        return MpoProfile(tuple(item.desirability for item in self.local), self.method)
 
-    def problem(self) -> str:
+    def problem(self, generator: str = "") -> str:
         """Why this objective cannot score a generated molecule, or ``""``.
 
         Checked before a run starts, and only here: REINVENT aborts a whole campaign on a scorer
-        that fails, so an endpoint that cannot be computed must never reach one.
+        that fails, so an endpoint that cannot be computed must never reach one. *generator* is
+        the one the campaign will run, which some of REINVENT's own components need: they score
+        a fragment only Linker invents.
         """
         for item in self.endpoints:
-            found = _endpoint_problem(item)
+            found = _endpoint_problem(item, generator)
             if found:
                 return found
         return ""
@@ -217,22 +274,23 @@ def values(objective: Objective, smiles: Sequence[str]) -> dict[str, np.ndarray]
     Endpoints of a kind are computed together, so a batch's molecules are parsed once for every
     descriptor rather than once for each.
     """
+    wanted = objective.local  # REINVENT computes the rest in its own interpreter
     cells = [str(text) for text in smiles]
     if not cells:
-        return {item.name: np.zeros(0, dtype=np.float64) for item in objective.endpoints}
+        return {item.name: np.zeros(0, dtype=np.float64) for item in wanted}
     grouped: dict[str, list[Endpoint]] = {}
-    for item in objective.endpoints:
+    for item in wanted:
         grouped.setdefault(item.kind, []).append(item)
     out: dict[str, np.ndarray] = {}
     for kind, items in grouped.items():
         out.update(_BY_KIND[kind](items, cells))
-    return {item.name: out[item.name] for item in objective.endpoints}
+    return {item.name: out[item.name] for item in wanted}
 
 
 def scored(objective: Objective, smiles: Sequence[str]) -> Scored:
     """The batch's raw values and the desirability of each, the table's own curves applied."""
     raw = values(objective, smiles)
-    curves = {item.name: item.desirability.score(raw[item.name]) for item in objective.endpoints}
+    curves = {item.name: item.desirability.score(raw[item.name]) for item in objective.local}
     return Scored(raw, curves)
 
 
@@ -353,7 +411,7 @@ def permeability_choices() -> list[tuple[str, str]]:
     return [(item.id, item.title) for item in ENDPOINTS if installed(item)]
 
 
-def choices_for(kind: str) -> list[tuple[str, str]]:
+def choices_for(kind: str, generator: str = "") -> list[tuple[str, str]]:
     """What a kind of endpoint can be computed from, as (key, title); a model is a file."""
     if kind == DESCRIPTOR:
         return descriptor_choices()
@@ -361,13 +419,23 @@ def choices_for(kind: str) -> list[tuple[str, str]]:
         return alert_choices()
     if kind == PERMEABILITY:
         return permeability_choices()
+    if kind == REINVENT:
+        from .components import component_choices
+
+        return component_choices(generator)
     return []
 
 
 # -- what cannot be scored ---------------------------------------------------------------------
 
 
-def _endpoint_problem(item: Endpoint) -> str:
+def _endpoint_problem(item: Endpoint, generator: str = "") -> str:
+    if item.kind == REINVENT:
+        from .components import component_problem
+        from .scoring import transform_problem
+
+        said = component_problem(item.key, item.param, generator)
+        return said or transform_problem(item.desirability)
     if item.kind == DESCRIPTOR:
         return _descriptor_problem(item.key)
     if item.kind == ALERTS:

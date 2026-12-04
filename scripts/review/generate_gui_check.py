@@ -100,7 +100,7 @@ SEEDS: dict[str, list[str]] = {
     "linker": ["Oc1cncc(*)c1|*c1ccoc1"],
     "denovo": [],
 }
-STAGES = ("settings", "generate", "optimize", "tune")
+STAGES = ("settings", "generate", "optimize", "continue", "tune")
 
 
 def say(text: str) -> None:
@@ -375,7 +375,16 @@ def a_campaign(window, out: Path, steps: int, label: str, *, stop_after: float =
     dialog.grid.set_objective(an_objective())
     dialog.steps.setValue(steps)
     dialog.batch.setValue(32)
+    # phases 5 and 6 in the one campaign: REINVENT's own component beside chemsuite's endpoints,
+    # the Must-contain penalty, a strategy that is not the default, and an inception memory
+    dialog.contains.setText("c1ccccc1")
+    dialog.strategy.setCurrentIndex(dialog.strategy.findData("mauli"))
+    dialog.filters.kind.setCurrentIndex(dialog.filters.kind.findData("PenalizeSameSmiles"))
+    dialog.inception.memory.setValue(10)
+    dialog.inception.sample.setValue(2)
     pump()
+    hidden = not dialog.filters.section.form.isRowVisible(dialog.filters.bucket)
+    say(f"  {label}: PenalizeSameSmiles hides the bucket row: {hidden}")
     problem = dialog.problem()
     if problem:
         say(f"  {label}: the dialog refuses it: {problem!r}")
@@ -423,6 +432,63 @@ def a_campaign(window, out: Path, steps: int, label: str, *, stop_after: float =
     if pane is not None:
         shot(pane, out, f"03-optimize-{label}-pane-done")
     return key, part
+
+
+def continue_run(out: Path, steps: int) -> int:
+    """The Campaign pane's Continue: a finished campaign carried on from its checkpoint."""
+    from chemsuite.tools.generate.campaign_panel import CampaignPanel
+    from chemsuite.tools.generate.optimize_dialog import OptimizeDialog
+
+    failed = 0
+    window = new_window(SERIES[:3])
+    first, part = a_campaign(window, out, steps, "first")
+    if not first:
+        return 1
+    pane = pane_of(window, CampaignPanel)
+    pane.show_campaign(first)
+    pump()
+    campaign = part.find(first)
+    say(f"  checkpoint on this machine: {campaign.checkpoint() is not None}")
+    if not pane.continue_button.isEnabled():
+        say("  FAILED: Continue is off for a finished campaign that left a checkpoint")
+        return failed + 1
+
+    pane.continue_run()
+    pump()
+    dialog = next((w for w in windows() if isinstance(w, OptimizeDialog)), None)
+    if dialog is None:
+        say("  FAILED: Continue opened no dialog")
+        return failed + 1
+    say(f"  the dialog came back: button {dialog.verb()!r}")
+    say(f"    Must contain {dialog.contains.text()!r}")
+    say(f"    endpoints {[item.name for item in dialog.grid.objective().endpoints]}")
+    say(f"    carrying on from {Path(dialog.options().continue_from).parent.name}")
+    shot(dialog, out, "03b-continue-dialog")
+    dialog.steps.setValue(max(2, steps // 2))
+
+    before = {c.key for c in part.all()}
+    job = click(dialog)
+    pump()
+    new = [c for c in part.all() if c.key not in before]
+    if not new:
+        say("  FAILED: Continue started no campaign")
+        return failed + 1
+    state = wait_for_job(job, timeout=1800)
+    carried = part.find(new[0].key)
+    say(
+        f"  carried on: job {state}, {carried.status} at step {carried.steps} of "
+        f"{carried.wanted}, best {carried.best:.3f}"
+    )
+    if carried.status != "done":
+        say(f"  FAILED: the continued campaign is {carried.status}: {carried.message!r}")
+        failed += 1
+    if pane is not None:
+        shot(pane, out, "03b-continue-pane")
+    window.workspace.mark_saved(
+        window.workspace.table.history.checkpoint(), window.workspace.lists.revision
+    )
+    window.close()
+    return failed
 
 
 def optimize_run(out: Path, steps: int) -> int:
@@ -634,6 +700,9 @@ def main(argv: list[str]) -> int:
     if "optimize" in stages:
         say("Design ▸ Optimize…")
         failed += optimize_run(out, args.steps)
+    if "continue" in stages:
+        say("Design ▸ Campaign ▸ Continue")
+        failed += continue_run(out, args.steps)
     if "tune" in stages:
         say("Design ▸ Fine-tune…")
         failed += tune_run(out, args.epochs)

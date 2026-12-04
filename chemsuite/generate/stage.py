@@ -52,18 +52,37 @@ from .config import (
     toml_string,
     wsl_file,
 )
+from .constraints import Constraints
 from .objective import Objective
+from .scoring import render_scoring
 
-#: how :data:`chemsuite.analysis.mpo.COMBINE` is spelled in REINVENT's scoring block
-AGGREGATORS = {"geometric": "geometric_mean", "arithmetic": "arithmetic_mean"}
 #: REINVENT's learning strategies (``docs/generate/phase0.md`` §4b used ``dap``)
 STRATEGIES = ("dap", "mauli", "mascof", "sdap")
 #: how a seeded generator samples its batch each step (``runmodes/RL/validation.py``)
 SEED_STRATEGIES = ("multinomial", "beamsearch")
-#: the diversity filters offered, by the name REINVENT knows; ``""`` is no filter at all. The
-#: others in its registry each need a parameter of their own, so they are left for a chemist who
-#: asks: these two need only a bucket and a threshold.
-FILTERS = ("", "IdenticalMurckoScaffold", "IdenticalTopologicalScaffold")
+#: the diversity filters offered, by the name REINVENT knows; ``""`` is no filter at all. All
+#: five of its registry, each with the parameter of its own that it needs
+#: (``runmodes/RL/validation.py``'s ``SectionDiversityFilter``).
+FILTERS = (
+    "",
+    "IdenticalMurckoScaffold",
+    "IdenticalTopologicalScaffold",
+    "ScaffoldSimilarity",
+    "PenalizeSameSmiles",
+    "BitBirchDiversityFilter",
+)
+#: the filters that remember molecules per scaffold, so ``bucket_size`` and ``minscore`` apply.
+#: ``PenalizeSameSmiles`` penalizes a repeat outright and uses neither.
+BUCKETED = (
+    "IdenticalMurckoScaffold",
+    "IdenticalTopologicalScaffold",
+    "ScaffoldSimilarity",
+    "BitBirchDiversityFilter",
+)
+#: how ``PenalizeSameSmiles`` shapes its penalty as a molecule repeats
+PENALTY_FUNCTIONS = ("Step", "Linear", "Tanh", "Sigmoid", "Erf")
+#: what the inception memory holds and samples, as REINVENT writes it
+INCEPTION_FILE = "inception.smi"
 #: the module the scorer is run as, in chemsuite's own interpreter
 SCORER = "chemsuite.generate.score"
 #: what the objective is saved as in a run's folder
@@ -102,6 +121,21 @@ class LearnOptions:
     #: a fine-tuned model to start the agent from (phase 4), as a path on *this* machine; the
     #: prior it was fine-tuned from stays the prior, because that is what the KL term anchors to
     model: str = ""
+    #: ``ScaffoldSimilarity`` only: how alike two scaffolds count as one
+    minsimilarity: float = 0.4
+    #: ``PenalizeSameSmiles`` only: how far a repeat's score is cut, and the shape of the cut
+    penalty_multiplier: float = 0.5
+    penalty_function: str = "Step"
+    #: ``BitBirchDiversityFilter`` only: when two clusters merge, and how wide its tree is
+    merge_threshold: float = 0.65
+    branching_factor: int = 2500
+    #: how many molecules the inception memory holds and how many of them seed a step; 0 molecules
+    #: is inception off. The molecules themselves are written beside the config, not kept here.
+    inception: int = 0
+    inception_sample: int = 10
+    #: a checkpoint to carry on from, as a path on *this* machine. REINVENT takes it as the
+    #: *agent*, and ``use_checkpoint`` brings back the diversity filter's memory with it.
+    continue_from: str = ""
 
     def to_json(self) -> dict:
         return {
@@ -121,6 +155,14 @@ class LearnOptions:
             "minscore": float(self.minscore),
             "limit": int(self.limit),
             "model": self.model,
+            "minsimilarity": float(self.minsimilarity),
+            "penalty_multiplier": float(self.penalty_multiplier),
+            "penalty_function": self.penalty_function,
+            "merge_threshold": float(self.merge_threshold),
+            "branching_factor": int(self.branching_factor),
+            "inception": int(self.inception),
+            "inception_sample": int(self.inception_sample),
+            "continue_from": self.continue_from,
         }
 
     @classmethod
@@ -134,6 +176,7 @@ class LearnOptions:
         generator = raw.get("generator")
         seeding = raw.get("seed_strategy")
         kind = raw.get("filter_kind")
+        shaped = raw.get("penalty_function")
         return replace(
             blank,
             generator=generator if generator in GENERATOR_BY_KEY else blank.generator,
@@ -152,6 +195,14 @@ class LearnOptions:
             minscore=a_float(raw.get("minscore"), blank.minscore),
             limit=an_int(raw.get("limit"), blank.limit),
             model=a_str(raw.get("model"), blank.model),
+            minsimilarity=a_float(raw.get("minsimilarity"), blank.minsimilarity),
+            penalty_multiplier=a_float(raw.get("penalty_multiplier"), blank.penalty_multiplier),
+            penalty_function=shaped if shaped in PENALTY_FUNCTIONS else blank.penalty_function,
+            merge_threshold=a_float(raw.get("merge_threshold"), blank.merge_threshold),
+            branching_factor=an_int(raw.get("branching_factor"), blank.branching_factor),
+            inception=an_int(raw.get("inception"), blank.inception),
+            inception_sample=an_int(raw.get("inception_sample"), blank.inception_sample),
+            continue_from=a_str(raw.get("continue_from"), blank.continue_from),
         )
 
     def problem(self) -> str:
@@ -172,13 +223,47 @@ class LearnOptions:
             return "Sigma is above 0."
         if self.rate <= 0:
             return "The learning rate is above 0."
-        if self.filter_kind:
+        if self.limit < 0:
+            return "The number of molecules to keep is 0 (all of them) or more."
+        return self._filter_problem() or self._inception_problem()
+
+    def _filter_problem(self) -> str:
+        """Why the chosen diversity filter's own settings cannot be run, or ``""``.
+
+        Only the settings that filter actually reads are checked, because only those are
+        written (:func:`render_filter`).
+        """
+        if not self.filter_kind:
+            return ""
+        if self.filter_kind in BUCKETED:
             if self.bucket_size < 1:
                 return "The diversity filter remembers at least one molecule per scaffold."
             if not 0.0 <= self.minscore <= 1.0:
                 return "The score the diversity filter remembers from is between 0 and 1."
-        if self.limit < 0:
-            return "The number of molecules to keep is 0 (all of them) or more."
+        if self.filter_kind == "ScaffoldSimilarity" and not 0.0 <= self.minsimilarity <= 1.0:
+            return "How alike two scaffolds count as one is between 0 and 1."
+        if self.filter_kind == "PenalizeSameSmiles":
+            if not 0.0 <= self.penalty_multiplier <= 1.0:
+                return "The penalty for a repeated molecule is between 0 and 1."
+            if self.penalty_function not in PENALTY_FUNCTIONS:
+                return f"There is no penalty shape called {self.penalty_function!r}."
+        if self.filter_kind == "BitBirchDiversityFilter":
+            if not 0.0 <= self.merge_threshold <= 1.0:
+                return "The similarity two clusters merge at is between 0 and 1."
+            if self.branching_factor < 1:
+                return "The clustering's branching factor is at least 1."
+        return ""
+
+    def _inception_problem(self) -> str:
+        """Why the inception memory cannot be filled, or ``""``; 0 is inception off."""
+        if not self.inception:
+            return ""
+        if self.inception < 1:
+            return "The inception memory holds at least one molecule."
+        if self.inception_sample < 1:
+            return "At least one molecule of the inception memory seeds a step."
+        if self.inception_sample > self.inception:
+            return "The inception memory cannot sample more molecules than it holds."
         return ""
 
 
@@ -202,6 +287,8 @@ class LearnPaths:
     spec: str
     #: the seed structures, for a generator that takes them (``""`` for de novo)
     seeds: str = ""
+    #: the molecules the inception memory starts with (``""`` when inception is off)
+    inception: str = ""
 
 
 def spec_file(folder: Path) -> Path:
@@ -214,6 +301,11 @@ def seeds_file(folder: Path) -> Path:
     return folder / "seeds.smi"
 
 
+def inception_file(folder: Path) -> Path:
+    """Where the molecules the inception memory starts with are written."""
+    return folder / INCEPTION_FILE
+
+
 def summary_csv(folder: Path, stage: int = 1) -> Path:
     """The CSV REINVENT grows as the run goes: one row per molecule sampled, not only the kept
     ones (phase 0 §4b)."""
@@ -224,16 +316,19 @@ def learn_paths(options: LearnOptions, folder: Path, priors: Path, wsl: bool) ->
     """Where a learning run's files are, named for the program that opens each one."""
     generator = generator_for(options.generator)
     prior = wsl_file(priors / generator.prior, wsl)
+    # Carrying on from a campaign's checkpoint means handing REINVENT that checkpoint as the
+    # *agent*: ``use_checkpoint`` then brings the diversity filter's memory back out of it
+    # (``runmodes/RL/run_staged_learning.py``), and the prior stays the prior either way.
+    agent = options.continue_from or model_in(options.model, generator, priors)
     return LearnPaths(
         prior=prior,
-        # A fresh campaign starts the agent as a copy of the prior; a fine-tuned model takes the
-        # agent's place and leaves the prior alone, which is what the run's KL term pulls against.
-        agent=wsl_file(model_in(options.model, generator, priors), wsl),
+        agent=wsl_file(agent, wsl),
         checkpoint=wsl_file(folder / CHECKPOINT, wsl),
         prefix=wsl_file(folder / PREFIX, wsl),
         executable=wsl_file(sys.executable, wsl),
         spec=str(spec_file(folder)),
         seeds=wsl_file(seeds_file(folder), wsl) if generator.seeds else "",
+        inception=wsl_file(inception_file(folder), wsl) if options.inception > 0 else "",
     )
 
 
@@ -248,30 +343,34 @@ def scorer_args(spec: str) -> str:
     return f"-I -m {SCORER} {shlex.quote(str(spec))}"
 
 
-def render_scoring(objective: Objective, paths: LearnPaths) -> list[str]:
-    """The ``[stage.scoring]`` block: chemsuite as one component, one endpoint per property.
+def render_filter(options: LearnOptions) -> list[str]:
+    """The ``[diversity_filter]`` block: only the keys the chosen filter actually reads.
 
-    Every endpoint repeats the same executable and arguments, which the component requires — it
-    raises if two endpoints disagree on them.
+    Each of REINVENT's five wants something different, and writing a key the filter ignores is
+    how a config grows settings that look as though they did something
+    (``runmodes/RL/validation.py``'s ``SectionDiversityFilter`` says which belongs to which).
     """
-    lines = ["", "[stage.scoring]", f'type = "{AGGREGATORS[objective.method]}"']
-    lines.extend(["", "[[stage.scoring.component]]", "[stage.scoring.component.ExternalProcess]"])
-    args = scorer_args(paths.spec)
-    for item in objective.endpoints:
-        lines.extend(
-            [
-                "[[stage.scoring.component.ExternalProcess.endpoint]]",
-                f"name = {toml_string(item.name)}",
-                f"weight = {float(item.desirability.weight)}",
-                f"params.executable = {toml_string(paths.executable)}",
-                f"params.args = {toml_string(args)}",
-                f"params.property = {toml_string(item.name)}",
-            ]
-        )
+    lines = ["", "[diversity_filter]", f'type = "{options.filter_kind}"']
+    if options.filter_kind in BUCKETED:
+        lines.append(f"bucket_size = {max(1, int(options.bucket_size))}")
+        lines.append(f"minscore = {float(options.minscore)}")
+    if options.filter_kind == "ScaffoldSimilarity":
+        lines.append(f"minsimilarity = {float(options.minsimilarity)}")
+    if options.filter_kind == "PenalizeSameSmiles":
+        lines.append(f"penalty_multiplier = {float(options.penalty_multiplier)}")
+        lines.append(f'penalty_function = "{options.penalty_function}"')
+    if options.filter_kind == "BitBirchDiversityFilter":
+        lines.append(f"merge_threshold = {float(options.merge_threshold)}")
+        lines.append(f"branching_factor = {max(1, int(options.branching_factor))}")
     return lines
 
 
-def render_toml(options: LearnOptions, paths: LearnPaths, objective: Objective) -> str:
+def render_toml(
+    options: LearnOptions,
+    paths: LearnPaths,
+    objective: Objective,
+    constraints: Constraints | None = None,
+) -> str:
     """The whole staged-learning config for *options*, scored by *objective*.
 
     Only keys a run was seen to accept are written (phase 0 §3a), and the device is passed on the
@@ -284,7 +383,7 @@ def render_toml(options: LearnOptions, paths: LearnPaths, objective: Objective) 
             "",
             "[parameters]",
             f"summary_csv_prefix = {toml_string(paths.prefix)}",
-            "use_checkpoint = false",
+            f"use_checkpoint = {toml_bool(bool(options.continue_from))}",
             f"prior_file = {toml_string(paths.prior)}",
             f"agent_file = {toml_string(paths.agent)}",
             f"batch_size = {max(1, int(options.batch_size))}",
@@ -300,13 +399,19 @@ def render_toml(options: LearnOptions, paths: LearnPaths, objective: Objective) 
     if generator.randomizes:
         lines.append(f"randomize_smiles = {toml_bool(options.randomize)}")
     if options.filter_kind:
+        lines.extend(render_filter(options))
+    if options.inception > 0:
+        # Upstream's own warning is that a run without inception "may speed up convergence"
+        # without it; the molecules are written beside the config, as the seeds are.
+        memory = max(1, int(options.inception))
         lines.extend(
             [
                 "",
-                "[diversity_filter]",
-                f'type = "{options.filter_kind}"',
-                f"bucket_size = {max(1, int(options.bucket_size))}",
-                f"minscore = {float(options.minscore)}",
+                "[inception]",
+                f"smiles_file = {toml_string(paths.inception)}",
+                f"memory_size = {memory}",
+                # REINVENT validates sample_size <= memory_size, so it is held there
+                f"sample_size = {max(1, min(int(options.inception_sample), memory))}",
             ]
         )
     lines.extend(
@@ -321,9 +426,12 @@ def render_toml(options: LearnOptions, paths: LearnPaths, objective: Objective) 
             f"chkpt_file = {toml_string(paths.checkpoint)}",
             'termination = "simple"',
             f"max_score = {float(options.max_score)}",
-            f"min_steps = {max(1, int(options.min_steps))}",
+            # REINVENT requires min_steps strictly below max_steps
+            # (``SectionStage.min_steps_lt_max_steps``), so a one-step campaign gets 0 rather
+            # than a config its own validation rejects once the run has started.
+            f"min_steps = {min(max(1, int(options.min_steps)), max(1, int(options.steps)) - 1)}",
             f"max_steps = {max(1, int(options.steps))}",
         ]
     )
-    lines.extend(render_scoring(objective, paths))
+    lines.extend(render_scoring(objective, paths.executable, scorer_args(paths.spec), constraints))
     return "\n".join(lines) + "\n"

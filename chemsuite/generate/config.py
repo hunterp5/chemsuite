@@ -372,3 +372,27 @@ def toml_bool(value: bool) -> str:
 def render_seeds(seeds: list[str]) -> str:
     """The seed file: one structure per line, as REINVENT reads it."""
     return "".join(f"{text}\n" for text in seeds)
+
+
+def inception_problem(molecules: list[str]) -> str:
+    """Why *molecules* cannot fill the inception memory, or ``""``.
+
+    REINVENT reads the memory's molecules through the **prior's own vocabulary**, so a structure
+    the prior was never trained to spell kills the run — and it does so inside start-up, before
+    the first step, with ``RuntimeError: unknown token``
+    (``models/reinvent/models/vocabulary.py``). The case that actually happens is a chemist
+    pointing inception at the table a LibInvent or LinkInvent run filled: those structures carry
+    REINVENT's own markup, the attachment point and the warhead separator, which no prior's
+    vocabulary holds. Measured in ``docs/generate/phase6.md`` §3.
+    """
+    if not molecules:
+        return "There are no structures to fill the inception memory with."
+    marked = [
+        text for text in molecules if ATTACHMENT in text or WARHEAD_SEPARATOR in text or "*" in text
+    ]
+    if marked:
+        return (
+            f"{_count(len(marked), len(molecules))} REINVENT's own markup in them "
+            f"({ATTACHMENT} or {WARHEAD_SEPARATOR}). Inception takes whole molecules."
+        )
+    return ""

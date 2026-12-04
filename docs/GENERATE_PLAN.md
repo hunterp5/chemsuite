@@ -155,7 +155,7 @@ the molecules are in no table until the campaign ends; afterwards the table's ow
 
 Left for later, deliberately: **continuing a campaign from its checkpoint** (`use_checkpoint` with
 the checkpoint as `agent_file`, which `Campaign.checkpoint()` already finds), and the three
-diversity filters that need a parameter of their own.
+diversity filters that need a parameter of their own. Both landed in phase 6.
 
 The sketch this replaced:
 
@@ -186,8 +186,37 @@ lives in the cache and the document keeps the **path**: at 22 to 95 MB it cannot
 document, so a cleared cache or another machine leaves it listed and missing, which the Models
 pane says and the dialogs refuse.
 
-Left for later, deliberately: **continuing a campaign from its checkpoint**, the three diversity
-filters that need a parameter of their own, and LibInvent/LinkInvent fine-tuning.
+Left for later, deliberately: LibInvent/LinkInvent fine-tuning. The other two landed in phase 6.
+
+## 6b. Phase 5 — REINVENT's own scoring components, as built
+
+**Done 2026-12-04 ([generate/phase5.md](generate/phase5.md)).** A fifth **Kind** in the objective
+grid, **REINVENT**, names one of 45 of its own scoring components, which sit in `[stage.scoring]`
+beside the single `ExternalProcess` block that is chemsuite; More Options gained the **Must
+contain** penalty, which is not an endpoint because REINVENT applies it to the whole score.
+
+What made one grid serve both sides: chemsuite's desirability curves and REINVENT's transforms
+are the **same functions** for five of seven shapes, with
+`k = 2·ln(99)·steepness / (10·ln 10)` — measured against the install's own transform objects
+(deviation ≤1.5e-7, ≤1e-4 for the double sigmoid) and again against a rewrite of its formulas in
+`tests/generate/test_scoring.py`, which needs no REINVENT. The soft linear ramps and `gaussian`
+have no counterpart and are refused rather than approximated.
+
+Left out, and why: the **reaction filter** wants retro reaction SMARTS (`product >> a.b`) while
+chemsuite's named templates run forwards, so it has a data model and no UI — a question for the
+user. Every component not offered carries its reason in `NOT_OFFERED`.
+
+## 6c. Phase 6 — the rest of staged learning, as built
+
+**Done 2026-12-04 ([generate/phase6.md](generate/phase6.md)).** The **Strategy** combo, all five
+diversity filters with only the rows each one reads, **inception** filled from the document's own
+rows, and **Continue** in the Campaign pane, which hands REINVENT a campaign's `learning.chkpt`
+as the agent and brings its diversity-filter memory back with it. Twelve new config shapes were
+validated by REINVENT's own pydantic model before any GPU time.
+
+Two latent crashes were fixed in passing, each one REINVENT only raises after start-up: a
+one-step campaign wrote `min_steps = 1, max_steps = 1`, which it rejects, and inception molecules
+carrying REINVENT's markup raised `unknown token *` from the prior's vocabulary.
 
 ## 7. Testing
 
@@ -209,7 +238,10 @@ module and through a real pipe, since REINVENT's end of it cannot be.
 2. Native Windows or WSL (phase 0, step 1), and whether a GPU is worth requiring for phase 4.
 3. Whether a cancelled staged-learning run can keep its checkpoint on Windows.
 4. Whether REINVENT's SynthSense/CAZP component should be pointed at the AiZynthFinder env we
-   already have configured, or whether route counts come through our own scorer instead.
+   already have configured, or whether route counts come through our own scorer instead. (Still
+   open after phase 5, which offers neither.)
+4a. Whether the reaction filter gets a plain text box for retro reaction SMARTS, or a second
+   template set written for the purpose (phase 5).
 5. ~~Whether generated molecules default to a new document or to appended rows.~~ **Answered
    2026-12-02: a new window**, which is what Generate, Optimize and the panes' Open Molecules all
    do; adding to the table you started from stays as the other choice in the Output section.

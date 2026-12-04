@@ -247,3 +247,134 @@ class TestTheScoringBlock:
 
         assert config["parameters"]["prior_file"].startswith("/mnt/")
         assert config["stage"][0]["chkpt_file"].startswith("/mnt/")
+
+
+class TestTheDiversityFilters:
+    """All five of REINVENT's, each written with only the settings it reads."""
+
+    def block_of(self, **kwargs) -> dict:
+        options = LearnOptions(**kwargs)
+        paths = learn_paths(options, FOLDER, PRIORS, False)
+        return tomllib.loads(render_toml(options, paths, an_objective()))["diversity_filter"]
+
+    def test_no_filter_writes_no_block(self) -> None:
+        options = LearnOptions()
+        paths = learn_paths(options, FOLDER, PRIORS, False)
+        assert "diversity_filter" not in tomllib.loads(render_toml(options, paths, an_objective()))
+
+    def test_a_scaffold_filter_takes_a_bucket_and_a_threshold(self) -> None:
+        found = self.block_of(filter_kind="IdenticalMurckoScaffold", bucket_size=10, minscore=0.5)
+        assert found == {
+            "type": "IdenticalMurckoScaffold",
+            "bucket_size": 10,
+            "minscore": 0.5,
+        }
+
+    def test_scaffold_similarity_takes_a_similarity_too(self) -> None:
+        found = self.block_of(filter_kind="ScaffoldSimilarity", minsimilarity=0.7)
+        assert found["minsimilarity"] == 0.7
+        assert found["bucket_size"] == 25
+
+    def test_penalize_same_smiles_takes_neither_bucket_nor_threshold(self) -> None:
+        """REINVENT's own validation says it needs neither, so writing them would mislead."""
+        found = self.block_of(filter_kind="PenalizeSameSmiles", penalty_multiplier=0.25)
+        assert found == {
+            "type": "PenalizeSameSmiles",
+            "penalty_multiplier": 0.25,
+            "penalty_function": "Step",
+        }
+
+    def test_bitbirch_takes_its_clustering_settings(self) -> None:
+        found = self.block_of(
+            filter_kind="BitBirchDiversityFilter", merge_threshold=0.8, branching_factor=100
+        )
+        assert found["merge_threshold"] == 0.8
+        assert found["branching_factor"] == 100
+        assert found["bucket_size"] == 25
+
+    def test_each_filters_own_numbers_are_checked_before_the_run(self) -> None:
+        assert (
+            "between 0 and 1"
+            in LearnOptions(filter_kind="ScaffoldSimilarity", minsimilarity=2.0).problem()
+        )
+        assert (
+            "repeated molecule"
+            in LearnOptions(filter_kind="PenalizeSameSmiles", penalty_multiplier=-1.0).problem()
+        )
+        assert (
+            "branching factor"
+            in LearnOptions(filter_kind="BitBirchDiversityFilter", branching_factor=0).problem()
+        )
+
+    def test_a_setting_the_chosen_filter_ignores_is_not_checked(self) -> None:
+        """PenalizeSameSmiles reads no bucket, so a nonsense one cannot block the run."""
+        assert LearnOptions(filter_kind="PenalizeSameSmiles", bucket_size=0).problem() == ""
+
+
+class TestInception:
+    def test_it_is_off_by_default(self) -> None:
+        options = LearnOptions()
+        paths = learn_paths(options, FOLDER, PRIORS, False)
+        assert "inception" not in tomllib.loads(render_toml(options, paths, an_objective()))
+        assert paths.inception == ""
+
+    def test_a_memory_writes_the_block_and_names_the_file(self) -> None:
+        options = LearnOptions(inception=50, inception_sample=10)
+        paths = learn_paths(options, FOLDER, PRIORS, False)
+        found = tomllib.loads(render_toml(options, paths, an_objective()))["inception"]
+        assert found["memory_size"] == 50
+        assert found["sample_size"] == 10
+        assert found["smiles_file"].endswith("inception.smi")
+
+    def test_the_sample_never_exceeds_the_memory(self) -> None:
+        """REINVENT validates it, and would do so only after the run had started."""
+        options = LearnOptions(inception=5, inception_sample=50)
+        paths = learn_paths(options, FOLDER, PRIORS, False)
+        found = tomllib.loads(render_toml(options, paths, an_objective()))["inception"]
+        assert found["sample_size"] == 5
+
+    def test_sampling_more_than_the_memory_holds_is_refused(self) -> None:
+        said = LearnOptions(inception=5, inception_sample=50).problem()
+        assert "more molecules than it holds" in said
+
+
+class TestCarryingACampaignOn:
+    def test_a_fresh_campaign_does_not_use_a_checkpoint(self) -> None:
+        options = LearnOptions()
+        paths = learn_paths(options, FOLDER, PRIORS, False)
+        found = tomllib.loads(render_toml(options, paths, an_objective()))["parameters"]
+        assert found["use_checkpoint"] is False
+
+    def test_a_checkpoint_becomes_the_agent(self) -> None:
+        """REINVENT reads the agent out of the checkpoint, and ``use_checkpoint`` brings the
+        diversity filter's memory back with it."""
+        checkpoint = "/runs/before/learning.chkpt"
+        options = LearnOptions(continue_from=checkpoint)
+        paths = learn_paths(options, FOLDER, PRIORS, False)
+        found = tomllib.loads(render_toml(options, paths, an_objective()))["parameters"]
+        assert found["use_checkpoint"] is True
+        assert found["agent_file"] == checkpoint
+        # the prior is still the prior: that is what the run's KL term pulls against
+        assert found["prior_file"].endswith("reinvent_pubchem.prior")
+
+    def test_a_checkpoint_outranks_a_fine_tuned_model(self) -> None:
+        options = LearnOptions(model="/models/mine.prior", continue_from="/runs/b/learning.chkpt")
+        paths = learn_paths(options, FOLDER, PRIORS, False)
+        assert paths.agent == "/runs/b/learning.chkpt"
+
+
+class TestTheSmallestNumberOfSteps:
+    def test_a_one_step_campaign_asks_for_no_minimum(self) -> None:
+        """REINVENT needs min_steps strictly below max_steps, so 1 and 1 is a config it
+        rejects once the run has started (``SectionStage.min_steps_lt_max_steps``)."""
+        options = LearnOptions(steps=1)
+        paths = learn_paths(options, FOLDER, PRIORS, False)
+        found = tomllib.loads(render_toml(options, paths, an_objective()))["stage"][0]
+        assert found["min_steps"] == 0
+        assert found["max_steps"] == 1
+
+    def test_a_longer_campaign_keeps_its_minimum(self) -> None:
+        options = LearnOptions(steps=100, min_steps=10)
+        paths = learn_paths(options, FOLDER, PRIORS, False)
+        found = tomllib.loads(render_toml(options, paths, an_objective()))["stage"][0]
+        assert found["min_steps"] == 10

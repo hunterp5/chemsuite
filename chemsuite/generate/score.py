@@ -103,7 +103,7 @@ def payload_for(objective: Objective, smiles: Sequence[str]) -> dict[str, list]:
 
     result = scored(objective, [text.strip() for text in smiles])
     out: dict[str, list] = {}
-    for name in objective.names:
+    for name in objective.local_names:
         out[name] = _scores(result.desirability[name], len(smiles))
         out[name + VALUE_SUFFIX] = _optional(result.raw[name], len(smiles))
     return out
@@ -153,7 +153,9 @@ def main(argv: Sequence[str]) -> int:
         # The names are learned before anything is scored, so a batch that fails can still
         # answer with the keys the run's CSV header already has (rule 1).
         objective = objective_at(argv[0])
-        names = objective.names
+        # Only chemsuite's own endpoints: REINVENT computes its components' in its own
+        # interpreter, and a key it did not ask this program for would change the CSV header.
+        names = objective.local_names
         payload = payload_for(objective, smiles)
     except Exception as err:  # noqa: BLE001 - rule 1: a raise here would end the campaign
         # The run's log is the only place this can be read, and a campaign is long: say what

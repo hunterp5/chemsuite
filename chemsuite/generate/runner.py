@@ -53,12 +53,14 @@ from .config import (
     run_paths,
     wsl_file,
 )
+from .constraints import Constraints
 from .learn import LearnResult, StepLine, read_learned, step_of
 from .objective import Objective
 from .priors import prior_for
 from .result import Generated, read_csv
 from .stage import (
     LearnOptions,
+    inception_file,
     learn_paths,
     seeds_file,
     spec_file,
@@ -247,6 +249,8 @@ def learn(
     seeds: list[str],
     priors: Path,
     *,
+    constraints: Constraints | None = None,
+    inception: list[str] | None = None,
     progress: Progress | None = None,
     cancel: CancelToken | None = None,
     steps: Steps | None = None,
@@ -255,7 +259,10 @@ def learn(
 ) -> LearnResult:
     """Run one reinforcement-learning campaign in *folder*, and read its molecules back.
 
-    *steps* is called with each step REINVENT reports, which is what draws the pane's curve. A
+    *constraints* are the penalty and the filter that are not endpoints
+    (:mod:`chemsuite.generate.constraints`); *inception* is the molecules the agent is seeded
+    with, written only when ``options.inception`` asks for a memory to hold them. *steps* is
+    called with each step REINVENT reports, which is what draws the pane's curve. A
     cancel raises :class:`~chemsuite.core.jobs.Cancelled` carrying the molecules of every step
     that finished — unlike sampling, a stopped campaign keeps both those and its checkpoint
     (``docs/generate/phase0.md`` §5), so the dialog runs this with ``keep_partial=True``.
@@ -264,11 +271,21 @@ def learn(
     folder.mkdir(parents=True, exist_ok=True)
     if generator.seeds:
         seeds_file(folder).write_text(render_seeds(seeds), encoding="utf-8", newline="\n")
+    if options.inception > 0:
+        # The memory REINVENT starts the campaign with: known good molecules, written exactly as
+        # the seed file is. ``options.inception`` is how many it holds, not what they are.
+        inception_file(folder).write_text(
+            render_seeds(inception or []), encoding="utf-8", newline="\n"
+        )
     spec_file(folder).write_text(objective.to_json(), encoding="utf-8")
 
     for_worker = learn_paths(options, folder, priors, found.wsl)
     toml = folder / "learn.toml"
-    toml.write_text(render_learning(options, for_worker, objective), encoding="utf-8", newline="\n")
+    toml.write_text(
+        render_learning(options, for_worker, objective, constraints),
+        encoding="utf-8",
+        newline="\n",
+    )
     log_file = folder / "learn.log"
     output = summary_csv(folder)
     wanted = max(1, int(options.steps))

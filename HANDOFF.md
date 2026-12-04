@@ -1,9 +1,17 @@
-# Handoff: state of play (updated 2026-12-02, on Windows)
+# Handoff: state of play (updated 2026-12-04, on Windows)
 
 The rules live in `CLAUDE.md`; this file is only what is in flight, so the next session on the
 other machine can pick it up. Update it at the end of a session that leaves work open.
 
 ## In progress
+
+- **REINVENT4 phases 5 and 6 done** (2026-12-04, Windows; `docs/generate/phase5.md`,
+  `phase6.md`): REINVENT's own scoring components as a fifth objective Kind with the Must-contain
+  penalty, and the rest of staged learning — Strategy, all five diversity filters, inception, and
+  Continue in the Campaign pane. Verified against the WSL install. **Owed, the user's call:** the
+  reaction filter has a data model and no UI, because REINVENT wants retro reaction SMARTS
+  (`product >> a.b`) and chemsuite's named templates run forwards — a text box for retro SMARTS,
+  a second template set, or leave it out. Nothing else of phases 5 and 6 is open.
 
 - **MD's M5b review, rerun 2026-12-04 (Windows)** after two fixes (details under "D0 as built"
   in `docs/MD_PLAN.md`): the solvated box is kept as three vectors, since a dodecahedron rebuilt

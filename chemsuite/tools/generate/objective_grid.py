@@ -52,30 +52,20 @@ from chemsuite.analysis.mpo import SHAPES, SIGMOIDS, STEEPNESS, Desirability
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.shell.jobs import QUICK, Job
 from chemsuite.app.widgets.curve_view import CurveView
+from chemsuite.generate.components import RENDERABLE, STEP_ONLY
 from chemsuite.generate.objective import (
-    ALERTS,
-    DESCRIPTOR,
-    MODEL,
-    PERMEABILITY,
+    REINVENT,
     Endpoint,
     Objective,
     ObjectiveError,
-    choices_for,
 )
-from chemsuite.qsar.model import SUFFIX
+
+from .property_cell import PropertyCell
 
 HEADERS = ("Property", "Shape", "Low", "High", "Target", "Width", "Steepness", "Weight", "Step")
 PROPERTY, SHAPE, LOW, HIGH, TARGET, WIDTH, STEEP, WEIGHT, HARD = range(len(HEADERS))
 #: how many of the document's molecules the curve's histogram is measured on
 SAMPLE = 500
-#: the kinds offered, in the order a chemist reaches for them
-KINDS = (
-    (DESCRIPTOR, "Descriptor"),
-    (MODEL, "Model"),
-    (PERMEABILITY, "Permeability"),
-    (ALERTS, "Alerts"),
-)
-MODEL_FILTER = f"chemsuite models (*{SUFFIX})"
 TIPS = {
     LOW: "Higher is better, and the rising S-curve: 0 here. Lower is better: 1 here. "
     "Range: the lower limit.",
@@ -98,86 +88,6 @@ def _spin(value: float = 0.0, *, minimum: float = -1e9, maximum: float = 1e9) ->
     return spin
 
 
-class PropertyCell(QWidget):
-    """What one endpoint is computed from: a kind, and either a choice or a model file."""
-
-    changed = Signal()
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.kind = QComboBox()
-        for key, title in KINDS:
-            self.kind.addItem(title, key)
-        self.choice = QComboBox()
-        self.file = QPushButton("Choose…")
-        self.file.setAutoDefault(False)
-        self.file.setToolTip(f"A model saved as a {SUFFIX} file")
-        self._path = ""
-
-        box = QHBoxLayout(self)
-        box.setContentsMargins(0, 0, 0, 0)
-        box.setSpacing(4)
-        box.addWidget(self.kind, 1)
-        box.addWidget(self.choice, 2)
-        box.addWidget(self.file, 2)
-        self.kind.currentIndexChanged.connect(self._follow_kind)
-        self.choice.currentIndexChanged.connect(lambda _i: self.changed.emit())
-        self.file.clicked.connect(self._browse)
-        self._follow_kind()
-
-    # -- what it holds -----------------------------------------------------------------------
-    def kind_key(self) -> str:
-        return str(self.kind.currentData())
-
-    def key(self) -> str:
-        """What the endpoint is computed from: a catalog key, or a model's path."""
-        if self.kind_key() == MODEL:
-            return self._path
-        return str(self.choice.currentData() or "")
-
-    def title(self) -> str:
-        """What to call it in the table and in REINVENT's config."""
-        if self.kind_key() == MODEL:
-            return Path(self._path).stem if self._path else ""
-        return self.choice.currentText()
-
-    def set_endpoint(self, item: Endpoint) -> None:
-        self.kind.setCurrentIndex(max(0, self.kind.findData(item.kind)))
-        self._follow_kind()
-        if item.kind == MODEL:
-            self._set_path(item.key)
-            return
-        found = self.choice.findData(item.key)
-        if found < 0:  # an endpoint whose property this install does not have: shown, flagged
-            self.choice.addItem(item.name or item.key, item.key)
-            found = self.choice.count() - 1
-        self.choice.setCurrentIndex(found)
-
-    # -- behavior ----------------------------------------------------------------------------
-    def _follow_kind(self) -> None:
-        kind = self.kind_key()
-        is_model = kind == MODEL
-        self.choice.setVisible(not is_model)
-        self.file.setVisible(is_model)
-        if not is_model:
-            self.choice.clear()
-            for key, title in choices_for(kind):
-                self.choice.addItem(title, key)
-        self.changed.emit()
-
-    def _browse(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Choose Model", "", MODEL_FILTER)
-        if path:
-            self._set_path(path)
-
-    def _set_path(self, path: str) -> None:
-        self._path = str(path)
-        name = Path(self._path).name
-        self.file.setText(name or "Choose…")
-        self.file.setToolTip(self._path or f"A model saved as a {SUFFIX} file")
-        self.changed.emit()
-
-
 class ObjectiveGrid(QWidget):
     """One row per endpoint, and how they combine."""
 
@@ -186,6 +96,7 @@ class ObjectiveGrid(QWidget):
     def __init__(self, ctx: ToolContext | None = None) -> None:
         super().__init__()
         self.ctx = ctx
+        self._generator = ""  # which of REINVENT's components a row may name
         self._shown = -1  # the row the curve panel is editing
         self._measured: dict[tuple[str, str], np.ndarray] = {}  # an endpoint's values, once each
         self._measuring: tuple[str, str] | None = None
@@ -251,6 +162,7 @@ class ObjectiveGrid(QWidget):
         row = self.grid.rowCount()
         self.grid.insertRow(row)
         prop = PropertyCell()
+        prop.set_generator(self._generator)
         shape = QComboBox()
         for key, title in SHAPES.items():
             shape.addItem(title, key)
@@ -284,6 +196,20 @@ class ObjectiveGrid(QWidget):
             self._set_row(row, item)
         self._update()
         return row
+
+    def set_generator(self, key: str) -> None:
+        """Which generator the campaign will run: some of REINVENT's components need to know.
+
+        The fragment components score only what Linker invents, so they leave the rows' lists
+        when anything else is chosen, and :meth:`problem` says so about one already in place.
+        """
+        if key == self._generator:
+            return
+        self._generator = key
+        for row in range(self.grid.rowCount()):
+            if self._row_ready(row):
+                self._widget(row, PROPERTY).set_generator(key)
+        self._update()
 
     def remove_selected(self) -> None:
         rows = sorted({index.row() for index in self.grid.selectedIndexes()}, reverse=True)
@@ -361,7 +287,9 @@ class ObjectiveGrid(QWidget):
             prop = self._widget(row, PROPERTY)
             if not prop.key():
                 raise ValueError(f"Row {row + 1}: choose what to score.")
-            found.append(Endpoint(prop.kind_key(), prop.key(), self._row_curve(row)))
+            found.append(
+                Endpoint(prop.kind_key(), prop.key(), self._row_curve(row), prop.param_text())
+            )
         return found
 
     def objective(self, method: str = "geometric") -> Objective:
@@ -388,22 +316,57 @@ class ObjectiveGrid(QWidget):
             objective = self.objective()
         except ValueError as err:
             return str(err)
-        return objective.problem()
+        return objective.problem(self._generator)
 
     # -- behavior ----------------------------------------------------------------------------
     def _update(self) -> None:
         for row in range(self.grid.rowCount()):
+            if not self._row_ready(row):
+                continue
+            drawn_by_reinvent = self._fit_shapes(row)
             shape = self._widget(row, SHAPE).currentData()
             bell = shape == "gaussian"
             curvy = shape in SIGMOIDS
             for column in (LOW, HIGH):
                 self._widget(row, column).setEnabled(not bell)
-            self._widget(row, HARD).setEnabled(not bell and not curvy)
+            hard = self._widget(row, HARD)
+            if drawn_by_reinvent and shape in STEP_ONLY:
+                # REINVENT has no straight ramp, so these three shapes are a step there or
+                # nothing: the box is checked for the chemist rather than refused afterwards.
+                hard.blockSignals(True)
+                hard.setChecked(True)
+                hard.blockSignals(False)
+                hard.setEnabled(False)
+            else:
+                hard.setEnabled(not bell and not curvy)
             self._widget(row, TARGET).setEnabled(shape in ("target", "gaussian"))
             self._widget(row, WIDTH).setEnabled(bell)
             self._widget(row, STEEP).setEnabled(curvy)
         self._show_curve()
         self.changed.emit()
+
+    def _fit_shapes(self, row: int) -> bool:
+        """Narrow a REINVENT row's shapes to the ones it can draw; whether it is such a row.
+
+        A component's desirability is computed inside REINVENT, whose transform registry has no
+        straight ramp and no bell (:mod:`chemsuite.generate.scoring`), so those shapes are not
+        offered on the row rather than refused once the run is set up.
+        """
+        limited = self._widget(row, PROPERTY).kind_key() == REINVENT
+        wanted = [key for key in SHAPES if not limited or key in RENDERABLE]
+        shape = self._widget(row, SHAPE)
+        if [shape.itemData(index) for index in range(shape.count())] == wanted:
+            return limited
+        chosen = shape.currentData()
+        shape.blockSignals(True)
+        try:
+            shape.clear()
+            for key in wanted:
+                shape.addItem(SHAPES[key], key)
+            shape.setCurrentIndex(max(0, shape.findData(chosen)))
+        finally:
+            shape.blockSignals(False)
+        return limited
 
     # -- the curve ---------------------------------------------------------------------------
     def _show_curve(self) -> None:
@@ -432,8 +395,13 @@ class ObjectiveGrid(QWidget):
         self.curve.set_curve(curve)
 
     def _values_for(self, kind: str, key: str, name: str) -> np.ndarray | None:
-        """What this endpoint says about the document's molecules, measuring it if need be."""
-        if not key or self.ctx is None:
+        """What this endpoint says about the document's molecules, measuring it if need be.
+
+        A REINVENT component is computed in REINVENT's interpreter and nowhere else, so there is
+        no histogram to draw behind its curve — only the curve, which is the one REINVENT will
+        apply (:mod:`chemsuite.generate.scoring`).
+        """
+        if not key or kind == REINVENT or self.ctx is None:
             return None
         found = self._measured.get((kind, key))
         if found is not None or (kind, key) == self._measuring:

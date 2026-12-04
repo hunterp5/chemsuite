@@ -32,6 +32,7 @@ from chemsuite.generate.config import (
     WSL_TOOL,
     SampleOptions,
     generator_for,
+    inception_problem,
     interpreter,
     native_python,
     ready_problem,
@@ -302,3 +303,21 @@ class TestRememberingTheOptions:
 
     def test_a_whole_number_temperature_is_taken_as_one(self) -> None:
         assert SampleOptions.from_json({"temperature": 1}).temperature == pytest.approx(1.0)
+
+
+class TestInceptionsMolecules:
+    """A structure the prior cannot spell kills the run inside start-up, so it is caught here."""
+
+    def test_an_empty_memory_is_refused(self) -> None:
+        assert "no structures" in inception_problem([])
+
+    def test_whole_molecules_are_fine(self) -> None:
+        assert inception_problem(["CCO", "c1ccccc1O"]) == ""
+
+    def test_an_attachment_point_is_refused(self) -> None:
+        said = inception_problem(["c1ccccc1O", "Oc1cncc([*])c1"])
+        assert "markup" in said and "1 of 2" in said
+
+    def test_a_warhead_pair_is_refused(self) -> None:
+        """The table a Linker run fills is exactly what a chemist would point inception at."""
+        assert "markup" in inception_problem(["Oc1cncc(*)c1|*c1ccoc1"])

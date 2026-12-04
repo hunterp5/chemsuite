@@ -103,6 +103,12 @@ class CampaignPanel(ToolPanel):
         self.stop_button = QPushButton("Stop")
         self.stop_button.setToolTip("Stop the run; it keeps the molecules and the checkpoint.")
         self.stop_button.clicked.connect(self.stop_run)
+        self.continue_button = QPushButton("Continue")
+        self.continue_button.setToolTip(
+            "Open Optimize with this campaign's objective and settings, carrying on from the "
+            "checkpoint it left behind."
+        )
+        self.continue_button.clicked.connect(self.continue_run)
         self.molecules_button = QPushButton("Open Molecules")
         self.molecules_button.setToolTip(
             "Open every molecule this campaign sampled, best score first, from the run's folder."
@@ -117,6 +123,7 @@ class CampaignPanel(ToolPanel):
         actions = QHBoxLayout()
         actions.setSpacing(8)
         actions.addWidget(self.stop_button)
+        actions.addWidget(self.continue_button)
         actions.addWidget(self.molecules_button)
         actions.addStretch(1)
         box = QVBoxLayout(self)
@@ -195,7 +202,12 @@ class CampaignPanel(ToolPanel):
             self.detail.setText("")
             self.curve.set_curve([], 1)
             self.endpoints.setRowCount(0)
-            for button in (self.stop_button, self.molecules_button, self.forget_button):
+            for button in (
+                self.stop_button,
+                self.continue_button,
+                self.molecules_button,
+                self.forget_button,
+            ):
                 button.setEnabled(False)
             self.titleChanged.emit(self.title())
             return
@@ -225,6 +237,9 @@ class CampaignPanel(ToolPanel):
             self.endpoints.setItem(row, 1, cell)
 
         self.stop_button.setEnabled(running and self._job_of(campaign) is not None)
+        # A campaign can only be carried on where its checkpoint still is: the other machine's
+        # copy of the document lists the campaign but has none of its files.
+        self.continue_button.setEnabled(not running and campaign.checkpoint() is not None)
         self.molecules_button.setEnabled(summary_csv(Path(campaign.folder)).is_file())
         self.forget_button.setEnabled(not running)
         self.titleChanged.emit(f"{self.title()} · {status}")
@@ -251,6 +266,30 @@ class CampaignPanel(ToolPanel):
         job = self._job_of(campaign)
         if job is not None:
             job.cancel()
+
+    def continue_run(self) -> None:
+        """Carry this campaign on: the same objective and settings, from its own checkpoint.
+
+        REINVENT takes the checkpoint as the agent and brings the diversity filter's memory back
+        out of it (``docs/generate/phase6.md``). The dialog opens filled in rather than starting
+        a run straight away, so the chemist can lengthen it or tighten the objective first,
+        which is the usual reason to continue one.
+        """
+        campaign = self.current()
+        if campaign is None:
+            return
+        checkpoint = campaign.checkpoint()
+        if checkpoint is None:
+            self.ctx.show_message("That campaign's checkpoint is not on this machine")
+            return
+        from .optimize_dialog import OptimizeDialog
+
+        dialog = OptimizeDialog(self.ctx)
+        said = dialog.continue_from(campaign, checkpoint)
+        if said:
+            self.ctx.show_message(said)
+            return
+        self.ctx.show_dialog(dialog)
 
     def open_molecules(self) -> None:
         """Every molecule the run sampled, read back from its folder."""

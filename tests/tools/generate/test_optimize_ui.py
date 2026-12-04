@@ -21,12 +21,20 @@ from pathlib import Path
 
 import pytest
 
-from chemsuite.analysis.mpo import Desirability
+from chemsuite.analysis.mpo import SHAPES, Desirability
 from chemsuite.app.shell.settings_hub import settings_hub
+from chemsuite.generate.components import RENDERABLE
 from chemsuite.generate.learn import LearnResult
-from chemsuite.generate.objective import ALERTS, DESCRIPTOR, MODEL, Endpoint, Objective
+from chemsuite.generate.objective import (
+    ALERTS,
+    DESCRIPTOR,
+    MODEL,
+    REINVENT,
+    Endpoint,
+    Objective,
+)
 from chemsuite.generate.stage import LearnOptions
-from chemsuite.tools.generate.objective_grid import WEIGHT
+from chemsuite.tools.generate.objective_grid import HARD, PROPERTY, SHAPE, WEIGHT
 from tests.gui import gui
 
 pytestmark = gui
@@ -116,8 +124,8 @@ class TestWhatItRefuses:
         dialog.max_score.setValue(0.01)
         dialog.steps.setValue(10)
         assert dialog.problem() == ""
-        dialog.filter_kind.setCurrentIndex(dialog.filter_kind.findData("IdenticalMurckoScaffold"))
-        dialog.bucket.setValue(1)
+        dialog.filters.kind.setCurrentIndex(dialog.filters.kind.findData("IdenticalMurckoScaffold"))
+        dialog.filters.bucket.setValue(1)
         assert dialog.problem() == ""
 
     def test_a_seeded_generator_needs_marked_up_structures(self, window, ready: Path) -> None:
@@ -176,11 +184,24 @@ class TestTheDialog:
         assert dialog.verb() == "Optimize for 500 Steps"
 
     def test_the_filters_own_settings_follow_it(self, window, ready: Path) -> None:
+        """Only the rows the chosen filter reads are shown; the rest would be written and
+        ignored (``chemsuite/tools/generate/filter_row.py``)."""
         dialog = dialog_on(window)
-        assert not dialog.bucket.isEnabled()
-        dialog.filter_kind.setCurrentIndex(dialog.filter_kind.findData("IdenticalMurckoScaffold"))
-        assert dialog.bucket.isEnabled()
-        assert dialog.minscore.isEnabled()
+        rows = dialog.filters
+        assert rows.section.form.isRowVisible(rows.bucket) is False
+        rows.kind.setCurrentIndex(rows.kind.findData("IdenticalMurckoScaffold"))
+        assert rows.section.form.isRowVisible(rows.bucket)
+        assert rows.section.form.isRowVisible(rows.minscore)
+        assert rows.section.form.isRowVisible(rows.minsimilarity) is False
+        rows.kind.setCurrentIndex(rows.kind.findData("ScaffoldSimilarity"))
+        assert rows.section.form.isRowVisible(rows.minsimilarity)
+        rows.kind.setCurrentIndex(rows.kind.findData("PenalizeSameSmiles"))
+        # PenalizeSameSmiles reads neither the bucket nor the threshold
+        assert rows.section.form.isRowVisible(rows.bucket) is False
+        assert rows.section.form.isRowVisible(rows.penalty)
+        rows.kind.setCurrentIndex(rows.kind.findData("BitBirchDiversityFilter"))
+        assert rows.section.form.isRowVisible(rows.merge)
+        assert rows.section.form.isRowVisible(rows.branching)
 
     def test_the_options_are_what_the_fields_say(self, window, ready: Path) -> None:
         dialog = dialog_on(window)
@@ -325,3 +346,251 @@ class TestTheCurvePanel:
         grid.grid.setCurrentCell(0, 0)
         assert grid.curve.curve().shape == "sigmoid"
         assert grid.curve._counts is None
+
+
+class TestReinventsOwnComponents:
+    """A fifth kind of endpoint, which REINVENT scores in its own interpreter."""
+
+    def grid_on(self, window, qtbot, item: Endpoint, generator: str = "denovo"):
+        from chemsuite.tools.generate.objective_grid import ObjectiveGrid
+
+        grid = ObjectiveGrid(context(window))
+        qtbot.addWidget(grid)
+        grid.set_generator(generator)
+        grid.set_objective(Objective((item,)))
+        grid.grid.setCurrentCell(0, 0)
+        return grid
+
+    def test_a_component_row_builds_the_endpoint(self, window, qtbot) -> None:
+        item = Endpoint(REINVENT, "SAScore", Desirability("SA", "reversesigmoid", 2, 5))
+        found = self.grid_on(window, qtbot, item).endpoints()[0]
+        assert found.kind == REINVENT and found.key == "SAScore"
+
+    def test_a_components_own_parameter_is_kept(self, window, qtbot) -> None:
+        item = Endpoint(REINVENT, "GroupCount", Desirability("F", "minimize", 0, 3, hard=True), "F")
+        grid = self.grid_on(window, qtbot, item)
+        assert grid.endpoints()[0].param == "F"
+        assert not grid._widget(0, PROPERTY).param.isHidden()
+
+    def test_a_component_that_asks_for_nothing_shows_no_box(self, window, qtbot) -> None:
+        item = Endpoint(REINVENT, "QED", Desirability("QED", "maximize", 0.3, 0.9, hard=True))
+        grid = self.grid_on(window, qtbot, item)
+        assert grid._widget(0, PROPERTY).param.isHidden()
+
+    def test_only_the_shapes_reinvent_can_draw_are_offered(self, window, qtbot) -> None:
+        item = Endpoint(REINVENT, "SAScore", Desirability("SA", "reversesigmoid", 2, 5))
+        grid = self.grid_on(window, qtbot, item)
+        shape = grid._widget(0, SHAPE)
+        offered = {shape.itemData(index) for index in range(shape.count())}
+        assert offered == set(RENDERABLE)
+        assert "gaussian" not in offered
+
+    def test_chemsuites_own_kinds_keep_every_shape(self, window, qtbot) -> None:
+        grid = self.grid_on(
+            window, qtbot, Endpoint(DESCRIPTOR, "MolWt", Desirability("MW", "gaussian", target=300))
+        )
+        shape = grid._widget(0, SHAPE)
+        assert shape.count() == len(SHAPES)
+
+    def test_a_ramp_on_a_component_row_is_checked_as_a_step(self, window, qtbot) -> None:
+        """REINVENT has no straight ramp, so the box is checked rather than the run refused."""
+        item = Endpoint(REINVENT, "QED", Desirability("QED", "maximize", 0.3, 0.9, hard=True))
+        grid = self.grid_on(window, qtbot, item)
+        hard = grid._widget(0, HARD)
+        assert hard.isChecked() and not hard.isEnabled()
+        assert grid.problem() == ""
+
+    def test_there_is_no_histogram_behind_a_components_curve(self, window, qtbot) -> None:
+        """It is computed in REINVENT's interpreter, so chemsuite has nothing to measure."""
+        smiles = ["CCO", "c1ccccc1O"]
+        table = window.workspace.table
+        table.add_rows({"SMILES": smiles}, undoable=False)
+        table.convert_column("SMILES", "structure")
+        item = Endpoint(REINVENT, "SAScore", Desirability("SA", "reversesigmoid", 2, 5))
+        grid = self.grid_on(window, qtbot, item)
+        grid._show_curve()
+        assert grid.curve._counts is None
+        assert not grid._measured
+
+    def test_a_fragment_component_needs_the_linker_generator(self, window, qtbot) -> None:
+        item = Endpoint(REINVENT, "FragmentQed", Desirability("Linker QED", "sigmoid", 0.3, 0.9))
+        grid = self.grid_on(window, qtbot, item, "denovo")
+        assert "Linker" in grid.problem()
+        grid.set_generator("linker")
+        assert grid.problem() == ""
+
+    def test_changing_the_generator_narrows_the_components_offered(self, window, qtbot) -> None:
+        item = Endpoint(REINVENT, "SAScore", Desirability("SA", "reversesigmoid", 2, 5))
+        grid = self.grid_on(window, qtbot, item, "linker")
+        choice = grid._widget(0, PROPERTY).choice
+        assert choice.findData("FragmentQed") >= 0
+        grid.set_generator("denovo")
+        assert choice.findData("FragmentQed") < 0
+        assert choice.findData("SAScore") >= 0  # the chosen one is kept
+
+    def test_the_dialog_narrows_them_with_its_own_generator(self, window, ready: Path) -> None:
+        dialog = dialog_on(filled(window, SCAFFOLD))
+        dialog.generator.setCurrentIndex(dialog.generator.findData("linker"))
+        dialog.grid.add_endpoint(
+            Endpoint(REINVENT, "FragmentQed", Desirability("Linker QED", "sigmoid", 0.3, 0.9))
+        )
+        assert dialog.grid.problem() == ""
+        dialog.generator.setCurrentIndex(dialog.generator.findData("denovo"))
+        assert "Linker" in dialog.problem()
+
+
+class TestMustContain:
+    """The penalty that is not an endpoint: it halves the score, so it has no curve."""
+
+    def test_nothing_typed_asks_for_nothing(self, window, ready: Path) -> None:
+        dialog = dialog_on(window)
+        assert not dialog.constraints().any
+        assert dialog.problem() == ""
+
+    def test_a_smarts_is_carried_into_the_constraints(self, window, ready: Path) -> None:
+        dialog = dialog_on(window)
+        dialog.contains.setText("c1ccccc1")
+        dialog.chirality.setChecked(True)
+        found = dialog.constraints()
+        assert found.must_contain == "c1ccccc1" and found.use_chirality
+
+    def test_a_smarts_that_is_not_one_blocks_the_run(self, window, ready: Path) -> None:
+        dialog = dialog_on(window)
+        dialog.contains.setText("[F,Cl")
+        assert "not a SMARTS" in dialog.problem()
+
+
+class TestInceptionRow:
+    """Seeding a campaign with molecules the document already has."""
+
+    def test_it_is_off_until_a_memory_is_asked_for(self, window, ready: Path) -> None:
+        dialog = dialog_on(filled(window))
+        assert not dialog.inception.on
+        assert dialog.options().inception == 0
+        assert dialog.inception.molecules() == []
+
+    def test_its_rows_appear_with_the_memory(self, window, ready: Path) -> None:
+        dialog = dialog_on(filled(window))
+        rows = dialog.inception
+        assert rows.section.form.isRowVisible(rows.sample) is False
+        rows.memory.setValue(50)
+        assert rows.section.form.isRowVisible(rows.sample)
+        assert rows.section.form.isRowVisible(rows.rows)
+
+    def test_the_molecules_come_from_the_chosen_rows(self, window, ready: Path) -> None:
+        dialog = dialog_on(filled(window, "c1ccccc1O"))
+        dialog.inception.memory.setValue(50)
+        found = dialog.inception.molecules()
+        assert found and set(found) == {"c1ccccc1O"}
+        assert dialog.problem() == ""
+
+    def test_a_memory_with_no_structures_blocks_the_run(self, window, ready: Path) -> None:
+        dialog = dialog_on(window)  # no structure column at all
+        dialog.inception.memory.setValue(50)
+        assert "structure column" in dialog.problem()
+
+    def test_the_options_carry_the_memory(self, window, ready: Path) -> None:
+        dialog = dialog_on(filled(window))
+        dialog.inception.memory.setValue(30)
+        dialog.inception.sample.setValue(5)
+        options = dialog.options()
+        assert options.inception == 30 and options.inception_sample == 5
+
+
+class TestTheStrategy:
+    def test_every_campaign_used_to_run_dap_because_there_was_no_field(
+        self, window, ready: Path
+    ) -> None:
+        dialog = dialog_on(window)
+        assert dialog.options().strategy == "dap"
+
+    def test_the_strategy_is_what_the_combo_says(self, window, ready: Path) -> None:
+        dialog = dialog_on(window)
+        dialog.strategy.setCurrentIndex(dialog.strategy.findData("mauli"))
+        assert dialog.options().strategy == "mauli"
+
+    def test_all_four_reinvent_carries_are_offered(self, window, ready: Path) -> None:
+        from chemsuite.generate.stage import STRATEGIES
+
+        dialog = dialog_on(window)
+        offered = {dialog.strategy.itemData(i) for i in range(dialog.strategy.count())}
+        assert offered == set(STRATEGIES)
+
+
+class TestContinuingACampaign:
+    """The Campaign pane's Continue: the same campaign, carried on from its checkpoint."""
+
+    def a_campaign(self, window, tmp_path: Path, *, with_checkpoint: bool = True):
+        from chemsuite.generate.constraints import Constraints
+        from chemsuite.generate.stage import CHECKPOINT
+        from chemsuite.tools.generate.campaign import DONE, PART_KEY, Campaigns, new_campaign
+
+        folder = tmp_path / "run"
+        folder.mkdir()
+        if with_checkpoint:
+            (folder / CHECKPOINT).write_bytes(b"a checkpoint")
+        ctx = context(window)
+        part: Campaigns = ctx.document_part(PART_KEY, Campaigns)
+        options = LearnOptions(steps=40, batch_size=16, strategy="mauli", filter_kind="")
+        campaign = part.add(
+            new_campaign(
+                "a-run",
+                "De novo",
+                options,
+                an_objective(),
+                folder,
+                Constraints(must_contain="c1ccccc1", use_chirality=True),
+            )
+        )
+        part.finish(campaign.key, DONE, "done")
+        return ctx, part, part.find(campaign.key)
+
+    def test_the_dialog_comes_back_filled_in(self, window, ready: Path, tmp_path: Path) -> None:
+        from chemsuite.tools.generate.optimize_dialog import OptimizeDialog
+
+        ctx, _part, campaign = self.a_campaign(window, tmp_path)
+        dialog = OptimizeDialog(ctx)
+        assert dialog.continue_from(campaign, campaign.checkpoint()) == ""
+        assert dialog.steps.value() == 40
+        assert dialog.batch.value() == 16
+        assert dialog.strategy.currentData() == "mauli"
+        assert dialog.contains.text() == "c1ccccc1"
+        assert dialog.chirality.isChecked()
+        assert [item.name for item in dialog.grid.objective().endpoints] == ["QED", "PAINS"]
+
+    def test_the_options_name_the_checkpoint(self, window, ready: Path, tmp_path: Path) -> None:
+        from chemsuite.tools.generate.optimize_dialog import OptimizeDialog
+
+        ctx, _part, campaign = self.a_campaign(window, tmp_path)
+        dialog = OptimizeDialog(ctx)
+        dialog.continue_from(campaign, campaign.checkpoint())
+        assert dialog.options().continue_from == str(campaign.checkpoint())
+        assert "Continue" in dialog.verb()
+
+    def test_inception_is_not_repeated(self, window, ready: Path, tmp_path: Path) -> None:
+        """It seeds a campaign's first steps, so it has nothing to do in a continuation."""
+        from chemsuite.tools.generate.optimize_dialog import OptimizeDialog
+
+        ctx, _part, campaign = self.a_campaign(window, tmp_path)
+        dialog = OptimizeDialog(ctx)
+        dialog.continue_from(campaign, campaign.checkpoint())
+        assert dialog.options().inception == 0
+
+    def test_the_button_is_off_without_a_checkpoint_on_this_machine(
+        self, window, ready: Path, tmp_path: Path
+    ) -> None:
+        from chemsuite.tools.generate.campaign_panel import open_campaigns
+
+        ctx, _part, campaign = self.a_campaign(window, tmp_path, with_checkpoint=False)
+        assert campaign.checkpoint() is None
+        panel = open_campaigns(ctx)
+        panel.show_campaign(campaign.key)
+        assert not panel.continue_button.isEnabled()
+
+    def test_the_button_is_on_with_one(self, window, ready: Path, tmp_path: Path) -> None:
+        from chemsuite.tools.generate.campaign_panel import open_campaigns
+
+        ctx, _part, campaign = self.a_campaign(window, tmp_path)
+        panel = open_campaigns(ctx)
+        panel.show_campaign(campaign.key)
+        assert panel.continue_button.isEnabled()
