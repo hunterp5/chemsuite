@@ -30,9 +30,11 @@ Polymer residues are built from their templates (:mod:`.templates`):
 
 Ligands, additives and glycans get hydrogens from RDKit (``AddHs(addCoords=True)``) on the
 molecule :func:`~chemsuite.macromolecule.chem.ligands.to_mol` builds, so their state is the
-one their component defines. Waters and ions get none. A residue that already has hydrogens is
-left as it is. Flips, rotor angles and other states are chosen later (``sites``/``solve``);
-this module records the rotors they turn (:class:`Rotor`).
+one their component defines, except that one OH on each phosphorus and every sulfonyl OH lose
+their proton (:mod:`.acids`): a component draws ADP at net charge 0. Waters and ions get
+none. A residue that already has hydrogens is left as it is. Flips, rotor angles and other
+states are chosen later (``sites``/``solve``); this module records the rotors they turn
+(:class:`Rotor`).
 
 Hydrogens are placed on the atoms :meth:`~.model.Structure.active` picks (one location each).
 """
@@ -52,7 +54,7 @@ from ..chem import ligands
 from ..structure import edit
 from ..structure.components import CcdCache
 from ..structure.model import AMINO, ION, NUCLEIC, WATER, Structure
-from . import ions, templates
+from . import acids, ions, templates
 from .templates import HYDROGEN, Library, Template
 
 #: metals that take a proton's place on a coordinating N, O or S
@@ -324,10 +326,15 @@ class _Plan:
             ligands.to_mol(s, r, active=self.active, model=k, ccd=self.ccd).mol
             for k in range(1, s.n_models)
         ]
+        lookup = s.index_of_uid
+        if not first.guessed:  # phosphate and sulfate OH ionized by rule (:mod:`.acids`)
+            bonded = {a.GetIdx() for a in first.mol.GetAtoms()
+                      if self.external(lookup[a.GetIntProp("uid")])}  # fmt: skip
+            strong = acids.strong_acids(first.mol, bonded)
+            mols = [acids.ionised(m, strong) for m in mols]
         full = [Chem.AddHs(m, addCoords=True) for m in mols]
         template = self.library.get(str(s.res_name[r]), self.cancel)
         taken = {str(n) for n in s.name[s.atoms_of(r)]}
-        lookup = s.index_of_uid
         mol = full[0]
         positions = [m.GetConformer().GetPositions() for m in full]
         for atom in mol.GetAtoms():

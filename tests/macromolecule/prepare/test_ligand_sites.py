@@ -140,3 +140,28 @@ def test_a_phenol_near_its_pka_may_lose_its_proton() -> None:
     (site,) = found
     assert str(s.structure.res_name[site.residue]) == "JZ4"
     assert set(_forms(site)) == {ligand_sites.AS_DRAWN, "−H OAB"}  # OAB: its O
+
+
+def test_atp_s_phosphates_are_ionized_and_the_model_does_the_rest() -> None:
+    """PKA's ATP has more microstates than the model is given, drawn as its component draws it
+    (every phosphate OH protonated). One OH on each phosphorus goes by rule, so the model is
+    asked only about the rest, and none of its forms gives those three a proton back."""
+    p = _protonated("1atp.cif.gz")
+    s = p.structure
+    (atp,) = np.flatnonzero(s.res_name == "ATP")
+    span = s.atoms_of(int(atp))
+    ruled = [i for i in range(span.start, span.stop)
+             if s.element[i] == 8 and s.charge[i] == -1]  # fmt: skip
+    assert len(ruled) == 3
+    found, notes = ligand_sites.find(p, 7.0, pka=Stub())
+    assert not [n for n in notes if n.residue == atp]  # not kept as drawn
+    (site,) = [x for x in found if x.residue == atp]
+    names = {str(s.name[i]) for i in ruled}
+    for st in site.states:
+        formal = dict(zip(st.names, st.formal, strict=True))
+        assert all(formal.get(n, -1) == -1 for n in names)
+    # the terminal phosphate's second OH (O3G), an acid of pKa 4 to the stub, is the model's
+    # to take, and at pH 7 every form but the drawing takes it
+    others = [st for st in site.states if st.form != ligand_sites.AS_DRAWN]
+    assert others
+    assert all(dict(zip(st.names, st.formal, strict=True))["O3G"] == -1 for st in others)

@@ -51,7 +51,7 @@ from chemsuite.ionisation.unipka import ranges
 from ..chem import ligands
 from ..structure.components import CcdCache
 from ..structure.model import LIGAND, Structure
-from . import sites
+from . import acids, sites
 from .hydrogens import HYDROGEN, Note, Protonated, ligand_names
 from .ligand_pka import LigandPka
 from .sites import KT, POLAR, RT_LN10, Site, State
@@ -183,6 +183,7 @@ def _model_forms(
     drawn: Chem.Mol,
     pka: LigandPka,
     cancel: CancelToken | None = None,
+    offset: int = 0,
 ) -> list[Form]:
     """*drawn*, then the microstates of *neutral* (and the best one's tautomers) within
     :data:`WINDOW` pH units of the best at *ph*, best first, each with the model's free
@@ -209,7 +210,7 @@ def _model_forms(
     def at_ph(f: Form) -> float:
         return f.intrinsic + RT_LN10 * f.protons * ph
 
-    found = _microstates(neutral, frozen, pka, form, at_ph)
+    found = _microstates(neutral, frozen, pka, form, at_ph, offset)
     if found:
         best = min(found, key=at_ph)
         for _gap, t, h in _tautomer_mols(best.mol, frozen):
@@ -228,11 +229,20 @@ def _microstates(
     pka: LigandPka,
     form: Callable[[Chem.Mol], Form],
     at_ph: Callable[[Form], float],
+    offset: int = 0,
 ) -> list[Form]:
     """The microstates of *neutral* that leave the *frozen* atoms alone, as forms; the charge
-    range widens (:func:`chemsuite.ionisation.unipka.ranges.widen`) while the best (by
-    *at_ph*) holds the lowest or highest charge found."""
+    range widens (:func:`chemsuite.ionisation.unipka.ranges.widen`, moved by *offset*) while
+    the best (by *at_ph*) holds the lowest or highest charge found. Microstates that change a
+    frozen atom are dropped before they are counted against the model's limit."""
     h0, q0 = _counts(neutral)
+
+    def pools_of(lower: int, upper: int) -> ranges.Pools:
+        pools = pka.microstates(neutral, lower, upper)
+        kept = {q: [m for m in pool
+                    if all(m.hydrogens[k] == h0[k] and m.charges[k] == q0[k] for k in frozen)]
+                for q, pool in pools.items()}  # fmt: skip
+        return {q: pool for q, pool in kept.items() if pool}
 
     def accept(pools: ranges.Pools) -> list[Form]:
         found = []
@@ -248,7 +258,7 @@ def _microstates(
         charge = sum(min(found, key=at_ph).charges)
         return charge == low, charge == high
 
-    return ranges.widen(lambda lo, hi: pka.microstates(neutral, lo, hi), accept, ends)
+    return ranges.widen(pools_of, accept, ends, offset)
 
 
 def _shared(mol: Chem.Mol) -> list[float]:
@@ -289,7 +299,11 @@ def _site(
     if neutral.GetNumAtoms() != drawn.GetNumAtoms():
         return None
     Chem.SanitizeMol(neutral)
-    forms = _unique(_model_forms(neutral, frozen, ph, drawn, pka, cancel))
+    # the phosphate and sulfate O- that hydrogens.py made by rule stay so in every form
+    strong = [k for k in acids.held(drawn) if k not in frozen]
+    neutral = acids.ionised(neutral, strong)
+    frozen = frozen | set(strong)
+    forms = _unique(_model_forms(neutral, frozen, ph, drawn, pka, cancel, -len(strong)))
     if not forms:
         return None
     h_drawn, q_drawn = _counts(drawn)

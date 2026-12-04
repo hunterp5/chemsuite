@@ -65,7 +65,8 @@ PROTEIN_LIMIT = 3.0
 PROTEIN_WITHIN = 0.95
 #: entries that failed for a defect, rather than being refused by design. A ratchet
 DEFECTS = 0
-#: the share of the entries run that must reach a trajectory. Every refusal the review records
+#: the share of the entries with no metal site that must reach a trajectory (123 of 130 on
+#: 2026-12-04, before Prepare ionized phosphates by rule). Every refusal the review records
 #: is a refusal by design, so a systematic fault at ``solvate`` or ``md`` — a template the
 #: solvated system has no form for, say — would file the whole set as "refused by design" and
 #: every other check here would pass on an empty set. Only the metal sites should be refused
@@ -133,7 +134,12 @@ def test_the_set_ran_rather_than_being_refused_wholesale(review, rows, done) -> 
     print(f"{len(done)} of {len(rows)} reached a trajectory; {len(refused)} refused, "
           f"{len(unnamed)} of those for no reason this review knows: {unnamed[:6]}")  # fmt: skip
     assert not unnamed, unnamed
-    assert len(done) / len(rows) >= RAN_SHARE
+    # a structure refused for its metal is not counted: refusing it is decision 4 of
+    # MD_PLAN, not a fault (the user's call, 2026-12-04)
+    metal = [r for r in refused if review._why(r) == "metal site"]
+    counted = len(rows) - len(metal)
+    print(f"{len(done)} of the {counted} with no metal site reached a trajectory")
+    assert counted and len(done) / counted >= RAN_SHARE
 
 
 def test_no_run_diverged(done) -> None:

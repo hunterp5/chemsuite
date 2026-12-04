@@ -70,15 +70,19 @@ def widen(
     pools_of: Callable[[int, int], Pools],
     accept: Callable[[Pools], list[T]],
     ends: Callable[[list[T], int, int], tuple[bool, bool]],
+    offset: int = 0,
 ) -> list[T]:
     """``accept(pools)`` for the widest charge range worth taking.
 
     *pools_of* enumerates for a range (as :func:`.microstates.ensemble` takes it); *accept*
     scores the pools; *ends*, given that result and the lowest and highest charge found, says
     whether to widen below and above. Raises :class:`TooManyMicrostates` when even
-    :data:`START_RANGE` has too many.
+    :data:`START_RANGE` has too many. *offset* moves both ranges by that many charges, for a
+    molecule that starts charged (a cofactor whose phosphates are ionized by rule).
     """
-    (lower, upper), charges, found = START_RANGE, set(), []
+    lower, upper = START_RANGE[0] + offset, START_RANGE[1] + offset
+    widest = (WIDEST_RANGE[0] + offset, WIDEST_RANGE[1] + offset)
+    charges, found = set(), []
     while True:
         pools = pools_of(lower, upper)
         count = sum(len(pool) for pool in pools.values())
@@ -92,8 +96,8 @@ def widen(
         if not found:
             return found
         below, above = ends(found, min(pools), max(pools))
-        low = lower - 1 if below and lower > WIDEST_RANGE[0] else lower
-        high = upper + 1 if above and upper < WIDEST_RANGE[1] else upper
+        low = lower - 1 if below and lower > widest[0] else lower
+        high = upper + 1 if above and upper < widest[1] else upper
         if (low, high) == (lower, upper):
             return found
         lower, upper = low, high

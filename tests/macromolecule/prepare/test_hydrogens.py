@@ -138,8 +138,11 @@ def test_ligands_take_their_components_hydrogens(kinase) -> None:
     s = out.structure
     (atp,) = np.flatnonzero(s.res_name == "ATP")
     mol = ligands.to_mol(kinase, int(atp)).mol
-    expected = Chem.AddHs(mol).GetNumAtoms() - mol.GetNumAtoms()
+    # the component's, less one phosphate OH on each of the three phosphorus atoms
+    expected = Chem.AddHs(mol).GetNumAtoms() - mol.GetNumAtoms() - 3
     assert (s.element[s.atoms_of(int(atp))] == 1).sum() == expected
+    phosphate_o = (s.element[s.atoms_of(int(atp))] == 8) & (s.charge[s.atoms_of(int(atp))] == -1)
+    assert phosphate_o.sum() == 3
     names = s.name[s.atoms_of(int(atp))]
     assert len(set(names.tolist())) == len(names)
     # waters and ions get none
