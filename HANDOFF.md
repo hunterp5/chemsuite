@@ -18,6 +18,18 @@ other machine can pick it up. Update it at the end of a session that leaves work
   - **hERG is fitted at `quick` on purpose**, and this is the one open follow-up: 237 fits and
     91 min, against `standard`'s 2,489 fits and an estimated 8–15 h on this PC. A rerun needs
     only a new pin and `golden.py` again.
+  - **A `standard` trial for hERG was started detached on 2026-12-04 at 16:19** and is expected
+    to take 8–15 h, so it probably outlived the session that started it. It writes
+    `samples/admet/standard-trial/run.log`, its archive beside that log, and its record to
+    `samples/admet/herg.descriptors.standard.json` — all inside the git-ignored `samples/`, and
+    `--into` points it away from the package **on purpose**, so that an unattended run cannot
+    overwrite the archive the pin and the goldens describe. To finish it: compare its MAE with
+    the shipped 0.442, and only if it wins, move the archive into `chemsuite/admet/data/`,
+    paste the printed `Pin(...)` line into `models.PINS`, rerun `scripts/admet/golden.py` and
+    update the two tables in `docs/ADMET_PLAN.md` and the figures in the user guide. If it is
+    not a clear win, record the number beside clearance's and close the question for both.
+    If the log stops short, the PC was interrupted: nothing is corrupted, because nothing
+    outside `samples/` is touched until someone moves it.
   - **`standard` bought nothing measurable on clearance** (ROC-AUC 0.812 against `quick`'s
     0.832, same winning estimator, inside the scatter at 3,086 rows) — the opposite of what
     permeability found at a similar size. Don't assume a budget transfers between endpoints.
