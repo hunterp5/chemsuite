@@ -48,6 +48,7 @@ NAMES = {
     "water_reach": "Water Distance",
     "water_b_max": "Water B-factor Limit",
     "orient_waters": "Orient Waters",
+    "keep_additives": "Keep Additives",
     "ligand_states": "Ligand Forms",
     "his": "His",
     "flips": "Flips",
@@ -133,6 +134,12 @@ class OptionsFields:
         more.row("Water B-factor Limit", self.water_b_max,
                  help="Drop waters whose B-factor is above this: placed with little "
                  "confidence. Waters kept by hand in Inspect stay.")  # fmt: skip
+        self.keep_additives = more.row("Keep Additives", _check(d.keep_additives),
+                                       help="Keep the crystallization additives (glycerol, "
+                                       "ethylene glycol, PEG, sulfate, phosphate, buffers). Off: "
+                                       "each is removed and named in the report. Keep them when "
+                                       "one is part of the site, as a sulfate in a phosphate "
+                                       "pocket can be.")  # fmt: skip
         self.orient_waters = more.row("Orient Waters", _check(d.orient_waters),
                                       help="Turn the waters near ligands to the hydrogen bonds "
                                       "they make, with the rest of the network.")  # fmt: skip
@@ -181,6 +188,7 @@ class OptionsFields:
             altloc=self.altloc.value(),
             water_reach=float(self.water_reach.value()),
             water_b_max=None if b_max == B_OFF else b_max,
+            keep_additives=self.keep_additives.isChecked(),
             his=self.his.value(),
             flips=self.flips.isChecked(),
             ambiguous=float(self.ambiguous.value()),
@@ -201,6 +209,7 @@ class OptionsFields:
         self.altloc.set_value(options.altloc)
         self.water_reach.setValue(options.water_reach)
         self.water_b_max.setValue(B_OFF if options.water_b_max is None else options.water_b_max)
+        self.keep_additives.setChecked(options.keep_additives)
         self.his.set_value(options.his)
         self.flips.setChecked(options.flips)
         self.ambiguous.setValue(options.ambiguous)
@@ -225,6 +234,7 @@ def settings_of(options: pipeline.Options) -> dict[str, object]:
         "altloc": options.altloc,
         "water_reach": options.water_reach,
         "water_b_max": options.water_b_max,
+        "keep_additives": options.keep_additives,
         "his": options.his,
         "flips": options.flips,
         "ambiguous": options.ambiguous,
@@ -265,6 +275,7 @@ def options_from(settings: Mapping) -> pipeline.Options:
         altloc=choice("altloc", d.altloc),
         water_reach=number("water_reach", d.water_reach, 2.0, 12.0),
         water_b_max=None if b_max == B_OFF else b_max,
+        keep_additives=flag("keep_additives", d.keep_additives),
         his=choice("his", d.his),
         flips=flag("flips", d.flips),
         ambiguous=number("ambiguous", d.ambiguous, 0.0, 5.0),

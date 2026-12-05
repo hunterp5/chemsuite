@@ -98,7 +98,8 @@ def test_every_setting_goes_through_the_dialog_and_the_document(opened) -> None:
         ph=6.5, waters=pipeline.NEAR_LIGANDS, repair=False, optimise=False,
         titrate=sites.POCKET, ligand_states=False,
         orient_waters=False, side_chains=False, fill_gaps=False, loop_max=4, caps=False,
-        altloc=pipeline.FIRST, water_reach=7.5, water_b_max=40.0, his="HIE", flips=False,
+        altloc=pipeline.FIRST, water_reach=7.5, water_b_max=40.0, keep_additives=True,
+        his="HIE", flips=False,
         ambiguous=2.0,
     )  # fmt: skip
     assert set(changed.changed()) == set(prepare_options.NAMES)  # not one left out

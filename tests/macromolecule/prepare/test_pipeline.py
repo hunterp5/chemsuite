@@ -25,7 +25,7 @@ import pytest
 
 from chemsuite.macromolecule.prepare import inspect, pipeline, repair, sites, templates
 from chemsuite.macromolecule.structure import edit
-from chemsuite.macromolecule.structure.model import Structure
+from chemsuite.macromolecule.structure.model import ADDITIVE, Structure
 from tests.macromolecule.prepare.test_hydrogens import _on, _residue
 
 
@@ -166,7 +166,11 @@ def test_a_chain_end_too_incomplete_to_cap_is_removed_and_the_one_before_capped(
     done = pipeline.prepare(stub, pipeline.Options(waters=pipeline.NONE, optimise=False))
     s = done.structure
     assert label not in {s.residue_label(r) for r in range(s.n_residues)}
-    removed = [f for f in done.report if f.kind == inspect.REMOVED]
+    removed = [
+        f
+        for f in done.report
+        if f.kind == inspect.REMOVED and "crystallization additive" not in f.text
+    ]  # the nitrates and glycols too
     assert [f.label for f in removed] == [label] and removed[0].warn
     assert not any(f.kind == inspect.MISSING and f.label == label for f in done.report)
     assert any(f.kind == inspect.CAP and f.label == before for f in done.report)
@@ -291,8 +295,9 @@ def test_preparation_in_one_call(lysozyme) -> None:
     (cap,) = [f for f in done.report if f.kind == inspect.CAP]
     assert (cap.label, cap.text, cap.residue) == ("A/ASN 163", "Capped with NME", end)
     assert done.choices and all(c.gap >= 0 for c in done.choices)
-    # every heavy atom shown in the input is still there, with its uid
-    shown = lysozyme.uid[lysozyme.active() & (lysozyme.res_name[lysozyme.residue_of] != "HOH")]
+    # every heavy atom shown in the input is still there, with its uid, but the additives'
+    kept = (lysozyme.res_name[lysozyme.residue_of] != "HOH") & (lysozyme.atom_kind != ADDITIVE)
+    shown = lysozyme.uid[lysozyme.active() & kept]
     assert set(shown.tolist()) <= set(s.uid.tolist())
     # and the heavy atoms it built are named, the cap's among them, no deposited one
     new = set(s.uid[s.element != 1].tolist()) - set(lysozyme.uid.tolist())
@@ -412,3 +417,30 @@ def test_a_lone_residue_gap_is_named_by_its_neighbours_and_can_be_left_capped(eg
     assert left.gaps_built == done.gaps_built - {gap}
     t = left.structure
     assert "A/ILE 706" not in {t.residue_label(r) for r in range(t.n_residues)}
+
+
+def test_crystallization_additives_are_removed_and_named_unless_kept(lysozyme) -> None:
+    """T4 lysozyme's two phosphates and β-mercaptoethanol come from the crystal: removed by
+    default, each named in the report; kept when asked."""
+    fast = pipeline.Options(optimise=False)
+    done = pipeline.prepare(lysozyme, fast)
+    names = set(done.structure.res_name.tolist())
+    assert not {"PO4", "BME"} & names and "JZ4" in names  # the ligand stays
+    removed = {f.label for f in done.report if f.text == "Removed: a crystallization additive"}
+    assert removed == {"A/PO4 165", "A/PO4 166", "A/BME 168"}
+    kept = pipeline.prepare(lysozyme, replace(fast, keep_additives=True))
+    assert {"PO4", "BME"} <= set(kept.structure.res_name.tolist())
+    assert not [f for f in kept.report if "crystallization additive" in f.text]
+
+
+def test_a_cap_near_the_ligand_is_marked(egfr, monkeypatch) -> None:
+    """EGFR's pocket cut leaves its nearest cap 8.3 Å from the ligand: unmarked at the default
+    reach, marked, with the ligand and the distance, once the reach takes it in."""
+    s, caps = repair.cap_ends(repair.one_location(egfr))
+    where = {s.residue_label(r): r for r in range(s.n_residues)}
+    assert not any(pipeline._cap_finding(s, cap, where[cap.residue]).warn for cap in caps)
+    monkeypatch.setattr(pipeline, "GAP_REACH", 9.0)
+    near = [f for f in (pipeline._cap_finding(s, cap, where[cap.residue]) for cap in caps)
+            if f.warn]  # fmt: skip
+    assert near and all("from A/80U 1001: residues are missing at the pocket" in f.text
+                        for f in near)  # fmt: skip

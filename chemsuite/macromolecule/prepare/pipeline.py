@@ -46,7 +46,7 @@ from chemsuite.core.jobs import CancelToken, check
 
 from ..structure import parts
 from ..structure.components import CcdCache
-from ..structure.model import LIGAND, WATER, Structure
+from ..structure.model import ADDITIVE, LIGAND, WATER, Structure
 from . import energy, hydrogens, ligand_sites, loops, populations, repair, sites, solve, waters
 from .energy import Weights
 from .inspect import CAP, FILLED, MISSING, REMOVED, SPAN, Finding, inspect
@@ -61,6 +61,10 @@ AUTO = "auto"
 HIS_FORMS = ("HID", "HIE", "HIP")
 WATER_REACH = 5.0  # Å from a ligand atom, for NEAR_LIGANDS
 POCKET_REACH = 6.0  # Å from a ligand atom: the residues that titrate with titrate=POCKET
+#: Å from a ligand atom within which a capped end is marked ⚠: the residues missing there are
+#: often the loop that closes over the ligand, and a pocket open where the crystal has a loop
+#: moves in a simulation
+GAP_REACH = 8.0
 #: how sure the model must be (the other form's share at the pH) before a protein group leaves
 #: the form its model pKa gives it in water: 0.5 is a plain majority. The populations and pKa
 #: values the report shows are not changed by it. Fitting it on the neutron set
@@ -154,6 +158,9 @@ class Options:
     altloc: str = HIGHEST  # HIGHEST or FIRST
     water_reach: float = WATER_REACH  # Å from a ligand, for waters=NEAR_LIGANDS
     water_b_max: float | None = None  # waters whose mean B-factor is above this are dropped
+    #: crystallization additives (glycerol, PEG, sulfate, buffers: ``classify``) are kept;
+    #: by default they are removed, being no part of the system a simulation asks about
+    keep_additives: bool = False
     his: str = AUTO  # AUTO, or one of HIS_FORMS for every His (a metal's His keeps its own)
     flips: bool = True  # Asn, Gln and His may flip (else only their states as built)
     ambiguous: float = AMBIGUOUS  # kcal/mol: a choice whose next best is closer is marked ⚠
@@ -236,6 +243,9 @@ def prepare(
                                       repaired.closed, repaired.stubs)  # fmt: skip
     shared = repaired.shared
     check(cancel)
+    dropped: list[str] = []
+    if not options.keep_additives:
+        s, dropped = drop_additives(s)
     s = keep_waters(s, options.waters, chosen, options.water_reach, options.water_b_max)
     before = s
     s, gone = waters.crowded(before, frozenset(residues_named(before, chosen.keep_waters)))
@@ -255,6 +265,7 @@ def prepare(
                for label, kept in shared]  # fmt: skip
     report += [Finding(REMOVED, label, f"Removed: {distance:.2f} Å from {near}", warn=True)
                for label, near, distance in crowded]  # fmt: skip
+    report += [Finding(REMOVED, label, "Removed: a crystallization additive") for label in dropped]
     report += [Finding(FILLED, label, "The missing residue built", warn=True, residue=where[label])
                for label in filled]  # fmt: skip
     # a loop's line is named, and selects, as its gap's: from the residue before it
@@ -264,8 +275,7 @@ def prepare(
     for label in filled:  # a lone residue's gap is named by the two either side of it
         r = where[label]
         gaps_built.add(f"{s.residue_label(r - 1)}{SPAN}{s.residue_label(r + 1)}")
-    report += [Finding(CAP, cap.residue, f"Capped with {cap.name}", residue=where[cap.residue])
-               for cap in caps]  # fmt: skip
+    report += [_cap_finding(s, cap, where[cap.residue]) for cap in caps]
     report += [Finding(NOTE, s.residue_label(n.residue), n.text, warn=True, residue=n.residue)
                for n in protonated.notes if n.text != hydrogens.KEPT]  # fmt: skip
     choices: list[solve.Choice] = []
@@ -470,6 +480,42 @@ def _held(
             mask[state] = True
             held[i] = mask
     return held
+
+
+def _cap_finding(s: Structure, cap: repair.Cap, r: int) -> Finding:
+    """The report's line for *cap*, on residue *r* of *s*: marked ⚠, with the ligand it is
+    near, when the missing residues it stands for are within :data:`GAP_REACH` of one."""
+    ligand = np.flatnonzero(s.atom_kind == LIGAND)
+    text = f"Capped with {cap.name}"
+    if len(ligand):
+        x = s.xyz()
+        atoms = s.atoms_of(r)
+        distance, k = cKDTree(x[ligand]).query(x[atoms.start : atoms.stop])
+        best = int(np.argmin(distance))
+        if distance[best] <= GAP_REACH:
+            near = s.residue_label(int(s.residue_of[ligand[k[best]]]))
+            return Finding(CAP, cap.residue, f"{text}, {distance[best]:.1f} Å from {near}: "
+                           "residues are missing at the pocket", warn=True, residue=r)  # fmt: skip
+    return Finding(CAP, cap.residue, text, residue=r)
+
+
+def drop_additives(s: Structure) -> tuple[Structure, list[str]]:
+    """*s* without its crystallization additives (``ADDITIVE`` residues: glycerol, ethylene
+    glycol, PEG, sulfate, phosphate, buffers), and their labels. They come from the crystal,
+    not the system a simulation asks about: kept, they take parameters, crowd or block the
+    pocket, and a nitrate drifting off reads as movement. One bonded to another residue is part
+    of it and stays."""
+    additive = s.atom_kind == ADDITIVE
+    if not additive.any():
+        return s, []
+    ends = s.residue_of[s.bonds] if len(s.bonds) else np.zeros((0, 2), dtype=np.int64)
+    across = ends[ends[:, 0] != ends[:, 1]]
+    bonded = {int(r) for r in across.ravel()}
+    residues = sorted({int(r) for r in s.residue_of[additive]} - bonded)
+    if not residues:
+        return s, []
+    labels = [s.residue_label(r) for r in residues]
+    return s.subset(~np.isin(s.residue_of, residues)), labels
 
 
 def keep_waters(

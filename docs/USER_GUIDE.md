@@ -2367,7 +2367,10 @@ X-ray maps cannot tell an Asn's oxygen from its nitrogen, so these are worked ou
   sequence, the ends are capped rather than left as charged termini: an **ACE** cap before the
   residue that resumes, an **NME** cap after the one that stops, as a force field needs. This
   holds at a gap inside a chain and at a chain end the sequence goes on beyond (an OXT is built
-  only on a chain's true last residue). A residue missing on its own is **built** instead (its
+  only on a chain's true last residue). A cap within 8 Å of a ligand is marked ⚠ in the report,
+  with the ligand and the distance: the residues missing there are often the loop that closes
+  over the ligand, and a pocket left open moves in a simulation. A residue missing on its own
+  is **built** instead (its
   backbone from its neighbours, its side chain from its template), since two caps would meet
   where it is. A **missing loop** of 2 to 8 residues (More Options ▸ Longest Loop) is built
   too: its backbone is closed onto both ends with allowed angles and kept clear of the rest of
@@ -2388,6 +2391,12 @@ X-ray maps cannot tell an Asn's oxygen from its nitrogen, so these are worked ou
   distance and what it was beside): no hydrogen bond is that short, and a minimization
   diverges there. Of two such waters, the one with the higher B-factor goes. A water kept by
   hand in Inspect stays.
+- **Crystallization additives** (glycerol, ethylene glycol, PEG, sulfate, phosphate, nitrate,
+  acetate, buffers such as MES and Tris) are **removed**, each named in the report ("Removed:
+  a crystallization additive"). They come from the crystal, not the system a simulation asks
+  about, and they can crowd the pocket. An additive bonded to another residue stays. Turn
+  on **More Options ▸ Keep Additives** when one is part of the site (a sulfate in a phosphate
+  pocket, say); an additive deleted by hand in the viewer beforehand stays deleted either way.
 - Ions take their formal charge from the file, else from the component (``FE`` is Fe³⁺, ``FE2``
   Fe²⁺, ``CU1`` Cu⁺) or the element (Na⁺, Mg²⁺, Zn²⁺, Cl⁻). An ion with neither is marked ⚠:
   set its charge by hand (Edit ▸ Charge).
@@ -2427,6 +2436,7 @@ without it, and each has its explanation in its tooltip:
 | **Alternate Locations** | Most Occupied | Which location an atom modelled more than once keeps: the most occupied, or the first letter. |
 | **Water Distance** | 5 Å | How near a ligand a water must be, with Waters ▸ Near Ligands. |
 | **Water B-factor Limit** | Off | Drops waters whose B-factor is above it. A water kept by hand in Inspect stays. |
+| **Keep Additives** | off | Keeps the crystallization additives. Off: each is removed and named in the report. |
 | **Orient Waters** | on | Turns the waters near ligands with the rest of the hydrogen-bond network. |
 | **Ligand Forms** | on | Lets a ligand take another protomer or tautomer when its pocket favours it. Off: as drawn. |
 | **His** | Auto | Gives every His one tautomer (HID, HIE or HIP) instead of choosing each. A His bound to a metal keeps its own. |
