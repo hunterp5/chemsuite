@@ -15,7 +15,7 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""The phosphate and sulfate OH groups that lose their proton by rule."""
+"""The phosphorus and sulfonyl OH groups that lose their proton by rule."""
 
 from __future__ import annotations
 
@@ -30,16 +30,17 @@ ADP = "Nc1ncnc2c1ncn2[C@@H]1O[C@H](COP(=O)(O)OP(=O)(O)O)[C@@H](O)[C@H]1O"
 @pytest.mark.parametrize(
     ("smiles", "charge", "left"),
     [
-        (ADP, -2, 1),  # each phosphorus once; the terminal one's second OH is the model's
-        ("COP(=O)(O)O", -1, 1),  # a monoester: the first OH only
+        (ADP, -3, 0),  # every phosphate OH, the terminal one's second too
+        ("COP(=O)(O)O", -2, 0),  # a monoester: both OH
+        ("CP(=O)(O)O", -2, 0),  # a phosphonate: both OH
         ("COP(=O)(O)OC", -1, 0),  # a diester
         ("CS(=O)(=O)O", -1, 0),  # a sulfonic acid
         ("COS(=O)(=O)O", -1, 0),  # a sulfate monoester
         ("CC(=O)O", 0, 1),  # a carboxylic acid is the model's
-        ("COP(=O)([O-])O", -1, 1),  # a phosphorus already ionized gives nothing more
+        ("COP(=O)([O-])O", -2, 0),  # one already ionized: the other goes
     ],
 )
-def test_one_oh_per_phosphorus_and_every_sulfonyl_oh_go(smiles, charge, left) -> None:
+def test_every_phosphorus_and_sulfonyl_oh_goes(smiles, charge, left) -> None:
     mol = Chem.MolFromSmiles(smiles)
     done = acids.ionised(mol, acids.strong_acids(mol))
     assert Chem.GetFormalCharge(done) == charge
@@ -52,7 +53,7 @@ def test_one_oh_per_phosphorus_and_every_sulfonyl_oh_go(smiles, charge, left) ->
 
 def test_an_oxygen_bonded_elsewhere_is_left_alone() -> None:
     mol = Chem.MolFromSmiles("COP(=O)(O)O")
-    first = acids.strong_acids(mol)
-    assert acids.strong_acids(mol, skip=first) != first
+    first, second = acids.strong_acids(mol)
+    assert acids.strong_acids(mol, skip=[first]) == [second]
     every = [a.GetIdx() for a in mol.GetAtoms() if a.GetSymbol() == "O"]
     assert acids.strong_acids(mol, skip=every) == []

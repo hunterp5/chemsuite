@@ -2412,12 +2412,14 @@ X-ray maps cannot tell an Asn's oxygen from its nitrogen, so these are worked ou
   in water come from **chemsuite pKa**, chemsuite's own model (the Uni-pKa method, trained on
   pKaHub's aqueous pKa data), which scores every protonation state of the whole molecule, so
   sites that affect each other are handled together; it comes with chemsuite. The report's
-  **Ligands** line names the model used. Before the model is asked, one OH on each phosphorus
-  and every sulfate or sulfonate OH give up their proton, since no pH a protein is prepared at
-  leaves them protonated and a ligand's component draws them so (ADP at net charge 0); ATP,
-  NADP and FAD arrive charged, and the model decides the rest, such as a terminal phosphate's
-  second OH. This happens with Ligand Forms off too, except on a ligand that comes with
-  hydrogens of its own, which keeps them. A ligand with more than 48 protonation
+  **Ligands** line names the model used. Before the model is asked, every OH on a phosphorus
+  and every sulfate or sulfonate OH give up their proton, since a ligand's component draws them
+  protonated (ADP at net charge 0) and at the pH a protein is prepared at they are ionized; ATP
+  arrives at −4, and NADP and FAD charged. A terminal phosphate's second OH (pKa about 6.5)
+  goes too: kept, its hydrogen can collapse onto the oxygen beside it in a simulation. This
+  happens with Ligand Forms off too, except on a ligand that comes with hydrogens of its own,
+  which keeps them. No form puts a proton on an amine that hangs from a ring with a ring
+  nitrogen (adenine's or guanine's NH₂, an aminopyridine): the ring nitrogen is the base. A ligand with more than 48 protonation
   states left after that stays as drawn, phosphates still charged, and the report says so on
   its line.
 - **More Options ▸ Titrate** works out each group's pKa in its surroundings and takes the form

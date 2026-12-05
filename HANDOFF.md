@@ -57,18 +57,15 @@ other machine can pick it up. Update it at the end of a session that leaves work
   worker used the old protocol (2 fs, 50 ps equilibration) and still refused metals. Result: 129
   ran, 0 diverged, all 63 ligands within 5 Å; six of the seven failures fixed. **9MBE still goes
   NaN**, so the gate has not passed and Minimize stays off.
-  - **9MBE, the user's call:** of its two 8-oxo-dGTP copies, the model ionizes the terminal
-    phosphate's second OH in A and keeps it in B (H3G). A same-seed test on the new protocol
-    went NaN as is and ran with every phosphorus OH ionized, but in that run the model gave B a
-    protonated exocyclic N2 (+H N2, 94%), which no guanine takes: a pKa-model error near the −4
-    triphosphate. Scratch test scripts are in the session's scratchpad (`all_poh.py`).
-  - **Prepare, uncommitted until that gate closes:**
-    - Crystallization additives are removed by default and named in the report; More Options ▸
-      Keep Additives turns this off. Prepare's benchmark still passes with them removed.
-    - A cap within 8 Å of a ligand is marked ⚠.
-    - `docs/prepare/holistic-review.md` is the review of preparation that the user asked for.
-    - Minimize stays off by default until the gate passes, then it is turned on
-      (`prepare_dialog._minimise_on`, and the user guide's line on it).
+  - **9MBE, settled (the user's call, 2026-12-05):** the model kept a terminal phosphate OH on
+    one of its two 8-oxo-dGTP; a same-seed run went NaN with it and was stable with it
+    ionized. Prepare now ionizes every phosphorus OH, and no ligand form protonates an amine
+    on a ring with a ring nitrogen (the model had given that 8-oxoguanine an NH3⁺ at N2).
+    9MBE's gate record is from before this; the full `--redo` below covers it.
+  - **Prepare, committed (9af067c):** crystallization additives removed by default (More
+    Options ▸ Keep Additives), caps within 8 Å of a ligand marked ⚠, and
+    `docs/prepare/holistic-review.md`. Minimize stays off by default until the MD gate passes,
+    then it is turned on (`prepare_dialog._minimise_on`, and the user guide's line on it).
   - **MD, uncommitted until one full `md_review run --redo` passes:**
     - The protocol change set: 4 fs with hydrogen mass 3, restraints released in stages, and
       1 ns of equilibration. The review now runs on the app's defaults, with only production

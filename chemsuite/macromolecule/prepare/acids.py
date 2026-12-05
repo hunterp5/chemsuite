@@ -15,7 +15,7 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""Strong acids on a ligand: the OH groups no plausible pH leaves protonated.
+"""Acids on a ligand ionized by rule: every phosphorus OH and every sulfonyl OH.
 
 A component is drawn with every phosphate and sulfate OH protonated (ADP at net charge 0),
 and chemsuite pKa cannot always correct it: a phosphate cofactor has more microstates than the
@@ -25,14 +25,16 @@ gives almost no Lennard-Jones radius) collapses onto the oxygen beside it in dyn
 
 So these lose their proton by rule, before the model sees the ligand:
 
-- **one OH on each phosphorus**: a phosphate monoester's first pKa is about 1.5, a diester's
+- **every OH on a phosphorus**: a phosphate monoester's first pKa is about 1.5, a diester's
   about 1.3 (Guthrie, Can. J. Chem. 1977, 55, 3700), the inner phosphates of a pyrophosphate or
-  triphosphate about 1 or lower. A monoester's **second** OH (pKa about 6.3, near the pH of a
-  crystal) is left to the model, as is every other site;
+  triphosphate about 1 or lower. A monoester's **second** OH has a pKa about 6.3 to 6.9, near
+  the pH of a crystal, and it goes too (decided 2026-12-05): left to the model, one of 9MBE's
+  two 8-oxo-dGTP kept it and went NaN in dynamics, and the same run with it ionized was
+  stable. A nucleotide fully ionized is how MD setups give it. A phosphonate's second OH
+  (pKa about 7.5) goes with it;
 - **every OH on a sulfonyl sulfur**: a sulfate monoester or sulfonic acid, pKa below 0.
 
-A phosphorus that already carries an O⁻ has lost its first proton; an oxygen bonded to another
-residue is left alone.
+An oxygen bonded to another residue is left alone.
 """
 
 from __future__ import annotations
@@ -50,16 +52,9 @@ SULFONYL_O_MINUS = Chem.MolFromSmarts("[OX1-]-[SX4](=O)=O")
 def strong_acids(mol: Chem.Mol, skip: Collection[int] = ()) -> list[int]:
     """The oxygens of *mol* (implicit or explicit hydrogen counts) whose proton goes by rule,
     leaving out those in *skip*."""
-    taken = {p for _o, p in mol.GetSubstructMatches(PHOSPHORUS_O_MINUS)}
-    found = set()
-    for o, p in mol.GetSubstructMatches(PHOSPHORUS_OH):
-        if o not in skip and p not in taken:
-            taken.add(p)
-            found.add(o)
-    for match in mol.GetSubstructMatches(SULFONYL_OH):
-        if match[0] not in skip:
-            found.add(match[0])
-    return sorted(found)
+    found = {o for o, _p in mol.GetSubstructMatches(PHOSPHORUS_OH)}
+    found |= {match[0] for match in mol.GetSubstructMatches(SULFONYL_OH)}
+    return sorted(found - set(skip))
 
 
 def ionised(mol: Chem.Mol, oxygens: Collection[int]) -> Chem.Mol:
@@ -78,14 +73,8 @@ def ionised(mol: Chem.Mol, oxygens: Collection[int]) -> Chem.Mol:
 
 
 def held(mol: Chem.Mol) -> list[int]:
-    """The O⁻ of *mol* that :func:`strong_acids` would have made: the first on each
-    phosphorus, every one on a sulfonyl sulfur. These the model must not protonate again."""
-    taken = set()
-    found = set()
-    for o, p in mol.GetSubstructMatches(PHOSPHORUS_O_MINUS):
-        if p not in taken:
-            taken.add(p)
-            found.add(o)
-    for match in mol.GetSubstructMatches(SULFONYL_O_MINUS):
-        found.add(match[0])
+    """The O⁻ of *mol* that :func:`strong_acids` would have made: every one on a phosphorus
+    or a sulfonyl sulfur. These the model must not protonate again."""
+    found = {o for o, _p in mol.GetSubstructMatches(PHOSPHORUS_O_MINUS)}
+    found |= {match[0] for match in mol.GetSubstructMatches(SULFONYL_O_MINUS)}
     return sorted(found)

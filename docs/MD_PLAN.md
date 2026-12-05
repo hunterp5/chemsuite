@@ -167,7 +167,14 @@ building changed or added beyond the plan:
   same (a neutral ADP beside a Mg²⁺) but was not caught in the act: its blow-up is
   intermittent on CUDA. M5a minimized these entries with the same neutral cofactors. The
   review now records every "Kept as drawn" finding (`kept_as_drawn`), so the entries a fix
-  changes can be rerun with `--only`. How Prepare should protonate them is the user's call.
+  changes can be rerun with `--only`. **Settled 2026-12-04/05:** Prepare ionizes every
+  phosphorus OH and every sulfonyl OH by rule (`prepare/acids.py`). With one OH per phosphorus
+  (6cf5f4d) the 27 entries it changes were rerun: six of the seven failures ran, 129 of 179 in
+  all, none diverged. 9MBE did not: the model left one of its two 8-oxo-dGTP with a terminal
+  phosphate OH, and a same-seed run went NaN with it and was stable with it ionized, so the
+  terminal phosphate's second OH goes by rule too (the user's call). That run also showed the
+  model protonating the 8-oxoguanine's exocyclic N2, so no ligand form protonates an amine on
+  a ring with a ring nitrogen (`ligand_sites.ring_amines`).
 - **The review's second run (2026-12-04, both fixes in, 100 ps each, CUDA, ~5 h).** 179
   entries: 123 ran, 49 refused at a metal site by design, 7 failed. Of the 123: no NaN, every
   thermostat at 300 K, no force over 1e5 left; Cα RMSD mean 0.87 Å (95th 1.30, worst 1.63),

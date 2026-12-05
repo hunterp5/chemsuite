@@ -31,6 +31,13 @@ terminal OH, SH or NH turns about its bond (in :data:`STEPS`, as fine as :data:`
 allows). A charge is shared by the polar atoms of its conjugated group (a carboxylate's two O,
 an amidinium's two N).
 
+No form puts a proton on an amine that hangs from a ring with a ring nitrogen to take it
+(:func:`ring_amines`: guanine's N2, adenine's N6, cytosine's N4, an aminopyridine's or an
+aminothiazole's NH2). Its lone pair is in the ring, and the ring nitrogen is the base: an
+aminopyridine takes its proton on the ring N (pKa 6.9 for the 2-, 9.2 for the 4-isomer), a
+guanine on N7 (about 3). The model still gave 9MBE's 8-oxoguanine an NH3⁺ beside its
+triphosphate. A plain aniline keeps its anilinium.
+
 A ligand bonded to another residue keeps the atoms of that bond as they are; a ligand whose
 bond orders were guessed, or that RDKit cannot read, stays as drawn.
 """
@@ -176,6 +183,33 @@ def _tautomer_mols(
     return [(float(reference - score), t, h) for score, t, h in scored[:MAX_TAUTOMERS]]
 
 
+def ring_amines(mol: Chem.Mol) -> frozenset[int]:
+    """The uncharged N of *mol* outside any ring, with a hydrogen, bonded to a ring atom that
+    is aromatic in a ring with an aromatic N, or double-bonded to a ring N (a cyclic amidine):
+    the amines whose ring takes the proton instead."""
+    rings = mol.GetRingInfo().AtomRings()
+    found = set()
+    for atom in mol.GetAtoms():
+        if (atom.GetAtomicNum() != 7 or atom.IsInRing() or atom.GetFormalCharge() != 0
+                or atom.GetTotalNumHs() == 0):  # fmt: skip
+            continue
+        for ring_atom in atom.GetNeighbors():
+            if not ring_atom.IsInRing():
+                continue
+            k = ring_atom.GetIdx()
+            aromatic_n = ring_atom.GetIsAromatic() and any(
+                k in ring and any(mol.GetAtomWithIdx(j).GetAtomicNum() == 7
+                                  and mol.GetAtomWithIdx(j).GetIsAromatic() for j in ring)
+                for ring in rings)  # fmt: skip
+            amidine = any(b.GetBondType() == Chem.BondType.DOUBLE
+                          and b.GetOtherAtom(ring_atom).GetAtomicNum() == 7
+                          and b.GetOtherAtom(ring_atom).IsInRing()
+                          for b in ring_atom.GetBonds())  # fmt: skip
+            if aromatic_n or amidine:
+                found.add(atom.GetIdx())
+    return frozenset(found)
+
+
 def _model_forms(
     neutral: Chem.Mol,
     frozen: set[int],
@@ -193,7 +227,8 @@ def _model_forms(
 
     The charge range widens while the best microstate holds the lowest or highest charge
     found (:mod:`chemsuite.ionisation.unipka.ranges`). Microstates that change a *frozen*
-    atom are left out. Raises :class:`~chemsuite.ionisation.unipka.ranges.TooManyMicrostates`.
+    atom, or put a proton on one of :func:`ring_amines`, are left out. Raises
+    :class:`~chemsuite.ionisation.unipka.ranges.TooManyMicrostates`.
     """
     h0, q0 = _counts(neutral)
     scored: dict[tuple[tuple[int, ...], tuple[int, ...]], Form] = {}
@@ -210,13 +245,15 @@ def _model_forms(
     def at_ph(f: Form) -> float:
         return f.intrinsic + RT_LN10 * f.protons * ph
 
-    found = _microstates(neutral, frozen, pka, form, at_ph, offset)
+    unbasic = ring_amines(neutral)
+    found = _microstates(neutral, frozen, pka, form, at_ph, offset, unbasic)
     if found:
         best = min(found, key=at_ph)
         for _gap, t, h in _tautomer_mols(best.mol, frozen):
             mol = _with(t, list(h), list(best.charges))
             if mol is not None:
                 found.append(form(mol))
+    found = [f for f in found if all(f.hydrogens[k] <= h0[k] for k in unbasic)]
     as_drawn = form(drawn)
     floor = min(at_ph(f) for f in [as_drawn, *found])
     kept = sorted((f for f in found if at_ph(f) - floor <= RT_LN10 * WINDOW), key=at_ph)
@@ -230,24 +267,28 @@ def _microstates(
     form: Callable[[Chem.Mol], Form],
     at_ph: Callable[[Form], float],
     offset: int = 0,
+    unbasic: frozenset[int] = frozenset(),
 ) -> list[Form]:
-    """The microstates of *neutral* that leave the *frozen* atoms alone, as forms; the charge
-    range widens (:func:`chemsuite.ionisation.unipka.ranges.widen`, moved by *offset*) while
-    the best (by *at_ph*) holds the lowest or highest charge found. Microstates that change a
-    frozen atom are dropped before they are counted against the model's limit."""
+    """The microstates of *neutral* that leave the *frozen* atoms alone and put no proton on
+    an *unbasic* one, as forms; the charge range widens
+    (:func:`chemsuite.ionisation.unipka.ranges.widen`, moved by *offset*) while the best (by
+    *at_ph*) holds the lowest or highest charge found. Microstates left out are dropped
+    before they are counted against the model's limit."""
     h0, q0 = _counts(neutral)
+
+    def allowed(m) -> bool:
+        return all(m.hydrogens[k] == h0[k] and m.charges[k] == q0[k] for k in frozen) and all(
+            m.hydrogens[k] <= h0[k] for k in unbasic)  # fmt: skip
 
     def pools_of(lower: int, upper: int) -> ranges.Pools:
         pools = pka.microstates(neutral, lower, upper)
-        kept = {q: [m for m in pool
-                    if all(m.hydrogens[k] == h0[k] and m.charges[k] == q0[k] for k in frozen)]
-                for q, pool in pools.items()}  # fmt: skip
+        kept = {q: [m for m in pool if allowed(m)] for q, pool in pools.items()}
         return {q: pool for q, pool in kept.items() if pool}
 
     def accept(pools: ranges.Pools) -> list[Form]:
         found = []
         for m in (m for pool in pools.values() for m in pool):
-            if any(m.hydrogens[k] != h0[k] or m.charges[k] != q0[k] for k in frozen):
+            if not allowed(m):
                 continue
             mol = _with(neutral, list(m.hydrogens), list(m.charges))
             if mol is not None:

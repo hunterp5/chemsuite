@@ -30,7 +30,7 @@ Polymer residues are built from their templates (:mod:`.templates`):
 
 Ligands, additives and glycans get hydrogens from RDKit (``AddHs(addCoords=True)``) on the
 molecule :func:`~chemsuite.macromolecule.chem.ligands.to_mol` builds, so their state is the
-one their component defines, except that one OH on each phosphorus and every sulfonyl OH lose
+one their component defines, except that every phosphorus OH and every sulfonyl OH lose
 their proton (:mod:`.acids`): a component draws ADP at net charge 0. Waters and ions get
 none. A residue that already has hydrogens is left as it is. Flips, rotor angles and other
 states are chosen later (``sites``/``solve``); this module records the rotors they turn
