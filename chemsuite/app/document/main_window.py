@@ -81,16 +81,17 @@ from ..table.find_replace import FindReplaceDialog
 from ..table.list_actions import ListActions
 from ..table.search_bar import SearchBar
 from ..table.split_join import JoinColumnsDialog, SplitColumnDialog
-from ..table.structure_clipboard import copy_structure
 from ..table.structure_copy import FORMATS as COPY_FORMATS
 from ..table.structure_copy import REACTION_FORMATS, copy_reactions, copy_structures
-from ..table.structure_search import StructureSearchDialog, StructureSearcher
+from ..table.structure_search import StructureSearcher
 from ..table.table_view import TableView
+from ..widgets.structure_clipboard import copy_structure
 from . import dock_layout, file_actions, menu_corner, session
 from .dock_layout import LAYOUT_KEY
 from .panel_dock import HIDE_DOCK_TABS, PanelDock
 from .panels import DocumentPanels
 from .status_bar import StatusBar
+from .structure_search_dialog import StructureSearchDialog, open_structure_search
 from .tools import BROWSER_TOOL, Tool, ToolContext, load_tools
 from .workspace import Workspace
 
@@ -403,14 +404,7 @@ class MainWindow(QMainWindow):
 
     def structure_search(self) -> StructureSearchDialog | None:
         """Edit ▸ Structure Search…"""
-        table = self.workspace.table
-        if not any(table.kind(n) == STRUCTURE for n in table.column_names):
-            self.show_message("The table has no structure column")
-            return None
-        dialog = StructureSearchDialog(self, self._last_structure_query)
-        dialog.finished.connect(lambda _r: dialog.deleteLater())
-        dialog.open()
-        return dialog
+        return open_structure_search(self, self._last_structure_query)
 
     def remember_structure_query(self, query: StructureQuery) -> None:
         """The query the next Structure Search dialog starts with."""

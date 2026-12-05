@@ -42,7 +42,7 @@ from chemsuite.analysis.rgroup_library import (
 )
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import RowsChoice, ToolDialog, inline
-from chemsuite.app.widgets.reaction_text import ReactionText
+from chemsuite.app.sketcher.reaction_text import ReactionText
 from chemsuite.core.jobs import Cancelled
 from chemsuite.core.wording import plural
 from chemsuite.tools.shared.library import (

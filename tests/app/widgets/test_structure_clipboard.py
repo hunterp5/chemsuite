@@ -53,14 +53,14 @@ def set_clipboard_molfile(smiles: str) -> str:
 
 
 def test_clipboard_reads_a_molfile_before_plain_text(qapp) -> None:
-    from chemsuite.app.table.structure_clipboard import clipboard_structure_text
+    from chemsuite.app.widgets.structure_clipboard import clipboard_structure_text
 
     block = set_clipboard_molfile(ASPIRIN_SMILES)
     assert clipboard_structure_text() == block
 
 
 def test_mdlct_clipboard_format() -> None:
-    from chemsuite.app.table.structure_clipboard import _mdlct_to_text
+    from chemsuite.app.widgets.structure_clipboard import _mdlct_to_text
 
     lines = ["", "  ChemDraw", "", "  0  0  0  0  0  0  0  0  0  0999 V2000", "M  END"]
     data = b"".join(bytes([len(line)]) + line.encode() for line in lines)
@@ -177,7 +177,7 @@ def test_copy_structure_as_molfile(structures) -> None:
 def test_a_3d_structure_copies_as_smiles_without_its_hydrogens(qapp) -> None:
     from rdkit.Chem import AllChem
 
-    from chemsuite.app.table.structure_clipboard import copy_structure
+    from chemsuite.app.widgets.structure_clipboard import copy_structure
 
     pose = Chem.AddHs(Chem.MolFromSmiles("CCO"))
     AllChem.EmbedMolecule(pose, randomSeed=7)

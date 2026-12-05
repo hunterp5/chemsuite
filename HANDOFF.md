@@ -477,7 +477,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
     `protein/{structure,chem,look,ui}` (`ui` was `app/protein`, with its own shaders); the
     bridge in `tools/macromolecule` (`rows.py`, `follow.py` with the workbench's `LinkedRow`,
     `to_table.py`); `core/io` → `chemsuite/io`; tests mirror the code. Moves are done by
-    `scripts/move_modules.py`. The launcher moved to `chemsuite.app.shell.main`: after
+    `scripts/move_modules.py`. The launcher moved to `chemsuite.app.main`: after
     pulling, run `pip install -e .` once on each machine (until then `chemsuite` will not
     start).
   - Not moved in Phase B: `macromolecule/workspace` (Phase C creates it), and the plan's shared

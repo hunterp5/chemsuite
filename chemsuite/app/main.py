@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Application entry point: ``chemsuite [files…]`` or ``python -m chemsuite.app.shell.main``."""
+"""Application entry point: ``chemsuite [files…]`` or ``python -m chemsuite.app.main``."""
 
 from __future__ import annotations
 
@@ -33,8 +33,8 @@ WARMUP_DELAY_MS = 1500  # after start-up: the warm-up imports should not slow th
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QApplication
 
-    from ..document.main_window import MainWindow
-    from .jobs import JobRunner
+    from .document.main_window import MainWindow
+    from .shell.jobs import JobRunner
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -51,12 +51,12 @@ def main(argv: list[str] | None = None) -> int:
     from PySide6.QtCore import QCoreApplication, QTimer, qVersion
     from PySide6.QtWidgets import QApplication
 
-    from ..document.main_window import MainWindow
-    from ..table.cells import StructureImages
-    from . import graphics, warmup
-    from .error_report import install_crash_handler
-    from .jobs import JobRunner
-    from .settings_hub import config_folder, settings_hub
+    from .document.main_window import MainWindow
+    from .shell import graphics, warmup
+    from .shell.error_report import install_crash_handler
+    from .shell.jobs import JobRunner
+    from .shell.settings_hub import config_folder, settings_hub
+    from .table.cells import StructureImages
 
     QCoreApplication.setApplicationName("chemsuite")  # before config_folder()
     QCoreApplication.setOrganizationName("chemsuite")
@@ -99,7 +99,7 @@ def run_app(
     from chemsuite.core import logbook
     from chemsuite.retro.runner import close_workers
 
-    from . import quitting
+    from .shell import quitting
 
     quitting.state.with_last_window = True
     window.show()

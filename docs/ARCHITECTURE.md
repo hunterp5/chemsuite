@@ -15,14 +15,18 @@ changing code.
 - `chemsuite/core`: the table, documents, jobs and settings, beneath everything else.
 - `chemsuite/io` (reading and writing compound files), `analysis`, `sketch`, `ionisation`,
   `molview` and the other domain packages: Qt-free, above `core`.
-- `chemsuite/app`: the Qt application.
-  - `shell`: what every window uses (start-up, jobs and `JobHost`, errors, notifications,
-    settings, themes, commands, glyphs, `ToolWindow`).
-  - `widgets`: shared widgets (the dialog kit, `ToolPanel`, flow layout, panes).
+- `chemsuite/app`: the Qt application. `main.py` starts it; its subpackages are layered, lowest
+  first, and import only downwards (`test_the_app_layers_point_down`, `APP_LAYERS`):
+  - `shell`: what every window uses (jobs and `JobHost`, errors, notifications, settings,
+    themes, commands, glyphs, `ToolWindow`).
+  - `widgets`: shared widgets (the dialog kit, `ToolPanel`, flow layout, panes, the structure
+    clipboard).
   - `render3d`: the `RhiView` base and the shared shaders.
-  - `document`: the table window (main window, session, `ToolContext`, panels and docks).
+  - `plots`, `viewer`, `sketcher`: the plot panels, the Browser, the sketcher (and the reaction
+    field that opens it).
   - `table`: the table view and model, column actions, search and filters.
-  - `plots`, `viewer`, `sketcher`: the plot panels, the Browser, the sketcher.
+  - `document`: the table window (main window, session, `ToolContext`, panels and docks, and the
+    dialogs that drive the window, such as Structure Search).
 - `chemsuite/macromolecule`: the Protein Workbench, a subproject. `structure`, `chem` and `look`
   are Qt-free; `ui` is its Qt workbench.
 - `chemsuite/tools`: one package per menu feature. `tools/macromolecule` is the workbench's
@@ -36,6 +40,7 @@ changing code.
 | Rule | Why | Enforced by |
 |---|---|---|
 | Every top-level package except `app` and `tools` (and `macromolecule/ui`) is Qt-free: it never imports Qt or the app. The list is default-deny, so a new package is held to it without being named. | They stay testable, scriptable and fast to import. | `tests/test_import_boundaries.py` (`QT_PACKAGES`) |
+| Inside `chemsuite/app`, a subpackage imports only its own package and lower layers: `shell` and `render3d`, then `widgets`, then `sketcher`, `plots` and `viewer`, then `table`, then `document`; `app/main.py` above all. A dialog that drives the window lives in `document`, not beside the widget it uses. | No cycles: each layer can be read, tested and changed knowing only what is beneath it. | `test_the_app_layers_point_down` (`APP_LAYERS`) |
 | `core` imports no domain package (file formats live above it, in `chemsuite/io`, which may use `sketch` to lay out reactions it writes), and the app never imports a tool: it reaches one through its `Tool` declaration (`open_at` for Data ▸ Browser). | Layers only point down; tools plug in. | `test_core_imports_no_domain_package`, `test_the_app_never_imports_a_tool` |
 | Tools use the app only through `ToolContext` (`chemsuite.app.document.tools`) and a short list of shared widgets. | Tools never depend on the window, so adding one never means editing it. | `test_tools_use_the_app_only_through_its_tool_api` (`TOOL_APP_IMPORTS`) |
 | The Protein Workbench's Qt layer (`macromolecule/ui`) never imports the table window, the table view or a tool; it reaches the document's current row through a `LinkedRow` (`macromolecule/ui/host.py`) its host hands it. Only the bridge, `tools/macromolecule`, imports it. | The workbench grows on its own and will run without a table. | `test_the_workbench_reaches_the_table_only_through_the_bridge` (the engine never imports `core.table` either), `test_only_the_bridge_imports_the_workbench_ui` |

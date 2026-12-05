@@ -196,3 +196,34 @@ def test_only_the_bridge_imports_the_workbench_ui() -> None:
         if not (path.is_relative_to(WORKBENCH_UI) or path.is_relative_to(bridge)):
             found += _offenders([path], ["chemsuite.macromolecule.ui"])
     assert not found, "imports the workbench UI from outside its bridge:\n" + "\n".join(found)
+
+
+#: The application's layers, lowest first: a subpackage of chemsuite.app imports only its own
+#: package and those in lower layers. ``app/main.py``, the entry point, sits above them all.
+APP_LAYERS = (
+    ("shell", "render3d"),  # what every window uses; the 3D base
+    ("widgets",),  # shared widgets
+    ("sketcher", "plots", "viewer"),  # editors and panels any window opens
+    ("table",),  # the table view and its filters
+    ("document",),  # the table window, which assembles all of the above
+)
+
+
+def test_the_app_layers_point_down() -> None:
+    rank = {name: i for i, layer in enumerate(APP_LAYERS) for name in layer}
+    app = PACKAGE / "app"
+    assert {p.name for p in app.iterdir() if (p / "__init__.py").is_file()} == set(rank), (
+        "add the new chemsuite.app subpackage to APP_LAYERS"
+    )
+    offenders = []
+    for name, own in rank.items():
+        for path in sorted((app / name).rglob("*.py")):
+            for module in _imported_modules(path):
+                parts = module.split(".")
+                if parts[:2] != ["chemsuite", "app"] or len(parts) < 3 or parts[2] == name:
+                    continue
+                if parts[2] in rank and rank[parts[2]] >= own:
+                    offenders.append(f"{path.relative_to(PACKAGE.parent).as_posix()}: {module}")
+    assert not offenders, "imports a chemsuite.app layer at or above its own:\n" + "\n".join(
+        offenders
+    )

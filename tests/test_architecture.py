@@ -73,7 +73,7 @@ TOOL_APP_IMPORTS = {
     "chemsuite.app.sketcher",  # the structure editor, opened by tools that draw
     "chemsuite.app.plots.panel",  # plots opened by analysis tools
     "chemsuite.app.viewer.panel",  # the Browser, opened by its tool
-    "chemsuite.app.widgets.reaction_text",  # the reaction field (shared with a filter card)
+    "chemsuite.app.sketcher.reaction_text",  # the reaction field (shared with a filter card)
     "chemsuite.app.widgets.result_table",  # the sortable results table of analysis panels
     "chemsuite.app.widgets.curve_view",  # the desirability curve (MPO dialog and objective grid)
 }
@@ -235,7 +235,7 @@ def test_fallbacks_and_blind_excepts_do_not_grow() -> None:
 #: of the window) rather than raise its budget.
 MAX_LINES = 1000
 LONG_FILES = {
-    "chemsuite/app/document/main_window.py": 1511,
+    "chemsuite/app/document/main_window.py": 1505,
     "chemsuite/app/sketcher/canvas.py": 1341,
     "chemsuite/app/table/table_view.py": 975,
     "chemsuite/app/viewer/panel.py": 1007,

@@ -58,13 +58,13 @@ from chemsuite.core.selection import Selection
 from chemsuite.core.structure_input import read_structure
 from chemsuite.core.table.columns import REACTION, STRUCTURE, ReactionColumn
 
+from ..widgets.structure_clipboard import rxn_text_from_mime, structure_text_from_mime
 from .cells import DRAWN, Alignment, CellDelegate, StructureImages
 from .frozen_columns import RowHeader, quiet_column_header
 from .highlights import AtomSource, Highlight
 from .row_mark import marked_row, paint_row_mark
 from .row_size import RowSizer
 from .snap import follow_selection, rows_for
-from .structure_clipboard import rxn_text_from_mime, structure_text_from_mime
 from .table_model import KIND_ROLE, TableModel
 from .view_selection import full_columns, mirror_columns, replace_selection
 
