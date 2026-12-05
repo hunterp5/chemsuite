@@ -50,22 +50,38 @@ other machine can pick it up. Update it at the end of a session that leaves work
   (`product >> a.b`) and chemsuite's named templates run forwards — a text box for retro SMARTS,
   a second template set, or leave it out. Nothing else of phases 5 and 6 is open.
 
-- **MD's M5b review, rerun 2026-12-04 (Windows)** after two fixes (details under "D0 as built"
-  in `docs/MD_PLAN.md`): the solvated box is kept as three vectors, since a dodecahedron rebuilt
-  from its edge lengths was a rectangle with the wrong periodic images (the first 32 rows were
-  thrown away, log kept as `samples/prepare/out/md-run-boxbug.log`), and the gate's ligand is
-  the structure's ligands, not every small molecule. The full `run --redo` was started on
-  2026-12-04 and finished the same day: 123 ran stable, 49 metal refusals, 7 NaN failures, all
-  ligands with phosphate OH hydrogens (numbers under "D0 as built"). The bench test fails on
-  those 7 and on its 80%-reached floor, which counts the metal refusals; both await the user.
-  **Open, the user's call:** 16 of the 179 entries have a ligand over
-  `unipka.ranges.MAX_MICROSTATES` (ADP, NAP/NDP, FAD/FDA, GNP, folates, methotrexate…), which
-  Prepare keeps as CCD draws it: phosphates and carboxylic acids neutral. 2R24's NADP was
-  watched going to NaN from its phosphate OH hydrogen. Recommended: fix by rule the sites no
-  plausible pH protonates (phosphate first OH, phosphodiester, sulfate/sulfonate, perhaps
-  carboxylic acids) on capped ligands only, and let the model do the rest; then rerun the rows
-  with `kept_as_drawn` using `--only`. Prepare's Minimize stays off by default until this is
-  settled.
+- **MD (2026-12-05, Windows; details in `docs/MD_PLAN.md`).** The M5b review's seven NaN
+  failures were ligands that still had phosphate OH hydrogens. Prepare now ionizes those by rule
+  (6cf5f4d): one OH per phosphorus and every sulfonyl OH. The 27 entries that change were rerun
+  with `md_review run --redo --only …` (log `samples/prepare/out/md-run-acids.log`). That rerun's
+  worker used the old protocol (2 fs, 50 ps equilibration) and still refused metals. Result: 129
+  ran, 0 diverged, all 63 ligands within 5 Å; six of the seven failures fixed. **9MBE still goes
+  NaN**, so the gate has not passed and Minimize stays off.
+  - **9MBE, the user's call:** of its two 8-oxo-dGTP copies, the model ionizes the terminal
+    phosphate's second OH in A and keeps it in B (H3G). A same-seed test on the new protocol
+    went NaN as is and ran with every phosphorus OH ionized, but in that run the model gave B a
+    protonated exocyclic N2 (+H N2, 94%), which no guanine takes: a pKa-model error near the −4
+    triphosphate. Scratch test scripts are in the session's scratchpad (`all_poh.py`).
+  - **Prepare, uncommitted until that gate closes:**
+    - Crystallization additives are removed by default and named in the report; More Options ▸
+      Keep Additives turns this off. Prepare's benchmark still passes with them removed.
+    - A cap within 8 Å of a ligand is marked ⚠.
+    - `docs/prepare/holistic-review.md` is the review of preparation that the user asked for.
+    - Minimize stays off by default until the gate passes, then it is turned on
+      (`prepare_dialog._minimise_on`, and the user guide's line on it).
+  - **MD, uncommitted until one full `md_review run --redo` passes:**
+    - The protocol change set: 4 fs with hydrogen mass 3, restraints released in stages, and
+      1 ns of equilibration. The review now runs on the app's defaults, with only production
+      shortened.
+    - D6 stage 1, the user's call (MD_PLAN decision 4, revised): each transition metal is held
+      by flat-bottom restraints on its crystal contacts, and a wall keeps any other N, O or S
+      out of its first shell. Every result names the sites held and any ligand held to a metal.
+      Refused: a metal with no contact to hold, and `MdSpec.metals = "refuse"`.
+    - The bench's new metal test covers this: at least 90% of metal entries run, each contact
+      stays within 0.5 Å of its length, and no other donor comes within 2.6 Å.
+  - **Next:** commit the Prepare set, then start the full `--redo` (several hours, CUDA) for the
+    MD set, then score it, run `pytest -m bench tests/simulate/test_bench_md.py`, and commit.
+    D6 stage 2 (a real metal model) gets its own plan.
 
 - **Workspace layout reworked** (2026-12-02, Windows; plan in the session, rules in
   `docs/ARCHITECTURE.md`): one `DockHost` (`app/document/dock_host.py`) for the table window
