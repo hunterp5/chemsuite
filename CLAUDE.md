@@ -23,8 +23,8 @@ Read `docs/ARCHITECTURE.md` before structural changes. Tools use the app only th
 budget is full: write explicit code. Never raise a budget or widen an allowlist to make a
 change pass without asking the user: add a `ToolContext` helper or split the file instead.
 
-- **Qt-free packages** (`core`, `analysis`, `sketch`, `protein` outside `macromolecule/ui`,
-  `ionisation`, …) never import Qt or the app (`tests/test_import_boundaries.py`).
+- **Every package but `app` and `tools` is Qt-free** (`macromolecule/ui` aside), a new one
+  included: it never imports Qt or the app (`tests/test_import_boundaries.py`, `QT_PACKAGES`).
 - **The Protein Workbench is a subproject** (`chemsuite/macromolecule`): Qt-free `structure`, `chem`,
   `look` and `workspace` (the session, with plain events, and the document's
   `MacromoleculeWorkspace`), and the Qt `ui` (`SessionSignals` relays the session's events per

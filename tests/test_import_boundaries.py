@@ -33,27 +33,15 @@ from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parents[1] / "chemsuite"
 
-# Packages that must stay free of Qt and of the GUI shell.
-QT_FREE = (
-    "core",
-    "io",
-    "descriptors",
-    "plotting",
-    "conformers",
-    "molview",
-    "analysis",
-    "sar",
-    "ionisation",
-    "sketch",
-    "retro",
-    "macromolecule",
-    "metabolism",
-    "admet",
-    "simulate",
-    "generate",
-    "superpose",
-    "similarity",
-    "pharmacophore",
+#: The only top-level packages that may use Qt: the application and the tools that plug into it.
+QT_PACKAGES = ("app", "tools")
+# Every other package must stay free of Qt and of the GUI shell, a new one included.
+QT_FREE = tuple(
+    sorted(
+        p.name
+        for p in PACKAGE.iterdir()
+        if p.is_dir() and (p / "__init__.py").is_file() and p.name not in QT_PACKAGES
+    )
 )
 FORBIDDEN_FOR_QT_FREE = ("PySide6", "shiboken6", "pyqtgraph", "chemsuite.app", "chemsuite.tools")
 #: The Qt part of a Qt-free package, scanned by its own rules below.
@@ -91,6 +79,11 @@ def _qt_free_files(package: str) -> list[Path]:
     return sorted(
         p for p in (PACKAGE / package).rglob("*.py") if not p.is_relative_to(WORKBENCH_UI)
     )
+
+
+def test_every_package_but_the_app_and_tools_is_qt_free() -> None:
+    """Default-deny: a new top-level package is Qt-free unless it is added to QT_PACKAGES."""
+    assert {"core", "qsar", "permeability", "macromolecule"} <= set(QT_FREE)
 
 
 def test_qt_free_packages_do_not_import_qt_or_the_app() -> None:
