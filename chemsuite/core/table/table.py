@@ -104,6 +104,15 @@ class Table:
         self._asset_store = AssetStore(history=self.history)
 
     @classmethod
+    def from_values(cls, data: Mapping[str, object]) -> Table:
+        """A new table of *data*, given as :meth:`add_rows` takes it (columns or plain values),
+        for a window of its own (a library, recombined products): nothing to undo, clean."""
+        table = cls()
+        table.add_rows(data, undoable=False)
+        table.history.mark_clean()
+        return table
+
+    @classmethod
     def from_columns(
         cls,
         columns: Mapping[str, Column],

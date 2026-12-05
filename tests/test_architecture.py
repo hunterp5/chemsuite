@@ -112,6 +112,62 @@ def test_tools_use_the_app_only_through_its_tool_api() -> None:
     )
 
 
+#: What any tool may import from chemsuite.tools besides its own package: the shared package and
+#: the bridge's public modules. Code another tool wants moves to chemsuite.tools.shared.
+SHARED_TOOL_MODULES = (
+    "chemsuite.tools.shared",
+    "chemsuite.tools.macromolecule.ligand_refs",  # the table's ligand rows, read by the bridge
+)
+#: Imports of another tool's internals still to move to chemsuite.tools.shared: a ratchet.
+TOOL_CROSS_IMPORTS = {
+    # EndpointDialog belongs in tools/shared; held back while ADMET's in-flight work is uncommitted
+    "chemsuite/tools/admet/dialog.py": {"chemsuite.tools.qsar.endpoint_dialog"},
+    "chemsuite/tools/permeability/dialog.py": {"chemsuite.tools.qsar.endpoint_dialog"},
+}
+
+
+def _tool_imports(path: Path) -> set[str]:
+    """The chemsuite.tools modules *path* imports (``from package import module``: the module)."""
+    found: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            found.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                parts = path.relative_to(ROOT).with_suffix("").parts[: -node.level]
+                base = ".".join((*parts, *([base] if base else [])))
+            for alias in node.names:
+                folder = ROOT.joinpath(*base.split("."))
+                is_module = (folder / f"{alias.name}.py").is_file() or (
+                    folder / alias.name
+                ).is_dir()
+                found.add(f"{base}.{alias.name}" if is_module else base)
+    return {m for m in found if m.startswith("chemsuite.tools.")}
+
+
+def test_tools_import_no_other_tools_internals() -> None:
+    """A tool's folder is its own: what two tools share lives in chemsuite.tools.shared, so
+    changing one tool never breaks another."""
+    offenders = []
+    for path in sorted(TOOLS.rglob("*.py")):
+        name = path.relative_to(ROOT).as_posix()
+        parts = path.relative_to(ROOT).parts
+        own = ".".join(parts[:3]) if len(parts) > 3 else None
+        allowed = TOOL_CROSS_IMPORTS.get(name, set())
+        for module in sorted(_tool_imports(path)):
+            if own and (module == own or module.startswith(own + ".")):
+                continue
+            if any(module == s or module.startswith(s + ".") for s in SHARED_TOOL_MODULES):
+                continue
+            if module not in allowed:
+                offenders.append(f"{name}: {module}")
+    assert not offenders, (
+        "a tool imports another tool's internals; move what they share to "
+        "chemsuite.tools.shared:\n" + "\n".join(offenders)
+    )
+
+
 def test_tools_never_reach_into_the_window() -> None:
     found = _count(r"ctx\._|\._window\b|main_window", TOOLS)
     assert not found, f"tools reach past ToolContext: {found}"
@@ -124,7 +180,7 @@ def test_tools_never_reach_into_the_window() -> None:
 COLUMN_INTERNALS_IN_TOOLS = {
     "chemsuite/tools/retro/dialog.py": 9,
     "chemsuite/tools/utilities/calculator.py": 7,  # formulas read whole columns by design
-    "chemsuite/tools/reactions/enumerate.py": 3,
+    "chemsuite/tools/shared/library.py": 2,  # building blocks read from a file's own table
     "chemsuite/tools/reactions/common.py": 4,
     "chemsuite/tools/medchem/dialog.py": 3,
     "chemsuite/tools/sar/matrix_panel.py": 3,
@@ -132,7 +188,6 @@ COLUMN_INTERNALS_IN_TOOLS = {
 #: Tools changing the table other than through ToolContext.apply_results.
 DIRECT_WRITES_IN_TOOLS = {
     "chemsuite/tools/sar/free_wilson_ui.py": 1,
-    "chemsuite/tools/reactions/enumerate.py": 1,  # fills a new table, not the document's
 }
 
 

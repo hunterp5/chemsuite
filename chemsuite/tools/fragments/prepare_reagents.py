@@ -41,9 +41,9 @@ from chemsuite.analysis.reagents import (
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import RowsChoice, Segmented, ToolDialog
 from chemsuite.core.mols import mol_from_text, parse_structure
+from chemsuite.core.table import Table
 from chemsuite.core.table.columns import StructureColumn
 from chemsuite.core.wording import plural
-from chemsuite.tools.reactions.enumerate import new_table
 
 #: the columns a prepared set is written to; Fragment comes first so a file of them is read
 #: back as the substituents, not as the reagents
@@ -236,7 +236,7 @@ def finish_window(ctx: ToolContext, rows: PreparedRows) -> None:
             "chosen"
         )
         return
-    table = new_table(
+    table = Table.from_values(
         {
             FRAGMENT: StructureColumn.from_texts(fragments),
             REAGENT: StructureColumn.from_texts(reagents),

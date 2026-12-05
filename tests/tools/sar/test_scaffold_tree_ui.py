@@ -111,7 +111,7 @@ def test_the_tree_panel(doc, qtbot) -> None:
 
 
 def test_the_panel_reopens_with_the_document(doc, qtbot) -> None:
-    from chemsuite.tools.sar.common import RerunPanel
+    from chemsuite.tools.shared.panels import RerunPanel
 
     panel = _build(doc, qtbot)
     pyrrole = _rows(panel)[0][2]

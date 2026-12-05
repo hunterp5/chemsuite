@@ -28,10 +28,9 @@ from chemsuite.app.widgets.dialogs import ToolDialog
 from chemsuite.core.table.columns import NumberColumn
 from chemsuite.core.wording import plural
 from chemsuite.descriptors.catalog import CATALOG, PKA_KEYS
-from chemsuite.descriptors.compute import compute_descriptors
+from chemsuite.descriptors.compute import compute_descriptors, pool_min_rows
 from chemsuite.plotting.data import numbers
-from chemsuite.tools.descriptors.dialog import PKA_POOL_MIN_ROWS, POOL_MIN_ROWS
-from chemsuite.tools.sar.common import activity_combo
+from chemsuite.tools.shared.rows import activity_combo
 
 LIPE_COLUMN = "LipE"
 
@@ -140,7 +139,7 @@ class MedChemPlotDialog(ToolDialog):
         oids = ctx.table.oids.copy()
         cells = ctx.flat_structure_inputs(self.structure.currentText(), oids)  # 2D only
         pka = bool(PKA_KEYS.intersection(keys))
-        use_pool = len(cells) >= (PKA_POOL_MIN_ROWS if pka else POOL_MIN_ROWS)
+        use_pool = len(cells) >= pool_min_rows(pka)
 
         def work(job):
             return compute_descriptors(

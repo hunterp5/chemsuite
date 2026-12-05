@@ -27,7 +27,7 @@ from chemsuite.core.jobs import Cancelled
 from chemsuite.core.table.columns import NumberColumn
 from chemsuite.core.wording import plural
 
-from .common import FeatureChooser, fingerprint_task
+from ..shared.features import FeatureChooser, fingerprint_task
 
 RANK_COLUMN = "Diversity Rank"
 

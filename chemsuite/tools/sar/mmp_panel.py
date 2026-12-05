@@ -34,14 +34,14 @@ from PySide6.QtWidgets import (
 from rdkit import Chem
 
 from chemsuite.app.document.tools import ToolContext, ToolPanel
-from chemsuite.app.widgets.result_table import Drawing
+from chemsuite.app.widgets.result_table import Drawing, ResultTable
 from chemsuite.core.depict import render_png
 from chemsuite.sar.mmp import Pair, Transform, pair_depiction, readable
 from chemsuite.sar.mmp_layout import group_layout
-from chemsuite.tools.similarity.common import labels
+from chemsuite.tools.shared.colors import HIGH, LOW
+from chemsuite.tools.shared.features import labels
 
-from .common import ResultTable, cell_mol
-from .matrix_panel import HIGH, LOW
+from .common import cell_mol
 
 NO_ACTIVITY = "(none)"
 TRANSFORM_ROW = 56  # px: room for a substituent drawing

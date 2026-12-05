@@ -13,21 +13,9 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+"""What more than one tool uses: widgets, row helpers and builders that belong to no one tool.
 
-"""The ligand pKa model Prepare and Inspect run with."""
-
-from __future__ import annotations
-
-import importlib
-
-from chemsuite.ionisation.unipka import weights
-from chemsuite.macromolecule.prepare.ligand_pka import ModelStates
-from chemsuite.macromolecule.prepare.pipeline import Options
-
-
-def test_ligand_forms_take_the_shipped_model() -> None:
-    pka_model = importlib.import_module("chemsuite.tools.pka.model")  # not the conftest's stand-in
-    importlib.reload(pka_model)
-    model = pka_model.ligand_pka(Options())
-    assert isinstance(model, ModelStates) and model.predictor is weights.predictor()
-    assert pka_model.ligand_pka(Options(ligand_states=False)) is None
+A tool package imports only itself, this package and the bridge's public modules
+(``tests/test_architecture.py``, ``test_tools_import_no_other_tools_internals``). Code another
+tool wants moves here rather than being imported from the tool that wrote it.
+"""

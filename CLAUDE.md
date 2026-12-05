@@ -17,11 +17,13 @@ Docs: `docs/PLAN.md` (full design), `docs/ARCHITECTURE.md` (rules and what enfor
 ## Architecture
 
 Read `docs/ARCHITECTURE.md` before structural changes. Tools use the app only through
-`ToolContext`, never `.column(`, `slots_of(`, `.mol(` or direct table writes;
-`tests/test_architecture.py` holds ratchets (budgets that only go down: `getattr`/`hasattr`,
-`except Exception`, `type: ignore`, files under 1,000 lines with a few budgeted). The getattr
-budget is full: write explicit code. Never raise a budget or widen an allowlist to make a
-change pass without asking the user: add a `ToolContext` helper or split the file instead.
+`ToolContext`, never `.column(`, `slots_of(`, `.mol(` or direct table writes. A tool imports
+only its own package and `tools/shared`: move what two tools share there, never import another
+tool's internals. `tests/test_architecture.py` holds ratchets (budgets that only go down:
+`getattr`/`hasattr`, `except Exception`, `type: ignore`, files under 1,000 lines with a few
+budgeted). The getattr budget is full: write explicit code. Never raise a budget or widen an
+allowlist to make a change pass without asking the user: add a `ToolContext` helper or split
+the file instead.
 
 - **Every package but `app` and `tools` is Qt-free** (`macromolecule/ui` aside), a new one
   included: it never imports Qt or the app (`tests/test_import_boundaries.py`, `QT_PACKAGES`).

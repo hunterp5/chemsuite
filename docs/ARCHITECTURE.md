@@ -26,7 +26,8 @@ changing code.
 - `chemsuite/macromolecule`: the Protein Workbench, a subproject. `structure`, `chem` and `look`
   are Qt-free; `ui` is its Qt workbench.
 - `chemsuite/tools`: one package per menu feature. `tools/macromolecule` is the workbench's
-  bridge to the table.
+  bridge to the table; `tools/shared` holds what more than one tool uses (the feature chooser,
+  row helpers, the rerun panel, the library builder, the heat scale).
 - `tests` mirrors the code. The GUI test folders (`tests/app`, `tests/tools`,
   `tests/macromolecule/ui`) share the Qt setup in `tests/gui.py`.
 
@@ -38,6 +39,7 @@ changing code.
 | `core` imports no domain package (file formats live above it, in `chemsuite/io`, which may use `sketch` to lay out reactions it writes), and the app never imports a tool: it reaches one through its `Tool` declaration (`open_at` for Data ▸ Browser). | Layers only point down; tools plug in. | `test_core_imports_no_domain_package`, `test_the_app_never_imports_a_tool` |
 | Tools use the app only through `ToolContext` (`chemsuite.app.document.tools`) and a short list of shared widgets. | Tools never depend on the window, so adding one never means editing it. | `test_tools_use_the_app_only_through_its_tool_api` (`TOOL_APP_IMPORTS`) |
 | The Protein Workbench's Qt layer (`macromolecule/ui`) never imports the table window, the table view or a tool; it reaches the document's current row through a `LinkedRow` (`macromolecule/ui/host.py`) its host hands it. Only the bridge, `tools/macromolecule`, imports it. | The workbench grows on its own and will run without a table. | `test_the_workbench_reaches_the_table_only_through_the_bridge` (the engine never imports `core.table` either), `test_only_the_bridge_imports_the_workbench_ui` |
+| A tool imports only its own package, `tools/shared` and the bridge's `ligand_refs`, never another tool's internals; code a second tool wants moves to `tools/shared` (or, if it has no Qt, to the domain package beside the engine). | Changing one tool never breaks another. | `test_tools_import_no_other_tools_internals` (`SHARED_TOOL_MODULES`; `TOOL_CROSS_IMPORTS` a ratchet) |
 | Tools never reach into the window or the context's private members. | MolManager's 271 `app._x` reaches. | `test_tools_never_reach_into_the_window` |
 | Tools read the table through `ToolContext` (`structure_inputs`, `table.read`) and write results only through `ctx.apply_results`. | One place handles undo, name clashes, deleted rows, and speed at 200k rows. | `test_tools_use_the_table_through_the_context` (ratchet) |
 | A panel that opens from a tool saves and reopens with the document. | Documents reopen exactly as saved. | `tests/app/document/test_session.py` |

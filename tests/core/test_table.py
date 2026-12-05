@@ -69,6 +69,13 @@ def test_computed_values_and_python_numbers() -> None:
     np.testing.assert_array_equal(t.read(["MW"])["MW"][:2], [350.123456, 12.0])
 
 
+def test_from_values_makes_a_clean_table_with_nothing_to_undo() -> None:
+    t = Table.from_values({"ID": ["a", "b"], "pIC50": ["7.5", "6"]})
+    assert cells(t, "ID") == ["a", "b"]
+    assert t.kind("pIC50") == NUMBER
+    assert t.history.is_clean and not t.history.can_undo
+
+
 def test_oids_are_stable_and_lookup_rejects_unknown(table: Table) -> None:
     assert table.oids.tolist() == [1, 2, 3, 4]
     with pytest.raises(KeyError):

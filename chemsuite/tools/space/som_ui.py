@@ -47,9 +47,9 @@ from chemsuite.core.table.columns import NumberColumn
 from chemsuite.core.wording import plural
 from chemsuite.plotting.data import number_columns, numbers, shown_oids
 from chemsuite.sar.matrix import AGGREGATES
-from chemsuite.tools.sar.common import activity_combo
-from chemsuite.tools.sar.matrix_panel import heat
-from chemsuite.tools.similarity.common import FeatureChooser
+from chemsuite.tools.shared.colors import heat
+from chemsuite.tools.shared.features import FeatureChooser
+from chemsuite.tools.shared.rows import activity_combo
 
 from .common import features_task
 from .som_grid import Cell, SomGrid

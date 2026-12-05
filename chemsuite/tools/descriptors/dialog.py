@@ -46,11 +46,8 @@ from chemsuite.descriptors.catalog import (
     SHAPE_GROUP,
     in_group,
 )
-from chemsuite.descriptors.compute import compute_descriptors
+from chemsuite.descriptors.compute import compute_descriptors, pool_min_rows
 
-#: Below this many rows the work runs on the job's thread: starting worker processes costs more.
-POOL_MIN_ROWS = 2000
-PKA_POOL_MIN_ROWS = 1  # chemsuite pKa takes seconds per molecule: always in worker processes
 KEY_ROLE = Qt.ItemDataRole.UserRole
 
 #: what is ticked the first time the dialog opens in a session: nothing
@@ -257,7 +254,7 @@ class DescriptorDialog(ToolDialog):
 
         def work(job):
             """``(rows done, {column: values})``: descriptors, then each fingerprint."""
-            executor = ctx.workers_for(len(cells), PKA_POOL_MIN_ROWS if pka else POOL_MIN_ROWS)
+            executor = ctx.workers_for(len(cells), pool_min_rows(pka))
             results: dict[str, object] = {}
             step = 0
 

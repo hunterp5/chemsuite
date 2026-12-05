@@ -27,13 +27,10 @@ from chemsuite.core.table.columns import NUMBER, TEXT, NumberColumn
 from chemsuite.core.wording import plural
 from chemsuite.plotting.data import numbers
 from chemsuite.sar.sali import Cliffs, sali_pairs
-from chemsuite.tools.similarity.common import (
-    FeatureChooser,
-    fingerprint_task,
-    labels,
-)
+from chemsuite.tools.shared.features import FeatureChooser, fingerprint_task, labels
+from chemsuite.tools.shared.panels import RerunPanel
+from chemsuite.tools.shared.rows import activity_combo, saved_rows
 
-from .common import RerunPanel, activity_combo, saved_rows, structure_cells
 from .sali_panel import SALI_COLUMN, SaliPanel
 
 PARTNER_COLUMN = "Cliff Partner"
@@ -154,7 +151,7 @@ def _compute(ctx: ToolContext, recipe: dict, done):
     skip_identical = bool(recipe["skip_identical"])
     column = recipe.get("groups")
     groups = ctx.texts(column, oids) if column and column in ctx.table else None
-    cells = structure_cells(ctx, recipe["structure"], oids)
+    cells = ctx.structure_inputs(recipe["structure"], oids)
     compute, remember = fingerprint_task(ctx, recipe["structure"], recipe["fingerprint"], oids)
 
     def work(job):

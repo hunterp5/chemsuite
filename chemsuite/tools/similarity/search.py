@@ -41,7 +41,7 @@ from chemsuite.io.formats import UnsupportedFormat, read_filter, split_suffix
 from chemsuite.similarity import model as sm
 from chemsuite.similarity.fusion import unit
 from chemsuite.similarity.run import RANKING
-from chemsuite.tools.superpose.poses import (
+from chemsuite.tools.shared.poses import (
     DELTA_E,
     new_reference_id,
     output_name,

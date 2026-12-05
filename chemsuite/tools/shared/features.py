@@ -13,7 +13,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Pieces shared by the similarity tools: choosing features and rows, cached fingerprints."""
+"""Choosing features (fingerprints, number columns) and naming rows, with cached fingerprints:
+shared by the similarity, SAR and chemical-space tools."""
 
 from __future__ import annotations
 

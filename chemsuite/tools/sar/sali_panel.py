@@ -45,12 +45,12 @@ from PySide6.QtWidgets import (
 from rdkit import Chem
 
 from chemsuite.app.document.tools import ToolContext, ToolPanel
-from chemsuite.app.widgets.result_table import Drawing
+from chemsuite.app.widgets.result_table import Drawing, ResultTable
 from chemsuite.core.depict import render_png
 from chemsuite.sar.cliff_depiction import CliffDrawing, cliff_depiction
 from chemsuite.sar.sali import Cliffs
 
-from .common import ResultTable, cell_mol
+from .common import cell_mol
 
 SALI_COLUMN = "Max SALI"
 SHOWN_PAIRS = 2000  # in the List (the steepest)

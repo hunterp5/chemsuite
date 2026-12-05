@@ -22,8 +22,8 @@ import numpy as np
 from PySide6.QtWidgets import QHBoxLayout, QPushButton, QVBoxLayout
 
 from chemsuite.app.document.tools import ToolContext, ToolPanel
+from chemsuite.app.widgets.result_table import ResultTable
 from chemsuite.sar.fragments import FragmentStat
-from chemsuite.tools.sar.common import ResultTable
 
 NO_ACTIVITY = "(none)"
 

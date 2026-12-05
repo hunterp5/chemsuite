@@ -24,7 +24,7 @@ import numpy as np
 from chemsuite.analysis.embedding import Features
 from chemsuite.analysis.fingerprints import counts_task, parse, variant
 from chemsuite.app.document.tools import ToolContext
-from chemsuite.tools.similarity.common import FeatureChooser, fingerprint_task
+from chemsuite.tools.shared.features import FeatureChooser, fingerprint_task
 
 
 def features_task(

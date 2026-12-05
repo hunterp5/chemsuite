@@ -20,89 +20,20 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QLabel,
     QLineEdit,
     QPushButton,
-    QVBoxLayout,
     QWidget,
 )
 
-from chemsuite.analysis.selectivity import looks_like_assay
-from chemsuite.app.document.tools import ToolContext, ToolPanel
-from chemsuite.app.widgets.result_table import ResultTable as ResultTable  # for the panels
+from chemsuite.app.document.tools import ToolContext
 from chemsuite.core.mols import mol_from_blob, mol_from_text
-from chemsuite.plotting.data import number_columns
 from chemsuite.sar.rgroups import POOL_MIN_ROWS as RGROUP_POOL_MIN_ROWS
 from chemsuite.sar.rgroups import Decomposition, decompose, parse_core, suggest_core
 
 MCS_SAMPLE = 50  # structures used to suggest a core
-
-
-def activity_combo(ctx: ToolContext) -> QComboBox:
-    combo = QComboBox()
-    names = number_columns(ctx.table)
-    combo.addItems(names)
-    first = next((n for n in names if looks_like_assay(n)), None)
-    if first:
-        combo.setCurrentText(first)
-    return combo
-
-
-def structure_cells(ctx: ToolContext, column: str, oids: np.ndarray) -> list:
-    return ctx.structure_inputs(column, oids)
-
-
-def saved_rows(ctx: ToolContext, state: dict, *columns: str) -> list[int]:
-    """The rows a saved analysis covered that are still in the table. Raises KeyError when
-    a column it used has gone (the panel is then not reopened)."""
-    for name in columns:
-        if name not in ctx.table:
-            raise KeyError(name)
-    oids = np.asarray(state.get("oids", []), dtype=np.int64)
-    return oids[np.isin(oids, ctx.table.oids)].tolist()
-
-
-class RerunPanel(ToolPanel):
-    """Stands in for an analysis panel reopened with its document while the analysis reruns,
-    then holds the result. The dock is in place at once, so the saved arrangement applies."""
-
-    def __init__(self, tool_id: str, title: str, state: dict) -> None:
-        super().__init__()
-        self.tool_id = tool_id
-        self._title = title
-        self._state = state
-        self.panel: ToolPanel | None = None
-        self.job = None
-        self.waiting = QLabel("Recalculating…")
-        self.waiting.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.waiting.setEnabled(False)
-        self._layout = QVBoxLayout(self)
-        self._layout.setContentsMargins(0, 0, 0, 0)
-        self._layout.addWidget(self.waiting)
-
-    def title(self) -> str:
-        return self.panel.title() if self.panel is not None else self._title
-
-    def fill(self, panel: ToolPanel) -> None:
-        self.panel = panel
-        self.job = None
-        self.waiting.hide()
-        self._layout.addWidget(panel)
-        panel.titleChanged.connect(self.titleChanged)
-        self.titleChanged.emit(panel.title())
-
-    def state(self) -> dict:
-        return self.panel.state() if self.panel is not None else self._state
-
-    def close_panel(self) -> None:
-        if self.job is not None and self.job.running:
-            self.job.cancel()
-        if self.panel is not None:
-            self.panel.close_panel()
 
 
 def cell_mol(cell):
@@ -161,7 +92,7 @@ class CoreChooser(QWidget):
             oids = ctx.table.oids[ctx.table.view()][:MCS_SAMPLE]
         oids = oids[:MCS_SAMPLE]
         column = self.structure.currentText()
-        mols = [cell_mol(c) for c in structure_cells(ctx, column, oids)] if column else []
+        mols = [cell_mol(c) for c in ctx.structure_inputs(column, oids)] if column else []
         try:
             smarts = suggest_core(mols)
         except ValueError as err:
@@ -198,7 +129,7 @@ def decompose_task(ctx: ToolContext, recipe: dict, oids: np.ndarray):
     """``work(job) -> Decomposition`` of *oids* onto the core *recipe* names
     (see :meth:`CoreChooser.recipe`)."""
     core = parse_core(recipe["core"])
-    cells = structure_cells(ctx, recipe["structure"], oids)
+    cells = ctx.structure_inputs(recipe["structure"], oids)
     exhaustive = bool(recipe["exhaustive"])
     executor = ctx.workers_for(len(cells), RGROUP_POOL_MIN_ROWS)
 

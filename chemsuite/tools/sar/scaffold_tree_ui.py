@@ -54,9 +54,9 @@ from chemsuite.core.wording import plural
 from chemsuite.plotting.data import number_columns, numbers
 from chemsuite.sar.matrix import AGGREGATES
 from chemsuite.sar.scaffold_tree import MEANINGS, ScaffoldTree, build
-
-from .common import RerunPanel, activity_combo, saved_rows, structure_cells
-from .matrix_panel import heat
+from chemsuite.tools.shared.colors import heat
+from chemsuite.tools.shared.panels import RerunPanel
+from chemsuite.tools.shared.rows import activity_combo, saved_rows
 
 TITLE = "Scaffold Tree"
 NOTHING = "None"  # Show: no summary column
@@ -381,7 +381,7 @@ class ScaffoldTreeDialog(ToolDialog):
 def _compute(ctx: ToolContext, recipe: dict, done):
     """Build the tree *recipe* describes in the background; then ``done(oids, tree)``."""
     oids = np.asarray(recipe["oids"], dtype=np.int64)
-    cells = structure_cells(ctx, recipe["structure"], oids)
+    cells = ctx.structure_inputs(recipe["structure"], oids)
     executor = ctx.workers_for(len(cells), POOL_MIN_ROWS)
 
     def work(job):

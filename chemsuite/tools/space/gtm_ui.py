@@ -40,7 +40,7 @@ from chemsuite.core.assets import Asset, PutAsset
 from chemsuite.core.table.columns import NumberColumn
 from chemsuite.core.wording import plural
 from chemsuite.plotting.data import number_columns
-from chemsuite.tools.similarity.common import FeatureChooser
+from chemsuite.tools.shared.features import FeatureChooser
 
 from .common import features_task
 

@@ -375,7 +375,7 @@ def test_sar_panels_restore(series, qtbot) -> None:
 
 def test_analysis_panels_reopen_with_the_document(series, qtbot, tmp_path) -> None:
     """Free-Wilson, Hansch, Matched Pairs and Activity Cliffs panels rerun on reopening."""
-    from chemsuite.tools.sar.common import RerunPanel
+    from chemsuite.tools.shared.panels import RerunPanel
 
     path = tmp_path / "constants.csv"
     path.write_text("smiles,pi\n*Cl,1.0\n*C,0.5\n*OC,-0.3\n*F,0.7\n*N,-0.4\n")

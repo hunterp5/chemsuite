@@ -41,7 +41,7 @@ from chemsuite.core.structure_input import read_structure
 from chemsuite.similarity.model import FUSIONS, Reference
 from chemsuite.superpose.run import mol_of_cell
 
-from .common import labels
+from ..shared.features import labels
 
 LISTED, SELECTION = "listed", "selection"
 

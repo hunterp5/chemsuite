@@ -32,22 +32,17 @@ from PySide6.QtWidgets import (
 
 from chemsuite.app.document.tools import ToolContext, ToolPanel
 from chemsuite.app.widgets.dialogs import RowsChoice, ToolDialog
+from chemsuite.app.widgets.result_table import ResultTable
 from chemsuite.core.mols import mol_to_blob, smiles_of
 from chemsuite.core.table.columns import NumberColumn, StructureColumn
 from chemsuite.core.wording import plural
 from chemsuite.plotting.data import numbers
 from chemsuite.sar.free_wilson import FreeWilson, free_wilson
 from chemsuite.sar.rgroups import HYDROGEN, Decomposition, assemble
+from chemsuite.tools.shared.panels import RerunPanel
+from chemsuite.tools.shared.rows import activity_combo, saved_rows
 
-from .common import (
-    CoreChooser,
-    RerunPanel,
-    ResultTable,
-    activity_combo,
-    decompose_task,
-    number_text,
-    saved_rows,
-)
+from .common import CoreChooser, decompose_task, number_text
 
 PREDICTED_COLUMN = "FW Predicted"
 UNMADE_LIMIT = 200

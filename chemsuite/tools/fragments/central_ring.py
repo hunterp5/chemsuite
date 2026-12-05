@@ -26,7 +26,6 @@ from chemsuite.app.widgets.dialogs import RowsChoice, ToolDialog
 from chemsuite.core.table.columns import StructureColumn
 from chemsuite.core.wording import plural
 from chemsuite.sar.central_ring import POOL_MIN_ROWS, CentralRings, central_ring_rows
-from chemsuite.tools.sar.common import structure_cells
 
 CORE_COLUMN = "Core"
 
@@ -70,7 +69,7 @@ class CentralRingDialog(ToolDialog):
     def run(self):
         ctx = self.ctx
         oids = self.rows.oids()
-        cells = structure_cells(ctx, self.structure.currentText(), oids)
+        cells = ctx.structure_inputs(self.structure.currentText(), oids)
 
         def work(job):
             return central_ring_rows(

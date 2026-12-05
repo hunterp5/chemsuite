@@ -300,12 +300,12 @@ class CampaignPanel(ToolPanel):
         if not made.count:
             self.ctx.show_message("The run's folder has no molecules")
             return
-        from chemsuite.tools.reactions.enumerate import new_table
+        from chemsuite.core.table import Table
 
         from .table import table_of
 
         text = f"{made.count:,} molecules from {campaign.title}"
-        self.ctx.open_table(new_table(table_of(made)), text)
+        self.ctx.open_table(Table.from_values(table_of(made)), text)
 
     def forget_campaign(self) -> None:
         campaign = self.current()

@@ -38,14 +38,13 @@ from chemsuite.app.widgets.flow_layout import FlowRow, compact, field
 from chemsuite.core.table import Changed
 from chemsuite.plotting.data import number_columns, numbers, shown_oids
 from chemsuite.sar.matrix import AGGREGATES, SarMatrix, build_matrix
+from chemsuite.tools.shared.colors import heat
+from chemsuite.tools.shared.rows import activity_combo
 
-from .common import activity_combo, number_text
+from .common import number_text
 
 DELAY_MS = 300
 NONE = "(none)"
-LOW = QColor(214, 96, 77)
-MID = QColor(247, 247, 247)
-HIGH = QColor(77, 172, 120)
 OIDS_ROLE = Qt.ItemDataRole.UserRole
 
 
@@ -54,19 +53,6 @@ def label_columns(ctx: ToolContext) -> list[str]:
     table = ctx.table
     numeric = set(number_columns(table))
     return [n for n in table.column_names if n not in numeric and table.kind(n) != "structure"]
-
-
-def heat(value: float, low: float, high: float, higher_is_better: bool = True) -> QColor:
-    """Red (worst) through white to green (best)."""
-    if not math.isfinite(value) or high <= low:
-        return MID
-    t = (value - low) / (high - low) * 2 - 1
-    if not higher_is_better:
-        t = -t
-    end = HIGH if t > 0 else LOW
-    t = min(1.0, abs(t))
-    mix = [round(a + (b - a) * t) for a, b in zip(MID.getRgb()[:3], end.getRgb()[:3], strict=True)]
-    return QColor(*mix)
 
 
 class SarMatrixPanel(ToolPanel):

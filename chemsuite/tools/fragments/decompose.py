@@ -34,7 +34,7 @@ from chemsuite.sar.fragments import (
     fragment_rows,
     fragment_stats,
 )
-from chemsuite.tools.sar.common import activity_combo, structure_cells
+from chemsuite.tools.shared.rows import activity_combo
 
 NO_ACTIVITY = "(none)"
 #: the method's name is the prefix of its columns ("BRICS 1", "RECAP 1", …)
@@ -143,7 +143,7 @@ class FragmentsDialog(ToolDialog):
         ctx = self.ctx
         source = self.structure.currentText()
         oids = self.rows.oids()
-        cells = structure_cells(ctx, source, oids)
+        cells = ctx.structure_inputs(source, oids)
         method = self.method.value()
         min_size = self.min_size.value()
         plain = self.plain.isChecked()
@@ -279,7 +279,8 @@ def make_panel(
 
 def restore(ctx: ToolContext, state: dict):
     """Reopen a saved panel: fragment the rows it covered again."""
-    from chemsuite.tools.sar.common import RerunPanel, saved_rows
+    from chemsuite.tools.shared.panels import RerunPanel
+    from chemsuite.tools.shared.rows import saved_rows
 
     from .panel import FragmentPanel
 
@@ -291,7 +292,7 @@ def restore(ctx: ToolContext, state: dict):
     recipe = {"structure": structure, "min_size": min_size, "plain": plain}
     holder = RerunPanel(FragmentPanel.tool_id, f"{method.upper()} Fragments", state)
     ctx.add_panel(holder, holder.title())
-    cells = structure_cells(ctx, structure, oids)
+    cells = ctx.structure_inputs(structure, oids)
     values = activity_values(ctx, activity, oids)
     work = fragments_work(ctx, cells, method, min_size, plain, values)
     name = activity if values is not None else NO_ACTIVITY

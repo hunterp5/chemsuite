@@ -34,6 +34,7 @@ from PySide6.QtWidgets import (
 
 from chemsuite.app.document.tools import ToolContext, ToolPanel
 from chemsuite.app.widgets.dialogs import RowsChoice, Segmented, ToolDialog, inline
+from chemsuite.app.widgets.result_table import ResultTable
 from chemsuite.core.table.columns import NumberColumn
 from chemsuite.core.wording import plural
 from chemsuite.plotting.data import numbers
@@ -47,8 +48,10 @@ from chemsuite.sar.hansch import (
     hansch,
     load_constants,
 )
+from chemsuite.tools.shared.panels import RerunPanel
+from chemsuite.tools.shared.rows import activity_combo, saved_rows
 
-from .common import CoreChooser, RerunPanel, ResultTable, activity_combo, decompose_task, saved_rows
+from .common import CoreChooser, decompose_task
 from .free_wilson_ui import fit_summary
 
 PREDICTED_COLUMN = "Hansch Predicted"

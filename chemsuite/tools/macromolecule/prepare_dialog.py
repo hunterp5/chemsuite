@@ -43,7 +43,7 @@ from chemsuite.macromolecule.workspace.reports import PrepareReport, Row
 from chemsuite.macromolecule.workspace.session import DERIVED_FROM
 from chemsuite.simulate.spec import MinimiseSettings
 
-from ..pka import model as pka_model
+from . import ligand_pka as pka_model
 from . import minimise
 from .minimise_options import MinimiseFields
 from .prepare_options import OptionsFields, describe, settings_of

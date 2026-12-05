@@ -36,7 +36,6 @@ from chemsuite.core.mols import mol_from_text, parse_structure
 from chemsuite.core.table import Table
 from chemsuite.core.table.columns import StructureColumn
 from chemsuite.core.wording import plural
-from chemsuite.tools.reactions.enumerate import new_table
 
 NO_LIMIT = -1.0  # a spin box at its minimum means "not checked"
 PRODUCT = "Product"
@@ -210,7 +209,7 @@ def canonical_smiles(texts: list[str]) -> list[str]:
 def products_table(made: Recombined) -> Table:
     """One row per product."""
     blobs = [parse_structure(text)[0] for text in made.products]
-    return new_table({PRODUCT: StructureColumn.from_parsed(blobs, made.products)})
+    return Table.from_values({PRODUCT: StructureColumn.from_parsed(blobs, made.products)})
 
 
 def finish(ctx: ToolContext, made: Recombined, pool: int) -> None:

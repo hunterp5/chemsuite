@@ -40,7 +40,7 @@ from chemsuite.macromolecule.structure.model import Structure
 from chemsuite.macromolecule.workspace.reports import PrepareReport, Row
 from chemsuite.macromolecule.workspace.reviews import Review
 
-from ..pka import model as pka_model
+from . import ligand_pka as pka_model
 from .prepare_dialog import (
     PrepareDialog,
     included_of,

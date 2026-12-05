@@ -33,8 +33,8 @@ from chemsuite.app.widgets.dialogs import FitChoice, RowsChoice, Segmented, Tool
 from chemsuite.core.table.columns import NumberColumn
 from chemsuite.core.wording import plural
 from chemsuite.plotting.data import colorable_columns, number_columns
-from chemsuite.tools.sar.common import activity_combo
-from chemsuite.tools.similarity.common import FeatureChooser
+from chemsuite.tools.shared.features import FeatureChooser
+from chemsuite.tools.shared.rows import activity_combo
 
 from .common import features_task
 from .map_options import NONE, OPTIONS, MethodOptions, PcaOptions

@@ -443,9 +443,9 @@ def finish(
     if append:
         ctx.add_rows(made.columns, f"Optimize ({title})", structures=made.structures)
     else:
-        from chemsuite.tools.reactions.enumerate import new_table
+        from chemsuite.core.table import Table
 
         from .table import table_of
 
-        ctx.open_table(new_table(table_of(made)), text)
+        ctx.open_table(Table.from_values(table_of(made)), text)
     ctx.show_message(text)

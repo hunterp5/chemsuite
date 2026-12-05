@@ -26,8 +26,9 @@ from chemsuite.app.widgets.dialogs import RowsChoice, ToolDialog
 from chemsuite.core.wording import plural
 from chemsuite.plotting.data import number_columns, numbers
 from chemsuite.sar.mmp import Pair, Transform, find_pairs, transforms
+from chemsuite.tools.shared.panels import RerunPanel
+from chemsuite.tools.shared.rows import activity_combo, saved_rows
 
-from .common import RerunPanel, activity_combo, saved_rows, structure_cells
 from .mmp_panel import NO_ACTIVITY, MmpPanel, panel_title, transform_rows
 
 POOL_MIN_ROWS = 1000  # fragmenting is slow per molecule: worth the worker start-up early
@@ -130,7 +131,7 @@ def _compute(ctx: ToolContext, recipe: dict, done):
     """Find the pairs *recipe* describes in the background; then
     ``done(oids, activity, pairs, found, rows, cells)`` (*cells*: the structures searched)."""
     oids = np.asarray(recipe["oids"], dtype=np.int64)
-    cells = structure_cells(ctx, recipe["structure"], oids)
+    cells = ctx.structure_inputs(recipe["structure"], oids)
     name = recipe["activity"]
     activity = numbers(ctx.table, name, oids) if name != NO_ACTIVITY else np.full(len(oids), np.nan)
     max_variable, min_pairs = int(recipe["max_variable"]), int(recipe["min_pairs"])

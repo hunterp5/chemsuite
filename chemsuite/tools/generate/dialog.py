@@ -245,11 +245,11 @@ def finish(ctx: ToolContext, made: Generated, title: str, *, append: bool) -> No
     if append:
         ctx.add_rows(made.columns, f"Generate ({title})", structures=made.structures)
     else:
-        from chemsuite.tools.reactions.enumerate import new_table
+        from chemsuite.core.table import Table
 
         from .table import table_of
 
-        ctx.open_table(new_table(table_of(made)), _summary(made, title))
+        ctx.open_table(Table.from_values(table_of(made)), _summary(made, title))
     ctx.show_message(_summary(made, title))
 
 

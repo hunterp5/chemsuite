@@ -26,7 +26,7 @@ from chemsuite.app.widgets.dialogs import RowsChoice, ToolDialog
 from chemsuite.core.table.columns import NumberColumn
 from chemsuite.core.wording import plural
 
-from .common import FeatureChooser, fingerprint_task
+from ..shared.features import FeatureChooser, fingerprint_task
 
 CLUSTER_COLUMN = "Cluster"
 METHOD_HELP = {

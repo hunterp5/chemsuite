@@ -24,7 +24,7 @@ from chemsuite.generate.result import Generated
 
 
 def table_of(made: Generated | LearnResult) -> dict[str, object]:
-    """*made* as columns for :func:`chemsuite.tools.reactions.enumerate.new_table`.
+    """*made* as columns for :meth:`chemsuite.core.table.Table.from_values`.
 
     A sampling run's molecules and a campaign's are the same thing here: columns of text, some of
     which are structures and some numbers.

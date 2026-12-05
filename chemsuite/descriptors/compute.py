@@ -38,6 +38,16 @@ CHUNK_ROWS = 500
 INLINE_CHUNK_ROWS = 50
 #: the same with a chemsuite pKa descriptor (seconds per molecule)
 PKA_CHUNK_ROWS, PKA_INLINE_CHUNK_ROWS = 2, 1
+#: Below this many rows the work runs on the job's thread: starting worker processes costs more.
+POOL_MIN_ROWS = 2000
+#: chemsuite pKa takes seconds per molecule: with a pKa descriptor, always in worker processes.
+PKA_POOL_MIN_ROWS = 1
+
+
+def pool_min_rows(pka: bool) -> int:
+    """The fewest rows worth worker processes, with or without a chemsuite pKa descriptor."""
+    return PKA_POOL_MIN_ROWS if pka else POOL_MIN_ROWS
+
 
 # Expected per-molecule failures (odd valences, InChI errors…); the cell is left blank.
 _FAILURES = (ValueError, RuntimeError, ArithmeticError, KeyError, IndexError)
