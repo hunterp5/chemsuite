@@ -386,11 +386,6 @@ class TextColumn(Column):
         per_code = np.fromiter((predicate(s) for s in strings), dtype=np.bool_, count=len(strings))
         return per_code[self._codes]
 
-    def unique_values(self) -> list[str]:
-        """Distinct non-blank values present in the column, in natural order."""
-        used = np.unique(self._codes)
-        return sorted((self._dict.strings[c] for c in used.tolist() if c), key=natural_key)
-
     def take(self, slots: np.ndarray) -> TextColumn:
         return TextColumn(self._codes[slots], self._dict)
 

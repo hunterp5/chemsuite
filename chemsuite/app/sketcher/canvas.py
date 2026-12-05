@@ -374,9 +374,6 @@ class SketchCanvas(QWidget):
         elif hit.kind in ("arrow", "plus"):
             self.select_objects([hit.id], add)
 
-    def selection_atoms(self) -> set[int]:
-        return set(self.selected_atoms)
-
     # -- clipboard ---------------------------------------------------------------------------
 
     def copy(self) -> bool:

@@ -124,7 +124,6 @@ SIZED = ("morgan2", "morgan3", "fcfp4", "rdkit", "atompair", "torsion")
 RADIUS = {"morgan2": 2, "morgan3": 3, "fcfp4": 2}
 SIZES = (512, 1024, 2048, 4096)
 RADII = (1, 2, 3, 4)
-DEFAULT_BITS = 2048
 
 
 @dataclass(frozen=True)

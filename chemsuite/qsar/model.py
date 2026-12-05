@@ -46,7 +46,7 @@ from __future__ import annotations
 import io
 import json
 import zipfile
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -328,13 +328,3 @@ def unpack(data: bytes) -> Model:
 def load(path: Path) -> Model:
     """The model saved at *path*."""
     return unpack(Path(path).read_bytes())
-
-
-@dataclass(frozen=True)
-class Lineage:
-    """One line of a model's history, as the panel shows it."""
-
-    date: str
-    note: str
-    rows: int
-    scores: dict[str, float] = field(default_factory=dict)

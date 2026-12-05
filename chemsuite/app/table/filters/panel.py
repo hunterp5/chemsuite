@@ -182,11 +182,6 @@ class FilterPanel(QWidget):
             for card in list(self._cards):
                 self.remove_filter(card)
 
-    def set_all_enabled(self, on: bool) -> None:
-        for card in self._cards:
-            card.set_enabled(on)
-        self.apply_now()
-
     def close(self) -> bool:
         self._unsubscribe()
         for card in self._cards:

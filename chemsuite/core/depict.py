@@ -66,7 +66,7 @@ def depiction_mol(mol: Chem.Mol) -> Chem.Mol:
     """*mol* itself if it has 2D coordinates, else a copy with a computed 2D layout.
 
     3D structures (conformers) are drawn without their explicit hydrogens, as chemists draw.
-    Each kept atom of such a copy remembers its index in *mol* (see :func:`drawn_atoms`), since
+    Each kept atom of such a copy remembers its index in *mol* (see :func:`drawn_highlight`), since
     removing hydrogens renumbers the rest.
     """
     if mol.GetNumConformers() and not mol.GetConformer().Is3D():
@@ -83,18 +83,6 @@ def depiction_mol(mol: Chem.Mol) -> Chem.Mol:
     with rdBase.BlockLogs():
         rdDepictor.Compute2DCoords(copy)
     return copy
-
-
-def drawn_atoms(shown: Chem.Mol, atoms: Sequence[int]) -> list[int]:
-    """*atoms*, which index the molecule as given, as indices into *shown*.
-
-    The two numberings differ only when :func:`depiction_mol` removed hydrogens; an atom that
-    is not drawn (a hydrogen, or an index past the end) is left out.
-    """
-    where = _drawn_index(shown)
-    if where is None:
-        return [atom for atom in atoms if atom < shown.GetNumAtoms()]
-    return [where[atom] for atom in atoms if atom in where]
 
 
 def _drawn_index(shown: Chem.Mol) -> dict[int, int] | None:

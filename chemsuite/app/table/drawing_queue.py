@@ -114,13 +114,3 @@ class DrawingQueue(QObject):
                 self._views.pop(0)  # everything around it is drawn
         if not self._waiting and not self._views:
             self._timer.stop()
-
-    def drain(self) -> None:
-        """Make every waiting drawing now (tests, and pictures of the table)."""
-        while self._waiting:
-            _key, (view, index, draw) = self._waiting.popitem(last=True)
-            if index.isValid():
-                draw()
-                view.viewport().update()
-        self._views.clear()
-        self._timer.stop()

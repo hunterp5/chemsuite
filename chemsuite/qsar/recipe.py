@@ -22,7 +22,7 @@ same recipe, data and seed give the same model back.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Any
 
 from chemsuite.analysis import fingerprints
@@ -160,20 +160,6 @@ class Recipe:
     @property
     def needs_structures(self) -> bool:
         return bool(self.descriptors or self.fingerprints)
-
-    def with_pool(
-        self,
-        descriptors: tuple[str, ...] | None = None,
-        fingerprints: tuple[str, ...] | None = None,
-        columns: tuple[str, ...] | None = None,
-    ) -> Recipe:
-        """The same recipe over another feature pool."""
-        return replace(
-            self,
-            descriptors=self.descriptors if descriptors is None else descriptors,
-            fingerprints=self.fingerprints if fingerprints is None else fingerprints,
-            columns=self.columns if columns is None else columns,
-        )
 
     def as_json(self) -> dict[str, Any]:
         """Plain types only, in a stable order, for the model archive's manifest."""

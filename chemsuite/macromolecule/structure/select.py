@@ -137,10 +137,6 @@ def _matches(column: np.ndarray, patterns: list[str], upper: bool = True) -> Mas
     return mask
 
 
-def _per_atom(residue_mask: Mask) -> _Eval:
-    return lambda c: residue_mask[c.structure.residue_of]
-
-
 def _kinds(*kinds: int) -> _Eval:
     return lambda c: np.isin(c.structure.atom_kind, kinds)
 

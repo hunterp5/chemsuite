@@ -415,11 +415,6 @@ class SequenceView(QScrollArea):
         hint = self.strip.sizeHint()
         return QSize(400, min(hint.height(), 4 * self.strip.row_height) + 16)
 
-    def scroll_to(self, protein: str, residue: int) -> None:
-        box = self.strip.show_residue(protein, residue)
-        if box is not None:
-            self.ensureVisible(box.center().x(), box.center().y(), 60, 0)
-
 
 class SequenceWindow(QWidget):
     """The viewer's Sequence window: the strip, and a status line naming what is under the

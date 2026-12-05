@@ -17,7 +17,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from dataclasses import dataclass
 
 import numpy as np
@@ -95,7 +94,3 @@ def selectivity(
         for judged, potent, low in zip(measured & np.isfinite(p), cutoff, minimum, strict=True)
     ]
     return SelectivityResult(by_target, minimum, narrow)
-
-
-def off_target_candidates(names: Sequence[str], primary: str) -> list[str]:
-    return [n for n in names if n != primary and looks_like_assay(n)]

@@ -31,7 +31,6 @@ from PySide6.QtWidgets import (
     QApplication,
     QProxyStyle,
     QStyle,
-    QStyleFactory,
     QStyleOptionHeader,
 )
 
@@ -66,11 +65,6 @@ def _remember(app: QApplication) -> None:
         _original["style"] = app.style().name()
         _original["palette"] = QPalette(app.palette())
         _original["font"] = QFont(app.font())
-
-
-def fusion_palette() -> QPalette:
-    style = QStyleFactory.create("Fusion")
-    return style.standardPalette() if style is not None else QPalette()
 
 
 def light_palette() -> QPalette:

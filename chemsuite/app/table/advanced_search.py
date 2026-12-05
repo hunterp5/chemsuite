@@ -489,12 +489,6 @@ class AdvancedSearchPanel(QWidget):
         """Add a nested group to the top-level group."""
         return self.root.add_group(search)
 
-    def remove_row(self, row: CriterionRow) -> None:
-        for group in [self.root, *self.root.groups()]:
-            if row in group.items:
-                group.remove(row)
-                return
-
     def current_search(self) -> CriteriaSearch:
         return self.root.search()
 

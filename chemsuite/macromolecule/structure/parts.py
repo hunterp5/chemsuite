@@ -86,14 +86,6 @@ def included(s: Structure, left_out: np.ndarray) -> Structure:
     return s.subset(~np.asarray(left_out, dtype=bool))
 
 
-def whole_residues(s: Structure, atoms: np.ndarray) -> np.ndarray:
-    """*atoms* grown to the whole residues they touch."""
-    out = np.zeros(s.n_atoms, dtype=bool)
-    if atoms.any():
-        out = np.isin(s.residue_of, np.unique(s.residue_of[atoms]))
-    return out
-
-
 def restore(done: Structure, original: Structure, left_out: np.ndarray) -> Structure:
     """*done* (a calculation's result on :func:`included`) with *original*'s atoms *left_out*
     put back as they were, uids kept: each residue at the end of its chain, a chain left out

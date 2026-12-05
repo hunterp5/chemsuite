@@ -100,12 +100,6 @@ def key_of(kind: str, label: str) -> str:
     return f"{kind}:{label}"
 
 
-def action_title(action: str) -> str:
-    if action.startswith(LETTER):
-        return f"Keep {action[len(LETTER) :]}"
-    return ACTION_TITLES.get(action, action)
-
-
 # -- finding -------------------------------------------------------------------------------
 def issues(
     s: Structure,

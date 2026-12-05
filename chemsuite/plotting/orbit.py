@@ -103,11 +103,6 @@ class OrbitCamera:
         whether each is in front of the camera."""
         return project(points, self.matrix(width, height), width, height)
 
-    def eye_direction(self) -> np.ndarray:
-        """The unit vector from the centre towards the camera."""
-        e, a = math.radians(self.elevation), math.radians(self.azimuth)
-        return np.array([math.cos(e) * math.cos(a), math.cos(e) * math.sin(a), math.sin(e)])
-
     # -- moving ---------------------------------------------------------------------------------
     def turn(self, dx: float, dy: float) -> None:
         """A drag of (dx, dy) pixels: a degree a pixel; the elevation stops at the poles."""

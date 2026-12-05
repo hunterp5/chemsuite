@@ -171,10 +171,3 @@ class QsarModels:
         self._revision += 1
 
     # -- the panel -------------------------------------------------------------------------
-    def panel_state(self) -> dict[str, Any]:
-        return dict(self._panel)
-
-    def set_panel_state(self, state: dict[str, Any]) -> None:
-        if state != self._panel:
-            self._panel = dict(state)
-            self._revision += 1

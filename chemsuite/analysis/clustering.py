@@ -38,7 +38,6 @@ METHODS = {
 }
 LINKAGES = {"average": "Average", "complete": "Complete", "single": "Single", "ward": "Ward"}
 MAX_HIERARCHICAL = 8000  # the full distance matrix grows with the square of the rows
-BUTINA_WARN_ROWS = 50_000
 Progress = Callable[[int, int], None]
 
 

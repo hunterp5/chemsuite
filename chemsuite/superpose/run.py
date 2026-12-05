@@ -164,19 +164,6 @@ def probe_fits(
     return out
 
 
-def best_over_references(
-    mol: Chem.Mol, references: Sequence[Chem.Mol], settings: Settings
-) -> tuple[int, Fit] | None:
-    """Which of *references* *mol* fits best, and that fit (None: none of them, or no embed)."""
-    fits = fits_over_references(mol, references, settings)
-    if fits is None:
-        return None
-    found = [(i, f) for i, f in enumerate(fits) if f is not None]
-    if not found:
-        return None
-    return max(found, key=lambda pair: pair[1].key(settings.method))
-
-
 def superpose_chunk(args: tuple[Settings, bytes, str, Sequence[Cell]]) -> list[tuple]:
     """``(blob, display, conformer number, scores, ΔE)`` per cell (a picklable worker entry
     point); a blank, invalid or failed cell gives ``(b"", "", nan, nans, nan)``. ΔE is the kept

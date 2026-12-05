@@ -72,7 +72,6 @@ CARVE_DISTANCES = (3.0, 5.0, 8.0, 12.0)
 #: how a surface is drawn: filled, as its wire frame, or as dots
 SOLID, MESH, DOTS = "solid", "mesh", "dots"
 SURFACE_STYLES = {SOLID: "Solid", MESH: "Mesh", DOTS: "Dots"}
-CARTOON_PICK_RADIUS = 1.2
 #: the parts a deferring display builds in the background
 DEFERRED = ("surface", "pocket", "interactions", "cartoon", "potential")
 #: a cartoon of more residues than this is built in the background

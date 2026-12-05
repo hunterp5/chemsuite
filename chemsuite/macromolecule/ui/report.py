@@ -43,7 +43,6 @@ from chemsuite.macromolecule.workspace.reports import PrepareReport
 #: the tool that reopens this panel with the document
 TOOL_ID = "protein-prepare"
 WARN = "⚠"
-WARN_COLOUR = "#c77700"
 HEADERS = ("", "Residue", "What was done")
 
 
