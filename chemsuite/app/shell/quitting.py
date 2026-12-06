@@ -21,7 +21,7 @@ the last one.
 - Closing the last one asks about every job the user started, from any window, and
   names the background tasks that stop with them. Background work alone stops without asking.
 - Once the last document window has closed, every other window (the Log, a Sketcher, tool
-  windows) closes too and the app quits; ``main.run_app`` then stops whatever still runs.
+  windows) closes too and the app quits; ``startup.run`` then stops whatever still runs.
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from .jobs import JobRunner
 
 
 class _State:
-    #: Set by ``main.run_app`` only: closing the last document window quits the app. Tests
+    #: Set by ``startup.run`` only: closing the last document window quits the app. Tests
     #: open and close windows freely without quitting the test application.
     with_last_window = False
 
