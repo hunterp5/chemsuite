@@ -265,7 +265,7 @@ def _dock(window, qtbot):
 
 
 def test_the_poses_panel_docks_in_the_viewers_window(opened, qtbot, no_vina) -> None:
-    from chemsuite.app.document.panel_window import PanelWindow
+    from chemsuite.app.widgets.docking.panel_window import PanelWindow
 
     viewer = tool.open_viewer(ToolContext(opened))
     panel = _dock(opened, qtbot)

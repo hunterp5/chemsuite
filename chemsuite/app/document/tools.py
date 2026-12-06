@@ -60,8 +60,8 @@ from chemsuite.plotting.data import scope_oids
 
 from ..shell.jobs import QUEUE, Job
 from ..table.highlights import set_source
+from ..widgets.docking.panel_window import PanelWindow
 from ..widgets.panel import ToolPanel as ToolPanel  # what a tool's panel is built on
-from .panel_window import PanelWindow
 
 if TYPE_CHECKING:
     from ..widgets.pair_scatter import PairScatter

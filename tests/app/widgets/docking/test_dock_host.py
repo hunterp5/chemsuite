@@ -25,7 +25,7 @@ import json
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget
 
-from chemsuite.app.document.panel_window import PanelWindow
+from chemsuite.app.widgets.docking.panel_window import PanelWindow
 from chemsuite.app.widgets.panel import ToolPanel
 from chemsuite.core import layout
 from tests.gui import gui

@@ -164,7 +164,7 @@ def test_preparing_keeps_its_record_and_a_second_run_keeps_what_the_first_built(
 
 def test_the_report_docks_in_the_viewers_window(opened, qtbot) -> None:
     """A result worked out in the viewer shows there, not beside the table in another window."""
-    from chemsuite.app.document.panel_window import PanelWindow
+    from chemsuite.app.widgets.docking.panel_window import PanelWindow
 
     viewer = ToolContext(opened).find_panel(tool.TOOL_ID)
     assert isinstance(viewer.window(), PanelWindow)

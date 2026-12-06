@@ -17,7 +17,7 @@
 """The table window's layout: the Layout menu, and saving the window's arrangement.
 
 Panes (plots, the Browser) dock left of, right of or below the table, side by side, stacked or
-as tabs; moving them is the window's :class:`~chemsuite.app.document.dock_host.DockHost`
+as tabs; moving them is the window's :class:`~chemsuite.app.widgets.docking.dock_host.DockHost`
 (``window.tool_panels``), which also keeps Filters pinned at the right edge at a fixed width
 (``FILTER_WIDTH``) and Advanced Search in a window of its own.
 
@@ -45,8 +45,8 @@ from chemsuite.core import layout
 from chemsuite.core.layout import GRID, SIDE, STACKED, TABS
 
 from ..table import highlights
-from . import dock_host
-from .dock_host import PanePolicy
+from ..widgets.docking import dock_host
+from ..widgets.docking.dock_host import PanePolicy
 
 if TYPE_CHECKING:
     from .main_window import MainWindow

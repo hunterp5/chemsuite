@@ -187,7 +187,7 @@ def test_tabbed_panes_show_their_tabs_in_the_header(data, qtbot):
 
 
 def test_header_tabs_share_the_width_when_crowded():
-    from chemsuite.app.document.panel_dock import _fit
+    from chemsuite.app.widgets.docking.panel_dock import _fit
 
     assert _fit([50, 60], 200, 44) == [50, 60]
     fitted = _fit([200, 60, 100], 240, 44)

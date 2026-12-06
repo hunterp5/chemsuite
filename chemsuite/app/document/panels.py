@@ -41,10 +41,10 @@ from PySide6.QtWidgets import QMenuBar, QWidget
 from chemsuite.core import layout
 
 from ..shell.windows import ToolWindow
+from ..widgets.docking.dock_host import BOTTOM, LEFT, RIGHT, DockHost
+from ..widgets.docking.panel_dock import PanelDock
+from ..widgets.docking.panel_window import PanelWindow
 from ..widgets.panel import ToolPanel
-from .dock_host import BOTTOM, LEFT, RIGHT, DockHost
-from .panel_dock import PanelDock
-from .panel_window import PanelWindow
 
 if TYPE_CHECKING:
     from .main_window import MainWindow

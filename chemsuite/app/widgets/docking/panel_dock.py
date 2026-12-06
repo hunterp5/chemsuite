@@ -25,7 +25,7 @@ lasso…), then settings, undock and close. A panel (a ``ToolPanel``) opts into 
 * ``attach_header(bool)``: told when its top edge now meets the header, to square its corners.
 
 Where the headers' tabs come from and what Arrange offers is the window's
-:class:`~chemsuite.app.document.dock_host.DockHost`.
+:class:`~chemsuite.app.widgets.docking.dock_host.DockHost`.
 
 Mouse presses on the header's empty space and on the title (when not editing) fall through to
 the dock, so dragging the header still moves the panel.
@@ -64,8 +64,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from ..shell.glyphs import glyph
-from ..widgets.panel import ToolPanel
+from ...shell.glyphs import glyph
+from ..panel import ToolPanel
 
 if TYPE_CHECKING:
     from .dock_host import DockHost

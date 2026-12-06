@@ -85,10 +85,10 @@ from ..table.structure_copy import FORMATS as COPY_FORMATS
 from ..table.structure_copy import REACTION_FORMATS, copy_reactions, copy_structures
 from ..table.structure_search import StructureSearcher
 from ..table.table_view import TableView
+from ..widgets.docking.panel_dock import HIDE_DOCK_TABS, PanelDock
 from ..widgets.structure_clipboard import copy_structure
 from . import dock_layout, file_actions, menu_corner, session
 from .dock_layout import LAYOUT_KEY
-from .panel_dock import HIDE_DOCK_TABS, PanelDock
 from .panels import DocumentPanels
 from .status_bar import StatusBar
 from .structure_search_dialog import StructureSearchDialog, open_structure_search
