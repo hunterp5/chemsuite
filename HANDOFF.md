@@ -17,8 +17,21 @@ other machine can pick it up. Update it at the end of a session that leaves work
     - the structure commands run through `tools/macromolecule/host.py` (`WorkbenchHost`):
       `common.py` holds the commands, `DocumentHost` runs them in a table document, and rows
       are reached only through `host.ctx`.
+  - **Phase S1 is done:** `chemsuite/workbench` (`chemsuite-viewer`, or
+    `python -m chemsuite.workbench`). It opens one window per `.cspx`; the file keeps the
+    window's layout; it has New Window, Open Recent (`files.recent_sessions`), Save Session As,
+    Close Window, Settings and Help; it asks to save on close. Tests are in `tests/workbench`.
+    **After pulling, run `pip install -e .` once on each machine** for the `chemsuite-viewer`
+    command. Never run it from a worktree: the venv is shared, and it would repoint `chemsuite`
+    for every session.
+  - **Where S1 differs from the plan:**
+    - Ctrl+S stays the PDB Save, with Save Session on Ctrl+Shift+S, as in the embedded viewer.
+    - The window's own menus are in `workbench/window.py`; there is no `menus.py`.
+    - "Wording follows the host" (Send to chemsuite in place of the "…to Table" commands)
+      waits for S3. Alone, those commands are grayed out.
   - **Waiting:** `dock.py` and `dock_dialog.py` stay on `ctx` until the ligand-input work (SMILES
-    and files as ligand sources) lands on `dev`. Then S2 moves them onto the host.
+    and files as ligand sources) lands on `dev`. Then S2 moves them onto the host. Next is S3,
+    the bridge.
   - **Known failure, not caused by this work:** `tests/tools/similarity/test_similarity_ui.py`
     crashes the test process with `Windows fatal exception: access violation` in
     `kit.py:377` (`_FitScroll.__init__`, which a tool dialog builds). It happens when the file is
