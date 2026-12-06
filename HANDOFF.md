@@ -5,6 +5,25 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **Standalone Macromolecule Viewer** (plan approved 2026-12-06, [docs/VIEWER_APP_PLAN.md](docs/VIEWER_APP_PLAN.md)):
+  a second app, `chemsuite-viewer`, with a bridge that sends results to chemsuite. The work is
+  on the **`viewer-app` branch** (worktree `.claude/worktrees/viewer-app` on the Windows PC),
+  merged into `dev` phase by phase.
+  - **Phase S0 is done apart from the dock files:**
+    - the docks and `PanelWindow` now live in `app/widgets/docking`;
+    - `app/shell/startup.py` is the shared start-up (each app has its own taskbar id and log
+      files);
+    - settings saves merge, so two apps sharing one settings file keep each other's changes;
+    - the structure commands run through `tools/macromolecule/host.py` (`WorkbenchHost`):
+      `common.py` holds the commands, `DocumentHost` runs them in a table document, and rows
+      are reached only through `host.ctx`.
+  - **Waiting:** `dock.py` and `dock_dialog.py` stay on `ctx` until the ligand-input work (SMILES
+    and files as ligand sources) lands on `dev`. Then S2 moves them onto the host.
+  - **Known failure, not caused by this work:** `tests/tools/similarity/test_similarity_ui.py`
+    crashes the test process with `Windows fatal exception: access violation` in
+    `kit.py:377` (`_FitScroll.__init__`, which a tool dialog builds). It happens when the file is
+    run alone, and on `dev` at `c964cd2` too. Not investigated.
+
 - **Architecture review done** (2026-12-05, Windows; rules in `docs/ARCHITECTURE.md`). Every
   package but `app` and `tools` is Qt-free by default; cross-tool code lives in `tools/shared`
   and `test_tools_import_no_other_tools_internals` holds it; `app/` subpackages are layered
