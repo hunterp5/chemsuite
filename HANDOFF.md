@@ -5,6 +5,15 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **Architecture review done** (2026-12-05, Windows; rules in `docs/ARCHITECTURE.md`). Every
+  package but `app` and `tools` is Qt-free by default; cross-tool code lives in `tools/shared`
+  and `test_tools_import_no_other_tools_internals` holds it; `app/` subpackages are layered
+  (`test_the_app_layers_point_down`); 23 unused definitions removed. **On the Mac:** the
+  launcher moved to `chemsuite.app.main`, so rerun `pip install -e .`. **Owed:** move
+  `tools/qsar/endpoint_dialog.py` to `tools/shared` once the ADMET/permeability work in the tree
+  is committed, then empty `TOOL_CROSS_IMPORTS`. **Next to split:** `macromolecule/workspace/session.py`
+  (997 of 1,000 lines) and `core/table/table.py` (~990).
+
 - **ADMET done: hERG and clearance ship** (2026-12-04, Windows; [docs/ADMET_PLAN.md](docs/ADMET_PLAN.md),
   ROADMAP tier 3). `chemsuite/admet/` with Chemistry ▸ Calculate ▸ ADMET…, both models fitted
   and pinned, goldens written, 305 tests green. The shipped-model machinery and the dialog now
