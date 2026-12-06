@@ -164,3 +164,26 @@ def test_remembered_tool_options(tmp_path) -> None:
     assert bad.tool_options == {} and problems == ["tool_options"]
     bad, problems = from_dict({"tool_options": {"som": [1, 2]}})
     assert bad.tool_options == {} and problems == ["tool_options"]
+
+
+def test_two_apps_keep_each_others_changes(tmp_path) -> None:
+    """The table app and the standalone viewer share one settings file: a save writes only what
+    it changed, so neither drops the other's changes."""
+    table, viewer = SettingsStore(tmp_path, Policy()), SettingsStore(tmp_path, Policy())
+    mine = table.user.copy()
+    mine.appearance.theme = "dark"
+    mine.tool_options["prepare"] = {"ph": 7.0}
+    table.save(mine)
+    theirs = viewer.user.copy()  # read before the table saved
+    theirs.tool_options["dock"] = {"exhaustiveness": 16}
+    theirs.files.last_directory = "C:/structures"
+    viewer.save(theirs)
+    final = SettingsStore(tmp_path, Policy()).user
+    assert final.appearance.theme == "dark"
+    assert final.tool_options == {"prepare": {"ph": 7.0}, "dock": {"exhaustiveness": 16}}
+    assert final.files.last_directory == "C:/structures"
+    assert viewer.user.appearance.theme == "dark"  # the saving app now holds both
+    gone = viewer.user.copy()
+    del gone.tool_options["prepare"]
+    viewer.save(gone)
+    assert SettingsStore(tmp_path, Policy()).user.tool_options == {"dock": {"exhaustiveness": 16}}

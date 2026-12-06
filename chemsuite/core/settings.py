@@ -354,10 +354,19 @@ class SettingsStore:
         return settings
 
     def save(self, settings: Settings) -> None:
-        """Write atomically: a crash mid-write leaves the previous file intact."""
-        self.user = settings.copy()
+        """Write atomically: a crash mid-write leaves the previous file intact.
+
+        Another chemsuite app (the Macromolecule Viewer runs on its own) may have saved since
+        this one read the file, so only what *settings* changes from :attr:`user` is written,
+        over the file as it is now; :attr:`user` becomes the result, the other app's changes
+        included."""
+        merged = settings.copy()
+        if self.path.is_file():
+            merged = self.load()
+            _merge(self.user, settings, merged)
+        self.user = merged
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        text = json.dumps(settings.to_dict(), indent=2, sort_keys=True)
+        text = json.dumps(merged.to_dict(), indent=2, sort_keys=True)
         handle, temp = tempfile.mkstemp(prefix=".settings-", dir=self.path.parent)
         try:
             with os.fdopen(handle, "w", encoding="utf-8") as out:
@@ -372,6 +381,24 @@ class SettingsStore:
 
     def locked(self, key: str) -> bool:
         return self.policy.locked(key)
+
+
+def _merge(base: Any, mine: Any, theirs: Any) -> None:
+    """Put into *theirs* each field *mine* changed from *base* (all three the same dataclass).
+    A dict field (tool options, shortcuts, themes) merges key by key; any other field is taken
+    whole."""
+    for item in fields(mine):
+        was, now, there = (getattr(x, item.name) for x in (base, mine, theirs))
+        if is_dataclass(now):
+            _merge(was, now, there)
+        elif isinstance(now, dict) and isinstance(was, dict) and isinstance(there, dict):
+            for key in was.keys() | now.keys():
+                if key not in now:
+                    there.pop(key, None)
+                elif key not in was or was[key] != now[key]:
+                    there[key] = copy.deepcopy(now[key])
+        elif now != was:
+            setattr(theirs, item.name, copy.deepcopy(now))
 
 
 def add_recent(settings: Settings, path: str) -> None:

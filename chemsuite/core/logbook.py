@@ -171,6 +171,25 @@ def logbook() -> Logbook:
 
 
 # -- folders and setup ----------------------------------------------------------------
+_app = ""  # the app this process is ("": chemsuite itself), which names its log files
+
+
+def set_app(name: str) -> None:
+    """Name this process's log files after the app *name* (``viewer``: ``viewer.log``,
+    ``viewer-crash.log``, ``viewer-audit.log``), so two chemsuite apps running at once never
+    rotate one file. Call before :func:`setup_logging`; "" gives chemsuite's own names."""
+    global _app
+    _app = name
+
+
+def file_name(base: str) -> str:
+    """The name this process gives the log file *base* (:data:`LOG_FILE`, :data:`AUDIT_FILE`
+    or :data:`CRASH_FILE`)."""
+    if not _app:
+        return base
+    return f"{_app}.log" if base == LOG_FILE else f"{_app}-{base}"
+
+
 def log_folder() -> Path:
     """Where log files go: ``CHEMSUITE_LOG_DIR``, else the platform's per-user log folder."""
     if os.environ.get(LOG_ENV):
@@ -226,7 +245,7 @@ def setup_logging(
         folder = folder or log_folder()
         try:
             folder.mkdir(parents=True, exist_ok=True)
-            path = folder / LOG_FILE
+            path = folder / file_name(LOG_FILE)
             file = logging.handlers.RotatingFileHandler(
                 path, maxBytes=FILE_BYTES, backupCount=FILE_BACKUPS, encoding="utf-8", delay=True
             )
@@ -245,11 +264,12 @@ _crash_file: IO[str] | None = None
 
 
 def enable_crash_trace(folder: Path | None = None) -> Path | None:
-    """Have Python write every thread's stack to ``crash.log`` when the process dies in
-    native code (RDKit, Qt, a GPU driver): the one failure no exception hook sees. Returns
-    the file, or None when the folder cannot be written."""
+    """Have Python write every thread's stack to ``crash.log`` (see :func:`file_name`) when the
+    process dies in
+    native code (RDKit, Qt, a GPU driver): the one failure no exception hook sees. Returns the
+    file, or None when the folder cannot be written."""
     global _crash_file
-    path = (folder or log_folder()) / CRASH_FILE
+    path = (folder or log_folder()) / file_name(CRASH_FILE)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.is_file() and path.stat().st_size > FILE_BYTES:
@@ -274,7 +294,8 @@ _audit.addHandler(logging.NullHandler())
 
 
 def setup_audit(setting: Any, folder: Path | None = None) -> Path | None:
-    """Turn the audit log on per the policy value: ``True`` (log folder) or a file path."""
+    """Turn the audit log on per the policy value: ``True`` (log folder) or a file path. In
+    another app a named file gets the app's name (``audit.log``: ``audit-viewer.log``)."""
     for handler in list(_audit.handlers):
         _audit.removeHandler(handler)
         handler.close()
@@ -282,7 +303,12 @@ def setup_audit(setting: Any, folder: Path | None = None) -> Path | None:
     if not setting:
         _audit.setLevel(logging.CRITICAL + 1)
         return None
-    path = Path(setting) if isinstance(setting, str) else (folder or log_folder()) / AUDIT_FILE
+    if isinstance(setting, str):
+        path = Path(setting)
+        if _app:
+            path = path.with_name(f"{path.stem}-{_app}{path.suffix}")
+    else:
+        path = (folder or log_folder()) / file_name(AUDIT_FILE)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         handler = logging.handlers.RotatingFileHandler(

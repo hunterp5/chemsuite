@@ -117,6 +117,18 @@ def test_audit_only_when_enabled(tmp_path, restore_logging) -> None:
     assert all("export" not in e.message for e in lb.logbook().entries()[-3:])
 
 
+def test_another_app_keeps_its_own_log_files(tmp_path, restore_logging, monkeypatch) -> None:
+    """Two chemsuite apps at once must never rotate one file (Windows refuses the rename)."""
+    monkeypatch.setattr(lb, "_app", "")
+    assert lb.setup_logging(folder=tmp_path, to_stderr=False) == tmp_path / "chemsuite.log"
+    lb.set_app("viewer")
+    assert lb.setup_logging(folder=tmp_path, to_stderr=False) == tmp_path / "viewer.log"
+    assert lb.file_name(lb.CRASH_FILE) == "viewer-crash.log"
+    assert lb.setup_audit(True, folder=tmp_path) == tmp_path / "viewer-audit.log"
+    assert lb.setup_audit(str(tmp_path / "trail.log")) == tmp_path / "trail-viewer.log"
+    lb.setup_audit(None)
+
+
 def test_excepthooks_log_and_report(restore_logging) -> None:
     seen: list[tuple[str, str]] = []
     lb.setup_logging(to_file=False, to_stderr=False)
