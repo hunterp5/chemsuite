@@ -70,8 +70,12 @@ def test_save_as_writes_the_session_and_remembers_it(viewer, tmp_path, monkeypat
 
 
 def test_a_session_reopens_in_place_of_an_empty_window(viewer, runner, tmp_path, qtbot) -> None:
+    from chemsuite.tools.macromolecule.common import PHARMACOPHORES_ID
+
     _add(viewer.document.store)
     viewer.resize(700, 500)
+    viewer.panel.commands[menubar.PHARMACOPHORES]()  # a panel docked beside the viewer
+    uid = viewer.docks[-1].objectName()
     path = tmp_path / "s.cspx"
     assert viewer._save_to(path, wait=True)
     reopened = new_window(runner)
@@ -87,6 +91,10 @@ def test_a_session_reopens_in_place_of_an_empty_window(viewer, runner, tmp_path,
     assert list(reopened.document.store.assets) == ["1ATP"]
     assert reopened.document.path == path and not reopened.document.modified
     assert reopened.size().width() == 700
+    docked = [d for d in reopened.docks if d.widget().tool_id == PHARMACOPHORES_ID]
+    assert [d.objectName() for d in docked] == [uid]
+    qtbot.wait(50)
+    assert not reopened.document.modified
 
 
 def test_closing_with_unsaved_changes_asks(viewer, monkeypatch) -> None:

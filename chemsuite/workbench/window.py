@@ -39,7 +39,6 @@ from chemsuite.app.shell.jobs import QUICK, JobRunner
 from chemsuite.app.widgets.docking.panel_window import PanelWindow
 from chemsuite.app.widgets.panel import ToolPanel
 from chemsuite.core import layout
-from chemsuite.macromolecule.structure import io as structure_io
 from chemsuite.macromolecule.ui import menubar
 from chemsuite.macromolecule.ui.panel import MacromoleculePanel
 from chemsuite.macromolecule.workspace import file as session_file
@@ -88,6 +87,8 @@ class ViewerWindow(PanelWindow):
             message=lambda text, ms: self.statusBar().showMessage(text, ms),
         )
         self.host = StandaloneHost(self)
+        self._opening = 0  # session files being read for this window
+        self._opened = False  # one of them opened (in a window of its own)
         was_modified = document.modified
         workspace = document.workspace
         self.panel = MacromoleculePanel(
@@ -159,12 +160,13 @@ class ViewerWindow(PanelWindow):
         for path in paths:
             if session_file.is_session(path):
                 self.open_session(path)
-        if structure_io.readable(others):
+        if others:
             common.open_protein(self.host, others)
 
     def open_session(self, path: str) -> None:
-        """Read *path* in the background, then show it in a new window, closing this one if it
-        is empty; a session already open is brought forward instead."""
+        """Read *path* in the background, then show it in a new window; a session already open
+        is brought forward instead. An empty window closes once the sessions it was opening
+        are all open (not before: closing it would cancel those still being read)."""
         for shown in windows():
             same = shown.document.path is not None and _same(shown.document.path, Path(path))
             if same:
@@ -178,14 +180,17 @@ class ViewerWindow(PanelWindow):
                 return str(error)
 
         def done(found: ViewerDocument | str) -> None:
+            self._opening -= 1
             if isinstance(found, str):
                 self.host.show_message(f"Could not open {Path(path).name}: {found}")
-                return
-            _remember(path)
-            new_window(self.runner, found)
-            if self.document.empty:
+            else:
+                _remember(path)
+                new_window(self.runner, found)
+                self._opened = True
+            if self._opening == 0 and self._opened and self.document.empty:
                 self.close()
 
+        self._opening += 1
         self.jobs.run(f"Opening {Path(path).name}…", work, done)
 
     def restore_window(self) -> None:
