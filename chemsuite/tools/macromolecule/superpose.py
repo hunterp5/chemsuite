@@ -25,18 +25,21 @@ document (the Sequence window can show it).
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 
-from chemsuite.app.document.tools import ToolContext
-from chemsuite.core.table.columns import StructureColumn
 from chemsuite.macromolecule.align import superpose as fitting
 from chemsuite.macromolecule.align.model import PAIRWISE, AlignedRow, Alignment
 from chemsuite.macromolecule.structure.model import AMINO, Structure
 from chemsuite.macromolecule.structure.sequence import ChainSequence, chain_sequences
 from chemsuite.macromolecule.workspace.superpose import move_ops
 
+from .host import WorkbenchHost
 from .rows import LIGAND_COLUMN, PROTEIN_COLUMN, mol_of
+
+if TYPE_CHECKING:
+    from chemsuite.app.document.tools import ToolContext
 
 WHOLE, POCKET = "whole", "pocket"
 
@@ -103,8 +106,8 @@ def fit_all(
 def moved_rows(
     ctx: ToolContext, protein: str, transform: np.ndarray
 ) -> tuple[list[int], list[bytes]]:
-    """The rows linked to *protein* whose ligand is 3D, and their ligands moved (every
-    conformer), as blobs."""
+    """The rows of a table document linked to *protein* whose ligand is 3D, and their ligands
+    moved (every conformer), as blobs."""
     from chemsuite.core.mols import has_3d, mol_to_blob
     from chemsuite.superpose.model import apply_transform
 
@@ -131,12 +134,11 @@ def moved_rows(
     return oids, blobs
 
 
-def apply(ctx: ToolContext, reference_name: str, outcomes: list[Outcome]) -> str:
-    """Move every fitted protein, its runs and its rows as one edit; keep the alignments.
-    Returns the message to show."""
-    from .tool import macromolecule_workspace
+def apply(host: WorkbenchHost, reference_name: str, outcomes: list[Outcome]) -> str:
+    """Move every fitted protein, its runs and (in a table document) its rows as one edit;
+    keep the alignments. Returns the message to show."""
 
-    workspace = macromolecule_workspace(ctx)
+    workspace = host.workspace()
     done: list[tuple[Mobile, fitting.Fit, Alignment]] = [
         (o.mobile, o.fit, o.alignment)
         for o in outcomes
@@ -147,27 +149,31 @@ def apply(ctx: ToolContext, reference_name: str, outcomes: list[Outcome]) -> str
     blobs: list[bytes] = []
     for mobile, fit, _ in done:
         ops += move_ops(workspace, mobile.protein, fit.transform)
-        moved_oids, moved_blobs = moved_rows(ctx, mobile.protein, fit.transform)
-        oids += moved_oids
-        blobs += moved_blobs
-    names = ", ".join(_name(ctx, m.protein) for m, _, _ in done)
+        if host.ctx is not None:
+            moved_oids, moved_blobs = moved_rows(host.ctx, mobile.protein, fit.transform)
+            oids += moved_oids
+            blobs += moved_blobs
+    names = ", ".join(_name(host, m.protein) for m, _, _ in done)
     label = f"Superpose {names} onto {reference_name}"
-    if ops and oids:
+    if ops and oids and host.ctx is not None:
+        from chemsuite.core.table.columns import StructureColumn
+
+        ctx = host.ctx
         values = StructureColumn.from_parsed(blobs, ctx.texts(LIGAND_COLUMN, oids))
         ctx.apply_results({LIGAND_COLUMN: (np.array(oids, np.int64), values)}, label=label,
                           overwrite={LIGAND_COLUMN}, extra_ops=ops)  # fmt: skip
     elif ops:
-        ctx.edit(label, ops)
+        host.edit(label, ops)
     said = []
     for mobile, fit, alignment in done:
-        name = _name(ctx, mobile.protein)
+        name = _name(host, mobile.protein)
         workspace.alignments.add(Alignment(alignment.rows, PAIRWISE, alignment.parameters,
                                            f"{name} onto {reference_name}"))  # fmt: skip
         said.append(f"{name}: RMSD {fit.rmsd:.2f} Å over {fit.used} of {fit.total} Cα")
-    said += [f"{_name(ctx, o.mobile.protein)}: {o.error}" for o in outcomes if o.fit is None]
+    said += [f"{_name(host, o.mobile.protein)}: {o.error}" for o in outcomes if o.fit is None]
     return "; ".join(said)
 
 
-def _name(ctx: ToolContext, protein: str) -> str:
-    asset = ctx.table.assets.get(protein)
+def _name(host: WorkbenchHost, protein: str) -> str:
+    asset = host.store.assets.get(protein)
     return asset.name if asset is not None else protein

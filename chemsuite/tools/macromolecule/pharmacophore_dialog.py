@@ -24,13 +24,13 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QCheckBox, QDoubleSpinBox, QLineEdit
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.shell.jobs import QUICK
 from chemsuite.app.widgets.dialogs import Segmented, ToolDialog
 from chemsuite.pharmacophore import receptor
 
 from . import pharmacophore
-from .tool import dialog_parent, macromolecule_workspace
+from .common import dialog_parent
+from .host import WorkbenchHost
 
 #: what the hypothesis is built from
 POCKET = "pocket"
@@ -39,9 +39,9 @@ SELECTION = "selection"
 
 
 class PharmacophoreDialog(ToolDialog):
-    def __init__(self, ctx: ToolContext) -> None:
-        super().__init__(dialog_parent(ctx), "Build Pharmacophore", guide="pharmacophores")
-        self.ctx = ctx
+    def __init__(self, host: WorkbenchHost) -> None:
+        super().__init__(dialog_parent(host), "Build Pharmacophore", guide="pharmacophores")
+        self.host = host
         self._stops: list = []
 
         inputs = self.section("Input")
@@ -87,7 +87,7 @@ class PharmacophoreDialog(ToolDialog):
         for spin in (self.radius, self.reach):
             spin.valueChanged.connect(lambda *_: self.refresh())
         self.exclusions.toggled.connect(self._chose)
-        self.remember(ctx, "build_pharmacophore", {
+        self.remember(host, "build_pharmacophore", {
             "source": self.source,
             "exclusions": self.exclusions,
             "radius": self.radius,
@@ -100,7 +100,7 @@ class PharmacophoreDialog(ToolDialog):
     # -- following the viewer -------------------------------------------------------------------
     def _follow(self) -> None:
         """The dialog is not modal, so the ligand under it can change while it is open."""
-        workspace = macromolecule_workspace(self.ctx)
+        workspace = self.host.workspace()
         if workspace.started:
             session = workspace.session()
             for event in (
@@ -109,7 +109,8 @@ class PharmacophoreDialog(ToolDialog):
                 session.proteinsChanged,
             ):
                 self._stops.append(event.connect(self._seen))
-        self._stops.append(self.ctx.watch_current(lambda *_: self._seen()))
+        if self.host.ctx is not None:  # a table document: the current row's pose too
+            self._stops.append(self.host.ctx.watch_current(lambda *_: self._seen()))
 
     def _seen(self, *_args) -> None:
         """The viewer moved on: another ligand, other atoms, another row."""
@@ -129,7 +130,7 @@ class PharmacophoreDialog(ToolDialog):
 
     # -- the fields -----------------------------------------------------------------------------
     def _chose(self) -> None:
-        held = pharmacophore.pocket(self.ctx)
+        held = pharmacophore.pocket(self.host)
         pocket = self.source.value() == POCKET
         more = self.more
         # every option in it is the pocket's: an empty folded section is a header with nothing
@@ -156,7 +157,7 @@ class PharmacophoreDialog(ToolDialog):
         return f"{held.label} {kind}"
 
     def problem(self) -> str:
-        held = pharmacophore.pocket(self.ctx)
+        held = pharmacophore.pocket(self.host)
         if isinstance(held, str):
             return held
         if self.source.value() == SELECTION and not held.selected.any():
@@ -169,14 +170,14 @@ class PharmacophoreDialog(ToolDialog):
         return "Build Pharmacophore"
 
     def run(self):
-        held = pharmacophore.pocket(self.ctx)
+        held = pharmacophore.pocket(self.host)
         if isinstance(held, str):
             return None
         source = self.source.value()
         name = self.name.text().strip()
         exclusions, waters = self.exclusions.isChecked(), self.waters.isChecked()
         radius, reach = self.radius.value(), self.reach.value()
-        ctx = self.ctx
+        host = self.host
 
         def work(job):
             if source == POCKET:
@@ -194,12 +195,12 @@ class PharmacophoreDialog(ToolDialog):
 
         def done(found) -> None:
             if isinstance(found, str):
-                ctx.show_message(found)
+                host.show_message(found)
                 return
-            ctx.show_message(pharmacophore.keep(ctx, held.protein, found))
+            host.show_message(pharmacophore.keep(host, held.protein, found))
 
-        return ctx.run(f"Building {name}…", work, done, lane=QUICK)
+        return host.run(f"Building {name}…", work, done, lane=QUICK)
 
 
-def open_pharmacophore_dialog(ctx: ToolContext):
-    return ctx.show_dialog(PharmacophoreDialog(ctx))
+def open_pharmacophore_dialog(host: WorkbenchHost):
+    return host.show_dialog(PharmacophoreDialog(host))

@@ -27,7 +27,8 @@ from PySide6.QtWidgets import QPushButton
 
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.core.settings import POLICY_ENV
-from chemsuite.tools.macromolecule import to_table, tool
+from chemsuite.tools.macromolecule import common, to_table, tool
+from chemsuite.tools.macromolecule.document_host import DocumentHost
 from tests.gui import gui
 
 pytestmark = gui
@@ -63,7 +64,7 @@ def opened(window, qtbot, monkeypatch):
     from chemsuite.app.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    job = tool.open_protein(ToolContext(window), [str(DATA / "1atp.cif.gz")])
+    job = common.open_protein(DocumentHost(ToolContext(window)), [str(DATA / "1atp.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     return window
 
@@ -92,17 +93,17 @@ def test_the_table_only_opens_the_viewer(window) -> None:
     # its own menus; Prepare, Inspect and Poses are tools only to reopen their saved panels
     assert [t.id for t in tool.TOOLS] == [
         "protein",
-        tool.PREPARE_ID,
-        tool.INSPECT_ID,
-        tool.PHARMACOPHORES_ID,
-        tool.POSES_ID,
+        common.PREPARE_ID,
+        common.INSPECT_ID,
+        common.PHARMACOPHORES_ID,
+        common.POSES_ID,
     ]
     assert not [t.id for t in tool.TOOLS if t.menu]
     from chemsuite.macromolecule.ui.pharmacophores import PharmacophorePanel
     from chemsuite.macromolecule.ui.poses import PosesPanel
 
-    assert PosesPanel.tool_id == tool.POSES_ID
-    assert PharmacophorePanel.tool_id == tool.PHARMACOPHORES_ID
+    assert PosesPanel.tool_id == common.POSES_ID
+    assert PharmacophorePanel.tool_id == common.PHARMACOPHORES_ID
 
 
 def test_the_viewer_is_a_button_on_the_menu_bar(window, monkeypatch) -> None:
@@ -160,7 +161,7 @@ def test_the_viewer_menus_open_and_fetch(window, monkeypatch) -> None:
     from chemsuite.tools.macromolecule import session_files
 
     monkeypatch.setattr(session_files, "open_files", lambda ctx: calls.append("open"))
-    monkeypatch.setattr(tool, "fetch_from_pdb", lambda ctx: calls.append("fetch"))
+    monkeypatch.setattr(common, "fetch_from_pdb", lambda ctx: calls.append("fetch"))
     panel = tool.open_viewer(ToolContext(window))
     file_menu = menu_of(panel, "File")
     titles = [a.text() for a in file_menu.actions() if a.text()]
@@ -195,7 +196,7 @@ def test_opening_adds_the_protein_but_not_its_ligands(opened, qtbot) -> None:
 def test_a_ligand_the_file_does_not_define_comes_from_the_ccd_once(window, qtbot, network):
     ctx = ToolContext(window)
     for _ in range(2):
-        job = tool.open_protein(ctx, [str(DATA / "1ppb.cif.gz")])
+        job = common.open_protein(DocumentHost(ctx), [str(DATA / "1ppb.cif.gz")])
         qtbot.waitUntil(lambda job=job: not job.running, timeout=30_000)
     wait(qtbot, to_table.extract_ligands(ctx))
     table = window.workspace.table
@@ -213,7 +214,7 @@ def test_a_guessed_ligand_is_marked_in_the_tree(window, qtbot, tmp_path, monkeyp
     policy = tmp_path / "policy.json"
     policy.write_text(json.dumps({"network_allowed": False}))
     monkeypatch.setenv(POLICY_ENV, str(policy))
-    job = tool.open_protein(ToolContext(window), [str(DATA / "1ppb.cif.gz")])
+    job = common.open_protein(DocumentHost(ToolContext(window)), [str(DATA / "1ppb.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     table = window.workspace.table
     assert "Ligand" not in table  # loading leaves the table alone
@@ -226,7 +227,7 @@ def test_a_guessed_ligand_is_marked_in_the_tree(window, qtbot, tmp_path, monkeyp
 
 
 def test_a_second_copy_gets_its_own_id(opened, qtbot) -> None:
-    job = tool.open_protein(ToolContext(opened), [str(DATA / "1atp.cif.gz")])
+    job = common.open_protein(DocumentHost(ToolContext(opened)), [str(DATA / "1atp.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     assert list(opened.workspace.table.assets) == ["1ATP", "1ATP-2"]
 
@@ -234,7 +235,7 @@ def test_a_second_copy_gets_its_own_id(opened, qtbot) -> None:
 def test_an_unreadable_file_says_why(window, qtbot, tmp_path) -> None:
     bad = tmp_path / "broken.pdb"
     bad.write_text("not a protein\n")
-    job = tool.open_protein(ToolContext(window), [str(bad)])
+    job = common.open_protein(DocumentHost(ToolContext(window)), [str(bad)])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     assert "Could not read broken.pdb" in window.statusBar().currentMessage()
     assert not window.workspace.table.assets
@@ -291,7 +292,7 @@ def test_fetch_downloads_by_id(window, qtbot, monkeypatch) -> None:
         return io.BytesIO((DATA / "1crn.cif.gz").read_bytes())
 
     monkeypatch.setattr(pdb, "fetch_bytes", _with_opener(pdb.fetch_bytes, opener))
-    dialog = FetchDialog(ToolContext(window))
+    dialog = FetchDialog(DocumentHost(ToolContext(window)))
     qtbot.addWidget(dialog)
     assert not dialog.primary.isEnabled()  # no ID yet
     dialog.code.setText("12")
@@ -324,7 +325,7 @@ def test_fetch_from_alphafold_db(window, qtbot, monkeypatch) -> None:
         return io.BytesIO(files[request.full_url])
 
     monkeypatch.setattr(pdb, "fetch_bytes", _with_opener(pdb.fetch_bytes, opener))
-    dialog = FetchDialog(ToolContext(window))
+    dialog = FetchDialog(DocumentHost(ToolContext(window)))
     qtbot.addWidget(dialog)
     dialog.code.setText("1ATP")
     dialog.source.setCurrentIndex(dialog.source.findData(pdb.ALPHAFOLD))
@@ -347,7 +348,7 @@ def test_fetch_says_when_downloads_are_off(window, qtbot, tmp_path, monkeypatch)
     policy = tmp_path / "policy.json"
     policy.write_text(json.dumps({"network_allowed": False}))
     monkeypatch.setenv(POLICY_ENV, str(policy))
-    dialog = FetchDialog(ToolContext(window))
+    dialog = FetchDialog(DocumentHost(ToolContext(window)))
     qtbot.addWidget(dialog)
     dialog.code.setText("1ATP")
     assert "turned off" in dialog.status.text() and not dialog.primary.isEnabled()
@@ -385,7 +386,7 @@ def _with_opener(fetch_bytes, opener):
 
 def test_a_second_protein_adds_to_the_ligand_column(with_rows, qtbot) -> None:
     opened = with_rows
-    job = tool.open_protein(ToolContext(opened), [str(DATA / "3htb.cif.gz")])
+    job = common.open_protein(DocumentHost(ToolContext(opened)), [str(DATA / "3htb.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     wait(qtbot, to_table.extract_ligands(ToolContext(opened)))
     table = opened.workspace.table
@@ -482,27 +483,27 @@ def test_removing_a_protein_asks_about_its_rows(with_rows, qtbot, monkeypatch) -
         asked.append((name, count))
         return answer[0]
 
-    monkeypatch.setattr(tool, "_ask_rows", ask)
+    monkeypatch.setattr(common, "_ask_rows", ask)
     atp = int(table.oids[-1])
     ctx.set_current_oid(atp)
-    assert not tool.remove_protein(ctx, "1ATP")  # cancelled
+    assert not common.remove_protein(DocumentHost(ctx), "1ATP")  # cancelled
     assert asked == [("1ATP", 1)] and "1ATP" in table.assets
-    answer[0] = tool.DELETE_ROWS
+    answer[0] = common.DELETE_ROWS
     panel.tree.removeRequested.emit("1ATP")  # the list's Delete…
     assert not table.assets and atp not in table.oids and not panel.session.displays
     assert panel.session.focused is None
     assert table.undo() == "Delete 1ATP"
     assert "1ATP" in table.assets and atp in table.oids
     # keeping the rows: the viewer says the row's protein is gone
-    answer[0] = tool.KEEP_ROWS
+    answer[0] = common.KEEP_ROWS
     panel.tree.setCurrentItem(panel.tree.topLevelItem(0))
     qtbot.keyClick(panel.tree, Qt.Key.Key_Delete)
     assert not table.assets and atp in table.oids
     ctx.set_current_oid(atp)
     assert panel.status.text() == "Structure 1ATP is not in this document"
     table.undo()
-    assert tool.remove_protein(ctx, "1ATP", tool.KEEP_ROWS) and len(asked) == 3
-    assert not tool.remove_protein(ctx, "1ATP")  # not there any more
+    assert common.remove_protein(DocumentHost(ctx), "1ATP", common.KEEP_ROWS) and len(asked) == 3
+    assert not common.remove_protein(DocumentHost(ctx), "1ATP")  # not there any more
 
 
 def test_copied_rows_bring_their_protein(with_rows) -> None:
@@ -520,7 +521,7 @@ def test_copied_rows_bring_their_protein(with_rows) -> None:
 def test_copying_two_proteins_makes_one_file(opened, qtbot) -> None:
     from chemsuite.macromolecule.structure import io
 
-    job = tool.open_protein(ToolContext(opened), [str(DATA / "1atp.cif.gz")])
+    job = common.open_protein(DocumentHost(ToolContext(opened)), [str(DATA / "1atp.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     panel = ToolContext(opened).find_panel("protein")
     panel.session.select_text("polymer")
@@ -546,7 +547,7 @@ def test_save_writes_the_shown_structures_as_one(opened, qtbot, tmp_path) -> Non
     from chemsuite.macromolecule.structure import io
     from chemsuite.macromolecule.ui.menubar import save_structures
 
-    job = tool.open_protein(ToolContext(opened), [str(DATA / "1atp.cif.gz")])
+    job = common.open_protein(DocumentHost(ToolContext(opened)), [str(DATA / "1atp.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     panel = ToolContext(opened).find_panel("protein")
     one = panel.session.display("1ATP").structure.n_atoms
@@ -616,7 +617,9 @@ def test_a_closed_viewers_menus_stop_listening_to_the_session(opened, qtbot) -> 
     panel = ctx.find_panel("protein")
     panel.window().close()
     qtbot.waitUntil(lambda: ctx.find_panel("protein") is None, timeout=5_000)
-    assert tool.remove_protein(ctx, "1ATP", tool.KEEP_ROWS)  # fires proteinsChanged
+    assert common.remove_protein(
+        DocumentHost(ctx), "1ATP", common.KEEP_ROWS
+    )  # fires proteinsChanged
     assert "1ATP" not in opened.workspace.table.assets
 
 

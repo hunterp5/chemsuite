@@ -31,7 +31,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.core.wording import plural
 from chemsuite.macromolecule.prepare import pipeline, review
 from chemsuite.macromolecule.prepare.ligand_pka import LigandPka
@@ -41,6 +40,8 @@ from chemsuite.macromolecule.workspace.reports import PrepareReport, Row
 from chemsuite.macromolecule.workspace.reviews import Review
 
 from . import ligand_pka as pka_model
+from .common import TOOL_ID, ccd
+from .host import WorkbenchHost
 from .prepare_dialog import (
     PrepareDialog,
     included_of,
@@ -51,7 +52,6 @@ from .prepare_dialog import (
     summary,
 )
 from .prepare_options import options_from, settings_of
-from .tool import TOOL_ID, ccd, macromolecule_workspace
 
 HYDROGEN = 1
 
@@ -59,8 +59,8 @@ HYDROGEN = 1
 class InspectDialog(PrepareDialog):
     """The same settings as Prepare…; the survey opens for review instead of being applied."""
 
-    def __init__(self, ctx: ToolContext) -> None:
-        super().__init__(ctx)
+    def __init__(self, host: WorkbenchHost) -> None:
+        super().__init__(host)
         self.setWindowTitle("Inspect Protein")
         # a review is applied in place; minimise it afterwards (Tools ▸ Minimise…)
         self.minimise.setChecked(False)
@@ -78,7 +78,7 @@ class InspectDialog(PrepareDialog):
         protein = self.protein.currentData()
         if not isinstance(protein, str):
             return None
-        return inspect_protein(self.ctx, protein, self.options())
+        return inspect_protein(self.host, protein, self.options())
 
 
 # -- surveying ------------------------------------------------------------------------------------
@@ -109,7 +109,7 @@ def _survey(
 
 
 def inspect_protein(
-    ctx: ToolContext,
+    host: WorkbenchHost,
     protein: str,
     options: pipeline.Options,
     skipped: tuple[str, ...] = (),
@@ -119,10 +119,10 @@ def inspect_protein(
     """Survey *protein* in the background and open the Inspect panel on it (or fill the open
     one). Returns the job, or None when there is no such protein. The parts left out of
     calculations are not surveyed."""
-    s = included_of(ctx, protein)
+    s = included_of(host, protein)
     if s is None:
         return None
-    cache = ccd(ctx)
+    cache = ccd(host)
     held = dict(overrides or {})
 
     def work(job):
@@ -130,22 +130,22 @@ def inspect_protein(
                        pka_model.ligand_pka(options))  # fmt: skip
 
     def done(surveyed: tuple[review.Survey, review.Survey]) -> None:
-        if structure_of(ctx, protein) is None:
-            ctx.show_message(f"{protein} is no longer in this document")
+        if structure_of(host, protein) is None:
+            host.show_message(f"{protein} is no longer in this document")
             return
         proposals, found = surveyed
-        panel = show_inspector(ctx, found, skipped, held, base=proposals)
+        panel = show_inspector(host, found, skipped, held, base=proposals)
         panel.set_busy(False)
-        remember(ctx, panel)
+        remember(host, panel)
         warned = f", {found.warnings} to check" if found.warnings else ""
-        ctx.show_message(f"Surveyed {protein}: {plural(len(found.issues), 'issue')}, "
+        host.show_message(f"Surveyed {protein}: {plural(len(found.issues), 'issue')}, "
                          f"{plural(len(found.choices), 'choice')}{warned}")  # fmt: skip
 
-    return ctx.run(f"Surveying {protein}…", work, done)
+    return host.run(f"Surveying {protein}…", work, done)
 
 
 def show_inspector(
-    ctx: ToolContext,
+    host: WorkbenchHost,
     found: review.Survey,
     skipped: tuple[str, ...] = (),
     overrides: Mapping[str, str] | None = None,
@@ -155,77 +155,77 @@ def show_inspector(
     nothing held). It docks in the viewer's window, beside the structure it describes."""
     from chemsuite.macromolecule.ui.inspector import InspectorPanel
 
-    panel = ctx.find_panel(InspectorPanel.tool_id)
+    panel = host.find_panel(InspectorPanel.tool_id)
     if isinstance(panel, InspectorPanel):
         panel.fill(found, skipped, overrides, base)
         return panel
     panel = InspectorPanel(
         found,
-        select=lambda id, residue, line: select_prepared(ctx, panel, id, residue, line),
-        resurvey=lambda skip, held: _resurvey(ctx, panel, skip, held),
-        apply=lambda skip, held: apply_review(ctx, panel, skip, held),
+        select=lambda id, residue, line: select_prepared(host, panel, id, residue, line),
+        resurvey=lambda skip, held: _resurvey(host, panel, skip, held),
+        apply=lambda skip, held: apply_review(host, panel, skip, held),
     )
     panel.fill(found, skipped, overrides, base)
-    panel.decided.connect(lambda: remember(ctx, panel))
-    ctx.add_panel(panel, panel.title(), beside=ctx.find_panel(TOOL_ID))
+    panel.decided.connect(lambda: remember(host, panel))
+    host.add_panel(panel, panel.title(), beside=host.find_panel(TOOL_ID))
     return panel
 
 
-def select_prepared(ctx: ToolContext, panel, protein: str, residue: int, line: str = "") -> None:
+def select_prepared(host: WorkbenchHost, panel, protein: str, residue: int, line: str = "") -> None:
     """Select the residue an Inspect line names. The line's *residue* indexes the survey's
     prepared structure, which has caps and built residues the viewer's structure does not yet
     have, so the residue is found again by its label."""
     label = panel.survey.prepared.structure.residue_label(residue)
-    select_named(ctx, protein, label, line)
+    select_named(host, protein, label, line)
 
 
-def remember(ctx: ToolContext, panel) -> None:
+def remember(host: WorkbenchHost, panel) -> None:
     """Keep what has been decided so far with the document."""
     found = panel.survey
     skipped, overrides = panel.decisions()
-    macromolecule_workspace(ctx).set_review(
+    host.workspace().set_review(
         Review(found.protein, settings_of(found.options), skipped, overrides)
     )
 
 
-def _resurvey(ctx: ToolContext, panel, skipped, overrides):
+def _resurvey(host: WorkbenchHost, panel, skipped, overrides):
     panel.set_busy(True)
     proposals = panel.base  # the survey with nothing held: the decisions are read against it
-    job = inspect_protein(ctx, proposals.protein, proposals.options, skipped, overrides,
+    job = inspect_protein(host, proposals.protein, proposals.options, skipped, overrides,
                           base=proposals)  # fmt: skip
     if job is None:
         panel.set_busy(False)
     return job
 
 
-def open_saved(ctx: ToolContext, state: dict):
+def open_saved(host: WorkbenchHost, state: dict):
     """Reopen the Inspect panel with the document: the structure is surveyed again and the
     decisions saved with it put back."""
     protein = state.get("protein")
     if not isinstance(protein, str):
         return None
-    saved = macromolecule_workspace(ctx).review(protein)
+    saved = host.workspace().review(protein)
     if saved is None:
         return None
-    return inspect_protein(ctx, protein, options_from(saved.settings), saved.skipped,
+    return inspect_protein(host, protein, options_from(saved.settings), saved.skipped,
                            saved.overrides)  # fmt: skip
 
 
 # -- applying -------------------------------------------------------------------------------------
-def apply_review(ctx: ToolContext, panel, skipped, overrides):
+def apply_review(host: WorkbenchHost, panel, skipped, overrides):
     """Prepare the protein as reviewed, as one undoable edit; the review becomes its report."""
     found: review.Survey = panel.base  # the proposals: read the answers against them
     protein = found.protein
-    s = structure_of(ctx, protein)
+    s = structure_of(host, protein)
     if s is None:
         return None
-    left_out = parts.excluded(ctx.table.assets[protein].meta, s)
+    left_out = parts.excluded(host.store.assets[protein].meta, s)
     said = parts.describe(s, left_out)
     decisions = review.decisions_from(
         found, skip_issues=dict.fromkeys(skipped, True), overrides=overrides
     )
     options = found.options
-    cache = ccd(ctx)
+    cache = ccd(host)
     before = int((s.element == HYDROGEN).sum())
     panel.set_busy(True)
 
@@ -237,29 +237,29 @@ def apply_review(ctx: ToolContext, panel, skipped, overrides):
 
     def done(prepared: pipeline.Prepared) -> None:
         panel.set_busy(False)
-        if structure_of(ctx, protein) is None:
-            ctx.show_message(f"{protein} is no longer in this document")
+        if structure_of(host, protein) is None:
+            host.show_message(f"{protein} is no longer in this document")
             return
-        workspace = macromolecule_workspace(ctx)
+        workspace = host.workspace()
         workspace.session().edit(f"Prepare {protein} (reviewed)", {protein: prepared.structure})
         report = _with_provenance(summary(protein, prepared, options, said), found, skipped,
                                   overrides, prepared.structure)  # fmt: skip
         workspace.set_report(report)
         workspace.set_prepared(record_of(protein, prepared, options, workspace.prepared(protein)))
         workspace.drop_review(protein)
-        show_report(ctx, report)
+        show_report(host, report)
         panel.close_panel()
         dock = panel.parent()
         if dock is not None:
             dock.close()
         added = int((prepared.structure.element == HYDROGEN).sum()) - before
         by_hand = len(skipped) + len(overrides)
-        ctx.show_message(
+        host.show_message(
             f"Prepared {protein}: {plural(added, 'hydrogen')} added, "
             f"net charge {prepared.net_charge:+d}, {plural(by_hand, 'line')} decided by hand"
         )
 
-    return ctx.run(f"Preparing {protein}…", work, done)
+    return host.run(f"Preparing {protein}…", work, done)
 
 
 def _with_provenance(
@@ -288,5 +288,5 @@ def _with_provenance(
     return PrepareReport(report.protein, (*rows, *report.rows), report.ph, report.net_charge)
 
 
-def open_inspect(ctx: ToolContext):
-    return ctx.show_dialog(InspectDialog(ctx))
+def open_inspect(host: WorkbenchHost):
+    return host.show_dialog(InspectDialog(host))

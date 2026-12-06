@@ -36,7 +36,6 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.shell.settings_hub import settings_hub
 from chemsuite.core.assets import Asset, PutAsset
 from chemsuite.core.jobs import CancelToken
@@ -51,7 +50,8 @@ from chemsuite.simulate.minimise import Done, minimise
 from chemsuite.simulate.result import Contact
 from chemsuite.simulate.spec import STAGES, MinimiseSettings, SpecError
 
-from .tool import KIND, ccd, macromolecule_workspace
+from .common import KIND, ccd
+from .host import WorkbenchHost
 
 #: an asset's meta key saying what made it, and its values
 STAGE = "stage"
@@ -93,35 +93,35 @@ def platforms() -> tuple[str, ...]:
 
 
 # -- the proteins --------------------------------------------------------------------------------
-def stage_of(ctx: ToolContext, protein: str) -> str:
+def stage_of(host: WorkbenchHost, protein: str) -> str:
     """What made *protein*: PREPARED, MINIMISED, or "" for one opened or fetched."""
-    asset = ctx.table.assets.get(protein)
+    asset = host.store.assets.get(protein)
     return str(asset.meta.get(STAGE, "")) if asset is not None else ""
 
 
-def root_of(ctx: ToolContext, protein: str) -> str:
+def root_of(host: WorkbenchHost, protein: str) -> str:
     """The protein *protein* was first made from (itself, for one opened or fetched): the
     name its copies are called after, so a copy of ``X-prep`` is ``X-min``, not
     ``X-prep-min``."""
     seen = {protein}
     while True:
-        asset = ctx.table.assets.get(protein)
+        asset = host.store.assets.get(protein)
         source = str(asset.meta.get(DERIVED_FROM, "")) if asset is not None else ""
         if not source or source in seen:
             break
         seen.add(source)
         protein = source
     for suffix in SUFFIX.values():
-        if protein.endswith(suffix) and stage_of(ctx, protein):
+        if protein.endswith(suffix) and stage_of(host, protein):
             return protein[: -len(suffix)]
     return protein
 
 
-def copy_id(ctx: ToolContext, protein: str, stage: str, taken: Collection[str] = ()) -> str:
+def copy_id(host: WorkbenchHost, protein: str, stage: str, taken: Collection[str] = ()) -> str:
     """A new id for *protein*'s copy at *stage* (``X-min``, ``X-min-2``…); *taken* holds ids
     claimed in the same step but not yet added."""
-    base = root_of(ctx, protein) + SUFFIX[stage]
-    used = {*ctx.table.assets, *taken}
+    base = root_of(host, protein) + SUFFIX[stage]
+    used = {*host.store.assets, *taken}
     found, n = base, 2
     while found in used:
         found, n = f"{base}-{n}", n + 1
@@ -135,14 +135,14 @@ def copy_op(new: str, source: str, s: Structure, stage: str, meta: Mapping[str, 
     return PutAsset(new, None, Asset(new, KIND, new, s, meta))
 
 
-def minimised_already(ctx: ToolContext, protein: str) -> str:
+def minimised_already(host: WorkbenchHost, protein: str) -> str:
     """The ⚠ for a protein that is minimised already ("" when it is not)."""
-    record = macromolecule_workspace(ctx).prepared(protein)
-    if stage_of(ctx, protein) != MINIMISED and (record is None or record.minimised is None):
+    record = host.workspace().prepared(protein)
+    if stage_of(host, protein) != MINIMISED and (record is None or record.minimised is None):
         return ""
-    asset = ctx.table.assets.get(protein)
+    asset = host.store.assets.get(protein)
     source = str(asset.meta.get(DERIVED_FROM, "")) if asset is not None else ""
-    instead = f": minimize {source} instead" if source in ctx.table.assets else ""
+    instead = f": minimize {source} instead" if source in host.store.assets else ""
     return f"{protein} is minimized already{instead}"
 
 
@@ -154,16 +154,16 @@ def has_waters(s: Structure) -> bool:
     return bool((s.atom_kind == WATER).any())
 
 
-def problem(ctx: ToolContext, protein: str, settings: MinimiseSettings) -> str:
+def problem(host: WorkbenchHost, protein: str, settings: MinimiseSettings) -> str:
     """Why Tools ▸ Minimise… cannot run on *protein*, or ``""``."""
     if why := ready():
         return why
-    if why := minimised_already(ctx, protein):
+    if why := minimised_already(host, protein):
         return why
-    asset = ctx.table.assets.get(protein)
+    asset = host.store.assets.get(protein)
     if asset is None or asset.kind != KIND:
         return "There is no such protein"
-    record = macromolecule_workspace(ctx).prepared(protein)
+    record = host.workspace().prepared(protein)
     if record is None:
         return f"Prepare {protein} first"
     s = store.as_structure(asset.payload)
@@ -279,45 +279,47 @@ def failed_row(error: BaseException) -> Row:
 
 
 # -- Tools ▸ Minimise… -------------------------------------------------------------------------
-def minimise_protein(ctx: ToolContext, protein: str, settings: MinimiseSettings):
+def minimise_protein(host: WorkbenchHost, protein: str, settings: MinimiseSettings):
     """Minimise *protein* (prepared) in the background and add the result as a new protein,
     with its report. Returns the job, or None when it cannot run (:func:`problem`)."""
     from .prepare_dialog import show_report
 
-    if problem(ctx, protein, settings):
+    if problem(host, protein, settings):
         return None
-    workspace = macromolecule_workspace(ctx)
+    workspace = host.workspace()
     record = workspace.prepared(protein)
-    s = store.as_structure(ctx.table.assets[protein].payload)
+    s = store.as_structure(host.store.assets[protein].payload)
     shown = workspace.session().display(protein)
     model = shown.model if shown is not None else 0
     if s.n_models > 1:
         s = s.with_coords(s.coords[model])
         model = 0
     worker = simulator()
-    cache = ccd(ctx)
+    cache = ccd(host)
     remember(settings)
 
-    left_out = parts.excluded(ctx.table.assets[protein].meta, s)
+    left_out = parts.excluded(host.store.assets[protein].meta, s)
 
     def work(job) -> Relaxed:
         return relax(worker, s, record, settings, cache, model, job.report, job.cancel_token,
                      left_out)  # fmt: skip
 
     def done(relaxed: Relaxed) -> None:
-        if protein not in ctx.table.assets:
-            ctx.show_message(f"{protein} is no longer in this document")
+        if protein not in host.store.assets:
+            host.show_message(f"{protein} is no longer in this document")
             return
-        new = copy_id(ctx, protein, MINIMISED)
-        meta = ctx.table.assets[protein].meta
-        ctx.edit(f"Minimize {protein}", [copy_op(new, protein, relaxed.structure, MINIMISED, meta)])
+        new = copy_id(host, protein, MINIMISED)
+        meta = host.store.assets[protein].meta
+        host.edit(
+            f"Minimize {protein}", [copy_op(new, protein, relaxed.structure, MINIMISED, meta)]
+        )
         workspace.set_prepared(record_of(new, protein, record, relaxed))
         report = report_of(new, relaxed, record.ph)
         workspace.set_report(report)
-        show_report(ctx, report)
+        show_report(host, report)
         result = relaxed.done.result
         warned = f", {report.warnings} to check" if report.warnings else ""
-        ctx.show_message(f"Minimized {protein} as {new}: heavy atoms moved {result.rmsd:.2f} Å"
+        host.show_message(f"Minimized {protein} as {new}: heavy atoms moved {result.rmsd:.2f} Å"
                          f"{warned}")  # fmt: skip
 
-    return ctx.run(f"Minimizing {protein}…", work, done)
+    return host.run(f"Minimizing {protein}…", work, done)

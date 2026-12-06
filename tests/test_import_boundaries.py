@@ -166,6 +166,44 @@ def test_the_workbench_reaches_the_table_only_through_the_bridge() -> None:
     assert not offenders, "the workbench reaches past its bridge:\n" + "\n".join(offenders)
 
 
+#: The bridge's modules for commands that work on structures alone: the standalone viewer runs
+#: them through its own host (``tools/macromolecule/host.py``), so they load no table.
+HOST_COMMANDS = (
+    "align_dialog",
+    "common",
+    "dialogs",
+    "host",
+    "inspect_dialog",
+    "minimise",
+    "minimise_dialog",
+    "pharmacophore",
+    "pharmacophore_dialog",
+    "prepare_dialog",
+    "session_files",
+    "superpose",
+    "superpose_dialog",
+)
+
+
+def test_the_workbench_commands_load_no_table() -> None:
+    """Imported, the bridge's structure commands leave the table, the table window and the
+    document out: they reach the table only through ``host.ctx``, when there is one."""
+    names = [f"chemsuite.tools.macromolecule.{m}" for m in HOST_COMMANDS]
+    code = "\n".join(
+        [
+            "import importlib, sys",
+            f"for name in {names!r}:",
+            "    importlib.import_module(name)",
+            "loaded = ('chemsuite.core.table', 'chemsuite.app.table', 'chemsuite.app.document')",
+            "print(','.join(sorted(n for n in sys.modules if n.startswith(loaded))))",
+        ]
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert result.stdout.strip() == "", f"the commands loaded: {result.stdout.strip()}"
+
+
 def test_the_simulation_side_never_loads_the_engines_or_the_table() -> None:
     """chemsuite.simulate describes systems and talks to a worker in OpenMM's own interpreter:
     it never imports OpenMM or OpenFF (they are not in the app's interpreter), the table, or

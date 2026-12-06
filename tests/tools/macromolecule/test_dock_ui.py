@@ -35,7 +35,8 @@ from chemsuite.macromolecule.dock import run as dock_run
 from chemsuite.macromolecule.dock.vina import Pose
 from chemsuite.macromolecule.prepare import pipeline
 from chemsuite.macromolecule.structure import store
-from chemsuite.tools.macromolecule import dock, dock_dialog, tool
+from chemsuite.tools.macromolecule import common, dock, dock_dialog, tool
+from chemsuite.tools.macromolecule.document_host import DocumentHost
 from chemsuite.tools.macromolecule.rows import LIGAND_COLUMN, PROTEIN_COLUMN
 from tests.gui import gui
 
@@ -50,7 +51,7 @@ def opened(window, qtbot, monkeypatch):
 
     monkeypatch.setattr(graphics, "_problem", None)
     ctx = ToolContext(window)
-    job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
+    job = common.open_protein(DocumentHost(ctx), [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     asset = window.workspace.table.assets["1CRN"]
     prepared = pipeline.prepare(store.as_structure(asset.payload), pipeline.Options())
@@ -87,7 +88,7 @@ def test_an_unprepared_protein_is_sent_to_prepare_first(window, qtbot, monkeypat
 
     monkeypatch.setattr(graphics, "_problem", None)
     ctx = ToolContext(window)
-    job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
+    job = common.open_protein(DocumentHost(ctx), [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     ctx.add_rows({"Ligand": ["CCO"]}, "Add", structures=("Ligand",))
     dialog = dock_dialog.DockDialog(ctx)

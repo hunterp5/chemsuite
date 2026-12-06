@@ -31,74 +31,52 @@ saved under ``protein_workspace``), not in the window: they are saved with the d
 or not the viewer is open, and the window attaches to the workspace's session when it opens.
 Documents saved before kept them with the window; they move into the workspace when the window
 is restored.
+
+The commands that work on structures alone are :mod:`.common`'s, run through a
+:class:`~.document_host.DocumentHost`; the standalone viewer runs the same ones through its own
+host. This module adds what makes rows and the document's window.
 """
 
 from __future__ import annotations
 
-from pathlib import Path
-
-import numpy as np
-
 from chemsuite.app.document.tools import Tool, ToolContext
 from chemsuite.app.shell.jobs import QUICK
-from chemsuite.core.table import Asset, PutAsset
-from chemsuite.core.wording import plural
-from chemsuite.macromolecule.chem import ligands
-from chemsuite.macromolecule.structure import fetch as pdb
-from chemsuite.macromolecule.structure import io
-from chemsuite.macromolecule.structure.components import META_KEY, CcdCache
-from chemsuite.macromolecule.structure.model import Structure
-from chemsuite.macromolecule.workspace.workspace import MacromoleculeWorkspace
 
+from .common import (
+    INSPECT_ID,
+    KIND,
+    PHARMACOPHORES_ID,
+    POSES_ID,
+    PREPARE_ID,
+    TOOL_ID,
+    ccd,
+    commands,
+    open_inspect,
+    open_prepare,
+    show_pharmacophores,
+)
+from .common import dialog_parent as host_dialog_parent
+from .document_host import WORKSPACE_KEY, DocumentHost, macromolecule_workspace
 from .follow import TableRow
-from .rows import PROTEIN_COLUMN, ligand_rows
-from .rows import guessed as guessed_ligands
 
-TOOL_ID = "protein"
-#: Tools ▸ Prepare…, which also reopens its report panel
-#: (``chemsuite.macromolecule.ui.report.TOOL_ID``, kept in step by the tests)
-PREPARE_ID = "protein-prepare"
-#: the Poses panel (``chemsuite.macromolecule.ui.poses.TOOL_ID``, kept in step by the tests)
-POSES_ID = "protein-poses"
-#: Tools ▸ Inspect… and its panel (``chemsuite.macromolecule.ui.inspector.TOOL_ID``)
-INSPECT_ID = "protein-inspect"
-#: the Pharmacophores panel (``chemsuite.macromolecule.ui.pharmacophores.TOOL_ID``)
-PHARMACOPHORES_ID = "protein-pharmacophores"
-#: the document part holding the protein workspace
-WORKSPACE_KEY = "protein_workspace"  # a saved name: kept, so every document opens
-KIND = "protein"
 #: the viewer's window: this share of the main window, centred over it
 WINDOW_SHARE = 0.85
-FILE_FILTER = "Structure files (*.pdb *.ent *.cif *.mmcif *.pdb.gz *.ent.gz *.cif.gz)"
+
+__all__ = ["KIND", "TOOL_ID", "WORKSPACE_KEY", "ccd", "dialog_parent", "macromolecule_workspace"]
 
 
 def open_viewer(ctx: ToolContext, state: dict | None = None):
     """Bring the open Macromolecule Viewer forward, or open one (with *state* when reopening)."""
     from chemsuite.macromolecule.ui.panel import (
-        ALIGN,
-        CLEAR,
         DOCK,
-        DUPLICATE,
         EXTRACT,
-        FETCH,
-        INSPECT,
         LIGAND,
-        MINIMISE,
-        OPEN,
-        PHARMACOPHORE,
-        PHARMACOPHORES,
-        PREPARE,
         PROFILE,
-        REMOVE,
-        RENAME,
         RESCORE,
-        SAVE_SESSION,
         SHOW_TABLE,
-        SUPERPOSE,
         MacromoleculePanel,
     )
 
-    from . import session_files
     from .to_table import add_ligand, extract_ligands, interactions_to_table
 
     if state is None:
@@ -108,26 +86,13 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
     workbench = macromolecule_workspace(ctx)
     if state is not None and "session" in state:  # saved before the workspace kept it
         workbench.adopt(state)
-    commands = {
-        OPEN: lambda: session_files.open_files(ctx),
-        FETCH: lambda: fetch_from_pdb(ctx),
+    menu = commands(DocumentHost(ctx))
+    menu |= {
         EXTRACT: lambda: extract_ligands(ctx),
         LIGAND: lambda protein, residue: add_ligand(ctx, protein, residue),
         PROFILE: lambda: interactions_to_table(ctx),
-        REMOVE: lambda protein: remove_protein(ctx, protein),
-        RENAME: lambda protein: session_files.rename_structure(ctx, protein),
-        DUPLICATE: lambda protein: session_files.duplicate_structure(ctx, protein),
-        SAVE_SESSION: lambda: session_files.save_session(ctx),
-        CLEAR: lambda: session_files.clear_session(ctx),
-        PREPARE: lambda: open_prepare(ctx),
-        INSPECT: lambda: open_inspect(ctx),
-        MINIMISE: lambda: open_minimise(ctx),
         DOCK: lambda: open_dock(ctx),
         RESCORE: lambda: open_rescore(ctx),
-        PHARMACOPHORE: lambda: open_pharmacophore(ctx),
-        PHARMACOPHORES: lambda: show_pharmacophores(ctx),
-        ALIGN: lambda: open_align(ctx),
-        SUPERPOSE: lambda: open_superpose(ctx),
         SHOW_TABLE: lambda: show_table(ctx),
     }
 
@@ -139,7 +104,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         session=workbench.session(),
         current=ctx.current_oid,
         watch_current=ctx.watch_current,
-        commands=commands,
+        commands=menu,
         run=run,
         linked=TableRow(ctx),
         alignments=workbench.alignments,
@@ -165,19 +130,6 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
     return panel
 
 
-def macromolecule_workspace(ctx: ToolContext) -> MacromoleculeWorkspace:
-    """The document's protein workspace (made, from what the document saved, when first
-    asked for)."""
-    rows = TableRow(ctx)
-
-    def make(saved) -> MacromoleculeWorkspace:
-        return MacromoleculeWorkspace(
-            ctx.table, saved, relabel=rows.relabel, count_named=rows.naming
-        )
-
-    return ctx.document_part(WORKSPACE_KEY, make)
-
-
 def centre_over(window, parent) -> None:
     """Size *window* to most of *parent*'s size, centred over it."""
     frame = parent.geometry()
@@ -197,172 +149,8 @@ def show_table(ctx: ToolContext) -> None:
 
 def dialog_parent(ctx: ToolContext):
     """The viewer's window when it is open (dialogs opened from it appear over it), else the
-    document's."""
-    panel = ctx.find_panel(TOOL_ID)
-    return panel.window() if panel is not None else ctx.parent
-
-
-def unique_id(ctx: ToolContext, name: str) -> str:
-    """An asset id for a protein called ``name``: the name, or ``name-2``… when taken."""
-    taken = set(ctx.table.assets)
-    if name not in taken:
-        return name
-    n = 2
-    while f"{name}-{n}" in taken:
-        n += 1
-    return f"{name}-{n}"
-
-
-def ccd(ctx: ToolContext, offline: bool = False) -> CcdCache:
-    """The Chemical Component Dictionary files kept on disk (``offline``: no downloads, for
-    work on the GUI thread)."""
-    return CcdCache(ctx.cache_folder("ccd"), offline=offline)
-
-
-def ligand_work(ctx: ToolContext):
-    """For a background job: the rows of a structure's ligands, the CCD asked when needed."""
-    cache = ccd(ctx)
-
-    def rows(structure: Structure, job) -> dict[str, list[str]]:
-        return ligand_rows(structure, "", ccd=cache, cancel=job.cancel_token)
-
-    return rows
-
-
-def add_protein(
-    ctx: ToolContext,
-    structure: Structure,
-    name: str,
-    source: str,
-    rows: dict[str, list[str]] | None = None,
-) -> str:
-    """Add the protein to the document (one undo step), show it, and return its id.
-
-    The table is not touched: *rows* (from :func:`ligand_work`, worked out in the background)
-    only say which ligands' bond orders are a guess, for the ⚠ in the proteins list."""
-    protein = unique_id(ctx, name)
-    if rows is None:
-        rows = ligand_rows(structure, protein, ccd=ccd(ctx, offline=True))
-    meta = {k: str(v) for k, v in structure.meta.items() if v and k != META_KEY}
-    meta["source"] = source
-    if guessed := guessed_ligands(rows):
-        meta[ligands.GUESSED] = "\n".join(guessed)
-    ctx.edit(f"Add {protein}",
-             [PutAsset(protein, None, Asset(protein, KIND, protein, structure, meta))])  # fmt: skip
-    count = len(rows[PROTEIN_COLUMN])
-    ctx.show_message(f"Added {protein} ({structure.n_atoms:,} atoms, {plural(count, 'ligand')})")
-    open_viewer(ctx)
-    return protein
-
-
-def open_protein(ctx: ToolContext, paths: list[str] | None = None):
-    """Read protein files in the background and add each one."""
-    if paths is None:
-        from PySide6.QtWidgets import QFileDialog
-
-        paths, _ = QFileDialog.getOpenFileNames(dialog_parent(ctx), "Open", "", FILE_FILTER)
-    files = io.readable(paths)
-    if not files:
-        return None
-    rows_of = ligand_work(ctx)
-
-    def work(job):
-        out = []
-        for path in files:
-            try:
-                structure = io.read(path)
-            except (io.ProteinFileError, OSError) as err:
-                out.append((path, None, None, str(err)))
-                continue
-            out.append((path, structure, rows_of(structure, job), ""))
-        return out
-
-    def done(read) -> None:
-        problems = []
-        for path, structure, rows, error in read:
-            if structure is None:
-                problems.append(f"{Path(path).name}: {error}")
-            else:
-                name = pdb.name_of(structure, _stem(path))
-                add_protein(ctx, structure, name, Path(path).name, rows)
-        if problems:
-            ctx.show_message("Could not read " + "; ".join(problems))
-
-    return ctx.run("Reading structures…", work, done)
-
-
-def _stem(path: Path) -> str:
-    name = Path(path).name
-    for suffix in (".gz", ".cif", ".mmcif", ".pdb", ".ent"):
-        name = name.removesuffix(suffix)
-    return name
-
-
-def fetch_from_pdb(ctx: ToolContext):
-    from .dialogs import FetchDialog
-
-    return ctx.show_dialog(FetchDialog(ctx))
-
-
-KEEP_ROWS = "keep"
-DELETE_ROWS = "delete"
-
-
-def linked_rows(ctx: ToolContext, protein: str) -> np.ndarray:
-    """The rows whose Protein is ``protein``."""
-    table = ctx.table
-    if PROTEIN_COLUMN not in table:
-        return np.zeros(0, np.int64)
-    values = table.read([PROTEIN_COLUMN])[PROTEIN_COLUMN]
-    return table.oids[np.array([str(v) == protein for v in values.tolist()], bool)]
-
-
-def remove_protein(ctx: ToolContext, protein: str, rows: str | None = None) -> bool:
-    """Remove the protein, and its ligand rows unless ``rows`` is KEEP_ROWS (asked when None
-    and it has rows), in one undo step. False when cancelled or there is no such protein."""
-    asset = ctx.table.assets.get(protein)
-    if asset is None or asset.kind != KIND:
-        return False
-    linked = linked_rows(ctx, protein)
-    if rows is None and len(linked):
-        rows = _ask_rows(ctx, asset.name, len(linked))
-        if rows is None:
-            return False
-    deleting = rows != KEEP_ROWS
-    ctx.remove_rows(linked if deleting else [], f"Delete {protein}",
-                    extra_ops=[PutAsset(protein, asset, None)])  # fmt: skip
-    gone = f" and {len(linked)} ligand row(s)" if deleting and len(linked) else ""
-    ctx.show_message(f"Removed {protein}{gone}")
-    return True
-
-
-def _ask_rows(ctx: ToolContext, name: str, count: int) -> str | None:
-    """Delete or keep the protein's ligand rows (None: cancel)."""
-    from PySide6.QtWidgets import QMessageBox
-
-    question = f"Remove {name} and its {count} ligand row(s)?"
-    box = QMessageBox(
-        QMessageBox.Icon.Question, "Delete Structure", question, parent=dialog_parent(ctx)
-    )
-    delete = box.addButton("Delete Rows", QMessageBox.ButtonRole.DestructiveRole)
-    keep = box.addButton("Keep Rows", QMessageBox.ButtonRole.AcceptRole)
-    box.addButton(QMessageBox.StandardButton.Cancel)
-    box.setDefaultButton(delete)
-    box.exec()
-    clicked = box.clickedButton()
-    return DELETE_ROWS if clicked is delete else KEEP_ROWS if clicked is keep else None
-
-
-def open_prepare(ctx: ToolContext):
-    from .prepare_dialog import open_prepare as show
-
-    return show(ctx)
-
-
-def open_minimise(ctx: ToolContext):
-    from .minimise_dialog import open_minimise as show
-
-    return show(ctx)
+    document's (:func:`.common.dialog_parent`, for the dialogs that work on rows)."""
+    return host_dialog_parent(DocumentHost(ctx))
 
 
 def open_dock(ctx: ToolContext):
@@ -377,22 +165,10 @@ def open_rescore(ctx: ToolContext):
     return show(ctx)
 
 
-def open_align(ctx: ToolContext):
-    from .align_dialog import open_align as show
-
-    return show(ctx)
-
-
-def open_superpose(ctx: ToolContext):
-    from .superpose_dialog import open_superpose as show
-
-    return show(ctx)
-
-
 def restore_report(ctx: ToolContext, state: dict):
     from .prepare_dialog import open_report
 
-    return open_report(ctx, state)
+    return open_report(DocumentHost(ctx), state)
 
 
 def restore_poses(ctx: ToolContext, state: dict):
@@ -401,34 +177,16 @@ def restore_poses(ctx: ToolContext, state: dict):
     return open_poses(ctx, state)
 
 
-def open_pharmacophore(ctx: ToolContext):
-    from .pharmacophore_dialog import open_pharmacophore_dialog
-
-    return open_pharmacophore_dialog(ctx)
-
-
-def show_pharmacophores(ctx: ToolContext):
-    from .pharmacophore import open_pharmacophores
-
-    return open_pharmacophores(ctx)
-
-
 def restore_pharmacophores(ctx: ToolContext, state: dict):
     from .pharmacophore import restore_pharmacophores as reopen
 
-    return reopen(ctx, state)
-
-
-def open_inspect(ctx: ToolContext):
-    from .inspect_dialog import open_inspect as show
-
-    return show(ctx)
+    return reopen(DocumentHost(ctx), state)
 
 
 def restore_inspect(ctx: ToolContext, state: dict):
     from .inspect_dialog import open_saved
 
-    return open_saved(ctx, state)
+    return open_saved(DocumentHost(ctx), state)
 
 
 TOOLS = [
@@ -448,7 +206,7 @@ TOOLS = [
         id=PREPARE_ID,
         title="Prepare…",
         menu=(),  # the viewer's own Tools menu holds it; this entry reopens its report panel
-        open=open_prepare,
+        open=lambda ctx: open_prepare(DocumentHost(ctx)),
         restore=restore_report,
         requires=("gemmi",),
         tip="Hydrogens, missing side chains, Asn/Gln/His flips, His tautomers and protonation "
@@ -458,7 +216,7 @@ TOOLS = [
         id=INSPECT_ID,
         title="Inspect…",
         menu=(),  # the viewer's own Tools menu holds it; this entry reopens its panel
-        open=open_inspect,
+        open=lambda ctx: open_inspect(DocumentHost(ctx)),
         restore=restore_inspect,
         requires=("gemmi",),
         tip="Everything a preparation would find and decide, each issue to fix or leave and "
@@ -468,7 +226,7 @@ TOOLS = [
         id=PHARMACOPHORES_ID,
         title="Pharmacophores",
         menu=(),  # the viewer's own Tools menu holds it; this entry reopens the panel
-        open=show_pharmacophores,
+        open=lambda ctx: show_pharmacophores(DocumentHost(ctx)),
         restore=restore_pharmacophores,
         requires=("gemmi",),
         tip="The pharmacophores kept with the document, listed beside the pockets they were "

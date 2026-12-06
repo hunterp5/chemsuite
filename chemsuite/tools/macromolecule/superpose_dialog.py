@@ -22,26 +22,26 @@ import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QListWidget, QListWidgetItem, QSpinBox
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import Segmented, ToolDialog
 from chemsuite.macromolecule.align import superpose as fitting
 
 from . import superpose
+from .common import dialog_parent
+from .host import WorkbenchHost
 from .prepare_dialog import proteins, shown_protein, structure_of
-from .tool import dialog_parent, macromolecule_workspace
 
 _ROLE = Qt.ItemDataRole.UserRole
 
 
 class SuperposeDialog(ToolDialog):
-    def __init__(self, ctx: ToolContext) -> None:
-        super().__init__(dialog_parent(ctx), "Superpose Proteins", guide="superpose-proteins")
-        self.ctx = ctx
+    def __init__(self, host: WorkbenchHost) -> None:
+        super().__init__(dialog_parent(host), "Superpose Proteins", guide="superpose-proteins")
+        self.host = host
         inputs = self.section("Input")
         self.reference = QComboBox()
-        for id, name in proteins(ctx):
+        for id, name in proteins(host):
             self.reference.addItem(name, id)
-        chosen = shown_protein(ctx)
+        chosen = shown_protein(host)
         if chosen is not None and self.reference.findData(chosen) >= 0:
             self.reference.setCurrentIndex(self.reference.findData(chosen))
         inputs.row("Reference", self.reference, help="The protein that stays where it is")
@@ -85,16 +85,16 @@ class SuperposeDialog(ToolDialog):
         reference = self.reference.currentData()
         self.chain.blockSignals(True)
         self.chain.clear()
-        s = structure_of(self.ctx, reference) if isinstance(reference, str) else None
+        s = structure_of(self.host, reference) if isinstance(reference, str) else None
         for label, _ in superpose.protein_chains(s) if s is not None else []:
             self.chain.addItem(label, label)
         self.chain.blockSignals(False)
         self.mobile.blockSignals(True)
         self.mobile.clear()
-        for id, name in proteins(self.ctx):
+        for id, name in proteins(self.host):
             if id == reference:
                 continue
-            other = structure_of(self.ctx, id)
+            other = structure_of(self.host, id)
             chains = superpose.protein_chains(other) if other is not None else []
             for k, (label, _) in enumerate(chains):
                 item = QListWidgetItem(f"{name} · {label}")
@@ -118,7 +118,7 @@ class SuperposeDialog(ToolDialog):
         """The reference's pocket residues (by the focused ligand, else the selection in the
         reference), or None when neither is there."""
         reference = self.reference.currentData()
-        workspace = macromolecule_workspace(self.ctx)
+        workspace = self.host.workspace()
         if not isinstance(reference, str) or not workspace.started:
             return None
         session = workspace.session()
@@ -148,7 +148,7 @@ class SuperposeDialog(ToolDialog):
         named = [m.protein for m in mobiles]
         if len(set(named)) < len(named):
             return "Tick one chain of each protein: a protein moves as a whole"
-        workspace = macromolecule_workspace(self.ctx)
+        workspace = self.host.workspace()
         for protein in named:
             if workspace.review(protein) is not None:
                 return f"{self._name(protein)} has a preparation under review: apply or " \
@@ -164,31 +164,31 @@ class SuperposeDialog(ToolDialog):
     def run(self):
         reference = self.reference.currentData()
         label = self.chain.currentData()
-        s = structure_of(self.ctx, reference) if isinstance(reference, str) else None
+        s = structure_of(self.host, reference) if isinstance(reference, str) else None
         if s is None or not isinstance(label, str):
             return None
-        mobiles = [(m, structure_of(self.ctx, m.protein)) for m in self.mobiles()]
+        mobiles = [(m, structure_of(self.host, m.protein)) for m in self.mobiles()]
         found = [(m, ms) for m, ms in mobiles if ms is not None]
         scope = self.pocket() if self.scope.value() == superpose.POCKET else None
         cutoff, cycles = self.cutoff.value(), self.cycles.value()
-        workspace = macromolecule_workspace(self.ctx)
+        workspace = self.host.workspace()
         shown = workspace.session().display(reference) if workspace.started else None
         model = shown.model if shown is not None else 0
         name = self._name(reference)
-        ctx = self.ctx
+        host = self.host
 
         def work(job):
             return superpose.fit_all(s, label, reference, found, scope, cutoff, cycles, model)
 
         def done(outcomes) -> None:
-            ctx.show_message(superpose.apply(ctx, name, outcomes))
+            host.show_message(superpose.apply(host, name, outcomes))
 
-        return ctx.run(f"Superposing onto {name}…", work, done)
+        return host.run(f"Superposing onto {name}…", work, done)
 
     def _name(self, protein: str) -> str:
-        asset = self.ctx.table.assets.get(protein)
+        asset = self.host.store.assets.get(protein)
         return asset.name if asset is not None else protein
 
 
-def open_superpose(ctx: ToolContext):
-    return ctx.show_dialog(SuperposeDialog(ctx))
+def open_superpose(host: WorkbenchHost):
+    return host.show_dialog(SuperposeDialog(host))

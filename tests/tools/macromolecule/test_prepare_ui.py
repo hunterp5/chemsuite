@@ -28,7 +28,8 @@ from chemsuite.macromolecule.structure import edit, store
 from chemsuite.macromolecule.ui.panel import MacromoleculePanel
 from chemsuite.macromolecule.ui.report import TOOL_ID as REPORT_ID
 from chemsuite.macromolecule.ui.report import PrepareReportPanel
-from chemsuite.tools.macromolecule import prepare_dialog, prepare_options, tool
+from chemsuite.tools.macromolecule import common, prepare_dialog, prepare_options, tool
+from chemsuite.tools.macromolecule.document_host import DocumentHost
 from tests.gui import gui
 
 pytestmark = gui
@@ -42,7 +43,7 @@ def opened(window, qtbot, monkeypatch):
     from chemsuite.app.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    job = tool.open_protein(ToolContext(window), [str(DATA / "1crn.cif.gz")])
+    job = common.open_protein(DocumentHost(ToolContext(window)), [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     return window
 
@@ -55,7 +56,7 @@ def hydrogens(window, protein: str = "1CRN") -> int:
 def prepared(window, qtbot, options: pipeline.Options | None = None) -> PrepareReportPanel:
     """Prepare the protein and wait for the report panel."""
     ctx = ToolContext(window)
-    job = prepare_dialog.prepare_protein(ctx, "1CRN", options or pipeline.Options())
+    job = prepare_dialog.prepare_protein(DocumentHost(ctx), "1CRN", options or pipeline.Options())
     qtbot.waitUntil(lambda: not job.running, timeout=120_000)
     panel = ctx.find_panel(REPORT_ID)
     assert isinstance(panel, PrepareReportPanel)
@@ -63,7 +64,7 @@ def prepared(window, qtbot, options: pipeline.Options | None = None) -> PrepareR
 
 
 def test_prepare_is_in_the_viewers_tools_menu(opened) -> None:
-    assert PrepareReportPanel.tool_id == tool.PREPARE_ID  # the tool reopens the report panel
+    assert PrepareReportPanel.tool_id == common.PREPARE_ID  # the tool reopens the report panel
     panel = ToolContext(opened).find_panel("protein")
     menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Tools")
     menu.aboutToShow.emit()
@@ -77,13 +78,13 @@ def test_prepare_is_in_the_viewers_tools_menu(opened) -> None:
 
 
 def test_the_dialog_needs_a_protein(window) -> None:
-    dialog = prepare_dialog.PrepareDialog(ToolContext(window))
+    dialog = prepare_dialog.PrepareDialog(DocumentHost(ToolContext(window)))
     assert dialog.problem() == "There are no proteins in this document"
     assert not dialog.primary.isEnabled() and dialog.run() is None
 
 
 def test_the_dialog_offers_the_shown_protein_and_its_defaults(opened) -> None:
-    dialog = prepare_dialog.PrepareDialog(ToolContext(opened))
+    dialog = prepare_dialog.PrepareDialog(DocumentHost(ToolContext(opened)))
     assert dialog.protein.currentData() == "1CRN" and dialog.problem() == ""
     assert dialog.verb() == "Prepare 1CRN"
     options = dialog.options()
@@ -103,7 +104,7 @@ def test_every_setting_goes_through_the_dialog_and_the_document(opened) -> None:
         ambiguous=2.0,
     )  # fmt: skip
     assert set(changed.changed()) == set(prepare_options.NAMES)  # not one left out
-    dialog = prepare_dialog.PrepareDialog(ToolContext(opened))
+    dialog = prepare_dialog.PrepareDialog(DocumentHost(ToolContext(opened)))
     dialog.fields.set_options(changed)
     assert dialog.options() == changed
     saved = prepare_options.settings_of(changed)
@@ -114,7 +115,7 @@ def test_every_setting_goes_through_the_dialog_and_the_document(opened) -> None:
 
 
 def test_settings_under_another_follow_it(opened) -> None:
-    fields = prepare_dialog.PrepareDialog(ToolContext(opened)).fields
+    fields = prepare_dialog.PrepareDialog(DocumentHost(ToolContext(opened))).fields
     assert not fields.water_reach.isEnabled()  # Waters ▸ All
     fields.waters.set_value(pipeline.NEAR_LIGANDS)
     assert fields.water_reach.isEnabled()
@@ -149,12 +150,12 @@ def test_preparing_keeps_its_record_and_a_second_run_keeps_what_the_first_built(
 ) -> None:
     ctx = ToolContext(opened)
     workspace = tool.macromolecule_workspace(ctx)
-    s = prepare_dialog.structure_of(ctx, "1CRN")
+    s = prepare_dialog.structure_of(DocumentHost(ctx), "1CRN")
     tip = (s.name == "CZ") & (s.res_name[s.residue_of] == "ARG")  # Arg 10's, to be rebuilt
     workspace.session().edit("Cut", {"1CRN": edit.delete(s, tip)})
     prepared(opened, qtbot, pipeline.Options(ph=6.0))
     first = workspace.prepared("1CRN")
-    s = prepare_dialog.structure_of(ctx, "1CRN")
+    s = prepare_dialog.structure_of(DocumentHost(ctx), "1CRN")
     assert first is not None and first.matches(s) and first.ph == 6.0
     assert first.settings["ph"] == 6.0 and first.built
     prepared(opened, qtbot)
@@ -241,7 +242,7 @@ def test_a_line_naming_two_residues_frames_both(opened, framed) -> None:
     while s.res_kind[last] != s.res_kind[first]:
         last -= 1
     line = f"{s.residue_label(first)}{prepare_dialog.SPAN}{s.residue_label(last)}"
-    prepare_dialog.select(ctx, "1CRN", first, line)
+    prepare_dialog.select(DocumentHost(ctx), "1CRN", first, line)
     both = session.display("1CRN").xyz[(s.residue_of == first) | (s.residue_of == last)]
     assert len(framed) == 1 and np.array_equal(framed[0], both)
     assert session.selected_count() == int((s.residue_of == first).sum())  # the first only
@@ -251,7 +252,7 @@ def test_a_hidden_protein_is_selected_but_not_framed(opened, framed) -> None:
     ctx = ToolContext(opened)
     session = tool.macromolecule_workspace(ctx).session()
     session.set_visible("1CRN", False)
-    prepare_dialog.select(ctx, "1CRN", 3)
+    prepare_dialog.select(DocumentHost(ctx), "1CRN", 3)
     assert framed == []
     assert session.display("1CRN").selected.any()
 
@@ -271,7 +272,7 @@ def test_the_report_comes_back_with_the_document(opened, qtbot) -> None:
     rows = list(panel.report.rows)
     workspace = tool.macromolecule_workspace(ToolContext(opened))
     assert workspace.capture()["reports"]["1CRN"] == panel.report.to_json()
-    entry = next(e for e in opened.panel_states() if e["tool"] == tool.PREPARE_ID)
+    entry = next(e for e in opened.panel_states() if e["tool"] == common.PREPARE_ID)
     assert entry["state"] == {"protein": "1CRN"}
     opened.tool_panels.close_all()
     assert ToolContext(opened).find_panel(REPORT_ID) is None
@@ -284,11 +285,11 @@ def test_preparing_again_fills_the_open_panel(opened, qtbot) -> None:
     panel = prepared(opened, qtbot)
     again = prepared(opened, qtbot, pipeline.Options(waters=pipeline.NONE))
     assert again is panel  # one report panel, not two
-    assert len([e for e in opened.panel_states() if e["tool"] == tool.PREPARE_ID]) == 1
+    assert len([e for e in opened.panel_states() if e["tool"] == common.PREPARE_ID]) == 1
 
 
 def test_the_longest_loop_is_off_at_one_follows_repair_and_is_kept_in_range(opened) -> None:
-    fields = prepare_dialog.PrepareDialog(ToolContext(opened)).fields
+    fields = prepare_dialog.PrepareDialog(DocumentHost(ToolContext(opened))).fields
     assert fields.loop_max.value() == pipeline.Options().loop_max == 8
     fields.loop_max.setValue(prepare_options.LOOP_OFF)
     assert fields.loop_max.text() == "Off" and fields.options().loop_max == 1

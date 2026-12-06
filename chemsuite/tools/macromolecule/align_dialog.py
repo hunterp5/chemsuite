@@ -30,7 +30,6 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
 )
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import ToolDialog
 from chemsuite.core.jobs import CancelToken
 from chemsuite.macromolecule.align import matrices, msa, pairwise
@@ -38,9 +37,10 @@ from chemsuite.macromolecule.align import superpose as fitting
 from chemsuite.macromolecule.align.model import MSA, PAIRWISE, AlignedRow, Alignment
 from chemsuite.macromolecule.structure.model import Structure
 
+from .common import dialog_parent
+from .host import WorkbenchHost
 from .prepare_dialog import proteins, structure_of
 from .superpose import chain_named, protein_chains
-from .tool import dialog_parent, macromolecule_workspace
 
 _ROLE = Qt.ItemDataRole.UserRole
 #: the methods, as the dialog lists them
@@ -98,13 +98,13 @@ def _has_coordinates(s: Structure, chain) -> bool:
 
 
 class AlignDialog(ToolDialog):
-    def __init__(self, ctx: ToolContext) -> None:
-        super().__init__(dialog_parent(ctx), "Align Sequences", guide="align-sequences")
-        self.ctx = ctx
+    def __init__(self, host: WorkbenchHost) -> None:
+        super().__init__(dialog_parent(host), "Align Sequences", guide="align-sequences")
+        self.host = host
         inputs = self.section("Input")
         self.chains = QListWidget()
-        for id, name in proteins(ctx):
-            s = structure_of(ctx, id)
+        for id, name in proteins(host):
+            s = structure_of(host, id)
             for k, (label, _) in enumerate(protein_chains(s) if s is not None else []):
                 item = QListWidgetItem(f"{name} · {label}")
                 item.setData(_ROLE, Chosen(id, label, f"{name} · {label}"))
@@ -174,10 +174,10 @@ class AlignDialog(ToolDialog):
         return f"Align {count} Chains" if count >= 2 else "Align"
 
     def run(self):
-        workspace = macromolecule_workspace(self.ctx)
+        workspace = self.host.workspace()
         chosen = []
         for item in self.chosen():
-            s = structure_of(self.ctx, item.protein)
+            s = structure_of(self.host, item.protein)
             if s is None:
                 continue
             shown = workspace.session().display(item.protein) if workspace.started else None
@@ -185,7 +185,7 @@ class AlignDialog(ToolDialog):
         method, matrix = self.method.currentData(), self.matrix.currentData()
         gap_open, gap_extend = self.gap_open.value(), self.gap_extend.value()
         structures = self.structures.isChecked()
-        ctx = self.ctx
+        host = self.host
 
         def work(job):
             try:
@@ -197,22 +197,22 @@ class AlignDialog(ToolDialog):
         def done(result) -> None:
             alignment, error = result
             if alignment is None:
-                ctx.show_message(f"Could not align: {error}")
+                host.show_message(f"Could not align: {error}")
                 return
-            kept = macromolecule_workspace(ctx).alignments.add(alignment)
-            show_alignment(ctx, kept.id)
-            ctx.show_message(f"Aligned {len(kept.rows)} chains ({kept.width} columns)")
+            kept = host.workspace().alignments.add(alignment)
+            show_alignment(host, kept.id)
+            host.show_message(f"Aligned {len(kept.rows)} chains ({kept.width} columns)")
 
-        return ctx.run(f"Aligning {len(chosen)} chains…", work, done)
+        return host.run(f"Aligning {len(chosen)} chains…", work, done)
 
 
-def show_alignment(ctx: ToolContext, id: str) -> None:
+def show_alignment(host: WorkbenchHost, id: str) -> None:
     """Show kept alignment *id* in the viewer's Sequence window, when the viewer is open."""
     from chemsuite.macromolecule.ui.panel import MacromoleculePanel
 
-    from .tool import TOOL_ID
+    from .common import TOOL_ID
 
-    panel = ctx.find_panel(TOOL_ID)
+    panel = host.find_panel(TOOL_ID)
     if isinstance(panel, MacromoleculePanel):
         panel.show_alignment(id)
 
@@ -225,5 +225,5 @@ def _number(low: float, high: float) -> QDoubleSpinBox:
     return field
 
 
-def open_align(ctx: ToolContext):
-    return ctx.show_dialog(AlignDialog(ctx))
+def open_align(host: WorkbenchHost):
+    return host.show_dialog(AlignDialog(host))

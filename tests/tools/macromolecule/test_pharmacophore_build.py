@@ -24,7 +24,8 @@ import pytest
 
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.pharmacophore import model as m
-from chemsuite.tools.macromolecule import pharmacophore, tool
+from chemsuite.tools.macromolecule import common, pharmacophore, tool
+from chemsuite.tools.macromolecule.document_host import DocumentHost
 from chemsuite.tools.macromolecule.pharmacophore_dialog import (
     LIGAND,
     POCKET,
@@ -44,7 +45,7 @@ def pocket(window, qtbot, monkeypatch):
 
     monkeypatch.setattr(graphics, "_problem", None)
     ctx = ToolContext(window)
-    job = tool.open_protein(ctx, [str(DATA / "3htb.cif.gz")])
+    job = common.open_protein(DocumentHost(ctx), [str(DATA / "3htb.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     session = tool.macromolecule_workspace(ctx).session()
     shown = session.display("3HTB")
@@ -55,7 +56,7 @@ def pocket(window, qtbot, monkeypatch):
 
 
 def _dialog(ctx: ToolContext, source: str) -> PharmacophoreDialog:
-    dialog = PharmacophoreDialog(ctx)
+    dialog = PharmacophoreDialog(DocumentHost(ctx))
     dialog.source.set_value(source)
     return dialog
 
@@ -67,7 +68,7 @@ def _ran(dialog: PharmacophoreDialog, qtbot) -> None:
 
 
 def test_the_focused_ligand_is_what_the_dialog_builds_from(pocket) -> None:
-    held = pharmacophore.pocket(pocket)
+    held = pharmacophore.pocket(DocumentHost(pocket))
     assert not isinstance(held, str)
     assert held.protein == "3HTB" and "JZ4" in held.label
     dialog = _dialog(pocket, POCKET)
@@ -132,8 +133,8 @@ def test_the_dialog_says_what_is_missing_rather_than_building_nothing(window, mo
 
     monkeypatch.setattr(graphics, "_problem", None)
     ctx = ToolContext(window)
-    assert pharmacophore.pocket(ctx) == "Open a protein in the viewer first"
-    dialog = PharmacophoreDialog(ctx)
+    assert pharmacophore.pocket(DocumentHost(ctx)) == "Open a protein in the viewer first"
+    dialog = PharmacophoreDialog(DocumentHost(ctx))
     assert dialog.problem() == "Open a protein in the viewer first"
     assert dialog.run() is None  # nothing to build from: no job
     dialog.done(0)
@@ -142,9 +143,9 @@ def test_the_dialog_says_what_is_missing_rather_than_building_nothing(window, mo
 def test_an_unfocused_pocket_has_no_ligand_in_hand(pocket) -> None:
     session = tool.macromolecule_workspace(pocket).session()
     session.clear_focus()
-    held = pharmacophore.pocket(pocket)
+    held = pharmacophore.pocket(DocumentHost(pocket))
     assert isinstance(held, str) and "Focus a ligand" in held
-    assert PharmacophoreDialog(pocket).problem() == held
+    assert PharmacophoreDialog(DocumentHost(pocket)).problem() == held
 
 
 def test_a_name_the_chemist_typed_is_kept_as_the_ligand_changes(pocket) -> None:
@@ -161,7 +162,7 @@ def test_a_name_the_chemist_typed_is_kept_as_the_ligand_changes(pocket) -> None:
 
 def test_closing_the_dialog_unhooks_it_from_the_session(pocket) -> None:
     """The window keeps a closed dialog alive, so the hooks must come off in ``done``."""
-    dialog = PharmacophoreDialog(pocket)
+    dialog = PharmacophoreDialog(DocumentHost(pocket))
     assert dialog._stops
     dialog.done(0)
     assert dialog._stops == []
@@ -185,7 +186,7 @@ def test_the_row_showing_its_own_3d_ligand_is_the_ligand_in_hand(pocket, qtbot) 
                     structures=(LIGAND_COLUMN,))  # fmt: skip
     oid = int(pocket.table.oids[-1])
     assert session.show_pose("3HTB", mol, oid)
-    held = pharmacophore.pocket(pocket)
+    held = pharmacophore.pocket(DocumentHost(pocket))
     assert not isinstance(held, str)
     assert held.protein == "3HTB"  # kept with the protein, not with the pose
     assert held.smiles  # the row's molecule knows the bond orders
@@ -219,10 +220,10 @@ def test_picking_a_ligands_atoms_is_enough_without_focusing_it(pocket, qtbot) ->
     session = tool.macromolecule_workspace(pocket).session()
     s = session.display("3HTB").structure
     session.clear_focus()
-    assert isinstance(pharmacophore.pocket(pocket), str)
+    assert isinstance(pharmacophore.pocket(DocumentHost(pocket)), str)
     ligand = s.res_name[s.residue_of] == "JZ4"
     session.select({"3HTB": ligand & (s.element == 8)})
-    held = pharmacophore.pocket(pocket)
+    held = pharmacophore.pocket(DocumentHost(pocket))
     assert not isinstance(held, str)
     assert "JZ4" in held.label and held.selected.sum() == 1
     dialog = _dialog(pocket, SELECTION)

@@ -30,7 +30,6 @@ from dataclasses import dataclass, replace
 import numpy as np
 from PySide6.QtWidgets import QCheckBox, QComboBox
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import ToolDialog
 from chemsuite.core.wording import plural
 from chemsuite.macromolecule.prepare import pipeline
@@ -45,9 +44,10 @@ from chemsuite.simulate.spec import MinimiseSettings
 
 from . import ligand_pka as pka_model
 from . import minimise
+from .common import KIND, TOOL_ID, ccd, dialog_parent
+from .host import WorkbenchHost
 from .minimise_options import MinimiseFields
 from .prepare_options import OptionsFields, describe, settings_of
-from .tool import KIND, TOOL_ID, ccd, dialog_parent, macromolecule_workspace
 
 HYDROGEN = 1
 #: the report line naming the settings changed from the defaults
@@ -56,15 +56,15 @@ _minimise_on = True  # Minimise, remembered for the session (on since the MD gat
 
 
 class PrepareDialog(ToolDialog):
-    def __init__(self, ctx: ToolContext) -> None:
-        super().__init__(dialog_parent(ctx), "Prepare Protein", guide="prepare")
-        self.ctx = ctx
+    def __init__(self, host: WorkbenchHost) -> None:
+        super().__init__(dialog_parent(host), "Prepare Protein", guide="prepare")
+        self.host = host
 
         inputs = self.section("Input")
         self.protein = QComboBox()
-        for id, name in proteins(ctx):
+        for id, name in proteins(host):
             self.protein.addItem(name, id)
-        chosen = shown_protein(ctx)
+        chosen = shown_protein(host)
         if chosen is not None and self.protein.findData(chosen) >= 0:
             self.protein.setCurrentIndex(self.protein.findData(chosen))
         inputs.row("Protein", self.protein)
@@ -97,7 +97,7 @@ class PrepareDialog(ToolDialog):
         self.minimise.setToolTip(why or self._minimise_help)
         self.minimising.set_enabled(self.minimise.isChecked())
         protein = self.protein.currentData()
-        s = included_of(self.ctx, protein) if isinstance(protein, str) else None
+        s = included_of(self.host, protein) if isinstance(protein, str) else None
         kept = self.fields.waters.value() != pipeline.NONE
         self.minimising.allow_waters(kept and s is not None and minimise.has_waters(s))
         super().refresh()
@@ -116,7 +116,7 @@ class PrepareDialog(ToolDialog):
         if self.protein.count() == 0:
             return "There are no proteins in this document"
         protein = self.protein.currentData()
-        if isinstance(protein, str) and (why := minimise.minimised_already(self.ctx, protein)):
+        if isinstance(protein, str) and (why := minimise.minimised_already(self.host, protein)):
             return why.replace(": minimize", ": prepare", 1)
         return ""
 
@@ -141,19 +141,19 @@ class PrepareDialog(ToolDialog):
         settings = self.minimise_settings()
         if settings is not None:
             minimise.remember(settings)
-        return prepare_protein(self.ctx, protein, self.options(), settings)
+        return prepare_protein(self.host, protein, self.options(), settings)
 
 
 # -- the proteins -------------------------------------------------------------------------------
-def proteins(ctx: ToolContext) -> list[tuple[str, str]]:
+def proteins(host: WorkbenchHost) -> list[tuple[str, str]]:
     """Every protein in the document, as (id, name)."""
-    return [(asset.id, asset.name) for asset in ctx.table.assets.values() if asset.kind == KIND]
+    return [(asset.id, asset.name) for asset in host.store.assets.values() if asset.kind == KIND]
 
 
-def shown_protein(ctx: ToolContext) -> str | None:
+def shown_protein(host: WorkbenchHost) -> str | None:
     """The protein the viewer is looking at (the focused one, else the first shown), or None
     when the viewer has not been opened in this document."""
-    workspace = macromolecule_workspace(ctx)
+    workspace = host.workspace()
     if not workspace.started:
         return None
     session = workspace.session()
@@ -166,25 +166,25 @@ def shown_protein(ctx: ToolContext) -> str | None:
     return None
 
 
-def structure_of(ctx: ToolContext, protein: str) -> Structure | None:
-    asset = ctx.table.assets.get(protein)
+def structure_of(host: WorkbenchHost, protein: str) -> Structure | None:
+    asset = host.store.assets.get(protein)
     if asset is None or asset.kind != KIND:
         return None
     return store.as_structure(asset.payload)
 
 
-def included_of(ctx: ToolContext, protein: str) -> Structure | None:
+def included_of(host: WorkbenchHost, protein: str) -> Structure | None:
     """*protein*'s structure less the parts left out of calculations (the proteins list's
     boxes)."""
-    s = structure_of(ctx, protein)
+    s = structure_of(host, protein)
     if s is None:
         return None
-    return parts.included(s, parts.excluded(ctx.table.assets[protein].meta, s))
+    return parts.included(s, parts.excluded(host.store.assets[protein].meta, s))
 
 
 # -- running ------------------------------------------------------------------------------------
 def prepare_protein(
-    ctx: ToolContext,
+    host: WorkbenchHost,
     protein: str,
     options: pipeline.Options,
     minimising: MinimiseSettings | None = None,
@@ -196,14 +196,14 @@ def prepare_protein(
     With it, the protein is left as it was: the prepared structure and the minimised one are
     added as new proteins (``X-prep``, ``X-min``) in one undoable step. A minimisation that
     cannot run still adds ``X-prep``, its report saying why it was not minimised."""
-    s = structure_of(ctx, protein)
+    s = structure_of(host, protein)
     if s is None:
         return None
-    cache = ccd(ctx)
+    cache = ccd(host)
     before = int((s.element == HYDROGEN).sum())
-    earlier = macromolecule_workspace(ctx).prepared(protein)
+    earlier = host.workspace().prepared(protein)
     worker = minimise.simulator() if minimising is not None else None
-    meta = ctx.table.assets[protein].meta
+    meta = host.store.assets[protein].meta
     left_out = parts.excluded(meta, s)
     said = parts.describe(s, left_out)
 
@@ -228,27 +228,27 @@ def prepare_protein(
         return Outcome(prepared, relaxed)
 
     def done(outcome: Outcome) -> None:
-        if structure_of(ctx, protein) is None:  # removed while it ran
-            ctx.show_message(f"{protein} is no longer in this document")
+        if structure_of(host, protein) is None:  # removed while it ran
+            host.show_message(f"{protein} is no longer in this document")
             return
         prepared = outcome.prepared
         if minimising is None:
-            workspace = macromolecule_workspace(ctx)
+            workspace = host.workspace()
             workspace.session().edit(f"Prepare {protein}", {protein: prepared.structure})
             report = summary(protein, prepared, options, said)
             workspace.set_report(report)
             workspace.set_prepared(record_of(protein, prepared, options, earlier))
-            show_report(ctx, report)
+            show_report(host, report)
         else:
-            report = _add_copies(ctx, protein, options, outcome, earlier, said)
+            report = _add_copies(host, protein, options, outcome, earlier, said)
         added = int((prepared.structure.element == HYDROGEN).sum()) - before
         warnings = f", {report.warnings} to check" if report.warnings else ""
-        ctx.show_message(
+        host.show_message(
             f"Prepared {report.protein}: {plural(added, 'hydrogen')} added, "
             f"net charge {prepared.net_charge:+d}{warnings}"
         )
 
-    return ctx.run(f"Preparing {protein}…", work, done)
+    return host.run(f"Preparing {protein}…", work, done)
 
 
 @dataclass(frozen=True)
@@ -261,7 +261,7 @@ class Outcome:
 
 
 def _add_copies(
-    ctx: ToolContext,
+    host: WorkbenchHost,
     protein: str,
     options: pipeline.Options,
     outcome: Outcome,
@@ -270,17 +270,17 @@ def _add_copies(
 ) -> PrepareReport:
     """Add the prepared protein, and the minimised one when there is one, in one step; keep
     their records and reports, and show the last. Returns the report shown."""
-    workspace = macromolecule_workspace(ctx)
-    meta = ctx.table.assets[protein].meta
+    workspace = host.workspace()
+    meta = host.store.assets[protein].meta
     prepared, relaxed = outcome.prepared, outcome.relaxed
-    prep = minimise.copy_id(ctx, protein, minimise.PREPARED)
+    prep = minimise.copy_id(host, protein, minimise.PREPARED)
     ops = [minimise.copy_op(prep, protein, prepared.structure, minimise.PREPARED, meta)]
     made = None
     if relaxed is not None:
-        made = minimise.copy_id(ctx, protein, minimise.MINIMISED, {prep})
+        made = minimise.copy_id(host, protein, minimise.MINIMISED, {prep})
         ops.append(minimise.copy_op(made, prep, relaxed.structure, minimise.MINIMISED, meta))
     label = f"Prepare and minimize {protein}" if made else f"Prepare {protein} as {prep}"
-    ctx.edit(label, ops)
+    host.edit(label, ops)
     record = record_of(prep, prepared, options, earlier)
     workspace.set_prepared(record)
     report = summary(prep, prepared, options, left_out)
@@ -291,7 +291,7 @@ def _add_copies(
         workspace.set_prepared(minimise.record_of(made, prep, record, relaxed))
         report = minimise.report_of(made, relaxed, options.ph)
         workspace.set_report(report)
-    show_report(ctx, report)
+    show_report(host, report)
     return report
 
 
@@ -328,43 +328,43 @@ def record_of(
 
 
 # -- the report panel ---------------------------------------------------------------------------
-def show_report(ctx: ToolContext, report: PrepareReport):
+def show_report(host: WorkbenchHost, report: PrepareReport):
     """Open the report panel on *report*, or fill the open one.
 
     It docks in the viewer's window, beside the structure it describes; with the viewer
     closed it goes beside the table, so a report is never out of reach."""
     from chemsuite.macromolecule.ui.report import PrepareReportPanel
 
-    panel = ctx.find_panel(PrepareReportPanel.tool_id)
+    panel = host.find_panel(PrepareReportPanel.tool_id)
     if isinstance(panel, PrepareReportPanel):
         panel.fill(report)
         return panel
     panel = PrepareReportPanel(
         report,
-        select=lambda id, residue, label: look_at(ctx, id, residue, label),
-        stop=lambda: inspected.stop(macromolecule_workspace(ctx).session()),
+        select=lambda id, residue, label: look_at(host, id, residue, label),
+        stop=lambda: inspected.stop(host.workspace().session()),
     )
-    ctx.add_panel(panel, panel.title(), beside=ctx.find_panel(TOOL_ID))
+    host.add_panel(panel, panel.title(), beside=host.find_panel(TOOL_ID))
     return panel
 
 
-def open_report(ctx: ToolContext, state: dict):
+def open_report(host: WorkbenchHost, state: dict):
     """Reopen the report panel with the document (the report itself was saved with the
     protein workspace)."""
     protein = state.get("protein")
     if not isinstance(protein, str):
         return None
-    report = macromolecule_workspace(ctx).report(protein)
-    return show_report(ctx, report) if report is not None else None
+    report = host.workspace().report(protein)
+    return show_report(host, report) if report is not None else None
 
 
-def select(ctx: ToolContext, protein: str, residue: int, line: str = "") -> None:
+def select(host: WorkbenchHost, protein: str, residue: int, line: str = "") -> None:
     """Select *residue* in the workbench and bring it into view (a report line was clicked).
 
     *line* is the line's label: one that names two residues (``A/LYS 10 – A/GLY 15``, a gap,
     a break or a disulfide) frames both, so the gap between them is seen; the first is
     selected."""
-    session = macromolecule_workspace(ctx).session()
+    session = host.workspace().session()
     shown = session.display(protein)
     if shown is None:
         return
@@ -378,41 +378,41 @@ def select(ctx: ToolContext, protein: str, residue: int, line: str = "") -> None
         other = pipeline.residues_named(s, [line.split(SPAN, 1)[1].strip()])
         if other:
             around |= s.residue_of == other[0]
-    frame(ctx, protein, around)
+    frame(host, protein, around)
 
 
-def look_at(ctx: ToolContext, protein: str, residue: int, line: str = "") -> None:
+def look_at(host: WorkbenchHost, protein: str, residue: int, line: str = "") -> None:
     """Select *residue* and bring it into view as :func:`select` does, shown as sticks, with
     where it was in the protein this one was made from as a ghost (a report line was
     clicked)."""
-    select(ctx, protein, residue, line)
-    asset = ctx.table.assets.get(protein)
+    select(host, protein, residue, line)
+    asset = host.store.assets.get(protein)
     source = str(asset.meta.get(DERIVED_FROM, "")) if asset is not None else ""
-    inspected.look_at(macromolecule_workspace(ctx).session(), protein, residue, source)
+    inspected.look_at(host.workspace().session(), protein, residue, source)
 
 
-def frame(ctx: ToolContext, protein: str, atoms: np.ndarray) -> None:
+def frame(host: WorkbenchHost, protein: str, atoms: np.ndarray) -> None:
     """Zoom the viewer onto these atoms of *protein* (not when it is hidden or the viewer is
     closed)."""
     from chemsuite.macromolecule.ui.panel import MacromoleculePanel
 
-    panel = ctx.find_panel(TOOL_ID)
-    shown = macromolecule_workspace(ctx).session().display(protein)
+    panel = host.find_panel(TOOL_ID)
+    shown = host.workspace().session().display(protein)
     if isinstance(panel, MacromoleculePanel) and shown is not None and shown.visible:
         panel.frame_atoms(shown.xyz[atoms])
 
 
-def select_named(ctx: ToolContext, protein: str, label: str, line: str = "") -> None:
+def select_named(host: WorkbenchHost, protein: str, label: str, line: str = "") -> None:
     """Select the residue the workbench calls *label* (``A/HIS 57``) in *protein*: for a line
     found on another structure than the one shown (Inspect's, which is prepared, with caps and
     built residues put in, while the viewer still shows the file's)."""
-    shown = macromolecule_workspace(ctx).session().display(protein)
+    shown = host.workspace().session().display(protein)
     if shown is None:
         return
     found = pipeline.residues_named(shown.structure, [label])
     if found:
-        select(ctx, protein, found[0], line)
+        select(host, protein, found[0], line)
 
 
-def open_prepare(ctx: ToolContext):
-    return ctx.show_dialog(PrepareDialog(ctx))
+def open_prepare(host: WorkbenchHost):
+    return host.show_dialog(PrepareDialog(host))

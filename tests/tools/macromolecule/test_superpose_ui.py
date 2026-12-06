@@ -29,7 +29,8 @@ from chemsuite.app.document.tools import ToolContext
 from chemsuite.macromolecule.align.superpose import transformed
 from chemsuite.macromolecule.structure import store
 from chemsuite.macromolecule.workspace.poses import DockedPoses, Pose
-from chemsuite.tools.macromolecule import superpose, tool
+from chemsuite.tools.macromolecule import common, superpose, tool
+from chemsuite.tools.macromolecule.document_host import DocumentHost
 from chemsuite.tools.macromolecule.rows import LIGAND_COLUMN, PROTEIN_COLUMN, mol_of
 from tests.gui import gui
 
@@ -52,10 +53,10 @@ def two(window, qtbot, monkeypatch):
 
     monkeypatch.setattr(graphics, "_problem", None)
     ctx = ToolContext(window)
-    job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
+    job = common.open_protein(DocumentHost(ctx), [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     crambin = store.as_structure(window.workspace.table.assets["1CRN"].payload)
-    copy = tool.add_protein(ctx, transformed(crambin, _turn()), "COPY", "test")
+    copy = common.add_protein(DocumentHost(ctx), transformed(crambin, _turn()), "COPY", "test")
     mol = Chem.AddHs(Chem.MolFromSmiles("CCO"))
     AllChem.EmbedMolecule(mol, randomSeed=1)
     ctx.add_rows({"Name": ["ethanol"], PROTEIN_COLUMN: [copy],
@@ -85,7 +86,7 @@ def test_superposing_moves_protein_rows_and_runs_and_one_undo_restores_them(two)
     fitting = superpose.fitting
     outcomes = superpose.fit_all(crambin, "A", "1CRN", mobiles, None, fitting.CUTOFF,
                                  fitting.CYCLES)  # fmt: skip
-    said = superpose.apply(ctx, "1CRN", outcomes)
+    said = superpose.apply(DocumentHost(ctx), "1CRN", outcomes)
     assert "RMSD 0.00 Å over 46 of 46 Cα" in said
     back = np.linalg.inv(_turn())
     moved = store.as_structure(table.assets[copy].payload).xyz()
@@ -120,7 +121,7 @@ def test_the_superpose_dialog_moves_the_ticked_protein(two, qtbot) -> None:
     from chemsuite.tools.macromolecule.superpose_dialog import SuperposeDialog
 
     ctx, crambin, copy = two
-    dialog = SuperposeDialog(ctx)
+    dialog = SuperposeDialog(DocumentHost(ctx))
     dialog.reference.setCurrentIndex(dialog.reference.findData("1CRN"))
     assert dialog.problem() == ""
     assert dialog.verb() == "Superpose 1 Protein"
@@ -140,7 +141,7 @@ def test_a_protein_under_review_is_not_moved(two) -> None:
 
     ctx, _, copy = two
     tool.macromolecule_workspace(ctx).set_review(Review(copy))
-    dialog = SuperposeDialog(ctx)
+    dialog = SuperposeDialog(DocumentHost(ctx))
     dialog.reference.setCurrentIndex(dialog.reference.findData("1CRN"))
     assert "under review" in dialog.problem()
     dialog.close()
@@ -151,7 +152,7 @@ def test_the_align_dialog_keeps_the_alignment(two, qtbot) -> None:
     from chemsuite.tools.macromolecule.align_dialog import AlignDialog
 
     ctx, _, copy = two
-    dialog = AlignDialog(ctx)
+    dialog = AlignDialog(DocumentHost(ctx))
     assert dialog.problem() == "" and dialog.verb() == "Align 2 Chains"
     job = dialog.run()
     qtbot.waitUntil(lambda: not job.running, timeout=60_000)
@@ -172,6 +173,6 @@ def test_the_dialogs_say_what_is_missing_in_an_empty_document(window) -> None:
     from chemsuite.tools.macromolecule.superpose_dialog import SuperposeDialog
 
     ctx = ToolContext(window)
-    for made in (AlignDialog(ctx), SuperposeDialog(ctx)):
+    for made in (AlignDialog(DocumentHost(ctx)), SuperposeDialog(DocumentHost(ctx))):
         assert "needs two" in made.problem()
         made.close()

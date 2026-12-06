@@ -42,7 +42,8 @@ from chemsuite.pharmacophore.model import (
     Feature,
     Hypothesis,
 )
-from chemsuite.tools.macromolecule import pharmacophore, tool
+from chemsuite.tools.macromolecule import common, pharmacophore, tool
+from chemsuite.tools.macromolecule.document_host import DocumentHost
 from tests.gui import gui
 
 pytestmark = gui
@@ -67,7 +68,7 @@ def opened(window, qtbot, monkeypatch):
 
     monkeypatch.setattr(graphics, "_problem", None)
     ctx = ToolContext(window)
-    job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
+    job = common.open_protein(DocumentHost(ctx), [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     store = tool.macromolecule_workspace(ctx).pharmacophores
     store.add("1CRN", HYPOTHESIS)
@@ -75,7 +76,7 @@ def opened(window, qtbot, monkeypatch):
 
 
 def _panel(window) -> PharmacophorePanel:
-    panel = pharmacophore.open_pharmacophores(ToolContext(window))
+    panel = pharmacophore.open_pharmacophores(DocumentHost(ToolContext(window)))
     assert isinstance(panel, PharmacophorePanel)
     return panel
 
@@ -181,7 +182,7 @@ def test_the_store_outliving_the_viewer_changes_nothing_in_a_closed_window(opene
 def test_the_panel_reopens_with_the_document(opened) -> None:
     panel = _panel(opened)
     assert panel.state() == {}
-    again = pharmacophore.restore_pharmacophores(ToolContext(opened), {})
+    again = pharmacophore.restore_pharmacophores(DocumentHost(ToolContext(opened)), {})
     assert again is panel
 
 
@@ -213,14 +214,14 @@ def test_a_session_file_carries_the_pharmacophores(opened, qtbot, tmp_path) -> N
 
     ctx = ToolContext(opened)
     path = str(tmp_path / "crambin.cspx")
-    job = session_files.save_session(ctx, path)
+    job = session_files.save_session(DocumentHost(ctx), path)
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     written = session_file.read(path).state["pharmacophores"]
     assert [one["protein"] for one in written] == ["1CRN"]
-    session_files.clear_session(ctx, tool.KEEP_ROWS)
+    session_files.clear_session(DocumentHost(ctx), common.KEEP_ROWS)
     store = tool.macromolecule_workspace(ctx).pharmacophores
     assert len(store) == 1  # kept by protein id, so an undo brings it back with its protein
-    job = session_files.open_session(ctx, path)
+    job = session_files.open_session(DocumentHost(ctx), path)
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     kept = [one for one in store if one.protein == "1CRN"]
     assert [one.hypothesis for one in kept] == [HYPOTHESIS] and len(store) == 1
@@ -233,7 +234,7 @@ def test_a_pharmacophore_whose_protein_was_removed_is_not_listed(opened, qtbot) 
     panel = _panel(opened)
     store = tool.macromolecule_workspace(ctx).pharmacophores
     assert panel.rows.topLevelItemCount() == 1
-    tool.remove_protein(ctx, "1CRN")
+    common.remove_protein(DocumentHost(ctx), "1CRN")
     assert len(store) == 1 and panel.rows.topLevelItemCount() == 0
     opened.workspace.table.undo()
     assert panel.rows.topLevelItemCount() == 1
@@ -243,8 +244,8 @@ def test_choosing_a_row_does_not_throw_the_viewer_window_forward(opened) -> None
     """The viewer is found without ``find_panel``, which raises the window it is in."""
     ctx = ToolContext(opened)
     viewer = tool.open_viewer(ctx)
-    assert pharmacophore.viewer_panel(ctx) is viewer
-    assert pharmacophore.light(ctx, [("h1", 0)])
+    assert pharmacophore.viewer_panel(DocumentHost(ctx)) is viewer
+    assert pharmacophore.light(DocumentHost(ctx), [("h1", 0)])
     assert viewer._pharmacophores_lit == (("h1", 0),)
 
 

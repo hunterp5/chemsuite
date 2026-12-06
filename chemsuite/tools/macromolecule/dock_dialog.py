@@ -33,6 +33,7 @@ from chemsuite.macromolecule.dock.box import PADDING, Box
 from chemsuite.macromolecule.structure.model import Structure
 
 from . import dock
+from .document_host import DocumentHost
 from .prepare_dialog import included_of, proteins, shown_protein, structure_of
 from .tool import dialog_parent, macromolecule_workspace
 
@@ -74,9 +75,9 @@ class DockDialog(ToolDialog):
 
         inputs = self.section("Input")
         self.protein = QComboBox()
-        for id, name in proteins(ctx):
+        for id, name in proteins(DocumentHost(ctx)):
             self.protein.addItem(name, id)
-        chosen = shown_protein(ctx)
+        chosen = shown_protein(DocumentHost(ctx))
         if chosen is not None and self.protein.findData(chosen) >= 0:
             self.protein.setCurrentIndex(self.protein.findData(chosen))
         inputs.row("Protein", self.protein)
@@ -180,7 +181,7 @@ class DockDialog(ToolDialog):
         """The atoms the box is built around: the structure and a mask, or (structure, None)
         when the source has nothing to offer."""
         protein = self.protein.currentData()
-        s = structure_of(self.ctx, protein) if isinstance(protein, str) else None
+        s = structure_of(DocumentHost(self.ctx), protein) if isinstance(protein, str) else None
         if s is None:
             return None, None
         source = self.source.value()
@@ -242,7 +243,9 @@ class DockDialog(ToolDialog):
             return "There is no structure column"
         if not len(self.rows.oids()):
             return "There are no rows to dock"
-        trouble = dock.docking_problem(structure_of(self.ctx, self.protein.currentData()))
+        trouble = dock.docking_problem(
+            structure_of(DocumentHost(self.ctx), self.protein.currentData())
+        )
         if trouble:
             return trouble
         if self.box() is None:
@@ -266,7 +269,9 @@ class DockDialog(ToolDialog):
             return ""
         if self.protein.count() == 0:
             return "There are no proteins in this document"
-        trouble = dock.docking_problem(structure_of(self.ctx, self.protein.currentData()))
+        trouble = dock.docking_problem(
+            structure_of(DocumentHost(self.ctx), self.protein.currentData())
+        )
         if trouble:
             return trouble
         if scope == EVERYTHING:
@@ -301,7 +306,7 @@ class DockDialog(ToolDialog):
         if not isinstance(protein, str):
             protein = ""
         scope = self.write.value()
-        s = included_of(self.ctx, protein) if protein else None
+        s = included_of(DocumentHost(self.ctx), protein) if protein else None
         if scope != CONFIG and s is None:
             self.report("There is no such protein in this document")
             return
@@ -323,7 +328,7 @@ class DockDialog(ToolDialog):
         global _last
         _last = self.options()
         protein = self.protein.currentData()
-        s = included_of(self.ctx, protein)
+        s = included_of(DocumentHost(self.ctx), protein)
         box = self.box()
         if not isinstance(protein, str) or s is None or box is None:
             return None
@@ -341,9 +346,9 @@ class RescoreDialog(ToolDialog):
 
         inputs = self.section("Input")
         self.protein = QComboBox()
-        for id, name in proteins(ctx):
+        for id, name in proteins(DocumentHost(ctx)):
             self.protein.addItem(name, id)
-        chosen = shown_protein(ctx)
+        chosen = shown_protein(DocumentHost(ctx))
         if chosen is not None and self.protein.findData(chosen) >= 0:
             self.protein.setCurrentIndex(self.protein.findData(chosen))
         inputs.row("Protein", self.protein)
@@ -428,7 +433,9 @@ class RescoreDialog(ToolDialog):
                 return "There are no rows to score"
         elif not self._kept():
             return "This protein has no docked poses: dock into it first (Tools ▸ Dock…)"
-        return dock.docking_problem(structure_of(self.ctx, self.protein.currentData()))
+        return dock.docking_problem(
+            structure_of(DocumentHost(self.ctx), self.protein.currentData())
+        )
 
     def verb(self) -> str:
         if self._from_table():
@@ -437,7 +444,7 @@ class RescoreDialog(ToolDialog):
 
     def run(self):
         protein = self.protein.currentData()
-        s = included_of(self.ctx, protein)
+        s = included_of(DocumentHost(self.ctx), protein)
         if not isinstance(protein, str) or s is None:
             return None
         options = vina.Options(scoring=self.scoring.value())

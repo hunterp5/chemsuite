@@ -30,7 +30,8 @@ from chemsuite.macromolecule.prepare import pipeline
 from chemsuite.macromolecule.structure import parts, store
 from chemsuite.macromolecule.structure.model import WATER, Structure
 from chemsuite.simulate.spec import MinimiseSettings
-from chemsuite.tools.macromolecule import minimise, prepare_dialog, tool
+from chemsuite.tools.macromolecule import common, minimise, prepare_dialog, tool
+from chemsuite.tools.macromolecule.document_host import DocumentHost
 from tests.gui import gui
 
 from .test_minimise_ui import DATA, wait
@@ -48,7 +49,7 @@ def lysozyme(window, qtbot, monkeypatch):
 
     monkeypatch.setattr(graphics, "_problem", None)
     ctx = ToolContext(window)
-    wait(qtbot, tool.open_protein(ctx, [str(DATA / "3htb.cif.gz")]))
+    wait(qtbot, common.open_protein(DocumentHost(ctx), [str(DATA / "3htb.cif.gz")]))
     asset = window.workspace.table.assets["3HTB"]
     s = store.as_structure(asset.payload)
     meta = parts.with_excluded(asset.meta, s, _left_out(s))
@@ -74,8 +75,12 @@ def test_prepare_and_minimise_carry_the_parts_left_out_untouched(lysozyme, qtbot
     table = lysozyme.workspace.table
     s = store.as_structure(table.assets["3HTB"].payload)
     left_out = _left_out(s)
-    assert prepare_dialog.included_of(ctx, "3HTB").n_atoms == s.n_atoms - left_out.sum()
-    job = prepare_dialog.prepare_protein(ctx, "3HTB", pipeline.Options(), MinimiseSettings())
+    assert (
+        prepare_dialog.included_of(DocumentHost(ctx), "3HTB").n_atoms == s.n_atoms - left_out.sum()
+    )
+    job = prepare_dialog.prepare_protein(
+        DocumentHost(ctx), "3HTB", pipeline.Options(), MinimiseSettings()
+    )
     wait(qtbot, job)
     assert list(table.assets) == ["3HTB", "3HTB-prep", "3HTB-min"]
     workspace = tool.macromolecule_workspace(ctx)
@@ -103,11 +108,13 @@ def test_preparing_in_place_puts_the_parts_back_where_they_were(lysozyme, qtbot)
     ctx = ToolContext(lysozyme)
     table = lysozyme.workspace.table
     s = store.as_structure(table.assets["3HTB"].payload)
-    wait(qtbot, prepare_dialog.prepare_protein(ctx, "3HTB", pipeline.Options()))
+    wait(qtbot, prepare_dialog.prepare_protein(DocumentHost(ctx), "3HTB", pipeline.Options()))
     out = store.as_structure(table.assets["3HTB"].payload)
     order = [out.residue_label(r) for r in range(out.n_residues)]
     kept = [label for label in (s.residue_label(r) for r in range(s.n_residues)) if label in order]
     assert [label for label in order if label in set(kept)] == kept  # the same order
     record = tool.macromolecule_workspace(ctx).prepared("3HTB")
     assert record is not None and record.matches(out)
-    assert "edited after it was prepared" not in minimise.problem(ctx, "3HTB", MinimiseSettings())
+    assert "edited after it was prepared" not in minimise.problem(
+        DocumentHost(ctx), "3HTB", MinimiseSettings()
+    )

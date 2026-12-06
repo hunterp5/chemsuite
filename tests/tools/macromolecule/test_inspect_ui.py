@@ -29,7 +29,8 @@ from chemsuite.macromolecule.structure import edit, store
 from chemsuite.macromolecule.ui.inspector import TOOL_ID as INSPECT_ID
 from chemsuite.macromolecule.ui.inspector import InspectorPanel
 from chemsuite.macromolecule.ui.report import PrepareReportPanel
-from chemsuite.tools.macromolecule import inspect_dialog, tool
+from chemsuite.tools.macromolecule import common, inspect_dialog, tool
+from chemsuite.tools.macromolecule.document_host import DocumentHost
 from tests.gui import gui
 
 pytestmark = gui
@@ -44,7 +45,7 @@ def opened(window, qtbot, monkeypatch):
 
     monkeypatch.setattr(graphics, "_problem", None)
     ctx = ToolContext(window)
-    job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
+    job = common.open_protein(DocumentHost(ctx), [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     s = store.as_structure(window.workspace.table.assets["1CRN"].payload)
     r = next(i for i in range(s.n_residues) if s.residue_label(i) == "A/ARG 10")
@@ -58,7 +59,7 @@ def opened(window, qtbot, monkeypatch):
 
 def surveyed(window, qtbot, options: pipeline.Options | None = None) -> InspectorPanel:
     ctx = ToolContext(window)
-    job = inspect_dialog.inspect_protein(ctx, "1CRN", options or pipeline.Options())
+    job = inspect_dialog.inspect_protein(DocumentHost(ctx), "1CRN", options or pipeline.Options())
     qtbot.waitUntil(lambda: not job.running, timeout=120_000)
     panel = ctx.find_panel(INSPECT_ID)
     assert isinstance(panel, InspectorPanel)
@@ -70,7 +71,7 @@ def structure(window):
 
 
 def test_inspect_is_in_the_viewers_tools_menu(opened) -> None:
-    assert InspectorPanel.tool_id == tool.INSPECT_ID
+    assert InspectorPanel.tool_id == common.INSPECT_ID
     panel = ToolContext(opened).find_panel(tool.TOOL_ID)
     menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Tools")
     menu.aboutToShow.emit()
@@ -131,7 +132,7 @@ def test_an_unticked_repair_and_an_overruled_flip_are_applied_as_one_step(opened
     assert saved.overrides == {amide.id: other}
 
     ctx = ToolContext(opened)
-    job = inspect_dialog.apply_review(ctx, panel, *panel.decisions())
+    job = inspect_dialog.apply_review(DocumentHost(ctx), panel, *panel.decisions())
     qtbot.waitUntil(lambda: not job.running, timeout=120_000)
     s = structure(opened)
     assert (s.element == HYDROGEN).any()
@@ -220,7 +221,7 @@ def test_after_a_resurvey_the_report_still_says_what_was_proposed(opened, qtbot)
     panel, amide, proposed, other = _overruled_and_resurveyed(opened, qtbot)
     assert proposed != other
     ctx = ToolContext(opened)
-    job = inspect_dialog.apply_review(ctx, panel, *panel.decisions())
+    job = inspect_dialog.apply_review(DocumentHost(ctx), panel, *panel.decisions())
     qtbot.waitUntil(lambda: not job.running, timeout=120_000)
     report = ctx.find_panel(PrepareReportPanel.tool_id)
     lines = [row.text for row in report.report.rows if row.text.startswith("Chosen by hand")]
@@ -234,7 +235,7 @@ def test_reset_after_a_resurvey_applies_exactly_what_prepare_would(opened, qtbot
     panel.reset()
     assert panel.decisions() == ((), {})
     ctx = ToolContext(opened)
-    job = inspect_dialog.apply_review(ctx, panel, *panel.decisions())
+    job = inspect_dialog.apply_review(DocumentHost(ctx), panel, *panel.decisions())
     qtbot.waitUntil(lambda: not job.running, timeout=120_000)
     plain = pipeline.prepare(before, pipeline.Options())
     applied = structure(opened)

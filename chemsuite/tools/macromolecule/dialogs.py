@@ -20,11 +20,12 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QComboBox, QLineEdit
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import ToolDialog
 from chemsuite.core.download import DownloadError
 from chemsuite.macromolecule.structure import fetch as pdb
 from chemsuite.macromolecule.structure.io import ProteinFileError
+
+from .host import WorkbenchHost
 
 SOURCE_HELP = (
     "RCSB PDB: the deposited entry. PDB-REDO: the entry re-refined from its diffraction data "
@@ -40,11 +41,11 @@ FIELDS = {
 
 
 class FetchDialog(ToolDialog):
-    def __init__(self, ctx: ToolContext) -> None:
-        from .tool import dialog_parent
+    def __init__(self, host: WorkbenchHost) -> None:
+        from .common import dialog_parent
 
-        super().__init__(dialog_parent(ctx), "Fetch Structure", guide="macromolecules")
-        self.ctx = ctx
+        super().__init__(dialog_parent(host), "Fetch Structure", guide="macromolecules")
+        self.host = host
         self.entry = entry = self.section("Entry")
         self.source = QComboBox()
         for key, title in pdb.SOURCES.items():
@@ -53,7 +54,7 @@ class FetchDialog(ToolDialog):
         self.code = entry.row("PDB ID", QLineEdit(), help=FIELDS[pdb.RCSB][1])
         self.code.textChanged.connect(lambda *_: self.refresh())
         self.source.currentIndexChanged.connect(lambda *_: self._source_changed())
-        self.remember(ctx, "fetch_structure", {"source": self.source})
+        self.remember(host, "fetch_structure", {"source": self.source})
         self._source_changed()
 
     def chosen(self) -> str:
@@ -67,7 +68,7 @@ class FetchDialog(ToolDialog):
         self.refresh()
 
     def problem(self) -> str:
-        if not self.ctx.network_allowed():
+        if not self.host.network_allowed():
             return "Downloads are turned off on this computer (IT policy)"
         return pdb.problem(self.code.text(), self.chosen()) or ""
 
@@ -77,15 +78,15 @@ class FetchDialog(ToolDialog):
 
     def run(self):
         source = self.chosen()
-        return fetch(self.ctx, pdb.normalise(self.code.text(), source) or "", source)
+        return fetch(self.host, pdb.normalise(self.code.text(), source) or "", source)
 
 
-def fetch(ctx: ToolContext, code: str, source: str = pdb.RCSB):
+def fetch(host: WorkbenchHost, code: str, source: str = pdb.RCSB):
     """Download *code* from *source* in the background and add it (a message says what went
     wrong)."""
-    from .tool import add_protein, ligand_work
+    from .common import add_protein, ligand_work
 
-    rows_of = ligand_work(ctx)
+    rows_of = ligand_work(host)
 
     def work(job):
         try:
@@ -97,9 +98,9 @@ def fetch(ctx: ToolContext, code: str, source: str = pdb.RCSB):
     def done(result) -> None:
         structure, rows, error = result
         if structure is None:
-            ctx.show_message(f"Could not fetch {code}: {error}")
+            host.show_message(f"Could not fetch {code}: {error}")
         else:
-            add_protein(ctx, structure, pdb.name_of(structure, code, source),
+            add_protein(host, structure, pdb.name_of(structure, code, source),
                         pdb.source_label(structure, code, source), rows)  # fmt: skip
 
-    return ctx.run(f"Fetching {code}…", work, done)
+    return host.run(f"Fetching {code}…", work, done)
