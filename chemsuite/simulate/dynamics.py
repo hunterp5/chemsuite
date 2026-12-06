@@ -59,10 +59,17 @@ TIMESTEP_FS = 4.0
 HYDROGEN_MASS = 3.0
 #: fs: the longest step without hydrogen-mass repartitioning
 PLAIN_STEP_FS = 2.0
-#: what a run does with a transition metal: hold its site by its contacts (MD_PLAN decision 4,
-#: interim: the geometry imposed, not simulated, and each result says so), or refuse the run
-RESTRAIN, REFUSE = "restrain", "refuse"
-METAL_MODES = (RESTRAIN, REFUSE)
+#: what a run does with a transition metal: hold every site by its contacts (MD_PLAN decision
+#: 4: the geometry imposed, not simulated, and each result says so), refuse the run, or model
+#: each site whose element is validated for :attr:`MdSpec.metal_model` and hold the rest (D6)
+RESTRAIN, REFUSE, MODEL = "restrain", "refuse", "model"
+METAL_MODES = (RESTRAIN, REFUSE, MODEL)
+#: the metal models: the force field's own 12-6 ion with nothing added, which is measured as the
+#: baseline and validated for no element, and Li and Merz's 12-6-4 ion (``worker_metals``).
+#: The titles are ASCII: they reach a Windows console in the review's lines.
+PLAIN, C1264 = "plain", "1264"
+METAL_MODELS = (PLAIN, C1264)
+MODEL_TITLES = {PLAIN: "the force field's 12-6 ion", C1264: "the Li-Merz 12-6-4 ion"}
 #: /ps, the Langevin thermostat's friction
 FRICTION = 1.0
 
@@ -112,6 +119,10 @@ class MdSpec:
     seed: int = 0  # 0: a seed of the worker's own, so two runs differ
     strip: bool = False  # frames hold the complex alone, the box left out
     metals: str = RESTRAIN  # one of METAL_MODES
+    metal_model: str = C1264  # one of METAL_MODELS, for the sites MODEL simulates
+    #: model every site, validated or not and a ligand on it or not: the review's measurement
+    #: of a model (D6), never what a chemist's run does
+    model_every_metal: bool = False
 
     def __post_init__(self) -> None:
         if min(self.heat_ps, self.equilibrate_ps) < 0 or self.produce_ps <= 0:
@@ -137,7 +148,11 @@ class MdSpec:
         if self.frame_ps > self.produce_ps:
             raise SpecError("A run that writes no frame produces nothing to keep")
         if self.metals not in METAL_MODES:
-            raise SpecError(f"Metals are held or refused, not {self.metals!r}")
+            raise SpecError(f"Metals are held, modeled or refused, not {self.metals!r}")
+        if self.metal_model not in METAL_MODELS:
+            raise SpecError(f"There is no metal model {self.metal_model!r}")
+        if self.model_every_metal and self.metals != MODEL:
+            raise SpecError("Every metal is modeled only in a run that models metals")
 
     def steps_of(self, ps: float) -> int:
         """Timesteps in *ps* of simulation, at least one."""
@@ -170,6 +185,8 @@ class MdSpec:
             "seed": self.seed,
             "strip": self.strip,
             "metals": self.metals,
+            "metal_model": self.metal_model,
+            "model_every_metal": self.model_every_metal,
         }
 
     @classmethod
@@ -197,6 +214,10 @@ class MdSpec:
             seed=_int(saved, "seed", d.seed),
             strip=_flag(saved.get("strip"), d.strip),
             metals=saved["metals"] if saved.get("metals") in METAL_MODES else d.metals,
+            metal_model=(
+                saved["metal_model"] if saved.get("metal_model") in METAL_MODELS else d.metal_model
+            ),
+            model_every_metal=_flag(saved.get("model_every_metal"), d.model_every_metal),
         )
 
     def shortened(self, produce_ps: float) -> MdSpec:
@@ -286,15 +307,66 @@ class Phase:
 
 
 @dataclass(frozen=True)
+class MetalWatch:
+    """A metal's first shell over a run, sampled at every report with the solvent included:
+    the step of each sample, how many N, O and S were within 2.9 Å, the nearest of them that was
+    not a contact at the start (Å), and each starting contact's length (Å), with those lengths
+    at the start (*r0*)."""
+
+    stages: tuple[str, ...] = ()
+    cn: tuple[int, ...] = ()
+    nearest_other: tuple[float, ...] = ()
+    contact_d: tuple[tuple[float, ...], ...] = ()
+    r0: tuple[float, ...] = ()
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "stages": list(self.stages),
+            "cn": list(self.cn),
+            "nearest_other": list(self.nearest_other),
+            "contact_d": [list(row) for row in self.contact_d],
+            "r0": list(self.r0),
+        }
+
+    @classmethod
+    def from_json(cls, saved: Any) -> MetalWatch | None:
+        if not isinstance(saved, dict):
+            return None
+
+        def listed(key: str) -> list:
+            value = saved.get(key)
+            return value if isinstance(value, list) else []
+
+        return cls(
+            tuple(str(s) for s in listed("stages")),
+            tuple(int(n) for n in listed("cn") if _whole(n)),
+            tuple(float(d) for d in listed("nearest_other") if _number(d)),
+            tuple(
+                tuple(float(d) for d in row if _number(d))
+                for row in listed("contact_d")
+                if isinstance(row, list)
+            ),
+            tuple(float(d) for d in listed("r0") if _number(d)),
+        )
+
+
+@dataclass(frozen=True)
 class MetalSite:
-    """A metal a run held by its contacts rather than simulated (:data:`RESTRAIN`)."""
+    """A transition metal in a run: held by its contacts (:data:`RESTRAIN`) or simulated with
+    a model (:data:`MODEL`), and its first shell watched over the run."""
 
     label: str  # the metal's residue, "A/ZN 301"
-    contacts: int  # how many N, O and S were held to it
-    molecules: tuple[str, ...] = ()  # ligands among them, whose own motion the hold shapes
+    contacts: int  # how many N, O and S it had at the start (held to it, when restrained)
+    molecules: tuple[str, ...] = ()  # ligands among them
+    treatment: str = RESTRAIN
+    model: str = ""  # the metal model, when modeled (one of METAL_MODELS)
+    watch: MetalWatch | None = None
 
     @property
     def warning(self) -> str:
+        if self.treatment == MODEL:
+            title = MODEL_TITLES.get(self.model, self.model)
+            return f"{self.label}: simulated with {title}, not held by restraints"
         text = f"{self.label}: {self.contacts} contacts held by restraints, its geometry imposed"
         if self.molecules:
             held = ", ".join(self.molecules)
@@ -303,7 +375,17 @@ class MetalSite:
         return text
 
     def to_json(self) -> dict[str, Any]:
-        return {"label": self.label, "contacts": self.contacts, "molecules": list(self.molecules)}
+        out: dict[str, Any] = {
+            "label": self.label,
+            "contacts": self.contacts,
+            "molecules": list(self.molecules),
+            "treatment": self.treatment,
+        }
+        if self.model:
+            out["model"] = self.model
+        if self.watch is not None:
+            out["watch"] = self.watch.to_json()
+        return out
 
     @classmethod
     def from_json(cls, saved: Any) -> MetalSite | None:
@@ -311,15 +393,20 @@ class MetalSite:
             return None
         contacts = saved.get("contacts")
         molecules = saved.get("molecules")
+        treatment = saved.get("treatment")
+        model = saved.get("model")
         return cls(
             saved["label"],
             int(contacts) if _whole(contacts) else 0,
             tuple(str(m) for m in molecules) if isinstance(molecules, list) else (),
+            treatment if treatment in (RESTRAIN, MODEL) else RESTRAIN,
+            model if isinstance(model, str) else "",
+            MetalWatch.from_json(saved.get("watch")),
         )
 
 
 def metal_sites(saved: Any) -> tuple[MetalSite, ...]:
-    """The held metal sites *saved* lists (a reply's or a saved result's ``metals``)."""
+    """The metal sites *saved* lists (a reply's or a saved result's ``metals``)."""
     if not isinstance(saved, list):
         return ()
     return tuple(site for site in (MetalSite.from_json(s) for s in saved) if site is not None)
@@ -335,7 +422,7 @@ class MdResult:
     stopped: bool = False  # asked to stop before production ended
     versions: tuple[tuple[str, str], ...] = ()
     solvated_atoms: int = 0
-    metals: tuple[MetalSite, ...] = ()  # the metal sites held rather than simulated
+    metals: tuple[MetalSite, ...] = ()  # each transition metal, held or modeled
 
     @property
     def seconds(self) -> float:

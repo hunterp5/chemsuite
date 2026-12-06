@@ -76,10 +76,15 @@ RESTRAINED = ("backbone", "side_chains", "ligands", "waters", "ions")
 #: every constant a stage holds things with, as its JSON names them
 HELD = (*RESTRAINED, "contacts")
 KCAL_PER_A2 = 418.4  # kJ/mol/nm² in one kcal/mol/Å²
-#: transition metals by atomic number (Sc–Zn, Y–Cd, Hf–Hg): no force field here models one
-#: moving freely, so dynamics holds each by its contacts or refuses it (``worker_md``), and the
-#: contacts it holds are looked for around every one of these (``minimise.metal_contacts``)
+#: transition metals by atomic number (Sc–Zn, Y–Cd, Hf–Hg): dynamics holds each by its contacts,
+#: models it, or refuses it (``worker_metals``), and the contacts it holds are looked for around
+#: every one of these (``minimise.metal_contacts``)
 TRANSITION_METALS = frozenset([*range(21, 31), *range(39, 49), *range(72, 81)])
+#: the elements each metal model is validated for (``dynamics.METAL_MODELS``): a site of one of
+#: these, with no ligand among its contacts, is simulated when a run models metals, and every
+#: other site is held. An element joins only when every one of its sites in the MD gate keeps
+#: its first shell unrestrained (``test_bench_md``, D6 stage 2): none has yet.
+VALIDATED_METALS: dict[str, frozenset[int]] = {}
 
 #: kJ/mol/nm: a force left above this is a run that diverged, whether it minimized or ran
 #: dynamics (a minimized system's largest force is a few thousand; see

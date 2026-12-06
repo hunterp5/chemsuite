@@ -234,3 +234,26 @@ def test_the_metal_sites_run_held(review, rows) -> None:
           f"drifted {drifted[:6]}; crowded {crowded[:6]}")  # fmt: skip
     assert len(held) / len(metal) >= METAL_RAN_SHARE
     assert not drifted and not crowded
+
+
+def test_the_modeled_metals_hold(review, rows) -> None:
+    """D6, stage 2: every site of an element validated for a model keeps its first shell with
+    nothing holding it (``md_review.site_shell``'s four tests). Until an element is validated,
+    this only prints how the modeled sites went."""
+    from rdkit import Chem
+
+    from chemsuite.simulate.spec import VALIDATED_METALS
+
+    found = review.modeled_sites(rows)
+    if not found:
+        pytest.skip("no modeled metal site in this run")
+    table = Chem.GetPeriodicTable()
+    validated = {(model, table.GetElementSymbol(z).upper())
+                 for model, zs in VALIDATED_METALS.items() for z in zs}  # fmt: skip
+    failing = [(pdb_id, site["label"]) for pdb_id, site, shell in found
+               if (site.get("model"), shell["element"]) in validated and not shell["passes"]
+               and not shell["ligand"]]  # fmt: skip
+    passed = sum(shell["passes"] for _id, _site, shell in found)
+    print(f"{passed} of {len(found)} modeled sites kept their shell; validated {validated}; "
+          f"failing among them {failing[:6]}")  # fmt: skip
+    assert not failing

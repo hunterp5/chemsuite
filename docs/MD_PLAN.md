@@ -62,6 +62,14 @@ What this builds on, all of it already in the tree:
    ligand held to a metal, whose movement is then not its own (`MdResult.warnings`). The review
    keeps such ligands out of the pocket-stability numbers. `MdSpec.metals = "refuse"` restores
    the refusal, and a metal with no contact to hold is still refused by name.
+
+   **Each site is held or modeled, and says which** (D6, stage 2, the user's calls of
+   2026-12-06). With `MdSpec.metals = "model"`, a site is simulated with `MdSpec.metal_model`
+   only when its element is validated for that model (`spec.VALIDATED_METALS`), the model has
+   the ion at its charge, and no ligand is among its contacts; every other site is held as
+   above, so every metalloprotein still runs. A ligand-bound site stays held because no
+   published model covers a ligand on a metal. `VALIDATED_METALS` is empty until the gate's
+   numbers fill it, so `metals` stays `"restrain"` by default.
 5. **Frames keep the whole box by default, with a choice to strip** them to the complex. This
    shapes the data model: a solvated system's atoms are **not** the `Structure`'s atoms, so a
    trajectory carries its own atom count and an explicit map from its atom indices to
@@ -230,11 +238,35 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
 - **D5 — checkpoints and resuming**, and the GPU chosen per run.
 - **D6 — metals.** **Stage 1 (built 2026-12-04):** the held sites of decision 4, gated on the
   P0 metal entries (`test_bench_md.test_the_metal_sites_run_held`: 90% run, every contact within
-  0.5 Å of its length, no other N, O or S within 2.6 Å). **Stage 2:** a real model, chosen after
-  a research pass (12-6-4 Li–Merz terms in a `CustomNonbondedForce` against a bonded
-  MCPB.py-style site per metal; MCPB is AmberTools, so its parameters need a licence check),
-  with metal-bound ligand states (a hydroxamate or thiolate on Zn), measured on the same
-  entries without restraints.
+  0.5 Å of its length, no other N, O or S within 2.6 Å).
+  **Stage 2 (measure first, the user's call, 2026-12-06).** The gate's 49 metal entries hold 76
+  sites: Mn 19, Zn 16, Cu 15, Fe 11, Ni 10, Cd 3, Co 2. 11 of the 16 zincs have 4 contacts, most
+  Mn 5–6, and 13 sites hold a ligand.
+  - *Phase A, built:* each site's treatment is decided in the worker (`worker_metals`), and
+    every site's first shell is watched at each report with the solvent included, which the
+    stripped frames lack: coordination number (N, O, S within 2.9 Å), nearest other donor,
+    and each starting contact's length. `md_review run --metals plain --out md-metal-plain`
+    models every site with the force field's plain 12-6 ion (the CM set in `amber14/tip3p.xml`)
+    to measure what nothing-holding-it does; `score` tabulates the sites by element and
+    coordination (`md_review.site_shell`).
+  - *Phase B, built:* Li and Merz's 12-6-4 ion (JCTC 2014, 10, 289), `metal_model = "1264"`.
+    The metal's 12-6 size and depth are set to the model's, and a `CustomNonbondedForce`
+    adds −C4·α/α_water/r⁴ between it and every atom, with the nonbonded cutoff and
+    exclusions. The numbers are typed from the publications, no AmberTools or ParmEd file copied
+    (the user's call): Table 2's Rmin/2, ε and κ for Zn, Ni, Co, Cu, Fe²⁺, Mn and Cd with C4 by
+    the paper's eq. 4 (all seven match ParmEd's own table, a test), and polarizabilities from
+    Miller 1990, Applequist 1972 and Sangster and Atwood 1978, the sources Amber's table cites.
+    A lone Zn²⁺ holds six waters at 2.09 Å, the paper's fit. Fe³⁺ (Prepare's FE) has no
+    divalent parameters here and is held.
+  - *Validation:* an element joins `VALIDATED_METALS` when every one of its sites keeps its
+    shell unrestrained (`test_bench_md.test_the_modeled_metals_hold`): the crystal CN in 90% of
+    the samples, no contact 0.5 Å past its length in 10% of them, contact RMSD under 0.3 Å, and
+    nothing else within 2.6 Å at the end. Elements with three sites or fewer (Cd, Co) are
+    reported, not validated. The tables go to the user before any element is validated.
+  - *Phase C, only if 12-6-4 fails tetrahedral zinc:* a bonded zinc, first from fetched ZAFF
+    files (no licence, never shipped), then per-site MCPB.py in a WSL engine (agreed).
+  - *Later:* ligand-bound sites (C4 polarizabilities for a ligand's donors, its charge state),
+    Mn(III), Cu(I) and tyrosinate sites.
 
 Then MM-GBSA/PBSA (§7a 6) runs in the same worker, GBn2 needing no AmberTools; MM-PBSA, GIST and
 openfe RBFE are the pieces that need the WSL or Linux interpreter.

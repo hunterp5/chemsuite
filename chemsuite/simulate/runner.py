@@ -36,7 +36,7 @@ from . import worker as worker_script
 from .config import Interpreter
 from .dynamics import MdResult, MdSpec, Phase, metal_sites
 from .solvate import Solvated, SolvationSpec
-from .spec import ForceFieldSpec, MinimiseSpec, SystemSpec
+from .spec import VALIDATED_METALS, ForceFieldSpec, MinimiseSpec, SystemSpec
 from .trajectory import ADDED, Trajectory, count_frames
 
 #: seconds the worker may stay silent: starting (OpenMM and its plugins load), answering hello
@@ -252,6 +252,7 @@ class Simulator(LineWorker):
         """
         protocol_json = protocol.to_json()
         protocol_json["complex_atoms"] = int(complex_atoms)
+        protocol_json["validated_metals"] = sorted(VALIDATED_METALS.get(protocol.metal_model, ()))
         body = {
             "system": system.to_json(),
             "forcefield": forcefield.to_json(),

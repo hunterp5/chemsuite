@@ -76,8 +76,17 @@ other machine can pick it up. Update it at the end of a session that leaves work
     mate's, so it waits on the biological assembly (holistic review item 5). The review counts
     a ligand only with 4 heavy atoms or more (D3O, peroxide and nitrite are not ligands), and
     measures a ligand held to a metal apart.
-  - **Next:** D6 stage 2 (a real metal model) gets its own plan; then the biological assembly
-    and the other items of `docs/prepare/holistic-review.md`.
+  - **Next: D6 stage 2 (plan approved 2026-12-06, details in MD_PLAN's D6).** Phases A
+    (per-site treatment, first-shell watch, `md_review --metals plain|1264 --out DIR`) and B
+    (Li-Merz 12-6-4, numbers typed from the papers) are built and tested; `VALIDATED_METALS`
+    is empty, so a chemist's run is unchanged. **Running:** the plain-ion baseline on the 49
+    metal entries (`md_review run --redo --metals plain --out md-metal-plain --only <ids>`, log
+    `samples/prepare/out/md-run-metal-plain.log`). Then the same with `--metals 1264 --out
+    md-metal-1264`, then `md_review score --out …` for each, and the per-element tables go to
+    the user before any element is validated. Phase C (bonded zinc) only if 12-6-4 fails
+    tetrahedral zinc. Ligand-bound sites stay held.
+  - **After that:** the biological assembly and the other items of
+    `docs/prepare/holistic-review.md`.
 
 - **Workspace layout reworked** (2026-12-02, Windows; plan in the session, rules in
   `docs/ARCHITECTURE.md`): one `DockHost` (`app/document/dock_host.py`) for the table window
