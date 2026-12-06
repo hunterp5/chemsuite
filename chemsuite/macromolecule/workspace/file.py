@@ -20,7 +20,9 @@ the ``assets`` table holds the structures, and ``meta`` holds the format, its ve
 workspace's saved state (``workspace``, the JSON of
 :meth:`~.workspace.MacromoleculeWorkspace.capture`: looks, named selections, focus, labels,
 measurements, the view, reports, poses, reviews, preparation records,
-alignments and pharmacophores).
+alignments and pharmacophores). The standalone viewer also keeps its window there (``window``:
+its geometry and the arrangement of its panels), so a session reopens as it was left; a
+viewer inside a table document ignores it.
 
 Opening a session beside structures already open may meet ids that are taken: :func:`remap`
 renames them everywhere the session names a structure.
@@ -53,10 +55,12 @@ class SessionFileError(container.ContainerError):
 
 @dataclass(frozen=True)
 class Session:
-    """What a session file holds: the structures, and the workspace state (None: none saved)."""
+    """What a session file holds: the structures, the workspace state (None: none saved) and
+    the standalone viewer's window (None: none saved)."""
 
     assets: tuple[Asset, ...]
     state: dict[str, Any] | None
+    window: dict[str, Any] | None = None
 
 
 def save(
@@ -64,15 +68,19 @@ def save(
     assets: Iterable[Asset],
     state: Any,
     cancel: CancelToken | None = None,
+    *,
+    window: dict[str, Any] | None = None,
 ) -> None:
-    """Write *assets* (the structures) and the workspace *state* to a session file at *path*,
-    replacing it in one step."""
+    """Write *assets* (the structures), the workspace *state* and the standalone viewer's
+    *window* (when given) to a session file at *path*, replacing it in one step."""
     meta = {
         "format": FORMAT.encode(),
         "version": str(VERSION).encode(),
         "app_version": __version__.encode(),
         "workspace": json.dumps(state).encode(),
     }
+    if window is not None:
+        meta["window"] = json.dumps(window).encode()
 
     def write(connection) -> None:
         connection.executescript(container.META)
@@ -90,8 +98,13 @@ def read(path: str | Path) -> Session:
         meta = container.read_meta(connection)
         container.check_version(meta, FORMAT, VERSION, error=SessionFileError, what=WHAT)
         state = json.loads(meta["workspace"]) if "workspace" in meta else None
+        window = json.loads(meta["window"]) if "window" in meta else None
         assets = container.read_assets(connection, error=SessionFileError)
-        return Session(tuple(assets), state if isinstance(state, dict) else None)
+        return Session(
+            tuple(assets),
+            state if isinstance(state, dict) else None,
+            window if isinstance(window, dict) else None,
+        )
 
     return container.read_container(path, load, error=SessionFileError, what=WHAT)
 

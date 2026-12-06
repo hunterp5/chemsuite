@@ -81,6 +81,11 @@ PHARMACOPHORES = "pharmacophores"  # the document's pharmacophores, listed (Tool
 ALIGN = "align"  # chains aligned and kept with the document (Tools ▸ Align Sequences…)
 SUPERPOSE = "superpose"  # proteins moved onto a reference (Tools ▸ Superpose Proteins…)
 SHOW_TABLE = "show_table"  # bring the document's table window forward
+#: the standalone viewer's own File entries (a window per session file); shown only when given
+NEW_WINDOW = "new_window"  # an empty viewer window
+RECENT = "recent"  # () -> [(title, open it)], the session files opened lately
+SAVE_SESSION_AS = "save_session_as"  # the session saved under another name
+CLOSE_WINDOW = "close_window"
 Commands = Mapping[str, Callable[..., object]]
 MENUS = ("File", "Edit", "Select", "Display", "Tools", "View")
 #: pinned at the far right of the bar (the last menu where the bar is the system's: macOS)
@@ -159,7 +164,14 @@ def _command(menu: QMenu, title: str, commands: Commands, key: str, *args):
 def _file(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     shown = panel.session.displays
     visible = any(d.visible for d in shown)
+    if NEW_WINDOW in commands:
+        _command(menu, "New Window", commands, NEW_WINDOW).setShortcut(QKeySequence.StandardKey.New)
     _command(menu, "Open…", commands, OPEN).setShortcut(QKeySequence.StandardKey.Open)
+    if RECENT in commands:
+        recent = menu.addMenu("Open Recent")
+        for title, reopen in commands[RECENT]():
+            recent.addAction(title, reopen)
+        recent.setEnabled(bool(recent.actions()))
     _command(menu, "Fetch Structure…", commands, FETCH).setShortcut(QKeySequence("Ctrl+Shift+O"))
     menu.addSeparator()
     save = menu.addAction("Save…", lambda: save_structures(panel))
@@ -171,6 +183,8 @@ def _file(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     session.setToolTip("Every structure, how it looks, selections, focus, labels, measurements, "
                        "reports and poses, in one file to open again")  # fmt: skip
     session.setEnabled(SAVE_SESSION in commands and bool(shown))
+    if SAVE_SESSION_AS in commands:
+        _command(menu, "Save Session As…", commands, SAVE_SESSION_AS).setEnabled(bool(shown))
     selection = menu.addAction("Save Selection…", lambda: save_selection(panel))
     selection.setEnabled(panel.session.selected_count() > 0)
     export = menu.addAction("Export Image…", panel.export_image)
@@ -180,6 +194,9 @@ def _file(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     clear = _command(menu, "Clear Session…", commands, CLEAR)
     clear.setToolTip("Remove every structure: an empty workspace")
     clear.setEnabled(CLEAR in commands and bool(shown))
+    if CLOSE_WINDOW in commands:
+        menu.addSeparator()  # Ctrl+W is the panel's own shortcut (it closes any viewer window)
+        _command(menu, "Close Window", commands, CLOSE_WINDOW)
 
 
 def _edit(menu: QMenu, panel: MacromoleculePanel) -> None:

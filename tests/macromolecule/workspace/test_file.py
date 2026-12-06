@@ -61,6 +61,15 @@ def test_a_session_comes_back_whole(workspace, tmp_path) -> None:
     assert not list(tmp_path.glob(".*.tmp"))  # written whole, then swapped in
 
 
+def test_the_standalone_viewers_window_comes_back_and_is_optional(workspace, tmp_path) -> None:
+    assets = list(workspace.store.assets.values())
+    window = {"geometry": "AdnQywADAAA=", "layout": {"version": 1}}
+    file.save(tmp_path / "with.cspx", assets, workspace.capture(), window=window)
+    assert file.read(tmp_path / "with.cspx").window == window
+    file.save(tmp_path / "without.cspx", assets, workspace.capture())
+    assert file.read(tmp_path / "without.cspx").window is None
+
+
 def test_a_file_that_is_not_a_session_is_refused(tmp_path) -> None:
     junk = tmp_path / "junk.cspx"
     junk.write_bytes(b"not a database at all, just bytes" * 10)

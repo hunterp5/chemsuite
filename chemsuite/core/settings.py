@@ -85,6 +85,9 @@ class Appearance:
 class Files:
     recent: list[str] = field(default_factory=list)
     recent_limit: int = RECENT_LIMIT
+    #: the standalone Macromolecule Viewer's session files (``.cspx``), kept apart from
+    #: :attr:`recent`, which the table window opens
+    recent_sessions: list[str] = field(default_factory=list)
     last_directory: str = ""
 
 
@@ -207,6 +210,7 @@ CHECKS = {
         isinstance(v, dict) and all(isinstance(k, str) and isinstance(p, str) for k, p in v.items())
     ),
     "files.recent": _str_list,
+    "files.recent_sessions": _str_list,
     "files.recent_limit": _int_between(0, 50),
     "files.last_directory": lambda v: isinstance(v, str),
     "performance.max_workers": _int_between(0, 1024),
@@ -401,5 +405,15 @@ def _merge(was: dict[str, Any], now: dict[str, Any], there: dict[str, Any]) -> N
 
 def add_recent(settings: Settings, path: str) -> None:
     """Put *path* first in the recent-files list (once), trimmed to the limit."""
-    recent = [p for p in settings.files.recent if os.path.normcase(p) != os.path.normcase(path)]
-    settings.files.recent = [path, *recent][: settings.files.recent_limit]
+    settings.files.recent = _first(path, settings.files.recent, settings.files.recent_limit)
+
+
+def add_recent_session(settings: Settings, path: str) -> None:
+    """Put *path* first in the standalone viewer's recent sessions (once), trimmed."""
+    files = settings.files
+    files.recent_sessions = _first(path, files.recent_sessions, files.recent_limit)
+
+
+def _first(path: str, paths: list[str], limit: int) -> list[str]:
+    rest = [p for p in paths if os.path.normcase(p) != os.path.normcase(path)]
+    return [path, *rest][:limit]

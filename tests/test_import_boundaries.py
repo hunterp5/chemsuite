@@ -33,8 +33,9 @@ from pathlib import Path
 
 PACKAGE = Path(__file__).resolve().parents[1] / "chemsuite"
 
-#: The only top-level packages that may use Qt: the application and the tools that plug into it.
-QT_PACKAGES = ("app", "tools")
+#: The only top-level packages that may use Qt: the application, the tools that plug into it,
+#: and the standalone Macromolecule Viewer (``chemsuite-viewer``, approved 2026-12-06).
+QT_PACKAGES = ("app", "tools", "workbench")
 # Every other package must stay free of Qt and of the GUI shell, a new one included.
 QT_FREE = tuple(
     sorted(
@@ -229,9 +230,10 @@ def test_only_the_bridge_imports_the_workbench_ui() -> None:
     """The engine (the rest of chemsuite.macromolecule) and the app never import the workbench UI;
     the table side opens it through its bridge, chemsuite.tools.macromolecule."""
     bridge = PACKAGE / "tools" / "macromolecule"
+    standalone = PACKAGE / "workbench"  # the viewer as an application of its own
     found = []
     for path in sorted(PACKAGE.rglob("*.py")):
-        if not (path.is_relative_to(WORKBENCH_UI) or path.is_relative_to(bridge)):
+        if not any(path.is_relative_to(p) for p in (WORKBENCH_UI, bridge, standalone)):
             found += _offenders([path], ["chemsuite.macromolecule.ui"])
     assert not found, "imports the workbench UI from outside its bridge:\n" + "\n".join(found)
 
@@ -265,3 +267,40 @@ def test_the_app_layers_point_down() -> None:
     assert not offenders, "imports a chemsuite.app layer at or above its own:\n" + "\n".join(
         offenders
     )
+
+
+#: The standalone viewer never imports the table window, the table, the table app's start or a
+#: tool: of the bridge, only the structure commands (HOST_COMMANDS).
+STANDALONE_FORBIDDEN = (
+    "chemsuite.app.document",
+    "chemsuite.app.table",
+    "chemsuite.app.main",
+    "chemsuite.core.table",
+)
+
+
+def test_the_standalone_viewer_runs_without_the_table() -> None:
+    """chemsuite.workbench imports the shell, widgets, 3D base, the workbench and the bridge's
+    structure commands only; imported, it leaves the table and the table window out."""
+    paths = sorted((PACKAGE / "workbench").rglob("*.py"))
+    offenders = _offenders(paths, STANDALONE_FORBIDDEN)
+    # the package itself shows up for ``from chemsuite.tools.macromolecule import common``
+    allowed = {f"chemsuite.tools.macromolecule.{m}" for m in HOST_COMMANDS}
+    allowed.add("chemsuite.tools.macromolecule")
+    for path in paths:
+        for module in _imported_modules(path):
+            if module.startswith("chemsuite.tools") and module not in allowed:
+                offenders.append(f"{path.relative_to(PACKAGE.parent).as_posix()}: {module}")
+    assert paths and not offenders, "the standalone viewer imports:\n" + "\n".join(offenders)
+    loaded = f"sorted(n for n in sys.modules if n.startswith({STANDALONE_FORBIDDEN!r}))"
+    code = "\n".join(
+        [
+            "import sys",
+            "import chemsuite.workbench.main, chemsuite.workbench.window",
+            f"print(','.join({loaded}))",
+        ]
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, check=True
+    )
+    assert result.stdout.strip() == "", f"the standalone viewer loaded: {result.stdout.strip()}"

@@ -2349,6 +2349,33 @@ PDB-REDO or AlphaFold model, how to credit it. Only the ID is sent (to files.rcs
 pdb-redo.eu or alphafold.ebi.ac.uk), over HTTPS; when IT turns downloads off the dialog says so
 instead.
 
+### The viewer on its own
+
+The Macromolecule Viewer also runs as an application of its own, with no table window:
+`chemsuite-viewer` (or `python -m chemsuite.workbench`), optionally followed by structure or
+session files. On Windows it has its own taskbar entry. It shares chemsuite's settings: a change
+saved in one is not lost when the other saves.
+
+- **One window per session.** Each window is one session file (`.cspx`), titled after it
+  (Untitled until saved, with `*` while there are unsaved changes). **Open…** on a session file
+  opens it in a new window, in place of an empty one; a session already open is brought
+  forward instead. Structure files join the window's session.
+- **File** adds **New Window** (Ctrl+N), **Open Recent** (the session files the viewer opened or
+  saved lately, a list of its own), **Save Session As…** and **Close Window** (Ctrl+W).
+  **Save Session…** (Ctrl+Shift+S) saves to the window's file, asking for a name only the
+  first time.
+- **The session keeps the window.** Besides the workspace, a session saved here keeps the
+  window's size and place, the preparation report, Inspect and Pharmacophores panels and how
+  they were arranged, and the viewer's columns and Sequence window, so it reopens as you left
+  it. The viewer inside a chemsuite document opens the same files and ignores the window part.
+- **Closing** a window with unsaved changes asks to **Save**, **Discard** or **Cancel**; the app
+  quits with its last window.
+- **Settings** has chemsuite's settings pages, **Log** and **Log Folder**; **Help** has the
+  **User Guide** and **About**.
+- **Without a table**, nothing makes rows: **Ligands to Table**, **Add Ligand to Table**,
+  **Interactions to Table**, **Show Table**, **Dock** and **Rescore** are grayed out. Deleting
+  a structure or clearing the session removes only structures, and Superpose moves no rows.
+
 ### Prepare
 
 **Tools ▸ Prepare…** gives a structure the hydrogens, side chains and protonation states it
