@@ -50,35 +50,25 @@ other machine can pick it up. Update it at the end of a session that leaves work
   (`product >> a.b`) and chemsuite's named templates run forwards — a text box for retro SMARTS,
   a second template set, or leave it out. Nothing else of phases 5 and 6 is open.
 
-- **MD (2026-12-05, Windows; details in `docs/MD_PLAN.md`).** The M5b review's seven NaN
-  failures were ligands that still had phosphate OH hydrogens. Prepare now ionizes those by rule
-  (6cf5f4d): one OH per phosphorus and every sulfonyl OH. The 27 entries that change were rerun
-  with `md_review run --redo --only …` (log `samples/prepare/out/md-run-acids.log`). That rerun's
-  worker used the old protocol (2 fs, 50 ps equilibration) and still refused metals. Result: 129
-  ran, 0 diverged, all 63 ligands within 5 Å; six of the seven failures fixed. **9MBE still goes
-  NaN**, so the gate has not passed and Minimize stays off.
-  - **9MBE, settled (the user's call, 2026-12-05):** the model kept a terminal phosphate OH on
-    one of its two 8-oxo-dGTP; a same-seed run went NaN with it and was stable with it
-    ionized. Prepare now ionizes every phosphorus OH, and no ligand form protonates an amine
-    on a ring with a ring nitrogen (the model had given that 8-oxoguanine an NH3⁺ at N2).
-    9MBE's gate record is from before this; the full `--redo` below covers it.
-  - **Prepare, committed (9af067c):** crystallization additives removed by default (More
-    Options ▸ Keep Additives), caps within 8 Å of a ligand marked ⚠, and
-    `docs/prepare/holistic-review.md`. Minimize stays off by default until the MD gate passes,
-    then it is turned on (`prepare_dialog._minimise_on`, and the user guide's line on it).
-  - **MD, uncommitted until one full `md_review run --redo` passes:**
-    - The protocol change set: 4 fs with hydrogen mass 3, restraints released in stages, and
-      1 ns of equilibration. The review now runs on the app's defaults, with only production
-      shortened.
-    - D6 stage 1, the user's call (MD_PLAN decision 4, revised): each transition metal is held
-      by flat-bottom restraints on its crystal contacts, and a wall keeps any other N, O or S
-      out of its first shell. Every result names the sites held and any ligand held to a metal.
-      Refused: a metal with no contact to hold, and `MdSpec.metals = "refuse"`.
-    - The bench's new metal test covers this: at least 90% of metal entries run, each contact
-      stays within 0.5 Å of its length, and no other donor comes within 2.6 Å.
-  - **Next:** commit the Prepare set, then start the full `--redo` (several hours, CUDA) for the
-    MD set, then score it, run `pytest -m bench tests/simulate/test_bench_md.py`, and commit.
-    D6 stage 2 (a real metal model) gets its own plan.
+- **MD gate passed; Minimize on by default (2026-12-06, Windows; details in `docs/MD_PLAN.md`).**
+  - **The protocol (set B):** 4 fs with hydrogen mass 3, restraints released in stages, 1 ns
+    equilibration. Metals are held by their contacts (D6 stage 1, labeled in every result):
+    contacts within 0.2 Å at 500 kcal/mol/Å², a wall at 2.9 Å for every other N, O or S.
+  - **The run:** the full `md_review run --redo` (`samples/prepare/out/md-setB`), then the 49
+    metal entries and three others rerun at the stiffer hold (`md-run-metals500.log`). 179 of
+    179 ran, no NaN, 509 ns/day. All 49 metal entries ran held, none drifted or crowded.
+    `pytest -m bench tests/simulate/test_bench_md.py`: 10 passed. Scores in
+    `samples/prepare/md-scores.md`.
+  - **Phosphates (the user's call, 2026-12-05):** Prepare ionizes every phosphorus OH and
+    every sulfonyl OH. No ligand form protonates an amine on a ring with a ring nitrogen.
+  - **Ligands that leave, still open:** 4N3M (16.9 Å), 6NAF (10.8) and 6FFT (6.3) leave
+    during the 1 ns equilibration. 6NAF and 6FFT leave at 2 fs without HMR too. 4N3M left in
+    one of three seeds with HMR and none of three without. A third of its pocket is a symmetry
+    mate's, so it waits on the biological assembly (holistic review item 5). The review counts
+    a ligand only with 4 heavy atoms or more (D3O, peroxide and nitrite are not ligands), and
+    measures a ligand held to a metal apart.
+  - **Next:** D6 stage 2 (a real metal model) gets its own plan; then the biological assembly
+    and the other items of `docs/prepare/holistic-review.md`.
 
 - **Workspace layout reworked** (2026-12-02, Windows; plan in the session, rules in
   `docs/ARCHITECTURE.md`): one `DockHost` (`app/document/dock_host.py`) for the table window

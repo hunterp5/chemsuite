@@ -103,6 +103,13 @@ def test_without_openmm_minimise_cannot_be_ticked_or_run(opened, monkeypatch) ->
     dialog.close()
 
 
+def test_minimise_is_ticked_by_default_when_openmm_is_set_up(opened, fake) -> None:
+    dialog = prepare_dialog.PrepareDialog(ToolContext(opened))
+    assert dialog.minimise.isEnabled() and dialog.minimise.isChecked()
+    assert dialog.minimise_settings() == minimise.last_settings()
+    dialog.close()
+
+
 def test_minimise_needs_a_full_repair(opened, fake) -> None:
     dialog = prepare_dialog.PrepareDialog(ToolContext(opened))
     assert dialog.minimise.isEnabled()

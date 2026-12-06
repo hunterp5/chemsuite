@@ -52,7 +52,7 @@ from .tool import KIND, TOOL_ID, ccd, dialog_parent, macromolecule_workspace
 HYDROGEN = 1
 #: the report line naming the settings changed from the defaults
 SETTINGS = "Settings"
-_minimise_on = False  # Minimise, remembered for the session (off until M5's benchmark passes)
+_minimise_on = True  # Minimise, remembered for the session (on since the MD gate passed)
 
 
 class PrepareDialog(ToolDialog):

@@ -48,10 +48,21 @@ from .trajectory import Trajectory
 #: K, bar: body temperature is 310 K, but 300 K is what published protocols use
 TEMPERATURE = 300.0
 PRESSURE = 1.0
-#: fs; 2 fs is safe because dynamics constrains every bond to hydrogen and keeps water rigid
-#: (``worker._build(dynamics=True)``), which takes the fastest motions out. Minimization is the
-#: other way round — flexible water, no constraints — since it has no timestep to respect.
-TIMESTEP_FS = 2.0
+#: fs. Dynamics constrains every bond to hydrogen and keeps water rigid
+#: (``worker._build(dynamics=True)``), which makes 2 fs safe; moving mass onto the hydrogens
+#: (:data:`HYDROGEN_MASS`) slows the fastest angle motions enough for 4 fs, which doubles what a
+#: run of hours reaches (Hopkins et al., JCTC 2015, 11, 1864). Minimization is the other way
+#: round — flexible water, no constraints — since it has no timestep to respect.
+TIMESTEP_FS = 4.0
+#: amu on each hydrogen, the rest taken from its heavy atom: openfe's default with a 4 fs step
+#: (Hopkins et al. used 3.024). Water is left as it is, being rigid.
+HYDROGEN_MASS = 3.0
+#: fs: the longest step without hydrogen-mass repartitioning
+PLAIN_STEP_FS = 2.0
+#: what a run does with a transition metal: hold its site by its contacts (MD_PLAN decision 4,
+#: interim: the geometry imposed, not simulated, and each result says so), or refuse the run
+RESTRAIN, REFUSE = "restrain", "refuse"
+METAL_MODES = (RESTRAIN, REFUSE)
 #: /ps, the Langevin thermostat's friction
 FRICTION = 1.0
 
@@ -84,22 +95,23 @@ class MdSpec:
     """
 
     heat_ps: float = 50.0
-    equilibrate_ps: float = 100.0
+    equilibrate_ps: float = 1000.0  # the restraints let go in steps (``worker_md.RELEASE``)
     produce_ps: float = 1000.0
     minimize_iterations: int = 5000
     temperature: float = TEMPERATURE
     pressure: float = PRESSURE
     barostat: bool = True  # NPT; off for NVT
     timestep_fs: float = TIMESTEP_FS
-    #: amu moved from a heavy atom onto each of its hydrogens, letting the timestep grow
-    #: (OpenMM's ``hydrogenMass``); 0 leaves the masses alone
-    hydrogen_mass: float = 0.0
+    #: amu each hydrogen is given from its heavy atom, letting the timestep grow (OpenMM's
+    #: ``hydrogenMass``); 0 leaves the masses alone and allows at most :data:`PLAIN_STEP_FS`
+    hydrogen_mass: float = HYDROGEN_MASS
     friction: float = FRICTION
     frame_ps: float = 10.0  # a frame this often, in production
     report_ps: float = 10.0  # an event this often, every step
     restraints: Stage = field(default=SETTLING)
     seed: int = 0  # 0: a seed of the worker's own, so two runs differ
     strip: bool = False  # frames hold the complex alone, the box left out
+    metals: str = RESTRAIN  # one of METAL_MODES
 
     def __post_init__(self) -> None:
         if min(self.heat_ps, self.equilibrate_ps) < 0 or self.produce_ps <= 0:
@@ -116,10 +128,16 @@ class MdSpec:
             raise SpecError("The pressure is positive")
         if self.hydrogen_mass < 0:
             raise SpecError("Hydrogen mass is not negative")
+        if self.timestep_fs > PLAIN_STEP_FS and self.hydrogen_mass < 1.5:
+            raise SpecError(
+                f"A step over {PLAIN_STEP_FS:g} fs needs heavier hydrogens (1.5 amu or more)"
+            )
         if min(self.frame_ps, self.report_ps) <= 0:
             raise SpecError("Frames and reports come at a positive interval")
         if self.frame_ps > self.produce_ps:
             raise SpecError("A run that writes no frame produces nothing to keep")
+        if self.metals not in METAL_MODES:
+            raise SpecError(f"Metals are held or refused, not {self.metals!r}")
 
     def steps_of(self, ps: float) -> int:
         """Timesteps in *ps* of simulation, at least one."""
@@ -151,6 +169,7 @@ class MdSpec:
             "restraints": self.restraints.to_json(),
             "seed": self.seed,
             "strip": self.strip,
+            "metals": self.metals,
         }
 
     @classmethod
@@ -177,6 +196,7 @@ class MdSpec:
             restraints=_stage(restraints) if isinstance(restraints, dict) else d.restraints,
             seed=_int(saved, "seed", d.seed),
             strip=_flag(saved.get("strip"), d.strip),
+            metals=saved["metals"] if saved.get("metals") in METAL_MODES else d.metals,
         )
 
     def shortened(self, produce_ps: float) -> MdSpec:
@@ -266,6 +286,46 @@ class Phase:
 
 
 @dataclass(frozen=True)
+class MetalSite:
+    """A metal a run held by its contacts rather than simulated (:data:`RESTRAIN`)."""
+
+    label: str  # the metal's residue, "A/ZN 301"
+    contacts: int  # how many N, O and S were held to it
+    molecules: tuple[str, ...] = ()  # ligands among them, whose own motion the hold shapes
+
+    @property
+    def warning(self) -> str:
+        text = f"{self.label}: {self.contacts} contacts held by restraints, its geometry imposed"
+        if self.molecules:
+            held = ", ".join(self.molecules)
+            text += f"; {held} held to it, so {'its' if len(self.molecules) == 1 else 'their'} "
+            text += "movement is not free"
+        return text
+
+    def to_json(self) -> dict[str, Any]:
+        return {"label": self.label, "contacts": self.contacts, "molecules": list(self.molecules)}
+
+    @classmethod
+    def from_json(cls, saved: Any) -> MetalSite | None:
+        if not isinstance(saved, dict) or not isinstance(saved.get("label"), str):
+            return None
+        contacts = saved.get("contacts")
+        molecules = saved.get("molecules")
+        return cls(
+            saved["label"],
+            int(contacts) if _whole(contacts) else 0,
+            tuple(str(m) for m in molecules) if isinstance(molecules, list) else (),
+        )
+
+
+def metal_sites(saved: Any) -> tuple[MetalSite, ...]:
+    """The held metal sites *saved* lists (a reply's or a saved result's ``metals``)."""
+    if not isinstance(saved, list):
+        return ()
+    return tuple(site for site in (MetalSite.from_json(s) for s in saved) if site is not None)
+
+
+@dataclass(frozen=True)
 class MdResult:
     """A run, done or stopped: its frames, how each step went, and what it was run with."""
 
@@ -275,6 +335,7 @@ class MdResult:
     stopped: bool = False  # asked to stop before production ended
     versions: tuple[tuple[str, str], ...] = ()
     solvated_atoms: int = 0
+    metals: tuple[MetalSite, ...] = ()  # the metal sites held rather than simulated
 
     @property
     def seconds(self) -> float:
@@ -309,6 +370,7 @@ class MdResult:
         last = self.phases[-1] if self.phases else None
         if last is not None and math.isfinite(last.max_force) and last.max_force > DIVERGED:
             out.append(f"A force of {last.max_force:.1e} kJ/mol/nm is left at the end")
+        out += [site.warning for site in self.metals]
         return out
 
     def to_json(self) -> dict[str, Any]:
@@ -319,6 +381,7 @@ class MdResult:
             "stopped": self.stopped,
             "versions": [list(pair) for pair in self.versions],
             "solvated_atoms": self.solvated_atoms,
+            "metals": [site.to_json() for site in self.metals],
         }
 
     @classmethod
@@ -347,4 +410,5 @@ class MdResult:
             bool(saved.get("stopped", False)),
             pairs,
             int(atoms) if _whole(atoms) else 0,
+            metal_sites(saved.get("metals")),
         )

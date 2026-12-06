@@ -40,7 +40,7 @@ from chemsuite.simulate import build, spec
 from chemsuite.simulate.analyse import motion
 from chemsuite.simulate.build import BuildError
 from chemsuite.simulate.config import Interpreter
-from chemsuite.simulate.dynamics import MdSpec
+from chemsuite.simulate.dynamics import REFUSE, MdSpec, MetalSite
 from chemsuite.simulate.minimise import free_atoms, measure
 from chemsuite.simulate.runner import Simulator
 from chemsuite.simulate.solvate import SolvationSpec
@@ -249,7 +249,11 @@ def test_the_restraint_ignores_a_whole_box_length(worker) -> None:
     kJ/mol/nm and the run is NaN a few hundred steps later — on the GPU only, so no run on the
     CPU catches it. This measures the expression instead.
     """
-    from chemsuite.simulate.worker_md import RESTRAINT_ENERGY
+    from chemsuite.simulate.worker_md import (
+        RESTRAINT_ENERGY,
+        RESTRAINT_GLOBALS,
+        RESTRAINT_PER_ATOM,
+    )
 
     held = 836.8  # kJ/mol/nm², the 2 kcal/mol/Å² equilibration restraint
     probe = textwrap.dedent(f"""
@@ -260,24 +264,35 @@ def test_the_restraint_ignores_a_whole_box_length(worker) -> None:
         edge = 4.0
         system = openmm.System()
         system.addParticle(12.0)
+        system.addParticle(12.0)
         system.setDefaultPeriodicBoxVectors(*[openmm.Vec3(*v) * edge * unit.nanometer
                                               for v in ((1, 0, 0), (0, 1, 0), (0, 0, 1))])
         force = openmm.CustomExternalForce({RESTRAINT_ENERGY!r})
-        force.addGlobalParameter("held", 1.0)
-        for name in ("k", "x0", "y0", "z0"):
+        for name in {RESTRAINT_GLOBALS!r}:
+            force.addGlobalParameter(name, 1.0)
+        for name in {RESTRAINT_PER_ATOM!r}:
             force.addPerParticleParameter(name)
-        force.addParticle(0, [{held}, 1.0, 1.0, 1.0])
+        force.addParticle(0, [0.0, {held}, 1.0, 1.0, 1.0])  # a side-chain atom
+        force.addParticle(1, [1.0, {held}, 3.0, 3.0, 3.0])  # a backbone atom
         system.addForce(force)
         context = openmm.Context(system, openmm.VerletIntegrator(0.001),
                                  openmm.Platform.getPlatformByName("Reference"))
 
-        def energy(x, y, z):
-            context.setPositions([openmm.Vec3(x, y, z)] * unit.nanometer)
+        def energy(x, y, z, bx=3.0):
+            context.setPositions([openmm.Vec3(x, y, z), openmm.Vec3(bx, 3.0, 3.0)]
+                                 * unit.nanometer)
             state = context.getState(getEnergy=True)
             return state.getPotentialEnergy().value_in_unit(unit.kilojoule_per_mole)
 
-        json.dump({{"home": energy(1.0, 1.0, 1.0), "wrapped": energy(1.0 + edge, 1.0, 1.0),
-                    "moved": energy(1.1, 1.0, 1.0)}}, sys.stdout)
+        found = {{"home": energy(1.0, 1.0, 1.0), "wrapped": energy(1.0 + edge, 1.0, 1.0),
+                  "moved": energy(1.1, 1.0, 1.0)}}
+        # the backbone held, everything else let go: only the backbone atom's move counts
+        context.setParameter("held", 0.0)
+        found["side_free"] = energy(1.1, 1.0, 1.0)
+        found["backbone_held"] = energy(1.0, 1.0, 1.0, bx=3.1)
+        context.setParameter("held_backbone", 0.25)
+        found["backbone_light"] = energy(1.0, 1.0, 1.0, bx=3.1)
+        json.dump(found, sys.stdout)
     """)
     done = subprocess.run([PYTHON, "-I", "-c", probe], capture_output=True, text=True,
                           timeout=300)  # fmt: skip
@@ -288,6 +303,10 @@ def test_the_restraint_ignores_a_whole_box_length(worker) -> None:
     assert found["wrapped"] == pytest.approx(0.0, abs=1e-6)
     # a real 0.1 nm displacement is still measured: 0.5 * 836.8 * 0.01
     assert found["moved"] == pytest.approx(0.5 * held * 0.01, rel=1e-6)
+    # the two scales: a side-chain atom follows "held", a backbone atom "held_backbone"
+    assert found["side_free"] == pytest.approx(0.0, abs=1e-6)
+    assert found["backbone_held"] == pytest.approx(0.5 * held * 0.01, rel=1e-6)
+    assert found["backbone_light"] == pytest.approx(0.25 * 0.5 * held * 0.01, rel=1e-6)
 
 
 def test_solvation_boxes_the_complex_and_neutralises_it(worker, lysozyme) -> None:
@@ -381,16 +400,79 @@ def test_a_short_run_writes_frames_that_read_back_where_the_complex_still_is(
     assert moved.max() < 10.0, "frames look wrapped: the complex jumped"
 
 
-def test_a_metal_site_is_refused_rather_than_run(worker, kinase) -> None:
-    # restraints hold a metal through a minimization (M5a); dynamics needs a bonded model,
-    # which is a later phase, so the run is refused by name
+def test_a_metal_with_nothing_to_hold_it_or_metals_refused_is_refused(worker, kinase) -> None:
+    """A metal is held by its contacts or not run: with none given, or with the run set to
+    refuse metals, the run is refused by the metal's name."""
     system = build.system_spec(kinase.structure, kinase.states)
     ff = ForceFieldSpec(protein=spec.FF14SB, water="tip3p", solvent=spec.EXPLICIT)
-    with pytest.raises(BuildError) as raised:
-        worker.md(system, ff, build.positions(kinase.structure, system), MdSpec(),
-                  "run.dcd", platform="CPU")  # fmt: skip
-    labels = [p.label for p in raised.value.problems]
-    assert any("MN" in label.upper() for label in labels), labels
+    xyz = build.positions(kinase.structure, system)
+    for protocol, said in (
+        (MdSpec(), "no contact to hold it"),
+        (MdSpec(metals=REFUSE), "needs a bonded force-field model"),
+    ):
+        with pytest.raises(BuildError) as raised:
+            worker.md(system, ff, xyz, protocol, "run.dcd", platform="CPU")
+        problems = raised.value.problems
+        assert any("MN" in p.label.upper() for p in problems), problems
+        assert all(said in p.text for p in problems if "MN" in p.label.upper())
+
+
+def _lone_zinc(distance: float = 2.0) -> tuple[spec.SystemSpec, np.ndarray]:
+    """A Zn²⁺ with one water on it, *distance* Å away: a site with one contact to hold."""
+    residues = (spec.Residue("HOH", "A", 1, "", "water", "A/HOH 1", 0, 3),
+                spec.Residue("ZN", "A", 2, "", "ion", "A/ZN 2", 3, 1))  # fmt: skip
+    system = spec.SystemSpec((1, 2, 3, 4), (8, 1, 1, 30), ("O", "H1", "H2", "ZN"), (0, 0, 0, 2),
+                             residues, ((0, 1, 1), (0, 2, 1)))  # fmt: skip
+    d = distance
+    xyz = np.array([[d, 0, 0], [d + 0.6, 0.76, 0], [d + 0.6, -0.76, 0], [0.0, 0, 0]])
+    return system, xyz
+
+
+def _held_run(worker, tmp_path, distance: float) -> tuple[np.ndarray, float]:
+    """The lone zinc run held: each frame's Zn–O distance, and the held length."""
+    system, xyz = _lone_zinc(distance)
+    ff = ForceFieldSpec(protein=spec.FF14SB, water="tip3p", solvent=spec.EXPLICIT)
+    solvated, start, _added = worker.solvate(system, ff, xyz,
+                                             SolvationSpec(padding=12.0, shape="cube"))  # fmt: skip
+    protocol = MdSpec(heat_ps=1.0, equilibrate_ps=1.0, produce_ps=4.0, frame_ps=0.5,
+                      report_ps=0.5, minimize_iterations=100, seed=5)  # fmt: skip
+    path = tmp_path / "zinc.dcd"
+    worker.md(solvated, ff, start, protocol, path, platform="CPU", metal_contacts=[(3, 0)])
+    got = frames(path).xyz
+    return np.linalg.norm(got[:, 3] - got[:, 0], axis=1), float(np.linalg.norm(start[3] - start[0]))
+
+
+def test_a_held_contact_is_not_pulled_in_by_the_ion(worker, tmp_path) -> None:
+    """A water held at 2.8 Å, as a crystal's long contacts are: the ion's charge pulls it to
+    about 2 Å, and the restraint must hold it near its length. At 50 kcal/mol/Å² it did not:
+    the M5b run's Zn, Ni and Co contacts came 0.3 to 1.0 Å in (decided 2026-12-06)."""
+    distance, r0 = _held_run(worker, tmp_path, 2.8)
+    # free within 0.2 Å, and a little past it: the charge pulls hardest on a long contact
+    assert distance.min() > r0 - 0.4, f"the held water came to {distance.min():.2f} Å"
+
+
+def test_a_held_metal_keeps_its_contacts_and_takes_no_other(worker, tmp_path) -> None:
+    """The interim metal model: the contact stays near its length, and no other water comes
+    into the first shell. A bare Zn²⁺ gathers six waters at 2.1 Å within a picosecond; the wall
+    keeps every one but the held water beyond it."""
+    system, xyz = _lone_zinc()
+    ff = ForceFieldSpec(protein=spec.FF14SB, water="tip3p", solvent=spec.EXPLICIT)
+    solvated, start, _added = worker.solvate(system, ff, xyz,
+                                             SolvationSpec(padding=12.0, shape="cube"))  # fmt: skip
+    protocol = MdSpec(heat_ps=1.0, equilibrate_ps=1.0, produce_ps=4.0, frame_ps=0.5,
+                      report_ps=0.5, minimize_iterations=100, seed=5)  # fmt: skip
+    path = tmp_path / "zinc.dcd"
+    result = worker.md(solvated, ff, start, protocol, path, platform="CPU",
+                       metal_contacts=[(3, 0)])  # fmt: skip
+    assert result.metals == (MetalSite("A/ZN 2", 1),)
+    assert "A/ZN 2: 1 contacts held by restraints" in " ".join(result.warnings(300.0))
+    got = frames(path).xyz
+    zinc, held = got[:, 3], got[:, 0]
+    r0 = float(np.linalg.norm(start[3] - start[0]))
+    assert np.abs(np.linalg.norm(zinc - held, axis=1) - r0).max() < 0.3
+    others = [i for i in range(solvated.n_atoms) if solvated.element[i] == 8 and i != 0]
+    nearest = np.linalg.norm(got[:, others] - zinc[:, None], axis=2).min()
+    assert nearest > 2.6, f"a second water came to {nearest:.2f} Å of the zinc"
 
 
 def test_a_run_of_an_unsolvated_system_in_explicit_water_is_refused(worker, crambin) -> None:
@@ -427,3 +509,41 @@ def test_a_dodecahedral_box_is_run_as_a_dodecahedron(worker, crambin, tmp_path) 
     assert cell[3] == pytest.approx(0.5, abs=1e-2) and cell[4] == pytest.approx(0.5, abs=1e-2)
     assert cell[0] == pytest.approx(cell[2], rel=1e-2) == pytest.approx(cell[5], rel=1e-2)
     assert added.box == pytest.approx((cell[0], cell[2], cell[5]), rel=1e-2)
+
+
+def test_a_dynamics_build_repartitions_hydrogen_mass(crambin, tmp_path) -> None:
+    """The run's ``hydrogen_mass`` reaches the System: each hydrogen weighs it, taken from its
+    heavy atom, so the total is unchanged. Without it a 4 fs step runs on 1 amu hydrogens."""
+    from chemsuite.simulate import worker as script
+
+    system = build.system_spec(crambin.structure, crambin.states)
+    request = {"system": system.to_json(), "forcefield": ForceFieldSpec().to_json(),
+               "dynamics": True, "protocol": {"hydrogen_mass": 3.0}}  # fmt: skip
+    source = script.source().rstrip()
+    assert source.endswith("main()")
+    (tmp_path / "worker.py").write_text(source[: -len("main()")], encoding="utf-8")
+    (tmp_path / "request.json").write_text(json.dumps(request), encoding="utf-8")
+    probe = textwrap.dedent("""
+        import json, sys
+        exec(open(sys.argv[1], encoding="utf-8").read())
+        from openmm import unit
+        request = json.load(open(sys.argv[2]))
+        masses = {}
+        for heavier in (0.0, 3.0):
+            made = build({**request, "protocol": {"hydrogen_mass": heavier}})
+            masses[heavier] = [made.system.getParticleMass(i).value_in_unit(unit.dalton)
+                               for i in range(made.system.getNumParticles())]
+        with open(sys.argv[3], "w") as out:  # the script keeps stdout for its replies
+            json.dump(masses, out)
+    """)
+    answer = tmp_path / "masses.json"
+    done = subprocess.run([PYTHON, "-I", "-c", probe, str(tmp_path / "worker.py"),
+                           str(tmp_path / "request.json"), str(answer)],
+                          capture_output=True, text=True, timeout=300)  # fmt: skip
+    assert done.returncode == 0, done.stderr[-2000:]
+    found = json.loads(answer.read_text())
+    plain, heavy = np.array(found["0.0"]), np.array(found["3.0"])
+    hydrogen = np.array(system.element) == 1
+    assert np.allclose(plain[hydrogen], 1.008, atol=0.01)
+    assert np.allclose(heavy[hydrogen], 3.0)
+    assert heavy.sum() == pytest.approx(plain.sum())

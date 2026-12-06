@@ -27,8 +27,10 @@ from tests.macromolecule.conftest import load
 
 
 @cache
-def _prepared(name: str, waters: str) -> pipeline.Prepared:
-    return pipeline.prepare(load(name), pipeline.Options(waters=waters))
+def _prepared(name: str, waters: str, keep_additives: bool = False) -> pipeline.Prepared:
+    return pipeline.prepare(
+        load(name), pipeline.Options(waters=waters, keep_additives=keep_additives)
+    )
 
 
 @pytest.fixture
@@ -39,8 +41,9 @@ def crambin() -> pipeline.Prepared:
 
 @pytest.fixture
 def lysozyme() -> pipeline.Prepared:
-    """T4 lysozyme L99A with its ligand, prepared: a His, a C-terminal NME cap."""
-    return _prepared("3htb.cif.gz", pipeline.NONE)
+    """T4 lysozyme L99A with its ligand, prepared: a His, a C-terminal NME cap, and its PO4 and
+    BME kept (additives, whose bond orders are guessed)."""
+    return _prepared("3htb.cif.gz", pipeline.NONE, keep_additives=True)
 
 
 @pytest.fixture

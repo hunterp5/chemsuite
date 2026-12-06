@@ -71,6 +71,14 @@ DEFECTS = 0
 #: solvated system has no form for, say — would file the whole set as "refused by design" and
 #: every other check here would pass on an empty set. Only the metal sites should be refused
 RAN_SHARE = 0.80
+#: D6, stage 1: of the entries with a metal site, the share that must run with each site held
+#: by its contacts (the rest refused by name: a metal with no contact to hold, say)
+METAL_RAN_SHARE = 0.90
+#: Å a held contact may change by over the run (each is free within 0.2 Å of its length)
+METAL_DRIFT = 0.5
+#: Å inside which no N, O or S but a held contact may be at the end: under the wall's 2.9 Å
+#: (``worker_md.METAL_WALL``), so this tests that the shell stayed closed, not the wall's edge
+METAL_SHELL = 2.6
 
 
 @pytest.fixture(scope="module")
@@ -169,8 +177,9 @@ def test_the_thermostat_holds_the_set_temperature(done) -> None:
     ]
 
 
-def test_the_ligands_stay_in_their_pockets(done) -> None:
-    with_ligand = [r for r in done if r.get("worst", {}).get("ligand") is not None]
+def test_the_ligands_stay_in_their_pockets(review, done) -> None:
+    # a ligand held to a metal (D6, stage 1) does not move freely, so it proves nothing here
+    with_ligand = review.free_ligands(done)
     assert with_ligand, "no entry in the set has a ligand"
     moved = np.array([r["worst"]["ligand"] for r in with_ligand])
     left = [(r["id"], round(m, 2))
@@ -206,3 +215,22 @@ def test_the_runs_are_fast_enough_to_be_worth_offering(done) -> None:
     print(f"{speeds.mean():.0f} ns/day mean, {speeds.min():.0f} slowest, "
           f"on {atoms.mean():,.0f} atoms mean")  # fmt: skip
     assert speeds.min() > 0
+
+
+def test_the_metal_sites_run_held(review, rows) -> None:
+    """D6, stage 1: the entries with a metal site run with each site held by its contacts,
+    each contact near its length, and nothing else come into a metal's first shell."""
+    metal = [r for r in rows if r.get("metal_sites")
+             or (r.get("refused") and review._why(r) == "metal site")]  # fmt: skip
+    if not metal:
+        pytest.skip("no entry with a metal site in this run")
+    held = [r for r in metal if r.get("metal_sites") and r.get("motion")]
+    holds = [r["metal_hold"] for r in held if r.get("metal_hold")]
+    drifted = [(r["id"], round(r["metal_hold"]["worst_drift"], 2)) for r in held
+               if r.get("metal_hold", {}).get("worst_drift", 0) > METAL_DRIFT]  # fmt: skip
+    crowded = [(r["id"], round(r["metal_hold"]["nearest_other"], 2)) for r in held
+               if r.get("metal_hold", {}).get("nearest_other", 9) < METAL_SHELL]  # fmt: skip
+    print(f"{len(held)} of {len(metal)} metal entries ran held; {len(holds)} measured; "
+          f"drifted {drifted[:6]}; crowded {crowded[:6]}")  # fmt: skip
+    assert len(held) / len(metal) >= METAL_RAN_SHARE
+    assert not drifted and not crowded

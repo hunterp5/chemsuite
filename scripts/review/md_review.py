@@ -56,6 +56,9 @@ PRODUCE_PS = 100.0
 FRAME_PS = 5.0
 #: Å of padding around the complex; 10 Å keeps a protein from seeing its own image
 PADDING = 10.0
+#: heavy atoms a ligand needs to count as one: a hydronium (D3O, from neutron entries), a
+#: hydroxide, a peroxide or a nitrite diffuses like the solvent, so its leaving says nothing
+MIN_LIGAND_HEAVY = 4
 
 
 def _option(name: str, fallback: str = "") -> str:
@@ -69,12 +72,12 @@ def _option(name: str, fallback: str = "") -> str:
 
 # -- the run -----------------------------------------------------------------------------------
 def protocol(produce_ps: float):
-    """The run every entry gets: the app's defaults, shortened to *produce_ps*."""
+    """The run every entry gets: the app's defaults (heating, the staged release of the
+    restraints over equilibration, 4 fs on heavier hydrogens), production shortened to
+    *produce_ps*. The gate tests what a chemist gets, so nothing else is shortened."""
     from chemsuite.simulate.dynamics import MdSpec
 
     return MdSpec(
-        heat_ps=20.0,
-        equilibrate_ps=50.0,
         produce_ps=produce_ps,
         frame_ps=min(FRAME_PS, produce_ps),
         report_ps=min(FRAME_PS, produce_ps),
@@ -89,9 +92,14 @@ def _one(worker, pdb_id: str, ccd, ligand_model, produce_ps: float) -> dict:
     from chemsuite.macromolecule.structure.model import LIGAND
     from chemsuite.simulate import build
     from chemsuite.simulate.analyse import motion
-    from chemsuite.simulate.minimise import minimise
+    from chemsuite.simulate.minimise import free_atoms, metal_contacts, minimise
     from chemsuite.simulate.solvate import SolvationSpec
-    from chemsuite.simulate.spec import EXPLICIT, ForceFieldSpec, MinimiseSettings
+    from chemsuite.simulate.spec import (
+        EXPLICIT,
+        TRANSITION_METALS,
+        ForceFieldSpec,
+        MinimiseSettings,
+    )
     from chemsuite.simulate.trajectory import frames
 
     numbers: dict = {"id": pdb_id}
@@ -154,9 +162,11 @@ def _one(worker, pdb_id: str, ccd, ligand_model, produce_ps: float) -> dict:
     def report(stage: str, time_ps: float, energy: float, temperature: float) -> None:
         seen.update(stage=stage, time_ps=time_ps, energy=energy, temperature=temperature)
 
+    # each transition metal held by the contacts it has after minimization (D6, stage 1)
+    held = metal_contacts(charged, start, free_atoms(charged, done.built), TRANSITION_METALS)
     try:
         result = worker.md(solvated, water, xyz, spec, path, complex_atoms=charged.n_atoms,
-                           progress=report)  # fmt: skip
+                           metal_contacts=held, progress=report)  # fmt: skip
     except build.BuildError as error:
         return {**numbers, "refused": "md", "reason": str(error)}
     except worker.error as error:
@@ -164,16 +174,27 @@ def _one(worker, pdb_id: str, ccd, ligand_model, produce_ps: float) -> dict:
     numbers["md_s"] = time.perf_counter() - began
     numbers["result"] = result.to_json()
     numbers["warnings"] = result.warnings(spec.temperature)
+    if result.metals:
+        numbers["metal_sites"] = [site.to_json() for site in result.metals]
+        numbers["held_ligands"] = sorted({m for site in result.metals for m in site.molecules})
 
     # what moved, the rigid drift taken out. The frames are stripped, so they hold the
     # complex's own atoms and the complex's spec measures them.
     got = frames(path)
     if len(got):
-        # the ligands alone: an additive drifting into the water is not a ligand leaving
+        # the ligands alone: an additive drifting into the water is not a ligand leaving, nor
+        # is a species as small as the solvent; one held to a metal is measured on its own
+        bound = frozenset(numbers.get("held_ligands", ()))
         ligands = frozenset(
             s.residue_label(r) for r in range(s.n_residues) if int(s.res_kind[r]) == LIGAND
-        )
+            and int((s.element[s.atoms_of(r)] != 1).sum()) >= MIN_LIGAND_HEAVY
+        ) - bound  # fmt: skip
         numbers["ligand_labels"] = sorted(ligands)
+        if held:
+            numbers["metal_hold"] = _metal_hold(charged, held, got.xyz[-1], xyz)
+        if bound:
+            moved = motion(charged, got.xyz, xyz[: charged.n_atoms], bound)
+            numbers["held_ligand"] = moved.worst(moved.ligand)
         found = motion(charged, got.xyz, xyz[: charged.n_atoms], ligands)
         numbers["motion"] = found.to_json()
         numbers["last"] = {
@@ -195,6 +216,38 @@ def _one(worker, pdb_id: str, ccd, ligand_model, produce_ps: float) -> dict:
     return numbers
 
 
+def _metal_hold(system, held: list, last: np.ndarray, start: np.ndarray) -> dict:
+    """How the held metal sites ended: the largest change in a held contact's length, and the
+    nearest N, O or S that is not a contact (the complex's own atoms: the frames are stripped,
+    so the solvent's waters are not in them)."""
+    element = np.array(system.element)
+    change = [abs(float(np.linalg.norm(last[m] - last[j]) - np.linalg.norm(start[m] - start[j])))
+              for m, j in held]  # fmt: skip
+    drift = max(change)
+    m, j = held[int(np.argmax(change))]
+    polar = np.flatnonzero(np.isin(element, [7, 8, 16]))
+    nearest = float("inf")
+    for m in sorted({m for m, _j in held}):
+        mine = {j for k, j in held if k == m}
+        others = [i for i in polar.tolist() if i not in mine]
+        if others:
+            nearest = min(nearest, float(np.linalg.norm(last[others] - last[m], axis=1).min()))
+    return {"contacts": len(held), "worst_drift": drift, "nearest_other": nearest,
+            "worst_contact": f"{_atom_label(system, m)} - {_atom_label(system, j)}"}  # fmt: skip
+
+
+def _atom_label(system, i: int) -> str:
+    """``A/HIS 57 NE2``: an atom of a system spec, as the viewer names it."""
+    residue = next(r for r in system.residues if r.first <= i < r.first + r.count)
+    return f"{residue.label} {system.name[i]}"
+
+
+def free_ligands(rows: list[dict]) -> list[dict]:
+    """The entries with a ligand whose movement is its own (one held to a metal is measured
+    apart, as ``held_ligand``)."""
+    return [row for row in rows if row.get("worst", {}).get("ligand") is not None]
+
+
 def minimised() -> list[str]:
     """The entries M5a minimized, which are the ones there is any point running.
 
@@ -205,9 +258,8 @@ def minimised() -> list[str]:
     failures.
 
     A metal site is **not** among those 82: restraints hold a metal still, so M5a minimized
-    4G0C's zinc perfectly well, and dynamics is the first thing that cannot (decision 3 of
-    ``docs/MD_PLAN.md``). Those entries are run as far as ``md`` and refused there, about a
-    minute each, and ``score`` counts them under "refused by design".
+    4G0C's zinc perfectly well. Dynamics holds each metal by its contacts (D6, stage 1, the
+    geometry imposed), and ``score`` reports those entries as a group of their own.
     """
     rows = mr.load()
     if not rows:
@@ -333,7 +385,8 @@ def score() -> None:
         print(f"| {label} | {_spread(_values(good, 'worst', name))} |")
     print()
 
-    with_ligand = [row for row in good if row.get("worst", {}).get("ligand") is not None]
+    # a ligand held to a metal does not move freely: its numbers are the metal section's
+    with_ligand = free_ligands(good)
     for limit in (2.0, 3.0, 5.0):
         left = [row for row in with_ligand if row["worst"]["ligand"] > limit]
         share = 1 - len(left) / len(with_ligand) if with_ligand else 0.0
@@ -353,6 +406,8 @@ def score() -> None:
                   f"{row['worst'].get('pocket') or 0:.2f} | {row['solvated_atoms']:,} | "
                   f"{row['waters']:,} | {produce.get('temperature', 0):.0f} |")  # fmt: skip
         print()
+
+    _metal_section(good)
 
     if refused:
         print("## Refused by design\n")
@@ -387,6 +442,31 @@ def score() -> None:
                 for name in ("ligand", "protein")
             ]
             print(f"| {row['id']} | {cells[0]} | {cells[1]} | {state} |")
+
+
+def _metal_section(good: list[dict]) -> None:
+    """The entries whose metal sites ran held (D6, stage 1), as their own section."""
+    metal = [row for row in good if row.get("metal_sites")]
+    if not metal:
+        return
+    holds = [row["metal_hold"] for row in metal if row.get("metal_hold")]
+    print("## Metal sites held by restraints (D6, stage 1: the geometry imposed)\n")
+    print(f"- ran: **{len(metal)}**, {sum(len(r['metal_sites']) for r in metal)} sites")
+    if holds:
+        print(f"- largest change in a held contact: "
+              f"{max(h['worst_drift'] for h in holds):.2f} Å")  # fmt: skip
+        print(f"- nearest N, O or S not held, at the end: "
+              f"{min(h['nearest_other'] for h in holds):.2f} Å")  # fmt: skip
+    for row in metal:
+        if row.get("held_ligands"):
+            print(f"- {row['id']}: {', '.join(row['held_ligands'])} held to a metal, "
+                  f"moved {row.get('held_ligand') or 0:.2f} Å")  # fmt: skip
+    for row in metal:
+        hold = row.get("metal_hold") or {}
+        if hold.get("worst_drift", 0) > 0.5:
+            print(f"- {row['id']}: a held contact changed {hold['worst_drift']:.2f} Å "
+                  f"({hold.get('worst_contact', '?')})")  # fmt: skip
+    print()
 
 
 def _why(row: dict) -> str:

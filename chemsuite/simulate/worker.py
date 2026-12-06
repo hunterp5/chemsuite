@@ -274,11 +274,14 @@ def build(request):
     # the dynamics flag belongs in the key: it chooses PME and constrained hydrogens, so a
     # system built for a minimisation must not be handed to a run
     dynamics = bool(request.get("dynamics"))
-    key = hashlib.sha256(json.dumps([request["system"], request["forcefield"], dynamics],
-                                    sort_keys=True).encode("utf-8")).hexdigest()
+    # so does the hydrogen mass: repartitioned masses are part of the System
+    protocol = request.get("protocol") or {}
+    heavier = float(protocol.get("hydrogen_mass") or 0.0) if dynamics else 0.0
+    key = hashlib.sha256(json.dumps([request["system"], request["forcefield"], dynamics,
+                                     heavier], sort_keys=True).encode("utf-8")).hexdigest()
     if key in _BUILT:
         return _BUILT[key]
-    made = _build(request["system"], request["forcefield"], dynamics)
+    made = _build(request["system"], request["forcefield"], dynamics, heavier)
     while len(_BUILT) >= KEEP:
         del _BUILT[next(iter(_BUILT))]
     _BUILT[key] = made
@@ -386,11 +389,12 @@ def _templates(spec, ff, forcefield, residues, problems):
     return templates
 
 
-def _build(spec, ff, dynamics=False):
+def _build(spec, ff, dynamics=False, hydrogen_mass=0.0):
     """*spec* as an OpenMM System. For *dynamics* it is built for a run: PME in a periodic box,
-    hydrogen bond lengths constrained and water rigid, which is what a 2 fs timestep needs. A
-    minimisation gets the opposite — no cutoff and nothing constrained — so that crystal waters
-    and new hydrogens can settle."""
+    hydrogen bond lengths constrained and water rigid, which is what a 2 fs timestep needs, and
+    with *hydrogen_mass* (amu) each hydrogen made that heavy from its heavy atom's mass, which is
+    what 4 fs needs (water is left alone: it is rigid). A minimisation gets the opposite — no
+    cutoff and nothing constrained — so that crystal waters and new hydrogens can settle."""
     from openmm import NonbondedForce, app, unit
 
     atoms, rows = spec["atoms"], spec["residues"]
@@ -416,6 +420,7 @@ def _build(spec, ff, dynamics=False):
             constraints=app.HBonds if dynamics else None,
             rigidWater=dynamics,
             residueTemplates=templates,
+            hydrogenMass=hydrogen_mass * unit.amu if dynamics and hydrogen_mass > 0 else None,
         )
     except ValueError as err:
         raise Problems([("system", str(err).splitlines()[0])]) from None

@@ -76,6 +76,10 @@ RESTRAINED = ("backbone", "side_chains", "ligands", "waters", "ions")
 #: every constant a stage holds things with, as its JSON names them
 HELD = (*RESTRAINED, "contacts")
 KCAL_PER_A2 = 418.4  # kJ/mol/nm² in one kcal/mol/Å²
+#: transition metals by atomic number (Sc–Zn, Y–Cd, Hf–Hg): no force field here models one
+#: moving freely, so dynamics holds each by its contacts or refuses it (``worker_md``), and the
+#: contacts it holds are looked for around every one of these (``minimise.metal_contacts``)
+TRANSITION_METALS = frozenset([*range(21, 31), *range(39, 49), *range(72, 81)])
 
 #: kJ/mol/nm: a force left above this is a run that diverged, whether it minimized or ran
 #: dynamics (a minimized system's largest force is a few thousand; see

@@ -57,7 +57,11 @@ PrepWizard. Ligands with missing atoms are refused (4 entries); rebuilding them 
 would be possible, but those are rare. *Missing:* **the biological assembly.** chemsuite works on the deposited
 asymmetric unit, so a ligand at a dimer interface whose partner is a symmetry mate is simulated
 half-exposed, and an asymmetric unit with four copies is simulated as four. CHARMM-GUI and
-PrepWizard build the assembly; gemmi can apply `pdbx_struct_oper_list`.
+PrepWizard build the assembly; gemmi can apply `pdbx_struct_oper_list`. The M5b gate shows
+it: in 4N3M (urate oxidase, I222, a tetramer by symmetry) 5 of the 15 residues within 4.5 Å of
+the 8-azaxanthine are a symmetry mate's (Tyr8, Ile54, Ala56, Thr57, Asp58). Run as the
+deposited monomer, the ligand left its pocket in one run of three with 1 ns of equilibration
+(16.9 Å; the others 1.5 and 1.2 Å).
 
 **Alternate locations and shared sites.** The highest-occupancy location is kept, with an
 override per residue, and partly occupied ions, waters and ligands sharing a site keep one

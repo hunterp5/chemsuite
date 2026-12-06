@@ -33,14 +33,19 @@ Requests
         Minimize, heat, equilibrate under restraints and produce, writing DCD frames to
         ``trajectory`` with OpenMM's own writer. Sends
         ``{"stage", "step", "time_ps", "energy", "temperature"}`` events and stops between
-        reports when asked. A transition metal in the system is refused: restraints hold one
-        through a minimization, but a bare nonbonded ion overbinds in dynamics, and the bonded
-        model is a later phase.
+        reports when asked. A transition metal is held by its contacts (``metal_contacts``,
+        pairs of atom indices): each kept near its starting length, and every other N, O or S
+        kept out of its first shell, since a bare nonbonded ion overbinds. Its geometry is
+        imposed, not simulated, and the reply's ``metals`` says which sites were held. With
+        ``protocol["metals"]`` ``"refuse"``, or a metal with no contact to hold, the run is
+        refused by name; a real metal model is MD_PLAN's D6, stage 2.
 
 Nothing here is imported by the app: the text is sent to the worker's interpreter.
 """
 
 from __future__ import annotations
+
+from .spec import KCAL_PER_A2, TRANSITION_METALS
 
 #: the equilibration restraint's energy, in OpenMM's expression language. ``periodicdistance``,
 #: not ``(x-x0)^2``: the CUDA platform wraps coordinates into the box as it runs, so a plain
@@ -48,7 +53,39 @@ from __future__ import annotations
 #: kicks it at thousands of kJ/mol/nm and blows the run up a few hundred steps in. It showed on
 #: the GPU only, which is why ``tests/simulate/test_worker.py`` measures the expression itself
 #: rather than trusting a run to catch it.
-RESTRAINT_ENERGY = "0.5*held*k*periodicdistance(x, y, z, x0, y0, z0)^2"
+#:
+#: Two global scales let equilibration release the restraints in steps (:data:`RELEASE`): a
+#: backbone atom (``backbone`` 1) is scaled by ``held_backbone``, every other by ``held``.
+RESTRAINT_ENERGY = (
+    "0.5*select(backbone, held_backbone, held)*k*periodicdistance(x, y, z, x0, y0, z0)^2"
+)
+#: the restraint's global scales, and its per-atom parameters, in the order they are given
+RESTRAINT_GLOBALS = ("held", "held_backbone")
+RESTRAINT_PER_ATOM = ("backbone", "k", "x0", "y0", "z0")
+#: how equilibration lets the complex go: (share of its time, everything else, backbone), each
+#: a scale on the restraint constant. Everything held while the box's density settles, then
+#: the side chains, ligand, waters and ions free around a held backbone, then the backbone held
+#: lightly, then production with nothing held. Releasing in steps is the accepted practice
+#: (Desmond's relaxation, CHARMM-GUI's equilibration): letting everything go at once is where
+#: a marginal pose takes its first kick.
+RELEASE = ((0.4, 1.0, 1.0), (0.3, 0.0, 1.0), (0.3, 0.0, 0.25))
+#: a held metal site (MD_PLAN decision 4, interim). Each contact is free within
+#: :data:`METAL_TOLERANCE` (nm) of its starting length and pulled back past it with
+#: :data:`METAL_HOLD` (kJ/mol/nm², 500 kcal/mol/Å²): a contact that breathes, not a bond. The
+#: ion's own charge pulls each contact in (10 to 15 kcal/mol/Å at 0.2 Å past the tolerance), so
+#: at 50 kcal/mol/Å² the M5b run's Zn, Ni and Co contacts came 0.3 to 1.0 Å in, carboxylate O to
+#: 1.65 Å; at 500 the excess is a few hundredths of an Å, and a Zn–O spring's period (~50 fs)
+#: is still a dozen 4 fs steps. Every
+#: other N, O or S is kept beyond :data:`METAL_WALL` (nm), the 2.9 Å inside which Prepare calls
+#: an atom a contact (``prepare.hydrogens.METAL_CONTACT``), by a wall stiff enough to win
+#: against a +2 charge's pull on a water's oxygen (:data:`METAL_WALL_K`, 1000 kcal/mol/Å²):
+#: that pull is what makes a bare ion overbind.
+METAL_HOLD = 500.0 * KCAL_PER_A2
+METAL_TOLERANCE = 0.02
+METAL_WALL = 0.29
+METAL_WALL_K = 1000.0 * KCAL_PER_A2
+METAL_HOLD_ENERGY = "0.5*k_metal*max(0, abs(r-r0)-tolerance)^2"
+METAL_WALL_ENERGY = "0.5*k_wall*min(0, r-r_wall)^2"
 
 _SCRIPT = r'''
 # -- solvation ----------------------------------------------------------------------------------
@@ -62,13 +99,7 @@ WATER_KIND, ION_KIND = "water", "ion"
 ADDED_UID = -1
 #: K: heating starts here and ramps to the set temperature, rather than starting at it
 HEAT_FROM = 50.0
-#: transition metals that need a bonded model before they can move (worker.SOFT_METALS is the
-#: app's own list; this is the same set by atomic number)
-METALS = frozenset([
-    21, 22, 23, 24, 25, 26, 27, 28, 29, 30,
-    39, 40, 41, 42, 43, 44, 45, 46, 47, 48,
-    72, 73, 74, 75, 76, 77, 78, 79, 80,
-])
+MOLECULE_KIND = "molecule"
 
 
 def solvate(request):
@@ -208,7 +239,8 @@ def md(request, inbox, ident):
 
     spec = request["system"]
     protocol = request["protocol"]
-    _refuse_metals(spec)
+    contacts = [(int(i), int(j)) for i, j in request.get("metal_contacts", [])]
+    sites = _metal_sites(spec, protocol.get("metals") or "restrain", contacts)
     made = build({**request, "dynamics": True})
     platform, properties = _platform(request.get("platform") or "")
     flat = request["positions"]
@@ -216,6 +248,8 @@ def md(request, inbox, ident):
     if len(flat) != 3 * n:
         raise ValueError(f"{len(flat) // 3} positions for {n} atoms")
     system = _runnable(made, protocol, request.get("free", []), flat)
+    if contacts:
+        _hold_metals(system, spec, contacts, flat, made.topology.getPeriodicBoxVectors())
     timestep = float(protocol["timestep_fs"]) * unit.femtosecond
     temperature = float(protocol["temperature"]) * unit.kelvin
     integrator = openmm.LangevinMiddleIntegrator(
@@ -245,7 +279,8 @@ def md(request, inbox, ident):
         context.setVelocitiesToTemperature(HEAT_FROM * unit.kelvin, seed or 1)
         phases.append(run.go("heat", float(protocol["heat_ps"]), restrained=True, ramp=True))
     if not inbox.stop.is_set():
-        phases.append(run.go("equilibrate", float(protocol["equilibrate_ps"]), restrained=True))
+        phases.append(run.go("equilibrate", float(protocol["equilibrate_ps"]),
+                             schedule=RELEASE))
     frames = 0
     if not inbox.stop.is_set():
         run.release()
@@ -255,34 +290,107 @@ def md(request, inbox, ident):
     return {"phases": [p for p in phases if p is not None], "frames": frames,
             "platform": platform.getName(), "stopped": inbox.stop.is_set(),
             "solvated_atoms": n,
+            "metals": [{k: site[k] for k in ("label", "contacts", "molecules")}
+                       for site in sites],
             "versions": sorted(hello()["versions"].items())}
 
 
-def _refuse_metals(spec):
-    """A transition metal is refused, by name. Minimisation holds one with restraints
-    (SIMULATE_PLAN M5a); dynamics needs a bonded or dummy-atom model, which is a later phase."""
+def _metal_sites(spec, mode, contacts):
+    """The transition metals of *spec* that *contacts* hold, each as ``{"label", "atom",
+    "contacts", "molecules"}`` (the molecules among its contacts, whose own motion the hold
+    then shapes). Refused by name: every metal when *mode* is not ``"restrain"``, and a metal
+    with no contact to hold, since nothing here models one moving freely."""
     rows = spec["residues"]
-    atoms = spec["atoms"]
-    found = []
+    element = spec["atoms"]["element"]
+    owner = {}
+    for r in range(len(rows["kind"])):
+        for i in range(rows["first"][r], rows["first"][r] + rows["count"][r]):
+            owner[i] = r
+    held = {}
+    for m, j in contacts:
+        if m not in owner or j not in owner or element[m] not in METALS:
+            raise ValueError("a metal contact names an atom that is not a metal's or not there")
+        held.setdefault(m, []).append(j)
+    sites, found = [], []
     for r, kind in enumerate(rows["kind"]):
         if kind != ION_KIND:
             continue
         first = rows["first"][r]
         for i in range(first, first + rows["count"][r]):
-            if atoms["element"][i] in METALS:
-                found.append((rows["label"][r], "a transition metal needs a bonded force-field "
-                                                "model before it can be run, which chemsuite "
-                                                "does not have yet"))
-                break
+            if element[i] not in METALS:
+                continue
+            label = rows["label"][r]
+            if mode != "restrain":
+                found.append((label, "a transition metal needs a bonded force-field model "
+                                     "before it can be run, which chemsuite does not have yet"))
+            elif not held.get(i):
+                found.append((label, "a transition metal with no contact to hold it cannot be "
+                                     "run: chemsuite has no model of one moving freely"))
+            else:
+                molecules = sorted({rows["label"][owner[j]] for j in held[i]
+                                    if rows["kind"][owner[j]] == MOLECULE_KIND})
+                sites.append({"label": label, "atom": i, "contacts": len(held[i]),
+                              "molecules": molecules})
     if found:
         raise Problems(found)
+    return sites
+
+
+def _hold_metals(system, spec, contacts, start, box):
+    """Add the held metal sites to *system*: each contact in *contacts* kept near its length at
+    *start* (a flat list in angstroms), and every other N, O or S, waters' included, kept out
+    of each metal's first shell. Both forces are in group 1 with the other restraints, out of
+    the energies reported; the wall takes the nonbonded cutoff and exclusions, as OpenMM needs
+    of forces that share a neighbour list."""
+    import openmm
+
+    def at(i):
+        return [start[3 * i + a] / NM for a in range(3)]
+
+    def length(i, j):
+        a, b = at(i), at(j)
+        return sum((a[k] - b[k]) ** 2 for k in range(3)) ** 0.5
+
+    hold = openmm.CustomBondForce(METAL_HOLD_ENERGY)
+    hold.addGlobalParameter("k_metal", METAL_HOLD)
+    hold.addGlobalParameter("tolerance", METAL_TOLERANCE)
+    hold.addPerBondParameter("r0")
+    for i, j in contacts:
+        hold.addBond(i, j, [length(i, j)])
+    hold.setUsesPeriodicBoundaryConditions(box is not None)
+    hold.setForceGroup(1)
+    system.addForce(hold)
+
+    nonbonded = next(f for f in system.getForces() if isinstance(f, openmm.NonbondedForce))
+    wall = openmm.CustomNonbondedForce(METAL_WALL_ENERGY)
+    wall.addGlobalParameter("k_wall", METAL_WALL_K)
+    wall.addGlobalParameter("r_wall", METAL_WALL)
+    for _ in range(system.getNumParticles()):
+        wall.addParticle([])
+    for k in range(nonbonded.getNumExceptions()):
+        i, j, *_ = nonbonded.getExceptionParameters(k)
+        wall.addExclusion(i, j)
+    if box is not None:
+        wall.setNonbondedMethod(openmm.CustomNonbondedForce.CutoffPeriodic)
+    else:
+        wall.setNonbondedMethod(openmm.CustomNonbondedForce.CutoffNonPeriodic)
+    wall.setCutoffDistance(nonbonded.getCutoffDistance())
+    element = spec["atoms"]["element"]
+    polar = [i for i, e in enumerate(element) if e in (7, 8, 16)]
+    partners = {}
+    for m, j in contacts:
+        partners.setdefault(m, set()).add(j)
+    for m, mine in partners.items():
+        wall.addInteractionGroup([m], [i for i in polar if i not in mine])
+    wall.setForceGroup(1)
+    system.addForce(wall)
 
 
 def _runnable(made, protocol, free, start):
     """A copy of the built system with the equilibration restraints added, each atom pulled to
-    where it started (*start*, a flat list in angstroms). One global parameter, ``held``,
-    scales them all, so a single context serves every step: production sets it to 0 rather than
-    rebuilding the system."""
+    where it started (*start*, a flat list in angstroms). Two global parameters scale them, the
+    backbone's and everything else's (:data:`RESTRAINT_GLOBALS`), so a single context serves
+    every step: production sets both to 0 rather than rebuilding the system."""
     import openmm
 
     system = copy.deepcopy(made.system)
@@ -290,8 +398,9 @@ def _runnable(made, protocol, free, start):
         force.setForceGroup(0)
     loose = {int(i) for i in free}
     restraint = openmm.CustomExternalForce(RESTRAINT_ENERGY)
-    restraint.addGlobalParameter("held", 1.0)
-    for parameter in ("k", "x0", "y0", "z0"):
+    for name in RESTRAINT_GLOBALS:
+        restraint.addGlobalParameter(name, 1.0)
+    for parameter in RESTRAINT_PER_ATOM:
         restraint.addPerParticleParameter(parameter)
     stage = protocol.get("restraints") or {}
     constants = [float(stage.get(c, 0.0)) for c in RESTRAINED]
@@ -299,7 +408,7 @@ def _runnable(made, protocol, free, start):
         if i in loose or constants[c] <= 0:
             continue
         x, y, z = start[3 * i] / NM, start[3 * i + 1] / NM, start[3 * i + 2] / NM
-        restraint.addParticle(i, [constants[c], x, y, z])
+        restraint.addParticle(i, [1.0 if c == 0 else 0.0, constants[c], x, y, z])
     restraint.setForceGroup(1)
     system.addForce(restraint)
     return system
@@ -317,7 +426,12 @@ class _Dynamics:
 
     def release(self):
         """Let the restrained atoms go, for production."""
-        self.context.setParameter("held", 0.0)
+        self.hold(0.0, 0.0)
+
+    def hold(self, held, backbone):
+        """Scale the restraints: *backbone* on the backbone's, *held* on every other."""
+        self.context.setParameter("held", held)
+        self.context.setParameter("held_backbone", backbone)
 
     def phase(self, step, ps, seconds, drift=0.0, temperatures=()):
         from openmm import unit
@@ -330,12 +444,14 @@ class _Dynamics:
                 "temperature": mean, "drift": drift, "volume": volume,
                 "max_force": _largest_force(state)}
 
-    def go(self, step, ps, restrained=False, ramp=False):
+    def go(self, step, ps, restrained=False, ramp=False, schedule=None):
         """Run *step* for *ps*, reporting as it goes. None when there is nothing to do.
 
         *ramp* raises the thermostat's target from :data:`HEAT_FROM` to the set temperature
         across the step, which is what "heat" means: giving a structure its full kinetic energy
-        at once is how a strained contact becomes a hole in the protein.
+        at once is how a strained contact becomes a hole in the protein. *schedule*, as
+        :data:`RELEASE`, scales the restraints in segments of the step; without it they are
+        all on (*restrained*) or all off.
         """
         import time
 
@@ -343,8 +459,14 @@ class _Dynamics:
 
         if ps <= 0:
             return None
-        self.context.setParameter("held", 1.0 if restrained else 0.0)
         total = _steps(self.protocol, ps)
+        on = 1.0 if restrained else 0.0
+        segments = []  # (the step each segment ends at, everything else's scale, backbone's)
+        reached = 0.0
+        for share, held, backbone in schedule or ((1.0, on, on),):
+            reached += share
+            segments.append((round(total * reached), held, backbone))
+        segments[-1] = (total, *segments[-1][1:])
         every = max(_steps(self.protocol, float(self.protocol["report_ps"])), 1)
         wanted = self.temperature.value_in_unit(unit.kelvin)
         began = time.perf_counter()
@@ -352,7 +474,9 @@ class _Dynamics:
         energies = []
         done = 0
         while done < total and not self.inbox.stop.is_set():
-            chunk = min(every, total - done)
+            end, held, backbone = next(s for s in segments if s[0] > done)
+            self.hold(held, backbone)
+            chunk = min(every, total - done, end - done)
             if ramp:
                 share = min((done + chunk) / total, 1.0)
                 at = HEAT_FROM + (wanted - HEAT_FROM) * share
@@ -517,4 +641,12 @@ OPS["md"] = lambda request, inbox, ident: md(request, inbox, ident)
 
 #: the script the worker runs, the restraint's expression defined at the top of it so that the
 #: app and the worker use one string and a test can measure it
-MD_SCRIPT = f"RESTRAINT_ENERGY = {RESTRAINT_ENERGY!r}\n{_SCRIPT}"
+MD_SCRIPT = (
+    f"RESTRAINT_ENERGY = {RESTRAINT_ENERGY!r}\nRESTRAINT_GLOBALS = {RESTRAINT_GLOBALS!r}\n"
+    f"RESTRAINT_PER_ATOM = {RESTRAINT_PER_ATOM!r}\nRELEASE = {RELEASE!r}\n"
+    f"METALS = frozenset({sorted(TRANSITION_METALS)!r})\n"
+    f"METAL_HOLD, METAL_TOLERANCE = {METAL_HOLD!r}, {METAL_TOLERANCE!r}\n"
+    f"METAL_WALL, METAL_WALL_K = {METAL_WALL!r}, {METAL_WALL_K!r}\n"
+    f"METAL_HOLD_ENERGY, METAL_WALL_ENERGY = {METAL_HOLD_ENERGY!r}, {METAL_WALL_ENERGY!r}\n"
+    f"{_SCRIPT}"
+)

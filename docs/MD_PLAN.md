@@ -45,10 +45,23 @@ What this builds on, all of it already in the tree:
    `simulate/trajectory.py`, no new dependency and no mdtraj. A saved trajectory must open on a
    machine with **no OpenMM environment configured**, because documents reopen as saved and the
    project moves between two machines.
-4. **A metalloprotein is refused with a named problem**, as hemes and covalent ligands already
-   are in minimization. M5a holds metal contacts with restraints, and restraints are not
-   dynamics: a bare nonbonded ion overbinds. The bonded (MCPB.py-style) or cationic
-   dummy-atom model is **D6**, with the P0 metal entries as its benchmark.
+4. **A metalloprotein runs with its metal sites held, and says so** (revised 2026-12-04, the
+   user's call; it was refused until then). A bare nonbonded ion overbinds: carboxylates and
+   waters crowd in and the coordination changes. Until a real model exists (D6, stage 2), each
+   transition metal keeps the force field's nonbonded ion and is **held by its contacts**:
+   - every N, O or S within 2.9 Å after minimization (`minimise.metal_contacts`, over
+     `spec.TRANSITION_METALS`) is kept within 0.2 Å of its length by a flat-bottom restraint
+     (500 kcal/mol/Å²), all run long. At 50, the first full run's Zn, Ni and Co contacts came
+     0.3 to 1.0 Å in, carboxylate O to 1.65 Å, pulled by the ion's own charge
+     (`test_worker`: a water held at 2.8 Å came to 1.81 Å; at 500, to 2.48 Å);
+   - every other N, O or S, solvent waters included, is kept beyond 2.9 Å by a wall stiff enough
+     (1000 kcal/mol/Å²) to win against a +2 ion's pull on a water. Off, a second water comes to
+     1.8 Å of a lone Zn²⁺ within picoseconds (`test_worker`).
+
+   The geometry is imposed, not simulated. Every result lists each site held, and names any
+   ligand held to a metal, whose movement is then not its own (`MdResult.warnings`). The review
+   keeps such ligands out of the pocket-stability numbers. `MdSpec.metals = "refuse"` restores
+   the refusal, and a metal with no contact to hold is still refused by name.
 5. **Frames keep the whole box by default, with a choice to strip** them to the complex. This
    shapes the data model: a solvated system's atoms are **not** the `Structure`'s atoms, so a
    trajectory carries its own atom count and an explicit map from its atom indices to
@@ -83,13 +96,14 @@ No UI. Qt-free app code, the worker's new ops, a review script and a bench test.
     spec goes back through the same `build` with no new template logic.
   - `md` → the stages, with `{stage, step, time_ps, energy, temperature}` events, a stop honored
     between reporter calls, DCD written at the frame interval, and `MdResult`'s numbers back.
-    A transition metal in the system is a named `Problems` entry (decision 4).
+    A transition metal is held by the `metal_contacts` sent with the request, or refused by
+    name (decision 4).
 - `simulate/runner.py` — `Simulator.solvate()` and `md()` beside `minimise`, with the same
   `_ok`/`BuildError` handling. An MD run gets **its own `Simulator`**, not the warm one, so
   `charges` and `minimise` stay answerable while it runs for hours.
 - `scripts/review/md_review.py` (`run`, `score`) — on M5a's 179 minimized P0 neutron entries and
   the eight named cases: solvate, run the short MD, write `samples/prepare/out/md/<ID>.json`.
-  Metal entries are recorded as refused, not as failures.
+  Metal entries run with their sites held, and `score` reports them as their own group.
 - `tests/simulate/test_bench_md.py` (`-m bench`) — M5b's wording as thresholds: no run diverges
   (no NaN or infinite energy, no temperature blow-up, `minimise.diverged`'s force test on the
   last frame), the ligand stays in the pocket, the protein does not unfold, and the thermostat
@@ -214,8 +228,13 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
 - **D4 — analysis.** RMSD, RMSF per residue coloring the cartoon, ligand RMSD and interaction
   occupancy as rows for the line plots, clustered representative frames as rows.
 - **D5 — checkpoints and resuming**, and the GPU chosen per run.
-- **D6 — a real metal model** (bonded or cationic dummy atom, per metal), measured on the P0
-  metal entries, which lifts decision 4's refusal.
+- **D6 — metals.** **Stage 1 (built 2026-12-04):** the held sites of decision 4, gated on the
+  P0 metal entries (`test_bench_md.test_the_metal_sites_run_held`: 90% run, every contact within
+  0.5 Å of its length, no other N, O or S within 2.6 Å). **Stage 2:** a real model, chosen after
+  a research pass (12-6-4 Li–Merz terms in a `CustomNonbondedForce` against a bonded
+  MCPB.py-style site per metal; MCPB is AmberTools, so its parameters need a licence check),
+  with metal-bound ligand states (a hydroxamate or thiolate on Zn), measured on the same
+  entries without restraints.
 
 Then MM-GBSA/PBSA (§7a 6) runs in the same worker, GBn2 needing no AmberTools; MM-PBSA, GIST and
 openfe RBFE are the pieces that need the WSL or Linux interpreter.

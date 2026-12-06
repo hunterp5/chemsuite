@@ -34,7 +34,7 @@ from chemsuite.core.jobs.lines import LineWorker, WarmWorkers, WorkerError, chil
 
 from . import worker as worker_script
 from .config import Interpreter
-from .dynamics import MdResult, MdSpec, Phase
+from .dynamics import MdResult, MdSpec, Phase, metal_sites
 from .solvate import Solvated, SolvationSpec
 from .spec import ForceFieldSpec, MinimiseSpec, SystemSpec
 from .trajectory import ADDED, Trajectory, count_frames
@@ -235,6 +235,7 @@ class Simulator(LineWorker):
         platform: str = "",
         free: Sequence[int] = (),
         complex_atoms: int = 0,
+        metal_contacts: Sequence[tuple[int, int]] = (),
         progress: Running | None = None,
         cancel: CancelToken | None = None,
     ) -> MdResult:
@@ -242,7 +243,10 @@ class Simulator(LineWorker):
 
         *free* are atoms left out of the equilibration restraints (those Prepare built), and
         *complex_atoms* how many atoms the system had before solvation, which is what
-        ``protocol.strip`` keeps. Cancelling stops the run at its next report:
+        ``protocol.strip`` keeps. *metal_contacts* are the (metal, atom) pairs that hold each
+        transition metal (:func:`.minimise.metal_contacts` with
+        :data:`.spec.TRANSITION_METALS`, on the complex: its atoms keep their indices when
+        solvated). Cancelling stops the run at its next report:
         :class:`~chemsuite.core.jobs.Cancelled` carries the :class:`~.dynamics.MdResult` of
         what had been written.
         """
@@ -255,6 +259,7 @@ class Simulator(LineWorker):
             "protocol": protocol_json,
             "platform": platform,
             "free": sorted(int(i) for i in free),
+            "metal_contacts": [[int(i), int(j)] for i, j in metal_contacts],
             "trajectory": str(trajectory),
         }
 
@@ -350,6 +355,7 @@ def _md_result(reply: dict, made: Trajectory) -> MdResult:
         stopped=bool(reply.get("stopped", False)),
         versions=versions,
         solvated_atoms=int(reply.get("solvated_atoms", 0) or 0),
+        metals=metal_sites(reply.get("metals")),
     )
 
 

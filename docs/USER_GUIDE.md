@@ -2532,8 +2532,9 @@ near where the file put them. OpenMM must be set up first (see
 - **Tools ▸ Prepare…** with **Minimize** ticked leaves the protein as it was and adds two
   new ones in **one** step: **X-prep**, the prepared structure, and **X-min**, the same
   minimized. Minimize needs **Repair** with **Side Chains** and **Cap Ends** on, since a force
-  field has no template for half a residue. If the minimization cannot run, X-prep is still
-  added, and its report's first line (⚠) says why.
+  field has no template for half a residue. **Minimize** is ticked by default once OpenMM is
+  set up, and Prepare remembers the choice for the session. If the minimization cannot run,
+  X-prep is still added, and its report's first line (⚠) says why.
 - **Tools ▸ Minimize…** (in the viewer's **Tools** menu) adds **X-min** for a protein
   already prepared. A protein edited after it was prepared must be prepared again first. A
   minimized protein is never minimized or prepared again: its restraints would hold it to the

@@ -111,21 +111,25 @@ def free_atoms(system: SystemSpec, built: Iterable[int]) -> np.ndarray:
     return np.isin(np.array(system.uid, dtype=np.int64), wanted) & (np.array(system.element) != 1)
 
 
-def metal_contacts(system: SystemSpec, xyz: np.ndarray, free: np.ndarray) -> list[tuple[int, int]]:
+def metal_contacts(
+    system: SystemSpec, xyz: np.ndarray, free: np.ndarray, metals: Iterable[int] = SOFT_METALS
+) -> list[tuple[int, int]]:
     """Each transition metal's contacts as Prepare reads them (``prepare.hydrogens``): an N, O
     or S of another residue within :data:`METAL_CONTACT` of it at *xyz* (Å), as (metal, atom)
-    index pairs. Atoms Prepare built (*free*) are left out, like their positions."""
+    index pairs. Atoms Prepare built (*free*) are left out, like their positions. *metals* are
+    the elements looked around: Prepare's by default; dynamics holds every one it would
+    otherwise refuse (:data:`.spec.TRANSITION_METALS`)."""
     element = np.array(system.element)
     residue_of = np.array(system.residue_of())
     kinds = np.array([r.kind for r in system.residues])
-    metals = np.flatnonzero((kinds[residue_of] == spec.ION) & np.isin(element, list(SOFT_METALS))
-                            & ~free)  # fmt: skip
+    found = np.flatnonzero((kinds[residue_of] == spec.ION) & np.isin(element, list(metals))
+                           & ~free)  # fmt: skip
     polar = np.flatnonzero(np.isin(element, [7, 8, 16]) & (kinds[residue_of] != spec.ION) & ~free)
-    if not len(metals) or not len(polar):
+    if not len(found) or not len(polar):
         return []
-    near = cKDTree(xyz[polar]).query_ball_point(xyz[metals], METAL_CONTACT)
-    return [(int(m), int(polar[k])) for m, found in zip(metals.tolist(), near, strict=True)
-            for k in sorted(found)]  # fmt: skip
+    near = cKDTree(xyz[polar]).query_ball_point(xyz[found], METAL_CONTACT)
+    return [(int(m), int(polar[k])) for m, within in zip(found.tolist(), near, strict=True)
+            for k in sorted(within)]  # fmt: skip
 
 
 def metal_shell(system: SystemSpec, xyz: np.ndarray, free: np.ndarray) -> list[tuple[int, int]]:

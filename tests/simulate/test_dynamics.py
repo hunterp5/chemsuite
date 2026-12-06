@@ -26,10 +26,13 @@ import pytest
 from chemsuite.simulate.dynamics import (
     EQUILIBRATION_RESTRAINT,
     PRODUCE,
+    REFUSE,
+    RESTRAIN,
     SETTLING,
     STEPS,
     MdResult,
     MdSpec,
+    MetalSite,
     Phase,
 )
 from chemsuite.simulate.spec import DIVERGED, KCAL_PER_A2, SpecError
@@ -46,17 +49,25 @@ def test_a_run_round_trips_through_json() -> None:
     spec = MdSpec(heat_ps=10.0, equilibrate_ps=20.0, produce_ps=200.0, minimize_iterations=100,
                   temperature=310.0, pressure=1.5, barostat=False, timestep_fs=4.0,
                   hydrogen_mass=3.0, friction=2.0, frame_ps=5.0, report_ps=2.0, seed=7,
-                  strip=True)  # fmt: skip
+                  strip=True, metals=REFUSE)  # fmt: skip
     assert MdSpec.from_json(spec.to_json()) == spec
     assert MdSpec.from_json(MdSpec().to_json()) == MdSpec()
 
 
 def test_the_default_run_is_a_nanosecond_at_300_k_keeping_the_whole_box() -> None:
     spec = MdSpec()
-    assert (spec.heat_ps, spec.equilibrate_ps, spec.produce_ps) == (50.0, 100.0, 1000.0)
-    assert spec.total_ps == 1150.0 and spec.temperature == 300.0 and spec.barostat
+    assert (spec.heat_ps, spec.equilibrate_ps, spec.produce_ps) == (50.0, 1000.0, 1000.0)
+    assert spec.total_ps == 2050.0 and spec.temperature == 300.0 and spec.barostat
     assert not spec.strip  # the solvent is kept, so solvent analysis stays possible
-    assert spec.frames == 100 and spec.steps_of(spec.produce_ps) == 500_000
+    # 4 fs on heavier hydrogens (openfe's 3 amu)
+    assert (spec.timestep_fs, spec.hydrogen_mass) == (4.0, 3.0)
+    assert spec.frames == 100 and spec.steps_of(spec.produce_ps) == 250_000
+
+
+def test_a_step_over_2_fs_needs_heavier_hydrogens() -> None:
+    with pytest.raises(SpecError, match="heavier hydrogens"):
+        MdSpec(timestep_fs=4.0, hydrogen_mass=0.0)
+    assert MdSpec(timestep_fs=2.0, hydrogen_mass=0.0).timestep_fs == 2.0
 
 
 def test_the_steps_and_frames_follow_the_timestep() -> None:
@@ -89,6 +100,7 @@ def test_equilibration_holds_the_complex_at_two_kcal_and_lets_the_water_move() -
         ({"frame_ps": 0.0}, "positive interval"),
         ({"report_ps": -1.0}, "positive interval"),
         ({"produce_ps": 10.0, "frame_ps": 20.0}, "writes no frame"),
+        ({"metals": "bonded"}, "held or refused"),
     ],
 )
 def test_a_run_that_cannot_be_run_is_refused(kwargs, says) -> None:
@@ -106,6 +118,8 @@ def test_a_malformed_saved_run_falls_back_rather_than_failing_to_open() -> None:
     assert MdSpec.from_json({"barostat": None, "restraints": "held"}) == d
     assert MdSpec.from_json({}) == d
     assert MdSpec.from_json({"strip": True}).strip
+    # a run saved before metals could be held holds them; a mode not known falls back too
+    assert MdSpec.from_json({}).metals == RESTRAIN == MdSpec.from_json({"metals": "x"}).metals
     with pytest.raises(SpecError, match="A run is a JSON object"):
         MdSpec.from_json([])
     with pytest.raises(SpecError, match="name and what moves"):
@@ -129,7 +143,8 @@ def test_a_phase_is_titled_and_its_speed_is_per_day() -> None:
 def test_a_result_round_trips_through_json() -> None:
     result = MdResult(_trajectory(), (Phase(PRODUCE, 10.0, 2.0, -5.0, 300.0, 1.0, 20.0, 9.0),),
                       platform="CUDA", versions=(("openmm", "8.4.0"),),
-                      solvated_atoms=31463)  # fmt: skip
+                      solvated_atoms=31463,
+                      metals=(MetalSite("A/ZN 301", 4, ("A/LIG 401",)),))  # fmt: skip
     again = MdResult.from_json(result.to_json())
     assert again == result and again.phases[0].max_force == 9.0
     assert again.seconds == 2.0 and again.produced is not None
@@ -169,3 +184,18 @@ def test_a_result_reports_what_production_did() -> None:
     result = MdResult(_trajectory(4), (heat, produce))
     assert result.produced == produce and result.seconds == pytest.approx(1.9)
     assert result.temperature_held(300.0) and not result.temperature_held(200.0)
+
+
+def test_a_held_metal_site_is_named_in_the_warnings() -> None:
+    """The interim metal model imposes a site's geometry: every result that used it says so,
+    and names a ligand held to the metal, whose movement is then not its own."""
+    good = Phase(PRODUCE, 10.0, 2.0, energy=-5.0, temperature=299.0, max_force=3e3)
+    sites = (MetalSite("A/ZN 301", 4), MetalSite("A/ZN 302", 3, ("A/LIG 401",)))
+    said = MdResult(_trajectory(), (good,), metals=sites).warnings(300.0)
+    assert said == [
+        "A/ZN 301: 4 contacts held by restraints, its geometry imposed",
+        "A/ZN 302: 3 contacts held by restraints, its geometry imposed; A/LIG 401 held to it, "
+        "so its movement is not free",
+    ]
+    assert MetalSite.from_json({"label": 3}) is None
+    assert MetalSite.from_json({"label": "A/ZN 1", "contacts": "4"}) == MetalSite("A/ZN 1", 0)

@@ -30,7 +30,7 @@ from chemsuite.core.settings import Settings
 from chemsuite.simulate import config, runner, worker
 from chemsuite.simulate.build import BuildError
 from chemsuite.simulate.config import Interpreter
-from chemsuite.simulate.dynamics import MdResult, MdSpec
+from chemsuite.simulate.dynamics import MdResult, MdSpec, MetalSite
 from chemsuite.simulate.runner import SimulateError, Simulator
 from chemsuite.simulate.solvate import SolvationSpec
 from chemsuite.simulate.spec import ForceFieldSpec, Molecule, Residue, SystemSpec
@@ -143,6 +143,8 @@ while True:
         send({"id": ident, "ok": True, "phases": phases, "frames": 0,
               "platform": request["platform"] or "Reference", "stopped": stop.is_set(),
               "solvated_atoms": len(request["positions"]) // 3,
+              "metals": [{"label": "A/ZN %d" % i, "contacts": 1, "molecules": []}
+                         for i, _j in request["metal_contacts"]],
               "versions": [["openmm", "8.4.0"]]})
     else:
         send({"id": ident, "ok": False, "error": "unknown " + op})
@@ -362,6 +364,15 @@ def test_a_run_reports_every_phase_and_what_produced_it(fake, tmp_path) -> None:
     assert result.trajectory.path == tmp_path / "run.dcd" and result.trajectory.n_frames == 0
     assert result.trajectory.interval_ps == 5.0 and not result.trajectory.stripped
     assert result.trajectory.uid == system.uid
+    assert result.metals == ()
+
+
+def test_a_run_sends_the_metal_contacts_and_reads_back_the_sites_held(fake, tmp_path) -> None:
+    system = _system()
+    protocol = MdSpec(heat_ps=0.0, equilibrate_ps=0.0, produce_ps=1.0, frame_ps=1.0)
+    result = fake.md(system, ForceFieldSpec(), np.zeros((system.n_atoms, 3)), protocol,
+                     tmp_path / "run.dcd", metal_contacts=[(4, 2)])  # fmt: skip
+    assert result.metals == (MetalSite("A/ZN 4", 1),)
 
 
 def test_a_stripped_run_keeps_the_atoms_the_system_had_before_solvation(fake, tmp_path) -> None:
