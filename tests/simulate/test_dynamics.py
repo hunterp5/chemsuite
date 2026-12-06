@@ -24,7 +24,10 @@ from pathlib import Path
 import pytest
 
 from chemsuite.simulate.dynamics import (
+    C1264,
     EQUILIBRATION_RESTRAINT,
+    MODEL,
+    PLAIN,
     PRODUCE,
     REFUSE,
     RESTRAIN,
@@ -33,6 +36,7 @@ from chemsuite.simulate.dynamics import (
     MdResult,
     MdSpec,
     MetalSite,
+    MetalWatch,
     Phase,
 )
 from chemsuite.simulate.spec import DIVERGED, KCAL_PER_A2, SpecError
@@ -100,7 +104,9 @@ def test_equilibration_holds_the_complex_at_two_kcal_and_lets_the_water_move() -
         ({"frame_ps": 0.0}, "positive interval"),
         ({"report_ps": -1.0}, "positive interval"),
         ({"produce_ps": 10.0, "frame_ps": 20.0}, "writes no frame"),
-        ({"metals": "bonded"}, "held or refused"),
+        ({"metals": "bonded"}, "held, modeled or refused"),
+        ({"metals": MODEL, "metal_model": "bonded"}, "no metal model"),
+        ({"model_every_metal": True}, "only in a run that models metals"),
     ],
 )
 def test_a_run_that_cannot_be_run_is_refused(kwargs, says) -> None:
@@ -120,6 +126,7 @@ def test_a_malformed_saved_run_falls_back_rather_than_failing_to_open() -> None:
     assert MdSpec.from_json({"strip": True}).strip
     # a run saved before metals could be held holds them; a mode not known falls back too
     assert MdSpec.from_json({}).metals == RESTRAIN == MdSpec.from_json({"metals": "x"}).metals
+    assert MdSpec.from_json({"metal_model": "x"}).metal_model == C1264
     with pytest.raises(SpecError, match="A run is a JSON object"):
         MdSpec.from_json([])
     with pytest.raises(SpecError, match="name and what moves"):
@@ -199,3 +206,26 @@ def test_a_held_metal_site_is_named_in_the_warnings() -> None:
     ]
     assert MetalSite.from_json({"label": 3}) is None
     assert MetalSite.from_json({"label": "A/ZN 1", "contacts": "4"}) == MetalSite("A/ZN 1", 0)
+
+
+def test_a_run_that_models_metals_comes_back_as_saved() -> None:
+    spec = MdSpec(metals=MODEL, metal_model=PLAIN, model_every_metal=True)
+    assert MdSpec.from_json(spec.to_json()) == spec
+    assert not MdSpec.from_json({}).model_every_metal
+
+
+def test_a_modeled_metal_site_and_its_watch_come_back_as_saved() -> None:
+    watch = MetalWatch(("heat", "produce"), (4, 5), (3.4, 2.7), ((2.1, 2.2), (2.1, 2.3)),
+                       (2.05, 2.15))  # fmt: skip
+    site = MetalSite("A/ZN 301", 2, (), MODEL, PLAIN, watch)
+    assert MetalSite.from_json(site.to_json()) == site
+    assert MetalSite.from_json({"label": "A/ZN 1", "treatment": "x"}).treatment == RESTRAIN
+    assert MetalWatch.from_json({"cn": [4, "five", 5], "contact_d": "no"}) == MetalWatch(cn=(4, 5))
+
+
+def test_a_modeled_metal_site_says_what_simulated_it() -> None:
+    site = MetalSite("A/ZN 301", 4, treatment=MODEL, model=PLAIN)
+    assert (
+        site.warning
+        == "A/ZN 301: simulated with the force field's 12-6 ion, not held by restraints"
+    )

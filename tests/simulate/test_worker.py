@@ -40,7 +40,7 @@ from chemsuite.simulate import build, spec
 from chemsuite.simulate.analyse import motion
 from chemsuite.simulate.build import BuildError
 from chemsuite.simulate.config import Interpreter
-from chemsuite.simulate.dynamics import REFUSE, MdSpec, MetalSite
+from chemsuite.simulate.dynamics import C1264, MODEL, PLAIN, REFUSE, RESTRAIN, MdSpec
 from chemsuite.simulate.minimise import free_atoms, measure
 from chemsuite.simulate.runner import Simulator
 from chemsuite.simulate.solvate import SolvationSpec
@@ -464,8 +464,12 @@ def test_a_held_metal_keeps_its_contacts_and_takes_no_other(worker, tmp_path) ->
     path = tmp_path / "zinc.dcd"
     result = worker.md(solvated, ff, start, protocol, path, platform="CPU",
                        metal_contacts=[(3, 0)])  # fmt: skip
-    assert result.metals == (MetalSite("A/ZN 2", 1),)
+    (site,) = result.metals
+    assert (site.label, site.contacts, site.treatment) == ("A/ZN 2", 1, RESTRAIN)
     assert "A/ZN 2: 1 contacts held by restraints" in " ".join(result.warnings(300.0))
+    # the watch sees the solvent too, which the stripped frames do not
+    assert site.watch is not None and len(site.watch.cn) == len(site.watch.contact_d) > 0
+    assert min(site.watch.nearest_other) > 2.6
     got = frames(path).xyz
     zinc, held = got[:, 3], got[:, 0]
     r0 = float(np.linalg.norm(start[3] - start[0]))
@@ -547,3 +551,97 @@ def test_a_dynamics_build_repartitions_hydrogen_mass(crambin, tmp_path) -> None:
     assert np.allclose(plain[hydrogen], 1.008, atol=0.01)
     assert np.allclose(heavy[hydrogen], 3.0)
     assert heavy.sum() == pytest.approx(plain.sum())
+
+
+def test_a_modeled_metal_is_left_free_and_its_shell_is_watched(worker, tmp_path) -> None:
+    """D6, stage 2's baseline: the force field's plain 12-6 Zn²⁺, nothing holding it, gathers
+    waters well past the one it started with. The watch counts them, solvent included."""
+    system, xyz = _lone_zinc()
+    ff = ForceFieldSpec(protein=spec.FF14SB, water="tip3p", solvent=spec.EXPLICIT)
+    solvated, start, _added = worker.solvate(system, ff, xyz,
+                                             SolvationSpec(padding=12.0, shape="cube"))  # fmt: skip
+    protocol = MdSpec(heat_ps=1.0, equilibrate_ps=1.0, produce_ps=4.0, frame_ps=0.5,
+                      report_ps=0.5, minimize_iterations=100, seed=5, metals=MODEL,
+                      metal_model=PLAIN, model_every_metal=True)  # fmt: skip
+    result = worker.md(solvated, ff, start, protocol, tmp_path / "zinc.dcd", platform="CPU",
+                       metal_contacts=[(3, 0)])  # fmt: skip
+    (site,) = result.metals
+    assert (site.treatment, site.model) == (MODEL, PLAIN)
+    assert "simulated with the force field's 12-6 ion" in " ".join(result.warnings(300.0))
+    watch = site.watch
+    assert watch is not None and watch.r0 == pytest.approx((2.0,), abs=0.3)
+    assert set(watch.stages) == {"heat", "equilibrate", "produce"}
+    assert watch.cn[-1] >= 5, f"the free zinc ended with {watch.cn[-1]} in its first shell"
+
+
+def test_the_12_6_4_term_gives_the_papers_pair_energy(tmp_path) -> None:
+    """One Zn²⁺ and one carbonyl oxygen, charges off, measured with OpenMM: the energy is the
+    12-6 of the model's own size and depth against the oxygen's, plus −C4·α/α_water/r⁴."""
+    from chemsuite.simulate import worker as script
+    from chemsuite.simulate.worker_metals import C4_WATER, ION_1264, WATER_POLARIZABILITY
+
+    oxygen = (0.29599219, 0.87864)  # nm, kJ/mol: any oxygen will do
+    spec_json = {"atoms": {"element": [30, 8], "formal": [2, 0]},
+                 "residues": {"kind": ["ion", "molecule"], "label": ["ZN", "O"],
+                              "first": [0, 1], "count": [1, 1]},
+                 "bonds": []}  # fmt: skip
+    source = script.source().rstrip()
+    (tmp_path / "worker.py").write_text(source[: -len("main()")], encoding="utf-8")
+    probe = textwrap.dedent(f"""
+        import json, sys
+        exec(open(sys.argv[1], encoding="utf-8").read())
+        import openmm
+        from openmm import unit
+        system = openmm.System()
+        nonbonded = openmm.NonbondedForce()
+        for mass, (sigma, epsilon) in ((65.4, (0.2, 0.01)), (16.0, {oxygen!r})):
+            system.addParticle(mass)
+            nonbonded.addParticle(0.0, sigma, epsilon)
+        system.addForce(nonbonded)
+        _add_1264(system, {spec_json!r}, [0], None)
+        context = openmm.Context(system, openmm.VerletIntegrator(0.001),
+                                 openmm.Platform.getPlatformByName("Reference"))
+        found = []
+        for r in (0.20, 0.25, 0.40):
+            context.setPositions([openmm.Vec3(0, 0, 0), openmm.Vec3(r, 0, 0)] * unit.nanometer)
+            state = context.getState(getEnergy=True)
+            found.append(state.getPotentialEnergy().value_in_unit(unit.kilojoule_per_mole))
+        with open(sys.argv[2], "w") as out:  # the script keeps stdout for its replies
+            json.dump(found, out)
+    """)
+    out = tmp_path / "found.json"
+    done = subprocess.run([PYTHON, "-I", "-c", probe, str(tmp_path / "worker.py"), str(out)],
+                          capture_output=True, text=True, timeout=300)  # fmt: skip
+    assert done.returncode == 0, done.stderr[-2000:]
+    rmin_half, epsilon, _kappa = ION_1264[(30, 2)]
+    sigma = (2 * rmin_half / 2 ** (1 / 6) / 10 + oxygen[0]) / 2
+    eps = (epsilon * 4.184 * oxygen[1]) ** 0.5
+    c4 = C4_WATER[(30, 2)] * 0.569 / WATER_POLARIZABILITY * 4.184e-4  # a carbonyl O
+    expected = [4 * eps * ((sigma / r) ** 12 - (sigma / r) ** 6) - c4 / r**4
+                for r in (0.20, 0.25, 0.40)]  # fmt: skip
+    assert json.loads(out.read_text()) == pytest.approx(expected, rel=1e-6)
+
+
+def test_the_12_6_4_zinc_holds_six_waters_at_the_papers_distance(worker, tmp_path) -> None:
+    """Li and Merz fitted the model to Zn²⁺'s hydration: six waters at 2.09 Å (their Table 3).
+    A lone zinc run with it must reproduce that, or the parameters were not carried right."""
+    system, xyz = _lone_zinc()
+    ff = ForceFieldSpec(protein=spec.FF14SB, water="tip3p", solvent=spec.EXPLICIT)
+    solvated, start, _added = worker.solvate(system, ff, xyz,
+                                             SolvationSpec(padding=12.0, shape="cube"))  # fmt: skip
+    protocol = MdSpec(heat_ps=2.0, equilibrate_ps=2.0, produce_ps=10.0, frame_ps=0.5,
+                      report_ps=0.5, minimize_iterations=100, seed=5, metals=MODEL,
+                      metal_model=C1264, model_every_metal=True)  # fmt: skip
+    path = tmp_path / "zinc.dcd"
+    result = worker.md(solvated, ff, start, protocol, path, platform="CPU",
+                       metal_contacts=[(3, 0)])  # fmt: skip
+    (site,) = result.metals
+    assert (site.treatment, site.model) == (MODEL, C1264)
+    produced = [
+        n for n, stage in zip(site.watch.cn, site.watch.stages, strict=True) if stage == "produce"
+    ]
+    assert set(produced) == {6}, f"the first shell held {sorted(set(produced))}"
+    got = frames(path).xyz
+    oxygens = [i for i in range(solvated.n_atoms) if solvated.element[i] == 8]
+    d = np.sort(np.linalg.norm(got[:, oxygens] - got[:, 3][:, None], axis=2), axis=1)[:, :6]
+    assert d.mean() == pytest.approx(2.09, abs=0.1)
