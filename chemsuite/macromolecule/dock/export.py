@@ -200,7 +200,8 @@ def save(
             written.append(f"{LIGANDS}/{name}")
             ligand_files += 1
             manifest.append((name, ligand.row, ligand.name, ligand.conformer))
-            rows.add(ligand.row)
+            if ligand.row >= 0:  # a ligand that came from no row (pasted, or read from a file)
+                rows.add(ligand.row)
             if progress is not None:
                 progress(k, len(ligands))
         _write_manifest(folder / MANIFEST, manifest)
@@ -212,11 +213,16 @@ def save(
 
 
 def _write_manifest(path: Path, rows: Sequence[tuple[str, int, str, int]]) -> None:
-    """Which row and conformer each ligand file came from, so the results can be read back."""
+    """Which row and conformer each ligand file came from, so the results can be read back.
+
+    A ligand that came from no row — one pasted, or read from a file — leaves ``row`` empty.
+    """
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(MANIFEST_COLUMNS)
-        writer.writerows(rows)
+        writer.writerows(
+            (name, "" if row < 0 else row, label, conformer) for name, row, label, conformer in rows
+        )
 
 
 def read_manifest(path: Path | str) -> list[dict[str, str]]:

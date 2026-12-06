@@ -56,7 +56,6 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLabel,
     QMenu,
-    QSplitter,
     QStyleOptionGraphicsItem,
     QTableWidget,
     QTableWidgetItem,
@@ -65,6 +64,7 @@ from PySide6.QtWidgets import (
 from rdkit import Chem, rdBase
 
 from chemsuite.app.document.tools import ToolContext, ToolPanel
+from chemsuite.app.shell.metrics import splitter as make_splitter
 from chemsuite.app.table.structure_copy import FORMATS, copy_structures
 from chemsuite.app.widgets.flow_layout import FlowRow, compact, field
 from chemsuite.core.depict import render_png
@@ -332,7 +332,7 @@ class RoutesPanel(ToolPanel):
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty.setEnabled(False)
 
-        self.splitter = QSplitter(Qt.Orientation.Vertical)
+        self.splitter = make_splitter(Qt.Orientation.Vertical)
         self.splitter.addWidget(self.routes)
         self.splitter.addWidget(self.canvas)
         self.splitter.addWidget(self.steps)

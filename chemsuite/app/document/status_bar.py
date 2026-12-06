@@ -29,9 +29,12 @@ from PySide6.QtCore import QEvent, QTimer
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QStatusBar, QWidget
 
-SPACING = 18
+from chemsuite.app.shell.metrics import STATUS_MARGIN, STATUS_PADDING, STATUS_SPACING
+
+#: the same measurements a panel's own strip uses, so the two read as one piece of chrome
+SPACING = STATUS_SPACING
 #: pixels above and below the text: a slim bar that does not grow while a job shows
-PADDING = 2
+PADDING = STATUS_PADDING
 
 
 class StatusBar(QStatusBar):
@@ -46,7 +49,7 @@ class StatusBar(QStatusBar):
         # pushes the text off centre in a slim bar. The row fills the bar instead (resizeEvent).
         holder = self.holder = QWidget(self)
         row = QHBoxLayout(holder)
-        row.setContentsMargins(6, 0, 6, 0)
+        row.setContentsMargins(STATUS_MARGIN, 0, STATUS_MARGIN, 0)
         row.setSpacing(SPACING)
         row.addWidget(self.jobs)
         row.addWidget(self.message, 1)

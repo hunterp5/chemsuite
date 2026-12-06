@@ -196,3 +196,32 @@ def test_an_aromatic_sulfur_is_not_a_radical() -> None:
     s = io.parse(Chem.MolToPDBBlock(mol), "pdb")
     form = ligands.prepared_form(s, only_ligand(s)).mol
     assert Chem.MolToSmiles(Chem.RemoveHs(form)) == canonical("Cc1cccs1")
+
+
+def test_a_prepared_ligands_smiles_carries_its_protonation(kinase) -> None:
+    """Copying a prepared ligand's SMILES gives the protomer Prepare chose, not the neutral
+    drawing: ATP's phosphates are deprotonated in the structure, so they are in the SMILES."""
+    from chemsuite.macromolecule.prepare import pipeline
+
+    s = pipeline.prepare(kinase, pipeline.Options(waters=pipeline.NONE)).structure
+    residue = only_ligand(s)
+    span = s.atoms_of(residue)
+    charge = int(s.charge[span.start : span.stop].sum())
+    assert charge < 0  # ATP's phosphates
+    smiles = ligands.smiles_of(s, residue)
+    assert "[H]" not in smiles  # hydrogens as counts, which is what makes the charges legible
+    mol = Chem.MolFromSmiles(smiles)
+    assert mol is not None and Chem.GetFormalCharge(mol) == charge
+    assert "[O-]" in smiles
+    # and it is the same molecule the heavy-atom form draws, protonation aside
+    neutral = ligands.to_mol(s, residue).mol
+    assert mol.GetNumAtoms() == neutral.GetNumAtoms()
+
+
+def test_a_ligand_with_no_prepared_form_still_has_a_smiles(egfr) -> None:
+    """A covalent ligand is no molecule on its own, so there is no protomer to read: the
+    heavy-atom form is written instead, since copying must always give a SMILES."""
+    residue = [r for r in ligands.ligand_residues(egfr).tolist() if egfr.res_name[r] == "80U"][0]
+    smiles = ligands.smiles_of(egfr, residue)
+    assert Chem.MolFromSmiles(smiles) is not None
+    assert smiles == Chem.MolToSmiles(ligands.to_mol(egfr, residue).mol)

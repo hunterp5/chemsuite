@@ -2090,6 +2090,17 @@ the right-click menus:
     into its own chain, numbered on from the chain's last residue; a chain's polymer is copied
     as a new chain, under the first free chain name. A group copies all its members.
   - **Delete** (or press Delete) deletes the part.
+- **An atom in the view:** right-click an atom for **Select Residue**, **Add Residue to
+  Selection**, **Select Chain**, **Select Residues Within 5 Å**, a **Label** submenu,
+  **Measure From Here ▸**, **Delete Atom** and **Delete Residue**. On a ligand's atom it also
+  offers **Focus This Ligand**, **Add Ligand to Table** and **Copy Ligand SMILES**, which
+  copies the ligand as SMILES in the form the structure holds it: once the protein has been
+  prepared that is the protomer Prepare chose, charges and all (ATP's phosphates copy as
+  `[O-]`, not `O`). A ligand with no such form to read — one bonded to the protein, or an
+  unprepared one — copies as its heavy-atom structure instead. Below those, on an atom or on
+  empty space alike: **Show**, **Hide**, **Color**, **Show/Hide Interactions**, **Clear Focus**
+  while a ligand is focused, **Frame Selection**, **Clear Selection** and
+  **Copy Selection As ▸**.
 - **Including and leaving out parts:** each chain, ligand and group has a box. Untick it to
   leave that part out of calculations: it is no longer drawn or selectable, and Prepare,
   Minimize and Dock run without it. It stays in the structure, and ticking the box brings it
@@ -2170,7 +2181,18 @@ comparison. Editing the current row's ligand updates the pose at once. The pose 
 with the viewer; making the row current brings it back.
 
 **The viewer.** The structures list (tick a protein to show or hide it, a chain, ligand or group
-to include it in calculations; click a chain or ligand to select it) beside the 3D view. The sequence has a window of its own (**Sequence ▸ Sequence
+to include it in calculations; click a chain or ligand to select it) beside the 3D view, the gap
+between them dragged to resize as every gap in the window is.
+
+**The workbench's status line** runs along its own foot, not the window's status bar, since that
+is where the work was done: what just happened at the left (prepared, docked, minimized,
+aligned, exported, renamed, undone), and what the pointer is over at the right, so pointing at an
+atom never wipes out the message about the run that just finished. It is the same height and font
+as the window's status bar. News about the *table* — ligand rows added, poses copied — still
+appears in the window's status bar, beside the table it changed. With the workbench closed, a
+protein's news goes to the window's status bar too, there being nowhere else for it.
+
+The sequence has a window of its own (**Sequence ▸ Sequence
 Viewer**): a row for each chain, its letters following the full sequence (residues missing
 from the model show faint), and under the chains one row each for the ligands, glycans,
 additives, ions and waters, every residue in a cell of its own named by its residue name
@@ -2257,7 +2279,8 @@ aligned.
 - **Interactions** draws dashed lines from the ligands (or the selection) to what they touch:
   hydrogen bonds (blue), salt bridges (magenta), π-stacking (green), cation–π (orange),
   hydrophobic contacts (grey), halogen bonds (cyan), metal contacts (light gold) and water bridges
-  (light blue). Point at an atom to read its interactions in the status line.
+  (light blue). Point at an atom to read its interactions at the right of the workbench's
+  status line.
   **Interaction Types ▸** ticks which of these kinds are drawn (all, at first), on every
   structure; the choice is saved with the session and kept through Prepare and other edits.
   Ligands to Table, Interactions to Table and the interaction fingerprint still count every kind.
@@ -2596,19 +2619,46 @@ answers plots, filters and SAR as anything else does.
 Prepare the protein first: Vina types an atom by the hydrogens on it, so a structure with none
 is turned away with a line pointing at **Tools ▸ Prepare…**.
 
-- **Protein** is the receptor; **Ligands** the structure column to dock, over the rows you
-  choose (All, Shown or Selected). A row whose structure has no 3D coordinates gets one
-  conformer first, made as [Generate Conformers](#generate-conformers) makes them (CONFORGE
-  where it is installed, else ETKDG, with no energy window); a row with no structure at all is
-  skipped and counted.
-- **Box ▸ Around** is where the search box comes from: the **Focused Ligand** in the viewer,
+- **Protein** is the receptor. **Ligands from** is where the ligands come from:
+  - **This Table** — a structure **Column**, over the **Rows** you choose (All, Shown or
+    Selected).
+  - **SMILES** — molecules typed or pasted in, one a line, each with an optional name after a
+    space (`CCO ethanol`), as a `.smi` file's lines are. A line with no name of its own is named
+    by its own text, blank lines and lines beginning `#` are left out, and a line that is not a
+    structure is counted and left out. Paste a molfile and the whole block is read as the one
+    molecule it is.
+  - **A File** — any molecule file chemsuite opens (SD, SMILES, CSV/TSV, Excel, mol2, ChemDraw,
+    Marvin, Maestro, XYZ, InChI). Each record is docked under the name the file gives it, and one
+    that gives none is named after the file. The file is read when the run starts, not when it is
+    chosen, so a long library does not hold up the dialog, and **Cancel** stops the reading too.
+
+  Ligands pasted in or read from a file are **docked without becoming rows**: their poses appear
+  in the **Poses** panel under the name they were given, and **Copy to Table** is still how any
+  pose reaches the table. A ligand with no structure at all is skipped, and the run says how
+  many rows, lines or records that was.
+
+  **3D coordinates are recognised wherever they come from** — an SD record, a mol2 or XYZ file,
+  a pose, a cell the [Conformers](#generate-conformers) tool filled — and that ligand is docked
+  as it stands, one job per conformer it holds. A ligand that carries none (a SMILES, a flat
+  drawing, a 2D file) is built in 3D by chemsuite first, never handed to Vina flat: Vina
+  searches the rotatable bonds but it does not build a structure. **Method ▸ Conformers** says
+  how many are made for such a ligand, as [Generate Conformers](#generate-conformers) makes
+  them (CONFORGE where it is installed, else ETKDG, with no energy window).
+- **Box ▸ Around** is where the search box comes from: the **Active Ligand** in the viewer,
   the **Selection** there, the **Whole Protein**, or **Typed** numbers of your own.
   **Padding** is the room left around those atoms. The centre and size are shown either way,
   in ångströms.
 - **Scoring** is Vina's own function or **Vinardo**; **Exhaustiveness** how hard the search
   tries (doubling it roughly doubles the time); **Poses** how many to keep per ligand, best
-  first. **More Options** holds the **Energy range** (how far above the best pose to keep) and
-  the **Seed** (the same seed docks the same way every time).
+  first — over all of that ligand's conformers together, ranked afresh by affinity.
+  **Conformers** is how many are built for a ligand that holds no 3D coordinates (1 by
+  default): Vina searches the rotatable bonds itself, so more than one is worth docking only
+  for the geometry it holds fixed, such as a saturated ring's pucker. **More Options** holds
+  the **Energy range** (how far above the best pose to keep) and the **Seed** (the same seed
+  docks the same way every time).
+
+  Where a ligand was docked as several conformers, its **RMSD l.b.** and **RMSD u.b.** are
+  each within the run of the conformer that pose came from, since that is what Vina reports.
 
 The run is a background job with progress, and cancelling keeps the ligands that already
 finished.
@@ -2616,13 +2666,14 @@ finished.
 **Save Input Files…** writes the run to a folder instead, to dock with Vina at the command
 line. **Command Line ▸ Write** sets how much: **Everything** (`vina.conf` with the search box
 and the conditions, `receptor.pdbqt`, one file per ligand in `ligands`, `ligands.csv` saying
-which row and conformer each file came from, and `run.sh` / `run.bat`, which run
+which row and conformer each file came from — the row is left empty for a ligand that came from
+no row, one pasted or read from a file — and `run.sh` / `run.bat`, which run
 `vina --config vina.conf --batch ligands --dir out`), **Receptor** (the config and the
 receptor) or **Config** (the config alone). Config needs only a box, so it can be saved before
-the protein is prepared, or with no protein at all when the box is typed. A row that already
-carries 3D conformers keeps them, one file each; a row with none gets **Conformers** of them
-made (1 by default). Vina searches rotatable bonds itself, so more than one mainly helps with
-the geometry it holds fixed, such as a saturated ring's pucker.
+the protein is prepared, or with no protein at all when the box is typed. It writes whichever
+source **Ligands from** chose, and builds its ligands exactly as a run inside chemsuite does:
+3D as it stands, one file a conformer, and **Method ▸ Conformers** built for a ligand that
+holds none. With this folder the docking can be done entirely outside chemsuite.
 
 Every run is kept, numbered in the order it was made and labelled with how it was scored
 ("Run 2 · Rescored (vinardo)"), so a new run never overwrites an earlier one. The **Poses**

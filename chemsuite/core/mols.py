@@ -175,3 +175,34 @@ def parse_structure(text: str) -> tuple[bytes, str]:
 def parse_structures(texts: list[str]) -> list[bytes]:
     """Blobs for many texts (``b""`` where invalid). Picklable entry point for worker processes."""
     return [parse_structure(text)[0] if text else b"" for text in texts]
+
+
+def named_structures(text: str) -> list[tuple[str, Chem.Mol | None]]:
+    """``(name, molecule)`` for each structure in a block of pasted text.
+
+    One structure a line, as a ``.smi`` file's lines are: a SMILES or InChI, optionally followed
+    by whitespace and a name. Blank lines, and lines beginning ``#``, are left out. A line with
+    no name of its own is named by its own text, so an unnamed SMILES still labels itself.
+
+    A line that does not parse keeps its text as the name and ``None`` for the molecule: the
+    caller counts it rather than losing it silently.
+
+    A whole block that is one molfile is read as the single molecule it is, named by the
+    molfile's title line, since pasting one is the obvious mistake to be kind about.
+    """
+    if looks_like_molblock(text):
+        mol = mol_from_text(text)
+        title = mol.GetProp("_Name").strip() if mol is not None and mol.HasProp("_Name") else ""
+        if not title:  # the molfile's title line, which is the first line and may be blank
+            title = next(iter(text.splitlines()), "").strip()
+        return [(title or "Molecule", mol)]
+    out: list[tuple[str, Chem.Mol | None]] = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        fields = line.split(None, 1)
+        structure = fields[0]
+        name = fields[1].strip() if len(fields) > 1 else ""
+        out.append((name or structure, mol_from_text(structure)))
+    return out

@@ -83,7 +83,7 @@ class FetchDialog(ToolDialog):
 def fetch(ctx: ToolContext, code: str, source: str = pdb.RCSB):
     """Download *code* from *source* in the background and add it (a message says what went
     wrong)."""
-    from .tool import add_protein, ligand_work
+    from .tool import add_protein, ligand_work, say
 
     rows_of = ligand_work(ctx)
 
@@ -97,7 +97,7 @@ def fetch(ctx: ToolContext, code: str, source: str = pdb.RCSB):
     def done(result) -> None:
         structure, rows, error = result
         if structure is None:
-            ctx.show_message(f"Could not fetch {code}: {error}")
+            say(ctx, f"Could not fetch {code}: {error}")
         else:
             add_protein(ctx, structure, pdb.name_of(structure, code, source),
                         pdb.source_label(structure, code, source), rows)  # fmt: skip

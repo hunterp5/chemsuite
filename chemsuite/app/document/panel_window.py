@@ -29,8 +29,9 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QMenuBar, QWidget
+from PySide6.QtWidgets import QMenuBar, QStatusBar, QWidget
 
+from ..shell.metrics import SEPARATOR_STYLE
 from ..shell.windows import ToolWindow
 from ..widgets.panel import ToolPanel
 from .dock_host import DockHost
@@ -48,9 +49,13 @@ class PanelWindow(ToolWindow):
         name: Callable[[], str],
         menu_bar: QMenuBar | None = None,
         on_close: Callable[[], None] | None = None,
+        status: QStatusBar | None = None,
     ) -> None:
-        super().__init__(widget, title, name=name, menu_bar=menu_bar, on_close=on_close)
-        self.setStyleSheet(HIDE_DOCK_TABS)  # the tabs are in the panes' own headers
+        super().__init__(widget, title, name=name, menu_bar=menu_bar, on_close=on_close,
+                         status=status)  # fmt: skip
+        # the tabs are in the panes' own headers, and a pane meets its neighbour at the same
+        # hairline as beside the table
+        self.setStyleSheet(SEPARATOR_STYLE + HIDE_DOCK_TABS)
         self.panels = DockHost(self)
 
     @property

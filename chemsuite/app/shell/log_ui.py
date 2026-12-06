@@ -35,7 +35,6 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
-    QSplitter,
     QStyle,
     QTableView,
     QToolButton,
@@ -43,6 +42,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from chemsuite.app.shell.metrics import splitter as make_splitter
 from chemsuite.core.logbook import Entry, Logbook, logbook
 
 from .error_report import show_log_folder
@@ -215,7 +215,7 @@ class LogPanel(QWidget):
         self.details = QPlainTextEdit()
         self.details.setReadOnly(True)
         self.details.setPlaceholderText("Select an entry to see all of it.")
-        splitter = QSplitter(Qt.Orientation.Vertical)
+        splitter = make_splitter(Qt.Orientation.Vertical)
         splitter.addWidget(self.view)
         splitter.addWidget(self.details)
         splitter.setSizes([400, 140])

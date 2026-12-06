@@ -26,6 +26,7 @@ from PySide6.QtWidgets import QSplitter, QWidget
 
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.plots.panel import PlotPanel
+from chemsuite.app.shell.metrics import splitter as make_splitter
 
 #: the plot's share of a tab's height when it first shows
 PLOT_SHARE = 0.55
@@ -54,7 +55,7 @@ def show_spec(plot: PlotPanel, **values: object) -> None:
 
 def split(results: QWidget, plot: QWidget) -> QSplitter:
     """*results* above *plot*, the divider between them dragged to share the height."""
-    splitter = QSplitter(Qt.Orientation.Vertical)
+    splitter = make_splitter(Qt.Orientation.Vertical)
     splitter.setChildrenCollapsible(False)
     splitter.addWidget(results)
     splitter.addWidget(plot)

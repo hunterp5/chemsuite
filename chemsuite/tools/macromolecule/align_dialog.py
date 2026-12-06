@@ -40,7 +40,7 @@ from chemsuite.macromolecule.structure.model import Structure
 
 from .prepare_dialog import proteins, structure_of
 from .superpose import chain_named, protein_chains
-from .tool import dialog_parent, macromolecule_workspace
+from .tool import dialog_parent, macromolecule_workspace, say
 
 _ROLE = Qt.ItemDataRole.UserRole
 #: the methods, as the dialog lists them
@@ -197,11 +197,11 @@ class AlignDialog(ToolDialog):
         def done(result) -> None:
             alignment, error = result
             if alignment is None:
-                ctx.show_message(f"Could not align: {error}")
+                say(ctx, f"Could not align: {error}")
                 return
             kept = macromolecule_workspace(ctx).alignments.add(alignment)
             show_alignment(ctx, kept.id)
-            ctx.show_message(f"Aligned {len(kept.rows)} chains ({kept.width} columns)")
+            say(ctx, f"Aligned {len(kept.rows)} chains ({kept.width} columns)")
 
         return ctx.run(f"Aligning {len(chosen)} chains…", work, done)
 

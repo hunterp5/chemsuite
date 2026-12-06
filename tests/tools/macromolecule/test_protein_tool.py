@@ -140,6 +140,35 @@ def test_the_viewer_opens_as_its_own_window(window, qtbot, monkeypatch) -> None:
     assert tool.open_viewer(ToolContext(window)) is panel  # brought forward, not a second one
 
 
+def test_the_status_strip_reaches_across_the_viewers_foot(window, qtbot, monkeypatch) -> None:
+    """The workbench's status strip is the window's status bar, so it runs the full width below
+    a pane docked beside the workbench (a preparation report, the poses of a run) instead of
+    stopping where the workbench stops."""
+    from PySide6.QtWidgets import QLabel
+
+    from chemsuite.app.shell import graphics
+
+    monkeypatch.setattr(graphics, "_problem", None)
+    window.resize(1400, 900)
+    window.show()
+    qtbot.waitExposed(window)
+    ctx = ToolContext(window)
+    panel = tool.open_viewer(ctx)
+    viewer = panel.window()
+    assert viewer.statusBar() is panel.status
+    report = QLabel("Prepared")
+    report.tool_id = "report"
+    ctx.add_panel(report, "Report", beside=panel)
+    qtbot.waitUntil(lambda: report.window() is viewer, timeout=5_000)
+    viewer.show()
+    qtbot.waitExposed(viewer)
+    assert panel.width() < viewer.width()  # the pane took part of the window
+    assert panel.status.width() == viewer.width()  # the strip did not stop with the panel
+    # and what the workbench says still reaches it
+    panel.status.setText("Prepared 1CRN")
+    assert panel.status.text() == "Prepared 1CRN"
+
+
 def test_the_viewer_window_closes_with_the_document_and_comes_back(with_rows) -> None:
     window = with_rows
     panel = ToolContext(window).find_panel("protein")

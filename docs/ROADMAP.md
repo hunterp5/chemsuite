@@ -917,8 +917,11 @@ pip extra.
      `dock_dialog.py`). Redocking 80U into 5GNK puts the top pose 1.13 Å from the crystal's.
      **2026-11-15:** poses moved out of the table into the viewer's Poses panel (Copy to Table
      on request); every run kept and numbered with its scoring function, a rescore a run
-     beside the dock it scored, runs removable. Not yet tried by hand in the app. Next: Gnina,
-     ensembles, covalent and flexible docking, pocket detection, PLIF across poses.
+     beside the dock it scored, runs removable. Not yet tried by hand in the app.
+     **2026-12-06:** **Ligands from** takes a pasted SMILES block or any molecule file
+     chemsuite opens, as well as a table column; neither becomes a row, and the file is read
+     inside the job so a long library does not hold up the dialog (`dock.LigandSource`).
+     Next: Gnina, ensembles, covalent and flexible docking, pocket detection, PLIF across poses.
 3. **Native preparation** (base install, high priority; plan approved 2026-11-11 in
    `docs/PREPARE_PLAN.md`).
    - **Progress:** P0 (benchmark) and P1 (repair, hydrogens, flips, His states, rotors;
@@ -1038,6 +1041,11 @@ What is left, in the order it is worth doing:
 7. **The remaining small polish**: §5's marker shapes, several Y columns, saved plot templates,
    the Browser's sort, size and pinning, the cluster browser, Jarvis-Patrick and sphere
    exclusion; §6's Duplicate Document and Macros; §7.0h's PCoA; CoMSIA; Confab.
+   **Chrome done 2026-12-06:** every resizable gap is one width (`app/shell/metrics.py`, a
+   ratchet holds it: a splitter's handle was 4 px and a dock separator 6), and the workbench has
+   its own two-zone status strip (`app/widgets/status_strip.py`) — a protein's news at the left,
+   the hovered atom at the right — with `tool.say()` routing a protein's news there and the
+   table's to the window.
 8. **What REINVENT4 still does not expose** (§7.0i's audit of 2026-12-02), as the team asks for
    it.
 

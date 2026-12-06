@@ -197,22 +197,39 @@ def test_rescoring_keeps_one_pose_a_row_in_the_viewer(opened, qtbot, no_vina) ->
     assert {float(table.cell(dock.AFFINITY_COLUMN, o)) for o in scored} == {-6.75}
 
 
-def test_a_ligand_with_no_3d_gets_a_conformer() -> None:
+def test_a_ligand_with_no_3d_gets_conformers_from_our_own_generator() -> None:
+    """A SMILES or a flat drawing is never handed to Vina flat: Vina searches the rotatable
+    bonds but does not build a 3D structure, so chemsuite generates the conformers."""
     flat = Chem.MolFromSmiles("CCO")
     assert flat.GetNumConformers() == 0
-    grown = dock.with_coordinates(flat)
-    assert grown is not None and grown.GetConformer().Is3D()
-    assert dock.with_coordinates(None) is None
+    grown = dock.dockable(flat, dock.conformer_settings(1))
+    assert len(grown) == 1 and grown[0].GetConformer().Is3D()
+    assert dock.dockable(None, dock.conformer_settings(1)) == []
+
+
+def test_a_ligand_that_already_holds_3d_is_docked_as_it_stands() -> None:
+    """3D input is recognised and kept — every conformer of it, each docked on its own: an SD
+    record, a pose, or the Conformers tool's work. Nothing is generated for it."""
+    from chemsuite.conformers.etkdg import generate
+
+    made = generate(Chem.MolFromSmiles("C1CCCCC1C(=O)O"), dock.conformer_settings(3)).mol
+    assert made is not None and made.GetNumConformers() > 1
+    held = dock.dockable(made, dock.conformer_settings(1))
+    assert len(held) == made.GetNumConformers()
+    assert all(one.GetNumConformers() == 1 and one.GetConformer().Is3D() for one in held)
+    first = made.GetConformer(0).GetPositions()
+    assert np.allclose(held[0].GetConformer().GetPositions(), first)
 
 
 def test_docking_generates_on_generate_conformers_defaults() -> None:
     """A row with no 3D gets conformers from the shared defaults (`conformers/defaults.py`):
     CONFORGE where cdpkit is installed, which is what it is in the app for, and no energy
     window. Before 2026-12-01 docking asked ETKDG for them with a 10 kcal/mol window."""
-    assert defaults.default_settings(1) == dock.ONE_CONFORMER
-    assert dock.ONE_CONFORMER.energy_window is None
+    assert defaults.default_settings(1) == dock.conformer_settings(1)
+    assert dock.conformer_settings(1).energy_window is None
+    assert dock.conformer_settings(0).count == 1  # never nothing to dock
     if conforge.available():
-        assert dock.ONE_CONFORMER.method == "conforge"
+        assert dock.conformer_settings(1).method == "conforge"
 
     seen: list[object] = []
     real = dock.generate
@@ -227,6 +244,57 @@ def test_docking_generates_on_generate_conformers_defaults() -> None:
         inputs, skipped = dock.ligand_inputs([flat], ["lig"], np.array([1]), 4)
     assert skipped == 0 and inputs
     assert seen == [defaults.default_settings(4)]
+
+
+def test_a_ligands_conformers_come_back_as_one_ranked_set(opened, qtbot, monkeypatch) -> None:
+    """Each conformer is its own Vina job, but the chemist asked for the ligand's best poses:
+    they are gathered, sorted by affinity and ranked afresh, at most Poses of them."""
+    from chemsuite.macromolecule.ui.poses import PosesPanel
+
+    scores = iter([-9.0, -6.0, -8.0, -7.0, -5.0, -4.0, -3.0, -2.0])
+    docked: list[Chem.Mol] = []
+
+    def fake(receptor, mol, box, options=None, cancel=None, cache=None):
+        docked.append(mol)
+        return [Pose(mol, 1, next(scores), 0.0, 0.0)]
+
+    monkeypatch.setattr(dock_run, "dock_one", fake)
+    ctx = ToolContext(opened)
+    dialog = dock_dialog.DockDialog(ctx)
+    dialog.where.set_value(dock.TEXT)  # a SMILES holds no 3D: chemsuite builds the conformers
+    dialog.text.setPlainText("CCCCCCOC(=O)CCCC flexible")
+    dialog.source.set_value(dock_dialog.WHOLE)
+    dialog.conformers.setValue(4)
+    dialog.poses.setValue(3)  # only three poses of the ligand are kept, best first
+    dialog._update()
+    job = dialog.run()
+    qtbot.waitUntil(lambda: not job.running, timeout=120_000)
+    dialog.close()
+    assert len(docked) > 1  # a conformer each, and every one of them in 3D
+    assert all(mol.GetNumConformers() == 1 and mol.GetConformer().Is3D() for mol in docked)
+    panel = ctx.find_panel(PosesPanel.tool_id)
+    assert isinstance(panel, PosesPanel)
+    poses = panel.run.poses
+    assert [pose.rank for pose in poses] == [1, 2, 3]
+    assert [pose.affinity for pose in poses] == [-9.0, -8.0, -7.0]
+    assert {pose.ligand for pose in poses} == {"flexible"}  # one ligand, not four
+    assert panel.run.failed == 0
+
+
+def test_a_ligand_fails_only_when_every_conformer_of_it_did() -> None:
+    """One conformer Vina could not take is not a failed ligand; all of them is."""
+    mol = _mol()
+    usable = [(0, mol), (0, mol), (1, mol), (1, mol)]
+    results = [
+        dock_run.Docked(0, error="Meeko could not prepare this ligand"),
+        dock_run.Docked(1, (Pose(mol, 1, -7.0),)),
+        dock_run.Docked(2, error="Meeko could not prepare this ligand"),
+        dock_run.Docked(3, error="Meeko could not prepare this ligand"),
+    ]
+    merged = dock._merged(results, usable, 9)
+    assert [d.index for d in merged] == [0, 1]
+    assert [len(d.poses) for d in merged] == [1, 0]
+    assert not merged[0].error and merged[1].error
 
 
 def test_the_poses_of_a_run_name_their_source() -> None:
@@ -413,7 +481,8 @@ def test_saving_the_box_alone_needs_no_prepared_protein(
 def test_saving_everything_writes_the_ligands_and_the_manifest(
     opened, tmp_path, qtbot, monkeypatch
 ) -> None:
-    dialog = dock_dialog.DockDialog(ToolContext(opened))
+    ctx = ToolContext(opened)
+    dialog = dock_dialog.DockDialog(ctx)
     dialog.source.set_value(dock_dialog.WHOLE)
     dialog._update()
     assert dialog.write.value() == dock_dialog.EVERYTHING
@@ -421,13 +490,14 @@ def test_saving_everything_writes_the_ligands_and_the_manifest(
     monkeypatch.setattr(
         dock_dialog.QFileDialog, "getExistingDirectory", lambda *a, **k: str(tmp_path)
     )
-    said: list[str] = []
-    monkeypatch.setattr(ToolContext, "show_message", lambda self, text, *a, **k: said.append(text))
+    # a protein's news is said at the workbench's own foot, not in the window's status bar
+    panel = ctx.find_panel(tool.TOOL_ID)
+    panel.status.setText("")
     dialog._save()
     # the job's done() says what was saved once every file is written (the run scripts are
     # written after the manifest, so waiting on the manifest alone could read them too soon)
-    qtbot.waitUntil(lambda: bool(said), timeout=60_000)
-    assert said[0].startswith("1 ligand file from 1 row saved to")
+    qtbot.waitUntil(lambda: bool(panel.status.text()), timeout=60_000)
+    assert panel.status.text().startswith("1 ligand file from 1 row saved to")
     assert (tmp_path / export.RECEPTOR).exists()
     rows = export.read_manifest(tmp_path / export.MANIFEST)
     assert [r["name"] for r in rows] == ["ethanol"]
@@ -456,3 +526,177 @@ def test_a_row_keeps_its_own_conformers_and_a_bare_one_gets_them_made() -> None:
     assert all(i.row == 8 for i in flat)
     for one in inputs:  # every file written is a single 3D conformer
         assert one.mol.GetNumConformers() == 1 and one.mol.GetConformer().Is3D()
+
+
+# -- ligands that are not rows: a pasted block, and a file ---------------------------------------
+
+
+def test_a_pasted_block_is_read_as_named_molecules() -> None:
+    """One structure a line, the name after a space; a line that is not a structure is kept
+    with no molecule so the run counts it instead of losing it."""
+    source = dock.LigandSource(dock.TEXT, text="CCO ethanol\n# a note\n\nc1ccccc1\nnonsense\n")
+    got = dock.named_mols(None, source)  # the table is not consulted for pasted text
+    assert [name for name, _mol in got] == ["ethanol", "c1ccccc1", "nonsense"]
+    assert [mol is None for _name, mol in got] == [False, False, True]
+
+
+def test_a_file_of_ligands_is_read_with_the_names_it_gives(tmp_path) -> None:
+    """Any format chemsuite opens will do. An SD file's titles name the poses; a .smi file's
+    second field does, and its cells arrive unparsed, which the reader still reads."""
+    sdf = tmp_path / "ligands.sdf"
+    writer = Chem.SDWriter(str(sdf))
+    for smiles, name in (("CCO", "ethanol"), ("CCC", "propane")):
+        mol = Chem.MolFromSmiles(smiles)
+        mol.SetProp("_Name", name)
+        writer.write(mol)
+    writer.close()
+    got = dock.named_mols(None, dock.LigandSource(dock.FILE, path=str(sdf)))
+    assert [name for name, _mol in got] == ["ethanol", "propane"]
+    assert all(mol is not None for _name, mol in got)
+
+    smi = tmp_path / "ligands.smi"
+    smi.write_text("CCO ethanol\nCCC propane\n", encoding="utf-8")
+    got = dock.named_mols(None, dock.LigandSource(dock.FILE, path=str(smi)))
+    assert [name for name, _mol in got] == ["ethanol", "propane"]
+    assert all(mol is not None for _name, mol in got)
+
+
+def test_a_file_record_with_no_title_is_named_after_the_file(tmp_path) -> None:
+    sdf = tmp_path / "vendor.sdf"
+    writer = Chem.SDWriter(str(sdf))
+    writer.write(Chem.MolFromSmiles("CCO"))
+    writer.close()
+    got = dock.named_mols(None, dock.LigandSource(dock.FILE, path=str(sdf)))
+    assert [name for name, _mol in got] == ["vendor 1"]
+
+
+def test_a_ligand_from_no_row_leaves_the_manifest_row_empty(tmp_path) -> None:
+    """A pasted or file ligand came from no row, so `row` is blank rather than -1, and the
+    message does not claim it came from one."""
+    inputs, skipped = dock.ligand_inputs(
+        [Chem.MolFromSmiles("CCO")], ["ethanol"], np.empty(0, dtype=np.int64), 1
+    )
+    assert skipped == 0 and [one.row for one in inputs] == [-1]
+    saved = export.save(tmp_path, dock_box(), dock_dialog.vina.Options(), None, inputs)
+    assert saved.ligands == 1 and saved.rows == 0  # no row it could have come from
+    assert [row["row"] for row in export.read_manifest(tmp_path / export.MANIFEST)] == [""]
+
+
+def dock_box():
+    from chemsuite.macromolecule.dock.box import Box
+
+    return Box((0.0, 0.0, 0.0), (20.0, 20.0, 20.0))
+
+
+def test_the_dialog_shows_only_the_chosen_sources_fields(opened) -> None:
+    ctx = ToolContext(opened)
+    dialog = dock_dialog.DockDialog(ctx)
+    inputs = dialog.inputs
+    assert dialog.where.value() == dock.TABLE
+    assert inputs.is_row_visible(dialog.structure) and inputs.is_row_visible(dialog.rows)
+    assert not inputs.is_row_visible(dialog.text)
+    assert not inputs.is_row_visible(dialog.file_field)
+
+    dialog.where.set_value(dock.TEXT)
+    assert inputs.is_row_visible(dialog.text)
+    assert not inputs.is_row_visible(dialog.structure)
+    assert not inputs.is_row_visible(dialog.rows)
+    assert dialog.problem() == "There are no molecules to dock"
+    dialog.text.setPlainText("nonsense")
+    assert dialog.problem() == "None of those lines is a structure"
+    dialog.text.setPlainText("CCO ethanol\nCCC propane")
+    assert dialog.verb() == "Dock 2 Molecules"
+
+    dialog.where.set_value(dock.FILE)
+    assert inputs.is_row_visible(dialog.file_field)
+    assert not inputs.is_row_visible(dialog.text)
+    assert dialog.problem() == "There is no file to dock"
+    dialog.path.setText(str(DATA / "no-such-file.sdf"))
+    assert dialog.problem() == "That file was not found"
+    dialog.path.setText(str(DATA / "1crn.cif.gz"))
+    assert dialog.problem() == "chemsuite cannot read that kind of file"
+    dialog.close()
+
+
+def test_pasted_ligands_are_docked_and_named_without_becoming_rows(opened, qtbot, no_vina) -> None:
+    ctx = ToolContext(opened)
+    before = set(opened.workspace.table.oids.tolist())
+    dialog = dock_dialog.DockDialog(ctx)
+    dialog.where.set_value(dock.TEXT)
+    dialog.text.setPlainText("CCO ethanol")
+    dialog.source.set_value(dock_dialog.WHOLE)
+    dialog._update()
+    assert dialog.problem() == ""
+    assert dialog.verb() == "Dock 1 Molecules"
+    job = dialog.run()
+    qtbot.waitUntil(lambda: not job.running, timeout=60_000)
+    dialog.close()
+    from chemsuite.macromolecule.ui.poses import PosesPanel
+
+    panel = ctx.find_panel(PosesPanel.tool_id)
+    assert isinstance(panel, PosesPanel)
+    assert {pose.ligand for pose in panel.run.poses} == {"ethanol"}
+    assert set(opened.workspace.table.oids.tolist()) == before  # nothing added to the table
+
+
+def test_a_file_of_ligands_is_docked_through_the_job(opened, qtbot, no_vina, tmp_path) -> None:
+    """The file is read inside the job, so the reading takes the job's cancel token and its
+    records name the poses."""
+    sdf = tmp_path / "library.sdf"
+    writer = Chem.SDWriter(str(sdf))
+    for smiles, name in (("CCO", "ethanol"), ("CCC", "propane")):
+        mol = Chem.MolFromSmiles(smiles)
+        mol.SetProp("_Name", name)
+        writer.write(mol)
+    writer.close()
+
+    ctx = ToolContext(opened)
+    before = set(opened.workspace.table.oids.tolist())
+    dialog = dock_dialog.DockDialog(ctx)
+    dialog.where.set_value(dock.FILE)
+    dialog.path.setText(str(sdf))
+    dialog.source.set_value(dock_dialog.WHOLE)
+    dialog._update()
+    assert dialog.problem() == ""
+    assert dialog.verb() == "Dock File"  # how many it holds is known only once it is read
+    job = dialog.run()
+    qtbot.waitUntil(lambda: not job.running, timeout=60_000)
+    dialog.close()
+    from chemsuite.macromolecule.ui.poses import PosesPanel
+
+    panel = ctx.find_panel(PosesPanel.tool_id)
+    assert isinstance(panel, PosesPanel)
+    assert {pose.ligand for pose in panel.run.poses} == {"ethanol", "propane"}
+    assert set(opened.workspace.table.oids.tolist()) == before
+
+
+def test_a_proteins_news_goes_to_the_workbench_and_the_tables_to_the_window(
+    opened, monkeypatch
+) -> None:
+    """News about a protein belongs with the protein; news about rows belongs with the table.
+    With no workbench open there is nowhere else for a protein's news to go, so it falls back
+    to the window's status bar."""
+    ctx = ToolContext(opened)
+    panel = ctx.find_panel(tool.TOOL_ID)
+    said: list[str] = []
+    monkeypatch.setattr(ToolContext, "show_message", lambda self, text, *a, **k: said.append(text))
+
+    tool.say(ctx, "Prepared 1CRN")
+    assert panel.status.text() == "Prepared 1CRN" and said == []
+
+    # the table's own news keeps going to the window, beside the table it changed
+    from chemsuite.macromolecule.workspace.poses import Pose as KeptPose
+
+    molblock = Chem.MolToMolBlock(dock.dockable(Chem.MolFromSmiles("CCO"),
+                                                dock.conformer_settings(1))[0])  # fmt: skip
+    dock.poses_to_table(ctx, "1CRN", [KeptPose("ethanol", 1, -8.5, 0.0, 0.0, molblock)])
+    assert said and "copied to the table" in said[-1]
+
+
+def test_a_proteins_news_falls_back_to_the_window_with_no_workbench(window, monkeypatch) -> None:
+    ctx = ToolContext(window)
+    assert ctx.find_panel(tool.TOOL_ID) is None
+    said: list[str] = []
+    monkeypatch.setattr(ToolContext, "show_message", lambda self, text, *a, **k: said.append(text))
+    tool.say(ctx, "Removed 1CRN")
+    assert said == ["Removed 1CRN"]

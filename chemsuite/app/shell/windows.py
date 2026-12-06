@@ -22,7 +22,7 @@ from collections.abc import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QMainWindow, QMenuBar, QWidget
+from PySide6.QtWidgets import QMainWindow, QMenuBar, QStatusBar, QWidget
 
 
 class ToolWindow(QMainWindow):
@@ -30,6 +30,10 @@ class ToolWindow(QMainWindow):
 
     *name* gives the document's name (the title reads "Macromolecule Viewer — Kinases") and
     *on_close* lets the widget go of the document before the window is deleted.
+
+    *status* is the widget's own status strip, if it has one. It belongs to the window rather
+    than to the widget so that it reaches across the foot of the window, below any panes
+    docked beside the widget, exactly as the table's status bar does.
     """
 
     def __init__(
@@ -40,6 +44,7 @@ class ToolWindow(QMainWindow):
         name: Callable[[], str],
         menu_bar: QMenuBar | None = None,
         on_close: Callable[[], None] | None = None,
+        status: QStatusBar | None = None,
     ) -> None:
         super().__init__(None)  # its own window: not kept above the table, its own taskbar entry
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -51,6 +56,14 @@ class ToolWindow(QMainWindow):
         if menu_bar is not None:
             self.setMenuBar(menu_bar)
             menu_bar.show()
+        if status is not None:
+            # it was in the widget's own layout, which keeps an item for it unless it is
+            # taken out before the window adopts it
+            held = status.parentWidget()
+            layout = held.layout() if held is not None else None
+            if layout is not None:
+                layout.removeWidget(status)
+            self.setStatusBar(status)
         self.retitle()
 
     def retitle(self) -> None:

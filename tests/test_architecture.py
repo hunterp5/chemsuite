@@ -68,6 +68,7 @@ TOOL_APP_IMPORTS = {
     "chemsuite.app.widgets.dialogs.kit",
     "chemsuite.app.widgets.flow_layout",  # compact combo boxes for narrow panels
     "chemsuite.app.shell.glyphs",  # toolbar icons
+    "chemsuite.app.shell.metrics",  # the chrome's measurements: one resizable gap everywhere
     "chemsuite.app.shell.settings_hub",  # read-only settings (fingerprint defaults)
     "chemsuite.app.table.structure_copy",  # Copy as SMILES / molfile
     "chemsuite.app.sketcher",  # the structure editor, opened by tools that draw
@@ -278,4 +279,20 @@ def test_the_app_never_uses_cdpkits_pharmacophores() -> None:
     assert not found, (
         "pharmacophores are chemsuite's own code (docs/PHARMACOPHORE_PLAN.md); CDPL.Pharm "
         "belongs in scripts/review/pharm_bench.py alone:\n" + "\n".join(sorted(found))
+    )
+
+
+def test_every_resizable_gap_is_the_same_width() -> None:
+    """Qt gives a ``QSplitter``'s handle and a ``QMainWindow``'s dock separator different widths
+    (4 and 6 px under Fusion), so a panel split inside a pane did not look like one split from
+    its neighbour. Every splitter is made by ``app/shell/metrics.splitter``, which sets the one
+    width both use; constructing ``QSplitter`` directly would drift from it again."""
+    offenders = [
+        path.relative_to(PACKAGE.parent).as_posix()
+        for path in sorted(PACKAGE.rglob("*.py"))
+        if path.name != "metrics.py" and "QSplitter(" in path.read_text(encoding="utf-8")
+    ]
+    assert not offenders, (
+        "make a splitter with chemsuite.app.shell.metrics.splitter, so every resizable gap is "
+        "the same width:\n" + "\n".join(offenders)
     )

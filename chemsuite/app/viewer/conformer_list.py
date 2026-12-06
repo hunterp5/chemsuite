@@ -40,6 +40,7 @@ from PySide6.QtWidgets import (
 )
 from rdkit import Chem
 
+from chemsuite.app.shell.metrics import splitter as make_splitter
 from chemsuite.conformers import energies
 
 HEADERS = ("#", "ΔE (kcal/mol)", "Population (%)", "Energy (kcal/mol)")
@@ -195,7 +196,7 @@ class ConformerBar:
 
     def beside(self, view: QWidget) -> QSplitter:
         """*view* above the list, the boundary between them dragged to resize."""
-        split = QSplitter(Qt.Orientation.Vertical)
+        split = make_splitter(Qt.Orientation.Vertical)
         split.setChildrenCollapsible(False)
         split.addWidget(view)
         split.addWidget(self.list)

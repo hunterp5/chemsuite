@@ -28,7 +28,7 @@ from chemsuite.macromolecule.align import superpose as fitting
 
 from . import superpose
 from .prepare_dialog import proteins, shown_protein, structure_of
-from .tool import dialog_parent, macromolecule_workspace
+from .tool import dialog_parent, macromolecule_workspace, say
 
 _ROLE = Qt.ItemDataRole.UserRole
 
@@ -181,7 +181,7 @@ class SuperposeDialog(ToolDialog):
             return superpose.fit_all(s, label, reference, found, scope, cutoff, cycles, model)
 
         def done(outcomes) -> None:
-            ctx.show_message(superpose.apply(ctx, name, outcomes))
+            say(ctx, superpose.apply(ctx, name, outcomes))
 
         return ctx.run(f"Superposing onto {name}…", work, done)
 

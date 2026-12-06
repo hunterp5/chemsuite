@@ -15,18 +15,36 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Tools ▸ Dock… and Rescore Poses…: AutoDock Vina on the document's ligands.
 
-The box comes from what the workbench is looking at — the focused ligand, the selection, or a
+The box comes from what the workbench is looking at — the active ligand, the selection, or a
 ligand row — or from numbers typed in. The receptor must be prepared first (Vina types atoms
 by their hydrogens), which :meth:`DockDialog.problem` says when it is not.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
-from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QFileDialog, QPushButton, QSpinBox
+from PySide6.QtWidgets import (
+    QComboBox,
+    QDoubleSpinBox,
+    QFileDialog,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QSpinBox,
+)
 
 from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.widgets.dialogs import RowsChoice, Segmented, ToolDialog, inline
+from chemsuite.app.widgets.dialogs import (
+    FIELD_WIDTH,
+    RowsChoice,
+    Segmented,
+    ToolDialog,
+    inline,
+)
+from chemsuite.core.mols import named_structures
+from chemsuite.io.formats import read_filter, readable
 from chemsuite.macromolecule.dock import box as box_tools
 from chemsuite.macromolecule.dock import vina
 from chemsuite.macromolecule.dock.box import PADDING, Box
@@ -42,7 +60,7 @@ SELECTED = "selected"
 WHOLE = "whole"
 TYPED = "typed"
 SOURCES = (
-    (FOCUSED, "Focused Ligand"),
+    (FOCUSED, "Active Ligand"),
     (SELECTED, "Selection"),
     (WHOLE, "Whole Protein"),
     (TYPED, "Typed"),
@@ -51,8 +69,13 @@ SCORING = ((vina.VINA, "Vina"), (vina.VINARDO, "Vinardo"))
 #: how much Save Input Files… writes
 EVERYTHING, RECEPTOR, CONFIG = "everything", "receptor", "config"
 WRITE = ((EVERYTHING, "Everything"), (RECEPTOR, "Receptor"), (CONFIG, "Config"))
-#: the folder the last save chose, offered again
+#: where Dock…'s ligands come from
+LIGAND_SOURCE = ((dock.TABLE, "This Table"), (dock.TEXT, "SMILES"), (dock.FILE, "A File"))
+#: the molecule files Dock… will read, for the file dialog
+FILE_FILTER = read_filter(reactions=False) + ";;All files (*)"
+#: the folder the last save chose, and the ligand file the last run chose, offered again
 _last_folder = ""
+_last_file = ""
 #: where Rescore Poses… takes its poses from
 KEPT, TABLE = "kept", "table"
 POSE_SOURCE = ((KEPT, "Docked"), (TABLE, "Table Column"))
@@ -72,7 +95,7 @@ class DockDialog(ToolDialog):
         self.save_button.clicked.connect(self._save)
         self._bottom.insertWidget(1, self.save_button)
 
-        inputs = self.section("Input")
+        inputs = self.inputs = self.section("Input")
         self.protein = QComboBox()
         for id, name in proteins(ctx):
             self.protein.addItem(name, id)
@@ -80,24 +103,54 @@ class DockDialog(ToolDialog):
         if chosen is not None and self.protein.findData(chosen) >= 0:
             self.protein.setCurrentIndex(self.protein.findData(chosen))
         inputs.row("Protein", self.protein)
+        self.where = Segmented(LIGAND_SOURCE)
+        inputs.row(
+            "Ligands from",
+            self.where,
+            help="This Table: a structure column, over the rows you choose. SMILES: molecules "
+            "typed or pasted in. A File: any molecule file chemsuite opens. Pasted and "
+            "file ligands are docked without becoming rows.",
+        )
         self.structure = QComboBox()
         self.structure.addItems(ctx.structure_columns())
         default = ctx.default_structure_column()
         if default:
             self.structure.setCurrentText(default)
         inputs.row(
-            "Ligands",
+            "Column",
             self.structure,
             help="A row whose structure has no 3D coordinates gets one conformer first.",
         )
         self.rows = inputs.row("Rows", RowsChoice(ctx, "selected" if len(ctx.selection) else "all"))
+        self.text = QPlainTextEdit()
+        self.text.setPlaceholderText("CCO ethanol")
+        self.text.setTabChangesFocus(True)
+        self.text.setFixedWidth(FIELD_WIDTH)
+        self.text.setFixedHeight(self.text.fontMetrics().lineSpacing() * 4 + 12)
+        inputs.row(
+            "SMILES",
+            self.text,
+            help="One molecule a line, each with an optional name after a space. A line that "
+            "is not a structure is counted and left out.",
+        )
+        self.path = QLineEdit(_last_file)
+        self.path.setPlaceholderText("Molecule file")
+        browse = QPushButton("Browse…")
+        browse.setAutoDefault(False)
+        browse.clicked.connect(self.browse)
+        self.file_field = inputs.row(
+            "File",
+            inline(self.path, browse, stretch=0),
+            help="An SD, SMILES, CSV, mol2 or any other molecule file chemsuite opens. Each "
+            "record is docked under the name the file gives it.",
+        )
 
         where = self.section("Box")
         self.source = Segmented(SOURCES, FOCUSED)
         where.row(
             "Around",
             self.source,
-            help="The ligand the viewer is focused on, whatever is selected there, the whole "
+            help="The ligand the viewer has active, whatever is selected there, the whole "
             "protein, or a centre and size of your own.",
         )
         self.padding = QDoubleSpinBox()
@@ -131,6 +184,18 @@ class DockDialog(ToolDialog):
         self.poses.setRange(1, 20)
         self.poses.setValue(_last.poses)
         method.row("Poses", self.poses, help="At most this many per ligand, best first.")
+        self.conformers = QSpinBox()
+        self.conformers.setRange(1, 100)
+        self.conformers.setValue(1)
+        method.row(
+            "Conformers",
+            self.conformers,
+            help="How many chemsuite generates for a ligand that carries none, such as a "
+            "SMILES or a flat drawing; a ligand that already holds 3D coordinates keeps "
+            "them, and each of its conformers is docked. Vina searches the rotatable bonds "
+            "itself, so more than one is worth docking only for the geometry it holds fixed, "
+            "such as a saturated ring's pucker.",
+        )
 
         more = self.section("More Options", collapsed=True)
         self.energy_range = QDoubleSpinBox()
@@ -157,22 +222,18 @@ class DockDialog(ToolDialog):
             "manifest and a run script), the receptor and the config, or the config alone, "
             "which holds the search box and the conditions.",
         )
-        self.conformers = QSpinBox()
-        self.conformers.setRange(1, 100)
-        self.conformers.setValue(1)
-        saving.row(
-            "Conformers",
-            self.conformers,
-            help="How many to make for a row that carries none; a row with its own keeps "
-            "them. Vina searches the rotatable bonds itself, so more than one is worth "
-            "sending only for the geometry it holds fixed, such as a saturated ring's pucker.",
-        )
 
         self.write.changed.connect(lambda *_: self.refresh())
         self.protein.currentIndexChanged.connect(lambda *_: self._update())
         self.source.changed.connect(lambda *_: self._update())
         self.padding.valueChanged.connect(lambda *_: self._update())
         self.rows.changed.connect(lambda *_: self.refresh())
+        self.where.changed.connect(lambda *_: self._update())
+        self.text.textChanged.connect(lambda *_: self.refresh())
+        self.path.textChanged.connect(lambda *_: self.refresh())
+        if not ctx.structure_columns():  # nothing to dock from the table
+            self.where.set_value(dock.TEXT)
+            self.where.set_enabled(dock.TABLE, False, "The table has no structure column.")
         self._update()
 
     # -- the box ------------------------------------------------------------------------------
@@ -211,7 +272,31 @@ class DockDialog(ToolDialog):
             return None
         return box_tools.from_atoms(s, atoms, padding=float(self.padding.value()))
 
+    def source_of(self) -> dock.LigandSource:
+        """Where this run's ligands come from, as the bridge takes it."""
+        kind = self.where.value()
+        if kind == dock.TEXT:
+            return dock.LigandSource(dock.TEXT, text=self.text.toPlainText())
+        if kind == dock.FILE:
+            return dock.LigandSource(dock.FILE, path=self.path.text().strip())
+        return dock.LigandSource(
+            dock.TABLE, column=self.structure.currentText(), oids=self.rows.oids()
+        )
+
+    def browse(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "Ligands", self.path.text(), FILE_FILTER)
+        if path:
+            self.path.setText(path)
+
     def _update(self) -> None:
+        kind = self.where.value()
+        for field, shown in (
+            (self.structure, kind == dock.TABLE),
+            (self.rows, kind == dock.TABLE),
+            (self.text, kind == dock.TEXT),
+            (self.file_field, kind == dock.FILE),
+        ):
+            self.inputs.set_row_visible(field, shown)
         typed = self.source.value() == TYPED
         box = self.box()
         if box is not None and not typed:  # show what the chosen atoms give
@@ -235,13 +320,41 @@ class DockDialog(ToolDialog):
             seed=int(self.seed.value()),
         )
 
-    def problem(self) -> str:
-        if self.protein.count() == 0:
-            return "There are no proteins in this document"
+    def ligand_problem(self) -> str:
+        """Why there is nothing to dock, or ``""``. A file is checked by its name only: reading
+        it is the job's work, not the dialog's."""
+        kind = self.where.value()
+        if kind == dock.TEXT:
+            if not self.text.toPlainText().strip():
+                return "There are no molecules to dock"
+            if not self._molecules():
+                return "None of those lines is a structure"
+            return ""
+        if kind == dock.FILE:
+            path = self.path.text().strip()
+            if not path:
+                return "There is no file to dock"
+            if not Path(path).is_file():
+                return "That file was not found"
+            if not readable(path):
+                return "chemsuite cannot read that kind of file"
+            return ""
         if not self.structure.currentText():
             return "There is no structure column"
         if not len(self.rows.oids()):
             return "There are no rows to dock"
+        return ""
+
+    def _molecules(self) -> int:
+        """How many of the pasted lines are structures."""
+        return sum(1 for _n, mol in named_structures(self.text.toPlainText()) if mol is not None)
+
+    def problem(self) -> str:
+        if self.protein.count() == 0:
+            return "There are no proteins in this document"
+        trouble = self.ligand_problem()
+        if trouble:
+            return trouble
         trouble = dock.docking_problem(structure_of(self.ctx, self.protein.currentData()))
         if trouble:
             return trouble
@@ -251,6 +364,11 @@ class DockDialog(ToolDialog):
         return ""
 
     def verb(self) -> str:
+        kind = self.where.value()
+        if kind == dock.TEXT:
+            return f"Dock {self._molecules():,} Molecules"
+        if kind == dock.FILE:  # how many it holds is known only once the job has read it
+            return "Dock File"
         return f"Dock {len(self.rows.oids()):,} Rows"
 
     # -- saving for the command line -----------------------------------------------------------
@@ -270,10 +388,9 @@ class DockDialog(ToolDialog):
         if trouble:
             return trouble
         if scope == EVERYTHING:
-            if not self.structure.currentText():
-                return "There is no structure column"
-            if not len(self.rows.oids()):
-                return "There are no rows to save"
+            trouble = self.ligand_problem()
+            if trouble:
+                return trouble.replace(" to dock", " to save")
         return ""
 
     def refresh(self) -> None:
@@ -309,8 +426,7 @@ class DockDialog(ToolDialog):
             self.ctx,
             protein,
             s,
-            self.structure.currentText(),
-            self.rows.oids(),
+            self.source_of(),
             box,
             self.options(),
             folder,
@@ -320,16 +436,18 @@ class DockDialog(ToolDialog):
         )
 
     def run(self):
-        global _last
+        global _last, _last_file
         _last = self.options()
         protein = self.protein.currentData()
         s = included_of(self.ctx, protein)
         box = self.box()
         if not isinstance(protein, str) or s is None or box is None:
             return None
-        return dock.dock_rows(
-            self.ctx, protein, s, self.structure.currentText(), self.rows.oids(), box, _last
-        )
+        source = self.source_of()
+        if source.kind == dock.FILE:
+            _last_file = source.path
+        return dock.dock_ligands(self.ctx, protein, s, source, box, _last,
+                                 conformers=int(self.conformers.value()))  # fmt: skip
 
 
 class RescoreDialog(ToolDialog):

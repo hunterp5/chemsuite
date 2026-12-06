@@ -51,7 +51,7 @@ from .prepare_dialog import (
     summary,
 )
 from .prepare_options import options_from, settings_of
-from .tool import TOOL_ID, ccd, macromolecule_workspace
+from .tool import TOOL_ID, ccd, macromolecule_workspace, say
 
 HYDROGEN = 1
 
@@ -131,14 +131,14 @@ def inspect_protein(
 
     def done(surveyed: tuple[review.Survey, review.Survey]) -> None:
         if structure_of(ctx, protein) is None:
-            ctx.show_message(f"{protein} is no longer in this document")
+            say(ctx, f"{protein} is no longer in this document")
             return
         proposals, found = surveyed
         panel = show_inspector(ctx, found, skipped, held, base=proposals)
         panel.set_busy(False)
         remember(ctx, panel)
         warned = f", {found.warnings} to check" if found.warnings else ""
-        ctx.show_message(f"Surveyed {protein}: {plural(len(found.issues), 'issue')}, "
+        say(ctx, f"Surveyed {protein}: {plural(len(found.issues), 'issue')}, "
                          f"{plural(len(found.choices), 'choice')}{warned}")  # fmt: skip
 
     return ctx.run(f"Surveying {protein}…", work, done)
@@ -238,7 +238,7 @@ def apply_review(ctx: ToolContext, panel, skipped, overrides):
     def done(prepared: pipeline.Prepared) -> None:
         panel.set_busy(False)
         if structure_of(ctx, protein) is None:
-            ctx.show_message(f"{protein} is no longer in this document")
+            say(ctx, f"{protein} is no longer in this document")
             return
         workspace = macromolecule_workspace(ctx)
         workspace.session().edit(f"Prepare {protein} (reviewed)", {protein: prepared.structure})
@@ -254,9 +254,10 @@ def apply_review(ctx: ToolContext, panel, skipped, overrides):
             dock.close()
         added = int((prepared.structure.element == HYDROGEN).sum()) - before
         by_hand = len(skipped) + len(overrides)
-        ctx.show_message(
+        say(
+            ctx,
             f"Prepared {protein}: {plural(added, 'hydrogen')} added, "
-            f"net charge {prepared.net_charge:+d}, {plural(by_hand, 'line')} decided by hand"
+            f"net charge {prepared.net_charge:+d}, {plural(by_hand, 'line')} decided by hand",
         )
 
     return ctx.run(f"Preparing {protein}…", work, done)

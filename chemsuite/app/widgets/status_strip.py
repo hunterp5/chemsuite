@@ -1,0 +1,87 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+"""A slim status strip with a zone at each end, for a panel that reports its own news.
+
+The window has its own status bar (``app/document/status_bar.py``); a panel that is a workbench
+in its own right — the Protein Workbench — says what it is doing at its own foot instead, so the
+news sits where the work is. Both are the same height, hold the same font and use the same
+padding (:mod:`chemsuite.app.shell.metrics`), so the two read as one piece of chrome.
+
+The left zone is what just happened; the right is what the pointer is over.
+
+It is a ``QStatusBar``, which is what lets a panel that has grown a window of its own hand the
+strip to the window (``ToolWindow``'s *status*): a window's status bar reaches across its whole
+foot, below the panes docked beside the panel, where a strip inside the panel would stop at the
+panel's edge. In a panel with no window of its own it sits in the panel's layout instead.
+"""
+
+from __future__ import annotations
+
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QResizeEvent
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy, QStatusBar, QWidget
+
+from chemsuite.app.shell.metrics import STATUS_MARGIN, STATUS_PADDING, STATUS_SPACING
+
+
+class StatusStrip(QStatusBar):
+    """A status line: :attr:`message` at the left, :attr:`detail` at the right."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.message = QLabel()
+        # A long message must not widen the panel: it is cut off instead.
+        self.message.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.detail = QLabel()
+        self.detail.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        for label in (self.message, self.detail):
+            label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        # Not added with addWidget: QStatusBar's own layout puts 3 px above its items, which
+        # pushes the text off centre in a slim bar. The row fills the bar instead (resizeEvent),
+        # as the window's own status bar does.
+        holder = self.holder = QWidget(self)
+        row = QHBoxLayout(holder)
+        row.setContentsMargins(STATUS_MARGIN, 0, STATUS_MARGIN, 0)
+        row.setSpacing(STATUS_SPACING)
+        row.addWidget(self.message, 1)
+        row.addWidget(self.detail)
+        self.setSizeGripEnabled(False)
+        self._fit_height()
+
+    def _fit_height(self) -> None:
+        self.setFixedHeight(self.fontMetrics().height() + 2 * STATUS_PADDING)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self.holder.setGeometry(self.rect())
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.FontChange:  # Settings ▸ Theme ▸ font size
+            self._fit_height()
+
+    # -- what the panel says ------------------------------------------------------------------
+    def setText(self, text: str) -> None:
+        """Write the left zone. Named as a label's is: the panels wrote to a label before."""
+        self.message.setText(text)
+        self.message.setToolTip(text)
+
+    def text(self) -> str:
+        return self.message.text()
+
+    def set_detail(self, text: str) -> None:
+        """Write the right zone: what the pointer is over."""
+        self.detail.setText(text)

@@ -46,14 +46,15 @@ from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
-    QSplitter,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
 
 from chemsuite.app.shell import graphics
+from chemsuite.app.shell.metrics import splitter
 from chemsuite.app.widgets.panel import ToolPanel
+from chemsuite.app.widgets.status_strip import StatusStrip
 from chemsuite.core.assets import AssetHost
 from chemsuite.macromolecule.chem import ligands
 from chemsuite.macromolecule.look import scene as scenes
@@ -178,16 +179,20 @@ class MacromoleculePanel(ToolPanel):
         stack.setSpacing(0)
         stack.addWidget(self.views, 1)
         stack.addWidget(self.models_bar)
-        self.status = QLabel()
-        self.status.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        # the workbench says what it is doing at its own foot, not in the window's status bar:
+        # what just happened at the left, what the pointer is over at the right
+        self.status = StatusStrip()
 
-        self.columns = QSplitter(Qt.Orientation.Horizontal)
+        self.columns = splitter(Qt.Orientation.Horizontal)
         self.columns.addWidget(self.tree)
         self.columns.addWidget(middle)
         self.columns.setStretchFactor(1, 1)
         self.columns.setSizes([200, 700])
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(8, 8, 8, 8)
+        # no margins: the workbench fills its window, so a pane docked beside it meets the
+        # view at the separator's hairline rather than across a band of empty space
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
         self.menu_bar = menubar.build(self, commands)
         layout.addWidget(self.columns, 1)
         layout.addWidget(self.status)
@@ -657,24 +662,25 @@ class MacromoleculePanel(ToolPanel):
         return text
 
     def copy_smiles(self, shown, residue: int) -> str:
-        from rdkit import Chem
-
-        smiles = Chem.MolToSmiles(ligands.to_mol(shown.structure, residue).mol)
+        """Copy the ligand as SMILES, protonated as the structure holds it: once the protein
+        has been prepared that is the protomer Prepare chose, charges and all."""
+        smiles = ligands.smiles_of(shown.structure, residue)
         QGuiApplication.clipboard().setText(smiles)
         return smiles
 
-    # hover: the view and the sequence light up the residue; the status line names the atom
+    # hover: the view and the sequence light up the residue; the strip's right zone names the
+    # atom, so what the pointer is over never overwrites what just happened
     def _hovered(self, protein: str, atom: int) -> None:
         shown = self.session.shown(protein)
         if shown is None:
-            self.status.setText("")
+            self.status.set_detail("")
             self._light(None, -1)
             return
         s = shown.structure
         b = f"  B {s.b[atom]:.1f}" if s.b[atom] else ""
         contacts = self.session.interactions_of(protein, atom)
         more = "".join(f"  ·  {c}" for c in contacts[:2])
-        self.status.setText(f"{shown.name}  {s.atom_label(atom)}{b}{more}")
+        self.status.set_detail(f"{shown.name}  {s.atom_label(atom)}{b}{more}")
         self._light(shown, int(s.residue_of[atom]))
 
     def _sequence_hovered(self, protein: str, residue: int) -> None:
@@ -684,7 +690,7 @@ class MacromoleculePanel(ToolPanel):
             said = f"{shown.name}  {shown.structure.residue_label(residue)}"
         else:
             said = ""
-        self.status.setText(said)
+        self.status.set_detail(said)
         if self._sequence_window is not None:
             self._sequence_window.status.setText(said)
 

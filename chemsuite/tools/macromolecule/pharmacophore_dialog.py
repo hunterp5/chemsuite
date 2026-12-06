@@ -30,7 +30,7 @@ from chemsuite.app.widgets.dialogs import Segmented, ToolDialog
 from chemsuite.pharmacophore import receptor
 
 from . import pharmacophore
-from .tool import dialog_parent, macromolecule_workspace
+from .tool import dialog_parent, macromolecule_workspace, say
 
 #: what the hypothesis is built from
 POCKET = "pocket"
@@ -194,9 +194,9 @@ class PharmacophoreDialog(ToolDialog):
 
         def done(found) -> None:
             if isinstance(found, str):
-                ctx.show_message(found)
+                say(ctx, found)
                 return
-            ctx.show_message(pharmacophore.keep(ctx, held.protein, found))
+            say(ctx, pharmacophore.keep(ctx, held.protein, found))
 
         return ctx.run(f"Building {name}…", work, done, lane=QUICK)
 

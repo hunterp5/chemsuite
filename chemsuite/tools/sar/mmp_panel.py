@@ -27,13 +27,13 @@ from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QPushButton,
-    QSplitter,
     QVBoxLayout,
     QWidget,
 )
 from rdkit import Chem
 
 from chemsuite.app.document.tools import ToolContext, ToolPanel
+from chemsuite.app.shell.metrics import splitter as make_splitter
 from chemsuite.app.widgets.result_table import Drawing, ResultTable
 from chemsuite.core.depict import render_png
 from chemsuite.sar.mmp import Pair, Transform, pair_depiction, readable
@@ -250,7 +250,7 @@ class MmpPanel(ToolPanel):
         below_layout.setContentsMargins(0, 0, 0, 0)
         below_layout.addWidget(self.strip)
         below_layout.addWidget(self.pairs, 1)
-        split = QSplitter(Qt.Orientation.Vertical)
+        split = make_splitter(Qt.Orientation.Vertical)
         split.addWidget(self.transforms)
         split.addWidget(below)
         buttons = QHBoxLayout()

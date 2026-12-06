@@ -113,6 +113,32 @@ def to_mol(
     return Ligand(bond_orders.guess(bare), residue, GEOMETRY)
 
 
+def smiles_of(
+    structure: Structure,
+    residue: int,
+    hint: str | None = None,
+    model: int = 0,
+    ccd: CcdCache | None = None,
+    cancel: CancelToken | None = None,
+) -> str:
+    """Residue *residue* as SMILES, in the form the structure holds it.
+
+    Once a protein has been prepared the structure carries the protomer Prepare chose — the
+    ligand's hydrogens and each atom's formal charge — so that is what the SMILES says
+    (``CC(=O)[O-]``, not ``CC(=O)O``). The hydrogens themselves are written as counts rather
+    than as atoms, which is what makes the charges legible.
+
+    Where there is no such form to read — the ligand has not been prepared, is bonded to the
+    protein, or its hydrogens and charges do not make a molecule — the heavy-atom form
+    (:func:`to_mol`) is written instead, so copying a ligand's SMILES always gives one.
+    """
+    try:
+        prepared = prepared_form(structure, residue, hint, model, ccd, cancel).mol
+    except FormError:
+        return Chem.MolToSmiles(to_mol(structure, residue, hint, None, model, ccd, cancel).mol)
+    return Chem.MolToSmiles(Chem.RemoveHs(prepared, updateExplicitCount=True))
+
+
 class FormError(ValueError):
     """The ligand's form cannot be read from the structure; the message says why."""
 

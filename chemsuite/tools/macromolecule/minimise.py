@@ -51,7 +51,7 @@ from chemsuite.simulate.minimise import Done, minimise
 from chemsuite.simulate.result import Contact
 from chemsuite.simulate.spec import STAGES, MinimiseSettings, SpecError
 
-from .tool import KIND, ccd, macromolecule_workspace
+from .tool import KIND, ccd, macromolecule_workspace, say
 
 #: an asset's meta key saying what made it, and its values
 STAGE = "stage"
@@ -306,7 +306,7 @@ def minimise_protein(ctx: ToolContext, protein: str, settings: MinimiseSettings)
 
     def done(relaxed: Relaxed) -> None:
         if protein not in ctx.table.assets:
-            ctx.show_message(f"{protein} is no longer in this document")
+            say(ctx, f"{protein} is no longer in this document")
             return
         new = copy_id(ctx, protein, MINIMISED)
         meta = ctx.table.assets[protein].meta
@@ -317,7 +317,7 @@ def minimise_protein(ctx: ToolContext, protein: str, settings: MinimiseSettings)
         show_report(ctx, report)
         result = relaxed.done.result
         warned = f", {report.warnings} to check" if report.warnings else ""
-        ctx.show_message(f"Minimized {protein} as {new}: heavy atoms moved {result.rmsd:.2f} Å"
+        say(ctx, f"Minimized {protein} as {new}: heavy atoms moved {result.rmsd:.2f} Å"
                          f"{warned}")  # fmt: skip
 
     return ctx.run(f"Minimizing {protein}…", work, done)

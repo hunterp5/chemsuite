@@ -47,7 +47,7 @@ from . import ligand_pka as pka_model
 from . import minimise
 from .minimise_options import MinimiseFields
 from .prepare_options import OptionsFields, describe, settings_of
-from .tool import KIND, TOOL_ID, ccd, dialog_parent, macromolecule_workspace
+from .tool import KIND, TOOL_ID, ccd, dialog_parent, macromolecule_workspace, say
 
 HYDROGEN = 1
 #: the report line naming the settings changed from the defaults
@@ -229,7 +229,7 @@ def prepare_protein(
 
     def done(outcome: Outcome) -> None:
         if structure_of(ctx, protein) is None:  # removed while it ran
-            ctx.show_message(f"{protein} is no longer in this document")
+            say(ctx, f"{protein} is no longer in this document")
             return
         prepared = outcome.prepared
         if minimising is None:
@@ -243,9 +243,10 @@ def prepare_protein(
             report = _add_copies(ctx, protein, options, outcome, earlier, said)
         added = int((prepared.structure.element == HYDROGEN).sum()) - before
         warnings = f", {report.warnings} to check" if report.warnings else ""
-        ctx.show_message(
+        say(
+            ctx,
             f"Prepared {report.protein}: {plural(added, 'hydrogen')} added, "
-            f"net charge {prepared.net_charge:+d}{warnings}"
+            f"net charge {prepared.net_charge:+d}{warnings}",
         )
 
     return ctx.run(f"Preparing {protein}…", work, done)

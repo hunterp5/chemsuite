@@ -45,6 +45,7 @@ from .tool import (
     macromolecule_workspace,
     open_protein,
     open_viewer,
+    say,
 )
 
 SESSION_FILTER = "Sessions (*.cspx)"
@@ -92,7 +93,7 @@ def open_session(ctx: ToolContext, path: str, how: str | None = None):
     def done(found: session_file.Session | str) -> None:
         name = Path(path).name
         if isinstance(found, str):
-            ctx.show_message(f"Could not open {name}: {found}")
+            say(ctx, f"Could not open {name}: {found}")
             return
         chosen = how
         if chosen is None:
@@ -132,7 +133,7 @@ def take_session(ctx: ToolContext, found: session_file.Session, how: str, name: 
     if how == REPLACE and workspace.view:
         panel.set_view_state(workspace.view)
     count = len(assets)
-    ctx.show_message(f"Opened {name}: {count} structure{'s' if count != 1 else ''}")
+    say(ctx, f"Opened {name}: {count} structure{'s' if count != 1 else ''}")
 
 
 def _ask_how(ctx: ToolContext, name: str) -> str | None:
@@ -177,7 +178,7 @@ def save_session(ctx: ToolContext, path: str | None = None):
         return path
 
     def done(saved: str) -> None:
-        ctx.show_message(f"Saved session {Path(saved).name}")
+        say(ctx, f"Saved session {Path(saved).name}")
 
     return ctx.run(f"Saving {Path(path).name}…", work, done)
 
@@ -200,7 +201,7 @@ def clear_session(ctx: ToolContext, rows: str | None = None) -> bool:
     removing = [PutAsset(id, asset, None) for id, asset in here.items()]
     ctx.remove_rows(linked if deleting else [], "Clear session", extra_ops=removing)
     gone = f" and {len(linked)} ligand row(s)" if deleting and len(linked) else ""
-    ctx.show_message(f"Cleared {len(here)} structure(s){gone}")
+    say(ctx, f"Cleared {len(here)} structure(s){gone}")
     return True
 
 

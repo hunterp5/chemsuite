@@ -207,3 +207,29 @@ def test_a_column_s_molecules_are_cached_within_its_size() -> None:
     finally:
         cache.size = size
         cache.clear()
+
+
+def test_named_structures_reads_a_pasted_block() -> None:
+    """One structure a line, as a `.smi` file's lines are: an optional name after a space, and
+    a line that will not parse kept with no molecule so a caller can count it."""
+    from chemsuite.core.mols import named_structures
+
+    got = named_structures("CCO ethanol\n# a note\n\n  c1ccccc1  \nnonsense\nInChI=1S/CH4/h1H4 me")
+    assert [name for name, _mol in got] == ["ethanol", "c1ccccc1", "nonsense", "me"]
+    assert [mol is None for _name, mol in got] == [False, False, True, False]
+    assert Chem.MolToSmiles(got[0][1]) == "CCO"
+    assert named_structures("") == [] and named_structures("\n  \n# only a note\n") == []
+
+
+def test_named_structures_reads_a_pasted_molfile_as_one_molecule() -> None:
+    """Pasting a molfile into a box asking for SMILES is the obvious mistake to be kind
+    about: the whole block is the one molecule it is, named by its title line."""
+    from chemsuite.core.mols import named_structures
+
+    block = Chem.MolToMolBlock(Chem.MolFromSmiles("CCO"))
+    got = named_structures(block)
+    assert len(got) == 1 and got[0][1] is not None
+    assert Chem.MolToSmiles(got[0][1]) == "CCO"
+    assert got[0][0] == "Molecule"  # an untitled molfile, not RDKit's program line
+    titled = "aspirin" + block[block.index("\n") :]
+    assert named_structures(titled)[0][0] == "aspirin"

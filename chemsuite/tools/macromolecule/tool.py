@@ -156,9 +156,10 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
             workbench.view_source = None
         panel.close_panel()
 
-    # docks: what the viewer works out (a preparation report, docked poses) shows beside it
+    # docks: what the viewer works out (a preparation report, docked poses) shows beside it,
+    # and the workbench's status strip becomes the window's, so it reaches below those panes
     window = ctx.add_window(panel, panel.title(), menu_bar=panel.menu_bar, on_close=closed,
-                            docks=True)  # fmt: skip
+                            docks=True, status=panel.status)  # fmt: skip
     if state is None:
         centre_over(window, ctx.parent)
     panel.setFocus()
@@ -200,6 +201,23 @@ def dialog_parent(ctx: ToolContext):
     document's."""
     panel = ctx.find_panel(TOOL_ID)
     return panel.window() if panel is not None else ctx.parent
+
+
+def say(ctx: ToolContext, text: str) -> None:
+    """Report *text* at the workbench's own foot, where the work was done.
+
+    News about a protein — prepared, docked, minimized, aligned — belongs with the protein, not
+    in the window's status bar, which is the table's. When the workbench is not open there is
+    nowhere else for it to go, so it falls back to the window. News about the *table* (rows
+    added, poses copied) stays with the table and calls ``ctx.show_message`` directly.
+    """
+    from chemsuite.macromolecule.ui.panel import MacromoleculePanel
+
+    panel = ctx.find_panel(TOOL_ID)
+    if isinstance(panel, MacromoleculePanel):
+        panel.status.setText(text)
+        return
+    ctx.show_message(text)
 
 
 def unique_id(ctx: ToolContext, name: str) -> str:
@@ -250,7 +268,7 @@ def add_protein(
     ctx.edit(f"Add {protein}",
              [PutAsset(protein, None, Asset(protein, KIND, protein, structure, meta))])  # fmt: skip
     count = len(rows[PROTEIN_COLUMN])
-    ctx.show_message(f"Added {protein} ({structure.n_atoms:,} atoms, {plural(count, 'ligand')})")
+    say(ctx, f"Added {protein} ({structure.n_atoms:,} atoms, {plural(count, 'ligand')})")
     open_viewer(ctx)
     return protein
 
@@ -286,7 +304,7 @@ def open_protein(ctx: ToolContext, paths: list[str] | None = None):
                 name = pdb.name_of(structure, _stem(path))
                 add_protein(ctx, structure, name, Path(path).name, rows)
         if problems:
-            ctx.show_message("Could not read " + "; ".join(problems))
+            say(ctx, "Could not read " + "; ".join(problems))
 
     return ctx.run("Reading structures…", work, done)
 
@@ -332,7 +350,7 @@ def remove_protein(ctx: ToolContext, protein: str, rows: str | None = None) -> b
     ctx.remove_rows(linked if deleting else [], f"Delete {protein}",
                     extra_ops=[PutAsset(protein, asset, None)])  # fmt: skip
     gone = f" and {len(linked)} ligand row(s)" if deleting and len(linked) else ""
-    ctx.show_message(f"Removed {protein}{gone}")
+    say(ctx, f"Removed {protein}{gone}")
     return True
 
 

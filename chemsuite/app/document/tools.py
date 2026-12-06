@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
     QDockWidget,
     QMainWindow,
     QMenuBar,
+    QStatusBar,
     QWidget,
 )
 
@@ -506,6 +507,7 @@ class ToolContext:
         menu_bar: QMenuBar | None = None,
         on_close: Callable[[], None] | None = None,
         docks: bool = False,
+        status: QStatusBar | None = None,
     ) -> QMainWindow:
         """Show *widget* in a window of its own (not dockable), with *menu_bar* as its menus.
 
@@ -515,8 +517,12 @@ class ToolContext:
 
         With *docks*, the window can hold tool panels of its own, which a tool puts there
         with ``add_panel(..., beside=widget)``.
+
+        *status* is the widget's own status strip. The window wears it at its foot, so it
+        reaches the full width below the panes docked beside the widget.
         """
-        return self._window.tool_panels.add_window(widget, title, menu_bar, on_close, docks)
+        return self._window.tool_panels.add_window(widget, title, menu_bar, on_close, docks,
+                                                   status)  # fmt: skip
 
     def tool_options(self, key: str) -> dict:
         """The values the dialog *key* (its tool id) was last run with, for this user."""

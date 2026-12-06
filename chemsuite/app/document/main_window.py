@@ -71,6 +71,7 @@ from ..shell.job_host import JobHost
 from ..shell.jobs import Job, JobRunner
 from ..shell.jobs_ui import JobsIndicator
 from ..shell.log_window import JOBS, MESSAGES, LogWindow
+from ..shell.metrics import SEPARATOR_STYLE
 from ..shell.settings_hub import PAGES, settings_hub
 from ..table.advanced_search import AdvancedSearchPanel
 from ..table.cells import StructureImages
@@ -124,16 +125,6 @@ def registered_tools() -> tuple[Tool, ...]:
 
     return tuple(load_tools(TOOL_MODULES))
 
-
-#: Panes meet at a 1 px line in the middle of a 5 px separator that is easy to grab.
-_LINE = "stop:0 transparent, stop:0.4 transparent, stop:0.41 palette(mid), stop:0.59 palette(mid), stop:0.6 transparent, stop:1 transparent"  # noqa: E501
-SEPARATOR_STYLE = (
-    "QMainWindow::separator { width: 5px; height: 5px; }"
-    "QMainWindow::separator:vertical { background: qlineargradient(x1:0, y1:0, x2:1, y2:0, "
-    f"{_LINE}); }}"
-    "QMainWindow::separator:horizontal { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, "
-    f"{_LINE}); }}"
-)
 
 #: a new panel takes half the window, but never less than this
 #: tools that share a submenu but come from different modules, in the order shown

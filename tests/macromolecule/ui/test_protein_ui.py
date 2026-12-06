@@ -836,9 +836,16 @@ def test_view_interaction_types_hides_a_kind(panel) -> None:
 
 
 def test_hovering_an_atom_names_its_interactions(panel) -> None:
+    """What the pointer is over goes in the strip's right zone, so it never overwrites the
+    message in the left one saying what just happened."""
+    panel.status.setText("Prepared 1ATP")
     panel.session.show_interactions()
     panel._hovered("1ATP", _atp_atom("N6"))
-    assert "Hydrogen Bond" in panel.status.text() and "GLU 121/O" in panel.status.text()
+    said = panel.status.detail.text()
+    assert "Hydrogen Bond" in said and "GLU 121/O" in said
+    assert panel.status.text() == "Prepared 1ATP"  # the message is still there
+    panel._hovered("no such protein", 0)
+    assert panel.status.detail.text() == "" and panel.status.text() == "Prepared 1ATP"
 
 
 def test_focus_shows_the_pocket_and_fades_the_rest(panel, qtbot) -> None:

@@ -33,17 +33,21 @@ dialogs pass ``keep_partial=True`` (docking is per-row work).
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import replace
+from dataclasses import dataclass, field, replace
+from pathlib import Path
 
 import numpy as np
 from rdkit import Chem
 
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.conformers import defaults
-from chemsuite.conformers.etkdg import generate
-from chemsuite.core.jobs import Cancelled
-from chemsuite.core.mols import mol_from_blob, mol_from_text
+from chemsuite.conformers.etkdg import ConformerSettings, generate
+from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.mols import mol_from_blob, mol_from_text, named_structures
+from chemsuite.core.table.columns import StructureColumn
 from chemsuite.core.wording import plural
+from chemsuite.io.load import read_batches
+from chemsuite.io.sdf import TITLE
 from chemsuite.macromolecule.chem import poses as pose_tools
 from chemsuite.macromolecule.dock import export, pdbqt, run, vina
 from chemsuite.macromolecule.dock.box import Box
@@ -68,8 +72,81 @@ POSE_COLUMNS = (
     PARENT_COLUMN,
 )
 HYDROGEN = 1
-#: one conformer, for a ligand whose column holds no 3D coordinates
-ONE_CONFORMER = defaults.default_settings(1)
+
+#: where a run's ligands come from
+TABLE, TEXT, FILE = "table", "text", "file"
+#: the name a file's record falls back to, where the file gives none
+FILE_NAME = "Name"
+
+
+@dataclass(frozen=True)
+class LigandSource:
+    """Where a run's ligands come from: the table's rows, pasted text, or a file.
+
+    The table's rows are read through the document; the other two never become rows, so their
+    poses carry the name the text or the file gave them and nothing else.
+    """
+
+    kind: str = TABLE
+    column: str = ""  # TABLE: the structure column
+    oids: np.ndarray = field(default_factory=lambda: np.empty(0, dtype=np.int64))
+    text: str = ""  # TEXT: the pasted block, one structure a line
+    path: str = ""  # FILE: the molecule file to read
+
+    def rows(self) -> bool:
+        return self.kind == TABLE
+
+
+def ligand_reader(
+    ctx: ToolContext, source: LigandSource
+) -> Callable[[CancelToken | None], list[tuple[str, Chem.Mol | None]]]:
+    """A callable the job uses to read *source*'s molecules, each with its name.
+
+    Everything the document has to answer is asked here, on the window's thread; only the work
+    the reading costs — parsing a cell, a pasted line, a whole file — is left to the job.
+    """
+    if source.rows():
+        cells = ctx.structure_inputs(source.column, source.oids)
+        names = row_names(ctx, source.oids)
+        return lambda _cancel: list(zip(names, ligand_mols(cells), strict=True))
+    if source.kind == TEXT:
+        text = source.text
+        return lambda _cancel: named_structures(text)
+    path = source.path
+    return lambda cancel: _file_mols(path, cancel)
+
+
+def named_mols(
+    ctx: ToolContext, source: LigandSource, cancel: CancelToken | None = None
+) -> list[tuple[str, Chem.Mol | None]]:
+    """``(name, molecule)`` for everything *source* holds, in its own order, read now.
+
+    A molecule is ``None`` where the cell was blank, the line did not parse or the record could
+    not be read: :func:`_dock_job` counts those as skipped rather than docking them.
+    """
+    return ligand_reader(ctx, source)(cancel)
+
+
+def _file_mols(path: str, cancel: CancelToken | None) -> list[tuple[str, Chem.Mol | None]]:
+    """Every molecule of a molecule file, named by the file's own titles.
+
+    Any format chemsuite opens will do (:func:`chemsuite.io.load.read_batches`). A text format's
+    cells arrive unparsed, which :func:`ligand_mols` reads as the text it is given.
+    """
+    out: list[tuple[str, Chem.Mol | None]] = []
+    stem = Path(path).stem
+    for batch in read_batches(path, cancel=cancel):
+        column = next(
+            (values for values in batch.values() if isinstance(values, StructureColumn)), None
+        )
+        if column is None:
+            continue
+        titles = batch.get(TITLE) or batch.get(FILE_NAME) or ()
+        mols = ligand_mols(column.worker_inputs(np.arange(len(column))))
+        for i, mol in enumerate(mols):
+            title = str(titles[i]).strip() if i < len(titles) and titles[i] is not None else ""
+            out.append((title or f"{stem} {len(out) + 1}", mol))
+    return out
 
 
 def has_hydrogens(s: Structure) -> bool:
@@ -91,14 +168,30 @@ def ligand_mols(cells: Sequence[bytes | str | None]) -> list[Chem.Mol | None]:
     return out
 
 
-def with_coordinates(mol: Chem.Mol | None) -> Chem.Mol | None:
-    """*mol* in 3D: as it is when it has a pose, else one conformer of it."""
+def conformer_settings(conformers: int) -> ConformerSettings:
+    """How *conformers* conformers are made for a ligand that holds none: Generate Conformers'
+    own defaults (`conformers/defaults.py`), so docking and the Conformers tool cannot drift
+    apart — CONFORGE where cdpkit is installed, ETKDG otherwise, no energy window."""
+    return defaults.default_settings(max(1, int(conformers)))
+
+
+def dockable(mol: Chem.Mol | None, settings: ConformerSettings) -> list[Chem.Mol]:
+    """What of *mol* is docked: one molecule a conformer, empty when there is nothing to dock.
+
+    A molecule that already holds 3D coordinates is docked as it stands, every conformer of it
+    (a pose, a structure column's 3D cell, an SD record, the Conformers tool's work). One that
+    holds none — a SMILES, a flat drawing, a 2D file — is given *settings*' conformers by
+    chemsuite's own generator first, rather than handed to Vina flat: Vina searches the
+    rotatable bonds but it does not build a 3D structure.
+    """
     if mol is None:
-        return None
-    if pose_tools.pose_of(mol) is not None:
-        return mol
-    made = generate(mol, ONE_CONFORMER)
-    return made.mol
+        return []
+    made = single_conformers(mol)
+    if made:
+        return made
+    if not settings.count:
+        return []
+    return single_conformers(generate(mol, settings).mol)
 
 
 def docked_poses(
@@ -149,12 +242,12 @@ def poses_to_table(ctx: ToolContext, protein: str, poses: Sequence[Pose]) -> int
     rows = pose_rows(protein, poses)
     ctx.add_rows(rows, f"Copy {plural(len(poses), 'pose')} of {protein}",
                  structures=(LIGAND_COLUMN,))  # fmt: skip
-    ctx.show_message(f"{plural(len(poses), 'pose')} copied to the table")
+    ctx.show_message(f"{plural(len(poses), 'pose')} copied to the table")  # the table's own news
     return len(poses)
 
 
-def single_conformers(mol: Chem.Mol) -> list[Chem.Mol]:
-    """*mol*'s 3D conformers, one molecule each (empty when it has none)."""
+def single_conformers(mol: Chem.Mol | None) -> list[Chem.Mol]:
+    """*mol*'s 3D conformers, one molecule each (empty when it has none, or is None)."""
     posed = pose_tools.pose_of(mol)
     if posed is None:
         return []
@@ -178,20 +271,16 @@ def ligand_inputs(
     with none, or with a flat drawing, gets *conformers* made for it, on Generate Conformers'
     own defaults (`conformers/defaults.py`: CONFORGE where cdpkit is installed, no energy
     window). Vina searches the rotatable bonds itself, so more than one is worth sending only
-    where the geometry it holds fixed differs — the pucker of a saturated ring.
+    where the geometry it holds fixed differs — the pucker of a saturated ring. A run inside
+    chemsuite sends the same thing (:func:`dockable`).
     """
-    settings = defaults.default_settings(max(1, int(conformers)))
+    settings = conformer_settings(conformers)
     out: list[export.LigandInput] = []
     skipped = 0
     for i, mol in enumerate(mols):
-        if mol is None:
-            skipped += 1
-            continue
         name = names[i] if i < len(names) else ""
         row = int(oids[i]) if i < len(oids) else -1
-        made = single_conformers(mol)
-        if not made:
-            made = single_conformers(generate(mol, settings).mol) if settings.count else []
+        made = dockable(mol, settings)
         if not made:
             skipped += 1
             continue
@@ -204,8 +293,7 @@ def save_input(
     ctx: ToolContext,
     protein: str,
     structure: Structure | None,
-    column: str,
-    oids: np.ndarray,
+    source: LigandSource,
     box: Box,
     options: vina.Options,
     folder: str,
@@ -220,8 +308,8 @@ def save_input(
     conditions), the receptor beside it, or the ligands too with the manifest and the run
     scripts (:mod:`chemsuite.macromolecule.dock.export`).
     """
-    cells = ctx.structure_inputs(column, oids) if ligands else []
-    names = row_names(ctx, oids) if ligands else []
+    read = ligand_reader(ctx, source) if ligands else None
+    oids = source.oids if source.rows() else np.empty(0, dtype=np.int64)
 
     def work(job):
         receptor_pdbqt = None
@@ -230,28 +318,35 @@ def save_input(
             made = pdbqt.receptor(structure)
             receptor_pdbqt, dropped = made.pdbqt, made.dropped
         inputs, skipped = ([], 0)
-        if ligands:
-            inputs, skipped = ligand_inputs(ligand_mols(cells), names, oids, conformers)
+        if read is not None:
+            got = read(job.cancel_token)
+            mols = [mol for _name, mol in got]
+            labels = [name for name, _mol in got]
+            inputs, skipped = ligand_inputs(mols, labels, oids, conformers)
         saved = export.save(folder, box, options, receptor_pdbqt, inputs,
                             cancel=job.cancel_token, progress=job.report)  # fmt: skip
         return saved, skipped, dropped
 
     def done(result) -> None:
+        from .tool import say
+
         if result is None:
             return
         saved, skipped, dropped = result
-        if saved.ligands:
+        if saved.ligands and saved.rows:
             message = (f"{plural(saved.ligands, 'ligand file')} from "
                        f"{plural(saved.rows, 'row')} saved to {saved.folder}")  # fmt: skip
+        elif saved.ligands:  # pasted or read from a file: they came from no row
+            message = f"{plural(saved.ligands, 'ligand file')} saved to {saved.folder}"
         else:
             message = f"Saved to {saved.folder}"
         if saved.failed:
             message += f"; {plural(len(saved.failed), 'ligand')} could not be written"
         if skipped:
-            message += f"; {plural(skipped, 'row')} had no structure"
+            message += f"; {plural(skipped, SKIPPED_AS.get(source.kind, 'row'))} had no structure"
         if dropped:
             message += f". Left out of the receptor: {', '.join(dropped)}"
-        ctx.show_message(message)
+        say(ctx, message)
 
     title = f"Saving docking files for {protein}…" if protein else "Saving docking files…"
     return ctx.run(title, work, done)
@@ -266,16 +361,46 @@ def dock_rows(
     box: Box | None,
     options: vina.Options,
     rescore: bool = False,
+    conformers: int = 1,
 ):
     """Dock (or rescore) the ligands of *column* at *oids* against *protein*, as a job.
 
     Returns the job, or None when there is nothing to dock.
     """
-    cells = ctx.structure_inputs(column, oids)
-    if not cells:
+    if not len(oids):
         return None
-    return _dock_job(ctx, protein, structure, lambda: ligand_mols(cells),
-                     row_names(ctx, oids), box, options, rescore)  # fmt: skip
+    source = LigandSource(TABLE, column=column, oids=np.asarray(oids))
+    return dock_ligands(ctx, protein, structure, source, box, options, rescore, conformers)
+
+
+#: what a source's skipped inputs are called in the message a run ends with
+SKIPPED_AS = {TABLE: "row", TEXT: "line", FILE: "record"}
+
+
+def dock_ligands(
+    ctx: ToolContext,
+    protein: str,
+    structure: Structure,
+    source: LigandSource,
+    box: Box | None,
+    options: vina.Options,
+    rescore: bool = False,
+    conformers: int = 1,
+):
+    """Dock (or rescore) everything *source* holds against *protein*, as a job.
+
+    Returns the job, or None when the source holds nothing to dock. The source is read inside
+    the job, so a long file does not hold up the dialog. A ligand with no 3D coordinates of its
+    own is given *conformers* conformers there (:func:`dockable`).
+    """
+    if source.rows() and not len(source.oids):
+        return None
+    if source.kind == TEXT and not source.text.strip():
+        return None
+    if source.kind == FILE and not source.path:
+        return None
+    return _dock_job(ctx, protein, structure, ligand_reader(ctx, source), box, options,
+                     rescore, SKIPPED_AS.get(source.kind, "row"), conformers)  # fmt: skip
 
 
 def rescore_kept(
@@ -291,45 +416,67 @@ def rescore_kept(
     """
     if not poses:
         return None
-    return _dock_job(ctx, protein, structure, lambda: [mol_from_text(p.molblock) for p in poses],
-                     [pose.ligand for pose in poses], None, options, True)  # fmt: skip
+    kept = list(poses)
+    return _dock_job(ctx, protein, structure,
+                     lambda _cancel: [(p.ligand, mol_from_text(p.molblock)) for p in kept],
+                     None, options, True, "pose")  # fmt: skip
 
 
 def _dock_job(
     ctx: ToolContext,
     protein: str,
     structure: Structure,
-    ligands: Callable[[], list[Chem.Mol | None]],
-    names: Sequence[str],
+    ligands: Callable[[CancelToken | None], list[tuple[str, Chem.Mol | None]]],
     box: Box | None,
     options: vina.Options,
     rescore: bool,
+    skipped_as: str = "row",
+    conformers: int = 1,
 ):
     """The background run behind docking and rescoring: *ligands* is read in the job (reading
-    and embedding structures is work), and the poses are kept with the protein."""
+    and embedding structures is work), and the poses are kept with the protein.
+
+    *ligands* names each molecule as it reads it, since a file's names are not known until it
+    has been read.
+
+    Each ligand goes to Vina as one job a conformer (:func:`dockable`), and what comes back is
+    gathered into one result for the ligand (:func:`_merged`): the chemist asked for a ligand's
+    best poses, not for each conformer's.
+    """
     label = "Rescoring poses…" if rescore else f"Docking into {protein}…"
     cache = ctx.cache_folder("vina")
+    # a rescore scores poses where they already stand, so it never builds a conformer: one is
+    # made only for an input that has no 3D coordinates at all
+    settings = conformer_settings(1 if rescore else conformers)
 
     def work(job):
         receptor = pdbqt.receptor(structure)
-        made = [with_coordinates(mol) for mol in ligands()]
-        # a blank cell, or a structure RDKit could not read, is skipped rather than docked
-        usable = [(i, mol) for i, mol in enumerate(made) if mol is not None]
-        skipped = len(made) - len(usable)
+        read = ligands(job.cancel_token)
+        names = [name for name, _mol in read]
+        # a blank cell, a line or record that would not parse, is skipped rather than docked
+        usable: list[tuple[int, Chem.Mol]] = []
+        skipped = 0
+        for i, (_name, mol) in enumerate(read):
+            made = dockable(mol, settings)
+            if not made:
+                skipped += 1
+            usable.extend((i, one) for one in made)
         job.report(0, len(usable))
         many = run.rescore_many if rescore else run.dock_many
         try:
             results = many(receptor.pdbqt, [mol for _i, mol in usable], box, options,
                            progress=job.report, cancel=job.cancel_token, cache=cache)  # fmt: skip
         except Cancelled as stop:  # the ligands that finished are still worth their rows
-            kept = _for_rows(cancelled_partial(stop), usable)
-            raise Cancelled((receptor, kept, skipped)) from stop
-        return receptor, _for_rows(results, usable), skipped
+            kept = _merged(cancelled_partial(stop), usable, options.poses)
+            raise Cancelled((receptor, kept, skipped, names)) from stop
+        return receptor, _merged(results, usable, options.poses), skipped, names
 
     def done(result) -> None:
+        from .tool import say
+
         if result is None:
             return
-        receptor, results, skipped = result
+        receptor, results, skipped, names = result
         run_poses = docked_poses(protein, results, names, rescore=rescore, skipped=skipped,
                                  scoring=options.scoring)  # fmt: skip
         poses = len(run_poses.poses)
@@ -340,21 +487,48 @@ def _dock_job(
         if failed:
             message += f"; {failed} could not be docked"
         if skipped:
-            message += f"; {plural(skipped, 'row')} had no structure"
+            message += f"; {plural(skipped, skipped_as)} had no structure"
         if receptor.dropped:
             left = ", ".join(receptor.dropped)
             message += f". Left out of the receptor: {left}"
-        ctx.show_message(message)
+        say(ctx, message)
 
     return ctx.run(label, work, done, keep_partial=True)
 
 
-def _for_rows(
-    results: Sequence[run.Docked], usable: Sequence[tuple[int, Chem.Mol]]
+def _merged(
+    results: Sequence[run.Docked], usable: Sequence[tuple[int, Chem.Mol]], keep: int
 ) -> list[run.Docked]:
-    """The results with each one's ``index`` back on the row it came from (blank rows were
-    not sent to Vina, so the engine counted only the ligands it was given)."""
-    return [replace(d, index=usable[d.index][0]) for d in results if d.index < len(usable)]
+    """One result a ligand, with its ``index`` back on the input it came from.
+
+    The engine counted only the conformers it was given, several of which can belong to one
+    ligand (and blank inputs were not sent at all), so the poses of a ligand's conformers are
+    gathered here, sorted by affinity and ranked afresh, at most *keep* of them: the chemist
+    asked for that many poses of the ligand. A ligand fails only when every one of its
+    conformers did, and then it carries the first error.
+
+    Vina reports each pose's RMSD against the best pose of its own run, so where a ligand was
+    docked as several conformers those numbers are each within one conformer's run.
+    """
+    order: list[int] = []
+    poses: dict[int, list[vina.Pose]] = {}
+    errors: dict[int, str] = {}
+    for docked in results:
+        if docked.index >= len(usable):
+            continue
+        row = usable[docked.index][0]
+        if row not in poses:
+            order.append(row)
+            poses[row], errors[row] = [], ""
+        poses[row].extend(docked.poses)
+        if docked.error and not errors[row]:
+            errors[row] = docked.error
+    out: list[run.Docked] = []
+    for row in order:
+        best = sorted(poses[row], key=lambda pose: pose.affinity)[: max(1, keep)]
+        ranked = tuple(replace(pose, rank=k) for k, pose in enumerate(best, 1))
+        out.append(run.Docked(row, ranked, "" if ranked else errors[row]))
+    return out
 
 
 def row_names(ctx: ToolContext, oids: np.ndarray) -> list[str]:
@@ -434,7 +608,7 @@ def show_runs(ctx: ToolContext, protein: str, number: int | None = None):
 def remove_run(ctx: ToolContext, panel, run: DockedPoses) -> bool:
     """Forget *run* (Remove Run): the panel shows the protein's next newest, or closes when
     none are left."""
-    from .tool import macromolecule_workspace
+    from .tool import macromolecule_workspace, say
 
     if not macromolecule_workspace(ctx).drop_docked(run.protein, run.number):
         return False
@@ -443,7 +617,7 @@ def remove_run(ctx: ToolContext, panel, run: DockedPoses) -> bool:
         dock = panel.parent()
         if dock is not None:
             dock.close()
-    ctx.show_message(f"Removed run {run.number} of {run.protein}")
+    say(ctx, f"Removed run {run.number} of {run.protein}")
     return True
 
 

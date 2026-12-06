@@ -36,7 +36,7 @@ from typing import TYPE_CHECKING
 
 import shiboken6
 from PySide6.QtCore import QByteArray
-from PySide6.QtWidgets import QMenuBar, QWidget
+from PySide6.QtWidgets import QMenuBar, QStatusBar, QWidget
 
 from chemsuite.core import layout
 
@@ -93,13 +93,15 @@ class DocumentPanels(DockHost):
         menu_bar: QMenuBar | None,
         on_close: Callable[[], None] | None,
         docks: bool = False,
+        status: QStatusBar | None = None,
     ) -> ToolWindow:
         """Show *widget* in a new tool window of the document; with *docks*, one that can
-        hold panels of its own (:class:`PanelWindow`)."""
+        hold panels of its own (:class:`PanelWindow`). *status* is the widget's status strip,
+        which the window wears at its foot."""
         window = self.window
         make = PanelWindow if docks else ToolWindow
         shown = make(widget, title, name=lambda: window.document_name, menu_bar=menu_bar,
-                     on_close=on_close)  # fmt: skip
+                     on_close=on_close, status=status)  # fmt: skip
         window.windowTitleChanged.connect(shown.retitle)
         self.windows.append(shown)
         shown.destroyed.connect(lambda _o=None, w=shown: self._forget_window(w))
