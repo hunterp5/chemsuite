@@ -362,8 +362,9 @@ class SettingsStore:
         included."""
         merged = settings.copy()
         if self.path.is_file():
-            merged = self.load()
-            _merge(self.user, settings, merged)
+            there = self.load().to_dict()
+            _merge(self.user.to_dict(), settings.to_dict(), there)
+            merged, _problems = from_dict(there)
         self.user = merged
         self.path.parent.mkdir(parents=True, exist_ok=True)
         text = json.dumps(merged.to_dict(), indent=2, sort_keys=True)
@@ -383,22 +384,19 @@ class SettingsStore:
         return self.policy.locked(key)
 
 
-def _merge(base: Any, mine: Any, theirs: Any) -> None:
-    """Put into *theirs* each field *mine* changed from *base* (all three the same dataclass).
-    A dict field (tool options, shortcuts, themes) merges key by key; any other field is taken
-    whole."""
-    for item in fields(mine):
-        was, now, there = (getattr(x, item.name) for x in (base, mine, theirs))
-        if is_dataclass(now):
-            _merge(was, now, there)
-        elif isinstance(now, dict) and isinstance(was, dict) and isinstance(there, dict):
-            for key in was.keys() | now.keys():
-                if key not in now:
-                    there.pop(key, None)
-                elif key not in was or was[key] != now[key]:
-                    there[key] = copy.deepcopy(now[key])
-        elif now != was:
-            setattr(theirs, item.name, copy.deepcopy(now))
+def _merge(was: dict[str, Any], now: dict[str, Any], there: dict[str, Any]) -> None:
+    """Put into *there* each value *now* changed from *was* (settings as dicts): sections and
+    dict settings (tool options, shortcuts, themes) merge key by key, a key *now* dropped is
+    dropped, and any other value is taken whole."""
+    for key in was.keys() | now.keys():
+        if key not in now:
+            there.pop(key, None)
+            continue
+        old, new, theirs = was.get(key), now[key], there.get(key)
+        if isinstance(new, dict) and isinstance(old, dict) and isinstance(theirs, dict):
+            _merge(old, new, theirs)
+        elif key not in was or old != new:
+            there[key] = copy.deepcopy(new)
 
 
 def add_recent(settings: Settings, path: str) -> None:
