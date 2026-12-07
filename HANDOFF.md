@@ -188,6 +188,11 @@ other machine can pick it up. Update it at the end of a session that leaves work
   (and its `-m openmm` real run), ratchets: green. **Owed by hand on 5GNK** with D1/D2's
   checks: Analyze… a 1 ns run, the window and plot, RMSF colors, cluster rows and the jump.
   **Next:** D3 (restraints from a selection) or D5 (checkpoints, the GPU per run).
+  **Known edge, not fixed:** a cluster row keeps its frame's *index* in the player's strided
+  list. A run over the 512 MB cap played while running (stride from the protocol), stopped
+  early and analyzed (stride from what was written) has two strides, and the jump lands on the
+  wrong frame. Rare at today's sizes (5GNK at 10 ps is ~1,000 frames); keeping the frame's time
+  instead of its index would fix it.
   **Tools ▸ Pharmacophores** (`macromolecule/ui/pharmacophores.py`, the bridge in
   `tools/macromolecule/pharmacophore.py`), 31 tests. Where it differs from the plan's H2
   bullets is listed at the top of `docs/PHARMACOPHORE_PLAN.md` — worth reading before H3, in

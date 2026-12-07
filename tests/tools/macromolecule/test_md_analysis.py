@@ -118,5 +118,9 @@ def test_nothing_to_make_or_no_frames_is_a_problem(kinase, tmp_path) -> None:
     nothing = AnalysisSettings(table=False, colour=False, clusters=False)
     assert md_analysis.problem(ctx, record.key, nothing) == "Choose something to make"
     assert md_analysis.problem(ctx, "gone", AnalysisSettings()) == "Choose a run"
+    assert md_analysis.written(record) == len(SHIFTS)
+    late = AnalysisSettings(skip_ns=len(SHIFTS) * 0.01)
+    assert md_analysis.problem(ctx, record.key, late) == "Skip First leaves no frame to analyze"
+    assert md_analysis.problem(ctx, record.key, AnalysisSettings(skip_ns=0.05)) == ""
     record.trajectory.unlink()
     assert "no frames" in md_analysis.problem(ctx, record.key, AnalysisSettings())

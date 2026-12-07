@@ -46,6 +46,7 @@ from chemsuite.macromolecule.structure import store
 from chemsuite.macromolecule.structure.model import Structure
 from chemsuite.macromolecule.workspace.session import SET
 from chemsuite.simulate import frames_analysis as fa
+from chemsuite.simulate import trajectory
 
 from . import played
 from .played import PlayError
@@ -53,7 +54,8 @@ from .rows import FRAME_COLUMN, LIGAND_COLUMN, RUN_COLUMN, ligand_rows
 from .tool import ccd, macromolecule_workspace, say
 
 #: columns a cluster row carries beside a ligand row's own (and RUN_COLUMN, FRAME_COLUMN)
-CLUSTER_COLUMN, SIZE_COLUMN, SHARE_COLUMN = "Cluster", "Cluster Size", "Share (%)"
+#: named apart from the Cluster tool's own "Cluster" column, which a compound table may hold
+CLUSTER_COLUMN, SIZE_COLUMN, SHARE_COLUMN = "MD Cluster", "MD Cluster Size", "MD Share (%)"
 #: RMSF (Å) at which each next grade starts, and the grades' colors (blue, white, red)
 RMSF_BOUNDS = (0.75, 1.25, 2.0, 3.0)
 RMSF_GRADES = ((0.19, 0.39, 0.82), (0.55, 0.69, 0.92), (0.92, 0.92, 0.92), (0.95, 0.6, 0.5),
@@ -93,7 +95,31 @@ def problem(ctx: ToolContext, key: str, settings: AnalysisSettings) -> str:
         return "This run has no frames on this machine"
     if not (settings.table or settings.colour or settings.clusters):
         return "Choose something to make"
+    if settings.skip_ns > 0 and skipped(record, settings.skip_ns) >= written(record):
+        return "Skip First leaves no frame to analyze"
     return ""
+
+
+def written(record) -> int:
+    """How many frames of the run are on disk."""
+    try:
+        return trajectory.count_frames(record.trajectory)
+    except (OSError, ValueError):
+        return 0
+
+
+def skip_frames(skip_ns: float, frame_ps: float) -> int:
+    """How many frames *skip_ns* of production leaves out, frames *frame_ps* apart."""
+    return int(round(skip_ns * 1000.0 / frame_ps)) if frame_ps > 0 else 0
+
+
+def skipped(record, skip_ns: float) -> int:
+    """How many of the run's frames on disk *skip_ns* leaves out."""
+    try:
+        interval = trajectory.read_header(record.trajectory).interval_ps
+    except (OSError, ValueError):
+        return 0
+    return skip_frames(skip_ns, interval)
 
 
 def analyse_run(ctx: ToolContext, key: str, settings: AnalysisSettings) -> Job | None:
@@ -111,6 +137,9 @@ def analyse_run(ctx: ToolContext, key: str, settings: AnalysisSettings) -> Job |
     except PlayError as err:
         say(ctx, str(err))
         return None
+    ran = np.zeros(s.n_atoms, bool)  # atoms the run lacked stand still in every frame
+    ran[made.into] = True
+    active = active & ran
     choices = ligand_choices(s)
     named = [r for r, label in choices if label == settings.ligand]
     ligand = named[0] if named else (choices[0][0] if choices else -1)
@@ -118,21 +147,28 @@ def analyse_run(ctx: ToolContext, key: str, settings: AnalysisSettings) -> Job |
 
     def work(job: Job):
         frames = made.more()
-        skip = int(round(settings.skip_ns * 1000.0 / made.frame_ps)) if made.frame_ps else 0
+        skip = skip_frames(settings.skip_ns, made.frame_ps)
         if skip >= len(frames):
             raise ValueError("Skip First leaves no frame to analyze")
-        result = fa.analyse_frames(s, frames[skip:], made.frame_ps, ligand=ligand,
-                                   active=active, first=skip, cutoff=settings.cutoff)  # fmt: skip
+        result = fa.analyse_frames(
+            s, frames[skip:], made.frame_ps, ligand=ligand, active=active, first=skip,
+            cutoff=settings.cutoff, progress=job.report, cancel=job.cancel_token,
+        )  # fmt: skip
         rows = cluster_rows(s, frames, result, ligand, record.protein, key, cache, job)
         return result, rows
 
     def done(found) -> None:
         result, rows = found
         said = [f"Analyzed {plural(result.n_frames, 'frame')} of {record.protein}"]
-        if settings.colour and colour_by_rmsf(session, record.protein, result):
+        now = session.display(record.protein)
+        fresh = now is not None and now.structure is s  # edited meanwhile: its residues moved
+        if not fresh and (settings.colour or settings.clusters):
+            said.append(f"{record.protein} changed meanwhile, so it was not colored and no "
+                        "cluster rows were added")  # fmt: skip
+        if fresh and settings.colour and colour_by_rmsf(session, record.protein, result):
             labels = ", ".join(s.residue_label(r) for r in result.most_mobile())
             said.append(f"most mobile {labels}")
-        if settings.clusters and rows and rows[LIGAND_COLUMN]:
+        if fresh and settings.clusters and rows and rows[LIGAND_COLUMN]:
             ctx.add_rows(rows, f"Clusters of {record.protein}'s run", structures=[LIGAND_COLUMN])
             said.append(plural(len(rows[LIGAND_COLUMN]), "cluster"))
         if settings.table:

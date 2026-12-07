@@ -103,3 +103,17 @@ def test_frames_must_fit_the_structure() -> None:
     s, _atp = kinase()
     with pytest.raises(ValueError):
         fa.analyse_frames(s, np.zeros((1, 3, 3)), 10.0)
+
+
+def test_progress_is_heard_and_a_stop_is_honored() -> None:
+    from chemsuite.core.jobs import Cancelled, CancelToken
+
+    s, atp = kinase()
+    frames = frames_with_ligand_moved([0.0, 0.0, 0.0])
+    heard = []
+    fa.analyse_frames(s, frames, 10.0, ligand=atp, progress=lambda k, n: heard.append((k, n)))
+    assert heard == [(0, 3), (1, 3), (2, 3)]
+    token = CancelToken()
+    token.cancel()
+    with pytest.raises(Cancelled):
+        fa.analyse_frames(s, frames, 10.0, ligand=atp, cancel=token)

@@ -63,6 +63,7 @@ class AnalyzeDialog(ToolDialog):
             help="Frames in the first part of production are left out, while the complex "
             "settles. RMSD is measured against the first frame kept.",
         )  # fmt: skip
+        self.skip.valueChanged.connect(lambda *_: self.refresh())
         more = self.section("More Options", collapsed=True)
         self.cutoff = more.row(
             "Cluster Cutoff", _spin(0.5, 10.0, 0.5, md_analysis.fa.CUTOFF, " Å"),

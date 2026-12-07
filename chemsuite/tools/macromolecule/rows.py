@@ -35,7 +35,7 @@ LIGAND_ID_COLUMN = "Ligand ID"
 LIGAND_COLUMN = "Ligand"
 BOND_ORDERS_COLUMN = "Bond Orders"
 #: a pose taken from an MD run (a cluster's representative): the run's key and its frame there
-RUN_COLUMN, FRAME_COLUMN = "MD Run", "Frame"
+RUN_COLUMN, FRAME_COLUMN = "MD Run", "MD Frame"
 #: the columns that say what a row shows in the workbench: editing one follows the row again
 ROW_COLUMNS = (PROTEIN_COLUMN, LIGAND_ID_COLUMN, LIGAND_COLUMN)
 SOURCE_TITLES = {

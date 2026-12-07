@@ -311,9 +311,15 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
     Skip First, Cluster Cutoff (More Options, 2 Å), and the three outputs. RMSF colors go
     through `session.select` + `session.colour` as conservation's do, in fixed grades (0.75,
     1.25, 2, 3 Å) so runs compare. Cluster rows reuse `rows.ligand_rows` on the frame's
-    coordinates, with `MD Run` and `Frame` (in `rows.py`, so `follow.py` needs no engine): a
+    coordinates, with `MD Run` and `MD Frame` (in `rows.py`, so `follow.py` needs no engine;
+    every MD column is prefixed, since the Cluster tool writes a plain `Cluster`): a
     current cluster row sets the frame and focuses the ligand while the protein plays that run,
     and draws as a pose otherwise.
+  - Atoms the run lacked (parts left out of it) are taken out of `active`, since they stand
+    still in every frame and would read as rigid. The interaction loop reports progress and
+    honors Stop (about 16 s per 1,000 frames of 1ATP's 3,070 atoms). Skip First past the frames
+    on disk is the dialog's problem; a protein edited while it runs gets the table but no
+    colors or rows.
   - The run's own waters are not in the played frames, so bridges through them are not counted
     (D2's choice); solvent analysis is still to come with the whole-box frames.
   - Checked by `tests/simulate/test_frames_analysis.py`, `tests/tools/macromolecule/

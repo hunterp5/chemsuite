@@ -41,11 +41,13 @@ Qt-free: numpy, scipy and the structure.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
 from scipy.spatial import cKDTree
 
+from chemsuite.core.jobs import CancelToken, check
 from chemsuite.macromolecule.chem import interactions as contacts
 from chemsuite.macromolecule.structure.model import AMINO, NUCLEIC, Structure
 
@@ -160,10 +162,13 @@ def analyse_frames(
     active: np.ndarray | None = None,
     first: int = 0,
     cutoff: float = CUTOFF,
+    progress: Callable[[int, int], None] | None = None,
+    cancel: CancelToken | None = None,
 ) -> RunAnalysis:
     """Measure *frames* ``(k, n, 3)`` of *s* (fitted on its α-carbons, :data:`frame_ps` apart),
     the residue *ligand* as the ligand (-1 for none). *first* is the index of ``frames[0]``
-    among the frames read, so frame numbers match the player's."""
+    among the frames read, so frame numbers match the player's. *progress* hears (frames done,
+    frames) as the interactions are found, the slow part; *cancel* is checked at each frame."""
     frames = np.asarray(frames, dtype=np.float32)  # a played run's, up to its memory cap
     if frames.ndim != 3 or frames.shape[1:] != (s.n_atoms, 3) or not len(frames):
         raise ValueError(f"frames of {s.n_atoms} atoms are (k, n, 3), at least one")
@@ -197,19 +202,27 @@ def analyse_frames(
         rmsd_ligand=displacement(frames, reference, heavy, on),
         rmsf_residues=result.rmsf_residues,
         rmsf=result.rmsf,
-        contacts=held_contacts(s, frames, mine, active),
+        contacts=held_contacts(s, frames, mine, active, progress, cancel),
         cluster=cluster,
         clusters=clusters,
     )
 
 
 def held_contacts(
-    s: Structure, frames: np.ndarray, query: np.ndarray, active: np.ndarray
+    s: Structure,
+    frames: np.ndarray,
+    query: np.ndarray,
+    active: np.ndarray,
+    progress: Callable[[int, int], None] | None = None,
+    cancel: CancelToken | None = None,
 ) -> dict[str, tuple[bool, ...]]:
     """Each interaction of the *query* atoms, and whether it holds in each frame; the most
     occupied first."""
     held: dict[str, set[int]] = {}
     for k, frame in enumerate(frames):
+        check(cancel)
+        if progress is not None:
+            progress(k, len(frames))
         found = contacts.find(s.with_coords(frame), query, active)
         for kind, partner in zip(found.kind.tolist(), found.b.tolist(), strict=True):
             label = s.residue_label(int(s.residue_of[partner]))
