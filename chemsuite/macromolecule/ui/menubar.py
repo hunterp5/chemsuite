@@ -74,6 +74,8 @@ CLEAR = "clear"  # every structure removed: an empty workspace
 PREPARE = "prepare"  # hydrogens, flips and protonation states (Tools ▸ Prepare…)
 INSPECT = "inspect"  # every issue and choice, to tick and overrule (Tools ▸ Inspect…)
 MINIMISE = "minimise"  # a prepared protein minimised, as a new one (Tools ▸ Minimise…)
+SIMULATE = "simulate"  # molecular dynamics of a prepared protein (Tools ▸ Simulate…)
+SIMULATIONS = "simulations"  # the document's MD runs, listed (Tools ▸ Simulations)
 DOCK = "dock"  # dock the table's ligands into a pocket (Tools ▸ Dock…)
 RESCORE = "rescore"  # score poses that already exist (Tools ▸ Rescore Poses…)
 PHARMACOPHORE = "pharmacophore"  # build one from the pocket (Tools ▸ Pharmacophore…)
@@ -314,6 +316,13 @@ def _tools(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     relax = _command(menu, "Minimize…", commands, MINIMISE)
     relax.setEnabled(MINIMISE in commands and bool(panel.session.displays))
     relax.setToolTip("Relax a prepared protein in OpenMM, added as a new protein")
+    simulate = _command(menu, "Simulate…", commands, SIMULATE)
+    simulate.setEnabled(SIMULATE in commands and bool(panel.session.displays))
+    simulate.setToolTip("Molecular dynamics of a prepared protein in a box of water, in OpenMM; "
+                        "the run is listed in the Simulations pane")  # fmt: skip
+    runs = _command(menu, "Simulations", commands, SIMULATIONS)
+    runs.setEnabled(SIMULATIONS in commands)
+    runs.setToolTip("The MD runs made in this document: how each went, and Stop for one running")
     menu.addSeparator()
     dock = _command(menu, "Dock…", commands, DOCK)
     dock.setEnabled(DOCK in commands and bool(panel.session.displays))

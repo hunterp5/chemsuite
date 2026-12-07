@@ -165,6 +165,10 @@ class Solvated:
         edges = " × ".join(f"{e:.0f}" for e in self.box)
         return f"{', '.join(parts)}, box {edges} Å"
 
+    def to_json(self) -> dict[str, Any]:
+        return {"waters": self.waters, "positive": self.positive, "negative": self.negative,
+                "box": list(self.box)}  # fmt: skip
+
     @classmethod
     def from_json(cls, saved: Any) -> Solvated:
         if not isinstance(saved, dict):

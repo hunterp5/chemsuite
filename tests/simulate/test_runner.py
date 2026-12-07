@@ -418,3 +418,20 @@ def test_a_run_the_worker_refuses_names_the_problem(fake, monkeypatch) -> None:
     with pytest.raises(BuildError) as raised:
         fake.md(_system(), ForceFieldSpec(), np.zeros((5, 3)), MdSpec(), "run.dcd")
     assert raised.value.problems[0].label == "A/ZN 1"
+
+
+def test_a_worker_in_wsl_is_sent_the_trajectory_as_wsl_sees_it(monkeypatch) -> None:
+    sent: list[dict] = []
+
+    def request(self, op, body, **options):
+        sent.append(body)
+        return {"ok": False, "error": "stopped here"}
+
+    monkeypatch.setattr(Simulator, "request", request)
+    system = _system()
+    xyz = np.zeros((system.n_atoms, 3))
+    for where, wanted in ((Interpreter("/opt/py", wsl=True), "/mnt/c/cache/md/run/x.dcd"),
+                          (Interpreter(sys.executable), r"C:\cache\md\run\x.dcd")):  # fmt: skip
+        with pytest.raises(SimulateError, match="stopped here"):
+            Simulator(where).md(system, ForceFieldSpec(), xyz, MdSpec(), r"C:\cache\md\run\x.dcd")
+        assert sent[-1]["trajectory"] == wanted

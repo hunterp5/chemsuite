@@ -2121,8 +2121,8 @@ the right-click menus:
   Selection…** and **Clear Selection**.
 - **Display:** **Show**, **Hide**, **Color** and **Label** (on the selection), **Hydrogens**
   (on every protein) and **Surface ▸** (below).
-- **Tools:** **Prepare…**, **Inspect…**, **Minimize…**, **Dock…** and **Rescore Poses…**
-  (below), **Pharmacophore…** and **Pharmacophores** (below), **Measure ▸**, **Ligands to
+- **Tools:** **Prepare…**, **Inspect…**, **Minimize…**, **Simulate…** and **Simulations**,
+  **Dock…** and **Rescore Poses…** (below), **Pharmacophore…** and **Pharmacophores** (below), **Measure ▸**, **Ligands to
   Table** and **Interactions to Table** (below).
 - **View:** **Frame Selection** (F), **Reset View**, **Ligand ▸** (**Focus ▸** a ligand in
   its pocket, **Pocket Surface ▸**, **Clear Focus**), **Interactions**, **Interaction Types ▸**,
@@ -2615,6 +2615,67 @@ protein and listed in the **Poses** panel beside the pocket they were docked int
 is where the work was done; **Copy to Table** puts the ones you choose into the table, where
 each becomes a row linked to its protein, draws in its pocket when its row is current, and
 answers plots, filters and SAR as anything else does.
+### Simulate
+
+**Tools ▸ Simulate…** (in the viewer's **Tools** menu) runs molecular dynamics of a prepared
+protein and its ligands in [OpenMM](https://openmm.org), which must be set up first (see
+[Setting up OpenMM](#setting-up-openmm)). A protein edited after it was prepared must be
+prepared again first. The parts left out in the structures list are left out of the run, and
+with several models (NMR) the model shown is run.
+
+Each run goes through the same steps:
+
+1. The complex is minimized as **Minimize** does, with ff14SB in GBn2.
+2. It is put in a rhombic dodecahedron of TIP3P water, with Na⁺ and Cl⁻ to neutralize it
+   and the **Salt** on top.
+3. It is heated from 50 K over 50 ps.
+4. It is equilibrated with its heavy atoms held, and the hold is let go in three steps: every
+   heavy atom, then the backbone alone, then the backbone at a quarter of the force.
+5. Production runs at constant temperature (Langevin) and 1 bar, and writes a frame every
+   **Frame Every**.
+
+A transition metal is held by its site, not simulated. Each N, O or S within 2.9 Å of it after
+the minimization stays within 0.2 Å of its distance, and every other N, O or S, water included,
+is kept beyond 2.9 Å. The run lists each site it held. A ligand bound to a held metal is
+named, since its movement is then not its own.
+
+| Setting | Default | What it changes |
+|---|---|---|
+| **Production** | 10 ns | How long the run goes on after equilibration, writing frames. |
+| **Temperature** | 300 K | The temperature it is heated to and held at. |
+| **Equilibration** (More Options) | 1000 ps | How long the restraints take to let go. No frames are written. |
+| **Time Step** | 4 fs | 4 fs with each hydrogen made 3 amu heavier (its heavy atom lighter by as much), or 2 fs with true masses. |
+| **Frame Every** | 10 ps | How often production writes a frame. |
+| **Box Padding** | 10 Å | The water around the complex in every direction. |
+| **Salt** | 150 mM | NaCl added beside the neutralizing ions. |
+| **Water in Frames** | Keep | Frames hold the whole box, so the water can be studied later. Unticked, they hold the complex alone, about a tenth the size. |
+| **Seed** | Random | The thermostat's seed. The same seed on the same machine repeats a run. |
+
+The settings are remembered until chemsuite closes. A run waits only for another run, never for
+the rest of chemsuite's work, so the table and the viewer stay free while it goes. Only one run
+goes at a time; a second waits in the **Jobs** list until the first ends. The computer is kept
+awake meanwhile.
+
+**Simulations** (Tools ▸ Simulations) is a pane beside the viewer. It lists every run of the
+document, newest first. A run in progress shows its step, how far it has got, the temperature
+and its speed in ns/day. **Stop** ends it at its next report and keeps the frames written so
+far. Below the list are the chosen run's settings, the box (waters, ions and atoms), how each
+step went, the platform, anything to check (⚠: a temperature that was not held, no frame
+written, a held metal site), and its folder.
+
+A run's files stay in chemsuite's cache folder (`md/runs/` within it), not in the document: the
+frames are far too large. Each run's folder holds:
+
+- `trajectory.dcd`, the frames;
+- `system.json`, the solvated system;
+- `start.npy`, the positions when the dynamics began;
+- `run.json`, what was run and how it went.
+
+The document keeps each run's record and where its files are. On another computer, or after
+the cache is cleared, the run says **(missing)**. **Show Folder** opens the folder. **Forget**
+takes a run off the list and leaves its files. A run still going when the document was saved
+reopens as stopped. Playing a trajectory in the viewer and analyzing it come later.
+
 
 Prepare the protein first: Vina types an atom by the hydrogens on it, so a structure with none
 is turned away with a line pointing at **Tools ▸ Prepare…**.

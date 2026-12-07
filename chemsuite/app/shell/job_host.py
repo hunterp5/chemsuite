@@ -33,7 +33,7 @@ from PySide6.QtCore import QEventLoop, QTimer
 from PySide6.QtWidgets import QApplication, QProgressDialog, QWidget
 
 from .error_report import details_of, show_error
-from .jobs import QUEUE, QUICK, Job, JobRunner
+from .jobs import QUEUED_LANES, QUICK, Job, JobRunner
 from .jobs_ui import duration
 from .settings_hub import settings_hub
 
@@ -104,12 +104,12 @@ class JobHost:
                 job.set_summary("Not applied: the document was closed")
                 return
             on_done(result)
-            if job.lane == QUEUE and job.elapsed > NOTIFY_AFTER_S:
+            if job.lane in QUEUED_LANES and job.elapsed > NOTIFY_AFTER_S:
                 self.message(f"{label.rstrip('…')}: done", 8000)
                 self.notify_unseen(job, job.summary or "Done")
 
         job.finished.connect(finished)
-        if lane == QUEUE:
+        if lane in QUEUED_LANES:
             job.failed.connect(lambda err: self.alive() and self.report_failure(job, err))
         else:
             job.failed.connect(lambda err: self.alive() and self.show_error(label, err))

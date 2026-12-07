@@ -251,8 +251,9 @@ class ToolContext:
         """Run *work* in the background; *on_done* runs on the GUI thread when it finishes.
 
         Heavy work goes in the job queue (one job at a time, in order); pass ``lane=QUICK``
-        for short interactive work that should never wait behind it. The window stays usable
-        throughout. A message shown from *on_done* becomes the job's result line.
+        for short interactive work that should never wait behind it, and ``lane=LONG`` for a run
+        of hours (molecular dynamics), which waits only for another of its kind. The window stays
+        usable throughout. A message shown from *on_done* becomes the job's result line.
 
         With *keep_partial*, a cancelled job whose work raised ``Cancelled(partial=…)`` still
         calls *on_done* with that partial result, so finished rows are written, not thrown away.

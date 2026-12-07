@@ -31,8 +31,9 @@ the background, depth cue and camera, ``reports`` each protein's last preparatio
 preparation still being reviewed (:mod:`.reviews`), ``prepared`` what each preparation left
 besides the structure (:mod:`.prepared`), ``alignments`` the alignments made
 (:mod:`.alignments`) and ``pharmacophores`` those kept in the proteins' frames
-(:mod:`.pharmacophores`; the last six were added later, so each is optional and an older
-chemsuite simply ignores it). A state from a newer chemsuite is kept as it was and saved back
+(:mod:`.pharmacophores`), and ``md_runs`` the molecular dynamics runs made (:mod:`.md_runs`;
+the last seven were added later, so each is optional and an older chemsuite simply ignores
+it). A state from a newer chemsuite is kept as it was and saved back
 unchanged rather than half read.
 """
 
@@ -47,6 +48,7 @@ from chemsuite.core.assets import AssetHost
 
 from .alignments import Alignments
 from .events import Event
+from .md_runs import MdRuns
 from .pharmacophores import Kept, Pharmacophores
 from .poses import DockedPoses, runs_from_json
 from .prepared import PreparedRecord
@@ -94,6 +96,9 @@ class MacromoleculeWorkspace:
         #: the pharmacophores kept, in the order they were made
         self.pharmacophores = Pharmacophores()
         self.pharmacophores.changed.connect(self._count)
+        #: the MD runs made, in the order they were started (their frames are in the cache)
+        self.md_runs = MdRuns()
+        self.md_runs.changed.connect(lambda _key: self._count())
         #: emitted with a protein id when its docking runs change (kept, removed or moved)
         self.runsChanged = Event()
         #: while the viewer is open: its view settings now
@@ -136,6 +141,7 @@ class MacromoleculeWorkspace:
             if made is not None and isinstance(protein, str):
                 self.records[protein] = made
         self.alignments.load(saved.get("alignments"))
+        self.md_runs.load(saved.get("md_runs"))
         self._changes = 0
 
     def _count(self) -> None:
@@ -284,8 +290,8 @@ class MacromoleculeWorkspace:
     def take(self, saved: Any, *, replace: bool) -> None:
         """A session file's saved state, its structures added already under ids free here:
         with *replace* it stands in for the session's (focus and view included); otherwise
-        it is added beside what is here. Reports, poses, reviews, records, alignments and
-        pharmacophores come with it."""
+        it is added beside what is here. Reports, poses, reviews, records, alignments,
+        pharmacophores and MD runs come with it."""
         incoming = MacromoleculeWorkspace(self.store, saved)
         state = incoming._pending
         if replace:  # what the structures had before is not the session's
@@ -293,6 +299,7 @@ class MacromoleculeWorkspace:
                 kept.clear()
             self.alignments.clear()
             self.pharmacophores.clear()
+            self.md_runs.clear()
             self.session().set_state(state)
             if incoming.view:
                 self.view = dict(incoming.view)
@@ -307,6 +314,9 @@ class MacromoleculeWorkspace:
         for kept in incoming.pharmacophores:  # under ids free here (replace is a parameter)
             self.pharmacophores.put(Kept("", kept.protein, kept.hypothesis, kept.visible,
                                          kept.hidden))  # fmt: skip
+        for run in incoming.md_runs:
+            if self.md_runs.get(run.key) is None:
+                self.md_runs.add(run)
         self._changes += 1
 
     def clear(self) -> None:
@@ -343,8 +353,9 @@ class MacromoleculeWorkspace:
         records = {id: record for id, record in self.records.items() if id in here}
         aligned = self.alignments.to_json(here)
         pharmacophores = self.pharmacophores.to_json(here)
+        simulated = self.md_runs.to_json(here)
         if not (session or view or kept or docked or pending or records or aligned
-                or pharmacophores):  # fmt: skip
+                or pharmacophores or simulated):  # fmt: skip
             return None
         saved = {"version": VERSION, "session": session, "view": view}
         if kept:
@@ -359,6 +370,8 @@ class MacromoleculeWorkspace:
             saved["alignments"] = aligned
         if pharmacophores:
             saved["pharmacophores"] = pharmacophores
+        if simulated:
+            saved["md_runs"] = simulated
         return saved
 
     def close(self) -> None:

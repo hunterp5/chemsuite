@@ -64,6 +64,8 @@ POSES_ID = "protein-poses"
 INSPECT_ID = "protein-inspect"
 #: the Pharmacophores panel (``chemsuite.macromolecule.ui.pharmacophores.TOOL_ID``)
 PHARMACOPHORES_ID = "protein-pharmacophores"
+#: the Simulations panel (``chemsuite.macromolecule.ui.md_runs.TOOL_ID``)
+SIMULATIONS_ID = "protein-simulations"
 #: the document part holding the protein workspace
 WORKSPACE_KEY = "protein_workspace"  # a saved name: kept, so every document opens
 KIND = "protein"
@@ -94,6 +96,8 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         RESCORE,
         SAVE_SESSION,
         SHOW_TABLE,
+        SIMULATE,
+        SIMULATIONS,
         SUPERPOSE,
         MacromoleculePanel,
     )
@@ -122,6 +126,8 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         PREPARE: lambda: open_prepare(ctx),
         INSPECT: lambda: open_inspect(ctx),
         MINIMISE: lambda: open_minimise(ctx),
+        SIMULATE: lambda: open_simulate(ctx),
+        SIMULATIONS: lambda: show_simulations(ctx),
         DOCK: lambda: open_dock(ctx),
         RESCORE: lambda: open_rescore(ctx),
         PHARMACOPHORE: lambda: open_pharmacophore(ctx),
@@ -383,6 +389,24 @@ def open_minimise(ctx: ToolContext):
     return show(ctx)
 
 
+def open_simulate(ctx: ToolContext):
+    from .simulate_dialog import open_simulate as show
+
+    return show(ctx)
+
+
+def show_simulations(ctx: ToolContext):
+    from .simulate import show_simulations as show
+
+    return show(ctx)
+
+
+def restore_simulations(ctx: ToolContext, state: dict):
+    from .simulate import restore_simulations as reopen
+
+    return reopen(ctx, state)
+
+
 def open_dock(ctx: ToolContext):
     from .dock_dialog import open_dock as show
 
@@ -500,5 +524,14 @@ TOOLS = [
         restore=restore_poses,
         requires=("gemmi",),
         tip="The poses of the last docking run, beside the pocket they were docked into",
+    ),
+    Tool(
+        id=SIMULATIONS_ID,
+        title="Simulations",
+        menu=(),  # the viewer's own Tools menu holds it; this entry reopens the panel
+        open=show_simulations,
+        restore=restore_simulations,
+        requires=("gemmi",),
+        tip="The molecular dynamics runs made in this document, and how each went",
     ),
 ]

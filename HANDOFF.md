@@ -125,7 +125,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
     mate's, so it waits on the biological assembly (holistic review item 5). The review counts
     a ligand only with 4 heavy atoms or more (D3O, peroxide and nitrite are not ligands), and
     measures a ligand held to a metal apart.
-  - **Next: D6 stage 2, Phase C's decision (MD_PLAN's D6).** Phases A and B are built, and both
+  - **Later: D6 stage 2, Phase C's decision (MD_PLAN's D6).** Phases A and B are built, and both
     measurements ran on the 49 metal entries (`samples/prepare/out/md-metal-plain/` and
     `md-metal-1264/`, the tables in MD_PLAN). No element validates: 12-6-4 keeps contacts far
     better than the plain ion but every tetrahedral zinc takes 2–3 waters and sits at 6, so
@@ -160,6 +160,17 @@ other machine can pick it up. Update it at the end of a session that leaves work
   hidden features; saved under `pharmacophores` of the protein workspace, remapped by session
   files, moved with its protein by Superpose in the same undo step), the layer
   (`macromolecule/look/pharmacophore.py`, on new `spheres`/`cones` in `look/mesh.py`) and
+- **MD D1 built: Tools ▸ Simulate… and the Simulations pane (2026-12-07, Windows; "D1 as
+  built" in `docs/MD_PLAN.md`, the user guide's Simulate).** A run of a prepared protein goes on
+  a new job lane (`LONG`, beside the queue) in a worker of its own. Its record is kept with
+  the document (`md_runs` in the protein workspace), and its files are in `cache/md/runs/<key>`
+  (`simulate/pipeline.py` writes them). Local tests pass: `test_pipeline` (including one real
+  crambin run under `-m openmm`), `test_jobs*`, `test_md_runs`, `test_simulate_ui` (including
+  a real run through the app path under `-m openmm`), `test_runner`, `test_protein_tool`,
+  `test_minimise_ui`, and the architecture and import ratchets. Fixed on the way: a WSL
+  interpreter was sent the trajectory's Windows path. **Not done yet:** a run by hand in the app
+  on 5GNK (descriptors computed while it goes, Stop, save and reopen). `md_review` still runs its own copy of the chain (see MD_PLAN). **Next: D2**,
+  playing a run's frames in the models bar through the uid map in the folder's `run.json`.
   **Tools ▸ Pharmacophores** (`macromolecule/ui/pharmacophores.py`, the bridge in
   `tools/macromolecule/pharmacophore.py`), 31 tests. Where it differs from the plan's H2
   bullets is listed at the top of `docs/PHARMACOPHORE_PLAN.md` — worth reading before H3, in

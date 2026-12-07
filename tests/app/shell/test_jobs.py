@@ -138,6 +138,44 @@ def test_quick_lane_does_not_wait_for_the_queue(qtbot, runner: JobRunner) -> Non
     qtbot.waitUntil(lambda: not heavy.running, timeout=5000)
 
 
+def test_long_lane_runs_beside_the_queue_one_at_a_time(qtbot, runner: JobRunner) -> None:
+    from chemsuite.app.shell.jobs import FINISHED, LONG, QUEUE, QUEUED
+
+    long_work, long_release = _gate()
+    first = runner.submit("md", long_work, lane=LONG)
+    second = runner.submit("md 2", lambda job: "second", lane=LONG)
+    qtbot.waitUntil(lambda: first.state == RUNNING, timeout=5000)
+    heavy = runner.submit("descriptors", lambda job: 1, lane=QUEUE)
+    qtbot.waitUntil(lambda: heavy.state == FINISHED, timeout=5000)  # never waits for MD
+    assert first.running and second.state == QUEUED
+    long_release.set()
+    qtbot.waitUntil(lambda: second.state == FINISHED, timeout=5000)
+
+
+def test_a_job_moves_only_within_its_lane(qtbot, runner: JobRunner) -> None:
+    from chemsuite.app.shell.jobs import LONG, QUEUE
+
+    queue_work, queue_release = _gate()
+    long_work, long_release = _gate()
+    busy = runner.submit("busy", queue_work, lane=QUEUE)
+    busy_long = runner.submit("busy md", long_work, lane=LONG)
+    qtbot.waitUntil(lambda: busy.state == RUNNING and busy_long.state == RUNNING, timeout=5000)
+    a = runner.submit("a", lambda job: None, lane=QUEUE)
+    md = runner.submit("md", lambda job: None, lane=LONG)
+    b = runner.submit("b", lambda job: None, lane=QUEUE)
+    assert runner.move(b, -1)  # past "a", over the MD run between them
+    assert runner.queued_jobs == [b, a, md]
+    assert not runner.move(md, -1)  # first of its own lane
+    queue_release.set()
+    long_release.set()
+    qtbot.waitUntil(lambda: runner.active_jobs == [], timeout=5000)
+
+
+def test_an_unknown_lane_is_refused(runner: JobRunner) -> None:
+    with pytest.raises(ValueError, match="lane"):
+        runner.submit("lost", lambda job: None, lane="slow")
+
+
 def test_failure_keeps_traceback_and_cancel_all_by_owner(qtbot, runner: JobRunner) -> None:
     from chemsuite.app.shell.jobs import FAILED, QUEUE
 
@@ -162,7 +200,7 @@ def test_failure_keeps_traceback_and_cancel_all_by_owner(qtbot, runner: JobRunne
 
 
 def test_keep_awake_follows_the_queue(qtbot, qapp, monkeypatch) -> None:
-    from chemsuite.app.shell.jobs import QUEUE
+    from chemsuite.app.shell.jobs import LONG, QUEUE
     from chemsuite.core.jobs import awake
 
     calls: list[bool] = []
@@ -177,6 +215,12 @@ def test_keep_awake_follows_the_queue(qtbot, qapp, monkeypatch) -> None:
         release.set()
         qtbot.waitUntil(lambda: not job.running, timeout=5000)
         assert calls == [True, False]
+        work, release = _gate()
+        md = runner.submit("md", work, lane=LONG)  # a run of hours holds it too
+        assert calls == [True, False, True]
+        release.set()
+        qtbot.waitUntil(lambda: not md.running, timeout=5000)
+        assert calls == [True, False, True, False]
     finally:
         runner.shutdown()
 

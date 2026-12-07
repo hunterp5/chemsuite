@@ -31,6 +31,7 @@ import numpy as np
 
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.core.jobs.lines import LineWorker, WarmWorkers, WorkerError, child_environment
+from chemsuite.core.wsl import windows_to_wsl
 
 from . import worker as worker_script
 from .config import Interpreter
@@ -261,7 +262,8 @@ class Simulator(LineWorker):
             "platform": platform,
             "free": sorted(int(i) for i in free),
             "metal_contacts": [[int(i), int(j)] for i, j in metal_contacts],
-            "trajectory": str(trajectory),
+            # the worker writes the file: in WSL, through the Windows drive it is mounted on
+            "trajectory": windows_to_wsl(trajectory) if self.where.wsl else str(trajectory),
         }
 
         def event(found: dict) -> None:
@@ -376,6 +378,12 @@ def platforms_seen(where: Interpreter) -> tuple[str, ...]:
 def worker_for(where: Interpreter) -> Simulator:
     """The warm worker for this interpreter, started on first use."""
     return _WORKERS.get(where)
+
+
+def dedicated(where: Interpreter) -> Simulator:
+    """A worker of its own, not the warm one: for a run of hours, which would otherwise hold
+    the warm worker (and every minimization waiting on it) until it ends. The caller closes it."""
+    return Simulator(where)
 
 
 def close_workers() -> None:

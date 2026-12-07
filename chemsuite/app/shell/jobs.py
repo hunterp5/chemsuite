@@ -26,6 +26,9 @@ Lanes:
 - ``QUEUE``: heavy work (descriptors, conformers, MMP, maps…) runs one job at a time, in the
   order queued. Queued jobs can be cancelled or moved before they start, and the computer is
   kept awake while any is waiting or running.
+- ``LONG``: a run of hours (molecular dynamics) runs one at a time in a queue of its own,
+  beside ``QUEUE``, so the rest of the app's heavy work does not wait for it to end. It keeps
+  the computer awake too.
 - ``QUICK``: short or interactive work (opening files, a panel's statistics) starts at once on
   a small thread pool, never waiting behind the queue.
 """
@@ -49,7 +52,9 @@ from chemsuite.core.jobs.parallel import default_workers, process_pool, stop_poo
 
 log = logging.getLogger(__name__)
 
-QUEUE, QUICK = "queue", "quick"
+QUEUE, QUICK, LONG = "queue", "quick", "long"
+#: the lanes whose jobs wait their turn, one at a time each
+QUEUED_LANES = (QUEUE, LONG)
 QUEUED, RUNNING, FINISHED, FAILED, CANCELLED = (
     "queued",
     "running",
@@ -264,16 +269,19 @@ class JobRunner(QObject):
         super().__init__(parent)
         self._threads = QThreadPool(self)
         self._threads.setMaxThreadCount(threads)
-        self._heavy = QThreadPool(self)  # the queue's one worker
-        self._heavy.setMaxThreadCount(1)
+        #: each queued lane's one worker thread, its jobs waiting in order, and the one running
+        self._lanes: dict[str, QThreadPool] = {}
+        for lane in QUEUED_LANES:
+            self._lanes[lane] = QThreadPool(self)
+            self._lanes[lane].setMaxThreadCount(1)
         self._pool: ProcessPoolExecutor | None = None
         self._wide: ProcessPoolExecutor | None = None  # one worker, many threads (wide_process)
         self._pool_lock = threading.Lock()  # jobs on two threads may both want the pool first
         #: Settings ▸ General ▸ Processor cores, read on the GUI thread (see process_pool)
         self._pool_workers: int | None = None
         self._jobs: list[Job] = []  # every job not cleared, in the order submitted
-        self._waiting: list[tuple[Job, Callable[[Job], Any]]] = []
-        self._current: Job | None = None
+        self._waiting: list[tuple[Job, Callable[[Job], Any]]] = []  # every queued lane's
+        self._current: dict[str, Job] = {}  # each queued lane's running job
         self._awake = KeepAwake() if keep_awake else None
         #: when the last job ended with nothing left to run (None: work is running or queued)
         self._idle_since: float | None = time.monotonic()
@@ -325,6 +333,8 @@ class JobRunner(QObject):
         owner: object = None,
         document: str = "",
     ) -> Job:
+        if lane != QUICK and lane not in QUEUED_LANES:
+            raise ValueError(f"No job lane {lane!r}")
         if self._pool is None and self._pool_workers is None:
             self._pool_workers = self._configured_workers()  # on the GUI thread, see process_pool
         self._idle_since = None
@@ -344,14 +354,18 @@ class JobRunner(QObject):
         return job
 
     def _pump(self) -> None:
-        if self._current is None and self._waiting:
-            job, fn = self._waiting.pop(0)
-            self._current = job
-            self._heavy.start(_Runnable(job, fn))
+        for lane, threads in self._lanes.items():
+            if lane in self._current:
+                continue
+            entry = next((e for e in self._waiting if e[0].lane == lane), None)
+            if entry is not None:
+                self._waiting.remove(entry)
+                self._current[lane] = entry[0]
+                threads.start(_Runnable(*entry))
 
     def _ended(self, job: Job) -> None:
-        if job is self._current:
-            self._current = None
+        if self._current.get(job.lane) is job:
+            del self._current[job.lane]
             self._pump()
         self._update_awake()
         if self._busy():
@@ -398,7 +412,7 @@ class JobRunner(QObject):
 
     def _update_awake(self) -> None:
         if self._awake is not None:
-            self._awake.hold(self._current is not None or bool(self._waiting))
+            self._awake.hold(bool(self._current) or bool(self._waiting))
 
     def _trim(self) -> None:
         ended = [j for j in self._jobs if not j.running]
@@ -423,14 +437,16 @@ class JobRunner(QObject):
         return [job for job in self.active_jobs if job.owner is owner]
 
     def move(self, job: Job, delta: int) -> bool:
-        """Move a queued job earlier (negative) or later in the queue."""
-        index = next((i for i, e in enumerate(self._waiting) if e[0] is job), None)
+        """Move a queued job earlier (negative) or later in its lane's queue."""
+        mine = [i for i, e in enumerate(self._waiting) if e[0].lane == job.lane]
+        index = next((k for k, i in enumerate(mine) if self._waiting[i][0] is job), None)
         if index is None:
             return False
-        target = max(0, min(len(self._waiting) - 1, index + delta))
+        target = max(0, min(len(mine) - 1, index + delta))
         if target == index:
             return False
-        self._waiting.insert(target, self._waiting.pop(index))
+        a, b = mine[index], mine[target]
+        self._waiting.insert(b, self._waiting.pop(a))
         self.changed.emit()
         return True
 
@@ -461,7 +477,7 @@ class JobRunner(QObject):
         self.cancel_all()
         deadline = time.monotonic() + timeout_ms / 1000
         stopped = True
-        for threads in (self._threads, self._heavy):
+        for threads in (self._threads, *self._lanes.values()):
             left = max(0, int((deadline - time.monotonic()) * 1000))
             stopped = threads.waitForDone(left) and stopped
         if not stopped:

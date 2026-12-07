@@ -228,6 +228,38 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
 - **D1 — the run in the app.** Tools ▸ Simulate…, the run kept as a document part by path
   (decision 2), a Runs pane listing each with its status, and progress as it goes. Follows the
   Campaign pane (`tools/generate/campaign.py`) for a long run watched from a panel.
+
+  **D1 as built (2026-12-07).** The user's calls: a run gets a job lane of its own and a
+  worker process of its own, so a run of hours holds up neither the queue nor the warm worker
+  Minimize and Prepare use; and production opens at 10 ns, equilibration at the gated 1 ns.
+  - `simulate/pipeline.py` is the chain `md_review._one` ran, Qt-free: minimize (GBn2), solvate
+    (TIP3P), hold the metal sites, run. `run_complex` writes `trajectory.dcd`, `system.json`
+    (the solvated spec), `start.npy` (its positions, float32) and `run.json` (`MdRun`) into one
+    folder, fills `Trajectory.protein`, reports progress on the whole run's ps (each step's own
+    `time_ps` restarts at zero), and a stop raises `Cancelled(MdRun)` with what was written.
+    **`md_review` still runs its own copy:** it times each step and names the step that failed,
+    and the gate's bench test reads those numbers, so moving it onto the pipeline is left for
+    the next time the gate is rerun.
+  - `app/shell/jobs.py` has a third lane, `LONG`: one at a time, never behind `QUEUE`, keeping
+    the computer awake; a queued job moves only within its own lane. `runner.dedicated(where)`
+    is a worker closed when the run ends. `Simulator.md` now sends the trajectory's path as WSL
+    sees it (`/mnt/c/…`) to a WSL interpreter; it sent the Windows path before, which nothing
+    caught because the gate ran a native one.
+  - `macromolecule/workspace/md_runs.py`: `MdRunRecord` (plain JSON, so the workspace does not
+    import the engine) and `MdRuns`, saved under `md_runs`; a run saved running reads back as
+    stopped, and the record leaves the trajectory's per-atom uids in the folder's `run.json`.
+  - Tools ▸ Simulate… (`tools/macromolecule/simulate_dialog.py`, `simulate.py`) on a prepared
+    protein, the parts left out and the model shown as Minimize takes them; the metal sites
+    held (`metals="restrain"`). Folders are `cache/md/runs/<key>`.
+  - The Simulations pane (`macromolecule/ui/md_runs.py`): the runs newest first with a live
+    status (step, ns of ns, K, ns/day) and progress bar, the chosen run's details, Stop, Show
+    Folder and Forget (which leaves the files). The bridge keeps each job by run key, so a pane
+    opened later can still stop it.
+  - Checked by `tests/simulate/test_pipeline.py` (a stand-in worker, and one real run of
+    crambin under `-m openmm`), `tests/app/shell/test_jobs.py`,
+    `tests/macromolecule/workspace/test_md_runs.py` and
+    `tests/tools/macromolecule/test_simulate_ui.py` (the fake worker, and under `-m openmm` a
+    real run through the app: cache folder, own worker, record, pane).
 - **D2 — playing it.** The models bar steps a trajectory's frames; its docstring already says
   "trajectory frames later". This is where decision 5's map earns its place, since the frames
   hold solvent the protein does not.
