@@ -303,12 +303,19 @@ def show_simulations(ctx: ToolContext, key: str | None = None):
             can_play=lambda chosen: played.can_play(ctx, chosen),
             is_playing=lambda chosen: played.is_playing(ctx, chosen),
             scene=workspace.session().sceneChanged,
+            analyze=lambda chosen: _analyze(ctx, chosen),
         )
         for running, live in _LIVE.items():
             panel.set_live(running, live)
         ctx.add_panel(panel, panel.title(), beside=ctx.find_panel(TOOL_ID))
     panel.fill(key)
     return panel
+
+
+def _analyze(ctx: ToolContext, key: str):
+    from .md_analysis_dialog import open_analyze
+
+    return open_analyze(ctx, key)
 
 
 def restore_simulations(ctx: ToolContext, state: dict):

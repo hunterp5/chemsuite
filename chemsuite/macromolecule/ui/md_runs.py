@@ -21,7 +21,8 @@ with it), so the pane redraws whenever they change. A run going in this window a
 status, pushed in by whoever started it (:meth:`SimulationsPanel.set_live`): the step, how far
 the whole run has got, the temperature and the speed. The pane is told who to ask to stop a run
 (*stop*), to show its folder (*show_folder*), to forget it (*forget*) and to play its frames over
-its protein or stop playing them (*play*, with *can_play* and *is_playing* to ask), so it knows
+its protein or stop playing them (*play*, with *can_play* and *is_playing* to ask) and to analyze
+it (*analyze*), so it knows
 nothing of the jobs, the table or the tools.
 """
 
@@ -188,6 +189,7 @@ class SimulationsPanel(ToolPanel):
         can_play: Callable[[str], bool] | None = None,
         is_playing: Callable[[str], bool] | None = None,
         scene: Event | None = None,
+        analyze: Callable[[str], None] | None = None,
     ) -> None:
         super().__init__()
         self.runs = runs
@@ -197,6 +199,7 @@ class SimulationsPanel(ToolPanel):
         self._play = play
         self._can_play = can_play
         self._is_playing = is_playing
+        self._analyze = analyze
         self._live: dict[str, Live] = {}
         self._disconnects = [runs.changed.connect(lambda _key: self.fill())]
         if scene is not None:  # a run started or stopped playing in the viewer
@@ -237,6 +240,11 @@ class SimulationsPanel(ToolPanel):
                              "bar stepping them; while the run goes, new frames join as they "
                              "are written.")  # fmt: skip
         self.play.clicked.connect(self.play_run)
+        self.analyze = QPushButton("Analyze…")
+        self.analyze.setToolTip("Measure the run: RMSD and interactions per frame in a table "
+                                "of their own, the protein colored by RMSF, and the ligand's "
+                                "pose clusters as rows.")  # fmt: skip
+        self.analyze.clicked.connect(self.analyze_run)
         self.folder = QPushButton("Show Folder")
         self.folder.setToolTip("Open the folder that holds the run's trajectory and its files.")
         self.folder.clicked.connect(self.show_folder)
@@ -246,6 +254,7 @@ class SimulationsPanel(ToolPanel):
         buttons = QHBoxLayout()
         buttons.addWidget(self.stop)
         buttons.addWidget(self.play)
+        buttons.addWidget(self.analyze)
         buttons.addStretch(1)
         buttons.addWidget(self.folder)
         buttons.addWidget(self.remove)
@@ -314,10 +323,9 @@ class SimulationsPanel(ToolPanel):
         key = record.key if record is not None else ""
         on = bool(key) and self._is_playing is not None and self._is_playing(key)
         self.play.setText("Stop Playing" if on else "Play")
-        self.play.setEnabled(
-            on or (bool(key) and self._play is not None and self._can_play is not None
-                   and self._can_play(key))
-        )  # fmt: skip
+        framed = bool(key) and self._can_play is not None and self._can_play(key)
+        self.play.setEnabled(on or (framed and self._play is not None))
+        self.analyze.setEnabled(framed and self._analyze is not None)
         self.folder.setEnabled(record is not None and self._show_folder is not None)
         self.remove.setEnabled(
             record is not None and record.status != RUNNING and self._forget is not None
@@ -362,6 +370,10 @@ class SimulationsPanel(ToolPanel):
             self._play(self.key)
             self._update()
 
+    def analyze_run(self) -> None:
+        if self.key and self._analyze is not None:
+            self._analyze(self.key)
+
     def show_folder(self) -> None:
         if self.key and self._show_folder is not None:
             self._show_folder(self.key)
@@ -378,6 +390,6 @@ class SimulationsPanel(ToolPanel):
         for disconnect in self._disconnects:
             disconnect()
         self._stop = None
-        self._play = self._can_play = self._is_playing = None
+        self._play = self._can_play = self._is_playing = self._analyze = None
         self._show_folder = None
         self._forget = None

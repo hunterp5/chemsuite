@@ -17,7 +17,9 @@
 """The workbench follows the table's current row: its own pose, or the ligand it names.
 
 A row's pose is its ``Ligand`` when that is 3D and is not just the protein's residue (a ligand
-moved in the sketcher, or docked); otherwise the residue its ``Ligand ID`` names is focused.
+moved in the sketcher, or docked); otherwise the residue its ``Ligand ID`` names is focused. A pose
+taken from an MD run (its ``MD Run`` and ``Frame``) shows that frame instead while the protein
+plays the run: there the ligand residue is the pose.
 """
 
 from __future__ import annotations
@@ -31,8 +33,17 @@ from chemsuite.app.document.tools import ToolContext
 from chemsuite.core.table import Changed
 from chemsuite.core.table.events import CellsChanged
 from chemsuite.macromolecule.chem import ligands, poses
+from chemsuite.macromolecule.workspace import played
 
-from .rows import LIGAND_COLUMN, LIGAND_ID_COLUMN, PROTEIN_COLUMN, ROW_COLUMNS, mol_of
+from .rows import (
+    FRAME_COLUMN,
+    LIGAND_COLUMN,
+    LIGAND_ID_COLUMN,
+    PROTEIN_COLUMN,
+    ROW_COLUMNS,
+    RUN_COLUMN,
+    mol_of,
+)
 
 if TYPE_CHECKING:
     from chemsuite.macromolecule.workspace.session import WorkbenchSession
@@ -71,6 +82,12 @@ class TableRow:
             return False
         label = str(table.cell(LIGAND_ID_COLUMN, oid) or "") if LIGAND_ID_COLUMN in table else ""
         residue = ligands.residue_named(shown.structure, label) if label else -1
+        frame = self._frame(session, protein, oid)
+        if frame is not None and residue >= 0:
+            played.set_frame(session, protein, frame)
+            session.set_visible(protein, True)
+            session.focus(protein, residue)
+            return True
         pose = self._pose(oid)
         if pose is not None and (residue < 0 or not poses.same_pose(
                 shown.structure, residue, pose, shown.active, shown.model)):  # fmt: skip
@@ -110,6 +127,21 @@ class TableRow:
         keep = [i for i, (p, name) in enumerate(zip(proteins, ids, strict=True))
                 if p == protein and name in labels]  # fmt: skip
         return table.oids[np.array(keep, np.int64)], [ids[i] for i in keep]
+
+    def _frame(self, session: WorkbenchSession, protein: str, oid: int) -> int | None:
+        """The frame of the run *protein* plays that this row's pose came from, or None."""
+        table = self._ctx.table
+        if RUN_COLUMN not in table or FRAME_COLUMN not in table:
+            return None
+        run = str(table.cell(RUN_COLUMN, oid) or "")
+        shown = session.display(protein)
+        if not run or shown is None or played.playing(session, run) != protein:
+            return None
+        try:
+            frame = int(float(str(table.cell(FRAME_COLUMN, oid)))) - 1
+        except ValueError:
+            return None
+        return frame if 0 <= frame < shown.n_frames else None
 
     def _pose(self, oid: int):
         table = self._ctx.table

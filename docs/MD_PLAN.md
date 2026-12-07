@@ -296,6 +296,30 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
     `tests/macromolecule/workspace/test_played.py`, `tests/tools/macromolecule/test_played.py`
     (DCDs written with `trajectory.write_dcd`) and a pane-and-bar test in
     `test_simulate_ui.py`. **Not yet done by hand in the app** (with D1's 5GNK run).
+- **D4 — analysis, built 2026-12-07** (taken before D3, the user's pick). The user's calls:
+  the per-frame numbers go to **a new table window** with a line plot; each cluster's
+  representative becomes **a ligand row of the document's table**, like a docked pose.
+  - `simulate/frames_analysis.py` (Qt-free) measures the frames as the player reads them — in
+    the structure's atom order, fitted on Cα (`played.Reader`), so nothing is read twice and
+    every measure is named by the structure's own residues. RMSD against the first frame kept,
+    as `analyse.py` measures the gate (protein Cα on Cα; pocket on Cα; ligand on the pocket);
+    Cα RMSF; the ligand's interactions per frame through `chem.interactions.find`, keyed by
+    kind and partner residue, so occupancy is a column's mean; GROMOS clusters (Daura 1999) of
+    the ligand's heavy-atom poses fitted on the pocket, an even subset of 2,000 past that and
+    the rest joining their nearest center.
+  - `tools/macromolecule/md_analysis.py` and `md_analysis_dialog.py` (Analyze… in the pane):
+    Skip First, Cluster Cutoff (More Options, 2 Å), and the three outputs. RMSF colors go
+    through `session.select` + `session.colour` as conservation's do, in fixed grades (0.75,
+    1.25, 2, 3 Å) so runs compare. Cluster rows reuse `rows.ligand_rows` on the frame's
+    coordinates, with `MD Run` and `Frame` (in `rows.py`, so `follow.py` needs no engine): a
+    current cluster row sets the frame and focuses the ligand while the protein plays that run,
+    and draws as a pose otherwise.
+  - The run's own waters are not in the played frames, so bridges through them are not counted
+    (D2's choice); solvent analysis is still to come with the whole-box frames.
+  - Checked by `tests/simulate/test_frames_analysis.py`, `tests/tools/macromolecule/
+    test_md_analysis.py` (1ATP with two ATP poses: table columns, plot spec, RMSF colors, two
+    cluster rows, the frame jump) and the `-m openmm` crambin run analyzed in
+    `test_simulate_ui.py`.
 - **D3 — restraints from any selection.** Positional with a force constant, distances between
   picked atoms, frozen atoms; saved with the setup and drawn in the view.
 - **D4 — analysis.** RMSD, RMSF per residue coloring the cartoon, ligand RMSD and interaction

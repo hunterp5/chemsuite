@@ -29,7 +29,7 @@ from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.shell.jobs import LONG
 from chemsuite.macromolecule.ui.md_runs import TOOL_ID, Live, SimulationsPanel, details
 from chemsuite.macromolecule.workspace.md_runs import DONE, RUNNING, STOPPED, MdRunRecord
-from chemsuite.simulate import runner
+from chemsuite.simulate import frames_analysis, runner
 from chemsuite.simulate.config import Interpreter
 from chemsuite.simulate.dynamics import MdSpec
 from chemsuite.tools.macromolecule import minimise, played, simulate, tool
@@ -233,3 +233,6 @@ def test_a_real_run_from_the_app_keeps_its_frames(opened, qtbot, monkeypatch, tm
     assert frames.shape == (2, s.n_atoms, 3)
     ca = s.name == "CA"
     assert np.sqrt(((frames[0][ca] - s.xyz(0)[ca]) ** 2).sum(axis=1).mean()) < 2.0
+    measured = frames_analysis.analyse_frames(s, frames, made.frame_ps)  # and are measured
+    assert measured.n_frames == 2 and measured.rmsd_protein[0] < 1e-4
+    assert 0.0 < max(measured.rmsf) < 5.0

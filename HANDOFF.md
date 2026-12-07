@@ -178,7 +178,16 @@ other machine can pick it up. Update it at the end of a session that leaves work
   the end. Tests: `test_display_frames`, workspace and tools `test_played`, `test_simulate_ui`,
   `test_protein_ui`, `test_protein_tool`, ratchets: green. **Owed by hand in the app on 5GNK,
   with D1's check:** play while running, scrub, Focus Ligand at a late frame, save/reopen,
-  edit → stops. **Next: D3** (restraints from a selection) or D4 (analysis), the user's pick.
+  edit → stops.
+- **MD D4 built: Analyze… (2026-12-07, Windows; "D4 as built" in `docs/MD_PLAN.md`).** The
+  user's calls: per-frame numbers in a new table window with a line plot; cluster
+  representatives as ligand rows in the document's table. Engine `simulate/frames_analysis.py`
+  (RMSD, RMSF, interaction occupancy, GROMOS clusters) on the player's fitted frames; bridge
+  `tools/macromolecule/md_analysis.py` and its dialog; a cluster row shows its frame while the
+  run plays (`follow.py`). Tests: `test_frames_analysis`, `test_md_analysis`, `test_simulate_ui`
+  (and its `-m openmm` real run), ratchets: green. **Owed by hand on 5GNK** with D1/D2's
+  checks: Analyze… a 1 ns run, the window and plot, RMSF colors, cluster rows and the jump.
+  **Next:** D3 (restraints from a selection) or D5 (checkpoints, the GPU per run).
   **Tools ▸ Pharmacophores** (`macromolecule/ui/pharmacophores.py`, the bridge in
   `tools/macromolecule/pharmacophore.py`), 31 tests. Where it differs from the plan's H2
   bullets is listed at the top of `docs/PHARMACOPHORE_PLAN.md` — worth reading before H3, in

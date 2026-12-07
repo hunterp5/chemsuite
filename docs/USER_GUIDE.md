@@ -2699,7 +2699,46 @@ structure itself, never a frame.
 - A protein edited or prepared again since its run is not played: its atoms are no longer the
   run's.
 
-Analyzing a run comes later.
+#### Analyzing a run
+
+**Analyze…** in the Simulations pane measures the chosen run's frames, read as **Play** reads
+them: mapped onto the protein and fitted on its α-carbons.
+
+| Setting | Default | What it changes |
+|---|---|---|
+| **Run** | The run chosen | The run to measure. |
+| **Ligand** | The first | The ligand to follow, offered only when the protein has more than one (4 heavy atoms or more each). |
+| **Skip First** | 0 ns | Frames from the start of production that are left out while the complex settles. |
+| **Cluster Cutoff** (More Options) | 2.0 Å | How close two poses of the ligand must be to join one cluster. |
+| **Frames Table**, **Color by RMSF**, **Cluster Rows** (Output) | All on | What the analysis makes. |
+
+- **Frames Table** opens a new, unsaved window with one row per frame:
+  - **Frame**, the number the models bar shows, and **Time (ns)**;
+  - **RMSD Protein** (α-carbons), **RMSD Pocket** (protein heavy atoms within 5 Å of the
+    ligand) and **RMSD Ligand** (its heavy atoms, fitted on the pocket, so a ligand that leaves
+    shows it), all in Å against the first frame kept;
+  - **Cluster**, the frame's pose cluster;
+  - a 0/1 column for each interaction of the ligand held in at least 5% of the frames, named by
+    its kind and partner residue (`Hydrogen Bond A/ASP 855`), the most held first, at most 40
+    of them. The water and ions the run added are not in the frames, so only contacts with the
+    structure's own waters count.
+
+  A line plot of RMSD Ligand against time opens with it. Its other columns can be plotted,
+  filtered and summarized like any table's; the mean of an interaction's column is its
+  occupancy.
+- **Color by RMSF** colors each residue of the protein by how far its α-carbon moved about its
+  mean place: dark blue under 0.75 Å, light blue to 1.25 Å, white to 2 Å, salmon to 3 Å, red
+  beyond. These are colors set by hand, so they are saved with the document, and a scheme from
+  the **Color** menu replaces them. The status bar names the three most mobile residues.
+- **Cluster Rows** groups the ligand's poses (heavy-atom RMSD, fitted on the pocket) by the
+  GROMOS method: the frame with the most others within the cutoff starts a cluster with them,
+  and so on until every frame is in one. Each cluster's central pose becomes a row of this
+  table, the largest cluster first, linked to the protein like a docked pose, with **MD Run**,
+  **Frame**, **Cluster**, **Cluster Size** and **Share (%)** (of the frames analyzed). Making
+  a row current draws its pose in the pocket. If the protein is playing that run, it shows
+  the row's frame instead.
+
+A protein with no ligand gets the protein's RMSD, its RMSF and nothing else.
 
 
 Prepare the protein first: Vina types an atom by the hydrogens on it, so a structure with none
