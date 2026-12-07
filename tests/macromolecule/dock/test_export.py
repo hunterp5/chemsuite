@@ -22,7 +22,7 @@ import subprocess
 import pytest
 from rdkit import Chem
 
-from chemsuite.macromolecule.dock import export, vina
+from chemsuite.macromolecule.dock import export, pdbqt, vina
 from chemsuite.macromolecule.dock.box import Box
 
 BOX = Box((1.0, -2.5, 3.25), (20.0, 18.0, 16.0))
@@ -132,3 +132,29 @@ def test_the_saved_folder_docks_at_the_command_line(pocket, tmp_path) -> None:
     assert out == ["0001_80U_out.pdbqt"]  # the manifest's name, with Vina's suffix
     poses = vina._poses((tmp_path / export.OUT / out[0]).read_text(encoding="utf-8"))
     assert poses and poses[0].affinity < 0
+
+
+def test_flexible_side_chains_are_written_with_the_receptor(tmp_path, pocket) -> None:
+    s = pocket.structure
+    flexres = [r for r in range(s.n_residues) if str(s.res_seq[r]) in {"790", "797"}]
+    made = pdbqt.receptor(s, flexres=flexres)
+    assert made.flexible
+    saved = export.save(tmp_path, pocket.box, vina.Options(), made.pdbqt, flex_pdbqt=made.flexible)
+    assert export.FLEX in saved.files
+    assert (tmp_path / export.FLEX).read_text(encoding="utf-8") == made.flexible
+    config = (tmp_path / export.CONFIG).read_text(encoding="utf-8")
+    assert f"flex = {export.FLEX}" in config
+
+
+def test_a_rigid_run_writes_no_flex_file_and_no_flex_line(tmp_path, pocket) -> None:
+    saved = export.save(tmp_path, pocket.box, vina.Options(), pocket.receptor.pdbqt)
+    assert export.FLEX not in saved.files
+    assert not (tmp_path / export.FLEX).exists()
+    assert "flex" not in (tmp_path / export.CONFIG).read_text(encoding="utf-8")
+
+
+def test_the_config_alone_never_claims_flexible_side_chains(tmp_path, pocket) -> None:
+    """Without a receptor there is nothing for a flex file to be part of."""
+    saved = export.save(tmp_path, pocket.box, vina.Options(), None, flex_pdbqt="BEGIN_RES X A 1\n")
+    assert export.FLEX not in saved.files
+    assert "flex" not in (tmp_path / export.CONFIG).read_text(encoding="utf-8")

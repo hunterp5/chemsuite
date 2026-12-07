@@ -50,7 +50,7 @@ from chemsuite.macromolecule.dock import vina
 from chemsuite.macromolecule.dock.box import PADDING, Box
 from chemsuite.macromolecule.structure.model import Structure
 
-from . import dock
+from . import dock, flexres
 from .prepare_dialog import included_of, proteins, shown_protein, structure_of
 from .tool import dialog_parent, macromolecule_workspace
 
@@ -172,6 +172,17 @@ class DockDialog(ToolDialog):
             help="Vina's own function, or Vinardo (Quiroga & Villarreal, 2016), which scores "
             "hydrophobic contacts and hydrogen bonds differently.",
         )
+        self.flexible = flexres.FlexResChoice()
+        self.flexible.from_selection.clicked.connect(self._flex_from_selection)
+        self.flexible.near.clicked.connect(self._flex_near_box)
+        method.row(
+            "Flexible Side Chains",
+            self.flexible.field(),
+            help="Side chains Vina may turn while it docks, by residue. Selection takes what "
+            "is picked in the viewer; Near Box takes the side chains reaching into the search "
+            f"box, nearest first, at most {flexres.MAX_FLEXIBLE}. Scores from a flexible run "
+            "are not comparable with a rigid one.",
+        )
         self.exhaustiveness = QSpinBox()
         self.exhaustiveness.setRange(1, 64)
         self.exhaustiveness.setValue(_last.exhaustiveness)
@@ -260,6 +271,29 @@ class DockDialog(ToolDialog):
         if shown is None or not shown.selected.any():
             return s, None
         return s, np.asarray(shown.selected, bool)
+
+    # -- the flexible side chains ---------------------------------------------------------------
+    def _structure(self) -> Structure | None:
+        protein = self.protein.currentData()
+        return structure_of(self.ctx, protein) if isinstance(protein, str) else None
+
+    def _flex_from_selection(self) -> None:
+        s, protein = self._structure(), self.protein.currentData()
+        if s is None or not isinstance(protein, str):
+            return
+        workspace = macromolecule_workspace(self.ctx)
+        shown = workspace.session().display(protein) if workspace.started else None
+        if shown is None or not shown.selected.any():
+            self.report("Nothing is selected in the viewer")
+            return
+        self.flexible.fill(s, flexres.from_mask(s, np.asarray(shown.selected, bool)))
+
+    def _flex_near_box(self) -> None:
+        s, box = self._structure(), self.box()
+        if s is None or box is None:
+            self.report("There is no search box to look near yet")
+            return
+        self.flexible.fill(s, flexres.near_box(s, box, float(self.flexible.within.value())))
 
     def box(self) -> Box | None:
         """The search box as the dialog stands, or None when it cannot be worked out yet."""
@@ -361,7 +395,7 @@ class DockDialog(ToolDialog):
         if self.box() is None:
             source = dict(SOURCES)[self.source.value()]
             return f"There is nothing to put a box around ({source.lower()})"
-        return ""
+        return self.flexible.problem(self._structure())
 
     def verb(self) -> str:
         kind = self.where.value()
@@ -433,6 +467,7 @@ class DockDialog(ToolDialog):
             receptor=scope != CONFIG,
             ligands=scope == EVERYTHING,
             conformers=int(self.conformers.value()),
+            flexres=self.flexible.residues(s),
         )
 
     def run(self):
@@ -447,7 +482,8 @@ class DockDialog(ToolDialog):
         if source.kind == dock.FILE:
             _last_file = source.path
         return dock.dock_ligands(self.ctx, protein, s, source, box, _last,
-                                 conformers=int(self.conformers.value()))  # fmt: skip
+                                 conformers=int(self.conformers.value()),
+                                 flexres=self.flexible.residues(s))  # fmt: skip
 
 
 class RescoreDialog(ToolDialog):

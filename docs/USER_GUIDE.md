@@ -2657,6 +2657,26 @@ is turned away with a line pointing at **Tools ▸ Prepare…**.
   the **Energy range** (how far above the best pose to keep) and the **Seed** (the same seed
   docks the same way every time).
 
+- **Flexible Side Chains** are the side chains Vina may turn while it docks, by residue
+  (`A/MET 790`), which you can type or fill in. **Selection** takes the side chains of what is
+  picked in the viewer — click residues in the 3D view, the sequence strip or the tree, they all
+  feed the same selection. **Near Box** takes the side chains reaching into the search box,
+  nearest first, with the ångströms beside it saying how far past the box still counts. Leave
+  the field empty and the receptor is rigid. At most eight can turn: each one multiplies the
+  search. Only an amino acid's side chain can turn, and not glycine's, alanine's or proline's,
+  which have none to turn; name one anyway and the run says so and leaves it rigid.
+
+  A flexible pose is drawn with its side chains where Vina put them. The hydrogens are a
+  different matter: AutoDock merges a side chain's non-polar hydrogens into the heavy atoms, so
+  Vina never reports where those went, and they are hidden on a side chain that turned rather
+  than drawn where they used to be. Polar hydrogens — a serine's **HG**, a threonine's **HG1** —
+  do move and are drawn.
+
+  **Affinities from a flexible run are not comparable with a rigid one**: the two are different
+  calculations. Compare flexible with flexible. The search box has to hold the side chains as
+  well as the ligand — Vina will not move an atom outside it — so check the box still covers them
+  after choosing.
+
   Where a ligand was docked as several conformers, its **RMSD l.b.** and **RMSD u.b.** are
   each within the run of the conformer that pose came from, since that is what Vina reports.
 
@@ -2672,11 +2692,16 @@ no row, one pasted or read from a file — and `run.sh` / `run.bat`, which run
 receptor) or **Config** (the config alone). Config needs only a box, so it can be saved before
 the protein is prepared, or with no protein at all when the box is typed. It writes whichever
 source **Ligands from** chose, and builds its ligands exactly as a run inside chemsuite does:
+Flexible side chains are written out too: the receptor's rigid part, a `flex.pdbqt` beside it
+and a `flex` line in the config, so a saved run docks the same way at the command line as it
+would in the app.
+
 3D as it stands, one file a conformer, and **Method ▸ Conformers** built for a ligand that
 holds none. With this folder the docking can be done entirely outside chemsuite.
 
 Every run is kept, numbered in the order it was made and labelled with how it was scored
-("Run 2 · Rescored (vinardo)"), so a new run never overwrites an earlier one. The **Poses**
+("Run 2 · Rescored (vinardo)", "Run 3 · Docked (vina, flexible)"), so a new run never
+overwrites an earlier one. The **Poses**
 panel shows one protein's runs, one at a time: the list at its top chooses which, newest
 first, and **Remove Run** forgets the one shown (rows already copied to the table stay). It
 groups that run's poses by ligand, each ligand showing its best affinity and its poses under
@@ -2699,7 +2724,9 @@ Column** of structures over the rows you choose. The scores are a new run beside
 came from, which is left as it was, so the two functions can be compared pose by pose. Use it
 too to score a pose moved by hand in the sketcher.
 
-Docking is not yet covalent, does not move side chains, and docks one receptor at a time.
+Docking is not yet covalent and docks one receptor at a time. Covalent docking is not
+available: AutoDock Vina 1.2.7 has no covalent mode, and its own documentation lists it as
+planned rather than present, so chemsuite does not pretend to offer one.
 
 ### Align Sequences
 

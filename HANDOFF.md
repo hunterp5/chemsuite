@@ -1,9 +1,58 @@
-# Handoff: state of play (updated 2026-12-04, on Windows)
+# Handoff: state of play (updated 2026-12-06, on Windows)
 
 The rules live in `CLAUDE.md`; this file is only what is in flight, so the next session on the
 other machine can pick it up. Update it at the end of a session that leaves work open.
 
 ## In progress
+
+- **Known failure, Windows only: `pytest -n` kills its workers on GUI files** (seen 2026-12-06).
+  The selected set run as CLAUDE.md prescribes (`-n 8 --dist loadfile`) ends with workers dying
+  — `Windows fatal exception: access violation`, `[gw4] node down: Not properly terminated`,
+  sometimes `INTERNALERROR ... KeyError: <WorkerController gw9>` so no summary is printed. The
+  one stack that names a location is `tests/gui.py:194 delete_leftover_windows`, in a
+  yield-fixture teardown. **The `F` markers in that run are the crashes, not assertion
+  failures:** `-n 4` over `tests/app/table tests/app/plots tests/app/widgets` alone reproduces
+  it, and those files have nothing to do with whatever is being changed. So a dirty `-n` run on
+  this PC is not evidence of a regression — rerun the files that matter with `-n 0`, which is
+  green. Not investigated further; reopen only if it starts happening on Linux CI too.
+
+
+- **Flexible-receptor docking, done 2026-12-06 (Windows), not yet tried by hand in the app.**
+  The bundled Vina 1.2.7 already takes `--flex` and Meeko already writes the flexible half of
+  the receptor — `pdbqt.receptor` was discarding it at the `rigid, _flexible = ...` line. Now
+  `pdbqt.receptor(s, flexres=[...])` turns the named side chains, `Receptor.flexible` goes to
+  Vina as its own PDBQT, and each `Pose` carries `sidechains`, the pose's own `BEGIN_RES`
+  blocks. Chosen in the Dock dialog three ways (`tools/macromolecule/flexres.py`): the
+  viewer's selection, the side chains reaching into the search box (Gnina's `--flexdist`,
+  `NEAR = 3 Å`, capped at `MAX_FLEXIBLE = 8`), or typed as `A/MET 790`.
+  - **Found on the way, and worth knowing:** `Polymer.flexibilize_sidechain` wants a Meeko
+    monomer key, `"A:797"`, not an index (`pdbqt.monomer_key`). The side-chain molecules
+    `RDKitMolCreate` rebuilds **carry no atom names at all** (a serine comes back as bare
+    `CCO`), so the output PDBQT text is parsed instead — the names there match the structure's
+    exactly, which is what lets `with_side_chains` put the coordinates back.
+    `has_flexible_residues` is a method, not a property.
+  - **Hydrogens:** Meeko merges a side chain's non-polar hydrogens into the heavy atoms, so
+    Vina never reports where they went. After a 2.9 Å move they are stale, so
+    `with_side_chains` returns them as a `stale` mask and the pose display hides them;
+    polar ones (`HG`, `HG1`) are reported and do move. `prepare/templates.py` could re-place
+    them later if it proves worth it.
+  - **Measured on 5GNK** (the docking tests' own fixture): M790/M793/C797 move 2.9 Å from the
+    crystal and 3.1 Å between poses, so the effect is real.
+  - **Two things changed shape.** Pose JSON went from a positional list of six to named keys
+    (`from_json` still reads the old list, and a test holds that), because the old
+    `len(saved) != 6` check would have shut out every saved document. And the focus/pose
+    builders left `workspace/session.py` for a new `workspace/focus.py` as free functions
+    taking the session (as `inspected.look_at` does, no mixins) — session.py was 997 of 1,000
+    lines, so the ratchet left no room. `FOCUS_SITE`, `FOCUS_NEAR` and `POSE` moved with them.
+  - **Covalent docking is deliberately absent.** Vina 1.2.x has no covalent mode: its FAQ
+    lists it as planned, and the binary has no flag for it. Agreed with the user to let it
+    ride with Gnina, which has `--covalent_bond_order` / `--covalent_optimize_lig` in 1.3.
+    Gnina itself cannot be bundled — the releases are a single Linux-only asset of
+    1.36–1.96 GB, CUDA-built, GPL-2 via OpenBabel — so it stays an optional external engine.
+  - Tests: `tests/macromolecule/dock/test_pdbqt.py` (+9), `test_vina.py` (+4, two `slow` using
+    the real binary), `tests/macromolecule/workspace/test_poses.py` (+3) and a new
+    `tests/tools/macromolecule/test_flexres.py` (7). `tests/macromolecule/` and
+    `tests/tools/macromolecule/` are green (878 passed).
 
 - **Architecture review done** (2026-12-05, Windows; rules in `docs/ARCHITECTURE.md`). Every
   package but `app` and `tools` is Qt-free by default; cross-tool code lives in `tools/shared`

@@ -46,7 +46,49 @@ def test_a_run_survives_its_saved_form() -> None:
     saved = RUN.to_json()
     assert DockedPoses.from_json(saved) == RUN
     assert RUN.ligands == ("ethanol", "phenol") and RUN.best == -9.1
-    assert RUN.kind == DOCKED and saved["poses"][1][2] == -7.25
+    assert RUN.kind == DOCKED and saved["poses"][1]["affinity"] == -7.25
+
+
+def test_poses_saved_as_a_list_of_six_still_open() -> None:
+    """A document from before poses were saved by name: the six fields in their old order."""
+    old = {
+        "protein": "1ATP",
+        "poses": [["ethanol", 1, -8.5, 0.0, 0.0, MOLBLOCK]],
+        "failed": 1,
+        "skipped": 2,
+    }
+    read = DockedPoses.from_json(old)
+    assert read is not None
+    assert read.poses == (Pose("ethanol", 1, -8.5, 0.0, 0.0, MOLBLOCK),)
+    assert read.poses[0].sidechains == ""  # a rigid run, as every run was then
+    assert read.flexible == ()
+    # a list of any other length is damage, not an old pose
+    assert DockedPoses.from_json({"protein": "1ATP", "poses": [["ethanol", 1]]}) is None
+
+
+def test_a_flexible_run_remembers_which_side_chains_could_turn() -> None:
+    block = "BEGIN_RES MET A 790\nATOM      1  CB  MET A 790       1.0   2.0   3.0\nEND_RES\n"
+    flexible = DockedPoses(
+        "1ATP",
+        (Pose("ethanol", 1, -8.5, 0.0, 0.0, MOLBLOCK, block),),
+        scoring="vina",
+        number=3,
+        flexible=("A/MET 790", "A/CYS 797"),
+    )
+    assert DockedPoses.from_json(flexible.to_json()) == flexible
+    assert flexible.label == "Run 3 · Docked (vina, flexible)"
+    assert flexible.poses[0].sidechains == block
+
+
+def test_flexible_side_chains_are_found_again_by_label() -> None:
+    class Fake:
+        n_residues = 3
+
+        def residue_label(self, r: int) -> str:
+            return ["A/MET 790", "A/GLY 791", "A/CYS 797"][r]
+
+    run = DockedPoses("1ATP", RUN.poses, flexible=("A/CYS 797", "A/SER 999"))
+    assert run.flexible_on(Fake()) == [2]  # the label that is gone is passed over
 
 
 def test_a_rescore_keeps_what_kind_of_run_it_was_and_how_it_was_scored() -> None:

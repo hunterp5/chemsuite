@@ -54,6 +54,7 @@ from .vina import Options
 
 #: what is written, under the folder the chemist chose
 CONFIG = "vina.conf"
+FLEX = "flex.pdbqt"
 RECEPTOR = "receptor.pdbqt"
 LIGANDS = "ligands"
 OUT = "out"
@@ -89,8 +90,10 @@ class Saved:
     command: str = ""
 
 
-def config_text(box: Box, options: Options, receptor: str | None = RECEPTOR) -> str:
-    """The Vina config file: the receptor, the search box and the conditions.
+def config_text(
+    box: Box, options: Options, receptor: str | None = RECEPTOR, flex: str | None = None
+) -> str:
+    """The Vina config file: the receptor, its flexible side chains, the box and the conditions.
 
     The ligands are left out on purpose — they are the command's argument. ``cpu`` is left out
     too, so Vina uses every core it finds, which is what one ligand at a time wants (chemsuite
@@ -99,6 +102,8 @@ def config_text(box: Box, options: Options, receptor: str | None = RECEPTOR) -> 
     lines = ["# Written by chemsuite. Run from this folder:", f"#   {command_line()}", ""]
     if receptor:
         lines.append(f"receptor = {receptor}")
+        if flex:
+            lines.append(f"flex = {flex}")
         lines.append("")
     centre = ("center_x", "center_y", "center_z")
     size = ("size_x", "size_y", "size_z")
@@ -158,26 +163,37 @@ def save(
     options: Options,
     receptor_pdbqt: str | None = None,
     ligands: Sequence[LigandInput] = (),
+    flex_pdbqt: str = "",
     cancel: CancelToken | None = None,
     progress: Callable[[int, int], None] | None = None,
 ) -> Saved:
     """Write a docking run into *folder*, which is made if it is not there.
 
-    Always writes the config. *receptor_pdbqt* adds :data:`RECEPTOR`; *ligands* adds a file
-    each under :data:`LIGANDS`, with the manifest and the run scripts. A ligand Meeko cannot
-    type is recorded in :attr:`Saved.failed` and the rest are still written.
+    Always writes the config. *receptor_pdbqt* adds :data:`RECEPTOR`, and *flex_pdbqt* with it
+    adds :data:`FLEX` and the ``flex`` line that makes Vina turn those side chains; *ligands*
+    adds a file each under :data:`LIGANDS`, with the manifest and the run scripts. A ligand
+    Meeko cannot type is recorded in :attr:`Saved.failed` and the rest are still written.
     """
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     written: list[str] = []
+    flexible = flex_pdbqt.strip() if receptor_pdbqt is not None else ""
     (folder / CONFIG).write_text(
-        config_text(box, options, RECEPTOR if receptor_pdbqt is not None else None),
+        config_text(
+            box,
+            options,
+            RECEPTOR if receptor_pdbqt is not None else None,
+            FLEX if flexible else None,
+        ),
         encoding="utf-8",
     )
     written.append(CONFIG)
     if receptor_pdbqt is not None:
         (folder / RECEPTOR).write_text(receptor_pdbqt, encoding="utf-8")
         written.append(RECEPTOR)
+    if flexible:
+        (folder / FLEX).write_text(flex_pdbqt, encoding="utf-8")
+        written.append(FLEX)
     failed: list[tuple[str, str]] = []
     rows: set[int] = set()
     ligand_files = 0

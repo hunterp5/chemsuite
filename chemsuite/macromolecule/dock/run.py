@@ -36,7 +36,7 @@ from chemsuite.core.jobs import Cancelled, CancelToken, Progress
 from chemsuite.core.jobs.parallel import default_workers, ordered_map
 
 from .box import Box
-from .pdbqt import PdbqtError
+from .pdbqt import PdbqtError, Receptor
 from .vina import Options, Pose, VinaError, dock_one, score_only
 
 
@@ -59,7 +59,7 @@ class Job:
 
     index: int
     mol: Chem.Mol
-    receptor: str
+    receptor: Receptor
     box: Box | None
     options: Options
     cache: Path | None = None
@@ -82,7 +82,7 @@ def _one(job: Job) -> Docked:
 
 
 def dock_many(
-    receptor_pdbqt: str,
+    receptor: Receptor,
     mols: Sequence[Chem.Mol],
     box: Box,
     options: Options | None = None,
@@ -91,16 +91,16 @@ def dock_many(
     cache: Path | None = None,
     workers: int | None = None,
 ) -> list[Docked]:
-    """Dock every molecule of *mols* into *receptor_pdbqt* inside *box*, in order.
+    """Dock every molecule of *mols* into *receptor* inside *box*, in order.
 
     Raises :class:`~chemsuite.core.jobs.Cancelled` with the ligands already finished as its
     ``partial``, so the caller can keep those rows.
     """
-    return _many(receptor_pdbqt, mols, box, options, progress, cancel, cache, workers, False)
+    return _many(receptor, mols, box, options, progress, cancel, cache, workers, False)
 
 
 def rescore_many(
-    receptor_pdbqt: str,
+    receptor: Receptor,
     mols: Sequence[Chem.Mol],
     box: Box | None = None,
     options: Options | None = None,
@@ -110,11 +110,11 @@ def rescore_many(
     workers: int | None = None,
 ) -> list[Docked]:
     """Score every pose of *mols* where it already sits: one :class:`Pose` each."""
-    return _many(receptor_pdbqt, mols, box, options, progress, cancel, cache, workers, True)
+    return _many(receptor, mols, box, options, progress, cancel, cache, workers, True)
 
 
 def _many(
-    receptor_pdbqt: str,
+    receptor: Receptor,
     mols: Sequence[Chem.Mol],
     box: Box | None,
     options: Options | None,
@@ -126,8 +126,7 @@ def _many(
 ) -> list[Docked]:
     settings = options or Options()
     jobs = [
-        Job(i, mol, receptor_pdbqt, box, settings, cache, rescore, cancel)
-        for i, mol in enumerate(mols)
+        Job(i, mol, receptor, box, settings, cache, rescore, cancel) for i, mol in enumerate(mols)
     ]
     done: list[Docked] = []
     total = len(jobs)

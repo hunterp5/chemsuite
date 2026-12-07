@@ -28,9 +28,11 @@ from rdkit.Chem import AllChem
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.macromolecule.dock import run, vina
 from chemsuite.macromolecule.dock.box import Box
+from chemsuite.macromolecule.dock.pdbqt import Receptor
 from chemsuite.macromolecule.dock.vina import Pose
 
 BOX = Box((0.0, 0.0, 0.0), (10.0, 10.0, 10.0))
+RECEPTOR = Receptor("receptor")
 
 
 def _mol(smiles: str = "CCO", seed: int = 1) -> Chem.Mol:
@@ -57,7 +59,7 @@ def stub(monkeypatch) -> list[Chem.Mol]:
 def test_every_ligand_comes_back_in_the_order_it_was_given(stub) -> None:
     mols = [_mol("CCO"), _mol("c1ccccc1"), _mol("CCCCO")]
     seen: list[tuple[int, int]] = []
-    results = run.dock_many("receptor", mols, BOX, progress=lambda k, n: seen.append((k, n)))
+    results = run.dock_many(RECEPTOR, mols, BOX, progress=lambda k, n: seen.append((k, n)))
     assert [d.index for d in results] == [0, 1, 2]
     assert [len(d.poses) for d in results] == [2, 2, 2]
     assert [round(-d.best.affinity) for d in results] == [m.GetNumAtoms() for m in mols]
@@ -65,18 +67,18 @@ def test_every_ligand_comes_back_in_the_order_it_was_given(stub) -> None:
 
 
 def test_a_ligand_vina_will_not_dock_is_an_error_beside_the_others(stub) -> None:
-    results = run.dock_many("receptor", [_mol("CCO"), Chem.AddHs(Chem.MolFromSmiles("O"))], BOX)
+    results = run.dock_many(RECEPTOR, [_mol("CCO"), Chem.AddHs(Chem.MolFromSmiles("O"))], BOX)
     assert results[0].poses and not results[0].error
     assert results[1].error == "too small to dock" and results[1].best is None
 
 
 def test_a_ligand_with_no_3d_is_an_error_not_a_crash() -> None:
-    (result,) = run.dock_many("receptor", [Chem.MolFromSmiles("CCO")], BOX)
+    (result,) = run.dock_many(RECEPTOR, [Chem.MolFromSmiles("CCO")], BOX)
     assert "3D" in result.error
 
 
 def test_nothing_to_dock_is_nothing_to_do(stub) -> None:
-    assert run.dock_many("receptor", [], BOX) == []
+    assert run.dock_many(RECEPTOR, [], BOX) == []
 
 
 def test_a_cancel_keeps_the_ligands_that_finished(monkeypatch) -> None:
@@ -90,7 +92,7 @@ def test_a_cancel_keeps_the_ligands_that_finished(monkeypatch) -> None:
     monkeypatch.setattr(run, "dock_one", fake)
     mols = [_mol("CCO"), _mol("c1ccccc1"), _mol("CCO"), _mol("CCO")]
     with pytest.raises(Cancelled) as stopped:
-        run.dock_many("receptor", mols, BOX, cancel=cancel, workers=1)
+        run.dock_many(RECEPTOR, mols, BOX, cancel=cancel, workers=1)
     kept = stopped.value.partial
     # what finished is kept, in order, and the rest was never started
     assert [d.index for d in kept] == list(range(len(kept)))
@@ -102,6 +104,6 @@ def test_rescoring_gives_one_pose_a_ligand(monkeypatch) -> None:
         return -7.5
 
     monkeypatch.setattr(run, "score_only", fake)
-    results = run.rescore_many("receptor", [_mol("CCO"), _mol("CCCO")])
+    results = run.rescore_many(RECEPTOR, [_mol("CCO"), _mol("CCCO")])
     assert [d.best.affinity for d in results] == [-7.5, -7.5]
     assert all(len(d.poses) == 1 and d.best.rank == 1 for d in results)

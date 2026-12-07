@@ -54,20 +54,52 @@ class Pose:
     rmsd_lb: float
     rmsd_ub: float
     molblock: str  # the pose in 3D
+    #: where this pose put the receptor's flexible side chains, as their own PDBQT
+    #: (``dock.pdbqt.side_chain_blocks``); empty when the receptor was rigid
+    sidechains: str = ""
 
-    def to_json(self) -> list[Any]:
-        return [self.ligand, self.rank, self.affinity, self.rmsd_lb, self.rmsd_ub, self.molblock]
+    def to_json(self) -> dict[str, Any]:
+        """The pose by name. A pose was once saved as a list of six, which
+        :meth:`from_json` still reads, but a named form can grow a field without
+        shutting out every document saved before it."""
+        saved: dict[str, Any] = {
+            "ligand": self.ligand,
+            "rank": self.rank,
+            "affinity": self.affinity,
+            "rmsd_lb": self.rmsd_lb,
+            "rmsd_ub": self.rmsd_ub,
+            "molblock": self.molblock,
+        }
+        if self.sidechains:
+            saved["sidechains"] = self.sidechains
+        return saved
 
     @classmethod
     def from_json(cls, saved: Any) -> Pose | None:
-        if not isinstance(saved, list) or len(saved) != 6:
+        if isinstance(saved, list):  # a document from before poses were saved by name
+            if len(saved) != 6:
+                return None
+            keys = ("ligand", "rank", "affinity", "rmsd_lb", "rmsd_ub", "molblock")
+            saved = dict(zip(keys, saved, strict=True))
+        if not isinstance(saved, dict):
             return None
-        ligand, rank, affinity, lb, ub, molblock = saved
+        ligand, rank = saved.get("ligand"), saved.get("rank")
+        molblock, sidechains = saved.get("molblock"), saved.get("sidechains", "")
         if not isinstance(ligand, str) or not isinstance(molblock, str):
             return None
         if not isinstance(rank, int) or isinstance(rank, bool):
             return None
-        return cls(ligand, rank, _number(affinity), _number(lb), _number(ub), molblock)
+        if not isinstance(sidechains, str):
+            return None
+        return cls(
+            ligand,
+            rank,
+            _number(saved.get("affinity")),
+            _number(saved.get("rmsd_lb")),
+            _number(saved.get("rmsd_ub")),
+            molblock,
+            sidechains,
+        )
 
 
 @dataclass(frozen=True)
@@ -84,13 +116,25 @@ class DockedPoses:
     scoring: str = ""
     #: the run's number among its protein's runs, from 1 (0: not yet kept)
     number: int = 0
+    #: the side chains Vina was allowed to turn, by residue label (``A/MET 790``), as
+    #: ``PreparedRecord`` names residues: a label survives an edit where an index does not
+    flexible: tuple[str, ...] = ()
 
     @property
     def label(self) -> str:
-        """What the run is called: "Run 2 · Rescored (vinardo)"."""
+        """What the run is called: "Run 2 · Rescored (vinardo)", or with flexible side chains
+        "Run 3 · Docked (vina, flexible)"."""
         what = "Rescored" if self.kind == RESCORED else "Docked"
-        how = f" ({self.scoring})" if self.scoring else ""
-        return f"Run {self.number} · {what}{how}"
+        how = [self.scoring] if self.scoring else []
+        if self.flexible:
+            how.append("flexible")
+        return f"Run {self.number} · {what}" + (f" ({', '.join(how)})" if how else "")
+
+    def flexible_on(self, s: Any) -> list[int]:
+        """The flexible side chains by residue index in *s*; a label *s* no longer has is
+        passed over, as ``PreparedRecord.states_on`` does."""
+        where = {s.residue_label(r): r for r in range(s.n_residues)}
+        return [where[label] for label in self.flexible if label in where]
 
     @property
     def ligands(self) -> tuple[str, ...]:
@@ -110,6 +154,7 @@ class DockedPoses:
             "skipped": self.skipped,
             "scoring": self.scoring,
             "number": self.number,
+            "flexible": list(self.flexible),
             "poses": [pose.to_json() for pose in self.poses],
         }
 
@@ -129,6 +174,7 @@ class DockedPoses:
         counts = [saved.get("failed"), saved.get("skipped"), saved.get("number")]
         failed, skipped, number = (max(n, 0) if isinstance(n, int) and not isinstance(n, bool)
                                    else 0 for n in counts)  # fmt: skip
+        flexible = saved.get("flexible")
         return cls(
             saved["protein"],
             tuple(pose for pose in made if pose is not None),
@@ -137,6 +183,7 @@ class DockedPoses:
             skipped,
             scoring if isinstance(scoring, str) else "",
             number,
+            tuple(str(label) for label in flexible) if isinstance(flexible, list) else (),
         )
 
 

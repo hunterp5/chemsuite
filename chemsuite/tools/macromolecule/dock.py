@@ -202,6 +202,7 @@ def docked_poses(
     rescore: bool = False,
     skipped: int = 0,
     scoring: str = "",
+    flexible: Sequence[str] = (),
 ) -> DockedPoses:
     """What a run produced, in the form the document keeps."""
     poses = [
@@ -212,13 +213,16 @@ def docked_poses(
             pose.rmsd_lb,
             pose.rmsd_ub,
             Chem.MolToMolBlock(pose.mol),
+            pose.sidechains,
         )
         for docked in results
         for pose in docked.poses
     ]
     failed = sum(1 for d in results if d.error)
     kind = RESCORED if rescore else DOCKED
-    return DockedPoses(protein, tuple(poses), kind, failed, skipped, scoring)
+    return DockedPoses(
+        protein, tuple(poses), kind, failed, skipped, scoring, flexible=tuple(flexible)
+    )
 
 
 def pose_rows(protein: str, poses: Sequence[Pose]) -> dict[str, list[str]]:
@@ -301,6 +305,7 @@ def save_input(
     receptor: bool = True,
     ligands: bool = True,
     conformers: int = 1,
+    flexres: Sequence[int] = (),
 ):
     """Write this docking run into *folder* to run at the command line, as a job.
 
@@ -314,16 +319,17 @@ def save_input(
     def work(job):
         receptor_pdbqt = None
         dropped: tuple[str, ...] = ()
+        flex_pdbqt = ""
         if receptor and structure is not None:
-            made = pdbqt.receptor(structure)
-            receptor_pdbqt, dropped = made.pdbqt, made.dropped
+            made = pdbqt.receptor(structure, flexres=flexres)
+            receptor_pdbqt, dropped, flex_pdbqt = made.pdbqt, made.dropped, made.flexible
         inputs, skipped = ([], 0)
         if read is not None:
             got = read(job.cancel_token)
             mols = [mol for _name, mol in got]
             labels = [name for name, _mol in got]
             inputs, skipped = ligand_inputs(mols, labels, oids, conformers)
-        saved = export.save(folder, box, options, receptor_pdbqt, inputs,
+        saved = export.save(folder, box, options, receptor_pdbqt, inputs, flex_pdbqt,
                             cancel=job.cancel_token, progress=job.report)  # fmt: skip
         return saved, skipped, dropped
 
@@ -362,6 +368,7 @@ def dock_rows(
     options: vina.Options,
     rescore: bool = False,
     conformers: int = 1,
+    flexres: Sequence[int] = (),
 ):
     """Dock (or rescore) the ligands of *column* at *oids* against *protein*, as a job.
 
@@ -370,7 +377,7 @@ def dock_rows(
     if not len(oids):
         return None
     source = LigandSource(TABLE, column=column, oids=np.asarray(oids))
-    return dock_ligands(ctx, protein, structure, source, box, options, rescore, conformers)
+    return dock_ligands(ctx, protein, structure, source, box, options, rescore, conformers, flexres)
 
 
 #: what a source's skipped inputs are called in the message a run ends with
@@ -386,6 +393,7 @@ def dock_ligands(
     options: vina.Options,
     rescore: bool = False,
     conformers: int = 1,
+    flexres: Sequence[int] = (),
 ):
     """Dock (or rescore) everything *source* holds against *protein*, as a job.
 
@@ -400,7 +408,7 @@ def dock_ligands(
     if source.kind == FILE and not source.path:
         return None
     return _dock_job(ctx, protein, structure, ligand_reader(ctx, source), box, options,
-                     rescore, SKIPPED_AS.get(source.kind, "row"), conformers)  # fmt: skip
+                     rescore, SKIPPED_AS.get(source.kind, "row"), conformers, flexres)  # fmt: skip
 
 
 def rescore_kept(
@@ -409,6 +417,7 @@ def rescore_kept(
     structure: Structure,
     poses: Sequence[Pose],
     options: vina.Options,
+    flexres: Sequence[int] = (),
 ):
     """Score the poses already kept with *protein* where they stand, as a job.
 
@@ -419,7 +428,7 @@ def rescore_kept(
     kept = list(poses)
     return _dock_job(ctx, protein, structure,
                      lambda _cancel: [(p.ligand, mol_from_text(p.molblock)) for p in kept],
-                     None, options, True, "pose")  # fmt: skip
+                     None, options, True, "pose", 1, flexres)  # fmt: skip
 
 
 def _dock_job(
@@ -432,6 +441,7 @@ def _dock_job(
     rescore: bool,
     skipped_as: str = "row",
     conformers: int = 1,
+    flexres: Sequence[int] = (),
 ):
     """The background run behind docking and rescoring: *ligands* is read in the job (reading
     and embedding structures is work), and the poses are kept with the protein.
@@ -450,7 +460,7 @@ def _dock_job(
     settings = conformer_settings(1 if rescore else conformers)
 
     def work(job):
-        receptor = pdbqt.receptor(structure)
+        receptor = pdbqt.receptor(structure, flexres=flexres)
         read = ligands(job.cancel_token)
         names = [name for name, _mol in read]
         # a blank cell, a line or record that would not parse, is skipped rather than docked
@@ -464,7 +474,7 @@ def _dock_job(
         job.report(0, len(usable))
         many = run.rescore_many if rescore else run.dock_many
         try:
-            results = many(receptor.pdbqt, [mol for _i, mol in usable], box, options,
+            results = many(receptor, [mol for _i, mol in usable], box, options,
                            progress=job.report, cancel=job.cancel_token, cache=cache)  # fmt: skip
         except Cancelled as stop:  # the ligands that finished are still worth their rows
             kept = _merged(cancelled_partial(stop), usable, options.poses)
@@ -477,8 +487,9 @@ def _dock_job(
         if result is None:
             return
         receptor, results, skipped, names = result
+        flexible = tuple(structure.residue_label(r) for r in flexres)
         run_poses = docked_poses(protein, results, names, rescore=rescore, skipped=skipped,
-                                 scoring=options.scoring)  # fmt: skip
+                                 scoring=options.scoring, flexible=flexible)  # fmt: skip
         poses = len(run_poses.poses)
         if poses:
             show_poses(ctx, run_poses)
@@ -638,4 +649,5 @@ def show_pose(ctx: ToolContext, protein: str, pose: Pose) -> bool:
     mol = mol_from_text(pose.molblock)
     if mol is None:
         return False
-    return macromolecule_workspace(ctx).session().show_pose(protein, mol)
+    session = macromolecule_workspace(ctx).session()
+    return session.show_pose(protein, mol, sidechains=pose.sidechains)

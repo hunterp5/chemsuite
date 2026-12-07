@@ -70,15 +70,14 @@ from dataclasses import replace
 import numpy as np
 
 from chemsuite.core.assets import Asset, AssetHost, PutAsset
-from chemsuite.macromolecule.chem import poses
 from chemsuite.macromolecule.look import display as displays
-from chemsuite.macromolecule.look import scene as scenes
 from chemsuite.macromolecule.structure import edit as edits
 from chemsuite.macromolecule.structure import parts, store
-from chemsuite.macromolecule.structure.model import AMINO, LIGAND, NUCLEIC, Structure
+from chemsuite.macromolecule.structure.model import LIGAND, Structure
 from chemsuite.macromolecule.structure.select import Mask, SelectionError, select
 from chemsuite.molview.measure import describe
 
+from . import focus as focusing
 from . import inspected
 from .events import Event
 
@@ -89,17 +88,11 @@ SET = "set"
 ADD = "add"
 TOGGLE = "toggle"
 REMOVE = "remove"
-#: Focus Ligand shows these as sticks and the rest faded
-#: whole residues: ``byres`` takes what follows it, so the distance test is in brackets
-FOCUS_SITE = "byres (polymer within 5 of $focus)"
-FOCUS_NEAR = "(water or ion) within 3.5 of $focus"
 Point = tuple[str, int]  # a protein id and an atom uid
 #: in expressions, ``$selection`` is what is selected now
 SELECTION = "selection"
 ATOM_LABEL = "atom"
 RESIDUE_LABEL = "residue"
-#: a pose's display id: this, then its protein's
-POSE = "pose:"
 
 
 structure_of = store.as_structure  # an asset's structure, decoding stored bytes
@@ -616,96 +609,13 @@ class WorkbenchSession:
                 for r in np.flatnonzero(d.structure.res_kind == LIGAND)]  # fmt: skip
 
     def focus(self, protein: str, residue: int, restyle: bool = True) -> None:
-        """Show this ligand in its pocket: the pocket's residues as sticks, the waters and ions
-        touching it, its interactions; the rest of this protein faded, and its other waters,
-        ions and small molecules hidden. ``restyle=False`` only
-        fades (a saved focus coming back: the styles were saved already)."""
-        shown = self.display(protein)
-        if shown is None:
-            return
-        s = shown.structure
-        ligand = (s.residue_of == residue) & shown.active
-        named = {"focus": ligand}
-        site = select(s, FOCUS_SITE, named=named, model=shown.model) & shown.active
-        waters = select(s, FOCUS_NEAR, named=named, model=shown.model) & shown.active
-        self.pose = self.pose_row = None
-        self._pocket(shown, ligand, site, waters, restyle)
-        if restyle:
-            shown.show_interactions(ligand)
-        shown.ghost = ~(site | waters | ligand)
-        self.focused = (protein, int(s.uid[s.atoms_of(residue).start]))
-        if restyle:
-            self.touched()
-        self._changed(rebuilt=True)
-        self.focusChanged.emit()
+        """Show this ligand in its pocket (:func:`.focus.on_ligand`)."""
+        focusing.on_ligand(self, protein, residue, restyle)
 
-    def _pocket(self, shown, ligand, site, waters, restyle: bool) -> None:
-        """Fade every protein, show this one's pocket and hide its other small molecules."""
-        for other in self.displays:
-            other.ghost = np.zeros(other.structure.n_atoms, bool)
-            other.show_pocket(None)
-            if restyle:
-                other.show_interactions(None)
-        if restyle:
-            s = shown.structure
-            polymer = np.isin(s.res_kind[s.residue_of], (AMINO, NUCLEIC))
-            shown.show(~(site | waters | ligand | polymer), scenes.HIDDEN)
-            shown.show(site, scenes.STICK)
-            shown.show(waters, scenes.BALL_AND_STICK)
-            shown.show(ligand, scenes.STICK)
-        self._site = site
-        shown.show_pocket(site if self.pocket_surface else None)
-
-    def show_pose(self, protein: str, mol, oid: int | None = None) -> bool:
-        """Show ``mol``'s own 3D pose (an RDKit molecule) in ``protein``'s pocket, as Focus
-        shows a ligand: its pocket as sticks, the protein faded, its interactions. A ligand of
-        the protein it overlaps (the one it stands in for) stays, faded, for comparison."""
-        shown = self.display(protein)
-        if shown is None:
-            return False
-        s = shown.structure
-        pose = poses.from_mol(mol)
-        heavy = pose.xyz()[pose.element != 1]
-        replaced = poses.overlapping(s, heavy, shown.active, shown.model)
-        both = poses.merged(s.subset(~replaced), pose)
-        mine = np.zeros(both.n_atoms, bool)
-        mine[s.n_atoms - int(replaced.sum()) :] = True
-        display = displays.Display(
-            POSE + protein,
-            protein,
-            both,
-            model=shown.model,
-            hydrogens=shown.hydrogens,
-            altlocs={} if replaced.any() else dict(shown.altlocs),
-            deferred=self.deferred,
-            surface_options=shown.surface_options,
-            pocket_transparency=shown.pocket_transparency,
-            hidden_kinds=shown.hidden_kinds,
-        )
-        display.show(~mine, scenes.HIDDEN)
-        display.show(mine, scenes.STICK)
-        display.show_cartoon(np.ones(both.n_atoms, bool), False)
-        display.show_interactions(mine)
-        named = {"focus": mine}
-        site = select(both, FOCUS_SITE, named=named, model=display.model)
-        waters = select(both, FOCUS_NEAR, named=named, model=display.model)
-
-        def in_protein(mask: np.ndarray) -> np.ndarray:
-            out = np.zeros(s.n_atoms, bool)
-            found = s.indices(both.uid[mask & ~mine])
-            out[found[found >= 0]] = True
-            return out & shown.active
-
-        site, waters = in_protein(site), in_protein(waters)
-        self.focused = None
-        self._pocket(shown, replaced, site, waters, restyle=True)
-        shown.show(replaced, scenes.STICK)
-        shown.ghost = ~(site | waters)
-        self.pose, self.pose_row, self._posed_in = display, oid, s
-        self._pose_atoms = mine
-        self._changed(rebuilt=True)
-        self.focusChanged.emit()
-        return True
+    def show_pose(self, protein: str, mol, oid: int | None = None, sidechains: str = "") -> bool:
+        """Show a docked pose in its pocket (:func:`.focus.on_pose`); ``sidechains`` is where a
+        flexible run turned the side chains it was allowed to."""
+        return focusing.on_pose(self, protein, mol, oid, sidechains)
 
     def focused_atoms(self) -> tuple[displays.Display, np.ndarray] | None:
         """The focused ligand's display and its pocket's atoms (ligand, site, waters); for a

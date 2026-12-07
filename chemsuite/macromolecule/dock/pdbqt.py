@@ -29,8 +29,10 @@ anything unrecognised are no part of a receptor anyway — a ligand is what is b
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import cache
+from typing import Any
 
 import numpy as np
 from rdkit import Chem
@@ -51,13 +53,22 @@ class PdbqtError(Exception):
     """A structure or molecule Meeko could not turn into PDBQT, or an output it could not read."""
 
 
+#: residues whose side chain cannot turn: glycine has none, alanine's is one atom, and
+#: proline's is part of its ring
+RIGID_SIDE_CHAINS = frozenset({"GLY", "ALA", "PRO"})
+
+
 @dataclass(frozen=True)
 class Receptor:
-    """The rigid receptor as Vina reads it."""
+    """The rigid receptor as Vina reads it, with its flexible side chains beside it."""
 
     pdbqt: str
     #: residue names left out, because Meeko has no template for them
     dropped: tuple[str, ...] = ()
+    #: the flexible side chains as their own PDBQT (``--flex``); empty for a rigid receptor
+    flexible: str = ""
+    #: the residues asked for but left rigid, by label, and why
+    not_flexible: tuple[tuple[str, str], ...] = ()
 
 
 @cache
@@ -70,11 +81,28 @@ def known_residues() -> frozenset[str]:
     return frozenset(names | {str(name) for name in templates.ambiguous})
 
 
-def receptor(s: Structure, keep: np.ndarray | None = None, model: int = 0) -> Receptor:
-    """*s* (prepared, with hydrogens) as the rigid receptor.
+def monomer_key(s: Structure, residue: int) -> str:
+    """How Meeko's :class:`Polymer` names *residue*: ``A:797``, the chain and the author
+    number with its insertion code."""
+    chain = str(s.chain_name[int(s.chain_of[residue])]).strip()
+    return f"{chain}:{s.res_seq[residue]}{str(s.icode[residue]).strip()}"
+
+
+def receptor(
+    s: Structure,
+    keep: np.ndarray | None = None,
+    model: int = 0,
+    flexres: Sequence[int] = (),
+) -> Receptor:
+    """*s* (prepared, with hydrogens) as the receptor Vina reads.
 
     *keep* is an atom mask narrowing what goes in; of it, the residue kinds in
     :data:`RECEPTOR_KINDS` whose names :func:`known_residues` knows are kept.
+
+    *flexres* are residue indices whose side chains Vina may turn: they are written to
+    :attr:`Receptor.flexible` instead of the rigid part, for ``--flex``. A residue that has no
+    side chain to turn, or that is not in the written receptor, stays rigid and is named in
+    :attr:`Receptor.not_flexible`.
     """
     from meeko import PDBQTWriterLegacy, Polymer, PolymerCreationError, ResidueChemTemplates
 
@@ -94,13 +122,47 @@ def receptor(s: Structure, keep: np.ndarray | None = None, model: int = 0) -> Re
         polymer = Polymer.from_pdb_string(
             io.to_text(one, "pdb", keep=atoms), ResidueChemTemplates.create_from_defaults()
         )
-        rigid, _flexible = PDBQTWriterLegacy.write_string_from_polymer(polymer)
+        refused = _flexibilize(polymer, one, flexres, chosen)
+        rigid, flexible = PDBQTWriterLegacy.write_string_from_polymer(polymer)
     except (PolymerCreationError, ValueError, KeyError, RuntimeError) as err:
         raise PdbqtError(f"Meeko could not type this receptor: {err}") from err
     if not rigid.strip():
         raise PdbqtError("Meeko wrote an empty receptor.")
     missed = set(polymer.monomers) - set(polymer.get_valid_monomers())
-    return Receptor(rigid, tuple(sorted(dropped | {str(m) for m in missed})))
+    return Receptor(
+        rigid, tuple(sorted(dropped | {str(m) for m in missed})), flexible, tuple(refused)
+    )
+
+
+def _flexibilize(
+    polymer: Any, s: Structure, flexres: Sequence[int], chosen: np.ndarray
+) -> list[tuple[str, str]]:
+    """Mark each of *flexres* movable on *polymer*; the ones left rigid, with their reason."""
+    from meeko import MoleculePreparation
+
+    if not len(flexres):
+        return []
+    prep = MoleculePreparation()
+    keys = set(polymer.monomers)
+    refused: list[tuple[str, str]] = []
+    for residue in dict.fromkeys(int(r) for r in flexres):
+        label = s.residue_label(residue)
+        name = str(s.res_name[residue]).strip().upper()
+        if name in RIGID_SIDE_CHAINS:
+            refused.append((label, f"{name.title()} has no side chain to turn"))
+            continue
+        if int(s.res_kind[residue]) != AMINO:
+            refused.append((label, "only an amino acid's side chain can turn"))
+            continue
+        if not chosen[residue]:
+            refused.append((label, "it is not part of the receptor"))
+            continue
+        key = monomer_key(s, residue)
+        if key not in keys:
+            refused.append((label, "Meeko does not know this residue"))
+            continue
+        polymer.flexibilize_sidechain(key, prep)
+    return refused
 
 
 def _residues_in(s: Structure, keep: np.ndarray) -> np.ndarray:
@@ -129,6 +191,99 @@ def ligand(mol: Chem.Mol) -> str:
     if not ok:
         raise PdbqtError(f"Meeko could not write this ligand: {str(why).strip()}")
     return text
+
+
+#: one flexible side chain's atom, where Vina put it: chain, author number with its insertion
+#: code, and the atom's name
+SideChainAtom = tuple[str, str, str]
+
+
+def side_chain_blocks(text: str) -> list[str]:
+    """Each pose's flexible side chains as their own PDBQT text, in the poses' order.
+
+    Vina writes the side chains into the same output PDBQT as the ligand, inside
+    ``BEGIN_RES``/``END_RES`` blocks. They are kept as text because the text names its own
+    atoms, chains and residues, while the molecules Meeko rebuilds from these blocks carry no
+    atom names at all — and the names are what matches a side chain back to its structure.
+    A pose without any is the empty string, so the list always runs with the poses.
+    """
+    out = []
+    for pose in text.split("MODEL")[1:] if "MODEL" in text else [text]:
+        kept: list[str] = []
+        inside = False
+        for line in pose.splitlines():
+            if line.startswith("BEGIN_RES"):
+                inside = True
+            if inside:
+                kept.append(line)
+            if line.startswith("END_RES"):
+                inside = False
+        out.append("\n".join(kept))
+    return out
+
+
+def side_chains(block: str) -> dict[SideChainAtom, np.ndarray]:
+    """One pose's side-chain atoms, as :func:`side_chain_blocks` wrote them: where Vina put
+    each named atom of each flexible residue."""
+    atoms: dict[SideChainAtom, np.ndarray] = {}
+    where: tuple[str, str] | None = None
+    for line in block.splitlines():
+        if line.startswith("BEGIN_RES"):
+            parts = line.split()
+            where = (parts[2], parts[3]) if len(parts) >= 4 else None
+        elif line.startswith("END_RES"):
+            where = None
+        elif where is not None and line.startswith(("ATOM", "HETATM")):
+            try:
+                point = np.array(
+                    [float(line[30:38]), float(line[38:46]), float(line[46:54])], dtype=np.float64
+                )
+            except ValueError as err:
+                raise PdbqtError(f"A side chain's coordinates could not be read: {err}") from err
+            atoms[(where[0], where[1], line[12:16].strip())] = point
+    return atoms
+
+
+def with_side_chains(
+    s: Structure, block: str, model: int = 0
+) -> tuple[Structure, np.ndarray, np.ndarray]:
+    """*s* with its flexible side chains where this pose put them.
+
+    Returns the structure, the atoms Vina placed, and the atoms left stale: Meeko merges a
+    side chain's non-polar hydrogens into their heavy atoms, so Vina never reports where they
+    went, and after a side chain turns a couple of Angstrom they no longer belong to it. Their
+    positions are genuinely unknown, so the caller hides them rather than drawing them where
+    they used to be. The backbone is not stale: it never moves.
+    """
+    atoms = side_chains(block)
+    placed = np.zeros(s.n_atoms, bool)
+    if not atoms:
+        return s, placed, placed
+    where: dict[tuple[str, str], int] = {}
+    for residue in range(s.n_residues):
+        chain = str(s.chain_name[int(s.chain_of[residue])]).strip()
+        where[(chain, f"{s.res_seq[residue]}{str(s.icode[residue]).strip()}")] = residue
+    coords = s.coords.copy()
+    touched: set[int] = set()
+    for (chain, seq, name), point in atoms.items():
+        residue = where.get((chain, seq))
+        if residue is None:
+            continue
+        span = s.atoms_of(residue)
+        for i in range(span.start, span.stop):
+            if str(s.name[i]).strip() == name:
+                coords[:, i] = point
+                placed[i] = True
+                touched.add(residue)
+                break
+    if not touched:
+        return s, placed, np.zeros(s.n_atoms, bool)
+    moved_residues = np.isin(s.residue_of, sorted(touched))
+    backbone = np.isin(
+        np.array([str(n).strip() for n in s.name]), ["N", "CA", "C", "O", "OXT", "H", "HA"]
+    )
+    stale = moved_residues & ~placed & ~backbone
+    return s.with_coords(coords), placed, stale
 
 
 def poses(text: str) -> list[Chem.Mol]:

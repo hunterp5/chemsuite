@@ -45,6 +45,7 @@ from chemsuite.core.jobs import CancelToken, children
 
 from . import pdbqt
 from .box import Box
+from .pdbqt import Receptor
 
 log = logging.getLogger(__name__)
 
@@ -88,6 +89,9 @@ class Pose:
     affinity: float  # kcal/mol
     rmsd_lb: float = 0.0  # Å from the best pose, as Vina reports it
     rmsd_ub: float = 0.0
+    #: where this pose put the flexible side chains, as their own PDBQT
+    #: (:func:`.pdbqt.side_chain_blocks`); empty when the receptor was rigid
+    sidechains: str = ""
 
 
 def executable(cache: Path | None = None) -> Path:
@@ -125,14 +129,18 @@ def version(cache: Path | None = None) -> str:
 
 
 def dock_one(
-    receptor_pdbqt: str,
+    receptor: Receptor,
     mol: Chem.Mol,
     box: Box,
     options: Options | None = None,
     cancel: CancelToken | None = None,
     cache: Path | None = None,
 ) -> list[Pose]:
-    """Dock *mol* into *receptor_pdbqt* inside *box*: its poses, best first."""
+    """Dock *mol* into *receptor* inside *box*: its poses, best first.
+
+    When the receptor has flexible side chains they are passed as ``--flex`` and each pose
+    carries where Vina put them (:attr:`Pose.sidechains`).
+    """
     options = options or Options()
     if options.scoring not in SCORING:
         raise VinaError(f"Unknown scoring function {options.scoring!r}.")
@@ -145,12 +153,12 @@ def dock_one(
         f"--energy_range={options.energy_range}",
         f"--seed={options.seed}",
     ]
-    text = _vina(receptor_pdbqt, ligand_pdbqt, arguments, cancel, cache)
+    text = _vina(receptor, ligand_pdbqt, arguments, cancel, cache)
     return _poses(text)
 
 
 def score_only(
-    receptor_pdbqt: str,
+    receptor: Receptor,
     mol: Chem.Mol,
     box: Box | None = None,
     options: Options | None = None,
@@ -168,7 +176,7 @@ def score_only(
     ligand_pdbqt = pdbqt.ligand(mol)
     where = box.arguments() if box is not None else ["--autobox"]
     done = _vina(
-        receptor_pdbqt,
+        receptor,
         ligand_pdbqt,
         [f"--scoring={options.scoring}", "--score_only", *where],
         cancel,
@@ -183,7 +191,7 @@ def score_only(
 
 # -- running the binary -------------------------------------------------------------------------
 def _vina(
-    receptor_pdbqt: str,
+    receptor: Receptor,
     ligand_pdbqt: str,
     arguments: list[str],
     cancel: CancelToken | None,
@@ -194,11 +202,15 @@ def _vina(
     program = str(executable(cache))
     with tempfile.TemporaryDirectory(prefix="chemsuite-dock-") as folder:
         work = Path(folder)
-        (work / "receptor.pdbqt").write_text(receptor_pdbqt, encoding="utf-8")
+        (work / "receptor.pdbqt").write_text(receptor.pdbqt, encoding="utf-8")
         (work / "ligand.pdbqt").write_text(ligand_pdbqt, encoding="utf-8")
+        flexible = receptor.flexible.strip()
+        if flexible:
+            (work / "flex.pdbqt").write_text(receptor.flexible, encoding="utf-8")
         command = [
             program,
             "--receptor=receptor.pdbqt",
+            *(["--flex=flex.pdbqt"] if flexible else []),
             "--ligand=ligand.pdbqt",
             *arguments,
             "--cpu=1",
@@ -264,7 +276,12 @@ def _poses(text: str) -> list[Pose]:
     numbers = [tuple(float(v) for v in found.groups()) for found in _RESULT.finditer(text)]
     if len(numbers) < len(mols):
         raise VinaError("Vina's output is missing the scores of some poses.")
+    # a rigid run has no blocks at all; a flexible one has one a pose, in the poses' order
+    blocks = pdbqt.side_chain_blocks(text)
+    blocks += [""] * (len(mols) - len(blocks))
     return [
-        Pose(mol, rank, affinity, lower, upper)
-        for rank, (mol, (affinity, lower, upper)) in enumerate(zip(mols, numbers, strict=False), 1)
+        Pose(mol, rank, affinity, lower, upper, block)
+        for rank, (mol, (affinity, lower, upper), block) in enumerate(
+            zip(mols, numbers, blocks, strict=False), 1
+        )
     ]

@@ -256,7 +256,7 @@ says where it stands and, when it is built, where it lives.
 |---|---|
 | ~~hERG and metabolic clearance~~ | **Moved to the base install and done, 2026-12-04** (planned and built 2026-12-03, both models fitted and shipped 2026-12-04) — see [ADMET_PLAN.md](ADMET_PLAN.md). `chemsuite/admet/` with Chemistry ▸ Calculate ▸ ADMET…, on the same pattern as permeability: `.csqm` archives fitted by `chemsuite/qsar` and applied in numpy. hERG is a pIC50 regression (CC BY 4.0 data); clearance is a **classification**, because 31% of the public values sit on the assay's lower limit. The shipped-model machinery and the dialog now live once, in `chemsuite/qsar/shipped.py` and `chemsuite/tools/qsar/endpoint_dialog.py`, with permeability moved onto them. **Owed a tidy:** the menu now shows both Permeability… and ADMET…, which is odd since permeability is also ADMET; folding permeability's two endpoints into the one dialog is a small follow-up the shared dialog already allows. Both ship on the `descriptors` pool, which beat the fingerprint pool on clearance and tied it on hERG: **hERG** is gradient boosting at 0.442 log MAE out of fold (R² 0.449) and, on two Tanimoto-capped external sets, 0.59 and 0.53 log — against the r = 0.05–0.10 a 2026 benchmark measured for three commercial predictors off their training chemistry; **clearance** is support vectors at ROC-AUC 0.812. hERG is fitted at the `quick` budget on purpose (237 fits, 91 min; `standard` is 2,489 fits and 8–15 h), which is the one open follow-up. Plasma protein binding, blood-brain barrier and Ames are the next endpoints, and rat clearance and measured solubility at pH 6.8 come almost free from the file already pinned. |
 | ~~Permeability models~~ | **Moved to the base install, 2026-11-25, and done** — see §7.0d and [PERMEABILITY_PLAN.md](PERMEABILITY_PLAN.md). `chemsuite/permeability/` with Chemistry ▸ Calculate ▸ Permeability…: neither chemprop nor torch, `.csqm` archives fitted by `chemsuite/qsar` and applied in numpy. pKa was already done (§7.0e). |
-| Protein viewer and editor, sequence alignment, docking, preparation, MD simulation | Phased in **§7a** below. Done: the viewer, editing's first pass, preparation (P0–P4, loops L0–L2), minimization (M0–M5a), alignment and MSA (A0–A6), docking's first pass, pharmacophores H0–H3, MD's engine (D0). Still open: PLIF across poses, pocket detection and druggability, Gnina, covalent and flexible docking, the rest of editing, **the rest of MD (§7a 5, D1–D6 and the M5b run)** and **free energy (§7a 6)**. |
+| Protein viewer and editor, sequence alignment, docking, preparation, MD simulation | Phased in **§7a** below. Done: the viewer, editing's first pass, preparation (P0–P4, loops L0–L2), minimization (M0–M5a), alignment and MSA (A0–A6), docking's first pass, pharmacophores H0–H3, MD's engine (D0). Still open: PLIF across poses, pocket detection and druggability, Gnina, covalent docking, the rest of editing, **the rest of MD (§7a 5, D1–D6 and the M5b run)** and **free energy (§7a 6)**. |
 
 ---
 
@@ -921,7 +921,23 @@ pip extra.
      **2026-12-06:** **Ligands from** takes a pasted SMILES block or any molecule file
      chemsuite opens, as well as a table column; neither becomes a row, and the file is read
      inside the job so a long library does not hold up the dialog (`dock.LigandSource`).
-     Next: Gnina, ensembles, covalent and flexible docking, pocket detection, PLIF across poses.
+     **2026-12-06: flexible side chains.** The bundled Vina already takes `--flex` and Meeko
+     already writes the flexible half of the receptor, which `pdbqt.receptor` had been
+     discarding; `flexres=` now names the residues (by index, kept with the run by label as
+     `PreparedRecord` does), the side chains go to Vina as their own PDBQT, and each pose
+     carries where they ended up. Chosen in the Dock dialog from the viewer's selection, from
+     the side chains reaching into the box (Gnina's `--flexdist`, capped at 8), or typed as
+     `A/MET 790` (`tools/macromolecule/flexres.py`). Measured on 5GNK: the EGFR gatekeepers
+     M790/M793/C797 move 2.9 Å from the crystal and 3.1 Å between poses. A pose is drawn with
+     its side chains where Vina turned them; AutoDock merges a side chain's non-polar
+     hydrogens away, so those are hidden rather than left behind. Pose JSON moved from a
+     positional list of six to named keys (the old form still reads), and the focus/pose
+     builders moved out of `workspace/session.py` into `workspace/focus.py` to stay inside the
+     1,000-line ratchet.
+     **Covalent docking is not Vina's to give:** 1.2.x has no covalent mode and its FAQ lists
+     it as planned, so it waits for Gnina (1.3 has `--covalent_*`), agreed with the user
+     2026-12-06.
+     Next: Gnina, ensembles, covalent docking, pocket detection, PLIF across poses.
 3. **Native preparation** (base install, high priority; plan approved 2026-11-11 in
    `docs/PREPARE_PLAN.md`).
    - **Progress:** P0 (benchmark) and P1 (repair, hydrogens, flips, His states, rotors;
@@ -1035,9 +1051,9 @@ What is left, in the order it is worth doing:
    engine, no UI) is built** (2026-12-03, [MD_PLAN.md](MD_PLAN.md)); its benchmark run is the
    next step, and D1–D6 (the dialog and Runs pane, playing a trajectory, restraints from a
    selection, analysis, checkpoints, a bonded metal model) follow.
-6. **Docking's second half** (§7a 2: Gnina, ensembles and consensus, covalent and flexible
-   side chains, pocket detection and druggability, PLIF across poses) and **the rest of
-   protein editing** (§7a 4).
+6. **Docking's second half** (§7a 2: Gnina, ensembles and consensus, covalent docking with it,
+   pocket detection and druggability, PLIF across poses) and **the rest of
+   protein editing** (§7a 4). Flexible side chains are done (2026-12-06).
 7. **The remaining small polish**: §5's marker shapes, several Y columns, saved plot templates,
    the Browser's sort, size and pinning, the cluster browser, Jarvis-Patrick and sphere
    exclusion; §6's Duplicate Document and Macros; §7.0h's PCoA; CoMSIA; Confab.
