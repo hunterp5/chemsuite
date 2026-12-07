@@ -281,7 +281,13 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
     is written only at the end), the solvent's `ADDED` atoms left out, structure atoms the run
     lacked kept where they are, each frame fitted on Cα (`analyse.fitted`), and every s-th
     frame kept past `MEMORY` (512 MB). A run whose uids are not all in the structure is
-    refused. The load is a queue job; growth reads the new frames on each production report.
+    refused. The load is a queue job; growth reads the new frames on each production report
+    and once more when the run ends. A live run's stride is set from the frames its protocol
+    will write, so growing keeps within `MEMORY`. A saved run stays wanted (and saved) until
+    its frames are read or found missing, so a save while they load keeps it.
+  - **Checked against a real run** (`-m openmm`, crambin, 2026-12-07): the reader takes the
+    worker's own `system.json` and DCD, the header's frame time is 2 ps as asked, and frame 0's
+    Cα lie within 2 Å of the structure.
   - The models bar steps frames when its protein plays a run ("Frame", the time beside the
     count, ✕ Stop Playing); the Simulations pane has Play / Stop Playing. The run and frame are
     saved in the display's state (`played`) and played again when the viewer opens; frames

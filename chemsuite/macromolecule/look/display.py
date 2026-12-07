@@ -603,7 +603,7 @@ class Display:
             "surface_scheme": self.surface_scheme,
             "altlocs": {str(k): v for k, v in self.altlocs.items()},
             "model": self.model,
-            **({"played": {"run": self.played, "frame": self.frame}} if self.played else {}),
+            **self._played_state(),
             "hydrogens": self.hydrogens,
             "transparency": self.transparency,
             "surface_options": self.surface_options.state(),
@@ -620,6 +620,14 @@ class Display:
             "hidden_interactions": sorted(self.hidden_kinds),
             "custom_colours": runs(self._custom_colours()),
         }
+
+    def _played_state(self) -> dict:
+        """The run playing and its frame, or the one still to be read (saved meanwhile)."""
+        if self.played:
+            return {"played": {"run": self.played, "frame": self.frame}}
+        if self.wanted is not None:
+            return {"played": {"run": self.wanted[0], "frame": self.wanted[1]}}
+        return {}
 
     def _custom_colours(self) -> np.ndarray:
         """Per atom, the colour given by hand as 0xRRGGBB, or -1 where the scheme's shows."""

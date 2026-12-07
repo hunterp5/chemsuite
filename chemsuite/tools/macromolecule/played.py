@@ -42,7 +42,7 @@ from chemsuite.app.document.tools import ToolContext
 from chemsuite.macromolecule.structure import store
 from chemsuite.macromolecule.structure.model import AMINO, NUCLEIC, Structure
 from chemsuite.macromolecule.workspace import played
-from chemsuite.macromolecule.workspace.md_runs import MdRunRecord
+from chemsuite.macromolecule.workspace.md_runs import RUNNING, MdRunRecord
 from chemsuite.simulate import analyse, trajectory
 from chemsuite.simulate.pipeline import SYSTEM
 
@@ -117,11 +117,20 @@ def reader(record: MdRunRecord, s: Structure, model: int = 0) -> Reader:
     if not len(read) or (into < 0).any():
         raise PlayError("The structure has changed since this run: its atoms are not all there")
     on = _fit_atoms(s, into)
-    whole = trajectory.count_frames(path)
+    whole = max(trajectory.count_frames(path), _expected(record))  # a live run will grow
     stride = max(1, math.ceil(whole * s.n_atoms * 12 / MEMORY))
     frame_ps = header.interval_ps or float(record.protocol.get("frame_ps", 0.0) or 0.0)
     base = np.array(s.xyz(model), dtype=np.float32)
     return Reader(path, s, base, read, into, on, frame_ps * stride, stride)
+
+
+def _expected(record: MdRunRecord) -> int:
+    """How many frames a run still going will have written when it ends (0 for one ended)."""
+    if record.status != RUNNING:
+        return 0
+    produce, every = record.protocol.get("produce_ps"), record.protocol.get("frame_ps")
+    numbers = all(isinstance(v, int | float) and not isinstance(v, bool) for v in (produce, every))
+    return int(produce // every) if numbers and every > 0 else 0
 
 
 def _uids(saved: object) -> np.ndarray:
@@ -147,6 +156,8 @@ def _fit_atoms(s: Structure, into: np.ndarray) -> np.ndarray:
 # -- in the app ----------------------------------------------------------------------------------
 #: the runs playing in this session, by run key
 _PLAYING: dict[str, Reader] = {}
+#: the runs whose frames are being read now
+_LOADING: set[str] = set()
 
 
 def is_playing(ctx: ToolContext, key: str) -> bool:
@@ -180,7 +191,7 @@ def start(ctx: ToolContext, key: str, frame: int = 0) -> bool:
     asset = ctx.table.assets.get(record.protein) if record is not None else None
     session = workspace.session()
     shown = session.display(record.protein) if record is not None else None
-    if record is None or asset is None or shown is None:
+    if record is None or asset is None or shown is None or key in _LOADING:
         return False
     s = store.as_structure(asset.payload)
     try:
@@ -193,9 +204,15 @@ def start(ctx: ToolContext, key: str, frame: int = 0) -> bool:
     def work(_job) -> np.ndarray:
         return made.more()
 
+    def given_up(*_args) -> None:
+        _LOADING.discard(key)
+        played.unwant(session, record.protein)
+
     def done(frames: np.ndarray) -> None:
+        _LOADING.discard(key)
         now = session.display(record.protein)
         if now is None or now.structure is not s or not len(frames):
+            played.unwant(session, record.protein)
             return  # edited while it was read
         for other, reading in list(_PLAYING.items()):  # one run plays over a protein at a time
             if reading.structure is s and other != key:
@@ -203,7 +220,10 @@ def start(ctx: ToolContext, key: str, frame: int = 0) -> bool:
         _PLAYING[key] = made
         played.play(session, record.protein, frames, made.frame_ps, key, frame)
 
-    ctx.run(f"Reading the frames of {record.protein}…", work, done)
+    _LOADING.add(key)
+    job = ctx.run(f"Reading the frames of {record.protein}…", work, done)
+    job.failed.connect(given_up)
+    job.cancelled.connect(given_up)
     return True
 
 
@@ -229,8 +249,8 @@ def grow(ctx: ToolContext, key: str) -> int:
 
 
 def restore(ctx: ToolContext) -> None:
-    """Play the runs a reopened document was playing, from the frame it showed."""
+    """Play the runs a reopened document was playing, from the frame it showed. Each stays
+    wanted (and saved) until its frames are read or found missing."""
     session = macromolecule_workspace(ctx).session()
-    for protein, key, frame in played.wanted(session):
-        played.unwant(session, protein)
+    for _protein, key, frame in played.wanted(session):
         start(ctx, key, frame)

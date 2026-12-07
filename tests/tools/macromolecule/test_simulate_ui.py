@@ -22,6 +22,7 @@ import os
 import sys
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from chemsuite.app.document.tools import ToolContext
@@ -188,6 +189,14 @@ def test_a_run_plays_over_its_protein_and_the_models_bar_steps_it(opened, qtbot,
     assert session.state()["proteins"]["1CRN"]["played"] == {"run": record.key, "frame": 2}
     bar.stop_playing()
     assert not shown.playing and pane.play.text() == "Play"
+    # a reopened document plays its run again from the frame it showed, saved meanwhile
+    shown.wanted = (record.key, 3)
+    played.restore(ctx)
+    played.restore(ctx)  # asked twice while it reads: read once
+    assert session.state()["proteins"]["1CRN"]["played"] == {"run": record.key, "frame": 3}
+    qtbot.waitUntil(lambda: shown.playing, timeout=30_000)
+    assert shown.frame == 3 and shown.wanted is None
+    bar.stop_playing()
     # a saved run whose frames have gone is let go, with a sentence
     shown.wanted = (record.key, 1)
     Path(record.trajectory).unlink()
@@ -216,3 +225,11 @@ def test_a_real_run_from_the_app_keeps_its_frames(opened, qtbot, monkeypatch, tm
     assert "No frame was written" not in record.warnings
     lines = dict(details(record))  # the record, its uids left in the folder, reads back
     assert lines["Frames"] == "2, the whole box"
+    # and its frames play over the structure the run was made from
+    s = tool.macromolecule_workspace(ctx).session().display("1CRN").structure
+    made = played.reader(record, s)
+    assert made.frame_ps == pytest.approx(2.0, rel=1e-3)
+    frames = made.more()
+    assert frames.shape == (2, s.n_atoms, 3)
+    ca = s.name == "CA"
+    assert np.sqrt(((frames[0][ca] - s.xyz(0)[ca]) ** 2).sum(axis=1).mean()) < 2.0

@@ -219,6 +219,7 @@ def simulate_protein(ctx: ToolContext, protein: str, settings: SimulateSettings)
             worker.close()
 
     def done(run: MdRun) -> None:
+        played.grow(ctx, key)  # the frames written after its last report
         status = STOPPED if run.stopped else DONE
         workspace.md_runs.put(replace(record, status=status, run=record_run(run),
                                       warnings=tuple(run.warnings()), ended=_now()))  # fmt: skip

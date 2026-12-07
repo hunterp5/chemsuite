@@ -102,6 +102,17 @@ def test_a_long_run_keeps_every_sth_frame(tmp_path, crambin, monkeypatch) -> Non
     assert len(made.more()) == 3  # frames 0, 3 and 6
 
 
+def test_a_run_still_going_is_strided_for_the_frames_it_will_write(
+    tmp_path, crambin, monkeypatch
+) -> None:
+    monkeypatch.setattr(played, "MEMORY", 10 * crambin.n_atoms * 12)
+    record = run_folder(tmp_path, crambin, tumbled(crambin, 2), status=RUNNING)
+    going = MdRunRecord("run", "1CRN", record.folder, RUNNING,
+                        spec={"protocol": {"produce_ps": 400.0, "frame_ps": 10.0}})  # fmt: skip
+    assert played.reader(going, crambin).stride == 4  # 40 frames to come, room for 10
+    assert played.reader(record, crambin).stride == 1  # no protocol to go by: what is there
+
+
 def test_a_run_still_going_grows(tmp_path, crambin) -> None:
     xyz = tumbled(crambin, 5)
     record = run_folder(tmp_path, crambin, xyz[:2], status=RUNNING)
