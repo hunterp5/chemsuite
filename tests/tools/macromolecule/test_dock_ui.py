@@ -297,6 +297,63 @@ def test_a_ligand_fails_only_when_every_conformer_of_it_did() -> None:
     assert not merged[0].error and merged[1].error
 
 
+def test_a_control_ligand_is_docked_with_the_run_and_measured(opened, qtbot, monkeypatch) -> None:
+    """The protein's own ligand, redocked: it goes to Vina with the rest, and how far its
+    best pose landed from where it started is kept with the run."""
+    from chemsuite.macromolecule.ui.poses import PosesPanel
+
+    crystal = _mol()
+    docked = []
+
+    def fake(receptor, mol, box, options=None, cancel=None, cache=None):
+        docked.append(Chem.MolToSmiles(Chem.RemoveHs(mol)))
+        moved = Chem.Mol(mol)  # every pose comes back 0.8 Å from where it went in
+        conformer = moved.GetConformer()
+        for i, xyz in enumerate(conformer.GetPositions() + np.array([0.8, 0.0, 0.0])):
+            conformer.SetAtomPosition(i, xyz.tolist())
+        return [Pose(moved, 1, -8.5, 0.0, 0.0)]
+
+    monkeypatch.setattr(dock_run, "dock_one", fake)
+    ctx = ToolContext(opened)
+    dialog = dock_dialog.DockDialog(ctx)
+    dialog.structure.setCurrentText("Ligand")
+    dialog.source.set_value(dock_dialog.WHOLE)
+    dialog._update()
+    control = dock.Control("A/ATP 355", crystal)
+    structure = dock_dialog.included_of(ctx, "1CRN")
+    job = dock.dock_ligands(ctx, "1CRN", structure, dialog.source_of(), dialog.box(),
+                            dialog.options(), control=control)  # fmt: skip
+    qtbot.waitUntil(lambda: not job.running, timeout=60_000)
+    dialog.close()
+    panel = ctx.find_panel(PosesPanel.tool_id)
+    assert isinstance(panel, PosesPanel)
+    assert len(docked) == 2  # the row's ligand and the control
+    assert control.name in {pose.ligand for pose in panel.run.poses}
+    assert panel.run.control == "A/ATP 355"
+    assert panel.run.control_rmsd == pytest.approx(0.8, abs=0.01)
+    assert panel.run.control_pose == "A/ATP 355 redocked 0.80 Å"
+
+
+def test_a_run_without_a_control_measures_none() -> None:
+    mol = _mol()
+    results = [dock_run.Docked(0, (Pose(mol, 1, -9.0),))]
+    assert dock.control_rmsd(results, ["ethanol"], None) == -1.0
+    # a control that produced no pose at all
+    control = dock.Control("A/ATP 355", mol)
+    assert dock.control_rmsd(results, ["ethanol"], control) == -1.0
+    run = dock.docked_poses("1CRN", results, ["ethanol"], control="A/ATP 355", control_rmsd=-1.0)
+    assert run.control_pose == "A/ATP 355 could not be measured"
+
+
+def test_the_control_row_lists_only_the_chosen_proteins_ligands(opened) -> None:
+    """Crambin has no ligand, so there is nothing to redock and the row is not shown."""
+    dialog = dock_dialog.DockDialog(ToolContext(opened))
+    assert dialog.control.count() == 1 and dialog.control.currentData() is None
+    assert not dialog._method_section.is_row_visible(dialog.control)
+    assert dialog.control_ligand() is None
+    dialog.close()
+
+
 def test_the_poses_of_a_run_name_their_source() -> None:
     mol = _mol()
     results = [

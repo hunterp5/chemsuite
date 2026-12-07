@@ -119,6 +119,10 @@ class DockedPoses:
     #: the side chains Vina was allowed to turn, by residue label (``A/MET 790``), as
     #: ``PreparedRecord`` names residues: a label survives an edit where an index does not
     flexible: tuple[str, ...] = ()
+    #: the protein's own ligand redocked as a control, by residue label; "" when none was
+    control: str = ""
+    #: how far the control's best pose landed from the crystal pose (Å); -1 when not measured
+    control_rmsd: float = -1.0
 
     @property
     def label(self) -> str:
@@ -129,6 +133,16 @@ class DockedPoses:
         if self.flexible:
             how.append("flexible")
         return f"Run {self.number} · {what}" + (f" ({', '.join(how)})" if how else "")
+
+    @property
+    def control_pose(self) -> str:
+        """The control's result as a line ("A/ATP 355 redocked 1.24 Å"); "" when the run had
+        no control, or the control could not be measured."""
+        if not self.control:
+            return ""
+        if self.control_rmsd < 0:
+            return f"{self.control} could not be measured"
+        return f"{self.control} redocked {self.control_rmsd:.2f} Å"
 
     def flexible_on(self, s: Any) -> list[int]:
         """The flexible side chains by residue index in *s*; a label *s* no longer has is
@@ -155,6 +169,8 @@ class DockedPoses:
             "scoring": self.scoring,
             "number": self.number,
             "flexible": list(self.flexible),
+            "control": self.control,
+            "control_rmsd": self.control_rmsd,
             "poses": [pose.to_json() for pose in self.poses],
         }
 
@@ -175,6 +191,8 @@ class DockedPoses:
         failed, skipped, number = (max(n, 0) if isinstance(n, int) and not isinstance(n, bool)
                                    else 0 for n in counts)  # fmt: skip
         flexible = saved.get("flexible")
+        control = saved.get("control")
+        rmsd = _number(saved.get("control_rmsd"), -1.0)
         return cls(
             saved["protein"],
             tuple(pose for pose in made if pose is not None),
@@ -184,6 +202,8 @@ class DockedPoses:
             scoring if isinstance(scoring, str) else "",
             number,
             tuple(str(label) for label in flexible) if isinstance(flexible, list) else (),
+            control if isinstance(control, str) else "",
+            rmsd,
         )
 
 

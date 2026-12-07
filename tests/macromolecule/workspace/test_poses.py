@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from chemsuite.core.assets import AssetStore
 from chemsuite.macromolecule.workspace.poses import (
     DOCKED,
@@ -64,6 +66,24 @@ def test_poses_saved_as_a_list_of_six_still_open() -> None:
     assert read.flexible == ()
     # a list of any other length is damage, not an old pose
     assert DockedPoses.from_json({"protein": "1ATP", "poses": [["ethanol", 1]]}) is None
+
+
+def test_a_run_remembers_its_redocking_control() -> None:
+    run = DockedPoses(
+        "1ATP",
+        (Pose("ethanol", 1, -8.5, 0.0, 0.0, MOLBLOCK),),
+        control="A/ATP 355",
+        control_rmsd=1.237,
+    )
+    assert DockedPoses.from_json(run.to_json()) == run
+    assert run.control_pose == "A/ATP 355 redocked 1.24 Å"
+    # a control that produced no pose to measure, and a run without one
+    assert replace(run, control_rmsd=-1.0).control_pose == "A/ATP 355 could not be measured"
+    assert DockedPoses("1ATP", run.poses).control_pose == ""
+    # a document saved before controls existed reads as a run without one
+    old = {"protein": "1ATP", "poses": [pose.to_json() for pose in run.poses]}
+    read = DockedPoses.from_json(old)
+    assert read is not None and read.control == "" and read.control_rmsd == -1.0
 
 
 def test_a_flexible_run_remembers_which_side_chains_could_turn() -> None:

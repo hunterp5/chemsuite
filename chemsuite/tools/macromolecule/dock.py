@@ -49,6 +49,7 @@ from chemsuite.core.wording import plural
 from chemsuite.io.load import read_batches
 from chemsuite.io.sdf import TITLE
 from chemsuite.macromolecule.chem import poses as pose_tools
+from chemsuite.macromolecule.dock import control as control_tools
 from chemsuite.macromolecule.dock import export, pdbqt, run, vina
 from chemsuite.macromolecule.dock.box import Box
 from chemsuite.macromolecule.structure.model import Structure
@@ -77,6 +78,23 @@ HYDROGEN = 1
 TABLE, TEXT, FILE = "table", "text", "file"
 #: the name a file's record falls back to, where the file gives none
 FILE_NAME = "Name"
+
+
+@dataclass(frozen=True)
+class Control:
+    """The protein's own ligand, redocked alongside the run to check its settings.
+
+    *mol* is the ligand in its crystal pose; the run docks a copy of it and measures how far
+    the best pose landed from where it started (:mod:`chemsuite.macromolecule.dock.control`).
+    """
+
+    label: str  # the residue, as ``A/ATP 355``
+    mol: Chem.Mol
+
+    @property
+    def name(self) -> str:
+        """What the control's poses are called, so they stand out among the run's ligands."""
+        return f"{self.label} (control)"
 
 
 @dataclass(frozen=True)
@@ -203,6 +221,8 @@ def docked_poses(
     skipped: int = 0,
     scoring: str = "",
     flexible: Sequence[str] = (),
+    control: str = "",
+    control_rmsd: float = -1.0,
 ) -> DockedPoses:
     """What a run produced, in the form the document keeps."""
     poses = [
@@ -221,7 +241,15 @@ def docked_poses(
     failed = sum(1 for d in results if d.error)
     kind = RESCORED if rescore else DOCKED
     return DockedPoses(
-        protein, tuple(poses), kind, failed, skipped, scoring, flexible=tuple(flexible)
+        protein,
+        tuple(poses),
+        kind,
+        failed,
+        skipped,
+        scoring,
+        flexible=tuple(flexible),
+        control=control,
+        control_rmsd=control_rmsd,
     )
 
 
@@ -306,12 +334,14 @@ def save_input(
     ligands: bool = True,
     conformers: int = 1,
     flexres: Sequence[int] = (),
+    control: Control | None = None,
 ):
     """Write this docking run into *folder* to run at the command line, as a job.
 
     *receptor* and *ligands* say how much is written: the config alone (the search box and the
     conditions), the receptor beside it, or the ligands too with the manifest and the run
-    scripts (:mod:`chemsuite.macromolecule.dock.export`).
+    scripts (:mod:`chemsuite.macromolecule.dock.export`). A *control* is written as one more
+    ligand, so the saved run checks itself as the one inside chemsuite does.
     """
     read = ligand_reader(ctx, source) if ligands else None
     oids = source.oids if source.rows() else np.empty(0, dtype=np.int64)
@@ -326,6 +356,8 @@ def save_input(
         inputs, skipped = ([], 0)
         if read is not None:
             got = read(job.cancel_token)
+            if control is not None:
+                got = [*got, (control.name, Chem.Mol(control.mol))]
             mols = [mol for _name, mol in got]
             labels = [name for name, _mol in got]
             inputs, skipped = ligand_inputs(mols, labels, oids, conformers)
@@ -369,6 +401,7 @@ def dock_rows(
     rescore: bool = False,
     conformers: int = 1,
     flexres: Sequence[int] = (),
+    control: Control | None = None,
 ):
     """Dock (or rescore) the ligands of *column* at *oids* against *protein*, as a job.
 
@@ -377,7 +410,8 @@ def dock_rows(
     if not len(oids):
         return None
     source = LigandSource(TABLE, column=column, oids=np.asarray(oids))
-    return dock_ligands(ctx, protein, structure, source, box, options, rescore, conformers, flexres)
+    return dock_ligands(ctx, protein, structure, source, box, options, rescore, conformers,
+                        flexres, control)  # fmt: skip
 
 
 #: what a source's skipped inputs are called in the message a run ends with
@@ -394,6 +428,7 @@ def dock_ligands(
     rescore: bool = False,
     conformers: int = 1,
     flexres: Sequence[int] = (),
+    control: Control | None = None,
 ):
     """Dock (or rescore) everything *source* holds against *protein*, as a job.
 
@@ -408,7 +443,8 @@ def dock_ligands(
     if source.kind == FILE and not source.path:
         return None
     return _dock_job(ctx, protein, structure, ligand_reader(ctx, source), box, options,
-                     rescore, SKIPPED_AS.get(source.kind, "row"), conformers, flexres)  # fmt: skip
+                     rescore, SKIPPED_AS.get(source.kind, "row"), conformers, flexres,
+                     control)  # fmt: skip
 
 
 def rescore_kept(
@@ -442,6 +478,7 @@ def _dock_job(
     skipped_as: str = "row",
     conformers: int = 1,
     flexres: Sequence[int] = (),
+    control: Control | None = None,
 ):
     """The background run behind docking and rescoring: *ligands* is read in the job (reading
     and embedding structures is work), and the poses are kept with the protein.
@@ -455,6 +492,7 @@ def _dock_job(
     """
     label = "Rescoring poses…" if rescore else f"Docking into {protein}…"
     cache = ctx.cache_folder("vina")
+    control_name = control.name if control is not None else ""
     # a rescore scores poses where they already stand, so it never builds a conformer: one is
     # made only for an input that has no 3D coordinates at all
     settings = conformer_settings(1 if rescore else conformers)
@@ -462,6 +500,8 @@ def _dock_job(
     def work(job):
         receptor = pdbqt.receptor(structure, flexres=flexres)
         read = ligands(job.cancel_token)
+        if control is not None:  # docked with the rest, in its own crystal pose
+            read = [*read, (control_name, Chem.Mol(control.mol))]
         names = [name for name, _mol in read]
         # a blank cell, a line or record that would not parse, is skipped rather than docked
         usable: list[tuple[int, Chem.Mol]] = []
@@ -478,18 +518,22 @@ def _dock_job(
                            progress=job.report, cancel=job.cancel_token, cache=cache)  # fmt: skip
         except Cancelled as stop:  # the ligands that finished are still worth their rows
             kept = _merged(cancelled_partial(stop), usable, options.poses)
-            raise Cancelled((receptor, kept, skipped, names)) from stop
-        return receptor, _merged(results, usable, options.poses), skipped, names
+            measured = control_rmsd(kept, names, control)
+            raise Cancelled((receptor, kept, skipped, names, measured)) from stop
+        merged = _merged(results, usable, options.poses)
+        return receptor, merged, skipped, names, control_rmsd(merged, names, control)
 
     def done(result) -> None:
         from .tool import say
 
         if result is None:
             return
-        receptor, results, skipped, names = result
+        receptor, results, skipped, names, control_rmsd = result
         flexible = tuple(structure.residue_label(r) for r in flexres)
         run_poses = docked_poses(protein, results, names, rescore=rescore, skipped=skipped,
-                                 scoring=options.scoring, flexible=flexible)  # fmt: skip
+                                 scoring=options.scoring, flexible=flexible,
+                                 control=control.label if control is not None else "",
+                                 control_rmsd=control_rmsd)  # fmt: skip
         poses = len(run_poses.poses)
         if poses:
             show_poses(ctx, run_poses)
@@ -499,12 +543,30 @@ def _dock_job(
             message += f"; {failed} could not be docked"
         if skipped:
             message += f"; {plural(skipped, skipped_as)} had no structure"
+        if run_poses.control_pose:
+            message += f". Control: {run_poses.control_pose}"
         if receptor.dropped:
             left = ", ".join(receptor.dropped)
             message += f". Left out of the receptor: {left}"
         say(ctx, message)
 
     return ctx.run(label, work, done, keep_partial=True)
+
+
+def control_rmsd(
+    results: Sequence[run.Docked], names: Sequence[str], control: Control | None
+) -> float:
+    """How far the control's best pose landed from the pose it came from, in Å; -1 when the
+    run had no control, or it produced no pose to measure."""
+    if control is None:
+        return -1.0
+    for docked in results:
+        if names[docked.index] != control.name or not docked.poses:
+            continue
+        best = min(docked.poses, key=lambda pose: pose.rank)
+        measured = control_tools.pose_rmsd(best.mol, control.mol)
+        return -1.0 if measured is None else measured
+    return -1.0
 
 
 def _merged(

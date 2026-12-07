@@ -74,7 +74,9 @@ class VinaError(Exception):
 @dataclass(frozen=True)
 class Options:
     scoring: str = VINA
-    exhaustiveness: int = 8
+    #: Vina's own default is 8; chemsuite searches twice as hard, which costs about twice the
+    #: time and makes a run's best pose far less likely to be a lucky or unlucky one
+    exhaustiveness: int = 16
     poses: int = 9
     energy_range: float = 3.0
     seed: int = 42

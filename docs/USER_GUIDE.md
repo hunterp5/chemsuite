@@ -2790,15 +2790,6 @@ is turned away with a line pointing at **Tools ▸ Prepare…**.
   the **Selection** there, the **Whole Protein**, or **Typed** numbers of your own.
   **Padding** is the room left around those atoms. The centre and size are shown either way,
   in ångströms.
-- **Scoring** is Vina's own function or **Vinardo**; **Exhaustiveness** how hard the search
-  tries (doubling it roughly doubles the time); **Poses** how many to keep per ligand, best
-  first — over all of that ligand's conformers together, ranked afresh by affinity.
-  **Conformers** is how many are built for a ligand that holds no 3D coordinates (1 by
-  default): Vina searches the rotatable bonds itself, so more than one is worth docking only
-  for the geometry it holds fixed, such as a saturated ring's pucker. **More Options** holds
-  the **Energy range** (how far above the best pose to keep) and the **Seed** (the same seed
-  docks the same way every time).
-
 - **Flexible Side Chains** are the side chains Vina may turn while it docks, by residue
   (`A/MET 790`), which you can type or fill in. **Selection** takes the side chains of what is
   picked in the viewer — click residues in the 3D view, the sequence strip or the tree, they all
@@ -2819,11 +2810,39 @@ is turned away with a line pointing at **Tools ▸ Prepare…**.
   well as the ligand — Vina will not move an atom outside it — so check the box still covers them
   after choosing.
 
+- **Scoring** is Vina's own function or **Vinardo**; **Exhaustiveness** how hard the search
+  tries (doubling it roughly doubles the time); **Poses** how many to keep per ligand, best
+  first — over all of that ligand's conformers together, ranked afresh by affinity.
+  **Conformers** is how many are built for a ligand that holds no 3D coordinates: Vina searches
+  the rotatable bonds itself, so more than one is worth docking only for the geometry it holds
+  fixed, such as a saturated ring's pucker. **More Options** holds the **Energy range** (how
+  far above the best pose to keep) and the **Seed** (the same seed docks the same way every
+  time).
+
+  chemsuite starts from settings that search harder than Vina's own defaults —
+  **Exhaustiveness 16** (Vina's default is 8) and **4 conformers** — so a run's best pose is
+  less likely to be a lucky or unlucky search. Lower them for a first pass over a large
+  library, where the time matters more than the last tenth of a kcal/mol.
+
+- **Control** redocks one of the protein's own ligands alongside the run, starting from the
+  pose it has in the structure, and measures how far its best pose landed from where it
+  started: the heavy-atom RMSD, symmetry corrected, with nothing superposed, which is the
+  redocking RMSD the docking literature reports. Under 2 Å is the usual line for "these
+  settings can find a pose that is known to be right"; well above it says the box, the
+  preparation or the search is wrong, and the run's other scores are worth little. The
+  control is docked as an ordinary ligand named **(control)** after its residue, so its poses
+  appear with the rest, and the result is in the run's message and on the run in the
+  **Poses** panel. The row appears only when the chosen protein has a ligand.
+
   Where a ligand was docked as several conformers, its **RMSD l.b.** and **RMSD u.b.** are
   each within the run of the conformer that pose came from, since that is what Vina reports.
 
 The run is a background job with progress, and cancelling keeps the ligands that already
 finished.
+
+Flexible side chains are written out too: the receptor's rigid part, a `flex.pdbqt` beside it
+and a `flex` line in the config, so a saved run docks the same way at the command line as it
+would in the app.
 
 **Save Input Files…** writes the run to a folder instead, to dock with Vina at the command
 line. **Command Line ▸ Write** sets how much: **Everything** (`vina.conf` with the search box
@@ -2834,12 +2853,8 @@ no row, one pasted or read from a file — and `run.sh` / `run.bat`, which run
 receptor) or **Config** (the config alone). Config needs only a box, so it can be saved before
 the protein is prepared, or with no protein at all when the box is typed. It writes whichever
 source **Ligands from** chose, and builds its ligands exactly as a run inside chemsuite does:
-Flexible side chains are written out too: the receptor's rigid part, a `flex.pdbqt` beside it
-and a `flex` line in the config, so a saved run docks the same way at the command line as it
-would in the app.
-
-3D as it stands, one file a conformer, and **Method ▸ Conformers** built for a ligand that
-holds none. With this folder the docking can be done entirely outside chemsuite.
+3D as it stands, one file a conformer, **Method ▸ Conformers** built for a ligand that
+holds none, and the **Control** ligand if one is chosen. With this folder the docking can be done entirely outside chemsuite.
 
 Every run is kept, numbered in the order it was made and labelled with how it was scored
 ("Run 2 · Rescored (vinardo)", "Run 3 · Docked (vina, flexible)"), so a new run never

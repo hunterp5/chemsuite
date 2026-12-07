@@ -46,11 +46,13 @@ from chemsuite.app.widgets.dialogs import (
 from chemsuite.core.mols import named_structures
 from chemsuite.io.formats import read_filter, readable
 from chemsuite.macromolecule.dock import box as box_tools
+from chemsuite.macromolecule.dock import control as control_tools
 from chemsuite.macromolecule.dock import vina
 from chemsuite.macromolecule.dock.box import PADDING, Box
 from chemsuite.macromolecule.structure.model import Structure
 
 from . import dock, flexres
+from .ligand_refs import LigandRef, ligand_mol, ligand_refs
 from .prepare_dialog import included_of, proteins, shown_protein, structure_of
 from .tool import dialog_parent, macromolecule_workspace
 
@@ -79,6 +81,9 @@ _last_file = ""
 #: where Rescore Poses… takes its poses from
 KEPT, TABLE = "kept", "table"
 POSE_SOURCE = ((KEPT, "Docked"), (TABLE, "Table Column"))
+#: conformers a ligand without 3D coordinates is given before docking: enough for a ring's
+#: pucker and a chain's shape to be tried, since Vina holds everything but the torsions fixed
+DEFAULT_CONFORMERS = 4
 _last = vina.Options()  # remembered for the session
 
 
@@ -197,7 +202,7 @@ class DockDialog(ToolDialog):
         method.row("Poses", self.poses, help="At most this many per ligand, best first.")
         self.conformers = QSpinBox()
         self.conformers.setRange(1, 100)
-        self.conformers.setValue(1)
+        self.conformers.setValue(DEFAULT_CONFORMERS)
         method.row(
             "Conformers",
             self.conformers,
@@ -207,6 +212,19 @@ class DockDialog(ToolDialog):
             "itself, so more than one is worth docking only for the geometry it holds fixed, "
             "such as a saturated ring's pucker.",
         )
+
+        self.control = QComboBox()
+        self._control_protein = object()  # no protein's ligands listed yet
+        self._method_section = method
+        method.row(
+            "Control",
+            self.control,
+            help="Redock one of the protein's own ligands alongside the run, from its pose in "
+            "the structure, and measure how far the best pose lands from where it started: "
+            f"under {control_tools.SUCCESS_RMSD:.0f} Å says these settings can find a pose "
+            "that is known to be right.",
+        )
+        self._fill_control()
 
         more = self.section("More Options", collapsed=True)
         self.energy_range = QDoubleSpinBox()
@@ -322,7 +340,25 @@ class DockDialog(ToolDialog):
         if path:
             self.path.setText(path)
 
+    def _fill_control(self) -> None:
+        """The chosen protein's own ligands, to redock as the run's control; the row is there
+        only when that protein has one."""
+        protein = self.protein.currentData()
+        if protein == self._control_protein:
+            return
+        self._control_protein = protein
+        kept = self.control.currentData()
+        self.control.clear()
+        self.control.addItem("None", None)
+        for ref in ligand_refs(self.ctx):
+            if ref.protein == protein:
+                self.control.addItem(ref.label, ref)
+        if isinstance(kept, LigandRef):  # the same ligand stays chosen where it is still there
+            self.control.setCurrentIndex(max(0, self.control.findData(kept)))
+        self._method_section.set_row_visible(self.control, self.control.count() > 1)
+
     def _update(self) -> None:
+        self._fill_control()
         kind = self.where.value()
         for field, shown in (
             (self.structure, kind == dock.TABLE),
@@ -468,6 +504,7 @@ class DockDialog(ToolDialog):
             ligands=scope == EVERYTHING,
             conformers=int(self.conformers.value()),
             flexres=self.flexible.residues(s),
+            control=self.control_ligand(),
         )
 
     def run(self):
@@ -483,7 +520,17 @@ class DockDialog(ToolDialog):
             _last_file = source.path
         return dock.dock_ligands(self.ctx, protein, s, source, box, _last,
                                  conformers=int(self.conformers.value()),
-                                 flexres=self.flexible.residues(s))  # fmt: skip
+                                 flexres=self.flexible.residues(s),
+                                 control=self.control_ligand())  # fmt: skip
+
+    def control_ligand(self) -> dock.Control | None:
+        """The protein's ligand to redock as the run's control, if one is chosen and it is
+        still in the document."""
+        ref = self.control.currentData()
+        if not isinstance(ref, LigandRef):
+            return None
+        mol = ligand_mol(self.ctx, ref)
+        return None if mol is None else dock.Control(ref.label, mol)
 
 
 class RescoreDialog(ToolDialog):

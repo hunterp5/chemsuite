@@ -20,6 +20,7 @@
   back as molecules with their bond orders.
 - :mod:`.vina`: the bundled AutoDock Vina binary (``bin/``, Apache-2.0), one ligand at a time.
 - :mod:`.run`: many ligands, with progress and cancel, keeping what finished.
+- :mod:`.control`: the redocking control, how far a pose landed from the pose it came from.
 
 The receptor must be prepared first (:mod:`chemsuite.macromolecule.prepare`): Vina needs hydrogens
 to assign its atom types.

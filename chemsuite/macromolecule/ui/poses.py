@@ -123,6 +123,12 @@ class PosesPanel(ToolPanel):
         self.choice.clear()
         for run in reversed(runs):
             self.choice.addItem(f"{run.label} · {len(run.poses)} poses", run.number)
+            if run.control_pose:  # what the run's redocking control came back as
+                self.choice.setItemData(
+                    self.choice.count() - 1,
+                    f"Control: {run.control_pose}",
+                    Qt.ItemDataRole.ToolTipRole,
+                )
         self.choice.setCurrentIndex(self.choice.findData(chosen.number))
         self.choice.blockSignals(False)
         self.show_run(chosen)
