@@ -263,6 +263,25 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
     the samples, no contact 0.5 Å past its length in 10% of them, contact RMSD under 0.3 Å, and
     nothing else within 2.6 Å at the end. Elements with three sites or fewer (Cd, Co) are
     reported, not validated. The tables go to the user before any element is validated.
+  - *Measured (2026-12-06), every site modeled, 49 entries each, `md_review score --out
+    md-metal-plain` and `--out md-metal-1264`:*
+
+    | | Zn | Cu | Ni | Mn | Fe | Cd | Co | ligand on it |
+    |---|---|---|---|---|---|---|---|---|
+    | sites | 16 | 15 | 10 | 19 | 11 | 3 | 2 | 13 |
+    | pass, plain 12-6 | 0 | 0 | 0 | 3 | 11 | 1 | 0 | 2 |
+    | pass, 12-6-4 | 0 | 0 | 0 | 2 | held | 0 | 0 | 0 |
+    | contact RMSD Å (median), plain | 0.58 | 1.43 | 1.33 | 0.15 | 0.13 | 0.27 | 1.62 | 0.52 |
+    | contact RMSD Å (median), 12-6-4 | 0.24 | 0.33 | 1.20 | 0.15 | held | 0.16 | 1.04 | 0.33 |
+
+    12-6-4 keeps the contacts far better than the plain ion (copper's RMSD 1.43 → 0.33 Å,
+    zinc's 0.58 → 0.24 Å; the nearest non-contact donor rises from about 1.6–1.8 Å to about
+    2.0 Å), but it does what Volkenandt and Imhof reported: every tetrahedral zinc (0 of 15)
+    takes 2–3 waters within equilibration and sits at 6, and copper does the same. No element
+    validates under either model, so `VALIDATED_METALS` stays empty. The 11 irons are all one
+    site, Fe³⁺ with four cysteines (rubredoxins), and hold under the plain ion; they stay
+    unvalidated because one kind of site cannot speak for iron (the user's call, 2026-12-06),
+    and 12-6-4 has no Fe³⁺. 12-6-4 failing tetrahedral zinc is Phase C's condition.
   - *Phase C, only if 12-6-4 fails tetrahedral zinc:* a bonded zinc, first from fetched ZAFF
     files (no licence, never shipped), then per-site MCPB.py in a WSL engine (agreed).
   - *Later:* ligand-bound sites (C4 polarizabilities for a ligand's donors, its charge state),
