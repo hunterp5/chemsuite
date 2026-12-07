@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Cluster: Butina, k-means or hierarchical clustering by fingerprints or number columns."""
+"""Cluster: Butina, k-means or hierarchical clustering by fingerprints, number columns or both."""
 
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ from chemsuite.app.widgets.dialogs import RowsChoice, ToolDialog
 from chemsuite.core.table.columns import NumberColumn
 from chemsuite.core.wording import plural
 
+from ..shared.feature_task import features_task
 from ..shared.features import FeatureChooser, fingerprint_task
 
 CLUSTER_COLUMN = "Cluster"
@@ -48,10 +49,11 @@ class ClusterDialog(ToolDialog):
         self.ctx = ctx
 
         inputs = self.section("Input")
-        self.features = FeatureChooser(ctx, section=inputs)
+        method = self.section("Method")
+        more = self.section("More Options", collapsed=True)
+        self.features = FeatureChooser(ctx, section=inputs, both=True, more=more)
         self.rows = inputs.row("Rows", RowsChoice(ctx))
 
-        method = self.section("Method")
         self.method = QComboBox()
         for key, title in cl.METHODS.items():
             self.method.addItem(title, key)
@@ -99,21 +101,24 @@ class ClusterDialog(ToolDialog):
     def problem(self) -> str:
         problem = self.features.problem()
         method = self.method.currentData()
-        fingerprints = self.features.fingerprints()
+        bits = self.features.bits()
         rows = self._rows()
         if problem:
             return problem
         if not rows:
             return "There are no rows to cluster."
-        if method == "butina" and not fingerprints:
-            return "Butina works on fingerprints; choose k-means or hierarchical for numbers."
+        if method == "butina" and not bits:
+            return (
+                "Butina works on fingerprints alone; choose k-means or hierarchical for "
+                "number columns or counts."
+            )
         if method == "hierarchical" and rows > cl.MAX_HIERARCHICAL:
             return (
                 f"Hierarchical clustering handles up to {cl.MAX_HIERARCHICAL:,} rows "
                 f"(here {rows:,}). Use Butina or k-means, or fewer rows."
             )
-        if method == "hierarchical" and fingerprints and self.linkage.currentData() == "ward":
-            return "Ward linkage needs number columns: choose average or complete."
+        if method == "hierarchical" and bits and self.linkage.currentData() == "ward":
+            return "Ward linkage needs number columns or counts: choose average or complete."
         return ""
 
     def verb(self) -> str:
@@ -137,13 +142,10 @@ class ClusterDialog(ToolDialog):
         method = self.method.currentData()
         k, cutoff, linkage = self.k.value(), self.cutoff.value(), self.linkage.currentData()
         name = self.output.text().strip() or CLUSTER_COLUMN
-        if self.features.fingerprints():
+        if self.features.bits():
             metric = self.features.metric.currentData()
-            compute, remember = fingerprint_task(
-                ctx,
-                self.features.structure.currentText(),
-                self.features.kind.currentData(),
-                oids,
+            compute, keep = fingerprint_task(
+                ctx, self.features.structure.currentText(), self.features.fingerprint_key(), oids
             )
 
             def work(job):
@@ -156,19 +158,25 @@ class ClusterDialog(ToolDialog):
                 return fps, cl.hierarchical_fingerprints(
                     fps, k, linkage, metric, cancel=job.cancel_token
                 )
-        else:
-            values = self.features.number_values(oids)
-            remember = None
+
+            def remember(fps) -> None:
+                keep(fps)
+        else:  # number columns, counts, or fingerprints and columns: Euclidean features
+            build, keep_built = features_task(ctx, self.features, oids)
 
             def work(job):
+                features = build(job)
+                x, rows, n = features.matrix, features.rows, features.n
                 if method == "kmeans":
-                    return None, cl.kmeans_numeric(values, k)
-                return None, cl.hierarchical_numeric(values, k, linkage)
+                    return None, cl.kmeans_matrix(x, rows, n, k)
+                return None, cl.hierarchical_matrix(x, rows, n, k, linkage)
+
+            def remember(_fps) -> None:
+                keep_built()
 
         def done(result) -> None:
             fps, clusters = result
-            if remember is not None:
-                remember(fps)
+            remember(fps)
             self.finish(oids, clusters, name)
 
         return ctx.run("Clustering rows…", work, done)

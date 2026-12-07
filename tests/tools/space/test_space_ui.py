@@ -150,7 +150,7 @@ def test_self_organising_map(chem, qtbot) -> None:
 def test_map_options_follow_the_method(chem) -> None:
     dialog = chem.open_tool("space_map_tsne")
     more, settings = dialog._more_section, dialog.settings
-    assert more.is_open()  # the optional settings start open
+    assert not more.is_open()  # the optional settings start folded
     assert more.is_row_visible(settings.iterations)
     assert not dialog._inputs.is_row_visible(dialog.fit)  # t-SNE cannot place rows
     settings.exact.setChecked(True)
@@ -344,7 +344,7 @@ def test_som_hexagons_and_options(chem, qtbot) -> None:
     table = chem.workspace.table
     chem.workspace.lists.add("Reference", table.oids[:15].tolist())
     dialog = chem.open_tool("som")
-    assert dialog._more_section.is_open()
+    assert not dialog._more_section.is_open()  # folded until asked for
     dialog.features.use_numbers.setChecked(True)
     dialog.features.set_number_columns(["A", "B"])
     assert not dialog._more_section.is_row_visible(dialog.features.radius)  # no fingerprint

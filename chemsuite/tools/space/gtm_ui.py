@@ -42,7 +42,7 @@ from chemsuite.core.wording import plural
 from chemsuite.plotting.data import number_columns
 from chemsuite.tools.shared.features import FeatureChooser
 
-from .common import features_task
+from ..shared.feature_task import features_task
 
 X_COLUMN = "GTM X"
 Y_COLUMN = "GTM Y"

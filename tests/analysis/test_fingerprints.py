@@ -198,6 +198,23 @@ def test_numeric_clustering() -> None:
         cl.hierarchical_numeric([np.arange(cl.MAX_HIERARCHICAL + 1.0)], 2)
 
 
+def test_matrix_clustering() -> None:
+    """Features of some input rows (fingerprints and columns made one matrix): the other rows
+    get no cluster, and Ward is allowed."""
+    rng = np.random.default_rng(0)
+    x = np.r_[rng.normal(0, 0.1, (10, 3)), rng.normal(5, 0.1, (6, 3))]
+    rows = np.r_[np.arange(10), np.arange(11, 17)]  # input row 10 has no features
+    for clusters in (
+        cl.kmeans_matrix(x, rows, 18, 2),
+        cl.hierarchical_matrix(x, rows, 18, 2, "ward"),
+    ):
+        assert clusters.labels[[10, 17]].tolist() == [-1, -1]
+        assert set(clusters.labels[:10]) == {0} and set(clusters.labels[11:17]) == {1}
+        assert clusters.centres.sum() == 2
+    with pytest.raises(ValueError, match="at least 3"):
+        cl.kmeans_matrix(x[:2], rows[:2], 18, 3)
+
+
 def test_maxmin(fps) -> None:
     picks = maxmin_fingerprints(fps, 5, seed=3)
     assert len(picks) == 5 and len(set(picks.rows.tolist())) == 5

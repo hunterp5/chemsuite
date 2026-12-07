@@ -77,7 +77,8 @@ class FeatureChooser(QWidget):
     dialog's label column, and "Compare by" is a segmented choice.
 
     With *both* there is no "Compare by": the Fingerprint field (which has a "None" choice) and
-    the number columns are always shown, and any combination of the two is used.
+    the number columns are always shown, and any combination of the two is used. Similarity
+    (with *metric*) is shown only for fingerprint bits alone.
 
     A *more* section (with *both*) adds how the features are made: the fingerprint's size,
     radius and counting, the fingerprints' share when columns are used too, and how the
@@ -173,12 +174,12 @@ class FeatureChooser(QWidget):
             self.kind.currentIndexChanged,
             self.metric.currentIndexChanged,
             self.columns.itemChanged,
+            self.count.toggled,
         ):
             signal.connect(lambda *_: self._changed())
         for signal in (
             self.size.currentIndexChanged,
             self.radius.valueChanged,
-            self.count.toggled,
             self.weight.valueChanged,
             self.scaling.currentIndexChanged,
         ):
@@ -230,7 +231,7 @@ class FeatureChooser(QWidget):
     def _changed(self) -> None:
         if self._free:
             self._show(self.structure, self.kind.currentData() is not None)
-            self._show(self.metric, False)
+            self._show(self.metric, self.bits() and self._show_metric)
         else:
             bits = self.fingerprints() or self.both()
             self._show(self.structure, bits)

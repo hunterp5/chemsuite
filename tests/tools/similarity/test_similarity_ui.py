@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import pytest
 
+from chemsuite.analysis.fingerprints import DEFAULT_KIND
 from tests.gui import gui
 
 pytestmark = gui
@@ -236,7 +237,7 @@ def test_cluster(chem, qtbot) -> None:
     assert table.history.undo_label == "Cluster"
     # K-means on numbers; Butina is not offered for numbers.
     dialog = chem.open_tool("cluster")
-    dialog.features.use_numbers.setChecked(True)
+    dialog.features.set_fingerprint(None)
     dialog.features.set_number_columns(["MW", "logP"])
     assert "Butina works on fingerprints" in dialog.status.text()
     dialog.method.setCurrentIndex(dialog.method.findData("kmeans"))
@@ -246,8 +247,38 @@ def test_cluster(chem, qtbot) -> None:
         lambda: "Cluster Size (2)" in table and not job.running,
         timeout=20_000,
     )
-    sizes = [int(s) for s in _cells(table, "Cluster Size (2)")]
-    assert sum(1 for s in sizes if s) == 9 and set(sizes) <= {1, 2, 3, 4, 5, 6, 7, 8}
+    sizes = [int(s) for s in _cells(table, "Cluster Size (2)") if s]
+    assert len(sizes) == 9 and set(sizes) <= {1, 2, 3, 4, 5, 6, 7, 8}
+
+
+def test_cluster_by_fingerprints_and_columns(chem, qtbot) -> None:
+    table = chem.workspace.table
+    dialog = chem.open_tool("cluster")
+    dialog.features.set_number_columns(["logP"])
+    assert dialog.features.both() and "Butina works on fingerprints" in dialog.status.text()
+    assert not dialog.features.section.is_row_visible(dialog.features.metric)
+    dialog.method.setCurrentIndex(dialog.method.findData("kmeans"))
+    dialog.features.weight.setValue(0)  # the columns alone decide, on rows with a structure
+    dialog.k.setValue(3)
+    job = dialog.cluster()
+    qtbot.waitUntil(lambda: "Cluster" in table and not job.running, timeout=20_000)
+    clusters = _cells(table, "Cluster")
+    assert clusters[-1] == ""  # no structure, though it has a logP
+    groups = [{clusters[i] for i in range(r, 8, 3)} for r in range(3)]
+    assert all(len(g) == 1 for g in groups) and len(set().union(*groups)) == 3
+    # Ward is fine on combined features, and on counts; Butina needs fingerprint bits.
+    dialog = chem.open_tool("cluster")
+    dialog.method.setCurrentIndex(dialog.method.findData("hierarchical"))
+    dialog.linkage.setCurrentIndex(dialog.linkage.findData("ward"))
+    assert "Ward" in dialog.status.text()
+    dialog.features.set_number_columns(["MW"])
+    assert not dialog.status.text().strip()
+    dialog.features.set_number_columns([])
+    dialog.features.count.setChecked(True)
+    assert not dialog.status.text().strip()
+    dialog.method.setCurrentIndex(dialog.method.findData("butina"))
+    assert "Butina works on fingerprints" in dialog.status.text()
+    dialog.reject()
 
 
 def test_hierarchical_limit(chem, monkeypatch) -> None:
@@ -281,10 +312,10 @@ def test_cluster_dialog_uses_the_dialog_kit(chem, qtbot) -> None:
     # The footer says what will happen, then turns into the problem and blocks the button.
     assert not dialog.status.text().strip() and dialog.primary.isEnabled()
     assert not dialog.warning_mark.isVisibleTo(dialog)
-    dialog.features.use_numbers.setChecked(True)
-    assert dialog.features.problem() == dialog.status.text()  # no columns ticked
+    dialog.features.set_fingerprint(None)
+    assert dialog.features.problem() == dialog.status.text()  # nothing to cluster by
     assert dialog.warning_mark.isVisibleTo(dialog) and not dialog.primary.isEnabled()
-    dialog.features.use_fingerprints.setChecked(True)
+    dialog.features.set_fingerprint(DEFAULT_KIND)
     # Method settings come and go with the method.
     dialog.method.setCurrentIndex(dialog.method.findData("kmeans"))
     assert dialog._method_section.is_row_visible(dialog.k)

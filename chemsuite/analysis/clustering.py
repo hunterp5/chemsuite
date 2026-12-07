@@ -13,7 +13,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Clustering compounds by fingerprint (Tanimoto) or by number columns (scaled Euclidean).
+"""Clustering compounds by fingerprint (Tanimoto), or by a feature matrix (Euclidean): number
+columns, count fingerprints, or fingerprints and columns together.
 
 Clusters are numbered by size: cluster 1 is the largest. Each has one representative (its
 "centre"): Butina's centroid, the member nearest a k-means centre, or a hierarchical
@@ -259,34 +260,56 @@ def scale_columns(
     return x, rows, keep
 
 
-def kmeans_numeric(columns: Sequence[np.ndarray], k: int, *, seed: int = 0) -> Clusters:
+def kmeans_numeric(
+    columns: Sequence[np.ndarray], k: int, *, scaling: str = "zscore", seed: int = 0
+) -> Clusters:
+    x, rows = standardize(columns, scaling)
+    return kmeans_matrix(x, rows, len(columns[0]), k, seed=seed)
+
+
+def hierarchical_numeric(
+    columns: Sequence[np.ndarray], k: int, linkage: str = "ward", *, scaling: str = "zscore"
+) -> Clusters:
+    x, rows = standardize(columns, scaling)
+    return hierarchical_matrix(x, rows, len(columns[0]), k, linkage)
+
+
+# -- feature matrices (Euclidean) --------------------------------------------------------------
+def _check_matrix(x: np.ndarray, rows: np.ndarray, k: int) -> None:
+    if len(rows) < max(2, k):
+        raise ValueError(
+            f"{k} clusters need at least {max(2, k)} complete rows (there are {len(rows)})."
+        )
+    if not x.shape[1]:
+        raise ValueError("The chosen columns do not vary.")
+
+
+def kmeans_matrix(x: np.ndarray, rows: np.ndarray, n: int, k: int, *, seed: int = 0) -> Clusters:
+    """K-means on the features *x* of input *rows* (of *n*); the other rows get no cluster."""
     from sklearn.cluster import KMeans
 
-    x, rows = standardize(columns)
-    if len(rows) < k:
-        raise ValueError(f"{k} clusters need at least {k} complete rows (there are {len(rows)}).")
-    if not x.shape[1]:
-        raise ValueError("The chosen columns do not vary.")
+    x = np.asarray(x, dtype=np.float64)
+    _check_matrix(x, rows, k)
     model = KMeans(n_clusters=k, random_state=seed, n_init="auto").fit(x)
     distance = ((x - model.cluster_centers_[model.labels_]) ** 2).sum(axis=1)
-    return _with_nearest_centres(rows, model.labels_.astype(np.int64), distance, len(columns[0]))
+    return _with_nearest_centres(rows, model.labels_.astype(np.int64), distance, n)
 
 
-def hierarchical_numeric(columns: Sequence[np.ndarray], k: int, linkage: str = "ward") -> Clusters:
+def hierarchical_matrix(
+    x: np.ndarray, rows: np.ndarray, n: int, k: int, linkage: str = "ward"
+) -> Clusters:
+    """Hierarchical clustering of the features *x* of input *rows* (of *n*)."""
     from scipy.cluster.hierarchy import linkage as build
 
-    x, rows = standardize(columns)
+    x = np.asarray(x, dtype=np.float64)
     _check_hierarchical(len(rows))
-    if len(rows) < max(2, k):
-        raise ValueError(f"{k} clusters need at least {max(2, k)} complete rows.")
-    if not x.shape[1]:
-        raise ValueError("The chosen columns do not vary.")
+    _check_matrix(x, rows, k)
     labels = _cut(build(x, method=linkage), k)
     centres = []
     for cluster in np.unique(labels):
         members = np.flatnonzero(labels == cluster)
         centre = x[members].mean(axis=0)
         centres.append(int(rows[members[((x[members] - centre) ** 2).sum(axis=1).argmin()]]))
-    full = np.full(len(columns[0]), -1, dtype=np.int64)
+    full = np.full(n, -1, dtype=np.int64)
     full[rows] = labels
     return finish(full, centres)

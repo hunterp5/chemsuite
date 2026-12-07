@@ -3687,12 +3687,22 @@ Data ▸ Cluster… groups compounds using one of three methods:
 | k-means | The number of clusters. |
 | Hierarchical | The number of clusters and the linkage. |
 
+- **Input**: a **Fingerprint** (or **None**) and any ticked **Columns**. A fingerprint alone
+  clusters by its bits, using the chosen **Similarity**. Columns alone cluster by their scaled
+  values. A fingerprint with ticked columns uses the two together, as the maps do (see
+  [Dimensionality Reduction](#dimensionality-reduction)): the fingerprints are reduced to their principal
+  components, both blocks are brought to the same spread and weighted, and distances are
+  Euclidean.
+- **More Options** (folded) holds **Fingerprint size**, **Radius**, **Counts**, **Fingerprint
+  weight** and **Column scaling**, as in the maps.
 - Clusters are numbered by size, so cluster 1 is the largest.
 - The result is three columns: the cluster number, **… Size**, and **… Centre**, which marks
   each cluster's representative compound.
-- Rows that cannot be clustered (no structure, a missing number) get no cluster.
-- Butina works on fingerprints only. Ward linkage needs number columns. Hierarchical clustering
-  has a row limit. The dialog says so, above its buttons, when one of these applies.
+- Rows that cannot be clustered get no cluster. These are rows without a structure when a
+  fingerprint is used, and rows missing a value in a ticked column.
+- Butina works on a fingerprint alone (bits, not counts). Ward linkage needs columns or counts.
+  Hierarchical clustering has a row limit. The dialog says so, above its buttons, when one of
+  these applies.
 - Clustering again keeps the earlier clustering beside the new one ("Cluster (2)").
 
 ---
@@ -4047,7 +4057,7 @@ the settings it last ran with; **Defaults** sets every setting back.
   reference set and see where new compounds fall in its space. The status bar says how many
   rows it was fitted on. Fit on at least 5 of the rows mapped.
 
-**Method** and **More Options** (open). The fingerprint and column settings are in More
+**Method** and **More Options** (folded). The fingerprint and column settings are in More
 Options for every method:
 
 | Setting | What it does |
@@ -4123,7 +4133,7 @@ last ran with, and **Defaults** sets them back.
 - **Grid.** Set rows × columns, or tick **Automatic** to let the size follow the number of
   compounds; **Cells** are **Square** or **Hexagonal** (six neighbors at the same distance, so
   groups spread more evenly); **Training passes** sets how long it trains.
-- **More Options** (open): the fingerprint settings above, **Neighborhood** (**Gaussian**, whose
+- **More Options** (folded): the fingerprint settings above, **Neighborhood** (**Gaussian**, whose
   pull fades with distance, or **Bubble**, which pulls every cell within the radius alike),
   **Start radius** (Automatic: half the grid) and **End radius** (default 0.7) in cells,
   **Start from** (**PCA plane**, the default, or **Random compounds**), **Wrap edges** (the grid

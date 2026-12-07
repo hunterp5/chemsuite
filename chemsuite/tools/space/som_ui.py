@@ -51,7 +51,7 @@ from chemsuite.tools.shared.colors import heat
 from chemsuite.tools.shared.features import FeatureChooser
 from chemsuite.tools.shared.rows import activity_combo
 
-from .common import features_task
+from ..shared.feature_task import features_task
 from .som_grid import Cell, SomGrid
 
 ROW_COLUMN = "SOM Row"
@@ -67,7 +67,7 @@ class SomDialog(ToolDialog):
         self.panel: SomPanel | None = None
         inputs = self.section("Input")
         method = self.section("Method")
-        more = self.section("More Options", collapsed=False)
+        more = self.section("More Options", collapsed=True)
         self._inputs, self._more_section = inputs, more
         self.features = FeatureChooser(ctx, metric=False, section=inputs, more=more)
         self.rows = inputs.row("Rows", RowsChoice(ctx))

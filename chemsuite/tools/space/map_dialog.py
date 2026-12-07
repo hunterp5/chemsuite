@@ -36,7 +36,7 @@ from chemsuite.plotting.data import colorable_columns, number_columns
 from chemsuite.tools.shared.features import FeatureChooser
 from chemsuite.tools.shared.rows import activity_combo
 
-from .common import features_task
+from ..shared.feature_task import features_task
 from .map_options import NONE, OPTIONS, MethodOptions, PcaOptions
 
 #: methods that hold Python's GIL for seconds (numba): run in a worker process, or the window
@@ -56,7 +56,7 @@ class SpaceMapDialog(ToolDialog):
 
         inputs = self.section("Input")
         section = self.section("Method")
-        more = self.section("More Options", collapsed=False)
+        more = self.section("More Options", collapsed=True)
         output = self.section("Output")
         self._inputs, self._method_section = inputs, section
         self._more_section, self._output = more, output
