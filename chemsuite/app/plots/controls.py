@@ -92,9 +92,13 @@ STRUCTURED = (CONSTELLATION, *GRAPH_KINDS)
 #: kinds always coloured along a colour map (counts, heights)
 MAPPED = ("density", "landscape", GTM)
 POINT_SIZES = (4, 18)
-#: every setting saved with the document, besides the camera, title and cards
+#: every setting saved with the document, besides the camera, the pane's title and cards
 STATE_KEYS = (
     "kind",
+    "plot_title",
+    "x_label",
+    "y_label",
+    "z_label",
     "x",
     "y",
     "color",
@@ -206,6 +210,7 @@ class PlotControls(QObject):
                 self.kind.insertSeparator(self.kind.count())
             self.kind.addItem(title, key)
         self.kind.setCurrentIndex(max(0, self.kind.findData(kind)))  # unknown kind: scatter
+        self._make_titles()
         self.x = QComboBox()
         self.y = QComboBox()
         self.z = QComboBox()
@@ -260,6 +265,7 @@ class PlotControls(QObject):
             chars=16,
         )
         form.addRow("Plot:", self.kind)
+        form.addRow("Title:", self.plot_title)
         self.labels: dict[QWidget, QLabel] = {}
         for title, widget in (
             ("Structure", self.structure),
@@ -291,6 +297,9 @@ class PlotControls(QObject):
             ("Color range", self.color_range),
             ("Size range", self.size_range),
             ("Point size", self.point_sizes),
+            ("X title", self.x_label),
+            ("Y title", self.y_label),
+            ("Z title", self.z_label),
         ):
             label = QLabel(title + ":")
             self.labels[widget] = label
@@ -324,6 +333,21 @@ class PlotControls(QObject):
         self._connect_fit()
         for edit in (self.color_range, self.size_range):
             edit.changed.connect(self.changed)
+
+    def _make_titles(self) -> None:
+        """The plot's title and its axis titles, typed by the user."""
+        self.plot_title = QLineEdit()
+        self.plot_title.setToolTip("A title drawn above the plot, saved with an exported picture")
+        self.x_label, self.y_label, self.z_label = QLineEdit(), QLineEdit(), QLineEdit()
+        for axis, line in (("X", self.x_label), ("Y", self.y_label), ("Z", self.z_label)):
+            line.setPlaceholderText("Auto")
+            line.setToolTip(f"The {axis} axis title; empty: the column's name")
+        #: the typed texts, by their state keys
+        self.texts = {"plot_title": self.plot_title, "x_label": self.x_label}
+        self.texts["y_label"], self.texts["z_label"] = self.y_label, self.z_label
+        self._last_texts = dict.fromkeys(self.texts, "")
+        for line in self.texts.values():
+            line.editingFinished.connect(self._text_finished)
 
     def _make_scale_controls(self) -> None:
         self.cmap = QComboBox()
@@ -470,6 +494,7 @@ class PlotControls(QObject):
         """Everything that says when it changed (blocked while settings are put back)."""
         return (
             self.kind,
+            *self.texts.values(),
             self.x,
             self.y,
             self.z,
@@ -518,6 +543,10 @@ class PlotControls(QObject):
         kind = self.kind.currentData()
         return PlotSpec(
             kind=kind,
+            plot_title=self.plot_title.text().strip(),
+            x_label=self.x_label.text().strip(),
+            y_label=self.y_label.text().strip(),
+            z_label=self.z_label.text().strip(),
             x=name(self.x) if kind not in ("radar", *STRUCTURED) else None,
             y=name(self.y) if kind in (*XY_KINDS, "box", "bar") else None,
             color=name(self.color) if kind in (*COLORED, CONSTELLATION) else None,
@@ -585,6 +614,10 @@ class PlotControls(QObject):
         spec = self.spec()
         return {
             "kind": spec.kind,
+            "plot_title": spec.plot_title,
+            "x_label": spec.x_label,
+            "y_label": spec.y_label,
+            "z_label": spec.z_label,
             "x": spec.x,
             "y": spec.y,
             "color": spec.color,
@@ -659,6 +692,8 @@ class PlotControls(QObject):
                 "threshold": self._set_threshold,
                 "gtm_value": self._set_gtm_value,
             }
+            for key in self.texts:
+                setters[key] = lambda v, key=key: self._set_text(key, v)
             for key, value in values.items():
                 if key in combos:
                     combo = combos[key]
@@ -678,6 +713,17 @@ class PlotControls(QObject):
                 control.blockSignals(False)
         self._enable_fit()
         self._show_rows()
+
+    def _set_text(self, key: str, value: object) -> None:
+        self.texts[key].setText(value.strip() if isinstance(value, str) else "")
+        self._last_texts[key] = self.texts[key].text()
+
+    def _text_finished(self) -> None:
+        """Redraw once a typed title is done (Enter or leaving the field), if it changed."""
+        texts = {key: line.text().strip() for key, line in self.texts.items()}
+        if texts != self._last_texts:
+            self._last_texts = texts
+            self.changed.emit()
 
     def _set_point_sizes(self, value: object) -> None:
         ends = value if isinstance(value, Sequence) and len(value) == 2 else POINT_SIZES
@@ -773,6 +819,9 @@ class PlotControls(QObject):
         shown += (self.color_range,) if numbered else ()
         shown += (self.size_range, self.point_sizes) if sized else ()
         shown += (self.core_summary,) if numbered and kind == CONSTELLATION else ()
+        if kind not in ("radar", *GRAPH_KINDS, GTM):  # those draw no axes
+            shown += (self.x_label, self.y_label)
+        shown += (self.z_label,) if kind in KINDS_3D else ()
         for widget in self.labels:
             self.form.setRowVisible(widget, widget in shown)
         for widget in (self.fit_row, self.errors, self.drop, self.series_labels, self.singletons):

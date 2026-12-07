@@ -1180,6 +1180,9 @@ The plot's title in its header starts as an automatic title, such as "pIC50 vs M
 - Clear the name and press Enter to go back to the automatic title.
 - The name is saved with the document, and is the suggested file name when you export.
 
+This name is the pane's, and is not drawn on the plot. To put a title on the plot itself, use
+**Title** in the plot's settings.
+
 ### Plot settings
 
 Click the **cog** in the plot's header for its settings. Changes apply immediately.
@@ -1192,7 +1195,7 @@ takes Color, Density also takes Bins).
 | Plot | Switch to any 2D kind | | |
 | X | Number column | Number or text column | **Group by** (an optional text column) |
 | Y | Number column | — | **Values** (a number column) |
-| Color | Number (gradient) or text (one colour per category, with a legend) | — | — |
+| Color | Number (gradient) or text (one colour per category) | — | — |
 | Size | Number column | — | — |
 | Bins | — | Number of bins, or Auto | — |
 | Curve | — | Overlay a Normal or Log-normal fit | — |
@@ -1217,6 +1220,20 @@ Each setting applies to Scatter, Line, 3D Scatter, Chemical Space Network and TM
 Constellation Plot (where **Compounds** takes the place of Size range). The colour map also
 applies to the Density counts and the 3D Landscape heights. A range end that is not a number goes back to
 Auto. These settings are saved with the plot.
+
+**Legend.** When a 2D plot is colored or sized by a column, a legend in its top right corner
+explains it, each part headed by the column's name. A number column's colors are shown as the
+whole color map, from its lowest value at the bottom to its highest at the top, with the middle
+value marked. Points with no value are drawn gray and listed as **No value**. A text column
+gets one dot per category, with how many points each has. Point sizes are shown as three
+circles, for the lowest, middle and highest values. On a Constellation Plot the colors are
+headed by the summary (such as "Mean pIC50") and the sizes by **Compounds**. The legend is
+saved with an exported picture.
+
+**Titles.** **Title**, below **Plot**, draws a title above the plot. **X title**, **Y title**
+and, on a 3D plot, **Z title** name the axes; left empty (**Auto**), an axis is named after its
+column. They are not offered on a Radar plot, a Chemical Space Network, TMAP or GTM, which
+draw no axes. Titles are saved with the plot and with an exported picture.
 
 Hover over **Fit** (or **Curve**) to see what was drawn: how many points there are, how
 many rows were left out for missing values, and the fit's equation and R² (or μ and σ for a

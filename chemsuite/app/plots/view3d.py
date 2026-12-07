@@ -27,6 +27,7 @@ middle-drag (or Shift-drag) to pan, the wheel to zoom.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from importlib.resources import files
 
 import numpy as np
@@ -62,6 +63,7 @@ CLICK_SLOP = 4  # pixels the mouse may move and still count as a click
 BACKGROUND = (255, 255, 255)
 HIGHLIGHT = (230, 70, 20)
 INK = (70, 70, 70)  # labels
+TITLE_POINTS = 12.0  # the title drawn at the top
 _FRAME_FLOATS = 16 + 16 + 4 + 4  # mvp, view, viewport, light
 _LIGHT = (0.3, 0.5, 1.0, 0.0)
 _QUAD = np.array([[-1, -1], [1, -1], [-1, 1], [1, 1]], np.float32)
@@ -125,6 +127,7 @@ class _Overlay(QWidget):
         self.view = view
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.labels: list[tuple[np.ndarray, str]] = []
+        self.title = ""  # drawn at the top center
         self.points: list[QPointF] = []
         self.box: QRect | None = None
         self.tracing = False
@@ -147,6 +150,16 @@ class _Overlay(QWidget):
             painter.drawPath(path)
 
     def paint_labels(self, painter: QPainter, width: int, height: int) -> None:
+        if self.title:
+            font = QFont(self.font())
+            font.setPointSizeF(TITLE_POINTS)
+            painter.setFont(font)
+            painter.setPen(QColor(*INK))
+            painter.drawText(
+                QRect(0, 8, width, painter.fontMetrics().height()),
+                Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
+                self.title,
+            )
         if not self.labels:
             return
         font = QFont(self.font())
@@ -228,6 +241,10 @@ class View3D(QRhiWidget):
         self.overlay.labels = labels
         self.overlay.update()
 
+    def set_title(self, title: str) -> None:
+        self.overlay.title = title
+        self.overlay.update()
+
     def _changed(self, part: str) -> None:
         self._dirty.add(part)
         self.update()
@@ -249,8 +266,9 @@ class View3D(QRhiWidget):
         self.overlay.update()
         self.moved.emit()
 
-    def export(self, path) -> bool:
-        """Save the picture with its labels; False when the graphics cannot draw it."""
+    def export(self, path, overlays: Sequence[tuple[QWidget, QPoint]] = ()) -> bool:
+        """Save the picture with its labels and *overlays* (widgets with their top-left
+        corners in this view's pixels, such as cards); False when the graphics cannot draw it."""
         image = self.grabFramebuffer()
         if image.isNull():
             return False
@@ -259,6 +277,8 @@ class View3D(QRhiWidget):
         painter = QPainter(image)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         self.overlay.paint_labels(painter, self.width(), self.height())
+        for widget, at in overlays:
+            widget.render(painter, at)
         painter.end()
         return image.save(str(path))
 

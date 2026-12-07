@@ -19,7 +19,7 @@ A renderer draws into a pyqtgraph ``PlotItem`` from table data and answers hit t
 coordinates with row oids; the panel owns the controls and the shared selection.
 
 Scatter points are drawn as a few *layers* (one per colour step or category) rather than one
-brush per point: pyqtgraph then draws 200k points quickly, and categories get a legend free.
+brush per point: pyqtgraph then draws 200k points quickly.
 """
 
 from __future__ import annotations
@@ -58,6 +58,7 @@ from chemsuite.plotting.style import (
 )
 
 from .fit_lines import NEUTRAL, draw_fits
+from .legend import Categories, ColorScale, PlotLegend, Section, size_scale
 from .scatter_item import ScatterItem
 from .spec import Hover, PlotSpec
 
@@ -88,7 +89,8 @@ class ScatterRenderer:
         self.y = np.empty(0)
         self.sizes = np.empty(0)
         self._layers: list[pg.ScatterPlotItem] = []
-        self._legend: pg.LegendItem | None = None
+        self._legend: PlotLegend | None = None
+        self._legend_sections: list[Section] = []
         self._overlay = ScatterItem(
             pen=pg.mkPen(HIGHLIGHT, width=1.6), brush=_brush(HIGHLIGHT, 160), pxMode=True
         )
@@ -113,10 +115,7 @@ class ScatterRenderer:
             self.plot.removeItem(item)
         self._guide_items = []
         if self._legend is not None:
-            self._legend.clear()
-            if self._legend.scene() is not None:
-                self._legend.scene().removeItem(self._legend)
-            self.plot.legend = None
+            self._legend.detach()
             self._legend = None
 
     # -- drawing --------------------------------------------------------------------------------
@@ -151,7 +150,15 @@ class ScatterRenderer:
         self._color_values = None
         self._color_labels = None
         self._color_codes = None
+        self._legend_sections = []
         groups = self._groups(table, spec)
+        if spec.size:
+            values = numbers(table, spec.size, self.oids)
+            sizes = size_scale(spec.size, values, *spec.point_sizes, *spec.size_range)
+            self._legend_sections += [sizes] if sizes is not None else []
+        if self._legend_sections:
+            self._legend = PlotLegend(self._legend_sections)
+            self._legend.attach(self.plot)
         for mask, rgb, label in groups:
             if not mask.any():
                 continue
@@ -165,7 +172,7 @@ class ScatterRenderer:
                 pxMode=True,
                 name=label,
             )
-            self.plot.addItem(layer)  # a named layer joins the legend by itself
+            self.plot.addItem(layer)
             self._layers.append(layer)
         self.plot.addItem(self._overlay)
 
@@ -221,22 +228,21 @@ class ScatterRenderer:
         n = len(self.oids)
         if not spec.color or spec.color not in table:
             return [(np.ones(n, dtype=np.bool_), DEFAULT_COLOR, None)]
-        self._legend = self.plot.addLegend(offset=(-10, 10))
         if table.kind(spec.color) == NUMBER:
             values = numbers(table, spec.color, self.oids)
             self._color_values = values
             bins, lo, hi = scale_bins(values, SCALE_STEPS, *spec.color_range)
             colors = scale_colors(SCALE_STEPS, spec.cmap, spec.reverse)
-            groups = [(bins == -1, GREY, BLANK_LABEL)]
-            for step in range(SCALE_STEPS):
-                at = lo + (hi - lo) * (step + 0.5) / SCALE_STEPS
-                show = step in (0, SCALE_STEPS // 2, SCALE_STEPS - 1)
-                groups.append((bins == step, colors[step], f"{at:.3g}" if show else None))
-            return groups  # the legend names only the low, middle and high steps
+            blank = bins == -1
+            scale = ColorScale(spec.color, tuple(colors), lo, hi, blank=bool(blank.any()))
+            self._legend_sections.append(scale)
+            return [(blank, GREY, BLANK_LABEL)] + [
+                (bins == step, colors[step], None) for step in range(SCALE_STEPS)
+            ]
         cats = categories(table, spec.color, self.oids)
         self._color_labels = cats.labels
         self._color_codes = cats.codes
-        return [
+        groups = [
             (
                 cats.codes == code,
                 category_color(code, label, special=SPECIAL),
@@ -244,6 +250,9 @@ class ScatterRenderer:
             )
             for code, label in enumerate(cats.labels)
         ]
+        items = tuple((rgb, label) for _mask, rgb, label in groups)
+        self._legend_sections.append(Categories(spec.color, items))
+        return groups
 
     def show_selection(self, selected: frozenset[int] | np.ndarray) -> None:
         chosen = (

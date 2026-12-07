@@ -27,6 +27,10 @@ Range = tuple[float | None, float | None]
 @dataclass(frozen=True)
 class PlotSpec:
     kind: str = "scatter"  # or "histogram"
+    plot_title: str = ""  # drawn above the plot (and saved with an exported picture)
+    x_label: str = ""  # axis titles ("": the column's name)
+    y_label: str = ""
+    z_label: str = ""
     x: str | None = None
     y: str | None = None
     color: str | None = None

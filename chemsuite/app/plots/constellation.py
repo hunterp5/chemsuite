@@ -57,6 +57,7 @@ from chemsuite.sar.constellation import (
 )
 
 from .finder import Finder, Outcome, Runner
+from .legend import ColorScale, PlotLegend, Section, size_scale
 from .spec import Hover, PlotSpec
 
 SCALE_STEPS = 24
@@ -179,7 +180,7 @@ class ConstellationRenderer:
             pen=pg.mkPen(HIGHLIGHT, width=2.0), brush=None, pxMode=True
         )
         self._overlay.setZValue(10)
-        self._legend: pg.LegendItem | None = None
+        self._legend: PlotLegend | None = None
 
     @property
     def oids(self) -> np.ndarray:
@@ -193,10 +194,7 @@ class ConstellationRenderer:
         if self._overlay.scene() is not None:
             self.plot.removeItem(self._overlay)
         if self._legend is not None:
-            self._legend.clear()
-            if self._legend.scene() is not None:
-                self._legend.scene().removeItem(self._legend)
-            self.plot.legend = None
+            self._legend.detach()
             self._legend = None
         self.cx = self.cy = self.sizes = self.values = np.empty(0)
         self._member_oids = []
@@ -224,7 +222,13 @@ class ConstellationRenderer:
         # Half-pixel steps: pyqtgraph renders a symbol per distinct size and brush, which took a
         # fifth of a second for thousands of cores each with a size of its own.
         self.sizes = np.round(marker_sizes(n, *spec.point_sizes, *spec.size_range) * 2) / 2
-        colors = self._colors(table, spec, data)
+        sections: list[Section] = []
+        colors = self._colors(table, spec, data, sections)
+        sizes = size_scale("Compounds", n, *spec.point_sizes, *spec.size_range)
+        sections += [sizes] if sizes is not None else []
+        if sections:
+            self._legend = PlotLegend(sections)
+            self._legend.attach(self.plot)
         if len(con.edges):
             a, b = con.edges[:, 0], con.edges[:, 1]
             x = np.column_stack([self.cx[a], self.cx[b]]).ravel()
@@ -254,7 +258,9 @@ class ConstellationRenderer:
         self.plot.addItem(item)
         self._items.append(item)
 
-    def _colors(self, table: Table, spec: PlotSpec, data: Placed) -> list[tuple[int, int, int]]:
+    def _colors(
+        self, table: Table, spec: PlotSpec, data: Placed, sections: list[Section]
+    ) -> list[tuple[int, int, int]]:
         k = len(data.con)
         if not spec.color or spec.color not in table or table.kind(spec.color) != NUMBER:
             self.values = np.full(k, np.nan)
@@ -262,15 +268,9 @@ class ConstellationRenderer:
         self.values = summarise(data.con, numbers(table, spec.color, data.oids), spec.summary)
         bins, lo, hi = scale_bins(self.values, SCALE_STEPS, *spec.color_range)
         steps = scale_colors(SCALE_STEPS, spec.cmap, spec.reverse)
-        self._legend = self.plot.addLegend(offset=(-10, 10))
         title = f"{SUMMARIES[spec.summary]} {spec.color}"
-        for step in (SCALE_STEPS - 1, SCALE_STEPS // 2, 0):
-            at = lo + (hi - lo) * (step + 0.5) / SCALE_STEPS
-            swatch = pg.ScatterPlotItem(size=10, brush=pg.mkBrush(*steps[step]), pen=None)
-            label = f"{title}: {at:.3g}" if step == SCALE_STEPS - 1 else f"{at:.3g}"
-            self._legend.addItem(swatch, label)
-        if np.isnan(self.values).any():
-            self._legend.addItem(pg.ScatterPlotItem(size=10, brush=pg.mkBrush(*GREY)), "No values")
+        blank = bool(np.isnan(self.values).any())
+        sections.append(ColorScale(title, tuple(steps), lo, hi, blank=blank))
         return [steps[b] if b >= 0 else GREY for b in bins]
 
     def _draw_labels(self, con: Constellation) -> None:

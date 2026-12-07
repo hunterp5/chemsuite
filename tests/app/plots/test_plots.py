@@ -147,6 +147,86 @@ def test_color_by_category_and_number(data) -> None:
     assert "R² = 1.000" in panel.summary.text()
 
 
+def test_the_legend_names_its_columns_and_draws_a_spectrum(data) -> None:
+    from chemsuite.app.plots.legend import Categories, ColorScale, SizeScale
+
+    panel = data.open_tool("scatter")
+    assert panel.renderer._legend is None  # nothing to explain
+    panel.set_spec(color="Series")
+    legend = panel.renderer._legend
+    (cats,) = legend.sections
+    assert isinstance(cats, Categories) and cats.title == "Series"
+    assert [label for _rgb, label in cats.items] == ["x (2)", "y (1)", "z (1)"]
+    panel.set_spec(color="pIC50", size="MW", color_range=[None, 7])
+    color, size = panel.renderer._legend.sections
+    assert isinstance(color, ColorScale) and color.title == "pIC50"
+    assert (color.lo, color.hi, color.blank) == (5.0, 7.0, False)
+    assert len(color.colors) == 24  # the whole spectrum, not three steps
+    assert isinstance(size, SizeScale) and size.title == "MW"
+    assert size.items == ((100.0, 4.0), (250.0, 11.0), (400.0, 18.0))
+    assert panel.renderer._legend.parentItem() is panel.plot.getViewBox()
+    panel.set_spec(color=None, size="MW")  # a size legend on its own
+    assert [type(s) for s in panel.renderer._legend.sections] == [SizeScale]
+    old = panel.renderer._legend
+    panel.set_spec(size=None)
+    assert panel.renderer._legend is None and old.scene() is None
+
+
+def test_size_scale_ends() -> None:
+    import numpy as np
+
+    from chemsuite.app.plots.legend import size_scale
+
+    assert size_scale("v", np.array([np.nan]), 4, 18) is None
+    assert size_scale("v", np.array([3.0, 3.0]), 4, 18).items == ((3.0, 4.0),)
+    assert size_scale("v", np.array([0.0, 10.0]), 2, 6, 5, None).items == (
+        (5.0, 2.0),
+        (7.5, 4.0),
+        (10.0, 6.0),
+    )
+
+
+def test_a_title_in_the_plot_is_saved_and_exported(data, tmp_path) -> None:
+    panel = data.open_tool("scatter")
+    assert not panel.plot.titleLabel.isVisible()
+    panel.controls.plot_title.setText("  Potency  ")
+    panel.controls.plot_title.editingFinished.emit()
+    assert panel.spec().plot_title == "Potency"
+    assert panel.plot.titleLabel.text == "Potency" and panel.plot.titleLabel.isVisible()
+    titled = tmp_path / "titled.png"
+    panel.export(titled)
+    panel.set_spec(plot_title="")
+    plain = tmp_path / "plain.png"
+    panel.export(plain)
+    assert titled.read_bytes() != plain.read_bytes()
+    panel.set_spec(plot_title="Potency")
+    again = data.open_tool("scatter")
+    again.set_state(panel.state())
+    assert again.controls.plot_title.text() == "Potency"
+    assert again.plot.titleLabel.text == "Potency"
+    again.set_spec(plot_title="")
+    assert not again.plot.titleLabel.isVisible()
+
+
+def test_axis_titles_replace_the_column_names(data) -> None:
+    panel = data.open_tool("scatter")
+    form, controls = panel.options.form, panel.controls
+    assert form.isRowVisible(controls.x_label) and not form.isRowVisible(controls.z_label)
+    controls.x_label.setText("Mass")
+    controls.x_label.editingFinished.emit()
+    assert panel.plot.getAxis("bottom").labelText == "Mass"
+    assert panel.plot.getAxis("left").labelText == "pIC50"
+    panel.set_spec(x_label="", y_label="Potency")
+    assert panel.plot.getAxis("bottom").labelText == "MW"
+    assert panel.plot.getAxis("left").labelText == "Potency"
+    assert panel.state()["y_label"] == "Potency"
+    panel.set_spec(kind="radar")
+    assert not form.isRowVisible(controls.x_label)
+    panel.set_spec(kind="scatter3d", z="MW", z_label="Height")
+    assert form.isRowVisible(controls.z_label)
+    assert "Height" in [text for _pos, text in panel.view3d.overlay.labels]
+
+
 def test_colour_maps_ranges_and_point_sizes(data) -> None:
     from chemsuite.plotting.style import scale_colors
 
@@ -242,6 +322,35 @@ def test_export_png(data, tmp_path) -> None:
     assert target.stat().st_size > 1000
 
 
+def test_export_svg_with_title_legend_and_axis_titles(data, tmp_path) -> None:
+    import xml.dom.minidom
+
+    panel = data.open_tool("scatter")
+    panel.set_spec(color="Series", size="MW", plot_title="Potency", x_label="Mass")
+    target = tmp_path / "plot.svg"
+    panel.export(target)
+    text = target.read_text(encoding="utf-8")
+    xml.dom.minidom.parseString(text)  # well formed
+    for words in ("Potency", "Mass", "Series", "x (2)"):
+        assert words in text
+    points = text[text.index('id="ScatterItem') :]
+    assert points.count("<path") >= 4  # the points are drawn, not culled as out of view
+
+
+def test_svg_paths_keep_their_closes() -> None:
+    import xml.dom.minidom
+
+    from chemsuite.app.plots.export import _with_closes, _without_closes
+
+    doc = xml.dom.minidom.parseString('<g><path d="M0,0 L2,0 L2,2 Z M5,5 L6,6 Z "/></g>')
+    path = doc.getElementsByTagName("path")[0]
+    taken = _without_closes(doc.documentElement)
+    assert path.getAttribute("d") == "M0,0 L2,0 L2,2 M5,5 L6,6"
+    path.setAttribute("d", "M1,1 L3,1 L3,3 M6,6 L7,7 ")  # as the exporter moves them
+    _with_closes(taken)
+    assert path.getAttribute("d") == "M1,1 L3,1 L3,3 Z M6,6 L7,7 Z"
+
+
 def test_plot_menu(data) -> None:
     menus = {a.text(): a.menu() for a in data.menuBar().actions()}
     assert "&Plot" in [a.text() for a in menus["&Data"].actions()]
@@ -310,6 +419,10 @@ def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -
     scatter, histogram = data.panels
     assert scatter.state() == {
         "kind": "scatter",
+        "plot_title": "",
+        "x_label": "",
+        "y_label": "",
+        "z_label": "",
         "x": "MW",
         "y": "pIC50",
         "color": "Series",
@@ -532,6 +645,66 @@ def test_selected_points_keep_their_cards(data, qtbot) -> None:
     assert set(panel.pinned.cards) == {first}
     data.workspace.selection.set([], "test")
     assert not panel.pinned.cards
+
+
+def test_export_draws_the_cards_on_the_plot(data, qtbot, tmp_path) -> None:
+    from PySide6.QtCore import QPoint
+    from PySide6.QtGui import QImage, QPainter
+
+    data.show()
+    qtbot.waitExposed(data)
+    panel = data.open_tool("scatter")
+    first = int(data.workspace.table.oids[0])
+    data.workspace.selection.set([first], "test")
+    panel.card_controls.card_when.setCurrentIndex(panel.card_controls.card_when.findData("both"))
+    card = panel.pinned.cards[first][0]
+    qtbot.waitUntil(card.isVisible)
+    qtbot.wait(100)  # the plot settles its layout, and the card with it
+    at = card.pos()
+    assert panel.shown_cards() == [(card, at)]
+    panel.export(tmp_path / "cards.png")
+    exported = QImage(str(tmp_path / "cards.png"))
+    # the card is in the picture where it sat over the plot on screen
+    source = panel.plot.sceneBoundingRect()
+    scale = exported.width() / source.width()
+    corner = (panel.plot_widget.mapToScene(at) - source.topLeft()) * scale
+    size = card.size() * scale
+    alone = QImage(size, exported.format())  # the card drawn by itself, the same way
+    alone.fill(Qt.GlobalColor.white)
+    painter = QPainter(alone)
+    painter.scale(scale, scale)
+    card.render(painter, QPoint())
+    painter.end()
+
+    def ink(image):  # the dark pixels: the card's text and border
+        bits = np.frombuffer(image.constBits(), np.uint8).reshape(image.height(), -1)
+        rgb = bits[:, : image.width() * 4].reshape(image.height(), image.width(), 4)[..., :3]
+        return rgb.astype(int).sum(axis=2) < 300
+
+    def match(dx: int, dy: int) -> float:
+        x, y = round(corner.x()) + dx, round(corner.y()) + dy
+        drawn = ink(exported.copy(x, y, size.width(), size.height()))
+        return (drawn & ink(alone)).sum() / ink(alone).sum()
+
+    assert match(0, 0) > 0.9 and max(match(-3, 0), match(0, 3)) < 0.6
+    data.workspace.selection.set([], "test")
+    assert panel.shown_cards() == []
+
+
+def test_svg_export_embeds_the_cards(window) -> None:
+    from PySide6.QtCore import QPoint, QRectF
+    from PySide6.QtWidgets import QGraphicsView, QLabel
+
+    from chemsuite.app.plots.export import _with_pictures
+
+    view, card = QGraphicsView(), QLabel("C1")
+    card.resize(40, 20)
+    svg = '<svg viewBox ="0 0 200 100">\n</svg>\n'
+    source = QRectF(view.mapToScene(QPoint(0, 0)), view.size())
+    out = _with_pictures(svg, view, source, 2.0, [(card, QPoint(10, 5))])
+    assert out.count("<image ") == 1 and out.rstrip().endswith("</svg>")
+    assert 'x="20.00" y="10.00" width="80.00" height="40.00"' in out
+    assert _with_pictures(svg, view, QRectF(0, 0, 1, 1), 1.0, []) == svg
 
 
 def test_pinned_cards_never_overlap() -> None:

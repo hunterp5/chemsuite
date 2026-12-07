@@ -104,6 +104,7 @@ class Scene3D:
         self.sizes: np.ndarray | float = POINT_SIZE
         self.ranges: list[tuple[float, float]] = []
         self.names: tuple[str | None, ...] = (None, None, None)
+        self.axis_titles: tuple[str, ...] = ("", "", "")
         self.drop = False
         self._lines = np.empty((0, 3))  # the cube and floor grid (pairs of ends)
         self._line_colors = np.empty((0, 4))
@@ -114,6 +115,7 @@ class Scene3D:
         """Draw *spec* (a ``PlotSpec`` of a 3D kind); returns the status line."""
         self.kind = spec.kind
         self.names = (spec.x, spec.y, spec.z)
+        self.axis_titles = (spec.x_label, spec.y_label, spec.z_label)  # "": the column's name
         self.drop = bool(spec.drop) and spec.kind == "scatter3d"
         names = self.names
         self._clear_surface()
@@ -237,7 +239,8 @@ class Scene3D:
                 along[axis] = 2.0
                 outward = np.full(3, -LABEL_OFFSET)
                 outward[axis] = 0.0  # away from the cube, square to its edge
-                for text, t in ((name, 0.5), (f"{lo:.3g}", 0.12), (f"{hi:.3g}", 0.96)):
+                title = self.axis_titles[axis] or name
+                for text, t in ((title, 0.5), (f"{lo:.3g}", 0.12), (f"{hi:.3g}", 0.96)):
                     if text is not None:
                         labels.append((start + t * along + outward, text))
         self.view.set_labels(labels)

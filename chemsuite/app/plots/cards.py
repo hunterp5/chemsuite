@@ -289,6 +289,12 @@ class PinnedCards:
                 card.raise_()
             self.leaders.update()
 
+    def shown(self) -> list[QWidget]:
+        """The leader lines and the cards in view, bottom to top: what an exported picture
+        draws over the plot (their positions are the host's pixels)."""
+        lines = [self.leaders] if not self.leaders.isHidden() else []
+        return lines + [card for card, _x, _y in self.cards.values() if not card.isHidden()]
+
     def clear(self) -> None:
         for card, _x, _y in self.cards.values():
             card.deleteLater()

@@ -69,6 +69,7 @@ from .cards import (
 )
 from .constellation import ConstellationRenderer, CoreFinder, core_image
 from .controls import CONSTELLATION, KINDS, KINDS_3D, STATE_KEYS, PlotControls
+from .export import export_plot
 from .finder import Finder, Runner
 from .graph import GRAPH_KINDS, NETWORK, TMAP, GraphFinder, GraphRenderer
 from .gtm import GTM, GtmRenderer
@@ -93,6 +94,7 @@ AXIS_MARGINS = (6, 6, 10, 6)
 #: legible (white, as the 3D view and an exported figure)
 PLOT_BACKGROUND = QColor(255, 255, 255)
 PLOT_INK = QColor(40, 40, 40)
+TITLE_SIZE = "12pt"  # the title drawn above the plot
 
 
 #: what draws each 2D kind
@@ -295,6 +297,8 @@ class PlotPanel(ToolPanel):
                 self.renderer.clear()
                 self.renderer = None
             self.summary.setText(self.scene3d.build(self.table, spec, self.oids()))
+            if self.view3d is not None:
+                self.view3d.set_title(spec.plot_title)
         else:
             renderer_type = DRAWN_BY.get(spec.kind, RENDERERS["scatter"])
             if not isinstance(self.renderer, renderer_type):
@@ -307,6 +311,10 @@ class PlotPanel(ToolPanel):
                 self.renderer.data = finder.result(spec, oids)
                 self.renderer.waiting = finder.message
             self.summary.setText(self.renderer.build(self.table, spec, oids))
+            self.plot.setTitle(spec.plot_title or None, color=PLOT_INK.name(), size=TITLE_SIZE)
+            for side, label in (("bottom", spec.x_label), ("left", spec.y_label)):
+                if label:  # the renderer named the axis after its column
+                    self.plot.setLabel(side, label)
         for control in (self.fit, self.curve):
             control.setToolTip(self.summary.text())
         self._active().show_selection(self.selection.oids)
@@ -681,13 +689,20 @@ class PlotPanel(ToolPanel):
             self.export(Path(path))
 
     def export(self, path: Path) -> None:
+        """Save the plot with the cards shown on it."""
+        cards = self.shown_cards()
         if self.is_3d() and self.view3d is not None:
-            self.view3d.export(path.with_suffix(".png"))
+            self.view3d.export(path.with_suffix(".png"), cards)
             return
-        from pyqtgraph.exporters import ImageExporter, SVGExporter
+        export_plot(self.plot, self.plot_widget, path, cards)
 
-        exporter = SVGExporter if path.suffix.lower() == ".svg" else ImageExporter
-        exporter(self.plot).export(str(path))
+    def shown_cards(self) -> list[tuple[QWidget, QPoint]]:
+        """The pinned cards (with their leader lines) and the hover card, if shown, with
+        their top-left corners in the plot's pixels, bottom to top."""
+        cards = [(w, w.pos()) for w in self.pinned.shown()]  # the plot fills the stack
+        if self.card.isVisible():
+            cards.append((self.card, self.stack.mapFromGlobal(self.card.pos())))
+        return cards
 
     def close_panel(self) -> None:
         for finder in self.finders.values():
