@@ -328,9 +328,8 @@ class WorkbenchSession:
         for shown in self.displays:
             if shown.visible and protein in (None, shown.id):
                 named = self._named_masks(shown)
-                out[shown.id] = (
-                    select(shown.structure, text, named=named, model=shown.model) & shown.active
-                )
+                s, model = shown.positioned()  # a run playing: the frame shown
+                out[shown.id] = select(s, text, named=named, model=model) & shown.active
         return out
 
     def select_text(self, text: str, mode: str = SET, protein: str | None = None) -> int:
@@ -553,7 +552,8 @@ class WorkbenchSession:
             self._changed(rebuilt=True)
 
     def set_model(self, protein: str, model: int) -> None:
-        """Show another of the protein's models (NMR models; trajectory frames later)."""
+        """Show another of the protein's models (NMR models; a run's frames are
+        :mod:`.played`'s)."""
         shown = self.display(protein)
         if shown is not None and shown.set_model(model):
             if self.pose is not None and self.pose.name == protein:

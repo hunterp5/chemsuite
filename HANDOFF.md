@@ -169,8 +169,16 @@ other machine can pick it up. Update it at the end of a session that leaves work
   a real run through the app path under `-m openmm`), `test_runner`, `test_protein_tool`,
   `test_minimise_ui`, and the architecture and import ratchets. Fixed on the way: a WSL
   interpreter was sent the trajectory's Windows path. **Not done yet:** a run by hand in the app
-  on 5GNK (descriptors computed while it goes, Stop, save and reopen). `md_review` still runs its own copy of the chain (see MD_PLAN). **Next: D2**,
-  playing a run's frames in the models bar through the uid map in the folder's `run.json`.
+  on 5GNK (descriptors computed while it goes, Stop, save and reopen). `md_review` still runs its own copy of the chain (see MD_PLAN).
+- **MD D2 built: a run plays on its protein (2026-12-07, Windows; "D2 as built" in
+  `docs/MD_PLAN.md`).** Play in the Simulations pane; the models bar steps the frames (time
+  beside the count, ✕ Stop Playing), fitted on Cα, solvent not drawn, a live run growing as it
+  writes. Frames live on `Display.frames`, never in `Display.structure` (an edit would save them
+  into the `.csd`). The atom map comes from `system.json`, since `run.json` is written only at
+  the end. Tests: `test_display_frames`, workspace and tools `test_played`, `test_simulate_ui`,
+  `test_protein_ui`, `test_protein_tool`, ratchets: green. **Owed by hand in the app on 5GNK,
+  with D1's check:** play while running, scrub, Focus Ligand at a late frame, save/reopen,
+  edit → stops. **Next: D3** (restraints from a selection) or D4 (analysis), the user's pick.
   **Tools ▸ Pharmacophores** (`macromolecule/ui/pharmacophores.py`, the bridge in
   `tools/macromolecule/pharmacophore.py`), 31 tests. Where it differs from the plan's H2
   bullets is listed at the top of `docs/PHARMACOPHORE_PLAN.md` — worth reading before H3, in

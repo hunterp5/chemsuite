@@ -263,6 +263,33 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
 - **D2 — playing it.** The models bar steps a trajectory's frames; its docstring already says
   "trajectory frames later". This is where decision 5's map earns its place, since the frames
   hold solvent the protein does not.
+
+  **D2 as built (2026-12-07).** The user's calls: frames play **on the protein**, not as an
+  entry of their own; the run's solvent is **not drawn** (waters near the ligand wait for D4);
+  a run still going **plays and grows**.
+  - **Frames sit beside the structure, never in it.** `Display.frames` (k, n, 3) is in the
+    structure's atom order; `Display.structure` stays the document's, because edits and
+    `reload()` build assets from it and a trajectory baked in would be saved in the `.csd`.
+    `Display.xyz` and `positioned()` give the frame shown, and `_work` builds every part from
+    `positioned()`. Selection (`session.evaluate`) and Focus Ligand read `positioned()`; the
+    tools that act on the structure (Minimize, Dock, Simulate, Pharmacophore, Superpose,
+    Align) keep `structure` and `model`, so none runs on a frame. `carry()` takes no frames,
+    so an edit stops playing. A frame step never moves a docking pose.
+  - `macromolecule/workspace/played.py` holds the session side as free functions (session.py
+    is at 907 of 1,000 lines). `tools/macromolecule/played.py` reads the frames: the atom map
+    from `system.json`'s uids (written before the dynamics, so a live run plays; `run.json`
+    is written only at the end), the solvent's `ADDED` atoms left out, structure atoms the run
+    lacked kept where they are, each frame fitted on Cα (`analyse.fitted`), and every s-th
+    frame kept past `MEMORY` (512 MB). A run whose uids are not all in the structure is
+    refused. The load is a queue job; growth reads the new frames on each production report.
+  - The models bar steps frames when its protein plays a run ("Frame", the time beside the
+    count, ✕ Stop Playing); the Simulations pane has Play / Stop Playing. The run and frame are
+    saved in the display's state (`played`) and played again when the viewer opens; frames
+    that are not on the machine are let go with a sentence.
+  - Checked by `tests/macromolecule/look/test_display_frames.py`,
+    `tests/macromolecule/workspace/test_played.py`, `tests/tools/macromolecule/test_played.py`
+    (DCDs written with `trajectory.write_dcd`) and a pane-and-bar test in
+    `test_simulate_ui.py`. **Not yet done by hand in the app** (with D1's 5GNK run).
 - **D3 — restraints from any selection.** Positional with a force constant, distances between
   picked atoms, frozen atoms; saved with the setup and drawn in the view.
 - **D4 — analysis.** RMSD, RMSF per residue coloring the cartoon, ligand RMSD and interaction

@@ -2337,7 +2337,8 @@ aligned.
   with the arrows or `[` and `]`, type a model's number, drag the slider, or press Play to loop
   through them. The selection, colours and measurements stay as the atoms move. When several
   shown proteins have models, the list at its left picks which one the bar steps. The model
-  shown is saved with the document.
+  shown is saved with the document. The same bar plays an MD run's frames (see
+  [Simulate](#simulate)).
 - Right-click an atom to select its residue, chain or surroundings, focus a ligand, switch an
   alternate location (where a file models two residues at one place, such as PRO and SER at
   22 in 1EJG, the letter picks which residue is shown, one at a time), copy a ligand's SMILES, **Add Ligand to Table** (a cofactor, say, or a
@@ -2674,7 +2675,31 @@ frames are far too large. Each run's folder holds:
 The document keeps each run's record and where its files are. On another computer, or after
 the cache is cleared, the run says **(missing)**. **Show Folder** opens the folder. **Forget**
 takes a run off the list and leaves its files. A run still going when the document was saved
-reopens as stopped. Playing a trajectory in the viewer and analyzing it come later.
+reopens as stopped.
+
+**Play** shows the chosen run's frames on its protein in the viewer, and the models bar
+steps through them. The bar works as it does for NMR models: arrows, `[` and `]`, a frame's
+number, the slider, or Play to loop. Beside the count is the simulated time of the frame shown.
+The protein keeps its look (styles, colors, selection, surface), and its cartoon, surface and
+interactions follow the frame. Selecting by distance and **Focus Ligand** use the frame shown.
+Tools that work on the structure, such as Minimize, Dock or another Simulate, still use the
+structure itself, never a frame.
+
+- Each frame is fitted on its α-carbons onto the structure as shown. A run's complex drifts
+  and turns in its box, and fitting keeps the trajectory over the crystal.
+- The water and ions the run added are not drawn. Parts left out of the run stay where the
+  structure has them.
+- A run still going can be played. New frames join as they are written.
+- A run longer than about 512 MB of frames keeps every second frame, or every third, and so on,
+  as many as fit.
+- **Stop Playing** (in the pane, or ✕ on the bar) shows the structure again. Editing the
+  protein also stops it.
+- The run playing and its frame are saved with the document, and play again when it reopens.
+  If the frames are missing (another computer, or a cleared cache), the structure is shown.
+- A protein edited or prepared again since its run is not played: its atoms are no longer the
+  run's.
+
+Analyzing a run comes later.
 
 
 Prepare the protein first: Vina types an atom by the hydrogens on it, so a structure with none

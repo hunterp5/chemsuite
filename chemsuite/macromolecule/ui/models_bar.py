@@ -13,12 +13,14 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Stepping through a protein's models: the NMR models of a file now, trajectory frames later.
+"""Stepping through a protein's models: the NMR models of a file, or a run's frames.
 
-A slim bar under the 3D view, shown only while a visible protein has more than one model:
-previous and next, the model shown (type a number to jump to it) of how many, play (a loop),
-and a slider to scrub. When several shown proteins have models, a list picks which one the bar
-steps. It reads and changes the session only, so the tree, sequence and view follow.
+A slim bar under the 3D view, shown only while a visible protein has more than one model or
+plays a run (MD_PLAN, D2): previous and next, the model or frame shown (type a number to jump to
+it) of how many, play (a loop), and a slider to scrub. A run's frames are stepped in place of
+the models, the simulated time shown beside the count, and Stop Playing goes back to the
+structure. When several shown proteins have steps, a list picks which one the bar steps. It
+reads and changes the session only, so the tree, sequence and view follow.
 """
 
 from __future__ import annotations
@@ -32,6 +34,7 @@ from PySide6.QtWidgets import QComboBox, QLabel, QSizePolicy, QSlider, QSpinBox,
 from chemsuite.app.shell.glyphs import glyph
 from chemsuite.macromolecule.look.display import Display
 
+from ..workspace import played
 from .session import SessionSignals
 
 #: models shown per second while playing
@@ -72,6 +75,8 @@ class ModelsBar(QToolBar):
         self.slider.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.slider.valueChanged.connect(self.go)
         self.addWidget(self.slider)
+        self.leave = self._add("close", "Stop Playing", "show the structure again",
+                               self.stop_playing)  # fmt: skip
 
         self._timer = QTimer(self)
         self._timer.setInterval(1000 // FPS)
@@ -91,8 +96,8 @@ class ModelsBar(QToolBar):
 
     # which protein
     def candidates(self) -> list[Display]:
-        """The shown proteins with more than one model."""
-        return [d for d in self.session.displays if d.visible and d.n_models > 1]
+        """The shown proteins with more than one model, or playing a run."""
+        return [d for d in self.session.displays if d.visible and (_steps(d) > 1 or d.playing)]
 
     def current(self) -> Display | None:
         shown = self.session.display(self.protein.currentData() or "")
@@ -115,26 +120,46 @@ class ModelsBar(QToolBar):
         if shown is None:
             self.play.setChecked(False)
             return
-        n, k = shown.n_models, shown.model
+        n, k = _steps(shown), _at(shown)
         with QSignalBlocker(self.position), QSignalBlocker(self.slider):
             self.position.setRange(1, n)
             self.position.setValue(k + 1)
             self.slider.setRange(0, n - 1)
             self.slider.setValue(k)
-        self.count.setText(f"of {n}")
+        what = "Frame" if shown.playing else "Model"
+        time = f" · {(k + 1) * shown.frame_ps / 1000:.2f} ns" if shown.playing else ""
+        self.count.setText(f"of {n}{time}")
+        self.position.setToolTip(f"{what} shown; type a number to jump to it")
+        self.slider.setToolTip(f"Drag to scrub through the {what.lower()}s")
+        self.previous.setText(f"Previous {what}")
+        self.previous.setToolTip(f"Previous {what}: one back ([)")
+        self.next.setText(f"Next {what}")
+        self.next.setToolTip(f"Next {what}: one on (])")
+        self.play.setToolTip(f"Play: step through the {what.lower()}s in a loop")
+        self.leave.setVisible(shown.playing)
         self.previous.setEnabled(k > 0)
         self.next.setEnabled(k < n - 1)
 
     # stepping
-    def go(self, model: int) -> None:
+    def go(self, step: int) -> None:
         shown = self.current()
-        if shown is not None:
-            self.session.set_model(shown.id, model)
+        if shown is None:
+            return
+        if shown.playing:
+            played.set_frame(self.session, shown.id, step)
+        else:
+            self.session.set_model(shown.id, step)
 
     def step(self, delta: int) -> None:
         shown = self.current()
         if shown is not None:
-            self.go(min(max(shown.model + delta, 0), shown.n_models - 1))
+            self.go(min(max(_at(shown) + delta, 0), _steps(shown) - 1))
+
+    def stop_playing(self) -> None:
+        shown = self.current()
+        if shown is not None:
+            self.play.setChecked(False)
+            played.stop(self.session, shown.id)
 
     def set_playing(self, on: bool) -> None:
         if on and self.current() is not None:
@@ -154,7 +179,7 @@ class ModelsBar(QToolBar):
         if shown is None:
             self.play.setChecked(False)
             return
-        self.go((shown.model + 1) % shown.n_models)
+        self.go((_at(shown) + 1) % _steps(shown))
 
     # the theme
     def changeEvent(self, event: QEvent) -> None:
@@ -166,3 +191,12 @@ class ModelsBar(QToolBar):
         ink = self.palette().text().color()
         for action, name in self._glyphs.items():
             action.setIcon(glyph(name, ink))
+
+
+def _steps(shown: Display) -> int:
+    """How many positions the bar steps through: the run's frames, or the models."""
+    return shown.n_frames if shown.playing else shown.n_models
+
+
+def _at(shown: Display) -> int:
+    return shown.frame if shown.playing else shown.model

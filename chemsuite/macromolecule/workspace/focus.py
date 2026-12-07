@@ -54,11 +54,11 @@ def on_ligand(session, protein: str, residue: int, restyle: bool = True) -> None
     shown = session.display(protein)
     if shown is None:
         return
-    s = shown.structure
+    s, model = shown.positioned()  # a run playing: its pocket at the frame shown
     ligand = (s.residue_of == residue) & shown.active
     named = {"focus": ligand}
-    site = select(s, FOCUS_SITE, named=named, model=shown.model) & shown.active
-    waters = select(s, FOCUS_NEAR, named=named, model=shown.model) & shown.active
+    site = select(s, FOCUS_SITE, named=named, model=model) & shown.active
+    waters = select(s, FOCUS_NEAR, named=named, model=model) & shown.active
     session.pose = session.pose_row = None
     pocket(session, shown, ligand, site, waters, restyle)
     if restyle:

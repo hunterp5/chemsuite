@@ -156,7 +156,14 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         panel.set_state({k: v for k, v in state.items() if k in ("columns", "sequence")})
     workbench.view_source = panel.view_state
 
+    from . import played
+
+    # a document reopened while a run played over a protein plays it again
+    unwatch = workbench.session().proteinsChanged.connect(lambda: played.restore(ctx))
+    played.restore(ctx)
+
     def closed() -> None:
+        unwatch()
         if workbench.view_source == panel.view_state:
             workbench.set_view(panel.view_state())
             workbench.view_source = None

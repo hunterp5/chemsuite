@@ -14,14 +14,15 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The Simulations pane: the document's MD runs, how each went, and Stop for one running.
+"""The Simulations pane: the document's MD runs, how each went, Stop for one running, and Play.
 
 The runs are the document's (:class:`~chemsuite.macromolecule.workspace.md_runs.MdRuns`, kept
 with it), so the pane redraws whenever they change. A run going in this window also has a live
 status, pushed in by whoever started it (:meth:`SimulationsPanel.set_live`): the step, how far
 the whole run has got, the temperature and the speed. The pane is told who to ask to stop a run
-(*stop*), to show its folder (*show_folder*) and to forget it (*forget*), so it knows nothing of
-the jobs, the table or the tools.
+(*stop*), to show its folder (*show_folder*), to forget it (*forget*) and to play its frames over
+its protein or stop playing them (*play*, with *can_play* and *is_playing* to ask), so it knows
+nothing of the jobs, the table or the tools.
 """
 
 from __future__ import annotations
@@ -43,6 +44,7 @@ from PySide6.QtWidgets import (
 
 from chemsuite.app.shell.metrics import splitter
 from chemsuite.app.widgets.panel import ToolPanel
+from chemsuite.macromolecule.workspace.events import Event
 from chemsuite.macromolecule.workspace.md_runs import (
     DONE,
     FAILED,
@@ -182,14 +184,23 @@ class SimulationsPanel(ToolPanel):
         stop: Callable[[str], bool] | None = None,
         show_folder: Callable[[str], None] | None = None,
         forget: Callable[[str], None] | None = None,
+        play: Callable[[str], None] | None = None,
+        can_play: Callable[[str], bool] | None = None,
+        is_playing: Callable[[str], bool] | None = None,
+        scene: Event | None = None,
     ) -> None:
         super().__init__()
         self.runs = runs
         self._stop = stop
         self._show_folder = show_folder
         self._forget = forget
+        self._play = play
+        self._can_play = can_play
+        self._is_playing = is_playing
         self._live: dict[str, Live] = {}
-        self._disconnect = runs.changed.connect(lambda _key: self.fill())
+        self._disconnects = [runs.changed.connect(lambda _key: self.fill())]
+        if scene is not None:  # a run started or stopped playing in the viewer
+            self._disconnects.append(scene.connect(self._update))
 
         self.rows = QTreeWidget()
         self.rows.setHeaderLabels(list(HEADERS))
@@ -221,6 +232,11 @@ class SimulationsPanel(ToolPanel):
         self.stop = QPushButton("Stop")
         self.stop.setToolTip("Stop the run at its next report; the frames written so far stay.")
         self.stop.clicked.connect(self.stop_run)
+        self.play = QPushButton("Play")
+        self.play.setToolTip("Play the run's frames over its protein in the viewer, the models "
+                             "bar stepping them; while the run goes, new frames join as they "
+                             "are written.")  # fmt: skip
+        self.play.clicked.connect(self.play_run)
         self.folder = QPushButton("Show Folder")
         self.folder.setToolTip("Open the folder that holds the run's trajectory and its files.")
         self.folder.clicked.connect(self.show_folder)
@@ -229,6 +245,7 @@ class SimulationsPanel(ToolPanel):
         self.remove.clicked.connect(self.forget_run)
         buttons = QHBoxLayout()
         buttons.addWidget(self.stop)
+        buttons.addWidget(self.play)
         buttons.addStretch(1)
         buttons.addWidget(self.folder)
         buttons.addWidget(self.remove)
@@ -294,6 +311,13 @@ class SimulationsPanel(ToolPanel):
         if running:
             self.progress.setValue(int(round(live.share * 1000)))
         self.stop.setEnabled(running and self._stop is not None)
+        key = record.key if record is not None else ""
+        on = bool(key) and self._is_playing is not None and self._is_playing(key)
+        self.play.setText("Stop Playing" if on else "Play")
+        self.play.setEnabled(
+            on or (bool(key) and self._play is not None and self._can_play is not None
+                   and self._can_play(key))
+        )  # fmt: skip
         self.folder.setEnabled(record is not None and self._show_folder is not None)
         self.remove.setEnabled(
             record is not None and record.status != RUNNING and self._forget is not None
@@ -332,6 +356,12 @@ class SimulationsPanel(ToolPanel):
         self.stop.setEnabled(False)
         return stopped
 
+    def play_run(self) -> None:
+        """Play the chosen run over its protein, or stop playing it."""
+        if self.key and self._play is not None:
+            self._play(self.key)
+            self._update()
+
     def show_folder(self) -> None:
         if self.key and self._show_folder is not None:
             self._show_folder(self.key)
@@ -345,7 +375,9 @@ class SimulationsPanel(ToolPanel):
         return {"run": self.key} if self.key else {}
 
     def close_panel(self) -> None:
-        self._disconnect()
+        for disconnect in self._disconnects:
+            disconnect()
         self._stop = None
+        self._play = self._can_play = self._is_playing = None
         self._show_folder = None
         self._forget = None

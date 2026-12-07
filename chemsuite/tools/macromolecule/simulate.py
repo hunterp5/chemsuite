@@ -55,7 +55,7 @@ from chemsuite.simulate.pipeline import MdRun
 from chemsuite.simulate.solvate import SolvationSpec
 from chemsuite.simulate.spec import MinimiseSettings, SpecError
 
-from . import minimise
+from . import minimise, played
 from .tool import KIND, ccd, macromolecule_workspace, say
 
 #: the jobs running in this session, by run key, so a pane opened later can still stop them
@@ -252,6 +252,8 @@ def simulate_protein(ctx: ToolContext, protein: str, settings: SimulateSettings)
 
 def _live(ctx: ToolContext, key: str, live) -> None:
     _LIVE[key] = live
+    if live.step == PRODUCE:  # a run playing while it goes takes its new frames
+        played.grow(ctx, key)
     panel = _panel(ctx)
     if panel is not None:
         panel.set_live(key, live)
@@ -296,6 +298,10 @@ def show_simulations(ctx: ToolContext, key: str | None = None):
             stop=stop_run,
             show_folder=lambda chosen: show_folder(ctx, chosen),
             forget=lambda chosen: forget_run(ctx, chosen),
+            play=lambda chosen: played.toggle(ctx, chosen),
+            can_play=lambda chosen: played.can_play(ctx, chosen),
+            is_playing=lambda chosen: played.is_playing(ctx, chosen),
+            scene=workspace.session().sceneChanged,
         )
         for running, live in _LIVE.items():
             panel.set_live(running, live)

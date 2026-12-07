@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import os
 import sys
+from pathlib import Path
 
 import pytest
 
@@ -30,7 +31,7 @@ from chemsuite.macromolecule.workspace.md_runs import DONE, RUNNING, STOPPED, Md
 from chemsuite.simulate import runner
 from chemsuite.simulate.config import Interpreter
 from chemsuite.simulate.dynamics import MdSpec
-from chemsuite.tools.macromolecule import minimise, simulate, tool
+from chemsuite.tools.macromolecule import minimise, played, simulate, tool
 from chemsuite.tools.macromolecule.simulate import SimulateSettings
 from chemsuite.tools.macromolecule.simulate_dialog import SimulateDialog, SimulateFields
 from tests.gui import gui
@@ -159,6 +160,39 @@ def test_the_pane_reopens_on_the_run_it_showed(opened, tmp_path) -> None:  # noq
     panel.set_live("a", Live("produce", 600.0, 1150.0, temperature=300.0, ns_per_day=480.0))
     assert not panel.stop.isEnabled()  # a run that is not running has nothing to stop
     assert tool.TOOLS[-1].id == TOOL_ID == tool.SIMULATIONS_ID
+
+
+def test_a_run_plays_over_its_protein_and_the_models_bar_steps_it(opened, qtbot, tmp_path) -> None:  # noqa: F811
+    from chemsuite.macromolecule.ui.models_bar import ModelsBar
+    from chemsuite.macromolecule.workspace import played as playing
+
+    from .test_played import run_folder, tumbled
+
+    ctx = ToolContext(opened)
+    workspace = tool.macromolecule_workspace(ctx)
+    session = workspace.session()
+    shown = session.display("1CRN")
+    record = run_folder(tmp_path, shown.structure, tumbled(shown.structure, 4))
+    workspace.md_runs.add(record)
+    pane = simulate.show_simulations(ctx, record.key)
+    assert pane.play.isEnabled() and pane.play.text() == "Play"
+    pane.play_run()
+    qtbot.waitUntil(lambda: shown.playing, timeout=30_000)
+    assert shown.n_frames == 4 and pane.play.text() == "Stop Playing"
+    bar = ctx.find_panel("protein").findChild(ModelsBar)
+    bar.refresh()
+    assert bar.current() is shown and bar.count.text() == "of 4 · 0.01 ns"
+    assert bar.next.text() == "Next Frame" and bar.leave.isVisible()
+    bar.step(2)
+    assert shown.frame == 2 and shown.model == 0
+    assert session.state()["proteins"]["1CRN"]["played"] == {"run": record.key, "frame": 2}
+    bar.stop_playing()
+    assert not shown.playing and pane.play.text() == "Play"
+    # a saved run whose frames have gone is let go, with a sentence
+    shown.wanted = (record.key, 1)
+    Path(record.trajectory).unlink()
+    played.restore(ctx)
+    assert playing.wanted(session) == [] and not shown.playing
 
 
 PYTHON = os.environ.get("CHEMSUITE_OPENMM_PYTHON", "")

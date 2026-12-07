@@ -17,11 +17,17 @@
 
 A :class:`Display` holds one structure's representation: a style per atom, which residues
 show as cartoon and which atoms make up a surface, colours, the selection and the ghosted
-atoms, the alternate locations chosen and which model is shown (an NMR model; a trajectory
-can be a memory-mapped ``coords`` array, one model per frame). It builds its geometry and
+atoms, the alternate locations chosen and which model is shown (an NMR model). It builds its
+geometry and
 meshes only when what they depend on changed (each part has its own version), so a selection
 or a colour change rebuilds nothing but the look, and a model change nothing but what depends
 on positions.
+
+**A run's frames play over the structure, never inside it** (MD_PLAN, D2). :meth:`Display.play`
+keeps them beside it, one position per atom of the structure, and while they play :attr:`xyz`
+and :meth:`positioned` give the frame shown; :attr:`structure` stays the document's, so an edit
+never writes a trajectory into the document. Tools that act on the structure (minimize, dock)
+read ``structure`` and ``model`` and so never run on a frame.
 
 A display that *defers* (the viewer has a way to run work in the background) never builds its
 slow parts inline: surfaces, interactions and the cartoon of a large protein. It draws the last
@@ -121,6 +127,15 @@ class Display:
     pocket_style: str = SOLID
     #: interaction kinds (:mod:`..chem.interactions`) left out of the drawing
     hidden_kinds: frozenset[int] = frozenset()
+    #: a run's frames playing over the structure (float32 (k, n, 3), the structure's atom
+    #: order), the one shown, the simulated time between two, and the run's key; None when no
+    #: run plays
+    frames: np.ndarray | None = field(default=None, init=False, repr=False)
+    frame: int = field(default=0, init=False)
+    frame_ps: float = field(default=0.0, init=False)
+    played: str = field(default="", init=False)
+    #: a saved document's run to play once its frames are read: (run key, frame), or None
+    wanted: tuple[str, int] | None = field(default=None, init=False)
     styles: np.ndarray = field(init=False)
     cartoon: np.ndarray = field(init=False)  # bool per residue
     surface: np.ndarray = field(init=False)  # bool per atom
@@ -140,6 +155,7 @@ class Display:
     #: per part: (mesh, dots, each dot vertex's in the mesh)
     _dotted: dict = field(default_factory=dict, init=False, repr=False)
     _versions: dict = field(init=False, repr=False)
+    _positioned: tuple[int, Structure] | None = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:
         s = self.structure
@@ -188,8 +204,19 @@ class Display:
 
     @property
     def xyz(self) -> np.ndarray:
-        """The positions shown: the current model's."""
+        """The positions shown: the frame playing, or else the current model's."""
+        if self.frames is not None:
+            return self.frames[self.frame]
         return self.structure.xyz(self.model)
+
+    def positioned(self) -> tuple[Structure, int]:
+        """The structure at the positions shown, and the model to read: the frame playing as
+        a structure of one model, or else the structure and its current model."""
+        if self.frames is None:
+            return self.structure, self.model
+        if self._positioned is None or self._positioned[0] != self.frame:
+            self._positioned = (self.frame, self.structure.with_coords(self.frames[self.frame]))
+        return self._positioned[1], 0
 
     @property
     def n_models(self) -> int:
@@ -201,6 +228,49 @@ class Display:
         if not 0 <= model < self.n_models or model == self.model:
             return False
         self.model = model
+        self.touch("geometry", "cartoon", "surface", "pocket", "interactions")
+        return True
+
+    # a run's frames
+    @property
+    def playing(self) -> bool:
+        return self.frames is not None
+
+    @property
+    def n_frames(self) -> int:
+        return 0 if self.frames is None else len(self.frames)
+
+    def play(self, frames: np.ndarray, frame_ps: float, key: str, frame: int = 0) -> None:
+        """Play a run's *frames* (k, n, 3) over the structure, showing *frame* (clamped)."""
+        frames = np.asarray(frames, dtype=np.float32)
+        if frames.ndim != 3 or frames.shape[1:] != (self.structure.n_atoms, 3) or not len(frames):
+            raise ValueError(f"frames for {self.structure.n_atoms} atoms are (k, n, 3)")
+        self.frames, self.frame_ps, self.played = frames, float(frame_ps), key
+        self.frame = min(max(frame, 0), len(frames) - 1)
+        self.wanted, self._positioned = None, None
+        self.touch("geometry", "cartoon", "surface", "pocket", "interactions")
+
+    def extend(self, more: np.ndarray) -> bool:
+        """Add frames a run has written since; False when none was playing or none came."""
+        if self.frames is None or not len(more):
+            return False
+        self.frames = np.concatenate([self.frames, np.asarray(more, dtype=np.float32)])
+        return True
+
+    def set_frame(self, frame: int) -> bool:
+        """Show another frame; False when it is already shown, out of range or none plays."""
+        if self.frames is None or not 0 <= frame < len(self.frames) or frame == self.frame:
+            return False
+        self.frame = frame
+        self.touch("geometry", "cartoon", "surface", "pocket", "interactions")
+        return True
+
+    def stop_playing(self) -> bool:
+        """Back to the structure's own positions; False when no run was playing."""
+        if self.frames is None:
+            return False
+        self.frames, self.frame, self.frame_ps, self.played = None, 0, 0.0, ""
+        self._positioned = None
         self.touch("geometry", "cartoon", "surface", "pocket", "interactions")
         return True
 
@@ -320,21 +390,21 @@ class Display:
     # built parts, cached by version
     def _work(self, part: str) -> tuple[Callable[..., Any], tuple]:
         """What builds a part, with copies of what it reads."""
-        s = self.structure
+        s, model = self.positioned()
         if part == "geometry":
             styles = scenes.shown_styles(s, self.styles, self.active, self.hydrogens)
-            return scenes.geometry, (s, styles, self.model)
+            return scenes.geometry, (s, styles, model)
         if part == "cartoon":
-            return cartoons.build, (s, np.flatnonzero(self.cartoon), self.model, self.active)
+            return cartoons.build, (s, np.flatnonzero(self.cartoon), model, self.active)
         if part in ("surface", "pocket"):
             atoms = (self.surface if part == "surface" else self.pocket) & ~self.excluded
-            return surfaces.build, (s, np.flatnonzero(atoms), self.model, self.surface_options)
+            return surfaces.build, (s, np.flatnonzero(atoms), model, self.surface_options)
         if part == "trace":
-            return cartoons.trace, (s, self.active)
+            return cartoons.trace, (self.structure, self.active)
         if part == "potential":
-            return electrostatics.surface_potential, (s, self._part("surface"), self.model,
+            return electrostatics.surface_potential, (s, self._part("surface"), model,
                                                       self.active)  # fmt: skip
-        return contacts.find, (s, self.query.copy(), self.active, self.model)
+        return contacts.find, (s, self.query.copy(), self.active, model)
 
     def _inline(self, part: str, args: tuple) -> bool:
         """Whether a part is built at once: always unless deferring, and then when it is quick."""
@@ -533,6 +603,7 @@ class Display:
             "surface_scheme": self.surface_scheme,
             "altlocs": {str(k): v for k, v in self.altlocs.items()},
             "model": self.model,
+            **({"played": {"run": self.played, "frame": self.frame}} if self.played else {}),
             "hydrogens": self.hydrogens,
             "transparency": self.transparency,
             "surface_options": self.surface_options.state(),
@@ -565,6 +636,7 @@ class Display:
         self.altlocs = {int(k): str(v) for k, v in dict(state.get("altlocs", {})).items()}
         model = state.get("model", 0)
         self.model = model if isinstance(model, int) and 0 <= model < self.n_models else 0
+        self.wanted = _wanted(state.get("played"))
         hydrogens = state.get("hydrogens", POLAR_H)
         self.hydrogens = hydrogens if hydrogens in HYDROGENS else POLAR_H
         self.transparency = _fraction(state.get("transparency"), SURFACE_TRANSPARENCY)
@@ -610,6 +682,17 @@ class Display:
         if surface_scheme in schemes.SCHEMES or surface_scheme in (FLAT, ELECTROSTATICS):
             self.surface_scheme = surface_scheme
         self.touch("geometry", "cartoon", "surface", "pocket", "interactions")
+
+
+def _wanted(saved: object) -> tuple[str, int] | None:
+    """The run a saved display was playing, and its frame; None for anything else."""
+    if not isinstance(saved, Mapping):
+        return None
+    run, frame = saved.get("run"), saved.get("frame", 0)
+    if not isinstance(run, str) or not run:
+        return None
+    whole = isinstance(frame, int) and not isinstance(frame, bool) and frame >= 0
+    return run, frame if whole else 0
 
 
 def _fraction(value: object, default: float) -> float:
