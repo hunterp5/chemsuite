@@ -60,6 +60,32 @@ def default_workers() -> int:
     return max(1, count)
 
 
+#: a child program's own memory at its busiest (MB): AutoDock Vina's peak working set over a
+#: pocket-sized box was 561 MB (22 x 17 x 17 Å, exhaustiveness 8), and its grid grows with the
+#: box, so the budget is rounded up from that
+CHILD_MB = 600
+
+
+def child_workers() -> int:
+    """Child programs (AutoDock Vina, …) that can run beside each other.
+
+    One per hardware thread but one, rather than :func:`default_workers`' one per physical
+    core but one: each is a single-threaded program of its own, so the second thread of a core
+    is worth having. Docking 12 ligands on a 6-core, 12-thread PC ran at 3.2–3.6 a minute on 5
+    workers and 4.2–4.9 on 11, over three runs. The thread left over keeps the window and the
+    rest of the system moving. Bounded by memory as :func:`default_workers` is, at
+    :data:`CHILD_MB` each, which is what holds the count down on a small machine.
+    """
+    count = machine.logical_cores() - 1
+    found = machine.memory()
+    if found is not None:
+        budget = found.total_mb * MEMORY_SHARE
+        if found.available_mb is not None:
+            budget = min(budget, found.available_mb * FREE_SHARE)
+        count = min(count, int(budget // CHILD_MB))
+    return max(1, count)
+
+
 #: environment variables that size the thread pools of OpenMP, BLAS, numexpr and numba
 THREAD_VARS = (
     "OMP_NUM_THREADS",

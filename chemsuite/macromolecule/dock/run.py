@@ -17,8 +17,10 @@
 
 Each ligand is one :class:`Docked` — its poses, or why it has none — in the order they were
 given. Vina itself runs single-threaded (``--cpu 1``); the ligands run beside each other in a
-pool, so a cancel stops the rest and raises
-:class:`~chemsuite.core.jobs.Cancelled` carrying what was finished.
+pool, one per hardware thread but one
+(:func:`~chemsuite.core.jobs.parallel.child_workers`), so a cancel stops the rest and raises
+:class:`~chemsuite.core.jobs.Cancelled` carrying what was finished. The receptor is written
+once for the whole run (:func:`~chemsuite.macromolecule.dock.vina.written`).
 """
 
 from __future__ import annotations
@@ -33,11 +35,11 @@ from pathlib import Path
 from rdkit import Chem
 
 from chemsuite.core.jobs import Cancelled, CancelToken, Progress
-from chemsuite.core.jobs.parallel import default_workers, ordered_map
+from chemsuite.core.jobs.parallel import child_workers, ordered_map
 
 from .box import Box
 from .pdbqt import PdbqtError, Receptor
-from .vina import Options, Pose, VinaError, dock_one, score_only
+from .vina import Options, Pose, VinaError, Written, dock_one, score_only, written
 
 
 @dataclass(frozen=True)
@@ -65,17 +67,20 @@ class Job:
     cache: Path | None = None
     rescore: bool = False
     cancel: CancelToken | None = field(default=None, compare=False)
+    #: the receptor the run wrote once, for this ligand to be docked against
+    files: Written | None = field(default=None, compare=False)
 
 
 def _one(job: Job) -> Docked:
     try:
         if job.rescore:
             affinity = score_only(job.receptor, job.mol, job.box, job.options, job.cancel,
-                                  job.cache)  # fmt: skip
+                                  job.cache, files=job.files)  # fmt: skip
             return Docked(job.index, (Pose(job.mol, 1, affinity),))
         if job.box is None:
             raise VinaError("Docking needs a search box.")
-        poses = dock_one(job.receptor, job.mol, job.box, job.options, job.cancel, job.cache)
+        poses = dock_one(job.receptor, job.mol, job.box, job.options, job.cancel, job.cache,
+                         files=job.files)  # fmt: skip
         return Docked(job.index, tuple(poses))
     except (VinaError, PdbqtError) as err:
         return Docked(job.index, error=str(err))
@@ -125,11 +130,8 @@ def _many(
     rescore: bool,
 ) -> list[Docked]:
     settings = options or Options()
-    jobs = [
-        Job(i, mol, receptor, box, settings, cache, rescore, cancel) for i, mol in enumerate(mols)
-    ]
     done: list[Docked] = []
-    total = len(jobs)
+    total = len(mols)
     if not total:
         return done
 
@@ -141,12 +143,19 @@ def _many(
             with lock:
                 progress(next(counter), total)
 
-    # Vina is a child process, so threads are enough to run several at once
-    with ThreadPoolExecutor(workers or default_workers()) as pool:
-        results = ordered_map(_one, jobs, pool, cancel=cancel, finished=counted)
-        try:
-            for result in results:
-                done.append(result)
-        except Cancelled as stop:
-            raise Cancelled(done) from stop
+    # the receptor is written once, not once a ligand: it is the whole protein, and a library
+    # wrote the same file again for every ligand in it
+    with written(receptor) as files:
+        jobs = [
+            Job(i, mol, receptor, box, settings, cache, rescore, cancel, files)
+            for i, mol in enumerate(mols)
+        ]
+        # Vina is a child program, so threads are enough to run several at once
+        with ThreadPoolExecutor(workers or child_workers()) as pool:
+            results = ordered_map(_one, jobs, pool, cancel=cancel, finished=counted)
+            try:
+                for result in results:
+                    done.append(result)
+            except Cancelled as stop:
+                raise Cancelled(done) from stop
     return done

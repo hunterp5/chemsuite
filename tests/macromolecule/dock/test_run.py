@@ -46,7 +46,7 @@ def stub(monkeypatch) -> list[Chem.Mol]:
     """Vina stood in for: each ligand gets one pose whose affinity says which ligand it was."""
     order: list[Chem.Mol] = []
 
-    def fake(receptor, mol, box, options=None, cancel=None, cache=None):
+    def fake(receptor, mol, box, options=None, cancel=None, cache=None, files=None):
         order.append(mol)
         if mol.GetNumAtoms() < 4:
             raise vina.VinaError("too small to dock")
@@ -72,6 +72,40 @@ def test_a_ligand_vina_will_not_dock_is_an_error_beside_the_others(stub) -> None
     assert results[1].error == "too small to dock" and results[1].best is None
 
 
+def test_the_receptor_is_written_once_for_the_whole_run(monkeypatch) -> None:
+    """Every ligand of a run is docked against one receptor file, written before the first of
+    them and gone with the run: it is the whole protein, and writing it per ligand copied the
+    whole of it for every ligand in a library."""
+    seen: list[vina.Written] = []
+
+    def fake(receptor, mol, box, options=None, cancel=None, cache=None, files=None):
+        seen.append(files)
+        assert files.receptor.read_text(encoding="utf-8") == "rigid part"
+        assert files.flexible is not None  # the --flex file is written beside it
+        assert files.flexible.read_text(encoding="utf-8") == "ATOM  flex"
+        return [Pose(mol, 1, -7.0)]
+
+    monkeypatch.setattr(run, "dock_one", fake)
+    receptor = Receptor("rigid part", flexible="ATOM  flex")
+    results = run.dock_many(receptor, [_mol("CCO"), _mol("CCCCO"), _mol("c1ccccc1")], BOX)
+    assert len(results) == 3
+    assert len({f.receptor for f in seen}) == 1  # one file, not one a ligand
+    assert not seen[0].receptor.exists()  # the folder goes when the run does
+
+
+def test_a_rigid_receptor_is_written_without_a_flex_file(monkeypatch) -> None:
+    """Nothing is passed as ``--flex`` unless the receptor has flexible side chains."""
+    seen: list[vina.Written] = []
+
+    def fake(receptor, mol, box, options=None, cancel=None, cache=None, files=None):
+        seen.append(files)
+        return [Pose(mol, 1, -7.0)]
+
+    monkeypatch.setattr(run, "dock_one", fake)
+    run.dock_many(RECEPTOR, [_mol("CCO")], BOX)
+    assert seen[0].flexible is None
+
+
 def test_a_ligand_with_no_3d_is_an_error_not_a_crash() -> None:
     (result,) = run.dock_many(RECEPTOR, [Chem.MolFromSmiles("CCO")], BOX)
     assert "3D" in result.error
@@ -84,7 +118,7 @@ def test_nothing_to_dock_is_nothing_to_do(stub) -> None:
 def test_a_cancel_keeps_the_ligands_that_finished(monkeypatch) -> None:
     cancel = CancelToken()
 
-    def fake(receptor, mol, box, options=None, cancel=None, cache=None):
+    def fake(receptor, mol, box, options=None, cancel=None, cache=None, files=None):
         if mol.GetNumAtoms() > 9 and cancel is not None:  # benzene, the second, cancels the run
             cancel.cancel()
         return [Pose(mol, 1, -1.0)]
@@ -100,7 +134,7 @@ def test_a_cancel_keeps_the_ligands_that_finished(monkeypatch) -> None:
 
 
 def test_rescoring_gives_one_pose_a_ligand(monkeypatch) -> None:
-    def fake(receptor, mol, box=None, options=None, cancel=None, cache=None):
+    def fake(receptor, mol, box=None, options=None, cancel=None, cache=None, files=None):
         return -7.5
 
     monkeypatch.setattr(run, "score_only", fake)

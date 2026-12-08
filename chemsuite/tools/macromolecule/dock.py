@@ -194,20 +194,26 @@ def conformer_settings(conformers: int) -> ConformerSettings:
     return defaults.default_settings(max(1, int(conformers)))
 
 
-def dockable(mol: Chem.Mol | None, settings: ConformerSettings) -> list[Chem.Mol]:
+def dockable(mol: Chem.Mol | None, settings: ConformerSettings, cap: int = 0) -> list[Chem.Mol]:
     """What of *mol* is docked: one molecule a conformer, empty when there is nothing to dock.
 
-    A molecule that already holds 3D coordinates is docked as it stands, every conformer of it
-    (a pose, a structure column's 3D cell, an SD record, the Conformers tool's work). One that
-    holds none — a SMILES, a flat drawing, a 2D file — is given *settings*' conformers by
-    chemsuite's own generator first, rather than handed to Vina flat: Vina searches the
-    rotatable bonds but it does not build a 3D structure.
+    A molecule that already holds 3D coordinates is docked as it stands (a pose, a structure
+    column's 3D cell, an SD record, the Conformers tool's work), at most *cap* of its
+    conformers — the lowest-energy first, as the generator ordered them — or every one of them
+    where *cap* is 0. One that holds none — a SMILES, a flat drawing, a 2D file — is given
+    *settings*' conformers by chemsuite's own generator first, rather than handed to Vina flat:
+    Vina searches the rotatable bonds but it does not build a 3D structure.
+
+    *cap* is what keeps a run's cost in proportion to its ligands. Every conformer sent is a
+    whole Vina search, and Vina turns the rotatable bonds itself, so an ensemble's conformers
+    mostly search the same torsions again: docking a 35-conformer ligand took 35 times as long
+    as docking it once for a result :func:`_merged` then narrowed to the poses asked for.
     """
     if mol is None:
         return []
     made = single_conformers(mol)
     if made:
-        return made
+        return made[:cap] if cap else made
     if not settings.count:
         return []
     return single_conformers(generate(mol, settings).mol)
@@ -221,6 +227,7 @@ POOL_MIN_LIGANDS = 8
 def dockable_many(
     mols: Sequence[Chem.Mol | None],
     settings: ConformerSettings,
+    cap: int = 0,
     *,
     executor: Executor | None = None,
     progress: Callable[[int, int], None] | None = None,
@@ -230,9 +237,9 @@ def dockable_many(
     for each, empty where there is nothing to dock.
 
     :func:`dockable`'s policy for a whole run at once — a molecule that already holds 3D
-    coordinates is taken as it stands, and the rest are given *settings*' conformers — but the
-    generating is done together, in *executor*'s worker processes, and it reports progress and
-    stops on *cancel*.
+    coordinates is taken as it stands, at most *cap* of its conformers, and the rest are given
+    *settings*' conformers — but the generating is done together, in *executor*'s worker
+    processes, and it reports progress and stops on *cancel*.
 
     The processes are why this exists. CONFORGE and ETKDG are long C calls that hold the GIL,
     which the GUI thread needs too, so building a run's conformers one molecule at a time in
@@ -251,7 +258,7 @@ def dockable_many(
             continue
         held = single_conformers(mol)
         if held:
-            out[i] = held
+            out[i] = held[:cap] if cap else held
         elif settings.count:
             needed.append(i)
             cells.append(mol_to_blob(mol))
@@ -362,15 +369,16 @@ def ligand_inputs(
 ) -> tuple[list[export.LigandInput], int]:
     """The ligand files a save should write, and how many rows had no structure.
 
-    A row keeps the conformers it already carries (the Conformers tool's, or a pose); a row
-    with none, or with a flat drawing, gets *conformers* made for it, on Generate Conformers'
-    own defaults (`conformers/defaults.py`: CONFORGE where cdpkit is installed, no energy
-    window). Vina searches the rotatable bonds itself, so more than one is worth sending only
-    where the geometry it holds fixed differs — the pucker of a saturated ring. A run inside
-    chemsuite sends the same thing (:func:`dockable`).
+    A row sends at most *conformers* of what it carries — the Conformers tool's work, or a
+    pose; a row with none, or with a flat drawing, gets *conformers* made for it, on Generate
+    Conformers' own defaults (`conformers/defaults.py`: CONFORGE where cdpkit is installed, no
+    energy window). Vina searches the rotatable bonds itself, so more than one is worth sending
+    only where the geometry it holds fixed differs — the pucker of a saturated ring. A run
+    inside chemsuite sends the same thing (:func:`dockable`).
     """
     settings = conformer_settings(conformers)
-    built = dockable_many(mols, settings, executor=executor, progress=progress, cancel=cancel)
+    built = dockable_many(mols, settings, max(1, int(conformers)), executor=executor,
+                          progress=progress, cancel=cancel)  # fmt: skip
     out: list[export.LigandInput] = []
     skipped = 0
     for i, made in enumerate(built):
@@ -567,6 +575,10 @@ def _dock_job(
     # a rescore scores poses where they already stand, so it never builds a conformer: one is
     # made only for an input that has no 3D coordinates at all
     settings = conformer_settings(1 if rescore else conformers)
+    # a rescore scores every pose it is given where it stands, so an ensemble's conformers are
+    # each a pose to score and none is dropped; a docking run sends at most `conformers` of
+    # them, since each one costs a whole Vina search (:func:`dockable`)
+    cap = 0 if rescore else max(1, int(conformers))
 
     def work(job):
         receptor = pdbqt.receptor(structure, flexres=flexres)
@@ -579,6 +591,7 @@ def _dock_job(
         made = dockable_many(
             [mol for _name, mol in read],
             settings,
+            cap,
             executor=ctx.workers_for(len(read), POOL_MIN_LIGANDS),
             progress=job.report,
             cancel=job.cancel_token,

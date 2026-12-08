@@ -69,7 +69,7 @@ def _mol() -> Chem.Mol:
 def no_vina(monkeypatch):
     """Vina stood in for: two poses a ligand, scored by rank."""
 
-    def fake(receptor, mol, box, options=None, cancel=None, cache=None):
+    def fake(receptor, mol, box, options=None, cancel=None, cache=None, files=None):
         return [Pose(mol, 1, -8.5, 0.0, 0.0), Pose(mol, 2, -7.25, 1.5, 2.5)]
 
     monkeypatch.setattr(dock_run, "dock_one", fake)
@@ -208,8 +208,9 @@ def test_a_ligand_with_no_3d_gets_conformers_from_our_own_generator() -> None:
 
 
 def test_a_ligand_that_already_holds_3d_is_docked_as_it_stands() -> None:
-    """3D input is recognised and kept — every conformer of it, each docked on its own: an SD
-    record, a pose, or the Conformers tool's work. Nothing is generated for it."""
+    """3D input is recognised and kept — an SD record, a pose, or the Conformers tool's work —
+    each conformer docked on its own, and nothing is generated for it. A cap sends the first
+    that many of an ensemble: each conformer costs a whole Vina search."""
     from chemsuite.conformers.etkdg import generate
 
     made = generate(Chem.MolFromSmiles("C1CCCCC1C(=O)O"), dock.conformer_settings(3)).mol
@@ -219,6 +220,8 @@ def test_a_ligand_that_already_holds_3d_is_docked_as_it_stands() -> None:
     assert all(one.GetNumConformers() == 1 and one.GetConformer().Is3D() for one in held)
     first = made.GetConformer(0).GetPositions()
     assert np.allclose(held[0].GetConformer().GetPositions(), first)
+    one = dock.dockable(made, dock.conformer_settings(1), cap=1)
+    assert len(one) == 1 and np.allclose(one[0].GetConformer().GetPositions(), first)
 
 
 def test_docking_generates_on_generate_conformers_defaults() -> None:
@@ -292,8 +295,10 @@ def test_a_ligand_that_holds_conformers_keeps_them_without_generating() -> None:
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(dock, "generate_conformers", lambda *a, **k: calls.append(a))
         built = dock.dockable_many([made], dock.conformer_settings(3))
+        capped = dock.dockable_many([made], dock.conformer_settings(1), 1)
     assert calls == []
     assert len(built[0]) == made.GetNumConformers()
+    assert len(capped[0]) == 1  # a run sends only the conformers it asked for
 
 
 def test_the_conformers_asked_for_are_capped(opened) -> None:
@@ -307,6 +312,40 @@ def test_the_conformers_asked_for_are_capped(opened) -> None:
     dialog.close()
 
 
+def test_a_run_costs_its_ligands_not_their_conformers(opened, qtbot, monkeypatch) -> None:
+    """One Vina search a ligand on the dialog's own settings, however many conformers the
+    ligands carry: before this, 10 ligands carrying 354 conformers between them ran 354
+    searches for a result that was then narrowed back to the poses asked for."""
+    from chemsuite.macromolecule.dock.vina import Options
+
+    made = dock.generate(Chem.MolFromSmiles("C1CCCCC1C(=O)O"), dock.conformer_settings(5)).mol
+    assert made is not None and made.GetNumConformers() > 1
+    ctx = ToolContext(opened)
+    ctx.add_rows({"Name": ["ring"], "Ensemble": [Chem.MolToMolBlock(made)]}, "Add",
+                 structures=("Ensemble",))  # fmt: skip
+    dialog = dock_dialog.DockDialog(ctx)
+    assert dialog.conformers.value() == 1  # Vina turns the rotatable bonds itself
+    assert dialog.options().exhaustiveness == Options().exhaustiveness == 8  # Vina's own default
+
+    sent: list[Chem.Mol] = []
+
+    def fake(receptor, mol, box, options=None, cancel=None, cache=None, files=None):
+        sent.append(mol)
+        return [Pose(mol, 1, -8.5, 0.0, 0.0)]
+
+    monkeypatch.setattr(dock_run, "dock_one", fake)
+    dialog.structure.setCurrentText("Ensemble")
+    dialog.source.set_value(dock_dialog.WHOLE)
+    dialog._update()
+    job = dialog.run()
+    qtbot.waitUntil(lambda: not job.running, timeout=120_000)
+    dialog.close()
+    # the ensemble row sent one conformer; the fixture's ethanol row has no cell in this
+    # column at all and was skipped
+    assert len(sent) == 1
+    assert sent[0].GetNumConformers() == 1 and sent[0].GetConformer().Is3D()
+
+
 def test_a_ligands_conformers_come_back_as_one_ranked_set(opened, qtbot, monkeypatch) -> None:
     """Each conformer is its own Vina job, but the chemist asked for the ligand's best poses:
     they are gathered, sorted by affinity and ranked afresh, at most Poses of them."""
@@ -315,7 +354,7 @@ def test_a_ligands_conformers_come_back_as_one_ranked_set(opened, qtbot, monkeyp
     scores = iter([-9.0, -6.0, -8.0, -7.0, -5.0, -4.0, -3.0, -2.0])
     docked: list[Chem.Mol] = []
 
-    def fake(receptor, mol, box, options=None, cancel=None, cache=None):
+    def fake(receptor, mol, box, options=None, cancel=None, cache=None, files=None):
         docked.append(mol)
         return [Pose(mol, 1, next(scores), 0.0, 0.0)]
 
@@ -366,7 +405,7 @@ def test_a_control_ligand_is_docked_with_the_run_and_measured(opened, qtbot, mon
     crystal = _mol()
     docked = []
 
-    def fake(receptor, mol, box, options=None, cancel=None, cache=None):
+    def fake(receptor, mol, box, options=None, cancel=None, cache=None, files=None):
         docked.append(Chem.MolToSmiles(Chem.RemoveHs(mol)))
         moved = Chem.Mol(mol)  # every pose comes back 0.8 Å from where it went in
         conformer = moved.GetConformer()
@@ -626,8 +665,13 @@ def test_saving_everything_writes_the_ligands_and_the_manifest(
 
 
 def test_a_row_keeps_its_own_conformers_and_a_bare_one_gets_them_made() -> None:
-    """Row's own conformers are written one file each; a row with none gets what the dialog
-    asks for; a blank cell is skipped."""
+    """Both kinds of row send what the dialog asks for and no more — the first of the
+    conformers it carries, or that many built for a row with none — and a blank cell is
+    skipped.
+
+    The cap is what keeps a run's cost in proportion to its ligands: every conformer sent is a
+    whole Vina search of much the same torsions.
+    """
     many = Chem.AddHs(Chem.MolFromSmiles("C1CCCCC1"))
     AllChem.EmbedMultipleConfs(many, numConfs=3, randomSeed=11)
     inputs, skipped = dock.ligand_inputs(
@@ -635,8 +679,8 @@ def test_a_row_keeps_its_own_conformers_and_a_bare_one_gets_them_made() -> None:
         np.array([7, 8, 9]), conformers=2,
     )  # fmt: skip
     assert skipped == 1
-    ring = [i for i in inputs if i.name == "ring"]
-    assert [i.conformer for i in ring] == [1, 2, 3] and {i.of for i in ring} == {3}
+    ring = [i for i in inputs if i.name == "ring"]  # three carried, two asked for
+    assert [i.conformer for i in ring] == [1, 2] and {i.of for i in ring} == {2}
     assert all(i.row == 7 for i in ring)
     # what RDKit keeps after pruning, and `of` always says how many its row sent
     flat = [i for i in inputs if i.name == "flat"]

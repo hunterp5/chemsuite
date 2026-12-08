@@ -23,10 +23,15 @@ executable when the install dropped the permission bit (wheels and zip files oft
 :func:`dock_one` docks a ligand and returns its :class:`Pose`s, best first; :func:`score_only`
 scores a pose that already sits in the pocket. Both run the binary with ``--cpu 1``: many
 ligands at once is :mod:`.run`'s business, not Vina's own threads.
+
+A run's receptor is written once, by :func:`written`, and every ligand of the run is pointed at
+that one file: the receptor PDBQT is the whole protein — 0.11 MB for a pocket excerpt, more for
+a whole structure — and writing it again for each ligand copied it once per ligand docked.
 """
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import os
 import re
@@ -36,6 +41,7 @@ import subprocess
 import sys
 import tempfile
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -74,9 +80,9 @@ class VinaError(Exception):
 @dataclass(frozen=True)
 class Options:
     scoring: str = VINA
-    #: Vina's own default is 8; chemsuite searches twice as hard, which costs about twice the
-    #: time and makes a run's best pose far less likely to be a lucky or unlucky one
-    exhaustiveness: int = 16
+    #: Vina's own default, which the dialog can raise: doubling it roughly doubles the time a
+    #: ligand costs, and the time is what a run over a library is short of
+    exhaustiveness: int = 8
     poses: int = 9
     energy_range: float = 3.0
     seed: int = 42
@@ -94,6 +100,39 @@ class Pose:
     #: where this pose put the flexible side chains, as their own PDBQT
     #: (:func:`.pdbqt.side_chain_blocks`); empty when the receptor was rigid
     sidechains: str = ""
+
+
+@dataclass(frozen=True)
+class Written:
+    """A receptor already on disk, for every ligand of a run to be docked against.
+
+    :attr:`flexible` is the ``--flex`` file, or None where the receptor is rigid. The paths are
+    absolute: each ligand still runs in a folder of its own.
+    """
+
+    receptor: Path
+    flexible: Path | None = None
+
+
+@contextlib.contextmanager
+def written(receptor: Receptor) -> Iterator[Written]:
+    """Write *receptor* to a temporary folder for the length of a run.
+
+    The folder goes when the run does. Cleanup errors are ignored: a cancelled run kills its
+    Vina processes, and on Windows a file one of them still holds open cannot be deleted —
+    losing a temporary folder is not worth failing a run that was cancelled anyway.
+    """
+    with tempfile.TemporaryDirectory(
+        prefix="chemsuite-receptor-", ignore_cleanup_errors=True
+    ) as folder:
+        where = Path(folder)
+        rigid = where / "receptor.pdbqt"
+        rigid.write_text(receptor.pdbqt, encoding="utf-8")
+        flexible = None
+        if receptor.flexible.strip():
+            flexible = where / "flex.pdbqt"
+            flexible.write_text(receptor.flexible, encoding="utf-8")
+        yield Written(rigid, flexible)
 
 
 def executable(cache: Path | None = None) -> Path:
@@ -137,11 +176,15 @@ def dock_one(
     options: Options | None = None,
     cancel: CancelToken | None = None,
     cache: Path | None = None,
+    files: Written | None = None,
 ) -> list[Pose]:
     """Dock *mol* into *receptor* inside *box*: its poses, best first.
 
     When the receptor has flexible side chains they are passed as ``--flex`` and each pose
     carries where Vina put them (:attr:`Pose.sidechains`).
+
+    *files* is the receptor a run has already written (:func:`written`), to dock against
+    instead of writing it again for this ligand.
     """
     options = options or Options()
     if options.scoring not in SCORING:
@@ -155,7 +198,7 @@ def dock_one(
         f"--energy_range={options.energy_range}",
         f"--seed={options.seed}",
     ]
-    text = _vina(receptor, ligand_pdbqt, arguments, cancel, cache)
+    text = _vina(receptor, ligand_pdbqt, arguments, cancel, cache, files=files)
     return _poses(text)
 
 
@@ -166,11 +209,13 @@ def score_only(
     options: Options | None = None,
     cancel: CancelToken | None = None,
     cache: Path | None = None,
+    files: Written | None = None,
 ) -> float:
     """What Vina's scoring function makes of *mol* exactly where it is (kcal/mol).
 
     A grid is needed even to score, so without a *box* Vina makes one around the pose itself
-    (``--autobox``), which is what rescoring a pose wants.
+    (``--autobox``), which is what rescoring a pose wants. *files* is the receptor a run has
+    already written (:func:`written`).
     """
     options = options or Options()
     if options.scoring not in SCORING:
@@ -184,6 +229,7 @@ def score_only(
         cancel,
         cache,
         out=False,
+        files=files,
     )
     found = _SCORE.search(done)
     if found is None:
@@ -199,20 +245,29 @@ def _vina(
     cancel: CancelToken | None,
     cache: Path | None,
     out: bool = True,
+    files: Written | None = None,
 ) -> str:
-    """Run the binary in a folder of its own: the output PDBQT, or what it printed."""
+    """Run the binary in a folder of its own: the output PDBQT, or what it printed.
+
+    *files* is a receptor already written for the whole run (:func:`written`); without one the
+    receptor is written into this ligand's own folder, which is what a single call wants.
+    """
     program = str(executable(cache))
     with tempfile.TemporaryDirectory(prefix="chemsuite-dock-") as folder:
         work = Path(folder)
-        (work / "receptor.pdbqt").write_text(receptor.pdbqt, encoding="utf-8")
         (work / "ligand.pdbqt").write_text(ligand_pdbqt, encoding="utf-8")
-        flexible = receptor.flexible.strip()
-        if flexible:
-            (work / "flex.pdbqt").write_text(receptor.flexible, encoding="utf-8")
+        if files is None:  # a single call: the receptor goes in this ligand's own folder
+            rigid = work / "receptor.pdbqt"
+            rigid.write_text(receptor.pdbqt, encoding="utf-8")
+            flex = None
+            if receptor.flexible.strip():
+                flex = work / "flex.pdbqt"
+                flex.write_text(receptor.flexible, encoding="utf-8")
+            files = Written(rigid, flex)
         command = [
             program,
-            "--receptor=receptor.pdbqt",
-            *(["--flex=flex.pdbqt"] if flexible else []),
+            f"--receptor={files.receptor}",
+            *([f"--flex={files.flexible}"] if files.flexible is not None else []),
             "--ligand=ligand.pdbqt",
             *arguments,
             "--cpu=1",

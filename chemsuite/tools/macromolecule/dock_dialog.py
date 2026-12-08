@@ -81,9 +81,11 @@ _last_file = ""
 #: where Rescore Poses… takes its poses from
 KEPT, TABLE = "kept", "table"
 POSE_SOURCE = ((KEPT, "Docked"), (TABLE, "Table Column"))
-#: conformers a ligand without 3D coordinates is given before docking: enough for a ring's
-#: pucker and a chain's shape to be tried, since Vina holds everything but the torsions fixed
-DEFAULT_CONFORMERS = 4
+#: conformers of each ligand that are docked: one, because every conformer sent is a whole
+#: Vina search of the same torsions, and Vina turns the rotatable bonds itself. Docking 10
+#: ligands that carried 354 conformers between them ran 354 searches to answer a question
+#: about 10 molecules.
+DEFAULT_CONFORMERS = 1
 #: the most that can be asked for. Vina searches the torsions itself, so conformers past a
 #: handful only re-try the geometry it holds fixed, while the cost of making them is borne by
 #: the few flexible molecules that strain to reach the count: asking 1,890 FDA drugs for 100
@@ -213,11 +215,11 @@ class DockDialog(ToolDialog):
         method.row(
             "Conformers",
             self.conformers,
-            help="How many chemsuite generates for a ligand that carries none, such as a "
-            "SMILES or a flat drawing; a ligand that already holds 3D coordinates keeps "
-            "them, and each of its conformers is docked. Vina searches the rotatable bonds "
-            "itself, so more than one is worth docking only for the geometry it holds fixed, "
-            "such as a saturated ring's pucker.",
+            help="How many conformers of each ligand are docked: the first of the ones it "
+            "carries, or that many generated for a ligand that carries none, such as a SMILES "
+            "or a flat drawing. Each one is a whole Vina search, and Vina turns the rotatable "
+            "bonds itself, so more than one is worth docking only for the geometry it holds "
+            "fixed, such as a saturated ring's pucker.",
         )
 
         self.control = QComboBox()

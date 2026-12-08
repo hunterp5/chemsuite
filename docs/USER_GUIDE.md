@@ -2827,16 +2827,20 @@ is turned away with a line pointing at **Tools ▸ Prepare…**.
 
   **3D coordinates are recognised wherever they come from** — an SD record, a mol2 or XYZ file,
   a pose, a cell the [Conformers](#generate-conformers) tool filled — and that ligand is docked
-  as it stands, one job per conformer it holds. A ligand that carries none (a SMILES, a flat
-  drawing, a 2D file) is built in 3D by chemsuite first, never handed to Vina flat: Vina
-  searches the rotatable bonds but it does not build a structure. **Method ▸ Conformers** says
-  how many are made for such a ligand, as [Generate Conformers](#generate-conformers) makes
-  them (CONFORGE where it is installed, else ETKDG, with no energy window), at most 20: Vina
-  turns the rotatable bonds itself, so conformers past a handful only try again the geometry it
-  holds fixed, such as a saturated ring's pucker. They are built in worker processes before the
-  docking starts, so the window stays usable and **Cancel** stops the run while they are being
-  made. A ligand that already carries conformers keeps every one of them, however many that
-  is, and the setting does not apply to it: to dock fewer, generate fewer.
+  as it stands. A ligand that carries none (a SMILES, a flat drawing, a 2D file) is built in 3D
+  by chemsuite first, never handed to Vina flat: Vina searches the rotatable bonds but it does
+  not build a structure. They are built in worker processes before the docking starts, so the
+  window stays usable and **Cancel** stops the run while they are being made, as
+  [Generate Conformers](#generate-conformers) builds them (CONFORGE where it is installed, else
+  ETKDG, with no energy window).
+
+  **Method ▸ Conformers** is how many conformers of each ligand are docked — **one** by
+  default, at most 20 — whether it carried them or they were built for it: the first of an
+  ensemble, which is its lowest-energy conformer where the generator ordered them so. Each
+  conformer sent is a whole Vina search, and Vina turns the rotatable bonds itself, so an
+  ensemble's conformers largely search the same torsions again for a result that is then
+  narrowed back to the **Poses** asked for. Raise it only for the geometry Vina holds fixed,
+  such as a saturated ring's pucker: a run costs its ligands times this number.
 - **Box ▸ Around** is where the search box comes from: the **Active Ligand** in the viewer,
   the **Selection** there, the **Whole Protein**, or **Typed** numbers of your own.
   **Padding** is the room left around those atoms. The centre and size are shown either way,
@@ -2864,16 +2868,14 @@ is turned away with a line pointing at **Tools ▸ Prepare…**.
 - **Scoring** is Vina's own function or **Vinardo**; **Exhaustiveness** how hard the search
   tries (doubling it roughly doubles the time); **Poses** how many to keep per ligand, best
   first — over all of that ligand's conformers together, ranked afresh by affinity.
-  **Conformers** is how many are built for a ligand that holds no 3D coordinates: Vina searches
-  the rotatable bonds itself, so more than one is worth docking only for the geometry it holds
-  fixed, such as a saturated ring's pucker. **More Options** holds the **Energy range** (how
-  far above the best pose to keep) and the **Seed** (the same seed docks the same way every
-  time).
+  **Conformers** is how many conformers of each ligand are docked. **More Options** holds the
+  **Energy range** (how far above the best pose to keep) and the **Seed** (the same seed docks
+  the same way every time).
 
-  chemsuite starts from settings that search harder than Vina's own defaults —
-  **Exhaustiveness 16** (Vina's default is 8) and **4 conformers** — so a run's best pose is
-  less likely to be a lucky or unlucky search. Lower them for a first pass over a large
-  library, where the time matters more than the last tenth of a kcal/mol.
+  chemsuite starts from Vina's own defaults — **Exhaustiveness 8** and **one conformer** a
+  ligand — so a run's cost is in proportion to the ligands it was given. Both are worth raising
+  on a short list of ligands that matter, where a best pose less likely to be a lucky or
+  unlucky search is worth the time: each doubles it.
 
 - **Control** redocks one of the protein's own ligands alongside the run, starting from the
   pose it has in the structure, and measures how far its best pose landed from where it
@@ -2889,7 +2891,9 @@ is turned away with a line pointing at **Tools ▸ Prepare…**.
   each within the run of the conformer that pose came from, since that is what Vina reports.
 
 The run is a background job with progress, and cancelling keeps the ligands that already
-finished.
+finished. Its ligands are docked beside each other, one per hardware thread but one, each in a
+single-threaded Vina of its own — fewer on a machine short of memory, since Vina's search grid
+over a pocket takes about half a gigabyte.
 
 Flexible side chains are written out too: the receptor's rigid part, a `flex.pdbqt` beside it
 and a `flex` line in the config, so a saved run docks the same way at the command line as it
@@ -2904,8 +2908,8 @@ no row, one pasted or read from a file — and `run.sh` / `run.bat`, which run
 receptor) or **Config** (the config alone). Config needs only a box, so it can be saved before
 the protein is prepared, or with no protein at all when the box is typed. It writes whichever
 source **Ligands from** chose, and builds its ligands exactly as a run inside chemsuite does:
-3D as it stands, one file a conformer, **Method ▸ Conformers** built for a ligand that
-holds none, and the **Control** ligand if one is chosen. With this folder the docking can be done entirely outside chemsuite.
+3D as it stands, one file a conformer and at most **Method ▸ Conformers** of them a ligand,
+that many built for a ligand that holds none, and the **Control** ligand if one is chosen. With this folder the docking can be done entirely outside chemsuite.
 
 Every run is kept, numbered in the order it was made and labelled with how it was scored
 ("Run 2 · Rescored (vinardo)", "Run 3 · Docked (vina, flexible)"), so a new run never
