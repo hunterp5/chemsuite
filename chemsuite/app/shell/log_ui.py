@@ -84,6 +84,9 @@ class LogModel(QAbstractTableModel):
         self.min_level = logging.INFO
         self.needle = ""
         self.job: int | None = None  # only this job's entries
+        #: the entries of one window's work (None: every entry); off while ``scoped`` is False
+        self.scope: Callable[[Entry], bool] | None = None
+        self.scoped = True
         self.rows: list[Entry] = []
         self._last = 0  # newest seq looked at
         self._cleared = book.cleared_through
@@ -93,6 +96,8 @@ class LogModel(QAbstractTableModel):
         if entry.level < self.min_level:
             return False
         if self.job is not None and entry.job != self.job:
+            return False
+        if self.scoped and self.scope is not None and not self.scope(entry):
             return False
         if not self.needle:
             return True
@@ -258,6 +263,11 @@ class LogPanel(QWidget):
     def refilter(self, *_args) -> None:
         self.model.set_filter(self.level.currentData(), self.search.text())
         self._after_change()
+
+    def set_scoped(self, scoped: bool) -> None:
+        """Show only this window's entries (False: every entry, Show All)."""
+        self.model.scoped = scoped
+        self.refilter()
 
     def show_job_entries(self, job: int | None, title: str = "") -> None:
         """Show only *job*'s entries (None: every entry's)."""

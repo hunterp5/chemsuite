@@ -49,6 +49,7 @@ from PySide6.QtCore import QObject, QRunnable, QThread, QThreadPool, QTimer, Sig
 from chemsuite.core.jobs import Cancelled, CancelToken, children
 from chemsuite.core.jobs.awake import KeepAwake
 from chemsuite.core.jobs.parallel import default_workers, process_pool, stop_pool
+from chemsuite.core.logbook import in_job
 
 log = logging.getLogger(__name__)
 
@@ -251,7 +252,8 @@ class _Runnable(QRunnable):
         if not job.cancel_token.cancelled:
             job._worker_started.emit()
             try:
-                value = carried[0](job)
+                with in_job(job.id):  # what the work logs is the job's (the Log window)
+                    value = carried[0](job)
                 outcome = FINISHED
             except Cancelled as stopped:
                 value = stopped.partial  # what was finished before the cancel, if anything
@@ -284,6 +286,7 @@ class JobRunner(QObject):
         #: Settings ▸ General ▸ Processor cores, read on the GUI thread (see process_pool)
         self._pool_workers: int | None = None
         self._jobs: list[Job] = []  # every job not cleared, in the order submitted
+        self._origins: dict[int, str] = {}  # every job's origin, kept after it is cleared
         self._waiting: list[tuple[Job, Callable[[Job], Any]]] = []  # every queued lane's
         self._current: dict[str, Job] = {}  # each queued lane's running job
         self._awake = KeepAwake() if keep_awake else None
@@ -345,6 +348,7 @@ class JobRunner(QObject):
         self._idle_since = None
         job = Job(title, self, lane=lane, owner=owner, document=document, origin=origin)
         self._jobs.append(job)
+        self._origins[job.id] = origin
         job.changed.connect(self.changed)
         job.done.connect(lambda: self._ended(job))
         log.info("queued (%s lane): %s", lane, job.name, extra={"job": job.id})
@@ -460,6 +464,10 @@ class JobRunner(QObject):
         if not job.running and job in self._jobs:
             self._jobs.remove(job)
             self.changed.emit()
+
+    def origin_of(self, job_id: int) -> str | None:
+        """Where job *job_id* was started (None: not one of this runner's jobs)."""
+        return self._origins.get(job_id)
 
     def clear_finished(self) -> None:
         self._jobs = [job for job in self._jobs if job.running]

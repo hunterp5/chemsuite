@@ -152,3 +152,25 @@ def test_a_native_crash_leaves_a_trace(tmp_path) -> None:
     assert done.returncode != 0
     text = (tmp_path / lb.CRASH_FILE).read_text(encoding="utf-8")
     assert "chemsuite started" in text and "most recent call first" in text
+
+
+def test_lines_logged_inside_a_job_carry_its_id() -> None:
+    book = lb.Logbook()
+    handler = lb.LogbookHandler(book)
+    log = logging.getLogger("chemsuite.test_in_job")
+    log.addHandler(handler)
+    log.setLevel(logging.INFO)
+    try:
+        log.info("outside")
+        with lb.in_job(7):
+            log.info("inside")
+            log.info("tagged", extra={"job": 9})  # an explicit id wins
+        log.info("after")
+    finally:
+        log.removeHandler(handler)
+    assert [(e.message, e.job) for e in book.entries()] == [
+        ("outside", None),
+        ("inside", 7),
+        ("tagged", 9),
+        ("after", None),
+    ]

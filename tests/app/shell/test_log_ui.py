@@ -145,3 +145,52 @@ def test_crash_handler_shows_report_from_a_thread(qtbot, monkeypatch) -> None:
         assert "Traceback" in shown[0][1]
     finally:
         sys.excepthook, threading.excepthook = hooks
+
+
+def test_entry_scope_follows_the_job_then_the_logger() -> None:
+    from chemsuite.app.shell.jobs import TABLE, VIEWER
+    from chemsuite.app.shell.log_window import entry_scope
+
+    origins = {1: VIEWER, 2: TABLE}
+    book = Logbook()
+    cases = [
+        (book.add(logging.INFO, "chemsuite.io", "in a viewer job", job=1), VIEWER),
+        (book.add(logging.INFO, "chemsuite.macromolecule.prepare", "in a table job", job=2), TABLE),
+        (book.add(logging.INFO, "chemsuite.macromolecule.ui.view", "no job"), VIEWER),
+        (book.add(logging.INFO, "chemsuite.tools.macromolecule.dock", "no job"), VIEWER),
+        (book.add(logging.INFO, "chemsuite.simulate.runner", "no job"), VIEWER),
+        (book.add(logging.INFO, "chemsuite.macromoleculex", "not a viewer module"), TABLE),
+        (book.add(logging.INFO, "chemsuite.io", "cleared job", job=99), TABLE),
+    ]
+    for entry, scope in cases:
+        assert entry_scope(entry, origins.get) == scope, entry.message
+
+
+def test_a_scoped_log_window_shows_its_own_work_until_show_all(qtbot) -> None:
+    from chemsuite.app.shell.jobs import TABLE, VIEWER, JobRunner
+    from chemsuite.app.shell.log_window import LogWindow
+
+    runner = JobRunner(threads=2)
+    try:
+        viewer_job = runner.submit("Preparing 1ABC…", lambda job: None, origin=VIEWER)
+        table_job = runner.submit("Clustering…", lambda job: None, origin=TABLE)
+        for job in (viewer_job, table_job):
+            if job.running:
+                qtbot.waitSignal(job.done, timeout=5000).wait()
+        book = Logbook()
+        book.add(logging.INFO, "chemsuite.macromolecule.prepare", "repaired 3 residues")
+        book.add(logging.INFO, "chemsuite.io", "read 40 rows")
+        window = LogWindow(runner, book, scope=VIEWER)
+        qtbot.addWidget(window)
+        window.show()
+        assert window.windowTitle() == "Macromolecule Viewer Log"
+        assert [j.title for j in window.jobs.ordered()] == ["Preparing 1ABC…"]
+        assert [e.message for e in window.messages.model.rows] == ["repaired 3 residues"]
+        window.show_all.setChecked(True)
+        assert {j.title for j in window.jobs.ordered()} == {"Preparing 1ABC…", "Clustering…"}
+        assert len(window.messages.model.rows) == 2
+        everything = LogWindow(runner, book)
+        qtbot.addWidget(everything)
+        assert everything.show_all.parent() is None  # unscoped: no Show All
+    finally:
+        runner.shutdown()

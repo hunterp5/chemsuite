@@ -23,12 +23,15 @@
 - :func:`audit` records file opens, saves, exports, network use and external tool runs as JSON
   lines, but only when the policy enables it (``"audit_log": true`` or a file path).
 - :func:`install_excepthooks` logs uncaught exceptions on any thread in full.
+- :func:`in_job` marks what a job's own thread logs with the job's id, so the Log window can
+  show a job's messages and tell whose window they belong to.
 
 No Qt here.
 """
 
 from __future__ import annotations
 
+import contextlib
 import faulthandler
 import itertools
 import json
@@ -40,7 +43,8 @@ import threading
 import time
 import traceback
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Any
@@ -58,6 +62,18 @@ LEVELS = {"DEBUG": logging.DEBUG, "INFO": logging.INFO, "WARNING": logging.WARNI
           "ERROR": logging.ERROR, "CRITICAL": logging.CRITICAL}  # fmt: skip
 
 log = logging.getLogger(__name__)
+#: the job whose thread is logging (each thread has its own context)
+_current_job: ContextVar[int | None] = ContextVar("chemsuite_job", default=None)
+
+
+@contextlib.contextmanager
+def in_job(job_id: int) -> Iterator[None]:
+    """Mark everything logged on this thread inside the block as *job_id*'s."""
+    token = _current_job.set(job_id)
+    try:
+        yield
+    finally:
+        _current_job.reset(token)
 
 
 @dataclass(frozen=True)
@@ -150,12 +166,13 @@ class LogbookHandler(logging.Handler):
                 details = "".join(traceback.format_exception(*record.exc_info))
             elif record.stack_info:
                 details = record.stack_info
+            job = getattr(record, "job", None)
             self.book.add(
                 record.levelno,
                 record.name,
                 record.getMessage(),
                 details=details,
-                job=getattr(record, "job", None),
+                job=_current_job.get() if job is None else job,
                 when=record.created,
             )
         except Exception:  # noqa: BLE001 - logging must never raise
