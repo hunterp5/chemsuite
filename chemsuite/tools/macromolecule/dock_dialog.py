@@ -84,6 +84,12 @@ POSE_SOURCE = ((KEPT, "Docked"), (TABLE, "Table Column"))
 #: conformers a ligand without 3D coordinates is given before docking: enough for a ring's
 #: pucker and a chain's shape to be tried, since Vina holds everything but the torsions fixed
 DEFAULT_CONFORMERS = 4
+#: the most that can be asked for. Vina searches the torsions itself, so conformers past a
+#: handful only re-try the geometry it holds fixed, while the cost of making them is borne by
+#: the few flexible molecules that strain to reach the count: asking 1,890 FDA drugs for 100
+#: took 3.1 hours (mean 5.9 s a molecule, median 0.09 s), a twentieth of them 40–60 s each,
+#: and 5% hit the per-molecule timeout and yielded nothing at all.
+MAX_CONFORMERS = 20
 _last = vina.Options()  # remembered for the session
 
 
@@ -124,7 +130,8 @@ class DockDialog(ToolDialog):
         inputs.row(
             "Column",
             self.structure,
-            help="A row whose structure has no 3D coordinates gets one conformer first.",
+            help="A row whose structure has no 3D coordinates is given conformers first, as "
+            "many as Conformers asks for.",
         )
         self.rows = inputs.row("Rows", RowsChoice(ctx, "selected" if len(ctx.selection) else "all"))
         self.text = QPlainTextEdit()
@@ -201,7 +208,7 @@ class DockDialog(ToolDialog):
         self.poses.setValue(_last.poses)
         method.row("Poses", self.poses, help="At most this many per ligand, best first.")
         self.conformers = QSpinBox()
-        self.conformers.setRange(1, 100)
+        self.conformers.setRange(1, MAX_CONFORMERS)
         self.conformers.setValue(DEFAULT_CONFORMERS)
         method.row(
             "Conformers",

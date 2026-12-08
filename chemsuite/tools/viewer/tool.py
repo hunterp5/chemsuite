@@ -43,17 +43,29 @@ def reference_finder(ctx: ToolContext):
 
 
 def open_viewer(
-    ctx: ToolContext, mode: str | None, state: dict | None = None, at: int | None = None
+    ctx: ToolContext,
+    mode: str | None,
+    state: dict | None = None,
+    at: int | None = None,
+    column: str | None = None,
 ):
     """Bring the open viewer forward in *mode* (None: as it is; a new one opens in 2D), or
-    open one (with *state*, when reopening a document); *at* first makes that row current."""
+    open one (with *state*, when reopening a document); *at* first makes that row current.
+
+    *column* is the column whose cell was browsed: it is the one shown, and a cell that holds
+    conformers opens in 3D, where they can be stepped through, rather than in 2D.
+    """
     from chemsuite.app.viewer.panel import StructureViewer  # imported on first use
 
     if at is not None:
         ctx.set_current_oid(at)
+    if column and at is not None and ctx.cell_has_3d(column, at):
+        mode = "3d"
     if state is None:
         panel = ctx.find_panel(TOOL_ID)
         if panel is not None:
+            if column:
+                panel.show_column(column)
             if mode is not None:
                 panel.set_mode(mode)
             panel.setFocus()
@@ -84,6 +96,8 @@ def open_viewer(
         reference_of=reference_finder(ctx),
     )
     panel.row_shown.connect(ctx.mark_row)  # the row shown is marked in the table at once
+    if column:
+        panel.show_column(column)
     if state is not None:
         panel.set_state(state)
     ctx.mark_row(panel.oid)
@@ -108,6 +122,6 @@ TOOL = Tool(
     shortcut="Ctrl+Shift+B",
     tip="Browse the table's structures one row at a time, in 2D or 3D: step through or "
     "overlay conformers, measure, show column values over the structure.",
-    # a cell's Browse brings it to that row, as it is
-    open_at=lambda ctx, oid: open_viewer(ctx, None, at=oid),
+    # a cell's Browse brings it to that row and column, in 3D where the cell holds conformers
+    open_at=lambda ctx, oid, column=None: open_viewer(ctx, None, at=oid, column=column),
 )

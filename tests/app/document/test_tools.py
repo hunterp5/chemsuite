@@ -128,6 +128,7 @@ def test_tools_fill_slots_among_menu_commands(window) -> None:
         "pKa…",
         "Sites of Metabolism…",
         "Permeability…",
+        "ADMET…",
     ]
     reaction = submenu(menus["Chemistry"], "Reaction")
     assert visible(reaction) == ["Split Reactions…", "Retrosynthesis…"]
@@ -312,3 +313,30 @@ def test_row_labels_fall_back_to_the_shown_row_number(window) -> None:
     table.set_filter("test", CategoryFilter("Series", frozenset({"acid", "base"})))
     assert ctx.row_numbers(oids).tolist() == [0, -1, 1]
     assert ctx.row_labels(None, oids) == ["Row 1", "(hidden row)", "Row 2"]
+
+
+def test_in_display_order_follows_the_window_not_storage(chem) -> None:
+    """Per-row work that keeps what it finished on a cancel runs in the order the window
+    shows, so the finished rows are the ones at the top of it. The row scopes count rows in
+    storage order, which a sort does not change."""
+    from chemsuite.app.document.tools import ToolContext
+
+    table = chem.workspace.table
+    ctx = ToolContext(chem)
+    oids = table.oids.copy()
+    assert ctx.in_display_order(oids).tolist() == oids.tolist(), "unsorted: storage order"
+
+    table.set_sort([("ID", False)])  # C, B, A
+    assert ctx.in_display_order(oids).tolist() == oids[::-1].tolist()
+    assert ctx.in_display_order(oids[:1]).tolist() == oids[:1].tolist(), "one row is itself"
+
+    from chemsuite.core.table.filters import CategoryFilter
+
+    table.set_filter("test", CategoryFilter("ID", frozenset({"A", "C"})))
+    # B is hidden, so it is left until after every row on screen rather than dropped
+    assert ctx.in_display_order(oids).tolist() == [
+        int(oids[2]),
+        int(oids[0]),
+        int(oids[1]),
+    ]
+    assert sorted(ctx.in_display_order(oids).tolist()) == sorted(oids.tolist()), "none lost"

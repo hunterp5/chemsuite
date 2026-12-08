@@ -109,7 +109,8 @@ class Tool:
     aliases: tuple[str, ...] = ()
     #: a separator follows this tool in its menu (ends a group)
     separator_after: bool = False
-    open_at: Callable[[ToolContext, int | None], Any] | None = None
+    #: opens the tool at a row, and at the column whose cell was used where it is given
+    open_at: Callable[[ToolContext, int | None, str | None], Any] | None = None
     bar_button: str = ""
 
     def missing(self) -> list[str]:
@@ -324,6 +325,43 @@ class ToolContext:
                 if job.cancel_token.cancelled:
                     future.cancel()
                     raise Cancelled() from None
+
+    def cell_has_3d(self, column: str, oid: int) -> bool:
+        """Whether *column*'s cell at *oid* holds 3D coordinates — the Conformers tool's work,
+        a pose, a cell read from an SD or mol2 file.
+
+        What a cell's Browse asks before it opens the Browser, so a 3D cell opens in 3D with
+        its conformers rather than in 2D.
+        """
+        from chemsuite.core.mols import has_3d
+
+        table = self.table
+        if column not in table or table.kind(column) != STRUCTURE:
+            return False
+        slots = table.slots_of([oid])
+        if not len(slots):
+            return False
+        mol = table.column(column).mol(int(slots[0]))
+        return mol is not None and has_3d(mol)
+
+    def in_display_order(self, oids: Sequence[int] | np.ndarray) -> np.ndarray:
+        """*oids* in the order the table shows them: the rows on screen first, top to bottom,
+        then any the filters hide, in the order they were given.
+
+        For per-row work that keeps what it finished when cancelled. The row scopes count
+        every row in storage order (``plotting.data.scope_oids``), which is not the order a
+        sorted table shows, so a cancelled run left its finished rows scattered down the
+        window. Run in this order and they are the rows at the top of it instead.
+        """
+        wanted = np.asarray(oids, dtype=np.int64)
+        if len(wanted) < 2:
+            return wanted
+        table = self.table
+        shown = table.oids[table.view()]
+        rank = {int(oid): i for i, oid in enumerate(shown.tolist())}
+        hidden = len(rank)  # rows the filters hide sort after every row on screen
+        keys = np.array([rank.get(int(oid), hidden) for oid in wanted.tolist()], dtype=np.int64)
+        return wanted[np.argsort(keys, kind="stable")]
 
     def structure_inputs(self, column: str, oids: Sequence[int] | np.ndarray) -> list:
         """*column*'s structures for *oids* as worker processes take them (see

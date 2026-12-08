@@ -232,18 +232,79 @@ def test_docking_generates_on_generate_conformers_defaults() -> None:
         assert dock.conformer_settings(1).method == "conforge"
 
     seen: list[object] = []
-    real = dock.generate
+    real = dock.generate_conformers
 
-    def spy(mol, settings):
+    def spy(cells, settings, **kwargs):
         seen.append(settings)
-        return real(mol, settings)
+        return real(cells, settings, **kwargs)
 
     flat = Chem.MolFromSmiles("C1CCCCC1C(=O)O")  # a ring, so a pucker is worth a conformer
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(dock, "generate", spy)
+        patch.setattr(dock, "generate_conformers", spy)
         inputs, skipped = dock.ligand_inputs([flat], ["lig"], np.array([1]), 4)
     assert skipped == 0 and inputs
     assert seen == [defaults.default_settings(4)]
+
+
+def test_a_runs_conformers_are_built_in_one_pooled_batch() -> None:
+    """Every ligand that needs conformers is built in a single `generate_conformers` call, so
+    the work can go to worker processes. One molecule at a time in the job's own thread,
+    CONFORGE and ETKDG hold the GIL that the GUI thread needs and the window freezes: asking
+    1,890 FDA drugs for 100 conformers that way froze the app for hours (`ToolContext`'s
+    `in_process` says why)."""
+    flat = [Chem.MolFromSmiles(s) for s in ("C1CCCCC1C(=O)O", "CCCCCO", "c1ccccc1CCO")]
+    batches: list[int] = []
+    singles: list[object] = []
+    real = dock.generate_conformers
+
+    def spy(cells, settings, **kwargs):
+        batches.append(len(cells))
+        return real(cells, settings, **kwargs)
+
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(dock, "generate_conformers", spy)
+        patch.setattr(dock, "generate", lambda *a, **k: singles.append(a))
+        inputs, skipped = dock.ligand_inputs(flat, ["a", "b", "c"], np.array([1, 2, 3]), 2)
+    assert skipped == 0 and inputs
+    assert batches == [3]  # one call for the whole run, not one a molecule
+    assert singles == []  # the per-molecule generator is never reached
+
+
+def test_a_cancel_while_building_conformers_docks_nothing() -> None:
+    """The conformers are built before any ligand is docked, so a cancel there has nothing
+    worth keeping: it stops at once and carries no partial result. Before this the loop never
+    looked at the token, and Cancel did nothing for the whole of a long run."""
+    from chemsuite.core.jobs import Cancelled, CancelToken
+
+    token = CancelToken()
+    token.cancel()
+    with pytest.raises(Cancelled) as stopped:
+        dock.dockable_many([Chem.MolFromSmiles("CCCCO")], dock.conformer_settings(4), cancel=token)
+    assert stopped.value.partial is None
+
+
+def test_a_ligand_that_holds_conformers_keeps_them_without_generating() -> None:
+    """A row that already carries 3D coordinates is docked as it stands, every conformer of
+    it, and no generator runs for it."""
+    made = dock.generate(Chem.MolFromSmiles("C1CCCCC1C(=O)O"), dock.conformer_settings(3)).mol
+    assert made is not None and made.GetNumConformers() > 1
+    calls: list[object] = []
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(dock, "generate_conformers", lambda *a, **k: calls.append(a))
+        built = dock.dockable_many([made], dock.conformer_settings(3))
+    assert calls == []
+    assert len(built[0]) == made.GetNumConformers()
+
+
+def test_the_conformers_asked_for_are_capped(opened) -> None:
+    """Vina searches the torsions itself, so conformers past a handful only re-try the
+    geometry it holds fixed, and the flexible molecules that strain to reach a high count are
+    what the time is spent on."""
+    dialog = dock_dialog.DockDialog(ToolContext(opened))
+    assert dialog.conformers.maximum() == dock_dialog.MAX_CONFORMERS
+    assert dock_dialog.MAX_CONFORMERS < 100  # it was 100, which froze the app on 1,890 rows
+    assert dialog.conformers.value() == dock_dialog.DEFAULT_CONFORMERS
+    dialog.close()
 
 
 def test_a_ligands_conformers_come_back_as_one_ranked_set(opened, qtbot, monkeypatch) -> None:

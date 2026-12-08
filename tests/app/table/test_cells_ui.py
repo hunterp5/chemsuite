@@ -127,3 +127,61 @@ def test_drawings_a_paint_cannot_afford_are_made_between_frames(window, qtbot, m
     assert images.stand_in(images.key(column, slot, rect.size(), dpr, False)) is not None
     monkeypatch.setattr(queue, "BUDGET_MS", 6.0)
     qtbot.waitUntil(lambda: drawn(0))
+
+
+def test_a_3d_cell_is_badged_with_its_conformer_count() -> None:
+    """A 3D column draws the same 2D picture as the column it came from, so the cell carries
+    its conformer count: a single pose and a 100-conformer ensemble are told apart, and both
+    from the flat drawing beside them."""
+    from rdkit import Chem
+    from rdkit.Chem import AllChem
+
+    from chemsuite.app.table.cells import BADGE_MIN_CELL, badge_text, badged
+
+    flat = Chem.MolFromSmiles("CCCCO")
+    assert badge_text(flat) == "", "a flat structure says nothing"
+    assert badge_text(None) == ""
+
+    mol = Chem.AddHs(Chem.MolFromSmiles("CCCCO"))
+    AllChem.EmbedMultipleConfs(mol, numConfs=5, randomSeed=7)
+    assert badge_text(mol) == "5"
+    one = Chem.Mol(mol)
+    one.RemoveAllConformers()
+    one.AddConformer(Chem.Conformer(mol.GetConformer(0)), assignId=True)
+    assert badge_text(one) == "1", "a pose is 3D too, and says so"
+
+    plain = QImage(120, 120, QImage.Format.Format_ARGB32)
+    plain.fill(QColor("white"))
+    marked_image = badged(plain.copy(), "5", 1.0, False)
+    assert marked_image.size() == plain.size()
+    corner = QRect(90, 90, 28, 28)
+    assert marked_image.copy(corner) != plain.copy(corner), "the chip is in the corner"
+    assert marked_image.copy(QRect(0, 0, 40, 40)) == plain.copy(QRect(0, 0, 40, 40))
+
+    small = QImage(BADGE_MIN_CELL - 8, BADGE_MIN_CELL - 8, QImage.Format.Format_ARGB32)
+    small.fill(QColor("white"))
+    assert badged(small.copy(), "5", 1.0, False) == small, "a tiny cell keeps its picture"
+
+
+def test_the_badge_is_drawn_into_the_cached_picture(monkeypatch) -> None:
+    """The count is baked into the drawing the cache holds, not painted at every repaint: it
+    follows from the cell's blob, which the cache is keyed on."""
+    from rdkit import Chem
+    from rdkit.Chem import AllChem
+
+    from chemsuite.app.table import cells
+    from chemsuite.core.mols import mol_to_blob
+    from chemsuite.core.table.columns import StructureColumn
+
+    mol = Chem.AddHs(Chem.MolFromSmiles("CCCCO"))
+    AllChem.EmbedMultipleConfs(mol, numConfs=7, randomSeed=7)
+    column = StructureColumn.from_parsed([mol_to_blob(mol)], ["CCCCO"])
+    size = QSize(140, 140)
+
+    with_badge = cells.StructureImages().image(column, 0, size, 1.0, False)
+    monkeypatch.setattr(cells, "badge_text", lambda _mol: "")
+    without = cells.StructureImages().image(column, 0, size, 1.0, False)
+    assert with_badge is not None and without is not None
+    assert with_badge != without, "the cell's drawing carries its conformer count"
+    top = QRect(0, 0, 60, 60)
+    assert with_badge.copy(top) == without.copy(top), "only the corner differs"

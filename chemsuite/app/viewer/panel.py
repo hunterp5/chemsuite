@@ -820,6 +820,12 @@ class StructureViewer(ToolPanel):
         else:
             self.select_box.setChecked(self.oid is not None and self.oid in self.selection)
 
+    def show_column(self, name: str) -> None:
+        """Show *name*'s structures (a cell's Browse was used on that column). A name the
+        table does not hold as structures is left alone."""
+        if name in self.table and self.table.kind(name) == STRUCTURE:
+            self.column.setCurrentText(name)
+
     def _fill_columns(self) -> None:
         names = [n for n in self.table.column_names if self.table.kind(n) == STRUCTURE]
         current = self.column.currentText()

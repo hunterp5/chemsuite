@@ -282,7 +282,8 @@ one step that Undo takes back. The table's own columns, filters and panels stay 
 - Double-click a cell to edit it, or start typing. Double-clicking a structure opens the
   sketcher (see [Structures](#4-structures)).
 - Right-click a cell for **Browse**, Copy, Paste and Clear Cells. **Browse** opens the
-  [Browser](#browser) at that row (in 2D, or as it is when it is already open). Structure cells
+  [Browser](#browser) at that row, showing the column you clicked: in 2D for a flat structure,
+  and in 3D for a cell that holds conformers, so you can step through them at once. Structure cells
   offer **Edit in Sketcher…** and **Copy As ▸ Molfile / SMILES / InChI / InChIKey / Image** instead of Copy.
   Copy As takes every selected structure in that column, in the order shown: text formats one
   per line, molfiles as an SD file. A single molfile also pastes into ChemDraw as a drawing.
@@ -1883,7 +1884,10 @@ order of the ChEMBL structure pipeline and RDKit's MolStandardize:
     and asking CONFORGE for 50 rather than 10 costs no measurable time. Tick the window when
     you want only low-energy conformers rather than the best coverage of poses.
 - **Output.** The conformers go into a new 3D structure column, lowest energy first, with
-  columns **Conformers** (the count) and **Conformer Energy Range (kcal/mol)**.
+  columns **Conformers** (the count) and **Conformer Energy Range (kcal/mol)**. A 3D column
+  draws the same flat picture as the column it came from, so each of its cells carries a
+  small badge with how many conformers it holds: a single pose reads `1`, an ensemble its
+  count. Right-click such a cell and **Browse** to step through them in 3D.
   - Each conformer keeps its energy (kcal/mol, from MMFF94, UFF or CONFORGE's MMFF94s), its
     **ΔE** above the molecule's lowest conformer and its Boltzmann **population** at 298.15 K
     over the conformers kept. They are saved with the document, listed in the
@@ -2797,7 +2801,12 @@ is turned away with a line pointing at **Tools ▸ Prepare…**.
   drawing, a 2D file) is built in 3D by chemsuite first, never handed to Vina flat: Vina
   searches the rotatable bonds but it does not build a structure. **Method ▸ Conformers** says
   how many are made for such a ligand, as [Generate Conformers](#generate-conformers) makes
-  them (CONFORGE where it is installed, else ETKDG, with no energy window).
+  them (CONFORGE where it is installed, else ETKDG, with no energy window), at most 20: Vina
+  turns the rotatable bonds itself, so conformers past a handful only try again the geometry it
+  holds fixed, such as a saturated ring's pucker. They are built in worker processes before the
+  docking starts, so the window stays usable and **Cancel** stops the run while they are being
+  made. A ligand that already carries conformers keeps every one of them, however many that
+  is, and the setting does not apply to it: to dock fewer, generate fewer.
 - **Box ▸ Around** is where the search box comes from: the **Active Ligand** in the viewer,
   the **Selection** there, the **Whole Protein**, or **Typed** numbers of your own.
   **Padding** is the room left around those atoms. The centre and size are shown either way,

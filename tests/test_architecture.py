@@ -239,7 +239,7 @@ LONG_FILES = {
     "chemsuite/app/document/main_window.py": 1505,
     "chemsuite/app/sketcher/canvas.py": 1341,
     "chemsuite/app/table/table_view.py": 975,
-    "chemsuite/app/viewer/panel.py": 1007,
+    "chemsuite/app/viewer/panel.py": 1013,
 }
 
 

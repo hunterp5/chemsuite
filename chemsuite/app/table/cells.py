@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from functools import partial
 
 import numpy as np
-from PySide6.QtCore import QEvent, QModelIndex, QRect, QSize, Qt
+from PySide6.QtCore import QEvent, QModelIndex, QRect, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QHelpEvent, QImage, QPainter, QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -44,6 +44,7 @@ from PySide6.QtWidgets import (
 from rdkit import Chem
 
 from chemsuite.core.depict import aligned_mol, render_png, render_reaction_png
+from chemsuite.core.mols import has_3d
 from chemsuite.core.table.columns import REACTION, STRUCTURE, ParsedColumn
 
 from .drawing_queue import DrawingQueue
@@ -53,8 +54,64 @@ from .table_model import KIND_ROLE, STATUS_ROLE, STRUCTURE_ROLE
 
 #: Column kinds whose cells are drawn as pictures.
 DRAWN = (STRUCTURE, REACTION)
+#: The conformer-count badge a 3D cell carries, in device-independent pixels: how tall the
+#: chip is, how far it sits from the corner, and the smallest cell that still gets one (a
+#: badge over a thumbnail-sized cell would cover the structure it marks).
+BADGE_HEIGHT, BADGE_MARGIN, BADGE_MIN_CELL = 13, 3, 44
 #: the narrowest characters of common fonts, which bound how much text a cell can show
 NARROW_GLYPHS = " .,'|!:;il"
+
+
+def badge_text(mol: Chem.Mol | None) -> str:
+    """What a cell's drawing is badged with: how many conformers it holds when it is 3D, else
+    "" (a flat drawing says everything the cell has to say).
+
+    A 3D column draws the same 2D picture as the column it was generated from, so without this
+    the two are told apart only by their headers. The count is what the cell adds: whether it
+    holds a single pose or an ensemble, and how big an ensemble.
+    """
+    if mol is None or not has_3d(mol):
+        return ""
+    return f"{mol.GetNumConformers():,}"
+
+
+def badged(image: QImage, text: str, dpr: float, dark: bool) -> QImage:
+    """*image* with *text* on a chip in its bottom-right corner.
+
+    Drawn into the cached picture rather than at every paint: the count follows from the
+    cell's blob, which the cache is already keyed on. A cell too small to carry the chip
+    without hiding the structure keeps the picture as it is.
+    """
+    if image.isNull() or min(image.width(), image.height()) < BADGE_MIN_CELL * dpr:
+        return image
+    paintable = (
+        QImage.Format.Format_ARGB32,
+        QImage.Format.Format_ARGB32_Premultiplied,
+        QImage.Format.Format_RGB32,
+    )
+    if image.format() not in paintable:
+        image = image.convertToFormat(QImage.Format.Format_ARGB32_Premultiplied)
+    height = BADGE_HEIGHT * dpr
+    margin = BADGE_MARGIN * dpr
+    painter = QPainter(image)
+    try:
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        font = painter.font()
+        font.setPixelSize(max(7, int(height * 0.7)))
+        font.setBold(True)
+        painter.setFont(font)
+        width = max(height, painter.fontMetrics().horizontalAdvance(text) + height * 0.7)
+        chip = QRectF(
+            image.width() - width - margin, image.height() - height - margin, width, height
+        )
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QColor(255, 255, 255, 205) if dark else QColor(0, 0, 0, 140))
+        painter.drawRoundedRect(chip, height / 2, height / 2)
+        painter.setPen(QColor(25, 25, 25) if dark else QColor(255, 255, 255))
+        painter.drawText(chip, Qt.AlignmentFlag.AlignCenter, text)
+    finally:
+        painter.end()
+    return image
 
 
 @dataclass(frozen=True)
@@ -156,6 +213,12 @@ class StructureImages:
                 highlight_colors=colors,
             )
         image = QImage.fromData(png, "PNG")
+        if column.kind != REACTION:
+            # the cell's own molecule, not the aligned or highlighted copy drawn above: those
+            # may carry conformers of their own making
+            text = badge_text(column.obj(slot))
+            if text:
+                image = badged(image, text, dpr, dark)
         image.setDevicePixelRatio(dpr)
         self._cache[key] = image
         self._latest[key[:-2]] = key

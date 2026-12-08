@@ -141,3 +141,30 @@ def test_export_conformers(window, qtbot, tmp_path) -> None:
     records = list(Chem.SDMolSupplier(str(path), removeHs=False))
     assert records[0].GetNumAtoms() == 5  # butanol's heavy atoms only
     export.reject()
+
+
+def test_generating_follows_the_window_order(window, qtbot, monkeypatch) -> None:
+    """A sorted table generates top to bottom as it is shown, not in storage order: a run that
+    is cancelled keeps the rows it finished, and those should be the rows at the top of the
+    window rather than a scatter down it."""
+    from chemsuite.app.document.tools import ToolContext
+
+    chem = _chem(window)
+    table = chem.workspace.table
+    table.set_sort([("ID", False)])  # C, B, A — the reverse of storage order
+    asked: list[list[int]] = []
+    real = ToolContext.structure_inputs
+
+    def spy(self, column, oids):
+        asked.append([int(o) for o in oids])
+        return real(self, column, oids)
+
+    monkeypatch.setattr(ToolContext, "structure_inputs", spy)
+    dialog = chem.open_tool("conformers")
+    dialog.count.setValue(2)
+    dialog.accept()
+    qtbot.waitUntil(lambda: "SMILES 3D" in table, timeout=30_000)
+    assert asked == [table.oids[::-1].tolist()], "asked for the rows as the window shows them"
+    # the results still land on the rows they were generated for
+    assert table.cell("SMILES 3D", int(table.oids[0])) == "CCCCO"
+    assert table.cell("SMILES 3D", int(table.oids[1])) == "c1ccccc1"

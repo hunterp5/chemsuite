@@ -815,3 +815,32 @@ def test_a_superposed_row_shows_its_reference(window, qtbot) -> None:
     table.undo()  # the reference asset goes: nothing to draw even with Show Reference on
     panel.show_reference.setChecked(True)
     qtbot.waitUntil(lambda: len(panel.renderer.scene) == 12, timeout=5_000)
+
+
+def test_browse_on_a_3d_cell_opens_the_conformer_view(window, qtbot) -> None:
+    """A cell's Browse opens the Browser on the column that was clicked, and a cell holding
+    conformers opens in 3D, where they can be stepped through, rather than in 2D."""
+    from chemsuite.app.document.main_window import Workspace
+    from chemsuite.app.viewer.panel import THREE_D, TWO_D
+    from chemsuite.core.mols import mol_to_blob
+    from chemsuite.core.table import Table
+    from chemsuite.core.table.columns import StructureColumn
+
+    mol = Chem.AddHs(Chem.MolFromSmiles("CCCCO"))
+    AllChem.EmbedMultipleConfs(mol, numConfs=5, randomSeed=7)
+    table = Table()
+    table.add_rows({"ID": ["A"], "SMILES": ["CCCCO"]}, undoable=False)
+    table.convert_column("SMILES", "structure")
+    table.add_column("SMILES 3D", StructureColumn.from_parsed([mol_to_blob(mol)], ["CCCCO"]))
+    window._install(Workspace(table))
+    window.show()
+    qtbot.waitExposed(window)
+    oid = int(table.oids[0])
+
+    flat = window.show_browser(oid, "SMILES")
+    assert flat.mode == TWO_D, "a 2D cell opens in 2D, as Data ▸ Browser does"
+    assert flat.column.currentText() == "SMILES"
+
+    panel = window.show_browser(oid, "SMILES 3D")
+    assert panel.mode == THREE_D, "a cell holding conformers opens in 3D"
+    assert panel.column.currentText() == "SMILES 3D", "on the column that was browsed"

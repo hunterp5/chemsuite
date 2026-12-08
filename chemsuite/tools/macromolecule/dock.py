@@ -33,6 +33,7 @@ dialogs pass ``keep_partial=True`` (docking is per-row work).
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
+from concurrent.futures import Executor
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -41,9 +42,9 @@ from rdkit import Chem
 
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.conformers import defaults
-from chemsuite.conformers.etkdg import ConformerSettings, generate
-from chemsuite.core.jobs import Cancelled, CancelToken
-from chemsuite.core.mols import mol_from_blob, mol_from_text, named_structures
+from chemsuite.conformers.etkdg import ConformerSettings, generate, generate_conformers
+from chemsuite.core.jobs import Cancelled, CancelToken, check
+from chemsuite.core.mols import mol_from_blob, mol_from_text, mol_to_blob, named_structures
 from chemsuite.core.table.columns import StructureColumn
 from chemsuite.core.wording import plural
 from chemsuite.io.load import read_batches
@@ -212,6 +213,61 @@ def dockable(mol: Chem.Mol | None, settings: ConformerSettings) -> list[Chem.Mol
     return single_conformers(generate(mol, settings).mol)
 
 
+#: Below this many ligands the conformers are built in the job's own thread: starting the
+#: worker processes costs more than it saves.
+POOL_MIN_LIGANDS = 8
+
+
+def dockable_many(
+    mols: Sequence[Chem.Mol | None],
+    settings: ConformerSettings,
+    *,
+    executor: Executor | None = None,
+    progress: Callable[[int, int], None] | None = None,
+    cancel: CancelToken | None = None,
+) -> list[list[Chem.Mol]]:
+    """What of each molecule of *mols* is docked, in order: a list of one-conformer molecules
+    for each, empty where there is nothing to dock.
+
+    :func:`dockable`'s policy for a whole run at once — a molecule that already holds 3D
+    coordinates is taken as it stands, and the rest are given *settings*' conformers — but the
+    generating is done together, in *executor*'s worker processes, and it reports progress and
+    stops on *cancel*.
+
+    The processes are why this exists. CONFORGE and ETKDG are long C calls that hold the GIL,
+    which the GUI thread needs too, so building a run's conformers one molecule at a time in
+    the job's own thread froze the window (see
+    :meth:`~chemsuite.app.document.tools.ToolContext.in_process`).
+
+    Raises :class:`~chemsuite.core.jobs.Cancelled` with no partial result: a cancel here comes
+    before anything has been docked, so there is nothing yet worth keeping.
+    """
+    out: list[list[Chem.Mol]] = [[] for _ in mols]
+    needed: list[int] = []
+    cells: list[bytes] = []
+    for i, mol in enumerate(mols):
+        check(cancel)
+        if mol is None:
+            continue
+        held = single_conformers(mol)
+        if held:
+            out[i] = held
+        elif settings.count:
+            needed.append(i)
+            cells.append(mol_to_blob(mol))
+    if not cells:
+        return out
+    try:
+        batch = generate_conformers(cells, settings, executor=executor, progress=progress,
+                                    cancel=cancel)  # fmt: skip
+    except Cancelled:
+        raise Cancelled() from None
+    for k, blob in enumerate(batch.blobs):
+        if blob:
+            out[needed[k]] = single_conformers(mol_from_blob(blob))
+    return out
+
+
 def docked_poses(
     protein: str,
     results: Sequence[run.Docked],
@@ -295,7 +351,14 @@ def single_conformers(mol: Chem.Mol | None) -> list[Chem.Mol]:
 
 
 def ligand_inputs(
-    mols: Sequence[Chem.Mol | None], names: Sequence[str], oids: np.ndarray, conformers: int
+    mols: Sequence[Chem.Mol | None],
+    names: Sequence[str],
+    oids: np.ndarray,
+    conformers: int,
+    *,
+    executor: Executor | None = None,
+    progress: Callable[[int, int], None] | None = None,
+    cancel: CancelToken | None = None,
 ) -> tuple[list[export.LigandInput], int]:
     """The ligand files a save should write, and how many rows had no structure.
 
@@ -307,12 +370,12 @@ def ligand_inputs(
     chemsuite sends the same thing (:func:`dockable`).
     """
     settings = conformer_settings(conformers)
+    built = dockable_many(mols, settings, executor=executor, progress=progress, cancel=cancel)
     out: list[export.LigandInput] = []
     skipped = 0
-    for i, mol in enumerate(mols):
+    for i, made in enumerate(built):
         name = names[i] if i < len(names) else ""
         row = int(oids[i]) if i < len(oids) else -1
-        made = dockable(mol, settings)
         if not made:
             skipped += 1
             continue
@@ -360,7 +423,15 @@ def save_input(
                 got = [*got, (control.name, Chem.Mol(control.mol))]
             mols = [mol for _name, mol in got]
             labels = [name for name, _mol in got]
-            inputs, skipped = ligand_inputs(mols, labels, oids, conformers)
+            inputs, skipped = ligand_inputs(
+                mols,
+                labels,
+                oids,
+                conformers,
+                executor=ctx.workers_for(len(mols), POOL_MIN_LIGANDS),
+                progress=job.report,
+                cancel=job.cancel_token,
+            )
         saved = export.save(folder, box, options, receptor_pdbqt, inputs, flex_pdbqt,
                             cancel=job.cancel_token, progress=job.report)  # fmt: skip
         return saved, skipped, dropped
@@ -503,14 +574,22 @@ def _dock_job(
         if control is not None:  # docked with the rest, in its own crystal pose
             read = [*read, (control_name, Chem.Mol(control.mol))]
         names = [name for name, _mol in read]
+        # The conformers of every ligand that needs them, in worker processes: in the job's
+        # own thread this held the GIL and froze the window (:func:`dockable_many`).
+        made = dockable_many(
+            [mol for _name, mol in read],
+            settings,
+            executor=ctx.workers_for(len(read), POOL_MIN_LIGANDS),
+            progress=job.report,
+            cancel=job.cancel_token,
+        )
         # a blank cell, a line or record that would not parse, is skipped rather than docked
         usable: list[tuple[int, Chem.Mol]] = []
         skipped = 0
-        for i, (_name, mol) in enumerate(read):
-            made = dockable(mol, settings)
-            if not made:
+        for i, ones in enumerate(made):
+            if not ones:
                 skipped += 1
-            usable.extend((i, one) for one in made)
+            usable.extend((i, one) for one in ones)
         job.report(0, len(usable))
         many = run.rescore_many if rescore else run.dock_many
         try:

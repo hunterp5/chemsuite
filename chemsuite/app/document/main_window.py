@@ -464,12 +464,12 @@ class MainWindow(QMainWindow):
         assert self._lists is not None
         return self._lists
 
-    def show_browser(self, oid: int | None = None) -> QWidget:
+    def show_browser(self, oid: int | None = None, column: str | None = None) -> QWidget:
         """Data ▸ Browser: brought forward as it is (a new one in 2D); a cell's Browse: the
-        same, at *oid*."""
+        same, at *oid* and showing *column*, in 3D where that cell holds conformers."""
         tool = next(t for t in registered_tools() if t.id == BROWSER_TOOL)
         assert tool.open_at is not None
-        return tool.open_at(ToolContext(self), oid)
+        return tool.open_at(ToolContext(self), oid, column)
 
     def show_all_rows(self) -> None:
         with self.workspace.table.batch():
@@ -1077,7 +1077,7 @@ class MainWindow(QMainWindow):
         name = model.column_name(index.column())
         oid = model.oid_at(index.row())
         menu = QMenu(self)
-        menu.addAction("Browse", lambda: self.show_browser(oid))
+        menu.addAction("Browse", lambda: self.show_browser(oid, name))
         menu.addSeparator()
         kind = table.kind(name)
         if kind == STRUCTURE:
