@@ -36,6 +36,7 @@ from chemsuite.core.wsl import windows_to_wsl
 from . import worker as worker_script
 from .config import Interpreter
 from .dynamics import MdResult, MdSpec, Phase, metal_sites
+from .restraints import RunRestraint
 from .solvate import Solvated, SolvationSpec
 from .spec import VALIDATED_METALS, ForceFieldSpec, MinimiseSpec, SystemSpec
 from .trajectory import ADDED, Trajectory, count_frames
@@ -237,6 +238,7 @@ class Simulator(LineWorker):
         free: Sequence[int] = (),
         complex_atoms: int = 0,
         metal_contacts: Sequence[tuple[int, int]] = (),
+        restraints: Sequence[RunRestraint] = (),
         progress: Running | None = None,
         cancel: CancelToken | None = None,
     ) -> MdResult:
@@ -247,7 +249,8 @@ class Simulator(LineWorker):
         ``protocol.strip`` keeps. *metal_contacts* are the (metal, atom) pairs that hold each
         transition metal (:func:`.minimise.metal_contacts` with
         :data:`.spec.TRANSITION_METALS`, on the complex: its atoms keep their indices when
-        solvated). Cancelling stops the run at its next report:
+        solvated). *restraints* are the chemist's own (:func:`.restraints.for_run`), on for
+        the whole run. Cancelling stops the run at its next report:
         :class:`~chemsuite.core.jobs.Cancelled` carries the :class:`~.dynamics.MdResult` of
         what had been written.
         """
@@ -262,6 +265,7 @@ class Simulator(LineWorker):
             "platform": platform,
             "free": sorted(int(i) for i in free),
             "metal_contacts": [[int(i), int(j)] for i, j in metal_contacts],
+            "user_restraints": [r.to_json() for r in restraints],
             # the worker writes the file: in WSL, through the Windows drive it is mounted on
             "trajectory": windows_to_wsl(trajectory) if self.where.wsl else str(trajectory),
         }

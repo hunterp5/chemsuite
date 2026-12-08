@@ -375,6 +375,29 @@ def test_a_run_sends_the_metal_contacts_and_reads_back_the_sites_held(fake, tmp_
     assert result.metals == (MetalSite("A/ZN 4", 1),)
 
 
+def test_a_run_sends_the_chemists_restraints(fake, tmp_path, monkeypatch) -> None:
+    from chemsuite.simulate.restraints import BOND, POSITION, RunRestraint
+
+    sent: list[dict] = []
+    ask = Simulator.request
+
+    def request(self, op, body, **kwargs):
+        if op == "md":
+            sent.append(body)
+        return ask(self, op, body, **kwargs)
+
+    monkeypatch.setattr(Simulator, "request", request)
+    system = _system()
+    protocol = MdSpec(heat_ps=0.0, equilibrate_ps=0.0, produce_ps=1.0, frame_ps=1.0)
+    held = [RunRestraint(POSITION, (0, 1), 41.84), RunRestraint(BOND, (2, 4), 418.4, 0.3, 0.02)]
+    fake.md(system, ForceFieldSpec(), np.zeros((system.n_atoms, 3)), protocol,
+            tmp_path / "run.dcd", restraints=held)  # fmt: skip
+    assert sent[0]["user_restraints"] == [
+        {"kind": POSITION, "atoms": [0, 1], "k": 41.84},
+        {"kind": BOND, "atoms": [2, 4], "k": 418.4, "r0": 0.3, "tolerance": 0.02},
+    ]
+
+
 def test_a_stripped_run_keeps_the_atoms_the_system_had_before_solvation(fake, tmp_path) -> None:
     system = _system()
     xyz = np.zeros((system.n_atoms + 6, 3))

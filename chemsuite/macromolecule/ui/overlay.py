@@ -15,20 +15,28 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """What the protein view draws on top: residue and atom labels (:mod:`.labels`),
 measurements (a dashed line and its value) and the atoms picked for the measurement being
-made."""
+made, and the restraints kept for molecular dynamics (a ring on each atom held or frozen, a
+dashed line and its target between two atoms held at a distance)."""
 
 from __future__ import annotations
+
+from collections.abc import Callable
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
+from chemsuite.macromolecule.workspace.md_restraints import DISTANCE, FREEZE, Mark
+
 from . import labels as labelling
 from .session import SessionSignals
 
 MEASURE = QColor(230, 70, 20)
 PICK_RADIUS = 9.0  # pixels
+#: the restraints' colors: held, frozen, and a distance
+HELD, FROZEN, TETHER = QColor(20, 150, 140), QColor(30, 60, 160), QColor(150, 60, 190)
+HELD_RADIUS = 5.0  # pixels
 
 
 class MacromoleculeOverlay(QWidget):
@@ -43,6 +51,8 @@ class MacromoleculeOverlay(QWidget):
         signals.sceneChanged.connect(self._labels_moved)
         signals.labelsChanged.connect(self._labels_moved)
         self._labelled: tuple[np.ndarray, list[str]] | None = None
+        #: the restraints to draw now (None: none are kept)
+        self.marks: Callable[[], list[Mark]] | None = None
 
     def _labels_moved(self) -> None:
         self._labelled = None
@@ -81,13 +91,16 @@ class MacromoleculeOverlay(QWidget):
         measured = self.session.measured()
         picked = [p for p in (self.session.where(q) for q in self.session.picked) if p]
         boxes, texts = self.placed_labels()
-        if not measured and not picked and not texts:
+        marks = self.marks() if self.marks is not None else []
+        if not measured and not picked and not texts and not marks:
             return
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         if texts:
             painter.setFont(labelling.label_font(self.font()))
             labelling.paint(painter, boxes, texts, self.palette())
+        for mark in marks:
+            self._mark(painter, mark)
         for points, text in measured:
             xy, depth = camera.project(np.array(points), width, height)
             if (depth <= 0).any():
@@ -107,7 +120,21 @@ class MacromoleculeOverlay(QWidget):
                     painter.drawEllipse(QPointF(x, y), PICK_RADIUS, PICK_RADIUS)
         painter.end()
 
-    def _label(self, painter: QPainter, text: str, at: QPointF) -> None:
+    def _mark(self, painter: QPainter, mark: Mark) -> None:
+        xy, depth = self.view.camera.project(np.array(mark.points), self.width(), self.height())
+        if mark.kind == DISTANCE:
+            if (depth > 0).all():
+                painter.setPen(QPen(TETHER, 1.5, Qt.PenStyle.DashLine))
+                painter.drawLine(QPointF(*xy[0]), QPointF(*xy[1]))
+                self._label(painter, mark.text, QPointF(*xy.mean(axis=0)), TETHER)
+            return
+        painter.setPen(QPen(FROZEN if mark.kind == FREEZE else HELD, 1.5))
+        painter.setBrush(Qt.BrushStyle.NoBrush)
+        for (x, y), d in zip(xy, depth, strict=True):
+            if d > 0:
+                painter.drawEllipse(QPointF(x, y), HELD_RADIUS, HELD_RADIUS)
+
+    def _label(self, painter: QPainter, text: str, at: QPointF, color: QColor = MEASURE) -> None:
         font = QFont(self.font())
         font.setBold(True)
         painter.setFont(font)
@@ -118,5 +145,5 @@ class MacromoleculeOverlay(QWidget):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(fill)
         painter.drawRoundedRect(box, 4, 4)
-        painter.setPen(MEASURE)
+        painter.setPen(color)
         painter.drawText(box, Qt.AlignmentFlag.AlignCenter, text)

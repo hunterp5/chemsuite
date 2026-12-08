@@ -52,10 +52,11 @@ from chemsuite.simulate.dynamics import (
     MdSpec,
 )
 from chemsuite.simulate.pipeline import MdRun
+from chemsuite.simulate.restraints import records
 from chemsuite.simulate.solvate import SolvationSpec
 from chemsuite.simulate.spec import MinimiseSettings, SpecError
 
-from . import minimise, played
+from . import minimise, played, restraints
 from .tool import KIND, ccd, macromolecule_workspace, say
 
 #: the jobs running in this session, by run key, so a pane opened later can still stop them
@@ -134,8 +135,11 @@ def problem(ctx: ToolContext, protein: str, settings: SimulateSettings) -> str:
     record = macromolecule_workspace(ctx).prepared(protein)
     if record is None:
         return f"Prepare {protein} first"
-    if not record.matches(store.as_structure(asset.payload)):
+    s = store.as_structure(asset.payload)
+    if not record.matches(s):
         return f"{protein} was edited after it was prepared: prepare it again"
+    if why := restraints.problem(ctx, protein, parts.included(s, parts.excluded(asset.meta, s))):
+        return why
     return settings.problem()
 
 
@@ -179,6 +183,7 @@ def simulate_protein(ctx: ToolContext, protein: str, settings: SimulateSettings)
         model = 0
     s = parts.included(s, parts.excluded(ctx.table.assets[protein].meta, s))
     protocol, solvation = settings.protocol(), settings.solvation()
+    held = restraints.specs(ctx, protein)
     where = config.interpreter(settings_hub().settings)
     if where is None or prepared is None:
         return None
@@ -187,7 +192,8 @@ def simulate_protein(ctx: ToolContext, protein: str, settings: SimulateSettings)
     folder = ctx.cache_folder("md") / "runs" / key
     record = workspace.md_runs.add(MdRunRecord(
         key, protein, str(folder), RUNNING,
-        spec={"protocol": protocol.to_json(), "solvation": solvation.to_json()},
+        spec={"protocol": protocol.to_json(), "solvation": solvation.to_json(),
+              **({"restraints": records(held)} if held else {})},
         started=_now(),
     ))  # fmt: skip
 
@@ -213,7 +219,7 @@ def simulate_protein(ctx: ToolContext, protein: str, settings: SimulateSettings)
             return pipeline.run_complex(
                 worker, s, system, protocol, folder, built=prepared.built_in(s), model=model,
                 protein=protein, settings=MinimiseSettings(), solvation=solvation,
-                progress=progress, cancel=token,
+                restraints=held, progress=progress, cancel=token,
             )  # fmt: skip
         finally:
             worker.close()

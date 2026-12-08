@@ -56,6 +56,7 @@ from chemsuite.macromolecule.workspace.md_runs import (
 )
 from chemsuite.simulate.dynamics import STEP_TITLES, MdSpec, Phase
 from chemsuite.simulate.pipeline import MdRun
+from chemsuite.simulate.restraints import from_records
 
 #: the tool that reopens this panel with the document
 TOOL_ID = "protein-simulations"
@@ -138,6 +139,8 @@ def details(record: MdRunRecord) -> list[tuple[str, str]]:
                               f"{protocol.equilibrate_ps:g} ps with restraints let go"),
             ("Time step", step),
         ]  # fmt: skip
+    for held in from_records((record.spec or {}).get("restraints")):
+        lines.append(("Restraint", _held(held)))
     for name, when in (("Started", record.started), ("Ended", record.ended)):
         if when:
             lines.append((name, when.replace("T", " ")))
@@ -160,6 +163,15 @@ def details(record: MdRunRecord) -> list[tuple[str, str]]:
     missing = " (missing)" if record.missing and record.status != FAILED else ""
     lines.append(("Folder", record.folder + missing))
     return lines
+
+
+def _held(restraint) -> str:
+    """A restraint the run was held by, in words."""
+    text = f"{restraint.title}, {restraint.constant:g} kcal/mol/Å²"
+    if restraint.target:
+        slack = f" ± {restraint.tolerance:g}" if restraint.tolerance else ""
+        text += f" at {restraint.target:g}{slack} Å"
+    return text
 
 
 def _phase(phase: Phase) -> str:

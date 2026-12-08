@@ -296,6 +296,23 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
     `tests/macromolecule/workspace/test_played.py`, `tests/tools/macromolecule/test_played.py`
     (DCDs written with `trajectory.write_dcd`) and a pane-and-bar test in
     `test_simulate_ui.py`. **Not yet done by hand in the app** (with D1's 5GNK run).
+- **D3 — restraints from a selection, built 2026-12-07.**
+  - Kept on the protein in the document (`workspace/md_restraints.py`, saved as
+    `md_restraints`, by atom uid), listed in the Restraints pane (`ui/restraints.py`, Tools ▸
+    Restraints) and drawn by the viewer's overlay.
+  - Hold (10 kcal/mol/Å² by default), Freeze (100, a firm hold rather than zero mass, so the
+    barostat, HMR at 4 fs and constraints stay) and Distance (flat within a tolerance,
+    harmonic beyond). 100 kcal/mol/Å² is the limit, for a 4 fs step.
+  - On for the whole run, never released: `worker_md` adds a `CustomExternalForce` (periodic
+    distance, as the equilibration restraint) and a `CustomBondForce` in force group 1. The
+    reference is the start of the dynamics. `simulate/restraints.py` maps uids onto the solvated
+    system (`for_run`).
+  - Simulate refuses a restraint naming an atom the run lacks; the run's record keeps them
+    (`spec["restraints"]`).
+  - Verified with a real crambin run: a 100 kcal/mol/Å² distance and a frozen residue both
+    stayed within 0.4 Å over production.
+  - One list for every protein (a Protein column) rather than one protein at a time: a
+    selection across two proteins adds a restraint to each.
 - **D4 — analysis, built 2026-12-07** (taken before D3, the user's pick). The user's calls:
   the per-frame numbers go to **a new table window** with a line plot; each cluster's
   representative becomes **a ligand row of the document's table**, like a docked pose.
@@ -326,7 +343,7 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
     test_md_analysis.py` (1ATP with two ATP poses: table columns, plot spec, RMSF colors, two
     cluster rows, the frame jump) and the `-m openmm` crambin run analyzed in
     `test_simulate_ui.py`.
-- **D3 — restraints from any selection.** Positional with a force constant, distances between
+- **D3 — restraints from any selection** (built 2026-12-07, above). Positional with a force constant, distances between
   picked atoms, frozen atoms; saved with the setup and drawn in the view.
 - **D4 — analysis.** RMSD, RMSF per residue coloring the cartoon, ligand RMSD and interaction
   occupancy as rows for the line plots, clustered representative frames as rows.

@@ -71,6 +71,7 @@ class _Worker:
         platform="",
         complex_atoms=0,
         metal_contacts=(),
+        restraints=(),
         progress=None,
         cancel=None,
     ):
@@ -180,3 +181,39 @@ def test_a_real_run_of_crambin_writes_frames_of_the_whole_box(crambin, tmp_path)
     assert got.xyz.shape == (2, run.result.solvated_atoms, 3) and run.added.waters > 0
     assert read_run(tmp_path) == run and run.result.trajectory.protein == "1CRN"
     assert np.load(tmp_path / START).shape == (run.result.solvated_atoms, 3)
+
+
+@pytest.mark.openmm
+@pytest.mark.skipif(not PYTHON, reason="CHEMSUITE_OPENMM_PYTHON names no OpenMM interpreter")
+def test_a_real_run_keeps_the_chemists_restraints_through_production(crambin, tmp_path) -> None:
+    """A distance across crambin held where it starts and a residue frozen (MD_PLAN D3): the
+    frames keep both, production included, within a few hundredths of the thermal spread."""
+    from chemsuite.simulate import build
+    from chemsuite.simulate.config import Interpreter
+    from chemsuite.simulate.restraints import DISTANCE, FREEZE, RestraintSpec
+    from chemsuite.simulate.runner import Simulator
+
+    s = crambin.structure
+    ca = np.flatnonzero(s.name == "CA")
+    ends = (int(s.uid[ca[0]]), int(s.uid[ca[39]]))
+    at = s.xyz(0)[[ca[0], ca[39]]]
+    target = float(np.linalg.norm(at[0] - at[1]))
+    still = np.flatnonzero((s.residue_of == s.residue_of[ca[20]]) & (s.element != 1))
+    held = [RestraintSpec(DISTANCE, ends, 100.0, target=target),
+            RestraintSpec(FREEZE, tuple(int(u) for u in s.uid[still]), 100.0)]  # fmt: skip
+    short = MdSpec(heat_ps=2, equilibrate_ps=4, produce_ps=10, frame_ps=2, report_ps=2)
+    system = build.system_spec(s, crambin.states)
+    worker = Simulator(Interpreter(PYTHON))
+    try:
+        run = pipeline.run_complex(worker, s, system, short, tmp_path, built=crambin.built,
+                                   protein="1CRN", restraints=held)  # fmt: skip
+    finally:
+        worker.close()
+    uids = json.loads((tmp_path / SYSTEM).read_text(encoding="utf-8"))["atoms"]["uid"]
+    index = [uids.index(u) for u in ends]
+    xyz = frames(run.trajectory).xyz
+    apart = np.linalg.norm(xyz[:, index[0]] - xyz[:, index[1]], axis=1)
+    assert len(apart) == 5 and np.abs(apart - target).max() < 0.4
+    frozen = [uids.index(int(u)) for u in s.uid[still]]
+    start = np.load(tmp_path / START)[frozen]
+    assert np.linalg.norm(xyz[:, frozen] - start, axis=2).max() < 0.4

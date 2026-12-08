@@ -2692,8 +2692,8 @@ awake meanwhile.
 document, newest first. A run in progress shows its step, how far it has got, the temperature
 and its speed in ns/day. **Stop** ends it at its next report and keeps the frames written so
 far. Below the list are the chosen run's settings, the box (waters, ions and atoms), how each
-step went, the platform, anything to check (⚠: a temperature that was not held, no frame
-written, a held metal site), and its folder.
+step went, the platform, the restraints it was held by, anything to check (⚠: a temperature
+that was not held, no frame written, a held metal site), and its folder.
 
 A run's files stay in chemsuite's cache folder (`md/runs/` within it), not in the document: the
 frames are far too large. Each run's folder holds:
@@ -2729,6 +2729,34 @@ structure itself, never a frame.
   If the frames are missing (another computer, or a cleared cache), the structure is shown.
 - A protein edited or prepared again since its run is not played: its atoms are no longer the
   run's.
+
+#### Restraints
+
+**Restraints** (Tools ▸ Restraints) is a pane beside the viewer. It lists the restraints every
+run of a protein is held by, kept with the document. Each restraint belongs to one protein and
+holds the same atoms through edits elsewhere in it.
+
+- **Hold Selection** holds the selected heavy atoms where they start, 10 kcal/mol/Å² unless you
+  change it (up to 100).
+- **Freeze Selection** holds them at 100 kcal/mol/Å², as firmly as a 4 fs step allows: they
+  move a few hundredths of an ångström. They are not made massless, so the pressure control,
+  the time step and the hydrogen bonds' constraints stay as they are.
+- **Restrain Distance** holds two atoms at a distance: the two selected, or else the last
+  distance measured. The **Target** starts at their distance in the structure. Within the
+  **Tolerance** there is no force; beyond it the force is harmonic, 10 kcal/mol/Å² unless you
+  change it.
+- **Remove** removes the chosen restraints. Runs made already keep theirs.
+
+Hydrogens are left out of a hold, as equilibration leaves them out of its own. The restraints
+are drawn over the protein in the viewer: a ring on each atom held (teal) or frozen (dark
+blue), and a dashed line with its target between two atoms held at a distance (purple).
+
+They hold for the whole run: the minimization in water, heating, equilibration and production.
+An atom is held where it is when the dynamics begin, after the minimization in GBn2 and the
+solvation, not where the file put it; that minimization already holds every heavy atom near
+its place. Simulate refuses to run while a restraint names an atom the run will not have (a
+part left out, or an atom since removed), and says which. The run's details list the
+restraints it was held by.
 
 #### Analyzing a run
 

@@ -309,6 +309,63 @@ def test_the_restraint_ignores_a_whole_box_length(worker) -> None:
     assert found["backbone_light"] == pytest.approx(0.25 * 0.5 * held * 0.01, rel=1e-6)
 
 
+def test_the_chemists_restraints_hold_across_the_box_and_within_their_tolerance(worker) -> None:
+    """The expressions of the chemist's own restraints (MD_PLAN D3), measured with OpenMM: a
+    held atom reads no displacement one box length away, as the equilibration restraint does,
+    and a distance is free within its tolerance and harmonic beyond it."""
+    from chemsuite.simulate.worker_md import USER_DISTANCE_ENERGY, USER_POSITION_ENERGY
+
+    k = 4184.0  # kJ/mol/nm², 10 kcal/mol/Å²
+    probe = textwrap.dedent(f"""
+        import json, sys
+        import openmm
+        from openmm import unit
+
+        edge = 4.0
+        system = openmm.System()
+        for _ in range(3):
+            system.addParticle(12.0)
+        system.setDefaultPeriodicBoxVectors(*[openmm.Vec3(*v) * edge * unit.nanometer
+                                              for v in ((1, 0, 0), (0, 1, 0), (0, 0, 1))])
+        held = openmm.CustomExternalForce({USER_POSITION_ENERGY!r})
+        for name in ("k", "x0", "y0", "z0"):
+            held.addPerParticleParameter(name)
+        held.addParticle(0, [{k}, 1.0, 1.0, 1.0])
+        held.setForceGroup(1)
+        system.addForce(held)
+        pair = openmm.CustomBondForce({USER_DISTANCE_ENERGY!r})
+        for name in ("k", "r0", "slack"):
+            pair.addPerBondParameter(name)
+        pair.addBond(1, 2, [{k}, 0.3, 0.05])
+        pair.setUsesPeriodicBoundaryConditions(True)
+        pair.setForceGroup(2)
+        system.addForce(pair)
+        context = openmm.Context(system, openmm.VerletIntegrator(0.001),
+                                 openmm.Platform.getPlatformByName("Reference"))
+
+        def energy(x, r, group):
+            context.setPositions([openmm.Vec3(x, 1.0, 1.0), openmm.Vec3(2.0, 2.0, 2.0),
+                                  openmm.Vec3(2.0 + r, 2.0, 2.0)] * unit.nanometer)
+            state = context.getState(getEnergy=True, groups={{group}})
+            return state.getPotentialEnergy().value_in_unit(unit.kilojoule_per_mole)
+
+        json.dump({{"home": energy(1.0, 0.3, 1), "wrapped": energy(1.0 + edge, 0.3, 1),
+                    "moved": energy(1.1, 0.3, 1), "inside": energy(1.0, 0.34, 2),
+                    "beyond": energy(1.0, 0.45, 2), "short": energy(1.0, 0.15, 2)}},
+                  sys.stdout)
+    """)
+    done = subprocess.run([PYTHON, "-I", "-c", probe], capture_output=True, text=True,
+                          timeout=300)  # fmt: skip
+    assert done.returncode == 0, done.stderr[-2000:]
+    found = json.loads(done.stdout)
+    assert found["home"] == pytest.approx(0.0, abs=1e-6)
+    assert found["wrapped"] == pytest.approx(0.0, abs=1e-6)
+    assert found["moved"] == pytest.approx(0.5 * k * 0.01, rel=1e-6)
+    assert found["inside"] == pytest.approx(0.0, abs=1e-6)  # within 0.05 nm of 0.3
+    assert found["beyond"] == pytest.approx(0.5 * k * 0.1**2, rel=1e-6)  # 0.15 out, 0.05 free
+    assert found["short"] == pytest.approx(0.5 * k * 0.1**2, rel=1e-6)
+
+
 def test_solvation_boxes_the_complex_and_neutralises_it(worker, lysozyme) -> None:
     s, states = _without(lysozyme, ("PO4", "BME"))
     ff = ForceFieldSpec(protein=spec.FF14SB, water="tip3p", solvent=spec.EXPLICIT)

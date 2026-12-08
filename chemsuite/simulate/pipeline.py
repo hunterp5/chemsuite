@@ -30,7 +30,7 @@ that hold each transition metal (D6, stage 1) and runs the dynamics, writing int
 from __future__ import annotations
 
 import json
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
@@ -42,6 +42,7 @@ from chemsuite.macromolecule.structure.model import Structure
 
 from .dynamics import EQUILIBRATE, HEAT, MINIMIZE, PRODUCE, MdResult, MdSpec
 from .minimise import free_atoms, metal_contacts, minimise
+from .restraints import RestraintSpec, for_run
 from .runner import Simulator
 from .solvate import Solvated, SolvationSpec
 from .spec import (
@@ -163,12 +164,15 @@ def run_complex(
     protein: str = "",
     settings: MinimiseSettings | None = None,
     solvation: SolvationSpec | None = None,
+    restraints: Sequence[RestraintSpec] = (),
     progress: Advance | None = None,
     cancel: CancelToken | None = None,
 ) -> MdRun:
     """Minimize, solvate and run *s*'s *model* as *system* (:func:`.build.system_spec`), its
     files in *folder*. *built* are the uids Prepare built, free to move; *protein* is what the
-    document calls the structure, which the trajectory names.
+    document calls the structure, which the trajectory names. *restraints* are the chemist's own,
+    by uid, held through the dynamics (the minimization before solvation holds every deposited
+    heavy atom already).
 
     Raises :class:`~.build.BuildError` or :class:`~.runner.SimulateError` with what stopped
     it. Cancelling raises :class:`~chemsuite.core.jobs.Cancelled` carrying the :class:`MdRun`
@@ -176,6 +180,7 @@ def run_complex(
     """
     settings = settings or MinimiseSettings()
     solvation = solvation or SolvationSpec()
+    for_run(restraints, system.uid)  # an atom a restraint names is missing: say so at once
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
     total = protocol.total_ps
@@ -207,6 +212,7 @@ def run_complex(
     except Cancelled:
         raise stopped(run) from None
     run = replace(run, added=added)
+    held_by_user = for_run(restraints, solvated.uid)  # the complex's atoms keep their uids
     (folder / SYSTEM).write_text(json.dumps(solvated.to_json()), encoding="utf-8")
     np.save(folder / START, xyz.astype(np.float32))
 
@@ -218,7 +224,8 @@ def run_complex(
     try:
         result = worker.md(solvated, water, xyz, protocol, folder / TRAJECTORY,
                            platform=settings.platform, complex_atoms=charged.n_atoms,
-                           metal_contacts=held, progress=report, cancel=cancel)  # fmt: skip
+                           metal_contacts=held, restraints=held_by_user, progress=report,
+                           cancel=cancel)  # fmt: skip
     except Cancelled as cancelled:
         partial = cancelled.partial
         raise stopped(replace(run, result=_named(partial, protein))) from None

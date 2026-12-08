@@ -66,6 +66,8 @@ INSPECT_ID = "protein-inspect"
 PHARMACOPHORES_ID = "protein-pharmacophores"
 #: the Simulations panel (``chemsuite.macromolecule.ui.md_runs.TOOL_ID``)
 SIMULATIONS_ID = "protein-simulations"
+#: the Restraints panel (``chemsuite.macromolecule.ui.restraints.TOOL_ID``)
+RESTRAINTS_ID = "protein-restraints"
 #: the document part holding the protein workspace
 WORKSPACE_KEY = "protein_workspace"  # a saved name: kept, so every document opens
 KIND = "protein"
@@ -94,6 +96,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         REMOVE,
         RENAME,
         RESCORE,
+        RESTRAINTS,
         SAVE_SESSION,
         SHOW_TABLE,
         SIMULATE,
@@ -128,6 +131,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         MINIMISE: lambda: open_minimise(ctx),
         SIMULATE: lambda: open_simulate(ctx),
         SIMULATIONS: lambda: show_simulations(ctx),
+        RESTRAINTS: lambda: show_restraints(ctx),
         DOCK: lambda: open_dock(ctx),
         RESCORE: lambda: open_rescore(ctx),
         PHARMACOPHORE: lambda: open_pharmacophore(ctx),
@@ -156,14 +160,16 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         panel.set_state({k: v for k, v in state.items() if k in ("columns", "sequence")})
     workbench.view_source = panel.view_state
 
-    from . import played
+    from . import played, restraints
 
     # a document reopened while a run played over a protein plays it again
     unwatch = workbench.session().proteinsChanged.connect(lambda: played.restore(ctx))
     played.restore(ctx)
+    undraw = restraints.draw_on(ctx, panel.overlay)
 
     def closed() -> None:
         unwatch()
+        undraw()
         if workbench.view_source == panel.view_state:
             workbench.set_view(panel.view_state())
             workbench.view_source = None
@@ -414,6 +420,18 @@ def restore_simulations(ctx: ToolContext, state: dict):
     return reopen(ctx, state)
 
 
+def show_restraints(ctx: ToolContext):
+    from .restraints import show_restraints as show
+
+    return show(ctx)
+
+
+def restore_restraints(ctx: ToolContext, state: dict):
+    from .restraints import restore_restraints as reopen
+
+    return reopen(ctx, state)
+
+
 def open_dock(ctx: ToolContext):
     from .dock_dialog import open_dock as show
 
@@ -540,5 +558,14 @@ TOOLS = [
         restore=restore_simulations,
         requires=("gemmi",),
         tip="The molecular dynamics runs made in this document, and how each went",
+    ),
+    Tool(
+        id=RESTRAINTS_ID,
+        title="Restraints",
+        menu=(),  # the viewer's own Tools menu holds it; this entry reopens the panel
+        open=show_restraints,
+        restore=restore_restraints,
+        requires=("gemmi",),
+        tip="Atoms held in place, frozen or held at a distance in the MD runs of their protein",
     ),
 ]

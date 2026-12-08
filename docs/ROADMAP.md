@@ -256,7 +256,7 @@ says where it stands and, when it is built, where it lives.
 |---|---|
 | ~~hERG and metabolic clearance~~ | **Moved to the base install and done, 2026-12-04** (planned and built 2026-12-03, both models fitted and shipped 2026-12-04) — see [ADMET_PLAN.md](ADMET_PLAN.md). `chemsuite/admet/` with Chemistry ▸ Calculate ▸ ADMET…, on the same pattern as permeability: `.csqm` archives fitted by `chemsuite/qsar` and applied in numpy. hERG is a pIC50 regression (CC BY 4.0 data); clearance is a **classification**, because 31% of the public values sit on the assay's lower limit. The shipped-model machinery and the dialog now live once, in `chemsuite/qsar/shipped.py` and `chemsuite/tools/qsar/endpoint_dialog.py`, with permeability moved onto them. **Owed a tidy:** the menu now shows both Permeability… and ADMET…, which is odd since permeability is also ADMET; folding permeability's two endpoints into the one dialog is a small follow-up the shared dialog already allows. Both ship on the `descriptors` pool, which beat the fingerprint pool on clearance and tied it on hERG: **hERG** is gradient boosting at 0.442 log MAE out of fold (R² 0.449) and, on two Tanimoto-capped external sets, 0.59 and 0.53 log — against the r = 0.05–0.10 a 2026 benchmark measured for three commercial predictors off their training chemistry; **clearance** is support vectors at ROC-AUC 0.812. hERG is fitted at the `quick` budget on purpose (237 fits, 91 min; `standard` is 2,489 fits and 8–15 h), which is the one open follow-up. Plasma protein binding, blood-brain barrier and Ames are the next endpoints, and rat clearance and measured solubility at pH 6.8 come almost free from the file already pinned. |
 | ~~Permeability models~~ | **Moved to the base install, 2026-11-25, and done** — see §7.0d and [PERMEABILITY_PLAN.md](PERMEABILITY_PLAN.md). `chemsuite/permeability/` with Chemistry ▸ Calculate ▸ Permeability…: neither chemprop nor torch, `.csqm` archives fitted by `chemsuite/qsar` and applied in numpy. pKa was already done (§7.0e). |
-| Protein viewer and editor, sequence alignment, docking, preparation, MD simulation | Phased in **§7a** below. Done: the viewer, editing's first pass, preparation (P0–P4, loops L0–L2), minimization (M0–M5a), alignment and MSA (A0–A6), docking's first pass, pharmacophores H0–H3, MD's engine (D0), runs in the app (D1), playing them (D2) and analyzing them (D4). Still open: PLIF across poses, pocket detection and druggability, Gnina, covalent docking, the rest of editing, **the rest of MD (§7a 5, D3, D5, D6)** and **free energy (§7a 6)**. |
+| Protein viewer and editor, sequence alignment, docking, preparation, MD simulation | Phased in **§7a** below. Done: the viewer, editing's first pass, preparation (P0–P4, loops L0–L2), minimization (M0–M5a), alignment and MSA (A0–A6), docking's first pass, pharmacophores H0–H3, MD's engine (D0), runs in the app (D1), playing them (D2), restraints from a selection (D3) and analyzing them (D4). Still open: PLIF across poses, pocket detection and druggability, Gnina, covalent docking, the rest of editing, **the rest of MD (§7a 5, D5, D6)** and **free energy (§7a 6)**. |
 
 ---
 
@@ -1004,8 +1004,10 @@ pip extra.
    folder, on a job lane of its own beside the queue. **D2, playing a run, built 2026-12-07**:
    its frames step on the protein in the models bar, fitted on Cα, growing while the run goes.
    **D4, analysis, built 2026-12-07**: Analyze… gives a frames table (RMSDs, interactions per
-   frame) with a line plot, colors by RMSF and adds the ligand's pose clusters as rows. D3, D5
-   and D6 are restraints from a selection, checkpoints, and a bonded metal model. The rest of this entry is what
+   frame) with a line plot, colors by RMSF and adds the ligand's pose clusters as rows. **D3,
+   restraints from a selection, built 2026-12-07**: holds, freezes and distances kept on the
+   protein, drawn in the view and on for the whole of every run. D5 and D6 are checkpoints
+   and a bonded metal model. The rest of this entry is what
    those phases cover: system setup (amber14 or CHARMM36 with GAFF2 or
    OpenFF; explicit or implicit solvent; ions); **restraints from any selection** (positional
    with a force constant, distances between picked atoms, frozen atoms), saved with the setup
@@ -1054,9 +1056,9 @@ What is left, in the order it is worth doing:
 5. **MD** (§7a 5), which also unblocks §7.0g's M5b gate and so Prepare's Minimize being on by
    default, and then **free energy** (§7a 6). The largest piece left by far. Phase **D0 (the
    engine, no UI) is built** (2026-12-03, [MD_PLAN.md](MD_PLAN.md)), its gate passed
-   (2026-12-06), and **D1 (Tools ▸ Simulate… and the Simulations pane), D2 (playing a run)
-   and D4 (analysis) are built** (2026-12-07). D3, D5 and D6 (restraints from a selection,
-   checkpoints, a bonded metal model) follow.
+   (2026-12-06), and **D1 (Tools ▸ Simulate… and the Simulations pane), D2 (playing a run),
+   D3 (restraints from a selection) and D4 (analysis) are built** (2026-12-07). D5 and D6
+   (checkpoints, a bonded metal model) follow.
 6. **Docking's second half** (§7a 2: Gnina, ensembles and consensus, covalent docking with it,
    pocket detection and druggability, PLIF across poses) and **the rest of
    protein editing** (§7a 4). Flexible side chains are done (2026-12-06).

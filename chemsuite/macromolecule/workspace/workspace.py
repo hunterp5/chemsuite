@@ -31,8 +31,9 @@ the background, depth cue and camera, ``reports`` each protein's last preparatio
 preparation still being reviewed (:mod:`.reviews`), ``prepared`` what each preparation left
 besides the structure (:mod:`.prepared`), ``alignments`` the alignments made
 (:mod:`.alignments`) and ``pharmacophores`` those kept in the proteins' frames
-(:mod:`.pharmacophores`), and ``md_runs`` the molecular dynamics runs made (:mod:`.md_runs`;
-the last seven were added later, so each is optional and an older chemsuite simply ignores
+(:mod:`.pharmacophores`), ``md_runs`` the molecular dynamics runs made (:mod:`.md_runs`) and
+``md_restraints`` the restraints kept for them (:mod:`.md_restraints`; the last eight were
+added later, so each is optional and an older chemsuite simply ignores
 it). A state from a newer chemsuite is kept as it was and saved back
 unchanged rather than half read.
 """
@@ -48,6 +49,7 @@ from chemsuite.core.assets import AssetHost
 
 from .alignments import Alignments
 from .events import Event
+from .md_restraints import MdRestraints, Restraint
 from .md_runs import MdRuns
 from .pharmacophores import Kept, Pharmacophores
 from .poses import DockedPoses, runs_from_json
@@ -99,6 +101,9 @@ class MacromoleculeWorkspace:
         #: the MD runs made, in the order they were started (their frames are in the cache)
         self.md_runs = MdRuns()
         self.md_runs.changed.connect(lambda _key: self._count())
+        #: the restraints every MD run of their protein is held by
+        self.md_restraints = MdRestraints()
+        self.md_restraints.changed.connect(lambda _key: self._count())
         #: emitted with a protein id when its docking runs change (kept, removed or moved)
         self.runsChanged = Event()
         #: while the viewer is open: its view settings now
@@ -142,6 +147,7 @@ class MacromoleculeWorkspace:
                 self.records[protein] = made
         self.alignments.load(saved.get("alignments"))
         self.md_runs.load(saved.get("md_runs"))
+        self.md_restraints.load(saved.get("md_restraints"))
         self._changes = 0
 
     def _count(self) -> None:
@@ -291,7 +297,7 @@ class MacromoleculeWorkspace:
         """A session file's saved state, its structures added already under ids free here:
         with *replace* it stands in for the session's (focus and view included); otherwise
         it is added beside what is here. Reports, poses, reviews, records, alignments,
-        pharmacophores and MD runs come with it."""
+        pharmacophores, MD runs and restraints come with it."""
         incoming = MacromoleculeWorkspace(self.store, saved)
         state = incoming._pending
         if replace:  # what the structures had before is not the session's
@@ -300,6 +306,7 @@ class MacromoleculeWorkspace:
             self.alignments.clear()
             self.pharmacophores.clear()
             self.md_runs.clear()
+            self.md_restraints.clear()
             self.session().set_state(state)
             if incoming.view:
                 self.view = dict(incoming.view)
@@ -317,6 +324,9 @@ class MacromoleculeWorkspace:
         for run in incoming.md_runs:
             if self.md_runs.get(run.key) is None:
                 self.md_runs.add(run)
+        for kept in incoming.md_restraints:  # a key taken here gets a new one
+            self.md_restraints.add(Restraint("", kept.protein, kept.kind, kept.uids, kept.k,
+                                             kept.target, kept.tolerance))  # fmt: skip
         self._changes += 1
 
     def clear(self) -> None:
@@ -354,8 +364,9 @@ class MacromoleculeWorkspace:
         aligned = self.alignments.to_json(here)
         pharmacophores = self.pharmacophores.to_json(here)
         simulated = self.md_runs.to_json(here)
+        restrained = self.md_restraints.to_json(here)
         if not (session or view or kept or docked or pending or records or aligned
-                or pharmacophores or simulated):  # fmt: skip
+                or pharmacophores or simulated or restrained):  # fmt: skip
             return None
         saved = {"version": VERSION, "session": session, "view": view}
         if kept:
@@ -372,6 +383,8 @@ class MacromoleculeWorkspace:
             saved["pharmacophores"] = pharmacophores
         if simulated:
             saved["md_runs"] = simulated
+        if restrained:
+            saved["md_restraints"] = restrained
         return saved
 
     def close(self) -> None:

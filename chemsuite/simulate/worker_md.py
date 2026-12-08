@@ -38,6 +38,8 @@ Requests
         decides; the reply's ``metals`` says which, with each site's first shell watched over
         the run. With ``protocol["metals"]`` ``"refuse"``, or a metal to restrain with no
         contact to hold, the run is refused by name.
+        ``user_restraints`` (:meth:`.restraints.RunRestraint.to_json`) are the chemist's own:
+        atoms held where the dynamics start and pairs held at a distance, on for the whole run.
 
 Nothing here is imported by the app: the text is sent to the worker's interpreter.
 """
@@ -69,6 +71,12 @@ RESTRAINT_PER_ATOM = ("backbone", "k", "x0", "y0", "z0")
 #: (Desmond's relaxation, CHARMM-GUI's equilibration): letting everything go at once is where
 #: a marginal pose takes its first kick.
 RELEASE = ((0.4, 1.0, 1.0), (0.3, 0.0, 1.0), (0.3, 0.0, 0.25))
+#: the chemist's restraints (:mod:`.restraints`), never let go: an atom held where the dynamics
+#: start (periodic, for the reason :data:`RESTRAINT_ENERGY` gives), and two atoms held flat
+#: within ``slack`` of ``r0`` and harmonic beyond. Their parameters are the forces' own, not
+#: global ones, so they cannot meet the release scales or the metal hold's ``tolerance``.
+USER_POSITION_ENERGY = "0.5*k*periodicdistance(x, y, z, x0, y0, z0)^2"
+USER_DISTANCE_ENERGY = "0.5*k*max(0, abs(r-r0)-slack)^2"
 _SCRIPT = r'''
 # -- solvation ----------------------------------------------------------------------------------
 #: the water models ``Modeller.addSolvent`` can place. OPC is not among them (and its fourth
@@ -234,6 +242,8 @@ def md(request, inbox, ident):
     system = _runnable(made, protocol, request.get("free", []), flat)
     if held:
         _hold_metals(system, spec, held, flat, made.topology.getPeriodicBoxVectors())
+    _hold_user(system, request.get("user_restraints") or [], flat,
+               made.topology.getPeriodicBoxVectors())
     modeled = [site["atom"] for site in sites if site["treatment"] == MODEL]
     if modeled and protocol.get("metal_model") == C1264:
         if request["forcefield"]["water"] != "tip3p":
@@ -310,6 +320,39 @@ def _runnable(made, protocol, free, start):
     restraint.setForceGroup(1)
     system.addForce(restraint)
     return system
+
+
+def _hold_user(system, restraints, start, box):
+    """Add the chemist's restraints to *system*, each atom's reference its place at *start* (a
+    flat list in angstroms). In force group 1 with the other restraints, out of the energies
+    reported; never scaled, so they hold through production."""
+    import openmm
+
+    n = system.getNumParticles()
+    position = openmm.CustomExternalForce(USER_POSITION_ENERGY)
+    for parameter in ("k", "x0", "y0", "z0"):
+        position.addPerParticleParameter(parameter)
+    bond = openmm.CustomBondForce(USER_DISTANCE_ENERGY)
+    for parameter in ("k", "r0", "slack"):
+        bond.addPerBondParameter(parameter)
+    bond.setUsesPeriodicBoundaryConditions(box is not None)
+    for restraint in restraints:
+        atoms = [int(i) for i in restraint["atoms"]]
+        if any(not 0 <= i < n for i in atoms):
+            raise ValueError(f"a restraint names an atom outside the system's {n}")
+        k = float(restraint["k"])
+        if restraint["kind"] == "distance":
+            bond.addBond(atoms[0], atoms[1],
+                         [k, float(restraint["r0"]), float(restraint.get("tolerance", 0.0))])
+        else:
+            for i in atoms:
+                position.addParticle(i, [k, *(start[3 * i + a] / NM for a in range(3))])
+    if position.getNumParticles():
+        position.setForceGroup(1)
+        system.addForce(position)
+    if bond.getNumBonds():
+        bond.setForceGroup(1)
+        system.addForce(bond)
 
 
 class _Dynamics:
@@ -548,6 +591,8 @@ OPS["md"] = lambda request, inbox, ident: md(request, inbox, ident)
 MD_SCRIPT = (
     f"RESTRAINT_ENERGY = {RESTRAINT_ENERGY!r}\nRESTRAINT_GLOBALS = {RESTRAINT_GLOBALS!r}\n"
     f"RESTRAINT_PER_ATOM = {RESTRAINT_PER_ATOM!r}\nRELEASE = {RELEASE!r}\n"
+    f"USER_POSITION_ENERGY = {USER_POSITION_ENERGY!r}\n"
+    f"USER_DISTANCE_ENERGY = {USER_DISTANCE_ENERGY!r}\n"
     f"METALS = frozenset({sorted(TRANSITION_METALS)!r})\n"
     f"{_SCRIPT}\n{METALS_SCRIPT}"
 )

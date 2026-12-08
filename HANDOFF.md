@@ -179,6 +179,16 @@ other machine can pick it up. Update it at the end of a session that leaves work
   `test_protein_ui`, `test_protein_tool`, ratchets: green. **Owed by hand in the app on 5GNK,
   with D1's check:** play while running, scrub, Focus Ligand at a late frame, save/reopen,
   edit → stops.
+- **MD D3 built: restraints from a selection (2026-12-07, Windows; "D3" in
+  `docs/MD_PLAN.md`).** The user's calls: kept on the protein and managed in a pane; Freeze is
+  a 100 kcal/mol/Å² hold, not zero mass; on for the whole run. Store
+  `workspace/md_restraints.py`, pane `ui/restraints.py`, bridge `tools/macromolecule/
+  restraints.py`, engine `simulate/restraints.py` and two forces in `worker_md` (`_hold_user`).
+  Tests: `test_restraints` (engine), `test_md_restraints`, `test_restraints_ui`, the worker's
+  expression test and a `-m openmm` crambin run held by a distance and a freeze: green.
+  **Owed by hand on 5GNK** with D1/D2/D4's checks: hold the hinge, a distance on its H-bond,
+  freeze a far loop, run 1 ns, play it, and Analyze… (the frozen loop's RMSF near 0).
+  **Next:** D5 (checkpoints, the GPU per run) or D6 (a bonded metal model).
 - **MD D4 built: Analyze… (2026-12-07, Windows; "D4 as built" in `docs/MD_PLAN.md`).** The
   user's calls: per-frame numbers in a new table window with a line plot; cluster
   representatives as ligand rows in the document's table. Engine `simulate/frames_analysis.py`
