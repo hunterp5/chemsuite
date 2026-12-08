@@ -51,6 +51,7 @@ class PlotSpec:
     color_range: Range = (None, None)  # number colours span this (None: the data's own end)
     size_range: Range = (None, None)  # sizes span these values (None: the data's own end)
     point_sizes: tuple[float, float] = (4.0, 18.0)  # smallest and largest marker, in pixels
+    legend: bool = True  # 2D: what the colors and sizes mean, in the plot's corner
     structure: str | None = None  # constellation: the structure column
     summary: str = "mean"  # constellation: a key of SUMMARIES, over each core's compounds
     layout: str = "tsne"  # constellation: a key of MAPS

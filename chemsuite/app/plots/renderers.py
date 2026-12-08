@@ -156,7 +156,7 @@ class ScatterRenderer:
             values = numbers(table, spec.size, self.oids)
             sizes = size_scale(spec.size, values, *spec.point_sizes, *spec.size_range)
             self._legend_sections += [sizes] if sizes is not None else []
-        if self._legend_sections:
+        if self._legend_sections and spec.legend:
             self._legend = PlotLegend(self._legend_sections)
             self._legend.attach(self.plot)
         for mask, rgb, label in groups:

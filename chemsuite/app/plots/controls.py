@@ -119,6 +119,7 @@ STATE_KEYS = (
     "color_range",
     "size_range",
     "point_sizes",
+    "legend",
     "structure",
     "summary",
     "layout",
@@ -309,6 +310,7 @@ class PlotControls(QObject):
         form.addRow("", self.drop)
         form.addRow("", self.series_labels)
         form.addRow("", self.singletons)
+        form.addRow("", self.legend)
         self.fill_columns(initial=True)
         self.kind.currentIndexChanged.connect(self._kind_changed)
         for combo in (self.x, self.y, self.z, self.curve, self.guide, self.aggregate, self.cmap):
@@ -328,7 +330,14 @@ class PlotControls(QObject):
             combo.currentIndexChanged.connect(self._column_changed)
         for spin in (self.bins, self.small, self.large, self.min_compounds, self.core_percent):
             spin.valueChanged.connect(self.changed)
-        for box in (self.fit, self.errors, self.drop, self.reverse, self.series_labels):
+        for box in (
+            self.fit,
+            self.errors,
+            self.drop,
+            self.reverse,
+            self.series_labels,
+            self.legend,
+        ):
             box.toggled.connect(self.changed)
         self._connect_fit()
         for edit in (self.color_range, self.size_range):
@@ -369,6 +378,9 @@ class PlotControls(QObject):
         self.small.setValue(POINT_SIZES[0])
         self.large.setValue(POINT_SIZES[1])
         self.point_sizes = _row(self.small, QLabel("to"), self.large)
+        self.legend = QCheckBox("Legend")
+        self.legend.setChecked(True)
+        self.legend.setToolTip("Show what the colors and point sizes mean, in the plot's corner")
 
     def _make_constellation_controls(self) -> None:
         self.structure = QComboBox()
@@ -515,6 +527,7 @@ class PlotControls(QObject):
             self.size_range,
             self.small,
             self.large,
+            self.legend,
             self.structure,
             self.core_summary,
             self.layout,
@@ -569,6 +582,7 @@ class PlotControls(QObject):
             color_range=self.color_range.value(),
             size_range=self.size_range.value(),
             point_sizes=self._point_sizes(),
+            legend=self.legend.isChecked(),
             structure=name(self.structure),
             summary=self.core_summary.currentData(),
             layout=self.layout.currentData(),
@@ -638,6 +652,7 @@ class PlotControls(QObject):
             "color_range": list(spec.color_range),
             "size_range": list(spec.size_range),
             "point_sizes": [self.small.value(), self.large.value()],
+            "legend": spec.legend,
             "structure": spec.structure,
             "summary": spec.summary,
             "layout": spec.layout,
@@ -676,7 +691,7 @@ class PlotControls(QObject):
             pick["network_fingerprint"] = self.network_fingerprint
             checks = {"fit": self.fit, "errors": self.errors, "drop": self.drop}
             checks["reverse"], checks["labels"] = self.reverse, self.series_labels
-            checks["singletons"] = self.singletons
+            checks["singletons"], checks["legend"] = self.singletons, self.legend
             spins = {"min_compounds": self.min_compounds, "core_percent": self.core_percent}
             spins["neighbours"], spins["fit_degree"] = self.neighbours, self.fit_degree
             spins["network_neighbors"] = self.network_neighbors
@@ -822,9 +837,12 @@ class PlotControls(QObject):
         if kind not in ("radar", *GRAPH_KINDS, GTM):  # those draw no axes
             shown += (self.x_label, self.y_label)
         shown += (self.z_label,) if kind in KINDS_3D else ()
+        if kind == CONSTELLATION or (kind not in KINDS_3D and self._has_legend(kind)):
+            shown += (self.legend,)
         for widget in self.labels:
             self.form.setRowVisible(widget, widget in shown)
-        for widget in (self.fit_row, self.errors, self.drop, self.series_labels, self.singletons):
+        boxes = (self.fit_row, self.errors, self.drop, self.series_labels, self.singletons)
+        for widget in (*boxes, self.legend):
             self.form.setRowVisible(widget, widget in shown)
         self.labels[self.x].setText("Group by:" if kind in ("box", "bar") else "X:")
         self.labels[self.y].setText("Values:" if kind in ("box", "bar") else "Y:")
@@ -838,6 +856,11 @@ class PlotControls(QObject):
             if kind == "landscape"
             else "Number of bins (Auto picks a width from the data)"
         )
+
+    def _has_legend(self, kind: str) -> bool:
+        """Whether a 2D plot of *kind* is colored or sized by a column, so draws a legend."""
+        colored = kind in COLORED and kind != "line" and self.color.currentText() in self.table
+        return colored or (kind in SIZED and self._is_number(self.size))
 
     def _is_number(self, combo: QComboBox) -> bool:
         name = combo.currentText()

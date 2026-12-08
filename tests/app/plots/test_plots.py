@@ -172,6 +172,22 @@ def test_the_legend_names_its_columns_and_draws_a_spectrum(data) -> None:
     assert panel.renderer._legend is None and old.scene() is None
 
 
+def test_the_legend_can_be_hidden(data) -> None:
+    panel = data.open_tool("scatter")
+    form = panel.controls.form
+    assert not form.isRowVisible(panel.controls.legend)  # nothing to explain
+    panel.set_spec(color="Series", size="MW")
+    assert form.isRowVisible(panel.controls.legend) and panel.renderer._legend is not None
+    old = panel.renderer._legend
+    panel.controls.legend.setChecked(False)  # redraws, as any setting does
+    assert panel.renderer._legend is None and old.scene() is None
+    assert panel.state()["legend"] is False
+    panel.set_spec(legend=True)
+    assert panel.renderer._legend is not None
+    panel.set_spec(kind="line")
+    assert not form.isRowVisible(panel.controls.legend)  # a line plot draws no legend
+
+
 def test_size_scale_ends() -> None:
     import numpy as np
 
@@ -443,6 +459,7 @@ def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -
         "color_range": [None, None],
         "size_range": [None, None],
         "point_sizes": [4, 18],
+        "legend": True,
         "structure": None,
         "summary": "mean",
         "layout": "tsne",

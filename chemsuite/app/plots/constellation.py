@@ -226,7 +226,7 @@ class ConstellationRenderer:
         colors = self._colors(table, spec, data, sections)
         sizes = size_scale("Compounds", n, *spec.point_sizes, *spec.size_range)
         sections += [sizes] if sizes is not None else []
-        if sections:
+        if sections and spec.legend:
             self._legend = PlotLegend(sections)
             self._legend.attach(self.plot)
         if len(con.edges):

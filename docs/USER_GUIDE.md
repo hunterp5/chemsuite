@@ -1228,7 +1228,8 @@ value marked. Points with no value are drawn gray and listed as **No value**. A 
 gets one dot per category, with how many points each has. Point sizes are shown as three
 circles, for the lowest, middle and highest values. On a Constellation Plot the colors are
 headed by the summary (such as "Mean pIC50") and the sizes by **Compounds**. The legend is
-saved with an exported picture.
+saved with an exported picture. Clear **Legend**, at the bottom of the settings, to hide it;
+the choice is saved with the plot.
 
 **Titles.** **Title**, below **Plot**, draws a title above the plot. **X title**, **Y title**
 and, on a 3D plot, **Z title** name the axes; left empty (**Auto**), an axis is named after its
