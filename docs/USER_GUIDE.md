@@ -2099,7 +2099,9 @@ the right-click menus:
 - **File:** **Open…** (Ctrl+O; PDB or mmCIF files, gzipped or not, and session files,
   `.cspx`), **Fetch Structure…** (Ctrl+Shift+O; download by ID, below),
   **Save…** (Ctrl+S), **Save Session…** (Ctrl+Shift+S), **Save Selection…** (PDB or mmCIF),
-  **Export Image…** (Ctrl+E, below) and **Clear Session…**. Ctrl+W closes the window.
+  **Export Image…** (Ctrl+E, below), **Export Pharmacophore ▸** and
+  **Import Pharmacophore…** (MOE `.ph4` or LigandScout `.pml`, under Pharmacophores below) and
+  **Clear Session…**. Ctrl+W closes the window.
   - **Save…** writes every shown structure to one PDB or mmCIF file. One structure is written
     whole (every model and alternate location); several are written as one model, and a
     chain whose ID another structure took first is renamed (the status line says how). A
@@ -3083,8 +3085,37 @@ ring green, metal gold, halogen bond cyan), with a cone along its direction wher
 for; an exclusion volume is a small gray sphere. A pharmacophore is drawn only while its
 protein is shown.
 
-Exporting a pharmacophore as MOE `.ph4` or LigandScout `.pml`, and matching ligands or poses
-against it, are not in this release.
+**File ▸ Export Pharmacophore** lists everything the document keeps, by name; choosing one asks
+where to put it and whether to write a **MOE `.ph4`** or a **LigandScout `.pml`**. **File ▸
+Import Pharmacophore…** reads either back and keeps it with the protein the viewer has in hand
+— the focused ligand's, or the only one shown — using the coordinates the file carries, so a
+file written from that same structure lands back in its pocket and one written from anything
+else lands where its own frame puts it. Superpose Proteins… is how you move it afterwards.
+
+Neither vendor publishes a specification for its format. chemsuite's readers and writers were
+worked out from real files and from other programs' readers
+([h4-formats.md](pharmacophore/h4-formats.md) records every fact and how firm it is), and
+**no file chemsuite writes has been read in MOE, Phase or LigandScout**. What is verified is
+that chemsuite reads its own files back whole, and that CDPKit — an independent reader, not a
+vendor — reads every feature and every exclusion volume of the `.pml` on five test complexes.
+Within that:
+
+- Each format drops the one feature type it has no name for: a **`.ph4` leaves out a halogen
+  bond**, a **`.pml` leaves out a metal**. The status line says so when it happens.
+- A `.pml` carries a feature's **weight** and whether it is **optional**; a `.ph4` has no column
+  for either, so both come back at their defaults. A `.ph4` does carry how many features a match
+  needs, which a `.pml` does not.
+- A direction is written as a projected point in a `.ph4` and as a vector (or a ring's plane) in
+  a `.pml`. A direction you switched off is written as no direction at all, since that is what it
+  means. **The cone's half-angle is in neither format** and comes back at the default for the
+  type, so widen it again by hand if you had.
+- A feature you disabled is not written, which is what disabling it says.
+- A name with a space in it comes back from a `.ph4` with an underscore instead: that format's
+  header has no room for a space. A `.pml` keeps the name as it is.
+- An aromatic ring without a direction is still a ring to chemsuite, but Phase turns one into a
+  hydrophobe when it reads the file, so give a ring its normal before exporting for Phase.
+
+Matching ligands or poses against a pharmacophore is not in this release.
 
 ### Setting up OpenMM
 

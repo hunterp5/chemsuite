@@ -4,15 +4,16 @@ Plan approved 2026-12-01. ROADMAP §7a 2 ("protein pharmacophores") and §6 Tier
 pharmacophore screen"), which `docs/SIMILARITY_PLAN.md` deferred. Phases are named H0 to H6
 (H for hypothesis), which keeps them apart from Prepare's P phases and Alignment's A phases.
 
-**Status (2026-12-02):** H0, H1 ([pharmacophore/h1-review.md](pharmacophore/h1-review.md)),
-H2 and **H3 done**: the Qt-free engine is in with 52 tests, a pharmacophore is kept with the
+**Status (2026-12-08):** H0, H1 ([pharmacophore/h1-review.md](pharmacophore/h1-review.md)),
+H2, H3 and **H4 done**: the Qt-free engine is in with 52 tests, a pharmacophore is kept with the
 document, drawn in the pocket and listed in **Tools ▸ Pharmacophores**, **Tools ▸
-Pharmacophore…** builds one from the ligand in the pocket, and every feature is edited in the
-panel (31 tests for H2, 28 more for H3).
+Pharmacophore…** builds one from the ligand in the pocket, every feature is edited in the
+panel (31 tests for H2, 28 more for H3), and it **travels as MOE `.ph4` or LigandScout `.pml`**
+through the viewer's File menu (34 engine tests and 6 more in the bridge, H4 below).
 **Gate 1 (self-match) passes at RMSD 0.000 Å** on five sample complexes and nine test ones, and
 gate 4's own half is measured (34–184 conformers a second on one core). **Gates 2 and 3 are
 still open**: they need CDPKit's matcher fed our hypothesis, and the ten DUD-E targets, neither
-of which is written or fetched. H4 (`.ph4` and `.pml`) is next.
+of which is written or fetched. **H5 (matching in the pocket) is next.**
 
 **H2 as built, against the plan above:**
 - The store's event is the collection's own `changed` (as `Alignments` has), not a
@@ -293,6 +294,50 @@ with the engine calls in `pharmacophore.py` beside it, opened from `tool.py`'s `
   from the format facts above.
 - Export and Import in the viewer's File menu. Our own reader is the acceptance test.
 - The user guide states that MOE, Phase and LigandScout round trips are unverified.
+
+### H4 as built (2026-12-08)
+
+**The format facts were researched and written down first**, as H0 wrote down its gates:
+[pharmacophore/h4-formats.md](pharmacophore/h4-formats.md) grades the evidence for every claim
+(primary, second-hand, our inference, or seen only in Pharmit) and lists what is still a guess.
+The plan's own table above was incomplete in ways that mattered, and that file says where.
+
+Where it differs from the bullets above:
+
+- **`chemsuite/pharmacophore/formats/`** is a subpackage, not two loose modules: `ph4.py`,
+  `pml.py` and an `__init__.py` that dispatches on the suffix, holds the file-dialog filters and
+  writes LF-only through `chemsuite.io.formats.atomic_write` (the viewer's own
+  `protein_io.write_text` has no `newline=`, so it writes CRLF on Windows).
+- **Export is `File ▸ Export Pharmacophore ▸ <name>`**, a submenu of what the document keeps,
+  and `Import Pharmacophore…` beside it (the user's call, 2026-12-08). It needs neither the
+  Pharmacophores panel open nor a selection.
+- **No bridge and no new command key.** `macromolecule/ui/pharmacophore_files.py` does the
+  whole job: the viewer already holds the store and may import the Qt-free engine, so
+  `tools/macromolecule` is untouched and Import reuses the existing `PHARMACOPHORES` command to
+  open the panel. It sits beside `save_structures`/`save_selection`, reports through
+  `panel.status`, and takes an explicit *path* so a test skips the dialog.
+- **An import lands on the protein in hand** (the focused ligand's, or the only one shown) with
+  the file's own coordinates, and refuses with a sentence when there is none or the choice is
+  ambiguous. The store, the save format and the drawing path are unchanged.
+- **Each format drops a different type of ours**: `.ph4` has no halogen bond, `.pml` has no
+  metal. A writer returns a note per thing it could not say, and the status line shows it.
+- **A directed feature writes its direction the way each vendor's reader wants it**: a projected
+  `Acc2`/`Don2`/`PiN` record right after its own in a `.ph4` (Phase attaches a projection to the
+  record before it, and turns an `Aro` with no `PiN` into a hydrophobe), and a `vector` or a
+  ring's `plane` in a `.pml`. **A switched-off direction writes none** — `Feature.directed`, the
+  trap H3 wrote down for H4.
+- **`matchsize` carries `Hypothesis.required`** into a `.ph4`; `.pml` carries `weight` and
+  `optional`, which `.ph4` cannot. The cone's half-angle, the label and the origin survive
+  neither.
+- **The `.pml` is written with LigandScout's own `ElementContainer` nesting** (the user's call),
+  not the bare `<pharmacophore>` root the third-party Python writers use; the reader takes
+  either, and tolerates pmapper's `name="exclusion"` volume.
+- **`scripts/review/pharm_bench.py formats`** writes each sample complex's hypothesis both ways,
+  reads both back with our reader, and **reads the `.pml` back with CDPKit** — one independent
+  parser, which is more than this plan expected to have. **Run 2026-12-08: CDPKit read every
+  feature and every exclusion volume of all five files, per-type counts identical to ours**
+  (the table is in [pharmacophore/h4-formats.md](pharmacophore/h4-formats.md) §4). It is not
+  LigandScout, MOE or Phase, and the user guide does not pretend otherwise.
 
 ### H5: matching in the pocket
 Score the focused ligand, the current row's conformers (`default_settings()`), or a docking run's

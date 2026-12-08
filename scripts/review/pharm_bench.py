@@ -32,6 +32,7 @@ Steps, each skipping work already done::
     python scripts/review/pharm_bench.py hypothesis --engine chemsuite
     python scripts/review/pharm_bench.py selfmatch          # gate 1
     python scripts/review/pharm_bench.py speed              # gate 4, our own half
+    python scripts/review/pharm_bench.py formats            # H4, read back by CDPKit
     python scripts/review/pharm_bench.py score   # tables to paste into the review
 
 ``docs/pharmacophore/h0-review.md`` (the hypotheses) and ``h1-review.md`` (the gates) hold the
@@ -125,6 +126,72 @@ def hypothesis(engine: str, only: list[str]) -> None:
         print(f"{name} {code}: {len(features)} features ({counts}), {exclusions} exclusions, "
               f"{seconds:.2f} s", flush=True)  # fmt: skip
     (folder / f"{engine}.json").write_text(json.dumps(made, indent=1, sort_keys=True))
+
+
+def formats(only: list[str]) -> None:
+    """H4: write each complex's hypothesis as ``.ph4`` and ``.pml``, read both back with our own
+    reader, and read the ``.pml`` back with **CDPKit** — the one independent parser we have.
+
+    No vendor has read one of our files, so this is as far as verification goes; what CDPKit
+    keeps is reported per type, and what it drops is the honest measure of how faithful the
+    writer is (docs/pharmacophore/h4-formats.md).
+    """
+    _app()
+    from chemsuite.macromolecule.structure import io as structures
+    from chemsuite.pharmacophore import formats as writers
+    from chemsuite.pharmacophore import receptor
+
+    folder = OUT / "formats"
+    folder.mkdir(parents=True, exist_ok=True)
+    made = {}
+    for name, code in COMPLEXES:
+        path = REPO / "samples" / name
+        if (only and name not in only) or not path.exists():
+            if not only or name in only:
+                print(f"{name}: not in samples/ (local data), skipped")
+            continue
+        built = receptor.from_complex(structures.read(str(path)), code)
+        run: dict = {"ligand": code, "features": len(built.enabled),
+                     "exclusions": len(built.exclusions),
+                     "ours": _counts(_kinds(built))}  # fmt: skip
+        for fmt in ("ph4", "pml"):
+            file = folder / f"{Path(name).stem}.{fmt}"
+            notes = writers.write(file, built)
+            back = writers.read(file)
+            run[fmt] = {"features": len(back.features), "exclusions": len(back.exclusions),
+                        "by_type": _counts(_kinds(back)), "notes": list(notes)}  # fmt: skip
+        run["cdpkit"] = _cdpkit_reads(folder / f"{Path(name).stem}.pml")
+        made[name] = run
+        print(f"{name} {code}: ours {run['features']}, .ph4 {run['ph4']['features']}, "
+              f".pml {run['pml']['features']}, CDPKit {run['cdpkit']}", flush=True)  # fmt: skip
+    (folder / "formats.json").write_text(json.dumps(made, indent=1, sort_keys=True))
+
+
+def _kinds(hypothesis) -> list[dict]:
+    return [{"kind": f.kind} for f in hypothesis.enabled]
+
+
+def _cdpkit_reads(path: Path) -> dict:
+    """What CDPKit's own ``.pml`` reader finds in a file we wrote: the comparator, never the
+    app. Its feature types are its own integers, so they are reported by name."""
+    try:
+        import CDPL.Pharm as Pharm
+    except ImportError:
+        return {"read": False, "why": "CDPKit is not installed here"}
+    named = {getattr(Pharm.FeatureType, n): n for n in
+             ("H_BOND_ACCEPTOR", "H_BOND_DONOR", "HYDROPHOBIC", "NEGATIVE_IONIZABLE",
+              "POSITIVE_IONIZABLE", "AROMATIC", "HALOGEN_BOND_DONOR", "EXCLUSION_VOLUME")
+             if hasattr(Pharm.FeatureType, n)}  # fmt: skip
+    found = Pharm.BasicPharmacophore()
+    try:
+        Pharm.PharmacophoreReader(str(path), "pml").read(found)
+    except Exception as error:  # noqa: BLE001 — a comparator's refusal is the measurement
+        return {"read": False, "why": str(error)}
+    counts: dict[str, int] = {}
+    for feature in found:
+        kind = named.get(Pharm.getType(feature), str(Pharm.getType(feature)))
+        counts[kind] = counts.get(kind, 0) + 1
+    return {"read": True, "features": len(found), "by_type": counts}
 
 
 def selfmatch(only: list[str]) -> None:
@@ -379,6 +446,8 @@ def main() -> None:
     p_selfmatch.add_argument("--only", default="", help="complex files, comma separated")
     p_speed = steps.add_parser("speed")
     p_speed.add_argument("--conformers", type=int, default=50)
+    p_formats = steps.add_parser("formats")
+    p_formats.add_argument("--only", default="", help="complex files, comma separated")
     steps.add_parser("score")
     args = parser.parse_args()
     if args.step == "fetch":
@@ -389,6 +458,8 @@ def main() -> None:
         selfmatch([n for n in args.only.split(",") if n])
     elif args.step == "speed":
         speed(args.conformers)
+    elif args.step == "formats":
+        formats([n for n in args.only.split(",") if n])
     else:
         score()
 

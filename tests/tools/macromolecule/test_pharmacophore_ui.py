@@ -435,3 +435,96 @@ def test_remove_forgets_the_chosen_features_and_keeps_the_rest(opened) -> None:
     panel.rows.topLevelItem(0).child(1).setSelected(True)  # the exclusion volumes' row
     assert panel.remove_chosen() == []  # nothing to forget there, and nothing is removed
     assert store.get(kept.id).hypothesis.features == (HYPOTHESIS.features[2],)
+
+
+def _viewer(window):
+    return ToolContext(window).find_panel("protein")
+
+
+def _file_menu(panel):
+    menu = panel.menu_bar.menus()["File"]
+    menu.aboutToShow.emit()
+    return menu
+
+
+def _action(menu, text: str):
+    return next(a for a in menu.actions() if a.text() == text)
+
+
+def test_the_file_menu_lists_each_pharmacophore_to_export(opened) -> None:
+    panel = _viewer(opened)
+    exporting = _action(_file_menu(panel), "Export Pharmacophore").menu()
+    assert exporting.isEnabled()
+    assert [a.text() for a in exporting.actions()] == ["1CRN site"]
+    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    store.clear()
+    assert not _action(_file_menu(panel), "Export Pharmacophore").menu().isEnabled()
+
+
+def test_export_writes_the_chosen_pharmacophore_and_import_reads_it_back(opened, tmp_path) -> None:
+    from chemsuite.macromolecule.ui import pharmacophore_files
+
+    panel = _viewer(opened)
+    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    (kept,) = tuple(store)
+    path = tmp_path / "1crn.ph4"
+    said = pharmacophore_files.export(panel, kept.id, str(path))
+    assert said == f"Exported 1CRN site to {path.name}"
+    assert panel.status.text() == said
+    assert b"\r\n" not in path.read_bytes()  # LF on both systems
+
+    panel.session.focus("1CRN", int(panel.session.display("1CRN").structure.residue_of[0]))
+    said = pharmacophore_files.import_file(panel, str(path))
+    # a .ph4's scheme line is whitespace-separated, so a name with a space in it comes
+    # back with an underscore: what the user guide says, and the .pml below keeps it whole
+    assert said == "Imported 1CRN_site (3 features) onto 1CRN"
+    assert len(store) == 2
+    (first, second) = tuple(store)
+    assert second.protein == "1CRN"
+    assert second.hypothesis.made == "file"
+    assert second.hypothesis.source == path.name
+    for mine, theirs in zip(first.hypothesis.features, second.hypothesis.features, strict=True):
+        assert mine.kind == theirs.kind
+        assert np.allclose(mine.center, theirs.center, atol=1e-5)
+        assert mine.directed is theirs.directed
+
+
+def test_an_exported_pml_keeps_what_a_ph4_cannot(opened, tmp_path) -> None:
+    from chemsuite.macromolecule.ui import pharmacophore_files
+
+    panel = _viewer(opened)
+    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    (kept,) = tuple(store)
+    store.set_feature(kept.id, 2, replace(HYPOTHESIS.features[2], optional=True))
+    path = tmp_path / "1crn.pml"
+    pharmacophore_files.export(panel, kept.id, str(path))
+    assert pharmacophore_files.import_file(panel, str(path)).startswith("Imported")
+    added = tuple(store)[-1].hypothesis
+    assert added.features[2].optional is True
+
+
+def test_import_refuses_a_file_that_is_not_a_pharmacophore(opened, tmp_path) -> None:
+    from chemsuite.macromolecule.ui import pharmacophore_files
+
+    panel = _viewer(opened)
+    path = tmp_path / "nonsense.ph4"
+    path.write_text("ATOM      1  N   MET A   1\n", encoding="utf-8")
+    said = pharmacophore_files.import_file(panel, str(path))
+    assert said.startswith("Could not read nonsense.ph4: not a MOE pharmacophore")
+    assert len(tuple(tool.macromolecule_workspace(ToolContext(opened)).pharmacophores)) == 1
+    missing = pharmacophore_files.import_file(panel, str(tmp_path / "gone.pml"))
+    assert missing.startswith("Could not read gone.pml: ")
+
+
+def test_import_needs_a_protein_in_hand(opened, tmp_path) -> None:
+    from chemsuite.macromolecule.ui import pharmacophore_files
+
+    panel = _viewer(opened)
+    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    (kept,) = tuple(store)
+    path = tmp_path / "1crn.pml"
+    pharmacophore_files.export(panel, kept.id, str(path))
+    panel.session.display("1CRN").visible = False
+    assert pharmacophore_files.import_file(panel, str(path)) == "Show a protein in the viewer first"
+    assert not _action(_file_menu(panel), "Import Pharmacophore…").isEnabled()
+    assert len(store) == 1

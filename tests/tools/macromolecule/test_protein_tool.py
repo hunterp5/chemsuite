@@ -200,7 +200,8 @@ def test_the_viewer_menus_open_and_fetch(window, monkeypatch) -> None:
     file_menu = menu_of(panel, "File")
     titles = [a.text() for a in file_menu.actions() if a.text()]
     assert titles == ["Open…", "Fetch Structure…", "Save…", "Save Session…", "Save Selection…",
-                      "Export Image…", "Clear Session…"]  # fmt: skip
+                      "Export Image…", "Export Pharmacophore", "Import Pharmacophore…",
+                      "Clear Session…"]  # fmt: skip
     for action in file_menu.actions():
         if action.text() in ("Open…", "Fetch Structure…"):
             action.trigger()

@@ -311,8 +311,46 @@ other machine can pick it up. Update it at the end of a session that leaves work
   differences from the plan are listed under "H3 as built" in `docs/PHARMACOPHORE_PLAN.md`:
   **From** is Pocket · Ligand · Selection on one ligand, not the three sources the plan named.
   Feature edits and removals change the store, which is saved with the document, but they are
-  **not undoable** — as alignments and docking runs are not. **H4 (`.ph4` and `.pml`) is
+  **not undoable** — as alignments and docking runs are not. **H5 (matching in the pocket) is
   next.**
+
+  **H4 done (2026-12-08, Windows): a pharmacophore travels.** The grammars were researched and
+  written down first — [docs/pharmacophore/h4-formats.md](docs/pharmacophore/h4-formats.md)
+  grades every claim (primary / second-hand / our inference / Pharmit-only) and lists what stays
+  a guess. **Read it before touching the writers**, because the plan's own table was wrong in
+  four places: `.ph4`'s scheme line has no `#` and is `tag type value` triples, its records
+  carry `color`, `ebits`, `gbits` and (since 2014) `m` as well, **records wrap mid-line** in real
+  MOE output, and `.pml`'s real root is `ElementContainer`, not `pharmacophore`.
+  - **The engine** is `chemsuite/pharmacophore/formats/` (`ph4.py`, `pml.py`, and an
+    `__init__.py` that dispatches on the suffix, holds the dialog filters and writes LF-only
+    through `io.formats.atomic_write` — the viewer's own `protein_io.write_text` has no
+    `newline=` and writes CRLF on Windows). 34 tests in `tests/pharmacophore/test_formats.py`.
+  - **The UI is viewer-local**: `macromolecule/ui/pharmacophore_files.py` and two entries in
+    `menubar.py`'s `_file()`. **No bridge function and no new command key** — the viewer already
+    holds the store and may import the Qt-free engine, so `tools/macromolecule` is untouched and
+    Import reuses the existing `PHARMACOPHORES` command to open the panel. Both functions take
+    an explicit `path` so a test skips the dialog, as `save_structures` does.
+  - **The user's calls (2026-12-08):** export is a submenu listing each hypothesis by name;
+    an import lands on the protein in hand with the file's own coordinates; the `.pml` is
+    written with LigandScout's native nesting (the reader takes the bare root too); and the
+    CDPKit read-back check is in (`scripts/review/pharm_bench.py formats`).
+  - **Three fidelity facts worth knowing:** each format drops the one type it has no name for
+    (`.ph4` the halogen bond, `.pml` the metal) and the writer returns a note the status line
+    shows; a `.ph4` title cannot hold a space, so a name comes back underscored; and **Phase
+    turns an `Aro` with no `PiN` row after it into a hydrophobe**, which is why a directed ring
+    writes its normal as a projected point.
+  - **Measured, and better than expected:** `pharm_bench.py formats` ran on all five sample
+    complexes and **CDPKit read every feature and every exclusion volume of every `.pml`**, its
+    per-type counts identical to ours (the table is in `h4-formats.md` §4; 5GNK's halogen bond
+    arrived as its `HALOGEN_BOND_DONOR`). So the user guide claims an independent reader, not a
+    vendor. Watch the call: `Pharm.PharmacophoreReader(str(path), "pml")` — the
+    `FileIOStream` overload needs a format argument and fails with a C++ signature dump.
+  - **Still owed:** the by-hand pass in the app on 5GNK (build from the pocket, export both,
+    read both back through the File menu).
+  - Tests: `tests/pharmacophore/test_formats.py` (34) and 6 more in
+    `tests/tools/macromolecule/test_pharmacophore_ui.py`; `test_protein_tool.py`'s File-menu
+    list grew the two entries. `tests/macromolecule`, `tests/tools/macromolecule`,
+    `tests/pharmacophore`, the architecture and import ratchets: green (927 passed, `-n 0`).
 
   **Gate 1 (self-match) passes:** RMSD **0.000 Å** and the identity transform on five sample
   complexes and nine committed test ones; a pose moved anywhere comes back to 1e-4 Å; 0.2 Å of

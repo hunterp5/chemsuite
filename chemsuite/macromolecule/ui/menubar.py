@@ -17,7 +17,7 @@
 does is here (and in the right-click menus), not in toolbar buttons.
 
 - File: open structures and sessions, fetch, save the shown structures, the session, the
-  selection or an image; clear the session.
+  selection or an image; export and import a pharmacophore; clear the session.
 - Edit: undo and redo the document's steps; copy the selection; delete it, give its atoms an
   element or a charge, rename or renumber its residues or chain.
 - Select: everything, kinds, chains, around the selection, saved selections.
@@ -46,7 +46,7 @@ from chemsuite.macromolecule.chem import interactions as contacts
 from chemsuite.macromolecule.structure import io as protein_io
 from chemsuite.macromolecule.structure.sequence import KIND_ROWS
 
-from . import menus, select_menu, surface_menu
+from . import menus, pharmacophore_files, select_menu, surface_menu
 
 if TYPE_CHECKING:
     from .panel import MacromoleculePanel
@@ -180,9 +180,35 @@ def _file(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     export.setShortcut(QKeySequence("Ctrl+E"))
     export.setEnabled(panel.view is not None and bool(shown))
     menu.addSeparator()
+    _pharmacophore_files(menu, panel, commands)
+    menu.addSeparator()
     clear = _command(menu, "Clear Session…", commands, CLEAR)
     clear.setToolTip("Remove every structure: an empty workspace")
     clear.setEnabled(CLEAR in commands and bool(shown))
+
+
+def _pharmacophore_files(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
+    """Export Pharmacophore, one entry per hypothesis the document keeps, and Import
+    Pharmacophore… beside it (``pharmacophore_files``; neither needs the panel open)."""
+    kept = pharmacophore_files.exportable(panel)
+    exporting = menu.addMenu("Export Pharmacophore")
+    exporting.setEnabled(bool(kept))
+    for one in kept:
+        exporting.addAction(one.name, lambda id=one.id: pharmacophore_files.export(panel, id))
+    _, why = pharmacophore_files.protein_in_hand(panel)
+    opening = menu.addAction(
+        "Import Pharmacophore…",
+        lambda: pharmacophore_files.import_file(panel, then=_shows(commands, PHARMACOPHORES)),
+    )
+    opening.setToolTip("A MOE .ph4 or LigandScout .pml, kept with the protein in hand")
+    opening.setEnabled(not why and panel.pharmacophores is not None)
+
+
+def _shows(commands: Commands, key: str):
+    """The command *key*, for a caller that runs it only if it finished its own work."""
+    if key not in commands:
+        return None
+    return lambda: commands[key]()
 
 
 def _edit(menu: QMenu, panel: MacromoleculePanel) -> None:

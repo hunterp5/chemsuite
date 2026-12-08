@@ -907,7 +907,15 @@ pip extra.
    could do, or only the part of it picked in the viewer; and every feature is edited in the
    panel (name, type, tolerance, weight, optional, direction on or off, added where the
    selection is, removed), with a direction switched off rather than dropped
-   (`ANY_DIRECTION`). The
+   (`ANY_DIRECTION`). **H4 done 2026-12-08:** a pharmacophore travels — **File ▸ Export
+   Pharmacophore ▸ <name>** writes a MOE `.ph4` or a LigandScout `.pml` and **Import
+   Pharmacophore…** reads either back onto the protein in hand
+   (`pharmacophore/formats/`, `macromolecule/ui/pharmacophore_files.py`). The grammars were
+   researched and written down first ([pharmacophore/h4-formats.md](pharmacophore/h4-formats.md),
+   every claim graded), each format drops the one type it has no name for (`.ph4` the halogen
+   bond, `.pml` the metal) and says so, and **no vendor has read one of our files**: the
+   independent check is CDPKit reading our `.pml` (`pharm_bench.py formats`).
+   The
    receptor is prepared by `macromolecule/prepare` (phase 3's P1 is enough for docking).
    - **Progress (2026-11-14):** Stage A is Prepare (phase 3's P4). Stage B: AutoDock Vina 1.2.7
      bundled for Windows, macOS and Linux with its licence and pinned hashes
