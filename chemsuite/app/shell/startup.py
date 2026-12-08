@@ -1,0 +1,86 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Starting the app, the same way for every kind of first window.
+
+:func:`bootstrap` does everything before the first window: worker threads limited, logging (so
+start-up problems are logged too), the IT policy, the graphics chosen before the
+``QApplication``, the crash handlers, the audit log, the graphics check and the job runner. The
+table (``chemsuite``) and, later, the standalone viewer each make their window after it.
+"""
+
+from __future__ import annotations
+
+import logging
+import multiprocessing
+import platform
+from importlib import metadata
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from PySide6.QtWidgets import QApplication
+
+    from .jobs import JobRunner
+
+
+def bootstrap(argv: list[str]) -> tuple[QApplication, JobRunner]:
+    """The application and its job runner, with logging, settings and graphics ready."""
+    multiprocessing.freeze_support()  # required for the process pool in frozen builds
+    from chemsuite.core.jobs.parallel import limit_app_threads
+
+    limit_app_threads()  # before numpy and friends load: leave a core for the window
+    from chemsuite.core import logbook
+    from chemsuite.core.settings import Policy, SettingsStore
+
+    logbook.setup_logging()  # at once, so start-up problems are logged too
+
+    from PySide6.QtCore import QCoreApplication, qVersion
+    from PySide6.QtWidgets import QApplication
+
+    from . import graphics
+    from .error_report import install_crash_handler
+    from .jobs import JobRunner
+    from .settings_hub import config_folder, settings_hub
+
+    QCoreApplication.setApplicationName("chemsuite")  # before config_folder()
+    QCoreApplication.setOrganizationName("chemsuite")
+    mode = SettingsStore(config_folder(), Policy.load()).effective().performance.graphics
+    graphics.prepare(mode)  # before the QApplication: the graphics are chosen once
+    app = QApplication(argv)
+    policy = settings_hub().store.policy
+    log_file = logbook.setup_logging(level=logbook.level_from(policy.get("log_level")))
+    audit_file = logbook.setup_audit(policy.get("audit_log"))
+    install_crash_handler()
+    logbook.enable_crash_trace()  # native crashes, which no exception hook sees
+    log = logging.getLogger("chemsuite")
+    log.info(
+        "chemsuite %s starting: Python %s, Qt %s, %s",
+        version(),
+        platform.python_version(),
+        qVersion(),
+        platform.platform(),
+    )
+    log.info("log file: %s%s", log_file, f"; audit log: {audit_file}" if audit_file else "")
+    graphics.check()  # 3D views and plots read graphics.problem()
+    logbook.audit("start", version=version())
+    return app, JobRunner(app, keep_awake=True)
+
+
+def version() -> str:
+    try:
+        return metadata.version("chemsuite")
+    except metadata.PackageNotFoundError:
+        return "(development)"
