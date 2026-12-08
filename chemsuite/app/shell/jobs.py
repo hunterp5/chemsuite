@@ -55,6 +55,8 @@ log = logging.getLogger(__name__)
 QUEUE, QUICK, LONG = "queue", "quick", "long"
 #: the lanes whose jobs wait their turn, one at a time each
 QUEUED_LANES = (QUEUE, LONG)
+#: where a job was started, so each window shows only its own (the owner stays the document)
+TABLE, VIEWER = "table", "viewer"
 QUEUED, RUNNING, FINISHED, FAILED, CANCELLED = (
     "queued",
     "running",
@@ -103,6 +105,7 @@ class Job(QObject):
         lane: str = QUICK,
         owner: object = None,
         document: str = "",
+        origin: str = TABLE,
     ) -> None:
         super().__init__(parent)
         self.id = next(_ids)
@@ -110,6 +113,7 @@ class Job(QObject):
         self.lane = lane
         self.owner = owner  # what the job belongs to (a window); its jobs end with it
         self.document = document
+        self.origin = origin  # TABLE or VIEWER: the window whose status bar shows it
         #: work nobody asked for (made ahead for a view): closing the document cancels it
         #: without asking
         self.background = False
@@ -332,13 +336,14 @@ class JobRunner(QObject):
         lane: str = QUICK,
         owner: object = None,
         document: str = "",
+        origin: str = TABLE,
     ) -> Job:
         if lane != QUICK and lane not in QUEUED_LANES:
             raise ValueError(f"No job lane {lane!r}")
         if self._pool is None and self._pool_workers is None:
             self._pool_workers = self._configured_workers()  # on the GUI thread, see process_pool
         self._idle_since = None
-        job = Job(title, self, lane=lane, owner=owner, document=document)
+        job = Job(title, self, lane=lane, owner=owner, document=document, origin=origin)
         self._jobs.append(job)
         job.changed.connect(self.changed)
         job.done.connect(lambda: self._ended(job))

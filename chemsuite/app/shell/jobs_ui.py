@@ -82,16 +82,24 @@ class JobsIndicator(QWidget):
     """The running job's progress as a sentence, plus what else is running, queued or failed:
     ``Generating conformers… (120/500) · 3 queued``. Click to open the Log window's jobs.
 
-    Failures stay flagged until the jobs have been seen.
+    Failures stay flagged until the jobs have been seen. *accepts* picks the jobs it speaks
+    for (each window shows only its own: see :attr:`Job.origin`); None: every job.
     """
 
     clicked = Signal()
     #: after each refresh (the Log button follows it)
     refreshed = Signal()
 
-    def __init__(self, runner: JobRunner, parent: QWidget | None = None) -> None:
+    def __init__(
+        self,
+        runner: JobRunner,
+        parent: QWidget | None = None,
+        *,
+        accepts: Callable[[Job], bool] | None = None,
+    ) -> None:
         super().__init__(parent)
         self.runner = runner
+        self.accepts = accepts
         self._seen_failures: set[int] = set()
         self.button = QToolButton()
         self.button.setAutoRaise(True)
@@ -110,19 +118,28 @@ class JobsIndicator(QWidget):
 
     def acknowledge(self) -> None:
         """The user has seen the failures (the jobs were shown)."""
-        self._seen_failures |= {j.id for j in self.runner.jobs if j.state == FAILED}
+        self._seen_failures |= {j.id for j in self.jobs() if j.state == FAILED}
         self.refresh()
 
+    def jobs(self) -> list[Job]:
+        """The runner's jobs this indicator speaks for."""
+        accepts = self.accepts
+        return (
+            list(self.runner.jobs)
+            if accepts is None
+            else [j for j in self.runner.jobs if accepts(j)]
+        )
+
     def unseen_failures(self) -> int:
-        return sum(j.state == FAILED and j.id not in self._seen_failures for j in self.runner.jobs)
+        return sum(j.state == FAILED and j.id not in self._seen_failures for j in self.jobs())
 
     def current_job(self) -> Job | None:
         """The job the status bar describes: the running queue job, else any running job."""
-        running = [j for j in self.runner.jobs if j.state == RUNNING]
+        running = [j for j in self.jobs() if j.state == RUNNING]
         return next((j for j in running if j.lane == QUEUE), running[0] if running else None)
 
     def refresh(self) -> None:
-        jobs = self.runner.jobs
+        jobs = self.jobs()
         running = [j for j in jobs if j.state == RUNNING]
         queued = sum(j.state == QUEUED for j in jobs)
         failed = self.unseen_failures()

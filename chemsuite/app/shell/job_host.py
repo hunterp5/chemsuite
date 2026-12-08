@@ -33,7 +33,7 @@ from PySide6.QtCore import QEventLoop, QTimer
 from PySide6.QtWidgets import QApplication, QProgressDialog, QWidget
 
 from .error_report import details_of, show_error
-from .jobs import QUEUED_LANES, QUICK, Job, JobRunner
+from .jobs import QUEUED_LANES, QUICK, TABLE, Job, JobRunner
 from .jobs_ui import duration
 from .settings_hub import settings_hub
 
@@ -51,6 +51,10 @@ class JobHost:
     *current* names what results apply to (the window's document): a guarded job whose
     *current* changed meanwhile is not applied. *name* is the document's name, shown with each
     job; *message* shows a line in the window's status bar.
+
+    *window* owns the jobs: they end with it. *origin* (``TABLE`` or ``VIEWER``) says which
+    window's status bar shows them, and *face* gives the widget their failure boxes, progress
+    dialogs and alerts appear over (None, or a face that has closed: *window*).
     """
 
     def __init__(
@@ -61,8 +65,12 @@ class JobHost:
         current: Callable[[], object],
         name: Callable[[], str],
         message: Callable[[str, int], None],
+        origin: str = TABLE,
+        face: Callable[[], QWidget | None] | None = None,
     ) -> None:
         self.window = window
+        self.origin = origin
+        self._face = face
         self.runner = runner
         self._current = current
         self._name = name
@@ -91,7 +99,9 @@ class JobHost:
         status bar shows the job's progress as a count (see :attr:`Job.counted`).
         """
         current = self._current()
-        job = self.runner.submit(label, work, lane=lane, owner=self.window, document=self._name())
+        job = self.runner.submit(
+            label, work, lane=lane, owner=self.window, document=self._name(), origin=self.origin
+        )
         job.counted = counted
 
         def finished(result: Any) -> None:
@@ -139,9 +149,15 @@ class JobHost:
         close cancels the window's jobs, and the cancel is delivered later)."""
         return shiboken6.isValid(self.window)
 
+    def face(self) -> QWidget:
+        """Where the jobs' boxes and alerts appear: the face while it is open, else the
+        window that owns them."""
+        widget = self._face() if self._face is not None else None
+        return widget if widget is not None and shiboken6.isValid(widget) else self.window
+
     def wait_for(self, job: Job) -> None:
         """Block, with a progress dialog that can cancel, until *job* ends."""
-        dialog = QProgressDialog(job.title, "Cancel", 0, 0, self.window)
+        dialog = QProgressDialog(job.title, "Cancel", 0, 0, self.face())
         dialog.setWindowTitle("chemsuite")
         dialog.setMinimumDuration(400)
         dialog.setAutoClose(False)
@@ -169,9 +185,10 @@ class JobHost:
     def notify_unseen(self, job: Job, outcome: str) -> None:
         """A long job ended while the window was not in front: alert the dock or taskbar and,
         unless Settings ▸ General turns it off, post a desktop notification."""
-        if self.window.isActiveWindow():
+        face = self.face().window()
+        if face.isActiveWindow():
             return
-        QApplication.alert(self.window)
+        QApplication.alert(face)
         if settings_hub().settings.jobs.notify:
             from .notify import notify
 
@@ -184,7 +201,7 @@ class JobHost:
             self.notify_unseen(job, f"Failed: {error}" if str(error) else "Failed")
         self.message(f"{job.title.rstrip('…')} failed: {error}", 10000)
         self.failure_box = show_error(
-            self.window,
+            self.face(),
             f"{job.title.rstrip('…')} failed.",
             str(error) or type(error).__name__,
             job.error_text,
@@ -192,7 +209,7 @@ class JobHost:
 
     def show_error(self, label: str, error: BaseException) -> None:
         self.failure_box = show_error(
-            self.window,
+            self.face(),
             f"{label.rstrip('…')} failed.",
             str(error) or type(error).__name__,
             details_of(error),

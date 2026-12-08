@@ -83,3 +83,25 @@ def test_a_job_that_ends_after_its_window_closed_reports_nothing(qtbot, runner) 
             qtbot.waitSignal(job.done, timeout=5000).wait()
     qtbot.wait(50)
     assert shown == [] and applied == []
+
+
+def test_jobs_carry_their_origin_and_report_over_their_face(qtbot, runner, monkeypatch) -> None:
+    from chemsuite.app.shell import job_host
+    from chemsuite.app.shell.jobs import TABLE, VIEWER
+
+    window = QWidget()
+    viewer = QWidget()
+    parents: list[QWidget] = []
+    monkeypatch.setattr(job_host, "show_error", lambda parent, *args: parents.append(parent))
+    host = JobHost(window, runner, current=lambda: None, name=lambda: "", origin=VIEWER,
+                   face=lambda: viewer, message=lambda text, ms: None)  # fmt: skip
+    plain = JobHost(window, runner, current=lambda: None, name=lambda: "",
+                    message=lambda text, ms: None)  # fmt: skip
+    assert plain.run("Quick…", lambda job: 1, lambda result: None).origin == TABLE
+    job = host.run("Bad…", lambda job: 1 / 0, lambda result: None)
+    assert job.origin == VIEWER and job.owner is window  # the document still owns it
+    qtbot.waitSignal(job.done, timeout=5000).wait()
+    assert parents == [viewer]
+    destroy_now(viewer)  # the face closed: boxes go over the window that owns the jobs
+    assert host.face() is window
+    destroy_now(window)
