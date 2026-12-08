@@ -56,10 +56,22 @@ def test_boiled_egg_plot(chem, qtbot) -> None:
     qtbot.waitUntil(lambda: dialog.plot is not None, timeout=20_000)
     assert _cells(table, "BOILED-Egg") == ["HIA (white)", "BBB (yolk)", "Outside", ""]
     plot = dialog.plot
-    assert plot.spec().guide == "boiled_egg" and plot.spec().color == "BOILED-Egg"
+    assert plot.spec().kind == "boiled_egg" and plot.spec().color == "BOILED-Egg"
     assert plot.spec().x == "TPSA (N,O,S,P)" and plot.spec().y == "cLogP"
     assert len(plot.renderer._guide_items) == 2
-    assert plot.state()["guide"] == "boiled_egg"
+    assert plot.state()["kind"] == "boiled_egg" and "guide" not in plot.state()
+    assert plot.title() == "BOILED-Egg"
+    # The axes are fixed: no X, Y or axis title rows, and a typed axis title is not used.
+    controls, form = plot.controls, plot.controls.form
+    for widget in (controls.x, controls.y, controls.x_label, controls.y_label):
+        assert not form.isRowVisible(widget)
+    assert form.isRowVisible(controls.color) and form.isRowVisible(controls.size)
+    plot.set_spec(x="pIC50", x_label="Mine")
+    assert plot.spec().x == "TPSA (N,O,S,P)" and plot.spec().x_label == ""
+    # Back to a plain scatter: the regions go, and X and Y can be chosen again.
+    plot.set_spec(kind="scatter")
+    assert plot.renderer._guide_items == []
+    assert form.isRowVisible(controls.x) and form.isRowVisible(controls.x_label)
     # Descriptors now exist, so a second plot needs no job.
     second = chem.open_tool("golden_triangle")
     assert not second.status.text().strip()
@@ -77,7 +89,26 @@ def test_lipe_plot(chem, qtbot) -> None:
     lipe = _cells(table, "LipE")
     logp = _cells(table, "cLogP")
     assert float(lipe[1]) == pytest.approx(7 - float(logp[1]), abs=0.011)
-    assert dialog.plot.spec().y == "pIC50" and dialog.plot.spec().guide == "lipe"
-    # Switching the guide off removes the lines.
-    dialog.plot.set_spec(guide=None)
-    assert dialog.plot.renderer._guide_items == []
+    plot = dialog.plot
+    assert plot.spec().kind == "lipe" and plot.spec().y == "pIC50"
+    assert plot.spec().x == "cLogP" and plot.renderer._guide_items
+    # LipE's Y is the activity the user picks; X stays fixed.
+    controls = plot.controls
+    assert controls.form.isRowVisible(controls.y) and not controls.form.isRowVisible(controls.x)
+    assert controls.labels[controls.y].text() == "pActivity:"
+
+
+def test_medchem_kind_without_its_columns(chem) -> None:
+    plot = chem.open_tool("scatter")
+    plot.set_spec(kind="golden_triangle")
+    assert plot.spec().x == "cLogP" and plot.spec().y == "MW"
+    assert plot.summary.text() == "No cLogP and MW column: use Data ▸ MedChem ▸ Golden Triangle…"
+
+
+def test_old_scatter_with_a_guide_reopens_as_the_medchem_kind(chem) -> None:
+    """Documents saved while the MedChem plots were scatter plots with a Guide setting."""
+    plot = chem.open_tool("scatter")
+    plot.set_state({"kind": "scatter", "guide": "lipe", "x": "pIC50", "y": "pIC50"})
+    assert plot.spec().kind == "lipe" and plot.spec().y == "pIC50"
+    plot.set_state({"kind": "scatter", "guide": None, "x": "pIC50", "y": "pIC50"})
+    assert plot.spec().kind == "scatter"

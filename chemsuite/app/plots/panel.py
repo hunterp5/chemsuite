@@ -47,6 +47,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from chemsuite.analysis.medchem_space import GUIDES
 from chemsuite.core.selection import Selection
 from chemsuite.core.table import Changed, Table
 from chemsuite.core.table.columns import STRUCTURE, TEXT
@@ -275,6 +276,9 @@ class PlotPanel(ToolPanel):
         if "cards" in state:
             self.set_card_options(CardOptions.from_state(state["cards"]))
         values = {key: state[key] for key in (*STATE_KEYS, "camera") if key in state}
+        guide = state.get("guide")  # saved before the MedChem plots were kinds of their own
+        if values.get("kind") == "scatter" and isinstance(guide, str) and guide in GUIDES:
+            values["kind"] = guide
         if values.get("kind") not in KINDS:
             values.pop("kind", None)
         self.set_spec(**values)
@@ -445,6 +449,8 @@ class PlotPanel(ToolPanel):
     def automatic_title(self) -> str:
         """The title from the plotted columns: "pIC50 vs MW", "Histogram: MW"."""
         spec = self.spec()
+        if spec.kind in GUIDES:
+            return GUIDES[spec.kind].title
         if spec.kind == "scatter" and spec.x and spec.y:
             return f"{spec.y} vs {spec.x}"
         if spec.kind == "scatter3d" and spec.x and spec.y and spec.z:

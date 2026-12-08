@@ -181,7 +181,7 @@ class MedChemPlotDialog(ToolDialog):
         names = ctx.apply_results({kind.column: (oids, result)}, label=kind.title)
         column = names[kind.column]
         self.plot = ctx.open_tool("scatter")
-        self.plot.set_spec(x=x_name, y=y_name, color=column, guide=self.kind_key)
+        self.plot.set_spec(kind=self.kind_key, y=y_name, color=column)  # X is the kind's
         ctx.show_message(self.summary(column, oids))
         return self.plot
 

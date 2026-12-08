@@ -71,6 +71,7 @@ KINDS = {
     "box": "Box Plot",
     "density": "Density",
     "radar": "Radar",
+    **{key: guide.title for key, guide in GUIDES.items()},
     "constellation": "Constellation",
     "tmap": "TMAP",
     "network": "Chemical Space Network",
@@ -80,13 +81,15 @@ KINDS = {
 }
 #: drawn by ``scene3d`` on the GPU, imported only when one is first shown
 KINDS_3D = ("scatter3d", "landscape")
+#: scatter plots with fixed axes and their regions or lines behind the points
+MEDCHEM = tuple(GUIDES)
 #: kinds plotting one number column against another
 XY_KINDS = ("scatter", "line", "density", *KINDS_3D)
 CONSTELLATION = "constellation"
 #: kinds colouring their points by a column
-COLORED = ("scatter", "line", "scatter3d", *GRAPH_KINDS, GTM)
+COLORED = ("scatter", *MEDCHEM, "line", "scatter3d", *GRAPH_KINDS, GTM)
 #: kinds sizing their points by a column
-SIZED = ("scatter", "scatter3d", *GRAPH_KINDS, GTM)
+SIZED = ("scatter", *MEDCHEM, "scatter3d", *GRAPH_KINDS, GTM)
 #: kinds drawn from a structure column
 STRUCTURED = (CONSTELLATION, *GRAPH_KINDS)
 #: kinds always coloured along a colour map (counts, heights)
@@ -108,7 +111,6 @@ STATE_KEYS = (
     "fit_model",
     "fit_degree",
     "curve",
-    "guide",
     "aggregate",
     "errors",
     "columns",
@@ -207,7 +209,7 @@ class PlotControls(QObject):
         self.form = form
         self.kind = QComboBox()
         for key, title in KINDS.items():
-            if key == KINDS_3D[0]:
+            if key in (MEDCHEM[0], KINDS_3D[0]):
                 self.kind.insertSeparator(self.kind.count())
             self.kind.addItem(title, key)
         self.kind.setCurrentIndex(max(0, self.kind.findData(kind)))  # unknown kind: scatter
@@ -225,16 +227,6 @@ class PlotControls(QObject):
         self.curve.addItem("None", None)
         for key, title in CURVES.items():
             self.curve.addItem(title, key)
-        self.guide = QComboBox()
-        self.guide.addItem("None", None)
-        for key, guide in GUIDES.items():
-            self.guide.addItem(guide.title, key)
-            self.guide.setItemData(
-                self.guide.count() - 1,
-                f"Expects X: {guide.x_hint}, Y: {guide.y_hint}",
-                Qt.ItemDataRole.ToolTipRole,
-            )
-        self.guide.setToolTip("Reference regions or lines drawn behind the points")
         self.aggregate = QComboBox()
         for key, title in AGGREGATES.items():
             self.aggregate.addItem(title, key)
@@ -261,7 +253,6 @@ class PlotControls(QObject):
             self.color,
             self.size,
             self.curve,
-            self.guide,
             self.aggregate,
             chars=16,
         )
@@ -277,7 +268,6 @@ class PlotControls(QObject):
             ("Size", self.size),
             ("Bins", self.bins),
             ("Curve", self.curve),
-            ("Guide", self.guide),
             ("Summary", self.aggregate),
             ("Axes", self.axes_button),
             ("Summary", self.core_summary),
@@ -313,7 +303,7 @@ class PlotControls(QObject):
         form.addRow("", self.legend)
         self.fill_columns(initial=True)
         self.kind.currentIndexChanged.connect(self._kind_changed)
-        for combo in (self.x, self.y, self.z, self.curve, self.guide, self.aggregate, self.cmap):
+        for combo in (self.x, self.y, self.z, self.curve, self.aggregate, self.cmap):
             combo.currentIndexChanged.connect(self.changed)
         for combo in (
             self.structure, self.core_summary, self.layout, self.edge_color, self.fingerprint,
@@ -517,7 +507,6 @@ class PlotControls(QObject):
             self.fit_model,
             self.fit_degree,
             self.curve,
-            self.guide,
             self.aggregate,
             self.errors,
             self.drop,
@@ -554,24 +543,27 @@ class PlotControls(QObject):
             return text if text and text != NONE else None
 
         kind = self.kind.currentData()
+        guide = GUIDES.get(kind)
+        x, y = name(self.x), name(self.y)
+        if guide is not None:  # fixed axes, named after their columns
+            x, y = guide.x_column, guide.y_column or y
         return PlotSpec(
             kind=kind,
             plot_title=self.plot_title.text().strip(),
-            x_label=self.x_label.text().strip(),
-            y_label=self.y_label.text().strip(),
+            x_label="" if guide else self.x_label.text().strip(),
+            y_label="" if guide else self.y_label.text().strip(),
             z_label=self.z_label.text().strip(),
-            x=name(self.x) if kind not in ("radar", *STRUCTURED) else None,
-            y=name(self.y) if kind in (*XY_KINDS, "box", "bar") else None,
+            x=x if kind not in ("radar", *STRUCTURED) else None,
+            y=y if kind in (*XY_KINDS, *MEDCHEM, "box", "bar") else None,
             color=name(self.color) if kind in (*COLORED, CONSTELLATION) else None,
             size=name(self.size) if kind in SIZED else None,
             bins=self.bins.value() or None
             if kind in ("histogram", "density", "landscape")
             else None,
-            fit=self.fit.isChecked() and kind == "scatter",
+            fit=self.fit.isChecked() and kind in ("scatter", *MEDCHEM),
             fit_model=self.fit_model.currentData(),
             fit_degree=self.fit_degree.value(),
             curve=self.curve.currentData() if kind == "histogram" else None,
-            guide=self.guide.currentData() if kind == "scatter" else None,
             aggregate=self.aggregate.currentData() if kind == "bar" else "mean",
             errors=self.errors.isChecked() and kind == "bar",
             columns=tuple(self.axes) if kind == "radar" else (),
@@ -641,7 +633,6 @@ class PlotControls(QObject):
             "fit_model": spec.fit_model,
             "fit_degree": spec.fit_degree,
             "curve": spec.curve,
-            "guide": spec.guide,
             "aggregate": self.aggregate.currentData(),
             "errors": self.errors.isChecked(),
             "columns": list(self.axes),
@@ -683,7 +674,7 @@ class PlotControls(QObject):
             combos = {"x": self.x, "y": self.y, "z": self.z, "color": self.color}
             combos["size"], combos["structure"] = self.size, self.structure
             combos["edge_groups"] = self.edge_groups
-            pick = {"curve": self.curve, "guide": self.guide, "aggregate": self.aggregate}
+            pick = {"curve": self.curve, "aggregate": self.aggregate}
             pick["fit_model"] = self.fit_model
             pick["summary"], pick["layout"] = self.core_summary, self.layout
             pick["edges"], pick["edge_color"] = self.edges, self.edge_color
@@ -767,6 +758,7 @@ class PlotControls(QObject):
             TMAP: [],
             NETWORK: [],
             GTM: [],
+            **dict.fromkeys(MEDCHEM, numbers),  # X is fixed; LipE's Y is the activity
         }[kind]
         lists = {
             self.x: x_choices,
@@ -805,7 +797,7 @@ class PlotControls(QObject):
     def _show_rows(self) -> None:
         kind = self.kind.currentData()
         shown = {
-            "scatter": (self.x, self.y, self.color, self.size, self.fit_row, self.guide),
+            "scatter": (self.x, self.y, self.color, self.size, self.fit_row),
             "line": (self.x, self.y, self.color),
             "density": (self.x, self.y, self.bins),
             "histogram": (self.x, self.bins, self.curve),
@@ -827,6 +819,7 @@ class PlotControls(QObject):
             TMAP: (self.structure, self.neighbours, self.fingerprint, self.color, self.size),
             NETWORK: self._network_rows(),
             GTM: (self.gtm_map, self.gtm_value, self.color, self.size),
+            **{key: self._medchem_rows(key) for key in MEDCHEM},
         }[kind]
         numbered = self._is_number(self.color) and kind in (*COLORED, CONSTELLATION)
         sized = self._is_number(self.size) and kind in SIZED
@@ -834,7 +827,7 @@ class PlotControls(QObject):
         shown += (self.color_range,) if numbered else ()
         shown += (self.size_range, self.point_sizes) if sized else ()
         shown += (self.core_summary,) if numbered and kind == CONSTELLATION else ()
-        if kind not in ("radar", *GRAPH_KINDS, GTM):  # those draw no axes
+        if kind not in ("radar", *GRAPH_KINDS, GTM, *MEDCHEM):  # no axes, or fixed ones
             shown += (self.x_label, self.y_label)
         shown += (self.z_label,) if kind in KINDS_3D else ()
         if kind == CONSTELLATION or (kind not in KINDS_3D and self._has_legend(kind)):
@@ -845,7 +838,8 @@ class PlotControls(QObject):
         for widget in (*boxes, self.legend):
             self.form.setRowVisible(widget, widget in shown)
         self.labels[self.x].setText("Group by:" if kind in ("box", "bar") else "X:")
-        self.labels[self.y].setText("Values:" if kind in ("box", "bar") else "Y:")
+        y_title = "pActivity:" if kind in MEDCHEM else "Y:"
+        self.labels[self.y].setText("Values:" if kind in ("box", "bar") else y_title)
         self.labels[self.z].setText("Height:" if kind == "landscape" else "Z:")
         self.labels[self.bins].setText("Grid:" if kind == "landscape" else "Bins:")
         self.labels[self.size_range].setText(
@@ -856,6 +850,11 @@ class PlotControls(QObject):
             if kind == "landscape"
             else "Number of bins (Auto picks a width from the data)"
         )
+
+    def _medchem_rows(self, kind: str) -> tuple[QWidget, ...]:
+        """A MedChem plot's axes are fixed; LipE's Y is the activity, which the user picks."""
+        picked = (self.y,) if not GUIDES[kind].y_column else ()
+        return (*picked, self.color, self.size, self.fit_row)
 
     def _has_legend(self, kind: str) -> bool:
         """Whether a 2D plot of *kind* is colored or sized by a column, so draws a legend."""

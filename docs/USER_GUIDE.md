@@ -1199,7 +1199,6 @@ takes Color, Density also takes Bins).
 | Size | Number column | — | — |
 | Bins | — | Number of bins, or Auto | — |
 | Curve | — | Overlay a Normal or Log-normal fit | — |
-| Guide | BOILED-Egg, Golden Triangle or LipE lines drawn behind the points | — | — |
 | Fit | A least-squares curve: Polynomial (pick its **Degree**; 1 is a straight line), Exponential, Logarithmic or Power. One per category when colored by text | — | — |
 
 A **bar chart** has **Group by** (a text column), **Values** (a number column, or (none) to
@@ -1234,7 +1233,7 @@ the choice is saved with the plot.
 **Titles.** **Title**, below **Plot**, draws a title above the plot. **X title**, **Y title**
 and, on a 3D plot, **Z title** name the axes; left empty (**Auto**), an axis is named after its
 column. They are not offered on a Radar plot, a Chemical Space Network, TMAP or GTM, which
-draw no axes. Titles are saved with the plot and with an exported picture.
+draw no axes, nor on the MedChem plots, whose axes are fixed. Titles are saved with the plot and with an exported picture.
 
 Hover over **Fit** (or **Curve**) to see what was drawn: how many points there are, how
 many rows were left out for missing values, and the fit's equation and R² (or μ and σ for a
@@ -1436,6 +1435,14 @@ existing columns** under **More Options**. Hover over **Plot** for what the plot
 | BOILED-Egg | WLOGP against TPSA | The white predicts gut absorption; the yolk, brain penetration (Daina & Zoete 2016). |
 | Golden Triangle | MW against logP | The region favoured for permeability and clearance (Johnson et al. 2009). |
 | Lipophilic Efficiency (LipE) | Potency (pActivity) against logP | Lines of equal LipE = pActivity − logP. |
+
+Each one opens as a plot kind of its own (BOILED-Egg, Golden Triangle or LipE under **Plot** in
+the plot's settings), colored by the column the tool wrote. Its axes are fixed: there are no X,
+Y, **X title** or **Y title** settings, and the axes are named after their columns. A LipE plot
+keeps **pActivity**, the activity column on Y. Color, Size, Fit and Legend work as on a scatter
+plot. Choosing one of these kinds on a table without its columns shows which are missing; run
+the tool from Data ▸ MedChem to calculate them. Documents saved with the older **Guide**
+setting reopen as the matching kind.
 
 ---
 

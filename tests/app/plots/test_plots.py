@@ -448,7 +448,6 @@ def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -
         "fit_model": "polynomial",
         "fit_degree": 1,
         "curve": None,
-        "guide": None,
         "aggregate": "mean",
         "errors": False,
         "columns": ["MW", "pIC50"],

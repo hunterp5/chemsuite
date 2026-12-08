@@ -289,11 +289,12 @@ class Region:
 
 @dataclass(frozen=True)
 class Guide:
-    """Shapes drawn behind a scatter plot, in data coordinates."""
+    """A MedChem plot kind: its fixed axes and the shapes drawn behind its points, in data
+    coordinates."""
 
     title: str
-    x_hint: str  # what the X axis should hold
-    y_hint: str
+    x_column: str  # the descriptor column on X (its title in descriptors.catalog)
+    y_column: str  # on Y; "" for a column the user picks (LipE's pActivity)
     regions: tuple[Region, ...] = ()
     lines: tuple[tuple[float, float, str], ...] = field(default=())  # (slope, intercept, label)
 
@@ -301,8 +302,8 @@ class Guide:
 GUIDES: dict[str, Guide] = {
     "boiled_egg": Guide(
         "BOILED-Egg",
-        "TPSA (polar S, P)",
-        "WLOGP (cLogP)",
+        "TPSA (N,O,S,P)",
+        "cLogP",
         (Region(HIA, HIA_POLYGON, (190, 190, 190)), Region(BBB, BBB_POLYGON, (240, 200, 60))),
     ),
     "golden_triangle": Guide(
@@ -312,9 +313,9 @@ GUIDES: dict[str, Guide] = {
         (Region("Golden Triangle", GOLDEN_TRIANGLE, (225, 180, 40)),),
     ),
     "lipe": Guide(
-        "LipE lines",
+        "LipE",
         "cLogP",
-        "pActivity",
+        "",
         lines=tuple((1.0, c, f"LipE {c:g}") for c in LIPE_LINES),
     ),
 }

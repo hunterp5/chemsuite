@@ -50,6 +50,15 @@ def test_golden_triangle_and_lipe() -> None:
     assert lipe([8.0], [3.0]).tolist() == [5.0]
 
 
+def test_guide_axes_are_the_catalog_columns() -> None:
+    from chemsuite.descriptors.catalog import CATALOG
+
+    titles = {CATALOG[key].title for key in ("TPSA_SP", "MolLogP", "MolWt")}
+    for guide in GUIDES.values():
+        assert guide.x_column in titles
+        assert guide.y_column in titles or not guide.y_column
+
+
 def test_guides_are_closed_shapes_or_lines() -> None:
     for guide in GUIDES.values():
         assert guide.regions or guide.lines

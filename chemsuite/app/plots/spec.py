@@ -26,7 +26,7 @@ Range = tuple[float | None, float | None]
 
 @dataclass(frozen=True)
 class PlotSpec:
-    kind: str = "scatter"  # or "histogram"
+    kind: str = "scatter"  # a key of controls.KINDS (a MedChem kind: a key of GUIDES)
     plot_title: str = ""  # drawn above the plot (and saved with an exported picture)
     x_label: str = ""  # axis titles ("": the column's name)
     y_label: str = ""
@@ -40,7 +40,6 @@ class PlotSpec:
     fit_model: str = "polynomial"  # scatter fit: a key of analysis.statistics.CURVE_MODELS
     fit_degree: int = 1  # scatter fit, polynomial: 1 is a straight line
     curve: str | None = None  # histogram: "normal" or "lognormal" density overlay
-    guide: str | None = None  # scatter: a key of GUIDES (BOILED-Egg, Golden Triangle, LipE)
     aggregate: str = "mean"  # bar: a key of AGGREGATES
     errors: bool = False  # bar: standard deviation whiskers (with "mean")
     columns: tuple[str, ...] = ()  # radar: the axes

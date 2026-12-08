@@ -30,7 +30,7 @@ from PySide6.QtCore import QPointF
 from PySide6.QtGui import QColor, QPolygonF
 from PySide6.QtWidgets import QGraphicsPolygonItem
 
-from chemsuite.analysis.medchem_space import GUIDES
+from chemsuite.analysis.medchem_space import GUIDES, Guide
 from chemsuite.core.table import Table
 from chemsuite.core.table.columns import NUMBER
 from chemsuite.plotting.data import BLANK_LABEL, OTHER_LABEL, categories, numbers, xy
@@ -123,11 +123,15 @@ class ScatterRenderer:
         """Draw; returns a status line."""
         self.clear()
         self.spec = spec
+        guide = GUIDES.get(spec.kind)
         if not spec.x or not spec.y:
-            return "Choose number columns for X and Y."
+            return "Choose a pActivity column." if guide else "Choose number columns for X and Y."
+        if guide is not None and not (spec.x in table and spec.y in table):
+            needed = " and ".join(c for c in (spec.x, spec.y) if c not in table)
+            return f"No {needed} column: use Data ▸ MedChem ▸ {guide.title}…"
         data = xy(table, spec.x, spec.y, oids)
         self.oids, self.x, self.y = data.oids, data.x, data.y
-        self._draw_guide(spec.guide)
+        self._draw_guide(guide)
         self._draw_points(table, spec)
         self.plot.setLabel("bottom", spec.x)
         self.plot.setLabel("left", spec.y)
@@ -176,9 +180,8 @@ class ScatterRenderer:
             self._layers.append(layer)
         self.plot.addItem(self._overlay)
 
-    def _draw_guide(self, key: str | None) -> None:
-        """Regions and reference lines behind the points, in data coordinates."""
-        guide = GUIDES.get(key or "")
+    def _draw_guide(self, guide: Guide | None) -> None:
+        """A MedChem plot's regions and reference lines behind the points, in data coordinates."""
         if guide is None:
             return
         for region in guide.regions:
@@ -944,6 +947,7 @@ class RadarRenderer:
 
 RENDERERS = {
     "scatter": ScatterRenderer,
+    **dict.fromkeys(GUIDES, ScatterRenderer),
     "line": LineRenderer,
     "histogram": HistogramRenderer,
     "bar": BarRenderer,
