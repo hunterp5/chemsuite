@@ -34,5 +34,6 @@ TOOL = Tool(
     open=_open,
     requires=("rdkit",),
     needs_structures=True,
-    tip="Predict hERG blockade and human microsomal clearance, each with an interval.",
+    tip="Predict hERG blockade and human microsomal clearance, each as a class with the "
+    "classes the model cannot rule out.",
 )

@@ -46,8 +46,8 @@ SCRIPT = "scripts/admet/train.py"
 #: endpoint id -> the pin for its archive. Filled by ``train.py --ship``, which prints these
 #: lines; a model refitted without updating them fails the test rather than shipping silently.
 PINS: dict[str, Pin] = {
-    "herg": Pin(20058603, "1fb9c35c76eb7584c415341abf83371fd9ff10f1ba0e85849dc738ba581bd43a"),
-    "hlm_clint": Pin(3800339, "f8cdfa21bd9b5e098741235457204216d9e1dee4ced704f32e52b472743bb3b2"),
+    "herg": Pin(28501249, "17aa90bc3a4e2346e21346abcf1c7366f709cba01d2996388d2510d71cafb499"),
+    "hlm_clint": Pin(1790870, "6d1484a786e501e5d430fca7ec257387c65dda00268f9c8eb7c6db25c7d2fc91"),
 }
 
 

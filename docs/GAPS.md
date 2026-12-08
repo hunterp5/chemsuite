@@ -100,7 +100,7 @@ endpoints a safety or DMPK scientist asks about:
 | Endpoint | Status | Why it matters |
 |---|---|---|
 | CYP inhibition | **Next on the roadmap** (§7.0f phase C). `scripts/cyp/{fetch,curate,benchmark}.py` exist; nothing in `chemsuite/` or the app yet. The OpenADMET source's licence is unsettled and must be answered before anything fitted from it ships. | Drug-drug interactions. |
-| **hERG** | **Done 2026-12-03** ([ADMET_PLAN.md](ADMET_PLAN.md)): `chemsuite/admet/`, a pIC50 regression on 21,313 CC-BY-4.0 compounds. | The single safety endpoint chemists ask about most; cardiac liability kills programs late and expensively. |
+| **hERG** | **Done 2026-12-03** ([ADMET_PLAN.md](ADMET_PLAN.md)): `chemsuite/admet/`, on 21,313 CC-BY-4.0 compounds. Shipped as a **class** split at 10 µM (2026-12-04): the pIC50 regression was fitted, held up off its training chemistry, and was still dropped because the data spans barely more than the assay's own reproducibility. | The single safety endpoint chemists ask about most; cardiac liability kills programs late and expensively. |
 | **Metabolic clearance** (microsomal, hepatocyte) | **Done 2026-12-03**, human microsomal, as a *classification*: 31% of the public values sit on the assay's lower limit, so a rate could not be reported honestly. Rat clearance comes almost free from the same file. | Governs dose and half-life. The other half of the DMPK picture that permeability started. |
 | Plasma protein binding | Nothing. | Converts total to free concentration; needed to interpret everything else. |
 | Blood-brain barrier | Nothing. | Only matters for CNS programs, but matters absolutely there. |

@@ -46,6 +46,12 @@ from chemsuite.tools.qsar.columns import names_for, values_for
 from chemsuite.tools.qsar.work import PARALLEL_FROM
 
 #: output key -> (label in the dialog, tooltip)
+#:
+#: ``interval`` is one checkbox over two shapes of answer, because one package's endpoints can
+#: be regressions and another's classes: it writes the low and high of a regression, and the
+#: confidence and the classes that cannot be ruled out of a classification. The label follows
+#: the endpoints actually offered (:func:`interval_label`), so a dialog whose endpoints are all
+#: classes does not offer a chemist an "Interval" that writes no interval.
 OUTPUTS = {
     "interval": (
         "Interval",
@@ -60,6 +66,21 @@ OUTPUTS = {
     ),
 }
 DEFAULT_OUTPUTS = ("interval",)
+
+#: what the ``interval`` row is called, and its tooltip, when every endpoint is a classification
+CLASS_INTERVAL = (
+    "Confidence",
+    "How strongly the model prefers the class it chose, and every class it cannot rule out at "
+    "its confidence. Both classes at once means it is genuinely unsure, which is more useful "
+    "than a forced answer.",
+)
+
+
+def interval_label(endpoints: Sequence[Endpoint]) -> tuple[str, str]:
+    """What to call the ``interval`` output for *endpoints*, and its tooltip."""
+    if endpoints and all(endpoint.task == "classification" for endpoint in endpoints):
+        return CLASS_INTERVAL
+    return OUTPUTS["interval"]
 
 
 class EndpointDialog(ToolDialog):
@@ -107,6 +128,8 @@ class EndpointDialog(ToolDialog):
         layout.setSpacing(4)
         self.outputs: dict[str, QCheckBox] = {}
         for key, (label, tip) in OUTPUTS.items():
+            if key == "interval":
+                label, tip = interval_label(self.available)
             box = QCheckBox(label)
             box.setToolTip(tip)
             box.setChecked(key in DEFAULT_OUTPUTS)

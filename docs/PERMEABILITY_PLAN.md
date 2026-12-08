@@ -132,8 +132,8 @@ Refitted at the `standard` budget — the full zoo rather than its four cheapest
 
 | Endpoint | Candidate | MAE | RMSE | R² | Spearman | Features | Archive | Fit |
 |---|---|---|---|---|---|---|---|---|
-| `mdck_er` | SVR | **0.360** | 0.481 | 0.512 | 0.732 | 92 / 103 | 3.7 MB | 27.9 min |
-| `caco2` | random forest | **0.354** | 0.454 | 0.655 | — | 88 / 103 | 8.8 MB | 20.0 min |
+| `mdck_er` | SVR | **0.360** | 0.481 | 0.512 | 0.732 | 92 / 103 | 1.8 MB | 27.9 min |
+| `caco2` | random forest | **0.354** | 0.454 | 0.655 | — | 88 / 103 | 3.2 MB | 20.0 min |
 
 The bigger budget was worth it: MDCK improved 0.370 → 0.360 and Caco-2 0.372 → 0.354, and in
 both cases a different estimator won than at `quick`. MDCK's shipped model also beats the

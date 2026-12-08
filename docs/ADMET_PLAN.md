@@ -1,14 +1,15 @@
 # hERG and clearance: two endpoints on chemsuite's own QSAR engine
 
-Decided 2026-12-02, built 2026-12-03. **Two endpoints ship** — hERG blockade as pIC50 and human
-liver microsomal clearance as a class — each as a `.csqm` archive fitted by `chemsuite/qsar` and
-applied in numpy, from descriptors alone. They live in `chemsuite/admet/`, a new package that
+Decided 2026-12-02, built 2026-12-03, hERG refitted as a class 2026-12-04. **Two endpoints
+ship** — hERG blockade and human liver microsomal clearance, **both as classes** — each as a
+`.csqm` archive fitted by `chemsuite/qsar` and applied in numpy, from descriptors alone. They live in `chemsuite/admet/`, a new package that
 will also host plasma protein binding, blood-brain barrier and Ames when those are curated.
 
 This is [PERMEABILITY_PLAN.md](PERMEABILITY_PLAN.md)'s arrangement a second time, deliberately:
 the reason permeability was not a new modelling package is the reason these are not either, and
 nothing was learned since that changes it. What is new here is that **both endpoints are
-censored**, in two different ways, and most of this document is about what that forced.
+censored**, in two different ways, and most of this document is about what that forced — in the
+end, a class for each, for two unrelated reasons.
 
 Why these two, out of [GAPS.md](GAPS.md)'s list: hERG because cardiac liability kills programs
 late and expensively and it is the safety endpoint chemists ask about first; clearance because
@@ -47,7 +48,7 @@ each tool is a subclass that names them.
 
 | Endpoint | Ships | Task | Unit | Source | License | Curated rows |
 |---|---|---|---|---|---|---|
-| `herg` | **yes** | regression | pIC50 | Arab et al. 2023, Zenodo 8359714 v5 | **CC BY 4.0** | **21,313** |
+| `herg` | **yes** | classification | class, cut at 10 µM | Arab et al. 2023, Zenodo 8359714 v5 | **CC BY 4.0** | **21,313** |
 | `hlm_clint` | **yes** | classification | Stable / Cleared | Fang et al. 2023, Biogen public ADME set, commit `b00df00` | **MIT** | **3,086** |
 
 Both are attribution-only, so an archive fitted from them ships under GPL-3.0-or-later with the
@@ -116,7 +117,9 @@ these six values 27% of all rows
 Unlike a floor pile-up these are interior, so the bound check does not fire; `spikes()` in
 `curate.py` is what puts them on the record, and it prints them on every run.
 
-**They are kept, and the endpoint stays a regression.** Three options were weighed:
+**They are kept, and the endpoint is a class, cut strictly above pIC50 5.0.** Four options were
+weighed; the first three were weighed on 2026-12-03 and the last one replaced the choice on
+2026-12-04, after the regression had been fitted and measured.
 
 - *Drop the imputed rows.* Rejected: it would leave a model that has only ever seen blockers,
   and "did not block" is real information.
@@ -124,12 +127,33 @@ Unlike a floor pile-up these are interior, so the bound check does not fire; `sp
   exactly 5.0 mean "greater than 10 µM", i.e. **not** a blocker, and a `>=` test labels every
   one of them a blocker — 14% of the set mislabeled in the direction that matters most. A
   threshold of 5.5 avoids both spikes and gives 29/71, which was a real option.
-- *Keep them, stay a regression.* Chosen. Two-thirds of the data is genuinely continuous,
-  chemists want a number with an error bar, and the external sets give a real out-of-domain
-  check.
+- *Keep them, stay a regression.* Chosen on 2026-12-03, fitted, and then **superseded**.
+- *Classify strictly above pIC50 5.0.* **Chosen 2026-12-04.** Note the inequality: `> 5.0`
+  rather than `>= 5.0` is what separates this from the option rejected above, and it inverts
+  that objection exactly. The 2,983 rows at exactly 5.00 land on the **Clear** side, which is
+  what "IC50 above 10 µM" means, so the pile that would have been 14% mislabeled as blockers is
+  instead 14% correctly labeled as non-blockers — and they are the clearest examples in the set
+  of a compound measured and found not to block. The split is 46.8% / 53.2%. 10 µM is also the
+  conventional liability line, so the boundary is not an artifact of this file.
 
-The cost is stated rather than hidden, in the module docstring, the NOTICE and the user guide: a
-predicted pIC50 near 4.5 to 5.0 means *no measurable block*, not a precise number.
+**Why the regression was dropped after it was fitted.** It worked, and the numbers are kept
+below as the evidence: out of fold r² 0.466, Spearman 0.669, and — the figure this plan said was
+the one worth reading — it held up off its training chemistry, r² 0.430 at Tanimoto ≤ 0.7 and
+0.314 at ≤ 0.6, where a published multi-source hERG regression reaches r² −0.09. That is at or
+above the top of the published scaffold-split range (0.32 to 0.46).
+
+What killed it is the dynamic range, which no amount of search budget touches. The 21,313 values
+span a standard deviation of **0.872 log units**, and pooled hERG IC50 reproduces between
+laboratories to about 0.5 log. So the best achievable r² is near 0.67 and the best achievable
+RMSE near 0.50; the fit reached RMSE 0.637, within 0.14 log of that floor. The model was
+therefore close to as good as this data allows — and still carried a 0.44 log mean error, a
+**2.8-fold error in IC50**. A number with that error, printed in a table next to a structure, is
+a number a chemist is right to distrust, and the class it implies is the part that was reliable
+anyway (Spearman 0.669).
+
+The remaining cost is stated rather than hidden, in the module docstring, the NOTICE and the
+user guide: the class is a call at 10 µM, not a potency, and a compound close to the line is
+exactly the one to measure rather than to trust.
 
 ### What else curation does
 
@@ -201,7 +225,9 @@ permeability work.
 Out-of-fold, scaffold split, `quick` budget, seed 0, on the Windows PC (2026-12-03). Every
 figure is the engine's own `Fitted.scores`.
 
-**hERG blockade** (21,313 compounds, pIC50):
+**hERG blockade, as the regression that was fitted first** (21,313 compounds, pIC50). These
+are kept because they are the evidence the class decision rests on, not because they describe
+anything that ships:
 
 | Arm | Candidate | MAE | RMSE | R² | Spearman | Features kept | Minutes |
 |---|---|---|---|---|---|---|---|
@@ -215,6 +241,33 @@ subset second:
 |---|---|---|---|---|
 | `plain` | 0.594 | 0.586 | **0.515** | **0.513** |
 | `descriptors` | **0.592** | **0.581** | 0.529 | 0.521 |
+
+**hERG blockade, as the class that ships** (21,313 compounds, Clear / Blocker, cut strictly
+above pIC50 5.0, `quick`, seed 0, 2026-12-04):
+
+| Arm | Candidate | ROC-AUC | Balanced accuracy | MCC | PR-AUC | Calibration | Features kept | Minutes |
+|---|---|---|---|---|---|---|---|---|
+| `descriptors` | rf | **0.853** | **0.769** | **0.542** | 0.842 | 0.060 | 91 / 103 | 653.5 |
+
+Two things to read honestly off that row. **The pool was not re-compared as a class:** only
+`descriptors` was refitted, because the regression's comparison had already closed the
+fingerprint question on this endpoint — a tie out of fold and a split verdict out of domain —
+and clearance had closed it the same way. If a `plain` class arm is ever wanted it is one
+command, but nothing about thresholding a column makes 2,048 sparse descriptors earn their
+width when they did not earn it twice already. **And a different estimator wins:** random
+forests rather than the gradient boosting that won the regression, which is the same thing
+clearance showed when it moved to support vectors — the estimator suits the task, not the
+endpoint.
+
+The 653.5 minutes is also the real reason the budget question below closes the way it does, and
+it is worth flagging as **unexplained**: the same pool at the same budget and seed took 72.9
+minutes as a regression and nine times that as a classification. `quick` takes the top four
+candidates of each task and the two sets are near-identical in kind (`hgb, rf, svr, ridge`
+against `hgb, rf, svc, logistic`), so a kernel machine on 21,313 rows is in both. Two things
+could account for it and neither was measured: an RBF `SVC` needing far more iterations than
+the `SVR` on the same points, or simple contention — this run shared the PC overnight with the
+MD benchmark described in `docs/MD_PLAN.md`. It is recorded rather than explained because the
+decision does not turn on it: at either reading, `standard` on this endpoint is days.
 
 **Human microsomal clearance** (3,086 compounds, Stable / Cleared):
 
@@ -239,7 +292,11 @@ were crowding out a model that suited the problem better.
 minutes against 121.1 on hERG, 4.7 against 11.4 on clearance. Being a 103-column pool is also
 what makes the shipped archives small and the standard budget affordable at all.
 
-**The out-of-domain numbers are the result worth keeping.** hERG predicts at 0.51 to 0.59 log
+**The out-of-domain numbers are the result worth keeping** — still of the regression, and **not
+yet measured for the class that ships**: `train.py` gated external scoring to regressions, so
+the class fit never got it. The gate is fixed, and the `--ship` run is the first that will
+produce them; this paragraph and the table above it are about the regression until then.
+hERG predicts at 0.51 to 0.59 log
 MAE on compounds held out by Tanimoto cap, with Spearman 0.56 and 0.66 — against the r =
 0.05–0.10 that the November 2026 natural-products benchmark measured for three commercial ADMET
 predictors off their training chemistry. The degradation from in-fold is real but ordinary:
@@ -256,29 +313,58 @@ quotes, because they are the numbers the shipped archives produce.
 
 | Endpoint | Budget | Candidate | Score | Features | Archive | Fit |
 |---|---|---|---|---|---|---|
-| `herg` | `quick` | gradient boosting | MAE 0.442 log, RMSE 0.647, R² 0.449, Spearman 0.657 | 91 / 103 | 20.1 MB | 91.4 min |
-| `hlm_clint` | `standard` | support vectors (RBF) | ROC-AUC 0.812, balanced accuracy 0.713, MCC 0.469 | 92 / 103 | 3.8 MB | 62.1 min |
+| `herg` | `quick` | random forest | ROC-AUC 0.853, balanced accuracy 0.769, MCC 0.542 | 91 / 103 | 28.5 MB | 83.4 min |
+| `hlm_clint` | `standard` | support vectors (RBF) | ROC-AUC 0.812, balanced accuracy 0.713, MCC 0.469 | 92 / 103 | 1.8 MB | 62.1 min |
 
-**hERG ships at `quick`, and that is a cost decision, stated.** The budget was costed before it
-was chosen: `quick` is 237 estimator fits and took 91 minutes on 21,313 rows; `standard` is
-2,489 fits, which is 8 to 15 hours on the same machine. That is affordable as an overnight run
-and is worth doing — it is written up as the open follow-up below — but it was not worth holding
-the endpoint back for, on a model whose training values were merged under a full log unit of
-agreement and whose clearance sibling got *nothing measurable* from the same step up. Refitting
-at `standard` requires only a rerun, a new pin and new goldens; nothing else about the endpoint
-changes.
+**hERG ships at `quick`, and the budget question is closed** (2026-12-06, the user's call). It
+was a cost decision when the endpoint was a regression, and becoming a class settled it.
+**The 653.5 minutes first recorded for `quick` was wrong** and is corrected here (2026-12-07):
+refitting it with the PC to itself took **83.4 minutes** and reproduced the out-of-fold scores in
+this table exactly, so the original figure was wall clock from a run sharing the machine with the
+detached `standard` attempt of 2026-12-04 — it measured contention, not the search.
+`standard` is 2,489 estimator fits against `quick`'s 237, which on the corrected timing scales to
+roughly **15 hours: one long overnight, not the days it appeared to be.** The cost argument is
+therefore much weaker than it looked, and the detached attempt proves nothing either way
+(`samples/admet/standard-trial/run.log` stops one minute in, after the pool was built).
+What closes the question is not the cost, then, but that
+there is nothing left for the budget to buy: the endpoint's ceiling is the data, which is why
+the regression was dropped in the first place, and clearance got *nothing measurable* from the
+same step up (ROC-AUC 0.812 at `standard` against 0.832 at `quick`, the same winning estimator,
+inside the scatter at 3,086 rows). A larger budget on a column thresholded at 10 µM is spending
+days to chase a boundary the assay itself does not resolve. If it is ever reopened it needs only
+a rerun, a new pin and new goldens; nothing else about the endpoint changes.
 
-**The hERG archive is 20.1 MB**, against permeability's 3.7 and 8.8 MB, because a `.csqm`
+**The hERG archive is 28.5 MB**, against permeability's 1.8 and 3.2 MB, because a `.csqm`
 carries the identifiers and measured values of everything it was fitted on and this one was
 fitted on 21,313 compounds. That is the price of the archive being refinable later rather than a
-black box, and it is paid in the repository: `chemsuite/admet/data` is 24 MB, on top of
-permeability's 12 MB.
+black box, and it is paid in the repository: `chemsuite/admet/data` is 30 MB, on top of
+permeability's 5 MB.
 
-**The textbook cases come out right**, checked through the tool's own path and now pinned in
-`tests/admet/admet_golden.json`: astemizole 8.08, dofetilide 7.91, cisapride 7.40, terfenadine
-7.28 — the three withdrawn over this channel and one deliberate class III antiarrhythmic — while
-metformin, paracetamol, ibuprofen and atenolol all land between 4.5 and 5.0, which reads as *no
-measurable block* rather than as a number. Clearance separates the same set correctly, including
+**The archives are deflated** (2026-12-07). `Model.pack` writes `np.savez_compressed`, where it
+had written `np.savez`, which took hERG from 103.9 MB to 28.5, clearance from 3.8 to 1.8, Caco-2
+from 8.8 to 3.2 and MDCK from 3.7 to 1.8 — the node arrays repeat enough to deflate 2–4x. What
+prompted it is that the class model came to **99.05 MiB uncompressed, under GitHub's 100 MiB
+limit by less than a megabyte**, so any later refit that grew the forest would have been refused
+outright. The existing three were repacked rather than refitted: every array was read back and
+compared byte for byte before its file was replaced, so the arrays are untouched, predictions are
+unchanged, and the only golden that moved is hERG's own, for the unrelated reason that it became
+a class. All four pins moved, because the bytes did.
+
+**The textbook cases come out right, with two thin calls worth recording.** They are checked
+through the tool's own path and pinned in `tests/admet/admet_golden.json`, which `golden.py`
+rewrote for the class model on 2026-12-07. `test_the_textbook_herg_calls_hold` reads the chosen
+class by name rather than comparing two numbers, so a model calling everything *Clear* cannot
+pass it. Terfenadine (0.904), astemizole (0.968), cisapride (0.885), dofetilide (0.808) and
+verapamil (0.971) all come back *Blocker* — the three withdrawn over this channel, one deliberate
+class III antiarrhythmic and one known blocker — while metformin, paracetamol, ibuprofen,
+atenolol, propranolol, ethanol, glycine and benzamidine come back *Clear*, and benzene is the one
+case flagged outside the domain. **Two sit just over the line and should not:** caffeine *Blocker*
+at 0.580 and midazolam *Blocker* at 0.615, neither a cardiac liability over this channel at any
+exposure that matters. The test asserts only terfenadine, astemizole and metformin, so neither is
+covered by it; they are the boundary behavior the *Possible* class set exists to express, and at
+0.58 and 0.62 both are the kind of call the class set should be read for rather than the label.
+Clearance
+separates the same set correctly, including
 the cases that are easy to get wrong in both directions: midazolam and propranolol *Cleared*
 (CYP3A4 archetype, and high first-pass), atenolol and metformin *Stable* (both cleared renally,
 not by microsomes).

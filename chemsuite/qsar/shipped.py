@@ -61,6 +61,7 @@ import numpy as np
 
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.qsar import features
+from chemsuite.qsar.apply import ModelError
 from chemsuite.qsar.model import Model, Prediction, load
 
 #: Every regression endpoint whose value is a base-10 logarithm, as its training data reports it.
@@ -268,6 +269,27 @@ def _classes(model: Model) -> int:
     return 0 if model.classes is None else int(model.classes.size)
 
 
+def task_mismatch(endpoint: Endpoint, model: Model) -> None:
+    """Refuse an archive whose task is not the one its endpoint declares.
+
+    The endpoint table and the archive are edited in different places — the table in Python a
+    reviewer reads, the archive by a training run that can take hours — so they can disagree,
+    and an endpoint refitted from a regression to a classification is exactly when they do.
+    Nothing downstream notices on its own: the pin checks only size and SHA-256, so an archive
+    that is simply the *previous* model passes it, and from there
+    :class:`EndpointResults` splits on ``endpoint.task`` while
+    :meth:`~chemsuite.qsar.model.Model.predict` splits on the model's, which ends in an
+    unreadable failure several layers down the table writer rather than a sentence naming the
+    fix. One string compare per chunk is cheap enough to pay always.
+    """
+    if model.task != endpoint.task:
+        raise ModelError(
+            f"the {endpoint.id} archive is a {model.task} but {endpoint.id} is declared a "
+            f"{endpoint.task}. The shipped archive is out of step with the endpoint table: "
+            f"refit it with its training script's --ship and update its pin."
+        )
+
+
 def predict_chunk(
     cells: Sequence[Cell],
     endpoints: Sequence[Endpoint],
@@ -280,6 +302,7 @@ def predict_chunk(
     counted = False
     for endpoint in endpoints:
         model = model_for(endpoint)
+        task_mismatch(endpoint, model)
         results = out.per_endpoint[endpoint.id]
         pool = features.build(cells, model.recipe, executor=executor)
         said = model.predict(pool.x)

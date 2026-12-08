@@ -41,8 +41,9 @@ imputed numbers — 13.6% on exactly 5.0 ("IC50 > 10 uM"), 5.2% on 4.52 ("> 30 u
 cluster between 4.4 and 4.7 — because a compound that did not block is recorded as if it were
 measured at the top concentration. These are not dropped: "did not block" is real information,
 and dropping them would leave a model that has only ever seen blockers. They are **reported**,
-here and in the plan, because they are the reason a predicted pIC50 near 4.5 to 5.0 should be
-read as "no measurable block" rather than as a number. Unlike a floor pile-up they are
+here and in the plan, because they are what fixes where the shipped model's class boundary
+goes: the endpoint is cut *strictly above* pIC50 5.0, so every one of these "did not block"
+rows lands on the Clear side rather than being labelled a blocker. Unlike a floor pile-up they are
 interior, so the bound rule does not fire; :func:`spikes` is what puts them on the record.
 
 A plausibility window is applied to hERG (:data:`HERG_WINDOW`): the source carries a handful of

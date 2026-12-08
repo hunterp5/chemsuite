@@ -226,7 +226,9 @@ class Model:
         for name, value in self.weights.arrays.items():
             arrays[f"w_{name}"] = np.asarray(value)
         buffer = io.BytesIO()
-        np.savez(buffer, **arrays)
+        # Compressed: the node arrays are repetitive enough to deflate 3-4x, and an archive
+        # ships in the repository. The arrays are unchanged, so predictions are unaffected.
+        np.savez_compressed(buffer, **arrays)
         return buffer.getvalue()
 
     def to_bytes(self) -> bytes:

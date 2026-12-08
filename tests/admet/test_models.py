@@ -55,12 +55,18 @@ def test_an_unknown_endpoint_is_an_error() -> None:
         by_id("no_such_endpoint")
 
 
-def test_herg_is_a_regression_and_clearance_is_a_classification() -> None:
-    """The decision the plan turns on: clearance cannot be a regression, because 31% of its
-    training values sit on the assay's lower limit. If this ever flips, the curation and the
-    plan are out of step with the code."""
-    assert by_id("herg").task == "regression"
-    assert by_id("herg").unit == "pIC50"
+def test_both_endpoints_are_classifications_and_neither_claims_a_unit() -> None:
+    """The decision the plan turns on, and it went the same way twice for different reasons.
+
+    Clearance cannot be a regression because 31% of its training values sit on the assay's
+    lower limit. hERG could have been one, and was fitted as one, but its 21,313 values span
+    0.872 log units against the 0.5 log that pooled hERG IC50 reproduces to between
+    laboratories, so the number carried a 0.44 log error a chemist would be right to distrust;
+    it ships as a class split at 10 µM. If either flips, the curation and the plan are out of
+    step with the code.
+    """
+    assert by_id("herg").task == "classification"
+    assert by_id("herg").unit == ""
     assert by_id("hlm_clint").task == "classification"
     assert by_id("hlm_clint").unit == ""
 

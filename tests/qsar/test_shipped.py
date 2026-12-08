@@ -99,9 +99,10 @@ def test_a_model_that_is_not_installed_names_itself_rather_than_guessing(tmp_pat
 class FakeModel:
     """Enough of a model for the loop: a recipe the pool can be built from, and a prediction."""
 
-    def __init__(self) -> None:
+    def __init__(self, task: str = "regression") -> None:
         self.recipe = None
         self.classes = None
+        self.task = task
         self.asked = 0
 
 
@@ -138,3 +139,28 @@ def test_forget_models_drops_the_cache(tmp_path, monkeypatch) -> None:
     shipped.forget_models()
     assert shipped.model_once(path, "test") == "model"
     assert len(loaded) == 2
+
+
+def test_an_archive_whose_task_is_not_the_endpoints_is_refused(monkeypatch) -> None:
+    """An endpoint refitted from a regression to a classification is the case this catches.
+
+    The pin checks size and SHA-256 only, so the *previous* archive passes it: nothing else
+    notices, and the run used to die several layers down the table writer with a TypeError
+    about an unsized object. The message has to name the fix instead.
+    """
+
+    class Pool:
+        x = np.zeros((1, 1))
+        usable = np.array([True])
+
+    monkeypatch.setattr(shipped.features, "build", lambda *a, **k: Pool())
+    endpoint = an_endpoint("classification")
+
+    with pytest.raises(shipped.ModelError, match="is a regression but x is declared a class"):
+        shipped.predict(["CCO"], [endpoint], model_for=lambda e: FakeModel("regression"))
+
+
+def test_an_archive_matching_its_endpoints_task_is_let_through() -> None:
+    """The guard is one string compare, so it must not reject the ordinary case."""
+    shipped.task_mismatch(an_endpoint("regression"), FakeModel("regression"))
+    shipped.task_mismatch(an_endpoint("classification"), FakeModel("classification"))

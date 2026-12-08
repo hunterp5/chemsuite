@@ -1,4 +1,4 @@
-# Handoff: state of play (updated 2026-12-06, on Windows)
+# Handoff: state of play (updated 2026-12-08, on Windows)
 
 The rules live in `CLAUDE.md`; this file is only what is in flight, so the next session on the
 other machine can pick it up. Update it at the end of a session that leaves work open.
@@ -16,6 +16,36 @@ other machine can pick it up. Update it at the end of a session that leaves work
   this PC is not evidence of a regression — rerun the files that matter with `-n 0`, which is
   green. Not investigated further; reopen only if it starts happening on Linux CI too.
 
+
+- **Docking was ~70x more work than it needed to be, fixed 2026-12-08 (Windows), not yet tried
+  by hand in the app.** The user reported 10 ligands carrying 354 conformers between them
+  taking far too long, and that it behaved "like it is docking each conformer individually" —
+  which it was: `_dock_job` flattened every ensemble into the job list, so each conformer was
+  its own Vina search at exhaustiveness 16, and `_merged` then threw all but the asked-for
+  poses away. Three changes, all measured on this PC (6 physical / 12 logical cores, 32 GB):
+  - **At most `Method ▸ Conformers` conformers of a ligand are docked, and that now defaults
+    to 1** (`dockable`/`dockable_many` take a `cap`; `DEFAULT_CONFORMERS` 4 → 1). Vina turns
+    the rotatable bonds itself, so an ensemble's conformers largely repeat one search. A
+    rescore passes `cap=0` (no cap) — there each pose is its own thing to score.
+  - **`Options.exhaustiveness` 16 → 8**, Vina's own default; the dialog still raises it.
+  - **The receptor is written once a run, not once a ligand** (`vina.written`, a `Written` the
+    `Job` carries; `dock_one`/`score_only` take `files=`), and the pool is sized by a new
+    `parallel.child_workers()` — one per hardware thread but one, budgeted at `CHILD_MB = 600`,
+    rather than `default_workers()`' one per physical core but one at 250 MB.
+  - **Measurements** (Vina 1.2.7, 5GNK pocket fixture, exhaustiveness 8, 22x17x17 Å box, the
+    bench script was scratch and is not kept): one ligand alone 58.8–85.6 s with a **561 MB
+    peak working set** — well over `WORKER_MB` — and a receptor PDBQT of 0.11 MB. 12 ligands at
+    5 workers ran 3.2–3.6 a minute, at 11 workers 4.2–4.9, at 12 once 6.5; so the old sizing
+    left half of a 12-thread machine idle. The per-ligand time rises as the count does (68 s to
+    110 s), which is expected — it is throughput that matters for a library.
+  - **The user turned down** defaulting the Dock dialog's Column to a 3D structure column
+    (tried, then reverted at their request: since Vina rotates bonds itself it does not
+    matter). `ToolContext` has no `three_d_structure_column`; don't add one back without asking.
+  - Tests: `tests/macromolecule/dock/test_run.py` (+2, the receptor written once and the rigid
+    case), `tests/core/test_machine.py` (+1 parametrized over `child_workers`),
+    `tests/tools/macromolecule/test_dock_ui.py` (+1 that a run costs its ligands and not their
+    conformers, and three updated for the cap). Green, with `tests/macromolecule/dock`,
+    `tests/core`, `tests/test_architecture.py` and `tests/test_import_boundaries.py`.
 
 - **Flexible-receptor docking, done 2026-12-06 (Windows), not yet tried by hand in the app.**
   The bundled Vina 1.2.7 already takes `--flex` and Meeko already writes the flexible half of
@@ -59,44 +89,80 @@ other machine can pick it up. Update it at the end of a session that leaves work
   and `test_tools_import_no_other_tools_internals` holds it; `app/` subpackages are layered
   (`test_the_app_layers_point_down`); 23 unused definitions removed. **On the Mac:** the
   launcher moved to `chemsuite.app.main`, so rerun `pip install -e .`. **Owed:** move
-  `tools/qsar/endpoint_dialog.py` to `tools/shared` once the ADMET/permeability work in the tree
-  is committed, then empty `TOOL_CROSS_IMPORTS`. **Next to split:** `macromolecule/workspace/session.py`
-  (997 of 1,000 lines) and `core/table/table.py` (~990).
+  `tools/qsar/endpoint_dialog.py` to `tools/shared` — the ADMET/permeability work it waited on
+  was committed 2026-12-08, so this is unblocked — then empty `TOOL_CROSS_IMPORTS`. **`macromolecule/workspace/session.py` is split**
+  (2026-12-06, see the flexible-docking entry): the focus and pose builders moved to
+  `workspace/focus.py` and it is now 907 lines. **Next to split:** `core/table/table.py` (~990).
 
-- **ADMET done: hERG and clearance ship** (2026-12-04, Windows; [docs/ADMET_PLAN.md](docs/ADMET_PLAN.md),
-  ROADMAP tier 3). `chemsuite/admet/` with Chemistry ▸ Calculate ▸ ADMET…, both models fitted
-  and pinned, goldens written, 305 tests green. The shipped-model machinery and the dialog now
-  live once in `chemsuite/qsar/shipped.py` and `chemsuite/tools/qsar/endpoint_dialog.py`, with
-  permeability moved onto them (its goldens unchanged, which is what made that safe).
+- **ADMET: hERG ships as a class, and the fit is done** (2026-12-07, Windows;
+  [docs/ADMET_PLAN.md](docs/ADMET_PLAN.md), ROADMAP tier 3). `chemsuite/admet/` with
+  Chemistry ▸ Calculate ▸ ADMET…. Both endpoints ship and are pinned. **hERG is a
+  classification** (Clear / Blocker, cut *strictly above* pIC50 5.0) in the code, tests, docs
+  **and now the archive**: the `--ship descriptors --endpoint herg --budget quick` run was made
+  and `chemsuite/admet/data/herg.csqm` is the class fit (random forest on the 103-column
+  descriptor pool, 21,313 rows, 28,501,249 bytes, pinned by size and SHA-256 in
+  `chemsuite/admet/models.py`). Out of fold: **ROC-AUC 0.853, PR-AUC 0.842, MCC 0.542,
+  balanced accuracy 0.769, calibration 0.06**.
+
+  `pytest tests/admet tests/qsar tests/permeability tests/tools/admet tests/tools/qsar` is
+  **312 passed, 2 skipped** (2026-12-08). The four tests an earlier version of this entry
+  listed as failing on the stale archive all pass, and so does
+  `tests/app/document/test_tools.py::test_tools_fill_slots_among_menu_commands`, which the same
+  entry reported broken by Chemistry ▸ Calculate ▸ ADMET… being added without the test's
+  `calculate` list being extended.
+
+  **What is still owed** (docs only, no compute): the out-of-domain table and the
+  "out-of-domain numbers are the result worth keeping" paragraph in `docs/ADMET_PLAN.md` still
+  describe the **regression** and say the class model's external numbers are not yet measured.
+  The `--ship` run did score the external sets, but it printed those numbers rather than
+  storing them — the archive's `_meta.npy` holds the out-of-fold scores and the reliability
+  block, no external ones — so they have to come from that run's output if it was kept, or from
+  scoring the two Tanimoto-capped sets again against the shipped archive. The textbook-cases
+  paragraph **is** updated (it now lists class probabilities: terfenadine 0.904, astemizole
+  0.968, cisapride 0.885, dofetilide 0.808), and no `ADMET_HERG_EXTERNAL` placeholder is left
+  in `docs/USER_GUIDE.md`.
+
+  The shipped-model machinery and the dialog live once in `chemsuite/qsar/shipped.py` and
+  `chemsuite/tools/qsar/endpoint_dialog.py`, with permeability moved onto them (its goldens
+  unchanged, which is what made that safe). One checkbox covers both shapes of answer:
+  `interval_label()` calls it **Confidence** when every endpoint is a class, **Interval** when
+  any is a regression, so ADMET never offers a chemist an interval it does not write.
   **What a reader should know before touching it:**
   - **The `descriptors` pool ships for both** — the 2,048-column fingerprint block earned
     nothing on either endpoint, as it earned nothing for permeability. On hERG the two arms tie
     (0.438 vs 0.442 log MAE, a gap one fifteenth of the shipping margin); on clearance the
-    narrow pool wins outright and a different estimator wins with it.
-  - **hERG is fitted at `quick` on purpose**, and this is the one open follow-up: 237 fits and
-    91 min, against `standard`'s 2,489 fits and an estimated 8–15 h on this PC. A rerun needs
-    only a new pin and `golden.py` again.
-  - **A `standard` trial for hERG was started detached on 2026-12-04 at 16:19** and is expected
-    to take 8–15 h, so it probably outlived the session that started it. It writes
-    `samples/admet/standard-trial/run.log`, its archive beside that log, and its record to
-    `samples/admet/herg.descriptors.standard.json` — all inside the git-ignored `samples/`, and
-    `--into` points it away from the package **on purpose**, so that an unattended run cannot
-    overwrite the archive the pin and the goldens describe. To finish it: compare its MAE with
-    the shipped 0.442, and only if it wins, move the archive into `chemsuite/admet/data/`,
-    paste the printed `Pin(...)` line into `models.PINS`, rerun `scripts/admet/golden.py` and
-    update the two tables in `docs/ADMET_PLAN.md` and the figures in the user guide. If it is
-    not a clear win, record the number beside clearance's and close the question for both.
-    If the log stops short, the PC was interrupted: nothing is corrupted, because nothing
-    outside `samples/` is touched until someone moves it.
+    narrow pool wins outright and a different estimator wins with it. **The pool was not
+    re-compared once hERG became a class** — only `descriptors` was refitted, on the strength of
+    that tie and of clearance's verdict. A `plain` class arm is one command if anyone wants it.
+    A different estimator does win as a class, though: random forest, not the regression's
+    gradient boosting.
+  - **hERG stays at `quick` and the budget question is CLOSED** (2026-12-06, the user's call,
+    written up in the plan). The `standard` trial started detached on 2026-12-04 at 16:19
+    **died**: `samples/admet/standard-trial/run.log` stops one minute in, right after the pool
+    was built, and no archive was written. Nothing was corrupted, because `--into` pointed it
+    at `samples/` on purpose. It is not being retried: `quick` on this pool measured 653.5 min,
+    so `standard`'s 2,489 fits are days rather than an overnight, and the endpoint's ceiling is
+    the data, not the search — which is the same reason the regression was dropped.
+  - **The class fit took 653.5 min against the regression's 72.9, on the same pool, budget and
+    seed, and that is unexplained.** Recorded in the plan rather than diagnosed. The two likely
+    causes, neither measured: an RBF `SVC` needing far more iterations than the `SVR` (`quick`
+    takes four candidates per task and a kernel machine is in both sets), or contention — it
+    shared the PC overnight with the MD benchmark. Worth knowing before costing another fit.
   - **`standard` bought nothing measurable on clearance** (ROC-AUC 0.812 against `quick`'s
     0.832, same winning estimator, inside the scatter at 3,086 rows) — the opposite of what
     permeability found at a similar size. Don't assume a budget transfers between endpoints.
+  - **A shipped archive whose task is not its endpoint's is now refused** by
+    `shipped.task_mismatch()`, called once per chunk in `predict_chunk` (so permeability gets it
+    too). This was found by doing exactly what this refit does: the pin checks only size and
+    SHA-256, so the *previous* archive passes it, and the mismatch used to end as
+    `TypeError: len() of unsized object` inside `core/table/columns.py` instead of a sentence
+    saying refit and repin. Two tests in `tests/qsar/test_shipped.py` hold it.
   - **The admet and golden tests are silent until a model is built** (they skip when the archive
     is missing), so a green suite on a machine without `chemsuite/admet/data/*.csqm` says much
     less than it looks like it does. That is how the first shipped clearance archive got as far
     as being pinned with its classes stored as `0` and `1`: `CLASS_NAMES` in `train.py` now
     names them **Stable** and **Cleared** and refuses an unnamed classification endpoint.
-  - `chemsuite/admet/data` is **24 MB** in the repository (hERG alone is 20.1 MB, because a
+  - `chemsuite/admet/data` is **29 MB** in the repository (hERG alone is 28.5 MB, because a
     `.csqm` carries the keys and values of all 21,313 training compounds), on top of
     permeability's 12 MB.
 
@@ -108,6 +174,49 @@ other machine can pick it up. Update it at the end of a session that leaves work
   (`product >> a.b`) and chemsuite's named templates run forwards — a text box for retro SMARTS,
   a second template set, or leave it out. Nothing else of phases 5 and 6 is open.
 
+- **MD D1 built: Tools ▸ Simulate… and the Simulations pane (2026-12-07, Windows; "D1 as
+  built" in `docs/MD_PLAN.md`, the user guide's Simulate).** A run of a prepared protein goes on
+  a new job lane (`LONG`, beside the queue) in a worker of its own. Its record is kept with
+  the document (`md_runs` in the protein workspace), and its files are in `cache/md/runs/<key>`
+  (`simulate/pipeline.py` writes them). Local tests pass: `test_pipeline` (including one real
+  crambin run under `-m openmm`), `test_jobs*`, `test_md_runs`, `test_simulate_ui` (including
+  a real run through the app path under `-m openmm`), `test_runner`, `test_protein_tool`,
+  `test_minimise_ui`, and the architecture and import ratchets. Fixed on the way: a WSL
+  interpreter was sent the trajectory's Windows path. **Not done yet:** a run by hand in the app
+  on 5GNK (descriptors computed while it goes, Stop, save and reopen). `md_review` still runs its own copy of the chain (see MD_PLAN).
+- **MD D2 built: a run plays on its protein (2026-12-07, Windows; "D2 as built" in
+  `docs/MD_PLAN.md`).** Play in the Simulations pane; the models bar steps the frames (time
+  beside the count, ✕ Stop Playing), fitted on Cα, solvent not drawn, a live run growing as it
+  writes. Frames live on `Display.frames`, never in `Display.structure` (an edit would save them
+  into the `.csd`). The atom map comes from `system.json`, since `run.json` is written only at
+  the end. Tests: `test_display_frames`, workspace and tools `test_played`, `test_simulate_ui`,
+  `test_protein_ui`, `test_protein_tool`, ratchets: green. **Owed by hand in the app on 5GNK,
+  with D1's check:** play while running, scrub, Focus Ligand at a late frame, save/reopen,
+  edit → stops.
+- **MD D3 built: restraints from a selection (2026-12-07, Windows; "D3" in
+  `docs/MD_PLAN.md`).** The user's calls: kept on the protein and managed in a pane; Freeze is
+  a 100 kcal/mol/Å² hold, not zero mass; on for the whole run. Store
+  `workspace/md_restraints.py`, pane `ui/restraints.py`, bridge `tools/macromolecule/
+  restraints.py`, engine `simulate/restraints.py` and two forces in `worker_md` (`_hold_user`).
+  Tests: `test_restraints` (engine), `test_md_restraints`, `test_restraints_ui`, the worker's
+  expression test and a `-m openmm` crambin run held by a distance and a freeze: green.
+  **Owed by hand on 5GNK** with D1/D2/D4's checks: hold the hinge, a distance on its H-bond,
+  freeze a far loop, run 1 ns, play it, and Analyze… (the frozen loop's RMSF near 0).
+  **Next:** D5 (checkpoints, the GPU per run) or D6 (a bonded metal model).
+- **MD D4 built: Analyze… (2026-12-07, Windows; "D4 as built" in `docs/MD_PLAN.md`).** The
+  user's calls: per-frame numbers in a new table window with a line plot; cluster
+  representatives as ligand rows in the document's table. Engine `simulate/frames_analysis.py`
+  (RMSD, RMSF, interaction occupancy, GROMOS clusters) on the player's fitted frames; bridge
+  `tools/macromolecule/md_analysis.py` and its dialog; a cluster row shows its frame while the
+  run plays (`follow.py`). Tests: `test_frames_analysis`, `test_md_analysis`, `test_simulate_ui`
+  (and its `-m openmm` real run), ratchets: green. **Owed by hand on 5GNK** with D1/D2's
+  checks: Analyze… a 1 ns run, the window and plot, RMSF colors, cluster rows and the jump.
+  **Next:** D3 (restraints from a selection) or D5 (checkpoints, the GPU per run).
+  **Known edge, not fixed:** a cluster row keeps its frame's *index* in the player's strided
+  list. A run over the 512 MB cap played while running (stride from the protocol), stopped
+  early and analyzed (stride from what was written) has two strides, and the jump lands on the
+  wrong frame. Rare at today's sizes (5GNK at 10 ps is ~1,000 frames); keeping the frame's time
+  instead of its index would fix it.
 - **MD gate passed; Minimize on by default (2026-12-06, Windows; details in `docs/MD_PLAN.md`).**
   - **The protocol (set B):** 4 fs with hydrogen mass 3, restraints released in stages, 1 ns
     equilibration. Metals are held by their contacts (D6 stage 1, labeled in every result):
@@ -160,49 +269,6 @@ other machine can pick it up. Update it at the end of a session that leaves work
   hidden features; saved under `pharmacophores` of the protein workspace, remapped by session
   files, moved with its protein by Superpose in the same undo step), the layer
   (`macromolecule/look/pharmacophore.py`, on new `spheres`/`cones` in `look/mesh.py`) and
-- **MD D1 built: Tools ▸ Simulate… and the Simulations pane (2026-12-07, Windows; "D1 as
-  built" in `docs/MD_PLAN.md`, the user guide's Simulate).** A run of a prepared protein goes on
-  a new job lane (`LONG`, beside the queue) in a worker of its own. Its record is kept with
-  the document (`md_runs` in the protein workspace), and its files are in `cache/md/runs/<key>`
-  (`simulate/pipeline.py` writes them). Local tests pass: `test_pipeline` (including one real
-  crambin run under `-m openmm`), `test_jobs*`, `test_md_runs`, `test_simulate_ui` (including
-  a real run through the app path under `-m openmm`), `test_runner`, `test_protein_tool`,
-  `test_minimise_ui`, and the architecture and import ratchets. Fixed on the way: a WSL
-  interpreter was sent the trajectory's Windows path. **Not done yet:** a run by hand in the app
-  on 5GNK (descriptors computed while it goes, Stop, save and reopen). `md_review` still runs its own copy of the chain (see MD_PLAN).
-- **MD D2 built: a run plays on its protein (2026-12-07, Windows; "D2 as built" in
-  `docs/MD_PLAN.md`).** Play in the Simulations pane; the models bar steps the frames (time
-  beside the count, ✕ Stop Playing), fitted on Cα, solvent not drawn, a live run growing as it
-  writes. Frames live on `Display.frames`, never in `Display.structure` (an edit would save them
-  into the `.csd`). The atom map comes from `system.json`, since `run.json` is written only at
-  the end. Tests: `test_display_frames`, workspace and tools `test_played`, `test_simulate_ui`,
-  `test_protein_ui`, `test_protein_tool`, ratchets: green. **Owed by hand in the app on 5GNK,
-  with D1's check:** play while running, scrub, Focus Ligand at a late frame, save/reopen,
-  edit → stops.
-- **MD D3 built: restraints from a selection (2026-12-07, Windows; "D3" in
-  `docs/MD_PLAN.md`).** The user's calls: kept on the protein and managed in a pane; Freeze is
-  a 100 kcal/mol/Å² hold, not zero mass; on for the whole run. Store
-  `workspace/md_restraints.py`, pane `ui/restraints.py`, bridge `tools/macromolecule/
-  restraints.py`, engine `simulate/restraints.py` and two forces in `worker_md` (`_hold_user`).
-  Tests: `test_restraints` (engine), `test_md_restraints`, `test_restraints_ui`, the worker's
-  expression test and a `-m openmm` crambin run held by a distance and a freeze: green.
-  **Owed by hand on 5GNK** with D1/D2/D4's checks: hold the hinge, a distance on its H-bond,
-  freeze a far loop, run 1 ns, play it, and Analyze… (the frozen loop's RMSF near 0).
-  **Next:** D5 (checkpoints, the GPU per run) or D6 (a bonded metal model).
-- **MD D4 built: Analyze… (2026-12-07, Windows; "D4 as built" in `docs/MD_PLAN.md`).** The
-  user's calls: per-frame numbers in a new table window with a line plot; cluster
-  representatives as ligand rows in the document's table. Engine `simulate/frames_analysis.py`
-  (RMSD, RMSF, interaction occupancy, GROMOS clusters) on the player's fitted frames; bridge
-  `tools/macromolecule/md_analysis.py` and its dialog; a cluster row shows its frame while the
-  run plays (`follow.py`). Tests: `test_frames_analysis`, `test_md_analysis`, `test_simulate_ui`
-  (and its `-m openmm` real run), ratchets: green. **Owed by hand on 5GNK** with D1/D2's
-  checks: Analyze… a 1 ns run, the window and plot, RMSF colors, cluster rows and the jump.
-  **Next:** D3 (restraints from a selection) or D5 (checkpoints, the GPU per run).
-  **Known edge, not fixed:** a cluster row keeps its frame's *index* in the player's strided
-  list. A run over the 512 MB cap played while running (stride from the protocol), stopped
-  early and analyzed (stride from what was written) has two strides, and the jump lands on the
-  wrong frame. Rare at today's sizes (5GNK at 10 ps is ~1,000 frames); keeping the frame's time
-  instead of its index would fix it.
   **Tools ▸ Pharmacophores** (`macromolecule/ui/pharmacophores.py`, the bridge in
   `tools/macromolecule/pharmacophore.py`), 31 tests. Where it differs from the plan's H2
   bullets is listed at the top of `docs/PHARMACOPHORE_PLAN.md` — worth reading before H3, in

@@ -1729,7 +1729,7 @@ network, and score several thousand structures a minute from 2D descriptors alon
 
 | Endpoint | What the assay measures | How to read it |
 |---|---|---|
-| hERG blockade | Block of the hERG potassium channel, pooled from patch clamp and radioligand binding | pIC50. Above about 5.0 (an IC50 of 10 µM) is usually read as a liability worth measuring. |
+| hERG blockade | Block of the hERG potassium channel, pooled from patch clamp and radioligand binding | *Clear* or *Blocker*, split at an IC50 of 10 µM, with a confidence. |
 | Human microsomal clearance | Whether human liver microsomes turn the compound over | *Stable* or *Cleared*, with a confidence. |
 
 **Clearance is a class and not a rate, on purpose.** 31% of the public measurements sit exactly
@@ -1737,26 +1737,30 @@ on the assay's lower limit of quantitation — those are the compounds that did 
 all. A column that is a third pinned to its floor cannot honestly be fitted as a number, so the
 endpoint is thresholded at that limit into the two answers the data can actually support.
 
-**A hERG prediction near 4.5 to 5.0 means "no measurable block", not a precise number.** A
-compound that did not block is recorded in the public data as though it had been measured at the
-top test concentration, so 14% of the training values are exactly 5.00 (meaning "IC50 above
-10 µM") and another 13% sit on other round thresholds. Those rows are kept, because "did not
-block" is real information, but it leaves the bottom of the scale lumpy. Read a low prediction as
-*clean*, not as a measurement.
+**hERG is a class and not a pIC50, for a different reason.** A potency was fitted first and then
+dropped. The public values span barely more than the assay's own reproducibility — a standard
+deviation of 0.87 of a log unit, against the roughly 0.5 log that pooled hERG IC50 repeats to
+between laboratories — so the number came with a typical error of 0.44 log, a **2.8-fold error
+in IC50**. The model ranked compounds well, and that ranking is what the class keeps; the digits
+it could not support are what the class drops. The boundary is drawn *strictly above* pIC50 5.0,
+which matters: a compound that did not block is recorded in the public data as though it had
+been measured at the top test concentration, so 14% of the training values are exactly 5.00,
+meaning "IC50 above 10 µM" — and a strict cut puts every one of them on the *Clear* side, where
+they belong.
 
 - **Input.** A structure column and the rows, and one checkbox per endpoint. Salts are not
   reduced for you — run Standardize first if your structures carry counter-ions, because the
   models were fitted on single, neutralized fragments.
-- **Columns.** Each endpoint writes its own, and the prediction is always written. *Interval* and
-  *Applicability* are optional:
+- **Columns.** Each endpoint writes its own, and the prediction is always written. *Confidence*
+  and *Applicability* are optional. (The same checkbox is called *Interval* under Permeability,
+  where the endpoints are numbers rather than classes.)
 
   | Column | Meaning |
   |---|---|
-  | hERG pIC50 Predicted | The predicted pIC50. |
-  | hERG pIC50 Low, hERG pIC50 High | The range the measured value should fall in, at the model's confidence. |
+  | hERG Predicted | *Clear* or *Blocker*. |
   | HLM Clearance Predicted | *Stable* or *Cleared*. |
-  | HLM Clearance Confidence | How strongly the model prefers that class. |
-  | HLM Clearance Possible | Every class the interval cannot rule out. Both classes at once means the model is genuinely unsure, which is more useful than a forced answer. |
+  | *Endpoint* Confidence | How strongly the model prefers the class it chose. |
+  | *Endpoint* Possible | Every class the model cannot rule out at that confidence. Both classes at once means it is genuinely unsure, which is more useful than a forced answer. |
   | *Endpoint* Distance | How far the compound sits from that model's training set. |
   | *Endpoint* In Domain | Whether that distance is within the range the training compounds themselves span. |
 
@@ -1768,32 +1772,41 @@ block" is real information, but it leaves the bottom of the scale lumpy. Read a 
 
   | Endpoint | Compounds | Accuracy |
   |---|---|---|
-  | hERG blockade | 21,313 | 0.44 log mean absolute error, R² 0.45, Spearman 0.66 |
+  | hERG blockade | 21,313 | ROC-AUC 0.85, balanced accuracy 0.77 |
   | Human microsomal clearance | 3,086 | ROC-AUC 0.81, balanced accuracy 0.71 |
 
-  For hERG that is about 0.44 of a log unit typically — against training data whose own readings
-  were merged under a full log unit of tolerance, because every public hERG compilation pools
-  assay types and cell lines under one number. The model is close to as consistent as the data it
-  learned from, and a prediction quoted to two decimals is false precision.
+  Both are two-class calls, so read ROC-AUC as how reliably the model puts a worse compound
+  above a better one, and balanced accuracy as how often it is right when both answers are
+  treated as equally important.
 
-- **hERG holds up on unfamiliar chemistry, which is unusual.** On two external sets capped by
-  Tanimoto similarity to the training set — compounds deliberately unlike anything fitted — it
-  predicts at 0.59 and 0.53 log mean absolute error, with Spearman 0.56 and 0.66. For context, a
-  2026 natural-products benchmark found three commercial ADMET predictors correlating r =
-  0.05–0.10 with measurement once off their training chemistry. Accuracy does fall away from the
-  in-fold figure, but it does not collapse.
-- **Read the interval, and the class set, not just the answer.** Both are calibrated against
-  predictions the model never fitted on, so they mean what they say. For clearance, *Possible*
-  listing both classes is the model telling you it cannot separate them for this compound.
-- **A prediction outside the domain is one the interval was never calibrated for.** Worth knowing
-  from the measurement above: on those external sets the in-domain subset scored barely better
-  than the whole set, so the applicability flag is a warning about an individual compound sitting
-  far from anything seen, not a filter that rescues an average. When In Domain says No, treat the
-  number as a guess.
+- **hERG is also checked on unfamiliar chemistry.** Its source ships two external sets capped by
+  Tanimoto similarity to the training set — compounds deliberately unlike anything fitted — and
+  the model is scored on both. That check is the one worth trusting: a 2026 natural-products
+  benchmark found three commercial ADMET predictors correlating r = 0.05–0.10 with measurement
+  once off their training chemistry, so holding up there is not a given.
+  | External set | Compounds | Accuracy |
+  |---|---|---|
+  | Similarity capped at 0.7 | 415 | ROC-AUC 0.86, balanced accuracy 0.79 |
+  | Similarity capped at 0.6 | 223 | ROC-AUC 0.81, balanced accuracy 0.71 |
+
+  The looser set holds the table's accuracy almost exactly; the stricter one gives up about
+  0.05 ROC-AUC. So accuracy does fall away as the chemistry gets less familiar, and a prediction
+  on chemistry unlike your series should be read accordingly.
+- **Read the class set, not just the answer.** It is calibrated against predictions the model
+  never fitted on, so it means what it says: *Possible* listing both classes is the model telling
+  you it cannot separate them for this compound. For hERG that is the signal to measure, and it
+  is the honest form of the compounds that used to come back as a pIC50 near the boundary.
+- **A prediction outside the domain is one the class set was never calibrated for.** The
+  applicability flag is a warning about an individual compound sitting far from anything the
+  model has seen, not a filter that rescues an average: when hERG was fitted as a potency, the
+  in-domain subset of those external sets scored barely better than the whole set. When In
+  Domain says No, treat the answer as a guess.
 - **Limits.**
   - These are screening aids for ranking a series, not measurements, and neither replaces an
     assay before a decision that matters.
   - hERG block is one cardiac liability among several; Nav1.5 and Cav1.2 are not predicted here.
+  - Neither endpoint gives a potency. *Blocker* means "blocks below 10 µM", not how strongly,
+    so two blockers cannot be ranked against each other by these columns.
   - Microsomes see cytochrome P450 and little else. A compound cleared by aldehyde oxidase, by a
     UGT or in the gut wall can read *Stable* and still disappear in vivo, and nothing here
     predicts human clearance or half-life.
@@ -2638,15 +2651,6 @@ charges used, the platform, the time and the OpenMM version. A run that ends bey
 Limit, or with two atoms closer than 2.2 Å, is marked ⚠. The report, and how the protein was
 prepared and minimized, are saved with the document.
 
-### Dock
-
-**Tools ▸ Dock…** docks the document's ligands into a pocket with
-[AutoDock Vina](https://github.com/ccsb-scripps/AutoDock-Vina) 1.2.7, which ships with
-chemsuite (Apache-2.0; no download and nothing to install). The poses are kept with the
-protein and listed in the **Poses** panel beside the pocket they were docked into, since that
-is where the work was done; **Copy to Table** puts the ones you choose into the table, where
-each becomes a row linked to its protein, draws in its pocket when its row is current, and
-answers plots, filters and SAR as anything else does.
 ### Simulate
 
 **Tools ▸ Simulate…** (in the viewer's **Tools** menu) runs molecular dynamics of a prepared
@@ -2803,6 +2807,15 @@ the run are left out of every measure. The analysis shows its progress in the **
 can be stopped there. If the protein is edited while it runs, the frames table still opens, but
 nothing is colored and no rows are added.
 
+### Dock
+
+**Tools ▸ Dock…** docks the document's ligands into a pocket with
+[AutoDock Vina](https://github.com/ccsb-scripps/AutoDock-Vina) 1.2.7, which ships with
+chemsuite (Apache-2.0; no download and nothing to install). The poses are kept with the
+protein and listed in the **Poses** panel beside the pocket they were docked into, since that
+is where the work was done; **Copy to Table** puts the ones you choose into the table, where
+each becomes a row linked to its protein, draws in its pocket when its row is current, and
+answers plots, filters and SAR as anything else does.
 
 Prepare the protein first: Vina types an atom by the hydrogens on it, so a structure with none
 is turned away with a line pointing at **Tools ▸ Prepare…**.
@@ -3749,7 +3762,8 @@ each pick is the compound farthest from all the earlier picks.
 
 ### Cluster
 
-Data ▸ Cluster… groups compounds using one of three methods:
+Data ▸ Cluster… groups compounds by fingerprints, number columns, or both, using one of three
+methods:
 
 | Method | You set |
 |---|---|

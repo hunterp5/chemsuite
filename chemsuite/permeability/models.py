@@ -49,8 +49,8 @@ SCRIPT = "scripts/permeability/train.py"
 #: endpoint id -> the pin for its archive. Filled by ``train.py --ship``, which prints these
 #: lines; a model refitted without updating them fails the test rather than shipping silently.
 PINS: dict[str, Pin] = {
-    "mdck_er": Pin(3714371, "57fc718bdcece446b2d5de16c109dec3740482c888984efa96cf96090aa77ff3"),
-    "caco2": Pin(8750375, "726b733a92ec370c468958c4e70ab3f18f5380a2c9aa65049a914bc5b2091e7c"),
+    "mdck_er": Pin(1800941, "77c353a41d36482e13a063aa7763e084f1f2c771bcb8dc1d8107ca23ff69dbd0"),
+    "caco2": Pin(3164625, "08b3d1921a67b7a191c9af496907882cde6c75f7bf699d003ce1417c5f245329"),
 }
 
 

@@ -89,37 +89,34 @@ def test_the_dialog_shows_no_helper_text(chem) -> None:
 
 
 @installed
-def test_it_writes_a_pic50_with_an_interval_for_herg(chem, qtbot) -> None:
+def test_it_writes_a_class_and_a_class_set_for_herg(chem, qtbot) -> None:
+    """hERG is a classification too, split at 10 µM, so it writes a label and not a pIC50."""
     table = chem.workspace.table
     dialog = chem.open_tool("predict_admet")
     for endpoint_id, box in dialog.endpoints.items():
         box.setChecked(endpoint_id == "herg")
     dialog.outputs["domain"].setChecked(True)
     dialog.run()
-    qtbot.waitUntil(lambda: "hERG pIC50 Predicted" in table.column_names, timeout=120_000)
+    qtbot.waitUntil(lambda: "hERG Predicted" in table.column_names, timeout=120_000)
 
-    assert [name for name in table.column_names if name.startswith("hERG pIC50")] == [
-        "hERG pIC50 Predicted",
-        "hERG pIC50 Low",
-        "hERG pIC50 High",
-        "hERG pIC50 Distance",
-        "hERG pIC50 In Domain",
+    assert [name for name in table.column_names if name.startswith("hERG")] == [
+        "hERG Predicted",
+        "hERG Confidence",
+        "hERG Possible",
+        "hERG Distance",
+        "hERG In Domain",
     ]
     assert not [name for name in table.column_names if name.startswith("HLM Clearance")]
 
     terfenadine, metformin, _verapamil, blank = (int(oid) for oid in table.oids)
-    # the interval brackets the prediction, and a blank row gets nothing
     for oid in (terfenadine, metformin):
-        low = float(table.cell("hERG pIC50 Low", oid))
-        high = float(table.cell("hERG pIC50 High", oid))
-        assert low <= float(table.cell("hERG pIC50 Predicted", oid)) <= high
-    assert table.cell("hERG pIC50 Predicted", blank) == ""
+        assert table.cell("hERG Predicted", oid) in {"Clear", "Blocker"}
+    assert table.cell("hERG Predicted", blank) == ""
 
-    # the ordering hERG is known for: terfenadine was withdrawn over this channel, metformin
-    # does not touch it. This is the model's sanity check, not its evaluation.
-    assert float(table.cell("hERG pIC50 Predicted", terfenadine)) > float(
-        table.cell("hERG pIC50 Predicted", metformin)
-    )
+    # the call hERG is known for: terfenadine was withdrawn over this channel, metformin does
+    # not touch it. This is the model's sanity check, not its evaluation.
+    assert table.cell("hERG Predicted", terfenadine) == "Blocker"
+    assert table.cell("hERG Predicted", metformin) == "Clear"
 
 
 @installed
@@ -153,8 +150,36 @@ def test_the_column_contract_for_each_task_is_pinned() -> None:
         "HLM Clearance Confidence",
         "HLM Clearance Possible",
     ]
-    assert names_for("hERG pIC50", ["prediction", "interval"], "regression") == [
-        "hERG pIC50 Predicted",
-        "hERG pIC50 Low",
-        "hERG pIC50 High",
+    assert names_for("hERG", ["prediction", "interval"], "classification") == [
+        "hERG Predicted",
+        "hERG Confidence",
+        "hERG Possible",
     ]
+    # a regression endpoint would write an interval instead; nothing ADMET ships is one today
+    assert names_for("Papp", ["prediction", "interval"], "regression") == [
+        "Papp Predicted",
+        "Papp Low",
+        "Papp High",
+    ]
+
+
+def test_the_interval_row_is_called_confidence_when_every_endpoint_is_a_class() -> None:
+    """One checkbox covers two shapes of answer, so its label follows the endpoints.
+
+    ADMET's are both classes, so "Interval" would name a column it never writes; permeability's
+    are both regressions and keep it.
+    """
+    from chemsuite.admet import ENDPOINTS as ADMET
+    from chemsuite.permeability import ENDPOINTS as PERMEABILITY
+    from chemsuite.tools.qsar.endpoint_dialog import interval_label
+
+    assert interval_label(ADMET)[0] == "Confidence"
+    assert interval_label(PERMEABILITY)[0] == "Interval"
+    # a mixed package keeps the regression wording, which is the one that needs the warning
+    assert interval_label(ADMET + PERMEABILITY)[0] == "Interval"
+
+
+@installed
+def test_the_dialog_offers_confidence_rather_than_interval(chem) -> None:
+    dialog = chem.open_tool("predict_admet")
+    assert dialog.outputs["interval"].text() == "Confidence"

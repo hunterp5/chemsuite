@@ -112,14 +112,21 @@ def test_the_golden_file_agrees_with_the_package_about_each_endpoint(golden) -> 
         assert len(entry["predicted"]) == len(golden["names"])
 
 
-def test_the_textbook_herg_ordering_holds(golden, said) -> None:
+def test_the_textbook_herg_calls_hold(golden, said) -> None:
     """A sanity check on the chemistry, not an evaluation: terfenadine and astemizole were
-    withdrawn over this channel, and metformin does not come near it."""
+    withdrawn over this channel, and metformin does not come near it.
+
+    hERG ships as a class, so this reads the chosen class by name rather than comparing two
+    numbers — a class index happens to order the same way, which would let a model that called
+    everything Clear pass.
+    """
     if "herg" not in said:
         pytest.skip("herg is not built in this checkout")
     order = list(golden["names"])
     herg = said["herg"]
-    metformin = herg.predicted[order.index("metformin")]
+    names = shipped.model(by_id("herg")).classes
+    called = {name: str(names[int(herg.predicted[order.index(name)])]) for name in order}
 
     for blocker in ("terfenadine", "astemizole"):
-        assert herg.predicted[order.index(blocker)] > metformin
+        assert called[blocker] == "Blocker", f"{blocker} is a withdrawn hERG blocker"
+    assert called["metformin"] == "Clear"

@@ -74,7 +74,7 @@ import numpy as np
 from chemsuite.descriptors.catalog import PKA_KEYS
 from chemsuite.qsar import features
 from chemsuite.qsar.fit import Fitted, fit, scaffold_groups
-from chemsuite.qsar.metrics import regression_scores
+from chemsuite.qsar.metrics import classification_scores, regression_scores
 from chemsuite.qsar.model import Model
 from chemsuite.qsar.recipe import BUDGETS, Recipe, default_descriptors, default_fingerprints
 from chemsuite.qsar.splits import as_groups
@@ -89,9 +89,26 @@ PKA_MARGIN = 0.05
 
 #: Each endpoint's task, its title, and the external sets to score it on.
 ENDPOINTS = {
-    "herg": ("regression", "hERG blockade", ("eval60", "eval70")),
+    "herg": ("classification", "hERG blockade", ("eval60", "eval70")),
     "hlm_clint": ("classification", "Human microsomal clearance", ()),
 }
+
+#: endpoint -> the value a classification cuts its curated column at, strictly above.
+#:
+#: Only hERG needs one: ``curate.py`` writes the measured pIC50, because that is the data, while
+#: where to cut it is a modelling decision that belongs here. 5.0 is both the conventional
+#: 10 µM liability line and the one place the cut is *forced*: 14.0% of the 21,313 values sit on
+#: exactly 5.00, which in these sources means "IC50 above 10 µM" rather than a measurement of
+#: 10 µM, so a strict ``> 5.0`` puts every censored non-blocker on the non-blocker side instead
+#: of scattering it across the boundary. It splits 46.8% / 53.2%.
+#:
+#: Why hERG is a class at all, when the data is a number: the 21,313 values span only 0.872 log
+#: units, barely above the 0.5 log that pooled hERG IC50 reproduces to between laboratories, so
+#: a regression's error (RMSE 0.637 out of fold) sits close to the noise floor and no search
+#: budget moves it. The regression ranked well — Spearman 0.669 out of fold, still 0.556 on
+#: chemistry capped at Tanimoto 0.6 — but a 0.44 log MAE is a 2.8-fold error in IC50, which is
+#: a number a chemist would be right to distrust. docs/ADMET_PLAN.md records both.
+THRESHOLDS: dict[str, float] = {"herg": 5.0}
 
 #: endpoint -> what to call each class, in the order its curated values sort.
 #:
@@ -100,6 +117,7 @@ ENDPOINTS = {
 #: anywhere to say which way round it is. A classification endpoint without an entry here is
 #: refused rather than named after its numbers.
 CLASS_NAMES: dict[str, tuple[str, ...]] = {
+    "herg": ("Clear", "Blocker"),
     "hlm_clint": ("Stable", "Cleared"),
 }
 
@@ -157,6 +175,9 @@ def classes_for(
     """The class labels and the target the engine wants: indices for a classification."""
     if task != "classification":
         return None, values
+    cut = THRESHOLDS.get(endpoint)
+    if cut is not None:
+        values = (values > cut).astype(np.float64)
     found = sorted(set(values.tolist()))
     names = CLASS_NAMES.get(endpoint)
     if names is None:
@@ -188,21 +209,53 @@ def score_external(model: Model, endpoint: str, suffix: str, workers: int | None
     rows = np.flatnonzero(usable)
     if rows.size == 0:
         return {"set": suffix, "rows": 0}
-    truth, guess = values[rows], np.asarray(said.predicted, dtype=np.float64)[rows]
-    scores = regression_scores(truth, guess)
-    inside = said.inside
+    truth = values[rows]
+    guess = np.asarray(said.predicted, dtype=np.float64)[rows]
+    columns = None
+    if said.scores is not None:
+        columns = np.asarray(said.scores, dtype=np.float64).reshape(len(values), -1)[rows]
     record = {
         "set": suffix,
         "rows": int(rows.size),
         "unusable": int((~pool.usable).sum()),
-        "scores": scores,
+        "scores": scored(endpoint, model, truth, guess, columns),
     }
-    if inside is not None:
-        in_domain = np.asarray(inside, dtype=np.bool_)[rows]
-        record["in_domain"] = int(in_domain.sum())
-        if in_domain.sum() >= 20:
-            record["scores_in_domain"] = regression_scores(truth[in_domain], guess[in_domain])
+    if said.inside is not None:
+        keep = np.asarray(said.inside, dtype=np.bool_)[rows]
+        record["in_domain"] = int(keep.sum())
+        if keep.sum() >= 20:
+            record["scores_in_domain"] = scored(
+                endpoint,
+                model,
+                truth[keep],
+                guess[keep],
+                None if columns is None else columns[keep],
+            )
     return record
+
+
+def scored(
+    endpoint: str,
+    model: Model,
+    truth: np.ndarray,
+    guess: np.ndarray,
+    columns: np.ndarray | None,
+) -> dict[str, float]:
+    """One external set's metrics, for whichever task the endpoint is.
+
+    Every array is already cut down to the rows being scored. A classification's *truth* is the
+    curated column put through :data:`THRESHOLDS`, the same cut the fit was given, and *columns*
+    is the model's own per-class score: scoring a class model with regression metrics would
+    compare a class index against a pIC50.
+    """
+    if model.task != "classification":
+        return regression_scores(truth, guess)
+    cut = THRESHOLDS.get(endpoint)
+    wanted = (truth > cut).astype(np.float64) if cut is not None else truth
+    classes = np.asarray(CLASS_NAMES[endpoint], dtype=np.str_)
+    if columns is None:
+        raise SystemExit(f"{endpoint}'s model gave no class scores to measure it by")
+    return classification_scores(wanted, guess, columns, classes)
 
 
 def run_arm(
@@ -260,32 +313,37 @@ def report(record: dict) -> str:
     )
 
 
+#: task -> the metrics worth putting on one line, in the order they read best
+SHOWN: dict[str, tuple[str, ...]] = {
+    "regression": ("mae", "rmse", "r2"),
+    "classification": ("roc_auc", "balanced_accuracy", "mcc"),
+}
+
+
+def shown(scores: dict, task: str) -> str:
+    """The metrics of *scores* that *task* reports, formatted for one line."""
+    return " ".join(f"{name} {scores[name]:.3f}" for name in SHOWN[task] if name in scores)
+
+
 def metrics(record: dict) -> str:
     """The metrics line for a record's task."""
-    scores = record["scores"]
-    names = (
-        ("mae", "rmse", "r2")
-        if record["task"] == "regression"
-        else ("roc_auc", "balanced_accuracy", "mcc")
-    )
-    return " ".join(f"{name} {scores[name]:.3f}" for name in names if name in scores)
+    return shown(record["scores"], record["task"])
 
 
-def external_line(record: dict) -> str:
-    """One line per external set."""
+def external_line(record: dict, task: str) -> str:
+    """One line per external set, in *task*'s metrics.
+
+    *task* is passed in rather than read from the record because an external record describes a
+    set, not a fit: when hERG became a classification, a line that assumed regression metrics
+    would have printed an empty one rather than failing.
+    """
     if "scores" not in record:
         return f"    {record['set']:8s} not scored ({record.get('missing', 'no usable rows')})"
-    scores = record["scores"]
-    shown = " ".join(f"{n} {scores[n]:.3f}" for n in ("mae", "rmse", "r2") if n in scores)
-    text = f"    {record['set']:8s} {shown}  [{record['rows']} rows"
+    text = f"    {record['set']:8s} {shown(record['scores'], task)}  [{record['rows']} rows"
     if "in_domain" in record:
         text += f", {record['in_domain']} in domain"
     if "scores_in_domain" in record:
-        inside = record["scores_in_domain"]
-        text += "] in domain only: " + " ".join(
-            f"{n} {inside[n]:.3f}" for n in ("mae", "rmse", "r2") if n in inside
-        )
-        return text
+        return text + "] in domain only: " + shown(record["scores_in_domain"], task)
     return text + "]"
 
 
@@ -344,21 +402,24 @@ def main(argv: list[str]) -> int:
         print(f"\n{title} [{endpoint}], {budget} budget")
         for arm in chosen_arms:
             fitted, record = run_arm(endpoint, arm, arguments.seed, workers, budget)
-            if evals and not arguments.no_external and task == "regression":
-                record["external"] = [
-                    score_external(fitted.model, endpoint, suffix, workers) for suffix in evals
-                ]
-            (CURATED / f"{endpoint}.{arm.key}.{budget}.json").write_text(
-                json.dumps(record, indent=2), encoding="utf-8"
-            )
+            answer = CURATED / f"{endpoint}.{arm.key}.{budget}.json"
+            answer.write_text(json.dumps(record, indent=2), encoding="utf-8")
             print(report(record))
-            for external in record.get("external", []):
-                print(external_line(external))
+            # The fit is hours on hERG and the external sets cost a second pool each, so both
+            # the record and the archive are written before anything else can fail: a crash in
+            # the scoring below then costs minutes to redo rather than the whole search.
             if arguments.ship == arm.key:
                 arguments.into.mkdir(parents=True, exist_ok=True)
                 path = fitted.model.save(arguments.into / f"{endpoint}")
                 print(f"  shipped {path.name} ({path.stat().st_size / 1e6:.1f} MB)")
                 print(pin_line(endpoint, path))
+            if evals and not arguments.no_external:
+                record["external"] = [
+                    score_external(fitted.model, endpoint, suffix, workers) for suffix in evals
+                ]
+                answer.write_text(json.dumps(record, indent=2), encoding="utf-8")
+                for external in record["external"]:
+                    print(external_line(external, task))
     return 0
 
 

@@ -19,7 +19,7 @@ scripts/admet/ — `fetch.py` (which pins every source file by SHA-256), `curate
 Training data
 -------------
 
-1. herg.csqm — hERG blockade (pIC50)
+1. herg.csqm — hERG blockade (a class, cut strictly above pIC50 5.0 = 10 uM)
 
    Arab, I.; Egghe, K.; Laukens, K.; Chen, K.; Barakat, K.; Bittremieux, W.
    "Benchmarking of Small Molecule Feature Representations for hERG, Nav1.5, and Cav1.2

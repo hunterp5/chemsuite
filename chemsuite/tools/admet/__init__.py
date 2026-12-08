@@ -14,4 +14,4 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Chemistry ▸ Calculate ▸ ADMET: hERG and microsomal clearance, with intervals."""
+"""Chemistry ▸ Calculate ▸ ADMET: hERG and microsomal clearance, each as a class."""

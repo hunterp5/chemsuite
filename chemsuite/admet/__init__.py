@@ -25,13 +25,17 @@ the design, the license chain and the measured accuracy.
 
 Two endpoints, and the honest reading of each:
 
-* **hERG blockade** — how strongly the compound blocks the cardiac potassium channel, as pIC50.
-  The endpoint chemists ask about first, and the one whose public data needs the most caveat:
-  every public compilation aggregates patch clamp and radioligand binding across cell lines and
-  temperatures under one number, and **a third of the training values sit on round imputed
-  thresholds** — 14% on exactly 5.0, which means "IC50 greater than 10 µM", not "IC50 of
-  10 µM". A prediction near 4.5 to 5.0 therefore reads as *no measurable block* rather than as
-  a number. Above about 5.0 (10 µM) is usually read as a liability worth measuring.
+* **hERG blockade** — whether the compound blocks the cardiac potassium channel: *Clear*, or
+  *Blocker*. **A class, not a pIC50**, for two reasons that both come from the data. Every
+  public compilation aggregates patch clamp and radioligand binding across cell lines and
+  temperatures under one number, and **14% of the training values sit on exactly 5.00**, which
+  in those sources means "IC50 above 10 µM" rather than a measurement of 10 µM; the class
+  boundary is drawn strictly above 5.0 (10 µM, the conventional liability line), which puts
+  every one of those censored non-blockers on the *Clear* side instead of scattering them
+  across it. And the 21,313 values span only 0.872 log units, barely above the 0.5 log that
+  pooled hERG IC50 reproduces to between laboratories, so a regression's error sat near the
+  noise floor: it ranked well but its 0.44 log mean error is a 2.8-fold error in IC50, which is
+  not a number to put in front of a chemist. docs/ADMET_PLAN.md holds both measurements.
 * **Human microsomal clearance** — whether human liver microsomes turn the compound over.
   **A classification, not a number**, because 31% of the public values sit exactly on the
   assay's lower limit of quantitation: those are the compounds that did not turn over, and a
@@ -55,14 +59,14 @@ ENDPOINTS: tuple[Endpoint, ...] = (
     Endpoint(
         "herg",
         "hERG blockade",
-        "hERG pIC50",
-        "regression",
-        "pIC50",
+        "hERG",
+        "classification",
+        "",
         "herg.csqm",
-        "How strongly the compound blocks the cardiac hERG potassium channel. Above about 5.0 "
-        "(an IC50 of 10 µM) is usually read as a liability worth measuring. A third of the "
-        "training values are imputed thresholds, so a prediction near 4.5 to 5.0 means no "
-        "measurable block rather than a precise number.",
+        "Whether the compound blocks the cardiac hERG potassium channel: Clear, or Blocker, "
+        "split at an IC50 of 10 µM. A class rather than a pIC50 because the public values span "
+        "barely more than the assay's own reproducibility, and 14% of them are the censored "
+        '"above 10 µM" rather than a measurement.',
     ),
     Endpoint(
         "hlm_clint",
