@@ -2686,6 +2686,7 @@ named, since its movement is then not its own.
 | **Salt** | 150 mM | NaCl added beside the neutralizing ions. |
 | **Water in Frames** | Keep | Frames hold the whole box, so the water can be studied later. Unticked, they hold the complex alone, about a tenth the size. |
 | **Seed** | Random | The thermostat's seed. The same seed on the same machine repeats a run. |
+| **Platform** | Auto | Where OpenMM runs. Auto takes the fastest that works; the platforms, and each GPU where there are several ("CUDA · 1: …"), are listed once OpenMM has run this session (or after Settings ▸ External ▸ Test). |
 
 The settings are remembered until chemsuite closes. A run waits only for another run, never for
 the rest of chemsuite's work, so the table and the viewer stay free while it goes. Only one run
@@ -2695,9 +2696,11 @@ awake meanwhile.
 **Simulations** (Tools ▸ Simulations) is a pane beside the viewer. It lists every run of the
 document, newest first. A run in progress shows its step, how far it has got, the temperature
 and its speed in ns/day. **Stop** ends it at its next report and keeps the frames written so
-far. Below the list are the chosen run's settings, the box (waters, ions and atoms), how each
-step went, the platform, the restraints it was held by, anything to check (⚠: a temperature
-that was not held, no frame written, a held metal site), and its folder.
+far; a stopped run can then be resumed (see [Resuming and extending a
+run](#resuming-and-extending-a-run)). Below the list are the chosen run's settings, the box
+(waters, ions and atoms), how each step went, the platform and GPU it ran on, the restraints
+it was held by, its last checkpoint, anything to check (⚠: a temperature that was not held, no
+frame written, a held metal site), and its folder.
 
 A run's files stay in chemsuite's cache folder (`md/runs/` within it), not in the document: the
 frames are far too large. Each run's folder holds:
@@ -2705,12 +2708,14 @@ frames are far too large. Each run's folder holds:
 - `trajectory.dcd`, the frames;
 - `system.json`, the solvated system;
 - `start.npy`, the positions when the dynamics began;
-- `run.json`, what was run and how it went.
+- `run.json`, what was run and how it went;
+- `request.json`, what the dynamics were asked to do, and `checkpoint.xml` with
+  `checkpoint.json`, the state production last saved, which a resume goes on from.
 
 The document keeps each run's record and where its files are. On another computer, or after
 the cache is cleared, the run says **(missing)**. **Show Folder** opens the folder. **Forget**
 takes a run off the list and leaves its files. A run still going when the document was saved
-reopens as stopped.
+reopens as stopped, and can be resumed from its last checkpoint.
 
 **Play** shows the chosen run's frames on its protein in the viewer, and the models bar
 steps through them. The bar works as it does for NMR models: arrows, `[` and `]`, a frame's
@@ -2733,6 +2738,30 @@ structure itself, never a frame.
   If the frames are missing (another computer, or a cleared cache), the structure is shown.
 - A protein edited or prepared again since its run is not played: its atoms are no longer the
   run's.
+
+#### Resuming and extending a run
+
+Production saves a checkpoint (OpenMM's state: positions, velocities and the box) when it
+starts, every 5 minutes after a frame is written, when it is stopped and when it ends. A run
+stopped, failed, or cut off by chemsuite or the computer closing can go on from there.
+
+- **Resume** takes the place of **Stop** in the Simulations pane when the chosen run is
+  stopped or failed and has a checkpoint. It goes on to the production the run asked for, on
+  the platform the run chose (Auto if this computer does not have it).
+- **Extend…** gives a run that is done, or stopped with a checkpoint, more production:
+  **More Production** (10 ns unless changed) counted from its last checkpoint, and the
+  **Platform**.
+- The run reads as running again, its progress counted from where it left off. Frames written
+  after the checkpoint are dropped, and the new ones join the same trajectory. When it ends the
+  details list a second Production step after the first.
+- A run goes on with the settings and restraints it started with, not the protein's current
+  ones; its folder holds its system, so the protein need not be as it was.
+- The checkpoint is portable: a run can go on on another GPU, the CPU or the other computer
+  (with its folder). It is then the same run in every way that matters, though not
+  bit-for-bit the run it would have been.
+- A run stopped before production (while heating or equilibrating) has no checkpoint and is
+  started again with **Simulate…**. So is a run made before checkpoints were added.
+- Only one run goes at a time, whichever GPU each chose; a resumed run waits for the one going.
 
 #### Restraints
 

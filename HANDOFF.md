@@ -193,6 +193,16 @@ other machine can pick it up. Update it at the end of a session that leaves work
   `test_protein_ui`, `test_protein_tool`, ratchets: green. **Owed by hand in the app on 5GNK,
   with D1's check:** play while running, scrub, Focus Ligand at a late frame, save/reopen,
   edit → stops.
+- **MD D5 built: checkpoints, Resume, Extend and the GPU per run (2026-12-08, Windows; "D5"
+  in `docs/MD_PLAN.md`).** The user's calls: Resume and Extend, the frames joining the same
+  trajectory; a portable checkpoint (OpenMM State XML); one run at a time. Worker
+  `worker_md` (checkpoints, resume), `worker.platforms` (devices), runner, `pipeline.resume_run`,
+  `trajectory.truncate`; app: Platform row, Stop→Resume, `extend_dialog.py`. Tests:
+  `test_trajectory`, `test_runner`, `test_pipeline` (with a `-m openmm` crambin stop, resume
+  and extend), `test_resume_ui`: green. **Owed by hand on 5GNK** with D1–D4's checks: a 1 ns
+  run on the CUDA entry, stopped near 0.4 ns and resumed (no jump at the join when played),
+  extended by 0.5 ns; close chemsuite mid-run, reopen, Resume.
+  **Next:** D6 (a bonded metal model).
 - **MD D3 built: restraints from a selection (2026-12-07, Windows; "D3" in
   `docs/MD_PLAN.md`).** The user's calls: kept on the protein and managed in a pane; Freeze is
   a 100 kcal/mol/Å² hold, not zero mass; on for the whole run. Store
@@ -202,7 +212,6 @@ other machine can pick it up. Update it at the end of a session that leaves work
   expression test and a `-m openmm` crambin run held by a distance and a freeze: green.
   **Owed by hand on 5GNK** with D1/D2/D4's checks: hold the hinge, a distance on its H-bond,
   freeze a far loop, run 1 ns, play it, and Analyze… (the frozen loop's RMSF near 0).
-  **Next:** D5 (checkpoints, the GPU per run) or D6 (a bonded metal model).
 - **MD D4 built: Analyze… (2026-12-07, Windows; "D4 as built" in `docs/MD_PLAN.md`).** The
   user's calls: per-frame numbers in a new table window with a line plot; cluster
   representatives as ligand rows in the document's table. Engine `simulate/frames_analysis.py`
@@ -211,7 +220,6 @@ other machine can pick it up. Update it at the end of a session that leaves work
   run plays (`follow.py`). Tests: `test_frames_analysis`, `test_md_analysis`, `test_simulate_ui`
   (and its `-m openmm` real run), ratchets: green. **Owed by hand on 5GNK** with D1/D2's
   checks: Analyze… a 1 ns run, the window and plot, RMSF colors, cluster rows and the jump.
-  **Next:** D3 (restraints from a selection) or D5 (checkpoints, the GPU per run).
   **Known edge, not fixed:** a cluster row keeps its frame's *index* in the player's strided
   list. A run over the 512 MB cap played while running (stride from the protocol), stopped
   early and analyzed (stride from what was written) has two strides, and the jump lands on the

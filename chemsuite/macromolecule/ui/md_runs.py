@@ -21,9 +21,10 @@ with it), so the pane redraws whenever they change. A run going in this window a
 status, pushed in by whoever started it (:meth:`SimulationsPanel.set_live`): the step, how far
 the whole run has got, the temperature and the speed. The pane is told who to ask to stop a run
 (*stop*), to show its folder (*show_folder*), to forget it (*forget*) and to play its frames over
-its protein or stop playing them (*play*, with *can_play* and *is_playing* to ask) and to analyze
-it (*analyze*), so it knows
-nothing of the jobs, the table or the tools.
+its protein or stop playing them (*play*, with *can_play* and *is_playing* to ask), to analyze
+it (*analyze*), and to resume a stopped run or extend a finished one from its checkpoint
+(*resume* and *extend*, with *can_resume* and *can_extend*), so it knows nothing of the jobs,
+the table or the tools.
 """
 
 from __future__ import annotations
@@ -55,7 +56,7 @@ from chemsuite.macromolecule.workspace.md_runs import (
     MdRuns,
 )
 from chemsuite.simulate.dynamics import STEP_TITLES, MdSpec, Phase
-from chemsuite.simulate.pipeline import MdRun
+from chemsuite.simulate.pipeline import MdRun, resumable
 from chemsuite.simulate.restraints import from_records
 
 #: the tool that reopens this panel with the document
@@ -156,7 +157,10 @@ def details(record: MdRunRecord) -> list[tuple[str, str]]:
             lines.append(("Frames", f"{frames.n_frames:,}, {kept}"))
             lines += [(phase.title, _phase(phase)) for phase in result.phases]
             if result.platform:
-                lines.append(("Platform", result.platform))
+                device = f" · {result.device}" if result.device else ""
+                lines.append(("Platform", result.platform + device))
+    if record.status != RUNNING and (at := resumable(record.folder)) is not None:
+        lines.append(("Checkpoint", f"at {at.time_ps / 1000:.2f} ns"))
     lines += [("Check", WARNING + text) for text in record.warnings]
     if record.error:
         lines.append(("Error", WARNING + record.error))
@@ -202,6 +206,10 @@ class SimulationsPanel(ToolPanel):
         is_playing: Callable[[str], bool] | None = None,
         scene: Event | None = None,
         analyze: Callable[[str], None] | None = None,
+        resume: Callable[[str], None] | None = None,
+        can_resume: Callable[[str], bool] | None = None,
+        extend: Callable[[str], None] | None = None,
+        can_extend: Callable[[str], bool] | None = None,
     ) -> None:
         super().__init__()
         self.runs = runs
@@ -212,6 +220,8 @@ class SimulationsPanel(ToolPanel):
         self._can_play = can_play
         self._is_playing = is_playing
         self._analyze = analyze
+        self._resume, self._can_resume = resume, can_resume
+        self._extend, self._can_extend = extend, can_extend
         self._live: dict[str, Live] = {}
         self._disconnects = [runs.changed.connect(lambda _key: self.fill())]
         if scene is not None:  # a run started or stopped playing in the viewer
@@ -245,8 +255,13 @@ class SimulationsPanel(ToolPanel):
         self.details.header().setStretchLastSection(True)
 
         self.stop = QPushButton("Stop")
-        self.stop.setToolTip("Stop the run at its next report; the frames written so far stay.")
-        self.stop.clicked.connect(self.stop_run)
+        self.stop.setToolTip("Stop the run at its next report; the frames written so far stay. "
+                             "A stopped run with a checkpoint can be resumed from it.")  # fmt: skip
+        self.stop.clicked.connect(self.stop_or_resume)
+        self.extend = QPushButton("Extend…")
+        self.extend.setToolTip("More production for the run, from its last checkpoint: the "
+                               "new frames join its trajectory.")  # fmt: skip
+        self.extend.clicked.connect(self.extend_run)
         self.play = QPushButton("Play")
         self.play.setToolTip("Play the run's frames over its protein in the viewer, the models "
                              "bar stepping them; while the run goes, new frames join as they "
@@ -265,6 +280,7 @@ class SimulationsPanel(ToolPanel):
         self.remove.clicked.connect(self.forget_run)
         buttons = QHBoxLayout()
         buttons.addWidget(self.stop)
+        buttons.addWidget(self.extend)
         buttons.addWidget(self.play)
         buttons.addWidget(self.analyze)
         buttons.addStretch(1)
@@ -331,8 +347,14 @@ class SimulationsPanel(ToolPanel):
         self.progress.setVisible(running)
         if running:
             self.progress.setValue(int(round(live.share * 1000)))
-        self.stop.setEnabled(running and self._stop is not None)
         key = record.key if record is not None else ""
+        resumable_ = (not running and bool(key) and self._resume is not None
+                      and self._can_resume is not None and self._can_resume(key))  # fmt: skip
+        self.stop.setText("Resume" if resumable_ else "Stop")
+        self.stop.setEnabled((running and self._stop is not None) or resumable_)
+        self.extend.setEnabled(not running and bool(key) and self._extend is not None
+                               and self._can_extend is not None
+                               and self._can_extend(key))  # fmt: skip
         on = bool(key) and self._is_playing is not None and self._is_playing(key)
         self.play.setText("Stop Playing" if on else "Play")
         framed = bool(key) and self._can_play is not None and self._can_play(key)
@@ -376,6 +398,17 @@ class SimulationsPanel(ToolPanel):
         self.stop.setEnabled(False)
         return stopped
 
+    def stop_or_resume(self) -> None:
+        """Stop the chosen run if it is going, else resume it from its checkpoint."""
+        if self.key in self._live:
+            self.stop_run()
+        elif self.key and self._resume is not None:
+            self._resume(self.key)
+
+    def extend_run(self) -> None:
+        if self.key and self._extend is not None:
+            self._extend(self.key)
+
     def play_run(self) -> None:
         """Play the chosen run over its protein, or stop playing it."""
         if self.key and self._play is not None:
@@ -403,5 +436,6 @@ class SimulationsPanel(ToolPanel):
             disconnect()
         self._stop = None
         self._play = self._can_play = self._is_playing = self._analyze = None
+        self._resume = self._can_resume = self._extend = self._can_extend = None
         self._show_folder = None
         self._forget = None

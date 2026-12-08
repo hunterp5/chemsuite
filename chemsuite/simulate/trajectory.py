@@ -298,6 +298,24 @@ def _whole_frames(path: Path | str, header: Header, start: int) -> int:
     return max(Path(path).stat().st_size - start, 0) // header.frame_bytes
 
 
+def truncate(path: Path | str, n_frames: int) -> None:
+    """Cut *path* back to its first *n_frames* frames (a frame half written included), the
+    header's frame count and last step put right, so a run can append to it again from there
+    (OpenMM's ``DCDFile`` takes its count from the header). Raises :class:`TrajectoryError`
+    when the file holds fewer whole frames than that."""
+    with open(path, "r+b") as f:
+        header, start = _read_header(f)
+        if _whole_frames(path, header, start) < n_frames:
+            raise TrajectoryError(f"A DCD of fewer than {n_frames} frames")
+        end = "<" if header.little_endian else ">"
+        f.truncate(start + n_frames * header.frame_bytes)
+        f.seek(8)
+        f.write(struct.pack(end + "i", n_frames))
+        f.seek(20)
+        last = header.first_step + max(n_frames - 1, 0) * header.interval
+        f.write(struct.pack(end + "i", last))
+
+
 def frames(
     path: Path | str, *, first: int = 0, last: int | None = None, atoms: np.ndarray | None = None
 ) -> Frames:

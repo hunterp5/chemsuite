@@ -162,8 +162,42 @@ class Inbox:
 _PLATFORMS = None
 
 
+#: the most GPUs a platform is asked about, and the platforms that have more than one device
+MOST_DEVICES = 8
+GPU_PLATFORMS = ("CUDA", "OpenCL")
+
+
+def _device_name(platform, context):
+    """The device *context* runs on, or "" for a platform that does not say."""
+    for key in ("DeviceName", "OpenCLDeviceName", "CudaDeviceName"):
+        if key in platform.getPropertyNames():
+            return platform.getPropertyValue(context, key)
+    return ""
+
+
+def _devices(platform):
+    """Each device a GPU platform can make a context on, by ``DeviceIndex``: their names."""
+    import openmm
+
+    found = []
+    if platform.getName() not in GPU_PLATFORMS:
+        return found
+    for index in range(MOST_DEVICES):
+        system = openmm.System()
+        system.addParticle(1.0)
+        try:
+            context = openmm.Context(system, openmm.VerletIntegrator(0.001), platform,
+                                     {"DeviceIndex": str(index)})
+        except openmm.OpenMMException:
+            break
+        found.append(_device_name(platform, context) or f"device {index}")
+        del context
+    return found
+
+
 def platforms():
-    """Every OpenMM platform: ``[name, works, detail]``; detail is the device or the error."""
+    """Every OpenMM platform: ``[name, works, detail, devices]``; detail is the device or the
+    error, devices each GPU it can run on (by ``DeviceIndex``; empty for the CPU)."""
     global _PLATFORMS
     if _PLATFORMS is not None:
         return _PLATFORMS
@@ -178,15 +212,11 @@ def platforms():
         try:
             context = openmm.Context(system, openmm.VerletIntegrator(0.001), platform)
         except openmm.OpenMMException as err:
-            found.append([name, False, str(err).splitlines()[0][:200]])
+            found.append([name, False, str(err).splitlines()[0][:200], []])
             continue
-        detail = ""
-        for key in ("DeviceName", "OpenCLDeviceName", "CudaDeviceName"):
-            if key in platform.getPropertyNames():
-                detail = platform.getPropertyValue(context, key)
-                break
-        found.append([name, True, detail])
+        detail = _device_name(platform, context)
         del context
+        found.append([name, True, detail, _devices(platform)])
     _PLATFORMS = found
     return found
 
@@ -448,7 +478,9 @@ def _build(spec, ff, dynamics=False, hydrogen_mass=0.0):
 
 
 # -- minimise -----------------------------------------------------------------------------------
-def _platform(name):
+def _platform(name, device=-1):
+    """The platform *name* ("" the fastest that works) and its properties, on GPU *device*
+    (its ``DeviceIndex``; -1 the platform's own choice)."""
     import openmm
 
     working = [p[0] for p in platforms() if p[1]]
@@ -459,7 +491,9 @@ def _platform(name):
     else:
         chosen = next(p for p in PREFERRED if p in working)
     platform = openmm.Platform.getPlatformByName(chosen)
-    properties = {"Precision": "mixed"} if chosen in ("CUDA", "OpenCL") else {}
+    properties = {"Precision": "mixed"} if chosen in GPU_PLATFORMS else {}
+    if chosen in GPU_PLATFORMS and int(device) >= 0:
+        properties["DeviceIndex"] = str(int(device))
     return platform, properties
 
 

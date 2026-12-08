@@ -423,6 +423,7 @@ class MdResult:
     versions: tuple[tuple[str, str], ...] = ()
     solvated_atoms: int = 0
     metals: tuple[MetalSite, ...] = ()  # each transition metal, held or modeled
+    device: str = ""  # the GPU it ran on ("" the CPU, or a worker that did not say)
 
     @property
     def seconds(self) -> float:
@@ -469,6 +470,7 @@ class MdResult:
             "versions": [list(pair) for pair in self.versions],
             "solvated_atoms": self.solvated_atoms,
             "metals": [site.to_json() for site in self.metals],
+            **({"device": self.device} if self.device else {}),
         }
 
     @classmethod
@@ -498,4 +500,5 @@ class MdResult:
             pairs,
             int(atoms) if _whole(atoms) else 0,
             metal_sites(saved.get("metals")),
+            str(saved.get("device", "")),
         )

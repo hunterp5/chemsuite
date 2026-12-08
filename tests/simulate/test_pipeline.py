@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+import struct
 from dataclasses import replace
 from types import SimpleNamespace
 
@@ -33,6 +34,7 @@ from chemsuite.simulate.dynamics import EQUILIBRATE, HEAT, PRODUCE, MdResult, Md
 from chemsuite.simulate.pipeline import RUN, SOLVATE, START, SYSTEM, MdRun, read_run
 from chemsuite.simulate.runner import _trajectory_of
 from chemsuite.simulate.solvate import Solvated, SolvationSpec
+from chemsuite.simulate.spec import Residue, SpecError
 from chemsuite.simulate.trajectory import ADDED, frames, write_dcd
 
 from .test_runner import _system
@@ -57,6 +59,8 @@ class _Worker:
             element=system.element + (8, 1, 1),
             name=system.name + ("O", "H1", "H2"),
             formal=system.formal + (0, 0, 0),
+            residues=system.residues
+            + (Residue("HOH", "W", 1, "", "water", "W/HOH 1", system.n_atoms, 3),),
         )
         return bigger, np.vstack([xyz, np.zeros((3, 3))]), Solvated(waters=1, box=(30, 30, 30))
 
@@ -72,14 +76,22 @@ class _Worker:
         complex_atoms=0,
         metal_contacts=(),
         restraints=(),
+        device=-1,
+        checkpoint=None,
+        resume=None,
         progress=None,
         cancel=None,
     ):
         self.asked.append(f"md {system.n_atoms} atoms, complex {complex_atoms}")
+        self.device, self.resumed = device, resume
+        made = _trajectory_of(system, trajectory, protocol, complex_atoms)
+        if resume is not None:  # two frames more, after those the checkpoint counted
+            return self._resumed(made, trajectory, protocol, checkpoint, resume, progress)
         for step, ps in ((HEAT, 10), (EQUILIBRATE, 20), (PRODUCE, 10)):
             progress(step, ps, -1000.0, 300.0)
-        made = _trajectory_of(system, trajectory, protocol, complex_atoms)
         write_dcd(trajectory, np.zeros((1, made.n_atoms, 3)), box=np.full((1, 6), 30.0))
+        if checkpoint is not None:
+            _checkpoint(checkpoint, 1, 100)
         result = MdResult(
             replace(made, n_frames=1),
             (Phase(PRODUCE, 10.0, 1.0),),
@@ -90,6 +102,22 @@ class _Worker:
             raise Cancelled(result)
         progress(PRODUCE, 30, -1000.0, 300.0)
         return replace(result, trajectory=replace(result.trajectory, n_frames=3))
+
+    def _resumed(self, made, trajectory, protocol, checkpoint, resume, progress):
+        had = frames(trajectory).xyz
+        assert len(had) == resume.frames  # cut back to the checkpoint before the worker runs
+        more = np.full((2, made.n_atoms, 3), 1.0 + len(had))
+        write_dcd(trajectory, np.concatenate([had, more]), box=np.full((len(had) + 2, 6), 30.0))
+        _checkpoint(checkpoint, len(had) + 2, resume.step + 200)
+        progress(PRODUCE, 10.0 * (len(had) + 2), -1000.0, 300.0)
+        return MdResult(replace(made, n_frames=len(had) + 2), (Phase(PRODUCE, 20.0, 1.0),),
+                        platform="CUDA", device="GPU 1")  # fmt: skip
+
+
+def _checkpoint(checkpoint, frames_written: int, step: int) -> None:
+    checkpoint.state.write_text("<State/>", encoding="utf-8")
+    checkpoint.info.write_text(json.dumps({"frames": frames_written, "step": step,
+                                           "time_ps": step * 0.1}), encoding="utf-8")  # fmt: skip
 
 
 @pytest.fixture
@@ -147,6 +175,53 @@ def test_a_stop_before_the_dynamics_has_no_result(tmp_path, minimized) -> None:
     assert run.result is None and run.stopped and run.complex_atoms == 5
     assert run.warnings() == ["Stopped before the dynamics began: nothing was written"]
     assert not (tmp_path / RUN).with_name("trajectory.dcd").exists()
+
+
+def test_a_run_keeps_what_a_resume_needs_and_its_checkpoint(tmp_path, minimized) -> None:
+    system, _asked = minimized
+    worker = _Worker()
+    pipeline.run_complex(worker, None, system, PROTOCOL, tmp_path, device=1)
+    assert worker.device == 1
+    saved = json.loads((tmp_path / pipeline.REQUEST).read_text())
+    assert saved["complex_atoms"] == 5 and saved["protocol"]["produce_ps"] == 30
+    assert pipeline.resumable(tmp_path) == pipeline.Checkpoint(1, 100, 10.0)
+    (tmp_path / pipeline.STATE).unlink()  # a file gone: nothing to go on from
+    assert pipeline.resumable(tmp_path) is None
+
+
+def test_a_stopped_run_resumes_from_its_checkpoint(tmp_path, minimized) -> None:
+    system, _asked = minimized
+    with pytest.raises(Cancelled):
+        pipeline.run_complex(_Worker(PRODUCE), None, system, PROTOCOL, tmp_path, protein="X")
+    # a frame written after the last checkpoint, and half of another: both are cut off
+    with open(tmp_path / "trajectory.dcd", "ab") as f:
+        f.write(b"\0" * 200)
+    worker = _Worker()
+    said: list[tuple] = []
+    run = pipeline.resume_run(worker, tmp_path, device=0, progress=lambda *a: said.append(a))
+    assert worker.resumed == pipeline.Resumed(1, 100) and worker.device == 0
+    assert run.result.trajectory.n_frames == 3 and run.result.trajectory.protein == "X"
+    assert [p.ps for p in run.result.phases] == [10.0, 20.0]  # the first stretch, then this one
+    assert run.result.device == "GPU 1" and not run.stopped
+    assert said[-1][:3] == (PRODUCE, 60.0, 60.0)  # counted on the whole run
+    assert read_run(tmp_path) == run
+    assert pipeline.resumable(tmp_path) == pipeline.Checkpoint(3, 300, 30.0)
+    # the production asked for is reached: only an extension goes on
+    with pytest.raises(SpecError, match="extend"):
+        pipeline.resume_run(_Worker(), tmp_path)
+    longer = pipeline.resume_run(_Worker(), tmp_path, produce_ps=60.0)
+    assert longer.protocol.produce_ps == 60.0 and longer.result.trajectory.n_frames == 5
+    assert len(longer.result.phases) == 3
+
+
+def test_a_run_whose_record_was_never_written_resumes_from_its_request(tmp_path, minimized) -> None:
+    system, _asked = minimized
+    with pytest.raises(Cancelled):
+        pipeline.run_complex(_Worker(PRODUCE), None, system, PROTOCOL, tmp_path)
+    (tmp_path / RUN).unlink()  # killed: run.json never written
+    run = pipeline.resume_run(_Worker(), tmp_path, protein="1CRN")
+    assert run.added.waters == 1 and run.complex_atoms == 5  # the box, from request.json
+    assert [p.ps for p in run.result.phases] == [20.0] and run.result.trajectory.protein == "1CRN"
 
 
 def test_a_run_that_is_not_one_reads_as_none(tmp_path) -> None:
@@ -217,3 +292,54 @@ def test_a_real_run_keeps_the_chemists_restraints_through_production(crambin, tm
     frozen = [uids.index(int(u)) for u in s.uid[still]]
     start = np.load(tmp_path / START)[frozen]
     assert np.linalg.norm(xyz[:, frozen] - start, axis=2).max() < 0.4
+
+
+@pytest.mark.openmm
+@pytest.mark.skipif(not PYTHON, reason="CHEMSUITE_OPENMM_PYTHON names no OpenMM interpreter")
+def test_a_real_run_stopped_resumes_and_extends_without_a_jump(crambin, tmp_path) -> None:
+    """A run of 5 frames stopped after about two goes on from its checkpoint to 5 and is then
+    extended to 7 (MD_PLAN D5); the frame after the join is as near the one before as any two
+    frames 2 ps apart, so the state came back whole."""
+    from chemsuite.core.jobs import CancelToken
+    from chemsuite.simulate import build
+    from chemsuite.simulate.config import Interpreter
+    from chemsuite.simulate.runner import Simulator
+
+    short = MdSpec(heat_ps=2, equilibrate_ps=4, produce_ps=10, frame_ps=2, report_ps=2)
+    system = build.system_spec(crambin.structure, crambin.states)
+    token = CancelToken()
+
+    def progress(step, done_ps, *_rest) -> None:
+        if step == PRODUCE and done_ps >= short.heat_ps + short.equilibrate_ps + 4:
+            token.cancel()
+
+    worker = Simulator(Interpreter(PYTHON))
+    try:
+        hello = worker.hello()
+        for platform in hello.platforms:
+            if platform.works and platform.name in ("CUDA", "OpenCL"):
+                assert platform.devices  # a GPU platform that works has a device 0 at least
+        with pytest.raises(Cancelled):
+            pipeline.run_complex(worker, crambin.structure, system, short, tmp_path,
+                                 built=crambin.built, protein="1CRN", progress=progress,
+                                 cancel=token)  # fmt: skip
+        at = pipeline.resumable(tmp_path)
+        assert at is not None and 1 <= at.frames < 5
+        run = pipeline.resume_run(worker, tmp_path)
+        assert run.result.trajectory.n_frames == 5 and not run.stopped
+        assert [p.step for p in run.result.phases].count(PRODUCE) == 2
+        xyz = frames(run.trajectory).xyz
+        complex_atoms = json.loads((tmp_path / pipeline.REQUEST).read_text())["complex_atoms"]
+        element = np.array(json.loads((tmp_path / SYSTEM).read_text())["atoms"]["element"])
+        heavy = np.flatnonzero(element[:complex_atoms] > 1)  # the protein: water diffuses
+        steps = np.linalg.norm(np.diff(xyz[:, heavy], axis=0), axis=2)
+        rmsd = np.sqrt((steps**2).mean(axis=1))  # between each frame and the next
+        assert rmsd[at.frames - 1] < 1.0 and rmsd[at.frames - 1] < 3 * np.median(rmsd)
+        longer = pipeline.resume_run(worker, tmp_path, produce_ps=14.0)
+        assert longer.result.trajectory.n_frames == 7
+        # the header's count and last step: each frame still on a whole frame's step
+        count, first, interval, last = struct.unpack("<4i", (tmp_path / "trajectory.dcd")
+                                                     .read_bytes()[8:24])  # fmt: skip
+        assert count == 7 and last == first + (count - 1) * interval  # OpenMM: the last frame's
+    finally:
+        worker.close()

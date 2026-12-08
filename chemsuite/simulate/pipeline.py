@@ -24,7 +24,11 @@ that hold each transition metal (D6, stage 1) and runs the dynamics, writing int
 - ``start.npy``, its positions when the dynamics began (Å, float32), the reference a frame is
   compared with;
 - ``run.json``, what was run and how it went (:class:`MdRun`), written when the run ends or is
-  stopped.
+  stopped;
+- ``request.json``, what the dynamics were asked to do (the force field, protocol, metal
+  contacts and restraints), and ``checkpoint.xml`` with ``checkpoint.json``, the State
+  production last saved and how far it had got: together they let :func:`resume_run` go on
+  with a stopped run, or extend a finished one, appending to its frames (MD_PLAN, D5).
 """
 
 from __future__ import annotations
@@ -42,8 +46,8 @@ from chemsuite.macromolecule.structure.model import Structure
 
 from .dynamics import EQUILIBRATE, HEAT, MINIMIZE, PRODUCE, MdResult, MdSpec
 from .minimise import free_atoms, metal_contacts, minimise
-from .restraints import RestraintSpec, for_run
-from .runner import Simulator
+from .restraints import RestraintSpec, RunRestraint, for_run
+from .runner import Checkpointing, Resumed, Simulator
 from .solvate import Solvated, SolvationSpec
 from .spec import (
     EXPLICIT,
@@ -53,8 +57,10 @@ from .spec import (
     SpecError,
     SystemSpec,
 )
+from .trajectory import TrajectoryError, count_frames, truncate
 
 TRAJECTORY, SYSTEM, START, RUN = "trajectory.dcd", "system.json", "start.npy", "run.json"
+REQUEST, STATE, CHECKPOINT = "request.json", "checkpoint.xml", "checkpoint.json"
 #: the water model a run solvates with (the gate measured TIP3P with ff14SB)
 WATER = "tip3p"
 #: the steps before the dynamics, as :data:`Advance` names them
@@ -130,6 +136,39 @@ class MdRun:
         )  # fmt: skip
 
 
+@dataclass(frozen=True)
+class Checkpoint:
+    """Where a run's production last saved itself: the frames written then, the step reached
+    and its time (ps of production)."""
+
+    frames: int
+    step: int
+    time_ps: float
+
+
+def checkpointing(folder: Path) -> Checkpointing:
+    return Checkpointing(folder / STATE, folder / CHECKPOINT)
+
+
+def resumable(folder: Path | str) -> Checkpoint | None:
+    """The checkpoint a run in *folder* can go on from, or None: one made before checkpoints
+    (D5), stopped before production, or whose files are gone or damaged."""
+    folder = Path(folder)
+    if not all((folder / name).is_file() for name in (REQUEST, STATE, SYSTEM, START,
+                                                      TRAJECTORY)):  # fmt: skip
+        return None
+    try:
+        saved = json.loads((folder / CHECKPOINT).read_text(encoding="utf-8"))
+        frames, step = saved["frames"], saved["step"]
+        if type(frames) is not int or type(step) is not int or frames < 0 or step < 0:
+            return None
+        if count_frames(folder / TRAJECTORY) < frames:
+            return None
+        return Checkpoint(frames, step, float(saved.get("time_ps", 0.0)))
+    except (OSError, ValueError, KeyError, TypeError, TrajectoryError):
+        return None
+
+
 def read_run(folder: Path | str) -> MdRun | None:
     """The run whose files are in *folder*, or None when its ``run.json`` is missing or not
     understood."""
@@ -165,6 +204,7 @@ def run_complex(
     settings: MinimiseSettings | None = None,
     solvation: SolvationSpec | None = None,
     restraints: Sequence[RestraintSpec] = (),
+    device: int = -1,
     progress: Advance | None = None,
     cancel: CancelToken | None = None,
 ) -> MdRun:
@@ -172,7 +212,8 @@ def run_complex(
     files in *folder*. *built* are the uids Prepare built, free to move; *protein* is what the
     document calls the structure, which the trajectory names. *restraints* are the chemist's own,
     by uid, held through the dynamics (the minimization before solvation holds every deposited
-    heavy atom already).
+    heavy atom already). The dynamics run on ``settings.platform``, GPU *device*, and save a
+    checkpoint as production goes (:func:`resume_run`).
 
     Raises :class:`~.build.BuildError` or :class:`~.runner.SimulateError` with what stopped
     it. Cancelling raises :class:`~chemsuite.core.jobs.Cancelled` carrying the :class:`MdRun`
@@ -221,17 +262,97 @@ def run_complex(
 
     # each transition metal held by the contacts it has after minimization (D6, stage 1)
     held = metal_contacts(charged, start, free_atoms(charged, built), TRANSITION_METALS)
+    (folder / REQUEST).write_text(json.dumps({
+        "forcefield": water.to_json(),
+        "protocol": protocol.to_json(),
+        "complex_atoms": charged.n_atoms,
+        "metal_contacts": [[int(i), int(j)] for i, j in held],
+        "restraints": [r.to_json() for r in held_by_user],
+        "run": run.to_json(),  # the box, for a run whose run.json was never written
+    }), encoding="utf-8")  # fmt: skip
     try:
         result = worker.md(solvated, water, xyz, protocol, folder / TRAJECTORY,
-                           platform=settings.platform, complex_atoms=charged.n_atoms,
-                           metal_contacts=held, restraints=held_by_user, progress=report,
-                           cancel=cancel)  # fmt: skip
+                           platform=settings.platform, device=device,
+                           complex_atoms=charged.n_atoms, metal_contacts=held,
+                           restraints=held_by_user, checkpoint=checkpointing(folder),
+                           progress=report, cancel=cancel)  # fmt: skip
     except Cancelled as cancelled:
         partial = cancelled.partial
         raise stopped(replace(run, result=_named(partial, protein))) from None
     run = replace(run, result=_named(result, protein))
     _write(run)
     return run
+
+
+def resume_run(
+    worker: Simulator,
+    folder: Path | str,
+    produce_ps: float = 0.0,
+    *,
+    protein: str = "",
+    platform: str = "",
+    device: int = -1,
+    progress: Advance | None = None,
+    cancel: CancelToken | None = None,
+) -> MdRun:
+    """Go on with the run in *folder* from its checkpoint, to *produce_ps* of production in all
+    (0: what it was asked for; more extends it), on *platform* and GPU *device*. Frames written
+    after the checkpoint are cut off first; the new ones join the same trajectory, and the
+    production step is added to the run's phases.
+
+    Raises :exc:`~.spec.SpecError` when there is no checkpoint to go on from, and as
+    :func:`run_complex` otherwise; cancelling raises :class:`~chemsuite.core.jobs.Cancelled`
+    carrying the :class:`MdRun` as far as it got.
+    """
+    folder = Path(folder)
+    at = resumable(folder)
+    if at is None:
+        raise SpecError("This run has no checkpoint to go on from")
+    saved = json.loads((folder / REQUEST).read_text(encoding="utf-8"))
+    system = SystemSpec.from_json(json.loads((folder / SYSTEM).read_text(encoding="utf-8")))
+    water = ForceFieldSpec.from_json(saved["forcefield"])
+    protocol = MdSpec.from_json(saved["protocol"])
+    if produce_ps > 0:
+        protocol = replace(protocol, produce_ps=produce_ps)
+    if at.time_ps >= protocol.produce_ps:
+        raise SpecError("This run has reached the production asked for: extend it instead")
+    before = read_run(folder) or MdRun.from_json(saved.get("run")) or MdRun(folder, protocol)
+    before = replace(before, folder=folder, protocol=protocol)
+    old = before.result
+    name = old.trajectory.protein if old is not None and old.trajectory.protein else protein
+    truncate(folder / TRAJECTORY, at.frames)
+    total = protocol.total_ps
+
+    def report(step: str, time_ps: float, energy: float, temperature: float) -> None:
+        if progress is not None:
+            progress(step, progress_of(protocol, step, time_ps), total, energy, temperature)
+
+    held = [RunRestraint.from_json(r) for r in saved.get("restraints", [])]
+    contacts = [(int(i), int(j)) for i, j in saved.get("metal_contacts", [])]
+    try:
+        result = worker.md(system, water, np.load(folder / START), protocol,
+                           folder / TRAJECTORY, platform=platform, device=device,
+                           complex_atoms=int(saved.get("complex_atoms", 0)),
+                           metal_contacts=contacts, restraints=held,
+                           checkpoint=checkpointing(folder), resume=Resumed(at.frames, at.step),
+                           progress=report, cancel=cancel)  # fmt: skip
+    except Cancelled as cancelled:
+        partial = _joined(old, cancelled.partial, name)
+        made = replace(before, result=partial if partial is not None else old)
+        _write(made)
+        raise Cancelled(made) from None
+    made = replace(before, result=_joined(old, result, name))
+    _write(made)
+    return made
+
+
+def _joined(old: MdResult | None, new: Any, protein: str) -> MdResult | None:
+    """*new*, a resumed run's result, after *old*: the phases of both, the frames *new*
+    counted in the file (all of them), the protein the run was of."""
+    named = _named(new, protein)
+    if named is None or old is None:
+        return named
+    return replace(named, phases=old.phases + named.phases)
 
 
 def _named(result: Any, protein: str) -> MdResult | None:

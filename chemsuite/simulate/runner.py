@@ -26,6 +26,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -68,6 +69,24 @@ class Platform:
     name: str
     works: bool
     detail: str  # the device, or why a context could not be made
+    devices: tuple[str, ...] = ()  # each GPU it can run on, by its index (none for the CPU)
+
+
+@dataclass(frozen=True)
+class Checkpointing:
+    """Where a run's production saves its state as it goes: the OpenMM State (XML) and how far
+    it had got (JSON: frames, step, time_ps)."""
+
+    state: Path
+    info: Path
+
+
+@dataclass(frozen=True)
+class Resumed:
+    """Where a run goes on from: the frames written and the step reached at its checkpoint."""
+
+    frames: int
+    step: int
 
 
 @dataclass(frozen=True)
@@ -123,7 +142,7 @@ class Simulator(LineWorker):
     def hello(self, cancel: CancelToken | None = None) -> Hello:
         """The versions and the platforms that work. Builds nothing."""
         reply = self._ok(self.request("hello", timeout=HELLO_TIMEOUT_S, cancel=cancel))
-        platforms = tuple(Platform(str(p[0]), bool(p[1]), str(p[2])) for p in reply["platforms"])
+        platforms = tuple(_platform_of(p) for p in reply["platforms"])
         versions = {str(k): str(v) for k, v in reply["versions"].items()}
         found = Hello(str(reply["python"]), versions, platforms)
         _SEEN[self.where] = found
@@ -239,6 +258,9 @@ class Simulator(LineWorker):
         complex_atoms: int = 0,
         metal_contacts: Sequence[tuple[int, int]] = (),
         restraints: Sequence[RunRestraint] = (),
+        device: int = -1,
+        checkpoint: Checkpointing | None = None,
+        resume: Resumed | None = None,
         progress: Running | None = None,
         cancel: CancelToken | None = None,
     ) -> MdResult:
@@ -250,7 +272,11 @@ class Simulator(LineWorker):
         transition metal (:func:`.minimise.metal_contacts` with
         :data:`.spec.TRANSITION_METALS`, on the complex: its atoms keep their indices when
         solvated). *restraints* are the chemist's own (:func:`.restraints.for_run`), on for
-        the whole run. Cancelling stops the run at its next report:
+        the whole run. *device* is the GPU's index on *platform* (-1 the platform's choice).
+        *checkpoint* names the files production saves its state to as it goes; *resume* goes
+        on from those, skipping straight to production with *xyz* still the positions the
+        dynamics first began from (the restraints' references). Cancelling stops the run at
+        its next report:
         :class:`~chemsuite.core.jobs.Cancelled` carries the :class:`~.dynamics.MdResult` of
         what had been written.
         """
@@ -266,9 +292,15 @@ class Simulator(LineWorker):
             "free": sorted(int(i) for i in free),
             "metal_contacts": [[int(i), int(j)] for i, j in metal_contacts],
             "user_restraints": [r.to_json() for r in restraints],
+            "device": int(device),
             # the worker writes the file: in WSL, through the Windows drive it is mounted on
-            "trajectory": windows_to_wsl(trajectory) if self.where.wsl else str(trajectory),
+            "trajectory": self._path(trajectory),
         }
+        if checkpoint is not None:
+            body["checkpoint"] = {"state": self._path(checkpoint.state),
+                                  "info": self._path(checkpoint.info)}  # fmt: skip
+        if resume is not None:
+            body["resume"] = {"frames": int(resume.frames), "step": int(resume.step)}
 
         def event(found: dict) -> None:
             if progress is not None:
@@ -286,6 +318,10 @@ class Simulator(LineWorker):
             whole = isinstance(partial, dict) and partial.get("ok")
             raise Cancelled(_md_result(partial, made) if whole else None) from None
         return _md_result(self._ok(reply), made)
+
+    def _path(self, path: Path | str) -> str:
+        """*path* as the worker reaches it: in WSL, through the drive it is mounted on."""
+        return windows_to_wsl(path) if self.where.wsl else str(path)
 
     def _ok(self, reply: dict) -> dict:
         if reply.get("ok"):
@@ -359,6 +395,7 @@ def _md_result(reply: dict, made: Trajectory) -> MdResult:
         trajectory=_replace(made, n_frames=frames),
         phases=phases,
         platform=str(reply.get("platform", "")),
+        device=str(reply.get("device", "")),
         stopped=bool(reply.get("stopped", False)),
         versions=versions,
         solvated_atoms=int(reply.get("solvated_atoms", 0) or 0),
@@ -370,6 +407,21 @@ def _md_result(reply: dict, made: Trajectory) -> MdResult:
 _WORKERS: WarmWorkers[Simulator] = WarmWorkers(Simulator)
 #: what each interpreter's worker last said it has (Settings' Test, or a run), this session
 _SEEN: dict[Interpreter, Hello] = {}
+
+
+def _platform_of(saved: Any) -> Platform:
+    """A platform as the worker lists it, ``[name, works, detail, devices]`` (an older worker
+    sends no devices)."""
+    devices = saved[3] if len(saved) > 3 and isinstance(saved[3], list) else []
+    return Platform(str(saved[0]), bool(saved[1]), str(saved[2]),
+                    tuple(str(d) for d in devices))  # fmt: skip
+
+
+def devices_seen(where: Interpreter) -> dict[str, tuple[str, ...]]:
+    """Each platform a worker in *where* has said works, with its GPUs (empty until a worker
+    there has said hello this session)."""
+    found = _SEEN.get(where)
+    return {p.name: p.devices for p in found.platforms if p.works} if found is not None else {}
 
 
 def platforms_seen(where: Interpreter) -> tuple[str, ...]:

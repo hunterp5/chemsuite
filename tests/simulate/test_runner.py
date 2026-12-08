@@ -398,6 +398,46 @@ def test_a_run_sends_the_chemists_restraints(fake, tmp_path, monkeypatch) -> Non
     ]
 
 
+def test_a_run_sends_its_device_checkpoint_and_resume(
+    fake, tmp_path, monkeypatch
+) -> None:
+    from chemsuite.simulate.runner import Checkpointing, Resumed
+
+    sent: list[dict] = []
+    ask = Simulator.request
+
+    def request(self, op, body, **kwargs):
+        if op == "md":
+            sent.append(body)
+        return ask(self, op, body, **kwargs)
+
+    monkeypatch.setattr(Simulator, "request", request)
+    system = _system()
+    protocol = MdSpec(heat_ps=0.0, equilibrate_ps=0.0, produce_ps=1.0, frame_ps=1.0)
+    saves = Checkpointing(tmp_path / "checkpoint.xml", tmp_path / "checkpoint.json")
+    fake.md(system, ForceFieldSpec(), np.zeros((system.n_atoms, 3)), protocol,
+            tmp_path / "run.dcd", platform="CUDA", device=1, checkpoint=saves,
+            resume=Resumed(4, 4000))  # fmt: skip
+    body = sent[0]
+    assert body["platform"] == "CUDA" and body["device"] == 1
+    assert body["checkpoint"] == {"state": str(saves.state), "info": str(saves.info)}
+    assert body["resume"] == {"frames": 4, "step": 4000}
+
+
+def test_the_gpus_each_platform_has_are_read_and_an_older_list_still_reads() -> None:
+    from chemsuite.simulate.runner import Hello, _platform_of
+
+    cuda = _platform_of(["CUDA", True, "RTX A", ["RTX A", "RTX B"]])
+    assert cuda == runner.Platform("CUDA", True, "RTX A", ("RTX A", "RTX B"))
+    assert _platform_of(["CPU", True, ""]).devices == ()  # a worker from before devices
+    where = Interpreter("devices-test")
+    runner._SEEN[where] = Hello("3.12", {}, (cuda, runner.Platform("OpenCL", False, "no")))
+    try:
+        assert runner.devices_seen(where) == {"CUDA": ("RTX A", "RTX B")}
+    finally:
+        runner._SEEN.pop(where, None)
+
+
 def test_a_stripped_run_keeps_the_atoms_the_system_had_before_solvation(fake, tmp_path) -> None:
     system = _system()
     xyz = np.zeros((system.n_atoms + 6, 3))

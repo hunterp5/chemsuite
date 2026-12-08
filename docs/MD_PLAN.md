@@ -347,7 +347,33 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
   picked atoms, frozen atoms; saved with the setup and drawn in the view.
 - **D4 — analysis.** RMSD, RMSF per residue coloring the cartoon, ligand RMSD and interaction
   occupancy as rows for the line plots, clustered representative frames as rows.
-- **D5 — checkpoints and resuming**, and the GPU chosen per run.
+- **D5 — checkpoints and resuming, and the GPU chosen per run** (built 2026-12-08). The user's
+  calls: Resume (a stopped run goes on to what it asked for) and Extend (more production for a
+  done run), the frames joining the same trajectory; a portable checkpoint (OpenMM's State as
+  XML, so a run can go on on another device or machine, statistically the same run); one run
+  at a time whatever device each chose.
+  - *Checkpoints* (`worker_md._Dynamics.save`): `checkpoint.xml` (positions, velocities,
+    parameters, box) and `checkpoint.json` (`frames`, `step`, `time_ps`), each written to a
+    `.tmp` and `os.replace`d; at the start of production, every `CHECKPOINT_S` (300 s) right
+    after a frame (so the count matches the DCD), on Stop and at the end.
+  - *Resume*: the `md` request with `resume: {frames, step}` builds the system as before
+    (restraint references from `start.npy`), `setState`s the XML, skips heating and
+    equilibration, and appends with `DCDFile(append=True)` from the checkpoint's frame and step.
+    `pipeline.run_complex` writes `request.json` (force field, protocol, complex atoms, metal
+    contacts, user restraints, and the run at solvation for a run whose `run.json` was never
+    written); `pipeline.resume_run` truncates the DCD to the checkpoint's frames
+    (`trajectory.truncate`, which also drops a half-written frame), runs, and joins the new
+    Production phase onto the old result.
+  - *Devices*: `worker.platforms()` probes `DeviceIndex` 0–7 on CUDA and OpenCL;
+    `runner.Platform.devices`, `runner.devices_seen`; the Simulate dialog's Platform row (Auto,
+    each platform, one entry per GPU where there are several), recorded in the run's spec; the
+    result keeps the device used.
+  - *App*: Stop toggles to Resume, Extend… (`tools/macromolecule/extend_dialog.py`), the
+    shared job plumbing in `simulate._launch`; playing stops before a resume truncates.
+  - Checked by `test_trajectory` (truncate), `test_runner` (request, devices, an older
+    platform list), `test_pipeline` (request.json, resumable, resume and extend, no run.json)
+    and its `-m openmm` crambin run (stopped after about 2 of 5 frames, resumed to 5 with the
+    join as smooth as any other pair of frames, extended to 7), and `test_resume_ui`.
 - **D6 — metals.** **Stage 1 (built 2026-12-04):** the held sites of decision 4, gated on the
   P0 metal entries (`test_bench_md.test_the_metal_sites_run_held`: 90% run, every contact within
   0.5 Å of its length, no other N, O or S within 2.6 Å).

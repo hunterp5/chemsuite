@@ -40,6 +40,13 @@ Requests
         contact to hold, the run is refused by name.
         ``user_restraints`` (:meth:`.restraints.RunRestraint.to_json`) are the chemist's own:
         atoms held where the dynamics start and pairs held at a distance, on for the whole run.
+        ``device`` is the GPU's ``DeviceIndex`` (-1 the platform's own choice), and the reply
+        names the device it ran on. With ``checkpoint`` (``{"state", "info"}``, two paths)
+        production saves its State (XML: positions, velocities, box, parameters) and how far
+        it got (JSON: frames, step, time_ps) when it begins, every :data:`CHECKPOINT_S` of wall
+        time after a frame, and when it stops or ends. With ``resume`` (``{"frames", "step"}``)
+        the run starts from that State and goes straight on with production, appending to
+        ``trajectory`` (cut back to those frames first by the app), until ``produce_ps``.
 
 Nothing here is imported by the app: the text is sent to the worker's interpreter.
 """
@@ -89,6 +96,8 @@ WATER_KIND, ION_KIND = "water", "ion"
 ADDED_UID = -1
 #: K: heating starts here and ramps to the set temperature, rather than starting at it
 HEAT_FROM = 50.0
+#: seconds of wall time between production's checkpoints (and at its start, Stop and end)
+CHECKPOINT_S = 300.0
 MOLECULE_KIND = "molecule"
 
 
@@ -234,7 +243,7 @@ def md(request, inbox, ident):
     held = [(site["atom"], j) for site in sites if site["treatment"] == RESTRAIN
             for j in site["partners"]]
     made = build({**request, "dynamics": True})
-    platform, properties = _platform(request.get("platform") or "")
+    platform, properties = _platform(request.get("platform") or "", request.get("device", -1))
     flat = request["positions"]
     n = made.system.getNumParticles()
     if len(flat) != 3 * n:
@@ -268,7 +277,13 @@ def md(request, inbox, ident):
         context.setPeriodicBoxVectors(*made.topology.getPeriodicBoxVectors())
 
     phases = []
-    run = _Dynamics(context, integrator, protocol, made, inbox, ident, temperature, watch)
+    run = _Dynamics(context, integrator, protocol, made, inbox, ident, temperature, watch,
+                    request.get("checkpoint"))
+    resume = request.get("resume")
+    if resume:
+        produced, frames = _resumed(run, request, resume)
+        return _md_reply(request, [produced], frames, platform, context, inbox, n, sites,
+                         protocol, watch)
     began = time.perf_counter()
     iterations = int(protocol.get("minimize_iterations") or 0)
     if iterations:
@@ -286,10 +301,27 @@ def md(request, inbox, ident):
         run.release()
         produced, frames = run.produce(request["trajectory"])
         phases.append(produced)
+    return _md_reply(request, phases, frames, platform, context, inbox, n, sites, protocol,
+                     watch)
+
+
+def _resumed(run, request, resume):
+    """Production from the run's checkpoint: its State put back (the release scales saved at
+    0 with it), the frames appended to those already written."""
+    import openmm
+
+    with open(request["checkpoint"]["state"], encoding="utf-8") as f:
+        run.context.setState(openmm.XmlSerializer.deserialize(f.read()))
+    run.release()
+    return run.produce(request["trajectory"], frames=int(resume["frames"]),
+                       step=int(resume["step"]))
+
+
+def _md_reply(request, phases, frames, platform, context, inbox, n, sites, protocol, watch):
     # the versions go with the run: a trajectory in a document should say what produced it
     return {"phases": [p for p in phases if p is not None], "frames": frames,
-            "platform": platform.getName(), "stopped": inbox.stop.is_set(),
-            "solvated_atoms": n,
+            "platform": platform.getName(), "device": _device_name(platform, context),
+            "stopped": inbox.stop.is_set(), "solvated_atoms": n,
             "metals": _metal_reply(sites, protocol.get("metal_model") or "", watch),
             "versions": sorted(hello()["versions"].items())}
 
@@ -359,8 +391,9 @@ class _Dynamics:
     """One run's context, and the steps it goes through."""
 
     def __init__(self, context, integrator, protocol, made, inbox, ident, temperature,
-                 watch=None):
+                 watch=None, checkpoint=None):
         self.context, self.integrator = context, integrator
+        self.checkpoint = checkpoint  # {"state", "info"}: where production saves itself
         self.watch = watch  # the metal sites' first shells, measured at every report
         self.protocol, self.made = protocol, made
         self.inbox, self.ident = inbox, ident
@@ -440,9 +473,27 @@ class _Dynamics:
         return self.phase(step, done * self._ps_per_step(), seconds,
                           _drift(energies), half)
 
-    def produce(self, path):
-        """Production, writing a DCD frame every ``frame_ps``. Returns the phase and the frames
-        written."""
+    def save(self, frames, step):
+        """Save the State and how far production got (*frames* written, *step* reached), each
+        to a file beside its place and then moved over it, so a run killed while saving keeps
+        the checkpoint before."""
+        import openmm
+
+        if not self.checkpoint:
+            return
+        state = self.context.getState(getPositions=True, getVelocities=True,
+                                      getParameters=True, enforcePeriodicBox=False)
+        info = {"frames": frames, "step": step, "time_ps": step * self._ps_per_step()}
+        for path, text in ((self.checkpoint["state"], openmm.XmlSerializer.serialize(state)),
+                           (self.checkpoint["info"], json.dumps(info))):
+            with open(path + ".tmp", "w", encoding="utf-8") as f:
+                f.write(text)
+            os.replace(path + ".tmp", path)
+
+    def produce(self, path, frames=0, step=0):
+        """Production, writing a DCD frame every ``frame_ps``, from *frames* already written
+        and *step* reached (a resumed run appends to its file). Returns the phase and the
+        frames written in all."""
         import time
 
         from openmm import app, unit
@@ -458,11 +509,14 @@ class _Dynamics:
         began = time.perf_counter()
         temperatures = []
         energies = []
-        frames = 0
-        done = 0
-        with open(path, "wb") as f:
+        done = step
+        appending = frames > 0
+        with open(path, "r+b" if appending else "wb") as f:
             dcd = app.DCDFile(f, topology, float(protocol["timestep_fs"]) * unit.femtosecond,
-                              firstStep=0, interval=frame_steps)
+                              firstStep=0, interval=frame_steps, append=appending)
+            if not appending:
+                self.save(frames, done)  # production can be resumed from its very start
+            saved = time.perf_counter()
             while frames < wanted and not self.inbox.stop.is_set():
                 self.integrator.step(frame_steps)
                 done += frame_steps
@@ -485,9 +539,16 @@ class _Dynamics:
                 _send({"id": self.ident, "event": {
                     "stage": "produce", "step": done, "time_ps": done * self._ps_per_step(),
                     "energy": energies[-1], "temperature": temperatures[-1]}})
+                if time.perf_counter() - saved >= CHECKPOINT_S:
+                    f.flush()  # the frames the checkpoint counts are on disk before it
+                    self.save(frames, done)
+                    saved = time.perf_counter()
+            f.flush()
+            self.save(frames, done)  # stopped or ended: where a resume or an extension starts
         seconds = time.perf_counter() - began
         half = temperatures[len(temperatures) // 2:]
-        return self.phase("produce", done * self._ps_per_step(), seconds,
+        # this stretch alone: a resumed run's phase is added to the ones before it
+        return self.phase("produce", (done - step) * self._ps_per_step(), seconds,
                           _drift(energies), half), frames
 
     def _ps_per_step(self):

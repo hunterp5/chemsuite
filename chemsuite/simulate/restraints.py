@@ -130,6 +130,22 @@ class RunRestraint:
             out.update(r0=self.r0, tolerance=self.tolerance)
         return out
 
+    @classmethod
+    def from_json(cls, saved: Any) -> RunRestraint:
+        """:exc:`~.spec.SpecError` for anything that is not one (a run's ``request.json``)."""
+        if not isinstance(saved, dict) or saved.get("kind") not in (POSITION, BOND):
+            raise SpecError("A run's restraint is a position or a distance")
+        atoms = saved.get("atoms")
+        if not isinstance(atoms, list) or not atoms or not all(type(a) is int for a in atoms):
+            raise SpecError("A run's restraint names its atoms by index")
+        numbers = []
+        for name in ("k", "r0", "tolerance"):
+            value = saved.get(name, 0.0)
+            if not isinstance(value, (int, float)) or isinstance(value, bool):
+                raise SpecError(f"A run's restraint's {name} is a number")
+            numbers.append(float(value))
+        return cls(str(saved["kind"]), tuple(atoms), *numbers)
+
 
 def for_run(restraints: Iterable[RestraintSpec], uids: Sequence[int]) -> list[RunRestraint]:
     """*restraints* on the atoms of a system whose atoms have *uids* (the solvated system's

@@ -42,6 +42,32 @@ def _spin(low: float, high: float, step: float, value: float, suffix: str, decim
     return box
 
 
+def platform_box(platform: str, device: int) -> QComboBox:
+    """A choice of where a run goes (:func:`.simulate.platform_choices`), *platform* and
+    *device* chosen (Auto when this session has not seen them)."""
+    box = QComboBox()
+    for label, name, index in simulate.platform_choices():
+        box.addItem(label, platform_key(name, index))
+    found = box.findData(platform_key(platform, device))
+    box.setCurrentIndex(max(found, 0))
+    return box
+
+
+def platform_key(platform: str, device: int) -> str:
+    """A platform and GPU as one item's data (Qt keeps text as it is)."""
+    return f"{platform}|{device}"
+
+
+def chosen_platform(box: QComboBox) -> tuple[str, int]:
+    name, _, device = str(box.currentData() or "|-1").partition("|")
+    return name, int(device) if device.lstrip("-").isdigit() else -1
+
+
+PLATFORM_HELP = ("Where OpenMM runs: Auto takes the fastest that works. The platforms, and "
+                 "each GPU where there are several, are listed once OpenMM has run (or "
+                 "Settings ▸ External ▸ Test).")  # fmt: skip
+
+
 class SimulateFields:
     """The run's settings: the length and temperature in *method*, the rest in *more*."""
 
@@ -90,6 +116,8 @@ class SimulateFields:
         more.row("Seed", self.seed,
                  help="The thermostat's random seed: the same seed on the same machine "
                  "repeats a run. Random gives a different run each time.")  # fmt: skip
+        self.platform = more.row("Platform", platform_box(settings.platform, settings.device),
+                                 help=PLATFORM_HELP)  # fmt: skip
         self.fields = (self.produce, self.temperature, self.equilibrate, self.frame,
                        self.padding, self.salt, self.seed)  # fmt: skip
 
@@ -104,6 +132,8 @@ class SimulateFields:
             salt_mm=float(self.salt.value()),
             keep_water=self.keep_water.isChecked(),
             seed=int(self.seed.value()),
+            platform=chosen_platform(self.platform)[0],
+            device=chosen_platform(self.platform)[1],
         )
 
 

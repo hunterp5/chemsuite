@@ -257,3 +257,18 @@ def test_a_saved_record_takes_defaults_for_what_it_does_not_say() -> None:
                                 "interval_ps": -1.0, "protein": 5})  # fmt: skip
     assert run is not None
     assert run.n_frames == 0 and run.interval_ps == 0.0 and run.protein == ""
+
+
+def test_a_file_is_cut_back_to_its_first_frames_for_a_run_to_go_on(tmp_path) -> None:
+    from chemsuite.simulate.trajectory import truncate
+
+    path = tmp_path / "cut.dcd"
+    xyz = np.arange(4 * 3 * 3, dtype=np.float32).reshape(4, 3, 3)
+    write_dcd(path, xyz, box=np.full((4, 6), 30.0))
+    with open(path, "ab") as f:
+        f.write(b"\0" * 20)  # half of a fifth frame
+    truncate(path, 2)
+    assert count_frames(path) == 2 and read_header(path).n_frames == 2
+    np.testing.assert_array_equal(frames(path).xyz, xyz[:2])
+    with pytest.raises(TrajectoryError):
+        truncate(path, 3)
