@@ -17,7 +17,13 @@
 
 from __future__ import annotations
 
+import ast
+from pathlib import Path
+
 from tests.gui import gui
+
+#: the repo's own package, scanned as source (no tool module is imported to find a dialog)
+PACKAGE = Path(__file__).resolve().parents[3] / "chemsuite"
 
 pytestmark = gui
 
@@ -32,6 +38,72 @@ def _dialog(qtbot, rows: int):
     section = dialog.section("Method")
     fields = [section.row(f"Field {i}", QLineEdit()) for i in range(rows)]
     return dialog, section, fields
+
+
+#: Qt virtuals a dialog is meant to override, and QDialog's own slots
+INTENDED = {
+    "accept",
+    "reject",
+    "done",
+    "close",
+    "show",
+    "hide",
+    "setVisible",
+    "event",
+    "eventFilter",
+    "sizeHint",
+    "minimumSizeHint",
+    "hasHeightForWidth",
+    "heightForWidth",
+    "render",
+    "closeEvent",
+    "showEvent",
+    "hideEvent",
+    "resizeEvent",
+    "changeEvent",
+    "paintEvent",
+    "keyPressEvent",
+    "enterEvent",
+    "leaveEvent",
+    "contextMenuEvent",
+    "wheelEvent",
+    "focusInEvent",
+    "focusOutEvent",
+    "dragEnterEvent",
+    "dropEvent",
+    "mousePressEvent",
+    "mouseMoveEvent",
+    "mouseReleaseEvent",
+    "mouseDoubleClickEvent",
+}
+
+
+def test_no_tool_dialog_shadows_a_qwidget_method() -> None:
+    """A dialog's own method must not take the name of one QWidget already has.
+
+    ``ToolDialog.room_for_sections`` calls ``self.screen()``; a tool that defined its own
+    ``screen(search)`` broke every dialog it owned from inside Qt's event loop, where the
+    TypeError became a crash rather than a traceback. Any such name is the same trap waiting
+    for the next line of shared code: give the method a name of its own.
+    """
+    from PySide6.QtWidgets import QWidget
+
+    qt_names = {n for n in dir(QWidget) if not n.startswith("_")} - INTENDED
+    clashes = []
+    for path in sorted(PACKAGE.rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.ClassDef) or not _is_tool_dialog(node):
+                continue
+            for item in node.body:
+                if isinstance(item, ast.FunctionDef) and item.name in qt_names:
+                    clashes.append(f"{path.name}:{item.lineno} {node.name}.{item.name}")
+    assert not clashes, "these take the name of a QWidget method: " + ", ".join(clashes)
+
+
+def _is_tool_dialog(node: ast.ClassDef) -> bool:
+    names = [b.attr if isinstance(b, ast.Attribute) else getattr(b, "id", "") for b in node.bases]
+    return any(name.endswith("Dialog") for name in names)
 
 
 def test_tall_dialog_fits_on_the_screen(qtbot) -> None:

@@ -91,7 +91,7 @@ class SaliDialog(ToolDialog):
         return f"Find Cliffs in {len(self.rows.oids()):,} Rows"
 
     def run(self):
-        return self.find()
+        return self.find_cliffs()
 
     def recipe(self) -> dict:
         """Everything the analysis needs, saved with its panel to rerun it on reopening."""
@@ -107,7 +107,7 @@ class SaliDialog(ToolDialog):
             "groups": groups if groups != NO_GROUPS else None,
         }
 
-    def find(self):
+    def find_cliffs(self):
         recipe = self.recipe()
         return _compute(
             self.ctx,

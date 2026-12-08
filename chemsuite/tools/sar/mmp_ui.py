@@ -84,7 +84,7 @@ class MmpDialog(ToolDialog):
         return f"Find Pairs in {len(self.rows.oids()):,} Rows"
 
     def run(self):
-        return self.find()
+        return self.find_pairs()
 
     def recipe(self) -> dict:
         """Everything the analysis needs, saved with its panel to rerun it on reopening."""
@@ -96,7 +96,7 @@ class MmpDialog(ToolDialog):
             "min_pairs": self.min_pairs.value(),
         }
 
-    def find(self):
+    def find_pairs(self):
         recipe = self.recipe()
         return _compute(
             self.ctx,

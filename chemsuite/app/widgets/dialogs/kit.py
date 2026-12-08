@@ -476,7 +476,8 @@ class ToolDialog(QDialog):
 
     def room_for_sections(self) -> int:
         """The most height the sections may take for the dialog to fit on its screen."""
-        screen = self.screen()
+        # QWidget.screen explicitly: a dialog of a tool's own may have a screen() of its own
+        screen = QWidget.screen(self)
         layout = self.layout()
         if screen is None or layout is None:
             return 1 << 20

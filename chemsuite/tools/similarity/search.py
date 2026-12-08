@@ -246,7 +246,7 @@ class SimilarityDialog(ToolDialog):
             "top": self.top.value(),
             "minimum": self.minimum.value(),
         }
-        return self.screen(search) if self.in_file() else self.calculate(search)
+        return self.screen_library(search) if self.in_file() else self.calculate(search)
 
     def calculate(self, search: sm.Search):
         ctx = self.ctx
@@ -347,7 +347,7 @@ class SimilarityDialog(ToolDialog):
         method = next(m for m in search.methods if m.column in scores.columns)
         return method.column, unit(method, scores.columns[method.column])
 
-    def screen(self, search: sm.Search):
+    def screen_library(self, search: sm.Search):
         ctx = self.ctx
         path = Path(self.path.text().strip())
         references = self.refs.references(np.empty(0, dtype=np.int64))  # none is a file row

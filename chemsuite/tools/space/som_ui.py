@@ -142,7 +142,7 @@ class SomDialog(ToolDialog):
             "seed": self.seed, **self.features.remembered(),
         })  # fmt: skip
 
-    def size(self) -> tuple[int, int] | None:
+    def grid_size(self) -> tuple[int, int] | None:
         if self.auto.isChecked():
             return None
         return self.grid_rows.value(), self.grid_columns.value()
@@ -195,7 +195,7 @@ class SomDialog(ToolDialog):
         ctx = self.ctx
         oids = self.rows.oids()
         build, remember = features_task(ctx, self.features, oids)
-        size = self.size() or (None, None)
+        size = self.grid_size() or (None, None)
         options = self.options()
 
         def work(job) -> Som:
