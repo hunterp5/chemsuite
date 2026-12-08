@@ -19,6 +19,10 @@ Windows register each command once (id, title, menu, default shortcuts); the use
 live in ``Settings.shortcuts`` and replace a command's defaults entirely (an empty list removes
 its shortcut). Shortcuts are stored in Qt's portable text form ("Ctrl+Shift+D"), which Qt shows
 as ⌘⇧D on macOS.
+
+Each command has a *scope*: the window it works in (``TABLE``, ``VIEWER``) or ``GLOBAL`` for one
+that works everywhere. Ctrl+S may save the table in one window and the session in the viewer:
+only commands whose scopes meet can clash.
 """
 
 from __future__ import annotations
@@ -32,6 +36,7 @@ from PySide6.QtGui import QAction, QKeySequence
 from chemsuite.core.settings import Settings
 
 Portable = QKeySequence.SequenceFormat.PortableText
+TABLE, VIEWER, GLOBAL = "table", "viewer", "global"
 
 
 @dataclass(frozen=True)
@@ -40,6 +45,7 @@ class Command:
     title: str
     menu: str  # where it lives, e.g. "Data ▸ SAR"
     defaults: tuple[str, ...] = ()
+    scope: str = TABLE  # the window it works in, or GLOBAL
 
 
 _commands: dict[str, Command] = {}
@@ -59,8 +65,10 @@ def portable(sequences: Iterable[QKeySequence | QKeySequence.StandardKey | str])
     return tuple(out)
 
 
-def register(command_id: str, title: str, menu: str, defaults=()) -> Command:
-    command = Command(command_id, title.replace("&", ""), menu.replace("&", ""), portable(defaults))
+def register(command_id: str, title: str, menu: str, defaults=(), scope: str = TABLE) -> Command:
+    command = Command(
+        command_id, title.replace("&", ""), menu.replace("&", ""), portable(defaults), scope
+    )
     _commands[command_id] = command
     return command
 
@@ -85,13 +93,29 @@ def apply_shortcuts(actions: Mapping[str, QAction], settings: Settings) -> None:
         action.setShortcuts([QKeySequence(s) for s in shortcuts_for(command_id, settings)])
 
 
+def scope_of(command_id: str) -> str:
+    known = _commands.get(command_id)
+    return known.scope if known else TABLE
+
+
+def _meet(a: str, b: str) -> bool:
+    return a == b or GLOBAL in (a, b)
+
+
 def conflicts(shortcuts: Mapping[str, list[str]]) -> dict[str, list[str]]:
-    """``{sequence: [command ids]}`` for every sequence bound to more than one command."""
+    """``{sequence: [command ids]}`` for every sequence bound to more than one command whose
+    scopes meet (the same window's, or a global one)."""
     owners: dict[str, list[str]] = defaultdict(list)
     for command_id, sequences in shortcuts.items():
         for sequence in sequences:
             owners[QKeySequence(sequence).toString(Portable)].append(command_id)
-    return {seq: ids for seq, ids in owners.items() if seq and len(ids) > 1}
+    clashes: dict[str, list[str]] = {}
+    for seq, ids in owners.items():
+        scopes = {i: scope_of(i) for i in ids}
+        clashing = [i for i in ids if any(j != i and _meet(scopes[i], scopes[j]) for j in ids)]
+        if seq and clashing:
+            clashes[seq] = clashing
+    return clashes
 
 
 def all_shortcuts(settings: Settings) -> dict[str, list[str]]:
