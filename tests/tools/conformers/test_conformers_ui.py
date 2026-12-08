@@ -16,11 +16,22 @@
 
 from __future__ import annotations
 
+import pytest
 from rdkit import Chem
 
 from tests.gui import gui
 
 pytestmark = gui
+
+
+@pytest.fixture(autouse=True)
+def forget_last(monkeypatch):
+    """The dialog remembers its settings and the column name for the session, so each test
+    starts from the defaults rather than from whatever the one before it typed."""
+    from chemsuite.tools.conformers import dialog
+
+    monkeypatch.setattr(dialog, "_last", None)
+    monkeypatch.setattr(dialog, "_last_output", dialog.OUTPUT_COLUMN)
 
 
 def _chem(window):
@@ -45,22 +56,45 @@ def test_generate_dialog_end_to_end(window, qtbot) -> None:
     dialog.count.setValue(3)
     dialog.accept()
     table = chem.workspace.table
-    qtbot.waitUntil(lambda: "SMILES 3D" in table, timeout=30_000)
-    assert table.kind("SMILES 3D") == "structure"
-    assert [table.cell("SMILES 3D", o) for o in table.oids] == ["CCCCO", "c1ccccc1", ""]
-    counts = [table.cell("Conformers", o) for o in table.oids]
-    assert counts[1] == "1" and int(counts[0]) >= 1 and counts[2] == ""
-    assert "Conformer Energy Range (kcal/mol)" in table
-    mol = table.column("SMILES 3D").mol(table.slots_of(table.oids[:1])[0])
+    qtbot.waitUntil(lambda: "Conformers" in table, timeout=30_000)
+    assert table.kind("Conformers") == "structure"
+    assert [table.cell("Conformers", o) for o in table.oids] == ["CCCCO", "c1ccccc1", ""]
+    # the structures and nothing else: the count is on each cell's badge and the energies
+    # travel with the conformers
+    assert "SMILES 3D" not in table
+    assert "Conformer Energy Range (kcal/mol)" not in table
+    mol = table.column("Conformers").mol(table.slots_of(table.oids[:1])[0])
     assert mol.GetConformer().Is3D()
-    # Running again keeps the earlier results and adds new columns.
+    assert mol.GetNumConformers() >= 1
+    # Running again keeps the earlier results and numbers the new column.
     dialog = chem.open_tool("conformers")
     assert dialog.count.value() == 3  # remembered
+    assert dialog.output.text() == "Conformers"  # and so is the name
+    assert dialog.structure.currentText() == "SMILES", "not the conformers it just made"
     dialog.accept()
     qtbot.waitUntil(lambda: table.history.undo_label == "Generate conformers", timeout=30_000)
     qtbot.wait(50)
-    assert "SMILES 3D (2)" in table and "Conformers (2)" in table
-    assert table.cell("SMILES 3D", int(table.oids[0])) == "CCCCO"
+    assert "Conformers (2)" in table
+    assert table.cell("Conformers", int(table.oids[0])) == "CCCCO"
+
+
+def test_the_new_column_can_be_named(window, qtbot) -> None:
+    """The conformers go into a column the chemist names, "Conformers" unless they say
+    otherwise; a blank name falls back to that rather than blocking the run."""
+    chem = _chem(window)
+    dialog = chem.open_tool("conformers")
+    assert dialog.output.text() == "Conformers"
+    dialog.output.setText("  Docking Poses  ")
+    assert dialog.output_column() == "Docking Poses", "trimmed"
+    dialog.output.setText("")
+    assert dialog.output_column() == "Conformers", "blank falls back"
+    dialog.output.setText("Starting Geometries")
+    dialog.count.setValue(2)
+    dialog.accept()
+    table = chem.workspace.table
+    qtbot.waitUntil(lambda: "Starting Geometries" in table, timeout=30_000)
+    assert table.kind("Starting Geometries") == "structure"
+    assert "Conformers" not in table
 
 
 def test_window_needs_optimisation(window) -> None:
@@ -117,21 +151,21 @@ def test_defaults(monkeypatch) -> None:
 
 
 def test_export_conformers(window, qtbot, tmp_path) -> None:
-    from chemsuite.tools.conformers.dialog import output_name
+    from chemsuite.tools.conformers.dialog import OUTPUT_COLUMN
 
     chem = _chem(window)
     dialog = chem.open_tool("conformers")
     dialog.count.setValue(4)
     dialog.accept()
     table = chem.workspace.table
-    qtbot.waitUntil(lambda: output_name("SMILES") in table, timeout=30_000)
+    qtbot.waitUntil(lambda: OUTPUT_COLUMN in table, timeout=30_000)
     export = chem.open_tool("export_conformers")
-    assert export.structure.currentText() == "SMILES 3D"
+    assert export.structure.currentText() == OUTPUT_COLUMN, "the conformers, not their source"
     path = tmp_path / "confs.sdf"
     job = export.export(path)
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     records = list(Chem.SDMolSupplier(str(path), removeHs=False))
-    first = int(table.cell("Conformers", int(table.oids[0])))
+    first = table.column(OUTPUT_COLUMN).mol(table.slots_of(table.oids[:1])[0]).GetNumConformers()
     assert len(records) == first + 2  # benzene has one conformer, "nonsense" an empty record
     assert records[-1].GetNumAtoms() == 0
     assert records[0].GetProp("ID") == "A"
@@ -163,8 +197,8 @@ def test_generating_follows_the_window_order(window, qtbot, monkeypatch) -> None
     dialog = chem.open_tool("conformers")
     dialog.count.setValue(2)
     dialog.accept()
-    qtbot.waitUntil(lambda: "SMILES 3D" in table, timeout=30_000)
+    qtbot.waitUntil(lambda: "Conformers" in table, timeout=30_000)
     assert asked == [table.oids[::-1].tolist()], "asked for the rows as the window shows them"
     # the results still land on the rows they were generated for
-    assert table.cell("SMILES 3D", int(table.oids[0])) == "CCCCO"
-    assert table.cell("SMILES 3D", int(table.oids[1])) == "c1ccccc1"
+    assert table.cell("Conformers", int(table.oids[0])) == "CCCCO"
+    assert table.cell("Conformers", int(table.oids[1])) == "c1ccccc1"

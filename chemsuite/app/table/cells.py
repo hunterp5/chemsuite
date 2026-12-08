@@ -30,7 +30,7 @@ from functools import partial
 
 import numpy as np
 from PySide6.QtCore import QEvent, QModelIndex, QRect, QRectF, QSize, Qt
-from PySide6.QtGui import QColor, QHelpEvent, QImage, QPainter, QPalette
+from PySide6.QtGui import QColor, QFont, QHelpEvent, QImage, QPainter, QPalette, QPen
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -76,11 +76,15 @@ def badge_text(mol: Chem.Mol | None) -> str:
 
 
 def badged(image: QImage, text: str, dpr: float, dark: bool) -> QImage:
-    """*image* with *text* on a chip in its bottom-right corner.
+    """*image* with *text* on a chip in its top-right corner.
 
     Drawn into the cached picture rather than at every paint: the count follows from the
     cell's blob, which the cache is already keyed on. A cell too small to carry the chip
     without hiding the structure keeps the picture as it is.
+
+    The chip is a quiet neutral rather than black or white: a drawing runs edge to edge, so
+    the badge has to read over bonds and atom labels without competing with them. It is the
+    same gray in both themes, light text on it, at the weight the table's own text is drawn.
     """
     if image.isNull() or min(image.width(), image.height()) < BADGE_MIN_CELL * dpr:
         return image
@@ -96,18 +100,19 @@ def badged(image: QImage, text: str, dpr: float, dark: bool) -> QImage:
     painter = QPainter(image)
     try:
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setRenderHint(QPainter.RenderHint.TextAntialiasing)
         font = painter.font()
-        font.setPixelSize(max(7, int(height * 0.7)))
-        font.setBold(True)
+        font.setPixelSize(max(8, round(height * 0.66)))
+        font.setWeight(QFont.Weight.DemiBold)
         painter.setFont(font)
-        width = max(height, painter.fontMetrics().horizontalAdvance(text) + height * 0.7)
-        chip = QRectF(
-            image.width() - width - margin, image.height() - height - margin, width, height
-        )
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(255, 255, 255, 205) if dark else QColor(0, 0, 0, 140))
+        width = max(height, painter.fontMetrics().horizontalAdvance(text) + height * 0.85)
+        chip = QRectF(image.width() - width - margin, margin, width, height)
+        # a hairline of the cell's own background separates the chip from a bond behind it
+        painter.setPen(QPen(QColor(255, 255, 255, 46) if dark else QColor(255, 255, 255, 190),
+                            max(1.0, dpr)))  # fmt: skip
+        painter.setBrush(QColor(104, 108, 116, 236) if dark else QColor(124, 129, 138, 230))
         painter.drawRoundedRect(chip, height / 2, height / 2)
-        painter.setPen(QColor(25, 25, 25) if dark else QColor(255, 255, 255))
+        painter.setPen(QColor(255, 255, 255))
         painter.drawText(chip, Qt.AlignmentFlag.AlignCenter, text)
     finally:
         painter.end()

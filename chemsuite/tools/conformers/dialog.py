@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
     QDialog,
     QDoubleSpinBox,
     QFileDialog,
+    QLineEdit,
     QSpinBox,
 )
 
@@ -32,19 +33,20 @@ from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import RowsChoice, Segmented, ToolDialog, inline
 from chemsuite.conformers import conforge, defaults
 from chemsuite.conformers.etkdg import ConformerSettings, generate_conformers
-from chemsuite.core.table.columns import NumberColumn, StructureColumn
+from chemsuite.core.table.columns import StructureColumn
 from chemsuite.core.wording import plural
 from chemsuite.io.sdf import ADD_H, AS_STORED, REMOVE_H
 
 #: Below this many rows the work runs on the job's thread: starting worker processes costs more.
 POOL_MIN_ROWS = 50
-SUFFIX = " 3D"
-COUNT_COLUMN = "Conformers"
-SPAN_COLUMN = "Conformer Energy Range"
+SUFFIX = " 3D"  # how columns were named before the name became the chemist's to choose
+#: what the new column is called unless the chemist names it otherwise
+OUTPUT_COLUMN = "Conformers"
 FORCE_FIELDS = {"mmff": "MMFF94 (UFF where MMFF lacks parameters)", "uff": "UFF", None: "None"}
 METHODS = {"etkdg": "ETKDG (RDKit)", "conforge": "CONFORGE (CDPKit)"}
 
 _last: ConformerSettings | None = None  # remembered for the session
+_last_output = OUTPUT_COLUMN
 
 
 #: the dialog opens on the shared defaults (`conformers/defaults.py`), which shape alignment and
@@ -53,7 +55,15 @@ default_settings = defaults.default_settings
 
 
 def output_name(structure: str) -> str:
+    """What a column generated from *structure* was called before the dialog asked."""
     return structure if structure.endswith(SUFFIX) else structure + SUFFIX
+
+
+def looks_generated(name: str) -> bool:
+    """Whether *name* looks like a column Generate Conformers made: the name it defaults to
+    (numbered where it was repeated), or the ``" 3D"`` suffix earlier versions gave it."""
+    numbered = name == OUTPUT_COLUMN or name.startswith(OUTPUT_COLUMN + " (")
+    return name.endswith(SUFFIX) or numbered
 
 
 class ConformerDialog(ToolDialog):
@@ -63,12 +73,14 @@ class ConformerDialog(ToolDialog):
 
         inputs = self.section("Input")
         self.structure = QComboBox()
-        # Generating from a 3D column again would only re-embed; prefer the 2D source.
+        # Generating from a column of conformers again would only re-embed; prefer the source.
         names = ctx.structure_columns()
         self.structure.addItems(names)
         default = ctx.default_structure_column()
         if default and default.endswith(SUFFIX) and default[: -len(SUFFIX)] in names:
             default = default[: -len(SUFFIX)]
+        elif default and looks_generated(default):
+            default = next((n for n in names if not looks_generated(n)), default)
         if default:
             self.structure.setCurrentText(default)
         inputs.row("Structures", self.structure)
@@ -117,6 +129,16 @@ class ConformerDialog(ToolDialog):
             inline(self.use_window, self.window),
             help="Drop conformers more than this above the molecule's lowest energy "
             "(needs a force field; CONFORGE always has one).",
+        )
+
+        output = self.section("Output")
+        self.output = QLineEdit(_last_output)
+        self.output.setPlaceholderText(OUTPUT_COLUMN)
+        output.row(
+            "Column name",
+            self.output,
+            help="The new structure column, holding each row's conformers lowest energy "
+            "first. A name already in the table is numbered rather than overwritten.",
         )
 
         more = self.section("More Options", collapsed=True)
@@ -189,9 +211,15 @@ class ConformerDialog(ToolDialog):
 
     # -- running ------------------------------------------------------------------------------
     def run(self):
-        global _last
+        global _last, _last_output
         _last = self.settings()
+        _last_output = self.output_column()
         return self.generate(_last)
+
+    def output_column(self) -> str:
+        """The column the conformers go into: what was typed, or the default when it is
+        blank. ``apply_results`` makes it unique, so running again never overwrites."""
+        return self.output.text().strip() or OUTPUT_COLUMN
 
     def generate(self, settings: ConformerSettings):
         ctx = self.ctx
@@ -201,7 +229,7 @@ class ConformerDialog(ToolDialog):
         # table rather than a scatter down a sorted one.
         oids = ctx.in_display_order(self.rows.oids())
         cells = ctx.structure_inputs(name, oids)  # workers parse unparsed cells
-        target = output_name(name)
+        target = self.output_column()
 
         def work(job):
             return generate_conformers(
@@ -214,13 +242,11 @@ class ConformerDialog(ToolDialog):
 
         def done(batch) -> None:
             done_oids = oids[: len(batch.blobs)]  # after a cancel: only the first rows
+            # Only the structures: the count is on each cell's badge and the energies travel
+            # with the conformers, so neither needs a column of its own.
             results = {
-                target: (done_oids, StructureColumn.from_parsed(batch.blobs, batch.displays)),
-                COUNT_COLUMN: (done_oids, NumberColumn.from_floats(batch.counts, 0)),
+                target: (done_oids, StructureColumn.from_parsed(batch.blobs, batch.displays))
             }
-            if settings.optimize or settings.method == "conforge":
-                span = SPAN_COLUMN + " (kcal/mol)"
-                results[span] = (done_oids, NumberColumn.from_floats(batch.spans, 2))
             names = ctx.apply_results(results, label="Generate conformers")
             made = int(batch.counts[batch.counts > 0].sum())
             message = (
@@ -244,8 +270,8 @@ class ExportConformersDialog(ToolDialog):
         self.structure = QComboBox()
         names = ctx.structure_columns()
         self.structure.addItems(names)
-        three_d = [n for n in names if n.endswith(SUFFIX)]
-        default = three_d[-1] if three_d else ctx.default_structure_column()
+        generated = [n for n in names if looks_generated(n)]
+        default = generated[-1] if generated else ctx.default_structure_column()
         if default:
             self.structure.setCurrentText(default)
         inputs.row(

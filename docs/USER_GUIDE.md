@@ -113,7 +113,7 @@ Each document has its own window. From top to bottom:
   - Next to it: the latest message, such as "Opened compounds.sdf" or "Cancelled:
     Generating conformers; partial results kept". When a tool finishes, its message says what
     it did, past tense first, with the counts and the column it wrote ("Generated 1,234
-    conformers for 100 rows in “Structure 3D”"); anything that went wrong follows a
+    conformers for 100 rows in “Conformers”"); anything that went wrong follows a
     semicolon. It stays for about eight seconds.
   - At the far right: the row and selection counts ("200 rows · 3 selected").
 
@@ -1883,11 +1883,13 @@ order of the ChEMBL structure pipeline and RDKit's MolStandardize:
     conformers close to the crystal pose, costing 0.02 Å at 50 conformers and 0.04 Å at 250,
     and asking CONFORGE for 50 rather than 10 costs no measurable time. Tick the window when
     you want only low-energy conformers rather than the best coverage of poses.
-- **Output.** The conformers go into a new 3D structure column, lowest energy first, with
-  columns **Conformers** (the count) and **Conformer Energy Range (kcal/mol)**. A 3D column
-  draws the same flat picture as the column it came from, so each of its cells carries a
-  small badge with how many conformers it holds: a single pose reads `1`, an ensemble its
-  count. Right-click such a cell and **Browse** to step through them in 3D.
+- **Output.** The conformers go into one new 3D structure column, lowest energy first.
+  **Column name** is what it is called, **Conformers** unless you say otherwise; a name the
+  table already holds is numbered rather than overwritten, so running again keeps what you
+  had. Nothing else is added: a 3D column draws the same flat picture as the column it came
+  from, so each of its cells carries a small badge in its top right with how many conformers
+  it holds — a single pose reads `1`, an ensemble its count. Right-click such a cell and
+  **Browse** to step through them in 3D.
   - Each conformer keeps its energy (kcal/mol, from MMFF94, UFF or CONFORGE's MMFF94s), its
     **ΔE** above the molecule's lowest conformer and its Boltzmann **population** at 298.15 K
     over the conformers kept. They are saved with the document, listed in the
@@ -1899,7 +1901,7 @@ order of the ChEMBL structure pipeline and RDKit's MolStandardize:
   - ETKDG with **Optimize with** set to none stores no energies. Conformers made by an
     earlier version of chemsuite, or read from a file, have none either; generate them again
     to get them. Standardize and Predict pKa drop the energies of a structure they change.
-  - Running again writes new columns ("SMILES 3D (2)"); earlier conformers are kept.
+  - Running again writes a new column ("Conformers (2)"); earlier conformers are kept.
 - **Cancelling** keeps the molecules already done.
 - A structure ETKDG cannot embed, or not within a minute (it tries twice: from its own
   geometry, then from random coordinates), gets no conformers; the message at the end says

@@ -154,9 +154,10 @@ def test_a_3d_cell_is_badged_with_its_conformer_count() -> None:
     plain.fill(QColor("white"))
     marked_image = badged(plain.copy(), "5", 1.0, False)
     assert marked_image.size() == plain.size()
-    corner = QRect(90, 90, 28, 28)
-    assert marked_image.copy(corner) != plain.copy(corner), "the chip is in the corner"
-    assert marked_image.copy(QRect(0, 0, 40, 40)) == plain.copy(QRect(0, 0, 40, 40))
+    corner = QRect(92, 2, 26, 26)  # top right
+    assert marked_image.copy(corner) != plain.copy(corner), "the chip is in the top right"
+    rest = QRect(0, 40, 120, 80)  # below it, where the structure is drawn
+    assert marked_image.copy(rest) == plain.copy(rest), "nothing else is touched"
 
     small = QImage(BADGE_MIN_CELL - 8, BADGE_MIN_CELL - 8, QImage.Format.Format_ARGB32)
     small.fill(QColor("white"))
