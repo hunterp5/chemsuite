@@ -16,7 +16,6 @@
 
 from __future__ import annotations
 
-import numpy as np
 import pytest
 
 from tests.gui import gui
@@ -213,43 +212,39 @@ def test_descriptor_dialog_never_replaces_a_column(chem, qtbot) -> None:
     assert table.cell("TPSA", int(table.oids[0])) == "x"
 
 
-def test_descriptor_dialog_fingerprints(chem, qtbot) -> None:
-    from chemsuite.analysis.fingerprints import mol_bits
-    from chemsuite.core.mols import mol_from_text
+def test_descriptor_dialog_writes_scaffolds_as_structures(chem, qtbot) -> None:
+    from chemsuite.core.table.columns import STRUCTURE
 
     table = chem.workspace.table
     dialog = chem.open_tool("descriptors")
-    dialog.set_checked(["MolWt"])
-    dialog.set_fingerprints(["morgan2", "maccs"])
-    assert dialog.primary.text() == "Calculate 1 Descriptor and 2 Fingerprints for 3 Rows"
-    dialog.set_checked(())
-    assert dialog.primary.isEnabled()
-    assert dialog.primary.text() == "Calculate 2 Fingerprints for 3 Rows"
+    dialog.set_checked(["MURCKO", "MURCKO_GENERIC"])
     dialog.accept()
-    qtbot.waitUntil(lambda: "ECFP4" in table and "MACCS Keys" in table, timeout=20_000)
-    assert table.kind("ECFP4") == "text"
-    first, last = int(table.oids[0]), int(table.oids[-1])
-    smiles = table.cell("SMILES", first)
-    bits = mol_bits(mol_from_text(smiles), "morgan2")
-    stored = bytes.fromhex(table.cell("ECFP4", first))
-    assert len(stored) == 256
-    assert (np.unpackbits(np.frombuffer(stored, np.uint8)).astype(bool) == bits).all()
-    assert len(table.cell("MACCS Keys", first)) == 2 * 21  # 167 bits in 21 bytes
-    assert table.cell("ECFP4", last) == ""  # no structure, no fingerprint
+    qtbot.waitUntil(lambda: "Generic Scaffold" in table, timeout=20_000)
+    assert table.kind("Murcko Scaffold") == STRUCTURE
+    assert table.kind("Generic Scaffold") == STRUCTURE
+    benzene = int(table.oids[1])
+    assert table.cell("Murcko Scaffold", benzene) == "c1ccccc1"
+    assert table.cell("Generic Scaffold", benzene) == "C1CCCCC1"
+    assert table.cell("Murcko Scaffold", int(table.oids[0])) == ""  # ethanol has no ring
+
+
+def test_descriptor_dialog_folds_every_group_but_physicochemical(chem) -> None:
     dialog = chem.open_tool("descriptors")
-    assert dialog.chosen_fingerprints() == ["morgan2", "maccs"]  # remembered
+    groups = [dialog.tree.topLevelItem(i) for i in range(dialog.tree.topLevelItemCount())]
+    assert [g.text(0) for g in groups if g.isExpanded()] == ["Physicochemical"]
+    assert "Scaffolds" in [g.text(0) for g in groups]
+    dialog.search.setText("inchi")
+    assert [g.text(0) for g in groups if g.isExpanded()] == ["Identifiers"]
+    dialog.search.setText("")
+    assert [g.text(0) for g in groups if g.isExpanded()] == ["Physicochemical"]
     dialog.reject()
 
 
 def test_descriptor_dialog_filter_and_presets(chem) -> None:
     dialog = chem.open_tool("descriptors")
     dialog.set_checked(())
-    dialog.set_fingerprints(())
     ok = dialog.primary
-    assert (
-        not ok.isEnabled()
-        and dialog.status.text() == "Tick at least one descriptor or fingerprint."
-    )
+    assert not ok.isEnabled() and dialog.status.text() == "Tick at least one descriptor."
     dialog.search.setText("inchi")
     visible = [i.text(0) for i in dialog._items() if not i.isHidden()]
     assert visible == ["InChIKey", "InChI"]

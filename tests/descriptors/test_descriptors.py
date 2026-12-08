@@ -26,7 +26,7 @@ from rdkit.Chem import Crippen
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.core.mols import parse_structure
 from chemsuite.descriptors import medchem
-from chemsuite.descriptors.catalog import CATALOG, COMMON, GROUPS, PKA_KEYS, in_group
+from chemsuite.descriptors.catalog import CATALOG, GROUPS, PKA_KEYS, in_group
 from chemsuite.descriptors.compute import compute_chunk, compute_descriptors
 
 ASPIRIN = "CC(=O)Oc1ccccc1C(=O)O"
@@ -39,7 +39,6 @@ def mol(smiles: str) -> Chem.Mol:
 def test_catalog_is_consistent() -> None:
     titles = [d.title for d in CATALOG.values()]
     assert len(titles) == len(set(titles)), "column titles must be unique"
-    assert set(COMMON) <= set(CATALOG)
     assert sum(len(in_group(g)) for g in GROUPS) == len(CATALOG)
 
 

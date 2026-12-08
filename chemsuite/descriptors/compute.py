@@ -26,7 +26,7 @@ from rdkit import Chem, rdBase
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import as_drawn, has_3d, mol_from_blob, mol_from_text, with_hydrogens
-from chemsuite.core.table.columns import Column, NumberColumn, TextColumn
+from chemsuite.core.table.columns import Column, NumberColumn, StructureColumn, TextColumn
 
 from .catalog import CATALOG, PKA_KEYS, SHAPE_GROUP
 
@@ -145,7 +145,9 @@ def _columns(keys: tuple[str, ...], collected: dict[str, list]) -> dict[str, Col
     for key in keys:
         spec = CATALOG[key]
         values = collected[key]
-        if spec.is_text:
+        if spec.structure:
+            columns[key] = StructureColumn.from_texts([str(v) for v in values])
+        elif spec.is_text:
             columns[key] = TextColumn.from_texts([str(v) for v in values])
         else:
             numbers = np.array(values, dtype=np.float64)

@@ -47,6 +47,7 @@ class Descriptor:
     fn: Callable[[Chem.Mol], object]
     decimals: int | None = 2  # display decimals for numbers; TEXT for text values
     help: str = ""
+    structure: bool = False  # text that is SMILES, written as a structure column
 
     @property
     def is_text(self) -> bool:
@@ -101,6 +102,7 @@ def _shape(fn: Callable[..., float]) -> Callable[[Chem.Mol], float]:
 
 
 SHAPE_GROUP = "3D Shape"
+SCAFFOLD_GROUP = "Scaffolds"
 _SHAPE_HELP = (
     " Needs 3D structures (Chemistry ▸ 3D ▸ Generate Conformers); uses the first conformer,"
     " with all its hydrogens (missing ones are placed first)."
@@ -449,31 +451,35 @@ _ITEMS: tuple[Descriptor, ...] = (
         "Gasteiger charges.",
     ),
     *_vsa_items(),
-    # -- identifiers --
+    # -- 3D shape --
     *(
         Descriptor(key, title, SHAPE_GROUP, _shape(fn), decimals, help + _SHAPE_HELP)
         for key, title, fn, decimals, help in _SHAPES
     ),
-    Descriptor("SMILES", "Canonical SMILES", "Identifiers", Chem.MolToSmiles, TEXT),
-    Descriptor("INCHIKEY", "InChIKey", "Identifiers", inchi.MolToInchiKey, TEXT),
-    Descriptor("INCHI", "InChI", "Identifiers", inchi.MolToInchi, TEXT),
-    Descriptor("FORMULA", "Formula", "Identifiers", rdMolDescriptors.CalcMolFormula, TEXT),
+    # -- scaffolds --
     Descriptor(
         "MURCKO",
         "Murcko Scaffold",
-        "Identifiers",
+        SCAFFOLD_GROUP,
         _murcko,
         TEXT,
-        "Bemis-Murcko framework (rings and linkers) as SMILES.",
+        "Bemis-Murcko framework: rings, the linkers between them, and atoms double-bonded to them.",
+        structure=True,
     ),
     Descriptor(
         "MURCKO_GENERIC",
         "Generic Scaffold",
-        "Identifiers",
+        SCAFFOLD_GROUP,
         _generic_murcko,
         TEXT,
         "Murcko framework with every atom carbon and every bond single.",
+        structure=True,
     ),
+    # -- identifiers --
+    Descriptor("SMILES", "Canonical SMILES", "Identifiers", Chem.MolToSmiles, TEXT),
+    Descriptor("INCHIKEY", "InChIKey", "Identifiers", inchi.MolToInchiKey, TEXT),
+    Descriptor("INCHI", "InChI", "Identifiers", inchi.MolToInchi, TEXT),
+    Descriptor("FORMULA", "Formula", "Identifiers", rdMolDescriptors.CalcMolFormula, TEXT),
 )
 
 CATALOG: dict[str, Descriptor] = {d.key: d for d in _ITEMS}
@@ -483,18 +489,6 @@ PKA_KEYS: frozenset[str] = frozenset(
      "AB_MPS")
 )  # fmt: skip
 GROUPS: tuple[str, ...] = tuple(dict.fromkeys(d.group for d in _ITEMS))
-COMMON: tuple[str, ...] = (
-    "MolWt",
-    "MolLogP",
-    "TPSA",
-    "NumHDonors",
-    "NumHAcceptors",
-    "NumRotatableBonds",
-    "HeavyAtomCount",
-    "NumAromaticRings",
-    "FractionCSP3",
-    "QED",
-)
 
 
 def in_group(group: str) -> list[Descriptor]:

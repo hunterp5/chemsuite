@@ -17,15 +17,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
-
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
     QLineEdit,
-    QListWidget,
-    QListWidgetItem,
     QPushButton,
     QTreeWidget,
     QTreeWidgetItem,
@@ -33,14 +29,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.analysis.fingerprints import KINDS, as_hex, compute_fingerprints
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import FIELD_WIDTH, RowsChoice, ToolDialog
 from chemsuite.core.jobs import Cancelled
 from chemsuite.core.wording import plural
 from chemsuite.descriptors.catalog import (
     CATALOG,
-    COMMON,
     GROUPS,
     PKA_KEYS,
     SHAPE_GROUP,
@@ -49,12 +43,12 @@ from chemsuite.descriptors.catalog import (
 from chemsuite.descriptors.compute import compute_descriptors, pool_min_rows
 
 KEY_ROLE = Qt.ItemDataRole.UserRole
+#: the one group shown open; the others start folded
+OPEN_GROUP = "Physicochemical"
 
 #: what is ticked the first time the dialog opens in a session: nothing
 DEFAULT_KEYS: tuple[str, ...] = ()
 _last_keys: tuple[str, ...] = DEFAULT_KEYS  # remembered for the session
-_last_fingerprints: tuple[str, ...] = ()
-FINGERPRINTS = [kind for kind in KINDS.values() if kind.listed]
 
 
 class DescriptorDialog(ToolDialog):
@@ -92,45 +86,20 @@ class DescriptorDialog(ToolDialog):
         row = QHBoxLayout(presets)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
-        common = QPushButton("Common Set")
-        common.setToolTip(", ".join(CATALOG[k].title for k in COMMON))
         everything = QPushButton("All")
         everything.setToolTip("Tick every descriptor")
         none = QPushButton("None")
         none.setToolTip("Untick every descriptor")
-        for button in (common, everything, none):
+        for button in (everything, none):
             button.setAutoDefault(False)
             row.addWidget(button)
         row.addStretch(1)
         chosen.row("", presets)
 
-        bits = self.section("Fingerprints")
-        self.fingerprints = QListWidget()
-        for kind in FINGERPRINTS:
-            item = QListWidgetItem(kind.title)
-            item.setData(KEY_ROLE, kind.key)
-            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            item.setCheckState(
-                Qt.CheckState.Checked if kind.key in _last_fingerprints else Qt.CheckState.Unchecked
-            )
-            if kind.help:
-                item.setToolTip(kind.help)
-            self.fingerprints.addItem(item)
-        rows_high = self.fingerprints.sizeHintForRow(0) * len(FINGERPRINTS)
-        self.fingerprints.setFixedHeight(rows_high + 2 * self.fingerprints.frameWidth() + 2)
-        bits.row(
-            "Calculate",
-            self.fingerprints,
-            help="Each ticked fingerprint becomes a text column holding its bits in "
-            "hexadecimal, bit 0 first (the high bit of the first byte).",
-        )
-
-        common.clicked.connect(lambda: self.set_checked(COMMON))
         everything.clicked.connect(lambda: self.set_checked(CATALOG))
         none.clicked.connect(lambda: self.set_checked(()))
         self.search.textChanged.connect(self._filter)
         self.tree.itemChanged.connect(lambda *_: self.refresh())
-        self.fingerprints.itemChanged.connect(lambda *_: self.refresh())
         self.rows.changed.connect(self.refresh)
         self.structure.currentIndexChanged.connect(lambda _i: self.refresh())
         self.set_checked(_last_keys)
@@ -149,7 +118,7 @@ class DescriptorDialog(ToolDialog):
                 item.setCheckState(0, Qt.CheckState.Unchecked)
                 if spec.help:
                     item.setToolTip(0, spec.help)
-        self.tree.expandAll()
+            parent.setExpanded(group == OPEN_GROUP)
 
     def _items(self):
         iterator = QTreeWidgetItemIterator(self.tree)
@@ -179,17 +148,6 @@ class DescriptorDialog(ToolDialog):
             if item.checkState(0) == Qt.CheckState.Checked
         ]
 
-    def chosen_fingerprints(self) -> list[str]:
-        items = (self.fingerprints.item(i) for i in range(self.fingerprints.count()))
-        return [item.data(KEY_ROLE) for item in items if item.checkState() == Qt.CheckState.Checked]
-
-    def set_fingerprints(self, keys) -> None:
-        wanted = set(keys)
-        for i in range(self.fingerprints.count()):
-            item = self.fingerprints.item(i)
-            checked = item.data(KEY_ROLE) in wanted
-            item.setCheckState(Qt.CheckState.Checked if checked else Qt.CheckState.Unchecked)
-
     def _filter(self, text: str) -> None:
         needle = text.strip().casefold()
         for i in range(self.tree.topLevelItemCount()):
@@ -201,6 +159,8 @@ class DescriptorDialog(ToolDialog):
                 item.setHidden(not match)
                 shown += match
             group.setHidden(shown == 0)
+            # a search opens every group with a match; clearing it folds them again
+            group.setExpanded(bool(shown) if needle else group.text(0) == OPEN_GROUP)
 
     # -- what will happen ---------------------------------------------------------------------
     def _rows(self) -> int:
@@ -209,35 +169,23 @@ class DescriptorDialog(ToolDialog):
     def problem(self) -> str:
         if not self.structure.currentText():
             return "There is no structure column to calculate from."
-        if not self.chosen_keys() and not self.chosen_fingerprints():
-            return "Tick at least one descriptor or fingerprint."
+        if not self.chosen_keys():
+            return "Tick at least one descriptor."
         return ""
 
     def verb(self) -> str:
-        counts = [
-            (count, one)
-            for count, one in (
-                (len(self.chosen_keys()), "Descriptor"),
-                (len(self.chosen_fingerprints()), "Fingerprint"),
-            )
-            if count
-        ]
-        parts = [
-            one if count == 1 and len(counts) == 1 else f"{count} {one}{'s' * (count > 1)}"
-            for count, one in counts
-        ]
-        return f"Calculate {' and '.join(parts)} for {self._rows():,} Rows"
+        count = len(self.chosen_keys())
+        what = "Descriptor" if count == 1 else f"{count} Descriptors"
+        return f"Calculate {what} for {self._rows():,} Rows"
 
     # -- running ------------------------------------------------------------------------------
     def run(self):
         keys = self.chosen_keys()
-        fingerprints = self.chosen_fingerprints()
-        global _last_keys, _last_fingerprints
+        global _last_keys
         _last_keys = tuple(keys)
-        _last_fingerprints = tuple(fingerprints)
-        return self.calculate(keys, fingerprints)
+        return self.calculate(keys)
 
-    def calculate(self, keys: list[str], fingerprints: Sequence[str] = ()):
+    def calculate(self, keys: list[str]):
         ctx = self.ctx
         name = self.structure.currentText()
         oids = self.rows.oids()
@@ -246,48 +194,22 @@ class DescriptorDialog(ToolDialog):
             cells = ctx.structure_inputs(name, oids)
         else:
             cells = ctx.flat_structure_inputs(name, oids)
-
-        n = len(cells)
-        steps = (1 if keys else 0) + len(fingerprints)
-
         pka = bool(PKA_KEYS.intersection(keys))
 
         def work(job):
-            """``(rows done, {column: values})``: descriptors, then each fingerprint."""
+            """``(rows done, {column: values})``."""
             executor = ctx.workers_for(len(cells), pool_min_rows(pka))
-            results: dict[str, object] = {}
-            step = 0
-
-            def report(done: int, _total: int) -> None:
-                job.report(step * n + done, steps * n)
-
-            if keys:
-                try:
-                    columns = compute_descriptors(
-                        cells,
-                        keys,
-                        executor=executor,
-                        progress=report,
-                        cancel=job.cancel_token,
-                    )
-                except Cancelled as stopped:  # keep the descriptors of the first rows
-                    if stopped.partial is None:
-                        raise
-                    columns = stopped.partial
-                    first = len(next(iter(columns.values())))
-                    raise Cancelled((first, {CATALOG[k].title: columns[k] for k in keys})) from None
-                results.update({CATALOG[key].title: columns[key] for key in keys})
-                step += 1
-            for key in fingerprints:
-                try:
-                    fps = compute_fingerprints(
-                        cells, key, executor=executor, progress=report, cancel=job.cancel_token
-                    )
-                except Cancelled:  # a fingerprint is written for every row or not at all
-                    raise Cancelled((n, results) if results else None) from None
-                results[KINDS[key].column] = as_hex(fps)
-                step += 1
-            return n, results
+            try:
+                columns = compute_descriptors(
+                    cells, keys, executor=executor, progress=job.report, cancel=job.cancel_token
+                )
+            except Cancelled as stopped:  # keep the descriptors of the first rows
+                if stopped.partial is None:
+                    raise
+                columns = stopped.partial
+                first = len(next(iter(columns.values())))
+                raise Cancelled((first, {CATALOG[k].title: columns[k] for k in keys})) from None
+            return len(cells), {CATALOG[key].title: columns[key] for key in keys}
 
         def done(result) -> None:
             finished, columns = result  # fewer rows after a cancel
@@ -300,7 +222,4 @@ class DescriptorDialog(ToolDialog):
                 f"Added {plural(len(names), 'column')} for {plural(len(done_oids), 'row')}"
             )
 
-        # counted by molecule only in one pass; each fingerprint is another pass over the rows
-        return ctx.run(
-            "Calculating descriptors…", work, done, keep_partial=True, counted=steps == 1
-        )
+        return ctx.run("Calculating descriptors…", work, done, keep_partial=True, counted=True)

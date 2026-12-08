@@ -1455,10 +1455,11 @@ Chemistry ▸ Calculate ▸ Descriptors…
 
 Pick a structure column, the rows (All, Shown or Selected), and the properties you want.
 Nothing is ticked the first time the dialog opens; after a run it keeps what you ticked
-until the app closes. **Find** narrows the list; **Common Set**, **All** and **None** tick or
-untick many at once.
-Each property becomes a number (or text) column. An existing column is never replaced:
-calculating MW again adds "MW (2)".
+until the app closes. Only the Physicochemical group starts open; click a group to open it.
+**Find** narrows the list and opens every group with a match; **All** and **None** tick or
+untick every descriptor.
+Each property becomes a number (or text) column; the scaffolds become structure columns. An
+existing column is never replaced: calculating MW again adds "MW (2)".
 
 | Group | Descriptors |
 |---|---|
@@ -1472,7 +1473,8 @@ calculating MW again adds "MW (2)".
 | Partial Charges | Max/Min Partial Charge, Max/Min Abs Partial Charge |
 | MOE-type (VSA) | SlogP_VSA1–12, SMR_VSA1–10, PEOE_VSA1–14, EState_VSA1–11, VSA_EState1–10 |
 | 3D Shape | PMI 1–3, NPR1, NPR2, PBF, Radius of Gyration, Asphericity, Eccentricity, Spherocity Index, Inertial Shape Factor |
-| Identifiers | Canonical SMILES, InChIKey, InChI, Formula, Murcko Scaffold, Generic Scaffold |
+| Scaffolds | Murcko Scaffold, Generic Scaffold |
+| Identifiers | Canonical SMILES, InChIKey, InChI, Formula |
 
 - **pKa-based values.** The Ionisation group, cLogD 7.4, CNS MPO, BBB Score and AB-MPS use
   chemsuite pKa (see [Predict pKa](#predict-pka)), which takes seconds per molecule. For CNS MPO and BBB Score, a compound with no basic site is scored as if its most
@@ -1496,12 +1498,11 @@ calculating MW again adds "MW (2)".
   Each sums the surface area of the atoms whose property (Crippen logP, molar refractivity,
   Gasteiger charge or E-state) falls in one range; VSA_EState sums E-states over atoms binned
   by surface area. A column's tooltip gives its range.
-- **Fingerprints.** Tick any of the fingerprints the similarity tools use (ECFP4, ECFP6, FCFP4,
-  RDKit paths, atom pairs, topological torsions, MACCS keys). Each becomes a text column
-  ("ECFP4", "MACCS Keys"…) holding the bits in hexadecimal, bit 0 first (the high bit of the
-  first byte), ready to export for modelling. A row with no valid structure is left blank.
-- **Cancelling** keeps the rows already calculated; a fingerprint is written only when every
-  row has one.
+- **Scaffolds.** The Murcko Scaffold is the Bemis–Murcko framework: the rings, the linkers
+  between them, and the atoms double-bonded to them (a ring C=O stays). The Generic Scaffold
+  is the same framework with every atom carbon and every bond single. A compound with no ring
+  has a blank scaffold.
+- **Cancelling** keeps the rows already calculated.
 
 ### Structural Alerts
 
