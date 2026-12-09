@@ -1836,9 +1836,11 @@ order of the ChEMBL structure pipeline and RDKit's MolStandardize:
   lost. Undefined stereocentres and double bonds are listed in the notes, so you can
   enumerate or fix them before docking.
 - **Output.**
-  - **Write to.** **New Column** (the default) writes "*column* (Standardized)", replacing
-    it if it is already there, so running again updates it. **Source** overwrites the
-    structures in the source column; a row that cannot be standardized keeps its structure.
+  - **Write to.** **New Column** (the default) writes a new structure column named in
+    **Column name** ("*column* (Standardized)" if you leave it blank); a name the table
+    already holds is numbered rather than overwritten, so running again keeps what you had.
+    **Source** overwrites the structures in the source column; a row that cannot be
+    standardized keeps its structure.
   - A **Standardization Notes** column is always written (replaced on a rerun). It says what
     changed in each row, for example "salts stripped; neutralised; protonated at pH 7.4; net
     charge +1; 1 undefined stereocentre".
@@ -1897,13 +1899,18 @@ order of the ChEMBL structure pipeline and RDKit's MolStandardize:
     conformers close to the crystal pose, costing 0.02 Å at 50 conformers and 0.04 Å at 250,
     and asking CONFORGE for 50 rather than 10 costs no measurable time. Tick the window when
     you want only low-energy conformers rather than the best coverage of poses.
-- **Output.** The conformers go into one new 3D structure column, lowest energy first.
-  **Column name** is what it is called, **Conformers** unless you say otherwise; a name the
-  table already holds is numbered rather than overwritten, so running again keeps what you
-  had. Nothing else is added: a 3D column draws the same flat picture as the column it came
-  from, so each of its cells carries a small badge in its top right with how many conformers
-  it holds — a single pose reads `1`, an ensemble its count. Right-click such a cell and
-  **Browse** to step through them in 3D.
+- **Output.** The conformers go into one 3D structure column, lowest energy first. **Write
+  to** chooses **New Column** (the default) or **Source**.
+  - **New Column:** **Column name** is what it is called, **Conformers** unless you say
+    otherwise; a name the table already holds is numbered rather than overwritten, so running
+    again keeps what you had.
+  - **Source** replaces the structures of the input column with their new conformers, to
+    regenerate or enlarge a conformer column in place, say; a row that cannot be embedded
+    keeps its structure. Undo restores the column.
+  - Nothing else is added: a 3D column draws the same flat picture as the column it came
+    from, so each of its cells carries a small badge in its top right with how many
+    conformers it holds — a single pose reads `1`, an ensemble its count. Right-click such a
+    cell and **Browse** to step through them in 3D.
   - Each conformer keeps its energy (kcal/mol, from MMFF94, UFF or CONFORGE's MMFF94s), its
     **ΔE** above the molecule's lowest conformer and its Boltzmann **population** at 298.15 K
     over the conformers kept. They are saved with the document, listed in the
@@ -1940,14 +1947,18 @@ lowest), **Population (%)** and **Force Field**.
 ### Superpose
 
 **Chemistry ▸ 3D ▸ Superpose…** moves molecules onto a reference in 3D, or lines up each
-row's conformers on its first.
+row's conformers on its first, optionally on a substructure you choose, into a new column or
+back over the structures themselves. To view a conformational analysis on a reference, say,
+superpose the conformer column onto it keeping **All Conformers**, and step through or overlay
+them in the [Browser](#browser).
 
 - **Input:**
   - **Structures:** the column to superpose (a 3D column, if there is one, at first), and
     **All**, **Shown** or **Selected** rows.
   - Every 3D conformer a row holds is tried, and the one that fits best is kept. A row with
     only a 2D structure gets conformers first, as Generate Conformers makes them (CONFORGE
-    where it is installed, else ETKDG; how many is under **More Options**).
+    where it is installed, else ETKDG; how many is under **More Options**), except when
+    writing to **Source**.
   - **Superpose:** **Onto a reference**, or **Each row's conformers onto its first**.
   - **Reference:** **Current row** (the table's current row: click another row while the
     dialog is open to change it), or a ligand of a protein in the document, in its bound pose
@@ -1966,11 +1977,13 @@ row's conformers on its first.
 
   - Symmetric cores are tried every way round, so a phenyl fits whichever way its atoms are
     numbered.
-  - **Align on** (Atoms, Shape, Shape + Features and Field; optional): a substructure you type
-    (SMILES or SMARTS, at least 3 atoms) or draw. Each conformer is fitted atom on atom on it,
-    and the method scores that pose and keeps the best-scoring conformer; O3A pairs the
-    other atoms with those pairs held. It adds a **Core RMSD (Å)** column. A row without the
-    substructure is fitted as if none were given, with Core RMSD left blank.
+  - **Align on** (Atoms, Shape, Shape + Features and Field, and **Each row's conformers onto
+    its first**; optional): a substructure you type (SMILES or SMARTS, at least 3 atoms) or
+    draw. Onto a reference, each conformer is fitted atom on atom on it, and the method
+    scores that pose and keeps the best-scoring conformer; O3A pairs the other atoms with
+    those pairs held. It adds a **Core RMSD (Å)** column. A row without the substructure is
+    fitted as if none were given, with Core RMSD left blank. (The substructure methods fit on
+    their own core, so it is not offered for them.)
   - Field: each atom's partial charge (Gasteiger, or MMFF94 under **More Options**) gives a
     potential, and the overlap of the two potentials, as a Carbó index, is the field
     similarity. It starts from the best shape fits of the three best-fitting conformers,
@@ -1981,8 +1994,15 @@ row's conformers on its first.
     weight** (Shape + Features) and **Field weight** (Field), each the share of the
     optimization given to features or field, and **Conformers for 2D rows**.
 - **Output** (one undo step):
-  - a new structure column, "<column> superposed", with each row's best conformer moved onto
-    the reference;
+  - **Write to:** **New Column** (at first) or **Source**.
+    - **New Column** writes a copy in a structure column named in **Column name** ("<column>
+      superposed" if you leave it blank; a name already in the table is numbered, never
+      overwritten). **Keep** chooses **Best Conformer** (each row's best-fitting conformer
+      alone) or **All Conformers** (every conformer, each moved onto the reference by its own
+      fit, in their stored order and with their energies).
+    - **Source** moves the structures where they are: every conformer is kept and only the
+      coordinates change (hydrogens added to fit are taken off again, and conformer energies
+      stay). A row with only 2D, or that cannot be superposed, keeps its structure as it was.
   - **Best Conformer** (1 is the first stored) and a column for each score;
   - **Pose ΔE (kcal/mol)**: the kept conformer's energy above the lowest conformer of its
     molecule, a rough measure of strain. It is written when the conformers carry energies
@@ -1992,9 +2012,16 @@ row's conformers on its first.
     with each superposed row. Rename or copy the column and the link stays.
   - A row with no structure, or that cannot be fitted (the core is not in it), is left blank;
     the message says how many.
-- **Each row's conformers onto its first** fits every conformer of a row onto its first, on
-  heavy atoms (**Heavy atoms only**, under **More Options**), and writes **Mean Conformer RMSD
-  (Å)** and **Max Conformer RMSD (Å)**.
+- **Each row's conformers onto its first** fits every conformer of a row onto its first (the
+  lowest in energy, for conformers from [Generate Conformers](#generate-conformers)) and
+  writes **Mean Conformer RMSD (Å)** and **Max Conformer RMSD (Å)** to the first, over the
+  heavy atoms (every atom with **Heavy atoms only**, under **More Options**, off). With **Align
+  on**, it fits on that substructure's atoms, each paired with the same atom (where the
+  substructure occurs more than once, its first match is used), and the RMSDs then say how far
+  the rest of the molecule swings about it; a row without it, or with no substructure given,
+  is fitted on the heavy atoms (or every atom). A structure superposed onto a reference before
+  keeps its link to it. **Write to** works as above: a row with no 3D structure is left blank
+  in a new column, and as it was in Source.
 - **Cancelling** keeps the rows already done.
 
 ### Browser
@@ -3792,7 +3819,8 @@ in several ways at once.
 - **Select: At least** selects the rows scoring at least that much, by the same score, on a
   0–1 scale.
 - **Keep aligned poses** (with 3D) writes each row's best pose, fitted onto the reference it
-  is most like, in "*column* superposed". As with Superpose, the [Browser](#browser) shows
+  is most like, in a new structure column named in **Pose column** ("*column* superposed" if
+  you leave it blank; a name the table already holds is numbered). As with Superpose, the [Browser](#browser) shows
   each pose with its reference, and **Pose ΔE (kcal/mol)** gives the pose conformer's energy
   above its molecule's lowest when the conformers carry energies.
 

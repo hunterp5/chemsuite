@@ -25,17 +25,16 @@ from PySide6.QtWidgets import (
     QDialog,
     QDoubleSpinBox,
     QFileDialog,
-    QLineEdit,
     QSpinBox,
 )
 
 from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.widgets.dialogs import RowsChoice, Segmented, ToolDialog, inline
+from chemsuite.app.widgets.dialogs import OutputChoice, RowsChoice, Segmented, ToolDialog, inline
 from chemsuite.conformers import conforge, defaults
 from chemsuite.conformers.etkdg import ConformerSettings, generate_conformers
-from chemsuite.core.table.columns import StructureColumn
 from chemsuite.core.wording import plural
 from chemsuite.io.sdf import ADD_H, AS_STORED, REMOVE_H
+from chemsuite.tools.shared.written import structure_results
 
 #: Below this many rows the work runs on the job's thread: starting worker processes costs more.
 POOL_MIN_ROWS = 50
@@ -132,14 +131,17 @@ class ConformerDialog(ToolDialog):
         )
 
         output = self.section("Output")
-        self.output = QLineEdit(_last_output)
-        self.output.setPlaceholderText(OUTPUT_COLUMN)
-        output.row(
-            "Column name",
-            self.output,
-            help="The new structure column, holding each row's conformers lowest energy "
+        self.destination = OutputChoice(
+            output,
+            OUTPUT_COLUMN,
+            source_help="Source replaces the column's structures with their new conformers "
+            "(to regenerate a conformer column, say); a row that cannot be embedded keeps its "
+            "structure. New Column writes them to a new column. Either way, Undo restores the "
+            "table.",
+            name_help="The new structure column, holding each row's conformers lowest energy "
             "first. A name already in the table is numbered rather than overwritten.",
         )
+        self.destination.set_name(_last_output)
 
         more = self.section("More Options", collapsed=True)
         self.seed = QSpinBox()
@@ -217,9 +219,9 @@ class ConformerDialog(ToolDialog):
         return self.generate(_last)
 
     def output_column(self) -> str:
-        """The column the conformers go into: what was typed, or the default when it is
-        blank. ``apply_results`` makes it unique, so running again never overwrites."""
-        return self.output.text().strip() or OUTPUT_COLUMN
+        """The new column's name: what was typed, or the default when it is blank.
+        ``apply_results`` makes it unique, so running again never overwrites."""
+        return self.destination.name()
 
     def generate(self, settings: ConformerSettings):
         ctx = self.ctx
@@ -229,7 +231,8 @@ class ConformerDialog(ToolDialog):
         # table rather than a scatter down a sorted one.
         oids = ctx.in_display_order(self.rows.oids())
         cells = ctx.structure_inputs(name, oids)  # workers parse unparsed cells
-        target = self.output_column()
+        target = self.destination.target(name)
+        in_place = self.destination.in_place()
 
         def work(job):
             return generate_conformers(
@@ -244,10 +247,9 @@ class ConformerDialog(ToolDialog):
             done_oids = oids[: len(batch.blobs)]  # after a cancel: only the first rows
             # Only the structures: the count is on each cell's badge and the energies travel
             # with the conformers, so neither needs a column of its own.
-            results = {
-                target: (done_oids, StructureColumn.from_parsed(batch.blobs, batch.displays))
-            }
-            names = ctx.apply_results(results, label="Generate conformers")
+            results = {target: structure_results(done_oids, batch.blobs, batch.displays, in_place)}
+            names = ctx.apply_results(results, label="Generate conformers",
+                                      overwrite=self.destination.overwrite(name))  # fmt: skip
             made = int(batch.counts[batch.counts > 0].sum())
             message = (
                 f"Generated {plural(made, 'conformer')} for "

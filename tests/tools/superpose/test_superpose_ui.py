@@ -30,6 +30,14 @@ DATA = Path(__file__).resolve().parents[2] / "data" / "protein"
 SMILES = ["Cc1ccc(cc1)S(=O)(=O)Nc1ncccn1", "Cc1ccc(cc1)S(=O)(=O)Nc1ccccn1", "CCO"]
 
 
+@pytest.fixture(autouse=True)
+def _fresh_dialog_memory(monkeypatch):
+    """Each test starts from the dialog's defaults, not the last test's choices."""
+    from chemsuite.tools.superpose import dialog
+
+    monkeypatch.setattr(dialog, "_last", None)
+
+
 def molblock(smiles: str, count: int = 1, seed: int = 7) -> str:
     mol = Chem.AddHs(Chem.MolFromSmiles(smiles))
     AllChem.EmbedMultipleConfs(mol, count, randomSeed=seed)
@@ -184,8 +192,120 @@ def test_each_row_s_conformers_onto_its_first(window, qtbot) -> None:
     window._install(Workspace(table))
     dialog = window.open_tool("superpose")
     dialog.mode.setCurrentIndex(dialog.mode.findData("conformers"))
-    assert not dialog.method_section.isVisibleTo(dialog)
+    section = dialog.method_section
+    assert not section.is_row_visible(dialog.method)
+    assert section.is_row_visible(dialog.anchor_row)  # "Align on" serves conformers too
+    assert not dialog.output.is_row_visible(dialog.keep)
+    dialog.anchor.setText("CC")
+    assert dialog.problem() == "“Align on” needs at least 3 atoms."
+    dialog.anchor.setText("")
     assert dialog.problem() == ""
     dialog.accept()
     qtbot.waitUntil(lambda: "Mol superposed" in table, timeout=30_000)
     assert float(table.cell("Max Conformer RMSD (Å)", table.oids[0])) >= 0
+
+
+def _ensembles(window):
+    """Rows A and B (sulfonamides) and C (ethanol), each with three stored conformers."""
+    from chemsuite.app.document.main_window import Workspace
+    from chemsuite.core.mols import mol_to_blob
+    from chemsuite.core.table import Table
+    from chemsuite.core.table.columns import StructureColumn
+
+    mols = []
+    for smiles in SMILES:
+        mol = Chem.AddHs(Chem.MolFromSmiles(smiles))
+        AllChem.EmbedMultipleConfs(mol, 3, randomSeed=11)
+        mols.append(mol)
+    table = Table()
+    column = StructureColumn.from_parsed([mol_to_blob(m) for m in mols], SMILES)
+    table.add_rows({"ID": ["A", "B", "C"], "Confs": column}, undoable=False)
+    table.history.mark_clean()
+    window._install(Workspace(table))
+    return window, mols
+
+
+def test_writing_to_source_moves_every_conformer_where_it_is(window, qtbot) -> None:
+    import numpy as np
+
+    from chemsuite.superpose.model import CORE, reference_id_of
+
+    chem, mols = _ensembles(window)
+    table = chem.workspace.table
+    _ctx(chem).set_current_oid(int(table.oids[0]))
+    dialog = chem.open_tool("superpose")
+    dialog.reference_column.setCurrentText("Confs")
+    dialog.method.setCurrentIndex(dialog.method.findData(CORE))
+    dialog.core.setText("c1ccccc1")
+    dialog.destination.set_in_place(True)
+    assert not dialog.output.is_row_visible(dialog.destination.name_field)
+    assert not dialog.output.is_row_visible(dialog.keep)  # Source keeps every conformer
+    assert dialog.settings().keeps_all
+    assert dialog.problem() == ""
+    dialog.accept()
+    qtbot.waitUntil(lambda: "Core RMSD (Å)" in table, timeout=30_000)
+    assert _ctx(chem).structure_columns() == ["Confs"]  # no new column
+    column = table.column("Confs")
+    moved = column.mol(1)
+    assert moved.GetNumConformers() == 3 and reference_id_of(moved)
+    assert not np.allclose(moved.GetConformer().GetPositions(),
+                           mols[1].GetConformer().GetPositions())  # fmt: skip
+    ethanol = column.mol(2)  # no benzene ring: not superposed, so left as it was
+    assert reference_id_of(ethanol) is None and ethanol.GetNumConformers() == 3
+    assert table.cell("Core RMSD (Å)", table.oids[2]) in ("", None)
+    table.undo()
+    assert reference_id_of(table.column("Confs").mol(1)) is None
+
+
+def test_a_named_column_keeps_all_conformers(window, qtbot) -> None:
+    from chemsuite.superpose.model import SHAPE
+
+    chem, _mols = _ensembles(window)
+    table = chem.workspace.table
+    _ctx(chem).set_current_oid(int(table.oids[0]))
+    dialog = chem.open_tool("superpose")
+    assert dialog.destination.name_field.placeholderText() == "Confs superposed"
+    dialog.reference_column.setCurrentText("Confs")
+    dialog.method.setCurrentIndex(dialog.method.findData(SHAPE))
+    dialog.destination.set_name("Overlay")
+    dialog.keep.set_value("all")
+    dialog.accept()
+    qtbot.waitUntil(lambda: "Overlay" in table, timeout=30_000)
+    for slot in range(3):
+        assert table.column("Overlay").mol(slot).GetNumConformers() == 3
+    assert table.column("Confs").mol(0).GetNumConformers() == 3
+
+
+def test_conformers_align_on_a_substructure_in_place(window, qtbot) -> None:
+    chem, mols = _ensembles(window)
+    table = chem.workspace.table
+    dialog = chem.open_tool("superpose")
+    dialog.mode.setCurrentIndex(dialog.mode.findData("conformers"))
+    dialog.anchor.setText("c1ncccn1")
+    dialog.destination.set_in_place(True)
+    assert dialog.problem() == ""
+    dialog.accept()
+    qtbot.waitUntil(lambda: "Max Conformer RMSD (Å)" in table, timeout=30_000)
+    assert _ctx(chem).structure_columns() == ["Confs"]
+    for oid in table.oids[:2]:  # over the heavy atoms, whether fitted on the ring or not
+        assert float(table.cell("Max Conformer RMSD (Å)", oid)) > 0.1
+
+
+def test_writing_to_source_with_no_row_superposed_leaves_it_alone(window, qtbot) -> None:
+    from chemsuite.superpose.model import SHAPE
+
+    chem = _install(window)
+    table = chem.workspace.table
+    _ctx(chem).set_current_oid(int(table.oids[0]))
+    dialog = chem.open_tool("superpose")
+    dialog.structure.setCurrentText("SMILES")  # 2D only: nothing to move in place
+    dialog.reference_column.setCurrentText("Mol 3D")
+    dialog.method.setCurrentIndex(dialog.method.findData(SHAPE))
+    dialog.destination.set_in_place(True)
+    before = [table.cell("SMILES", o) for o in table.oids]
+    dialog.accept()
+    qtbot.waitUntil(lambda: "Shape Tanimoto" in table, timeout=30_000)
+    assert [table.cell("SMILES", o) for o in table.oids] == before
+    assert not table.column("SMILES").mol(0).GetNumConformers() or not (
+        table.column("SMILES").mol(0).GetConformer().Is3D()
+    )

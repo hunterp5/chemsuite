@@ -185,11 +185,16 @@ def refine(scorer: Scorer, start: np.ndarray) -> tuple[np.ndarray, float, float,
 
 
 def align(probe: Chem.Mol, reference: Chem.Mol, settings: Settings) -> list[Fit]:
-    """The best field fit of each of the conformers that fit the shape best."""
+    """A fit per probe conformer: the best field fit of each of the conformers that fit the
+    shape best, and the shape fit of the rest, ranked below every field fit and with no field
+    similarity (so that a superposition keeping every conformer moves each one)."""
     by_shape = shape.align(probe, reference, Settings(method=SHAPE))
     by_shape.sort(key=lambda f: -f.scores[SHAPE_TANIMOTO])
     reference_model = Model(reference, 0, settings.charges)
-    fits = []
+    fits = [
+        Fit(f.conf_id, f.transform, {FIELD_SIMILARITY: np.nan, **f.scores}, rank=-np.inf)
+        for f in by_shape[REFINED_CONFORMERS:]
+    ]
     for start in by_shape[:REFINED_CONFORMERS]:
         model = Model(probe, start.conf_id, settings.charges)
         scorer = Scorer(model, reference_model, settings.field_weight)

@@ -161,7 +161,11 @@ def test_3d_keeps_the_aligned_poses_with_their_reference(window, qtbot) -> None:
     dialog.refs.remove.click()
     dialog.refs.add_current_row()
     assert dialog.output.is_row_visible(dialog.poses)
+    name = dialog.pose_column.name_field
+    assert not dialog.output.is_row_visible(name)  # only with poses kept
     dialog.poses.setChecked(True)
+    assert dialog.output.is_row_visible(name)
+    assert name.placeholderText() == "Mol 3D superposed"
     _run(dialog, qtbot)
     assert "Shape Tanimoto" in table and "Mol 3D superposed" in table
     assert table.history.undo_label == "Similarity search"

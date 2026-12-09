@@ -40,6 +40,6 @@ TOOLS = (
         needs_structures=True,
         tip="Superpose molecules onto a reference (a row or a protein's ligand) by a common "
         "substructure, by atoms, by shape, by shape and features, or by field; or each row's "
-        "conformers onto its first.",
+        "conformers onto its first. Into a new column, or in place.",
     ),
 )

@@ -69,7 +69,7 @@ def test_generate_dialog_end_to_end(window, qtbot) -> None:
     # Running again keeps the earlier results and numbers the new column.
     dialog = chem.open_tool("conformers")
     assert dialog.count.value() == 3  # remembered
-    assert dialog.output.text() == "Conformers"  # and so is the name
+    assert dialog.destination.name_field.text() == "Conformers"  # and so is the name
     assert dialog.structure.currentText() == "SMILES", "not the conformers it just made"
     dialog.accept()
     qtbot.waitUntil(lambda: table.history.undo_label == "Generate conformers", timeout=30_000)
@@ -83,18 +83,37 @@ def test_the_new_column_can_be_named(window, qtbot) -> None:
     otherwise; a blank name falls back to that rather than blocking the run."""
     chem = _chem(window)
     dialog = chem.open_tool("conformers")
-    assert dialog.output.text() == "Conformers"
-    dialog.output.setText("  Docking Poses  ")
+    assert dialog.destination.name_field.text() == "Conformers"
+    dialog.destination.set_name("  Docking Poses  ")
     assert dialog.output_column() == "Docking Poses", "trimmed"
-    dialog.output.setText("")
+    dialog.destination.set_name("")
     assert dialog.output_column() == "Conformers", "blank falls back"
-    dialog.output.setText("Starting Geometries")
+    dialog.destination.set_name("Starting Geometries")
     dialog.count.setValue(2)
     dialog.accept()
     table = chem.workspace.table
     qtbot.waitUntil(lambda: "Starting Geometries" in table, timeout=30_000)
     assert table.kind("Starting Geometries") == "structure"
     assert "Conformers" not in table
+
+
+def test_writing_to_source_regenerates_the_column_in_place(window, qtbot) -> None:
+    chem = _chem(window)
+    table = chem.workspace.table
+    dialog = chem.open_tool("conformers")
+    dialog.destination.set_in_place(True)
+    assert not dialog.destination.name_field.isVisibleTo(dialog)
+    dialog.count.setValue(2)
+    dialog.accept()
+    qtbot.waitUntil(lambda: table.history.undo_label == "Generate conformers", timeout=30_000)
+    assert table.column_names == ["ID", "SMILES"]  # no new column
+    slot = table.slots_of(table.oids[:1])[0]
+    assert table.column("SMILES").mol(slot).GetConformer().Is3D()
+    assert table.cell("SMILES", int(table.oids[2])) == "nonsense"  # not embedded: kept
+    table.undo()
+    assert not table.column("SMILES").mol(slot).GetNumConformers() or not (
+        table.column("SMILES").mol(slot).GetConformer().Is3D()
+    )
 
 
 def test_window_needs_optimisation(window) -> None:

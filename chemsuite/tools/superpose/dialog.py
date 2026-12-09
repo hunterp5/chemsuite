@@ -14,8 +14,9 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """The Superpose dialog: rows onto a reference (a row or a protein's ligand), or each row's
-conformers onto its first. The reference is kept with the document as an asset that each
-superposed structure names, so the Browser can show it."""
+conformers onto its first, optionally on a substructure, into a new column or back over the
+structures. The reference is kept with the document as an asset that each superposed structure
+names, so the Browser can show it."""
 
 from __future__ import annotations
 
@@ -31,15 +32,16 @@ from PySide6.QtWidgets import (
 from rdkit import Chem
 
 from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.widgets.dialogs import RowsChoice, ToolDialog, inline
+from chemsuite.app.widgets.dialogs import OutputChoice, RowsChoice, Segmented, ToolDialog, inline
 from chemsuite.core.assets import Asset
-from chemsuite.core.table.columns import NumberColumn, StructureColumn
+from chemsuite.core.table.columns import NumberColumn
 from chemsuite.core.wording import plural
 from chemsuite.superpose import model as sp
 from chemsuite.superpose.run import align_conformers_rows, mol_of_cell, superpose_rows
 from chemsuite.superpose.substructure import MIN_ATOMS, parse_core
 
 from ..shared.poses import DELTA_E, new_reference_id, output_name, put, reference_asset
+from ..shared.written import structure_results
 
 #: Below this many rows the work runs on the job's thread: starting worker processes costs more.
 POOL_MIN_ROWS = 20
@@ -47,6 +49,9 @@ BEST_CONFORMER = "Best Conformer"
 ONTO_REFERENCE = "reference"
 ONTO_FIRST = "conformers"
 CURRENT_ROW = "row"
+#: which conformers of each row a new column keeps
+BEST = "best"
+ALL = "all"
 METHOD_TITLES = {
     sp.MCS: "Substructure (MCS)",
     sp.CORE: "Substructure (core)",
@@ -85,7 +90,7 @@ class SuperposeDialog(ToolDialog):
             "Structures",
             self.structure,
             help="Each row's stored 3D conformers are all tried and the best fit kept; a row "
-            "with only 2D gets conformers first.",
+            "with only 2D gets conformers first (not when writing to Source).",
         )
         self.rows = inputs.row("Rows", RowsChoice(ctx))
         self.mode = QComboBox()
@@ -133,9 +138,28 @@ class SuperposeDialog(ToolDialog):
         self.method_section.row(
             "Align on",
             self.anchor_row,
-            help="A substructure to fit on, atom on atom; the method then scores each "
-            "conformer in that pose and keeps the best. Rows without it are fitted as if "
-            "none were given, and their Core RMSD is left blank.",
+            help="A substructure to fit on, atom on atom. Onto a reference: the method then "
+            "scores each conformer in that pose and keeps the best; rows without it are fitted "
+            "as if none were given, and their Core RMSD is left blank. Conformers onto the "
+            "first: each conformer is fitted on its atoms (the first match); rows without it "
+            "are fitted on heavy atoms.",
+        )
+
+        output = self.output = self.section("Output")
+        self.destination = OutputChoice(
+            output,
+            lambda: output_name(self.structure.currentText()),
+            source_help="Source moves the structures where they are: every conformer is kept "
+            "and only the coordinates change; a row that cannot be superposed, or has only 2D, "
+            "keeps its structure. New Column writes a copy. Either way, Undo restores the "
+            "table.",
+        )
+        self.keep = output.row(
+            "Keep",
+            Segmented(((BEST, "Best Conformer"), (ALL, "All Conformers")), BEST),
+            help="Best Conformer keeps each row's best-fitting conformer alone. All "
+            "Conformers keeps every one, each moved onto the reference by its own fit, in "
+            "their stored order; Best Conformer still names the best.",
         )
 
         more = self.section("More Options", collapsed=True)
@@ -193,6 +217,8 @@ class SuperposeDialog(ToolDialog):
         self.mode.setCurrentIndex(max(0, self.mode.findData(mode)))
         self.set_settings(settings)
         for signal in (
+            self.destination.changed,
+            self.keep.changed,
             self.structure.currentIndexChanged,
             self.mode.currentIndexChanged,
             self.reference.currentIndexChanged,
@@ -227,6 +253,7 @@ class SuperposeDialog(ToolDialog):
         self.field_weight.setValue(settings.field_weight)
         self.conformers.setValue(settings.conformers)
         self.heavy_only.setChecked(settings.heavy_only)
+        self.keep.set_value(ALL if settings.all_conformers else BEST)  # Source is chosen each time
 
     def settings(self) -> sp.Settings:
         return sp.Settings(
@@ -243,10 +270,23 @@ class SuperposeDialog(ToolDialog):
             field_weight=self.field_weight.value(),
             conformers=self.conformers.value(),
             heavy_only=self.heavy_only.isChecked(),
+            all_conformers=self.keep.value() == ALL,
+            in_place=self._in_place(),
         )
 
     def _onto_reference(self) -> bool:
         return self.mode.currentData() == ONTO_REFERENCE
+
+    def _in_place(self) -> bool:
+        return self.destination.in_place()
+
+    def _anchor_used(self) -> bool:
+        """Whether "Align on" applies: always to conformers, to some methods onto a reference."""
+        return not self._onto_reference() or self.method.currentData() in sp.ANCHORED
+
+    def output_column(self) -> str:
+        """The new column's name: the one typed, else "<column> superposed"."""
+        return self.destination.name()
 
     def _update(self) -> None:
         onto = self._onto_reference()
@@ -255,9 +295,11 @@ class SuperposeDialog(ToolDialog):
         inputs = self.inputs
         inputs.set_row_visible(self.reference, onto)
         inputs.set_row_visible(self.reference_column, onto and row)
-        self.method_section.setVisible(onto)
-        self.method_section.set_row_visible(self.core_row, method == sp.CORE)
-        self.method_section.set_row_visible(self.anchor_row, method in sp.ANCHORED)
+        self.method_section.set_row_visible(self.method, onto)
+        self.method_section.set_row_visible(self.core_row, onto and method == sp.CORE)
+        self.method_section.set_row_visible(self.anchor_row, self._anchor_used())
+        self.destination.update()
+        self.output.set_row_visible(self.keep, onto and not self._in_place())
         more = self.more
         for option in self.mcs_options:
             more.set_row_visible(option, onto and method == sp.MCS)
@@ -327,6 +369,13 @@ class SuperposeDialog(ToolDialog):
             return self.rows.problem()
         if not len(self.rows.oids()):
             return "There are no rows to work on."
+        anchor = None
+        if self._anchor_used() and self.anchor.text().strip():
+            anchor = parse_core(self.anchor.text())
+            if anchor is None:
+                return "“Align on” is not a valid SMILES or SMARTS."
+            if anchor.GetNumAtoms() < MIN_ATOMS:
+                return f"“Align on” needs at least {MIN_ATOMS} atoms."
         if not self._onto_reference():
             return ""
         if self.reference.currentData() == CURRENT_ROW and self.ctx.current_oid() is None:
@@ -343,14 +392,8 @@ class SuperposeDialog(ToolDialog):
                 return "Enter or draw the core (SMILES or SMARTS)."
             if not mol.HasSubstructMatch(core):
                 return "The core is not in the reference."
-        if self.method.currentData() in sp.ANCHORED and self.anchor.text().strip():
-            anchor = parse_core(self.anchor.text())
-            if anchor is None:
-                return "“Align on” is not a valid SMILES or SMARTS."
-            if anchor.GetNumAtoms() < MIN_ATOMS:
-                return f"“Align on” needs at least {MIN_ATOMS} atoms."
-            if not mol.HasSubstructMatch(anchor):
-                return "The “Align on” substructure is not in the reference."
+        if anchor is not None and not mol.HasSubstructMatch(anchor):
+            return "The “Align on” substructure is not in the reference."
         return ""
 
     def verb(self) -> str:
@@ -363,7 +406,12 @@ class SuperposeDialog(ToolDialog):
         _last = (self.mode.currentData(), settings)
         if self._onto_reference():
             return self.superpose(settings)
-        return self.align_conformers(settings.heavy_only)
+        return self.align_conformers(settings)
+
+    def _target(self) -> tuple[str, bool]:
+        """The column written and whether it is the input (then a failed row keeps its own)."""
+        source = self.structure.currentText()
+        return self.destination.target(source), self._in_place()
 
     def superpose(self, settings: sp.Settings):
         ctx = self.ctx
@@ -372,7 +420,7 @@ class SuperposeDialog(ToolDialog):
         cells = ctx.structure_inputs(name, oids)
         reference = self.reference_mol()
         asset = self._reference_asset(reference, settings)
-        target = output_name(name)
+        target, in_place = self._target()
 
         def work(job):
             return superpose_rows(
@@ -388,7 +436,7 @@ class SuperposeDialog(ToolDialog):
         def done(batch) -> None:
             done_oids = oids[: len(batch.blobs)]  # after a cancel: only the first rows
             results = {
-                target: (done_oids, StructureColumn.from_parsed(batch.blobs, batch.displays)),
+                target: structure_results(done_oids, batch.blobs, batch.displays, in_place),
                 BEST_CONFORMER: (done_oids, NumberColumn.from_floats(batch.conformers, 0)),
             }
             if np.isfinite(batch.delta_e).any():
@@ -396,8 +444,8 @@ class SuperposeDialog(ToolDialog):
             for score, values in batch.scores.items():
                 decimals = sp.DECIMALS.get(score, 3)
                 results[score] = (done_oids, NumberColumn.from_floats(values, decimals))
-            names = ctx.apply_results(results, label="Superpose",
-                                      extra_ops=[put(asset)])  # fmt: skip
+            names = ctx.apply_results(results, label="Superpose", extra_ops=[put(asset)],
+                                      overwrite={target} if in_place else False)  # fmt: skip
             message = (
                 f"Superposed {plural(len(done_oids) - batch.failed, 'row')} onto "
                 f"{asset.name} in “{names[target]}”"
@@ -408,17 +456,18 @@ class SuperposeDialog(ToolDialog):
 
         return ctx.run("Superposing…", work, done, keep_partial=True)
 
-    def align_conformers(self, heavy_only: bool):
+    def align_conformers(self, settings: sp.Settings):
         ctx = self.ctx
         name = self.structure.currentText()
         oids = self.rows.oids()
         cells = ctx.structure_inputs(name, oids)
-        target = output_name(name)
+        target, in_place = self._target()
 
         def work(job):
             return align_conformers_rows(
                 cells,
-                heavy_only,
+                settings.heavy_only,
+                anchor=settings.anchor,
                 executor=ctx.workers_for(len(cells), POOL_MIN_ROWS * 5),
                 progress=job.report,
                 cancel=job.cancel_token,
@@ -426,12 +475,11 @@ class SuperposeDialog(ToolDialog):
 
         def done(batch) -> None:
             done_oids = oids[: len(batch.blobs)]
-            results = {
-                target: (done_oids, StructureColumn.from_parsed(batch.blobs, batch.displays))
-            }
+            results = {target: structure_results(done_oids, batch.blobs, batch.displays, in_place)}
             for score, values in batch.scores.items():
                 results[score] = (done_oids, NumberColumn.from_floats(values, 3))
-            names = ctx.apply_results(results, label="Superpose conformers")
+            names = ctx.apply_results(results, label="Superpose conformers",
+                                      overwrite={target} if in_place else False)  # fmt: skip
             message = f"Aligned the conformers of {plural(len(done_oids), 'row')} in "
             ctx.show_message(message + f"“{names[target]}”")
 

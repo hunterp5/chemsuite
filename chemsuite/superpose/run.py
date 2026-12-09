@@ -37,7 +37,7 @@ from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import mol_from_blob, mol_from_text, mol_to_blob, smiles_of
 
-from . import anchor, field, o3a, shape, substructure
+from . import anchor, field, kabsch, o3a, shape, substructure
 from .model import (
     COLOR,
     CORE,
@@ -54,6 +54,7 @@ from .model import (
     blob_with_reference,
     first_conformer,
     has_3d,
+    reference_id_of,
 )
 
 #: rows per worker task: a row takes milliseconds by shape, far more with conformers to make
@@ -113,14 +114,22 @@ def probe_of(mol: Chem.Mol, settings: Settings) -> Chem.Mol | None:
 
 
 def superpose_one(mol: Chem.Mol, reference: Chem.Mol, settings: Settings) -> tuple[Chem.Mol, Fit]:
-    """*mol*'s best-fitting conformer moved onto *reference* (prepared), with its fit."""
+    """*mol*'s best-fitting conformer moved onto *reference* (prepared), with its fit; or,
+    when the settings keep every conformer, all of them, each moved by its own fit (the fit's
+    ``conf_id`` still names the best). In place, only *mol*'s coordinates change."""
+    if settings.in_place and not has_3d(mol):
+        raise ValueError("no 3D conformers to move")
     probe = probe_of(mol, settings)
     if probe is None:
         raise ValueError("could not embed in 3D")
-    found = best(fits_of(probe, reference, settings), settings.method)
+    fits = fits_of(probe, reference, settings)
+    found = best(fits, settings.method)
     if found is None:
         raise ValueError("no fit")
-    return placed(probe, found)
+    if not settings.keeps_all:
+        return placed(probe, found)
+    moved, fit = placed_all(probe, fits, found)
+    return (coordinates_onto(mol, moved) if settings.in_place else moved), fit
 
 
 def placed(probe: Chem.Mol, fit: Fit) -> tuple[Chem.Mol, Fit]:
@@ -132,8 +141,44 @@ def placed(probe: Chem.Mol, fit: Fit) -> tuple[Chem.Mol, Fit]:
     keep.SetId(0)
     apply_transform(keep, fit.transform)
     out.AddConformer(keep, assignId=False)
-    conf_index = [c.GetId() for c in probe.GetConformers()].index(fit.conf_id)
-    return out, Fit(conf_index, fit.transform, fit.scores)
+    return out, Fit(_position(probe, fit.conf_id), fit.transform, fit.scores)
+
+
+def placed_all(probe: Chem.Mol, fits: Sequence[Fit], found: Fit) -> tuple[Chem.Mol, Fit]:
+    """Every conformer of *probe*, each moved by its own fit, in stored order, and *found* (the
+    best) renumbered as :func:`placed` does. A conformer without a fit of its own is fitted onto
+    the best one's pose by its heavy atoms, so none is left in its own frame."""
+    out = Chem.Mol(probe)
+    by_id = {f.conf_id: f for f in fits}
+    for conf in out.GetConformers():
+        fit = by_id.get(conf.GetId())
+        if fit is not None:
+            apply_transform(conf, fit.transform)
+    heavy = [a.GetIdx() for a in out.GetAtoms() if a.GetAtomicNum() > 1] or list(
+        range(out.GetNumAtoms())
+    )
+    target = out.GetConformer(found.conf_id).GetPositions()[heavy]
+    for conf in out.GetConformers():
+        if conf.GetId() not in by_id:
+            transform, _rmsd = kabsch.fit(conf.GetPositions()[heavy], target)
+            apply_transform(conf, transform)
+    return out, Fit(_position(probe, found.conf_id), found.transform, found.scores)
+
+
+def _position(mol: Chem.Mol, conf_id: int) -> int:
+    return [c.GetId() for c in mol.GetConformers()].index(conf_id)
+
+
+def coordinates_onto(mol: Chem.Mol, moved: Chem.Mol) -> Chem.Mol:
+    """A copy of *mol* with its conformers' coordinates taken from *moved* (the same molecule,
+    perhaps with hydrogens added after its own atoms, conformers in the same order): nothing
+    else of *mol* changes, its atoms and its conformers' energies included."""
+    out = Chem.Mol(mol)
+    count = out.GetNumAtoms()
+    for conf, source in zip(out.GetConformers(), moved.GetConformers(), strict=True):
+        for i, (x, y, z) in enumerate(source.GetPositions()[:count]):
+            conf.SetAtomPosition(i, (float(x), float(y), float(z)))
+    return out
 
 
 def fits_over_references(
@@ -185,8 +230,9 @@ def superpose_chunk(args: tuple[Settings, bytes, str, Sequence[Cell]]) -> list[t
         with rdBase.BlockLogs():
             display = smiles_of(Chem.RemoveHs(moved))
         scores = tuple(float(fit.scores.get(name, np.nan)) for name in settings.scores)
+        position = fit.conf_id if settings.keeps_all else 0  # the kept conformer's, in *moved*
         out.append((blob_with_reference(moved, reference_id), display, fit.conf_id + 1.0, scores,
-                    delta_of(moved)))  # fmt: skip
+                    delta_of(moved, position)))  # fmt: skip
     return out
 
 
@@ -271,31 +317,43 @@ def superpose_rows(
 
 
 # -- each row's conformers onto its first ------------------------------------------------------
-def conformers_onto_first(mol: Chem.Mol, heavy_only: bool = True) -> tuple[Chem.Mol, list[float]]:
+def conformers_onto_first(
+    mol: Chem.Mol, heavy_only: bool = True, anchor: Chem.Mol | None = None
+) -> tuple[Chem.Mol, list[float]]:
     """A copy of *mol* with every conformer fitted onto the first, and each one's RMSD to it
-    after the fit (the first's is 0)."""
+    after the fit (the first's is 0). The fit is on *anchor*'s atoms (a substructure query; its
+    first match, atom on the same atom) when *mol* has it, else on the heavy atoms
+    (*heavy_only*) or every atom; the RMSD is always over the heavy atoms (or every atom), so
+    with an anchor it says how far the rest of the molecule swings about it."""
     out = Chem.Mol(mol)
     if out.GetNumConformers() < 2:
         return out, [0.0] * out.GetNumConformers()
     heavy = [a.GetIdx() for a in out.GetAtoms() if a.GetAtomicNum() > 1]
-    atoms = heavy if heavy_only and heavy else list(range(out.GetNumAtoms()))
-    rms: list[float] = []
-    rdMolAlign.AlignMolConformers(out, atomIds=atoms, RMSlist=rms)
-    return out, [0.0, *rms]
+    measured = heavy if heavy_only and heavy else list(range(out.GetNumAtoms()))
+    match = list(out.GetSubstructMatch(anchor)) if anchor is not None else []
+    rdMolAlign.AlignMolConformers(out, atomIds=match or measured)
+    conformers = list(out.GetConformers())
+    first = conformers[0].GetPositions()[measured]
+    return out, [kabsch.rmsd(c.GetPositions()[measured], first) for c in conformers]
 
 
-def conformers_chunk(args: tuple[bool, Sequence[Cell]]) -> list[tuple]:
-    """``(blob, display, mean RMSD, max RMSD)`` per cell; a cell without 3D gives blanks."""
-    heavy_only, cells = args
+def conformers_chunk(args: tuple[bool, str, Sequence[Cell]]) -> list[tuple]:
+    """``(blob, display, mean RMSD, max RMSD)`` per cell; a cell without 3D gives blanks. A
+    structure superposed onto a reference before still names it (the first conformer, and so
+    the frame, does not move)."""
+    heavy_only, anchor_text, cells = args
+    anchor = substructure.parse_core(anchor_text)
     out = []
     for cell in cells:
         mol = mol_of_cell(cell)
         if not has_3d(mol):
             out.append((b"", "", np.nan, (np.nan, np.nan)))
             continue
-        moved, rms = conformers_onto_first(mol, heavy_only)
+        moved, rms = conformers_onto_first(mol, heavy_only, anchor)
         others = rms[1:] or [0.0]
-        out.append((mol_to_blob(moved), smiles_of(Chem.RemoveHs(moved)), np.nan,
+        reference = reference_id_of(mol)
+        blob = mol_to_blob(moved) if reference is None else blob_with_reference(moved, reference)
+        out.append((blob, smiles_of(Chem.RemoveHs(moved)), np.nan,
                     (float(np.mean(others)), float(np.max(others)))))  # fmt: skip
     return out
 
@@ -304,15 +362,17 @@ def align_conformers_rows(
     cells: Sequence[Cell],
     heavy_only: bool = True,
     *,
+    anchor: str = "",
     executor: Executor | None = None,
     progress: Callable[[int, int], None] | None = None,
     cancel: CancelToken | None = None,
     chunk_rows: int = 16,
 ) -> SuperposeBatch:
-    """Each cell's conformers fitted onto its first; scores are the mean and the largest RMSD
-    of the others (:data:`~.model.MEAN_RMSD`, :data:`~.model.MAX_RMSD`)."""
+    """Each cell's conformers fitted onto its first, on *anchor* (SMARTS or SMILES; optional)
+    where the cell has it; scores are the mean and the largest RMSD of the others
+    (:data:`~.model.MEAN_RMSD`, :data:`~.model.MAX_RMSD`)."""
     names = (MEAN_RMSD, MAX_RMSD)
-    chunks = ((heavy_only, list(cells[i : i + chunk_rows]))
+    chunks = ((heavy_only, anchor, list(cells[i : i + chunk_rows]))
               for i in range(0, len(cells), chunk_rows))  # fmt: skip
     try:
         rows = _run(conformers_chunk, chunks, len(cells), executor, progress, cancel)

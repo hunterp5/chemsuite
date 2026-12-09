@@ -81,6 +81,11 @@ class Settings:
     *charges* is ``"gasteiger"`` or ``"mmff"``; *field_weight* the share of the field in the
     field method (0–1). *conformers* is how many to generate for a row that has only 2D.
     *heavy_only* fits a molecule's own conformers on heavy atoms only.
+
+    *all_conformers* keeps every conformer, each moved by its own fit, rather than the best
+    one alone. *in_place* is for writing back over the input: every conformer is kept, a row
+    with only 2D is not superposed (it is not given conformers) and hydrogens added for the
+    fit are taken off again, so only the coordinates change.
     """
 
     method: str = COLOR
@@ -96,6 +101,8 @@ class Settings:
     field_weight: float = 0.5
     conformers: int = 30
     heavy_only: bool = True
+    all_conformers: bool = False
+    in_place: bool = False
 
     def __post_init__(self) -> None:
         if self.method not in METHODS:
@@ -112,6 +119,11 @@ class Settings:
     @property
     def anchored(self) -> bool:
         return bool(self.anchor.strip()) and self.method in ANCHORED
+
+    @property
+    def keeps_all(self) -> bool:
+        """Whether every conformer is kept (writing in place always keeps them all)."""
+        return self.all_conformers or self.in_place
 
     @property
     def scores(self) -> tuple[str, ...]:

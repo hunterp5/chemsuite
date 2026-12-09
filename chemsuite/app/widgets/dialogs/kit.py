@@ -26,8 +26,10 @@ A tool dialog is a :class:`ToolDialog`:
   window title names the tool) and no explanatory text: no sentence describing what will
   happen, no heads-up notes. Explanations go in tooltips.
 
-Shared controls keep tools alike: :class:`RowsChoice` (All · Shown · Selected, with counts).
-Results never replace an existing column: a taken name gets a new column, “Name (2)”.
+Shared controls keep tools alike: :class:`RowsChoice` (All · Shown · Selected, with counts)
+and :class:`OutputChoice` (write back into the input column, or to a named new one). Results
+never replace an existing column unless the chemist chose Source: a taken name gets a new
+column, “Name (2)”.
 
 A subclass builds its sections in ``__init__``, calls :meth:`ToolDialog.refresh` when anything
 changes, and overrides :meth:`~ToolDialog.problem`, :meth:`~ToolDialog.verb` and
@@ -367,6 +369,100 @@ class RowsChoice(Segmented):
 
     def describe(self) -> str:
         return {"all": "", "shown": "shown ", "selected": "selected "}[self.value()]
+
+
+SOURCE = "source"
+NEW_COLUMN = "new"
+SOURCE_HELP = (
+    "Source writes back into the input column; a row that cannot be done keeps its structure. "
+    "New Column writes a copy. Either way, Undo restores the table."
+)
+NAME_HELP = "The new column. A name already in the table is numbered rather than overwritten."
+
+
+class OutputChoice(QObject):
+    """Where a tool's results go: back into its input column (**Source**) or into a new column
+    named in **Column name** (blank: *default*, a name or a function giving one). It adds its
+    rows to *section*: "Write to" (left out with ``source=False``) and the name, shown only for
+    a new column. A new column never replaces one: a taken name is numbered.
+
+    The dialog writes to :meth:`target` with ``overwrite=``:meth:`overwrite`. Source is never
+    remembered: each dialog opens on New Column. *source_help* and *name_help* replace the
+    tooltips.
+    """
+
+    changed = Signal()
+
+    def __init__(
+        self,
+        section: Section,
+        default: str | Callable[[], str],
+        *,
+        source: bool = True,
+        label: str = "Column name",
+        source_help: str = SOURCE_HELP,
+        name_help: str = NAME_HELP,
+    ) -> None:
+        super().__init__(section)
+        self.section = section
+        self._default = default
+        self._shown = True
+        self.write_to: Segmented | None = None
+        if source:
+            self.write_to = section.row(
+                "Write to",
+                Segmented(((SOURCE, "Source"), (NEW_COLUMN, "New Column")), NEW_COLUMN),
+                help=source_help,
+            )
+            self.write_to.changed.connect(lambda _key: self._changed())
+        self.name_field = QLineEdit()
+        self.name_field.setClearButtonEnabled(True)
+        section.row(label, self.name_field, help=name_help)
+        self.name_field.textChanged.connect(lambda _text: self._changed())
+        self.update()
+
+    def _changed(self) -> None:
+        self.update()
+        self.changed.emit()
+
+    def in_place(self) -> bool:
+        """Whether the results go back into the input column."""
+        return self.write_to is not None and self.write_to.value() == SOURCE
+
+    def set_in_place(self, on: bool) -> None:
+        if self.write_to is not None:
+            self.write_to.set_value(SOURCE if on else NEW_COLUMN)
+
+    def default(self) -> str:
+        return self._default() if callable(self._default) else self._default
+
+    def name(self) -> str:
+        """The new column's name: the one typed (trimmed), else the default."""
+        return self.name_field.text().strip() or self.default()
+
+    def set_name(self, text: str) -> None:
+        self.name_field.setText(text)
+
+    def target(self, source: str) -> str:
+        """The column written: *source* in place, else the new column's name."""
+        return source if self.in_place() else self.name()
+
+    def overwrite(self, source: str) -> set[str] | bool:
+        """``apply_results``' *overwrite*: *source* in place, else nothing."""
+        return {source} if self.in_place() else False
+
+    def set_visible(self, on: bool) -> None:
+        """Show or hide the whole choice (e.g. while the tool writes no structures)."""
+        self._shown = on
+        self.update()
+
+    def update(self) -> None:
+        """Show the rows that apply, and the default as the name's placeholder (call when what
+        the default depends on changes)."""
+        self.name_field.setPlaceholderText(self.default())
+        if self.write_to is not None:
+            self.section.set_row_visible(self.write_to, self._shown)
+        self.section.set_row_visible(self.name_field, self._shown and not self.in_place())
 
 
 class _FitScroll(QScrollArea):

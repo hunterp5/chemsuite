@@ -45,9 +45,11 @@ def test_standardize_writes_a_new_column_and_notes(chem, qtbot) -> None:
     dialog = chem.open_tool("standardize")
     assert dialog.primary.text() == "Standardize 5 Rows"
     assert not dialog.footer.isVisibleTo(dialog)  # no explanatory text when nothing is wrong
-    assert set(dialog.target.buttons) == {"source", "new"}
-    assert dialog.target.buttons["source"].text() == "Source"
-    assert dialog.target.buttons["new"].text() == "New Column"
+    write_to = dialog.destination.write_to
+    assert set(write_to.buttons) == {"source", "new"}
+    assert write_to.buttons["source"].text() == "Source"
+    assert write_to.buttons["new"].text() == "New Column"
+    assert dialog.destination.name_field.placeholderText() == "SMILES (Standardized)"
     for box in dialog.steps.values():
         box.setChecked(False)
     assert "Choose at least one step" in dialog.status.text() and not dialog.primary.isEnabled()
@@ -73,7 +75,7 @@ def test_standardize_writes_a_new_column_and_notes(chem, qtbot) -> None:
 def test_replacing_keeps_structures_that_fail(chem, qtbot) -> None:
     table = chem.workspace.table
     dialog = chem.open_tool("standardize")
-    dialog.target.set_value("source")
+    dialog.destination.set_in_place(True)
     dialog.run()
     first = int(table.oids[0])
     qtbot.waitUntil(lambda: table.cell("SMILES", first) == "CN1CCCCC1", timeout=20_000)
@@ -152,3 +154,16 @@ def test_form_salt_notes_a_molecule_with_no_site(chem, qtbot) -> None:
     first = int(table.oids[0])
     assert "no site for a hydrochloride salt" in table.cell("Standardization Notes", first)
     assert table.cell("SMILES (Standardized)", first) == "CCO"
+
+
+def test_a_named_new_column_is_numbered_never_replaced(chem, qtbot) -> None:
+    table = chem.workspace.table
+    for _run in range(2):
+        dialog = chem.open_tool("standardize")
+        dialog.destination.set_name("Clean")
+        assert dialog.destination.name_field.isVisibleTo(dialog)
+        dialog.run()
+    qtbot.waitUntil(lambda: "Clean (2)" in table.column_names, timeout=60_000)
+    assert "Clean" in table.column_names and "SMILES (Standardized)" not in table.column_names
+    dialog.destination.set_in_place(True)
+    assert not dialog.destination.name_field.isVisibleTo(dialog)

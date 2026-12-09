@@ -256,3 +256,80 @@ def test_each_row_s_conformers_go_onto_its_first() -> None:
         assert np.linalg.norm(conf.GetPositions().mean(axis=0) - first) < 1.5
     assert 0 < batch.scores[MEAN_RMSD][0] <= batch.scores[MAX_RMSD][0] < 5
     assert batch.blobs[1] == b""  # no 3D: nothing to align
+
+
+def scattered(mol: Chem.Mol) -> Chem.Mol:
+    """A copy of *mol* with each conformer turned and shifted on its own."""
+    out = Chem.Mol(mol)
+    for k, conf in enumerate(out.GetConformers()):
+        xyz = conf.GetPositions() @ Rotation.random(random_state=k).as_matrix().T + k * 5.0
+        for i, (x, y, z) in enumerate(xyz):
+            conf.SetAtomPosition(i, (float(x), float(y), float(z)))
+    return out
+
+
+def test_conformers_align_on_a_substructure_atom_on_the_same_atom() -> None:
+    # a benzene ring fits itself every way round: pairing each atom with itself, not with
+    # whichever symmetric match fits best, keeps the substituents where they were
+    mol = scattered(embedded("CCOc1ccc(cc1)C(F)(F)Cl", seed=3, count=6))
+    batch = align_conformers_rows([mol_to_blob(mol)], anchor="c1ccccc1")
+    out = mol_from_blob(batch.blobs[0])
+    oxygen = next(a.GetIdx() for a in out.GetAtoms() if a.GetSymbol() == "O")
+    first = out.GetConformer(0).GetPositions()[oxygen]
+    for conf in out.GetConformers():
+        assert np.linalg.norm(conf.GetPositions()[oxygen] - first) < 0.5
+    # over the heavy atoms, not the ring fitted on: the ethoxy swings about the ring
+    assert batch.scores[MAX_RMSD][0] > 0.1
+
+
+def test_aligning_conformers_keeps_the_reference_they_were_superposed_onto() -> None:
+    mol = embedded(SULFONAMIDE, seed=5, count=3)
+    batch = align_conformers_rows([blob_with_reference(mol, "superpose-3")])
+    assert reference_id_of(mol_from_blob(batch.blobs[0])) == "superpose-3"
+
+
+def test_conformers_without_the_substructure_are_fitted_on_heavy_atoms() -> None:
+    mol = scattered(embedded("CCCCCC(=O)NCC", seed=5, count=4))
+    batch = align_conformers_rows([mol_to_blob(mol)], anchor="c1ccccc1")
+    out = mol_from_blob(batch.blobs[0])
+    first = out.GetConformer(0).GetPositions().mean(axis=0)
+    for conf in out.GetConformers():
+        assert np.linalg.norm(conf.GetPositions().mean(axis=0) - first) < 1.5
+
+
+@pytest.mark.parametrize("method", [CORE, SHAPE, FIELD])
+def test_keeping_every_conformer_moves_each_onto_the_reference(method: str) -> None:
+    reference = embedded(SULFONAMIDE)
+    ensemble = scattered(embedded(SULFONAMIDE, seed=11, count=6))
+    settings = Settings(method=method, core="c1ccccc1", all_conformers=True)
+    out, fit = superpose_one(ensemble, prepare_reference(reference), settings)
+    assert out.GetNumConformers() == ensemble.GetNumConformers()  # field refines only three
+    center = reference.GetConformer().GetPositions().mean(axis=0)
+    for conf in out.GetConformers():
+        assert np.linalg.norm(conf.GetPositions().mean(axis=0) - center) < 5.0  # scattered: 5–25
+    alone, best = superpose_one(ensemble, prepare_reference(reference),
+                                Settings(method=method, core="c1ccccc1"))  # fmt: skip
+    assert fit.conf_id == best.conf_id  # the best is the same one either way
+    kept = out.GetConformer(out.GetConformers()[fit.conf_id].GetId()).GetPositions()
+    assert np.allclose(kept, alone.GetConformer().GetPositions(), atol=1e-6)
+
+
+def test_in_place_changes_only_the_coordinates() -> None:
+    from chemsuite.conformers import energies
+    from chemsuite.conformers.etkdg import ConformerSettings, generate
+
+    reference = embedded(SULFONAMIDE)
+    ensemble = generate(Chem.MolFromSmiles(SULFONAMIDE), ConformerSettings(count=5)).mol
+    heavy = Chem.RemoveHs(moved(embedded(SULFONAMIDE, seed=3, count=3)))
+    cells = [mol_to_blob(ensemble), mol_to_blob(heavy), "c1ccccc1C"]
+    batch = superpose_rows(cells, reference, "r", Settings(method=SHAPE, in_place=True))
+    out = mol_from_blob(batch.blobs[0])
+    assert out.GetNumConformers() == ensemble.GetNumConformers()
+    assert [r.delta for r in energies.rows(out)] == [r.delta for r in energies.rows(ensemble)]
+    assert batch.delta_e[0] == pytest.approx(energies.delta_of(out, int(batch.conformers[0]) - 1))
+    stripped = mol_from_blob(batch.blobs[1])
+    assert stripped.GetNumAtoms() == heavy.GetNumAtoms()  # the hydrogens added to fit are gone
+    assert stripped.GetNumConformers() == 3
+    assert not np.allclose(stripped.GetConformer().GetPositions(),
+                           heavy.GetConformer().GetPositions())  # fmt: skip
+    assert batch.blobs[2] == b""  # a 2D row is not given conformers in place

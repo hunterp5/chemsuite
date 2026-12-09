@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
 
 from chemsuite.analysis.fingerprints import cache_for
 from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.widgets.dialogs import RowsChoice, Segmented, ToolDialog, inline
+from chemsuite.app.widgets.dialogs import OutputChoice, RowsChoice, Segmented, ToolDialog, inline
 from chemsuite.core.table.columns import NumberColumn, StructureColumn
 from chemsuite.core.wording import plural
 from chemsuite.io.formats import UnsupportedFormat, read_filter, split_suffix
@@ -125,7 +125,15 @@ class SimilarityDialog(ToolDialog):
             "Keep aligned poses",
             self.poses,
             help="Write each row's best 3D pose, fitted onto the reference it is most like, in "
-            "“<column> superposed”; the Browser shows it with that reference.",
+            "a new structure column; the Browser shows it with that reference.",
+        )
+        self.pose_column = OutputChoice(
+            output,
+            lambda: output_name(self.structure.currentText()),
+            source=False,
+            label="Pose column",
+            name_help="The column the poses go in. A name already in the table is numbered "
+            "rather than overwritten.",
         )
         self.top = QSpinBox()
         self.top.setRange(0, 1_000_000)
@@ -150,6 +158,7 @@ class SimilarityDialog(ToolDialog):
             self._restore(_last)
         self.where.changed.connect(lambda _k: self._update())
         self.structure.currentIndexChanged.connect(lambda _i: self._update())
+        self.poses.toggled.connect(lambda _on: self._update())
         self.rows.changed.connect(lambda *_a: self.refresh())
         self.path.textChanged.connect(lambda _t: self.refresh())
         self.refs.changed.connect(self._update)
@@ -180,6 +189,7 @@ class SimilarityDialog(ToolDialog):
         for field in (self.sort, self.select_field):
             output.set_row_visible(field, table)
         output.set_row_visible(self.poses, table and self.methods.has_3d())
+        self.pose_column.set_visible(table and self.methods.has_3d() and self.poses.isChecked())
         output.set_row_visible(self.top, file)
         output.set_row_visible(self.minimum, file)
         self.refs.set_fuse_visible(self.refs.from_selection() or len(self.refs.entries()) > 1)
@@ -262,6 +272,7 @@ class SimilarityDialog(ToolDialog):
         known = {k: fps for k in kinds if (fps := cache.get(column, k, targets)) is not None}
         keep_poses = self.poses.isChecked() and self.methods.has_3d()
         pose_ids = [new_reference_id(ctx) for _ in references] if keep_poses else None
+        pose_column = self.pose_column.name()
 
         def work(job):
             from chemsuite.similarity.run import score_cells
@@ -281,7 +292,7 @@ class SimilarityDialog(ToolDialog):
             for kind, fps in scores.fingerprints.items():
                 if kind not in known and len(fps) == len(targets):
                     cache.put(column, kind, targets, fps, generation)
-            self.finish(scores, search, targets[: len(scores)], entries, column, pose_ids)
+            self.finish(scores, search, targets[: len(scores)], entries, pose_column, pose_ids)
 
         # progress is shared between the methods, not a count of rows
         return ctx.run(
@@ -294,7 +305,7 @@ class SimilarityDialog(ToolDialog):
         search: sm.Search,
         oids: np.ndarray,
         entries: list[Entry],
-        column: str,
+        pose_column: str,
         pose_ids: list[str] | None,
     ) -> None:
         ctx = self.ctx
@@ -313,7 +324,7 @@ class SimilarityDialog(ToolDialog):
             poses = scores.poses
             blobs = [b"" if p is None else p[0] for p in poses]
             displays = ["" if p is None else p[1] for p in poses]
-            results[output_name(column)] = (oids, StructureColumn.from_parsed(blobs, displays))
+            results[pose_column] = (oids, StructureColumn.from_parsed(blobs, displays))
             delta_e = np.array([np.nan if p is None else p[3] for p in poses], dtype=np.float64)
             if np.isfinite(delta_e).any():
                 results[DELTA_E] = (oids, NumberColumn.from_floats(delta_e, 2))

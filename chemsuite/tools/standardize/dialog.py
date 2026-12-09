@@ -31,9 +31,10 @@ from PySide6.QtWidgets import (
 from chemsuite.analysis.salts import COUNTERIONS
 from chemsuite.analysis.standardize import Options, StandardizeResults, standardize_cells
 from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.widgets.dialogs import RowsChoice, Segmented, ToolDialog
+from chemsuite.app.widgets.dialogs import OutputChoice, RowsChoice, ToolDialog
 from chemsuite.core.table.columns import StructureColumn
 from chemsuite.core.wording import plural
+from chemsuite.tools.shared.written import structure_results
 
 POOL_MIN_ROWS = 200
 PKA_POOL_MIN_ROWS = 1  # protonating takes seconds per molecule: always in worker processes
@@ -142,19 +143,20 @@ class StandardizeDialog(ToolDialog):
         self.form_salt.toggled.connect(self.salt_count.setEnabled)
 
         output = self.section("Output")
-        self.target = output.row(
-            "Write to",
-            Segmented((("source", "Source"), ("new", "New Column")), "new"),
-            help="Source replaces the structures (a row keeps its structure when it cannot be "
-            "standardized). New Column writes “<column> (Standardized)”, replacing it if it "
-            "exists. Either way, Undo restores the table. " + NOTES_HELP,
+        self.destination = OutputChoice(
+            output,
+            lambda: output_name(self.structure.currentText()),
+            source_help="Source replaces the structures (a row keeps its structure when it "
+            "cannot be standardized). New Column writes a copy, named in Column name. Either "
+            "way, Undo restores the table. " + NOTES_HELP,
         )
 
+        self.structure.currentTextChanged.connect(lambda *_: self.destination.update())
         self.structure.currentTextChanged.connect(lambda *_: self.refresh())
         for signal in (
             self.ph.valueChanged,
             self.rows.changed,
-            self.target.changed,
+            self.destination.changed,
             self.counterion.currentIndexChanged,
             self.salt_count.valueChanged,
         ):
@@ -174,7 +176,7 @@ class StandardizeDialog(ToolDialog):
         )
 
     def _replacing(self) -> bool:
-        return self.target.value() == "source"
+        return self.destination.in_place()
 
     def _rows(self) -> int:
         return len(self.rows.oids())
@@ -199,6 +201,7 @@ class StandardizeDialog(ToolDialog):
         cells = ctx.structure_inputs(source, oids)  # workers parse unparsed cells
         options = self.options()
         replace = self._replacing()
+        target = self.destination.target(source)
         least = PKA_POOL_MIN_ROWS if options.protonate else POOL_MIN_ROWS
 
         def work(job):
@@ -211,7 +214,7 @@ class StandardizeDialog(ToolDialog):
             )
 
         def done(results: StandardizeResults) -> None:
-            finish(ctx, oids[: len(results)], results, source, replace)
+            finish(ctx, oids[: len(results)], results, source, target, replace)
 
         return ctx.run("Standardizing structures…", work, done, keep_partial=True)
 
@@ -221,24 +224,15 @@ def finish(
     oids: np.ndarray,
     results: StandardizeResults,
     source: str,
+    target: str,
     replace: bool,
 ) -> dict[str, str]:
-    """Write the results for *oids* (the rows *results* covers), with the notes column.
-
-    Replacing writes into *source*; otherwise the results go to new columns.
+    """Write the results for *oids* (the rows *results* covers) into *target*, with the notes
+    column. Replacing writes into *source* (*target*), where a row that could not be
+    standardized keeps its structure; otherwise *target* is a new column.
     """
-    blobs, texts = results.blobs, results.texts
-    target_oids = oids
-    if replace:  # a row that could not be standardized keeps its structure
-        keep = np.array([bool(b) for b in blobs], dtype=bool)
-        target_oids = oids[keep]
-        blobs = [b for b, k in zip(blobs, keep, strict=True) if k]
-        texts = [t for t, k in zip(texts, keep, strict=True) if k]
     columns: dict[str, tuple[np.ndarray, object]] = {
-        source if replace else output_name(source): (
-            target_oids,
-            StructureColumn.from_parsed(blobs, texts),
-        ),
+        target: structure_results(oids, results.blobs, results.texts, replace),
         NOTES_COLUMN: (oids, results.notes),
     }
     if any(results.salts):  # keep what a strip removed, rather than losing it

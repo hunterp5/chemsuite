@@ -126,3 +126,31 @@ def test_short_dialog_fits_its_rows_and_follows_them(qtbot) -> None:
     section.set_row_visible(fields[2], True)
     qtbot.waitUntil(lambda: dialog.height() == height)
     assert dialog._scroll.verticalScrollBar().maximum() == 0
+
+
+def test_output_choice_writes_to_source_or_a_named_new_column(qtbot) -> None:
+    from chemsuite.app.widgets.dialogs import OutputChoice
+
+    dialog, section, _fields = _dialog(qtbot, 0)
+    base = ["SMILES"]
+    choice = OutputChoice(section, lambda: f"{base[0]} (Done)")
+    seen = []
+    choice.changed.connect(lambda: seen.append(True))
+    assert not choice.in_place()  # every dialog opens on New Column
+    assert choice.name() == "SMILES (Done)" and choice.target("SMILES") == "SMILES (Done)"
+    assert choice.overwrite("SMILES") is False
+    choice.set_name("  Clean  ")
+    assert choice.name() == "Clean" and seen
+    base[0] = "Mol"
+    choice.set_name("")
+    choice.update()
+    assert choice.name_field.placeholderText() == "Mol (Done)" == choice.name()
+    choice.set_in_place(True)
+    assert choice.target("Mol") == "Mol" and choice.overwrite("Mol") == {"Mol"}
+    assert not section.is_row_visible(choice.name_field)
+    choice.set_visible(False)
+    assert not section.is_row_visible(choice.write_to)
+    only_name = OutputChoice(section, "Poses", source=False)
+    only_name.set_in_place(True)  # no Source to choose
+    assert only_name.write_to is None and not only_name.in_place()
+    assert only_name.target("Mol") == "Poses"
