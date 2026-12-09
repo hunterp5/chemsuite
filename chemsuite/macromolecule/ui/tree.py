@@ -22,13 +22,15 @@ Clicking an entry selects what it stands for (Shift adds, Ctrl or Cmd toggles); 
 also frames it in the view (``focusRequested``). A protein's menu renames, duplicates or deletes
 the protein (the host's commands) and groups it, with every other protein that has atoms
 selected; a group's renames or ungroups it; a part's acts on that part (``partRequested``).
+Dragging a protein onto a group, or onto anything in one, moves it into that group; onto a
+protein in no group, or onto empty space, takes it out of its group.
 """
 
 from __future__ import annotations
 
 import numpy as np
-from PySide6.QtCore import QEvent, Qt, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QKeySequence, QPalette
+from PySide6.QtCore import QEvent, QMimeData, QPoint, Qt, QTimer, Signal
+from PySide6.QtGui import QBrush, QColor, QDrag, QKeySequence, QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -64,6 +66,8 @@ _FOLDER_NAME = Qt.ItemDataRole.UserRole + 3  # a group of proteins: its name
 CHAIN, RESIDUE, GROUP = "chain", "residue", "group"
 #: a group of proteins (GROUP is a protein's ions, waters…)
 FOLDER = "folder"
+#: a protein dragged in the list: its id
+DRAGGED = "application/x-chemsuite-structure"
 RENAME, DUPLICATE, DELETE = "rename", "duplicate", "delete"
 #: a part's tooltip: what its box does
 INCLUDED_TIP = "Ticked: included in Prepare, Minimize and Dock. Unticked: left out of them"
@@ -95,6 +99,8 @@ class StructureTree(QTreeWidget):
         self.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.setUniformRowHeights(True)
         self.setExpandsOnDoubleClick(False)
+        self.setAcceptDrops(True)
+        self._pressed: tuple[QPoint, str] | None = None  # where a protein was pressed, its id
         self._filling = False
         self._ticking = False  # applying a protein's check box: the tree already shows it
         self.itemChanged.connect(self._item_changed)
@@ -437,6 +443,78 @@ class StructureTree(QTreeWidget):
     def offer(self, *, rename: bool, duplicate: bool, delete: bool) -> None:
         """Which of a structure's commands its menu offers (the host carries them out)."""
         self._offered = {"Rename…": rename, "Duplicate": duplicate, "Delete…": delete}
+
+    # dragging a protein into a group, or out of one
+    def mousePressEvent(self, event) -> None:
+        item = self.itemAt(event.position().toPoint())
+        on_protein = (
+            item is not None and _kind(item) == "" and event.button() == Qt.MouseButton.LeftButton
+        )
+        self._pressed = (
+            (event.position().toPoint(), str(item.data(0, _PROTEIN))) if on_protein else None
+        )
+        super().mousePressEvent(event)
+
+    def mouseMoveEvent(self, event) -> None:
+        if self._pressed is not None and event.buttons() & Qt.MouseButton.LeftButton:
+            start, protein = self._pressed
+            if (
+                event.position().toPoint() - start
+            ).manhattanLength() >= QApplication.startDragDistance():
+                self._pressed = None
+                drag = QDrag(self)
+                data = QMimeData()
+                data.setData(DRAGGED, protein.encode())
+                drag.setMimeData(data)
+                drag.exec(Qt.DropAction.MoveAction)
+                return
+        super().mouseMoveEvent(event)
+
+    def mouseReleaseEvent(self, event) -> None:
+        self._pressed = None
+        super().mouseReleaseEvent(event)
+
+    def dragEnterEvent(self, event) -> None:
+        if event.mimeData().hasFormat(DRAGGED):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dragMoveEvent(self, event) -> None:
+        if event.mimeData().hasFormat(DRAGGED):
+            event.acceptProposedAction()
+        else:
+            event.ignore()
+
+    def dropEvent(self, event) -> None:
+        if not event.mimeData().hasFormat(DRAGGED):
+            event.ignore()
+            return
+        protein = bytes(event.mimeData().data(DRAGGED).data()).decode()
+        event.acceptProposedAction()
+        name = self.group_at(self.itemAt(event.position().toPoint()))
+        QTimer.singleShot(0, lambda: self._move(protein, name))  # out of Qt's drop first
+
+    def group_at(self, item: QTreeWidgetItem | None) -> str | None:
+        """The group a drop on *item* moves a protein into: the group item's own, or the
+        group of the protein the item belongs to; None (no group) for empty space."""
+        if item is None:
+            return None
+        if _kind(item) == FOLDER:
+            return str(item.data(0, _FOLDER_NAME))
+        return self.session.groups.group_of(str(item.data(0, _PROTEIN)))
+
+    def move_to(self, protein: str, item: QTreeWidgetItem | None) -> None:
+        """Move *protein*, dropped on *item*, into that item's group or out of any."""
+        self._move(protein, self.group_at(item))
+
+    def _move(self, protein: str, name: str | None) -> None:
+        if self.session.display(protein) is None or name == self.session.groups.group_of(protein):
+            return
+        if name is None:
+            groups.remove(self.session, [protein])
+        else:
+            groups.add(self.session, name, [protein])
 
     def keyPressEvent(self, event) -> None:
         if event.matches(QKeySequence.StandardKey.SelectAll) or event.matches(

@@ -116,3 +116,36 @@ def test_groups_rename_ungroup_and_keep_folded_across_reloads(panel, monkeypatch
     _actions(tree.menu_for(tree.folder("1ATP-like")))["Ungroup"].trigger()
     assert _tops(panel) == ["1ATP", "1CRN", "2CRN"]  # ungrouping deletes nothing
     assert [d.id for d in panel.session.displays] == ["1ATP", "1CRN", "2CRN"]
+
+
+def test_dropping_a_structure_moves_it_into_a_group_or_out(panel) -> None:
+    tree = panel.tree
+    groups.make(panel.session, "Crambins", ["1CRN"])
+    groups.make(panel.session, "Kinases", ["1ATP"])
+    tree.move_to("2CRN", tree.folder("Crambins"))  # onto the group
+    assert panel.session.groups.members("Crambins") == ["1CRN", "2CRN"]
+    chain = tree.entry("1ATP").child(0)
+    tree.move_to("2CRN", chain)  # onto a part of a structure in another group
+    assert panel.session.groups.group_of("2CRN") == "Kinases"
+    tree.move_to("1CRN", None)  # onto empty space: out of its group, which goes
+    assert panel.session.groups.names() == ["Kinases"] and "1CRN" in _tops(panel)
+    tree.move_to("2CRN", tree.entry("1CRN"))  # onto a structure in no group: out
+    assert panel.session.groups.group_of("2CRN") is None
+
+
+def test_a_drop_event_carries_the_structure(panel, qtbot) -> None:
+    from PySide6.QtCore import QMimeData, QPointF
+    from PySide6.QtGui import QDropEvent
+
+    from chemsuite.macromolecule.ui.tree import DRAGGED
+
+    tree = panel.tree
+    groups.make(panel.session, "Crambins", ["1CRN"])
+    data = QMimeData()
+    data.setData(DRAGGED, b"2CRN")
+    at = QPointF(tree.visualItemRect(tree.folder("Crambins")).center())
+    event = QDropEvent(at, Qt.DropAction.MoveAction, data, Qt.MouseButton.LeftButton,
+                       Qt.KeyboardModifier.NoModifier)  # fmt: skip
+    tree.dropEvent(event)
+    qtbot.waitUntil(lambda: panel.session.groups.group_of("2CRN") == "Crambins")
+    assert event.isAccepted()

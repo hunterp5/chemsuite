@@ -2198,17 +2198,19 @@ own menus and the right-click menus:
   kept row whose structure is gone shows its **Protein** cell in red in the table (its tooltip
   names the missing structure), and says so on the viewer's status line when you make it
   current.
-- **Parts of a structure:** right-click a chain, a ligand or a group (Ions, Waters, Additives,
 - **Groups:** a structure's right-click menu has **Group ▸**. **New Group…** asks for a name
   and gathers the structure, with every other shown structure that has atoms selected, into a
   folder in the list (Shift- or Ctrl-click structures first to pick several). The group's
   name in that menu moves them into an existing group, and **Remove from Group** takes them
-  out. A structure is in one group at most. A group's box shows or hides all its structures
+  out. You can also drag a structure: dropped on a group, or on a structure or part in one, it
+  moves into that group; dropped on a structure in no group, or on empty space, it leaves its
+  group. A structure is in one group at most. A group's box shows or hides all its structures
   (half-ticked when only some are shown); clicking it selects them all, and double-clicking
   also frames them. Right-click a group for **Rename…** and **Ungroup**, which leaves its
   structures in the list. A duplicate, or a copy made by Prepare or Minimize, joins its
   source's group. Groups are saved with the document and in session files; they are not
   undo steps, as showing and hiding are not.
+- **Parts of a structure:** right-click a chain, a ligand or a group (Ions, Waters, Additives,
   Glycans) under a structure to act on that part alone, each one undoable step:
   - **Rename…** renames a chain or a ligand (not a group).
   - **Duplicate** adds a copy in the same place: a ligand, ion, water or additive is copied
@@ -3231,8 +3233,6 @@ Within that:
   a `.pml`. A direction you switched off is written as no direction at all, since that is what it
   means. **The cone's half-angle is in neither format** and comes back at the default for the
   type, so widen it again by hand if you had.
-- A feature you disabled is not written, which is what disabling it says.
-- A name with a space in it comes back from a `.ph4` with an underscore instead: that format's
 - A **projected feature** is written to a `.ph4` as its own `Acc2`, `Don2` or `PiN` record,
   ahead of every other feature, because Phase reads a projection right after a donor, acceptor
   or ring record as that record's direction. How Phase treats a projection with no record
@@ -3241,6 +3241,8 @@ Within that:
   written as the feature it was projected from, pointing at it — which is what a LigandScout
   vector says — and comes back as that directed feature. A projected halogen bond (XB2) is left
   out of a `.ph4` with the halogen bond.
+- A feature you disabled is not written, which is what disabling it says.
+- A name with a space in it comes back from a `.ph4` with an underscore instead: that format's
   header has no room for a space. A `.pml` keeps the name as it is.
 - An aromatic ring without a direction is still a ring to chemsuite, but Phase turns one into a
   hydrophobe when it reads the file, so give a ring its normal before exporting for Phase.

@@ -103,8 +103,8 @@ RENAME, DUPLICATE, SAVE_SESSION, CLEAR = (
     menubar.CLEAR,
 )
 THEME, BACKGROUNDS = menubar.THEME, menubar.BACKGROUNDS
-#: what a click in the view selects
 DEFAULT_BACKGROUND = menubar.DEFAULT_BACKGROUND
+#: what a click in the view selects
 ATOM, RESIDUE, CHAIN = "atom", "residue", "chain"
 
 
@@ -243,14 +243,14 @@ class MacromoleculePanel(ToolPanel):
         if self.view is not None:
             colour = BACKGROUNDS[self.background][1]
             self.view.set_background(colour or self.palette().base().color())
+        if self.overlay is not None:
+            self.overlay.update()  # labels take the background's colors
 
     @property
     def orthographic(self) -> bool:
         return self.view is not None and self.view.camera.orthographic
 
     def set_orthographic(self, on: bool) -> None:
-        if self.overlay is not None:
-            self.overlay.update()  # labels take the background's colors
         if self.view is not None:
             self.view.camera.orthographic = on
             self.view.camera_changed()
