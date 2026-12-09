@@ -37,8 +37,8 @@ from rdkit import Chem
 
 from chemsuite.analysis.rgroup_library import core_from_drawing
 from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.widgets.dialogs import RowsChoice, Section, Segmented
 from chemsuite.app.sketcher.reaction_text import ReactionText
+from chemsuite.app.widgets.dialogs import RowsChoice, Section, Segmented
 from chemsuite.core.mols import smiles_of
 from chemsuite.generate.config import ATTACHMENT, WARHEAD_SEPARATOR, Generator
 
