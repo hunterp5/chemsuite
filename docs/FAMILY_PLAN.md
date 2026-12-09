@@ -9,8 +9,8 @@ kept apart from Alignment's A, Pharmacophores' H, Prepare's P, Loops' L, MD's D 
 - the PKA-only baseline is scored: 84.0% of pocket residues right on the test half, 98.4%
   membership recall.
 
-The licence decisions and the gates there are proposed and wait for the user's approval. F1
-starts after that.
+The licence decisions and the gates there were approved on 2026-12-09 (CLAUDE.md "Decided").
+F1, the kinase engine, is under way.
 
 ## Context
 

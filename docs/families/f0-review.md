@@ -1,7 +1,7 @@
 # Family Regions F0 review: licences, benchmark, baseline, proposed gates
 
 Part of [FAMILY_PLAN.md](../FAMILY_PLAN.md). Measured 2026-12-08. The licence decisions and
-the gates below are **proposed** and wait for the user's approval. F1 starts after that.
+the gates below were **approved by the user on 2026-12-09** and are frozen for F1.
 
 ## Licences (research 2026-12-08, from primary pages unless marked)
 
@@ -139,7 +139,7 @@ off by 2–12 residues in about 50 of the 300 structures, and the αC helix drif
   alone. Hence the planned E-value.
 - 1.3% of the borderline set scores above that.
 
-## Proposed gates
+## Gates (approved 2026-12-09)
 
 Gates 2–4 are judged on the ePK test half, with settings frozen on the tune half and seed
 members excluded. Gate 1 is judged on the whole membership set. Its threshold comes from the
