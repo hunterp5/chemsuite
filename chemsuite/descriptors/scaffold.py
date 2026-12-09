@@ -24,6 +24,11 @@ double-bonded to the scaffold stays, without its own substituents; an atom that 
 substituent loses its stereo and, where its hydrogens are fixed (an aromatic heteroatom, a
 bracket atom), takes a hydrogen for it. It gives RDKit's scaffold for every one of 26,048
 molecules (the approved drugs and 10,000 BindingDB compounds, read from SDF and from SMILES).
+
+:func:`strict` is the framework as Bemis and Murcko defined it (J. Med. Chem. 1996, 39,
+2887): rings and linkers only, without the atoms double-bonded to them, so a ring C=O
+becomes CH2. :func:`generic` makes any framework carbon-only with single bonds; of the
+strict one, it is the cyclic skeleton.
 """
 
 from __future__ import annotations
@@ -38,6 +43,35 @@ def murcko(mol: Chem.Mol) -> Chem.Mol:
         return MurckoScaffold.GetScaffoldForMol(mol)
     except RuntimeError:  # RDKit 2026.9.2 on macOS
         return pruned(mol)
+
+
+def strict(mol: Chem.Mol) -> Chem.Mol:
+    """The rings and linkers of *mol*, without the atoms double-bonded to them (an empty
+    molecule when it has no ring). The molecule is kekulized first, so an atom that loses a
+    double bond keeps its ring's other bonds and takes hydrogens for what it lost: 2-pyridone
+    gives 1,2-dihydropyridine, not an unkekulizable pyridine."""
+    mol = Chem.RemoveHs(mol)
+    keep = _rings_and_linkers(mol)
+    if not any(keep):
+        return Chem.Mol()
+    edited = Chem.RWMol(mol)
+    Chem.Kekulize(edited, clearAromaticFlags=True)
+    for atom in edited.GetAtoms():
+        if keep[atom.GetIdx()] and any(not keep[n.GetIdx()] for n in atom.GetNeighbors()):
+            atom.SetChiralTag(Chem.ChiralType.CHI_UNSPECIFIED)
+            atom.SetNoImplicit(False)  # hydrogens for the lost substituents
+    for i in sorted((i for i, k in enumerate(keep) if not k), reverse=True):
+        edited.RemoveAtom(i)
+    out = edited.GetMol()
+    Chem.SanitizeMol(out)
+    return out
+
+
+def generic(scaffold: Chem.Mol) -> Chem.Mol:
+    """*scaffold* with every atom carbon and every bond single (empty stays empty)."""
+    if not scaffold.GetNumAtoms():
+        return Chem.Mol()
+    return MurckoScaffold.MakeScaffoldGeneric(scaffold)
 
 
 def pruned(mol: Chem.Mol) -> Chem.Mol:

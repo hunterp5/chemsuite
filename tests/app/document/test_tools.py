@@ -226,6 +226,12 @@ def test_descriptor_dialog_writes_scaffolds_as_structures(chem, qtbot) -> None:
     assert table.cell("Murcko Scaffold", benzene) == "c1ccccc1"
     assert table.cell("Generic Scaffold", benzene) == "C1CCCCC1"
     assert table.cell("Murcko Scaffold", int(table.oids[0])) == ""  # ethanol has no ring
+    dialog = chem.open_tool("descriptors")
+    dialog.set_checked(["MURCKO_STRICT", "MURCKO_STRICT_GENERIC"])
+    dialog.accept()
+    qtbot.waitUntil(lambda: "Strict Generic Scaffold" in table, timeout=20_000)
+    assert table.kind("Strict Murcko Scaffold") == STRUCTURE
+    assert table.kind("Strict Generic Scaffold") == STRUCTURE
 
 
 def test_descriptor_dialog_folds_every_group_but_physicochemical(chem) -> None:

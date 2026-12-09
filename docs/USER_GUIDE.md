@@ -1473,7 +1473,7 @@ existing column is never replaced: calculating MW again adds "MW (2)".
 | Partial Charges | Max/Min Partial Charge, Max/Min Abs Partial Charge |
 | MOE-type (VSA) | SlogP_VSA1–12, SMR_VSA1–10, PEOE_VSA1–14, EState_VSA1–11, VSA_EState1–10 |
 | 3D Shape | PMI 1–3, NPR1, NPR2, PBF, Radius of Gyration, Asphericity, Eccentricity, Spherocity Index, Inertial Shape Factor |
-| Scaffolds | Murcko Scaffold, Generic Scaffold |
+| Scaffolds | Murcko Scaffold, Generic Scaffold, Strict Murcko Scaffold, Strict Generic Scaffold |
 | Identifiers | Canonical SMILES, InChIKey, InChI, Formula |
 
 - **pKa-based values.** The Ionisation group, cLogD 7.4, CNS MPO, BBB Score and AB-MPS use
@@ -1500,8 +1500,12 @@ existing column is never replaced: calculating MW again adds "MW (2)".
   by surface area. A column's tooltip gives its range.
 - **Scaffolds.** The Murcko Scaffold is the Bemis–Murcko framework: the rings, the linkers
   between them, and the atoms double-bonded to them (a ring C=O stays). The Generic Scaffold
-  is the same framework with every atom carbon and every bond single. A compound with no ring
-  has a blank scaffold.
+  is the same framework with every atom carbon and every bond single. The **Strict Murcko
+  Scaffold** is the framework as Bemis and Murcko first defined it (1996): rings and linkers
+  only, so a ring or linker C=O becomes CH2 and 2-pyridone becomes a dihydropyridine. The
+  **Strict Generic Scaffold** (the cyclic skeleton) makes that carbon-only with single bonds:
+  unlike the Generic Scaffold, which turns a ring C=O into a methyl branch, it groups
+  cyclohexanone with cyclohexane. A compound with no ring has a blank scaffold.
 - **Cancelling** keeps the rows already calculated.
 
 ### Structural Alerts

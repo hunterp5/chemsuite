@@ -28,13 +28,12 @@ from dataclasses import dataclass
 from rdkit import Chem
 from rdkit.Chem import QED, Crippen, Descriptors, Lipinski, MolSurf, inchi, rdMolDescriptors
 from rdkit.Chem.EState import EState_VSA
-from rdkit.Chem.Scaffolds import MurckoScaffold
 
 from chemsuite.core.mols import has_3d, with_hydrogens
 from chemsuite.ionisation.profile import Profile, profile
 
 from . import medchem
-from .scaffold import murcko
+from .scaffold import generic, murcko, strict
 
 TEXT = None  # ``decimals`` for descriptors whose value is text
 
@@ -201,8 +200,15 @@ def _tpsa_sp(mol: Chem.Mol) -> float:
 
 
 def _generic_murcko(mol: Chem.Mol) -> str:
-    core = murcko(mol)
-    return Chem.MolToSmiles(MurckoScaffold.MakeScaffoldGeneric(core)) if core.GetNumAtoms() else ""
+    return Chem.MolToSmiles(generic(murcko(mol)))
+
+
+def _strict_murcko(mol: Chem.Mol) -> str:
+    return Chem.MolToSmiles(strict(mol))
+
+
+def _strict_generic(mol: Chem.Mol) -> str:
+    return Chem.MolToSmiles(generic(strict(mol)))
 
 
 _ITEMS: tuple[Descriptor, ...] = (
@@ -473,6 +479,26 @@ _ITEMS: tuple[Descriptor, ...] = (
         _generic_murcko,
         TEXT,
         "Murcko framework with every atom carbon and every bond single.",
+        structure=True,
+    ),
+    Descriptor(
+        "MURCKO_STRICT",
+        "Strict Murcko Scaffold",
+        SCAFFOLD_GROUP,
+        _strict_murcko,
+        TEXT,
+        "Bemis-Murcko framework as first defined (1996): rings and linkers only, so a ring "
+        "C=O becomes CH2.",
+        structure=True,
+    ),
+    Descriptor(
+        "MURCKO_STRICT_GENERIC",
+        "Strict Generic Scaffold",
+        SCAFFOLD_GROUP,
+        _strict_generic,
+        TEXT,
+        "Cyclic skeleton: the strict framework with every atom carbon and every bond single, "
+        "so compounds differing only in ring C=O groups share it.",
         structure=True,
     ),
     # -- identifiers --
