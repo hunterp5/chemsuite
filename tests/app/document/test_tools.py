@@ -40,13 +40,17 @@ def chem(window):
 
 def test_menu_bar_order(window) -> None:
     titles = [a.text().replace("&", "") for a in window.menuBar().actions()]
-    assert titles[:6] == ["File", "Edit", "Tools", "Chemistry", "Data", "Protein"]
-    if window.menuBar().isNativeMenuBar():  # macOS: Layout and Log in a Window menu
-        assert titles[6:] == ["Window"]
-    else:  # at the right end of the menu bar
-        assert titles[6:] == []
-        assert window.layout_button.text() == "Layout"
-        assert window.log_button.text() == "Log"
+    assert titles[:5] == ["File", "Edit", "Tools", "Chemistry", "Data"]
+    if window.menuBar().isNativeMenuBar():  # macOS: a Protein menu, and Log in a Window menu
+        assert titles[5:] == ["Protein", "Window"]
+    else:  # Protein, then Log, at the right end of the menu bar
+        assert titles[5:] == []
+        corner = window.menuBar().cornerWidget()
+        buttons = [corner.layout().itemAt(i).widget() for i in range(corner.layout().count())]
+        assert [b.text() for b in buttons] == ["Protein", "Log"]
+    edit = window.menuBar().actions()[1].menu()
+    bottom = [a.text() or "—" for a in edit.actions()][-5:]
+    assert bottom == ["&Delete Selection", "—", "&Layout", "—", "&Settings"]
     data = window.menuBar().actions()[4].menu()
     groups: list[list[str]] = [[]]
     for a in data.actions():

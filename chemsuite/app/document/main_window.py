@@ -610,6 +610,7 @@ class MainWindow(QMainWindow):
 
         # the tool menus, in order (tools fill them; see chemsuite.tools.TOOL_MODULES)
         self._tool_actions: dict[str, QAction] = {}
+        self._bar_buttons: list[tuple[str, QAction]] = []  # beside Log, at the right end
         chemistry = _menu(bar, "&Chemistry")  # Standardize | Calculate ▸, 3D ▸ | the other tools
         standardize_end = chemistry.addSeparator()
         calculate, three_d = _menu(chemistry, "Calculate"), _menu(chemistry, "3D")
@@ -696,7 +697,10 @@ class MainWindow(QMainWindow):
         data.addSeparator()  # the Browser, in a section of its own at the bottom
         data.addAction(self._tool_actions[BROWSER_TOOL])
 
-        self._building = "Edit ▸ Settings"  # at the bottom of Edit; there is no Help menu
+        self._building = "Edit ▸ Layout"  # Layout, then Settings, end Edit; there is no Help
+        edit.addSeparator()
+        edit.addMenu(menu_corner.layout_menu(self, A))
+        self._building = "Edit ▸ Settings"
         edit.addSeparator()
         settings = _menu(edit, "&Settings")
         for page, title in PAGES.items():  # the first takes Ctrl+, (the Preferences key)
@@ -717,7 +721,7 @@ class MainWindow(QMainWindow):
 
         self._building = "Window"
         log = A("view.log", "&Log", self.show_log)
-        menu_corner.install(self, menu_corner.layout_menu(self, A), log)
+        menu_corner.install(self, self._bar_buttons, log)
 
     def open_user_guide(self) -> None:
         from ..widgets.dialogs.kit import GUIDE
@@ -763,7 +767,8 @@ class MainWindow(QMainWindow):
         self._commands[f"tool.{tool.id}"] = action
         if not tool.menu:  # the window places it (Data ▸ Browser) or it is a menu-bar button
             self.addAction(action)
-            menu_corner.bar_button(self.menuBar(), tool.bar_button, action)
+            if tool.bar_button:
+                self._bar_buttons.append((tool.bar_button, action))
             return
         menu = menus[tool.menu]
         slot = self._tool_places.get(tool.id) or self._tool_slots.get(tool.menu)

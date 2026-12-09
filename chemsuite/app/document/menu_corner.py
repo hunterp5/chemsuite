@@ -13,10 +13,12 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Layout and Log, at the right end of the menu bar, and tools' buttons on it (Protein).
+"""The Layout menu (in Edit), and the buttons at the right end of the menu bar: tools' buttons
+(Protein), then Log.
 
-Windows and Linux show them as two buttons in the menu bar's corner. macOS has one menu bar
-for the whole app, so they go in a Window menu there instead.
+Windows and Linux show the buttons in the menu bar's corner. macOS has one menu bar for the whole
+app, whose native bar shows menus only, so a tool's button is a menu holding its action there and
+Log goes in a Window menu.
 """
 
 from __future__ import annotations
@@ -26,7 +28,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QAction, QColor, QIcon, QKeySequence, QPainter, QPixmap
-from PySide6.QtWidgets import QHBoxLayout, QMenu, QMenuBar, QToolButton, QWidget
+from PySide6.QtWidgets import QHBoxLayout, QMenu, QToolButton, QWidget
 
 from ..shell.jobs_ui import FAILED_COLOUR, JobsIndicator
 from . import dock_layout
@@ -70,47 +72,35 @@ def layout_menu(window: MainWindow, action: Callable) -> QMenu:
     return menu
 
 
-def install(window: MainWindow, layout: QMenu, log: QAction) -> None:
-    """Put Layout and Log in the corner of *window*'s menu bar, or a Window menu on macOS."""
+def install(window: MainWindow, buttons: list[tuple[str, QAction]], log: QAction) -> None:
+    """Put each tool's button (*title*, *action*) and then Log in the corner of *window*'s menu
+    bar; on macOS, a menu per tool and a Window menu holding Log."""
     bar = window.menuBar()
+    window.bar_buttons = {}
     if bar.isNativeMenuBar():
-        menu = bar.addMenu("&Window")
-        menu.addMenu(layout)
-        menu.addAction(log)
+        for title, action in buttons:
+            bar.addMenu(title).addAction(action)
+        bar.addMenu("&Window").addAction(log)
         return
     corner = QWidget(bar)
     row = QHBoxLayout(corner)
     row.setContentsMargins(0, 0, 8, 0)
     row.setSpacing(2)
-    layout_button = QToolButton()
-    layout_button.setText("Layout")
-    layout_button.setMenu(layout)
-    layout_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-    layout_button.setToolTip("Arrange the panes around the table and size the structures")
+    for title, action in buttons:
+        button = QToolButton()
+        button.setText(title.replace("&", ""))
+        button.setToolTip(action.toolTip())
+        button.setEnabled(action.isEnabled())
+        button.clicked.connect(action.trigger)
+        window.bar_buttons[title.replace("&", "")] = button
     log_button = LogButton(log, window.jobs_indicator)
-    for button in (layout_button, log_button):
+    for button in (*window.bar_buttons.values(), log_button):
         button.setAutoRaise(True)
         button.setStyleSheet(BUTTON_STYLE)
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         row.addWidget(button)
     bar.setCornerWidget(corner, Qt.Corner.TopRightCorner)
-    window.layout_button, window.log_button = layout_button, log_button
-
-
-def bar_button(bar: QMenuBar, title: str, action: QAction) -> QAction | None:
-    """A button named *title* on the menu bar that triggers *action* (a menu of that name
-    holding *action* on macOS, whose native menu bar shows menus only). None for no *title*."""
-    if not title:
-        return None
-    if bar.isNativeMenuBar():
-        menu = bar.addMenu(title)
-        menu.addAction(action)
-        return menu.menuAction()
-    button = bar.addAction(title)
-    button.setToolTip(action.toolTip())
-    button.setEnabled(action.isEnabled())
-    button.triggered.connect(action.trigger)
-    return button
+    window.log_button = log_button
 
 
 class LogButton(QToolButton):

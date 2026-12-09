@@ -113,15 +113,16 @@ def test_the_table_only_opens_the_viewer(window) -> None:
 
 def test_the_viewer_is_a_button_on_the_menu_bar(window, monkeypatch) -> None:
     bar = window.menuBar()
-    titles = [a.text().replace("&", "") for a in bar.actions()]
-    button = bar.actions()[titles.index("Protein")]
     if bar.isNativeMenuBar():  # macOS: a menu holding the viewer
-        assert button.menu().actions() == [window.tool_action("protein")]
+        titles = [a.text().replace("&", "") for a in bar.actions()]
+        menu = bar.actions()[titles.index("Protein")].menu()
+        assert menu.actions() == [window.tool_action("protein")]
         return
+    button = window.bar_buttons["Protein"]  # beside Log, at the right end
     assert button.menu() is None  # a button, not a menu
     opened = []
     monkeypatch.setattr(window, "open_tool", lambda t, *a, **k: opened.append(t.id))
-    button.trigger()
+    button.click()
     assert opened == ["protein"]
 
 

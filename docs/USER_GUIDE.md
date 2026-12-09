@@ -42,7 +42,7 @@ Each document has its own window. From top to bottom:
   | Menu | Holds |
   |---|---|
   | File | New, New from Shown Rows, New from Selected Rows, Open, Append, Merge, Save, Export ▸ Table, Visible Rows, Selected Rows or Conformers (SDF), Close (clears the window to a new, empty document; with other windows open it closes this one) |
-  | Edit | Undo, Copy and Paste, selecting rows (Select All, Invert, Clear, Delete Selection); Settings ▸ at the bottom |
+  | Edit | Undo, Copy and Paste, selecting rows (Select All, Invert, Clear, Delete Selection); Layout ▸; Settings ▸ |
   | Tools | Random ▸ (Random Numbers and Random Rows) and Standardize Values; Calculator and Notepad; Sketcher |
   | Chemistry | Standardize; Calculate ▸ (Descriptors, pKa) and 3D ▸ (Generate Conformers, Superpose); Similarity ▸ (Search, Diverse Subset), Reaction ▸ (Perform Reaction, Parse), Retrosynthesis ▸ (Perform, Browse Routes), Enumerate ▸ (Prepare Reagents, R-Groups on a Core, Fragments), Decompose ▸ (R-Group Decomposition, Fragments, Central Ring), Design ▸ (Generate, Optimize, Fine-tune; Campaign, Models) |
   | Data | Table ▸ and Lists ▸; Scoring ▸, Cluster and Bin Values; Plot ▸, Dimensionality Reduction ▸, MedChem ▸, Constellation Plot, TMAP and Chemical Space Network; SAR ▸; Search ▸ and Filters; Browser |
@@ -51,7 +51,7 @@ Each document has its own window. From top to bottom:
   | Data ▸ Dimensionality Reduction | PCA, UMAP, t-SNE, PaCMAP; Self-Organizing Map, Generative Topographic Map |
   | Data ▸ Plot | Scatter, Line, Bar Chart, Histogram, Box Plot, Density, Radar, 3D Scatter, 3D Landscape |
   | Data ▸ MedChem | BOILED-Egg, Golden Triangle, Lipophilic Efficiency (LipE) |
-  | Protein | A button, not a menu: opens the Protein Viewer, the workspace for proteins, with its own menus (on macOS, a menu holding Protein Viewer) |
+  | Protein | A button beside Log at the right end of the menu bar, not a menu: opens the Protein Viewer, the workspace for proteins, with its own menus (on macOS, a menu holding Protein Viewer) |
   | Edit ▸ Settings | Theme, Hotkeys, External and General (each its own dialog), Status Bar, User Guide (this guide), Log Folder, About |
 
   - Every command that a tool adds appears in these menus. If a command is grayed out, its
@@ -89,8 +89,8 @@ Each document has its own window. From top to bottom:
     the first as a tab), then choose Arrange ▸ Below ▸ *the first plot*. You can also drag a
     panel by its header onto the top, bottom or side of another panel to split its space, or
     onto its middle to tab them.
-  - **Layout**, at the right end of the menu bar (**Window ▸ Layout** on macOS), lays out every
-    docked panel at once. Each choice keeps the other two and applies straight away:
+  - **Edit ▸ Layout** lays out every docked panel at once. Each choice keeps the other two and
+    applies straight away:
     - how: **As Tabs**, **Side by Side**, **Stacked** or as a **Grid**;
     - where: **Right of the Table**, **Left of the Table** or **Below the Table**;
     - how much room: **Table Focus** (the panels take a third of the window), **Balanced**
@@ -448,7 +448,7 @@ row has the same height.
 - **Ctrl+scroll wheel** (⌘+scroll on macOS) over the table zooms the drawings: the rows and the
   structure and reaction columns grow or shrink together, and zooming back returns them to
   exactly where they were. Text and number columns keep their width.
-- **Layout ▸ Larger Structures** (Ctrl+= or Ctrl++), **Smaller Structures** (Ctrl+-) and
+- **Edit ▸ Layout ▸ Larger Structures** (Ctrl+= or Ctrl++), **Smaller Structures** (Ctrl+-) and
   **Reset Structure Size** (Ctrl+0) do the same from the keyboard. Reset puts the rows back to
   the Settings height and leaves the column widths alone.
 - Rows go from 40 to 800 pixels. The height you choose is saved with the document's layout.
@@ -2153,15 +2153,16 @@ molecules.
 
 ### Protein Viewer
 
-The **Protein** button on the menu bar (Ctrl+Shift+R; on macOS, **Protein ▸ Protein Viewer**) opens
-a workspace for macromolecules — proteins, nucleic acids, glycans and their complexes: a window of
-its own, titled after the document, with its own menu bar (on macOS the menu bar at the top of the
-screen switches to the viewer's menus while it is in front). It is not docked beside the table; it
-closes with its document and reopens with it, in the same size and place, and the panels docked in
-it (the preparation report, Inspect, Pharmacophores, docking poses) arranged as you left them:
-beside, stacked, tabbed or floating. Their headers have the same **Arrange** menu as the panels
-beside the table, with the window's four edges. The table is only the way in: everything the viewer
-does (preparing, minimizing, docking, rescoring) is in its own menus and the right-click menus:
+The **Protein** button, beside Log at the right end of the menu bar (Ctrl+Shift+R; on macOS,
+**Protein ▸ Protein Viewer**) opens a workspace for macromolecules — proteins, nucleic acids,
+glycans and their complexes: a window of its own, titled after the document, with its own menu bar
+(on macOS the menu bar at the top of the screen switches to the viewer's menus while it is in
+front). It is not docked beside the table; it closes with its document and reopens with it, in the
+same size and place, and the panels docked in it (the preparation report, Inspect, Pharmacophores,
+docking poses) arranged as you left them: beside, stacked, tabbed or floating. Their headers have
+the same **Arrange** menu as the panels beside the table, with the window's four edges. The table is
+only the way in: everything the viewer does (preparing, minimizing, docking, rescoring) is in its
+own menus and the right-click menus:
 
 - **File:** **Open…** (Ctrl+O; PDB or mmCIF files, gzipped or not, and session files,
   `.cspx`), **Fetch Structure…** (Ctrl+Shift+O; download by ID, below),
