@@ -27,12 +27,16 @@ score left where its row is.
 
 Asked for (*pose_ids*), the first 3D method also keeps each row's aligned pose, so a table can
 show every row fitted onto the reference it is most like.
+
+Unfused (fuse ``none``), each reference is searched on its own, one after the other in the same
+run, sharing the fingerprints, and the results sit side by side in columns named for it.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import Executor
+from dataclasses import replace
 
 import numpy as np
 
@@ -42,7 +46,9 @@ from chemsuite.core.jobs import Cancelled, CancelToken
 from . import fingerprint, shape3d, substructure
 from .fusion import consensus
 from .model import (
+    CONSENSUS_COLUMN,
     FINGERPRINT,
+    NONE,
     SUBSTRUCTURE,
     THREE_D,
     Method,
@@ -50,6 +56,8 @@ from .model import (
     Scores,
     Search,
     check_references,
+    reference_column,
+    reference_labels,
 )
 
 Progress = Callable[[int, int], None]
@@ -96,6 +104,11 @@ def score_cells(
     check_references(references, search)
     if pose_ids is not None and len(pose_ids) != len(references):
         raise ValueError("give one pose id per reference")
+    if search.fuse == NONE:
+        if len(references) > 1:
+            return _unfused(cells, references, search, fingerprints, pose_ids, executor,
+                            progress, cancel)  # fmt: skip
+        search = replace(search, fuse="max")  # one reference: nothing to fuse
     known = dict(fingerprints or {})
     columns: dict[str, np.ndarray] = {}
     nearest: dict[str, np.ndarray] = {}
@@ -121,6 +134,71 @@ def score_cells(
         if found is not None:
             poses.append(found)
     return _finish(search, columns, nearest, known, poses)
+
+
+def _unfused(
+    cells: Sequence[Cell],
+    references: Sequence[Reference],
+    search: Search,
+    fingerprints: Mapping[str, Fingerprints] | None,
+    pose_ids: Sequence[str] | None,
+    executor: Executor | None,
+    progress: Progress | None,
+    cancel: CancelToken | None,
+) -> Scores:
+    """Each reference searched alone, the results side by side (see :class:`Scores`). On
+    cancel, the references finished so far and what the current one reached."""
+    one = replace(search, fuse="max")
+    known = dict(fingerprints or {})
+    found: list[Scores] = []
+    for index, reference in enumerate(references):
+        ids = None if pose_ids is None else [pose_ids[index]]
+        try:
+            scores = score_cells(cells, [reference], one, fingerprints=known, pose_ids=ids,
+                                 executor=executor,
+                                 progress=_stage(progress, index, len(references)),
+                                 cancel=cancel)  # fmt: skip
+        except Cancelled as stop:
+            if stop.partial is not None:
+                found.append(stop.partial)
+                known.update(stop.partial.fingerprints)
+            raise Cancelled(_side_by_side(search, references, found, known)
+                            if found else None) from None  # fmt: skip
+        found.append(scores)
+        known.update(scores.fingerprints)
+    return _side_by_side(search, references, found, known)
+
+
+def _side_by_side(
+    search: Search,
+    references: Sequence[Reference],
+    found: list[Scores],
+    known: dict[str, Fingerprints],
+) -> Scores:
+    """The single-reference *found* (the first ``len(found)`` references') as one result."""
+    labels = reference_labels(references)
+    rows = min(len(scores) for scores in found)
+    columns: dict[str, np.ndarray] = {}
+    for label, scores in zip(labels, found, strict=False):
+        for name, values in scores.columns.items():
+            columns[reference_column(name, label)] = values[:rows]
+        if scores.consensus is not None:
+            columns[reference_column(CONSENSUS_COLUMN, label)] = scores.consensus[:rows]
+    posing = next((m for m in search.methods if m.kind in THREE_D), None)
+    poses = None
+    if posing is not None and any(s.poses is not None for s in found):
+        poses = [None] * rows
+        best = np.full(rows, -np.inf)
+        for index, scores in enumerate(found):
+            values = scores.columns.get(posing.column)
+            if scores.poses is None or values is None:
+                continue
+            for row, pose in enumerate(scores.poses[:rows]):
+                if pose is not None and values[row] > best[row]:  # NaN never wins
+                    best[row] = values[row]
+                    poses[row] = (pose[0], pose[1], index, pose[3])  # its index among them all
+    nearest = np.full(rows, -1, dtype=np.int64)
+    return Scores(columns, nearest, None, known, poses, tuple(labels[: len(found)]))
 
 
 def _finish(

@@ -45,8 +45,11 @@ EXPENSIVE = frozenset({MCS, SHAPE, COLOR, FIELD})
 SUBSTRUCTURE = frozenset({MCS, SCAFFOLD, GENERIC_SCAFFOLD})
 THREE_D = frozenset({SHAPE, COLOR, FIELD})
 
-#: how one row's scores against several references become one
-FUSIONS = {"max": "Best", "mean": "Mean"}
+#: how one row's scores against several references become one (none: a column per reference)
+NONE = "none"
+FUSIONS = {NONE: "None", "max": "Best", "mean": "Mean"}
+#: the most references fuse "none" takes (each adds a column per method)
+MAX_UNFUSED = 10
 #: how several methods' scores become one
 CONSENSUS = {"mean": "Mean", "rank": "Mean Rank", "normalized": "Normalized Mean"}
 
@@ -125,8 +128,9 @@ class Method:
 @dataclass(frozen=True)
 class Search:
     """The methods (the first one is primary: it names each row's nearest reference), how to
-    fuse the scores over references and combine them over methods, and *prefilter*: how many of
-    the rows the primary fingerprint ranks best go on to the expensive methods (0: all)."""
+    fuse the scores over references (:data:`NONE`: not at all, each reference scored in its own
+    columns) and combine them over methods, and *prefilter*: how many of the rows the primary
+    fingerprint ranks best go on to the expensive methods (0: all)."""
 
     methods: tuple[Method, ...]
     fuse: str = "max"
@@ -148,6 +152,21 @@ class Search:
     @property
     def columns(self) -> tuple[str, ...]:
         return tuple(m.column for m in self.methods)
+
+
+def reference_labels(references: Sequence[Reference]) -> list[str]:
+    """Each reference's name for its own columns (fuse :data:`NONE`): its name, or "Reference
+    *n*" when it has none, numbered when two share one."""
+    labels: list[str] = []
+    for index, reference in enumerate(references, start=1):
+        label = reference.name.strip() or f"Reference {index}"
+        labels.append(f"{label} #{index}" if label in labels else label)
+    return labels
+
+
+def reference_column(column: str, label: str) -> str:
+    """The name of *column* scored against the reference *label* alone (fuse :data:`NONE`)."""
+    return f"{column} ({label})"
 
 
 def check_references(references: Sequence[Reference], search: Search) -> None:
@@ -176,13 +195,19 @@ class Scores:
     methods, the fingerprints computed on the way (for a cache), and, when they were asked for,
     the aligned poses of the first 3D method: per row ``(structure, SMILES, reference index,
     ΔE)`` (ΔE: the pose conformer's stored energy above its ensemble's lowest, NaN if unknown)
-    or None (see :func:`chemsuite.similarity.shape3d.score_chunk`)."""
+    or None (see :func:`chemsuite.similarity.shape3d.score_chunk`).
+
+    Unfused (fuse :data:`NONE`, several references), *references* holds each reference's label
+    and *columns* every method's score against each reference alone, named by
+    :func:`reference_column`, with each reference's consensus among them; *nearest* is -1 and
+    *consensus* None, and a row's pose is fitted onto the reference it scores best against."""
 
     columns: dict[str, np.ndarray]
     nearest: np.ndarray
     consensus: np.ndarray | None = None
     fingerprints: dict[str, Fingerprints] = field(default_factory=dict)
     poses: list[tuple[bytes, str, int, float] | None] | None = None
+    references: tuple[str, ...] = ()
 
     def __len__(self) -> int:
         return len(self.nearest)
@@ -192,4 +217,5 @@ class Scores:
         consensus = None if self.consensus is None else self.consensus[:rows]
         columns = {name: values[:rows] for name, values in self.columns.items()}
         poses = None if self.poses is None else self.poses[:rows]
-        return Scores(columns, self.nearest[:rows], consensus, self.fingerprints, poses)
+        return Scores(columns, self.nearest[:rows], consensus, self.fingerprints, poses,
+                      self.references)  # fmt: skip

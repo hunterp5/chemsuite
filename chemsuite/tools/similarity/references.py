@@ -38,7 +38,7 @@ from chemsuite.app.shell.glyphs import glyph
 from chemsuite.app.widgets.dialogs import Segmented, follow_rows, inline
 from chemsuite.core.mols import smiles_of
 from chemsuite.core.structure_input import read_structure
-from chemsuite.similarity.model import FUSIONS, Reference
+from chemsuite.similarity.model import FUSIONS, MAX_UNFUSED, NONE, Reference
 from chemsuite.superpose.run import mol_of_cell
 
 from ..shared.features import labels
@@ -70,6 +70,7 @@ class References(QObject):
         self.structure = structure
         self._entries: list[Entry] = []
         self._selection_cache: tuple[tuple, list[Entry]] | None = None
+        self._fuse_chosen = False  # until the chemist picks one, the fusion follows the count
 
         self.source = Segmented(((LISTED, "Structures"), (SELECTION, "Selected Rows")))
         section.row(
@@ -122,8 +123,10 @@ class References(QObject):
         section.row(
             "Fuse references",
             self.fuse,
-            help="How a row's scores against several references become one: the best of them, "
-            "or their mean. Nearest Reference names the one it is most like.",
+            help="How a row's scores against several references become one. None: each "
+            f"reference gets its own columns (at most {MAX_UNFUSED} references). Best or Mean: "
+            "the best of them, or their mean, and Nearest Reference names the one it is most "
+            "like.",
         )
 
         draw.clicked.connect(self.draw)
@@ -135,6 +138,7 @@ class References(QObject):
         self.list.itemSelectionChanged.connect(self._update)
         self.source.changed.connect(lambda _k: self._update())
         self.fuse.currentIndexChanged.connect(lambda _i: self.changed.emit())
+        self.fuse.activated.connect(self._fuse_picked)
         follow_rows(self.list, ctx, self._selection_changed)
         if ctx.current_oid() is not None:
             self.add_current_row()
@@ -205,6 +209,7 @@ class References(QObject):
 
     def _selection_changed(self) -> None:
         if self.from_selection():
+            self._follow_count()
             self.changed.emit()
 
     def _update(self) -> None:
@@ -214,6 +219,7 @@ class References(QObject):
         self.add_button.setEnabled(self.typed_mol()[0] is not None)
         self.current.setEnabled(self.ctx.current_oid() is not None)
         self.remove.setEnabled(bool(self.list.selectedItems()))
+        self._follow_count()
         self.changed.emit()
 
     def set_fuse_visible(self, visible: bool) -> None:
@@ -221,6 +227,29 @@ class References(QObject):
 
     def fusion(self) -> str:
         return self.fuse.currentData()
+
+    def chosen_fusion(self) -> str | None:
+        """The fusion the chemist picked (None: it still follows the number of references)."""
+        return self.fusion() if self._fuse_chosen else None
+
+    def set_fusion(self, key: str) -> None:
+        """Pick fusion *key*, as the chemist would: it no longer follows the count."""
+        self.fuse.setCurrentIndex(max(0, self.fuse.findData(key)))
+        self._fuse_chosen = True
+
+    def _fuse_picked(self, _index: int) -> None:
+        self._fuse_chosen = True
+
+    def _follow_count(self) -> None:
+        """Unless one was picked: None (a column per reference) for a few references, else
+        Best."""
+        if self._fuse_chosen:
+            return
+        count = len(self.entries())
+        key = NONE if 1 < count <= MAX_UNFUSED else "max"
+        self.fuse.blockSignals(True)
+        self.fuse.setCurrentIndex(self.fuse.findData(key))
+        self.fuse.blockSignals(False)
 
     def entries(self) -> list[Entry]:
         """The references as they are now: the list, or every selected row that reads."""
@@ -256,6 +285,12 @@ class References(QObject):
         return [Reference(e.mol, e.name, position.get(e.oid, -1)) for e in entries]
 
     def problem(self) -> str:
+        problem = self._source_problem()
+        if not problem and self.fusion() == NONE and len(self.entries()) > MAX_UNFUSED:
+            return f"Fuse None takes at most {MAX_UNFUSED} references: choose Best or Mean."
+        return problem
+
+    def _source_problem(self) -> str:
         if self.from_selection():
             if not len(self.ctx.selection):
                 return "No rows are selected. Select the compounds to compare with."

@@ -76,6 +76,57 @@ def test_several_references_fuse_best_or_mean() -> None:
     assert best.nearest[:6].tolist() == each[:6].argmax(axis=1).tolist()
 
 
+def test_unfused_references_each_get_their_own_columns() -> None:
+    refs = [PARACETAMOL, ASPIRIN]
+    methods = (sm.Method(), sm.Method(kind=sm.SCAFFOLD))
+    scores = score_cells(CELLS, refs, sm.Search(methods, fuse=sm.NONE))
+    assert scores.references == ("paracetamol", "aspirin")
+    assert list(scores.columns) == [
+        "ECFP4 Tanimoto (paracetamol)", "Scaffold Match (paracetamol)",
+        "Consensus (paracetamol)",
+        "ECFP4 Tanimoto (aspirin)", "Scaffold Match (aspirin)", "Consensus (aspirin)",
+    ]  # fmt: skip
+    assert scores.consensus is None and (scores.nearest == -1).all()
+    for ref in refs:  # each as its own single-reference search
+        alone = score_cells(CELLS, [ref], sm.Search(methods))
+        for column, values in alone.columns.items():
+            assert np.allclose(scores.columns[f"{column} ({ref.name})"], values, equal_nan=True)
+        assert np.allclose(scores.columns[f"Consensus ({ref.name})"], alone.consensus,
+                           equal_nan=True)  # fmt: skip
+
+
+def test_unfused_with_one_reference_is_a_plain_search() -> None:
+    scores = score_cells(CELLS, [PARACETAMOL], sm.Search((sm.Method(),), fuse=sm.NONE))
+    assert list(scores.columns) == ["ECFP4 Tanimoto"] and not scores.references
+
+
+def test_unfused_labels_tell_references_apart() -> None:
+    mol = Chem.MolFromSmiles("CCO")
+    refs = [sm.Reference(mol, "a"), sm.Reference(mol, "a"), sm.Reference(mol, " ")]
+    assert sm.reference_labels(refs) == ["a", "a #2", "Reference 3"]
+
+
+def test_an_unfused_cancel_keeps_the_finished_references(monkeypatch) -> None:
+    from chemsuite.analysis import fingerprints as module
+
+    monkeypatch.setattr(module, "TILE_ROWS", 3)
+    token = CancelToken()
+    seen = []
+
+    def progress(done: int, total: int) -> None:
+        seen.append(done)
+        if done > 500:  # in the second reference's half
+            token.cancel()
+
+    with pytest.raises(Cancelled) as stopped:
+        score_cells(CELLS, [PARACETAMOL, ASPIRIN], sm.Search((sm.Method(),), fuse=sm.NONE),
+                    progress=progress, cancel=token)  # fmt: skip
+    partial = stopped.value.partial
+    assert partial.references == ("paracetamol", "aspirin")
+    assert len(partial) < len(CELLS)  # cut to the rows the second reference reached
+    assert partial.columns["ECFP4 Tanimoto (paracetamol)"][0] == pytest.approx(1.0)
+
+
 def test_a_reference_that_is_a_row_skips_itself() -> None:
     refs = [sm.Reference(Chem.MolFromSmiles(CELLS[0]), "row 1", row=0),
             sm.Reference(Chem.MolFromSmiles(CELLS[2]), "row 3", row=2)]  # fmt: skip
@@ -302,6 +353,21 @@ def test_3d_keeps_each_row_s_pose_on_its_nearest_reference() -> None:
         assert reference_id_of(mol) == ["ref-a", "ref-b"][row]
     with pytest.raises(ValueError, match="one pose id per reference"):
         score_cells(cells, refs, search, pose_ids=["ref-a"])
+
+
+def test_unfused_3d_keeps_each_row_s_pose_on_the_reference_it_fits_best() -> None:
+    from chemsuite.core.mols import mol_from_blob
+    from chemsuite.superpose.model import reference_id_of
+
+    cells = ["CC(=O)Nc1ccc(O)cc1", "C1C2CC3CC1CC(C2)C3", None]  # paracetamol, adamantane
+    refs = [_in_3d(cells[0], "paracetamol"), _in_3d(cells[1], "adamantane")]
+    search = sm.Search((sm.Method(kind=sm.SHAPE, conformers=3),), prefilter=0, fuse=sm.NONE)
+    scores = score_cells(cells, refs, search, pose_ids=["ref-a", "ref-b"])
+    assert "Shape Tanimoto (paracetamol)" in scores.columns
+    assert scores.poses[2] is None
+    for row in (0, 1):
+        blob, _smiles, index, _delta_e = scores.poses[row]
+        assert index == row and reference_id_of(mol_from_blob(blob)) == ["ref-a", "ref-b"][row]
 
 
 def test_3d_poses_follow_the_prefilter() -> None:

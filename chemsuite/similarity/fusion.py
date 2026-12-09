@@ -32,7 +32,15 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from .model import COLOR, FIELD, Method
+from .model import (
+    COLOR,
+    CONSENSUS_COLUMN,
+    FIELD,
+    Method,
+    Scores,
+    Search,
+    reference_column,
+)
 
 
 def unit(method: Method, values: np.ndarray) -> np.ndarray:
@@ -62,6 +70,23 @@ def fuse(matrix: np.ndarray, how: str) -> tuple[np.ndarray, np.ndarray]:
     else:
         raise ValueError(f"unknown fusion: {how!r}")
     return np.where(scored, score, np.nan), nearest.astype(np.int64)
+
+
+def ranking(scores: Scores, search: Search) -> tuple[str, np.ndarray]:
+    """The column a result is sorted and selected by, and its values on a 0–1 scale: the
+    consensus when there is one, else the first method's score; unfused, the first reference's.
+    """
+    label = scores.references[0] if scores.references else None
+
+    def named(column: str) -> str:
+        return column if label is None else reference_column(column, label)
+
+    if scores.consensus is not None:
+        return CONSENSUS_COLUMN, scores.consensus
+    if named(CONSENSUS_COLUMN) in scores.columns:
+        return named(CONSENSUS_COLUMN), scores.columns[named(CONSENSUS_COLUMN)]
+    method = next(m for m in search.methods if named(m.column) in scores.columns)
+    return named(method.column), unit(method, scores.columns[named(method.column)])
 
 
 def percentile_ranks(values: np.ndarray) -> np.ndarray:

@@ -125,6 +125,17 @@ def test_several_references_name_the_nearest(library) -> None:
     assert named["paracetamol"] == "paracetamol" and named["octane"] == "octane"
 
 
+def test_unfused_references_each_get_their_own_columns(library) -> None:
+    refs = [_reference(), _reference("CCCCCCCC", "octane")]
+    hits = screen_file(library, refs, sm.Search((sm.Method(),), fuse=sm.NONE), top_k=0)
+    names = hits.table.column_names
+    assert "ECFP4 Tanimoto (paracetamol)" in names and "ECFP4 Tanimoto (octane)" in names
+    assert "Nearest Reference" not in names and "ECFP4 Tanimoto" not in names
+    assert len(hits) == 6  # ranked while streaming by the best of the references
+    first = [float(s) for s in _column(hits.table, "ECFP4 Tanimoto (paracetamol)")]
+    assert first == sorted(first, reverse=True)  # by the first reference's score
+
+
 def test_cancelling_keeps_the_hits_found_so_far(library, monkeypatch) -> None:
     from chemsuite.similarity import screen as module
 

@@ -21,7 +21,6 @@ from collections.abc import Sequence
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QCheckBox,
     QComboBox,
     QHBoxLayout,
     QListWidget,
@@ -75,39 +74,26 @@ class AlertsDialog(ToolDialog):
         chosen.row(
             "Match",
             self.sets,
-            help="Tick the filter sets to match; point at one for what it covers.",
+            help="Tick the filter sets to match; point at one for what it covers. Each set "
+            "becomes a count column and a column naming the alerts the row hits.",
         )
         buttons = QWidget()
         row = QHBoxLayout(buttons)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(6)
-        common = QPushButton("Common Set")
-        common.setToolTip(", ".join(ALERT_SETS[key].title for key in COMMON))
         everything = QPushButton("All")
         everything.setToolTip("Tick every filter set")
         none = QPushButton("None")
         none.setToolTip("Untick every filter set")
-        for button in (common, everything, none):
+        for button in (everything, none):
             button.setAutoDefault(False)
             row.addWidget(button)
         row.addStretch(1)
         chosen.row("", buttons)
 
-        output = self.section("Output")
-        self.name_them = QCheckBox("Name the alerts hit")
-        self.name_them.setChecked(True)
-        output.row(
-            "Columns",
-            self.name_them,
-            help="Each set becomes a count column; with this on, also a text column listing the "
-            "alerts the row hits.",
-        )
-
-        common.clicked.connect(lambda: self.set_checked(COMMON))
         everything.clicked.connect(lambda: self.set_checked(ALERT_SETS))
         none.clicked.connect(lambda: self.set_checked(()))
         self.sets.itemChanged.connect(lambda *_: self.refresh())
-        self.name_them.toggled.connect(lambda *_: self.refresh())
         self.rows.changed.connect(self.refresh)
         self.structure.currentIndexChanged.connect(lambda _i: self.refresh())
         self.set_checked(_last_keys)
@@ -150,15 +136,14 @@ class AlertsDialog(ToolDialog):
         keys = self.chosen_keys()
         global _last_keys
         _last_keys = tuple(keys)
-        return self.match(keys, names=self.name_them.isChecked())
+        return self.match(keys)
 
-    def match(self, keys: Sequence[str], *, names: bool = True):
+    def match(self, keys: Sequence[str]):
         ctx = self.ctx
         oids = self.rows.oids()
         cells = ctx.flat_structure_inputs(self.structure.currentText(), oids)  # 2D only
         wanted = [count_column(ALERT_SETS[key].title) for key in keys]
-        if names:
-            wanted += [names_column(ALERT_SETS[key].title) for key in keys]
+        wanted += [names_column(ALERT_SETS[key].title) for key in keys]
 
         def work(job):
             return compute_alerts(

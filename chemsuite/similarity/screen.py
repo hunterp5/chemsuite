@@ -37,10 +37,12 @@ from chemsuite.core.table.columns import Column, ParsedColumn
 from chemsuite.io.load import TableBuilder, read_batches
 
 from . import fingerprint
+from .fusion import ranking
 from .model import (
     CONSENSUS_COLUMN,
     FINGERPRINT,
     NEAREST_COLUMN,
+    NONE,
     Reference,
     Scores,
     Search,
@@ -143,6 +145,7 @@ def _scan(
     A cancel stops the scan and keeps what it has (the file is not read again).
     """
     method = next((m for m in search.methods if m.kind == FINGERPRINT), RANKING)
+    fuse = "max" if search.fuse == NONE else search.fuse  # unfused: like any one reference
     keeper = _Best(limit)
     scanned = readable = 0
     stopped = False
@@ -154,7 +157,7 @@ def _scan(
             scanned += _lengths(batch)
             fps = compute_fingerprints(cells(batch[name]), method.fingerprint)
             readable += int(fps.valid.sum())
-            scores, _nearest = fingerprint.score(fps, references, method, search.fuse)
+            scores, _nearest = fingerprint.score(fps, references, method, fuse)
             keeper.offer(batch, scores, threshold)
             if cancel is not None and cancel.cancelled:
                 stopped = True
@@ -207,9 +210,11 @@ def screen_file(
 def _with_scores(
     table: Table, found: Scores, search: Search, references: Sequence[Reference]
 ) -> Table:
-    """*table* with the search's score columns added, sorted by the first of them, best first.
+    """*table* with the search's score columns added, sorted by the first of them, best first
+    (unfused: by the first reference's consensus, or else its first score).
 
-    The nearest reference is named only when there is more than one to tell apart.
+    The nearest reference is named only when there is more than one to tell apart and the
+    scores were fused.
     """
     from chemsuite.core.table.columns import NumberColumn, column_from_values
 
@@ -217,16 +222,17 @@ def _with_scores(
     columns: dict[str, Column] = {
         name: table.column(name).take(everything) for name in table.column_names
     }
-    for column in search.columns:
-        values = found.columns.get(column)
-        if values is not None:
-            columns[column] = NumberColumn.from_floats(values, 3)
+    for column, values in found.columns.items():
+        columns[column] = NumberColumn.from_floats(values, 3)
     if found.consensus is not None:
         columns[CONSENSUS_COLUMN] = NumberColumn.from_floats(found.consensus, 3)
-    if len(references) > 1:
+    if len(references) > 1 and not found.references:
         names = [references[i].name if i >= 0 else "" for i in found.nearest.tolist()]
         columns[NEAREST_COLUMN] = column_from_values(names)
     out = Table.from_columns(columns)
-    first = next(c for c in search.columns if c in found.columns)
-    order = np.argsort(-np.nan_to_num(found.columns[first], nan=-np.inf), kind="stable")
+    if found.references:
+        _column, key = ranking(found, search)
+    else:
+        key = found.columns[next(c for c in search.columns if c in found.columns)]
+    order = np.argsort(-np.nan_to_num(key, nan=-np.inf), kind="stable")
     return out.rows_copy(order)

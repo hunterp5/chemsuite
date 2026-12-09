@@ -39,7 +39,7 @@ from chemsuite.core.table.columns import NumberColumn, StructureColumn
 from chemsuite.core.wording import plural
 from chemsuite.io.formats import UnsupportedFormat, read_filter, split_suffix
 from chemsuite.similarity import model as sm
-from chemsuite.similarity.fusion import unit
+from chemsuite.similarity.fusion import ranking
 from chemsuite.similarity.run import RANKING
 from chemsuite.tools.shared.poses import (
     DELTA_E,
@@ -104,7 +104,8 @@ class SimilarityDialog(ToolDialog):
         output.row(
             "Sort",
             self.sort,
-            help="Sort the table by Consensus when there is one, else by the first score.",
+            help="Sort the table by Consensus when there is one, else by the first score; with "
+            "Fuse None, by the first reference's.",
         )
         self.select = QCheckBox("At least")
         self.threshold = QDoubleSpinBox()
@@ -171,7 +172,8 @@ class SimilarityDialog(ToolDialog):
     # -- settings -----------------------------------------------------------------------------
     def _restore(self, last: dict) -> None:
         self.methods.set_search(last["search"])
-        self.refs.fuse.setCurrentIndex(max(0, self.refs.fuse.findData(last["search"].fuse)))
+        if last["fuse"] is not None:
+            self.refs.set_fusion(last["fuse"])
         self.sort.setChecked(last["sort"])
         self.poses.setChecked(last["poses"])
         self.top.setValue(last["top"])
@@ -251,6 +253,7 @@ class SimilarityDialog(ToolDialog):
         search = self.search()
         _last = {
             "search": search,
+            "fuse": self.refs.chosen_fusion(),
             "sort": self.sort.isChecked(),
             "poses": self.poses.isChecked(),
             "top": self.top.value(),
@@ -310,13 +313,11 @@ class SimilarityDialog(ToolDialog):
     ) -> None:
         ctx = self.ctx
         results: dict[str, tuple] = {}
-        for method in search.methods:
-            values = scores.columns.get(method.column)
-            if values is not None:
-                results[method.column] = (oids, NumberColumn.from_floats(values, 3))
+        for column, values in scores.columns.items():
+            results[column] = (oids, NumberColumn.from_floats(values, 3))
         if scores.consensus is not None:
             results[sm.CONSENSUS_COLUMN] = (oids, NumberColumn.from_floats(scores.consensus, 3))
-        if len(entries) > 1:
+        if len(entries) > 1 and not scores.references:
             names = [entries[i].name if i >= 0 else "" for i in scores.nearest.tolist()]
             results[sm.NEAREST_COLUMN] = (oids, names)
         extra = []
@@ -338,7 +339,7 @@ class SimilarityDialog(ToolDialog):
             ctx.show_message("Nothing was scored")
             return
         written = ctx.apply_results(results, label="Similarity search", extra_ops=extra)
-        ranked, values = self._ranking(scores, search)
+        ranked, values = ranking(scores, search)
         message = f"Scored {plural(int(np.isfinite(values).sum()), 'row')}"
         if ranked in written:
             message += f" in “{written[ranked]}”"
@@ -349,14 +350,6 @@ class SimilarityDialog(ToolDialog):
             ctx.selection.set(hits.tolist(), "similarity")
             message += f"; selected {len(hits):,} at ≥ {self.threshold.value():.2f}"
         ctx.show_message(message)
-
-    @staticmethod
-    def _ranking(scores: sm.Scores, search: sm.Search) -> tuple[str, np.ndarray]:
-        """The column the table is sorted and selected by, and its values on a 0–1 scale."""
-        if scores.consensus is not None:
-            return sm.CONSENSUS_COLUMN, scores.consensus
-        method = next(m for m in search.methods if m.column in scores.columns)
-        return method.column, unit(method, scores.columns[method.column])
 
     def screen_library(self, search: sm.Search):
         ctx = self.ctx

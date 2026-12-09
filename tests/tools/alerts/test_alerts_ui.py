@@ -47,7 +47,7 @@ def _cells(table, name):
 def test_matching_writes_a_count_and_a_names_column(chem, qtbot) -> None:
     table = chem.workspace.table
     dialog = chem.open_tool("structural_alerts")
-    assert dialog.chosen_keys() == ["PAINS", "BRENK", "NIH"]  # the common set, to start
+    assert dialog.chosen_keys() == ["PAINS", "BRENK", "NIH"]  # PAINS, Brenk and NIH, to start
     dialog.set_checked(["PAINS"])
     assert dialog.verb() == "Match Alert Set for 3 Rows"
     assert not dialog.status.text().strip()
@@ -56,17 +56,6 @@ def test_matching_writes_a_count_and_a_names_column(chem, qtbot) -> None:
     assert _cells(table, "PAINS Alerts") == ["0", "1", ""]
     assert _cells(table, "PAINS Alert Names") == ["", "catechol A", ""]
     assert "Brenk Alerts" not in table  # only the ticked set
-
-
-def test_count_only_leaves_the_names_out(chem, qtbot) -> None:
-    table = chem.workspace.table
-    dialog = chem.open_tool("structural_alerts")
-    dialog.set_checked(["BRENK"])
-    dialog.name_them.setChecked(False)
-    dialog.accept()
-    qtbot.waitUntil(lambda: "Brenk Alerts" in table, timeout=20_000)
-    assert _cells(table, "Brenk Alerts") == ["1", "1", ""]  # aspirin: phenol ester
-    assert "Brenk Alert Names" not in table
 
 
 def test_no_set_ticked_blocks_running(chem) -> None:
