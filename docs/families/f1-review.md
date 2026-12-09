@@ -168,6 +168,18 @@ those places, especially in the variable linker–αD and αE segments.
 - The other 27 failures are mostly one segment off by one or two residues. Four misses out of
   about 85 already fail a structure.
 
+## Revised gates 2–3 (decided with the user 2026-12-09, before the test half)
+
+These were frozen before the test half was scored. The test half is scored once, with the
+engine as committed in `kinase.json`, SHA-256 `e27fd2ea…`, and no further tuning. Gates 1 and 4
+are unchanged.
+
+2. **Correspondence.** At least 91% of all pocket residues right, and at least 65% of
+   structures with 95% of their pocket right. The engine gets 93.2% and 69.5% on the tune half.
+   The margin is the baseline's spread between its halves, 4–5 points.
+3. **Anchors.** At least 93% each for the β3 Lys, αC Glu, gatekeeper, hinge and DFG, with the
+   frozen KLIFS outliers left out. The engine gets 94.0–96.7% on the tune half.
+
 ## Decisions for the user
 
 1. **Gate 1, the negatives: decided 2026-12-09.** Any protein that KLIFS lists as a human
