@@ -44,7 +44,7 @@ Each document has its own window. From top to bottom:
   | File | New, New from Shown Rows, New from Selected Rows, Open, Append, Merge, Save, Export ▸ Table, Visible Rows, Selected Rows or Conformers (SDF), Close (clears the window to a new, empty document; with other windows open it closes this one) |
   | Edit | Undo, Copy and Paste, selecting rows (Select All, Invert, Clear, Delete Selection); Layout ▸; Settings ▸ |
   | Chemistry | Sketcher; Standardize; Calculate ▸ (Descriptors, pKa) and 3D ▸ (Generate Conformers, Superpose); Similarity ▸ (Search, Diverse Subset), Reaction ▸ (Perform Reaction, Parse), Retrosynthesis ▸ (Perform, Browse Routes), Enumerate ▸ (Prepare Reagents, R-Groups on a Core, Fragments), Decompose ▸ (R-Group Decomposition, Fragments, Central Ring), Design ▸ (Generate, Optimize, Fine-tune; Campaign, Models) |
-  | Data | Table ▸ and Lists ▸; Bin Values, Standardize Values and Random ▸ (Random Numbers and Random Rows); Calculator and Notepad; Search ▸ and Filters; Browser |
+  | Data | Table ▸ and Lists ▸; Standardize Values, Bin Values and Random ▸ (Random Numbers and Random Rows); Calculator and Notepad; Search ▸ and Filters; Browser |
   | Data ▸ Table | Operations ▸ (Add Compound, Add Rows, Add Column, Split Column, Join Columns), Statistics |
   | Data ▸ Search | Search Rows, Find and Replace, Advanced Search, Structure and Reaction Search, Clear Highlighting, Show All Rows |
   | Analyze | Scoring ▸ (MPO Score, Selectivity) and Cluster; SAR ▸ (SAR Matrix, Free-Wilson, Hansch, Matched Pairs, Activity Cliffs, Scaffold Tree); QSAR ▸ (Auto QSAR, Apply Model, Refine Model) |

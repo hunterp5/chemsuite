@@ -66,7 +66,7 @@ def test_menu_bar_order(window) -> None:
     # every group in order, the Browser in a section of its own at the bottom
     assert _groups(data) == [
         ["Table", "Lists"],
-        ["Bin Values…", "Standardize Values…", "Random"],
+        ["Standardize Values…", "Bin Values…", "Random"],
         ["Calculator…", "Notepad"],
         ["Search", "Filters"],
         ["Browser"],

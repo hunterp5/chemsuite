@@ -129,7 +129,7 @@ def registered_tools() -> tuple[Tool, ...]:
 #: a new panel takes half the window, but never less than this
 #: tools that share a submenu but come from different modules, in the order shown
 MENU_ORDER: dict[tuple[str, ...], tuple[str, ...]] = {
-    ("Data",): ("calculator", "notepad"),
+    ("Data",): ("standardize_values", "binning"),
     ("Chemistry", "3D"): ("conformers", "superpose"),
     ("Chemistry", "Reaction"): ("enumerate-products", "split-reaction"),
     ("Chemistry", "Decompose"): ("rgroups", "fragments", "central-ring"),
@@ -648,7 +648,7 @@ class MainWindow(QMainWindow):
         self.addAction(self._add_to_list)
         self._building = "Data"
         data.addSeparator()
-        random_menu = _menu(data, "&Random")  # Bin Values and Standardize Values go before it
+        random_menu = _menu(data, "&Random")  # Standardize Values and Bin Values go before it
         data.addSeparator()
         notes_end = data.addSeparator()  # Calculator and Notepad go before this
         data.addMenu(search)
