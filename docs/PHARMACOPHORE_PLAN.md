@@ -339,6 +339,40 @@ Where it differs from the bullets above:
   (the table is in [pharmacophore/h4-formats.md](pharmacophore/h4-formats.md) §4). It is not
   LigandScout, MOE or Phase, and the user guide does not pretend otherwise.
 
+### Placing features by hand (2026-12-08)
+
+Decided with the user (2026-12-08). **Tools ▸ Pharmacophores** opens the panel, not the
+build dialog. The dialog moves to the panel's **Build…** button. Every ligand the viewer draws
+shows **annotation points** (`pharmacophore/annotate.py`, Qt-free; the bridge is
+`tools/macromolecule/pharmacophore/annotations.py`). Several ligands are annotated at once,
+which is the groundwork for a consensus tool. Clicking a point adds its feature to the
+chosen pharmacophore if that one is kept on the clicked ligand's protein; otherwise it starts a
+new one there (`FROM_MANUAL`).
+
+- **Types are shown by MOE's abbreviations**: Acc, Don, Hyd, Ani, Cat, Aro, Met, XB (`SHORT`),
+  and Acc2, Don2, PiN, XB2 for projected ones (`SHORT_PROJECTED`).
+- **A projected feature is a feature of its own** (`Feature.projected`, JSON version 2,
+  written only when one is present). Its sphere is where the partner sits, `REACH` out
+  (2.9 Å for a hydrogen bond, 3.0 Å for a halogen bond, 3.5 Å for a ring; our own numbers). It
+  is `PROJECTED_SCALE` = 1.5 times as wide, the ratio of LigandScout's own vector ends. It keeps
+  its direction, and the matcher asks nothing of it: a projected target is met only by a
+  projected probe feature, which `match_molecule` adds through `perceive.projected`.
+- **Projected only where the partner's place is known.** PDB ligands carry no hydrogens, so a
+  one-neighbor atom's bisector is its bond axis, while a hydroxyl's partner sits about 70° off
+  it. Free rotors (hydroxyl, thiol, ammonium, primary amine) get no projected point. A carbonyl,
+  carboxylate or nitro oxygen and an sp2 NH₂ get two, at 120° from the bond in the substituent
+  plane. The gate (`tests/pharmacophore/test_annotate.py`, 80U in 5GNK) is that every protein
+  hydrogen-bond partner of a projecting atom lies inside the feature's cone. The 80U hinge
+  bond runs 31° off the bisector, so a partner is not *on* the point.
+- **Met points only near a metal** (the user's call, 2026-12-08): perception puts ML on
+  nearly every O and N, so an annotation point keeps a Met type only within
+  `interactions.METAL_MAX` (2.8 Å) of a metal of a shown protein (`annotate.near_metals`).
+- **Formats.** In `.ph4` a projected feature is a standalone `Acc2`/`Don2`/`PiN` record,
+  written first, because Phase reads a projection right after a D, A or R record as that
+  record's direction. How Phase treats one with no record before it is unverified. An orphan projection
+  reads back as projected. In `.pml` it is written as the vector it was projected from, and
+  reads back as that directed feature.
+
 ### H5: matching in the pocket
 Score the focused ligand, the current row's conformers (`default_settings()`), or a docking run's
 poses against a hypothesis: the fit score, which features matched, the aligned pose drawn in the

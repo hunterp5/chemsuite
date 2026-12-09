@@ -35,12 +35,18 @@ An exclusion sphere is a ``volume`` with ``type="exclusion"``; we also read pmap
 Unlike ``.ph4`` this format carries a feature's *weight* and its *optional* flag. It has no
 metal feature — no source has one — so :data:`~...model.METAL` features are left out with a
 note, and it is a halogen bond that survives here (``XBD``) and a metal that survives there.
+
+A **projected** feature (``Acc2``, ``Don2``, ``PiN`` in ``.ph4``) has no element of its own,
+but a vector or a plane *is* a feature with its projected point: one is written as the directed
+feature it was projected from, :data:`~...model.REACH` back along its direction, and reads back
+as that directed feature.
 """
 
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
 from collections.abc import Iterator
+from dataclasses import replace
 
 import numpy as np
 
@@ -48,6 +54,8 @@ from chemsuite.core.wording import plural
 
 from ..model import (
     ACCEPTOR,
+    ANGLE,
+    ANY_DIRECTION,
     DONOR,
     HALOGEN,
     HYDROPHOBE,
@@ -110,10 +118,18 @@ def write_text(hypothesis: Hypothesis) -> tuple[str, tuple[str, ...]]:
     )
     dropped: list[str] = []
     at = 0
+    unplaced: list[str] = []
     for feature in hypothesis.enabled:
         if feature.kind in DROPPED:
             dropped.append(feature.label or feature.kind)
             continue
+        if feature.projected:
+            # LigandScout's vector is a feature and its projected point in one, so a projected
+            # feature is written as the feature it was projected from, pointed at it
+            if feature.direction is None:
+                unplaced.append(feature.label or feature.short)
+                continue
+            feature = unprojected(feature)
         _write_feature(pharmacophore, feature, at)
         at += 1
     for exclusion in hypothesis.exclusions:
@@ -121,15 +137,30 @@ def write_text(hypothesis: Hypothesis) -> tuple[str, tuple[str, ...]]:
         at += 1
     ET.indent(root, space="  ")
     text = ET.tostring(root, encoding="unicode")
-    return f"{_HEADER}\n{text}\n", tuple(_notes(dropped))
+    return f"{_HEADER}\n{text}\n", tuple(_notes(dropped, unplaced))
 
 
-def _notes(dropped: list[str]) -> list[str]:
-    """What this format could not say, for the status line: one sentence, with how many
+def unprojected(feature: Feature) -> Feature:
+    """A projected *feature* as the directed feature it was projected from: back
+    :data:`~...model.REACH` along its direction, asking for that direction."""
+    back = feature.projecting(False)
+    if back.angle >= ANY_DIRECTION:
+        back = replace(back, angle=ANGLE.get(back.kind, 45.0))
+    return back
+
+
+def _notes(dropped: list[str], unplaced: list[str]) -> list[str]:
+    """What this format could not say, for the status line: one sentence each, with how many
     features it cost."""
-    if not dropped:
-        return []
-    return [f"a .pml has no metal feature, so it left out {plural(len(dropped), 'feature')}"]
+    out = []
+    if dropped:
+        out.append(f"a .pml has no metal feature, so it left out {plural(len(dropped), 'feature')}")
+    if unplaced:
+        out.append(
+            "a .pml has no projected point without the atom it comes from, so it left out "
+            + plural(len(unplaced), "feature")
+        )
+    return out
 
 
 def _common(feature: Feature, at: int) -> dict[str, str]:

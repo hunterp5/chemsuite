@@ -123,7 +123,7 @@ _RINGS = {
     "TRP": (("CG", "CD1", "NE1", "CE2", "CD2"), ("CD2", "CE2", "CE3", "CZ2", "CZ3", "CH2")),
 }
 #: Li Na Mg K Ca Mn Fe Co Ni Cu Zn Cd Hg
-_METALS = {3, 11, 12, 19, 20, 25, 26, 27, 28, 29, 30, 48, 80}
+METALS = {3, 11, 12, 19, 20, 25, 26, 27, 28, 29, 30, 48, 80}
 _HALOGENS = {17, 35, 53}  # Cl Br I (fluorine makes no halogen bond)
 _POSITIVE_SMARTS = [
     Chem.MolFromSmarts(s)
@@ -223,7 +223,7 @@ def features(
         elif kind == WATER:
             out.waters.update(i for i in mine.tolist() if s.element[i] == 8)
         elif kind == ION:
-            out.metals.update(i for i in mine.tolist() if int(s.element[i]) in _METALS)
+            out.metals.update(i for i in mine.tolist() if int(s.element[i]) in METALS)
         else:
             _small_molecule(s, residue, mine, active, model, (smiles or {}).get(residue), out)
     for i in np.flatnonzero(atoms).tolist():

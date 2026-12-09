@@ -34,7 +34,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from chemsuite.pharmacophore.model import COLORS, Hypothesis
+from chemsuite.pharmacophore.annotate import Annotation
+from chemsuite.pharmacophore.model import COLORS, REACH, Hypothesis
 
 from . import mesh as meshes
 from .scene import SELECTED
@@ -56,6 +57,19 @@ DIVISIONS = 2
 
 #: the exclusion volumes of a hypothesis, as a feature index in :func:`drawn`'s *selected*
 EXCLUSIONS = -1
+
+#: an annotation point: this much wider than the atom it sits on, so it shows around the atom in
+#: ball and stick and in spacefill alike, and never smaller than :data:`ANNOTATION_MIN`
+ANNOTATION_MARGIN = 0.15
+ANNOTATION_MIN = 0.45
+ANNOTATION_ALPHA = 0.85
+#: a projected point (where a partner would sit) is smaller and fainter, with a thin cone back
+#: to its atom
+PROJECTED_RADIUS = 0.3
+PROJECTED_ALPHA = 0.7
+LEASH_RADIUS = 0.06
+#: a point that is more than one type (a hydroxyl is a donor and an acceptor) is white
+MIXED_RGB = (0.95, 0.95, 0.95)
 
 
 @dataclass(frozen=True)
@@ -106,6 +120,12 @@ def drawn(
                 tips.append(feature.point + CONE_LENGTH * vector)
                 cone_colors.append((*rgb, 1.0))
                 cone_flags.append(flag)
+            elif feature.projected and feature.vector is not None:
+                # a projected feature points back at the atom it was projected from
+                bases.append(feature.point)
+                tips.append(feature.point - REACH[feature.kind] * feature.vector)
+                cone_colors.append((*rgb, PROJECTED_ALPHA))
+                cone_flags.append(flag)
         flag = SELECTED if (one.id, EXCLUSIONS) in lit else 0.0
         for sphere in one.hypothesis.exclusions:
             centers.append(sphere.center)
@@ -145,3 +165,51 @@ def _look(mesh: meshes.Mesh, colors: Sequence, flags: Sequence) -> np.ndarray:
 def _unowned(mesh: meshes.Mesh) -> meshes.Mesh:
     """The same mesh owning no atom and no residue (:data:`NO_OWNER`)."""
     return meshes.Mesh(mesh.vertices, mesh.triangles, np.full(len(mesh), NO_OWNER, np.int64))
+
+
+def annotation_radii(points: Sequence[Annotation], atom_radius: Sequence[float]) -> np.ndarray:
+    """How big each of *points* is drawn and picked: *atom_radius* is the drawn radius of the
+    first atom each point sits on (0 where it is drawn as none)."""
+    radii = np.empty(len(points))
+    for k, (point, radius) in enumerate(zip(points, atom_radius, strict=True)):
+        if point.projected:
+            radii[k] = PROJECTED_RADIUS
+        else:
+            radii[k] = max(float(radius) + ANNOTATION_MARGIN, ANNOTATION_MIN)
+    return radii
+
+
+def annotations_drawn(
+    points: Sequence[Annotation], radii: np.ndarray, lit: Collection[int] = ()
+) -> tuple[meshes.Mesh, np.ndarray]:
+    """*points* as one mesh and its look: a sphere each (*radii*, from
+    :func:`annotation_radii`) in its type's color, white where it is more than one type, and a
+    thin cone from each projected point back to the atom it came from. *lit* numbers the points
+    drawn selected (hovered, or already placed)."""
+    on = set(lit)
+    colors: list[tuple[float, float, float, float]] = []
+    flags: list[float] = []
+    bases: list[np.ndarray] = []
+    tips: list[np.ndarray] = []
+    leash_colors: list[tuple[float, float, float, float]] = []
+    leash_flags: list[float] = []
+    for k, point in enumerate(points):
+        kinds = point.kinds
+        rgb = COLORS.get(kinds[0], (0.8, 0.8, 0.8)) if len(kinds) == 1 else MIXED_RGB
+        alpha = PROJECTED_ALPHA if point.projected else ANNOTATION_ALPHA
+        flag = SELECTED if k in on else 0.0
+        colors.append((*rgb, alpha))
+        flags.append(flag)
+        first = point.features[0]
+        if point.projected and first.vector is not None:
+            bases.append(first.point - REACH[first.kind] * first.vector)
+            tips.append(first.point)
+            leash_colors.append((*rgb, alpha))
+            leash_flags.append(flag)
+    centers = _array([p.center for p in points], 3)
+    balls = meshes.spheres(centers, np.asarray(radii, float), DIVISIONS)
+    leashes = meshes.cones(
+        _array(bases, 3), _array(tips, 3), np.full(len(bases), LEASH_RADIUS), meshes.CONE_SIDES
+    )
+    look = np.concatenate([_look(balls, colors, flags), _look(leashes, leash_colors, leash_flags)])
+    return _unowned(meshes.join([balls, leashes])), look

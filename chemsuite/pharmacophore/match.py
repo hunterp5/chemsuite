@@ -29,7 +29,9 @@ The design is **G3PS**'s (Permann, Seidel & Langer, *Molecules* 2021, 26, 7201),
 4. **directions after the alignment, never during it** — G3PS's own point, and what makes the
    seeds cheap: a hydrogen bond's or a halogen bond's vector must lie within the feature's angle
    of the aligned probe's, and a ring's normal within it either way about, since a ring has no
-   front and back.
+   front and back. A **projected** feature (where a partner sits) is met only by a projected
+   probe feature of its type, which :func:`match_molecule` adds where the hypothesis asks for
+   one (:func:`.perceive.projected`); its direction is where it came from, so no angle is asked.
 5. **exclusion spheres.** A heavy atom inside one rejects the pose, after up to
    :data:`NUDGES` small translations out of the wall — G3PS's three — which must leave every
    matched feature inside its tolerance.
@@ -109,7 +111,12 @@ def match(
     if not targets:
         return None
     candidates = [
-        [j for j, probe in enumerate(features) if probe.kind == target.kind] for target in targets
+        [
+            j
+            for j, probe in enumerate(features)
+            if probe.kind == target.kind and probe.projected == target.projected
+        ]
+        for target in targets
     ]
     if sum(1 for group in candidates if group) < needed:
         return None
@@ -148,6 +155,8 @@ def match_molecule(
 ) -> Match | None:
     """:func:`match` for one conformer of a molecule, its features perceived here."""
     features = perceive.perceive(mol, conformer)
+    if any(target.projected for target in hypothesis.enabled):
+        features += tuple(feature for feature, _atoms in perceive.projected(mol, conformer))
     xyz = np.array(mol.GetConformer(conformer).GetPositions(), float)
     heavy = xyz[[atom.GetAtomicNum() != 1 for atom in mol.GetAtoms()]]
     return match(hypothesis, features, heavy, guesses)
@@ -324,7 +333,7 @@ def _assign(
 def _angle(target: Feature, probe: Feature, rotation: np.ndarray) -> float | None:
     """How far the aligned probe's direction lies off the feature's, in degrees, or ``None``
     where either has none to measure — an unknown direction is no reason against a match."""
-    if target.direction is None or probe.direction is None:
+    if target.projected or target.direction is None or probe.direction is None:
         return None
     turned = rotation @ probe.vector
     cosine = float(np.clip(target.vector @ turned, -1.0, 1.0))

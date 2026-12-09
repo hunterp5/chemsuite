@@ -40,7 +40,8 @@ Four facts shape what is written, all of them read from Phase's own converter:
    type of one, so a joined expression would quietly lose features.
 3. **A direction is a second record right after its own.** ``Acc2``, ``Don2`` and ``PiN`` are a
    projected point on the record before them, and a feature whose direction is switched off
-   (:attr:`~...model.Feature.directed`) writes none.
+   (:attr:`~...model.Feature.directed`) writes none. A projection with no plain record of its
+   type right before it is a **projected feature** of its own; chemsuite writes those first.
 4. **An ``Aro`` with no ``PiN`` after it becomes a hydrophobe in Phase**, with a warning. A
    ring written without its normal is therefore not a ring any more, which is why a directed
    ring writes its projection and the user guide says what an undirected one costs.
@@ -150,9 +151,16 @@ def write_text(hypothesis: Hypothesis) -> tuple[str, tuple[str, ...]]:
     """*hypothesis* as a ``.ph4``, and the notes on what the format could not say."""
     records: list[str] = []
     dropped: list[str] = []
-    for feature in hypothesis.enabled:
+    # a projected feature stands alone, so it is written before every plain one: Phase takes a
+    # projection as the direction of a D, A or R record immediately before it, and none is
+    ordered = sorted(hypothesis.enabled, key=lambda feature: not feature.projected)
+    for feature in ordered:
         if feature.kind in DROPPED:
-            dropped.append(feature.label or feature.kind)
+            dropped.append(feature.label or feature.short)
+            continue
+        if feature.projected:
+            name = PROJECTS[feature.kind]
+            records.append(_record(name, feature.kind, feature.point, feature.tolerance))
             continue
         records.append(_record(EXPR[feature.kind], feature.kind, feature.point, feature.tolerance))
         projected = PROJECTS.get(feature.kind)
@@ -326,16 +334,18 @@ def _feature(found: list[Feature], expr: str, row: dict[str, str]) -> None:
     skips one."""
     center = _point(row)
     parent = PROJECTED.get(expr)
-    if parent is not None and found and found[-1].kind == parent:
+    if parent is not None and found and found[-1].kind == parent and not found[-1].projected:
         previous = found[-1]
         if previous.direction is None:  # a ring's second, opposite normal adds nothing
             found[-1] = _directed(previous, center)
         return
-    kind = parent if parent is not None else KINDS.get(expr)  # a projection of nothing stands
+    kind = parent if parent is not None else KINDS.get(expr)
     if kind is None:
         return
     tolerance = _number(row.get("r"), 0.0)
-    extra = {} if tolerance <= 0.0 else {"tolerance": tolerance}
+    extra: dict = {} if tolerance <= 0.0 else {"tolerance": tolerance}
+    if parent is not None:  # a projection of nothing is a projected feature of its own
+        extra["projected"] = True
     found.append(Feature.make(kind, center, **extra))
 
 

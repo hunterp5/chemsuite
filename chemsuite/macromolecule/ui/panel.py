@@ -41,7 +41,7 @@ from __future__ import annotations
 from collections.abc import Callable, Mapping, Sequence
 
 import numpy as np
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, QPoint, Qt, Signal
 from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QGridLayout,
@@ -81,6 +81,7 @@ SURFACE = "surface"
 LINES = "interactions"
 POCKET = "pocket"
 PHARM = "pharmacophore"  # the layer the document's pharmacophores are drawn as
+ANNOTATIONS = "annotations"  # and the points a feature can be placed on by hand
 SURFACE_WIRE = "surface wire"
 POCKET_WIRE = "pocket wire"
 #: Å of surroundings kept in view when a residue is framed (:meth:`MacromoleculePanel.frame_atoms`)
@@ -108,6 +109,9 @@ ATOM, RESIDUE, CHAIN = "atom", "residue", "chain"
 
 
 class MacromoleculePanel(ToolPanel):
+    #: an annotation point was clicked: its index in :meth:`show_annotations`, where on screen
+    annotationClicked = Signal(int, QPoint)
+
     def __init__(
         self,
         host: AssetHost,
@@ -130,6 +134,8 @@ class MacromoleculePanel(ToolPanel):
         #: the document's pharmacophores, drawn in their proteins' pockets (None: none are kept)
         self.pharmacophores = pharmacophores
         self._pharmacophores_lit: tuple[tuple[str, int], ...] = ()
+        #: the annotation points shown (who shows them decides which), their radii and the lit
+        self._annotations: tuple[tuple, np.ndarray, tuple[int, ...]] = ((), np.zeros(0), ())
         self._stop_pharmacophores: Callable[[], None] = lambda: None
         if pharmacophores is not None:
             self._stop_pharmacophores = pharmacophores.changed.connect(self.draw_pharmacophores)
@@ -310,6 +316,7 @@ class MacromoleculePanel(ToolPanel):
         self.view.atomHovered.connect(self.session.hover)
         self.view.atomClicked.connect(self._clicked)
         self.view.atomDoubleClicked.connect(self._double_clicked)
+        self.view.annotationClicked.connect(self.annotationClicked)
         self.view.contextRequested.connect(self._context_menu)
         self.pocket_camera.watch(self.view)
         self.overlay = MacromoleculeOverlay(self.view, self.signals)
@@ -354,6 +361,7 @@ class MacromoleculePanel(ToolPanel):
             view.set_mesh(name, mesh, look, owner=ATOM, transparent=True, lines=True)
         view.set_mesh(LINES, scene.lines, scene.lines_look, owner=ATOM)
         self.draw_pharmacophores()
+        self.draw_annotations()
         new = {d.id for d in scene.displays if d is not self.session.pose} - self._fitted
         view.set_scene(scene.geometry, scene.sphere_look, scene.cylinder_look)
         if new:
@@ -393,6 +401,33 @@ class MacromoleculePanel(ToolPanel):
         in the Pharmacophores panel)."""
         self._pharmacophores_lit = tuple(lit)
         self.draw_pharmacophores()
+
+    def show_annotations(
+        self, points: Sequence, radii: np.ndarray, lit: Sequence[int] = ()
+    ) -> None:
+        """Draw *points* (``pharmacophore.annotate.Annotation`` each) as their own layer, each
+        picked by a click before any atom (:attr:`annotationClicked`); *lit* numbers the ones
+        drawn lit. Which points these are is the caller's to say; none clears them."""
+        self._annotations = (tuple(points), np.asarray(radii, float), tuple(lit))
+        self.draw_annotations()
+
+    def annotations(self) -> tuple:
+        """The annotation points shown, in the order :attr:`annotationClicked` numbers them."""
+        return self._annotations[0]
+
+    def lit_annotations(self) -> tuple[int, ...]:
+        return self._annotations[2]
+
+    def draw_annotations(self) -> None:
+        if self.view is None:
+            return
+        from chemsuite.macromolecule.look import pharmacophore as looks
+
+        points, radii, lit = self._annotations
+        mesh, look = looks.annotations_drawn(points, radii, lit)
+        self.view.set_mesh(ANNOTATIONS, mesh, look, transparent=True)
+        centres = np.array([p.center for p in points], float).reshape(-1, 3)
+        self.view.set_annotation_points(centres, radii)
 
     def _relook(self) -> None:
         if self.view is None:

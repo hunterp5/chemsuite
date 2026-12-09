@@ -44,8 +44,11 @@ from typing import Any
 
 import numpy as np
 
-#: the file format of :meth:`Hypothesis.to_json`
-VERSION = 1
+#: the file format of :meth:`Hypothesis.to_json`: 2 added projected features, and a
+#: hypothesis without one is still written as 1, so an older chemsuite opens it
+VERSION = 2
+#: the oldest version that can say everything a hypothesis holds
+_PLAIN_VERSION = 1
 
 ACCEPTOR = "A"
 DONOR = "D"
@@ -69,6 +72,28 @@ NAMES = {
     METAL: "Metal",
     HALOGEN: "Halogen Bond",
 }
+
+#: MOE's abbreviations (``.ph4``'s own ``expr`` names, with ``Met`` for its ``ML``), short
+#: enough for a table's column and a docked pane
+SHORT = {
+    ACCEPTOR: "Acc",
+    DONOR: "Don",
+    HYDROPHOBE: "Hyd",
+    NEGATIVE: "Ani",
+    POSITIVE: "Cat",
+    RING: "Aro",
+    METAL: "Met",
+    HALOGEN: "XB",
+}
+
+#: the types a projected feature can have: where a partner atom sits, out along a hydrogen
+#: bond, a halogen bond or a ring's normal (MOE's ``Acc2``, ``Don2`` and ``PiN``)
+PROJECTABLE = (ACCEPTOR, DONOR, RING, HALOGEN)
+SHORT_PROJECTED = {ACCEPTOR: "Acc2", DONOR: "Don2", RING: "PiN", HALOGEN: "XB2"}
+#: how far out along the direction the partner is taken to sit, Å: a hydrogen bond's
+#: heavy-atom distance, a halogen bond's and a π-stack's or cation–π's. Chemsuite's own
+#: numbers, as :data:`TOLERANCE` is
+REACH = {ACCEPTOR: 2.9, DONOR: 2.9, HALOGEN: 3.0, RING: 3.5}
 
 #: drawn in the pocket; the interaction colors of ``macromolecule/chem/interactions.py`` where a
 #: type comes from one, so a feature and the interaction that made it read as the same thing
@@ -97,6 +122,12 @@ TOLERANCE = {
     METAL: 1.0,
     HALOGEN: 1.2,
 }
+
+#: a projected feature's sphere is this much wider than its type's :data:`TOLERANCE`: a small
+#: turn of the ligand moves a point :data:`REACH` out further than one on the atom, and
+#: LigandScout's own exports draw a vector's far end 1.5 times as wide as its near one
+#: (``docs/pharmacophore/h4-formats.md``)
+PROJECTED_SCALE = 1.5
 
 #: default half-angle allowed off a direction, degrees. A polar atom's is PLIP's own bisector
 #: cut-off (``interactions.HBOND_BISECTOR_ANGLE``), which is the cone a hydrogen or a lone pair is
@@ -139,6 +170,12 @@ class Feature:
     is *optional* need not match; one that is *disabled* is ignored by the matcher and by every
     export, and is how a chemist tries a hypothesis without it. *label* names it in the panel and
     *origin* says where it came from.
+
+    A *projected* feature (one of :data:`PROJECTABLE`) is a sphere where the **partner** of the
+    interaction sits, :data:`REACH` out from the ligand's atom: a ligand meets it when its own
+    feature of that type points into the sphere. Its *direction* is kept (from the ligand's atom
+    towards the partner) but asked nothing of by the matcher; it is what draws the feature's
+    line back to its atom and what the ``.pml`` writer writes.
     """
 
     kind: str
@@ -151,10 +188,13 @@ class Feature:
     disabled: bool = False
     label: str = ""
     origin: str = ""
+    projected: bool = False
 
     def __post_init__(self) -> None:
         if self.kind not in NAMES:
             raise ValueError(f"unknown feature type {self.kind!r}")
+        if self.projected and self.kind not in PROJECTABLE:
+            raise ValueError(f"a {NAMES[self.kind]} feature cannot be projected")
         if self.tolerance <= 0.0:
             raise ValueError(f"a tolerance must be positive, not {self.tolerance}")
 
@@ -162,12 +202,14 @@ class Feature:
     def make(cls, kind: str, center: Any, direction: Any | None = None, **rest: Any) -> Feature:
         """A feature with this type's default tolerance and angle, its *center* and *direction*
         taken from anything three numbers long (a direction is normalized)."""
-        if kind in NAMES and kind not in DIRECTED:
+        projected = bool(rest.get("projected"))
+        if kind in NAMES and kind not in DIRECTED and not projected:
             direction = None
+        tolerance = TOLERANCE.get(kind, 1.0) * (PROJECTED_SCALE if projected else 1.0)
         return cls(
             kind=kind,
             center=_point(center, "a center"),
-            tolerance=rest.pop("tolerance", TOLERANCE.get(kind, 1.0)),
+            tolerance=rest.pop("tolerance", tolerance),
             direction=None if direction is None else _unit(direction, "a direction"),
             angle=rest.pop("angle", ANGLE.get(kind, 45.0)),
             **rest,
@@ -184,8 +226,38 @@ class Feature:
     @property
     def directed(self) -> bool:
         """Whether the direction is asked for: a feature at :data:`ANY_DIRECTION` keeps its
-        vector but is matched and drawn as though it had none."""
-        return self.direction is not None and self.angle < ANY_DIRECTION
+        vector but is matched and drawn as though it had none, and a projected feature's
+        direction is where it came from, not something a match must follow."""
+        return self.direction is not None and self.angle < ANY_DIRECTION and not self.projected
+
+    @property
+    def short(self) -> str:
+        """The type's abbreviation (:data:`SHORT`, :data:`SHORT_PROJECTED`)."""
+        if self.projected:
+            return SHORT_PROJECTED[self.kind]
+        return SHORT[self.kind]
+
+    @property
+    def name(self) -> str:
+        """The type in words: "Acceptor", "Projected Acceptor"."""
+        return f"Projected {NAMES[self.kind]}" if self.projected else NAMES[self.kind]
+
+    def projecting(self, on: bool) -> Feature:
+        """The same feature projected out :data:`REACH` along its direction, or brought back
+        onto the atom it was projected from; the direction and the cone are kept, so switching
+        twice gives back what there was. Unchanged where there is no direction to move along,
+        or the type cannot be projected."""
+        if on == self.projected or self.vector is None or self.kind not in PROJECTABLE:
+            return self
+        step = REACH[self.kind] * self.vector
+        center = self.point + step if on else self.point - step
+        scale = PROJECTED_SCALE if on else 1.0 / PROJECTED_SCALE
+        return replace(
+            self,
+            center=_point(center, "a center"),
+            tolerance=self.tolerance * scale,
+            projected=on,
+        )
 
     def moved(self, transform: np.ndarray) -> Feature:
         """The same feature after a 4×4 rigid *transform*."""
@@ -207,7 +279,9 @@ class Feature:
         if self.direction is not None:
             out["direction"] = [round(v, 4) for v in self.direction]
             out["angle"] = round(self.angle, 2)
-        for name, value in (("optional", self.optional), ("disabled", self.disabled)):
+        flags = (("optional", self.optional), ("disabled", self.disabled),
+                 ("projected", self.projected))  # fmt: skip
+        for name, value in flags:
             if value:
                 out[name] = True
         for name, text in (("label", self.label), ("origin", self.origin)):
@@ -233,6 +307,7 @@ class Feature:
                 disabled=bool(data.get("disabled", False)),
                 label=str(data.get("label", "")),
                 origin=str(data.get("origin", "")),
+                projected=bool(data.get("projected", False)),
             )
         except (AttributeError, KeyError, TypeError, ValueError) as error:
             raise ValueError(f"a feature cannot be read: {error}") from error
@@ -280,6 +355,7 @@ FROM_LIGAND = "ligand"
 FROM_SELECTION = "selection"
 FROM_COMMON = "common"
 FROM_FILE = "file"
+FROM_MANUAL = "manual"
 
 
 @dataclass(frozen=True)
@@ -287,9 +363,9 @@ class Hypothesis:
     """A named set of features and exclusion spheres, with where it came from.
 
     *made* is one of :data:`FROM_RECEPTOR`, :data:`FROM_LIGAND`, :data:`FROM_SELECTION`,
-    :data:`FROM_COMMON` or :data:`FROM_FILE`, and *source* says what from in words (``"5GNK
-    80U"``, a file name). *required* is how many of the enabled, non-optional features a match
-    must satisfy; ``None`` means all of them.
+    :data:`FROM_COMMON`, :data:`FROM_FILE` or :data:`FROM_MANUAL` (placed by hand), and
+    *source* says what from in words (``"5GNK 80U"``, a file name). *required* is how many of
+    the enabled, non-optional features a match must satisfy; ``None`` means all of them.
     """
 
     name: str = "Pharmacophore"
@@ -332,8 +408,9 @@ class Hypothesis:
         )
 
     def to_json(self) -> dict[str, Any]:
+        projected = any(f.projected for f in self.features)
         out: dict[str, Any] = {
-            "version": VERSION,
+            "version": VERSION if projected else _PLAIN_VERSION,
             "name": self.name,
             "made": self.made,
             "features": [f.to_json() for f in self.features],

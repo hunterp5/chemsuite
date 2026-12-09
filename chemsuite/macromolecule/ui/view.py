@@ -37,7 +37,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 import numpy as np
-from PySide6.QtGui import QRhi, QRhiBuffer, QRhiCommandBuffer, QRhiGraphicsPipeline
+from PySide6.QtCore import QPoint, Qt, Signal
+from PySide6.QtGui import QMouseEvent, QRhi, QRhiBuffer, QRhiCommandBuffer, QRhiGraphicsPipeline
 from PySide6.QtWidgets import QWidget
 
 from chemsuite.app.render3d.rhi_view import BOX, FLOAT, FLOAT2, FLOAT3, FLOAT4, QUAD, RhiView
@@ -81,6 +82,7 @@ class _Layer:
 
 class MacromoleculeView(RhiView):
     shaders = __package__  # pro_sphere, pro_cylinder, pro_mesh
+    annotationClicked = Signal(int, QPoint)  # annotation point index, where on screen
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -97,6 +99,8 @@ class MacromoleculeView(RhiView):
         self._hovered_residues = np.zeros(0, np.int64)
         self._picks = (np.zeros(0, np.int64), np.zeros((0, 3), np.float32), np.zeros(0))
         self._wide_indices = True
+        self._annotations = (np.zeros((0, 3)), np.zeros(0))
+        self._annotation_picker: ScreenPicker | None = None
 
     # -- what to draw -----------------------------------------------------------------------
     def set_scene(
@@ -203,6 +207,42 @@ class MacromoleculeView(RhiView):
                        np.asarray(radii, np.float64))  # fmt: skip
         self._picker = None
 
+    def set_annotation_points(self, centres: np.ndarray, radii: np.ndarray) -> None:
+        """Points a click picks before any atom (a pharmacophore's annotation points): a left
+        click on one is :attr:`annotationClicked`, with its index here, and picks no atom."""
+        self._annotations = (np.asarray(centres, float).reshape(-1, 3),
+                             np.asarray(radii, float))  # fmt: skip
+        self._annotation_picker = None
+
+    def annotation_at(self, x: float, y: float) -> int:
+        """The annotation point under (x, y), or -1."""
+        centres, radii = self._annotations
+        if self.dragging or not len(centres):
+            return -1
+        if self._annotation_picker is None:
+            self._annotation_picker = ScreenPicker(
+                self.camera, centres, radii, self.width(), self.height(), self.slab
+            )
+        return self._annotation_picker.pick(x, y)
+
+    def claim_click(self, event: QMouseEvent, double: bool) -> bool:
+        """A plain left click on an annotation point is the point's; with Shift, Ctrl or Alt
+        held it picks the atom under it as ever, so a selection can still be made through
+        the points."""
+        if event.button() != Qt.MouseButton.LeftButton:
+            return False
+        if event.modifiers() & (Qt.KeyboardModifier.ShiftModifier
+                                | Qt.KeyboardModifier.ControlModifier
+                                | Qt.KeyboardModifier.AltModifier):  # fmt: skip
+            return False
+        pos = event.position()
+        hit = self.annotation_at(pos.x(), pos.y())
+        if hit < 0:
+            return False
+        if not double:  # a double click's first click already placed it
+            self.annotationClicked.emit(hit, event.globalPosition().toPoint())
+        return True
+
     def _flag(self, atoms: np.ndarray, change: float) -> None:
         if not len(atoms):
             return
@@ -223,11 +263,11 @@ class MacromoleculeView(RhiView):
                 np.concatenate([spheres[:, 3], radii]))  # fmt: skip
 
     def camera_changed(self) -> None:
-        self._picker = None
+        self._picker = self._annotation_picker = None
         super().camera_changed()
 
     def set_slab(self, near: float, far: float) -> None:
-        self._picker = None
+        self._picker = self._annotation_picker = None
         super().set_slab(near, far)
 
     def atom_at(self, x: float, y: float) -> int:

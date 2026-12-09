@@ -349,3 +349,31 @@ def test_every_type_this_project_has_is_written_by_one_format_or_the_other():
     for kind in TYPES:
         assert kind in ph4.EXPR or kind in ph4.DROPPED
         assert kind in pml.NAMES or kind in pml.DROPPED
+
+
+def _projected_donor() -> Feature:
+    return Feature.make(DONOR, (1.0, 2.0, 3.0), (0.0, 0.0, 1.0)).projecting(True)
+
+
+def test_a_ph4_writes_a_projected_feature_alone_and_first():
+    """Phase takes a projection as the direction of a D, A or R record right before it, so a
+    projected feature of its own opens the list and reads back as one."""
+    plain = Feature.make(DONOR, (5.0, 5.0, 5.0), (0.0, 1.0, 0.0))
+    hypothesis = Hypothesis(features=(plain, _projected_donor()))
+    text, notes = formats.write_text(hypothesis, "ph4")
+    expressions = [line.split()[0] for line in text.splitlines() if line[:1].isalpha()][1:]
+    assert expressions == ["Don2", "Don", "Don2"]
+    assert not notes
+    back = formats.read_text(text, "ph4")
+    assert [(f.kind, f.projected) for f in back.features] == [(DONOR, True), (DONOR, False)]
+    assert back.features[0].point == pytest.approx(_projected_donor().point)
+    assert back.features[1].direction == pytest.approx((0.0, 1.0, 0.0))
+
+
+def test_a_pml_writes_a_projected_feature_as_the_vector_it_was_projected_from():
+    text, notes = formats.write_text(Hypothesis(features=(_projected_donor(),)), "pml")
+    assert not notes
+    (back,) = formats.read_text(text, "pml").features
+    assert back.kind == DONOR and not back.projected
+    assert back.point == pytest.approx((1.0, 2.0, 3.0))
+    assert back.direction == pytest.approx((0.0, 0.0, 1.0))

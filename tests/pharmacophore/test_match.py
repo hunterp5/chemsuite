@@ -224,3 +224,29 @@ def test_the_best_conformer_is_the_one_picked() -> None:
     conformer, found = picked
     assert conformer == mol.GetConformers()[3].GetId()
     assert found.score == pytest.approx(1.0)
+
+
+def test_a_projected_feature_is_met_by_a_projected_probe_only() -> None:
+    """A Don2 is where the partner sits: the probe's donor on its atom does not meet it, its
+    projection does, and one turned away puts its projection elsewhere."""
+    hypothesis = _triangle()
+    donor = hypothesis.features[2]
+    out = donor.projecting(True)
+    asked = replace(hypothesis, features=(*hypothesis.features[:2], out))
+    assert mt.match(asked, _probe(*hypothesis.features)) is None
+    found = mt.match(asked, _probe(*hypothesis.features, out))
+    assert found is not None and len(found.pairs) == 3
+    turned = replace(donor, direction=(1.0, 0.0, 0.0)).projecting(True)
+    assert mt.match(asked, _probe(*hypothesis.features, turned)) is None
+
+
+def test_a_molecule_meets_the_projected_features_taken_from_it() -> None:
+    mol = embedded("CC(=O)Nc1ccccc1")
+    features = perceive.perceive(mol)
+    projected = tuple(f for f, _atoms in perceive.projected(mol))
+    assert any(f.kind == m.DONOR for f in projected)
+    hypothesis = m.Hypothesis(features=(*features, *projected))
+    found = mt.match_molecule(hypothesis, mol)
+    assert found is not None
+    assert len(found.pairs) == len(hypothesis.features)
+    assert found.rmsd == pytest.approx(0.0, abs=1e-6)

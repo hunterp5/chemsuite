@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -81,7 +83,48 @@ def test_json_is_a_round_trip() -> None:
     before = _hypothesis()
     after = m.Hypothesis.from_json(before.to_json())
     assert after == before
-    assert before.to_json()["version"] == m.VERSION
+    # nothing in it an older chemsuite would misread, so it is written as one can read it
+    assert before.to_json()["version"] == 1
+
+
+def test_a_projected_feature_is_a_round_trip_and_marks_the_version() -> None:
+    donor = m.Feature.make(m.DONOR, (1.0, 0.0, 0.0), (0.0, 1.0, 0.0)).projecting(True)
+    hypothesis = replace(_hypothesis(), features=(donor,))
+    data = hypothesis.to_json()
+    assert data["version"] == m.VERSION == 2
+    assert data["features"][0]["projected"] is True
+    assert m.Hypothesis.from_json(data) == hypothesis
+
+
+def test_projecting_moves_out_along_the_direction_and_back() -> None:
+    donor = m.Feature.make(m.DONOR, (1.0, 0.0, 0.0), (0.0, 1.0, 0.0))
+    out = donor.projecting(True)
+    assert out.projected and out.center == pytest.approx((1.0, m.REACH[m.DONOR], 0.0))
+    assert out.tolerance == pytest.approx(donor.tolerance * m.PROJECTED_SCALE)
+    assert out.direction == donor.direction
+    assert not out.directed  # where it came from, not something a match must follow
+    assert out.short == "Don2" and out.name == "Projected Donor"
+    back = out.projecting(False)
+    assert back.center == pytest.approx(donor.center)
+    assert back.tolerance == pytest.approx(donor.tolerance)
+    assert not back.projected and back.directed
+    # nothing to move along, or a type that cannot be projected: unchanged
+    assert m.Feature.make(m.HYDROPHOBE, (0, 0, 0)).projecting(True).projected is False
+    assert m.Feature.make(m.ACCEPTOR, (0, 0, 0)).projecting(True).projected is False
+
+
+def test_only_a_projectable_type_can_be_projected() -> None:
+    with pytest.raises(ValueError, match="cannot be projected"):
+        m.Feature(kind=m.HYDROPHOBE, center=(0.0, 0.0, 0.0), projected=True)
+    made = m.Feature.make(m.ACCEPTOR, (0, 0, 0), (0, 0, 1), projected=True)
+    assert made.tolerance == pytest.approx(m.TOLERANCE[m.ACCEPTOR] * m.PROJECTED_SCALE)
+
+
+def test_every_type_has_an_abbreviation() -> None:
+    assert [m.SHORT[k] for k in m.TYPES] == [
+        "Acc", "Don", "Hyd", "Ani", "Cat", "Aro", "Met", "XB",
+    ]  # fmt: skip
+    assert set(m.SHORT_PROJECTED) == set(m.PROJECTABLE) == set(m.REACH)
 
 
 def test_what_a_match_must_satisfy() -> None:

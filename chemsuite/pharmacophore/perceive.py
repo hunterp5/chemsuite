@@ -31,6 +31,17 @@ is its lone pair by the same rule; a halogen-bond donor's runs along C–X, wher
 
 Two features of the same type on the same atoms are one feature. A single-atom hydrophobe inside
 a lumped one (a ring, a *tert*-butyl) is dropped, so a phenyl is one H and not six.
+
+:func:`projected` puts a feature where the **partner** of an interaction would sit, out along
+its direction by :data:`~.model.REACH` — only where that place is known. A ligand read from a
+PDB file has no hydrogens, so the bisector of a one-neighbor atom is its bond axis, while a
+hydroxyl's partner sits some 70° off it: such an atom gets no projected point, where a guess
+would put a sphere where no partner is. What does get one: a donor or acceptor with two or more
+heavy neighbors (along the bisector), a donor's placed hydrogens that are not free rotors, an
+sp atom (along its axis), a one-neighbor sp2 atom with two positions to fill in the plane of
+its neighbor's substituents (a carbonyl's or carboxylate's two lone pairs, an amide's or
+aniline's two hydrogens, each 120° from the bond), a ring (either way along its normal) and a
+halogen-bond donor (along C–X).
 """
 
 from __future__ import annotations
@@ -53,6 +64,9 @@ from .model import (
     FROM_SELECTION,
     HALOGEN,
     NAMES,
+    PROJECTABLE,
+    REACH,
+    RING,
     WIDE_ANGLE,
     Feature,
     Hypothesis,
@@ -160,6 +174,102 @@ def within(
     chosen = set(atoms)
     features = tuple(feature for feature, on in located(mol, conformer) if chosen.issuperset(on))
     return Hypothesis(name=name, features=features, made=FROM_SELECTION, source=source)
+
+
+def projected(mol: Chem.Mol, conformer: int = -1) -> tuple[tuple[Feature, tuple[int, ...]], ...]:
+    """Every projected feature of *mol*'s conformer, with the atoms of the feature it is
+    projected from (see the module's notes on where a partner's place is known)."""
+    if not mol.GetNumConformers():
+        raise ValueError("a pharmacophore needs a molecule with 3D coordinates")
+    xyz = np.array(mol.GetConformer(conformer).GetPositions(), float)
+    neighbors = _neighbors(mol)
+    hydrogens = _hydrogens(mol)
+    out: list[tuple[Feature, tuple[int, ...]]] = []
+    for feature, atoms in located(mol, conformer):
+        if feature.kind not in PROJECTABLE:
+            continue
+        for along in _partner_directions(feature, atoms, mol, xyz, neighbors, hydrogens):
+            point = feature.point + REACH[feature.kind] * along
+            out.append((Feature.make(feature.kind, point, along, projected=True,
+                                     origin=feature.origin), atoms))  # fmt: skip
+    return tuple(out)
+
+
+def _partner_directions(
+    feature: Feature,
+    atoms: tuple[int, ...],
+    mol: Chem.Mol,
+    xyz: np.ndarray,
+    neighbors: dict[int, list[int]],
+    hydrogens: dict[int, list[int]],
+) -> list[np.ndarray]:
+    """The unit vectors a partner of *feature* is known to lie along; none where it is not."""
+    if feature.kind == RING:
+        return [] if feature.vector is None else [feature.vector, -feature.vector]
+    if feature.kind == HALOGEN:
+        return [] if feature.vector is None else [feature.vector]
+    atom = atoms[0]
+    near = neighbors.get(atom, [])
+    placed = hydrogens.get(atom, [])
+    if feature.kind == DONOR and placed and not _free_rotor(atom, mol, neighbors, hydrogens):
+        units = (_unit_or_none(xyz[h] - xyz[atom]) for h in placed)
+        return [unit for unit in units if unit is not None]
+    if len(near) >= 2:
+        return [] if feature.vector is None else [feature.vector]
+    if len(near) != 1:
+        return []
+    found = mol.GetAtomWithIdx(atom)
+    if found.GetHybridization() == Chem.HybridizationType.SP:
+        return [] if feature.vector is None else [feature.vector]
+    if _two_in_plane(feature.kind, found, mol):
+        return _in_plane(atom, near[0], xyz, neighbors)
+    return []
+
+
+def _two_in_plane(kind: str, atom: Chem.Atom, mol: Chem.Mol) -> bool:
+    """Whether a one-neighbor atom has two positions to fill in its neighbor's plane: an
+    acceptor with a double bond to it, or a charged oxygen whose neighbor has one to another
+    oxygen or sulfur (a carboxylate, a nitro group); a donor that is sp2 with two hydrogens (an
+    amide's or an aniline's NH2)."""
+    if kind == DONOR:
+        return (atom.GetHybridization() == Chem.HybridizationType.SP2
+                and atom.GetTotalNumHs() == 2)  # fmt: skip
+    (bond,) = [b for b in atom.GetBonds() if b.GetOtherAtom(atom).GetAtomicNum() != 1]
+    if bond.GetBondType() == Chem.BondType.DOUBLE:
+        return True
+    if atom.GetFormalCharge() >= 0:
+        return False
+    other = bond.GetOtherAtom(atom)
+    return any(
+        b.GetBondType() == Chem.BondType.DOUBLE and b.GetOtherAtom(other).GetAtomicNum() in (8, 16)
+        for b in other.GetBonds()
+    )
+
+
+def _in_plane(
+    atom: int, neighbor: int, xyz: np.ndarray, neighbors: dict[int, list[int]]
+) -> list[np.ndarray]:
+    """The two directions 120° from the bond to *neighbor*, in the plane of *neighbor*'s other
+    substituents; none where it has no other to give the plane."""
+    others = [n for n in neighbors.get(neighbor, ()) if n != atom]
+    if not others:
+        return []
+    axis = _unit_or_none(xyz[atom] - xyz[neighbor])
+    side = xyz[others[0]] - xyz[neighbor]
+    if axis is None:
+        return []
+    across = _unit_or_none(side - (side @ axis) * axis)
+    if across is None:
+        return []
+    # 60° off the bond's extension, either side of it
+    half = np.cos(np.radians(60.0)) * axis
+    wide = np.sin(np.radians(60.0)) * across
+    return [half + wide, half - wide]
+
+
+def _unit_or_none(vector: np.ndarray) -> np.ndarray | None:
+    length = float(np.linalg.norm(vector))
+    return None if length < 1e-9 else vector / length
 
 
 # -- matching -----------------------------------------------------------------------------------

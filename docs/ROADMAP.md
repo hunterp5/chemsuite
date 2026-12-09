@@ -921,6 +921,10 @@ pip extra.
    every claim graded), each format drops the one type it has no name for (`.ph4` the halogen
    bond, `.pml` the metal) and says so, and **no vendor has read one of our files**: the
    independent check is CDPKit reading our `.pml` (`pharm_bench.py formats`).
+   **Placing by hand, 2026-12-08:** **Tools ▸ Pharmacophores** opens the panel with
+   clickable annotation points on every visible ligand (projected ones included), MOE-style
+   abbreviations, and the build dialog behind **Build…**
+   ([PHARMACOPHORE_PLAN.md](PHARMACOPHORE_PLAN.md), "Placing features by hand").
    The
    receptor is prepared by `macromolecule/prepare` (phase 3's P1 is enough for docking).
    - **Progress (2026-11-14):** Stage A is Prepare (phase 3's P4). Stage B: AutoDock Vina 1.2.7

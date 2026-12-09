@@ -22,11 +22,15 @@ feature was made from. A row's check box in the first column shows or hides it i
 the whole hypothesis, or one feature of it — and selecting rows lights them up in 3D.
 
 A feature is **edited here**: double-click its name, type, tolerance or weight, or tick
-Optional or Direction. One edit replaces one feature, so what is hidden and what is lit keep
-naming the same features; only a removal moves the ones above it, which the store brings down
-with it. The panel changes nothing itself: it is told who to ask (*show*, *show_feature*,
-*remove*, *lit*, *set_feature*, *add_feature*, *remove_feature*, *rename*), so it knows
-nothing of the table, the tools or the engine.
+Optional or Direction. A type is shown by its MOE abbreviation (Acc, Don, Hyd, Ani, Cat, Aro,
+Met, XB; Acc2, Don2, PiN, XB2 for a projected one), its name in the tooltip, since the names
+are too long for a docked pane. One edit replaces one feature, so what is hidden and what is
+lit keep naming the same features; only a removal moves the ones above it, which the store
+brings down with it. The panel changes nothing itself: it is told who to ask (*show*,
+*show_feature*, *remove*, *lit*, *set_feature*, *add_feature*, *remove_feature*, *rename*,
+*build*, *annotate*), so it knows nothing of the table, the tools or the engine. Placing
+features on a ligand's annotation points happens in the viewer; *annotate* turns those points
+on and off.
 """
 
 from __future__ import annotations
@@ -59,6 +63,9 @@ from chemsuite.pharmacophore.model import (
     ANY_DIRECTION,
     DIRECTED,
     NAMES,
+    PROJECTABLE,
+    SHORT,
+    SHORT_PROJECTED,
     TYPES,
     Feature,
 )
@@ -78,6 +85,18 @@ ROW = Qt.ItemDataRole.UserRole
 #: the exclusion volumes, as the look module numbers them
 EXCLUSIONS = -1
 WHOLE = -2
+#: every type a feature can be given in the Type column: the plain ones, then the projected
+CHOICES = tuple((kind, False) for kind in TYPES) + tuple((kind, True) for kind in PROJECTABLE)
+#: a projected type, by the abbreviation its choice carries (a plain one carries its own code)
+PROJECTED_BY_SHORT = {name: kind for kind, name in SHORT_PROJECTED.items()}
+
+
+def short(kind: str, projected: bool) -> str:
+    return SHORT_PROJECTED[kind] if projected else SHORT[kind]
+
+
+def full(kind: str, projected: bool) -> str:
+    return f"Projected {NAMES[kind]}" if projected else NAMES[kind]
 
 
 class _FeatureDelegate(QStyledItemDelegate):
@@ -95,8 +114,13 @@ class _FeatureDelegate(QStyledItemDelegate):
         _feature, _id, _at = found
         if column == TYPE:
             box = QComboBox(parent)
-            for kind in TYPES:
-                box.addItem(NAMES[kind], kind)
+            feature = found[0]
+            for kind, projected in CHOICES:
+                if projected and feature.vector is None:
+                    continue  # nothing to project along
+                box.addItem(short(kind, projected), short(kind, True) if projected else kind)
+                box.setItemData(box.count() - 1, full(kind, projected),
+                                Qt.ItemDataRole.ToolTipRole)  # fmt: skip
             return box
         if column in (TOLERANCE, WEIGHT):
             spin = QDoubleSpinBox(parent)
@@ -119,7 +143,8 @@ class _FeatureDelegate(QStyledItemDelegate):
             return
         feature, _id, _at = found
         if isinstance(editor, QComboBox):
-            editor.setCurrentIndex(max(editor.findData(feature.kind), 0))
+            data = feature.short if feature.projected else feature.kind
+            editor.setCurrentIndex(max(editor.findData(data), 0))
         elif isinstance(editor, QDoubleSpinBox):
             value = feature.tolerance if index.column() == TOLERANCE else feature.weight
             editor.setValue(float(value))
@@ -128,7 +153,9 @@ class _FeatureDelegate(QStyledItemDelegate):
         if isinstance(editor, QLineEdit):
             self.panel.set_label(index, editor.text().strip())
         elif isinstance(editor, QComboBox):
-            self.panel.set_kind(index, str(editor.currentData()))
+            data = str(editor.currentData())
+            projected = data in PROJECTED_BY_SHORT
+            self.panel.set_kind(index, PROJECTED_BY_SHORT.get(data, data), projected)
         elif isinstance(editor, QDoubleSpinBox):
             self.panel.set_number(index, editor.value())
 
@@ -149,6 +176,8 @@ class PharmacophorePanel(ToolPanel):
         add_feature: Callable[[str, str], None] | None = None,
         remove_feature: Callable[[str, int], None] | None = None,
         rename: Callable[[str, str], None] | None = None,
+        build: Callable[[], None] | None = None,
+        annotate: Callable[[bool], None] | None = None,
     ) -> None:
         super().__init__()
         self.kept: tuple[Kept, ...] = ()
@@ -160,6 +189,8 @@ class PharmacophorePanel(ToolPanel):
         self._add_feature = add_feature
         self._remove_feature = remove_feature
         self._rename = rename
+        self._build = build
+        self._annotate = annotate
         self._can_add = False  # something is picked in the viewer to put a feature on
         self._filling = False
         self._ticking = False  # Qt is inside a ticked item: the rows already show the change
@@ -183,14 +214,32 @@ class PharmacophorePanel(ToolPanel):
             self.rows.setItemDelegateForColumn(column, delegate)
         self.rows.itemChanged.connect(self._ticked)
         self.rows.itemSelectionChanged.connect(self._selected)
+        self.build = QPushButton("Build…")
+        self.build.setToolTip(
+            "Build a whole pharmacophore from the ligand in the pocket: what it does there, "
+            "everything it could do, or only the part of it picked."
+        )
+        self.build.setEnabled(build is not None)
+        self.build.clicked.connect(self.build_chosen)
+        self.annotating = QPushButton("Annotate")
+        self.annotating.setCheckable(True)
+        self.annotating.setChecked(True)
+        self.annotating.setToolTip(
+            "Show every visible ligand's annotation points: click one to add its feature to "
+            "the chosen pharmacophore, or to a new one. Points out from a ligand are projected "
+            "features, where a partner atom would sit. Hold Shift or Ctrl to select the atom "
+            "under a point instead."
+        )
+        self.annotating.toggled.connect(self._annotating)
         self.add = QPushButton("Add Feature")
         self.add.setToolTip("Put a feature of this type where the viewer's selection is.")
         self.add.setEnabled(False)
         self.kinds = QMenu(self.add)
+        self.kinds.setToolTipsVisible(True)
         for kind in TYPES:
-            self.kinds.addAction(NAMES[kind]).triggered.connect(
-                lambda _checked=False, kind=kind: self.add_chosen(kind)
-            )
+            action = self.kinds.addAction(SHORT[kind])
+            action.setToolTip(NAMES[kind])
+            action.triggered.connect(lambda _checked=False, kind=kind: self.add_chosen(kind))
         self.add.setMenu(self.kinds)
         self.remove = QPushButton("Remove")
         self.remove.setToolTip(
@@ -200,6 +249,8 @@ class PharmacophorePanel(ToolPanel):
         self.remove.setEnabled(False)
         self.remove.clicked.connect(self.remove_chosen)
         footer = QHBoxLayout()
+        footer.addWidget(self.build)
+        footer.addWidget(self.annotating)
         footer.addWidget(self.add)
         footer.addStretch(1)
         footer.addWidget(self.remove)
@@ -233,10 +284,10 @@ class PharmacophorePanel(ToolPanel):
                 child = _row(_texts(feature, index), (one.id, index), one.shows(index))
                 child.setFlags(child.flags() | Qt.ItemFlag.ItemIsEditable)
                 _tick(child, OPTIONAL, feature.optional)
-                if feature.direction is not None:
+                if feature.direction is not None and not feature.projected:
                     _tick(child, DIRECTION, feature.directed)
                 child.setToolTip(NAME, "Double-click to rename.")
-                child.setToolTip(TYPE, "Double-click to choose another type.")
+                child.setToolTip(TYPE, f"{feature.name}. Double-click to choose another type.")
                 child.setToolTip(OPTIONAL, "An optional feature a match need not meet.")
                 child.setToolTip(
                     DIRECTION,
@@ -251,6 +302,9 @@ class PharmacophorePanel(ToolPanel):
             self.rows.addTopLevelItem(parent)
             parent.setExpanded(len(self.kept) == 1)
         self._filling = False
+        if self._pending:
+            chosen = {(self._pending, WHOLE)}
+            self._pending = ""
         self._restore(chosen)
         self.titleChanged.emit(self.title())
 
@@ -317,11 +371,19 @@ class PharmacophorePanel(ToolPanel):
         feature, id, at = found
         self._changed(id, at, replace(feature, label=text))
 
-    def set_kind(self, index: QModelIndex, kind: str) -> None:
+    def set_kind(self, index: QModelIndex, kind: str, projected: bool = False) -> None:
         found = self.feature_at(index)
         if found is None or kind not in NAMES:
             return
         feature, id, at = found
+        if projected and (kind not in PROJECTABLE or feature.vector is None):
+            return
+        # back onto the atom it was projected from, and out again to where the partner sits
+        # if that is asked: the direction is kept both ways
+        feature = feature.projecting(False)
+        if projected:
+            self._changed(id, at, replace(feature, kind=kind).projecting(True))
+            return
         directed = kind in DIRECTED and feature.direction is not None
         # the new type's own cone, still switched off where it was
         asked = feature.direction is None or feature.directed
@@ -358,7 +420,8 @@ class PharmacophorePanel(ToolPanel):
             if column != ORIGIN:
                 item.setText(column, text)
         _tick(item, OPTIONAL, feature.optional)
-        if feature.direction is None:
+        item.setToolTip(TYPE, f"{feature.name}. Double-click to choose another type.")
+        if feature.direction is None or feature.projected:
             item.setData(DIRECTION, Qt.ItemDataRole.CheckStateRole, None)
         else:
             _tick(item, DIRECTION, feature.directed)
@@ -379,6 +442,35 @@ class PharmacophorePanel(ToolPanel):
             return False
         self._add_feature(ids[0], kind)
         return True
+
+    def build_chosen(self) -> None:
+        """Build… : a whole pharmacophore at once, in a dialog."""
+        if self._build is not None:
+            self._build()
+
+    def _annotating(self, on: bool) -> None:
+        if self._annotate is not None:
+            self._annotate(on)
+
+    def set_annotating(self, on: bool) -> None:
+        """Whether the annotation points are shown, without asking anyone (a restored
+        panel)."""
+        self.annotating.blockSignals(True)
+        self.annotating.setChecked(on)
+        self.annotating.blockSignals(False)
+
+    def choose(self, id: str) -> None:
+        """Make the pharmacophore *id* the one chosen (a feature was placed on a new one)."""
+        self.rows.clearSelection()
+        item = self._item(id, WHOLE)
+        if item is not None:
+            item.setSelected(True)
+            item.setExpanded(True)
+            self.rows.setCurrentItem(item)
+        else:  # not listed yet: chosen once the store's change has filled the rows
+            self._pending = id
+
+    _pending = ""
 
     def set_add_enabled(self, on: bool) -> None:
         """Whether there is anything picked in the viewer to put a feature on."""
@@ -404,7 +496,7 @@ class PharmacophorePanel(ToolPanel):
         feature = features[index]
         if column == OPTIONAL:
             self._changed(id, index, replace(feature, optional=on))
-        elif feature.direction is not None:
+        elif feature.direction is not None and not feature.projected:
             self._changed(id, index, _switched(feature, on))
 
     def _shown(self, id: str, index: int, on: bool) -> None:
@@ -481,7 +573,7 @@ class PharmacophorePanel(ToolPanel):
         return whole
 
     def state(self) -> dict:
-        return {}
+        return {"annotate": self.annotating.isChecked()}
 
     def close_panel(self) -> None:
         self._show = None
@@ -492,6 +584,8 @@ class PharmacophorePanel(ToolPanel):
         self._add_feature = None
         self._remove_feature = None
         self._rename = None
+        self._build = None
+        self._annotate = None
 
 
 def _row(
@@ -522,10 +616,10 @@ def _tick(item: QTreeWidgetItem, column: int, on: bool) -> None:
 def _texts(feature: Feature, index: int) -> list[str]:
     """One feature's cells; Optional and Direction are check boxes, so they carry no text."""
     texts = ["", "", "", "", "", "", feature.origin]
-    kind = NAMES.get(feature.kind, feature.kind)
     # perception labels a feature with its own type, which the Type column already says
-    texts[NAME] = feature.label if feature.label not in ("", kind) else f"Feature {index + 1}"
-    texts[TYPE] = NAMES.get(feature.kind, feature.kind)
+    said = ("", NAMES[feature.kind], feature.name, feature.short)
+    texts[NAME] = feature.label if feature.label not in said else f"Feature {index + 1}"
+    texts[TYPE] = feature.short
     texts[TOLERANCE] = f"{feature.tolerance:.1f}"
     texts[WEIGHT] = f"{feature.weight:.2f}"
     return texts

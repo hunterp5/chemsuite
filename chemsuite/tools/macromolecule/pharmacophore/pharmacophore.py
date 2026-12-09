@@ -13,7 +13,11 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Pharmacophores in the viewer: building one from a pocket, and the panel that lists them.
+"""Pharmacophores in the viewer: the panel that lists them, and building one from a pocket.
+
+Opening the tool opens the panel, and while it is open every visible ligand shows the points a
+feature can be placed on by hand (``annotations.py``); its Build… button opens the dialog that
+builds a whole pharmacophore at once.
 
 The hypotheses live with the document (``macromolecule/workspace/pharmacophores.py``) and are
 drawn by the viewer itself; this module is the bridge between them and the Pharmacophores
@@ -89,7 +93,6 @@ class Pocket:
 def pocket(ctx: ToolContext) -> Pocket | str:
     """The ligand the viewer has in hand, or why there is none: the focused ligand, or the pose
     of the table's current row, whichever the pocket is showing."""
-    from ..rows import LIGAND_COLUMN, mol_of
     from ..tool import macromolecule_workspace
 
     workspace = macromolecule_workspace(ctx)
@@ -107,14 +110,7 @@ def pocket(ctx: ToolContext) -> Pocket | str:
     atoms = np.flatnonzero(mine)
     if not len(atoms):
         return "Focus a ligand in the viewer, or select one's atoms"
-    smiles = ""
-    if session.pose is not None and session.pose_row is not None:
-        table = ctx.table
-        if LIGAND_COLUMN in table and table.kind(LIGAND_COLUMN) == "structure":
-            (given,) = ctx.structure_inputs(LIGAND_COLUMN, [session.pose_row])
-            row_mol = mol_of(given)
-            if row_mol is not None:
-                smiles = Chem.MolToSmiles(Chem.RemoveHs(row_mol))
+    smiles = row_smiles(ctx, session)
     protein = shown.name if session.pose is not None else shown.id
     if protein not in ctx.table.assets:
         return "This ligand's protein is not in the document"
@@ -127,6 +123,21 @@ def pocket(ctx: ToolContext) -> Pocket | str:
         smiles=smiles,
         selected=shown.selected & mine & shown.active,
     )
+
+
+def row_smiles(ctx: ToolContext, session) -> str:
+    """The bond orders of the pose the viewer shows, from its row's molecule; "" where there
+    is no pose or the row has no molecule to give them."""
+    from ..rows import LIGAND_COLUMN, mol_of
+
+    if session.pose is None or session.pose_row is None:
+        return ""
+    table = ctx.table
+    if LIGAND_COLUMN not in table or table.kind(LIGAND_COLUMN) != "structure":
+        return ""
+    (given,) = ctx.structure_inputs(LIGAND_COLUMN, [session.pose_row])
+    row_mol = mol_of(given)
+    return "" if row_mol is None else Chem.MolToSmiles(Chem.RemoveHs(row_mol))
 
 
 def _picked_ligand(session):
@@ -238,12 +249,14 @@ def add_feature(ctx: ToolContext, id: str, kind: str) -> bool:
     return store.add_feature(id, Feature.make(kind, center)) is not None
 
 
-def open_pharmacophores(ctx: ToolContext):
-    """Open the Pharmacophores panel, docked beside the pocket, or bring the open one up to
-    date (Tools ▸ Pharmacophores)."""
+def open_pharmacophores(ctx: ToolContext, state: dict | None = None):
+    """Open the Pharmacophores panel, docked beside the pocket, with the annotation points of
+    every visible ligand to place features on by hand; or bring the open one up to date
+    (Tools ▸ Pharmacophores)."""
     from chemsuite.macromolecule.ui.pharmacophores import PharmacophorePanel
 
     from ..tool import TOOL_ID, macromolecule_workspace
+    from .annotations import Annotator, attach
 
     workspace = macromolecule_workspace(ctx)
     store = workspace.pharmacophores
@@ -258,17 +271,35 @@ def open_pharmacophores(ctx: ToolContext):
     if isinstance(panel, PharmacophorePanel):
         panel.fill(listed())
         return panel
+    holder: list[Annotator] = []
+
+    def lit(chosen) -> None:
+        light(ctx, chosen)
+        if holder:
+            holder[0].relight()
+
+    def annotate(on: bool) -> None:
+        if holder:
+            holder[0].set_on(on)
+
     panel = PharmacophorePanel(
         listed(),
         show=lambda id, on: store.set_visible(id, on),
         show_feature=lambda id, index, on: store.set_feature_visible(id, index, on),
         remove=lambda id: store.remove(id),
-        lit=lambda chosen: light(ctx, chosen),
+        lit=lit,
         set_feature=lambda id, index, feature: store.set_feature(id, index, feature),
         add_feature=lambda id, kind: add_feature(ctx, id, kind),
         remove_feature=lambda id, index: store.remove_feature(id, index),
         rename=lambda id, name: store.rename(id, name),
+        build=lambda: build(ctx),
+        annotate=annotate,
     )
+    annotator = Annotator(ctx, panel.ids, panel.choose)
+    annotator.on = not (isinstance(state, dict) and state.get("annotate") is False)
+    panel.set_annotating(annotator.on)
+    holder.append(annotator)
+    attach(panel, annotator)
 
     def changed() -> None:
         """The store changed (one was added, hidden, moved with its protein or forgotten), or
@@ -286,11 +317,21 @@ def open_pharmacophores(ctx: ToolContext):
         store.changed.connect(changed),
         session.proteinsChanged.connect(changed),
         session.selectionChanged.connect(picked),
+        annotator.stop,
     ]
     picked()
     panel.destroyed.connect(lambda *_: [stop() for stop in stops])
     ctx.add_panel(panel, panel.title(), beside=ctx.find_panel(TOOL_ID))
+    annotator.start()
     return panel
+
+
+def build(ctx: ToolContext):
+    """The panel's Build…: a whole pharmacophore at once, from the pocket, the ligand or the
+    part of it picked."""
+    from .pharmacophore_dialog import open_pharmacophore_dialog
+
+    return open_pharmacophore_dialog(ctx)
 
 
 def light(ctx: ToolContext, chosen: Sequence[tuple[str, int]]) -> bool:
@@ -316,5 +357,5 @@ def viewer_panel(ctx: ToolContext):
 
 def restore_pharmacophores(ctx: ToolContext, state: dict):
     """Reopen the panel with the document (the hypotheses were saved with the protein
-    workspace)."""
-    return open_pharmacophores(ctx)
+    workspace), annotating as it was left."""
+    return open_pharmacophores(ctx, state)

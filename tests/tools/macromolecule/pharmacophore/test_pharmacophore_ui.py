@@ -88,9 +88,10 @@ def test_the_panel_lists_each_hypothesis_with_its_features_under_it(opened) -> N
     assert top.text(0) == "1CRN site" and top.text(6) == "1CRN · 3 features"
     assert panel.title() == "Pharmacophore: 1CRN site"
     assert top.childCount() == 4  # three features and the exclusion volumes
-    assert top.child(0).text(1) == "Acceptor"
+    assert top.child(0).text(1) == "Acc"  # the abbreviation, its name in the tooltip
+    assert top.child(0).toolTip(1).startswith("Acceptor.")
     assert top.child(0).checkState(5) == Qt.CheckState.Checked  # a direction is asked for
-    assert top.child(2).text(1) == "Hydrophobe" and top.child(2).text(2) == "1.4"
+    assert top.child(2).text(1) == "Hyd" and top.child(2).text(2) == "1.4"
     assert top.child(3).text(0) == "1 exclusion volume"
     # opening it twice fills the one panel rather than docking a second
     assert _panel(opened) is panel
@@ -181,7 +182,7 @@ def test_the_store_outliving_the_viewer_changes_nothing_in_a_closed_window(opene
 
 def test_the_panel_reopens_with_the_document(opened) -> None:
     panel = _panel(opened)
-    assert panel.state() == {}
+    assert panel.state() == {"annotate": True}
     again = pharmacophore.restore_pharmacophores(ToolContext(opened), {})
     assert again is panel
 
@@ -322,7 +323,7 @@ def test_a_features_type_can_be_changed_and_takes_its_direction_with_it(opened) 
     changed = store.get(kept.id).hypothesis.features[0]
     assert changed.kind == DONOR and changed.directed  # a donor is directed too
     assert changed.direction == HYPOTHESIS.features[0].direction
-    assert item.text(1) == "Donor"
+    assert item.text(1) == "Don"
 
     box.setCurrentIndex(box.findData(HYDROPHOBE))  # a hydrophobe carries no direction
     delegate.setModelData(box, panel.rows.model(), at)

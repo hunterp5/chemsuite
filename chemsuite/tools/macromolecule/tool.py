@@ -182,6 +182,9 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
     if state is None:
         centre_over(window, ctx.parent)
     panel.setFocus()
+    from .pharmacophore.annotations import viewer_opened
+
+    viewer_opened(ctx)  # an open Pharmacophores panel puts its points on the new viewer
     return panel
 
 

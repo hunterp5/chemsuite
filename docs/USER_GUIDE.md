@@ -2247,7 +2247,7 @@ own menus and the right-click menus:
 - **Display:** **Show**, **Hide**, **Color** and **Label** (on the selection), **Hydrogens**
   (on every protein) and **Surface ▸** (below).
 - **Tools:** **Prepare…**, **Inspect…**, **Minimize…**, **Simulate…** and **Simulations**,
-  **Dock…** and **Rescore Poses…** (below), **Pharmacophore…** and **Pharmacophores** (below), **Measure ▸**, **Ligands to
+  **Dock…** and **Rescore Poses…** (below), **Pharmacophores** (below), **Measure ▸**, **Ligands to
   Table** and **Interactions to Table** (below).
 - **View:** **Frame Selection** (F), **Reset View**, **Ligand ▸** (**Focus ▸** a ligand in
   its pocket, **Pocket Surface ▸**, **Clear Focus**), **Interactions**, **Interaction Types ▸**,
@@ -3116,9 +3116,38 @@ hydrogen bond or a ring has to point, and where the receptor itself leaves no ro
 volumes). chemsuite keeps a pharmacophore in the frame of the protein it was worked out in, so
 it belongs to that pocket and is saved with the document.
 
-**Tools ▸ Pharmacophore…** builds one from the ligand the pocket is showing — the focused
-ligand, or the 3D ligand of the table's current row while its pose is shown. Picking a
-ligand's atoms is enough on its own when nothing is focused. **From** says what is read:
+**Tools ▸ Pharmacophores** opens the Pharmacophores panel, docked beside the pocket, and puts
+**annotation points** on every ligand the viewer is drawing — each shown protein's ligands, and
+the 3D ligand of the table's current row while its pose is shown — so several ligands can be
+worked on at once. A point is a place a feature could go:
+
+- **On the ligand**, a sphere around an atom or a group, colored by its type. A point that is
+  more than one type (a hydroxyl oxygen is a donor and an acceptor) is **white**, and clicking
+  it asks which. A metal-binding type (Met) is offered only on an atom within 2.8 Å of a metal
+  in a shown protein.
+- **Out from the ligand**, a smaller sphere on a thin line back to its atom: a **projected**
+  feature, where the partner of a hydrogen bond, a halogen bond or a stacked ring would sit (2.9 Å
+  out for a hydrogen bond, 3.0 Å for a halogen bond, 3.5 Å either side of a ring). A ligand
+  meets a projected feature when its own donor, acceptor, ring or halogen points into it. Only
+  atoms whose partner's place is known get one: a donor or acceptor with two or more heavy
+  neighbors (an amide NH, a ring nitrogen, an ether oxygen), a donor whose hydrogens are placed
+  and do not spin, a nitrile, a carbonyl, carboxylate or nitro oxygen (two, at its lone pairs)
+  and an amide or aniline NH₂ (two, at its hydrogens). A hydroxyl, a thiol, an ammonium or a
+  primary amine gets none, because its hydrogen or lone pair could be anywhere around its bond.
+
+**Click a point** to add its feature, with the direction, cone and tolerance an automatic
+build would give it, to the pharmacophore chosen in the list. When none is chosen, or the chosen
+one belongs to another protein, a new one (**Pharmacophore 1**, 2, …) is started on the clicked
+ligand's protein and chosen, so the next click adds to it. Clicking a point the pharmacophore
+already has does nothing. The points of the chosen pharmacophore's features are drawn lit. A
+click with **Shift**, **Ctrl** or **Alt** held selects the atom under a point as usual, which is
+how you pick atoms for **Add Feature** or **Build… ▸ Selection** while the points are shown.
+**Annotate** in the panel turns the points on and off, and is kept with the document.
+
+**Build…** in the panel builds a whole pharmacophore at once from the ligand the pocket is
+showing — the focused ligand, or the 3D ligand of the table's current row while its pose is
+shown. Picking a ligand's atoms is enough on its own when nothing is focused. **From** says
+what is read:
 
 - **Pocket**: the interactions the ligand actually makes with the protein — its hydrogen bonds
   (with their directions), halogen bonds, hydrophobic contacts, charges, stacked rings and
@@ -3137,11 +3166,22 @@ The dialog follows the viewer while it is open: focus another ligand, pick other
 to another row and it builds from that instead, with the name following too until you type one
 of your own.
 
-**Tools ▸ Pharmacophores** opens the list, docked beside the pocket. Each pharmacophore is a
-row with its features under it: the feature's name, its type, the tolerance its sphere is drawn
-with, its weight, whether it is **Optional** (a feature the pocket asks for that the ligand's
-own chemistry cannot provide: a match does not have to meet it), whether its **Direction** is
-asked for, and what it was made from.
+In the list each pharmacophore is a row with its features under it: the feature's name, its
+type, the tolerance its sphere is drawn with, its weight, whether it is **Optional** (a feature
+the pocket asks for that the ligand's own chemistry cannot provide: a match does not have to
+meet it), whether its **Direction** is asked for, and what it was made from. Types are shown by
+MOE's abbreviations, with the full name in the tooltip:
+
+| Type | Abbreviation | Projected |
+|---|---|---|
+| Acceptor | Acc | Acc2 |
+| Donor | Don | Don2 |
+| Hydrophobe | Hyd | |
+| Negative (anion) | Ani | |
+| Positive (cation) | Cat | |
+| Aromatic ring | Aro | PiN |
+| Metal | Met | |
+| Halogen bond | XB | XB2 |
 
 - A row's **check box in the first column** shows or hides it in the pocket — the whole
   pharmacophore, or one feature of it. Hiding a feature only stops it being drawn; it still
@@ -3151,7 +3191,10 @@ asked for, and what it was made from.
   **Optional** and **Direction**. Clearing Direction leaves the feature's sphere and drops its
   cone: a match no longer has to follow it, and ticking the box again asks for exactly the
   direction and the width that were asked before. Changing a type to one that carries no direction (a hydrophobe, a charge) drops it for
-  good. The drawing in the pocket follows every change.
+  good. Choosing a projected type (Acc2, Don2, PiN, XB2) for a feature with a direction moves
+  it out to where the partner sits, with a sphere half as wide again; choosing the plain type
+  moves it back onto its atom. A projected feature has no Direction box: where it sits already
+  says which way the interaction goes. The drawing in the pocket follows every change.
 - **Add Feature** puts one feature of the type you choose at the center of whatever is selected
   in the viewer, in the pharmacophore chosen in the list — a hydrophobe on a side chain the
   ligand should reach, say. It waits for a selection and for one pharmacophore to be chosen.
@@ -3161,8 +3204,8 @@ asked for, and what it was made from.
 In the pocket a feature is a translucent sphere as wide as its tolerance, colored by type
 (acceptor red, donor blue, hydrophobe gray, negative magenta, positive emerald, aromatic
 ring green, metal gold, halogen bond cyan), with a cone along its direction where one is asked
-for; an exclusion volume is a small gray sphere. A pharmacophore is drawn only while its
-protein is shown.
+for, and a projected feature has a thin line back to its atom; an exclusion volume is a small
+gray sphere. A pharmacophore is drawn only while its protein is shown.
 
 **File ▸ Export Pharmacophore** lists everything the document keeps, by name; choosing one asks
 where to put it and whether to write a **MOE `.ph4`** or a **LigandScout `.pml`**. **File ▸
@@ -3190,6 +3233,14 @@ Within that:
   type, so widen it again by hand if you had.
 - A feature you disabled is not written, which is what disabling it says.
 - A name with a space in it comes back from a `.ph4` with an underscore instead: that format's
+- A **projected feature** is written to a `.ph4` as its own `Acc2`, `Don2` or `PiN` record,
+  ahead of every other feature, because Phase reads a projection right after a donor, acceptor
+  or ring record as that record's direction. How Phase treats a projection with no record
+  before it has not been checked. One read back from a `.ph4` with no plain feature of its type right before
+  it is a projected feature again. A `.pml` has no projected feature of its own, so it is
+  written as the feature it was projected from, pointing at it — which is what a LigandScout
+  vector says — and comes back as that directed feature. A projected halogen bond (XB2) is left
+  out of a `.ph4` with the halogen bond.
   header has no room for a space. A `.pml` keeps the name as it is.
 - An aromatic ring without a direction is still a ring to chemsuite, but Phase turns one into a
   hydrophobe when it reads the file, so give a ring its normal before exporting for Phase.

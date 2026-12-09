@@ -415,7 +415,15 @@ class RhiView(QRhiWidget):
             self.camera.turn(delta.x(), delta.y())
         self.camera_changed()
 
+    def claim_click(self, event: QMouseEvent, double: bool) -> bool:
+        """Whether a subclass takes this click (or double click) for something drawn over the
+        atoms — an annotation point — so no atom is picked under it. None does here."""
+        return False
+
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if self._press is not None and not self._dragged and self.claim_click(event, False):
+            self._press = self._last = None
+            return
         if self._press is not None and not self._dragged:
             pos = event.position()
             atom = self.atom_at(pos.x(), pos.y())
@@ -427,6 +435,8 @@ class RhiView(QRhiWidget):
         self._dragged = False
 
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        if self.claim_click(event, True):
+            return
         if event.button() == Qt.MouseButton.LeftButton:
             pos = event.position()
             self.atomDoubleClicked.emit(self.atom_at(pos.x(), pos.y()))

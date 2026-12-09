@@ -150,3 +150,56 @@ def test_the_selected_feature_is_lit_through_the_look_and_not_the_mesh() -> None
     assert others[:, 4].any() and (others[:, 4] == SELECTED).sum() < lit.sum()
     _, none = drawn([Shown("h1", HYPOTHESIS)], selected=[("h2", 0)])
     assert not none[:, 4].any()  # another hypothesis's selection lights nothing here
+
+
+def _annotated():
+    from rdkit import Chem
+    from rdkit.Chem import AllChem
+
+    from chemsuite.pharmacophore.annotate import annotate
+
+    mol = Chem.AddHs(Chem.MolFromSmiles("CC(=O)Nc1ccccc1"))
+    AllChem.EmbedMolecule(mol, randomSeed=7)
+    return annotate(Chem.RemoveHs(mol))
+
+
+def test_annotation_points_show_around_their_atom_and_projected_ones_are_small() -> None:
+    from chemsuite.macromolecule.look.pharmacophore import (
+        ANNOTATION_MARGIN,
+        ANNOTATION_MIN,
+        PROJECTED_RADIUS,
+        annotation_radii,
+    )
+
+    points = _annotated()
+    radii = annotation_radii(points, [0.8] * len(points))  # spacefill-sized atoms
+    for point, radius in zip(points, radii, strict=True):
+        expected = PROJECTED_RADIUS if point.projected else 0.8 + ANNOTATION_MARGIN
+        assert radius == expected
+    sticks = annotation_radii(points, [0.1] * len(points))
+    assert min(r for p, r in zip(points, sticks, strict=True) if not p.projected) == ANNOTATION_MIN
+
+
+def test_annotation_points_are_one_mesh_owned_by_no_atom_lit_through_the_look() -> None:
+    from chemsuite.macromolecule.look.pharmacophore import (
+        MIXED_RGB,
+        annotation_radii,
+        annotations_drawn,
+    )
+
+    points = _annotated()
+    radii = annotation_radii(points, [0.2] * len(points))
+    mesh, look = annotations_drawn(points, radii, lit=[0])
+    assert len(mesh) == len(look) and (mesh.owner == NO_OWNER).all()
+    assert (look[:, 4] == SELECTED).any() and (look[:, 4] == 0.0).any()
+    keep = np.array([not p.projected for p in points])
+    assert not keep.all()
+    plain, _ = annotations_drawn([p for p in points if not p.projected], radii[keep])
+    assert len(mesh) > len(plain)  # projected points add spheres and their leashes
+    mixed = [p for p in points if len(p.kinds) > 1]
+    if mixed:
+        rgb = [tuple(np.round(row[:3], 3)) for row in look]
+        assert tuple(np.round(np.array(MIXED_RGB, np.float32), 3)) in rgb
+    assert tuple(np.round(np.array(COLORS[ACCEPTOR], np.float32), 3)) in {
+        tuple(np.round(row[:3], 3)) for row in look
+    }
