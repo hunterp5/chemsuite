@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The Macromolecule Viewer: draws and edits
+"""The Protein Viewer: draws and edits
 :class:`chemsuite.macromolecule.structure.model.Structure` objects.
 
 :mod:`.view` draws with the GPU; the rest (panel, session, tree, sequence) arrive with it.

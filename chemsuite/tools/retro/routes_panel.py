@@ -328,7 +328,7 @@ class RoutesPanel(ToolPanel):
         self.steps.horizontalHeader().setStretchLastSection(True)
         self.steps.hide()  # until a step is opened
 
-        self.empty = QLabel("Chemistry ▸ Retrosynthesis fills this pane.")
+        self.empty = QLabel("Chemistry ▸ Retrosynthesis ▸ Perform fills this pane.")
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.empty.setEnabled(False)
 

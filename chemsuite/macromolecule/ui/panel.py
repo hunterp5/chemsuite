@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The Macromolecule Viewer panel: layout and wiring only.
+"""The Protein Viewer panel: layout and wiring only.
 
 The viewer is a workspace of its own, in a window of its own (``ToolContext.add_window``) whose
 menu bar is :mod:`.menubar` (files, copying, selecting, display, ligand work, the camera). The
@@ -271,7 +271,7 @@ class MacromoleculePanel(ToolPanel):
             self.session.clear_selection()
 
     def title(self) -> str:
-        return "Macromolecule Viewer"
+        return "Protein Viewer"
 
     def close_viewer(self) -> None:
         """Close the viewer's window."""

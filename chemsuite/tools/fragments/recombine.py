@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Chemistry ▸ Enumerate ▸ Recombine Fragments: new molecules from a BRICS fragment pool."""
+"""Chemistry ▸ Enumerate ▸ Fragments: new molecules from a BRICS fragment pool."""
 
 from __future__ import annotations
 

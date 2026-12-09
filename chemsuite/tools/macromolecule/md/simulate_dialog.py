@@ -65,7 +65,7 @@ def chosen_platform(box: QComboBox) -> tuple[str, int]:
 
 PLATFORM_HELP = ("Where OpenMM runs: Auto takes the fastest that works. The platforms, and "
                  "each GPU where there are several, are listed once OpenMM has run (or "
-                 "Settings ▸ External ▸ Test).")  # fmt: skip
+                 "Edit ▸ Settings ▸ External ▸ Test).")  # fmt: skip
 
 
 class SimulateFields:

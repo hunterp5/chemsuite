@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The Macromolecule Viewer tool: its window, open, fetch (a stub opener: no network), ligand
+"""The Protein Viewer tool: its window, open, fetch (a stub opener: no network), ligand
 rows on request, the table link."""
 
 from __future__ import annotations
@@ -114,7 +114,7 @@ def test_the_table_only_opens_the_viewer(window) -> None:
 def test_the_viewer_is_a_button_on_the_menu_bar(window, monkeypatch) -> None:
     bar = window.menuBar()
     titles = [a.text().replace("&", "") for a in bar.actions()]
-    button = bar.actions()[titles.index("Macromolecule")]
+    button = bar.actions()[titles.index("Protein")]
     if bar.isNativeMenuBar():  # macOS: a menu holding the viewer
         assert button.menu().actions() == [window.tool_action("protein")]
         return
@@ -140,7 +140,7 @@ def test_the_viewer_opens_as_its_own_window(window, qtbot, monkeypatch) -> None:
         d.widget() is panel for d in window.tool_panels.docks
     )  # not a dock: not dockable
     assert viewer.menuBar() is panel.menu_bar and viewer.width() >= window.width() * 0.8
-    assert viewer.windowTitle() == f"Macromolecule Viewer — {window.document_name}"
+    assert viewer.windowTitle() == f"Protein Viewer — {window.document_name}"
     assert panel.views.currentWidget() is panel.empty  # no structures yet
     assert not panel.empty.findChildren(QPushButton)  # an empty workspace: File ▸ Open…
     assert tool.open_viewer(ToolContext(window)) is panel  # brought forward, not a second one

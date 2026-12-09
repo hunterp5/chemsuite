@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Layout and Log, at the right end of the menu bar, and tools' buttons on it (Macromolecule).
+"""Layout and Log, at the right end of the menu bar, and tools' buttons on it (Protein).
 
 Windows and Linux show them as two buttons in the menu bar's corner. macOS has one menu bar
 for the whole app, so they go in a Window menu there instead.

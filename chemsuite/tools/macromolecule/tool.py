@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The Macromolecule button on the menu bar: the Macromolecule Viewer, a workspace of its own
+"""The Protein button on the menu bar: the Protein Viewer, a workspace of its own
 for macromolecules, in a window of its own. The table is only the way in: what the viewer does
 (prepare, minimize, dock, rescore) is in the viewer's own menus.
 
@@ -77,7 +77,7 @@ FILE_FILTER = "Structure files (*.pdb *.ent *.cif *.mmcif *.pdb.gz *.ent.gz *.ci
 
 
 def open_viewer(ctx: ToolContext, state: dict | None = None):
-    """Bring the open Macromolecule Viewer forward, or open one (with *state* when reopening)."""
+    """Bring the open Protein Viewer forward, or open one (with *state* when reopening)."""
     from chemsuite.macromolecule.ui.panel import (
         ALIGN,
         CLEAR,
@@ -501,9 +501,9 @@ def restore_inspect(ctx: ToolContext, state: dict):
 TOOLS = [
     Tool(
         id=TOOL_ID,
-        title="Macromolecule Viewer",
+        title="Protein Viewer",
         menu=(),
-        bar_button="&Macromolecule",
+        bar_button="&Protein",
         open=open_viewer,
         restore=lambda ctx, state: open_viewer(ctx, state),
         requires=("gemmi",),

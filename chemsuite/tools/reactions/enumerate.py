@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Chemistry ▸ Enumerate Products."""
+"""Chemistry ▸ Reaction ▸ Perform Reaction."""
 
 from __future__ import annotations
 
@@ -60,7 +60,7 @@ FOUND = "Products Found"
 
 class EnumerateDialog(ToolDialog):
     def __init__(self, ctx: ToolContext) -> None:
-        super().__init__(ctx.parent, "Enumerate Products", guide="enumerate-products")
+        super().__init__(ctx.parent, "Perform Reaction", guide="perform-reaction")
         self.ctx = ctx
         self.files: dict[int, Path] = {}  # reactant slot -> building block file
         self.singles: dict[int, str] = {}  # reactant slot -> one typed or drawn structure
@@ -378,7 +378,7 @@ def finish_rows(ctx: ToolContext, oids: np.ndarray, products: list[list[str]]) -
             PRODUCT: (oids, StructureColumn.from_parsed(blobs, texts)),
             FOUND: (oids, [float(len(p)) for p in products]),
         },
-        label="Enumerate Products",
+        label="Perform Reaction",
     )
     made = sum(1 for p in products if p)
     several = sum(1 for p in products if len(p) > 1)

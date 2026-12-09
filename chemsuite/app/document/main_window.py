@@ -132,9 +132,9 @@ MENU_ORDER: dict[tuple[str, ...], tuple[str, ...]] = {
     ("Data",): ("cluster", "binning"),
     ("Tools",): ("calculator", "notepad"),
     ("Chemistry", "3D"): ("conformers", "superpose"),
-    ("Chemistry", "Reaction"): ("split-reaction", "retrosynthesis", "enumerate-products"),
+    ("Chemistry", "Reaction"): ("enumerate-products", "split-reaction"),
     ("Chemistry", "Decompose"): ("rgroups", "fragments", "central-ring"),
-    ("Chemistry", "Enumerate"): ("enumerate-products", "rgroup-library", "recombine"),
+    ("Chemistry", "Enumerate"): ("rgroup-library", "recombine"),
 }
 
 
@@ -615,6 +615,9 @@ class MainWindow(QMainWindow):
         calculate, three_d = _menu(chemistry, "Calculate"), _menu(chemistry, "3D")
         chemistry.addSeparator()
         similarity = _menu(chemistry, "Si&milarity")  # first of the other tools
+        # created here so their order does not hang on which tool module loads first
+        chem_names = ("Reaction", "Retrosynthesis", "Enumerate", "Decompose", "Desi&gn")
+        chem_menus = {n: _menu(chemistry, n) for n in chem_names}
         data = _menu(bar, "&Data")
         self._building = "Data ▸ Table ▸ Operations"
         table_menu = _menu(data, "&Table")  # Operations ▸, then Statistics
@@ -672,6 +675,7 @@ class MainWindow(QMainWindow):
             ("Chemistry", "Calculate"): calculate,
             ("Chemistry", "3D"): three_d,
             ("Chemistry", "Similarity"): similarity,
+            **{("Chemistry", n.replace("&", "")): m for n, m in chem_menus.items()},
             ("Data",): data,
             ("Data", "Search"): search,
             ("Data", "Plot"): plot,
@@ -681,7 +685,6 @@ class MainWindow(QMainWindow):
             ("Data", "MedChem"): medchem,
             ("Data", "SAR"): sar,
             ("Data", "QSAR"): qsar,
-            ("Design",): _menu(bar, "Desi&gn"),  # after Data, and &Data holds Alt+D
         }
         #: tools in these menus go before this action instead of at the end
         self._tool_slots = {("Data", "Search"): search_tools, ("Data",): plots_end}
@@ -693,15 +696,16 @@ class MainWindow(QMainWindow):
         data.addSeparator()  # the Browser, in a section of its own at the bottom
         data.addAction(self._tool_actions[BROWSER_TOOL])
 
-        self._building = "Settings"  # after the Macromolecule button; there is no Help
-        settings = bar.addMenu("&Settings")
+        self._building = "Edit ▸ Settings"  # at the bottom of Edit; there is no Help menu
+        edit.addSeparator()
+        settings = _menu(edit, "&Settings")
         for page, title in PAGES.items():  # the first takes Ctrl+, (the Preferences key)
             first = page == "appearance"
             keys = [QKeySequence.StandardKey.Preferences, "Ctrl+,"] if first else None
             command = "app.settings" if first else f"settings.{page}"
             settings.addAction(A(command, f"{title}…", lambda p=page: self.open_settings(p), keys))
         status = QAction("Status &Bar", self, checkable=True, toggled=self._set_status_bar)
-        register("view.status_bar", "Status Bar", "Settings")
+        register("view.status_bar", "Status Bar", self._building)
         self._commands["view.status_bar"] = self._status_bar_action = status
         settings.addAction(status)
         settings.addSeparator()

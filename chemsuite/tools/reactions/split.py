@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Chemistry ▸ Split Reaction."""
+"""Chemistry ▸ Reaction ▸ Parse."""
 
 from __future__ import annotations
 
@@ -58,7 +58,7 @@ def column_names(
 
 class SplitReactionDialog(ToolDialog):
     def __init__(self, ctx: ToolContext) -> None:
-        super().__init__(ctx.parent, "Split Reaction", guide="split-reactions")
+        super().__init__(ctx.parent, "Parse Reactions", guide="parse-reactions")
         self.ctx = ctx
 
         inputs = self.section("Input")
@@ -146,7 +146,7 @@ def finish(
     if not columns:
         ctx.show_message("Could not read a reaction in these rows")
         return {}
-    written = ctx.apply_results(columns, label="Split Reaction")
+    written = ctx.apply_results(columns, label="Parse Reactions")
     failed = sum(1 for row in split if row is None)
     message = (
         f"Split {plural(len(oids) - failed, 'reaction')} into {plural(len(written), 'column')}"

@@ -42,18 +42,17 @@ Each document has its own window. From top to bottom:
   | Menu | Holds |
   |---|---|
   | File | New, New from Shown Rows, New from Selected Rows, Open, Append, Merge, Save, Export ▸ Table, Visible Rows, Selected Rows or Conformers (SDF), Close (clears the window to a new, empty document; with other windows open it closes this one) |
-  | Edit | Undo, Copy and Paste, selecting rows (Select All, Invert, Clear, Delete Selection) |
+  | Edit | Undo, Copy and Paste, selecting rows (Select All, Invert, Clear, Delete Selection); Settings ▸ at the bottom |
   | Tools | Random ▸ (Random Numbers and Random Rows) and Standardize Values; Calculator and Notepad; Sketcher |
-  | Chemistry | Standardize; Calculate ▸ (Descriptors, pKa) and 3D ▸ (Generate Conformers, Superpose); Similarity ▸ (Similarity Search, Diverse Subset), Reaction ▸ (Split Reactions, Retrosynthesis), Enumerate ▸ (Reaction Products, R-Groups on a Core, Recombine Fragments), Decompose ▸ (R-Group Decomposition, Fragments, Central Ring), Routes |
+  | Chemistry | Standardize; Calculate ▸ (Descriptors, pKa) and 3D ▸ (Generate Conformers, Superpose); Similarity ▸ (Search, Diverse Subset), Reaction ▸ (Perform Reaction, Parse), Retrosynthesis ▸ (Perform, Browse Routes), Enumerate ▸ (Prepare Reagents, R-Groups on a Core, Fragments), Decompose ▸ (R-Group Decomposition, Fragments, Central Ring), Design ▸ (Generate, Optimize, Fine-tune; Campaign, Models) |
   | Data | Table ▸ and Lists ▸; Scoring ▸, Cluster and Bin Values; Plot ▸, Dimensionality Reduction ▸, MedChem ▸, Constellation Plot, TMAP and Chemical Space Network; SAR ▸; Search ▸ and Filters; Browser |
   | Data ▸ Table | Operations ▸ (Add Compound, Add Rows, Add Column, Split Column, Join Columns), Statistics |
   | Data ▸ Search | Search Rows, Find and Replace, Advanced Search, Structure and Reaction Search, Clear Highlighting, Show All Rows |
-  | Design | Generate |
   | Data ▸ Dimensionality Reduction | PCA, UMAP, t-SNE, PaCMAP; Self-Organizing Map, Generative Topographic Map |
   | Data ▸ Plot | Scatter, Line, Bar Chart, Histogram, Box Plot, Density, Radar, 3D Scatter, 3D Landscape |
   | Data ▸ MedChem | BOILED-Egg, Golden Triangle, Lipophilic Efficiency (LipE) |
-  | Macromolecule | A button, not a menu: opens the Macromolecule Viewer, the workspace for proteins, with its own menus (on macOS, a menu holding Macromolecule Viewer) |
-  | Settings | Theme, Hotkeys, External and General (each its own dialog), Status Bar, User Guide (this guide), Log Folder, About |
+  | Protein | A button, not a menu: opens the Protein Viewer, the workspace for proteins, with its own menus (on macOS, a menu holding Protein Viewer) |
+  | Edit ▸ Settings | Theme, Hotkeys, External and General (each its own dialog), Status Bar, User Guide (this guide), Log Folder, About |
 
   - Every command that a tool adds appears in these menus. If a command is grayed out, its
     tooltip says why: for example, there is no structure column, or an external program is
@@ -117,7 +116,7 @@ Each document has its own window. From top to bottom:
     semicolon. It stays for about eight seconds.
   - At the far right: the row and selection counts ("200 rows · 3 selected").
 
-  Settings ▸ Status Bar hides or shows it.
+  Edit ▸ Settings ▸ Status Bar hides or shows it.
 
 ### Tool dialogs
 
@@ -457,7 +456,7 @@ row has the same height.
   into view for the first time can appear a moment after its row, and while a row or column is
   being resized its drawing is stretched to fit until the new one is made. The rows just above
   and below the window are drawn ahead.
-  New documents start at the height under Settings ▸ Theme (110 pixels to begin with), and
+  New documents start at the height under Edit ▸ Settings ▸ Theme (110 pixels to begin with), and
   changing it there resizes every open table.
 - Drag a column's edge to make that column wider or narrower.
 
@@ -499,9 +498,9 @@ or SMARTS, or click **Draw…** and draw the query in the sketcher.
   or No in a "Reaction Search" column.
 - Search runs in the background and works on all, shown or selected rows.
 
-### Split Reactions
+### Parse Reactions
 
-Chemistry ▸ Reaction ▸ Split Reactions… writes the parts of each reaction as structure columns.
+Chemistry ▸ Reaction ▸ Parse… writes the parts of each reaction as structure columns.
 
 - **One per role**: a Reactants, an Agents and a Products column, each holding all of that
   role's components.
@@ -510,9 +509,9 @@ Chemistry ▸ Reaction ▸ Split Reactions… writes the parts of each reaction 
 - **Keep atom map numbers** is off by default, so the same molecule compares equal across
   reactions in structure search, duplicates and descriptors.
 
-### Reaction Products
+### Perform Reaction
 
-Chemistry ▸ Enumerate ▸ Reaction Products… applies a reaction template to building blocks.
+Chemistry ▸ Reaction ▸ Perform Reaction… applies a reaction template to building blocks.
 
 - **Reaction**: a named reaction, or **Custom** to write your own. The named ones are grouped:
   - **Coupling**: amide (from an acid or an acyl chloride), sulfonamide, urea, carbamate,
@@ -586,7 +585,7 @@ attachment point, ready for [R-Groups on a Core](#r-groups-on-a-core): acetyl ch
 - Reagents of another kind are counted in the message rather than quietly skipped, and
   **cancelling** keeps the rows already prepared.
 - When no reaction template fits the bond you want, this is the way to build the library;
-  when one does, [Reaction Products](#reaction-products) needs no preparation step at all.
+  when one does, [Perform Reaction](#perform-reaction) needs no preparation step at all.
 
 ### R-Groups on a Core
 
@@ -622,7 +621,7 @@ choose on one numbered core — the other direction from
 
 ### Recombine Fragments
 
-Chemistry ▸ Enumerate ▸ Recombine Fragments… builds new molecules from the BRICS fragments
+Chemistry ▸ Enumerate ▸ Fragments… builds new molecules from the BRICS fragments
 in the table. Two pieces are joined only where the BRICS rules allow (RDKit's `BRICSBuild`),
 so an acyl goes onto an amine or linker, never straight onto an aromatic carbon.
 
@@ -1130,7 +1129,7 @@ descriptors, conformers, clustering, maps and searches.
     made ahead, structures being read) stop with them. Background work alone stops without
     asking.
   - When the last document window closes, everything closes with it: the Log, Sketcher and
-    Macromolecule Viewer windows, the worker processes and external programs such as AutoDock
+    Protein Viewer windows, the worker processes and external programs such as AutoDock
     Vina, together with anything they started. Nothing keeps running after chemsuite is
     gone, and a save that was cut short leaves the old file as it was.
   - Results from a job are never written into a different document.
@@ -1138,8 +1137,8 @@ descriptors, conformers, clustering, maps and searches.
   - The computer is kept awake while jobs run.
   - When a job that took more than 30 seconds finishes or fails while chemsuite is not in
     front, the dock icon (taskbar on Windows) asks for attention and a desktop notification
-    names the job and its result. Settings ▸ General ▸ **Notify when a long job finishes** turns
-    the notification off.
+    names the job and its result. Edit ▸ Settings ▸ General ▸ **Notify when a long job finishes**
+    turns the notification off.
 
 ---
 
@@ -2118,7 +2117,7 @@ it, so the 2D view works on any computer. On Windows, if the graphics card canno
 (common on remote desktops, virtual machines and VDI), Windows draws it in software instead:
 slower, but it works. chemsuite checks the graphics when it starts; where 3D cannot be drawn,
 the viewer stays in 2D, the 3D switch and the 3D plot types are grayed out, and their
-tooltips give the reason. Settings ▸ General ▸ 3D graphics can force software drawing
+tooltips give the reason. Edit ▸ Settings ▸ General ▸ 3D graphics can force software drawing
 (Windows and Linux) or turn 3D off.
 
 #### Sites of Metabolism in the Browser
@@ -2152,19 +2151,17 @@ Its accuracy, what counts as a site and the limits are the same as the tool's, i
 atom is the measured one about three times in five, and scores cannot be compared between
 molecules.
 
-### Macromolecules
+### Protein Viewer
 
-The **Macromolecule** button on the menu bar (Ctrl+Shift+R; on macOS, **Macromolecule ▸
-Macromolecule Viewer**) opens a workspace for macromolecules —
-proteins, nucleic acids, glycans and their complexes: a window of its own, titled after the
-document, with its own menu bar (on macOS the menu bar at the top of the screen switches to the
-viewer's menus while it is in front). It is not docked beside the table; it closes with its
-document and reopens with it, in the same size and place, and the panels docked in it (the
-preparation report, Inspect, Pharmacophores, docking poses) arranged as you left them: beside,
-stacked, tabbed or floating. Their headers have the same **Arrange** menu as the panels beside
-the table, with the window's four edges. The table is only the way in:
-everything the viewer does (preparing, minimizing, docking, rescoring) is in its own menus and
-the right-click menus:
+The **Protein** button on the menu bar (Ctrl+Shift+R; on macOS, **Protein ▸ Protein Viewer**) opens
+a workspace for macromolecules — proteins, nucleic acids, glycans and their complexes: a window of
+its own, titled after the document, with its own menu bar (on macOS the menu bar at the top of the
+screen switches to the viewer's menus while it is in front). It is not docked beside the table; it
+closes with its document and reopens with it, in the same size and place, and the panels docked in
+it (the preparation report, Inspect, Pharmacophores, docking poses) arranged as you left them:
+beside, stacked, tabbed or floating. Their headers have the same **Arrange** menu as the panels
+beside the table, with the window's four edges. The table is only the way in: everything the viewer
+does (preparing, minimizing, docking, rescoring) is in its own menus and the right-click menus:
 
 - **File:** **Open…** (Ctrl+O; PDB or mmCIF files, gzipped or not, and session files,
   `.cspx`), **Fetch Structure…** (Ctrl+Shift+O; download by ID, below),
@@ -2758,7 +2755,7 @@ named, since its movement is then not its own.
 | **Salt** | 150 mM | NaCl added beside the neutralizing ions. |
 | **Water in Frames** | Keep | Frames hold the whole box, so the water can be studied later. Unticked, they hold the complex alone, about a tenth the size. |
 | **Seed** | Random | The thermostat's seed. The same seed on the same machine repeats a run. |
-| **Platform** | Auto | Where OpenMM runs. Auto takes the fastest that works; the platforms, and each GPU where there are several ("CUDA · 1: …"), are listed once OpenMM has run this session (or after Settings ▸ External ▸ Test). |
+| **Platform** | Auto | Where OpenMM runs. Auto takes the fastest that works; the platforms, and each GPU where there are several ("CUDA · 1: …"), are listed once OpenMM has run this session (or after Edit ▸ Settings ▸ External ▸ Test). |
 
 The settings are remembered until chemsuite closes. A run waits only for another run, never for
 the rest of chemsuite's work, so the table and the viewer stay free while it goes. Only one run
@@ -3202,7 +3199,7 @@ uses it.
    `chemsuite-openmm` in Miniforge's `envs` folder.
    On Windows and macOS, the file's first lines give one more command, which installs
    `openmmforcefields`. The environment takes about 3.5 GB.
-3. In **Settings ▸ External**, set **OpenMM Python** to that environment's `python`
+3. In **Edit ▸ Settings ▸ External**, set **OpenMM Python** to that environment's `python`
    and press **Test**. It reports the OpenMM, openmmforcefields and OpenFF versions and each
    platform a calculation can run on: **CUDA** on an NVIDIA graphics card, **OpenCL**, **CPU**.
 
@@ -3214,7 +3211,7 @@ used when no **OpenMM Python** is set.
 
 ### Retrosynthesis
 
-Chemistry ▸ Reaction ▸ Retrosynthesis plans synthetic routes to each structure with
+Chemistry ▸ Retrosynthesis ▸ Perform… plans synthetic routes to each structure with
 [AiZynthFinder](https://github.com/MolecularAI/aizynthfinder) (AstraZeneca, MIT). A
 neural-network policy proposes reactions, a tree search takes the molecule apart, and a route
 counts as **solved** when every precursor it ends on is in a stock file you supply.
@@ -3230,7 +3227,7 @@ environment:
 1. Create an environment with Python 3.10–3.12, for example
    `conda create -n aizynth python=3.12`.
 2. In it, run `python -m pip install aizynthfinder "pyarrow>=19,<26"`.
-3. In **Settings ▸ External**, set **AiZynthFinder Python** to that environment's
+3. In **Edit ▸ Settings ▸ External**, set **AiZynthFinder Python** to that environment's
    `python` and press **Test**: it reports the AiZynthFinder version it found.
 4. Press **Download…** on the **AiZynthFinder config** row and choose a folder. chemsuite
    fetches AiZynthFinder's public USPTO policies, ring-breaker policy, filter and the ZINC stock
@@ -3280,8 +3277,8 @@ Until both are set, Retrosynthesis says what is missing and will not run.
 
 #### The Routes pane
 
-Chemistry ▸ Routes shows the routes found in this document. It saves with the document, so a
-reopened file still has its routes.
+Chemistry ▸ Retrosynthesis ▸ Browse Routes shows the routes found in this document. It saves
+with the document, so a reopened file still has its routes.
 
 - **Target** picks which searched structure to look at, with its number of routes.
 - The **route table** lists each route: solved or not, its score, how many steps it has, and
@@ -3310,9 +3307,9 @@ reopened file still has its routes.
 
 ### Generate molecules
 
-Design ▸ Generate asks [REINVENT 4](https://github.com/MolecularAI/REINVENT4) (AstraZeneca,
-Apache-2.0) for new molecules and opens them as a table, so every descriptor, model, plot and
-chemical-space view in chemsuite applies to them straight away.
+Chemistry ▸ Design ▸ Generate asks [REINVENT 4](https://github.com/MolecularAI/REINVENT4)
+(AstraZeneca, Apache-2.0) for new molecules and opens them as a table, so every descriptor, model,
+plot and chemical-space view in chemsuite applies to them straight away.
 
 Everything runs on your own machine, in REINVENT's own Python environment. chemsuite writes a
 configuration file, starts REINVENT on it and reads the molecules back; nothing about your
@@ -3325,7 +3322,7 @@ always lives in a separate environment.
    file's header has the full recipe: a conda environment, a `git clone`, then
    `python install.py cu126 -d none`. A GPU is optional — a thousand molecules take about five
    seconds on one and ten on a CPU.
-2. In **Settings ▸ External**, set **REINVENT Python** to that environment's `python` and press
+2. In **Edit ▸ Settings ▸ External**, set **REINVENT Python** to that environment's `python` and press
    **Test**: it reports the REINVENT version it found. On Windows, an environment inside WSL
    works too — set **REINVENT Python (WSL)** to its Linux path instead (such as
    `/home/you/miniconda3/envs/reinvent4/bin/python`). It is used when no **REINVENT Python** is
@@ -3394,14 +3391,14 @@ is missing and will not run.
 
 ### Optimize molecules
 
-Design ▸ Optimize trains the generator instead of only sampling it. Each step generates a batch,
-chemsuite scores every molecule in it, and REINVENT learns from the score before generating the
-next one. Over a few hundred steps the molecules move towards what the objective asks for, and the
-Campaign pane shows whether they are.
+Chemistry ▸ Design ▸ Optimize trains the generator instead of only sampling it. Each step generates
+a batch, chemsuite scores every molecule in it, and REINVENT learns from the score before generating
+the next one. Over a few hundred steps the molecules move towards what the objective asks for, and
+the Campaign pane shows whether they are.
 
 The scoring is chemsuite's own, in chemsuite's own Python: the same desirability curves as the MPO
 column, computed from the SMILES REINVENT just invented. It needs the same set-up as Generate —
-REINVENT's interpreter and the priors under Settings ▸ External — and nothing more.
+REINVENT's interpreter and the priors under Edit ▸ Settings ▸ External — and nothing more.
 
 - **Objective** is the heart of it: one row per endpoint, each with a desirability curve and a
   weight, exactly as the MPO dialog works. What differs is the first cell, because a molecule that
@@ -3500,11 +3497,11 @@ REINVENT's interpreter and the priors under Settings ▸ External — and nothin
 
 ### The Campaign pane
 
-Design ▸ Campaign shows what a campaign is doing, or did: the generator, how far it got, the last
-and best score, how many molecules were valid, and the score curve — each step's mean score, with
-the best so far behind it. A run that has stopped improving shows it at a glance. Every score
-there is a step's mean; the **best molecule** a finished run reached is named separately, since a
-single molecule usually scores higher than any batch's average.
+Chemistry ▸ Design ▸ Campaign shows what a campaign is doing, or did: the generator, how far it got,
+the last and best score, how many molecules were valid, and the score curve — each step's mean
+score, with the best so far behind it. A run that has stopped improving shows it at a glance. Every
+score there is a step's mean; the **best molecule** a finished run reached is named separately,
+since a single molecule usually scores higher than any batch's average.
 
 The campaigns belong to the document, not to the pane, so closing the pane does not stop a run,
 reopening it picks the run back up, and saving the document keeps every campaign with its curve
@@ -3523,9 +3520,9 @@ the document lists the campaign but holds none of its files.
 
 ### Fine-tune a generator
 
-Design ▸ Fine-tune teaches a generator the molecules you give it. The stock priors know PubChem;
-a fine-tuned model knows your series, and Generate and Optimize can use it in the prior's place.
-It needs the same set-up as Generate — REINVENT's interpreter and the priors under
+Chemistry ▸ Design ▸ Fine-tune teaches a generator the molecules you give it. The stock priors know
+PubChem; a fine-tuned model knows your series, and Generate and Optimize can use it in the prior's
+place. It needs the same set-up as Generate — REINVENT's interpreter and the priors under Edit ▸
 Settings ▸ External — and a GPU is worth having here more than anywhere else in chemsuite.
 
 - **Structures** and **Rows** are the molecules to train on; blank cells are skipped. Twenty is
@@ -3555,10 +3552,10 @@ pane is how one survives.
 
 ### The Models pane
 
-Design ▸ Models lists the models this document has fine-tuned: what each one was trained on, how
-many epochs it ran, which epoch was kept and its loss, and how big it is. **Generate from This…**
-opens Generate with the model already chosen, **Save a Copy…** writes the file somewhere of your
-own, and **Remove** takes it out of the document — the file itself is left where it is, since a
+Chemistry ▸ Design ▸ Models lists the models this document has fine-tuned: what each one was trained
+on, how many epochs it ran, which epoch was kept and its loss, and how big it is. **Generate from
+This…** opens Generate with the model already chosen, **Save a Copy…** writes the file somewhere of
+your own, and **Remove** takes it out of the document — the file itself is left where it is, since a
 run may be using it.
 
 ### Using a fine-tuned model
@@ -3807,7 +3804,7 @@ cached per column, so a second run on the same column is much faster.
 
 ### Similarity Search
 
-Chemistry ▸ Similarity ▸ Similarity Search… scores compounds against one or more references,
+Chemistry ▸ Similarity ▸ Search… scores compounds against one or more references,
 in several ways at once.
 
 **Search in:**
@@ -4442,7 +4439,7 @@ a map exists) draws the map as a colored image, with each compound a point at it
 
 ## 16. Settings
 
-The **Settings** menu (after Macromolecule) opens each group of settings in a dialog of its own:
+The **Settings** menu (at the bottom of Edit) opens each group of settings in a dialog of its own:
 **Theme…** (Ctrl+,), **Hotkeys…**, **External…** and **General…**, then **Status Bar**.
 Changes preview immediately in every window. **OK** keeps them, **Cancel** puts everything
 back, and **Reset** returns that dialog's settings to their defaults. Below them is what used
@@ -4466,10 +4463,10 @@ padlock.
   Log on macOS) shows the session's log. Filter it by level and text. A job's messages
   (Show Messages on the Jobs tab) show with the job's name above the list; click it to show
   every message again. Double-click a message from a job to find the job on the Jobs tab.
-- **Settings ▸ Log Folder** opens the folder of log files to attach to a bug report. If
+- **Edit ▸ Settings ▸ Log Folder** opens the folder of log files to attach to a bug report. If
   chemsuite ever closes by itself, `crash.log` there says where it was at that moment.
-- **Settings ▸ User Guide** opens this guide; **About** (in the chemsuite menu on macOS) shows
-  the version and license.
+- **Edit ▸ Settings ▸ User Guide** opens this guide; **About** (in the chemsuite menu on macOS)
+  shows the version and license.
 - If chemsuite hits an unexpected error, it shows a report you can copy. The details are also
   written to the log.
 
@@ -4477,7 +4474,7 @@ padlock.
 
 ## 18. Keyboard shortcuts
 
-You can change any of these in Settings ▸ Hotkeys.
+You can change any of these in Edit ▸ Settings ▸ Hotkeys.
 
 | Action | Shortcut |
 |---|---|
@@ -4495,5 +4492,5 @@ You can change any of these in Settings ▸ Hotkeys.
 | Scatter plot | Ctrl+Shift+P |
 | Filters | Ctrl+Shift+F |
 | Browser | Ctrl+Shift+B |
-| Settings ▸ Theme | Ctrl+, |
+| Edit ▸ Settings ▸ Theme | Ctrl+, |
 | Larger / Smaller Structures / Reset Structure Size | Ctrl+= / Ctrl+- / Ctrl+0 |

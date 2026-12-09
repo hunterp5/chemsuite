@@ -183,7 +183,7 @@ def test_a_scoped_log_window_shows_its_own_work_until_show_all(qtbot) -> None:
         window = LogWindow(runner, book, scope=VIEWER)
         qtbot.addWidget(window)
         window.show()
-        assert window.windowTitle() == "Macromolecule Viewer Log"
+        assert window.windowTitle() == "Protein Viewer Log"
         assert [j.title for j in window.jobs.ordered()] == ["Preparing 1ABC…"]
         assert [e.message for e in window.messages.model.rows] == ["repaired 3 residues"]
         window.show_all.setChecked(True)

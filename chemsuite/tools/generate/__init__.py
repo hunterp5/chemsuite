@@ -14,4 +14,5 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Design ▸ Generate: the bridge between the table and REINVENT (docs/GENERATE_PLAN.md)."""
+"""Chemistry ▸ Design ▸ Generate: the bridge between the table and REINVENT
+(docs/GENERATE_PLAN.md)."""

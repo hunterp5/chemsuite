@@ -17,7 +17,7 @@
 """The panes of one window, and every way of arranging them.
 
 A :class:`DockHost` belongs to a window with panes docked around its central widget: the
-document window (the table) and a tool window that holds panels of its own (the Macromolecule
+document window (the table) and a tool window that holds panels of its own (the Protein
 Viewer). It owns the window's panel docks and is the only code that moves them:
 
 * a new panel joins the last one as a tab, or takes a share of the window when it is the first;

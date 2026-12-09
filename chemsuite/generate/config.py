@@ -265,7 +265,7 @@ def ready_problem(settings: Settings, native_text: str = "", wsl_text: str = "")
     """Why REINVENT cannot run, or ``""`` when it can be tried. Starts no process."""
     found = interpreter(settings, native_text, wsl_text)
     if found is None:
-        return "REINVENT is not set up: set its Python under Settings ▸ External"
+        return "REINVENT is not set up: set its Python under Edit ▸ Settings ▸ External"
     if not found.wsl and is_app_python(found.python):
         return "That interpreter is the one running chemsuite: REINVENT needs its own environment"
     return ""

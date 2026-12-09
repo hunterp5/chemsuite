@@ -509,5 +509,5 @@ def missing_prior_for(key: str, priors: Path) -> str:
         return ""
     return (
         f"{generator.title} needs {generator.prior}, which is not in the priors folder. "
-        "Download the priors under Settings ▸ External."
+        "Download the priors under Edit ▸ Settings ▸ External."
     )

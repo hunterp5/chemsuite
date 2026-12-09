@@ -13,7 +13,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Design ▸ Fine-tune…: what the dialog refuses, the options it builds, and what a run leaves."""
+"""Chemistry ▸ Design ▸ Fine-tune…: what the dialog refuses, the options it builds, and what a
+run leaves."""
 
 from __future__ import annotations
 

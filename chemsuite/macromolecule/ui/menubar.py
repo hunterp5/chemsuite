@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The Macromolecule Viewer's menu bar: the viewer is a window of its own, so everything it
+"""The Protein Viewer's menu bar: the viewer is a window of its own, so everything it
 does is here (and in the right-click menus), not in toolbar buttons.
 
 - File: open structures and sessions, fetch, save the shown structures, the session, the

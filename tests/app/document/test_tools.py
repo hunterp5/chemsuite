@@ -40,12 +40,11 @@ def chem(window):
 
 def test_menu_bar_order(window) -> None:
     titles = [a.text().replace("&", "") for a in window.menuBar().actions()]
-    assert titles[:8] == ["File", "Edit", "Tools", "Chemistry", "Data", "Design",
-                          "Macromolecule", "Settings"]  # fmt: skip
+    assert titles[:6] == ["File", "Edit", "Tools", "Chemistry", "Data", "Protein"]
     if window.menuBar().isNativeMenuBar():  # macOS: Layout and Log in a Window menu
-        assert titles[8:] == ["Window"]
+        assert titles[6:] == ["Window"]
     else:  # at the right end of the menu bar
-        assert titles[8:] == []
+        assert titles[6:] == []
         assert window.layout_button.text() == "Layout"
         assert window.log_button.text() == "Log"
     data = window.menuBar().actions()[4].menu()
@@ -102,23 +101,22 @@ def test_tools_fill_slots_among_menu_commands(window) -> None:
     assert operations == ["Add Compound…", "Add Rows…", "Add Column…", "Split Column…",
                           "Join Columns…"]  # fmt: skip
     similarity = submenu(menus["Chemistry"], "Similarity")
-    assert visible(similarity) == ["Similarity Search…", "Diverse Subset…"]
+    assert visible(similarity) == ["Search…", "Diverse Subset…"]
     assert visible(submenu(menus["Data"], "Scoring")) == ["MPO Score…", "Selectivity…"]
     decompose = submenu(menus["Chemistry"], "Decompose")
     assert visible(decompose) == ["R-Group Decomposition…", "Fragments…", "Central Ring…"]
     enumerate_ = submenu(menus["Chemistry"], "Enumerate")
     assert visible(enumerate_) == [
-        "Reaction Products…",
         "Prepare Reagents…",  # before the tool that uses what it prepares
         "R-Groups on a Core…",
-        "Recombine Fragments…",
+        "Fragments…",
     ]
     assert not {"Structure Viewer", "Browser"} & set(visible(menus["Chemistry"]))
     three_d = submenu(menus["Chemistry"], "3D")
     assert visible(three_d) == ["Generate Conformers…", "Superpose…"]
     top = [a.text().replace("&", "") or "—" for a in menus["Chemistry"].actions()]
     assert top == ["Standardize…", "—", "Calculate", "3D", "—", "Similarity", "Reaction",
-                   "Enumerate", "Decompose", "Routes"]  # fmt: skip
+                   "Retrosynthesis", "Enumerate", "Decompose", "Design"]  # fmt: skip
     assert "Generate Conformers…" not in visible(menus["Chemistry"])
     calculate = submenu(menus["Chemistry"], "Calculate")
     assert visible(calculate) == [
@@ -130,7 +128,9 @@ def test_tools_fill_slots_among_menu_commands(window) -> None:
         "ADMET…",
     ]
     reaction = submenu(menus["Chemistry"], "Reaction")
-    assert visible(reaction) == ["Split Reactions…", "Retrosynthesis…"]
+    assert visible(reaction) == ["Perform Reaction…", "Parse…"]
+    retro = submenu(menus["Chemistry"], "Retrosynthesis")
+    assert visible(retro) == ["Perform…", "Browse Routes"]
     assert not {"Preferences…", "Status Bar"} & set(visible(menus["Edit"]))
     assert "Sketcher…" not in visible(menus["Chemistry"])
     edit = visible(menus["Edit"])

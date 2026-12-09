@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The Macromolecule Viewer panel: session, tree, sequence strip, menus, state."""
+"""The Protein Viewer panel: session, tree, sequence strip, menus, state."""
 
 from __future__ import annotations
 
@@ -1040,7 +1040,7 @@ def test_the_viewers_own_keys_while_focus_is_inside(panel, qtbot) -> None:
 
     from chemsuite.app.shell.windows import ToolWindow
 
-    window = ToolWindow(panel, "Macromolecule Viewer", name=lambda: "", menu_bar=panel.menu_bar)
+    window = ToolWindow(panel, "Protein Viewer", name=lambda: "", menu_bar=panel.menu_bar)
     with qtbot.waitActive(window):  # a shortcut needs its window active
         window.show()
         window.activateWindow()
@@ -1105,9 +1105,9 @@ def test_closing_the_viewer_window_lets_go_of_the_document(qtbot, table, monkeyp
     monkeypatch.setattr(graphics, "_problem", None)
     stopped = []
     panel = MacromoleculePanel(table, watch_current=lambda follow: lambda: stopped.append(True))
-    window = ToolWindow(panel, "Macromolecule Viewer", name=lambda: "Kinases",
+    window = ToolWindow(panel, "Protein Viewer", name=lambda: "Kinases",
                         menu_bar=panel.menu_bar, on_close=panel.close_panel)  # fmt: skip
-    assert window.windowTitle() == "Macromolecule Viewer — Kinases"
+    assert window.windowTitle() == "Protein Viewer — Kinases"
     assert window.menuBar() is panel.menu_bar
     window.show()
     window.close()
@@ -1187,7 +1187,7 @@ def test_the_pinned_sequence_menu_keeps_its_shortcut(panel, qtbot) -> None:
 
     from chemsuite.app.shell.windows import ToolWindow
 
-    window = ToolWindow(panel, "Macromolecule Viewer", name=lambda: "", menu_bar=panel.menu_bar)
+    window = ToolWindow(panel, "Protein Viewer", name=lambda: "", menu_bar=panel.menu_bar)
     with qtbot.waitActive(window):  # a shortcut needs its window active
         window.show()
         window.activateWindow()

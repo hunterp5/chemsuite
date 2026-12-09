@@ -14,7 +14,8 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Chemistry ▸ Retrosynthesis, and the Routes pane it fills (docs/RETRO_PLAN.md)."""
+"""Chemistry ▸ Retrosynthesis ▸ Perform, and the Routes pane it fills (Browse Routes;
+docs/RETRO_PLAN.md)."""
 
 from __future__ import annotations
 
@@ -43,8 +44,8 @@ def _routes(ctx: ToolContext, state: dict | None = None):
 TOOLS = (
     Tool(
         id="retrosynthesis",
-        title="Retrosynthesis…",
-        menu=("Chemistry", "Reaction"),
+        title="Perform…",
+        menu=("Chemistry", "Retrosynthesis"),
         open=_search,
         requires=("rdkit",),
         needs_structures=True,
@@ -53,8 +54,8 @@ TOOLS = (
     ),
     Tool(
         id=ROUTES_TOOL_ID,
-        title="Routes",
-        menu=("Chemistry",),
+        title="Browse Routes",
+        menu=("Chemistry", "Retrosynthesis"),
         open=_routes,
         restore=_routes,
         requires=("rdkit",),

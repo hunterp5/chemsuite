@@ -14,7 +14,8 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Design ▸ Generate…, Optimize… and Fine-tune… (docs/GENERATE_PLAN.md, phases 1, 3 and 4)."""
+"""Chemistry ▸ Design ▸ Generate…, Optimize… and Fine-tune… (docs/GENERATE_PLAN.md, phases 1, 3
+and 4)."""
 
 from __future__ import annotations
 
@@ -60,7 +61,7 @@ TOOLS = (
     Tool(
         id="generate",
         title="Generate…",
-        menu=("Design",),
+        menu=("Chemistry", "Design"),
         open=_generate,
         requires=("rdkit",),
         tip="Generate molecules from the chosen structures with a local REINVENT install: "
@@ -69,7 +70,7 @@ TOOLS = (
     Tool(
         id="optimize",
         title="Optimize…",
-        menu=("Design",),
+        menu=("Chemistry", "Design"),
         open=_optimize,
         requires=("rdkit",),
         tip="Train a local REINVENT install to generate molecules that score well on an "
@@ -78,7 +79,7 @@ TOOLS = (
     Tool(
         id="fine_tune",
         title="Fine-tune…",
-        menu=("Design",),
+        menu=("Chemistry", "Design"),
         open=_tune,
         requires=("rdkit",),
         separator_after=True,
@@ -88,7 +89,7 @@ TOOLS = (
     Tool(
         id=CAMPAIGN_TOOL_ID,
         title="Campaign",
-        menu=("Design",),
+        menu=("Chemistry", "Design"),
         open=_campaigns,
         restore=_campaigns,
         requires=("rdkit",),
@@ -97,7 +98,7 @@ TOOLS = (
     Tool(
         id=MODELS_TOOL_ID,
         title="Models",
-        menu=("Design",),
+        menu=("Chemistry", "Design"),
         open=_models,
         restore=_models,
         requires=("rdkit",),

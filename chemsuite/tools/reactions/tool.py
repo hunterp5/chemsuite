@@ -14,7 +14,8 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Data ▸ Search ▸ Reaction Search, Split Reaction and Enumerate Products."""
+"""Data ▸ Search ▸ Reaction Search; Chemistry ▸ Reaction ▸
+Perform Reaction and Parse."""
 
 from __future__ import annotations
 
@@ -52,7 +53,7 @@ TOOLS = (
     ),
     Tool(
         id="split-reaction",
-        title="Split Reactions…",
+        title="Parse…",
         menu=("Chemistry", "Reaction"),
         open=_split,
         requires=("rdkit",),
@@ -61,8 +62,8 @@ TOOLS = (
     ),
     Tool(
         id="enumerate-products",
-        title="Reaction Products…",
-        menu=("Chemistry", "Enumerate"),
+        title="Perform Reaction…",
+        menu=("Chemistry", "Reaction"),
         open=_enumerate,
         requires=("rdkit",),
         needs_structures=True,

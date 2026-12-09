@@ -103,7 +103,7 @@ TOOLS = (
     ),
     Tool(
         id="recombine",
-        title="Recombine Fragments…",
+        title="Fragments…",
         menu=BUILD,
         open=_recombine,
         requires=("rdkit",),

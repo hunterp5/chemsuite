@@ -70,7 +70,7 @@ class FragmentsDialog(ToolDialog):
             "Cut at",
             Segmented((("brics", "BRICS"), ("recap", "RECAP")), "brics"),
             help="BRICS cuts 16 kinds of bond and labels each open end with the environment "
-            "it came from, which Recombine Fragments needs. RECAP cuts 11 retrosynthetic "
+            "it came from, which Enumerate ▸ Fragments needs. RECAP cuts 11 retrosynthetic "
             "bonds and writes every open end as a plain *.",
         )
         self.min_size = QSpinBox()
@@ -88,7 +88,7 @@ class FragmentsDialog(ToolDialog):
             "",
             self.plain,
             help="Write every open end as * rather than a numbered BRICS label, so the same "
-            "piece counts once however it was cut. Recombine Fragments needs the labels.",
+            "piece counts once however it was cut. Enumerate ▸ Fragments needs the labels.",
         )
 
         output = self.section("Output")

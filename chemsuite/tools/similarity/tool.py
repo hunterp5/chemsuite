@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Chemistry ▸ Similarity ▸ Similarity Search…, Diverse Subset…; Data ▸ Cluster…"""
+"""Chemistry ▸ Similarity ▸ Search…, Diverse Subset…; Data ▸ Cluster…"""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def _dialog(name: str):
 TOOLS = (
     Tool(
         id="similarity",
-        title="Similarity Search…",
+        title="Search…",
         menu=("Chemistry", "Similarity"),
         open=_dialog("search"),
         requires=("rdkit",),

@@ -19,7 +19,7 @@ It opens from the **Log** button at the right of the menu bar (Window ▸ Log on
 the jobs indicator in the status bar. A job's row shows its messages; a message from a job
 shows that job's row.
 
-The table and the Macromolecule Viewer each have one (a *scope*: ``TABLE`` or ``VIEWER``),
+The table and the Protein Viewer each have one (a *scope*: ``TABLE`` or ``VIEWER``),
 showing only their own work until **Show All** is ticked. A job belongs where it was started
 (:attr:`Job.origin`); a message to its job's scope, else to the viewer's when a viewer module
 wrote it (:data:`VIEWER_LOGGERS`).
@@ -40,7 +40,7 @@ from .jobs_ui import FAILED_COLOUR, JobsPanel
 from .log_ui import LogPanel
 
 JOBS, MESSAGES = 0, 1
-TITLES = {TABLE: "Log", VIEWER: "Macromolecule Viewer Log"}
+TITLES = {TABLE: "Log", VIEWER: "Protein Viewer Log"}
 #: loggers whose messages, written outside a job, are the viewer's
 VIEWER_LOGGERS = (
     "chemsuite.macromolecule",
@@ -82,7 +82,7 @@ class LogWindow(QWidget):
         self.tabs.addTab(self.messages, "Messages")
         self.show_all = QCheckBox("Show All")
         self.show_all.setToolTip(
-            "Show the jobs and messages of the table and the Macromolecule Viewer alike"
+            "Show the jobs and messages of the table and the Protein Viewer alike"
         )
         if scope is not None:
             self.jobs.accepts = lambda job: job.origin == scope

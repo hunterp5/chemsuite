@@ -273,8 +273,10 @@ def test_status_bar_is_slim_while_a_job_runs(window, qtbot) -> None:
 def test_the_settings_menu_holds_each_page_the_status_bar_and_help(window) -> None:
     bar = window.menuBar()
     titles = [a.text() for a in bar.actions()]
-    assert "&Help" not in titles and titles.index("&Settings") == titles.index("&Macromolecule") + 1
-    settings = next(a.menu() for a in bar.actions() if a.text() == "&Settings")
+    assert "&Help" not in titles and "&Settings" not in titles
+    edit = next(a.menu() for a in bar.actions() if a.text() == "&Edit")
+    assert edit.actions()[-1].text() == "&Settings"  # at the bottom of Edit
+    settings = edit.actions()[-1].menu()
     names = [a.text() for a in settings.actions() if not a.isSeparator()]
     assert names == [
         "Theme…", "Hotkeys…", "External…", "General…", "Status &Bar",

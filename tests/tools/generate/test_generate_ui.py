@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Design ▸ Generate…: what the dialog refuses, and what a finished run does."""
+"""Chemistry ▸ Design ▸ Generate…: what the dialog refuses, and what a finished run does."""
 
 from __future__ import annotations
 
@@ -296,9 +296,11 @@ class TestTheTool:
         from chemsuite.app.document.main_window import registered_tools
 
         found = [tool for tool in registered_tools() if tool.id == "generate"]
-        assert found and found[0].menu == ("Design",)
+        assert found and found[0].menu == ("Chemistry", "Design")
 
     def test_the_design_menu_holds_it(self, window) -> None:
         titles = [a.text().replace("&", "") for a in window.menuBar().actions()]
-        design = window.menuBar().actions()[titles.index("Design")].menu()
+        assert "Design" not in titles
+        chemistry = window.menuBar().actions()[titles.index("Chemistry")].menu()
+        design = next(a.menu() for a in chemistry.actions() if a.text() == "Desi&gn")
         assert "Generate…" in [a.text().replace("&", "") for a in design.actions()]
