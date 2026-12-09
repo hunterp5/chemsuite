@@ -22,7 +22,7 @@
 
 Reads the CSVs ``curate.py`` wrote and fits through **chemsuite's own Auto QSAR engine** —
 ``qsar.features.build`` for the pool and ``qsar.fit.fit`` for the search — so the shipped model
-is the same kind of object the Data ▸ QSAR tool produces and the app applies it with no
+is the same kind of object the Analyze ▸ QSAR tool produces and the app applies it with no
 scikit-learn at run time. This is ``scripts/permeability/train.py`` with two endpoints of its
 own; nothing here reimplements modelling.
 

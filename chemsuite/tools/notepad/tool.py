@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Tools ▸ Notepad: each use opens a new note in a pane of its own; the notes are saved with
+"""Data ▸ Notepad: each use opens a new note in a pane of its own; the notes are saved with
 the document (a document part), so typing marks it as needing a save."""
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ def open_notepad(ctx: ToolContext, note_id: str | None = None):
 TOOL = Tool(
     id=TOOL_ID,
     title="Notepad",
-    menu=("Tools",),
+    menu=("Data",),
     open=lambda ctx: open_notepad(ctx),
     restore=lambda ctx, state: open_notepad(ctx, str(state.get("note") or "") or None),
     tip="Notes with fonts, colors, bullets and numbering, kept with the document; each "

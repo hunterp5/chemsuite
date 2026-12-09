@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Tools ▸ Standardize Values…: a value column and its unit column (nM, µM, mg/mL…) as one new
+"""Data ▸ Standardize Values…: a value column and its unit column (nM, µM, mg/mL…) as one new
 column, every row in the unit chosen."""
 
 from __future__ import annotations

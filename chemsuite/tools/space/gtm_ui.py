@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Data ▸ Dimensionality Reduction ▸ Generative Topographic Map…: train a map
+"""Plot ▸ Dimensionality Reduction ▸ Generative Topographic Map…: train a map
 (``analysis.gtm``), write each compound's place and log-likelihood, keep the map in the
 document as an asset, and open the GTM Landscape plot on it."""
 

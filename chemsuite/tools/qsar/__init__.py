@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Data ▸ QSAR: fit a model on the table's data, apply a saved one, refine it with new rows.
+"""Analyze ▸ QSAR: fit a model on the table's data, apply a saved one, refine it with new rows.
 
 The bridge between the table and :mod:`chemsuite.qsar`, which knows nothing about either Qt or
 the document. This package reads the columns, hands the engine a feature pool, writes the

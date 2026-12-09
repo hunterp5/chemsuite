@@ -43,7 +43,7 @@ TABLE, VIEWER, GLOBAL = "table", "viewer", "global"
 class Command:
     id: str
     title: str
-    menu: str  # where it lives, e.g. "Data ▸ SAR"
+    menu: str  # where it lives, e.g. "Analyze ▸ SAR"
     defaults: tuple[str, ...] = ()
     scope: str = TABLE  # the window it works in, or GLOBAL
 

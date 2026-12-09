@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Data ▸ Dimensionality Reduction ▸ PCA…, UMAP…, t-SNE… or PaCMAP…: the map's coordinates
+"""Plot ▸ Dimensionality Reduction ▸ PCA…, UMAP…, t-SNE… or PaCMAP…: the map's coordinates
 as columns, plotted.
 
 The dialog is the same for every method: Input (features, rows, and the rows the map is
@@ -45,7 +45,7 @@ IN_PROCESS = frozenset(["umap", "tsne", "pacmap"])
 
 
 class SpaceMapDialog(ToolDialog):
-    """One method's map (Data ▸ Dimensionality Reduction has an entry for each)."""
+    """One method's map (Plot ▸ Dimensionality Reduction has an entry for each)."""
 
     def __init__(self, ctx: ToolContext, method: str = "umap") -> None:
         super().__init__(ctx.parent, em.METHODS[method], guide="dimensionality-reduction")

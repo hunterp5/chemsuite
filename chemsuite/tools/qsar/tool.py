@@ -13,13 +13,13 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Data ▸ QSAR ▸ Auto QSAR…, Apply Model…, Refine Model…"""
+"""Analyze ▸ QSAR ▸ Auto QSAR…, Apply Model…, Refine Model…"""
 
 from __future__ import annotations
 
 from chemsuite.app.document.tools import Tool, ToolContext
 
-QSAR_MENU = ("Data", "QSAR")
+QSAR_MENU = ("Analyze", "QSAR")
 #: every candidate here needs these, and the engine imports them lazily
 NEEDS = ("rdkit", "sklearn", "scipy")
 

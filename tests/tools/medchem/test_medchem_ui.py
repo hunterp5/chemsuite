@@ -102,7 +102,7 @@ def test_medchem_kind_without_its_columns(chem) -> None:
     plot = chem.open_tool("scatter")
     plot.set_spec(kind="golden_triangle")
     assert plot.spec().x == "cLogP" and plot.spec().y == "MW"
-    assert plot.summary.text() == "No cLogP and MW column: use Data ▸ MedChem ▸ Golden Triangle…"
+    assert plot.summary.text() == "No cLogP and MW column: use Plot ▸ MedChem ▸ Golden Triangle…"
 
 
 def test_old_scatter_with_a_guide_reopens_as_the_medchem_kind(chem) -> None:

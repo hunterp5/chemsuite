@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Tools ▸ Notepad: notes kept with the document."""
+"""Data ▸ Notepad: notes kept with the document."""
 
 from __future__ import annotations
 

@@ -14,13 +14,13 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Tools ▸ Calculator… and Random ▸: everyday helpers at the top of the Tools menu."""
+"""Data ▸ Calculator…, Standardize Values… and Random ▸: everyday helpers in the Data menu."""
 
 from __future__ import annotations
 
 from chemsuite.app.document.tools import Tool, ToolContext
 
-MENU = ("Tools",)
+MENU = ("Data",)
 RANDOM = (*MENU, "Random")
 
 

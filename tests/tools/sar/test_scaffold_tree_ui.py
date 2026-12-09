@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Data ▸ SAR ▸ Scaffold Tree: the dialog, the tree panel and reopening it."""
+"""Analyze ▸ SAR ▸ Scaffold Tree: the dialog, the tree panel and reopening it."""
 
 from __future__ import annotations
 

@@ -128,7 +128,7 @@ class ScatterRenderer:
             return "Choose a pActivity column." if guide else "Choose number columns for X and Y."
         if guide is not None and not (spec.x in table and spec.y in table):
             needed = " and ".join(c for c in (spec.x, spec.y) if c not in table)
-            return f"No {needed} column: use Data ▸ MedChem ▸ {guide.title}…"
+            return f"No {needed} column: use Plot ▸ MedChem ▸ {guide.title}…"
         data = xy(table, spec.x, spec.y, oids)
         self.oids, self.x, self.y = data.oids, data.x, data.y
         self._draw_guide(guide)

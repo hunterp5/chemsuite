@@ -424,7 +424,7 @@ def test_colour_is_not_offered_for_structures(structures) -> None:
     assert not action.isEnabled()
 
 
-# -- Tools ▸ Sketcher -------------------------------------------------------------------------
+# -- Chemistry ▸ Sketcher -------------------------------------------------------------------------
 
 
 def test_the_sketcher_window_has_file_and_edit_menus(window, tmp_path) -> None:
@@ -440,9 +440,9 @@ def test_the_sketcher_window_has_file_and_edit_menus(window, tmp_path) -> None:
     assert [a.text() for a in menus["&File"].actions()] == ["&Save…", "Add to Table", "", "&Close"]
     edit = [a.text() for a in menus["&Edit"].actions() if not a.isSeparator()]
     main_edit = next(a.menu() for a in window.menuBar().actions() if a.text() == "&Edit")
-    assert [t for t in edit if t != "Cu&t"] == [
-        a.text() for a in main_edit.actions() if not a.isSeparator()
-    ]
+    main_items = [a.text() for a in main_edit.actions() if not a.isSeparator()]
+    editing = main_items[: main_items.index("&Delete Selection") + 1]  # not Layout or Settings
+    assert [t for t in edit if t != "Cu&t"] == editing
     assert not dialog.done_action.isEnabled() and not dialog.save_action.isEnabled()
     # Elements run down the left of the canvas.
     assert dialog.toolbar.side.geometry().right() < dialog.canvas.geometry().left()

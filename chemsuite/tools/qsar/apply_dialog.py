@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Data ▸ QSAR ▸ Apply Model…: predict with a model this document holds, or one from a file."""
+"""Analyze ▸ QSAR ▸ Apply Model…: predict with a model this document holds, or one from a file."""
 
 from __future__ import annotations
 

@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Data ▸ QSAR: the dialogs, the columns they write, and the model the document keeps.
+"""Analyze ▸ QSAR: the dialogs, the columns they write, and the model the document keeps.
 
 One test fits for real through the dialog, because that is the only way to know the table, the
 engine and the document part agree. The rest build a model straight from the engine, which is

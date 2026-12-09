@@ -38,35 +38,44 @@ def chem(window):
     return window
 
 
+def _groups(menu) -> list[list[str]]:
+    """*menu*'s visible items, split at its separators."""
+    groups: list[list[str]] = [[]]
+    for a in menu.actions():
+        if a.isSeparator():
+            groups.append([])
+        elif a.isVisible():
+            groups[-1].append(a.text().replace("&", ""))
+    return groups
+
+
 def test_menu_bar_order(window) -> None:
     titles = [a.text().replace("&", "") for a in window.menuBar().actions()]
-    assert titles[:5] == ["File", "Edit", "Tools", "Chemistry", "Data"]
+    assert titles[:6] == ["File", "Edit", "Chemistry", "Data", "Analyze", "Plot"]
     if window.menuBar().isNativeMenuBar():  # macOS: a Protein menu, and Log in a Window menu
-        assert titles[5:] == ["Protein", "Window"]
+        assert titles[6:] == ["Protein", "Window"]
     else:  # Protein, then Log, at the right end of the menu bar
-        assert titles[5:] == []
+        assert titles[6:] == []
         corner = window.menuBar().cornerWidget()
         buttons = [corner.layout().itemAt(i).widget() for i in range(corner.layout().count())]
         assert [b.text() for b in buttons] == ["Protein", "Log"]
     edit = window.menuBar().actions()[1].menu()
     bottom = [a.text() or "—" for a in edit.actions()][-5:]
     assert bottom == ["&Delete Selection", "—", "&Layout", "—", "&Settings"]
-    data = window.menuBar().actions()[4].menu()
-    groups: list[list[str]] = [[]]
-    for a in data.actions():
-        if a.isSeparator():
-            groups.append([])
-        else:
-            groups[-1].append(a.text().replace("&", ""))
+    data, analyze, plot = (window.menuBar().actions()[i].menu() for i in (3, 4, 5))
     # every group in order, the Browser in a section of its own at the bottom
-    assert groups == [
+    assert _groups(data) == [
         ["Table", "Lists"],
-        ["Scoring", "Cluster…", "Bin Values…"],
-        ["Plot", "Dimensionality Reduction", "MedChem", "Constellation Plot", "TMAP",
-         "Chemical Space Network"],
-        ["SAR", "QSAR"],
+        ["Bin Values…", "Standardize Values…", "Random"],
+        ["Calculator…", "Notepad"],
         ["Search", "Filters"],
         ["Browser"],
+    ]
+    assert _groups(analyze) == [["Scoring", "Cluster…"], ["SAR", "QSAR"]]
+    assert _groups(plot) == [
+        ["Scatter", "Line", "Bar Chart", "Histogram", "Box Plot", "Density", "Radar",
+         "3D Scatter", "3D Landscape"],
+        ["Dimensionality Reduction", "Chemical Space", "MedChem"],
     ]  # fmt: skip
     filters = next(a for a in data.actions() if a.text() == "&Filters")
     assert not filters.isCheckable()  # a plain command that shows or hides the pane
@@ -91,12 +100,13 @@ def test_tools_fill_slots_among_menu_commands(window) -> None:
     def submenu(menu, title):
         return next(a.menu() for a in menu.actions() if a.text().replace("&", "") == title)
 
-    tools = visible(menus["Tools"])
-    assert tools == ["Random", "Standardize Values…", "", "Calculator…", "Notepad", "",
-                     "Sketcher…"]  # fmt: skip
-    assert visible(submenu(menus["Tools"], "Random")) == ["Random Numbers…", "Random Rows…"]
+    assert visible(submenu(menus["Data"], "Random")) == ["Random Numbers…", "Random Rows…"]
     assert visible(submenu(menus["Data"], "Table")) == ["Operations", "Statistics…"]
-    maps = visible(submenu(menus["Data"], "Dimensionality Reduction"))
+    space = visible(submenu(menus["Plot"], "Chemical Space"))
+    assert space == ["Constellation Plot", "TMAP", "Chemical Space Network"]
+    medchem = visible(submenu(menus["Plot"], "MedChem"))
+    assert medchem == ["BOILED-Egg…", "Golden Triangle…", "Lipophilic Efficiency (LipE)…"]
+    maps = visible(submenu(menus["Plot"], "Dimensionality Reduction"))
     assert maps == [
         "PCA…", "UMAP…", "t-SNE…", "PaCMAP…", "",
         "Self-Organizing Map…", "Generative Topographic Map…",
@@ -106,7 +116,7 @@ def test_tools_fill_slots_among_menu_commands(window) -> None:
                           "Join Columns…"]  # fmt: skip
     similarity = submenu(menus["Chemistry"], "Similarity")
     assert visible(similarity) == ["Search…", "Diverse Subset…"]
-    assert visible(submenu(menus["Data"], "Scoring")) == ["MPO Score…", "Selectivity…"]
+    assert visible(submenu(menus["Analyze"], "Scoring")) == ["MPO Score…", "Selectivity…"]
     decompose = submenu(menus["Chemistry"], "Decompose")
     assert visible(decompose) == ["R-Group Decomposition…", "Fragments…", "Central Ring…"]
     enumerate_ = submenu(menus["Chemistry"], "Enumerate")
@@ -119,8 +129,8 @@ def test_tools_fill_slots_among_menu_commands(window) -> None:
     three_d = submenu(menus["Chemistry"], "3D")
     assert visible(three_d) == ["Generate Conformers…", "Superpose…"]
     top = [a.text().replace("&", "") or "—" for a in menus["Chemistry"].actions()]
-    assert top == ["Standardize…", "—", "Calculate", "3D", "—", "Similarity", "Reaction",
-                   "Retrosynthesis", "Enumerate", "Decompose", "Design"]  # fmt: skip
+    assert top == ["Sketcher…", "—", "Standardize…", "—", "Calculate", "3D", "—", "Similarity",
+                   "Reaction", "Retrosynthesis", "Enumerate", "Decompose", "Design"]  # fmt: skip
     assert "Generate Conformers…" not in visible(menus["Chemistry"])
     calculate = submenu(menus["Chemistry"], "Calculate")
     assert visible(calculate) == [
@@ -136,7 +146,6 @@ def test_tools_fill_slots_among_menu_commands(window) -> None:
     retro = submenu(menus["Chemistry"], "Retrosynthesis")
     assert visible(retro) == ["Perform…", "Browse Routes"]
     assert not {"Preferences…", "Status Bar"} & set(visible(menus["Edit"]))
-    assert "Sketcher…" not in visible(menus["Chemistry"])
     edit = visible(menus["Edit"])
     assert "Delete Selection" in edit
     assert not {"Copy Structure As", "Clear Cells", "Edit Structure…", "Lists"} & set(edit)

@@ -129,8 +129,7 @@ def registered_tools() -> tuple[Tool, ...]:
 #: a new panel takes half the window, but never less than this
 #: tools that share a submenu but come from different modules, in the order shown
 MENU_ORDER: dict[tuple[str, ...], tuple[str, ...]] = {
-    ("Data",): ("cluster", "binning"),
-    ("Tools",): ("calculator", "notepad"),
+    ("Data",): ("calculator", "notepad"),
     ("Chemistry", "3D"): ("conformers", "superpose"),
     ("Chemistry", "Reaction"): ("enumerate-products", "split-reaction"),
     ("Chemistry", "Decompose"): ("rgroups", "fragments", "central-ring"),
@@ -603,23 +602,18 @@ class MainWindow(QMainWindow):
         search.addSeparator()
         search.addAction(A("data.show_all_rows", "Show &All Rows", self.show_all_rows))
 
-        self._building = "Tools"
-        tools_menu = _menu(bar, "&Tools")  # Random ▸, Standardize Values | Calculator, Notepad | …
-        random_menu = _menu(tools_menu, "&Random")  # Random Numbers and Random Rows fill it
-        values_end, notes_end = tools_menu.addSeparator(), tools_menu.addSeparator()
-
         # the tool menus, in order (tools fill them; see chemsuite.tools.TOOL_MODULES)
         self._tool_actions: dict[str, QAction] = {}
         self._bar_buttons: list[tuple[str, QAction]] = []  # beside Log, at the right end
-        chemistry = _menu(bar, "&Chemistry")  # Standardize | Calculate ▸, 3D ▸ | the other tools
-        standardize_end = chemistry.addSeparator()
+        chemistry = _menu(bar, "&Chemistry")  # Sketcher | Standardize | Calculate ▸, 3D ▸ | …
+        sketch_end, standardize_end = chemistry.addSeparator(), chemistry.addSeparator()
         calculate, three_d = _menu(chemistry, "Calculate"), _menu(chemistry, "3D")
         chemistry.addSeparator()
         similarity = _menu(chemistry, "Si&milarity")  # first of the other tools
         # created here so their order does not hang on which tool module loads first
         chem_names = ("Reaction", "Retrosynthesis", "Enumerate", "Decompose", "Desi&gn")
         chem_menus = {n: _menu(chemistry, n) for n in chem_names}
-        data = _menu(bar, "&Data")
+        data = _menu(bar, "&Data")  # Table ▸, Lists ▸ | values, Random ▸ | Calculator, Notepad |
         self._building = "Data ▸ Table ▸ Operations"
         table_menu = _menu(data, "&Table")  # Operations ▸, then Statistics
         ops = _menu(table_menu, "&Operations")
@@ -654,44 +648,47 @@ class MainWindow(QMainWindow):
         self.addAction(self._add_to_list)
         self._building = "Data"
         data.addSeparator()
-        scoring = _menu(data, "S&coring")  # tools fill it; Cluster and Bin Values follow
-        clusters_end = data.addSeparator()
-        plot = _menu(data, "&Plot")
-        dimred = _menu(data, "&Dimensionality Reduction")  # the maps and the SOM
-        medchem = _menu(data, "&MedChem")  # then Constellation Plot, TMAP, Chemical Space Network
-        plots_end = data.addSeparator()
-        sar = _menu(data, "S&AR")  # tools fill it
-        qsar = _menu(data, "&QSAR")  # Auto QSAR and the models it saves
+        random_menu = _menu(data, "&Random")  # Bin Values and Standardize Values go before it
         data.addSeparator()
+        notes_end = data.addSeparator()  # Calculator and Notepad go before this
         data.addMenu(search)
         filters = self.filter_dock.toggleViewAction()  # shows or hides the pane, unticked
         data.addAction(A("view.filters", "&Filters", filters.trigger, "Ctrl+Shift+F"))
+        analyze = _menu(bar, "&Analyze")  # Scoring ▸, Cluster | SAR ▸ | QSAR ▸
+        scoring, clusters_end = _menu(analyze, "S&coring"), analyze.addSeparator()
+        sar, qsar = _menu(analyze, "S&AR"), _menu(analyze, "&QSAR")
+        plot = _menu(bar, "&Plot")  # the plot types | Dimensionality Reduction ▸, …
+        plots_end = plot.addSeparator()
+        dimred = _menu(plot, "&Dimensionality Reduction")  # the maps and the SOM
+        space, medchem = _menu(plot, "&Chemical Space"), _menu(plot, "&MedChem")
         menus: dict[tuple[str, ...], Any] = {
             ("File",): file_menu,
             ("File", "Export"): export_menu,
             ("Edit",): edit,
-            ("Tools",): tools_menu,
-            ("Tools", "Random"): random_menu,
             ("Chemistry",): chemistry,
             ("Chemistry", "Calculate"): calculate,
             ("Chemistry", "3D"): three_d,
             ("Chemistry", "Similarity"): similarity,
             **{("Chemistry", n.replace("&", "")): m for n, m in chem_menus.items()},
             ("Data",): data,
-            ("Data", "Search"): search,
-            ("Data", "Plot"): plot,
             ("Data", "Table"): table_menu,
-            ("Data", "Scoring"): scoring,
-            ("Data", "Dimensionality Reduction"): dimred,
-            ("Data", "MedChem"): medchem,
-            ("Data", "SAR"): sar,
-            ("Data", "QSAR"): qsar,
+            ("Data", "Random"): random_menu,
+            ("Data", "Search"): search,
+            ("Analyze",): analyze,
+            ("Analyze", "Scoring"): scoring,
+            ("Analyze", "SAR"): sar,
+            ("Analyze", "QSAR"): qsar,
+            ("Plot",): plot,
+            ("Plot", "Dimensionality Reduction"): dimred,
+            ("Plot", "Chemical Space"): space,
+            ("Plot", "MedChem"): medchem,
         }
         #: tools in these menus go before this action instead of at the end
-        self._tool_slots = {("Data", "Search"): search_tools, ("Data",): plots_end}
-        places = {"standardize_values": values_end, "calculator": notes_end, "notepad": notes_end}
-        places |= {"standardize": standardize_end, "cluster": clusters_end, "binning": clusters_end}
-        self._tool_places = places  # these tools go before these actions
+        self._tool_slots = {("Data", "Search"): search_tools, ("Plot",): plots_end}
+        values = random_menu.menuAction()
+        places = {"standardize_values": values, "binning": values, "calculator": notes_end}
+        places |= {"notepad": notes_end, "sketcher": sketch_end, "standardize": standardize_end}
+        self._tool_places = places | {"cluster": clusters_end}  # these go before these actions
         for tool in registered_tools():
             self._add_tool(tool, menus)
         data.addSeparator()  # the Browser, in a section of its own at the bottom

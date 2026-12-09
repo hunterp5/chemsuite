@@ -48,7 +48,7 @@ class SketcherDialog(QDialog):
 
     There are no buttons: a File menu saves the drawing or gives it back (*ok_text*, "Done"
     by default; it needs a drawing when *ok_text* is given), and an Edit menu holds the main
-    window's Edit items. With ``keep_open=True`` (Tools ▸ Sketcher) giving the drawing back
+    window's Edit items. With ``keep_open=True`` (Chemistry ▸ Sketcher) giving the drawing back
     emits :attr:`submitted` and leaves the window open; otherwise it accepts the dialog.
     """
 

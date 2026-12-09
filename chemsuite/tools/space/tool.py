@@ -13,13 +13,13 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Data ▸ Dimensionality Reduction ▸ PCA…, UMAP…, t-SNE…, PaCMAP… | Self-Organizing Map…"""
+"""Plot ▸ Dimensionality Reduction ▸ PCA…, UMAP…, t-SNE…, PaCMAP… | Self-Organizing Map…"""
 
 from __future__ import annotations
 
 from chemsuite.app.document.tools import Tool, ToolContext
 
-MAP_MENU = ("Data", "Dimensionality Reduction")
+MAP_MENU = ("Plot", "Dimensionality Reduction")
 #: the methods in the submenu, in order: title (``embedding.METHODS``), the packages each
 #: needs beyond scikit-learn, and its tooltip
 MAPS = {

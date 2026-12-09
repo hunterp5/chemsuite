@@ -43,14 +43,15 @@ Each document has its own window. From top to bottom:
   |---|---|
   | File | New, New from Shown Rows, New from Selected Rows, Open, Append, Merge, Save, Export ▸ Table, Visible Rows, Selected Rows or Conformers (SDF), Close (clears the window to a new, empty document; with other windows open it closes this one) |
   | Edit | Undo, Copy and Paste, selecting rows (Select All, Invert, Clear, Delete Selection); Layout ▸; Settings ▸ |
-  | Tools | Random ▸ (Random Numbers and Random Rows) and Standardize Values; Calculator and Notepad; Sketcher |
-  | Chemistry | Standardize; Calculate ▸ (Descriptors, pKa) and 3D ▸ (Generate Conformers, Superpose); Similarity ▸ (Search, Diverse Subset), Reaction ▸ (Perform Reaction, Parse), Retrosynthesis ▸ (Perform, Browse Routes), Enumerate ▸ (Prepare Reagents, R-Groups on a Core, Fragments), Decompose ▸ (R-Group Decomposition, Fragments, Central Ring), Design ▸ (Generate, Optimize, Fine-tune; Campaign, Models) |
-  | Data | Table ▸ and Lists ▸; Scoring ▸, Cluster and Bin Values; Plot ▸, Dimensionality Reduction ▸, MedChem ▸, Constellation Plot, TMAP and Chemical Space Network; SAR ▸; Search ▸ and Filters; Browser |
+  | Chemistry | Sketcher; Standardize; Calculate ▸ (Descriptors, pKa) and 3D ▸ (Generate Conformers, Superpose); Similarity ▸ (Search, Diverse Subset), Reaction ▸ (Perform Reaction, Parse), Retrosynthesis ▸ (Perform, Browse Routes), Enumerate ▸ (Prepare Reagents, R-Groups on a Core, Fragments), Decompose ▸ (R-Group Decomposition, Fragments, Central Ring), Design ▸ (Generate, Optimize, Fine-tune; Campaign, Models) |
+  | Data | Table ▸ and Lists ▸; Bin Values, Standardize Values and Random ▸ (Random Numbers and Random Rows); Calculator and Notepad; Search ▸ and Filters; Browser |
   | Data ▸ Table | Operations ▸ (Add Compound, Add Rows, Add Column, Split Column, Join Columns), Statistics |
   | Data ▸ Search | Search Rows, Find and Replace, Advanced Search, Structure and Reaction Search, Clear Highlighting, Show All Rows |
-  | Data ▸ Dimensionality Reduction | PCA, UMAP, t-SNE, PaCMAP; Self-Organizing Map, Generative Topographic Map |
-  | Data ▸ Plot | Scatter, Line, Bar Chart, Histogram, Box Plot, Density, Radar, 3D Scatter, 3D Landscape |
-  | Data ▸ MedChem | BOILED-Egg, Golden Triangle, Lipophilic Efficiency (LipE) |
+  | Analyze | Scoring ▸ (MPO Score, Selectivity) and Cluster; SAR ▸ (SAR Matrix, Free-Wilson, Hansch, Matched Pairs, Activity Cliffs, Scaffold Tree); QSAR ▸ (Auto QSAR, Apply Model, Refine Model) |
+  | Plot | Scatter, Line, Bar Chart, Histogram, Box Plot, Density, Radar, 3D Scatter, 3D Landscape; Dimensionality Reduction ▸, Chemical Space ▸, MedChem ▸ |
+  | Plot ▸ Dimensionality Reduction | PCA, UMAP, t-SNE, PaCMAP; Self-Organizing Map, Generative Topographic Map |
+  | Plot ▸ Chemical Space | Constellation Plot, TMAP, Chemical Space Network |
+  | Plot ▸ MedChem | BOILED-Egg, Golden Triangle, Lipophilic Efficiency (LipE) |
   | Protein | A button beside Log at the right end of the menu bar, not a menu: opens the Protein Viewer, the workspace for proteins, with its own menus (on macOS, a menu holding Protein Viewer) |
   | Edit ▸ Settings | Theme, Hotkeys, External and General (each its own dialog), Status Bar, User Guide (this guide), Log Folder, About |
 
@@ -652,7 +653,7 @@ as Reaction Search, applied as a filter together with the other cards.
 
 Opened by double-clicking a structure cell, F2, **Add Compound…**,
 **Draw…** in the structure fields of Structure Search and Similarity Search, or
-blank with **Tools ▸ Sketcher…**.
+blank with **Chemistry ▸ Sketcher…**.
 
 Every sketcher window has two menus instead of buttons:
 
@@ -660,7 +661,7 @@ Every sketcher window has two menus instead of buttons:
   file (.sdf) or SMILES (.smi), or for a reaction an RXN file (.rxn) or reaction SMILES.
   Then the window's own action (Ctrl/⌘+Enter): **Done** gives the drawing back to the cell or
   field it came from and closes the window; **Add** (Add Compound) adds it as a new row; and
-  in the Sketcher opened from Tools, **Add to Table** adds it as a new, selected row and
+  in the Sketcher opened from Chemistry, **Add to Table** adds it as a new, selected row and
   leaves the window open for the next drawing. **Close** (Ctrl+W, ⌘W) closes the window
   without giving the drawing back, as closing the window does.
 - **Edit:** the main window's Edit items for the drawing: Undo, Redo, Cut, Copy, Paste,
@@ -1283,14 +1284,14 @@ The toolbar in the plot's header has five buttons:
 
 ### 3D plots
 
-**Data ▸ Plot ▸ 3D Scatter** draws three number columns (X, Y and Z, set with the cog) in a
+**Plot ▸ 3D Scatter** draws three number columns (X, Y and Z, set with the cog) in a
 cube, on a white background. Each axis is scaled to the cube's side, so columns with very
 different ranges share the space; the lowest and highest values are written at the ends of
 each axis. **Color** takes a number or text column, **Size** a number column. **Drop lines**
 draws a line from each point down to the floor, so heights read at a glance (above 20,000
 points, only for the selected ones).
 
-**Data ▸ Plot ▸ 3D Landscape** is an activity landscape (Peltason and Bajorath, 2007). Set **X** and
+**Plot ▸ 3D Landscape** is an activity landscape (Peltason and Bajorath, 2007). Set **X** and
 **Y** to the plane, usually the two columns of a Dimensionality Reduction map, and **Height** to the
 activity. The surface at each point of a grid is the weighted mean of the compounds near it,
 coloured by height; where no compound is near, the surface is left open rather than made up.
@@ -1314,7 +1315,7 @@ The 3D plots use the same toolbar as the 2D ones:
 
 ### Constellation Plot
 
-**Data ▸ Constellation Plot** shows the analog series in a set and how they relate
+**Plot ▸ Chemical Space ▸ Constellation Plot** shows the analog series in a set and how they relate
 (Naveja and Medina-Franco, *Front. Chem.* 2019, 7, 510).
 
 - **Cores.** Each compound is cut at its retrosynthetic (RECAP) bonds. Every fragment that
@@ -1352,8 +1353,8 @@ The 3D plots use the same toolbar as the 2D ones:
 
 ### Chemical Space Network
 
-**Data ▸ Chemical Space Network** draws each compound as a point and joins the ones that
-are alike (Maggiora and Bajorath, *J. Comput.-Aided Mol. Des.* 2014, 28, 795; Zwierzyna et al.,
+**Plot ▸ Chemical Space ▸ Chemical Space Network** draws each compound as a point and joins the ones
+that are alike (Maggiora and Bajorath, *J. Comput.-Aided Mol. Des.* 2014, 28, 795; Zwierzyna et al.,
 *J. Comput.-Aided Mol. Des.* 2015, 29, 113).
 
 - **Edges.** **Similarity** joins every pair whose Tanimoto similarity (on the chosen
@@ -1361,7 +1362,7 @@ are alike (Maggiora and Bajorath, *J. Comput.-Aided Mol. Des.* 2014, 28, 795; Zw
   joins each compound only to its most similar compounds (**Neighbors**, 3 to start) that reach
   the threshold, as DataWarrior's activity-cliff map does: a large series stays readable, since
   no compound gets more than a few edges of its own. **Matched Pairs** joins every matched
-  molecular pair, as in Data ▸ SAR ▸ Matched Pairs.
+  molecular pair, as in Analyze ▸ SAR ▸ Matched Pairs.
 - **Separate by** keeps only edges between compounds with the same value in a column (an assay,
   a target); compounds with a blank value get no edges.
 - **Layout.** Each connected cluster is laid out by force, so tightly joined compounds sit
@@ -1389,10 +1390,10 @@ are alike (Maggiora and Bajorath, *J. Comput.-Aided Mol. Des.* 2014, 28, 795; Zw
 
 ### TMAP
 
-**Data ▸ TMAP** lays a large set out as a tree (Probst and Reymond, *J. Cheminf.* 2020,
-12, 12). Each compound is joined to its most similar compounds (**Neighbours**, by the
-**Fingerprint**); the tree keeps the shortest of those links that join every compound once, and
-is laid out so that each compound sits on a branch beside its closest relatives. Series show as
+**Plot ▸ Chemical Space ▸ TMAP** lays a large set out as a tree (Probst and Reymond, *J. Cheminf.*
+2020, 12, 12). Each compound is joined to its most similar compounds (**Neighbours**, by the
+**Fingerprint**); the tree keeps the shortest of those links that join every compound once, and is
+laid out so that each compound sits on a branch beside its closest relatives. Series show as
 branches; distances between far branches mean little.
 
 - **ECFP4** (the default) compares Morgan fingerprints, radius 2, by Tanimoto, as the
@@ -1427,7 +1428,7 @@ Both plots:
 
 ### MedChem plots
 
-The Data ▸ MedChem menu has three plots. Each one first calculates any properties it needs that
+The Plot ▸ MedChem menu has three plots. Each one first calculates any properties it needs that
 are not already columns, then plots them. To calculate them again anyway, tick **Recalculate
 existing columns** under **More Options**. Hover over **Plot** for what the plot shows.
 
@@ -1442,7 +1443,7 @@ the plot's settings), colored by the column the tool wrote. Its axes are fixed: 
 Y, **X title** or **Y title** settings, and the axes are named after their columns. A LipE plot
 keeps **pActivity**, the activity column on Y. Color, Size, Fit and Legend work as on a scatter
 plot. Choosing one of these kinds on a table without its columns shows which are missing; run
-the tool from Data ▸ MedChem to calculate them. Documents saved with the older **Guide**
+the tool from Plot ▸ MedChem to calculate them. Documents saved with the older **Guide**
 setting reopen as the matching kind.
 
 ---
@@ -1661,7 +1662,7 @@ scores a molecule in about a millisecond.
 ### Permeability
 
 Chemistry ▸ Calculate ▸ Permeability… predicts how well each structure crosses a membrane. The
-models are chemsuite's own, fitted by the same Auto QSAR engine as Data ▸ QSAR and applied the
+models are chemsuite's own, fitted by the same Auto QSAR engine as Analyze ▸ QSAR and applied the
 same way: in numpy, from a model file that is read without ever running code. They come with
 chemsuite and need no network, and they score several thousand structures a minute — the
 predictions come from cheap 2D descriptors, with no conformers to generate.
@@ -3635,7 +3636,7 @@ The group tests compare one column across the groups:
 
 ### MPO Score
 
-Data ▸ Scoring ▸ MPO Score… combines several properties into one 0–1 score for **All**,
+Analyze ▸ Scoring ▸ MPO Score… combines several properties into one 0–1 score for **All**,
 **Shown** or **Selected** rows. Add one row per property (**Add Property**), each with a weight
 and one of these desirability shapes:
 
@@ -3676,7 +3677,7 @@ Options:
 
 ### Selectivity
 
-Data ▸ Scoring ▸ Selectivity… takes a primary assay and its off-target assays, and works out
+Analyze ▸ Scoring ▸ Selectivity… takes a primary assay and its off-target assays, and works out
 log selectivity (1 = 10-fold).
 
 - Tick the **Off-targets**, and say whether the values are **p-Values** (pIC50, pKi…; higher
@@ -3703,7 +3704,7 @@ Data ▸ Bin Values… groups a number column into bins.
 
 ### Calculator
 
-Tools ▸ Calculator… (Ctrl+Shift+=) adds a column worked out from a formula. The
+Data ▸ Calculator… (Ctrl+Shift+=) adds a column worked out from a formula. The
 formula is checked as you type, and **Preview** shows the result for the first shown rows.
 **Insert ▸ Column** and **Insert ▸ Function** put a column name or function at the cursor.
 
@@ -3736,7 +3737,7 @@ Formulas cannot run code, open files or reach outside the table.
 
 ### Standardize Values
 
-**Tools ▸ Standardize Values…** puts values given with a unit, such as assay potencies in one
+**Data ▸ Standardize Values…** puts values given with a unit, such as assay potencies in one
 column and nM, µM or mg/mL in the next, into one new column in a single unit. (Chemistry ▸
 Standardize is a different tool: it cleans up structures.)
 
@@ -3758,7 +3759,7 @@ Standardize is a different tool: it cleans up structures.)
 
 ### Random Numbers
 
-Tools ▸ Random ▸ Random Numbers… fills a column with random values:
+Data ▸ Random ▸ Random Numbers… fills a column with random values:
 
 | Distribution | Settings |
 |---|---|
@@ -3773,14 +3774,14 @@ Leave it empty for a new draw each time.
 
 ### Random Rows
 
-Tools ▸ Random ▸ Random Rows… picks a random sample from all, the shown or the
+Data ▸ Random ▸ Random Rows… picks a random sample from all, the shown or the
 selected rows, either a number of rows or a percentage. It then **selects them**, **adds them
 to the selection**, or saves them as a **new list** (for example a test set). A seed picks the
 same rows again.
 
 ### Notepad
 
-Tools ▸ Notepad opens a new note in a pane of its own, docked beside the table like a plot.
+Data ▸ Notepad opens a new note in a pane of its own, docked beside the table like a plot.
 Open it again for another note: they are titled Notepad, Notepad 2, …, and double-clicking
 the current tab renames it. The notes are saved with the document, so typing in one marks the
 document as needing a save, and they reopen as you left them.
@@ -3910,7 +3911,7 @@ each pick is the compound farthest from all the earlier picks.
 
 ### Cluster
 
-Data ▸ Cluster… groups compounds. **Compare by** chooses what they are grouped on:
+Analyze ▸ Cluster… groups compounds. **Compare by** chooses what they are grouped on:
 **Fingerprints**, **Number columns** or **Scaffolds**. Fingerprints and number columns are
 never mixed; to see both at once, use a map (see
 [Dimensionality Reduction](#dimensionality-reduction)).
@@ -4042,7 +4043,7 @@ Chemistry ▸ Decompose ▸ R-Group Decomposition… splits a series onto a comm
 
 ### SAR Matrix
 
-Data ▸ SAR ▸ SAR Matrix… pivots activity on two substituent positions (R1 × R2). A third
+Analyze ▸ SAR ▸ SAR Matrix… pivots activity on two substituent positions (R1 × R2). A third
 position makes pages.
 
 - Each cell holds the compounds with that pair of substituents.
@@ -4051,7 +4052,7 @@ position makes pages.
 
 ### Free-Wilson
 
-Data ▸ SAR ▸ Free-Wilson… fits activity as a sum of one contribution per substituent.
+Analyze ▸ SAR ▸ Free-Wilson… fits activity as a sum of one contribution per substituent.
 
 - **Min. occurrences** leaves out compounds carrying a substituent seen fewer times (a
   substituent seen once is fitted exactly). **Higher is better** sets which way the Best
@@ -4065,7 +4066,7 @@ Data ▸ SAR ▸ Free-Wilson… fits activity as a sum of one contribution per s
 
 ### Hansch Analysis
 
-Data ▸ SAR ▸ Hansch… regresses activity on substituent constants:
+Analyze ▸ SAR ▸ Hansch… regresses activity on substituent constants:
 
     activity = a·π + b·π² + ρ·σ + c·(steric) + d
 
@@ -4085,7 +4086,7 @@ Data ▸ SAR ▸ Hansch… regresses activity on substituent constants:
 
 ### Matched Molecular Pairs
 
-Data ▸ SAR ▸ Matched Pairs… finds pairs of compounds that differ by one small change
+Analyze ▸ SAR ▸ Matched Pairs… finds pairs of compounds that differ by one small change
 at one place. H → X changes are included.
 
 - Set the **Largest change**, in heavy atoms, and **Min. pairs**, the number of pairs a
@@ -4115,7 +4116,7 @@ at one place. H → X changes are included.
 
 ### Activity Cliffs (SALI)
 
-Data ▸ SAR ▸ Activity Cliffs… lists similar compounds with very different activity.
+Analyze ▸ SAR ▸ Activity Cliffs… lists similar compounds with very different activity.
 
     SALI = |Δactivity| / (1 − similarity)
 
@@ -4151,7 +4152,7 @@ Data ▸ SAR ▸ Activity Cliffs… lists similar compounds with very different 
 
 ### Scaffold Tree
 
-Data ▸ SAR ▸ Scaffold Tree… shows which ring systems a set holds and how they nest, as the
+Analyze ▸ SAR ▸ Scaffold Tree… shows which ring systems a set holds and how they nest, as the
 scaffold tree of Schuffenhauer et al. (*J. Chem. Inf. Model.* 2007), the view Scaffold Hunter
 draws.
 
@@ -4194,7 +4195,7 @@ draws.
 
 ### Auto QSAR
 
-Data ▸ QSAR ▸ Auto QSAR… fits the best model it can for one column of measured values, and
+Analyze ▸ QSAR ▸ Auto QSAR… fits the best model it can for one column of measured values, and
 chooses the features, the model and its settings itself. Give it the **Target** — the property
 or activity to predict — and it does the rest.
 
@@ -4253,7 +4254,7 @@ only honest thing to put in the table, and it is why these numbers differ from
 
 #### The QSAR Models panel
 
-A fit opens it, and Data ▸ QSAR ▸ QSAR Models reopens it. Models belong to the **document**:
+A fit opens it, and Analyze ▸ QSAR ▸ QSAR Models reopens it. Models belong to the **document**:
 they are saved with it and are there when you open it again.
 
 | Tab | What it shows |
@@ -4277,7 +4278,7 @@ only.
 
 ### Apply Model
 
-Data ▸ QSAR ▸ Apply Model… predicts with a model this document already holds, or with a
+Analyze ▸ QSAR ▸ Apply Model… predicts with a model this document already holds, or with a
 `.csqm` file (**Open…**). It writes the prediction, the interval and the domain columns for the
 rows you choose, skips any whose structure cannot be read, and says how many came out outside
 the model's domain.
@@ -4287,7 +4288,7 @@ but nothing else prepared in advance.
 
 ### Refine Model
 
-Data ▸ QSAR ▸ Refine Model… fits a model again once more data has been measured. The recipe is
+Analyze ▸ QSAR ▸ Refine Model… fits a model again once more data has been measured. The recipe is
 kept — the same target, features and split — so the model's history stays comparable; only the
 rows and the **Effort** change.
 
@@ -4305,7 +4306,7 @@ both and compare their scores before dropping one.
 
 ### Dimensionality Reduction
 
-Data ▸ Dimensionality Reduction ▸ **PCA…**, **UMAP…**, **t-SNE…** or **PaCMAP…** places
+Plot ▸ Dimensionality Reduction ▸ **PCA…**, **UMAP…**, **t-SNE…** or **PaCMAP…** places
 compounds on a 2D or 3D map by fingerprints, number columns, or both. Each dialog opens with
 the settings it last ran with; **Defaults** sets every setting back.
 
@@ -4389,7 +4390,7 @@ Notes:
 
 ### Self-Organizing Map
 
-Data ▸ Dimensionality Reduction ▸ Self-Organizing Map… trains a grid of cells. Similar
+Plot ▸ Dimensionality Reduction ▸ Self-Organizing Map… trains a grid of cells. Similar
 compounds land in the same or neighboring cells. Like the maps, it opens with the settings it
 last ran with, and **Defaults** sets them back.
 
@@ -4410,7 +4411,7 @@ last ran with, and **Defaults** sets them back.
 
 ### Generative Topographic Map
 
-Data ▸ Dimensionality Reduction ▸ Generative Topographic Map… fits a smooth, square sheet of
+Plot ▸ Dimensionality Reduction ▸ Generative Topographic Map… fits a smooth, square sheet of
 nodes to the compounds (Bishop, Svensén and Williams, *Neural Comput.* 1998, 10, 215; used for
 "chemography" by Gaspar et al., *J. Chem. Inf. Model.* 2015, 55, 84). Unlike the
 Self-Organizing Map, each compound is spread over the nodes it fits, not put in one cell. That

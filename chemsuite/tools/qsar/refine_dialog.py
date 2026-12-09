@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Data ▸ QSAR ▸ Refine Model…: the same recipe, fitted again on the data measured since."""
+"""Analyze ▸ QSAR ▸ Refine Model…: the same recipe, fitted again on the data measured since."""
 
 from __future__ import annotations
 

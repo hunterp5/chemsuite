@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Data ▸ QSAR ▸ Auto QSAR…: pick a target, and let the fit choose the rest."""
+"""Analyze ▸ QSAR ▸ Auto QSAR…: pick a target, and let the fit choose the rest."""
 
 from __future__ import annotations
 

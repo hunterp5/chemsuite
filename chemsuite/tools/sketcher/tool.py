@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Tools ▸ Sketcher: a blank sketcher with File and Edit menus; File ▸ Add to Table appends
+"""Chemistry ▸ Sketcher: a blank sketcher with File and Edit menus; File ▸ Add to Table appends
 the drawing as a new row and leaves the window open."""
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ def _open(ctx: ToolContext):
 TOOL = Tool(
     id="sketcher",
     title="Sketcher…",
-    menu=("Tools",),
+    menu=("Chemistry",),
     open=_open,
     requires=("rdkit",),
     tip="Draw a structure and add it to the table as a new row.",

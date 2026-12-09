@@ -13,13 +13,13 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Data ▸ SAR: R-Group Decomposition, SAR Matrix, Free-Wilson, Hansch, Matched Pairs, Cliffs."""
+"""Analyze ▸ SAR: R-Group Decomposition, SAR Matrix, Free-Wilson, Hansch, Matched Pairs, Cliffs."""
 
 from __future__ import annotations
 
 from chemsuite.app.document.tools import Tool, ToolContext
 
-MENU = ("Data", "SAR")
+MENU = ("Analyze", "SAR")
 
 
 def _dialog(module: str, name: str):

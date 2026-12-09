@@ -304,7 +304,7 @@ class SomPanel(ToolPanel):
         if ROW_COLUMN not in table or COLUMN_COLUMN not in table:
             grid.clear()
             self.status.setText(
-                "Train a map first (Data ▸ Dimensionality Reduction ▸ Self-Organizing Map)."
+                "Train a map first (Plot ▸ Dimensionality Reduction ▸ Self-Organizing Map)."
             )
             return
         oids = shown_oids(table)

@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Chemistry ▸ Similarity ▸ Search…, Diverse Subset…; Data ▸ Cluster…"""
+"""Chemistry ▸ Similarity ▸ Search…, Diverse Subset…; Analyze ▸ Cluster…"""
 
 from __future__ import annotations
 
@@ -58,7 +58,7 @@ TOOLS = (
     Tool(
         id="cluster",
         title="Cluster…",
-        menu=("Data",),
+        menu=("Analyze",),
         open=_dialog("cluster"),
         requires=("rdkit", "sklearn", "scipy"),
         tip="Group compounds by fingerprints, number columns or scaffold.",

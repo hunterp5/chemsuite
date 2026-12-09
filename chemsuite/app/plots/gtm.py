@@ -132,7 +132,7 @@ class GtmRenderer(ScatterRenderer):
             self.oids = self.rows = np.empty(0, dtype=np.int64)
             self.x = self.y = self.sizes = np.empty(0)
             return (
-                "No map: train one with Data ▸ Dimensionality Reduction ▸ "
+                "No map: train one with Plot ▸ Dimensionality Reduction ▸ "
                 "Generative Topographic Map."
             )
         rows = gmap.lookup(oids)

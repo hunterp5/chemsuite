@@ -369,7 +369,7 @@ def test_svg_paths_keep_their_closes() -> None:
 
 def test_plot_menu(data) -> None:
     menus = {a.text(): a.menu() for a in data.menuBar().actions()}
-    assert "&Plot" in [a.text() for a in menus["&Data"].actions()]
+    assert "Scatter" in [a.text() for a in menus["&Plot"].actions()]  # a menu of its own
     assert data.tool_action("scatter").isEnabled()
 
 
