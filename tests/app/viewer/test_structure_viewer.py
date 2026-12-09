@@ -333,7 +333,7 @@ def _assert_fitted(panel) -> None:
     assert max((hi[0] - lo[0]) / width, (hi[1] - lo[1]) / height) > 0.9
 
 
-def test_each_row_browsed_to_is_centred_and_fitted(chem, qtbot) -> None:
+def test_each_row_browsed_to_is_centered_and_fitted(chem, qtbot) -> None:
     panel = _open(chem, qtbot, 1)
     panel.renderer.camera.turn(120, 60)  # the user turned and zoomed
     panel.renderer.camera.zoom(3.0)
@@ -348,13 +348,13 @@ def test_each_row_browsed_to_is_centred_and_fitted(chem, qtbot) -> None:
 
 def test_state_round_trip(chem, qtbot) -> None:
     from chemsuite.app.document.tools import ToolContext
-    from chemsuite.app.viewer.panel import BY_ROW
+    from chemsuite.app.viewer.scene3d import BY_ROW
     from chemsuite.molview.geometry import SPACEFILL
     from chemsuite.tools.viewer.tool import open_viewer
 
     panel = _open(chem, qtbot, 1)
     panel.style_box.setCurrentIndex(panel.style_box.findData(SPACEFILL))
-    panel.colour.setCurrentIndex(panel.colour.findData(BY_ROW))
+    panel.color.setCurrentIndex(panel.color.findData(BY_ROW))
     panel.browse_visible.setChecked(False)
     panel.step(2)
     panel.renderer.camera.turn(40, 10)
@@ -761,13 +761,13 @@ def test_molecules_and_3d_plots_draw_side_by_side() -> None:
     for number, r, g, b in ((int(v) for v in row) for row in rows):
         if number == 8:  # oxygen: red
             assert r > 120 and r > 2 * g and r > 2 * b, (r, g, b)
-        else:  # carbon: grey
+        else:  # carbon: gray
             assert abs(r - g) < 30 and abs(g - b) < 30 and r > 40, (r, g, b)
     (red, blue) = [
         tuple(int(v) for v in line.split()[1:]) for line in out.stdout.splitlines()
         if line.startswith("PLOT")
     ]  # fmt: skip
-    assert red[0] > 180 and red[1] < 80 and red[2] < 80, red  # the points, in their colours
+    assert red[0] > 180 and red[1] < 80 and red[2] < 80, red  # the points, in their colors
     assert blue[2] > 180 and blue[0] < 80, blue
 
 
@@ -821,7 +821,7 @@ def test_browse_on_a_3d_cell_opens_the_conformer_view(window, qtbot) -> None:
     """A cell's Browse opens the Browser on the column that was clicked, and a cell holding
     conformers opens in 3D, where they can be stepped through, rather than in 2D."""
     from chemsuite.app.document.main_window import Workspace
-    from chemsuite.app.viewer.panel import THREE_D, TWO_D
+    from chemsuite.app.viewer.scene3d import THREE_D, TWO_D
     from chemsuite.core.mols import mol_to_blob
     from chemsuite.core.table import Table
     from chemsuite.core.table.columns import StructureColumn

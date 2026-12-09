@@ -13,8 +13,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The Browser's 3D molecules: quick conformers for 2D rows, overlay colors, and the
-reference a superposed row was fitted to (Chemistry ▸ 3D ▸ Superpose)."""
+"""The Browser's 3D molecules: its 2D and 3D modes, quick conformers for 2D rows, overlay
+colors, and the reference a superposed row was fitted to (Chemistry ▸ 3D ▸ Superpose)."""
 
 from __future__ import annotations
 
@@ -34,6 +34,13 @@ from chemsuite.molview.geometry import (
     molecule_part,
     topology,
 )
+
+TWO_D, THREE_D = "2d", "3d"
+MODES = {TWO_D: "2D", THREE_D: "3D"}
+MAX_PARTS = 200  # conformers drawn at once in an overlay
+ELEMENT = "element"
+BY_ROW = "row"
+COLORS = {ELEMENT: "Element", BY_ROW: "Carbons by Conformer or Row"}  # the carbons' colors
 
 #: carbon colors for overlays (distinct on white and on dark backgrounds)
 PALETTE = [

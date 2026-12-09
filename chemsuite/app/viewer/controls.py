@@ -17,7 +17,8 @@
 under it, and the colors they take from the theme.
 
 Each function here builds one part and hangs its widgets on the panel, which is where the rest
-of the Browser reads them (``panel.column``, ``panel.style_box``, ``panel.position``…). They
+of the Browser reads them (``panel.column``, ``panel.style_box``, ``panel.position``…),
+declared on ``StructureViewer`` so the panel shows what it holds. They
 are functions rather than a widget-owning class on purpose: the controls are the panel's own
 surface, used by its slots and its saved state, and a class between them would only rename
 every one of them. What belongs in a class of its own is a part with behavior of its own, as
@@ -48,16 +49,10 @@ from ..shell.glyphs import glyph
 from ..widgets.panel import OptionsPopup
 from .conformer_list import ConformerBar
 from .metabolism import SitesBar
+from .scene3d import COLORS, ELEMENT, MAX_PARTS, THREE_D, TWO_D
 
 if TYPE_CHECKING:
     from .panel import StructureViewer
-
-TWO_D, THREE_D = "2d", "3d"
-MODES = {TWO_D: "2D", THREE_D: "3D"}
-MAX_PARTS = 200  # conformers drawn at once in an overlay
-ELEMENT = "element"
-BY_ROW = "row"
-COLOURS = {ELEMENT: "Element", BY_ROW: "Carbons by Conformer or Row"}
 
 
 def combo(choices: dict[str, str], current: str, tip: str) -> QComboBox:
@@ -83,8 +78,8 @@ def build_options(panel: StructureViewer) -> None:
     panel.caption_button.setMenu(panel.caption_menu)
     panel.style_box = combo(STYLES, BALL_AND_STICK, "How atoms and bonds are drawn")
     panel.hydrogens = combo(HYDROGENS, ALL_H, "Which hydrogens to show")
-    carbons = "Element colours, or each conformer's (or row's) carbons in a colour of its own"
-    panel.colour = combo(COLOURS, ELEMENT, carbons)
+    carbons = "Element colors, or each conformer's (or row's) carbons in a color of its own"
+    panel.color = combo(COLORS, ELEMENT, carbons)
     panel.browse_selected = QCheckBox("Browse Selected")
     panel.browse_selected.setToolTip("Step through the selected rows only")
     panel.browse_selected.setChecked(len(panel.selection) > 1)  # opened on a picked set
@@ -107,12 +102,12 @@ def build_options(panel: StructureViewer) -> None:
     form.addRow("Caption:", panel.caption_button)
     form.addRow("Style:", panel.style_box)
     form.addRow("Hydrogens:", panel.hydrogens)
-    form.addRow("Color:", panel.colour)
+    form.addRow("Color:", panel.color)
     form.addRow("", panel.align)
     form.addRow("", panel.show_reference)
-    panel._three_d_rows = [panel.style_box, panel.hydrogens, panel.colour, panel.align,
+    panel._three_d_rows = [panel.style_box, panel.hydrogens, panel.color, panel.align,
                            panel.show_reference]  # fmt: skip
-    for box in (panel.style_box, panel.hydrogens, panel.colour):
+    for box in (panel.style_box, panel.hydrogens, panel.color):
         box.currentIndexChanged.connect(panel._schedule)
     panel.column.currentIndexChanged.connect(panel._schedule)
     panel.align.toggled.connect(panel._schedule)
@@ -129,8 +124,8 @@ def build_toolbar(panel: StructureViewer) -> None:
     bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
     bar.setMovable(False)
     panel.toolbar = bar
-    panel._glyphs: dict[QAction, str] = {}
-    panel.mode_buttons: dict[str, QToolButton] = {}
+    panel._glyphs = {}
+    panel.mode_buttons = {}
     for key, text, tip in (
         (TWO_D, "2D", "Draw the structure flat, as chemists draw it (Ctrl+Shift+B)"),
         (THREE_D, "3D", "Draw the structure in 3D: turn, step through conformers, measure"),
@@ -156,7 +151,7 @@ def build_toolbar(panel: StructureViewer) -> None:
 
     # the sites overlay works in 2D and in 3D, so it comes before the 3D-only actions
     panel.sites = SitesBar(bar, add, panel._sites_changed, panel._site_picked)
-    panel._three_d_actions: list[QAction] = [bar.addSeparator()]
+    panel._three_d_actions = [bar.addSeparator()]
     panel.conformers = ConformerBar(bar, add, panel.step, panel._picked, panel._schedule)
     panel.overlay_action = add(
         "overlay",
@@ -194,7 +189,7 @@ def build_toolbar(panel: StructureViewer) -> None:
 
 
 def build_rowbar(panel: StructureViewer) -> None:
-    """Rows are stepped through under the view, centred, with the row's selection tick box
+    """Rows are stepped through under the view, centered, with the row's selection tick box
     at the right."""
     rowbar = QToolBar()
     rowbar.setIconSize(QSize(15, 15))
@@ -203,7 +198,7 @@ def build_rowbar(panel: StructureViewer) -> None:
     panel.select_box = QCheckBox("Selected")
     panel.select_box.setToolTip("Add or remove this row from the selection (Space)")
     panel.select_box.clicked.connect(panel.set_selected)
-    balance = QWidget()  # as wide as the tick box, so the buttons stay centred
+    balance = QWidget()  # as wide as the tick box, so the buttons stay centered
     balance.setFixedWidth(panel.select_box.sizeHint().width())
     rowbar.addWidget(balance)
     rowbar.addWidget(_spacer())

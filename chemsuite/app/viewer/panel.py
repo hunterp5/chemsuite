@@ -33,6 +33,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import shiboken6
@@ -57,20 +58,26 @@ from chemsuite.molview.geometry import Scene, combine
 from ..shell import graphics
 from ..widgets.panel import ToolPanel
 from .caption import CaptionOverlay, caption_columns, default_caption, paint_caption
-from .controls import (
-    BY_ROW,
-    MAX_PARTS,
-    MODES,
-    THREE_D,
-    TWO_D,
-    build_options,
-    build_rowbar,
-    build_toolbar,
-    restyle,
-)
+from .controls import build_options, build_rowbar, build_toolbar, restyle
 from .depiction import Depiction2D, Marks, flat_picture
-from .scene3d import Look, make_3d, scene_parts
+from .scene3d import BY_ROW, MAX_PARTS, MODES, THREE_D, TWO_D, Look, make_3d, scene_parts
 from .scene3d import is_3d as _is_3d
+
+if TYPE_CHECKING:
+    from PySide6.QtGui import QAction
+    from PySide6.QtWidgets import (
+        QCheckBox,
+        QComboBox,
+        QLabel,
+        QMenu,
+        QSpinBox,
+        QToolBar,
+        QToolButton,
+    )
+
+    from ..widgets.panel import OptionsPopup
+    from .conformer_list import ConformerBar
+    from .metabolism import SitesBar
 
 REFRESH_MS = 60
 PREFETCH_MS = 300  # resting on a row this long makes 3D for the rows around it
@@ -79,6 +86,38 @@ PREFETCH_AROUND = 2  # rows either side made ahead
 
 class StructureViewer(ToolPanel):
     row_shown = Signal(object)  #: the row shown changed (its oid, or None)
+
+    # made by controls.build_options
+    options: OptionsPopup
+    column: QComboBox
+    caption_button: QToolButton
+    caption_menu: QMenu
+    style_box: QComboBox
+    hydrogens: QComboBox
+    color: QComboBox
+    browse_selected: QCheckBox
+    browse_visible: QCheckBox
+    align: QCheckBox
+    show_reference: QCheckBox
+    _three_d_rows: list[QWidget]  # the options shown in 3D only
+    # made by controls.build_toolbar
+    toolbar: QToolBar
+    mode_buttons: dict[str, QToolButton]
+    sites: SitesBar
+    conformers: ConformerBar
+    overlay_action: QAction
+    rows_action: QAction
+    measure_action: QAction
+    reset_action: QAction
+    _three_d_actions: list[QAction]  # the toolbar's actions shown in 3D only
+    _glyphs: dict[QAction, str]  # each action's glyph, recolored by restyle
+    # made by controls.build_rowbar
+    rowbar: QToolBar
+    previous_row: QAction
+    position: QSpinBox
+    count_label: QLabel
+    next_row: QAction
+    select_box: QCheckBox
 
     def __init__(
         self,
@@ -461,7 +500,7 @@ class StructureViewer(ToolPanel):
         look = Look(
             style=self.style(),
             hydrogens=self.hydrogens.currentData(),
-            by_color=self.colour.currentData() == BY_ROW,
+            by_color=self.color.currentData() == BY_ROW,
             align=self.align.isChecked(),
             overlay=self.overlay_action.isChecked(),
             rows=self.rows_action.isChecked(),
@@ -495,7 +534,7 @@ class StructureViewer(ToolPanel):
         self._atom_rows = np.repeat(rows, [len(part.atom_index) for part in parts]).astype(np.int64)
         scene = combine(parts) if parts else Scene.empty()
         # A new molecule (another row or column, or its 3D structure just made) is turned to
-        # its principal axes, centred and fitted; new drawing settings refit only a view the
+        # its principal axes, centered and fitted; new drawing settings refit only a view the
         # user has not moved. Stepping through conformers keeps the view, to compare them, and
         # a trip to 2D and back keeps it too.
         many = self.rows_action.isChecked()  # stepping rows keeps the view of them all
@@ -741,7 +780,7 @@ class StructureViewer(ToolPanel):
             "caption": list(self.caption_names),
             "style": self.style(),
             "hydrogens": self.hydrogens.currentData(),
-            "colour": self.colour.currentData(),
+            "colour": self.color.currentData(),  # the saved key keeps its spelling
             "align": self.align.isChecked(),
             "reference": self.show_reference.isChecked(),
             "overlay": self.overlay_action.isChecked(),
@@ -763,7 +802,7 @@ class StructureViewer(ToolPanel):
         for box, key in (
             (self.style_box, "style"),
             (self.hydrogens, "hydrogens"),
-            (self.colour, "colour"),
+            (self.color, "colour"),
         ):
             index = box.findData(state.get(key))
             if index >= 0:
@@ -846,7 +885,7 @@ class StructureViewer(ToolPanel):
         super().changeEvent(event)
         if event.type() == QEvent.Type.PaletteChange and hasattr(self, "toolbar"):
             self._restyle()
-            self._draw_2d(force=True)  # drawings are coloured for a light or dark background
+            self._draw_2d(force=True)  # drawings are colored for a light or dark background
 
     def _restyle(self) -> None:
         restyle(self)
