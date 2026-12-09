@@ -5,6 +5,44 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **Sites of metabolism in the Browser (2026-12-08, Windows).** The overlay the user asked for
+  as "a SoM browser" went into the existing Browser rather than a panel of its own. The first
+  plan was a new panel; the reasons given for it did not survive checking — `app/` already
+  imports science packages (`app/viewer` runs ETKDG itself, `scene3d.py`), `ConformerBar.beside`
+  is the side-pane pattern a scores list needs, 3D already has atom picking and tooltips, and
+  two panels would both follow the current row and both want `ctx.mark_row`. The only real cost
+  was `app/viewer/panel.py` sitting at its 1,013-line budget, which is a reason to split, not to
+  build elsewhere.
+  - **The split came first**: `app/viewer/controls.py` (the options popup, the toolbar, the row
+    strip, `restyle`) as functions that hang their widgets on the panel — deliberately not a
+    widget-owning class, which would have renamed ~25 attributes across the panel and its
+    tests. `panel.py` 1,013 → 852 and **out of `LONG_FILES` entirely** (not lowered: deleted).
+    Browser tests passed unchanged, and the window was driven offscreen to see it.
+  - **`core/depict.py`** gained `scored_colors` (continuous score ramp; `graded_colors` steps
+    one notch per rank and bottoms out after three, which greys a 20-atom list), `drawn_notes`
+    and `atom_notes=` on `render_png`. `drawn_highlight` takes a `shade=` function, so the two
+    shadings share one path. **The note path copies the molecule first**: `depiction_mol`
+    returns a 2D molecule *as it is*, so writing `atomNote` would have stuck labels on the
+    table's cached mol — the test fails without the copy.
+  - **`app/viewer/metabolism.py`** (`SitesBar`): toggle and isoform box on the toolbar, the
+    ranked list under the view, scores kept per row (`REMEMBERED = 64`, all nine isoforms in
+    one pass, so the isoform box is instant). Marks at most 5 atoms and only those scoring
+    ≥ 10% of the best (`FLOOR`), each labeled with its name — the shading says the score, the
+    list says it exactly, and the name is what the drawing alone cannot say. Atom names are
+    0-based, as the tool's columns are.
+  - **Known wart:** the 3D tooltip numbers atoms from 1 (`describe_atom`), the overlay and the
+    columns from 0, so one panel says both. Agreed with the user to match the columns and leave
+    `describe_atom` alone; changing it is two lines if it grates.
+  - **Not done: 3D shading** (the planned step 4). It needs `atom_colors=` in
+    `molview/geometry.py:155` (today only all-carbons-at-once), which is small — but the row
+    drawn in 3D may be an ETKDG conformer made for it or a file structure with explicit
+    hydrogens, while the scores are read from the table's molecule, so the indices can
+    disagree with no `_depictSourceAtom` tags to catch it. **This is the M5 question again**
+    (see below, "The index shift is real"): decide whose numbering governs in 3D before
+    building it.
+  - Tests: `tests/app/viewer/test_sites_overlay.py` (9) and two in `tests/core/test_depict.py`;
+    the floor, the cache and the copy were each checked to fail without their code.
+
 - **Package layout tidied (2026-12-08, Windows), on `dev` and `main`.** Moved with
   `scripts/move_modules.py`; no `pip install` needed:
   - `chemsuite/simulate` → **`chemsuite/macromolecule/simulate`** (tests:

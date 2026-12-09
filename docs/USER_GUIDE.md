@@ -1653,6 +1653,9 @@ scores a molecule in about a millisecond.
   atoms; hover over the cell for a larger drawing with the same atoms marked. Right-click the
   structure column's header for **Highlight Atoms ▸** to mark another isoform's column
   instead, or Data ▸ Search ▸ Clear Highlighting to stop.
+- **One molecule at a time, every atom:** the Browser's
+  [Sites of Metabolism overlay](#sites-of-metabolism-in-the-browser) scores the row you are
+  looking at and lists all of its atoms for any isoform, without a run and without columns.
 - **Cancelling** keeps the rows already found.
 
 ### Permeability
@@ -2057,9 +2060,12 @@ they are, and a 3D view you turned is still turned when you come back to it.
   there is one). The caption is the same in 2D and 3D, and is part of an exported picture.
 - **Structure column:** chosen in the options menu.
 - **Export** saves the view (with its caption) as a PNG.
-- The panel, its settings, 2D or 3D, the caption, the row and conformer shown and the 3D view
-  are saved with the document. A Structure Viewer or 3D Viewer panel saved by an earlier
-  version reopens as a Browser.
+- **Sites of Metabolism** (the ring button with one atom filled in) scores every atom of the
+  row shown and lists them, best first, for the isoform in the box beside it. See
+  [Sites of Metabolism in the Browser](#sites-of-metabolism-in-the-browser) below.
+- The panel, its settings, 2D or 3D, the caption, the row and conformer shown, the 3D view and
+  the sites overlay with its isoform are saved with the document. A Structure Viewer or 3D
+  Viewer panel saved by an earlier version reopens as a Browser.
 
 **In 2D** the structure is drawn as in the table, larger; ↑ and ↓ step through the rows too.
 Stereocenters are labeled *(R)* or *(S)* (*(r)* or *(s)* for pseudoasymmetric centers, such as
@@ -2113,6 +2119,35 @@ slower, but it works. chemsuite checks the graphics when it starts; where 3D can
 the viewer stays in 2D, the 3D switch and the 3D plot types are grayed out, and their
 tooltips give the reason. Settings ▸ General ▸ 3D graphics can force software drawing
 (Windows and Linux) or turn 3D off.
+
+#### Sites of Metabolism in the Browser
+
+The **Sites of Metabolism** button scores the row shown atom by atom and lists every atom
+under the view, best first, for the isoform chosen in the box beside the button. It uses the
+same model as [Sites of Metabolism](#sites-of-metabolism) and needs nothing to have been run
+first: the row is scored as you browse to it, and nothing is written to the table.
+
+What it shows that the columns cannot: **every** atom rather than the best three, each atom's
+own applicability rather than the top atom's, and any of the nine isoforms without a second
+run. The nine are scored in one pass and kept, so changing the isoform is immediate.
+
+- **Atom** names the atom as the columns do — its element and its index in the structure,
+  counting from zero, so `C7` here is the `C7` of a Top Site column.
+- **Score** is the model's score for that atom, 0 to 1, and **Applicability** the share of
+  that atom's surroundings the model saw while training (below 1: trust it less).
+- **On the drawing**, up to five atoms are marked, strongest first, each labeled with its
+  name. An atom scoring less than a tenth of the best is not marked: a molecule with one
+  clear site is drawn with one.
+- **Pick an atom** in the list to mark that one alone, wherever it comes in the ranking.
+- **In 3D**, pointing at an atom adds its score to the name in the tooltip. The atoms are not
+  shaded in 3D; the list and the tooltips carry the scores there.
+- A row with no structure, or one the model cannot read, shows an empty list.
+- The overlay and its isoform are saved with the document.
+
+Its accuracy, what counts as a site and the limits are the same as the tool's, in
+[Sites of Metabolism](#sites-of-metabolism): the ranking is a screening aid, the top-ranked
+atom is the measured one about three times in five, and scores cannot be compared between
+molecules.
 
 ### Macromolecules
 

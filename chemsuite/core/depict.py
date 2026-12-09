@@ -23,7 +23,7 @@ see their own orientation. Molecules with no coordinates, or with 3D coordinates
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 
 from rdkit import Chem, rdBase
 from rdkit.Chem import rdChemReactions, rdCIPLabeler, rdDepictor
@@ -93,22 +93,6 @@ def _drawn_index(shown: Chem.Mol) -> dict[int, int] | None:
     return {atom.GetIntProp(_SOURCE): atom.GetIdx() for atom in shown.GetAtoms()}
 
 
-def drawn_highlight(
-    shown: Chem.Mol, atoms: Sequence[tuple[int, float | None]], dark: bool = False
-) -> tuple[list[int], dict[int, tuple[float, float, float]]]:
-    """The atoms of *shown* to highlight and their colors, from ``(atom, score)`` pairs that
-    index the molecule as given (best first; see :func:`graded_colors` for the shading)."""
-    where = _drawn_index(shown)
-    kept: list[tuple[int, float | None]] = []
-    for atom, score in atoms:
-        if where is None:
-            if atom < shown.GetNumAtoms():
-                kept.append((atom, score))
-        elif atom in where:
-            kept.append((where[atom], score))
-    return [atom for atom, _ in kept], graded_colors(kept, dark)
-
-
 #: The strongest highlight: a warm orange that reads on white and on the dark theme's base.
 _HIGHLIGHT = (0.93, 0.44, 0.18)
 #: What a faded highlight blends toward, light theme and dark.
@@ -137,6 +121,58 @@ def graded_colors(
         last = score
         colors[atom] = _faded(background, min(_FADE_MOST, _FADE_STEP * rank))
     return colors
+
+
+def scored_colors(
+    atoms: Sequence[tuple[int, float]], dark: bool = False
+) -> dict[int, tuple[float, float, float]]:
+    """A highlight color per atom of *atoms* (``(index, score)``), shaded by how the score
+    compares with the best one: the best atom in full strength, an atom of half its score
+    halfway faded.
+
+    This is the shading for a view that marks *every* scored atom, where
+    :func:`graded_colors` — which steps one notch per distinct score and so bottoms out after
+    three of them — would draw a dozen atoms in the same faint tint. Scores at or below zero,
+    and every atom when the best score is not above zero, are drawn as faint as the shading
+    goes rather than left unmarked: the caller chooses which atoms are worth marking at all.
+    """
+    background = _INK if dark else _PAPER
+    best = max((score for _, score in atoms), default=0.0)
+    colors: dict[int, tuple[float, float, float]] = {}
+    for atom, score in atoms:
+        share = max(0.0, min(1.0, score / best)) if best > 0 else 0.0
+        colors[atom] = _faded(background, _FADE_MOST * (1.0 - share))
+    return colors
+
+
+def drawn_highlight(
+    shown: Chem.Mol,
+    atoms: Sequence[tuple[int, float | None]],
+    dark: bool = False,
+    shade: Callable[[Sequence[tuple[int, float]], bool], dict] = graded_colors,
+) -> tuple[list[int], dict[int, tuple[float, float, float]]]:
+    """The atoms of *shown* to highlight and their colors, from ``(atom, score)`` pairs that
+    index the molecule as given (best first). *shade* is :func:`graded_colors`, one notch per
+    rank, or :func:`scored_colors`, by the score itself."""
+    where = _drawn_index(shown)
+    kept: list[tuple[int, float | None]] = []
+    for atom, score in atoms:
+        if where is None:
+            if atom < shown.GetNumAtoms():
+                kept.append((atom, score))
+        elif atom in where:
+            kept.append((where[atom], score))
+    return [atom for atom, _ in kept], shade(kept, dark)
+
+
+def drawn_notes(shown: Chem.Mol, notes: Mapping[int, str]) -> dict[int, str]:
+    """*notes* (keyed by the molecule as given) keyed by the atoms of *shown* instead, for
+    :func:`render_png`; an atom that is not drawn, such as a hydrogen left out of a 3D
+    structure, drops out."""
+    where = _drawn_index(shown)
+    if where is None:
+        return {atom: text for atom, text in notes.items() if atom < shown.GetNumAtoms()}
+    return {where[atom]: text for atom, text in notes.items() if atom in where}
 
 
 def _faded(background: tuple[float, float, float], fade: float) -> tuple[float, float, float]:
@@ -183,6 +219,7 @@ def render_png(
     highlight_atoms: list[int] | None = None,
     highlight_bonds: list[int] | None = None,
     highlight_colors: Mapping[int, tuple[float, float, float]] | None = None,
+    atom_notes: Mapping[int, str] | None = None,
     attachments: bool = False,
     stereo_labels: bool = False,
 ) -> bytes:
@@ -191,14 +228,23 @@ def render_png(
     *scale* is the device pixel ratio (2 on Retina/HiDPI screens), so lines and labels stay the
     same physical size on every display. Highlight indices refer to :func:`depiction_mol`'s
     atoms and bonds (the same as *mol*'s unless *mol* is 3D); *highlight_colors* gives an atom
-    a color of its own (see :func:`graded_colors`) instead of the one color for all. With
-    *attachments*, dummy atoms (``*``) are drawn as attachment points (a wavy line) and methyl
+    a color of its own (see :func:`graded_colors`) instead of the one color for all.
+    *atom_notes* writes a small label beside the atoms it names (see :func:`drawn_notes`),
+    leaving the molecule given untouched. With *attachments*, dummy atoms (``*``) are drawn
+    as attachment points (a wavy line) and methyl
     groups are written out, as for a substituent. With *stereo_labels*, stereocenters and
     double bonds are labeled with their CIP descriptors (see :func:`cip_labeled`).
     """
     shown = depiction_mol(mol)
     if stereo_labels:
         shown = cip_labeled(shown)
+    if atom_notes:
+        # a copy: depiction_mol gives back a 2D molecule as it is, and the notes are this
+        # drawing's, not a property of the caller's (cached) molecule
+        shown = Chem.Mol(shown)
+        for atom, text in atom_notes.items():
+            if 0 <= atom < shown.GetNumAtoms():
+                shown.GetAtomWithIdx(int(atom)).SetProp("atomNote", str(text))
     drawer = rdMolDraw2D.MolDraw2DCairo(max(int(width), 1), max(int(height), 1))
     options = drawer.drawOptions()
     if dark:

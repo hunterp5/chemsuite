@@ -17,28 +17,62 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QImage, QPainter, QPixmap
 from PySide6.QtWidgets import QLabel, QSizePolicy
 from rdkit import Chem
 
-from chemsuite.core.depict import render_png
+from chemsuite.core.depict import (
+    depiction_mol,
+    drawn_highlight,
+    drawn_notes,
+    render_png,
+    scored_colors,
+)
 
 SCALE = 1.6  # bonds drawn larger than in table cells (shrunk to fit if needed)
 RESIZE_MS = 60
 
 
-def structure_image(mol: Chem.Mol, width: int, height: int, dpr: float, dark: bool) -> QImage:
+@dataclass(frozen=True)
+class Marks:
+    """Atoms marked on a drawing, in the molecule's own numbering: *scores* shades them (best
+    first, as :func:`~chemsuite.core.depict.scored_colors` wants them) and *notes* writes a
+    small label beside each. The colors themselves are left to the drawing, which alone knows
+    whether it is drawn light or dark."""
+
+    scores: Sequence[tuple[int, float]] = ()
+    notes: Mapping[int, str] = field(default_factory=dict)
+
+    def __bool__(self) -> bool:
+        return bool(self.scores or self.notes)
+
+
+def structure_image(
+    mol: Chem.Mol,
+    width: int,
+    height: int,
+    dpr: float,
+    dark: bool,
+    marks: Marks | None = None,
+) -> QImage:
     """*mol* drawn in a ``width x height`` (device-independent) box at *dpr*, its
-    stereocenters and double bonds labeled (R/S, E/Z)."""
+    stereocenters and double bonds labeled (R/S, E/Z), with *marks* on its atoms."""
+    marked = marks or Marks()
+    shown = depiction_mol(mol)
+    atoms, colors = drawn_highlight(shown, marked.scores, dark, shade=scored_colors)
     png = render_png(
-        mol,
+        shown,
         int(width * dpr),
         int(height * dpr),
         scale=dpr * SCALE,
         dark=dark,
+        highlight_atoms=atoms,
+        highlight_colors=colors,
+        atom_notes=drawn_notes(shown, marked.notes),
         stereo_labels=True,
     )
     image = QImage.fromData(png, "PNG")
@@ -46,13 +80,20 @@ def structure_image(mol: Chem.Mol, width: int, height: int, dpr: float, dark: bo
     return image
 
 
-def flat_picture(mol: Chem.Mol | None, width: int, height: int, dpr: float, base: QColor) -> QImage:
-    """The 2D page as an image: *mol* (if any) drawn on the *base* color."""
+def flat_picture(
+    mol: Chem.Mol | None,
+    width: int,
+    height: int,
+    dpr: float,
+    base: QColor,
+    marks: Marks | None = None,
+) -> QImage:
+    """The 2D page as an image: *mol* (if any) drawn on the *base* color, marks and all."""
     image = QImage(int(width * dpr), int(height * dpr), QImage.Format.Format_ARGB32)
     image.setDevicePixelRatio(dpr)
     image.fill(base)
     if mol is not None:
-        drawing = structure_image(mol, width, height, dpr, base.lightness() < 128)
+        drawing = structure_image(mol, width, height, dpr, base.lightness() < 128, marks)
         painter = QPainter(image)
         painter.drawImage(0, 0, drawing)
         painter.end()
@@ -69,6 +110,7 @@ class Depiction2D(QLabel):
         self.setMinimumSize(160, 140)
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         self.mol: Chem.Mol | None = None
+        self.marks = Marks()  # what is marked on the molecule shown
         self._image = QImage()  # the last drawing, scaled to fit until it is redrawn
         self._timer = QTimer(self)
         self._timer.setSingleShot(True)
@@ -77,15 +119,17 @@ class Depiction2D(QLabel):
 
     def show_message(self, text: str) -> None:
         self.mol = None
+        self.marks = Marks()
         self._image = QImage()
         self.setPixmap(QPixmap())
         self.setText(text)
 
-    def show_mol(self, mol: Chem.Mol) -> None:
+    def show_mol(self, mol: Chem.Mol, marks: Marks | None = None) -> None:
         self.mol = mol
+        self.marks = marks or Marks()
         dark = self.palette().base().color().lightness() < 128
         self._image = structure_image(
-            mol, self.width(), self.height(), self.devicePixelRatioF(), dark
+            mol, self.width(), self.height(), self.devicePixelRatioF(), dark, self.marks
         )
         self.setText("")
         self.setPixmap(QPixmap.fromImage(self._image))

@@ -625,7 +625,12 @@ top-1 0.592, top-2 0.727 and top-3 0.813, which is the tie the decision assumed.
 
 **Done (2026-11-18).** Chemistry ▸ Calculate ▸ Sites of Metabolism… writes the ranked sites, the
 top site, its score and an applicability value per isoform, and the sites are marked on the
-structure column's drawings — the best site strongest, weaker scores fainter. That last part is an
+structure column's drawings — the best site strongest, weaker scores fainter. **The Browser
+carries the overlay since 2026-12-08** (its Sites of Metabolism button): the row browsed to is
+scored as you reach it, every atom listed with its score and its own applicability, any of the
+nine isoforms chosen without a second run, and the best few marked and named on the drawing —
+what the columns cannot hold. 3D shades nothing yet; the list and the atom tooltips carry the
+scores there. That last part is an
 app feature rather than the tool's: a structure column can mark the atoms any column *names*
 (`C7`, or `C7 0.81, N3 0.05`), through **Highlight Atoms ▸** in its header menu, with each name
 checked against the molecule beside it. CYP inhibition (phase C) is next.

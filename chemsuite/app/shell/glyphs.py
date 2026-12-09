@@ -350,6 +350,21 @@ def _energies(p: QPainter) -> None:
         p.drawLine(QPointF(5.5, y), QPointF(end, y))
 
 
+def _sites(p: QPainter) -> None:
+    """A ring with one of its atoms filled in: the site of metabolism."""
+    path = QPainterPath()
+    corners = [(8, 3.4), (11.8, 5.7), (11.8, 10.3), (8, 12.6), (4.2, 10.3), (4.2, 5.7)]
+    path.moveTo(*corners[0])
+    for corner in corners[1:]:
+        path.lineTo(*corner)
+    path.closeSubpath()
+    p.drawPath(path)
+    p.save()
+    p.setBrush(p.pen().color())
+    p.drawEllipse(QPointF(11.8, 5.7), 2.3, 2.3)
+    p.restore()
+
+
 def _play(p: QPainter) -> None:
     """A triangle pointing right: play."""
     path = QPainterPath()
@@ -399,6 +414,7 @@ GLYPHS: dict[str, Draw] = {
     "overlay": _overlay,
     "overlay_rows": _overlay_rows,
     "energies": _energies,
+    "sites": _sites,
 }
 
 

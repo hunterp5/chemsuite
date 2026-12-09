@@ -37,20 +37,12 @@ from pathlib import Path
 import numpy as np
 import shiboken6
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QColor, QImage, QPainter
+from PySide6.QtGui import QImage, QPainter
 from PySide6.QtWidgets import (
-    QCheckBox,
-    QComboBox,
     QFileDialog,
     QFrame,
     QGridLayout,
-    QLabel,
-    QMenu,
-    QSizePolicy,
-    QSpinBox,
     QStackedWidget,
-    QToolBar,
-    QToolButton,
     QToolTip,
     QVBoxLayout,
     QWidget,
@@ -60,33 +52,29 @@ from rdkit import Chem
 from chemsuite.core.selection import Selection
 from chemsuite.core.table import Changed, Table
 from chemsuite.core.table.columns import STRUCTURE
-from chemsuite.molview.geometry import (
-    ALL_H,
-    BALL_AND_STICK,
-    HYDROGENS,
-    STYLES,
-    Scene,
-    combine,
-)
+from chemsuite.molview.geometry import Scene, combine
 
 from ..shell import graphics
-from ..shell.glyphs import glyph
-from ..widgets.panel import OptionsPopup, ToolPanel
+from ..widgets.panel import ToolPanel
 from .caption import CaptionOverlay, caption_columns, default_caption, paint_caption
-from .conformer_list import ConformerBar
-from .depiction import Depiction2D, flat_picture
+from .controls import (
+    BY_ROW,
+    MAX_PARTS,
+    MODES,
+    THREE_D,
+    TWO_D,
+    build_options,
+    build_rowbar,
+    build_toolbar,
+    restyle,
+)
+from .depiction import Depiction2D, Marks, flat_picture
 from .scene3d import Look, make_3d, scene_parts
 from .scene3d import is_3d as _is_3d
 
-TWO_D, THREE_D = "2d", "3d"
-MODES = {TWO_D: "2D", THREE_D: "3D"}
-MAX_PARTS = 200  # conformers drawn at once in an overlay
 REFRESH_MS = 60
 PREFETCH_MS = 300  # resting on a row this long makes 3D for the rows around it
 PREFETCH_AROUND = 2  # rows either side made ahead
-ELEMENT = "element"
-BY_ROW = "row"
-COLOURS = {ELEMENT: "Element", BY_ROW: "Carbons by Conformer or Row"}
 
 
 class StructureViewer(ToolPanel):
@@ -149,16 +137,16 @@ class StructureViewer(ToolPanel):
         stack.addWidget(self.pages, 0, 0)
         stack.addWidget(self.caption, 0, 0)
 
-        self._build_options()
-        self._build_toolbar()
-        self._build_rowbar()
+        build_options(self)
+        build_toolbar(self)
+        build_rowbar(self)
         frame = QFrame()
         frame.setObjectName("ViewerFrame")
         inside = QVBoxLayout(frame)
         inside.setContentsMargins(0, 0, 0, 0)
         inside.setSpacing(0)
         inside.addWidget(self.toolbar)
-        inside.addWidget(self.conformers.beside(view), 1)
+        inside.addWidget(self.conformers.beside(self.sites.beside(view)), 1)
         inside.addWidget(self.rowbar)
         self._frame = frame
         self._header_attached = False
@@ -185,179 +173,6 @@ class StructureViewer(ToolPanel):
             self._failed(reason)
         self.set_mode(mode)
 
-    # -- controls -------------------------------------------------------------------------------
-    def _build_options(self) -> None:
-        self.column = QComboBox()
-        self.column.setToolTip("The structure column to show")
-        self.caption_button = QToolButton()
-        self.caption_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        self.caption_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-        self.caption_button.setToolTip("Column values drawn over the structure")
-        self.caption_menu = QMenu(self.caption_button)
-        self.caption_menu.aboutToShow.connect(self._fill_caption_menu)
-        self.caption_button.setMenu(self.caption_menu)
-        self.style_box = self._combo(STYLES, BALL_AND_STICK, "How atoms and bonds are drawn")
-        self.hydrogens = self._combo(HYDROGENS, ALL_H, "Which hydrogens to show")
-        carbons = "Element colours, or each conformer's (or row's) carbons in a colour of its own"
-        self.colour = self._combo(COLOURS, ELEMENT, carbons)
-        self.browse_selected = QCheckBox("Browse Selected")
-        self.browse_selected.setToolTip("Step through the selected rows only")
-        self.browse_selected.setChecked(len(self.selection) > 1)  # opened on a picked set
-        self.browse_visible = QCheckBox("Browse Visible")
-        self.browse_visible.setChecked(True)
-        self.browse_visible.setToolTip(
-            "Step through the rows the filters and search show only; with both off, every row"
-        )
-        self.align = QCheckBox("Align Conformers")
-        self.align.setChecked(True)
-        self.align.setToolTip("Fit every conformer onto the first, on the heavy atoms")
-        self.show_reference = QCheckBox("Show Reference")
-        self.show_reference.setChecked(True)
-        self.show_reference.setToolTip("Draw the reference a superposed row was fitted to")
-        self.options = OptionsPopup(self)
-        form = self.options.form
-        form.addRow("", self.browse_selected)
-        form.addRow("", self.browse_visible)
-        form.addRow("Structure:", self.column)
-        form.addRow("Caption:", self.caption_button)
-        form.addRow("Style:", self.style_box)
-        form.addRow("Hydrogens:", self.hydrogens)
-        form.addRow("Color:", self.colour)
-        form.addRow("", self.align)
-        form.addRow("", self.show_reference)
-        self._three_d_rows = [self.style_box, self.hydrogens, self.colour, self.align,
-                              self.show_reference]  # fmt: skip
-        for box in (self.style_box, self.hydrogens, self.colour):
-            box.currentIndexChanged.connect(self._schedule)
-        self.column.currentIndexChanged.connect(self._schedule)
-        self.align.toggled.connect(self._schedule)
-        self.show_reference.toggled.connect(self._schedule)
-        self.browse_selected.toggled.connect(self._rescope_later)
-        self.browse_visible.toggled.connect(self._rescope_later)
-        self._show_caption_names()
-
-    def _combo(self, choices: dict[str, str], current: str, tip: str) -> QComboBox:
-        box = QComboBox()
-        for key, text in choices.items():
-            box.addItem(text, key)
-        box.setCurrentIndex(box.findData(current))
-        box.setToolTip(tip)
-        return box
-
-    def _build_toolbar(self) -> None:
-        bar = QToolBar()
-        bar.setIconSize(QSize(15, 15))
-        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
-        bar.setMovable(False)
-        self.toolbar = bar
-        self._glyphs: dict[QAction, str] = {}
-        self.mode_buttons: dict[str, QToolButton] = {}
-        for key, text, tip in (
-            (TWO_D, "2D", "Draw the structure flat, as chemists draw it (Ctrl+Shift+B)"),
-            (THREE_D, "3D", "Draw the structure in 3D: turn, step through conformers, measure"),
-        ):
-            button = QToolButton()
-            button.setText(text)
-            button.setCheckable(True)
-            button.setAutoExclusive(True)
-            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-            button.setToolTip(tip)
-            button.clicked.connect(lambda _on=False, k=key: self.set_mode(k))
-            bar.addWidget(button)
-            self.mode_buttons[key] = button
-        self._three_d_actions: list[QAction] = [bar.addSeparator()]
-
-        def add(name: str, text: str, tip: str, slot, *, checkable: bool = False) -> QAction:
-            action = bar.addAction(text)
-            action.setToolTip(f"{text}: {tip}")
-            action.setCheckable(checkable)
-            (action.toggled if checkable else action.triggered).connect(slot)
-            self._glyphs[action] = name
-            return action
-
-        self.conformers = ConformerBar(bar, add, self.step, self._picked, self._schedule)
-        self.overlay_action = add(
-            "overlay",
-            "Overlay",
-            "every conformer at once, as thin sticks",
-            self._schedule,
-            checkable=True,
-        )
-        self.rows_action = add(
-            "overlay_rows",
-            "Overlay Rows",
-            f"every row browsed at once (up to {MAX_PARTS}), as thin sticks: superposed rows "
-            "show the conformations a series takes",
-            self._rows_toggled,
-            checkable=True,
-        )
-        self.measure_action = add(
-            "ruler",
-            "Measure",
-            "click two, three or four atoms for a distance, angle or dihedral",
-            self.set_measuring,
-            checkable=True,
-        )
-        self.reset_action = add(
-            "fit", "Reset View", "turn the molecule square on and fit it to the view", self._reset
-        )
-        self._three_d_actions += [
-            self.overlay_action,
-            self.rows_action,
-            self.measure_action,
-            self.reset_action,
-            bar.addSeparator(),
-        ]
-        add("export", "Export…", "save the view as a PNG image", self.export_dialog)
-
-    def _build_rowbar(self) -> None:
-        """Rows are stepped through under the view, centred, with the row's selection tick box
-        at the right."""
-        rowbar = QToolBar()
-        rowbar.setIconSize(QSize(15, 15))
-        rowbar.setMovable(False)
-        self.rowbar = rowbar
-        self.select_box = QCheckBox("Selected")
-        self.select_box.setToolTip("Add or remove this row from the selection (Space)")
-        self.select_box.clicked.connect(self.set_selected)
-        balance = QWidget()  # as wide as the tick box, so the buttons stay centred
-        balance.setFixedWidth(self.select_box.sizeHint().width())
-        rowbar.addWidget(balance)
-        rowbar.addWidget(self._spacer())
-
-        def add(name: str, text: str, tip: str, slot) -> QAction:
-            action = rowbar.addAction(text)
-            action.setToolTip(f"{text}: {tip}")
-            action.triggered.connect(slot)
-            self._glyphs[action] = name
-            return action
-
-        self.previous_row = add(
-            "previous", "Previous Row", "one back (←; Home for the first)", lambda: self.go_by(-1)
-        )
-        self.position = QSpinBox()
-        self.position.setKeyboardTracking(False)
-        self.position.setMinimum(1)
-        self.position.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
-        self.position.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.position.setToolTip("Row shown, of the rows browsed; type a number to jump to it")
-        self.position.valueChanged.connect(lambda value: self.go(value - 1))
-        rowbar.addWidget(self.position)
-        self.count_label = QLabel()
-        self.count_label.setContentsMargins(4, 0, 4, 0)
-        rowbar.addWidget(self.count_label)
-        self.next_row = add(
-            "next", "Next Row", "one on (→; End for the last)", lambda: self.go_by(1)
-        )
-        rowbar.addWidget(self._spacer())
-        rowbar.addWidget(self.select_box)
-
-    @staticmethod
-    def _spacer() -> QWidget:
-        spacer = QWidget()
-        spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        return spacer
-
     # -- 2D and 3D ------------------------------------------------------------------------------
     def set_mode(self, mode: str) -> None:
         """Draw in 2D or 3D; everything else (row, column, rows browsed, caption) stays."""
@@ -378,6 +193,7 @@ class StructureViewer(ToolPanel):
             action.setVisible(three_d)
         for widget in self._three_d_rows:
             self.options.form.setRowVisible(widget, three_d)
+        self.sites.set_visible()
         self.refresh()
 
     def _ensure_3d(self) -> None:
@@ -665,6 +481,7 @@ class StructureViewer(ToolPanel):
             self._refresh_3d()
         else:
             self._draw_2d()
+        self._fill_sites()
         self.caption.set_lines(self.caption_lines())
         self._show_caption_names()
         self._update_counter()
@@ -698,7 +515,7 @@ class StructureViewer(ToolPanel):
 
     def _draw_2d(self, *, force: bool = False) -> None:
         name = self.column_name()
-        key = (name, self.oid)
+        key = (name, self.oid, self._sites_key())
         if key == self._drawn_2d and not force:
             return
         self._drawn_2d = key
@@ -709,7 +526,42 @@ class StructureViewer(ToolPanel):
         elif (mol := self._structure(name, self.oid)) is None:
             self.depiction.show_message("No structure")
         else:
-            self.depiction.show_mol(mol)
+            self.depiction.show_mol(mol, self._marks(name, mol))
+
+    def _sites_key(self) -> tuple:
+        """What about the sites overlay changes the drawing."""
+        if not self.sites.on:
+            return ()
+        return (self.sites.isoform_name(), self.sites.picked_atom())
+
+    def _marks(self, name: str, mol: Chem.Mol) -> Marks:
+        """What the sites overlay marks on the row shown: nothing while it is off, the atom
+        picked in the list alone while one is picked, else the best few."""
+        ranked = self.sites.ranked((name, self.oid), mol)
+        if not ranked:
+            return Marks()
+        picked = self.sites.picked_atom()
+        if picked >= 0:
+            ranked = [site for site in ranked if site.atom == picked]
+        scores, notes = self.sites.marks(ranked, mol)
+        return Marks(scores, notes)
+
+    def _sites_changed(self, *_args) -> None:
+        """The overlay was switched on or off, or another isoform chosen."""
+        self.sites.set_visible()
+        self.refresh()
+
+    def _site_picked(self, _atom: int) -> None:
+        """An atom was picked in the ranked list: mark it alone."""
+        self._draw_2d()
+
+    def _fill_sites(self) -> None:
+        """The ranked atoms of the row shown, for the isoform chosen."""
+        if not self.sites.on:
+            return
+        name = self.column_name()
+        mol = self._structure(name, self.oid) if name and self.oid is not None else None
+        self.sites.fill(self.sites.ranked((name, self.oid), mol), mol)
 
     def _empty_text(self) -> str:
         if not len(self.table):
@@ -784,7 +636,14 @@ class StructureViewer(ToolPanel):
     def describe_atom(self, atom: int) -> str:
         scene = self.renderer.scene
         symbol = Chem.GetPeriodicTable().GetElementSymbol(int(scene.atom_number[atom]))
-        return f"{symbol}{int(scene.atom_index[atom]) + 1}"
+        text = f"{symbol}{int(scene.atom_index[atom]) + 1}"
+        if self.sites.on:
+            name = self.column_name()
+            mol = self._structure(name, self.oid) if name and self.oid is not None else None
+            ranked = self.sites.ranked((name, self.oid), mol)
+            if score := self.sites.describe(ranked, int(scene.atom_index[atom])):
+                text += f"  {score}"
+        return text
 
     def _clicked(self, atom: int, modifiers) -> None:
         if self.measuring:
@@ -811,6 +670,7 @@ class StructureViewer(ToolPanel):
         if event.structural:
             self._fill_columns()
         self._made = {k: v for k, v in self._made.items() if k[0] in self.table}
+        self.sites.forget()  # the structures may have changed under the scores
         self._drawn_2d = ()  # the structure or the caption's values may have changed
         self._rescope_later()
 
@@ -887,6 +747,8 @@ class StructureViewer(ToolPanel):
             "overlay": self.overlay_action.isChecked(),
             "overlay_rows": self.rows_action.isChecked(),
             "conformer": self.conformer,
+            "sites": self.sites.on,
+            "isoform": self.sites.isoform_name(),
             **self.conformers.state(),
             "camera": camera,
         }
@@ -920,6 +782,10 @@ class StructureViewer(ToolPanel):
         self.overlay_action.setChecked(bool(state.get("overlay", False)))
         self.rows_action.setChecked(bool(state.get("overlay_rows", False)))
         self.conformer = max(0, int(state.get("conformer", 0) or 0))
+        index = self.sites.isoform.findData(state.get("isoform"))
+        if index >= 0:
+            self.sites.isoform.setCurrentIndex(index)
+        self.sites.action.setChecked(bool(state.get("sites", False)))
         self.conformers.set_state(state)
         camera = state.get("camera") if isinstance(state.get("camera"), dict) else None
         if self.renderer is not None and camera is not None:
@@ -945,7 +811,14 @@ class StructureViewer(ToolPanel):
             size = self.depiction.size()
             base = self.palette().base().color()
             dpr = self.devicePixelRatioF()
-            image = flat_picture(self.depiction.mol, size.width(), size.height(), dpr, base)
+            image = flat_picture(
+                self.depiction.mol,
+                size.width(),
+                size.height(),
+                dpr,
+                base,
+                self.depiction.marks,
+            )
         if not image.isNull() and self.caption.lines:
             painter = QPainter(image)
             width = image.width() / image.devicePixelRatio()
@@ -976,38 +849,4 @@ class StructureViewer(ToolPanel):
             self._draw_2d(force=True)  # drawings are coloured for a light or dark background
 
     def _restyle(self) -> None:
-        palette = self.palette()
-        ink = palette.text().color()
-        for action, name in self._glyphs.items():
-            action.setIcon(glyph(name, ink))
-        base = palette.base().color()
-        if self.renderer is not None:
-            self.renderer.set_background(base)
-        line = palette.mid().color().name()
-        faint = palette.placeholderText().color()
-        hover = QColor(ink)
-        hover.setAlphaF(0.08)
-        checked = QColor(palette.highlight().color())
-        checked.setAlphaF(0.28)
-        rgba = "rgba({}, {}, {}, {:.2f})".format
-        if self._header_attached:
-            bar = "background: transparent; border: none; padding: 0px; spacing: 2px;"
-        else:
-            bar = f"background: {base.name()}; border: none; border-bottom: 1px solid {line};"
-            bar += " padding: 2px 4px; spacing: 2px;"
-        self._frame.setStyleSheet(
-            f"QFrame#ViewerFrame {{ border: none; background: {base.name()}; }}"
-            f" QLabel#ViewerDepiction {{ background: {base.name()};"
-            f" color: {rgba(*faint.getRgb()[:3], faint.alphaF())}; }}"
-        )
-        buttons = (
-            " QToolButton { border: none; border-radius: 4px; padding: 2px 4px; }"
-            f" QToolButton:hover {{ background: {rgba(*hover.getRgb()[:3], hover.alphaF())}; }}"
-            " QToolButton:checked {"
-            f" background: {rgba(*checked.getRgb()[:3], checked.alphaF())}; }}"
-        )
-        self.toolbar.setStyleSheet(f"QToolBar {{ {bar} }}" + buttons)
-        self.rowbar.setStyleSheet(
-            f"QToolBar {{ background: {base.name()}; border: none;"
-            f" border-top: 1px solid {line}; padding: 2px 4px; spacing: 2px; }}" + buttons
-        )
+        restyle(self)

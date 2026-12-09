@@ -163,3 +163,55 @@ def test_highlighted_atoms_follow_the_hydrogens_a_drawing_leaves_out() -> None:
     atoms, colors = drawn_highlight(shown, ((nitrogen, 0.81),))
     assert [shown.GetAtomWithIdx(a).GetSymbol() for a in atoms] == ["N"]
     assert set(colors) == set(atoms)
+
+
+def test_scored_highlight_shades_by_the_score_itself_not_the_ranking() -> None:
+    from chemsuite.core.depict import graded_colors, scored_colors
+
+    colors = scored_colors(((7, 0.80), (3, 0.40), (9, 0.08)))
+    best, half, weak = colors[7], colors[3], colors[9]
+    assert best != half != weak and best != weak
+    # halfway down in score is halfway down in shading; the ranking alone cannot say that
+    assert half[0] == pytest.approx((best[0] + weak[0]) / 2, abs=0.02)
+    # where graded_colors steps one notch per rank, a fourth and a tenth atom share a tint
+    many = tuple((i, 0.9 - 0.1 * i) for i in range(10))
+    assert len(set(graded_colors(many).values())) < len(set(scored_colors(many).values()))
+    assert len(set(scored_colors(many).values())) == len(many)
+
+    tied = scored_colors(((7, 0.40), (3, 0.40)))
+    assert tied[7] == tied[3]  # equal scores, equal shading
+    on_dark = scored_colors(((7, 0.80), (3, 0.08)), dark=True)
+    assert on_dark[7] == colors[7] and on_dark[3] != colors[3]  # the best is the same orange
+    assert len(set(scored_colors(((7, 0.0), (3, 0.0))).values())) == 1  # nothing stands out
+    assert scored_colors(()) == {}
+
+
+def test_atom_notes_follow_the_hydrogens_a_drawing_leaves_out_and_leave_the_molecule_alone() -> (
+    None
+):
+    from chemsuite.core.depict import drawn_notes, render_png
+
+    flat = Chem.MolFromSmiles("CC(=O)Nc1ccc(O)cc1")
+    AllChem.Compute2DCoords(flat)  # as a structure cell holds it, laid out already
+    shown = depiction_mol(flat)
+    assert shown is flat  # a 2D molecule is drawn as it is: the notes must not stay on it
+    assert drawn_notes(shown, {3: "N3", 99: "C99"}) == {3: "N3"}
+    plain = render_png(flat, 200, 150)
+    noted = render_png(flat, 200, 150, atom_notes={3: "N3"})
+    assert noted != plain
+    assert not flat.GetAtomWithIdx(3).HasProp("atomNote")
+    assert render_png(flat, 200, 150) == plain  # and the next drawing is unchanged
+
+    three_d = Chem.AddHs(flat)
+    AllChem.EmbedMolecule(three_d, randomSeed=1)
+    heavy = list(range(flat.GetNumAtoms()))
+    hydrogens = list(range(flat.GetNumAtoms(), three_d.GetNumAtoms()))
+    order = [i for pair in zip(hydrogens, heavy, strict=False) for i in pair]
+    order += heavy[len(hydrogens) :] + hydrogens[len(heavy) :]
+    mixed = Chem.RenumberAtoms(three_d, order)
+    nitrogen = next(a.GetIdx() for a in mixed.GetAtoms() if a.GetSymbol() == "N")
+    hydrogen = next(a.GetIdx() for a in mixed.GetAtoms() if a.GetSymbol() == "H")
+    drawn = depiction_mol(mixed)
+    notes = drawn_notes(drawn, {nitrogen: f"N{nitrogen}", hydrogen: "H"})
+    assert [drawn.GetAtomWithIdx(a).GetSymbol() for a in notes] == ["N"]
+    assert list(notes.values()) == [f"N{nitrogen}"]  # the hydrogen is not drawn and drops out
