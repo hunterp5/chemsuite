@@ -28,7 +28,8 @@ not pass yet, and the next step needs the user's decision (below).
 - **PKA.** Mouse PKA is aligned into each profile to number its columns, then added to the seed.
 - **Membership.** A local alignment's E-value decides membership. Gumbel λ and K are fitted on
   random sequences drawn from BLOSUM62's background, at 100, 300, 1,000 and 3,000 residues; the
-  largest K is kept. K is 0.074–0.086 at every length.
+  largest K is kept. For PF00069, K is 0.074–0.086 across the lengths, and 0.086 is
+  shipped (λ = 0.315). For PF07714, 0.092 is shipped (λ = 0.319).
 - **The threshold**, E ≤ 1e-5, was fixed before any membership set was scored.
 - **Numbering.** The best hit is aligned again with free chain ends and charged profile ends, in
   a window of 80 residues around the local hit, so a weak N-lobe is placed rather than trimmed.
@@ -98,11 +99,26 @@ and four misses out of about 85 already fail a structure:
 - αC, −3 to −8, in COT, HGK and RSK;
 - the divergent pseudokinases: Trb1/2, SgK223/269/495, VRK1–3, Haspin, PAN3, BUBR1.
 
-**The structure-aware fallback was measured before it was built.** Superposing each tune chain
-on 1ATP gets fewer structures right than the profile: 41.4% against 69.5%. A rigid fit fails
-where αC, the DFG and the loops move between structures. KLIFS's truth comes from a
-structure-based alignment of many kinases, not from closeness to PKA. So a seed built by
-superposing seed members on PKA has no measured room to reach 85%.
+**A quick test of structure was inconclusive.** Each tune chain was superposed rigidly on 1ATP
+chain E (4 Å cutoff), seeded by the engine's numbering. Overall it got fewer structures right
+than the profile: 41.4% against 69.5%.
+- **It corrected most of the systematic shifts:**
+  - CDKL3: 9 wrong → 0;
+  - CDK5: 9 → 3;
+  - CK1a: 20 → 3;
+  - Haspin: 38 → 5;
+  - ALK2: 22 → 9;
+  - STLK5: 14 → 6;
+  - SgK269: 22 → 11;
+  - VRK3: 38 → 14.
+- **It broke chains the profile had right,** where their conformation differs from PKA's: a
+  moved αC or DFG falls outside the cutoff.
+  - CaMK1d: 0 → 11;
+  - CDK6: 3 → 24;
+  - HIPK3: 3 → 75.
+
+So structure does carry the information the profile lacks in the linker–αD and αE regions. A
+single rigid reference is the wrong way to use it.
 
 ## Decisions for the user
 
@@ -116,7 +132,8 @@ superposing seed members on PKA has no measured room to reach 85%.
    - **a.** Fallback 2: add tune-half kinases from the groups that miss (TKL, CMGC, CK1, CAMK,
      STE) as seed members, from UniProt. From then on the tune half no longer measures honestly,
      and only the test half does.
-   - **b.** A structure-based multiple alignment of PDB chains (CC0), built progressively with
-     `align/structural.py`, not by superposing each chain on PKA. This is a new fallback the
-     plan does not have.
+   - **b.** A structure-based multiple alignment of the seed members' PDB chains (CC0), built
+     progressively with `align/structural.py`, not by fitting each chain to PKA alone. Its
+     columns would be numbered in PKA. This changes the approved fallback ("superposed with
+     `align/structural.py`") from one reference to a progressive alignment.
    - **c.** Revise the gates to what the engine reaches, then score the test half once.

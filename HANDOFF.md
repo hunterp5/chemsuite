@@ -5,6 +5,18 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **Family Regions F1, the kinase engine (2026-12-09, Windows).** The engine is on `dev`:
+  - `chemsuite/macromolecule/families` (Qt-free) and `data/kinase.json`, built by
+    `scripts/build_families.py` from the Pfam seeds and PKA;
+  - the bench method `score --method families`; add `--tune` to hide the test half.
+  - Results so far, on the tune half only (the test half is unseen): 93.2% of pocket residues
+    and 69.5% of structures, against gates of 95% and 85%; anchors 94–97% against 97%;
+    membership recall 100%, but 2 of 861 negatives pass.
+  - Waiting on the user's decisions, set out in `docs/families/f1-review.md`:
+    - drop KLIFS-listed kinases (BUB1B, PAN3) from the negatives;
+    - for gates 2/3: more seed members, a progressive structure-based seed, or revised gates.
+  - F2 (the store, coloring and the panel) waits on F1.
+
 - **Sites of metabolism in the Browser (2026-12-08, Windows).** The overlay the user asked for
   as "a SoM browser" went into the existing Browser rather than a panel of its own. The first
   plan was a new panel; the reasons given for it did not survive checking — `app/` already
