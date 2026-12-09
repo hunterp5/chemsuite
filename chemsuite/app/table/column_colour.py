@@ -82,7 +82,7 @@ class ColumnColourDialog(ToolDialog):
         column = table.column(name)
         self.is_number = column.kind == NUMBER
         self.data_range = column.finite_range() if isinstance(column, NumberColumn) else None
-        rule = column.style.colour or ColourRule(mode=GRADIENT if self.is_number else CATEGORIES)
+        rule = column.style.colour or ColourRule(mode=GRADIENT3 if self.is_number else CATEGORIES)
         current = rule.mode  # a column without colours starts on the suggested mode
 
         self.colours = colours = self.section("Colors")

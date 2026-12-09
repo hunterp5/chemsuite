@@ -351,8 +351,9 @@ Right-click a column header for:
 - **Search.** Opens the search bar set to this column, ready to type.
 - **Filter.** Adds a filter card for the column (see [Filters](#7-filters)).
 - **Color…** Colors cell backgrounds: **Low → high** or **Low → middle → high**
-  gradients for numbers, or **One color per value** for any column (the same value always gets
-  the same color). Range ends left empty follow the data. Choose **None** to remove the
+  gradients for numbers (a number column starts on Low → middle → high), or **One color per
+  value** for any column (the same value always gets the same color). Range ends left empty
+  follow the data. Choose **None** to remove the
   colors.
 - **Rename “column”…**, **Duplicate “column”** (a copy, with its formatting, to the right),
   **Delete “column”**, each naming the column you right-clicked. Delete acts on all selected
@@ -3849,10 +3850,12 @@ in several ways at once.
   the best fit. The references need 3D coordinates (a 3D structure column, or a protein's
   ligand). A row with only 2D gets conformers first (**Conformers for 2D rows**, 30), and a row
   with 3D is fitted as stored.
-- **Combine** (with two or more methods) adds a **Consensus** column: the **Mean** of the scores
+- **Combine** (with two or more methods): **None** runs them side by side, each in its own
+  column, with no Consensus. Otherwise it adds a **Consensus** column: the **Mean** of the scores
   (each on a 0–1 scale: Shape + Features halved, a negative field score taken as 0), the **Mean
   Rank** of each row among the rows, or the **Normalized Mean** (each method's scores
-  stretched to fill 0–1 first). A row needs every method's score to get one.
+  stretched to fill 0–1 first; Mean Rank is the default). A row needs every method's score to get
+  one.
 - **Prefilter** (More Options, 500 by default): the common substructure and 3D methods take
   seconds a row, so they score only the rows the fingerprint ranks best, and leave the rest
   blank. The ranking uses the first fingerprint method chosen, or ECFP4 Tanimoto. **Every
@@ -3860,7 +3863,8 @@ in several ways at once.
 
 **Output** (a table):
 
-- **Sort: Most similar first** sorts by Consensus, when there is one, else by the first score.
+- **Sort: Most similar first** sorts by Consensus, when there is one, else by the first
+  method's score.
   With Fuse None it sorts by the first reference's.
 - **Select: At least** selects the rows scoring at least that much, by the same score, on a
   0–1 scale.

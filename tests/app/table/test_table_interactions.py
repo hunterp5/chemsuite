@@ -27,7 +27,7 @@ from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QMessageBox
 from rdkit import Chem
 
-from chemsuite.core.table.style import CATEGORIES, GRADIENT
+from chemsuite.core.table.style import CATEGORIES, GRADIENT3
 from tests.gui import gui
 
 from .test_column_actions import menu_titles, trigger
@@ -385,14 +385,14 @@ def test_colour_dialog_gradient(window) -> None:
     model = window.workspace.model
     dialog = window.columns.colour("pIC50")
     assert isinstance(dialog, ColumnColourDialog)
-    assert dialog.chosen_mode() == GRADIENT
+    assert dialog.chosen_mode() == GRADIENT3  # a column without colors starts on three
     assert not dialog.status.text().strip()
     dialog.minimum.setText("9")
     assert "below high" in dialog.status.text() and not dialog.primary.isEnabled()
     dialog.minimum.setText("")
     dialog.accept()
     rule = table.column("pIC50").style.colour
-    assert rule.mode == GRADIENT and rule.minimum is None
+    assert rule.mode == GRADIENT3 and rule.minimum is None
     low = model.data(model.index(0, 1), Qt.ItemDataRole.BackgroundRole)
     high = model.data(model.index(2, 1), Qt.ItemDataRole.BackgroundRole)
     assert low.rgb() & 0xFFFFFF == rule.low and high.rgb() & 0xFFFFFF == rule.high

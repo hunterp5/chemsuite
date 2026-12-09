@@ -191,6 +191,10 @@ class Section(QWidget):
     def is_row_visible(self, field: QWidget) -> bool:
         return self.form.isRowVisible(field)
 
+    def has_visible_rows(self) -> bool:
+        """Whether any of its rows is shown (a section with none is left out)."""
+        return any(self.form.isRowVisible(row) for row in range(self.form.rowCount()))
+
 
 def inline(
     *widgets: QWidget, stretch: int | None = None, width: int | None = FIELD_WIDTH

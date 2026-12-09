@@ -102,12 +102,13 @@ class Methods(QObject):
             "with only 2D gets conformers first.",
         )
         self.consensus = _combo(sm.CONSENSUS)
+        self.consensus.setCurrentIndex(self.consensus.findData("rank"))
         section.row(
             "Combine",
             self.consensus,
-            help="One Consensus score from the methods: the mean of their scores (each on a 0–1 "
-            "scale), the mean of their rank among the rows, or the mean after stretching each "
-            "method's scores to fill 0–1.",
+            help="None: each method's own column, no Consensus. Otherwise one Consensus score "
+            "from the methods: the mean of their scores (each on a 0–1 scale), the mean of their "
+            "rank among the rows, or the mean after stretching each method's scores to fill 0–1.",
         )
 
         self.prefilter = QSpinBox()

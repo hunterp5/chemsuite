@@ -50,8 +50,8 @@ NONE = "none"
 FUSIONS = {NONE: "None", "max": "Best", "mean": "Mean"}
 #: the most references fuse "none" takes (each adds a column per method)
 MAX_UNFUSED = 10
-#: how several methods' scores become one
-CONSENSUS = {"mean": "Mean", "rank": "Mean Rank", "normalized": "Normalized Mean"}
+#: how several methods' scores become one (none: no Consensus, only each method's column)
+CONSENSUS = {NONE: "None", "mean": "Mean", "rank": "Mean Rank", "normalized": "Normalized Mean"}
 
 CONSENSUS_COLUMN = "Consensus"
 NEAREST_COLUMN = "Nearest Reference"
@@ -129,12 +129,13 @@ class Method:
 class Search:
     """The methods (the first one is primary: it names each row's nearest reference), how to
     fuse the scores over references (:data:`NONE`: not at all, each reference scored in its own
-    columns) and combine them over methods, and *prefilter*: how many of the rows the primary
-    fingerprint ranks best go on to the expensive methods (0: all)."""
+    columns) and combine them over methods (:data:`NONE`: no consensus), and *prefilter*: how
+    many of the rows the primary fingerprint ranks best go on to the expensive methods (0: all).
+    """
 
     methods: tuple[Method, ...]
     fuse: str = "max"
-    consensus: str = "mean"
+    consensus: str = "rank"
     prefilter: int = 500
 
     def __post_init__(self) -> None:

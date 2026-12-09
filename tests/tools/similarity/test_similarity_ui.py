@@ -157,6 +157,36 @@ def test_unfused_takes_a_handful_of_references(chem, monkeypatch) -> None:
     dialog.reject()
 
 
+def test_empty_sections_are_left_out(chem, qtbot) -> None:
+    chem.view.setCurrentIndex(chem.workspace.model.index(4, 0))
+    dialog = chem.open_tool("similarity")
+    assert dialog.methods.section.is_row_visible(dialog.methods.metric)
+    assert not dialog.more.isVisibleTo(dialog)  # ECFP4 Tanimoto has nothing more to set
+    assert dialog.output.isVisibleTo(dialog)
+    dialog.methods.metric.setCurrentIndex(dialog.methods.metric.findData("tversky"))
+    assert dialog.more.isVisibleTo(dialog)
+    dialog.methods.metric.setCurrentIndex(dialog.methods.metric.findData("tanimoto"))
+    assert not dialog.more.isVisibleTo(dialog)
+    dialog.reject()
+
+
+def test_combine_none_keeps_each_method_apart(chem, qtbot) -> None:
+    table = chem.workspace.table
+    chem.view.setCurrentIndex(chem.workspace.model.index(4, 0))  # toluene
+    dialog = chem.open_tool("similarity")
+    methods = dialog.methods
+    assert methods.consensus.currentData() == "rank"
+    methods.use_pharmacophore.setChecked(True)
+    methods.consensus.setCurrentIndex(methods.consensus.findData("none"))
+    _run(dialog, qtbot)
+    assert "ECFP4 Tanimoto" in table and "Pharmacophore 2D Tanimoto" in table
+    assert "Consensus" not in table
+    assert table.sort_keys[0] == ("ECFP4 Tanimoto", False)  # by the first method
+    again = chem.open_tool("similarity")
+    assert again.methods.consensus.currentData() == "none"
+    again.reject()
+
+
 def test_several_methods_give_a_consensus(chem, qtbot) -> None:
     table = chem.workspace.table
     chem.view.setCurrentIndex(chem.workspace.model.index(4, 0))  # toluene

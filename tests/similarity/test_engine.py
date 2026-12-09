@@ -153,6 +153,8 @@ def test_consensus_over_methods() -> None:
     assert np.isnan(scores.consensus[6:]).all()
     ranked = score_cells(CELLS, [PARACETAMOL], sm.Search(methods, consensus="rank"))
     assert ranked.consensus[0] == pytest.approx(1.0)  # top by both
+    apart = score_cells(CELLS, [PARACETAMOL], sm.Search(methods, consensus="none"))
+    assert apart.consensus is None and set(apart.columns) == {m.column for m in methods}
 
 
 def test_fusion_pieces() -> None:

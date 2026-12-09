@@ -223,7 +223,7 @@ def _finish(
         mine = nearest[method.column][:rows]
         which = np.where(mine >= 0, mine, which)
     combined = None
-    if len(search.methods) > 1 and len(found) == len(search.methods):
+    if search.consensus != NONE and len(search.methods) > 1 and len(found) == len(search.methods):
         combined = consensus(search.methods, [out[m.column] for m in search.methods],
                              search.consensus)  # fmt: skip
         scored = np.column_stack([np.isfinite(out[m.column]) for m in search.methods]).all(axis=1)

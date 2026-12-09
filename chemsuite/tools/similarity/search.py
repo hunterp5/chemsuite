@@ -104,8 +104,8 @@ class SimilarityDialog(ToolDialog):
         output.row(
             "Sort",
             self.sort,
-            help="Sort the table by Consensus when there is one, else by the first score; with "
-            "Fuse None, by the first reference's.",
+            help="Sort the table by Consensus when there is one, else by the first method's "
+            "score; with Fuse None, by the first reference's.",
         )
         self.select = QCheckBox("At least")
         self.threshold = QDoubleSpinBox()
@@ -195,6 +195,8 @@ class SimilarityDialog(ToolDialog):
         output.set_row_visible(self.top, file)
         output.set_row_visible(self.minimum, file)
         self.refs.set_fuse_visible(self.refs.from_selection() or len(self.refs.entries()) > 1)
+        for section in (self.output, self.more):  # a section with nothing to set is left out
+            section.setVisible(section.has_visible_rows())
         self.refresh()
 
     def browse(self) -> None:
