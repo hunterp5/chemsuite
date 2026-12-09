@@ -59,6 +59,8 @@ BACKGROUNDS = {
     "grey": ("Grey", QColor(128, 128, 128)),
     "black": ("Black", QColor(0, 0, 0)),
 }
+#: a new viewer's background
+DEFAULT_BACKGROUND = "black"
 
 #: the commands a tool hands the panel (each opens its own dialog or job)
 OPEN = "open"

@@ -103,6 +103,7 @@ RENAME, DUPLICATE, SAVE_SESSION, CLEAR = (
 )
 THEME, BACKGROUNDS = menubar.THEME, menubar.BACKGROUNDS
 #: what a click in the view selects
+DEFAULT_BACKGROUND = menubar.DEFAULT_BACKGROUND
 ATOM, RESIDUE, CHAIN = "atom", "residue", "chain"
 
 
@@ -155,7 +156,7 @@ class MacromoleculePanel(ToolPanel):
         commands = dict(commands or {})
         self.commands = commands
         self._fitted: set[str] = set()  # proteins the camera has been fitted to
-        self.background = THEME
+        self.background = DEFAULT_BACKGROUND
         self.pocket_camera = PocketCamera(self)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
 
@@ -242,6 +243,8 @@ class MacromoleculePanel(ToolPanel):
         return self.view is not None and self.view.camera.orthographic
 
     def set_orthographic(self, on: bool) -> None:
+        if self.overlay is not None:
+            self.overlay.update()  # labels take the background's colors
         if self.view is not None:
             self.view.camera.orthographic = on
             self.view.camera_changed()
@@ -717,7 +720,7 @@ class MacromoleculePanel(ToolPanel):
         return state
 
     def set_view_state(self, state: Mapping) -> None:
-        self.set_background(str(state.get("background", THEME)))
+        self.set_background(str(state.get("background", DEFAULT_BACKGROUND)))
         self.set_depth_cue(state.get("depth_cue") is not False)
         camera = state.get("camera")
         if isinstance(camera, dict) and self.view is not None:

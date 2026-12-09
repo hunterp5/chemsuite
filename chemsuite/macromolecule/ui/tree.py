@@ -15,10 +15,13 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """The proteins list: each protein (its box shows or hides it), its chains, its ligands, and
 its ions, waters and additives (each one's box includes it in calculations or leaves it out).
+Proteins can be gathered into named groups (``workspace.groups``): a group's box shows or hides
+all of them.
 
 Clicking an entry selects what it stands for (Shift adds, Ctrl or Cmd toggles); a double-click
 also frames it in the view (``focusRequested``). A protein's menu renames, duplicates or deletes
-the protein (the host's commands); a part's acts on that part (``partRequested``).
+the protein (the host's commands) and groups it, with every other protein that has atoms
+selected; a group's renames or ungroups it; a part's acts on that part (``partRequested``).
 """
 
 from __future__ import annotations
@@ -29,6 +32,7 @@ from PySide6.QtGui import QBrush, QColor, QKeySequence, QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
+    QInputDialog,
     QMenu,
     QTreeWidget,
     QTreeWidgetItem,
@@ -47,16 +51,19 @@ from chemsuite.macromolecule.structure.model import (
     Structure,
 )
 from chemsuite.macromolecule.structure.select import chain_title, chain_word, select
-from chemsuite.macromolecule.workspace import parts
+from chemsuite.macromolecule.workspace import groups, parts
 from chemsuite.macromolecule.workspace.session import ADD, SET, TOGGLE
 
 from .session import SessionSignals
 
 _PROTEIN = Qt.ItemDataRole.UserRole
 _SELECTS = Qt.ItemDataRole.UserRole + 1
-_PART = Qt.ItemDataRole.UserRole + 2  # a part's kind: CHAIN, RESIDUE or GROUP
+_PART = Qt.ItemDataRole.UserRole + 2  # a part's kind: CHAIN, RESIDUE or GROUP; or FOLDER
+_FOLDER_NAME = Qt.ItemDataRole.UserRole + 3  # a group of proteins: its name
 #: the kinds of part, and the commands on one (``partRequested``)
 CHAIN, RESIDUE, GROUP = "chain", "residue", "group"
+#: a group of proteins (GROUP is a protein's ions, waters…)
+FOLDER = "folder"
 RENAME, DUPLICATE, DELETE = "rename", "duplicate", "delete"
 #: a part's tooltip: what its box does
 INCLUDED_TIP = "Ticked: included in Prepare, Minimize and Dock. Unticked: left out of them"
@@ -104,32 +111,84 @@ class StructureTree(QTreeWidget):
         if self._ticking:
             # Qt is still inside the ticked item's setData: clearing would delete it under Qt
             return
-        expanded = {
-            self.topLevelItem(i).data(0, _PROTEIN)
-            for i in range(self.topLevelItemCount())
-            if self.topLevelItem(i).isExpanded()
+        expanded = {item.data(0, _PROTEIN) for item in self._entries() if item.isExpanded()}
+        collapsed = {
+            str(item.data(0, _FOLDER_NAME)) for item in self._folders() if not item.isExpanded()
         }
         self._filling = True
         self.clear()
+        placed: set[str] = set()
+        alone = len(self.session.displays) == 1
         for shown in self.session.displays:
-            top = QTreeWidgetItem([shown.name])
-            top.setData(0, _PROTEIN, shown.id)
-            top.setData(0, _SELECTS, "all")
-            top.setFlags(top.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            top.setCheckState(
-                0, Qt.CheckState.Checked if shown.visible else Qt.CheckState.Unchecked
-            )
-            meta = shown.structure.meta
-            facts = [meta.get("title", ""), meta.get("method", "").title(),
-                     f"{meta['resolution']} Å" if "resolution" in meta else "",
-                     meta.get("credit", "")]  # fmt: skip
-            top.setToolTip(0, "\n".join(f for f in facts if f))
-            self._fill(top, shown.id, shown.structure)
-            self.addTopLevelItem(top)
-            top.setExpanded(shown.id in expanded or len(self.session.displays) == 1)
+            name = self.session.groups.group_of(shown.id)
+            if name is None:
+                top = self._entry(shown)
+                self.addTopLevelItem(top)
+                top.setExpanded(shown.id in expanded or alone)
+                continue
+            if name in placed:
+                continue
+            placed.add(name)
+            folder = QTreeWidgetItem([name])
+            folder.setData(0, _FOLDER_NAME, name)
+            folder.setData(0, _PART, FOLDER)
+            folder.setFlags(folder.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            self.addTopLevelItem(folder)
+            for member in groups.present(self.session, name):
+                entry = self._entry(self.session.display(member))
+                folder.addChild(entry)
+                entry.setExpanded(member in expanded)
+            self._tick_folder(folder)
+            folder.setExpanded(name not in collapsed)
         self._filling = False
         self._masks = {}
         self.show_selection()
+
+    def _entry(self, shown) -> QTreeWidgetItem:
+        """A protein's item, with its parts."""
+        top = QTreeWidgetItem([shown.name])
+        top.setData(0, _PROTEIN, shown.id)
+        top.setData(0, _SELECTS, "all")
+        top.setFlags(top.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+        top.setCheckState(0, Qt.CheckState.Checked if shown.visible else Qt.CheckState.Unchecked)
+        meta = shown.structure.meta
+        facts = [meta.get("title", ""), meta.get("method", "").title(),
+                 f"{meta['resolution']} Å" if "resolution" in meta else "",
+                 meta.get("credit", "")]  # fmt: skip
+        top.setToolTip(0, "\n".join(f for f in facts if f))
+        self._fill(top, shown.id, shown.structure)
+        return top
+
+    def _tick_folder(self, folder: QTreeWidgetItem) -> None:
+        """A group's box: ticked when all its proteins are shown, partly when some are."""
+        states = {folder.child(k).checkState(0) for k in range(folder.childCount())}
+        state = states.pop() if len(states) == 1 else Qt.CheckState.PartiallyChecked
+        folder.setCheckState(0, state)
+
+    def _items(self) -> list[QTreeWidgetItem]:
+        """Every item: groups, proteins and parts."""
+        out: list[QTreeWidgetItem] = []
+        stack = [self.topLevelItem(i) for i in reversed(range(self.topLevelItemCount()))]
+        while stack:
+            item = stack.pop()
+            out.append(item)
+            stack.extend(item.child(k) for k in reversed(range(item.childCount())))
+        return out
+
+    def _entries(self) -> list[QTreeWidgetItem]:
+        """The proteins' items."""
+        return [item for item in self._items() if _kind(item) == ""]
+
+    def _folders(self) -> list[QTreeWidgetItem]:
+        return [item for item in self._items() if _kind(item) == FOLDER]
+
+    def entry(self, protein: str) -> QTreeWidgetItem | None:
+        """*protein*'s item, in a group or not."""
+        return next((i for i in self._entries() if i.data(0, _PROTEIN) == protein), None)
+
+    def folder(self, name: str) -> QTreeWidgetItem | None:
+        """The group *name*'s item."""
+        return next((i for i in self._folders() if i.data(0, _FOLDER_NAME) == name), None)
 
     def show_selection(self) -> None:
         """Mark the items whose atoms are all selected (highlighted) or some (bold)."""
@@ -139,32 +198,42 @@ class StructureTree(QTreeWidget):
         self._filling = True
         blocked = self.blockSignals(True)
         try:
-            for i in range(self.topLevelItemCount()):
-                top = self.topLevelItem(i)
-                for item in [top] + [top.child(k) for k in range(top.childCount())]:
-                    self._mark(item, fill, ink)
+            for item in self._items():
+                self._mark(item, fill, ink)
         finally:
             self.blockSignals(blocked)
             self._filling = False
 
     def _mark(self, item: QTreeWidgetItem, fill: QColor, ink: QColor) -> None:
-        shown = self.session.display(str(item.data(0, _PROTEIN)))
-        some = every = False
-        if shown is not None and shown.selected.any():
-            mask = self._masks.get(id(item))
-            if mask is None:
-                mask = select(shown.structure, str(item.data(0, _SELECTS))) & shown.active
-                self._masks[id(item)] = mask
-            chosen = shown.selected[mask]
-            some = bool(chosen.any())
-            every = some and bool(chosen.all())
+        if _kind(item) == FOLDER:
+            members = [self.session.display(p) for p in self._members(item)]
+            chosen = np.concatenate([d.selected[d.active] for d in members if d is not None]
+                                    or [np.zeros(0, bool)])  # fmt: skip
+        else:
+            chosen = self._chosen(item)
+        some = bool(chosen.any())
+        every = some and bool(chosen.all())
         font = item.font(0)
         font.setBold(some and not every)
         item.setFont(0, font)
         item.setBackground(0, QBrush(fill) if every else QBrush())
-        left_out = item.parent() is not None and item.checkState(0) == Qt.CheckState.Unchecked
+        left_out = _is_part(item) and item.checkState(0) == Qt.CheckState.Unchecked
         grey = self.palette().color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text)
         item.setForeground(0, QBrush(ink) if every else QBrush(grey) if left_out else QBrush())
+
+    def _chosen(self, item: QTreeWidgetItem) -> np.ndarray:
+        """Of the atoms a protein or part stands for, which are selected."""
+        shown = self.session.display(str(item.data(0, _PROTEIN)))
+        if shown is None or not shown.selected.any():
+            return np.zeros(0, bool)
+        mask = self._masks.get(id(item))
+        if mask is None:
+            mask = select(shown.structure, str(item.data(0, _SELECTS))) & shown.active
+            self._masks[id(item)] = mask
+        return shown.selected[mask]
+
+    def _members(self, folder: QTreeWidgetItem) -> list[str]:
+        return groups.present(self.session, str(folder.data(0, _FOLDER_NAME)))
 
     def _fill(self, top: QTreeWidgetItem, protein: str, structure: Structure) -> None:
         kinds = structure.res_kind
@@ -216,7 +285,10 @@ class StructureTree(QTreeWidget):
     def _item_changed(self, item: QTreeWidgetItem, _column: int) -> None:
         if self._filling:
             return
-        if item.parent() is not None:
+        if _kind(item) == FOLDER:
+            self._tick_group(item)
+            return
+        if _is_part(item):
             # applied once Qt is out of the item's setData, since the edit reloads the tree
             on = item.checkState(0) != Qt.CheckState.Unchecked
             protein, atoms, what = str(item.data(0, _PROTEIN)), self._atoms(item), _name(item)
@@ -227,6 +299,30 @@ class StructureTree(QTreeWidget):
         self._ticking = True
         try:
             self.session.set_visible(item.data(0, _PROTEIN), visible)
+        finally:
+            self._ticking = False
+        folder = item.parent()
+        if folder is not None:
+            self._filling = True
+            try:
+                self._tick_folder(folder)
+            finally:
+                self._filling = False
+
+    def _tick_group(self, folder: QTreeWidgetItem) -> None:
+        """Show or hide every protein of a group, as its box now says."""
+        visible = folder.checkState(0) != Qt.CheckState.Unchecked
+        state = Qt.CheckState.Checked if visible else Qt.CheckState.Unchecked
+        self._filling = True
+        try:
+            folder.setCheckState(0, state)  # a click on a partly ticked box: all shown
+            for k in range(folder.childCount()):
+                folder.child(k).setCheckState(0, state)
+        finally:
+            self._filling = False
+        self._ticking = True
+        try:
+            groups.set_visible(self.session, str(folder.data(0, _FOLDER_NAME)), visible)
         finally:
             self._ticking = False
 
@@ -241,6 +337,13 @@ class StructureTree(QTreeWidget):
         self.select_item(item, mode)
 
     def select_item(self, item: QTreeWidgetItem, mode: str = SET) -> None:
+        if _kind(item) == FOLDER:
+            masks = {}
+            for member in self._members(item):
+                masks.update(self.session.evaluate("all", protein=member))  # shown ones only
+            if masks:
+                self.session.select(masks, mode)
+            return
         protein = item.data(0, _PROTEIN)
         shown = self.session.display(protein)
         if shown is None or not shown.visible:
@@ -260,7 +363,11 @@ class StructureTree(QTreeWidget):
         """*item*'s menu: a protein's commands, or a part's."""
         protein = str(item.data(0, _PROTEIN))
         menu = QMenu(self)
-        if item.parent() is not None:
+        if _kind(item) == FOLDER:
+            name = str(item.data(0, _FOLDER_NAME))
+            menu.addAction("Rename…", lambda: self._rename_group(name))
+            menu.addAction("Ungroup", lambda: groups.ungroup(self.session, name))
+        elif _is_part(item):
             group = str(item.data(0, _PART)) == GROUP
             for title, command in (("Rename…", RENAME), ("Duplicate", DUPLICATE),
                                    ("Delete", DELETE)):  # fmt: skip
@@ -272,7 +379,56 @@ class StructureTree(QTreeWidget):
                                   ("Delete…", self.removeRequested)):  # fmt: skip
                 action = menu.addAction(title, lambda s=signal: s.emit(protein))
                 action.setEnabled(self._offered.get(title, False))
+            self._group_menu(menu.addMenu("Group"), protein)
         return menu
+
+    def _group_menu(self, menu: QMenu, protein: str) -> None:
+        """A protein's Group menu: into a new group or an existing one, with the other
+        proteins that have atoms selected; or out of its group."""
+        chosen = self._grouped_with(protein)
+        menu.addAction("New Group…", lambda: self._new_group(chosen))
+        own = self.session.groups.group_of(protein)
+        names = [n for n in self.session.groups.names() if groups.present(self.session, n)]
+        if names:
+            menu.addSeparator()
+        for name in names:
+            action = menu.addAction(
+                name.replace("&", "&&"), lambda n=name: groups.add(self.session, n, chosen)
+            )
+            action.setEnabled(name != own or len(chosen) > 1)
+        menu.addSeparator()
+        leave = menu.addAction("Remove from Group", lambda: groups.remove(self.session, chosen))
+        leave.setEnabled(own is not None)
+
+    def _grouped_with(self, protein: str) -> list[str]:
+        """*protein* and every other shown protein with atoms selected, in the list's order."""
+        return [d.id for d in self.session.displays
+                if d.id == protein or (d.visible and d.selected.any())]  # fmt: skip
+
+    def ask_name(self, title: str, text: str) -> str | None:
+        """A name typed in a prompt; None when cancelled."""
+        name, ok = QInputDialog.getText(self, title, "Name:", text=text)
+        return name.strip() if ok and name.strip() else None
+
+    def _new_group(self, proteins: list[str]) -> None:
+        taken, n = set(self.session.groups.names()), 1
+        while f"Group {n}" in taken:
+            n += 1
+        name = self.ask_name("New Group", f"Group {n}")
+        if name is not None:
+            groups.make(self.session, name, proteins)
+
+    def _rename_group(self, old: str) -> None:
+        name = self.ask_name("Rename Group", old)
+        if name is None or name == old:
+            return
+        folder = self.folder(old)
+        folded = folder is not None and not folder.isExpanded()
+        name = self.session.groups.free_name(name)
+        if groups.rename(self.session, old, name) and folded:
+            renamed = self.folder(name)
+            if renamed is not None:
+                renamed.setExpanded(False)
 
     def _part(self, item: QTreeWidgetItem, command: str) -> None:
         self.partRequested.emit(command, str(item.data(0, _PROTEIN)), str(item.data(0, _SELECTS)),
@@ -290,7 +446,9 @@ class StructureTree(QTreeWidget):
             return
         item = self.currentItem()
         if item is not None and event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
-            if item.parent() is not None:
+            if _kind(item) == FOLDER:
+                pass  # a group holds proteins: Ungroup, from its menu, never deletes them
+            elif _is_part(item):
                 self._part(item, DELETE)
             else:
                 self.removeRequested.emit(str(item.data(0, _PROTEIN)))
@@ -301,6 +459,16 @@ class StructureTree(QTreeWidget):
         super().changeEvent(event)
         if event.type() == QEvent.Type.PaletteChange:
             self.show_selection()  # the highlight's colours, light or dark
+
+
+def _kind(item: QTreeWidgetItem) -> str:
+    """CHAIN, RESIDUE or GROUP for a part, FOLDER for a group of proteins, "" for a protein."""
+    kind = item.data(0, _PART)
+    return str(kind) if kind else ""
+
+
+def _is_part(item: QTreeWidgetItem) -> bool:
+    return _kind(item) in (CHAIN, RESIDUE, GROUP)
 
 
 def _name(item: QTreeWidgetItem) -> str:

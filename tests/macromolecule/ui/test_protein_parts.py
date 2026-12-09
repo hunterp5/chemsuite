@@ -87,7 +87,7 @@ def test_a_parts_menu_acts_on_the_part(panel) -> None:
         "Rename…": True, "Duplicate": True, "Delete": True}  # fmt: skip
     assert _menu(panel, _row(panel, "Waters (103)"))["Rename…"] is False
     top = panel.tree.topLevelItem(0)
-    assert set(_menu(panel, top)) == {"Rename…", "Duplicate", "Delete…"}  # the protein's
+    assert set(_menu(panel, top)) == {"Rename…", "Duplicate", "Delete…", "Group"}  # the protein's
 
 
 def test_duplicating_a_ligand_adds_one_copy_in_its_chain(panel, table) -> None:

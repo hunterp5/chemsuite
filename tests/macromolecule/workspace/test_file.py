@@ -99,6 +99,7 @@ def test_ids_that_clash_are_renamed_everywhere(workspace) -> None:
     assert ids == {"1ATP": "1ATP-3"}
     state = workspace.capture()
     state["session"]["focused"] = ["1ATP", 5]
+    state["session"]["groups"] = [["Kinases", ["1ATP", "1CRN"]], "bad"]
     state["prepared"] = {"1ATP": {"protein": "1ATP", "minimised": {"source": "1ATP"}}}
     state["poses"] = {"1ATP": [{"protein": "1ATP", "number": 1}]}
     out = file.remap(state, ids)
@@ -106,6 +107,7 @@ def test_ids_that_clash_are_renamed_everywhere(workspace) -> None:
     assert set(session["proteins"]) == {"1ATP-3", "1CRN"}
     assert session["named"]["site"].keys() == {"1ATP-3"}
     assert session["focused"] == ["1ATP-3", 5]
+    assert session["groups"] == [["Kinases", ["1ATP-3", "1CRN"]], "bad"]
     assert session["measurements"] == [[["1ATP-3", 1], ["1ATP-3", 2]]]
     assert session["labels"] == [["1CRN", 1, "atom"]]
     assert out["prepared"] == {"1ATP-3": {"protein": "1ATP-3", "minimised": {"source": "1ATP-3"}}}

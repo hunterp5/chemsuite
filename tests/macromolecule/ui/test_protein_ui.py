@@ -1087,10 +1087,27 @@ def test_the_view_follows_light_and_dark(panel) -> None:
 
     if panel.view is None:
         return
+    panel.set_background("theme")
     dark = QPalette(panel.palette())
     dark.setColor(QPalette.ColorRole.Base, QColor(20, 20, 24))
     panel.setPalette(dark)
     assert panel.view.background == QColor(20, 20, 24)
+
+
+def test_the_view_starts_black_with_light_labels(panel) -> None:
+    from PySide6.QtGui import QColor
+
+    assert panel.background == "black"
+    panel.set_background("grey")
+    panel.set_view_state({})  # a document saved before the background was kept
+    assert panel.background == "black"
+    if panel.view is None:
+        return
+    assert panel.view.background == QColor(0, 0, 0)
+    inks = panel.overlay.inks()
+    assert inks.base().color() == QColor(0, 0, 0) and inks.text().color() == QColor(255, 255, 255)
+    panel.set_background("white")
+    assert panel.overlay.inks().text().color() == QColor(0, 0, 0)
 
 
 def test_closing_the_viewer_window_lets_go_of_the_document(qtbot, table, monkeypatch) -> None:

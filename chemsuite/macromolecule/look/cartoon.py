@@ -21,21 +21,26 @@ squareness change smoothly with the secondary structure (round tube, flat ellips
 square slab for a strand, which widens and narrows to an arrow on its last residue). All
 profiles have the same number of points, so rings join without seams; both ends of a stretch
 are capped, so the mesh is closed. The profile's flat side follows the peptide planes (CA to
-O, flipped where a strand's planes alternate), so ribbons do not twist.
+O, flipped where a strand's planes alternate), so ribbons do not twist; those directions are
+splined like the trace, so a helix's ribbon turns without a kink at each residue. Inside a
+strand the trace passes through each CA averaged with its neighbors, which takes out the
+pleat's zigzag, so strands run straight as in PyMOL's and Mol*'s cartoons.
 
-All of it is numpy, per stretch. Every vertex's owner is its residue.
+All of it is numpy, per stretch, but the rings of profile points: a numba loop. Every vertex's
+owner is its residue.
 """
 
 from __future__ import annotations
 
+import numba
 import numpy as np
 
 from ..structure.model import AMINO, HELIX, NUCLEIC, STRAND, Structure
 from .mesh import VERTEX_FLOATS, Mesh, join
 
 #: spline samples per residue, and points around the profile
-SAMPLES = 6
-POINTS = 12
+SAMPLES = 10
+POINTS = 16  # a multiple of 8: points on the profile's axes and at its corners
 #: (half-width, half-thickness, squareness) of each profile
 TUBE = (0.25, 0.25, 2.0)
 HELIX_PROFILE = (0.8, 0.16, 2.0)
@@ -93,10 +98,21 @@ def build(
         if len(segment) < 2:
             continue
         kind = int(structure.res_kind[traced[segment[0]]])
-        meshes.append(
-            _sweep(xyz[atoms[segment]], guides[segment], traced[segment], structure.ss, kind)
-        )
+        points = _unpleated(xyz[atoms[segment]], structure.ss[traced[segment]], kind)
+        meshes.append(_sweep(points, guides[segment], traced[segment], structure.ss, kind))
     return join(meshes)
+
+
+def _unpleated(points: np.ndarray, ss: np.ndarray, kind: int) -> np.ndarray:
+    """The trace with each strand residue that has strand on both sides moved to the
+    weighted mean (1, 2, 1) of itself and its neighbors, taking out the pleat."""
+    if kind != AMINO or len(points) < 3:
+        return points
+    strand = ss == STRAND
+    inner = np.flatnonzero(strand[1:-1] & strand[:-2] & strand[2:]) + 1
+    out = points.copy()
+    out[inner] = (points[inner - 1] + 2 * points[inner] + points[inner + 1]) / 4
+    return out
 
 
 def _guides(
@@ -137,7 +153,7 @@ def _sweep(
     m = len(points)
     centre, tangent, u = _spline(points)
     owner_index = np.minimum(np.floor(u + 0.5).astype(np.int64), m - 1)
-    side = _frames(points, guides, tangent, u)
+    side = _frames(guides, tangent)
     binormal = np.cross(tangent, side)
     width, thickness, square = _profiles(ss[residues], kind, u)
     ring = _rings(centre, side, binormal, width, thickness, square)
@@ -153,22 +169,32 @@ def _sweep(
     vertices = np.concatenate([ring, caps])
     owner = np.concatenate([np.repeat(residues[owner_index], POINTS), residues[[0, -1]]])
     return Mesh(
-        vertices.astype(np.float32),
-        np.concatenate([triangles, start_cap, end_cap]).astype(np.uint32),
-        owner.astype(np.int64),
+        vertices.astype(np.float32, copy=False),
+        np.concatenate([triangles, start_cap, end_cap]).astype(np.uint32, copy=False),
+        owner.astype(np.int64, copy=False),
     )
 
 
 def _spline(points: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Catmull-Rom samples through ``points``: positions, unit tangents and the residue
     parameter (residue i at u = i)."""
-    m = len(points)
-    padded = np.concatenate([[2 * points[0] - points[1]], points, [2 * points[-1] - points[-2]]])
-    t = np.arange(SAMPLES) / SAMPLES
+    i, t = _parameters(len(points))
+    position, velocity = _catmull_rom(points, i, t)
+    tangent = velocity / np.maximum(np.linalg.norm(velocity, axis=1, keepdims=True), 1e-9)
+    return position, tangent, i + t
+
+
+def _parameters(m: int) -> tuple[np.ndarray, np.ndarray]:
+    """For every sample along ``m`` points: the span it lies in and how far along it (0-1)."""
     i = np.repeat(np.arange(m - 1), SAMPLES)
-    t = np.tile(t, m - 1)
-    i = np.concatenate([i, [m - 2]])
-    t = np.concatenate([t, [1.0]])
+    t = np.tile(np.arange(SAMPLES) / SAMPLES, m - 1)
+    return np.concatenate([i, [m - 2]]), np.concatenate([t, [1.0]])
+
+
+def _catmull_rom(points: np.ndarray, i: np.ndarray, t: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The Catmull-Rom spline through ``points`` at span ``i``, fraction ``t``: positions and
+    derivatives. The ends are extended by reflection."""
+    padded = np.concatenate([[2 * points[0] - points[1]], points, [2 * points[-1] - points[-2]]])
     p0, p1, p2, p3 = (padded[i + k] for k in range(4))
     t1 = t[:, None]
     t2, t3 = t1 * t1, t1 * t1 * t1
@@ -181,13 +207,10 @@ def _spline(points: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     velocity = 0.5 * (
         (p2 - p0) + 2 * (2 * p0 - 5 * p1 + 4 * p2 - p3) * t1 + 3 * (3 * p1 - p0 - 3 * p2 + p3) * t2
     )
-    tangent = velocity / np.maximum(np.linalg.norm(velocity, axis=1, keepdims=True), 1e-9)
-    return position, tangent, i + t
+    return position, velocity
 
 
-def _frames(
-    points: np.ndarray, guides: np.ndarray, tangent: np.ndarray, u: np.ndarray
-) -> np.ndarray:
+def _frames(guides: np.ndarray, tangent: np.ndarray) -> np.ndarray:
     """A unit vector across the backbone at every sample, perpendicular to the tangent."""
     guides = guides.copy()
     known = np.linalg.norm(guides, axis=1) > 1e-6
@@ -202,10 +225,7 @@ def _frames(
     for j in range(1, len(guides)):
         if guides[j] @ guides[j - 1] < 0:
             guides[j] = -guides[j]
-    lo = np.floor(u).astype(np.int64).clip(0, len(guides) - 1)
-    hi = np.minimum(lo + 1, len(guides) - 1)
-    f = (u - lo)[:, None]
-    g = guides[lo] * (1 - f) + guides[hi] * f
+    g, _ = _catmull_rom(guides, *_parameters(len(guides)))
     g -= (g * tangent).sum(axis=1, keepdims=True) * tangent
     length = np.linalg.norm(g, axis=1, keepdims=True)
     bad = length[:, 0] < 1e-6
@@ -267,30 +287,54 @@ def _rings(
     square: np.ndarray,
 ) -> np.ndarray:
     angle = 2 * np.pi * np.arange(POINTS) / POINTS
-    c, s = np.cos(angle)[None, :], np.sin(angle)[None, :]
-    e = (2.0 / square)[:, None]
-    x = width[:, None] * np.sign(c) * np.abs(c) ** e
-    y = thickness[:, None] * np.sign(s) * np.abs(s) ** e
-    nx = np.sign(c) * np.abs(c) ** (2 - e) / width[:, None]
-    ny = np.sign(s) * np.abs(s) ** (2 - e) / thickness[:, None]
-    position = (
-        centre[:, None, :] + x[..., None] * side[:, None, :] + y[..., None] * binormal[:, None, :]
+    out = np.empty((len(centre), POINTS, VERTEX_FLOATS), dtype=np.float32)
+    _ring_kernel(
+        np.ascontiguousarray(centre, dtype=np.float64),
+        np.ascontiguousarray(side, dtype=np.float64),
+        np.ascontiguousarray(binormal, dtype=np.float64),
+        np.ascontiguousarray(width, dtype=np.float64),
+        np.ascontiguousarray(thickness, dtype=np.float64),
+        np.ascontiguousarray(square, dtype=np.float64),
+        np.cos(angle),
+        np.sin(angle),
+        out,
     )
-    normal = nx[..., None] * side[:, None, :] + ny[..., None] * binormal[:, None, :]
-    normal /= np.maximum(np.linalg.norm(normal, axis=2, keepdims=True), 1e-9)
-    out = np.empty((len(centre), POINTS, VERTEX_FLOATS))
-    out[..., :3] = position
-    out[..., 3:] = normal
     return out.reshape(-1, VERTEX_FLOATS)
 
 
+@numba.njit(cache=True, nogil=True)
+def _ring_kernel(centre, side, binormal, width, thickness, square, cos, sin, out) -> None:
+    """Each sample's ring of profile points: position and normal into ``out`` (n, POINTS, 6).
+    The profile is the superellipse (w sgn(c) |c|^e, t sgn(s) |s|^e) with e = 2 / squareness;
+    its normal is (sgn(c) |c|^(2-e) / w, sgn(s) |s|^(2-e) / t)."""
+    for i in range(centre.shape[0]):
+        e = 2.0 / square[i]
+        for k in range(cos.shape[0]):
+            c, s = cos[k], sin[k]
+            pc = abs(c) ** e
+            ps = abs(s) ** e
+            x = width[i] * (pc if c >= 0 else -pc)
+            y = thickness[i] * (ps if s >= 0 else -ps)
+            nx = 0.0 if pc == 0 else c * c / pc / width[i]
+            ny = 0.0 if ps == 0 else s * s / ps / thickness[i]
+            nx = nx if c >= 0 else -nx
+            ny = ny if s >= 0 else -ny
+            a = nx * side[i, 0] + ny * binormal[i, 0]
+            b = nx * side[i, 1] + ny * binormal[i, 1]
+            g = nx * side[i, 2] + ny * binormal[i, 2]
+            length = max(np.sqrt(a * a + b * b + g * g), 1e-9)
+            for d in range(3):
+                out[i, k, d] = centre[i, d] + x * side[i, d] + y * binormal[i, d]
+            out[i, k, 3] = a / length
+            out[i, k, 4] = b / length
+            out[i, k, 5] = g / length
+
+
 def _tube_triangles(rings: int) -> np.ndarray:
-    j = np.arange(rings - 1)[:, None]
-    k = np.arange(POINTS)[None, :]
-    a = j * POINTS + k
-    b = j * POINTS + (k + 1) % POINTS
-    c = (j + 1) * POINTS + k
-    d = (j + 1) * POINTS + (k + 1) % POINTS
-    first = np.stack([a, b, d], axis=-1).reshape(-1, 3)
-    second = np.stack([a, d, c], axis=-1).reshape(-1, 3)
-    return np.concatenate([first, second])
+    """The triangles joining each ring to the next: one band's, moved along ring by ring."""
+    k = np.arange(POINTS, dtype=np.uint32)
+    a, b = k, (k + 1) % POINTS
+    c, d = a + POINTS, b + POINTS
+    band = np.concatenate([np.stack([a, b, d], axis=1), np.stack([a, d, c], axis=1)])
+    offsets = np.arange(rings - 1, dtype=np.uint32) * np.uint32(POINTS)
+    return (band[None, :, :] + offsets[:, None, None]).reshape(-1, 3)

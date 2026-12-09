@@ -2175,20 +2175,20 @@ own menus and the right-click menus:
     chain whose ID another structure took first is renamed (the status line says how). A
     selection across several structures is written the same way.
   - **Save Session…** writes the whole workspace to a session file: every structure, how each
-    looks, saved selections, the focused ligand, labels, measurements, the view (background
+    looks, groups, saved selections, the focused ligand, labels, measurements, the view (background
     and depth cue), and the preparation reports, poses, records, alignments and
     pharmacophores. **Open…** on a session
     file brings it all back. With structures already open it asks: **Replace** them (their
     ligand rows in the table are kept; Undo takes the session's structures out and brings
     back those it replaced) or **Add** the session's beside them (a structure whose ID is taken
     gets a new one, such as 1ATP-2, everywhere the session names it, and a saved selection
-    whose name is taken gets `_2`). A session holds no table rows: **Tools ▸ Ligands to
+    or group whose name is taken gets `_2`). A session holds no table rows: **Tools ▸ Ligands to
     Table** makes them.
-  - **Clear Session…** removes every structure, with the focus, saved selections, labels and
-    measurements: an empty workspace. When ligand rows in the table name the structures you
+  - **Clear Session…** removes every structure, with the focus, saved selections, groups,
+    labels and measurements: an empty workspace. When ligand rows in the table name the structures you
     choose **Delete Rows** or **Keep Rows**, once for all of them. One Undo brings the
     structures (and any rows deleted) back, looking as they did; the focus, saved selections,
-    labels and measurements are not brought back.
+    groups, labels and measurements are not brought back.
   - Saving writes a temporary file first, so a save that fails leaves the old file as it was.
 - **The structures list:** right-click a structure for **Rename…** (the name shown; the ID the
   table's rows link to stays), **Duplicate** (a copy, `name-copy`, looking the same and keeping
@@ -2198,6 +2198,16 @@ own menus and the right-click menus:
   names the missing structure), and says so on the viewer's status line when you make it
   current.
 - **Parts of a structure:** right-click a chain, a ligand or a group (Ions, Waters, Additives,
+- **Groups:** a structure's right-click menu has **Group ▸**. **New Group…** asks for a name
+  and gathers the structure, with every other shown structure that has atoms selected, into a
+  folder in the list (Shift- or Ctrl-click structures first to pick several). The group's
+  name in that menu moves them into an existing group, and **Remove from Group** takes them
+  out. A structure is in one group at most. A group's box shows or hides all its structures
+  (half-ticked when only some are shown); clicking it selects them all, and double-clicking
+  also frames them. Right-click a group for **Rename…** and **Ungroup**, which leaves its
+  structures in the list. A duplicate, or a copy made by Prepare or Minimize, joins its
+  source's group. Groups are saved with the document and in session files; they are not
+  undo steps, as showing and hiding are not.
   Glycans) under a structure to act on that part alone, each one undoable step:
   - **Rename…** renames a chain or a ligand (not a group).
   - **Duplicate** adds a copy in the same place: a ligand, ion, water or additive is copied
@@ -2240,8 +2250,8 @@ own menus and the right-click menus:
   Table** and **Interactions to Table** (below).
 - **View:** **Frame Selection** (F), **Reset View**, **Ligand ▸** (**Focus ▸** a ligand in
   its pocket, **Pocket Surface ▸**, **Clear Focus**), **Interactions**, **Interaction Types ▸**,
-  **Background ▸** (the
-  theme's, white, grey or black), **Orthographic** (parallel projection: no perspective, so
+  **Background ▸** (black at first, or the
+  theme's, white or grey; labels turn light on a dark background), **Orthographic** (parallel projection: no perspective, so
   sizes compare across depth), **Depth Cue** (fade what lies further back; off draws everything
   fully), whether the **Structures List** shows, **Show Table** (brings the document's table
   forward) and **Full Screen**. Background, projection and depth cue are saved with the

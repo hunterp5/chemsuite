@@ -80,6 +80,7 @@ from chemsuite.molview.measure import describe
 from . import focus as focusing
 from . import inspected
 from .events import Event
+from .groups import Groups
 
 KIND = "protein"
 #: an asset's meta key naming the protein it was made from (a prepared or minimised copy)
@@ -142,6 +143,7 @@ class WorkbenchSession:
         self.count_named = count_named
         self.displays: list[displays.Display] = []
         self.named: dict[str, dict[str, list[int]]] = {}
+        self.groups = Groups()  # the proteins list's groups (see .groups)
         self.focused: Point | None = None  # the focused ligand: one of its atoms
         self.pose: displays.Display | None = None  # a row's own pose, in its protein
         self.pose_row: int | None = None  # that row
@@ -232,6 +234,7 @@ class WorkbenchSession:
             source = now.get(str(asset.meta.get(DERIVED_FROM, "")))
             if old and asset.id not in old and source is not None:
                 source.visible = False
+                self.groups.follow(source.id, asset.id)
         for gone, asset in self._shown_assets.items():
             was = old.get(gone)
             if gone in now or was is None or not was.visible:
@@ -261,9 +264,14 @@ class WorkbenchSession:
         return self.displays + pose + self.inspection.drawn(self.displays)
 
     def set_visible(self, protein: str, visible: bool) -> None:
-        shown = self.display(protein)
-        if shown is not None and shown.visible != visible:
+        self.set_visible_many([protein], visible)
+
+    def set_visible_many(self, proteins: Sequence[str], visible: bool) -> None:
+        """Show or hide *proteins*, telling the listeners once."""
+        changed = [d for d in map(self.display, proteins) if d is not None and d.visible != visible]
+        for shown in changed:
             shown.visible = visible
+        if changed:
             self.touched()
             self._scene = None
             self.proteinsChanged.emit()
@@ -810,6 +818,7 @@ class WorkbenchSession:
         return {
             "proteins": {d.id: d.state() for d in self.displays},
             "named": self.named,
+            "groups": self.groups.state(),
             "focused": list(self.focused) if self.focused else None,
             "measurements": [[list(p) for p in m] for m in self.measurements],
             "pocket_surface": self.pocket_surface,
@@ -822,6 +831,7 @@ class WorkbenchSession:
             str(name): {str(p): [int(u) for u in uids] for p, uids in dict(proteins).items()}
             for name, proteins in dict(state.get("named", {})).items()
         }
+        self.groups = Groups(state.get("groups"))
         for shown in self.displays:
             if shown.id in saved:
                 shown.set_state(saved.pop(shown.id))
@@ -855,6 +865,7 @@ class WorkbenchSession:
             while new in self.named:
                 new, n = f"{name}_{n}", n + 1
             self.named[new] = {str(p): [int(u) for u in uids] for p, uids in dict(proteins).items()}
+        self.groups.merge(state.get("groups"))
         self.measurements += _points(state.get("measurements"))
         self.labels.update(dict.fromkeys(_labels(state.get("labels"))))
         self.touched()
@@ -865,15 +876,19 @@ class WorkbenchSession:
         self.sceneChanged.emit()
 
     def clear_all(self) -> None:
-        """Forget the focus, named selections, labels and measurements (Clear Session)."""
+        """Forget the focus, named selections, groups, labels and measurements (Clear
+        Session)."""
         self.clear_focus()
         self.named = {}
+        self.groups = Groups()
         self._pending = {}
         self.clear_labels()
         self.clear_measurements()
 
     def copy_look(self, source: str, copy: str) -> None:
-        """The structure *copy*, about to be added, starts looking as *source* does."""
+        """The structure *copy*, about to be added, starts looking as *source* does, in
+        *source*'s group."""
+        self.groups.follow(source, copy)
         shown = self.display(source)
         if shown is not None:
             self._pending[copy] = shown.state()

@@ -18,8 +18,8 @@
 :func:`layout` chooses which labels to draw: front to back, skipping one that would overlap a
 label already placed, and at most :data:`MAX_LABELS`, so a crowded view thins out instead of
 turning into a smear. Labels behind the camera, off screen or outside the slab are dropped.
-:func:`paint` draws each with a halo in the window's background colour, so it reads over any
-atom, in light and dark.
+:func:`paint` draws each with a halo in the view's background color, so it reads over any
+atom, on any background.
 """
 
 from __future__ import annotations

@@ -93,6 +93,27 @@ def test_helices_are_wider_than_the_coil(crambin: Structure) -> None:
     assert np.median([reach(r) for r in helix]) > np.median([reach(r) for r in coil])
 
 
+def test_strands_run_straight_without_the_pleat(kinase: Structure) -> None:
+    """Inside a strand the trace passes CA averaged with its neighbors: through the CAs
+    themselves it zigzags, turning about 65 degrees a residue (about 18 smoothed)."""
+    from chemsuite.macromolecule.structure.model import STRAND
+
+    residues, atoms = cartoon.trace(kinase)
+    xyz = kinase.coords[0].astype(np.float64)
+    turns = []
+    for segment in cartoon._segments(kinase, residues, xyz[atoms]):
+        ss = kinase.ss[residues[segment]]
+        points = cartoon._unpleated(xyz[atoms[segment]], ss, int(kinase.res_kind[residues[0]]))
+        _centre, tangent, u = cartoon._spline(points)
+        strand = ss == STRAND
+        inner = strand & np.roll(strand, 1) & np.roll(strand, -1)
+        inside = inner[:-1] & inner[1:]  # spans from one inner strand residue to the next
+        span = np.floor(u[1:] - 1e-9).astype(np.int64).clip(0, len(inside) - 1)
+        step = np.degrees(np.arccos(np.clip((tangent[1:] * tangent[:-1]).sum(axis=1), -1, 1)))
+        turns.extend((step * cartoon.SAMPLES)[inside[span]].tolist())
+    assert len(turns) > 100 and np.median(turns) < 30
+
+
 def test_surfaces_are_closed_face_out_and_belong_to_atoms(kinase: Structure) -> None:
     atoms = np.flatnonzero(select(kinase, "ligand"))
     m = surface.build(kinase, atoms)

@@ -24,7 +24,7 @@ from collections.abc import Callable
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QPainter, QPainterPath, QPalette, QPen
 from PySide6.QtWidgets import QWidget
 
 from chemsuite.macromolecule.workspace.md_restraints import DISTANCE, FREEZE, Mark
@@ -75,6 +75,17 @@ class MacromoleculeOverlay(QWidget):
         chosen = labelling.layout(boxes, depth, near, far)
         return boxes[chosen], [texts[i] for i in chosen.tolist()]
 
+    def inks(self) -> QPalette:
+        """The window's palette with the view's background as its base and a text color that
+        reads over it (light on a dark background), for labels and their halos."""
+        palette = QPalette(self.palette())
+        background = QColor(self.view.background)
+        palette.setColor(QPalette.ColorRole.Base, background)
+        dark = background.lightnessF() < 0.5
+        palette.setColor(QPalette.ColorRole.Text, QColor(Qt.GlobalColor.white if dark
+                                                         else Qt.GlobalColor.black))  # fmt: skip
+        return palette
+
     def labels(self) -> list[tuple[QPointF, str]]:
         """Where each measurement's value goes, and the value (for tests and painting)."""
         out = []
@@ -98,7 +109,7 @@ class MacromoleculeOverlay(QWidget):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         if texts:
             painter.setFont(labelling.label_font(self.font()))
-            labelling.paint(painter, boxes, texts, self.palette())
+            labelling.paint(painter, boxes, texts, self.inks())
         for mark in marks:
             self._mark(painter, mark)
         for points, text in measured:
@@ -140,7 +151,7 @@ class MacromoleculeOverlay(QWidget):
         painter.setFont(font)
         box = QRectF(painter.fontMetrics().boundingRect(text)).adjusted(-5, -2, 5, 2)
         box.moveCenter(at - QPointF(0, box.height()))
-        fill = QColor(self.palette().base().color())
+        fill = QColor(self.inks().base().color())
         fill.setAlphaF(0.85)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(fill)
