@@ -11,9 +11,14 @@ kept apart from Alignment's A, Pharmacophores' H, Prepare's P, Loops' L, MD's D 
 
 The licence decisions and the gates there were approved on 2026-12-09 (CLAUDE.md "Decided").
 
-**F1 (2026-12-09):** the engine is built and measured on the tune half in
-[families/f1-review.md](families/f1-review.md). On pocket residues it gets 93.2% (the baseline
-81.3%). Gates 1–3 do not pass yet, and the next step waits for the user's decision there.
+**F1 (2026-12-09): done.** The engine passes every gate on the test half
+([families/f1-review.md](families/f1-review.md)):
+- membership 100%, with no negatives passing;
+- 94.9% of pocket residues and 66.4% of structures right;
+- anchors 97.8–99.3%.
+
+Gates 2–3 were revised with the user before that score. F2 (the store, coloring and the panel)
+is next.
 
 ## Context
 

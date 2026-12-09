@@ -1,8 +1,36 @@
-# Family Regions F1 review: the kinase engine (interim)
+# Family Regions F1 review: the kinase engine
 
-Part of [FAMILY_PLAN.md](../FAMILY_PLAN.md). Measured 2026-12-09 on the **tune half only**. The
-test half has not been scored: it is scored once, after the settings are frozen. Gate 1 passes,
-gates 2–3 do not, and option b was built and not adopted (below).
+Part of [FAMILY_PLAN.md](../FAMILY_PLAN.md). Measured 2026-12-09.
+- **Result: F1 passes every gate on the test half,** scored once (table below), against gates
+  2–3 as revised with the user before that score.
+- The sections after it record how the engine was tuned on the tune half, and the
+  structure-based seed (option b), which was built and not adopted.
+
+## Test half (scored once, 2026-12-09)
+
+`families_bench.py score --method families`, with the engine as committed.
+
+| gate | ePK test | ePK tune | seed members | required |
+|---|---|---|---|---|
+| 1. positives, not seed members | 100% of 435 (whole set) | | | ≥ 99% |
+| 1. negatives passing | 0 of 850 (whole set) | | | none |
+| 2. all pocket residues | **94.9%** (11,754) | 93.2% | 97.9% | ≥ 91% |
+| 2. structures with ≥ 95% of pocket right | **66.4%** (140) | 69.5% | 83.3% | ≥ 65% |
+| 3. β3 Lys | **97.8%** | 95.3% | 100% | ≥ 93% |
+| 3. αC Glu | **97.8%** | 96.7% | 91.7% | ≥ 93% |
+| 3. gatekeeper | **99.3%** | 96.0% | 100% | ≥ 93% |
+| 3. hinge | **98.1%** | 94.9% | 100% | ≥ 93% |
+| 3. DFG | **99.3%** | 94.0% | 100% | ≥ 93% |
+| 4. per chain, warm | median 4.1 ms, max 37 ms | | | ≤ 20 ms, ≤ 1 s |
+
+The weakest KLIFS regions on the test half:
+- αE: 84.3%;
+- αD: 85.1%;
+- the hinge–αD linker: 87.8%;
+- αC: 91.8%.
+
+The structures gate passes by 1.4 points, about two structures. The PKA baseline gets 84.0% of
+residues and 39.4% of structures on the same half.
 
 ## What was built
 

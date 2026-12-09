@@ -5,20 +5,12 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
-- **Family Regions F1, the kinase engine (2026-12-09, Windows).** The engine is on `dev`:
-  - `chemsuite/macromolecule/families` (Qt-free) and `data/kinase.json`, built by
-    `scripts/build_families.py` from the Pfam seeds and PKA;
-  - the bench method `score --method families`; add `--tune` to hide the test half.
-  - Results so far, on the tune half only (the test half is unseen): 93.2% of pocket residues
-    and 69.5% of structures, against gates of 95% and 85%; anchors 94–97% against 97%;
-    membership recall 100%, but 2 of 861 negatives pass.
-  - Gate 1 passes, since proteins KLIFS lists as kinases are now left out of the negatives
-    (decided).
-  - Option b, the structure-based seed, was built and measured on tune-B, and not adopted:
-    about one point of gain, within noise (`docs/families/f1-review.md`).
-  - Waiting on the user: revised gates 2/3 (option c), frozen before the test half is scored
-    once with the committed engine.
-  - F2 (the store, coloring and the panel) waits on F1.
+- **Family Regions (2026-12-09, Windows): F1 done, F2 next.**
+  - The Qt-free kinase engine (`chemsuite/macromolecule/families`, `data/kinase.json`) passes
+    every gate on the test half (`docs/families/f1-review.md`). Gates 2–3 were revised with the
+    user before that score.
+  - Next is F2: the `FamilyRegions` store, painting, the Regions panel and the bridge, as set
+    out in `docs/FAMILY_PLAN.md`. It needs a USER_GUIDE section in the same commit.
 
 - **Sites of metabolism in the Browser (2026-12-08, Windows).** The overlay the user asked for
   as "a SoM browser" went into the existing Browser rather than a panel of its own. The first

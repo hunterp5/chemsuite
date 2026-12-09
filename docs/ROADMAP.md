@@ -1051,8 +1051,8 @@ pip extra.
    chain to a profile from chemsuite's own shipped seed data. The regions are listed in a
    docked panel and kept with the document. Kinase conformation (Modi & Dunbrack) comes next,
    then GPCRs, nuclear receptors and proteases. **Plan approved 2026-12-08** in
-   [FAMILY_PLAN.md](FAMILY_PLAN.md), phases F0–F6; F0 (licences and benchmark) is done and approved
-   (2026-12-09), F1 (the kinase engine) is under way.
+   [FAMILY_PLAN.md](FAMILY_PLAN.md), phases F0–F6; F0 (licences and benchmark) and F1 (the Qt-free
+   kinase engine) are done (2026-12-09); F2 (the store, coloring and the panel) is next.
 
 
 **Done (2026-11-10): 3D plots on QRhi.** The 3D scatter and landscape plots moved off
