@@ -1,0 +1,86 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+"""The shipped family data (``data/<key>.json``, written by ``scripts/build_families.py``).
+
+Each file holds a family's profiles, built from Pfam seed alignments (CC0), its reference
+sequence from UniProtKB (CC BY 4.0, credited in ``data/NOTICE.txt``) and its region
+definitions. :data:`SHA256` pins every file and a test checks it.
+"""
+
+from __future__ import annotations
+
+import json
+from functools import cache
+from pathlib import Path
+
+import numpy as np
+
+from ..align import matrices
+from .model import KINDS, Family, Profile, RegionDef
+
+DATA = Path(__file__).with_name("data")
+FORMAT = 1
+#: the families, in the order they are searched and listed, with each file's SHA-256
+SHA256 = {
+    "kinase": "e27fd2ea7acb88aa5eb8bc637de2db9f27e040bc365078061e18b5a5f4f9d4c5",
+}
+
+
+@cache
+def families() -> tuple[Family, ...]:
+    return tuple(load(key) for key in SHA256)
+
+
+@cache
+def load(key: str) -> Family:
+    document = json.loads((DATA / f"{key}.json").read_text(encoding="utf-8"))
+    if document["format"] != FORMAT:
+        raise ValueError(f"{key}.json: format {document['format']}, expected {FORMAT}")
+    if document["letters"] != matrices.matrix().letters:
+        raise ValueError(f"{key}.json: its letters are not the substitution matrix's")
+    regions = []
+    for r in document["regions"]:
+        if r["kind"] not in KINDS:
+            raise ValueError(f"{key}.json: unknown region kind {r['kind']!r}")
+        regions.append(RegionDef(r["key"], r["title"], r["kind"], int(r["first"]), int(r["last"]),
+                                 tuple(r["rgb"]), r.get("motif", "")))  # fmt: skip
+    return Family(
+        key=document["key"],
+        title=document["title"],
+        version=document["version"],
+        numbering=document["numbering"],
+        reference=document["reference"],
+        profiles=tuple(_profile(p) for p in document["profiles"]),
+        regions=tuple(regions),
+        threshold=float(document["threshold"]),
+        gap_open=float(document["gap_open"]),
+        gap_extend=float(document["gap_extend"]),
+    )
+
+
+def _profile(p: dict) -> Profile:
+    arrays = {
+        "scores": np.asarray(p["scores"], np.float64),
+        "insert_open": np.asarray(p["insert_open"], np.float64),
+        "delete_occ": np.asarray(p["delete_occ"], np.float64),
+        "ref_number": np.asarray(p["ref_number"], np.int64),
+    }
+    width = len(arrays["ref_number"])
+    if arrays["scores"].shape[0] != width or len(arrays["insert_open"]) != width + 1:
+        raise ValueError(f"profile {p['name']}: its arrays disagree on its width")
+    for array in arrays.values():
+        array.setflags(write=False)
+    return Profile(name=p["name"], lam=float(p["lam"]), k=float(p["k"]), **arrays)

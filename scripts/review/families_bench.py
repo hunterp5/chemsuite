@@ -239,11 +239,12 @@ def bucket_of(s: dict, info: dict[int, dict], seeds: set[str]) -> str:
 
 
 # --- methods -----------------------------------------------------------------------------
-# A method maps a chain's letters to the PKA literature number at each position (-1 if none)
-# and gives a membership score for a bare sequence.
+# A method maps a chain's letters to the PKA literature number at each position (-1 if none),
+# gives a membership score for a bare sequence, and the score a member must reach (None when
+# the method has no threshold of its own).
 
 
-def pka_pairwise() -> tuple[Callable[[str], np.ndarray], Callable[[str], float]]:
+def pka_pairwise() -> tuple[Callable[[str], np.ndarray], Callable[[str], float], None]:
     """The baseline: one pairwise alignment to mouse PKA (BLOSUM62, BLAST's gaps)."""
     from chemsuite.macromolecule.align import pairwise
 
@@ -259,17 +260,39 @@ def pka_pairwise() -> tuple[Callable[[str], np.ndarray], Callable[[str], float]]
     def score(letters: str) -> float:
         return pairwise.align(pka, letters, mode=pairwise.LOCAL).score
 
-    return numbers, score
+    return numbers, score, None
 
 
-METHODS = {"pka-pairwise": pka_pairwise}
+def families() -> tuple[Callable[[str], np.ndarray], Callable[[str], float], float]:
+    """F1's engine as shipped: ``chemsuite.macromolecule.families`` on ``data/kinase.json``.
+    The membership score is -log10 of the best hit's E-value, whether or not it passes."""
+    from chemsuite.macromolecule.align import matrices
+    from chemsuite.macromolecule.families import data, search
+
+    family = data.load("kinase")
+
+    def numbers(letters: str) -> np.ndarray:
+        out = np.full(len(letters), -1, np.int64)
+        for numbering, _ in search.scan(letters, family):
+            out = np.maximum(out, numbering)
+        return out
+
+    def score(letters: str) -> float:
+        codes = matrices.matrix().encode(letters)
+        hit = search.best_hit(codes, np.zeros(len(codes), bool), family)
+        return -np.log10(max(hit.evalue, 1e-300)) if hit is not None else 0.0
+
+    return numbers, score, -np.log10(family.threshold)
+
+
+METHODS = {"pka-pairwise": pka_pairwise, "families": families}
 
 
 # --- scoring -----------------------------------------------------------------------------
 
 
-def score(method: str) -> None:
-    numbers, member = METHODS[method]()
+def score(method: str, tune: bool = False) -> None:
+    numbers, member, threshold = METHODS[method]()
     from chemsuite.macromolecule.structure import io, sequence
 
     chosen = json.loads((ROOT / "klifs" / "structures.json").read_text())
@@ -278,6 +301,7 @@ def score(method: str) -> None:
     info = json.loads((ROOT / "klifs" / "info.json").read_text())
     by_id = {k["kinase_ID"]: k for k in info}
     seeds = seed_accessions()
+    numbers("MSTLKEGGSFGKV" * 10)  # the numba kernels load before anything is timed
     right: dict[str, dict] = {b: defaultdict(list) for b in BUCKETS}
     seconds, skipped, outliers = [], [], []
     for s in chosen.values():
@@ -292,13 +316,18 @@ def score(method: str) -> None:
             skipped.append(f"{s['pdb']}: no chain {s['chain']}")
             continue
         chain = chains[0]
+        position = {int(r): k for k, r in enumerate(chain.residue_at) if r >= 0}
+        residues = pocket_map(str(s["structure_ID"]))
+        agree = numbering_agrees(s, residues, structure, chain, position)
+        if agree is not None:
+            skipped.append(f"{s['pdb']} {s['kinase']}: KLIFS's residue numbers do not match the "
+                           f"file ({agree} of its pocket letters agree)")  # fmt: skip
+            continue
         start = time.perf_counter()
         mapped = numbers(chain.letters)
         seconds.append(time.perf_counter() - start)
-        position = {int(r): k for k, r in enumerate(chain.residue_at) if r >= 0}
         bucket = right[bucket_of(s, by_id, seeds)]
         mine = []
-        residues = pocket_map(str(s["structure_ID"]))
         excluded = klifs_outliers(s, residues, structure, chain, position)
         outliers += [f"{s['pdb']} {s['kinase']} at {k}" for k in excluded]
         for klifs_pos, author in residues.items():
@@ -314,9 +343,33 @@ def score(method: str) -> None:
             bucket[klifs_pos].append(mine[-1])
         if mine:
             bucket["structures"].append(int(sum(mine) >= 0.95 * len(mine)))
+    if tune:  # while settings are tuned, the test half stays unseen
+        right["test"] = defaultdict(list)
     _report_correspondence(method, right, seconds, skipped, len(chosen))
     print("\nKLIFS outliers, left out of every method's score: " + ", ".join(outliers))
-    _report_membership(member)
+    _report_membership(member, threshold)
+
+
+#: the share of KLIFS's pocket letters that must match the residues its numbers point at
+AGREE = 0.9
+
+
+def numbering_agrees(s, residues, structure, chain, position) -> str | None:
+    """None when KLIFS's residue numbers point at its own pocket letters in the file; else the
+    count that agree (a structure renumbered since KLIFS read it): such a structure is left out
+    of every method's score, from KLIFS's data alone."""
+    pocket = s["pocket"]
+    agree = total = 0
+    for klifs_pos, author in residues.items():
+        if len(pocket) < klifs_pos or pocket[klifs_pos - 1] in "_-":
+            continue
+        same = (structure.res_seq == author) & (structure.icode == "")
+        hits = [h for h in np.flatnonzero(same) if h in position]
+        if len(hits) != 1:
+            continue
+        total += 1
+        agree += chain.letters[position[hits[0]]] == pocket[klifs_pos - 1]
+    return None if not total or agree >= AGREE * total else f"{agree}/{total}"
 
 
 #: invariant letters whose KLIFS placement can be checked from KLIFS's own data
@@ -370,7 +423,7 @@ def _report_correspondence(method, right, seconds, skipped, n) -> None:
         print(f"- skipped {line}")
 
 
-def _report_membership(member) -> None:
+def _report_membership(member, threshold: float | None) -> None:
     sets = {name: read_fasta(ROOT / "uniprot" / f"{name}.fasta")
             for name in ("positives", "borderline", "negatives")}  # fmt: skip
     seeds = seed_accessions()
@@ -384,15 +437,20 @@ def _report_membership(member) -> None:
     }  # fmt: skip
     scores = {name: np.array([member(seq) for seq in seqs.values()]) for name, seqs in sets.items()}
     cut = scores["negatives"].max()
-    print("\n## Membership\n\n| set | n | above the best negative |\n|---|---|---|")
+    print("\n## Membership\n\n| set | n | above the best negative | members |\n|---|---|---|---|")
     for name, values in scores.items():
-        print(f"| {name} | {len(values)} | {100 * (values > cut).mean():.1f}% |")
+        passed = f"{100 * (values >= threshold).mean():.1f}%" if threshold is not None else "–"
+        print(f"| {name} | {len(values)} | {100 * (values > cut).mean():.1f}% | {passed} |")
     key = "positives, not seed members"
     worst = np.argsort(scores[key])[:10]
     names = list(sets[key])
     print("\nlowest positives: " + ", ".join(f"{names[i]} {scores[key][i]:.0f}" for i in worst))
     top = list(sets["negatives"])[int(scores["negatives"].argmax())]
     print(f"\nbest negative: {top} {cut:.0f}")
+    if threshold is not None:
+        passed = [n for n, v in zip(sets["negatives"], scores["negatives"], strict=True)
+                  if v >= threshold]  # fmt: skip
+        print("negatives that pass: " + (", ".join(passed) or "none"))
 
 
 def main() -> None:
@@ -401,11 +459,12 @@ def main() -> None:
     sub.add_parser("fetch")
     scoring = sub.add_parser("score")
     scoring.add_argument("--method", choices=sorted(METHODS), default="pka-pairwise")
+    scoring.add_argument("--tune", action="store_true", help="hide the test half")
     args = parser.parse_args()
     if args.step == "fetch":
         fetch()
     else:
-        score(args.method)
+        score(args.method, args.tune)
 
 
 if __name__ == "__main__":

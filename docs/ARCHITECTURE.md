@@ -29,7 +29,9 @@ changing code.
     dialogs that drive the window, such as Structure Search).
 - `chemsuite/macromolecule`: the Protein Workbench, a subproject. `structure`, `chem`, `look`,
   `prepare`, `align`, `dock`, `simulate` (molecular dynamics, run by a worker in OpenMM's own
-  interpreter) and `workspace` (the session) are Qt-free; `ui` is its Qt workbench.
+  interpreter), `families` (Family Regions: chains recognized by profiles from shipped seed
+  data, their landmarks read off the alignment) and `workspace` (the session) are Qt-free; `ui`
+  is its Qt workbench.
 - `chemsuite/tools`: one package per menu feature. `tools/macromolecule` is the workbench's
   bridge to the table (its shared modules at the top, each feature in a folder: `md`, `dock`,
   `pharmacophore`, `prepare`, `align`); `tools/shared` holds what more than one tool uses (the feature chooser,

@@ -1,0 +1,121 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+"""What a family is (its profiles and region definitions) and what a search finds.
+
+Regions are defined in the family's reference numbering (PKA's literature numbering for
+kinases), never in columns of one profile, so every profile of a family shares them: each
+profile carries its own map from column to reference number.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+
+#: region kinds: a stretch of residues, one residue, or a short conserved motif
+SEGMENT, RESIDUE, MOTIF = "segment", "residue", "motif"
+KINDS = (SEGMENT, RESIDUE, MOTIF)
+
+
+@dataclass(frozen=True)
+class RegionDef:
+    key: str
+    title: str
+    kind: str
+    first: int  # reference numbers, inclusive
+    last: int
+    rgb: tuple[int, int, int]
+    motif: str = ""  # the expected letters from ``first`` on, ``x`` for any ("" for none)
+
+    @property
+    def numbers(self) -> range:
+        return range(self.first, self.last + 1)
+
+
+@dataclass(frozen=True, eq=False)
+class Profile:
+    """A position-specific score matrix over the match columns of one seed alignment."""
+
+    name: str  # the seed's accession and version, e.g. ``PF00069.32``
+    scores: np.ndarray  # (L, letters) float64: half-bit scores of each letter in each column
+    insert_open: np.ndarray  # (L + 1,): opening an insertion at each column boundary
+    delete_occ: np.ndarray  # (L,): what deleting each column costs, as a share of the full cost
+    ref_number: np.ndarray  # (L,) int64: the reference number of each column, -1 for none
+    lam: float  # Gumbel lambda of the local score
+    k: float  # Gumbel K: E = K * L * n * exp(-lam * S) for a chain of n residues
+
+    @property
+    def width(self) -> int:
+        return len(self.ref_number)
+
+    def evalue(self, score: float, length: int) -> float:
+        return float(self.k * self.width * max(length, 1) * np.exp(-self.lam * score))
+
+
+@dataclass(frozen=True, eq=False)
+class Family:
+    key: str  # ``kinase``
+    title: str  # ``Protein kinase``
+    version: str  # the data's version: stored with every result
+    numbering: str  # ``PKA``
+    reference: str  # the reference sequence, indexed by reference number
+    profiles: tuple[Profile, ...]
+    regions: tuple[RegionDef, ...]
+    threshold: float  # a hit is a member when its E-value is at most this
+    gap_open: float
+    gap_extend: float
+
+
+@dataclass(frozen=True)
+class Region:
+    """One region as found in a chain."""
+
+    key: str
+    title: str
+    kind: str
+    rgb: tuple[int, int, int]
+    residues: tuple[int, ...]  # residue indices into the structure, modeled ones only
+    numbers: tuple[int, ...]  # the reference number of each residue in ``residues``
+    missing: int  # positions aligned to the region but not modeled
+    found_motif: str  # the chain's letters at the motif's numbers, ``-`` where none aligned
+    note: str  # ``not modeled: 3``, ``DLG for DFG``, ``not found``; "" when all is well
+
+    @property
+    def found(self) -> bool:
+        return bool(self.residues) or self.missing > 0
+
+
+@dataclass(frozen=True, eq=False)
+class DomainHit:
+    family: str
+    profile: str
+    first: int  # chain positions (into the full sequence) the domain spans, inclusive
+    last: int
+    score: float
+    evalue: float
+    identity: float  # identical letters to the reference over aligned reference positions
+    numbering: np.ndarray  # (positions,) int64: each chain position's reference number, or -1
+    regions: tuple[Region, ...]
+    flags: tuple[str, ...]  # problems with the hit as a whole
+
+
+@dataclass(frozen=True, eq=False)
+class ChainHit:
+    chain: int  # chain index in the structure
+    label: str  # the chain's name
+    letters: str  # the chain's full sequence, as searched
+    domains: tuple[DomainHit, ...]

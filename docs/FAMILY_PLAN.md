@@ -10,7 +10,10 @@ kept apart from Alignment's A, Pharmacophores' H, Prepare's P, Loops' L, MD's D 
   membership recall.
 
 The licence decisions and the gates there were approved on 2026-12-09 (CLAUDE.md "Decided").
-F1, the kinase engine, is under way.
+
+**F1 (2026-12-09):** the engine is built and measured on the tune half in
+[families/f1-review.md](families/f1-review.md). On pocket residues it gets 93.2% (the baseline
+81.3%). Gates 1–3 do not pass yet, and the next step waits for the user's decision there.
 
 ## Context
 
