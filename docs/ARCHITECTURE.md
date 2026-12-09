@@ -31,7 +31,8 @@ changing code.
   `prepare`, `align`, `dock`, `simulate` (molecular dynamics, run by a worker in OpenMM's own
   interpreter) and `workspace` (the session) are Qt-free; `ui` is its Qt workbench.
 - `chemsuite/tools`: one package per menu feature. `tools/macromolecule` is the workbench's
-  bridge to the table; `tools/shared` holds what more than one tool uses (the feature chooser,
+  bridge to the table (its shared modules at the top, each feature in a folder: `md`, `dock`,
+  `pharmacophore`, `prepare`, `align`); `tools/shared` holds what more than one tool uses (the feature chooser,
   row helpers, the rerun panel, the library builder, the heat scale).
 - `tests` mirrors the code. The GUI test folders (`tests/app`, `tests/tools`,
   `tests/macromolecule/ui`) share the Qt setup in `tests/gui.py`.

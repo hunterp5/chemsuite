@@ -1,6 +1,22 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+
 """M0 gate 6 for docs/SIMULATE_PLAN.md: a worker inside WSL, started from Windows.
 
-Run with chemsuite's own interpreter on the Windows PC:  python docs/simulate/m0_wsl.py
+Run with chemsuite's own interpreter on the Windows PC:  python scripts/review/md_m0_wsl.py
 
 It answers: does text survive the pipe, does `children.stop` (a Job Object kill of wsl.exe)
 end the Linux process, does the Linux process end when its stdin closes, and how a Windows

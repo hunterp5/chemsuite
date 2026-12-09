@@ -1,6 +1,22 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+
 """M0 feasibility gates for docs/SIMULATE_PLAN.md. Not app code: run it in the OpenMM env.
 
-    python -I m0_spike.py [gate ...]      # gates: env charges gb templates massless
+    python -I scripts/review/md_m0_spike.py [gate ...]  # gates: env charges gb templates massless
 
 Each gate prints one JSON object on a line starting with ``GATE``; a failure prints its
 traceback and the run goes on to the next gate.

@@ -1,8 +1,8 @@
 # M0 review: the feasibility gates for minimise-after-Prepare (2026-11-15)
 
 The gates of [`SIMULATE_PLAN.md`](../SIMULATE_PLAN.md) M0, run on the Windows PC (RTX 4070,
-driver 560.94) natively and in WSL Ubuntu. Scripts: [`m0_spike.py`](m0_spike.py) (gates 1–5,
-run in the OpenMM env) and [`m0_wsl.py`](m0_wsl.py) (gate 6, run with chemsuite's interpreter).
+driver 560.94) natively and in WSL Ubuntu. Scripts: [`md_m0_spike.py`](../../scripts/review/md_m0_spike.py) (gates 1–5,
+run in the OpenMM env) and [`md_m0_wsl.py`](../../scripts/review/md_m0_wsl.py) (gate 6, run with chemsuite's interpreter).
 **All six gates pass; the plan's design stands**, with the changes listed at the end.
 Not run: osx-arm64 (gate 1 on the Mac is still owed).
 

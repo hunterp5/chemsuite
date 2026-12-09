@@ -5,6 +5,28 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **Package layout tidied (2026-12-08, Windows), on `dev` and `main`.** Moved with
+  `scripts/move_modules.py`; no `pip install` needed:
+  - `chemsuite/simulate` → **`chemsuite/macromolecule/simulate`** (tests:
+    `tests/macromolecule/simulate`). Saved names did not change (the `"simulate"` command key,
+    the Settings keys, `docs/simulate/`). The logger is now `chemsuite.macromolecule.simulate`.
+  - The bridge `tools/macromolecule` is in **feature folders**: `md/` (simulate, extend,
+    minimise, restraints, md_analysis, played), `dock/`, `pharmacophore/`, `prepare/`
+    (prepare, inspect, ligand_pka) and `align/` (align, superpose). The shared bridge files
+    stay at the top (`tool`, `rows`, `follow`, `ligand_refs`, `to_table`, `dialogs`,
+    `session_files`). Tests mirror it under `tests/tools/macromolecule/<folder>/`.
+  - The M0 spikes moved from `docs/simulate/` to `scripts/review/md_m0_spike.py` and
+    `md_m0_wsl.py`.
+  - **After pulling on the Mac:** delete the leftover `chemsuite/simulate` and `tests/simulate`
+    folders (only `__pycache__` is left in them, and `chemsuite.simulate` would still import as
+    an empty namespace package).
+  - **For the `viewer-app` branch (standalone viewer, S1, not merged):** it was written
+    against the flat bridge. Git's rename detection should carry its edits to the moved files;
+    its new `host.py`, `common.py` and `document_host.py` belong at the top as shared bridge
+    modules; its `HOST_COMMANDS` list in `tests/test_import_boundaries.py` names modules by
+    basename and needs the subfolder paths (`prepare/prepare_dialog`, `align/superpose`, ...).
+    Any import of `chemsuite.simulate` or a moved bridge module there needs the new path.
+
 - **Known failure, Windows only: `pytest -n` kills its workers on GUI files** (seen 2026-12-06).
   The selected set run as CLAUDE.md prescribes (`-n 8 --dist loadfile`) ends with workers dying
   — `Windows fatal exception: access violation`, `[gw4] node down: Not properly terminated`,
