@@ -94,6 +94,56 @@ POLARIZABILITY = {
     "F": 0.32, "Cl": 1.91, "Br": 2.88, "I": 4.69,
     "Na+": 0.2495, "K+": 1.0571, "Cl-": 3.2350, "Br-": 4.5330,
 }  # fmt: skip
+#: Macchiagodena et al.'s polarized zinc-binding residues (D6, phase C): a Zn²⁺ held only by its
+#: van der Waals and Coulomb terms, its four protein ligands given RESP charges fitted around a
+#: bound zinc, with Zn at +2 and each residue's total kept, so a run's net charge is unchanged.
+#: Typed from the publications (the user's call, 2026-12-09: no file copied):
+#:
+#: - CYZ, HDZ and HEZ: Tables 2, 3 and 4 (the global averages) of Macchiagodena M, Pagliai M,
+#:   Andreini C, Rosato A, Procacci P, J. Chem. Inf. Model. 2019, 59, 3803–3816
+#:   (doi:10.1021/acs.jcim.9b00407). HDZ is HID bound through NE2, HEZ is HIE bound through
+#:   ND1 (its section 1).
+#: - GLZ and ASZ: Tables 3 and 4 of Macchiagodena M, Pagliai M, Procacci P et al., ACS Omega
+#:   2020, 5, 15301–15310 (doi:10.1021/acsomega.0c01337), whose OE1 and OD1 are the bound
+#:   oxygens (the larger charge), monodentate.
+#:
+#: Keyed by the ff14SB form the residue is in and its PDB atom names: the papers' Amber names
+#: HB1/HB2 (and Glu's HG1/HG2) are HB2/HB3 (HG2/HG3) here, each pair equal in the tables; a
+#: carboxylate's ``bound`` and ``free`` oxygen are given by which of the two binds the zinc.
+#: Every residue's charges sum to its ff14SB form's (a test).
+POLARIZED_CHARGES = {
+    "CYM": {"N": -0.4157, "H": 0.2719, "CA": -0.1535, "HA": 0.0731, "CB": 0.0946,
+            "HB2": 0.0514, "HB3": 0.0514, "SG": -1.0026, "C": 0.5973, "O": -0.5679},
+    "HID": {"N": -0.4157, "H": 0.2719, "CA": 0.3667, "HA": -0.0452, "CB": -0.2650,
+            "HB2": 0.0911, "HB3": 0.0911, "CG": 0.0880, "ND1": -0.0802, "HD1": 0.2253,
+            "CE1": 0.2230, "HE1": 0.1464, "NE2": -1.0185, "CD2": 0.1838, "HD2": 0.1079,
+            "C": 0.5973, "O": -0.5679},
+    "HIE": {"N": -0.4157, "H": 0.2719, "CA": 0.3692, "HA": 0.0001, "CB": -0.1409,
+            "HB2": 0.0475, "HB3": 0.0475, "CG": 0.5229, "ND1": -1.2008, "CE1": 0.2808,
+            "HE1": 0.1228, "NE2": -0.0566, "HE2": 0.2336, "CD2": -0.2173, "HD2": 0.1056,
+            "C": 0.5973, "O": -0.5679},
+    "GLU": {"N": -0.5163, "H": 0.2936, "CA": 0.1350, "HA": 0.0566, "CB": -0.0325,
+            "HB2": -0.0005, "HB3": -0.0005, "CG": 0.2766, "HG2": -0.0548, "HG3": -0.0548,
+            "CD": 0.6926, "bound": -1.0627, "free": -0.6870, "C": 0.5366, "O": -0.5819},
+    "ASP": {"N": -0.5163, "H": 0.2936, "CA": 0.0422, "HA": 0.0732, "CB": 0.1549,
+            "HB2": -0.0052, "HB3": -0.0052, "CG": 0.7388, "bound": -1.1120, "free": -0.6187,
+            "C": 0.5366, "O": -0.5819},
+}  # fmt: skip
+#: the atoms that bind the zinc, by form: a site is the model's only when each of its four
+#: contacts is one of these, on four different residues
+POLARIZED_DONORS = {"CYM": ("SG",), "HID": ("NE2",), "HIE": ("ND1",),
+                    "GLU": ("OE1", "OE2"), "ASP": ("OD1", "OD2")}  # fmt: skip
+#: a carboxylate's two oxygens, for its ``bound`` and ``free`` charges
+CARBOXYLATE = {"GLU": ("OE1", "OE2"), "ASP": ("OD1", "OD2")}
+#: Zn²⁺'s σ (Å, GROMACS's definition: OpenMM's) and ε (kcal/mol), and each bound donor's σ by
+#: element, its ε left at ff14SB's: the 2019 paper's section 2.3 (S and N); the 2020 paper's
+#: section 2.1 (the carboxylate O, Amber's 2.95992 raised by 0.1 Å). The 2020 paper names no
+#: zinc of its own and builds on the 2019 one, whose zinc is used for its residues too.
+ZN_POLARIZED = (2.59452, 0.0125)
+DONOR_SIGMA = {16: 3.66359, 7: 3.35000, 8: 3.05992}
+#: Amber's 1-4 Coulomb and Lennard-Jones scales, which ff14SB keeps
+COULOMB14, LJ14 = 1.0 / 1.2, 0.5
+
 #: kJ/mol·nm⁴ in one kcal/mol·Å⁴
 KCAL_A4 = 4.184e-4
 C4_ENERGY = "-(c1*a2 + c2*a1)/r^4"
@@ -112,7 +162,7 @@ C4_WATER = {key: c4_water(*key) for key in ION_1264}
 _SCRIPT = r'''
 # -- metal sites --------------------------------------------------------------------------------
 RESTRAIN, MODEL = "restrain", "model"
-PLAIN, C1264 = "plain", "1264"
+PLAIN, C1264, POLARIZED = "plain", "1264", "polarized"
 #: Å: an N, O or S this near a metal is in its first shell (Prepare's METAL_CONTACT)
 SHELL = 2.9
 POLAR = (7, 8, 16)
@@ -156,7 +206,7 @@ def _metal_sites(spec, protocol, contacts):
                 found.append((label, "a transition metal needs a bonded force-field model "
                                      "before it can be run, which chemsuite does not have yet"))
                 continue
-            has = model != C1264 or (element[i], formal[i]) in ION_1264
+            has = _covers(spec, model, i, partners, owner)
             if mode == MODEL and has and (every or (element[i] in validated and not molecules)):
                 treatment = MODEL
             elif partners:
@@ -170,6 +220,102 @@ def _metal_sites(spec, protocol, contacts):
     if found:
         raise Problems(found)
     return sites
+
+
+def _covers(spec, model, m, partners, owner):
+    """Whether *model* has the metal *m* with its contacts *partners*: the plain ion every
+    metal; 12-6-4 the ions of its table at their charge; the polarized residues a Zn²⁺ whose
+    four contacts are each a donor of :data:`POLARIZED_DONORS` on a residue of its own."""
+    element, formal = spec["atoms"]["element"], spec["atoms"]["formal"]
+    if model == C1264:
+        return (element[m], formal[m]) in ION_1264
+    if model != POLARIZED:
+        return True
+    if element[m] != 30 or formal[m] != 2 or len(partners) != 4:
+        return False
+    names, forms = spec["atoms"]["name"], spec["residues"]["name"]
+    residues = [owner[j] for j in partners]
+    if len(set(residues)) != 4:
+        return False
+    return all(names[j] in POLARIZED_DONORS.get(forms[r], ()) for j, r in zip(partners, residues))
+
+
+def _polarized_residues(spec, sites):
+    """Each atom's new charge (e) and σ (Å) for the modeled *sites*, as two dicts by atom
+    index: every atom of each bound residue takes its table's charge, each donor its σ, and the
+    zinc the model's σ (its charge stays +2). A residue bound to two modeled zincs is refused,
+    since the tables are for one."""
+    names, element = spec["atoms"]["name"], spec["atoms"]["element"]
+    rows = spec["residues"]
+    owner = {}
+    for r in range(len(rows["kind"])):
+        for i in range(rows["first"][r], rows["first"][r] + rows["count"][r]):
+            owner[i] = r
+    charge, sigma, seen = {}, {}, set()
+    for site in sites:
+        sigma[site["atom"]] = ZN_POLARIZED[0]
+        for j in site["partners"]:
+            r = owner[j]
+            if r in seen:
+                raise Problems([(rows["label"][r], "binds two zincs, which the polarized "
+                                                   "residues do not model")])
+            seen.add(r)
+            form = rows["name"][r]
+            table = POLARIZED_CHARGES[form]
+            pair = CARBOXYLATE.get(form)
+            for i in range(rows["first"][r], rows["first"][r] + rows["count"][r]):
+                name = names[i]
+                if pair and name in pair:
+                    name = "bound" if i == j else "free"
+                if name not in table:
+                    raise Problems([(rows["label"][r], f"has an atom {names[i]} that the "
+                                                       f"polarized {form} does not")])
+                charge[i] = table[name]
+            sigma[j] = DONOR_SIGMA[element[j]]
+    return charge, sigma
+
+
+def _add_polarized(system, spec, sites):
+    """Make the modeled *sites* Macchiagodena's polarized zinc sites in the ``NonbondedForce``:
+    the bound residues' charges and the donors' and zinc's σ (and the zinc's ε) set, and every
+    1-4 pair touching a changed atom recomputed with Amber's scales and the Lorentz–Berthelot
+    rules. The 1-4 pairs are found from the spec's bonds, so an exclusion (1-2, 1-3) stays one."""
+    import openmm
+
+    from openmm import unit
+
+    nonbonded = next(f for f in system.getForces() if isinstance(f, openmm.NonbondedForce))
+    charge, sigma = _polarized_residues(spec, sites)
+    zincs = {site["atom"] for site in sites}
+
+    def params(i):
+        q, s, e = nonbonded.getParticleParameters(i)
+        return (q.value_in_unit(unit.elementary_charge), s.value_in_unit(unit.nanometer),
+                e.value_in_unit(unit.kilojoule_per_mole))
+
+    changed = set(charge) | set(sigma)
+    for i in changed:
+        q, s, e = params(i)
+        nonbonded.setParticleParameters(
+            i, charge.get(i, q), sigma[i] / NM if i in sigma else s,
+            ZN_POLARIZED[1] * 4.184 if i in zincs else e)
+    bonded = [set() for _ in range(len(spec["atoms"]["element"]))]
+    for i, j, _order in spec["bonds"]:
+        bonded[i].add(j)
+        bonded[j].add(i)
+
+    def one_four(i, j):
+        near = bonded[i] | {b for a in bonded[i] for b in bonded[a]}
+        return j not in near and any(j in bonded[b] for a in bonded[i] for b in bonded[a])
+
+    for k in range(nonbonded.getNumExceptions()):
+        i, j, *_ = nonbonded.getExceptionParameters(k)
+        if (i not in changed and j not in changed) or not one_four(i, j):
+            continue
+        qi, si, ei = params(i)
+        qj, sj, ej = params(j)
+        nonbonded.setExceptionParameters(k, i, j, COULOMB14 * qi * qj, (si + sj) / 2,
+                                         LJ14 * (ei * ej) ** 0.5)
 
 
 def _metal_reply(sites, model, watch):
@@ -385,6 +531,9 @@ METALS_SCRIPT = (
     f"ION_1264, TIP3P_OXYGEN = {ION_1264!r}, {TIP3P_OXYGEN!r}\n"
     f"WATER_POLARIZABILITY, POLARIZABILITY = {WATER_POLARIZABILITY!r}, {POLARIZABILITY!r}\n"
     f"KCAL_A4, C4_ENERGY = {KCAL_A4!r}, {C4_ENERGY!r}\n"
+    f"POLARIZED_CHARGES, POLARIZED_DONORS = {POLARIZED_CHARGES!r}, {POLARIZED_DONORS!r}\n"
+    f"CARBOXYLATE, ZN_POLARIZED, DONOR_SIGMA = {CARBOXYLATE!r}, {ZN_POLARIZED!r}, {DONOR_SIGMA!r}\n"
+    f"COULOMB14, LJ14 = {COULOMB14!r}, {LJ14!r}\n"
     f"C4_WATER = {C4_WATER!r}\n"
     f"METAL_HOLD, METAL_TOLERANCE = {METAL_HOLD!r}, {METAL_TOLERANCE!r}\n"
     f"METAL_WALL, METAL_WALL_K = {METAL_WALL!r}, {METAL_WALL_K!r}\n"

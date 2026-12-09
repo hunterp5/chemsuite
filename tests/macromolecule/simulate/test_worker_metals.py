@@ -136,3 +136,122 @@ def test_each_atom_gets_its_polarizability(script) -> None:
     got = script["_polarizabilities"](spec)
     assert got == [1.444, 0.0, 0.0, 1.061, 0.637, 0.0, 0.387, 0.387, 0.387, 0.2495, 0.0,
                    1.352, 0.569]  # fmt: skip
+
+
+# -- the polarized zinc residues (D6, phase C) -------------------------------------------------
+#: each ff14SB form's net charge, which the polarized residues must keep
+FORM_TOTAL = {"CYM": -1, "HID": 0, "HIE": 0, "GLU": -1, "ASP": -1}
+SYMBOL = {"N": 7, "O": 8, "S": 16, "C": 6, "H": 1}
+
+
+def test_each_polarized_residue_keeps_its_forms_total() -> None:
+    """Fitted with each residue's total fixed (both papers), so a run's net charge and its
+    counter-ions are what they were: a mistyped charge shows here."""
+    from chemsuite.macromolecule.simulate.worker_metals import POLARIZED_CHARGES
+
+    assert set(POLARIZED_CHARGES) == set(FORM_TOTAL)
+    for form, table in POLARIZED_CHARGES.items():
+        assert sum(table.values()) == pytest.approx(FORM_TOTAL[form], abs=1e-4), form
+
+
+def _names(form: str) -> list[str]:
+    from chemsuite.macromolecule.simulate.worker_metals import CARBOXYLATE, POLARIZED_CHARGES
+
+    names = [n for n in POLARIZED_CHARGES[form] if n not in ("bound", "free")]
+    return names + list(CARBOXYLATE.get(form, ()))
+
+
+def _site(*ligands: tuple[str, str], water: bool = False) -> tuple[dict, list]:
+    """A Zn²⁺ (atom 0) and one residue per (form, donor name) in *ligands*, each with every
+    atom of its table; a water among the contacts if asked. Returns the spec and the
+    contacts."""
+    element, names, formal = [30], ["ZN"], [2]
+    kinds, labels, firsts, counts, forms = ["ion"], ["A/ZN 1"], [0], [1], ["ZN"]
+    contacts = []
+    for k, (form, donor) in enumerate(ligands, 2):
+        atoms = _names(form)
+        firsts.append(len(element))
+        counts.append(len(atoms))
+        kinds.append("protein")
+        labels.append(f"A/{form} {k}")
+        forms.append(form)
+        contacts.append((0, len(element) + atoms.index(donor)))
+        names += atoms
+        element += [SYMBOL[n[0]] for n in atoms]
+        formal += [0] * len(atoms)
+    if water:
+        firsts.append(len(element))
+        counts.append(3)
+        kinds.append("water")
+        labels.append("A/HOH 9")
+        forms.append("HOH")
+        contacts.append((0, len(element)))
+        names += ["O", "H1", "H2"]
+        element += [8, 1, 1]
+        formal += [0, 0, 0]
+    spec = {"atoms": {"element": element, "name": names, "formal": formal},
+            "residues": {"kind": kinds, "label": labels, "first": firsts, "count": counts,
+                         "name": forms},
+            "bonds": []}  # fmt: skip
+    return spec, contacts
+
+
+MODEL_EVERY = {"metals": "model", "metal_model": "polarized", "model_every_metal": True}
+CYS2HIS2 = (("CYM", "SG"), ("CYM", "SG"), ("HID", "NE2"), ("HIE", "ND1"))
+
+
+def test_a_zinc_on_four_protein_donors_is_the_polarized_models(script) -> None:
+    spec, contacts = _site(*CYS2HIS2)
+    (site,) = script["_metal_sites"](spec, MODEL_EVERY, contacts)
+    assert site["treatment"] == "model"
+    spec, contacts = _site(("CYM", "SG"), ("HID", "NE2"), ("GLU", "OE2"), ("ASP", "OD1"))
+    assert script["_metal_sites"](spec, MODEL_EVERY, contacts)[0]["treatment"] == "model"
+
+
+@pytest.mark.parametrize(
+    ("ligands", "water"),
+    [
+        # carbonic anhydrase: His3 and a water, which the papers do not cover
+        ((("HID", "NE2"), ("HID", "NE2"), ("HIE", "ND1")), True),
+        # a His bound through the N that carries its hydrogen: not the residue fitted
+        ((("CYM", "SG"), ("CYM", "SG"), ("CYM", "SG"), ("HID", "ND1")), False),
+        # three donors only
+        ((("CYM", "SG"), ("CYM", "SG"), ("CYM", "SG")), False),
+        # a neutral Cys (CYS) is not the cysteinate fitted
+        ((("CYM", "SG"), ("CYM", "SG"), ("CYM", "SG"), ("CYS", "SG")), False),
+    ],
+)
+def test_a_site_the_polarized_residues_do_not_cover_is_held(script, ligands, water) -> None:
+    from chemsuite.macromolecule.simulate.worker_metals import POLARIZED_CHARGES
+
+    if any(form not in POLARIZED_CHARGES for form, _ in ligands):  # CYS: build it as CYM, rename it
+        spec, contacts = _site(*[("CYM", d) for _, d in ligands], water=water)
+        spec["residues"]["name"][-1] = "CYS"
+    else:
+        spec, contacts = _site(*ligands, water=water)
+    (site,) = script["_metal_sites"](spec, MODEL_EVERY, contacts)
+    assert site["treatment"] == "restrain"
+
+
+def test_a_carboxylate_bound_on_both_oxygens_is_held(script) -> None:
+    spec, contacts = _site(("CYM", "SG"), ("CYM", "SG"), ("ASP", "OD1"))
+    first = spec["residues"]["first"][-1]
+    contacts.append((0, first + spec["atoms"]["name"][first:].index("OD2")))
+    assert script["_metal_sites"](spec, MODEL_EVERY, contacts)[0]["treatment"] == "restrain"
+
+
+def test_the_polarized_residues_set_charges_and_sizes(script) -> None:
+    """Every atom of a bound residue takes its table's charge, the oxygen that binds takes the
+    bound charge whichever its name, and the donors and the zinc take the papers' σ."""
+    spec, contacts = _site(("CYM", "SG"), ("HID", "NE2"), ("HIE", "ND1"), ("GLU", "OE2"))
+    sites = script["_metal_sites"](spec, MODEL_EVERY, contacts)
+    charge, sigma = script["_polarized_residues"](spec, sites)
+    names, rows = spec["atoms"]["name"], spec["residues"]
+    glu = range(rows["first"][4], rows["first"][4] + rows["count"][4])
+    by_name = {names[i]: charge[i] for i in glu}
+    assert (by_name["OE2"], by_name["OE1"]) == (-1.0627, -0.6870)
+    assert len(charge) == sum(rows["count"][1:])
+    assert sum(charge.values()) == pytest.approx(-2.0, abs=1e-4)  # CYM and GLU
+    donors = [j for _, j in contacts]
+    assert [sigma[j] for j in donors] == [3.66359, 3.35, 3.35, 3.05992]
+    assert sigma[0] == 2.59452

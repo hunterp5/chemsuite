@@ -225,8 +225,9 @@ def truth(path: Path, ideal: Mapping[str, Mapping[str, int]] | None = None) -> T
     return found
 
 
-def make_input(path: Path, out: Path, seed: int) -> dict[tuple[Key, str], bool]:
-    """Write the method's input (PDB format) and return which side chains were flipped."""
+def make_input(path: Path, out: Path, seed: int, flips: bool = True) -> dict[tuple[Key, str], bool]:
+    """Write the method's input (PDB format) and return which side chains were flipped (none
+    when *flips* is false)."""
     structure = gemmi.read_structure(str(path))
     structure.remove_hydrogens()  # H and D
     structure.remove_alternative_conformations()
@@ -241,7 +242,7 @@ def make_input(path: Path, out: Path, seed: int) -> dict[tuple[Key, str], bool]:
                 atoms = {a.name: a for a in residue}
                 if not all(a in atoms for pair in FLIPS[residue.name] for a in pair):
                     continue
-                flip = rng.random() < 0.5
+                flip = rng.random() < 0.5 and flips
                 flipped[(key_of(chain, residue), residue.name)] = flip
                 if flip:
                     for first, second in FLIPS[residue.name]:

@@ -65,11 +65,16 @@ PLAIN_STEP_FS = 2.0
 RESTRAIN, REFUSE, MODEL = "restrain", "refuse", "model"
 METAL_MODES = (RESTRAIN, REFUSE, MODEL)
 #: the metal models: the force field's own 12-6 ion with nothing added, which is measured as the
-#: baseline and validated for no element, and Li and Merz's 12-6-4 ion (``worker_metals``).
+#: baseline and validated for no element, Li and Merz's 12-6-4 ion, and Macchiagodena et al.'s
+#: polarized zinc-binding residues (Zn²⁺ with four Cys, His, Asp or Glu: ``worker_metals``).
 #: The titles are ASCII: they reach a Windows console in the review's lines.
-PLAIN, C1264 = "plain", "1264"
-METAL_MODELS = (PLAIN, C1264)
-MODEL_TITLES = {PLAIN: "the force field's 12-6 ion", C1264: "the Li-Merz 12-6-4 ion"}
+PLAIN, C1264, POLARIZED = "plain", "1264", "polarized"
+METAL_MODELS = (PLAIN, C1264, POLARIZED)
+MODEL_TITLES = {
+    PLAIN: "the force field's 12-6 ion",
+    C1264: "the Li-Merz 12-6-4 ion",
+    POLARIZED: "Macchiagodena's polarized zinc residues",
+}
 #: /ps, the Langevin thermostat's friction
 FRICTION = 1.0
 

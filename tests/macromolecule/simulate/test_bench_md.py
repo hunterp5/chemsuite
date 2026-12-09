@@ -257,3 +257,30 @@ def test_the_modeled_metals_hold(review, rows) -> None:
     print(f"{passed} of {len(found)} modeled sites kept their shell; validated {validated}; "
           f"failing among them {failing[:6]}")  # fmt: skip
     assert not failing
+
+
+#: D6, phase C: the structural-zinc set (``md_review run --set zinc --metals polarized``)
+ZINC_NUMBERS = ROOT / "samples" / "prepare" / "out" / "md-zinc-polarized"
+
+
+def test_the_zinc_set_keeps_its_shells_under_the_polarized_model(review) -> None:
+    """Every zinc the polarized residues model keeps its first shell (``site_shell``'s four
+    tests) once zinc is validated for them; until then this only prints how each site went,
+    for the tables the user decides on. Sites the model does not cover run held and are not
+    counted."""
+    import json
+
+    from chemsuite.macromolecule.simulate.spec import VALIDATED_METALS
+
+    rows = [json.loads(p.read_text()) for p in sorted(ZINC_NUMBERS.glob("*.json"))]
+    found = [(i, site, shell) for i, site, shell in review.modeled_sites(rows)
+             if site.get("model") == "polarized"]  # fmt: skip
+    if not found:
+        pytest.skip(f"no polarized zinc site in {ZINC_NUMBERS}")
+    for pdb_id, site, shell in found:
+        print(
+            f"{pdb_id} {site['label']}: kept CN {shell['kept']:.0%}, RMSD {shell['rmsd']:.2f}"
+            f", nearest {shell['nearest_end']:.2f}, {'pass' if shell['passes'] else 'FAIL'}"
+        )
+    if 30 in VALIDATED_METALS.get("polarized", ()):
+        assert all(shell["passes"] for _i, _site, shell in found)

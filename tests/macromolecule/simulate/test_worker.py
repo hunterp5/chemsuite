@@ -709,3 +709,56 @@ def test_the_12_6_4_zinc_holds_six_waters_at_the_papers_distance(worker, tmp_pat
     oxygens = [i for i in range(solvated.n_atoms) if solvated.element[i] == 8]
     d = np.sort(np.linalg.norm(got[:, oxygens] - got[:, 3][:, None], axis=2), axis=1)[:, :6]
     assert d.mean() == pytest.approx(2.09, abs=0.1)
+
+
+def test_the_polarized_residues_reach_the_forces_and_their_1_4_pairs(tmp_path) -> None:
+    """A Zn²⁺ on a cysteinate's SG, measured in OpenMM: the residue takes CYZ's charges, SG and
+    the zinc the papers' σ (and the zinc its ε), each 1-4 pair touching a changed atom is
+    rescaled with Amber's 1/1.2 and 1/2, and a 1-3 pair stays excluded."""
+    from chemsuite.macromolecule.simulate import worker as script
+    from chemsuite.macromolecule.simulate.worker_metals import POLARIZED_CHARGES
+
+    names = ["N", "H", "CA", "HA", "CB", "HB2", "HB3", "SG", "C", "O", "ZN"]
+    bonds = [(0, 1), (0, 2), (2, 3), (2, 4), (4, 5), (4, 6), (4, 7), (2, 8), (8, 9)]
+    spec_json = {"atoms": {"element": [7, 1, 6, 1, 6, 1, 1, 16, 6, 8, 30], "name": names,
+                           "formal": [0] * 10 + [2]},
+                 "residues": {"kind": ["protein", "ion"], "label": ["A/CYM 1", "A/ZN 2"],
+                              "first": [0, 10], "count": [10, 1], "name": ["CYM", "ZN"]},
+                 "bonds": [[i, j, 1] for i, j in bonds]}  # fmt: skip
+    site = {"label": "A/ZN 2", "atom": 10, "partners": [7], "molecules": []}
+    source = script.source().rstrip()
+    (tmp_path / "worker.py").write_text(source[: -len("main()")], encoding="utf-8")
+    probe = textwrap.dedent(f"""
+        import json, sys
+        exec(open(sys.argv[1], encoding="utf-8").read())
+        import openmm
+        from openmm import unit
+        system = openmm.System()
+        nonbonded = openmm.NonbondedForce()
+        for i in range(11):
+            system.addParticle(12.0)
+            nonbonded.addParticle(0.1, 0.3, 0.5)
+        nonbonded.createExceptionsFromBonds({bonds!r}, 1 / 1.2, 0.5)
+        system.addForce(nonbonded)
+        _add_polarized(system, {spec_json!r}, [{site!r}])
+        particles = [[v._value for v in nonbonded.getParticleParameters(i)] for i in range(11)]
+        pairs = {{}}
+        for k in range(nonbonded.getNumExceptions()):
+            i, j, q, s, e = nonbonded.getExceptionParameters(k)
+            pairs[f"{{min(i, j)}}-{{max(i, j)}}"] = [q._value, s._value, e._value]
+        with open(sys.argv[2], "w") as out:  # the script keeps stdout for its replies
+            json.dump({{"particles": particles, "pairs": pairs}}, out)
+    """)
+    out = tmp_path / "found.json"
+    done = subprocess.run([PYTHON, "-I", "-c", probe, str(tmp_path / "worker.py"), str(out)],
+                          capture_output=True, text=True, timeout=300)  # fmt: skip
+    assert done.returncode == 0, done.stderr[-2000:]
+    found = json.loads(out.read_text())
+    particles, pairs = found["particles"], found["pairs"]
+    cyz = POLARIZED_CHARGES["CYM"]
+    assert [p[0] for p in particles[:10]] == pytest.approx([cyz[n] for n in names[:10]])
+    assert particles[7][1:] == pytest.approx([0.366359, 0.5])  # SG: σ raised, ε kept
+    assert particles[10] == pytest.approx([0.1, 0.259452, 0.0125 * 4.184])  # Zn keeps its charge
+    # N–CA–CB–SG is a 1-4 pair: rescaled from the new charges and sizes
+    assert pairs["0-7"] == pytest.approx([cyz["N"] * cyz["SG"] / 1.2, (0.3 + 0.366359) / 2, 0.25])
+    assert pairs["2-7"][0] == 0.0 and pairs["2-7"][2] == 0.0  # CA–CB–SG, 1-3: still excluded

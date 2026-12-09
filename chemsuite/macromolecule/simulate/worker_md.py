@@ -258,6 +258,8 @@ def md(request, inbox, ident):
         if request["forcefield"]["water"] != "tip3p":
             raise Problems([("system", "the 12-6-4 metal model is fitted to TIP3P water")])
         _add_1264(system, spec, modeled, made.topology.getPeriodicBoxVectors())
+    elif modeled and protocol.get("metal_model") == POLARIZED:
+        _add_polarized(system, spec, [site for site in sites if site["treatment"] == MODEL])
     watch = _Watch(spec["atoms"]["element"], sites, flat) if sites else None
     timestep = float(protocol["timestep_fs"]) * unit.femtosecond
     temperature = float(protocol["temperature"]) * unit.kelvin

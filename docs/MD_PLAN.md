@@ -420,8 +420,33 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
     site, Fe³⁺ with four cysteines (rubredoxins), and hold under the plain ion; they stay
     unvalidated because one kind of site cannot speak for iron (the user's call, 2026-12-06),
     and 12-6-4 has no Fe³⁺. 12-6-4 failing tetrahedral zinc is Phase C's condition.
-  - *Phase C, only if 12-6-4 fails tetrahedral zinc:* a bonded zinc, first from fetched ZAFF
-    files (no licence, never shipped), then per-site MCPB.py in a WSL engine (agreed).
+  - *Phase C, replanned 2026-12-09 (12-6-4 failed tetrahedral zinc).* The gate's 4-coordinate
+    zincs are all carbonic anhydrase II's His3 site, so by the iron rule they cannot validate
+    zinc. Research also weakened the agreed route:
+    - ZAFF is "copyrighted by authors", with no licence, and covers 4-coordinate sites only.
+    - MCPB.py is GPL, but it reads Gaussian or GAMESS-US output, and neither program is open
+      source.
+
+    The user's calls:
+    - **C0:** a structural-zinc set of its own ([simulate/c0-zinc.md](simulate/c0-zinc.md):
+      19 entries, Cys4 to His3Asp, 9 outside the model's training set), run with
+      `--set zinc`.
+    - **C1:** Macchiagodena et al.'s polarized residues as the first model, `metal_model =
+      "polarized"`. The Zn²⁺ is held only by van der Waals and Coulomb terms. Its four protein
+      ligands take RESP charges fitted around a bound zinc: CYZ, HDZ and HEZ from Tables 2–4
+      of JCIM 2019, 59, 3803; GLZ and ASZ from Tables 3–4 of ACS Omega 2020, 5, 15301. The
+      donors' σ is raised by 0.1 Å, and the zinc's σ and ε are the 2019 paper's. All numbers
+      are typed from the papers, no file is copied, and each residue keeps its form's total
+      (a test).
+    - A site is the model's only when its four contacts are a CYM SG, HID NE2, HIE ND1 or a
+      monodentate Glu/Asp O, each on a residue of its own. A water or a ligand on the zinc
+      keeps the site held, so CA II stays held.
+    - Zinc joins `VALIDATED_METALS["polarized"]` only after the user sees the C0 tables, under
+      `test_bench_md.test_the_zinc_set_keeps_its_shells_under_the_polarized_model`'s criteria
+      (the stage-2 four).
+    - *Later, its own plan:* a bonded model of our own for His3 + water and ligand sites:
+      Seminario (1996) in numpy on a Hessian, with RESP charges, from pyscf in WSL. ZAFF and
+      MCPB.py are measurement comparators at most.
   - *Later:* ligand-bound sites (C4 polarizabilities for a ligand's donors, its charge state),
     Mn(III), Cu(I) and tyrosinate sites.
 

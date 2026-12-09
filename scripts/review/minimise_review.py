@@ -50,7 +50,8 @@ from scipy import sparse
 from scipy.spatial import cKDTree
 
 OUT = pr.DATA / "out"
-PREP, MIN, NUMBERS = "chemsuite-prep", "chemsuite-min", OUT / "minimise"
+_SET = f"-{pr.SET}" if pr.SET else ""
+PREP, MIN, NUMBERS = f"chemsuite-prep{_SET}", f"chemsuite-min{_SET}", OUT / f"minimise{_SET}"
 
 OVERLAP = 0.4  # Å of overlap of van der Waals spheres that makes a clash
 HBOND_HEAVY = 2.5  # Å: N/O pairs closer than this clash even if they could H-bond
@@ -118,7 +119,7 @@ def read_input(pdb_id: str):
 
     from chemsuite.macromolecule.structure import io
 
-    s = io.read(pr.DATA / "inputs" / f"{pdb_id}.pdb")
+    s = io.read(pr.INPUTS / f"{pdb_id}.pdb")
     deposit = io.read(pr.deposit(pdb_id))
     full = {}
     for r in range(deposit.n_residues):

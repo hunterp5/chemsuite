@@ -197,6 +197,12 @@ user asks.
   shipped, and no KinCore code is read for copying. Modi & Dunbrack's criteria are implemented
   from the paper and cited. GPCRdb (CC BY 4.0 data, Apache-2.0 code) may ship with credit in F4,
   each file's source checked then. The F1 gates in the review are frozen.
+- Zinc in MD (D6 phase C, 2026-12-09, `docs/MD_PLAN.md`): the first model is Macchiagodena et
+  al.'s polarized residues, the numbers typed from the papers (JCIM 2019, ACS Omega 2020), no
+  file copied. ZAFF ("copyrighted by authors") is fetched only for measurement and never
+  shipped. MCPB.py, Gaussian and GAMESS never enter the app. A later bonded model is our own
+  (Seminario on a pyscf Hessian in WSL). The structural-zinc deposits live in
+  `samples/prepare/zinc/` and are not committed.
 - The user's email is private; never put it in requests to outside services.
 
 ## Two machines

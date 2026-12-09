@@ -53,7 +53,12 @@ import prepare_truth as pt
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "samples" / "prepare"
-NEUTRON = DATA / "neutron"
+#: ``--set zinc`` runs another set of entries: its deposits and ``ids.txt`` in ``<set>/``, its
+#: inputs in ``inputs-<set>/`` (no side chain flipped: a set other than P0 measures dynamics, not
+#: Prepare's flips), and the reviews' outputs suffixed with it (MD_PLAN D6, phase C)
+SET = sys.argv[sys.argv.index("--set") + 1] if "--set" in sys.argv else ""
+NEUTRON = DATA / (SET or "neutron")
+INPUTS = DATA / (f"inputs-{SET}" if SET else "inputs")
 SEED = 20261112
 BENCH_PY = DATA / "bench-venv" / "Scripts" / "python.exe"
 REDUCE = "~/bench/reduce/reduce_src/reduce"
@@ -143,8 +148,8 @@ def truths() -> dict[str, pt.Truth]:
 def make_inputs() -> None:
     total = 0
     for pdb_id in entries():
-        out = DATA / "inputs" / f"{pdb_id}.pdb"
-        flipped = pt.make_input(deposit(pdb_id), out, SEED)
+        out = INPUTS / f"{pdb_id}.pdb"
+        flipped = pt.make_input(deposit(pdb_id), out, SEED, flips=not SET)
         listed = [[*key, name] for (key, name), flip in flipped.items() if flip]
         out.with_suffix(".flips.json").write_text(json.dumps(listed))
         total += len(listed)
@@ -152,7 +157,7 @@ def make_inputs() -> None:
 
 
 def flipped_sites(pdb_id: str) -> set[tuple[pt.Key, str]]:
-    listed = json.loads((DATA / "inputs" / f"{pdb_id}.flips.json").read_text())
+    listed = json.loads((INPUTS / f"{pdb_id}.flips.json").read_text())
     return {((c, n, i), name) for c, n, i, name in listed}
 
 
@@ -167,7 +172,7 @@ def run_reduce() -> None:
     out = DATA / "out" / "reduce"
     out.mkdir(parents=True, exist_ok=True)
     todo = [i for i in entries() if not (out / f"{i}.pdb").exists()]
-    inputs, outputs = wsl_path(DATA / "inputs"), wsl_path(out)
+    inputs, outputs = wsl_path(INPUTS), wsl_path(out)
     script = DATA / "run_reduce.sh"  # a file, so no shell on the way expands its $1
     script.write_bytes(
         (f'{REDUCE} -BUILD -DB {REDUCE_DICT} -Quiet "{inputs}/$1.pdb" > "{outputs}/$1.tmp" '
@@ -187,7 +192,7 @@ def run_gemmi() -> None:
             continue
         done = subprocess.run(
             [str(BENCH_PY.with_name("gemmi.exe")), "h", f"--monomers={DATA / 'monomers'}", "--sort",
-             str(DATA / "inputs" / f"{pdb_id}.pdb"), str(target)],
+             str(INPUTS / f"{pdb_id}.pdb"), str(target)],
             capture_output=True, text=True, check=False,
         )  # fmt: skip
         if done.returncode:
@@ -226,7 +231,7 @@ def _prepare_one(pdb_id: str, variant: str) -> str:
     ccd = CcdCache(DATA / "ccd", offline=True)
     try:
         options = Options(ph=crystal_ph(pdb_id), weights=FITTED, **VARIANTS[variant])
-        done = prepare(io.read(DATA / "inputs" / f"{pdb_id}.pdb"), options, ccd,
+        done = prepare(io.read(INPUTS / f"{pdb_id}.pdb"), options, ccd,
                        ligand_model=_ligand_model())  # fmt: skip
     except (ValueError, RuntimeError, KeyError) as error:
         return f"{pdb_id} failed: {error}"
@@ -247,7 +252,7 @@ def _site_answers(pdb_id: str, expected: pt.Truth):
     from chemsuite.macromolecule.structure import io
     from chemsuite.macromolecule.structure.components import CcdCache
 
-    built = add_hydrogens(io.read(DATA / "inputs" / f"{pdb_id}.pdb"),
+    built = add_hydrogens(io.read(INPUTS / f"{pdb_id}.pdb"),
                           ccd=CcdCache(DATA / "ccd", offline=True))  # fmt: skip
     found = sites.find_sites(built)
     s = built.structure
@@ -379,7 +384,7 @@ def _ligand_case(pdb_id: str, expected: pt.Truth):
     ccd = CcdCache(DATA / "ccd", offline=True)
     library = templates.Library(ccd)
     ph = crystal_ph(pdb_id)
-    s = repair.build_missing(repair.one_location(io.read(DATA / "inputs" / f"{pdb_id}.pdb")),
+    s = repair.build_missing(repair.one_location(io.read(INPUTS / f"{pdb_id}.pdb")),
                              library)  # fmt: skip
     built = hydrogens.add_hydrogens(s, library, ccd)
     kept = frozenset(n.residue for n in built.notes if n.text == hydrogens.KEPT)
@@ -502,7 +507,7 @@ def run_propka() -> None:
         if (out / f"{pdb_id}.pka").exists():
             continue
         subprocess.run(
-            [str(BENCH_PY), "-m", "propka", "--quiet", str(DATA / "inputs" / f"{pdb_id}.pdb")],
+            [str(BENCH_PY), "-m", "propka", "--quiet", str(INPUTS / f"{pdb_id}.pdb")],
             cwd=out, capture_output=True, check=False,
         )  # fmt: skip
         print(pdb_id, "ok" if (out / f"{pdb_id}.pka").exists() else "failed", flush=True)

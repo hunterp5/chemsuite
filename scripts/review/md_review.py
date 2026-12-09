@@ -85,7 +85,7 @@ def _option(name: str, fallback: str = "") -> str:
 
 #: where the entries' numbers go: ``--out md-metal-plain`` keeps a measurement apart from the
 #: gate's own run, which ``test_bench_md`` reads
-NUMBERS = OUT / _option("--out", "md")
+NUMBERS = OUT / _option("--out", f"md-{pr.SET}" if pr.SET else "md")
 
 
 # -- the run -----------------------------------------------------------------------------------
