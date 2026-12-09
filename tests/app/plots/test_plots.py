@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 from PySide6.QtCore import Qt
 
-from tests.gui import gui
+from tests.gui import destroy_now, gui
 
 pytestmark = gui
 
@@ -549,6 +549,9 @@ def test_a_plot_can_draw_rows_of_its_own(data) -> None:
     assert sorted(plot.renderer.oids.tolist()) == sorted(chosen.tolist())
     assert plot.summary.text().startswith("2 points")
     plot.close_panel()
+    # deleted here, as its dock would delete it: a panel left for the end of the run is
+    # deleted after its wrapper is half collected, and that crashes the worker
+    destroy_now(plot)
 
 
 def test_options_open_from_the_dock_settings_button(data, qtbot) -> None:

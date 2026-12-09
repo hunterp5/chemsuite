@@ -42,6 +42,7 @@ maps it to that PKA number. Kinases are split into halves by a hash of their nam
 from __future__ import annotations
 
 import argparse
+import gzip
 import json
 import ssl
 import sys
@@ -66,9 +67,10 @@ PAUSE_S = 0.5  # between KLIFS calls: no rate limit is stated, so be polite
 
 #: the kinase domain families whose seeds F1 builds its profile from
 SEEDS = ("PF00069", "PF07714")
-#: same clan (CL0016) or kinase-like folds, but not the eukaryotic protein kinase domain:
-#: PI3K/PIKK, alpha-kinase, RIO, ABC1/UbiB, APH (choline/aminoglycoside kinases)
-BORDERLINE = ("PF00454", "PF02816", "PF01163", "PF03109", "PF01636")
+#: Pfam's protein kinase clan: its other families (PI3K/PIKK, alpha-kinase, RIO, ABC1, Haspin,
+#: APH, Fam20...) are kinase-like but not the eukaryotic protein kinase domain: "borderline"
+CLAN = "CL0016"
+CLANS = "https://ftp.ebi.ac.uk/pub/databases/Pfam/current_release/Pfam-A.clans.tsv.gz"
 HUMAN = "reviewed:true AND organism_id:9606"
 REFERENCE = ("5902", "E")  # KLIFS structure id of 1ATP and its chain: PKA, the numbering
 
@@ -103,6 +105,8 @@ def cached(path: Path, url: str, pause: float = 0.0) -> bytes:
     if path.exists():
         return path.read_bytes()
     data = get(url)
+    if data[:2] == b"\x1f\x8b":  # InterPro sends the seed gzipped whatever is asked
+        data = gzip.decompress(data)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     time.sleep(pause)
@@ -125,7 +129,7 @@ def fetch() -> None:
     for pf in SEEDS:
         cached(ROOT / "seeds" / f"{pf}.sto", INTERPRO.format(pf))
     pfam = " OR ".join(f"xref:pfam-{pf}" for pf in SEEDS)
-    border = " OR ".join(f"xref:pfam-{pf}" for pf in BORDERLINE)
+    border = " OR ".join(f"xref:pfam-{pf}" for pf in clan_families() if pf not in SEEDS)
     queries = {
         "positives": f"({pfam}) AND {HUMAN}",
         "borderline": f"({border}) AND NOT ({pfam}) AND {HUMAN}",
@@ -135,22 +139,55 @@ def fetch() -> None:
         cached(ROOT / "uniprot" / f"{name}.fasta", UNIPROT.format(urllib.parse.quote(query)))
     cached(ROOT / "uniprot" / "P05132.fasta", "https://rest.uniprot.org/uniprotkb/P05132.fasta")
     kinases = klifs(ROOT / "klifs" / "kinases.json", "kinase_names", species="Human")
+    lists = ROOT / "klifs" / "lists"
+    todo = [str(k["kinase_ID"]) for k in kinases if not (lists / f"{k['kinase_ID']}.json").exists()]
+    for i in range(0, len(todo), 50):  # KLIFS takes a list of kinases in one call
+        batch = todo[i : i + 50]
+        (lists / "batch.json").unlink(missing_ok=True)
+        found = klifs(lists / "batch.json", "structures_list", kinase_ID=",".join(batch))
+        (lists / "batch.json").unlink(missing_ok=True)
+        for kid in batch:
+            mine = [s for s in found if str(s["kinase_ID"]) == kid]
+            (lists / f"{kid}.json").write_text(json.dumps(mine))
     chosen = {}
     for k in kinases:
         kid = str(k["kinase_ID"])
-        found = klifs(ROOT / "klifs" / "lists" / f"{kid}.json", "structures_list", kinase_ID=kid)
+        found = json.loads((lists / f"{kid}.json").read_text())
         if isinstance(found, list) and found:
             chosen[kid] = min(found, key=_rank)
     reference = klifs(ROOT / "klifs" / "lists" / "1atp.json", "structures_pdb_list",
                       **{"pdb-codes": "1atp"})  # fmt: skip
     chosen["reference"] = next(s for s in reference if s["chain"] == REFERENCE[1])
     (ROOT / "klifs" / "structures.json").write_text(json.dumps(chosen, indent=1))
+    ids = sorted({str(s["kinase_ID"]) for s in chosen.values()})
+    info = []
+    for i in range(0, len(ids), 50):  # each kinase's group: "Atypical" is scored apart
+        part = ROOT / "klifs" / "info" / f"{i}.json"
+        info += klifs(part, "kinase_information", kinase_ID=",".join(ids[i : i + 50]))
+    (ROOT / "klifs" / "info.json").write_text(json.dumps(info, indent=1))
     for s in chosen.values():
         sid = str(s["structure_ID"])
         klifs(ROOT / "klifs" / "residues" / f"{sid}.json", "interactions_match_residues",
               structure_ID=sid)  # fmt: skip
         cached(ROOT / "pdb" / f"{s['pdb']}.cif", RCSB.format(s["pdb"]))
     print(f"{len(chosen) - 1} kinases with a structure", file=sys.stderr)
+
+
+def clan_families() -> list[str]:
+    data = cached(ROOT / "pfam" / "Pfam-A.clans.tsv.gz", CLANS)
+    rows = (line.split("\t") for line in gzip.decompress(data).decode().splitlines())
+    return [r[0] for r in rows if len(r) > 1 and r[1] == CLAN]
+
+
+def seed_accessions() -> set[str]:
+    """UniProt accessions (no version) of every seed member: kept apart in the scores."""
+    out = set()
+    for pf in SEEDS:
+        for line in (ROOT / "seeds" / f"{pf}.sto").read_text().splitlines():
+            parts = line.split()
+            if len(parts) == 4 and parts[0] == "#=GS" and parts[2] == "AC":
+                out.add(parts[3].split(".")[0])
+    return out
 
 
 def _rank(s: dict) -> tuple:
@@ -180,13 +217,25 @@ def pocket_map(sid: str) -> dict[int, int]:
     rows = json.loads((ROOT / "klifs" / "residues" / f"{sid}.json").read_text())
     out = {}
     for row in rows:
-        if row["Xray_position"].lstrip("-").isdigit():
+        if (row["Xray_position"] or "").lstrip("-").isdigit():
             out[int(row["index"])] = int(row["Xray_position"])
     return out
 
 
 def half(name: str) -> str:
     return "test" if zlib.crc32(name.encode()) % 2 else "tune"
+
+
+#: the score's columns: the ePK halves without the seed members, the seed members, then
+#: KLIFS's "Atypical" group (PI3K, PIKK, RIO, ABC1...)
+BUCKETS = ("tune", "test", "seed", "atypical")
+
+
+def bucket_of(s: dict, info: dict[int, dict], seeds: set[str]) -> str:
+    kinase = info.get(s["kinase_ID"], {})
+    if kinase.get("group") == "Atypical":
+        return "atypical"
+    return "seed" if kinase.get("uniprot") in seeds else half(s["kinase"])
 
 
 # --- methods -----------------------------------------------------------------------------
@@ -226,8 +275,11 @@ def score(method: str) -> None:
     chosen = json.loads((ROOT / "klifs" / "structures.json").read_text())
     reference = chosen.pop("reference")
     truth = pocket_map(str(reference["structure_ID"]))  # KLIFS position -> PKA number
-    right: dict[str, dict[int, list[int]]] = {"tune": defaultdict(list), "test": defaultdict(list)}
-    seconds, skipped = [], []
+    info = json.loads((ROOT / "klifs" / "info.json").read_text())
+    by_id = {k["kinase_ID"]: k for k in info}
+    seeds = seed_accessions()
+    right: dict[str, dict] = {b: defaultdict(list) for b in BUCKETS}
+    seconds, skipped, outliers = [], [], []
     for s in chosen.values():
         try:
             structure = io.read(ROOT / "pdb" / f"{s['pdb']}.cif")
@@ -244,17 +296,51 @@ def score(method: str) -> None:
         mapped = numbers(chain.letters)
         seconds.append(time.perf_counter() - start)
         position = {int(r): k for k, r in enumerate(chain.residue_at) if r >= 0}
-        bucket = right[half(s["kinase"])]
-        for klifs_pos, author in pocket_map(str(s["structure_ID"])).items():
+        bucket = right[bucket_of(s, by_id, seeds)]
+        mine = []
+        residues = pocket_map(str(s["structure_ID"]))
+        excluded = klifs_outliers(s, residues, structure, chain, position)
+        outliers += [f"{s['pdb']} {s['kinase']} at {k}" for k in excluded]
+        for klifs_pos, author in residues.items():
+            if klifs_pos in excluded:
+                continue
             want = truth.get(klifs_pos)
             same = (structure.res_seq == author) & (structure.icode == "")
             hits = np.flatnonzero(same) if want is not None else []
             hits = [h for h in hits if h in position]
             if want is None or len(hits) != 1:
                 continue
-            bucket[klifs_pos].append(int(mapped[position[hits[0]]] == want))
+            mine.append(int(mapped[position[hits[0]]] == want))
+            bucket[klifs_pos].append(mine[-1])
+        if mine:
+            bucket["structures"].append(int(sum(mine) >= 0.95 * len(mine)))
     _report_correspondence(method, right, seconds, skipped, len(chosen))
+    print("\nKLIFS outliers, left out of every method's score: " + ", ".join(outliers))
     _report_membership(member)
+
+
+#: invariant letters whose KLIFS placement can be checked from KLIFS's own data
+CANONICAL = {17: "K", 24: "E"}
+
+
+def klifs_outliers(s, residues, structure, chain, position) -> list[int]:
+    """KLIFS positions where KLIFS's own alignment is off: its residue is not the invariant
+    letter, but that letter sits one or two residues away in the chain. Fixed by KLIFS's data
+    alone, so the same list is left out of every method's score."""
+    out = []
+    for klifs_pos, letter in CANONICAL.items():
+        pocket = s["pocket"]
+        if klifs_pos not in residues or len(pocket) < klifs_pos or pocket[klifs_pos - 1] == letter:
+            continue
+        same = (structure.res_seq == residues[klifs_pos]) & (structure.icode == "")
+        hits = [h for h in np.flatnonzero(same) if h in position]
+        if len(hits) != 1:
+            continue
+        k = position[hits[0]]
+        near = chain.letters[max(k - 2, 0) : k + 3]
+        if letter in near:
+            out.append(klifs_pos)
+    return out
 
 
 def _share(values: list[int]) -> str:
@@ -263,18 +349,20 @@ def _share(values: list[int]) -> str:
 
 def _report_correspondence(method, right, seconds, skipped, n) -> None:
     print(f"# {method}\n\n{n} KLIFS structures, {len(skipped)} skipped\n")
-    print("| | tune | test |\n|---|---|---|")
-    for h in ("tune", "test"):
-        right[h]["all"] = [v for k, vs in list(right[h].items()) if k != "all" for v in vs]
-    tune, test = _share(right["tune"]["all"]), _share(right["test"]["all"])
-    print(f"| all pocket residues | {tune} | {test} |")
+    print("| | ePK tune | ePK test | seed members | atypical |\n|---|---|---|---|---|")
+    for h in BUCKETS:
+        right[h]["all"] = [v for k, vs in list(right[h].items()) if isinstance(k, int) for v in vs]
+
+    def row(title: str, positions) -> None:
+        cells = " | ".join(_share([v for p in positions for v in right[h][p]]) for h in BUCKETS)
+        print(f"| {title} | {cells} |")
+
+    row("structures with 95% of pocket right", ["structures"])
+    row("all pocket residues", ["all"])
     for name, positions in ANCHORS.items():
-        cells = [_share([v for p in positions for v in right[h][p]]) for h in ("tune", "test")]
-        print(f"| {name} | {cells[0]} | {cells[1]} |")
+        row(name, positions)
     for name, lo, hi in REGIONS:
-        cells = [_share([v for p in range(lo, hi + 1) for v in right[h][p]])
-                 for h in ("tune", "test")]  # fmt: skip
-        print(f"| region {name} | {cells[0]} | {cells[1]} |")
+        row(f"region {name}", range(lo, hi + 1))
     if seconds:
         print(f"\nper chain: median {1000 * np.median(seconds):.1f} ms, "
               f"max {1000 * max(seconds):.1f} ms")  # fmt: skip
@@ -285,15 +373,24 @@ def _report_correspondence(method, right, seconds, skipped, n) -> None:
 def _report_membership(member) -> None:
     sets = {name: read_fasta(ROOT / "uniprot" / f"{name}.fasta")
             for name in ("positives", "borderline", "negatives")}  # fmt: skip
+    seeds = seed_accessions()
+    positives = sets.pop("positives")
+    sets = {
+        "positives, not seed members": {k: v for k, v in positives.items()
+                                        if k.split("|")[1] not in seeds},
+        "positives, seed members": {k: v for k, v in positives.items()
+                                    if k.split("|")[1] in seeds},
+        **sets,
+    }  # fmt: skip
     scores = {name: np.array([member(seq) for seq in seqs.values()]) for name, seqs in sets.items()}
     cut = scores["negatives"].max()
     print("\n## Membership\n\n| set | n | above the best negative |\n|---|---|---|")
     for name, values in scores.items():
         print(f"| {name} | {len(values)} | {100 * (values > cut).mean():.1f}% |")
-    worst = np.argsort(scores["positives"])[:10]
-    names = list(sets["positives"])
-    print("\nlowest positives: " + ", ".join(
-        f"{names[i]} {scores['positives'][i]:.0f}" for i in worst))  # fmt: skip
+    key = "positives, not seed members"
+    worst = np.argsort(scores[key])[:10]
+    names = list(sets[key])
+    print("\nlowest positives: " + ", ".join(f"{names[i]} {scores[key][i]:.0f}" for i in worst))
     top = list(sets["negatives"])[int(scores["negatives"].argmax())]
     print(f"\nbest negative: {top} {cut:.0f}")
 

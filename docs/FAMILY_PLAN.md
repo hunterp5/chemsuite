@@ -3,9 +3,14 @@
 Plan approved 2026-12-08. ROADMAP §7a, "Family Regions". The phases are F0–F6 ("F" for family),
 kept apart from Alignment's A, Pharmacophores' H, Prepare's P, Loops' L, MD's D and Uni-pKa's U.
 
-**Status (2026-12-08):** planned. F0 (licences and benchmark) is next. Nothing below the
-"Method" heading has been measured yet, and every licence claim is marked as unverified until F0
-checks it.
+**Status (2026-12-08):** F0 is measured in [families/f0-review.md](families/f0-review.md):
+- the licences are researched;
+- the benchmark is built (330 KLIFS kinases, 474/76/861 UniProt sequences);
+- the PKA-only baseline is scored: 84.0% of pocket residues right on the test half, 98.4%
+  membership recall.
+
+The licence decisions and the gates there are proposed and wait for the user's approval. F1
+starts after that.
 
 ## Context
 
@@ -96,15 +101,10 @@ decisions go in CLAUDE.md "Decided".
 ### F0: the licences and the benchmark, first
 
 - **Licences.** Research and record them (table above).
-- **Benchmark.** `scripts/review/families_bench.py` with a `-m bench` test. Its data is fetched
-  into `samples/families/`, never committed.
-- **The gates, written down before F1 and reported with their numbers** in
-  `docs/families/f0-review.md`:
-  1. **Membership recall** on a kinome set that includes atypical kinases and pseudokinases.
-  2. **No false positives** on a set of non-kinases, ATP-grasp and other ATPases included.
-  3. **Region agreement:** per-residue agreement with KLIFS pocket positions, at least 98%
-     (the margin is settled in F0).
-  4. **Time per chain.**
+- **Benchmark.** `scripts/review/families_bench.py` (`fetch`, then `score --method`). Its data
+  is fetched into `samples/families/`, never committed.
+- **The gates**, written down before F1 in `docs/families/f0-review.md`: membership, residue
+  correspondence with KLIFS's pocket, the anchors, and the time per chain.
 
 ### F1: the Qt-free kinase engine, `chemsuite/macromolecule/families/`
 
