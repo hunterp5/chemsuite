@@ -1514,9 +1514,9 @@ Chemistry ▸ Calculate ▸ Structural Alerts…
 
 Flags substructures that are known to interfere with assays, react indiscriminately or make
 a poor lead. Pick a structure column, the rows (All, Shown or Selected) and the filter sets to
-match; **Common Set**, **All** and **None** tick or untick several at once. Each set becomes a
-number column of how many of its alerts the row hits, and (unless **Name the alerts hit** is
-off) a text column naming them, separated by "; ".
+match (PAINS, Brenk and NIH are ticked the first time); **All** and **None** tick or untick
+every set at once. Each set becomes a number column of how many of its alerts the row hits and
+a text column naming them, separated by "; ".
 
 | Set | Columns | What it covers |
 |---|---|---|
@@ -3788,9 +3788,13 @@ in several ways at once.
   row is compared with itself too, so it scores 1.000 on its own row.
 - **Selected Rows:** every selected row, followed as the selection changes. A selected row is
   never compared with itself, so each row's score is to its nearest *other* selected compound.
-- **Fuse references** (with several): a row's score is its **Best** score against any of
-  them, or the **Mean** over all of them. A **Nearest Reference** column names the one each
-  row is most like.
+- **Fuse references** (with several):
+  - **None** (the default for 2–10 references) scores every reference on its own in the same
+    run: each method's column, and the Consensus, come once per reference, named for it, e.g.
+    "ECFP4 Tanimoto (aspirin)". Two references with the same name are numbered ("aspirin #2").
+    It takes at most 10 references; with more selected rows, Best is the default.
+  - **Best** scores a row by its best score against any of them, **Mean** by the mean over all
+    of them. A **Nearest Reference** column names the one each row is most like.
 
 **Method:** tick one or more.
 
@@ -3820,10 +3824,11 @@ in several ways at once.
 **Output** (a table):
 
 - **Sort: Most similar first** sorts by Consensus, when there is one, else by the first score.
+  With Fuse None it sorts by the first reference's.
 - **Select: At least** selects the rows scoring at least that much, by the same score, on a
   0–1 scale.
 - **Keep aligned poses** (with 3D) writes each row's best pose, fitted onto the reference it
-  is most like, in a new structure column named in **Pose column** ("*column* superposed" if
+  is most like (with Fuse None too), in a new structure column named in **Pose column** ("*column* superposed" if
   you leave it blank; a name the table already holds is numbered). As with Superpose, the [Browser](#browser) shows
   each pose with its reference, and **Pose ΔE (kcal/mol)** gives the pose conformer's energy
   above its molecule's lowest when the conformers carry energies.
@@ -3834,8 +3839,9 @@ in several ways at once.
   the fingerprint while the file is read. Every method then scores just those, and the
   prefilter applies to them as it does to a table.
 - **At least:** keeps only compounds whose fingerprint similarity reaches this.
+- While the file is read, Fuse None ranks a compound by its best score against any reference.
 - The new document has the file's own columns, the score columns, Consensus and Nearest
-  Reference.
+  Reference (with Fuse None: each reference's columns, sorted by the first reference's).
 
 Fingerprints of the table's rows are cached, so a second search is faster. Cancelling keeps
 the rows already scored. Cancelling a file screen stops reading the file and opens the hits

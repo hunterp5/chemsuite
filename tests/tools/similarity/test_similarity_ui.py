@@ -96,7 +96,8 @@ def test_references_are_added_typed_and_removed(chem) -> None:
     refs.smiles.setText("CCO")
     refs.smiles.returnPressed.emit()
     assert [e.name for e in refs.entries()] == ["c1ccncc1", "CCO"] and not refs.smiles.text()
-    assert refs.section.is_row_visible(refs.fuse)  # several: Best or Mean
+    assert refs.section.is_row_visible(refs.fuse)  # several: None, Best or Mean
+    assert refs.fusion() == "none"
     refs.list.setCurrentRow(0)
     refs.remove.click()
     assert [e.name for e in refs.entries()] == ["CCO"] and dialog.primary.isEnabled()
@@ -110,6 +111,8 @@ def test_similarity_to_the_selected_rows(chem, qtbot) -> None:
     assert dialog.refs.source.buttons["selection"].text() == "Selected Rows (2)"
     dialog.refs.source.set_value("selection")
     assert not dialog.refs.section.is_row_visible(dialog.refs.list)
+    assert dialog.refs.fusion() == "none"  # a few references: a column each, to start
+    dialog.refs.set_fusion("max")
     dialog.sort.setChecked(False)
     _run(dialog, qtbot)
     nearest = _cells(table, "Nearest Reference")
@@ -122,6 +125,37 @@ def test_similarity_to_the_selected_rows(chem, qtbot) -> None:
     assert cache_for(table).get("SMILES", "morgan2", table.oids) is not None
     chem.workspace.selection.set([], "test")
     assert "No rows are selected" in dialog.refs.problem()
+
+
+def test_unfused_references_score_side_by_side(chem, qtbot) -> None:
+    table = chem.workspace.table
+    chem.view.setCurrentIndex(chem.workspace.model.index(1, 0))
+    dialog = chem.open_tool("similarity")
+    dialog.refs.smiles.setText("CCO")
+    dialog.refs.add_button.click()
+    assert dialog.refs.fusion() == "none"
+    _run(dialog, qtbot)
+    for name in ("ECFP4 Tanimoto (C1)", "ECFP4 Tanimoto (CCO)"):
+        assert name in table
+    assert "ECFP4 Tanimoto" not in table and "Nearest Reference" not in table
+    assert table.sort_keys[0] == ("ECFP4 Tanimoto (C1)", False)
+    again = chem.open_tool("similarity")  # it was never picked, so it follows the count
+    assert again.refs.chosen_fusion() is None
+    again.reject()
+
+
+def test_unfused_takes_a_handful_of_references(chem, monkeypatch) -> None:
+    from chemsuite.tools.similarity import references
+
+    monkeypatch.setattr(references, "MAX_UNFUSED", 3)
+    table = chem.workspace.table
+    chem.workspace.selection.set(table.oids.tolist(), "test")  # every row: more than 3
+    dialog = chem.open_tool("similarity")
+    dialog.refs.source.set_value("selection")
+    assert dialog.refs.fusion() == "max" and not dialog.refs.problem()  # too many: Best
+    dialog.refs.set_fusion("none")
+    assert dialog.refs.problem() == "Fuse None takes at most 3 references: choose Best or Mean."
+    dialog.reject()
 
 
 def test_several_methods_give_a_consensus(chem, qtbot) -> None:
