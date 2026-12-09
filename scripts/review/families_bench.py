@@ -24,6 +24,8 @@ state no licence, so they are used for measuring only):
   clan; ATP-binding proteins that are neither;
 - ``uniprot/P05132.fasta``: mouse PKA, the numbering reference (its 0-based index is the
   literature number, because UniProt counts the initial Met);
+- ``klifs/kinome.json``: every human kinase KLIFS lists, with its UniProt accession: these are
+  left out of the negatives;
 - ``klifs/kinases.json``, ``klifs/structures.json`` (one structure per human kinase, the best
   by KLIFS's quality score), ``klifs/residues/<id>.json`` (KLIFS position -> author residue
   number) and ``pdb/<code>.cif``.
@@ -165,6 +167,12 @@ def fetch() -> None:
         part = ROOT / "klifs" / "info" / f"{i}.json"
         info += klifs(part, "kinase_information", kinase_ID=",".join(ids[i : i + 50]))
     (ROOT / "klifs" / "info.json").write_text(json.dumps(info, indent=1))
+    every = sorted(str(k["kinase_ID"]) for k in kinases)
+    kinome = []
+    for i in range(0, len(every), 50):  # every kinase KLIFS lists: kept out of the negatives
+        part = ROOT / "klifs" / "kinome" / f"{i}.json"
+        kinome += klifs(part, "kinase_information", kinase_ID=",".join(every[i : i + 50]))
+    (ROOT / "klifs" / "kinome.json").write_text(json.dumps(kinome, indent=1))
     for s in chosen.values():
         sid = str(s["structure_ID"])
         klifs(ROOT / "klifs" / "residues" / f"{sid}.json", "interactions_match_residues",
@@ -428,6 +436,11 @@ def _report_membership(member, threshold: float | None) -> None:
             for name in ("positives", "borderline", "negatives")}  # fmt: skip
     seeds = seed_accessions()
     positives = sets.pop("positives")
+    # a protein KLIFS lists as a kinase is no negative, whatever Pfam files it under (BUB1B and
+    # PAN3 are pseudokinases): decided with the user 2026-12-09, from KLIFS's list alone
+    kinome = {k["uniprot"] for k in json.loads((ROOT / "klifs" / "kinome.json").read_text())}
+    dropped = [k for k in sets["negatives"] if k.split("|")[1] in kinome]
+    sets["negatives"] = {k: v for k, v in sets["negatives"].items() if k not in dropped}
     sets = {
         "positives, not seed members": {k: v for k, v in positives.items()
                                         if k.split("|")[1] not in seeds},
@@ -451,6 +464,7 @@ def _report_membership(member, threshold: float | None) -> None:
         passed = [n for n, v in zip(sets["negatives"], scores["negatives"], strict=True)
                   if v >= threshold]  # fmt: skip
         print("negatives that pass: " + (", ".join(passed) or "none"))
+    print("left out of the negatives as KLIFS kinases: " + (", ".join(dropped) or "none"))
 
 
 def main() -> None:

@@ -122,9 +122,15 @@ single rigid reference is the wrong way to use it.
 
 ## Decisions for the user
 
-1. **Gate 1, the negatives.** BUB1B and PAN3 are pseudokinases. The suggested fix does not
-   depend on the method: drop from the negatives any protein that KLIFS lists as a kinase. With
-   that, gate 1 passes as measured. The threshold stays where it is.
+1. **Gate 1, the negatives: decided 2026-12-09.** Any protein that KLIFS lists as a human
+   kinase (`klifs/kinome.json`, 555 kinases) is left out of the negatives. The rule takes out
+   11 proteins:
+   - BUB1B and PAN3;
+   - BCKD, BCR, TAF1, HXK4 and FASTK;
+   - PDK1–4.
+
+   With the threshold unchanged (E ≤ 1e-5), **gate 1 passes**: 100% of the 435 positives and
+   0 of the 850 negatives. The best negative, ZNFX1, scores E ≈ 1e-4.
 2. **Gates 2 and 3.** The engine more than halves the baseline's misses: 93.2% of residues
    against 81.3%, and 69.5% of structures against 35.9%. Its anchors are at 94–97%. Neither the
    approved tuning nor a superposition-based seed reaches 95% of residues, 85% of structures
