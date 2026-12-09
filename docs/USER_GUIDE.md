@@ -3751,8 +3751,8 @@ document as needing a save, and they reopen as you left them.
 ## 13. Similarity
 
 Diverse Subset and Cluster compare compounds either by **fingerprints** or by **number
-columns** (scaled Euclidean distance); Similarity Search uses fingerprints and the other
-methods below. The fingerprint options are:
+columns** (scaled Euclidean distance), and Cluster also by **scaffold**; Similarity Search
+uses fingerprints and the other methods below. The fingerprint options are:
 
 | Fingerprint | Notes |
 |---|---|
@@ -3861,31 +3861,64 @@ each pick is the compound farthest from all the earlier picks.
 
 ### Cluster
 
-Data ▸ Cluster… groups compounds by fingerprints, number columns, or both, using one of three
-methods:
+Data ▸ Cluster… groups compounds. **Compare by** chooses what they are grouped on:
+**Fingerprints**, **Number columns** or **Scaffolds**. Fingerprints and number columns are
+never mixed; to see both at once, use a map (see
+[Dimensionality Reduction](#dimensionality-reduction)).
 
-| Method | You set |
+**Fingerprints** offer seven methods. All but k-means compare by the chosen **Similarity**;
+k-means works on the bits by Euclidean distance.
+
+| Method | You set | What it does |
+|---|---|---|
+| Butina | Cutoff | The compound with the most neighbors at the cutoff founds a cluster with them; repeat (Butina, *JCICS* 1999). |
+| Sphere exclusion | Cutoff | In table order, each compound not yet within the cutoff of a center becomes a center; every compound then joins its most similar center (Taylor, *JCICS* 1995; as RDKit's LeaderPicker). Memory stays flat, so it suits sets too large for Butina. |
+| Jarvis-Patrick | Neighbors, Shared neighbors | Two compounds join when each is in the other's nearest-neighbor list and the lists share enough compounds (Jarvis and Patrick, *IEEE Trans. Comput.* 1973). A compound is its own first neighbor, and the shared count includes the two compounds themselves; the defaults, 16 and 10, are Daylight jarpat's. |
+| DBSCAN | Cutoff, Min. neighbors | A compound with at least that many neighbors at the cutoff (itself included) is a core; cores within reach of each other form a cluster, and a compound next to a core joins it (Ester et al., *KDD* 1996). |
+| HDBSCAN | Min. cluster size | Dense groups of any density, with no cutoff to choose (Campello et al., *PAKDD* 2013). |
+| Hierarchical | Clusters, Linkage | A fixed number of clusters, merged step by step. |
+| k-means | Clusters | A fixed number of clusters of similar size. |
+
+**Number columns** (and fingerprints with **Counts** ticked, under More Options) are scaled
+and compared by Euclidean distance, with **k-means**, **Hierarchical**, **DBSCAN** (a
+**Radius** in scaled units instead of a cutoff) and **HDBSCAN**.
+
+**Scaffolds** put compounds with the same scaffold in one cluster. **Scaffold** chooses which:
+
+| Scaffold | What it keeps |
 |---|---|
-| Butina | A similarity cutoff. A higher cutoff gives smaller, tighter clusters. |
-| k-means | The number of clusters. |
-| Hierarchical | The number of clusters and the linkage. |
+| Murcko | Rings, the linkers between them, and atoms double-bonded to them. |
+| Generic Murcko | The Murcko scaffold with every atom carbon and every bond single. |
+| Strict Murcko | Rings and linkers only, as Bemis and Murcko defined it (*J. Med. Chem.* 1996), so a ring C=O becomes CH2. |
+| Strict Generic | The carbon skeleton of the strict scaffold. |
 
-- **Input**: a **Fingerprint** (or **None**) and any ticked **Columns**. A fingerprint alone
-  clusters by its bits, using the chosen **Similarity**. Columns alone cluster by their scaled
-  values. A fingerprint with ticked columns uses the two together, as the maps do (see
-  [Dimensionality Reduction](#dimensionality-reduction)): the fingerprints are reduced to their principal
-  components, both blocks are brought to the same spread and weighted, and distances are
-  Euclidean.
-- **More Options** (folded) holds **Fingerprint size**, **Radius**, **Counts**, **Fingerprint
-  weight** and **Column scaling**, as in the maps.
+These are the same scaffolds as the Descriptors tool's scaffold columns. Compounds without a
+ring share one cluster.
+
+- **More Options** (folded) holds **Fingerprint size**, **Radius**, **Counts** and **Column
+  scaling**, as in the maps.
 - Clusters are numbered by size, so cluster 1 is the largest.
-- The result is three columns: the cluster number, **… Size**, and **… Centre**, which marks
-  each cluster's representative compound.
-- Rows that cannot be clustered get no cluster. These are rows without a structure when a
-  fingerprint is used, and rows missing a value in a ticked column.
-- Butina works on a fingerprint alone (bits, not counts). Ward linkage needs columns or counts.
-  Hierarchical clustering has a row limit. The dialog says so, above its buttons, when one of
-  these applies.
+- The result is the cluster number, **… Size**, and **… Center**, which marks each cluster's
+  representative compound:
+  - Butina's founder, or the sphere-exclusion center;
+  - the member with the most links (Jarvis-Patrick) or the most neighbors (DBSCAN on
+    fingerprints);
+  - the medoid on fingerprints (hierarchical, HDBSCAN), or the member nearest the mean on
+    columns and nearest the k-means center;
+  - for scaffolds, the member with the fewest heavy atoms.
+- Fingerprint clustering adds **… Similarity to Center**: each compound's similarity to its
+  cluster's center, which shows loose members.
+- Scaffold clustering adds **… Scaffold**, a structure column, empty for compounds without a
+  ring.
+- A compound that fits no cluster becomes a cluster of one: Butina's leftovers, DBSCAN's
+  and HDBSCAN's noise, and a compound Jarvis-Patrick links to nothing. Clusters of one are
+  counted as singletons.
+- Rows that cannot be clustered get no cluster. These are rows without a structure when
+  fingerprints or scaffolds are used, and rows missing a value in a ticked column.
+- Hierarchical clustering, and HDBSCAN on fingerprints, hold every distance at once, so they
+  have a row limit. Ward linkage needs columns or counts, and Jarvis-Patrick's shared
+  neighbors cannot be more than its neighbors. When one of these applies, the dialog says so
+  above its buttons.
 - Clustering again keeps the earlier clustering beside the new one ("Cluster (2)").
 
 ---

@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import pytest
 
-from chemsuite.analysis.fingerprints import DEFAULT_KIND
 from tests.gui import gui
 
 pytestmark = gui
@@ -263,6 +262,10 @@ def test_diverse_subset(chem, qtbot) -> None:
     assert sorted(r for r in _cells(table, "Diversity Rank") if r) == ["1", "2", "3"]
 
 
+def _methods(dialog) -> list[str]:
+    return [dialog.method.itemData(i) for i in range(dialog.method.count())]
+
+
 def test_cluster(chem, qtbot) -> None:
     table = chem.workspace.table
     dialog = chem.open_tool("cluster")
@@ -271,13 +274,17 @@ def test_cluster(chem, qtbot) -> None:
     qtbot.waitUntil(lambda: not job.running, timeout=20_000)
     clusters = _cells(table, "Cluster")
     assert clusters[-1] == "" and clusters[0] != ""
-    assert _cells(table, "Cluster Centre").count("yes") == len({c for c in clusters if c})
+    centers = _cells(table, "Cluster Center")
+    assert centers.count("yes") == len({c for c in clusters if c})
+    similarity = _cells(table, "Cluster Similarity to Center")
+    assert all(similarity[i] == "1.000" for i, c in enumerate(centers) if c)
+    assert similarity[-1] == ""
     assert table.history.undo_label == "Cluster"
-    # K-means on numbers; Butina is not offered for numbers.
+    # K-means on number columns: the fingerprint-only methods are not offered.
     dialog = chem.open_tool("cluster")
-    dialog.features.set_fingerprint(None)
+    dialog.features.use_numbers.setChecked(True)
     dialog.features.set_number_columns(["MW", "logP"])
-    assert "Butina works on fingerprints" in dialog.status.text()
+    assert _methods(dialog) == ["kmeans", "hierarchical", "dbscan", "hdbscan"]
     dialog.method.setCurrentIndex(dialog.method.findData("kmeans"))
     dialog.k.setValue(2)
     job = dialog.cluster()
@@ -287,36 +294,73 @@ def test_cluster(chem, qtbot) -> None:
     )
     sizes = [int(s) for s in _cells(table, "Cluster Size (2)") if s]
     assert len(sizes) == 9 and set(sizes) <= {1, 2, 3, 4, 5, 6, 7, 8}
+    assert "Cluster Similarity to Center (2)" not in table
 
 
-def test_cluster_by_fingerprints_and_columns(chem, qtbot) -> None:
-    table = chem.workspace.table
+def test_cluster_methods_follow_the_mode(chem, qtbot) -> None:
+    """Fingerprints and number columns are never blended; each mode offers its own methods
+    and settings."""
     dialog = chem.open_tool("cluster")
-    dialog.features.set_number_columns(["logP"])
-    assert dialog.features.both() and "Butina works on fingerprints" in dialog.status.text()
-    assert not dialog.features.section.is_row_visible(dialog.features.metric)
-    dialog.method.setCurrentIndex(dialog.method.findData("kmeans"))
-    dialog.features.weight.setValue(0)  # the columns alone decide, on rows with a structure
-    dialog.k.setValue(3)
-    job = dialog.cluster()
-    qtbot.waitUntil(lambda: "Cluster" in table and not job.running, timeout=20_000)
-    clusters = _cells(table, "Cluster")
-    assert clusters[-1] == ""  # no structure, though it has a logP
-    groups = [{clusters[i] for i in range(r, 8, 3)} for r in range(3)]
-    assert all(len(g) == 1 for g in groups) and len(set().union(*groups)) == 3
-    # Ward is fine on combined features, and on counts; Butina needs fingerprint bits.
-    dialog = chem.open_tool("cluster")
+    section = dialog._method_section
+    assert dialog.features.compare is not None  # one or the other, not both
+    assert not dialog.features.more.is_row_visible(dialog.features.weight)
+    assert _methods(dialog)[:3] == ["butina", "sphere_exclusion", "jarvis_patrick"]
+    dialog.method.setCurrentIndex(dialog.method.findData("dbscan"))
+    assert section.is_row_visible(dialog.cutoff) and not section.is_row_visible(dialog.radius)
+    dialog.method.setCurrentIndex(dialog.method.findData("jarvis_patrick"))
+    assert section.is_row_visible(dialog.neighbors) and section.is_row_visible(dialog.shared)
+    dialog.shared.setValue(20)
+    assert "Shared neighbors" in dialog.status.text()
+    dialog.shared.setValue(10)
+    # Counts are compared by Euclidean distance: only the matrix methods.
+    dialog.method.setCurrentIndex(dialog.method.findData("dbscan"))
+    dialog.features.count.setChecked(True)
+    assert _methods(dialog) == ["kmeans", "hierarchical", "dbscan", "hdbscan"]
+    assert dialog.method.currentData() == "dbscan"  # kept, as it is still offered
+    assert section.is_row_visible(dialog.radius) and not section.is_row_visible(dialog.cutoff)
     dialog.method.setCurrentIndex(dialog.method.findData("hierarchical"))
     dialog.linkage.setCurrentIndex(dialog.linkage.findData("ward"))
+    assert not dialog.status.text().strip()  # Ward is fine on counts
+    dialog.features.count.setChecked(False)
     assert "Ward" in dialog.status.text()
-    dialog.features.set_number_columns(["MW"])
+    # Scaffolds: no method, no fingerprint, no columns.
+    dialog.features.use_extra.setChecked(True)
+    assert section.is_row_visible(dialog.scaffold) and not section.is_row_visible(dialog.method)
+    inputs = dialog.features.section
+    assert inputs.is_row_visible(dialog.features.structure)
+    assert not inputs.is_row_visible(dialog.features.kind)
+    assert not inputs.is_row_visible(dialog.features.columns)
+    assert not dialog._more.isVisibleTo(dialog)  # nothing in More Options for scaffolds
     assert not dialog.status.text().strip()
-    dialog.features.set_number_columns([])
-    dialog.features.count.setChecked(True)
-    assert not dialog.status.text().strip()
-    dialog.method.setCurrentIndex(dialog.method.findData("butina"))
-    assert "Butina works on fingerprints" in dialog.status.text()
+    dialog.features.use_fingerprints.setChecked(True)
+    assert dialog._more.isVisibleTo(dialog)
     dialog.reject()
+
+
+def test_cluster_by_scaffold(chem, qtbot) -> None:
+    table = chem.workspace.table
+    dialog = chem.open_tool("cluster")
+    dialog.features.use_extra.setChecked(True)
+    dialog.scaffold.setCurrentIndex(dialog.scaffold.findData("generic"))
+    job = dialog.cluster()
+    qtbot.waitUntil(lambda: "Cluster Scaffold" in table and not job.running, timeout=20_000)
+    clusters = _cells(table, "Cluster")
+    # the alcohols share "no ring"; benzenes, pyridine and cyclohexane one carbon skeleton
+    assert clusters[0] == clusters[1] == clusters[2] and len(set(clusters[3:8])) == 1
+    assert clusters[0] != clusters[3] and clusters[-1] == ""
+    assert table.kind("Cluster Scaffold") == "structure"
+    assert _cells(table, "Cluster Scaffold")[3] == "C1CCCCC1"
+    assert _cells(table, "Cluster Center")[3] == "yes"  # benzene: the fewest heavy atoms
+    assert "Cluster Similarity to Center" not in table
+    # Runs in other modes write other columns, but each run's columns share one number.
+    for scaffolds in (False, True):
+        dialog = chem.open_tool("cluster")
+        dialog.features.use_extra.setChecked(scaffolds)
+        rerun = dialog.cluster()
+        qtbot.waitUntil(lambda rerun=rerun: not rerun.running, timeout=20_000)
+    assert {"Cluster (2)", "Cluster Similarity to Center (2)"} <= set(table.column_names)
+    assert {"Cluster (3)", "Cluster Scaffold (3)"} <= set(table.column_names)
+    assert "Cluster Scaffold (2)" not in table and "Cluster Similarity to Center (3)" not in table
 
 
 def test_hierarchical_limit(chem, monkeypatch) -> None:
@@ -350,10 +394,10 @@ def test_cluster_dialog_uses_the_dialog_kit(chem, qtbot) -> None:
     # The footer says what will happen, then turns into the problem and blocks the button.
     assert not dialog.status.text().strip() and dialog.primary.isEnabled()
     assert not dialog.warning_mark.isVisibleTo(dialog)
-    dialog.features.set_fingerprint(None)
+    dialog.features.use_numbers.setChecked(True)
     assert dialog.features.problem() == dialog.status.text()  # nothing to cluster by
     assert dialog.warning_mark.isVisibleTo(dialog) and not dialog.primary.isEnabled()
-    dialog.features.set_fingerprint(DEFAULT_KIND)
+    dialog.features.use_fingerprints.setChecked(True)
     # Method settings come and go with the method.
     dialog.method.setCurrentIndex(dialog.method.findData("kmeans"))
     assert dialog._method_section.is_row_visible(dialog.k)

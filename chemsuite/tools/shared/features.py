@@ -80,9 +80,12 @@ class FeatureChooser(QWidget):
     the number columns are always shown, and any combination of the two is used. Similarity
     (with *metric*) is shown only for fingerprint bits alone.
 
-    A *more* section (with *both*) adds how the features are made: the fingerprint's size,
-    radius and counting, the fingerprints' share when columns are used too, and how the
+    A *more* section adds how the features are made: the fingerprint's size, radius and
+    counting, the fingerprints' share when columns are used too (with *both*), and how the
     columns are scaled.
+
+    An *extra* ``(key, title)`` (without *both*) adds a third "Compare by" choice the caller
+    handles, by structure alone: only Structures is shown, and :meth:`extra_chosen` says so.
     """
 
     changed = Signal()
@@ -96,6 +99,7 @@ class FeatureChooser(QWidget):
         section,
         both: bool = False,
         more=None,
+        extra: tuple[str, str] | None = None,
     ):
         super().__init__()
         self.ctx = ctx
@@ -109,11 +113,13 @@ class FeatureChooser(QWidget):
         else:
             from chemsuite.app.widgets.dialogs import Segmented
 
-            self.compare = Segmented(
-                (("fingerprints", "Fingerprints"), ("numbers", "Number columns"))
-            )
+            choices = [("fingerprints", "Fingerprints"), ("numbers", "Number columns")]
+            if extra is not None:
+                choices.append(extra)
+            self.compare = Segmented(choices)
             self.use_fingerprints = self.compare.buttons["fingerprints"]
             self.use_numbers = self.compare.buttons["numbers"]
+        self.use_extra = self.compare.buttons[extra[0]] if extra and self.compare else None
         self.use_fingerprints.setChecked(True)
         self.structure = QComboBox()
         self.structure.addItems(ctx.structure_columns())
@@ -161,13 +167,21 @@ class FeatureChooser(QWidget):
         self._show_metric = metric
         self.more = more
         self._build_more(more)
-        if not ctx.structure_columns():
+        self._connect(bool(ctx.structure_columns()))
+
+    def _connect(self, structures: bool) -> None:
+        """Without *structures* only number columns can be chosen; then follow every field."""
+        if not structures:
             if self._free:
                 self.kind.setCurrentIndex(self.kind.findData(None))
                 self.kind.setEnabled(False)
             self.use_numbers.setChecked(True)
             self.use_fingerprints.setEnabled(False)
+            if self.use_extra is not None:
+                self.use_extra.setEnabled(False)
         toggles = [self.use_fingerprints.toggled, self.use_numbers.toggled]
+        if self.use_extra is not None:
+            toggles.append(self.use_extra.toggled)
         for signal in (
             *toggles,
             self.structure.currentIndexChanged,
@@ -234,10 +248,10 @@ class FeatureChooser(QWidget):
             self._show(self.metric, self.bits() and self._show_metric)
         else:
             bits = self.fingerprints() or self.both()
-            self._show(self.structure, bits)
+            self._show(self.structure, bits or self.extra_chosen())
             self._show(self.kind, bits)
             self._show(self.metric, self.fingerprints() and self._show_metric)
-            self._show(self.columns, not self.fingerprints())
+            self._show(self.columns, self.uses_columns())
         kind = KINDS.get(self.kind.currentData())
         self.section.set_help(self.kind, kind.help if kind is not None else "")
         if self.more is not None:
@@ -265,7 +279,11 @@ class FeatureChooser(QWidget):
 
     def uses_columns(self) -> bool:
         """Number columns are part of the features (alone or with fingerprints)."""
-        return self.both() or not self.fingerprints()
+        return self.both() or not (self.fingerprints() or self.extra_chosen())
+
+    def extra_chosen(self) -> bool:
+        """The caller's own *extra* "Compare by" choice is picked."""
+        return self.use_extra is not None and self.use_extra.isChecked()
 
     def _show(self, field: QWidget, visible: bool) -> None:
         self.section.set_row_visible(field, visible)
@@ -301,14 +319,16 @@ class FeatureChooser(QWidget):
         """Why the features cannot be used yet ("" when they can)."""
         if self._free and self.kind.currentData() is None and not self.number_columns():
             return "Choose a fingerprint or tick at least one number column."
-        if self.fingerprints() or self.both():
+        if self.fingerprints() or self.both() or self.extra_chosen():
             if not self.structure.currentText():
                 return "There is no structure column."
-            if self.fingerprints():
+            if self.fingerprints() or self.extra_chosen():
                 return ""
         return "" if self.number_columns() else "Tick at least one number column."
 
     def describe(self) -> str:
+        if self.extra_chosen():
+            return self.structure.currentText()
         kind = self.kind.currentText().split(",")[0]
         bits = f"{kind} fingerprints of {self.structure.currentText()}"
         if self.fingerprints():

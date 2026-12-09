@@ -212,9 +212,10 @@ modified.
     `tools/sar/free_wilson_ui.py`); the design sheet MolManager's Design Studio implied is now
     the Design menu (§7.0i), so no separate sheet is planned.
 - **Similarity and clustering:** Cluster… has Butina, k-means and hierarchical
-  (`analysis/clustering.py`) and Diverse Subset… picks by MaxMin (`analysis/diversity.py`).
-  Still to do: **a cluster browser** (representative compound plus members), and
-  **Jarvis-Patrick and sphere exclusion**.
+  (`analysis/clustering.py`), ✅ sphere exclusion, Jarvis-Patrick, DBSCAN and HDBSCAN
+  (`analysis/cluster_methods.py`), and ✅ scaffold clustering (`analysis/scaffold_clusters.py`);
+  Diverse Subset… picks by MaxMin (`analysis/diversity.py`). Still to do: **a cluster
+  browser** (representative compound plus members).
 
 ## 6. MolManager features not yet in chemsuite
 

@@ -61,6 +61,6 @@ TOOLS = (
         menu=("Data",),
         open=_dialog("cluster"),
         requires=("rdkit", "sklearn", "scipy"),
-        tip="Group compounds by Butina, k-means or hierarchical clustering.",
+        tip="Group compounds by fingerprints, number columns or scaffold.",
     ),
 )

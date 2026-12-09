@@ -33,7 +33,7 @@ from chemsuite.core.mols import has_3d, with_hydrogens
 from chemsuite.ionisation.profile import Profile, profile
 
 from . import medchem
-from .scaffold import generic, murcko, strict
+from .scaffold import scaffold_smiles
 
 TEXT = None  # ``decimals`` for descriptors whose value is text
 
@@ -81,7 +81,7 @@ def _count(atomic_number: int) -> Callable[[Chem.Mol], int]:
 
 
 def _murcko(mol: Chem.Mol) -> str:
-    return Chem.MolToSmiles(murcko(mol))
+    return scaffold_smiles(mol, "murcko")
 
 
 def _shape(fn: Callable[..., float]) -> Callable[[Chem.Mol], float]:
@@ -200,15 +200,15 @@ def _tpsa_sp(mol: Chem.Mol) -> float:
 
 
 def _generic_murcko(mol: Chem.Mol) -> str:
-    return Chem.MolToSmiles(generic(murcko(mol)))
+    return scaffold_smiles(mol, "generic")
 
 
 def _strict_murcko(mol: Chem.Mol) -> str:
-    return Chem.MolToSmiles(strict(mol))
+    return scaffold_smiles(mol, "strict")
 
 
 def _strict_generic(mol: Chem.Mol) -> str:
-    return Chem.MolToSmiles(generic(strict(mol)))
+    return scaffold_smiles(mol, "strict_generic")
 
 
 _ITEMS: tuple[Descriptor, ...] = (

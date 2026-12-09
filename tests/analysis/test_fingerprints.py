@@ -278,3 +278,12 @@ def test_cancel_keeps_finished_similarities_and_picks(fps, monkeypatch) -> None:
     with pytest.raises(Cancelled) as stopped:
         maxmin_fingerprints(fps, 6, progress=progress, cancel=token)
     assert stopped.value.partial.rows.tolist() == whole.rows[:3].tolist()
+
+
+def test_similarity_to_centres_and_noise(fps) -> None:
+    clusters = cl.butina(fps, 0.4)
+    sim = cl.similarity_to_centres(fps, clusters, "tanimoto")
+    assert (sim[clusters.centres] == 1.0).all() and np.isnan(sim[20:]).all()
+    assert (sim[:20] >= 0.4 - 1e-6).all()  # a Butina member is within the cutoff
+    labels = cl.singletons_for_noise(np.array([0, -1, 1, -1, -1]), np.array([1, 1, 1, 1, 0], bool))
+    assert labels.tolist() == [0, 2, 1, 3, -1]

@@ -36,6 +36,25 @@ from __future__ import annotations
 from rdkit import Chem
 from rdkit.Chem.Scaffolds import MurckoScaffold
 
+#: the scaffold kinds :func:`scaffold_smiles` makes: key -> title
+SCAFFOLDS = {
+    "murcko": "Murcko",
+    "generic": "Generic Murcko",
+    "strict": "Strict Murcko",
+    "strict_generic": "Strict Generic",
+}
+
+
+def scaffold_smiles(mol: Chem.Mol, kind: str = "murcko") -> str:
+    """Canonical SMILES of *mol*'s scaffold of *kind* (a key of :data:`SCAFFOLDS`); "" when it
+    has no ring."""
+    if kind not in SCAFFOLDS:
+        raise ValueError(f"unknown scaffold kind {kind!r}")
+    core = strict(mol) if kind.startswith("strict") else murcko(mol)
+    if kind.endswith("generic"):
+        core = generic(core)
+    return Chem.MolToSmiles(core)
+
 
 def murcko(mol: Chem.Mol) -> Chem.Mol:
     """The scaffold of *mol* (an empty molecule when it has no ring)."""

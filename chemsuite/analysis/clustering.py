@@ -14,11 +14,12 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Clustering compounds by fingerprint (Tanimoto), or by a feature matrix (Euclidean): number
-columns, count fingerprints, or fingerprints and columns together.
+columns or count fingerprints.
 
 Clusters are numbered by size: cluster 1 is the largest. Each has one representative (its
-"centre"): Butina's centroid, the member nearest a k-means centre, or a hierarchical
+"center"): Butina's centroid, the member nearest a k-means center, or a hierarchical
 cluster's medoid. Rows that cannot be clustered (no structure, a missing number) get none.
+Sphere exclusion, Jarvis-Patrick, DBSCAN and HDBSCAN are in :mod:`.cluster_methods`.
 """
 
 from __future__ import annotations
@@ -34,6 +35,10 @@ from .fingerprints import Fingerprints, from_counts, neighbours
 
 METHODS = {
     "butina": "Butina (similarity cutoff)",
+    "sphere_exclusion": "Sphere exclusion (similarity cutoff)",
+    "jarvis_patrick": "Jarvis-Patrick (shared neighbors)",
+    "dbscan": "DBSCAN (density)",
+    "hdbscan": "HDBSCAN (density, no radius)",
     "kmeans": "K-means (number of clusters)",
     "hierarchical": "Hierarchical (number of clusters)",
 }
@@ -59,6 +64,29 @@ class Clusters:
     @property
     def singletons(self) -> int:
         return int(np.sum(np.bincount(self.labels[self.labels >= 0]) == 1))
+
+
+def singletons_for_noise(labels: np.ndarray, valid: np.ndarray) -> np.ndarray:
+    """*labels* with each *valid* row labeled -1 (noise) given a cluster of its own."""
+    labels = np.asarray(labels, dtype=np.int64).copy()
+    noise = np.flatnonzero(valid & (labels < 0))
+    start = int(labels.max()) + 1 if len(labels) else 0
+    labels[noise] = np.arange(start, start + len(noise))
+    return labels
+
+
+def similarity_to_centres(fps: Fingerprints, clusters: Clusters, metric: str) -> np.ndarray:
+    """Each row's similarity to its cluster's center (NaN without a cluster)."""
+    member = clusters.labels >= 0
+    centre_of = np.full(clusters.count, -1, dtype=np.int64)
+    flagged = np.flatnonzero(clusters.centres)
+    centre_of[clusters.labels[flagged]] = flagged
+    rows = np.flatnonzero(member)
+    partner = centre_of[clusters.labels[rows]]
+    common = np.bitwise_count(fps.words[rows] & fps.words[partner]).sum(axis=1, dtype=np.int32)
+    out = np.full(len(fps), np.nan)
+    out[rows] = from_counts(common, fps.counts[rows], fps.counts[partner], metric)
+    return out
 
 
 def finish(labels: np.ndarray, centres: Sequence[int]) -> Clusters:
@@ -153,10 +181,10 @@ def kmeans_fingerprints(
         step += 1
         if progress is not None:
             progress(step, steps)
-    return _with_nearest_centres(rows, labels, distance, len(fps))
+    return with_nearest_centres(rows, labels, distance, len(fps))
 
 
-def _with_nearest_centres(rows: np.ndarray, labels: np.ndarray, distance: np.ndarray, n: int):
+def with_nearest_centres(rows: np.ndarray, labels: np.ndarray, distance: np.ndarray, n: int):
     order = np.lexsort((distance, labels))
     first = order[np.r_[True, labels[order][1:] != labels[order][:-1]]]
     full = np.full(n, -1, dtype=np.int64)
@@ -164,11 +192,12 @@ def _with_nearest_centres(rows: np.ndarray, labels: np.ndarray, distance: np.nda
     return finish(full, rows[first].tolist())
 
 
-def _check_hierarchical(n: int) -> None:
+def check_dense(n: int, what: str) -> None:
+    """Methods that hold the full distance matrix stop at :data:`MAX_HIERARCHICAL` rows."""
     if n > MAX_HIERARCHICAL:
         raise ValueError(
-            f"Hierarchical clustering is limited to {MAX_HIERARCHICAL:,} rows (this has {n:,}): "
-            "use Butina or k-means, or select fewer rows."
+            f"{what} is limited to {MAX_HIERARCHICAL:,} rows (this has {n:,}): "
+            "use another method, or select fewer rows."
         )
 
 
@@ -176,6 +205,23 @@ def _cut(z: np.ndarray, k: int) -> np.ndarray:
     from scipy.cluster.hierarchy import fcluster
 
     return fcluster(z, t=k, criterion="maxclust").astype(np.int64) - 1
+
+
+def dense_similarity(fps: Fingerprints, metric: str) -> np.ndarray:
+    """The full similarity matrix of *fps* (rows × rows, float64)."""
+    bits = fps.unpacked()
+    return from_counts(bits @ bits.T, fps.counts[:, None], fps.counts[None, :], metric)
+
+
+def medoids(sim: np.ndarray, labels: np.ndarray, rows: np.ndarray) -> list[int]:
+    """Per cluster in *labels* (indices into *sim*), the member most similar to the rest, as a
+    row of *rows*."""
+    centres = []
+    for cluster in np.unique(labels[labels >= 0]):
+        members = np.flatnonzero(labels == cluster)
+        within = sim[np.ix_(members, members)].sum(axis=1)
+        centres.append(int(rows[members[within.argmax()]]))
+    return centres
 
 
 def hierarchical_fingerprints(
@@ -192,24 +238,17 @@ def hierarchical_fingerprints(
     if linkage == "ward":
         raise ValueError("Ward linkage needs number columns; use average or complete here.")
     rows = np.flatnonzero(fps.valid)
-    _check_hierarchical(len(rows))
+    check_dense(len(rows), "Hierarchical clustering")
     if len(rows) < max(2, k):
         raise ValueError(f"{k} clusters need at least {max(2, k)} structures.")
-    valid = fps.take(rows)
-    bits = valid.unpacked()
-    sim = from_counts(bits @ bits.T, valid.counts[:, None], valid.counts[None, :], metric)
+    sim = dense_similarity(fps.take(rows), metric)
     check(cancel)
     distance = 1.0 - sim
     np.fill_diagonal(distance, 0.0)
     labels = _cut(build(squareform(distance, checks=False), method=linkage), k)
-    centres = []
-    for cluster in np.unique(labels):
-        members = np.flatnonzero(labels == cluster)
-        within = sim[np.ix_(members, members)].sum(axis=1)
-        centres.append(int(rows[members[within.argmax()]]))  # the medoid
     full = np.full(len(fps), -1, dtype=np.int64)
     full[rows] = labels
-    return finish(full, centres)
+    return finish(full, medoids(sim, labels, rows))
 
 
 # -- number columns ----------------------------------------------------------------------------
@@ -275,7 +314,7 @@ def hierarchical_numeric(
 
 
 # -- feature matrices (Euclidean) --------------------------------------------------------------
-def _check_matrix(x: np.ndarray, rows: np.ndarray, k: int) -> None:
+def check_matrix(x: np.ndarray, rows: np.ndarray, k: int) -> None:
     if len(rows) < max(2, k):
         raise ValueError(
             f"{k} clusters need at least {max(2, k)} complete rows (there are {len(rows)})."
@@ -289,10 +328,10 @@ def kmeans_matrix(x: np.ndarray, rows: np.ndarray, n: int, k: int, *, seed: int 
     from sklearn.cluster import KMeans
 
     x = np.asarray(x, dtype=np.float64)
-    _check_matrix(x, rows, k)
+    check_matrix(x, rows, k)
     model = KMeans(n_clusters=k, random_state=seed, n_init="auto").fit(x)
     distance = ((x - model.cluster_centers_[model.labels_]) ** 2).sum(axis=1)
-    return _with_nearest_centres(rows, model.labels_.astype(np.int64), distance, n)
+    return with_nearest_centres(rows, model.labels_.astype(np.int64), distance, n)
 
 
 def hierarchical_matrix(
@@ -302,14 +341,20 @@ def hierarchical_matrix(
     from scipy.cluster.hierarchy import linkage as build
 
     x = np.asarray(x, dtype=np.float64)
-    _check_hierarchical(len(rows))
-    _check_matrix(x, rows, k)
+    check_dense(len(rows), "Hierarchical clustering")
+    check_matrix(x, rows, k)
     labels = _cut(build(x, method=linkage), k)
+    full = np.full(n, -1, dtype=np.int64)
+    full[rows] = labels
+    return finish(full, nearest_means(x, labels, rows))
+
+
+def nearest_means(x: np.ndarray, labels: np.ndarray, rows: np.ndarray) -> list[int]:
+    """Per cluster in *labels* (indices into *x*), the member nearest the cluster's mean, as a
+    row of *rows*."""
     centres = []
-    for cluster in np.unique(labels):
+    for cluster in np.unique(labels[labels >= 0]):
         members = np.flatnonzero(labels == cluster)
         centre = x[members].mean(axis=0)
         centres.append(int(rows[members[((x[members] - centre) ** 2).sum(axis=1).argmin()]]))
-    full = np.full(n, -1, dtype=np.int64)
-    full[rows] = labels
-    return finish(full, centres)
+    return centres
