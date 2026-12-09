@@ -18,7 +18,7 @@
 The protein's structure is replaced by its moved copy, and its docking runs and
 pharmacophores move with it (:class:`MoveRuns` and :class:`MoveHypotheses`, ops of the same
 edit, so Undo puts them all back). The rows a table links to
-the protein are the bridge's to move (``tools/macromolecule/superpose.py``). Labels,
+the protein are the bridge's to move (``tools/macromolecule/align/superpose.py``). Labels,
 measurements and the focus name atoms by uid, so they follow the atoms without being touched.
 
 A pose is moved by rewriting the coordinates in its molblock, so it keeps exactly the atoms,

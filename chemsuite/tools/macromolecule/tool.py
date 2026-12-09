@@ -160,7 +160,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         panel.set_state({k: v for k, v in state.items() if k in ("columns", "sequence")})
     workbench.view_source = panel.view_state
 
-    from . import played, restraints
+    from .md import played, restraints
 
     # a document reopened while a run played over a protein plays it again
     unwatch = workbench.session().proteinsChanged.connect(lambda: played.restore(ctx))
@@ -391,109 +391,109 @@ def _ask_rows(ctx: ToolContext, name: str, count: int) -> str | None:
 
 
 def open_prepare(ctx: ToolContext):
-    from .prepare_dialog import open_prepare as show
+    from .prepare.prepare_dialog import open_prepare as show
 
     return show(ctx)
 
 
 def open_minimise(ctx: ToolContext):
-    from .minimise_dialog import open_minimise as show
+    from .md.minimise_dialog import open_minimise as show
 
     return show(ctx)
 
 
 def open_simulate(ctx: ToolContext):
-    from .simulate_dialog import open_simulate as show
+    from .md.simulate_dialog import open_simulate as show
 
     return show(ctx)
 
 
 def show_simulations(ctx: ToolContext):
-    from .simulate import show_simulations as show
+    from .md.simulate import show_simulations as show
 
     return show(ctx)
 
 
 def restore_simulations(ctx: ToolContext, state: dict):
-    from .simulate import restore_simulations as reopen
+    from .md.simulate import restore_simulations as reopen
 
     return reopen(ctx, state)
 
 
 def show_restraints(ctx: ToolContext):
-    from .restraints import show_restraints as show
+    from .md.restraints import show_restraints as show
 
     return show(ctx)
 
 
 def restore_restraints(ctx: ToolContext, state: dict):
-    from .restraints import restore_restraints as reopen
+    from .md.restraints import restore_restraints as reopen
 
     return reopen(ctx, state)
 
 
 def open_dock(ctx: ToolContext):
-    from .dock_dialog import open_dock as show
+    from .dock.dock_dialog import open_dock as show
 
     return show(ctx)
 
 
 def open_rescore(ctx: ToolContext):
-    from .dock_dialog import open_rescore as show
+    from .dock.dock_dialog import open_rescore as show
 
     return show(ctx)
 
 
 def open_align(ctx: ToolContext):
-    from .align_dialog import open_align as show
+    from .align.align_dialog import open_align as show
 
     return show(ctx)
 
 
 def open_superpose(ctx: ToolContext):
-    from .superpose_dialog import open_superpose as show
+    from .align.superpose_dialog import open_superpose as show
 
     return show(ctx)
 
 
 def restore_report(ctx: ToolContext, state: dict):
-    from .prepare_dialog import open_report
+    from .prepare.prepare_dialog import open_report
 
     return open_report(ctx, state)
 
 
 def restore_poses(ctx: ToolContext, state: dict):
-    from .dock import open_poses
+    from .dock.dock import open_poses
 
     return open_poses(ctx, state)
 
 
 def open_pharmacophore(ctx: ToolContext):
-    from .pharmacophore_dialog import open_pharmacophore_dialog
+    from .pharmacophore.pharmacophore_dialog import open_pharmacophore_dialog
 
     return open_pharmacophore_dialog(ctx)
 
 
 def show_pharmacophores(ctx: ToolContext):
-    from .pharmacophore import open_pharmacophores
+    from .pharmacophore.pharmacophore import open_pharmacophores
 
     return open_pharmacophores(ctx)
 
 
 def restore_pharmacophores(ctx: ToolContext, state: dict):
-    from .pharmacophore import restore_pharmacophores as reopen
+    from .pharmacophore.pharmacophore import restore_pharmacophores as reopen
 
     return reopen(ctx, state)
 
 
 def open_inspect(ctx: ToolContext):
-    from .inspect_dialog import open_inspect as show
+    from .prepare.inspect_dialog import open_inspect as show
 
     return show(ctx)
 
 
 def restore_inspect(ctx: ToolContext, state: dict):
-    from .inspect_dialog import open_saved
+    from .prepare.inspect_dialog import open_saved
 
     return open_saved(ctx, state)
 

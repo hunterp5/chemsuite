@@ -172,7 +172,7 @@ A site whose second state is within ~1 kcal/mol is marked **⚠ ambiguous**.
 - **P3**: ligand sites, waters and metals in the graph. The named cases pass. Populations and ⚠.
   Done 2026-11-13 (`ligand_sites.py`, `waters.py`, the named cases in
   `tests/macromolecule/prepare/test_named_cases.py`).
-- **P4**: the UI. Done 2026-11-14: **Protein ▸ Prepare…** (`tools/macromolecule/prepare_dialog.py`)
+- **P4**: the UI. Done 2026-11-14: **Protein ▸ Prepare…** (`tools/macromolecule/prepare/prepare_dialog.py`)
   with Input (protein), Method (pH, waters, repair, optimise) and a folded Titrate
   (Off / Pocket / All), run as a background job and applied as one undoable edit; the report
   panel (`macromolecule/ui/report.py`), whose lines select their residue and which is saved with the

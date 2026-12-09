@@ -248,7 +248,7 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
   - `macromolecule/workspace/md_runs.py`: `MdRunRecord` (plain JSON, so the workspace does not
     import the engine) and `MdRuns`, saved under `md_runs`; a run saved running reads back as
     stopped, and the record leaves the trajectory's per-atom uids in the folder's `run.json`.
-  - Tools ▸ Simulate… (`tools/macromolecule/simulate_dialog.py`, `simulate.py`) on a prepared
+  - Tools ▸ Simulate… (`tools/macromolecule/md/simulate_dialog.py`, `simulate.py`) on a prepared
     protein, the parts left out and the model shown as Minimize takes them; the metal sites
     held (`metals="restrain"`). Folders are `cache/md/runs/<key>`.
   - The Simulations pane (`macromolecule/ui/md_runs.py`): the runs newest first with a live
@@ -258,7 +258,7 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
   - Checked by `tests/simulate/test_pipeline.py` (a stand-in worker, and one real run of
     crambin under `-m openmm`), `tests/app/shell/test_jobs.py`,
     `tests/macromolecule/workspace/test_md_runs.py` and
-    `tests/tools/macromolecule/test_simulate_ui.py` (the fake worker, and under `-m openmm` a
+    `tests/tools/macromolecule/md/test_simulate_ui.py` (the fake worker, and under `-m openmm` a
     real run through the app: cache folder, own worker, record, pane).
 - **D2 — playing it.** The models bar steps a trajectory's frames; its docstring already says
   "trajectory frames later". This is where decision 5's map earns its place, since the frames
@@ -276,7 +276,7 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
     Align) keep `structure` and `model`, so none runs on a frame. `carry()` takes no frames,
     so an edit stops playing. A frame step never moves a docking pose.
   - `macromolecule/workspace/played.py` holds the session side as free functions (session.py
-    is at 907 of 1,000 lines). `tools/macromolecule/played.py` reads the frames: the atom map
+    is at 907 of 1,000 lines). `tools/macromolecule/md/played.py` reads the frames: the atom map
     from `system.json`'s uids (written before the dynamics, so a live run plays; `run.json`
     is written only at the end), the solvent's `ADDED` atoms left out, structure atoms the run
     lacked kept where they are, each frame fitted on Cα (`analyse.fitted`), and every s-th
@@ -293,7 +293,7 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
     saved in the display's state (`played`) and played again when the viewer opens; frames
     that are not on the machine are let go with a sentence.
   - Checked by `tests/macromolecule/look/test_display_frames.py`,
-    `tests/macromolecule/workspace/test_played.py`, `tests/tools/macromolecule/test_played.py`
+    `tests/macromolecule/workspace/test_played.py`, `tests/tools/macromolecule/md/test_played.py`
     (DCDs written with `trajectory.write_dcd`) and a pane-and-bar test in
     `test_simulate_ui.py`. **Not yet done by hand in the app** (with D1's 5GNK run).
 - **D3 — restraints from a selection, built 2026-12-07.**
@@ -324,7 +324,7 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
     kind and partner residue, so occupancy is a column's mean; GROMOS clusters (Daura 1999) of
     the ligand's heavy-atom poses fitted on the pocket, an even subset of 2,000 past that and
     the rest joining their nearest center.
-  - `tools/macromolecule/md_analysis.py` and `md_analysis_dialog.py` (Analyze… in the pane):
+  - `tools/macromolecule/md/md_analysis.py` and `md_analysis_dialog.py` (Analyze… in the pane):
     Skip First, Cluster Cutoff (More Options, 2 Å), and the three outputs. RMSF colors go
     through `session.select` + `session.colour` as conservation's do, in fixed grades (0.75,
     1.25, 2, 3 Å) so runs compare. Cluster rows reuse `rows.ligand_rows` on the frame's
@@ -368,7 +368,7 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
     `runner.Platform.devices`, `runner.devices_seen`; the Simulate dialog's Platform row (Auto,
     each platform, one entry per GPU where there are several), recorded in the run's spec; the
     result keeps the device used.
-  - *App*: Stop toggles to Resume, Extend… (`tools/macromolecule/extend_dialog.py`), the
+  - *App*: Stop toggles to Resume, Extend… (`tools/macromolecule/md/extend_dialog.py`), the
     shared job plumbing in `simulate._launch`; playing stops before a resume truncates.
   - Checked by `test_trajectory` (truncate), `test_runner` (request, devices, an older
     platform list), `test_pipeline` (request.json, resumable, resume and extend, no run.json)

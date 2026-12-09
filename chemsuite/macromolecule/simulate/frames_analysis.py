@@ -18,7 +18,7 @@
 
 The frames here are the structure's: one position per atom of the
 :class:`~chemsuite.macromolecule.structure.model.Structure`, already fitted on the α-carbons
-onto it, as the player reads them (``tools/macromolecule/played.py``). So the measures are named
+onto it, as the player reads them (``tools/macromolecule/md/played.py``). So the measures are named
 by the structure's own residues, and a cluster's representative frame is a pose in the
 structure's frame.
 

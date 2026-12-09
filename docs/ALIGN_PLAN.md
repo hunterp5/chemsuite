@@ -10,7 +10,7 @@ halves ([a0-review.md](align/a0-review.md)), gates approved by the user. A4: `al
 (PyMOL-style rejection in multiples of the RMSD, never below 0.5 Å). A5: alignments kept with
 the document (`workspace/alignments.py`); Superpose Proteins… moves the protein, its docking
 runs and its rows' 3D ligands in one undo step (`workspace/superpose.py`,
-`tools/macromolecule/superpose.py`); Align Sequences… and Superpose Proteins… dialogs; the
+`tools/macromolecule/align/superpose.py`); Align Sequences… and Superpose Proteins… dialogs; the
 Sequence window's aligned mode with a conservation row (`ui/aligned_rows.py`); Color ▸ By
 Conservation in ConSurf's nine grades (`workspace/conservation.py`). A6: File ▸ Fetch
 Structure… with a Source of RCSB PDB, PDB-REDO or AlphaFold DB (`structure/fetch.py`; the

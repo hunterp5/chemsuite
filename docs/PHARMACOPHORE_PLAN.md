@@ -178,7 +178,7 @@ the speed of RDKit's Pharm3D; apo-pocket methods; Pharmit's exclusion-sphere JSO
 | Charged state at a pH | `chemsuite/ionisation` |
 | State kept with the document | `macromolecule/workspace/poses.py` beside `workspace.py`'s optional `capture()` keys, and `workspace/file.py::remap` |
 | Drawing | `ui/view.py::set_mesh(..., transparent=True)` (the `blend` pass exists; no new shader), `look/mesh.py` (`join`, `look`, `dashes`), `ui/overlay.py` with `molview/camera.Camera.project` for labels |
-| Panel, menu, dialog | `ui/poses.py` (`ToolPanel`), `ui/menubar.py` command keys, `tools/macromolecule/dock_dialog.py` on `app/widgets/dialogs/kit.py` |
+| Panel, menu, dialog | `ui/poses.py` (`ToolPanel`), `ui/menubar.py` command keys, `tools/macromolecule/dock/dock_dialog.py` on `app/widgets/dialogs/kit.py` |
 | Per-item cancel | `core/jobs` `Cancelled(partial)` with `ctx.run(..., keep_partial=True)` |
 
 ## Phases (each one a commit on `dev`, usable on its own)
@@ -246,7 +246,7 @@ See the status at the top of this file: the store, the drawing and the panel are
 differences from the bullets above listed there.
 
 ### H3: building and editing it in the pocket
-**Tools ▸ Pharmacophore…** (`tools/macromolecule/pharmacophore_dialog.py` on the dialog kit,
+**Tools ▸ Pharmacophore…** (`tools/macromolecule/pharmacophore/pharmacophore_dialog.py` on the dialog kit,
 with the engine calls in `pharmacophore.py` beside it, opened from `tool.py`'s `commands`):
 - **From**: the focused ligand's interactions (receptor-based), the current row's 3D ligand, or
   the selection in the viewer. **Exclusion volumes** from the pocket, with a radius.

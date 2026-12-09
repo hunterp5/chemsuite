@@ -34,6 +34,6 @@ from tests.gui import (  # noqa: F401 (fixtures pytest finds here)
 
 @pytest.fixture(autouse=True)
 def no_ligand_pka(monkeypatch):
-    from chemsuite.tools.macromolecule import ligand_pka as pka_model
+    from chemsuite.tools.macromolecule.prepare import ligand_pka as pka_model
 
     monkeypatch.setattr(pka_model, "ligand_pka", lambda _options: None)

@@ -901,7 +901,7 @@ pip extra.
    (`macromolecule/ui/pharmacophores.py`, shown or hidden per hypothesis and per feature, the
    selection lit in 3D). No tree branch: the structure tree's children are selectable parts
    with include boxes, and a pharmacophore is neither. **H3 done 2026-12-02:** **Tools ▸
-   Pharmacophore…** (`tools/macromolecule/pharmacophore_dialog.py`) builds one from the ligand
+   Pharmacophore…** (`tools/macromolecule/pharmacophore/pharmacophore_dialog.py`) builds one from the ligand
    the pocket is showing — the focused ligand or the current row's pose — as the interactions it
    makes there (with exclusion volumes, their radius and reach now parameters), everything it
    could do, or only the part of it picked in the viewer; and every feature is edited in the
@@ -921,7 +921,7 @@ pip extra.
      bundled for Windows, macOS and Linux with its licence and pinned hashes
      (`macromolecule/dock/bin`, `scripts/fetch_vina.py`); the Qt-free engine `macromolecule/dock/` (box,
      Meeko PDBQT, the Vina binary, many ligands with progress, cancel and finished ligands
-     kept); **Protein ▸ Dock…** and **Rescore Poses…** (`tools/macromolecule/dock.py`,
+     kept); **Protein ▸ Dock…** and **Rescore Poses…** (`tools/macromolecule/dock/dock.py`,
      `dock_dialog.py`). Redocking 80U into 5GNK puts the top pose 1.13 Å from the crystal's.
      **2026-11-15:** poses moved out of the table into the viewer's Poses panel (Copy to Table
      on request); every run kept and numbered with its scoring function, a rescore a run
@@ -935,7 +935,7 @@ pip extra.
      `PreparedRecord` does), the side chains go to Vina as their own PDBQT, and each pose
      carries where they ended up. Chosen in the Dock dialog from the viewer's selection, from
      the side chains reaching into the box (Gnina's `--flexdist`, capped at 8), or typed as
-     `A/MET 790` (`tools/macromolecule/flexres.py`). Measured on 5GNK: the EGFR gatekeepers
+     `A/MET 790` (`tools/macromolecule/dock/flexres.py`). Measured on 5GNK: the EGFR gatekeepers
      M790/M793/C797 move 2.9 Å from the crystal and 3.1 Å between poses. A pose is drawn with
      its side chains where Vina turned them; AutoDock merges a side chain's non-polar
      hydrogens away, so those are hidden rather than left behind. Pose JSON moved from a

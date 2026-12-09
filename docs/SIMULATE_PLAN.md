@@ -230,12 +230,12 @@ shown in its place (`WorkbenchSession._swap_sources`, undone both ways). Each ke
 result's numbers) and report. Invalidation is the record's atom digest: a protein edited after
 preparation must be prepared again, and a minimised one is never prepared or minimised again.
 `MinimiseSettings` (force field, GBn2/vacuum, restraint scale, RMSD limit, platform) is shared
-by both dialogs (`tools/macromolecule/minimise_options.py`); ff19SB is refused while crystal waters
+by both dialogs (`tools/macromolecule/md/minimise_options.py`); ff19SB is refused while crystal waters
 are kept (OPC's virtual site is not placed). Prepare's Minimise is off by default until M5.
-Code: `tools/macromolecule/minimise.py`, `minimise_dialog.py`; tests
-`tests/tools/macromolecule/test_minimise_ui.py` (the fake worker).
+Code: `tools/macromolecule/md/minimise.py`, `minimise_dialog.py`; tests
+`tests/tools/macromolecule/md/test_minimise_ui.py` (the fake worker).
 
-- `tools/macromolecule/prepare_dialog.py`: a **Minimise** checkbox in Method (on when the worker is
+- `tools/macromolecule/prepare/prepare_dialog.py`: a **Minimise** checkbox in Method (on when the worker is
   configured; its ⚠ problem text when not), and the force-field choice under More Options
   (ff14SB+Sage+TIP3P or ff19SB+OPC). No helper text — explanations go in `help=` tooltips.
 - A separate **Protein ▸ Minimise…** command for an already-prepared structure, registered in

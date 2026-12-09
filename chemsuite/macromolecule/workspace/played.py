@@ -17,7 +17,7 @@
 """A run's frames playing over its protein (MD_PLAN, D2).
 
 The frames are read, mapped onto the structure's atoms and fitted by the bridge
-(``tools/macromolecule/played.py``), which knows the engine; here they are only handed to the
+(``tools/macromolecule/md/played.py``), which knows the engine; here they are only handed to the
 protein's :class:`~chemsuite.macromolecule.look.display.Display`, which keeps them beside its
 structure, and the session is told the scene changed. Stepping a frame never moves a docking
 pose: a pose's models are numbered apart from a run's frames.

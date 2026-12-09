@@ -43,7 +43,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
     matter). `ToolContext` has no `three_d_structure_column`; don't add one back without asking.
   - Tests: `tests/macromolecule/dock/test_run.py` (+2, the receptor written once and the rigid
     case), `tests/core/test_machine.py` (+1 parametrized over `child_workers`),
-    `tests/tools/macromolecule/test_dock_ui.py` (+1 that a run costs its ligands and not their
+    `tests/tools/macromolecule/dock/test_dock_ui.py` (+1 that a run costs its ligands and not their
     conformers, and three updated for the cap). Green, with `tests/macromolecule/dock`,
     `tests/core`, `tests/test_architecture.py` and `tests/test_import_boundaries.py`.
 
@@ -52,7 +52,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   the receptor — `pdbqt.receptor` was discarding it at the `rigid, _flexible = ...` line. Now
   `pdbqt.receptor(s, flexres=[...])` turns the named side chains, `Receptor.flexible` goes to
   Vina as its own PDBQT, and each `Pose` carries `sidechains`, the pose's own `BEGIN_RES`
-  blocks. Chosen in the Dock dialog three ways (`tools/macromolecule/flexres.py`): the
+  blocks. Chosen in the Dock dialog three ways (`tools/macromolecule/dock/flexres.py`): the
   viewer's selection, the side chains reaching into the search box (Gnina's `--flexdist`,
   `NEAR = 3 Å`, capped at `MAX_FLEXIBLE = 8`), or typed as `A/MET 790`.
   - **Found on the way, and worth knowing:** `Polymer.flexibilize_sidechain` wants a Meeko
@@ -81,7 +81,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
     1.36–1.96 GB, CUDA-built, GPL-2 via OpenBabel — so it stays an optional external engine.
   - Tests: `tests/macromolecule/dock/test_pdbqt.py` (+9), `test_vina.py` (+4, two `slow` using
     the real binary), `tests/macromolecule/workspace/test_poses.py` (+3) and a new
-    `tests/tools/macromolecule/test_flexres.py` (7). `tests/macromolecule/` and
+    `tests/tools/macromolecule/dock/test_flexres.py` (7). `tests/macromolecule/` and
     `tests/tools/macromolecule/` are green (878 passed).
 
 - **Architecture review done** (2026-12-05, Windows; rules in `docs/ARCHITECTURE.md`). Every
@@ -216,7 +216,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   user's calls: per-frame numbers in a new table window with a line plot; cluster
   representatives as ligand rows in the document's table. Engine `simulate/frames_analysis.py`
   (RMSD, RMSF, interaction occupancy, GROMOS clusters) on the player's fitted frames; bridge
-  `tools/macromolecule/md_analysis.py` and its dialog; a cluster row shows its frame while the
+  `tools/macromolecule/md/md_analysis.py` and its dialog; a cluster row shows its frame while the
   run plays (`follow.py`). Tests: `test_frames_analysis`, `test_md_analysis`, `test_simulate_ui`
   (and its `-m openmm` real run), ratchets: green. **Owed by hand on 5GNK** with D1/D2's
   checks: Analyze… a 1 ns run, the window and plot, RMSF colors, cluster rows and the jump.
@@ -278,7 +278,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   files, moved with its protein by Superpose in the same undo step), the layer
   (`macromolecule/look/pharmacophore.py`, on new `spheres`/`cones` in `look/mesh.py`) and
   **Tools ▸ Pharmacophores** (`macromolecule/ui/pharmacophores.py`, the bridge in
-  `tools/macromolecule/pharmacophore.py`), 31 tests. Where it differs from the plan's H2
+  `tools/macromolecule/pharmacophore/pharmacophore.py`), 31 tests. Where it differs from the plan's H2
   bullets is listed at the top of `docs/PHARMACOPHORE_PLAN.md` — worth reading before H3, in
   particular: the store's event is the collection's own `changed`, so `workspace/session.py`
   (997 of 1,000 lines) was not touched; `look` takes a `Shown`, not the store's `Kept`, to keep
@@ -289,7 +289,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   item), and an edit updates the row's cells in place rather than refilling.
 
   **H3 made it buildable and editable** (2026-12-02): **Tools ▸ Pharmacophore…**
-  (`tools/macromolecule/pharmacophore_dialog.py`, the engine calls beside it in
+  (`tools/macromolecule/pharmacophore/pharmacophore_dialog.py`, the engine calls beside it in
   `pharmacophore.py`) builds from the one ligand the viewer has in hand — the focused one, or
   the pose of the current row, through `session.focused_ligand()` — with **From** choosing what
   is made of it: **Pocket** (receptor-based, the only source with exclusion volumes, whose
@@ -306,7 +306,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   so setting 180 and back would narrow it to 50°). **H4's `.ph4`/`.pml` writers must read
   `Feature.directed`, not `direction is not None`,** or a switched-off direction exports as a
   cone. A ligand is also in hand when only its atoms are picked, with nothing focused.
-  28 tests (13 in `tests/tools/macromolecule/test_pharmacophore_build.py`, 8 more in
+  28 tests (13 in `tests/tools/macromolecule/pharmacophore/test_pharmacophore_build.py`, 8 more in
   `test_pharmacophore_ui.py`, 3 in the store's, 3 in the engine's and 1 in the look's), and the
   differences from the plan are listed under "H3 as built" in `docs/PHARMACOPHORE_PLAN.md`:
   **From** is Pocket · Ligand · Selection on one ligand, not the three sources the plan named.
@@ -348,7 +348,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   - **Still owed:** the by-hand pass in the app on 5GNK (build from the pocket, export both,
     read both back through the File menu).
   - Tests: `tests/pharmacophore/test_formats.py` (34) and 6 more in
-    `tests/tools/macromolecule/test_pharmacophore_ui.py`; `test_protein_tool.py`'s File-menu
+    `tests/tools/macromolecule/pharmacophore/test_pharmacophore_ui.py`; `test_protein_tool.py`'s File-menu
     list grew the two entries. `tests/macromolecule`, `tests/tools/macromolecule`,
     `tests/pharmacophore`, the architecture and import ratchets: green (927 passed, `-n 0`).
 
@@ -822,7 +822,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   - **P3 done 2026-11-13**: ligand protomers and tautomers (`ligand_sites.py`), pocket waters
     (`waters.py`), metal coordination; the named cases in `tests/macromolecule/prepare/test_named_cases.py`.
   - **P4 done 2026-11-14** (the docking plan's Stage A): **Protein ▸ Prepare…**
-    (`tools/macromolecule/prepare_dialog.py`) — protein, pH, waters, repair, optimise, and Titrate
+    (`tools/macromolecule/prepare/prepare_dialog.py`) — protein, pH, waters, repair, optimise, and Titrate
     (Off / Pocket / All) folded away — run as a background job and applied with
     `session.edit` as one undo step; the report panel (`macromolecule/ui/report.py`), whose lines
     select their residue, kept with the document (`macromolecule/workspace/reports.py`, saved under
@@ -835,11 +835,11 @@ other machine can pick it up. Update it at the end of a session that leaves work
     bundled Vina 1.2.7 binaries with their licence, NOTICE and pinned hashes
     (`macromolecule/dock/bin`, `scripts/fetch_vina.py`); the Qt-free engine `macromolecule/dock/`
     (`box.py`, `pdbqt.py` the Meeko boundary, `vina.py` the binary, `run.py` many ligands with
-    progress, cancel and finished ligands kept); the bridge `tools/macromolecule/dock.py` and
+    progress, cancel and finished ligands kept); the bridge `tools/macromolecule/dock/dock.py` and
     `dock_dialog.py` (Protein ▸ Dock… and Rescore Poses…, also in the viewer's Tools menu);
     `meeko>=0.8` a core dependency; package data and `.gitattributes` for the binaries.
     Tests: `tests/macromolecule/dock/` (27, one real dock at exhaustiveness 1 ≈ 11 s, the redocking
-    accuracy check behind `-m bench` ≈ 75 s) and `tests/tools/macromolecule/test_dock_ui.py` (7).
+    accuracy check behind `-m bench` ≈ 75 s) and `tests/tools/macromolecule/dock/test_dock_ui.py` (7).
     Found on the way: **Meeko downloads a CCD component for any residue name it does not
     know**, so `pdbqt.receptor` keeps only `known_residues()` (polymer, waters, ions, glycans)
     and names the rest in `Receptor.dropped`; `--score_only` still needs a box, so
@@ -854,7 +854,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
       run kept and numbered with its scoring function, a rescore a run of its own, Remove Run,
       Copy to Table on request. Saved as a list per protein (an older single run reads as run 1).
     - **Protein ▸ Inspect…** (`macromolecule/prepare/review.py`, `macromolecule/ui/inspector.py`,
-      `tools/macromolecule/inspect_dialog.py`): `pipeline.Decisions` (repairs, waters, alternate
+      `tools/macromolecule/prepare/inspect_dialog.py`): `pipeline.Decisions` (repairs, waters, alternate
       locations, pinned states; residues named by label so edits elsewhere cannot move them),
       Re-survey, Apply as one edit, a report that records what was chosen by hand, the review
       saved with the document. One ⚠ rule, `pipeline.warns`, for the report and the review.
@@ -1266,7 +1266,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
    2 s a molecule at 50 rather than 0.5 s. Nothing is left open except a macrocycle accuracy
    benchmark, which would be new work. The defaults now live in one Qt-free place,
    `conformers/defaults.py`: the dialog, shape alignment (`superpose/run.py`) and docking
-   (`tools/macromolecule/dock.py`) all read them, so the window cannot be on in one place and
+   (`tools/macromolecule/dock/dock.py`) all read them, so the window cannot be on in one place and
    off in another again. Docking had been asking ETKDG for its conformers with a 10 kcal/mol
    window, which was an inherited dataclass default, not a choice; it now generates with
    CONFORGE like everything else (the user's call, 2026-12-01).

@@ -30,11 +30,13 @@ from chemsuite.macromolecule.prepare import pipeline
 from chemsuite.macromolecule.simulate.spec import MinimiseSettings
 from chemsuite.macromolecule.structure import parts, store
 from chemsuite.macromolecule.structure.model import WATER, Structure
-from chemsuite.tools.macromolecule import minimise, prepare_dialog, tool
+from chemsuite.tools.macromolecule import tool
+from chemsuite.tools.macromolecule.md import minimise
+from chemsuite.tools.macromolecule.prepare import prepare_dialog
 from tests.gui import gui
 
-from .test_minimise_ui import DATA, wait
-from .test_minimise_ui import fake as fake  # a fixture
+from .md.test_minimise_ui import DATA, wait
+from .md.test_minimise_ui import fake as fake  # a fixture
 
 pytestmark = gui
 

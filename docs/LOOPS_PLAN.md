@@ -97,7 +97,7 @@ is used only as a benchmark comparator, in the OpenMM environment, never in the 
 
 - `pipeline.Options`: keep `fill_gaps` (saved key; tooltip "Missing Loops") and add
   `loop_max: int` (the longest gap built; 1 = today's behavior). `settings_of` and
-  `options_from` in `tools/macromolecule/prepare_options.py` read and write it, clamped to
+  `options_from` in `tools/macromolecule/prepare/prepare_options.py` read and write it, clamped to
   1–12. Older documents take the default.
 - `pipeline.prepare`: `repair.fill_single_gaps` becomes `loops.fill_gaps(s, loop_max, cancel)`
   (cancellable; `check(cancel)` per gap). Caps go on what is left.
@@ -140,7 +140,7 @@ is used only as a benchmark comparator, in the OpenMM environment, never in the 
   - `prepare/repair.py` (shared helpers stay here; the module docstring)
   - `prepare/inspect.py` (FILLED's comment)
   - `prepare/review.py` (gap boxes)
-  - `tools/macromolecule/prepare_options.py`
+  - `tools/macromolecule/prepare/prepare_options.py`
   - `docs/USER_GUIDE.md`, `docs/ROADMAP.md`, `HANDOFF.md`
 - **Reused:**
   - `templates.place`
