@@ -99,6 +99,19 @@ def test_settings_make_the_gates_protocol() -> None:
     assert "frame" in SimulateSettings(produce_ns=0.1, frame_ps=200).problem()
 
 
+def test_a_runs_reports_leave_a_minimized_viewer_minimized(opened) -> None:  # noqa: F811
+    ctx = ToolContext(opened)
+    panel = simulate.show_simulations(ctx)
+    window = panel.window()
+    window.showMinimized()
+    assert window.isMinimized()
+    simulate._live(ctx, "run-1", Live("produce", 10.0, 100.0))
+    tool.say(ctx, "Simulated 1CRN")
+    assert window.isMinimized() and panel.live("run-1") is not None
+    simulate.show_simulations(ctx)  # asked for: brought back
+    assert not window.isMinimized()
+
+
 def test_only_a_prepared_protein_is_simulated(opened, fake, monkeypatch) -> None:  # noqa: F811
     ctx = ToolContext(opened)
     assert simulate.problem(ctx, "1CRN", SimulateSettings()) == "Prepare 1CRN first"

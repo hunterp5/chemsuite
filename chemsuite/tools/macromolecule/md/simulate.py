@@ -433,10 +433,12 @@ def stop_run(key: str) -> bool:
 
 
 # -- the Simulations pane ------------------------------------------------------------------------
-def _panel(ctx: ToolContext):
+def _panel(ctx: ToolContext, *, front: bool = False):
+    """The open Simulations pane, or None; raised only with *front* (a run's reports arrive
+    every few seconds and must never pull up a window the user has minimized)."""
     from chemsuite.macromolecule.ui.md_runs import SimulationsPanel
 
-    panel = ctx.find_panel(SimulationsPanel.tool_id)
+    panel = ctx.find_panel(SimulationsPanel.tool_id, front=front)
     return panel if isinstance(panel, SimulationsPanel) else None
 
 
@@ -447,7 +449,7 @@ def show_simulations(ctx: ToolContext, key: str | None = None):
 
     from ..tool import TOOL_ID
 
-    panel = _panel(ctx)
+    panel = _panel(ctx, front=True)
     if panel is None:
         workspace = macromolecule_workspace(ctx)
         panel = SimulationsPanel(

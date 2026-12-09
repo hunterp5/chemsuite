@@ -599,7 +599,7 @@ class RescoreDialog(ToolDialog):
         """List the protein's runs, newest first, the one in the Poses panel chosen."""
         from chemsuite.macromolecule.ui.poses import PosesPanel
 
-        shown = self.ctx.find_panel(PosesPanel.tool_id)
+        shown = self.ctx.find_panel(PosesPanel.tool_id, front=False)
         runs = self._runs()
         chosen = runs[-1].number if runs else None
         if isinstance(shown, PosesPanel) and shown.run in runs:

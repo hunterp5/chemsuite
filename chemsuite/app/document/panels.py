@@ -112,20 +112,23 @@ class DocumentPanels(DockHost):
         if shown in self.windows:
             self.windows.remove(shown)
 
-    def find(self, tool_id: str) -> QWidget | None:
-        """The open panel of *tool_id*, brought to the front, if there is one."""
+    def find(self, tool_id: str, *, front: bool = True) -> QWidget | None:
+        """The open panel of *tool_id*, if there is one: brought to the front unless *front*
+        is False."""
         for dock in self.docks:
             widget = dock.widget()
             if isinstance(widget, ToolPanel) and widget.tool_id == tool_id:
-                dock.show()
-                dock.raise_()
+                if front:
+                    dock.show()
+                    dock.raise_()
                 return widget
         for shown in self.windows:
             if isinstance(shown.panel, ToolPanel) and shown.panel.tool_id == tool_id:
-                shown.bring_forward()
+                if front:
+                    shown.bring_forward()
                 return shown.panel
             if isinstance(shown, PanelWindow):
-                found = shown.find_panel(tool_id)
+                found = shown.find_panel(tool_id, front=front)
                 if found is not None:
                     return found
         return None

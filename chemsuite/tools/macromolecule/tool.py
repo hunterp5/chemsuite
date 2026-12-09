@@ -235,7 +235,7 @@ def say(ctx: ToolContext, text: str) -> None:
     """
     from chemsuite.macromolecule.ui.panel import MacromoleculePanel
 
-    panel = ctx.find_panel(TOOL_ID)
+    panel = ctx.find_panel(TOOL_ID, front=False)  # a run ending never pulls the viewer up
     if isinstance(panel, MacromoleculePanel):
         panel.status.setText(text)
         return

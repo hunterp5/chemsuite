@@ -67,14 +67,16 @@ class PanelWindow(ToolWindow):
         as tabs, as they do beside the table."""
         return self.panels.add_panel(widget, title)
 
-    def find_panel(self, tool_id: str) -> QWidget | None:
-        """The open panel of *tool_id* in this window, brought to the front."""
+    def find_panel(self, tool_id: str, *, front: bool = True) -> QWidget | None:
+        """The open panel of *tool_id* in this window: brought to the front, with the window,
+        unless *front* is False."""
         for dock in self.docks:
             widget = dock.widget()
             if isinstance(widget, ToolPanel) and widget.tool_id == tool_id:
-                self.bring_forward()
-                dock.show()
-                dock.raise_()
+                if front:
+                    self.bring_forward()
+                    dock.show()
+                    dock.raise_()
                 return widget
         return None
 

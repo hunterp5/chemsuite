@@ -530,13 +530,16 @@ class ToolContext:
             return host.add_panel(widget, title)
         return self._window.add_panel(widget, title)
 
-    def find_panel(self, tool_id: str) -> QWidget | None:
-        """The open panel of *tool_id*, if there is one (raised to the front).
+    def find_panel(self, tool_id: str, *, front: bool = True) -> QWidget | None:
+        """The open panel of *tool_id*, if there is one (raised to the front, its window
+        restored if minimized, unless *front* is False).
 
         A tool that produces more results of the same kind (further retrosynthetic routes,
-        say) fills the panel it already has instead of opening a second one.
+        say) fills the panel it already has instead of opening a second one. A lookup that
+        only updates an open panel (a running job's progress) passes ``front=False``, so it
+        never pulls a window up the user has put away.
         """
-        return self._window.tool_panels.find(tool_id)
+        return self._window.tool_panels.find(tool_id, front=front)
 
     def add_window(
         self,
