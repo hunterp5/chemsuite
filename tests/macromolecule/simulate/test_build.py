@@ -24,9 +24,9 @@ import pytest
 from rdkit import Chem
 
 from chemsuite.macromolecule.prepare import sites
+from chemsuite.macromolecule.simulate import build, spec
 from chemsuite.macromolecule.structure import edit
 from chemsuite.macromolecule.structure.model import Structure
-from chemsuite.simulate import build, spec
 
 
 def _texts(found: list[build.Problem]) -> list[str]:

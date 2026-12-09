@@ -22,7 +22,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.simulate import worker
+from chemsuite.macromolecule.simulate import worker
 
 ZINC = 30
 
@@ -107,7 +107,7 @@ def test_the_12_6_4_ions_typed_from_the_paper_give_parmeds_c4() -> None:
     """Li and Merz's Table 2 gives Rmin/2, ε and κ; C4 follows from their eq. 4. ParmEd's own
     table (``add1264.DEFAULT_C4_PARAMS["TIP3P"]``), made independently, is the check on the
     transcription."""
-    from chemsuite.simulate.worker_metals import C4_WATER
+    from chemsuite.macromolecule.simulate.worker_metals import C4_WATER
 
     parmed = {30: 231.6, 28: 212.8, 27: 209.7, 29: 290.9, 26: 163.0, 25: 146.1, 48: 185.6}
     assert {z: round(C4_WATER[(z, 2)], 1) for z in parmed} == parmed

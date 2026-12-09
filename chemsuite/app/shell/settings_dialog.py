@@ -68,9 +68,9 @@ from chemsuite.core.settings import (
 )
 from chemsuite.generate.config import PRIORS_TOOL as GENERATE_PRIORS_TOOL
 from chemsuite.generate.config import TOOLS as GENERATE_TOOLS
+from chemsuite.macromolecule.simulate.config import TOOLS as SIMULATE_TOOLS
 from chemsuite.retro.config import CONFIG_TOOL as RETRO_CONFIG_TOOL
 from chemsuite.retro.config import PYTHON_TOOL as RETRO_PYTHON_TOOL
-from chemsuite.simulate.config import TOOLS as SIMULATE_TOOLS
 
 from .commands import Portable, all_shortcuts, commands, conflicts
 from .job_host import JobHost
@@ -525,8 +525,13 @@ class ToolsPage(QWidget):
     def _test_openmm(self, tool_id: str) -> tuple[bool, str]:
         """Test the OpenMM environment itself: a worker reports the versions and the platforms
         a context can be made on."""
-        from chemsuite.simulate.config import WSL_EXE_TOOL, WSL_TOOL, Interpreter, wsl_launcher
-        from chemsuite.simulate.runner import probe
+        from chemsuite.macromolecule.simulate.config import (
+            WSL_EXE_TOOL,
+            WSL_TOOL,
+            Interpreter,
+            wsl_launcher,
+        )
+        from chemsuite.macromolecule.simulate.runner import probe
 
         python = self.edits[tool_id].text().strip()
         if not python:

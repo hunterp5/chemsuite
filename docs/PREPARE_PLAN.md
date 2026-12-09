@@ -79,7 +79,7 @@ A site whose second state is within ~1 kcal/mol is marked **⚠ ambiguous**.
    to ≥2 partners) as candidate structural waters; others removed by choice.
 5. **Coupled state assignment** (the model above) at a chosen pH.
 6. **Relax**: superseded by [SIMULATE_PLAN.md](SIMULATE_PLAN.md) (2026-11-15): a staged,
-   restrained minimisation in OpenMM's own interpreter (`chemsuite/simulate`), no in-app tier;
+   restrained minimisation in OpenMM's own interpreter (`chemsuite/macromolecule/simulate`), no in-app tier;
    skipped with a note when the worker is not configured.
 7. **Report**: every decision with its evidence; flips; ambiguous sites; buried unsatisfied
    donors/acceptors; clashes; net charge. Shown in the workbench as rows and drawn in the view
@@ -142,7 +142,7 @@ A site whose second state is within ~1 kcal/mol is marked **⚠ ambiguous**.
   - `solve.py`: clusters, DEE, branch-and-bound, MC populations;
   - `report.py`.
 
-  (No `relax.py`: minimisation lives in `chemsuite/simulate`, SIMULATE_PLAN.md.)
+  (No `relax.py`: minimisation lives in `chemsuite/macromolecule/simulate`, SIMULATE_PLAN.md.)
 
   Each file stays under 1,000 lines.
 - `structure/edit.py`: add atoms and hydrogens as one undoable edit (`ProteinSession.edit`), so

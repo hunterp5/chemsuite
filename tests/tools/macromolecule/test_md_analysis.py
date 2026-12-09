@@ -22,7 +22,7 @@ import numpy as np
 import pytest
 
 from chemsuite.app.document.tools import ToolContext
-from chemsuite.simulate import frames_analysis as fa
+from chemsuite.macromolecule.simulate import frames_analysis as fa
 from chemsuite.tools.macromolecule import md_analysis, played, tool
 from chemsuite.tools.macromolecule.follow import TableRow
 from chemsuite.tools.macromolecule.md_analysis import AnalysisSettings

@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.app.widgets.panel import ToolPanel
+from chemsuite.macromolecule.simulate.restraints import FREEZE_K, MOST_K, TITLES
 from chemsuite.macromolecule.workspace.md_restraints import (
     DISTANCE,
     FREEZE,
@@ -48,7 +49,6 @@ from chemsuite.macromolecule.workspace.md_restraints import (
     MdRestraints,
     Restraint,
 )
-from chemsuite.simulate.restraints import FREEZE_K, MOST_K, TITLES
 
 #: the tool that reopens this panel with the document
 TOOL_ID = "protein-restraints"

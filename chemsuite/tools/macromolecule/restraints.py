@@ -30,6 +30,14 @@ import numpy as np
 
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.core.wording import plural
+from chemsuite.macromolecule.simulate.restraints import (
+    DISTANCE_K,
+    FREEZE_K,
+    HOLD_K,
+    TITLES,
+    RestraintSpec,
+)
+from chemsuite.macromolecule.simulate.spec import SpecError
 from chemsuite.macromolecule.structure import store
 from chemsuite.macromolecule.structure.model import Structure
 from chemsuite.macromolecule.workspace.md_restraints import (
@@ -39,8 +47,6 @@ from chemsuite.macromolecule.workspace.md_restraints import (
     Restraint,
     drawn,
 )
-from chemsuite.simulate.restraints import DISTANCE_K, FREEZE_K, HOLD_K, TITLES, RestraintSpec
-from chemsuite.simulate.spec import SpecError
 
 from .tool import macromolecule_workspace, say
 

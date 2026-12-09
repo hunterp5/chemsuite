@@ -427,12 +427,12 @@ def run_minimize() -> None:
     """Prepare (as in :func:`run_caps`) and Minimize with the app's default settings, on
     ``--method``'s outputs, the loop's heavy atoms free (``out/<method>-min``)."""
     from chemsuite.macromolecule.prepare.pipeline import NONE, Options, prepare
+    from chemsuite.macromolecule.simulate import build
+    from chemsuite.macromolecule.simulate.config import Interpreter
+    from chemsuite.macromolecule.simulate.minimise import minimise
+    from chemsuite.macromolecule.simulate.runner import Simulator
+    from chemsuite.macromolecule.simulate.spec import MinimiseSettings
     from chemsuite.macromolecule.structure import io
-    from chemsuite.simulate import build
-    from chemsuite.simulate.config import Interpreter
-    from chemsuite.simulate.minimise import minimise
-    from chemsuite.simulate.runner import Simulator
-    from chemsuite.simulate.spec import MinimiseSettings
 
     method = _option("method")
     if not method:

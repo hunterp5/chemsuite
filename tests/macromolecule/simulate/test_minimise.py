@@ -24,9 +24,9 @@ import numpy as np
 import pytest
 
 from chemsuite.core.jobs import Cancelled, CancelToken
-from chemsuite.simulate import build
-from chemsuite.simulate.config import Interpreter
-from chemsuite.simulate.minimise import (
+from chemsuite.macromolecule.simulate import build
+from chemsuite.macromolecule.simulate.config import Interpreter
+from chemsuite.macromolecule.simulate.minimise import (
     Done,
     closest_contact,
     diverged,
@@ -36,8 +36,8 @@ from chemsuite.simulate.minimise import (
     metal_shell,
     minimise,
 )
-from chemsuite.simulate.runner import Minimised, Simulator
-from chemsuite.simulate.spec import Residue, SystemSpec
+from chemsuite.macromolecule.simulate.runner import Minimised, Simulator
+from chemsuite.macromolecule.simulate.spec import Residue, SystemSpec
 
 from .test_build import _without
 from .test_runner import FAKE

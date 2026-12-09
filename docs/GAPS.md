@@ -133,7 +133,7 @@ docking's first pass, and pharmacophores H0–H3. Against Schrödinger, MOE and 
   torsion library, or Guba et al. 2016) is a cheap, high-value screen that catches physically
   implausible docked poses, and it would improve docking output without touching the docking.
 - **MD and binding free energy** — on the roadmap (§7a 5–6) and apparently in flight:
-  `chemsuite/simulate/dynamics.py`, `solvate.py`, `trajectory.py` and `docs/MD_PLAN.md` are
+  `chemsuite/macromolecule/simulate/dynamics.py`, `solvate.py`, `trajectory.py` and `docs/MD_PLAN.md` are
   uncommitted in the working tree as of this survey.
 - **3D pharmacophore screening of the table** — the roadmap calls this "the next project" in
   [PHARMACOPHORE_PLAN.md](PHARMACOPHORE_PLAN.md).

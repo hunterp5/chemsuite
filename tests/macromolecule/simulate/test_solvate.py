@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import pytest
 
-from chemsuite.simulate.solvate import (
+from chemsuite.macromolecule.simulate.solvate import (
     CUBE,
     DODECAHEDRON,
     NEGATIVE,
@@ -28,7 +28,7 @@ from chemsuite.simulate.solvate import (
     Solvated,
     SolvationSpec,
 )
-from chemsuite.simulate.spec import SpecError
+from chemsuite.macromolecule.simulate.spec import SpecError
 
 
 def test_a_solvation_round_trips_through_json() -> None:

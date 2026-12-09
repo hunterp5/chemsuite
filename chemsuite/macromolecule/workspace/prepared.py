@@ -30,9 +30,9 @@ listen for edits.
 Residues are named by their labels (``A/HIS 57``), not their indices, as a review's decisions
 are. Built atoms are named by uid, which an edit never reuses.
 
-Saved as plain JSON under ``prepared`` of the protein workspace's state. This module never
-imports :mod:`chemsuite.simulate`, which depends on the protein packages, so the minimised
-system and its result are kept as the JSON they arrive as.
+Saved as plain JSON under ``prepared`` of the protein workspace's state. The workspace never
+imports :mod:`chemsuite.macromolecule.simulate`, which is built on the structure and Prepare
+packages, so the minimised system and its result are kept as the JSON they arrive as.
 """
 
 from __future__ import annotations
@@ -59,8 +59,8 @@ def atoms_digest(s: Structure) -> str:
 @dataclass(frozen=True)
 class Minimisation:
     """How a minimised protein was made: from which prepared protein, with what, and how it
-    came out. *system* is the :class:`~chemsuite.simulate.spec.SystemSpec`, ligand charges
-    included, as its JSON; *result* the measurements, as the report's numbers."""
+    came out. *system* is the :class:`~chemsuite.macromolecule.simulate.spec.SystemSpec`,
+    ligand charges included, as its JSON; *result* the measurements, as the report's numbers."""
 
     source: str
     forcefield: dict[str, Any] = field(default_factory=dict)

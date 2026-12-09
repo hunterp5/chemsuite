@@ -69,7 +69,7 @@ LIGAND_MOVERS = 8
 # -- clash score -------------------------------------------------------------------------------
 def clashes(system, xyz: np.ndarray) -> int:
     """How many pairs of *system*'s atoms at *xyz* (Å, the spec's order) clash."""
-    from chemsuite.simulate import spec
+    from chemsuite.macromolecule.simulate import spec
 
     n = system.n_atoms
     element = np.array(system.element)
@@ -101,8 +101,8 @@ def clashes(system, xyz: np.ndarray) -> int:
 
 # -- the run -----------------------------------------------------------------------------------
 def _worker():
-    from chemsuite.simulate.config import Interpreter
-    from chemsuite.simulate.runner import Simulator
+    from chemsuite.macromolecule.simulate.config import Interpreter
+    from chemsuite.macromolecule.simulate.runner import Simulator
 
     python = os.environ.get("CHEMSUITE_OPENMM_PYTHON", "")
     if not python:
@@ -138,10 +138,10 @@ def read_input(pdb_id: str):
 
 def _one(worker, pdb_id: str, ccd, ligand_model) -> dict:
     from chemsuite.macromolecule.prepare.pipeline import Options, prepare
+    from chemsuite.macromolecule.simulate import build
+    from chemsuite.macromolecule.simulate.minimise import minimise
+    from chemsuite.macromolecule.simulate.spec import MinimiseSettings
     from chemsuite.macromolecule.structure import io
-    from chemsuite.simulate import build
-    from chemsuite.simulate.minimise import minimise
-    from chemsuite.simulate.spec import MinimiseSettings
 
     numbers: dict = {"id": pdb_id}
     began = time.perf_counter()

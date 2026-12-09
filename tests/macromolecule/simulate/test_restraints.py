@@ -14,16 +14,15 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The chemist's restraints on a run (:mod:`chemsuite.simulate.restraints`): checked, mapped
-from uids onto the solvated system's atoms, and kept in a run's record."""
+"""The chemist's restraints on a run (:mod:`chemsuite.macromolecule.simulate.restraints`):
+checked, mapped from uids onto the solvated system's atoms, and kept in a run's record."""
 
 from __future__ import annotations
 
 import pytest
 
-from chemsuite.macromolecule.workspace import md_restraints
-from chemsuite.simulate import restraints
-from chemsuite.simulate.restraints import (
+from chemsuite.macromolecule.simulate import restraints
+from chemsuite.macromolecule.simulate.restraints import (
     BOND,
     DISTANCE,
     FREEZE,
@@ -33,8 +32,9 @@ from chemsuite.simulate.restraints import (
     RestraintSpec,
     for_run,
 )
-from chemsuite.simulate.spec import KCAL_PER_A2, SpecError
-from chemsuite.simulate.trajectory import ADDED
+from chemsuite.macromolecule.simulate.spec import KCAL_PER_A2, SpecError
+from chemsuite.macromolecule.simulate.trajectory import ADDED
+from chemsuite.macromolecule.workspace import md_restraints
 
 
 def test_the_workspace_names_the_kinds_as_the_engine_does() -> None:

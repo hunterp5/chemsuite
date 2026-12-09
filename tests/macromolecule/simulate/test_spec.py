@@ -22,9 +22,14 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from chemsuite.simulate import build, spec
-from chemsuite.simulate.result import CLASH, Contact, MinimiseResult
-from chemsuite.simulate.spec import ForceFieldSpec, MinimiseSpec, SpecError, SystemSpec
+from chemsuite.macromolecule.simulate import build, spec
+from chemsuite.macromolecule.simulate.result import CLASH, Contact, MinimiseResult
+from chemsuite.macromolecule.simulate.spec import (
+    ForceFieldSpec,
+    MinimiseSpec,
+    SpecError,
+    SystemSpec,
+)
 
 from .test_build import _without
 
@@ -198,7 +203,7 @@ def test_a_damaged_result_is_refused() -> None:
 
 
 def test_minimise_settings_make_the_force_field_and_the_protocol() -> None:
-    from chemsuite.simulate.spec import STAGES, MinimiseSettings
+    from chemsuite.macromolecule.simulate.spec import STAGES, MinimiseSettings
 
     plain = MinimiseSettings()
     assert plain.forcefield() == spec.ForceFieldSpec()
@@ -218,7 +223,7 @@ def test_minimise_settings_make_the_force_field_and_the_protocol() -> None:
 
 
 def test_minimise_settings_survive_their_saved_form() -> None:
-    from chemsuite.simulate.spec import MinimiseSettings
+    from chemsuite.macromolecule.simulate.spec import MinimiseSettings
 
     settings = MinimiseSettings(spec.FF19SB, spec.VACUUM, 0.5, 0.4, "CUDA")
     assert MinimiseSettings.from_json(settings.to_json()) == settings

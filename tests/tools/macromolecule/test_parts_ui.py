@@ -27,9 +27,9 @@ import pytest
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.core.assets import PutAsset
 from chemsuite.macromolecule.prepare import pipeline
+from chemsuite.macromolecule.simulate.spec import MinimiseSettings
 from chemsuite.macromolecule.structure import parts, store
 from chemsuite.macromolecule.structure.model import WATER, Structure
-from chemsuite.simulate.spec import MinimiseSettings
 from chemsuite.tools.macromolecule import minimise, prepare_dialog, tool
 from tests.gui import gui
 

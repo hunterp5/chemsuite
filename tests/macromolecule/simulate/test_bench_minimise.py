@@ -28,7 +28,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 REVIEW = ROOT / "scripts" / "review"
 NUMBERS = ROOT / "samples" / "prepare" / "out" / "minimise"
 

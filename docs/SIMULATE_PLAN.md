@@ -97,7 +97,7 @@ Each gate can change the design, so none of M1–M5 starts until M0 is written u
 6. **WSL mechanics.** Path translation (`/mnt/c`), and whether a Job Object kill of `wsl.exe`
    stops the Linux process — the worker also exits when stdin closes, so it cannot be orphaned.
 
-## M1 — the system spec (Qt-free, `chemsuite/simulate/`)
+## M1 — the system spec (Qt-free, `chemsuite/macromolecule/simulate/`)
 
 **Done 2026-11-15.** The Prepare fixes 1–7 above, each with its tests, plus what they turned
 up:
@@ -133,7 +133,7 @@ It imports `protein.structure`, `protein.chem` and `core.jobs`; never Qt, `core.
 - Prepare's own `relax.py` is **not** created; `docs/PREPARE_PLAN.md:143` and ROADMAP §7a 3 are
   rewritten to point here.
 
-## M2 — the worker and its runner (`chemsuite/simulate/`)
+## M2 — the worker and its runner (`chemsuite/macromolecule/simulate/`)
 
 **Done 2026-11-15.** As below, with:
 - `core/jobs/lines.py` (`LineWorker`, `WarmWorkers`, `child_environment`, `is_app_python`);

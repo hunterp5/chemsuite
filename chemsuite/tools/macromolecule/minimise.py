@@ -14,7 +14,8 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Minimisation in the workbench: a prepared protein relaxed in OpenMM's own interpreter
-(:mod:`chemsuite.simulate`), kept as a **new protein** beside the one it was made from.
+(:mod:`chemsuite.macromolecule.simulate`), kept as a **new protein** beside the one it was
+made from.
 
 - Tools ▸ Prepare… with Minimise ticked leaves the protein as it was and adds two:
   ``X-prep`` (prepared) and ``X-min`` (prepared, then minimised), in one undoable step.
@@ -40,16 +41,16 @@ from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.shell.settings_hub import settings_hub
 from chemsuite.core.assets import Asset, PutAsset
 from chemsuite.core.jobs import CancelToken
+from chemsuite.macromolecule.simulate import build, config, runner
+from chemsuite.macromolecule.simulate.minimise import Done, minimise
+from chemsuite.macromolecule.simulate.result import Contact
+from chemsuite.macromolecule.simulate.spec import STAGES, MinimiseSettings, SpecError
 from chemsuite.macromolecule.structure import parts, store
 from chemsuite.macromolecule.structure.components import CcdCache
 from chemsuite.macromolecule.structure.model import WATER, Structure
 from chemsuite.macromolecule.workspace.prepared import Minimisation, PreparedRecord, atoms_digest
 from chemsuite.macromolecule.workspace.reports import PrepareReport, Row
 from chemsuite.macromolecule.workspace.session import DERIVED_FROM
-from chemsuite.simulate import build, config, runner
-from chemsuite.simulate.minimise import Done, minimise
-from chemsuite.simulate.result import Contact
-from chemsuite.simulate.spec import STAGES, MinimiseSettings, SpecError
 
 from .tool import KIND, ccd, macromolecule_workspace, say
 

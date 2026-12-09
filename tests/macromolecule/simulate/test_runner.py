@@ -27,14 +27,14 @@ import pytest
 
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.core.settings import Settings
-from chemsuite.simulate import config, runner, worker
-from chemsuite.simulate.build import BuildError
-from chemsuite.simulate.config import Interpreter
-from chemsuite.simulate.dynamics import MdResult, MdSpec, MetalSite
-from chemsuite.simulate.runner import SimulateError, Simulator
-from chemsuite.simulate.solvate import SolvationSpec
-from chemsuite.simulate.spec import ForceFieldSpec, Molecule, Residue, SystemSpec
-from chemsuite.simulate.trajectory import ADDED
+from chemsuite.macromolecule.simulate import config, runner, worker
+from chemsuite.macromolecule.simulate.build import BuildError
+from chemsuite.macromolecule.simulate.config import Interpreter
+from chemsuite.macromolecule.simulate.dynamics import MdResult, MdSpec, MetalSite
+from chemsuite.macromolecule.simulate.runner import SimulateError, Simulator
+from chemsuite.macromolecule.simulate.solvate import SolvationSpec
+from chemsuite.macromolecule.simulate.spec import ForceFieldSpec, Molecule, Residue, SystemSpec
+from chemsuite.macromolecule.simulate.trajectory import ADDED
 
 #: answers as the OpenMM worker does, with made-up values
 #: a rhombic dodecahedron, d = 40 Å, as OpenMM reduces it
@@ -309,7 +309,7 @@ def test_workers_are_kept_warm_per_interpreter_and_closed_together() -> None:
 
 
 def test_the_platforms_a_worker_named_are_remembered_without_starting_one() -> None:
-    from chemsuite.simulate import runner
+    from chemsuite.macromolecule.simulate import runner
 
     where = Interpreter(sys.executable)
     runner._SEEN.pop(where, None)
@@ -376,7 +376,7 @@ def test_a_run_sends_the_metal_contacts_and_reads_back_the_sites_held(fake, tmp_
 
 
 def test_a_run_sends_the_chemists_restraints(fake, tmp_path, monkeypatch) -> None:
-    from chemsuite.simulate.restraints import BOND, POSITION, RunRestraint
+    from chemsuite.macromolecule.simulate.restraints import BOND, POSITION, RunRestraint
 
     sent: list[dict] = []
     ask = Simulator.request
@@ -398,10 +398,8 @@ def test_a_run_sends_the_chemists_restraints(fake, tmp_path, monkeypatch) -> Non
     ]
 
 
-def test_a_run_sends_its_device_checkpoint_and_resume(
-    fake, tmp_path, monkeypatch
-) -> None:
-    from chemsuite.simulate.runner import Checkpointing, Resumed
+def test_a_run_sends_its_device_checkpoint_and_resume(fake, tmp_path, monkeypatch) -> None:
+    from chemsuite.macromolecule.simulate.runner import Checkpointing, Resumed
 
     sent: list[dict] = []
     ask = Simulator.request
@@ -425,7 +423,7 @@ def test_a_run_sends_its_device_checkpoint_and_resume(
 
 
 def test_the_gpus_each_platform_has_are_read_and_an_older_list_still_reads() -> None:
-    from chemsuite.simulate.runner import Hello, _platform_of
+    from chemsuite.macromolecule.simulate.runner import Hello, _platform_of
 
     cuda = _platform_of(["CUDA", True, "RTX A", ["RTX A", "RTX B"]])
     assert cuda == runner.Platform("CUDA", True, "RTX A", ("RTX A", "RTX B"))

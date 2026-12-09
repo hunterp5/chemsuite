@@ -24,11 +24,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from chemsuite.macromolecule.simulate import trajectory
+from chemsuite.macromolecule.simulate.pipeline import SYSTEM
 from chemsuite.macromolecule.structure import io
 from chemsuite.macromolecule.structure.model import Structure
 from chemsuite.macromolecule.workspace.md_runs import DONE, RUNNING, MdRunRecord
-from chemsuite.simulate import trajectory
-from chemsuite.simulate.pipeline import SYSTEM
 from chemsuite.tools.macromolecule import played
 from chemsuite.tools.macromolecule.played import PlayError
 

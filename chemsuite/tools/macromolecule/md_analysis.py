@@ -17,7 +17,7 @@
 """Analyze… in the Simulations pane: what a run did, as rows, plots and colors (MD_PLAN, D4).
 
 The run's frames are read as the player reads them (:mod:`.played`: mapped onto the structure,
-fitted on its α-carbons) and measured by :func:`chemsuite.simulate.frames_analysis.
+fitted on its α-carbons) and measured by :func:`chemsuite.macromolecule.simulate.frames_analysis.
 analyse_frames`. What comes out, each optional:
 
 - **a frames table**: a new, unsaved window with a row per frame (the RMSDs, the cluster, and a
@@ -42,11 +42,11 @@ from chemsuite.app.shell.jobs import Job
 from chemsuite.core.table import Table
 from chemsuite.core.wording import plural
 from chemsuite.macromolecule.chem import ligands
+from chemsuite.macromolecule.simulate import frames_analysis as fa
+from chemsuite.macromolecule.simulate import trajectory
 from chemsuite.macromolecule.structure import store
 from chemsuite.macromolecule.structure.model import Structure
 from chemsuite.macromolecule.workspace.session import SET
-from chemsuite.simulate import frames_analysis as fa
-from chemsuite.simulate import trajectory
 
 from . import played
 from .played import PlayError

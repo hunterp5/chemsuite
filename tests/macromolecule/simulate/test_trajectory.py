@@ -29,7 +29,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.simulate.trajectory import (
+from chemsuite.macromolecule.simulate.trajectory import (
     ADDED,
     AKMA_PS,
     Trajectory,
@@ -260,7 +260,7 @@ def test_a_saved_record_takes_defaults_for_what_it_does_not_say() -> None:
 
 
 def test_a_file_is_cut_back_to_its_first_frames_for_a_run_to_go_on(tmp_path) -> None:
-    from chemsuite.simulate.trajectory import truncate
+    from chemsuite.macromolecule.simulate.trajectory import truncate
 
     path = tmp_path / "cut.dcd"
     xyz = np.arange(4 * 3 * 3, dtype=np.float32).reshape(4, 3, 3)

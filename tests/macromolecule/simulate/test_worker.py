@@ -36,16 +36,16 @@ from rdkit.Geometry import Point3D
 
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.macromolecule.chem.poses import from_mol
-from chemsuite.simulate import build, spec
-from chemsuite.simulate.analyse import motion
-from chemsuite.simulate.build import BuildError
-from chemsuite.simulate.config import Interpreter
-from chemsuite.simulate.dynamics import C1264, MODEL, PLAIN, REFUSE, RESTRAIN, MdSpec
-from chemsuite.simulate.minimise import free_atoms, measure
-from chemsuite.simulate.runner import Simulator
-from chemsuite.simulate.solvate import SolvationSpec
-from chemsuite.simulate.spec import ForceFieldSpec, MinimiseSpec, Stage, edges
-from chemsuite.simulate.trajectory import frames, read_header
+from chemsuite.macromolecule.simulate import build, spec
+from chemsuite.macromolecule.simulate.analyse import motion
+from chemsuite.macromolecule.simulate.build import BuildError
+from chemsuite.macromolecule.simulate.config import Interpreter
+from chemsuite.macromolecule.simulate.dynamics import C1264, MODEL, PLAIN, REFUSE, RESTRAIN, MdSpec
+from chemsuite.macromolecule.simulate.minimise import free_atoms, measure
+from chemsuite.macromolecule.simulate.runner import Simulator
+from chemsuite.macromolecule.simulate.solvate import SolvationSpec
+from chemsuite.macromolecule.simulate.spec import ForceFieldSpec, MinimiseSpec, Stage, edges
+from chemsuite.macromolecule.simulate.trajectory import frames, read_header
 
 from .test_build import _without
 
@@ -249,7 +249,7 @@ def test_the_restraint_ignores_a_whole_box_length(worker) -> None:
     kJ/mol/nm and the run is NaN a few hundred steps later — on the GPU only, so no run on the
     CPU catches it. This measures the expression instead.
     """
-    from chemsuite.simulate.worker_md import (
+    from chemsuite.macromolecule.simulate.worker_md import (
         RESTRAINT_ENERGY,
         RESTRAINT_GLOBALS,
         RESTRAINT_PER_ATOM,
@@ -313,7 +313,10 @@ def test_the_chemists_restraints_hold_across_the_box_and_within_their_tolerance(
     """The expressions of the chemist's own restraints (MD_PLAN D3), measured with OpenMM: a
     held atom reads no displacement one box length away, as the equilibration restraint does,
     and a distance is free within its tolerance and harmonic beyond it."""
-    from chemsuite.simulate.worker_md import USER_DISTANCE_ENERGY, USER_POSITION_ENERGY
+    from chemsuite.macromolecule.simulate.worker_md import (
+        USER_DISTANCE_ENERGY,
+        USER_POSITION_ENERGY,
+    )
 
     k = 4184.0  # kJ/mol/nm², 10 kcal/mol/Å²
     probe = textwrap.dedent(f"""
@@ -575,7 +578,7 @@ def test_a_dodecahedral_box_is_run_as_a_dodecahedron(worker, crambin, tmp_path) 
 def test_a_dynamics_build_repartitions_hydrogen_mass(crambin, tmp_path) -> None:
     """The run's ``hydrogen_mass`` reaches the System: each hydrogen weighs it, taken from its
     heavy atom, so the total is unchanged. Without it a 4 fs step runs on 1 amu hydrogens."""
-    from chemsuite.simulate import worker as script
+    from chemsuite.macromolecule.simulate import worker as script
 
     system = build.system_spec(crambin.structure, crambin.states)
     request = {"system": system.to_json(), "forcefield": ForceFieldSpec().to_json(),
@@ -634,8 +637,12 @@ def test_a_modeled_metal_is_left_free_and_its_shell_is_watched(worker, tmp_path)
 def test_the_12_6_4_term_gives_the_papers_pair_energy(tmp_path) -> None:
     """One Zn²⁺ and one carbonyl oxygen, charges off, measured with OpenMM: the energy is the
     12-6 of the model's own size and depth against the oxygen's, plus −C4·α/α_water/r⁴."""
-    from chemsuite.simulate import worker as script
-    from chemsuite.simulate.worker_metals import C4_WATER, ION_1264, WATER_POLARIZABILITY
+    from chemsuite.macromolecule.simulate import worker as script
+    from chemsuite.macromolecule.simulate.worker_metals import (
+        C4_WATER,
+        ION_1264,
+        WATER_POLARIZABILITY,
+    )
 
     oxygen = (0.29599219, 0.87864)  # nm, kJ/mol: any oxygen will do
     spec_json = {"atoms": {"element": [30, 8], "formal": [2, 0]},

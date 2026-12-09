@@ -8,9 +8,9 @@ explicit-solvent MD (100 ps–1 ns) on each benchmark complex runs without insta
 the ligand in the pocket" — has never been run, so **Prepare's Minimize is still off by
 default** even though M5a's minimization metrics passed (2026-11-24, rerun 2026-12-01). M5b was
 deferred in these words: it "needs solvation, ions, a thermostat and a production loop that
-`chemsuite/simulate` does not have yet, so it is planned with §7a 5".
+`chemsuite/macromolecule/simulate` does not have yet, so it is planned with §7a 5".
 
-The first phase here therefore pays both debts with one engine: it gives `chemsuite/simulate`
+The first phase here therefore pays both debts with one engine: it gives `chemsuite/macromolecule/simulate`
 the pieces every later MD feature needs, and it runs the gate that lets Prepare minimize by
 default.
 

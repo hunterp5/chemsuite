@@ -26,7 +26,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.simulate.analyse import (
+from chemsuite.macromolecule.simulate.analyse import (
     POCKET,
     Motion,
     alpha_carbons,
@@ -36,7 +36,7 @@ from chemsuite.simulate.analyse import (
     motion,
     pocket_heavy,
 )
-from chemsuite.simulate.spec import Molecule, Residue, SystemSpec
+from chemsuite.macromolecule.simulate.spec import Molecule, Residue, SystemSpec
 
 
 def _turn(angle: float, shift) -> np.ndarray:

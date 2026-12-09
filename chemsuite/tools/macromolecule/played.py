@@ -23,10 +23,11 @@ written before the dynamics began, so a run still going can be played). The atom
 of it) keep their own positions. A run whose atoms are not all in the structure any more (edited
 or prepared again since) is refused with a sentence.
 
-The frames are written unwrapped, so a complex drifts and tumbles through the box; each is
-fitted on its α-carbons onto the structure as shown (:func:`chemsuite.simulate.analyse.fitted`),
-which also lays the trajectory over the crystal. A trajectory larger than :data:`MEMORY` keeps
-every s-th frame. A run still being written grows as it goes (:func:`grow`).
+The frames are written unwrapped, so a complex drifts and tumbles through the box; each is fitted
+on its α-carbons onto the structure as shown
+(:func:`chemsuite.macromolecule.simulate.analyse.fitted`), which also lays the trajectory over the
+crystal. A trajectory larger than :data:`MEMORY` keeps every s-th frame. A run still being written
+grows as it goes (:func:`grow`).
 """
 
 from __future__ import annotations
@@ -39,12 +40,12 @@ from pathlib import Path
 import numpy as np
 
 from chemsuite.app.document.tools import ToolContext
+from chemsuite.macromolecule.simulate import analyse, trajectory
+from chemsuite.macromolecule.simulate.pipeline import SYSTEM
 from chemsuite.macromolecule.structure import store
 from chemsuite.macromolecule.structure.model import AMINO, NUCLEIC, Structure
 from chemsuite.macromolecule.workspace import played
 from chemsuite.macromolecule.workspace.md_runs import RUNNING, MdRunRecord
-from chemsuite.simulate import analyse, trajectory
-from chemsuite.simulate.pipeline import SYSTEM
 
 from .tool import macromolecule_workspace, say
 

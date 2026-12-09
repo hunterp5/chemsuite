@@ -45,7 +45,7 @@ TITLES = {TABLE: "Log", VIEWER: "Macromolecule Viewer Log"}
 VIEWER_LOGGERS = (
     "chemsuite.macromolecule",
     "chemsuite.tools.macromolecule",
-    "chemsuite.simulate",
+    "chemsuite.macromolecule.simulate",
     "chemsuite.pharmacophore",
 )
 

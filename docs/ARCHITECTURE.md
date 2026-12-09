@@ -27,8 +27,9 @@ changing code.
   - `table`: the table view and model, column actions, search and filters.
   - `document`: the table window (main window, session, `ToolContext`, panels and docks, and the
     dialogs that drive the window, such as Structure Search).
-- `chemsuite/macromolecule`: the Protein Workbench, a subproject. `structure`, `chem` and `look`
-  are Qt-free; `ui` is its Qt workbench.
+- `chemsuite/macromolecule`: the Protein Workbench, a subproject. `structure`, `chem`, `look`,
+  `prepare`, `align`, `dock`, `simulate` (molecular dynamics, run by a worker in OpenMM's own
+  interpreter) and `workspace` (the session) are Qt-free; `ui` is its Qt workbench.
 - `chemsuite/tools`: one package per menu feature. `tools/macromolecule` is the workbench's
   bridge to the table; `tools/shared` holds what more than one tool uses (the feature chooser,
   row helpers, the rerun panel, the library builder, the heat scale).

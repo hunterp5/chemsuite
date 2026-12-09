@@ -14,8 +14,9 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The run chain (:mod:`chemsuite.simulate.pipeline`) against a stand-in worker: what it asks
-for, in what order, what it writes and what a stop leaves. ``-m openmm`` runs it for real."""
+"""The run chain (:mod:`chemsuite.macromolecule.simulate.pipeline`) against a stand-in worker:
+what it asks for, in what order, what it writes and what a stop leaves. ``-m openmm`` runs it
+for real."""
 
 from __future__ import annotations
 
@@ -29,13 +30,20 @@ import numpy as np
 import pytest
 
 from chemsuite.core.jobs import Cancelled
-from chemsuite.simulate import pipeline
-from chemsuite.simulate.dynamics import EQUILIBRATE, HEAT, PRODUCE, MdResult, MdSpec, Phase
-from chemsuite.simulate.pipeline import RUN, SOLVATE, START, SYSTEM, MdRun, read_run
-from chemsuite.simulate.runner import _trajectory_of
-from chemsuite.simulate.solvate import Solvated, SolvationSpec
-from chemsuite.simulate.spec import Residue, SpecError
-from chemsuite.simulate.trajectory import ADDED, frames, write_dcd
+from chemsuite.macromolecule.simulate import pipeline
+from chemsuite.macromolecule.simulate.dynamics import (
+    EQUILIBRATE,
+    HEAT,
+    PRODUCE,
+    MdResult,
+    MdSpec,
+    Phase,
+)
+from chemsuite.macromolecule.simulate.pipeline import RUN, SOLVATE, START, SYSTEM, MdRun, read_run
+from chemsuite.macromolecule.simulate.runner import _trajectory_of
+from chemsuite.macromolecule.simulate.solvate import Solvated, SolvationSpec
+from chemsuite.macromolecule.simulate.spec import Residue, SpecError
+from chemsuite.macromolecule.simulate.trajectory import ADDED, frames, write_dcd
 
 from .test_runner import _system
 
@@ -237,9 +245,9 @@ PYTHON = os.environ.get("CHEMSUITE_OPENMM_PYTHON", "")
 @pytest.mark.openmm
 @pytest.mark.skipif(not PYTHON, reason="CHEMSUITE_OPENMM_PYTHON names no OpenMM interpreter")
 def test_a_real_run_of_crambin_writes_frames_of_the_whole_box(crambin, tmp_path) -> None:
-    from chemsuite.simulate import build
-    from chemsuite.simulate.config import Interpreter
-    from chemsuite.simulate.runner import Simulator
+    from chemsuite.macromolecule.simulate import build
+    from chemsuite.macromolecule.simulate.config import Interpreter
+    from chemsuite.macromolecule.simulate.runner import Simulator
 
     short = MdSpec(heat_ps=2, equilibrate_ps=4, produce_ps=4, frame_ps=2, report_ps=2)
     system = build.system_spec(crambin.structure, crambin.states)
@@ -263,10 +271,10 @@ def test_a_real_run_of_crambin_writes_frames_of_the_whole_box(crambin, tmp_path)
 def test_a_real_run_keeps_the_chemists_restraints_through_production(crambin, tmp_path) -> None:
     """A distance across crambin held where it starts and a residue frozen (MD_PLAN D3): the
     frames keep both, production included, within a few hundredths of the thermal spread."""
-    from chemsuite.simulate import build
-    from chemsuite.simulate.config import Interpreter
-    from chemsuite.simulate.restraints import DISTANCE, FREEZE, RestraintSpec
-    from chemsuite.simulate.runner import Simulator
+    from chemsuite.macromolecule.simulate import build
+    from chemsuite.macromolecule.simulate.config import Interpreter
+    from chemsuite.macromolecule.simulate.restraints import DISTANCE, FREEZE, RestraintSpec
+    from chemsuite.macromolecule.simulate.runner import Simulator
 
     s = crambin.structure
     ca = np.flatnonzero(s.name == "CA")
@@ -301,9 +309,9 @@ def test_a_real_run_stopped_resumes_and_extends_without_a_jump(crambin, tmp_path
     extended to 7 (MD_PLAN D5); the frame after the join is as near the one before as any two
     frames 2 ps apart, so the state came back whole."""
     from chemsuite.core.jobs import CancelToken
-    from chemsuite.simulate import build
-    from chemsuite.simulate.config import Interpreter
-    from chemsuite.simulate.runner import Simulator
+    from chemsuite.macromolecule.simulate import build
+    from chemsuite.macromolecule.simulate.config import Interpreter
+    from chemsuite.macromolecule.simulate.runner import Simulator
 
     short = MdSpec(heat_ps=2, equilibrate_ps=4, produce_ps=10, frame_ps=2, report_ps=2)
     system = build.system_spec(crambin.structure, crambin.states)

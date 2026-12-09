@@ -25,11 +25,11 @@ import numpy as np
 import pytest
 
 from chemsuite.macromolecule.chem import ligands
+from chemsuite.macromolecule.simulate import frames_analysis as fa
 from chemsuite.macromolecule.structure import io
 from chemsuite.macromolecule.structure.model import Structure
-from chemsuite.simulate import frames_analysis as fa
 
-DATA = Path(__file__).resolve().parents[1] / "data" / "protein"
+DATA = Path(__file__).resolve().parents[2] / "data" / "protein"
 
 
 @cache

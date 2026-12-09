@@ -38,7 +38,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 REVIEW = ROOT / "scripts" / "review"
 NUMBERS = ROOT / "samples" / "prepare" / "out" / "md"
 
@@ -48,7 +48,7 @@ pytestmark = [
 ]
 
 #: kJ/mol/nm left on an atom at the end of a run that did not diverge
-#: (:data:`chemsuite.simulate.spec.DIVERGED`)
+#: (:data:`chemsuite.macromolecule.simulate.spec.DIVERGED`)
 DIVERGED = 1e5
 #: K the review runs at (``MdSpec``'s default, which it does not override)
 WANTED_K = 300.0
@@ -242,7 +242,7 @@ def test_the_modeled_metals_hold(review, rows) -> None:
     this only prints how the modeled sites went."""
     from rdkit import Chem
 
-    from chemsuite.simulate.spec import VALIDATED_METALS
+    from chemsuite.macromolecule.simulate.spec import VALIDATED_METALS
 
     found = review.modeled_sites(rows)
     if not found:

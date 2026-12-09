@@ -46,6 +46,9 @@ from PySide6.QtWidgets import (
 
 from chemsuite.app.shell.metrics import splitter
 from chemsuite.app.widgets.panel import ToolPanel
+from chemsuite.macromolecule.simulate.dynamics import STEP_TITLES, MdSpec, Phase
+from chemsuite.macromolecule.simulate.pipeline import MdRun, resumable
+from chemsuite.macromolecule.simulate.restraints import from_records
 from chemsuite.macromolecule.workspace.events import Event
 from chemsuite.macromolecule.workspace.md_runs import (
     DONE,
@@ -55,9 +58,6 @@ from chemsuite.macromolecule.workspace.md_runs import (
     MdRunRecord,
     MdRuns,
 )
-from chemsuite.simulate.dynamics import STEP_TITLES, MdSpec, Phase
-from chemsuite.simulate.pipeline import MdRun, resumable
-from chemsuite.simulate.restraints import from_records
 
 #: the tool that reopens this panel with the document
 TOOL_ID = "protein-simulations"

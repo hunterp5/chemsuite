@@ -35,13 +35,13 @@ from chemsuite.app.widgets.dialogs import ToolDialog
 from chemsuite.core.wording import plural
 from chemsuite.macromolecule.prepare import pipeline
 from chemsuite.macromolecule.prepare.inspect import SPAN
+from chemsuite.macromolecule.simulate.spec import MinimiseSettings
 from chemsuite.macromolecule.structure import parts, store
 from chemsuite.macromolecule.structure.model import Structure
 from chemsuite.macromolecule.workspace import inspected
 from chemsuite.macromolecule.workspace.prepared import PreparedRecord, carried_built
 from chemsuite.macromolecule.workspace.reports import PrepareReport, Row
 from chemsuite.macromolecule.workspace.session import DERIVED_FROM
-from chemsuite.simulate.spec import MinimiseSettings
 
 from . import ligand_pka as pka_model
 from . import minimise

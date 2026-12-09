@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pytest
 
-from chemsuite.simulate.dynamics import (
+from chemsuite.macromolecule.simulate.dynamics import (
     C1264,
     EQUILIBRATION_RESTRAINT,
     MODEL,
@@ -39,8 +39,8 @@ from chemsuite.simulate.dynamics import (
     MetalWatch,
     Phase,
 )
-from chemsuite.simulate.spec import DIVERGED, KCAL_PER_A2, SpecError
-from chemsuite.simulate.trajectory import Trajectory
+from chemsuite.macromolecule.simulate.spec import DIVERGED, KCAL_PER_A2, SpecError
+from chemsuite.macromolecule.simulate.trajectory import Trajectory
 
 NAN = float("nan")
 

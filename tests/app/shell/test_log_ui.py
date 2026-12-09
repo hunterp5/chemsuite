@@ -158,7 +158,7 @@ def test_entry_scope_follows_the_job_then_the_logger() -> None:
         (book.add(logging.INFO, "chemsuite.macromolecule.prepare", "in a table job", job=2), TABLE),
         (book.add(logging.INFO, "chemsuite.macromolecule.ui.view", "no job"), VIEWER),
         (book.add(logging.INFO, "chemsuite.tools.macromolecule.dock", "no job"), VIEWER),
-        (book.add(logging.INFO, "chemsuite.simulate.runner", "no job"), VIEWER),
+        (book.add(logging.INFO, "chemsuite.macromolecule.simulate.runner", "no job"), VIEWER),
         (book.add(logging.INFO, "chemsuite.macromoleculex", "not a viewer module"), TABLE),
         (book.add(logging.INFO, "chemsuite.io", "cleared job", job=99), TABLE),
     ]

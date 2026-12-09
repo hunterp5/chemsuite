@@ -16,11 +16,12 @@
 
 """Tools ▸ Simulate…: molecular dynamics of a prepared protein, and the Simulations pane.
 
-A run is minimized, solvated and simulated by :func:`chemsuite.simulate.pipeline.run_complex`
-in a worker of its own (``runner.dedicated``), on the jobs' long lane, so a run of hours holds
-up neither the queue nor the warm worker that Minimize and Prepare use. Its record is kept with
-the document from the moment it starts (``MacromoleculeWorkspace.md_runs``), its files in the
-cache folder (MD_PLAN, decision 2); the pane shows how it stands while it goes and how it ended.
+A run is minimized, solvated and simulated by
+:func:`chemsuite.macromolecule.simulate.pipeline.run_complex` in a worker of its own
+(``runner.dedicated``), on the jobs' long lane, so a run of hours holds up neither the queue nor
+the warm worker that Minimize and Prepare use. Its record is kept with the document from the moment
+it starts (``MacromoleculeWorkspace.md_runs``), its files in the cache folder (MD_PLAN, decision
+2); the pane shows how it stands while it goes and how it ended.
 
 Production saves a checkpoint as it goes (D5), so a run stopped, failed or cut off by chemsuite
 closing can be resumed (:func:`resume_run`), and a finished one extended, the new frames joining
@@ -38,6 +39,19 @@ from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.shell.jobs import LONG, Job
 from chemsuite.app.shell.settings_hub import settings_hub
 from chemsuite.core.jobs import CancelToken
+from chemsuite.macromolecule.simulate import build, config, pipeline, runner
+from chemsuite.macromolecule.simulate.dynamics import (
+    EQUILIBRATE,
+    HEAT,
+    HYDROGEN_MASS,
+    PLAIN_STEP_FS,
+    PRODUCE,
+    MdSpec,
+)
+from chemsuite.macromolecule.simulate.pipeline import MdRun
+from chemsuite.macromolecule.simulate.restraints import records
+from chemsuite.macromolecule.simulate.solvate import SolvationSpec
+from chemsuite.macromolecule.simulate.spec import MinimiseSettings, SpecError
 from chemsuite.macromolecule.structure import parts, store
 from chemsuite.macromolecule.workspace.md_runs import (
     DONE,
@@ -46,19 +60,6 @@ from chemsuite.macromolecule.workspace.md_runs import (
     STOPPED,
     MdRunRecord,
 )
-from chemsuite.simulate import build, config, pipeline, runner
-from chemsuite.simulate.dynamics import (
-    EQUILIBRATE,
-    HEAT,
-    HYDROGEN_MASS,
-    PLAIN_STEP_FS,
-    PRODUCE,
-    MdSpec,
-)
-from chemsuite.simulate.pipeline import MdRun
-from chemsuite.simulate.restraints import records
-from chemsuite.simulate.solvate import SolvationSpec
-from chemsuite.simulate.spec import MinimiseSettings, SpecError
 
 from . import minimise, played, restraints
 from .tool import KIND, ccd, macromolecule_workspace, say
@@ -92,7 +93,8 @@ class SimulateSettings:
     device: int = -1  # the GPU's index on the platform; -1 the platform's own choice
 
     def protocol(self) -> MdSpec:
-        """Raises :class:`~chemsuite.simulate.spec.SpecError` for settings that make no run."""
+        """Raises :class:`~chemsuite.macromolecule.simulate.spec.SpecError` for settings that
+        make no run."""
         heavy = self.timestep_fs > PLAIN_STEP_FS
         return MdSpec(
             equilibrate_ps=self.equilibrate_ps,

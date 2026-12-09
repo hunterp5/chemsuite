@@ -27,16 +27,16 @@ import pytest
 
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.shell.jobs import LONG
+from chemsuite.macromolecule.simulate import frames_analysis, runner
+from chemsuite.macromolecule.simulate.config import Interpreter
+from chemsuite.macromolecule.simulate.dynamics import MdSpec
 from chemsuite.macromolecule.ui.md_runs import TOOL_ID, Live, SimulationsPanel, details
 from chemsuite.macromolecule.workspace.md_runs import DONE, RUNNING, STOPPED, MdRunRecord
-from chemsuite.simulate import frames_analysis, runner
-from chemsuite.simulate.config import Interpreter
-from chemsuite.simulate.dynamics import MdSpec
 from chemsuite.tools.macromolecule import minimise, played, simulate, tool
 from chemsuite.tools.macromolecule.simulate import SimulateSettings
 from chemsuite.tools.macromolecule.simulate_dialog import SimulateDialog, SimulateFields
 from tests.gui import gui
-from tests.simulate.test_runner import FAKE
+from tests.macromolecule.simulate.test_runner import FAKE
 
 from .test_minimise_ui import fake, opened, prepare, wait  # noqa: F401 - fixtures
 

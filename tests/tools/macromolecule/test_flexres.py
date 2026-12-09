@@ -23,8 +23,7 @@ from chemsuite.macromolecule.dock import box as box_tools
 from chemsuite.macromolecule.prepare import pipeline
 from chemsuite.macromolecule.structure.select import select
 from chemsuite.tools.macromolecule import flexres
-
-from ...macromolecule.conftest import load
+from tests.macromolecule.conftest import load
 
 
 def _pocket():

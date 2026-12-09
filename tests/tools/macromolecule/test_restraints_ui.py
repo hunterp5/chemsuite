@@ -23,11 +23,11 @@ import numpy as np
 import pytest
 
 from chemsuite.app.document.tools import ToolContext
+from chemsuite.macromolecule.simulate.restraints import FREEZE_K, HOLD_K
 from chemsuite.macromolecule.ui.md_runs import details
 from chemsuite.macromolecule.ui.restraints import K_COLUMN, TOOL_ID, RestraintsPanel
 from chemsuite.macromolecule.workspace.md_restraints import DISTANCE, FREEZE, HOLD, Restraint
 from chemsuite.macromolecule.workspace.session import SET
-from chemsuite.simulate.restraints import FREEZE_K, HOLD_K
 from chemsuite.tools.macromolecule import restraints, simulate, tool
 from tests.gui import gui
 

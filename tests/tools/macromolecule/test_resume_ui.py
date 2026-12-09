@@ -25,11 +25,11 @@ from pathlib import Path
 import numpy as np
 
 from chemsuite.app.document.tools import ToolContext
+from chemsuite.macromolecule.simulate import pipeline, runner
+from chemsuite.macromolecule.simulate.config import Interpreter
+from chemsuite.macromolecule.simulate.trajectory import count_frames, write_dcd
 from chemsuite.macromolecule.ui.md_runs import details
 from chemsuite.macromolecule.workspace.md_runs import DONE, STOPPED
-from chemsuite.simulate import pipeline, runner
-from chemsuite.simulate.config import Interpreter
-from chemsuite.simulate.trajectory import count_frames, write_dcd
 from chemsuite.tools.macromolecule import simulate, tool
 from chemsuite.tools.macromolecule.extend_dialog import ExtendDialog
 from chemsuite.tools.macromolecule.simulate_dialog import SimulateDialog, platform_key

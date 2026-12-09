@@ -1197,7 +1197,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   user's choice over crowded caps), puts hydrogens on every kept water, charges ions by
   component/element (`prepare/ions.py`, one table with `energy.py`), turns rebuilt side chains
   clear, renames the neutral N-terminus state `N-neutral` (saved reviews migrate);
-  `ligands.prepared_form`; `edit.insert_residue`; the Qt-free `chemsuite/simulate`
+  `ligands.prepared_form`; `edit.insert_residue`; the Qt-free `chemsuite/macromolecule/simulate`
   (`spec.py`, `build.py`, `result.py`; tests in `tests/simulate`). **M2 is done** too (the
   shared `core/jobs/lines.py` client, retro moved onto it, `simulate/worker.py`, `runner.py`,
   `config.py`, the External Tools rows, `envs/openmm-*.yml`; see M2 in the plan).

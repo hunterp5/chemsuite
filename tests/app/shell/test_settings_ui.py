@@ -193,8 +193,8 @@ def test_external_tool_test_button(window, tmp_path) -> None:
 def test_the_openmm_test_button_asks_the_worker(window, monkeypatch) -> None:
     """The OpenMM interpreter is tested by a worker (versions, working platforms), not by
     ``--version``; chemsuite's own interpreter is refused before anything starts."""
-    from chemsuite.simulate import runner
-    from chemsuite.simulate.config import Interpreter
+    from chemsuite.macromolecule.simulate import runner
+    from chemsuite.macromolecule.simulate.config import Interpreter
 
     tools = window.open_settings().tools
     assert tools.test("openmm_python") == (False, "Not set.")

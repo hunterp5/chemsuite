@@ -26,17 +26,17 @@ import pytest
 
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.macromolecule.prepare import pipeline
+from chemsuite.macromolecule.simulate import runner
+from chemsuite.macromolecule.simulate.config import Interpreter
+from chemsuite.macromolecule.simulate.spec import FF19SB, VACUUM, MinimiseSettings
 from chemsuite.macromolecule.structure import edit, store
 from chemsuite.macromolecule.ui.report import TOOL_ID as REPORT_ID
 from chemsuite.macromolecule.ui.report import PrepareReportPanel
-from chemsuite.simulate import runner
-from chemsuite.simulate.config import Interpreter
-from chemsuite.simulate.spec import FF19SB, VACUUM, MinimiseSettings
 from chemsuite.tools.macromolecule import minimise, prepare_dialog, tool
 from chemsuite.tools.macromolecule.minimise_dialog import MinimiseDialog
 from chemsuite.tools.macromolecule.minimise_options import MinimiseFields
 from tests.gui import gui
-from tests.simulate.test_runner import FAKE
+from tests.macromolecule.simulate.test_runner import FAKE
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[2] / "data" / "protein"

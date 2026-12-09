@@ -153,7 +153,7 @@ def test_gaps_and_cut_ends_take_neutral_caps(egfr) -> None:
 def test_a_chain_end_too_incomplete_to_cap_is_removed_and_the_one_before_capped(egfr) -> None:
     """4AGC's last residue is deposited as its N alone: no C to cap, so Minimize refused it
     ("The chain ends without an OXT or a cap"). It is removed and the residue before capped."""
-    from chemsuite.simulate import build
+    from chemsuite.macromolecule.simulate import build
 
     egfr = repair.one_location(egfr)
     tail = max(inspect.ends(egfr).open_c)

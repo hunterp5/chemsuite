@@ -167,14 +167,16 @@ def test_the_workbench_reaches_the_table_only_through_the_bridge() -> None:
 
 
 def test_the_simulation_side_never_loads_the_engines_or_the_table() -> None:
-    """chemsuite.simulate describes systems and talks to a worker in OpenMM's own interpreter:
-    it never imports OpenMM or OpenFF (they are not in the app's interpreter), the table, or
-    the workbench UI."""
-    paths = sorted((PACKAGE / "simulate").rglob("*.py"))
+    """chemsuite.macromolecule.simulate describes systems and talks to a worker in OpenMM's own
+    interpreter: it never imports OpenMM or OpenFF (they are not in the app's interpreter), the
+    table, or the workbench UI."""
+    paths = sorted((PACKAGE / "macromolecule" / "simulate").rglob("*.py"))
     forbidden = ("openmm", "openff", "openmmforcefields", "torch", "chemsuite.core.table",
                  "chemsuite.macromolecule.ui")  # fmt: skip
     offenders = _offenders(paths, forbidden)
-    assert paths and not offenders, "chemsuite.simulate imports:\n" + "\n".join(offenders)
+    assert paths and not offenders, "chemsuite.macromolecule.simulate imports:\n" + "\n".join(
+        offenders
+    )
 
 
 def test_the_generative_side_never_loads_reinvent_or_torch() -> None:

@@ -57,7 +57,9 @@ import base64
 ARGS = ("-I", "-c")
 
 SCRIPT = r'''
-"""chemsuite's OpenMM worker. One JSON request per line; see chemsuite/simulate/worker.py."""
+"""chemsuite's OpenMM worker. One JSON request per line.
+
+See chemsuite/macromolecule/simulate/worker.py."""
 import copy
 import hashlib
 import json

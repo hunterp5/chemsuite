@@ -21,8 +21,8 @@ from __future__ import annotations
 from PySide6.QtWidgets import QComboBox, QDoubleSpinBox
 
 from chemsuite.app.widgets.dialogs import Section, Segmented
-from chemsuite.simulate import spec
-from chemsuite.simulate.spec import MinimiseSettings
+from chemsuite.macromolecule.simulate import spec
+from chemsuite.macromolecule.simulate.spec import MinimiseSettings
 
 from . import minimise
 
