@@ -12,9 +12,12 @@ other machine can pick it up. Update it at the end of a session that leaves work
   - Results so far, on the tune half only (the test half is unseen): 93.2% of pocket residues
     and 69.5% of structures, against gates of 95% and 85%; anchors 94–97% against 97%;
     membership recall 100%, but 2 of 861 negatives pass.
-  - Waiting on the user's decisions, set out in `docs/families/f1-review.md`:
-    - drop KLIFS-listed kinases (BUB1B, PAN3) from the negatives;
-    - for gates 2/3: more seed members, a progressive structure-based seed, or revised gates.
+  - Gate 1 passes, since proteins KLIFS lists as kinases are now left out of the negatives
+    (decided).
+  - Option b, the structure-based seed, was built and measured on tune-B, and not adopted:
+    about one point of gain, within noise (`docs/families/f1-review.md`).
+  - Waiting on the user: revised gates 2/3 (option c), frozen before the test half is scored
+    once with the committed engine.
   - F2 (the store, coloring and the panel) waits on F1.
 
 - **Sites of metabolism in the Browser (2026-12-08, Windows).** The overlay the user asked for

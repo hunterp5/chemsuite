@@ -64,6 +64,12 @@ KLIFS = "https://klifs.net/api"
 INTERPRO = "https://www.ebi.ac.uk/interpro/api/entry/pfam/{}/?annotation=alignment:seed"
 UNIPROT = "https://rest.uniprot.org/uniprotkb/stream?format=fasta&query={}"
 RCSB = "https://files.rcsb.org/download/{}.cif"
+RCSB_SEARCH = "https://search.rcsb.org/rcsbsearch/v2/query"
+#: chains asked of RCSB per seed member, best resolution first; the first that holds a kinase
+#: domain is the structural seed's chain
+SEED_CHAINS = 15
+#: positions a chain must have numbered and modeled between PKA 40 and 300 to be kept
+SEED_COVER = 200
 AGENT = "chemsuite-bench/0 (+https://github.com/hunterp5/chemsuite)"
 PAUSE_S = 0.5  # between KLIFS calls: no rate limit is stated, so be polite
 
@@ -179,6 +185,86 @@ def fetch() -> None:
               structure_ID=sid)  # fmt: skip
         cached(ROOT / "pdb" / f"{s['pdb']}.cif", RCSB.format(s["pdb"]))
     print(f"{len(chosen) - 1} kinases with a structure", file=sys.stderr)
+
+
+def seed_structures() -> dict[str, str]:
+    """The chain (``1ABC.A``) of each Pfam seed member that holds its kinase domain: RCSB's
+    chains for its UniProt accession, best resolution first (PDB data is CC0), the first the
+    engine finds a domain in with :data:`SEED_COVER` positions modeled. "" when none does."""
+    path = ROOT / "seedpdb" / "chosen.json"
+    chosen = json.loads(path.read_text()) if path.exists() else {}
+    for accession in sorted(seed_accessions()):
+        if accession not in chosen:
+            chosen[accession] = first_kinase_chain(accession)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps(chosen, indent=1))
+    return chosen
+
+
+def first_kinase_chain(accession: str) -> str:
+    from chemsuite.macromolecule.structure import io
+
+    candidates = cached_json(ROOT / "seedpdb" / "rcsb" / f"{accession}.json",
+                             lambda: rcsb_chains(accession))  # fmt: skip
+    for ident in candidates:
+        code, chain = ident.split(".")
+        path = ROOT / "pdb" / f"{code.lower()}.cif"
+        try:
+            cached(path, RCSB.format(code.lower()))
+            structure = io.read(path)
+        except (OSError, ValueError, RuntimeError, urllib.error.HTTPError):
+            continue
+        if kinase_cover(structure, chain) >= SEED_COVER:
+            return ident
+    return ""
+
+
+def kinase_cover(structure, chain_name: str) -> int:
+    """Positions of the chain numbered PKA 40–300 by the engine and modeled."""
+    from chemsuite.macromolecule.families import data, search
+    from chemsuite.macromolecule.structure import sequence
+
+    family = data.load("kinase")
+    for chain in sequence.chain_sequences(structure):
+        if structure.chain_name[chain.chain] != chain_name:
+            continue
+        best = 0
+        for numbering, _ in search.scan(chain.letters, family):
+            inside = (numbering >= 40) & (numbering <= 300) & (chain.residue_at >= 0)
+            best = max(best, int(inside.sum()))
+        return best
+    return 0
+
+
+def cached_json(path: Path, make: Callable[[], list]) -> list:
+    if path.exists():
+        return json.loads(path.read_text())
+    value = make()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value))
+    time.sleep(PAUSE_S)
+    return value
+
+
+def rcsb_chains(accession: str) -> list[str]:
+    query = {
+        "query": {"type": "terminal", "service": "text", "parameters": {
+            "attribute": "rcsb_polymer_entity_container_identifiers."
+                         "reference_sequence_identifiers.database_accession",
+            "operator": "exact_match", "value": accession}},
+        "return_type": "polymer_instance",
+        "request_options": {
+            "sort": [{"sort_by": "rcsb_entry_info.resolution_combined", "direction": "asc"}],
+            "paginate": {"start": 0, "rows": SEED_CHAINS}},
+    }  # fmt: skip
+    request = urllib.request.Request(RCSB_SEARCH, data=json.dumps(query).encode(),
+                                     headers={"Content-Type": "application/json",
+                                              "User-Agent": AGENT})  # fmt: skip
+    with urllib.request.urlopen(request, timeout=120, context=_context()) as response:
+        body = response.read()
+    if not body:  # RCSB answers 204 with no body when nothing matches
+        return []
+    return [hit["identifier"] for hit in json.loads(body)["result_set"]]
 
 
 def clan_families() -> list[str]:
@@ -471,12 +557,16 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="step", required=True)
     sub.add_parser("fetch")
+    sub.add_parser("fetch-seeds", help="the seed members' kinase chains (f1-review, option b)")
     scoring = sub.add_parser("score")
     scoring.add_argument("--method", choices=sorted(METHODS), default="pka-pairwise")
     scoring.add_argument("--tune", action="store_true", help="hide the test half")
     args = parser.parse_args()
     if args.step == "fetch":
         fetch()
+    elif args.step == "fetch-seeds":
+        found = seed_structures()
+        print(f"{sum(map(bool, found.values()))} of {len(found)} seed members have a kinase chain")
     else:
         score(args.method, args.tune)
 

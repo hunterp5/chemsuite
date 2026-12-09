@@ -1,8 +1,8 @@
 # Family Regions F1 review: the kinase engine (interim)
 
 Part of [FAMILY_PLAN.md](../FAMILY_PLAN.md). Measured 2026-12-09 on the **tune half only**. The
-test half has not been scored: it is scored once, after the settings are frozen. Gates 1–3 do
-not pass yet, and the next step needs the user's decision (below).
+test half has not been scored: it is scored once, after the settings are frozen. Gate 1 passes,
+gates 2–3 do not, and option b was built and not adopted (below).
 
 ## What was built
 
@@ -119,6 +119,54 @@ than the profile: 41.4% against 69.5%.
 
 So structure does carry the information the profile lacks in the linker–αD and αE regions. A
 single rigid reference is the wrong way to use it.
+
+## Option b, the structure-based seed (built and measured 2026-12-09)
+
+The user chose b. It was measured on a split of the tune half: tune-A, by CRC32 of the name
+plus "/seed", supplies seed structures, and tune-B (58 structures) measures. On tune-B, one
+structure is 1.7 points. The test half was not touched.
+
+**The seed.**
+- Each seed member's chain comes from RCSB by its UniProt accession, best resolution first.
+  The first chain in which the engine numbers at least 200 modeled positions of PKA 40–300 is
+  kept: `families_bench.py fetch-seeds`.
+- 40 of the 145 seed members have such a chain. They are mostly tyrosine kinases, like the
+  Pfam seeds. Tune-A adds 66 more.
+- The library grows outward from 1ATP chain E, closest by sequence first. Each structure is
+  numbered by voting over its 8 closest numbered structures. The votes come from
+  `align/structural.py` correspondences, fitted lobe by lobe (N-lobe up to PKA 120, C-lobe
+  from 121), kept in increasing order and filled from the sequence numbering.
+- A profile with PKA's own numbers as columns is built from the numbered library. The Pfam
+  profiles keep membership.
+
+| tune-B | residues | structures |
+|---|---|---|
+| Pfam profiles (as shipped) | 94.3% | 72.4% |
+| structural profile, 41 structures (seed members) | 94.1% | 72.4% |
+| structural profile, 107 structures (seed members and tune-A) | 94.9% | 72.4% |
+| each chain numbered by its own coordinates against the 107, k = 3 / 8 | 95.0 / 94.8% | 69.0 / 70.7% |
+| majority of the three numberings | 95.4% | 74.1% |
+
+**Verdict: not adopted.**
+- The best gain is about one point of residues and one structure, which is within noise at this
+  size.
+- The vote would ship CA coordinates and fit coordinates at run time. That fit breaks chains in
+  other conformations: FGFR1 4uwb, which is DFG-out, loses its DFG.
+- The shipped engine is unchanged.
+
+**Where the losses are.** The Pfam profile and the coordinate vote agree on 4,551 tune-B
+pocket residues, and KLIFS differs on 65 of them (1.4%), mostly Trb1/2. So the truth is not the
+ceiling. The misses are where the two methods disagree. Neither sequence nor a rigid fit settles
+those places, especially in the variable linker–αD and αE segments.
+
+**What 85% of structures asks for.**
+- On the full tune half, 39 of 128 structures fail. Twelve of them are the divergent
+  pseudokinases: Trb1/2, SgK223/269/495, VRK1–3, Haspin, PAN3, BUB1 and BUBR1. Even with
+  those failing, a method could reach at most 116/128, 90.6%.
+- To reach 85% (109 structures), a method must get all but 7 of the other 116 right. The engine
+  gets 89 of them.
+- The other 27 failures are mostly one segment off by one or two residues. Four misses out of
+  about 85 already fail a structure.
 
 ## Decisions for the user
 
