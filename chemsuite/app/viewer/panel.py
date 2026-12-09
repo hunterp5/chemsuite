@@ -574,16 +574,14 @@ class StructureViewer(ToolPanel):
         return (self.sites.isoform_name(), self.sites.picked_atom())
 
     def _marks(self, name: str, mol: Chem.Mol) -> Marks:
-        """What the sites overlay marks on the row shown: nothing while it is off, the atom
-        picked in the list alone while one is picked, else the best few."""
+        """What the sites overlay marks on the row shown: nothing while it is off, else the
+        best few, with the atom picked in the list (marked too, if it was not) emphasized."""
         ranked = self.sites.ranked((name, self.oid), mol)
         if not ranked:
             return Marks()
         picked = self.sites.picked_atom()
-        if picked >= 0:
-            ranked = [site for site in ranked if site.atom == picked]
-        scores, notes = self.sites.marks(ranked, mol)
-        return Marks(scores, notes)
+        scores, notes = self.sites.marks(ranked, mol, picked)
+        return Marks(scores, notes, emphasis=picked if picked in notes else -1)
 
     def _sites_changed(self, *_args) -> None:
         """The overlay was switched on or off, or another isoform chosen."""
@@ -591,7 +589,7 @@ class StructureViewer(ToolPanel):
         self.refresh()
 
     def _site_picked(self, _atom: int) -> None:
-        """An atom was picked in the ranked list: mark it alone."""
+        """An atom was picked in the ranked list: emphasize it among the marks."""
         self._draw_2d()
 
     def _fill_sites(self) -> None:

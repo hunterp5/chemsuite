@@ -99,6 +99,9 @@ _HIGHLIGHT = (0.93, 0.44, 0.18)
 _PAPER, _INK = (1.0, 1.0, 1.0), (0.12, 0.12, 0.12)
 #: How far each weaker rank fades toward the background, and as far as fading goes.
 _FADE_STEP, _FADE_MOST = 0.34, 0.68
+#: How far the other marks fade back while one atom is emphasized, and how much larger the
+#: emphasized atom's highlight is drawn than RDKit's own (0.3 of a bond).
+_FADE_BEHIND, _EMPHASIS_RADIUS = 0.6, 0.5
 
 
 def graded_colors(
@@ -143,6 +146,42 @@ def scored_colors(
         share = max(0.0, min(1.0, score / best)) if best > 0 else 0.0
         colors[atom] = _faded(background, _FADE_MOST * (1.0 - share))
     return colors
+
+
+def emphasized(
+    colors: Mapping[int, tuple[float, float, float]], atom: int, dark: bool = False
+) -> dict[int, tuple[float, float, float]]:
+    """*colors* with *atom* drawn in full strength and every other atom faded back toward the
+    background, keeping their shading relative to each other: one atom brought forward with
+    the rest still there for context. *atom* indexes the drawing, as *colors* does."""
+    background = _INK if dark else _PAPER
+    paper_red, paper_green, paper_blue = background
+    keep = 1.0 - _FADE_BEHIND
+    shown = {
+        index: (
+            red * keep + paper_red * _FADE_BEHIND,
+            green * keep + paper_green * _FADE_BEHIND,
+            blue * keep + paper_blue * _FADE_BEHIND,
+        )
+        for index, (red, green, blue) in colors.items()
+    }
+    shown[atom] = _HIGHLIGHT
+    return shown
+
+
+def emphasis_radii(atom: int) -> dict[int, float]:
+    """The highlight radius for *atom* when it is emphasized (see :func:`emphasized`), for
+    :func:`render_png`'s *highlight_radii*."""
+    return {atom: _EMPHASIS_RADIUS}
+
+
+def drawn_index(shown: Chem.Mol, atom: int) -> int | None:
+    """*atom* of the molecule as given, as an atom of *shown*, or None when it is not drawn
+    (a hydrogen left out of a 3D structure)."""
+    where = _drawn_index(shown)
+    if where is None:
+        return atom if 0 <= atom < shown.GetNumAtoms() else None
+    return where.get(atom)
 
 
 def drawn_highlight(
@@ -219,6 +258,7 @@ def render_png(
     highlight_atoms: list[int] | None = None,
     highlight_bonds: list[int] | None = None,
     highlight_colors: Mapping[int, tuple[float, float, float]] | None = None,
+    highlight_radii: Mapping[int, float] | None = None,
     atom_notes: Mapping[int, str] | None = None,
     attachments: bool = False,
     stereo_labels: bool = False,
@@ -228,7 +268,8 @@ def render_png(
     *scale* is the device pixel ratio (2 on Retina/HiDPI screens), so lines and labels stay the
     same physical size on every display. Highlight indices refer to :func:`depiction_mol`'s
     atoms and bonds (the same as *mol*'s unless *mol* is 3D); *highlight_colors* gives an atom
-    a color of its own (see :func:`graded_colors`) instead of the one color for all.
+    a color of its own (see :func:`graded_colors`) instead of the one color for all, and
+    *highlight_radii* a larger or smaller highlight (in bond lengths; RDKit's own is 0.3).
     *atom_notes* writes a small label beside the atoms it names (see :func:`drawn_notes`),
     leaving the molecule given untouched. With *attachments*, dummy atoms (``*``) are drawn
     as attachment points (a wavy line) and methyl
@@ -266,6 +307,7 @@ def render_png(
                 highlightAtoms=highlight_atoms or [],
                 highlightBonds=highlight_bonds or [],
                 highlightAtomColors=dict(highlight_colors or {}),
+                highlightAtomRadii={int(a): float(r) for a, r in (highlight_radii or {}).items()},
             )
         except (RuntimeError, ValueError):  # e.g. a structure that cannot be kekulized
             drawer = rdMolDraw2D.MolDraw2DCairo(max(int(width), 1), max(int(height), 1))

@@ -2138,7 +2138,9 @@ run. The nine are scored in one pass and kept, so changing the isoform is immedi
 - **On the drawing**, up to five atoms are marked, strongest first, each labeled with its
   name. An atom scoring less than a tenth of the best is not marked: a molecule with one
   clear site is drawn with one.
-- **Pick an atom** in the list to mark that one alone, wherever it comes in the ranking.
+- **Pick an atom** in the list to emphasize it on the drawing: it is drawn larger and in full
+  color, and the other marks fade back but stay. An atom too weak to be marked is marked
+  while it is picked, wherever it comes in the ranking.
 - **In 3D**, pointing at an atom adds its score to the name in the tooltip. The atoms are not
   shaded in 3D; the list and the tooltips carry the scores there.
 - A row with no structure, or one the model cannot read, shows an empty list.

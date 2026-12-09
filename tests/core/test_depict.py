@@ -186,6 +186,26 @@ def test_scored_highlight_shades_by_the_score_itself_not_the_ranking() -> None:
     assert scored_colors(()) == {}
 
 
+def test_an_emphasized_atom_comes_forward_and_the_others_fade_back_in_order() -> None:
+    from chemsuite.core.depict import emphasis_radii, emphasized, scored_colors
+
+    colors = scored_colors(((7, 0.80), (3, 0.40), (9, 0.08)))
+    shown = emphasized(colors, 9)
+    assert shown[9] == depict._HIGHLIGHT  # the weakest atom, picked, in full strength
+    assert sum(shown[7]) > sum(colors[7])  # the best fades toward white paper
+    assert sum(shown[7]) < sum(shown[3])  # but stays stronger than the second
+    on_dark = emphasized(colors, 9, dark=True)
+    assert sum(on_dark[7]) < sum(colors[7])  # on the dark theme, toward the dark base
+
+    mol = Chem.MolFromSmiles("CC(=O)Nc1ccc(O)cc1")
+    plain = render_png(mol, 200, 150, highlight_atoms=[3], highlight_colors=colors)
+    radii = emphasis_radii(3)
+    larger = render_png(
+        mol, 200, 150, highlight_atoms=[3], highlight_colors=colors, highlight_radii=radii
+    )
+    assert plain != larger
+
+
 def test_atom_notes_follow_the_hydrogens_a_drawing_leaves_out_and_leave_the_molecule_alone() -> (
     None
 ):

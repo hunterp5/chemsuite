@@ -28,7 +28,10 @@ from rdkit import Chem
 from chemsuite.core.depict import (
     depiction_mol,
     drawn_highlight,
+    drawn_index,
     drawn_notes,
+    emphasis_radii,
+    emphasized,
     render_png,
     scored_colors,
 )
@@ -41,11 +44,13 @@ RESIZE_MS = 60
 class Marks:
     """Atoms marked on a drawing, in the molecule's own numbering: *scores* shades them (best
     first, as :func:`~chemsuite.core.depict.scored_colors` wants them) and *notes* writes a
-    small label beside each. The colors themselves are left to the drawing, which alone knows
-    whether it is drawn light or dark."""
+    small label beside each. *emphasis*, when it is not -1, is one of them brought forward:
+    drawn larger and in full strength, the others faded back. The colors themselves are left
+    to the drawing, which alone knows whether it is drawn light or dark."""
 
     scores: Sequence[tuple[int, float]] = ()
     notes: Mapping[int, str] = field(default_factory=dict)
+    emphasis: int = -1
 
     def __bool__(self) -> bool:
         return bool(self.scores or self.notes)
@@ -64,6 +69,10 @@ def structure_image(
     marked = marks or Marks()
     shown = depiction_mol(mol)
     atoms, colors = drawn_highlight(shown, marked.scores, dark, shade=scored_colors)
+    radii: dict[int, float] = {}
+    if marked.emphasis >= 0 and (front := drawn_index(shown, marked.emphasis)) in colors:
+        colors = emphasized(colors, front, dark)
+        radii = emphasis_radii(front)
     png = render_png(
         shown,
         int(width * dpr),
@@ -72,6 +81,7 @@ def structure_image(
         dark=dark,
         highlight_atoms=atoms,
         highlight_colors=colors,
+        highlight_radii=radii,
         atom_notes=drawn_notes(shown, marked.notes),
         stereo_labels=True,
     )

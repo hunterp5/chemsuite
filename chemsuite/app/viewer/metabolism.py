@@ -92,7 +92,8 @@ class SitesBar:
         self.list = ResultTable(HEADERS)
         self.list.horizontalHeader().setStretchLastSection(True)
         self.list.setToolTip(
-            "Every atom of the row shown, ranked for this isoform; pick one to mark it alone"
+            "Every atom of the row shown, ranked for this isoform; pick one to emphasize it "
+            "on the structure"
         )
         self.list.itemSelectionChanged.connect(lambda: picked(self.picked_atom()))
         self.list.hide()
@@ -161,16 +162,19 @@ class SitesBar:
 
     # -- what the drawing and the list show --------------------------------------------------
     def marks(
-        self, ranked: Sequence[MetaboliteSite], mol: Chem.Mol | None
+        self, ranked: Sequence[MetaboliteSite], mol: Chem.Mol | None, picked: int = -1
     ) -> tuple[list[tuple[int, float]], dict[int, str]]:
         """The atoms to shade (``(atom, score)``, best first) and the names written beside
-        them: at most :data:`MARKED`, and only those near the best (:data:`FLOOR`).
+        them: at most :data:`MARKED`, and only those near the best (:data:`FLOOR`), with the
+        atom *picked* in the list added after them wherever it comes in the ranking.
 
         The name is what the drawing cannot otherwise say — which atom of the list this is.
         The score is said by the shading, and exactly by the list.
         """
         top = ranked[0].score if ranked else 0.0
         best = [site for site in ranked[:MARKED] if site.score > 0 and site.score >= top * FLOOR]
+        if picked not in {site.atom for site in best}:
+            best += [site for site in ranked if site.atom == picked]
         scores = [(site.atom, site.score) for site in best]
         return scores, {site.atom: atom_name(mol, site.atom) for site in best}
 

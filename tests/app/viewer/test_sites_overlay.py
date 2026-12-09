@@ -124,16 +124,25 @@ def test_switching_isoform_reranks_without_scoring_the_molecule_again(drugs, mon
     assert _scores(panel) != first
 
 
-def test_picking_an_atom_in_the_list_marks_that_atom_alone(drugs) -> None:
+def test_picking_an_atom_in_the_list_emphasizes_it_among_the_marks(drugs) -> None:
     panel = _browser(drugs)
     panel.sites.action.setChecked(True)
-    assert len(panel.depiction.marks.scores) == 1
+    [(best, _)] = panel.depiction.marks.scores
+    assert panel.depiction.marks.emphasis == -1
     row = 4  # an atom well down the ranking, which would not be marked on its own
     atom = panel.sites.list.row_data(row)
     panel.sites.list.selectRow(row)
     assert panel.sites.picked_atom() == atom
-    assert [a for a, _ in panel.depiction.marks.scores] == [atom]
-    assert panel.depiction.marks.notes == {atom: _names(panel)[row]}
+    assert [a for a, _ in panel.depiction.marks.scores] == [best, atom]  # the best stays
+    assert panel.depiction.marks.notes[atom] == _names(panel)[row]
+    assert panel.depiction.marks.emphasis == atom
+
+    panel.sites.list.selectRow(0)  # the best atom itself: brought forward, not added twice
+    assert [a for a, _ in panel.depiction.marks.scores] == [best]
+    assert panel.depiction.marks.emphasis == best
+
+    panel.sites.list.clearSelection()
+    assert panel.depiction.marks.emphasis == -1
 
 
 def test_a_row_with_no_structure_empties_the_list_rather_than_failing(drugs) -> None:
