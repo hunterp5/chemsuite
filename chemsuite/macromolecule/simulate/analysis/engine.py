@@ -117,7 +117,7 @@ class Profile:
     labels: tuple[str, ...]  # each residue's or atom's label
     residues: tuple[int, ...]  # each one's residue index
     values: np.ndarray
-    colour: bool = False  # color the protein by it
+    color: bool = False  # color the protein by it
 
 
 @dataclass(frozen=True)
@@ -283,14 +283,14 @@ def _rmsf(s: Structure, item: Resolved, frames: np.ndarray) -> Profile:
     of, on = item.sets
     values = fits.rmsf(frames, of, on)
     m = item.measure
-    colour = bool(m.get("colour"))
+    color = bool(m.get("color"))
     if m.get("per") == BY_ATOM:
         labels = tuple(s.atom_label(int(a)) for a in of)
         return Profile(m.name, UNITS[RMSF], labels, tuple(int(r) for r in s.residue_of[of]),
-                       values, colour)  # fmt: skip
+                       values, color)  # fmt: skip
     residues, means = fits.per_residue(values, s.residue_of[of])
     labels = tuple(s.residue_label(int(r)) for r in residues)
-    return Profile(m.name, UNITS[RMSF], labels, tuple(int(r) for r in residues), means, colour)
+    return Profile(m.name, UNITS[RMSF], labels, tuple(int(r) for r in residues), means, color)
 
 
 def default_name(kind: str, labels: Sequence[str]) -> str:

@@ -5,6 +5,17 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **Trajectory Analysis (2026-12-10, Windows): T0-T1 done; T2 next.**
+  - Plan approved: `docs/MD_ANALYSIS_PLAN.md` (phases T0–T4: T1 measures, T2 interaction
+    occupancy between any two selections with water bridges, T3 stability and structure — Rg,
+    SASA, secondary structure, φ/ψ/χ1, H-bond counts, equilibration — T4 PCA/DCCM, later).
+  - T1 built: the `md_measures` part, `simulate/analysis/` (engine, batched Kabsch, geometry),
+    the Trajectory Analysis pane (`ui/md_analysis.py`, opened by Analyze… in Simulations) and the
+    bridge `tools/macromolecule/md/analysis/`. D4's analysis is the Overview measure.
+  - Gates 1-3 and 8 pass against cpptraj (WSL env `AmberTools26`):
+    `scripts/review/md_analysis_bench.py RUN_FOLDER OUT_FOLDER` on a cached run (4UJ1 used).
+    T3 needs a `cs-md-bench` env with MDTraj and pymbar for SASA and equilibration.
+
 - **Density maps (2026-12-10, Windows): V0-V3 done; V4 next.**
   - Plan approved: `docs/DENSITY_PLAN.md` (phases V0–V5, ROADMAP §7a item 9). Measurements and
     the proposed gates and size cap (1 GiB): `docs/density/v0-review.md`, made by

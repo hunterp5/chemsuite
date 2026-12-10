@@ -62,9 +62,9 @@ BELOW, ABOVE = "below", "above"
 
 #: the settings each kind takes, and their defaults
 DEFAULTS: dict[str, dict[str, Any]] = {
-    OVERVIEW: {"ligand": "", "cutoff": 2.0, "colour": True, "clusters": True},
+    OVERVIEW: {"ligand": "", "cutoff": 2.0, "color": True, "clusters": True},
     RMSD: {"reference": FIRST},
-    RMSF: {"per": BY_RESIDUE, "colour": False},
+    RMSF: {"per": BY_RESIDUE, "color": False},
     DISTANCE: {"cutoff": 0.0, "side": BELOW},  # 0: no cutoff
     ANGLE: {"cutoff": 0.0, "side": BELOW},
     DIHEDRAL: {"cutoff": 0.0, "side": BELOW},

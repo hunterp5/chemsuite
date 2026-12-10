@@ -81,7 +81,7 @@ def preset_measures(ctx: ToolContext, protein: str, preset: str) -> list[Measure
         on_pocket = (AtomSet(LIGAND_HEAVY), AtomSet(POCKET))
         out.append(Measure("", protein, RMSD, "RMSD Ligand on Pocket", on_pocket,
                            {"reference": STRUCTURE}))  # fmt: skip
-    out.append(Measure("", protein, RMSF, "RMSF Cα", calphas, {"colour": True}))
+    out.append(Measure("", protein, RMSF, "RMSF Cα", calphas, {"color": True}))
     return out
 
 
@@ -145,7 +145,7 @@ def settings(measure: Measure) -> str:
         return f"Against the {REFERENCE_TITLES[measure.get('reference')]}"
     if measure.kind == RMSF:
         per = "Per atom" if measure.get("per") == BY_ATOM else "Per residue"
-        return f"{per}, colors" if measure.get("colour") else per
+        return f"{per}, colors" if measure.get("color") else per
     if measure.kind in GEOMETRY:
         cutoff = float(measure.get("cutoff"))
         if cutoff <= 0:
@@ -154,7 +154,7 @@ def settings(measure: Measure) -> str:
         side = "≥" if measure.get("side") == ABOVE else "≤"
         return f"Frames {side} {cutoff:g} {unit}"
     out = [f"Clusters at {float(measure.get('cutoff')):g} Å"]
-    if measure.get("colour"):
+    if measure.get("color"):
         out.append("RMSF colors")
     if measure.get("clusters"):
         out.append("cluster rows")

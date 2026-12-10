@@ -70,17 +70,17 @@ def show(
         open_rmsf_table(ctx, results, name)
     if results.series:
         open_summary_table(ctx, results, name)
-    wants_colour = any(m.get("colour") for m, _f, _r in overviewed)
-    wants_colour = wants_colour or any(p.colour for p in results.profiles)
+    wants_color = any(m.get("color") for m, _f, _r in overviewed)
+    wants_color = wants_color or any(p.color for p in results.profiles)
     wants_rows = any(rows for _m, _f, rows in overviewed)
-    if not fresh and (wants_colour or wants_rows):
+    if not fresh and (wants_color or wants_rows):
         said.append(f"{record.protein} changed meanwhile, so it was not colored and no "
                     "cluster rows were added")  # fmt: skip
         return said
     for measure, found, rows in overviewed:
         said.extend(_overview(ctx, session_, record, measure, found, rows))
     for profile in results.profiles:
-        if profile.colour and colour_by(session_, record.protein, profile.residues,
+        if profile.color and color_by(session_, record.protein, profile.residues,
                                         profile.values):  # fmt: skip
             said.append(f"colored by {profile.name}")
     return said
@@ -94,7 +94,7 @@ def _session(ctx: ToolContext):
 
 def _overview(ctx, session, record, measure: Measure, found: fa.RunAnalysis, rows) -> list[str]:
     said = []
-    if measure.get("colour") and colour_by(session, record.protein, found.rmsf_residues,
+    if measure.get("color") and color_by(session, record.protein, found.rmsf_residues,
                                            found.rmsf):  # fmt: skip
         s = session.display(record.protein).structure
         labels = ", ".join(s.residue_label(r) for r in found.most_mobile())
@@ -170,7 +170,7 @@ def rmsf_grade(values: np.ndarray) -> np.ndarray:
     return np.searchsorted(np.asarray(RMSF_BOUNDS), np.asarray(values), side="right")
 
 
-def colour_by(session, protein: str, residues: Sequence[int], values: Sequence[float]) -> int:
+def color_by(session, protein: str, residues: Sequence[int], values: Sequence[float]) -> int:
     """Color each of *residues* of *protein* by the grade of its RMSF in *values*; the selection
     is kept. Returns how many residues were colored."""
     shown = session.display(protein)

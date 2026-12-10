@@ -116,13 +116,16 @@ The comparators run outside the app, in WSL, only for measurement. None is a dep
   SASA and equilibration.
 
 No comparator code is copied: each measure is written from its paper or from the definitions
-above. Their outputs on our sample runs become fixture numbers in `tests/data/md_analysis/`, so
-the gates run without the comparators.
+above. The gates are measured locally by `scripts/review/md_analysis_bench.py` against a run
+in chemsuite's cache; no comparator output is committed, and the tests check known answers on
+synthetic frames instead.
 
 ## Gates
 
-Measured on the crambin run and the 1ATP run of `samples/` (local, not committed), compared to
-cpptraj on the same DCD with the same atoms.
+Compared to cpptraj on the same frames with the same atoms, by
+`scripts/review/md_analysis_bench.py RUN_FOLDER OUT_FOLDER`. The plan named the crambin and 1ATP
+runs; T1 was measured on the cached 1,000-frame 4UJ1 run instead, the longest run on this machine
+with a ligand.
 
 1. **RMSD** (first-frame, structure and average references; Cα, backbone, a typed residue range,
    ligand fitted on the pocket): every frame within 1e-3 Å of cpptraj.
@@ -183,7 +186,7 @@ user before anything changes.
     `tests/macromolecule/workspace/test_md_measures.py`, `tests/macromolecule/ui/
     test_md_analysis.py` and `tests/tools/macromolecule/md/analysis/test_run.py` (D4's
     assertions kept, plus measures of one's own, the presets, the viewer's measurements and the
-    dialog). The gate scripts are not committed: they read a run in the local cache.
+    dialog). The gate is `scripts/review/md_analysis_bench.py`, run on a run in the local cache.
 - **T2: interaction occupancy.**
   - Contacts between any two sets, by kind, with water bridges from whole-box runs.
   - Residue-pair and atom-pair occupancy, a timeline column per pair, and the bar plot.

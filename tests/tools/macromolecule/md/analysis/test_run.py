@@ -153,7 +153,7 @@ def test_measures_of_ones_own_give_series_profiles_and_a_summary(kinase, qtbot, 
     kept.add(Measure("", "1ATP", RMSD, "ATP", (AtomSet("resn ATP and not hydrogen"),
                                                AtomSet("polymer and name CA"))))  # fmt: skip
     loop = (AtomSet("resi 50-60 and name CA"), AtomSet("polymer and name CA"))
-    kept.add(Measure("", "1ATP", RMSF, "Loop", loop, {"colour": True}))
+    kept.add(Measure("", "1ATP", RMSF, "Loop", loop, {"color": True}))
     opened = opening(kinase)
     before = shown.colours.copy()
     analysed(ctx, qtbot, record.key, 0.0, 2)

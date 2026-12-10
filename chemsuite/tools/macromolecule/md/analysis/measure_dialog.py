@@ -179,7 +179,7 @@ class MeasureDialog(ToolDialog):
 
     def _method(self, kind: str, params: dict) -> None:
         self.reference = self.per = self.cutoff = self.side = None
-        self.colour = self.clusters = None
+        self.color = self.clusters = None
         if kind == RMSD:
             method = self.section("Method")
             self.reference = method.row(
@@ -196,10 +196,10 @@ class MeasureDialog(ToolDialog):
                 help="A residue's RMSF is the mean of its measured atoms'.",
             )  # fmt: skip
             output = self.section("Output")
-            self.colour = output.row("", QCheckBox("Color Protein"),
+            self.color = output.row("", QCheckBox("Color Protein"),
                                      help="Color each residue by its RMSF: blue under 0.75 Å, "
                                      "then 1.25, 2 and 3 Å, red beyond.")  # fmt: skip
-            self.colour.setChecked(bool(params["colour"]))
+            self.color.setChecked(bool(params["color"]))
         elif kind in GEOMETRY:
             method = self.section("Method")
             unit = " Å" if kind == DISTANCE else "°"
@@ -221,7 +221,7 @@ class MeasureDialog(ToolDialog):
                 "on the pocket) join it (the GROMOS method).",
             )  # fmt: skip
             output = self.section("Output")
-            self.colour = output.row("", QCheckBox("Color by RMSF"),
+            self.color = output.row("", QCheckBox("Color by RMSF"),
                                      help="Color each residue of the protein by how far its "
                                      "α-carbon moved about its mean place: blue under 0.75 Å, "
                                      "then 1.25, 2 and 3 Å, red beyond.")  # fmt: skip
@@ -229,7 +229,7 @@ class MeasureDialog(ToolDialog):
                                        help="A row in this table per cluster of the ligand's "
                                        "poses, largest first: the representative pose, its "
                                        "frame and the share of frames.")  # fmt: skip
-            self.colour.setChecked(bool(params["colour"]))
+            self.color.setChecked(bool(params["color"]))
             self.clusters.setChecked(bool(params["clusters"]))
 
     # -- the viewer ---------------------------------------------------------------------------
@@ -267,8 +267,8 @@ class MeasureDialog(ToolDialog):
             params["cutoff"] = float(self.cutoff.value())
         if self.side is not None:
             params["side"] = self.side.currentData()
-        if self.colour is not None:
-            params["colour"] = self.colour.isChecked()
+        if self.color is not None:
+            params["color"] = self.color.isChecked()
         if self.clusters is not None:
             params["clusters"] = self.clusters.isChecked()
         if self.ligand is not None:
