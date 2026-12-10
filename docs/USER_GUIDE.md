@@ -2810,8 +2810,15 @@ structure itself, never a frame.
 
 - Each frame is fitted on its α-carbons onto the structure as shown. A run's complex drifts
   and turns in its box, and fitting keeps the trajectory over the crystal.
-- The water and ions the run added are not drawn. Parts left out of the run stay where the
-  structure has them.
+- Parts left out of the run stay where the structure has them.
+- **Show Box** (beside Play) draws the periodic box around the protein while the run plays. A
+  run at constant pressure has a box that breathes, so the box shown is each frame's own.
+- **Show Solvent** draws the water and ions the run added, each molecule at its image nearest
+  the protein in that frame's box, so the water stays inside the box as the run goes. The
+  frames are read again the first time, with the water, from the frame shown. It is only for a
+  run whose frames hold its water (**Water in Frames**). The solvent cannot be selected or
+  measured.
+- Both go when the run stops playing.
 - A run still going can be played. New frames join as they are written.
 - A run longer than about 512 MB of frames keeps every second frame, or every third, and so on,
   as many as fit.

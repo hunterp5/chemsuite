@@ -108,3 +108,15 @@ def test_a_run_s_solvent_and_box_step_with_its_protein(session) -> None:
     protein.stop_playing()  # its own coordinates: the run's first frame of the rest
     session.all_displays()
     assert held.solvent.frame == 0
+
+
+def test_a_run_s_box_and_solvent_go_when_it_stops_playing(session) -> None:
+    protein = session.display("1CRN")
+    protein.play(np.repeat(protein.structure.coords[:1], 2, axis=0), 1.0, "run")
+    held = shown_of(session, source="run")
+    held.played = True
+    session.solvation.put("1CRN", held)
+    assert held.solvent in session.all_displays() and session.solvation.cells(session.displays)
+    protein.stop_playing()  # as the models bar's ✕ does, the bridge not asked
+    assert held.solvent not in session.all_displays()
+    assert not session.solvation.cells(session.displays)

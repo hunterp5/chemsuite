@@ -56,6 +56,7 @@ class Shown:
     transform: np.ndarray
     box: bool = True
     water: bool = True
+    played: bool = False  # a run's: drawn only while that run plays over the protein
 
     def cell(self, frame: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """The cell's vectors, center and transform at *frame* (the last one past the end)."""
@@ -90,7 +91,7 @@ class Solvation:
 
     def drawn(self, proteins: Sequence[displays.Display]) -> list[displays.Display]:
         """The solvent displays to draw: those whose water is on, over a protein shown."""
-        visible = {d.id: d for d in proteins if d.visible}
+        visible = self._over(proteins)
         out = []
         for protein, shown in self.of.items():
             if shown.solvent is None or not shown.water or protein not in visible:
@@ -103,9 +104,15 @@ class Solvation:
 
     def cells(self, proteins: Sequence[displays.Display]):
         """Each cell to draw, (vectors, center, transform), over a protein shown."""
-        visible = {d.id: d for d in proteins if d.visible}
+        visible = self._over(proteins)
         return [shown.cell(self.frame_of(visible[p], shown))
                 for p, shown in self.of.items() if shown.box and p in visible]  # fmt: skip
+
+    def _over(self, proteins: Sequence[displays.Display]) -> dict[str, displays.Display]:
+        """The proteins visible, by id, that what they hold may be drawn over: a run's box and
+        solvent only while that run plays."""
+        return {d.id: d for d in proteins if d.visible and d.id in self.of
+                and (not self.of[d.id].played or d.played == self.of[d.id].source)}  # fmt: skip
 
     @staticmethod
     def frame_of(protein: displays.Display, shown: Shown) -> int:

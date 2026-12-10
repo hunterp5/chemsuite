@@ -58,3 +58,18 @@ def nearest_images(
     shift += lattice[np.argmin(distance, axis=1)]
     counts = np.diff(starts)
     return xyz + np.repeat(shift, counts, axis=0)
+
+
+def box_vectors(cell: np.ndarray) -> np.ndarray:
+    """Each frame's box (k, 3, 3), in reduced form, from a DCD's unit cells (k, 6):
+    ``a, cos γ, b, cos β, cos α, c`` as OpenMM writes them (lengths in Å)."""
+    cell = np.asarray(cell, np.float64).reshape(-1, 6)
+    a, cos_g, b, cos_b, cos_a, c = cell.T
+    sin_g = np.sqrt(np.clip(1.0 - cos_g**2, 1e-12, None))
+    out = np.zeros((len(cell), 3, 3))
+    out[:, 0, 0] = a
+    out[:, 1, 0], out[:, 1, 1] = b * cos_g, b * sin_g
+    out[:, 2, 0] = c * cos_b
+    out[:, 2, 1] = c * (cos_a - cos_b * cos_g) / sin_g
+    out[:, 2, 2] = np.sqrt(np.clip(c**2 - out[:, 2, 0] ** 2 - out[:, 2, 1] ** 2, 0.0, None))
+    return out

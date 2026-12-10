@@ -219,6 +219,37 @@ def test_a_run_plays_over_its_protein_and_the_models_bar_steps_it(opened, qtbot,
     assert playing.wanted(session) == [] and not shown.playing
 
 
+def test_a_playing_run_shows_its_box_and_then_its_solvent(opened, qtbot, tmp_path) -> None:  # noqa: F811
+    from .test_played import whole_run
+
+    ctx = ToolContext(opened)
+    workspace = tool.macromolecule_workspace(ctx)
+    session = workspace.session()
+    shown = session.display("1CRN")
+    record, _xyz, boxes = whole_run(tmp_path, shown.structure, 3)
+    workspace.md_runs.add(record)
+    pane = simulate.show_simulations(ctx, record.key)
+    assert not pane.box.isEnabled() and not pane.water.isEnabled()  # not playing
+    pane.play_run()
+    qtbot.waitUntil(lambda: shown.playing, timeout=30_000)
+    assert pane.box.isEnabled() and pane.water.isEnabled()
+    pane.box.click()
+    held = session.solvation.get("1CRN")
+    assert held is not None and held.box and held.solvent is None and len(held.vectors) == 3
+    shown.set_frame(2)
+    ((vectors, _center, _transform),) = session.solvation.cells(session.displays)
+    assert np.allclose(vectors, boxes[2], atol=1e-3)
+    pane.water.click()  # the frames read again, with the water, from the frame shown
+    qtbot.waitUntil(lambda: session.solvation.get("1CRN").solvent is not None, timeout=30_000)
+    held = session.solvation.get("1CRN")
+    assert held.box and held.water and shown.frame == 2 and pane.water.isChecked()
+    assert held.solvent in session.all_displays() and held.solvent.frame == 2
+    pane.box.click()
+    assert played.shown_run(ctx, record.key) == (False, True)
+    pane.play_run()  # stopped: the run's box and water go with it
+    assert session.solvation.get("1CRN") is None and not pane.water.isEnabled()
+
+
 PYTHON = os.environ.get("CHEMSUITE_OPENMM_PYTHON", "")
 
 

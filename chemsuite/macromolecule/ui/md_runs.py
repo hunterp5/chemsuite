@@ -23,8 +23,9 @@ the whole run has got, the temperature and the speed. The pane is told who to as
 (*stop*), to show its folder (*show_folder*), to forget it (*forget*) and to play its frames over
 its protein or stop playing them (*play*, with *can_play* and *is_playing* to ask), to analyze
 it (*analyze*), and to resume a stopped run or extend a finished one from its checkpoint
-(*resume* and *extend*, with *can_resume* and *can_extend*), so it knows nothing of the jobs,
-the table or the tools.
+(*resume* and *extend*, with *can_resume* and *can_extend*), and to draw the box and solvent of
+a run playing (*show*, with *shown* and *can_show*), so it knows nothing of the jobs, the table
+or the tools.
 """
 
 from __future__ import annotations
@@ -210,6 +211,9 @@ class SimulationsPanel(ToolPanel):
         can_resume: Callable[[str], bool] | None = None,
         extend: Callable[[str], None] | None = None,
         can_extend: Callable[[str], bool] | None = None,
+        show: Callable[[str, bool, bool], None] | None = None,
+        shown: Callable[[str], tuple[bool, bool]] | None = None,
+        can_show: Callable[[str], tuple[bool, bool]] | None = None,
     ) -> None:
         super().__init__()
         self.runs = runs
@@ -222,6 +226,7 @@ class SimulationsPanel(ToolPanel):
         self._analyze = analyze
         self._resume, self._can_resume = resume, can_resume
         self._extend, self._can_extend = extend, can_extend
+        self._show, self._shown, self._can_show = show, shown, can_show
         self._live: dict[str, Live] = {}
         self._disconnects = [runs.changed.connect(lambda _key: self.fill())]
         if scene is not None:  # a run started or stopped playing in the viewer
@@ -267,6 +272,17 @@ class SimulationsPanel(ToolPanel):
                              "bar stepping them; while the run goes, new frames join as they "
                              "are written.")  # fmt: skip
         self.play.clicked.connect(self.play_run)
+        self.box = QPushButton("Show Box")
+        self.box.setCheckable(True)
+        self.box.setToolTip("Draw the periodic box around the protein while the run plays, "
+                            "as each frame's box was.")  # fmt: skip
+        self.box.clicked.connect(self._toggled)
+        self.water = QPushButton("Show Solvent")
+        self.water.setCheckable(True)
+        self.water.setToolTip("Draw the run's water and ions while it plays, each molecule at "
+                              "its image nearest the protein. Only for a run whose frames "
+                              "hold its water.")  # fmt: skip
+        self.water.clicked.connect(self._toggled)
         self.analyze = QPushButton("Analyze…")
         self.analyze.setToolTip("Measure the run: RMSD and interactions per frame in a table "
                                 "of their own, the protein colored by RMSF, and the ligand's "
@@ -282,6 +298,8 @@ class SimulationsPanel(ToolPanel):
         buttons.addWidget(self.stop)
         buttons.addWidget(self.extend)
         buttons.addWidget(self.play)
+        buttons.addWidget(self.box)
+        buttons.addWidget(self.water)
         buttons.addWidget(self.analyze)
         buttons.addStretch(1)
         buttons.addWidget(self.folder)
@@ -360,6 +378,14 @@ class SimulationsPanel(ToolPanel):
         framed = bool(key) and self._can_play is not None and self._can_play(key)
         self.play.setEnabled(on or (framed and self._play is not None))
         self.analyze.setEnabled(framed and self._analyze is not None)
+        able = self._can_show(key) if on and self._can_show is not None else (False, False)
+        drawn = self._shown(key) if on and self._shown is not None else (False, False)
+        for button, can, checked in ((self.box, able[0], drawn[0]),
+                                     (self.water, able[1], drawn[1])):  # fmt: skip
+            button.blockSignals(True)
+            button.setChecked(checked)
+            button.setEnabled(can and self._show is not None)
+            button.blockSignals(False)
         self.folder.setEnabled(record is not None and self._show_folder is not None)
         self.remove.setEnabled(
             record is not None and record.status != RUNNING and self._forget is not None
@@ -415,6 +441,11 @@ class SimulationsPanel(ToolPanel):
             self._play(self.key)
             self._update()
 
+    def _toggled(self) -> None:
+        if self.key and self._show is not None:
+            self._show(self.key, self.box.isChecked(), self.water.isChecked())
+            self._update()
+
     def analyze_run(self) -> None:
         if self.key and self._analyze is not None:
             self._analyze(self.key)
@@ -437,5 +468,6 @@ class SimulationsPanel(ToolPanel):
         self._stop = None
         self._play = self._can_play = self._is_playing = self._analyze = None
         self._resume = self._can_resume = self._extend = self._can_extend = None
+        self._show = self._shown = self._can_show = None
         self._show_folder = None
         self._forget = None

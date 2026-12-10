@@ -507,8 +507,17 @@ drawn"**: the user's decision of 2026-12-10. Phases, each one commit:
   selected, measured, listed or fitted to; the panel draws the cells as a `cell` layer. The
   Systems pane (`ui/md_systems.py`, Tools ▸ Systems, a document part) lists the systems with
   Show Box, Show Solvent, Simulate…, Show Folder and Forget. Nothing shown is saved.
-- **S4, playback:** the whole-box frames' solvent, wrapped into the cell nearest the complex,
-  and the cell following each frame's box.
+- **S4, playback (done 2026-12-10).** The playback reader (`tools/macromolecule/md/played.py`)
+  fits each frame with `kabsch.fit` and keeps the transform, the complex's center and the
+  frame's box (`periodic.box_vectors` from the DCD's `a, cos γ, b, cos β, cos α, c`, which
+  OpenMM writes as `sin(π/2 − angle)`), every frame read so far on the reader (`cells`), so
+  Show Box draws the box as it breathes. Read with `solvent=True`, a run whose frames hold
+  its whole system also yields the solvent, each molecule wrapped in its frame's box about
+  the complex and moved by the frame's fit; the stride counts those atoms. The solvent is
+  read only when first asked for (the frames are read again from the frame shown). The
+  session's `Shown` is marked `played`, so a run's box and water are drawn only while that
+  run plays over the protein, however it stopped. The Simulations pane has Show Box and Show
+  Solvent beside Play.
 - **S5, the dialogs:** Tools ▸ Build System… and the Simulate dialog's new fields.
 
 ## Verification

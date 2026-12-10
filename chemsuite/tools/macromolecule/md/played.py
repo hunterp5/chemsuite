@@ -24,10 +24,15 @@ of it) keep their own positions. A run whose atoms are not all in the structure 
 or prepared again since) is refused with a sentence.
 
 The frames are written unwrapped, so a complex drifts and tumbles through the box; each is fitted
-on its α-carbons onto the structure as shown
-(:func:`chemsuite.macromolecule.simulate.analyse.fitted`), which also lays the trajectory over the
-crystal. A trajectory larger than :data:`MEMORY` keeps every s-th frame. A run still being written
-grows as it goes (:func:`grow`).
+on its α-carbons onto the structure as shown (a Kabsch fit, as
+:func:`chemsuite.macromolecule.simulate.analyse.fitted` makes), which also lays the trajectory over
+the crystal. A trajectory larger than :data:`MEMORY` keeps every s-th frame. A run still being
+written grows as it goes (:func:`grow`).
+
+Each frame's fit, box and complex center are kept too, so the periodic box can be drawn as it
+breathes (System Builder, S4). A run whose frames hold the whole box can be read with its solvent
+as well (``solvent=True``): each water and ion goes to its image nearest the complex in that
+frame's box, then moves with the frame's fit (:mod:`chemsuite.macromolecule.simulate.solvent`).
 """
 
 from __future__ import annotations
@@ -40,12 +45,15 @@ from pathlib import Path
 import numpy as np
 
 from chemsuite.app.document.tools import ToolContext
-from chemsuite.macromolecule.simulate import analyse, trajectory
+from chemsuite.macromolecule.simulate import pipeline, trajectory
+from chemsuite.macromolecule.simulate.periodic import box_vectors, nearest_images
 from chemsuite.macromolecule.simulate.pipeline import SYSTEM
+from chemsuite.macromolecule.simulate.solvent import Solvent, solvent_structure
 from chemsuite.macromolecule.structure import store
 from chemsuite.macromolecule.structure.model import AMINO, NUCLEIC, Structure
 from chemsuite.macromolecule.workspace import played
 from chemsuite.macromolecule.workspace.md_runs import RUNNING, MdRunRecord
+from chemsuite.superpose import kabsch
 
 from ..tool import macromolecule_workspace, say
 
@@ -62,6 +70,19 @@ class PlayError(ValueError):
 
 
 @dataclass
+class Chunk:
+    """Frames read: the structure's positions, and each frame's fit (4×4, the run's frame onto
+    the structure's), its box (None when the file stores none), the complex's center in the run's
+    frame and, when the solvent is read, the solvent placed in the structure's frame."""
+
+    positions: np.ndarray  # float32 (k, n, 3)
+    transforms: np.ndarray  # (k, 4, 4)
+    vectors: np.ndarray | None  # (k, 3, 3) Å
+    centers: np.ndarray  # (k, 3) Å
+    water: np.ndarray | None = None  # float32 (k, m, 3)
+
+
+@dataclass
 class Reader:
     """How a run's frames become positions of the structure's atoms."""
 
@@ -74,32 +95,75 @@ class Reader:
     frame_ps: float
     stride: int = 1
     next: int = 0  # the next frame of the file to read
+    solvent: Solvent | None = None  # the run's added atoms, when they are read too
+    boxed: bool = False  # whether the file stores each frame's box
+    #: every frame read so far: its fit, box and complex center (the box drawn as it breathes)
+    cells: Chunk | None = None
 
-    def positions(self, xyz: np.ndarray) -> np.ndarray:
-        """Frames of the run's atoms (k, len(read), 3), fitted, as frames of the structure."""
-        out = np.repeat(self.base[None], len(xyz), axis=0)
+    def chunk(self, xyz: np.ndarray, cell: np.ndarray | None) -> Chunk:
+        """Frames of the atoms read (k, len(read) [+ the solvent's], 3) as a :class:`Chunk`."""
+        k, n = len(xyz), len(self.read)
+        out = np.repeat(self.base[None], k, axis=0)
         reference = self.base[self.into].astype(np.float64)
-        for k, frame in enumerate(xyz):
-            moved = analyse.fitted(frame.astype(np.float64), reference, self.on)
-            out[k, self.into] = moved
-        return out
+        transforms = np.zeros((k, 4, 4))
+        centers = np.zeros((k, 3))
+        vectors = box_vectors(cell) if cell is not None else None
+        m = len(self.solvent.atoms) if self.solvent is not None else 0
+        water = None if self.solvent is None else np.zeros((k, m, 3), np.float32)
+        for f, frame in enumerate(xyz.astype(np.float64)):
+            own = frame[:n]
+            transform, _rmsd = kabsch.fit(own[self.on], reference[self.on])
+            out[f, self.into] = own @ transform[:3, :3].T + transform[:3, 3]
+            transforms[f], centers[f] = transform, own.mean(axis=0)
+            if water is not None and vectors is not None:
+                placed = nearest_images(frame[n:], self.solvent.starts, vectors[f], centers[f])
+                water[f] = placed @ transform[:3, :3].T + transform[:3, 3]
+        return Chunk(out, transforms, vectors, centers, water)
+
+    def atoms(self) -> np.ndarray:
+        """The frame's atoms read: the structure's, then the solvent's."""
+        if self.solvent is None:
+            return self.read
+        return np.concatenate([self.read, self.solvent.atoms])
 
     def more(self) -> np.ndarray:
         """The frames written since the last read, as the structure's (k, n, 3)."""
+        return self.more_chunk().positions
+
+    def more_chunk(self) -> Chunk:
+        """The frames written since the last read, with their boxes and fits."""
         whole = trajectory.count_frames(self.path)
         chunks = []
+        atoms = self.atoms()
         while self.next < whole:
             last = min(self.next + CHUNK * self.stride, whole)
-            got = trajectory.frames(self.path, first=self.next, last=last, atoms=self.read)
-            chunks.append(self.positions(got.xyz[:: self.stride]))
+            got = trajectory.frames(self.path, first=self.next, last=last, atoms=atoms)
+            cell = got.box[:: self.stride] if got.box is not None and self.boxed else None
+            chunks.append(self.chunk(got.xyz[:: self.stride], cell))
             self.next += math.ceil((last - self.next) / self.stride) * self.stride
-        if not chunks:
-            return np.zeros((0, self.structure.n_atoms, 3), np.float32)
-        return np.concatenate(chunks)
+        if not chunks:  # none new: an empty chunk of the same shapes
+            none = np.zeros((0, len(atoms), 3), np.float32)
+            chunks = [self.chunk(none, np.zeros((0, 6)) if self.boxed else None)]
+        made = Chunk(
+            np.concatenate([c.positions for c in chunks]),
+            np.concatenate([c.transforms for c in chunks]),
+            np.concatenate([c.vectors for c in chunks]) if self.boxed else None,
+            np.concatenate([c.centers for c in chunks]),
+            np.concatenate([c.water for c in chunks]) if self.solvent is not None else None,
+        )
+        cells = self.cells
+        joined = (made.transforms, made.vectors, made.centers) if cells is None else (
+            np.concatenate([cells.transforms, made.transforms]),
+            None if made.vectors is None else np.concatenate([cells.vectors, made.vectors]),
+            np.concatenate([cells.centers, made.centers]),
+        )  # fmt: skip
+        self.cells = Chunk(np.zeros((0, 0, 3), np.float32), *joined)
+        return made
 
 
-def reader(record: MdRunRecord, s: Structure, model: int = 0) -> Reader:
-    """How *record*'s frames map onto *s* (its *model* shown). Raises :class:`PlayError`."""
+def reader(record: MdRunRecord, s: Structure, model: int = 0, *, solvent: bool = False) -> Reader:
+    """How *record*'s frames map onto *s* (its *model* shown), with the solvent too when asked
+    and the frames hold the whole box. Raises :class:`PlayError`."""
     folder = Path(record.folder)
     path = record.trajectory
     if not path.is_file():
@@ -118,11 +182,35 @@ def reader(record: MdRunRecord, s: Structure, model: int = 0) -> Reader:
     if not len(read) or (into < 0).any():
         raise PlayError("The structure has changed since this run: its atoms are not all there")
     on = _fit_atoms(s, into)
+    water = _solvent(folder, header.n_atoms) if solvent else None
+    atoms = s.n_atoms + (len(water.atoms) if water is not None else 0)
     whole = max(trajectory.count_frames(path), _expected(record))  # a live run will grow
-    stride = max(1, math.ceil(whole * s.n_atoms * 12 / MEMORY))
+    stride = max(1, math.ceil(whole * atoms * 12 / MEMORY))
     frame_ps = header.interval_ps or float(record.protocol.get("frame_ps", 0.0) or 0.0)
     base = np.array(s.xyz(model), dtype=np.float32)
-    return Reader(path, s, base, read, into, on, frame_ps * stride, stride)
+    return Reader(path, s, base, read, into, on, frame_ps * stride, stride, solvent=water,
+                  boxed=header.has_box)  # fmt: skip
+
+
+def _solvent(folder: Path, frame_atoms: int) -> Solvent | None:
+    """The run's added atoms, when its frames hold every atom of its system; else None."""
+    try:
+        system, xyz = pipeline.read_system(folder)
+    except (OSError, ValueError):
+        return None
+    if system.n_atoms != frame_atoms:  # the frames were written without the water
+        return None
+    return solvent_structure(system, xyz)
+
+
+def whole_box(record: MdRunRecord) -> bool:
+    """Whether the run's frames hold its water and ions, not the complex alone."""
+    try:
+        system = _uids(json.loads((Path(record.folder) / SYSTEM).read_text(encoding="utf-8")))
+        header = trajectory.read_header(record.trajectory)
+    except (OSError, ValueError):
+        return False
+    return header.n_atoms == len(system) and bool((system == trajectory.ADDED).any())
 
 
 def _expected(record: MdRunRecord) -> int:
@@ -159,6 +247,8 @@ def _fit_atoms(s: Structure, into: np.ndarray) -> np.ndarray:
 _PLAYING: dict[str, Reader] = {}
 #: the runs whose frames are being read now
 _LOADING: set[str] = set()
+#: what each run playing shows of its box and solvent, by run key: (box, water)
+_SHOW: dict[str, tuple[bool, bool]] = {}
 
 
 def is_playing(ctx: ToolContext, key: str) -> bool:
@@ -185,8 +275,9 @@ def toggle(ctx: ToolContext, key: str) -> None:
         start(ctx, key)
 
 
-def start(ctx: ToolContext, key: str, frame: int = 0) -> bool:
-    """Read the run *key*'s frames in the background and play them over its protein."""
+def start(ctx: ToolContext, key: str, frame: int = 0, *, solvent: bool = False) -> bool:
+    """Read the run *key*'s frames in the background and play them over its protein, its
+    solvent too when asked."""
     workspace = macromolecule_workspace(ctx)
     record = workspace.md_runs.get(key)
     asset = ctx.table.assets.get(record.protein) if record is not None else None
@@ -196,30 +287,32 @@ def start(ctx: ToolContext, key: str, frame: int = 0) -> bool:
         return False
     s = store.as_structure(asset.payload)
     try:
-        made = reader(record, s, shown.model)
+        made = reader(record, s, shown.model, solvent=solvent)
     except PlayError as err:
         played.unwant(session, record.protein)
         say(ctx, str(err))
         return False
 
-    def work(_job) -> np.ndarray:
-        return made.more()
+    def work(_job) -> Chunk:
+        return made.more_chunk()
 
     def given_up(*_args) -> None:
         _LOADING.discard(key)
         played.unwant(session, record.protein)
 
-    def done(frames: np.ndarray) -> None:
+    def done(chunk: Chunk) -> None:
         _LOADING.discard(key)
         now = session.display(record.protein)
-        if now is None or now.structure is not s or not len(frames):
+        if now is None or now.structure is not s or not len(chunk.positions):
             played.unwant(session, record.protein)
             return  # edited while it was read
         for other, reading in list(_PLAYING.items()):  # one run plays over a protein at a time
             if reading.structure is s and other != key:
                 _PLAYING.pop(other)
+                _SHOW.pop(other, None)
         _PLAYING[key] = made
-        played.play(session, record.protein, frames, made.frame_ps, key, frame)
+        _cell(session, record.protein, key, made, chunk.water)
+        played.play(session, record.protein, chunk.positions, made.frame_ps, key, frame)
 
     _LOADING.add(key)
     job = ctx.run(f"Reading the frames of {record.protein}…", work, done)
@@ -230,8 +323,13 @@ def start(ctx: ToolContext, key: str, frame: int = 0) -> bool:
 
 def stop(ctx: ToolContext, key: str) -> bool:
     _PLAYING.pop(key, None)
+    _SHOW.pop(key, None)
     session = macromolecule_workspace(ctx).session()
     protein = played.playing(session, key)
+    if protein is not None:
+        held = session.solvation.get(protein)
+        if held is not None and held.source == key:
+            session.solvation.remove(protein)
     return protein is not None and played.stop(session, protein)
 
 
@@ -243,10 +341,90 @@ def grow(ctx: ToolContext, key: str) -> int:
     if made is None or protein is None:
         return 0
     try:
-        more = made.more()
+        more = made.more_chunk()
     except (OSError, ValueError):
         return 0
-    return len(more) if played.extend(session, protein, more) else 0
+    held = session.solvation.get(protein)
+    if held is not None and held.source == key:
+        if held.solvent is not None and more.water is not None and len(more.water):
+            held.solvent.extend(more.water)
+        _cells_of(held, made)
+    return len(more.positions) if played.extend(session, protein, more.positions) else 0
+
+
+# -- the box and solvent of a run playing ------------------------------------------------------
+def _cells_of(held, made: Reader) -> None:
+    """Give *held* every frame's cell the run's reader has read."""
+    cells = made.cells
+    if cells is not None and cells.vectors is not None:
+        held.vectors, held.center, held.transform = cells.vectors, cells.centers, cells.transforms
+
+
+def _cell(session, protein: str, key: str, made: Reader, water: np.ndarray | None) -> None:
+    """Hold the box (and, when read, the solvent) of the run *key* over *protein*, drawn as
+    :data:`_SHOW` asks; drop what another run left there."""
+    from chemsuite.macromolecule.workspace.solvent import Shown, solvent_display
+
+    held = session.solvation.get(protein)
+    if held is not None and held.source != key:
+        session.solvation.remove(protein)
+    box, wet = _SHOW.get(key, (False, False))
+    if made.cells is None or made.cells.vectors is None or not (box or wet):
+        return
+    shown = session.display(protein)
+    display = None
+    if made.solvent is not None and water is not None and len(water) and shown is not None:
+        first = made.solvent.structure.with_coords(water[0])
+        display = solvent_display(shown, first, water, made.frame_ps, key)
+    held = Shown(key, display, made.cells.vectors, made.cells.centers, made.cells.transforms,
+                 box, wet and display is not None, played=True)  # fmt: skip
+    session.solvation.put(protein, held)
+
+
+def can_show(ctx: ToolContext, key: str) -> tuple[bool, bool]:
+    """Whether the run *key*, playing, can show its box, and its solvent."""
+    made = _PLAYING.get(key)
+    if made is None or not is_playing(ctx, key) or not made.boxed:
+        return False, False
+    record = macromolecule_workspace(ctx).md_runs.get(key)
+    return True, record is not None and whole_box(record)
+
+
+def shown_run(ctx: ToolContext, key: str) -> tuple[bool, bool]:
+    """Whether the run *key*'s box and its solvent are drawn."""
+    session = macromolecule_workspace(ctx).session()
+    protein = played.playing(session, key)
+    held = session.solvation.get(protein) if protein is not None else None
+    if held is None or held.source != key:
+        return False, False
+    return held.box, held.water
+
+
+def show_run(ctx: ToolContext, key: str, *, box: bool, water: bool) -> bool:
+    """Draw the box and the solvent of the run *key*, playing, as asked. The solvent is read
+    the first time it is asked for (the frames read again, from the frame shown)."""
+    workspace = macromolecule_workspace(ctx)
+    session = workspace.session()
+    made = _PLAYING.get(key)
+    protein = played.playing(session, key)
+    if made is None or protein is None:
+        return False
+    _SHOW[key] = (box, water)
+    if water and made.solvent is None:
+        record = workspace.md_runs.get(key)
+        if record is None or not whole_box(record):
+            return False
+        frame = session.display(protein).frame
+        return start(ctx, key, frame, solvent=True)
+    held = session.solvation.get(protein)
+    if held is None or held.source != key:
+        _cell(session, protein, key, made, None)
+    else:
+        held.box, held.water = box, water and held.solvent is not None
+        if not (held.box or held.water):
+            session.solvation.remove(protein)
+    session.built()  # redraw
+    return True
 
 
 def restore(ctx: ToolContext) -> None:

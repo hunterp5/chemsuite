@@ -134,3 +134,61 @@ def test_a_run_of_atoms_the_structure_no_longer_has_is_refused(tmp_path, crambin
     (Path(record.folder) / SYSTEM).write_text("{}", encoding="utf-8")
     with pytest.raises(PlayError, match="could not be read"):
         played.reader(record, crambin)
+
+
+def cells(vectors: np.ndarray) -> np.ndarray:
+    """Boxes (k, 3, 3) as a DCD's unit cells (k, 6): a, cos γ, b, cos β, cos α, c."""
+    out = []
+    for a, b, c in vectors:
+        la, lb, lc = (float(np.linalg.norm(v)) for v in (a, b, c))
+        out.append([la, a @ b / (la * lb), lb, a @ c / (la * lc), b @ c / (lb * lc), lc])
+    return np.array(out)
+
+
+def whole_run(tmp_path: Path, s: Structure, k: int):
+    """A run of *s* in a breathing box whose frames hold its water: each frame the system
+    carried off; in the last, a water has crossed into the next cell."""
+    from chemsuite.macromolecule.simulate.pipeline import START
+    from tests.macromolecule.simulate.test_solvent import DODECAHEDRON, solvated
+
+    system, xyz = solvated(s)
+    folder = tmp_path / "whole"
+    folder.mkdir()
+    (folder / SYSTEM).write_text(json.dumps(system.to_json()), encoding="utf-8")
+    np.save(folder / START, xyz.astype(np.float32))
+    boxes = np.stack([np.array(DODECAHEDRON) * (1 + i / 100) for i in range(k)])
+    frames = np.stack([xyz + [30.0 * i, -5.0 * i, 2.0] for i in range(k)])
+    frames[-1, -4:] += boxes[-1, 1]  # the last water (and its charge site) a cell over
+    trajectory.write_dcd(folder / "trajectory.dcd", frames, interval=2500, timestep_ps=0.004,
+                         box=cells(boxes))  # fmt: skip
+    record = MdRunRecord("whole", "1CRN", str(folder), DONE, spec={"protocol": {"frame_ps": 10.0}})
+    return record, xyz, boxes
+
+
+def test_a_whole_box_run_plays_its_solvent_in_each_frame_s_box(tmp_path, crambin) -> None:
+    record, xyz, boxes = whole_run(tmp_path, crambin, 3)
+    assert played.whole_box(record)
+    made = played.reader(record, crambin, solvent=True)
+    assert made.boxed and made.solvent is not None
+    chunk = made.more_chunk()
+    n = crambin.n_atoms
+    np.testing.assert_allclose(chunk.positions, np.repeat(crambin.xyz(0)[None], 3, 0), atol=2e-3)
+    np.testing.assert_allclose(chunk.vectors, boxes, atol=1e-3)
+    assert chunk.water.shape == (3, 10, 3)  # the charge site is not drawn
+    for i in range(3):
+        np.testing.assert_allclose(chunk.water[i, :7], xyz[n : n + 7], atol=2e-3)
+        # the water a box vector away comes back by the frame's own vector, whole
+        np.testing.assert_allclose(chunk.water[i, 7:], xyz[n + 7 : n + 10] - boxes[i, 0], atol=2e-3)
+    assert len(made.cells.transforms) == 3
+    assert len(made.more_chunk().positions) == 0 and len(made.cells.transforms) == 3
+    # read without its solvent, the box is still kept
+    alone = played.reader(record, crambin)
+    assert alone.solvent is None and alone.more_chunk().water is None
+    np.testing.assert_allclose(alone.cells.vectors, boxes, atol=1e-3)
+
+
+def test_a_run_without_its_water_has_no_solvent_to_show(tmp_path, crambin) -> None:
+    record = run_folder(tmp_path, crambin, tumbled(crambin, 2)[:, : crambin.n_atoms])
+    assert not played.whole_box(record)
+    made = played.reader(record, crambin, solvent=True)
+    assert made.solvent is None and not made.boxed  # no system to read, no box written

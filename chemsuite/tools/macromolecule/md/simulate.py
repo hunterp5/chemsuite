@@ -532,6 +532,9 @@ def show_simulations(ctx: ToolContext, key: str | None = None):
             can_resume=lambda chosen: can_resume(ctx, chosen),
             extend=lambda chosen: _extend(ctx, chosen),
             can_extend=lambda chosen: can_extend(ctx, chosen),
+            show=lambda chosen, box, water: played.show_run(ctx, chosen, box=box, water=water),
+            shown=lambda chosen: played.shown_run(ctx, chosen),
+            can_show=lambda chosen: played.can_show(ctx, chosen),
         )
         for running, live in _LIVE.items():
             panel.set_live(running, live)
