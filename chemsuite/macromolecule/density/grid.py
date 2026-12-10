@@ -138,17 +138,17 @@ def moments(values: np.ndarray) -> tuple[float, float]:
     return mean, (squares / count) ** 0.5
 
 
-def cell_disagreement(found: Map, cell: tuple[float, ...]) -> str | None:
-    """Why *found*'s cell is not the model's *cell* (a, b, c, alpha, beta, gamma), or None
-    when they agree. For X-ray models only: AlphaFold models and EM entries carry placeholder
-    cells."""
-    lengths = np.array(found.cell[:3]), np.array(cell[:3], np.float64)
-    angles = np.array(found.cell[3:]), np.array(cell[3:], np.float64)
+def cell_disagreement(found: tuple[float, ...], cell: tuple[float, ...]) -> str | None:
+    """Why a map's cell *found* is not the model's *cell* (each a, b, c, alpha, beta, gamma),
+    or None when they agree. For X-ray models only: AlphaFold models and EM entries carry
+    placeholder cells."""
+    lengths = np.array(found[:3], np.float64), np.array(cell[:3], np.float64)
+    angles = np.array(found[3:], np.float64), np.array(cell[3:], np.float64)
     if np.all(np.abs(lengths[0] - lengths[1]) <= CELL_LENGTH_TOLERANCE * lengths[1]) and np.all(
         np.abs(angles[0] - angles[1]) <= CELL_ANGLE_TOLERANCE
     ):
         return None
-    shown = ", ".join(f"{x:g}" for x in found.cell)
+    shown = ", ".join(f"{x:g}" for x in found)
     model = ", ".join(f"{x:g}" for x in cell)
     return f"The map's unit cell ({shown}) is not the structure's ({model})."
 

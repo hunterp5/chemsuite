@@ -206,7 +206,7 @@ def from_gemmi(st: gemmi.Structure, block: gemmi.cif.Block | None = None) -> Str
         bonds=np.zeros((0, 2), np.int32),
         order=np.zeros(0, np.int8),
         next_uid=n,
-        meta=_meta(st),
+        meta=_meta(st, block),
     )
     names = {str(structure.res_name[r]) for r in np.flatnonzero(structure.res_kind == LIGAND)}
     found = components.from_block(block, names) if block is not None and names else {}
@@ -233,7 +233,7 @@ def from_gemmi(st: gemmi.Structure, block: gemmi.cif.Block | None = None) -> Str
     return structure if ss is None else replace(structure, ss=ss)
 
 
-def _meta(st: gemmi.Structure) -> dict[str, str]:
+def _meta(st: gemmi.Structure, block: gemmi.cif.Block | None = None) -> dict[str, str]:
     meta = {"id": st.name}
     for key, item in (("title", "_struct.title"), ("method", "_exptl.method")):
         if item in st.info:
@@ -245,7 +245,21 @@ def _meta(st: gemmi.Structure) -> dict[str, str]:
         meta["cell"] = " ".join(f"{x:g}" for x in (c.a, c.b, c.c, c.alpha, c.beta, c.gamma))
         if st.spacegroup_hm:
             meta["spacegroup"] = st.spacegroup_hm
+    if block is not None and (emdb := _emdb(block)):
+        meta["emdb"] = emdb
     return meta
+
+
+def _emdb(block: gemmi.cif.Block) -> str:
+    """The EMDB map an EM entry was built into (``EMD-1234``), from its related entries, or
+    empty."""
+    table = block.find("_pdbx_database_related.", ["db_name", "db_id", "?content_type"])
+    for row in table:
+        content = gemmi.cif.as_string(row[2]) if row.has(2) else ""
+        name, found = gemmi.cif.as_string(row[0]), gemmi.cif.as_string(row[1])
+        if name.upper() == "EMDB" and content.lower() in ("", "associated em volume"):
+            return found.upper()
+    return ""
 
 
 def _residue_lookup(structure: Structure) -> dict[tuple[str, int, str], int]:

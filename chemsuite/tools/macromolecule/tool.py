@@ -88,10 +88,12 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         DUPLICATE,
         EXTRACT,
         FETCH,
+        FETCH_MAP,
         INSPECT,
         LIGAND,
         MINIMISE,
         OPEN,
+        OPEN_MAP,
         PHARMACOPHORE,
         PHARMACOPHORES,
         PREPARE,
@@ -111,6 +113,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
     )
 
     from . import session_files
+    from .maps import fetch_map_dialog, open_map_dialog
     from .to_table import add_ligand, extract_ligands, interactions_to_table
 
     if state is None:
@@ -123,6 +126,8 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
     commands = {
         OPEN: lambda: session_files.open_files(ctx),
         FETCH: lambda: fetch_from_pdb(ctx),
+        OPEN_MAP: lambda: open_map_dialog(ctx),
+        FETCH_MAP: lambda: fetch_map_dialog(ctx),
         EXTRACT: lambda: extract_ligands(ctx),
         LIGAND: lambda protein, residue: add_ligand(ctx, protein, residue),
         PROFILE: lambda: interactions_to_table(ctx),
@@ -162,6 +167,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         linked=TableRow(ctx),
         alignments=workbench.alignments,
         pharmacophores=workbench.pharmacophores,
+        maps=workbench.maps,
     )
     panel.set_view_state(workbench.view)
     if state is not None:

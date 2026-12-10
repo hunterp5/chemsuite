@@ -102,3 +102,19 @@ def test_a_pharmacophore_moves_with_its_protein_and_comes_back_on_undo() -> None
     assert workspace.pharmacophores.of("1ATP") == (kept,)
     store.redo()
     assert workspace.pharmacophores.of("1ATP")[0].hypothesis == moved.hypothesis
+
+
+def test_a_density_map_moves_with_its_protein_and_comes_back_on_undo() -> None:
+    from chemsuite.macromolecule.workspace.maps import MapRecord
+
+    store = AssetStore()
+    _add(store)
+    workspace = MacromoleculeWorkspace(store)
+    workspace.maps.add(MapRecord("m1", "1ATP", "C:/m.ccp4", True))
+    t = _transform()
+    store.edit("Superpose", move_ops(workspace, "1ATP", t))
+    assert np.allclose(workspace.maps.get("m1").matrix, t)
+    store.undo()
+    assert np.allclose(workspace.maps.get("m1").matrix, np.eye(4))
+    store.redo()
+    assert np.allclose(workspace.maps.get("m1").matrix, t)

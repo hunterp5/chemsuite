@@ -1066,8 +1066,9 @@ pip extra.
    a column. gemmi, already a dependency, reads the maps. **Plan approved 2026-12-09** in
    [DENSITY_PLAN.md](DENSITY_PLAN.md), phases V0–V5; V0 (sources, measurements and proposed
    gates) is done, its gates approved 2026-12-10 in [density/v0-review.md](density/v0-review.md);
-   V1, the Qt-free engine (`chemsuite/macromolecule/density/`), is done and meets them
-   (2026-12-10); V2 (drawn, and in the menus) is next.
+   V1, the Qt-free engine (`chemsuite/macromolecule/density/`), is done and meets them;
+   V2 and V3 (File ▸ Open Map… and Fetch Map…, Display ▸ Density, kept with the document) are
+   done (2026-12-10); V4 (real-space correlation per ligand) is next.
 
 
 **Done (2026-11-10): 3D plots on QRhi.** The 3D scatter and landscape plots moved off

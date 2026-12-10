@@ -108,9 +108,9 @@ def test_a_periodic_block_wraps_and_a_box_is_cut(tmp_path):
 
 def test_cell_disagreement(tmp_path):
     found = _map(tmp_path, MONOCLINIC)
-    assert grid.cell_disagreement(found, MONOCLINIC) is None
-    assert grid.cell_disagreement(found, (40.2, 36.0, 32.0, 90.0, 114.9, 90.0)) is None
-    said = grid.cell_disagreement(found, (60.0, 36.0, 32.0, 90.0, 114.6, 90.0))
+    assert grid.cell_disagreement(found.cell, MONOCLINIC) is None
+    assert grid.cell_disagreement(found.cell, (40.2, 36.0, 32.0, 90.0, 114.9, 90.0)) is None
+    said = grid.cell_disagreement(found.cell, (60.0, 36.0, 32.0, 90.0, 114.6, 90.0))
     assert said and said.startswith("The map's unit cell (40, 36, 32, 90, 114.6, 90)")
 
 

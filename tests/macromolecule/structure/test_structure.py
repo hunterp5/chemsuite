@@ -425,3 +425,18 @@ def _assert_same(a: Structure, b: Structure) -> None:
             assert np.array_equal(mine, theirs), f.name
         else:
             assert mine == theirs, f.name
+
+
+def test_an_em_entry_names_its_map() -> None:
+    """The EMDB map an EM model was built into, from its related entries (for Fetch Map…)."""
+    import gemmi
+
+    from chemsuite.macromolecule.structure import io as protein_io
+
+    block = gemmi.cif.read_string(
+        "data_X\nloop_\n_pdbx_database_related.db_name\n_pdbx_database_related.db_id\n"
+        "_pdbx_database_related.content_type\nPDB 1ABC unspecified\n"
+        "EMDB EMD-1111 'other EM volume'\nEMDB emd-2222 'associated EM volume'\n"
+    )[0]
+    assert protein_io._emdb(block) == "EMD-2222"
+    assert protein_io._emdb(gemmi.cif.read_string("data_X\n_a.b 1\n")[0]) == ""

@@ -15,9 +15,9 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Moving a protein (Superpose Proteins…) and what lies in its frame, as one undoable step.
 
-The protein's structure is replaced by its moved copy, and its docking runs and
-pharmacophores move with it (:class:`MoveRuns` and :class:`MoveHypotheses`, ops of the same
-edit, so Undo puts them all back). The rows a table links to
+The protein's structure is replaced by its moved copy, and its docking runs, pharmacophores
+and density maps move with it (:class:`MoveRuns`, :class:`MoveHypotheses` and
+:class:`MoveMaps`, ops of the same edit, so Undo puts them all back). The rows a table links to
 the protein are the bridge's to move (``tools/macromolecule/align/superpose.py``). Labels,
 measurements and the focus name atoms by uid, so they follow the atoms without being touched.
 
@@ -84,6 +84,28 @@ class MoveHypotheses(Op):
     @property
     def nbytes(self) -> int:
         return sum(len(one.hypothesis.features) * 64 for one in self.new)
+
+
+@dataclass(eq=False)
+class MoveMaps(Op):
+    """Move one protein's density maps (*keys*) by *transform*, and back by its inverse. By key,
+    not by putting back a tuple, so a map removed after the move stays removed when the move
+    is undone."""
+
+    workspace: MacromoleculeWorkspace
+    keys: tuple[str, ...]
+    transform: np.ndarray
+    structural: bool = field(default=False)
+
+    def apply(self, target: object) -> None:
+        self.workspace.maps.move(self.keys, self.transform)
+
+    def inverse(self) -> Op:
+        return MoveMaps(self.workspace, self.keys, np.linalg.inv(self.transform))
+
+    @property
+    def nbytes(self) -> int:
+        return 128 + 16 * len(self.keys)
 
 
 def moved_xyz(xyz: np.ndarray, transform: np.ndarray) -> np.ndarray:
@@ -159,4 +181,7 @@ def move_ops(workspace: MacromoleculeWorkspace, protein: str, transform: np.ndar
     if kept:
         moved_kept = tuple(one.moved(transform) for one in kept)
         ops.append(MoveHypotheses(workspace, protein, kept, moved_kept))
+    maps = tuple(record.key for record in workspace.maps.of(protein))
+    if maps:
+        ops.append(MoveMaps(workspace, maps, np.asarray(transform, np.float64)))
     return ops

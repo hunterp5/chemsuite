@@ -53,3 +53,22 @@ def test_the_views_background_counts_but_the_camera_does_not() -> None:
     assert workspace.revision == 0
     workspace.set_view({"background": "white"})
     assert workspace.revision == 1
+
+
+def test_density_maps_are_saved_and_come_with_a_session_file() -> None:
+    from chemsuite.macromolecule.workspace.maps import MapRecord
+
+    store = AssetStore()
+    _add(store)
+    workspace = MacromoleculeWorkspace(store)
+    workspace.maps.add(MapRecord("m1", "1ATP", "C:/m.ccp4", True, name="1ATP 2Fo-Fc"))
+    workspace.maps.add(MapRecord("m2", "GONE", "C:/n.ccp4", True))
+    assert workspace.revision == 2
+    saved = workspace.capture()
+    assert [entry["key"] for entry in saved["maps"]] == ["m1"]  # the gone protein's is left out
+    again = MacromoleculeWorkspace(store, saved)
+    assert [r.name for r in again.maps] == ["1ATP 2Fo-Fc"] and again.revision == 0
+    again.take(saved, replace=False)  # a session file's maps, under keys free here
+    assert [r.key for r in again.maps] == ["m1", "m2"]
+    again.take(saved, replace=True)
+    assert [r.key for r in again.maps] == ["m1"]

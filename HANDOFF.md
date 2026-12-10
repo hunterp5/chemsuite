@@ -5,7 +5,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
-- **Density maps (2026-12-10, Windows): V0 and V1 done; V2 next.**
+- **Density maps (2026-12-10, Windows): V0-V3 done; V4 next.**
   - Plan approved: `docs/DENSITY_PLAN.md` (phases V0–V5, ROADMAP §7a item 9). Measurements and
     the proposed gates and size cap (1 GiB): `docs/density/v0-review.md`, made by
     `scripts/review/density_bench.py fetch | synth | measure | score` into `samples/density/`.
@@ -17,9 +17,11 @@ other machine can pick it up. Update it at the end of a session that leaves work
   - V1 done: `chemsuite/macromolecule/density/` (`read`, `grid`, `contour`) meets gates 1-8;
     results and what building it found are in `DENSITY_PLAN.md` under V1. `look/surface.py`'s
     `surface_nets` is public; `structure/io.py`'s `_meta` keeps `cell` and `spacegroup`.
-  - Next: V2, the mesh as a panel layer (`look/density.py`, `ui/density.py`), File ▸ Open Map… /
-    Fetch Map… in the bridge, and Display ▸ Density ▸. Gate 7's "no map for this entry" on a
-    PDBe 404 goes with the fetch.
+  - V2 and V3 done as one phase: File ▸ Open Map… / Fetch Map… (`tools/macromolecule/maps.py`),
+    Display ▸ Density, a layer per map (`ui/density.py`), kept with the document and session
+    files (`workspace/maps.py`), moved by superpose (`superpose.MoveMaps`, by key). What was
+    built and found is in `DENSITY_PLAN.md` under V2.
+  - Next: V4, real-space correlation per ligand (`gemmi.DensityCalculatorX`), as a column.
   - `docs/GAPS.md` §6 was added the same day: what stands between chemsuite and the leading
     suites (distribution, validation, physics depth, automation, density maps).
 

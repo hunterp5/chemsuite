@@ -1141,7 +1141,7 @@ def test_the_menu_bar_holds_every_command(panel) -> None:
 
     assert [a.text() for a in panel.menu_bar.actions()] == list(MENUS)
     display = [a.text() for a in menu_of(panel, "Display").actions() if a.text()]
-    assert display == ["Show", "Hide", "Color", "Label", "Hydrogens", "Surface"]
+    assert display == ["Show", "Hide", "Color", "Label", "Hydrogens", "Surface", "Density"]
     select = menu_of(panel, "Select")
     action_in(select, "All").trigger()
     assert panel.session.selected_count() == panel.session.display("1ATP").active.sum()

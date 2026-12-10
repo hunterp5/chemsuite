@@ -2166,7 +2166,8 @@ only the way in: everything the viewer does (preparing, minimizing, docking, res
 own menus and the right-click menus:
 
 - **File:** **Open…** (Ctrl+O; PDB or mmCIF files, gzipped or not, and session files,
-  `.cspx`), **Fetch Structure…** (Ctrl+Shift+O; download by ID, below),
+  `.cspx`), **Fetch Structure…** (Ctrl+Shift+O; download by ID, below), **Open Map…** and
+  **Fetch Map…** (density maps, under [Density Maps](#density-maps)),
   **Save…** (Ctrl+S), **Save Session…** (Ctrl+Shift+S), **Save Selection…** (PDB or mmCIF),
   **Export Image…** (Ctrl+E, below), **Export Pharmacophore ▸** and
   **Import Pharmacophore…** (MOE `.ph4` or LigandScout `.pml`, under Pharmacophores below) and
@@ -2177,8 +2178,8 @@ own menus and the right-click menus:
     selection across several structures is written the same way.
   - **Save Session…** writes the whole workspace to a session file: every structure, how each
     looks, groups, saved selections, the focused ligand, labels, measurements, the view (background
-    and depth cue), and the preparation reports, poses, records, alignments and
-    pharmacophores. **Open…** on a session
+    and depth cue), and the preparation reports, poses, records, alignments,
+    pharmacophores and density maps. **Open…** on a session
     file brings it all back. With structures already open it asks: **Replace** them (their
     ligand rows in the table are kept; Undo takes the session's structures out and brings
     back those it replaced) or **Add** the session's beside them (a structure whose ID is taken
@@ -2499,6 +2500,41 @@ Hovering a structure in the structures list shows its title, method and resoluti
 PDB-REDO or AlphaFold model, how to credit it. Only the ID is sent (to files.rcsb.org,
 pdb-redo.eu or alphafold.ebi.ac.uk), over HTTPS; when IT turns downloads off the dialog says so
 instead.
+
+### Density Maps
+
+The experimental density behind a structure, drawn over it as a wire-frame mesh, so you can see
+whether a ligand, a side chain or a water is really supported by the data.
+
+- **File ▸ Fetch Map…** downloads a structure's deposited map. **PDBe** (X-ray) gives the 2Fo-Fc
+  map PDBe computes from the entry's deposited data and, with **Difference map (Fo-Fc)** ticked,
+  the difference map too; **EMDB** (cryo-EM) gives the map as deposited. The dialog picks the
+  source from the structure's method and fills in its PDB ID, or the EMDB ID an EM entry names.
+  Both archives' data are CC0; the credit is in the map's **Remove Map** tooltip. An entry with
+  no map says so. Maps are kept in chemsuite's cache folder and fetched only once.
+- **File ▸ Open Map…** opens a CCP4 or MRC map file (`.ccp4`, `.mrc` or `.map`, gzipped or not)
+  and draws it over the structure you choose.
+- Before a map is kept its header is checked: a file that is not a map, is damaged, is an image
+  or volume stack, or would take more than 1 GiB in memory is refused with the reason, and so is
+  an X-ray structure's map whose unit cell is not the structure's (it would be drawn in the
+  wrong place).
+- A crystal's map repeats with its unit cell, so it is drawn around the atoms wherever they lie;
+  a cryo-EM map is drawn only inside its box. A difference map is drawn green at +3 σ (density
+  the model lacks) and red at −3 σ (model where there is none); any other map in blue at
+  1.5 σ. σ is the whole map's, so the level does not change as you move around.
+- **Display ▸ Density** (a submenu per map when there are several): **Show**, **Level** (1, 1.5,
+  2 or 3 σ, or **Other…**), **Style** (Mesh, Solid or Transparent), **Color…** (not for a
+  difference map), **Carve Around Selection ▸** 3, 5, 8 or 12 Å (only the density near the atoms
+  selected now), **Follow Selection** (the density around the selection as it changes; with
+  nothing selected, around the focused ligand, else the structure's ligands; the default) and
+  **Around Whole Protein**, and **Remove Map**.
+- A map moves with its structure in [Superpose Proteins](#superpose-proteins), and Undo moves it
+  back. It is hidden while a simulation plays over its structure (the frames are fitted, not in
+  the crystal's frame) and while its structure is hidden.
+- Maps are kept with the document and in session files by where their file is, not the map
+  itself: on another computer, or after the cache is cleared, the status line says the file is
+  missing and the map is not drawn. Too large an area to draw at once (a large cryo-EM map
+  around a whole protein) asks you to carve it around the selection.
 
 ### Prepare
 
@@ -3172,7 +3208,7 @@ onto the reference's paired ones.
   multiple of the RMSD, 2 to begin with; pairs within 0.5 Å are always kept) are left out and
   the fit made again, for up to **Cycles** rounds, as PyMOL's `align` does.
 
-Each moved protein takes its docked poses, its pharmacophores and the 3D ligands of the rows
+Each moved protein takes its docked poses, its pharmacophores, its density maps and the 3D ligands of the rows
 linked to it along, so they stay in their pocket; everything moves in one step, and one **Undo** puts it all back.
 A protein whose preparation is still under review in **Inspect** cannot be moved until the
 review is applied or discarded. The status line gives each fit's RMSD and how many Cα pairs

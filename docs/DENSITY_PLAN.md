@@ -6,7 +6,8 @@ P, Loops' L, MD's D, Minimize's M, Families' F and Uni-pKa's U.
 
 **Status (2026-12-10):** V0 is done: measured in [density/v0-review.md](density/v0-review.md),
 its gates and 1 GiB size cap **approved 2026-12-10 and frozen**. **V1 is done (2026-12-10)**:
-the engine meets gates 1-8 (results under V1 below); V2 is next. V0 corrected five things this
+the engine meets gates 1-8 (results under V1 below). **V2 and V3 are done (2026-12-10)**, as one
+phase: maps are drawn, in the menus, and kept with the document; V4 is next. V0 corrected five things this
 plan was approved with, listed in the review's first table; the main ones, folded in below:
 - the size cap is on the float32 size of the larger of the stored grid (N) and the cell's grid
   (M), since gemmi's `setup()` expands a map to M (an honest file with a lying M made it ask for
@@ -206,7 +207,35 @@ for a map whose mean is zero).
 - **Display ▸ Density ▸** Level (σ), Style, Color, Carve Around Selection ▸ 3, 5, 8, 12 Å,
   Follow Selection, Remove Map.
 
+**Done 2026-12-10, with V3.** V3 was pulled in: CLAUDE.md's "documents reopen exactly as saved"
+means a map shown in V2 could not vanish on reopen, and the record V2 needed was V3's anyway.
+What was built, and where it differs from the list above:
+- `density/fetch.py` (PDBe and EMDB, a 404 read as `NoMap`, a fetched file used again),
+  `look/density.py`, `workspace/maps.py` (`MapRecord`, `Maps` on `md_runs.Records`),
+  `ui/density.py` (`DensityLayers`, a layer `density <key>` per map), `ui/density_menu.py`; the
+  dialogs are in a new `tools/macromolecule/maps.py`, not `dialogs.py`. `ui/panel.py` gained
+  only the `maps=` argument and the layer (859 lines).
+- Around what a map is drawn: **Follow Selection** (the default) uses the selection, else the
+  focused ligand, else the protein's ligands, else the whole protein; **Carve Around Selection**
+  keeps the selected atoms by uid, so they follow a superpose; **Around Whole Protein**. Six
+  recent EMDB maps (EMD-15000 to 50000) are 140-328³; the two largest pass the 16 million node
+  limit around a whole protein, so the default is never the whole protein while there are
+  ligands, and too large a block says to carve.
+- A map is hidden, with the reason at the workbench's foot, while a simulation plays over its
+  protein, while its file is missing, and while its protein is hidden. A refused file and too
+  large a block say so the same way.
+- `superpose.MoveMaps` moves maps **by key**: superpose, remove the map, undo the superpose,
+  and the map stays removed (tested), unlike a tuple put back as `MoveHypotheses` does.
+- `structure/io.py`'s `_meta` keeps an EM entry's EMDB ID (`emdb`, from
+  `_pdbx_database_related`), which Fetch Map… fills in. The six EMDB headers all had ORIGIN 0
+  and start 0, so the ORIGIN refusal does not fire on archive maps.
+- Not done: no check of an EMDB map's size before it is downloaded (the cap refuses it after).
+- Seen offscreen on Windows (Direct3D): 1O08 with its 2Fo-Fc and Fo-Fc maps, the mesh on the
+  pocket's residues, its G16 ligand and its waters.
+
 ### V3: kept with the document
+
+**Done 2026-12-10, with V2** (above).
 
 A `workspace/maps.py` record per protein, on `md_runs.py`'s pattern: the path, source and credit,
 level, style, color, carve radius and `to_world`; a `missing` property; damaged records skipped

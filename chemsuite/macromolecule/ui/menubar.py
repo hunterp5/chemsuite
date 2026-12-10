@@ -46,7 +46,7 @@ from chemsuite.macromolecule.chem import interactions as contacts
 from chemsuite.macromolecule.structure import io as protein_io
 from chemsuite.macromolecule.structure.sequence import KIND_ROWS
 
-from . import menus, pharmacophore_files, select_menu, surface_menu
+from . import density_menu, menus, pharmacophore_files, select_menu, surface_menu
 
 if TYPE_CHECKING:
     from .panel import MacromoleculePanel
@@ -65,6 +65,8 @@ DEFAULT_BACKGROUND = "black"
 #: the commands a tool hands the panel (each opens its own dialog or job)
 OPEN = "open"
 FETCH = "fetch"
+OPEN_MAP = "open_map"  # a density map file over a protein (File ▸ Open Map…)
+FETCH_MAP = "fetch_map"  # a protein's deposited density map (File ▸ Fetch Map…)
 EXTRACT = "extract"
 LIGAND = "ligand"  # add one ligand's row: (protein id, residue)
 PROFILE = "profile"  # each ligand row's interactions, as columns
@@ -169,6 +171,12 @@ def _file(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     visible = any(d.visible for d in shown)
     _command(menu, "Open…", commands, OPEN).setShortcut(QKeySequence.StandardKey.Open)
     _command(menu, "Fetch Structure…", commands, FETCH).setShortcut(QKeySequence("Ctrl+Shift+O"))
+    open_map = _command(menu, "Open Map…", commands, OPEN_MAP)
+    open_map.setToolTip("A CCP4 or MRC density map, drawn over one of the structures")
+    open_map.setEnabled(OPEN_MAP in commands and bool(shown))
+    fetch_map = _command(menu, "Fetch Map…", commands, FETCH_MAP)
+    fetch_map.setToolTip("A structure's deposited map: from PDBe for X-ray, EMDB for cryo-EM")
+    fetch_map.setEnabled(FETCH_MAP in commands and bool(shown))
     menu.addSeparator()
     save = menu.addAction("Save…", lambda: save_structures(panel))
     save.setShortcut(QKeySequence.StandardKey.Save)
@@ -266,6 +274,7 @@ def _display(menu: QMenu, panel: MacromoleculePanel) -> None:
     menu.addSeparator()
     menus.fill_hydrogens(menu.addMenu("Hydrogens"), session)
     surface_menu.fill_surface(menu.addMenu("Surface"), session, panel)
+    density_menu.fill_density(menu.addMenu("Density"), panel)
 
 
 def _view(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:

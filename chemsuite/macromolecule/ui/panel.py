@@ -62,12 +62,14 @@ from chemsuite.macromolecule.structure import io as protein_io
 from chemsuite.macromolecule.structure.edit import EditError
 from chemsuite.macromolecule.workspace import conservation
 from chemsuite.macromolecule.workspace.alignments import Alignments
+from chemsuite.macromolecule.workspace.maps import Maps
 from chemsuite.macromolecule.workspace.pharmacophores import Pharmacophores
 from chemsuite.macromolecule.workspace.session import ADD, SET, TOGGLE, WorkbenchSession
 from chemsuite.molview.camera import Camera
 
 from . import menubar, menus
 from .builds import Builder, Run
+from .density import DensityLayers
 from .host import LinkedRow
 from .models_bar import ModelsBar
 from .pocket import PocketCamera
@@ -99,6 +101,7 @@ SYSTEMS, BUILD_SYSTEM = menubar.SYSTEMS, menubar.BUILD_SYSTEM
 RESTRAINTS = menubar.RESTRAINTS
 ALIGN, SUPERPOSE = menubar.ALIGN, menubar.SUPERPOSE
 REGIONS = menubar.REGIONS
+OPEN_MAP, FETCH_MAP = menubar.OPEN_MAP, menubar.FETCH_MAP
 RENAME, DUPLICATE, SAVE_SESSION, CLEAR = (
     menubar.RENAME,
     menubar.DUPLICATE,
@@ -128,6 +131,7 @@ class MacromoleculePanel(ToolPanel):
         linked: LinkedRow | None = None,
         alignments: Alignments | None = None,
         pharmacophores: Pharmacophores | None = None,
+        maps: Maps | None = None,
     ) -> None:
         super().__init__(parent)
         self.tool_id = TOOL_ID
@@ -136,6 +140,8 @@ class MacromoleculePanel(ToolPanel):
         self.alignments = alignments
         #: the document's pharmacophores, drawn in their proteins' pockets (None: none are kept)
         self.pharmacophores = pharmacophores
+        #: the document's density maps, each drawn as a layer of its own (None: none are kept)
+        self.maps = maps
         self._pharmacophores_lit: tuple[tuple[str, int], ...] = ()
         #: the annotation points shown (who shows them decides which), their radii and the lit
         self._annotations: tuple[tuple, np.ndarray, tuple[int, ...]] = ((), np.zeros(0), ())
@@ -224,6 +230,7 @@ class MacromoleculePanel(ToolPanel):
         self.signals.proteinsChanged.connect(self._proteins_changed)
         self.signals.hovered.connect(self._hovered)
         self._make_view()
+        self.density = DensityLayers(self, maps, run) if maps is not None else None
         self._redraw()
         self._show_page()
         self._stop_watching = watch_current(self.follow_row) if watch_current else lambda: None
@@ -834,6 +841,8 @@ class MacromoleculePanel(ToolPanel):
         self._stop_rows = lambda: None
         self._stop_pharmacophores()
         self._stop_pharmacophores = lambda: None
+        if self.density is not None:
+            self.density.close()
         if self._sequence_window is not None:
             self._sequence_state = self._sequence_window.state()
             self._sequence_window.hide()
