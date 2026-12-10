@@ -56,8 +56,13 @@ def _restraints(ctx: ToolContext) -> MdRestraints:
 
 
 def _structure(ctx: ToolContext, protein: str) -> Structure | None:
+    """*protein*'s structure: the one shown, else its asset's (a reopened document keeps it as
+    bytes, and each unpacking is a new object)."""
     asset = ctx.table.assets.get(protein)
-    return store.as_structure(asset.payload) if asset is not None else None
+    if asset is None:
+        return None
+    shown = macromolecule_workspace(ctx).session().display(protein)
+    return shown.structure if shown is not None else store.as_structure(asset.payload)
 
 
 # -- adding --------------------------------------------------------------------------------------

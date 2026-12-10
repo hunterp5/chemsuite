@@ -49,7 +49,6 @@ from chemsuite.macromolecule.simulate import pipeline, trajectory
 from chemsuite.macromolecule.simulate.periodic import box_vectors, nearest_images
 from chemsuite.macromolecule.simulate.pipeline import SYSTEM
 from chemsuite.macromolecule.simulate.solvent import Solvent, solvent_structure
-from chemsuite.macromolecule.structure import store
 from chemsuite.macromolecule.structure.model import AMINO, NUCLEIC, Structure
 from chemsuite.macromolecule.workspace import played
 from chemsuite.macromolecule.workspace.md_runs import RUNNING, MdRunRecord
@@ -285,7 +284,9 @@ def start(ctx: ToolContext, key: str, frame: int = 0, *, solvent: bool = False) 
     shown = session.display(record.protein) if record is not None else None
     if record is None or asset is None or shown is None or key in _LOADING:
         return False
-    s = store.as_structure(asset.payload)
+    # the structure shown, not one unpacked afresh: a reopened document keeps its proteins as
+    # bytes, so each unpacking is a new object and "edited while read" below would always hold
+    s = shown.structure
     try:
         made = reader(record, s, shown.model, solvent=solvent)
     except PlayError as err:

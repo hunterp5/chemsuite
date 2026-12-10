@@ -251,6 +251,27 @@ def test_a_run_plays_over_its_protein_and_the_models_bar_steps_it(opened, qtbot,
     assert playing.wanted(session) == [] and not shown.playing
 
 
+def test_a_reopened_documents_run_plays(opened, qtbot, tmp_path) -> None:  # noqa: F811
+    from dataclasses import replace
+
+    from chemsuite.macromolecule.structure import store
+
+    from .test_played import run_folder, tumbled
+
+    ctx = ToolContext(opened)
+    workspace = tool.macromolecule_workspace(ctx)
+    shown = workspace.session().display("1CRN")
+    # a document read from a file keeps its proteins as bytes: each unpacking a new object
+    asset = ctx.table.assets.get("1CRN")
+    ctx.table._asset_store.store("1CRN", replace(asset, payload=store.pack(shown.structure)))
+    record = run_folder(tmp_path, shown.structure, tumbled(shown.structure, 4))
+    workspace.md_runs.add(record)
+    assert played.start(ctx, record.key)
+    qtbot.waitUntil(lambda: shown.playing, timeout=30_000)
+    assert shown.n_frames == 4 and played.is_playing(ctx, record.key)
+    played.stop(ctx, record.key)
+
+
 def test_a_playing_run_shows_its_box_and_then_its_solvent(opened, qtbot, tmp_path) -> None:  # noqa: F811
     from .test_played import whole_run
 

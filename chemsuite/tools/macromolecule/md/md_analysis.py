@@ -130,8 +130,14 @@ def analyse_run(ctx: ToolContext, key: str, settings: AnalysisSettings) -> Job |
     record = workspace.md_runs.get(key)
     session = workspace.session()
     shown = session.display(record.protein)
-    s = store.as_structure(ctx.table.assets[record.protein].payload)
-    active = shown.active.copy() if shown is not None and shown.structure is s else s.active()
+    # the structure shown where there is one: unpacking a reopened document's bytes makes a
+    # new object, which "edited meanwhile" below would take for an edit
+    s = (
+        shown.structure
+        if shown is not None
+        else store.as_structure(ctx.table.assets[record.protein].payload)
+    )
+    active = shown.active.copy() if shown is not None else s.active()
     try:
         made = played.reader(record, s, shown.model if shown is not None else 0)
     except PlayError as err:
