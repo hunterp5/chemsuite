@@ -53,6 +53,7 @@ Nothing here is imported by the app: the text is sent to the worker's interprete
 
 from __future__ import annotations
 
+from .dynamics import BAROSTAT_EVERY, HEAT_FROM, RELEASE
 from .spec import TRANSITION_METALS
 from .worker_metals import METALS_SCRIPT
 
@@ -71,13 +72,6 @@ RESTRAINT_ENERGY = (
 #: the restraint's global scales, and its per-atom parameters, in the order they are given
 RESTRAINT_GLOBALS = ("held", "held_backbone")
 RESTRAINT_PER_ATOM = ("backbone", "k", "x0", "y0", "z0")
-#: how equilibration lets the complex go: (share of its time, everything else, backbone), each
-#: a scale on the restraint constant. Everything held while the box's density settles, then
-#: the side chains, ligand, waters and ions free around a held backbone, then the backbone held
-#: lightly, then production with nothing held. Releasing in steps is the accepted practice
-#: (Desmond's relaxation, CHARMM-GUI's equilibration): letting everything go at once is where
-#: a marginal pose takes its first kick.
-RELEASE = ((0.4, 1.0, 1.0), (0.3, 0.0, 1.0), (0.3, 0.0, 0.25))
 #: the chemist's restraints (:mod:`.restraints`), never let go: an atom held where the dynamics
 #: start (periodic, for the reason :data:`RESTRAINT_ENERGY` gives), and two atoms held flat
 #: within ``slack`` of ``r0`` and harmonic beyond. Their parameters are the forces' own, not
@@ -86,16 +80,15 @@ USER_POSITION_ENERGY = "0.5*k*periodicdistance(x, y, z, x0, y0, z0)^2"
 USER_DISTANCE_ENERGY = "0.5*k*max(0, abs(r-r0)-slack)^2"
 _SCRIPT = r'''
 # -- solvation ----------------------------------------------------------------------------------
-#: the water models ``Modeller.addSolvent`` can place. OPC is not among them (and its fourth
-#: site is not placed by chemsuite either), so explicit solvent means TIP3P, which is what Sage
-#: was fitted against.
-SOLVATABLE = ("tip3p", "spce", "tip4pew", "tip5p")
+#: each water model a run may ask for, with the geometry ``Modeller.addSolvent`` places it as:
+#: a three-site model goes in as TIP3P's or SPC/E's box and the minimization settles it into its
+#: own geometry. The four-site models (TIP4P-Ew, OPC) are not here: their virtual site is not
+#: held by a chemsuite system yet.
+PLACED_AS = {"tip3p": "tip3p", "tip3pfb": "tip3p", "spce": "spce", "opc3": "tip3p"}
 #: residue kinds, as spec.py names them
 WATER_KIND, ION_KIND = "water", "ion"
 #: the uid of an atom the run added (trajectory.ADDED): no deposited atom is behind it
 ADDED_UID = -1
-#: K: heating starts here and ramps to the set temperature, rather than starting at it
-HEAT_FROM = 50.0
 #: seconds of wall time between production's checkpoints (and at its start, Stop and end)
 CHECKPOINT_S = 300.0
 MOLECULE_KIND = "molecule"
@@ -107,10 +100,10 @@ def solvate(request):
 
     spec, ff = request["system"], request["forcefield"]
     wanted = request["solvation"]
-    water = ff["water"]
-    if water not in SOLVATABLE:
-        raise Problems([("system", f"{water} water cannot be placed by OpenMM's Modeller: "
-                                   "use ff14SB with TIP3P for an explicit-solvent run")])
+    water = PLACED_AS.get(ff["water"])
+    if water is None:
+        raise Problems([("system", f"{ff['water']} water cannot be placed yet: choose TIP3P, "
+                                   "TIP3P-FB, SPC/E or OPC3")])
     problems = []
     forcefield = _forcefield(spec, ff, problems)
     topology, residues, _residue_of = _topology(spec)
@@ -271,7 +264,8 @@ def md(request, inbox, ident):
         integrator.setRandomNumberSeed(seed)
     if protocol.get("barostat") and made.topology.getPeriodicBoxVectors() is not None:
         system.addForce(openmm.MonteCarloBarostat(
-            float(protocol["pressure"]) * unit.bar, temperature, 25
+            float(protocol["pressure"]) * unit.bar, temperature,
+            int(protocol.get("barostat_every") or BAROSTAT_EVERY),
         ))
     context = openmm.Context(system, integrator, platform, properties)
     context.setPositions([_vec3(flat, i) for i in range(n)] * unit.angstrom)
@@ -286,18 +280,23 @@ def md(request, inbox, ident):
         produced, frames = _resumed(run, request, resume)
         return _md_reply(request, [produced], frames, platform, context, inbox, n, sites,
                          protocol, watch)
+    # water placed as another model's box (TIP3P-FB, OPC3 go in as TIP3P) takes its own
+    # model's geometry before anything moves: SETTLE is exact, and the minimizer then starts
+    # from waters the constraints already hold
+    context.applyConstraints(1e-5)
     began = time.perf_counter()
     iterations = int(protocol.get("minimize_iterations") or 0)
     if iterations:
         openmm.LocalEnergyMinimizer.minimize(context, 10.0, iterations)
         phases.append(run.phase("minimize", 0.0, time.perf_counter() - began))
     if not inbox.stop.is_set():
-        integrator.setTemperature(HEAT_FROM * unit.kelvin)
-        context.setVelocitiesToTemperature(HEAT_FROM * unit.kelvin, seed or 1)
+        integrator.setTemperature(run.heat_from * unit.kelvin)
+        context.setVelocitiesToTemperature(run.heat_from * unit.kelvin, seed or 1)
         phases.append(run.go("heat", float(protocol["heat_ps"]), restrained=True, ramp=True))
     if not inbox.stop.is_set():
+        release = [tuple(float(v) for v in s) for s in protocol.get("release") or RELEASE]
         phases.append(run.go("equilibrate", float(protocol["equilibrate_ps"]),
-                             schedule=RELEASE))
+                             schedule=release))
     frames = 0
     if not inbox.stop.is_set():
         run.release()
@@ -400,6 +399,7 @@ class _Dynamics:
         self.protocol, self.made = protocol, made
         self.inbox, self.ident = inbox, ident
         self.temperature = temperature
+        self.heat_from = float(protocol.get("heat_from") or HEAT_FROM)
         self.dof = _degrees_of_freedom(made.system)
 
     def release(self):
@@ -425,7 +425,7 @@ class _Dynamics:
     def go(self, step, ps, restrained=False, ramp=False, schedule=None):
         """Run *step* for *ps*, reporting as it goes. None when there is nothing to do.
 
-        *ramp* raises the thermostat's target from :data:`HEAT_FROM` to the set temperature
+        *ramp* raises the thermostat's target from ``heat_from`` to the set temperature
         across the step, which is what "heat" means: giving a structure its full kinetic energy
         at once is how a strained contact becomes a hole in the protein. *schedule*, as
         :data:`RELEASE`, scales the restraints in segments of the step; without it they are
@@ -457,7 +457,7 @@ class _Dynamics:
             chunk = min(every, total - done, end - done)
             if ramp:
                 share = min((done + chunk) / total, 1.0)
-                at = HEAT_FROM + (wanted - HEAT_FROM) * share
+                at = self.heat_from + (wanted - self.heat_from) * share
                 self.integrator.setTemperature(at * unit.kelvin)
             self.integrator.step(chunk)
             done += chunk
@@ -654,6 +654,7 @@ OPS["md"] = lambda request, inbox, ident: md(request, inbox, ident)
 MD_SCRIPT = (
     f"RESTRAINT_ENERGY = {RESTRAINT_ENERGY!r}\nRESTRAINT_GLOBALS = {RESTRAINT_GLOBALS!r}\n"
     f"RESTRAINT_PER_ATOM = {RESTRAINT_PER_ATOM!r}\nRELEASE = {RELEASE!r}\n"
+    f"HEAT_FROM = {HEAT_FROM!r}\nBAROSTAT_EVERY = {BAROSTAT_EVERY!r}\n"
     f"USER_POSITION_ENERGY = {USER_POSITION_ENERGY!r}\n"
     f"USER_DISTANCE_ENERGY = {USER_DISTANCE_ENERGY!r}\n"
     f"METALS = frozenset({sorted(TRANSITION_METALS)!r})\n"

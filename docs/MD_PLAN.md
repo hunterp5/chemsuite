@@ -453,6 +453,45 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
 Then MM-GBSA/PBSA (§7a 6) runs in the same worker, GBn2 needing no AmberTools; MM-PBSA, GIST and
 openfe RBFE are the pieces that need the WSL or Linux interpreter.
 
+## System Builder (S1–S5, approved 2026-12-10)
+
+The user asked for full control of a run's conditions, the box and the added solvent drawn in
+the viewer before a run and while playing one, and a separate System Builder: build and inspect
+the solvated system, then simulate exactly that. **This reverses D2's "the run's solvent is not
+drawn"**: the user's decision of 2026-12-10. Phases, each one commit:
+
+- **S1, the engine (done 2026-12-10).** `MdSpec` takes the heating's start (`heat_from`, 50 K),
+  the barostat's interval (`barostat_every`, 25 steps), the equilibration release schedule
+  (`release`, which was `worker_md.RELEASE`) and a `NonbondedSpec` (`simulate/nonbonded.py`: the
+  cutoff, 10 Å; PME's Ewald tolerance, 5e-4; the constraints, bonds to H; rigid water). A run
+  saved before any of these read as what it ran with. `run_complex` takes the run's
+  `ForceFieldSpec`: the protein force field, the small-molecule one and the water, with the
+  minimization before solvation run in the same force fields in implicit solvent.
+  - **Water models, measured in `cs-sim-m0` (OpenMM 8.4).** Every Amber water file places and
+    steps: TIP3P, TIP3P-FB, SPC/E and OPC3 (three sites) and TIP4P-Ew, TIP4P-FB and OPC (four,
+    OPC placed as TIP4P-Ew's box). TIP5P has no Amber ion parameters. **S1 offers the
+    three-site models only** (`spec.EXPLICIT_WATERS`), placed as TIP3P's or SPC/E's box
+    (`worker_md.PLACED_AS`, OpenMM's own advice). The four-site ones wait for **S1b**: a crystal
+    water kept by Prepare would need its virtual site inserted inside the complex, which shifts
+    every later atom's index, and the uid map, `complex_atoms`, the metal contacts and the
+    stripped frames all count on those indices. Placing TIP3P-FB as TIP3P's box went to NaN in
+    the first steps: the run now applies the model's constraints (`context.applyConstraints`)
+    before minimizing, which SETTLE does exactly.
+  - **No I⁻.** No Amber water file has an iodide template, so `solvate.NEGATIVE` no longer offers
+    it; a run that asked for it could never have been built.
+  - The 12-6-4 metal model is refused in any water but TIP3P (`MdSpec.water_problem`).
+  - Tests: `test_nonbonded.py`, `test_dynamics.py`, `test_pipeline.py`, and
+    `test_worker_conditions.py` with an OpenMM interpreter (each water with each ion builds,
+    and a run under non-default conditions steps; the nonbonded settings reach the System).
+- **S2, built systems:** `pipeline.build_system` (minimize, then solvate, into
+  `md/systems/<key>/`) and `run_built`; `run_complex` becomes the two. An `md_systems` store
+  beside `md_runs` in the workspace.
+- **S3, drawing:** the solvent as a non-asset display beside its protein (fitted onto it by the
+  complex's atoms) and the periodic cell as a mesh of tubes; a Systems pane.
+- **S4, playback:** the whole-box frames' solvent, wrapped into the cell nearest the complex,
+  and the cell following each frame's box.
+- **S5, the dialogs:** Tools ▸ Build System… and the Simulate dialog's new fields.
+
 ## Verification
 
 - `pytest tests/simulate tests/test_architecture.py tests/test_import_boundaries.py`. The

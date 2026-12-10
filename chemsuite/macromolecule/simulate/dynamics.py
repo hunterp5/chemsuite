@@ -42,7 +42,8 @@ import math
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from .spec import DIVERGED, HEAVY, KCAL_PER_A2, SpecError, Stage
+from .nonbonded import NonbondedSpec
+from .spec import DIVERGED, HEAVY, KCAL_PER_A2, TIP3P, SpecError, Stage
 from .trajectory import Trajectory
 
 #: K, bar: body temperature is 310 K, but 300 K is what published protocols use
@@ -77,6 +78,19 @@ MODEL_TITLES = {
 }
 #: /ps, the Langevin thermostat's friction
 FRICTION = 1.0
+#: K: heating starts here and ramps to the set temperature, rather than starting at it
+HEAT_FROM = 50.0
+#: steps between the Monte Carlo barostat's attempts to change the box (OpenMM's default)
+BAROSTAT_EVERY = 25
+#: how equilibration lets the complex go: (share of its time, everything else, backbone), each
+#: a scale on the restraint constant. Everything held while the box's density settles, then
+#: the side chains, ligand, waters and ions free around a held backbone, then the backbone held
+#: lightly, then production with nothing held. Releasing in steps is the accepted practice
+#: (Desmond's relaxation, CHARMM-GUI's equilibration): letting everything go at once is where
+#: a marginal pose takes its first kick.
+RELEASE: tuple[tuple[float, float, float], ...] = (
+    (0.4, 1.0, 1.0), (0.3, 0.0, 1.0), (0.3, 0.0, 0.25),
+)  # fmt: skip
 
 #: the steps, in order
 MINIMIZE, HEAT, EQUILIBRATE, PRODUCE = "minimize", "heat", "equilibrate", "produce"
@@ -107,7 +121,7 @@ class MdSpec:
     """
 
     heat_ps: float = 50.0
-    equilibrate_ps: float = 1000.0  # the restraints let go in steps (``worker_md.RELEASE``)
+    equilibrate_ps: float = 1000.0  # the restraints let go in steps (``release``)
     produce_ps: float = 1000.0
     minimize_iterations: int = 5000
     temperature: float = TEMPERATURE
@@ -128,6 +142,11 @@ class MdSpec:
     #: model every site, validated or not and a ligand on it or not: the review's measurement
     #: of a model (D6), never what a chemist's run does
     model_every_metal: bool = False
+    heat_from: float = HEAT_FROM  # K, where heating starts
+    barostat_every: int = BAROSTAT_EVERY  # steps between the barostat's moves
+    #: equilibration's release of the restraints: (share of its time, others' scale, backbone's)
+    release: tuple[tuple[float, float, float], ...] = RELEASE
+    nonbonded: NonbondedSpec = field(default_factory=NonbondedSpec)
 
     def __post_init__(self) -> None:
         if min(self.heat_ps, self.equilibrate_ps) < 0 or self.produce_ps <= 0:
@@ -158,6 +177,18 @@ class MdSpec:
             raise SpecError(f"There is no metal model {self.metal_model!r}")
         if self.model_every_metal and self.metals != MODEL:
             raise SpecError("Every metal is modeled only in a run that models metals")
+        self._check_conditions()
+
+    def _check_conditions(self) -> None:
+        """The heating, barostat, release and constraints: raise :class:`~.spec.SpecError`
+        when they do not make a run."""
+        if not 0 < self.heat_from <= self.temperature:
+            raise SpecError("Heating starts above absolute zero and at most at the temperature")
+        if self.barostat_every < 1:
+            raise SpecError("The barostat moves every step or less often")
+        _check_release(self.release)
+        if self.timestep_fs > PLAIN_STEP_FS and not self.nonbonded.constrains_hydrogens:
+            raise SpecError(f"A step over {PLAIN_STEP_FS:g} fs needs bonds to hydrogen constrained")
 
     def steps_of(self, ps: float) -> int:
         """Timesteps in *ps* of simulation, at least one."""
@@ -192,6 +223,10 @@ class MdSpec:
             "metals": self.metals,
             "metal_model": self.metal_model,
             "model_every_metal": self.model_every_metal,
+            "heat_from": self.heat_from,
+            "barostat_every": self.barostat_every,
+            "release": [list(segment) for segment in self.release],
+            "nonbonded": self.nonbonded.to_json(),
         }
 
     @classmethod
@@ -223,7 +258,17 @@ class MdSpec:
                 saved["metal_model"] if saved.get("metal_model") in METAL_MODELS else d.metal_model
             ),
             model_every_metal=_flag(saved.get("model_every_metal"), d.model_every_metal),
+            heat_from=_num(saved, "heat_from", d.heat_from),
+            barostat_every=_int(saved, "barostat_every", d.barostat_every),
+            release=_release(saved.get("release"), d.release),
+            nonbonded=NonbondedSpec.from_json(saved.get("nonbonded")),
         )
+
+    def water_problem(self, water: str) -> str:
+        """Why this run cannot go in *water*, or ``""``: the 12-6-4 ion is fitted to TIP3P."""
+        if self.metals == MODEL and self.metal_model == C1264 and water != TIP3P:
+            return "The 12-6-4 metal model is fitted to TIP3P water"
+        return ""
 
     def shortened(self, produce_ps: float) -> MdSpec:
         """The same run, producing for *produce_ps* — the gate's short run, and a chemist's
@@ -253,6 +298,28 @@ def _whole(value: Any) -> bool:
 
 def _flag(value: Any, fallback: bool) -> bool:
     return value if isinstance(value, bool) else fallback
+
+
+def _check_release(release: tuple[tuple[float, float, float], ...]) -> None:
+    """Raise :class:`~.spec.SpecError` unless *release* is segments of positive share that add
+    up to the whole of equilibration, each scale between 0 and 1."""
+    if not release or any(len(segment) != 3 for segment in release):
+        raise SpecError("Equilibration releases the restraints in one or more segments")
+    if any(share <= 0 for share, _held, _backbone in release):
+        raise SpecError("Each segment of the release lasts a positive share of equilibration")
+    if abs(sum(share for share, _held, _backbone in release) - 1.0) > 1e-6:
+        raise SpecError("The release's segments add up to the whole of equilibration")
+    if any(not 0 <= scale <= 1 for segment in release for scale in segment[1:]):
+        raise SpecError("A segment scales the restraints by 0 to 1")
+
+
+def _release(saved: Any, fallback: tuple[tuple[float, float, float], ...]):
+    """A release schedule from its JSON (a list of [share, held, backbone]), or *fallback*."""
+    if not isinstance(saved, list) or not saved:
+        return fallback
+    if not all(isinstance(s, list) and len(s) == 3 and all(map(_number, s)) for s in saved):
+        return fallback
+    return tuple((float(s[0]), float(s[1]), float(s[2])) for s in saved)
 
 
 def _stage(saved: dict) -> Stage:

@@ -39,7 +39,8 @@ from chemsuite.macromolecule.simulate.dynamics import (
     MetalWatch,
     Phase,
 )
-from chemsuite.macromolecule.simulate.spec import DIVERGED, KCAL_PER_A2, SpecError
+from chemsuite.macromolecule.simulate.nonbonded import NONE, NonbondedSpec
+from chemsuite.macromolecule.simulate.spec import DIVERGED, KCAL_PER_A2, SPCE, TIP3P, SpecError
 from chemsuite.macromolecule.simulate.trajectory import Trajectory
 
 NAN = float("nan")
@@ -56,6 +57,30 @@ def test_a_run_round_trips_through_json() -> None:
                   strip=True, metals=REFUSE)  # fmt: skip
     assert MdSpec.from_json(spec.to_json()) == spec
     assert MdSpec.from_json(MdSpec().to_json()) == MdSpec()
+
+
+def test_the_conditions_a_chemist_sets_round_trip_and_old_runs_read_as_they_ran() -> None:
+    spec = MdSpec(heat_from=100.0, barostat_every=50, release=((0.5, 1.0, 1.0), (0.5, 0.0, 0.5)),
+                  nonbonded=NonbondedSpec(cutoff=12.0, ewald_tolerance=1e-5,
+                                          constraints="allbonds", rigid_water=False))  # fmt: skip
+    assert MdSpec.from_json(spec.to_json()) == spec
+    # a run saved before these could be set ran with what are now the defaults
+    old = {k: v for k, v in MdSpec().to_json().items()
+           if k not in ("heat_from", "barostat_every", "release", "nonbonded")}  # fmt: skip
+    assert MdSpec.from_json(old) == MdSpec()
+    assert MdSpec().heat_from == 50.0 and MdSpec().barostat_every == 25
+    assert MdSpec().release == ((0.4, 1.0, 1.0), (0.3, 0.0, 1.0), (0.3, 0.0, 0.25))
+    assert MdSpec().nonbonded == NonbondedSpec(10.0, 5e-4, "hbonds", True)
+    # a schedule that is not one falls back
+    assert MdSpec.from_json({"release": [[1.0, "x", 0.0]]}).release == MdSpec().release
+
+
+def test_the_12_6_4_model_needs_tip3p() -> None:
+    modeled = MdSpec(metals=MODEL, metal_model=C1264)
+    assert "TIP3P" in modeled.water_problem(SPCE)
+    assert modeled.water_problem(TIP3P) == ""
+    assert MdSpec(metals=MODEL, metal_model=PLAIN).water_problem(SPCE) == ""
+    assert MdSpec().water_problem(SPCE) == ""  # metals held, not modeled
 
 
 def test_the_default_run_is_a_nanosecond_at_300_k_keeping_the_whole_box() -> None:
@@ -107,6 +132,15 @@ def test_equilibration_holds_the_complex_at_two_kcal_and_lets_the_water_move() -
         ({"metals": "bonded"}, "held, modeled or refused"),
         ({"metals": MODEL, "metal_model": "bonded"}, "no metal model"),
         ({"model_every_metal": True}, "only in a run that models metals"),
+        ({"heat_from": 0.0}, "Heating starts above absolute zero"),
+        ({"heat_from": 400.0}, "at most at the temperature"),
+        ({"barostat_every": 0}, "every step or less often"),
+        ({"release": ()}, "one or more segments"),
+        ({"release": ((1.0, 1.0),)}, "one or more segments"),
+        ({"release": ((0.0, 1.0, 1.0), (1.0, 0.0, 0.0))}, "positive share"),
+        ({"release": ((0.5, 1.0, 1.0),)}, "add up to the whole"),
+        ({"release": ((1.0, 2.0, 1.0),)}, "by 0 to 1"),
+        ({"nonbonded": NonbondedSpec(constraints=NONE)}, "needs bonds to hydrogen constrained"),
     ],
 )
 def test_a_run_that_cannot_be_run_is_refused(kwargs, says) -> None:

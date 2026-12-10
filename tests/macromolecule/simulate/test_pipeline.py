@@ -165,6 +165,42 @@ def test_the_chain_runs_in_order_and_writes_its_files(tmp_path, minimized) -> No
     assert frames(run.trajectory).xyz.shape == (1, 8, 3)  # the whole box, by default
 
 
+def test_the_runs_own_force_fields_minimize_solvate_and_run_it(tmp_path, minimized) -> None:
+    from chemsuite.macromolecule.simulate.dynamics import C1264, MODEL
+    from chemsuite.macromolecule.simulate.spec import (
+        EXPLICIT,
+        FF19SB,
+        GBN2,
+        SPCE,
+        ForceFieldSpec,
+        SpecError,
+    )
+
+    system, _asked = minimized
+    seen: list = []
+    real = pipeline.minimise
+
+    def minimise(worker, s, spec, forcefield, protocol, **options):
+        seen.append(forcefield)
+        return real(worker, s, spec, forcefield, protocol, **options)
+
+    pipeline.minimise = minimise
+    try:
+        worker = _Worker()
+        chosen = ForceFieldSpec(protein=FF19SB, water=SPCE)
+        pipeline.run_complex(worker, None, system, PROTOCOL, tmp_path, forcefield=chosen)
+    finally:
+        pipeline.minimise = real
+    assert seen == [ForceFieldSpec(protein=FF19SB, water=SPCE, solvent=GBN2)]
+    assert worker.asked[0] == "solvate spce 10"
+    saved = json.loads((tmp_path / pipeline.REQUEST).read_text())["forcefield"]
+    assert saved["protein"] == FF19SB and saved["water"] == SPCE and saved["solvent"] == EXPLICIT
+    # the 12-6-4 ion is fitted to TIP3P: a run of it in SPC/E is refused before anything starts
+    modeled = replace(PROTOCOL, metals=MODEL, metal_model=C1264)
+    with pytest.raises(SpecError, match="TIP3P"):
+        pipeline.run_complex(_Worker(), None, system, modeled, tmp_path / "x", forcefield=chosen)
+
+
 def test_a_stop_in_production_keeps_what_was_written(tmp_path, minimized) -> None:
     system, _asked = minimized
     with pytest.raises(Cancelled) as stopped:

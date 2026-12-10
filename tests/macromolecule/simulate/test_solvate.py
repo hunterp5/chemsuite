@@ -66,9 +66,9 @@ def test_a_solvation_that_cannot_be_built_is_refused(kwargs, says) -> None:
 
 def test_only_monovalent_ions_are_offered() -> None:
     # ``Modeller.addSolvent`` raises on anything else; a divalent counter-ion needs a bonded
-    # model of its own in any case (MD_PLAN D6)
+    # model of its own in any case (MD_PLAN D6). No I-: no Amber water file templates it.
     assert POSITIVE == ("Na+", "K+", "Li+", "Rb+", "Cs+")
-    assert NEGATIVE == ("Cl-", "Br-", "F-", "I-")
+    assert NEGATIVE == ("Cl-", "Br-", "F-")
     assert not [ion for ion in POSITIVE + NEGATIVE if ion.endswith(("2", "3"))]
 
 

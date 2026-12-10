@@ -51,6 +51,7 @@ from .runner import Checkpointing, Resumed, Simulator
 from .solvate import Solvated, SolvationSpec
 from .spec import (
     EXPLICIT,
+    TIP3P,
     TRANSITION_METALS,
     ForceFieldSpec,
     MinimiseSettings,
@@ -62,7 +63,7 @@ from .trajectory import TrajectoryError, count_frames, truncate
 TRAJECTORY, SYSTEM, START, RUN = "trajectory.dcd", "system.json", "start.npy", "run.json"
 REQUEST, STATE, CHECKPOINT = "request.json", "checkpoint.xml", "checkpoint.json"
 #: the water model a run solvates with (the gate measured TIP3P with ff14SB)
-WATER = "tip3p"
+WATER = TIP3P  # a run's water when it names none
 #: the steps before the dynamics, as :data:`Advance` names them
 SOLVATE = "solvate"
 
@@ -203,6 +204,7 @@ def run_complex(
     protein: str = "",
     settings: MinimiseSettings | None = None,
     solvation: SolvationSpec | None = None,
+    forcefield: ForceFieldSpec | None = None,
     restraints: Sequence[RestraintSpec] = (),
     device: int = -1,
     progress: Advance | None = None,
@@ -212,8 +214,10 @@ def run_complex(
     files in *folder*. *built* are the uids Prepare built, free to move; *protein* is what the
     document calls the structure, which the trajectory names. *restraints* are the chemist's own,
     by uid, held through the dynamics (the minimization before solvation holds every deposited
-    heavy atom already). The dynamics run on ``settings.platform``, GPU *device*, and save a
-    checkpoint as production goes (:func:`resume_run`).
+    heavy atom already). *forcefield* is the run's (its protein, small-molecule and water
+    force fields; ``settings``' protein with TIP3P when None): the minimization before solvation
+    uses it too, in ``settings``' implicit solvent. The dynamics run on ``settings.platform``,
+    GPU *device*, and save a checkpoint as production goes (:func:`resume_run`).
 
     Raises :class:`~.build.BuildError` or :class:`~.runner.SimulateError` with what stopped
     it. Cancelling raises :class:`~chemsuite.core.jobs.Cancelled` carrying the :class:`MdRun`
@@ -221,6 +225,13 @@ def run_complex(
     """
     settings = settings or MinimiseSettings()
     solvation = solvation or SolvationSpec()
+    implicit = settings.forcefield()
+    water = replace(forcefield or ForceFieldSpec(protein=implicit.protein, water=WATER),
+                    solvent=EXPLICIT)  # fmt: skip
+    if forcefield is not None:  # the run's own force fields, minimized in implicit solvent
+        implicit = replace(water, solvent=implicit.solvent)
+    if why := protocol.water_problem(water.water):
+        raise SpecError(why)
     for_run(restraints, system.uid)  # an atom a restraint names is missing: say so at once
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
@@ -237,7 +248,7 @@ def run_complex(
 
     say(MINIMIZE)
     try:
-        relaxed = minimise(worker, s, system, settings.forcefield(), settings.protocol(),
+        relaxed = minimise(worker, s, system, implicit, settings.protocol(),
                            built=built, model=model, platform=settings.platform,
                            cancel=cancel)  # fmt: skip
     except Cancelled:
@@ -247,7 +258,6 @@ def run_complex(
     run = replace(run, complex_atoms=charged.n_atoms, net_charge=float(charged.net_charge))
 
     say(SOLVATE)
-    water = ForceFieldSpec(protein=settings.forcefield().protein, water=WATER, solvent=EXPLICIT)
     try:
         solvated, xyz, added = worker.solvate(charged, water, start, solvation, cancel=cancel)
     except Cancelled:

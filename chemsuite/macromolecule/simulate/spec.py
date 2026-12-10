@@ -63,6 +63,13 @@ KINDS = (PROTEIN, CAP, WATER, ION, MOLECULE)
 FF14SB, FF19SB = "ff14SB", "ff19SB"
 SAGE = "openff-2.3.0"
 TIP3P, OPC = "tip3p", "opc"
+TIP3PFB, SPCE, OPC3 = "tip3pfb", "spce", "opc3"
+#: the water models an explicit-solvent run can be given: the three-site ones, which OpenMM's
+#: Modeller places and chemsuite's systems hold atom for atom (the four-site models carry a
+#: virtual site the spec does not hold yet). Each was measured to build and step with every ion
+#: of :data:`~.solvate.POSITIVE` and :data:`~.solvate.NEGATIVE` (``tests/simulate``).
+EXPLICIT_WATERS = (TIP3P, TIP3PFB, SPCE, OPC3)
+WATER_TITLES = {TIP3P: "TIP3P", TIP3PFB: "TIP3P-FB", SPCE: "SPC/E", OPC3: "OPC3", OPC: "OPC"}
 GBN2, EXPLICIT, VACUUM = "gbn2", "explicit", "vacuum"
 #: each protein force field with the water model it was fitted with
 WATERS = {FF14SB: TIP3P, FF19SB: OPC}
@@ -348,7 +355,7 @@ class ForceFieldSpec:
     def __post_init__(self) -> None:
         if self.protein not in WATERS:
             raise SpecError(f"No protein force field '{self.protein}'")
-        if self.water not in WATERS.values():
+        if self.water not in WATER_TITLES:
             raise SpecError(f"No water model '{self.water}'")
         if self.solvent not in (GBN2, EXPLICIT, VACUUM):
             raise SpecError(f"No solvent '{self.solvent}'")

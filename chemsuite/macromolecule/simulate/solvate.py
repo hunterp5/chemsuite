@@ -47,9 +47,10 @@ SHAPES = (CUBE, DODECAHEDRON, OCTAHEDRON)
 
 #: the ions offered, as OpenMM names them. Monovalent only: ``Modeller.addSolvent`` takes no
 #: other kind ("only monovalent ions are currently supported"), and a divalent counter-ion would
-#: need a bonded model of its own in any case (ROADMAP §7a 5, D6).
+#: need a bonded model of its own in any case (ROADMAP §7a 5, D6). No I⁻: none of Amber's water
+#: files has a template for it, so a box with iodide could never be built.
 POSITIVE = ("Na+", "K+", "Li+", "Rb+", "Cs+")
-NEGATIVE = ("Cl-", "Br-", "F-", "I-")
+NEGATIVE = ("Cl-", "Br-", "F-")
 
 #: Å of water between the complex and the edge of the box: 10 Å is the usual minimum, and keeps
 #: a protein from seeing its own image across the boundary
