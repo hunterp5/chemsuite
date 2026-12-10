@@ -1026,7 +1026,12 @@ pip extra.
    restraints from a selection, built 2026-12-07**: holds, freezes and distances kept on the
    protein, drawn in the view and on for the whole of every run. **D5, checkpoints and the GPU
    per run, built 2026-12-08**: Resume and Extend… from a portable checkpoint, and a Platform
-   choice per run down to the GPU. D6 is a bonded metal model. The rest of this entry is what
+   choice per run down to the GPU. **The System Builder (S1–S5), built 2026-12-10**: every
+   condition of a run a choice (ensemble and pressure, heating, each restraint and its
+   release, the integrator, the nonbonded settings), four water models and five cations,
+   Tools ▸ Build System… with its systems kept with the document, and the periodic box and
+   its solvent drawn over the protein, before a run and while one plays. D6 is a bonded
+   metal model. The rest of this entry is what
    those phases cover: system setup (amber14 or CHARMM36 with GAFF2 or
    OpenFF; explicit or implicit solvent; ions); **restraints from any selection** (positional
    with a force constant, distances between picked atoms, frozen atoms), saved with the setup
