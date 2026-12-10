@@ -145,7 +145,7 @@ def build(
     vdw = vdw_radii(structure.element[atoms]).astype(np.float64)
     if options.kind == BLOB:
         density, origin, step = _density(centres, vdw + PADDING, options.spacing)
-        vertices, quads = _surface_nets(density, LEVEL)
+        vertices, quads = surface_nets(density, LEVEL)
         if not len(vertices):
             return Mesh.empty()
         gradient = np.stack(
@@ -157,7 +157,7 @@ def build(
         triangles = _triangles(quads)
     else:
         field, level, origin, step = _field(centres, vdw, options)
-        vertices, quads = _surface_nets(field, level)
+        vertices, quads = surface_nets(field, level)
         if not len(vertices):
             return Mesh.empty()
         triangles = _triangles(quads)
@@ -313,8 +313,11 @@ def _trilinear(grid: np.ndarray, points: np.ndarray) -> None:
         np.add.at(grid, (index[:, 0], index[:, 1], index[:, 2]), weight)
 
 
-def _surface_nets(density: np.ndarray, level: float) -> tuple[np.ndarray, np.ndarray]:
-    """Vertices (in grid units) and quads (counter-clockwise from outside)."""
+def surface_nets(density: np.ndarray, level: float) -> tuple[np.ndarray, np.ndarray]:
+    """The *level* contour of *density*: vertices in grid index units and quads, wound
+    counter-clockwise seen from outside (``density <= level``) in index space, so a map to
+    space whose determinant is negative reverses them. Used by the surfaces and by density
+    maps (``macromolecule.density.contour``)."""
     inside = density > level
     shape = np.array(density.shape)
     cells = shape - 1

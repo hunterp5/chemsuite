@@ -5,7 +5,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
-- **Density maps (2026-12-10, Windows): V0 done, gates and 1 GiB cap approved; V1 in progress.**
+- **Density maps (2026-12-10, Windows): V0 and V1 done; V2 next.**
   - Plan approved: `docs/DENSITY_PLAN.md` (phases V0–V5, ROADMAP §7a item 9). Measurements and
     the proposed gates and size cap (1 GiB): `docs/density/v0-review.md`, made by
     `scripts/review/density_bench.py fetch | synth | measure | score` into `samples/density/`.
@@ -14,7 +14,12 @@ other machine can pick it up. Update it at the end of a session that leaves work
     404 for an entry with no map, not HTML under a 200; ISPG 2–230 always wraps and only ISPG 1
     is decided by the structure's method, never edge-extended; the cap is on the larger of N and
     M, since `setup()` expands to M; mrcfile and scikit-image are not needed.
-  - Now: V1, the Qt-free engine in `chemsuite/macromolecule/density/`.
+  - V1 done: `chemsuite/macromolecule/density/` (`read`, `grid`, `contour`) meets gates 1-8;
+    results and what building it found are in `DENSITY_PLAN.md` under V1. `look/surface.py`'s
+    `surface_nets` is public; `structure/io.py`'s `_meta` keeps `cell` and `spacegroup`.
+  - Next: V2, the mesh as a panel layer (`look/density.py`, `ui/density.py`), File ▸ Open Map… /
+    Fetch Map… in the bridge, and Display ▸ Density ▸. Gate 7's "no map for this entry" on a
+    PDBe 404 goes with the fetch.
   - `docs/GAPS.md` §6 was added the same day: what stands between chemsuite and the leading
     suites (distribution, validation, physics depth, automation, density maps).
 

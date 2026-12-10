@@ -126,6 +126,13 @@ def test_metadata_is_read(lysozyme: Structure) -> None:
     assert lysozyme.meta["method"] == "X-RAY DIFFRACTION"
     assert lysozyme.meta["resolution"] == "1.81"
     assert "T4 lysozyme" in lysozyme.meta["title"]
+    # the unit cell, so a density map's can be checked against it
+    assert lysozyme.meta["cell"] == "59.95 59.95 96.61 90 90 120"
+    assert lysozyme.meta["spacegroup"] == "P 32 2 1"
+
+
+def test_a_structure_without_a_crystal_keeps_no_cell(nmr: Structure) -> None:
+    assert "cell" not in nmr.meta and "spacegroup" not in nmr.meta
 
 
 def test_nmr_models_share_one_set_of_atoms(nmr: Structure) -> None:

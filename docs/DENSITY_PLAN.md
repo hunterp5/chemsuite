@@ -5,8 +5,9 @@ phases are V0–V5 ("V" for volumes), kept apart from Alignment's A, Pharmacopho
 P, Loops' L, MD's D, Minimize's M, Families' F and Uni-pKa's U.
 
 **Status (2026-12-10):** V0 is done: measured in [density/v0-review.md](density/v0-review.md),
-its gates and 1 GiB size cap **approved 2026-12-10 and frozen**. V1 is next. V0 corrected five things this plan was approved
-with, listed in the review's first table; the main ones, folded in below:
+its gates and 1 GiB size cap **approved 2026-12-10 and frozen**. **V1 is done (2026-12-10)**:
+the engine meets gates 1-8 (results under V1 below); V2 is next. V0 corrected five things this
+plan was approved with, listed in the review's first table; the main ones, folded in below:
 - the size cap is on the float32 size of the larger of the stored grid (N) and the cell's grid
   (M), since gemmi's `setup()` expands a map to M (an honest file with a lying M made it ask for
   238 GiB);
@@ -152,14 +153,39 @@ Measured in [density/v0-review.md](density/v0-review.md) by
 Inside `macromolecule`, so already Qt-free by `tests/test_import_boundaries.py`.
 - `read.py`: the header pre-check (magic, mode, ISPG, the float32 size of the larger of N and M
   against the cap, declared size against the file's length), then gemmi; raises `DensityError`
-  (as `trajectory.py` raises `TrajectoryError`). No blind excepts: `OSError`, `RuntimeError`, `MemoryError` and
-  `ValueError` by name.
+  (as `trajectory.py` raises `TrajectoryError`). No blind excepts: `OSError`, `RuntimeError`,
+  `MemoryError` and `ValueError` by name.
 - `grid.py`: the `Map` value object — the array, the cell, σ, whether it is periodic, and
   `to_world`, into which decision 4's superpose transforms are composed.
 - `contour.py`: the sub-box, surface nets, `to_world`, normals, carve.
 - `structure/io.py`'s `_meta` keeps the cell and space group, which it drops today, so that a
   map whose cell disagrees with its X-ray model's can be reported rather than drawn wrongly. Not
   checked for AlphaFold models or EM entries, whose cells are placeholders.
+
+**Done 2026-12-10.** `density/{read,grid,contour}.py`; `look/surface.py`'s surface nets are now
+the public `surface_nets`; `_meta` keeps `cell` and `spacegroup` when gemmi calls the cell a
+crystal's, and `grid.cell_disagreement`, `is_xray` and `model_cell` are there for V2 to use.
+Tests in `tests/macromolecule/density/` write their own maps (`maps.py`, struct and the PDB
+orthogonalization, independent of gemmi); no map file is committed. Against the frozen gates:
+
+| # | Result |
+|---|---|
+| 1, 3 | Cell, grid and x, y, z order right in all six axis orders, monoclinic and triclinic; stored values equal the analytic Gaussian, and gemmi's interpolation at `to_world(node)` equals them, to 1e-6; the same nodes placed with the axes in the wrong order are off by more than 0.1 |
+| 2 | σ equals the whole array's float64 std to 1e-6, summed in slabs (no 2 GiB copy of a 1 GiB map); contouring elsewhere and moving leave it alone |
+| 4 | Mean distance to the analytic sphere 0.011, 0.025 and 0.052 Å at L = 0.2, 0.5 and 0.8, against a limit of 0.33 Å (half the 0.65 Å step); largest 0.093 Å |
+| 5 | 8-26 ms for a whole re-contour of a 10 Å box around each real map's highest node (`pytest -m bench tests/macromolecule/density`) |
+| 6 | Positive volume and agreeing normals in all six orders, for a negative contour and for a mirrored map. gemmi reorders every file to x, y, z, so no file gives a negative determinant: only the mirrored map (a move with a reflection) exercises the determinant check, and without it that case fails in all 12 cell and order combinations |
+| 7 | Truncated (plain and gzip), N lying smaller and larger, a lying M, a non-map, image and volume stacks, a nonexistent space group, a non-density mode, an impossible axis order or cell, an ORIGIN that disagrees with the start, and a map past the cap: each refused with a sentence while gemmi is replaced by a function that fails the test if called. The PDBe 404 sentence belongs to the fetch, in V2 |
+| 8 | ISPG 2-230 wraps whatever the method, ISPG 1 only for X-ray; a box cut through a peak shows no vertex past its face, and the same peak at a cell's edge continues across it; a P1 X-ray map short of its cell is kept as its box. A box's placement is also checked against gemmi's own full-cell setup, independently of the tests' writer |
+
+Found while building it: gemmi's `ReorderOnly` grid knows only the box's own size, so `to_world`
+takes the cell's sampling (M) from the header, not from gemmi's grid (the box test caught a box
+drawn many Å from its place). Some cryo-EM software places a box by the header's ORIGIN (Å)
+rather than its start, and gemmi ignores ORIGIN, so a map whose ORIGIN is neither zero nor the
+start times the grid step is refused with a sentence rather than drawn in the wrong place; no
+real map with a nonzero ORIGIN has been tried yet. A block of more than 16 million nodes raises `contour.TooLarge`
+for V2 to turn into a sentence. A level in σ is `mean + n σ`, PyMOL's convention (Coot's too
+for a map whose mean is zero).
 
 ### V2: drawn, and in the menus
 

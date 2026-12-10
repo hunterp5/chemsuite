@@ -240,6 +240,11 @@ def _meta(st: gemmi.Structure) -> dict[str, str]:
             meta[key] = st.info[item]
     if st.resolution > 0:
         meta["resolution"] = f"{st.resolution:.2f}"
+    if st.cell.is_crystal():  # not the placeholder 1 Å cell of a model or an EM entry
+        c = st.cell
+        meta["cell"] = " ".join(f"{x:g}" for x in (c.a, c.b, c.c, c.alpha, c.beta, c.gamma))
+        if st.spacegroup_hm:
+            meta["spacegroup"] = st.spacegroup_hm
     return meta
 
 

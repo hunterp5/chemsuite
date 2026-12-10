@@ -36,8 +36,8 @@ comparators here are a header parser and a writer written from the MRC2014 speci
 (Cheng et al. 2015, *J Struct Biol* 192:146), independent of gemmi, and analytic maps whose
 value at every point is known. mrcfile and scikit-image were considered and are not needed.
 
-``measure`` imports ``look.surface._surface_nets``, a private name, to time contouring before
-V1 promotes it; that is acceptable in a review script and nowhere in ``chemsuite/``.
+``measure`` times ``look.surface.surface_nets`` alone (gate 5's whole pipeline is V1's
+``density.contour``, tested in ``tests/macromolecule/density``).
 """
 
 from __future__ import annotations
@@ -333,7 +333,7 @@ def _precheck(path: Path) -> str:
 def _contour_times(array: np.ndarray, step: np.ndarray, level: float) -> dict:
     """Median seconds to contour the whole map, and a box CARVE Å each way around its middle
     (wrapping, as an X-ray cell does)."""
-    from chemsuite.macromolecule.look.surface import _surface_nets
+    from chemsuite.macromolecule.look.surface import surface_nets
 
     half = np.ceil(CARVE / step).astype(int)
     middle = np.array(array.shape) // 2
@@ -345,7 +345,7 @@ def _contour_times(array: np.ndarray, step: np.ndarray, level: float) -> dict:
         times, vertices = [], 0
         for _ in range(RUNS):
             began = time.perf_counter()
-            v, _q = _surface_nets(grid, level)
+            v, _q = surface_nets(grid, level)
             times.append(time.perf_counter() - began)
             vertices = len(v)
         return float(np.median(times)), vertices
