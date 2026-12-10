@@ -5,6 +5,19 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **Density maps (2026-12-10, Windows): V0 done, gates and 1 GiB cap approved; V1 in progress.**
+  - Plan approved: `docs/DENSITY_PLAN.md` (phases V0–V5, ROADMAP §7a item 9). Measurements and
+    the proposed gates and size cap (1 GiB): `docs/density/v0-review.md`, made by
+    `scripts/review/density_bench.py fetch | synth | measure | score` into `samples/density/`.
+  - V0 overturned five things the plan was approved with, all folded into the plan (the review's
+    first table): gemmi reads every MRC2014 mode (its docstring says mode 2 only); PDBe answers
+    404 for an entry with no map, not HTML under a 200; ISPG 2–230 always wraps and only ISPG 1
+    is decided by the structure's method, never edge-extended; the cap is on the larger of N and
+    M, since `setup()` expands to M; mrcfile and scikit-image are not needed.
+  - Now: V1, the Qt-free engine in `chemsuite/macromolecule/density/`.
+  - `docs/GAPS.md` §6 was added the same day: what stands between chemsuite and the leading
+    suites (distribution, validation, physics depth, automation, density maps).
+
 - **Family Regions (2026-12-10, Windows): F2 done, F3 next.**
   - Tools ▸ Family Regions searches the viewer's proteins and lists the kinase landmarks in a
     docked pane.

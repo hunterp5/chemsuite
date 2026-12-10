@@ -1059,6 +1059,14 @@ pip extra.
    [FAMILY_PLAN.md](FAMILY_PLAN.md), phases F0–F6; F0 (licences and benchmark), F1 (the Qt-free kinase
    engine) and F2 (Tools ▸ Family Regions: kept, colored, listed) are done (2026-12-10); F3
    (kinase conformation) is next.
+9. **Density maps** (added 2026-12-09, from [GAPS.md](GAPS.md) §6). Electron density and cryo-EM
+   maps over a structure: fetched from PDBe or EMDB, or opened from a local CCP4/MRC file,
+   contoured as a wire frame or a surface, carved around the selection, kept with the document by
+   path, and moved with the protein on a superpose; then real-space correlation per ligand, as
+   a column. gemmi, already a dependency, reads the maps. **Plan approved 2026-12-09** in
+   [DENSITY_PLAN.md](DENSITY_PLAN.md), phases V0–V5; V0 (sources, measurements and proposed
+   gates) is done, its gates approved 2026-12-10 in [density/v0-review.md](density/v0-review.md);
+   V1, the Qt-free engine, is next.
 
 
 **Done (2026-11-10): 3D plots on QRhi.** The 3D scatter and landscape plots moved off

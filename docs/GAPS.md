@@ -10,6 +10,13 @@ The short version: chemsuite is strong at **computing** chemistry and thin at th
 workflow** — raw assay data coming in, and a shareable artifact going out. That, and not the
 science, is where the remaining distance to a commercial suite mostly sits.
 
+**§6 was added 2026-12-09** and asks a harder version of the question: what would have to be
+true for chemsuite to be the best such application, paid or free. Its answers are mostly not
+features — distribution, published validation, automation — plus the two deep scientific gaps
+(free energy and a QM layer) and electron density maps. §1–§4 were checked against the code on
+2026-12-02 and §6 on 2026-12-09; nothing in §1–§4 was re-checked on the later date except the
+lines §6 explicitly corrects.
+
 ---
 
 ## 1. The ends of the workflow
@@ -132,9 +139,13 @@ docking's first pass, and pharmacophores H0–H3. Against Schrödinger, MOE and 
 - **Torsion strain on conformers** — only CONFORGE mentions strain. A strain filter (the CSD
   torsion library, or Guba et al. 2016) is a cheap, high-value screen that catches physically
   implausible docked poses, and it would improve docking output without touching the docking.
-- **MD and binding free energy** — on the roadmap (§7a 5–6) and apparently in flight:
-  `chemsuite/macromolecule/simulate/dynamics.py`, `solvate.py`, `trajectory.py` and `docs/MD_PLAN.md` are
-  uncommitted in the working tree as of this survey.
+- **MD** — **built** (§7a 5, [MD_PLAN.md](MD_PLAN.md)): D0–D5 done, D6's zinc model in flight as
+  of 2026-12-09. Ligand parameters are **not** a gap: `simulate/spec.py` uses OpenFF Sage 2.3.0
+  through `openmmforcefields`, with NAGL AM1BCC charges, in OpenMM's own interpreter.
+- **Binding free energy** — nothing (§7a 6). See §6 below: this is the largest single piece of
+  distance left to the commercial suites.
+- **Electron density and cryo-EM maps** — nothing; no CCP4, MRC or MTZ reader anywhere in the
+  tree. See §6.
 - **3D pharmacophore screening of the table** — the roadmap calls this "the next project" in
   [PHARMACOPHORE_PLAN.md](PHARMACOPHORE_PLAN.md).
 - **Water / hydration-site analysis** — nothing, and my recommendation is to leave it out.
@@ -193,3 +204,102 @@ claims that this survey does not try to override:
 One thing outranks all of them and is not a feature: **packaging and a pilot build** (phase 8
 of [PLAN.md](PLAN.md), and §8's standing open question). Every item above is worth more once
 somebody other than the author can install the app, and none of them reaches a user until then.
+
+§6 below adds the gaps that are not features at all, and which §1–§4 do not capture.
+
+---
+
+## 6. What stands between chemsuite and the leading suites
+
+Added 2026-12-09, after asking the harder question: not "which features are missing" but "what
+would have to be true for chemsuite to be the best chemoinformatics and simulation application,
+paid or free". §1–§4 are a feature list; the items here are structural, and three of them are
+not features.
+
+### Distribution — not a feature, and ahead of every feature
+
+There is no build. No PyInstaller, Briefcase or Nuitka in the tree, and the only GitHub release
+is `pka-weights-1`; there is no release of the application itself. A public GPL-3.0 repository
+of ~149,000 lines and ~3,700 tests that only its author can run has no users, no bug reports
+from anyone else, and no reputation. [PLAN.md](PLAN.md) phase 8 and §5 above both already say
+this; it is repeated here because it outranks everything in this document and has been
+outranked by features for a year.
+
+### External validation
+
+chemsuite's internal gates are real and are kept honestly: pKa against PROPKA on PKAD-R, the
+MSA against MAFFT L-INS-i, the frozen F1 kinase gates, and hERG and clearance both deliberately
+shipped as classifications because the public data could not support a rate. That discipline is
+better than most free tools manage. But it lives in `docs/*-review.md` and in the test suite,
+where nobody outside can cite it.
+
+The commercial suites sell published, independently checkable accuracy — the FEP+ benchmark
+papers, Glide's enrichment studies. Until chemsuite's numbers are published somewhere citable,
+"as accurate as" cannot be claimed by us or checked by a user. What this needs is not new
+science: it is the existing review documents turned into a methods write-up with the benchmark
+sets named, the splits fixed, and the comparator versions pinned.
+
+### Physics depth
+
+The largest genuine scientific distance, and the one polish cannot close:
+
+- **Alchemical free energy (FEP/TI)** — nothing. On the roadmap (§7a 6) and the largest piece
+  left. CLAUDE.md already decides the shape: openfe never shares the app's interpreter, so it
+  follows OpenMM's out-of-process pattern. This single endpoint is most of what a project team
+  pays Schrödinger for.
+- **No QM or semi-empirical layer in the app.** The only quantum work decided anywhere is
+  pyscf in WSL for the Seminario force constants of the later bonded zinc model
+  ([MD_PLAN.md](MD_PLAN.md), D6), which is a build-time script, not a feature. There is no
+  single-point energy, no optimization, no xtb, nothing a chemist can run on a ligand. Whether
+  that is a gap or a scope decision is a real question: a GFN2-xTB layer in its own interpreter
+  would give torsion profiles, tautomer energies and strain for little new code, while a full
+  QM stack is somebody else's project.
+
+### Automation: no headless path, no scripting, no plugins
+
+Verified 2026-12-09: `pyproject.toml` declares only `[project.gui-scripts]`, there is no
+`chemsuite/__main__.py`, and `argparse` appears nowhere in `chemsuite/`. The application can
+only be driven by a person clicking in a window.
+
+Three separate things sit behind that, in increasing cost:
+
+1. **A headless entry point** — `python -m chemsuite` running a tool over a file without a
+   window. Needed for a cluster, a nightly re-score, or anyone's CI. The architecture is
+   already friendly to it: every package but `app` and `tools` is Qt-free, so the science is
+   reachable without Qt today; what is missing is a command surface over it.
+2. **Macros** (§1) — recording and replaying what was clicked. Already on the roadmap.
+3. **A plugin API** — a third party adding a tool without forking. Nothing exists; the tool
+   registry's `TOOL_MODULES` is a fixed list. This is what a community grows on, and it is the
+   one item here with no partial answer in the tree.
+
+This is also the axis on which the free incumbents beat chemsuite most clearly. KNIME's whole
+advantage over any GUI application is a workflow somebody else can re-run.
+
+### Electron density and cryo-EM maps
+
+Nothing reads a map: no CCP4, MRC, DSN6 or MTZ reader anywhere. This is what keeps structural
+biologists on Coot, PyMOL and ChimeraX, and it is the one item in this section that is cheap
+relative to its value, because the pieces are already built — `look/surface.py` extracts an
+isosurface from a scalar grid with surface nets, and `ui/view.py` already draws named mesh
+layers in transparent and wire-frame modes, which is the classic density look.
+
+**Planned 2026-12-09** in [DENSITY_PLAN.md](DENSITY_PLAN.md), and cheaper still than it looked:
+`gemmi`, already a core dependency, reads every CCP4/MRC density mode correctly
+([density/v0-review.md](density/v0-review.md)).
+
+### What is already defensible
+
+Worth writing down beside the gaps, because it is the position all of the above is in service
+of: **no free tool combines a medicinal-chemistry data table and a protein workbench in one
+installable GPL-3.0 desktop application with its own models applied in numpy.** The free tools
+each hold a different part of that ground — a table and plots, or structures and rendering, or
+workflows — and the vendors' free offerings come with license terms of their own. **Which tool
+holds which part, and on what terms, is not written down here because it was not verified**
+(see the note below); the claim worth defending is the combination, and it costs nothing to
+defend — once it ships.
+
+A comparison against the individual free applications was discussed on 2026-12-09 but is
+deliberately **not** recorded here: the vendor license terms it turned on (what the free
+academic Maestro includes, and who distributes Desmond under which terms) were not verified
+against the vendors' own pages, and an unverified license claim in a durable document is worse
+than none. Verify before writing it down.

@@ -203,6 +203,12 @@ user asks.
   shipped. MCPB.py, Gaussian and GAMESS never enter the app. A later bonded model is our own
   (Seminario on a pyscf Hessian in WSL). The structural-zinc deposits live in
   `samples/prepare/zinc/` and are not committed.
+- Density maps (V0, approved 2026-12-10, `docs/density/v0-review.md`): PDB and EMDB maps are
+  CC0, fetched on request only (PDBe `entry-files`, EMDB), never committed or shipped, with the
+  credit kept in `meta`; benchmark maps live in `samples/density/`. gemmi, already a
+  dependency, is the reader, behind chemsuite's own header pre-check, which refuses a map whose
+  float32 size on the larger of its stored and cell grids passes 1 GiB before gemmi allocates.
+  No comparator (mrcfile, scikit-image) becomes a dependency. The V1 gates are frozen.
 - The user's email is private; never put it in requests to outside services.
 
 ## Two machines
