@@ -516,6 +516,14 @@ class WorkbenchSession:
         self.touched()
         self._changed(rebuilt=False)
 
+    def paint(self, protein: str, atoms: np.ndarray, rgb: np.ndarray) -> None:
+        """Color *protein*'s *atoms* (indices) each its own row of *rgb* (k, 3, 0–1), in one
+        change; the selection is left as it is."""
+        shown = self._shown_or_raise(protein)
+        shown.colours[np.asarray(atoms, np.int64), :3] = np.asarray(rgb, np.float32)
+        self.touched()
+        self._changed(rebuilt=False)
+
     @property
     def hydrogens(self) -> str:
         """Which hydrogens are drawn (all, polar, none), as the first protein has it."""

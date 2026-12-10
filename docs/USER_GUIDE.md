@@ -3110,6 +3110,63 @@ A protein whose preparation is still under review in **Inspect** cannot be moved
 review is applied or discarded. The status line gives each fit's RMSD and how many Cα pairs
 it kept, and the alignment each fit used is kept with the document.
 
+### Family Regions
+
+**Tools ▸ Family Regions** recognizes protein kinase domains in the chains of every protein in
+the viewer and lists their landmarks in the **Family Regions** pane, beside the viewer. It
+works offline on any structure, including a crystal structure, an AlphaFold model, a mutant or
+a fragment of the domain. Each chain is aligned to profiles built from Pfam's kinase seed
+alignments (Pkinase and PK_Tyr_Ser-Thr), which ship with chemsuite.
+
+**What it finds and how.**
+- **Membership.** A chain is a member when its alignment's E-value is 1e-5 or lower. A chain
+  with two kinase domains (JAK's JH2 and JH1) has both found.
+- **Numbering.** Residues are numbered in PKA's literature numbering.
+- **The landmarks:**
+  - glycine-rich loop (GxGxxG);
+  - β3 Lys;
+  - αC helix and αC Glu;
+  - gatekeeper;
+  - hinge;
+  - αD helix;
+  - catalytic loop (HRD…N);
+  - activation loop, DFG and APE.
+- **Atypical kinases** (PI3K, PIKK, RIO, ABC1) are not in the profiles and are not found.
+- **Accuracy.** On a held-out half of KLIFS's human kinase structures, 94.9% of pocket residues
+  get the same PKA number KLIFS gives them. The gatekeeper, hinge and DFG residues are right
+  98–99% of the time, the β3 Lys and αC Glu about 98%. The weakest stretches are αD, αE and the
+  linker after the hinge, where a divergent kinase can be off by a residue.
+
+**Searching.** The first time the pane opens with nothing found yet, it searches. **Search**
+searches again, and each protein's new results replace its old ones. A result is dropped if
+its protein was edited while the search ran. The status line says what was found. Results are
+kept with the document and never worked out again on opening, so an old document shows what was
+found when it was saved.
+
+**The pane** lists protein · chain, then each domain (family, E-value, numbering), then its
+regions:
+- **Each region row** shows the region's color swatch, its residues as runs (`G50–G55`) and a
+  note.
+- **A ⚠ note** flags:
+  - a motif with other letters than the usual ones, such as `YRDLKPEN for HRDxxxxN` (PKA
+    has YRD) or `ALE for APE`. The motif only informs and never rejects a hit;
+  - residues aligned to the region but not modeled (`not modeled: 17`, a disordered activation
+    loop);
+  - a region with no residue aligned to it (`not found`).
+- **A stale chain.** A chain whose sequence has changed since it was searched shows
+  ⚠ **sequence changed**, and its regions cannot be colored until it is searched again.
+
+**Coloring and selecting.**
+- **Tick a region** to color its residues. Untick it to give them back the colors they had.
+  - A color you gave some of those atoms since is kept.
+  - A region inside another (the αC Glu in the αC helix) gives back the outer region's color.
+- **Show All** colors every region, outer ones first, so nested ones show over them. **Hide
+  All** takes them all away.
+- **The boxes follow the colors.** Coloring by a scheme over a region unticks it.
+- **Click** a region to select its residues; **double-click** to frame them.
+- **Saved with the document.** The colors are saved as the protein's own colors and the regions
+  with the document, so it reopens exactly as it was.
+
 ### Pharmacophores
 
 A pharmacophore is what a pocket asks of a ligand: where an acceptor, a donor, a hydrophobe, a

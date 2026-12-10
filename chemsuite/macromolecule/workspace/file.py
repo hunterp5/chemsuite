@@ -135,7 +135,8 @@ def remap(state: Mapping[str, Any], ids: Mapping[str, str]) -> dict[str, Any]:
     """A saved workspace *state* with every structure id renamed by *ids*: displays, named
     selections, groups, focus, labels, measurements; reports, poses, reviews and preparation records
     (their keys, the structure each names, and the one a minimised structure came from); the
-    proteins of the alignments' rows; and the protein each pharmacophore was built in."""
+    proteins of the alignments' rows; the protein each pharmacophore was built in; and the
+    protein of each family record."""
     if not ids:
         return dict(state)
     out = dict(state)
@@ -150,6 +151,8 @@ def remap(state: Mapping[str, Any], ids: Mapping[str, str]) -> dict[str, Any]:
         out["alignments"] = [_alignment(a, ids) for a in out["alignments"]]
     if isinstance(out.get("pharmacophores"), list):
         out["pharmacophores"] = [_record(p, ids) for p in out["pharmacophores"]]
+    if isinstance(out.get("family_regions"), list):
+        out["family_regions"] = [_record(r, ids) for r in out["family_regions"]]
     return out
 
 

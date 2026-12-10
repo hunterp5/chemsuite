@@ -5,12 +5,11 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
-- **Family Regions (2026-12-09, Windows): F1 done, F2 next.**
-  - The Qt-free kinase engine (`chemsuite/macromolecule/families`, `data/kinase.json`) passes
-    every gate on the test half (`docs/families/f1-review.md`). Gates 2–3 were revised with the
-    user before that score.
-  - Next is F2: the `FamilyRegions` store, painting, the Regions panel and the bridge, as set
-    out in `docs/FAMILY_PLAN.md`. It needs a USER_GUIDE section in the same commit.
+- **Family Regions (2026-12-10, Windows): F2 done, F3 next.**
+  - Tools ▸ Family Regions searches the viewer's proteins and lists the kinase landmarks in a
+    docked pane.
+  - The results and their paint are kept with the document (`family_regions`).
+  - Next is F3, kinase conformation (Modi & Dunbrack), as set out in `docs/FAMILY_PLAN.md`.
 
 - **Sites of metabolism in the Browser (2026-12-08, Windows).** The overlay the user asked for
   as "a SoM browser" went into the existing Browser rather than a panel of its own. The first

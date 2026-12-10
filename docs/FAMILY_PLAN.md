@@ -17,8 +17,16 @@ The licence decisions and the gates there were approved on 2026-12-09 (CLAUDE.md
 - 94.9% of pocket residues and 66.4% of structures right;
 - anchors 97.8–99.3%.
 
-Gates 2–3 were revised with the user before that score. F2 (the store, coloring and the panel)
-is next.
+Gates 2–3 were revised with the user before that score.
+
+**F2 (2026-12-10): done.**
+- The results are kept with the document (`workspace/regions.py`) and colored through
+  `workspace/painting.py` and `WorkbenchSession.paint`.
+- The Family Regions pane (`ui/regions.py`) is opened from Tools ▸ Family Regions
+  (`tools/macromolecule/regions`).
+- The USER_GUIDE section is written.
+
+F3 (kinase conformation) is next.
 
 ## Context
 

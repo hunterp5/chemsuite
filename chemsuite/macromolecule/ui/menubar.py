@@ -85,6 +85,7 @@ PHARMACOPHORE = "pharmacophore"  # build one from the pocket (the Pharmacophores
 PHARMACOPHORES = "pharmacophores"  # the document's pharmacophores, listed (Tools ▸ Pharmacophores)
 ALIGN = "align"  # chains aligned and kept with the document (Tools ▸ Align Sequences…)
 SUPERPOSE = "superpose"  # proteins moved onto a reference (Tools ▸ Superpose Proteins…)
+REGIONS = "regions"  # family landmarks found, listed and colored (Tools ▸ Family Regions)
 SHOW_TABLE = "show_table"  # bring the document's table window forward
 Commands = Mapping[str, Callable[..., object]]
 MENUS = ("File", "Edit", "Select", "Display", "Tools", "View")
@@ -380,6 +381,10 @@ def _tools(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     superpose.setEnabled(SUPERPOSE in commands and several)
     superpose.setToolTip("Move proteins onto a reference chain by their sequences, with their "
                          "docked poses and the ligands of their rows")  # fmt: skip
+    regions = _command(menu, "Family Regions", commands, REGIONS)
+    regions.setEnabled(REGIONS in commands and bool(panel.session.displays))
+    regions.setToolTip("Find protein kinase domains in the chains and list their landmarks "
+                       "(P-loop, gatekeeper, hinge, DFG…), each to color and select")  # fmt: skip
     menu.addSeparator()
     menus.fill_measure(menu.addMenu("Measure"), panel.session)
     menu.addSeparator()

@@ -68,6 +68,8 @@ PHARMACOPHORES_ID = "protein-pharmacophores"
 SIMULATIONS_ID = "protein-simulations"
 #: the Restraints panel (``chemsuite.macromolecule.ui.restraints.TOOL_ID``)
 RESTRAINTS_ID = "protein-restraints"
+#: the Family Regions panel (``chemsuite.macromolecule.ui.regions.TOOL_ID``)
+REGIONS_ID = "protein-regions"
 #: the document part holding the protein workspace
 WORKSPACE_KEY = "protein_workspace"  # a saved name: kept, so every document opens
 KIND = "protein"
@@ -93,6 +95,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         PHARMACOPHORES,
         PREPARE,
         PROFILE,
+        REGIONS,
         REMOVE,
         RENAME,
         RESCORE,
@@ -138,6 +141,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         PHARMACOPHORES: lambda: show_pharmacophores(ctx),
         ALIGN: lambda: open_align(ctx),
         SUPERPOSE: lambda: open_superpose(ctx),
+        REGIONS: lambda: show_regions(ctx),
         SHOW_TABLE: lambda: show_table(ctx),
     }
 
@@ -435,6 +439,18 @@ def restore_restraints(ctx: ToolContext, state: dict):
     return reopen(ctx, state)
 
 
+def show_regions(ctx: ToolContext):
+    from .regions.regions import show_regions as show
+
+    return show(ctx)
+
+
+def restore_regions(ctx: ToolContext, state: dict):
+    from .regions.regions import restore_regions as reopen
+
+    return reopen(ctx, state)
+
+
 def open_dock(ctx: ToolContext):
     from .dock.dock_dialog import open_dock as show
 
@@ -570,5 +586,15 @@ TOOLS = [
         restore=restore_restraints,
         requires=("gemmi",),
         tip="Atoms held in place, frozen or held at a distance in the MD runs of their protein",
+    ),
+    Tool(
+        id=REGIONS_ID,
+        title="Family Regions",
+        menu=(),  # the viewer's own Tools menu holds it; this entry reopens the panel
+        open=show_regions,
+        restore=restore_regions,
+        requires=("gemmi",),
+        tip="Protein kinase domains found in the proteins' chains, with their landmarks to "
+        "color and select",
     ),
 ]
