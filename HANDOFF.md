@@ -23,11 +23,14 @@ other machine can pick it up. Update it at the end of a session that leaves work
   - `docs/GAPS.md` §6 was added the same day: what stands between chemsuite and the leading
     suites (distribution, validation, physics depth, automation, density maps).
 
-- **Family Regions (2026-12-10, Windows): F2 done, F3 next.**
-  - Tools ▸ Family Regions searches the viewer's proteins and lists the kinase landmarks in a
-    docked pane.
-  - The results and their paint are kept with the document (`family_regions`).
-  - Next is F3, kinase conformation (Modi & Dunbrack), as set out in `docs/FAMILY_PLAN.md`.
+- **Family Regions (2026-12-10, Windows): F3 done, F4 next.**
+  - Tools ▸ Family Regions searches and colors the kinase landmarks (carbons only). They are
+    listed in a folding section under the viewer's proteins list.
+  - Each domain row shows its Modi & Dunbrack conformation, read from the current coordinates.
+    Every F3 gate passes on the test half (`docs/families/f3-review.md`).
+  - `scripts/review/conformation_bench.py` measures against the paper's Dataset S1 (in
+    `samples/families/zenodo/si/`, not committed).
+  - Next is F4, GPCRs, as set out in `docs/FAMILY_PLAN.md`.
 
 - **Sites of metabolism in the Browser (2026-12-08, Windows).** The overlay the user asked for
   as "a SoM browser" went into the existing Browser rather than a panel of its own. The first

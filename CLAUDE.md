@@ -196,7 +196,11 @@ user asks.
   state no licence: they are fetched into `samples/families/` for measurement only, never
   shipped, and no KinCore code is read for copying. Modi & Dunbrack's criteria are implemented
   from the paper and cited. GPCRdb (CC BY 4.0 data, Apache-2.0 code) may ship with credit in F4,
-  each file's source checked then. The F1 gates in the review are frozen.
+  each file's source checked then. The F1 gates in the review are frozen. Kinase conformation
+  (F3, approved 2026-12-10): Modi & Dunbrack's (PNAS 2019) Table S2 centroids are typed from
+  the paper and cited, no file copied; its Dataset S1 (the article's SI, CC BY-NC-ND 4.0) is
+  fetched into `samples/families/` for measurement only, never committed or shipped; no
+  Zenodo script or KinCore code is read.
 - Zinc in MD (D6 phase C, 2026-12-09, `docs/MD_PLAN.md`): the first model is Macchiagodena et
   al.'s polarized residues, the numbers typed from the papers (JCIM 2019, ACS Omega 2020), no
   file copied. ZAFF ("copyrighted by authors") is fetched only for measurement and never

@@ -55,6 +55,7 @@ class Viewer:
             stale=lambda record: self.is_stale,
             residues=lambda place: "G50–G55" if place.region.key == "gly_loop" else "",
             look_changed=look_changed,
+            conformation=lambda record, domain: ("DFGin · BLAminus · αC-in", "D1 6.2 Å"),
         )
 
 
@@ -77,9 +78,9 @@ def test_the_tree_lists_each_chains_domain_and_regions(qtbot) -> None:
         record = panel.tree.topLevelItem(0)
         assert record.text(0) == "1ATP · E"
         domain = record.child(0)
-        assert domain.text(0).startswith("Protein kinase · E ") and "PKA numbering" in domain.text(
-            0
-        )
+        assert domain.text(0).startswith("Protein kinase · E ")
+        assert domain.text(0).endswith("PKA numbering · DFGin · BLAminus · αC-in")
+        assert "D1 6.2 Å" in domain.toolTip(0)
         assert domain.childCount() == 11
         loop = _item(panel, "gly_loop")
         assert (loop.text(0), loop.text(1)) == ("Glycine-rich loop", "G50–G55")

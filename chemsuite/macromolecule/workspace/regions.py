@@ -32,7 +32,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Collection, Iterator, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 import numpy as np
@@ -94,12 +94,16 @@ class KeptDomain:
     identity: float
     flags: tuple[str, ...]
     regions: tuple[KeptRegion, ...]
+    #: the CA uids of the residues its conformation is read from (``families.conformation``
+    #: ``anchors``: x, asp, phe, lys, glu, glu4); empty in a document saved before F3
+    anchors: Mapping[str, int] = field(default_factory=dict)
 
     def to_json(self) -> dict[str, Any]:
         return {"profile": self.profile, "first": self.first, "last": self.last,
                 "score": self.score, "evalue": self.evalue, "identity": self.identity,
                 "flags": list(self.flags),
-                "regions": [r.to_json() for r in self.regions]}  # fmt: skip
+                "regions": [r.to_json() for r in self.regions],
+                "anchors": dict(self.anchors)}  # fmt: skip
 
     @classmethod
     def from_json(cls, saved: Any) -> KeptDomain:
@@ -118,8 +122,14 @@ class KeptDomain:
         regions = saved.get("regions")
         if not isinstance(regions, list):
             raise ValueError("a domain lists its regions")
+        anchors = saved.get("anchors", {})
+        named = isinstance(anchors, dict) and all(
+            isinstance(k, str) and type(v) is int for k, v in anchors.items()
+        )
+        if not named:
+            raise ValueError("a domain's anchors are uids by name")
         return cls(profile, first, last, *(float(v) for v in numbers), tuple(flags),
-                   tuple(KeptRegion.from_json(r) for r in regions))  # fmt: skip
+                   tuple(KeptRegion.from_json(r) for r in regions), dict(anchors))  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -286,19 +296,25 @@ def records_from(structure: Structure, protein: str, hits: Sequence[Any],
                  titles: Mapping[str, tuple[str, str, str]]) -> list[Record]:  # fmt: skip
     """*hits* (``families.model.ChainHit``) as records: each chain with a domain, its regions'
     residues named by uid. *titles* gives each family key its (title, numbering, version)."""
+    from ..families.conformation import anchors as conformation_anchors
+
     out = []
+    chains = {c.chain: c for c in chain_sequences(structure)}
     for hit in hits:
         if not hit.domains:
             continue
         domains = []
+        residue_at = chains[hit.chain].residue_at
         for d in hit.domains:
+            found = conformation_anchors(d, residue_at)
+            uids = anchor_uids(structure, list(found.values()))
             regions = tuple(KeptRegion(r.key, r.title, r.kind, tuple(int(c) for c in r.rgb),
                                        anchor_uids(structure, r.residues), tuple(r.numbers),
                                        r.missing, r.found_motif, r.note)
                             for r in d.regions)  # fmt: skip
             domains.append(KeptDomain(d.profile, d.first, d.last, float(d.score),
                                       float(d.evalue), float(d.identity), tuple(d.flags),
-                                      regions))  # fmt: skip
+                                      regions, dict(zip(found, uids, strict=True))))  # fmt: skip
         family = hit.domains[0].family
         title, numbering, version = titles.get(family, (family, "", ""))
         out.append(Record(protein, structure.chain_label(hit.chain), hit.letters, family, title,

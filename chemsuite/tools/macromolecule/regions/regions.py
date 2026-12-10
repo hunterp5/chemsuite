@@ -201,6 +201,37 @@ def frame(ctx: ToolContext, place) -> None:
     viewer.frame_atoms(shown.xyz[painting.region_atoms(shown, residues)])
 
 
+def conformation(ctx: ToolContext, record: Record, number: int) -> tuple[str, str]:
+    """Domain *number* of *record*'s conformation as its atoms stand now (the model or MD
+    frame shown): its label and a tooltip with what it was read from."""
+    from chemsuite.macromolecule.families import conformation as kinase
+
+    shown = macromolecule_workspace(ctx).session().display(record.protein)
+    domain = record.domains[number]
+    if shown is None or record.family != "kinase" or not domain.anchors:
+        return "", ""
+    s = shown.structure
+    index = s.indices(np.array(list(domain.anchors.values()), np.int64))
+    found = {key: int(s.residue_of[i]) for key, i in zip(domain.anchors, index, strict=True)
+             if i >= 0}  # fmt: skip
+    state = kinase.classify(s, found, shown.xyz, shown.active)
+    lines = []
+    if state.spatial:
+        lines.append(f"DFG Phe Cζ to αC-Glu(+4) Cα {state.d1:.1f} Å, to β3-Lys Cα "
+                     f"{state.d2:.1f} Å")  # fmt: skip
+    if state.cluster:
+        lines.append(f"Dihedral distance to the nearest {state.spatial} centroid "
+                     f"{state.distance:.2f} (noise past {kinase.NOISE})")  # fmt: skip
+    if state.ac:
+        lines.append(f"β3-Lys Cβ to αC-Glu Cβ {state.ac_distance:.1f} Å")
+    if state.active:
+        lines.append("BLAminus with αC in: the active conformation")
+    if state.note:
+        lines.append("⚠ " + state.note)
+    lines.append("Modi & Dunbrack, PNAS 2019")
+    return state.label, "\n".join(lines)
+
+
 def is_stale(ctx: ToolContext, record: Record) -> bool:
     shown = macromolecule_workspace(ctx).session().display(record.protein)
     return shown is None or stale(record, shown.structure)
@@ -235,6 +266,7 @@ def attach(ctx: ToolContext, viewer) -> Callable[[], None]:
         stale=lambda record: is_stale(ctx, record),
         residues=lambda place: residue_text(ctx, place),
         look_changed=lambda callback: _look_changed(ctx, callback),
+        conformation=lambda record, number: conformation(ctx, record, number),
     )
     section = RegionsSection(_regions(ctx), calls)
     viewer.add_section(section)

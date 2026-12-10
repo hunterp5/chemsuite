@@ -31,7 +31,12 @@ Gates 2–3 were revised with the user before that score.
   - a region with a nested one shown over it stays ticked.
 - The USER_GUIDE section is written.
 
-F3 (kinase conformation) is next.
+**F3 (2026-12-10): done.**
+- Each kinase domain's row shows its Modi & Dunbrack conformation, worked out from the current
+  coordinates (`families/conformation.py`).
+- Every gate passes on the test half (`docs/families/f3-review.md`).
+
+F4 (GPCRs) is next.
 
 ## Context
 

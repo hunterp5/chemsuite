@@ -64,6 +64,25 @@ def test_a_search_gives_one_record_per_chain_with_a_domain() -> None:
     assert region(record, "catalytic_loop").note == "YRDLKPEN for HRDxxxxN"
 
 
+def test_a_domain_keeps_the_ca_of_each_residue_its_conformation_is_read_from() -> None:
+    s, (record,) = pka()
+    anchors = record.domains[0].anchors
+    index = s.indices(np.array(list(anchors.values()), np.int64))
+    assert dict(zip(anchors, labels(s, s.residue_of[index]), strict=True)) == {
+        "x": "THR183", "asp": "ASP184", "phe": "PHE185", "lys": "LYS72", "glu": "GLU91",
+        "glu4": "LEU95"}  # fmt: skip
+    assert set(s.name[index]) == {"CA"}
+
+
+def test_a_record_saved_before_conformations_still_opens() -> None:
+    _, (record,) = pka()
+    saved = record.to_json()
+    for domain in saved["domains"]:
+        del domain["anchors"]
+    (opened,) = [Record.from_json(saved)]
+    assert opened.domains[0].anchors == {}
+
+
 def test_regions_stay_on_their_residues_after_an_edit_elsewhere() -> None:
     s, (record,) = pka()
     waters = s.res_name[s.residue_of] == "HOH"

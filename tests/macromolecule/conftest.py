@@ -63,6 +63,12 @@ def kinase() -> Structure:
 
 
 @pytest.fixture
+def dfg_out() -> Structure:
+    """VEGFR2 with a type II inhibitor (3BE2): DFG-out, BBAminus."""
+    return load("3be2.cif.gz")
+
+
+@pytest.fixture
 def thrombin() -> Structure:
     """Insertion codes, and PPACK (0G6) bound covalently to His57 and Ser195."""
     return load("1ppb.cif.gz")

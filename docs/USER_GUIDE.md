@@ -3208,6 +3208,31 @@ alignments (Pkinase and PK_Tyr_Ser-Thr), which ship with chemsuite.
   98–99% of the time, the β3 Lys and αC Glu about 98%. The weakest stretches are αD, αE and the
   linker after the hinge, where a divergent kinase can be off by a residue.
 
+**Conformation.** Each kinase domain's row ends with its conformation as the atoms stand now,
+in Modi & Dunbrack's terms (PNAS 2019), for example `DFGin · BLAminus · αC-in`. It is worked out
+again whenever the protein changes, so a minimized structure, another model or an MD frame
+shows its own.
+- **The spatial group** is DFGin, DFGout or DFGinter. It comes from where the DFG Phe's ring
+  sits: its distance from the αC-Glu(+4) Cα and from the β3-Lys Cα.
+- **The dihedral cluster** is the nearest of the paper's eight centroids within that group, over
+  the backbone φ/ψ of the residue before DFG, the Asp and the Phe, plus the Phe χ1. A chain far
+  from every centroid is `noise`.
+  - The DFGin clusters are BLAminus, BLAplus, ABAminus, BLBminus, BLBplus and BLBtrans.
+  - DFGout has BBAminus, and DFGinter has BABtrans.
+- **BLAminus is the active conformation.** With αC in, the tooltip says so.
+- **αC-in** means the β3 Lys and αC Glu Cβ atoms are within 10 Å, close enough for their salt
+  bridge.
+- **The tooltip** gives the distances it was read from.
+- **Blank parts.** A part that cannot be read is left out and the tooltip says why:
+  - a DLG, DMG or DWG kinase has no Phe ring to place, so only αC is given;
+  - a residue might not be modeled.
+- **Accuracy.** Against the paper's own labels, on half of its human kinase structures held out
+  until the end:
+  - the spatial group agrees for 97.4% of chains;
+  - the cluster agrees for 94.8%, where the differences are chains called noise;
+  - BLAminus was right every time;
+  - αC agrees for 99.2%.
+
 **Searching.** **Tools ▸ Family Regions**, or **Search** in the section, searches every
 protein. Each protein's new results replace its old ones: the last search's colors are given
 back first, then every region found is colored. A result is dropped if its protein was edited

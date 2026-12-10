@@ -84,6 +84,9 @@ def test_family_regions_is_in_the_viewers_tools_menu_and_fills_the_section(kinas
     next(a for a in menu.actions() if a.text() == "Family Regions").trigger()
     qtbot.waitUntil(lambda: section.title() == "Family Regions · 1", timeout=60_000)
     assert not section.isHidden()
+    domain = section.tree.topLevelItem(0).child(0)
+    assert domain.text(0).endswith("· DFGin · BLAminus · αC-in")  # PKA's, as the atoms stand
+    assert "the active conformation" in domain.toolTip(0)
     assert viewer.status.text() == "1 protein kinase domain found"
 
 

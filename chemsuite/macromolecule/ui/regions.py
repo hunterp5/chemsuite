@@ -27,7 +27,7 @@ nothing of the session or the tools: it is handed what to call.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QIcon, QPixmap
@@ -48,6 +48,8 @@ from chemsuite.macromolecule.workspace.regions import FamilyRegions, KeptRegion,
 HEADERS = ("Region", "Residues", "Note")
 #: a region row's place, held in its first cell under this role
 PLACE = Qt.ItemDataRole.UserRole
+#: a domain row's (record, domain index), held in its first cell under this role
+DOMAIN = Qt.ItemDataRole.UserRole + 1
 WARNING = "⚠ "
 SWATCH = 12
 
@@ -74,6 +76,10 @@ class Calls:
     residues: Callable[[Place], str]  # the region's residues as runs, ``G50–G55``
     #: connects a callback to the look changing; returns what disconnects it
     look_changed: Callable[[Callable[[], None]], Callable[[], None]]
+    #: a domain's conformation as shown now (record, domain index): its label and tooltip
+    conformation: Callable[[Record, int], tuple[str, str]] = field(
+        default=lambda record, domain: ("", "")
+    )
 
 
 def _swatch(rgb: tuple[int, int, int]) -> QIcon:
@@ -177,16 +183,31 @@ class RegionsSection(QWidget):
             item.setText(2, WARNING + "sequence changed")
             item.setToolTip(2, "The chain's sequence is not the one searched: search again")
         for number, domain in enumerate(record.domains):
-            head = QTreeWidgetItem([
-                f"{record.title} · {_evalue(domain.evalue)} · {record.numbering} numbering",
-                "", WARNING + "; ".join(domain.flags) if domain.flags else "",
-            ])  # fmt: skip
-            head.setToolTip(0, f"{domain.profile}, {domain.identity:.0%} identical to "
-                               f"{record.numbering}, score {domain.score:.0f}")  # fmt: skip
+            head = QTreeWidgetItem(["", "", WARNING + "; ".join(domain.flags)
+                                    if domain.flags else ""])  # fmt: skip
+            head.setData(0, DOMAIN, (record, number))
+            self._name_domain(head, stale)
             item.addChild(head)
             for region in domain.regions:
                 head.addChild(self._region_item(Place(record, number, region), stale))
         return item
+
+    def _name_domain(self, head: QTreeWidgetItem, stale: bool) -> None:
+        """The domain row's text: family, E-value, numbering and, as shown now, its
+        conformation."""
+        record, number = head.data(0, DOMAIN)
+        domain = record.domains[number]
+        text = f"{record.title} · {_evalue(domain.evalue)} · {record.numbering} numbering"
+        tip = (f"{domain.profile}, {domain.identity:.0%} identical to {record.numbering}, "
+               f"score {domain.score:.0f}")  # fmt: skip
+        if self._calls is not None and not stale:
+            label, why = self._calls.conformation(record, number)
+            if label:
+                text += f" · {label}"
+            if why:
+                tip += "\n" + why
+        head.setText(0, text)
+        head.setToolTip(0, tip)
 
     def _region_item(self, place: Place, stale: bool) -> QTreeWidgetItem:
         region = place.region
@@ -218,13 +239,20 @@ class RegionsSection(QWidget):
         return out
 
     def refresh(self) -> None:
-        """Tick each box from the colors on the protein now."""
+        """Tick each box from the colors on the protein now, and say each domain's
+        conformation as its atoms stand now."""
         self._writing = True
         try:
             for item in self.region_items():
                 place = item.data(0, PLACE)
                 if isinstance(place, Place):
                     item.setCheckState(0, self._state(place))
+            for i in range(self.tree.topLevelItemCount()):
+                top = self.tree.topLevelItem(i)
+                for d in range(top.childCount()):
+                    head = top.child(d)
+                    record, _ = head.data(0, DOMAIN)
+                    self._name_domain(head, self._calls is not None and self._calls.stale(record))
         finally:
             self._writing = False
 
