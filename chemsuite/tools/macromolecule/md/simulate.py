@@ -560,15 +560,18 @@ def restore_simulations(ctx: ToolContext, state: dict):
 
 def show_folder(ctx: ToolContext, key: str) -> bool:
     """Open the folder of the run *key* in the system's file browser."""
+    record = macromolecule_workspace(ctx).md_runs.get(key)
+    return record is not None and open_folder(ctx, record.folder, "run")
+
+
+def open_folder(ctx: ToolContext, where: str, noun: str) -> bool:
+    """Open the folder *where* of a *noun* (run, system) in the system's file browser."""
     from PySide6.QtCore import QUrl
     from PySide6.QtGui import QDesktopServices
 
-    record = macromolecule_workspace(ctx).md_runs.get(key)
-    if record is None:
-        return False
-    folder = Path(record.folder)
+    folder = Path(where)
     if not folder.is_dir():
-        say(ctx, f"The folder of this run is not on this machine: {folder}")
+        say(ctx, f"The folder of this {noun} is not on this machine: {folder}")
         return False
     return QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 

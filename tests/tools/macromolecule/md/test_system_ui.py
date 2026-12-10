@@ -124,3 +124,50 @@ def test_a_system_of_a_protein_not_here_is_stale(opened) -> None:  # noqa: F811
 
     ctx = ToolContext(opened)
     assert system.stale(ctx, MdSystemRecord("k", "GONE", "nowhere", READY))
+
+
+def test_a_built_system_s_box_and_solvent_are_drawn_from_the_systems_pane(
+    opened,  # noqa: F811
+    qtbot,
+    fake,  # noqa: F811
+    tmp_path,
+    monkeypatch,
+) -> None:
+    from chemsuite.macromolecule.ui.md_systems import SystemsPanel
+
+    ctx = ToolContext(opened)
+    prepare(opened, qtbot)
+    monkeypatch.setenv("CHEMSUITE_CACHE_DIR", str(tmp_path))
+    wait(qtbot, system.build_system(ctx, "1CRN", BuildSettings()))
+    workspace = tool.macromolecule_workspace(ctx)
+    (record,) = workspace.md_systems
+    session = workspace.session()
+
+    pane = system.show_systems(ctx)
+    assert isinstance(pane, SystemsPanel) and pane.key == record.key
+    assert ctx.find_panel(SystemsPanel.tool_id) is pane
+    assert pane.box.isEnabled() and not pane.box.isChecked()
+    assert "2 waters" in pane.rows.topLevelItem(0).text(2)
+
+    pane.box.click()  # the box alone
+    assert system.shown_system(ctx, record.key) == (True, False)
+    held = session.solvation.get("1CRN")
+    assert held is not None and held.source == record.key
+    assert held.solvent is not None and held.solvent.structure.n_atoms == 6  # the fake's waters
+    assert held.solvent not in session.all_displays()
+
+    pane.water.click()  # and its water
+    assert pane.box.isChecked() and pane.water.isChecked()
+    assert held.solvent in session.scene.displays
+    shown = session.display("1CRN")
+    assert held.solvent.id not in {d.id for d in session.displays}  # not a protein of the tree
+    assert shown is not None
+
+    pane.box.click()
+    pane.water.click()  # neither: no longer drawn
+    assert session.solvation.get("1CRN") is None
+
+    system.show_system(ctx, record.key, box=True, water=True)
+    assert system.forget_system(ctx, record.key)  # forgotten: no longer drawn either
+    assert session.solvation.get("1CRN") is None and pane.rows.topLevelItemCount() == 0
+    assert system.restore_systems(ctx, {"system": "gone"}) is pane

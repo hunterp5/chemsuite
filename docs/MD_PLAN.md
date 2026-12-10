@@ -494,8 +494,19 @@ drawn"**: the user's decision of 2026-12-10. Phases, each one commit:
   the protein changed. The bridge is `tools/macromolecule/md/system.py` (`BuildSettings`,
   `build_system` on the warm worker) and `simulate.simulate_system`, whose run records the
   system's key and force fields. No menu reaches it until S5.
-- **S3, drawing:** the solvent as a non-asset display beside its protein (fitted onto it by the
-  complex's atoms) and the periodic cell as a mesh of tubes; a Systems pane.
+- **S3, drawing (done 2026-12-10).** `simulate/solvent.py` turns a system's added atoms
+  (uid `ADDED`) into a structure of waters and ions, a four-site water's charge site left out,
+  and places it: a Kabsch fit of the complex's atoms (α-carbons where there are three) onto
+  the protein shown gives the transform, and `simulate/periodic.nearest_images` moves each
+  molecule whole to its image nearest the complex's center. `look/cell.py` draws the box as
+  the lattice's Wigner-Seitz cell, not the reduced brick: the cube, rhombic dodecahedron or
+  truncated octahedron itself (12, 24 or 36 edges, the box's volume), which is exactly the
+  region the wrapped solvent fills; its edges are solid tubes (`mesh.tubes`) owning no atom.
+  The session holds `solvation` (`workspace/solvent.py`), each protein's `Shown`: the solvent
+  display, the cell, and whether each is drawn. The solvent is in `all_displays` but never
+  selected, measured, listed or fitted to; the panel draws the cells as a `cell` layer. The
+  Systems pane (`ui/md_systems.py`, Tools ▸ Systems, a document part) lists the systems with
+  Show Box, Show Solvent, Simulate…, Show Folder and Forget. Nothing shown is saved.
 - **S4, playback:** the whole-box frames' solvent, wrapped into the cell nearest the complex,
   and the cell following each frame's box.
 - **S5, the dialogs:** Tools ▸ Build System… and the Simulate dialog's new fields.

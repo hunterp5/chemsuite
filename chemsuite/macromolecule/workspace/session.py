@@ -78,7 +78,7 @@ from chemsuite.macromolecule.structure.select import Mask, SelectionError, selec
 from chemsuite.molview.measure import describe
 
 from . import focus as focusing
-from . import inspected
+from . import inspected, solvent
 from .events import Event
 from .groups import Groups
 
@@ -150,6 +150,7 @@ class WorkbenchSession:
         self._posed_in = None  # the protein's structure the pose was placed in
         self._pose_atoms: np.ndarray | None = None  # the pose's own atoms in its display
         self.inspection = inspected.Inspection()  # a report line's residue, looked at
+        self.solvation = solvent.Solvation()  # a simulation's box and solvent, over its protein
         self._site: np.ndarray | None = None  # the focused pocket's residues (for its skin)
         self.measurements: list[tuple[Point, ...]] = []
         self.measuring = 0  # how many atoms the next measurement takes (0: not measuring)
@@ -259,9 +260,11 @@ class WorkbenchSession:
         return self.display(id)
 
     def all_displays(self) -> list[displays.Display]:
-        """The proteins' displays, the pose's and an inspected residue's ghost."""
+        """The proteins' displays, the pose's, an inspected residue's ghost and the solvent
+        shown of a simulation."""
         pose = [self.pose] if self.pose is not None else []
-        return self.displays + pose + self.inspection.drawn(self.displays)
+        return (self.displays + pose + self.inspection.drawn(self.displays)
+                + self.solvation.drawn(self.displays))  # fmt: skip
 
     def set_visible(self, protein: str, visible: bool) -> None:
         self.set_visible_many([protein], visible)
@@ -770,7 +773,7 @@ class WorkbenchSession:
         if not self.measuring:
             return False
         found = self.scene.locate(atom)
-        if found is None:
+        if found is None or self.solvation.holds(found[0]):  # added water is not measured
             return True
         shown, index = found
         point = (shown.id, int(shown.structure.uid[index]))

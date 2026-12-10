@@ -78,6 +78,7 @@ INSPECT = "inspect"  # every issue and choice, to tick and overrule (Tools ▸ I
 MINIMISE = "minimise"  # a prepared protein minimised, as a new one (Tools ▸ Minimise…)
 SIMULATE = "simulate"  # molecular dynamics of a prepared protein (Tools ▸ Simulate…)
 SIMULATIONS = "simulations"  # the document's MD runs, listed (Tools ▸ Simulations)
+SYSTEMS = "systems"  # the document's built MD systems, listed (Tools ▸ Systems)
 RESTRAINTS = "restraints"  # what holds atoms in MD runs, listed (Tools ▸ Restraints)
 DOCK = "dock"  # dock the table's ligands into a pocket (Tools ▸ Dock…)
 RESCORE = "rescore"  # score poses that already exist (Tools ▸ Rescore Poses…)
@@ -350,6 +351,10 @@ def _tools(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     simulate.setEnabled(SIMULATE in commands and bool(panel.session.displays))
     simulate.setToolTip("Molecular dynamics of a prepared protein in a box of water, in OpenMM; "
                         "the run is listed in the Simulations pane")  # fmt: skip
+    systems = _command(menu, "Systems", commands, SYSTEMS)
+    systems.setEnabled(SYSTEMS in commands)
+    systems.setToolTip("The solvated systems built in this document, each one's box and solvent "
+                       "to draw over its protein")  # fmt: skip
     runs = _command(menu, "Simulations", commands, SIMULATIONS)
     runs.setEnabled(SIMULATIONS in commands)
     runs.setToolTip("The MD runs made in this document: how each went, and Stop for one running")

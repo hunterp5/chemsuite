@@ -21,7 +21,8 @@ change rebuilds no mesh.
 
 Besides the meshes built from a structure there are the shapes drawn in a pocket:
 :func:`dashes` (an interaction), :func:`spheres` (an icosphere each, a pharmacophore's features
-and exclusion volumes) and :func:`cones` (a feature's direction).
+and exclusion volumes) and :func:`cones` (a feature's direction), and :func:`tubes` (the edges
+of a simulation's periodic box).
 """
 
 from __future__ import annotations
@@ -251,8 +252,26 @@ def dashes(starts: np.ndarray, ends: np.ndarray, radius: float = DASH_RADIUS) ->
     stop = np.minimum(begin + DASH, length[line])
     a = starts[line] + unit[line] * begin[:, None]
     b = starts[line] + unit[line] * stop[:, None]
+    return _tubes(a, b, unit[line], line, radius)
+
+
+def tubes(starts: np.ndarray, ends: np.ndarray, radius: float) -> Mesh:
+    """Solid lines from ``starts`` to ``ends`` (k, 3) as thin open tubes; a vertex's owner is
+    its line's index. A line with no length is left out."""
+    starts = np.asarray(starts, np.float64).reshape(-1, 3)
+    ends = np.asarray(ends, np.float64).reshape(-1, 3)
+    axis = ends - starts
+    length = np.linalg.norm(axis, axis=1)
+    keep = np.flatnonzero(length > 1e-9)
+    if not len(keep):
+        return Mesh.empty()
+    unit = axis[keep] / length[keep, None]
+    return _tubes(starts[keep], ends[keep], unit, keep, radius)
+
+
+def _tubes(a: np.ndarray, b: np.ndarray, d: np.ndarray, line: np.ndarray, radius: float) -> Mesh:
+    """A tube from each of *a* to *b* (k, 3) along the unit *d*, owned by *line* (k,)."""
     # a ring of sides around each end, on two axes perpendicular to the line
-    d = unit[line]
     helper = np.where(np.abs(d[:, :1]) < 0.9, [[1.0, 0.0, 0.0]], [[0.0, 1.0, 0.0]])
     u = np.cross(d, helper)
     u /= np.linalg.norm(u, axis=1, keepdims=True)

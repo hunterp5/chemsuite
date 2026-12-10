@@ -71,7 +71,8 @@ def test_simulate_and_simulations_are_in_the_viewers_tools_menu(opened) -> None:
     menu.aboutToShow.emit()
     texts = [a.text() for a in menu.actions()]
     assert texts.index("Simulate…") == texts.index("Minimize…") + 1
-    assert texts.index("Simulations") == texts.index("Simulate…") + 1
+    assert texts.index("Systems") == texts.index("Simulate…") + 1
+    assert texts.index("Simulations") == texts.index("Systems") + 1
     next(a for a in menu.actions() if a.text() == "Simulate…").trigger()
     dialog = next(d for d in panel.window().findChildren(SimulateDialog))
     assert dialog.protein.currentData() == "1CRN"

@@ -2846,6 +2846,26 @@ stopped, failed, or cut off by chemsuite or the computer closing can go on from 
   started again with **Simulate…**. So is a run made before checkpoints were added.
 - Only one run goes at a time, whichever GPU each chose; a resumed run waits for the one going.
 
+#### Systems
+
+**Systems** (Tools ▸ Systems) is a pane beside the viewer. It lists the solvated systems built
+in the document, newest first, each with its box and how much water went in. The systems are
+saved with the document, and their files stay in chemsuite's cache folder. Below the list are
+the chosen system's box, ions, force fields, what was added and where its files are.
+
+- **Show Box** draws the periodic box around the system's protein as the shape it was built
+  as: a cube, a rhombic dodecahedron or a truncated octahedron. The box is placed by fitting
+  the system's protein onto the one shown, so it follows the protein wherever it is drawn.
+- **Show Solvent** draws the water as wire and the ions as balls. Each molecule is drawn at
+  its periodic image nearest the protein, so the water fills the box's own shape. The solvent
+  cannot be selected or measured.
+- **Simulate…** opens the Simulate dialog.
+- **Show Folder** opens the folder that holds the system's files.
+- **Forget** takes the system off the list and stops drawing it; its files stay.
+
+The protein must be shown in the viewer for its box and solvent to be drawn. Hiding the protein
+hides them too.
+
 #### Restraints
 
 **Restraints** (Tools ▸ Restraints) is a pane beside the viewer. It lists the restraints every

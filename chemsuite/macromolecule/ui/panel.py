@@ -84,6 +84,7 @@ PHARM = "pharmacophore"  # the layer the document's pharmacophores are drawn as
 ANNOTATIONS = "annotations"  # and the points a feature can be placed on by hand
 SURFACE_WIRE = "surface wire"
 POCKET_WIRE = "pocket wire"
+CELL = "cell"  # a simulation's periodic box
 #: Å of surroundings kept in view when a residue is framed (:meth:`MacromoleculePanel.frame_atoms`)
 AROUND = 8.0
 #: the commands a tool gives the viewer (see :mod:`.menubar`)
@@ -94,6 +95,7 @@ PHARMACOPHORE = menubar.PHARMACOPHORE
 PHARMACOPHORES = menubar.PHARMACOPHORES
 INSPECT, MINIMISE = menubar.INSPECT, menubar.MINIMISE
 SIMULATE, SIMULATIONS = menubar.SIMULATE, menubar.SIMULATIONS
+SYSTEMS = menubar.SYSTEMS
 RESTRAINTS = menubar.RESTRAINTS
 ALIGN, SUPERPOSE = menubar.ALIGN, menubar.SUPERPOSE
 REGIONS = menubar.REGIONS
@@ -361,9 +363,12 @@ class MacromoleculePanel(ToolPanel):
         for name, mesh, look in wires:
             view.set_mesh(name, mesh, look, owner=ATOM, transparent=True, lines=True)
         view.set_mesh(LINES, scene.lines, scene.lines_look, owner=ATOM)
+        self.draw_cells()
         self.draw_pharmacophores()
         self.draw_annotations()
-        new = {d.id for d in scene.displays if d is not self.session.pose} - self._fitted
+        drawn = [d for d in scene.displays if d is not self.session.pose
+                 and not self.session.solvation.holds(d)]  # fmt: skip
+        new = {d.id for d in drawn} - self._fitted
         view.set_scene(scene.geometry, scene.sphere_look, scene.cylinder_look)
         if new:
             if not self._fitted:
@@ -371,6 +376,21 @@ class MacromoleculePanel(ToolPanel):
             view.fit()
             self._fitted |= new
         self.pocket_camera.apply()  # a focused pocket moves with the model shown
+
+    def draw_cells(self) -> None:
+        """Draw the periodic box of each simulation shown over a visible protein."""
+        if self.view is None:
+            return
+        from chemsuite.macromolecule.look import cell as cells
+        from chemsuite.macromolecule.look import mesh as meshes
+
+        drawn = [cells.drawn(vectors, center, transform)
+                 for vectors, center, transform in self.session.solvation.cells(
+                     self.session.displays)]  # fmt: skip
+        mesh = meshes.join([m for m, _look in drawn])
+        look = (np.concatenate([look for _m, look in drawn]) if drawn
+                else np.zeros((0, meshes.LOOK_FLOATS), np.float32))  # fmt: skip
+        self.view.set_mesh(CELL, mesh, look)
 
     def shown_pharmacophores(self) -> list:
         """What the pharmacophore layer draws: a ``look.pharmacophore.Shown`` for each kept
@@ -476,6 +496,8 @@ class MacromoleculePanel(ToolPanel):
     def _mask(self, atom: int, scope: str):
         found = self.session.scene.locate(atom)
         if found is None or found[0] is self.session.pose:  # a pose is not selected
+            return None
+        if self.session.solvation.holds(found[0]):  # nor is a simulation's added water
             return None
         shown, index = found
         s = shown.structure

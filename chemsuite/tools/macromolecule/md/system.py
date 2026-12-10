@@ -240,8 +240,109 @@ def built(record: MdSystemRecord) -> BuiltSystem | None:
 
 
 def forget_system(ctx: ToolContext, key: str) -> bool:
-    """Forget a built system; its files stay in the cache folder."""
+    """Forget a built system, and stop showing it; its files stay in the cache folder."""
+    show_system(ctx, key, box=False, water=False)
     return macromolecule_workspace(ctx).md_systems.forget(key)
+
+
+# -- the box and solvent, drawn ------------------------------------------------------------------
+def show_system(ctx: ToolContext, key: str, *, box: bool, water: bool) -> bool:
+    """Draw the system *key*'s box and its solvent (each as asked) over its protein, or stop
+    drawing them when neither is asked. False when it cannot be drawn."""
+    from chemsuite.macromolecule.simulate.solvent import place
+    from chemsuite.macromolecule.workspace.solvent import Shown, solvent_display
+
+    workspace = macromolecule_workspace(ctx)
+    session = workspace.session()
+    record = workspace.md_systems.get(key)
+    if not (box or water):
+        protein = session.solvation.showing(key)
+        if protein is not None and session.solvation.remove(protein):
+            session.built()  # redraw without it
+        return True
+    if record is None or not record.ready:
+        return False
+    protein = session.display(record.protein)
+    if protein is None:
+        say(ctx, f"Show {record.protein} in the viewer to draw its system")
+        return False
+    held = session.solvation.get(protein.id)
+    if held is None or held.source != key:
+        try:
+            system, xyz = pipeline.read_system(record.folder)
+        except (OSError, ValueError) as error:
+            say(ctx, f"The system of {record.protein} cannot be read: {error}")
+            return False
+        if system.box is None:
+            return False
+        placed = place(system, xyz, protein.structure, protein.xyz)
+        solvent = (solvent_display(protein, placed.solvent) if placed.solvent is not None
+                   else None)  # fmt: skip
+        held = Shown(key, solvent, placed.vectors, placed.center, placed.transform)
+    held.box, held.water = box, water
+    session.solvation.put(protein.id, held)
+    session.built()  # redraw with it
+    return True
+
+
+def shown_system(ctx: ToolContext, key: str) -> tuple[bool, bool]:
+    """Whether the system *key*'s box and its solvent are drawn."""
+    session = macromolecule_workspace(ctx).session()
+    protein = session.solvation.showing(key)
+    held = session.solvation.get(protein) if protein is not None else None
+    return (held.box, held.water) if held is not None else (False, False)
+
+
+# -- the Systems pane ----------------------------------------------------------------------------
+def _panel(ctx: ToolContext, *, front: bool = False):
+    from chemsuite.macromolecule.ui.md_systems import SystemsPanel
+
+    panel = ctx.find_panel(SystemsPanel.tool_id, front=front)
+    return panel if isinstance(panel, SystemsPanel) else None
+
+
+def show_systems(ctx: ToolContext, key: str | None = None):
+    """Open the Systems pane (or bring the open one forward), *key* chosen. It docks in the
+    viewer's window, beside the structures."""
+    from chemsuite.macromolecule.ui.md_systems import SystemsPanel
+
+    from ..tool import TOOL_ID
+
+    panel = _panel(ctx, front=True)
+    if panel is None:
+        workspace = macromolecule_workspace(ctx)
+        panel = SystemsPanel(
+            workspace.md_systems,
+            show=lambda chosen, box, water: show_system(ctx, chosen, box=box, water=water),
+            shown=lambda chosen: shown_system(ctx, chosen),
+            simulate=lambda chosen: _simulate(ctx, chosen),
+            show_folder=lambda chosen: show_folder(ctx, chosen),
+            forget=lambda chosen: forget_system(ctx, chosen),
+            scene=workspace.session().sceneChanged,
+        )
+        ctx.add_panel(panel, panel.title(), beside=ctx.find_panel(TOOL_ID))
+    panel.fill(key)
+    return panel
+
+
+def restore_systems(ctx: ToolContext, state: dict):
+    """Reopen the pane with the document, on the system it showed."""
+    key = state.get("system")
+    return show_systems(ctx, key if isinstance(key, str) else None)
+
+
+def _simulate(ctx: ToolContext, _key: str):
+    from .simulate_dialog import open_simulate
+
+    return open_simulate(ctx)
+
+
+def show_folder(ctx: ToolContext, key: str) -> bool:
+    """Open the folder of the system *key* in the system's file browser."""
+    from .simulate import open_folder
+
+    record = macromolecule_workspace(ctx).md_systems.get(key)
+    return record is not None and open_folder(ctx, record.folder, "system")
 
 
 def ready() -> str:

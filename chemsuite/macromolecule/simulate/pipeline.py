@@ -262,6 +262,17 @@ def read_built(folder: Path | str) -> BuiltSystem | None:
     return BuiltSystem.from_json(folder, saved)
 
 
+def read_system(folder: Path | str) -> tuple[SystemSpec, np.ndarray]:
+    """The system in *folder* and its starting positions (Å). Raises OSError when a file is
+    missing and ValueError (:class:`~.spec.SpecError` among them) when one is not a system."""
+    folder = Path(folder)
+    system = SystemSpec.from_json(json.loads((folder / SYSTEM).read_text(encoding="utf-8")))
+    xyz = np.load(folder / START, allow_pickle=False).astype(np.float64)
+    if xyz.shape != (system.n_atoms, 3):
+        raise ValueError(f"{START} holds {len(xyz)} positions for {system.n_atoms} atoms")
+    return system, xyz
+
+
 def build_system(
     worker: Simulator,
     s: Structure,
@@ -354,8 +365,7 @@ def run_built(
     if folder.resolve() != system.folder.resolve():
         for name in (SYSTEM, START, BUILD):
             shutil.copyfile(system.folder / name, folder / name)
-    solvated = SystemSpec.from_json(json.loads((folder / SYSTEM).read_text(encoding="utf-8")))
-    xyz = np.load(folder / START).astype(np.float64)
+    solvated, xyz = read_system(folder)
     held_by_user = for_run(restraints, solvated.uid)  # the complex's atoms keep their uids
     run = MdRun(folder, protocol, system.solvation, system.added, system.complex_atoms,
                 system.net_charge)  # fmt: skip

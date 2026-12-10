@@ -44,6 +44,8 @@ from .spec import SpecError
 #: given padding, so it is the default for a globular protein
 CUBE, DODECAHEDRON, OCTAHEDRON = "cube", "dodecahedron", "octahedron"
 SHAPES = (CUBE, DODECAHEDRON, OCTAHEDRON)
+SHAPE_TITLES = {CUBE: "Cube", DODECAHEDRON: "Rhombic Dodecahedron",
+                OCTAHEDRON: "Truncated Octahedron"}  # fmt: skip
 
 #: the ions offered, as OpenMM names them. Monovalent only: ``Modeller.addSolvent`` takes no
 #: other kind ("only monovalent ions are currently supported"), and a divalent counter-ion would

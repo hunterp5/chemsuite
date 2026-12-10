@@ -66,6 +66,8 @@ INSPECT_ID = "protein-inspect"
 PHARMACOPHORES_ID = "protein-pharmacophores"
 #: the Simulations panel (``chemsuite.macromolecule.ui.md_runs.TOOL_ID``)
 SIMULATIONS_ID = "protein-simulations"
+#: the Systems panel (``chemsuite.macromolecule.ui.md_systems.TOOL_ID``)
+SYSTEMS_ID = "protein-systems"
 #: the Restraints panel (``chemsuite.macromolecule.ui.restraints.TOOL_ID``)
 RESTRAINTS_ID = "protein-restraints"
 #: the Family Regions panel (``chemsuite.macromolecule.ui.regions.TOOL_ID``)
@@ -105,6 +107,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         SIMULATE,
         SIMULATIONS,
         SUPERPOSE,
+        SYSTEMS,
         MacromoleculePanel,
     )
 
@@ -134,6 +137,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         MINIMISE: lambda: open_minimise(ctx),
         SIMULATE: lambda: open_simulate(ctx),
         SIMULATIONS: lambda: show_simulations(ctx),
+        SYSTEMS: lambda: show_systems(ctx),
         RESTRAINTS: lambda: show_restraints(ctx),
         DOCK: lambda: open_dock(ctx),
         RESCORE: lambda: open_rescore(ctx),
@@ -427,6 +431,18 @@ def restore_simulations(ctx: ToolContext, state: dict):
     return reopen(ctx, state)
 
 
+def show_systems(ctx: ToolContext):
+    from .md.system import show_systems as show
+
+    return show(ctx)
+
+
+def restore_systems(ctx: ToolContext, state: dict):
+    from .md.system import restore_systems as reopen
+
+    return reopen(ctx, state)
+
+
 def show_restraints(ctx: ToolContext):
     from .md.restraints import show_restraints as show
 
@@ -577,6 +593,15 @@ TOOLS = [
         restore=restore_simulations,
         requires=("gemmi",),
         tip="The molecular dynamics runs made in this document, and how each went",
+    ),
+    Tool(
+        id=SYSTEMS_ID,
+        title="Systems",
+        menu=(),  # the viewer's own Tools menu holds it; this entry reopens the panel
+        open=show_systems,
+        restore=restore_systems,
+        requires=("gemmi",),
+        tip="The solvated systems built in this document, ready to simulate",
     ),
     Tool(
         id=RESTRAINTS_ID,
