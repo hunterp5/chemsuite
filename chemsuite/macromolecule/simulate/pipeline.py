@@ -23,6 +23,8 @@ that hold each transition metal (D6, stage 1) and runs the dynamics, writing int
 - ``system.json``, the solvated system, which the frames' atoms are (for playing and analysis);
 - ``start.npy``, its positions when the dynamics began (Å, float32), the reference a frame is
   compared with;
+- ``build.json``, how the system was built (:class:`BuiltSystem`): the force fields, the box
+  asked for and what solvation added, the metal contacts;
 - ``run.json``, what was run and how it went (:class:`MdRun`), written when the run ends or is
   stopped;
 - ``request.json``, what the dynamics were asked to do (the force field, protocol, metal
@@ -34,6 +36,7 @@ that hold each transition metal (D6, stage 1) and runs the dynamics, writing int
 from __future__ import annotations
 
 import json
+import shutil
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -44,6 +47,7 @@ import numpy as np
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.macromolecule.structure.model import Structure
 
+from . import build
 from .dynamics import EQUILIBRATE, HEAT, MINIMIZE, PRODUCE, MdResult, MdSpec
 from .minimise import free_atoms, metal_contacts, minimise
 from .restraints import RestraintSpec, RunRestraint, for_run
@@ -62,6 +66,7 @@ from .trajectory import TrajectoryError, count_frames, truncate
 
 TRAJECTORY, SYSTEM, START, RUN = "trajectory.dcd", "system.json", "start.npy", "run.json"
 REQUEST, STATE, CHECKPOINT = "request.json", "checkpoint.xml", "checkpoint.json"
+BUILD = "build.json"
 #: the water model a run solvates with (the gate measured TIP3P with ff14SB)
 WATER = TIP3P  # a run's water when it names none
 #: the steps before the dynamics, as :data:`Advance` names them
@@ -192,6 +197,198 @@ def progress_of(protocol: MdSpec, step: str, time_ps: float) -> float:
     return min(before[step] + time_ps, protocol.total_ps)
 
 
+@dataclass(frozen=True)
+class BuiltSystem:
+    """A complex minimized and solvated, ready to run (:func:`build_system`): where its files
+    are and what went into them. The files are the run's own: ``system.json``, ``start.npy`` and
+    ``build.json`` (this record)."""
+
+    folder: Path
+    forcefield: ForceFieldSpec  # explicit solvent: the force fields the run uses
+    solvation: SolvationSpec
+    added: Solvated
+    complex_atoms: int
+    net_charge: float
+    #: the (metal, atom) pairs that hold each transition metal, after minimization (D6)
+    metal_contacts: tuple[tuple[int, int], ...] = ()
+    minimized: bool = True
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "forcefield": self.forcefield.to_json(),
+            "solvation": self.solvation.to_json(),
+            "added": self.added.to_json(),
+            "complex_atoms": self.complex_atoms,
+            "net_charge": self.net_charge,
+            "metal_contacts": [[i, j] for i, j in self.metal_contacts],
+            "minimized": self.minimized,
+        }
+
+    @classmethod
+    def from_json(cls, folder: Path | str, saved: Any) -> BuiltSystem | None:
+        """The system *saved* describes, its files in *folder*; None when it is not one."""
+        if not isinstance(saved, dict):
+            return None
+        try:
+            forcefield = ForceFieldSpec.from_json(saved.get("forcefield"))
+            solvation = SolvationSpec.from_json(saved.get("solvation", {}))
+        except SpecError:
+            return None
+        atoms, charge = saved.get("complex_atoms"), saved.get("net_charge", 0.0)
+        if type(atoms) is not int or atoms <= 0 or isinstance(charge, bool):
+            return None
+        pairs = saved.get("metal_contacts", [])
+        contacts = tuple(
+            (int(p[0]), int(p[1])) for p in pairs
+            if isinstance(p, list) and len(p) == 2 and all(type(v) is int for v in p)
+        ) if isinstance(pairs, list) else ()  # fmt: skip
+        minimized = saved.get("minimized", True)
+        return cls(
+            Path(folder), forcefield, solvation, Solvated.from_json(saved.get("added")), atoms,
+            float(charge) if isinstance(charge, (int, float)) else 0.0, contacts,
+            minimized if isinstance(minimized, bool) else True,
+        )  # fmt: skip
+
+
+def read_built(folder: Path | str) -> BuiltSystem | None:
+    """The system built in *folder*, or None when its files are missing or not understood."""
+    folder = Path(folder)
+    if not all((folder / name).is_file() for name in (BUILD, SYSTEM, START)):
+        return None
+    try:
+        saved = json.loads((folder / BUILD).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return BuiltSystem.from_json(folder, saved)
+
+
+def build_system(
+    worker: Simulator,
+    s: Structure,
+    system: SystemSpec,
+    folder: Path | str,
+    *,
+    built: Iterable[int] = (),
+    model: int = 0,
+    settings: MinimiseSettings | None = None,
+    solvation: SolvationSpec | None = None,
+    forcefield: ForceFieldSpec | None = None,
+    minimize: bool = True,
+    progress: Callable[[str], None] | None = None,
+    cancel: CancelToken | None = None,
+) -> BuiltSystem:
+    """Minimize *s*'s *model* as *system* in implicit solvent and put it in a box of water with
+    ions, its files in *folder*: what a run starts from, which can be looked at before it runs.
+
+    *built* are the uids Prepare built, free to move. *forcefield* gives the run's force fields
+    (``settings``' protein with TIP3P when None); the minimization uses them too, in
+    ``settings``' implicit solvent, on ``settings.platform``. Without *minimize* the complex goes
+    into the box as Prepare left it (the run's own minimization still comes first). *progress*
+    is told each step as it starts (:data:`~.dynamics.MINIMIZE`, :data:`SOLVATE`).
+
+    Raises :class:`~.build.BuildError` or :class:`~.runner.SimulateError` with what stopped it.
+    Cancelling raises :class:`~chemsuite.core.jobs.Cancelled` carrying ``(complex_atoms,
+    net_charge)`` once the complex is charged, or None before.
+    """
+    settings = settings or MinimiseSettings()
+    solvation = solvation or SolvationSpec()
+    implicit = settings.forcefield()
+    water = replace(forcefield or ForceFieldSpec(protein=implicit.protein, water=WATER),
+                    solvent=EXPLICIT)  # fmt: skip
+    if forcefield is not None:  # the run's own force fields, minimized in implicit solvent
+        implicit = replace(water, solvent=implicit.solvent)
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    if progress is not None:
+        progress(MINIMIZE)
+    if minimize:
+        relaxed = minimise(worker, s, system, implicit, settings.protocol(), built=built,
+                           model=model, platform=settings.platform, cancel=cancel)  # fmt: skip
+        charged, start = relaxed.system, np.array(relaxed.result.xyz)
+    else:
+        charged = worker.charges(system, implicit, cancel=cancel)
+        start = build.positions(s, charged, model)
+    made = (charged.n_atoms, float(charged.net_charge))
+    if progress is not None:
+        progress(SOLVATE)
+    try:
+        solvated, xyz, added = worker.solvate(charged, water, start, solvation, cancel=cancel)
+    except Cancelled:
+        raise Cancelled(made) from None
+    # each transition metal held by the contacts it has after minimization (D6, stage 1)
+    held = metal_contacts(charged, start, free_atoms(charged, built), TRANSITION_METALS)
+    out = BuiltSystem(folder, water, solvation, added, charged.n_atoms,
+                      float(charged.net_charge), tuple(held), minimize)  # fmt: skip
+    (folder / SYSTEM).write_text(json.dumps(solvated.to_json()), encoding="utf-8")
+    np.save(folder / START, xyz.astype(np.float32))
+    (folder / BUILD).write_text(json.dumps(out.to_json()), encoding="utf-8")
+    return out
+
+
+def run_built(
+    worker: Simulator,
+    system: BuiltSystem,
+    protocol: MdSpec,
+    folder: Path | str,
+    *,
+    protein: str = "",
+    platform: str = "",
+    restraints: Sequence[RestraintSpec] = (),
+    device: int = -1,
+    progress: Advance | None = None,
+    cancel: CancelToken | None = None,
+) -> MdRun:
+    """Run the built *system* (:func:`build_system`) under *protocol*, its files in *folder*
+    (the system's own folder, or a new one its files are copied into). *protein* is what the
+    document calls the structure, which the trajectory names; *restraints* are the chemist's
+    own, by uid, held through the dynamics. The run goes on *platform*, GPU *device*, and
+    saves a checkpoint as production goes (:func:`resume_run`).
+
+    Raises :class:`~.spec.SpecError` when the protocol cannot run in the system's water, and as
+    :func:`run_complex` otherwise.
+    """
+    if why := protocol.water_problem(system.forcefield.water):
+        raise SpecError(why)
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    if folder.resolve() != system.folder.resolve():
+        for name in (SYSTEM, START, BUILD):
+            shutil.copyfile(system.folder / name, folder / name)
+    solvated = SystemSpec.from_json(json.loads((folder / SYSTEM).read_text(encoding="utf-8")))
+    xyz = np.load(folder / START).astype(np.float64)
+    held_by_user = for_run(restraints, solvated.uid)  # the complex's atoms keep their uids
+    run = MdRun(folder, protocol, system.solvation, system.added, system.complex_atoms,
+                system.net_charge)  # fmt: skip
+    total = protocol.total_ps
+
+    def report(step: str, time_ps: float, energy: float, temperature: float) -> None:
+        if progress is not None:
+            progress(step, progress_of(protocol, step, time_ps), total, energy, temperature)
+
+    (folder / REQUEST).write_text(json.dumps({
+        "forcefield": system.forcefield.to_json(),
+        "protocol": protocol.to_json(),
+        "complex_atoms": system.complex_atoms,
+        "metal_contacts": [[int(i), int(j)] for i, j in system.metal_contacts],
+        "restraints": [r.to_json() for r in held_by_user],
+        "run": run.to_json(),  # the box, for a run whose run.json was never written
+    }), encoding="utf-8")  # fmt: skip
+    try:
+        result = worker.md(solvated, system.forcefield, xyz, protocol, folder / TRAJECTORY,
+                           platform=platform, device=device,
+                           complex_atoms=system.complex_atoms,
+                           metal_contacts=system.metal_contacts, restraints=held_by_user,
+                           checkpoint=checkpointing(folder), progress=report,
+                           cancel=cancel)  # fmt: skip
+    except Cancelled as cancelled:
+        made = replace(run, result=_named(cancelled.partial, protein))
+        _write(made)
+        raise Cancelled(made) from None
+    run = replace(run, result=_named(result, protein))
+    _write(run)
+    return run
+
+
 def run_complex(
     worker: Simulator,
     s: Structure,
@@ -211,13 +408,13 @@ def run_complex(
     cancel: CancelToken | None = None,
 ) -> MdRun:
     """Minimize, solvate and run *s*'s *model* as *system* (:func:`.build.system_spec`), its
-    files in *folder*. *built* are the uids Prepare built, free to move; *protein* is what the
-    document calls the structure, which the trajectory names. *restraints* are the chemist's own,
-    by uid, held through the dynamics (the minimization before solvation holds every deposited
-    heavy atom already). *forcefield* is the run's (its protein, small-molecule and water
-    force fields; ``settings``' protein with TIP3P when None): the minimization before solvation
-    uses it too, in ``settings``' implicit solvent. The dynamics run on ``settings.platform``,
-    GPU *device*, and save a checkpoint as production goes (:func:`resume_run`).
+    files in *folder*: :func:`build_system` then :func:`run_built`, in one folder. *built* are
+    the uids Prepare built, free to move; *protein* is what the document calls the structure,
+    which the trajectory names. *restraints* are the chemist's own, by uid, held through the
+    dynamics (the minimization before solvation holds every deposited heavy atom already).
+    *forcefield* is the run's (``settings``' protein with TIP3P when None). The dynamics run on
+    ``settings.platform``, GPU *device*, and save a checkpoint as production goes
+    (:func:`resume_run`).
 
     Raises :class:`~.build.BuildError` or :class:`~.runner.SimulateError` with what stopped
     it. Cancelling raises :class:`~chemsuite.core.jobs.Cancelled` carrying the :class:`MdRun`
@@ -225,73 +422,29 @@ def run_complex(
     """
     settings = settings or MinimiseSettings()
     solvation = solvation or SolvationSpec()
-    implicit = settings.forcefield()
-    water = replace(forcefield or ForceFieldSpec(protein=implicit.protein, water=WATER),
-                    solvent=EXPLICIT)  # fmt: skip
-    if forcefield is not None:  # the run's own force fields, minimized in implicit solvent
-        implicit = replace(water, solvent=implicit.solvent)
+    water = forcefield or ForceFieldSpec(protein=settings.forcefield().protein, water=WATER)
     if why := protocol.water_problem(water.water):
         raise SpecError(why)
     for_run(restraints, system.uid)  # an atom a restraint names is missing: say so at once
     folder = Path(folder)
-    folder.mkdir(parents=True, exist_ok=True)
     total = protocol.total_ps
-    run = MdRun(folder, protocol, solvation)
 
-    def say(step: str, done_ps: float = 0.0, energy: float = 0.0, temperature: float = 0.0):
+    def say(step: str) -> None:
         if progress is not None:
-            progress(step, done_ps, total, energy, temperature)
+            progress(step, 0.0, total, 0.0, 0.0)
 
-    def stopped(made: MdRun) -> Cancelled:
-        _write(made)
-        return Cancelled(made)
-
-    say(MINIMIZE)
     try:
-        relaxed = minimise(worker, s, system, implicit, settings.protocol(),
-                           built=built, model=model, platform=settings.platform,
-                           cancel=cancel)  # fmt: skip
-    except Cancelled:
-        raise stopped(run) from None
-    charged = relaxed.system
-    start = np.array(relaxed.result.xyz)
-    run = replace(run, complex_atoms=charged.n_atoms, net_charge=float(charged.net_charge))
-
-    say(SOLVATE)
-    try:
-        solvated, xyz, added = worker.solvate(charged, water, start, solvation, cancel=cancel)
-    except Cancelled:
-        raise stopped(run) from None
-    run = replace(run, added=added)
-    held_by_user = for_run(restraints, solvated.uid)  # the complex's atoms keep their uids
-    (folder / SYSTEM).write_text(json.dumps(solvated.to_json()), encoding="utf-8")
-    np.save(folder / START, xyz.astype(np.float32))
-
-    def report(step: str, time_ps: float, energy: float, temperature: float) -> None:
-        say(step, progress_of(protocol, step, time_ps), energy, temperature)
-
-    # each transition metal held by the contacts it has after minimization (D6, stage 1)
-    held = metal_contacts(charged, start, free_atoms(charged, built), TRANSITION_METALS)
-    (folder / REQUEST).write_text(json.dumps({
-        "forcefield": water.to_json(),
-        "protocol": protocol.to_json(),
-        "complex_atoms": charged.n_atoms,
-        "metal_contacts": [[int(i), int(j)] for i, j in held],
-        "restraints": [r.to_json() for r in held_by_user],
-        "run": run.to_json(),  # the box, for a run whose run.json was never written
-    }), encoding="utf-8")  # fmt: skip
-    try:
-        result = worker.md(solvated, water, xyz, protocol, folder / TRAJECTORY,
-                           platform=settings.platform, device=device,
-                           complex_atoms=charged.n_atoms, metal_contacts=held,
-                           restraints=held_by_user, checkpoint=checkpointing(folder),
-                           progress=report, cancel=cancel)  # fmt: skip
-    except Cancelled as cancelled:
-        partial = cancelled.partial
-        raise stopped(replace(run, result=_named(partial, protein))) from None
-    run = replace(run, result=_named(result, protein))
-    _write(run)
-    return run
+        made = build_system(worker, s, system, folder, built=built, model=model,
+                            settings=settings, solvation=solvation, forcefield=forcefield,
+                            progress=say, cancel=cancel)  # fmt: skip
+    except Cancelled as stopped:
+        atoms, charge = stopped.partial if isinstance(stopped.partial, tuple) else (0, 0.0)
+        run = MdRun(folder, protocol, solvation, complex_atoms=atoms, net_charge=charge)
+        _write(run)
+        raise Cancelled(run) from None
+    return run_built(worker, made, protocol, folder, protein=protein, platform=settings.platform,
+                     restraints=restraints, device=device, progress=progress,
+                     cancel=cancel)  # fmt: skip
 
 
 def resume_run(

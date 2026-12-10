@@ -32,10 +32,10 @@ back as stopped: nothing is running it any more. Forgetting a run never deletes 
 from __future__ import annotations
 
 import logging
-from collections.abc import Collection, Iterator
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import Any
+from typing import Any, Generic, Protocol, TypeVar
 
 from .events import Event
 
@@ -135,72 +135,96 @@ def _text(value: Any) -> str:
     return value if isinstance(value, str) else ""
 
 
-class MdRuns:
-    """A document's MD runs, in the order they were started."""
+R = TypeVar("R", bound="Record")
 
-    def __init__(self) -> None:
-        self._runs: dict[str, MdRunRecord] = {}
-        #: emitted with a run's key when it is added, ends or is forgotten
+
+class Record(Protocol):
+    """What a store keeps: a record with a key and the protein it is of."""
+
+    key: str
+    protein: str
+
+    def to_json(self) -> dict[str, Any]: ...
+
+
+class Records(Generic[R]):
+    """Records of a document's (runs, built systems), by key, in the order they were made.
+
+    *read* makes a record from its JSON, raising :exc:`ValueError` for one that is not;
+    *noun* names one in the log."""
+
+    def __init__(self, read: Callable[[Any], R], noun: str) -> None:
+        self._records: dict[str, R] = {}
+        self._read = read
+        self._noun = noun
+        #: emitted with a record's key when it is added, changes or is forgotten
         self.changed = Event()
 
-    def __iter__(self) -> Iterator[MdRunRecord]:
-        return iter(tuple(self._runs.values()))
+    def __iter__(self) -> Iterator[R]:
+        return iter(tuple(self._records.values()))
 
     def __len__(self) -> int:
-        return len(self._runs)
+        return len(self._records)
 
     def __bool__(self) -> bool:
-        return bool(self._runs)
+        return bool(self._records)
 
-    def get(self, key: str) -> MdRunRecord | None:
-        return self._runs.get(key)
+    def get(self, key: str) -> R | None:
+        return self._records.get(key)
 
-    def of(self, protein: str) -> tuple[MdRunRecord, ...]:
-        """*protein*'s runs, oldest first."""
-        return tuple(run for run in self._runs.values() if run.protein == protein)
+    def of(self, protein: str) -> tuple[R, ...]:
+        """*protein*'s records, oldest first."""
+        return tuple(r for r in self._records.values() if r.protein == protein)
 
     # -- changing -------------------------------------------------------------------------------
-    def add(self, record: MdRunRecord) -> MdRunRecord:
+    def add(self, record: R) -> R:
         """Keep *record* (its key must be new here)."""
-        if record.key in self._runs:
-            raise ValueError(f"an MD run {record.key!r} is kept already")
-        self._runs[record.key] = record
+        if record.key in self._records:
+            raise ValueError(f"an {self._noun} {record.key!r} is kept already")
+        self._records[record.key] = record
         self.changed.emit(record.key)
         return record
 
-    def put(self, record: MdRunRecord) -> bool:
+    def put(self, record: R) -> bool:
         """Put *record* in place of the one with its key (a run that ended)."""
-        if record.key not in self._runs or self._runs[record.key] == record:
+        if record.key not in self._records or self._records[record.key] == record:
             return False
-        self._runs[record.key] = record
+        self._records[record.key] = record
         self.changed.emit(record.key)
         return True
 
     def forget(self, key: str) -> bool:
-        """Forget a run; its files stay where they are."""
-        if self._runs.pop(key, None) is None:
+        """Forget a record; its files stay where they are."""
+        if self._records.pop(key, None) is None:
             return False
         self.changed.emit(key)
         return True
 
     def clear(self) -> None:
-        if self._runs:
-            self._runs.clear()
+        if self._records:
+            self._records.clear()
             self.changed.emit("")
 
     # -- saving ---------------------------------------------------------------------------------
     def load(self, saved: Any) -> None:
-        """The runs *saved* lists, damaged entries left out."""
+        """The records *saved* lists, damaged entries left out."""
         if not isinstance(saved, list):
             return
         for entry in saved:
             try:
-                record = MdRunRecord.from_json(entry)
+                record = self._read(entry)
             except ValueError as err:
-                log.warning("left out a damaged MD run: %s", err)
+                log.warning("left out a damaged %s: %s", self._noun, err)
                 continue
-            self._runs.setdefault(record.key, record)
+            self._records.setdefault(record.key, record)
 
     def to_json(self, here: Collection[str]) -> list[dict]:
-        """The runs of the proteins *here*, as the document saves them."""
-        return [run.to_json() for run in self._runs.values() if run.protein in here]
+        """The records of the proteins *here*, as the document saves them."""
+        return [r.to_json() for r in self._records.values() if r.protein in here]
+
+
+class MdRuns(Records[MdRunRecord]):
+    """A document's MD runs, in the order they were started."""
+
+    def __init__(self) -> None:
+        super().__init__(MdRunRecord.from_json, "MD run")

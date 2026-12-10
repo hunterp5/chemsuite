@@ -201,6 +201,42 @@ def test_the_runs_own_force_fields_minimize_solvate_and_run_it(tmp_path, minimiz
         pipeline.run_complex(_Worker(), None, system, modeled, tmp_path / "x", forcefield=chosen)
 
 
+def test_a_built_system_is_kept_and_runs_from_a_folder_of_its_own(tmp_path, minimized) -> None:
+    from chemsuite.macromolecule.simulate.spec import SPCE, ForceFieldSpec
+
+    system, _asked = minimized
+    worker = _Worker()
+    told: list[str] = []
+    box = SolvationSpec(padding=12.0, shape="octahedron", positive="K+")
+    made = pipeline.build_system(worker, None, system, tmp_path / "system", solvation=box,
+                                 forcefield=ForceFieldSpec(water=SPCE),
+                                 progress=told.append)  # fmt: skip
+    assert told == ["minimize", SOLVATE] and worker.asked == ["solvate spce 12"]
+    assert made.complex_atoms == 5 and made.added.waters == 1 and made.minimized
+    assert made.forcefield.water == SPCE and made.forcefield.solvent == "explicit"
+    assert pipeline.read_built(tmp_path / "system") == made
+    # run in a folder of its own: the system's files are copied there, the system's left alone
+    run = pipeline.run_built(worker, made, PROTOCOL, tmp_path / "run", protein="1ATP")
+    assert worker.asked[-1] == "md 8 atoms, complex 5"
+    assert run.solvation == box and run.added == made.added and run.complex_atoms == 5
+    for name in (SYSTEM, START, pipeline.BUILD):
+        assert (tmp_path / "run" / name).read_bytes() == (tmp_path / "system" / name).read_bytes()
+    saved = json.loads((tmp_path / "run" / pipeline.REQUEST).read_text())
+    assert saved["forcefield"]["water"] == SPCE and saved["complex_atoms"] == 5
+    assert read_run(tmp_path / "run") == run and not (tmp_path / "system" / RUN).exists()
+    assert pipeline.resumable(tmp_path / "run") is not None
+
+
+def test_a_built_system_whose_files_are_gone_or_damaged_reads_as_none(tmp_path, minimized) -> None:
+    system, _asked = minimized
+    pipeline.build_system(_Worker(), None, system, tmp_path)
+    assert pipeline.read_built(tmp_path) is not None
+    (tmp_path / pipeline.BUILD).write_text("{}", encoding="utf-8")
+    assert pipeline.read_built(tmp_path) is None
+    (tmp_path / START).unlink()
+    assert pipeline.read_built(tmp_path) is None
+
+
 def test_a_stop_in_production_keeps_what_was_written(tmp_path, minimized) -> None:
     system, _asked = minimized
     with pytest.raises(Cancelled) as stopped:

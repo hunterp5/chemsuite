@@ -242,6 +242,72 @@ def simulate_protein(ctx: ToolContext, protein: str, settings: SimulateSettings)
     return _launch(ctx, record, work, protocol.total_ps)
 
 
+def system_problem(ctx: ToolContext, key: str, settings: SimulateSettings) -> str:
+    """Why the built system *key* cannot be simulated with *settings*, or ``""``."""
+    from . import system as systems
+
+    record = macromolecule_workspace(ctx).md_systems.get(key)
+    if record is None:
+        return "Choose a system"
+    if why := problem(ctx, record.protein, settings):
+        return why
+    made = systems.built(record)
+    if made is None:
+        return "This system's files are not on this machine"
+    if systems.stale(ctx, record):
+        return f"{record.protein} has changed since this system was built: build it again"
+    try:
+        return settings.protocol().water_problem(made.forcefield.water)
+    except SpecError as err:
+        return str(err)
+
+
+def simulate_system(ctx: ToolContext, key: str, settings: SimulateSettings) -> Job | None:
+    """Simulate the built system *key* in the background, its run kept with the document and
+    shown in the Simulations pane. Returns the job, or None when it cannot run."""
+    from chemsuite.macromolecule.ui.md_runs import Live
+
+    from . import system as systems
+
+    if system_problem(ctx, key, settings):
+        return None
+    remember(settings)
+    workspace = macromolecule_workspace(ctx)
+    chosen = workspace.md_systems.get(key)
+    made = systems.built(chosen) if chosen is not None else None
+    where = config.interpreter(settings_hub().settings)
+    if chosen is None or made is None or where is None:
+        return None
+    protein = chosen.protein
+    protocol = settings.protocol()
+    held = restraints.specs(ctx, protein)
+    run_key = new_key(protein)
+    folder = ctx.cache_folder("md") / "runs" / run_key
+    record = workspace.md_runs.add(MdRunRecord(
+        run_key, protein, str(folder), RUNNING,
+        spec={"protocol": protocol.to_json(), "solvation": made.solvation.to_json(),
+              "forcefield": made.forcefield.to_json(), "system": key,
+              **({"restraints": records(held)} if held else {}),
+              **({"platform": _platform_spec(settings.platform, settings.device)}
+                 if settings.platform else {})},
+        started=_now(),
+    ))  # fmt: skip
+
+    def work(job: Job) -> MdRun:
+        job.emit_partial(Live("minimize", 0.0, protocol.total_ps))  # started: no longer waiting
+        worker = runner.dedicated(where)
+        try:
+            return pipeline.run_built(
+                worker, made, protocol, folder, protein=protein, platform=settings.platform,
+                restraints=held, device=settings.device, progress=_progress(job),
+                cancel=job.cancel_token,
+            )  # fmt: skip
+        finally:
+            worker.close()
+
+    return _launch(ctx, record, work, protocol.total_ps)
+
+
 def _progress(job: Job):
     """What a run reports as it goes, put to *job*: its share done and its live status, with
     the speed measured from the dynamics' first report."""

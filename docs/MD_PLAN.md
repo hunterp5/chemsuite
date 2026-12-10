@@ -483,9 +483,17 @@ drawn"**: the user's decision of 2026-12-10. Phases, each one commit:
   - Tests: `test_nonbonded.py`, `test_dynamics.py`, `test_pipeline.py`, and
     `test_worker_conditions.py` with an OpenMM interpreter (each water with each ion builds,
     and a run under non-default conditions steps; the nonbonded settings reach the System).
-- **S2, built systems:** `pipeline.build_system` (minimize, then solvate, into
-  `md/systems/<key>/`) and `run_built`; `run_complex` becomes the two. An `md_systems` store
-  beside `md_runs` in the workspace.
+- **S2, built systems (done 2026-12-10).** `pipeline.build_system` minimizes the complex in
+  implicit solvent (optional) and solvates it into `md/systems/<key>/`: `system.json`,
+  `start.npy` and `build.json` (`BuiltSystem`: the force fields, the box asked for, what was
+  added, the metal contacts). `run_built` copies those into a run's folder and runs it;
+  `run_complex` is now the two in one folder, writing what it always did plus `build.json`.
+  The workspace keeps `md_systems` (`workspace/md_systems.py`) beside `md_runs`, both on a
+  generic `Records` store; a system saved while building reads back as failed, and each
+  record fingerprints the structure it was built from, so Simulate refuses one built before
+  the protein changed. The bridge is `tools/macromolecule/md/system.py` (`BuildSettings`,
+  `build_system` on the warm worker) and `simulate.simulate_system`, whose run records the
+  system's key and force fields. No menu reaches it until S5.
 - **S3, drawing:** the solvent as a non-asset display beside its protein (fitted onto it by the
   complex's atoms) and the periodic cell as a mesh of tubes; a Systems pane.
 - **S4, playback:** the whole-box frames' solvent, wrapped into the cell nearest the complex,
