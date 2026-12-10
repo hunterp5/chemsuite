@@ -26,7 +26,7 @@ from chemsuite.app.widgets.dialogs import ToolDialog
 
 from ..tool import dialog_parent, macromolecule_workspace
 from . import simulate
-from .simulate_dialog import PLATFORM_HELP, chosen_platform, platform_box
+from .simulate_fields import PLATFORM_HELP, chosen_platform, platform_box
 
 #: ns a run is extended by unless changed
 MORE_NS = 10.0

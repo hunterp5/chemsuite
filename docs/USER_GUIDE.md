@@ -2734,24 +2734,54 @@ charges used, the platform, the time and the OpenMM version. A run that ends bey
 Limit, or with two atoms closer than 2.2 Å, is marked ⚠. The report, and how the protein was
 prepared and minimized, are saved with the document.
 
+### Build System
+
+**Tools ▸ Build System…** (in the viewer's **Tools** menu) puts a prepared protein and its
+ligands in a box of water and ions, ready to simulate. It needs [OpenMM](https://openmm.org) set
+up (see [Setting up OpenMM](#setting-up-openmm)). The parts left out in the structures list are
+left out of the system, and with several models (NMR) the model shown is built. The complex is
+first minimized as **Minimize** does, in GBn2, unless **Minimize First** is unticked.
+
+| Setting | Default | What it changes |
+|---|---|---|
+| **Shape** | Rhombic dodecahedron | The periodic box: a cube, a rhombic dodecahedron or a truncated octahedron. For the same padding, a dodecahedron holds 29% less water than a cube and an octahedron 23% less. |
+| **Size** | Padding | **Padding** sizes the box by the water around the complex. **Edges** gives a rectangular box of three edges, whatever the shape. |
+| **Padding** | 10 Å | The water around the complex in every direction. |
+| **Edges** | 80 × 80 × 80 Å | The box's edges a, b and c, with **Size** at Edges. |
+| **Cation**, **Anion** | Na⁺, Cl⁻ | The ions that neutralize the complex and make up the salt: Na⁺, K⁺, Li⁺, Rb⁺ or Cs⁺, and Cl⁻, Br⁻ or F⁻. |
+| **Salt** | 150 mM | The ions added beside the neutralizing ones. |
+| **Neutralize** | Ticked | Counter-ions that bring the net charge to zero. |
+| **Protein** (Force Field) | ff14SB | ff14SB or ff19SB. |
+| **Water** | TIP3P | TIP3P, TIP3P-FB, SPC/E or OPC3. ff14SB was fitted with TIP3P and ff19SB with OPC; another water runs, but is not what the force field was made with. The 12-6-4 metal model needs TIP3P. |
+| **Minimize First** (More Options) | Ticked | Minimize the complex in implicit solvent before it goes in the box. |
+| **Platform** (More Options) | Auto | Where the minimization runs. |
+
+When the system is built it is shown over its protein, with its box and water, and listed in
+the [Systems](#systems) pane. The settings are remembered until chemsuite closes.
+
 ### Simulate
 
 **Tools ▸ Simulate…** (in the viewer's **Tools** menu) runs molecular dynamics of a prepared
 protein and its ligands in [OpenMM](https://openmm.org), which must be set up first (see
 [Setting up OpenMM](#setting-up-openmm)). A protein edited after it was prepared must be
-prepared again first. The parts left out in the structures list are left out of the run, and
-with several models (NMR) the model shown is run.
+prepared again first.
 
-Each run goes through the same steps:
+**System** chooses what is run: one of the protein's systems from **Build System…**, run exactly
+as it was built, or **Build with Defaults**. Build with Defaults minimizes the complex in GBn2
+and puts it in a rhombic dodecahedron of TIP3P water 10 Å around it, with Na⁺ and Cl⁻ to
+neutralize it and 150 mM on top, in ff14SB. A system built before its protein changed is
+refused; build it again.
 
-1. The complex is minimized as **Minimize** does, with ff14SB in GBn2.
-2. It is put in a rhombic dodecahedron of TIP3P water, with Na⁺ and Cl⁻ to neutralize it
-   and the **Salt** on top.
-3. It is heated from 50 K over 50 ps.
-4. It is equilibrated with its heavy atoms held, and the hold is let go in three steps: every
-   heavy atom, then the backbone alone, then the backbone at a quarter of the force.
-5. Production runs at constant temperature (Langevin) and 1 bar, and writes a frame every
-   **Frame Every**.
+Each run then goes through the same steps:
+
+1. The system is minimized in its box.
+2. It is heated from **Heat From** to the **Temperature** over **Heating**, every restraint
+   held in full.
+3. It is equilibrated with its heavy atoms held, and the hold is let go in the **Release**
+   steps. By default there are three: every heavy atom, then the backbone alone, then the
+   backbone at a quarter of the force.
+4. Production runs at constant temperature (Langevin), at the **Pressure** in NPT or in a box
+   that stays as built in NVT, and writes a frame every **Frame Every**.
 
 A transition metal is held by its site, not simulated. Each N, O or S within 2.9 Å of it after
 the minimization stays within 0.2 Å of its distance, and every other N, O or S, water included,
@@ -2762,14 +2792,25 @@ named, since its movement is then not its own.
 |---|---|---|
 | **Production** | 10 ns | How long the run goes on after equilibration, writing frames. |
 | **Temperature** | 300 K | The temperature it is heated to and held at. |
-| **Equilibration** (More Options) | 1000 ps | How long the restraints take to let go. No frames are written. |
-| **Time Step** | 4 fs | 4 fs with each hydrogen made 3 amu heavier (its heavy atom lighter by as much), or 2 fs with true masses. |
-| **Frame Every** | 10 ps | How often production writes a frame. |
-| **Box Padding** | 10 Å | The water around the complex in every direction. |
-| **Salt** | 150 mM | NaCl added beside the neutralizing ions. |
-| **Water in Frames** | Keep | Frames hold the whole box, so the water can be studied later. Unticked, they hold the complex alone, about a tenth the size. |
-| **Seed** | Random | The thermostat's seed. The same seed on the same machine repeats a run. |
-| **Platform** | Auto | Where OpenMM runs. Auto takes the fastest that works; the platforms, and each GPU where there are several ("CUDA · 1: …"), are listed once OpenMM has run this session (or after Edit ▸ Settings ▸ External ▸ Test). |
+| **Ensemble** | NPT | NPT holds the pressure with a Monte Carlo barostat, so the box breathes; NVT keeps the box as it was built. |
+| **Pressure** | 1 bar | The pressure an NPT run is held at. |
+| **Heating** (Equilibration) | 50 ps | How long heating takes. |
+| **Heat From** (Equilibration) | 50 K | Where heating starts. |
+| **Equilibration** (Equilibration) | 1000 ps | How long the restraints take to let go. No frames are written. |
+| **Backbone**, **Side Chains**, **Ligands**, **Ions** (Equilibration) | 2 kcal/mol/Å² each | How hard each kind of heavy atom is held where it starts, before the release scales it. |
+| **Release** (Equilibration) | 3 steps | Each step's share of equilibration (the shares add up to 1) and how much of the restraints the other heavy atoms and the backbone keep in it (1 all, 0 none). **Add Step** and **Remove Step** change how many steps there are. |
+| **Time Step** (Integrator) | 4 fs | 4 fs with each hydrogen made 3 amu heavier (its heavy atom lighter by as much), or 2 fs with true masses. |
+| **Friction** (Integrator) | 1/ps | The Langevin thermostat's coupling. |
+| **Barostat Every** (Integrator) | 25 steps | How often the barostat tries a new box in an NPT run. |
+| **Cutoff** (Nonbonded) | 10 Å | Where the direct-space nonbonded forces end; PME takes the rest of the electrostatics. |
+| **Ewald Tolerance** (Nonbonded) | 0.0005 | PME's error tolerance. |
+| **Constraints** (Nonbonded) | Bonds to H | Bonds held at their length: None, Bonds to H, All Bonds, or Bonds and Angles to H. A step over 2 fs needs at least Bonds to H. |
+| **Rigid Water** (Nonbonded) | Ticked | Water held rigid, as the water models were fitted. |
+| **Frame Every** (Output) | 10 ps | How often production writes a frame. |
+| **Water in Frames** (Output) | Keep | Frames hold the whole box, so the water can be shown and studied later. Unticked, they hold the complex alone, about a tenth the size. |
+| **Seed** (More Options) | Random | The thermostat's seed. The same seed on the same machine repeats a run. |
+| **Minimization** (More Options) | 5000 | The most iterations of the minimization in the box (0 skips it). |
+| **Platform** (More Options) | Auto | Where OpenMM runs. Auto takes the fastest that works; the platforms, and each GPU where there are several ("CUDA · 1: …"), are listed once OpenMM has run this session (or after Edit ▸ Settings ▸ External ▸ Test). |
 
 The settings are remembered until chemsuite closes. A run waits only for another run, never for
 the rest of chemsuite's work, so the table and the viewer stay free while it goes. Only one run
@@ -2789,7 +2830,7 @@ A run's files stay in chemsuite's cache folder (`md/runs/` within it), not in th
 frames are far too large. Each run's folder holds:
 
 - `trajectory.dcd`, the frames;
-- `system.json`, the solvated system;
+- `system.json`, the solvated system, and `build.json`, how it was built;
 - `start.npy`, the positions when the dynamics began;
 - `run.json`, what was run and how it went;
 - `request.json`, what the dynamics were asked to do, and `checkpoint.xml` with
@@ -2866,7 +2907,7 @@ the chosen system's box, ions, force fields, what was added and where its files 
 - **Show Solvent** draws the water as wire and the ions as balls. Each molecule is drawn at
   its periodic image nearest the protein, so the water fills the box's own shape. The solvent
   cannot be selected or measured.
-- **Simulate…** opens the Simulate dialog.
+- **Simulate…** opens the Simulate dialog with this system chosen.
 - **Show Folder** opens the folder that holds the system's files.
 - **Forget** takes the system off the list and stops drawing it; its files stay.
 

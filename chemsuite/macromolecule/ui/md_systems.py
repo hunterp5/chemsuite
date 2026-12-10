@@ -83,8 +83,9 @@ def box_words(record: MdSystemRecord) -> str:
     box = solvation_of(record)
     if box is None:
         return ""
-    size = (" × ".join(f"{e:g}" for e in box.box) + " Å") if box.box else f"{box.padding:g} Å"
-    return f"{SHAPE_TITLES.get(box.shape, box.shape)}, {size}"
+    if box.box:
+        return "Rectangular, " + " × ".join(f"{e:g}" for e in box.box) + " Å"
+    return f"{SHAPE_TITLES.get(box.shape, box.shape)}, {box.padding:g} Å"
 
 
 def status_words(record: MdSystemRecord) -> str:
@@ -102,9 +103,10 @@ def details(record: MdSystemRecord) -> list[tuple[str, str]]:
     out = [("Protein", record.protein)]
     box = solvation_of(record)
     if box is not None:
+        shape = "Rectangular" if box.box else SHAPE_TITLES.get(box.shape, box.shape)
         size = (" × ".join(f"{e:g}" for e in box.box) + " Å edges" if box.box
                 else f"{box.padding:g} Å of water around the complex")  # fmt: skip
-        out.append(("Box", f"{SHAPE_TITLES.get(box.shape, box.shape)}, {size}"))
+        out.append(("Box", f"{shape}, {size}"))
         salt = f"{box.ionic_strength * 1000:g} mM {box.positive}/{box.negative}"
         out.append(("Ions", salt + (", neutralized" if box.neutralize else "")))
     ff = forcefield_of(record)

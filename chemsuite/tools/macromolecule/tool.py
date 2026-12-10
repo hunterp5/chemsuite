@@ -84,6 +84,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
     """Bring the open Protein Viewer forward, or open one (with *state* when reopening)."""
     from chemsuite.macromolecule.ui.panel import (
         ALIGN,
+        BUILD_SYSTEM,
         CLEAR,
         DOCK,
         DUPLICATE,
@@ -138,6 +139,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         SIMULATE: lambda: open_simulate(ctx),
         SIMULATIONS: lambda: show_simulations(ctx),
         SYSTEMS: lambda: show_systems(ctx),
+        BUILD_SYSTEM: lambda: open_build(ctx),
         RESTRAINTS: lambda: show_restraints(ctx),
         DOCK: lambda: open_dock(ctx),
         RESCORE: lambda: open_rescore(ctx),
@@ -429,6 +431,12 @@ def restore_simulations(ctx: ToolContext, state: dict):
     from .md.simulate import restore_simulations as reopen
 
     return reopen(ctx, state)
+
+
+def open_build(ctx: ToolContext):
+    from .md.build_dialog import open_build as open_
+
+    return open_(ctx)
 
 
 def show_systems(ctx: ToolContext):

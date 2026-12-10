@@ -143,11 +143,15 @@ def test_a_built_system_s_box_and_solvent_are_drawn_from_the_systems_pane(
     (record,) = workspace.md_systems
     session = workspace.session()
 
-    pane = system.show_systems(ctx)
+    # built: shown at once, box and water, and listed in the Systems pane
+    pane = ctx.find_panel(SystemsPanel.tool_id)
     assert isinstance(pane, SystemsPanel) and pane.key == record.key
-    assert ctx.find_panel(SystemsPanel.tool_id) is pane
-    assert pane.box.isEnabled() and not pane.box.isChecked()
+    assert system.show_systems(ctx) is pane
+    assert pane.box.isChecked() and pane.water.isChecked()
     assert "2 waters" in pane.rows.topLevelItem(0).text(2)
+    pane.box.click()
+    pane.water.click()
+    assert session.solvation.get("1CRN") is None and not pane.box.isChecked()
 
     pane.box.click()  # the box alone
     assert system.shown_system(ctx, record.key) == (True, False)

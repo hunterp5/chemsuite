@@ -518,7 +518,23 @@ drawn"**: the user's decision of 2026-12-10. Phases, each one commit:
   session's `Shown` is marked `played`, so a run's box and water are drawn only while that
   run plays over the protein, however it stopped. The Simulations pane has Show Box and Show
   Solvent beside Play.
-- **S5, the dialogs:** Tools ▸ Build System… and the Simulate dialog's new fields.
+- **S5, the dialogs (done 2026-12-10).** Tools ▸ Build System… (`md/build_dialog.py`): the
+  box's shape, its size by padding or by edges (edges make a rectangular box, as OpenMM's
+  `boxSize` does whatever the shape), the ions, the salt and neutralizing, the protein force
+  field and water, and in More Options the implicit-solvent minimization and its platform. A
+  built system is shown over its protein with box and water, and listed in the Systems pane.
+  Simulate… (`md/simulate_dialog.py`, its fields in `md/simulate_fields.py`) chooses a system
+  of the protein or Build with Defaults (`BuildSettings()`, the gate's box, so one click runs
+  as before), and exposes every condition of `MdSpec`: ensemble and pressure, heating and its
+  start, equilibration, the four restraint strengths (kcal/mol/Å² in the dialog, kJ/mol/nm²
+  in the spec), the release steps (an editor of rows), the friction and barostat interval,
+  the in-box minimization, and the nonbonded settings. **The nonbonded settings moved from
+  Build to Simulate**: `NonbondedSpec` is part of `MdSpec`, the System is made when the run
+  starts, and the 4 fs check needs the timestep and the constraints together. Padding and salt
+  left Simulate for the builder. The Systems pane's Simulate… opens the dialog on that system.
+  `SimulateFields` is a QObject child of its dialog: a test that built the fields in a
+  parentless dialog left to pytest-qt crashed a later test's setup under xdist (the test now
+  destroys its dialog itself, `tests.gui.destroy_now`).
 
 ## Verification
 

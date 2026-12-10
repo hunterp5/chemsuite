@@ -30,12 +30,14 @@ from chemsuite.app.shell.jobs import LONG
 from chemsuite.macromolecule.simulate import frames_analysis, runner
 from chemsuite.macromolecule.simulate.config import Interpreter
 from chemsuite.macromolecule.simulate.dynamics import MdSpec
+from chemsuite.macromolecule.simulate.nonbonded import NonbondedSpec
 from chemsuite.macromolecule.ui.md_runs import TOOL_ID, Live, SimulationsPanel, details
 from chemsuite.macromolecule.workspace.md_runs import DONE, RUNNING, STOPPED, MdRunRecord
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.md import minimise, played, simulate
-from chemsuite.tools.macromolecule.md.simulate import SimulateSettings
-from chemsuite.tools.macromolecule.md.simulate_dialog import SimulateDialog, SimulateFields
+from chemsuite.tools.macromolecule.md.simulate import NVT, SimulateSettings
+from chemsuite.tools.macromolecule.md.simulate_dialog import SimulateDialog
+from chemsuite.tools.macromolecule.md.simulate_fields import SimulateFields
 from tests.gui import gui
 from tests.macromolecule.simulate.test_runner import FAKE
 
@@ -70,7 +72,8 @@ def test_simulate_and_simulations_are_in_the_viewers_tools_menu(opened) -> None:
     menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Tools")
     menu.aboutToShow.emit()
     texts = [a.text() for a in menu.actions()]
-    assert texts.index("Simulate…") == texts.index("Minimize…") + 1
+    assert texts.index("Build System…") == texts.index("Minimize…") + 1
+    assert texts.index("Simulate…") == texts.index("Build System…") + 1
     assert texts.index("Systems") == texts.index("Simulate…") + 1
     assert texts.index("Simulations") == texts.index("Systems") + 1
     next(a for a in menu.actions() if a.text() == "Simulate…").trigger()
@@ -81,12 +84,28 @@ def test_simulate_and_simulations_are_in_the_viewers_tools_menu(opened) -> None:
 
 def test_the_fields_give_the_settings_they_were_given(qtbot) -> None:
     from chemsuite.app.widgets.dialogs import ToolDialog
+    from tests.gui import destroy_now
 
     dialog = ToolDialog(None, "Test")
-    qtbot.addWidget(dialog)
-    settings = SimulateSettings(25.0, 310.0, 500.0, 2.0, 20.0, 12.0, 100.0, False, 7)
-    fields = SimulateFields(dialog.section("Method"), dialog.section("More"), settings)
-    assert fields.settings() == settings
+    try:
+        settings = SimulateSettings(
+            25.0, 310.0, 500.0, 2.0, 20.0, False, 7, ensemble=NVT, pressure=2.0, heat_ps=80.0,
+            heat_from=100.0, held=(3.0, 1.5, 2.5, 0.5), release=((0.5, 1.0, 1.0), (0.5, 0.0, 0.5)),
+            friction=2.0, barostat_every=50, minimize_iterations=2000,
+            nonbonded=NonbondedSpec(cutoff=12.0, ewald_tolerance=1e-4, constraints="allbonds",
+                                    rigid_water=False),
+        )  # fmt: skip
+        fields = SimulateFields(dialog, settings)
+        assert fields.settings() == settings
+        assert not fields.pressure.isEnabled()  # NVT holds no pressure
+        fields.ensemble.set_value("npt")
+        assert fields.pressure.isEnabled()
+        fields.release.add.click()
+        assert len(fields.settings().release) == 3 and fields.settings().release[-1] == (0.1, 0, 0)
+        fields.release.remove.click()
+        assert fields.settings().release == settings.release
+    finally:  # gone now, not when pytest-qt gets to it: left, it crashed a later test's setup
+        destroy_now(dialog)
 
 
 def test_settings_make_the_gates_protocol() -> None:
@@ -96,8 +115,21 @@ def test_settings_make_the_gates_protocol() -> None:
     assert not protocol.strip and protocol.metals == MdSpec().metals
     plain = SimulateSettings(timestep_fs=2.0, keep_water=False).protocol()
     assert plain.hydrogen_mass == 0 and plain.strip
-    assert SimulateSettings().solvation().ionic_strength == pytest.approx(0.15)
     assert "frame" in SimulateSettings(produce_ns=0.1, frame_ps=200).problem()
+    # every condition reaches the protocol, the restraints in kJ/mol/nm²
+    chosen = SimulateSettings(ensemble=NVT, pressure=2.0, heat_ps=80.0, heat_from=100.0,
+                              held=(3.0, 1.5, 2.5, 0.5), friction=2.0, barostat_every=50,
+                              minimize_iterations=2000,
+                              nonbonded=NonbondedSpec(cutoff=12.0)).protocol()  # fmt: skip
+    assert not chosen.barostat and chosen.pressure == 2.0 and chosen.heat_ps == 80.0
+    assert chosen.heat_from == 100.0 and chosen.friction == 2.0 and chosen.barostat_every == 50
+    assert chosen.minimize_iterations == 2000 and chosen.nonbonded.cutoff == 12.0
+    held = chosen.restraints
+    assert held.backbone == pytest.approx(3.0 * 418.4) and held.ions == pytest.approx(0.5 * 418.4)
+    assert held.side_chains == pytest.approx(1.5 * 418.4)
+    assert held.ligands == pytest.approx(2.5 * 418.4)
+    assert SimulateSettings().protocol().restraints == MdSpec().restraints  # the gate's
+    assert "release" in SimulateSettings(release=((0.5, 1.0, 1.0),)).problem().lower()
 
 
 def test_a_runs_reports_leave_a_minimized_viewer_minimized(opened) -> None:  # noqa: F811

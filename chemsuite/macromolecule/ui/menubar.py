@@ -79,6 +79,7 @@ MINIMISE = "minimise"  # a prepared protein minimised, as a new one (Tools ▸ M
 SIMULATE = "simulate"  # molecular dynamics of a prepared protein (Tools ▸ Simulate…)
 SIMULATIONS = "simulations"  # the document's MD runs, listed (Tools ▸ Simulations)
 SYSTEMS = "systems"  # the document's built MD systems, listed (Tools ▸ Systems)
+BUILD_SYSTEM = "build-system"  # a prepared protein solvated for MD (Tools ▸ Build System…)
 RESTRAINTS = "restraints"  # what holds atoms in MD runs, listed (Tools ▸ Restraints)
 DOCK = "dock"  # dock the table's ligands into a pocket (Tools ▸ Dock…)
 RESCORE = "rescore"  # score poses that already exist (Tools ▸ Rescore Poses…)
@@ -347,6 +348,10 @@ def _tools(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     relax = _command(menu, "Minimize…", commands, MINIMISE)
     relax.setEnabled(MINIMISE in commands and bool(panel.session.displays))
     relax.setToolTip("Relax a prepared protein in OpenMM, added as a new protein")
+    build = _command(menu, "Build System…", commands, BUILD_SYSTEM)
+    build.setEnabled(BUILD_SYSTEM in commands and bool(panel.session.displays))
+    build.setToolTip("Put a prepared protein in a box of water and ions of your choosing, to "
+                     "look at and simulate")  # fmt: skip
     simulate = _command(menu, "Simulate…", commands, SIMULATE)
     simulate.setEnabled(SIMULATE in commands and bool(panel.session.displays))
     simulate.setToolTip("Molecular dynamics of a prepared protein in a box of water, in OpenMM; "

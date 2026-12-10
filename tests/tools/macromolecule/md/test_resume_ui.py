@@ -33,7 +33,8 @@ from chemsuite.macromolecule.workspace.md_runs import DONE, STOPPED
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.md import simulate
 from chemsuite.tools.macromolecule.md.extend_dialog import ExtendDialog
-from chemsuite.tools.macromolecule.md.simulate_dialog import SimulateDialog, platform_key
+from chemsuite.tools.macromolecule.md.simulate_dialog import SimulateDialog
+from chemsuite.tools.macromolecule.md.simulate_fields import platform_key
 from tests.gui import gui
 
 from .test_minimise_ui import fake, opened, prepare, wait  # noqa: F401 - fixtures

@@ -41,17 +41,24 @@ from chemsuite.app.shell.settings_hub import settings_hub
 from chemsuite.core.jobs import CancelToken
 from chemsuite.macromolecule.simulate import build, config, pipeline, runner
 from chemsuite.macromolecule.simulate.dynamics import (
+    BAROSTAT_EVERY,
     EQUILIBRATE,
+    EQUILIBRATION_RESTRAINT,
+    FRICTION,
     HEAT,
+    HEAT_FROM,
     HYDROGEN_MASS,
     PLAIN_STEP_FS,
+    PRESSURE,
     PRODUCE,
+    RELEASE,
+    SETTLING,
     MdSpec,
 )
+from chemsuite.macromolecule.simulate.nonbonded import NonbondedSpec
 from chemsuite.macromolecule.simulate.pipeline import MdRun
 from chemsuite.macromolecule.simulate.restraints import records
-from chemsuite.macromolecule.simulate.solvate import SolvationSpec
-from chemsuite.macromolecule.simulate.spec import MinimiseSettings, SpecError
+from chemsuite.macromolecule.simulate.spec import KCAL_PER_A2, MinimiseSettings, SpecError
 from chemsuite.macromolecule.structure import parts, store
 from chemsuite.macromolecule.workspace.md_runs import (
     DONE,
@@ -63,6 +70,7 @@ from chemsuite.macromolecule.workspace.md_runs import (
 
 from ..tool import KIND, ccd, macromolecule_workspace, say
 from . import minimise, played, restraints
+from .system import BuildSettings
 
 #: the jobs running in this session, by run key, so a pane opened later can still stop them
 _JOBS: dict[str, Job] = {}
@@ -74,48 +82,71 @@ DYNAMICS = (HEAT, EQUILIBRATE, PRODUCE)
 REPORT_PS = 10.0
 
 
+#: the ensembles offered: constant pressure (a barostat) or constant volume
+NPT, NVT = "npt", "nvt"
+
+
 @dataclass(frozen=True)
 class SimulateSettings:
-    """What the chemist chooses for a run. The rest is the protocol the gate measured
-    (``MdSpec``'s defaults): 50 ps of heating, the restraints let go over equilibration, NPT at
-    1 bar, the metal sites held."""
+    """What the chemist chooses for a run; the defaults are the protocol the gate measured
+    (``MdSpec``'s): 50 ps of heating from 50 K, the restraints let go over equilibration, NPT at
+    1 bar. The box, its water and ions are the system's (Build System…). Restraints are in
+    kcal/mol/Å², as the chemist reads them; ``MdSpec`` holds kJ/mol/nm²."""
 
     produce_ns: float = 10.0
     temperature: float = 300.0
     equilibrate_ps: float = 1000.0
     timestep_fs: float = 4.0  # above PLAIN_STEP_FS, the hydrogens are made heavier
     frame_ps: float = 10.0
-    padding: float = 10.0  # Å of water around the complex
-    salt_mm: float = 150.0  # NaCl, beside the counter-ions
     keep_water: bool = True  # frames hold the whole box
     seed: int = 0  # 0: a seed of the worker's own
     platform: str = ""  # "" the fastest that works
     device: int = -1  # the GPU's index on the platform; -1 the platform's own choice
+    ensemble: str = NPT
+    pressure: float = PRESSURE  # bar
+    heat_ps: float = 50.0
+    heat_from: float = HEAT_FROM  # K
+    #: equilibration's restraints on the backbone, side chains, ligands and ions (kcal/mol/Å²)
+    held: tuple[float, float, float, float] = (EQUILIBRATION_RESTRAINT,) * 4
+    release: tuple[tuple[float, float, float], ...] = RELEASE
+    friction: float = FRICTION  # 1/ps
+    barostat_every: int = BAROSTAT_EVERY
+    minimize_iterations: int = 5000  # in the box, before heating
+    nonbonded: NonbondedSpec = NonbondedSpec()
 
     def protocol(self) -> MdSpec:
         """Raises :class:`~chemsuite.macromolecule.simulate.spec.SpecError` for settings that
         make no run."""
         heavy = self.timestep_fs > PLAIN_STEP_FS
+        backbone, side_chains, ligands, ions = (k * KCAL_PER_A2 for k in self.held)
+        stage = replace(SETTLING, backbone=backbone, side_chains=side_chains, ligands=ligands,
+                        ions=ions)  # fmt: skip
         return MdSpec(
+            heat_ps=self.heat_ps,
             equilibrate_ps=self.equilibrate_ps,
             produce_ps=self.produce_ns * 1000.0,
+            minimize_iterations=self.minimize_iterations,
             temperature=self.temperature,
+            pressure=self.pressure,
+            barostat=self.ensemble == NPT,
             timestep_fs=self.timestep_fs,
             hydrogen_mass=HYDROGEN_MASS if heavy else 0.0,
+            friction=self.friction,
             frame_ps=self.frame_ps,
             report_ps=min(self.frame_ps, REPORT_PS),
+            restraints=stage,
             seed=self.seed,
             strip=not self.keep_water,
+            heat_from=self.heat_from,
+            barostat_every=self.barostat_every,
+            release=self.release,
+            nonbonded=self.nonbonded,
         )
-
-    def solvation(self) -> SolvationSpec:
-        return SolvationSpec(padding=self.padding, ionic_strength=self.salt_mm / 1000.0)
 
     def problem(self) -> str:
         """Why these settings make no run, or ``""``."""
         try:
             self.protocol()
-            self.solvation()
         except SpecError as err:
             return str(err)
         return ""
@@ -207,7 +238,9 @@ def simulate_protein(ctx: ToolContext, protein: str, settings: SimulateSettings)
         s = s.with_coords(s.coords[model])
         model = 0
     s = parts.included(s, parts.excluded(ctx.table.assets[protein].meta, s))
-    protocol, solvation = settings.protocol(), settings.solvation()
+    defaults = BuildSettings()  # "Build with Defaults": the box the gate measured
+    protocol = settings.protocol()
+    solvation, forcefield = defaults.solvation(), defaults.forcefield()
     held = restraints.specs(ctx, protein)
     where = config.interpreter(settings_hub().settings)
     if where is None or prepared is None:
@@ -218,6 +251,7 @@ def simulate_protein(ctx: ToolContext, protein: str, settings: SimulateSettings)
     record = workspace.md_runs.add(MdRunRecord(
         key, protein, str(folder), RUNNING,
         spec={"protocol": protocol.to_json(), "solvation": solvation.to_json(),
+              "forcefield": forcefield.to_json(),
               **({"restraints": records(held)} if held else {}),
               **({"platform": _platform_spec(settings.platform, settings.device)}
                  if settings.platform else {})},
@@ -233,7 +267,8 @@ def simulate_protein(ctx: ToolContext, protein: str, settings: SimulateSettings)
             return pipeline.run_complex(
                 worker, s, system, protocol, folder, built=prepared.built_in(s), model=model,
                 protein=protein, settings=MinimiseSettings(platform=settings.platform),
-                solvation=solvation, restraints=held, device=settings.device,
+                solvation=solvation, forcefield=forcefield, restraints=held,
+                device=settings.device,
                 progress=_progress(job), cancel=token,
             )  # fmt: skip
         finally:

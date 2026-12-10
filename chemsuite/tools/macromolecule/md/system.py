@@ -220,6 +220,8 @@ def build_system(ctx: ToolContext, protein: str, settings: BuildSettings) -> Job
     def done(made: BuiltSystem) -> None:
         workspace.md_systems.put(record.ended_as(READY, built=made.to_json()))
         say(ctx, f"Built {protein}'s system: {made.added.words(made.solvation)}")
+        show_system(ctx, key, box=True, water=True)  # shown at once, and listed
+        show_systems(ctx, key)
 
     def failed(error: object) -> None:
         text = str(error).splitlines()[0] if str(error) else type(error).__name__
@@ -331,10 +333,10 @@ def restore_systems(ctx: ToolContext, state: dict):
     return show_systems(ctx, key if isinstance(key, str) else None)
 
 
-def _simulate(ctx: ToolContext, _key: str):
+def _simulate(ctx: ToolContext, key: str):
     from .simulate_dialog import open_simulate
 
-    return open_simulate(ctx)
+    return open_simulate(ctx, key)
 
 
 def show_folder(ctx: ToolContext, key: str) -> bool:
