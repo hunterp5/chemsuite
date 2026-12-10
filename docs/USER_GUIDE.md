@@ -3181,7 +3181,8 @@ it kept, and the alignment each fit used is kept with the document.
 ### Family Regions
 
 **Tools ▸ Family Regions** recognizes protein kinase domains in the chains of every protein in
-the viewer and lists their landmarks in the **Family Regions** pane, beside the viewer. It
+the viewer, colors their landmarks and lists them in the **Family Regions** section at the foot
+of the proteins list. It
 works offline on any structure, including a crystal structure, an AlphaFold model, a mutant or
 a fragment of the domain. Each chain is aligned to profiles built from Pfam's kinase seed
 alignments (Pkinase and PK_Tyr_Ser-Thr), which ship with chemsuite.
@@ -3198,21 +3199,25 @@ alignments (Pkinase and PK_Tyr_Ser-Thr), which ship with chemsuite.
   - hinge;
   - αD helix;
   - catalytic loop (HRD…N);
-  - activation loop, DFG and APE.
+  - DFG;
+  - activation loop, which starts after the DFG, so the two can be colored together;
+  - APE, at the end of the activation loop.
 - **Atypical kinases** (PI3K, PIKK, RIO, ABC1) are not in the profiles and are not found.
 - **Accuracy.** On a held-out half of KLIFS's human kinase structures, 94.9% of pocket residues
   get the same PKA number KLIFS gives them. The gatekeeper, hinge and DFG residues are right
   98–99% of the time, the β3 Lys and αC Glu about 98%. The weakest stretches are αD, αE and the
   linker after the hinge, where a divergent kinase can be off by a residue.
 
-**Searching.** The first time the pane opens with nothing found yet, it searches. **Search**
-searches again, and each protein's new results replace its old ones. A result is dropped if
-its protein was edited while the search ran. The status line says what was found. Results are
-kept with the document and never worked out again on opening, so an old document shows what was
-found when it was saved.
+**Searching.** **Tools ▸ Family Regions**, or **Search** in the section, searches every
+protein. Each protein's new results replace its old ones: the last search's colors are given
+back first, then every region found is colored. A result is dropped if its protein was edited
+while the search ran. The status line says what was found. Results are kept with the document
+and never worked out again on opening, so an old document shows what was found when it was
+saved.
 
-**The pane** lists protein · chain, then each domain (family, E-value, numbering), then its
-regions:
+**The section** appears under the proteins list once something has been found; its header
+folds it, and the divider above it sets its height. It lists protein · chain, then each domain
+(family, E-value, numbering), then its regions:
 - **Each region row** shows the region's color swatch, its residues as runs (`G50–G55`) and a
   note.
 - **A ⚠ note** flags:
@@ -3225,9 +3230,12 @@ regions:
   ⚠ **sequence changed**, and its regions cannot be colored until it is searched again.
 
 **Coloring and selecting.**
-- **Tick a region** to color its residues. Untick it to give them back the colors they had.
+- **Tick a region** to color its residues' carbons; their nitrogens, oxygens and sulfurs keep
+  their own colors. Untick it to give the carbons back the colors they had.
   - A color you gave some of those atoms since is kept.
-  - A region inside another (the αC Glu in the αC helix) gives back the outer region's color.
+  - A region inside another (the αC Glu in the αC helix, the APE in the activation loop)
+    shows over it, both stay ticked, and unticking the inner one gives back the outer one's
+    color.
 - **Show All** colors every region, outer ones first, so nested ones show over them. **Hide
   All** takes them all away.
 - **The boxes follow the colors.** Coloring by a scheme over a region unticks it.

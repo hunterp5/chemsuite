@@ -70,8 +70,6 @@ SIMULATIONS_ID = "protein-simulations"
 SYSTEMS_ID = "protein-systems"
 #: the Restraints panel (``chemsuite.macromolecule.ui.restraints.TOOL_ID``)
 RESTRAINTS_ID = "protein-restraints"
-#: the Family Regions panel (``chemsuite.macromolecule.ui.regions.TOOL_ID``)
-REGIONS_ID = "protein-regions"
 #: the document part holding the protein workspace
 WORKSPACE_KEY = "protein_workspace"  # a saved name: kept, so every document opens
 KIND = "protein"
@@ -147,7 +145,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         PHARMACOPHORES: lambda: show_pharmacophores(ctx),
         ALIGN: lambda: open_align(ctx),
         SUPERPOSE: lambda: open_superpose(ctx),
-        REGIONS: lambda: show_regions(ctx),
+        REGIONS: lambda: family_regions(ctx),
         SHOW_TABLE: lambda: show_table(ctx),
     }
 
@@ -171,15 +169,18 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
     workbench.view_source = panel.view_state
 
     from .md import played, restraints
+    from .regions import regions as family_sections
 
     # a document reopened while a run played over a protein plays it again
     unwatch = workbench.session().proteinsChanged.connect(lambda: played.restore(ctx))
     played.restore(ctx)
     undraw = restraints.draw_on(ctx, panel.overlay)
+    unregion = family_sections.attach(ctx, panel)
 
     def closed() -> None:
         unwatch()
         undraw()
+        unregion()
         if workbench.view_source == panel.view_state:
             workbench.set_view(panel.view_state())
             workbench.view_source = None
@@ -463,16 +464,10 @@ def restore_restraints(ctx: ToolContext, state: dict):
     return reopen(ctx, state)
 
 
-def show_regions(ctx: ToolContext):
-    from .regions.regions import show_regions as show
+def family_regions(ctx: ToolContext):
+    from .regions.regions import family_regions as run
 
-    return show(ctx)
-
-
-def restore_regions(ctx: ToolContext, state: dict):
-    from .regions.regions import restore_regions as reopen
-
-    return reopen(ctx, state)
+    return run(ctx)
 
 
 def open_dock(ctx: ToolContext):
@@ -619,15 +614,5 @@ TOOLS = [
         restore=restore_restraints,
         requires=("gemmi",),
         tip="Atoms held in place, frozen or held at a distance in the MD runs of their protein",
-    ),
-    Tool(
-        id=REGIONS_ID,
-        title="Family Regions",
-        menu=(),  # the viewer's own Tools menu holds it; this entry reopens the panel
-        open=show_regions,
-        restore=restore_regions,
-        requires=("gemmi",),
-        tip="Protein kinase domains found in the proteins' chains, with their landmarks to "
-        "color and select",
     ),
 ]

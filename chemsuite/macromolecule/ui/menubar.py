@@ -393,8 +393,9 @@ def _tools(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
                          "docked poses and the ligands of their rows")  # fmt: skip
     regions = _command(menu, "Family Regions", commands, REGIONS)
     regions.setEnabled(REGIONS in commands and bool(panel.session.displays))
-    regions.setToolTip("Find protein kinase domains in the chains and list their landmarks "
-                       "(P-loop, gatekeeper, hinge, DFG…), each to color and select")  # fmt: skip
+    regions.setToolTip("Find protein kinase domains in the chains, color their landmarks "
+                       "(P-loop, gatekeeper, hinge, DFG…) and list them under the proteins, "
+                       "each to color and select")  # fmt: skip
     menu.addSeparator()
     menus.fill_measure(menu.addMenu("Measure"), panel.session)
     menu.addSeparator()

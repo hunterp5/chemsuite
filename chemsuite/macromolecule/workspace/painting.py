@@ -16,6 +16,9 @@
 """Showing a region's color on a protein, and taking it away again without losing what was
 there.
 
+A region's color goes on its carbons only (:func:`painted_atoms`): its N, O and S keep their
+own colors, so the chemistry still reads through it.
+
 Showing a region remembers each atom's color by uid, in a dictionary the caller keeps (the
 document's, so it is saved), and paints the region's color. Hiding it puts the remembered color
 back only where the region's color still shows: a color the user gave an atom since is kept, and
@@ -47,6 +50,16 @@ def region_atoms(shown: Display, residues: np.ndarray) -> np.ndarray:
     return np.flatnonzero(np.isin(shown.structure.residue_of, residues) & shown.active)
 
 
+#: the element a region colors (carbon); the others keep what they wear
+CARBON = 6
+
+
+def painted_atoms(shown: Display, residues: np.ndarray) -> np.ndarray:
+    """The drawn carbons of *residues*: what a region's color goes on."""
+    atoms = region_atoms(shown, residues)
+    return atoms[shown.structure.element[atoms] == CARBON]
+
+
 def _unit(rgb: tuple[int, int, int]) -> np.ndarray:
     return np.asarray(rgb, np.float32) / 255.0
 
@@ -65,8 +78,8 @@ def _wearing(shown: Display, atoms: np.ndarray, rgb: tuple[int, int, int]) -> np
 
 
 def showing(shown: Display, residues: np.ndarray, rgb: tuple[int, int, int]) -> bool:
-    """Whether every drawn atom of *residues* wears *rgb* (False when none is drawn)."""
-    atoms = region_atoms(shown, residues)
+    """Whether every drawn carbon of *residues* wears *rgb* (False when none is drawn)."""
+    atoms = painted_atoms(shown, residues)
     return bool(len(atoms)) and bool(_wearing(shown, atoms, rgb).all())
 
 
@@ -77,13 +90,13 @@ def show(
     rgb: tuple[int, int, int],
     covered: MutableMapping[int, int],
 ) -> int:
-    """Paint *residues* of *protein* in *rgb*, remembering in *covered* (uid -> 0xRRGGBB) what
-    each atom wore; an atom already remembered keeps its first color. Returns the atoms
-    painted."""
+    """Paint the carbons of *residues* of *protein* in *rgb*, remembering in *covered*
+    (uid -> 0xRRGGBB) what each atom wore; an atom already remembered keeps its first color.
+    Returns the atoms painted."""
     shown = session.display(protein)
     if shown is None:
         return 0
-    atoms = region_atoms(shown, residues)
+    atoms = painted_atoms(shown, residues)
     if not len(atoms):
         return 0
     uids = shown.structure.uid[atoms].tolist()
@@ -116,7 +129,7 @@ def hide(
     if shown is None:
         covered.clear()
         return 0
-    atoms = region_atoms(shown, residues)
+    atoms = painted_atoms(shown, residues)
     atoms = atoms[_wearing(shown, atoms, rgb)]
     if len(atoms):
         scheme = colours.colour(shown.structure, shown.scheme)[atoms, :3]

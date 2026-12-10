@@ -87,7 +87,7 @@ KINASE_REGIONS = (
     RegionDef("hinge", "Hinge", SEGMENT, 121, 123, (0, 200, 220)),
     RegionDef("ad_helix", "αD helix", SEGMENT, 128, 135, (150, 110, 220)),
     RegionDef("catalytic_loop", "Catalytic loop", MOTIF, 164, 171, (255, 120, 170), "HRDxxxxN"),
-    RegionDef("activation_loop", "Activation loop", SEGMENT, 184, 208, (250, 220, 60)),
+    RegionDef("activation_loop", "Activation loop", SEGMENT, 187, 208, (250, 220, 60)),
     RegionDef("dfg", "DFG", MOTIF, 184, 186, (255, 110, 0), "DFG"),
     RegionDef("ape", "APE", MOTIF, 206, 208, (130, 70, 30), "APE"),
 )

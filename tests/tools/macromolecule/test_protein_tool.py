@@ -99,7 +99,6 @@ def test_the_table_only_opens_the_viewer(window) -> None:
         tool.SIMULATIONS_ID,
         tool.SYSTEMS_ID,
         tool.RESTRAINTS_ID,
-        tool.REGIONS_ID,
     ]
     assert not [t.id for t in tool.TOOLS if t.menu]
     from chemsuite.macromolecule.ui.md_runs import SimulationsPanel

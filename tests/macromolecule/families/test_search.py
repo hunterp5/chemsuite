@@ -49,7 +49,7 @@ def test_pka_is_a_kinase_with_its_landmarks(kinase) -> None:
     assert residues(kinase, domain, "hinge") == ["GLU121", "TYR122", "VAL123"]
     assert residues(kinase, domain, "dfg") == ["ASP184", "PHE185", "GLY186"]
     assert residues(kinase, domain, "ape") == ["ALA206", "PRO207", "GLU208"]
-    assert len(residues(kinase, domain, "activation_loop")) == 25
+    assert len(residues(kinase, domain, "activation_loop")) == 22  # T187–E208, after DFG
     # PKA has YRD, not HRD: the motif informs, it never rejects
     assert note(domain, "catalytic_loop") == "YRDLKPEN for HRDxxxxN"
     assert note(domain, "dfg") == ""

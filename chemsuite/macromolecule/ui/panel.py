@@ -195,8 +195,12 @@ class MacromoleculePanel(ToolPanel):
         # what just happened at the left, what the pointer is over at the right
         self.status = StatusStrip()
 
+        # the proteins list, with sections at its foot (Family Regions) that come and go
+        self.left = splitter(Qt.Orientation.Vertical)
+        self.left.addWidget(self.tree)
+        self.left.setStretchFactor(0, 1)
         self.columns = splitter(Qt.Orientation.Horizontal)
-        self.columns.addWidget(self.tree)
+        self.columns.addWidget(self.left)
         self.columns.addWidget(middle)
         self.columns.setStretchFactor(1, 1)
         self.columns.setSizes([200, 700])
@@ -231,6 +235,11 @@ class MacromoleculePanel(ToolPanel):
             self.signals.edited.connect(lambda: self.follow_row(current()))
 
         QWidget.setTabOrder(self.tree, self.views)
+
+    def add_section(self, widget: QWidget) -> None:
+        """Put *widget* at the foot of the proteins list, under what is there."""
+        self.left.addWidget(widget)
+        self.left.setStretchFactor(self.left.count() - 1, 0)
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)

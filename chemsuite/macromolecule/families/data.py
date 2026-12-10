@@ -35,7 +35,7 @@ DATA = Path(__file__).with_name("data")
 FORMAT = 1
 #: the families, in the order they are searched and listed, with each file's SHA-256
 SHA256 = {
-    "kinase": "e27fd2ea7acb88aa5eb8bc637de2db9f27e040bc365078061e18b5a5f4f9d4c5",
+    "kinase": "f6705ad07b16079b011c83ba4b1e9a435d86fcb80dd2e381a5926f0bba096f13",
 }
 
 

@@ -13,13 +13,15 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The Family Regions pane: each chain's family domains and their regions (FAMILY_PLAN, F2).
+"""The Family Regions section, at the foot of the proteins list: each chain's family domains
+and their regions (FAMILY_PLAN, F2).
 
 The regions are the document's (:class:`~chemsuite.macromolecule.workspace.regions.
-FamilyRegions`), so the pane redraws whenever they change. A region's box shows its color on the
-protein; the boxes are read back from the colors whenever the look changes, so coloring by a
-scheme over a region unticks it. Clicking a region selects its residues, double-clicking frames
-them. The pane knows nothing of the session or the tools: it is handed what to call.
+FamilyRegions`), so the section redraws whenever they change, and it shows only while there are
+some. Its header folds it. A region's box shows its color on the protein; the boxes are read
+back from the colors whenever the look changes, so coloring by a scheme over a region unticks
+it. Clicking a region selects its residues, double-clicking frames them. The section knows
+nothing of the session or the tools: it is handed what to call.
 """
 
 from __future__ import annotations
@@ -33,16 +35,16 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QPushButton,
+    QSizePolicy,
+    QToolButton,
     QTreeWidget,
     QTreeWidgetItem,
     QVBoxLayout,
+    QWidget,
 )
 
-from chemsuite.app.widgets.panel import ToolPanel
 from chemsuite.macromolecule.workspace.regions import FamilyRegions, KeptRegion, Record
 
-#: the tool that reopens this panel with the document
-TOOL_ID = "protein-regions"
 HEADERS = ("Region", "Residues", "Note")
 #: a region row's place, held in its first cell under this role
 PLACE = Qt.ItemDataRole.UserRole
@@ -84,19 +86,33 @@ def _evalue(value: float) -> str:
     return f"E {value:.0e}".replace("e-0", "e-").replace("e+0", "e+")
 
 
-class RegionsPanel(ToolPanel):
-    """The family regions found in the document's proteins, chain by chain."""
+def outer_first(places: list[Place], on: bool) -> list[Place]:
+    """*places* in the order to show them (*on*: larger regions first, so the ones nested in
+    them show over them) or to hide them (smaller first)."""
+    return sorted(places, key=lambda p: len(p.region.uids), reverse=on)
 
-    tool_id = TOOL_ID
 
-    def __init__(self, regions: FamilyRegions, calls: Calls | None = None) -> None:
-        super().__init__()
+class RegionsSection(QWidget):
+    """The family regions found in the document's proteins, chain by chain, under a header that
+    folds them."""
+
+    def __init__(self, regions: FamilyRegions, calls: Calls | None = None,
+                 parent: QWidget | None = None) -> None:  # fmt: skip
+        super().__init__(parent)
         self.regions = regions
         self._calls = calls
         self._writing = False  # boxes set from the colors: no toggle
         self._disconnect = [regions.changed.connect(lambda _protein: self.fill())]
         if calls is not None:
             self._disconnect.append(calls.look_changed(self.refresh))
+
+        self.header = QToolButton()
+        self.header.setAutoRaise(True)
+        self.header.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.header.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.header.setToolTip("Protein family domains found in the chains, with their "
+                               "landmarks to color and select")  # fmt: skip
+        self.header.clicked.connect(lambda: self.unfold(not self.unfolded()))
 
         self.tree = QTreeWidget()
         self.tree.setColumnCount(len(HEADERS))
@@ -127,10 +143,17 @@ class RegionsPanel(ToolPanel):
         buttons.addWidget(self.show_all)
         buttons.addWidget(self.hide_all)
 
+        self.body = QWidget()
+        inside = QVBoxLayout(self.body)
+        inside.setContentsMargins(0, 0, 0, 0)
+        inside.addWidget(self.tree, 1)
+        inside.addLayout(buttons)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
-        layout.addWidget(self.tree, 1)
-        layout.addLayout(buttons)
+        layout.setSpacing(4)
+        layout.addWidget(self.header)
+        layout.addWidget(self.body, 1)
+        self.unfold(True)
         self.fill()
 
     # -- contents -----------------------------------------------------------------------------
@@ -144,7 +167,8 @@ class RegionsPanel(ToolPanel):
         finally:
             self._writing = False
         self._update()
-        self.titleChanged.emit(self.title())
+        self.header.setText(self.title())
+        self.setVisible(bool(self.regions))
 
     def _record_item(self, record: Record) -> QTreeWidgetItem:
         stale = self._calls is not None and self._calls.stale(record)
@@ -212,6 +236,18 @@ class RegionsPanel(ToolPanel):
         self.show_all.setEnabled(some)
         self.hide_all.setEnabled(some)
 
+    def unfolded(self) -> bool:
+        return not self.body.isHidden()
+
+    def unfold(self, on: bool) -> None:
+        """Show the regions (*on*) or only the header."""
+        self.body.setVisible(on)
+        self.header.setArrowType(Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow)
+        if not on:  # folded, the section is only as tall as its header
+            self.setMaximumHeight(self.header.sizeHint().height() + 8)
+        else:
+            self.setMaximumHeight(16_777_215)
+
     def title(self) -> str:
         domains = sum(len(r.domains) for r in self.regions)
         return f"Family Regions · {domains}" if domains else "Family Regions"
@@ -242,17 +278,14 @@ class RegionsPanel(ToolPanel):
         every region that can be."""
         if self._calls is None:
             return
-        items = [i for i in self.region_items() if i.flags() & Qt.ItemFlag.ItemIsEnabled]
-        for item in items if on else reversed(items):
-            place = item.data(0, PLACE)
-            if isinstance(place, Place) and self._calls.showing(place) != on:
+        places = [item.data(0, PLACE) for item in self.region_items()
+                  if item.flags() & Qt.ItemFlag.ItemIsEnabled]  # fmt: skip
+        for place in outer_first([p for p in places if isinstance(p, Place)], on):
+            if self._calls.showing(place) != on:
                 self._calls.toggle(place, on)
         self.refresh()
 
-    def state(self) -> dict:
-        return {}
-
-    def close_panel(self) -> None:
+    def close_section(self) -> None:
         for disconnect in self._disconnect:
             disconnect()
         self._disconnect = []

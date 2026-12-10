@@ -22,8 +22,13 @@ Gates 2–3 were revised with the user before that score.
 **F2 (2026-12-10): done.**
 - The results are kept with the document (`workspace/regions.py`) and colored through
   `workspace/painting.py` and `WorkbenchSession.paint`.
-- The Family Regions pane (`ui/regions.py`) is opened from Tools ▸ Family Regions
-  (`tools/macromolecule/regions`).
+- Tools ▸ Family Regions (`tools/macromolecule/regions`) searches and colors every region
+  found. The regions are listed in a folding section under the viewer's proteins list
+  (`ui/regions.py`), not in a docked pane.
+- Changes asked for by the user on 2026-12-10:
+  - regions color carbons only;
+  - the activation loop starts after the DFG (PKA 187–208), so the two show together;
+  - a region with a nested one shown over it stays ticked.
 - The USER_GUIDE section is written.
 
 F3 (kinase conformation) is next.

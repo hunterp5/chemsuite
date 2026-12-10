@@ -14,13 +14,13 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Tools ▸ Family Regions: each protein's chains searched for family members, the landmarks
-found kept with the document, listed in the Family Regions pane and colored on the protein
-(docs/FAMILY_PLAN.md, F2).
+found kept with the document, listed in the Family Regions section at the foot of the viewer's
+proteins list and colored on the protein (docs/FAMILY_PLAN.md, F2).
 
-The search runs only when asked (Search in the pane, or opening the pane with nothing found
-yet), as a quick job; a result is kept only if the protein still has the structure the job was
-given. What it found is kept (``MacromoleculeWorkspace.family_regions``), never searched again
-on load.
+The search runs only when asked (the menu item, or Search in the section), as a quick job; a
+result is kept only if the protein still has the structure the job was given, and every region
+of what it found is colored at once, the last search's colors given back first. What it found
+is kept (``MacromoleculeWorkspace.family_regions``), never searched again on load.
 """
 
 from __future__ import annotations
@@ -35,6 +35,7 @@ from chemsuite.core.wording import plural
 from chemsuite.macromolecule.look.display import Display
 from chemsuite.macromolecule.structure.model import Structure
 from chemsuite.macromolecule.structure.sequence import one_letter
+from chemsuite.macromolecule.ui.regions import Calls, Place, RegionsSection, outer_first
 from chemsuite.macromolecule.workspace import painting
 from chemsuite.macromolecule.workspace.regions import (
     FamilyRegions,
@@ -91,7 +92,9 @@ def keep(ctx: ToolContext, given: dict[str, Structure], found: dict[str, list[Re
         shown = session.display(protein)
         if shown is None or shown.structure is not given[protein]:
             continue  # changed or removed while it was searched: the result is not its own
+        paint_all(ctx, kept.of(protein), False)  # the last search's colors given back
         kept.put(protein, records)
+        paint_all(ctx, records, True)
         domains += sum(len(r.domains) for r in records)
     if not domains:
         return "No protein family found"
@@ -124,6 +127,21 @@ def runs(structure: Structure, residues: np.ndarray) -> str:
     return ", ".join(name(p[0]) if len(p) == 1 else f"{name(p[0])}–{name(p[-1])}" for p in parts)
 
 
+def places_of(record: Record) -> list[Place]:
+    return [Place(record, number, region) for number, domain in enumerate(record.domains)
+            for region in domain.regions]  # fmt: skip
+
+
+def paint_all(ctx: ToolContext, records: list[Record], on: bool) -> None:
+    """Color (*on*) or give back every region of *records* that can be, outer ones first when
+    coloring so nested ones show over them."""
+    usable = [r for r in records if not (on and is_stale(ctx, r))]  # colors go back from any
+    places = [p for r in usable for p in places_of(r) if p.region.uids]
+    for place in outer_first(places, on):
+        if showing(ctx, place) != on:
+            toggle(ctx, place, on)
+
+
 def _covered(ctx: ToolContext, place) -> tuple[dict[int, int], list[dict[int, int]]]:
     """What *place*'s paint covers, and what the other regions of its protein remember."""
     kept = _regions(ctx)
@@ -148,9 +166,19 @@ def toggle(ctx: ToolContext, place, on: bool) -> None:
         painting.hide(session, place.record.protein, residues, place.region.rgb, mine, others)
 
 
-def showing(ctx: ToolContext, place) -> bool:
+def showing(ctx: ToolContext, place: Place) -> bool:
+    """Whether *place*'s color shows on its protein: on every carbon of it, apart from those of
+    a region nested in it (the APE in the activation loop) that shows its own."""
     found = _residues(ctx, place.record.protein, place.region)
-    return found is not None and painting.showing(found[0], found[1], place.region.rgb)
+    if found is None:
+        return False
+    shown, residues = found
+    mine = set(place.region.uids)
+    for other in place.record.domains[place.domain].regions:
+        inner = Place(place.record, place.domain, other)
+        if other.uids and set(other.uids) < mine and showing(ctx, inner):
+            residues = np.setdiff1d(residues, residues_of(shown.structure, other))
+    return painting.showing(shown, residues, place.region.rgb)
 
 
 def select(ctx: ToolContext, place) -> None:
@@ -194,37 +222,35 @@ def _look_changed(ctx: ToolContext, callback: Callable[[], None]) -> Callable[[]
     return stop
 
 
-# -- the pane ------------------------------------------------------------------------------------
-def _panel(ctx: ToolContext):
-    from chemsuite.macromolecule.ui.regions import RegionsPanel
-
-    panel = ctx.find_panel(RegionsPanel.tool_id)
-    return panel if isinstance(panel, RegionsPanel) else None
-
-
-def show_regions(ctx: ToolContext, search_now: bool = True):
-    """Open the Family Regions pane (or bring the open one forward), beside the viewer; with
-    nothing found yet, search."""
-    from chemsuite.macromolecule.ui.regions import Calls, RegionsPanel
-
-    panel = _panel(ctx)
-    if panel is None:
-        calls = Calls(
-            search=lambda: run_search(ctx),
-            select=lambda place: select(ctx, place),
-            frame=lambda place: frame(ctx, place),
-            toggle=lambda place, on: toggle(ctx, place, on),
-            showing=lambda place: showing(ctx, place),
-            stale=lambda record: is_stale(ctx, record),
-            residues=lambda place: residue_text(ctx, place),
-            look_changed=lambda callback: _look_changed(ctx, callback),
-        )
-        panel = RegionsPanel(_regions(ctx), calls)
-        ctx.add_panel(panel, panel.title(), beside=ctx.find_panel(TOOL_ID))
-    if search_now and not _regions(ctx):
-        run_search(ctx)
-    return panel
+# -- the section --------------------------------------------------------------------------------
+def attach(ctx: ToolContext, viewer) -> Callable[[], None]:
+    """Put the Family Regions section at the foot of *viewer*'s proteins list; returns what
+    takes it away again (when the viewer closes)."""
+    calls = Calls(
+        search=lambda: run_search(ctx),
+        select=lambda place: select(ctx, place),
+        frame=lambda place: frame(ctx, place),
+        toggle=lambda place, on: toggle(ctx, place, on),
+        showing=lambda place: showing(ctx, place),
+        stale=lambda record: is_stale(ctx, record),
+        residues=lambda place: residue_text(ctx, place),
+        look_changed=lambda callback: _look_changed(ctx, callback),
+    )
+    section = RegionsSection(_regions(ctx), calls)
+    viewer.add_section(section)
+    return section.close_section
 
 
-def restore_regions(ctx: ToolContext, state: dict):
-    return show_regions(ctx, search_now=False)
+def section_of(ctx: ToolContext) -> RegionsSection | None:
+    """The open viewer's Family Regions section, if any."""
+    viewer = ctx.find_panel(TOOL_ID, front=False)
+    found = viewer.findChildren(RegionsSection) if viewer is not None else []
+    return found[0] if found else None
+
+
+def family_regions(ctx: ToolContext):
+    """Tools ▸ Family Regions: search, unfold the section."""
+    section = section_of(ctx)
+    if section is not None:
+        section.unfold(True)
+    return run_search(ctx)
