@@ -284,9 +284,9 @@ class SimulationsPanel(ToolPanel):
                               "hold its water.")  # fmt: skip
         self.water.clicked.connect(self._toggled)
         self.analyze = QPushButton("Analyze…")
-        self.analyze.setToolTip("Measure the run: RMSD and interactions per frame in a table "
-                                "of their own, the protein colored by RMSF, and the ligand's "
-                                "pose clusters as rows.")  # fmt: skip
+        self.analyze.setToolTip("Measure the run: RMSD, RMSF, distances, angles, dihedrals "
+                                "and the ligand's interactions and poses, chosen in the "
+                                "Trajectory Analysis pane.")  # fmt: skip
         self.analyze.clicked.connect(self.analyze_run)
         self.folder = QPushButton("Show Folder")
         self.folder.setToolTip("Open the folder that holds the run's trajectory and its files.")

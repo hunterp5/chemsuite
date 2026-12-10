@@ -95,6 +95,7 @@ class RunAnalysis:
     contacts: dict[str, tuple[bool, ...]] = field(default_factory=dict)
     cluster: tuple[int, ...] = ()  # each frame's cluster number (none without a ligand)
     clusters: tuple[Cluster, ...] = ()
+    stride: int = 1  # every stride-th frame read was analyzed, from *first*
 
     @property
     def n_frames(self) -> int:
@@ -106,7 +107,11 @@ class RunAnalysis:
 
     def frame_number(self, index: int) -> int:
         """The number the player shows for frame *index* of those analyzed (from 1)."""
-        return self.first + index + 1
+        return self.first + index * self.stride + 1
+
+    def frame_index(self, index: int) -> int:
+        """The index among the frames read of frame *index* of those analyzed."""
+        return self.first + index * self.stride
 
     def to_columns(self) -> dict[str, list]:
         """The frames table: a row per frame, the interactions held in at least
@@ -161,13 +166,15 @@ def analyse_frames(
     ligand: int = -1,
     active: np.ndarray | None = None,
     first: int = 0,
+    stride: int = 1,
     cutoff: float = CUTOFF,
     progress: Callable[[int, int], None] | None = None,
     cancel: CancelToken | None = None,
 ) -> RunAnalysis:
     """Measure *frames* ``(k, n, 3)`` of *s* (fitted on its α-carbons, :data:`frame_ps` apart),
     the residue *ligand* as the ligand (-1 for none). *first* is the index of ``frames[0]``
-    among the frames read, so frame numbers match the player's. *progress* hears (frames done,
+    among the frames read and *stride* the step between the frames given, so frame numbers
+    match the player's. *progress* hears (frames done,
     frames) as the interactions are found, the slow part; *cancel* is checked at each frame."""
     frames = np.asarray(frames, dtype=np.float32)  # a played run's, up to its memory cap
     if frames.ndim != 3 or frames.shape[1:] != (s.n_atoms, 3) or not len(frames):
@@ -185,6 +192,7 @@ def analyse_frames(
         rmsd_protein=displacement(frames, reference, carbons, carbons),
         rmsf_residues=tuple(int(r) for r in s.residue_of[carbons]),
         rmsf=tuple(float(v) for v in rmsf),
+        stride=stride,
     )
     if ligand < 0:
         return result
@@ -205,6 +213,7 @@ def analyse_frames(
         contacts=held_contacts(s, frames, mine, active, progress, cancel),
         cluster=cluster,
         clusters=clusters,
+        stride=stride,
     )
 
 

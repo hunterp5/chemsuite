@@ -1,0 +1,219 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The Trajectory Analysis pane in the app: its measures, presets and the viewer's measurements
+(MD_ANALYSIS_PLAN, T1).
+
+Analyze… in the Simulations pane opens it on a run. A protein with nothing to measure yet starts
+with the Standard preset (the Overview, D4's analysis), so one click still gives D4's result.
+"""
+
+from __future__ import annotations
+
+from chemsuite.app.document.tools import ToolContext
+from chemsuite.core.wording import plural
+from chemsuite.macromolecule.simulate.analysis import engine
+from chemsuite.macromolecule.workspace.md_measures import (
+    ABOVE,
+    ANGLE,
+    AVERAGE,
+    BY_ATOM,
+    DIHEDRAL,
+    DISTANCE,
+    FIRST,
+    GEOMETRY,
+    OVERVIEW,
+    RMSD,
+    RMSF,
+    STRUCTURE,
+    AtomSet,
+    MdMeasures,
+    Measure,
+)
+
+from ...tool import macromolecule_workspace, say
+from . import run
+from .measure_dialog import describe_uids, open_measure
+
+#: the kinds of a measurement of two, three and four atoms
+BY_POINTS = {2: DISTANCE, 3: ANGLE, 4: DIHEDRAL}
+CALPHAS = "polymer and name CA"
+LIGAND_HEAVY = "ligand and not hydrogen"
+POCKET = "byres (polymer within 5 of ligand) and not hydrogen"
+REFERENCE_TITLES = {FIRST: "first frame", STRUCTURE: "structure", AVERAGE: "average structure"}
+
+
+def _measures(ctx: ToolContext) -> MdMeasures:
+    return macromolecule_workspace(ctx).md_measures
+
+
+# -- presets and measurements --------------------------------------------------------------------
+def preset_measures(ctx: ToolContext, protein: str, preset: str) -> list[Measure]:
+    """The measures of *preset* for *protein*: Standard, its Overview; Stability, RMSDs of the
+    protein's α-carbons and (with a ligand) of the ligand on its pocket, and the α-carbons'
+    RMSF coloring the protein."""
+    from chemsuite.macromolecule.ui.md_analysis import STABILITY, STANDARD
+
+    found = run.structure_of(ctx, protein)
+    choices = run.ligand_choices(found[0]) if found is not None else []
+    ligand = choices[0][1] if choices else ""
+    if preset == STANDARD:
+        name = f"Overview {ligand}" if ligand else "Overview"
+        return [Measure("", protein, OVERVIEW, name, (), {"ligand": ligand})]
+    if preset != STABILITY:
+        return []
+    calphas = (AtomSet(CALPHAS), AtomSet(CALPHAS))
+    out = [Measure("", protein, RMSD, "RMSD Cα", calphas)]
+    if ligand:
+        on_pocket = (AtomSet(LIGAND_HEAVY), AtomSet(POCKET))
+        out.append(Measure("", protein, RMSD, "RMSD Ligand on Pocket", on_pocket,
+                           {"reference": STRUCTURE}))  # fmt: skip
+    out.append(Measure("", protein, RMSF, "RMSF Cα", calphas, {"colour": True}))
+    return out
+
+
+def add_preset(ctx: ToolContext, protein: str, preset: str) -> list[Measure]:
+    """Add *preset*'s measures to *protein*'s."""
+    made = [_measures(ctx).add(m) for m in preset_measures(ctx, protein, preset)]
+    if made:
+        say(ctx, f"Added {plural(len(made), 'measure')} to {protein}")
+    return made
+
+
+def from_measurements(ctx: ToolContext, protein: str) -> list[Measure]:
+    """A distance, angle or dihedral for each of the viewer's measurements on *protein*'s atoms
+    alone, those already measured left out."""
+    session = macromolecule_workspace(ctx).session()
+    found = run.structure_of(ctx, protein)
+    if found is None:
+        return []
+    s = found[0]
+    kept = {(m.kind, tuple(a.uids for a in m.atoms)) for m in _measures(ctx).of(protein)}
+    made = []
+    for points in session.measurements:
+        kind = BY_POINTS.get(len(points))
+        if kind is None or any(p[0] != protein for p in points):
+            continue
+        uids = tuple((int(p[1]),) for p in points)
+        if (kind, uids) in kept:
+            continue
+        atoms = tuple(AtomSet(uids=u) for u in uids)
+        name = engine.default_name(kind, [describe_uids(s, u) for u in uids])
+        made.append(_measures(ctx).add(Measure("", protein, kind, name, atoms)))
+        kept.add((kind, uids))
+    if made:
+        say(ctx, f"Added {plural(len(made), 'measure')} from the viewer's measurements")
+    else:
+        say(ctx, f"No new distance, angle or dihedral is measured on {protein}")
+    return made
+
+
+# -- describing ----------------------------------------------------------------------------------
+def describe(ctx: ToolContext, measure: Measure) -> str:
+    """The atoms *measure* uses, in words."""
+    if measure.kind == OVERVIEW:
+        return measure.get("ligand") or "The first ligand"
+    found = run.structure_of(ctx, measure.protein)
+    words = []
+    for atoms in measure.atoms:
+        if atoms.uids:
+            words.append(describe_uids(found[0], atoms.uids) if found is not None else
+                         plural(len(atoms.uids), "atom"))  # fmt: skip
+        else:
+            words.append(atoms.text)
+    if measure.kind in (RMSD, RMSF):
+        return f"{words[0]}, fitted on {words[1]}"
+    return " – ".join(words)
+
+
+def settings(measure: Measure) -> str:
+    """*measure*'s settings, in words."""
+    if measure.kind == RMSD:
+        return f"Against the {REFERENCE_TITLES[measure.get('reference')]}"
+    if measure.kind == RMSF:
+        per = "Per atom" if measure.get("per") == BY_ATOM else "Per residue"
+        return f"{per}, colors" if measure.get("colour") else per
+    if measure.kind in GEOMETRY:
+        cutoff = float(measure.get("cutoff"))
+        if cutoff <= 0:
+            return ""
+        unit = "Å" if measure.kind == DISTANCE else "°"
+        side = "≥" if measure.get("side") == ABOVE else "≤"
+        return f"Frames {side} {cutoff:g} {unit}"
+    out = [f"Clusters at {float(measure.get('cutoff')):g} Å"]
+    if measure.get("colour"):
+        out.append("RMSF colors")
+    if measure.get("clusters"):
+        out.append("cluster rows")
+    return ", ".join(out)
+
+
+# -- the pane ------------------------------------------------------------------------------------
+def runs(ctx: ToolContext):
+    from chemsuite.macromolecule.ui.md_analysis import Run
+
+    out = []
+    for record in reversed(tuple(macromolecule_workspace(ctx).md_runs)):
+        started = record.started[:16].replace("T", " ")
+        label = f"{record.protein} · {started}" if started else record.protein
+        out.append(Run(record.key, label, record.protein))
+    return out
+
+
+def _panel(ctx: ToolContext):
+    from chemsuite.macromolecule.ui.md_analysis import AnalysisPanel
+
+    panel = ctx.find_panel(AnalysisPanel.tool_id)
+    return panel if isinstance(panel, AnalysisPanel) else None
+
+
+def show_analysis(ctx: ToolContext, key: str | None = None, *, seed: bool = True):
+    """Open the Trajectory Analysis pane (or bring the open one forward) on the run *key*; with
+    *seed*, a protein with nothing to measure gets the Standard preset."""
+    from chemsuite.macromolecule.ui.md_analysis import STANDARD, AnalysisPanel, Calls
+
+    from ...tool import SIMULATIONS_ID, TOOL_ID
+
+    workspace = macromolecule_workspace(ctx)
+    record = workspace.md_runs.get(key) if key else None
+    if seed and record is not None and not workspace.md_measures.of(record.protein):
+        for measure in preset_measures(ctx, record.protein, STANDARD):
+            workspace.md_measures.add(measure)
+    panel = _panel(ctx)
+    if panel is None:
+        calls = Calls(
+            runs=lambda: runs(ctx),
+            problem=lambda chosen, skip, stride: run.problem(ctx, chosen, skip, stride),
+            analyze=lambda chosen, skip, stride: run.analyse_run(ctx, chosen, skip, stride),
+            add=lambda protein, kind: open_measure(ctx, protein, kind),
+            edit=lambda measure: open_measure(ctx, measure.protein, measure.kind, measure),
+            preset=lambda protein, preset: add_preset(ctx, protein, preset),
+            from_measurements=lambda protein: from_measurements(ctx, protein),
+            describe=lambda measure: describe(ctx, measure),
+            settings=settings,
+        )
+        panel = AnalysisPanel(workspace.md_measures, calls, key, workspace.md_runs.changed)
+        beside = ctx.find_panel(SIMULATIONS_ID) or ctx.find_panel(TOOL_ID)
+        ctx.add_panel(panel, panel.title(), beside=beside)
+    else:
+        panel.fill_runs(key)
+    return panel
+
+
+def restore_analysis(ctx: ToolContext, state: dict):
+    """Reopen the pane with the document, on the run it showed."""
+    key = state.get("run")
+    return show_analysis(ctx, key if isinstance(key, str) else None, seed=False)

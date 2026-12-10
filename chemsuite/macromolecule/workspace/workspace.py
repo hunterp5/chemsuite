@@ -33,9 +33,10 @@ besides the structure (:mod:`.prepared`), ``alignments`` the alignments made
 (:mod:`.alignments`) and ``pharmacophores`` those kept in the proteins' frames
 (:mod:`.pharmacophores`), ``md_runs`` the molecular dynamics runs made (:mod:`.md_runs`),
 ``md_systems`` the solvated systems built for them (:mod:`.md_systems`) and
-``md_restraints`` the restraints kept for them (:mod:`.md_restraints`) and ``family_regions``
-the family regions found in them (:mod:`.regions`), and ``maps`` the density maps shown over
-them (:mod:`.maps`; the last eleven were added later, so each is
+``md_restraints`` the restraints kept for them (:mod:`.md_restraints`), ``md_measures`` what
+is measured in their runs (:mod:`.md_measures`) and ``family_regions`` the family regions found
+in them (:mod:`.regions`), and ``maps`` the density maps shown over them (:mod:`.maps`; the
+last twelve were added later, so each is
 optional and an older chemsuite simply ignores it). A state from a newer chemsuite is kept as
 it was and saved back unchanged rather than half read.
 """
@@ -52,6 +53,7 @@ from chemsuite.core.assets import AssetHost
 from .alignments import Alignments
 from .events import Event
 from .maps import Maps
+from .md_measures import MdMeasures, Measure
 from .md_restraints import MdRestraints, Restraint
 from .md_runs import MdRuns
 from .md_systems import MdSystems
@@ -112,6 +114,9 @@ class MacromoleculeWorkspace:
         #: the restraints every MD run of their protein is held by
         self.md_restraints = MdRestraints()
         self.md_restraints.changed.connect(lambda _key: self._count())
+        #: what is measured in the MD runs of each protein (Trajectory Analysis)
+        self.md_measures = MdMeasures()
+        self.md_measures.changed.connect(lambda _key: self._count())
         #: the family regions found in each protein's chains (Tools ▸ Family Regions)
         self.family_regions = FamilyRegions()
         self.family_regions.changed.connect(lambda _protein: self._count())
@@ -163,6 +168,7 @@ class MacromoleculeWorkspace:
         self.md_runs.load(saved.get("md_runs"))
         self.md_systems.load(saved.get("md_systems"))
         self.md_restraints.load(saved.get("md_restraints"))
+        self.md_measures.load(saved.get("md_measures"))
         self.family_regions.load(saved.get("family_regions"))
         self.maps.load(saved.get("maps"))
         self._changes = 0
@@ -314,7 +320,7 @@ class MacromoleculeWorkspace:
         """A session file's saved state, its structures added already under ids free here:
         with *replace* it stands in for the session's (focus and view included); otherwise
         it is added beside what is here. Reports, poses, reviews, records, alignments,
-        pharmacophores, MD runs, restraints and family regions come with it."""
+        pharmacophores, MD runs, restraints, measures and family regions come with it."""
         incoming = MacromoleculeWorkspace(self.store, saved)
         state = incoming._pending
         if replace:  # what the structures had before is not the session's
@@ -325,6 +331,7 @@ class MacromoleculeWorkspace:
             self.md_runs.clear()
             self.md_systems.clear()
             self.md_restraints.clear()
+            self.md_measures.clear()
             self.family_regions.clear()
             self.maps.clear()
             self.session().set_state(state)
@@ -350,6 +357,8 @@ class MacromoleculeWorkspace:
         for kept in incoming.md_restraints:  # a key taken here gets a new one
             self.md_restraints.add(Restraint("", kept.protein, kept.kind, kept.uids, kept.k,
                                              kept.target, kept.tolerance))  # fmt: skip
+        for m in incoming.md_measures:  # a key taken here gets a new one (replace is a parameter)
+            self.md_measures.add(Measure("", m.protein, m.kind, m.name, m.atoms, m.params))
         for protein in {r.protein for r in incoming.family_regions}:
             self.family_regions.put(protein, incoming.family_regions.of(protein))
         self.family_regions.painted.update(incoming.family_regions.painted)
@@ -394,11 +403,12 @@ class MacromoleculeWorkspace:
         simulated = self.md_runs.to_json(here)
         systems = self.md_systems.to_json(here)
         restrained = self.md_restraints.to_json(here)
+        measured = self.md_measures.to_json(here)
         regions = self.family_regions.to_json(here)
         shown_maps = self.maps.to_json(here)
         if not (session or view or kept or docked or pending or records or aligned
                 or pharmacophores or simulated or systems or restrained
-                or regions or shown_maps):  # fmt: skip
+                or measured or regions or shown_maps):  # fmt: skip
             return None
         saved = {"version": VERSION, "session": session, "view": view}
         if kept:
@@ -419,6 +429,8 @@ class MacromoleculeWorkspace:
             saved["md_systems"] = systems
         if restrained:
             saved["md_restraints"] = restrained
+        if measured:
+            saved["md_measures"] = measured
         if regions:
             saved["family_regions"] = regions
         if shown_maps:

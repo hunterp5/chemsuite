@@ -2980,48 +2980,93 @@ restraints it was held by.
 
 #### Analyzing a run
 
-**Analyze…** in the Simulations pane measures the chosen run's frames, read as **Play** reads
-them: mapped onto the protein and fitted on its α-carbons.
+**Analyze…** in the Simulations pane opens the **Trajectory Analysis** pane on the chosen run.
+The pane lists what is measured in the runs of that run's protein. Each protein keeps its own
+list with the document, and every run of the protein can be measured with it. A protein with
+nothing on its list yet starts with the **Overview** (below), so one click on **Analyze** still
+gives the ligand's RMSD, interactions and pose clusters.
 
-| Setting | Default | What it changes |
-|---|---|---|
-| **Run** | The run chosen | The run to measure. |
-| **Ligand** | The first | The ligand to follow, offered only when the protein has more than one (4 heavy atoms or more each). |
-| **Skip First** | 0 ns | Frames from the start of production that are left out while the complex settles. |
-| **Cluster Cutoff** (More Options) | 2.0 Å | How close two poses of the ligand must be to join one cluster. |
-| **Frames Table**, **Color by RMSF**, **Cluster Rows** (Output) | All on | What the analysis makes. |
+The frames are read as **Play** reads them: mapped onto the protein and fitted on its
+α-carbons. Parts left out of the run are left out of every measure.
 
-- **Frames Table** opens a new, unsaved window with one row per frame:
+| Control | What it does |
+|---|---|
+| **Run** | The run to measure; the list shows the measures of its protein. |
+| **Add** | A new measure: RMSD, RMSF, Distance, Angle, Dihedral or Overview. |
+| **Presets** | **Standard** adds an Overview of the first ligand. **Stability** adds the RMSD of the α-carbons, the RMSD of the ligand's heavy atoms fitted on its pocket (against the structure), and the α-carbons' RMSF, coloring the protein. |
+| **From Measurements** | A distance, angle or dihedral for each measurement of two, three or four atoms made in the viewer on this protein (one already on the list is not added again). |
+| **Edit…**, **Remove** | Change or remove the chosen measure (double-click edits too). |
+| **Skip First** | Frames from the start of production left out while the complex settles (0 ns). |
+| **Stride** | Measure every n-th frame (1), which is faster on a long run. |
+| **Analyze** | Measures the run in the background (shown in the **Jobs** list, where it can be stopped). |
+
+**Choosing atoms.** Each set of atoms is typed in the viewer's selection language
+(`resi 50-60 and name CA`, `chain A and backbone`, `resn ATP and not hydrogen`, a saved
+selection as `$site`, or `$selection` for what is selected now), or taken with **Use
+Selection** from the atoms selected in the viewer. Atoms taken from the selection are kept by
+atom, so later edits elsewhere in the protein leave the measure on the same atoms; typed text is
+read again on the structure each time the run is analyzed. Words such as `within 5 of` are read
+on the structure as shown, once, not frame by frame. A point of a distance, angle or dihedral
+that holds several atoms is their centroid (their unweighted center).
+
+| Measure | Atoms | Settings | Gives |
+|---|---|---|---|
+| **RMSD** | **Measure**, **Fit On** (α-carbons of the polymer to start) | **Reference**: the first frame analyzed, the structure as shown, or the run's average structure | Å per frame |
+| **RMSF** | **Measure**, **Fit On** | **Per** residue (the mean of its measured atoms) or atom; **Color Protein** | Å per residue or atom |
+| **Distance**, **Angle**, **Dihedral** | **Point 1** to 2, 3 or 4 | **Cutoff** (none to start) and **Count Frames** at or below, or at or above it | Å or degrees per frame |
+| **Overview** | **Ligand** (with 4 heavy atoms or more) | **Cluster Cutoff** (More Options, 2.0 Å), **Color by RMSF**, **Cluster Rows** | D4's frames columns, colors and cluster rows (below) |
+
+Each frame is fitted by the least-squares rotation of its **Fit On** atoms onto the
+reference's (unweighted, as cpptraj's `rms`), then the **Measure** atoms' RMSD is taken. The
+average structure is found by fitting every frame onto the first, averaging, and fitting onto
+the average again until it settles. RMSF is each atom's fluctuation about its mean place, the
+frames fitted onto the average structure. A dihedral lies between −180° and 180° and is
+positive when the near bond turns clockwise onto the far one. On a 1,000-frame run of 4UJ1,
+every RMSD, RMSF, distance, angle and dihedral matched cpptraj's within 0.0001 Å or degree.
+
+**What comes out.** Each table opens in a new, unsaved window. Its columns can be plotted,
+filtered and summarized like any table's.
+
+- **Frames table**: one row per frame analyzed:
   - **Frame**, the number the models bar shows, and **Time (ns)**;
-  - **RMSD Protein** (α-carbons), **RMSD Pocket** (protein heavy atoms within 5 Å of the
-    ligand) and **RMSD Ligand** (its heavy atoms, fitted on the pocket, so a ligand that leaves
-    shows it), all in Å against the first frame kept;
-  - **Cluster**, the frame's pose cluster;
-  - a 0/1 column for each interaction of the ligand held in at least 5% of the frames, named by
-    its kind and partner residue (`Hydrogen Bond A/ASP 855`), the most held first, at most 40
-    of them. The water and ions the run added are not in the frames, so only contacts with the
-    structure's own waters count.
+  - each Overview's columns: **RMSD Protein** (α-carbons), **RMSD Pocket** (protein heavy atoms
+    within 5 Å of the ligand) and **RMSD Ligand** (its heavy atoms, fitted on the pocket, so a
+    ligand that leaves shows it), all in Å against the first frame kept; **Cluster**, the
+    frame's pose cluster; and a 0/1 column for each interaction of the ligand held in at least
+    5% of the frames, named by its kind and partner residue (`Hydrogen Bond A/ASP 855`), the
+    most held first, at most 40 of them. The mean of an interaction's column is its
+    occupancy. The water and ions the run added are not in the frames, so only contacts with
+    the structure's own waters count;
+  - a column per RMSD, distance, angle and dihedral, named by the measure and its unit
+    (`Salt Bridge (Å)`).
 
-  A line plot of RMSD Ligand against time opens with it. Its other columns can be plotted,
-  filtered and summarized like any table's; the mean of an interaction's column is its
-  occupancy.
-- **Color by RMSF** colors each residue of the protein by how far its α-carbon moved about its
-  mean place: dark blue under 0.75 Å, light blue to 1.25 Å, white to 2 Å, salmon to 3 Å, red
-  beyond. These are colors set by hand, so they are saved with the document, and a scheme from
-  the **Color** menu replaces them. The status bar names the three most mobile residues.
-- **Cluster Rows** groups the ligand's poses (heavy-atom RMSD, fitted on the pocket) by the
-  GROMOS method: the frame with the most others within the cutoff starts a cluster with them,
-  and so on until every frame is in one. Each cluster's central pose becomes a row of this
-  table, the largest cluster first, linked to the protein like a docked pose, with **MD Run**,
-  **MD Frame**, **MD Cluster**, **MD Cluster Size** and **MD Share (%)** (of the frames
-  analyzed), named apart from the **Cluster** tool's own column. Making
-  a row current draws its pose in the pocket. If the protein is playing that run, it shows
-  the row's frame instead.
+  Plots open with it, at most six: the Overview's RMSD Ligand (else RMSD Protein) over time, a
+  line plot of each measure over time, and a histogram of each measure with a cutoff.
+- **RMSF table**: one row per residue (or atom) of each RMSF, with **Measure**, **Residue** and
+  **RMSF (Å)**, and a bar plot.
+- **Summary table**: one row per measure over time, with its **Mean**, **SD**, **Min** and
+  **Max**, and for a measure with a cutoff, **Frames Within Cutoff (%)**: for a distance
+  between two residues, that is how often they are within it. A dihedral's mean and SD are
+  circular, so angles on either side of 180° average to 180°.
+- **Colors**: an Overview with **Color by RMSF**, and an RMSF with **Color Protein**, color each
+  residue by its RMSF: dark blue under 0.75 Å, light blue to 1.25 Å, white to 2 Å, salmon to
+  3 Å, red beyond. These are colors set by hand, so they are saved with the document, and a
+  scheme from the **Color** menu replaces them. The status bar names the Overview's three most
+  mobile residues.
+- **Cluster rows**: an Overview with **Cluster Rows** groups the ligand's poses (heavy-atom
+  RMSD, fitted on the pocket) by the GROMOS method: the frame with the most others within the
+  cutoff starts a cluster with them, and so on until every frame is in one. Each cluster's
+  central pose becomes a row of this table, the largest cluster first, linked to the protein
+  like a docked pose, with **MD Run**, **MD Frame**, **MD Cluster**, **MD Cluster Size** and
+  **MD Share (%)** (of the frames analyzed), named apart from the **Cluster** tool's own
+  column. Making a row current draws its pose in the pocket. If the protein is playing that
+  run, it shows the row's frame instead.
 
-A protein with no ligand gets the protein's RMSD, its RMSF and nothing else. Parts left out of
-the run are left out of every measure. The analysis shows its progress in the **Jobs** list and
-can be stopped there. If the protein is edited while it runs, the frames table still opens, but
-nothing is colored and no rows are added.
+A protein with no ligand gets, from an Overview, the protein's RMSD, its RMSF and nothing else.
+Analyze is unavailable, with the reason in its tooltip, while a measure's text cannot be read,
+names atoms no longer in the protein, or leaves a set with no atom in the run. If the protein is
+edited while the analysis runs, the tables still open, but nothing is colored and no rows are
+added.
 
 ### Dock
 

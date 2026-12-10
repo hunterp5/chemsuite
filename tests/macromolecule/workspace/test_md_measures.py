@@ -1,0 +1,102 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The measures a document keeps for its proteins' MD runs: kept, saved and read back."""
+
+from __future__ import annotations
+
+import pytest
+
+from chemsuite.macromolecule.workspace.md_measures import (
+    AVERAGE,
+    DISTANCE,
+    OVERVIEW,
+    RMSD,
+    AtomSet,
+    MdMeasures,
+    Measure,
+)
+from chemsuite.macromolecule.workspace.workspace import MacromoleculeWorkspace
+
+DIST = Measure("", "1CRN", DISTANCE, "Salt bridge", (AtomSet("resi 10"), AtomSet(uids=(4, 5))),
+               {"cutoff": 4.0})  # fmt: skip
+
+
+def test_measures_are_kept_in_order_with_keys_of_their_own() -> None:
+    kept = MdMeasures()
+    heard = []
+    kept.changed.connect(heard.append)
+    first = kept.add(DIST)
+    second = kept.add(Measure(first.key, "1CRN", OVERVIEW, "Overview"))
+    assert first.key and second.key != first.key and heard == [first.key, second.key]
+    assert [m.key for m in kept.of("1CRN")] == [first.key, second.key] and not kept.of("2X")
+    renamed = Measure(first.key, "1CRN", DISTANCE, "Lys–Asp", first.atoms, first.params)
+    assert kept.put(renamed) and not kept.put(renamed)
+    assert kept.get(first.key).name == "Lys–Asp"
+    assert kept.remove(first.key) and not kept.remove(first.key) and len(kept) == 1
+
+
+def test_a_measure_reads_back_as_it_was_saved() -> None:
+    kept = MdMeasures()
+    made = kept.add(DIST)
+    loop = (AtomSet("resi 50-60"), AtomSet("name CA"))
+    rmsd = kept.add(Measure("", "2X", RMSD, "Loop", loop, {"reference": AVERAGE}))
+    again = MdMeasures()
+    again.load(kept.to_json({"1CRN", "2X"}))
+    assert list(again) == [made, rmsd]
+    assert again.get(made.key).get("cutoff") == 4.0 and again.get(made.key).get("side") == "below"
+    assert [m["key"] for m in kept.to_json({"1CRN"})] == [made.key]  # a protein gone: left out
+
+
+@pytest.mark.parametrize(
+    "saved",
+    [
+        None,
+        {"key": "m1", "protein": "1CRN", "kind": "nope"},
+        {"key": "m1", "protein": "1CRN", "kind": DISTANCE, "atoms": [{"text": "resi 1"}]},
+        {"key": "m1", "protein": "1CRN", "kind": DISTANCE, "atoms": [{"text": ""}, {"uids": []}]},
+        {"key": "m1", "protein": "1CRN", "kind": DISTANCE,
+         "atoms": [{"text": "a"}, {"uids": [1.5]}]},
+        {"key": "m1", "protein": "1CRN", "kind": RMSD, "atoms": [{"text": "a"}, {"text": "b"}],
+         "params": {"reference": "yesterday"}},
+        {"key": "m1", "protein": "1CRN", "kind": DISTANCE, "atoms": [{"text": "a"}, {"text": "b"}],
+         "params": {"cutoff": -1}},
+    ],
+)  # fmt: skip
+def test_a_damaged_measure_is_left_out(saved) -> None:
+    kept = MdMeasures()
+    kept.load([saved, DIST.to_json() | {"key": "m9"}])
+    assert [m.key for m in kept] == ["m9"]
+
+
+def test_settings_a_kind_does_not_take_are_dropped() -> None:
+    saved = DIST.to_json() | {"key": "m1", "params": {"cutoff": 3, "reference": AVERAGE}}
+    assert Measure.from_json(saved).params == {"cutoff": 3.0}
+
+
+def test_the_workspace_saves_and_reads_back_its_measures() -> None:
+    class _Store:
+        assets: dict = {}
+
+    workspace = MacromoleculeWorkspace(_Store(), None)
+    made = workspace.md_measures.add(DIST)
+    assert workspace.revision > 0
+    assert workspace.capture() is None  # its protein is not in the document
+    _Store.assets = {"1CRN": None}
+    saved = workspace.capture()
+    assert saved["md_measures"] == [made.to_json()]
+    again = MacromoleculeWorkspace(_Store(), saved)
+    assert list(again.md_measures) == [made] and again.revision == 0

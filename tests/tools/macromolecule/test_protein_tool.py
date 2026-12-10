@@ -99,8 +99,10 @@ def test_the_table_only_opens_the_viewer(window) -> None:
         tool.SIMULATIONS_ID,
         tool.SYSTEMS_ID,
         tool.RESTRAINTS_ID,
+        tool.TRAJECTORY_ID,
     ]
     assert not [t.id for t in tool.TOOLS if t.menu]
+    from chemsuite.macromolecule.ui.md_analysis import AnalysisPanel
     from chemsuite.macromolecule.ui.md_runs import SimulationsPanel
     from chemsuite.macromolecule.ui.md_systems import SystemsPanel
     from chemsuite.macromolecule.ui.pharmacophores import PharmacophorePanel
@@ -110,6 +112,7 @@ def test_the_table_only_opens_the_viewer(window) -> None:
     assert SimulationsPanel.tool_id == tool.SIMULATIONS_ID
     assert SystemsPanel.tool_id == tool.SYSTEMS_ID
     assert RestraintsPanel.tool_id == tool.RESTRAINTS_ID
+    assert AnalysisPanel.tool_id == tool.TRAJECTORY_ID
     assert PosesPanel.tool_id == tool.POSES_ID
     assert PharmacophorePanel.tool_id == tool.PHARMACOPHORES_ID
 

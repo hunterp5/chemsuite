@@ -585,9 +585,9 @@ def _extend(ctx: ToolContext, key: str):
 
 
 def _analyze(ctx: ToolContext, key: str):
-    from .md_analysis_dialog import open_analyze
+    from .analysis.pane import show_analysis
 
-    return open_analyze(ctx, key)
+    return show_analysis(ctx, key)
 
 
 def restore_simulations(ctx: ToolContext, state: dict):

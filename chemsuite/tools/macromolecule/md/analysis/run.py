@@ -1,0 +1,248 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Analyze in the Trajectory Analysis pane: a run's frames measured as its protein's measures
+ask (MD_ANALYSIS_PLAN, T1; MD_PLAN, D4).
+
+The run's frames are read as the player reads them (:mod:`..played`: mapped onto the structure,
+fitted on its α-carbons), Skip First and Stride applied, and measured in the background:
+
+- each RMSD, RMSF, distance, angle and dihedral by
+  :func:`chemsuite.macromolecule.simulate.analysis.engine.analyse`;
+- each Overview (D4's analysis of a ligand: its RMSD, interactions and pose clusters, and RMSF
+  colors) by :func:`chemsuite.macromolecule.simulate.frames_analysis.analyse_frames`.
+
+What comes out is :mod:`.outputs`'s. Nothing is written into the protein: the frames stay beside
+it, as when a run plays.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+
+from chemsuite.app.document.tools import ToolContext
+from chemsuite.app.shell.jobs import Job
+from chemsuite.core.wording import plural
+from chemsuite.macromolecule.chem import ligands
+from chemsuite.macromolecule.simulate import frames_analysis as fa
+from chemsuite.macromolecule.simulate import trajectory
+from chemsuite.macromolecule.simulate.analysis import engine
+from chemsuite.macromolecule.simulate.analysis.engine import MeasureError, Resolved
+from chemsuite.macromolecule.structure import store
+from chemsuite.macromolecule.structure.model import Structure
+from chemsuite.macromolecule.workspace.md_measures import OVERVIEW, Measure
+from chemsuite.macromolecule.workspace.session import SELECTION
+
+from ...rows import FRAME_COLUMN, LIGAND_COLUMN, RUN_COLUMN, ligand_rows
+from ...tool import ccd, macromolecule_workspace, say
+from .. import played
+from ..played import PlayError
+from . import outputs
+
+#: columns a cluster row carries beside a ligand row's own (and RUN_COLUMN, FRAME_COLUMN)
+#: named apart from the Cluster tool's own "Cluster" column, which a compound table may hold
+CLUSTER_COLUMN, SIZE_COLUMN, SHARE_COLUMN = "MD Cluster", "MD Cluster Size", "MD Share (%)"
+#: the fewest heavy atoms a ligand is measured with (the gate's rule)
+LIGAND_ATOMS = 4
+
+
+def ligand_choices(s: Structure) -> list[tuple[int, str]]:
+    """The ligands a run's analysis can follow: residue and label."""
+    out = []
+    for residue in ligands.row_residues(s):
+        heavy = int(((s.residue_of == residue) & (s.element != 1)).sum())
+        if heavy >= LIGAND_ATOMS:
+            out.append((int(residue), s.residue_label(int(residue))))
+    return out
+
+
+def ligand_of(s: Structure, measure: Measure) -> int:
+    """The residue an Overview follows: the ligand it names, else the first one (-1: none)."""
+    choices = ligand_choices(s)
+    named = [r for r, label in choices if label == measure.get("ligand")]
+    return named[0] if named else (choices[0][0] if choices else -1)
+
+
+# -- the run and its structure -------------------------------------------------------------------
+def structure_of(ctx: ToolContext, protein: str) -> tuple[Structure, int] | None:
+    """*protein*'s structure, the one shown where there is one (unpacking a reopened document's
+    bytes makes a new object, which "edited meanwhile" would take for an edit), and its model."""
+    asset = ctx.table.assets.get(protein)
+    if asset is None:
+        return None
+    shown = macromolecule_workspace(ctx).session().display(protein)
+    if shown is not None:
+        return shown.structure, shown.model
+    return store.as_structure(asset.payload), 0
+
+
+def named_masks(ctx: ToolContext, protein: str, s: Structure) -> dict[str, np.ndarray]:
+    """The session's named selections (and ``$selection``, what is selected now) as masks of
+    *s*, for measures whose text names them."""
+    session = macromolecule_workspace(ctx).session()
+    out = {}
+    for name, by_protein in session.named.items():
+        mask = np.zeros(s.n_atoms, bool)
+        index = s.indices(np.asarray(by_protein.get(protein, []), np.int64))
+        mask[index[index >= 0]] = True
+        out[name] = mask
+    shown = session.display(protein)
+    selected = shown.selected if shown is not None and shown.structure is s else None
+    out[SELECTION] = selected.copy() if selected is not None else np.zeros(s.n_atoms, bool)
+    return out
+
+
+def resolved(
+    ctx: ToolContext, protein: str, s: Structure, active: np.ndarray, model: int = 0
+) -> list[Resolved]:
+    """*protein*'s measures read on *s*. Raises :exc:`MeasureError`."""
+    named = named_masks(ctx, protein, s)
+    measures = macromolecule_workspace(ctx).md_measures.of(protein)
+    return [engine.resolve(s, m, active, named, model) for m in measures]
+
+
+def written(record) -> int:
+    """How many frames of the run are on disk."""
+    try:
+        return trajectory.count_frames(record.trajectory)
+    except (OSError, ValueError):
+        return 0
+
+
+def skip_frames(skip_ns: float, frame_ps: float) -> int:
+    """How many frames *skip_ns* of production leaves out, frames *frame_ps* apart."""
+    return int(round(skip_ns * 1000.0 / frame_ps)) if frame_ps > 0 else 0
+
+
+def skipped(record, skip_ns: float) -> int:
+    """How many of the run's frames on disk *skip_ns* leaves out."""
+    try:
+        interval = trajectory.read_header(record.trajectory).interval_ps
+    except (OSError, ValueError):
+        return 0
+    return skip_frames(skip_ns, interval)
+
+
+def problem(ctx: ToolContext, key: str, skip_ns: float = 0.0, stride: int = 1) -> str:
+    """Why the run *key* cannot be analyzed so, or ""."""
+    record = macromolecule_workspace(ctx).md_runs.get(key)
+    if record is None:
+        return "Choose a run"
+    if record.protein not in ctx.table.assets:
+        return f"{record.protein} is not in this document"
+    if not played.can_play(ctx, key):
+        return "This run has no frames on this machine"
+    if not macromolecule_workspace(ctx).md_measures.of(record.protein):
+        return "Add something to measure"
+    if skip_ns > 0 and skipped(record, skip_ns) >= written(record):
+        return "Skip First leaves no frame to analyze"
+    found = structure_of(ctx, record.protein)
+    if found is None:
+        return f"{record.protein} is not in this document"
+    s, model = found
+    try:
+        resolved(ctx, record.protein, s, s.active(), model)
+    except MeasureError as err:
+        return str(err)
+    return ""
+
+
+# -- analyzing -----------------------------------------------------------------------------------
+def analyse_run(ctx: ToolContext, key: str, skip_ns: float = 0.0, stride: int = 1) -> Job | None:
+    """Measure the run *key* in the background as its protein's measures ask."""
+    if problem(ctx, key, skip_ns, stride):
+        return None
+    workspace = macromolecule_workspace(ctx)
+    record = workspace.md_runs.get(key)
+    session = workspace.session()
+    shown = session.display(record.protein)
+    s, model = structure_of(ctx, record.protein)
+    active = shown.active.copy() if shown is not None and shown.structure is s else s.active()
+    try:
+        made = played.reader(record, s, model)
+    except PlayError as err:
+        say(ctx, str(err))
+        return None
+    ran = np.zeros(s.n_atoms, bool)  # atoms the run lacked stand still in every frame
+    ran[made.into] = True
+    active = active & ran
+    try:
+        measures = resolved(ctx, record.protein, s, active, model)
+    except MeasureError as err:
+        say(ctx, str(err))
+        return None
+    overviews = [(m.measure, ligand_of(s, m.measure)) for m in measures
+                 if m.measure.kind == OVERVIEW]  # fmt: skip
+    reference = s.xyz(model)
+    stride = max(int(stride), 1)
+    cache = ccd(ctx)
+
+    def work(job: Job):
+        frames = made.more()
+        skip = skip_frames(skip_ns, made.frame_ps)
+        if skip >= len(frames):
+            raise ValueError("Skip First leaves no frame to analyze")
+        picked = frames[skip::stride]
+        results = engine.analyse(
+            s, picked, made.frame_ps, measures, reference=reference, first=skip, stride=stride,
+            progress=job.report, cancel=job.cancel_token,
+        )  # fmt: skip
+        overviewed = []
+        for measure, ligand in overviews:
+            found = fa.analyse_frames(
+                s, picked, made.frame_ps, ligand=ligand, active=active, first=skip,
+                stride=stride, cutoff=float(measure.get("cutoff")), progress=job.report,
+                cancel=job.cancel_token,
+            )  # fmt: skip
+            rows = {}
+            if measure.get("clusters"):
+                rows = cluster_rows(s, frames, found, ligand, record.protein, key, cache, job)
+            overviewed.append((measure, found, rows))
+        return results, overviewed
+
+    def done(found) -> None:
+        results, overviewed = found
+        n = results.n_frames
+        said = [f"Analyzed {plural(n, 'frame')} of {record.protein}"]
+        now = session.display(record.protein)
+        fresh = now is not None and now.structure is s  # edited meanwhile: its residues moved
+        said.extend(outputs.show(ctx, record, results, overviewed, fresh=fresh))
+        say(ctx, "; ".join(said))
+
+    return ctx.run(f"Analyzing the run of {record.protein}…", work, done)
+
+
+def cluster_rows(s, frames, result, ligand, protein, key, cache, job) -> dict[str, list]:
+    """A ligand row per cluster, largest first: its representative pose, the run and frame."""
+    out: dict[str, list] = {}
+    if ligand < 0:
+        return out
+    for cluster in result.clusters:
+        index = result.frame_index(cluster.center)
+        rows = ligand_rows(s.with_coords(frames[index]), protein, [ligand], ccd=cache,
+                           cancel=job.cancel_token)  # fmt: skip
+        if not rows[LIGAND_COLUMN]:
+            continue
+        rows.update({
+            RUN_COLUMN: [key],
+            FRAME_COLUMN: [str(result.frame_number(cluster.center))],
+            CLUSTER_COLUMN: [str(cluster.number)],
+            SIZE_COLUMN: [str(cluster.size)],
+            SHARE_COLUMN: [f"{100.0 * cluster.share:.1f}"],
+        })  # fmt: skip
+        for name, values in rows.items():
+            out.setdefault(name, []).extend(values)
+    return out

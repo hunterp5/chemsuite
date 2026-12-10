@@ -1,0 +1,197 @@
+# MD analysis: measures the chemist picks, over a run's frames
+
+Plan approved 2026-12-10. ROADMAP §7a 5; it follows [MD_PLAN.md](MD_PLAN.md)'s D4 (Analyze…).
+The phases are T0–T4 ("T" for trajectory), kept apart from MD's D, the System Builder's S,
+Alignment's A, Pharmacophores' H, Prepare's P, Loops' L, Minimize's M, Families' F, Uni-pKa's U
+and Density's V.
+
+**Status (2026-12-10):** T0 (this plan, the definitions and the gates) is written. **T1 is
+built (2026-12-10)** and meets gates 1–3 and 8 (results under T1 below); T2 is next.
+
+## Context
+
+D4's Analyze… runs one fixed analysis: a frames table (protein, pocket and ligand RMSD, the
+cluster, the ligand's interactions as 0/1 columns), one line plot the user does not choose, RMSF
+colors and the ligand's cluster rows. A medicinal chemist asks narrower questions:
+
+- "How often do ASP 855 and LYS 745 interact?"
+- "What is the backbone RMSD of residues 50–60 over time?"
+- "How stable is this complex?"
+
+Desmond's Simulation Interactions Diagram, cpptraj and MDAnalysis answer them by letting the
+user define **measures** on any atoms. This plan brings that to chemsuite: a protein keeps a list
+of measures with the document, each on atoms picked in the viewer or typed in the selection
+language, and Analyze computes them all in one pass over a run's frames into tables, plots and
+colors.
+
+The user's calls (2026-12-10):
+1. Atoms are chosen **both** ways: the viewer's selection (one click) or the PyMOL-like language
+   (`structure/select.py`).
+2. The UI is a **non-modal pane**. A protein's measures are saved with the document and can be run
+   again on any of its runs.
+3. All four groups are planned: custom RMSD/RMSF, geometry over time, interaction occupancy, and
+   stability and structure.
+
+## What is reused
+
+- `structure/select.py`: the selection language, `$name` saved selections, `SelectionError`.
+- `simulate/analyse.py`: `fitted` and `displacement`, which take separate fit and measured atoms.
+- `simulate/frames_analysis.py`: `alpha_carbons`, `pocket_atoms`, `held_contacts`, `gromos`.
+- `chem/interactions.py`: `find`, which covers every kind including water bridges.
+- `structure/secondary.py`: `assign`, the cartoon's secondary structure, run per frame.
+- `tools/macromolecule/md/played.py`: frames in the structure's atom order, fitted on Cα, and
+  `whole_box`/`solvent=True` for runs that kept their solvent.
+- `session.measurements`: the viewer's 2-, 3- and 4-atom picks, by uid.
+- The Restraints trio as the pattern for a document part, a pane and a bridge
+  (`workspace/md_restraints.py`, `ui/restraints.py`, `tools/macromolecule/md/restraints.py`).
+- The plot tools (line, bar, histogram) through `window.open_tool(kind).set_spec(...)`.
+
+## Design
+
+### Measures (Qt-free): `workspace/md_measures.py`
+
+- `AtomSet` is either `text` (a selection expression, resolved when the analysis runs) or `uids`
+  (a snapshot of the viewer's selection or a measurement). Either survives edits and reopening.
+  `within`/`around` are evaluated once, on the reference frame (dynamic selections are T4).
+- `Measure(key, protein, kind, name, atoms, params)` with `to_json`/`from_json`. Bad input is a
+  `ValueError` and is dropped with a log line on load, as restraints are.
+- `MdMeasures` is saved under `md_measures` with a `changed` event. It applies to every run of its
+  protein. A removed protein's measures are pruned only when the document is saved.
+
+### Engine (Qt-free): `simulate/analysis/`
+
+`engine.analyse(s, frames, frame_ps, measures, ...)` resolves each measure's atoms once, then
+measures every frame in one pass, so the slow contact search runs once even when several measures
+need it. It returns per-frame **series**, per-residue or per-pair **items**, a **summary** row per
+measure and the clusters. `frames_analysis.analyse_frames` becomes the Standard preset run
+through the engine, and its `RunAnalysis` output is kept.
+
+### Pane (Qt): `ui/md_analysis.py`, "Trajectory Analysis"
+
+- A Run combo box and a table of the protein's measures.
+- Add ▾ opens a kit dialog per kind, with an atom field per set. The field takes text, or the
+  viewer's selection through "Use Selection".
+- From Measurements, and Presets ▾ (Standard, Stability, Ligand Interactions).
+- Analyze, with Skip First and Stride, and Cluster Cutoff under More Options.
+- The Simulations pane's Analyze… opens it. A protein with no measures starts with the Standard
+  preset, so one click still gives D4's result.
+
+### Outputs (bridge, `tools/macromolecule/md/analysis/`)
+
+- **Frames table**: Frame, Time and a column per series, with a line plot per unit and a
+  histogram for a measure with a cutoff.
+- **Items table**: per residue or pair (RMSF, occupancy by kind, secondary-structure shares), with
+  an occupancy bar plot.
+- **Summary**: mean, SD, min, max, and in T3 the stability statistics.
+- **Color by** a per-residue result in fixed grades, generalized from D4's RMSF colors.
+- Cluster rows stay as they are.
+
+## Definitions
+
+Each measure follows the published or de facto definition. Where the tools differ, the choice is
+written here. Units are Å, degrees, Å² and ns.
+
+| Measure | Definition | Comparator |
+|---|---|---|
+| RMSD | Each frame Kabsch-fitted on the fit set, then the mass-unweighted RMSD of the measured set. The reference is the first frame analyzed, the structure shown, or the average structure. | cpptraj `rms` (`nomass`) |
+| Average reference | Iterative: average the fitted frames, refit onto the average, until the average moves under 1e-4 Å (at most 10 rounds). | cpptraj `average` then `rms` |
+| RMSF | Fluctuation about the mean position of the frames fitted on the fit set. Per atom, or per residue as the unweighted mean of the residue's measured atoms' fluctuations. | cpptraj `atomicfluct` per atom (the per-residue mean is taken the same way from its values) |
+| Distance | Between two atoms, or between the centroids (geometric centers, unweighted) of two sets. Read in the structure's frame: the played frames are whole, unwrapped complexes, so no minimum image is taken. | cpptraj `distance` (`geom`, `noimage`) |
+| Angle, dihedral | Between atoms or centroids. A dihedral lies in (−180°, 180°], with the IUPAC sign. | cpptraj `angle`, `dihedral` |
+| Fraction under a cutoff | The share of frames where the value is ≤ the cutoff (or ≥ for "over"). | none: counted |
+| Radius of gyration | Mass-weighted (T3), as cpptraj's default; unweighted on request. | cpptraj `radgyr` |
+| Contacts | `chem.interactions.find` on set A, partners kept when in set B, keyed by kind and by residue pair (or atom pair). The occupancy is the share of frames holding. | PLIP's criteria, already validated for poses |
+| Water bridges | As `find`, with the run's own waters only when the run kept its solvent (`whole_box`). Otherwise only the structure's crystal waters count, and the user guide says so. | none |
+| SASA | Shrake–Rupley (1973), 960 points per atom, 1.4 Å probe, Bondi radii; our own numba kernel. | MDTraj `shrake_rupley` (T3, `cs-md-bench`) |
+| Secondary structure | `structure.secondary.assign` per frame (the cartoon's DSSP-like assignment), counted as helix, strand or coil. | cpptraj `secstruct` (DSSP) |
+| φ/ψ/χ1 | IUPAC backbone and side-chain dihedrals per residue. | cpptraj `multidihedral` |
+| H-bond count | Hydrogen bonds per frame between two sets, as `find` judges them. | cpptraj `hbond` (counted on its own criteria; reported, not gated) |
+| Equilibration | Chodera's automated detection (JCTC 2016, 12, 1799): the start that maximizes the effective number of uncorrelated samples, using the statistical inefficiency. Block averages give the standard error. | pymbar's `detect_equilibration` (`cs-md-bench`; the algorithm is implemented from the paper) |
+
+## Comparators and licences
+
+The comparators run outside the app, in WSL, only for measurement. None is a dependency.
+- **cpptraj** (AmberTools, GPL-3.0) is already installed in the WSL env `AmberTools26`.
+- **MDTraj** (LGPL-2.1+) and **pymbar** (MIT) are added to a WSL env `cs-md-bench` in T3, for
+  SASA and equilibration.
+
+No comparator code is copied: each measure is written from its paper or from the definitions
+above. Their outputs on our sample runs become fixture numbers in `tests/data/md_analysis/`, so
+the gates run without the comparators.
+
+## Gates
+
+Measured on the crambin run and the 1ATP run of `samples/` (local, not committed), compared to
+cpptraj on the same DCD with the same atoms.
+
+1. **RMSD** (first-frame, structure and average references; Cα, backbone, a typed residue range,
+   ligand fitted on the pocket): every frame within 1e-3 Å of cpptraj.
+2. **RMSF** per atom and per residue: within 1e-3 Å.
+3. **Distance, angle, dihedral** (atoms and centroids): within 1e-3 Å and 1e-2°.
+4. **Radius of gyration**: within 1e-3 Å (T3).
+5. **SASA** per residue: total within 2% of MDTraj's, and 90% of residues within 5 Å² (T3).
+6. **Secondary structure**: helix, strand or coil agreeing with cpptraj's DSSP on ≥ 95% of
+   residue-frames (T3).
+7. **Equilibration start**: within one block of pymbar's (T3).
+8. **Speed**: the Standard preset no slower than D4 (about 16 s per 1,000 frames of 1ATP). A
+   geometry-only list of 10 measures under 2 s per 10,000 frames.
+
+Gates 1–3 and 8 are measured in T1, the rest in their own phase. A gate missed is reported to the
+user before anything changes.
+
+## Phases
+
+- **T0: this plan.** The definitions, the comparators and the gates.
+- **T1: the core.**
+  - The measure model and the `md_measures` part.
+  - The engine, with RMSD/RMSF and geometry.
+  - The pane, Use Selection and From Measurements.
+  - The Standard preset, and the frames and items tables with plots.
+  - D4's tests pass unchanged.
+
+  **Built 2026-12-10.**
+  - `workspace/md_measures.py` (the `md_measures` part), `simulate/analysis/` (`engine`,
+    `rmsd` with batched Kabsch fits, `geometry`), `ui/md_analysis.py` (the pane), and the bridge
+    `tools/macromolecule/md/analysis/` (`pane`, `measure_dialog`, `run`, `outputs`).
+    `md_analysis.py` moved to `analysis/run.py`; `md_analysis_dialog.py` is gone, its settings
+    now the Overview measure's.
+  - One change from the plan as approved: the Overview is not re-expressed as engine measures.
+    It is a measure kind of its own, run by `frames_analysis.analyse_frames` beside the
+    engine on the same frames, so D4's output is unchanged (`RunAnalysis` only gained
+    `stride`).
+  - **Gates, measured 2026-12-10** on the cached 1,000-frame 4UJ1 run (5,605 complex atoms),
+    stripped to a PDB and DCD that both our engine and cpptraj (`AmberTools26`) read, the same
+    atoms on each side. Largest difference over all frames:
+
+    | Measure | Largest difference | Gate |
+    |---|---|---|
+    | RMSD, Cα on Cα, first frame | 5.0e-5 Å | 1e-3 Å |
+    | RMSD, residues 50–60 backbone on Cα | 5.0e-5 Å | 1e-3 Å |
+    | RMSD, ligand heavy atoms on the pocket, against the structure | 5.0e-5 Å | 1e-3 Å |
+    | RMSD, Cα against the average structure | 8.3e-5 Å | 1e-3 Å |
+    | RMSF per Cα | 5.1e-5 Å | 1e-3 Å |
+    | Distance between centroids (two residues, the ligand) | 5.0e-5 Å | 1e-3 Å |
+    | Angle between three Cα | 5.0e-5° | 1e-2° |
+    | Dihedral (a φ) | 5.0e-5° | 1e-2° |
+
+    5e-5 is the rounding of cpptraj's four-decimal output. The average reference differs a
+    little more because cpptraj averages once over frames fitted to the first, where ours
+    iterates until it settles. Speed: ten distances take 2 ms per 1,000 frames (gate 8: under
+    2 s per 10,000), and the eight measures above, the iterated average included, take 2.7 s.
+    The Overview is D4's code unchanged, so its speed is D4's.
+  - Checked by `tests/macromolecule/simulate/analysis/test_engine.py`,
+    `tests/macromolecule/workspace/test_md_measures.py`, `tests/macromolecule/ui/
+    test_md_analysis.py` and `tests/tools/macromolecule/md/analysis/test_run.py` (D4's
+    assertions kept, plus measures of one's own, the presets, the viewer's measurements and the
+    dialog). The gate scripts are not committed: they read a run in the local cache.
+- **T2: interaction occupancy.**
+  - Contacts between any two sets, by kind, with water bridges from whole-box runs.
+  - Residue-pair and atom-pair occupancy, a timeline column per pair, and the bar plot.
+  - Color by occupancy, and the Ligand Interactions preset.
+- **T3: stability and structure.**
+  - Radius of gyration, SASA, secondary structure over time, φ/ψ/χ1, ligand torsions and H-bond
+    count.
+  - The stability summary (block averages, drift, equilibration) and the Stability preset.
+- **T4 (later, not yet asked for).** PCA and DCCM, dynamic selections, and several runs overlaid.
+
+Each phase is one commit, with its user guide section and an entry here.

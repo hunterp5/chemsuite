@@ -70,6 +70,8 @@ SIMULATIONS_ID = "protein-simulations"
 SYSTEMS_ID = "protein-systems"
 #: the Restraints panel (``chemsuite.macromolecule.ui.restraints.TOOL_ID``)
 RESTRAINTS_ID = "protein-restraints"
+#: the Trajectory Analysis panel (``chemsuite.macromolecule.ui.md_analysis.TOOL_ID``)
+TRAJECTORY_ID = "protein-trajectory-analysis"
 #: the document part holding the protein workspace
 WORKSPACE_KEY = "protein_workspace"  # a saved name: kept, so every document opens
 KIND = "protein"
@@ -470,6 +472,18 @@ def restore_restraints(ctx: ToolContext, state: dict):
     return reopen(ctx, state)
 
 
+def show_analysis(ctx: ToolContext):
+    from .md.analysis.pane import show_analysis as show
+
+    return show(ctx)
+
+
+def restore_analysis(ctx: ToolContext, state: dict):
+    from .md.analysis.pane import restore_analysis as reopen
+
+    return reopen(ctx, state)
+
+
 def family_regions(ctx: ToolContext):
     from .regions.regions import family_regions as run
 
@@ -620,5 +634,15 @@ TOOLS = [
         restore=restore_restraints,
         requires=("gemmi",),
         tip="Atoms held in place, frozen or held at a distance in the MD runs of their protein",
+    ),
+    Tool(
+        id=TRAJECTORY_ID,
+        title="Trajectory Analysis",
+        menu=(),  # Analyze… in the Simulations panel opens it; this entry reopens the panel
+        open=show_analysis,
+        restore=restore_analysis,
+        requires=("gemmi",),
+        tip="What is measured in the MD runs of each protein: RMSD, RMSF, distances, angles, "
+        "dihedrals and the ligand's overview, as tables and plots",
     ),
 ]

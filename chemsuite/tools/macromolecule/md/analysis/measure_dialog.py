@@ -1,0 +1,337 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+
+"""Adding or editing one measure of a protein's runs (MD_ANALYSIS_PLAN, T1).
+
+Each set of atoms is typed in the selection language, or taken from the viewer's selection with
+Use Selection (kept by uid, so later edits elsewhere in the protein leave it on the same atoms).
+The dialog's only text is what stops it: atoms missing, or a selection that cannot be read.
+"""
+
+from __future__ import annotations
+
+from dataclasses import replace
+
+import numpy as np
+from PySide6.QtCore import Signal
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDoubleSpinBox,
+    QHBoxLayout,
+    QLineEdit,
+    QPushButton,
+    QWidget,
+)
+
+from chemsuite.app.document.tools import ToolContext
+from chemsuite.app.widgets.dialogs import ToolDialog
+from chemsuite.core.wording import plural
+from chemsuite.macromolecule.simulate.analysis import engine
+from chemsuite.macromolecule.simulate.analysis.engine import MeasureError
+from chemsuite.macromolecule.workspace.md_measures import (
+    ABOVE,
+    AVERAGE,
+    BELOW,
+    BY_ATOM,
+    BY_RESIDUE,
+    DEFAULTS,
+    DISTANCE,
+    FIRST,
+    GEOMETRY,
+    OVERVIEW,
+    RMSD,
+    RMSF,
+    SETS,
+    STRUCTURE,
+    TITLES,
+    AtomSet,
+    Measure,
+)
+
+from ...tool import dialog_parent, macromolecule_workspace
+from . import run
+
+#: what a new measure's atom sets start as
+STARTS = {RMSD: ("polymer and name CA", "polymer and name CA"),
+          RMSF: ("polymer and name CA", "polymer and name CA")}  # fmt: skip
+SELECTION_HELP = (
+    "Atoms in the selection language (resi 50-60 and name CA, chain A and backbone, "
+    "ligand, $site), or Use Selection for the atoms selected in the viewer. A point of "
+    "several atoms is their centroid."
+)
+
+
+def set_titles(kind: str) -> tuple[str, ...]:
+    if kind in (RMSD, RMSF):
+        return ("Measure", "Fit On")
+    return tuple(f"Point {k + 1}" for k in range(SETS[kind]))
+
+
+class AtomField(QWidget):
+    """A set of atoms: text in the selection language, or the viewer's selection by uid."""
+
+    changed = Signal()
+
+    def __init__(self, picked=None) -> None:
+        super().__init__()
+        self._uids: tuple[int, ...] = ()
+        self._picked = picked
+        self.text = QLineEdit()
+        self.text.setToolTip(SELECTION_HELP)
+        self.text.textEdited.connect(self._typed)
+        self.use = QPushButton("Use Selection")
+        self.use.setToolTip("The atoms selected in the viewer now, kept by atom.")
+        self.use.clicked.connect(self.use_selection)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(self.text, 1)
+        row.addWidget(self.use)
+
+    def _typed(self, _text: str) -> None:
+        self._uids = ()
+        self.changed.emit()
+
+    def use_selection(self) -> None:
+        got = self._picked() if self._picked is not None else None
+        if got:
+            uids, words = got
+            self.set_atoms(AtomSet(uids=uids), words)
+
+    def set_atoms(self, atoms: AtomSet, words: str = "") -> None:
+        self._uids = atoms.uids
+        self.text.setText(words if atoms.uids else atoms.text)
+        self.changed.emit()
+
+    def atoms(self) -> AtomSet:
+        return AtomSet(uids=self._uids) if self._uids else AtomSet(self.text.text().strip())
+
+
+def _spin(low: float, high: float, step: float, value: float, suffix: str) -> QDoubleSpinBox:
+    box = QDoubleSpinBox()
+    box.setRange(low, high)
+    box.setSingleStep(step)
+    box.setDecimals(1)
+    box.setSuffix(suffix)
+    box.setValue(value)
+    return box
+
+
+def _combo(choices, current) -> QComboBox:
+    box = QComboBox()
+    for key, title in choices:
+        box.addItem(title, key)
+    box.setCurrentIndex(max(box.findData(current), 0))
+    return box
+
+
+class MeasureDialog(ToolDialog):
+    """A new measure of *kind* for *protein*, or *measure* edited."""
+
+    def __init__(
+        self, ctx: ToolContext, protein: str, kind: str, measure: Measure | None = None
+    ) -> None:
+        verb = "Edit" if measure is not None else "Add"
+        super().__init__(dialog_parent(ctx), f"{verb} {TITLES[kind]}", guide="analyzing-a-run")
+        self.ctx, self.protein, self.kind, self.measure = ctx, protein, kind, measure
+        params = dict(DEFAULTS[kind]) | (dict(measure.params) if measure is not None else {})
+        inputs = self.section("Input")
+        self.name = inputs.row("Name", QLineEdit(measure.name if measure is not None else ""),
+                               help="The measure's name in the tables. Left empty, one is "
+                               "made from its atoms.")  # fmt: skip
+        self.name.textEdited.connect(lambda *_: self.refresh())
+        self.fields: list[AtomField] = []
+        starts = STARTS.get(kind, ())
+        for k, title in enumerate(set_titles(kind)):
+            field = AtomField(self.picked)
+            if measure is not None:
+                field.set_atoms(measure.atoms[k], self.words(measure.atoms[k]))
+            elif k < len(starts):
+                field.set_atoms(AtomSet(starts[k]))
+            field.changed.connect(self.refresh)
+            inputs.row(title, field, help=SELECTION_HELP)
+            self.fields.append(field)
+        self.ligand: QComboBox | None = None
+        if kind == OVERVIEW:
+            self.ligand = QComboBox()
+            for _residue, label in self._ligands():
+                self.ligand.addItem(label, label)
+            self.ligand.setCurrentIndex(max(self.ligand.findData(params["ligand"]), 0))
+            inputs.row(
+                "Ligand",
+                self.ligand,
+                help="The ligand whose RMSD, interactions and poses are followed.",
+            )
+        self._method(kind, params)
+
+    def _method(self, kind: str, params: dict) -> None:
+        self.reference = self.per = self.cutoff = self.side = None
+        self.colour = self.clusters = None
+        if kind == RMSD:
+            method = self.section("Method")
+            self.reference = method.row(
+                "Reference",
+                _combo(((FIRST, "First Frame"), (STRUCTURE, "Structure"),
+                        (AVERAGE, "Average Structure")), params["reference"]),
+                help="Measured against the first frame analyzed, the structure as shown (the "
+                "crystal, as prepared), or the run's average structure.",
+            )  # fmt: skip
+        elif kind == RMSF:
+            method = self.section("Method")
+            self.per = method.row(
+                "Per", _combo(((BY_RESIDUE, "Residue"), (BY_ATOM, "Atom")), params["per"]),
+                help="A residue's RMSF is the mean of its measured atoms'.",
+            )  # fmt: skip
+            output = self.section("Output")
+            self.colour = output.row("", QCheckBox("Color Protein"),
+                                     help="Color each residue by its RMSF: blue under 0.75 Å, "
+                                     "then 1.25, 2 and 3 Å, red beyond.")  # fmt: skip
+            self.colour.setChecked(bool(params["colour"]))
+        elif kind in GEOMETRY:
+            method = self.section("Method")
+            unit = " Å" if kind == DISTANCE else "°"
+            high = 100.0 if kind == DISTANCE else 360.0
+            self.cutoff = method.row(
+                "Cutoff", _spin(0.0, high, 0.5, float(params["cutoff"]), unit),
+                help="The share of frames at or below (or above) it goes in the summary, and "
+                "a histogram opens with the frames table. 0 for none.",
+            )  # fmt: skip
+            self.cutoff.setSpecialValueText("None")
+            self.side = method.row("Count Frames", _combo(((BELOW, "At or Below"),
+                                   (ABOVE, "At or Above")), params["side"]))  # fmt: skip
+            self.cutoff.valueChanged.connect(lambda *_: self.refresh())
+        elif kind == OVERVIEW:
+            more = self.section("More Options", collapsed=True)
+            self.cutoff = more.row(
+                "Cluster Cutoff", _spin(0.5, 10.0, 0.5, float(params["cutoff"]), " Å"),
+                help="Ligand poses within this heavy-atom RMSD of a cluster's center (fitted "
+                "on the pocket) join it (the GROMOS method).",
+            )  # fmt: skip
+            output = self.section("Output")
+            self.colour = output.row("", QCheckBox("Color by RMSF"),
+                                     help="Color each residue of the protein by how far its "
+                                     "α-carbon moved about its mean place: blue under 0.75 Å, "
+                                     "then 1.25, 2 and 3 Å, red beyond.")  # fmt: skip
+            self.clusters = output.row("", QCheckBox("Cluster Rows"),
+                                       help="A row in this table per cluster of the ligand's "
+                                       "poses, largest first: the representative pose, its "
+                                       "frame and the share of frames.")  # fmt: skip
+            self.colour.setChecked(bool(params["colour"]))
+            self.clusters.setChecked(bool(params["clusters"]))
+
+    # -- the viewer ---------------------------------------------------------------------------
+    def _ligands(self) -> list[tuple[int, str]]:
+        found = run.structure_of(self.ctx, self.protein)
+        return run.ligand_choices(found[0]) if found is not None else []
+
+    def picked(self) -> tuple[tuple[int, ...], str] | None:
+        """The protein's atoms selected in the viewer, by uid, and in words."""
+        shown = macromolecule_workspace(self.ctx).session().display(self.protein)
+        if shown is None:
+            return None
+        chosen = np.flatnonzero(shown.selected & shown.active)
+        if not len(chosen):
+            return None
+        return tuple(int(u) for u in shown.structure.uid[chosen]), self.words(
+            AtomSet(uids=tuple(int(u) for u in shown.structure.uid[chosen]))
+        )
+
+    def words(self, atoms: AtomSet) -> str:
+        """*atoms* in words: its text, or the atoms it names."""
+        if not atoms.uids:
+            return atoms.text
+        found = run.structure_of(self.ctx, self.protein)
+        return describe_uids(found[0], atoms.uids) if found is not None else ""
+
+    # -- the measure --------------------------------------------------------------------------
+    def made(self) -> Measure:
+        params: dict = {}
+        if self.reference is not None:
+            params["reference"] = self.reference.currentData()
+        if self.per is not None:
+            params["per"] = self.per.currentData()
+        if self.cutoff is not None:
+            params["cutoff"] = float(self.cutoff.value())
+        if self.side is not None:
+            params["side"] = self.side.currentData()
+        if self.colour is not None:
+            params["colour"] = self.colour.isChecked()
+        if self.clusters is not None:
+            params["clusters"] = self.clusters.isChecked()
+        if self.ligand is not None:
+            label = self.ligand.currentData()
+            params["ligand"] = label if isinstance(label, str) else ""
+        atoms = tuple(field.atoms() for field in self.fields)
+        name = self.name.text().strip() or self.default_name(atoms)
+        key = self.measure.key if self.measure is not None else ""
+        return Measure(key, self.protein, self.kind, name, atoms, params)
+
+    def default_name(self, atoms: tuple[AtomSet, ...]) -> str:
+        if self.kind == OVERVIEW and self.ligand is not None and self.ligand.currentText():
+            return f"Overview {self.ligand.currentText()}"
+        if self.kind in GEOMETRY:
+            return engine.default_name(self.kind, [self.words(a) for a in atoms])
+        if atoms and atoms[0].text:
+            return f"{TITLES[self.kind]} {atoms[0].text}"
+        return TITLES[self.kind]
+
+    def problem(self) -> str:
+        for field, title in zip(self.fields, set_titles(self.kind), strict=True):
+            if field.atoms().empty:
+                return f"Choose the atoms of {title}"
+        found = run.structure_of(self.ctx, self.protein)
+        if found is None:
+            return f"{self.protein} is not in this document"
+        s, model = found
+        try:
+            engine.resolve(s, self.made(), s.active(), run.named_masks(self.ctx, self.protein, s),
+                           model)  # fmt: skip
+        except MeasureError as err:
+            return str(err)
+        return ""
+
+    def verb(self) -> str:
+        return "Save" if self.measure is not None else "Add"
+
+    def run(self):
+        kept = macromolecule_workspace(self.ctx).md_measures
+        made = self.made()
+        if self.measure is not None:
+            kept.put(replace(made, key=self.measure.key))
+        else:
+            kept.add(made)
+        return None
+
+
+def describe_uids(s, uids) -> str:
+    """Atoms named by uid, in words: one or two atoms by name, more by their residues."""
+    index = s.indices(np.asarray(uids, np.int64))
+    found = index[index >= 0]
+    gone = len(index) - len(found)
+    lost = f" ({gone} missing)" if gone else ""
+    if not len(found):
+        return f"{plural(len(index), 'atom')}, all missing"
+    if len(found) <= 2:
+        return " + ".join(s.atom_label(int(i)) for i in found) + lost
+    residues = np.unique(s.residue_of[found])
+    if len(residues) == 1:
+        return f"{plural(len(found), 'atom')} of {s.residue_label(int(residues[0]))}{lost}"
+    first, last = s.residue_label(int(residues[0])), s.residue_label(int(residues[-1]))
+    return f"{plural(len(found), 'atom')} of {first} to {last}{lost}"
+
+
+def open_measure(ctx: ToolContext, protein: str, kind: str, measure: Measure | None = None):
+    return ctx.show_dialog(MeasureDialog(ctx, protein, kind, measure))

@@ -1,0 +1,251 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+
+"""What a document measures in its proteins' MD runs (Trajectory Analysis, MD_ANALYSIS_PLAN).
+
+Each :class:`Measure` belongs to one protein and applies to every run of it: an RMSD, an RMSF,
+a distance, angle or dihedral, or the Overview (D4's analysis of a ligand). Its atoms are
+:class:`AtomSet`\\ s, each either a selection in the language of
+:mod:`chemsuite.macromolecule.structure.select` (read again on the structure each time the
+measure is run) or atoms named by uid (the viewer's selection or a measurement, taken when
+the measure was made), so an edit elsewhere in the protein leaves it on the same atoms.
+
+They are saved under ``md_measures`` of the protein workspace's state, a list in the order they
+were made. Those of proteins that are gone are left out only when the document is saved
+(:meth:`MdMeasures.to_json`), so undoing a protein's removal brings them back. The engine that
+measures them is :mod:`chemsuite.macromolecule.simulate.analysis`; the workspace never imports
+it.
+"""
+
+from __future__ import annotations
+
+import logging
+import math
+from collections.abc import Collection, Iterator
+from dataclasses import dataclass, field, replace
+from itertools import count
+from typing import Any
+
+from .events import Event
+
+log = logging.getLogger(__name__)
+
+OVERVIEW, RMSD, RMSF = "overview", "rmsd", "rmsf"
+DISTANCE, ANGLE, DIHEDRAL = "distance", "angle", "dihedral"
+KINDS = (OVERVIEW, RMSD, RMSF, DISTANCE, ANGLE, DIHEDRAL)
+TITLES = {OVERVIEW: "Overview", RMSD: "RMSD", RMSF: "RMSF", DISTANCE: "Distance",
+          ANGLE: "Angle", DIHEDRAL: "Dihedral"}  # fmt: skip
+#: how many atom sets each kind takes: RMSD and RMSF the atoms measured and those fitted on
+SETS = {OVERVIEW: 0, RMSD: 2, RMSF: 2, DISTANCE: 2, ANGLE: 3, DIHEDRAL: 4}
+GEOMETRY = (DISTANCE, ANGLE, DIHEDRAL)
+
+#: an RMSD's reference: the first frame analyzed, the structure as shown, or the average
+FIRST, STRUCTURE, AVERAGE = "first", "structure", "average"
+REFERENCES = (FIRST, STRUCTURE, AVERAGE)
+#: an RMSF per residue (the mean over its atoms measured) or per atom
+BY_RESIDUE, BY_ATOM = "residue", "atom"
+#: a geometry measure's cutoff counts the frames at or below it, or at or above it
+BELOW, ABOVE = "below", "above"
+
+#: the settings each kind takes, and their defaults
+DEFAULTS: dict[str, dict[str, Any]] = {
+    OVERVIEW: {"ligand": "", "cutoff": 2.0, "colour": True, "clusters": True},
+    RMSD: {"reference": FIRST},
+    RMSF: {"per": BY_RESIDUE, "colour": False},
+    DISTANCE: {"cutoff": 0.0, "side": BELOW},  # 0: no cutoff
+    ANGLE: {"cutoff": 0.0, "side": BELOW},
+    DIHEDRAL: {"cutoff": 0.0, "side": BELOW},
+}
+_CHOICES = {"reference": REFERENCES, "per": (BY_RESIDUE, BY_ATOM), "side": (BELOW, ABOVE)}
+
+
+@dataclass(frozen=True)
+class AtomSet:
+    """Atoms a measure uses: a selection's text, or atoms named by uid (one of the two)."""
+
+    text: str = ""
+    uids: tuple[int, ...] = ()
+
+    @property
+    def empty(self) -> bool:
+        return not self.text.strip() and not self.uids
+
+    def to_json(self) -> dict[str, Any]:
+        return {"uids": list(self.uids)} if self.uids else {"text": self.text}
+
+    @classmethod
+    def from_json(cls, saved: Any) -> AtomSet:
+        if not isinstance(saved, dict):
+            raise ValueError("an atom set must be an object")
+        text, uids = saved.get("text", ""), saved.get("uids", [])
+        if not isinstance(text, str):
+            raise ValueError("an atom set's text must be text")
+        if not isinstance(uids, list) or not all(type(u) is int for u in uids):
+            raise ValueError("an atom set names its atoms by uid")
+        made = cls(text, tuple(uids))
+        if made.empty:
+            raise ValueError("an atom set must name atoms")
+        return made
+
+
+@dataclass(frozen=True)
+class Measure:
+    """One measure of a protein's runs: its kind, its name, its atom sets and settings."""
+
+    key: str  # unique in the document
+    protein: str
+    kind: str
+    name: str
+    atoms: tuple[AtomSet, ...] = ()
+    params: dict[str, Any] = field(default_factory=dict)
+
+    def get(self, name: str) -> Any:
+        """A setting, else its default."""
+        return self.params.get(name, DEFAULTS[self.kind].get(name))
+
+    def to_json(self) -> dict[str, Any]:
+        return {
+            "key": self.key,
+            "protein": self.protein,
+            "kind": self.kind,
+            "name": self.name,
+            "atoms": [a.to_json() for a in self.atoms],
+            "params": dict(self.params),
+        }
+
+    @classmethod
+    def from_json(cls, saved: Any) -> Measure:
+        """:exc:`ValueError` for anything that is not one."""
+        if not isinstance(saved, dict):
+            raise ValueError("a measure must be an object")
+        key, protein, kind = saved.get("key"), saved.get("protein"), saved.get("kind")
+        if not (isinstance(key, str) and key and isinstance(protein, str) and protein):
+            raise ValueError("a measure must have its key and protein")
+        if kind not in KINDS:
+            raise ValueError(f"a measure is one of {', '.join(KINDS)}, not {kind!r}")
+        name = saved.get("name", "")
+        if not isinstance(name, str):
+            raise ValueError("a measure's name must be text")
+        atoms = saved.get("atoms", [])
+        if not isinstance(atoms, list):
+            raise ValueError("a measure's atoms must be a list")
+        sets = tuple(AtomSet.from_json(a) for a in atoms)
+        if len(sets) != SETS[kind]:
+            raise ValueError(f"a {TITLES[kind]} takes {SETS[kind]} atom sets, not {len(sets)}")
+        return cls(key, protein, kind, name or TITLES[kind], sets,
+                   checked_params(kind, saved.get("params", {})))  # fmt: skip
+
+
+def checked_params(kind: str, params: Any) -> dict[str, Any]:
+    """*params* of a measure of *kind*, those it does not take left out; :exc:`ValueError` for
+    one of the wrong type."""
+    if not isinstance(params, dict):
+        raise ValueError("a measure's settings must be an object")
+    out: dict[str, Any] = {}
+    for name, default in DEFAULTS[kind].items():
+        if name not in params:
+            continue
+        value = params[name]
+        if isinstance(default, bool):
+            ok = isinstance(value, bool)
+        elif isinstance(default, float):
+            ok = isinstance(value, (int, float)) and not isinstance(value, bool)
+            ok = ok and math.isfinite(value) and value >= 0
+            value = float(value) if ok else value
+        else:
+            ok = isinstance(value, str) and (name not in _CHOICES or value in _CHOICES[name])
+        if not ok:
+            raise ValueError(f"a {TITLES[kind]}'s {name} cannot be {value!r}")
+        out[name] = value
+    return out
+
+
+class MdMeasures:
+    """A document's measures of MD runs, in the order they were made."""
+
+    def __init__(self) -> None:
+        self._kept: dict[str, Measure] = {}
+        self._keys = count(1)
+        #: emitted with a measure's key when it is added, changed or removed ("" for many)
+        self.changed = Event()
+
+    def __iter__(self) -> Iterator[Measure]:
+        return iter(tuple(self._kept.values()))
+
+    def __len__(self) -> int:
+        return len(self._kept)
+
+    def __bool__(self) -> bool:
+        return bool(self._kept)
+
+    def get(self, key: str) -> Measure | None:
+        return self._kept.get(key)
+
+    def of(self, protein: str) -> tuple[Measure, ...]:
+        """*protein*'s measures, oldest first."""
+        return tuple(m for m in self._kept.values() if m.protein == protein)
+
+    def new_key(self) -> str:
+        """A key no measure here has."""
+        while True:
+            key = f"m{next(self._keys)}"
+            if key not in self._kept:
+                return key
+
+    # -- changing -------------------------------------------------------------------------------
+    def add(self, measure: Measure) -> Measure:
+        """Keep *measure*, under a new key if its own is taken or empty."""
+        if not measure.key or measure.key in self._kept:
+            measure = replace(measure, key=self.new_key())
+        self._kept[measure.key] = measure
+        self.changed.emit(measure.key)
+        return measure
+
+    def put(self, measure: Measure) -> bool:
+        """Put *measure* in place of the one with its key (renamed, or a setting changed)."""
+        if measure.key not in self._kept or self._kept[measure.key] == measure:
+            return False
+        self._kept[measure.key] = measure
+        self.changed.emit(measure.key)
+        return True
+
+    def remove(self, key: str) -> bool:
+        if self._kept.pop(key, None) is None:
+            return False
+        self.changed.emit(key)
+        return True
+
+    def clear(self) -> None:
+        if self._kept:
+            self._kept.clear()
+            self.changed.emit("")
+
+    # -- saving ---------------------------------------------------------------------------------
+    def load(self, saved: Any) -> None:
+        """The measures *saved* lists, damaged entries left out."""
+        if not isinstance(saved, list):
+            return
+        for entry in saved:
+            try:
+                measure = Measure.from_json(entry)
+            except ValueError as err:
+                log.warning("left out a damaged MD measure: %s", err)
+                continue
+            self._kept.setdefault(measure.key, measure)
+
+    def to_json(self, here: Collection[str]) -> list[dict]:
+        """The measures of the proteins *here*, as the document saves them."""
+        return [m.to_json() for m in self._kept.values() if m.protein in here]

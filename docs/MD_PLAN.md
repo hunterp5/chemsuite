@@ -324,7 +324,8 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
     kind and partner residue, so occupancy is a column's mean; GROMOS clusters (Daura 1999) of
     the ligand's heavy-atom poses fitted on the pocket, an even subset of 2,000 past that and
     the rest joining their nearest center.
-  - `tools/macromolecule/md/md_analysis.py` and `md_analysis_dialog.py` (Analyze… in the pane):
+  - `tools/macromolecule/md/md_analysis.py` and `md_analysis_dialog.py` (Analyze… in the pane;
+    since 2026-12-10 the Overview measure of Trajectory Analysis, [MD_ANALYSIS_PLAN.md](MD_ANALYSIS_PLAN.md)):
     Skip First, Cluster Cutoff (More Options, 2 Å), and the three outputs. RMSF colors go
     through `session.select` + `session.colour` as conservation's do, in fixed grades (0.75,
     1.25, 2, 3 Å) so runs compare. Cluster rows reuse `rows.ligand_rows` on the frame's

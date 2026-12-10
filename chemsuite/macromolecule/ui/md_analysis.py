@@ -1,0 +1,329 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The Trajectory Analysis pane: what is measured in a protein's runs (MD_ANALYSIS_PLAN, T1).
+
+The measures are the document's (:class:`~chemsuite.macromolecule.workspace.md_measures.
+MdMeasures`), listed for the protein of the run chosen; the pane redraws whenever they change.
+Adding or editing a measure, the presets, the viewer's measurements and running the analysis
+all need the session and the table, so the bridge hands the pane its :class:`Calls`; the pane
+knows nothing of the session or the tools.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QComboBox,
+    QDoubleSpinBox,
+    QFormLayout,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QMenu,
+    QPushButton,
+    QSpinBox,
+    QTableWidget,
+    QTableWidgetItem,
+    QToolButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from chemsuite.app.widgets.panel import ToolPanel
+from chemsuite.macromolecule.workspace.events import Event
+from chemsuite.macromolecule.workspace.md_measures import (
+    ANGLE,
+    DIHEDRAL,
+    DISTANCE,
+    OVERVIEW,
+    RMSD,
+    RMSF,
+    TITLES,
+    MdMeasures,
+    Measure,
+)
+
+TOOL_ID = "protein-trajectory-analysis"
+HEADERS = ("Name", "Kind", "Atoms", "Settings")
+KEY = Qt.ItemDataRole.UserRole
+#: the kinds Add offers, in its menu's order
+ADDABLE = (RMSD, RMSF, DISTANCE, ANGLE, DIHEDRAL, OVERVIEW)
+#: the presets, in their menu's order: key and title
+STANDARD, STABILITY = "standard", "stability"
+PRESETS = ((STANDARD, "Standard"), (STABILITY, "Stability"))
+
+
+@dataclass(frozen=True)
+class Run:
+    """A run the pane can analyze: its key, how it is listed, and its protein."""
+
+    key: str
+    label: str
+    protein: str
+
+
+@dataclass(frozen=True)
+class Calls:
+    """What the pane asks of its host."""
+
+    runs: Callable[[], list[Run]]
+    #: why the run (with these Skip First, ns, and Stride) cannot be analyzed, or ""
+    problem: Callable[[str, float, int], str]
+    analyze: Callable[[str, float, int], object]
+    add: Callable[[str, str], object]  # protein, kind
+    edit: Callable[[Measure], object]
+    preset: Callable[[str, str], object]  # protein, preset
+    from_measurements: Callable[[str], object]  # protein
+    describe: Callable[[Measure], str]
+    settings: Callable[[Measure], str]
+
+
+class AnalysisPanel(ToolPanel):
+    """The measures of the chosen run's protein, and Analyze."""
+
+    tool_id = TOOL_ID
+
+    def __init__(
+        self,
+        measures: MdMeasures,
+        calls: Calls,
+        run: str | None = None,
+        runs_changed: Event | None = None,
+    ) -> None:
+        super().__init__()
+        self.measures = measures
+        self._calls: Calls | None = calls
+        stops = [measures.changed.connect(lambda _key: self.fill())]
+        if runs_changed is not None:
+            stops.append(runs_changed.connect(lambda _key: self.fill_runs()))
+        self._stops = stops
+
+        self.run_box = QComboBox()
+        self.run_box.setToolTip("The run whose frames are measured.")
+        self.run_box.currentIndexChanged.connect(lambda *_: self.fill())
+
+        self.table = QTableWidget(0, len(HEADERS))
+        self.table.setHorizontalHeaderLabels(list(HEADERS))
+        self.table.verticalHeader().setVisible(False)
+        self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.table.setAlternatingRowColors(True)
+        self.table.setWordWrap(False)
+        header = self.table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
+        self.table.itemSelectionChanged.connect(self._update)
+        self.table.cellDoubleClicked.connect(lambda *_: self.edit_chosen())
+
+        self.add_button = QToolButton()
+        self.add_button.setText("Add")
+        self.add_button.setToolTip("Add a measure of the protein's runs.")
+        self.add_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        adding = QMenu(self.add_button)
+        for kind in ADDABLE:
+            adding.addAction(f"{TITLES[kind]}…", lambda kind=kind: self.add(kind))
+        self.add_button.setMenu(adding)
+        self.preset_button = QToolButton()
+        self.preset_button.setText("Presets")
+        self.preset_button.setToolTip(
+            "Standard: the ligand's RMSD, interactions and pose clusters, and RMSF colors. "
+            "Stability: RMSD of the protein's α-carbons and of the ligand on its pocket, and "
+            "the α-carbons' RMSF."
+        )
+        self.preset_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        presets = QMenu(self.preset_button)
+        for key, title in PRESETS:
+            presets.addAction(title, lambda key=key: self.preset(key))
+        self.preset_button.setMenu(presets)
+        self.measured = QPushButton("From Measurements")
+        self.measured.setToolTip("A distance, angle or dihedral for each measurement made in "
+                                 "the viewer on this protein.")  # fmt: skip
+        self.measured.clicked.connect(self.from_measurements)
+        self.edit_button = QPushButton("Edit…")
+        self.edit_button.clicked.connect(self.edit_chosen)
+        self.remove = QPushButton("Remove")
+        self.remove.clicked.connect(self.remove_chosen)
+        buttons = QHBoxLayout()
+        for widget in (self.add_button, self.preset_button, self.measured):
+            buttons.addWidget(widget)
+        buttons.addStretch(1)
+        buttons.addWidget(self.edit_button)
+        buttons.addWidget(self.remove)
+
+        self.skip = QDoubleSpinBox()
+        self.skip.setRange(0.0, 100_000.0)
+        self.skip.setDecimals(1)
+        self.skip.setSingleStep(0.5)
+        self.skip.setSuffix(" ns")
+        self.skip.setToolTip("Frames in the first part of production are left out, while the "
+                             "complex settles. An RMSD against the first frame is measured "
+                             "against the first frame kept.")  # fmt: skip
+        self.stride = QSpinBox()
+        self.stride.setRange(1, 1000)
+        self.stride.setToolTip("Measure every n-th frame: faster on a long run.")
+        for box in (self.skip, self.stride):
+            box.valueChanged.connect(lambda *_: self._update())
+        self.analyze_button = QPushButton("Analyze")
+        self.analyze_button.setDefault(True)
+        self.analyze_button.clicked.connect(self.analyze)
+        form = QFormLayout()
+        form.addRow("Run", self.run_box)
+        footer = QHBoxLayout()
+        footer.addWidget(self._labelled("Skip First", self.skip))
+        footer.addWidget(self._labelled("Stride", self.stride))
+        footer.addStretch(1)
+        footer.addWidget(self.analyze_button)
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(4, 4, 4, 4)
+        layout.addLayout(form)
+        layout.addWidget(self.table, 1)
+        layout.addLayout(buttons)
+        layout.addLayout(footer)
+        self.fill_runs(run)
+
+    @staticmethod
+    def _labelled(text: str, field: QWidget) -> QWidget:
+        box = QWidget()
+        row = QHBoxLayout(box)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(QLabel(text))
+        row.addWidget(field)
+        return box
+
+    # -- contents -----------------------------------------------------------------------------
+    def fill_runs(self, run: str | None = None) -> None:
+        """List the document's runs, *run* (else the one chosen now) chosen."""
+        keep = run if run is not None else self.run_key
+        self.run_box.blockSignals(True)
+        self.run_box.clear()
+        for made in self._calls.runs() if self._calls is not None else []:
+            self.run_box.addItem(made.label, (made.key, made.protein))
+        found = next((i for i in range(self.run_box.count())
+                      if self.run_box.itemData(i)[0] == keep), 0)  # fmt: skip
+        self.run_box.setCurrentIndex(found)
+        self.run_box.blockSignals(False)
+        self.fill()
+
+    @property
+    def run_key(self) -> str:
+        data = self.run_box.currentData()
+        return data[0] if isinstance(data, tuple) else ""
+
+    @property
+    def protein(self) -> str:
+        data = self.run_box.currentData()
+        return data[1] if isinstance(data, tuple) else ""
+
+    def fill(self) -> None:
+        chosen = set(self.chosen())
+        self.table.blockSignals(True)
+        self.table.clearContents()
+        self.table.setRowCount(0)
+        for measure in self.measures.of(self.protein) if self.protein else ():
+            self._row(measure)
+        for row in range(self.table.rowCount()):
+            if self.table.item(row, 0).data(KEY) in chosen:
+                self.table.selectRow(row)
+        self.table.blockSignals(False)
+        self._update()
+        self.titleChanged.emit(self.title())
+
+    def _row(self, measure: Measure) -> None:
+        row = self.table.rowCount()
+        self.table.insertRow(row)
+        calls = self._calls
+        atoms = calls.describe(measure) if calls is not None else ""
+        settings = calls.settings(measure) if calls is not None else ""
+        for column, text in enumerate((measure.name, TITLES[measure.kind], atoms, settings)):
+            item = QTableWidgetItem(text)
+            item.setToolTip(text)
+            self.table.setItem(row, column, item)
+        self.table.item(row, 0).setData(KEY, measure.key)
+
+    def chosen(self) -> list[str]:
+        """The keys of the measures chosen in the table."""
+        rows = sorted({index.row() for index in self.table.selectionModel().selectedRows()})
+        keys = [self.table.item(row, 0).data(KEY) for row in rows]
+        return [key for key in keys if isinstance(key, str)]
+
+    def problem(self) -> str:
+        if self._calls is None:
+            return "Closed"
+        if not self.run_key:
+            return "This document has no run"
+        if not self.measures.of(self.protein):
+            return "Add something to measure"
+        return self._calls.problem(self.run_key, self.skip.value(), self.stride.value())
+
+    def _update(self) -> None:
+        here = bool(self.protein) and self._calls is not None
+        for widget in (self.add_button, self.preset_button, self.measured):
+            widget.setEnabled(here)
+        chosen = self.chosen()
+        self.edit_button.setEnabled(len(chosen) == 1)
+        self.remove.setEnabled(bool(chosen))
+        problem = self.problem()
+        self.analyze_button.setEnabled(not problem)
+        self.analyze_button.setToolTip(f"⚠ {problem}" if problem else
+                                       "Measure the run's frames; the results open in tables "
+                                       "of their own, with plots.")  # fmt: skip
+
+    def title(self) -> str:
+        count = len(self.measures.of(self.protein)) if self.protein else 0
+        return f"Trajectory Analysis · {count}" if count else "Trajectory Analysis"
+
+    # -- actions ------------------------------------------------------------------------------
+    def add(self, kind: str) -> None:
+        if self._calls is not None and self.protein:
+            self._calls.add(self.protein, kind)
+
+    def preset(self, key: str) -> None:
+        if self._calls is not None and self.protein:
+            self._calls.preset(self.protein, key)
+
+    def from_measurements(self) -> None:
+        if self._calls is not None and self.protein:
+            self._calls.from_measurements(self.protein)
+
+    def edit_chosen(self) -> None:
+        chosen = self.chosen()
+        measure = self.measures.get(chosen[0]) if len(chosen) == 1 else None
+        if measure is not None and self._calls is not None:
+            self._calls.edit(measure)
+
+    def remove_chosen(self) -> None:
+        for key in self.chosen():
+            self.measures.remove(key)
+
+    def analyze(self):
+        if self.problem() or self._calls is None:
+            return None
+        return self._calls.analyze(self.run_key, self.skip.value(), self.stride.value())
+
+    def state(self) -> dict:
+        return {"run": self.run_key} if self.run_key else {}
+
+    def close_panel(self) -> None:
+        for stop in self._stops:
+            stop()
+        self._stops = []
+        self._calls = None
