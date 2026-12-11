@@ -239,7 +239,7 @@ class TestWhenARunFinishes:
 
         opened = []
         ctx = context(filled(window))
-        window.open_table = lambda table, message="": opened.append((table, message))
+        window.open_table = lambda table, message="", parts=None: opened.append((table, message))
         finish(ctx, self._made(), "Analogs", append=False)
         assert len(opened) == 1
         table, message = opened[0]

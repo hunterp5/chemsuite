@@ -131,6 +131,15 @@ def test_long_and_wide_data_give_the_same_table(window, qtbot) -> None:
     assert parts["dose_response"]["unit"] == "µM" and parts["dose_response"]["percent"] is True
 
 
+def test_the_layout_follows_the_table_not_the_last_run(window, qtbot) -> None:
+    from chemsuite.app.document.tools import ToolContext
+
+    ToolContext(window).set_tool_options("doseresponse", {"layout": "long", "unit": "nM"})
+    dialog = a_dialog(window, qtbot, wide_table())
+    assert dialog.is_wide() and dialog.unit.currentText() == "nM"  # the unit is remembered
+    assert dict(dialog.wide_columns())["% inh 30 nM"] == pytest.approx(30.0)
+
+
 def test_a_unit_change_converts_the_concentrations_given(window, qtbot) -> None:
     dialog = a_dialog(window, qtbot, wide_table())
     dialog.set_wide_concentration("% inh 10 nM", 0.5)  # typed by hand

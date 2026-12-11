@@ -248,7 +248,7 @@ def test_screening_a_file_opens_the_hits(chem, qtbot, tmp_path) -> None:
     path = tmp_path / "library.smi"
     path.write_text("CCO one\nCCCO two\nc1ccccc1 three\nCCCCO four\n", encoding="utf-8")
     opened = []
-    chem.open_table = lambda table, message="": opened.append((table, message))
+    chem.open_table = lambda table, message="", parts=None: opened.append((table, message))
     dialog = chem.open_tool("similarity")
     dialog.where.set_value("file")
     assert dialog.status.text() == "Choose a library file to screen."

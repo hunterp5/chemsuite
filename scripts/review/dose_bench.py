@@ -169,6 +169,50 @@ def _close(a: float, b: float) -> bool:
     return abs(a - b) <= max(1e-3 * abs(b), 1e-2)
 
 
+def _unidentifiable(c, d, t) -> bool:
+    """Whether either fit of a curve is shallow, steep, wide in CI or at the hill bound."""
+    from chemsuite.doseresponse.model import HILL_BOUND
+
+    ours_bad = {"shallow", "steep", "wide CI"} & set(c.verdict.flags) or (
+        abs(c.fit.hill) >= HILL_BOUND * 0.999
+    )
+    hill = abs(float(d["hill"]))
+    width = float(d["ci_high"]) - float(d["ci_low"])
+    return bool(ours_bad or not t.shallow <= hill <= t.steep or not width <= t.wide_ci)
+
+
+def _agreement(complete, theirs, ours, t):
+    """Gate 1 as amended on 2026-12-11: agreement with drc on the complete curves where both
+    converge and neither fit is unidentifiable; and the curves left out whose disagreement
+    our own fit does not flag (there should be none)."""
+    from chemsuite.doseresponse.model import HILL_BOUND
+
+    agree, compared, misses, left_out, unflagged_left_out = 0, 0, [], 0, []
+    for i in complete:
+        d, c = theirs[i], ours[i]
+        if d["ok"] != "1" or c is None or not c.fit.ok:
+            continue
+        hill, bottom, top = _canonical(float(d["hill"]), float(d["bottom"]), float(d["top"]))
+        if abs(hill) >= HILL_BOUND:
+            continue
+        f = c.fit
+        same = (abs(f.log_ic50 - float(d["log10_ic50"])) <= 1e-3 and _close(f.hill, hill)
+                and _close(f.top, top) and _close(f.bottom, bottom))  # fmt: skip
+        if _unidentifiable(c, d, t):
+            left_out += 1
+            # the amendment's check: a disagreement left out carries a flag of our own
+            if not same and not ({"shallow", "steep", "wide CI"} & set(c.verdict.flags)
+                                 or abs(f.hill) >= HILL_BOUND * 0.999):  # fmt: skip
+                unflagged_left_out.append(i)
+            continue
+        compared += 1
+        agree += same
+        if not same:
+            misses.append((i, round(f.log_ic50 - float(d["log10_ic50"]), 5),
+                           round(f.sse - float(d["sse"]), 6)))  # fmt: skip
+    return agree, compared, misses, left_out, unflagged_left_out
+
+
 def compare(out: Path, workers: int) -> None:
     import time
     from concurrent.futures import ProcessPoolExecutor
@@ -198,23 +242,8 @@ def compare(out: Path, workers: int) -> None:
             crashes.append(f"{i}: {err!r}")
     complete = [i for i, t in enumerate(truth) if t["kind"] == "complete"]
 
-    # Gate 1: agreement with drc on complete curves where both converge
-    agree, compared, misses = 0, 0, []
-    for i in complete:
-        d, c = theirs[i], ours[i]
-        if d["ok"] != "1" or c is None or not c.fit.ok:
-            continue
-        hill, bottom, top = _canonical(float(d["hill"]), float(d["bottom"]), float(d["top"]))
-        if abs(hill) >= HILL_BOUND:
-            continue
-        compared += 1
-        f = c.fit
-        same = (abs(f.log_ic50 - float(d["log10_ic50"])) <= 1e-3 and _close(f.hill, hill)
-                and _close(f.top, top) and _close(f.bottom, bottom))  # fmt: skip
-        agree += same
-        if not same:
-            misses.append((i, round(f.log_ic50 - float(d["log10_ic50"]), 5),
-                           round(f.sse - float(d["sse"]), 6)))  # fmt: skip
+    gate1 = _agreement(complete, theirs, ours, asymptotic.thresholds)
+    agree, compared, misses, left_out, unflagged_left_out = gate1
     # Gate 2: never a worse optimum
     worse = []
     for i, c in enumerate(ours):
@@ -265,7 +294,10 @@ def compare(out: Path, workers: int) -> None:
     }  # fmt: skip
     report = {
         "1 agreement": {"agree": agree, "compared": compared, "share": agree / compared,
-                        "gate": ">= 0.99", "pass": agree / compared >= 0.99,
+                        "left out (unidentifiable)": left_out,
+                        "left-out misses without our flag": unflagged_left_out[:10],
+                        "gate": ">= 0.99, every left-out miss flagged",
+                        "pass": agree / compared >= 0.99 and not unflagged_left_out,
                         "first misses (curve, dlogIC50, dSSE)": misses[:10]},
         "2 never worse": {"worse": len(worse), "pass": not worse, "first": worse[:10]},
         "3 coverage": {"asymptotic": covered([ours[i] for i in complete]),

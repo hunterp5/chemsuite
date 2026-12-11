@@ -89,7 +89,9 @@ class Opened:
 
 def opening(window) -> list[Opened]:
     opened: list[Opened] = []
-    window.open_table = lambda table, message="": opened.append(Opened(table)) or opened[-1]
+    window.open_table = lambda table, message="", parts=None: (
+        opened.append(Opened(table)) or opened[-1]
+    )
     return opened
 
 

@@ -57,7 +57,10 @@ Two consequences for the gates:
 
 1. **Agreement:** on the complete curves where both converge, log10 IC50 within 1e-3 log units
    of drc's, and Hill, top and bottom within 1e-3 relative (or 1e-2 absolute for values near
-   zero), on at least 99% of curves. Every disagreement is listed.
+   zero), on at least 99% of curves. Every disagreement is listed. *Amended 2026-12-11 (see
+   E1 results):* only curves that neither fit flags shallow, steep, wide CI or at the hill
+   bound are counted, and every disagreement left out must carry one of those flags from our
+   fit.
 2. **Never a worse optimum:** on every curve, edge cases included, our SSE ≤ drc's SSE × (1 +
    1e-6) whenever our |Hill| is under the bound and drc's is too.
 3. **Coverage:** the asymptotic 95% CI covers the true log10 IC50 on 93–97% of complete
@@ -99,7 +102,8 @@ Evaluated in this order, on the fitted curve over the tested range `[x_lo, x_hi]
 
 | Gate | Measured | Threshold | Verdict |
 |---|---|---|---|
-| 1 Agreement with drc | 1,926 of 1,983 (97.1%) | ≥ 99% | **fails as frozen**, see below |
+| 1 Agreement with drc, as frozen | 1,926 of 1,983 (97.1%) | ≥ 99% | failed as frozen, see below |
+| 1 Agreement with drc, as amended | 1,636 of 1,636 (100%); 347 left out as unidentifiable, every left-out disagreement flagged by our fit | ≥ 99%, all flagged | passes |
 | 2 Never a worse optimum | 0 curves worse | 0 | passes |
 | 3 Coverage, asymptotic | 94.65% | 93–97% | passes |
 | 3 Coverage, profile likelihood | 94.90% | 93–97% | passes |
@@ -141,8 +145,8 @@ so two correct optimizers (or drc from two starts) part by more than 1e-3. Like 
 gate replaced in E0, gate 1 as frozen measures identifiability, not the fitter.
 
 **Approved by the user (2026-12-11), so gate 1 passes as amended:** gate 1 counts only the curves that neither fit flags
-`shallow`, `steep`, `wide CI` or at the hill bound (1,654 of the 2,000 complete curves; agreement
-there is 100%); gate 2 stays over every curve; and a new check holds that every curve left out of
+`shallow`, `steep`, `wide CI` or at the hill bound (1,636 of the 1,983 compared; agreement
+there is 100%; `compare` reports it, with drc's flags taken from its hill and CI); gate 2 stays over every curve; and a new check holds that every curve left out of
 gate 1 carries such a flag (57 of 57 do).
 
 What a chemist will see on these curves: a shallow, ill-determined curve can still be reported

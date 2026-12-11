@@ -245,7 +245,7 @@ class TestWhenACampaignEnds:
         ctx = context(window)
         part = self._part(ctx, tmp_path)
         opened: list = []
-        window.open_table = lambda table, message="": opened.append((table, message))
+        window.open_table = lambda table, message="", parts=None: opened.append((table, message))
         finish(ctx, part, "now", self._made(), "De novo", LearnOptions(steps=100), append=False)
         table, message = opened[0]
         assert len(table) == 2
@@ -263,7 +263,7 @@ class TestWhenACampaignEnds:
 
         ctx = context(window)
         part = self._part(ctx, tmp_path)
-        window.open_table = lambda table, message="": None
+        window.open_table = lambda table, message="", parts=None: None
         finish(ctx, part, "now", self._made(7), "De novo", LearnOptions(steps=100), append=False)
         found = part.find("now")
         assert found is not None

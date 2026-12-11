@@ -148,7 +148,7 @@ def test_enumerate_every_combination_opens_a_library(chem, qtbot) -> None:
     # 3 distinct acids × 2 distinct amines
     assert dialog.primary.text() == "Enumerate 6 Combinations"
     opened = []
-    chem.open_table = lambda table, message="": opened.append((table, message))
+    chem.open_table = lambda table, message="", parts=None: opened.append((table, message))
     dialog.run()
     qtbot.waitUntil(lambda: bool(opened), timeout=20_000)
     library, message = opened[0]
@@ -169,7 +169,7 @@ def test_enumerate_from_a_building_block_file(chem, qtbot, tmp_path) -> None:
     assert "choose columns" in dialog.status.text()
     dialog.mode.set_value("all")
     opened = []
-    chem.open_table = lambda table, message="": opened.append((table, message))
+    chem.open_table = lambda table, message="", parts=None: opened.append((table, message))
     dialog.run()
     qtbot.waitUntil(lambda: bool(opened), timeout=20_000)
     assert "6 products from 9 combinations" in opened[0][1]
@@ -249,7 +249,7 @@ def test_library_columns_take_the_roles_of_a_named_template(chem, qtbot) -> None
     dialog.sources[0].setCurrentText("Acid")
     dialog.sources[1].setCurrentText("Amine")
     opened = []
-    chem.open_table = lambda table, message="": opened.append((table, message))
+    chem.open_table = lambda table, message="", parts=None: opened.append((table, message))
     dialog.run()
     qtbot.waitUntil(lambda: bool(opened), timeout=20_000)
     assert opened[0][0].column_names == ["Carboxylic acid", "Amine", "Product"]

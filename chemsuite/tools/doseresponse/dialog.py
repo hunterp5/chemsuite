@@ -193,8 +193,8 @@ class FitCurvesDialog(ToolDialog):
             box.currentIndexChanged.connect(lambda _i: self.refresh())
         self.wide.itemChanged.connect(lambda _item: self.refresh())
         self.rows.changed.connect(lambda *_: self.refresh())
+        # the layout is not remembered: the table's own headers say which it is
         fields = {
-            "layout": self.layout_choice,
             "unit": self.unit,
             "potency": self.potency,
             "percent": self.percent,
