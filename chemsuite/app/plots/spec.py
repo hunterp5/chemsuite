@@ -23,6 +23,15 @@ from chemsuite.plotting.style import DEFAULT_MAP
 
 Range = tuple[float | None, float | None]
 
+#: the kinds whose X and Y axes can be drawn on a log scale (a histogram's X only for numbers)
+LOG_AXES: dict[str, tuple[bool, bool]] = {
+    "scatter": (True, True),
+    "line": (True, True),
+    "density": (True, True),
+    "histogram": (True, False),
+    "box": (False, True),
+}
+
 
 @dataclass(frozen=True)
 class PlotSpec:
@@ -33,6 +42,8 @@ class PlotSpec:
     z_label: str = ""
     x: str | None = None
     y: str | None = None
+    log_x: bool = False  # X drawn on a log10 scale (a key of LOG_AXES only)
+    log_y: bool = False
     color: str | None = None
     size: str | None = None
     bins: int | None = None  # None: automatic

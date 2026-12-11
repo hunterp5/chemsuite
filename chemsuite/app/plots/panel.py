@@ -75,6 +75,7 @@ from .finder import Finder, Runner
 from .graph import GRAPH_KINDS, NETWORK, TMAP, GraphFinder, GraphRenderer
 from .gtm import GTM, GtmRenderer
 from .live_resize import LivePlotWidget
+from .log_axis import PlotAxis
 from .renderers import RENDERERS
 from .spec import Hover, PlotSpec
 from .view_box import BOX, LASSO, ZOOM, SelectViewBox
@@ -184,7 +185,8 @@ class PlotPanel(ToolPanel):
         self._glyphs[export] = "export"
 
         self.view_box = SelectViewBox()
-        self.plot_widget = LivePlotWidget(viewBox=self.view_box)
+        axes = {side: PlotAxis(side) for side in ("bottom", "left")}
+        self.plot_widget = LivePlotWidget(viewBox=self.view_box, axisItems=axes)
         self.plot = self.plot_widget.getPlotItem()
         self.plot.showGrid(x=True, y=True, alpha=0.15)
         self.plot.setMenuEnabled(False)
@@ -315,6 +317,10 @@ class PlotPanel(ToolPanel):
                 self.renderer.data = finder.result(spec, oids)
                 self.renderer.waiting = finder.message
             self.summary.setText(self.renderer.build(self.table, spec, oids))
+            # the renderer drew log10 values; the axes only label them (never PlotItem's own
+            # log mode, which would transform its lines a second time)
+            self.plot.getAxis("bottom").setLogMode(spec.log_x)
+            self.plot.getAxis("left").setLogMode(spec.log_y)
             self.plot.setTitle(spec.plot_title or None, color=PLOT_INK.name(), size=TITLE_SIZE)
             for side, label in (("bottom", spec.x_label), ("left", spec.y_label)):
                 if label:  # the renderer named the axis after its column
@@ -324,6 +330,7 @@ class PlotPanel(ToolPanel):
         self._active().show_selection(self.selection.oids)
         self.update_pinned()
         axes = (spec.kind, spec.x, spec.y, spec.bins, spec.aggregate, spec.columns)
+        axes += (spec.log_x, spec.log_y)  # a log axis puts the points somewhere else
         if isinstance(self.renderer, ConstellationRenderer | GraphRenderer):
             axes += (id(self.renderer.data),)  # a new map fits the view to it
         if isinstance(self.renderer, GtmRenderer):

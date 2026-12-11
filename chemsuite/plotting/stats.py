@@ -90,8 +90,16 @@ class BoxStats:
     high: float
     mean: float
 
-    def describe(self) -> str:
-        return f"n = {self.n:,} · median {self.median:.3g} · IQR {self.q1:.3g} to {self.q3:.3g}"
+    def describe(self, *, log: bool = False) -> str:
+        """The summary; *log*: the stats were taken of log10 values, shown as the values."""
+
+        def shown(value: float) -> float:
+            return 10**value if log else value
+
+        return (
+            f"n = {self.n:,} · median {shown(self.median):.3g} · "
+            f"IQR {shown(self.q1):.3g} to {shown(self.q3):.3g}"
+        )
 
 
 def box_stats(values: np.ndarray) -> BoxStats | None:

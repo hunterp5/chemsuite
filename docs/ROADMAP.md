@@ -189,10 +189,8 @@ modified.
     its reverse switch).
   - ✅ A density mode for 200k points (the **Density** kind, on `plotting.data.density_grid`).
   - ✅ A radar plot for MPO profiles (the **Radar** kind, its axes in `spec.columns`).
-  - **Marker shapes** — still one shape for every series.
-  - **Several Y columns on one plot** — `spec.y` is one column; only Radar takes a set.
-  - **Saved plot templates** — a plot's choices are saved with the document, but there is no
-    named template to apply to another one.
+  - Marker shapes, several Y columns and saved plot templates moved to §7.0j (plots to
+    industry standard, 2026-12-10).
 - ✅ **Desirability curves** (done 2026-12-03): the MPO dialog and the campaign's objective grid
   both draw the chosen row's curve under the grid (`app/widgets/curve_view.py`), over a histogram
   of the values it scores, with the mean and the share above 0.5. Every point of the curve drags
@@ -841,6 +839,45 @@ Also still open from the plan's own questions: **docking and route counts as end
 cost seconds a molecule and so need a budget rather than a place in the objective's list. The
 **five upstream defects** phase 0 found are still worth reporting to MolecularAI.
 
+### 7.0j Plots to industry standard (added 2026-12-10)
+
+Measured against Spotfire, DataWarrior, Prism, JMP and StarDrop. chemsuite's chemistry plots
+(Constellation, CSN, TMAP, GTM, the MedChem guides, SALI) are ahead of them; the gaps are
+general settings that hold back every kind, and the standard kinds chemists leave the app for.
+Done in this order. Each big phase (dose-response at least) starts in plan mode.
+
+1. ✅ **Log axes** (done 2026-12-10): X and Y of Scatter, Line and Density, a number
+   Histogram's X and a Box Plot's values, saved with the plot (`PlotSpec.log_x`/`log_y`,
+   `spec.LOG_AXES`). The renderers draw log₁₀ values (`plotting.data.xy`, `log_values`) and
+   the axis only labels them (`app/plots/log_axis.py`, decades as plain numbers); rows at or
+   below zero are left out and counted. Not on Bar (no baseline on a log axis) or the MedChem
+   kinds (fixed axes, already logs).
+2. **Dose-response curves**: a four-parameter Hill fit per compound on a log concentration
+   axis, with IC50/EC50 and its confidence interval, Hill slope, top and bottom, written back
+   as columns. Prism's core job; nothing in chemsuite fits one today.
+3. **Heatmap kind**: rows × columns of values (compounds × assays, selectivity panels),
+   optionally clustered with dendrograms; the Statistics correlation matrix drawn as one
+   (today it is a colored `QTableWidget`).
+4. **Observed vs predicted**: the y = x line, ±0.5 and ±1 log-unit bands, R² and RMSE,
+   colored by applicability domain; for the QSAR models.
+5. **Small multiples (trellis)**: any 2D plot split into a grid by a text column, axes shared.
+6. **Error bars on Scatter and Line** (SD, SEM or 95% CI from replicates, or from a column);
+   **several Y columns and a second Y axis**; **marker shapes** by a column (the last two
+   moved here from §5).
+7. **The rest of the shared settings**: point labels from a column, placed without overlap;
+   reference lines and bands with text notes, and a confidence band on fits; axis control
+   (fixed range, reversed, number format); export to PDF with size and DPI, and copy to the
+   clipboard; saved plot templates (from §5).
+8. **The high-value kinds**: points over the Box Plot (violin, strip, swarm); the scatter
+   matrix as a kind (`app/plots/pair_scatter.py` exists, not offered as one); parallel
+   coordinates, brushed and selectable.
+9. **The expected kinds**: waterfall; cumulative distribution and Q-Q; ROC, precision-recall
+   and enrichment curves; residuals and Bland-Altman; contour and 2D density surfaces; pie or
+   donut; stacked and grouped bars.
+10. **The distinctive ones**: plate maps (96/384/1536) and assay QC charts (Z′ per plate,
+    Levey-Jennings); UpSet plots; dendrograms from Cluster…'s hierarchical clustering; a 2D
+    property plot shaded by the MPO desirability.
+
 ### 7a. Proteins: from viewer to medicinal-chemistry workspace (revised 2026-11-11)
 
 Proteins are stored in the document; ligands are table rows linked to their protein by a
@@ -1092,6 +1129,8 @@ and is now the oldest unstarted thing on this roadmap.
 
 What is left, in the order it is worth doing:
 
+0. **Plots to industry standard** (§7.0j, added and started 2026-12-10): log axes first, then
+   dose-response curves, the heatmap and observed vs predicted.
 1. **CYP inhibition** (§6 Tier 1, §7.0f phase C): the scripts are written, the model and the
    tool are not. It finishes a feature already half in the user's hands.
 2. **The pharmacophore work in flight** (§7a 2): H4 (`.ph4` and `.pml`), H5 (matching in the
@@ -1110,8 +1149,7 @@ What is left, in the order it is worth doing:
 6. **Docking's second half** (§7a 2: Gnina, ensembles and consensus, covalent docking with it,
    pocket detection and druggability, PLIF across poses) and **the rest of
    protein editing** (§7a 4). Flexible side chains are done (2026-12-06).
-7. **The remaining small polish**: §5's marker shapes, several Y columns, saved plot templates,
-   the Browser's sort, size and pinning, the cluster browser, Jarvis-Patrick and sphere
+7. **The remaining small polish**: the Browser's sort, size and pinning, the cluster browser, Jarvis-Patrick and sphere
    exclusion; §6's Duplicate Document and Macros; §7.0h's PCoA; CoMSIA; Confab.
    **Chrome done 2026-12-06:** every resizable gap is one width (`app/shell/metrics.py`, a
    ratchet holds it: a splitter's handle was 4 px and a dock separator 6), and the workbench has

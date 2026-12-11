@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import numpy as np
 
 #: Colour maps for number scales: key -> (title, anchor colours, low to high), interpolated
@@ -304,3 +306,30 @@ def parse_range(text: str) -> float | None:
     except ValueError:
         return None
     return value if np.isfinite(value) else None
+
+
+#: a log axis writes its labels as plain numbers inside this range, as 10ⁿ outside it
+PLAIN_LOG_RANGE = (1e-4, 1e5)
+#: a log axis spanning more decades than this labels only the decades
+DECADES_ONLY = 1.5
+_SUPERSCRIPTS = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
+
+
+def log_tick_labels(exponents: Sequence[float], span: float) -> list[str]:
+    """The labels of a log axis's ticks at log10 values *exponents*, on an axis *span* decades
+    long: across several decades only the decades are labeled (1, 10, 100), else every tick."""
+    labels = []
+    for exponent in exponents:
+        decade = abs(exponent - round(exponent)) < 1e-6
+        if span > DECADES_ONLY and not decade:
+            labels.append("")
+            continue
+        value = 10.0**exponent
+        if PLAIN_LOG_RANGE[0] <= value < PLAIN_LOG_RANGE[1]:
+            rounded = float(format(value, ".4g"))  # four figures; commas from a thousand
+            labels.append(f"{rounded:,.0f}" if rounded >= 1000 else format(rounded, "g"))
+        else:
+            power = round(exponent) if decade else int(np.floor(exponent))
+            mantissa = "" if decade else format(value / 10.0**power, ".2g") + "×"
+            labels.append(f"{mantissa}10{str(power).translate(_SUPERSCRIPTS)}")
+    return labels

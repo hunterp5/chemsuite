@@ -22,12 +22,20 @@ import numpy as np
 import pytest
 
 from chemsuite.core.table import Table
-from chemsuite.plotting.data import BLANK_LABEL, OTHER_LABEL, categories, numbers, xy
+from chemsuite.plotting.data import (
+    BLANK_LABEL,
+    OTHER_LABEL,
+    categories,
+    log_values,
+    numbers,
+    xy,
+)
 from chemsuite.plotting.geometry import box_mask, lasso_mask, nearest
 from chemsuite.plotting.stats import bin_of, histogram_edges, linear_fit
 from chemsuite.plotting.style import (
     COLOR_MAPS,
     DEFAULT_MAP,
+    log_tick_labels,
     marker_sizes,
     parse_range,
     scale_bins,
@@ -54,6 +62,25 @@ def test_xy_drops_rows_missing_a_coordinate(table: Table) -> None:
     assert data.x.tolist() == [1, 2, 5] and data.y.tolist() == [2, 4, 10]
     assert data.missing == 2
     assert np.isnan(numbers(table, "y", table.oids)[3])
+
+
+def test_a_log_axis_takes_log10_and_counts_rows_at_or_below_zero() -> None:
+    t = Table()
+    values = {"x": ["10", "0", "-5", "1000", ""], "y": ["1", "2", "3", "100", "4"]}
+    t.add_rows(values, undoable=False)
+    data = xy(t, "x", "y", t.oids, log_x=True)
+    assert data.x.tolist() == [1.0, 3.0] and data.y.tolist() == [1.0, 100.0]
+    assert data.missing == 1 and data.nonpositive == 2
+    both = xy(t, "x", "y", t.oids, log_x=True, log_y=True)
+    assert both.y.tolist() == [0.0, 2.0]
+    assert xy(t, "x", "y", t.oids).nonpositive == 0
+
+
+def test_log_values_leave_blanks_uncounted() -> None:
+    logged, below = log_values(np.array([100.0, 0.0, np.nan, -1.0, 0.1]))
+    assert below == 2
+    assert logged[0] == 2.0 and logged[4] == pytest.approx(-1.0)
+    assert np.isnan(logged[[1, 2, 3]]).all()
 
 
 def test_categories_by_frequency_with_other_and_blank(table: Table) -> None:
@@ -263,3 +290,13 @@ def test_activity_landscape_surface() -> None:
     finite = surface.heights[np.isfinite(surface.heights)]
     assert finite.min() >= 5.0 - 1e-9 and finite.max() <= 8.0 + 1e-9
     assert landscape(x[:2], y[:2], z[:2]) is None
+
+
+def test_log_ticks_label_decades_as_plain_numbers_then_powers() -> None:
+    # across several decades only the decades are labeled
+    assert log_tick_labels([-3, -2.7, 0, 1, 4, 5, -5], span=8) == [
+        "0.001", "", "1", "10", "10,000", "10⁵", "10⁻⁵",
+    ]  # fmt: skip
+    # within a decade every tick is labeled
+    assert log_tick_labels([0, np.log10(2), np.log10(5)], span=1) == ["1", "2", "5"]
+    assert log_tick_labels([np.log10(3e6)], span=1) == ["3×10⁶"]

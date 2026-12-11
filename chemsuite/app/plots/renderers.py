@@ -33,7 +33,14 @@ from PySide6.QtWidgets import QGraphicsPolygonItem
 from chemsuite.analysis.medchem_space import GUIDES, Guide
 from chemsuite.core.table import Table
 from chemsuite.core.table.columns import NUMBER
-from chemsuite.plotting.data import BLANK_LABEL, OTHER_LABEL, categories, numbers, xy
+from chemsuite.plotting.data import (
+    BLANK_LABEL,
+    OTHER_LABEL,
+    categories,
+    log_values,
+    numbers,
+    xy,
+)
 from chemsuite.plotting.geometry import box_mask, jitter, lasso_mask, nearest
 from chemsuite.plotting.stats import (
     AGGREGATES,
@@ -75,6 +82,16 @@ def color_map(key: str, reverse: bool = False) -> pg.ColorMap:
     anchors = COLOR_MAPS.get(key, COLOR_MAPS[DEFAULT_MAP])[1]
     colors = anchors[::-1] if reverse else anchors
     return pg.ColorMap(np.linspace(0.0, 1.0, len(colors)), [(*c, 255) for c in colors])
+
+
+def _shown(value: float, log: bool) -> float:
+    """A coordinate as the axis labels it: on a log axis, the value whose log10 it is."""
+    return 10**value if log else value
+
+
+def _below_zero(count: int) -> list[str]:
+    """The status part for rows a log axis leaves out."""
+    return [f"{count:,} rows at or below zero left out (log axis)"] if count else []
 
 
 def _brush(rgb: tuple[int, int, int], alpha: int = 200):
@@ -129,7 +146,7 @@ class ScatterRenderer:
         if guide is not None and not (spec.x in table and spec.y in table):
             needed = " and ".join(c for c in (spec.x, spec.y) if c not in table)
             return f"No {needed} column: use Plot ▸ MedChem ▸ {guide.title}…"
-        data = xy(table, spec.x, spec.y, oids)
+        data = xy(table, spec.x, spec.y, oids, log_x=spec.log_x, log_y=spec.log_y)
         self.oids, self.x, self.y = data.oids, data.x, data.y
         self._draw_guide(guide)
         self._draw_points(table, spec)
@@ -138,8 +155,10 @@ class ScatterRenderer:
         parts = [f"{len(self.oids):,} points"]
         if data.missing:
             parts.append(f"{data.missing:,} rows without both values")
+        parts += _below_zero(data.nonpositive)
         if spec.fit:
             parts.extend(self._draw_fits(spec))
+            parts += ["fitted to the log₁₀ values"] if spec.log_x or spec.log_y else []
         return " · ".join(parts)
 
     def _draw_points(self, table: Table, spec: PlotSpec) -> None:
@@ -330,12 +349,14 @@ class HistogramRenderer:
         self.oids = oids
         if table.kind(spec.x) == NUMBER:
             values = numbers(table, spec.x, oids)
+            values, below = log_values(values) if spec.log_x else (values, 0)
             edges = histogram_edges(values, spec.bins)
             self.bins = bin_of(values, edges)
             self.left, self.right = edges[:-1], edges[1:]
             self.labels = None
-            missing = int((self.bins < 0).sum())
-            fit = fit_distribution(values, spec.curve) if spec.curve else None
+            missing = int((self.bins < 0).sum()) - below
+            curve = spec.curve if not spec.log_x else None
+            fit = fit_distribution(values, curve) if curve else None
         else:
             cats = categories(table, spec.x, oids, limit=40)
             self.bins = cats.codes
@@ -345,7 +366,7 @@ class HistogramRenderer:
             self.plot.getAxis("bottom").setTicks(
                 [[(i, label[:18]) for i, label in enumerate(cats.labels)]]
             )
-            missing = 0
+            missing = below = 0
             fit = None
         nbins = len(self.left)
         self.counts = np.bincount(self.bins[self.bins >= 0], minlength=nbins).astype(float)
@@ -363,6 +384,7 @@ class HistogramRenderer:
         status = f"{int(self.counts.sum()):,} rows in {nbins} {unit}"
         if missing:
             status += f" · {missing:,} blank or not a number"
+        status += "".join(" · " + part for part in _below_zero(below))
         if fit is not None:
             xs, ys = fit.curve(edges)
             self._curve = self.plot.plot(xs, ys, pen=pg.mkPen((40, 40, 40), width=2))
@@ -424,7 +446,8 @@ class HistogramRenderer:
         if self.labels is not None:
             title = self.labels[i]
         else:
-            title = f"{self.left[i]:.4g} to {self.right[i]:.4g}"
+            log = self.spec.log_x
+            title = f"{_shown(self.left[i], log):.4g} to {_shown(self.right[i], log):.4g}"
         return Hover(None, title, (f"{int(self.counts[i]):,} rows",))
 
 
@@ -455,12 +478,13 @@ class BoxRenderer(ScatterRenderer):
 
     def build(self, table: Table, spec: PlotSpec, oids: np.ndarray) -> str:
         self.clear()
-        self.spec = PlotSpec(kind="box", x=spec.x, y=spec.y)
+        self.spec = PlotSpec(kind="box", x=spec.x, y=spec.y, log_y=spec.log_y)
         if not spec.y or spec.y not in table:
             return "Choose a number column."
         values = numbers(table, spec.y, oids)
+        values, below = log_values(values) if spec.log_y else (values, 0)
         ok = np.isfinite(values)
-        missing = int((~ok).sum())
+        missing = int((~ok).sum()) - below
         self.oids, self.y = oids[ok], values[ok]
         if spec.x and spec.x in table:
             cats = categories(table, spec.x, self.oids, limit=self.MAX_GROUPS)
@@ -488,7 +512,8 @@ class BoxRenderer(ScatterRenderer):
         self.plot.setLabel("left", spec.y)
         groups = len(self.labels)
         status = f"{len(self.oids):,} values in {groups} group{'s' if groups != 1 else ''}"
-        return status + (f" · {missing:,} blank or not a number" if missing else "")
+        status += f" · {missing:,} blank or not a number" if missing else ""
+        return status + "".join(" · " + part for part in _below_zero(below))
 
     def _draw_boxes(self) -> None:
         half = self.BOX_HALF
@@ -534,7 +559,7 @@ class BoxRenderer(ScatterRenderer):
         if 0 <= group < len(self.stats) and abs(x - group) <= self.BOX_HALF:
             box = self.stats[group]
             if box is not None and box.low <= y <= box.high:
-                return Hover(None, self.labels[group], (box.describe(),))
+                return Hover(None, self.labels[group], (box.describe(log=self.spec.log_y),))
         return None
 
 
@@ -722,7 +747,7 @@ class DensityRenderer:
         self.spec = spec
         if not spec.x or not spec.y:
             return "Choose number columns for X and Y."
-        data = xy(table, spec.x, spec.y, oids)
+        data = xy(table, spec.x, spec.y, oids, log_x=spec.log_x, log_y=spec.log_y)
         self.oids, self.x, self.y = data.oids, data.x, data.y
         self.grid = density_grid(self.x, self.y, spec.bins)
         self.plot.setLabel("bottom", spec.x)
@@ -744,7 +769,7 @@ class DensityRenderer:
         parts.append(f"densest cell {int(grid.counts.max()):,}")
         if data.missing:
             parts.append(f"{data.missing:,} rows without both values")
-        return " · ".join(parts)
+        return " · ".join(parts + _below_zero(data.nonpositive))
 
     def show_selection(self, selected: frozenset[int] | np.ndarray) -> None:
         chosen = _chosen(selected)
@@ -775,16 +800,12 @@ class DensityRenderer:
         cell, rows = self._cell_rows(x, y)
         if cell is None or not len(rows):
             return None
-        g = self.grid
+        g, spec = self.grid, self.spec
         i, j = cell
-        return Hover(
-            None,
-            f"{len(rows):,} rows",
-            (
-                f"{self.spec.x}: {g.x_edges[i]:.4g} to {g.x_edges[i + 1]:.4g}",
-                f"{self.spec.y}: {g.y_edges[j]:.4g} to {g.y_edges[j + 1]:.4g}",
-            ),
-        )
+        x0, x1 = (_shown(v, spec.log_x) for v in g.x_edges[i : i + 2])
+        y0, y1 = (_shown(v, spec.log_y) for v in g.y_edges[j : j + 2])
+        lines = (f"{spec.x}: {x0:.4g} to {x1:.4g}", f"{spec.y}: {y0:.4g} to {y1:.4g}")
+        return Hover(None, f"{len(rows):,} rows", lines)
 
 
 class RadarRenderer:

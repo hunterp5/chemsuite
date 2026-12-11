@@ -1207,6 +1207,26 @@ A **bar chart** has **Group by** (a text column), **Values** (a number column, o
 count rows), **Summary** (Mean, Median, Sum, Minimum, Maximum or Count) and **Error bars**.
 A **radar plot** has **Axes**: tick the number columns to draw as spokes.
 
+**Log scale.** Tick **X axis** or **Y axis** to draw that axis on a log₁₀ scale, for IC50s,
+concentrations, solubility or clearance. It is offered on X and Y of Scatter, Line and
+Density, on X of a Histogram of a number column, and on the values of a Box Plot. Not on a Bar
+Chart (a bar has no zero to start from on a log axis), nor on the MedChem plots, whose axes
+are fixed.
+
+- Rows whose value is zero or below cannot be drawn on a log axis. They are left out, and the
+  status line counts them apart from blank cells.
+- Across several decades only the decades are labeled (0.001, 1, 10, 10,000; 10⁵ and beyond
+  as powers of ten). Within a decade, the ticks between are labeled too.
+- Everything works in the logged values: a Histogram's bins are equal widths of log₁₀, a Box
+  Plot's quartiles are those of the logged values, and with log Y a Line's replicates join
+  through their geometric mean. Hover cards show the values themselves, not their logs.
+- A **Fit** on a log axis is fitted to the logged values, so a straight line on two log axes is
+  a power law. Its equation is in log₁₀ terms, and the status line says so.
+- With log X on, a Histogram offers no **Curve**: a Normal curve over log bins is the
+  log-normal one.
+- Switching a log axis on or off fits the view to the data again. The choice is saved with the
+  plot.
+
 **Colours and sizes.** These rows appear only where they apply:
 
 | Setting | Shown | What it does |

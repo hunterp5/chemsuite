@@ -441,6 +441,8 @@ def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -
         "z_label": "",
         "x": "MW",
         "y": "pIC50",
+        "log_x": False,
+        "log_y": False,
         "color": "Series",
         "size": None,
         "bins": None,

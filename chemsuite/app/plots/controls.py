@@ -60,7 +60,7 @@ from .graph import (
     TMAP,
 )
 from .gtm import DENSITY, GTM, gtm_maps
-from .spec import PlotSpec, Range
+from .spec import LOG_AXES, PlotSpec, Range
 
 NONE = "(none)"
 KINDS = {
@@ -104,6 +104,8 @@ STATE_KEYS = (
     "z_label",
     "x",
     "y",
+    "log_x",
+    "log_y",
     "color",
     "size",
     "bins",
@@ -235,6 +237,11 @@ class PlotControls(QObject):
         self.errors.setToolTip("± one standard deviation (with Mean)")
         self.drop = QCheckBox("Drop lines")
         self.drop.setToolTip("A line from each point down to the floor, so heights read easily")
+        self.log_x = QCheckBox("X axis")
+        self.log_y = QCheckBox("Y axis")
+        for box in (self.log_x, self.log_y):
+            box.setToolTip("Draw this axis on a log scale (rows at or below zero are left out)")
+        self.log_row = _row(self.log_x, self.log_y)
         self.axes: list[str] = []  # radar spokes
         self.axes_button = QPushButton("None")
         self.axes_button.setToolTip("The number columns drawn as spokes (at least three)")
@@ -264,6 +271,7 @@ class PlotControls(QObject):
             ("X", self.x),
             ("Y", self.y),
             ("Z", self.z),
+            ("Log scale", self.log_row),
             ("Color", self.color),
             ("Size", self.size),
             ("Bins", self.bins),
@@ -303,8 +311,12 @@ class PlotControls(QObject):
         form.addRow("", self.legend)
         self.fill_columns(initial=True)
         self.kind.currentIndexChanged.connect(self._kind_changed)
-        for combo in (self.x, self.y, self.z, self.curve, self.aggregate, self.cmap):
+        for combo in (self.y, self.z, self.curve, self.aggregate, self.cmap):
             combo.currentIndexChanged.connect(self.changed)
+        # a histogram's X decides whether it can be logarithmic; log X hides its Curve
+        self.x.currentIndexChanged.connect(self._column_changed)
+        self.log_x.toggled.connect(self._column_changed)
+        self.log_y.toggled.connect(self.changed)
         for combo in (
             self.structure, self.core_summary, self.layout, self.edge_color, self.fingerprint,
             self.network_fingerprint, self.edge_groups,
@@ -499,6 +511,8 @@ class PlotControls(QObject):
             *self.texts.values(),
             self.x,
             self.y,
+            self.log_x,
+            self.log_y,
             self.z,
             self.color,
             self.size,
@@ -547,6 +561,8 @@ class PlotControls(QObject):
         x, y = name(self.x), name(self.y)
         if guide is not None:  # fixed axes, named after their columns
             x, y = guide.x_column, guide.y_column or y
+        log_x, log_y = self._log_axes(kind)
+        log_x, log_y = log_x and self.log_x.isChecked(), log_y and self.log_y.isChecked()
         return PlotSpec(
             kind=kind,
             plot_title=self.plot_title.text().strip(),
@@ -555,6 +571,8 @@ class PlotControls(QObject):
             z_label=self.z_label.text().strip(),
             x=x if kind not in ("radar", *STRUCTURED) else None,
             y=y if kind in (*XY_KINDS, *MEDCHEM, "box", "bar") else None,
+            log_x=log_x,
+            log_y=log_y,
             color=name(self.color) if kind in (*COLORED, CONSTELLATION) else None,
             size=name(self.size) if kind in SIZED else None,
             bins=self.bins.value() or None
@@ -563,7 +581,7 @@ class PlotControls(QObject):
             fit=self.fit.isChecked() and kind in ("scatter", *MEDCHEM),
             fit_model=self.fit_model.currentData(),
             fit_degree=self.fit_degree.value(),
-            curve=self.curve.currentData() if kind == "histogram" else None,
+            curve=self.curve.currentData() if kind == "histogram" and not log_x else None,
             aggregate=self.aggregate.currentData() if kind == "bar" else "mean",
             errors=self.errors.isChecked() and kind == "bar",
             columns=tuple(self.axes) if kind == "radar" else (),
@@ -593,6 +611,11 @@ class PlotControls(QObject):
             gtm_map=self.gtm_map.currentData(),
             gtm_value=None if name(self.gtm_value) in (None, DENSITY) else name(self.gtm_value),
         )
+
+    def _log_axes(self, kind: str) -> tuple[bool, bool]:
+        """Whether *kind*'s X and Y can be logarithmic now (a histogram's X: numbers only)."""
+        log_x, log_y = LOG_AXES.get(kind, (False, False))
+        return log_x and (kind != "histogram" or self._is_number(self.x)), log_y
 
     def _network_rows(self) -> tuple[QWidget, ...]:
         edges = self.edges.currentData()
@@ -626,6 +649,8 @@ class PlotControls(QObject):
             "z_label": spec.z_label,
             "x": spec.x,
             "y": spec.y,
+            "log_x": self.log_x.isChecked(),
+            "log_y": self.log_y.isChecked(),
             "color": spec.color,
             "size": spec.size,
             "bins": spec.bins,
@@ -681,6 +706,7 @@ class PlotControls(QObject):
             pick["fingerprint"], pick["gtm_map"] = self.fingerprint, self.gtm_map
             pick["network_fingerprint"] = self.network_fingerprint
             checks = {"fit": self.fit, "errors": self.errors, "drop": self.drop}
+            checks["log_x"], checks["log_y"] = self.log_x, self.log_y
             checks["reverse"], checks["labels"] = self.reverse, self.series_labels
             checks["singletons"], checks["legend"] = self.singletons, self.legend
             spins = {"min_compounds": self.min_compounds, "core_percent": self.core_percent}
@@ -821,6 +847,12 @@ class PlotControls(QObject):
             GTM: (self.gtm_map, self.gtm_value, self.color, self.size),
             **{key: self._medchem_rows(key) for key in MEDCHEM},
         }[kind]
+        log_x, log_y = self._log_axes(kind)
+        if log_x and self.log_x.isChecked():  # log bins: a Normal curve would be log-normal
+            shown = tuple(widget for widget in shown if widget is not self.curve)
+        shown += (self.log_row,) if log_x or log_y else ()
+        self.log_x.setVisible(log_x)
+        self.log_y.setVisible(log_y)
         numbered = self._is_number(self.color) and kind in (*COLORED, CONSTELLATION)
         sized = self._is_number(self.size) and kind in SIZED
         shown += (self.colors,) if numbered or kind in MAPPED else ()

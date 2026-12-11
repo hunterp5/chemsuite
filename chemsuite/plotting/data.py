@@ -105,15 +105,40 @@ class XY:
     x: np.ndarray
     y: np.ndarray
     missing: int
+    nonpositive: int = 0  # rows left out because a log axis cannot show zero or below
 
     def __len__(self) -> int:
         return len(self.oids)
 
 
-def xy(table: Table, x: str, y: str, oids: np.ndarray) -> XY:
+def log_values(values: np.ndarray) -> tuple[np.ndarray, int]:
+    """log10 of *values* for a log axis, NaN where a value is zero or below; and how many such
+    values there were (blanks are not counted)."""
+    finite = np.isfinite(values)
+    positive = finite & (values > 0)
+    logged = np.full(len(values), np.nan)
+    logged[positive] = np.log10(values[positive])
+    return logged, int((finite & ~positive).sum())
+
+
+def xy(
+    table: Table, x: str, y: str, oids: np.ndarray, *, log_x: bool = False, log_y: bool = False
+) -> XY:
+    """Points with both values; a log axis takes log10 of its values and leaves out the rows
+    whose value is zero or below, counted apart from the blanks."""
     xs, ys = numbers(table, x, oids), numbers(table, y, oids)
     ok = np.isfinite(xs) & np.isfinite(ys)
-    return XY(oids[ok], xs[ok], ys[ok], int((~ok).sum()))
+    shown = ok.copy()
+    if log_x:
+        shown &= xs > 0
+    if log_y:
+        shown &= ys > 0
+    xs, ys = xs[shown], ys[shown]
+    if log_x:
+        xs = np.log10(xs)
+    if log_y:
+        ys = np.log10(ys)
+    return XY(oids[shown], xs, ys, int((~ok).sum()), int((ok & ~shown).sum()))
 
 
 def shown_oids(table: Table) -> np.ndarray:
