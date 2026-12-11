@@ -24,6 +24,7 @@ from chemsuite.plotting.style import DEFAULT_MAP
 Range = tuple[float | None, float | None]
 DOSE = "dose"  # the Dose-Response kind (``dose.DoseRenderer``)
 HEATMAP = "heatmap"  # the Heatmap kind (``heatmap.HeatmapRenderer``)
+OBSPRED = "obspred"  # Observed vs Predicted (``obspred.ObsPredRenderer``)
 
 #: the kinds whose X and Y axes can be drawn on a log scale (a histogram's X only for numbers)
 LOG_AXES: dict[str, tuple[bool, bool]] = {
@@ -60,6 +61,7 @@ class PlotSpec:
     heat_scaling: str = "none"  # heatmap: a key of plotting.heatmap.SCALINGS
     heat_linkage: str = "average"  # heatmap: a key of plotting.heatmap.LINKAGES
     row_labels: str | None = None  # heatmap: a text column naming the rows
+    bands: bool = True  # observed vs predicted: shade ±0.5 and ±1 about y = x
     z: str | None = None  # 3D: the third axis (the landscape's height)
     drop: bool = False  # 3D scatter: lines from each point down to the floor
     cmap: str = DEFAULT_MAP  # number colours: a key of COLOR_MAPS

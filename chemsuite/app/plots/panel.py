@@ -78,8 +78,9 @@ from .gtm import GTM, GtmRenderer
 from .heatmap import HeatmapRenderer
 from .live_resize import LivePlotWidget
 from .log_axis import PlotAxis
+from .obspred import ObsPredRenderer
 from .renderers import RENDERERS
-from .spec import DOSE, HEATMAP, Hover, PlotSpec
+from .spec import DOSE, HEATMAP, OBSPRED, Hover, PlotSpec
 from .view_box import BOX, LASSO, ZOOM, SelectViewBox
 
 #: what the first mode button does and looks like, in 2D and in 3D
@@ -107,6 +108,7 @@ DRAWN_BY[NETWORK] = GraphRenderer
 DRAWN_BY[GTM] = GtmRenderer
 DRAWN_BY[DOSE] = DoseRenderer
 DRAWN_BY[HEATMAP] = HeatmapRenderer
+DRAWN_BY[OBSPRED] = ObsPredRenderer
 #: what finds the data of the kinds that are computed before they draw
 FOUND_BY: dict[str, type[Finder]] = {CONSTELLATION: CoreFinder, TMAP: GraphFinder}
 FOUND_BY[NETWORK] = GraphFinder

@@ -43,6 +43,7 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.app.document.tools import ToolContext, ToolPanel
+from chemsuite.plotting.agreement import IN_DOMAIN, PREDICTED
 from chemsuite.qsar.features import title_of
 from chemsuite.qsar.metrics import TITLES
 from chemsuite.qsar.model import SUFFIX, Model
@@ -128,6 +129,12 @@ class ModelsPanel(ToolPanel):
         self.apply_button = QPushButton("Apply to Table…")
         self.apply_button.setToolTip("Predict with this model for rows in this document.")
         self.apply_button.clicked.connect(lambda: self.ctx.open_tool("qsar_apply"))
+        self.plot_button = QPushButton("Plot")
+        self.plot_button.setToolTip(
+            "Observed vs Predicted for this model's out-of-fold predictions, colored by its "
+            "applicability domain."
+        )
+        self.plot_button.clicked.connect(self.plot)
         self.refine_button = QPushButton("Refine…")
         self.refine_button.setToolTip("Fit this model again on its rows plus newer data.")
         self.refine_button.clicked.connect(lambda: self.ctx.open_tool("qsar_refine"))
@@ -154,6 +161,7 @@ class ModelsPanel(ToolPanel):
         actions = QHBoxLayout()
         actions.setSpacing(8)
         actions.addWidget(self.apply_button)
+        actions.addWidget(self.plot_button)
         actions.addWidget(self.refine_button)
         actions.addWidget(self.save_button)
         actions.addWidget(self.export_button)
@@ -200,6 +208,7 @@ class ModelsPanel(ToolPanel):
             self.forget_button,
         ):
             button.setEnabled(model is not None)
+        self.plot_button.setEnabled(model is not None and model.recipe.task == "regression")
         if model is None:
             self.headline.setText("This document holds no model yet.")
             for table in (self.scores, self.leaderboard, self.features, self.history):
@@ -231,6 +240,20 @@ class ModelsPanel(ToolPanel):
         _fill(self.history, [_history_row(entry, model.objective) for entry in model.lineage])
 
     # -- the actions -----------------------------------------------------------------------
+    def plot(self) -> None:
+        """Observed vs Predicted on the current model's target and its written columns."""
+        model = self.current()
+        if model is None or model.recipe.task != "regression":
+            return
+        target = model.recipe.target
+        names = self.ctx.table.column_names
+        predicted, domain = f"{target}{PREDICTED}", f"{target}{IN_DOMAIN}"
+        if target not in names or predicted not in names:
+            self.ctx.show_message(f"No {predicted} column: fit the model again to write it.")
+            return
+        panel = self.ctx.open_tool("obspred")
+        panel.set_spec(x=target, y=predicted, color=domain if domain in names else None)
+
     def save_model(self) -> None:
         model = self.current()
         if model is None:

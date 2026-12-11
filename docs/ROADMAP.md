@@ -862,8 +862,9 @@ Done in this order. Each big phase (dose-response at least) starts in plan mode.
    selectivity panels), optionally clustered with dendrograms (Plot ▸ Heatmap,
    `plotting/heatmap.py`, `app/plots/heatmap.py`); the Statistics correlation matrix is drawn
    as one, ordered by 1 − |r| on request (`tools/statistics/matrix_plot.py`).
-4. **Observed vs predicted**: the y = x line, ±0.5 and ±1 log-unit bands, R² and RMSE,
-   colored by applicability domain; for the QSAR models.
+4. ✅ **Observed vs predicted** (done 2026-12-11): the y = x line, ±0.5 and ±1 log-unit
+   bands, n, R², RMSE and MAE, colored by applicability domain; Plot ▸ Observed vs Predicted
+   and the QSAR Models panel's Plot (`app/plots/obspred.py`, `plotting/agreement.py`).
 5. **Small multiples (trellis)**: any 2D plot split into a grid by a text column, axes shared.
 6. **Error bars on Scatter and Line** (SD, SEM or 95% CI from replicates, or from a column);
    **several Y columns and a second Y axis**; **marker shapes** by a column (the last two

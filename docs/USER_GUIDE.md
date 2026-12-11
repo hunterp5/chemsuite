@@ -48,7 +48,7 @@ Each document has its own window. From top to bottom:
   | Data ▸ Table | Operations ▸ (Add Compound, Add Rows, Add Column, Split Column, Join Columns), Statistics |
   | Data ▸ Search | Search Rows, Find and Replace, Advanced Search, Structure and Reaction Search, Clear Highlighting, Show All Rows |
   | Analyze | Scoring ▸ (MPO Score, Selectivity), Dose-Response ▸ (Fit Curves, Review Curves) and Cluster; SAR ▸ (SAR Matrix, Free-Wilson, Hansch, Matched Pairs, Scaffold Tree); QSAR ▸ (Auto QSAR, Apply Model, Refine Model) |
-  | Plot | Scatter, Line, Bar Chart, Histogram, Box Plot, Density, Radar, Dose-Response, Heatmap, 3D Scatter, 3D Landscape, Activity Cliffs; Dimensionality Reduction ▸, Chemical Space ▸, MedChem ▸ |
+  | Plot | Scatter, Line, Bar Chart, Histogram, Box Plot, Density, Radar, Dose-Response, Heatmap, Observed vs Predicted, 3D Scatter, 3D Landscape, Activity Cliffs; Dimensionality Reduction ▸, Chemical Space ▸, MedChem ▸ |
   | Plot ▸ Dimensionality Reduction | PCA, UMAP, t-SNE, PaCMAP; Self-Organizing Map, Generative Topographic Map |
   | Plot ▸ Chemical Space | Constellation Plot, TMAP, Chemical Space Network |
   | Plot ▸ MedChem | BOILED-Egg, Golden Triangle, Lipophilic Efficiency (LipE) |
@@ -1160,6 +1160,7 @@ the toolbar and hover cards follow the theme.
 | **Radar** | Three or more number columns as spokes, each scaled to its own range (centre: lowest, rim: highest). Shows the mean of the plotted rows in grey, and each selected row (up to 12) in its own colour. |
 | **Dose-Response** | Each compound's concentration–response points and fitted curve on a log concentration axis, from a document Fit Curves wrote (its **Points (…)** column). It draws the selected compounds, up to 12 in their own colors with a legend; with none selected, the table's current row (the first 12 plotted when there is none). Points left out of a fit are hollow; an inactive compound shows its points only. Box, lasso and click select the compounds under them. Grayed out in a document without a **Points (…)** column. |
 | **Heatmap** | The plotted rows × the chosen number columns (**Columns**; Plot ▸ Heatmap starts with the first 12) as colored cells: an assay panel or a selectivity profile at a glance. Blank cells are light gray, and rows with no value in any chosen column are left out. **Cluster** orders the rows, the columns or both by hierarchical clustering (Euclidean distance; **Linkage** Average, Complete or Ward) and draws the trees beside them; blank cells take their column's mean for clustering only, and more than 5,000 rows keep the table's order. **Scaling** puts each column on its own scale before it is colored (None, the default, for columns in the same units; Z-score, Min-max or Robust otherwise). **Row labels** names the rows (up to 60 rows), and the color bar beside the plot gives the scale. Click, box and lasso select rows, which are marked at the left edge; hovering a cell shows its value. Grayed out with fewer than two number columns. |
+| **Observed vs Predicted** | A model's predictions (Y) against the measured values (X), on one range so the y = x line runs at 45°. Opened from Plot ▸ Observed vs Predicted, it picks the first **… Predicted** column, its target and its **… In Domain** column; the QSAR Models panel's **Plot** opens it on the current model. **Bands** shades ±0.5 and ±1 about y = x (log units, for a pActivity). The plot's corner gives n, R², RMSE and MAE. With an **In Domain** column as Color, the points are blue inside the applicability domain and orange outside it. Click, box and lasso select rows as on a Scatter. Grayed out without a **… Predicted** column. |
 | **3D Scatter** | Three number columns in a cube you can turn, coloured and sized by others (see below). |
 | **Constellation Plot** | The cores that analog series share, placed in chemical space: each circle is a core, sized by its compounds and coloured by their activity (see below). |
 | **Chemical Space Network** | Compounds joined to those they resemble, or form a matched pair with; each cluster laid out by force (see below). For hundreds to a few thousand compounds. |
@@ -4917,6 +4918,9 @@ they are saved with it and are there when you open it again.
 | Leaderboard | What else was tried and what it scored. A narrow win means the choice of model hardly matters and the features are doing the work. |
 | Features | The features the model ended up using, and where each came from. |
 | History | One line per fit or refit: the date, what was done, how many compounds, and the score. |
+
+**Plot** opens Observed vs Predicted on a number model's out-of-fold predictions (its target on
+X, **… Predicted** on Y), colored by its applicability domain (section 9, Plots).
 
 **Save Model…** writes a `.csqm` file — arrays and text, never code — to use in another
 document or send to a colleague. **A model file carries the compounds it was trained on**,

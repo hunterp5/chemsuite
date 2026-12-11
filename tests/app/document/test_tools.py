@@ -74,7 +74,8 @@ def test_menu_bar_order(window) -> None:
     assert _groups(analyze) == [["Scoring", "Dose-Response", "Cluster…"], ["SAR", "QSAR"]]
     assert _groups(plot) == [
         ["Scatter", "Line", "Bar Chart", "Histogram", "Box Plot", "Density", "Radar",
-         "Dose-Response", "Heatmap", "3D Scatter", "3D Landscape", "Activity Cliffs…"],
+         "Dose-Response", "Heatmap", "Observed vs Predicted",
+         "3D Scatter", "3D Landscape", "Activity Cliffs…"],
         ["Dimensionality Reduction", "Chemical Space", "MedChem"],
     ]  # fmt: skip
     filters = next(a for a in data.actions() if a.text() == "&Filters")

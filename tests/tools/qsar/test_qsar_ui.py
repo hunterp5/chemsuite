@@ -230,6 +230,12 @@ def test_a_fit_writes_its_columns_and_keeps_the_model(chem, qtbot) -> None:
     panel = chem.tool_panels.find("qsar_models")
     assert panel is not None, "the fit opens the models panel"
     assert panel.current() is model
+    assert panel.plot_button.isEnabled()
+    panel.plot_button.click()  # Observed vs Predicted on the fit's out-of-fold columns
+    plot = next(p for p in chem.panels if p.__class__.__name__ == "PlotPanel")
+    spec = plot.spec()
+    assert (spec.kind, spec.x, spec.y) == ("obspred", "LogP", "LogP Predicted")
+    assert spec.color == "LogP In Domain"
 
 
 # -- the document part -----------------------------------------------------------------------

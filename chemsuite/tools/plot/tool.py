@@ -23,6 +23,7 @@ from chemsuite.app.document.tools import Tool, ToolContext
 from chemsuite.app.shell.jobs import QUICK, Job
 from chemsuite.core.table import Table
 from chemsuite.doseresponse.columns import NEEDS_POINTS, points_column
+from chemsuite.plotting.agreement import NEEDS_PREDICTED, predicted_columns
 from chemsuite.plotting.data import number_columns
 
 if TYPE_CHECKING:
@@ -105,6 +106,10 @@ def _needs_numbers(table: Table) -> str:
     return "" if len(number_columns(table)) >= 2 else "Needs at least two number columns"
 
 
+def _needs_predicted(table: Table) -> str:
+    return "" if predicted_columns(table) else NEEDS_PREDICTED
+
+
 def _restore(ctx: ToolContext, state: dict):
     return _open(ctx, str(state.get("kind", "scatter")), state)
 
@@ -183,6 +188,15 @@ TOOLS = [
         needs=_needs_numbers,
         tip="Compounds × number columns (an assay panel, a selectivity profile) as colored "
         "cells, optionally clustered with the trees beside them.",
+    ),
+    Tool(
+        id="obspred",
+        title="Observed vs Predicted",
+        menu=("Plot",),
+        open=lambda ctx: _open(ctx, "obspred"),
+        needs=_needs_predicted,
+        tip="A model's predictions against the measured values, with the y = x line, ±0.5 "
+        "and ±1 bands, R² and RMSE, colored by the applicability domain.",
     ),
     Tool(
         id="scatter3d",

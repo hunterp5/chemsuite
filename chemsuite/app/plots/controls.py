@@ -40,6 +40,7 @@ from chemsuite.analysis.medchem_space import GUIDES
 from chemsuite.analysis.statistics import CURVE_MODELS
 from chemsuite.core.table import Table
 from chemsuite.core.table.columns import NUMBER, STRUCTURE, TEXT
+from chemsuite.plotting.agreement import default_columns
 from chemsuite.plotting.data import colorable_columns, number_columns
 from chemsuite.plotting.heatmap import CLUSTERS, LINKAGES, SCALINGS
 from chemsuite.plotting.stats import AGGREGATES, CURVES
@@ -52,7 +53,7 @@ from .graph import GRAPH_KINDS, NETWORK, TMAP
 from .graph_controls import make_graph_controls
 from .gtm import DENSITY, GTM, gtm_maps
 from .heatmap import MAX_ROW_LABELS
-from .spec import DOSE, HEATMAP, LOG_AXES, PlotSpec, Range
+from .spec import DOSE, HEATMAP, LOG_AXES, OBSPRED, PlotSpec, Range
 
 NONE = "(none)"
 KINDS = {
@@ -65,6 +66,7 @@ KINDS = {
     "radar": "Radar",
     DOSE: "Dose-Response",
     HEATMAP: "Heatmap",
+    OBSPRED: "Observed vs Predicted",
     **{key: guide.title for key, guide in GUIDES.items()},
     "constellation": "Constellation",
     "tmap": "TMAP",
@@ -78,12 +80,12 @@ KINDS_3D = ("scatter3d", "landscape")
 #: scatter plots with fixed axes and their regions or lines behind the points
 MEDCHEM = tuple(GUIDES)
 #: kinds plotting one number column against another
-XY_KINDS = ("scatter", "line", "density", *KINDS_3D)
+XY_KINDS = ("scatter", "line", "density", OBSPRED, *KINDS_3D)
 CONSTELLATION = "constellation"
 #: kinds colouring their points by a column
-COLORED = ("scatter", *MEDCHEM, "line", "scatter3d", *GRAPH_KINDS, GTM)
+COLORED = ("scatter", *MEDCHEM, "line", "scatter3d", *GRAPH_KINDS, GTM, OBSPRED)
 #: kinds sizing their points by a column
-SIZED = ("scatter", *MEDCHEM, "scatter3d", *GRAPH_KINDS, GTM)
+SIZED = ("scatter", *MEDCHEM, "scatter3d", *GRAPH_KINDS, GTM, OBSPRED)
 #: kinds drawn from a structure column
 STRUCTURED = (CONSTELLATION, *GRAPH_KINDS)
 #: kinds always coloured along a colour map (counts, heights)
@@ -143,6 +145,7 @@ STATE_KEYS = (
     "heat_scaling",
     "heat_linkage",
     "row_labels",
+    "bands",
 )
 
 
@@ -239,6 +242,9 @@ class PlotControls(QObject):
         self.errors.setToolTip("± one standard deviation (with Mean)")
         self.drop = QCheckBox("Drop lines")
         self.drop.setToolTip("A line from each point down to the floor, so heights read easily")
+        self.bands = QCheckBox("Bands")
+        self.bands.setChecked(True)
+        self.bands.setToolTip("Shade ±0.5 and ±1 about y = x (log units, for a pActivity)")
         self.log_x = QCheckBox("X axis")
         self.log_y = QCheckBox("Y axis")
         for box in (self.log_x, self.log_y):
@@ -310,10 +316,12 @@ class PlotControls(QObject):
         form.addRow("", self.fit_row)
         form.addRow("", self.errors)
         form.addRow("", self.drop)
+        form.addRow("", self.bands)
         form.addRow("", self.series_labels)
         form.addRow("", self.singletons)
         form.addRow("", self.legend)
         self.fill_columns(initial=True)
+        self._fill_obspred()
         self.kind.currentIndexChanged.connect(self._kind_changed)
         for combo in (self.y, self.z, self.curve, self.aggregate, self.cmap):
             combo.currentIndexChanged.connect(self.changed)
@@ -342,6 +350,7 @@ class PlotControls(QObject):
             self.fit,
             self.errors,
             self.drop,
+            self.bands,
             self.reverse,
             self.series_labels,
             self.legend,
@@ -528,6 +537,7 @@ class PlotControls(QObject):
             self.heat_scaling,
             self.row_labels,
             self.axes_button,
+            self.bands,
         )
 
     # -- the spec -------------------------------------------------------------------------------
@@ -595,6 +605,7 @@ class PlotControls(QObject):
             heat_scaling=self.heat_scaling.currentData(),
             heat_linkage=self.heat_linkage.currentData(),
             row_labels=name(self.row_labels),
+            bands=self.bands.isChecked(),
         )
 
     def _log_axes(self, kind: str) -> tuple[bool, bool]:
@@ -663,6 +674,7 @@ class PlotControls(QObject):
             "heat_scaling": spec.heat_scaling,
             "heat_linkage": spec.heat_linkage,
             "row_labels": spec.row_labels,
+            "bands": self.bands.isChecked(),
         }
 
     def set_values(self, values: Mapping[str, object]) -> None:
@@ -688,6 +700,7 @@ class PlotControls(QObject):
             checks["log_x"], checks["log_y"] = self.log_x, self.log_y
             checks["reverse"], checks["labels"] = self.reverse, self.series_labels
             checks["singletons"], checks["legend"] = self.singletons, self.legend
+            checks["bands"] = self.bands
             spins = {"min_compounds": self.min_compounds, "core_percent": self.core_percent}
             spins["neighbours"], spins["fit_degree"] = self.neighbours, self.fit_degree
             spins["network_neighbors"] = self.network_neighbors
@@ -759,6 +772,7 @@ class PlotControls(QObject):
             "radar": [],
             DOSE: [],
             HEATMAP: [],
+            OBSPRED: numbers,
             "scatter3d": numbers,
             "landscape": numbers,
             CONSTELLATION: [],
@@ -818,6 +832,7 @@ class PlotControls(QObject):
             "radar": (self.axes_button,),
             DOSE: (),
             HEATMAP: self._heat_rows(),
+            OBSPRED: (self.x, self.y, self.color, self.size, self.bands),
             "scatter3d": (self.x, self.y, self.z, self.color, self.size, self.drop),
             "landscape": (self.x, self.y, self.z, self.bins),
             CONSTELLATION: (
@@ -854,7 +869,8 @@ class PlotControls(QObject):
             shown += (self.legend,)
         for widget in self.labels:
             self.form.setRowVisible(widget, widget in shown)
-        boxes = (self.fit_row, self.errors, self.drop, self.series_labels, self.singletons)
+        boxes = (self.fit_row, self.errors, self.drop, self.bands, self.series_labels)
+        boxes += (self.singletons,)
         for widget in (*boxes, self.legend):
             self.form.setRowVisible(widget, widget in shown)
         self.labels[self.x].setText("Group by:" if kind in ("box", "bar") else "X:")
@@ -930,7 +946,20 @@ class PlotControls(QObject):
 
     def _kind_changed(self) -> None:
         self.fill_columns()
+        self._fill_obspred()
         self.changed.emit()
+
+    def _fill_obspred(self) -> None:
+        """A new Observed vs Predicted plot picks a model's columns (observed on X)."""
+        if self.kind.currentData() != OBSPRED:
+            return
+        observed, predicted, domain = default_columns(self.table)
+        for combo, name in ((self.x, observed), (self.y, predicted), (self.color, domain)):
+            if name is not None:
+                combo.blockSignals(True)
+                combo.setCurrentText(name)
+                combo.blockSignals(False)
+        self._show_rows()
 
     def _column_changed(self) -> None:
         self._show_rows()  # a number column brings its scale rows
