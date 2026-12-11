@@ -286,6 +286,8 @@ def test_sali_pairs_are_laid_out_beside_the_window(series, qtbot, monkeypatch) -
 
 
 def test_sali_map_picks_pairs_both_ways(series, qtbot) -> None:
+    from PySide6.QtCore import Qt
+
     dialog = series.open_tool("sali")
     dialog.min_similarity.setValue(0.3)
     _run(qtbot, dialog)
@@ -294,16 +296,147 @@ def test_sali_map_picks_pairs_both_ways(series, qtbot) -> None:
     assert len(panel.map.x) == len(cliffs)
     assert np.allclose(panel.map.y, np.abs(cliffs.delta))
     assert len(panel.map._labels) == 4  # the quadrants
+    selection = series.workspace.selection
+    pair = sorted(panel.oids[[cliffs.a[2], cliffs.b[2]]].tolist())
     panel.pick(2)  # a point clicked on the map
-    assert not panel.picked.isHidden() and panel.picked.row_data(0) == 2
-    assert panel.chosen() == [2]  # and chosen in the List
-    panel.table.selectRow(0)  # chosen in the List: ringed on the map
+    assert panel.map.ringed.tolist() == [2] and list(panel.map.pinned.cards) == [2]  # its card
+    assert panel.chosen() == [2]  # chosen in the table
+    assert sorted(selection.oids) == pair  # and its two compounds selected
+    panel.table.selectRow(0)  # chosen in the table: ringed on the map
     assert panel.map.rings.data["x"].tolist() == [panel.map.x[panel.table.row_data(0)]]
+    panel.choose(np.array([0, 1]), Qt.KeyboardModifier.NoModifier)  # boxed or lassoed
+    boxed = {int(r) for i in (0, 1) for r in panel.oids[[cliffs.a[i], cliffs.b[i]]]}
+    assert set(selection.oids) == boxed and sorted(panel.chosen()) == [0, 1]
+    panel.choose(np.array([2]), Qt.KeyboardModifier.ShiftModifier)  # Shift adds
+    assert set(selection.oids) == boxed | set(pair)
+    selection.set(pair, "elsewhere")  # selected in the table: pairs of selected compounds
+    both = [
+        i for i in range(len(panel.map.x))
+        if {int(panel.oids[cliffs.a[i]]), int(panel.oids[cliffs.b[i]])} <= set(pair)
+    ]  # fmt: skip
+    assert sorted(panel.map.rings.data["x"].tolist()) == sorted(panel.map.x[both].tolist())
     panel.similar_at.setValue(0.8)
     panel.cliff_delta.setValue(1.5)
+    panel.colors.setCurrentIndex(panel.colors.findData("plasma"))
     state = panel.state()
     assert (state["similar_at"], state["cliff_delta"]) == (0.8, 1.5)
+    assert (state["colors"], panel.map.cmap) == ("plasma", "plasma")
     assert panel.map._guides[0].value() == pytest.approx(0.8)
+
+
+def test_sali_is_one_pane_that_switches_between_the_map_and_the_table(series, qtbot) -> None:
+    from PySide6.QtCore import QPoint
+
+    dialog = series.open_tool("sali")
+    dialog.min_similarity.setValue(0.3)
+    _run(qtbot, dialog)
+    panel = dialog.panel
+    assert [d.widget() for d in series.tool_panels.docks] == [panel]
+    dock = series.tool_panels.docks[0]
+    assert dock.title_bar.toolbar is panel.toolbar  # the buttons are in the title bar
+    assert not dock.title_bar.settings.isHidden()  # the gear opens the options
+    assert panel.view == "map" and panel.stack.currentWidget() is panel.map_page
+    assert panel.views.currentWidget() is panel.map_bar
+    switch_at = panel.switch.associatedObjects()[-1].mapTo(panel.toolbar, QPoint()).x()
+    panel.switch.trigger()
+    assert panel.view == "table" and panel.stack.currentWidget() is panel.table_page
+    assert panel.views.currentWidget() is panel.table_bar  # Select Compounds and Copy
+    assert panel.switch.associatedObjects()[-1].mapTo(panel.toolbar, QPoint()).x() == switch_at
+    # the columns are no wider than they need: two drawings and four short numbers
+    metrics = panel.table.horizontalHeader().fontMetrics()
+    widths = [panel.table.columnWidth(c) for c in range(len(panel.heads))]
+    assert widths[0] < 170
+    assert widths[2:] == [metrics.horizontalAdvance(h) + 22 for h in panel.heads[2:]]
+    panel.table.selectRow(0)
+    top = panel.table.row_data(0)
+    copied = panel.copy_pairs().splitlines()
+    assert copied[0].split("\t") == panel.heads and len(copied) == 2
+    assert copied[1].split("\t")[0] == panel.names[int(panel.cliffs.a[top])]
+    panel.table.clearSelection()
+    assert len(panel.copy_pairs().splitlines()) == panel.table.rowCount() + 1
+    panel.table.selectRow(0)
+    panel.select_action.trigger()
+    pair = panel.oids[[panel.cliffs.a[top], panel.cliffs.b[top]]].tolist()
+    assert sorted(series.workspace.selection.oids) == sorted(pair)
+    assert panel.state()["view"] == "table"
+    dock.title_bar.title.on_rename("Cliffs, series A")  # renamed like a plot
+    assert dock.windowTitle() == "Cliffs, series A" and panel.state()["title"] == "Cliffs, series A"
+    panel.set_custom_title("")
+    assert panel.title() == f"Activity Cliffs: {panel.name}"
+    panel.set_mode("box")
+    assert panel.map.mode == "box" and panel.mode_buttons["box"].isChecked()
+
+
+def test_sali_cards_follow_their_options(series, qtbot) -> None:
+    from PySide6.QtCore import QSize
+
+    table = series.workspace.table
+    dialog = series.open_tool("sali")
+    dialog.min_similarity.setValue(0.3)
+    _run(qtbot, dialog)
+    panel = dialog.panel
+    controls = panel.map.card_controls
+    assert controls is not None and controls.card_when.currentData() == "both"
+    size = QSize(140, 100)
+    plain = panel.card_pictures(0, size)  # before the pair is laid out alike: plain drawings
+    assert len(plain) in (0, 2) and all(image is not None for image in plain)
+    qtbot.waitUntil(lambda: panel.pair_drawing(0) is not None, timeout=10_000)
+    aligned = panel.card_pictures(0, size)
+    assert len(aligned) == 2 and not any(image.isNull() for image in aligned)
+    a, b = int(panel.cliffs.a[0]), int(panel.cliffs.b[0])
+    content = panel.map.card_content(0)
+    assert content.image is not None and content.image.width() > aligned[0].width()
+    assert content.title == f"{panel.names[a]} – {panel.names[b]}"
+    assert content.lines[0].startswith("Similarity")
+    controls.card_structure.setChecked(False)  # the options, as on a plot
+    controls.card_values.setChecked(False)
+    controls._toggle_column("pIC50", True)
+    content = panel.map.card_content(0)
+    cells = [table.cell("pIC50", int(panel.oids[r])) for r in (a, b)]
+    assert content.image is None and content.lines == [f"pIC50: {cells[0]} → {cells[1]}"]
+    controls.card_size.setCurrentIndex(controls.card_size.findData("large"))
+    controls.card_when.setCurrentIndex(controls.card_when.findData("hover"))
+    panel.pick(0)
+    assert panel.map.pinned.cards == {}  # hover only: a clicked pair keeps no card
+    saved = panel.state()["cards"]
+    assert (saved["when"], saved["size"], saved["columns"]) == ("hover", "large", ["pIC50"])
+
+
+def test_sali_color_by_log_scale_and_quadrant_counts(series, qtbot) -> None:
+    dialog = series.open_tool("sali")
+    dialog.min_similarity.setValue(0.3)
+    _run(qtbot, dialog)
+    panel = dialog.panel
+    cliffs, view = panel.cliffs, panel.map
+    assert np.allclose(view.values, cliffs.sali) and view._bar_title == "SALI"
+    panel.color_by.setCurrentIndex(panel.color_by.findData("potency"))
+    higher = np.fmax(panel.activity[cliffs.a], panel.activity[cliffs.b])
+    assert np.allclose(view.values, higher) and view._bar_title == f"Higher {panel.name}"
+    panel.color_by.setCurrentIndex(panel.color_by.findData("sali"))
+    panel.log_colors.setChecked(True)
+    assert np.allclose(view.values, np.log10(cliffs.sali)) and view._bar_title == "log₁₀ SALI"
+    # the quadrants' pair counts, following the guides
+    panel.similar_at.setValue(0.5)
+    panel.cliff_delta.setValue(1.0)
+    similar, large = cliffs.similarity >= 0.5, np.abs(cliffs.delta) >= 1.0
+    expected = [(~similar & large).sum(), (similar & large).sum(), (~similar & ~large).sum(),
+                (similar & ~large).sum()]  # fmt: skip
+    assert panel.quadrant_counts() == expected and sum(expected) == len(cliffs)
+    labels = [label.textItem.toPlainText() for label, _sx, _sy in view._labels]
+    assert labels[1] == f"Activity Cliffs ({expected[1]})"
+    panel.show_guides.setChecked(False)
+    assert view._guides == [] and view._labels == []
+    state = panel.state()
+    assert (state["color_by"], state["log_colors"], state["guides"]) == ("sali", True, False)
+
+
+def test_sali_map_exports(series, qtbot, tmp_path) -> None:
+    dialog = series.open_tool("sali")
+    dialog.min_similarity.setValue(0.3)
+    _run(qtbot, dialog)
+    for name in ("cliffs.png", "cliffs.svg"):
+        dialog.panel.map.export(tmp_path / name)
+        assert (tmp_path / name).stat().st_size > 0
 
 
 def test_sali_separate_by_compares_within_groups(series, qtbot) -> None:
@@ -325,9 +458,8 @@ def test_sali_separate_by_compares_within_groups(series, qtbot) -> None:
         dock.close()
     qtbot.waitUntil(lambda: not series.tool_panels.docks)
     series.restore_panels(saved)
-    (holder,) = series.panels
-    qtbot.waitUntil(lambda: holder.panel is not None, timeout=30_000)
-    again = holder.panel
+    (again,) = series.panels
+    qtbot.waitUntil(lambda: again.cliffs is not None, timeout=30_000)
     assert again.recipe["groups"] == "Assay" and len(again.cliffs) == len(panel.cliffs)
     assert (group[again.cliffs.a] == group[again.cliffs.b]).all()
     assert (again.similar_at.value(), again.cliff_delta.value()) == (0.85, 0.4)
@@ -337,28 +469,6 @@ def test_sali_separate_by_compares_within_groups(series, qtbot) -> None:
     table.remove_columns(["Assay"])  # its groups are gone: the panel is not reopened
     series.restore_panels(saved)
     assert series.panels == []
-
-
-def test_sali_network(series, qtbot) -> None:
-    table = series.workspace.table
-    table.add_column("Assay", ["x"] * len(table))
-    dialog = series.open_tool("sali")
-    dialog.min_similarity.setValue(0.3)
-    dialog.groups.setCurrentText("Assay")
-    dialog.features.kind.setCurrentIndex(dialog.features.kind.findData("morgan3"))
-    _run(qtbot, dialog)
-    plot = dialog.panel.show_network()
-    qtbot.waitUntil(lambda: plot.renderer.data is not None, timeout=60_000)
-    spec = plot.renderer.spec
-    assert (spec.kind, spec.edges, spec.edge_color, spec.size) == (
-        "network",
-        "nearest",
-        "sali",
-        "Max SALI",
-    )
-    assert (spec.network_fingerprint, spec.edge_groups) == ("morgan3", "Assay")
-    assert spec.color == dialog.panel.name and spec.threshold == pytest.approx(0.3)
-    assert not spec.singletons and len(plot.renderer._edges) >= 1
 
 
 def test_sar_panels_restore(series, qtbot) -> None:
@@ -403,12 +513,26 @@ def test_analysis_panels_reopen_with_the_document(series, qtbot, tmp_path) -> No
     qtbot.waitUntil(lambda: not series.tool_panels.docks)
     series.restore_panels(saved)
     holders = series.panels
-    assert all(isinstance(h, RerunPanel) for h in holders) and len(holders) == 4
-    qtbot.waitUntil(lambda: all(h.panel is not None for h in holders), timeout=30_000)
-    fw_panel, hansch_panel, mmp_panel, sali_panel = (h.panel for h in holders)
+    assert all(isinstance(h, RerunPanel) for h in holders[:2]) and len(holders) == 4
+    # Matched Pairs and Activity Cliffs are the panes themselves, so their title-bar buttons
+    # are in place while the analysis reruns.
+    mmp_panel, sali_panel = holders[2], holders[3]
+    assert mmp_panel.toolbar is not None and mmp_panel.found is None
+    assert sali_panel.toolbar is not None and sali_panel.cliffs is None
+    sali_panel.colors.setCurrentIndex(sali_panel.colors.findData("plasma"))  # while waiting
+    qtbot.waitUntil(
+        lambda: all(h.panel is not None for h in holders[:2])
+        and mmp_panel.found is not None
+        and sali_panel.cliffs is not None,
+        timeout=30_000,
+    )
+    fw_panel, hansch_panel = (h.panel for h in holders[:2])
     assert hansch_panel.model.fit.coefficients[0] == pytest.approx(1.0, abs=1e-6)
     r2, transforms, cliffs = expected
     assert fw_panel.model.fit.r2 == pytest.approx(r2)
     assert (len(mmp_panel.found), sali_panel.table.rowCount()) == (transforms, cliffs)
     assert mmp_panel.current_only.isChecked()
-    assert [h.state() for h in holders] == [s["state"] for s in saved]
+    assert [h.state() for h in holders[:2]] == [s["state"] for s in saved[:2]]
+    assert mmp_panel.state() == saved[2]["state"]
+    assert sali_panel.state() == {**saved[3]["state"], "colors": "plasma"}
+    assert sali_panel.map.cmap == "plasma"

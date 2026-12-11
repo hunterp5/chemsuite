@@ -13,7 +13,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Analyze ▸ SAR: R-Group Decomposition, SAR Matrix, Free-Wilson, Hansch, Matched Pairs, Cliffs."""
+"""Analyze ▸ SAR: R-Group Decomposition, SAR Matrix, Free-Wilson, Hansch, Matched Pairs, Scaffold
+Tree; and Plot ▸ Activity Cliffs."""
 
 from __future__ import annotations
 
@@ -104,12 +105,13 @@ TOOLS = (
     Tool(
         id="sali",
         title="Activity Cliffs…",
-        menu=MENU,
+        menu=("Plot",),
         open=_dialog("sali_ui", "SaliDialog"),
         restore=_restore("sali_ui"),
         requires=("rdkit",),
         needs_structures=True,
-        tip="Similar compounds with very different activity (structure-activity landscape index).",
+        tip="A SAS map of similar pairs and their activity difference, colored by SALI; switch to "
+        "a table of the pairs drawn side by side.",
     ),
     Tool(
         id="scaffold_tree",

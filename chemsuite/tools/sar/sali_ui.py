@@ -13,8 +13,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Activity Cliffs (SALI)…: similar compounds with very different activity (the panel is in
-:mod:`.sali_panel`)."""
+"""Plot ▸ Activity Cliffs…: similar compounds with very different activity (the pane, a SAS map
+and a table of the pairs, is in :mod:`.sali_panel`)."""
 
 from __future__ import annotations
 
@@ -28,7 +28,6 @@ from chemsuite.core.wording import plural
 from chemsuite.plotting.data import numbers
 from chemsuite.sar.sali import Cliffs, sali_pairs
 from chemsuite.tools.shared.features import FeatureChooser, fingerprint_task, labels
-from chemsuite.tools.shared.panels import RerunPanel
 from chemsuite.tools.shared.rows import activity_combo, saved_rows
 
 from .sali_panel import SALI_COLUMN, SaliPanel
@@ -133,7 +132,7 @@ class SaliDialog(ToolDialog):
         )
         if recipe is not None:
             recipe["sali_column"] = written[SALI_COLUMN]
-        self.panel = SaliPanel(ctx, oids, activity, name, cliffs, names, recipe, cells)
+        self.panel = SaliPanel(ctx, name, recipe).fill(oids, activity, cliffs, names, cells)
         ctx.add_panel(self.panel, self.panel.title())
         ctx.show_message(
             f"Scored {plural(len(cliffs), 'similar pair')}; highest SALI per compound in "
@@ -176,22 +175,20 @@ def _compute(ctx: ToolContext, recipe: dict, done):
     return ctx.run("Finding activity cliffs…", work, finished)
 
 
-def restore(ctx: ToolContext, state: dict) -> RerunPanel:
-    """Reopen a saved panel: rerun the analysis on the rows it covered (columns stay as they
-    were saved)."""
+def restore(ctx: ToolContext, state: dict) -> SaliPanel:
+    """Reopen a saved pane: rerun the analysis on the rows it covered (columns stay as they
+    were saved). The pane is placed at once and filled when the pairs are found."""
     used = [
         state["activity"],
         state["structure"],
         *([state["groups"]] if state.get("groups") else []),
     ]
     recipe = {**state, "oids": saved_rows(ctx, state, *used)}
-    holder = RerunPanel(SaliPanel.tool_id, f"Activity Cliffs: {recipe['activity']}", recipe)
-    ctx.add_panel(holder, holder.title())
+    panel = SaliPanel(ctx, recipe["activity"], recipe)
+    ctx.add_panel(panel, panel.title())
 
     def done(oids, activity, cliffs, cells) -> None:
-        names = labels(ctx, oids)
-        panel = SaliPanel(ctx, oids, activity, recipe["activity"], cliffs, names, recipe, cells)
-        holder.fill(panel)
+        panel.fill(oids, activity, cliffs, labels(ctx, oids), cells)
 
-    holder.job = _compute(ctx, recipe, done)
-    return holder
+    panel.job = _compute(ctx, recipe, done)
+    return panel

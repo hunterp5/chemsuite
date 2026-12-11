@@ -61,11 +61,12 @@ from chemsuite.plotting.data import scope_oids
 
 from ..shell.jobs import QUEUE, Job
 from ..table.highlights import set_source
+from ..widgets.panel import OptionsPopup as OptionsPopup  # a panel's gear-button popup
 from ..widgets.panel import ToolPanel as ToolPanel  # what a tool's panel is built on
 from .panel_window import PanelWindow
 
 if TYPE_CHECKING:
-    from ..widgets.pair_scatter import PairScatter
+    from ..plots.pair_scatter import PairScatter
     from .main_window import MainWindow
 
 
@@ -641,7 +642,7 @@ class ToolContext:
 
     def pair_scatter(self) -> PairScatter:
         """A scatter plot of compound pairs (a SAS map), for a panel to place."""
-        from ..widgets.pair_scatter import PairScatter
+        from ..plots.pair_scatter import PairScatter
 
         return PairScatter()
 

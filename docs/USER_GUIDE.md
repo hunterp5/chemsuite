@@ -47,8 +47,8 @@ Each document has its own window. From top to bottom:
   | Data | Table ▸ and Lists ▸; Standardize Values, Bin Values and Random ▸ (Random Numbers and Random Rows); Calculator and Notepad; Search ▸ and Filters; Browser |
   | Data ▸ Table | Operations ▸ (Add Compound, Add Rows, Add Column, Split Column, Join Columns), Statistics |
   | Data ▸ Search | Search Rows, Find and Replace, Advanced Search, Structure and Reaction Search, Clear Highlighting, Show All Rows |
-  | Analyze | Scoring ▸ (MPO Score, Selectivity) and Cluster; SAR ▸ (SAR Matrix, Free-Wilson, Hansch, Matched Pairs, Activity Cliffs, Scaffold Tree); QSAR ▸ (Auto QSAR, Apply Model, Refine Model) |
-  | Plot | Scatter, Line, Bar Chart, Histogram, Box Plot, Density, Radar, 3D Scatter, 3D Landscape; Dimensionality Reduction ▸, Chemical Space ▸, MedChem ▸ |
+  | Analyze | Scoring ▸ (MPO Score, Selectivity) and Cluster; SAR ▸ (SAR Matrix, Free-Wilson, Hansch, Matched Pairs, Scaffold Tree); QSAR ▸ (Auto QSAR, Apply Model, Refine Model) |
+  | Plot | Scatter, Line, Bar Chart, Histogram, Box Plot, Density, Radar, 3D Scatter, 3D Landscape, Activity Cliffs; Dimensionality Reduction ▸, Chemical Space ▸, MedChem ▸ |
   | Plot ▸ Dimensionality Reduction | PCA, UMAP, t-SNE, PaCMAP; Self-Organizing Map, Generative Topographic Map |
   | Plot ▸ Chemical Space | Constellation Plot, TMAP, Chemical Space Network |
   | Plot ▸ MedChem | BOILED-Egg, Golden Triangle, Lipophilic Efficiency (LipE) |
@@ -1164,6 +1164,7 @@ the toolbar and hover cards follow the theme.
 | **TMAP** | A tree of nearest neighbours: each compound sits on a branch beside its closest relatives (see below). For sets of up to hundreds of thousands. |
 | **GTM Landscape** | A trained Generative Topographic Map: a column's landscape over the map, with each compound at its place (see [Generative Topographic Map](#generative-topographic-map)). |
 | **3D Landscape** | An activity landscape: a smooth surface of one column (the height, e.g. pIC50) over two others, usually a chemical-space map, with the compounds standing on it (see below). |
+| **Activity Cliffs** | Similar pairs of compounds with very different activity: a SAS map of similarity against activity difference, colored by SALI, that switches to a table of the pairs drawn side by side (see below). |
 
 **Switching plots.** The cog's **Plot** list holds every kind, 2D and 3D. Changing it redraws
 in the same pane: the columns you chose, the title, the point cards and the selection carry
@@ -1445,6 +1446,87 @@ Both plots:
 - select rows as a scatter plot does (click, box, lasso), and the table scrolls to them; hover
   shows the row's card and how many edges it has;
 - are drawn the same way every time, so a reopened document shows the same picture.
+
+### Activity Cliffs (SALI)
+
+Plot ▸ Activity Cliffs… finds similar compounds with very different activity and opens them in
+one pane, as a SAS map or as a table of the pairs.
+
+    SALI = |Δactivity| / (1 − similarity)
+
+The dialog:
+
+- Only pairs at least **Min. similarity** alike are considered.
+- **Identical: Skip identical fingerprints** ignores salts and stereoisomers, which would otherwise divide
+  by zero.
+- **More Options ▸ Separate by** compares only compounds with the same value in a column (an
+  assay, a target, a species), so activities measured in different assays are never set
+  against each other. Compounds with a blank value are left out of the pairs.
+- Each compound's highest SALI goes in a **Max SALI** column, and the partner it reaches it
+  with in **Cliff Partner**.
+
+The pane opens on the **SAS map** (structure–activity similarity map; Shanmugasundaram and
+Maggiora, 2001): one point per pair (up to 200,000), at its similarity (across) and the size of
+its activity difference (up), colored by SALI. Two dashed lines split it into four: similar
+pairs with very different activity are **Activity Cliffs** (top right), similar pairs with
+similar activity **Smooth SAR** (bottom right), dissimilar pairs with similar activity
+**Scaffold Hops** (bottom left), and the rest **Nondescript** (top left). Like the other plots,
+the map is white with dark axes in every theme.
+
+The buttons in the pane's header change with the view. **Switch View**, at the right next to
+the cog, stays in the same place in both views:
+
+| Button | Name | View | What it does |
+|---|---|---|---|
+| Four arrows | Pan and Zoom | Map | Drag to pan, scroll or right-drag to zoom; click a pair to select its two compounds. |
+| Dashed box | Box Select | Map | Drag a rectangle to select the compounds of the pairs inside. |
+| Lasso loop | Lasso Select | Map | Draw around pairs to select their compounds. |
+| Four corners | Reset View | Map | Fits the map to the pairs again. |
+| Arrow into a tray | Export | Map | Saves the map as PNG or SVG, with the cards pinned on it. |
+| Pointer | Select Compounds | Table | Selects both compounds of the chosen pairs. |
+| Two sheets | Copy | Table | Copies the chosen pairs as text, or every listed pair when none is chosen. |
+| Grid / axes with points | Switch View | Both | Shows the pairs as a table, or the SAS map again. |
+
+- In Box and Lasso, Shift adds to the selection and Ctrl toggles compounds in or out of it.
+- Pairs have **point cards**, as plot points do (see Point cards above): the pair's two
+  compounds side by side, laid out alike with the atoms each lacks highlighted (plain drawings
+  for a moment while the pair is laid out), over their names, similarity, activities and SALI.
+  At first a card shows on hover, and a clicked pair keeps its card beside it. Clicking a point
+  also chooses it in the table (if it is among the pairs listed).
+- Pairs chosen in the table, and pairs whose two compounds are both selected elsewhere, are
+  ringed on the map.
+- The cog holds the map's own options, then the card options a plot has:
+  - **Similar at** (0.7 or the Min. similarity, whichever is higher) and **Large Δ** (at first
+    the standard deviation of the activities): where the two guide lines sit.
+  - **Color by**: SALI (the default), Similarity, |Δ activity|, or the **Higher** activity of
+    the pair's two compounds, which shows whether the steepest cliffs are among your best
+    compounds. The color bar is titled to match.
+  - **Colors**: the color scale. **Log scale** colors by the base-10 logarithm instead (the bar
+    reads "log₁₀ SALI"): SALI is skewed by nearly identical pairs, and the log keeps the few
+    steepest from washing out the rest. Values at or below zero are gray.
+  - **Guides and quadrants**: the two dashed lines and the quadrants' names, each with how many
+    pairs it holds ("Activity Cliffs (37)"); the counts follow the lines as you move them. A
+    pair on a line counts as similar, or as large.
+  - **Point cards**: On Hover, On Hover and Selected (the default), Selected Points Only or
+    Off. Selected means each ringed pair keeps a card beside it, up to 12; with more ringed
+    pairs none is pinned.
+  - **Show**: Structure (the two drawings), Label (the two names) and Values (similarity, the
+    two activities and SALI).
+  - **More columns**: other columns, shown for both compounds ("MW: 320 → 345").
+  - **Drawing size**: Small, Medium or Large, for each of the two drawings.
+
+The **table** shows the steepest pairs (up to 2,000) side by side. The second compound is drawn
+in the same orientation as the first, on the part they share (their maximum common
+substructure, found within a second), and the atoms each has that the other lacks are
+highlighted. Pairs are laid out in the background as they scroll into view, so a pair's names
+may show for a moment before its drawings. Columns are only as wide as they need. Double-click
+a pair to select both its compounds; **Select Compounds** and **Copy** are also on the
+table's right-click menu.
+
+Double-click the pane's title ("Activity Cliffs: pIC50") to rename it, as you would a plot
+(see [Naming a plot](#naming-a-plot)). The pane is saved with the document, with its name, the
+view shown, both lines, the color options, the guides and the card options. On reopening, the analysis reruns on the same rows (the
+pane shows "Recalculating…" meanwhile).
 
 ### MedChem plots
 
@@ -4451,42 +4533,6 @@ at one place. H → X changes are included.
   it as you move through the table. It is saved with the document.
 - **Select Compounds** selects the compounds of the chosen pairs, or of the chosen
   transformations when no pair is chosen.
-
-### Activity Cliffs (SALI)
-
-Analyze ▸ SAR ▸ Activity Cliffs… lists similar compounds with very different activity.
-
-    SALI = |Δactivity| / (1 − similarity)
-
-- Only pairs at least **Min. similarity** alike are considered.
-- **Identical: Skip identical fingerprints** ignores salts and stereoisomers, which would otherwise divide
-  by zero.
-- **More Options ▸ Separate by** compares only compounds with the same value in a column (an
-  assay, a target, a species), so activities measured in different assays are never set
-  against each other. Compounds with a blank value are left out of the pairs.
-- Each compound's highest SALI goes in a **Max SALI** column, and the partner it reaches it
-  with in **Cliff Partner**.
-- **List** shows the steepest pairs (up to 2,000) side by side. The second compound is drawn
-  in the same orientation as the first, on the part they share (their maximum common
-  substructure, found within a second), and the atoms each has that the other lacks are
-  highlighted. Pairs are laid out in the background as they scroll into view, so a pair's names
-  may show for a moment before its drawings.
-- **Map** is a SAS map (structure–activity similarity map; Shanmugasundaram and Maggiora,
-  2001): one point per pair (up to 200,000), at its similarity (across) and the size of its
-  activity difference (up), colored by SALI. Two dashed lines, **Similar at** (0.7 or the Min.
-  similarity, whichever is higher) and **Large Δ** (the standard deviation of the activities),
-  split it into four: similar pairs with very different activity are **Activity Cliffs** (top
-  right), similar pairs with similar activity **Smooth SAR** (bottom right), dissimilar pairs
-  with similar activity **Scaffold Hops** (bottom left), and the rest **Nondescript** (top
-  left). Hover a point for its pair; click it to draw the pair under the map and choose it in
-  the List (if it is among the pairs listed). Pairs chosen in the List are ringed on the map. Both lines are saved with the
-  document.
-- **Show Network** opens a [Chemical Space Network](#chemical-space-network) of the rows the
-  table shows, as DataWarrior's activity-cliff map: each compound joined to its three nearest
-  neighbors at the **Min. similarity** (closer the more alike), on the same fingerprint and
-  within the same **Separate by** groups, edges colored by SALI, points colored by activity and
-  sized by Max SALI, singletons left out. The network's similarity is always Tanimoto, so with
-  another metric its edges can differ from the pairs in the list.
 
 ### Scaffold Tree
 

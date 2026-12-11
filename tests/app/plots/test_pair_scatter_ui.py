@@ -21,7 +21,7 @@ import time
 import numpy as np
 import pytest
 
-from chemsuite.app.widgets.pair_scatter import PairScatter
+from chemsuite.app.plots.pair_scatter import PairScatter
 from tests.gui import gui
 
 pytestmark = gui
@@ -99,6 +99,70 @@ def test_two_hundred_thousand_pairs_draw_quickly(scatter) -> None:
     scatter.set_pairs(rng.random(n), rng.random(n) * 3, rng.random(n))
     assert time.perf_counter() - start < 5.0
     assert len(scatter.points.data) == n
+
+
+def test_box_and_lasso_choose_the_pairs_inside(scatter, qtbot) -> None:
+    from PySide6.QtCore import Qt
+
+    none = Qt.KeyboardModifier.NoModifier
+    with qtbot.waitSignal(scatter.chosen, timeout=1000) as boxed:
+        scatter.view_box.boxSelected.emit(0.6, 0.0, 1.0, 2.5, none)
+    assert boxed.args[0].tolist() == [1, 2] and boxed.args[1] == none
+    assert sorted(scatter.rings.data["x"].tolist()) == [0.7, 0.9]
+    loop = np.array([(0.8, 0.0), (1.0, 0.0), (1.0, 3.2), (0.9, 3.2)])
+    with qtbot.waitSignal(scatter.chosen, timeout=1000) as lassoed:
+        scatter.view_box.lassoSelected.emit(loop, none)
+    assert lassoed.args[0].tolist() == [2, 3]
+
+
+def test_modes_colors_and_export(scatter, tmp_path) -> None:
+    scatter.set_mode("lasso")
+    assert scatter.mode == "lasso" and scatter.view_box.mode == "lasso"
+    scatter.set_color_map("plasma")
+    assert scatter.cmap == "plasma" and len(scatter.points.data) == 4
+    scatter.set_color_map("no such map")
+    assert scatter.cmap == "viridis"
+    for name in ("map.png", "map.svg"):
+        scatter.export(tmp_path / name)
+        assert (tmp_path / name).stat().st_size > 0
+
+
+def test_hovering_a_point_shows_its_two_drawings_on_a_card(scatter) -> None:
+    from PySide6.QtGui import QImage
+
+    from chemsuite.app.plots.pair_scatter import PICTURE_GAP
+
+    def picture(width: int) -> QImage:
+        image = QImage(width * 2, 40, QImage.Format.Format_ARGB32_Premultiplied)
+        image.setDevicePixelRatio(2.0)
+        return image
+
+    asked = []
+
+    def source(i, options, size):
+        asked.append(size)
+        return f"pair {i}", ["line"], [picture(60), None, picture(80)]
+
+    scatter.card_source = source
+    box = scatter.plot.getViewBox()
+    scatter._moved(box.mapViewToScene(pg_point(0.9, 0.1)))
+    assert scatter.card.isVisible() and scatter.hovered == 2
+    assert scatter.card.text.text() == "pair 2\nline" and asked[-1].width() == 140  # medium
+    image = scatter.card.image.pixmap()
+    assert image.deviceIndependentSize().width() == 60 + PICTURE_GAP + 80  # None left out
+    scatter._moved(box.mapViewToScene(pg_point(0.6, 3.0)))  # nowhere near a point
+    assert not scatter.card.isVisible() and scatter.hovered is None
+    # pinned beside the ringed pairs ("selected"), none when there are too many
+    scatter.set_card_state({"when": "selected"})
+    scatter.show_picked([1, 2])
+    assert sorted(scatter.pinned.cards) == [1, 2]
+    scatter._moved(box.mapViewToScene(pg_point(0.9, 0.1)))
+    assert not scatter.card.isVisible()  # no hover card
+    scatter.show_picked(range(4))
+    scatter.set_card_state({"when": "both", "structure": False})
+    assert asked[-1] is None and len(scatter.pinned.cards) == 4
+    scatter.set_card_state({"when": "off"})
+    assert scatter.pinned.cards == {} and scatter.card_state()["when"] == "off"
 
 
 def pg_point(x: float, y: float):

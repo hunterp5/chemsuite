@@ -13,4 +13,5 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Analyze ▸ SAR: R-groups, SAR matrix, Free-Wilson, Hansch, matched pairs and activity cliffs."""
+"""Analyze ▸ SAR: R-groups, SAR matrix, Free-Wilson, Hansch, matched pairs and scaffold trees;
+Plot ▸ Activity Cliffs."""

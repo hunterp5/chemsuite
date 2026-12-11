@@ -381,6 +381,49 @@ def _pause(p: QPainter) -> None:
     p.drawLine(QPointF(10, 4), QPointF(10, 12))
 
 
+def _table(p: QPainter) -> None:
+    """A grid with a header row: show as a table."""
+    p.drawRoundedRect(QRectF(2.5, 3, 11, 10), 1.5, 1.5)
+    path = QPainterPath(QPointF(2.5, 6.2))
+    path.lineTo(13.5, 6.2)
+    path.moveTo(2.5, 9.6)
+    path.lineTo(13.5, 9.6)
+    path.moveTo(7, 3)
+    path.lineTo(7, 13)
+    p.drawPath(path)
+
+
+def _scatter(p: QPainter) -> None:
+    """Axes with a few points: show as a plot."""
+    path = QPainterPath(QPointF(2.5, 2.5))
+    path.lineTo(2.5, 13.5)
+    path.lineTo(13.5, 13.5)
+    p.drawPath(path)
+    p.setBrush(p.pen().color())
+    for x, y in ((5.6, 10.4), (8.0, 7.6), (10.6, 9.2), (12.0, 4.6), (7.4, 4.2)):
+        p.drawEllipse(QPointF(x, y), 1.1, 1.1)
+
+
+def _copy(p: QPainter) -> None:
+    """Two overlapping sheets: copy."""
+    p.drawRoundedRect(QRectF(5.5, 5.5, 8, 8.5), 1.4, 1.4)
+    path = QPainterPath(QPointF(3, 10.5))
+    path.lineTo(2.5, 10.5)
+    path.lineTo(2.5, 2.5)
+    path.lineTo(9.5, 2.5)
+    path.lineTo(9.5, 3)
+    p.drawPath(path)
+
+
+def _pointer(p: QPainter) -> None:
+    """A mouse pointer: select."""
+    path = QPainterPath(QPointF(4.5, 2.5))
+    for x, y in ((4.5, 13), (7.2, 10.5), (9.2, 14.3), (10.9, 13.5), (8.9, 9.8), (12.4, 9.6)):
+        path.lineTo(x, y)
+    path.closeSubpath()
+    p.drawPath(path)
+
+
 GLYPHS: dict[str, Draw] = {
     "pencil": _pencil,
     "not": _not,
@@ -415,6 +458,10 @@ GLYPHS: dict[str, Draw] = {
     "overlay_rows": _overlay_rows,
     "energies": _energies,
     "sites": _sites,
+    "table": _table,
+    "scatter": _scatter,
+    "copy": _copy,
+    "pointer": _pointer,
 }
 
 
