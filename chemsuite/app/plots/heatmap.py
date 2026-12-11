@@ -52,6 +52,10 @@ def _tree_xy(tree: Tree) -> tuple[np.ndarray, np.ndarray]:
     return xs[:, pairs].ravel(), heights[:, pairs].ravel()
 
 
+def _count(n: int, noun: str) -> str:
+    return f"{n:,} {noun}" + ("" if n == 1 else "s")
+
+
 class HeatmapRenderer:
     """The chosen number columns of the plotted rows; click, box and lasso select rows."""
 
@@ -122,9 +126,9 @@ class HeatmapRenderer:
             self._color_bar(lo, hi, spec, title)
         parts = [f"{self.rows:,} rows × {len(m.columns)} columns"]
         if m.left_out:
-            parts.append(f"{m.left_out:,} rows without a value left out")
+            parts.append(f"{_count(m.left_out, 'row')} without a value left out")
         if m.filled:
-            parts.append(f"{m.filled:,} blank cells given the column mean for clustering")
+            parts.append(f"{_count(m.filled, 'blank cell')} given the column mean for clustering")
         if m.too_many_rows:
             parts.append("too many rows to cluster: rows in table order")
         return " · ".join(parts)
@@ -144,7 +148,8 @@ class HeatmapRenderer:
         rgb = lut[np.nan_to_num(index).astype(np.int64)]
         rgb[np.isnan(shown)] = BLANK_RGB
         # ImageItem reads image[x, y] with y upward: columns along x, the first row at the top
-        image = pg.ImageItem(np.ascontiguousarray(rgb.transpose(1, 0, 2)[:, ::-1]))
+        cells = np.ascontiguousarray(rgb.transpose(1, 0, 2)[:, ::-1])
+        image = pg.ImageItem(cells, levels=(0, 255))  # the colors as they are, never stretched
         rows, columns = shown.shape
         image.setRect(pg.QtCore.QRectF(0, 0, columns, rows))
         image.setZValue(-5)

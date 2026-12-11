@@ -99,7 +99,8 @@ class MatrixPlot(QWidget):
             index = np.clip((shown + 1.0) / 2.0 * (STEPS - 1), 0, STEPS - 1)
         rgb = lut[np.nan_to_num(index).astype(np.int64)]
         rgb[np.isnan(shown)] = BLANK_RGB
-        image = pg.ImageItem(np.ascontiguousarray(rgb.transpose(1, 0, 2)))  # image[x, y]
+        cells = np.ascontiguousarray(rgb.transpose(1, 0, 2))  # image[x, y]
+        image = pg.ImageItem(cells, levels=(0, 255))  # the colors as they are, never stretched
         image.setRect(pg.QtCore.QRectF(0, 0, k, k))
         self._add(image)
         if k <= MAX_TEXT:

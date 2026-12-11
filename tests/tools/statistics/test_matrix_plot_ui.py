@@ -34,6 +34,8 @@ def test_cells_carry_r_and_map_back_to_the_matrix(qapp) -> None:
     plot.set_matrix(("a", "b", "c"), r, n)
     texts = [i for i in plot._items if i.__class__.__name__ == "TextItem"]
     assert len(texts) == 7  # the two blank pairs carry no number
+    image = next(i for i in plot._items if i.__class__.__name__ == "ImageItem")
+    assert tuple(image.levels) == (0, 255)  # cells colored as the bar shows
     assert plot.cell_at(1.5, 0.5) == (0, 1) and plot.cell_at(3.1, 0.5) is None
     assert plot.tip(0, 1) == "a vs b\nr = -0.8000\nn = 9\nDouble-click to plot the pair."
     plot.order = np.array([2, 0, 1])  # drawn in another order: the matrix's own indices out

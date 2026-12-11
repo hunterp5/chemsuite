@@ -340,12 +340,7 @@ class PlotPanel(ToolPanel):
             self.renderer.current = self._current() if self._current else None
         self._active().show_selection(self.selection.oids)
         self.update_pinned()
-        axes = (spec.kind, spec.x, spec.y, spec.bins, spec.aggregate, spec.columns)
-        axes += (spec.log_x, spec.log_y)  # a log axis puts the points somewhere else
-        if isinstance(self.renderer, ConstellationRenderer | GraphRenderer):
-            axes += (id(self.renderer.data),)  # a new map fits the view to it
-        if isinstance(self.renderer, GtmRenderer):
-            axes += (id(self.renderer.map),)
+        axes = self._fit_key(spec)
         if axes != self._last_axes:
             # a new 2D layout fits the view to it; turning a 3D plot's columns keeps the camera
             moved_in_3d = three and self._last_axes is not None and self._last_axes[0] in KINDS_3D
@@ -353,6 +348,18 @@ class PlotPanel(ToolPanel):
             if not moved_in_3d:
                 self.reset_view()
         self.titleChanged.emit(self.title())
+
+    def _fit_key(self, spec: PlotSpec) -> tuple:
+        """What decides where things are drawn: when it changes, the view fits them again."""
+        axes = (spec.kind, spec.x, spec.y, spec.bins, spec.aggregate, spec.columns)
+        axes += (spec.log_x, spec.log_y)  # a log axis puts the points somewhere else
+        if spec.kind == HEATMAP:
+            axes += (spec.heat_cluster,)  # the trees grow beside the cells
+        if isinstance(self.renderer, ConstellationRenderer | GraphRenderer):
+            axes += (id(self.renderer.data),)  # a new map fits the view to it
+        if isinstance(self.renderer, GtmRenderer):
+            axes += (id(self.renderer.map),)
+        return axes
 
     def finder(self, kind: str) -> Finder:
         """What finds *kind*'s data (one per finder type, made on first use)."""

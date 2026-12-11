@@ -74,17 +74,17 @@ def scale(raw: np.ndarray, scaling: str) -> np.ndarray:
         return x
     with np.errstate(invalid="ignore", divide="ignore"), _quiet():
         if scaling == "zscore":
-            centre, spread = np.nanmean(x, axis=0), np.nanstd(x, axis=0)
+            center, spread = np.nanmean(x, axis=0), np.nanstd(x, axis=0)
             flat = 0.0
         elif scaling == "minmax":
-            centre = np.nanmin(x, axis=0)
-            spread = np.nanmax(x, axis=0) - centre
+            center = np.nanmin(x, axis=0)
+            spread = np.nanmax(x, axis=0) - center
             flat = 0.5
         else:
-            q1, centre, q3 = np.nanpercentile(x, [25, 50, 75], axis=0)
+            q1, center, q3 = np.nanpercentile(x, [25, 50, 75], axis=0)
             spread = np.where(q3 - q1 > 0, q3 - q1, np.nanstd(x, axis=0))  # mostly-tied columns
             flat = 0.0
-        out = (x - centre) / np.where(spread > 0, spread, 1.0)
+        out = (x - center) / np.where(spread > 0, spread, 1.0)
         out[:, ~(spread > 0)] = flat
     out[np.isnan(x)] = np.nan
     return out
@@ -176,4 +176,3 @@ def correlation_order(r: np.ndarray) -> np.ndarray:
     distance = np.clip((distance + distance.T) / 2, 0.0, 1.0)
     np.fill_diagonal(distance, 0.0)
     return leaves_list(build(squareform(distance, checks=False), "average")).astype(np.int64)
-
