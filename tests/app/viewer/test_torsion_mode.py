@@ -123,6 +123,32 @@ def test_picking_a_bond_widens_its_collar_and_shows_its_histogram(poses, qtbot) 
     assert panel.torsions.plot.angle == pytest.approx(panel.torsions.graded[0].score.angle)
 
 
+def test_the_bond_picked_is_dropped_on_another_row(poses, qtbot) -> None:
+    """Rows 1 and 2 are both butane: the same atom indices are another molecule's bond."""
+    panel = _open(poses, qtbot, 1)
+    panel.torsions.action.setChecked(True)
+    panel.torsions.list.selectRow(0)
+    plain = float(_collars(panel)[0, 3])
+    assert panel.torsions.picked_bond() is not None
+    panel.go_by(1)
+    qtbot.waitUntil(lambda: panel.oid == 2)
+    panel.refresh()
+    assert panel.torsions.picked_bond() is None
+    assert panel.torsions.list.selected_data() == []
+    assert float(_collars(panel)[0, 3]) < plain  # not widened
+    assert panel.torsions.plot.hist is None
+
+
+def test_collars_only_on_a_single_conformer(poses, qtbot) -> None:
+    panel = _open(poses, qtbot, 1)
+    panel.torsions.action.setChecked(True)
+    assert panel.torsions.graded
+    panel.overlay_action.setChecked(True)
+    panel.refresh()
+    assert panel.torsions.graded == []
+    assert panel.torsions.list.rowCount() == 0
+
+
 def test_clicking_an_atom_picks_the_bond_through_it(poses, qtbot) -> None:
     panel = _open(poses, qtbot, 1)
     panel.torsions.action.setChecked(True)

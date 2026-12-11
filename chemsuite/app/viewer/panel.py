@@ -512,7 +512,9 @@ class StructureViewer(ToolPanel):
             limit=MAX_PARTS,
             chosen=self.conformers.chosen,
         )
-        return scene_parts(molecules, look, self._reference_of, self.torsions.decorator(look.style))
+        one = not (look.overlay or look.rows or len(look.chosen) > 1)  # collars: one conformer
+        decorate = self.torsions.decorator(look.style, (self.column_name(), self.oid))
+        return scene_parts(molecules, look, self._reference_of, decorate if one else None)
 
     # -- drawing --------------------------------------------------------------------------------
     def refresh(self) -> None:

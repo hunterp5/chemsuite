@@ -2268,8 +2268,9 @@ molecules.
 The **Torsions** button grades every rotatable bond of the conformer shown by how often
 crystal structures show that kind of bond at that angle. It is in the spirit of DataWarrior's
 Torsion Explorer, on statistics of chemsuite's own. Nothing has to be run first and nothing is
-written to the table. It works in 3D only, and only while one conformer of one row is shown
-(not with Overlay, Overlay Rows or several conformers picked).
+written to the table. It works in 3D only, and only while one conformer of one row is drawn:
+with Overlay, Overlay Rows or several conformers picked, the collars and the list go away until
+one is drawn again.
 
 - **On the structure,** each rotatable bond gets a collar around its middle:
   - **green:** the angle is common for that kind of bond;
@@ -2294,6 +2295,8 @@ written to the table. It works in 3D only, and only while one conformer of one r
   - **Seen** is how many crystal structures the statistics come from.
 - **Pick a bond** in the list, or click one of its atoms on the structure (click again to step
   through the bonds at that atom), to widen its collar and draw its histogram under the list.
+  The bond stays picked while you step through the row's conformers; browsing to another row
+  drops it.
   The histogram shows how often crystal structures show that kind of bond at each angle, with
   a band along the bottom giving the grade each angle would get and a line at the bond's own
   angle.
@@ -2315,6 +2318,9 @@ valid, each compound counted once. Another 11,334 were held back to test it. The
 
 **Limits:**
 
+- A row with only a 2D structure is graded on the Browser's own quick conformer (one ETKDG
+  conformer, made for viewing). That says nothing about a pose of yours; grade a 3D column
+  (conformers, docked poses, crystal structures) for that.
 - About one bond in five is graded on its neighbors' elements only, and one in twenty on the
   bond atoms alone, where crystal structures of closer matches are too few.
 - In PDB ligands, which oxygen of a carboxylic acid carries the hydrogen is often a guess, so

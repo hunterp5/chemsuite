@@ -224,6 +224,7 @@ class TorsionBar:
         self._filling = False
         self._split: QSplitter | None = None
         self._fitted = False
+        self._row: object = None  # the row and column last drawn
 
     # -- the panel's surface ----------------------------------------------------------------
     def beside(self, view: QWidget) -> QSplitter:
@@ -243,10 +244,15 @@ class TorsionBar:
     def set_visible(self, three_d: bool) -> None:
         self.pane.setVisible(self.on and three_d)
 
-    def decorator(self, style: str) -> Callable[[Chem.Mol, int], object] | None:
+    def decorator(self, style: str, row: object) -> Callable[[Chem.Mol, int], object] | None:
         """What draws the collars on the conformer about to be drawn (None while the mode is
-        off). The grades are kept until the next drawing, for the pane."""
+        off). The grades are kept until the next drawing, for the pane. *row* says which row
+        and column is drawn: another one drops the bond picked (its atoms are another
+        molecule's), stepping through the same row's conformers keeps it."""
         self.graded, self._mol = [], None
+        if self._row is not None and row != self._row:
+            self._picked_bond = None
+        self._row = row
         if not self.on:
             return None
 
