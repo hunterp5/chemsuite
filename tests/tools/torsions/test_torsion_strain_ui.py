@@ -69,6 +69,22 @@ def test_a_run_needs_a_column_to_write(chem) -> None:
     assert not dialog.primary.isEnabled()
 
 
+def test_a_column_without_3d_writes_nothing(chem) -> None:
+    from chemsuite.tools.torsions.dialog import finish
+    from chemsuite.torsions.batch import grade_cells
+
+    table = chem.workspace.table
+    dialog = chem.open_tool("torsion_strain")
+    oids = table.oids.copy()
+    results = grade_cells(dialog.ctx.structure_inputs("SMILES", oids))
+    said: list[str] = []
+    dialog.ctx.show_message = said.append
+    before = list(table.column_names)
+    assert finish(dialog.ctx, oids, results, dialog.chosen()) == {}
+    assert table.column_names == before
+    assert "No row had a 3D structure" in said[0]
+
+
 @pytest.mark.parametrize(("mode", "red", "conformer"), [(0, "1", None), (1, "0", "2")])
 def test_it_writes_the_columns(chem, qtbot, mode: int, red: str, conformer) -> None:
     table = chem.workspace.table

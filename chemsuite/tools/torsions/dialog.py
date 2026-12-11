@@ -163,7 +163,11 @@ class TorsionStrainDialog(ToolDialog):
 def finish(
     ctx: ToolContext, oids: np.ndarray, results: StrainResults, chosen: list[str]
 ) -> dict[str, str]:
-    """Write the chosen columns for *oids* (the rows *results* covers), always as new columns."""
+    """Write the chosen columns for *oids* (the rows *results* covers), always as new columns;
+    nothing when no row had a 3D structure."""
+    if len(oids) and _blank(results) == len(oids):
+        ctx.show_message("No row had a 3D structure to grade; nothing was written")
+        return {}
     values = {
         "strain": [NumberColumn.from_floats(np.array(results.strain, np.float64), 2)],
         "counts": [

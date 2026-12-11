@@ -2151,7 +2151,7 @@ conformers with torsions crystal structures almost never show.
   - **Structures:** a column of 3D structures, such as conformers, docked poses or crystal
     structures. At first it is the current column if its first row is 3D, else the first
     column whose first row is. Rows with no 3D structure are left blank; the message counts
-    those with only a 2D structure.
+    those with only a 2D structure. When no row has one, nothing is written.
   - **All**, **Shown** or **Selected** rows.
 - **Grade:** for a row with several conformers, **First Conformer** grades the first only, and
   **Least-Strained Conformer** grades each one and keeps the one with the least strain.
