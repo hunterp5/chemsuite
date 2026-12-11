@@ -28,18 +28,14 @@ from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDoubleSpinBox,
     QFormLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QMenu,
-    QPushButton,
     QSpinBox,
     QWidget,
 )
 
-from chemsuite.analysis.fingerprints import KINDS as FINGERPRINT_KINDS
 from chemsuite.analysis.medchem_space import GUIDES
 from chemsuite.analysis.statistics import CURVE_MODELS
 from chemsuite.core.table import Table
@@ -50,15 +46,9 @@ from chemsuite.plotting.style import COLOR_MAPS, DEFAULT_MAP, parse_range
 from chemsuite.sar.constellation import MAPS, SUMMARIES
 
 from ..widgets.flow_layout import compact
-from .graph import (
-    EDGE_COLORS,
-    EDGES,
-    FINGERPRINTS,
-    GRAPH_KINDS,
-    NETWORK,
-    SIMILARITY_EDGES,
-    TMAP,
-)
+from .columns_picker import ColumnsPicker
+from .graph import GRAPH_KINDS, NETWORK, TMAP
+from .graph_controls import make_graph_controls
 from .gtm import DENSITY, GTM, gtm_maps
 from .spec import DOSE, LOG_AXES, PlotSpec, Range
 
@@ -243,13 +233,10 @@ class PlotControls(QObject):
         for box in (self.log_x, self.log_y):
             box.setToolTip("Draw this axis on a log scale (rows at or below zero are left out)")
         self.log_row = _row(self.log_x, self.log_y)
-        self.axes: list[str] = []  # radar spokes
-        self.axes_button = QPushButton("None")
+        #: Radar's spokes (and, later, a heatmap's columns)
+        self.axes_button = ColumnsPicker(lambda: number_columns(self.table))
         self.axes_button.setToolTip("The number columns drawn as spokes (at least three)")
-        self.axes_menu = QMenu(self.axes_button)
-        self.axes_menu.aboutToShow.connect(self._fill_axes_menu)
-        self.axes_button.setMenu(self.axes_menu)
-        self.axes_button.setStyleSheet("text-align: left; padding: 3px 8px;")
+        self.axes_button.changed.connect(self.changed)
         self._make_scale_controls()
         self._make_constellation_controls()
         self._make_graph_controls()
@@ -439,70 +426,13 @@ class PlotControls(QObject):
         combo.blockSignals(False)
 
     def _make_graph_controls(self) -> None:
-        self.neighbours = QSpinBox()
-        self.neighbours.setRange(2, 50)
-        self.neighbours.setValue(10)
-        self.neighbours.setToolTip(
-            "Each compound is first joined to this many of its most similar compounds; the tree "
-            "keeps the closest links (more: fewer separate trees, slower)"
-        )
-        self.fingerprint = QComboBox()
-        for key, title in FINGERPRINTS.items():
-            self.fingerprint.addItem(title, key)
-        self.fingerprint.setToolTip(
-            "What makes compounds neighbors: ECFP4 (Morgan, radius 2) by Tanimoto, or MHFP6, "
-            "the MinHash fingerprint TMAP was designed with (Probst and Reymond, 2018), by the "
-            "share of its values two compounds agree on"
-        )
-        self.edges = QComboBox()
-        for key, title in EDGES.items():
-            self.edges.addItem(title, key)
-        self.edges.setToolTip(
-            "Join compounds alike by Tanimoto (Morgan, radius 2), or those forming a matched "
-            "molecular pair"
-        )
-        self.threshold = QDoubleSpinBox()
-        self.threshold.setRange(0.3, 1.0)
-        self.threshold.setSingleStep(0.05)
-        self.threshold.setDecimals(2)
-        self.threshold.setValue(0.65)
-        self.threshold.setToolTip("The Tanimoto similarity two compounds need to be joined")
-        self.edge_color = QComboBox()
-        for key, title in EDGE_COLORS.items():
-            self.edge_color.addItem(title, key)
-        self.edge_color.setToolTip(
-            "Color edges by the pair's similarity, by the difference in their Color values, or "
-            "by SALI = |difference| / (1 − similarity): a large value between alike compounds "
-            "is an activity cliff"
-        )
-        self.singletons = QCheckBox("Singletons")
-        self.singletons.setChecked(True)
-        self.singletons.setToolTip("Draw compounds with no edge, in rows after the clusters")
-        self.network_neighbors = QSpinBox()
-        self.network_neighbors.setRange(1, 10)
-        self.network_neighbors.setValue(3)
-        self.network_neighbors.setToolTip(
-            "Each compound is joined to this many of its most similar compounds that reach the "
-            "Threshold; more similar pairs are drawn closer (DataWarrior's activity-cliff map)"
-        )
-        self.network_fingerprint = QComboBox()
-        for key, kind in FINGERPRINT_KINDS.items():
-            if kind.listed:
-                self.network_fingerprint.addItem(kind.title, key)
-        self.network_fingerprint.setToolTip("The fingerprint compared, by Tanimoto")
-        self.edge_groups = QComboBox()
-        self.edge_groups.setToolTip(
-            "Join only compounds with the same value in this column (an assay, a target): "
-            "activities from different groups are not compared"
-        )
-        compact(
-            self.edges,
-            self.edge_color,
-            self.fingerprint,
-            self.network_fingerprint,
-            self.edge_groups,
-            chars=16,
-        )
+        graph = self.graph = make_graph_controls()
+        self.neighbours, self.fingerprint = graph.neighbours, graph.fingerprint
+        self.edges = graph.edges
+        self.threshold, self.edge_color = graph.threshold, graph.edge_color
+        self.singletons, self.edge_groups = graph.singletons, graph.edge_groups
+        self.network_neighbors = graph.network_neighbors
+        self.network_fingerprint = graph.network_fingerprint
 
     @property
     def controls(self) -> tuple[QObject, ...]:
@@ -586,7 +516,7 @@ class PlotControls(QObject):
             curve=self.curve.currentData() if kind == "histogram" and not log_x else None,
             aggregate=self.aggregate.currentData() if kind == "bar" else "mean",
             errors=self.errors.isChecked() and kind == "bar",
-            columns=tuple(self.axes) if kind == "radar" else (),
+            columns=tuple(self.axes_button.names) if kind == "radar" else (),
             z=name(self.z) if kind in KINDS_3D else None,
             drop=self.drop.isChecked() and kind == "scatter3d",
             cmap=self.cmap.currentData(),
@@ -619,18 +549,6 @@ class PlotControls(QObject):
         log_x, log_y = LOG_AXES.get(kind, (False, False))
         return log_x and (kind != "histogram" or self._is_number(self.x)), log_y
 
-    def _network_rows(self) -> tuple[QWidget, ...]:
-        edges = self.edges.currentData()
-        rows: tuple[QWidget, ...] = (self.structure, self.edges)
-        rows += (self.network_neighbors,) if edges == "nearest" else ()
-        if edges in SIMILARITY_EDGES:
-            rows += (self.threshold, self.network_fingerprint)
-        return rows + (self.edge_groups, self.edge_color, self.singletons, self.color, self.size)
-
-    def _set_threshold(self, value: object) -> None:
-        number = isinstance(value, int | float) and not isinstance(value, bool)
-        self.threshold.setValue(float(value) if number else 0.65)
-
     def _set_gtm_value(self, value: object) -> None:
         """A column's landscape, or (None, or a column that is gone) the density."""
         found = isinstance(value, str) and self.gtm_value.findText(value) >= 0
@@ -662,7 +580,7 @@ class PlotControls(QObject):
             "curve": spec.curve,
             "aggregate": self.aggregate.currentData(),
             "errors": self.errors.isChecked(),
-            "columns": list(self.axes),
+            "columns": list(self.axes_button.names),
             "z": spec.z,
             "drop": self.drop.isChecked(),
             "cmap": spec.cmap,
@@ -716,14 +634,14 @@ class PlotControls(QObject):
             spins["network_neighbors"] = self.network_neighbors
             setters = {
                 "bins": lambda v: self.bins.setValue(v if isinstance(v, int) else 0),
-                "columns": self.set_axes,
+                "columns": self.axes_button.set_names,
                 "cmap": lambda v: self.cmap.setCurrentIndex(
                     self.cmap.findData(v if v in COLOR_MAPS else DEFAULT_MAP)
                 ),
                 "color_range": self.color_range.set_value,
                 "size_range": self.size_range.set_value,
                 "point_sizes": self._set_point_sizes,
-                "threshold": self._set_threshold,
+                "threshold": self.graph.set_threshold,
                 "gtm_value": self._set_gtm_value,
             }
             for key in self.texts:
@@ -817,10 +735,10 @@ class PlotControls(QObject):
                 combo.setCurrentIndex(min(1, len(names) - 1))  # a number column, not a count
             combo.blockSignals(False)
         self._fill_maps()
-        self.axes = [a for a in self.axes if a in numbers]
-        if initial or (kind == "radar" and len(self.axes) < 3):
-            self.axes = self.axes if len(self.axes) >= 3 else numbers[:6]
-        self._show_axes()
+        axes = [a for a in self.axes_button.names if a in numbers]
+        if initial or (kind == "radar" and len(axes) < 3):
+            axes = axes if len(axes) >= 3 else numbers[:6]
+        self.axes_button.set_names(axes)
         self._show_rows()
 
     def _show_rows(self) -> None:
@@ -847,7 +765,7 @@ class PlotControls(QObject):
                 self.point_sizes,
             ),
             TMAP: (self.structure, self.neighbours, self.fingerprint, self.color, self.size),
-            NETWORK: self._network_rows(),
+            NETWORK: self.graph.network_rows(self.structure, self.color, self.size),
             GTM: (self.gtm_map, self.gtm_value, self.color, self.size),
             **{key: self._medchem_rows(key) for key in MEDCHEM},
         }[kind]
@@ -938,34 +856,6 @@ class PlotControls(QObject):
     def _column_changed(self) -> None:
         self._show_rows()  # a number column brings its scale rows
         self.changed.emit()
-
-    # -- radar spokes ---------------------------------------------------------------------------
-    def _fill_axes_menu(self) -> None:
-        menu = self.axes_menu
-        menu.clear()
-        for name in number_columns(self.table):
-            action = menu.addAction(name)
-            action.setCheckable(True)
-            action.setChecked(name in self.axes)
-            action.toggled.connect(lambda on, n=name: self._toggle_axis(n, on))
-
-    def _toggle_axis(self, name: str, on: bool) -> None:
-        axes = [a for a in self.axes if a != name]
-        if on:
-            axes.append(name)
-        self.set_axes(axes)
-        self.changed.emit()
-
-    def set_axes(self, names: object) -> None:
-        numbers = set(number_columns(self.table))
-        listed = names if isinstance(names, Sequence) and not isinstance(names, str) else ()
-        self.axes = [n for n in listed if isinstance(n, str) and n in numbers]
-        self._show_axes()
-
-    def _show_axes(self) -> None:
-        text = ", ".join(self.axes) if self.axes else "None"
-        metrics = self.axes_button.fontMetrics()
-        self.axes_button.setText(metrics.elidedText(text, Qt.TextElideMode.ElideRight, 180))
 
 
 def _row(*widgets: QWidget) -> QWidget:
