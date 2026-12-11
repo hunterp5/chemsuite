@@ -852,12 +852,12 @@ Done in this order. Each big phase (dose-response at least) starts in plan mode.
    the axis only labels them (`app/plots/log_axis.py`, decades as plain numbers); rows at or
    below zero are left out and counted. Not on Bar (no baseline on a log axis) or the MedChem
    kinds (fixed axes, already logs).
-2. **Dose-response curves**: a four-parameter Hill fit per compound on a log concentration
+2. ✅ **Dose-response curves** (done 2026-12-11): a four-parameter Hill fit per compound on a log concentration
    axis, with IC50/EC50 and its confidence interval, Hill slope, top and bottom, written back
    as columns. Prism's core job; nothing in chemsuite fits one today. **Plan approved
    2026-12-10: [DOSE_PLAN.md](DOSE_PLAN.md)**, phases E0–E4; E0 and E1 (the engine) are
-   done, E2 (Analyze ▸ Dose-Response ▸ Fit Curves…) and E3 (Review Curves) are done, E4
-   (Plot ▸ Dose-Response) is built.
+   done, E2 (Analyze ▸ Dose-Response ▸ Fit Curves…), E3 (Review Curves) and E4
+   (Plot ▸ Dose-Response, which follows the current row when nothing is selected) are done.
 3. **Heatmap kind**: rows × columns of values (compounds × assays, selectivity panels),
    optionally clustered with dendrograms; the Statistics correlation matrix drawn as one
    (today it is a colored `QTableWidget`).

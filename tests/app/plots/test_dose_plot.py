@@ -84,6 +84,21 @@ def test_the_selected_compounds_are_drawn_with_curves_where_fitted(results) -> N
     assert hover.lines[1].startswith("IC50 (µM): ")
 
 
+def test_with_nothing_selected_the_current_row_is_drawn(results) -> None:
+    from chemsuite.app.document.tools import ToolContext
+
+    panel = results.open_tool("dose")
+    a, b = oid_of(results, "A"), oid_of(results, "B")
+    assert ToolContext(results).set_current_oid(b)
+    assert set(panel.renderer._poids.tolist()) == {b}
+    results.workspace.selection.set([a], "test")  # a selection wins over the current row
+    assert set(panel.renderer._poids.tolist()) == {a}
+    results.workspace.selection.set([], "test")
+    assert set(panel.renderer._poids.tolist()) == {b}
+    panel.rebuild()  # a redraw keeps following it
+    assert set(panel.renderer._poids.tolist()) == {b}
+
+
 def test_a_box_selects_the_compounds_under_it(results) -> None:
     panel = results.open_tool("dose")
     a, b = oid_of(results, "A"), oid_of(results, "B")

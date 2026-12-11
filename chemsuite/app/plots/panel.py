@@ -127,11 +127,15 @@ class PlotPanel(ToolPanel):
         run: Runner | None = None,
         workers: Callable[[int], Executor | None] | None = None,
         rows: Callable[[], np.ndarray] | None = None,
+        current: Callable[[], int | None] | None = None,
+        watch_current: Callable[[Callable[[int | None], None]], Callable[[], None]] | None = None,
     ) -> None:
         super().__init__(parent)
         self.table = table
         #: the rows to draw (None: the rows the table shows), for a plot inside another panel
         self._rows = rows
+        #: the table's current row, which the Dose-Response kind draws when nothing is selected
+        self._current = current
         self.selection = selection
         self._images = images
         self._origin = f"plot:{id(self)}"
@@ -242,6 +246,7 @@ class PlotPanel(ToolPanel):
         )
         self._unsubscribe_table = table.subscribe(self._on_table_event)
         self._unsubscribe_selection = selection.subscribe(self._on_selection)
+        self._unwatch_current = watch_current(self._on_current) if watch_current else None
         self.mode_buttons[ZOOM].setChecked(True)
         self.rebuild()
 
@@ -329,6 +334,8 @@ class PlotPanel(ToolPanel):
                     self.plot.setLabel(side, label)
         for control in (self.fit, self.curve):
             control.setToolTip(self.summary.text())
+        if isinstance(self.renderer, DoseRenderer):
+            self.renderer.current = self._current() if self._current else None
         self._active().show_selection(self.selection.oids)
         self.update_pinned()
         axes = (spec.kind, spec.x, spec.y, spec.bins, spec.aggregate, spec.columns)
@@ -554,6 +561,13 @@ class PlotPanel(ToolPanel):
             active.show_selection(oids)
         self.update_pinned()
 
+    def _on_current(self, oid: int | None) -> None:
+        """The Dose-Response kind draws the current row while nothing is selected."""
+        if isinstance(self.renderer, DoseRenderer) and not self.is_3d():
+            self.renderer.current = oid
+            if not len(self.selection):
+                self.renderer.show_selection(self.selection.oids)
+
     # -- selecting ------------------------------------------------------------------------------
     def _select(self, oids: np.ndarray, modifiers) -> None:
         mods = modifiers
@@ -724,6 +738,8 @@ class PlotPanel(ToolPanel):
             finder.close()
         self._unsubscribe_table()
         self._unsubscribe_selection()
+        if self._unwatch_current is not None:
+            self._unwatch_current()
         self._rebuild_timer.stop()
         self.card.hide()
         self.pinned.clear()

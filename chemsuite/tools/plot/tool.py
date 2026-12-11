@@ -83,6 +83,8 @@ def _open(ctx: ToolContext, kind: str, state: dict | None = None):
         kind=kind,
         run=run,
         workers=lambda rows: ctx.workers_for(rows, CORES_POOL_MIN_ROWS),
+        current=ctx.current_oid,
+        watch_current=ctx.watch_current,
     )
     panel.tool_id = "scatter"  # any plot tool restores any plot kind
     if state:

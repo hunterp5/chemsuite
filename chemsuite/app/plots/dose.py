@@ -49,8 +49,9 @@ HILL = "Hill"
 
 
 class DoseRenderer:
-    """The selected compounds (up to :data:`MAX_CURVES`) or, with none selected, the first
-    plotted ones: points (hollow when left out of the fit) and curves, one color each."""
+    """The selected compounds (up to :data:`MAX_CURVES`) or, with none selected, the table's
+    current row (the first plotted compounds when there is none): points (hollow when left out
+    of the fit) and curves, one color each."""
 
     def __init__(self, plot: pg.PlotItem) -> None:
         self.plot = plot
@@ -59,6 +60,8 @@ class DoseRenderer:
         self.oids = np.empty(0, dtype=np.int64)
         self.column: str | None = None
         self.unit = "µM"
+        #: the table's current row, drawn alone while nothing is selected (set by the panel)
+        self.current: int | None = None
         self._items: list = []
         self._legend: PlotLegend | None = None
         self._px = np.empty(0)  # every drawn point, for hover and hit tests
@@ -94,14 +97,18 @@ class DoseRenderer:
         self.plot.setLabel("left", "Response")
         shown = min(len(oids), MAX_CURVES)
         return (
-            f"{len(oids):,} compounds; the selected ones are drawn ({shown:,} at most {MAX_CURVES})"
+            f"{len(oids):,} compounds; the selected ones are drawn ({shown:,} at most "
+            f"{MAX_CURVES}), or the current row when none is"
         )
 
     def _chosen(self, selected: frozenset[int] | np.ndarray) -> np.ndarray:
         picked = np.fromiter(selected, dtype=np.int64) if not isinstance(selected, np.ndarray) \
             else selected.astype(np.int64)  # fmt: skip
-        mine = self.oids[np.isin(self.oids, picked)] if len(picked) else self.oids
-        return mine[:MAX_CURVES]
+        if len(picked):
+            return self.oids[np.isin(self.oids, picked)][:MAX_CURVES]
+        if self.current is not None and np.isin(self.current, self.oids):
+            return np.array([self.current], dtype=np.int64)
+        return self.oids[:MAX_CURVES]
 
     def show_selection(self, selected: frozenset[int] | np.ndarray) -> None:
         self._clear_drawing()
