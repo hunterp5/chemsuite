@@ -16,8 +16,9 @@
 """The shipped family data (``data/<key>.json``, written by ``scripts/build_families.py``).
 
 Each file holds a family's profiles, built from Pfam seed alignments (CC0), its reference
-sequence from UniProtKB (CC BY 4.0, credited in ``data/NOTICE.txt``) and its region
-definitions. :data:`SHA256` pins every file and a test checks it.
+sequence from UniProtKB (CC BY 4.0, credited in ``data/NOTICE.txt``), its region definitions
+and, for GPCRs, its helices' x.50 residues and extents from GPCRdb (CC BY 4.0, credited
+there too). :data:`SHA256` pins every file and a test checks it.
 """
 
 from __future__ import annotations
@@ -35,7 +36,8 @@ DATA = Path(__file__).with_name("data")
 FORMAT = 1
 #: the families, in the order they are searched and listed, with each file's SHA-256
 SHA256 = {
-    "kinase": "f6705ad07b16079b011c83ba4b1e9a435d86fcb80dd2e381a5926f0bba096f13",
+    "kinase": "28f81e4c1e7ab3a89acf3b80274c0fee2c03856a8bf85fe38fc4db638e3369fc",
+    "gpcr_a": "28ab95c7a2ff9133b63b23e8ffb074e4e08adfe7f50314709501c6a4fb3d8aa0",
 }
 
 
@@ -55,8 +57,14 @@ def load(key: str) -> Family:
     for r in document["regions"]:
         if r["kind"] not in KINDS:
             raise ValueError(f"{key}.json: unknown region kind {r['kind']!r}")
+        members = tuple(int(n) for n in r.get("members", ()))
+        loop = r.get("between")
+        between = (str(loop[0]), str(loop[1])) if loop else None
         regions.append(RegionDef(r["key"], r["title"], r["kind"], int(r["first"]), int(r["last"]),
-                                 tuple(r["rgb"]), r.get("motif", "")))  # fmt: skip
+                                 tuple(r["rgb"]), r.get("motif", ""), members,
+                                 str(r.get("segment", "")), between))  # fmt: skip
+    generic = {str(name): (int(x50), int(first), int(last))
+               for name, (x50, first, last) in document.get("generic", {}).items()}  # fmt: skip
     return Family(
         key=document["key"],
         title=document["title"],
@@ -68,6 +76,8 @@ def load(key: str) -> Family:
         threshold=float(document["threshold"]),
         gap_open=float(document["gap_open"]),
         gap_extend=float(document["gap_extend"]),
+        offset=int(document.get("offset", 0)),
+        generic=generic,
     )
 
 

@@ -55,11 +55,17 @@ class KeptRegion:
     missing: int
     found_motif: str
     note: str
+    #: each residue's generic label (Ballesteros–Weinstein ``3.50``), "" where none; empty for a
+    #: family with no generic numbering and in a document saved before F4
+    labels: tuple[str, ...] = ()
 
     def to_json(self) -> dict[str, Any]:
-        return {"key": self.key, "title": self.title, "kind": self.kind, "rgb": list(self.rgb),
-                "uids": list(self.uids), "numbers": list(self.numbers), "missing": self.missing,
-                "found_motif": self.found_motif, "note": self.note}  # fmt: skip
+        out = {"key": self.key, "title": self.title, "kind": self.kind, "rgb": list(self.rgb),
+               "uids": list(self.uids), "numbers": list(self.numbers), "missing": self.missing,
+               "found_motif": self.found_motif, "note": self.note}  # fmt: skip
+        if self.labels:
+            out["labels"] = list(self.labels)
+        return out
 
     @classmethod
     def from_json(cls, saved: Any) -> KeptRegion:
@@ -80,8 +86,12 @@ class KeptRegion:
         found, note = saved.get("found_motif", ""), saved.get("note", "")
         if not (isinstance(found, str) and isinstance(note, str)):
             raise ValueError("a region's motif and note are text")
+        labels = saved.get("labels", [])
+        if not (isinstance(labels, list) and all(isinstance(v, str) for v in labels)
+                and len(labels) in (0, len(uids))):  # fmt: skip
+            raise ValueError("a region's labels are text, one per residue")
         return cls(key, title, kind, (rgb[0], rgb[1], rgb[2]), tuple(uids), tuple(numbers),
-                   missing, found, note)  # fmt: skip
+                   missing, found, note, tuple(labels))  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -306,11 +316,12 @@ def records_from(structure: Structure, protein: str, hits: Sequence[Any],
         domains = []
         residue_at = chains[hit.chain].residue_at
         for d in hit.domains:
-            found = conformation_anchors(d, residue_at)
+            # the conformation is a kinase's (F3): another family has no DFG to read
+            found = conformation_anchors(d, residue_at) if d.family == "kinase" else {}
             uids = anchor_uids(structure, list(found.values()))
             regions = tuple(KeptRegion(r.key, r.title, r.kind, tuple(int(c) for c in r.rgb),
                                        anchor_uids(structure, r.residues), tuple(r.numbers),
-                                       r.missing, r.found_motif, r.note)
+                                       r.missing, r.found_motif, r.note, tuple(r.labels))
                             for r in d.regions)  # fmt: skip
             domains.append(KeptDomain(d.profile, d.first, d.last, float(d.score),
                                       float(d.evalue), float(d.identity), tuple(d.flags),

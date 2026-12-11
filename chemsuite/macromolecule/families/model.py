@@ -16,13 +16,15 @@
 """What a family is (its profiles and region definitions) and what a search finds.
 
 Regions are defined in the family's reference numbering (PKA's literature numbering for
-kinases), never in columns of one profile, so every profile of a family shares them: each
-profile carries its own map from column to reference number.
+kinases, β2AR's UniProt numbering for class A GPCRs), never in columns of one profile, so every
+profile of a family shares them: each profile carries its own map from column to reference
+number. A family may also carry a generic numbering (Ballesteros–Weinstein for GPCRs,
+:mod:`.generic`): each residue labeled by its helix and its distance from that helix's x.50.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -39,11 +41,17 @@ class RegionDef:
     first: int  # reference numbers, inclusive
     last: int
     rgb: tuple[int, int, int]
-    motif: str = ""  # the expected letters from ``first`` on, ``x`` for any ("" for none)
+    motif: str = ""  # the expected letters of ``numbers``, ``x`` for any ("" for none)
+    #: residues apart from each other (the PIF triad), in place of ``first``…``last``
+    members: tuple[int, ...] = ()
+    #: a helix of the generic numbering: the region is that helix as counted on the chain
+    segment: str = ""
+    #: a loop: the chain's residues between these two helices of the generic numbering
+    between: tuple[str, str] | None = None
 
     @property
-    def numbers(self) -> range:
-        return range(self.first, self.last + 1)
+    def numbers(self) -> tuple[int, ...]:
+        return self.members or tuple(range(self.first, self.last + 1))
 
 
 @dataclass(frozen=True, eq=False)
@@ -72,12 +80,15 @@ class Family:
     title: str  # ``Protein kinase``
     version: str  # the data's version: stored with every result
     numbering: str  # ``PKA``
-    reference: str  # the reference sequence, indexed by reference number
+    reference: str  # the reference sequence: reference number n is ``reference[n - offset]``
     profiles: tuple[Profile, ...]
     regions: tuple[RegionDef, ...]
     threshold: float  # a hit is a member when its E-value is at most this
     gap_open: float
     gap_extend: float
+    offset: int = 0  # the reference number of the sequence's first letter (1 for UniProt's)
+    #: the generic numbering's segments: name -> (reference number of x.50, first, last)
+    generic: dict[str, tuple[int, int, int]] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -93,6 +104,9 @@ class Region:
     missing: int  # positions aligned to the region but not modeled
     found_motif: str  # the chain's letters at the motif's numbers, ``-`` where none aligned
     note: str  # ``not modeled: 3``, ``DLG for DFG``, ``not found``; "" when all is well
+    #: each residue's generic label (``3.50``), "" where it has none; empty for a family with
+    #: no generic numbering
+    labels: tuple[str, ...] = ()
 
     @property
     def found(self) -> bool:

@@ -98,8 +98,57 @@ KINASE = {
     "version": "1",
     "numbering": "PKA",
     "reference": ("uniprot", "P05132.fasta"),
+    "offset": 0,
     "seeds": ("PF00069", "PF07714"),
     "regions": KINASE_REGIONS,
+}
+
+#: class A GPCR regions in the human β2-adrenergic receptor's UniProt numbering (P07550, the
+#: first letter is 1). The segments are GPCRdb's for β2AR (services/residues/adrb2_human,
+#: read 2026-12-10; CC BY 4.0, credited in the notice); the motifs are the class A
+#: microswitches in Ballesteros–Weinstein numbers (DRY 3.49–3.51, CWxP 6.47–6.50, NPxxY
+#: 7.49–7.53, the PIF triad 3.40, 5.50 and 6.44; Zhou et al., eLife 2019, 8, e50279)
+TM = ((230, 60, 60), (240, 140, 40), (230, 200, 40), (90, 190, 70), (40, 170, 200),
+      (70, 100, 220), (150, 90, 210))  # fmt: skip
+LOOP = (175, 175, 185)
+GPCR_REGIONS = (
+    RegionDef("tm1", "TM1", SEGMENT, 26, 61, TM[0], segment="1"),
+    RegionDef("icl1", "ICL1", SEGMENT, 62, 65, LOOP, between=("1", "2")),
+    RegionDef("tm2", "TM2", SEGMENT, 66, 97, TM[1], segment="2"),
+    RegionDef("d250", "D2.50", RESIDUE, 79, 79, (255, 0, 255), "D"),
+    RegionDef("ecl1", "ECL1", SEGMENT, 98, 101, LOOP, between=("2", "3")),
+    RegionDef("tm3", "TM3", SEGMENT, 102, 137, TM[2], segment="3"),
+    RegionDef("dry", "DRY", MOTIF, 130, 132, (255, 60, 140), "DRY"),
+    RegionDef("icl2", "ICL2", SEGMENT, 138, 145, LOOP, between=("3", "4")),
+    RegionDef("tm4", "TM4", SEGMENT, 146, 172, TM[3], segment="4"),
+    RegionDef("w450", "W4.50", RESIDUE, 158, 158, (0, 120, 90), "W"),
+    RegionDef("ecl2", "ECL2", SEGMENT, 173, 195, LOOP, between=("4", "5")),
+    RegionDef("tm5", "TM5", SEGMENT, 196, 237, TM[4], segment="5"),
+    RegionDef("icl3", "ICL3", SEGMENT, 238, 261, LOOP, between=("5", "6")),
+    RegionDef("tm6", "TM6", SEGMENT, 262, 299, TM[5], segment="6"),
+    RegionDef("cwxp", "CWxP", MOTIF, 285, 288, (255, 200, 0), "CWxP"),
+    RegionDef("ecl3", "ECL3", SEGMENT, 300, 303, LOOP, between=("6", "7")),
+    RegionDef("tm7", "TM7", SEGMENT, 304, 328, TM[6], segment="7"),
+    RegionDef("npxxy", "NPxxY", MOTIF, 322, 326, (0, 210, 190), "NPxxY"),
+    RegionDef("pif", "PIF triad", MOTIF, 121, 282, (255, 110, 0), "IPF", (121, 211, 282)),
+)
+#: Ballesteros–Weinstein: each helix's x.50 and its extent (β2AR's GPCRdb segments). H8 is left
+#: out: its F8.50 lies past the end of Pfam's 7tm_1, so no chain residue is aligned to it
+GPCR_GENERIC = {
+    "1": (51, 26, 61), "2": (79, 66, 97), "3": (131, 102, 137), "4": (158, 146, 172),
+    "5": (211, 196, 237), "6": (288, 262, 299), "7": (323, 304, 328),
+}  # fmt: skip
+GPCR_A = {
+    "key": "gpcr_a",
+    "title": "GPCR class A",
+    "version": "1",
+    "numbering": "BW",
+    "reference": ("uniprot", "P07550.fasta"),
+    "offset": 1,
+    "seeds": ("PF00001",),
+    "regions": GPCR_REGIONS,
+    "generic": GPCR_GENERIC,
+    "credit": "gpcrdb",
 }
 
 NOTICE = """\
@@ -124,9 +173,21 @@ Reference sequences are from UniProtKB: {references}.
   The UniProt Consortium. UniProt: the Universal Protein Knowledgebase in 2025. Nucleic Acids
   Res. 2025, 53, D609-D617.
 
-The profiles, column maps and null-model parameters were computed from these by
+{credits}The profiles, column maps and null-model parameters were computed from these by
 scripts/build_families.py in chemsuite; region extents are cited there.
 """
+
+#: credits for data a family was built with beyond Pfam and UniProt
+CREDITS = {
+    "gpcrdb": """\
+The class A GPCR segments (gpcr_a.json: the human beta-2 adrenergic receptor's helices and the
+residue at each helix's x.50) are from GPCRdb, whose data is licensed under the Creative
+Commons Attribution 4.0 International licence (CC BY 4.0).
+  Pandy-Szekeres G. et al. GPCRdb in 2023: state-specific structure models using AlphaFold2
+  and new ligand resources. Nucleic Acids Res. 2023, 51, D395-D402.
+
+""",
+}
 
 
 # --- reading -----------------------------------------------------------------------------
@@ -222,7 +283,8 @@ def build_profile(name: str, rows: list[str], ref_number: np.ndarray | None) -> 
 
 def family_of(spec: dict, reference: str, profiles: tuple[Profile, ...]) -> Family:
     return Family(spec["key"], spec["title"], spec["version"], spec["numbering"], reference,
-                  profiles, spec["regions"], THRESHOLD, GAP_OPEN, GAP_EXTEND)  # fmt: skip
+                  profiles, spec["regions"], THRESHOLD, GAP_OPEN, GAP_EXTEND,
+                  spec["offset"], dict(spec.get("generic", {})))  # fmt: skip
 
 
 def place_reference(profile: Profile, reference: str, spec: dict) -> tuple[np.ndarray, str]:
@@ -233,8 +295,8 @@ def place_reference(profile: Profile, reference: str, spec: dict) -> tuple[np.nd
     _, rows, cols = search.align(profile, codes, masked, family, local=False)
     ref_number = np.full(profile.width, -1, np.int64)
     both = (rows >= 0) & (cols >= 0)
-    ref_number[rows[both]] = cols[both]
-    row = "".join(reference[n] if n >= 0 else "-" for n in ref_number)
+    ref_number[rows[both]] = cols[both] + spec["offset"]
+    row = "".join(reference[n - spec["offset"]] if n >= 0 else "-" for n in ref_number)
     return ref_number, row
 
 
@@ -299,6 +361,8 @@ def build(spec: dict) -> dict:
         "version": spec["version"],
         "numbering": spec["numbering"],
         "reference": reference,
+        "offset": spec["offset"],
+        "generic": {k: list(v) for k, v in spec.get("generic", {}).items()},
         "threshold": THRESHOLD,
         "gap_open": GAP_OPEN,
         "gap_extend": GAP_EXTEND,
@@ -312,6 +376,9 @@ def build(spec: dict) -> dict:
                 "last": r.last,
                 "rgb": list(r.rgb),
                 "motif": r.motif,
+                **({"members": list(r.members)} if r.members else {}),
+                **({"segment": r.segment} if r.segment else {}),
+                **({"between": list(r.between)} if r.between else {}),
             }
             for r in spec["regions"]
         ],  # fmt: skip
@@ -334,18 +401,23 @@ def check_anchors(profile: Profile, reference: str, spec: dict) -> None:
     """Every region number must land on a column of the profile, or no chain can be given it."""
     placed = set(profile.ref_number.tolist())
     for region in spec["regions"]:
+        if region.segment or region.between:  # counted on the chain, not read off the profile
+            continue
         lost = [n for n in region.numbers if n not in placed]
         if lost:
             print(f"  {profile.name}: {region.title} numbers off the profile: {lost}")
         if region.motif:
-            letters = "".join(reference[n] for n in region.numbers)
+            letters = "".join(reference[n - spec["offset"]] for n in region.numbers)
             print(f"  {profile.name}: {region.title} {letters} (motif {region.motif})")
+    for name, (x50, _, _) in spec.get("generic", {}).items():
+        where = "" if x50 in placed else " (off the profile)"
+        print(f"  {profile.name}: {name}.50 is {reference[x50 - spec['offset']]}{x50}{where}")
 
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    seeds, references = [], []
-    for spec in (KINASE,):
+    seeds, references, credits = [], [], []
+    for spec in (KINASE, GPCR_A):
         document = build(spec)
         text = json.dumps(document, separators=(",", ":"), ensure_ascii=False) + "\n"
         path = OUT / f"{spec['key']}.json"
@@ -354,7 +426,10 @@ def main() -> None:
         print(f"{path.name}: {path.stat().st_size} bytes, SHA-256 {sha}")
         seeds += [p["name"] for p in document["profiles"]]
         references.append(spec["reference"][1].split(".")[0])
-    notice = NOTICE.format(seeds=", ".join(seeds), references=", ".join(references))
+        if "credit" in spec:
+            credits.append(CREDITS[spec["credit"]])
+    notice = NOTICE.format(seeds=", ".join(seeds), references=", ".join(references),
+                           credits="".join(credits))  # fmt: skip
     (OUT / "NOTICE.txt").write_text(notice, encoding="utf-8", newline="\n")
 
 

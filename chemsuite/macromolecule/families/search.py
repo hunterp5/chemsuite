@@ -33,8 +33,8 @@ import numpy as np
 from ..align import matrices, pairwise
 from ..structure import sequence
 from ..structure.model import AMINO, Structure
-from . import data
-from .model import ChainHit, DomainHit, Family, Profile, Region, RegionDef
+from . import data, generic
+from .model import SEGMENT, ChainHit, DomainHit, Family, Profile, Region, RegionDef
 
 #: profile ends cost this share of an inner gap when the chain stops short of them (a fragment
 #: of the domain is still placed, but the ends are not dropped for nothing)
@@ -187,10 +187,15 @@ def align(
 def _domain(family: Family, hit: Hit, numbering: np.ndarray, letters: str,
             residue_at: np.ndarray) -> DomainHit:  # fmt: skip
     aligned = numbering >= 0
-    reference = family.reference
-    same = sum(letters[k] == reference[numbering[k]] for k in np.flatnonzero(aligned))
-    regions = tuple(_region(r, numbering, letters, residue_at) for r in family.regions)
+    reference, offset = family.reference, family.offset
+    same = sum(letters[k] == reference[numbering[k] - offset] for k in np.flatnonzero(aligned))
+    tags = generic.labels(numbering, family) if family.generic else None
+    helices = generic.segments(numbering, family) if family.generic else {}
+    regions = tuple(_region(r, numbering, letters, residue_at, tags, helices)
+                    for r in family.regions)  # fmt: skip
     flags = tuple(f"{r.title}: not found" for r in regions if not r.found)
+    if family.generic:
+        flags += tuple(f"no residue at {x50}" for x50 in generic.missing(numbering, family))
     return DomainHit(
         family=family.key,
         profile=hit.profile.name,
@@ -205,17 +210,32 @@ def _domain(family: Family, hit: Hit, numbering: np.ndarray, letters: str,
     )
 
 
+def _positions(definition: RegionDef, numbering: np.ndarray,
+               helices: dict[str, tuple[int, int, int]]) -> np.ndarray:  # fmt: skip
+    """The chain positions *definition* covers."""
+    if definition.segment:  # a helix as counted from its x.50
+        _, lo, hi = helices.get(definition.segment, (0, 0, -1))
+        return np.arange(lo, hi + 1)
+    if definition.between is not None:  # a loop: what lies between two counted helices
+        a, b = (helices.get(name) for name in definition.between)
+        return np.arange(a[2] + 1, b[1]) if a is not None and b is not None else np.arange(0)
+    positions = np.flatnonzero(np.isin(numbering, np.array(definition.numbers, np.int64)))
+    if definition.kind == SEGMENT and len(positions):  # a stretch keeps residues inserted in it
+        positions = np.arange(int(positions[0]), int(positions[-1]) + 1)
+    return positions
+
+
 def _region(definition: RegionDef, numbering: np.ndarray, letters: str,
-            residue_at: np.ndarray) -> Region:  # fmt: skip
-    positions = np.flatnonzero((numbering >= definition.first) & (numbering <= definition.last))
+            residue_at: np.ndarray, tags: list[str] | None = None,
+            helices: dict[str, tuple[int, int, int]] | None = None) -> Region:  # fmt: skip
+    positions = _positions(definition, numbering, helices or {})
     modeled = positions[residue_at[positions] >= 0]
     missing = len(positions) - len(modeled)
     found_motif = ""
     notes = []
     if definition.motif:
         at = {int(numbering[k]): letters[k] for k in positions}
-        found_motif = "".join(at.get(definition.first + i, "-")
-                              for i in range(len(definition.motif)))  # fmt: skip
+        found_motif = "".join(at.get(n, "-") for n in definition.numbers[: len(definition.motif)])
         if len(positions) and not _matches(found_motif, definition.motif):
             notes.append(f"{found_motif} for {definition.motif}")
     if not len(positions):
@@ -232,6 +252,7 @@ def _region(definition: RegionDef, numbering: np.ndarray, letters: str,
         missing=missing,
         found_motif=found_motif,
         note="; ".join(notes),
+        labels=tuple(tags[k] for k in modeled) if tags is not None else (),
     )
 
 

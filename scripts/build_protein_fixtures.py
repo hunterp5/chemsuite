@@ -26,6 +26,8 @@ package must handle:
 - 1ATP, protein kinase A: ATP and two Mn ions, phosphorylated residues, a peptide chain
 - 1PPB, thrombin: insertion codes and a covalently bound inhibitor (PPACK, 0G6)
 - 1D3Z, ubiquitin (NMR): cut to its first two models
+- 2RH1, the β2-adrenergic receptor with T4 lysozyme in ICL3 and carazolol: a class A GPCR,
+  its Ballesteros–Weinstein numbering and a fusion protein inside a chain (FAMILY_PLAN F4)
 - 3BE2, VEGFR2 with a type II inhibitor: DFG-out, the BBAminus example of Modi & Dunbrack's
   Table S2 (the kinase conformation, FAMILY_PLAN F3)
 - 5GNK, EGFR T790M with LXX-6-34 (80U): cut to the residues within 12 Å of 80U. A covalent
@@ -58,7 +60,7 @@ URL = "https://files.rcsb.org/download/{}"
 CCD_URL = "https://files.rcsb.org/ligands/download/{}.cif"
 #: components fetched from the CCD itself
 COMPONENTS = ["0G6"]
-ENTRIES = ["1CRN.pdb", "1CRN.cif", "3HTB.cif", "1ATP.cif", "1PPB.cif", "3BE2.cif"]
+ENTRIES = ["1CRN.pdb", "1CRN.cif", "3HTB.cif", "1ATP.cif", "1PPB.cif", "3BE2.cif", "2RH1.cif"]
 #: (entry, ligand, radius in Å): cut to the residues near the ligand
 POCKETS = [("5GNK", "80U", 12.0), ("4G0C", "AZM", 8.0), ("5MO0", "BEN", 8.0), ("2ZYE", "KNI", 8.0),
            ("7D6G", "FOL", 8.0), ("1RG7", "MTX", 8.0), ("1ZAA", "ZN", 6.0)]  # fmt: skip

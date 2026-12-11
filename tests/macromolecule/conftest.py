@@ -69,6 +69,12 @@ def dfg_out() -> Structure:
 
 
 @pytest.fixture
+def gpcr() -> Structure:
+    """The β2-adrenergic receptor with T4 lysozyme in ICL3 (2RH1): a class A GPCR."""
+    return load("2rh1.cif.gz")
+
+
+@pytest.fixture
 def thrombin() -> Structure:
     """Insertion codes, and PPACK (0G6) bound covalently to His57 and Ser195."""
     return load("1ppb.cif.gz")

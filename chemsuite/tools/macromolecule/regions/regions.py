@@ -238,8 +238,16 @@ def is_stale(ctx: ToolContext, record: Record) -> bool:
 
 
 def residue_text(ctx: ToolContext, place) -> str:
+    """The region's residues as runs, with its generic labels (``D130–Y132 · 3.49–3.51``)
+    when the family has them."""
     found = _residues(ctx, place.record.protein, place.region)
-    return runs(found[0].structure, found[1]) if found is not None else ""
+    if found is None:
+        return ""
+    text = runs(found[0].structure, found[1])
+    tags = [tag for tag in place.region.labels if tag]
+    if tags:
+        text += f" · {tags[0]}" if len(tags) == 1 else f" · {tags[0]}–{tags[-1]}"
+    return text
 
 
 def _look_changed(ctx: ToolContext, callback: Callable[[], None]) -> Callable[[], None]:
