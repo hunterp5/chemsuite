@@ -26,7 +26,8 @@ the user approves them before Q1 starts.
 - **Components:** splits each entry into components and keeps the organic ones (H, B, C, N,
   O, F, Si, P, S, Cl, Se, Br, I) with 4 to 100 heavy atoms and at least one rotatable bond.
   - Components above 100 heavy atoms are left out. Sanitizing and InChI on them took up to
-    half a minute each, and two workers ran out of memory.
+    half a minute each. On the first run, workers stalled for minutes at about 1.3 GB on such
+    components, and Claude Code stopped the job when the PC ran low on memory.
   - 82 components RDKit could not sanitize and 164 with no InChI were left out and counted.
 - **Weighting:** the result was 191,216 components of 110,938 distinct compounds (InChIKey
   connectivity block) and 839,237 torsions. Each compound counts once however many entries and
@@ -55,21 +56,29 @@ histograms are:
 | **20 (recommended)** | 2,395 / 2,709 / 386 / 5 | 688 KB |
 | 10 | 5,630 / 4,942 / 485 / 5 | 1.35 MB |
 
-All rows below use the recommended minimum count of 20. Thresholds are green at a relative
-frequency of 0.2 or above and red below 0.02 (amber between).
+Wang's ligands are split in half by PDB id: 1,668 ligands in A, 1,684 in B. The minimum count
+and thresholds were chosen on A only. The rule was the most specific library and thresholds
+that keep A's crystal bonds at least 85% green and under 3% red, with some margin. On A, that is
+a minimum count of 20 with green at a relative frequency of 0.2 or above and red below 0.02
+(87.8% green, 2.4% red). A minimum count of 10 passes on A only by 0.1 point of red (2.9%). The
+gates are then measured on B, which played no part in the choice. COD's held-out compounds
+barely move with either choice, so they could not have made it.
+
+All rows below are measured at minimum count 20, thresholds 0.2/0.02.
 
 | Set | Bonds | Green | Amber | Red |
 |---|---|---|---|---|
 | COD held-out compounds | 81,877 | 93.9% | 5.5% | 0.5% |
-| Wang et al.'s crystal ligands (3,352 read) | 16,184 | 87.5% | 10.0% | 2.6% |
+| Wang half B (test) | 8,211 | 87.2% | 10.0% | 2.8% |
+| Wang half A (used to choose) | 7,973 | 87.8% | 9.8% | 2.4% |
 
 Distorted poses start from bonds the crystal pose has green:
 
-| Distortion | Bonds | Flagged (amber or red) | Red |
-|---|---|---|---|
-| sp3 C–C turned 60° (eclipsed) | 1,973 | 98.8% | 85.3% |
-| Amide or ester C(=O)–N/O turned 90° | 1,400 | 100% | 97.1% |
-| One bond at random, turned 60–120° | 3,300 | 60.4% | 35.3% |
+| Distortion | Flagged on Wang B (amber or red) | All Wang: bonds, flagged, red |
+|---|---|---|
+| sp3 C–C turned 60° (eclipsed) | 99.0% | 1,973, 98.8%, 85.3% |
+| Amide or ester C(=O)–N/O turned 90° | 100% | 1,400, 100%, 97.1% |
+| One bond at random, turned 60–120° | not split | 3,300, 60.4%, 35.3% |
 
 The random turn is not a fair test. A 60–120° turn often lands on another real rotamer (an sp3
 C–C has a peak every 120°, a biaryl has two), so it is reported but not proposed as a gate.
@@ -79,12 +88,17 @@ C–C has a peak every 120°, a biaryl has two), so it is reported but not propo
 | Set | Two shells | One shell | Bond atoms | Hybridization only | No data |
 |---|---|---|---|---|---|
 | COD held-out bonds | 39.0% | 37.5% | 22.7% | 0.7% | 0% |
-| Wang ligand bonds | 22.3% | 52.3% | 25.4% | 0.01% | 0% |
+| All Wang ligand bonds | 22.3% | 52.3% | 25.4% | 0.01% | 0% |
+
+So a quarter of drug-like bonds are graded on the two bond atoms' types alone, with no neighbor
+seen. The share read with their neighbors (one or two shells) is 63% at minimum count 50, 74.6%
+at 20 and 80.8% at 10.
 
 **Speed:** finding and scoring every rotatable bond takes 1.26 s per 1,000 Wang ligands on one
 core.
 
-**Threshold sweep:** a higher green level or minimum count trades crystal greens for detection.
+**Threshold sweep on all of Wang:** a higher green level or a lower minimum count trades crystal
+greens for detection.
 
 | Minimum count, thresholds | Wang green | Wang red | Eclipsed flagged | Amide turned flagged |
 |---|---|---|---|---|
@@ -95,35 +109,56 @@ core.
 | 20, 0.25/0.05 | 84.7% | 4.7% | 99.1% | 100% |
 
 **Red bonds in the crystal ligands:** 336 of 3,352 Wang ligands (10%) have at least one red bond.
-The most common is sp3 CH2–CH2 (115 of 418 red bonds), then CH2–O and CH2–C(sp2). Protein-bound
-ligands are known to carry strained chains in some deposited models, so this is reported, not
-tuned away.
+The most common is sp3 CH2–CH2, with 115 of the 418 red bonds. Measured, their C–C–C–C angles
+(folded to 0–180°) are:
+
+| 0–30° | 30–60° | 60–90° | 90–105° | 105–135° | 135–150° | 150–180° |
+|---|---|---|---|---|---|---|
+| 12 | 15 | 24 | 18 | 27 | 19 | 0 |
+
+- 39 (34%) are near an eclipsed angle (0–30° or 105–135°): strained as measured.
+- 19 sit 30–45° off anti (135–150°). That is a modest turn, and their red grade says the CH2–CH2
+  histograms are narrow, either from the κ = 30 smoothing or because COD's chains sit tightly in
+  their staggered minima.
+- The other 57 lie at 30–105°, around and past gauche (60°). Those near 60° are red for the
+  same reason: the histograms are narrow.
+- So the red CH2–CH2 bonds are partly real strain and partly a strict library. A wider kernel or
+  a per-level threshold for sp3–sp3 keys is Q1 work, and this table is measured again after it.
 
 ## Proposed gates (frozen once approved)
 
-| Gate | Proposed | Measured |
-|---|---|---|
-| COD held-out bonds not red | ≥ 99% | 99.5% |
-| Wang crystal ligand bonds green | ≥ 85% | 87.5% |
-| Wang crystal ligand bonds red | < 3% | 2.6% |
-| Eclipsed sp3 C–C flagged | ≥ 95% | 98.8% |
-| Amide or ester turned 90° flagged | ≥ 95% | 100% |
-| Wang bonds read at hybridization level or not at all | < 1% | 0.01% |
-| Speed per 1,000 molecules | < 2 s | 1.26 s |
+Wang gates are measured on half B.
 
-Changes from the plan's draft gates:
+| Gate | Proposed | Measured | Margin |
+|---|---|---|---|
+| COD held-out bonds not red | ≥ 99% | 99.5% | 0.5 pt |
+| Wang B crystal bonds green | ≥ 85% | 87.2% | 2.2 pt |
+| Wang B crystal bonds red | < 3% | 2.8% | 0.2 pt |
+| Eclipsed sp3 C–C flagged (Wang B) | ≥ 95% | 99.0% | 4.0 pt |
+| Amide or ester turned 90° flagged (Wang B) | ≥ 95% | 100% | 5.0 pt |
+| Speed per 1,000 molecules | < 2 s | 1.26 s | |
+| Bonds read with their neighbors (one or two shells) | **≥ 90% (the draft's)** | **74.6%: fails** | −15.4 pt |
 
-- **Held-out bar raised** from 95% not red to 99%, since 99.5% was measured.
-- **Distortion gate:** "one bond rotated 60–120° off" is replaced by the two physics-based
-  distortions, for the reason above.
-- **Coverage gate:** "90% non-generic" now means not read at the hybridization level.
+- **Thin margins:** red is 0.2 points under its bar and green 2.2 points over. Q1's rebuild,
+  with an R-factor filter or a wider sp3 kernel, could move either one.
+- **Coverage fails as drafted.** At no minimum count built does the share of bonds read with
+  their neighbors reach 90%: 80.8% at 10 is the most. The choices are:
+  - lower the bar to what is measured (about 75%) and accept that a quarter of bonds are graded
+    on the bond atoms alone;
+  - or make coverage Q1 work. Candidate fixes: a level between one shell and the bond atoms,
+    neighbors typed by element and aromaticity only; pooling counts across levels; adding
+    PDB-bound ligands to the statistics.
+- **Changes from the draft gates:**
+  - The held-out bar is raised from 95% to 99% not red.
+  - "One bond rotated 60–120° off" is replaced by the two physics-based distortions, for the
+    reason above.
+  - Wang is split so its gates are not measured on the data that chose the settings.
 
-## Settled in Q0
+## Settled in Q0, pending the gates
 
-- **Minimum count 20:** the most specific histograms whose Wang red rate stays under 3%.
-- **Thresholds 0.2 / 0.02.**
+- **Minimum count 20 and thresholds 0.2 / 0.02**, chosen on Wang half A.
 - **`scripts/review/torsion_bench.py` is a script**, like the conformer bench, not a `-m bench`
-  pytest set.
+  pytest set. The half split used for the gates is not in it yet; Q1 adds it.
 
 ## Open
 
