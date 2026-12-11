@@ -13,8 +13,15 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The Matched Pairs panel: transformations drawn, the pairs behind the chosen ones (laid out
-alike, the change highlighted), and how their activity shifts spread."""
+"""The Matched Pairs pane: transformations drawn and ranked, the pairs behind the chosen ones
+(laid out alike, the change highlighted), and how their activity shifts spread.
+
+A transformation is summarized over its pairs: how many there are, the mean shift and its SD,
+the largest shift either way (**Max |Δ|**) and **t**, the mean against its own spread
+(``mean / (SD / √n)``), so one sort puts the changes that move activity most, or most
+dependably, at the top. The pane's buttons sit on its title bar; the gear beside them holds
+the view's own settings.
+"""
 
 from __future__ import annotations
 
@@ -22,17 +29,22 @@ import math
 from collections.abc import Callable, Sequence
 
 import numpy as np
-from PySide6.QtCore import QItemSelectionModel, QPointF, Qt, Signal
-from PySide6.QtGui import QColor, QMouseEvent, QPainter, QPaintEvent, QPen
+from PySide6.QtCore import QEvent, QItemSelectionModel, QPointF, QSize, Qt, Signal
+from PySide6.QtGui import QAction, QColor, QMouseEvent, QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import (
-    QHBoxLayout,
-    QPushButton,
+    QCheckBox,
+    QLabel,
+    QMenu,
+    QSizePolicy,
+    QStackedWidget,
+    QToolBar,
     QVBoxLayout,
     QWidget,
 )
 from rdkit import Chem
 
-from chemsuite.app.document.tools import ToolContext, ToolPanel
+from chemsuite.app.document.tools import OptionsPopup, ToolContext, ToolPanel
+from chemsuite.app.shell.glyphs import flat_buttons, glyph
 from chemsuite.app.shell.metrics import splitter as make_splitter
 from chemsuite.app.widgets.result_table import Drawing, ResultTable
 from chemsuite.core.depict import render_png
@@ -48,6 +60,10 @@ TRANSFORM_ROW = 56  # px: room for a substituent drawing
 PAIR_ROW = 130  # px: a compound drawing and its name
 FRAGMENT_WIDTH = 110
 COMPOUND_WIDTH = 200
+#: the transformations table's columns
+TRANSFORM_HEADS = ["From", "To", "Pairs", "Mean Δ", "SD", "Max |Δ|", "t", "Up", "Down"]
+#: those of them that mean nothing without an activity column
+TRANSFORM_DELTAS = range(3, 9)
 
 
 def panel_title(activity: str) -> str:
@@ -57,7 +73,17 @@ def panel_title(activity: str) -> str:
 def transform_rows(found: list[Transform]) -> list[list]:
     """The transformations table's cells, one list per transformation."""
     return [
-        [readable(t.from_group), readable(t.to_group), t.count, t.mean, t.sd, t.ups, t.downs]
+        [
+            readable(t.from_group),
+            readable(t.to_group),
+            t.count,
+            t.mean,
+            t.sd,
+            t.max_abs,
+            t.reliability,
+            t.ups,
+            t.downs,
+        ]
         for t in found
     ]
 
@@ -169,35 +195,117 @@ class MmpPanel(ToolPanel):
     """Transformations, and the pairs behind the chosen ones."""
 
     tool_id = "mmp"
+    renamable = True
 
-    def __init__(
-        self,
-        ctx: ToolContext,
-        oids,
-        activity,
-        name: str,
-        found: list[Transform],
-        recipe=None,
-        rows: list[list] | None = None,
-        cells: Sequence | None = None,
-    ):
-        """*rows* are :func:`transform_rows` of *found*, made in the job (naming the groups
-        is slow for thousands of transformations). *cells* are the structures the pairs were
-        found in, by input row (none: the pairs are listed without drawings)."""
+    def __init__(self, ctx: ToolContext, name: str, recipe=None):
+        """The pane is built empty, so a reopened document's arrangement applies at once, and
+        shows "Recalculating…" until :meth:`fill` hands it the transformations."""
         super().__init__()
         self.ctx = ctx
         self.recipe = dict(recipe or {})
-        self.oids = np.asarray(oids)
-        self.activity = np.asarray(activity)
         self.name = name
-        self.found = found
-        # Only the structures of listed pairs are kept, for drawing them.
-        self.cells = {r: cells[r] for t in found for r in t.rows()} if cells is not None else None
+        self.oids = np.empty(0, dtype=np.int64)
+        self.activity = np.empty(0)
+        #: the transformations, once the analysis is done
+        self.found: list[Transform] | None = None
+        self.cells: dict[int, object] | None = None
         self.mols: dict[int, Chem.Mol | None] = {}
-        self.names = labels(ctx, self.oids)
-        self.index = {int(oid): i for i, oid in enumerate(self.oids.tolist())}
+        self.names: list[str] = []
+        self.index: dict[int, int] = {}
         self.by_row: dict[int, list[int]] | None = None  # input row → its transformations
         self.shown: list[int] = []  # the transformations listed (indices into found)
+        self.rows: list[list] = []
+        #: the rerun of a reopened document's analysis, cancelled if the pane closes first
+        self.job = None
+        self._built = False  # a palette change can arrive while the pane is being built
+        title = self.recipe.get("title")
+        #: a title the user typed (None: "Matched Pairs: pIC50")
+        self.custom_title: str | None = title.strip() or None if isinstance(title, str) else None
+        self.transforms = ResultTable(
+            TRANSFORM_HEADS,
+            row_height=TRANSFORM_ROW,
+            drawing_width=FRAGMENT_WIDTH,
+        )
+        self.transforms.setToolTip(
+            f"Δ = {name} of the “to” compound minus the “from” compound. Max |Δ| is the largest "
+            "shift either way; t is the mean against its own spread, mean / (SD / √pairs)."
+            if name != NO_ACTIVITY
+            else "No activity column was chosen."
+        )
+        self.strip = DeltaStrip()
+        self.strip.hide()
+        self.strip.picked.connect(self.pick_pair)
+        self.shown_pairs: list[Pair] = []
+        self.pairs = ResultTable(
+            ["From compound", "To compound", "From", "To", "Δ", "|Δ|"],
+            row_height=PAIR_ROW,  # 22 px in :meth:`fill` when there are no drawings
+            drawing_width=COMPOUND_WIDTH,
+        )
+        self.pairs.setToolTip("Double-click a pair to go to its compound in the table.")
+        self.pairs.cellDoubleClicked.connect(self.go_to)
+        self.transforms.itemSelectionChanged.connect(self.show_pairs)
+        for table in (self.transforms, self.pairs):
+            table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.transforms.customContextMenuRequested.connect(
+            lambda pos: self._menu(self.transforms, pos)
+        )
+        self.pairs.customContextMenuRequested.connect(lambda pos: self._menu(self.pairs, pos))
+
+        self._make_toolbar()
+        self.options = OptionsPopup(self)
+        self.current_only = QCheckBox("Only the current compound's")
+        self.current_only.setToolTip(
+            "List only the transformations of the table's current compound, following it as you "
+            "move through the table"
+        )
+        self.current_only.setChecked(bool(self.recipe.get("current_only", False)))
+        self.current_only.toggled.connect(lambda *_: self.refilter())
+        self.options.form.addRow("Transformations", self.current_only)
+
+        below = QWidget()
+        below_layout = QVBoxLayout(below)
+        below_layout.setContentsMargins(0, 0, 0, 0)
+        below_layout.addWidget(self.strip)
+        below_layout.addWidget(self.pairs, 1)
+        split = make_splitter(Qt.Orientation.Vertical)
+        split.addWidget(self.transforms)
+        split.addWidget(below)
+        self.waiting = QLabel("Recalculating…")
+        self.waiting.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.waiting.setEnabled(False)
+        self.stack = QStackedWidget()
+        self.stack.addWidget(self.waiting)
+        self.stack.addWidget(split)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(4, 4, 4, 4)
+        layout.addWidget(self.stack, 1)
+        self.toolbar.setEnabled(False)  # until there are transformations to act on
+        self._hide_delta_columns()
+        self.stop_watching: Callable[[], None] = ctx.watch_current(lambda _oid: self.on_current())
+        self._built = True
+        self._restyle()
+
+    def fill(
+        self,
+        oids,
+        activity,
+        found: list[Transform],
+        rows: list[list] | None = None,
+        cells: Sequence | None = None,
+    ) -> MmpPanel:
+        """Show the transformations *found* among *oids*. *rows* are :func:`transform_rows` of
+        *found*, made in the job (naming the groups is slow for thousands of transformations).
+        *cells* are the structures the pairs were found in, by input row (none: the pairs are
+        listed without drawings)."""
+        self.oids = np.asarray(oids)
+        self.activity = np.asarray(activity)
+        self.found = found
+        self.job = None
+        # Only the structures of listed pairs are kept, for drawing them.
+        self.cells = {r: cells[r] for t in found for r in t.rows()} if cells is not None else None
+        self.names = labels(self.ctx, self.oids)
+        self.index = {int(oid): i for i, oid in enumerate(self.oids.tolist())}
+        self.by_row = None
         texts = rows if rows is not None else transform_rows(found)
         fragments: dict[tuple[str, str | None], Drawing] = {}
 
@@ -211,67 +319,88 @@ class MmpPanel(ToolPanel):
             [drawing(t.from_group), drawing(t.to_group, t.from_group), *text[2:]]
             for t, text in zip(found, texts, strict=True)
         ]
-        self.transforms = ResultTable(
-            ["From", "To", "Pairs", "Mean Δ", "SD", "Up", "Down"],
-            row_height=TRANSFORM_ROW,
-            drawing_width=FRAGMENT_WIDTH,
-        )
-        self.transforms.setToolTip(
-            f"Δ = {name} of the “to” compound minus the “from” compound."
-            if name != NO_ACTIVITY
-            else "No activity column was chosen."
-        )
-        self.strip = DeltaStrip()
-        self.strip.hide()
-        self.strip.picked.connect(self.pick_pair)
-        self.shown_pairs: list[Pair] = []
-        self.pairs = ResultTable(
-            ["From compound", "To compound", "From", "To", "Δ"],
-            row_height=PAIR_ROW if self.cells is not None else 22,
-            drawing_width=COMPOUND_WIDTH,
-        )
-        self.pairs.setToolTip("Double-click a pair to go to its compound in the table.")
-        self.pairs.cellDoubleClicked.connect(self.go_to)
-        self.transforms.itemSelectionChanged.connect(self.show_pairs)
-        select = QPushButton("Select Compounds")
-        select.setToolTip("Select the compounds in the chosen transformations or pairs.")
-        select.clicked.connect(lambda: self.select_rows())
-        self.current_only = QPushButton("Current Compound")
-        self.current_only.setCheckable(True)
-        self.current_only.setToolTip(
-            "List only the transformations of the table's current compound."
-        )
-        self.current_only.setChecked(bool(self.recipe.get("current_only", False)))
-        self.current_only.toggled.connect(lambda *_: self.refilter())
-        copy = QPushButton("Copy Transformations")
-        copy.clicked.connect(lambda: self.transforms.copy_text())
-        below = QWidget()
-        below_layout = QVBoxLayout(below)
-        below_layout.setContentsMargins(0, 0, 0, 0)
-        below_layout.addWidget(self.strip)
-        below_layout.addWidget(self.pairs, 1)
-        split = make_splitter(Qt.Orientation.Vertical)
-        split.addWidget(self.transforms)
-        split.addWidget(below)
-        buttons = QHBoxLayout()
-        buttons.addWidget(select)
-        buttons.addWidget(self.current_only)
-        buttons.addStretch(1)
-        buttons.addWidget(copy)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.addWidget(split, 1)
-        layout.addLayout(buttons)
-        self.stop_watching: Callable[[], None] = ctx.watch_current(lambda _oid: self.on_current())
+        if self.cells is None:
+            self.pairs.verticalHeader().setDefaultSectionSize(22)
+        self.stack.setCurrentIndex(1)
+        self.toolbar.setEnabled(True)
         self.refilter()
         self.transforms.sortByColumn(2, Qt.SortOrder.DescendingOrder)
+        return self
+
+    # -- the chrome ---------------------------------------------------------------------------
+    def _make_toolbar(self) -> None:
+        """The pane's buttons, shown in its title bar: the chosen rows' compounds, and Copy."""
+        self._glyphs: dict[QAction, str] = {}
+        bar = QToolBar()
+        bar.setIconSize(QSize(15, 15))
+        bar.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
+        bar.setMovable(False)
+        room = QWidget()  # the buttons sit at the right, as the other panes' do
+        room.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+        bar.addWidget(room)
+        self.select_action = self._action(
+            bar, "pointer", "Select Compounds",
+            "select the compounds of the chosen pairs, or of the chosen transformations",
+            lambda: self.select_rows(),
+        )  # fmt: skip
+        self.copy_action = self._action(
+            bar, "copy", "Copy Transformations",
+            "copy every listed transformation as text",
+            lambda: self.transforms.copy_text(),
+        )  # fmt: skip
+        self.toolbar = bar
+
+    def _action(self, bar: QToolBar, icon: str, text: str, tip: str, slot) -> QAction:
+        action = bar.addAction(text)
+        action.setToolTip(f"{text}: {tip}")
+        action.triggered.connect(lambda *_: slot())
+        self._glyphs[action] = icon
+        return action
+
+    def _menu(self, table: ResultTable, pos) -> None:
+        """The title bar's buttons, also on a right click; Copy copies the table clicked."""
+        menu = QMenu(table)
+        menu.addAction(self.select_action.icon(), "Select Compounds", lambda: self.select_rows())
+        what = "Transformations" if table is self.transforms else "Pairs"
+        menu.addAction(self.copy_action.icon(), f"Copy {what}", lambda: table.copy_text())
+        menu.exec(table.viewport().mapToGlobal(pos))
+
+    def _hide_delta_columns(self) -> None:
+        """Without an activity column there are no shifts to show: those columns go."""
+        if self.name != NO_ACTIVITY:
+            return
+        for c in TRANSFORM_DELTAS:
+            self.transforms.setColumnHidden(c, True)
+        for c in (2, 3, 4, 5):
+            self.pairs.setColumnHidden(c, True)
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.PaletteChange and self._built:
+            self._restyle()
+
+    def _restyle(self) -> None:
+        """The glyphs and the toolbar from the palette (again when the theme changes)."""
+        palette = self.palette()
+        ink = palette.text().color()
+        for action, name in self._glyphs.items():
+            action.setIcon(glyph(name, ink))
+        style = "QToolBar { background: transparent; border: none; padding: 0px; spacing: 2px; }"
+        self.toolbar.setStyleSheet(style + flat_buttons(palette))
 
     def title(self) -> str:
-        return panel_title(self.name)
+        return self.custom_title or panel_title(self.name)
+
+    def set_custom_title(self, text: str | None) -> None:
+        """The user renamed the pane; empty or None goes back to the automatic title."""
+        self.custom_title = (text or "").strip() or None
+        self.titleChanged.emit(self.title())
 
     # -- the transformations listed -----------------------------------------------------------
     def listed(self) -> list[int]:
         """The transformations shown: all, or those of the current compound."""
+        if self.found is None:
+            return []
         if not self.current_only.isChecked():
             return list(range(len(self.found)))
         current = self.ctx.current_oid()
@@ -287,7 +416,7 @@ class MmpPanel(ToolPanel):
 
     def on_current(self) -> None:
         # Moving along a row, or to a compound with the same transformations, changes nothing.
-        if self.current_only.isChecked() and self.listed() != self.shown:
+        if self.found is not None and self.current_only.isChecked() and self.listed() != self.shown:
             self.refilter()
 
     def chosen(self) -> set[int]:
@@ -297,6 +426,8 @@ class MmpPanel(ToolPanel):
         """Fill the transformations table, keeping its sort and the chosen transformations
         that are still listed. The pairs are refilled only when the choice changes, so going
         to a pair's compound keeps the pair in view."""
+        if self.found is None:  # the analysis is still running
+            return
         chosen = self.chosen()
         header = self.transforms.horizontalHeader()
         column, order = header.sortIndicatorSection(), header.sortIndicatorOrder()
@@ -347,7 +478,14 @@ class MmpPanel(ToolPanel):
         chosen = [t for t in self.transforms.selected_data() if t is not None]
         pairs = [p for t in chosen for p in t.pairs]
         self.shown_pairs = pairs
-        heads = ["From compound", "To compound", f"From {self.name}", f"To {self.name}", "Δ"]
+        heads = [
+            "From compound",
+            "To compound",
+            f"From {self.name}",
+            f"To {self.name}",
+            "Δ",
+            "|Δ|",
+        ]
         self.pairs.setHorizontalHeaderLabels(heads)  # first: the columns are sized to fit them
         self.pairs.fill(
             [
@@ -357,6 +495,7 @@ class MmpPanel(ToolPanel):
                     self.activity[p.a],
                     self.activity[p.b],
                     p.delta,
+                    abs(p.delta),
                 ]
                 for p in pairs
             ],
@@ -395,7 +534,13 @@ class MmpPanel(ToolPanel):
         return oids
 
     def state(self) -> dict:
-        return {**self.recipe, "current_only": self.current_only.isChecked()}
+        return {
+            **self.recipe,
+            "current_only": self.current_only.isChecked(),
+            "title": self.custom_title,
+        }
 
     def close_panel(self) -> None:
+        if self.job is not None and self.job.running:
+            self.job.cancel()
         self.stop_watching()

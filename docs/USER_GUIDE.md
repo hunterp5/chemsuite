@@ -4517,8 +4517,16 @@ at one place. H → X changes are included.
   transformation needs to be listed. **Activity** is optional: "(none)" lists the pairs
   without activity shifts.
 - Transformations (A → B) are summarized over all their pairs, with the activity shift:
-  **Pairs**, **Mean Δ**, **SD**, and how many pairs go **Up** and **Down**. Δ is the "to"
-  compound's activity minus the "from" compound's.
+  **Pairs**, **Mean Δ**, **SD**, **Max |Δ|**, **t**, and how many pairs go **Up** and **Down**.
+  Δ is the "to" compound's activity minus the "from" compound's.
+- **Max |Δ|** is the largest shift the transformation gives in either direction, so sorting by
+  it puts the single changes that moved activity most at the top. **t** is the mean shift
+  against its own spread, mean / (SD / √Pairs): it ranks a change by how dependable it is, so a
+  mean of 0.5 over forty consistent pairs outranks 0.8 over three scattered ones. Its sign
+  follows the mean. It is blank for a transformation with one pair, and for one whose pairs all
+  shift by exactly the same amount, since neither leaves a spread to measure the mean against.
+- Without an activity column ("(none)"), the columns that need one — everything from **Mean Δ**
+  on — are not shown.
 - The panel draws each transformation's **From** and **To** groups, the attachment point as a
   wavy line. Every group is drawn the same way round: the attachment on the left, the bond
   from it pointing right, branches above the line. The **To** group is then laid out on its
@@ -4527,16 +4535,22 @@ at one place. H → X changes are included.
   They sort, and **Copy Transformations** copies them, as SMILES (`*Cl`, `H`).
 - Choosing a transformation (or several) lists its pairs below, both compounds drawn the same
   way round on the part they share, with the changed part highlighted (for H, the atom it sits
-  on).
+  on). Each pair shows its own **Δ** and **|Δ|**, so one sort finds the steepest pairs behind a
+  transformation.
 - Above the pairs, a strip shows one dot per pair on the Δ axis (green up, red down), with zero
   and the mean marked: a tight cluster is a consistent change, a wide spread is not. Click a dot
   to choose its pair. The strip is hidden when no activity column was chosen.
 - Double-click a pair to go to one of its compounds in the table: its "from" columns go to the
   "from" compound, the others to the "to" compound.
-- **Current Compound** lists only the transformations of the table's current row, and follows
-  it as you move through the table. It is saved with the document.
-- **Select Compounds** selects the compounds of the chosen pairs, or of the chosen
-  transformations when no pair is chosen.
+- The pane's buttons are on its title bar: **Select Compounds** selects the compounds of the
+  chosen pairs, or of the chosen transformations when no pair is chosen, and **Copy
+  Transformations** copies every listed transformation. Both are also on a right click, where
+  Copy copies the table you clicked.
+- The gear beside them holds **Transformations ▸ Only the current compound's**: the list then
+  shows only the transformations of the table's current row and follows it as you move through
+  the table. It is saved with the document.
+- The pane can be renamed, and keeps the name with the document. Reopening a document puts the
+  pane back in place, with its buttons, while the pairs are found again.
 
 ### Scaffold Tree
 

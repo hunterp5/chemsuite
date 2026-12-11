@@ -26,10 +26,9 @@ from chemsuite.app.widgets.dialogs import RowsChoice, ToolDialog
 from chemsuite.core.wording import plural
 from chemsuite.plotting.data import number_columns, numbers
 from chemsuite.sar.mmp import Pair, Transform, find_pairs, transforms
-from chemsuite.tools.shared.panels import RerunPanel
 from chemsuite.tools.shared.rows import activity_combo, saved_rows
 
-from .mmp_panel import NO_ACTIVITY, MmpPanel, panel_title, transform_rows
+from .mmp_panel import NO_ACTIVITY, MmpPanel, transform_rows
 
 POOL_MIN_ROWS = 1000  # fragmenting is slow per molecule: worth the worker start-up early
 
@@ -118,7 +117,7 @@ class MmpDialog(ToolDialog):
         cells: list | None = None,
     ):
         ctx = self.ctx
-        self.panel = MmpPanel(ctx, oids, activity, name, found, recipe, rows, cells)
+        self.panel = MmpPanel(ctx, name, recipe).fill(oids, activity, found, rows, cells)
         ctx.add_panel(self.panel, self.panel.title())
         ctx.show_message(
             f"Found {plural(len(pairs), 'matched pair')}; "
@@ -154,16 +153,17 @@ def _compute(ctx: ToolContext, recipe: dict, done):
     )
 
 
-def restore(ctx: ToolContext, state: dict) -> RerunPanel:
-    """Reopen a saved panel: rerun the analysis on the rows it covered."""
+def restore(ctx: ToolContext, state: dict) -> MmpPanel:
+    """Reopen a saved pane: rerun the analysis on the rows it covered. The pane is placed at
+    once, so the saved arrangement and its title-bar buttons are there while it reruns."""
     name = state["activity"]
     columns = [state["structure"]] + ([name] if name != NO_ACTIVITY else [])
     recipe = {**state, "oids": saved_rows(ctx, state, *columns)}
-    holder = RerunPanel(MmpPanel.tool_id, panel_title(name), recipe)
-    ctx.add_panel(holder, holder.title())
+    panel = MmpPanel(ctx, name, recipe)
+    ctx.add_panel(panel, panel.title())
 
     def done(oids, activity, _pairs, found, rows, cells) -> None:
-        holder.fill(MmpPanel(ctx, oids, activity, name, found, recipe, rows, cells))
+        panel.fill(oids, activity, found, rows, cells)
 
-    holder.job = _compute(ctx, recipe, done)
-    return holder
+    panel.job = _compute(ctx, recipe, done)
+    return panel

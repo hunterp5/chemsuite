@@ -183,6 +183,38 @@ def test_mmp() -> None:
     assert all(6 not in (p.a, p.b) for p in pairs)
 
 
+def _transform(*deltas: float):
+    """A transformation whose pairs shift activity by *deltas*."""
+    from chemsuite.sar.mmp import Pair, Transform
+
+    pairs = [
+        Pair(i, i + 1, "O=C(O)c1ccccc1[*:1]", "[*:1][H]", "Cl[*:1]", d)
+        for i, d in enumerate(deltas)
+    ]
+    return Transform("[*:1][H]", "Cl[*:1]", pairs)
+
+
+def test_transform_ranks_by_largest_shift_and_by_the_mean_against_its_spread() -> None:
+    mixed = _transform(1.0, 2.0, -3.0)
+    assert mixed.max_abs == pytest.approx(3.0)  # the largest either way
+    assert mixed.mean == pytest.approx(0.0) and mixed.reliability == pytest.approx(0.0)
+
+    up = _transform(1.0, 1.2, 0.8)
+    assert up.max_abs == pytest.approx(1.2)
+    assert up.reliability == pytest.approx(up.mean / (up.sd / math.sqrt(3)))
+    assert up.reliability > 0
+    # a small mean over consistent pairs beats a large one that is all over the place
+    assert up.reliability > _transform(2.0, -1.0, 5.0).reliability
+    assert _transform(-1.0, -1.2, -0.8).reliability == pytest.approx(-up.reliability)
+
+    # under two pairs, or with no spread at all, there is nothing to measure the mean against
+    assert math.isnan(_transform(1.0).reliability) and _transform(1.0).max_abs == 1.0
+    flat = _transform(2.0, 2.0, 2.0)
+    assert math.isnan(flat.reliability) and flat.max_abs == pytest.approx(2.0)
+    blank = _transform(math.nan, math.nan)
+    assert math.isnan(blank.max_abs) and math.isnan(blank.reliability)
+
+
 def test_mmp_in_workers() -> None:
     from chemsuite.core.jobs.parallel import process_pool
 

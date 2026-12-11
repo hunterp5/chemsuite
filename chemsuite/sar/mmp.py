@@ -83,6 +83,25 @@ class Transform:
         return float(d.std(ddof=1)) if len(d) > 1 else math.nan
 
     @property
+    def max_abs(self) -> float:
+        """The largest activity shift the transform shows, in either direction."""
+        d = self.deltas()
+        d = np.abs(d[np.isfinite(d)])
+        return float(d.max()) if len(d) else math.nan
+
+    @property
+    def reliability(self) -> float:
+        """``mean / (SD / √n)``: the mean shift against its own spread, so a small mean over
+        many consistent pairs outranks a large one over two. NaN under two pairs, and when
+        every pair shifts by exactly the same amount (no spread to measure the mean against)."""
+        d = self.deltas()
+        d = d[np.isfinite(d)]
+        if len(d) < 2:
+            return math.nan
+        sd = float(d.std(ddof=1))
+        return math.nan if sd == 0.0 else float(d.mean()) / (sd / math.sqrt(len(d)))
+
+    @property
     def ups(self) -> int:
         return int(np.sum(self.deltas() > 0))
 
