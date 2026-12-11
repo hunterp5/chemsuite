@@ -58,7 +58,8 @@ Decided with the user (2026-12-10):
 - Mines torsions by key and smooths them with a von Mises kernel. It then writes the npz and
   manifest, plus a `NOTICE.txt` that credits COD (CC0) and the original authors. Target size is
   under about 10 MB.
-- A held-out 10% of COD entries are never mined; Q0 uses them for calibration.
+- A held-out 10% of COD entries are never mined; Q0 uses them for calibration. They stay out
+  of the shipped library (decided 2026-12-11), so they remain a test set.
 
 ### Browser torsion mode
 `app/viewer/panel.py` is at 889 lines, close to the 1,000-line ratchet, so the mode goes in new

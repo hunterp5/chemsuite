@@ -111,7 +111,8 @@ There are 87 red CH2–CH2 bonds, down from 115. Their C–C–C–C angles, fol
 
 - **The shipped library leaves out the 10% COD hold-out.** That is deliberate: it is exactly the
   library the gates measured. Rebuilding on every compound would add about 10% more data but
-  ship a library no gate has measured. That is the user's call.
+  ship a library no gate has measured. **Decided 2026-12-11 (the user): the hold-out stays out**
+  of the shipped library, so it remains a test set the library never saw.
 
 - **R-factor:** COD's metadata server (`result.php?format=csv`) still drops every connection
   (tried again 2026-12-11). The library keeps to COD's validity flag. If an R ≤ 0.05 filter

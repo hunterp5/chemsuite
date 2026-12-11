@@ -2364,6 +2364,9 @@ valid, each compound counted once. Another 11,334 were held back to test it. The
 - A row with only a 2D structure is graded on the Browser's own quick conformer (one ETKDG
   conformer, made for viewing). That says nothing about a pose of yours; grade a 3D column
   (conformers, docked poses, crystal structures) for that.
+- Crystals favor extended chains, so a gauche bond in an n-alkyl chain (as in butane, at 60°)
+  reads amber: about 0.04 of the anti peak. A gauche chain in solution or a docked pose is
+  common and not a fault.
 - About one bond in five is graded on its neighbors' elements only, and one in twenty on the
   bond atoms alone, where crystal structures of closer matches are too few.
 - In PDB ligands, which oxygen of a carboxylic acid carries the hydrogen is often a guess, so

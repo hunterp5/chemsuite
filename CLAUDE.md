@@ -218,7 +218,12 @@ user asks.
   J. Cheminform. 2023, and credit the original authors in a NOTICE). The CSD, DataWarrior's
   statistics and the Hamburg Torsion Library (no license stated) are never used. COD's SDFs
   live in `samples/torsions/` and are never committed; Wang's ligands are measurement only.
-  Coverage (90% of bonds read with neighbors) is Q1 work, not frozen.
+  Coverage (90% of bonds read with neighbors) is Q1 work, not frozen. The shipped library
+  leaves out the 10% COD hold-out (decided 2026-12-11), so it stays a test set; do not rebuild
+  it on every compound.
+- Atoms are named by element and index counting from zero (`C7`) everywhere the user sees
+  them: Top Site and Worst Bond columns, the Browser's lists and its 3D tooltip (decided
+  2026-12-11).
 - The user's email is private; never put it in requests to outside services.
 
 ## Two machines
