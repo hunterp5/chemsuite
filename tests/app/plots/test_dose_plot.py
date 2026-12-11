@@ -100,3 +100,15 @@ def test_a_table_without_points_says_so(window) -> None:
     dose = next(t for t in TOOLS if t.id == "dose")
     assert "Points" in dose.unavailable(ToolContext(window).table)
     assert not window._tool_actions["dose"].isEnabled()
+
+
+def test_the_plot_reopens_with_its_document(results, qtbot, tmp_path) -> None:
+    from tests.app.document.test_session import reopen
+
+    results.open_tool("dose")
+    reopen(results, qtbot, tmp_path / "curves.csd")
+    panel = next(p for p in results.panels if p.__class__.__name__ == "PlotPanel")
+    assert panel.renderer.__class__.__name__ == "DoseRenderer"
+    b = oid_of(results, "B")
+    results.workspace.selection.set([b], "test")
+    assert set(panel.renderer._poids.tolist()) == {b}

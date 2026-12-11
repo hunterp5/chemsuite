@@ -90,7 +90,7 @@ def a_dialog(window, qtbot, table: Table):
     return dialog
 
 
-def fitted(window, qtbot, dialog) -> tuple[Table, str, dict]:
+def fitted(window, qtbot, dialog, timeout: int = 20_000) -> tuple[Table, str, dict]:
     """Run the dialog; the new window is a stand-in recording the tools opened in it."""
     opened: list = []
     tools: list[str] = []
@@ -102,7 +102,7 @@ def fitted(window, qtbot, dialog) -> tuple[Table, str, dict]:
     window.open_table = open_table
     assert dialog.problem() == ""
     dialog.run()
-    qtbot.waitUntil(lambda: bool(opened), timeout=20_000)
+    qtbot.waitUntil(lambda: bool(opened), timeout=timeout)
     assert tools == ["doseresponse_review"]  # the review pane opens beside the results
     return opened[0]
 
@@ -187,3 +187,28 @@ def test_the_new_document_keeps_how_its_curves_were_fitted(window) -> None:
     opened = window.open_table(Table.from_values({"ID": ["A"]}), "", {"dose_response": saved})
     assert opened.workspace.extras()["dose_response"] == saved
     assert opened.workspace.is_modified  # never saved
+
+
+@pytest.mark.slow
+def test_a_screening_set_is_fitted_on_the_worker_processes(window, qtbot, monkeypatch) -> None:
+    """A large set is fitted in chunks on the app's shared process pool (from 600 here)."""
+    from chemsuite.tools.doseresponse import dialog as module
+
+    monkeypatch.setattr(module, "POOL_MIN", 500)
+    rng = np.random.default_rng(5)
+    count = 600
+    logs = rng.uniform(-1.5, 1.0, count)
+    columns = {
+        f"% inh {c * 1000:g} nM": [
+            f"{v:.2f}"
+            for v in predict(np.log10(c), 0.0, 100.0, logs, 1.0) + rng.normal(0, 3, count)
+        ]
+        for c in CONCS
+    }
+    table = Table()
+    table.add_rows({"Compound": [f"C{i}" for i in range(count)], **columns}, undoable=False)
+    dialog = a_dialog(window, qtbot, table)
+    fitted_table, message, _parts = fitted(window, qtbot, dialog, timeout=180_000)  # cold start
+    assert len(fitted_table) == count and message.startswith("Fitted 600 curves")
+    found = np.log10(column(fitted_table, "IC50 (µM)"))
+    assert np.median(np.abs(found - logs)) < 0.1

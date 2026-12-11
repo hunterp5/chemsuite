@@ -37,7 +37,7 @@ from chemsuite.app.widgets.dialogs import RowsChoice, Segmented, ToolDialog
 from chemsuite.app.widgets.dialogs.kit import inline
 from chemsuite.core.table.columns import REACTION, STRUCTURE
 from chemsuite.core.wording import plural
-from chemsuite.doseresponse.batch import CHUNK, Settings, fit_set
+from chemsuite.doseresponse.batch import Settings, fit_set
 from chemsuite.doseresponse.points import Grouped, from_wide, group_long, header_concentration
 from chemsuite.doseresponse.quality import Thresholds
 from chemsuite.doseresponse.report import Naming, settings_json
@@ -49,6 +49,9 @@ from .results import PART_KEY, result_table
 REVIEW_ID = "doseresponse_review"
 
 NO_STRUCTURE = "None"
+#: compounds from which the fits go to the worker processes: a fit takes about 2 ms, so below
+#: this the processes' start (seconds, the first time) costs more than they save
+POOL_MIN = 2000
 #: the starting value of each parameter when it is fixed, and its range
 FIXED_DEFAULTS = {"top": (100.0, -1e6, 1e6), "bottom": (0.0, -1e6, 1e6), "hill": (1.0, -10, 10)}
 FIXED_HELP = {
@@ -355,7 +358,7 @@ class FitCurvesDialog(ToolDialog):
             return None
         settings, naming, held = self.settings(), self.naming(), self.held()
         count = len(grouped.ids)
-        executor = ctx.workers_for(count, 2 * CHUNK)
+        executor = ctx.workers_for(count, POOL_MIN)
 
         def work(job):
             return fit_set(
