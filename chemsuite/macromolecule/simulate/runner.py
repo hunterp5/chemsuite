@@ -37,6 +37,7 @@ from chemsuite.core.wsl import windows_to_wsl
 from . import worker as worker_script
 from .config import Interpreter
 from .dynamics import MdResult, MdSpec, Phase, metal_sites
+from .gbsa import Energy, GbsaResult, GbsaSpec, assemble, nonpolar, split
 from .restraints import RunRestraint
 from .solvate import Solvated, SolvationSpec
 from .spec import VALIDATED_METALS, ForceFieldSpec, MinimiseSpec, SystemSpec
@@ -171,6 +172,51 @@ class Simulator(LineWorker):
         body = {"system": system.to_json(), "forcefield": forcefield.to_json()}
         reply = self._ok(self.request("build", body, timeout=WORK_TIMEOUT_S, cancel=cancel))
         return int(reply["particles"])
+
+    def gbsa(
+        self,
+        system: SystemSpec,
+        forcefield: ForceFieldSpec,
+        xyz: np.ndarray,
+        ligand: int,
+        protocol: GbsaSpec | None = None,
+        *,
+        platform: str = "",
+        device: int = -1,
+        cancel: CancelToken | None = None,
+    ) -> GbsaResult:
+        """The MM/GBSA binding energy of residue *ligand* in *system* at *xyz* (Å, the spec's
+        order), in kcal/mol (``docs/GBSA_PLAN.md``).
+
+        The complex is split here (:func:`.gbsa.split`), so all three parts carry one set of
+        parameters and every small molecule keeps the charges the ``charges`` op computed. The
+        worker returns the MM and GB terms; the nonpolar one is measured here, from chemsuite's
+        own surface (:func:`.gbsa.nonpolar`), because the worker's interpreter has no numba.
+
+        **The number is not a ΔG**: no entropy term is in it. :data:`.gbsa.LABEL` is what the
+        app shows it as.
+        """
+        protocol = protocol or GbsaSpec()
+        xyz = np.asarray(xyz, dtype=np.float64).reshape(-1, 3)
+        if len(xyz) != system.n_atoms:
+            raise SimulateError(f"{len(xyz)} positions for {system.n_atoms} atoms")
+        parts = split(system, ligand)
+        body = {
+            "parts": {
+                which: {
+                    "system": part.spec.to_json(),
+                    "positions": xyz[list(part.atoms)].reshape(-1).tolist(),
+                }
+                for which, part in zip(("complex", "receptor", "ligand"), parts, strict=True)
+            },
+            "forcefield": forcefield.to_json(),
+            "platform": platform,
+            "device": int(device),
+        }
+        reply = self._ok(self.request("gbsa", body, timeout=WORK_TIMEOUT_S, cancel=cancel))
+        mm = tuple(Energy.from_json(reply[which]) for which in ("complex", "receptor", "ligand"))
+        surface = nonpolar(xyz, parts, protocol.surface_tension)
+        return assemble(mm, surface, parts[2].spec)
 
     def minimise(
         self,

@@ -143,7 +143,28 @@ gate 6 is not the gate that would catch a nonpolar mistake. Gate 4 is.
 | 8 | Deterministic: the same pose twice gives the same ΔE to **10⁻⁶ kcal/mol**, and the CPU and CUDA platforms agree to **≤ 0.05 kcal/mol** | single-precision GPU arithmetic on a term of this size |
 | 9 | A ligand OpenFF cannot parameterize is **refused by name** (a `Problems` entry), never scored as zero | the worker's existing contract for a system it cannot build |
 
-**Gate 7 (speed) is the one number G0 could not measure**, because the engine does not exist
+## What G1 found about the gates (2026-12-11, after they were frozen)
+
+Two of the nine met reality when the engine was built:
+
+- **Gate 7 (speed): met, but only with a Context cache.** 0.62 s a pose on a 2,642-atom complex
+  (CPU platform) once the systems and their Contexts exist; the first pose of a complex costs
+  4.6 s, nearly all of it compiling the `CustomGBForce` kernels. Caching only the systems, as
+  the plan first said, would have paid that 4.6 s per pose and failed the gate.
+- **Gate 8's first clause cannot be met on the platform the app uses.** Two identical runs of
+  one pose differ by **3.4e-4 kcal/mol** on the CPU platform, in the **GB term only** — every
+  other term is bit-exact, and the **Reference platform is bit-exact throughout** (spread 0).
+  The cause is OpenMM: it sums `CustomGBForce` over its threads in single precision, in
+  whatever order they finish. Nothing in chemsuite's own code is nondeterministic, and
+  3e-4 kcal/mol is four orders below anything a chemist reads off a ranking.
+
+  **This needs the user's decision, not a quiet edit**, because the gate was frozen at 1e-6.
+  The options are: relax the repeat clause to 1e-2 kcal/mol on the CPU platform and keep 1e-6
+  on Reference, which is what the engine's test currently asserts; force the CPU platform to
+  one thread, which makes it exact and much slower (gate 7 would then be at risk); or test
+  determinism on Reference only, which would gate a platform the app never uses.
+
+**Gate 7 (speed) was the one number G0 could not measure**, because the engine does not exist
 and the Reference platform, which G0 used for exactness, is not what will run it: 63 s a complex
 there says nothing about the CPU platform. It is written as the target G1 must hit, and G1
 reports the real figure. Every other gate rests on a measurement above.

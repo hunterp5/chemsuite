@@ -675,8 +675,8 @@ def _reporter(stage, ident, stop):
 
 # -- the loop -----------------------------------------------------------------------------------
 #: every request this worker answers: op name -> f(request, inbox, ident) -> the reply's body.
-#: A later part of the script (worker_md.py) adds its own, which is why this is a table and not
-#: a chain of ifs.
+#: Later parts of the script (worker_md.py, worker_gbsa.py) add their own, which is why this is
+#: a table and not a chain of ifs.
 OPS = {
     "hello": lambda request, inbox, ident: hello(),
     "charges": lambda request, inbox, ident: charges(request),
@@ -727,10 +727,12 @@ BOOTSTRAP = "import base64,sys;exec(base64.b64decode(sys.stdin.readline()))"
 
 
 def source() -> str:
-    """The worker's whole source: this script, the MD half, and the call that starts the loop."""
+    """The worker's whole source: this script, the MD and MM/GBSA halves, and the call that
+    starts the loop."""
+    from .worker_gbsa import GBSA_SCRIPT
     from .worker_md import MD_SCRIPT
 
-    return f"{SCRIPT}\n{MD_SCRIPT}\n\nmain()\n"
+    return f"{SCRIPT}\n{MD_SCRIPT}\n{GBSA_SCRIPT}\n\nmain()\n"
 
 
 def preamble() -> str:

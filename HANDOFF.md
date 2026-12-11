@@ -5,7 +5,28 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
-- **MM/GBSA (2026-12-11, Windows): G0 done; its gates await the user's approval, then G1.**
+- **MM/GBSA (2026-12-11, Windows): G0 and G1 done; G2 (the Poses pane) next.**
+  - **The gates were approved and frozen by the user on 2026-12-11**, and G1 (the Qt-free
+    engine) is built: `simulate/gbsa.py`, `simulate/worker_gbsa.py` (joined by
+    `worker.source()`), `SystemSpec.subset` and `Simulator.gbsa`. Tests:
+    `tests/macromolecule/simulate/test_gbsa.py` (12 unit, one real complex under `-m openmm`)
+    and `test_bench_gbsa.py` (gates 1-6 against the saved comparator run, `-m bench`). All pass,
+    as do the ratchets; no budget was raised (`difference` is written out rather than looping
+    over `getattr`, since that budget is full).
+  - T4 lysozyme L99A with JZ4 scores ΔE = -16.4 kcal/mol (vdW -15.3, elec -9.6, GB +11.5,
+    SA -2.9), bonded terms cancelling to under 1e-6. Run it with
+    `CHEMSUITE_OPENMM_PYTHON="C:/Users/hunte/miniforge3/envs/cs-sim-m0/python.exe"`.
+  - **Contexts are cached, not just systems**: a `CustomGBForce`'s kernels compile when its
+    Context is made, so the first pose of a complex costs 4.6 s and the rest 0.62 s (2,642
+    atoms, CPU). Caching systems alone, as the plan first said, would have failed gate 7.
+  - **Owed: the user's decision on gate 8.** Its 1e-6 kcal/mol repeat tolerance cannot be met
+    on the CPU platform: two identical runs differ by 3.4e-4 in the **GB term only**, because
+    OpenMM sums `CustomGBForce` across threads in single precision. The Reference platform is
+    bit-exact. Nothing in chemsuite is nondeterministic. The options are in
+    `docs/gbsa/g0-review.md` under "What G1 found"; the engine's test currently asserts 1e-2 on
+    the CPU platform.
+
+- **MM/GBSA G0 (for reference): the comparator and the frozen gates.**
   - Plan: `docs/GBSA_PLAN.md` (phases G0–G4, ROADMAP §7a item 6's end-point half). Decided with
     the user before any code: **poses first** (G2, on the Poses pane's existing rescore
     machinery), trajectory frames next (G3); **no entropy term**, the number labeled **ΔE** and

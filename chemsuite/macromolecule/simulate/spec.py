@@ -44,6 +44,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass, field, replace
 from typing import Any
 
@@ -126,6 +127,22 @@ class Molecule:
 
 
 @dataclass(frozen=True)
+class Subset:
+    """A part of a :class:`SystemSpec` and the atoms of the whole it is made of.
+
+    *atoms* holds the whole system's indices, in the part's order, so that the part's positions
+    are ``xyz[list(subset.atoms)]`` and a per-atom result maps back the same way.
+    """
+
+    spec: SystemSpec
+    atoms: tuple[int, ...]
+
+    @property
+    def n_atoms(self) -> int:
+        return len(self.atoms)
+
+
+@dataclass(frozen=True)
 class SystemSpec:
     uid: tuple[int, ...]
     element: tuple[int, ...]
@@ -168,6 +185,55 @@ class SystemSpec:
         for r, residue in enumerate(self.residues):
             out[residue.first : residue.first + residue.count] = [r] * residue.count
         return out
+
+    def subset(self, residues: Iterable[int]) -> Subset:
+        """The system restricted to *residues*, with the atoms they hold.
+
+        MM/GBSA needs the complex, the receptor and the ligand as three systems built from one
+        set of parameters (``docs/GBSA_PLAN.md``, G1): this gives the parts without rebuilding
+        anything, so a small molecule keeps the partial charges the ``charges`` op computed for
+        it and no ligand is charged twice.
+
+        The residues keep this system's order however *residues* is given, and each one's atoms
+        keep theirs, so :attr:`Subset.atoms` indexes straight into this system's positions. A
+        bond or disulfide with one end outside is dropped — in a single-trajectory MM/GBSA
+        nothing crosses the interface, and a bond to an atom that is gone cannot be built.
+        **The box is dropped**: a part of a solvated system is not itself periodic, and the
+        parts are scored in implicit solvent.
+        """
+        wanted = sorted({int(r) for r in residues})
+        if wanted and (wanted[0] < 0 or wanted[-1] >= len(self.residues)):
+            raise SpecError(f"No residue {wanted[0] if wanted[0] < 0 else wanted[-1]}")
+        atoms: list[int] = []
+        rows: list[Residue] = []
+        for r in wanted:
+            old = self.residues[r]
+            rows.append(replace(old, first=len(atoms)))
+            atoms.extend(range(old.first, old.first + old.count))
+        where = {old: new for new, old in enumerate(atoms)}
+        kept = {old: new for new, old in enumerate(wanted)}
+        return Subset(
+            SystemSpec(
+                uid=tuple(self.uid[i] for i in atoms),
+                element=tuple(self.element[i] for i in atoms),
+                name=tuple(self.name[i] for i in atoms),
+                formal=tuple(self.formal[i] for i in atoms),
+                residues=tuple(rows),
+                bonds=tuple(
+                    (where[i], where[j], order)
+                    for i, j, order in self.bonds
+                    if i in where and j in where
+                ),
+                disulfides=tuple(
+                    (where[i], where[j]) for i, j in self.disulfides if i in where and j in where
+                ),
+                molecules=tuple(
+                    replace(m, residue=kept[m.residue]) for m in self.molecules if m.residue in kept
+                ),
+                box=None,
+            ),
+            tuple(atoms),
+        )
 
     def with_charges(self, residue: int, charges: tuple[float, ...], model: str) -> SystemSpec:
         """The spec with the small molecule in *residue* given its partial *charges*."""

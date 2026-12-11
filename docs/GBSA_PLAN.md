@@ -86,7 +86,38 @@ it may be fetched, measured against, and credited. It is fetched into `samples/g
 only and is never committed or shipped, as `samples/` never is. **PDBbind and CASF-2016 are not
 used**: their terms could not be established from their own pages, so nothing was downloaded.
 
-### G1 — the engine, Qt-free
+### G1 — the engine, Qt-free (built 2026-12-11)
+
+**As built**, with what building it found:
+
+- `simulate/gbsa.py` (246 lines): `GbsaSpec`, `Energy`, `GbsaResult`, `split`, `fallbacks`,
+  `nonpolar`, `assemble`. `difference` is written out term by term rather than looping over
+  `getattr`: the fallback ratchet is full, as `CLAUDE.md` says.
+- `simulate/worker_gbsa.py`: the `gbsa` request, joined by `worker.source()` after the MD half.
+- `SystemSpec.subset(residues) -> Subset` (the part's spec, and the whole system's atom indices
+  in the part's order).
+- `Simulator.gbsa(system, forcefield, xyz, ligand, ...) -> GbsaResult`, which splits the complex,
+  asks the worker for the MM and GB terms and measures the nonpolar one here.
+- Tests: `tests/macromolecule/simulate/test_gbsa.py` (12 unit tests and one real complex under
+  `-m openmm`: T4 lysozyme L99A with JZ4) and `test_bench_gbsa.py` (gates 1–6 against the saved
+  comparator run, `-m bench`). The real complex gives ΔE = −16.4 kcal/mol, with ΔE_vdW −15.3,
+  ΔE_elec −9.6, ΔE_GB +11.5 and ΔE_SA −2.9, and its bonded terms cancel to under 1e-6.
+
+**Two things building it settled:**
+
+1. **Contexts must be cached, not just systems.** A `CustomGBForce`'s kernels are compiled when
+   its Context is made, which is most of a second: the first pose of a complex costs 4.6 s and
+   every pose after it 0.62 s (2,642 atoms, CPU platform). Without the cache every pose paid the
+   4.6 s and **gate 7 would have failed**. The worker keeps both the system and its
+   charge-zeroed twin, and up to `GBSA_CONTEXTS_KEPT` Contexts, evicting a system's Contexts
+   with it.
+2. **Gate 8's 1e-6 kcal/mol is not reachable on the CPU platform** — see the review. The
+   Reference platform is bit-exact; on the CPU platform the GB term alone moves by 3.4e-4
+   kcal/mol between identical runs, because OpenMM sums `CustomGBForce` across threads in
+   single precision in whatever order they finish. Nothing in chemsuite is nondeterministic.
+   **The gate's number is back with the user.**
+
+### G1 — the design
 
 - **`chemsuite/macromolecule/simulate/gbsa.py`**: the spec (what to score, which GB model, the
   surface tension, whether to minimize first), the result (per-pose or per-frame terms with
