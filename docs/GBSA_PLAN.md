@@ -2,9 +2,9 @@
 
 **The gates in [gbsa/g0-review.md](gbsa/g0-review.md) are proposed, not yet approved.** G1 does
 not start until the user has approved and frozen them, as every phase of this size has worked
-(dose E0, density V0, families F0). Eight of the nine can be frozen now; **gate 6 (ranking)
-still needs its bar**, because the full 13-ligand comparator run was stopped part way when the
-machine ran low on memory. Four complete complexes carry every other number.
+(dose E0, density V0, families F0). All 13 ligands of the benchmark series are measured, so
+every gate but one carries a number; **gate 7 (speed) is a target rather than a measurement**,
+because the engine does not exist yet and G0 ran on OpenMM's Reference platform.
 
 ROADMAP §7a item 6 is binding free energy, which [GAPS.md](GAPS.md) §6 calls the largest single
 piece of distance left to the commercial suites. It has two halves: **end-point rescoring**
@@ -46,9 +46,9 @@ Measurements and the full tables: [gbsa/g0-review.md](gbsa/g0-review.md), made b
 | The comparison's design | **Both sides read the same Amber topologies.** `MMPBSA.py` builds them and runs `igb=8`; OpenMM reads the same `prmtop` files and evaluates GBn2 there. Nothing about the force field differs, so what is left is implementation. |
 | Bonded cancellation | Confirmed, not assumed: the three-system difference of every bonded term is **0.0 kcal/mol** (worst residual 1.5 × 10⁻¹¹). |
 | ΔE<sub>vdW</sub>, ΔE<sub>elec</sub> | Agree with `MMPBSA.py` to **1 × 10⁻³ kcal/mol**, the precision its CSV prints. |
-| ΔE<sub>GB</sub> | Agrees to **0.11 kcal/mol** on a 4,700-atom complex, about 0.3 % of the term. |
-| The nonpolar term | **The one real model difference, and it is a choice, not a bug.** `MMPBSA.py`'s GB run computes ESURF outside sander: cpptraj's **LCPO** surface area × `surften` 0.0072 kcal/mol/Å² (`gbsa=2`, the ICOSA route, is used only for decomposition). OpenMM's `implicit/gbn2.xml` uses **ACE**, an analytic approximation with 0.0054 kcal/mol/Å². They differ by about **2 kcal/mol** on ΔESURF. |
-| GB radii | OpenMM's GBn2 assigns **mbondi3** radii from the topology and they match tleap's `set default PBRadii mbondi3` **exactly, on every one of 4,689 atoms**, ligand included. |
+| ΔE<sub>GB</sub> | Agrees to **0.11 kcal/mol** on a 4,700-atom complex, about 0.3 % of the term, over all 13 ligands. |
+| The nonpolar term | **The one real model difference, and it is a choice, not a bug.** `MMPBSA.py`'s GB run computes ESURF outside sander: cpptraj's **LCPO** surface area × `surften` 0.0072 kcal/mol/Å² (`gbsa=2`, the ICOSA route, is used only for decomposition). OpenMM's `implicit/gbn2.xml` uses **ACE**, an analytic approximation with 0.0054 kcal/mol/Å². They differ by up to **2.16 kcal/mol** on ΔESURF — a near-constant offset (ΔE<sub>total</sub> by −1.85 ± 0.23 across the series), which is why it barely moves a ranking and why gate 6 would not catch it. |
+| GB radii | OpenMM's GBn2 assigns **mbondi3** radii from the topology and they match tleap's `set default PBRadii mbondi3` **exactly, on every atom of all 13 complexes** (4,684–4,694 each), ligands included. |
 | GB screens | Ours are GBn2's own set (H 1.4260, C 1.0586, N 0.7336, O 1.0610, S −0.7035), the prmtop's the older mbondi values (0.85, 0.72, 0.79, 0.85, 0.96). This is correct: `igb=8` substitutes its own. The energy agreement above is the evidence. |
 | M0's deferred caveat | Answered. The radius rules are graph rules, so they reach ligand atoms: a hydrogen on nitrogen gets 1.3 Å, a carboxylate oxygen 1.4 Å. **But GBn2 has no parameters for Cl, Br or I**: each chlorine of the tyk2 ligands falls on GBn2's default α, β, γ (1.0, 0.8, 4.851) and the default screen 0.5. Amber is in the same position, so the numbers still agree — but the app must say so. |
 
@@ -66,7 +66,9 @@ Measurements and the full tables: [gbsa/g0-review.md](gbsa/g0-review.md), made b
    score is still computed — refusing would rule out most medicinal chemistry — but the result
    carries a note naming the elements that fell back, and the user guide says what it means.
 3. **The gates can be strict**, because the comparison is at matched parameters: 10⁻² kcal/mol
-   on the MM terms, not "the same ballpark".
+   on the MM terms, not "the same ballpark". The ranking gate is the loose one, and necessarily
+   so: `MMPBSA.py`'s own ρ on this series is 0.769 with a 95 % interval of 0.29–0.98, so gate 6
+   compares our ρ to the comparator's on the same poses rather than claiming an accuracy.
 
 ## Phases
 

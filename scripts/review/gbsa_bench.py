@@ -18,8 +18,8 @@
 
     python scripts/review/gbsa_bench.py fetch   TARGET OUT
     python scripts/review/gbsa_bench.py split   TARGET OUT [--ligands N]
-    python scripts/review/gbsa_bench.py amber   TARGET OUT
-    python scripts/review/gbsa_bench.py ours    TARGET OUT
+    python scripts/review/gbsa_bench.py amber   TARGET OUT [--batch N]
+    python scripts/review/gbsa_bench.py ours    TARGET OUT [--batch N]
     python scripts/review/gbsa_bench.py score   TARGET OUT
 
 *OUT* is a local folder (``samples/gbsa``, never committed). *TARGET* is a target of the Open
@@ -196,21 +196,45 @@ quit
 """
 
 
-def amber(target: str, out: Path) -> None:
-    """Build the three topologies per ligand and run ``MMPBSA.py`` on the posed complex."""
+def kept(path: Path, manifest: list[dict]) -> dict:
+    """What an earlier call of a step already measured, for the ligands still in *manifest*.
+
+    Each step saves after every ligand and skips the ones it has, so a run that is stopped part
+    way (the full tyk2 series was, once, when the machine ran low on memory) picks up where it
+    left off instead of starting again.
+    """
+    if not path.exists():
+        return {}
+    names = {entry["name"] for entry in manifest}
+    saved = json.loads(path.read_text(encoding="utf-8"))
+    return {name: value for name, value in saved.items() if name in names}
+
+
+def amber(target: str, out: Path, batch: int = 0) -> None:
+    """Build the three topologies per ligand and run ``MMPBSA.py`` on the posed complex.
+
+    At most *batch* ligands not yet measured are done in one call (0: all of them).
+    """
     folder = out / target
     manifest = json.loads((folder / "ligands.json").read_text(encoding="utf-8"))
     base = wsl_path(folder)
-    # the receptor once: pdb4amber strips waters and anything else tleap would not know
-    in_wsl(
-        AMBER_ENV,
-        f"cd {base} && pdb4amber -i protein.pdb -o receptor.pdb --dry --nohyd "
-        "--reduce > pdb4amber.log 2>&1 || "
-        "pdb4amber -i protein.pdb -o receptor.pdb --dry > pdb4amber.log 2>&1",
-    )
-    results = {}
+    saved = folder / "amber.json"
+    results = kept(saved, manifest)
+    if not (folder / "receptor.pdb").exists():
+        # the receptor once: pdb4amber strips waters and anything else tleap would not know
+        in_wsl(
+            AMBER_ENV,
+            f"cd {base} && pdb4amber -i protein.pdb -o receptor.pdb --dry --nohyd "
+            "--reduce > pdb4amber.log 2>&1 || "
+            "pdb4amber -i protein.pdb -o receptor.pdb --dry > pdb4amber.log 2>&1",
+        )
+    done = 0
     for entry in manifest:
         name, charge = entry["name"], entry["charge"]
+        if name in results:
+            continue
+        if batch and done >= batch:
+            break
         work = folder / "work" / name
         work.mkdir(parents=True, exist_ok=True)
         here = wsl_path(work)
@@ -233,11 +257,12 @@ def amber(target: str, out: Path) -> None:
                 "-rp receptor.prmtop -lp ligand.prmtop -y traj.mdcrd > mmpbsa.log 2>&1",
             ]
         )
-        print(f"— {name} (charge {charge:+d})")
+        print(f"- {name} (charge {charge:+d})", flush=True)
         in_wsl(AMBER_ENV, steps, quiet=True)
         results[name] = read_mmpbsa(work / "results.csv")
-    (folder / "amber.json").write_text(json.dumps(results, indent=1), encoding="utf-8")
-    print(json.dumps(results, indent=1)[:1500])
+        saved.write_text(json.dumps(results, indent=1), encoding="utf-8")
+        done += 1
+    print(f"{len(results)} of {len(manifest)} ligands measured by MMPBSA.py")
 
 
 #: the terms MMPBSA.py's ``-eo`` CSV holds for a GB run, as we name them
@@ -423,23 +448,31 @@ def radii(target: str, out: Path) -> None:
     (folder / "radii.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
 
 
-def ours(target: str, out: Path) -> None:
-    """OpenMM's GBn2 on the same topologies, per ligand."""
+def ours(target: str, out: Path, batch: int = 0) -> None:
+    """OpenMM's GBn2 on the same topologies, per ligand; *batch* as for :func:`amber`."""
     folder = out / target
     manifest = json.loads((folder / "ligands.json").read_text(encoding="utf-8"))
     script = folder / "openmm_side.py"
     script.write_text(OPENMM_SCRIPT, encoding="utf-8")
-    found = {}
+    saved = folder / "ours.json"
+    found = kept(saved, manifest)
+    done = 0
     for entry in manifest:
-        work = folder / "work" / entry["name"]
-        if not (work / "complex.prmtop").exists():
-            print(f"— {entry['name']}: no topology; skipped")
+        name = entry["name"]
+        work = folder / "work" / name
+        if name in found:
             continue
-        print(f"— {entry['name']}")
+        if not (work / "complex.prmtop").exists():
+            print(f"- {name}: no topology yet; skipped")
+            continue
+        if batch and done >= batch:
+            break
+        print(f"- {name}", flush=True)
         in_wsl(OPENMM_ENV, f"python -I {wsl_path(script)} {wsl_path(work)}", quiet=True)
-        found[entry["name"]] = terms_of(json.loads((work / "openmm.json").read_text("utf-8")))
-    (folder / "ours.json").write_text(json.dumps(found, indent=1), encoding="utf-8")
-    print(json.dumps(found, indent=1)[:1500])
+        found[name] = terms_of(json.loads((work / "openmm.json").read_text("utf-8")))
+        saved.write_text(json.dumps(found, indent=1), encoding="utf-8")
+        done += 1
+    print(f"{len(found)} of {len(manifest)} ligands measured by OpenMM")
 
 
 def terms_of(raw: dict) -> dict:
@@ -562,17 +595,20 @@ def main() -> None:
     parser.add_argument("target")
     parser.add_argument("out", type=Path)
     parser.add_argument("--ligands", type=int, default=0, help="at most this many ligands")
+    parser.add_argument(
+        "--batch", type=int, default=0, help="amber, ours: at most this many new ligands"
+    )
     args = parser.parse_args()
     if args.step == "fetch":
         fetch(args.target, args.out)
     elif args.step == "split":
         split(args.target, args.out, args.ligands)
     elif args.step == "amber":
-        amber(args.target, args.out)
+        amber(args.target, args.out, args.batch)
     elif args.step == "radii":
         radii(args.target, args.out)
     elif args.step == "ours":
-        ours(args.target, args.out)
+        ours(args.target, args.out, args.batch)
     else:
         score(args.target, args.out)
 

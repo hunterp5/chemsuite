@@ -61,25 +61,24 @@ halogen question below.
 
 `python scripts/review/gbsa_bench.py fetch | split | amber | radii | ours | score tyk2 samples/gbsa`
 
-**Four of the 13 ligands have been through both sides so far** (`lig_ejm_54`, `lig_jmc_23`,
-`lig_ejm_47`, `lig_jmc_27`): the full-series run was stopped part way when the machine ran low
-on memory, and it is owed. Every term-by-term and radius number below is from those four, each
-a complete 4,689-atom complex, and they are tight and consistent enough that the series will
-move them little. **The one number the short run does not give is gate 6's bar** — see below.
+**All 13 ligands are through both sides** (2026-12-11). `MMPBSA.py` took about 50 s a ligand
+and the OpenMM side, on the Reference platform, about 63 s; `amber` and `ours` keep what they
+have measured and take `--batch N`, so a stopped run resumes instead of starting again (the
+first attempt at the series was stopped part way when the machine ran low on memory).
 
 ## What the measurements found
 
 ### Term by term, at matched parameters
 
-Worst absolute difference between `MMPBSA.py` and OpenMM over the series, in kcal/mol, on the
-three-system difference of each term:
+Worst absolute difference between `MMPBSA.py` and OpenMM over all 13 ligands, in kcal/mol, on
+the three-system difference of each term:
 
 | Term | Worst difference | Reading |
 |---|---|---|
 | ΔE<sub>vdW</sub> | 0.0001 | identical |
 | ΔE<sub>elec</sub> | 0.001 | identical to the precision `MMPBSA.py`'s CSV prints |
 | ΔE<sub>GB</sub> | 0.11 | 0.3 % of a ~40 kcal/mol term on a 4,700-atom complex |
-| ΔE<sub>SA</sub> | 2.03 | **the model difference**: LCPO × 0.0072 against ACE × 0.0054 |
+| ΔE<sub>SA</sub> | 2.16 | **the model difference**: LCPO × 0.0072 against ACE × 0.0054. A near-constant offset, not noise: ΔE<sub>total</sub> differs by −1.85 ± 0.23 kcal/mol across the series |
 | every bonded term | 0.0 (worst residual 1.5 × 10⁻¹¹) | the single-trajectory cancellation, confirmed rather than assumed |
 
 ### Radii and screens, atom by atom
@@ -87,15 +86,17 @@ three-system difference of each term:
 `parmed` on the prmtop against OpenMM's own `CustomGBForce` parameters, every atom of the
 complex:
 
-- **Radii: 0 of 4,689 atoms differ** from tleap's mbondi3, ligand atoms included.
+- **Radii: 0 atoms differ** from tleap's mbondi3 on any of the 13 complexes (4,684–4,694 atoms
+  each), ligand atoms included.
 - **Screens differ by design.** Measured, ours against the prmtop's: H 1.4260 / 0.85,
   C 1.0586 / 0.72, N 0.7336 / 0.79, O 1.0610 / 0.85, S −0.7035 / 0.96. Ours are GBn2's own set
   (`_SCREEN_PARAMETERS[element][2]` in `customgbforces.py`, the values Nguyen et al. fitted,
   one of them negative); tleap writes the older mbondi screens into the prmtop and `igb=8`
   substitutes its own. The energy agreement above is the evidence that sander does the same.
 - **GBn2 has no parameters for Cl, Br or I.** Each chlorine falls on GBn2's default
-  α, β, γ = 1.0, 0.8, 4.851 and the default screen 0.5 against the prmtop's 0.8 (2–3 atoms per
-  ligand here; the radius, 1.7 Å, is right — it is the screen and the α, β, γ that are guesses). Amber does
+  α, β, γ = 1.0, 0.8, 4.851 and the default screen 0.5 against the prmtop's 0.8 — 2 atoms on
+  every ligand of the series, 3 on the two that also carry fluorine. The radius (Cl 1.7 Å,
+  F 1.5 Å) is right; it is the screen and the α, β, γ that are guesses. Amber does
   the same thing, so the two still agree — but the number is less trustworthy on a halogenated
   ligand than on one without, and the app has to say so.
 
@@ -106,17 +107,27 @@ halogens' α, β, γ, not the bonded cases.
 
 ### What the comparator achieves on the series (the bar our engine is measured against)
 
-**Not yet measured, and deliberately not guessed.** `MMPBSA.py`'s Spearman ρ against the
-measured ΔG on four ligands is 1.0, which means nothing at that n — four points rank perfectly
-by chance often enough to be worthless as a bar. The number gate 6 needs is ρ over the whole
-13-ligand series, from `samples/gbsa/tyk2/score.json` after
+`MMPBSA.py`, one frame per pose, no entropy, against the measured ΔG of all 13 ligands:
 
-    python scripts/review/gbsa_bench.py amber tyk2 samples/gbsa
-    python scripts/review/gbsa_bench.py ours  tyk2 samples/gbsa
-    python scripts/review/gbsa_bench.py score tyk2 samples/gbsa
+| Measure | `MMPBSA.py` |
+|---|---|
+| Spearman ρ | **0.769** |
+| its 95 % bootstrap interval (10,000 resamples, seed 1) | **0.29 to 0.98** |
+| Pearson r of ΔE against ΔG | 0.70 |
+| ρ with the weakest ligand (`lig_ejm_43`) left out | 0.71 |
 
-which takes roughly half an hour (antechamber's AM1-BCC charges dominate it). Until it is run,
-**gate 6 has no threshold** and cannot be frozen with the others.
+**Read the interval, not the point.** Thirteen congeneric ligands spanning 3.5 kcal/mol of
+measured affinity cannot pin a correlation down: ρ could honestly be 0.3. So gate 6 is written
+as *at least the comparator's ρ on the same poses* — a paired comparison on identical inputs,
+far more sensitive than either ρ alone — and not as an absolute accuracy claim, which this
+series could not support.
+
+Our own side, run with ACE rather than the nonpolar term G1 will use, gives ρ = 0.797 and ranks
+the series as the comparator does (ρ = 0.989 between the two sets of ΔE). That follows from the
+−1.85 ± 0.23 kcal/mol offset above: a near-constant shift barely moves a ranking. It is **not**
+evidence that ACE is good enough — a 2 kcal/mol error that cancels in a rank correlation on one
+congeneric series is exactly what stops cancelling across different chemistry — but it does mean
+gate 6 is not the gate that would catch a nonpolar mistake. Gate 4 is.
 
 ## Proposed gates
 
@@ -127,19 +138,15 @@ which takes roughly half an hour (antechamber's AM1-BCC charges dominate it). Un
 | 3 | Every bonded term cancels to **≤ 10⁻⁶ kcal/mol** in the three-system difference | measured at 10⁻¹¹ |
 | 4 | ΔE<sub>SA</sub> from our own Shrake–Rupley areas × 0.0072 kcal/mol/Å² agrees with `MMPBSA.py`'s LCPO ESURF to **≤ 1.0 kcal/mol**, and the ACE term is off | LCPO and Shrake–Rupley are different surface algorithms at the same surface tension; 1 kcal/mol is tight for that, and far tighter than ACE's 2.03 |
 | 5 | GB radii match tleap's mbondi3 on **every atom**, and a ligand carrying Cl, Br or I is **scored with a note naming the fallback**, never silently | measured: 0 of 4,689 differ; the halogens have no GBn2 parameters |
-| 6 | Spearman ρ against the measured affinities on tyk2's 13 ligands is **at least `MMPBSA.py`'s own**, on the same poses | our engine should not rank worse than the reference it reproduces. **The threshold is blank until the full-series run is done** — the four-ligand run gives ρ = 1.0, which is not a bar |
+| 6 | Spearman ρ against the measured affinities on tyk2's 13 ligands is **≥ 0.75** — `MMPBSA.py`'s own 0.769, less rounding — on the same poses | a paired comparison on identical inputs: our engine should not rank worse than the reference it reproduces. Not an accuracy claim; the interval on 13 ligands is 0.29–0.98 |
 | 7 | **Speed: ≤ 2 s per pose** for a ~4,700-atom complex on the CPU platform, GB build included | the Reference platform took far longer; the CPU platform is what the app uses, and a pose set of 50 should score inside two minutes |
 | 8 | Deterministic: the same pose twice gives the same ΔE to **10⁻⁶ kcal/mol**, and the CPU and CUDA platforms agree to **≤ 0.05 kcal/mol** | single-precision GPU arithmetic on a term of this size |
 | 9 | A ligand OpenFF cannot parameterize is **refused by name** (a `Problems` entry), never scored as zero | the worker's existing contract for a system it cannot build |
 
-Two gates are not yet measurable, and both say so rather than carrying a number that looks
-measured:
-
-- **Gate 7 (speed)** could not be measured because the engine does not exist and the Reference
-  platform, which G0 used for exactness, is not what will run it. The number is the target G1
-  must hit, and G1 reports the real figure.
-- **Gate 6 (ranking)** needs the full 13-ligand series, which was stopped part way. It is the
-  only gate that should not be frozen today.
+**Gate 7 (speed) is the one number G0 could not measure**, because the engine does not exist
+and the Reference platform, which G0 used for exactness, is not what will run it: 63 s a complex
+there says nothing about the CPU platform. It is written as the target G1 must hit, and G1
+reports the real figure. Every other gate rests on a measurement above.
 
 ## What G0 changed in the plan
 

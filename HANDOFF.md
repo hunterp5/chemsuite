@@ -22,12 +22,16 @@ other machine can pick it up. Update it at the end of a session that leaves work
     answers the caveat M0 gate 3 deferred); **PDBbind/CASF is out** (terms not established,
     nothing downloaded) and the openff `protein-ligand-benchmark` is in (**data CC BY 4.0**,
     code MIT, fetched to `samples/gbsa/` only).
-  - **Owed: gate 6's bar.** `MMPBSA.py`'s own Spearman ρ over tyk2's 13 ligands is the one gate
-    with no threshold: the full-series run was stopped part way (the machine ran low on memory),
-    so only 4 of 13 ligands are through both sides. Rerun `amber`, then `ours`, then `score`
-    (about half an hour, antechamber's AM1-BCC charges dominating) and fill in the review's
-    "What the comparator achieves" section. Every other number in the review is from those four
-    complete 4,689-atom complexes.
+  - **All 13 ligands are measured** (2026-12-11): `MMPBSA.py`'s own Spearman ρ against the
+    measured affinities is **0.769** (95 % bootstrap 0.29–0.98), so gate 6 asks for ρ ≥ 0.75 on
+    the same poses rather than an accuracy claim. Our side with ACE gives 0.797 and ranks the
+    series the same way (ρ = 0.989 against the comparator's ΔE), because the nonpolar difference
+    is a near-constant −1.85 ± 0.23 kcal/mol — so gate 4, not gate 6, is what guards the
+    nonpolar term. `amber` and `ours` now take `--batch N` and keep what they have measured, so
+    a stopped run resumes (the first attempt was killed when the machine ran low on memory).
+  - **Owed: gate 7's speed figure**, the one gate with a target rather than a measurement. G0
+    ran on OpenMM's Reference platform (63 s a complex), which says nothing about the CPU
+    platform the app will use; G1 reports the real number.
 
 - **Trajectory Analysis (2026-12-10, Windows): T0-T3 done; T4 (PCA/DCCM) not yet asked for.**
   - Plan approved: `docs/MD_ANALYSIS_PLAN.md` (phases T0–T4: T1 measures, T2 interaction
