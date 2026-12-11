@@ -23,12 +23,18 @@
 - **The RMSF table**: a row per residue (or atom) of each RMSF, with a bar plot.
 - **The contacts table**: a row per interaction of each Contacts measure that held in any frame,
   the most held first, with a bar plot of their occupancy (T2).
-- **The summary table**: a row per measure over time: mean, SD, min, max and the share of
-  frames within its cutoff.
+- **T3's tables** (:data:`TABLE_PLOTS`): SASA per residue with a bar plot, the secondary
+  structure's shares per residue, the backbone torsions per residue, and the residue-by-frame
+  φ and ψ with a scatter plot (a Ramachandran plot).
+- **The summary table**: a row per measure over time: mean, SD, min, max, the share of
+  frames within its cutoff, and (not for an angle) where it settled, its effective samples,
+  standard error and drift.
 - **Colors**: an Overview colors each residue of the protein by how far its α-carbon moved, and
   so does an RMSF set to, in fixed grades (:data:`RMSF_GRADES`, custom colors, so they are
   saved with the document). A Contacts measure set to colors each residue in its interactions
-  by the highest occupancy among them (:data:`OCCUPANCY_GRADES`).
+  by the highest occupancy among them (:data:`OCCUPANCY_GRADES`). A SASA set to colors each
+  residue by its mean area (:data:`SASA_BOUNDS`), and a Secondary Structure by the state it is
+  in most often (:data:`STATE_GRADES`).
 - **Cluster rows**: each Overview's ligand clusters as rows of the document's table, linked to
   the protein as a docked pose is, with the run and frame each came from.
 """
@@ -44,7 +50,8 @@ from chemsuite.core.table import Table
 from chemsuite.core.wording import plural
 from chemsuite.macromolecule.simulate import frames_analysis as fa
 from chemsuite.macromolecule.simulate.analysis import engine
-from chemsuite.macromolecule.workspace.md_measures import Measure
+from chemsuite.macromolecule.simulate.analysis import structure_measures as t3
+from chemsuite.macromolecule.workspace.md_measures import SASA, SECONDARY, Measure
 from chemsuite.macromolecule.workspace.session import SET
 
 from ...rows import LIGAND_COLUMN
@@ -59,6 +66,18 @@ RMSF_VALUE = "RMSF (Å)"
 #: occupancy at which each next grade starts, and the grades' colors (pale yellow to dark red)
 OCCUPANCY_BOUNDS = (0.25, 0.5, 0.75)
 OCCUPANCY_GRADES = ((1.0, 0.93, 0.7), (0.99, 0.7, 0.3), (0.89, 0.3, 0.15), (0.6, 0.05, 0.1))
+#: mean SASA (Å²) at which each next grade starts, in RMSF's grades (buried blue, exposed red)
+SASA_BOUNDS = (10.0, 30.0, 60.0, 100.0)
+#: coil, helix and strand (the codes 0, 1 and 2), in the cartoon's usual colors
+STATE_BOUNDS = (0.5, 1.5)
+STATE_GRADES = ((0.85, 0.85, 0.85), (0.9, 0.3, 0.4), (0.95, 0.8, 0.25))
+#: the plot each of T3's tables opens with, if any
+TABLE_PLOTS = {
+    "SASA": ("bar", {"x": "Residue", "y": t3.SASA_MEAN}),
+    "Ramachandran": ("scatter", {"x": "φ (°)", "y": "ψ (°)", "plot_title": "Ramachandran"}),
+}
+#: each graded kind's bounds and grades
+GRADED = {SASA: (SASA_BOUNDS, RMSF_GRADES), SECONDARY: (STATE_BOUNDS, STATE_GRADES)}
 
 
 def show(
@@ -76,11 +95,14 @@ def show(
         open_rmsf_table(ctx, results, name)
     if any(found.held.pairs for found in results.contacts):
         open_contacts_table(ctx, results, name)
+    for title, columns in results.table_columns().items():
+        open_items_table(ctx, title, columns, name)
     if results.series:
         open_summary_table(ctx, results, name)
     wants_color = any(m.get("color") for m, _f, _r in overviewed)
     wants_color = wants_color or any(p.color for p in results.profiles)
     wants_color = wants_color or any(c.color and c.held.pairs for c in results.contacts)
+    wants_color = wants_color or bool(results.colors)
     wants_rows = any(rows for _m, _f, rows in overviewed)
     if not fresh and (wants_color or wants_rows):
         said.append(f"{record.protein} changed meanwhile, so it was not colored and no "
@@ -98,6 +120,10 @@ def show(
                                     list(occupied.values()), OCCUPANCY_BOUNDS,
                                     OCCUPANCY_GRADES):  # fmt: skip
             said.append(f"colored by {found.name}'s occupancy")
+    for colors in results.colors:
+        bounds, grades = GRADED[colors.kind]
+        if color_by(session_, record.protein, colors.residues, colors.values, bounds, grades):
+            said.append(f"colored by {colors.name}")
     return said
 
 
@@ -178,14 +204,24 @@ def open_contacts_table(ctx: ToolContext, results: engine.Results, name: str):
     return window
 
 
+def open_items_table(ctx: ToolContext, title: str, columns: dict[str, list], name: str):
+    """One of T3's tables (SASA, Secondary Structure, Torsions, Ramachandran), with its plot."""
+    window = ctx.open_table(Table.from_values(columns), f"{title} of {name}")
+    if title in TABLE_PLOTS:
+        kind, spec = TABLE_PLOTS[title]
+        window.open_tool(kind).set_spec(**spec)
+    return window
+
+
 def open_summary_table(ctx: ToolContext, results: engine.Results, name: str):
-    """A row per measure over time: its mean, SD, min, max and share within its cutoff."""
+    """A row per measure over time: its mean, SD, min, max, share within its cutoff, and where
+    it settled, its effective samples, standard error and drift."""
     columns = results.summary_columns()
-    cut = "Frames Within Cutoff (%)"
-    if all(v is None for v in columns[cut]):
-        del columns[cut]
-    else:
-        columns[cut] = ["" if v is None else v for v in columns[cut]]
+    for name in list(columns):
+        if all(v is None for v in columns[name]):
+            del columns[name]
+        else:
+            columns[name] = ["" if v is None else v for v in columns[name]]
     return ctx.open_table(Table.from_values(columns), f"Summary of {name}")
 
 

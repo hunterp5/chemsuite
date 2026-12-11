@@ -26,7 +26,11 @@ atoms named by uid through the structure's uids. :func:`analyse` then measures e
 * **contacts** per Contacts measure (:mod:`.contacts`): which interactions between its two sets
   held in which frames, a series of how many held in each, and a 0/1 frames column for each
   held in at least :data:`MIN_OCCUPANCY` of them (the most held, at most
-  :data:`MOST_CONTACT_COLUMNS`).
+  :data:`MOST_CONTACT_COLUMNS`);
+* T3's (:mod:`.structure_measures`): a radius of gyration and a ligand's torsions as series; a
+  SASA and the secondary structure as series and tables per residue; the backbone torsions as
+  tables. Every series' summary also gives where it settled, its standard error and its drift
+  (:mod:`.stability`).
 
 The frames are the structure's (one position per atom, fitted on its α-carbons onto the
 structure as shown, as the player reads them), so "the structure" as a reference is its own
@@ -56,25 +60,36 @@ from chemsuite.macromolecule.workspace.md_measures import (
     DISTANCE,
     FIRST,
     GEOMETRY,
+    LIGAND_TORSIONS,
     OVERVIEW,
+    RG,
     RMSD,
     RMSF,
+    SASA,
+    SECONDARY,
     TITLES,
+    TORSIONS,
     AtomSet,
     Measure,
 )
 
 from . import contacts as contact
-from . import geometry
+from . import geometry, stability
+from . import ligand_torsions as rotors
 from . import rmsd as fits
+from . import structure_measures as t3
 
 FRAME, TIME = "Frame", "Time (ns)"
-UNITS = {RMSD: "Å", RMSF: "Å", DISTANCE: "Å", ANGLE: "°", DIHEDRAL: "°", CONTACTS: "count"}
+UNITS = {RMSD: "Å", RMSF: "Å", DISTANCE: "Å", ANGLE: "°", DIHEDRAL: "°", CONTACTS: "count",
+         RG: "Å", SASA: "Å²"}  # fmt: skip
 #: a contact held in fewer frames than this share has no frames column of its own
 MIN_OCCUPANCY = 0.05
 #: contact columns at most per measure, the most held kept
 MOST_CONTACT_COLUMNS = 40
 OCCUPANCY = "Occupancy (%)"
+SETTLED, DRIFT = "Equilibrated At (ns)", "Drift (/ns)"
+#: heavy atoms a ligand needs for its pose (and torsions) to be followed
+LIGAND_ATOMS = 4
 
 
 class MeasureError(ValueError):
@@ -87,6 +102,7 @@ class Resolved:
 
     measure: Measure
     sets: tuple[np.ndarray, ...]
+    labels: tuple[str, ...] = ()  # a Ligand Torsions' torsions, a set (four atoms) each
 
 
 @dataclass(frozen=True)
@@ -151,6 +167,8 @@ class Results:
     series: tuple[Series, ...] = ()
     profiles: tuple[Profile, ...] = ()
     contacts: tuple[Contacts, ...] = ()
+    tables: tuple[t3.Table, ...] = ()
+    colors: tuple[t3.Colors, ...] = ()
 
     def frame_number(self, index: int) -> int:
         """The number the player shows for frame *index* of those analyzed (from 1)."""
@@ -196,11 +214,34 @@ class Results:
             out["RMSF (Å)"].extend(float(v) for v in profile.values)
         return out
 
+    def table_columns(self) -> dict[str, dict[str, list]]:
+        """Each title's tables (SASA, Secondary Structure, Torsions, Ramachandran), the rows of
+        every measure of it joined."""
+        out: dict[str, dict[str, list]] = {}
+        for table in self.tables:
+            joined = out.setdefault(table.title, {})
+            for name, values in table.columns.items():
+                joined.setdefault(name, []).extend(values)
+        return out
+
     def summary_columns(self) -> dict[str, list]:
-        """A row per series: its mean, SD, min, max and share of frames past its cutoff."""
+        """A row per series: its mean, SD, min, max, share of frames past its cutoff, and (not
+        for an angle) where it settled, its effective samples, standard error and drift."""
         out: dict[str, list] = {"Measure": [], "Unit": [], "Mean": [], "SD": [], "Min": [],
-                                "Max": [], "Frames Within Cutoff (%)": []}  # fmt: skip
+                                "Max": [], "Frames Within Cutoff (%)": [], SETTLED: [],
+                                "Effective Samples": [], "SE": [], DRIFT: []}  # fmt: skip
+        step_ns = self.frame_ps * self.stride / 1000.0
         for series in self.series:
+            if series.circular:
+                for name in (SETTLED, "Effective Samples", "SE", DRIFT):
+                    out[name].append(None)
+            else:
+                found = stability.equilibration(series.values, step_ns)
+                start = self.frame_number(found.start) * self.frame_ps / 1000.0
+                out[SETTLED].append(round(start, 4))
+                out["Effective Samples"].append(round(found.n_effective, 1))
+                out["SE"].append(round(found.error, 4))
+                out[DRIFT].append(round(found.drift, 4))
             got = series.summary()
             out["Measure"].append(series.name)
             out["Unit"].append(series.unit)
@@ -250,9 +291,13 @@ def resolve(
     named: Mapping[str, np.ndarray] | None = None,
     model: int = 0,
 ) -> Resolved:
-    """*measure*'s atom sets read on *s*. :exc:`MeasureError` for one a run cannot measure."""
+    """*measure*'s atom sets read on *s*. :exc:`MeasureError` for one a run cannot measure.
+    A Ligand Torsions' bond orders come from the structure and the built-in templates, never
+    the online dictionary (this runs as the pane checks what it can analyze)."""
     if measure.kind == OVERVIEW:
         return Resolved(measure, ())
+    if measure.kind == LIGAND_TORSIONS:
+        return _ligand_torsions(s, measure, active)
     sets = tuple(atoms_of(s, a, active, named, model) for a in measure.atoms)
     for k, found in enumerate(sets):
         if not len(found):
@@ -261,6 +306,25 @@ def resolve(
     if measure.kind in (RMSD, RMSF) and len(sets[1]) < 3:
         raise MeasureError(f"{measure.name}: fitting takes at least 3 atoms")
     return Resolved(measure, sets)
+
+
+def _ligand_torsions(s: Structure, measure: Measure, active: np.ndarray) -> Resolved:
+    from chemsuite.macromolecule.chem import ligands
+
+    label = str(measure.get("ligand"))
+    residue = ligands.residue_named(s, label) if label else -1
+    if residue < 0:
+        heavy = [r for r in ligands.row_residues(s)
+                 if ((s.residue_of == r) & (s.element != 1)).sum() >= LIGAND_ATOMS]  # fmt: skip
+        if label or not heavy:
+            raise MeasureError(f"{measure.name}: {label or 'the structure'} has no ligand to "
+                               "follow")  # fmt: skip
+        residue = heavy[0]
+    found = rotors.rotatable(s, residue, active)
+    if not found:
+        raise MeasureError(f"{measure.name}: {s.residue_label(residue)} has no rotatable bond")
+    names = tuple(name for name, _atoms in found)
+    return Resolved(measure, tuple(np.array(atoms) for _n, atoms in found), names)
 
 
 def _set_title(kind: str, k: int) -> str:
@@ -298,6 +362,8 @@ def analyse(
     series: list[Series] = []
     profiles: list[Profile] = []
     found: list[Contacts] = []
+    tables: list[t3.Table] = []
+    colors: list[t3.Colors] = []
     work = [m for m in measures if m.measure.kind != OVERVIEW]
     k = len(frames)
     for done, item in enumerate(work):
@@ -321,8 +387,32 @@ def analyse(
             )  # fmt: skip
             found.append(Contacts(m.name, held, bool(m.get("color"))))
             series.append(Series(m.name, UNITS[CONTACTS], held.count()))
+        else:
+            within = None if progress is None else _within(progress, done * k, len(work) * k)
+            measured = _structural(s, item, frames, active, first, stride, within, cancel)
+            series.extend(Series(v.name, v.unit, v.values, circular=v.circular)
+                          for v in measured.values)  # fmt: skip
+            tables.extend(measured.tables)
+            colors.extend(measured.colors)
     return Results(frame_ps, first, stride, len(frames), tuple(series), tuple(profiles),
-                   tuple(found))  # fmt: skip
+                   tuple(found), tuple(tables), tuple(colors))  # fmt: skip
+
+
+def _structural(s, item: Resolved, frames, active, first: int, stride: int, progress, cancel):
+    """T3's measure *item* over *frames*."""
+    m = item.measure
+    if m.kind == RG:
+        return t3.radius_of_gyration(s, m, frames, item.sets[0])
+    if m.kind == SASA:
+        return t3.surface(s, m, frames, item.sets[0], active, progress, cancel)
+    if m.kind == SECONDARY:
+        return t3.secondary_structure(s, m, frames, item.sets[0])
+    if m.kind == TORSIONS:
+        numbers = first + np.arange(len(frames)) * stride + 1
+        return t3.backbone_torsions(s, m, frames, item.sets[0], numbers)
+    if m.kind == LIGAND_TORSIONS:
+        return t3.ligand_torsions(item.labels, item.sets, frames)
+    raise ValueError(f"no measure of kind {m.kind!r}")
 
 
 def _within(progress: Callable[[int, int], None], start: int, total: int):

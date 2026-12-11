@@ -54,10 +54,15 @@ from chemsuite.macromolecule.workspace.md_measures import (
     CONTACTS,
     DIHEDRAL,
     DISTANCE,
+    LIGAND_TORSIONS,
     OVERVIEW,
+    RG,
     RMSD,
     RMSF,
+    SASA,
+    SECONDARY,
     TITLES,
+    TORSIONS,
     MdMeasures,
     Measure,
 )
@@ -66,7 +71,8 @@ TOOL_ID = "protein-trajectory-analysis"
 HEADERS = ("Name", "Kind", "Atoms", "Settings")
 KEY = Qt.ItemDataRole.UserRole
 #: the kinds Add offers, in its menu's order
-ADDABLE = (RMSD, RMSF, DISTANCE, ANGLE, DIHEDRAL, CONTACTS, OVERVIEW)
+ADDABLE = (RMSD, RMSF, DISTANCE, ANGLE, DIHEDRAL, CONTACTS, RG, SASA, SECONDARY, TORSIONS,
+           LIGAND_TORSIONS, OVERVIEW)  # fmt: skip
 #: the presets, in their menu's order: key and title
 STANDARD, STABILITY, LIGAND_INTERACTIONS = "standard", "stability", "ligand_interactions"
 PRESETS = ((STANDARD, "Standard"), (STABILITY, "Stability"),
@@ -147,9 +153,11 @@ class AnalysisPanel(ToolPanel):
         self.preset_button.setText("Presets")
         self.preset_button.setToolTip(
             "Standard: the ligand's RMSD, interactions and pose clusters, and RMSF colors. "
-            "Stability: RMSD of the protein's α-carbons and of the ligand on its pocket, and "
-            "the α-carbons' RMSF. Ligand Interactions: the ligand's contacts of every kind "
-            "with everything else, coloring the protein by their occupancy."
+            "Stability: RMSD of the protein's α-carbons and of the ligand on its pocket, the "
+            "α-carbons' RMSF, the protein's radius of gyration, SASA and secondary structure, "
+            "and the ligand's SASA, torsions and hydrogen bonds. Ligand Interactions: the "
+            "ligand's contacts of every kind with everything else, coloring the protein by "
+            "their occupancy."
         )
         self.preset_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         presets = QMenu(self.preset_button)

@@ -41,12 +41,38 @@ _PEPTIDE = 2.5
 
 def assign(structure: Structure, model: int = 0) -> np.ndarray:
     """Secondary structure (COIL, HELIX, STRAND) of every residue."""
-    ss = np.full(structure.n_residues, COIL, dtype=np.uint8)
-    backbone = _backbone(structure, model)
-    if backbone is None:
-        return ss
-    residues, n, ca, c, o = backbone
-    count = len(residues)
+    found = backbone_atoms(structure)
+    if found is None:
+        return np.full(structure.n_residues, COIL, dtype=np.uint8)
+    return assign_frames(structure, structure.xyz(model)[None], found)[0]
+
+
+def assign_frames(
+    structure: Structure,
+    frames: np.ndarray,
+    found: tuple[np.ndarray, np.ndarray] | None = None,
+) -> np.ndarray:
+    """Secondary structure of every residue in each of *frames* ``(k, n, 3)``: ``(k, r)``.
+    *found* is :func:`backbone_atoms`, when already known."""
+    frames = np.asarray(frames)
+    out = np.full((len(frames), structure.n_residues), COIL, dtype=np.uint8)
+    found = backbone_atoms(structure) if found is None else found
+    if found is None:
+        return out
+    residues, atoms = found
+    for f, xyz in enumerate(frames):
+        n, ca, c, o = (xyz[atoms[:, k]].astype(np.float64) for k in range(4))
+        helix, strand = _states(n, ca, c, o)
+        out[f, residues[helix]] = HELIX
+        out[f, residues[strand]] = STRAND
+    return out
+
+
+def _states(
+    n: np.ndarray, ca: np.ndarray, c: np.ndarray, o: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """Which residues of a backbone are in a helix, and which in a strand."""
+    count = len(n)
     # residue k follows k - 1 in the chain when the peptide bond is there
     follows = np.zeros(count, dtype=bool)
     follows[1:] = np.linalg.norm(n[1:] - c[:-1], axis=1) < _PEPTIDE
@@ -54,12 +80,15 @@ def assign(structure: Structure, model: int = 0) -> np.ndarray:
     step = c[:-1] - o[:-1]
     step /= np.maximum(np.linalg.norm(step, axis=1, keepdims=True), 1e-6)
     h[1:][follows[1:]] = (n[1:] + step)[follows[1:]]
-    hbond = _hbonds(n, h, ca, c, o, follows)
+    keys = _hbonds(n, h, ca, c, o, follows)
 
     def bonded(i: np.ndarray, j: np.ndarray) -> np.ndarray:
         ok = (i >= 0) & (j >= 0) & (i < count) & (j < count)
         out = np.zeros(len(i), dtype=bool)
-        out[ok] = [(int(a), int(b)) in hbond for a, b in zip(i[ok], j[ok], strict=True)]
+        if len(keys):
+            wanted = i[ok].astype(np.int64) * count + j[ok]
+            at = np.minimum(np.searchsorted(keys, wanted), len(keys) - 1)
+            out[ok] = keys[at] == wanted
         return out
 
     index = np.arange(count)
@@ -73,7 +102,7 @@ def assign(structure: Structure, model: int = 0) -> np.ndarray:
         helix[np.minimum(index[start] + offset, count - 1)] = True
     # bridges between residues i and j at least three apart
     bridged = np.zeros(count, dtype=bool)
-    if hbond:
+    if len(keys):
         pairs = cKDTree(ca).query_pairs(_REACH, output_type="ndarray")
         pairs = pairs[np.abs(pairs[:, 0] - pairs[:, 1]) > 2]
         i, j = pairs[:, 0], pairs[:, 1]
@@ -86,18 +115,13 @@ def assign(structure: Structure, model: int = 0) -> np.ndarray:
     neighbour = np.zeros(count, dtype=bool)
     neighbour[1:] |= bridged[:-1] & follows[1:]
     neighbour[:-1] |= bridged[1:] & follows[1:]
-    strand = bridged & neighbour & ~helix
-    ss[residues[helix]] = HELIX
-    ss[residues[strand]] = STRAND
-    return ss
+    return helix, bridged & neighbour & ~helix
 
 
-def _backbone(
-    structure: Structure, model: int
-) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray] | None:
-    """Amino-acid residues with all of N, CA, C, O, and those atoms' positions."""
+def backbone_atoms(structure: Structure) -> tuple[np.ndarray, np.ndarray] | None:
+    """Amino-acid residues with all of N, CA, C, O, and those atoms ``(r, 4)``; None for fewer
+    than five such residues."""
     active = structure.active()
-    xyz = structure.xyz(model)
     amino = structure.atom_kind == AMINO
     found = {}
     for name in ("N", "CA", "C", "O"):
@@ -107,18 +131,18 @@ def _backbone(
     residues = sorted(set.intersection(*(set(v) for v in found.values())))
     if len(residues) < 5:
         return None
-    pick = {name: xyz[[atoms[r] for r in residues]].astype(np.float64)
-            for name, atoms in found.items()}  # fmt: skip
-    return np.array(residues), pick["N"], pick["CA"], pick["C"], pick["O"]
+    atoms = np.array([[found[name][r] for name in ("N", "CA", "C", "O")] for r in residues])
+    return np.array(residues), atoms.reshape(-1, 4)
 
 
 def _hbonds(
     n: np.ndarray, h: np.ndarray, ca: np.ndarray, c: np.ndarray, o: np.ndarray, has_h: np.ndarray
-) -> set[tuple[int, int]]:
-    """``(i, j)`` when the C=O of residue i accepts a hydrogen bond from the N-H of j."""
+) -> np.ndarray:
+    """Sorted keys ``i * count + j`` of the pairs where the C=O of residue i accepts a hydrogen
+    bond from the N-H of j."""
     pairs = cKDTree(ca).query_pairs(_REACH, output_type="ndarray")
     if not len(pairs):
-        return set()
+        return np.zeros(0, np.int64)
     both = np.concatenate([pairs, pairs[:, ::-1]])
     i, j = both[:, 0], both[:, 1]
     keep = (np.abs(i - j) > 1) & has_h[j]
@@ -130,7 +154,7 @@ def _hbonds(
     with np.errstate(divide="ignore"):
         energy = _Q * (1 / r_on + 1 / r_ch - 1 / r_oh - 1 / r_cn)
     hit = energy < _CUTOFF
-    return set(zip(i[hit].tolist(), j[hit].tolist(), strict=True))
+    return np.unique(i[hit].astype(np.int64) * len(n) + j[hit])
 
 
 def _runs(follows: np.ndarray) -> np.ndarray:

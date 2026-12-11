@@ -5,7 +5,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
-- **Trajectory Analysis (2026-12-10, Windows): T0-T2 done; T3 next.**
+- **Trajectory Analysis (2026-12-10, Windows): T0-T3 done; T4 (PCA/DCCM) not yet asked for.**
   - Plan approved: `docs/MD_ANALYSIS_PLAN.md` (phases T0–T4: T1 measures, T2 interaction
     occupancy between any two selections with water bridges, T3 stability and structure — Rg,
     SASA, secondary structure, φ/ψ/χ1, H-bond counts, equilibration — T4 PCA/DCCM, later).
@@ -19,6 +19,11 @@ other machine can pick it up. Update it at the end of a session that leaves work
     whole-box run's own waters, the contacts table and occupancy colors, the Ligand
     Interactions preset. 21 s per 1,000 frames of 4UJ1 (27 s with water). Owed by hand in the
     app: Ligand Interactions on a whole-box run of 4UJ1, its table, plot and colors.
+  - T3 built: Rg, SASA, secondary structure, backbone and ligand torsions, and the stability
+    summary (equilibration, SE, drift) on every series; gates 4-7 pass
+    (`md_analysis_bench.py --t3`, WSL env `cs-md-bench` with MDTraj and pymbar). SASA misses
+    its 30 ms/frame speed target (50.6 ms on 4UJ1). Owed by hand: the Stability preset on 4UJ1
+    in the app.
 
 - **Density maps (2026-12-10, Windows): V0-V3 done; V4 next.**
   - Plan approved: `docs/DENSITY_PLAN.md` (phases V0–V5, ROADMAP §7a item 9). Measurements and

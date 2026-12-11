@@ -7,7 +7,8 @@ and Density's V.
 
 **Status (2026-12-10):** T0 (this plan, the definitions and the gates) is written. **T1 is
 built (2026-12-10)** and meets gates 1–3 and 8 (results under T1 below). **T2 is built
-(2026-12-10)** (under T2 below); T3 is next.
+(2026-12-10)** (under T2 below). **T3 is built (2026-12-10)** and meets gates 4–7 (under T3
+below); T4 is not yet asked for.
 
 ## Context
 
@@ -228,6 +229,53 @@ user before anything changes.
   - Radius of gyration, SASA, secondary structure over time, φ/ψ/χ1, ligand torsions and H-bond
     count.
   - The stability summary (block averages, drift, equilibration) and the Stability preset.
+
+  **Built 2026-12-10.**
+  - Five measure kinds: Radius of Gyration (`weight`), SASA (`context`, `per`, `color`),
+    Secondary Structure (`color`), Backbone Torsions, and Ligand Torsions (`ligand`, as the
+    Overview names it). New modules in `simulate/analysis/`:
+    - `stability`: Rg; Chodera's equilibration, from the paper; SE; drift.
+    - `sasa`: a numba Shrake–Rupley with Bondi's radii, typed from the paper.
+    - `structure_time`: secondary structure per frame, and φ/ψ/χ1 with Lovell's χ1 wells.
+    - `ligand_torsions`: RDKit's `RotatableBondSmarts`, less amides and symmetric ends.
+    - `structure_measures`: each kind's series, tables and colors.
+  - `structure/secondary.py` gained `assign_frames` and `backbone_atoms`. Its pair lookup is now
+    vectorized (2–3× faster). The cartoon's output is unchanged on every protein fixture,
+    checked against the old code.
+  - Changes from the plan as approved:
+    - **H-bond count** is a Contacts measure (hydrogen bonds per atom pair), not a kind of its
+      own.
+    - The secondary structure's per-residue shares get **no plot**, because the plot tool has
+      no stacked bars. Their counts over time are plotted from the frames table instead.
+    - **SASA "In the Complex" leaves water out** of the surroundings, because crystal water
+      buries a ligand: ATP in 1ATP has 0.8 Å² with its waters and 4.7 Å² without.
+    - The **SE** comes from the statistical inefficiency, not from block averages.
+    - Effective samples are reported as (T − t0)/g. The start is still chosen with pymbar's
+      (T − t0 + 1)/g.
+    - A series longer than 1,000 frames tries every n-th start.
+  - **Gates, measured 2026-12-10** on the cached 1,000-frame 4UJ1 run (5,605 atoms), by
+    `md_analysis_bench.py --t3` (cpptraj in `AmberTools26`; MDTraj 1.11.2 and pymbar 4.2.0 in
+    the new `cs-md-bench`):
+
+    | Gate | Result | Required |
+    |---|---|---|
+    | 4. Rg, mass-weighted / unweighted | 5.8e-5 / 5.0e-5 Å | 1e-3 Å |
+    | 5. SASA total, worst frame | 0.10% | 2% |
+    | 5. SASA residues within 5 Å² | 100% (worst 0.45 Å²) | 90% |
+    | 6. Secondary structure agreement | 97.9% | 95% |
+    | 7. Equilibration start (Cα RMSD, ligand RMSD, Rg, SASA) | 285, 86, 958, 609: equal to pymbar's | within 10 frames |
+
+    - **Gate 6:** of the residue-frames that disagree, most are cpptraj's 3-10 helices and turns
+      called coil by design. The strand/E agreement is 43,559 of 47,850.
+    - **Speed:** secondary structure takes 1.8 ms a frame (target 10). SASA of the whole
+      complex takes **50.6 ms a frame, missing the 30 ms target**: 12 threads, the k-d tree
+      neighbor search and the CSR build included.
+  - Checked by `test_stability.py` (AR(1) inefficiency against its analytic value, a known
+    transient, SE and drift), `test_sasa.py` (a lone sphere and an overlapping pair against
+    their analytic areas, contexts, radii), `test_structure_time.py` (the cartoon's states per
+    frame, helix φ/ψ, χ1 wells, ATP's rotatable bonds), `test_md_measures.py` and `test_run.py`
+    (the Stability preset end to end, its tables, plots, summary columns and colors; every new
+    dialog).
 - **T4 (later, not yet asked for).** PCA and DCCM, dynamic selections, and several runs overlaid.
 
 Each phase is one commit, with its user guide section and an entry here.

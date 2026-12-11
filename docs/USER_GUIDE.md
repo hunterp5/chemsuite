@@ -3098,8 +3098,8 @@ The frames are read as **Play** reads them: mapped onto the protein and fitted o
 | Control | What it does |
 |---|---|
 | **Run** | The run to measure; the list shows the measures of its protein. |
-| **Add** | A new measure: RMSD, RMSF, Distance, Angle, Dihedral, Contacts or Overview. |
-| **Presets** | **Standard** adds an Overview of the first ligand. **Stability** adds the RMSD of the α-carbons, the RMSD of the ligand's heavy atoms fitted on its pocket (against the structure), and the α-carbons' RMSF, coloring the protein. **Ligand Interactions** adds the first ligand's Contacts of every kind with everything else (the protein, metal ions, waters and other ligands, as the Overview counts them), coloring the protein by their occupancy. |
+| **Add** | A new measure: RMSD, RMSF, Distance, Angle, Dihedral, Contacts, Radius of Gyration, SASA, Secondary Structure, Backbone Torsions, Ligand Torsions or Overview. |
+| **Presets** | **Standard** adds an Overview of the first ligand. **Stability** adds the RMSD of the α-carbons, the RMSD of the ligand's heavy atoms fitted on its pocket (against the structure), the α-carbons' RMSF (coloring the protein), the radius of gyration of the protein's heavy atoms, the protein's SASA and secondary structure, and, with a ligand, the first ligand's SASA in the complex, its torsions and its hydrogen bonds (a Contacts measure of hydrogen bonds per atom pair with everything else, whose count is the number of hydrogen bonds in each frame). **Ligand Interactions** adds the first ligand's Contacts of every kind with everything else (the protein, metal ions, waters and other ligands, as the Overview counts them), coloring the protein by their occupancy. |
 | **From Measurements** | A distance, angle or dihedral for each measurement of two, three or four atoms made in the viewer on this protein (one already on the list is not added again). |
 | **Edit…**, **Remove** | Change or remove the chosen measure (double-click edits too). |
 | **Skip First** | Frames from the start of production left out while the complex settles (0 ns). |
@@ -3121,6 +3121,11 @@ that holds several atoms is their centroid (their unweighted center).
 | **RMSF** | **Measure**, **Fit On** | **Per** residue (the mean of its measured atoms) or atom; **Color Protein** | Å per residue or atom |
 | **Distance**, **Angle**, **Dihedral** | **Point 1** to 2, 3 or 4 | **Cutoff** (none to start) and **Count Frames** at or below, or at or above it | Å or degrees per frame |
 | **Contacts** | **Set A**, **Set B** (`ligand` and `polymer` to start) | **Kinds** (every kind to start), **Per** residue pair or atom pair, **Color Protein** | the interactions of A with B: their count per frame, each one's occupancy |
+| **Radius of Gyration** | **Atoms** (`polymer and not hydrogen` to start) | **Weight**: mass or none | Å per frame |
+| **SASA** | **Atoms** (`polymer` to start) | **Context**: in the complex or alone; **Per** residue or atom; **Color Protein** | the atoms' total area per frame (Å²), each residue's mean |
+| **Secondary Structure** | **Atoms** (`polymer` to start) | **Color Protein** | how many residues are helix, strand and coil per frame; each residue's shares |
+| **Backbone Torsions** | **Atoms** (`polymer` to start) | none | φ, ψ and χ1 per residue, and a Ramachandran plot |
+| **Ligand Torsions** | **Ligand** (with 4 heavy atoms or more) | none | each rotatable bond's dihedral per frame (degrees) |
 | **Overview** | **Ligand** (with 4 heavy atoms or more) | **Cluster Cutoff** (More Options, 2.0 Å), **Color by RMSF**, **Cluster Rows** | D4's frames columns, colors and cluster rows (below) |
 
 Each frame is fitted by the least-squares rotation of its **Fit On** atoms onto the
@@ -3148,6 +3153,45 @@ than the other measures: on the 1,000-frame 4UJ1 run (5,605 atoms without its wa
 Contacts measure of the ligand with the protein took about 21 s, and each Contacts measure (and
 each Overview) searches every frame again.
 
+**Stability and structure.**
+
+- **Radius of gyration**: the root-mean-square distance of the atoms from their center,
+  weighted by mass (as cpptraj's `radgyr`) or not.
+- **SASA**: each atom's solvent-accessible surface by the Shrake–Rupley method. 960 points are
+  spread over a sphere of its van der Waals radius plus a 1.4 Å probe (a water), and the
+  points no neighbor covers are counted. The radii are Bondi's (1964): H 1.20, C 1.70,
+  N 1.55, O 1.52, S 1.80 Å, and 1.80 Å for an element Bondi did not list.
+  - **In the Complex**: the surroundings are every other atom of the complex except water,
+    since water is the solvent.
+  - **Alone**: the atoms are measured by themselves.
+  - For a ligand, the difference between the two is the area the protein buries.
+- **Secondary structure**: assigned in each frame as the cartoon assigns it, a DSSP reduced to
+  three states. α-helices are helix. Ladders of β-bridges are strand. 3-10 and π helices,
+  turns, bends and lone bridges count as coil.
+- **Backbone torsions**: φ (C–N–CA–C), ψ (N–CA–C–N) and χ1 (N–CA–CB and the side chain's next
+  heavy atom), with the IUPAC sign. φ needs the residue before, joined by its peptide bond,
+  and ψ the residue after. Glycine and alanine have no χ1. χ1's shares of frames are counted
+  in Lovell's three wells: p (+60°), t (180°) and m (−60°), each 120° wide.
+- **Ligand torsions**: one dihedral for each rotatable bond of the ligand. A rotatable bond is
+  single, out of rings, and has neither end terminal or in a triple bond. Amide C(=O)–N bonds
+  and bonds to a symmetric end (CF3, a tert-butyl's C(CH3)3, CO2⁻, NO2) are left out. Each is
+  named by its two middle atoms (`Torsion C1'–N9`). The bond orders come from the structure's
+  own file or the built-in templates, never the online dictionary.
+- **Equilibration**: each series' summary also says where it settled (Chodera's method, 2016).
+  Each start is tried, and the one that leaves the most effectively independent frames after
+  it is kept. A frame counts as less than a whole sample when it is correlated with the frames
+  near it; the statistical inefficiency, from the series' autocorrelation, says how much less.
+  From that start, the summary gives the effective samples, the standard error of the mean
+  (SD × √(inefficiency ÷ frames)) and the drift (the least-squares slope, per ns). A drift
+  much larger than the standard error means the measure is still moving.
+
+On the 1,000-frame 4UJ1 run, the radius of gyration matched cpptraj's within 0.0001 Å. The
+SASA's total matched MDTraj's within 0.1%, and every residue within 0.5 Å². The secondary
+structure agreed with cpptraj's DSSP on 97.9% of residue-frames; most of the rest are
+3-10 helices, turns and lone bridges, which DSSP names and the reduced assignment calls coil.
+Every equilibration start matched pymbar's frame for frame. SASA is the slowest of these:
+about 50 ms a frame for the 5,600-atom complex.
+
 **What comes out.** Each table opens in a new, unsaved window. Its columns can be plotted,
 filtered and summarized like any table's.
 
@@ -3165,7 +3209,10 @@ filtered and summarized like any table's.
     (`Salt Bridge (Å)`);
   - for each Contacts measure, a column of how many of its interactions held in each frame
     (`Contacts A/ATP 1 (count)`), and a 0/1 column for each interaction held in at least 5% of
-    the frames, named as in the contacts table, the most held first, at most 40 per measure.
+    the frames, named as in the contacts table, the most held first, at most 40 per measure;
+  - a column per radius of gyration (Å) and SASA (Å²), three per Secondary Structure (its
+    helix, strand and coil residues: `Secondary Structure Helix (residues)`), and one per
+    rotatable bond of a Ligand Torsions (`Torsion C1'–N9 (°)`).
 
   Plots open with it, at most six: the Overview's RMSD Ligand (else RMSD Protein) over time, a
   line plot of each measure over time, and a histogram of each measure with a cutoff.
@@ -3174,17 +3221,29 @@ filtered and summarized like any table's.
 - **Contacts table**: one row per interaction of each Contacts measure that held in any frame,
   the most held first, with **Measure**, **Kind**, **A**, **B**, **Pair** and **Occupancy (%)**,
   and a bar plot of the occupancy.
+- **SASA table**: one row per residue (or atom) of each SASA, with **Mean SASA (Å²)** and its
+  **SD (Å²)** over the frames, and a bar plot.
+- **Secondary Structure table**: one row per residue, with **Helix (%)**, **Strand (%)**,
+  **Coil (%)** of the frames and the state it is in **Most Often**.
+- **Torsions table**: one row per residue of each Backbone Torsions, with the circular mean
+  and SD of φ, ψ and χ1 and **χ1 p (%)**, **χ1 t (%)**, **χ1 m (%)**.
+- **Ramachandran table**: one row per residue and frame, with **Frame**, **φ (°)** and
+  **ψ (°)**, and a scatter plot of ψ against φ. Past 200,000 rows, every n-th frame is kept.
 - **Summary table**: one row per measure over time, with its **Mean**, **SD**, **Min** and
   **Max**, and for a measure with a cutoff, **Frames Within Cutoff (%)**: for a distance
   between two residues, that is how often they are within it. A dihedral's mean and SD are
-  circular, so angles on either side of 180° average to 180°.
+  circular, so angles on either side of 180° average to 180°. Every measure but an angle also
+  has **Equilibrated At (ns)**, **Effective Samples**, **SE** and **Drift (/ns)** (above).
 - **Colors**: an Overview with **Color by RMSF**, and an RMSF with **Color Protein**, color each
   residue by its RMSF: dark blue under 0.75 Å, light blue to 1.25 Å, white to 2 Å, salmon to
   3 Å, red beyond. These are colors set by hand, so they are saved with the document, and a
   scheme from the **Color** menu replaces them. The status bar names the Overview's three most
   mobile residues. A Contacts measure with **Color Protein** colors each residue in its
   interactions (both sides) by the highest occupancy among them: pale yellow under 25%, orange
-  to 50%, red to 75%, dark red beyond; residues in none keep their color.
+  to 50%, red to 75%, dark red beyond; residues in none keep their color. A SASA with **Color
+  Protein** colors each residue by its mean area: dark blue under 10 Å², light blue to 30 Å²,
+  white to 60 Å², salmon to 100 Å², red beyond. A Secondary Structure with **Color Protein**
+  colors each residue by the state it is in most often: helix red, strand yellow, coil gray.
 - **Cluster rows**: an Overview with **Cluster Rows** groups the ligand's poses (heavy-atom
   RMSD, fitted on the pocket) by the GROMOS method: the frame with the most others within the
   cutoff starts a cluster with them, and so on until every frame is in one. Each cluster's

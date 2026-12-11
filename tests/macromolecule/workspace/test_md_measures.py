@@ -87,12 +87,30 @@ def test_a_contacts_measure_keeps_its_kinds() -> None:
          "params": {"kinds": "hbond,glue"}},
         {"key": "m1", "protein": "1CRN", "kind": CONTACTS, "atoms": [{"text": "a"}, {"text": "b"}],
          "params": {"kinds": ""}},
+        {"key": "m1", "protein": "1CRN", "kind": "rg", "atoms": [{"text": "a"}],
+         "params": {"weight": "heavy"}},
+        {"key": "m1", "protein": "1CRN", "kind": "sasa", "atoms": [{"text": "a"}],
+         "params": {"context": "vacuum"}},
+        {"key": "m1", "protein": "1CRN", "kind": "ligand_torsions", "atoms": [{"text": "a"}]},
     ],
 )  # fmt: skip
 def test_a_damaged_measure_is_left_out(saved) -> None:
     kept = MdMeasures()
     kept.load([saved, DIST.to_json() | {"key": "m9"}])
     assert [m.key for m in kept] == ["m9"]
+
+
+def test_t3s_measures_read_back() -> None:
+    one = (AtomSet("polymer"),)
+    for made in (
+        Measure("m1", "1CRN", "rg", "r", one, {"weight": "none"}),
+        Measure("m2", "1CRN", "sasa", "s", one, {"context": "alone", "color": True}),
+        Measure("m3", "1CRN", "secondary", "ss", one, {"color": True}),
+        Measure("m4", "1CRN", "torsions", "t", one),
+        Measure("m5", "1CRN", "ligand_torsions", "lt", (), {"ligand": "A/ATP 1"}),
+    ):
+        assert Measure.from_json(made.to_json()) == made
+    assert Measure("m2", "1CRN", "sasa", "s", one).get("context") == "complex"
 
 
 def test_settings_a_kind_does_not_take_are_dropped() -> None:

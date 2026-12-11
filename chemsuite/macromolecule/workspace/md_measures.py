@@ -17,7 +17,8 @@
 """What a document measures in its proteins' MD runs (Trajectory Analysis, MD_ANALYSIS_PLAN).
 
 Each :class:`Measure` belongs to one protein and applies to every run of it: an RMSD, an RMSF,
-a distance, angle or dihedral, the contacts between two sets of atoms, or the Overview (D4's
+a distance, angle or dihedral, the contacts between two sets of atoms, a radius of gyration, a
+SASA, the secondary structure, the backbone torsions, a ligand's torsions, or the Overview (D4's
 analysis of a ligand). Its atoms are
 :class:`AtomSet`\\ s, each either a selection in the language of
 :mod:`chemsuite.macromolecule.structure.select` (read again on the structure each time the
@@ -47,12 +48,18 @@ log = logging.getLogger(__name__)
 OVERVIEW, RMSD, RMSF = "overview", "rmsd", "rmsf"
 DISTANCE, ANGLE, DIHEDRAL = "distance", "angle", "dihedral"
 CONTACTS = "contacts"
-KINDS = (OVERVIEW, RMSD, RMSF, DISTANCE, ANGLE, DIHEDRAL, CONTACTS)
+RG, SASA, SECONDARY = "rg", "sasa", "secondary"
+TORSIONS, LIGAND_TORSIONS = "torsions", "ligand_torsions"
+KINDS = (OVERVIEW, RMSD, RMSF, DISTANCE, ANGLE, DIHEDRAL, CONTACTS, RG, SASA, SECONDARY,
+         TORSIONS, LIGAND_TORSIONS)  # fmt: skip
 TITLES = {OVERVIEW: "Overview", RMSD: "RMSD", RMSF: "RMSF", DISTANCE: "Distance",
-          ANGLE: "Angle", DIHEDRAL: "Dihedral", CONTACTS: "Contacts"}  # fmt: skip
+          ANGLE: "Angle", DIHEDRAL: "Dihedral", CONTACTS: "Contacts",
+          RG: "Radius of Gyration", SASA: "SASA", SECONDARY: "Secondary Structure",
+          TORSIONS: "Backbone Torsions", LIGAND_TORSIONS: "Ligand Torsions"}  # fmt: skip
 #: how many atom sets each kind takes: RMSD and RMSF the atoms measured and those fitted on,
-#: Contacts the two sides
-SETS = {OVERVIEW: 0, RMSD: 2, RMSF: 2, DISTANCE: 2, ANGLE: 3, DIHEDRAL: 4, CONTACTS: 2}
+#: Contacts the two sides; a Ligand Torsions names its ligand instead, as the Overview does
+SETS = {OVERVIEW: 0, RMSD: 2, RMSF: 2, DISTANCE: 2, ANGLE: 3, DIHEDRAL: 4, CONTACTS: 2,
+        RG: 1, SASA: 1, SECONDARY: 1, TORSIONS: 1, LIGAND_TORSIONS: 0}  # fmt: skip
 GEOMETRY = (DISTANCE, ANGLE, DIHEDRAL)
 
 #: an RMSD's reference: the first frame analyzed, the structure as shown, or the average
@@ -62,6 +69,10 @@ REFERENCES = (FIRST, STRUCTURE, AVERAGE)
 BY_RESIDUE, BY_ATOM = "residue", "atom"
 #: a geometry measure's cutoff counts the frames at or below it, or at or above it
 BELOW, ABOVE = "below", "above"
+#: a radius of gyration's weights: the atoms' masses, or none (all one)
+MASS, NO_WEIGHT = "mass", "none"
+#: a SASA's surroundings: everything else in the complex but water, or the set alone
+IN_COMPLEX, ALONE = "complex", "alone"
 #: the interaction kinds a Contacts measure can count, as its ``kinds`` setting names them
 #: (joined by commas; ``all`` for every one), and their titles
 CONTACT_KINDS = {"hbond": "Hydrogen Bonds", "salt": "Salt Bridges", "pi": "π-Stacking",
@@ -78,8 +89,14 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     ANGLE: {"cutoff": 0.0, "side": BELOW},
     DIHEDRAL: {"cutoff": 0.0, "side": BELOW},
     CONTACTS: {"kinds": ALL_KINDS, "per": BY_RESIDUE, "color": False},
+    RG: {"weight": MASS},
+    SASA: {"context": IN_COMPLEX, "per": BY_RESIDUE, "color": False},
+    SECONDARY: {"color": False},
+    TORSIONS: {},
+    LIGAND_TORSIONS: {"ligand": ""},
 }
-_CHOICES = {"reference": REFERENCES, "per": (BY_RESIDUE, BY_ATOM), "side": (BELOW, ABOVE)}
+_CHOICES = {"reference": REFERENCES, "per": (BY_RESIDUE, BY_ATOM), "side": (BELOW, ABOVE),
+            "weight": (MASS, NO_WEIGHT), "context": (IN_COMPLEX, ALONE)}  # fmt: skip
 
 
 @dataclass(frozen=True)

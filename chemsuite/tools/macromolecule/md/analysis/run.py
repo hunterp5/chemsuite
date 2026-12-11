@@ -57,7 +57,7 @@ from . import outputs
 #: named apart from the Cluster tool's own "Cluster" column, which a compound table may hold
 CLUSTER_COLUMN, SIZE_COLUMN, SHARE_COLUMN = "MD Cluster", "MD Cluster Size", "MD Share (%)"
 #: the fewest heavy atoms a ligand is measured with (the gate's rule)
-LIGAND_ATOMS = 4
+LIGAND_ATOMS = engine.LIGAND_ATOMS
 
 
 def ligand_choices(s: Structure) -> list[tuple[int, str]]:

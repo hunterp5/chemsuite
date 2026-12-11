@@ -14,9 +14,15 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Trajectory Analysis's gates against cpptraj (``docs/MD_ANALYSIS_PLAN.md``, gates 1-3 and 8).
+"""Trajectory Analysis's gates against cpptraj, MDTraj and pymbar (``docs/MD_ANALYSIS_PLAN.md``,
+gates 1-8).
 
-    python scripts/review/md_analysis_bench.py RUN_FOLDER OUT_FOLDER [--frames N]
+    python scripts/review/md_analysis_bench.py RUN_FOLDER OUT_FOLDER [--frames N] [--t3]
+
+With ``--t3``, T3's gates (4-7) are measured instead of T1's: the radius of gyration and the
+secondary structure against cpptraj, SASA against MDTraj's ``shrake_rupley`` and the
+equilibration start against pymbar's ``detect_equilibration``, both in the WSL conda env
+``cs-md-bench`` (``conda create -n cs-md-bench -c conda-forge python=3.12 mdtraj pymbar``).
 
 *RUN_FOLDER* is a run in chemsuite's cache (``system.json``, ``run.json``,
 ``trajectory.dcd``). Its complex is stripped from the box into ``top.pdb`` and ``traj.dcd`` in
@@ -50,6 +56,27 @@ from chemsuite.macromolecule.workspace.md_measures import AtomSet, Measure
 SYMBOLS = {1: "H", 6: "C", 7: "N", 8: "O", 9: "F", 11: "Na", 12: "Mg", 15: "P", 16: "S",
            17: "Cl", 30: "Zn", 35: "Br"}  # fmt: skip
 ENV = "AmberTools26"
+BENCH_ENV = "cs-md-bench"
+#: MDTraj's side of gates 5 and 7, run in ``cs-md-bench``: SASA per atom of the complex
+#: without its water, with our radii, and pymbar's equilibration start of each series given
+WSL_SCRIPT = """
+import json, sys
+import numpy as np
+import mdtraj
+from pymbar import timeseries
+out = sys.argv[1]
+radii = json.load(open(out + "/radii.json"))
+traj = mdtraj.load(out + "/traj.dcd", top=out + "/top.pdb")
+dry = traj.topology.select("not water")
+traj = traj.atom_slice(dry)
+areas = mdtraj.shrake_rupley(traj, probe_radius=0.14, n_sphere_points=960, mode="atom",
+                             change_radii=radii)
+np.save(out + "/mdtraj_sasa.npy", areas * 100.0)  # nm2 -> A2
+np.save(out + "/mdtraj_dry.npy", dry)
+series = np.load(out + "/series.npy")
+starts = [int(timeseries.detect_equilibration(x, fast=False, nskip=1)[0]) for x in series]
+json.dump(starts, open(out + "/pymbar.json", "w"))
+"""
 
 
 def strip(run: Path, out: Path, last: int | None) -> None:
@@ -82,7 +109,9 @@ def strip(run: Path, out: Path, last: int | None) -> None:
     trajectory.write_dcd(out / "traj.dcd", xyz, interval=1, timestep_ps=1.0)
 
 
-def compare(out: Path) -> dict:
+def load(out: Path):
+    """The stripped complex as our structure, its frames in the structure's order, and the
+    PDB order of the structure's atoms."""
     s = io.read(out / "top.pdb")
     raw = trajectory.frames(out / "traj.dcd").xyz.astype(np.float32)
     pdb = [line for line in (out / "top.pdb").read_text(encoding="utf-8").splitlines()
@@ -95,6 +124,23 @@ def compare(out: Path) -> dict:
         order.append(keys[(chain, int(s.res_seq[residue]), s.name[i])])
     frames = raw[:, order]
     assert np.abs(frames[0] - s.xyz(0)).max() < 1e-2
+    return s, frames, order
+
+
+def wsl_path(out: Path) -> str:
+    where = out.resolve().as_posix()
+    return f"/mnt/{where[0].lower()}{where[2:]}"  # C:/x -> /mnt/c/x, as WSL sees it
+
+
+def in_wsl(env: str, command: str) -> None:
+    shell = f"source ~/miniconda3/etc/profile.d/conda.sh && conda activate {env} && {command}"
+    done = subprocess.run(["wsl", "-e", "bash", "-lc", shell], capture_output=True, text=True)
+    if done.returncode:
+        raise SystemExit(done.stdout[-2000:] + done.stderr[-2000:])
+
+
+def compare(out: Path) -> dict:
+    s, frames, order = load(out)
     active = np.ones(s.n_atoms, bool)
 
     def idx(text):
@@ -177,14 +223,117 @@ run
     return report
 
 
+def structure_gates(out: Path) -> dict:
+    """Gates 4-7 and T3's speed."""
+    from chemsuite.macromolecule.simulate.analysis import sasa, stability
+    from chemsuite.macromolecule.simulate.analysis import structure_time as over_time
+    from chemsuite.macromolecule.structure.model import AMINO, COIL, HELIX, STRAND, WATER
+
+    s, frames, order = load(out)
+    active = np.ones(s.n_atoms, bool)
+    w = wsl_path(out)
+    heavy = engine.atoms_of(s, AtomSet("polymer and not hydrogen"), active)
+    masks = "@" + ",".join(str(order[i] + 1) for i in sorted(heavy))
+    report: dict = {"frames": len(frames), "atoms": s.n_atoms}
+
+    # gate 4: radius of gyration, mass-weighted and not
+    mass = stability.radius_of_gyration(frames[:, heavy], stability.masses(s.element[heavy]))
+    plain = stability.radius_of_gyration(frames[:, heavy])
+    # gate 6: secondary structure, every residue and frame
+    start = time.perf_counter()
+    residues = np.flatnonzero(s.res_kind == AMINO)
+    ours_ss = over_time.secondary_frames(s, frames, residues)
+    report["ms_per_frame_secondary"] = round(1000 * (time.perf_counter() - start) / len(frames), 2)
+    (out / "t3.in").write_text(
+        f"""parm {w}/top.pdb
+trajin {w}/traj.dcd
+radgyr G1 {masks} mass out {w}/rg_mass.dat
+radgyr G2 {masks} out {w}/rg_plain.dat
+secstruct SS out {w}/ss.dat
+run
+""", encoding="utf-8")  # fmt: skip
+    in_wsl(ENV, f"cpptraj -i {w}/t3.in")
+    for key, ours, name in (("rg_mass", mass, "rg_mass.dat"), ("rg_plain", plain, "rg_plain.dat")):
+        theirs = np.loadtxt(out / name, comments=("#", "@"))[:, 1]
+        report[key] = float(np.abs(ours - theirs).max())
+    codes = np.loadtxt(out / "ss.dat", comments=("#", "@"))[:, 1:].astype(int)  # (k, residues)
+    pdb_residues: list[tuple] = []
+    for line in (out / "top.pdb").read_text(encoding="utf-8").splitlines():
+        if line[:6] in ("ATOM  ", "HETATM"):
+            key = (line[21], int(line[22:26]), line[26])
+            if not pdb_residues or pdb_residues[-1] != key:
+                pdb_residues.append(key)
+    column = {key: k for k, key in enumerate(pdb_residues)}
+    picked = [column[(s.chain_label(int(s.chain_of[r]))[-1:], int(s.res_seq[r]),
+                      str(s.icode[r]) or " ")] for r in residues]  # fmt: skip
+    theirs_codes = codes[:, picked]
+    theirs_ss = np.where(theirs_codes == 4, HELIX, np.where(theirs_codes == 1, STRAND, COIL))
+    report["ss_agreement"] = round(float((theirs_ss == ours_ss).mean()), 4)
+    crosstab = {}
+    for o in (COIL, HELIX, STRAND):
+        for c in range(8):
+            n = int(((ours_ss == o) & (theirs_codes == c)).sum())
+            if n:
+                crosstab[f"ours {o} / cpptraj {c}"] = n
+    report["ss_crosstab"] = crosstab
+
+    # gate 5: SASA of the complex without its water, per residue, against MDTraj
+    dry = np.flatnonzero(s.res_kind[s.residue_of] != WATER)
+    symbols = {SYMBOLS[z]: sasa.BONDI.get(z, sasa.OTHER) / 10.0
+               for z in set(s.element[dry].tolist()) if z in SYMBOLS}  # fmt: skip
+    (out / "radii.json").write_text(json.dumps(symbols), encoding="utf-8")
+    start = time.perf_counter()
+    ours_sasa = sasa.areas_over(frames, s.element, dry, dry)  # (k, atoms) in our order
+    report["ms_per_frame_sasa"] = round(1000 * (time.perf_counter() - start) / len(frames), 1)
+
+    # gate 7: equilibration of four series
+    ca = engine.atoms_of(s, AtomSet("polymer and name CA"), active)
+    ligand = next(r for r in range(s.n_residues) if s.res_kind[r] == LIGAND)
+    lig = engine.atoms_of(s, AtomSet(f"resn {s.res_name[ligand]} and not hydrogen"), active)
+    pocket = engine.atoms_of(s, AtomSet(f"byres (polymer within 5 of (resn {s.res_name[ligand]}))"
+                                        " and not hydrogen"), active)  # fmt: skip
+    from chemsuite.macromolecule.simulate.analysis import rmsd as fits
+
+    series = np.stack([fits.rmsd(frames, np.asarray(frames[0], np.float64), ca, ca),
+                       fits.rmsd(frames, s.xyz(0).astype(np.float64), lig, pocket),
+                       mass, ours_sasa.sum(axis=1)])  # fmt: skip
+    np.save(out / "series.npy", series)
+    (out / "bench_t3.py").write_text(WSL_SCRIPT, encoding="utf-8")
+    in_wsl(BENCH_ENV, f"python {w}/bench_t3.py {w}")
+
+    theirs = np.load(out / "mdtraj_sasa.npy")  # (k, dry atoms) in the PDB's order
+    pdb_dry = np.load(out / "mdtraj_dry.npy")
+    at = {int(a): k for k, a in enumerate(pdb_dry)}
+    theirs = theirs[:, [at[order[i]] for i in dry]]  # into our order
+    total_ours, total_theirs = ours_sasa.sum(axis=1), theirs.sum(axis=1)
+    report["sasa_total_worst_rel"] = float(np.abs(total_ours / total_theirs - 1).max())
+    keys = s.residue_of[dry]
+    per = np.unique(keys)
+    ours_res = np.stack([np.bincount(np.searchsorted(per, keys), f, len(per)) for f in ours_sasa])
+    theirs_res = np.stack([np.bincount(np.searchsorted(per, keys), f, len(per)) for f in theirs])
+    report["sasa_residues_within_5"] = round(float((np.abs(ours_res - theirs_res) <= 5).mean()), 4)
+    report["sasa_residue_worst"] = float(np.abs(ours_res - theirs_res).max())
+
+    starts = json.loads((out / "pymbar.json").read_text(encoding="utf-8"))
+    block = max(1, len(frames) // 100)
+    mine = [stability.equilibration(x).start for x in series]
+    report["equilibration"] = {name: {"ours": a, "pymbar": b, "within_block": abs(a - b) <= block}
+                               for name, a, b in zip(("rmsd_ca", "rmsd_ligand", "rg", "sasa"),
+                                                     mine, starts, strict=True)}  # fmt: skip
+    return report
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("run", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--frames", type=int, default=None)
+    parser.add_argument("--t3", action="store_true", help="T3's gates (4-7) instead of T1's")
     args = parser.parse_args()
-    strip(args.run, args.out, args.frames)
-    print(json.dumps(compare(args.out), indent=1))
+    if not (args.out / "traj.dcd").exists():
+        strip(args.run, args.out, args.frames)
+    report = structure_gates(args.out) if args.t3 else compare(args.out)
+    print(json.dumps(report, indent=1))
 
 
 if __name__ == "__main__":

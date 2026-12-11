@@ -19,6 +19,8 @@ RMSF colors and clusters, and measures of the chemist's own."""
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
@@ -27,12 +29,19 @@ from chemsuite.macromolecule.simulate import frames_analysis as fa
 from chemsuite.macromolecule.simulate.analysis import contacts, engine
 from chemsuite.macromolecule.ui.md_analysis import LIGAND_INTERACTIONS, STABILITY, AnalysisPanel
 from chemsuite.macromolecule.workspace.md_measures import (
+    ALONE,
     BY_ATOM,
     CONTACTS,
     DISTANCE,
+    LIGAND_TORSIONS,
+    NO_WEIGHT,
     OVERVIEW,
+    RG,
     RMSD,
     RMSF,
+    SASA,
+    SECONDARY,
+    TORSIONS,
     AtomSet,
     Measure,
 )
@@ -182,7 +191,8 @@ def test_what_stops_an_analysis(kinase, tmp_path) -> None:
     assert "no atom" in run.problem(ctx, record.key)
     kept.remove(bad.key)
     pane.add_preset(ctx, "1ATP", STABILITY)
-    assert [m.kind for m in kept.of("1ATP")] == [RMSD, RMSD, RMSF]
+    assert [m.kind for m in kept.of("1ATP")] == [RMSD, RMSD, RMSF, RG, SASA, SECONDARY, SASA,
+                                                 LIGAND_TORSIONS, CONTACTS]  # fmt: skip
     assert run.problem(ctx, record.key) == ""  # the pocket's selection reads
     assert run.written(record) == len(SHIFTS)
     late = len(SHIFTS) * 0.01
@@ -332,3 +342,73 @@ def test_water_that_would_cost_frames_is_left_out(window, qtbot, tmp_path, monke
     analysed(ctx, qtbot, record.key)
     assert len(opened[0].table.oids) == 3  # every frame, as the player reads them
     assert "structure's own waters only" in said[-1]
+
+
+def test_the_stability_preset_gives_t3s_tables_summary_and_colors(kinase, qtbot, tmp_path) -> None:
+    ctx = ToolContext(kinase)
+    record, shown = a_run(ctx, tmp_path)
+    kept = tool.macromolecule_workspace(ctx).md_measures
+    made = pane.add_preset(ctx, "1ATP", STABILITY)
+    kept.put(replace(next(m for m in made if m.kind == SECONDARY), params={"color": True}))
+    kept.add(Measure("", "1ATP", TORSIONS, "Backbone", (AtomSet("polymer and resi 40-60"),)))
+    opened = opening(kinase)
+    before = shown.colours.copy()
+    analysed(ctx, qtbot, record.key)
+    frames = opened[0].table
+    assert "Radius of Gyration (Å)" in frames and "SASA Protein (Å²)" in frames
+    assert "Secondary Structure Helix (residues)" in frames
+    torsion = [c for c in frames.column_names if c.startswith("Torsion ")]
+    assert torsion and all(c.endswith("(°)") for c in torsion)
+    # the ATP leaves its first pose in frame 5: its torsions stay, being internal
+    values = [float(frames.cell(torsion[0], int(o))) for o in frames.oids]
+    assert np.ptp(values) < 1e-3
+    tables = {}
+    for window in opened[1:]:
+        names = set(window.table.column_names)
+        if engine.SETTLED in names:
+            tables["summary"] = window
+        elif "Mean SASA (Å²)" in names:
+            tables["sasa"] = window
+        elif "Most Often" in names:
+            tables["secondary"] = window
+        elif "χ1 t (%)" in names:
+            tables["torsions"] = window
+        elif "ψ (°)" in names:
+            tables["ramachandran"] = window
+    assert set(tables) >= {"summary", "sasa", "secondary", "torsions", "ramachandran"}
+    assert tables["sasa"].plots == [("bar", {"x": "Residue", "y": "Mean SASA (Å²)"})]
+    assert tables["ramachandran"].plots[0][0] == "scatter"
+    assert tables["secondary"].plots == []
+    summary = tables["summary"].table
+    settled = [summary.cell(engine.SETTLED, int(o)) for o in summary.oids]
+    assert any(v not in ("", None) for v in settled)
+    assert len(tables["torsions"].table.oids) == 21
+    assert not np.allclose(shown.colours, before)
+
+
+def test_t3_settings_in_words_and_dialogs(kinase, tmp_path) -> None:
+    ctx = ToolContext(kinase)
+    a_run(ctx, tmp_path)
+    one = (AtomSet("polymer"),)
+    assert pane.settings(Measure("", "1ATP", RG, "r", one)) == "Mass-weighted"
+    assert pane.settings(Measure("", "1ATP", RG, "r", one, {"weight": NO_WEIGHT})) == "Unweighted"
+    sasa = Measure("", "1ATP", SASA, "s", one, {"context": ALONE, "color": True})
+    assert pane.settings(sasa) == "Alone, per residue, colors"
+    assert pane.settings(Measure("", "1ATP", SECONDARY, "ss", one)) == ""
+    dialog = MeasureDialog(ctx, "1ATP", SASA)
+    assert [f.atoms().text for f in dialog.fields] == ["polymer"]
+    dialog.context.setCurrentIndex(dialog.context.findData(ALONE))
+    dialog.color.setChecked(True)
+    assert dialog.problem() == ""
+    made = dialog.made()
+    assert made.get("context") == ALONE and made.get("color") and made.name == "SASA polymer"
+    for kind in (SECONDARY, TORSIONS):
+        plain = MeasureDialog(ctx, "1ATP", kind)
+        assert plain.problem() == "" and plain.made().atoms == (AtomSet("polymer"),)
+    rg = MeasureDialog(ctx, "1ATP", RG)
+    rg.weight.setCurrentIndex(rg.weight.findData(NO_WEIGHT))
+    assert rg.made().get("weight") == NO_WEIGHT
+    torsions = MeasureDialog(ctx, "1ATP", LIGAND_TORSIONS)
+    assert torsions.problem() == "" and "ATP" in torsions.made().get("ligand")
+    assert torsions.made().name.startswith("Torsions ") and "ATP" in pane.describe(
+        ctx, torsions.made())  # fmt: skip

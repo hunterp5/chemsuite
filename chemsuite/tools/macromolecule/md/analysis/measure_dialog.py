@@ -46,6 +46,7 @@ from chemsuite.macromolecule.simulate.analysis.engine import MeasureError
 from chemsuite.macromolecule.workspace.md_measures import (
     ABOVE,
     ALL_KINDS,
+    ALONE,
     AVERAGE,
     BELOW,
     BY_ATOM,
@@ -56,12 +57,20 @@ from chemsuite.macromolecule.workspace.md_measures import (
     DISTANCE,
     FIRST,
     GEOMETRY,
+    IN_COMPLEX,
+    LIGAND_TORSIONS,
+    MASS,
+    NO_WEIGHT,
     OVERVIEW,
+    RG,
     RMSD,
     RMSF,
+    SASA,
+    SECONDARY,
     SETS,
     STRUCTURE,
     TITLES,
+    TORSIONS,
     AtomSet,
     Measure,
 )
@@ -72,7 +81,10 @@ from . import run
 #: what a new measure's atom sets start as
 STARTS = {RMSD: ("polymer and name CA", "polymer and name CA"),
           RMSF: ("polymer and name CA", "polymer and name CA"),
-          CONTACTS: ("ligand", "polymer")}  # fmt: skip
+          CONTACTS: ("ligand", "polymer"), RG: ("polymer and not hydrogen",),
+          SASA: ("polymer",), SECONDARY: ("polymer",), TORSIONS: ("polymer",)}  # fmt: skip
+#: the kinds that follow a ligand chosen by name
+BY_LIGAND = (OVERVIEW, LIGAND_TORSIONS)
 #: what each interaction kind of a Contacts measure counts, for its tooltip
 KIND_HELP = {
     "hbond": "Donor and acceptor 2.5–3.5 Å apart (H···A at most 2.5 Å and D–H···A at least "
@@ -99,6 +111,8 @@ def set_titles(kind: str) -> tuple[str, ...]:
         return ("Measure", "Fit On")
     if kind == CONTACTS:
         return ("Set A", "Set B")
+    if SETS[kind] == 1:
+        return ("Atoms",)
     return tuple(f"Point {k + 1}" for k in range(SETS[kind]))
 
 
@@ -186,7 +200,7 @@ class MeasureDialog(ToolDialog):
             inputs.row(title, field, help=SELECTION_HELP)
             self.fields.append(field)
         self.ligand: QComboBox | None = None
-        if kind == OVERVIEW:
+        if kind in BY_LIGAND:
             self.ligand = QComboBox()
             for _residue, label in self._ligands():
                 self.ligand.addItem(label, label)
@@ -194,7 +208,10 @@ class MeasureDialog(ToolDialog):
             inputs.row(
                 "Ligand",
                 self.ligand,
-                help="The ligand whose RMSD, interactions and poses are followed.",
+                help="The ligand whose RMSD, interactions and poses are followed."
+                if kind == OVERVIEW
+                else "The ligand whose rotatable bonds are followed: "
+                "single bonds out of rings, amides and symmetric ends such as CF3 left out.",
             )
         self._method(kind, params)
 
@@ -202,8 +219,11 @@ class MeasureDialog(ToolDialog):
         self.reference = self.per = self.cutoff = self.side = None
         self.color = self.clusters = None
         self.kinds: dict[str, QCheckBox] = {}
+        self.weight = self.context = None
         if kind == CONTACTS:
             self._contacts(params)
+        elif kind in (RG, SASA, SECONDARY):
+            self._structural(kind, params)
         elif kind == RMSD:
             method = self.section("Method")
             self.reference = method.row(
@@ -284,6 +304,36 @@ class MeasureDialog(ToolDialog):
                                  "75%, dark red beyond.")  # fmt: skip
         self.color.setChecked(bool(params["color"]))
 
+    def _structural(self, kind: str, params: dict) -> None:
+        if kind == RG:
+            self.weight = self.section("Method").row(
+                "Weight", _combo(((MASS, "Mass"), (NO_WEIGHT, "None")), params["weight"]),
+                help="Each atom weighted by its mass (cpptraj's radgyr), or all alike.",
+            )  # fmt: skip
+            return
+        if kind == SASA:
+            method = self.section("Method")
+            self.context = method.row(
+                "Context", _combo(((IN_COMPLEX, "In the Complex"), (ALONE, "Alone")),
+                                  params["context"]),
+                help="The atoms' surface with everything else in the complex around them "
+                "(water left out: it is the solvent), or with nothing but themselves. The two "
+                "differ by the area the complex buries. Shrake–Rupley, 960 points per atom, a "
+                "1.4 Å probe and Bondi's radii.",
+            )  # fmt: skip
+            self.per = method.row(
+                "Per", _combo(((BY_RESIDUE, "Residue"), (BY_ATOM, "Atom")), params["per"]),
+                help="The table of mean areas has a row per residue, or per atom.",
+            )  # fmt: skip
+            tip = (
+                "Color each residue by its mean area: dark blue under 10 Å², then 30, 60 "
+                "and 100 Å², red beyond."
+            )
+        else:
+            tip = "Color each residue by the state it is in most often: helix, strand or coil."
+        self.color = self.section("Output").row("", QCheckBox("Color Protein"), help=tip)
+        self.color.setChecked(bool(params["color"]))
+
     def kinds_setting(self) -> str:
         """The kinds checked, as the measure's ``kinds`` setting."""
         on = [key for key, box in self.kinds.items() if box.isChecked()]
@@ -330,6 +380,10 @@ class MeasureDialog(ToolDialog):
             params["clusters"] = self.clusters.isChecked()
         if self.kinds:
             params["kinds"] = self.kinds_setting() or ALL_KINDS
+        if self.weight is not None:
+            params["weight"] = self.weight.currentData()
+        if self.context is not None:
+            params["context"] = self.context.currentData()
         if self.ligand is not None:
             label = self.ligand.currentData()
             params["ligand"] = label if isinstance(label, str) else ""
@@ -339,8 +393,9 @@ class MeasureDialog(ToolDialog):
         return Measure(key, self.protein, self.kind, name, atoms, params)
 
     def default_name(self, atoms: tuple[AtomSet, ...]) -> str:
-        if self.kind == OVERVIEW and self.ligand is not None and self.ligand.currentText():
-            return f"Overview {self.ligand.currentText()}"
+        if self.kind in BY_LIGAND and self.ligand is not None and self.ligand.currentText():
+            title = "Overview" if self.kind == OVERVIEW else "Torsions"
+            return f"{title} {self.ligand.currentText()}"
         if self.kind in GEOMETRY:
             return engine.default_name(self.kind, [self.words(a) for a in atoms])
         if atoms and atoms[0].text:

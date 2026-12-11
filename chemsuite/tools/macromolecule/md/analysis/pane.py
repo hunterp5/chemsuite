@@ -29,6 +29,7 @@ from chemsuite.macromolecule.simulate.analysis import engine
 from chemsuite.macromolecule.workspace.md_measures import (
     ABOVE,
     ALL_KINDS,
+    ALONE,
     ANGLE,
     AVERAGE,
     BY_ATOM,
@@ -38,10 +39,16 @@ from chemsuite.macromolecule.workspace.md_measures import (
     DISTANCE,
     FIRST,
     GEOMETRY,
+    LIGAND_TORSIONS,
+    NO_WEIGHT,
     OVERVIEW,
+    RG,
     RMSD,
     RMSF,
+    SASA,
+    SECONDARY,
     STRUCTURE,
+    TORSIONS,
     AtomSet,
     MdMeasures,
     Measure,
@@ -55,6 +62,7 @@ from .measure_dialog import describe_uids, open_measure
 BY_POINTS = {2: DISTANCE, 3: ANGLE, 4: DIHEDRAL}
 CALPHAS = "polymer and name CA"
 LIGAND_HEAVY = "ligand and not hydrogen"
+PROTEIN_HEAVY = "polymer and not hydrogen"
 POCKET = "byres (polymer within 5 of ligand) and not hydrogen"
 REFERENCE_TITLES = {FIRST: "first frame", STRUCTURE: "structure", AVERAGE: "average structure"}
 
@@ -66,10 +74,12 @@ def _measures(ctx: ToolContext) -> MdMeasures:
 # -- presets and measurements --------------------------------------------------------------------
 def preset_measures(ctx: ToolContext, protein: str, preset: str) -> list[Measure]:
     """The measures of *preset* for *protein*: Standard, its Overview; Stability, RMSDs of the
-    protein's α-carbons and (with a ligand) of the ligand on its pocket, and the α-carbons'
-    RMSF coloring the protein; Ligand Interactions (with a ligand), its contacts of every kind
-    with everything else (the protein, metals, waters and other ligands, as the Overview's),
-    coloring the protein by their occupancy."""
+    protein's α-carbons and (with a ligand) of the ligand on its pocket, the α-carbons' RMSF
+    coloring the protein, the protein's radius of gyration, SASA and secondary structure, and
+    (with a ligand) its SASA in the complex, its torsions and its hydrogen bonds; Ligand
+    Interactions (with a ligand), its contacts of every kind with everything else (the protein,
+    metals, waters and other ligands, as the Overview's), coloring the protein by their
+    occupancy."""
     from chemsuite.macromolecule.ui.md_analysis import LIGAND_INTERACTIONS, STABILITY, STANDARD
 
     found = run.structure_of(ctx, protein)
@@ -93,6 +103,17 @@ def preset_measures(ctx: ToolContext, protein: str, preset: str) -> list[Measure
         out.append(Measure("", protein, RMSD, "RMSD Ligand on Pocket", on_pocket,
                            {"reference": STRUCTURE}))  # fmt: skip
     out.append(Measure("", protein, RMSF, "RMSF Cα", calphas, {"color": True}))
+    out.append(Measure("", protein, RG, "Radius of Gyration", (AtomSet(PROTEIN_HEAVY),)))
+    out.append(Measure("", protein, SASA, "SASA Protein", (AtomSet("polymer"),)))
+    out.append(Measure("", protein, SECONDARY, "Secondary Structure", (AtomSet("polymer"),)))
+    if ligand:
+        mine = ligand_selection(found[0], choices[0][0])
+        out.append(Measure("", protein, SASA, f"SASA {ligand}", (AtomSet(mine),)))
+        out.append(Measure("", protein, LIGAND_TORSIONS, f"Torsions {ligand}", (),
+                           {"ligand": ligand}))  # fmt: skip
+        sides = (AtomSet(mine), AtomSet(f"not ({mine})"))
+        out.append(Measure("", protein, CONTACTS, f"H-Bonds {ligand}", sides,
+                           {"kinds": "hbond", "per": BY_ATOM}))  # fmt: skip
     return out
 
 
@@ -142,7 +163,7 @@ def from_measurements(ctx: ToolContext, protein: str) -> list[Measure]:
 # -- describing ----------------------------------------------------------------------------------
 def describe(ctx: ToolContext, measure: Measure) -> str:
     """The atoms *measure* uses, in words."""
-    if measure.kind == OVERVIEW:
+    if measure.kind in (OVERVIEW, LIGAND_TORSIONS):
         return measure.get("ligand") or "The first ligand"
     found = run.structure_of(ctx, measure.protein)
     words = []
@@ -164,6 +185,16 @@ def settings(measure: Measure) -> str:
     if measure.kind == RMSF:
         per = "Per atom" if measure.get("per") == BY_ATOM else "Per residue"
         return f"{per}, colors" if measure.get("color") else per
+    if measure.kind == RG:
+        return "Unweighted" if measure.get("weight") == NO_WEIGHT else "Mass-weighted"
+    if measure.kind == SASA:
+        where = "Alone" if measure.get("context") == ALONE else "In the complex"
+        per = "per atom" if measure.get("per") == BY_ATOM else "per residue"
+        return f"{where}, {per}, colors" if measure.get("color") else f"{where}, {per}"
+    if measure.kind == SECONDARY:
+        return "Colors" if measure.get("color") else ""
+    if measure.kind in (TORSIONS, LIGAND_TORSIONS):
+        return ""
     if measure.kind == CONTACTS:
         kinds = str(measure.get("kinds"))
         named = "All kinds" if kinds == ALL_KINDS else ", ".join(
