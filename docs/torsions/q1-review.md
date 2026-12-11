@@ -9,7 +9,9 @@ Q1 of [TORSION_PLAN.md](../TORSION_PLAN.md), 2026-12-11. It measures the gates f
   - 4: two shells;
   - 3: one shell, full types;
   - 2 (new): the bond atoms' full types, their neighbors typed only by element and whether
-    they are aromatic, unsaturated or neither;
+    they are aromatic, unsaturated or neither. The Q0 review's candidate named element and
+    aromaticity only; the unsaturated mark was added so a carbonyl or alkene neighbor is not
+    pooled with an sp3 one;
   - 1: the bond atoms;
   - 0: hybridization.
 
@@ -56,7 +58,9 @@ Thresholds 0.2/0.02 throughout:
 | Speed per 1,000 molecules | < 2 s | 1.26 s | 0.93 s |
 | Bonds read with neighbors (Q1 target) | ≥ 90% | 74.6% | 94.2% |
 
-- **All seven pass.**
+- **All seven pass.** Coverage counts two kinds of level. 74.7% of Wang B's bonds are read with
+  full-type neighbors (levels 4 and 3), about as in Q0. Another 19.6% are read at the new coarse
+  level 2, and that is what lifts the total to 94.2%.
 - **Red margin:** 0.7 points, up from 0.2.
 - **What the wider kernel gives up:** eclipsed bonds are still flagged, but fewer are graded red
   rather than amber (77% against 85% on all of Wang).
@@ -67,6 +71,29 @@ Thresholds 0.2/0.02 throughout:
 |---|---|---|---|---|---|
 | Wang B bonds | 22.1% | 52.6% | 19.6% | 5.8% | 0.01% |
 | COD held-out bonds | 39.0% | 37.5% | 13.5% | 9.2% | 0.7% |
+
+## Does the coarse level still discriminate? (Wang B, shipped library)
+
+Coverage says which histogram a bond is read against, not whether that histogram can still
+tell good angles from bad. So the gates are broken down by the level each bond is read at.
+Distortions start from bonds the crystal pose has green.
+
+| Level read at | Bonds | Crystal green | Crystal red | Eclipsed flagged | Amide turned flagged |
+|---|---|---|---|---|---|
+| 4 or 3 (full-type neighbors) | 6,128 | 87.8% | 2.6% | 100% (583) | 100% (655) |
+| 2 (coarse neighbors) | 1,609 | 87.9% | 1.7% | 97.1% (313) | 100% (59) |
+| The same 1,609 bonds in Q0's library | 1,609 | 92.7% | 0.8% | 97.1% | 100% |
+| 1 (bond atoms only) | 473 | 94.1% | 0.8% | 95.5% (133) | 100% (15) |
+
+In Q0's library these 1,609 bonds were read at the bond-atom level, with κ = 30.
+
+- **Level 2 does discriminate.** It flags 97% of eclipsed bonds and every turned amide.
+- **It is no better than the bond-atom level was for the same bonds:** detection is equal, and
+  it marks about 5 points more of their crystal angles amber. So the coverage gain is real in
+  what the key sees, but it adds no measured detection on these two tests.
+- **Full-type neighbors (levels 4 and 3) are the strongest:** they catch every distortion.
+- **What would make the coarse level count:** more detection there needs more data, for example
+  PDB-bound ligand statistics (the plan's later option), so more bonds reach levels 4 and 3.
 
 ## The red CH2–CH2 bonds again (all of Wang)
 
@@ -81,6 +108,10 @@ There are 87 red CH2–CH2 bonds, down from 115. Their C–C–C–C angles, fol
   next to anti.
 
 ## Still open
+
+- **The shipped library leaves out the 10% COD hold-out.** That is deliberate: it is exactly the
+  library the gates measured. Rebuilding on every compound would add about 10% more data but
+  ship a library no gate has measured. That is the user's call.
 
 - **R-factor:** COD's metadata server (`result.php?format=csv`) still drops every connection
   (tried again 2026-12-11). The library keeps to COD's validity flag. If an R ≤ 0.05 filter
