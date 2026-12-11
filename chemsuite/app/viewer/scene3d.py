@@ -96,14 +96,18 @@ def scene_parts(
     molecules: Sequence[tuple[int, Chem.Mol]],
     look: Look,
     reference_of: Callable[[Chem.Mol], Chem.Mol | None],
+    decorate: Callable[[Chem.Mol, int], object | None] | None = None,
 ) -> tuple[list, list[int]]:
-    """The parts to draw and the row each belongs to (-1 for the reference)."""
+    """The parts to draw and the row each belongs to (-1 for the reference). When one
+    conformer of one row is drawn, *decorate* is called with the molecule exactly as drawn
+    and the conformer's id, and the part it returns (marks with no atoms) is drawn too."""
     style, hydrogens = look.style, look.hydrogens
     several = len(look.chosen) > 1 and not look.overlay
     if look.overlay or look.rows or several:
         style = WIRE if style == WIRE else THIN
         hydrogens = NO_H if hydrogens == NO_H else POLAR_H
     parts, rows = [], []
+    drawn: list[tuple[int, Chem.Mol, int]] = []
     for oid, mol in molecules:
         if look.align and mol.GetNumConformers() > 1:
             mol = aligned_conformers(mol)
@@ -122,6 +126,13 @@ def scene_parts(
             carbon = PALETTE[len(parts) % len(PALETTE)] if look.by_color else None
             parts.append(molecule_part(mol, conf_id, style=style, hydrogens=hydrogens,
                                        carbon=carbon, shared=shared))  # fmt: skip
+            rows.append(oid)
+            drawn.append((oid, mol, conf_id))
+    if decorate is not None and len(drawn) == 1:
+        oid, mol, conf_id = drawn[0]
+        extra = decorate(mol, conf_id)
+        if extra is not None:
+            parts.append(extra)
             rows.append(oid)
     if look.reference and molecules and len(parts) < look.limit:
         reference = reference_part(reference_of(molecules[0][1]))

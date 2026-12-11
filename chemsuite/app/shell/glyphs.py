@@ -331,6 +331,21 @@ def _ruler(p: QPainter) -> None:
     p.restore()
 
 
+def _torsion(p: QPainter) -> None:
+    """A bond with an arrow turning around it: grade the bonds' torsions."""
+    p.drawLine(QPointF(2.5, 13.5), QPointF(13.5, 2.5))
+    path = QPainterPath()
+    path.arcMoveTo(QRectF(3.5, 3.5, 9, 9), 200)
+    path.arcTo(QRectF(3.5, 3.5, 9, 9), 200, 250)
+    p.drawPath(path)
+    tip = path.currentPosition()
+    head = QPainterPath(tip)
+    head.lineTo(tip + QPointF(-2.6, -0.4))
+    head.moveTo(tip)
+    head.lineTo(tip + QPointF(-0.4, 2.6))
+    p.drawPath(head)
+
+
 def _overlay(p: QPainter) -> None:
     """Two offset rings: show conformers on top of each other."""
     p.drawEllipse(QPointF(6.2, 8), 3.8, 3.8)
@@ -454,6 +469,7 @@ GLYPHS: dict[str, Draw] = {
     "fit": _fit,
     "export": _export,
     "ruler": _ruler,
+    "torsion": _torsion,
     "overlay": _overlay,
     "overlay_rows": _overlay_rows,
     "energies": _energies,

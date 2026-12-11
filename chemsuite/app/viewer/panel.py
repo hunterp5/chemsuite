@@ -78,6 +78,7 @@ if TYPE_CHECKING:
     from ..widgets.panel import OptionsPopup
     from .conformer_list import ConformerBar
     from .metabolism import SitesBar
+    from .torsions import TorsionBar
 
 REFRESH_MS = 60
 PREFETCH_MS = 300  # resting on a row this long makes 3D for the rows around it
@@ -108,6 +109,7 @@ class StructureViewer(ToolPanel):
     overlay_action: QAction
     rows_action: QAction
     measure_action: QAction
+    torsions: TorsionBar
     reset_action: QAction
     _three_d_actions: list[QAction]  # the toolbar's actions shown in 3D only
     _glyphs: dict[QAction, str]  # each action's glyph, recolored by restyle
@@ -185,7 +187,7 @@ class StructureViewer(ToolPanel):
         inside.setContentsMargins(0, 0, 0, 0)
         inside.setSpacing(0)
         inside.addWidget(self.toolbar)
-        inside.addWidget(self.conformers.beside(self.sites.beside(view)), 1)
+        inside.addWidget(self.conformers.beside(self.torsions.beside(self.sites.beside(view))), 1)
         inside.addWidget(self.rowbar)
         self._frame = frame
         self._header_attached = False
@@ -233,6 +235,7 @@ class StructureViewer(ToolPanel):
         for widget in self._three_d_rows:
             self.options.form.setRowVisible(widget, three_d)
         self.sites.set_visible()
+        self.torsions.set_visible(three_d)
         self.refresh()
 
     def _ensure_3d(self) -> None:
@@ -509,7 +512,7 @@ class StructureViewer(ToolPanel):
             limit=MAX_PARTS,
             chosen=self.conformers.chosen,
         )
-        return scene_parts(molecules, look, self._reference_of)
+        return scene_parts(molecules, look, self._reference_of, self.torsions.decorator(look.style))
 
     # -- drawing --------------------------------------------------------------------------------
     def refresh(self) -> None:
@@ -518,6 +521,7 @@ class StructureViewer(ToolPanel):
             self._rescope()
         if self.mode == THREE_D:
             self._refresh_3d()
+            self.torsions.fill()
         else:
             self._draw_2d()
         self._fill_sites()
@@ -696,6 +700,21 @@ class StructureViewer(ToolPanel):
             return
         if modifiers & (Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.MetaModifier):
             self.selection.set(self.selection.oids ^ {oid}, self._origin)
+        elif self.torsions.on and oid == self.oid:  # the rotatable bond through the atom
+            bond = self.torsions.bond_at(int(self.renderer.scene.atom_index[atom]))
+            if bond is not None:
+                self.torsions.set_picked(bond)
+                self.refresh()
+
+    def _torsions_changed(self, *_args) -> None:
+        """The torsion mode was switched on or off."""
+        self.torsions.set_visible(self.mode == THREE_D)
+        self.refresh()
+
+    def _torsion_picked(self) -> None:
+        """A bond was picked in the torsion list: widen its collar, show its histogram."""
+        self.torsions.picked_bond()
+        self.refresh()
 
     def measurement(self) -> str:
         return self.overlay.measurement() if self.overlay is not None else ""
@@ -786,6 +805,8 @@ class StructureViewer(ToolPanel):
             "conformer": self.conformer,
             "sites": self.sites.on,
             "isoform": self.sites.isoform_name(),
+            "torsions": self.torsions.on,
+            "torsion_bond": self.torsions.picked_bond(),
             **self.conformers.state(),
             "camera": camera,
         }
@@ -823,6 +844,9 @@ class StructureViewer(ToolPanel):
         if index >= 0:
             self.sites.isoform.setCurrentIndex(index)
         self.sites.action.setChecked(bool(state.get("sites", False)))
+        bond = state.get("torsion_bond")
+        self.torsions.set_picked(bond if isinstance(bond, list) and len(bond) == 2 else None)
+        self.torsions.action.setChecked(bool(state.get("torsions", False)))
         self.conformers.set_state(state)
         camera = state.get("camera") if isinstance(state.get("camera"), dict) else None
         if self.renderer is not None and camera is not None:

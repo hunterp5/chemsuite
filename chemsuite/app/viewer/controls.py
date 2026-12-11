@@ -50,6 +50,7 @@ from ..widgets.panel import OptionsPopup
 from .conformer_list import ConformerBar
 from .metabolism import SitesBar
 from .scene3d import COLORS, ELEMENT, MAX_PARTS, THREE_D, TWO_D
+from .torsions import TorsionBar
 
 if TYPE_CHECKING:
     from .panel import StructureViewer
@@ -175,6 +176,7 @@ def build_toolbar(panel: StructureViewer) -> None:
         panel.set_measuring,
         checkable=True,
     )
+    panel.torsions = TorsionBar(add, panel._torsions_changed, panel._torsion_picked)
     panel.reset_action = add(
         "fit", "Reset View", "turn the molecule square on and fit it to the view", panel._reset
     )
@@ -182,6 +184,7 @@ def build_toolbar(panel: StructureViewer) -> None:
         panel.overlay_action,
         panel.rows_action,
         panel.measure_action,
+        panel.torsions.action,
         panel.reset_action,
         bar.addSeparator(),
     ]

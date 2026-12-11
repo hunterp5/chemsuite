@@ -2171,8 +2171,9 @@ they are, and a 3D view you turned is still turned when you come back to it.
 - **Sites of Metabolism** (the ring button with one atom filled in) scores every atom of the
   row shown and lists them, best first, for the isoform in the box beside it. See
   [Sites of Metabolism in the Browser](#sites-of-metabolism-in-the-browser) below.
-- The panel, its settings, 2D or 3D, the caption, the row and conformer shown, the 3D view and
-  the sites overlay with its isoform are saved with the document. A Structure Viewer or 3D
+- The panel, its settings, 2D or 3D, the caption, the row and conformer shown, the 3D view,
+  the sites overlay with its isoform, and the torsion mode with its picked bond are saved with
+  the document. A Structure Viewer or 3D
   Viewer panel saved by an earlier version reopens as a Browser.
 
 **In 2D** the structure is drawn as in the table, larger; ↑ and ↓ step through the rows too.
@@ -2214,6 +2215,9 @@ the group instead (*and1*, *or1*); undefined centers have no label.
   its row from the selection (with Overlay Rows, the row that atom belongs to).
 - **Measure** (ruler): click two atoms for a distance, three for an angle, four for a dihedral; a
   fifth click starts again.
+- **Torsions** (a bond with an arrow turning around it) grades every rotatable bond of the
+  conformer shown against crystal structures and colors it on the structure. See
+  [Torsions in the Browser](#torsions-in-the-browser) below.
 - **Each row browsed to** is turned square on (its longest direction along the panel's longer
   side), centred and fitted to the panel, and it stays fitted as the panel is resized until you
   turn, move or zoom it. Stepping through conformers keeps the view, so they can be compared.
@@ -2258,6 +2262,65 @@ Its accuracy, what counts as a site and the limits are the same as the tool's, i
 [Sites of Metabolism](#sites-of-metabolism): the ranking is a screening aid, the top-ranked
 atom is the measured one about three times in five, and scores cannot be compared between
 molecules.
+
+#### Torsions in the Browser
+
+The **Torsions** button grades every rotatable bond of the conformer shown by how often
+crystal structures show that kind of bond at that angle. It is in the spirit of DataWarrior's
+Torsion Explorer, on statistics of chemsuite's own. Nothing has to be run first and nothing is
+written to the table. It works in 3D only, and only while one conformer of one row is shown
+(not with Overlay, Overlay Rows or several conformers picked).
+
+- **On the structure,** each rotatable bond gets a collar around its middle:
+  - **green:** the angle is common for that kind of bond;
+  - **amber:** rare;
+  - **red:** almost never seen;
+  - **gray:** no statistics for that bond.
+
+  A rotatable bond is a single bond outside rings between two heavy atoms, neither of them
+  linear (as next to a triple bond), each with another heavy neighbor. Amide C–N bonds count, so a twisted amide is
+  caught. CF3 and tBu-like groups, which look the same however they turn, are left out.
+- **The list** beside the view gives every rotatable bond, worst first:
+  - **Bond** names its atoms as Sites of Metabolism names atoms, element and index counting
+    from zero (`C14–C20`). The tooltip when pointing at an atom counts from one.
+  - **Angle** is in degrees, −180 to 180, measured from the neighbors the statistics use.
+  - **Grade** is green, amber or red.
+  - **Strain** is −RT ln of the bond's frequency relative to its histogram's highest point.
+    The line above the list sums it with the counts of red and amber bonds. It ranks how
+    unusual a pose's torsions are; it is not an energy.
+  - **Basis** says how much of the bond's surroundings its statistics match: two shells of
+    neighbors, one shell, the neighbors' elements only (**Elements**), the bond atoms only,
+    or their hybridization.
+  - **Seen** is how many crystal structures the statistics come from.
+- **Pick a bond** in the list, or click one of its atoms on the structure (click again to step
+  through the bonds at that atom), to widen its collar and draw its histogram under the list.
+  The histogram shows how often crystal structures show that kind of bond at each angle, with
+  a band along the bottom giving the grade each angle would get and a line at the bond's own
+  angle.
+- **Grades:**
+  - Green means at least 0.2 of the histogram's highest point.
+  - Red means below 0.02.
+  - Each angle is counted with its mirror image, because the statistics carry no stereo.
+
+**Where the statistics come from.** chemsuite mined its own torsion library from the
+Crystallography Open Database's chemical structure collection (CC0; Vaitkus et al.,
+J. Cheminform. 2023). It used 99,604 distinct organic compounds whose entries COD marks
+valid, each compound counted once. Another 11,334 were held back to test it. The CSD and DataWarrior's own statistics are not used.
+
+**How well it works,** measured on PDB crystal ligands (Wang et al. 2023) the library never saw:
+
+- 88% of their rotatable bonds are green and 2.3% red;
+- 98.5% of sp3 C–C bonds turned to eclipsed are flagged amber or red;
+- every amide or ester turned 90° out of plane is flagged.
+
+**Limits:**
+
+- About one bond in five is graded on its neighbors' elements only, and one in twenty on the
+  bond atoms alone, where crystal structures of closer matches are too few.
+- In PDB ligands, which oxygen of a carboxylic acid carries the hydrogen is often a guess, so
+  an acid's torsion can read red when the pose is fine.
+- The grades are statistics from small-molecule crystals, not energies. A red bond is worth a
+  look, not proof the pose is wrong.
 
 ### Protein Viewer
 

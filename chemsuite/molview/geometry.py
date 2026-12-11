@@ -306,3 +306,13 @@ def _side(shared: Topology, xyz: np.ndarray, i: int, j: int) -> np.ndarray:
     guess = np.array([1.0, 0.0, 0.0]) if abs(axis[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
     v = np.cross(axis, guess)
     return v / np.linalg.norm(v)
+
+
+def cylinder_part(starts: np.ndarray, ends: np.ndarray, radii, rgb: np.ndarray) -> _Part:
+    """Cylinders with no atoms, one color each: marks drawn over a molecule (picking and
+    labels still see only its atoms)."""
+    starts = np.asarray(starts, np.float32).reshape(-1, 3)
+    rgb = np.asarray(rgb, np.float32).reshape(-1, 3)
+    cylinders = _cylinders(starts, np.asarray(ends, np.float32).reshape(-1, 3), radii, rgb, rgb)
+    none = np.zeros(0, np.int64)
+    return _Part(np.zeros((0, SPHERE_FLOATS), np.float32), cylinders, none, none)

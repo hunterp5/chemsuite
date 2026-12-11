@@ -1,8 +1,8 @@
 # Torsion Explorer: each rotatable bond checked against crystal statistics
 
 Planned 2026-12-10. Q0 done 2026-12-11 ([torsions/q0-review.md](torsions/q0-review.md)), its gates
-frozen; Q1 done 2026-12-11 ([torsions/q1-review.md](torsions/q1-review.md)), every gate passing.
-Q2 is next.
+frozen; Q1 done 2026-12-11 ([torsions/q1-review.md](torsions/q1-review.md)), every gate passing;
+Q2 done 2026-12-11. Q3 is next.
 
 ## Context
 
@@ -130,6 +130,12 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
   sp3 chains, and every gate passes on Wang half B; COD's R-factor metadata is still
   unreachable ([torsions/q1-review.md](torsions/q1-review.md)).
 - **Q2:** Browser torsion mode: collars, the pane, the histogram, picking.
+  **Done 2026-12-11.** `app/viewer/torsions.py` (`TorsionBar`, `TorsionPlot`), collars from
+  `molview/collars.py` through a `decorate` hook in `scene3d.scene_parts`, so they are built
+  from the molecule exactly as drawn. Clicking an atom picks the rotatable bond through it,
+  stepping on with each click. Found while building: PDB ligands' carboxylic acids can read red
+  because which O carries the H is arbitrary there; a fold for resonance-equivalent atoms is a
+  later fix.
 - **Q3:** the table tool, the strain columns, and conformer properties.
 - **Q4:** the what-if drag and the ensemble view.
 - **Q5:** Fix Bad Torsions.
