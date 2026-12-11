@@ -55,7 +55,7 @@ def test_keys_do_not_depend_on_stored_hydrogens() -> None:
 
 def test_tied_neighbors_are_all_measured() -> None:
     (biphenyl,) = torsions(Chem.MolFromSmiles("c1ccccc1-c1ccccc1"))
-    assert [len(q) for q in biphenyl.quads] == [4, 4, 4, 4]  # the ortho carbons are equivalent
+    assert [len(q) for q in biphenyl.quads] == [4, 4, 4, 4, 4]  # the ortho carbons are equivalent
 
 
 def test_reference_atoms_come_from_the_local_environment() -> None:
@@ -68,6 +68,19 @@ def test_reference_atoms_come_from_the_local_environment() -> None:
         assert mol.GetAtomWithIdx(a).GetSymbol() == "O"  # the carbonyl O, in both
     key = {t.names[1] for t in torsions(near) if {1, 3} == set(t.bond)}
     assert key == {t.names[1] for t in torsions(far) if {1, 3} == set(t.bond)}
+
+
+def test_the_coarse_level_merges_neighbors_that_differ_in_detail() -> None:
+    """The ester O-CH2 of ethyl and propyl acetate: one shell sees CH3 against CH2 beyond the
+    CH2, coarse neighbor types do not."""
+
+    def ester(smiles: str, bond: tuple[int, int]):
+        return next(t for t in torsions(Chem.MolFromSmiles(smiles)) if set(t.bond) == set(bond))
+
+    ethyl, propyl = ester("CCOC(=O)C", (1, 2)), ester("CCCOC(=O)C", (2, 3))
+    assert ethyl.names[1] != propyl.names[1]
+    assert ethyl.names[2] == propyl.names[2]
+    assert ethyl.names[2].startswith("2:")
 
 
 def test_dihedrals_agree_with_rdkit() -> None:

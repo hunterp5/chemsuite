@@ -13,18 +13,20 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""A rotatable bond's environment key, at four levels, and the atoms its angle is measured from.
+"""A rotatable bond's environment key, at five levels, and the atoms its angle is measured from.
 
 Levels, most specific first (:data:`LEVELS`):
 
-- 3: the two bond atoms, their heavy neighbors and those neighbors' heavy neighbors;
-- 2: the two bond atoms and their heavy neighbors;
+- 4: the two bond atoms, their heavy neighbors and those neighbors' heavy neighbors;
+- 3: the two bond atoms and their heavy neighbors;
+- 2: the two bond atoms and their heavy neighbors, the neighbors typed coarsely;
 - 1: the two bond atoms;
 - 0: the bond atoms' hybridization only.
 
 An atom's type (:func:`atom_types`) is its element, aromaticity, heavy degree, total hydrogen
 count, charge and ring membership, so a structure keys the same whether its hydrogens are
-stored as atoms or not. The angle at a level is measured from each side's highest-ranked
+stored as atoms or not. Its coarse type (:func:`coarse_types`) is its element and whether it is
+aromatic, unsaturated or neither. The angle at a level is measured from each side's highest-ranked
 neighbor, ranked by what that level's key sees of it and nothing further away: two molecules
 with the same key always measure from equivalent atoms. Neighbors that tie are equivalent at
 that level, so every combination of them is measured (all neighbors at levels 1 and 0).
@@ -37,7 +39,9 @@ from itertools import product
 
 from rdkit import Chem
 
-LEVELS = (3, 2, 1, 0)
+LEVELS = (4, 3, 2, 1, 0)
+#: levels that see the bond's neighbors
+WITH_NEIGHBORS = (4, 3, 2)
 Quads = tuple[tuple[int, ...], ...]
 _HYBRID = {
     Chem.HybridizationType.SP: "sp",
@@ -66,6 +70,22 @@ def atom_types(mol: Chem.Mol) -> list[str]:
     return out
 
 
+def coarse_types(mol: Chem.Mol) -> list[str]:
+    """Each atom's element, with ``a`` when aromatic or ``u`` when it has a multiple bond."""
+    out = []
+    for atom in mol.GetAtoms():
+        if atom.GetIsAromatic():
+            mark = "a"
+        elif any(
+            b.GetBondType() in (Chem.BondType.DOUBLE, Chem.BondType.TRIPLE) for b in atom.GetBonds()
+        ):
+            mark = "u"
+        else:
+            mark = ""
+        out.append(f"{atom.GetSymbol()}{mark}")
+    return out
+
+
 def hybridization(atom: Chem.Atom) -> str:
     return _HYBRID.get(atom.GetHybridization(), "x")
 
@@ -76,10 +96,8 @@ class Environment:
     def __init__(self, mol: Chem.Mol) -> None:
         self.mol = mol
         self.types = atom_types(mol)
+        self.coarse = coarse_types(mol)
         self.neighbors = [heavy_neighbors(a) for a in mol.GetAtoms()]
-
-    def rank2(self, a: int) -> str:
-        return self.types[a]
 
     def rank3(self, a: int, toward: int) -> str:
         """Neighbor *a* of bond atom *toward*: its type and its own other neighbors' types."""
@@ -103,12 +121,15 @@ class Environment:
         keys: list[str] = []
         quads: list[Quads] = []
         for level in LEVELS:
-            if level == 3:
+            if level == 4:
                 rb = {a: self.rank3(a, b) for a in sb}
                 rc = {d: self.rank3(d, c) for d in sc}
+            elif level == 3:
+                rb = {a: self.types[a] for a in sb}
+                rc = {d: self.types[d] for d in sc}
             elif level == 2:
-                rb = {a: self.rank2(a) for a in sb}
-                rc = {d: self.rank2(d) for d in sc}
+                rb = {a: self.coarse[a] for a in sb}
+                rc = {d: self.coarse[d] for d in sc}
             else:
                 rb, rc = dict.fromkeys(sb, ""), dict.fromkeys(sc, "")
             if level == 0:

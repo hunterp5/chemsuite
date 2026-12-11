@@ -23,6 +23,7 @@ from rdkit.Chem import AllChem, rdMolTransforms
 
 from chemsuite.torsions import histogram
 from chemsuite.torsions.bonds import torsions
+from chemsuite.torsions.keys import LEVELS
 from chemsuite.torsions.library import Library
 from chemsuite.torsions.score import AMBER, GREEN, NO_DATA, RED, score, strain
 
@@ -40,7 +41,7 @@ def anti_library(level_position: int = 1) -> Library:
     counts = np.zeros(histogram.BINS)
     counts[histogram.bin_of(np.array([175.0, 180.0, 185.0]))] = 100.0
     hist = histogram.relative(histogram.smooth(counts)).astype(np.float16)
-    level = (3, 2, 1, 0)[level_position]
+    level = LEVELS[level_position]
     return Library(
         np.array([t.keys[level_position]], np.uint64),
         np.array([level], np.uint8),
@@ -49,11 +50,11 @@ def anti_library(level_position: int = 1) -> Library:
     )
 
 
-@pytest.mark.parametrize(("angle", "grade"), [(180.0, GREEN), (160.0, AMBER), (0.0, RED)])
+@pytest.mark.parametrize(("angle", "grade"), [(180.0, GREEN), (150.0, AMBER), (0.0, RED)])
 def test_grades_follow_the_histogram(angle: float, grade: str) -> None:
     (bond,) = score(butane(angle), anti_library())
     assert bond.grade == grade
-    assert bond.level == 2
+    assert bond.level == 3
 
 
 def test_strain_grows_away_from_the_peak() -> None:
@@ -73,7 +74,7 @@ def test_an_unknown_key_is_no_data() -> None:
 
 
 def test_falls_back_to_a_less_specific_level(tmp_path) -> None:
-    lib = anti_library(level_position=3)  # only the hybridization pair is known
+    lib = anti_library(level_position=4)  # only the hybridization pair is known
     path = tmp_path / "lib.npz"
     lib.save(path)
     (bond,) = score(butane(180.0), Library.load(path))

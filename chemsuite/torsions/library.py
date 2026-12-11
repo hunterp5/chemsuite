@@ -19,16 +19,28 @@ Stored as an ``.npz`` read with ``allow_pickle=False``: ``keys`` (hashed keys, s
 ``levels`` (uint8), ``counts`` (observations behind each histogram, float32, each compound
 weighted so it counts once) and ``hist`` (float16, one row of :data:`histogram.BINS` per key,
 highest point 1). Only keys with enough observations are kept, so a key found is a key to use.
+
+The library chemsuite ships (:func:`shipped`) is ``data/torsions-1.npz``, built from COD (CC0) by
+scripts/build_torsion_library.py with a minimum count of 20 and κ = 20 (docs/torsions/), with
+its NOTICE beside it; :data:`SHA256` pins it and a test checks the shipped copy.
 """
 
 from __future__ import annotations
 
+import threading
 from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
 
 from .bonds import Torsion
+
+PATH = Path(__file__).parent / "data" / "torsions-1.npz"
+SHA256 = "bd7f439ad7845f45307c327c31b3e65eed7ca8aaa2cc103592bfaddc4a5e423b"
+SIZE = 953_457
+
+_lock = threading.Lock()
+_shipped: list[Library] = []
 
 
 @dataclass(frozen=True)
@@ -73,3 +85,11 @@ class Library:
             if row >= 0:
                 return Match(row, int(self.levels[row]), float(self.counts[row]), position)
         return None
+
+
+def shipped() -> Library:
+    """The library chemsuite ships, read once per process."""
+    with _lock:
+        if not _shipped:
+            _shipped.append(Library.load(PATH))
+        return _shipped[0]

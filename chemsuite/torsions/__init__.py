@@ -15,7 +15,7 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Torsions checked against crystal statistics (Qt-free, docs/TORSION_PLAN.md).
 
-Each rotatable bond (:mod:`.bonds`) gets an environment key at four levels, most specific first
+Each rotatable bond (:mod:`.bonds`) gets an environment key at five levels, most specific first
 (:mod:`.keys`); a library of smoothed angle histograms mined from the Crystallography Open
 Database (:mod:`.histogram`, :mod:`.library`) says how often crystal structures show the bond's
 angle, and :mod:`.score` turns that into green, amber or red.

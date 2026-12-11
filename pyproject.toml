@@ -55,6 +55,7 @@ include = ["chemsuite*"]
 "chemsuite.ionisation.unipka" = ["data/*"]  # site templates, chemsuite pKa weights, licenses
 "chemsuite.metabolism" = ["data/*"]  # the sites-of-metabolism trees and som-benchmark's licence
 "chemsuite.permeability" = ["data/*"]  # the permeability models, Biogen's MIT licence and the notice
+"chemsuite.torsions" = ["data/*"]  # the torsion library mined from COD (CC0) and its notice
 "chemsuite.pharmacophore" = ["data/*"]  # feature SMARTS adapted from RDKit's fdef, and its licence
 "chemsuite.sketch" = ["data/*"]  # Ketcher licence and notice; templates from P2
 "chemsuite.macromolecule.structure" = ["data/*"]  # residue templates from the wwPDB CCD (public domain)

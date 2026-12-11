@@ -1,0 +1,20 @@
+chemsuite's torsion library (torsions-1.npz beside this notice)
+
+The histograms are computed from the Crystallography Open Database's chemical structure
+collection (https://molecules.crystallography.net/), whose data are freely available under the
+Creative Commons CC0 1.0 Public Domain Dedication.
+  Vaitkus A., Merkys A., Sander T., Quirós M., Thiessen P. A., Bolton E. E. & Gražulis S.
+  A workflow for deriving chemical entities from crystallographic data and its application to
+  the Crystallography Open Database. J. Cheminform. 2023, 15.
+  doi:10.1186/s13321-023-00780-2
+  Gražulis S. et al. Crystallography Open Database (COD): an open-access collection of crystal
+  structures and platform for world-wide collaboration. Nucleic Acids Res. 2012, 40,
+  D420-D427.
+
+The crystal structures behind it were determined and deposited by their original authors, as
+COD asks users to acknowledge; each COD entry names its paper.
+
+The library holds no structures, only counts of torsion angles by bond environment, computed by
+scripts/build_torsion_library.py in chemsuite (docs/TORSION_PLAN.md, docs/torsions/). It is
+released with chemsuite under the GNU General Public License, version 3 or later.
+SHA-256: bd7f439ad7845f45307c327c31b3e65eed7ca8aaa2cc103592bfaddc4a5e423b

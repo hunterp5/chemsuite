@@ -23,7 +23,7 @@ import numpy as np
 BINS = 72
 WIDTH = 360.0 / BINS
 CENTERS = (np.arange(BINS) + 0.5) * WIDTH
-KAPPA = 30.0  # von Mises concentration of the smoothing kernel: about 10° wide
+KAPPA = 20.0  # von Mises concentration of the smoothing kernel: about 13° wide (Q1 review)
 
 
 def bin_of(angles: np.ndarray) -> np.ndarray:

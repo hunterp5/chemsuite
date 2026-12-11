@@ -1,7 +1,8 @@
 # Torsion Explorer: each rotatable bond checked against crystal statistics
 
 Planned 2026-12-10. Q0 done 2026-12-11 ([torsions/q0-review.md](torsions/q0-review.md)), its gates
-frozen; Q1 is next.
+frozen; Q1 done 2026-12-11 ([torsions/q1-review.md](torsions/q1-review.md)), every gate passing.
+Q2 is next.
 
 ## Context
 
@@ -125,6 +126,9 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
   for sp3–sp3 keys (the red CH2–CH2 bonds), one more try at COD's R-factor metadata, and the
   Wang half split in `scripts/review/torsion_bench.py`. Every frozen gate is measured again
   after these changes.
+  **Done 2026-12-11:** a coarse-neighbor key level took coverage to 94.2%, κ = 20 eased the
+  sp3 chains, and every gate passes on Wang half B; COD's R-factor metadata is still
+  unreachable ([torsions/q1-review.md](torsions/q1-review.md)).
 - **Q2:** Browser torsion mode: collars, the pane, the histogram, picking.
 - **Q3:** the table tool, the strain columns, and conformer properties.
 - **Q4:** the what-if drag and the ensemble view.

@@ -24,7 +24,8 @@ concatenated records first; the data is local and never committed.
 Two steps::
 
     python scripts/build_torsion_library.py extract <shards dir> <work dir> [--jobs 8]
-    python scripts/build_torsion_library.py build <work dir> <library.npz> [--min-count 50]
+    python scripts/build_torsion_library.py build <work dir> <library.npz> [--min-count 20]
+        [--kappa 30]
 
 ``extract`` reads every entry COD marks valid with no issues, splits it into components, keeps
 organic components of 4 to 100 heavy atoms with a rotatable bond, and writes each torsion's keys
@@ -197,7 +198,7 @@ def held_out(keys: np.ndarray) -> np.ndarray:
     )
 
 
-def build(work: Path, out: Path, min_count: float) -> None:
+def build(work: Path, out: Path, min_count: float, kappa: float = histogram.KAPPA) -> None:
     d = _load(work)
     _, inverse, counts = np.unique(d["comp_key"], return_inverse=True, return_counts=True)
     comp_weight = 1.0 / counts[inverse]
@@ -224,7 +225,7 @@ def build(work: Path, out: Path, min_count: float) -> None:
     np.add.at(counts_m, (rows[use], histogram.bin_of(-angles)), w[use])  # the mirror image
     levels = np.zeros(len(keys), np.uint8)
     levels[idx] = d["obs_level"][train]
-    hist = histogram.relative(histogram.smooth(counts_m)).astype(np.float16)
+    hist = histogram.relative(histogram.smooth(counts_m, kappa)).astype(np.float16)
     Library(keys[keep], levels[keep], n[keep].astype(np.float32), hist).save(out)
     summary = {
         "compounds": int(len(counts)),
@@ -234,6 +235,7 @@ def build(work: Path, out: Path, min_count: float) -> None:
         "keys_seen": {int(lv): int((levels == lv).sum()) for lv in LEVELS},
         "keys_kept": {int(lv): int(((levels == lv) & keep).sum()) for lv in LEVELS},
         "min_count": min_count,
+        "kappa": kappa,
         "bytes": out.stat().st_size,
     }
     (work / "build.json").write_text(json.dumps(summary, indent=1))
@@ -250,12 +252,13 @@ def main() -> None:
     b = sub.add_parser("build")
     b.add_argument("work", type=Path)
     b.add_argument("out", type=Path)
-    b.add_argument("--min-count", type=float, default=50.0)
+    b.add_argument("--min-count", type=float, default=20.0)
+    b.add_argument("--kappa", type=float, default=histogram.KAPPA)
     args = parser.parse_args()
     if args.step == "extract":
         extract(args.shards, args.work, args.jobs)
     else:
-        build(args.work, args.out, args.min_count)
+        build(args.work, args.out, args.min_count, args.kappa)
 
 
 if __name__ == "__main__":

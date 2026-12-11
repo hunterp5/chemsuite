@@ -28,12 +28,13 @@ Three sets, all local and never committed:
 ::
 
     python scripts/review/torsion_bench.py holdout <library.npz> <holdout.npz>
-    python scripts/review/torsion_bench.py wang <library.npz> [--limit N]
+    python scripts/review/torsion_bench.py wang <library.npz> [--half A|B] [--limit N]
 """
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
 import sys
@@ -49,6 +50,7 @@ sys.path.insert(0, str(ROOT))
 
 from chemsuite.torsions import histogram  # noqa: E402
 from chemsuite.torsions.bonds import Torsion, torsions  # noqa: E402
+from chemsuite.torsions.keys import LEVELS  # noqa: E402
 from chemsuite.torsions.library import Library  # noqa: E402
 from chemsuite.torsions.score import (  # noqa: E402
     AMBER,
@@ -103,7 +105,7 @@ def shares(rel: np.ndarray, th: Thresholds) -> dict[str, float]:
 
 
 def levels(best: np.ndarray) -> dict[str, float]:
-    return {str(lv): round(float((best == lv).mean()), 4) for lv in (3, 2, 1, 0, -1)}
+    return {str(lv): round(float((best == lv).mean()), 4) for lv in (*LEVELS, -1)}
 
 
 def run_holdout(library: Path, holdout: Path) -> None:
@@ -153,9 +155,18 @@ def known_kind(mol: Chem.Mol, t: Torsion) -> str:
     return ""
 
 
-def run_wang(library: Path, limit: int | None) -> None:
+def half_of(path: Path) -> str:
+    """Wang's ligands split in two by PDB id: settings are chosen on A, gates measured on B."""
+    pdb = path.stem.split("_")[0]
+    return "A" if hashlib.blake2b(pdb.encode(), digest_size=2).digest()[0] % 2 == 0 else "B"
+
+
+def run_wang(library: Path, limit: int | None, half: str | None) -> None:
     lib = Library.load(library)
-    paths = sorted((WANG / "ligands").glob("*.sdf"))[:limit]
+    paths = [
+        p for p in sorted((WANG / "ligands").glob("*.sdf")) if half is None or half_of(p) == half
+    ]
+    paths = paths[:limit]
     mols = [m for m in (crystal(p) for p in paths) if m is not None]
     start = time.perf_counter()
     found = [torsions(m) for m in mols]
@@ -179,6 +190,7 @@ def run_wang(library: Path, limit: int | None) -> None:
             elif kind == "amide_turned":
                 moved[kind].append(turned(mol, t, lib, 90.0))
     out = {
+        "half": half or "all",
         "ligands": len(mols),
         "unreadable": len(paths) - len(mols),
         "torsions": int(len(rel)),
@@ -209,11 +221,12 @@ def main() -> None:
     w = sub.add_parser("wang")
     w.add_argument("library", type=Path)
     w.add_argument("--limit", type=int)
+    w.add_argument("--half", choices=("A", "B"), help="A chooses settings; B measures the gates")
     args = parser.parse_args()
     if args.step == "holdout":
         run_holdout(args.library, args.holdout)
     else:
-        run_wang(args.library, args.limit)
+        run_wang(args.library, args.limit, args.half)
 
 
 if __name__ == "__main__":
