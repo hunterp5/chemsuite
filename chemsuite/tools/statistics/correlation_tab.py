@@ -13,28 +13,21 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The Correlation tab: a colored matrix of pairwise correlations."""
+"""The Correlation tab: pairwise correlations drawn as a heatmap."""
 
 from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QBrush, QColor
-from PySide6.QtWidgets import (
-    QLabel,
-    QPushButton,
-    QTableWidget,
-    QTableWidgetItem,
-    QVBoxLayout,
-    QWidget,
-)
+from PySide6.QtGui import QGuiApplication
+from PySide6.QtWidgets import QCheckBox, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from chemsuite.analysis.statistics import CORRELATION_METHODS, Correlation, correlation_matrix
 from chemsuite.app.shell.jobs import QUICK
 from chemsuite.app.widgets.flow_layout import FlowRow, field
 
-from .common import Rows, choice_combo, copy_table, read_only, restore_data
+from .common import Rows, choice_combo, restore_data
+from .matrix_plot import MatrixPlot
 
 #: Correlations above this many cells (rows × columns) wait for the Calculate button.
 AUTO_CORRELATION_CELLS = 2_000_000
@@ -46,14 +39,14 @@ METHOD_TIPS = {
 }
 
 
-def correlation_color(r: float) -> QColor:
-    """Blue for negative, white for none, red for positive."""
-    if not math.isfinite(r):
-        return QColor(235, 235, 235)
-    t = min(1.0, abs(r))
-    if r >= 0:
-        return QColor(255, int(255 - 155 * t), int(255 - 175 * t))
-    return QColor(int(255 - 175 * t), int(255 - 125 * t), 255)
+def matrix_text(result: Correlation) -> str:
+    """The matrix as tab-separated text with headers, r to two decimals (blank: none)."""
+    names = list(result.names)
+    lines = ["\t".join(["", *names])]
+    for i, name in enumerate(names):
+        cells = [f"{r:.2f}" if math.isfinite(r) else "" for r in map(float, result.r[i])]
+        lines.append("\t".join([name, *cells]))
+    return "\n".join(lines)
 
 
 class CorrelationTab(QWidget):
@@ -67,32 +60,40 @@ class CorrelationTab(QWidget):
         self.method = choice_combo(CORRELATION_METHODS, METHOD_TIPS)
         self.calculate_button = QPushButton("Calculate")
         self.note = QLabel()
-        self.grid = QTableWidget(0, 0)
-        read_only(self.grid)
-        self.grid.horizontalHeader().setDefaultSectionSize(64)
-        self.grid.cellDoubleClicked.connect(self._scatter)
+        self.cluster = QCheckBox("Cluster")
+        self.cluster.setToolTip(
+            "Order the columns so the strongly correlated ones, rising or falling together, "
+            "sit next to each other (average linkage on 1 − |r|)"
+        )
+        self.plot = MatrixPlot()
+        self.plot.cellDoubleClicked.connect(self._scatter)
         copy = QPushButton("Copy Table")
         copy.setToolTip("Copy the matrix as tab-separated text, for a spreadsheet.")
-        copy.clicked.connect(lambda: copy_table(self.grid))
+        copy.clicked.connect(self.copy)
         top = FlowRow()
         top.addWidget(field("Method:", self.method))
+        top.addWidget(self.cluster)
         top.addWidget(self.calculate_button)
         top.addWidget(copy)
         self.note.setWordWrap(True)
         layout = QVBoxLayout(self)
         layout.addWidget(top)
         layout.addWidget(self.note)
-        layout.addWidget(self.grid, 1)
+        layout.addWidget(self.plot, 1)
         self.method.currentIndexChanged.connect(lambda _i: self.refresh())
+        self.cluster.toggled.connect(lambda _on: self._draw())
         self.calculate_button.clicked.connect(lambda: self.calculate())
 
     def state(self) -> dict:
-        return {"method": self.method.currentData()}
+        return {"method": self.method.currentData(), "cluster": self.cluster.isChecked()}
 
     def set_state(self, state: dict) -> None:
         self.method.blockSignals(True)
         restore_data(self.method, state.get("method"))
         self.method.blockSignals(False)
+        self.cluster.blockSignals(True)
+        self.cluster.setChecked(state.get("cluster") is True)
+        self.cluster.blockSignals(False)
 
     def refresh(self) -> None:
         names = self.panel.number_columns()
@@ -128,24 +129,19 @@ class CorrelationTab(QWidget):
 
     def display(self, result: Correlation) -> None:
         self.result = result
-        names = list(result.names)
-        grid = self.grid
-        grid.setRowCount(len(names))
-        grid.setColumnCount(len(names))
-        grid.setHorizontalHeaderLabels(names)
-        grid.setVerticalHeaderLabels(names)
-        for i in range(len(names)):
-            for j in range(len(names)):
-                r = float(result.r[i, j])
-                item = QTableWidgetItem("" if not math.isfinite(r) else f"{r:.2f}")
-                item.setBackground(QBrush(correlation_color(r)))
-                item.setForeground(QBrush(QColor(20, 20, 20)))
-                item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                tip = f"{names[i]} vs {names[j]}\nr = {r:.4f}\nn = {result.n[i, j]:,}"
-                item.setToolTip(tip if i == j else f"{tip}\nDouble-click to plot the pair.")
-                grid.setItem(i, j, item)
-        grid.resizeColumnsToContents()
-        self.note.setText("" if names else "No number columns.")
+        self._draw()
+        self.note.setText("" if result.names else "No number columns.")
+
+    def _draw(self) -> None:
+        result = self.result
+        if result is not None:
+            self.plot.set_matrix(result.names, result.r, result.n, cluster=self.cluster.isChecked())
+
+    def copy(self) -> str:
+        """The matrix as tab-separated text (also put on the clipboard)."""
+        text = matrix_text(self.result) if self.result is not None else ""
+        QGuiApplication.clipboard().setText(text)
+        return text
 
     def _scatter(self, row: int, column: int) -> None:
         if self.result is None or row == column:

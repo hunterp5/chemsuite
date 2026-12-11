@@ -4160,7 +4160,7 @@ while its table still fits each group.
 | Tab | What it gives |
 |---|---|
 | Summary | N, missing, mean, SD, min, 5%, Q1, median, Q3, 95%, max, skew, kurtosis for every number column, or for every column and group. |
-| Correlation | Pearson r or Spearman ρ matrix. On big tables it runs as a background job when you ask. |
+| Correlation | Pearson r or Spearman ρ matrix, drawn as a heatmap from blue (−1) through white to red (+1), with r printed in the cells for up to 16 columns. **Cluster** orders the columns so the strongly correlated ones, rising or falling together, sit side by side. Hover a cell for r and the number of rows; double-click it to plot the pair. **Copy Table** copies the matrix as tab-separated text. On big tables it runs as a background job when you ask. |
 | Outliers | IQR (Tukey fences), Z-score or modified Z (median and MAD), with a threshold; label rows by a column. Grouped, each value is judged against its own group's quartiles, mean or median. A box plot shows the column (per group). **Add Flag Column** adds "<column> Outlier": yes or no for each row judged, blank for a row without a number (or, grouped, without a group). |
 | Curve Fit | Polynomial (choose the degree), exponential, logarithmic or power fit of Y on X; grouped, one fit per group. A table gives each fit's equation, N, R² and RMSE, above a scatter plot with the curves. **Add Fit Columns** adds "<Y> Fitted" (each row's value on its own group's curve) and "<Y> Residual" (Y minus it). |
 | Tests | Welch t-test, paired t-test, Mann-Whitney U, one-sample t-test, Shapiro-Wilk normality. Grouped, also the group tests below, with a box plot per group. |

@@ -78,9 +78,15 @@ def test_statistics_panel_tabs(data, qtbot) -> None:
 
     panel.scope.setCurrentIndex(panel.scope.findData("all"))
     panel.tabs.setCurrentWidget(panel.correlation)
-    qtbot.waitUntil(lambda: panel.correlation.grid.rowCount() == 4)
-    hit = panel.correlation.grid.item(0, 1)
-    assert -1 <= float(hit.text()) <= 1 and "n = 40" in hit.toolTip()
+    correlation = panel.correlation
+    qtbot.waitUntil(lambda: correlation.plot.count == 4)
+    assert -1 <= correlation.result.r[0, 1] <= 1 and "n = 40" in correlation.plot.tip(0, 1)
+    lines = correlation.copy().splitlines()
+    assert len(lines) == 5 and lines[1].split("\t")[1] == "1.00"
+    correlation.cluster.setChecked(True)  # drawn in another order, picked in the matrix's own
+    order = correlation.plot.order.tolist()
+    assert sorted(order) == [0, 1, 2, 3]
+    assert correlation.plot.cell_at(0.5, 1.5) == (order[1], order[0])
     panel.correlation.method.setCurrentIndex(1)  # Spearman
     assert panel.correlation.result.r[0, 0] == pytest.approx(1)
     plots_before = len(data.panels)
@@ -125,6 +131,7 @@ def test_statistics_panel_reopens_with_every_tab_as_left(data, qtbot) -> None:
     panel = data.open_tool("statistics")
     panel.scope.setCurrentIndex(panel.scope.findData("all"))
     panel.correlation.method.setCurrentIndex(panel.correlation.method.findData("spearman"))
+    panel.correlation.cluster.setChecked(True)
     outliers = panel.outliers
     outliers.column.setCurrentText("MW")
     outliers.method.setCurrentIndex(outliers.method.findData("zscore"))
@@ -143,7 +150,7 @@ def test_statistics_panel_reopens_with_every_tab_as_left(data, qtbot) -> None:
     again = data.open_tool("statistics")
     assert again is not panel
     again.set_state(state)
-    assert again.state() == state
+    assert again.state() == state and again.correlation.cluster.isChecked()
     assert again.outliers.threshold_label.text() == "|Z| above:"
     assert "400" in again.tests.report.toPlainText()
 
@@ -163,9 +170,9 @@ def test_big_correlations_wait_for_the_button(data, qtbot, monkeypatch) -> None:
     panel = data.open_tool("statistics")
     panel.tabs.setCurrentWidget(panel.correlation)
     qtbot.waitUntil(lambda: "Calculate" in panel.correlation.note.text())
-    assert panel.correlation.grid.rowCount() == 0
+    assert panel.correlation.plot.count == 0
     job = panel.correlation.calculate()
-    qtbot.waitUntil(lambda: panel.correlation.grid.rowCount() == 4, timeout=10_000)
+    qtbot.waitUntil(lambda: panel.correlation.plot.count == 4, timeout=10_000)
     assert not job.running
 
 

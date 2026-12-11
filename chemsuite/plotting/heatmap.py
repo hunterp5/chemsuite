@@ -160,3 +160,20 @@ def heat_matrix(
             raw, shown = raw[:, order], shown[:, order]
             names = tuple(names[i] for i in order)
     return HeatMatrix(oids, names, raw, shown, left_out, blanks, row_tree, column_tree, too_many)
+
+
+def correlation_order(r: np.ndarray) -> np.ndarray:
+    """The variables of the correlation matrix *r* ordered so the strongly correlated ones
+    (either sign) sit together: average linkage on 1 − |r|, a blank r counting as none."""
+    from scipy.cluster.hierarchy import leaves_list
+    from scipy.cluster.hierarchy import linkage as build
+    from scipy.spatial.distance import squareform
+
+    k = len(r)
+    if k < 3:
+        return np.arange(k, dtype=np.int64)
+    distance = 1.0 - np.abs(np.nan_to_num(np.asarray(r, dtype=np.float64)))
+    distance = np.clip((distance + distance.T) / 2, 0.0, 1.0)
+    np.fill_diagonal(distance, 0.0)
+    return leaves_list(build(squareform(distance, checks=False), "average")).astype(np.int64)
+

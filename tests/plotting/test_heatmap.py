@@ -94,3 +94,22 @@ def test_too_many_rows_keep_their_order_and_columns_still_cluster(monkeypatch) -
 def test_no_columns_give_an_empty_matrix() -> None:
     m = heat_matrix(np.arange(3), [], [])
     assert m.raw.shape == (0, 0) and not len(m.oids)
+
+
+def test_a_correlation_matrix_is_ordered_by_the_strength_of_r_of_either_sign() -> None:
+    from chemsuite.plotting.heatmap import correlation_order
+
+    # a and c rise together, b falls with them; d is unrelated to all three
+    r = np.array(
+        [
+            [1.0, 0.1, 0.9, 0.0],
+            [0.1, 1.0, 0.1, -0.95],
+            [0.9, 0.1, 1.0, NAN],
+            [0.0, -0.95, NAN, 1.0],
+        ]
+    )
+    order = correlation_order(r).tolist()
+    assert sorted(order) == [0, 1, 2, 3]
+    assert abs(order.index(0) - order.index(2)) == 1
+    assert abs(order.index(1) - order.index(3)) == 1
+    assert correlation_order(np.eye(2)).tolist() == [0, 1]

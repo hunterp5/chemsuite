@@ -858,9 +858,10 @@ Done in this order. Each big phase (dose-response at least) starts in plan mode.
    2026-12-10: [DOSE_PLAN.md](DOSE_PLAN.md)**, phases E0–E4; E0 and E1 (the engine) are
    done, E2 (Analyze ▸ Dose-Response ▸ Fit Curves…), E3 (Review Curves) and E4
    (Plot ▸ Dose-Response, which follows the current row when nothing is selected) are done.
-3. **Heatmap kind**: rows × columns of values (compounds × assays, selectivity panels),
-   optionally clustered with dendrograms; the Statistics correlation matrix drawn as one
-   (today it is a colored `QTableWidget`).
+3. ✅ **Heatmap kind** (done 2026-12-11): rows × columns of values (compounds × assays,
+   selectivity panels), optionally clustered with dendrograms (Plot ▸ Heatmap,
+   `plotting/heatmap.py`, `app/plots/heatmap.py`); the Statistics correlation matrix is drawn
+   as one, ordered by 1 − |r| on request (`tools/statistics/matrix_plot.py`).
 4. **Observed vs predicted**: the y = x line, ±0.5 and ±1 log-unit bands, R² and RMSE,
    colored by applicability domain; for the QSAR models.
 5. **Small multiples (trellis)**: any 2D plot split into a grid by a text column, axes shared.
