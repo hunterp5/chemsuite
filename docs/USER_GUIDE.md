@@ -2992,8 +2992,8 @@ The frames are read as **Play** reads them: mapped onto the protein and fitted o
 | Control | What it does |
 |---|---|
 | **Run** | The run to measure; the list shows the measures of its protein. |
-| **Add** | A new measure: RMSD, RMSF, Distance, Angle, Dihedral or Overview. |
-| **Presets** | **Standard** adds an Overview of the first ligand. **Stability** adds the RMSD of the α-carbons, the RMSD of the ligand's heavy atoms fitted on its pocket (against the structure), and the α-carbons' RMSF, coloring the protein. |
+| **Add** | A new measure: RMSD, RMSF, Distance, Angle, Dihedral, Contacts or Overview. |
+| **Presets** | **Standard** adds an Overview of the first ligand. **Stability** adds the RMSD of the α-carbons, the RMSD of the ligand's heavy atoms fitted on its pocket (against the structure), and the α-carbons' RMSF, coloring the protein. **Ligand Interactions** adds the first ligand's Contacts of every kind with the polymer, coloring the protein by their occupancy. |
 | **From Measurements** | A distance, angle or dihedral for each measurement of two, three or four atoms made in the viewer on this protein (one already on the list is not added again). |
 | **Edit…**, **Remove** | Change or remove the chosen measure (double-click edits too). |
 | **Skip First** | Frames from the start of production left out while the complex settles (0 ns). |
@@ -3014,6 +3014,7 @@ that holds several atoms is their centroid (their unweighted center).
 | **RMSD** | **Measure**, **Fit On** (α-carbons of the polymer to start) | **Reference**: the first frame analyzed, the structure as shown, or the run's average structure | Å per frame |
 | **RMSF** | **Measure**, **Fit On** | **Per** residue (the mean of its measured atoms) or atom; **Color Protein** | Å per residue or atom |
 | **Distance**, **Angle**, **Dihedral** | **Point 1** to 2, 3 or 4 | **Cutoff** (none to start) and **Count Frames** at or below, or at or above it | Å or degrees per frame |
+| **Contacts** | **Set A**, **Set B** (`ligand` and `polymer` to start) | **Kinds** (every kind to start), **Per** residue pair or atom pair, **Color Protein** | the interactions of A with B: their count per frame, each one's occupancy |
 | **Overview** | **Ligand** (with 4 heavy atoms or more) | **Cluster Cutoff** (More Options, 2.0 Å), **Color by RMSF**, **Cluster Rows** | D4's frames columns, colors and cluster rows (below) |
 
 Each frame is fitted by the least-squares rotation of its **Fit On** atoms onto the
@@ -3023,6 +3024,19 @@ the average again until it settles. RMSF is each atom's fluctuation about its me
 frames fitted onto the average structure. A dihedral lies between −180° and 180° and is
 positive when the near bond turns clockwise onto the far one. On a 1,000-frame run of 4UJ1,
 every RMSD, RMSF, distance, angle and dihedral matched cpptraj's within 0.0001 Å or degree.
+
+**Contacts.** In each frame, Set A's interactions are found by the same rules as a pose's
+(PLIP's criteria: hydrogen bonds, salt bridges, π-stacking, cation–π, hydrophobic contacts,
+halogen bonds, metal coordination and water bridges; each kind's tooltip gives its distances
+and angles), and those whose partner is in Set B are kept. An interaction is named by its kind
+and the two residues it joins (`Hydrogen Bond A/NVX 1351 – A/GLU 170`), or the two atoms with
+**Per** atom pair, and counted once per frame however many atoms of the two residues take part.
+Its **occupancy** is the share of frames it holds in. A water bridge (two hydrogen bonds through
+one water) is named by its two ends, not its water, so it counts whichever water makes it in
+each frame. A run that kept its solvent (the water box written into its frames) bridges through
+its own waters as well as the structure's; a run written without its water bridges only through
+the structure's own waters. On the 1,000-frame 4UJ1 run, one Contacts measure of the ligand
+with the protein took about 21 s, 27 s with the run's water.
 
 **What comes out.** Each table opens in a new, unsaved window. Its columns can be plotted,
 filtered and summarized like any table's.
@@ -3038,12 +3052,18 @@ filtered and summarized like any table's.
     occupancy. The water and ions the run added are not in the frames, so only contacts with
     the structure's own waters count;
   - a column per RMSD, distance, angle and dihedral, named by the measure and its unit
-    (`Salt Bridge (Å)`).
+    (`Salt Bridge (Å)`);
+  - for each Contacts measure, a column of how many of its interactions held in each frame
+    (`Contacts A/ATP 1 (count)`), and a 0/1 column for each interaction held in at least 5% of
+    the frames, named as in the contacts table, the most held first, at most 40 per measure.
 
   Plots open with it, at most six: the Overview's RMSD Ligand (else RMSD Protein) over time, a
   line plot of each measure over time, and a histogram of each measure with a cutoff.
 - **RMSF table**: one row per residue (or atom) of each RMSF, with **Measure**, **Residue** and
   **RMSF (Å)**, and a bar plot.
+- **Contacts table**: one row per interaction of each Contacts measure that held in any frame,
+  the most held first, with **Measure**, **Kind**, **A**, **B**, **Pair** and **Occupancy (%)**,
+  and a bar plot of the occupancy.
 - **Summary table**: one row per measure over time, with its **Mean**, **SD**, **Min** and
   **Max**, and for a measure with a cutoff, **Frames Within Cutoff (%)**: for a distance
   between two residues, that is how often they are within it. A dihedral's mean and SD are
@@ -3052,7 +3072,9 @@ filtered and summarized like any table's.
   residue by its RMSF: dark blue under 0.75 Å, light blue to 1.25 Å, white to 2 Å, salmon to
   3 Å, red beyond. These are colors set by hand, so they are saved with the document, and a
   scheme from the **Color** menu replaces them. The status bar names the Overview's three most
-  mobile residues.
+  mobile residues. A Contacts measure with **Color Protein** colors each residue in its
+  interactions (both sides) by the highest occupancy among them: pale yellow under 25%, orange
+  to 50%, red to 75%, dark red beyond; residues in none keep their color.
 - **Cluster rows**: an Overview with **Cluster Rows** groups the ligand's poses (heavy-atom
   RMSD, fitted on the pocket) by the GROMOS method: the frame with the most others within the
   cutoff starts a cluster with them, and so on until every frame is in one. Each cluster's

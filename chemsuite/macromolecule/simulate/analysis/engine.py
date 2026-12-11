@@ -22,7 +22,11 @@ atoms named by uid through the structure's uids. :func:`analyse` then measures e
 
 * a **series** per RMSD, distance, angle or dihedral (a value per frame, with its summary: mean,
   SD, min, max and, with a cutoff, the share of frames on its side);
-* a **profile** per RMSF (a value per residue or atom).
+* a **profile** per RMSF (a value per residue or atom);
+* **contacts** per Contacts measure (:mod:`.contacts`): which interactions between its two sets
+  held in which frames, a series of how many held in each, and a 0/1 frames column for each
+  held in at least :data:`MIN_OCCUPANCY` of them (the most held, at most
+  :data:`MOST_CONTACT_COLUMNS`).
 
 The frames are the structure's (one position per atom, fitted on its α-carbons onto the
 structure as shown, as the player reads them), so "the structure" as a reference is its own
@@ -47,6 +51,7 @@ from chemsuite.macromolecule.workspace.md_measures import (
     ANGLE,
     AVERAGE,
     BY_ATOM,
+    CONTACTS,
     DIHEDRAL,
     DISTANCE,
     FIRST,
@@ -59,11 +64,17 @@ from chemsuite.macromolecule.workspace.md_measures import (
     Measure,
 )
 
+from . import contacts as contact
 from . import geometry
 from . import rmsd as fits
 
 FRAME, TIME = "Frame", "Time (ns)"
-UNITS = {RMSD: "Å", RMSF: "Å", DISTANCE: "Å", ANGLE: "°", DIHEDRAL: "°"}
+UNITS = {RMSD: "Å", RMSF: "Å", DISTANCE: "Å", ANGLE: "°", DIHEDRAL: "°", CONTACTS: "count"}
+#: a contact held in fewer frames than this share has no frames column of its own
+MIN_OCCUPANCY = 0.05
+#: contact columns at most per measure, the most held kept
+MOST_CONTACT_COLUMNS = 40
+OCCUPANCY = "Occupancy (%)"
 
 
 class MeasureError(ValueError):
@@ -121,6 +132,15 @@ class Profile:
 
 
 @dataclass(frozen=True)
+class Contacts:
+    """A Contacts measure's interactions, frame by frame."""
+
+    name: str
+    held: contact.Held
+    color: bool = False  # color each residue by its highest occupancy
+
+
+@dataclass(frozen=True)
 class Results:
     """The measures of a run's frames: ``frames[first::stride]`` of those read."""
 
@@ -130,6 +150,7 @@ class Results:
     n_frames: int
     series: tuple[Series, ...] = ()
     profiles: tuple[Profile, ...] = ()
+    contacts: tuple[Contacts, ...] = ()
 
     def frame_number(self, index: int) -> int:
         """The number the player shows for frame *index* of those analyzed (from 1)."""
@@ -144,6 +165,26 @@ class Results:
         }
         for series in self.series:
             out[_unique(series.column, out)] = [float(v) for v in series.values]
+        for found in self.contacts:
+            held = found.held
+            kept = [r for r, share in enumerate(held.occupancy) if share >= MIN_OCCUPANCY]
+            for row in kept[:MOST_CONTACT_COLUMNS]:
+                out[_unique(held.pairs[row].title, out)] = [int(h) for h in held.frames[row]]
+        return out
+
+    def contact_columns(self) -> dict[str, list]:
+        """A row per interaction that held, of each Contacts measure, the most held first:
+        Measure, Kind, its two ends and its occupancy."""
+        out: dict[str, list] = {"Measure": [], "Kind": [], "A": [], "B": [], "Pair": [],
+                                OCCUPANCY: []}  # fmt: skip
+        for found in self.contacts:
+            for pair, share in zip(found.held.pairs, found.held.occupancy, strict=True):
+                out["Measure"].append(found.name)
+                out["Kind"].append(contact.found_in.NAMES[pair.kind])
+                out["A"].append(pair.a)
+                out["B"].append(pair.b)
+                out["Pair"].append(pair.title)
+                out[OCCUPANCY].append(round(100.0 * float(share), 2))
         return out
 
     def profile_columns(self) -> dict[str, list]:
@@ -236,25 +277,33 @@ def analyse(
     measures: Sequence[Resolved],
     *,
     reference: np.ndarray | None = None,
+    active: np.ndarray | None = None,
+    water: np.ndarray | None = None,
     first: int = 0,
     stride: int = 1,
     progress: Callable[[int, int], None] | None = None,
     cancel: CancelToken | None = None,
 ) -> Results:
     """Run *measures* over *frames* ``(k, n, 3)`` of *s*, :data:`frame_ps` apart in the run
-    (before *stride*). *reference* is the structure's coordinates (its own by default); *first*
-    and *stride* say which frames of those read these are, so the numbers match the player's."""
+    (before *stride*). *reference* is the structure's coordinates (its own by default), *active* its
+    atoms in the run (its active atoms by default); *water*
+    ``(k, m, 3)`` the oxygens of the run's own waters in each frame, for water bridges (None: the
+    structure's own waters alone); *first* and *stride* say which frames of those read these
+    are, so the numbers match the player's."""
     frames = np.asarray(frames)
     if frames.ndim != 3 or frames.shape[1:] != (s.n_atoms, 3) or not len(frames):
         raise ValueError(f"frames of {s.n_atoms} atoms are (k, n, 3), at least one")
     structure = s.xyz(0) if reference is None else np.asarray(reference)
+    active = s.active() if active is None else np.asarray(active, dtype=bool)
     series: list[Series] = []
     profiles: list[Profile] = []
+    found: list[Contacts] = []
     work = [m for m in measures if m.measure.kind != OVERVIEW]
+    k = len(frames)
     for done, item in enumerate(work):
         check(cancel)
         if progress is not None:
-            progress(done, len(work))
+            progress(done * k, len(work) * k)
         m = item.measure
         if m.kind == RMSD:
             series.append(_rmsd(item, frames, structure))
@@ -264,7 +313,21 @@ def analyse(
             values = geometry.measure(frames, item.sets)
             series.append(Series(m.name, UNITS[m.kind], values, float(m.get("cutoff")),
                                  str(m.get("side")), circular=m.kind == DIHEDRAL))  # fmt: skip
-    return Results(frame_ps, first, stride, len(frames), tuple(series), tuple(profiles))
+        elif m.kind == CONTACTS:
+            held = contact.held(
+                s, frames, *item.sets, active, contact.kinds_of(str(m.get("kinds"))),
+                by_atom=m.get("per") == BY_ATOM, water=water, cancel=cancel,
+                progress=None if progress is None else _within(progress, done * k, len(work) * k),
+            )  # fmt: skip
+            found.append(Contacts(m.name, held, bool(m.get("color"))))
+            series.append(Series(m.name, UNITS[CONTACTS], held.count()))
+    return Results(frame_ps, first, stride, len(frames), tuple(series), tuple(profiles),
+                   tuple(found))  # fmt: skip
+
+
+def _within(progress: Callable[[int, int], None], start: int, total: int):
+    """A measure's own progress over its frames, as a part of the whole from *start*."""
+    return lambda f, _k: progress(start + f, total)
 
 
 def _rmsd(item: Resolved, frames: np.ndarray, structure: np.ndarray) -> Series:

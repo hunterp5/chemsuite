@@ -21,11 +21,14 @@
   per interaction held often enough). A line plot of each over time, and a histogram of each
   measure with a cutoff, at most :data:`MOST_PLOTS` plots.
 - **The RMSF table**: a row per residue (or atom) of each RMSF, with a bar plot.
+- **The contacts table**: a row per interaction of each Contacts measure that held in any frame,
+  the most held first, with a bar plot of their occupancy (T2).
 - **The summary table**: a row per measure over time: mean, SD, min, max and the share of
   frames within its cutoff.
 - **Colors**: an Overview colors each residue of the protein by how far its α-carbon moved, and
   so does an RMSF set to, in fixed grades (:data:`RMSF_GRADES`, custom colors, so they are
-  saved with the document).
+  saved with the document). A Contacts measure set to colors each residue in its interactions
+  by the highest occupancy among them (:data:`OCCUPANCY_GRADES`).
 - **Cluster rows**: each Overview's ligand clusters as rows of the document's table, linked to
   the protein as a docked pose is, with the run and frame each came from.
 """
@@ -53,6 +56,9 @@ RMSF_GRADES = ((0.19, 0.39, 0.82), (0.55, 0.69, 0.92), (0.92, 0.92, 0.92), (0.95
 #: the most plots a frames table opens with (each column can be plotted from the table)
 MOST_PLOTS = 6
 RMSF_VALUE = "RMSF (Å)"
+#: occupancy at which each next grade starts, and the grades' colors (pale yellow to dark red)
+OCCUPANCY_BOUNDS = (0.25, 0.5, 0.75)
+OCCUPANCY_GRADES = ((1.0, 0.93, 0.7), (0.99, 0.7, 0.3), (0.89, 0.3, 0.15), (0.6, 0.05, 0.1))
 
 
 def show(
@@ -68,10 +74,13 @@ def show(
     open_frames_table(ctx, results, [found for _m, found, _rows in overviewed], name)
     if results.profiles:
         open_rmsf_table(ctx, results, name)
+    if any(found.held.pairs for found in results.contacts):
+        open_contacts_table(ctx, results, name)
     if results.series:
         open_summary_table(ctx, results, name)
     wants_color = any(m.get("color") for m, _f, _r in overviewed)
     wants_color = wants_color or any(p.color for p in results.profiles)
+    wants_color = wants_color or any(c.color and c.held.pairs for c in results.contacts)
     wants_rows = any(rows for _m, _f, rows in overviewed)
     if not fresh and (wants_color or wants_rows):
         said.append(f"{record.protein} changed meanwhile, so it was not colored and no "
@@ -83,6 +92,12 @@ def show(
         if profile.color and color_by(session_, record.protein, profile.residues,
                                         profile.values):  # fmt: skip
             said.append(f"colored by {profile.name}")
+    for found in results.contacts:
+        occupied = found.held.by_residue()
+        if found.color and color_by(session_, record.protein, list(occupied),
+                                    list(occupied.values()), OCCUPANCY_BOUNDS,
+                                    OCCUPANCY_GRADES):  # fmt: skip
+            said.append(f"colored by {found.name}'s occupancy")
     return said
 
 
@@ -133,6 +148,7 @@ def open_frames_table(ctx: ToolContext, results: engine.Results, overviews, name
     columns, measured = frame_columns(results, overviews)
     window = ctx.open_table(Table.from_values(columns), f"Frames of {name}")
     plots: list[tuple[str, dict]] = []
+    measured = measured[: len(results.series)]  # each held contact's 0/1 column is not plotted
     if overviews:
         y = fa.RMSD_LIGAND if fa.RMSD_LIGAND in columns else fa.RMSD_PROTEIN
         plots.append(("line", {"x": engine.TIME, "y": y}))
@@ -153,6 +169,15 @@ def open_rmsf_table(ctx: ToolContext, results: engine.Results, name: str):
     return window
 
 
+def open_contacts_table(ctx: ToolContext, results: engine.Results, name: str):
+    """A row per interaction of each Contacts measure, the most held first, with a bar plot
+    of their occupancy."""
+    columns = results.contact_columns()
+    window = ctx.open_table(Table.from_values(columns), f"Contacts of {name}")
+    window.open_tool("bar").set_spec(x="Pair", y=engine.OCCUPANCY)
+    return window
+
+
 def open_summary_table(ctx: ToolContext, results: engine.Results, name: str):
     """A row per measure over time: its mean, SD, min, max and share within its cutoff."""
     columns = results.summary_columns()
@@ -165,22 +190,29 @@ def open_summary_table(ctx: ToolContext, results: engine.Results, name: str):
 
 
 # -- colors --------------------------------------------------------------------------------------
-def rmsf_grade(values: np.ndarray) -> np.ndarray:
-    """Each RMSF's grade, an index into :data:`RMSF_GRADES`."""
-    return np.searchsorted(np.asarray(RMSF_BOUNDS), np.asarray(values), side="right")
+def rmsf_grade(values: np.ndarray, bounds: Sequence[float] = RMSF_BOUNDS) -> np.ndarray:
+    """Each value's grade, an index into the grades of *bounds* (RMSF's by default)."""
+    return np.searchsorted(np.asarray(bounds), np.asarray(values), side="right")
 
 
-def color_by(session, protein: str, residues: Sequence[int], values: Sequence[float]) -> int:
-    """Color each of *residues* of *protein* by the grade of its RMSF in *values*; the selection
-    is kept. Returns how many residues were colored."""
+def color_by(
+    session,
+    protein: str,
+    residues: Sequence[int],
+    values: Sequence[float],
+    bounds: Sequence[float] = RMSF_BOUNDS,
+    grades: Sequence[tuple[float, float, float]] = RMSF_GRADES,
+) -> int:
+    """Color each of *residues* of *protein* by the grade of its value in *values* (RMSF's
+    grades by default); the selection is kept. Returns how many residues were colored."""
     shown = session.display(protein)
     if shown is None or not len(values):
         return 0
     s = shown.structure
     residues = np.asarray(residues)
-    grade = rmsf_grade(np.asarray(values))
+    grade = rmsf_grade(np.asarray(values), bounds)
     was = session.selection()
-    for g, rgb in enumerate(RMSF_GRADES):
+    for g, rgb in enumerate(grades):
         chosen = residues[grade == g]
         if len(chosen):
             session.select({protein: np.isin(s.residue_of, chosen) & shown.active}, SET)

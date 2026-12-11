@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
+    QGridLayout,
     QHBoxLayout,
     QLineEdit,
     QPushButton,
@@ -44,10 +45,13 @@ from chemsuite.macromolecule.simulate.analysis import engine
 from chemsuite.macromolecule.simulate.analysis.engine import MeasureError
 from chemsuite.macromolecule.workspace.md_measures import (
     ABOVE,
+    ALL_KINDS,
     AVERAGE,
     BELOW,
     BY_ATOM,
     BY_RESIDUE,
+    CONTACT_KINDS,
+    CONTACTS,
     DEFAULTS,
     DISTANCE,
     FIRST,
@@ -67,7 +71,22 @@ from . import run
 
 #: what a new measure's atom sets start as
 STARTS = {RMSD: ("polymer and name CA", "polymer and name CA"),
-          RMSF: ("polymer and name CA", "polymer and name CA")}  # fmt: skip
+          RMSF: ("polymer and name CA", "polymer and name CA"),
+          CONTACTS: ("ligand", "polymer")}  # fmt: skip
+#: what each interaction kind of a Contacts measure counts, for its tooltip
+KIND_HELP = {
+    "hbond": "Donor and acceptor 2.5–3.5 Å apart (H···A at most 2.5 Å and D–H···A at least "
+    "100° where the hydrogen is present).",
+    "salt": "Opposite charges within 4 Å.",
+    "pi": "Two aromatic rings' centers within 5.5 Å, stacked face to face or edge to face.",
+    "cation_pi": "A positive charge within 6 Å of an aromatic ring's center, over its face.",
+    "hydrophobic": "Two carbons on hydrophobic groups within 4 Å.",
+    "halogen": "A carbon-bound halogen within 4 Å of an acceptor, C–X···A at least 140°.",
+    "metal": "A metal ion and an atom coordinating it within 2.8 Å.",
+    "water": "Two hydrogen bonds through one water, keyed by the two ends whichever water it "
+    "is. A run that kept its solvent bridges through its own waters too; otherwise only the "
+    "structure's own waters count.",
+}
 SELECTION_HELP = (
     "Atoms in the selection language (resi 50-60 and name CA, chain A and backbone, "
     "ligand, $site), or Use Selection for the atoms selected in the viewer. A point of "
@@ -78,6 +97,8 @@ SELECTION_HELP = (
 def set_titles(kind: str) -> tuple[str, ...]:
     if kind in (RMSD, RMSF):
         return ("Measure", "Fit On")
+    if kind == CONTACTS:
+        return ("Set A", "Set B")
     return tuple(f"Point {k + 1}" for k in range(SETS[kind]))
 
 
@@ -180,7 +201,10 @@ class MeasureDialog(ToolDialog):
     def _method(self, kind: str, params: dict) -> None:
         self.reference = self.per = self.cutoff = self.side = None
         self.color = self.clusters = None
-        if kind == RMSD:
+        self.kinds: dict[str, QCheckBox] = {}
+        if kind == CONTACTS:
+            self._contacts(params)
+        elif kind == RMSD:
             method = self.section("Method")
             self.reference = method.row(
                 "Reference",
@@ -232,6 +256,39 @@ class MeasureDialog(ToolDialog):
             self.color.setChecked(bool(params["color"]))
             self.clusters.setChecked(bool(params["clusters"]))
 
+    def _contacts(self, params: dict) -> None:
+        method = self.section("Method")
+        chosen = str(params["kinds"])
+        on = set(CONTACT_KINDS) if chosen == ALL_KINDS else set(chosen.split(","))
+        boxes = QWidget()
+        grid = QGridLayout(boxes)
+        grid.setContentsMargins(0, 0, 0, 0)
+        for k, (key, title) in enumerate(CONTACT_KINDS.items()):
+            box = QCheckBox(title)
+            box.setToolTip(KIND_HELP[key])
+            box.setChecked(key in on)
+            box.toggled.connect(lambda *_: self.refresh())
+            grid.addWidget(box, k // 2, k % 2)
+            self.kinds[key] = box
+        method.row("Kinds", boxes, help="The interactions of Set A with Set B that are counted, "
+                   "found in each frame by PLIP's criteria, as for a pose.")  # fmt: skip
+        self.per = method.row(
+            "Per", _combo(((BY_RESIDUE, "Residue Pair"), (BY_ATOM, "Atom Pair")), params["per"]),
+            help="An interaction is counted once per frame for the two residues (or atoms) it "
+            "joins; its occupancy is the share of frames it holds in.",
+        )  # fmt: skip
+        output = self.section("Output")
+        self.color = output.row("", QCheckBox("Color Protein"),
+                                 help="Color each residue in an interaction by the highest "
+                                 "occupancy among them: pale yellow under 25%, then 50% and "
+                                 "75%, dark red beyond.")  # fmt: skip
+        self.color.setChecked(bool(params["color"]))
+
+    def kinds_setting(self) -> str:
+        """The kinds checked, as the measure's ``kinds`` setting."""
+        on = [key for key, box in self.kinds.items() if box.isChecked()]
+        return ALL_KINDS if len(on) == len(CONTACT_KINDS) else ",".join(on)
+
     # -- the viewer ---------------------------------------------------------------------------
     def _ligands(self) -> list[tuple[int, str]]:
         found = run.structure_of(self.ctx, self.protein)
@@ -271,6 +328,8 @@ class MeasureDialog(ToolDialog):
             params["color"] = self.color.isChecked()
         if self.clusters is not None:
             params["clusters"] = self.clusters.isChecked()
+        if self.kinds:
+            params["kinds"] = self.kinds_setting() or ALL_KINDS
         if self.ligand is not None:
             label = self.ligand.currentData()
             params["ligand"] = label if isinstance(label, str) else ""
@@ -292,6 +351,8 @@ class MeasureDialog(ToolDialog):
         for field, title in zip(self.fields, set_titles(self.kind), strict=True):
             if field.atoms().empty:
                 return f"Choose the atoms of {title}"
+        if self.kinds and not self.kinds_setting():
+            return "Choose a kind of interaction"
         found = run.structure_of(self.ctx, self.protein)
         if found is None:
             return f"{self.protein} is not in this document"

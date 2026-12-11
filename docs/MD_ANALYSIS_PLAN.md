@@ -6,7 +6,8 @@ Alignment's A, Pharmacophores' H, Prepare's P, Loops' L, Minimize's M, Families'
 and Density's V.
 
 **Status (2026-12-10):** T0 (this plan, the definitions and the gates) is written. **T1 is
-built (2026-12-10)** and meets gates 1–3 and 8 (results under T1 below); T2 is next.
+built (2026-12-10)** and meets gates 1–3 and 8 (results under T1 below). **T2 is built
+(2026-12-10)** (under T2 below); T3 is next.
 
 ## Context
 
@@ -191,6 +192,30 @@ user before anything changes.
   - Contacts between any two sets, by kind, with water bridges from whole-box runs.
   - Residue-pair and atom-pair occupancy, a timeline column per pair, and the bar plot.
   - Color by occupancy, and the Ligand Interactions preset.
+
+  **Built 2026-12-10.**
+  - `simulate/analysis/contacts.py`: `chem.interactions.find` on set A per frame, partners in
+    set B kept, keyed by kind and residue (or atom) pair; a water bridge is keyed by its two
+    ends, its water left out. A Contacts measure kind in `md_measures` (`kinds`, `per`, `color`).
+    The engine gives a count series, a 0/1 frames column per contact held in ≥ 5% of frames (at
+    most 40 per measure) and the contacts table; progress is reported frame by frame.
+  - Water bridges from a whole-box run: the reader is asked for the solvent only when a Contacts
+    measure counts water bridges (`run.wants_water`). Each frame's run waters within 3.6 Å of set
+    A's heavy atoms go into a pool of water oxygens added once to the structure
+    (`with_water_pool`), so `find` judges their legs from the partners' hydrogens and lone pairs,
+    as for a crystal water. The run's water hydrogens are not used.
+  - Bridge: the Contacts dialog (a checkbox per kind, Per, Color Protein), the Ligand
+    Interactions preset (the first ligand against `polymer`, every kind, colors), the contacts
+    table with an occupancy bar plot, and colors in four occupancy grades (`OCCUPANCY_BOUNDS`).
+  - No gate: the criteria are PLIP's, already validated for poses. Timing on the cached
+    1,000-frame 4UJ1 run (5,605 complex atoms): one Contacts measure of the ligand against the
+    protein, 21 s dry; 27 s with the run's 9,846 water oxygens offered. Its top contacts (hinge
+    H-bond to GLU 170 at 97%, the VAL 57 and LEU 173 hydrophobics, the LYS 72 cation–π) are
+    the expected ones; its water bridges are each under 3%.
+  - Checked by `tests/macromolecule/simulate/analysis/test_contacts.py` (occupancy, kinds,
+    by atom, the run's waters bridging as the structure's own do, the pool), and
+    `test_md_measures.py`, `test_run.py` (the preset end to end with its table, plot and colors;
+    the dialog's kinds; a whole-box run read with its waters).
 - **T3: stability and structure.**
   - Radius of gyration, SASA, secondary structure over time, φ/ψ/χ1, ligand torsions and H-bond
     count.

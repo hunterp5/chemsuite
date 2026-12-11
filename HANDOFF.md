@@ -5,7 +5,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
-- **Trajectory Analysis (2026-12-10, Windows): T0-T1 done; T2 next.**
+- **Trajectory Analysis (2026-12-10, Windows): T0-T2 done; T3 next.**
   - Plan approved: `docs/MD_ANALYSIS_PLAN.md` (phases T0–T4: T1 measures, T2 interaction
     occupancy between any two selections with water bridges, T3 stability and structure — Rg,
     SASA, secondary structure, φ/ψ/χ1, H-bond counts, equilibration — T4 PCA/DCCM, later).
@@ -15,6 +15,10 @@ other machine can pick it up. Update it at the end of a session that leaves work
   - Gates 1-3 and 8 pass against cpptraj (WSL env `AmberTools26`):
     `scripts/review/md_analysis_bench.py RUN_FOLDER OUT_FOLDER` on a cached run (4UJ1 used).
     T3 needs a `cs-md-bench` env with MDTraj and pymbar for SASA and equilibration.
+  - T2 built: Contacts measures (`simulate/analysis/contacts.py`), water bridges through a
+    whole-box run's own waters, the contacts table and occupancy colors, the Ligand
+    Interactions preset. 21 s per 1,000 frames of 4UJ1 (27 s with water). Owed by hand in the
+    app: Ligand Interactions on a whole-box run of 4UJ1, its table, plot and colors.
 
 - **Density maps (2026-12-10, Windows): V0-V3 done; V4 next.**
   - Plan approved: `docs/DENSITY_PLAN.md` (phases V0–V5, ROADMAP §7a item 9). Measurements and

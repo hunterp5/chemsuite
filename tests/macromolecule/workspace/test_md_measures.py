@@ -22,6 +22,7 @@ import pytest
 
 from chemsuite.macromolecule.workspace.md_measures import (
     AVERAGE,
+    CONTACTS,
     DISTANCE,
     OVERVIEW,
     RMSD,
@@ -61,6 +62,14 @@ def test_a_measure_reads_back_as_it_was_saved() -> None:
     assert [m["key"] for m in kept.to_json({"1CRN"})] == [made.key]  # a protein gone: left out
 
 
+def test_a_contacts_measure_keeps_its_kinds() -> None:
+    sides = (AtomSet("ligand"), AtomSet("polymer"))
+    made = Measure("m1", "1CRN", CONTACTS, "c", sides, {"kinds": "hbond,water", "color": True})
+    again = Measure.from_json(made.to_json())
+    assert again == made and again.get("per") == "residue"
+    assert Measure("", "1CRN", CONTACTS, "c", sides).get("kinds") == "all"
+
+
 @pytest.mark.parametrize(
     "saved",
     [
@@ -74,6 +83,10 @@ def test_a_measure_reads_back_as_it_was_saved() -> None:
          "params": {"reference": "yesterday"}},
         {"key": "m1", "protein": "1CRN", "kind": DISTANCE, "atoms": [{"text": "a"}, {"text": "b"}],
          "params": {"cutoff": -1}},
+        {"key": "m1", "protein": "1CRN", "kind": CONTACTS, "atoms": [{"text": "a"}, {"text": "b"}],
+         "params": {"kinds": "hbond,glue"}},
+        {"key": "m1", "protein": "1CRN", "kind": CONTACTS, "atoms": [{"text": "a"}, {"text": "b"}],
+         "params": {"kinds": ""}},
     ],
 )  # fmt: skip
 def test_a_damaged_measure_is_left_out(saved) -> None:

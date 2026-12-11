@@ -28,9 +28,12 @@ from chemsuite.core.wording import plural
 from chemsuite.macromolecule.simulate.analysis import engine
 from chemsuite.macromolecule.workspace.md_measures import (
     ABOVE,
+    ALL_KINDS,
     ANGLE,
     AVERAGE,
     BY_ATOM,
+    CONTACT_KINDS,
+    CONTACTS,
     DIHEDRAL,
     DISTANCE,
     FIRST,
@@ -64,8 +67,9 @@ def _measures(ctx: ToolContext) -> MdMeasures:
 def preset_measures(ctx: ToolContext, protein: str, preset: str) -> list[Measure]:
     """The measures of *preset* for *protein*: Standard, its Overview; Stability, RMSDs of the
     protein's α-carbons and (with a ligand) of the ligand on its pocket, and the α-carbons'
-    RMSF coloring the protein."""
-    from chemsuite.macromolecule.ui.md_analysis import STABILITY, STANDARD
+    RMSF coloring the protein; Ligand Interactions (with a ligand), its contacts of every kind
+    with the protein, coloring it by their occupancy."""
+    from chemsuite.macromolecule.ui.md_analysis import LIGAND_INTERACTIONS, STABILITY, STANDARD
 
     found = run.structure_of(ctx, protein)
     choices = run.ligand_choices(found[0]) if found is not None else []
@@ -73,6 +77,11 @@ def preset_measures(ctx: ToolContext, protein: str, preset: str) -> list[Measure
     if preset == STANDARD:
         name = f"Overview {ligand}" if ligand else "Overview"
         return [Measure("", protein, OVERVIEW, name, (), {"ligand": ligand})]
+    if preset == LIGAND_INTERACTIONS:
+        if not ligand:
+            return []
+        sides = (AtomSet(ligand_selection(found[0], choices[0][0])), AtomSet("polymer"))
+        return [Measure("", protein, CONTACTS, f"Contacts {ligand}", sides, {"color": True})]
     if preset != STABILITY:
         return []
     calphas = (AtomSet(CALPHAS), AtomSet(CALPHAS))
@@ -83,6 +92,13 @@ def preset_measures(ctx: ToolContext, protein: str, preset: str) -> list[Measure
                            {"reference": STRUCTURE}))  # fmt: skip
     out.append(Measure("", protein, RMSF, "RMSF Cα", calphas, {"color": True}))
     return out
+
+
+def ligand_selection(s, residue: int) -> str:
+    """The selection of one ligand residue of *s*: its chain, number and name."""
+    chain = str(s.chain_name[s.chain_of[residue]])
+    seq = f"{int(s.res_seq[residue])}{str(s.icode[residue])}"
+    return f"chain {chain} and resi {seq} and resn {s.res_name[residue]}"
 
 
 def add_preset(ctx: ToolContext, protein: str, preset: str) -> list[Measure]:
@@ -146,6 +162,12 @@ def settings(measure: Measure) -> str:
     if measure.kind == RMSF:
         per = "Per atom" if measure.get("per") == BY_ATOM else "Per residue"
         return f"{per}, colors" if measure.get("color") else per
+    if measure.kind == CONTACTS:
+        kinds = str(measure.get("kinds"))
+        named = "All kinds" if kinds == ALL_KINDS else ", ".join(
+            CONTACT_KINDS[k] for k in kinds.split(","))  # fmt: skip
+        per = "per atom" if measure.get("per") == BY_ATOM else "per residue"
+        return f"{named}, {per}, colors" if measure.get("color") else f"{named}, {per}"
     if measure.kind in GEOMETRY:
         cutoff = float(measure.get("cutoff"))
         if cutoff <= 0:

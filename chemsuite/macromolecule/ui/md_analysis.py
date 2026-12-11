@@ -51,6 +51,7 @@ from chemsuite.app.widgets.panel import ToolPanel
 from chemsuite.macromolecule.workspace.events import Event
 from chemsuite.macromolecule.workspace.md_measures import (
     ANGLE,
+    CONTACTS,
     DIHEDRAL,
     DISTANCE,
     OVERVIEW,
@@ -65,10 +66,11 @@ TOOL_ID = "protein-trajectory-analysis"
 HEADERS = ("Name", "Kind", "Atoms", "Settings")
 KEY = Qt.ItemDataRole.UserRole
 #: the kinds Add offers, in its menu's order
-ADDABLE = (RMSD, RMSF, DISTANCE, ANGLE, DIHEDRAL, OVERVIEW)
+ADDABLE = (RMSD, RMSF, DISTANCE, ANGLE, DIHEDRAL, CONTACTS, OVERVIEW)
 #: the presets, in their menu's order: key and title
-STANDARD, STABILITY = "standard", "stability"
-PRESETS = ((STANDARD, "Standard"), (STABILITY, "Stability"))
+STANDARD, STABILITY, LIGAND_INTERACTIONS = "standard", "stability", "ligand_interactions"
+PRESETS = ((STANDARD, "Standard"), (STABILITY, "Stability"),
+           (LIGAND_INTERACTIONS, "Ligand Interactions"))  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -146,7 +148,8 @@ class AnalysisPanel(ToolPanel):
         self.preset_button.setToolTip(
             "Standard: the ligand's RMSD, interactions and pose clusters, and RMSF colors. "
             "Stability: RMSD of the protein's α-carbons and of the ligand on its pocket, and "
-            "the α-carbons' RMSF."
+            "the α-carbons' RMSF. Ligand Interactions: the ligand's contacts of every kind "
+            "with the protein, coloring it by their occupancy."
         )
         self.preset_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         presets = QMenu(self.preset_button)

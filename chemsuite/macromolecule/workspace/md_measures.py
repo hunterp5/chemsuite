@@ -17,7 +17,8 @@
 """What a document measures in its proteins' MD runs (Trajectory Analysis, MD_ANALYSIS_PLAN).
 
 Each :class:`Measure` belongs to one protein and applies to every run of it: an RMSD, an RMSF,
-a distance, angle or dihedral, or the Overview (D4's analysis of a ligand). Its atoms are
+a distance, angle or dihedral, the contacts between two sets of atoms, or the Overview (D4's
+analysis of a ligand). Its atoms are
 :class:`AtomSet`\\ s, each either a selection in the language of
 :mod:`chemsuite.macromolecule.structure.select` (read again on the structure each time the
 measure is run) or atoms named by uid (the viewer's selection or a measurement, taken when
@@ -45,11 +46,13 @@ log = logging.getLogger(__name__)
 
 OVERVIEW, RMSD, RMSF = "overview", "rmsd", "rmsf"
 DISTANCE, ANGLE, DIHEDRAL = "distance", "angle", "dihedral"
-KINDS = (OVERVIEW, RMSD, RMSF, DISTANCE, ANGLE, DIHEDRAL)
+CONTACTS = "contacts"
+KINDS = (OVERVIEW, RMSD, RMSF, DISTANCE, ANGLE, DIHEDRAL, CONTACTS)
 TITLES = {OVERVIEW: "Overview", RMSD: "RMSD", RMSF: "RMSF", DISTANCE: "Distance",
-          ANGLE: "Angle", DIHEDRAL: "Dihedral"}  # fmt: skip
-#: how many atom sets each kind takes: RMSD and RMSF the atoms measured and those fitted on
-SETS = {OVERVIEW: 0, RMSD: 2, RMSF: 2, DISTANCE: 2, ANGLE: 3, DIHEDRAL: 4}
+          ANGLE: "Angle", DIHEDRAL: "Dihedral", CONTACTS: "Contacts"}  # fmt: skip
+#: how many atom sets each kind takes: RMSD and RMSF the atoms measured and those fitted on,
+#: Contacts the two sides
+SETS = {OVERVIEW: 0, RMSD: 2, RMSF: 2, DISTANCE: 2, ANGLE: 3, DIHEDRAL: 4, CONTACTS: 2}
 GEOMETRY = (DISTANCE, ANGLE, DIHEDRAL)
 
 #: an RMSD's reference: the first frame analyzed, the structure as shown, or the average
@@ -59,6 +62,12 @@ REFERENCES = (FIRST, STRUCTURE, AVERAGE)
 BY_RESIDUE, BY_ATOM = "residue", "atom"
 #: a geometry measure's cutoff counts the frames at or below it, or at or above it
 BELOW, ABOVE = "below", "above"
+#: the interaction kinds a Contacts measure can count, as its ``kinds`` setting names them
+#: (joined by commas; ``all`` for every one), and their titles
+CONTACT_KINDS = {"hbond": "Hydrogen Bonds", "salt": "Salt Bridges", "pi": "π-Stacking",
+                 "cation_pi": "Cation–π", "hydrophobic": "Hydrophobic", "halogen": "Halogen Bonds",
+                 "metal": "Metal", "water": "Water Bridges"}  # fmt: skip
+ALL_KINDS = "all"
 
 #: the settings each kind takes, and their defaults
 DEFAULTS: dict[str, dict[str, Any]] = {
@@ -68,6 +77,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     DISTANCE: {"cutoff": 0.0, "side": BELOW},  # 0: no cutoff
     ANGLE: {"cutoff": 0.0, "side": BELOW},
     DIHEDRAL: {"cutoff": 0.0, "side": BELOW},
+    CONTACTS: {"kinds": ALL_KINDS, "per": BY_RESIDUE, "color": False},
 }
 _CHOICES = {"reference": REFERENCES, "per": (BY_RESIDUE, BY_ATOM), "side": (BELOW, ABOVE)}
 
@@ -165,6 +175,9 @@ def checked_params(kind: str, params: Any) -> dict[str, Any]:
             ok = isinstance(value, (int, float)) and not isinstance(value, bool)
             ok = ok and math.isfinite(value) and value >= 0
             value = float(value) if ok else value
+        elif name == "kinds":
+            ok = isinstance(value, str) and (value == ALL_KINDS or bool(value) and all(
+                k in CONTACT_KINDS for k in value.split(",")))  # fmt: skip
         else:
             ok = isinstance(value, str) and (name not in _CHOICES or value in _CHOICES[name])
         if not ok:

@@ -18,9 +18,10 @@
 ask (MD_ANALYSIS_PLAN, T1; MD_PLAN, D4).
 
 The run's frames are read as the player reads them (:mod:`..played`: mapped onto the structure,
-fitted on its α-carbons), Skip First and Stride applied, and measured in the background:
+fitted on its α-carbons; with its own waters when a Contacts measure counts water bridges and
+the run kept its solvent), Skip First and Stride applied, and measured in the background:
 
-- each RMSD, RMSF, distance, angle and dihedral by
+- each RMSD, RMSF, distance, angle, dihedral and Contacts by
   :func:`chemsuite.macromolecule.simulate.analysis.engine.analyse`;
 - each Overview (D4's analysis of a ligand: its RMSD, interactions and pose clusters, and RMSF
   colors) by :func:`chemsuite.macromolecule.simulate.frames_analysis.analyse_frames`.
@@ -42,8 +43,8 @@ from chemsuite.macromolecule.simulate import trajectory
 from chemsuite.macromolecule.simulate.analysis import engine
 from chemsuite.macromolecule.simulate.analysis.engine import MeasureError, Resolved
 from chemsuite.macromolecule.structure import store
-from chemsuite.macromolecule.structure.model import Structure
-from chemsuite.macromolecule.workspace.md_measures import OVERVIEW, Measure
+from chemsuite.macromolecule.structure.model import WATER, Structure
+from chemsuite.macromolecule.workspace.md_measures import ALL_KINDS, CONTACTS, OVERVIEW, Measure
 from chemsuite.macromolecule.workspace.session import SELECTION
 
 from ...rows import FRAME_COLUMN, LIGAND_COLUMN, RUN_COLUMN, ligand_rows
@@ -114,6 +115,22 @@ def resolved(
     return [engine.resolve(s, m, active, named, model) for m in measures]
 
 
+def wants_water(ctx: ToolContext, record) -> bool:
+    """Whether the run's own waters are read: a Contacts measure counts water bridges and the
+    run's frames hold its solvent."""
+    counting = any(
+        m.kind == CONTACTS and (m.get("kinds") == ALL_KINDS or "water" in m.get("kinds").split(","))
+        for m in macromolecule_workspace(ctx).md_measures.of(record.protein)
+    )
+    return counting and played.whole_box(record)
+
+
+def oxygens(solvent: Structure) -> np.ndarray:
+    """The water oxygens of a run's solvent (indices into it)."""
+    kind = solvent.res_kind[solvent.residue_of]
+    return np.flatnonzero((kind == WATER) & (solvent.element == 8))
+
+
 def written(record) -> int:
     """How many frames of the run are on disk."""
     try:
@@ -172,7 +189,7 @@ def analyse_run(ctx: ToolContext, key: str, skip_ns: float = 0.0, stride: int = 
     s, model = structure_of(ctx, record.protein)
     active = shown.active.copy() if shown is not None and shown.structure is s else s.active()
     try:
-        made = played.reader(record, s, model)
+        made = played.reader(record, s, model, solvent=wants_water(ctx, record))
     except PlayError as err:
         say(ctx, str(err))
         return None
@@ -191,13 +208,18 @@ def analyse_run(ctx: ToolContext, key: str, skip_ns: float = 0.0, stride: int = 
     cache = ccd(ctx)
 
     def work(job: Job):
-        frames = made.more()
+        chunk = made.more_chunk()
+        frames = chunk.positions
         skip = skip_frames(skip_ns, made.frame_ps)
         if skip >= len(frames):
             raise ValueError("Skip First leaves no frame to analyze")
         picked = frames[skip::stride]
+        water = None
+        if made.solvent is not None and chunk.water is not None:
+            water = chunk.water[skip::stride][:, oxygens(made.solvent.structure)]
         results = engine.analyse(
-            s, picked, made.frame_ps, measures, reference=reference, first=skip, stride=stride,
+            s, picked, made.frame_ps, measures, reference=reference, active=active,
+            water=water, first=skip, stride=stride,
             progress=job.report, cancel=job.cancel_token,
         )  # fmt: skip
         overviewed = []

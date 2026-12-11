@@ -25,8 +25,10 @@ import pytest
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.macromolecule.simulate import frames_analysis as fa
 from chemsuite.macromolecule.simulate.analysis import engine
-from chemsuite.macromolecule.ui.md_analysis import STABILITY, AnalysisPanel
+from chemsuite.macromolecule.ui.md_analysis import LIGAND_INTERACTIONS, STABILITY, AnalysisPanel
 from chemsuite.macromolecule.workspace.md_measures import (
+    BY_ATOM,
+    CONTACTS,
     DISTANCE,
     OVERVIEW,
     RMSD,
@@ -37,13 +39,13 @@ from chemsuite.macromolecule.workspace.md_measures import (
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.follow import TableRow
 from chemsuite.tools.macromolecule.md import played
-from chemsuite.tools.macromolecule.md.analysis import pane, run
+from chemsuite.tools.macromolecule.md.analysis import outputs, pane, run
 from chemsuite.tools.macromolecule.md.analysis.measure_dialog import MeasureDialog
 from chemsuite.tools.macromolecule.rows import FRAME_COLUMN, LIGAND_COLUMN, RUN_COLUMN
 from tests.gui import gui
 
 from ..test_minimise_ui import DATA
-from ..test_played import SOLVENT, run_folder
+from ..test_played import SOLVENT, run_folder, whole_run
 
 pytestmark = gui
 #: the ATP's shift along x in each frame: two families of poses, four and six frames
@@ -221,3 +223,81 @@ def test_the_viewers_measurements_and_selection_become_measures(kinase, tmp_path
     edit.accept()
     assert tool.macromolecule_workspace(ctx).md_measures.get(added.key).name == "Renamed"
     assert tool.macromolecule_workspace(ctx).md_measures.get(added.key).atoms == added.atoms
+
+
+def test_ligand_interactions_count_the_atps_contacts(kinase, qtbot, tmp_path) -> None:
+    ctx = ToolContext(kinase)
+    record, shown = a_run(ctx, tmp_path)
+    kept = tool.macromolecule_workspace(ctx).md_measures
+    (contacts,) = pane.add_preset(ctx, "1ATP", LIGAND_INTERACTIONS)
+    assert contacts.kind == CONTACTS and contacts.get("color")
+    assert pane.settings(contacts) == "All kinds, per residue, colors"
+    assert "ATP" in pane.describe(ctx, contacts) and run.problem(ctx, record.key) == ""
+    opened = opening(kinase)
+    before = shown.colours.copy()
+    analysed(ctx, qtbot, record.key)
+    frames, table, summary = opened
+    assert [kind for kind, _spec in frames.plots] == ["line"]  # the count, not each contact
+    count = f"{contacts.name} (count)"
+    counts = [float(frames.table.cell(count, int(o))) for o in frames.table.oids]
+    assert counts[0] > 0 and counts[0] == counts[2]  # the same pose, the same contacts
+    assert table.plots == [("bar", {"x": "Pair", "y": engine.OCCUPANCY})]
+    occupancy = [float(table.table.cell(engine.OCCUPANCY, int(o))) for o in table.table.oids]
+    assert max(occupancy) >= 40.0 and occupancy == sorted(occupancy, reverse=True)
+    pairs = [table.table.cell("Pair", int(o)) for o in table.table.oids]
+    held = [p for p, share in zip(pairs, occupancy, strict=True) if share >= 5.0]
+    assert held[0] in frames.table  # a 0/1 column for each held often enough
+    assert not np.allclose(shown.colours, before)  # colored by occupancy
+    assert summary.table.cell("Measure", int(summary.table.oids[0])) == contacts.name
+    kept.remove(contacts.key)
+    assert pane.preset_measures(ctx, "nothing", LIGAND_INTERACTIONS) == []
+
+
+def test_occupancy_grades() -> None:
+    graded = outputs.rmsf_grade(np.array([0.0, 0.3, 0.6, 0.9]), outputs.OCCUPANCY_BOUNDS)
+    assert graded.tolist() == [0, 1, 2, 3]
+    assert len(outputs.OCCUPANCY_GRADES) == len(outputs.OCCUPANCY_BOUNDS) + 1
+
+
+def test_the_contacts_dialog_keeps_the_kinds_checked(kinase, tmp_path) -> None:
+    ctx = ToolContext(kinase)
+    a_run(ctx, tmp_path)
+    dialog = MeasureDialog(ctx, "1ATP", CONTACTS)
+    assert [f.atoms().text for f in dialog.fields] == ["ligand", "polymer"]
+    assert dialog.problem() == "" and dialog.made().get("kinds") == "all"
+    for key, box in dialog.kinds.items():
+        box.setChecked(key in ("hbond", "water"))
+    dialog.per.setCurrentIndex(dialog.per.findData(BY_ATOM))
+    made = dialog.made()
+    assert made.get("kinds") == "hbond,water" and made.get("per") == BY_ATOM
+    for box in dialog.kinds.values():
+        box.setChecked(False)
+    assert dialog.problem() == "Choose a kind of interaction"
+    dialog.kinds["salt"].setChecked(True)
+    dialog.accept()
+    added = tool.macromolecule_workspace(ctx).md_measures.of("1ATP")[-1]
+    assert added.get("kinds") == "salt" and pane.settings(added) == "Salt Bridges, per atom"
+    again = MeasureDialog(ctx, "1ATP", CONTACTS, added)
+    assert [k for k, box in again.kinds.items() if box.isChecked()] == ["salt"]
+
+
+def test_a_whole_box_run_bridges_through_its_own_waters(window, qtbot, tmp_path) -> None:
+    from chemsuite.app.shell import graphics
+
+    graphics._problem = None
+    ctx = ToolContext(window)
+    job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
+    qtbot.waitUntil(lambda: not job.running, timeout=30_000)
+    workspace = tool.macromolecule_workspace(ctx)
+    s = workspace.session().display("1CRN").structure
+    record, _xyz, _boxes = whole_run(tmp_path, s, 3)
+    workspace.md_runs.add(record)
+    sides = (AtomSet("resi 1-20"), AtomSet("resi 21-46"))
+    workspace.md_measures.add(Measure("", "1CRN", CONTACTS, "Halves", sides, {"kinds": "water"}))
+    assert run.wants_water(ctx, record)
+    made = played.reader(record, s, solvent=True)
+    assert len(run.oxygens(made.solvent.structure)) == 3  # three waters, the ion left out
+    opened = opening(window)
+    analysed(ctx, qtbot, record.key, 0.0, 2)
+    frames = opened[0].table
+    assert len(frames.oids) == 2 and "Halves (count)" in frames
