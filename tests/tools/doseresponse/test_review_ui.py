@@ -161,3 +161,53 @@ def test_a_table_without_points_says_so(window) -> None:
 
     assert open_review(ToolContext(window)) is None
     assert "Points" in window.statusBar().currentMessage()
+
+
+def test_fit_curves_opens_the_pane_on_the_first_curve(window, qtbot) -> None:
+    from chemsuite.app.document.tools import ToolContext
+    from chemsuite.tools.doseresponse.results import PART_KEY, result_table
+
+    points = [compound(v, i) for i, v in enumerate(TRUTH.values())]
+    table = result_table(list(TRUTH), points, fit_set(points, Settings()), {}, Naming())
+    opened = ToolContext(window).open_table(
+        table, "", parts={PART_KEY: dict(SAVED)}, tools=("doseresponse_review",)
+    )
+    pane = opened.tool_panels.find("doseresponse_review", front=False)
+    assert pane is not None and pane.name.text() == "A" and pane.curve is not None
+    assert opened.workspace.extras()[PART_KEY] == SAVED
+    workspace = opened.workspace
+    workspace.mark_saved(workspace.table.history.checkpoint(), workspace.lists.revision)
+    opened.close()
+
+
+def test_a_refit_keeps_the_pane_on_its_compound_in_a_sorted_table(results, qtbot) -> None:
+    from chemsuite.app.document.tools import ToolContext
+
+    ctx = ToolContext(results)
+    results.workspace.table.set_sort([("IC50 (µM)", True)])  # D (0.91 µM) before B (1.97 µM)
+    d = int(results.workspace.table.oids[3])
+    ctx.set_current_oid(d)
+    pane = a_pane(results)
+    assert pane.name.text() == "D"
+    box, spin = pane.boxes["top"]
+    spin.setValue(200.0)
+    box.setChecked(True)  # D's IC50 moves past B's
+    qtbot.wait(100)  # the redraw after the edit
+    order = [int(o) for o in results.workspace.table.visible_oids()]
+    b = int(results.workspace.table.oids[1])
+    assert order.index(d) > order.index(b)
+    assert pane.oid == d and ctx.current_oid() == d and pane.name.text() == "D"
+
+
+def test_the_profile_ci_holds_a_fixed_parameter(results) -> None:
+    from chemsuite.doseresponse.model import fit_4pl
+
+    pane = a_pane(results)
+    box, spin = pane.boxes["top"]
+    spin.setValue(100.0)
+    box.setChecked(True)
+    x, y = pane.points.used()
+    expected = fit_4pl(x, y, {"top": 100.0}, profile=True).ci
+    low, high = pane.values["ci"].text().removesuffix(" µM").split(" – ")
+    assert float(low) == pytest.approx(10 ** expected[0], rel=2e-3)
+    assert float(high) == pytest.approx(10 ** expected[1], rel=2e-3)

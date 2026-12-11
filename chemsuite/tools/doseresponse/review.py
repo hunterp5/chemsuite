@@ -156,6 +156,9 @@ class ReviewPanel(ToolPanel):
         self._redraw.timeout.connect(lambda: self.show_row(self.ctx.current_oid()))
         self._unsubscribe: Callable[[], None] = ctx.table.subscribe(self._on_table_event)
         self._stop_watching = ctx.watch_current(self.show_row)
+        shown = ctx.scope_oids("shown")
+        if ctx.current_oid() is None and len(shown):  # a new results window: its first curve
+            ctx.set_current_oid(int(shown[0]))
         self.show_row(ctx.current_oid())
 
     # -- the panel ------------------------------------------------------------------------------
