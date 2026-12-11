@@ -37,7 +37,7 @@ from chemsuite.molview.geometry import (
     molecule_part,
 )
 from chemsuite.molview.measure import angle, describe, dihedral, distance
-from chemsuite.molview.pick import pick_sphere
+from chemsuite.molview.pick import pick_sphere, segment_hit, sphere_hit
 
 
 def embedded(smiles: str, count: int = 1) -> Chem.Mol:
@@ -201,6 +201,20 @@ def test_pick_finds_the_nearest_sphere_on_the_ray() -> None:
     assert pick_sphere(origin, down, centres, radii) == 0
     assert pick_sphere(origin, down, centres[1:], radii[1:]) == 0  # the one behind
     assert pick_sphere(origin, np.array([0.0, 1, 0]), centres, radii) is None
+    assert sphere_hit(origin, down, centres, radii) == (0, pytest.approx(9.0))
+
+
+def test_a_segment_is_hit_within_its_radius_nearest_first() -> None:
+    starts = np.array([[-1.0, 0, 0], [-1.0, 0, -4], [5.0, 0, 0]])
+    ends = np.array([[1.0, 0, 0], [1.0, 0, -4], [7.0, 0, 0]])
+    origin, down = np.array([0.0, 0.2, 10]), np.array([0.0, 0, -1])
+    hit, depth = segment_hit(origin, down, starts, ends, 0.3)
+    assert hit == 0 and depth == pytest.approx(10.0)
+    assert segment_hit(origin, down, starts[1:], ends[1:], 0.3)[0] == 0  # the one behind
+    assert segment_hit(origin, down, starts, ends, 0.1) == (None, np.inf)  # 0.2 Å off: a miss
+    beyond = np.array([1.5, 0, 10])  # past the segment's end, though on its line
+    assert segment_hit(beyond, down, starts[:1], ends[:1], 0.3) == (None, np.inf)
+    assert segment_hit(np.array([0.0, 0, -10]), down, starts, ends, 0.3)[0] is None  # behind
 
 
 def test_measurements_match_rdkit() -> None:

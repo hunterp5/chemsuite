@@ -13,7 +13,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The Browser's torsion mode: collars graded on the structure, the bond list and histogram."""
+"""The Browser's torsion mode: collars graded on the structure; the picked bond's details and
+histogram under the view."""
 
 from __future__ import annotations
 
@@ -84,8 +85,15 @@ def _open(host, qtbot, oid: int = 1):
 
 
 def _grades(panel) -> list[str]:
-    model = panel.torsions.list.result_model
-    return [model.value(row, 2) for row in range(model.rowCount())]
+    from chemsuite.app.viewer.torsions import GRADE_NAMES
+
+    return [GRADE_NAMES[g.score.grade] for g in panel.torsions.graded]
+
+
+def _pick(panel, index: int = 0) -> None:
+    """Pick the bond graded *index*-th (worst first), as a click on it does."""
+    panel.torsions.set_picked(panel.torsions.graded[index].torsion.bond)
+    panel.refresh()
 
 
 def _collars(panel) -> np.ndarray:
@@ -120,7 +128,7 @@ def test_picking_a_bond_widens_its_collar_and_shows_its_histogram(poses, qtbot) 
     panel.torsions.action.setChecked(True)
     plain = float(_collars(panel)[0, 3])
     assert panel.torsions.plot.hist is None
-    panel.torsions.list.selectRow(0)
+    _pick(panel)
     assert panel.torsions.picked_bond() == panel.torsions.graded[0].torsion.bond
     assert float(_collars(panel)[0, 3]) > plain
     assert panel.torsions.plot.hist is not None
@@ -131,14 +139,14 @@ def test_the_bond_picked_is_dropped_on_another_row(poses, qtbot) -> None:
     """Rows 1 and 2 are both butane: the same atom indices are another molecule's bond."""
     panel = _open(poses, qtbot, 1)
     panel.torsions.action.setChecked(True)
-    panel.torsions.list.selectRow(0)
+    _pick(panel)
     plain = float(_collars(panel)[0, 3])
     assert panel.torsions.picked_bond() is not None
     panel.go_by(1)
     qtbot.waitUntil(lambda: panel.oid == 2)
     panel.refresh()
     assert panel.torsions.picked_bond() is None
-    assert panel.torsions.list.selected_data() == []
+    assert panel.torsions.bond.text() == ""
     assert float(_collars(panel)[0, 3]) < plain  # not widened
     assert panel.torsions.plot.hist is None
 
@@ -150,18 +158,17 @@ def test_collars_only_on_a_single_conformer(poses, qtbot) -> None:
     panel.overlay_action.setChecked(True)
     panel.refresh()
     assert panel.torsions.graded == []
-    assert panel.torsions.list.rowCount() == 0
+    assert panel.torsions.summary.text() == ""
 
 
-def test_the_tooltip_names_atoms_as_the_list_does(poses, qtbot) -> None:
+def test_the_tooltip_names_atoms_as_the_pane_does(poses, qtbot) -> None:
     panel = _open(poses, qtbot, 3)
     panel.torsions.action.setChecked(True)
     scene = panel.renderer.scene
     first = next(i for i in range(len(scene.atom_index)) if int(scene.atom_index[i]) == 1)
     assert panel.describe_atom(first) == "C1"  # atom 1 of the amide, counted from zero
-    listing = panel.torsions.list
-    names = [listing.model().index(r, 0).data() for r in range(listing.rowCount())]
-    assert names == ["C1–N3"]
+    _pick(panel)
+    assert "<b>C1–N3</b>" in panel.torsions.bond.text()
 
 
 def test_clicking_an_atom_picks_the_bond_through_it(poses, qtbot) -> None:
@@ -171,7 +178,7 @@ def test_clicking_an_atom_picks_the_bond_through_it(poses, qtbot) -> None:
     atom = int(np.flatnonzero(scene.atom_index == 1)[0])  # butane's C1
     panel._clicked(atom, Qt.KeyboardModifier.NoModifier)
     assert set(panel.torsions.picked_bond()) == {1, 2}
-    assert panel.torsions.list.selected_data() == [panel.torsions.picked_bond()]
+    assert panel.torsions.plot.hist is not None
 
 
 def test_2d_hides_the_pane(poses, qtbot) -> None:
@@ -189,7 +196,7 @@ def test_state_round_trip(poses, qtbot) -> None:
 
     panel = _open(poses, qtbot, 3)
     panel.torsions.action.setChecked(True)
-    panel.torsions.list.selectRow(0)
+    _pick(panel)
     state = panel.state()
     assert state["torsions"] is True and state["torsion_bond"] is not None
     bond = tuple(state["torsion_bond"])
@@ -202,7 +209,9 @@ def test_state_round_trip(poses, qtbot) -> None:
 
 
 def _angle(panel) -> float:
-    return panel.torsions.list.result_model.value(0, 1)
+    from chemsuite.app.viewer.torsion_plot import signed
+
+    return round(signed(panel.torsions.picked().score.angle))
 
 
 def test_dragging_the_plot_turns_the_bond_on_a_copy(poses, qtbot) -> None:
@@ -212,7 +221,7 @@ def test_dragging_the_plot_turns_the_bond_on_a_copy(poses, qtbot) -> None:
     stored = table.cell("Pose", 2)
     panel = _open(poses, qtbot, 2)
     panel.torsions.action.setChecked(True)
-    panel.torsions.list.selectRow(0)
+    _pick(panel)
     assert _grades(panel) == ["Red"] and not panel.torsions.reset.isEnabled()
     panel.torsions.plot.dragged.emit(180.0)  # eclipsed turned anti
     assert _grades(panel) == ["Green"] and _angle(panel) == 180
@@ -237,7 +246,7 @@ def test_the_plot_maps_its_width_to_angles(poses, qtbot) -> None:
 def test_a_turn_is_dropped_on_another_bond_conformer_or_row(poses, qtbot) -> None:
     panel = _open(poses, qtbot, 4)
     panel.torsions.action.setChecked(True)
-    panel.torsions.list.selectRow(0)
+    _pick(panel)
     panel.torsions.plot.dragged.emit(100.0)
     assert panel.torsions.turn() is not None
     panel.step(1)  # another conformer
@@ -252,14 +261,14 @@ def test_a_turn_is_dropped_on_another_bond_conformer_or_row(poses, qtbot) -> Non
 def test_the_row_s_conformers_are_ticks_on_the_plot(poses, qtbot) -> None:
     panel = _open(poses, qtbot, 4)
     panel.torsions.action.setChecked(True)
-    panel.torsions.list.selectRow(0)
+    _pick(panel)
     plot = panel.torsions.plot
     assert sorted(round(float(a)) % 360 for a in plot.ticks) == [0, 60, 180]
-    assert plot.green_share == "1 / 3 green"  # anti; gauche is amber in crystals, eclipsed red
+    assert "1 / 3 conformers green" in panel.torsions.bond.text()  # gauche is amber, eclipsed red
     panel2 = _open(poses, qtbot, 1)  # one conformer: no ticks
     panel2.torsions.action.setChecked(True)
-    panel2.torsions.list.selectRow(0)
-    assert len(panel2.torsions.plot.ticks) == 0 and panel2.torsions.plot.green_share == ""
+    _pick(panel2)
+    assert len(panel2.torsions.plot.ticks) == 0 and "conformers" not in panel2.torsions.bond.text()
 
 
 def test_a_turn_is_saved_with_the_document(poses, qtbot) -> None:
@@ -267,7 +276,7 @@ def test_a_turn_is_saved_with_the_document(poses, qtbot) -> None:
 
     panel = _open(poses, qtbot, 2)
     panel.torsions.action.setChecked(True)
-    panel.torsions.list.selectRow(0)
+    _pick(panel)
     panel.torsions.plot.dragged.emit(170.0)
     state = json.loads(json.dumps(panel.state()))
     assert state["torsion_turn"][1] == pytest.approx(170.0)
@@ -277,3 +286,30 @@ def test_a_turn_is_saved_with_the_document(poses, qtbot) -> None:
     assert _grades(panel) == ["Green"] and _angle(panel) == 170
     panel.torsions.set_turn(["junk", None])  # anything else is no turn
     assert panel.torsions.turn() is None
+
+
+def _ray_at(panel, bond: tuple[int, int], away: float = 0.0):
+    """A ray straight at *bond*'s middle (offset *away* Å sideways), from 20 Å off."""
+    xyz = panel.torsions._xyz
+    b, c = xyz[bond[0]], xyz[bond[1]]
+    axis = (c - b) / np.linalg.norm(c - b)
+    normal = np.cross(axis, [0.0, 0.0, 1.0] if abs(axis[2]) < 0.9 else [1.0, 0.0, 0.0])
+    normal /= np.linalg.norm(normal)
+    side = np.cross(axis, normal)
+    target = (b + c) / 2 + away * side
+    return target + 20 * normal, -normal
+
+
+def test_clicking_a_bond_picks_it(poses, qtbot) -> None:
+    panel = _open(poses, qtbot, 2)
+    panel.torsions.action.setChecked(True)
+    bond = panel.torsions.graded[0].torsion.bond
+    origin, direction = _ray_at(panel, bond)
+    assert not panel.torsions.claim(origin, direction, 5.0)  # an atom is nearer: not taken
+    assert panel.torsions.picked_bond() is None
+    assert not panel.torsions.claim(*_ray_at(panel, bond, away=1.0), np.inf)  # a miss
+    assert panel.torsions.claim(origin, direction, np.inf)
+    assert panel.torsions.picked_bond() == bond
+    assert "Red" in panel.torsions.bond.text() and panel.torsions.plot.hist is not None
+    panel.measure_action.setChecked(True)  # measuring keeps its clicks
+    assert not panel.renderer.click_claimer(origin, direction, np.inf)

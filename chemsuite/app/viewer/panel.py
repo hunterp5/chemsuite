@@ -247,6 +247,7 @@ class StructureViewer(ToolPanel):
         from ..render3d.renderer import MolRenderer
 
         self.renderer = MolRenderer()
+        self.renderer.click_claimer = lambda *ray: not self.measuring and self.torsions.claim(*ray)
         self.renderer.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
         self.overlay = MolOverlay(self.renderer)
         self.renderer.failed.connect(self._failed)
@@ -715,8 +716,7 @@ class StructureViewer(ToolPanel):
         self.refresh()
 
     def _torsion_picked(self) -> None:
-        """A bond was picked in the torsion list: widen its collar, show its histogram."""
-        self.torsions.picked_bond()
+        """A bond was picked or turned: widen its collar, show its histogram."""
         self.refresh()
 
     def measurement(self) -> str:

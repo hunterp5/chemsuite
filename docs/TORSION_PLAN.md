@@ -153,6 +153,10 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
   conformer or row puts it back; the turn is saved with the document. The ensemble is a rug of
   ticks under the grade band, colored by grade, with "k / n green" (`rotate.ensemble`). The plot
   moved to `app/viewer/torsion_plot.py`; `panel.py` grew by 3 lines (918).
+  **Redesigned 2026-12-11 (the user):** no bond list and no side pane. The pane sits under the
+  view: one line with the totals, and once a bond is picked its details (angle, grade, strain,
+  basis, seen, conformers green) and its histogram. Bonds are picked by clicking them
+  (`molview/pick.segment_hit`, through `MolRenderer.click_claimer`) or one of their atoms.
 - **Q5:** Fix Bad Torsions.
 - Later, optional: PDB-bound ligand histograms as a second set of statistics (bioactive poses as
   opposed to small-molecule crystals). Also: the same collars on a ligand in the Macromolecule

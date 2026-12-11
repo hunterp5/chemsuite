@@ -50,27 +50,25 @@ class TorsionPlot(QWidget):
 
     def __init__(self) -> None:
         super().__init__()
-        self.setMinimumHeight(130)
+        self.setFixedHeight(150)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.hist: np.ndarray | None = None
         self.angle: float | None = None
         self.grade = NO_DATA
         self.thresholds = Thresholds()
         self.ticks = np.empty(0)  # every conformer's angle, when the row has several
-        self.green_share = ""  # "7 / 10 green", with the ticks
         self.setToolTip(
             "How often crystal structures show this kind of bond at each angle, highest point "
             "at the top; the band along the bottom is the grade each angle would get, and the "
-            "line is the bond's own angle. Ticks under the band: each of the row's conformers, "
-            "with how many of them are green. Drag across the plot to turn the bond and see "
+            "line is the bond's own angle. Ticks under the band: each of the row's conformers."
+            " Drag across the plot to turn the bond and see "
             "how its grade changes"
         )
 
     def show_bond(self, hist: np.ndarray | None, angle: float | None, grade: str,
-                  ticks: np.ndarray | None = None, green_share: str = "") -> None:  # fmt: skip
+                  ticks: np.ndarray | None = None) -> None:  # fmt: skip
         self.hist, self.angle, self.grade = hist, angle, grade
         self.ticks = np.empty(0) if ticks is None else ticks
-        self.green_share = green_share
         self.setCursor(
             Qt.CursorShape.SizeHorCursor if hist is not None else Qt.CursorShape.ArrowCursor
         )
@@ -106,6 +104,8 @@ class TorsionPlot(QWidget):
         return plot.left() + (signed(angle) + 180.0) / 360.0 * plot.width()
 
     def paintEvent(self, _event) -> None:
+        if self.hist is None:  # no bond picked, or one without statistics: nothing to draw
+            return
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         text = self.palette().text().color()
@@ -124,8 +124,6 @@ class TorsionPlot(QWidget):
             left = min(max(x - width / 2, 0.0), self.width() - width)  # the end labels stay in
             p.setPen(text)
             p.drawText(QPointF(left, area.bottom() + metrics.ascent() + 4), label)
-        if self.hist is None:
-            return
         # the histogram's bins run 0-360°: turned to start at -180°
         values = np.roll(self.hist, -histogram.BINS // 2)
         xs = plot.left() + (np.arange(histogram.BINS) + 0.5) / histogram.BINS * plot.width()
@@ -153,11 +151,6 @@ class TorsionPlot(QWidget):
                 top = plot.bottom() + band + 3
                 p.setPen(QPen(QColor.fromRgbF(*COLORS[self._grade_of(value)]), 2))
                 p.drawLine(QPointF(x, top), QPointF(x, top + rug))
-            p.setPen(text)
-            if self.green_share:
-                width = metrics.horizontalAdvance(self.green_share)
-                p.drawText(QPointF(plot.right() - width - 4, plot.top() + metrics.ascent()),
-                           self.green_share)  # fmt: skip
         if self.angle is not None:
             x = self._x(plot, self.angle)
             p.setPen(QPen(QColor.fromRgbF(*COLORS[self.grade]), 2.5))

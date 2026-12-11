@@ -28,10 +28,14 @@ under the pointer.
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
+import numpy as np
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QWidget
 
 from chemsuite.molview.geometry import Scene
-from chemsuite.molview.pick import pick_sphere
+from chemsuite.molview.pick import pick_sphere, sphere_hit
 
 from .rhi_view import BOX, FLOAT2, FLOAT3, FLOAT4, QUAD, RhiView
 
@@ -44,6 +48,9 @@ class MolRenderer(RhiView):
         self._cylinders_buf = None
         self._sizes = (0, 0)
         self._upload = True
+        #: takes a click before the atom under it: called with the ray (origin, unit direction)
+        #: and how far along it the nearest atom is (inf: none); True when it took the click
+        self.click_claimer: Callable[[np.ndarray, np.ndarray, float], bool] | None = None
 
     # -- what to draw ---------------------------------------------------------------------------
     def set_scene(self, scene: Scene, *, fit: bool = False, orient: bool = False) -> None:
@@ -59,6 +66,15 @@ class MolRenderer(RhiView):
 
     def extent(self):
         return self.scene.positions, self.scene.radii
+
+    def claim_click(self, event, double: bool) -> bool:
+        claimer = self.click_claimer
+        if claimer is None or double or event.button() != Qt.MouseButton.LeftButton:
+            return False
+        pos = event.position()
+        origin, direction = self.camera.ray(pos.x(), pos.y(), self.width(), self.height())
+        depth = sphere_hit(origin, direction, self.scene.positions, self.scene.radii)[1]
+        return claimer(origin, direction, depth)
 
     def atom_at(self, x: float, y: float) -> int:
         origin, direction = self.camera.ray(x, y, self.width(), self.height())

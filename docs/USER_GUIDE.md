@@ -2303,8 +2303,8 @@ The **Torsions** button grades every rotatable bond of the conformer shown by ho
 crystal structures show that kind of bond at that angle. It is in the spirit of DataWarrior's
 Torsion Explorer, on statistics of chemsuite's own. Nothing has to be run first and nothing is
 written to the table. It works in 3D only, and only while one conformer of one row is drawn:
-with Overlay, Overlay Rows or several conformers picked, the collars and the list go away until
-one is drawn again.
+with Overlay, Overlay Rows or several conformers picked, the collars and the bond's details go
+away until one is drawn again.
 
 - **On the structure,** each rotatable bond gets a collar around its middle:
   - **green:** the angle is common for that kind of bond;
@@ -2313,36 +2313,35 @@ one is drawn again.
   - **gray:** no statistics for that bond.
 
   A rotatable bond is a single bond outside rings between two heavy atoms, neither of them
-  linear (as next to a triple bond), each with another heavy neighbor. Amide C–N bonds count, so a twisted amide is
-  caught. CF3 and tBu-like groups, which look the same however they turn, are left out.
-- **The list** beside the view gives every rotatable bond, worst first:
-  - **Bond** names its atoms as Sites of Metabolism names atoms, element and index counting
-    from zero (`C14–C20`), as the tooltip names them when pointing at an atom.
-  - **Angle** is in degrees, −180 to 180, measured from the neighbors the statistics use.
-  - **Grade** is green, amber or red.
-  - **Strain** is −RT ln of the bond's frequency relative to its histogram's highest point.
-    The line above the list sums it with the counts of red and amber bonds. It ranks how
-    unusual a pose's torsions are; it is not an energy.
-  - **Basis** says how much of the bond's surroundings its statistics match: two shells of
-    neighbors, one shell, the neighbors' elements only (**Elements**), the bond atoms only,
-    or their hybridization.
-  - **Seen** is how many crystal structures the statistics come from.
-- **Pick a bond** in the list, or click one of its atoms on the structure (click again to step
-  through the bonds at that atom), to widen its collar and draw its histogram under the list.
-  The bond stays picked while you step through the row's conformers; browsing to another row
-  drops it.
-  The histogram shows how often crystal structures show that kind of bond at each angle, with
-  a band along the bottom giving the grade each angle would get and a line at the bond's own
-  angle.
+  linear (as next to a triple bond), each with another heavy neighbor. Amide C–N bonds count,
+  so a twisted amide is caught. CF3 and tBu-like groups, which look the same however they turn, are left out.
+- **Under the view,** a line gives the conformer's **Total strain** (the strain of its bonds,
+  below, summed) and how many bonds are red and amber. It ranks how unusual a pose's torsions
+  are; it is not an energy.
+- **Click a bond** to pick it (or click one of its atoms; clicking again steps through the
+  bonds at that atom). Its collar widens, and the line under the view gives its details:
+  - its atoms, named as Sites of Metabolism names atoms, element and index counting from zero
+    (`C14–C20`), as the tooltip names them when pointing at an atom;
+  - its angle in degrees, −180 to 180, measured from the neighbors the statistics use;
+  - its grade, in its color;
+  - its **Strain**, −RT ln of its frequency relative to its histogram's highest point;
+  - how much of its surroundings the statistics match: two shells of neighbors, one shell,
+    the neighbors' elements only (**Elements**), the bond atoms only, or their
+    hybridization, and how many crystal structures they come from (**seen**).
+
+  Its histogram opens under that line: how often crystal structures show that kind of bond at
+  each angle, with a band along the bottom giving the grade each angle would get and a line at
+  the bond's own angle. A bond with no statistics has no histogram. The bond stays picked
+  while you step through the row's conformers; browsing to another row drops it.
 - **What if:** drag across the histogram to turn the picked bond to the angle under the
   pointer. The structure turns as you drag, moving the smaller side of the bond, and its
   collar, grade and strain follow. The turned structure is a copy drawn in place of the row's;
-  the table is not changed. **Reset Angle** under the histogram puts the bond back, as do
+  the table is not changed. **Reset Angle**, at the end of the line, puts the bond back, as do
   picking another bond, stepping to another conformer and browsing to another row. One bond is
   turned at a time.
 - **Conformers:** for a row with several conformers, each conformer's angle for the picked
-  bond is a tick under the histogram's band, with how many of them are green (for example
-  "1 / 3 green").
+  bond is a tick under the histogram's band, colored by its grade, and the bond's line says
+  how many of them are green (for example "1 / 3 conformers green").
 - **Grades:**
   - Green means at least 0.2 of the histogram's highest point.
   - Red means below 0.02.
@@ -2351,7 +2350,8 @@ one is drawn again.
 **Where the statistics come from.** chemsuite mined its own torsion library from the
 Crystallography Open Database's chemical structure collection (CC0; Vaitkus et al.,
 J. Cheminform. 2023). It used 99,604 distinct organic compounds whose entries COD marks
-valid, each compound counted once. Another 11,334 were held back to test it. The CSD and DataWarrior's own statistics are not used.
+valid, each compound counted once. Another 11,334 were held back to test it. The CSD and
+DataWarrior's own statistics are not used.
 
 **How well it works,** measured on PDB crystal ligands (Wang et al. 2023) the library never saw:
 
