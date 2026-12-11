@@ -679,7 +679,7 @@ class StructureViewer(ToolPanel):
     def describe_atom(self, atom: int) -> str:
         scene = self.renderer.scene
         symbol = Chem.GetPeriodicTable().GetElementSymbol(int(scene.atom_number[atom]))
-        text = f"{symbol}{int(scene.atom_index[atom]) + 1}"
+        text = f"{symbol}{int(scene.atom_index[atom])}"  # from zero, as the columns name atoms
         if self.sites.on:
             name = self.column_name()
             mol = self._structure(name, self.oid) if name and self.oid is not None else None

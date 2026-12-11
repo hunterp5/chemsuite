@@ -149,6 +149,17 @@ def test_collars_only_on_a_single_conformer(poses, qtbot) -> None:
     assert panel.torsions.list.rowCount() == 0
 
 
+def test_the_tooltip_names_atoms_as_the_list_does(poses, qtbot) -> None:
+    panel = _open(poses, qtbot, 3)
+    panel.torsions.action.setChecked(True)
+    scene = panel.renderer.scene
+    first = next(i for i in range(len(scene.atom_index)) if int(scene.atom_index[i]) == 1)
+    assert panel.describe_atom(first) == "C1"  # atom 1 of the amide, counted from zero
+    listing = panel.torsions.list
+    names = [listing.model().index(r, 0).data() for r in range(listing.rowCount())]
+    assert names == ["C1–N3"]
+
+
 def test_clicking_an_atom_picks_the_bond_through_it(poses, qtbot) -> None:
     panel = _open(poses, qtbot, 1)
     panel.torsions.action.setChecked(True)

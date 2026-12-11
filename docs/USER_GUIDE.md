@@ -2243,7 +2243,8 @@ the group instead (*and1*, *or1*); undefined centers have no label.
   [Superpose](#superpose) is drawn with the reference it was fitted to, as thin sticks with
   blue carbons.
 - **Mouse:** drag to turn, right-drag, middle-drag or Shift-drag to move, wheel to zoom. Pointing
-  at an atom names it (for example "N4"). Ctrl-click (⌘-click on macOS) an atom to add or remove
+  at an atom names it (for example "N4"), by its element and its index counting from zero, as
+  the Top Site, Worst Bond and other columns name atoms. Ctrl-click (⌘-click on macOS) an atom to add or remove
   its row from the selection (with Overlay Rows, the row that atom belongs to).
 - **Measure** (ruler): click two atoms for a distance, three for an angle, four for a dihedral; a
   fifth click starts again.
@@ -2315,7 +2316,7 @@ one is drawn again.
   caught. CF3 and tBu-like groups, which look the same however they turn, are left out.
 - **The list** beside the view gives every rotatable bond, worst first:
   - **Bond** names its atoms as Sites of Metabolism names atoms, element and index counting
-    from zero (`C14–C20`). The tooltip when pointing at an atom counts from one.
+    from zero (`C14–C20`), as the tooltip names them when pointing at an atom.
   - **Angle** is in degrees, −180 to 180, measured from the neighbors the statistics use.
   - **Grade** is green, amber or red.
   - **Strain** is −RT ln of the bond's frequency relative to its histogram's highest point.
