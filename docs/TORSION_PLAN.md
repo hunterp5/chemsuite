@@ -1,6 +1,7 @@
 # Torsion Explorer: each rotatable bond checked against crystal statistics
 
-Planned 2026-12-10. Phases Q0–Q5; nothing built yet.
+Planned 2026-12-10. Q0 measured 2026-12-11 ([torsions/q0-review.md](torsions/q0-review.md)); its
+gates await approval.
 
 ## Context
 
@@ -50,9 +51,9 @@ Decided with the user (2026-12-10):
   does. The fix is accepted only if no other bond turns red.
 
 ### The library build: `scripts/build_torsion_library.py`
-- Downloads COD SDFs into `samples/torsions/`, which is never committed.
-- Keeps an entry only if it is organic, has an R-factor of 0.05 or less, is not disordered, and
-  has 3D coordinates.
+- Reads COD's SDFs from local shards (`samples/torsions/cod/`), which are never committed.
+- Keeps entries COD marks valid with no issues, and their organic components of 4 to 100
+  heavy atoms. An R-factor filter (0.05 or less) waits on COD's metadata (see the Q0 review).
 - Mines torsions by key and smooths them with a von Mises kernel. It then writes the npz and
   manifest, plus a `NOTICE.txt` that credits COD (CC0) and the original authors. Target size is
   under about 10 MB.
@@ -104,15 +105,18 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
 - **Q0: benchmark and licenses first.**
   - Confirm that COD's molecule collection is CC0 and what its credit line asks for.
   - Build a first library and write `docs/torsions/q0-review.md`.
-  - Gates, to be frozen once you approve them:
+  - **Done 2026-12-11.** The measurements, the proposed gates and what changed from the draft
+    below are in [torsions/q0-review.md](torsions/q0-review.md). The draft's random-turn
+    distortion gate became two physics-based ones (eclipsed sp3 C–C, amide turned 90°).
+    `scripts/review/torsion_bench.py` is a script, like the conformer bench, not a pytest set.
+    COD's SDFs are synced into WSL and packed as shards in `samples/torsions/cod/`.
+  - Draft gates, superseded by the review's:
     - Held-out COD bonds: at least 95% not red.
     - Wang et al.'s 3,354 PDB crystal ligands (already used by the conformer bench), checked
       for measurement only: at least 85% of bonds green, under 3% red.
     - Distorted poses (one bond rotated 60–120° off) are flagged red or amber.
     - Coverage: at least 90% of drug-like rotatable bonds match a non-generic key level.
     - Speed: 1,000 molecules scored in under 2 s.
-  - `scripts/review/torsion_bench.py` runs as `-m bench`.
-  - RDKit's ETKDG torsion terms (BSD) can serve as a comparator here only.
 - **Q1:** the engine (`bonds`, `keys`, `library`, `score`) and the shipped data, with tests.
 - **Q2:** Browser torsion mode: collars, the pane, the histogram, picking.
 - **Q3:** the table tool, the strain columns, and conformer properties.
