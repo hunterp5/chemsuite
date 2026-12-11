@@ -25,7 +25,6 @@ never closes.
 from __future__ import annotations
 
 import math
-import re
 from collections.abc import Callable
 
 from PySide6.QtCore import QTimer
@@ -41,7 +40,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.analysis.units import MOLAR
 from chemsuite.app.document.tools import ToolContext, ToolPanel
 from chemsuite.core.table.events import Changed
 from chemsuite.doseresponse.batch import Curve, fit_curve
@@ -52,23 +50,14 @@ from chemsuite.doseresponse.report import FIXED, FLAGS, decode_fixed, encode_fix
 from .curve_view import CurveView
 from .part import FitSettings
 from .results import ID, PART_KEY, result_columns
+from .tool import POINTS_RE, points_column
 
 TOOL_ID = "doseresponse_review"
 TITLE = "Dose-Response Review"
-POINTS_RE = re.compile(r"^Points \((.+)\)$")
 REDRAW_MS = 50
 #: the range of a fixed parameter's box
 FIXED_RANGE = {"top": (-1e6, 1e6), "bottom": (-1e6, 1e6), "hill": (-HILL_BOUND, HILL_BOUND)}
 SUMMARY = ("potency", "ci", "Hill", "Top", "Bottom", "R²", "n", "Flags", "Curve class")
-
-
-def points_column(names: list[str]) -> str | None:
-    """The first column of points Fit Curves writes ("Points (µM)")."""
-    for name in names:
-        found = POINTS_RE.match(name)
-        if found and found.group(1) in MOLAR:
-            return name
-    return None
 
 
 def _number(value: float, digits: int = 3) -> str:

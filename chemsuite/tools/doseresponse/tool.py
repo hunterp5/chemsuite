@@ -17,7 +17,24 @@
 
 from __future__ import annotations
 
+import re
+
 from chemsuite.app.document.tools import Tool, ToolContext
+from chemsuite.core.table import Table
+
+#: the points column Fit Curves writes, "Points (µM)" (the unit checked by the review pane)
+POINTS_RE = re.compile(r"^Points \((M|mM|µM|nM|pM|fM)\)$")
+
+
+def points_column(names: list[str]) -> str | None:
+    """The first column of points Fit Curves writes."""
+    return next((name for name in names if POINTS_RE.match(name)), None)
+
+
+def _needs_points(table: Table) -> str:
+    if points_column(table.column_names) is None:
+        return "Needs a “Points (µM)” column, as Fit Curves writes"
+    return ""
 
 
 def _open(ctx: ToolContext):
@@ -55,6 +72,7 @@ REVIEW = Tool(
     menu=("Analyze", "Dose-Response"),
     open=_review,
     restore=_restore_review,
+    needs=_needs_points,
     tip="Each row's curve: leave points out and fix parameters, refitting the row.",
 )
 TOOLS = (FIT, REVIEW)

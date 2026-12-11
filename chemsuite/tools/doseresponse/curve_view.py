@@ -25,23 +25,16 @@ import pyqtgraph as pg
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QColor
 
+from chemsuite.app.plots.log_axis import PlotAxis
 from chemsuite.app.plots.panel import PLOT_BACKGROUND, PLOT_INK
 from chemsuite.doseresponse.batch import Curve
 from chemsuite.doseresponse.points import Points
-from chemsuite.plotting.style import DEFAULT_COLOR, log_tick_labels
+from chemsuite.plotting.style import DEFAULT_COLOR
 
 #: log units drawn beyond the tested concentrations on each side
 MARGIN = 0.3
 POINT_SIZE = 9
 CURVE_STEPS = 200
-
-
-class LogAxis(pg.AxisItem):
-    """Concentrations labeled as the plots label a log axis (decades as plain numbers)."""
-
-    def logTickStrings(self, values, scale, spacing) -> list[str]:
-        low, high = self.range
-        return log_tick_labels(list(values), abs(high - low))
 
 
 class CurveView(pg.PlotWidget):
@@ -51,7 +44,7 @@ class CurveView(pg.PlotWidget):
     pointClicked = Signal(int)
 
     def __init__(self) -> None:
-        super().__init__(axisItems={"bottom": LogAxis("bottom")})
+        super().__init__(axisItems={side: PlotAxis(side) for side in ("bottom", "left")})
         self.setBackground(PLOT_BACKGROUND)
         plot = self.getPlotItem()
         plot.setMenuEnabled(False)

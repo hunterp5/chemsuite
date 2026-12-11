@@ -87,7 +87,9 @@ class Tool:
     an empty path leaves the action for the window to place (Data ▸ Browser).
     ``requires`` names importable modules; a tool whose module is missing is shown disabled
     with the reason. ``needs_structures`` disables the tool while the table has no structure
-    column, ``needs_reactions`` while it has no reaction column. ``restore`` reopens a panel
+    column, ``needs_reactions`` while it has no reaction column, and ``needs`` (given the table,
+    the reason the tool cannot run there, "" when it can) for anything else, such as a column
+    another tool writes. :meth:`unavailable` gives the reason shown. ``restore`` reopens a panel
     saved with the document: a panel that should be saved is a ``ToolPanel`` whose ``tool_id``
     names the tool whose ``restore`` takes its ``state()``. ``aliases`` are former ids whose
     saved panels this tool restores (a tool that was renamed or merged into another).
@@ -104,6 +106,7 @@ class Tool:
     requires: tuple[str, ...] = ()
     needs_structures: bool = False
     needs_reactions: bool = False
+    needs: Callable[[Table], str] | None = None
     shortcut: str | None = None
     tip: str = ""
     restore: Callable[[ToolContext, dict], Any] | None = None
@@ -117,6 +120,19 @@ class Tool:
     def missing(self) -> list[str]:
         """Required modules that cannot be imported."""
         return [name for name in self.requires if importlib.util.find_spec(name) is None]
+
+    def unavailable(self, table: Table) -> str:
+        """Why the tool cannot run on *table* ("" when it can): the menu entry is grayed out
+        with this as its tooltip."""
+        missing = self.missing()
+        if missing:
+            return f"Needs {', '.join(missing)}, which is not installed"
+        kinds = {table.kind(name) for name in table.column_names}
+        if self.needs_structures and STRUCTURE not in kinds:
+            return "Needs a structure column"
+        if self.needs_reactions and REACTION not in kinds:
+            return "Needs a reaction column"
+        return self.needs(table) if self.needs is not None else ""
 
 
 class ToolContext:

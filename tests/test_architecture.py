@@ -73,6 +73,7 @@ TOOL_APP_IMPORTS = {
     "chemsuite.app.table.structure_copy",  # Copy as SMILES / molfile
     "chemsuite.app.sketcher",  # the structure editor, opened by tools that draw
     "chemsuite.app.plots.panel",  # plots opened by analysis tools
+    "chemsuite.app.plots.log_axis",  # the plots' log-axis labels (the dose-response curve)
     "chemsuite.app.viewer.panel",  # the Browser, opened by its tool
     "chemsuite.app.sketcher.reaction_text",  # the reaction field (shared with a filter card)
     "chemsuite.app.widgets.result_table",  # the sortable results table of analysis panels

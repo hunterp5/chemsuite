@@ -354,3 +354,18 @@ def test_in_display_order_follows_the_window_not_storage(chem) -> None:
         int(oids[1]),
     ]
     assert sorted(ctx.in_display_order(oids).tolist()) == sorted(oids.tolist()), "none lost"
+
+
+def test_a_tool_says_why_it_cannot_run_on_a_table() -> None:
+    from chemsuite.app.document.tools import Tool
+    from chemsuite.core.table import Table
+
+    table = Table.from_values({"ID": ["A"]})
+    plain = Tool(id="t", title="T", menu=(), open=lambda ctx: None)
+    assert plain.unavailable(table) == ""
+    drawn = Tool(id="t", title="T", menu=(), open=lambda ctx: None, needs_structures=True)
+    assert drawn.unavailable(table) == "Needs a structure column"
+    picky = Tool(id="t", title="T", menu=(), open=lambda ctx: None,
+                 needs=lambda t: "" if "Points" in t.column_names else "Needs points")  # fmt: skip
+    assert picky.unavailable(table) == "Needs points"
+    assert picky.unavailable(Table.from_values({"Points": ["1: 2"]})) == ""

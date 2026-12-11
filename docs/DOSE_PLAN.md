@@ -9,10 +9,10 @@ Families' F, Uni-pKa's U, Density's V and Trajectory Analysis' T.
 to count only identifiable curves ([dose/e0-review.md](dose/e0-review.md), E1 results).
 **E2 is done**: Analyze ▸ Dose-Response ▸ Fit Curves… writes a new compound table
 (`ToolContext.open_table` takes `parts=`). **E3 is built**: the Dose-Response Review pane opens
-with the results (`open_table`'s `tools=`). Two departures from the plan: Review Curves is not
-grayed out without a Points column (tools have no per-document availability, and adding one means
-growing `main_window.py` past its line budget); it says so in the status bar instead. And the
-pane shows the profile-likelihood CI while the table keeps the asymptotic one (E1, gate 4). Checking the
+with the results (`open_table`'s `tools=`), and is grayed out without a Points column
+(`Tool.needs`, a per-document availability check every tool can use, added 2026-12-11 with the
+user's approval). The pane shows the profile-likelihood CI while the table keeps the asymptotic
+one (E1, gate 4). Checking the
 sources corrected two things this plan was approved with; both are folded in below:
 - **Prism's default IC50 CI is profile likelihood**, not the asymptotic one (GraphPad's guide,
   "Asymmetrical confidence intervals", default since Prism 7). The asymptotic CI on logIC50 is

@@ -4239,7 +4239,8 @@ thresholds), so it saves and reopens with them. The **Dose-Response Review** pan
 it.
 
 **Review Curves** (Analyze ▸ Dose-Response ▸ Review Curves) shows the current row's curve. It
-works in any document with a **Points (…)** column; without one, the status bar says so.
+works in any document with a **Points (…)** column; without one, it is grayed out and its
+tooltip says why.
 
 - **The plot:** the points on a log concentration axis, the fitted curve, and the IC50 as a
   dashed line with its 95% CI as a band. A point left out of the fit is drawn hollow.

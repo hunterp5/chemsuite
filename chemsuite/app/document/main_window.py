@@ -871,15 +871,10 @@ class MainWindow(QMainWindow):
         if self._workspace is None:
             return
         table = self.workspace.table
-        has_structures = any(table.kind(n) == STRUCTURE for n in table.column_names)
-        has_reactions = any(table.kind(n) == REACTION for n in table.column_names)
         for tool in registered_tools():
-            ready = (
-                not tool.missing()
-                and (has_structures or not tool.needs_structures)
-                and (has_reactions or not tool.needs_reactions)
-            )
-            self._tool_actions[tool.id].setEnabled(ready)
+            why = tool.unavailable(table)
+            self._tool_actions[tool.id].setEnabled(not why)
+            self._tool_actions[tool.id].setToolTip(why or tool.tip)
         history = table.history
         self._undo.setEnabled(history.can_undo)
         self._redo.setEnabled(history.can_redo)

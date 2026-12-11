@@ -211,3 +211,15 @@ def test_the_profile_ci_holds_a_fixed_parameter(results) -> None:
     low, high = pane.values["ci"].text().removesuffix(" µM").split(" – ")
     assert float(low) == pytest.approx(10 ** expected[0], rel=2e-3)
     assert float(high) == pytest.approx(10 ** expected[1], rel=2e-3)
+
+
+def test_review_curves_is_grayed_out_without_points(window, qtbot) -> None:
+    action = window._tool_actions["doseresponse_review"]
+    assert not action.isEnabled() and "Points" in action.toolTip()
+    fit = window._tool_actions["doseresponse"]
+    assert fit.isEnabled()  # Fit Curves needs only number columns
+
+
+def test_review_curves_is_offered_in_a_results_document(results) -> None:
+    action = results._tool_actions["doseresponse_review"]
+    assert action.isEnabled() and "curve" in action.toolTip()
