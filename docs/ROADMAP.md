@@ -855,7 +855,8 @@ Done in this order. Each big phase (dose-response at least) starts in plan mode.
 2. **Dose-response curves**: a four-parameter Hill fit per compound on a log concentration
    axis, with IC50/EC50 and its confidence interval, Hill slope, top and bottom, written back
    as columns. Prism's core job; nothing in chemsuite fits one today. **Plan approved
-   2026-12-10: [DOSE_PLAN.md](DOSE_PLAN.md)**, phases E0–E4; E0 has started.
+   2026-12-10: [DOSE_PLAN.md](DOSE_PLAN.md)**, phases E0–E4; E0 and E1 (the engine) are
+   done, E2 (Analyze ▸ Dose-Response ▸ Fit Curves…) is built.
 3. **Heatmap kind**: rows × columns of values (compounds × assays, selectivity panels),
    optionally clustered with dendrograms; the Statistics correlation matrix drawn as one
    (today it is a colored `QTableWidget`).

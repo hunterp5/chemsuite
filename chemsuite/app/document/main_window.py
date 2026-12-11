@@ -654,9 +654,10 @@ class MainWindow(QMainWindow):
         data.addMenu(search)
         filters = self.filter_dock.toggleViewAction()  # shows or hides the pane, unticked
         data.addAction(A("view.filters", "&Filters", filters.trigger, "Ctrl+Shift+F"))
-        analyze = _menu(bar, "&Analyze")  # Scoring ▸, Cluster | SAR ▸ | QSAR ▸
-        scoring, clusters_end = _menu(analyze, "S&coring"), analyze.addSeparator()
-        sar, qsar = _menu(analyze, "S&AR"), _menu(analyze, "&QSAR")
+        analyze = _menu(bar, "&Analyze")  # Scoring ▸, Dose-Response ▸, Cluster | SAR ▸ | QSAR ▸
+        scoring, dose = _menu(analyze, "S&coring"), _menu(analyze, "&Dose-Response")
+        clusters_end, sar = analyze.addSeparator(), _menu(analyze, "S&AR")
+        qsar = _menu(analyze, "&QSAR")
         plot = _menu(bar, "&Plot")  # the plot types | Dimensionality Reduction ▸, …
         plots_end = plot.addSeparator()
         dimred = _menu(plot, "&Dimensionality Reduction")  # the maps and the SOM
@@ -676,6 +677,7 @@ class MainWindow(QMainWindow):
             ("Data", "Search"): search,
             ("Analyze",): analyze,
             ("Analyze", "Scoring"): scoring,
+            ("Analyze", "Dose-Response"): dose,
             ("Analyze", "SAR"): sar,
             ("Analyze", "QSAR"): qsar,
             ("Plot",): plot,
@@ -1260,9 +1262,10 @@ class MainWindow(QMainWindow):
     def copy_selected_rows_to_new_document(self) -> MainWindow | None:
         return file_actions.rows_to_new_document(self, "selected")
 
-    def open_table(self, table: Table, message: str = "") -> MainWindow:
-        """A new, unsaved document window holding *table* (a tool's results)."""
-        window = MainWindow(self._runner, self._images, Workspace(table, unsaved=True))
+    def open_table(self, table: Table, message: str = "", parts: dict | None = None) -> MainWindow:
+        """A new, unsaved document window of *table* (a tool's results) and its *parts*."""
+        workspace = Workspace(table, extras=dict(parts) if parts else None, unsaved=True)
+        window = MainWindow(self._runner, self._images, workspace)
         window.show()
         if message:
             window.show_message(message)

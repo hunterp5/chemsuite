@@ -178,7 +178,7 @@ def test_rgroup_library_enumerates_every_combination(chem, qtbot) -> None:
     dialog.refresh()
     assert dialog.primary.text() == "Enumerate 2 Combinations"
     opened = []
-    chem.open_table = lambda table, message="": opened.append((table, message))
+    chem.open_table = lambda table, message="", parts=None: opened.append((table, message))
     dialog.run()
     qtbot.waitUntil(lambda: bool(opened), timeout=20_000)
     library, message = opened[0]
@@ -242,7 +242,7 @@ def _brics(chem, qtbot, smallest: int = 3) -> None:
 
 def _recombined(chem, qtbot, dialog) -> tuple[list, str]:
     opened: list = []
-    chem.open_table = lambda table, message="": opened.append((table, message))
+    chem.open_table = lambda table, message="", parts=None: opened.append((table, message))
     dialog.run()
     qtbot.waitUntil(lambda: bool(opened), timeout=20_000)
     return opened, chem.statusBar().currentMessage()
@@ -350,7 +350,7 @@ def test_prepare_reagents_writes_a_fragment_column(reagents, qtbot) -> None:
 def test_prepare_reagents_opens_a_new_window_of_fragments(reagents, qtbot) -> None:
     dialog = reagents.open_tool("prepare-reagents")
     opened: list = []
-    reagents.open_table = lambda table, message="": opened.append((table, message))
+    reagents.open_table = lambda table, message="", parts=None: opened.append((table, message))
     dialog.run()
     qtbot.waitUntil(lambda: bool(opened), timeout=20_000)
     prepared, message = opened[0]
@@ -378,7 +378,7 @@ def test_prepare_reagents_groups_its_kinds_and_describes_them(reagents) -> None:
 
 def _library(chem, qtbot, dialog) -> tuple:
     opened: list = []
-    chem.open_table = lambda table, message="": opened.append((table, message))
+    chem.open_table = lambda table, message="", parts=None: opened.append((table, message))
     dialog.run()
     qtbot.waitUntil(lambda: bool(opened), timeout=20_000)
     return opened[0]

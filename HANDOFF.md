@@ -114,6 +114,11 @@ other machine can pick it up. Update it at the end of a session that leaves work
     basename and needs the subfolder paths (`prepare/prepare_dialog`, `align/superpose`, ...).
     Any import of `chemsuite.simulate` or a moved bridge module there needs the new path.
 
+- **Known failure: `tests/app/document/test_tools.py::test_menu_bar_order`** (seen 2026-12-11).
+  Commit 0a83c38 (Activity Cliffs) put "Activity Cliffs…" in the Plot menu's first group, and
+  the test's Plot list was not updated. The menus are right; the test's expected list needs the
+  new entry.
+
 - **Known failure, Windows only: `pytest -n` kills its workers on GUI files** (seen 2026-12-06).
   The selected set run as CLAUDE.md prescribes (`-n 8 --dist loadfile`) ends with workers dying
   — `Windows fatal exception: access violation`, `[gw4] node down: Not properly terminated`,

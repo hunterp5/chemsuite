@@ -209,7 +209,7 @@ class TestThePane:
         pane.reload()
         assert pane.molecules_button.isEnabled()
         opened: list = []
-        window.open_table = lambda table, message="": opened.append((table, message))
+        window.open_table = lambda table, message="", parts=None: opened.append((table, message))
         pane.open_molecules()
         table, message = opened[0]
         assert len(table) == 2

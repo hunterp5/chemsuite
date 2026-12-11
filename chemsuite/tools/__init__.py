@@ -47,6 +47,7 @@ TOOL_MODULES: tuple[str, ...] = (
     "chemsuite.tools.qsar.tool",
     "chemsuite.tools.mpo.tool",
     "chemsuite.tools.selectivity.tool",
+    "chemsuite.tools.doseresponse.tool",
     "chemsuite.tools.space.tool",
     "chemsuite.tools.utilities.tool",
     "chemsuite.tools.notepad.tool",  # after Calculator, which goes above it

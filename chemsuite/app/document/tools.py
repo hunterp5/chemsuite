@@ -636,9 +636,14 @@ class ToolContext:
         """
         return self._window.append_compound(text)
 
-    def open_table(self, table: Table, message: str = "") -> Any:
-        """Show *table* (e.g. an enumerated library) in a new, unsaved document window."""
-        return self._window.open_table(table, message)
+    def open_table(
+        self, table: Table, message: str = "", *, parts: Mapping[str, Any] | None = None
+    ) -> Any:
+        """Show *table* (e.g. an enumerated library) in a new, unsaved document window.
+
+        *parts* seeds the new document's parts (key -> what :meth:`document_part`'s ``make``
+        is handed), so settings travel with the results and are saved with them."""
+        return self._window.open_table(table, message, dict(parts) if parts else None)
 
     def pair_scatter(self) -> PairScatter:
         """A scatter plot of compound pairs (a SAS map), for a panel to place."""

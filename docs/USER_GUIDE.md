@@ -47,7 +47,7 @@ Each document has its own window. From top to bottom:
   | Data | Table ▸ and Lists ▸; Standardize Values, Bin Values and Random ▸ (Random Numbers and Random Rows); Calculator and Notepad; Search ▸ and Filters; Browser |
   | Data ▸ Table | Operations ▸ (Add Compound, Add Rows, Add Column, Split Column, Join Columns), Statistics |
   | Data ▸ Search | Search Rows, Find and Replace, Advanced Search, Structure and Reaction Search, Clear Highlighting, Show All Rows |
-  | Analyze | Scoring ▸ (MPO Score, Selectivity) and Cluster; SAR ▸ (SAR Matrix, Free-Wilson, Hansch, Matched Pairs, Scaffold Tree); QSAR ▸ (Auto QSAR, Apply Model, Refine Model) |
+  | Analyze | Scoring ▸ (MPO Score, Selectivity), Dose-Response ▸ (Fit Curves) and Cluster; SAR ▸ (SAR Matrix, Free-Wilson, Hansch, Matched Pairs, Scaffold Tree); QSAR ▸ (Auto QSAR, Apply Model, Refine Model) |
   | Plot | Scatter, Line, Bar Chart, Histogram, Box Plot, Density, Radar, 3D Scatter, 3D Landscape, Activity Cliffs; Dimensionality Reduction ▸, Chemical Space ▸, MedChem ▸ |
   | Plot ▸ Dimensionality Reduction | PCA, UMAP, t-SNE, PaCMAP; Self-Organizing Map, Generative Topographic Map |
   | Plot ▸ Chemical Space | Constellation Plot, TMAP, Chemical Space Network |
@@ -4170,6 +4170,72 @@ log selectivity (1 = 10-fold).
 - **Narrow Window.** **Flag** adds a **Narrow window** column marking potent compounds (at
   least **Potent at**, or at most for concentrations) whose selectivity is below **Window
   below**.
+
+### Dose-Response
+
+Analyze ▸ Dose-Response ▸ Fit Curves… fits a curve to each compound's concentration–response
+points and opens the results in a new document, one row per compound. The table it reads is
+not changed.
+
+- **Layout.** **Long**: one row per point, with **Compound**, **Concentration** and
+  **Response** columns. Rows with the same compound are its points, replicates included.
+  **Wide**: one row per compound and one column per concentration. Tick the **Responses**
+  and give each one's concentration. It is filled in from the header when the header names
+  one, such as "% inh 10 nM", converted to the **Unit**. Rows sharing a compound name are
+  pooled as replicates.
+- **Structure** copies each compound's first structure into the results.
+- **Unit** is the unit of the concentrations (M to fM). Changing it converts the
+  concentrations already given.
+- Points with a blank response, a blank compound name, or a concentration not above 0 are
+  skipped, and the status bar counts them.
+- **Method.** **Potency** names the midpoint IC50 or EC50. **Responses are %** turns on the
+  "top/bottom off" flag. **Top**, **Bottom** and **Hill** can each be **Fixed at** a value.
+  A fixed Hill slope is positive when the response rises with concentration (% inhibition)
+  and negative when it falls (% activity).
+- **The model** is the four-parameter logistic, GraphPad Prism's "log(inhibitor) vs.
+  response, variable slope": `y = Bottom + (Top − Bottom) / (1 + 10^((logIC50 − log c) ·
+  Hill))`. It is fitted by least squares to every point, unweighted.
+- **More Options** sets the flag thresholds: **Inactive below** (30, in response units),
+  **Poor fit below R²** (0.8), **Shallow below |Hill|** (0.5), **Steep above |Hill|** (3) and
+  **Wide CI above** (1 log unit, 10-fold).
+
+The results have these columns:
+
+- **ID** and **Structure**.
+- **IC50 (µM)** with an **IC50 qualifier**. When the fitted IC50 lies outside the tested
+  range, the column holds the highest or lowest concentration tested, marked ">" or "<". An
+  inactive compound is reported as ">" the highest.
+- **pIC50**, −log10 of the molar IC50. With a qualifier its direction is reversed: an IC50
+  "> 30 µM" is a pIC50 below 4.52.
+- **95% CI low** and **high**: the asymptotic interval on log IC50, turned back into
+  concentrations. They are blank when the IC50 is qualified.
+- **Hill**, **Top**, **Bottom**, **R²**, and **n** (the number of points fitted). The first
+  four are blank for an inactive compound.
+- **Flags**, joined with "; ":
+  - **inactive**: the response changes less than the threshold.
+  - **no fit**: too few points: a fit needs more points than free parameters, at two or more
+    concentrations.
+  - **extrapolated**: the IC50 is outside the tested range.
+  - **incomplete**: fewer than two points on a plateau.
+  - **shallow** and **steep**: the Hill slope.
+  - **poor fit**: R² below the threshold.
+  - **wide CI**: the interval is wider than the threshold or open.
+  - **top/bottom off**: on % data, a free top outside 70–130 or a free bottom outside −30
+    to 30.
+- **Curve class**, after Inglese et al. (*PNAS* 2006, 103, 11473):
+  - **1a**: complete, full response.
+  - **1b**: complete, partial response.
+  - **2a** and **2b**: incomplete; 2a has a full response and a good fit.
+  - **3**: activity at the highest concentration only.
+  - **4**: inactive.
+
+  A "−" marks a curve whose response falls as the concentration rises.
+- **Points (µM)**: the points as text, `0.01: 5.2; 0.03: 12`. A point marked `×` is left
+  out of the fit.
+- **Fixed**: the fixed parameters, such as `bottom=0; top=100`.
+
+The new document keeps how its curves were fitted (unit, potency name, % data and
+thresholds), so it saves and reopens with them.
 
 ### Bin Values
 

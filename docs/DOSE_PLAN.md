@@ -4,10 +4,11 @@ Plan approved 2026-12-10. ROADMAP §7.0j item 2. The phases are E0–E4 ("E" for
 apart from Alignment's A, Pharmacophores' H, Prepare's P, Loops' L, MD's D, Minimize's M,
 Families' F, Uni-pKa's U, Density's V and Trajectory Analysis' T.
 
-**Status (2026-12-11):** E0 is done and its gates frozen (2026-12-10). **E1 is built**
-(`chemsuite/doseresponse/`): gates 2–5 pass; gate 1 fails as frozen on 57 curves that are not
-identifiable from their data, and an amendment waits for the user's ruling
-([dose/e0-review.md](dose/e0-review.md), E1 results). Checking the
+**Status (2026-12-11):** E0 is done and its gates frozen (2026-12-10). **E1 is done**
+(`chemsuite/doseresponse/`): every gate passes, gate 1 as amended by the user on 2026-12-11
+to count only identifiable curves ([dose/e0-review.md](dose/e0-review.md), E1 results).
+**E2 is built**: Analyze ▸ Dose-Response ▸ Fit Curves… writes a new compound table, and
+`ToolContext.open_table` takes `parts=` (its `tools=` waits for the review panel, E3). Checking the
 sources corrected two things this plan was approved with; both are folded in below:
 - **Prism's default IC50 CI is profile likelihood**, not the asymptotic one (GraphPad's guide,
   "Asymmetrical confidence intervals", default since Prism 7). The asymptotic CI on logIC50 is

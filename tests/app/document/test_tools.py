@@ -71,7 +71,7 @@ def test_menu_bar_order(window) -> None:
         ["Search", "Filters"],
         ["Browser"],
     ]
-    assert _groups(analyze) == [["Scoring", "Cluster…"], ["SAR", "QSAR"]]
+    assert _groups(analyze) == [["Scoring", "Dose-Response", "Cluster…"], ["SAR", "QSAR"]]
     assert _groups(plot) == [
         ["Scatter", "Line", "Bar Chart", "Histogram", "Box Plot", "Density", "Radar",
          "3D Scatter", "3D Landscape"],

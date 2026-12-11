@@ -140,7 +140,7 @@ On such a curve the SSE surface is a ridge: plateau, hill and logIC50 trade agai
 so two correct optimizers (or drc from two starts) part by more than 1e-3. Like the recovery
 gate replaced in E0, gate 1 as frozen measures identifiability, not the fitter.
 
-**Proposed (awaiting the user's ruling):** gate 1 counts only the curves that neither fit flags
+**Approved by the user (2026-12-11), so gate 1 passes as amended:** gate 1 counts only the curves that neither fit flags
 `shallow`, `steep`, `wide CI` or at the hill bound (1,654 of the 2,000 complete curves; agreement
 there is 100%); gate 2 stays over every curve; and a new check holds that every curve left out of
 gate 1 carries such a flag (57 of 57 do).
@@ -151,5 +151,5 @@ What a chemist will see on these curves: a shallow, ill-determined curve can sti
 
 ## Next
 
-E1 (the engine, `chemsuite/doseresponse/`, tests in `tests/doseresponse/`) is built; it is done
-once the user rules on gate 1. E2 follows.
+E1 (the engine, `chemsuite/doseresponse/`, tests in `tests/doseresponse/`) is done: the
+amendment to gate 1 was approved on 2026-12-11. E2, the Fit Curves tool, follows.
