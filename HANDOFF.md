@@ -19,12 +19,26 @@ other machine can pick it up. Update it at the end of a session that leaves work
   - **Contexts are cached, not just systems**: a `CustomGBForce`'s kernels compile when its
     Context is made, so the first pose of a complex costs 4.6 s and the rest 0.62 s (2,642
     atoms, CPU). Caching systems alone, as the plan first said, would have failed gate 7.
-  - **Owed: the user's decision on gate 8.** Its 1e-6 kcal/mol repeat tolerance cannot be met
-    on the CPU platform: two identical runs differ by 3.4e-4 in the **GB term only**, because
-    OpenMM sums `CustomGBForce` across threads in single precision. The Reference platform is
-    bit-exact. Nothing in chemsuite is nondeterministic. The options are in
-    `docs/gbsa/g0-review.md` under "What G1 found"; the engine's test currently asserts 1e-2 on
-    the CPU platform.
+  - **Gate 8 was revised with the user on 2026-12-11** and the review says so: the repeat
+    tolerance is **1e-2 kcal/mol on the CPU platform** and stays **1e-6 on Reference**. Both
+    clauses are asserted on the real complex in `test_gbsa.py`. The cause of the CPU wobble is
+    OpenMM summing `CustomGBForce` over its threads in single precision, in completion order —
+    the GB term alone moves, by 3.4e-4; no chemsuite code is nondeterministic.
+  - **G2 (Rescore with MM/GBSA in the Poses panel) was started and is on hold at the user's
+    request (2026-12-11).** `chemsuite/tools/macromolecule/dock/gbsa.py` is written but
+    **does not work yet and is not committed** — it is untracked, so it will not travel to the
+    other machine. Nothing imports it, so the tree is unaffected. What is known wrong in it:
+    `ctx.run` takes `(label, work, done)`, not the keyword form it uses; the workspace keeps a
+    run with `add_docked` (or the panel's `dock.show_poses`), not `add_poses`; and
+    `parts.included`/`parts.excluded` are called clumsily (the structure is read twice).
+    Still to do for G2: wire MM/GBSA into `RescoreDialog`'s `SCORING` segmented control
+    (`dock/dock_dialog.py`, which already has the protein, run and pose plumbing), decide what
+    the Affinity column says for a ΔE run, tests under `tests/tools/macromolecule/`, and the
+    `docs/USER_GUIDE.md` entry in the same commit. The plan's design notes are in
+    `docs/GBSA_PLAN.md` under G2.
+  - **Not offered, deliberately:** the pre-score minimization the plan sketched. G0 could not
+    measure whether it helps the ranking and the engine does not implement it, so there is no
+    checkbox for it; `GbsaSpec.minimize` exists but is not acted on yet.
 
 - **MM/GBSA G0 (for reference): the comparator and the frozen gates.**
   - Plan: `docs/GBSA_PLAN.md` (phases G0–G4, ROADMAP §7a item 6's end-point half). Decided with

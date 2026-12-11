@@ -201,6 +201,8 @@ PYTHON = os.environ.get("CHEMSUITE_OPENMM_PYTHON", "")
 #: for a ~4,700-atom complex; T4 lysozyme is 2,642 atoms and takes about 0.65 s, so this has
 #: room for a loaded machine without passing a regression that matters.
 PER_POSE_S = 2.0
+#: gate 8: kcal/mol between two runs of one pose, per platform
+REPEAT_CPU, REPEAT_REFERENCE = 1e-2, 1e-6
 
 
 @pytest.mark.openmm
@@ -233,19 +235,20 @@ def test_a_real_complex_scores_with_its_bonded_terms_cancelling() -> None:
         started = time.perf_counter()
         again = worker.gbsa(system, forcefield, xyz, ligand, platform="CPU")
         seconds = time.perf_counter() - started
+        exact = [
+            worker.gbsa(system, forcefield, xyz, ligand, platform="Reference") for _ in range(2)
+        ]
     finally:
         worker.close()
     assert abs(result.delta.bonded) < 1e-6  # gate 3, on a real system
     assert result.delta.vdw < 0 and result.delta.gb > 0  # packing pays, desolvation costs
     assert -200 < result.total < 0
     assert result.fallbacks == ()  # JZ4 is C, H and O only
-    # Gate 8 asks for 1e-6 kcal/mol between two runs of one pose. On the **Reference** platform
-    # that holds exactly (spread 0). On the **CPU** platform, which is what the app uses, only
-    # the GB term wobbles — 3.4e-4 kcal/mol on a 2,642-atom complex — because OpenMM sums
-    # CustomGBForce across threads in single precision and in whatever order they finish. It is
-    # the platform, not this engine: every other term is bit-exact. The gate's number is
-    # therefore being put back to the user (see HANDOFF.md); this holds the measured reality so
-    # that a real regression still fails.
-    assert again.total == pytest.approx(result.total, abs=1e-2)
+    # Gate 8, both clauses (revised 2026-12-11): the CPU platform repeats a pose to 1e-2
+    # kcal/mol, and the Reference platform exactly. OpenMM sums CustomGBForce over its CPU
+    # threads in single precision in completion order, so the GB term there moves by about
+    # 3e-4; nothing in chemsuite is nondeterministic, which is what the Reference pair shows.
+    assert again.total == pytest.approx(result.total, abs=REPEAT_CPU)
+    assert exact[1].total == pytest.approx(exact[0].total, abs=REPEAT_REFERENCE)
     print(f"\n{system.n_atoms} atoms, {seconds:.2f} s a pose once the Contexts are made")
     assert seconds < PER_POSE_S  # gate 7

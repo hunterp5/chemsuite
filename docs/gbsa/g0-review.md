@@ -140,7 +140,7 @@ gate 6 is not the gate that would catch a nonpolar mistake. Gate 4 is.
 | 5 | GB radii match tleap's mbondi3 on **every atom**, and a ligand carrying Cl, Br or I is **scored with a note naming the fallback**, never silently | measured: 0 of 4,689 differ; the halogens have no GBn2 parameters |
 | 6 | Spearman ρ against the measured affinities on tyk2's 13 ligands is **≥ 0.75** — `MMPBSA.py`'s own 0.769, less rounding — on the same poses | a paired comparison on identical inputs: our engine should not rank worse than the reference it reproduces. Not an accuracy claim; the interval on 13 ligands is 0.29–0.98 |
 | 7 | **Speed: ≤ 2 s per pose** for a ~4,700-atom complex on the CPU platform, GB build included | the Reference platform took far longer; the CPU platform is what the app uses, and a pose set of 50 should score inside two minutes |
-| 8 | Deterministic: the same pose twice gives the same ΔE to **10⁻⁶ kcal/mol**, and the CPU and CUDA platforms agree to **≤ 0.05 kcal/mol** | single-precision GPU arithmetic on a term of this size |
+| 8 | Deterministic: the same pose twice gives the same ΔE to **10⁻⁶ kcal/mol on the Reference platform** and to **10⁻² on the CPU platform**, and the CPU and CUDA platforms agree to **≤ 0.05 kcal/mol** | **revised 2026-12-11, with the user's decision** (it read 10⁻⁶ everywhere when frozen). OpenMM sums `CustomGBForce` over its CPU threads in single precision in completion order, so the CPU platform repeats a GB term only to about 3e-4 kcal/mol; Reference is bit-exact and holds the strict clause. Forcing one thread would make the CPU platform exact and put gate 7 at risk, and testing Reference alone would gate a platform the app never uses |
 | 9 | A ligand OpenFF cannot parameterize is **refused by name** (a `Problems` entry), never scored as zero | the worker's existing contract for a system it cannot build |
 
 ## What G1 found about the gates (2026-12-11, after they were frozen)
@@ -158,11 +158,12 @@ Two of the nine met reality when the engine was built:
   whatever order they finish. Nothing in chemsuite's own code is nondeterministic, and
   3e-4 kcal/mol is four orders below anything a chemist reads off a ranking.
 
-  **This needs the user's decision, not a quiet edit**, because the gate was frozen at 1e-6.
-  The options are: relax the repeat clause to 1e-2 kcal/mol on the CPU platform and keep 1e-6
-  on Reference, which is what the engine's test currently asserts; force the CPU platform to
-  one thread, which makes it exact and much slower (gate 7 would then be at risk); or test
-  determinism on Reference only, which would gate a platform the app never uses.
+  **Decided by the user on 2026-12-11**: the repeat clause is 1e-2 kcal/mol on the CPU platform
+  and stays 1e-6 on Reference, and gate 8 above is revised to say so. Both halves are asserted
+  on a real complex in `test_gbsa.py`, so the strict clause is still tested where it holds
+  rather than dropped. The two alternatives were rejected for the reasons in the gate's row:
+  one CPU thread would risk gate 7, and testing Reference alone would gate a platform the app
+  never uses.
 
 **Gate 7 (speed) was the one number G0 could not measure**, because the engine does not exist
 and the Reference platform, which G0 used for exactness, is not what will run it: 63 s a complex
