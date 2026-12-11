@@ -213,6 +213,12 @@ user asks.
   dependency, is the reader, behind chemsuite's own header pre-check, which refuses a map whose
   float32 size on the larger of its stored and cell grids passes 1 GiB before gemmi allocates.
   No comparator (mrcfile, scikit-image) becomes a dependency. The V1 gates are frozen.
+- Torsion Explorer (Q0, gates frozen 2026-12-11, `docs/torsions/q0-review.md`): chemsuite's own
+  torsion library mined from COD's chemical structure collection (CC0; cite Vaitkus et al.,
+  J. Cheminform. 2023, and credit the original authors in a NOTICE). The CSD, DataWarrior's
+  statistics and the Hamburg Torsion Library (no license stated) are never used. COD's SDFs
+  live in `samples/torsions/` and are never committed; Wang's ligands are measurement only.
+  Coverage (90% of bonds read with neighbors) is Q1 work, not frozen.
 - The user's email is private; never put it in requests to outside services.
 
 ## Two machines

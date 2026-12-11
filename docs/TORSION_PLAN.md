@@ -1,7 +1,7 @@
 # Torsion Explorer: each rotatable bond checked against crystal statistics
 
-Planned 2026-12-10. Q0 measured 2026-12-11 ([torsions/q0-review.md](torsions/q0-review.md)); its
-gates await approval.
+Planned 2026-12-10. Q0 done 2026-12-11 ([torsions/q0-review.md](torsions/q0-review.md)), its gates
+frozen; Q1 is next.
 
 ## Context
 
@@ -118,6 +118,13 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
     - Coverage: at least 90% of drug-like rotatable bonds match a non-generic key level.
     - Speed: 1,000 molecules scored in under 2 s.
 - **Q1:** the engine (`bonds`, `keys`, `library`, `score`) and the shipped data, with tests.
+  Coverage is Q1 work (the user's call, 2026-12-11): at least 90% of Wang's ligand bonds read
+  with their neighbors (one or two shells), against 74.6% in Q0. Candidates: a level between one
+  shell and the bond atoms (neighbors typed by element and aromaticity only), pooling counts
+  across levels, PDB-bound ligand statistics. Also in Q1: a wider kernel or per-level threshold
+  for sp3–sp3 keys (the red CH2–CH2 bonds), one more try at COD's R-factor metadata, and the
+  Wang half split in `scripts/review/torsion_bench.py`. Every frozen gate is measured again
+  after these changes.
 - **Q2:** Browser torsion mode: collars, the pane, the histogram, picking.
 - **Q3:** the table tool, the strain columns, and conformer properties.
 - **Q4:** the what-if drag and the ensemble view.

@@ -1,7 +1,7 @@
-# Torsion Explorer Q0: the library measured, and the gates proposed
+# Torsion Explorer Q0: the library measured, and the gates frozen
 
-Q0 of [TORSION_PLAN.md](../TORSION_PLAN.md), 2026-12-11. The gates below are **proposed, not frozen**:
-the user approves them before Q1 starts.
+Q0 of [TORSION_PLAN.md](../TORSION_PLAN.md), 2026-12-11. **The user approved the gates on
+2026-12-11: the six that pass are frozen, and coverage is Q1 work** (see below).
 
 ## Data and licenses
 
@@ -125,9 +125,9 @@ The most common is sp3 CH2–CH2, with 115 of the 418 red bonds. Measured, their
 - So the red CH2–CH2 bonds are partly real strain and partly a strict library. A wider kernel or
   a per-level threshold for sp3–sp3 keys is Q1 work, and this table is measured again after it.
 
-## Proposed gates (frozen once approved)
+## Gates (frozen 2026-12-11)
 
-Wang gates are measured on half B.
+Wang gates are measured on half B. Coverage was not frozen: the user made reaching it Q1 work.
 
 | Gate | Proposed | Measured | Margin |
 |---|---|---|---|
@@ -154,7 +154,7 @@ Wang gates are measured on half B.
     reason above.
   - Wang is split so its gates are not measured on the data that chose the settings.
 
-## Settled in Q0, pending the gates
+## Settled in Q0
 
 - **Minimum count 20 and thresholds 0.2 / 0.02**, chosen on Wang half A.
 - **`scripts/review/torsion_bench.py` is a script**, like the conformer bench, not a `-m bench`
