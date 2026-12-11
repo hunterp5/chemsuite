@@ -139,6 +139,7 @@ docking's first pass, and pharmacophores H0–H3. Against Schrödinger, MOE and 
 - **Torsion strain on conformers** — only CONFORGE mentions strain. A strain filter (the CSD
   torsion library, or Guba et al. 2016) is a cheap, high-value screen that catches physically
   implausible docked poses, and it would improve docking output without touching the docking.
+  **Planned** (2026-12-10, [TORSION_PLAN.md](TORSION_PLAN.md)): our own library mined from COD.
 - **MD** — **built** (§7a 5, [MD_PLAN.md](MD_PLAN.md)): D0–D5 done, D6's zinc model in flight as
   of 2026-12-09. Ligand parameters are **not** a gap: `simulate/spec.py` uses OpenFF Sage 2.3.0
   through `openmmforcefields`, with NAGL AM1BCC charges, in OpenMM's own interpreter.

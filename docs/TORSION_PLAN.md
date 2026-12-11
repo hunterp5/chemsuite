@@ -1,0 +1,148 @@
+# Torsion Explorer: each rotatable bond checked against crystal statistics
+
+Planned 2026-12-10. Phases Q0–Q5; nothing built yet.
+
+## Context
+
+A tool in the spirit of DataWarrior's Torsion Explorer. It takes a 3D structure and, bond by
+bond, compares each torsion with what crystal structures show for that kind of bond. Each bond
+gets a colored marker: green (common), amber (rare) or red (almost never seen).
+[GAPS.md](GAPS.md) names torsion strain as "a cheap, high-value screen that catches physically
+implausible docked poses". Nothing in the tree reports per-bond results: CONFORGE uses its own
+torsion library inside conformer generation, but only there.
+
+Decided with the user (2026-12-10):
+- **Data: our own library, mined from COD.** DataWarrior's statistics come from the CSD, which
+  can't ship. The Hamburg Torsion Library 3.0 is in an ACS supplement that states no license. The
+  Crystallography Open Database is CC0, and its molecule collection (molecules.crystallography.net)
+  provides one 3D SDF with bonds per entry, so no bond perception is needed. The original
+  authors are credited in a NOTICE, as with Pfam and UniProt.
+- **Home:** a torsion mode in Data ▸ Browser's 3D view, plus Chemistry ▸ 3D ▸ Torsion Strain…, which
+  writes columns to the table.
+- **Extras, all in:** strain columns for sorting and filtering, a drag-to-rotate what-if, a
+  conformer-ensemble view, and Fix Bad Torsions.
+
+## Approach
+
+### The engine: new Qt-free package `chemsuite/torsions/`
+- `bonds.py`: rotatable bonds. These are acyclic single bonds between two heavy atoms that each
+  have another heavy neighbor. Amides are kept, so a cis amide is flagged. Symmetric terminal
+  rotors (CH3, CF3, tBu) are dropped. Each bond's reference atoms are picked from canonical ranks
+  within its fragment. Each bond also gets a symmetry fold: 360°, 180° or 120°, depending on
+  whether the side groups are equivalent.
+- `keys.py`: an environment key for each bond, built from canonical atom types of the bond atoms
+  plus one or two shells of neighbors. Keys are generated automatically, the way DataWarrior does,
+  so there are no hand-curated SMARTS whose license would need checking. The key has three levels,
+  most specific first: two shells, one shell, then a generic hybridization pair (sp3–sp3,
+  sp2–sp3, and so on). A level is used only if it has enough observations (n ≥ 50, tuned in Q0).
+- `library.py`: loads `torsions/data/torsions.npz` (smoothed 5° histograms) and `manifest.json`
+  with `allow_pickle=False`. Given a key, it returns the histogram plus the level used and n.
+  `weights.py` pins the files by size and SHA-256, the same pattern as the Uni-pKa weights.
+- `score.py`: for each bond, the angle, the histogram value p(θ) relative to the highest peak,
+  and a class. Green means p(θ)/peak is at or above a set level, amber means it is lower, and red
+  means it is near zero. The levels are calibrated in Q0, not guessed. Each bond also gets a
+  statistical strain of −RT·ln(p/peak), and the molecule's strain is the sum. That is labeled
+  "statistical", never kcal/mol of real energy. A bond whose key matches nothing is gray
+  ("no data"). It works for one conformer or for every conformer of a cell.
+- `fix.py`: sets a red torsion to its nearest peak (`rdMolTransforms.SetDihedralDeg` on the
+  smaller side). It then minimizes with MMFF94 while that torsion is held
+  (`MMFFAddTorsionConstraint`), using UFF where MMFF has no parameters as `conformers/etkdg.py`
+  does. The fix is accepted only if no other bond turns red.
+
+### The library build: `scripts/build_torsion_library.py`
+- Downloads COD SDFs into `samples/torsions/`, which is never committed.
+- Keeps an entry only if it is organic, has an R-factor of 0.05 or less, is not disordered, and
+  has 3D coordinates.
+- Mines torsions by key and smooths them with a von Mises kernel. It then writes the npz and
+  manifest, plus a `NOTICE.txt` that credits COD (CC0) and the original authors. Target size is
+  under about 10 MB.
+- A held-out 10% of COD entries are never mined; Q0 uses them for calibration.
+
+### Browser torsion mode
+`app/viewer/panel.py` is at 889 lines, close to the 1,000-line ratchet, so the mode goes in new
+modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
+- `app/viewer/torsion_scene.py`: a colored **collar** on each rotatable bond. It is a wider, short
+  cylinder over the middle of the bond, so atoms and bond orders stay visible. It is added as an
+  extra part through the existing cylinder rows (`molview/geometry.py` `_cylinders`, which takes a
+  color for each half). The picked bond's collar is drawn thicker.
+- `app/viewer/torsion_pane.py`: a docked pane next to the 3D view.
+  - A list of the bonds, worst first: atoms, angle, class, strain, which key level matched, and n.
+  - The picked bond's histogram (polar or linear, depending on the 360° or folded range), with
+    a marker at the current angle.
+  - **What-if:** drag the marker along the histogram to rotate that bond live in 3D, on a copy
+    of the conformer. The collar's color updates as you drag, and Reset puts the angle back.
+    Clicking a bond in 3D picks it, using the existing atom picking in `molview/pick.py`.
+  - **Ensemble:** when the row has several conformers, each conformer's angle is drawn as a tick
+    under the histogram, along with the share of conformers that land in green.
+  - **Fix Bad Torsions:** applies `fix.py` and appends the result as a new conformer in the cell,
+    through `ToolContext`.
+- `state()` and `restore` save whether the mode is on and which bond is picked, so documents
+  reopen exactly as saved.
+
+### Table tool: Chemistry ▸ 3D ▸ Torsion Strain… (`chemsuite/tools/torsions/`)
+- A kit `ToolDialog` with these sections:
+  - Input: the 3D column and the rows.
+  - Method: score the first conformer, or every conformer (and report the best or the mean).
+  - Output: the columns to write.
+- Columns written: Torsion Strain (statistical), Red Bonds, Amber Bonds, and Worst Bond (for
+  example "C7–N8 152°").
+- It runs per row through `ctx.run` in the process pool. If cancelled, finished rows are kept
+  (`Cancelled(partial)`, `keep_partial=True`).
+- Each conformer's strain is also stored as a conformer property, so the Browser's conformer list
+  (`app/viewer/conformer_list.py`) can show it next to the energy.
+
+### What is reused
+- Cylinder rows, scene parts and picking: `molview/geometry.py`, `molview/pick.py`, and
+  `app/viewer/scene3d.py` (`scene_parts`, `Look`).
+- Measuring dihedrals: `molview/measure.py`.
+- The MMFF/UFF fallback pattern: `conformers/etkdg.py`.
+- The dialog kit: `app/widgets/dialogs/kit.py`. The tool pattern follows `tools/conformers/`.
+- Pinning shipped data: `ionisation/unipka/weights.py`.
+
+## Phases
+
+- **Q0: benchmark and licenses first.**
+  - Confirm that COD's molecule collection is CC0 and what its credit line asks for.
+  - Build a first library and write `docs/torsions/q0-review.md`.
+  - Gates, to be frozen once you approve them:
+    - Held-out COD bonds: at least 95% not red.
+    - Wang et al.'s 3,354 PDB crystal ligands (already used by the conformer bench), checked
+      for measurement only: at least 85% of bonds green, under 3% red.
+    - Distorted poses (one bond rotated 60–120° off) are flagged red or amber.
+    - Coverage: at least 90% of drug-like rotatable bonds match a non-generic key level.
+    - Speed: 1,000 molecules scored in under 2 s.
+  - `scripts/review/torsion_bench.py` runs as `-m bench`.
+  - RDKit's ETKDG torsion terms (BSD) can serve as a comparator here only.
+- **Q1:** the engine (`bonds`, `keys`, `library`, `score`) and the shipped data, with tests.
+- **Q2:** Browser torsion mode: collars, the pane, the histogram, picking.
+- **Q3:** the table tool, the strain columns, and conformer properties.
+- **Q4:** the what-if drag and the ensemble view.
+- **Q5:** Fix Bad Torsions.
+- Later, optional: PDB-bound ligand histograms as a second set of statistics (bioactive poses as
+  opposed to small-molecule crystals). Also: the same collars on a ligand in the Macromolecule
+  Viewer, through the `tools/macromolecule` bridge.
+
+## Constraints to respect
+- `chemsuite/torsions` is Qt-free: add it to the boundary test's Qt-free set.
+- Tools work only through `ToolContext`.
+- No helper text. Explanations of the classes and levels go in tooltips.
+- American English everywhere.
+- 3D is drawn with QRhi only, through existing cylinder rows. No new shader unless the collars
+  need transparency (if so, it's rebuilt with `scripts/build_shaders.py`).
+- `docs/USER_GUIDE.md` is updated in each phase's commit. ROADMAP and GAPS mark the torsion-strain
+  gap as planned.
+
+## Verification
+- Unit tests mirrored under `tests/torsions/`. They cover:
+  - Bond perception and symmetry folding on known molecules (biphenyl, amides, esters, tBu).
+  - Key fallback.
+  - A distorted conformer turning red.
+  - The pinned SHA-256 of the data.
+  - `fix.py` turning a red torsion green without creating another red one.
+- GUI tests in `tests/app/viewer/` and `tests/tools/torsions/`:
+  - Collars match the classes.
+  - The dragged angle changes the color.
+  - State round-trips.
+  - Cancel keeps partial results.
+- Q0's bench numbers go into the review doc and the user guide.
+- Each phase runs only its mirrored tests, plus a run of the app to take screenshots.

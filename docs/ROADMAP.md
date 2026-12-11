@@ -878,6 +878,14 @@ Done in this order. Each big phase (dose-response at least) starts in plan mode.
     Levey-Jennings); UpSet plots; dendrograms from Cluster…'s hierarchical clustering; a 2D
     property plot shaded by the MPO desirability.
 
+### 7.0k Torsion Explorer: torsions checked against crystal statistics (added 2026-12-10)
+
+Each rotatable bond of a 3D structure gets a green, amber or red collar, from chemsuite's own
+torsion library mined from the Crystallography Open Database (CC0). It is a torsion mode in the
+Browser's 3D view, with each bond's histogram, a drag-to-rotate what-if, a conformer-ensemble
+view and Fix Bad Torsions, plus Chemistry ▸ 3D ▸ Torsion Strain… for strain columns.
+Plan: [TORSION_PLAN.md](TORSION_PLAN.md), phases Q0–Q5, Q0's benchmark and licenses first.
+
 ### 7a. Proteins: from viewer to medicinal-chemistry workspace (revised 2026-11-11)
 
 Proteins are stored in the document; ligands are table rows linked to their protein by a
