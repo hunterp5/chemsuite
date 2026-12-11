@@ -203,15 +203,22 @@ user before anything changes.
     measure counts water bridges (`run.wants_water`). Each frame's run waters within 3.6 Å of set
     A's heavy atoms go into a pool of water oxygens added once to the structure
     (`with_water_pool`), so `find` judges their legs from the partners' hydrogens and lone pairs,
-    as for a crystal water. The run's water hydrogens are not used.
+    as for a crystal water. The run's water hydrogens are not used. The reader's 512 MB cap
+    counts the solvent's atoms, so a run's water that would raise the stride is not read: the
+    analysis reads the complex alone, every measure keeps the player's frames, and the status
+    bar says water bridges went through the structure's own waters only.
+  - One change from the plan as approved: the contact search does not run once for all
+    measures. Each Contacts measure, and each Overview, runs `find` on every frame itself, so
+    Ligand Interactions beside the Standard Overview costs both.
   - Bridge: the Contacts dialog (a checkbox per kind, Per, Color Protein), the Ligand
     Interactions preset (the first ligand against `polymer`, every kind, colors), the contacts
     table with an occupancy bar plot, and colors in four occupancy grades (`OCCUPANCY_BOUNDS`).
   - No gate: the criteria are PLIP's, already validated for poses. Timing on the cached
     1,000-frame 4UJ1 run (5,605 complex atoms): one Contacts measure of the ligand against the
-    protein, 21 s dry; 27 s with the run's 9,846 water oxygens offered. Its top contacts (hinge
-    H-bond to GLU 170 at 97%, the VAL 57 and LEU 173 hydrophobics, the LYS 72 cation–π) are
-    the expected ones; its water bridges are each under 3%.
+    protein, 21 s (D4's whole Overview is about 16 s). Its top contacts (hinge H-bond to GLU 170
+    at 97%, the VAL 57 and LEU 173 hydrophobics, the LYS 72 cation–π) are the expected ones.
+    The run's water was measured only as the search alone, on frames not imaged or fitted
+    (27 s), so no water-bridge figure is recorded until the run is analyzed in the app.
   - Checked by `tests/macromolecule/simulate/analysis/test_contacts.py` (occupancy, kinds,
     by atom, the run's waters bridging as the structure's own do, the pool), and
     `test_md_measures.py`, `test_run.py` (the preset end to end with its table, plot and colors;

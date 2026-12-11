@@ -3035,8 +3035,12 @@ Its **occupancy** is the share of frames it holds in. A water bridge (two hydrog
 one water) is named by its two ends, not its water, so it counts whichever water makes it in
 each frame. A run that kept its solvent (the water box written into its frames) bridges through
 its own waters as well as the structure's; a run written without its water bridges only through
-the structure's own waters. On the 1,000-frame 4UJ1 run, one Contacts measure of the ligand
-with the protein took about 21 s, 27 s with the run's water.
+the structure's own waters. A run's water is read only when it fits in memory with every
+frame the player reads; when it does not, the status bar says so and water bridges go through
+the structure's own waters, so every measure still sees the same frames. Contacts are slower
+than the other measures: on the 1,000-frame 4UJ1 run (5,605 atoms without its water), one
+Contacts measure of the ligand with the protein took about 21 s, and each Contacts measure (and
+each Overview) searches every frame again.
 
 **What comes out.** Each table opens in a new, unsaved window. Its columns can be plotted,
 filtered and summarized like any table's.

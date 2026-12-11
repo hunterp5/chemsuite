@@ -188,8 +188,18 @@ def analyse_run(ctx: ToolContext, key: str, skip_ns: float = 0.0, stride: int = 
     shown = session.display(record.protein)
     s, model = structure_of(ctx, record.protein)
     active = shown.active.copy() if shown is not None and shown.structure is s else s.active()
+    notes: list[str] = []
     try:
-        made = played.reader(record, s, model, solvent=wants_water(ctx, record))
+        made = played.reader(record, s, model)
+        if wants_water(ctx, record):
+            wet = played.reader(record, s, model, solvent=True)
+            if wet.stride == made.stride:
+                made = wet
+            else:  # the run's water would cost frames: every measure would see fewer
+                notes.append(
+                    "the run's water would not fit in memory with every frame, so water "
+                    "bridges went through the structure's own waters only"
+                )
     except PlayError as err:
         say(ctx, str(err))
         return None
@@ -242,6 +252,7 @@ def analyse_run(ctx: ToolContext, key: str, skip_ns: float = 0.0, stride: int = 
         now = session.display(record.protein)
         fresh = now is not None and now.structure is s  # edited meanwhile: its residues moved
         said.extend(outputs.show(ctx, record, results, overviewed, fresh=fresh))
+        said.extend(notes)
         say(ctx, "; ".join(said))
 
     return ctx.run(f"Analyzing the run of {record.protein}…", work, done)

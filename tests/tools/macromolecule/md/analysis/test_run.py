@@ -24,7 +24,7 @@ import pytest
 
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.macromolecule.simulate import frames_analysis as fa
-from chemsuite.macromolecule.simulate.analysis import engine
+from chemsuite.macromolecule.simulate.analysis import contacts, engine
 from chemsuite.macromolecule.ui.md_analysis import LIGAND_INTERACTIONS, STABILITY, AnalysisPanel
 from chemsuite.macromolecule.workspace.md_measures import (
     BY_ATOM,
@@ -281,7 +281,8 @@ def test_the_contacts_dialog_keeps_the_kinds_checked(kinase, tmp_path) -> None:
     assert [k for k, box in again.kinds.items() if box.isChecked()] == ["salt"]
 
 
-def test_a_whole_box_run_bridges_through_its_own_waters(window, qtbot, tmp_path) -> None:
+def whole_box_contacts(window, qtbot, tmp_path):
+    """1CRN, a whole-box run of three frames and a Contacts measure counting water bridges."""
     from chemsuite.app.shell import graphics
 
     graphics._problem = None
@@ -294,10 +295,37 @@ def test_a_whole_box_run_bridges_through_its_own_waters(window, qtbot, tmp_path)
     workspace.md_runs.add(record)
     sides = (AtomSet("resi 1-20"), AtomSet("resi 21-46"))
     workspace.md_measures.add(Measure("", "1CRN", CONTACTS, "Halves", sides, {"kinds": "water"}))
+    return ctx, s, record
+
+
+def test_a_whole_box_run_is_measured_with_its_own_waters(window, qtbot, tmp_path) -> None:
+    ctx, s, record = whole_box_contacts(window, qtbot, tmp_path)
     assert run.wants_water(ctx, record)
     made = played.reader(record, s, solvent=True)
-    assert len(run.oxygens(made.solvent.structure)) == 3  # three waters, the ion left out
+    oxygens = run.oxygens(made.solvent.structure)
+    assert len(oxygens) == 3  # three waters, the ion left out
+    chunk = made.more_chunk()
+    halves = [np.flatnonzero(np.isin(s.res_seq[s.residue_of], r)) for r in
+              (range(1, 21), range(21, 47))]  # fmt: skip
+    water = chunk.water[::2][:, oxygens]
+    expected = contacts.held(s, chunk.positions[::2], *halves, s.active(),
+                             contacts.kinds_of("water"), water=water)  # fmt: skip
     opened = opening(window)
     analysed(ctx, qtbot, record.key, 0.0, 2)
     frames = opened[0].table
-    assert len(frames.oids) == 2 and "Halves (count)" in frames
+    assert len(frames.oids) == 2
+    counts = [float(frames.cell("Halves (count)", int(o))) for o in frames.oids]
+    assert counts == expected.count().tolist()
+
+
+def test_water_that_would_cost_frames_is_left_out(window, qtbot, tmp_path, monkeypatch) -> None:
+    ctx, s, record = whole_box_contacts(window, qtbot, tmp_path)
+    # room for every frame of the complex, not with its water as well
+    monkeypatch.setattr(played, "MEMORY", 3 * s.n_atoms * 12 + 1)
+    assert played.reader(record, s, solvent=True).stride == 2
+    said: list[str] = []
+    monkeypatch.setattr(run, "say", lambda _ctx, text: said.append(text))
+    opened = opening(window)
+    analysed(ctx, qtbot, record.key)
+    assert len(opened[0].table.oids) == 3  # every frame, as the player reads them
+    assert "structure's own waters only" in said[-1]
