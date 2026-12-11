@@ -68,7 +68,8 @@ def preset_measures(ctx: ToolContext, protein: str, preset: str) -> list[Measure
     """The measures of *preset* for *protein*: Standard, its Overview; Stability, RMSDs of the
     protein's α-carbons and (with a ligand) of the ligand on its pocket, and the α-carbons'
     RMSF coloring the protein; Ligand Interactions (with a ligand), its contacts of every kind
-    with the protein, coloring it by their occupancy."""
+    with everything else (the protein, metals, waters and other ligands, as the Overview's),
+    coloring the protein by their occupancy."""
     from chemsuite.macromolecule.ui.md_analysis import LIGAND_INTERACTIONS, STABILITY, STANDARD
 
     found = run.structure_of(ctx, protein)
@@ -80,7 +81,8 @@ def preset_measures(ctx: ToolContext, protein: str, preset: str) -> list[Measure
     if preset == LIGAND_INTERACTIONS:
         if not ligand:
             return []
-        sides = (AtomSet(ligand_selection(found[0], choices[0][0])), AtomSet("polymer"))
+        mine = ligand_selection(found[0], choices[0][0])
+        sides = (AtomSet(mine), AtomSet(f"not ({mine})"))  # every partner, as the Overview's
         return [Measure("", protein, CONTACTS, f"Contacts {ligand}", sides, {"color": True})]
     if preset != STABILITY:
         return []

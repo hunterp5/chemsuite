@@ -3013,7 +3013,7 @@ The frames are read as **Play** reads them: mapped onto the protein and fitted o
 |---|---|
 | **Run** | The run to measure; the list shows the measures of its protein. |
 | **Add** | A new measure: RMSD, RMSF, Distance, Angle, Dihedral, Contacts or Overview. |
-| **Presets** | **Standard** adds an Overview of the first ligand. **Stability** adds the RMSD of the α-carbons, the RMSD of the ligand's heavy atoms fitted on its pocket (against the structure), and the α-carbons' RMSF, coloring the protein. **Ligand Interactions** adds the first ligand's Contacts of every kind with the polymer, coloring the protein by their occupancy. |
+| **Presets** | **Standard** adds an Overview of the first ligand. **Stability** adds the RMSD of the α-carbons, the RMSD of the ligand's heavy atoms fitted on its pocket (against the structure), and the α-carbons' RMSF, coloring the protein. **Ligand Interactions** adds the first ligand's Contacts of every kind with everything else (the protein, metal ions, waters and other ligands, as the Overview counts them), coloring the protein by their occupancy. |
 | **From Measurements** | A distance, angle or dihedral for each measurement of two, three or four atoms made in the viewer on this protein (one already on the list is not added again). |
 | **Edit…**, **Remove** | Change or remove the chosen measure (double-click edits too). |
 | **Skip First** | Frames from the start of production left out while the complex settles (0 ns). |

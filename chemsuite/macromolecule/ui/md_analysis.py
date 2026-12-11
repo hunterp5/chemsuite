@@ -149,7 +149,7 @@ class AnalysisPanel(ToolPanel):
             "Standard: the ligand's RMSD, interactions and pose clusters, and RMSF colors. "
             "Stability: RMSD of the protein's α-carbons and of the ligand on its pocket, and "
             "the α-carbons' RMSF. Ligand Interactions: the ligand's contacts of every kind "
-            "with the protein, coloring it by their occupancy."
+            "with everything else, coloring the protein by their occupancy."
         )
         self.preset_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         presets = QMenu(self.preset_button)

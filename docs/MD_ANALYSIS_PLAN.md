@@ -211,7 +211,8 @@ user before anything changes.
     measures. Each Contacts measure, and each Overview, runs `find` on every frame itself, so
     Ligand Interactions beside the Standard Overview costs both.
   - Bridge: the Contacts dialog (a checkbox per kind, Per, Color Protein), the Ligand
-    Interactions preset (the first ligand against `polymer`, every kind, colors), the contacts
+    Interactions preset (the first ligand against everything else, as the Overview counts its
+    partners, every kind, colors), the contacts
     table with an occupancy bar plot, and colors in four occupancy grades (`OCCUPANCY_BOUNDS`).
   - No gate: the criteria are PLIP's, already validated for poses. Timing on the cached
     1,000-frame 4UJ1 run (5,605 complex atoms): one Contacts measure of the ligand against the

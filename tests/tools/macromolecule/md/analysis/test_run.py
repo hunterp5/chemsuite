@@ -233,6 +233,7 @@ def test_ligand_interactions_count_the_atps_contacts(kinase, qtbot, tmp_path) ->
     assert contacts.kind == CONTACTS and contacts.get("color")
     assert pane.settings(contacts) == "All kinds, per residue, colors"
     assert "ATP" in pane.describe(ctx, contacts) and run.problem(ctx, record.key) == ""
+    assert contacts.atoms[1].text == f"not ({contacts.atoms[0].text})"
     opened = opening(kinase)
     before = shown.colours.copy()
     analysed(ctx, qtbot, record.key)
@@ -247,6 +248,8 @@ def test_ligand_interactions_count_the_atps_contacts(kinase, qtbot, tmp_path) ->
     pairs = [table.table.cell("Pair", int(o)) for o in table.table.oids]
     held = [p for p, share in zip(pairs, occupancy, strict=True) if share >= 5.0]
     assert held[0] in frames.table  # a 0/1 column for each held often enough
+    kinds = {table.table.cell("Kind", int(o)) for o in table.table.oids}
+    assert "Metal" in kinds  # the ATP's manganese ions count, as in the Overview
     assert not np.allclose(shown.colours, before)  # colored by occupancy
     assert summary.table.cell("Measure", int(summary.table.oids[0])) == contacts.name
     kept.remove(contacts.key)
