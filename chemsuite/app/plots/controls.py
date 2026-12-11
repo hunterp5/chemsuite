@@ -41,6 +41,7 @@ from chemsuite.analysis.statistics import CURVE_MODELS
 from chemsuite.core.table import Table
 from chemsuite.core.table.columns import NUMBER, STRUCTURE, TEXT
 from chemsuite.plotting.data import colorable_columns, number_columns
+from chemsuite.plotting.heatmap import CLUSTERS, LINKAGES, SCALINGS
 from chemsuite.plotting.stats import AGGREGATES, CURVES
 from chemsuite.plotting.style import COLOR_MAPS, DEFAULT_MAP, parse_range
 from chemsuite.sar.constellation import MAPS, SUMMARIES
@@ -50,7 +51,8 @@ from .columns_picker import ColumnsPicker
 from .graph import GRAPH_KINDS, NETWORK, TMAP
 from .graph_controls import make_graph_controls
 from .gtm import DENSITY, GTM, gtm_maps
-from .spec import DOSE, LOG_AXES, PlotSpec, Range
+from .heatmap import MAX_ROW_LABELS
+from .spec import DOSE, HEATMAP, LOG_AXES, PlotSpec, Range
 
 NONE = "(none)"
 KINDS = {
@@ -62,6 +64,7 @@ KINDS = {
     "density": "Density",
     "radar": "Radar",
     DOSE: "Dose-Response",
+    HEATMAP: "Heatmap",
     **{key: guide.title for key, guide in GUIDES.items()},
     "constellation": "Constellation",
     "tmap": "TMAP",
@@ -84,7 +87,11 @@ SIZED = ("scatter", *MEDCHEM, "scatter3d", *GRAPH_KINDS, GTM)
 #: kinds drawn from a structure column
 STRUCTURED = (CONSTELLATION, *GRAPH_KINDS)
 #: kinds always coloured along a colour map (counts, heights)
-MAPPED = ("density", "landscape", GTM)
+MAPPED = ("density", "landscape", GTM, HEATMAP)
+#: the most columns a new heatmap starts with
+HEATMAP_COLUMNS = 12
+#: the row names a new heatmap picks, if the table has one of them
+ROW_LABELS = ("ID", "Name", "Compound")
 POINT_SIZES = (4, 18)
 #: every setting saved with the document, besides the camera, the pane's title and cards
 STATE_KEYS = (
@@ -132,6 +139,10 @@ STATE_KEYS = (
     "edge_groups",
     "gtm_map",
     "gtm_value",
+    "heat_cluster",
+    "heat_scaling",
+    "heat_linkage",
+    "row_labels",
 )
 
 
@@ -241,6 +252,7 @@ class PlotControls(QObject):
         self._make_constellation_controls()
         self._make_graph_controls()
         self._make_gtm_controls()
+        self._make_heat_controls()
         compact(
             self.x,
             self.y,
@@ -266,6 +278,10 @@ class PlotControls(QObject):
             ("Curve", self.curve),
             ("Summary", self.aggregate),
             ("Axes", self.axes_button),
+            ("Cluster", self.heat_cluster),
+            ("Linkage", self.heat_linkage),
+            ("Scaling", self.heat_scaling),
+            ("Row labels", self.row_labels),
             ("Summary", self.core_summary),
             ("Map", self.layout),
             ("Min compounds", self.min_compounds),
@@ -314,8 +330,10 @@ class PlotControls(QObject):
         for spin in (self.neighbours, self.threshold, self.network_neighbors):
             spin.valueChanged.connect(self.changed)
         self.singletons.toggled.connect(self.changed)
-        for combo in (self.gtm_map, self.gtm_value):
+        for combo in (self.gtm_map, self.gtm_value, self.heat_linkage, self.heat_scaling):
             combo.currentIndexChanged.connect(self.changed)
+        self.row_labels.currentIndexChanged.connect(self.changed)
+        self.heat_cluster.currentIndexChanged.connect(self._column_changed)  # Linkage shows
         for combo in (self.color, self.size):
             combo.currentIndexChanged.connect(self._column_changed)
         for spin in (self.bins, self.small, self.large, self.min_compounds, self.core_percent):
@@ -347,6 +365,32 @@ class PlotControls(QObject):
         self._last_texts = dict.fromkeys(self.texts, "")
         for line in self.texts.values():
             line.editingFinished.connect(self._text_finished)
+
+    def _make_heat_controls(self) -> None:
+        self.heat_cluster, self.heat_linkage = QComboBox(), QComboBox()
+        self.heat_scaling, self.row_labels = QComboBox(), QComboBox()
+        for combo, choices in (
+            (self.heat_cluster, CLUSTERS),
+            (self.heat_linkage, LINKAGES),
+            (self.heat_scaling, SCALINGS),
+        ):
+            for key, title in choices.items():
+                combo.addItem(title, key)
+        self.heat_cluster.setToolTip(
+            "Order the rows, the columns or both by hierarchical clustering (Euclidean "
+            "distance), with the tree drawn beside them; blank cells take the column's mean "
+            "for clustering only"
+        )
+        self.heat_linkage.setToolTip(
+            "How the distance between two clusters is measured: Average (UPGMA), Complete "
+            "(farthest members) or Ward (least growth in variance)"
+        )
+        self.heat_scaling.setToolTip(
+            "Put each column on its own scale before it is colored: None keeps the values "
+            "(columns in the same units, such as pIC50s); Z-score, Min-max or Robust compare "
+            "columns in different units"
+        )
+        self.row_labels.setToolTip(f"The column naming the rows (up to {MAX_ROW_LABELS} rows)")
 
     def _make_scale_controls(self) -> None:
         self.cmap = QComboBox()
@@ -479,6 +523,11 @@ class PlotControls(QObject):
             self.edge_groups,
             self.gtm_map,
             self.gtm_value,
+            self.heat_cluster,
+            self.heat_linkage,
+            self.heat_scaling,
+            self.row_labels,
+            self.axes_button,
         )
 
     # -- the spec -------------------------------------------------------------------------------
@@ -501,7 +550,7 @@ class PlotControls(QObject):
             x_label="" if guide else self.x_label.text().strip(),
             y_label="" if guide else self.y_label.text().strip(),
             z_label=self.z_label.text().strip(),
-            x=x if kind not in ("radar", DOSE, *STRUCTURED) else None,
+            x=x if kind not in ("radar", DOSE, HEATMAP, *STRUCTURED) else None,
             y=y if kind in (*XY_KINDS, *MEDCHEM, "box", "bar") else None,
             log_x=log_x,
             log_y=log_y,
@@ -516,7 +565,7 @@ class PlotControls(QObject):
             curve=self.curve.currentData() if kind == "histogram" and not log_x else None,
             aggregate=self.aggregate.currentData() if kind == "bar" else "mean",
             errors=self.errors.isChecked() and kind == "bar",
-            columns=tuple(self.axes_button.names) if kind == "radar" else (),
+            columns=tuple(self.axes_button.names) if kind in ("radar", HEATMAP) else (),
             z=name(self.z) if kind in KINDS_3D else None,
             drop=self.drop.isChecked() and kind == "scatter3d",
             cmap=self.cmap.currentData(),
@@ -542,6 +591,10 @@ class PlotControls(QObject):
             edge_groups=name(self.edge_groups),
             gtm_map=self.gtm_map.currentData(),
             gtm_value=None if name(self.gtm_value) in (None, DENSITY) else name(self.gtm_value),
+            heat_cluster=self.heat_cluster.currentData(),
+            heat_scaling=self.heat_scaling.currentData(),
+            heat_linkage=self.heat_linkage.currentData(),
+            row_labels=name(self.row_labels),
         )
 
     def _log_axes(self, kind: str) -> tuple[bool, bool]:
@@ -606,6 +659,10 @@ class PlotControls(QObject):
             "edge_groups": spec.edge_groups,
             "gtm_map": spec.gtm_map,
             "gtm_value": spec.gtm_value,
+            "heat_cluster": spec.heat_cluster,
+            "heat_scaling": spec.heat_scaling,
+            "heat_linkage": spec.heat_linkage,
+            "row_labels": spec.row_labels,
         }
 
     def set_values(self, values: Mapping[str, object]) -> None:
@@ -618,13 +675,15 @@ class PlotControls(QObject):
                 self.fill_columns()
             combos = {"x": self.x, "y": self.y, "z": self.z, "color": self.color}
             combos["size"], combos["structure"] = self.size, self.structure
-            combos["edge_groups"] = self.edge_groups
+            combos["edge_groups"], combos["row_labels"] = self.edge_groups, self.row_labels
             pick = {"curve": self.curve, "aggregate": self.aggregate}
             pick["fit_model"] = self.fit_model
             pick["summary"], pick["layout"] = self.core_summary, self.layout
             pick["edges"], pick["edge_color"] = self.edges, self.edge_color
             pick["fingerprint"], pick["gtm_map"] = self.fingerprint, self.gtm_map
             pick["network_fingerprint"] = self.network_fingerprint
+            pick["heat_cluster"], pick["heat_linkage"] = self.heat_cluster, self.heat_linkage
+            pick["heat_scaling"] = self.heat_scaling
             checks = {"fit": self.fit, "errors": self.errors, "drop": self.drop}
             checks["log_x"], checks["log_y"] = self.log_x, self.log_y
             checks["reverse"], checks["labels"] = self.reverse, self.series_labels
@@ -699,6 +758,7 @@ class PlotControls(QObject):
             "box": [NONE, *texts],  # the grouping column (optional)
             "radar": [],
             DOSE: [],
+            HEATMAP: [],
             "scatter3d": numbers,
             "landscape": numbers,
             CONSTELLATION: [],
@@ -716,6 +776,7 @@ class PlotControls(QObject):
             self.size: [NONE, *numbers],
             self.edge_groups: [NONE, *groupable],
             self.gtm_value: [DENSITY, *colorable_columns(table)],
+            self.row_labels: [NONE, *texts],
         }
         for combo, names in lists.items():
             current = combo.currentText()
@@ -731,12 +792,16 @@ class PlotControls(QObject):
                 spare = [n for n in names if n not in taken]
                 if spare:
                     combo.setCurrentText(spare[0])
+            elif combo is self.row_labels:  # a new heatmap, or its column is gone
+                combo.setCurrentText(next((n for n in ROW_LABELS if n in names), NONE))
             elif combo is self.y and kind == "bar" and current not in names:
                 combo.setCurrentIndex(min(1, len(names) - 1))  # a number column, not a count
             combo.blockSignals(False)
         self._fill_maps()
         axes = [a for a in self.axes_button.names if a in numbers]
-        if initial or (kind == "radar" and len(axes) < 3):
+        if kind == HEATMAP and (initial or not axes):
+            axes = numbers[:HEATMAP_COLUMNS]
+        elif initial or (kind == "radar" and len(axes) < 3):
             axes = axes if len(axes) >= 3 else numbers[:6]
         self.axes_button.set_names(axes)
         self._show_rows()
@@ -752,6 +817,7 @@ class PlotControls(QObject):
             "box": (self.x, self.y),
             "radar": (self.axes_button,),
             DOSE: (),
+            HEATMAP: self._heat_rows(),
             "scatter3d": (self.x, self.y, self.z, self.color, self.size, self.drop),
             "landscape": (self.x, self.y, self.z, self.bins),
             CONSTELLATION: (
@@ -778,10 +844,10 @@ class PlotControls(QObject):
         numbered = self._is_number(self.color) and kind in (*COLORED, CONSTELLATION)
         sized = self._is_number(self.size) and kind in SIZED
         shown += (self.colors,) if numbered or kind in MAPPED else ()
-        shown += (self.color_range,) if numbered else ()
+        shown += (self.color_range,) if numbered or kind == HEATMAP else ()
         shown += (self.size_range, self.point_sizes) if sized else ()
         shown += (self.core_summary,) if numbered and kind == CONSTELLATION else ()
-        if kind not in ("radar", *GRAPH_KINDS, GTM, *MEDCHEM):  # no axes, or fixed ones
+        if kind not in ("radar", HEATMAP, *GRAPH_KINDS, GTM, *MEDCHEM):  # none, or fixed
             shown += (self.x_label, self.y_label)
         shown += (self.z_label,) if kind in KINDS_3D else ()
         if kind == CONSTELLATION or (kind not in KINDS_3D and self._has_legend(kind)):
@@ -795,6 +861,12 @@ class PlotControls(QObject):
         y_title = "pActivity:" if kind in MEDCHEM else "Y:"
         self.labels[self.y].setText("Values:" if kind in ("box", "bar") else y_title)
         self.labels[self.z].setText("Height:" if kind == "landscape" else "Z:")
+        self.labels[self.axes_button].setText("Columns:" if kind == HEATMAP else "Axes:")
+        self.axes_button.setToolTip(
+            "The number columns drawn, left to right in the order ticked"
+            if kind == HEATMAP
+            else "The number columns drawn as spokes (at least three)"
+        )
         self.labels[self.bins].setText("Grid:" if kind == "landscape" else "Bins:")
         self.labels[self.size_range].setText(
             "Compounds:" if kind == CONSTELLATION else "Size range:"
@@ -805,6 +877,12 @@ class PlotControls(QObject):
             else "Number of bins (Auto picks a width from the data)"
         )
 
+    def _heat_rows(self) -> tuple[QWidget, ...]:
+        clustered = self.heat_cluster.currentData() != "none"
+        rows: tuple[QWidget, ...] = (self.axes_button, self.heat_cluster)
+        rows += (self.heat_linkage,) if clustered else ()
+        return rows + (self.heat_scaling, self.row_labels)
+
     def _medchem_rows(self, kind: str) -> tuple[QWidget, ...]:
         """A MedChem plot's axes are fixed; LipE's Y is the activity, which the user picks."""
         picked = (self.y,) if not GUIDES[kind].y_column else ()
@@ -813,7 +891,8 @@ class PlotControls(QObject):
     def _has_legend(self, kind: str) -> bool:
         """Whether a 2D plot of *kind* is colored or sized by a column, so draws a legend."""
         colored = kind in COLORED and kind != "line" and self.color.currentText() in self.table
-        return colored or (kind in SIZED and self._is_number(self.size)) or kind == DOSE
+        sized = kind in SIZED and self._is_number(self.size)
+        return colored or sized or kind in (DOSE, HEATMAP)
 
     def _is_number(self, combo: QComboBox) -> bool:
         name = combo.currentText()

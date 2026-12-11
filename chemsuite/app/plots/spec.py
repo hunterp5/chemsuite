@@ -23,6 +23,7 @@ from chemsuite.plotting.style import DEFAULT_MAP
 
 Range = tuple[float | None, float | None]
 DOSE = "dose"  # the Dose-Response kind (``dose.DoseRenderer``)
+HEATMAP = "heatmap"  # the Heatmap kind (``heatmap.HeatmapRenderer``)
 
 #: the kinds whose X and Y axes can be drawn on a log scale (a histogram's X only for numbers)
 LOG_AXES: dict[str, tuple[bool, bool]] = {
@@ -54,7 +55,11 @@ class PlotSpec:
     curve: str | None = None  # histogram: "normal" or "lognormal" density overlay
     aggregate: str = "mean"  # bar: a key of AGGREGATES
     errors: bool = False  # bar: standard deviation whiskers (with "mean")
-    columns: tuple[str, ...] = ()  # radar: the axes
+    columns: tuple[str, ...] = ()  # radar: the axes; heatmap: the columns drawn
+    heat_cluster: str = "none"  # heatmap: a key of plotting.heatmap.CLUSTERS
+    heat_scaling: str = "none"  # heatmap: a key of plotting.heatmap.SCALINGS
+    heat_linkage: str = "average"  # heatmap: a key of plotting.heatmap.LINKAGES
+    row_labels: str | None = None  # heatmap: a text column naming the rows
     z: str | None = None  # 3D: the third axis (the landscape's height)
     drop: bool = False  # 3D scatter: lines from each point down to the floor
     cmap: str = DEFAULT_MAP  # number colours: a key of COLOR_MAPS
