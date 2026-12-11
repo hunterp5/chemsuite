@@ -1,7 +1,7 @@
 # Dose-response E0: sources, comparator, benchmark and gates
 
 Phase E0 of [DOSE_PLAN.md](../DOSE_PLAN.md), 2026-12-10. **The gates and the curve-class rules
-below are proposed and wait for the user's approval; once approved they are frozen for E1.**
+below were approved by the user on 2026-12-10 and are frozen for E1.**
 
 ## Sources checked
 
@@ -53,7 +53,7 @@ Two consequences for the gates:
 - drc lets Hill run to 16–18 on edge cases, past the plan's |hill| ≤ 10 bound, so agreement is
   gated on the complete curves only, and the edge cases on flags.
 
-## Proposed gates for E1 (to freeze)
+## Gates for E1 (approved 2026-12-10, frozen)
 
 1. **Agreement:** on the complete curves where both converge, log10 IC50 within 1e-3 log units
    of drc's, and Hill, top and bottom within 1e-3 relative (or 1e-2 absolute for values near
@@ -71,7 +71,7 @@ Two consequences for the gates:
    ≥ 90% of incomplete ones class 2 or flagged `incomplete`; ≥ 90% of steep ones flagged
    `steep`; activation curves fitted with the right sign of Hill on every one.
 
-## Proposed curve-class rules (closing the paper's gaps)
+## Curve-class rules (closing the paper's gaps; approved 2026-12-10, frozen)
 
 Evaluated in this order, on the fitted curve over the tested range `[x_lo, x_hi]`:
 - **Efficacy** = |f(x_hi) − f(x_lo)|, the fitted change across the tested range in response
@@ -95,6 +95,61 @@ Evaluated in this order, on the fitted curve over the tested range `[x_lo, x_hi]
   measures (an inhibitor rises on % inhibition and falls on % activity), so the sign names no
   mechanism.
 
+## E1 results (2026-12-11, `python scripts/review/dose_bench.py compare`)
+
+| Gate | Measured | Threshold | Verdict |
+|---|---|---|---|
+| 1 Agreement with drc | 1,926 of 1,983 (97.1%) | ≥ 99% | **fails as frozen**, see below |
+| 2 Never a worse optimum | 0 curves worse | 0 | passes |
+| 3 Coverage, asymptotic | 94.65% | 93–97% | passes |
+| 3 Coverage, profile likelihood | 94.90% | 93–97% | passes |
+| 4 10,000 compounds, asymptotic CI | 4.4 s (8 processes) | < 10 s | passes |
+| 4 Profile CI per compound | 22–26 ms | ≤ 20 ms for the batch | over: the batch uses the asymptotic CI and the review panel computes the profile CI for the row it shows, as the plan provides |
+| 5 Edge cases | no crash; flat 100% class 4 and ">"; extrapolated 100%; incomplete 96%; steep 96%; direction 100% | as frozen | passes |
+
+What changed while measuring:
+- **drc was rerun converged to `relTol` 1e-12** after the gates were frozen. Its default (1e-7)
+  stopped short on about 5% of curves, which showed up as disagreements where our SSE was
+  lower by about 1e-5 relative. The comparator is measured at its best.
+- **Fitting is Levenberg-Marquardt** (MINPACK `leastsq`, 0.34 ms a solve against 2 ms for
+  bounded TRF), falling back to bounded TRF only when hill passes ±10. Restarts run only when
+  the first fit is doubtful (hill at the bound, logIC50 more than a log unit outside the tested
+  range, or r² < 0.9).
+- **A plausible window for restarts:** a restart replaces a first fit whose logIC50 lies within
+  a log unit of the tested range only if its own does too. Without it, 30 noisy complete curves
+  took a lower-SSE near-straight line (hill 0.03–0.2, a plateau thousands of units away,
+  logIC50 −45 to +40), which reports a mid-range compound as "< lowest concentration". drc stops
+  at the sensible local optimum there. (Choosing the lowest-SSE plausible fit among all starts
+  instead was tried and made one curve, 131, worse than drc: the ±1 log shifts miss basins
+  drc's self-starter finds. If that rule is ever wanted, it needs logIC50 starts across the
+  tested range.)
+- **An unreached profile limit is ±∞** (Prism shows "???"), not missing: with a plateau free, a
+  logIC50 past the data can be offset by moving the plateau, so the profile never reaches the
+  threshold on that side. 334 of the 2,000 profile CIs are open on one side, where the Wald CI
+  gives a finite, overconfident interval. E3 must show them, as Prism's "???" does.
+
+### Why gate 1 fails, and the amendment proposed
+
+All 57 disagreements are curves that are **not identifiable** from their data:
+- our fit flags every one of them `shallow`, `steep`, `wide CI`, or hill at its bound;
+- drc's own fit is shallow (|hill| < 0.5, mostly 0.10–0.38) or has a CI wider than 10-fold on
+  54 of them;
+- on 48 our SSE is lower than drc's, on 9 the same within 1e-6, on none higher.
+
+On such a curve the SSE surface is a ridge: plateau, hill and logIC50 trade against each other,
+so two correct optimizers (or drc from two starts) part by more than 1e-3. Like the recovery
+gate replaced in E0, gate 1 as frozen measures identifiability, not the fitter.
+
+**Proposed (awaiting the user's ruling):** gate 1 counts only the curves that neither fit flags
+`shallow`, `steep`, `wide CI` or at the hill bound (1,654 of the 2,000 complete curves; agreement
+there is 100%); gate 2 stays over every curve; and a new check holds that every curve left out of
+gate 1 carries such a flag (57 of 57 do).
+
+What a chemist will see on these curves: a shallow, ill-determined curve can still be reported
+"< lowest concentration" when its fitted logIC50 falls below the range, always with the
+`shallow`, `extrapolated` and usually `wide CI` flags beside it.
+
 ## Next
 
-When the user approves these gates and rules, they are frozen and E1 (the engine) starts.
+E1 (the engine, `chemsuite/doseresponse/`, tests in `tests/doseresponse/`) is built; it is done
+once the user rules on gate 1. E2 follows.
