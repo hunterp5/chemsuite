@@ -46,8 +46,10 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QMenu,
     QSizePolicy,
+    QSpinBox,
     QStackedWidget,
     QToolBar,
     QVBoxLayout,
@@ -82,6 +84,7 @@ COLOR_BY = {
     "delta": "|Δ {name}|",
     "potency": "Higher {name}",
 }
+POINT_SIZE, OPACITY = 6, 80  # the map's points at first: pixels, percent
 MAP, TABLE = "map", "table"  # the two views (saved as "view")
 #: the view switch's glyph and tooltip, by the view shown (it offers the other one)
 SWITCH = {
@@ -235,6 +238,9 @@ class SaliPanel(ToolPanel):
         the map)."""
         floor = float(self.recipe.get("min_similarity", 0.0) or 0.0)
         form = self.options.form
+        self.plot_title = QLineEdit(str(self.recipe.get("plot_title", "") or ""))
+        self.plot_title.setToolTip("A title drawn above the map, saved with an exported picture")
+        form.addRow("Title:", self.plot_title)
         self.similar_at = QDoubleSpinBox()
         self.similar_at.setRange(0.0, 1.0)
         self.similar_at.setSingleStep(0.05)
@@ -284,6 +290,24 @@ class SaliPanel(ToolPanel):
             "The two dashed lines, and each quadrant's name with how many pairs it holds"
         )
         form.addRow("", self.show_guides)
+        self.point_size = QSpinBox()
+        self.point_size.setRange(2, 20)
+        self.point_size.setSuffix(" px")
+        self.point_size.setValue(int(self.recipe.get("point_size", POINT_SIZE)))
+        self.point_size.setToolTip("How big each pair's point is")
+        form.addRow("Point size:", self.point_size)
+        self.opacity = QSpinBox()
+        self.opacity.setRange(5, 100)
+        self.opacity.setSingleStep(5)
+        self.opacity.setSuffix(" %")
+        self.opacity.setValue(int(self.recipe.get("opacity", OPACITY)))
+        self.opacity.setToolTip(
+            "How solid the points are: fainter points show where thousands of pairs crowd"
+        )
+        form.addRow("Opacity:", self.opacity)
+        for spin in (self.point_size, self.opacity):
+            spin.valueChanged.connect(lambda *_: self._point_style())
+        self.plot_title.editingFinished.connect(lambda: self.map.set_title(self.plot_title.text()))
         for spin in (self.similar_at, self.cliff_delta):
             spin.valueChanged.connect(lambda *_: self._guides())
         self.show_guides.toggled.connect(lambda *_: self._guides())
@@ -297,6 +321,8 @@ class SaliPanel(ToolPanel):
         self.map = self.ctx.pair_scatter()
         self.map.set_axes("Similarity", f"|Δ {self.name}|")
         self.map.card_source = self.card_parts
+        self.map.set_title(self.plot_title.text())
+        self._point_style()
         # the Plot panel's card rows; a clicked pair keeps its card at first
         self.map.add_card_controls(self.options.form, lambda: self.ctx.table.column_names)
         self.map.set_card_state(self.recipe.get("cards", {"when": "both"}))
@@ -584,6 +610,9 @@ class SaliPanel(ToolPanel):
         title = title.format(name=self.name)
         return f"log₁₀ {title}" if self.log_colors.isChecked() else title
 
+    def _point_style(self) -> None:
+        self.map.set_point_style(self.point_size.value(), self.opacity.value() / 100)
+
     def _recolor(self) -> None:
         if self.cliffs is not None:
             self.map.set_values(self.color_values(), self.color_title())
@@ -693,6 +722,9 @@ class SaliPanel(ToolPanel):
             "color_by": self.color_by.currentData(),
             "log_colors": self.log_colors.isChecked(),
             "guides": self.show_guides.isChecked(),
+            "plot_title": self.plot_title.text().strip(),
+            "point_size": self.point_size.value(),
+            "opacity": self.opacity.value(),
             "cards": self.map.card_state(),
             "view": self.view,
             "title": self.custom_title,

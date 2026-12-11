@@ -1496,6 +1496,7 @@ the cog, stays in the same place in both views:
 - Pairs chosen in the table, and pairs whose two compounds are both selected elsewhere, are
   ringed on the map.
 - The cog holds the map's own options, then the card options a plot has:
+  - **Title**: text drawn above the map, kept in an exported picture.
   - **Similar at** (0.7 or the Min. similarity, whichever is higher) and **Large Δ** (at first
     the standard deviation of the activities): where the two guide lines sit.
   - **Color by**: SALI (the default), Similarity, |Δ activity|, or the **Higher** activity of
@@ -1507,6 +1508,8 @@ the cog, stays in the same place in both views:
   - **Guides and quadrants**: the two dashed lines and the quadrants' names, each with how many
     pairs it holds ("Activity Cliffs (37)"); the counts follow the lines as you move them. A
     pair on a line counts as similar, or as large.
+  - **Point size** (2 to 20 px, 6 at first) and **Opacity** (80% at first): smaller, fainter
+    points show where thousands of pairs crowd together.
   - **Point cards**: On Hover, On Hover and Selected (the default), Selected Points Only or
     Off. Selected means each ringed pair keeps a card beside it, up to 12; with more ringed
     pairs none is pinned.
@@ -1525,7 +1528,8 @@ table's right-click menu.
 
 Double-click the pane's title ("Activity Cliffs: pIC50") to rename it, as you would a plot
 (see [Naming a plot](#naming-a-plot)). The pane is saved with the document, with its name, the
-view shown, both lines, the color options, the guides and the card options. On reopening, the analysis reruns on the same rows (the
+view shown, its title, both lines, the color options, the guides, the point size and opacity,
+and the card options. On reopening, the analysis reruns on the same rows (the
 pane shows "Recalculating…" meanwhile).
 
 ### MedChem plots

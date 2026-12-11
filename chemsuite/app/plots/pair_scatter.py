@@ -65,12 +65,14 @@ STEPS = 64
 #: a click or hover finds the nearest point within this many pixels
 PICK_RADIUS = 8
 POINT_SIZE = 6
+OPACITY = 0.82  # the points' opacity at first (a pair without a value: a little fainter)
 RING = (230, 60, 30)
 GUIDE = (120, 120, 120)
 NO_VALUE = (170, 170, 170)
 #: the plot area is light in every theme, as the Plot panel's is
 BACKGROUND = QColor(255, 255, 255)
 INK = QColor(40, 40, 40)
+TITLE_SIZE = "12pt"  # the title drawn above the plot, as the Plot panel's
 #: room between a pair's two drawings on its card
 PICTURE_GAP = 8
 #: a card's title, its lines and the pair's two drawings
@@ -124,6 +126,8 @@ class PairScatter(QWidget):
         self.y = np.empty(0)
         self.values = np.empty(0)
         self.cmap = DEFAULT_MAP
+        self.point_size = POINT_SIZE
+        self.opacity = OPACITY
         self._bar_title = ""
         self.card_source: Callable[[int, CardOptions, QSize | None], CardParts] | None = None
         self.card_options = CardOptions()
@@ -157,6 +161,18 @@ class PairScatter(QWidget):
         self.plot.setLabel("bottom", x, color=INK.name())
         self.plot.setLabel("left", y, color=INK.name())
 
+    def set_title(self, text: str) -> None:
+        """The title drawn above the plot (kept in an exported picture); empty: none."""
+        self.plot.setTitle(text.strip() or None, color=INK.name(), size=TITLE_SIZE)
+
+    def set_point_style(self, size: float, opacity: float) -> None:
+        """The points' size in pixels and their opacity (0–1)."""
+        self.point_size = float(size)
+        self.opacity = min(max(float(opacity), 0.05), 1.0)
+        self.points.setSize(self.point_size)
+        self.rings.setSize(self.point_size + 8)
+        self.set_color_map(self.cmap)
+
     def set_pairs(
         self,
         x: np.ndarray,
@@ -188,10 +204,14 @@ class PairScatter(QWidget):
         """Recolor the points along *cmap* (a key of :data:`COLOR_MAPS`)."""
         self.cmap = cmap if cmap in COLOR_MAPS else DEFAULT_MAP
         bins, lo, hi = scale_bins(self.values, STEPS)
-        brushes = [pg.mkBrush(*rgb, 210) for rgb in scale_colors(STEPS, self.cmap)]
-        gray = pg.mkBrush(*NO_VALUE, 160)
+        alpha = round(255 * self.opacity)
+        brushes = [pg.mkBrush(*rgb, alpha) for rgb in scale_colors(STEPS, self.cmap)]
+        gray = pg.mkBrush(*NO_VALUE, round(alpha * 0.75))
         self.points.setData(
-            self.x, self.y, brush=[brushes[b] if b >= 0 else gray for b in bins.tolist()]
+            self.x,
+            self.y,
+            brush=[brushes[b] if b >= 0 else gray for b in bins.tolist()],
+            size=self.point_size,
         )
         self._color_bar(lo, hi, self.cmap, self._bar_title)
 

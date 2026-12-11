@@ -430,6 +430,25 @@ def test_sali_color_by_log_scale_and_quadrant_counts(series, qtbot) -> None:
     assert (state["color_by"], state["log_colors"], state["guides"]) == ("sali", True, False)
 
 
+def test_sali_point_style_and_title(series, qtbot) -> None:
+    dialog = series.open_tool("sali")
+    dialog.min_similarity.setValue(0.3)
+    _run(qtbot, dialog)
+    panel = dialog.panel
+    view = panel.map
+    assert (view.point_size, round(view.opacity, 2)) == (6, 0.8)
+    panel.point_size.setValue(10)
+    panel.opacity.setValue(40)
+    assert view.points.opts["size"] == 10 and view.rings.opts["size"] == 18
+    assert view.points.data["brush"][0].color().alpha() == round(255 * 0.4)
+    panel.plot_title.setText("Series A cliffs")
+    panel.plot_title.editingFinished.emit()
+    assert view.plot.titleLabel.text == "Series A cliffs"
+    state = panel.state()
+    assert (state["point_size"], state["opacity"]) == (10, 40)
+    assert state["plot_title"] == "Series A cliffs"
+
+
 def test_sali_map_exports(series, qtbot, tmp_path) -> None:
     dialog = series.open_tool("sali")
     dialog.min_similarity.setValue(0.3)
