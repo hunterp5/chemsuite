@@ -16,7 +16,8 @@
 """The Browser's conformer list: the shown row's conformers with their stored energies.
 
 One line per conformer: its number, ΔE above the lowest, Boltzmann population and energy
-(:mod:`chemsuite.conformers.energies`). It is linked to the 3D view both ways: picking a line
+(:mod:`chemsuite.conformers.energies`), and its statistical torsion strain
+(:mod:`chemsuite.torsions`). It is linked to the 3D view both ways: picking a line
 shows that conformer, picking several overlays just those, and stepping through conformers
 moves the highlight. Sorting a column changes only the order of the lines.
 """
@@ -42,8 +43,10 @@ from rdkit import Chem
 
 from chemsuite.app.shell.metrics import splitter as make_splitter
 from chemsuite.conformers import energies
+from chemsuite.torsions.library import shipped
+from chemsuite.torsions.score import conformer_strains
 
-HEADERS = ("#", "ΔE (kcal/mol)", "Population (%)", "Energy (kcal/mol)")
+HEADERS = ("#", "ΔE (kcal/mol)", "Population (%)", "Energy (kcal/mol)", "Torsion Strain")
 _POSITION = Qt.ItemDataRole.UserRole  # the conformer's position in the molecule (0 first)
 _VALUE = Qt.ItemDataRole.UserRole + 1  # the number a column sorts by
 
@@ -103,6 +106,7 @@ class ConformerList(QTableWidget):
         replaced = self._key is not None
         self._key = key
         rows = energies.rows(mol)
+        strains = conformer_strains(mol, shipped()) if rows else []
         self._filling = True
         self.setSortingEnabled(False)
         self.clearContents()
@@ -113,6 +117,7 @@ class ConformerList(QTableWidget):
                 (f"{row.delta:.2f}", row.delta),
                 (f"{100 * row.population:.1f}", row.population),
                 (f"{row.energy:.2f}", row.energy),
+                (f"{strains[row.number - 1]:.2f}", float(strains[row.number - 1])),
             )
             for column, (text, value) in enumerate(values):
                 item = _Number(text)
@@ -133,6 +138,9 @@ class ConformerList(QTableWidget):
             f"Boltzmann population at {energies.TEMPERATURE} K over the kept conformers "
             f"({source}gas phase)",
             f"The conformer's energy ({source}kcal/mol); compare within one molecule only",
+            "Statistical torsion strain: how unusual the conformer's torsions are in crystal "
+            "structures (-RT ln of each rotatable bond's frequency relative to its most common "
+            "angle, summed). Not an energy",
         )
         for column, tip in enumerate(tips):
             item = self.horizontalHeaderItem(column)

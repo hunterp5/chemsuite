@@ -2140,6 +2140,36 @@ them in the [Browser](#browser).
   in a new column, and as it was in Source.
 - **Cancelling** keeps the rows already done.
 
+### Torsion Strain
+
+**Chemistry ▸ 3D ▸ Torsion Strain…** grades every rotatable bond of each row's 3D structure
+against crystal structures, as the Browser's [torsion mode](#torsions-in-the-browser) does for
+one row, and writes the result as columns to sort and filter on. Use it to find docked poses or
+conformers with torsions crystal structures almost never show.
+
+- **Input:**
+  - **Structures:** a column of 3D structures, such as conformers, docked poses or crystal
+    structures. At first it is the current column if its first row is 3D, else the first
+    column whose first row is. Rows with no 3D structure are left blank; the message counts
+    those with only a 2D structure.
+  - **All**, **Shown** or **Selected** rows.
+- **Grade:** for a row with several conformers, **First Conformer** grades the first only, and
+  **Least-Strained Conformer** grades each one and keeps the one with the least strain.
+- **Columns** (new ones each run, with a suffix when a name is taken):
+  - **Torsion Strain:** the statistical strain summed over the bonds, −RT ln of each bond's
+    frequency relative to its most common angle. It ranks how unusual the torsions are; it is
+    not an energy, and is best compared between poses of one molecule.
+  - **Red Bonds, Amber Bonds:** how many rotatable bonds are red and amber.
+  - **Worst Bond:** the bond with the most strain, as its atoms and angle (`C14–C20 0°`, atoms
+    counted from zero as in the Browser's list), when it is red or amber. It is empty when
+    every bond is green.
+  - **Least-Strained Conformer:** which conformer was graded, counting from 1. This is only
+    offered with **Least-Strained Conformer**.
+- The grades, the statistics and their limits are those of the Browser's torsion mode: see
+  [Torsions in the Browser](#torsions-in-the-browser).
+- It grades about a thousand molecules a second.
+- **Cancelling** keeps the rows already done.
+
 ### Browser
 
 The Browser is a panel that shows one row's structure at a time, drawn in **2D** or in
@@ -2197,8 +2227,9 @@ the group instead (*and1*, *or1*); undefined centers have no label.
   hydrogens. **Align Conformers** (on by default) fits them onto the first on heavy atoms.
 - **Conformer Energies** (on by default, beside ›): for conformers made by
   [Generate Conformers](#generate-conformers), a list under the view gives each conformer's
-  number, **ΔE (kcal/mol)**, **Population (%)** (Boltzmann, 298.15 K) and **Energy
-  (kcal/mol)**. It follows the view: click a line to show that conformer; stepping moves the
+  number, **ΔE (kcal/mol)**, **Population (%)** (Boltzmann, 298.15 K), **Energy
+  (kcal/mol)** and **Torsion Strain** (statistical, as in [Torsion Strain](#torsion-strain);
+  not an energy). It follows the view: click a line to show that conformer; stepping moves the
   highlight. Select several lines (Shift- or Ctrl-click; ⌘-click on macOS) to overlay just those. Click a
   heading to sort; drag the boundary above the list to resize it. The header tooltips name
   the force field.

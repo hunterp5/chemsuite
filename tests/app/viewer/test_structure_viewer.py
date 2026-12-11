@@ -234,6 +234,14 @@ def test_the_conformer_list_follows_the_view_both_ways(chem, qtbot) -> None:
     assert texts[2][3] == "-2.50"
     assert sum(float(t[2]) for t in texts) == pytest.approx(100, abs=0.2)
     assert "MMFF94" in listing.horizontalHeaderItem(1).toolTip()
+    # each conformer's torsion strain, as the engine grades it one conformer at a time
+    from chemsuite.torsions.library import shipped
+    from chemsuite.torsions.score import score, strain
+
+    mol = _conformers("CCCCO", 3)
+    graded = [strain(score(mol, shipped(), c.GetId())) for c in mol.GetConformers()]
+    assert [listing.item(r, 4).text() for r in range(3)] == [f"{s:.2f}" for s in graded]
+    assert "not an energy" in listing.horizontalHeaderItem(4).toolTip().lower()
     assert bar.counter.text() == "1 / 3   ΔE +0.00"
     panel.step(2)  # the view moves the list's highlight
     assert [i.row() for i in listing.selectionModel().selectedRows()] == [2]

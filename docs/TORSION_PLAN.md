@@ -2,7 +2,7 @@
 
 Planned 2026-12-10. Q0 done 2026-12-11 ([torsions/q0-review.md](torsions/q0-review.md)), its gates
 frozen; Q1 done 2026-12-11 ([torsions/q1-review.md](torsions/q1-review.md)), every gate passing;
-Q2 done 2026-12-11. Q3 is next.
+Q2 and Q3 done 2026-12-11. Q4 is next.
 
 ## Context
 
@@ -137,6 +137,13 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
   because which O carries the H is arbitrary there; a fold for resonance-equivalent atoms is a
   later fix.
 - **Q3:** the table tool, the strain columns, and conformer properties.
+  **Done 2026-12-11.** `torsions/batch.py` grades cells in one thread (about 1 s per 1,000
+  ligands read from cells), first conformer or least strained; `tools/torsions` writes Torsion
+  Strain, Red Bonds, Amber Bonds, Worst Bond (only when red or amber) and Least-Strained
+  Conformer, keeping finished rows on cancel. Changed from the plan: each conformer's strain is
+  not stored as a conformer property but computed live for the Browser's conformer list
+  (`score.conformer_strains`, every conformer in one numpy pass: 3 ms for 300), so nothing is
+  written into the structures.
 - **Q4:** the what-if drag and the ensemble view.
 - **Q5:** Fix Bad Torsions.
 - Later, optional: PDB-bound ligand histograms as a second set of statistics (bioactive poses as

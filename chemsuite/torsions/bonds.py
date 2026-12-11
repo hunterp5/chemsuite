@@ -66,13 +66,14 @@ def torsions(mol: Chem.Mol) -> list[Torsion]:
 
 def dihedrals(xyz: np.ndarray, quads) -> np.ndarray:
     """The dihedral angle of each (a, b, c, d) row of *quads* in coordinates *xyz*, in degrees on
-    [0, 360)."""
+    [0, 360). *xyz* is (atoms, 3), or (conformers, atoms, 3) for every conformer at once
+    (then the result is (conformers, quads))."""
     q = np.asarray(quads, np.int64).reshape(-1, 4)
-    p0, p1, p2, p3 = (xyz[q[:, k]] for k in range(4))
+    p0, p1, p2, p3 = (xyz[..., q[:, k], :] for k in range(4))
     b0, b1, b2 = p0 - p1, p2 - p1, p3 - p2
-    b1n = b1 / np.maximum(np.linalg.norm(b1, axis=1), 1e-12)[:, None]
-    v = b0 - (b0 * b1n).sum(axis=1)[:, None] * b1n
-    w = b2 - (b2 * b1n).sum(axis=1)[:, None] * b1n
-    x = (v * w).sum(axis=1)
-    y = (np.cross(b1n, v) * w).sum(axis=1)
+    b1n = b1 / np.maximum(np.linalg.norm(b1, axis=-1), 1e-12)[..., None]
+    v = b0 - (b0 * b1n).sum(axis=-1)[..., None] * b1n
+    w = b2 - (b2 * b1n).sum(axis=-1)[..., None] * b1n
+    x = (v * w).sum(axis=-1)
+    y = (np.cross(b1n, v) * w).sum(axis=-1)
     return np.degrees(np.arctan2(y, x)) % 360.0

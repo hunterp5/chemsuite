@@ -34,6 +34,7 @@ TOOL_MODULES: tuple[str, ...] = (
     "chemsuite.tools.macromolecule.tool",
     "chemsuite.tools.conformers.tool",
     "chemsuite.tools.superpose.tool",
+    "chemsuite.tools.torsions.tool",
     "chemsuite.tools.reactions.tool",
     "chemsuite.tools.fragments.tool",
     "chemsuite.tools.retro.tool",

@@ -100,3 +100,23 @@ def score(
 
 def strain(scores: list[BondScore]) -> float:
     return float(sum(s.strain for s in scores))
+
+
+def conformer_strains(
+    mol: Chem.Mol, library: Library, found: list[Torsion] | None = None
+) -> np.ndarray:
+    """The statistical strain of every conformer of *mol*, in stored order, in one pass (each
+    bond is matched once; only the angles differ between conformers)."""
+    conformers = mol.GetConformers()
+    total = np.zeros(len(conformers))
+    if not conformers:
+        return total
+    xyz = np.stack([np.asarray(c.GetPositions(), np.float64) for c in conformers])
+    for torsion in torsions(mol) if found is None else found:
+        match = library.match(torsion)
+        if match is None:
+            continue
+        angles = dihedrals(xyz, torsion.quads[match.position])  # (conformers, quads)
+        rel = histogram.at(library.hist[match.row].astype(np.float64), angles).mean(axis=1)
+        total += -RT * np.log(np.maximum(rel, FLOOR))
+    return total
