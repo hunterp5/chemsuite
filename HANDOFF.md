@@ -22,8 +22,12 @@ other machine can pick it up. Update it at the end of a session that leaves work
     answers the caveat M0 gate 3 deferred); **PDBbind/CASF is out** (terms not established,
     nothing downloaded) and the openff `protein-ligand-benchmark` is in (**data CC BY 4.0**,
     code MIT, fetched to `samples/gbsa/` only).
-  - Owed: gate 6's bar (`MMPBSA.py`'s own Spearman ρ on tyk2's 13 ligands) is the last line of
-    the review still to be filled in from `samples/gbsa/tyk2/score.json`.
+  - **Owed: gate 6's bar.** `MMPBSA.py`'s own Spearman ρ over tyk2's 13 ligands is the one gate
+    with no threshold: the full-series run was stopped part way (the machine ran low on memory),
+    so only 4 of 13 ligands are through both sides. Rerun `amber`, then `ours`, then `score`
+    (about half an hour, antechamber's AM1-BCC charges dominating) and fill in the review's
+    "What the comparator achieves" section. Every other number in the review is from those four
+    complete 4,689-atom complexes.
 
 - **Trajectory Analysis (2026-12-10, Windows): T0-T3 done; T4 (PCA/DCCM) not yet asked for.**
   - Plan approved: `docs/MD_ANALYSIS_PLAN.md` (phases T0–T4: T1 measures, T2 interaction

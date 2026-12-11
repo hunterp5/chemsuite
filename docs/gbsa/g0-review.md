@@ -1,0 +1,156 @@
+# MM/GBSA G0: sources, comparator, benchmark and proposed gates
+
+Phase G0 of [GBSA_PLAN.md](../GBSA_PLAN.md), measured 2026-12-11 on Windows.
+**The gates at the end are proposed and await the user's approval; nothing in G1 starts until
+they are frozen.**
+
+## Sources checked
+
+| What | Source | Finding |
+|---|---|---|
+| The GB model | Nguyen, Roe & Simmerling, *JCTC* 2013, 9, 2020 (GBn2, Amber's `igb=8`) | The model the plan names. OpenMM implements it as `app.GBn2` / `GBSAGBn2Force`. |
+| `MMPBSA.py`'s defaults | AmberTools 26, `MMPBSA_mods/input_parser.py` | **`igb` defaults to 66 (GBNSR6), not 5**, in this version; `saltcon` 0, `surften` 0.0072, `surfoff` 0.0, `probe` 1.4. The benchmark sets `igb=8` explicitly, which also turns the `&gb` namelist on. |
+| How `MMPBSA.py` gets the nonpolar term for a GB run | `MMPBSA_mods/createinput.py` (`SanderGBInput`: `gbsa=0`, `cut=999`, `extdiel=80`, `intdiel=1`), `MMPBSA_mods/amber_outputs.py` ("Load the ESURF data from the cpptraj output", `ESURF = surf × surften + surfoff`) | sander computes **no** nonpolar term; ESURF is **cpptraj's LCPO surface area × 0.0072 kcal/mol/Å²**, added afterwards. `gbsa=2` (ICOSA) appears only for a decomposition run (`main.py`). |
+| OpenMM's nonpolar term | `openmm/app/data/implicit/gbn2.xml` (`solventArgs = {'SA':'ACE'}`), `openmm/app/internal/customgbforces.py` (`_createEnergyTerms`) | **ACE**, the analytic term `28.3919551·(r+0.14)²·(r/B)⁶` kJ/mol/nm², i.e. 4π × 0.0054 kcal/mol/Å² — a different model *and* a different surface tension from the comparator's. |
+| OpenMM's GB radii and screens | `customgbforces.py` (`_mbondi3_radii`, `_mbondi2_radii`, `_SCREEN_PARAMETERS`, `GBSAGBn2Force.getStandardParameters`) | **mbondi3**, assigned from the topology by element and bonded neighbors: H on N 1.3 Å else 1.2 Å, C 1.7 Å, N 1.55 Å, O 1.5 Å, carboxylate O 1.4 Å (a graph rule, so it reaches ligands), ARG HH/HE 1.17 Å (a residue-name rule, so it does not). The GBn2 offset is **0.0195141 nm**, not the 0.009 nm of the older models. |
+| The ranking benchmark's license | `openforcefield/protein-ligand-benchmark`, `LICENSE_DATA` and `LICENSE` (read through the GitHub API) | **Data CC BY 4.0**, code MIT. Fetchable, measurable and creditable; fetched into `samples/gbsa/` on request only, never committed, never shipped. A `CREDIT.txt` goes beside it. |
+| PDBbind / CASF-2016 | its own pages | **Terms not established**, so **nothing was downloaded** and the set is not used. The openff benchmark covers the need. |
+
+## Comparator
+
+**AmberTools 26's `MMPBSA.py`** (GPL-3.0) in the existing WSL conda env **`AmberTools26`** — the
+one `md_analysis_bench.py` already uses for cpptraj, so no new environment. Input:
+
+```
+&general startframe=1, endframe=1, interval=1, verbose=2, keep_files=0, /
+&gb      igb=8, saltcon=0.0, /
+```
+
+Only `scripts/review/gbsa_bench.py` calls it. The app never does, and never will: GBn2 in the
+app's own OpenMM worker needs no AmberTools at all.
+
+### Why the comparison is tight
+
+The two sides **read the same Amber topologies**. `amber` builds them with tleap (ff14SB for the
+protein, GAFF2 with AM1-BCC charges from antechamber for the ligand, `set default PBRadii
+mbondi3`) and runs `MMPBSA.py`; `ours` hands those same `complex/receptor/ligand.prmtop` files to
+`openmm.app.AmberPrmtopFile` and evaluates GBn2 there, at the same coordinates. No force-field
+difference survives, so every difference that remains is implementation. What chemsuite will
+actually build its own systems from (ff14SB + OpenFF Sage 2.3 with NAGL charges) is a separate,
+later question — a parameter choice, not a correctness gate.
+
+Three details that had to be right for the comparison to mean anything, each found by running it:
+
+- tleap's `combine {rec lig}` builds the complex; the receptor is cleaned with `pdb4amber --dry`
+  first (the benchmark's `protein.pdb` carries ACE/NME caps, which ff14SB knows, and a water,
+  which is dropped).
+- OpenMM's per-group energies and `MMPBSA.py`'s terms are **not comparable in absolute value**:
+  the two partition 1-4 interactions differently (the complex's van der Waals energy is
+  −2918 kcal/mol on Amber's side and −2032 on ours). The **three-system difference** is what both
+  agree on, and it is the only thing MM/GBSA uses.
+- The GBn2 radius is `or + 0.0195141` nm. Using the base class's 0.009 nm makes every radius look
+  0.105 Å too small and invents a disagreement that is not there.
+
+## Benchmark
+
+Open Force Field **protein-ligand-benchmark**, target **tyk2** (PDB 4GIH): one prepared
+receptor, **13 congeneric ligands** posed in its frame, each with a measured *K*<sub>i</sub>
+(Liang et al., *Eur. J. Med. Chem.* 2013, via the set's `ligands.yml`), converted to a ΔG at
+300 K. Chlorine is present on every ligand and fluorine on two, which is what exercises the
+halogen question below.
+
+`python scripts/review/gbsa_bench.py fetch | split | amber | radii | ours | score tyk2 samples/gbsa`
+
+**Four of the 13 ligands have been through both sides so far** (`lig_ejm_54`, `lig_jmc_23`,
+`lig_ejm_47`, `lig_jmc_27`): the full-series run was stopped part way when the machine ran low
+on memory, and it is owed. Every term-by-term and radius number below is from those four, each
+a complete 4,689-atom complex, and they are tight and consistent enough that the series will
+move them little. **The one number the short run does not give is gate 6's bar** — see below.
+
+## What the measurements found
+
+### Term by term, at matched parameters
+
+Worst absolute difference between `MMPBSA.py` and OpenMM over the series, in kcal/mol, on the
+three-system difference of each term:
+
+| Term | Worst difference | Reading |
+|---|---|---|
+| ΔE<sub>vdW</sub> | 0.0001 | identical |
+| ΔE<sub>elec</sub> | 0.001 | identical to the precision `MMPBSA.py`'s CSV prints |
+| ΔE<sub>GB</sub> | 0.11 | 0.3 % of a ~40 kcal/mol term on a 4,700-atom complex |
+| ΔE<sub>SA</sub> | 2.03 | **the model difference**: LCPO × 0.0072 against ACE × 0.0054 |
+| every bonded term | 0.0 (worst residual 1.5 × 10⁻¹¹) | the single-trajectory cancellation, confirmed rather than assumed |
+
+### Radii and screens, atom by atom
+
+`parmed` on the prmtop against OpenMM's own `CustomGBForce` parameters, every atom of the
+complex:
+
+- **Radii: 0 of 4,689 atoms differ** from tleap's mbondi3, ligand atoms included.
+- **Screens differ by design.** Measured, ours against the prmtop's: H 1.4260 / 0.85,
+  C 1.0586 / 0.72, N 0.7336 / 0.79, O 1.0610 / 0.85, S −0.7035 / 0.96. Ours are GBn2's own set
+  (`_SCREEN_PARAMETERS[element][2]` in `customgbforces.py`, the values Nguyen et al. fitted,
+  one of them negative); tleap writes the older mbondi screens into the prmtop and `igb=8`
+  substitutes its own. The energy agreement above is the evidence that sander does the same.
+- **GBn2 has no parameters for Cl, Br or I.** Each chlorine falls on GBn2's default
+  α, β, γ = 1.0, 0.8, 4.851 and the default screen 0.5 against the prmtop's 0.8 (2–3 atoms per
+  ligand here; the radius, 1.7 Å, is right — it is the screen and the α, β, γ that are guesses). Amber does
+  the same thing, so the two still agree — but the number is less trustworthy on a halogenated
+  ligand than on one without, and the app has to say so.
+
+This answers the caveat M0 left open ("GBn2's bonded-atom special cases on ligand atoms … worth a
+look in M3 before MM-GBSA numbers are trusted", [simulate/m0-review.md](../simulate/m0-review.md)
+gate 3). The radius rules are graph rules and do reach ligand atoms correctly; the gap is the
+halogens' α, β, γ, not the bonded cases.
+
+### What the comparator achieves on the series (the bar our engine is measured against)
+
+**Not yet measured, and deliberately not guessed.** `MMPBSA.py`'s Spearman ρ against the
+measured ΔG on four ligands is 1.0, which means nothing at that n — four points rank perfectly
+by chance often enough to be worthless as a bar. The number gate 6 needs is ρ over the whole
+13-ligand series, from `samples/gbsa/tyk2/score.json` after
+
+    python scripts/review/gbsa_bench.py amber tyk2 samples/gbsa
+    python scripts/review/gbsa_bench.py ours  tyk2 samples/gbsa
+    python scripts/review/gbsa_bench.py score tyk2 samples/gbsa
+
+which takes roughly half an hour (antechamber's AM1-BCC charges dominate it). Until it is run,
+**gate 6 has no threshold** and cannot be frozen with the others.
+
+## Proposed gates
+
+| # | Gate | Why this number |
+|---|---|---|
+| 1 | ΔE<sub>vdW</sub> and ΔE<sub>elec</sub> agree with `MMPBSA.py` to **≤ 0.01 kcal/mol** per pose | measured at 0.001; the gate leaves an order of magnitude |
+| 2 | ΔE<sub>GB</sub> agrees to **≤ 0.25 kcal/mol** per pose | measured at 0.11 on a 4,700-atom complex |
+| 3 | Every bonded term cancels to **≤ 10⁻⁶ kcal/mol** in the three-system difference | measured at 10⁻¹¹ |
+| 4 | ΔE<sub>SA</sub> from our own Shrake–Rupley areas × 0.0072 kcal/mol/Å² agrees with `MMPBSA.py`'s LCPO ESURF to **≤ 1.0 kcal/mol**, and the ACE term is off | LCPO and Shrake–Rupley are different surface algorithms at the same surface tension; 1 kcal/mol is tight for that, and far tighter than ACE's 2.03 |
+| 5 | GB radii match tleap's mbondi3 on **every atom**, and a ligand carrying Cl, Br or I is **scored with a note naming the fallback**, never silently | measured: 0 of 4,689 differ; the halogens have no GBn2 parameters |
+| 6 | Spearman ρ against the measured affinities on tyk2's 13 ligands is **at least `MMPBSA.py`'s own**, on the same poses | our engine should not rank worse than the reference it reproduces. **The threshold is blank until the full-series run is done** — the four-ligand run gives ρ = 1.0, which is not a bar |
+| 7 | **Speed: ≤ 2 s per pose** for a ~4,700-atom complex on the CPU platform, GB build included | the Reference platform took far longer; the CPU platform is what the app uses, and a pose set of 50 should score inside two minutes |
+| 8 | Deterministic: the same pose twice gives the same ΔE to **10⁻⁶ kcal/mol**, and the CPU and CUDA platforms agree to **≤ 0.05 kcal/mol** | single-precision GPU arithmetic on a term of this size |
+| 9 | A ligand OpenFF cannot parameterize is **refused by name** (a `Problems` entry), never scored as zero | the worker's existing contract for a system it cannot build |
+
+Two gates are not yet measurable, and both say so rather than carrying a number that looks
+measured:
+
+- **Gate 7 (speed)** could not be measured because the engine does not exist and the Reference
+  platform, which G0 used for exactness, is not what will run it. The number is the target G1
+  must hit, and G1 reports the real figure.
+- **Gate 6 (ranking)** needs the full 13-ligand series, which was stopped part way. It is the
+  only gate that should not be frozen today.
+
+## What G0 changed in the plan
+
+1. **The nonpolar term is ours, not OpenMM's.** ACE was going to be accepted by default; it is a
+   different model from the comparator's at a different surface tension, and it is not inspectable.
+   G1 switches it off and uses the Shrake–Rupley kernel T3 already built and gated, at Amber's
+   0.0072 kcal/mol/Å².
+2. **The halogen gap is a product decision, not an implementation detail.** The plan now says a
+   halogenated ligand is scored with a note rather than refused, and the user guide will say what
+   the note means.
+3. **PDBbind is out of the plan entirely**, and the openff benchmark (CC BY 4.0) is in.
+4. **The comparison method changed**: sharing the Amber topologies between the two sides turns
+   what would have been a loose "same ballpark" comparison into a 0.01 kcal/mol one, which is why
+   the gates above can be strict.

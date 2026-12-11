@@ -143,8 +143,11 @@ docking's first pass, and pharmacophores H0–H3. Against Schrödinger, MOE and 
 - **MD** — **built** (§7a 5, [MD_PLAN.md](MD_PLAN.md)): D0–D5 done, D6's zinc model in flight as
   of 2026-12-09. Ligand parameters are **not** a gap: `simulate/spec.py` uses OpenFF Sage 2.3.0
   through `openmmforcefields`, with NAGL AM1BCC charges, in OpenMM's own interpreter.
-- **Binding free energy** — nothing (§7a 6). See §6 below: this is the largest single piece of
-  distance left to the commercial suites.
+- **Binding free energy** — the **end-point half is planned** (§7a 6,
+  [GBSA_PLAN.md](GBSA_PLAN.md), G0 done 2026-12-11, gates not yet approved): GBn2 in the app's
+  own OpenMM worker, no entropy, poses first then trajectory frames. The **alchemical half is
+  still nothing**. See §6 below: this is the largest single piece of distance left to the
+  commercial suites.
 - **Electron density and cryo-EM maps** — nothing; no CCP4, MRC or MTZ reader anywhere in the
   tree. See §6.
 - **3D pharmacophore screening of the table** — the roadmap calls this "the next project" in
@@ -245,7 +248,9 @@ sets named, the splits fixed, and the comparator versions pinned.
 The largest genuine scientific distance, and the one polish cannot close:
 
 - **Alchemical free energy (FEP/TI)** — nothing. On the roadmap (§7a 6) and the largest piece
-  left. CLAUDE.md already decides the shape: openfe never shares the app's interpreter, so it
+  left. (End-point MM/GBSA, which is cheaper and ranks rather than predicts, is a different
+  thing and is planned in [GBSA_PLAN.md](GBSA_PLAN.md); it does not close this gap.)
+  CLAUDE.md already decides the shape: openfe never shares the app's interpreter, so it
   follows OpenMM's out-of-process pattern. This single endpoint is most of what a project team
   pays Schrödinger for.
 - **No QM or semi-empirical layer in the app.** The only quantum work decided anywhere is
