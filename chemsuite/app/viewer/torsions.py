@@ -31,27 +31,21 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
-from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QAction, QColor, QPainter, QPainterPath, QPen
-from PySide6.QtWidgets import QLabel, QSizePolicy, QSplitter, QVBoxLayout, QWidget
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QAction
+from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QSplitter, QVBoxLayout, QWidget
 from rdkit import Chem
 
 from chemsuite.molview.collars import collars
-from chemsuite.torsions import histogram
 from chemsuite.torsions.bonds import Torsion, torsions
 from chemsuite.torsions.library import Library, shipped
+from chemsuite.torsions.rotate import ensemble, turned
 from chemsuite.torsions.score import AMBER, GREEN, NO_DATA, RED, BondScore, Thresholds, score
 
 from ..shell.metrics import splitter as make_splitter
 from ..widgets.result_table import ResultTable
+from .torsion_plot import COLORS, TorsionPlot, signed
 
-#: a grade's color, on the structure and in the plot
-COLORS = {
-    GREEN: (0.18, 0.63, 0.30),
-    AMBER: (0.96, 0.62, 0.08),
-    RED: (0.85, 0.16, 0.16),
-    NO_DATA: (0.62, 0.62, 0.62),
-}
 GRADE_NAMES = {GREEN: "Green", AMBER: "Amber", RED: "Red", NO_DATA: "No data"}
 #: what a bond's histogram was read at, most specific first
 BASIS = {
@@ -66,11 +60,6 @@ WORST_FIRST = {RED: 0, AMBER: 1, GREEN: 2, NO_DATA: 3}
 HEADERS = ("Bond", "Angle", "Grade", "Strain", "Basis", "Seen")
 
 
-def signed(angle: float) -> float:
-    """An angle on [0, 360) as chemists write it, on (-180, 180]."""
-    return angle - 360.0 if angle > 180.0 else angle
-
-
 def atom_name(mol: Chem.Mol, atom: int) -> str:
     return f"{mol.GetAtomWithIdx(atom).GetSymbol()}{atom}"
 
@@ -83,6 +72,7 @@ class Graded:
     torsion: Torsion
     score: BondScore
     hist: np.ndarray | None
+    position: int = -1  # which of the torsion's keys the library matched (-1: none)
 
 
 def grade_conformer(mol: Chem.Mol, conf_id: int, library: Library) -> list[Graded]:
@@ -92,91 +82,18 @@ def grade_conformer(mol: Chem.Mol, conf_id: int, library: Library) -> list[Grade
     for t, s in zip(found, score(mol, library, conf_id, found=found), strict=True):
         match = library.match(t)
         hist = library.hist[match.row].astype(np.float64) if match is not None else None
-        out.append(Graded(t, s, hist))
+        out.append(Graded(t, s, hist, match.position if match is not None else -1))
     return sorted(out, key=lambda g: (WORST_FIRST[g.score.grade], -g.score.strain))
-
-
-class TorsionPlot(QWidget):
-    """The picked bond's crystal histogram on (-180°, 180°], each angle shaded by its grade
-    along the bottom, and a marker at the bond's angle."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.setMinimumHeight(130)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
-        self.hist: np.ndarray | None = None
-        self.angle: float | None = None
-        self.grade = NO_DATA
-        self.thresholds = Thresholds()
-        self.setToolTip(
-            "How often crystal structures show this kind of bond at each angle, highest point "
-            "at the top; the band along the bottom is the grade each angle would get, and the "
-            "line is the bond's own angle"
-        )
-
-    def show_bond(self, graded: Graded | None) -> None:
-        self.hist = None if graded is None else graded.hist
-        self.angle = None if graded is None else graded.score.angle
-        self.grade = NO_DATA if graded is None else graded.score.grade
-        self.update()
-
-    def _x(self, plot: QRectF, angle: float) -> float:
-        return plot.left() + (signed(angle) + 180.0) / 360.0 * plot.width()
-
-    def paintEvent(self, _event) -> None:
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        text = self.palette().text().color()
-        metrics = self.fontMetrics()
-        area = QRectF(self.rect()).adjusted(8, 8, -8, -(metrics.height() + 6))
-        band = 6.0
-        plot = area.adjusted(0, 0, 0, -band - 2)
-        faint = QColor(text)
-        faint.setAlphaF(0.35)
-        p.setPen(QPen(faint, 1))
-        p.drawLine(QPointF(plot.left(), plot.bottom()), QPointF(plot.right(), plot.bottom()))
-        for tick in (-180, -120, -60, 0, 60, 120, 180):
-            x = plot.left() + (tick + 180) / 360.0 * plot.width()
-            label = f"{tick}°"
-            width = metrics.horizontalAdvance(label)
-            left = min(max(x - width / 2, 0.0), self.width() - width)  # the end labels stay in
-            p.setPen(text)
-            p.drawText(QPointF(left, area.bottom() + metrics.ascent() + 4), label)
-        if self.hist is None:
-            return
-        # the histogram's bins run 0-360°: turned to start at -180°
-        values = np.roll(self.hist, -histogram.BINS // 2)
-        xs = plot.left() + (np.arange(histogram.BINS) + 0.5) / histogram.BINS * plot.width()
-        ys = plot.bottom() - values * plot.height()
-        path = QPainterPath(QPointF(plot.left(), plot.bottom()))
-        path.lineTo(QPointF(plot.left(), float(ys[0] + ys[-1]) / 2))
-        for x, y in zip(xs.tolist(), ys.tolist(), strict=True):
-            path.lineTo(QPointF(x, y))
-        path.lineTo(QPointF(plot.right(), float(ys[0] + ys[-1]) / 2))
-        path.lineTo(QPointF(plot.right(), plot.bottom()))
-        fill = QColor(self.palette().highlight().color())
-        fill.setAlphaF(0.35)
-        p.setPen(QPen(self.palette().highlight().color(), 1.2))
-        p.setBrush(fill)
-        p.drawPath(path)
-        step = plot.width() / histogram.BINS
-        p.setPen(Qt.PenStyle.NoPen)
-        for i, value in enumerate(values.tolist()):
-            grade = (
-                GREEN if value >= self.thresholds.green
-                else RED if value < self.thresholds.red else AMBER
-            )  # fmt: skip
-            p.setBrush(QColor.fromRgbF(*COLORS[grade]))
-            p.drawRect(QRectF(plot.left() + i * step, plot.bottom() + 2, step + 0.5, band))
-        if self.angle is not None:
-            x = self._x(plot, self.angle)
-            p.setPen(QPen(QColor.fromRgbF(*COLORS[self.grade]), 2.5))
-            p.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom() + band + 2))
 
 
 class TorsionBar:
     """The mode's toggle, its pane and its grades. *changed* is called when the toggle moves,
-    *picked* when another bond is picked in the list."""
+    *picked* when another bond is picked in the list or the picked bond is turned (both
+    redraw).
+
+    What-if: dragging across the plot turns the picked bond of the conformer shown, on a copy
+    drawn in its place (:meth:`adjust`); Reset Angle, another bond, conformer or row puts it
+    back. The table is never changed."""
 
     def __init__(
         self,
@@ -210,6 +127,16 @@ class TorsionBar:
         )
         self.list.itemSelectionChanged.connect(lambda: None if self._filling else picked())
         self.plot = TorsionPlot()
+        self.plot.dragged.connect(self._dragged)
+        self.reset = QPushButton("Reset Angle")
+        self.reset.setToolTip("Put the bond turned by dragging back to its angle in the structure")
+        self.reset.setAutoDefault(False)
+        self.reset.clicked.connect(self._reset)
+        self.reset.setEnabled(False)
+        buttons = QHBoxLayout()
+        buttons.setContentsMargins(0, 0, 0, 0)
+        buttons.addStretch(1)
+        buttons.addWidget(self.reset)
         self.pane = QWidget()
         layout = QVBoxLayout(self.pane)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -217,6 +144,7 @@ class TorsionBar:
         layout.addWidget(self.summary)
         layout.addWidget(self.list, 1)
         layout.addWidget(self.plot)
+        layout.addLayout(buttons)
         self.pane.hide()
         self.graded: list[Graded] = []
         self._mol: Chem.Mol | None = None
@@ -225,6 +153,10 @@ class TorsionBar:
         self._split: QSplitter | None = None
         self._fitted = False
         self._row: object = None  # the row and column last drawn
+        self._redraw = picked
+        self._conf_id = -1  # the conformer last drawn
+        #: the what-if: (conformer id, or None for the next one drawn; bond; angle on [0, 360))
+        self._turn: tuple[int | None, tuple[int, int], float] | None = None
 
     # -- the panel's surface ----------------------------------------------------------------
     def beside(self, view: QWidget) -> QSplitter:
@@ -252,13 +184,14 @@ class TorsionBar:
         self.graded, self._mol = [], None
         if self._row is not None and row != self._row:
             self._picked_bond = None
+            self._turn = None
         self._row = row
         if not self.on:
             return None
 
         def decorate(mol: Chem.Mol, conf_id: int):
             self.graded = grade_conformer(mol, conf_id, self._library())
-            self._mol = mol
+            self._mol, self._conf_id = mol, conf_id
             if not self.graded:
                 return None
             xyz = mol.GetConformer(conf_id).GetPositions()
@@ -268,6 +201,52 @@ class TorsionBar:
             return collars(xyz, bonds, rgb, style, picked)
 
         return decorate
+
+    def adjust(self, mol: Chem.Mol, conf_id: int) -> Chem.Mol:
+        """The molecule to draw for conformer *conf_id*: a copy with the what-if bond turned,
+        else *mol* itself. Another conformer drops the what-if."""
+        turn = self._turn
+        if not self.on or turn is None:
+            return mol
+        wanted, bond, angle = turn
+        if wanted is not None and wanted != conf_id:
+            self._turn = None
+            return mol
+        library = self._library()
+        for torsion in torsions(mol):
+            if torsion.bond != bond:
+                continue
+            match = library.match(torsion)  # turned on the quadruple its score reads
+            quad = torsion.quads[match.position if match is not None else -1][0]
+            self._turn = (conf_id, bond, angle)
+            return turned(mol, conf_id, quad, angle)
+        self._turn = None
+        return mol
+
+    def turn(self) -> tuple[tuple[int, int], float] | None:
+        """The what-if, (bond, angle), for saving."""
+        return None if self._turn is None else (self._turn[1], self._turn[2])
+
+    def set_turn(self, turn: object) -> None:
+        """A saved what-if, ``[[b, c], angle]``, applied to the next conformer drawn (anything
+        else: none)."""
+        self._turn = None
+        if not (isinstance(turn, list) and len(turn) == 2 and isinstance(turn[1], int | float)):
+            return
+        bond = turn[0]
+        if isinstance(bond, list) and len(bond) == 2 and all(isinstance(i, int) for i in bond):
+            self._turn = (None, (bond[0], bond[1]), float(turn[1]) % 360.0)
+
+    def _dragged(self, angle: float) -> None:
+        bond = self._picked_bond
+        if bond is None:
+            return
+        self._turn = (self._conf_id, bond, angle)
+        self._redraw()
+
+    def _reset(self) -> None:
+        self._turn = None
+        self._redraw()
 
     # -- the pane ---------------------------------------------------------------------------
     def fill(self) -> None:
@@ -299,10 +278,25 @@ class TorsionBar:
             if mol is not None
             else ""
         )
-        if self._picked_bond is not None and self.select(self._picked_bond):
-            self.plot.show_bond(self.picked())
+        self.reset.setEnabled(self._turn is not None)
+        graded = self.picked() if self._picked_bond is not None else None
+        if graded is not None and self.select(self._picked_bond):
+            ticks, share = self._ensemble(graded)
+            s = graded.score
+            self.plot.show_bond(graded.hist, s.angle, s.grade, ticks, share)
             return
-        self.plot.show_bond(None)
+        self.plot.show_bond(None, None, NO_DATA)
+
+    def _ensemble(self, graded: Graded) -> tuple[np.ndarray | None, str]:
+        """The picked bond's angle in each of the row's conformers, and how many are green."""
+        mol = self._mol
+        if mol is None or mol.GetNumConformers() < 2:
+            return None, ""
+        angles, rel = ensemble(mol, graded.torsion, self._library())
+        if np.isnan(rel).all():
+            return angles, ""
+        green = int((rel >= Thresholds().green).sum())
+        return angles, f"{green} / {len(rel)} green"
 
     def _fit_pane(self) -> None:
         """The first time the pane has bonds, it opens wide enough for every column."""
@@ -322,7 +316,13 @@ class TorsionBar:
         if not self._filling:
             data = self.list.selected_data()
             self._picked_bond = data[0] if len(data) == 1 else None
+            self._drop_turn()
         return self._picked_bond
+
+    def _drop_turn(self) -> None:
+        """One bond is turned at a time: picking another puts it back."""
+        if self._turn is not None and self._turn[1] != self._picked_bond:
+            self._turn = None
 
     def picked(self) -> Graded | None:
         bond = self._picked_bond
@@ -342,6 +342,7 @@ class TorsionBar:
     def set_picked(self, bond: tuple[int, int] | None) -> None:
         """Pick *bond* (a saved one, or None), for the next drawing."""
         self._picked_bond = tuple(bond) if bond is not None else None
+        self._drop_turn()
 
     def bond_at(self, atom: int) -> tuple[int, int] | None:
         """For an atom clicked on the structure, the rotatable bond through it to pick: the

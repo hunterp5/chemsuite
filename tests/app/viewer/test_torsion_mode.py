@@ -27,7 +27,7 @@ from tests.gui import gui
 
 pytestmark = gui
 
-ATOMS = {1: 14, 2: 14, 3: 12}  # each row's atoms, with every hydrogen
+ATOMS = {1: 14, 2: 14, 3: 12, 4: 14}  # each row's atoms, with every hydrogen
 
 
 @pytest.fixture(autouse=True)
@@ -38,29 +38,33 @@ def gpu(monkeypatch):
     monkeypatch.setattr(StructureViewer, "_failed", lambda self, *_: None)
 
 
-def _posed(smiles: str, quad: tuple[int, int, int, int], angle: float) -> Chem.Mol:
+def _posed(smiles: str, quad: tuple[int, int, int, int], *angles: float) -> Chem.Mol:
+    """*smiles* with one conformer per angle of the dihedral *quad*."""
     mol = Chem.AddHs(Chem.MolFromSmiles(smiles))
-    AllChem.EmbedMolecule(mol, randomSeed=5)
-    rdMolTransforms.SetDihedralDeg(mol.GetConformer(), *quad, angle)
+    AllChem.EmbedMultipleConfs(mol, len(angles), randomSeed=5)
+    for conformer, angle in zip(mol.GetConformers(), angles, strict=True):
+        rdMolTransforms.SetDihedralDeg(conformer, *quad, angle)
     return mol
 
 
 @pytest.fixture
 def poses(window):
-    """Rows: anti butane, eclipsed butane, trans N-methylacetamide, all in 3D."""
+    """Rows: anti butane, eclipsed butane, trans N-methylacetamide, and butane in three
+    conformers (anti, gauche, eclipsed), all in 3D."""
     from chemsuite.app.document.main_window import Workspace
     from chemsuite.core.mols import mol_to_blob
     from chemsuite.core.table import Table
     from chemsuite.core.table.columns import StructureColumn
 
-    smiles = ["CCCC", "CCCC", "CC(=O)NC"]
+    smiles = ["CCCC", "CCCC", "CC(=O)NC", "CCCC"]
     mols = [
         _posed("CCCC", (0, 1, 2, 3), 180.0),
         _posed("CCCC", (0, 1, 2, 3), 0.0),
         _posed("CC(=O)NC", (2, 1, 3, 4), 0.0),
+        _posed("CCCC", (0, 1, 2, 3), 180.0, 60.0, 0.0),
     ]
     table = Table()
-    table.add_rows({"ID": ["anti", "eclipsed", "amide"], "SMILES": smiles}, undoable=False)
+    table.add_rows({"ID": ["anti", "eclipsed", "amide", "three"], "SMILES": smiles}, undoable=False)
     column = StructureColumn.from_parsed([mol_to_blob(m) for m in mols], smiles)
     table.add_column("Pose", column)
     table.history.mark_clean()
@@ -195,3 +199,81 @@ def test_state_round_trip(poses, qtbot) -> None:
     reopened.refresh()
     assert reopened.torsions.on and reopened.torsions.pane.isVisible()
     assert reopened.torsions.picked_bond() == bond
+
+
+def _angle(panel) -> float:
+    return panel.torsions.list.result_model.value(0, 1)
+
+
+def test_dragging_the_plot_turns_the_bond_on_a_copy(poses, qtbot) -> None:
+    from chemsuite.app.viewer.torsions import COLORS
+
+    table = poses.workspace.table
+    stored = table.cell("Pose", 2)
+    panel = _open(poses, qtbot, 2)
+    panel.torsions.action.setChecked(True)
+    panel.torsions.list.selectRow(0)
+    assert _grades(panel) == ["Red"] and not panel.torsions.reset.isEnabled()
+    panel.torsions.plot.dragged.emit(180.0)  # eclipsed turned anti
+    assert _grades(panel) == ["Green"] and _angle(panel) == 180
+    assert np.allclose(_collars(panel)[0, 8:11], COLORS["green"])
+    assert panel.torsions.reset.isEnabled()
+    assert panel.torsions.plot.angle == pytest.approx(180.0)
+    assert table.cell("Pose", 2) == stored  # the table is untouched
+    panel.torsions.reset.click()
+    assert _grades(panel) == ["Red"] and not panel.torsions.reset.isEnabled()
+
+
+def test_the_plot_maps_its_width_to_angles(poses, qtbot) -> None:
+    panel = _open(poses, qtbot, 1)
+    plot = panel.torsions.plot
+    plot.resize(376, 140)  # 8 px margins: 360 px across
+    assert plot.angle_at(8 + 180) == pytest.approx(0.0)
+    assert plot.angle_at(8 + 270) == pytest.approx(90.0)
+    assert plot.angle_at(8 + 90) == pytest.approx(270.0)  # -90°
+    assert plot.angle_at(-50) == pytest.approx(180.0)  # clamped at the left end
+
+
+def test_a_turn_is_dropped_on_another_bond_conformer_or_row(poses, qtbot) -> None:
+    panel = _open(poses, qtbot, 4)
+    panel.torsions.action.setChecked(True)
+    panel.torsions.list.selectRow(0)
+    panel.torsions.plot.dragged.emit(100.0)
+    assert panel.torsions.turn() is not None
+    panel.step(1)  # another conformer
+    assert panel.torsions.turn() is None and _angle(panel) == 60
+    panel.torsions.plot.dragged.emit(100.0)
+    panel.go_by(-1)  # another row
+    qtbot.waitUntil(lambda: panel.oid == 3)
+    panel.refresh()
+    assert panel.torsions.turn() is None
+
+
+def test_the_row_s_conformers_are_ticks_on_the_plot(poses, qtbot) -> None:
+    panel = _open(poses, qtbot, 4)
+    panel.torsions.action.setChecked(True)
+    panel.torsions.list.selectRow(0)
+    plot = panel.torsions.plot
+    assert sorted(round(float(a)) % 360 for a in plot.ticks) == [0, 60, 180]
+    assert plot.green_share == "1 / 3 green"  # anti; gauche is amber in crystals, eclipsed red
+    panel2 = _open(poses, qtbot, 1)  # one conformer: no ticks
+    panel2.torsions.action.setChecked(True)
+    panel2.torsions.list.selectRow(0)
+    assert len(panel2.torsions.plot.ticks) == 0 and panel2.torsions.plot.green_share == ""
+
+
+def test_a_turn_is_saved_with_the_document(poses, qtbot) -> None:
+    import json
+
+    panel = _open(poses, qtbot, 2)
+    panel.torsions.action.setChecked(True)
+    panel.torsions.list.selectRow(0)
+    panel.torsions.plot.dragged.emit(170.0)
+    state = json.loads(json.dumps(panel.state()))
+    assert state["torsion_turn"][1] == pytest.approx(170.0)
+    panel.torsions.reset.click()
+    panel.set_state(state)
+    panel.refresh()
+    assert _grades(panel) == ["Green"] and _angle(panel) == 170
+    panel.torsions.set_turn(["junk", None])  # anything else is no turn
+    assert panel.torsions.turn() is None

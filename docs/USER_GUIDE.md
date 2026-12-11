@@ -2204,9 +2204,9 @@ they are, and a 3D view you turned is still turned when you come back to it.
   row shown and lists them, best first, for the isoform in the box beside it. See
   [Sites of Metabolism in the Browser](#sites-of-metabolism-in-the-browser) below.
 - The panel, its settings, 2D or 3D, the caption, the row and conformer shown, the 3D view,
-  the sites overlay with its isoform, and the torsion mode with its picked bond are saved with
-  the document. A Structure Viewer or 3D
-  Viewer panel saved by an earlier version reopens as a Browser.
+  the sites overlay with its isoform, and the torsion mode with its picked bond and any bond
+  turned are saved with the document. A Structure Viewer or 3D Viewer panel saved by an
+  earlier version reopens as a Browser.
 
 **In 2D** the structure is drawn as in the table, larger; ↑ and ↓ step through the rows too.
 Stereocenters are labeled *(R)* or *(S)* (*(r)* or *(s)* for pseudoasymmetric centers, such as
@@ -2334,6 +2334,15 @@ one is drawn again.
   The histogram shows how often crystal structures show that kind of bond at each angle, with
   a band along the bottom giving the grade each angle would get and a line at the bond's own
   angle.
+- **What if:** drag across the histogram to turn the picked bond to the angle under the
+  pointer. The structure turns as you drag, moving the smaller side of the bond, and its
+  collar, grade and strain follow. The turned structure is a copy drawn in place of the row's;
+  the table is not changed. **Reset Angle** under the histogram puts the bond back, as do
+  picking another bond, stepping to another conformer and browsing to another row. One bond is
+  turned at a time.
+- **Conformers:** for a row with several conformers, each conformer's angle for the picked
+  bond is a tick under the histogram's band, with how many of them are green (for example
+  "1 / 3 green").
 - **Grades:**
   - Green means at least 0.2 of the histogram's highest point.
   - Red means below 0.02.

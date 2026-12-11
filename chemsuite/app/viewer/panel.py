@@ -514,7 +514,8 @@ class StructureViewer(ToolPanel):
         )
         one = not (look.overlay or look.rows or len(look.chosen) > 1)  # collars: one conformer
         decorate = self.torsions.decorator(look.style, (self.column_name(), self.oid))
-        return scene_parts(molecules, look, self._reference_of, decorate if one else None)
+        adjust = self.torsions.adjust if one else None
+        return scene_parts(molecules, look, self._reference_of, decorate if one else None, adjust)
 
     # -- drawing --------------------------------------------------------------------------------
     def refresh(self) -> None:
@@ -809,6 +810,7 @@ class StructureViewer(ToolPanel):
             "isoform": self.sites.isoform_name(),
             "torsions": self.torsions.on,
             "torsion_bond": self.torsions.picked_bond(),
+            "torsion_turn": self.torsions.turn(),
             **self.conformers.state(),
             "camera": camera,
         }
@@ -848,6 +850,7 @@ class StructureViewer(ToolPanel):
         self.sites.action.setChecked(bool(state.get("sites", False)))
         bond = state.get("torsion_bond")
         self.torsions.set_picked(bond if isinstance(bond, list) and len(bond) == 2 else None)
+        self.torsions.set_turn(state.get("torsion_turn"))
         self.torsions.action.setChecked(bool(state.get("torsions", False)))
         self.conformers.set_state(state)
         camera = state.get("camera") if isinstance(state.get("camera"), dict) else None

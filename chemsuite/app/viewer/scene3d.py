@@ -97,10 +97,13 @@ def scene_parts(
     look: Look,
     reference_of: Callable[[Chem.Mol], Chem.Mol | None],
     decorate: Callable[[Chem.Mol, int], object | None] | None = None,
+    adjust: Callable[[Chem.Mol, int], Chem.Mol] | None = None,
 ) -> tuple[list, list[int]]:
     """The parts to draw and the row each belongs to (-1 for the reference). When one
-    conformer of one row is drawn, *decorate* is called with the molecule exactly as drawn
-    and the conformer's id, and the part it returns (marks with no atoms) is drawn too."""
+    conformer of one row is drawn, *adjust* may give the molecule to draw in its place (after
+    aligning, before hydrogens are added), and *decorate* is called with the molecule exactly
+    as drawn and the conformer's id, and the part it returns (marks with no atoms) is drawn
+    too."""
     style, hydrogens = look.style, look.hydrogens
     several = len(look.chosen) > 1 and not look.overlay
     if look.overlay or look.rows or several:
@@ -118,6 +121,8 @@ def scene_parts(
             chosen = [ids[i] for i in look.chosen if i < len(ids)] or ids[:1]
         else:
             chosen = [ids[min(look.conformer, len(ids) - 1)]]
+        if adjust is not None and len(molecules) == 1 and len(chosen) == 1:
+            mol = adjust(mol, chosen[0])
         mol = drawable(mol, hydrogens)
         shared = topology(mol, hydrogens)  # once for all its conformers
         for conf_id in chosen:

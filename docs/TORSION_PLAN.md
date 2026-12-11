@@ -2,7 +2,7 @@
 
 Planned 2026-12-10. Q0 done 2026-12-11 ([torsions/q0-review.md](torsions/q0-review.md)), its gates
 frozen; Q1 done 2026-12-11 ([torsions/q1-review.md](torsions/q1-review.md)), every gate passing;
-Q2 and Q3 done 2026-12-11. Q4 is next.
+Q2, Q3 and Q4 done 2026-12-11. Q5 is next.
 
 ## Context
 
@@ -145,6 +145,13 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
   (`score.conformer_strains`, every conformer in one numpy pass: 3 ms for 300), so nothing is
   written into the structures.
 - **Q4:** the what-if drag and the ensemble view.
+  **Done 2026-12-11.** Dragging across the histogram turns the picked bond on a copy drawn in
+  place of the row's (`torsions/rotate.py` `turned`: a rigid turn of the smaller side, set on
+  the quadruple the score reads, so the angle shown is the angle dragged to), through an
+  `adjust` hook in `scene3d.scene_parts` applied after aligning. Reset Angle, another bond,
+  conformer or row puts it back; the turn is saved with the document. The ensemble is a rug of
+  ticks under the grade band, colored by grade, with "k / n green" (`rotate.ensemble`). The plot
+  moved to `app/viewer/torsion_plot.py`; `panel.py` grew by 3 lines (918).
 - **Q5:** Fix Bad Torsions.
 - Later, optional: PDB-bound ligand histograms as a second set of statistics (bioactive poses as
   opposed to small-molecule crystals). Also: the same collars on a ligand in the Macromolecule
