@@ -22,6 +22,7 @@ from dataclasses import dataclass
 from chemsuite.plotting.style import DEFAULT_MAP
 
 Range = tuple[float | None, float | None]
+DOSE = "dose"  # the Dose-Response kind (``dose.DoseRenderer``)
 
 #: the kinds whose X and Y axes can be drawn on a log scale (a histogram's X only for numbers)
 LOG_AXES: dict[str, tuple[bool, bool]] = {

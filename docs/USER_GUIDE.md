@@ -48,7 +48,7 @@ Each document has its own window. From top to bottom:
   | Data ▸ Table | Operations ▸ (Add Compound, Add Rows, Add Column, Split Column, Join Columns), Statistics |
   | Data ▸ Search | Search Rows, Find and Replace, Advanced Search, Structure and Reaction Search, Clear Highlighting, Show All Rows |
   | Analyze | Scoring ▸ (MPO Score, Selectivity), Dose-Response ▸ (Fit Curves, Review Curves) and Cluster; SAR ▸ (SAR Matrix, Free-Wilson, Hansch, Matched Pairs, Scaffold Tree); QSAR ▸ (Auto QSAR, Apply Model, Refine Model) |
-  | Plot | Scatter, Line, Bar Chart, Histogram, Box Plot, Density, Radar, 3D Scatter, 3D Landscape, Activity Cliffs; Dimensionality Reduction ▸, Chemical Space ▸, MedChem ▸ |
+  | Plot | Scatter, Line, Bar Chart, Histogram, Box Plot, Density, Radar, Dose-Response, 3D Scatter, 3D Landscape, Activity Cliffs; Dimensionality Reduction ▸, Chemical Space ▸, MedChem ▸ |
   | Plot ▸ Dimensionality Reduction | PCA, UMAP, t-SNE, PaCMAP; Self-Organizing Map, Generative Topographic Map |
   | Plot ▸ Chemical Space | Constellation Plot, TMAP, Chemical Space Network |
   | Plot ▸ MedChem | BOILED-Egg, Golden Triangle, Lipophilic Efficiency (LipE) |
@@ -1158,6 +1158,7 @@ the toolbar and hover cards follow the theme.
 | **Box Plot** | The spread of a number column per group. |
 | **Density** | Where crowded points sit: a 2D histogram of X and Y, shaded by count. Box, lasso and click still select the rows beneath. |
 | **Radar** | Three or more number columns as spokes, each scaled to its own range (centre: lowest, rim: highest). Shows the mean of the plotted rows in grey, and each selected row (up to 12) in its own colour. |
+| **Dose-Response** | Each compound's concentration–response points and fitted curve on a log concentration axis, from a document Fit Curves wrote (its **Points (…)** column). It draws the selected compounds, up to 12 in their own colors with a legend; with none selected, the first 12 plotted. Points left out of a fit are hollow; an inactive compound shows its points only. Box, lasso and click select the compounds under them. Grayed out in a document without a **Points (…)** column. |
 | **3D Scatter** | Three number columns in a cube you can turn, coloured and sized by others (see below). |
 | **Constellation Plot** | The cores that analog series share, placed in chemical space: each circle is a core, sized by its compounds and coloured by their activity (see below). |
 | **Chemical Space Network** | Compounds joined to those they resemble, or form a matched pair with; each cluster laid out by force (see below). For hundreds to a few thousand compounds. |
@@ -4258,6 +4259,8 @@ tooltip says why.
 - **Errors:** a **Points** or **Fixed** cell edited by hand that cannot be read is named in the
   pane, and nothing is fitted until it is fixed.
 - **Saving:** the pane is saved with the document and reopens with it.
+
+**Plot ▸ Dose-Response** draws several compounds' curves together (section 9, Plots).
 
 ### Bin Values
 

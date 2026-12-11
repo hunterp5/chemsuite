@@ -60,7 +60,7 @@ from .graph import (
     TMAP,
 )
 from .gtm import DENSITY, GTM, gtm_maps
-from .spec import LOG_AXES, PlotSpec, Range
+from .spec import DOSE, LOG_AXES, PlotSpec, Range
 
 NONE = "(none)"
 KINDS = {
@@ -71,6 +71,7 @@ KINDS = {
     "box": "Box Plot",
     "density": "Density",
     "radar": "Radar",
+    DOSE: "Dose-Response",
     **{key: guide.title for key, guide in GUIDES.items()},
     "constellation": "Constellation",
     "tmap": "TMAP",
@@ -562,14 +563,15 @@ class PlotControls(QObject):
         if guide is not None:  # fixed axes, named after their columns
             x, y = guide.x_column, guide.y_column or y
         log_x, log_y = self._log_axes(kind)
-        log_x, log_y = log_x and self.log_x.isChecked(), log_y and self.log_y.isChecked()
+        log_x = (log_x and self.log_x.isChecked()) or kind == DOSE  # concentrations: always log
+        log_y = log_y and self.log_y.isChecked()
         return PlotSpec(
             kind=kind,
             plot_title=self.plot_title.text().strip(),
             x_label="" if guide else self.x_label.text().strip(),
             y_label="" if guide else self.y_label.text().strip(),
             z_label=self.z_label.text().strip(),
-            x=x if kind not in ("radar", *STRUCTURED) else None,
+            x=x if kind not in ("radar", DOSE, *STRUCTURED) else None,
             y=y if kind in (*XY_KINDS, *MEDCHEM, "box", "bar") else None,
             log_x=log_x,
             log_y=log_y,
@@ -778,6 +780,7 @@ class PlotControls(QObject):
             "bar": texts or groupable,  # the grouping column
             "box": [NONE, *texts],  # the grouping column (optional)
             "radar": [],
+            DOSE: [],
             "scatter3d": numbers,
             "landscape": numbers,
             CONSTELLATION: [],
@@ -830,6 +833,7 @@ class PlotControls(QObject):
             "bar": (self.x, self.y, self.aggregate, self.errors),
             "box": (self.x, self.y),
             "radar": (self.axes_button,),
+            DOSE: (),
             "scatter3d": (self.x, self.y, self.z, self.color, self.size, self.drop),
             "landscape": (self.x, self.y, self.z, self.bins),
             CONSTELLATION: (
@@ -891,7 +895,7 @@ class PlotControls(QObject):
     def _has_legend(self, kind: str) -> bool:
         """Whether a 2D plot of *kind* is colored or sized by a column, so draws a legend."""
         colored = kind in COLORED and kind != "line" and self.color.currentText() in self.table
-        return colored or (kind in SIZED and self._is_number(self.size))
+        return colored or (kind in SIZED and self._is_number(self.size)) or kind == DOSE
 
     def _is_number(self, combo: QComboBox) -> bool:
         name = combo.currentText()

@@ -1,0 +1,102 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+"""Plot ▸ Dose-Response: the compounds' points and curves read from a fitted set, on a log
+concentration axis, chosen by the selection and selecting in turn."""
+
+from __future__ import annotations
+
+import numpy as np
+import pytest
+from PySide6.QtCore import Qt
+
+from chemsuite.doseresponse.batch import Settings, fit_set
+from chemsuite.doseresponse.model import predict
+from chemsuite.doseresponse.points import Points
+from chemsuite.doseresponse.report import Naming
+from tests.gui import gui
+
+pytestmark = gui
+
+NONE = Qt.KeyboardModifier.NoModifier
+CONCS = np.repeat([0.01, 0.03, 0.1, 0.3, 1.0, 3.0, 10.0, 30.0], 2)  # µM
+#: log10 IC50 (µM) of each compound; C is inactive (points only)
+TRUTH = {"A": -1.5, "B": 0.0, "C": None, **{f"X{i}": 0.1 * i - 1 for i in range(12)}}
+
+
+def compound(log_ic50: float | None, seed: int) -> Points:
+    rng = np.random.default_rng(seed)
+    x = np.log10(CONCS)
+    clean = np.zeros(len(x)) if log_ic50 is None else predict(x, 0.0, 100.0, log_ic50, 1.0)
+    return Points.of(CONCS, clean + rng.normal(0, 2.0, len(x)))
+
+
+@pytest.fixture
+def results(window):
+    from chemsuite.app.document.main_window import Workspace
+    from chemsuite.tools.doseresponse.results import result_table
+
+    points = [compound(v, i) for i, v in enumerate(TRUTH.values())]
+    points[0] = points[0].toggled(0)  # A's first point left out
+    table = result_table(list(TRUTH), points, fit_set(points, Settings()), {}, Naming())
+    window._install(Workspace(table))
+    return window
+
+
+def oid_of(window, name: str) -> int:
+    table = window.workspace.table
+    return next(int(o) for o in table.oids if table.cell("ID", int(o)) == name)
+
+
+def test_with_nothing_selected_the_first_compounds_are_drawn(results) -> None:
+    panel = results.open_tool("dose")
+    assert panel.renderer.__class__.__name__ == "DoseRenderer"
+    assert panel.plot.getAxis("bottom").logMode  # concentrations on a log axis
+    drawn = set(panel.renderer._poids.tolist())
+    assert len(drawn) == 12 and oid_of(results, "A") in drawn
+    assert "15 compounds" in panel.summary.text()
+
+
+def test_the_selected_compounds_are_drawn_with_curves_where_fitted(results) -> None:
+    panel = results.open_tool("dose")
+    a, c = oid_of(results, "A"), oid_of(results, "C")
+    results.workspace.selection.set([a, c], "test")
+    renderer = panel.renderer
+    assert set(renderer._poids.tolist()) == {a, c}
+    curves = [i for i in renderer._items if i.__class__.__name__ == "PlotDataItem"]
+    assert len(curves) == 1  # C is inactive: its points only
+    x, _y = curves[0].getData()
+    assert x.min() == pytest.approx(np.log10(0.01) - 0.3)
+    hover = renderer.hover(results.workspace.table, np.log10(0.01), renderer._py[0], 1, 1)
+    assert hover.title == "A" and "left out of the fit" in hover.lines[0]
+    assert hover.lines[1].startswith("IC50 (µM): ")
+
+
+def test_a_box_selects_the_compounds_under_it(results) -> None:
+    panel = results.open_tool("dose")
+    a, b = oid_of(results, "A"), oid_of(results, "B")
+    results.workspace.selection.set([a, b], "test")
+    # the top of the curves: B (IC50 1 µM) is still rising at 0.3 µM, A (0.03 µM) is at 90
+    panel.view_box.boxSelected.emit(np.log10(0.25), 80, np.log10(0.35), 110, NONE)
+    assert results.workspace.selection.oids == {a}
+
+
+def test_a_table_without_points_says_so(window) -> None:
+    from chemsuite.app.document.tools import ToolContext
+    from chemsuite.tools.plot.tool import TOOLS
+
+    dose = next(t for t in TOOLS if t.id == "dose")
+    assert "Points" in dose.unavailable(ToolContext(window).table)
+    assert not window._tool_actions["dose"].isEnabled()

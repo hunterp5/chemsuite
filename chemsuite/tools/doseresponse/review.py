@@ -43,6 +43,7 @@ from PySide6.QtWidgets import (
 from chemsuite.app.document.tools import ToolContext, ToolPanel
 from chemsuite.core.table.events import Changed
 from chemsuite.doseresponse.batch import Curve, fit_curve
+from chemsuite.doseresponse.columns import NEEDS_POINTS, points_column, points_unit
 from chemsuite.doseresponse.model import HILL_BOUND, profile_ci
 from chemsuite.doseresponse.points import Points, decode
 from chemsuite.doseresponse.report import FIXED, FLAGS, decode_fixed, encode_fixed
@@ -50,7 +51,6 @@ from chemsuite.doseresponse.report import FIXED, FLAGS, decode_fixed, encode_fix
 from .curve_view import CurveView
 from .part import FitSettings
 from .results import ID, PART_KEY, result_columns
-from .tool import POINTS_RE, points_column
 
 TOOL_ID = "doseresponse_review"
 TITLE = "Dose-Response Review"
@@ -71,8 +71,7 @@ class ReviewPanel(ToolPanel):
         super().__init__()
         self.ctx = ctx
         self.column = column
-        found = POINTS_RE.match(column)
-        self.unit = found.group(1) if found else "µM"
+        self.unit = points_unit(column)
         self.part: FitSettings = ctx.document_part(PART_KEY, FitSettings)
         self.settings, self.naming = self.part.for_unit(self.unit)
         self.oid: int | None = None
@@ -318,7 +317,7 @@ def open_review(ctx: ToolContext) -> ReviewPanel | None:
         return found
     column = points_column(ctx.table.column_names)
     if column is None:
-        ctx.show_message("Review Curves needs a “Points (µM)” column, as Fit Curves writes")
+        ctx.show_message(NEEDS_POINTS)
         return None
     panel = ReviewPanel(ctx, column)
     ctx.add_panel(panel, TITLE)

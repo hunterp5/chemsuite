@@ -70,6 +70,7 @@ from .cards import (
 )
 from .constellation import ConstellationRenderer, CoreFinder, core_image
 from .controls import CONSTELLATION, KINDS, KINDS_3D, STATE_KEYS, PlotControls
+from .dose import DoseRenderer
 from .export import export_plot
 from .finder import Finder, Runner
 from .graph import GRAPH_KINDS, NETWORK, TMAP, GraphFinder, GraphRenderer
@@ -77,7 +78,7 @@ from .gtm import GTM, GtmRenderer
 from .live_resize import LivePlotWidget
 from .log_axis import PlotAxis
 from .renderers import RENDERERS
-from .spec import Hover, PlotSpec
+from .spec import DOSE, Hover, PlotSpec
 from .view_box import BOX, LASSO, ZOOM, SelectViewBox
 
 #: what the first mode button does and looks like, in 2D and in 3D
@@ -103,6 +104,7 @@ TITLE_SIZE = "12pt"  # the title drawn above the plot
 DRAWN_BY = {**RENDERERS, CONSTELLATION: ConstellationRenderer, TMAP: GraphRenderer}
 DRAWN_BY[NETWORK] = GraphRenderer
 DRAWN_BY[GTM] = GtmRenderer
+DRAWN_BY[DOSE] = DoseRenderer
 #: what finds the data of the kinds that are computed before they draw
 FOUND_BY: dict[str, type[Finder]] = {CONSTELLATION: CoreFinder, TMAP: GraphFinder}
 FOUND_BY[NETWORK] = GraphFinder

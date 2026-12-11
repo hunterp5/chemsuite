@@ -17,23 +17,14 @@
 
 from __future__ import annotations
 
-import re
-
 from chemsuite.app.document.tools import Tool, ToolContext
 from chemsuite.core.table import Table
-
-#: the points column Fit Curves writes, "Points (µM)" (the unit checked by the review pane)
-POINTS_RE = re.compile(r"^Points \((M|mM|µM|nM|pM|fM)\)$")
-
-
-def points_column(names: list[str]) -> str | None:
-    """The first column of points Fit Curves writes."""
-    return next((name for name in names if POINTS_RE.match(name)), None)
+from chemsuite.doseresponse.columns import NEEDS_POINTS, points_column
 
 
 def _needs_points(table: Table) -> str:
     if points_column(table.column_names) is None:
-        return "Needs a “Points (µM)” column, as Fit Curves writes"
+        return NEEDS_POINTS
     return ""
 
 

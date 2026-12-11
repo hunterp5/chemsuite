@@ -12,7 +12,9 @@ to count only identifiable curves ([dose/e0-review.md](dose/e0-review.md), E1 re
 with the results (`open_table`'s `tools=`), and is grayed out without a Points column
 (`Tool.needs`, a per-document availability check every tool can use, added 2026-12-11 with the
 user's approval). The pane shows the profile-likelihood CI while the table keeps the asymptotic
-one (E1, gate 4). Checking the
+one (E1, gate 4). **E4 is built**: Plot ▸ Dose-Response (`app/plots/dose.py`). One departure:
+with nothing selected it draws the first 12 plotted compounds rather than the current row (the
+plot panel does not follow the current row; the review pane shows it). Checking the
 sources corrected two things this plan was approved with; both are folded in below:
 - **Prism's default IC50 CI is profile likelihood**, not the asymptotic one (GraphPad's guide,
   "Asymmetrical confidence intervals", default since Prism 7). The asymptotic CI on logIC50 is

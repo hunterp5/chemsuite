@@ -5,6 +5,26 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **MM/GBSA (2026-12-11, Windows): G0 done; its gates await the user's approval, then G1.**
+  - Plan: `docs/GBSA_PLAN.md` (phases G0–G4, ROADMAP §7a item 6's end-point half). Decided with
+    the user before any code: **poses first** (G2, on the Poses pane's existing rescore
+    machinery), trajectory frames next (G3); **no entropy term**, the number labeled **ΔE** and
+    never ΔG; **GBn2 only**, in the app's own OpenMM worker, no AmberTools.
+  - Measurements and the proposed gates: `docs/gbsa/g0-review.md`, from
+    `scripts/review/gbsa_bench.py fetch | split | amber | radii | ours | score tyk2 samples/gbsa`.
+    The comparator is AmberTools 26's `MMPBSA.py` in the existing WSL env `AmberTools26`; the
+    OpenMM side runs in `cs-sim-m0`. **Both sides read the same Amber topologies**, so the
+    comparison is of implementation only: ΔE_vdW and ΔE_elec agree to 0.001 kcal/mol, ΔE_GB to
+    0.11, every bonded term cancels to 1e-11, and all 4,689 GB radii match tleap's mbondi3.
+  - Three things G0 changed: the nonpolar term is **ours** (T3's Shrake–Rupley kernel at Amber's
+    0.0072 kcal/mol/Å²), not OpenMM's ACE, which differs by 2 kcal/mol; **GBn2 has no Cl/Br/I
+    parameters**, so a halogenated ligand is scored **with a note**, never silently (this also
+    answers the caveat M0 gate 3 deferred); **PDBbind/CASF is out** (terms not established,
+    nothing downloaded) and the openff `protein-ligand-benchmark` is in (**data CC BY 4.0**,
+    code MIT, fetched to `samples/gbsa/` only).
+  - Owed: gate 6's bar (`MMPBSA.py`'s own Spearman ρ on tyk2's 13 ligands) is the last line of
+    the review still to be filled in from `samples/gbsa/tyk2/score.json`.
+
 - **Trajectory Analysis (2026-12-10, Windows): T0-T3 done; T4 (PCA/DCCM) not yet asked for.**
   - Plan approved: `docs/MD_ANALYSIS_PLAN.md` (phases T0–T4: T1 measures, T2 interaction
     occupancy between any two selections with water bridges, T3 stability and structure — Rg,
@@ -113,11 +133,6 @@ other machine can pick it up. Update it at the end of a session that leaves work
     modules; its `HOST_COMMANDS` list in `tests/test_import_boundaries.py` names modules by
     basename and needs the subfolder paths (`prepare/prepare_dialog`, `align/superpose`, ...).
     Any import of `chemsuite.simulate` or a moved bridge module there needs the new path.
-
-- **Known failure: `tests/app/document/test_tools.py::test_menu_bar_order`** (seen 2026-12-11).
-  Commit 0a83c38 (Activity Cliffs) put "Activity Cliffs…" in the Plot menu's first group, and
-  the test's Plot list was not updated. The menus are right; the test's expected list needs the
-  new entry.
 
 - **Known failure: `tests/app/document/test_session.py::test_every_tool_panel_is_saved_with_the_document`**
   (seen 2026-12-11). `chemsuite/tools/sar/mmp_ui.py` (126c6af, Matched Pairs) adds a panel and

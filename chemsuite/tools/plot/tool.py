@@ -21,6 +21,8 @@ from typing import TYPE_CHECKING
 
 from chemsuite.app.document.tools import Tool, ToolContext
 from chemsuite.app.shell.jobs import QUICK, Job
+from chemsuite.core.table import Table
+from chemsuite.doseresponse.columns import NEEDS_POINTS, points_column
 
 if TYPE_CHECKING:
     from chemsuite.app.plots.panel import PlotPanel
@@ -92,6 +94,10 @@ def _open(ctx: ToolContext, kind: str, state: dict | None = None):
     return panel
 
 
+def _needs_points(table: Table) -> str:
+    return NEEDS_POINTS if points_column(table.column_names) is None else ""
+
+
 def _restore(ctx: ToolContext, state: dict):
     return _open(ctx, str(state.get("kind", "scatter")), state)
 
@@ -152,6 +158,15 @@ TOOLS = [
         menu=("Plot",),
         open=lambda ctx: _open(ctx, "radar"),
         tip="Several properties at once on spokes: the selected compounds against the mean.",
+    ),
+    Tool(
+        id="dose",
+        title="Dose-Response",
+        menu=("Plot",),
+        open=lambda ctx: _open(ctx, "dose"),
+        needs=_needs_points,
+        tip="The selected compounds' concentration–response points and fitted curves, from "
+        "the table Fit Curves writes.",
     ),
     Tool(
         id="scatter3d",

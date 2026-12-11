@@ -856,7 +856,8 @@ Done in this order. Each big phase (dose-response at least) starts in plan mode.
    axis, with IC50/EC50 and its confidence interval, Hill slope, top and bottom, written back
    as columns. Prism's core job; nothing in chemsuite fits one today. **Plan approved
    2026-12-10: [DOSE_PLAN.md](DOSE_PLAN.md)**, phases E0–E4; E0 and E1 (the engine) are
-   done, E2 (Analyze ▸ Dose-Response ▸ Fit Curves…) is done, E3 (Review Curves) is built.
+   done, E2 (Analyze ▸ Dose-Response ▸ Fit Curves…) and E3 (Review Curves) are done, E4
+   (Plot ▸ Dose-Response) is built.
 3. **Heatmap kind**: rows × columns of values (compounds × assays, selectivity panels),
    optionally clustered with dendrograms; the Statistics correlation matrix drawn as one
    (today it is a colored `QTableWidget`).
@@ -1100,6 +1101,15 @@ pip extra.
 6. **Binding free energy.** MM-GBSA/PBSA rescoring of poses and trajectories first; then
    relative binding free energy (openfe) with an atom mapper, network setup and convergence
    checks that refuse to report a number that has not converged.
+   **The end-point half is planned 2026-12-11** in [GBSA_PLAN.md](GBSA_PLAN.md), phases G0–G4:
+   GBn2 in the app's own OpenMM worker (no AmberTools), **no entropy term** and the number
+   labeled ΔE rather than ΔG, scoring **docked poses first** (G2, on the Poses pane's existing
+   rescore machinery) and an **MD run's frames next** (G3). G0 (sources, the comparator and the
+   proposed gates) is done: [gbsa/g0-review.md](gbsa/g0-review.md), measured against
+   AmberTools' `MMPBSA.py` with both sides reading the same Amber topologies — the MM terms
+   agree to 0.001 kcal/mol and GB to 0.11, and the one real difference is the nonpolar model,
+   so G1 uses our own Shrake–Rupley areas at Amber's surface tension instead of OpenMM's ACE.
+   **Its gates are not yet approved.** The alchemical half gets its own plan.
 7. **Optional add-ons, if the team asks:** local folding (Boltz or ESMFold: multi-GB weights and
    a GPU), ML charge models to avoid AmberTools' conda-only AM1-BCC, metadynamics.
 8. **Family Regions** (added 2026-12-08). The structure is recognized as a family member and its
