@@ -22,7 +22,13 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 
 from chemsuite.core.table import Table
-from chemsuite.core.table.columns import GENERAL, NumberColumn, StructureColumn, TextColumn
+from chemsuite.core.table.columns import (
+    GENERAL,
+    Column,
+    NumberColumn,
+    StructureColumn,
+    TextColumn,
+)
 from chemsuite.doseresponse.batch import Curve
 from chemsuite.doseresponse.points import Points, encode
 from chemsuite.doseresponse.report import (
@@ -43,6 +49,39 @@ STRUCTURE = "Structure"
 PART_KEY = "dose_response"
 
 
+def result_columns(
+    curves: Sequence[Curve],
+    points: Sequence[Points],
+    fixed: Sequence[str],
+    naming: Naming,
+) -> dict[str, Column]:
+    """The result cells of compounds, in table order after ID and Structure: what Fit Curves
+    writes for a set and the review panel for one refitted row. *fixed* is each compound's
+    ``Fixed`` text."""
+    rows = [row(curve, naming) for curve in curves]
+
+    def numbers(name: str, decimals: int) -> NumberColumn:
+        return NumberColumn.from_floats(np.array([r[name] for r in rows], np.float64), decimals)
+
+    def texts(name: str) -> TextColumn:
+        return TextColumn.from_texts([str(r[name]) for r in rows])
+
+    columns: dict[str, Column] = {
+        naming.value: numbers(naming.value, GENERAL),
+        naming.qualifier: texts(naming.qualifier),
+        naming.p_value: numbers(naming.p_value, P_DECIMALS),
+    }
+    for name in (naming.ci_low, naming.ci_high):
+        columns[name] = numbers(name, GENERAL)
+    for name in PARAMETER_COLUMNS:
+        columns[name] = numbers(name, DECIMALS[name])
+    columns[FLAGS] = texts(FLAGS)
+    columns[CLASS] = texts(CLASS)
+    columns[naming.points] = TextColumn.from_texts([encode(p) for p in points])
+    columns[FIXED] = TextColumn.from_texts(list(fixed))
+    return columns
+
+
 def result_table(
     ids: Sequence[str],
     points: Sequence[Points],
@@ -53,26 +92,9 @@ def result_table(
 ) -> Table:
     """The compounds' results in the order given, with their structures when *structures*
     (one SMILES or molfile per compound, "" for none) is given."""
-    rows = [row(curve, naming) for curve in curves]
-
-    def numbers(name: str, decimals: int) -> NumberColumn:
-        return NumberColumn.from_floats(np.array([r[name] for r in rows], np.float64), decimals)
-
-    def texts(name: str) -> TextColumn:
-        return TextColumn.from_texts([str(r[name]) for r in rows])
-
     columns: dict[str, object] = {ID: TextColumn.from_texts([str(i) for i in ids])}
     if structures is not None:
         columns[STRUCTURE] = StructureColumn.from_texts(list(structures))
-    columns[naming.value] = numbers(naming.value, GENERAL)
-    columns[naming.qualifier] = texts(naming.qualifier)
-    columns[naming.p_value] = numbers(naming.p_value, P_DECIMALS)
-    for name in (naming.ci_low, naming.ci_high):
-        columns[name] = numbers(name, GENERAL)
-    for name in PARAMETER_COLUMNS:
-        columns[name] = numbers(name, DECIMALS[name])
-    columns[FLAGS] = texts(FLAGS)
-    columns[CLASS] = texts(CLASS)
-    columns[naming.points] = TextColumn.from_texts([encode(p) for p in points])
-    columns[FIXED] = TextColumn.from_texts([encode_fixed(fixed)] * len(rows))
+    held = [encode_fixed(fixed)] * len(curves)
+    columns.update(result_columns(curves, points, held, naming))
     return Table.from_values(columns)

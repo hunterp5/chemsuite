@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Analyze ▸ Dose-Response ▸ Fit Curves…"""
+"""Analyze ▸ Dose-Response ▸ Fit Curves…, Review Curves"""
 
 from __future__ import annotations
 
@@ -28,7 +28,19 @@ def _open(ctx: ToolContext):
     return dialog
 
 
-TOOL = Tool(
+def _review(ctx: ToolContext):
+    from .review import open_review
+
+    return open_review(ctx)
+
+
+def _restore_review(ctx: ToolContext, state: dict):
+    from .review import restore
+
+    return restore(ctx, state)
+
+
+FIT = Tool(
     id="doseresponse",
     title="Fit Curves…",
     menu=("Analyze", "Dose-Response"),
@@ -36,3 +48,13 @@ TOOL = Tool(
     tip="Fit a 4-parameter curve to each compound's concentration–response points, into a new "
     "table of IC50s, Hill slopes and quality flags.",
 )
+
+REVIEW = Tool(
+    id="doseresponse_review",
+    title="Review Curves",
+    menu=("Analyze", "Dose-Response"),
+    open=_review,
+    restore=_restore_review,
+    tip="Each row's curve: leave points out and fix parameters, refitting the row.",
+)
+TOOLS = (FIT, REVIEW)

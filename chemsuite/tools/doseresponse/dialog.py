@@ -45,6 +45,9 @@ from chemsuite.plotting.data import number_columns, numbers
 
 from .results import PART_KEY, result_table
 
+#: the review pane, opened beside the results
+REVIEW_ID = "doseresponse_review"
+
 NO_STRUCTURE = "None"
 #: the starting value of each parameter when it is fixed, and its range
 FIXED_DEFAULTS = {"top": (100.0, -1e6, 1e6), "bottom": (0.0, -1e6, 1e6), "hill": (1.0, -10, 10)}
@@ -370,7 +373,12 @@ class FitCurvesDialog(ToolDialog):
             message = f"Fitted {plural(count, 'curve')}; {flagged:,} flagged"
             if grouped.skipped:
                 message += f"; {plural(grouped.skipped, 'point')} skipped (blank or not above 0)"
-            ctx.open_table(table, message, parts={PART_KEY: settings_json(settings, naming)})
+            ctx.open_table(
+                table,
+                message,
+                parts={PART_KEY: settings_json(settings, naming)},
+                tools=(REVIEW_ID,),
+            )
             ctx.show_message(message)
 
         return ctx.run(f"Fitting {plural(count, 'curve')}…", work, done)

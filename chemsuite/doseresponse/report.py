@@ -152,7 +152,10 @@ def settings_json(settings: Settings, naming: Naming) -> dict[str, Any]:
         "unit": naming.unit,
         "percent": settings.percent,
         "profile": settings.profile,
-        "thresholds": asdict(settings.thresholds),
+        "thresholds": {  # lists, as JSON keeps them
+            key: list(value) if isinstance(value, tuple) else value
+            for key, value in asdict(settings.thresholds).items()
+        },
     }
 
 

@@ -18,6 +18,8 @@ document that holds the results and how they were fitted."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -89,11 +91,19 @@ def a_dialog(window, qtbot, table: Table):
 
 
 def fitted(window, qtbot, dialog) -> tuple[Table, str, dict]:
+    """Run the dialog; the new window is a stand-in recording the tools opened in it."""
     opened: list = []
-    window.open_table = lambda table, message="", parts=None: opened.append((table, message, parts))
+    tools: list[str] = []
+
+    def open_table(table, message="", parts=None):
+        opened.append((table, message, parts))
+        return SimpleNamespace(open_tool=tools.append)
+
+    window.open_table = open_table
     assert dialog.problem() == ""
     dialog.run()
     qtbot.waitUntil(lambda: bool(opened), timeout=20_000)
+    assert tools == ["doseresponse_review"]  # the review pane opens beside the results
     return opened[0]
 
 

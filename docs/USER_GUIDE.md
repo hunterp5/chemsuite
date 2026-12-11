@@ -47,7 +47,7 @@ Each document has its own window. From top to bottom:
   | Data | Table ▸ and Lists ▸; Standardize Values, Bin Values and Random ▸ (Random Numbers and Random Rows); Calculator and Notepad; Search ▸ and Filters; Browser |
   | Data ▸ Table | Operations ▸ (Add Compound, Add Rows, Add Column, Split Column, Join Columns), Statistics |
   | Data ▸ Search | Search Rows, Find and Replace, Advanced Search, Structure and Reaction Search, Clear Highlighting, Show All Rows |
-  | Analyze | Scoring ▸ (MPO Score, Selectivity), Dose-Response ▸ (Fit Curves) and Cluster; SAR ▸ (SAR Matrix, Free-Wilson, Hansch, Matched Pairs, Scaffold Tree); QSAR ▸ (Auto QSAR, Apply Model, Refine Model) |
+  | Analyze | Scoring ▸ (MPO Score, Selectivity), Dose-Response ▸ (Fit Curves, Review Curves) and Cluster; SAR ▸ (SAR Matrix, Free-Wilson, Hansch, Matched Pairs, Scaffold Tree); QSAR ▸ (Auto QSAR, Apply Model, Refine Model) |
   | Plot | Scatter, Line, Bar Chart, Histogram, Box Plot, Density, Radar, 3D Scatter, 3D Landscape, Activity Cliffs; Dimensionality Reduction ▸, Chemical Space ▸, MedChem ▸ |
   | Plot ▸ Dimensionality Reduction | PCA, UMAP, t-SNE, PaCMAP; Self-Organizing Map, Generative Topographic Map |
   | Plot ▸ Chemical Space | Constellation Plot, TMAP, Chemical Space Network |
@@ -4235,7 +4235,28 @@ The results have these columns:
 - **Fixed**: the fixed parameters, such as `bottom=0; top=100`.
 
 The new document keeps how its curves were fitted (unit, potency name, % data and
-thresholds), so it saves and reopens with them.
+thresholds), so it saves and reopens with them. The **Dose-Response Review** pane opens beside
+it.
+
+**Review Curves** (Analyze ▸ Dose-Response ▸ Review Curves) shows the current row's curve. It
+works in any document with a **Points (…)** column; without one, the status bar says so.
+
+- **The plot:** the points on a log concentration axis, the fitted curve, and the IC50 as a
+  dashed line with its 95% CI as a band. A point left out of the fit is drawn hollow.
+- **Under it:** the IC50, the 95% CI, Hill, Top, Bottom, R², n, the flags and the curve class.
+  - The CI here is profile likelihood, GraphPad Prism's default. It can differ from the
+    table's asymptotic CI.
+  - "???" marks a side the data never closes, as in Prism.
+- **Click a point** to leave it out of the fit, or click it again to bring it back.
+- **Top**, **Bottom** and **Hill: Fixed at** holds a parameter at a value. While a parameter
+  is free its box shows the fitted value, so ticking **Fixed at** holds the current one.
+- **Each change refits the row** and rewrites its results, **Points** and **Fixed** cells as one
+  step. **Edit ▸ Undo** puts them back.
+- **Previous** and **Next** move through the shown rows. With **Flagged only** they skip curves
+  without flags.
+- **Errors:** a **Points** or **Fixed** cell edited by hand that cannot be read is named in the
+  pane, and nothing is fitted until it is fixed.
+- **Saving:** the pane is saved with the document and reopens with it.
 
 ### Bin Values
 
