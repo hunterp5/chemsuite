@@ -119,6 +119,10 @@ other machine can pick it up. Update it at the end of a session that leaves work
   the test's Plot list was not updated. The menus are right; the test's expected list needs the
   new entry.
 
+- **Known failure: `tests/app/document/test_session.py::test_every_tool_panel_is_saved_with_the_document`**
+  (seen 2026-12-11). `chemsuite/tools/sar/mmp_ui.py` (126c6af, Matched Pairs) adds a panel and
+  defines `def restore(...)`, but the test looks for `tool_id` or `restore=` in the file.
+
 - **Known failure, Windows only: `pytest -n` kills its workers on GUI files** (seen 2026-12-06).
   The selected set run as CLAUDE.md prescribes (`-n 8 --dist loadfile`) ends with workers dying
   — `Windows fatal exception: access violation`, `[gw4] node down: Not properly terminated`,
