@@ -3214,12 +3214,13 @@ The frames are read as **Play** reads them: mapped onto the protein and fitted o
 | Control | What it does |
 |---|---|
 | **Run** | The run to measure; the list shows the measures of its protein. |
-| **Add** | A new measure: RMSD, RMSF, Distance, Angle, Dihedral, Contacts, Radius of Gyration, SASA, Secondary Structure, Backbone Torsions, Ligand Torsions or Overview. |
+| **Add** | A new measure: RMSD, RMSF, Distance, Angle, Dihedral, Contacts, Radius of Gyration, SASA, Secondary Structure, Backbone Torsions, Ligand Torsions, PCA, Cross-Correlation or Overview. |
 | **Presets** | **Standard** adds an Overview of the first ligand. **Stability** adds the RMSD of the α-carbons, the RMSD of the ligand's heavy atoms fitted on its pocket (against the structure), the α-carbons' RMSF (coloring the protein), the radius of gyration of the protein's heavy atoms, the protein's SASA and secondary structure, and, with a ligand, the first ligand's SASA in the complex, its torsions and its hydrogen bonds (a Contacts measure of hydrogen bonds per atom pair with everything else, whose count is the number of hydrogen bonds in each frame). **Ligand Interactions** adds the first ligand's Contacts of every kind with everything else (the protein, metal ions, waters and other ligands, as the Overview counts them), coloring the protein by their occupancy. |
 | **From Measurements** | A distance, angle or dihedral for each measurement of two, three or four atoms made in the viewer on this protein (one already on the list is not added again). |
 | **Edit…**, **Remove** | Change or remove the chosen measure (double-click edits too). |
 | **Skip First** | Frames from the start of production left out while the complex settles (0 ns). |
 | **Stride** | Measure every n-th frame (1), which is faster on a long run. |
+| **Play Mode** | After an analysis with a PCA: plays one of its principal components over the protein in the models bar (below). |
 | **Analyze** | Measures the run in the background (shown in the **Jobs** list, where it can be stopped). |
 
 **Choosing atoms.** Each set of atoms is typed in the viewer's selection language
@@ -3242,6 +3243,8 @@ that holds several atoms is their centroid (their unweighted center).
 | **Secondary Structure** | **Atoms** (`polymer` to start) | **Color Protein** | how many residues are helix, strand and coil per frame; each residue's shares |
 | **Backbone Torsions** | **Atoms** (`polymer` to start) | none | φ, ψ and χ1 per residue, and a Ramachandran plot |
 | **Ligand Torsions** | **Ligand** (with 4 heavy atoms or more) | none | each rotatable bond's dihedral per frame (degrees) |
+| **PCA** | **Measure**, **Fit On** (α-carbons of the polymer to start) | **Components** (3), **Weight**: none or mass, **Color Protein** | each component's score per frame, its eigenvalue and share of the motion, each residue's share of it, and its motion to play |
+| **Cross-Correlation** | **Measure**, **Fit On** (α-carbons of the polymer to start; at most 1,000 measured atoms) | none | a matrix of how each pair of atoms moves together, −1 to 1 |
 | **Overview** | **Ligand** (with 4 heavy atoms or more) | **Cluster Cutoff** (More Options, 2.0 Å), **Color by RMSF**, **Cluster Rows** | D4's frames columns, colors and cluster rows (below) |
 
 Each frame is fitted by the least-squares rotation of its **Fit On** atoms onto the
@@ -3308,6 +3311,37 @@ structure agreed with cpptraj's DSSP on 97.9% of residue-frames; most of the res
 Every equilibration start matched pymbar's frame for frame. SASA is the slowest of these:
 about 50 ms a frame for the 5,600-atom complex.
 
+**Principal components and cross-correlation.**
+
+- **PCA** (principal component analysis) finds the directions in which the measured atoms move
+  most. Every frame is fitted on the **Fit On** atoms onto the run's average structure (found
+  as for an RMSD), and the covariance of the measured atoms' positions is decomposed, as
+  cpptraj's `matrix covar` and `diagmatrix` do. **Weight** by mass multiplies each coordinate
+  by the square root of its atom's mass first (cpptraj's `mwcovar`). The first component is
+  the collective motion with the largest variance, the second the largest at right angles to
+  it, and so on. Each frame's **score** on a component (Å) is how far along it the frame lies.
+  A component's sign is arbitrary; chemsuite makes its largest element positive, so the same
+  run gives the same signs.
+- **Cross-Correlation** is the dynamic cross-correlation matrix (Ichiye and Karplus, 1991): for
+  each pair of measured atoms, the mean product of their displacements from their mean
+  places, divided by both atoms' fluctuations, the frames fitted as for a PCA. +1 means the two
+  move together in the same direction, −1 in opposite directions, and 0 that their motions are
+  unrelated (or at right angles). Measured on α-carbons, it shows domains that move as one and
+  regions that move against each other.
+- **Play Mode** plays a component over the protein: the frame closest to the average moved out
+  along the component to two standard deviations of its scores each way and back, in 40
+  frames, stepped in the models bar like a run (the bar shows no time for them). Every atom
+  moves, not only the measured ones: each atom's motion along the component is the
+  least-squares fit of its fitted positions to the component's scores, so side chains and a
+  ligand follow the backbone. A mode replaces a run playing over the protein, is not saved
+  with the document, and is offered until the protein is analyzed again; after the protein is
+  edited, Play Mode asks for a new analysis first.
+
+On the 1,000-frame 4UJ1 run (337 α-carbons), the first ten eigenvalues matched cpptraj's within
+0.0001%, the first three components' directions matched exactly, every score matched within
+0.0002 Å, and every element of the cross-correlation matrix within 0.000002. On 10,000 frames
+of 300 α-carbons, a PCA took about 1.7 s and a cross-correlation about 1 s.
+
 **What comes out.** Each table opens in a new, unsaved window. Its columns can be plotted,
 filtered and summarized like any table's.
 
@@ -3328,10 +3362,14 @@ filtered and summarized like any table's.
     the frames, named as in the contacts table, the most held first, at most 40 per measure;
   - a column per radius of gyration (Å) and SASA (Å²), three per Secondary Structure (its
     helix, strand and coil residues: `Secondary Structure Helix (residues)`), and one per
-    rotatable bond of a Ligand Torsions (`Torsion C1'–N9 (°)`).
+    rotatable bond of a Ligand Torsions (`Torsion C1'–N9 (°)`);
+  - a column per component of each PCA, its score (`PCA PC1 (Å)`; amu½ Å weighted by mass).
 
   Plots open with it, at most six: the Overview's RMSD Ligand (else RMSD Protein) over time, a
-  line plot of each measure over time, and a histogram of each measure with a cutoff.
+  line plot of each measure over time, and a histogram of each measure with a cutoff. A PCA's
+  scores are not plotted over time; instead each PCA with two components or more opens a
+  scatter plot of PC2 against PC1 colored by time, and a density plot of the same, on which
+  the states the run visited show as separate clusters.
 - **RMSF table**: one row per residue (or atom) of each RMSF, with **Measure**, **Residue** and
   **RMSF (Å)**, and a bar plot.
 - **Contacts table**: one row per interaction of each Contacts measure that held in any frame,
@@ -3345,6 +3383,15 @@ filtered and summarized like any table's.
   and SD of φ, ψ and χ1 and **χ1 p (%)**, **χ1 t (%)**, **χ1 m (%)**.
 - **Ramachandran table**: one row per residue and frame, with **Frame**, **φ (°)** and
   **ψ (°)**, and a scatter plot of ψ against φ. Past 200,000 rows, every n-th frame is kept.
+- **PCA table**: one row per component of each PCA (the first 20, whatever **Components**
+  says), with its **Eigenvalue** (Å², the variance of its scores), **Variance (%)** (its share
+  of all the motion) and **Cumulative (%)**, and a bar plot of the shares.
+- **Modes table**: one row per residue of each PCA, with each component's share of it
+  (**PC1 (%)**…, the sum of its atoms' squared loadings, so each column sums to 100), and a bar
+  plot of the first.
+- **Cross-correlation table**: one per Cross-Correlation measure, with a row and a column per
+  measured atom (named by residue when there is one atom per residue), opened as a heatmap
+  from blue (−1) to red (+1).
 - **Summary table**: one row per measure over time, with its **Mean**, **SD**, **Min** and
   **Max**, and for a measure with a cutoff, **Frames Within Cutoff (%)**: for a distance
   between two residues, that is how often they are within it. A dihedral's mean and SD are
@@ -3359,7 +3406,10 @@ filtered and summarized like any table's.
   to 50%, red to 75%, dark red beyond; residues in none keep their color. A SASA with **Color
   Protein** colors each residue by its mean area: dark blue under 10 Å², light blue to 30 Å²,
   white to 60 Å², salmon to 100 Å², red beyond. A Secondary Structure with **Color Protein**
-  colors each residue by the state it is in most often: helix red, strand yellow, coil gray.
+  colors each residue by the state it is in most often: helix red, strand yellow, coil gray. A
+  PCA with **Color Protein** colors each residue by its share of the first component, relative
+  to the residue that moves most in it: dark blue under 10%, light blue to 25%, white to 50%,
+  salmon to 75%, red beyond.
 - **Cluster rows**: an Overview with **Cluster Rows** groups the ligand's poses (heavy-atom
   RMSD, fitted on the pocket) by the GROMOS method: the frame with the most others within the
   cutoff starts a cluster with them, and so on until every frame is in one. Each cluster's

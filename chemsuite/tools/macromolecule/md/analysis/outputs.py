@@ -35,6 +35,10 @@
   by the highest occupancy among them (:data:`OCCUPANCY_GRADES`). A SASA set to colors each
   residue by its mean area (:data:`SASA_BOUNDS`), and a Secondary Structure by the state it is
   in most often (:data:`STATE_GRADES`).
+- **T4's** (:mod:`.outputs_ensemble`): each PCA's scores in the frames table with PC1 against
+  PC2 plotted, its eigenvalues and each residue's share of each component, colors by the first
+  component, and its modes kept for Play Mode (:mod:`.modes`); each cross-correlation as a
+  heatmap.
 - **Cluster rows**: each Overview's ligand clusters as rows of the document's table, linked to
   the protein as a docked pose is, with the run and frame each came from.
 """
@@ -55,6 +59,8 @@ from chemsuite.macromolecule.workspace.md_measures import SASA, SECONDARY, Measu
 from chemsuite.macromolecule.workspace.session import SET
 
 from ...rows import LIGAND_COLUMN
+from . import modes
+from . import outputs_ensemble as t4
 
 #: RMSF (Å) at which each next grade starts, and the grades' colors (blue, white, red)
 RMSF_BOUNDS = (0.75, 1.25, 2.0, 3.0)
@@ -97,12 +103,13 @@ def show(
         open_contacts_table(ctx, results, name)
     for title, columns in results.table_columns().items():
         open_items_table(ctx, title, columns, name)
+    t4.open_tables(ctx, results, name)
     if results.series:
         open_summary_table(ctx, results, name)
-    wants_color = any(m.get("color") for m, _f, _r in overviewed)
-    wants_color = wants_color or any(p.color for p in results.profiles)
-    wants_color = wants_color or any(c.color and c.held.pairs for c in results.contacts)
-    wants_color = wants_color or bool(results.colors)
+    now = session_.display(record.protein)
+    modes.remember(record.protein, now.structure if fresh and now is not None else None,
+                   results.components if fresh else ())  # fmt: skip
+    wants_color = any(m.get("color") for m, _f, _r in overviewed) or _wants_color(results)
     wants_rows = any(rows for _m, _f, rows in overviewed)
     if not fresh and (wants_color or wants_rows):
         said.append(f"{record.protein} changed meanwhile, so it was not colored and no "
@@ -110,20 +117,40 @@ def show(
         return said
     for measure, found, rows in overviewed:
         said.extend(_overview(ctx, session_, record, measure, found, rows))
+    said.extend(_color(session_, record.protein, results))
+    if results.components:
+        said.append("its modes can be played from the pane")
+    return said
+
+
+def _wants_color(results: engine.Results) -> bool:
+    """Whether a measure (other than an Overview) colors the protein."""
+    return (any(p.color for p in results.profiles)
+            or any(c.color and c.held.pairs for c in results.contacts)
+            or bool(results.colors) or any(made.color for made in results.components))  # fmt: skip
+
+
+def _color(session_, protein: str, results: engine.Results) -> list[str]:
+    """Color *protein* as its measures ask; what was colored by, in words."""
+    said = []
     for profile in results.profiles:
-        if profile.color and color_by(session_, record.protein, profile.residues,
+        if profile.color and color_by(session_, protein, profile.residues,
                                         profile.values):  # fmt: skip
             said.append(f"colored by {profile.name}")
     for found in results.contacts:
         occupied = found.held.by_residue()
-        if found.color and color_by(session_, record.protein, list(occupied),
+        if found.color and color_by(session_, protein, list(occupied),
                                     list(occupied.values()), OCCUPANCY_BOUNDS,
                                     OCCUPANCY_GRADES):  # fmt: skip
             said.append(f"colored by {found.name}'s occupancy")
     for colors in results.colors:
         bounds, grades = GRADED[colors.kind]
-        if color_by(session_, record.protein, colors.residues, colors.values, bounds, grades):
+        if color_by(session_, protein, colors.residues, colors.values, bounds, grades):
             said.append(f"colored by {colors.name}")
+    for made in results.components:
+        if made.color and color_by(session_, protein, made.residues, t4.share_grades(made),
+                                   t4.SHARE_BOUNDS):  # fmt: skip
+            said.append(f"colored by {made.name}'s first component")
     return said
 
 
@@ -179,11 +206,15 @@ def open_frames_table(ctx: ToolContext, results: engine.Results, overviews, name
         y = fa.RMSD_LIGAND if fa.RMSD_LIGAND in columns else fa.RMSD_PROTEIN
         plots.append(("line", {"x": engine.TIME, "y": y}))
     for series, column in zip(results.series, measured, strict=True):
+        if not series.plot:
+            continue
         plots.append(("line", {"x": engine.TIME, "y": column}))
         if series.cutoff > 0:
             plots.append(("histogram", {"x": column}))
     for kind, spec in plots[:MOST_PLOTS]:
         window.open_tool(kind).set_spec(**spec)
+    t4.frame_plots(window, results, {s.name: c for s, c in zip(results.series, measured,
+                                                               strict=True)})  # fmt: skip
     return window
 
 

@@ -48,7 +48,7 @@ def transforms(moving: np.ndarray, reference: np.ndarray) -> tuple[np.ndarray, n
     q_mean = reference.mean(axis=0)
     p = moving - p_mean[:, None, :]
     q = reference - q_mean
-    h = np.einsum("kmi,mj->kij", p, q)
+    h = p.transpose(0, 2, 1) @ q  # (k, 3, 3); a batched product, not einsum's slow loop
     u, _s, vt = np.linalg.svd(h)
     d = np.sign(np.linalg.det(np.einsum("kji,klj->kil", vt, u)))  # det(V Uᵀ)
     d[d == 0] = 1.0
@@ -61,7 +61,7 @@ def transforms(moving: np.ndarray, reference: np.ndarray) -> tuple[np.ndarray, n
 
 def apply(points: np.ndarray, rotation: np.ndarray, translation: np.ndarray) -> np.ndarray:
     """*points* ``(k, m, 3)`` moved by each frame's transform."""
-    return np.einsum("kmj,kij->kmi", points, rotation) + translation[:, None, :]
+    return points @ rotation.transpose(0, 2, 1) + translation[:, None, :]
 
 
 def fitted(frames: np.ndarray, reference: np.ndarray, on: np.ndarray, of: np.ndarray) -> np.ndarray:

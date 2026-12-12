@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLineEdit,
     QPushButton,
+    QSpinBox,
     QWidget,
 )
 
@@ -53,6 +54,7 @@ from chemsuite.macromolecule.workspace.md_measures import (
     BY_RESIDUE,
     CONTACT_KINDS,
     CONTACTS,
+    DCCM,
     DEFAULTS,
     DISTANCE,
     FIRST,
@@ -60,8 +62,10 @@ from chemsuite.macromolecule.workspace.md_measures import (
     IN_COMPLEX,
     LIGAND_TORSIONS,
     MASS,
+    MOST_COMPONENTS,
     NO_WEIGHT,
     OVERVIEW,
+    PCA,
     RG,
     RMSD,
     RMSF,
@@ -82,7 +86,9 @@ from . import run
 STARTS = {RMSD: ("polymer and name CA", "polymer and name CA"),
           RMSF: ("polymer and name CA", "polymer and name CA"),
           CONTACTS: ("ligand", "polymer"), RG: ("polymer and not hydrogen",),
-          SASA: ("polymer",), SECONDARY: ("polymer",), TORSIONS: ("polymer",)}  # fmt: skip
+          SASA: ("polymer",), SECONDARY: ("polymer",), TORSIONS: ("polymer",),
+          PCA: ("polymer and name CA", "polymer and name CA"),
+          DCCM: ("polymer and name CA", "polymer and name CA")}  # fmt: skip
 #: the kinds that follow a ligand chosen by name
 BY_LIGAND = (OVERVIEW, LIGAND_TORSIONS)
 #: what each interaction kind of a Contacts measure counts, for its tooltip
@@ -107,7 +113,7 @@ SELECTION_HELP = (
 
 
 def set_titles(kind: str) -> tuple[str, ...]:
-    if kind in (RMSD, RMSF):
+    if kind in (RMSD, RMSF, PCA, DCCM):
         return ("Measure", "Fit On")
     if kind == CONTACTS:
         return ("Set A", "Set B")
@@ -219,11 +225,13 @@ class MeasureDialog(ToolDialog):
         self.reference = self.per = self.cutoff = self.side = None
         self.color = self.clusters = None
         self.kinds: dict[str, QCheckBox] = {}
-        self.weight = self.context = None
+        self.weight = self.context = self.components = None
         if kind == CONTACTS:
             self._contacts(params)
         elif kind in (RG, SASA, SECONDARY):
             self._structural(kind, params)
+        elif kind == PCA:
+            self._pca(params)
         elif kind == RMSD:
             method = self.section("Method")
             self.reference = method.row(
@@ -334,6 +342,28 @@ class MeasureDialog(ToolDialog):
         self.color = self.section("Output").row("", QCheckBox("Color Protein"), help=tip)
         self.color.setChecked(bool(params["color"]))
 
+    def _pca(self, params: dict) -> None:
+        method = self.section("Method")
+        self.components = QSpinBox()
+        self.components.setRange(1, MOST_COMPONENTS)
+        self.components.setValue(int(params["components"]))
+        method.row("Components", self.components,
+                   help="The principal components whose scores go in the frames table and "
+                   "whose motion can be played; the variance table lists the first 20 "
+                   "whatever this is.")  # fmt: skip
+        self.weight = method.row(
+            "Weight", _combo(((NO_WEIGHT, "None"), (MASS, "Mass")), params["weight"]),
+            help="The covariance of the atoms' positions as they are (cpptraj's covar), or "
+            "each weighted by the square root of its mass (mwcovar). The frames are fitted on "
+            "the Fit On atoms onto the run's average structure first.",
+        )  # fmt: skip
+        self.color = self.section("Output").row(
+            "", QCheckBox("Color Protein"),
+            help="Color each residue by its share of the first component, relative to the "
+            "residue that moves most in it: blue under 10%, then 25, 50 and 75%, red beyond.",
+        )  # fmt: skip
+        self.color.setChecked(bool(params["color"]))
+
     def kinds_setting(self) -> str:
         """The kinds checked, as the measure's ``kinds`` setting."""
         on = [key for key, box in self.kinds.items() if box.isChecked()]
@@ -382,6 +412,8 @@ class MeasureDialog(ToolDialog):
             params["kinds"] = self.kinds_setting() or ALL_KINDS
         if self.weight is not None:
             params["weight"] = self.weight.currentData()
+        if self.components is not None:
+            params["components"] = int(self.components.value())
         if self.context is not None:
             params["context"] = self.context.currentData()
         if self.ligand is not None:

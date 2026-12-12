@@ -8,7 +8,8 @@ and Density's V.
 **Status (2026-12-10):** T0 (this plan, the definitions and the gates) is written. **T1 is
 built (2026-12-10)** and meets gates 1–3 and 8 (results under T1 below). **T2 is built
 (2026-12-10)** (under T2 below). **T3 is built (2026-12-10)** and meets gates 4–7 (under T3
-below). **T4 was asked for on 2026-12-12** and is planned under T4 below; its gates 9–12 are proposed, not yet frozen.
+below). **T4 was asked for on 2026-12-12** and is planned under T4 below; its gates 9–12 were
+frozen by the user the same day.
 
 ## Context
 
@@ -305,6 +306,45 @@ user before anything changes.
       a = 2 sin 2πt, played over the protein in the models bar like a run, never with a run at
       once. Not saved.
     - Not planned: linear mutual information, dihedral PCA.
+
+    **Built 2026-12-12.**
+    - `simulate/analysis/pca.py` (`principal`, `correlation`, `residue_shares`), the PCA and
+      DCCM kinds in `md_measures` and the engine (`Components`, `Correlation`; a PCA's scores
+      are series with `plot=False`), `tools/.../analysis/outputs_ensemble.py` (frames plots,
+      PCA, modes and cross-correlation tables, colors) and `modes.py` (Play Mode). A display
+      plays frames unsaved (`Display.play(saved=False)`), and the models bar shows no time
+      when there is none between frames.
+    - Changes from the plan as approved:
+      - The fits of the average's last round are the ones used (the average moved under
+        `rmsd.SETTLED` from what they were fitted onto), rather than fitting every frame once
+        more onto the settled average: one pass fewer.
+      - Only the 20 largest eigenvalues are found (`scipy.linalg.eigh` by index); the trace
+        comes from the covariance's diagonal.
+      - `rmsd.transforms` and `rmsd.apply` use batched matrix products instead of `einsum`
+        (2× faster, the same numbers to rounding), which speeds every RMSD and RMSF too.
+    - **Gates, measured 2026-12-12** on the cached 1,000-frame 4UJ1 run (337 α-carbons) by
+      `md_analysis_bench.py --t4`, against cpptraj in `AmberTools26` (which averages once
+      after fitting to the first frame; ours iterates):
+
+      | Gate | Result | Required |
+      |---|---|---|
+      | 9. Eigenvalues 1–10, relative | 1.0e-6 | 1e-3 |
+      | 9. Eigenvectors 1–3, \|dot\| | 1.0000000 | ≥ 0.9999 |
+      | 9. Projections on PC1–3 | 1.8e-4 Å | 1e-2 Å |
+      | 10. Cross-correlation, every element | 1.3e-6 | 1e-3 |
+      | 12. PCA, 300 Cα × 10,000 frames (median of 3) | 1.71 s | 2 s |
+      | 12. Cross-correlation, 300 Cα × 10,000 frames | 1.00 s | 2 s |
+
+      - At all 337 α-carbons of 4UJ1, a PCA of 10,000 frames took 2.25 s and a
+        cross-correlation 0.97 s; this machine's timings wander by ±0.3 s between runs.
+      - A PCA of the real 1,000 frames, with the mode carried to all 5,605 atoms, took 0.6 s.
+      - First measured at 5.0 s and 8.1 s: a transposed view on the left of a matrix product
+        was 5× slower than a copy, and `einsum` never reached BLAS.
+    - Checked by `tests/macromolecule/simulate/analysis/test_pca.py` (planted modes and
+      variances, signs, the mode on every atom, the medoid, joint runs, the SVD route, mass
+      weights, scores found again when not kept, ±1 correlations, pooling about each run's
+      mean), `test_md_measures.py` (the kinds; components 1–10) and `test_run.py` (tables,
+      plots, colors and Play Mode end to end; the dialog and settings).
   - **T4b: several runs of one protein.** The pane's Run box becomes a Protein box and a
     checkable list of its runs (an old pane state's `run` still restores). One reader per run,
     the 512 MB cap shared (each run's stride raised to fit, and the status says so). Per-frame
@@ -326,7 +366,7 @@ user before anything changes.
     or **nearest** (the closest pair of the two sets). RMSD, RMSF, PCA and DCCM refuse it;
     Contacts, SASA, Secondary Structure and the torsions keep fixed sets (later). A frame with
     an empty set is NaN, skipped by the summary; over 10% NaN reports no equilibration.
-  - **Proposed gates** (to be frozen by the user), measured by
+  - **Gates, frozen by the user 2026-12-12**, measured by
     `md_analysis_bench.py --t4` on the cached 4UJ1 run (and a second run of it for T4b),
     against cpptraj (`AmberTools26`) and MDTraj (`cs-md-bench`):
 

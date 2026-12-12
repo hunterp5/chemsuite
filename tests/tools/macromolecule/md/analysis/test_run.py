@@ -32,10 +32,13 @@ from chemsuite.macromolecule.workspace.md_measures import (
     ALONE,
     BY_ATOM,
     CONTACTS,
+    DCCM,
     DISTANCE,
     LIGAND_TORSIONS,
+    MASS,
     NO_WEIGHT,
     OVERVIEW,
+    PCA,
     RG,
     RMSD,
     RMSF,
@@ -48,7 +51,8 @@ from chemsuite.macromolecule.workspace.md_measures import (
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.follow import TableRow
 from chemsuite.tools.macromolecule.md import played
-from chemsuite.tools.macromolecule.md.analysis import outputs, pane, run
+from chemsuite.tools.macromolecule.md.analysis import modes, outputs, pane, run
+from chemsuite.tools.macromolecule.md.analysis import outputs_ensemble as t4
 from chemsuite.tools.macromolecule.md.analysis.measure_dialog import MeasureDialog
 from chemsuite.tools.macromolecule.rows import FRAME_COLUMN, LIGAND_COLUMN, RUN_COLUMN
 from tests.gui import gui
@@ -414,3 +418,88 @@ def test_t3_settings_in_words_and_dialogs(kinase, tmp_path) -> None:
     assert torsions.problem() == "" and "ATP" in torsions.made().get("ligand")
     assert torsions.made().name.startswith("Torsions ") and "ATP" in pane.describe(
         ctx, torsions.made())  # fmt: skip
+
+
+def test_a_pca_and_a_cross_correlation_open_their_tables_and_a_mode_plays(
+    kinase, qtbot, tmp_path
+) -> None:
+    ctx = ToolContext(kinase)
+    record, shown = a_run(ctx, tmp_path)
+    kept = tool.macromolecule_workspace(ctx).md_measures
+    atp = AtomSet("resn ATP and not hydrogen")
+    ca = AtomSet("polymer and name CA")
+    kept.add(Measure("", "1ATP", PCA, "PCA", (atp, ca), {"components": 2, "color": True}))
+    kept.add(Measure("", "1ATP", DCCM, "DCCM", (atp, ca)))
+    panel = pane.show_analysis(ctx, record.key, seed=False)
+    assert not panel.mode_button.isEnabled()
+    opened = opening(kinase)
+    before = shown.colours.copy()
+    analysed(ctx, qtbot, record.key)
+    by_title = {}
+    for window in opened:
+        names = set(window.table.column_names)
+        if "PCA PC1 (Å)" in names:
+            by_title["frames"] = window
+        elif t4.CUMULATIVE in names:
+            by_title["pca"] = window
+        elif "PC1 (%)" in names:
+            by_title["modes"] = window
+        elif any(kind == "heatmap" for kind, _spec in window.plots):
+            by_title["dccm"] = window
+    assert set(by_title) >= {"frames", "pca", "modes", "dccm"}
+    frames = by_title["frames"]
+    assert ("scatter", {"x": "PCA PC1 (Å)", "y": "PCA PC2 (Å)", "color": engine.TIME,
+                        "plot_title": "PCA"}) in frames.plots  # fmt: skip
+    assert (
+        "density",
+        {"x": "PCA PC1 (Å)", "y": "PCA PC2 (Å)", "plot_title": "PCA"},
+    ) in frames.plots
+    assert not any(kind == "line" and "PC" in spec["y"] for kind, spec in frames.plots)
+    # the ATP moves 6 Å along x in four of ten frames: one component holds every bit of it
+    scores = [float(frames.table.cell("PCA PC1 (Å)", int(o))) for o in frames.table.oids]
+    assert np.ptp(scores) == pytest.approx(6.0 * np.sqrt(31), rel=0.05)
+    pca_table = by_title["pca"].table
+    assert float(pca_table.cell(t4.VARIANCE, int(pca_table.oids[0]))) > 99.9
+    assert by_title["pca"].plots == [("bar", {"x": "PC", "y": t4.VARIANCE})]
+    assert len(by_title["modes"].table.oids) == 1  # the ATP is one residue
+    (heat,) = by_title["dccm"].plots
+    assert heat[1]["cmap"] == "coolwarm" and heat[1]["color_range"] == (-1.0, 1.0)
+    matrix = by_title["dccm"].table
+    first = heat[1]["columns"][0]
+    assert all(float(matrix.cell(first, int(o))) == pytest.approx(1.0) for o in matrix.oids)
+    assert not np.allclose(shown.colours, before)
+    # Play Mode steps the first component in the models bar, and the document does not keep it
+    assert modes.titles("1ATP") == ["PC1 (100.0%)", "PC2 (0.0%)"]
+    assert panel.mode_button.isEnabled()
+    panel.play_mode(0)
+    assert shown.playing and shown.played.startswith(modes.PREFIX)
+    assert shown.n_frames == modes.FRAMES and shown.frame_ps == 0.0
+    s = shown.structure
+    atp_residue = int(np.flatnonzero(s.res_name == "ATP")[0])  # res_name is per residue
+    moved = shown.frames[:, s.residue_of == atp_residue]
+    assert np.ptp(moved[..., 0].mean(axis=1)) > 4.0
+    assert "played" not in shown.state()
+
+
+def test_pca_settings_in_words_and_its_dialog(kinase, tmp_path) -> None:
+    ctx = ToolContext(kinase)
+    a_run(ctx, tmp_path)
+    two = (AtomSet("polymer and name CA"), AtomSet("polymer and name CA"))
+    assert pane.settings(Measure("", "1ATP", PCA, "p", two)) == "3 components"
+    weighted = Measure("", "1ATP", PCA, "p", two, {"components": 1, "weight": MASS,
+                                                   "color": True})  # fmt: skip
+    assert pane.settings(weighted) == "1 component, mass-weighted, colors"
+    assert pane.settings(Measure("", "1ATP", DCCM, "d", two)) == ""
+    assert pane.describe(ctx, Measure("", "1ATP", DCCM, "d", two)) == (
+        "polymer and name CA, fitted on polymer and name CA"
+    )
+    dialog = MeasureDialog(ctx, "1ATP", PCA)
+    assert [f.atoms() for f in dialog.fields] == list(two)
+    dialog.components.setValue(4)
+    dialog.weight.setCurrentIndex(dialog.weight.findData(MASS))
+    dialog.color.setChecked(True)
+    assert dialog.problem() == ""
+    made = dialog.made()
+    assert made.params == {"components": 4, "weight": MASS, "color": True}
+    plain = MeasureDialog(ctx, "1ATP", DCCM)
+    assert plain.problem() == "" and plain.made().params == {}

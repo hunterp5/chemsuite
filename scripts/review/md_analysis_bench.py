@@ -15,9 +15,15 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
 """Trajectory Analysis's gates against cpptraj, MDTraj and pymbar (``docs/MD_ANALYSIS_PLAN.md``,
-gates 1-8).
+gates 1-12).
 
-    python scripts/review/md_analysis_bench.py RUN_FOLDER OUT_FOLDER [--frames N] [--t3]
+    python scripts/review/md_analysis_bench.py RUN_FOLDER OUT_FOLDER [--frames N] [--t3 | --t4]
+
+With ``--t4``, T4a's gates are measured: PCA (gate 9) against cpptraj's ``matrix covar``,
+``diagmatrix`` and ``projection``, the cross-correlation (gate 10) against ``matrix correl``,
+and their speed (gate 12) on 10,000 frames of the run's α-carbons. cpptraj fits every frame to
+the first, averages once and fits to that average; ours iterates the average until it settles,
+so the two covariances differ by that much.
 
 With ``--t3``, T3's gates (4-7) are measured instead of T1's: the radius of gyration and the
 secondary structure against cpptraj, SASA against MDTraj's ``shrake_rupley`` and the
@@ -323,16 +329,125 @@ run
     return report
 
 
+def _modes_file(path: Path) -> tuple[np.ndarray, np.ndarray]:
+    """cpptraj's eigenvector file: the eigenvalues and the vectors (one per row)."""
+    blocks = path.read_text(encoding="utf-8").split("****")
+    values, vectors = [], []
+    for block in blocks[1:]:
+        lines = block.strip().splitlines()
+        if not lines:
+            continue
+        values.append(float(lines[0].split()[1]))
+        vectors.append([float(v) for line in lines[1:] for v in line.split()])
+    return np.array(values), np.array(vectors)
+
+
+def ensemble_gates(out: Path) -> dict:
+    """T4a's gates 9, 10 and 12: PCA and the cross-correlation of the α-carbons."""
+    from chemsuite.macromolecule.simulate.analysis import pca
+
+    s, frames, order = load(out)
+    active = np.ones(s.n_atoms, bool)
+    ca = engine.atoms_of(s, AtomSet("polymer and name CA"), active)
+    mask = "@" + ",".join(str(order[i] + 1) for i in sorted(ca))
+    # cpptraj lists atoms in the PDB's order; ours are the structure's
+    cpptraj_order = np.argsort([order[i] for i in ca])
+    w = wsl_path(out)
+    head = f"parm {w}/top.pdb\ntrajin {w}/traj.dcd\n"
+    scripts = {
+        "t4avg.in": head + f"rms first {mask}\naverage {w}/t4avg.pdb pdb\nrun\n",
+        "t4.in": head
+        + f"""reference {w}/t4avg.pdb [avg]
+rms ref [avg] {mask}
+matrix covar name cv {mask}
+matrix correl name cr {mask} out {w}/t4cr.dat
+precision {w}/t4cr.dat 12 6
+run
+diagmatrix cv vecs 10 out {w}/t4evecs.dat name E
+run
+""",
+        "t4proj.in": head
+        + f"""reference {w}/t4avg.pdb [avg]
+readdata {w}/t4evecs.dat name E
+rms ref [avg] {mask}
+projection P modes E beg 1 end 3 {mask} out {w}/t4proj.dat
+precision {w}/t4proj.dat 14 6
+run
+""",
+    }
+    for name, text in scripts.items():
+        (out / name).write_text(text, encoding="utf-8")
+        in_wsl(ENV, f"cpptraj -i {w}/{name}")
+    values, vectors = _modes_file(out / "t4evecs.dat")
+    projected = np.loadtxt(out / "t4proj.dat", comments=("#", "@"))[:, 1:4]
+    correl = np.loadtxt(out / "t4cr.dat", comments=("#", "@"))
+    if correl.ndim == 2 and correl.shape[1] == 3 and len(ca) != 3:  # i j value
+        square = np.zeros((len(ca), len(ca)))
+        square[correl[:, 0].astype(int) - 1, correl[:, 1].astype(int) - 1] = correl[:, 2]
+        correl = square
+
+    found = pca.principal([frames], ca, ca, components=3)
+    ours_vectors = found.vectors[:, cpptraj_order].reshape(3, -1)
+    dots = [abs(float(ours_vectors[j] @ vectors[j])) / float(np.linalg.norm(vectors[j]))
+            for j in range(3)]  # fmt: skip
+    signs = np.sign([float(ours_vectors[j] @ vectors[j]) for j in range(3)])
+    matrix = pca.correlation([frames], ca, ca)[np.ix_(cpptraj_order, cpptraj_order)]
+    report = {
+        "eigenvalue_relative_max": float(
+            np.max(np.abs(found.eigenvalues[:10] - values[:10]) / values[:10])
+        ),  # fmt: skip
+        "eigenvalues_ours": [round(float(v), 4) for v in found.eigenvalues[:10]],
+        "eigenvalues_cpptraj": [round(float(v), 4) for v in values[:10]],
+        "eigenvector_dots": [round(d, 7) for d in dots],
+        "projection_max": float(np.abs(found.projections[0] * signs - projected).max()),
+        "correlation_max": float(np.abs(matrix - correl).max()),
+        "frames": len(frames),
+        "alpha_carbons": len(ca),
+    }
+    # gate 12: 10,000 frames of 300 α-carbons (the gate's size), fitted on them, and of all the
+    # run's α-carbons; the median of three, since this machine's timings wander
+    rng = np.random.default_rng(0)
+    alone = frames[:, ca]
+    tiled = np.concatenate([alone + rng.normal(scale=0.05, size=alone.shape).astype(np.float32)
+                            for _ in range(10_000 // len(frames))])  # fmt: skip
+
+    def median(work) -> float:
+        times = []
+        for _ in range(3):
+            start = time.perf_counter()
+            work()
+            times.append(time.perf_counter() - start)
+        return round(float(np.median(times)), 2)
+
+    for label, n in (("300", 300), (str(len(ca)), len(ca))):
+        atoms = np.arange(n)
+        part = np.ascontiguousarray(tiled[:, :n])
+        report[f"seconds_pca_10000_frames_{label}_ca"] = median(
+            lambda part=part, atoms=atoms: pca.principal([part], atoms, atoms, components=3)
+        )
+        report[f"seconds_correlation_10000_frames_{label}_ca"] = median(
+            lambda part=part, atoms=atoms: pca.correlation([part], atoms, atoms)
+        )
+    start = time.perf_counter()
+    pca.principal([frames], ca, ca, components=3)
+    report["seconds_pca_1000_frames_whole_complex_modes"] = round(time.perf_counter() - start, 2)
+    return report
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("run", type=Path)
     parser.add_argument("out", type=Path)
     parser.add_argument("--frames", type=int, default=None)
     parser.add_argument("--t3", action="store_true", help="T3's gates (4-7) instead of T1's")
+    parser.add_argument("--t4", action="store_true", help="T4a's gates (9, 10, 12)")
     args = parser.parse_args()
     if not (args.out / "traj.dcd").exists():
         strip(args.run, args.out, args.frames)
-    report = structure_gates(args.out) if args.t3 else compare(args.out)
+    if args.t4:
+        report = ensemble_gates(args.out)
+    else:
+        report = structure_gates(args.out) if args.t3 else compare(args.out)
     print(json.dumps(report, indent=1))
 
 

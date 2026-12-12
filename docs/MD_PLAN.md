@@ -556,9 +556,9 @@ drawn"**: the user's decision of 2026-12-10. Phases, each one commit:
     `build.json` and shown in the Systems pane.
   - No sphere or droplet (not periodic, so no PME); four-site waters stay S1b. `look/cell.py`
     draws any lattice's Wigner-Seitz cell, so the new shapes draw unchanged.
-  - Gates: each shape's volume matches its formula; every complex atom is at least the padding
-    from every face, aligned or not; water density within 2% of the cube's at the same
-    padding; each shape builds and steps 100 steps under `-m openmm` without NaN.
+  - Gates (frozen by the user 2026-12-12): each shape's volume matches its formula; every complex
+    atom is at least the padding from every face, aligned or not; water density within 2% of the
+    cube's at the same padding; each shape builds and steps 100 steps under `-m openmm` without NaN.
 
 ## Verification
 

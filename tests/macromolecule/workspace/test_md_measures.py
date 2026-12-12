@@ -113,6 +113,20 @@ def test_t3s_measures_read_back() -> None:
     assert Measure("m2", "1CRN", "sasa", "s", one).get("context") == "complex"
 
 
+def test_t4s_measures_read_back_and_a_pca_takes_one_to_ten_components() -> None:
+    two = (AtomSet("name CA"), AtomSet("name CA"))
+    for made in (
+        Measure("m1", "1CRN", "pca", "p", two, {"components": 5, "weight": "mass", "color": True}),
+        Measure("m2", "1CRN", "dccm", "d", two),
+    ):
+        assert Measure.from_json(made.to_json()) == made
+    assert Measure("m1", "1CRN", "pca", "p", two).get("components") == 3
+    for bad in (0, 11, 2.0, True, "3"):
+        saved = Measure("m1", "1CRN", "pca", "p", two, {"components": bad}).to_json()
+        with pytest.raises(ValueError, match="components"):
+            Measure.from_json(saved)
+
+
 def test_settings_a_kind_does_not_take_are_dropped() -> None:
     saved = DIST.to_json() | {"key": "m1", "params": {"cutoff": 3, "reference": AVERAGE}}
     assert Measure.from_json(saved).params == {"cutoff": 3.0}

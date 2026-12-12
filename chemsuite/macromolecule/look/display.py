@@ -134,6 +134,8 @@ class Display:
     frame: int = field(default=0, init=False)
     frame_ps: float = field(default=0.0, init=False)
     played: str = field(default="", init=False)
+    #: whether the document saves what plays (a PCA's mode is not: it is not a run's frames)
+    played_saved: bool = field(default=True, init=False)
     #: a saved document's run to play once its frames are read: (run key, frame), or None
     wanted: tuple[str, int] | None = field(default=None, init=False)
     styles: np.ndarray = field(init=False)
@@ -240,12 +242,16 @@ class Display:
     def n_frames(self) -> int:
         return 0 if self.frames is None else len(self.frames)
 
-    def play(self, frames: np.ndarray, frame_ps: float, key: str, frame: int = 0) -> None:
-        """Play a run's *frames* (k, n, 3) over the structure, showing *frame* (clamped)."""
+    def play(
+        self, frames: np.ndarray, frame_ps: float, key: str, frame: int = 0, *, saved: bool = True
+    ) -> None:
+        """Play a run's *frames* (k, n, 3) over the structure, showing *frame* (clamped);
+        *saved* False keeps it out of the document's state."""
         frames = np.asarray(frames, dtype=np.float32)
         if frames.ndim != 3 or frames.shape[1:] != (self.structure.n_atoms, 3) or not len(frames):
             raise ValueError(f"frames for {self.structure.n_atoms} atoms are (k, n, 3)")
         self.frames, self.frame_ps, self.played = frames, float(frame_ps), key
+        self.played_saved = saved
         self.frame = min(max(frame, 0), len(frames) - 1)
         self.wanted, self._positioned = None, None
         self.touch("geometry", "cartoon", "surface", "pocket", "interactions")
@@ -623,7 +629,7 @@ class Display:
 
     def _played_state(self) -> dict:
         """The run playing and its frame, or the one still to be read (saved meanwhile)."""
-        if self.played:
+        if self.played and self.played_saved:
             return {"played": {"run": self.played, "frame": self.frame}}
         if self.wanted is not None:
             return {"played": {"run": self.wanted[0], "frame": self.wanted[1]}}

@@ -52,10 +52,12 @@ from chemsuite.macromolecule.workspace.events import Event
 from chemsuite.macromolecule.workspace.md_measures import (
     ANGLE,
     CONTACTS,
+    DCCM,
     DIHEDRAL,
     DISTANCE,
     LIGAND_TORSIONS,
     OVERVIEW,
+    PCA,
     RG,
     RMSD,
     RMSF,
@@ -72,7 +74,7 @@ HEADERS = ("Name", "Kind", "Atoms", "Settings")
 KEY = Qt.ItemDataRole.UserRole
 #: the kinds Add offers, in its menu's order
 ADDABLE = (RMSD, RMSF, DISTANCE, ANGLE, DIHEDRAL, CONTACTS, RG, SASA, SECONDARY, TORSIONS,
-           LIGAND_TORSIONS, OVERVIEW)  # fmt: skip
+           LIGAND_TORSIONS, PCA, DCCM, OVERVIEW)  # fmt: skip
 #: the presets, in their menu's order: key and title
 STANDARD, STABILITY, LIGAND_INTERACTIONS = "standard", "stability", "ligand_interactions"
 PRESETS = ((STANDARD, "Standard"), (STABILITY, "Stability"),
@@ -102,6 +104,9 @@ class Calls:
     from_measurements: Callable[[str], object]  # protein
     describe: Callable[[Measure], str]
     settings: Callable[[Measure], str]
+    #: the modes of a protein's last PCA, as Play Mode lists them
+    modes: Callable[[str], list[str]] = lambda _protein: []
+    play_mode: Callable[[str, int], object] = lambda _protein, _index: None  # protein, mode
 
 
 class AnalysisPanel(ToolPanel):
@@ -192,6 +197,15 @@ class AnalysisPanel(ToolPanel):
         self.stride.setToolTip("Measure every n-th frame: faster on a long run.")
         for box in (self.skip, self.stride):
             box.valueChanged.connect(lambda *_: self._update())
+        self.mode_button = QToolButton()
+        self.mode_button.setText("Play Mode")
+        self.mode_button.setToolTip("Play a principal component of the last PCA over the "
+                                    "protein in the models bar: its motion out to two standard "
+                                    "deviations each way and back.")  # fmt: skip
+        self.mode_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.mode_menu = QMenu(self.mode_button)
+        self.mode_menu.aboutToShow.connect(self._fill_modes)
+        self.mode_button.setMenu(self.mode_menu)
         self.analyze_button = QPushButton("Analyze")
         self.analyze_button.setDefault(True)
         self.analyze_button.clicked.connect(self.analyze)
@@ -201,6 +215,7 @@ class AnalysisPanel(ToolPanel):
         footer.addWidget(self._labelled("Skip First", self.skip))
         footer.addWidget(self._labelled("Stride", self.stride))
         footer.addStretch(1)
+        footer.addWidget(self.mode_button)
         footer.addWidget(self.analyze_button)
 
         layout = QVBoxLayout(self)
@@ -292,11 +307,30 @@ class AnalysisPanel(ToolPanel):
         chosen = self.chosen()
         self.edit_button.setEnabled(len(chosen) == 1)
         self.remove.setEnabled(bool(chosen))
+        self.mode_button.setEnabled(bool(self.mode_titles()))
         problem = self.problem()
         self.analyze_button.setEnabled(not problem)
         self.analyze_button.setToolTip(f"⚠ {problem}" if problem else
                                        "Measure the run's frames; the results open in tables "
                                        "of their own, with plots.")  # fmt: skip
+
+    def refresh(self) -> None:
+        """An analysis finished: what can be played may have changed."""
+        self._update()
+
+    def mode_titles(self) -> list[str]:
+        if self._calls is None or not self.protein:
+            return []
+        return self._calls.modes(self.protein)
+
+    def _fill_modes(self) -> None:
+        self.mode_menu.clear()
+        for index, title in enumerate(self.mode_titles()):
+            self.mode_menu.addAction(title, lambda index=index: self.play_mode(index))
+
+    def play_mode(self, index: int) -> None:
+        if self._calls is not None and self.protein:
+            self._calls.play_mode(self.protein, index)
 
     def title(self) -> str:
         count = len(self.measures.of(self.protein)) if self.protein else 0

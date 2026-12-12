@@ -1077,7 +1077,9 @@ pip extra.
    a pane of measures each protein keeps with the document — RMSD with its own fit atoms and
    reference, RMSF, distances, angles and dihedrals between atoms or centroids, D4's analysis as
    the Overview — on atoms typed in the selection language or taken from the viewer, matching
-   cpptraj within 1e-4 Å; T2 (interaction occupancy between any two selections) is next. **D3,
+   cpptraj within 1e-4 Å; T2 (interaction occupancy) and T3 (stability and structure) followed, and
+   **T4a (PCA, cross-correlation and playing a component), built 2026-12-12**; T4b (several runs)
+   and T4c (dynamic selections) are next. **D3,
    restraints from a selection, built 2026-12-07**: holds, freezes and distances kept on the
    protein, drawn in the view and on for the whole of every run. **D5, checkpoints and the GPU
    per run, built 2026-12-08**: Resume and Extend… from a portable checkpoint, and a Platform

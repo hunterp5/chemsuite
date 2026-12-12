@@ -35,13 +35,16 @@ from chemsuite.macromolecule.workspace.md_measures import (
     BY_ATOM,
     CONTACT_KINDS,
     CONTACTS,
+    DCCM,
     DIHEDRAL,
     DISTANCE,
     FIRST,
     GEOMETRY,
     LIGAND_TORSIONS,
+    MASS,
     NO_WEIGHT,
     OVERVIEW,
+    PCA,
     RG,
     RMSD,
     RMSF,
@@ -55,7 +58,7 @@ from chemsuite.macromolecule.workspace.md_measures import (
 )
 
 from ...tool import macromolecule_workspace, say
-from . import run
+from . import modes, run
 from .measure_dialog import describe_uids, open_measure
 
 #: the kinds of a measurement of two, three and four atoms
@@ -173,7 +176,7 @@ def describe(ctx: ToolContext, measure: Measure) -> str:
                          plural(len(atoms.uids), "atom"))  # fmt: skip
         else:
             words.append(atoms.text)
-    if measure.kind in (RMSD, RMSF):
+    if measure.kind in (RMSD, RMSF, PCA, DCCM):
         return f"{words[0]}, fitted on {words[1]}"
     return " – ".join(words)
 
@@ -193,8 +196,15 @@ def settings(measure: Measure) -> str:
         return f"{where}, {per}, colors" if measure.get("color") else f"{where}, {per}"
     if measure.kind == SECONDARY:
         return "Colors" if measure.get("color") else ""
-    if measure.kind in (TORSIONS, LIGAND_TORSIONS):
+    if measure.kind in (TORSIONS, LIGAND_TORSIONS, DCCM):
         return ""
+    if measure.kind == PCA:
+        out = [plural(int(measure.get("components")), "component")]
+        if measure.get("weight") == MASS:
+            out.append("mass-weighted")
+        if measure.get("color"):
+            out.append("colors")
+        return ", ".join(out)
     if measure.kind == CONTACTS:
         kinds = str(measure.get("kinds"))
         named = "All kinds" if kinds == ALL_KINDS else ", ".join(
@@ -259,6 +269,8 @@ def show_analysis(ctx: ToolContext, key: str | None = None, *, seed: bool = True
             from_measurements=lambda protein: from_measurements(ctx, protein),
             describe=lambda measure: describe(ctx, measure),
             settings=settings,
+            modes=modes.titles,
+            play_mode=lambda protein, index: modes.play(ctx, protein, index),
         )
         panel = AnalysisPanel(workspace.md_measures, calls, key, workspace.md_runs.changed)
         beside = ctx.find_panel(SIMULATIONS_ID) or ctx.find_panel(TOOL_ID)
@@ -266,6 +278,13 @@ def show_analysis(ctx: ToolContext, key: str | None = None, *, seed: bool = True
     else:
         panel.fill_runs(key)
     return panel
+
+
+def refresh(ctx: ToolContext) -> None:
+    """Tell the open pane an analysis finished (its modes may have changed)."""
+    panel = _panel(ctx)
+    if panel is not None:
+        panel.refresh()
 
 
 def restore_analysis(ctx: ToolContext, state: dict):

@@ -31,12 +31,13 @@ import numpy as np
 
 
 def play(session, protein: str, frames: np.ndarray, frame_ps: float, key: str,
-         frame: int = 0) -> bool:  # fmt: skip
-    """Play *frames* over *protein*, showing *frame*; False when there is no such protein."""
+         frame: int = 0, *, saved: bool = True) -> bool:  # fmt: skip
+    """Play *frames* over *protein*, showing *frame*; False when there is no such protein.
+    *saved* False keeps them out of the document's state (a PCA's mode)."""
     shown = session.display(protein)
     if shown is None:
         return False
-    shown.play(frames, frame_ps, key, frame)
+    shown.play(frames, frame_ps, key, frame, saved=saved)
     session.touched()
     session._changed(rebuilt=True)
     return True

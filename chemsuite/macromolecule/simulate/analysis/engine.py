@@ -27,6 +27,9 @@ atoms named by uid through the structure's uids. :func:`analyse` then measures e
   held in which frames, a series of how many held in each, and a 0/1 frames column for each
   held in at least :data:`MIN_OCCUPANCY` of them (the most held, at most
   :data:`MOST_CONTACT_COLUMNS`);
+* T4's (:mod:`.pca`): a PCA's scores as series (not plotted over time), with its eigenvalues,
+  each residue's share of each component and each component as a mode of the whole structure;
+  a cross-correlation matrix of its atoms;
 * T3's (:mod:`.structure_measures`): a radius of gyration and a ligand's torsions as series; a
   SASA and the secondary structure as series and tables per residue; the backbone torsions as
   tables. Every series' summary also gives where it settled, its standard error and its drift
@@ -56,12 +59,15 @@ from chemsuite.macromolecule.workspace.md_measures import (
     AVERAGE,
     BY_ATOM,
     CONTACTS,
+    DCCM,
     DIHEDRAL,
     DISTANCE,
     FIRST,
     GEOMETRY,
     LIGAND_TORSIONS,
+    MASS,
     OVERVIEW,
+    PCA,
     RG,
     RMSD,
     RMSF,
@@ -74,7 +80,7 @@ from chemsuite.macromolecule.workspace.md_measures import (
 )
 
 from . import contacts as contact
-from . import geometry, stability
+from . import geometry, pca, stability
 from . import ligand_torsions as rotors
 from . import rmsd as fits
 from . import structure_measures as t3
@@ -115,6 +121,7 @@ class Series:
     cutoff: float = 0.0  # 0: none
     side: str = ""
     circular: bool = False  # a dihedral: its mean and SD are circular
+    plot: bool = True  # plotted over time (a PCA's scores are plotted against each other)
 
     @property
     def column(self) -> str:
@@ -157,6 +164,42 @@ class Contacts:
 
 
 @dataclass(frozen=True)
+class Components:
+    """A PCA measure's result: the analysis, and each residue's share of each component."""
+
+    name: str
+    unit: str  # of the scores: Å, or amu½ Å mass-weighted
+    found: pca.Principal
+    residues: tuple[int, ...]  # the measured atoms' residues
+    labels: tuple[str, ...]  # their labels
+    shares: np.ndarray  # (c, residues) %
+    color: bool = False  # color the protein by the first component's shares
+    on: tuple[int, ...] = ()  # the atoms it was fitted on
+
+    def score_names(self) -> tuple[str, ...]:
+        return tuple(f"{self.name} PC{j + 1}" for j in range(len(self.found.sigma)))
+
+    def frames(self, component: int, onto: np.ndarray, count: int, amplitude: float):
+        """*component*'s frames (:meth:`.pca.Principal.frames`) fitted on the fit atoms onto
+        *onto* ``(n, 3)``, the structure as shown."""
+        moving = self.found.frames(component, count, amplitude)
+        on = np.asarray(self.on, dtype=np.int64)
+        turn, shift = fits.transforms(self.found.base[None, on], np.asarray(onto)[on])
+        k = len(moving)
+        placed = fits.apply(moving, np.repeat(turn, k, axis=0), np.repeat(shift, k, axis=0))
+        return placed.astype(np.float32)
+
+
+@dataclass(frozen=True)
+class Correlation:
+    """A cross-correlation measure's matrix, labeled by its atoms (residues when one each)."""
+
+    name: str
+    labels: tuple[str, ...]
+    matrix: np.ndarray  # (n, n), −1 to 1
+
+
+@dataclass(frozen=True)
 class Results:
     """The measures of a run's frames: ``frames[first::stride]`` of those read."""
 
@@ -169,6 +212,8 @@ class Results:
     contacts: tuple[Contacts, ...] = ()
     tables: tuple[t3.Table, ...] = ()
     colors: tuple[t3.Colors, ...] = ()
+    components: tuple[Components, ...] = ()
+    correlations: tuple[Correlation, ...] = ()
 
     def frame_number(self, index: int) -> int:
         """The number the player shows for frame *index* of those analyzed (from 1)."""
@@ -303,8 +348,13 @@ def resolve(
         if not len(found):
             raise MeasureError(f"{measure.name}: {_set_title(measure.kind, k)} has no atom "
                                "in the run")  # fmt: skip
-    if measure.kind in (RMSD, RMSF) and len(sets[1]) < 3:
+    if measure.kind in (RMSD, RMSF, PCA, DCCM) and len(sets[1]) < 3:
         raise MeasureError(f"{measure.name}: fitting takes at least 3 atoms")
+    if measure.kind == DCCM:
+        try:
+            pca.check_size(len(sets[0]), 1, correlated=True)
+        except pca.TooLarge as err:
+            raise MeasureError(f"{measure.name}: {err}") from err
     return Resolved(measure, sets)
 
 
@@ -364,6 +414,8 @@ def analyse(
     found: list[Contacts] = []
     tables: list[t3.Table] = []
     colors: list[t3.Colors] = []
+    components: list[Components] = []
+    correlations: list[Correlation] = []
     work = [m for m in measures if m.measure.kind != OVERVIEW]
     k = len(frames)
     for done, item in enumerate(work):
@@ -379,6 +431,14 @@ def analyse(
             values = geometry.measure(frames, item.sets)
             series.append(Series(m.name, UNITS[m.kind], values, float(m.get("cutoff")),
                                  str(m.get("side")), circular=m.kind == DIHEDRAL))  # fmt: skip
+        elif m.kind == PCA:
+            within = None if progress is None else _within(progress, done * k, len(work) * k)
+            made = components_of(s, item, [frames], within, cancel)
+            components.append(made)
+            series.extend(Series(name, made.unit, made.found.projections[0][:, j], plot=False)
+                          for j, name in enumerate(made.score_names()))  # fmt: skip
+        elif m.kind == DCCM:
+            correlations.append(correlation_of(s, item, [frames], cancel))
         elif m.kind == CONTACTS:
             held = contact.held(
                 s, frames, *item.sets, active, contact.kinds_of(str(m.get("kinds"))),
@@ -395,7 +455,8 @@ def analyse(
             tables.extend(measured.tables)
             colors.extend(measured.colors)
     return Results(frame_ps, first, stride, len(frames), tuple(series), tuple(profiles),
-                   tuple(found), tuple(tables), tuple(colors))  # fmt: skip
+                   tuple(found), tuple(tables), tuple(colors), tuple(components),
+                   tuple(correlations))  # fmt: skip
 
 
 def _structural(s, item: Resolved, frames, active, first: int, stride: int, progress, cancel):
@@ -413,6 +474,39 @@ def _structural(s, item: Resolved, frames, active, first: int, stride: int, prog
     if m.kind == LIGAND_TORSIONS:
         return t3.ligand_torsions(item.labels, item.sets, frames)
     raise ValueError(f"no measure of kind {m.kind!r}")
+
+
+def components_of(
+    s: Structure, item: Resolved, runs: Sequence[np.ndarray], progress=None, cancel=None
+) -> Components:
+    """A PCA measure *item* over every frame of *runs*. :exc:`MeasureError` when it has too
+    many atoms for the frames."""
+    of, on = item.sets
+    m = item.measure
+    masses = stability.masses(s.element[of]) if m.get("weight") == MASS else None
+    try:
+        found = pca.principal(runs, of, on, components=int(m.get("components")), masses=masses,
+                              progress=progress, cancel=cancel)  # fmt: skip
+    except pca.TooLarge as err:
+        raise MeasureError(f"{m.name}: {err}") from err
+    residues, shares = pca.residue_shares(found.vectors, s.residue_of[of])
+    labels = tuple(s.residue_label(int(r)) for r in residues)
+    unit = "amu½ Å" if masses is not None else "Å"
+    return Components(m.name, unit, found, tuple(int(r) for r in residues), labels, shares,
+                      bool(m.get("color")), tuple(int(a) for a in on))  # fmt: skip
+
+
+def correlation_of(s: Structure, item: Resolved, runs: Sequence[np.ndarray], cancel=None):
+    """A cross-correlation measure *item* over every frame of *runs*, labeled by residue when
+    its atoms are one per residue, else by atom."""
+    of, on = item.sets
+    matrix = pca.correlation(runs, of, on, cancel)
+    residues = s.residue_of[of]
+    if len(np.unique(residues)) == len(of):
+        labels = tuple(s.residue_label(int(r)) for r in residues)
+    else:
+        labels = tuple(s.atom_label(int(a)) for a in of)
+    return Correlation(item.measure.name, labels, matrix)
 
 
 def _within(progress: Callable[[int, int], None], start: int, total: int):

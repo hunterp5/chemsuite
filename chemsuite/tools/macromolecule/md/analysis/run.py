@@ -254,6 +254,9 @@ def analyse_run(ctx: ToolContext, key: str, skip_ns: float = 0.0, stride: int = 
         said.extend(outputs.show(ctx, record, results, overviewed, fresh=fresh))
         said.extend(notes)
         say(ctx, "; ".join(said))
+        from .pane import refresh  # the pane imports this module
+
+        refresh(ctx)
 
     return ctx.run(f"Analyzing the run of {record.protein}…", work, done)
 

@@ -18,8 +18,8 @@
 
 Each :class:`Measure` belongs to one protein and applies to every run of it: an RMSD, an RMSF,
 a distance, angle or dihedral, the contacts between two sets of atoms, a radius of gyration, a
-SASA, the secondary structure, the backbone torsions, a ligand's torsions, or the Overview (D4's
-analysis of a ligand). Its atoms are
+SASA, the secondary structure, the backbone torsions, a ligand's torsions, a PCA, a
+cross-correlation matrix, or the Overview (D4's analysis of a ligand). Its atoms are
 :class:`AtomSet`\\ s, each either a selection in the language of
 :mod:`chemsuite.macromolecule.structure.select` (read again on the structure each time the
 measure is run) or atoms named by uid (the viewer's selection or a measurement, taken when
@@ -50,16 +50,20 @@ DISTANCE, ANGLE, DIHEDRAL = "distance", "angle", "dihedral"
 CONTACTS = "contacts"
 RG, SASA, SECONDARY = "rg", "sasa", "secondary"
 TORSIONS, LIGAND_TORSIONS = "torsions", "ligand_torsions"
+PCA, DCCM = "pca", "dccm"
 KINDS = (OVERVIEW, RMSD, RMSF, DISTANCE, ANGLE, DIHEDRAL, CONTACTS, RG, SASA, SECONDARY,
-         TORSIONS, LIGAND_TORSIONS)  # fmt: skip
+         TORSIONS, LIGAND_TORSIONS, PCA, DCCM)  # fmt: skip
 TITLES = {OVERVIEW: "Overview", RMSD: "RMSD", RMSF: "RMSF", DISTANCE: "Distance",
           ANGLE: "Angle", DIHEDRAL: "Dihedral", CONTACTS: "Contacts",
           RG: "Radius of Gyration", SASA: "SASA", SECONDARY: "Secondary Structure",
-          TORSIONS: "Backbone Torsions", LIGAND_TORSIONS: "Ligand Torsions"}  # fmt: skip
+          TORSIONS: "Backbone Torsions", LIGAND_TORSIONS: "Ligand Torsions",
+          PCA: "PCA", DCCM: "Cross-Correlation"}  # fmt: skip
 #: how many atom sets each kind takes: RMSD and RMSF the atoms measured and those fitted on,
-#: Contacts the two sides; a Ligand Torsions names its ligand instead, as the Overview does
+#: Contacts the two sides, PCA and Cross-Correlation the atoms measured and those fitted on; a
+#: Ligand Torsions names its ligand instead, as the Overview does
 SETS = {OVERVIEW: 0, RMSD: 2, RMSF: 2, DISTANCE: 2, ANGLE: 3, DIHEDRAL: 4, CONTACTS: 2,
-        RG: 1, SASA: 1, SECONDARY: 1, TORSIONS: 1, LIGAND_TORSIONS: 0}  # fmt: skip
+        RG: 1, SASA: 1, SECONDARY: 1, TORSIONS: 1, LIGAND_TORSIONS: 0, PCA: 2,
+        DCCM: 2}  # fmt: skip
 GEOMETRY = (DISTANCE, ANGLE, DIHEDRAL)
 
 #: an RMSD's reference: the first frame analyzed, the structure as shown, or the average
@@ -94,7 +98,11 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     SECONDARY: {"color": False},
     TORSIONS: {},
     LIGAND_TORSIONS: {"ligand": ""},
+    PCA: {"components": 3, "weight": NO_WEIGHT, "color": False},
+    DCCM: {},
 }
+#: the components a PCA may project (its ``components`` setting)
+MOST_COMPONENTS = 10
 _CHOICES = {"reference": REFERENCES, "per": (BY_RESIDUE, BY_ATOM), "side": (BELOW, ABOVE),
             "weight": (MASS, NO_WEIGHT), "context": (IN_COMPLEX, ALONE)}  # fmt: skip
 
@@ -188,6 +196,8 @@ def checked_params(kind: str, params: Any) -> dict[str, Any]:
         value = params[name]
         if isinstance(default, bool):
             ok = isinstance(value, bool)
+        elif isinstance(default, int):  # a PCA's components
+            ok = type(value) is int and 1 <= value <= MOST_COMPONENTS
         elif isinstance(default, float):
             ok = isinstance(value, (int, float)) and not isinstance(value, bool)
             ok = ok and math.isfinite(value) and value >= 0

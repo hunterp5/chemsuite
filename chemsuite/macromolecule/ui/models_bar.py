@@ -127,7 +127,8 @@ class ModelsBar(QToolBar):
             self.slider.setRange(0, n - 1)
             self.slider.setValue(k)
         what = "Frame" if shown.playing else "Model"
-        time = f" · {(k + 1) * shown.frame_ps / 1000:.2f} ns" if shown.playing else ""
+        # a PCA's mode has no time between its frames
+        time = f" · {(k + 1) * shown.frame_ps / 1000:.2f} ns" if shown.frame_ps > 0 else ""
         self.count.setText(f"of {n}{time}")
         self.position.setToolTip(f"{what} shown; type a number to jump to it")
         self.slider.setToolTip(f"Drag to scrub through the {what.lower()}s")
