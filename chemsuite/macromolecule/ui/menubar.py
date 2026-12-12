@@ -301,6 +301,13 @@ def _view(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
         )
         action.setCheckable(True)
         action.setChecked(session.interaction_kind_shown(kind))
+    torsions = menu.addAction("Torsions", lambda: panel.torsions.set_on(not panel.torsions.on))
+    torsions.setCheckable(True)
+    torsions.setChecked(panel.torsions.on)
+    torsions.setToolTip(
+        "Grade each ligand's rotatable bonds against crystal statistics: green, amber or red. "
+        "Click a collar for the bond's histogram"
+    )
     menu.addSeparator()
     background = menu.addMenu("Background")
     group = QActionGroup(background)

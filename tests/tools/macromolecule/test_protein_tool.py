@@ -693,6 +693,22 @@ def test_a_look_change_marks_the_document_modified_but_a_selection_does_not(
     assert opened.workspace.is_modified
 
 
+def test_the_torsion_mode_and_its_bond_reopen_with_the_document(opened, qtbot, tmp_path) -> None:
+    path = tmp_path / "saved.csd"
+    assert opened._save_to(path)
+    _reopen(opened, qtbot, path)  # the view as saved is what a change is measured from
+    panel = ToolContext(opened).find_panel("protein")
+    assert not opened.workspace.is_modified
+    panel.torsions.set_on(True)
+    assert opened.workspace.is_modified  # turning the mode on is a change to save
+    bond = ["1ATP", 101, 102]  # (offscreen there is no 3D view to click a collar on)
+    panel.torsions.set_state({"torsions": True, "torsion_bond": bond})
+    assert opened._save_to(path)
+    _reopen(opened, qtbot, path)
+    again = ToolContext(opened).find_panel("protein")
+    assert again.torsions.on and again.torsions.picked == tuple(bond)
+
+
 def test_an_older_document_moves_its_viewer_state_into_the_workspace(
     opened, qtbot, tmp_path
 ) -> None:

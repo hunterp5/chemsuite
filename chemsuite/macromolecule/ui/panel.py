@@ -75,6 +75,7 @@ from .models_bar import ModelsBar
 from .pocket import PocketCamera
 from .sequence_view import SequenceView, SequenceWindow
 from .session import SessionSignals
+from .torsions import LigandTorsions
 from .tree import StructureTree
 
 TOOL_ID = "protein"
@@ -196,6 +197,9 @@ class MacromoleculePanel(ToolPanel):
         stack.setContentsMargins(0, 0, 0, 0)
         stack.setSpacing(0)
         stack.addWidget(self.views, 1)
+        self.torsions = LigandTorsions(self)  # View ▸ Torsions: its pane sits under the view
+        self.atom_detail = ""  # the status strip's line for the atom under the pointer
+        stack.addWidget(self.torsions.pane)
         stack.addWidget(self.models_bar)
         # the workbench says what it is doing at its own foot, not in the window's status bar:
         # what just happened at the left, what the pointer is over at the right
@@ -295,7 +299,7 @@ class MacromoleculePanel(ToolPanel):
     def _escape(self) -> None:
         if self.session.measuring:
             self.session.measure(0)
-        else:
+        elif not self.torsions.unpick():
             self.session.clear_selection()
 
     def title(self) -> str:
@@ -336,6 +340,8 @@ class MacromoleculePanel(ToolPanel):
         self.view.atomClicked.connect(self._clicked)
         self.view.atomDoubleClicked.connect(self._double_clicked)
         self.view.annotationClicked.connect(self.annotationClicked)
+        self.view.collarClicked.connect(self.torsions.clicked)
+        self.view.collarHovered.connect(self.torsions.hovered)
         self.view.contextRequested.connect(self._context_menu)
         self.pocket_camera.watch(self.view)
         self.overlay = MacromoleculeOverlay(self.view, self.signals)
@@ -386,6 +392,7 @@ class MacromoleculePanel(ToolPanel):
                  and not self.session.solvation.holds(d)]  # fmt: skip
         new = {d.id for d in drawn} - self._fitted
         view.set_scene(scene.geometry, scene.sphere_look, scene.cylinder_look)
+        self.torsions.draw()
         if new:
             if not self._fitted:
                 view.orient()
@@ -752,15 +759,21 @@ class MacromoleculePanel(ToolPanel):
     def _hovered(self, protein: str, atom: int) -> None:
         shown = self.session.shown(protein)
         if shown is None:
-            self.status.set_detail("")
+            self._atom_detail("")
             self._light(None, -1)
             return
         s = shown.structure
         b = f"  B {s.b[atom]:.1f}" if s.b[atom] else ""
         contacts = self.session.interactions_of(protein, atom)
         more = "".join(f"  ·  {c}" for c in contacts[:2])
-        self.status.set_detail(f"{shown.name}  {s.atom_label(atom)}{b}{more}")
+        self._atom_detail(f"{shown.name}  {s.atom_label(atom)}{b}{more}")
         self._light(shown, int(s.residue_of[atom]))
+
+    def _atom_detail(self, text: str) -> None:
+        """The atom under the pointer's line; a torsion collar under it goes first."""
+        self.atom_detail = text
+        if self.torsions.hovering < 0:
+            self.status.set_detail(text)
 
     def _sequence_hovered(self, protein: str, residue: int) -> None:
         shown = self.session.display(protein)
@@ -789,6 +802,7 @@ class MacromoleculePanel(ToolPanel):
         """How the view draws: background, depth cue and camera (the document's protein
         workspace keeps them)."""
         state = {"background": self.background, "depth_cue": self.depth_cue}
+        state.update(self.torsions.state())
         if self.view is not None:
             state["camera"] = self.view.camera.state()  # orthographic or not, too
         return state
@@ -796,6 +810,7 @@ class MacromoleculePanel(ToolPanel):
     def set_view_state(self, state: Mapping) -> None:
         self.set_background(str(state.get("background", DEFAULT_BACKGROUND)))
         self.set_depth_cue(state.get("depth_cue") is not False)
+        self.torsions.set_state(state)
         camera = state.get("camera")
         if isinstance(camera, dict) and self.view is not None:
             self.view.set_camera(Camera.from_state(camera))

@@ -13,8 +13,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The Browser's torsion histogram: one bond's crystal statistics, its grades, its angle, the
-row's conformers, and dragging to turn the bond."""
+"""A torsion histogram: one bond's crystal statistics, its grades, its angle, the row's
+conformers, and (in the Browser) dragging to turn the bond."""
 
 from __future__ import annotations
 
@@ -24,32 +24,22 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from chemsuite.torsions import histogram
+from chemsuite.torsions.graded import COLORS, signed
 from chemsuite.torsions.score import AMBER, GREEN, NO_DATA, RED, Thresholds
-
-#: a grade's color, on the structure and in the plot
-COLORS = {
-    GREEN: (0.18, 0.63, 0.30),
-    AMBER: (0.96, 0.62, 0.08),
-    RED: (0.85, 0.16, 0.16),
-    NO_DATA: (0.62, 0.62, 0.62),
-}
-
-
-def signed(angle: float) -> float:
-    """An angle on [0, 360) as chemists write it, on (-180, 180]."""
-    return angle - 360.0 if angle > 180.0 else angle
 
 
 class TorsionPlot(QWidget):
     """The picked bond's crystal histogram on (-180°, 180°], each angle shaded by its grade
     along the bottom, and a marker at the bond's angle. The row's conformers are ticks above
-    the band. Dragging across it emits the angle under the pointer (what-if)."""
+    the band. Dragging across it emits the angle under the pointer (what-if), unless it was made
+    with *draggable* False (the Macromolecule Viewer's, which only shows)."""
 
     #: an angle on [0, 360) dragged to
     dragged = Signal(float)
 
-    def __init__(self) -> None:
+    def __init__(self, draggable: bool = True) -> None:
         super().__init__()
+        self.draggable = draggable
         self.setFixedHeight(150)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         self.hist: np.ndarray | None = None
@@ -57,20 +47,26 @@ class TorsionPlot(QWidget):
         self.grade = NO_DATA
         self.thresholds = Thresholds()
         self.ticks = np.empty(0)  # every conformer's angle, when the row has several
-        self.setToolTip(
+        said = (
             "How often crystal structures show this kind of bond at each angle, highest point "
             "at the top; the band along the bottom is the grade each angle would get, and the "
-            "line is the bond's own angle. Ticks under the band: each of the row's conformers."
-            " Drag across the plot to turn the bond and see "
-            "how its grade changes"
+            "line is the bond's own angle."
         )
+        if draggable:  # the Browser's: a row's conformers, and the what-if
+            said += (
+                " Ticks under the band: each of the row's conformers. Drag across the plot to "
+                "turn the bond and see how its grade changes"
+            )
+        self.setToolTip(said)
 
     def show_bond(self, hist: np.ndarray | None, angle: float | None, grade: str,
                   ticks: np.ndarray | None = None) -> None:  # fmt: skip
         self.hist, self.angle, self.grade = hist, angle, grade
         self.ticks = np.empty(0) if ticks is None else ticks
         self.setCursor(
-            Qt.CursorShape.SizeHorCursor if hist is not None else Qt.CursorShape.ArrowCursor
+            Qt.CursorShape.SizeHorCursor
+            if hist is not None and self.draggable
+            else Qt.CursorShape.ArrowCursor
         )
         self.update()
 
@@ -91,12 +87,12 @@ class TorsionPlot(QWidget):
         return (f * 360.0 - 180.0) % 360.0
 
     def mousePressEvent(self, event) -> None:
-        if self.hist is not None and event.button() == Qt.MouseButton.LeftButton:
+        if self.draggable and self.hist is not None and event.button() == Qt.MouseButton.LeftButton:
             self.dragged.emit(self.angle_at(event.position().x()))
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event) -> None:
-        if self.hist is not None and event.buttons() & Qt.MouseButton.LeftButton:
+        if self.draggable and self.hist is not None and event.buttons() & Qt.MouseButton.LeftButton:
             self.dragged.emit(self.angle_at(event.position().x()))
         super().mouseMoveEvent(event)
 

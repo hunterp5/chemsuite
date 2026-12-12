@@ -890,6 +890,8 @@ torsion library mined from the Crystallography Open Database (CC0). It is a tors
 Browser's 3D view, with each bond's histogram, a drag-to-rotate what-if, a conformer-ensemble
 view and Fix Bad Torsions, plus Chemistry ▸ 3D ▸ Torsion Strain… for strain columns.
 Plan: [TORSION_PLAN.md](TORSION_PLAN.md), phases Q0–Q5, Q0's benchmark and licenses first.
+Q0–Q4 done (2026-12-11); the same collars on ligands in the Macromolecule Viewer done
+(View ▸ Torsions, 2026-12-12). Q5, Fix Bad Torsions, is next.
 
 ### 7a. Proteins: from viewer to medicinal-chemistry workspace (revised 2026-11-11)
 

@@ -83,6 +83,8 @@ class _Layer:
 class MacromoleculeView(RhiView):
     shaders = __package__  # pro_sphere, pro_cylinder, pro_mesh
     annotationClicked = Signal(int, QPoint)  # annotation point index, where on screen
+    collarClicked = Signal(int)  # a torsion collar's index in set_collar_points
+    collarHovered = Signal(int)  # the collar under the pointer (-1: none)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -101,6 +103,9 @@ class MacromoleculeView(RhiView):
         self._wide_indices = True
         self._annotations = (np.zeros((0, 3)), np.zeros(0))
         self._annotation_picker: ScreenPicker | None = None
+        self._collars = (np.zeros((0, 3)), np.zeros(0))
+        self._collar_picker: ScreenPicker | None = None
+        self._collar_hovered = -1
 
     # -- what to draw -----------------------------------------------------------------------
     def set_scene(
@@ -225,10 +230,43 @@ class MacromoleculeView(RhiView):
             )
         return self._annotation_picker.pick(x, y)
 
+    def set_collar_points(self, centres: np.ndarray, radii: np.ndarray) -> None:
+        """The torsion collars' middles and how far around each a click or the pointer finds
+        it: a left click on one is :attr:`collarClicked` and picks no atom."""
+        self._collars = (np.asarray(centres, float).reshape(-1, 3), np.asarray(radii, float))
+        self._collar_picker = None
+        self._hover_collar(-1)
+
+    def collar_at(self, x: float, y: float) -> int:
+        """The torsion collar under (x, y), or -1."""
+        centres, radii = self._collars
+        if self.dragging or not len(centres):
+            return -1
+        if self._collar_picker is None:
+            self._collar_picker = ScreenPicker(
+                self.camera, centres, radii, self.width(), self.height(), self.slab
+            )
+        return self._collar_picker.pick(x, y)
+
+    def _hover_collar(self, collar: int) -> None:
+        if collar != self._collar_hovered:
+            self._collar_hovered = collar
+            self.collarHovered.emit(collar)
+
+    def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        super().mouseMoveEvent(event)
+        if len(self._collars[0]) or self._collar_hovered >= 0:
+            pos = event.position()
+            self._hover_collar(self.collar_at(pos.x(), pos.y()))
+
+    def leaveEvent(self, event) -> None:
+        super().leaveEvent(event)
+        self._hover_collar(-1)
+
     def claim_click(self, event: QMouseEvent, double: bool) -> bool:
-        """A plain left click on an annotation point is the point's; with Shift, Ctrl or Alt
-        held it picks the atom under it as ever, so a selection can still be made through
-        the points."""
+        """A plain left click on an annotation point is the point's, and on a torsion collar
+        the collar's; with Shift, Ctrl or Alt held it picks the atom under it as ever, so a
+        selection can still be made through them."""
         if event.button() != Qt.MouseButton.LeftButton:
             return False
         if event.modifiers() & (Qt.KeyboardModifier.ShiftModifier
@@ -238,7 +276,10 @@ class MacromoleculeView(RhiView):
         pos = event.position()
         hit = self.annotation_at(pos.x(), pos.y())
         if hit < 0:
-            return False
+            collar = self.collar_at(pos.x(), pos.y())
+            if collar >= 0 and not double:
+                self.collarClicked.emit(collar)
+            return collar >= 0
         if not double:  # a double click's first click already placed it
             self.annotationClicked.emit(hit, event.globalPosition().toPoint())
         return True
@@ -263,11 +304,11 @@ class MacromoleculeView(RhiView):
                 np.concatenate([spheres[:, 3], radii]))  # fmt: skip
 
     def camera_changed(self) -> None:
-        self._picker = self._annotation_picker = None
+        self._picker = self._annotation_picker = self._collar_picker = None
         super().camera_changed()
 
     def set_slab(self, near: float, far: float) -> None:
-        self._picker = self._annotation_picker = None
+        self._picker = self._annotation_picker = self._collar_picker = None
         super().set_slab(near, far)
 
     def atom_at(self, x: float, y: float) -> int:

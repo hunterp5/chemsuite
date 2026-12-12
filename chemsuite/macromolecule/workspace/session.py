@@ -147,6 +147,7 @@ class WorkbenchSession:
         self.focused: Point | None = None  # the focused ligand: one of its atoms
         self.pose: displays.Display | None = None  # a row's own pose, in its protein
         self.pose_row: int | None = None  # that row
+        self.pose_smiles = ""  # the pose's SMILES, read only while there is a pose
         self._posed_in = None  # the protein's structure the pose was placed in
         self._pose_atoms: np.ndarray | None = None  # the pose's own atoms in its display
         self.inspection = inspected.Inspection()  # a report line's residue, looked at

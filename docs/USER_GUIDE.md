@@ -2476,7 +2476,7 @@ own menus and the right-click menus:
   Table** and **Interactions to Table** (below).
 - **View:** **Frame Selection** (F), **Reset View**, **Ligand ▸** (**Focus ▸** a ligand in
   its pocket, **Pocket Surface ▸**, **Clear Focus**), **Interactions**, **Interaction Types ▸**,
-  **Background ▸** (black at first, or the
+  **Torsions** (below), **Background ▸** (black at first, or the
   theme's, white or grey; labels turn light on a dark background), **Orthographic** (parallel projection: no perspective, so
   sizes compare across depth), **Depth Cue** (fade what lies further back; off draws everything
   fully), whether the **Structures List** shows, **Show Table** (brings the document's table
@@ -2634,6 +2634,18 @@ aligned.
   **Interaction Types ▸** ticks which of these kinds are drawn (all, at first), on every
   structure; the choice is saved with the session and kept through Prepare and other edits.
   Ligands to Table, Interactions to Table and the interaction fingerprint still count every kind.
+- **Torsions** grades each ligand's rotatable bonds where it sits, against the crystal statistics
+  of [Torsions in the Browser](#torsions-in-the-browser), with the same green, amber, red and
+  gray collars. Every ligand drawn gets them, and so does a docked or row pose; a ligand faded
+  behind a pose does not. Point at a collar to read the bond at the right of the status line:
+  the ligand, its two atoms by the structure's own atom names (`C12–N3`), its angle, grade,
+  strain and what the statistics matched. **Click a collar** to pick it: it widens, and a pane
+  under the view gives the ligand's total strain, how many of its bonds are red and amber, the
+  bond's line and its histogram. Click it again or press Escape to put it down. Nothing is
+  turned here: the histogram only shows. A ligand whose bond orders had to be guessed from its
+  geometry (marked in the Structures list) is graded all the same, and its bond's line ends
+  with **Bond orders guessed**, since a wrong bond order can change a grade. The mode and the
+  bond picked are saved with the document.
 - **Water bridges** need a water with a hydrogen bond to both the query and a partner that is not
   a water or an additive (2.5–3.5 Å each). Each bond must point the right way, judged as for hydrogen bonds below: a
   donor's hydrogen at a D–H···O angle of at least 100° where it has one, otherwise the donor's

@@ -29,7 +29,6 @@ from zero (``C7``), so the names agree with what the table tools write.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
 
 import numpy as np
 from PySide6.QtCore import Qt
@@ -46,51 +45,26 @@ from rdkit import Chem
 
 from chemsuite.molview.collars import collars
 from chemsuite.molview.pick import segment_hit
-from chemsuite.torsions.bonds import Torsion, torsions
+from chemsuite.torsions.bonds import torsions
+from chemsuite.torsions.graded import (
+    BASIS,
+    COLORS,
+    GRADE_NAMES,
+    Graded,
+    grade_conformer,
+    signed,
+)
 from chemsuite.torsions.library import Library, shipped
 from chemsuite.torsions.rotate import ensemble, turned
-from chemsuite.torsions.score import AMBER, GREEN, NO_DATA, RED, BondScore, Thresholds, score
+from chemsuite.torsions.score import AMBER, NO_DATA, RED, Thresholds
 
-from .torsion_plot import COLORS, TorsionPlot, signed
+from ..widgets.torsion_plot import TorsionPlot
 
-GRADE_NAMES = {GREEN: "Green", AMBER: "Amber", RED: "Red", NO_DATA: "No data"}
-#: what a bond's histogram was read at, most specific first
-BASIS = {
-    4: "Two shells",
-    3: "One shell",
-    2: "Elements",
-    1: "Bond atoms",
-    0: "Hybridization",
-    -1: "",
-}
-WORST_FIRST = {RED: 0, AMBER: 1, GREEN: 2, NO_DATA: 3}
 PICK_RADIUS = 0.35  # Å around a rotatable bond that a click picks it within
 
 
 def atom_name(mol: Chem.Mol, atom: int) -> str:
     return f"{mol.GetAtomWithIdx(atom).GetSymbol()}{atom}"
-
-
-@dataclass(frozen=True)
-class Graded:
-    """One bond of the conformer shown: its torsion, its score and its histogram (None: no
-    statistics)."""
-
-    torsion: Torsion
-    score: BondScore
-    hist: np.ndarray | None
-    position: int = -1  # which of the torsion's keys the library matched (-1: none)
-
-
-def grade_conformer(mol: Chem.Mol, conf_id: int, library: Library) -> list[Graded]:
-    """Every rotatable bond of one conformer, worst first."""
-    found = torsions(mol)
-    out = []
-    for t, s in zip(found, score(mol, library, conf_id, found=found), strict=True):
-        match = library.match(t)
-        hist = library.hist[match.row].astype(np.float64) if match is not None else None
-        out.append(Graded(t, s, hist, match.position if match is not None else -1))
-    return sorted(out, key=lambda g: (WORST_FIRST[g.score.grade], -g.score.strain))
 
 
 class TorsionBar:

@@ -152,15 +152,23 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
   `adjust` hook in `scene3d.scene_parts` applied after aligning. Reset Angle, another bond,
   conformer or row puts it back; the turn is saved with the document. The ensemble is a rug of
   ticks under the grade band, colored by grade, with "k / n green" (`rotate.ensemble`). The plot
-  moved to `app/viewer/torsion_plot.py`; `panel.py` grew by 3 lines (918).
+  moved to `app/viewer/torsion_plot.py` (now `app/widgets/torsion_plot.py`, shared with the
+  Macromolecule Viewer); `panel.py` grew by 3 lines (918).
   **Redesigned 2026-12-11 (the user):** no bond list and no side pane. The pane sits under the
   view: one line with the totals, and once a bond is picked its details (angle, grade, strain,
   basis, seen, conformers green) and its histogram. Bonds are picked by clicking them
   (`molview/pick.segment_hit`, through `MolRenderer.click_claimer`) or one of their atoms.
 - **Q5:** Fix Bad Torsions.
 - Later, optional: PDB-bound ligand histograms as a second set of statistics (bioactive poses as
-  opposed to small-molecule crystals). Also: the same collars on a ligand in the Macromolecule
-  Viewer, through the `tools/macromolecule` bridge.
+  opposed to small-molecule crystals).
+- **Collars in the Macromolecule Viewer. Done 2026-12-12.** View ▸ Torsions grades every ligand
+  drawn, poses included, where it sits: `macromolecule/chem/torsions.py` (Qt-free, read through
+  `ligands.to_mol`, a pose with its own SMILES), capped collars in `macromolecule/look/collars.py`,
+  and `macromolecule/ui/torsions.py` for hover, click and the pane, with a read-only
+  `TorsionPlot`. Changed from the plan: no bridge was needed, since the viewer reads the
+  structure itself; atoms are named by the structure's atom names, as the viewer names them
+  everywhere; guessed bond orders are graded and marked. `torsions/graded.py` now holds what both
+  views share.
 
 ## Constraints to respect
 - `chemsuite/torsions` is Qt-free: add it to the boundary test's Qt-free set.

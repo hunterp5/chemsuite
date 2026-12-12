@@ -31,7 +31,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from chemsuite.macromolecule.chem import poses
+from chemsuite.macromolecule.chem import poses, torsions
 from chemsuite.macromolecule.dock import pdbqt
 from chemsuite.macromolecule.look import display as displays
 from chemsuite.macromolecule.look import scene as scenes
@@ -144,6 +144,7 @@ def on_pose(session, protein: str, mol, oid: int | None = None, sidechains: str 
     shown.show(replaced, scenes.STICK)
     shown.ghost = ~(site | waters)
     session.pose, session.pose_row, session._posed_in = display, oid, s
+    session.pose_smiles = torsions.pose_smiles(mol)  # its own bond orders, when graded
     session._pose_atoms = mine
     session._changed(rebuilt=True)
     session.focusChanged.emit()

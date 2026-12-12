@@ -85,7 +85,7 @@ def _open(host, qtbot, oid: int = 1):
 
 
 def _grades(panel) -> list[str]:
-    from chemsuite.app.viewer.torsions import GRADE_NAMES
+    from chemsuite.torsions.graded import GRADE_NAMES
 
     return [GRADE_NAMES[g.score.grade] for g in panel.torsions.graded]
 
@@ -110,7 +110,7 @@ def test_the_mode_is_off_until_asked_for(poses, qtbot) -> None:
 
 @pytest.mark.parametrize(("oid", "grade"), [(1, "Green"), (2, "Red"), (3, "Green")])
 def test_each_bond_is_graded_and_its_collar_colored(poses, qtbot, oid: int, grade: str) -> None:
-    from chemsuite.app.viewer.torsions import COLORS
+    from chemsuite.torsions.graded import COLORS
 
     panel = _open(poses, qtbot, oid)
     before = len(panel.renderer.scene.cylinders)
@@ -209,13 +209,13 @@ def test_state_round_trip(poses, qtbot) -> None:
 
 
 def _angle(panel) -> float:
-    from chemsuite.app.viewer.torsion_plot import signed
+    from chemsuite.torsions.graded import signed
 
     return round(signed(panel.torsions.picked().score.angle))
 
 
 def test_dragging_the_plot_turns_the_bond_on_a_copy(poses, qtbot) -> None:
-    from chemsuite.app.viewer.torsions import COLORS
+    from chemsuite.torsions.graded import COLORS
 
     table = poses.workspace.table
     stored = table.cell("Pose", 2)

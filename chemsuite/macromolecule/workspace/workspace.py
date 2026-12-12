@@ -68,9 +68,10 @@ from .session import WorkbenchSession
 log = logging.getLogger(__name__)
 
 VERSION = 1
-#: the view settings a workspace keeps for its window (camera moves are not changes to save)
-VIEW_KEYS = ("background", "depth_cue", "camera")
-SAVED_VIEW_KEYS = ("background", "depth_cue")
+#: the view settings a workspace keeps for its window (camera moves and the torsion bond picked
+#: are not changes to save; turning the torsion mode on or off is)
+VIEW_KEYS = ("background", "depth_cue", "camera", "torsions", "torsion_bond")
+SAVED_VIEW_KEYS = ("background", "depth_cue", "torsions")
 
 
 class MacromoleculeWorkspace:
