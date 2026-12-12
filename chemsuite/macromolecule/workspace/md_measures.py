@@ -19,11 +19,12 @@
 Each :class:`Measure` belongs to one protein and applies to every run of it: an RMSD, an RMSF,
 a distance, angle or dihedral, the contacts between two sets of atoms, a radius of gyration, a
 SASA, the secondary structure, the backbone torsions, a ligand's torsions, a PCA, a
-cross-correlation matrix, or the Overview (D4's analysis of a ligand). Its atoms are
-:class:`AtomSet`\\ s, each either a selection in the language of
+cross-correlation matrix, a count of what a selection holds, or the Overview (D4's analysis of
+a ligand). Its atoms are :class:`AtomSet`\\ s, each either a selection in the language of
 :mod:`chemsuite.macromolecule.structure.select` (read again on the structure each time the
-measure is run) or atoms named by uid (the viewer's selection or a measurement, taken when
-the measure was made), so an edit elsewhere in the protein leaves it on the same atoms.
+measure is run, or on every frame when it is *dynamic*, T4c) or atoms named by uid (the
+viewer's selection or a measurement, taken when the measure was made), so an edit elsewhere in
+the protein leaves it on the same atoms.
 
 They are saved under ``md_measures`` of the protein workspace's state, a list in the order they
 were made. Those of proteins that are gone are left out only when the document is saved
@@ -51,20 +52,24 @@ CONTACTS = "contacts"
 RG, SASA, SECONDARY = "rg", "sasa", "secondary"
 TORSIONS, LIGAND_TORSIONS = "torsions", "ligand_torsions"
 PCA, DCCM = "pca", "dccm"
+COUNT = "count"
 KINDS = (OVERVIEW, RMSD, RMSF, DISTANCE, ANGLE, DIHEDRAL, CONTACTS, RG, SASA, SECONDARY,
-         TORSIONS, LIGAND_TORSIONS, PCA, DCCM)  # fmt: skip
+         TORSIONS, LIGAND_TORSIONS, PCA, DCCM, COUNT)  # fmt: skip
 TITLES = {OVERVIEW: "Overview", RMSD: "RMSD", RMSF: "RMSF", DISTANCE: "Distance",
           ANGLE: "Angle", DIHEDRAL: "Dihedral", CONTACTS: "Contacts",
           RG: "Radius of Gyration", SASA: "SASA", SECONDARY: "Secondary Structure",
           TORSIONS: "Backbone Torsions", LIGAND_TORSIONS: "Ligand Torsions",
-          PCA: "PCA", DCCM: "Cross-Correlation"}  # fmt: skip
+          PCA: "PCA", DCCM: "Cross-Correlation", COUNT: "Count"}  # fmt: skip
 #: how many atom sets each kind takes: RMSD and RMSF the atoms measured and those fitted on,
 #: Contacts the two sides, PCA and Cross-Correlation the atoms measured and those fitted on; a
 #: Ligand Torsions names its ligand instead, as the Overview does
 SETS = {OVERVIEW: 0, RMSD: 2, RMSF: 2, DISTANCE: 2, ANGLE: 3, DIHEDRAL: 4, CONTACTS: 2,
         RG: 1, SASA: 1, SECONDARY: 1, TORSIONS: 1, LIGAND_TORSIONS: 0, PCA: 2,
-        DCCM: 2}  # fmt: skip
+        DCCM: 2, COUNT: 1}  # fmt: skip
 GEOMETRY = (DISTANCE, ANGLE, DIHEDRAL)
+#: the kinds whose sets may be read on every frame (:attr:`AtomSet.dynamic`); a Count's set
+#: always is
+DYNAMIC_KINDS = (DISTANCE, ANGLE, DIHEDRAL, RG, COUNT)
 
 #: an RMSD's reference: the first frame analyzed, the structure as shown, or the average
 FIRST, STRUCTURE, AVERAGE = "first", "structure", "average"
@@ -77,6 +82,10 @@ BELOW, ABOVE = "below", "above"
 MASS, NO_WEIGHT = "mass", "none"
 #: a SASA's surroundings: everything else in the complex but water, or the set alone
 IN_COMPLEX, ALONE = "complex", "alone"
+#: a distance between the two sets' centroids, or between their nearest two atoms
+CENTROID, NEAREST = "centroid", "nearest"
+#: what a Count counts each frame: the selection's atoms, its residues, or its waters
+ATOMS, RESIDUES, WATERS = "atoms", "residues", "waters"
 #: the interaction kinds a Contacts measure can count, as its ``kinds`` setting names them
 #: (joined by commas; ``all`` for every one), and their titles
 CONTACT_KINDS = {"hbond": "Hydrogen Bonds", "salt": "Salt Bridges", "pi": "π-Stacking",
@@ -89,7 +98,7 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     OVERVIEW: {"ligand": "", "cutoff": 2.0, "color": True, "clusters": True},
     RMSD: {"reference": FIRST},
     RMSF: {"per": BY_RESIDUE, "color": False},
-    DISTANCE: {"cutoff": 0.0, "side": BELOW},  # 0: no cutoff
+    DISTANCE: {"cutoff": 0.0, "side": BELOW, "between": CENTROID},  # 0: no cutoff
     ANGLE: {"cutoff": 0.0, "side": BELOW},
     DIHEDRAL: {"cutoff": 0.0, "side": BELOW},
     CONTACTS: {"kinds": ALL_KINDS, "per": BY_RESIDUE, "color": False},
@@ -100,26 +109,32 @@ DEFAULTS: dict[str, dict[str, Any]] = {
     LIGAND_TORSIONS: {"ligand": ""},
     PCA: {"components": 3, "weight": NO_WEIGHT, "color": False},
     DCCM: {},
+    COUNT: {"count": ATOMS},
 }
 #: the components a PCA may project (its ``components`` setting)
 MOST_COMPONENTS = 10
 _CHOICES = {"reference": REFERENCES, "per": (BY_RESIDUE, BY_ATOM), "side": (BELOW, ABOVE),
-            "weight": (MASS, NO_WEIGHT), "context": (IN_COMPLEX, ALONE)}  # fmt: skip
+            "weight": (MASS, NO_WEIGHT), "context": (IN_COMPLEX, ALONE),
+            "between": (CENTROID, NEAREST), "count": (ATOMS, RESIDUES, WATERS)}  # fmt: skip
 
 
 @dataclass(frozen=True)
 class AtomSet:
-    """Atoms a measure uses: a selection's text, or atoms named by uid (one of the two)."""
+    """Atoms a measure uses: a selection's text, or atoms named by uid (one of the two). A
+    *dynamic* selection is read again on every frame (``water within 3.5 of resn ATP``)."""
 
     text: str = ""
     uids: tuple[int, ...] = ()
+    dynamic: bool = False  # a text's only
 
     @property
     def empty(self) -> bool:
         return not self.text.strip() and not self.uids
 
     def to_json(self) -> dict[str, Any]:
-        return {"uids": list(self.uids)} if self.uids else {"text": self.text}
+        if self.uids:
+            return {"uids": list(self.uids)}
+        return {"text": self.text, "dynamic": True} if self.dynamic else {"text": self.text}
 
     @classmethod
     def from_json(cls, saved: Any) -> AtomSet:
@@ -130,7 +145,10 @@ class AtomSet:
             raise ValueError("an atom set's text must be text")
         if not isinstance(uids, list) or not all(type(u) is int for u in uids):
             raise ValueError("an atom set names its atoms by uid")
-        made = cls(text, tuple(uids))
+        dynamic = saved.get("dynamic", False)
+        if not isinstance(dynamic, bool):
+            raise ValueError("an atom set is dynamic or not")
+        made = cls(text, tuple(uids), dynamic and not uids)
         if made.empty:
             raise ValueError("an atom set must name atoms")
         return made
@@ -180,6 +198,10 @@ class Measure:
         sets = tuple(AtomSet.from_json(a) for a in atoms)
         if len(sets) != SETS[kind]:
             raise ValueError(f"a {TITLES[kind]} takes {SETS[kind]} atom sets, not {len(sets)}")
+        if kind == COUNT and (sets[0].uids or not sets[0].dynamic):
+            raise ValueError("a Count's atoms are a selection read on every frame")
+        if kind not in DYNAMIC_KINDS and any(a.dynamic for a in sets):
+            raise ValueError(f"a {TITLES[kind]}'s atoms are not read on every frame")
         return cls(key, protein, kind, name or TITLES[kind], sets,
                    checked_params(kind, saved.get("params", {})))  # fmt: skip
 

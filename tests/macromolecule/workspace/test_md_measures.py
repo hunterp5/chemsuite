@@ -145,3 +145,25 @@ def test_the_workspace_saves_and_reads_back_its_measures() -> None:
     assert saved["md_measures"] == [made.to_json()]
     again = MacromoleculeWorkspace(_Store(), saved)
     assert list(again.md_measures) == [made] and again.revision == 0
+
+
+def test_a_set_read_on_every_frame_reads_back_and_only_where_it_may_be() -> None:
+    from chemsuite.macromolecule.workspace.md_measures import COUNT, NEAREST, RESIDUES
+
+    near = AtomSet("water and within 3.5 of ligand", dynamic=True)
+    assert near.to_json() == {"text": "water and within 3.5 of ligand", "dynamic": True}
+    assert AtomSet("name CA").to_json() == {"text": "name CA"}  # as older documents saved
+    assert AtomSet.from_json({"text": "name CA"}).dynamic is False
+    assert AtomSet.from_json({"uids": [1, 2], "dynamic": True}).dynamic is False  # by atom
+    count = Measure("c1", "1CRN", COUNT, "Waters", (near,), {"count": RESIDUES})
+    assert Measure.from_json(count.to_json()) == count
+    closest = Measure("d1", "1CRN", DISTANCE, "d", (AtomSet("resi 1"), near), {"between": NEAREST})
+    assert Measure.from_json(closest.to_json()) == closest
+    assert Measure.from_json({**DIST.to_json(), "key": "d0"}).get("between") == "centroid"
+    with pytest.raises(ValueError, match="every frame"):
+        Measure.from_json({**count.to_json(), "atoms": [{"text": "water"}]})
+    with pytest.raises(ValueError, match="not read on every frame"):
+        Measure.from_json({"key": "r", "protein": "1CRN", "kind": RMSD, "atoms": [
+            near.to_json(), {"text": "name CA"}]})  # fmt: skip
+    with pytest.raises(ValueError):
+        Measure.from_json({**count.to_json(), "params": {"count": "molecules"}})

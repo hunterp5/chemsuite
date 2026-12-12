@@ -35,6 +35,7 @@ from chemsuite.macromolecule.workspace.md_measures import (
     BY_ATOM,
     CONTACT_KINDS,
     CONTACTS,
+    COUNT,
     DCCM,
     DIHEDRAL,
     DISTANCE,
@@ -42,6 +43,7 @@ from chemsuite.macromolecule.workspace.md_measures import (
     GEOMETRY,
     LIGAND_TORSIONS,
     MASS,
+    NEAREST,
     NO_WEIGHT,
     OVERVIEW,
     PCA,
@@ -175,10 +177,21 @@ def describe(ctx: ToolContext, measure: Measure) -> str:
             words.append(describe_uids(found[0], atoms.uids) if found is not None else
                          plural(len(atoms.uids), "atom"))  # fmt: skip
         else:
-            words.append(atoms.text)
+            words.append(f"{atoms.text} (each frame)" if atoms.dynamic else atoms.text)
     if measure.kind in (RMSD, RMSF, PCA, DCCM):
         return f"{words[0]}, fitted on {words[1]}"
     return " – ".join(words)
+
+
+def _geometry_settings(measure: Measure) -> str:
+    out = ["Nearest atoms"] if measure.get("between") == NEAREST else []
+    cutoff = float(measure.get("cutoff"))
+    if cutoff > 0:
+        unit = "Å" if measure.kind == DISTANCE else "°"
+        side = "≥" if measure.get("side") == ABOVE else "≤"
+        out.append(f"frames {side} {cutoff:g} {unit}")
+    text = ", ".join(out)
+    return text[:1].upper() + text[1:]
 
 
 def settings(measure: Measure) -> str:
@@ -211,13 +224,10 @@ def settings(measure: Measure) -> str:
             CONTACT_KINDS[k] for k in kinds.split(","))  # fmt: skip
         per = "per atom" if measure.get("per") == BY_ATOM else "per residue"
         return f"{named}, {per}, colors" if measure.get("color") else f"{named}, {per}"
+    if measure.kind == COUNT:
+        return f"Counting {measure.get('count')}"
     if measure.kind in GEOMETRY:
-        cutoff = float(measure.get("cutoff"))
-        if cutoff <= 0:
-            return ""
-        unit = "Å" if measure.kind == DISTANCE else "°"
-        side = "≥" if measure.get("side") == ABOVE else "≤"
-        return f"Frames {side} {cutoff:g} {unit}"
+        return _geometry_settings(measure)
     out = [f"Clusters at {float(measure.get('cutoff')):g} Å"]
     if measure.get("color"):
         out.append("RMSF colors")

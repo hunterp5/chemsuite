@@ -52,20 +52,24 @@ import numpy as np
 
 from chemsuite.core.jobs import CancelToken, check
 from chemsuite.macromolecule.structure.model import Structure
-from chemsuite.macromolecule.structure.select import SelectionError, select
+from chemsuite.macromolecule.structure.select import SelectionError, compile_selection, select
+from chemsuite.macromolecule.structure.select import evaluate as evaluate_selection
 from chemsuite.macromolecule.workspace.md_measures import (
     ABOVE,
     ANGLE,
     AVERAGE,
     BY_ATOM,
     CONTACTS,
+    COUNT,
     DCCM,
     DIHEDRAL,
     DISTANCE,
+    DYNAMIC_KINDS,
     FIRST,
     GEOMETRY,
     LIGAND_TORSIONS,
     MASS,
+    NEAREST,
     OVERVIEW,
     PCA,
     RG,
@@ -80,7 +84,7 @@ from chemsuite.macromolecule.workspace.md_measures import (
 )
 
 from . import contacts as contact
-from . import geometry, pca, stability
+from . import dynamic, geometry, pca, stability
 from . import ligand_torsions as rotors
 from . import rmsd as fits
 from . import structure_measures as t3
@@ -88,6 +92,9 @@ from . import structure_measures as t3
 FRAME, TIME = "Frame", "Time (ns)"
 UNITS = {RMSD: "Å", RMSF: "Å", DISTANCE: "Å", ANGLE: "°", DIHEDRAL: "°", CONTACTS: "count",
          RG: "Å", SASA: "Å²"}  # fmt: skip
+#: a series with more than this share of frames empty (a dynamic set that held nothing) gets no
+#: equilibration
+MOST_EMPTY = 0.1
 #: a contact held in fewer frames than this share has no frames column of its own
 MIN_OCCUPANCY = 0.05
 #: contact columns at most per measure, the most held kept
@@ -104,11 +111,26 @@ class MeasureError(ValueError):
 
 @dataclass(frozen=True)
 class Resolved:
-    """A measure with its atom sets read on the structure (atom indices)."""
+    """A measure with its atom sets read on the structure (atom indices); a dynamic set's
+    indices are empty and its compiled selection is in :attr:`dynamic` instead."""
 
     measure: Measure
     sets: tuple[np.ndarray, ...]
     labels: tuple[str, ...] = ()  # a Ligand Torsions' torsions, a set (four atoms) each
+    dynamic: tuple[Callable | None, ...] = ()  # per set: its compiled selection, if dynamic
+    named: Mapping[str, np.ndarray] | None = None  # the saved selections a dynamic set reads
+
+    def per_frame(self, k: int):
+        """Set *k* as :mod:`.dynamic` takes it: its indices, or its compiled selection."""
+        made = self.dynamic[k] if k < len(self.dynamic) else None
+        return self.sets[k] if made is None else made
+
+    @property
+    def is_dynamic(self) -> bool:
+        """Whether it is measured frame by frame: a set read on every frame, or the nearest
+        atoms of two sets."""
+        nearest = self.measure.kind == DISTANCE and self.measure.get("between") == NEAREST
+        return nearest or any(d is not None for d in self.dynamic)
 
 
 @dataclass(frozen=True)
@@ -128,18 +150,29 @@ class Series:
         return f"{self.name} ({self.unit})"
 
     def share(self) -> float:
-        """The share of frames on the cutoff's side of it (NaN without one)."""
-        if self.cutoff <= 0 or not len(self.values):
+        """The share of frames on the cutoff's side of it, of those with a value (NaN without
+        a cutoff)."""
+        v = self.values[np.isfinite(self.values)]
+        if self.cutoff <= 0 or not len(v):
             return float("nan")
-        held = self.values >= self.cutoff if self.side == ABOVE else self.values <= self.cutoff
+        held = v >= self.cutoff if self.side == ABOVE else v <= self.cutoff
         return float(held.mean())
 
     def summary(self) -> dict[str, float]:
-        v = self.values
+        """Mean, SD, min, max and share, over the frames with a value (a dynamic set may hold
+        nothing in some: NaN)."""
+        v = self.values[np.isfinite(self.values)]
+        if not len(v):
+            return dict.fromkeys(("mean", "sd", "min", "max", "share"), float("nan"))
         mean = geometry.circular_mean(v) if self.circular else float(v.mean())
         sd = geometry.circular_sd(v) if self.circular else float(v.std())
         return {"mean": mean, "sd": sd, "min": float(v.min()), "max": float(v.max()),
                 "share": self.share()}  # fmt: skip
+
+    @property
+    def empty_share(self) -> float:
+        """The share of frames without a value."""
+        return float((~np.isfinite(self.values)).mean()) if len(self.values) else 0.0
 
 
 @dataclass(frozen=True)
@@ -277,11 +310,12 @@ class Results:
                                 "Effective Samples": [], "SE": [], DRIFT: []}  # fmt: skip
         step_ns = self.frame_ps * self.stride / 1000.0
         for series in self.series:
-            if series.circular:
+            if series.circular or series.empty_share > MOST_EMPTY:
                 for name in (SETTLED, "Effective Samples", "SE", DRIFT):
                     out[name].append(None)
-            else:
-                found = stability.equilibration(series.values, step_ns)
+            else:  # the few empty frames left out
+                found = stability.equilibration(series.values[np.isfinite(series.values)],
+                                                step_ns)  # fmt: skip
                 start = self.frame_number(found.start) * self.frame_ps / 1000.0
                 out[SETTLED].append(round(start, 4))
                 out["Effective Samples"].append(round(found.n_effective, 1))
@@ -291,7 +325,7 @@ class Results:
             out["Measure"].append(series.name)
             out["Unit"].append(series.unit)
             for name, key in (("Mean", "mean"), ("SD", "sd"), ("Min", "min"), ("Max", "max")):
-                out[name].append(round(got[key], 4))
+                out[name].append(None if np.isnan(got[key]) else round(got[key], 4))
             share = got["share"]
             out["Frames Within Cutoff (%)"].append(
                 None if np.isnan(share) else round(100.0 * share, 2)
@@ -343,6 +377,8 @@ def resolve(
         return Resolved(measure, ())
     if measure.kind == LIGAND_TORSIONS:
         return _ligand_torsions(s, measure, active)
+    if any(a.dynamic for a in measure.atoms):
+        return _dynamic(s, measure, active, named, model)
     sets = tuple(atoms_of(s, a, active, named, model) for a in measure.atoms)
     for k, found in enumerate(sets):
         if not len(found):
@@ -356,6 +392,33 @@ def resolve(
         except pca.TooLarge as err:
             raise MeasureError(f"{measure.name}: {err}") from err
     return Resolved(measure, sets)
+
+
+def _dynamic(s: Structure, measure: Measure, active, named, model: int) -> Resolved:
+    """*measure* with a set read on every frame: that set compiled (and read once on the
+    structure, to find a text that cannot be read or names no saved selection), the others read
+    now. A set may hold nothing on the structure: ``water within 3.5 of`` a ligand often does."""
+    if measure.kind not in DYNAMIC_KINDS:
+        raise MeasureError(f"{measure.name}: a {TITLES[measure.kind]} takes fixed atoms, not "
+                           "a selection read on every frame")  # fmt: skip
+    sets, compiled = [], []
+    for k, atoms in enumerate(measure.atoms):
+        if not atoms.dynamic:
+            found = atoms_of(s, atoms, active, named, model)
+            if not len(found):
+                raise MeasureError(f"{measure.name}: {_set_title(measure.kind, k)} has no "
+                                   "atom in the run")  # fmt: skip
+            sets.append(found)
+            compiled.append(None)
+            continue
+        try:
+            made = compile_selection(atoms.text)
+            evaluate_selection(made, s, s.xyz(model), named)
+        except SelectionError as err:
+            raise MeasureError(f"{measure.name}: “{atoms.text}”: {err}") from err
+        sets.append(np.empty(0, np.int64))
+        compiled.append(made)
+    return Resolved(measure, tuple(sets), (), tuple(compiled), dict(named or {}))
 
 
 def _ligand_torsions(s: Structure, measure: Measure, active: np.ndarray) -> Resolved:
@@ -430,6 +493,8 @@ def analyse(
             series.append(_rmsd(item, frames, structure))
         elif m.kind == RMSF:
             profiles.append(_rmsf(s, item, frames))
+        elif item.is_dynamic or m.kind == COUNT:
+            series.append(_per_frame(s, item, frames, water, active, cancel))
         elif m.kind in GEOMETRY:
             values = geometry.measure(frames, item.sets)
             series.append(Series(m.name, UNITS[m.kind], values, float(m.get("cutoff")),
@@ -460,6 +525,27 @@ def analyse(
     return Results(frame_ps, first, stride, len(frames), tuple(series), tuple(profiles),
                    tuple(found), tuple(tables), tuple(colors), tuple(components),
                    tuple(correlations))  # fmt: skip
+
+
+def _per_frame(s, item: Resolved, frames, water, active, cancel) -> Series:
+    """A measure read frame by frame (:mod:`.dynamic`): a Count, a geometry or radius of
+    gyration of a set read on every frame, or a distance between nearest atoms."""
+    m = item.measure
+    view = dynamic.Frames.of(s, frames, water, item.named, active)
+    if m.kind == COUNT:
+        what = str(m.get("count"))
+        return Series(m.name, what, dynamic.count(view, item.per_frame(0), what, cancel))
+    if m.kind == RG:
+        found = dynamic.radius_of_gyration(view, item.per_frame(0), m.get("weight") == MASS,
+                                           cancel)  # fmt: skip
+        return Series(m.name, UNITS[RG], found)
+    sets = [item.per_frame(k) for k in range(len(item.sets))]
+    if m.kind == DISTANCE and m.get("between") == NEAREST:
+        values = dynamic.nearest(view, sets[0], sets[1], cancel)
+    else:
+        values = dynamic.between(view, sets, cancel)
+    return Series(m.name, UNITS[m.kind], values, float(m.get("cutoff")), str(m.get("side")),
+                  circular=m.kind == DIHEDRAL)  # fmt: skip
 
 
 def _structural(s, item: Resolved, frames, active, first: int, stride: int, progress, cancel):

@@ -121,13 +121,23 @@ def resolved(
 
 
 def wants_water(ctx: ToolContext, record) -> bool:
-    """Whether the run's own waters are read: a Contacts measure counts water bridges and the
-    run's frames hold its solvent."""
+    """Whether the run's own waters are read: a Contacts measure counts water bridges, or a
+    selection is read on every frame (it may hold waters), and the run's frames hold its
+    solvent."""
+    measures = macromolecule_workspace(ctx).md_measures.of(record.protein)
     counting = any(
         m.kind == CONTACTS and (m.get("kinds") == ALL_KINDS or "water" in m.get("kinds").split(","))
-        for m in macromolecule_workspace(ctx).md_measures.of(record.protein)
+        for m in measures
     )
-    return counting and played.whole_box(record)
+    return (counting or needs_water(ctx, record.protein)) and played.whole_box(record)
+
+
+def needs_water(ctx: ToolContext, protein: str) -> bool:
+    """Whether a measure of *protein* reads a selection on every frame: its run's water is read
+    even when that means fewer frames, since a count of waters without them would be wrong,
+    where a water bridge only goes through the structure's own waters instead."""
+    return any(a.dynamic for m in macromolecule_workspace(ctx).md_measures.of(protein)
+               for a in m.atoms)  # fmt: skip
 
 
 def oxygens(solvent: Structure) -> np.ndarray:
@@ -219,7 +229,11 @@ def analyse_run(ctx: ToolContext, key: str, skip_ns: float = 0.0, stride: int = 
         made = played.reader(record, s, model)
         if wants_water(ctx, record):
             wet = played.reader(record, s, model, solvent=True)
-            if wet.stride == made.stride:
+            if wet.stride == made.stride or needs_water(ctx, record.protein):
+                if wet.stride != made.stride:
+                    notes.append(f"one frame in {wet.stride} was read, so that the run's "
+                                 "water fits in memory for the selections read on every "
+                                 "frame")  # fmt: skip
                 made = wet
             else:  # the run's water would cost frames: every measure would see fewer
                 notes.append(
@@ -319,7 +333,7 @@ def _readers(ctx: ToolContext, records, s: Structure, model: int, notes: list[st
         made = played.reader(record, s, model, memory=share)
         if wants_water(ctx, record):
             wet = played.reader(record, s, model, solvent=True, memory=share)
-            if wet.stride == made.stride:
+            if wet.stride == made.stride or needs_water(ctx, record.protein):
                 made = wet
             elif not notes:
                 notes.append("the runs' water would not fit in memory with every frame, so "

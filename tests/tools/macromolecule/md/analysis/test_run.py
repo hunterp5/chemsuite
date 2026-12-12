@@ -630,3 +630,57 @@ def test_runs_read_together_share_the_players_memory(kinase, tmp_path, monkeypat
     assert [made.stride for made in both] == [2, 2]
     assert notes == ["every n-th frame was read so that the runs fit in memory together "
                      "(every 2, every 2)"]  # fmt: skip
+
+
+def test_a_count_read_on_every_frame_finds_the_runs_own_waters(
+    window, qtbot, tmp_path, monkeypatch
+) -> None:
+    from chemsuite.macromolecule.workspace.md_measures import COUNT, WATERS
+
+    ctx, s, record = whole_box_contacts(window, qtbot, tmp_path)
+    kept = tool.macromolecule_workspace(ctx).md_measures
+    for measure in kept.of("1CRN"):
+        kept.remove(measure.key)
+    kept.add(Measure("", "1CRN", COUNT, "Waters", (AtomSet("water", dynamic=True),),
+                     {"count": WATERS}))  # fmt: skip
+    assert run.wants_water(ctx, record) and run.problem(ctx, record.key) == ""
+    # the water costs frames: read all the same, since a count without it would be wrong
+    monkeypatch.setattr(played, "MEMORY", 3 * s.n_atoms * 12 + 1)
+    said: list[str] = []
+    monkeypatch.setattr(run, "say", lambda _ctx, text: said.append(text))
+    opened = opening(window)
+    analysed(ctx, qtbot, record.key)
+    frames = opened[0].table
+    counts = [float(frames.cell("Waters (waters)", int(o))) for o in frames.oids]
+    assert counts == [3.0] * len(counts) and len(counts) == 2  # every second frame
+    assert "one frame in 2 was read" in said[-1]
+
+
+def test_count_each_frame_and_nearest_atoms_in_the_dialog_and_the_pane(kinase, tmp_path) -> None:
+    from chemsuite.macromolecule.workspace.md_measures import COUNT, NEAREST, RESIDUES
+
+    ctx = ToolContext(kinase)
+    a_run(ctx, tmp_path)
+    count = MeasureDialog(ctx, "1ATP", COUNT)
+    (field,) = count.fields
+    assert field.each.isChecked() and not field.each.isEnabled()
+    assert field.atoms() == AtomSet("water and within 3.5 of ligand", dynamic=True)
+    count.count.setCurrentIndex(count.count.findData(RESIDUES))
+    assert count.problem() == ""  # no water near the ATP in the structure: still measured
+    made = count.made()
+    assert made.params == {"count": RESIDUES}
+    assert pane.settings(made) == "Counting residues"
+    assert pane.describe(ctx, made) == "water and within 3.5 of ligand (each frame)"
+    distance = MeasureDialog(ctx, "1ATP", DISTANCE)
+    one, two = distance.fields
+    one.set_atoms(AtomSet("resn ATP"))
+    two.text.setText("polymer and within 5 of resn ATP")
+    two.each.setChecked(True)
+    distance.between.setCurrentIndex(distance.between.findData(NEAREST))
+    assert distance.problem() == ""
+    made = distance.made()
+    assert made.atoms[1].dynamic and made.params["between"] == NEAREST
+    assert pane.settings(made) == "Nearest atoms"
+    two.set_atoms(AtomSet(uids=(1, 2)), "two atoms")  # taken by atom: not read on every frame
+    assert not two.each.isEnabled() and not two.atoms().dynamic
+    assert MeasureDialog(ctx, "1ATP", RMSD).fields[0].each is None

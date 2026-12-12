@@ -365,6 +365,45 @@ user before anything changes.
       (two runs end to end: Run columns, lines and scatter by run, one PCA whose two runs'
       identical first frames score the same; averaged colors; the memory split; two
       proteins refused).
+
+    **T4c built 2026-12-12** (selections read on every frame).
+    - `AtomSet.dynamic` (saved only when true); the **Count** kind (atoms, residues or waters;
+      its set always dynamic); Distance's `between` (centroid or nearest atoms). A saved Count
+      whose set is not dynamic, or a dynamic set on a kind outside `DYNAMIC_KINDS`, is refused
+      on reading.
+    - `simulate/analysis/dynamic.py`: `Frames` (the structure with the run's water oxygens
+      after it, saved selections and the run's atoms padded to match), `count`, `between`,
+      `nearest`, `radius_of_gyration`; masks made frame by frame and not kept.
+      `structure.select.evaluate` runs a compiled selection on given coordinates.
+      `engine.resolve` compiles a dynamic set and reads it once on the structure (a text that
+      cannot be read is refused; an empty set is not); `Series` summaries skip NaN, and a
+      series empty in more than 10% of frames gets no equilibration.
+    - Changes from the plan as approved:
+      - The run's waters are renumbered after the structure's highest residue number in the
+        frames a dynamic set reads: `with_water_pool` numbers them from 1, so `resi 1` also
+        held the first run water (found by `test_dynamic.py`).
+      - A dynamic set reads the run's water even when that costs frames (T2's dry fallback
+        would make a water count wrong, not just poorer), with a note.
+      - `select._matches` keeps its last 32 results by column (used only for that very
+        array) and `select.within` queries only atoms in the target's box grown by the
+        radius: the water count went from 8.8 s to 0.73 s per 1,000 frames. Both serve the
+        viewer's selections too.
+    - **Gate 11, measured 2026-12-12** by `scripts/review/md_dynamic_bench.py` on the cached
+      whole-box 4UJ1 run (1,000 frames, 9,846 waters, read by the app's reader) against
+      MDTraj's `compute_neighbors` and `compute_distances` (periodic) in `cs-md-bench`:
+
+      | Measure | Result | Required |
+      |---|---|---|
+      | Waters with O within 3.5 Å of NVX, per frame | 1,000 of 1,000 frames equal (mean 8.34) | every frame |
+      | Protein residues within 4 Å of NVX, per frame | 1,000 of 1,000 frames equal (mean 23.26) | every frame |
+      | Nearest atoms, NVX to THR 183 | 2.6e-6 Å | 1e-3 Å |
+      | Water count, seconds per 1,000 frames | 0.73 s | 10 s |
+    - Checked by `test_dynamic.py` (counts with run waters, residues as a residue moves away,
+      centroids NaN when empty, nearest against every pair, Rg, saved selections and atoms not
+      in the run, the run waters' numbering, refusals, NaN summaries), `test_md_measures.py`
+      (saving and refusing) and `test_run.py` (a Count end to end on a whole-box run, water
+      read at the cost of frames; the dialog's Each Frame, Count and Between; the pane's
+      words).
   - **T4b: several runs of one protein.** The pane's Run box becomes a Protein box and a
     checkable list of its runs (an old pane state's `run` still restores). One reader per run,
     the 512 MB cap shared (each run's stride raised to fit, and the status says so). Per-frame

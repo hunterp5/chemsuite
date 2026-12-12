@@ -3215,7 +3215,7 @@ The frames are read as **Play** reads them: mapped onto the protein and fitted o
 |---|---|
 | **Protein** | The protein whose runs are measured; the list shows its measures. |
 | **Runs** | The protein's runs, newest first: tick the ones to measure (the newest is ticked to start). Several ticked are measured together (below). |
-| **Add** | A new measure: RMSD, RMSF, Distance, Angle, Dihedral, Contacts, Radius of Gyration, SASA, Secondary Structure, Backbone Torsions, Ligand Torsions, PCA, Cross-Correlation or Overview. |
+| **Add** | A new measure: RMSD, RMSF, Distance, Angle, Dihedral, Contacts, Radius of Gyration, SASA, Secondary Structure, Backbone Torsions, Ligand Torsions, PCA, Cross-Correlation, Count or Overview. |
 | **Presets** | **Standard** adds an Overview of the first ligand. **Stability** adds the RMSD of the α-carbons, the RMSD of the ligand's heavy atoms fitted on its pocket (against the structure), the α-carbons' RMSF (coloring the protein), the radius of gyration of the protein's heavy atoms, the protein's SASA and secondary structure, and, with a ligand, the first ligand's SASA in the complex, its torsions and its hydrogen bonds (a Contacts measure of hydrogen bonds per atom pair with everything else, whose count is the number of hydrogen bonds in each frame). **Ligand Interactions** adds the first ligand's Contacts of every kind with everything else (the protein, metal ions, waters and other ligands, as the Overview counts them), coloring the protein by their occupancy. |
 | **From Measurements** | A distance, angle or dihedral for each measurement of two, three or four atoms made in the viewer on this protein (one already on the list is not added again). |
 | **Edit…**, **Remove** | Change or remove the chosen measure (double-click edits too). |
@@ -3230,22 +3230,23 @@ selection as `$site`, or `$selection` for what is selected now), or taken with *
 Selection** from the atoms selected in the viewer. Atoms taken from the selection are kept by
 atom, so later edits elsewhere in the protein leave the measure on the same atoms; typed text is
 read again on the structure each time the run is analyzed. Words such as `within 5 of` are read
-on the structure as shown, once, not frame by frame. A point of a distance, angle or dihedral
+on the structure as shown, once, unless the set is read **Each Frame** (below). A point of a distance, angle or dihedral
 that holds several atoms is their centroid (their unweighted center).
 
 | Measure | Atoms | Settings | Gives |
 |---|---|---|---|
 | **RMSD** | **Measure**, **Fit On** (α-carbons of the polymer to start) | **Reference**: the first frame analyzed, the structure as shown, or the run's average structure | Å per frame |
 | **RMSF** | **Measure**, **Fit On** | **Per** residue (the mean of its measured atoms) or atom; **Color Protein** | Å per residue or atom |
-| **Distance**, **Angle**, **Dihedral** | **Point 1** to 2, 3 or 4 | **Cutoff** (none to start) and **Count Frames** at or below, or at or above it | Å or degrees per frame |
+| **Distance**, **Angle**, **Dihedral** | **Point 1** to 2, 3 or 4, each may be read **Each Frame** | **Cutoff** (none to start) and **Count Frames** at or below, or at or above it; a distance **Between** the centroids or the nearest atoms | Å or degrees per frame |
 | **Contacts** | **Set A**, **Set B** (`ligand` and `polymer` to start) | **Kinds** (every kind to start), **Per** residue pair or atom pair, **Color Protein** | the interactions of A with B: their count per frame, each one's occupancy |
-| **Radius of Gyration** | **Atoms** (`polymer and not hydrogen` to start) | **Weight**: mass or none | Å per frame |
+| **Radius of Gyration** | **Atoms** (`polymer and not hydrogen` to start), may be read **Each Frame** | **Weight**: mass or none | Å per frame |
 | **SASA** | **Atoms** (`polymer` to start) | **Context**: in the complex or alone; **Per** residue or atom; **Color Protein** | the atoms' total area per frame (Å²), each residue's mean |
 | **Secondary Structure** | **Atoms** (`polymer` to start) | **Color Protein** | how many residues are helix, strand and coil per frame; each residue's shares |
 | **Backbone Torsions** | **Atoms** (`polymer` to start) | none | φ, ψ and χ1 per residue, and a Ramachandran plot |
 | **Ligand Torsions** | **Ligand** (with 4 heavy atoms or more) | none | each rotatable bond's dihedral per frame (degrees) |
 | **PCA** | **Measure**, **Fit On** (α-carbons of the polymer to start) | **Components** (3), **Weight**: none or mass, **Color Protein** | each component's score per frame, its eigenvalue and share of the motion, each residue's share of it, and its motion to play |
 | **Cross-Correlation** | **Measure**, **Fit On** (α-carbons of the polymer to start; at most 1,000 measured atoms) | none | a matrix of how each pair of atoms moves together, −1 to 1 |
+| **Count** | **Atoms**, always read each frame (`water and within 3.5 of ligand` to start) | **Count**: atoms, residues or waters | how many the selection holds per frame |
 | **Overview** | **Ligand** (with 4 heavy atoms or more) | **Cluster Cutoff** (More Options, 2.0 Å), **Color by RMSF**, **Cluster Rows** | D4's frames columns, colors and cluster rows (below) |
 
 Each frame is fitted by the least-squares rotation of its **Fit On** atoms onto the
@@ -3311,6 +3312,34 @@ structure agreed with cpptraj's DSSP on 97.9% of residue-frames; most of the res
 3-10 helices, turns and lone bridges, which DSSP names and the reduced assignment calls coil.
 Every equilibration start matched pymbar's frame for frame. SASA is the slowest of these:
 about 50 ms a frame for the 5,600-atom complex.
+
+**Reading a selection each frame.** A typed set of a Distance, Angle, Dihedral or Radius of
+Gyration can be read **Each Frame**, and a **Count**'s always is. Its text is then read again
+on every frame, so a set such as `water and within 3.5 of ligand` holds, in each frame, the
+waters near the ligand then:
+
+- On a run that kept its water and ions, the run's own waters are included. Each water is
+  placed at its image nearest the complex in that frame, as **Play** shows them; the run's
+  waters are numbered after the structure's residues, so `resi 82` never means a water. Only
+  their oxygens are read: `water` holds a run water's oxygen, and a structure water's every
+  atom, so `water and name O` counts both alike. When the frames and their water do not fit in
+  memory together, every second (or n-th) frame is read so the water can be, and the status
+  bar says so.
+- A point that holds nothing in a frame gives no value there. The summary is taken over the
+  frames that have one, and a measure empty in more than 10% of its frames gets no
+  equilibration.
+- Saved selections (`$site`) and `$selection` are the atoms they named when the run was
+  analyzed; secondary-structure words (`helix`) are read on the structure as shown.
+- RMSD, RMSF, Contacts, SASA, Secondary Structure, the torsions, PCA and Cross-Correlation
+  take fixed atoms, so a set read each frame cannot be used there.
+- A Distance **Between** the **Nearest Atoms** is the distance from the closest atom of one
+  point to the closest of the other in each frame, with fixed sets or sets read each frame:
+  the gap between a ligand and a loop, say, rather than between their centers.
+
+On the 1,000-frame whole-box 4UJ1 run, the number of waters whose oxygen is within 3.5 Å of the
+ligand and the number of protein residues within 4 Å of it matched MDTraj's
+`compute_neighbors` on every frame, and the nearest-atom distance to the closest residue
+matched within 0.00001 Å. Counting the waters took under a second per 1,000 frames.
 
 **Principal components and cross-correlation.**
 

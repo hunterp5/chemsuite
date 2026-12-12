@@ -48,24 +48,30 @@ from chemsuite.macromolecule.workspace.md_measures import (
     ABOVE,
     ALL_KINDS,
     ALONE,
+    ATOMS,
     AVERAGE,
     BELOW,
     BY_ATOM,
     BY_RESIDUE,
+    CENTROID,
     CONTACT_KINDS,
     CONTACTS,
+    COUNT,
     DCCM,
     DEFAULTS,
     DISTANCE,
+    DYNAMIC_KINDS,
     FIRST,
     GEOMETRY,
     IN_COMPLEX,
     LIGAND_TORSIONS,
     MASS,
     MOST_COMPONENTS,
+    NEAREST,
     NO_WEIGHT,
     OVERVIEW,
     PCA,
+    RESIDUES,
     RG,
     RMSD,
     RMSF,
@@ -75,6 +81,7 @@ from chemsuite.macromolecule.workspace.md_measures import (
     STRUCTURE,
     TITLES,
     TORSIONS,
+    WATERS,
     AtomSet,
     Measure,
 )
@@ -88,7 +95,8 @@ STARTS = {RMSD: ("polymer and name CA", "polymer and name CA"),
           CONTACTS: ("ligand", "polymer"), RG: ("polymer and not hydrogen",),
           SASA: ("polymer",), SECONDARY: ("polymer",), TORSIONS: ("polymer",),
           PCA: ("polymer and name CA", "polymer and name CA"),
-          DCCM: ("polymer and name CA", "polymer and name CA")}  # fmt: skip
+          DCCM: ("polymer and name CA", "polymer and name CA"),
+          COUNT: ("water and within 3.5 of ligand",)}  # fmt: skip
 #: the kinds that follow a ligand chosen by name
 BY_LIGAND = (OVERVIEW, LIGAND_TORSIONS)
 #: what each interaction kind of a Contacts measure counts, for its tooltip
@@ -110,6 +118,12 @@ SELECTION_HELP = (
     "ligand, $site), or Use Selection for the atoms selected in the viewer. A point of "
     "several atoms is their centroid."
 )
+EACH_FRAME_HELP = (
+    "Read the selection again on every frame, so words such as within 3.5 of follow the run "
+    "(water and within 3.5 of ligand holds the waters near the ligand in each frame, the run's "
+    "own waters included when it kept them). A frame where it holds nothing gives no value. "
+    "Not for atoms taken with Use Selection."
+)
 
 
 def set_titles(kind: str) -> tuple[str, ...]:
@@ -127,24 +141,42 @@ class AtomField(QWidget):
 
     changed = Signal()
 
-    def __init__(self, picked=None) -> None:
+    def __init__(self, picked=None, each_frame: str = "") -> None:
+        """*each_frame* "" offers no Each Frame, "optional" offers it, "always" holds it on."""
         super().__init__()
         self._uids: tuple[int, ...] = ()
         self._picked = picked
+        self._always = each_frame == "always"
         self.text = QLineEdit()
         self.text.setToolTip(SELECTION_HELP)
         self.text.textEdited.connect(self._typed)
         self.use = QPushButton("Use Selection")
         self.use.setToolTip("The atoms selected in the viewer now, kept by atom.")
         self.use.clicked.connect(self.use_selection)
+        self.use.setVisible(not self._always)
+        self.each: QCheckBox | None = None
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 0, 0, 0)
         row.addWidget(self.text, 1)
+        if each_frame:
+            self.each = QCheckBox("Each Frame")
+            self.each.setToolTip(EACH_FRAME_HELP)
+            self.each.setChecked(self._always)
+            self.each.setEnabled(not self._always)
+            self.each.toggled.connect(lambda *_: self.changed.emit())
+            row.addWidget(self.each)
         row.addWidget(self.use)
 
     def _typed(self, _text: str) -> None:
         self._uids = ()
+        self._update_each()
         self.changed.emit()
+
+    def _update_each(self) -> None:
+        if self.each is not None and not self._always:
+            self.each.setEnabled(not self._uids)
+            if self._uids:
+                self.each.setChecked(False)
 
     def use_selection(self) -> None:
         got = self._picked() if self._picked is not None else None
@@ -155,10 +187,16 @@ class AtomField(QWidget):
     def set_atoms(self, atoms: AtomSet, words: str = "") -> None:
         self._uids = atoms.uids
         self.text.setText(words if atoms.uids else atoms.text)
+        if self.each is not None and not self._always:
+            self.each.setChecked(atoms.dynamic)
+        self._update_each()
         self.changed.emit()
 
     def atoms(self) -> AtomSet:
-        return AtomSet(uids=self._uids) if self._uids else AtomSet(self.text.text().strip())
+        if self._uids:
+            return AtomSet(uids=self._uids)
+        dynamic = self.each is not None and self.each.isChecked()
+        return AtomSet(self.text.text().strip(), dynamic=dynamic)
 
 
 def _spin(low: float, high: float, step: float, value: float, suffix: str) -> QDoubleSpinBox:
@@ -196,8 +234,9 @@ class MeasureDialog(ToolDialog):
         self.name.textEdited.connect(lambda *_: self.refresh())
         self.fields: list[AtomField] = []
         starts = STARTS.get(kind, ())
+        each = "always" if kind == COUNT else "optional" if kind in DYNAMIC_KINDS else ""
         for k, title in enumerate(set_titles(kind)):
-            field = AtomField(self.picked)
+            field = AtomField(self.picked, each)
             if measure is not None:
                 field.set_atoms(measure.atoms[k], self.words(measure.atoms[k]))
             elif k < len(starts):
@@ -226,7 +265,15 @@ class MeasureDialog(ToolDialog):
         self.color = self.clusters = None
         self.kinds: dict[str, QCheckBox] = {}
         self.weight = self.context = self.components = None
-        if kind == CONTACTS:
+        self.between = self.count = None
+        if kind == COUNT:
+            self.count = self.section("Method").row(
+                "Count", _combo(((ATOMS, "Atoms"), (RESIDUES, "Residues"),
+                                 (WATERS, "Waters")), params["count"]),
+                help="How many atoms the selection holds in each frame, how many residues they "
+                "belong to, or how many of those residues are waters.",
+            )  # fmt: skip
+        elif kind == CONTACTS:
             self._contacts(params)
         elif kind in (RG, SASA, SECONDARY):
             self._structural(kind, params)
@@ -265,6 +312,13 @@ class MeasureDialog(ToolDialog):
             self.side = method.row("Count Frames", _combo(((BELOW, "At or Below"),
                                    (ABOVE, "At or Above")), params["side"]))  # fmt: skip
             self.cutoff.valueChanged.connect(lambda *_: self.refresh())
+            if kind == DISTANCE:
+                self.between = method.row(
+                    "Between", _combo(((CENTROID, "Centroids"), (NEAREST, "Nearest Atoms")),
+                                      params["between"]),
+                    help="The distance between the two points' centroids, or between the "
+                    "closest atom of one and the closest of the other in each frame.",
+                )  # fmt: skip
         elif kind == OVERVIEW:
             more = self.section("More Options", collapsed=True)
             self.cutoff = more.row(
@@ -416,6 +470,10 @@ class MeasureDialog(ToolDialog):
             params["components"] = int(self.components.value())
         if self.context is not None:
             params["context"] = self.context.currentData()
+        if self.between is not None:
+            params["between"] = self.between.currentData()
+        if self.count is not None:
+            params["count"] = self.count.currentData()
         if self.ligand is not None:
             label = self.ligand.currentData()
             params["ligand"] = label if isinstance(label, str) else ""

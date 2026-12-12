@@ -96,6 +96,17 @@ def select(
     return compile_selection(text)(_Context(structure, structure.xyz(model), named or {}))
 
 
+def evaluate(
+    compiled: _Eval,
+    structure: Structure,
+    xyz: np.ndarray,
+    named: Mapping[str, Mask] | None = None,
+) -> Mask:
+    """The atoms a :func:`compile_selection` selects when *structure*'s atoms are at *xyz*
+    ``(n, 3)``: a selection read again on each frame of a run, compiled once."""
+    return compiled(_Context(structure, xyz, named or {}))
+
+
 def compile_selection(text: str) -> _Eval:
     tokens = [_Token(m.group(1), m.start(1)) for m in _TOKEN.finditer(text)]
     if not tokens:
@@ -123,7 +134,25 @@ def chain_title(name: str, segment: str = "") -> str:
     return chain_label(name, segment) or "unnamed"
 
 
+#: the last name and residue-name matches, by column: a selection read on every frame of a run
+#: matches the same names each time (an entry is used only for the very array it was made from)
+_MATCHED: dict[tuple[int, tuple[str, ...], bool], tuple[np.ndarray, Mask]] = {}
+_MOST_MATCHED = 32
+
+
 def _matches(column: np.ndarray, patterns: list[str], upper: bool = True) -> Mask:
+    key = (id(column), tuple(patterns), upper)
+    kept = _MATCHED.get(key)
+    if kept is not None and kept[0] is column:
+        return kept[1].copy()
+    mask = _match(column, patterns, upper)
+    if len(_MATCHED) >= _MOST_MATCHED:
+        _MATCHED.pop(next(iter(_MATCHED)))
+    _MATCHED[key] = (column, mask)
+    return mask.copy()
+
+
+def _match(column: np.ndarray, patterns: list[str], upper: bool) -> Mask:
     if upper:
         patterns = [p.upper() for p in patterns]
         column = np.char.upper(column)
@@ -318,8 +347,15 @@ def within(xyz: np.ndarray, target: Mask, radius: float) -> Mask:
     """Atoms closer than ``radius`` to any atom in ``target`` (which are themselves in)."""
     if not target.any():
         return np.zeros(len(xyz), dtype=bool)
-    distance, _ = cKDTree(xyz[target]).query(xyz, distance_upper_bound=radius)
-    return np.isfinite(distance)
+    points = xyz[target]
+    # only atoms in the target's box, grown by the radius, can be near it: query those alone
+    box = np.all((xyz >= points.min(axis=0) - radius) & (xyz <= points.max(axis=0) + radius),
+                 axis=1)  # fmt: skip
+    candidates = np.flatnonzero(box)
+    distance, _ = cKDTree(points).query(xyz[candidates], distance_upper_bound=radius)
+    out = np.zeros(len(xyz), dtype=bool)
+    out[candidates[np.isfinite(distance)]] = True
+    return out
 
 
 def _byres(inner: _Eval) -> _Eval:

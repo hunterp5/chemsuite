@@ -54,6 +54,7 @@ from chemsuite.macromolecule.workspace.events import Event
 from chemsuite.macromolecule.workspace.md_measures import (
     ANGLE,
     CONTACTS,
+    COUNT,
     DCCM,
     DIHEDRAL,
     DISTANCE,
@@ -76,7 +77,7 @@ HEADERS = ("Name", "Kind", "Atoms", "Settings")
 KEY = Qt.ItemDataRole.UserRole
 #: the kinds Add offers, in its menu's order
 ADDABLE = (RMSD, RMSF, DISTANCE, ANGLE, DIHEDRAL, CONTACTS, RG, SASA, SECONDARY, TORSIONS,
-           LIGAND_TORSIONS, PCA, DCCM, OVERVIEW)  # fmt: skip
+           LIGAND_TORSIONS, PCA, DCCM, COUNT, OVERVIEW)  # fmt: skip
 #: the presets, in their menu's order: key and title
 STANDARD, STABILITY, LIGAND_INTERACTIONS = "standard", "stability", "ligand_interactions"
 PRESETS = ((STANDARD, "Standard"), (STABILITY, "Stability"),
