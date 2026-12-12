@@ -160,9 +160,17 @@ class Reader:
         return made
 
 
-def reader(record: MdRunRecord, s: Structure, model: int = 0, *, solvent: bool = False) -> Reader:
+def reader(
+    record: MdRunRecord,
+    s: Structure,
+    model: int = 0,
+    *,
+    solvent: bool = False,
+    memory: int | None = None,
+) -> Reader:
     """How *record*'s frames map onto *s* (its *model* shown), with the solvent too when asked
-    and the frames hold the whole box. Raises :class:`PlayError`."""
+    and the frames hold the whole box; every s-th frame is kept so they fit in *memory* bytes
+    (:data:`MEMORY` by default; several runs read together share it). Raises :class:`PlayError`."""
     folder = Path(record.folder)
     path = record.trajectory
     if not path.is_file():
@@ -184,7 +192,8 @@ def reader(record: MdRunRecord, s: Structure, model: int = 0, *, solvent: bool =
     water = _solvent(folder, header.n_atoms) if solvent else None
     atoms = s.n_atoms + (len(water.atoms) if water is not None else 0)
     whole = max(trajectory.count_frames(path), _expected(record))  # a live run will grow
-    stride = max(1, math.ceil(whole * atoms * 12 / MEMORY))
+    budget = MEMORY if memory is None else memory
+    stride = max(1, math.ceil(whole * atoms * 12 / max(budget, 1)))
     frame_ps = header.interval_ps or float(record.protocol.get("frame_ps", 0.0) or 0.0)
     base = np.array(s.xyz(model), dtype=np.float32)
     return Reader(path, s, base, read, into, on, frame_ps * stride, stride, solvent=water,

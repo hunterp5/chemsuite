@@ -431,7 +431,41 @@ run
     start = time.perf_counter()
     pca.principal([frames], ca, ca, components=3)
     report["seconds_pca_1000_frames_whole_complex_modes"] = round(time.perf_counter() - start, 2)
+    report.update(several_runs(s, frames, active, median))
     return report
+
+
+def several_runs(s, frames, active, median) -> dict:
+    """T4b's clause of gate 12: the run's two halves measured together (each run's RMSD, one
+    PCA and one cross-correlation over both) against each half measured alone."""
+    from chemsuite.macromolecule.workspace.md_measures import DCCM, PCA, RMSD
+
+    ca = ("polymer and name CA", "polymer and name CA")
+    measures = [engine.resolve(s, Measure("", "x", kind, kind, tuple(AtomSet(t) for t in ca),
+                                          params), active)  # fmt: skip
+                for kind, params in ((RMSD, {}), (PCA, {"components": 3}), (DCCM, {}))]
+    half = len(frames) // 2
+    runs = [frames[:half], frames[half:]]
+
+    def alone() -> None:
+        for part in runs:
+            engine.analyse(s, part, 10.0, measures)
+
+    def together() -> None:
+        for part in runs:
+            engine.analyse(s, part, 10.0, measures, joint=False)
+        engine.ensemble(s, runs, measures)
+
+    joint, _ = engine.ensemble(s, runs, measures)
+    whole = engine.analyse(s, frames, 10.0, measures).components[0]
+    return {
+        "seconds_two_halves_alone": median(alone),
+        "seconds_two_halves_together": median(together),
+        # two halves of one run, joined, are that run: the same eigenvalues
+        "two_halves_eigenvalue_relative_max": float(np.max(np.abs(
+            joint[0].found.eigenvalues[:10] - whole.found.eigenvalues[:10])
+            / whole.found.eigenvalues[:10])),  # fmt: skip
+    }
 
 
 def main() -> None:
@@ -440,7 +474,7 @@ def main() -> None:
     parser.add_argument("out", type=Path)
     parser.add_argument("--frames", type=int, default=None)
     parser.add_argument("--t3", action="store_true", help="T3's gates (4-7) instead of T1's")
-    parser.add_argument("--t4", action="store_true", help="T4a's gates (9, 10, 12)")
+    parser.add_argument("--t4", action="store_true", help="T4's gates (9, 10, 12)")
     args = parser.parse_args()
     if not (args.out / "traj.dcd").exists():
         strip(args.run, args.out, args.frames)

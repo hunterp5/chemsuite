@@ -37,6 +37,8 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
+    QListWidget,
+    QListWidgetItem,
     QMenu,
     QPushButton,
     QSpinBox,
@@ -95,9 +97,9 @@ class Calls:
     """What the pane asks of its host."""
 
     runs: Callable[[], list[Run]]
-    #: why the run (with these Skip First, ns, and Stride) cannot be analyzed, or ""
-    problem: Callable[[str, float, int], str]
-    analyze: Callable[[str, float, int], object]
+    #: why the runs (with these Skip First, ns, and Stride) cannot be analyzed, or ""
+    problem: Callable[[list[str], float, int], str]
+    analyze: Callable[[list[str], float, int], object]
     add: Callable[[str, str], object]  # protein, kind
     edit: Callable[[Measure], object]
     preset: Callable[[str, str], object]  # protein, preset
@@ -110,7 +112,8 @@ class Calls:
 
 
 class AnalysisPanel(ToolPanel):
-    """The measures of the chosen run's protein, and Analyze."""
+    """The measures of the chosen protein, the runs of it ticked, and Analyze: several runs are
+    measured together (MD_ANALYSIS_PLAN, T4b)."""
 
     tool_id = TOOL_ID
 
@@ -118,7 +121,7 @@ class AnalysisPanel(ToolPanel):
         self,
         measures: MdMeasures,
         calls: Calls,
-        run: str | None = None,
+        run: str | list[str] | None = None,
         runs_changed: Event | None = None,
     ) -> None:
         super().__init__()
@@ -129,9 +132,17 @@ class AnalysisPanel(ToolPanel):
             stops.append(runs_changed.connect(lambda _key: self.fill_runs()))
         self._stops = stops
 
-        self.run_box = QComboBox()
-        self.run_box.setToolTip("The run whose frames are measured.")
-        self.run_box.currentIndexChanged.connect(lambda *_: self.fill())
+        self._runs: list[Run] = []
+        self.protein_box = QComboBox()
+        self.protein_box.setToolTip("The protein whose runs are measured; the list below shows "
+                                    "its measures.")  # fmt: skip
+        self.protein_box.currentIndexChanged.connect(lambda *_: self._protein_chosen())
+        self.run_list = QListWidget()
+        self.run_list.setToolTip("The runs measured: tick several to measure them together, "
+                                 "each in its own rows of the tables, with one PCA for "
+                                 "all.")  # fmt: skip
+        self.run_list.setMaximumHeight(5 * self.run_list.fontMetrics().height() + 12)
+        self.run_list.itemChanged.connect(lambda *_: self._update())
 
         self.table = QTableWidget(0, len(HEADERS))
         self.table.setHorizontalHeaderLabels(list(HEADERS))
@@ -210,7 +221,8 @@ class AnalysisPanel(ToolPanel):
         self.analyze_button.setDefault(True)
         self.analyze_button.clicked.connect(self.analyze)
         form = QFormLayout()
-        form.addRow("Run", self.run_box)
+        form.addRow("Protein", self.protein_box)
+        form.addRow("Runs", self.run_list)
         footer = QHBoxLayout()
         footer.addWidget(self._labelled("Skip First", self.skip))
         footer.addWidget(self._labelled("Stride", self.stride))
@@ -236,28 +248,72 @@ class AnalysisPanel(ToolPanel):
         return box
 
     # -- contents -----------------------------------------------------------------------------
-    def fill_runs(self, run: str | None = None) -> None:
-        """List the document's runs, *run* (else the one chosen now) chosen."""
-        keep = run if run is not None else self.run_key
-        self.run_box.blockSignals(True)
-        self.run_box.clear()
-        for made in self._calls.runs() if self._calls is not None else []:
-            self.run_box.addItem(made.label, (made.key, made.protein))
-        found = next((i for i in range(self.run_box.count())
-                      if self.run_box.itemData(i)[0] == keep), 0)  # fmt: skip
-        self.run_box.setCurrentIndex(found)
-        self.run_box.blockSignals(False)
+    def fill_runs(self, run: str | list[str] | None = None) -> None:
+        """List the document's runs: *run* (a key or several, of one protein) ticked, else those
+        ticked now; with none, the protein's newest run."""
+        keep = self.run_keys if run is None else [run] if isinstance(run, str) else list(run)
+        self._runs = self._calls.runs() if self._calls is not None else []
+        proteins = list(dict.fromkeys(made.protein for made in self._runs))
+        wanted = next((made.protein for made in self._runs if made.key in keep), self.protein)
+        self.protein_box.blockSignals(True)
+        self.protein_box.clear()
+        for protein in proteins:
+            self.protein_box.addItem(protein, protein)
+        self.protein_box.setCurrentIndex(max(self.protein_box.findData(wanted), 0))
+        self.protein_box.blockSignals(False)
+        self._list_runs(keep)
         self.fill()
+
+    def _protein_chosen(self) -> None:
+        self._list_runs([])
+        self.fill()
+
+    def _list_runs(self, ticked: list[str]) -> None:
+        """The chosen protein's runs, newest first, *ticked* ticked (else the newest)."""
+        mine = [made for made in self._runs if made.protein == self.protein]
+        if not any(made.key in ticked for made in mine):
+            ticked = [mine[0].key] if mine else []
+        self.run_list.blockSignals(True)
+        self.run_list.clear()
+        for made in mine:
+            item = QListWidgetItem(made.label)
+            item.setData(KEY, made.key)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked if made.key in ticked else
+                               Qt.CheckState.Unchecked)  # fmt: skip
+            self.run_list.addItem(item)
+        self.run_list.blockSignals(False)
+
+    @property
+    def run_keys(self) -> list[str]:
+        """The runs ticked, newest first."""
+        out = []
+        for row in range(self.run_list.count()):
+            item = self.run_list.item(row)
+            if item.checkState() == Qt.CheckState.Checked:
+                out.append(item.data(KEY))
+        return out
 
     @property
     def run_key(self) -> str:
-        data = self.run_box.currentData()
-        return data[0] if isinstance(data, tuple) else ""
+        """The first run ticked ("" for none)."""
+        keys = self.run_keys
+        return keys[0] if keys else ""
+
+    def tick(self, keys: list[str]) -> None:
+        """Tick exactly *keys* of the runs listed."""
+        self.run_list.blockSignals(True)
+        for row in range(self.run_list.count()):
+            item = self.run_list.item(row)
+            item.setCheckState(Qt.CheckState.Checked if item.data(KEY) in keys else
+                               Qt.CheckState.Unchecked)  # fmt: skip
+        self.run_list.blockSignals(False)
+        self._update()
 
     @property
     def protein(self) -> str:
-        data = self.run_box.currentData()
-        return data[1] if isinstance(data, tuple) else ""
+        data = self.protein_box.currentData()
+        return data if isinstance(data, str) else ""
 
     def fill(self) -> None:
         chosen = set(self.chosen())
@@ -294,11 +350,13 @@ class AnalysisPanel(ToolPanel):
     def problem(self) -> str:
         if self._calls is None:
             return "Closed"
-        if not self.run_key:
+        if not self.protein:
             return "This document has no run"
+        if not self.run_keys:
+            return "Tick a run to measure"
         if not self.measures.of(self.protein):
             return "Add something to measure"
-        return self._calls.problem(self.run_key, self.skip.value(), self.stride.value())
+        return self._calls.problem(self.run_keys, self.skip.value(), self.stride.value())
 
     def _update(self) -> None:
         here = bool(self.protein) and self._calls is not None
@@ -362,10 +420,12 @@ class AnalysisPanel(ToolPanel):
     def analyze(self):
         if self.problem() or self._calls is None:
             return None
-        return self._calls.analyze(self.run_key, self.skip.value(), self.stride.value())
+        return self._calls.analyze(self.run_keys, self.skip.value(), self.stride.value())
 
     def state(self) -> dict:
-        return {"run": self.run_key} if self.run_key else {}
+        """The runs ticked (``run``, the first, read by an older chemsuite too)."""
+        keys = self.run_keys
+        return {"run": keys[0], "runs": keys} if keys else {}
 
     def close_panel(self) -> None:
         for stop in self._stops:

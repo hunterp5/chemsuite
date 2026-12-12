@@ -28,6 +28,11 @@ the run kept its solvent), Skip First and Stride applied, and measured in the ba
 
 What comes out is :mod:`.outputs`'s. Nothing is written into the protein: the frames stay beside
 it, as when a run plays.
+
+Several runs of one protein are measured together by :func:`analyse_runs` (T4b): each run's
+frames are read with a share of the player's memory, every measure runs on each run apart, and
+each PCA and cross-correlation once over every run's frames (:func:`engine.ensemble`); what
+comes out is :mod:`.outputs_runs`'s.
 """
 
 from __future__ import annotations
@@ -51,7 +56,7 @@ from ...rows import FRAME_COLUMN, LIGAND_COLUMN, RUN_COLUMN, ligand_rows
 from ...tool import ccd, macromolecule_workspace, say
 from .. import played
 from ..played import PlayError
-from . import outputs
+from . import outputs, outputs_runs
 
 #: columns a cluster row carries beside a ligand row's own (and RUN_COLUMN, FRAME_COLUMN)
 #: named apart from the Cluster tool's own "Cluster" column, which a compound table may hold
@@ -177,6 +182,27 @@ def problem(ctx: ToolContext, key: str, skip_ns: float = 0.0, stride: int = 1) -
     return ""
 
 
+def run_label(record) -> str:
+    """How a run is named in the pane and the tables: ``1ATP · 2026-12-09 17:05``."""
+    started = record.started[:16].replace("T", " ")
+    return f"{record.protein} · {started}" if started else record.protein
+
+
+def problem_runs(ctx: ToolContext, keys, skip_ns: float = 0.0, stride: int = 1) -> str:
+    """Why the runs *keys* cannot be analyzed together so, or ""."""
+    if not keys:
+        return "Tick a run to measure"
+    runs = macromolecule_workspace(ctx).md_runs
+    if len({record.protein for key in keys if (record := runs.get(key)) is not None}) > 1:
+        return "The runs ticked are of different proteins"
+    for key in keys:
+        found = problem(ctx, key, skip_ns, stride)
+        if found:
+            record = runs.get(key)
+            return found if len(keys) == 1 or record is None else f"{run_label(record)}: {found}"
+    return ""
+
+
 # -- analyzing -----------------------------------------------------------------------------------
 def analyse_run(ctx: ToolContext, key: str, skip_ns: float = 0.0, stride: int = 1) -> Job | None:
     """Measure the run *key* in the background as its protein's measures ask."""
@@ -282,3 +308,123 @@ def cluster_rows(s, frames, result, ligand, protein, key, cache, job) -> dict[st
         for name, values in rows.items():
             out.setdefault(name, []).extend(values)
     return out
+
+
+def _readers(ctx: ToolContext, records, s: Structure, model: int, notes: list[str]):
+    """A reader per run, sharing the player's memory; with each run's water when it is wanted
+    and fits. Raises :class:`PlayError`."""
+    share = played.MEMORY // len(records)
+    out = []
+    for record in records:
+        made = played.reader(record, s, model, memory=share)
+        if wants_water(ctx, record):
+            wet = played.reader(record, s, model, solvent=True, memory=share)
+            if wet.stride == made.stride:
+                made = wet
+            elif not notes:
+                notes.append("the runs' water would not fit in memory with every frame, so "
+                             "water bridges went through the structure's own waters "
+                             "only")  # fmt: skip
+        out.append(made)
+    if any(made.stride > 1 for made in out):
+        notes.append("every n-th frame was read so that the runs fit in memory together (" +
+                     ", ".join(f"every {made.stride}" for made in out) + ")")  # fmt: skip
+    return out
+
+
+def analyse_runs(ctx: ToolContext, keys, skip_ns: float = 0.0, stride: int = 1) -> Job | None:
+    """Measure the runs *keys* of one protein together in the background; one run alone is
+    :func:`analyse_run`."""
+    keys = list(keys)
+    if len(keys) == 1:
+        return analyse_run(ctx, keys[0], skip_ns, stride)
+    if problem_runs(ctx, keys, skip_ns, stride):
+        return None
+    workspace = macromolecule_workspace(ctx)
+    records = [workspace.md_runs.get(key) for key in keys]
+    protein = records[0].protein
+    session = workspace.session()
+    shown = session.display(protein)
+    s, model = structure_of(ctx, protein)
+    active = shown.active.copy() if shown is not None and shown.structure is s else s.active()
+    notes: list[str] = []
+    try:
+        readers = _readers(ctx, records, s, model, notes)
+    except PlayError as err:
+        say(ctx, str(err))
+        return None
+    for made in readers:  # atoms a run lacked stand still in its frames: left out of all
+        ran = np.zeros(s.n_atoms, bool)
+        ran[made.into] = True
+        active &= ran
+    try:
+        measures = resolved(ctx, protein, s, active, model)
+    except MeasureError as err:
+        say(ctx, str(err))
+        return None
+    overviews = [(m.measure, ligand_of(s, m.measure)) for m in measures
+                 if m.measure.kind == OVERVIEW]  # fmt: skip
+    reference = s.xyz(model)
+    stride = max(int(stride), 1)
+    cache = ccd(ctx)
+    n = len(records)
+
+    def work(job: Job):
+        each, picked_all = [], []
+        for r, (record, made) in enumerate(zip(records, readers, strict=True)):
+            chunk = made.more_chunk()
+            frames = chunk.positions
+            skip = skip_frames(skip_ns, made.frame_ps)
+            if skip >= len(frames):
+                raise ValueError(f"Skip First leaves no frame of {run_label(record)} to analyze")
+            picked = frames[skip::stride]
+            water = None
+            if made.solvent is not None and chunk.water is not None:
+                water = chunk.water[skip::stride][:, oxygens(made.solvent.structure)]
+
+            def progress(done, total, r=r):
+                job.report(r * total + done, (n + 1) * total)
+
+            results = engine.analyse(
+                s, picked, made.frame_ps, measures, reference=reference, active=active,
+                water=water, first=skip, stride=stride, progress=progress,
+                cancel=job.cancel_token, joint=False,
+            )  # fmt: skip
+            overviewed = []
+            for measure, ligand in overviews:
+                found = fa.analyse_frames(
+                    s, picked, made.frame_ps, ligand=ligand, active=active, first=skip,
+                    stride=stride, cutoff=float(measure.get("cutoff")),
+                    cancel=job.cancel_token,
+                )  # fmt: skip
+                rows = {}
+                if measure.get("clusters"):
+                    rows = cluster_rows(s, frames, found, ligand, protein, record.key, cache, job)
+                overviewed.append((measure, found, rows))
+            each.append((results, overviewed))
+            picked_all.append(picked)
+
+        def joint_progress(done, total):
+            job.report(n * total + done, (n + 1) * total)
+
+        components, correlations = engine.ensemble(s, picked_all, measures, joint_progress,
+                                                   job.cancel_token)  # fmt: skip
+        each = [(engine.with_scores(results, components, r), items)
+                for r, (results, items) in enumerate(each)]  # fmt: skip
+        return each, (components, correlations)
+
+    def done(found) -> None:
+        each, (components, correlations) = found
+        frames = sum(results.n_frames for results, _o in each)
+        said = [f"Analyzed {plural(frames, 'frame')} of {n} runs of {protein}"]
+        now = session.display(protein)
+        fresh = now is not None and now.structure is s
+        said.extend(outputs_runs.show(ctx, records, [run_label(r) for r in records], each,
+                                      components, correlations, fresh=fresh))  # fmt: skip
+        said.extend(notes)
+        say(ctx, "; ".join(said))
+        from .pane import refresh  # the pane imports this module
+
+        refresh(ctx)
+
+    return ctx.run(f"Analyzing {n} runs of {protein}…", work, done)

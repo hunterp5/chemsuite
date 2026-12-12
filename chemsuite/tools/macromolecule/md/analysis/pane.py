@@ -232,9 +232,7 @@ def runs(ctx: ToolContext):
 
     out = []
     for record in reversed(tuple(macromolecule_workspace(ctx).md_runs)):
-        started = record.started[:16].replace("T", " ")
-        label = f"{record.protein} · {started}" if started else record.protein
-        out.append(Run(record.key, label, record.protein))
+        out.append(Run(record.key, run.run_label(record), record.protein))
     return out
 
 
@@ -245,15 +243,17 @@ def _panel(ctx: ToolContext):
     return panel if isinstance(panel, AnalysisPanel) else None
 
 
-def show_analysis(ctx: ToolContext, key: str | None = None, *, seed: bool = True):
-    """Open the Trajectory Analysis pane (or bring the open one forward) on the run *key*; with
-    *seed*, a protein with nothing to measure gets the Standard preset."""
+def show_analysis(ctx: ToolContext, key: str | list[str] | None = None, *, seed: bool = True):
+    """Open the Trajectory Analysis pane (or bring the open one forward) on the run *key* (or
+    several runs of one protein); with *seed*, a protein with nothing to measure gets the
+    Standard preset."""
     from chemsuite.macromolecule.ui.md_analysis import STANDARD, AnalysisPanel, Calls
 
     from ...tool import SIMULATIONS_ID, TOOL_ID
 
     workspace = macromolecule_workspace(ctx)
-    record = workspace.md_runs.get(key) if key else None
+    first = key[0] if isinstance(key, list) and key else key
+    record = workspace.md_runs.get(first) if isinstance(first, str) else None
     if seed and record is not None and not workspace.md_measures.of(record.protein):
         for measure in preset_measures(ctx, record.protein, STANDARD):
             workspace.md_measures.add(measure)
@@ -261,8 +261,8 @@ def show_analysis(ctx: ToolContext, key: str | None = None, *, seed: bool = True
     if panel is None:
         calls = Calls(
             runs=lambda: runs(ctx),
-            problem=lambda chosen, skip, stride: run.problem(ctx, chosen, skip, stride),
-            analyze=lambda chosen, skip, stride: run.analyse_run(ctx, chosen, skip, stride),
+            problem=lambda chosen, skip, stride: run.problem_runs(ctx, chosen, skip, stride),
+            analyze=lambda chosen, skip, stride: run.analyse_runs(ctx, chosen, skip, stride),
             add=lambda protein, kind: open_measure(ctx, protein, kind),
             edit=lambda measure: open_measure(ctx, measure.protein, measure.kind, measure),
             preset=lambda protein, preset: add_preset(ctx, protein, preset),
@@ -288,6 +288,9 @@ def refresh(ctx: ToolContext) -> None:
 
 
 def restore_analysis(ctx: ToolContext, state: dict):
-    """Reopen the pane with the document, on the run it showed."""
+    """Reopen the pane with the document, on the runs it had ticked (``run`` alone: older)."""
+    keys = state.get("runs")
+    if isinstance(keys, list) and keys and all(isinstance(k, str) for k in keys):
+        return show_analysis(ctx, keys, seed=False)
     key = state.get("run")
     return show_analysis(ctx, key if isinstance(key, str) else None, seed=False)

@@ -27,6 +27,7 @@ import pytest
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.macromolecule.simulate import frames_analysis as fa
 from chemsuite.macromolecule.simulate.analysis import contacts, engine
+from chemsuite.macromolecule.simulate.analysis.structure_measures import Colors
 from chemsuite.macromolecule.ui.md_analysis import LIGAND_INTERACTIONS, STABILITY, AnalysisPanel
 from chemsuite.macromolecule.workspace.md_measures import (
     ALONE,
@@ -51,7 +52,7 @@ from chemsuite.macromolecule.workspace.md_measures import (
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.follow import TableRow
 from chemsuite.tools.macromolecule.md import played
-from chemsuite.tools.macromolecule.md.analysis import modes, outputs, pane, run
+from chemsuite.tools.macromolecule.md.analysis import modes, outputs, outputs_runs, pane, run
 from chemsuite.tools.macromolecule.md.analysis import outputs_ensemble as t4
 from chemsuite.tools.macromolecule.md.analysis.measure_dialog import MeasureDialog
 from chemsuite.tools.macromolecule.rows import FRAME_COLUMN, LIGAND_COLUMN, RUN_COLUMN
@@ -113,6 +114,20 @@ def a_run(ctx, tmp_path):
     return record, shown
 
 
+def a_second_run(ctx, tmp_path, s, key="second"):
+    """Another run of 1ATP: the ATP moves along y, 3 Å in half its frames."""
+    (atp,) = [r for r, label in run.ligand_choices(s) if "ATP" in label]
+    shifts = np.array([0.0, 3.0] * 4, np.float32)
+    xyz = np.repeat(s.xyz(0)[None], len(shifts), axis=0)
+    xyz[:, s.residue_of == atp, 1] += shifts[:, None]
+    solvent = np.full((len(shifts), SOLVENT, 3), 99.0, np.float32)
+    record = run_folder(tmp_path / key, s, np.concatenate([xyz, solvent], axis=1))
+    record = type(record)(key, "1ATP", record.folder, record.status, spec=record.spec,
+                          started="2026-12-12T09:30:00")  # fmt: skip
+    tool.macromolecule_workspace(ctx).md_runs.add(record)
+    return record
+
+
 def analysed(ctx, qtbot, key, skip=0.0, stride=1):
     job = run.analyse_run(ctx, key, skip, stride)
     assert job is not None
@@ -133,7 +148,7 @@ def test_analyze_opens_the_pane_with_the_overview_and_it_gives_d4s_results(
     (overview,) = tool.macromolecule_workspace(ctx).md_measures.of("1ATP")
     assert overview.kind == OVERVIEW and "ATP" in overview.get("ligand")
     assert panel.table.rowCount() == 1 and panel.analyze_button.isEnabled()
-    assert panel.state() == {"run": record.key}
+    assert panel.state() == {"run": record.key, "runs": [record.key]}
     analysed(ctx, qtbot, record.key)
     (window,) = opened
     table = window.table
@@ -503,3 +518,115 @@ def test_pca_settings_in_words_and_its_dialog(kinase, tmp_path) -> None:
     assert made.params == {"components": 4, "weight": MASS, "color": True}
     plain = MeasureDialog(ctx, "1ATP", DCCM)
     assert plain.problem() == "" and plain.made().params == {}
+
+
+def test_two_runs_are_measured_together_with_a_run_column_and_one_pca(
+    kinase, qtbot, tmp_path
+) -> None:
+    ctx = ToolContext(kinase)
+    record, shown = a_run(ctx, tmp_path)
+    (tmp_path / "second").mkdir()
+    second = a_second_run(ctx, tmp_path, shown.structure)
+    kept = tool.macromolecule_workspace(ctx).md_measures
+    atp = AtomSet("resn ATP and not hydrogen")
+    ca = AtomSet("polymer and name CA")
+    kept.add(Measure("", "1ATP", RMSD, "RMSD", (atp, ca)))
+    kept.add(Measure("", "1ATP", PCA, "PCA", (atp, ca), {"components": 2}))
+    keys = [record.key, second.key]
+    assert run.problem_runs(ctx, keys) == "" and run.problem_runs(ctx, []) != ""
+    panel = pane.show_analysis(ctx, keys, seed=False)
+    assert sorted(panel.run_keys) == sorted(keys)  # the newest first
+    again = pane.restore_analysis(ctx, panel.state())
+    assert again is panel and sorted(panel.run_keys) == sorted(keys)
+    opened = opening(kinase)
+    job = run.analyse_runs(ctx, keys)
+    assert job is not None
+    qtbot.waitUntil(lambda: not job.running, timeout=60_000)
+    by_title = {}
+    for window in opened:
+        names = set(window.table.column_names)
+        if "PCA PC1 (Å)" in names:
+            by_title["frames"] = window
+        elif t4.CUMULATIVE in names:
+            by_title["pca"] = window
+        elif "SD" in names:
+            by_title["summary"] = window
+    frames = by_title["frames"].table
+    labels = [run.run_label(record), run.run_label(second)]
+    runs_of = [frames.cell(outputs_runs.RUN, int(o)) for o in frames.oids]
+    assert runs_of == [labels[0]] * len(SHIFTS) + [labels[1]] * 8
+    rmsd = [kind for kind, spec in by_title["frames"].plots
+            if kind == "line" and spec.get("color") == outputs_runs.RUN]  # fmt: skip
+    assert rmsd and ("scatter", {"x": "PCA PC1 (Å)", "y": "PCA PC2 (Å)", "color": outputs_runs.RUN,
+                                 "plot_title": "PCA"}) in by_title["frames"].plots  # fmt: skip
+    # one PCA over both runs: the first run's ATP moves 6 Å along x, the second's 3 Å along y
+    pca_table = by_title["pca"].table
+    shares = [float(pca_table.cell(t4.VARIANCE, int(o))) for o in pca_table.oids[:2]]
+    assert sum(shares) > 99.9 and min(shares) > 1.0  # two motions, both found
+    scores = np.array([[float(frames.cell(f"PCA PC{j} (Å)", int(o))) for j in (1, 2)]
+                       for o in frames.oids])  # fmt: skip
+    first, other = scores[: len(SHIFTS)], scores[len(SHIFTS) :]
+    # both runs' first frame is the structure itself: the same point on the shared axes
+    np.testing.assert_allclose(first[0], other[0], atol=1e-3)
+    assert np.ptp(first, axis=0).min() > 1.0 and np.ptp(other, axis=0).min() > 1.0
+    summary = by_title["summary"].table
+    assert [summary.cell(outputs_runs.RUN, int(o)) for o in summary.oids].count(labels[1]) >= 1
+    assert modes.titles("1ATP")[0].startswith("PC1")
+
+
+def test_one_run_alone_and_runs_of_two_proteins(kinase, tmp_path) -> None:
+    ctx = ToolContext(kinase)
+    record, _shown = a_run(ctx, tmp_path)
+    other = type(record)("other", "2X", record.folder, record.status, spec=record.spec)
+    tool.macromolecule_workspace(ctx).md_runs.add(other)
+    assert (
+        run.problem_runs(ctx, [record.key, "other"]) == "The runs ticked are of different proteins"
+    )
+    assert run.problem_runs(ctx, [record.key]) == run.problem(ctx, record.key)
+
+
+class _Held:
+    """A Contacts measure's held interactions, as far as coloring reads them."""
+
+    def __init__(self, shares: dict[int, float]) -> None:
+        self.pairs = list(shares)
+        self._shares = shares
+
+    def by_residue(self) -> dict[int, float]:
+        return dict(self._shares)
+
+
+def test_several_runs_color_by_values_averaged_over_them_and_tables_join() -> None:
+    def results(rmsf, held, states):
+        return engine.Results(
+            10.0, 0, 1, 2,
+            profiles=(engine.Profile("RMSF", "Å", ("A", "B"), (0, 1), np.array(rmsf), True),),
+            contacts=(engine.Contacts("Contacts", _Held(held), True),),
+            colors=(Colors("SS", SECONDARY, (0, 1, 2), states),),
+        )  # fmt: skip
+
+    mean = outputs_runs.averaged([results([1.0, 2.0], {5: 0.5}, (0.0, 1.0, 2.0)),
+                                  results([3.0, 4.0], {6: 1.0}, (0.0, 2.0, 2.0)),
+                                  results([5.0, 6.0], {5: 0.5}, (1.0, 2.0, 0.0))])  # fmt: skip
+    np.testing.assert_allclose(mean.profiles[0].values, [3.0, 4.0])
+    shares = mean.contacts[0].held.by_residue()  # a run without the contact counts 0
+    assert shares[5] == pytest.approx(1 / 3) and shares[6] == pytest.approx(1 / 3)
+    assert mean.colors[0].values == (0.0, 2.0, 2.0)  # the state most runs found
+    out = outputs_runs.joined([{"A": [1, 2]}, {"A": [3], "B": ["x"]}], ["one", "two"])
+    assert out == {"Run": ["one", "one", "two"], "A": [1, 2, 3], "B": ["", "", "x"]}
+
+
+def test_runs_read_together_share_the_players_memory(kinase, tmp_path, monkeypatch) -> None:
+    ctx = ToolContext(kinase)
+    record, shown = a_run(ctx, tmp_path)
+    (tmp_path / "second").mkdir()
+    second = a_second_run(ctx, tmp_path, shown.structure)
+    s = shown.structure
+    monkeypatch.setattr(played, "MEMORY", len(SHIFTS) * s.n_atoms * 12)  # one run fits alone
+    notes: list[str] = []
+    assert [made.stride for made in run._readers(ctx, [record], s, 0, notes)] == [1]
+    assert notes == []
+    both = run._readers(ctx, [record, second], s, 0, notes)
+    assert [made.stride for made in both] == [2, 2]
+    assert notes == ["every n-th frame was read so that the runs fit in memory together "
+                     "(every 2, every 2)"]  # fmt: skip

@@ -46,7 +46,7 @@ Qt-free: numpy and the structure.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -397,13 +397,15 @@ def analyse(
     stride: int = 1,
     progress: Callable[[int, int], None] | None = None,
     cancel: CancelToken | None = None,
+    joint: bool = True,
 ) -> Results:
     """Run *measures* over *frames* ``(k, n, 3)`` of *s*, :data:`frame_ps` apart in the run
     (before *stride*). *reference* is the structure's coordinates (its own by default), *active* its
     atoms in the run (its active atoms by default); *water*
     ``(k, m, 3)`` the oxygens of the run's own waters in each frame, for water bridges (None: the
     structure's own waters alone); *first* and *stride* say which frames of those read these
-    are, so the numbers match the player's."""
+    are, so the numbers match the player's. With *joint* False, PCA and cross-correlation
+    measures are left to :func:`ensemble`, which takes several runs' frames at once."""
     frames = np.asarray(frames)
     if frames.ndim != 3 or frames.shape[1:] != (s.n_atoms, 3) or not len(frames):
         raise ValueError(f"frames of {s.n_atoms} atoms are (k, n, 3), at least one")
@@ -416,7 +418,8 @@ def analyse(
     colors: list[t3.Colors] = []
     components: list[Components] = []
     correlations: list[Correlation] = []
-    work = [m for m in measures if m.measure.kind != OVERVIEW]
+    left = (OVERVIEW,) if joint else (OVERVIEW, PCA, DCCM)
+    work = [m for m in measures if m.measure.kind not in left]
     k = len(frames)
     for done, item in enumerate(work):
         check(cancel)
@@ -474,6 +477,38 @@ def _structural(s, item: Resolved, frames, active, first: int, stride: int, prog
     if m.kind == LIGAND_TORSIONS:
         return t3.ligand_torsions(item.labels, item.sets, frames)
     raise ValueError(f"no measure of kind {m.kind!r}")
+
+
+def ensemble(
+    s: Structure,
+    runs: Sequence[np.ndarray],
+    measures: Sequence[Resolved],
+    progress: Callable[[int, int], None] | None = None,
+    cancel: CancelToken | None = None,
+) -> tuple[tuple[Components, ...], tuple[Correlation, ...]]:
+    """The PCA and cross-correlation *measures* over every frame of several *runs* of *s* at
+    once (T4b): one average and one set of components for all of them, each run's scores kept
+    apart (:attr:`.pca.Principal.projections`)."""
+    components: list[Components] = []
+    correlations: list[Correlation] = []
+    work = [m for m in measures if m.measure.kind in (PCA, DCCM)]
+    for done, item in enumerate(work):
+        check(cancel)
+        if progress is not None:
+            progress(done, len(work))
+        if item.measure.kind == PCA:
+            components.append(components_of(s, item, runs, cancel=cancel))
+        else:
+            correlations.append(correlation_of(s, item, runs, cancel))
+    return tuple(components), tuple(correlations)
+
+
+def with_scores(results: Results, components: Sequence[Components], run: int) -> Results:
+    """*results* of one of several runs with the joint *components* and the run's scores on
+    them, as series (not plotted over time) after its own."""
+    scores = [Series(name, made.unit, made.found.projections[run][:, j], plot=False)
+              for made in components for j, name in enumerate(made.score_names())]  # fmt: skip
+    return replace(results, series=(*results.series, *scores), components=tuple(components))
 
 
 def components_of(

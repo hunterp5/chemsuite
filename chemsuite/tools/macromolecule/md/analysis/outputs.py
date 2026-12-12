@@ -247,12 +247,16 @@ def open_items_table(ctx: ToolContext, title: str, columns: dict[str, list], nam
 def open_summary_table(ctx: ToolContext, results: engine.Results, name: str):
     """A row per measure over time: its mean, SD, min, max, share within its cutoff, and where
     it settled, its effective samples, standard error and drift."""
-    columns = results.summary_columns()
-    for name in list(columns):
-        if all(v is None for v in columns[name]):
-            del columns[name]
+    return summary_table(ctx, results.summary_columns(), name)
+
+
+def summary_table(ctx: ToolContext, columns: dict[str, list], name: str):
+    """The summary *columns* in a window, those empty in every row left out."""
+    for column in list(columns):
+        if all(v is None for v in columns[column]):
+            del columns[column]
         else:
-            columns[name] = ["" if v is None else v for v in columns[name]]
+            columns[column] = ["" if v is None else v for v in columns[column]]
     return ctx.open_table(Table.from_values(columns), f"Summary of {name}")
 
 

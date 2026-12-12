@@ -345,6 +345,26 @@ user before anything changes.
       weights, scores found again when not kept, ±1 correlations, pooling about each run's
       mean), `test_md_measures.py` (the kinds; components 1–10) and `test_run.py` (tables,
       plots, colors and Play Mode end to end; the dialog and settings).
+
+    **T4b built 2026-12-12** (several runs of one protein).
+    - The pane's Run box became **Protein** and a ticked list of its **Runs**; its state saves
+      `runs` and still writes `run` (the first), which older documents restore from.
+    - `run.analyse_runs`: a reader per run with `played.MEMORY` split between them
+      (`played.reader(memory=)`), `engine.analyse(joint=False)` per run, then
+      `engine.ensemble` for every PCA and cross-correlation over all runs' frames;
+      `engine.with_scores` puts each run's scores on the joint components into its own
+      results. `outputs_runs.py` joins each table with a Run column first, draws a line per
+      run, and colors by values averaged over the runs (secondary structure: the state most
+      runs found).
+    - Gate 12's clause, measured by `md_analysis_bench.py --t4` on the 4UJ1 run's two halves
+      (500 frames each, measured as two runs; the second cached 4UJ1 run is not needed): RMSD,
+      PCA and cross-correlation of the α-carbons took **0.65 s** together against **0.84 s**
+      for the halves measured apart (median of 3), so no slower. Joined, the halves gave back
+      the whole run's ten largest eigenvalues within 8e-16 relative.
+    - Checked by `test_md_analysis.py` (ticking, restoring, another protein) and `test_run.py`
+      (two runs end to end: Run columns, lines and scatter by run, one PCA whose two runs'
+      identical first frames score the same; averaged colors; the memory split; two
+      proteins refused).
   - **T4b: several runs of one protein.** The pane's Run box becomes a Protein box and a
     checkable list of its runs (an old pane state's `run` still restores). One reader per run,
     the 512 MB cap shared (each run's stride raised to fit, and the status says so). Per-frame

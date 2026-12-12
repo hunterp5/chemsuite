@@ -18,6 +18,8 @@
 
 from __future__ import annotations
 
+from PySide6.QtCore import Qt
+
 from chemsuite.macromolecule.ui.md_analysis import STABILITY, AnalysisPanel, Calls, Run
 from chemsuite.macromolecule.workspace.events import Event
 from chemsuite.macromolecule.workspace.md_measures import (
@@ -60,7 +62,8 @@ def test_the_pane_lists_the_chosen_runs_proteins_measures(qtbot) -> None:
     qtbot.addWidget(panel)
     assert panel.run_key == "b" and panel.table.rowCount() == 1
     assert panel.table.item(0, 0).text() == "r" and panel.title() == "Trajectory Analysis · 1"
-    panel.run_box.setCurrentIndex(0)
+    assert panel.protein_box.count() == 2 and panel.run_list.count() == 1
+    panel.protein_box.setCurrentIndex(0)
     assert panel.protein == "1CRN" and panel.table.item(0, 2).text() == "atoms"
     panel.table.selectRow(0)
     assert panel.edit_button.isEnabled() and panel.remove.isEnabled()
@@ -72,14 +75,14 @@ def test_the_pane_lists_the_chosen_runs_proteins_measures(qtbot) -> None:
     panel.stride.setValue(5)
     panel.analyze()
     assert heard == [("edit", one.key), ("add", "1CRN", "angle"), ("preset", "1CRN", STABILITY),
-                     ("measured", "1CRN"), ("analyze", "a", 2.0, 5)]  # fmt: skip
+                     ("measured", "1CRN"), ("analyze", ["a"], 2.0, 5)]  # fmt: skip
     panel.remove_chosen()
     assert panel.table.rowCount() == 0 and not panel.analyze_button.isEnabled()
     assert panel.problem() == "Add something to measure"
-    assert panel.state() == {"run": "a"}
+    assert panel.state() == {"run": "a", "runs": ["a"]}
     runs.append(Run("c", "1CRN · later", "1CRN"))
-    changed.emit("c")  # a new run is listed
-    assert panel.run_box.count() == 3 and panel.run_key == "a"
+    changed.emit("c")  # a new run is listed, what was ticked kept
+    assert panel.run_list.count() == 2 and panel.run_keys == ["a"]
     panel.close_panel()
     changed.emit("")  # no longer heard
     assert panel.analyze() is None
@@ -91,3 +94,34 @@ def test_with_no_run_there_is_nothing_to_do(qtbot) -> None:
     assert panel.problem() == "This document has no run"
     assert not panel.add_button.isEnabled() and not panel.analyze_button.isEnabled()
     assert panel.state() == {}
+
+
+def test_several_runs_of_one_protein_are_ticked_together(qtbot) -> None:
+    measures = MdMeasures()
+    measures.add(Measure("", "1CRN", RMSD, "r", (AtomSet("name CA"), AtomSet("name CA"))))
+    runs = [Run("new", "1CRN · later", "1CRN"), Run("old", "1CRN · today", "1CRN"),
+            Run("x", "2X · today", "2X")]  # fmt: skip
+    heard: list = []
+    calls = Calls(
+        runs=lambda: list(runs),
+        problem=lambda keys, skip, stride: "" if len(keys) < 3 else "too many",
+        analyze=lambda keys, skip, stride: heard.append(keys),
+        add=lambda protein, kind: None,
+        edit=lambda measure: None,
+        preset=lambda protein, preset: None,
+        from_measurements=lambda protein: None,
+        describe=lambda measure: "",
+        settings=lambda measure: "",
+    )
+    panel = AnalysisPanel(measures, calls, ["old", "new"], changed)
+    qtbot.addWidget(panel)
+    assert panel.protein == "1CRN" and panel.run_keys == ["new", "old"]
+    assert panel.state() == {"run": "new", "runs": ["new", "old"]}
+    panel.analyze()
+    panel.tick([])
+    assert panel.problem() == "Tick a run to measure" and not panel.analyze_button.isEnabled()
+    panel.run_list.item(1).setCheckState(Qt.CheckState.Checked)  # heard through itemChanged
+    assert panel.run_keys == ["old"] and panel.analyze_button.isEnabled()
+    panel.fill_runs("x")  # another protein: its runs alone
+    assert panel.protein == "2X" and panel.run_keys == ["x"] and panel.run_list.count() == 1
+    assert heard == [["new", "old"]]

@@ -3213,7 +3213,8 @@ The frames are read as **Play** reads them: mapped onto the protein and fitted o
 
 | Control | What it does |
 |---|---|
-| **Run** | The run to measure; the list shows the measures of its protein. |
+| **Protein** | The protein whose runs are measured; the list shows its measures. |
+| **Runs** | The protein's runs, newest first: tick the ones to measure (the newest is ticked to start). Several ticked are measured together (below). |
 | **Add** | A new measure: RMSD, RMSF, Distance, Angle, Dihedral, Contacts, Radius of Gyration, SASA, Secondary Structure, Backbone Torsions, Ligand Torsions, PCA, Cross-Correlation or Overview. |
 | **Presets** | **Standard** adds an Overview of the first ligand. **Stability** adds the RMSD of the α-carbons, the RMSD of the ligand's heavy atoms fitted on its pocket (against the structure), the α-carbons' RMSF (coloring the protein), the radius of gyration of the protein's heavy atoms, the protein's SASA and secondary structure, and, with a ligand, the first ligand's SASA in the complex, its torsions and its hydrogen bonds (a Contacts measure of hydrogen bonds per atom pair with everything else, whose count is the number of hydrogen bonds in each frame). **Ligand Interactions** adds the first ligand's Contacts of every kind with everything else (the protein, metal ions, waters and other ligands, as the Overview counts them), coloring the protein by their occupancy. |
 | **From Measurements** | A distance, angle or dihedral for each measurement of two, three or four atoms made in the viewer on this protein (one already on the list is not added again). |
@@ -3221,7 +3222,7 @@ The frames are read as **Play** reads them: mapped onto the protein and fitted o
 | **Skip First** | Frames from the start of production left out while the complex settles (0 ns). |
 | **Stride** | Measure every n-th frame (1), which is faster on a long run. |
 | **Play Mode** | After an analysis with a PCA: plays one of its principal components over the protein in the models bar (below). |
-| **Analyze** | Measures the run in the background (shown in the **Jobs** list, where it can be stopped). |
+| **Analyze** | Measures the runs ticked in the background (shown in the **Jobs** list, where it can be stopped). |
 
 **Choosing atoms.** Each set of atoms is typed in the viewer's selection language
 (`resi 50-60 and name CA`, `chain A and backbone`, `resn ATP and not hydrogen`, a saved
@@ -3424,6 +3425,29 @@ Analyze is unavailable, with the reason in its tooltip, while a measure's text c
 names atoms no longer in the protein, or leaves a set with no atom in the run. If the protein is
 edited while the analysis runs, the tables still open, but nothing is colored and no rows are
 added.
+
+**Several runs together.** Ticking several runs of the protein (replicas, or a run and its
+extension) measures them in one go, with the same measures:
+
+- Every table holds every run's rows, one run after another, with a **Run** column first
+  (`1ATP · 2026-12-09 17:05`, as the list names it). The frames table's line plots draw one
+  line per run, and a PCA's scatter plot colors its points by run.
+- Each run is measured on its own, Skip First and Stride applied to each: an RMSD against the
+  first frame or the average uses that run's own, each run's frames are numbered from its own
+  start, the summary has a row per measure per run (where it settled read from that run
+  alone), and each run's Overview adds its own cluster rows.
+- A **PCA** is one analysis of every run's frames together: they are fitted onto one average
+  and share one set of components, so the runs' scores lie on the same axes and the scatter
+  plot shows which states each run visited. Its tables, and Play Mode, are those of the joint
+  analysis. A **Cross-Correlation** pools the runs: each atom's displacements are taken from
+  its mean place in its own run, so a run that drifted away does not read as motion.
+- The protein is colored by each residue's value averaged over the runs (RMSF, occupancy,
+  with 0 for a run in which a contact never formed, and SASA); a residue's secondary structure
+  is the state most of the runs found it in.
+- The runs share the memory one run's frames may take when played, so two long runs may each
+  be read every second frame where one alone is read whole; the status bar says so.
+
+Runs of different proteins are not measured together.
 
 ### Dock
 
