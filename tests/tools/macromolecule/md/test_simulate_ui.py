@@ -32,7 +32,7 @@ from chemsuite.macromolecule.simulate.config import Interpreter
 from chemsuite.macromolecule.simulate.dynamics import MdSpec
 from chemsuite.macromolecule.simulate.nonbonded import NonbondedSpec
 from chemsuite.macromolecule.ui.md_runs import TOOL_ID, Live, SimulationsPanel, details
-from chemsuite.macromolecule.workspace.md_runs import DONE, RUNNING, STOPPED, MdRunRecord
+from chemsuite.macromolecule.workspace.md_runs import DONE, RUNNING, STOPPED, MdRunRecord, MdRuns
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.md import minimise, played, simulate
 from chemsuite.tools.macromolecule.md.simulate import NVT, SimulateSettings
@@ -335,3 +335,14 @@ def test_a_real_run_from_the_app_keeps_its_frames(opened, qtbot, monkeypatch, tm
     measured = frames_analysis.analyse_frames(s, frames, made.frame_ps)  # and are measured
     assert measured.n_frames == 2 and measured.rmsd_protein[0] < 1e-4
     assert 0.0 < max(measured.rmsf) < 5.0
+
+
+def test_the_simulations_pane_can_be_as_narrow_as_its_widest_button(qtbot) -> None:
+    """Its buttons wrap, so a row of eight of them does not set the pane's minimum width."""
+    panel = SimulationsPanel(MdRuns())
+    qtbot.addWidget(panel)
+    buttons = (panel.stop, panel.extend, panel.play, panel.box, panel.water, panel.analyze,
+               panel.folder, panel.remove)  # fmt: skip
+    widest = max(b.minimumSizeHint().width() for b in buttons)
+    together = sum(b.sizeHint().width() for b in buttons)
+    assert panel.minimumSizeHint().width() < min(together / 2, widest + 120)

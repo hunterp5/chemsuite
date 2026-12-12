@@ -36,7 +36,6 @@ from dataclasses import dataclass
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QHBoxLayout,
     QHeaderView,
     QProgressBar,
     QPushButton,
@@ -46,6 +45,7 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.app.shell.metrics import splitter
+from chemsuite.app.widgets.flow_layout import FlowRow
 from chemsuite.app.widgets.panel import ToolPanel
 from chemsuite.macromolecule.simulate.dynamics import STEP_TITLES, MdSpec, Phase
 from chemsuite.macromolecule.simulate.pipeline import MdRun, resumable
@@ -294,16 +294,11 @@ class SimulationsPanel(ToolPanel):
         self.remove = QPushButton("Forget")
         self.remove.setToolTip("Take the run off this list; its files stay in their folder.")
         self.remove.clicked.connect(self.forget_run)
-        buttons = QHBoxLayout()
-        buttons.addWidget(self.stop)
-        buttons.addWidget(self.extend)
-        buttons.addWidget(self.play)
-        buttons.addWidget(self.box)
-        buttons.addWidget(self.water)
-        buttons.addWidget(self.analyze)
-        buttons.addStretch(1)
-        buttons.addWidget(self.folder)
-        buttons.addWidget(self.remove)
+        # wrapped, so the pane can be as narrow as its widest button
+        buttons = FlowRow()
+        for button in (self.stop, self.extend, self.play, self.box, self.water, self.analyze,
+                       self.folder, self.remove):  # fmt: skip
+            buttons.addWidget(button)
 
         split = splitter(Qt.Orientation.Vertical)
         split.addWidget(self.rows)
@@ -313,7 +308,7 @@ class SimulationsPanel(ToolPanel):
         layout.setContentsMargins(4, 4, 4, 4)
         layout.addWidget(split, 1)
         layout.addWidget(self.progress)
-        layout.addLayout(buttons)
+        layout.addWidget(buttons)
         self.fill()
 
     # -- contents -----------------------------------------------------------------------------
