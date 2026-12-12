@@ -8,7 +8,7 @@ and Density's V.
 **Status (2026-12-10):** T0 (this plan, the definitions and the gates) is written. **T1 is
 built (2026-12-10)** and meets gates 1–3 and 8 (results under T1 below). **T2 is built
 (2026-12-10)** (under T2 below). **T3 is built (2026-12-10)** and meets gates 4–7 (under T3
-below); T4 is not yet asked for.
+below). **T4 was asked for on 2026-12-12** and is planned under T4 below; its gates 9–12 are proposed, not yet frozen.
 
 ## Context
 
@@ -276,6 +276,69 @@ user before anything changes.
     frame, helix φ/ψ, χ1 wells, ATP's rotatable bonds), `test_md_measures.py` and `test_run.py`
     (the Stability preset end to end, its tables, plots, summary columns and colors; every new
     dialog).
-- **T4 (later, not yet asked for).** PCA and DCCM, dynamic selections, and several runs overlaid.
+- **T4: PCA, DCCM, several runs and dynamic selections** (asked for 2026-12-12). The user's
+  calls: a principal component is **played in the view**, not only tabled; runs are combined
+  **for one protein only** (replicas and extensions, whose atoms correspond exactly). Three
+  commits, T4a–T4c.
+  - **T4a: PCA, DCCM and playing a mode.**
+    - Two measure kinds, each with a measured set and a fit set: **PCA** (`components`, 3 by
+      default and at most 10; `weight`, none or mass; `color`) and **DCCM**.
+    - `simulate/analysis/pca.py` (numpy): frames fitted on the fit set to the iterated average
+      (`rmsd.average`, `rmsd.fitted`), the measured atoms centered; covariance unweighted by
+      default (cpptraj's `covar`), mass-weighted on request (`mwcovar`). An SVD of the
+      centered k × 3n matrix when k < 3n, else `eigh` of the covariance. Each eigenvector's
+      sign is fixed so its largest element is positive. Out: eigenvalues (Å²), variance and
+      cumulative %, each frame's projection on the kept PCs (Å), and each residue's share of
+      each mode (its atoms' squared loadings summed).
+    - **The mode on the whole structure:** each atom's displacement along PC *j* is the
+      least-squares regression of its fitted displacement on that PC's score,
+      d_i = Σ_t s_t (x_it − x̄_i) / Σ_t s_t², so side chains and the ligand move with the
+      backbone. The base is the frame nearest the average (the medoid), not the average, which
+      blurs rotamers.
+    - **DCCM** (Ichiye and Karplus, Proteins 1991, 11, 205): C_ij = ⟨Δr_i·Δr_j⟩ /
+      √(⟨Δr_i²⟩⟨Δr_j²⟩) on the fitted measured atoms; refused above 1,000 atoms.
+    - Outputs: PC columns in the frames table with a PC1–PC2 scatter colored by time and a
+      density plot of the same; a PCA table (PC, eigenvalue, variance, cumulative) with a bar
+      plot; a mode table (residue, each PC's share) that can color the protein; the DCCM as a
+      residue × residue table opened as a heatmap on `coolwarm` from −1 to 1.
+    - **Play Mode** in the pane (PC1…PCn of the last analysis): 40 frames of base + a·√λ·d,
+      a = 2 sin 2πt, played over the protein in the models bar like a run, never with a run at
+      once. Not saved.
+    - Not planned: linear mutual information, dihedral PCA.
+  - **T4b: several runs of one protein.** The pane's Run box becomes a Protein box and a
+    checkable list of its runs (an old pane state's `run` still restores). One reader per run,
+    the 512 MB cap shared (each run's stride raised to fit, and the status says so). Per-frame
+    and per-residue measures run per run; every table gains a Run column, line plots and the
+    PC scatter are colored by Run, the summary has a row per series per run. An RMSD's first
+    frame and average references are each run's own, the structure shared. **PCA is joint**
+    (every run's frames fitted to one common average, so the runs share axes); **DCCM pools
+    the runs' covariances**, each about its own run's mean. Colors use each per-residue value
+    averaged over the runs, and the status says so. One run alone gives T1–T3's output
+    unchanged.
+  - **T4c: dynamic selections.** `AtomSet.dynamic` (text only; written only when true, so
+    older documents read unchanged), an **Each Frame** box beside a text atom field.
+    `simulate/analysis/dynamic.py` compiles the selection once and evaluates it on each frame;
+    on a whole-box run it sees the run's water oxygens through T2's water pool, so
+    `water within 3.5 of $ligand` counts the run's own waters (the run's water is read
+    whenever a set is dynamic, with T2's memory fallback). Kinds that take it: **Count** (new:
+    the atoms, residues or waters a selection holds each frame), Distance, Angle and Dihedral
+    (centroids per frame), and Radius of Gyration. **Distance** also gains *between*: centroid
+    or **nearest** (the closest pair of the two sets). RMSD, RMSF, PCA and DCCM refuse it;
+    Contacts, SASA, Secondary Structure and the torsions keep fixed sets (later). A frame with
+    an empty set is NaN, skipped by the summary; over 10% NaN reports no equilibration.
+  - **Proposed gates** (to be frozen by the user), measured by
+    `md_analysis_bench.py --t4` on the cached 4UJ1 run (and a second run of it for T4b),
+    against cpptraj (`AmberTools26`) and MDTraj (`cs-md-bench`):
+
+    9. **PCA** (Cα fitted on Cα to the average): the top 10 eigenvalues within 1e-3 relative
+       of cpptraj's `matrix covar` with `diagmatrix`; the top 3 eigenvectors' |dot| ≥ 0.9999;
+       every projection within 1e-2 Å of cpptraj's `projection`, signs matched.
+    10. **DCCM**: every element within 1e-3 of cpptraj's `matrix correl` on the same frames.
+    11. **Dynamic selections**: per-frame counts of waters within 3.5 Å of the ligand (a
+        whole-box run) and of protein residues within 4 Å of it equal to MDTraj's
+        `compute_neighbors` on every frame; the nearest distance within 1e-3 Å of MDTraj's.
+    12. **Speed**: PCA and DCCM of 300 Cα × 10,000 frames under 2 s each, fitting included; a
+        dynamic water count under 10 s per 1,000 frames of a whole-box run; several runs no
+        slower than the sum of each alone.
 
 Each phase is one commit, with its user guide section and an entry here.

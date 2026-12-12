@@ -536,6 +536,29 @@ drawn"**: the user's decision of 2026-12-10. Phases, each one commit:
   `SimulateFields` is a QObject child of its dialog: a test that built the fields in a
   parentless dialog left to pytest-qt crashed a later test's setup under xdist (the test now
   destroys its dialog itself, `tests.gui.destroy_now`).
+- **S6, more shapes and sizes (planned 2026-12-12).** The user asked for a Solvate tool; since
+  Build System already solvates, they chose to extend it rather than add a second tool.
+  - Two shapes: **Rectangular** (each axis's extent plus twice the padding) and **Hexagonal
+    Prism** (a = b = the xy bounding circle's diameter plus twice the padding, c the z extent
+    plus twice the padding, γ = 120°).
+  - **Size by edges for every shape**: the edge of a cube, the lattice length d of a
+    dodecahedron or octahedron, a, b and c of a rectangular box, a and c of a hexagonal prism.
+    Today Edges makes a rectangular box whatever the shape, so an old system's `box` reads as
+    Rectangular, which is what it was built as.
+  - `periodic.box_for` gives the reduced box vectors, passed as `addSolvent(boxVectors=…)` for
+    the new shapes and edge sizes; the padded cube, dodecahedron and octahedron keep OpenMM's
+    own `padding` and `boxShape`.
+  - **Align to Box** (More Options; rectangular and hexagonal only) turns the complex's
+    principal axes onto x, y and z before solvation, the longest on z for the prism. S3 places
+    the solvent by a Kabsch fit and runs are fitted on Cα, so nothing downstream assumes the
+    protein's own frame; a built, shown and run aligned system checks it.
+  - The **nearest image** distance (the complex to its closest periodic copy) is kept in
+    `build.json` and shown in the Systems pane.
+  - No sphere or droplet (not periodic, so no PME); four-site waters stay S1b. `look/cell.py`
+    draws any lattice's Wigner-Seitz cell, so the new shapes draw unchanged.
+  - Gates: each shape's volume matches its formula; every complex atom is at least the padding
+    from every face, aligned or not; water density within 2% of the cube's at the same
+    padding; each shape builds and steps 100 steps under `-m openmm` without NaN.
 
 ## Verification
 
