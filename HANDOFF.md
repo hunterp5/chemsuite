@@ -68,7 +68,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
     ran on OpenMM's Reference platform (63 s a complex), which says nothing about the CPU
     platform the app will use; G1 reports the real number.
 
-- **Trajectory Analysis (2026-12-10, Windows): T0-T3 done; T4 (PCA/DCCM) not yet asked for.**
+- **Trajectory Analysis (2026-12-13, Windows): T0-T4 done (all planned phases).**
   - Plan approved: `docs/MD_ANALYSIS_PLAN.md` (phases T0–T4: T1 measures, T2 interaction
     occupancy between any two selections with water bridges, T3 stability and structure — Rg,
     SASA, secondary structure, φ/ψ/χ1, H-bond counts, equilibration — T4 PCA/DCCM, later).
@@ -87,6 +87,19 @@ other machine can pick it up. Update it at the end of a session that leaves work
     (`md_analysis_bench.py --t3`, WSL env `cs-md-bench` with MDTraj and pymbar). SASA misses
     its 30 ms/frame speed target (50.6 ms on 4UJ1). Owed by hand: the Stability preset on 4UJ1
     in the app.
+  - T4 built (2026-12-12; gates 9-12 frozen by the user and met, `md_analysis_bench.py --t4`):
+    T4a PCA and DCCM against cpptraj, Play Mode (a PC played in the models bar); T4b several
+    runs of one protein ticked together (Run column, one joint PCA, colors averaged); T4c
+    selections read on every frame (Each Frame), the Count measure, Distance Between Nearest
+    Atoms, against MDTraj (`scripts/review/md_dynamic_bench.py`). Owed by hand on 4UJ1: PCA and
+    DCCM, play PC1, two runs ticked, a Count of waters within 3.5 Å of the ligand.
+  - System Builder S6 built (2026-12-13, `docs/MD_PLAN.md`): rectangular and hexagonal boxes,
+    edges for every shape, Align to Box, the nearest image in the Systems pane. Padding now
+    means the least water to any face for every shape (the user's decision), so the cube,
+    dodecahedron and octahedron are as big as OpenMM's with twice the padding; chemsuite
+    computes the box vectors (`simulate/periodic.py`) and the worker passes them to
+    `addSolvent(boxVectors=…)`. Gates run under `-m openmm` (`test_worker_conditions.py`).
+    Owed by hand: Build System with each new shape, the box drawn, a few ps simulated.
 
 - **Density maps (2026-12-10, Windows): V0-V3 done; V4 next.**
   - Plan approved: `docs/DENSITY_PLAN.md` (phases V0–V5, ROADMAP §7a item 9). Measurements and
