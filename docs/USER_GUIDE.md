@@ -3014,10 +3014,10 @@ first minimized as **Minimize** does, in GBn2, unless **Minimize First** is unti
 
 | Setting | Default | What it changes |
 |---|---|---|
-| **Shape** | Rhombic dodecahedron | The periodic box: a cube, a rhombic dodecahedron or a truncated octahedron. For the same padding, a dodecahedron holds 29% less water than a cube and an octahedron 23% less. |
-| **Size** | Padding | **Padding** sizes the box by the water around the complex. **Edges** gives a rectangular box of three edges, whatever the shape. |
-| **Padding** | 10 Å | The water around the complex in every direction. |
-| **Edges** | 80 × 80 × 80 Å | The box's edges a, b and c, with **Size** at Edges. |
+| **Shape** | Rhombic dodecahedron | The periodic box: a cube, a rhombic dodecahedron, a truncated octahedron, a rectangular box or a hexagonal prism. For the same padding, a dodecahedron holds 29% less water than a cube and an octahedron 23% less. A rectangular box or a hexagonal prism suits an elongated protein, with **Align to Box**. |
+| **Size** | Padding | **Padding** sizes the box by the water around the complex. **Edges** gives the shape's own edges outright. |
+| **Padding** | 10 Å | The least water between the complex and any face of the box, so the complex is at least twice this from its own nearest image. |
+| **Edges** | 80 Å | With **Size** at Edges: a cube's edge; a dodecahedron's or octahedron's lattice length (the distance between neighboring images); a rectangular box's a, b and c; a hexagonal prism's side and height. |
 | **Cation**, **Anion** | Na⁺, Cl⁻ | The ions that neutralize the complex and make up the salt: Na⁺, K⁺, Li⁺, Rb⁺ or Cs⁺, and Cl⁻, Br⁻ or F⁻. |
 | **Salt** | 150 mM | The ions added beside the neutralizing ones. |
 | **Neutralize** | Ticked | Counter-ions that bring the net charge to zero. |
@@ -3025,6 +3025,17 @@ first minimized as **Minimize** does, in GBn2, unless **Minimize First** is unti
 | **Water** | TIP3P | TIP3P, TIP3P-FB, SPC/E or OPC3. ff14SB was fitted with TIP3P and ff19SB with OPC; another water runs, but is not what the force field was made with. The 12-6-4 metal model needs TIP3P. |
 | **Minimize First** (More Options) | Ticked | Minimize the complex in implicit solvent before it goes in the box. |
 | **Platform** (More Options) | Auto | Where the minimization runs. |
+| **Align to Box** (More Options) | Unticked | Rectangular box and hexagonal prism only: the complex is turned so its principal axes lie along the box's, the longest along z, which shrinks the box around an elongated protein. A protein that tumbles during a long run can then come nearer its own image across the short sides; the run's frames are fitted onto the protein as shown, so the turn is never seen. |
+
+**How the box is sized.** The padded box is centered on the middle of the complex's bounding
+box. A cube, dodecahedron or octahedron is sized by the sphere about that center through the
+farthest atom: its faces nearest the center lie half a lattice length out, so the lattice
+length is the sphere's diameter plus twice the padding. A rectangular box is the complex's
+extent plus twice the padding along each axis. A hexagonal prism's side is twice the farthest
+atom's distance from the center's z axis plus twice the padding (its faces lie half a side
+out), and its height the z extent plus twice the padding. Systems built before 13 December 2026
+were sized with OpenMM's own padding, which leaves half as much water at the faces; a box of
+edges built then was always rectangular, and still reads so.
 
 When the system is built it is shown over its protein, with its box and water, and listed in
 the [Systems](#systems) pane. The settings are remembered until chemsuite closes.
@@ -3169,10 +3180,12 @@ stopped, failed, or cut off by chemsuite or the computer closing can go on from 
 **Systems** (Tools ▸ Systems) is a pane beside the viewer. It lists the solvated systems built
 in the document, newest first, each with its box and how much water went in. The systems are
 saved with the document, and their files stay in chemsuite's cache folder. Below the list are
-the chosen system's box, ions, force fields, what was added and where its files are.
+the chosen system's box, ions, force fields, what was added, its **Nearest Image** (how close
+the complex came to its own periodic copy as built) and where its files are.
 
 - **Show Box** draws the periodic box around the system's protein as the shape it was built
-  as: a cube, a rhombic dodecahedron or a truncated octahedron. The box is placed by fitting
+  as: a cube, a rhombic dodecahedron, a truncated octahedron, a rectangular box or a hexagonal
+  prism. The box is placed by fitting
   the system's protein onto the one shown, so it follows the protein wherever it is drawn.
 - **Show Solvent** draws the water as wire and the ions as balls. Each molecule is drawn at
   its periodic image nearest the protein, so the water fills the box's own shape. The solvent

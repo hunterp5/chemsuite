@@ -19,12 +19,12 @@
 from __future__ import annotations
 
 from chemsuite.app.document.tools import ToolContext
-from chemsuite.macromolecule.simulate.solvate import CUBE, OCTAHEDRON
+from chemsuite.macromolecule.simulate.solvate import HEXAGONAL, OCTAHEDRON, RECTANGULAR
 from chemsuite.macromolecule.simulate.spec import FF19SB, SPCE
 from chemsuite.macromolecule.ui.md_systems import SystemsPanel
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.md import simulate, system
-from chemsuite.tools.macromolecule.md.build_dialog import EDGES, PADDED, BuildDialog
+from chemsuite.tools.macromolecule.md.build_dialog import BY_EDGES, PADDED, BuildDialog
 from chemsuite.tools.macromolecule.md.simulate_dialog import DEFAULTS, SimulateDialog
 from chemsuite.tools.macromolecule.md.system import BuildSettings
 from tests.gui import gui
@@ -57,12 +57,22 @@ def test_the_dialog_gives_the_settings_chosen(opened, monkeypatch) -> None:  # n
     try:
         assert dialog.size.value() == PADDED and dialog.shape.isEnabled()
         assert dialog.settings() == chosen
-        dialog.size.set_value(EDGES)  # a rectangular box: the shape does not apply
-        assert not dialog.shape.isEnabled() and not dialog.padding.isEnabled()
+        assert not dialog.align.isEnabled()  # an octahedron has no long side
+        dialog.size.set_value(BY_EDGES)  # the shape's own edges: an octahedron's one length
+        assert dialog.shape.isEnabled() and not dialog.padding.isEnabled()
+        assert [e.isVisibleTo(dialog) for e in dialog.edges] == [True, False, False]
         made = dialog.settings()
-        assert made.shape == CUBE and made.box == (80.0, 80.0, 80.0)
+        assert made.shape == OCTAHEDRON and made.box == (80.0, 80.0, 80.0)
         dialog.edges[2].setValue(95.0)
-        assert dialog.settings().box == (80.0, 80.0, 95.0)
+        dialog.shape.setCurrentIndex(dialog.shape.findData(RECTANGULAR))
+        assert dialog.settings().box == (80.0, 80.0, 95.0) and dialog.align.isEnabled()
+        dialog.shape.setCurrentIndex(dialog.shape.findData(HEXAGONAL))
+        dialog.edges[1].setValue(60.0)  # hidden: a prism's two sides are one length
+        assert [e.isVisibleTo(dialog) for e in dialog.edges] == [True, False, True]
+        dialog.align.setChecked(True)
+        made = dialog.settings()
+        assert made.box == (80.0, 80.0, 95.0) and made.align
+        assert made.solvation().align
     finally:
         dialog.close()
 
@@ -79,7 +89,8 @@ def test_a_system_built_is_shown_then_simulated_from_its_pane(
     prepare(opened, qtbot)
     monkeypatch.setenv("CHEMSUITE_CACHE_DIR", str(tmp_path))
     builder = BuildDialog(ctx)
-    builder.size.set_value(EDGES)
+    builder.shape.setCurrentIndex(builder.shape.findData(RECTANGULAR))
+    builder.size.set_value(BY_EDGES)
     assert builder.problem() == "" and builder.verb() == "Build 1CRN"
     simulating = SimulateDialog(ctx)  # open while the system is built: it is listed when ready
     assert [simulating.system.itemData(i) for i in range(simulating.system.count())] == [DEFAULTS]

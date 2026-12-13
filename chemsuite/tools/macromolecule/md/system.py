@@ -36,6 +36,7 @@ from chemsuite.app.shell.jobs import Job
 from chemsuite.macromolecule.simulate import build, pipeline
 from chemsuite.macromolecule.simulate.pipeline import BuiltSystem
 from chemsuite.macromolecule.simulate.solvate import (
+    ALIGNABLE,
     DODECAHEDRON,
     IONIC_STRENGTH,
     PADDING,
@@ -69,7 +70,7 @@ class BuildSettings:
 
     shape: str = DODECAHEDRON
     padding: float = PADDING  # Å of water around the complex, unless *box* is given
-    box: tuple[float, float, float] | None = None  # Å, the edges outright
+    box: tuple[float, float, float] | None = None  # Å, the shape's edges outright
     positive: str = "Na+"
     negative: str = "Cl-"
     salt_mm: float = IONIC_STRENGTH * 1000.0  # beside the counter-ions
@@ -79,6 +80,7 @@ class BuildSettings:
     small_molecule: str = SAGE
     minimize: bool = True  # minimized in implicit solvent before it goes in the box
     platform: str = ""  # where the minimization runs ("" the fastest that works)
+    align: bool = False  # the complex's principal axes turned onto a rectangular box's or prism's
 
     def solvation(self) -> SolvationSpec:
         """Raises :class:`~chemsuite.macromolecule.simulate.spec.SpecError` for a box that
@@ -86,7 +88,7 @@ class BuildSettings:
         return SolvationSpec(
             padding=self.padding, box=self.box, shape=self.shape, positive=self.positive,
             negative=self.negative, ionic_strength=self.salt_mm / 1000.0,
-            neutralize=self.neutralize,
+            neutralize=self.neutralize, align=self.align and self.shape in ALIGNABLE,
         )  # fmt: skip
 
     def forcefield(self) -> ForceFieldSpec:
@@ -128,7 +130,8 @@ class BuildSettings:
         minimize = saved.get("minimize")
         return cls(box.shape, box.padding, box.box, box.positive, box.negative,
                    box.ionic_strength * 1000.0, box.neutralize, ff.protein, ff.water,
-                   ff.small_molecule, minimize if isinstance(minimize, bool) else True)  # fmt: skip
+                   ff.small_molecule, minimize if isinstance(minimize, bool) else True,
+                   align=box.align)  # fmt: skip
 
 
 _last = BuildSettings()  # remembered for the session

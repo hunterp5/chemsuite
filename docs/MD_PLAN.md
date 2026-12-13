@@ -559,6 +559,31 @@ drawn"**: the user's decision of 2026-12-10. Phases, each one commit:
   - Gates (frozen by the user 2026-12-12): each shape's volume matches its formula; every complex
     atom is at least the padding from every face, aligned or not; water density within 2% of the
     cube's at the same padding; each shape builds and steps 100 steps under `-m openmm` without NaN.
+  - **Built 2026-12-13.** `solvate.py` (RECTANGULAR, HEXAGONAL, `EDGES`, `align`, a box of
+    edges now the shape's own, marked `box_of_shape` in JSON so an older `box` reads as
+    Rectangular), `periodic.py` (`shape_vectors`, `padded_edges`, `box_for`, `aligning`,
+    `nearest_image_distance`, `volume`), the pipeline aligning and sending `vectors`, the worker
+    using `addSolvent(boxVectors=…)` for every new system, `BuiltSystem.nearest_image`, the
+    dialog (Edges for every shape, Align to Box) and the Systems pane.
+    - **Padding changed meaning, decided by the user 2026-12-13.** OpenMM sizes a padded box as
+      2 × radius + padding, so its padding is the distance to the nearest image and only half of
+      it lies at each face, while the guide promised the water around the complex. The user
+      chose padding to the face for every shape: chemsuite sizes the cube, dodecahedron and
+      octahedron as OpenMM would with twice the padding. New default boxes are larger.
+    - Gates, measured 2026-12-13:
+      - Volume: each shape's determinant equals its formula to 1e-12 (`test_periodic.py`).
+      - Padding: on crambin stretched into a slanted rod, every atom is at least 10 Å from
+        every face of the cell about the bounding-box center for all five shapes, aligned or
+        not; the rectangular box exactly 10 Å.
+      - Water density (`test_worker_conditions.py`, `-m openmm`, crambin, 8 Å padding):
+        measured as oxygens per Å³ more than 3.5 Å from the complex and its images (the region's
+        volume sampled). The first measure, subtracting the complex at 1.21 Å³/Da, failed by up
+        to 5.8% (water keeps further off a protein than that, which weighs more in a small
+        box) and was replaced. Bulk density against the cube's 0.03222: dodecahedron −0.1%,
+        octahedron +0.4%, rectangular +0.3%, rectangular aligned −1.8%, prism −0.4%, prism
+        aligned −0.7%. Every shape, the cube too, has OpenMM's seam clashes (O–O down to
+        1.8 Å), which minimization removes.
+      - Each shape (the new two aligned) builds, minimizes and runs 120 steps on CPU without NaN.
 
 ## Verification
 

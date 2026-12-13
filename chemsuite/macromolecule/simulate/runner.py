@@ -269,9 +269,11 @@ class Simulator(LineWorker):
         xyz: np.ndarray,
         solvation: SolvationSpec | None = None,
         cancel: CancelToken | None = None,
+        vectors: np.ndarray | None = None,
     ) -> tuple[SystemSpec, np.ndarray, Solvated]:
         """*system* put in a box of water with counter-ions: the solvated spec, its positions
-        (Å, in the new spec's order) and what was added.
+        (Å, in the new spec's order) and what was added. *vectors* (3, 3, Å) are the box's
+        (:func:`~.periodic.box_for`); without them the worker sizes it as *solvation* says.
 
         The original atoms keep their order and come first, so their uids still name them and
         everything after is an atom the run added (:data:`~.trajectory.ADDED`).
@@ -282,6 +284,8 @@ class Simulator(LineWorker):
             "solvation": (solvation or SolvationSpec()).to_json(),
             "positions": np.asarray(xyz, dtype=np.float64).reshape(-1).tolist(),
         }
+        if vectors is not None:
+            body["vectors"] = np.asarray(vectors, dtype=np.float64).reshape(9).tolist()
         reply = self._ok(self.request("solvate", body, timeout=WORK_TIMEOUT_S, cancel=cancel))
         solvated = SystemSpec.from_json(reply["system"])
         positions = np.asarray(reply["positions"], dtype=np.float64).reshape(-1, 3)

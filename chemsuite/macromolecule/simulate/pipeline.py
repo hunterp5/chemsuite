@@ -47,12 +47,12 @@ import numpy as np
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.macromolecule.structure.model import Structure
 
-from . import build
+from . import build, periodic
 from .dynamics import EQUILIBRATE, HEAT, MINIMIZE, PRODUCE, MdResult, MdSpec
 from .minimise import free_atoms, metal_contacts, minimise
 from .restraints import RestraintSpec, RunRestraint, for_run
 from .runner import Checkpointing, Resumed, Simulator
-from .solvate import Solvated, SolvationSpec
+from .solvate import ALIGNABLE, Solvated, SolvationSpec
 from .spec import (
     EXPLICIT,
     TIP3P,
@@ -212,6 +212,9 @@ class BuiltSystem:
     #: the (metal, atom) pairs that hold each transition metal, after minimization (D6)
     metal_contacts: tuple[tuple[int, int], ...] = ()
     minimized: bool = True
+    #: how close the complex came to its own nearest periodic image as built (Å; 0: not known,
+    #: a system built before S6)
+    nearest_image: float = 0.0
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -222,6 +225,7 @@ class BuiltSystem:
             "net_charge": self.net_charge,
             "metal_contacts": [[i, j] for i, j in self.metal_contacts],
             "minimized": self.minimized,
+            "nearest_image": self.nearest_image,
         }
 
     @classmethod
@@ -243,10 +247,13 @@ class BuiltSystem:
             if isinstance(p, list) and len(p) == 2 and all(type(v) is int for v in p)
         ) if isinstance(pairs, list) else ()  # fmt: skip
         minimized = saved.get("minimized", True)
+        near = saved.get("nearest_image", 0.0)
+        near_ok = isinstance(near, (int, float)) and not isinstance(near, bool) and near >= 0
         return cls(
             Path(folder), forcefield, solvation, Solvated.from_json(saved.get("added")), atoms,
             float(charge) if isinstance(charge, (int, float)) else 0.0, contacts,
             minimized if isinstance(minimized, bool) else True,
+            float(near) if near_ok else 0.0,
         )  # fmt: skip
 
 
@@ -322,14 +329,20 @@ def build_system(
     made = (charged.n_atoms, float(charged.net_charge))
     if progress is not None:
         progress(SOLVATE)
+    if solvation.align and solvation.shape in ALIGNABLE:  # the complex's long axis on the box's
+        rotation, center = periodic.aligning(start)
+        start = (start - center) @ rotation.T + center
+    vectors = periodic.box_for(solvation, start)
     try:
-        solvated, xyz, added = worker.solvate(charged, water, start, solvation, cancel=cancel)
+        solvated, xyz, added = worker.solvate(charged, water, start, solvation, vectors=vectors,
+                                              cancel=cancel)  # fmt: skip
     except Cancelled:
         raise Cancelled(made) from None
     # each transition metal held by the contacts it has after minimization (D6, stage 1)
     held = metal_contacts(charged, start, free_atoms(charged, built), TRANSITION_METALS)
     out = BuiltSystem(folder, water, solvation, added, charged.n_atoms,
-                      float(charged.net_charge), tuple(held), minimize)  # fmt: skip
+                      float(charged.net_charge), tuple(held), minimize,
+                      periodic.nearest_image_distance(start, vectors))  # fmt: skip
     (folder / SYSTEM).write_text(json.dumps(solvated.to_json()), encoding="utf-8")
     np.save(folder / START, xyz.astype(np.float32))
     (folder / BUILD).write_text(json.dumps(out.to_json()), encoding="utf-8")

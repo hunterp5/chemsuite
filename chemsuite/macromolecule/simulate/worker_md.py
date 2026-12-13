@@ -119,7 +119,16 @@ def solvate(request):
     start = [_vec3(flat, i) for i in range(n)] * unit.angstrom
     modeller = app.Modeller(topology, start)
     box = wanted.get("box")
-    if box:
+    vectors = request.get("vectors")
+    if vectors:  # the box chemsuite sized (S6): any shape, padded or by its edges
+        modeller.addSolvent(
+            forcefield, model=water,
+            boxVectors=tuple(_vec(vectors[3 * k: 3 * k + 3]) for k in range(3)) * unit.angstrom,
+            positiveIon=wanted["positive"], negativeIon=wanted["negative"],
+            ionicStrength=float(wanted["ionic_strength"]) * unit.molar,
+            neutralize=bool(wanted["neutralize"]), residueTemplates=templates,
+        )
+    elif box:
         modeller.addSolvent(
             forcefield, model=water,
             boxSize=_vec(box) * unit.angstrom,

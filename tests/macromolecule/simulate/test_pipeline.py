@@ -57,8 +57,9 @@ class _Worker:
         self.stop_in = stop_in
         self.asked: list[str] = []
 
-    def solvate(self, system, forcefield, xyz, solvation, cancel=None):
+    def solvate(self, system, forcefield, xyz, solvation, cancel=None, vectors=None):
         self.asked.append(f"solvate {forcefield.water} {solvation.padding:g}")
+        self.vectors, self.placed = vectors, np.array(xyz)
         if self.stop_in == SOLVATE:
             raise Cancelled(None)
         bigger = replace(
@@ -225,6 +226,36 @@ def test_a_built_system_is_kept_and_runs_from_a_folder_of_its_own(tmp_path, mini
     assert saved["forcefield"]["water"] == SPCE and saved["complex_atoms"] == 5
     assert read_run(tmp_path / "run") == run and not (tmp_path / "system" / RUN).exists()
     assert pipeline.resumable(tmp_path / "run") is not None
+
+
+def test_a_system_is_aligned_to_its_box_and_built_in_the_vectors_chemsuite_sizes(
+    tmp_path, monkeypatch
+) -> None:
+    from chemsuite.macromolecule.simulate import periodic
+    from chemsuite.macromolecule.simulate.solvate import RECTANGULAR
+
+    system = _system()
+    # a rod of five atoms along a slanted line
+    rod = np.outer(np.arange(system.n_atoms, dtype=float) * 4.0, [1.0, 2.0, 2.0]) / 3.0
+    rod += np.array([0.3, -0.2, 0.1]) * np.arange(system.n_atoms)[:, None] ** 2
+    monkeypatch.setattr(pipeline, "minimise", lambda *a, **k: SimpleNamespace(
+        system=system, result=SimpleNamespace(xyz=rod)))  # fmt: skip
+    worker = _Worker()
+    box = SolvationSpec(padding=10.0, shape=RECTANGULAR, align=True)
+    made = pipeline.build_system(worker, None, system, tmp_path, solvation=box)
+    placed = worker.placed
+    extent = np.ptp(placed, axis=0)
+    assert extent[2] == extent.max()  # the rod's long axis on z
+    np.testing.assert_allclose(worker.vectors, periodic.box_for(box, placed))
+    assert worker.vectors[2, 2] == pytest.approx(extent[2] + 20.0)
+    near = periodic.nearest_image_distance(placed, worker.vectors)
+    assert made.nearest_image == pytest.approx(near)
+    assert pipeline.read_built(tmp_path).nearest_image == made.nearest_image
+    # unaligned, the rod goes in as it lies
+    worker = _Worker()
+    pipeline.build_system(worker, None, system, tmp_path / "plain",
+                          solvation=SolvationSpec(shape=RECTANGULAR))  # fmt: skip
+    np.testing.assert_allclose(worker.placed, rod)
 
 
 def test_a_built_system_whose_files_are_gone_or_damaged_reads_as_none(tmp_path, minimized) -> None:

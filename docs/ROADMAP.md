@@ -1081,7 +1081,8 @@ pip extra.
    the Overview — on atoms typed in the selection language or taken from the viewer, matching
    cpptraj within 1e-4 Å; T2 (interaction occupancy) and T3 (stability and structure) followed, and
    **T4 (PCA, cross-correlation and playing a component; several runs of one protein; selections
-   read on every frame), built 2026-12-12**. **D3,
+   read on every frame), built 2026-12-12**; Build System S6 (rectangular and hexagonal boxes,
+   edges for every shape, Align to Box, padding to the face) built 2026-12-13. **D3,
    restraints from a selection, built 2026-12-07**: holds, freezes and distances kept on the
    protein, drawn in the view and on for the whole of every run. **D5, checkpoints and the GPU
    per run, built 2026-12-08**: Resume and Extend… from a portable checkpoint, and a Platform

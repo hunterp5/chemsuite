@@ -34,7 +34,13 @@ import pytest
 from chemsuite.macromolecule.simulate import build, spec
 from chemsuite.macromolecule.simulate.dynamics import MdSpec
 from chemsuite.macromolecule.simulate.nonbonded import NonbondedSpec
-from chemsuite.macromolecule.simulate.solvate import NEGATIVE, POSITIVE, SolvationSpec
+from chemsuite.macromolecule.simulate.solvate import (
+    ALIGNABLE,
+    NEGATIVE,
+    POSITIVE,
+    SHAPES,
+    SolvationSpec,
+)
 from chemsuite.macromolecule.simulate.spec import EXPLICIT_WATERS, ForceFieldSpec
 from chemsuite.macromolecule.simulate.trajectory import frames
 
@@ -144,3 +150,82 @@ def test_the_cutoff_and_tolerance_reach_an_explicit_system(worker, crambin, tmp_
     found = json.loads(answer.read_text())
     assert found["cutoff"] == pytest.approx(12.0)
     assert found["tolerance"] == pytest.approx(1e-5)
+
+
+def _water_density(solvated, xyz, beyond: float = 3.5) -> float:
+    """Water oxygens per Å³ of the box more than *beyond* Å from the complex (or any of its
+    images), the volume found from 200,000 points sampled in the cell: the bulk water, the same
+    in every shape when water is placed alike. (Subtracting the complex at a protein's partial
+    specific volume was tried first: water keeps further off than that, which reads as thinner
+    water in a small box.)"""
+    import itertools
+
+    from scipy.spatial import cKDTree
+
+    from chemsuite.macromolecule.simulate import periodic
+
+    vectors = np.asarray(solvated.box, np.float64)
+    shifts = np.array(list(itertools.product((-1, 0, 1), repeat=3))) @ vectors
+    n = sum(1 for uid in solvated.uid if uid >= 0)
+    solute = cKDTree((xyz[:n][None] + shifts[:, None]).reshape(-1, 3))
+    oxygens = [i for i in range(n, solvated.n_atoms)
+               if solvated.element[i] == 8 and solvated.name[i] == "O"]  # fmt: skip
+    placed = np.mod(xyz[oxygens] @ np.linalg.inv(vectors), 1.0) @ vectors
+    points = np.random.default_rng(0).random((200_000, 3)) @ vectors
+    far_water = np.isinf(solute.query(placed, distance_upper_bound=beyond)[0]).sum()
+    far_share = np.isinf(solute.query(points, distance_upper_bound=beyond)[0]).mean()
+    return far_water / (periodic.volume(vectors) * far_share)
+
+
+@pytest.fixture
+def cube_density(worker, crambin):  # noqa: F811
+    system = build.system_spec(crambin.structure, crambin.states)
+    ff = ForceFieldSpec(protein=spec.FF14SB, water="tip3p", solvent=spec.EXPLICIT)
+    charged = worker.charges(system, ff)
+    start = build.positions(crambin.structure, charged)
+    box = SolvationSpec(padding=8.0, shape="cube")
+    solvated, xyz, _added = worker.solvate(charged, ff, start, box,
+                                           vectors=periodic_box(box, start))  # fmt: skip
+    return _water_density(solvated, xyz)
+
+
+def periodic_box(box, start):
+    from chemsuite.macromolecule.simulate import periodic
+
+    return periodic.box_for(box, start)
+
+
+@pytest.mark.parametrize("shape", SHAPES)
+def test_each_box_shape_holds_water_as_densely_as_a_cube_and_runs(
+    worker,  # noqa: F811
+    crambin,
+    cube_density,
+    shape,
+    tmp_path,
+) -> None:
+    """S6's gates: the box built is the one asked for, its water as dense as the cube's within
+    2%, and 100 steps and more run from it without a NaN."""
+    from chemsuite.macromolecule.simulate import periodic
+
+    system = build.system_spec(crambin.structure, crambin.states)
+    ff = ForceFieldSpec(protein=spec.FF14SB, water="tip3p", solvent=spec.EXPLICIT)
+    charged = worker.charges(system, ff)
+    start = build.positions(crambin.structure, charged)
+    box = SolvationSpec(padding=8.0, shape=shape, align=shape in ALIGNABLE)
+    if box.align:
+        rotation, center = periodic.aligning(start)
+        start = (start - center) @ rotation.T + center
+    vectors = periodic.box_for(box, start)
+    solvated, xyz, _added = worker.solvate(charged, ff, start, box, vectors=vectors)
+    np.testing.assert_allclose(np.asarray(solvated.box), vectors, atol=1e-3)
+    density = _water_density(solvated, xyz)
+    assert density == pytest.approx(cube_density, rel=0.02), (shape, density, cube_density)
+    protocol = MdSpec(heat_ps=0.12, equilibrate_ps=0.12, produce_ps=0.24, frame_ps=0.12,
+                      report_ps=0.12, minimize_iterations=100, seed=3)  # fmt: skip
+    path = tmp_path / "run.dcd"
+    result = worker.md(solvated, ff, xyz, protocol, path, platform="CPU")
+    steps = (protocol.heat_ps + protocol.equilibrate_ps + protocol.produce_ps) * 1000
+    assert steps / protocol.timestep_fs >= 100
+    assert result.produced is not None and np.isfinite(result.produced.energy)
+    got = frames(path)
+    assert len(got) == 2 and np.isfinite(got.xyz).all()

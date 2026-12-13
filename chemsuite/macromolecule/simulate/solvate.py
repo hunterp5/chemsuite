@@ -40,12 +40,21 @@ from typing import Any
 
 from .spec import SpecError
 
-#: box shapes ``addSolvent`` will build; a rhombic dodecahedron holds the least water for a
-#: given padding, so it is the default for a globular protein
+#: box shapes: a rhombic dodecahedron holds the least water for a given padding, so it is the
+#: default for a globular protein; a rectangular box or a hexagonal prism suits an elongated
+#: one, turned onto the box's axes (S6). The box's vectors are
+#: :func:`~.periodic.box_for`'s, handed to ``addSolvent``
 CUBE, DODECAHEDRON, OCTAHEDRON = "cube", "dodecahedron", "octahedron"
-SHAPES = (CUBE, DODECAHEDRON, OCTAHEDRON)
+RECTANGULAR, HEXAGONAL = "rectangular", "hexagonal"
+SHAPES = (CUBE, DODECAHEDRON, OCTAHEDRON, RECTANGULAR, HEXAGONAL)
 SHAPE_TITLES = {CUBE: "Cube", DODECAHEDRON: "Rhombic Dodecahedron",
-                OCTAHEDRON: "Truncated Octahedron"}  # fmt: skip
+                OCTAHEDRON: "Truncated Octahedron", RECTANGULAR: "Rectangular",
+                HEXAGONAL: "Hexagonal Prism"}  # fmt: skip
+#: the shapes Align to Box applies to: those whose edges differ along the axes
+ALIGNABLE = (RECTANGULAR, HEXAGONAL)
+#: how many edge lengths size each shape: a cube's edge, a dodecahedron's or octahedron's
+#: lattice length, a rectangular box's three edges, a hexagonal prism's side and height
+EDGES = {CUBE: 1, DODECAHEDRON: 1, OCTAHEDRON: 1, RECTANGULAR: 3, HEXAGONAL: 2}
 
 #: the ions offered, as OpenMM names them. Monovalent only: ``Modeller.addSolvent`` takes no
 #: other kind ("only monovalent ions are currently supported"), and a divalent counter-ion would
@@ -65,9 +74,12 @@ IONIC_STRENGTH = 0.15
 class SolvationSpec:
     """The box to put the complex in.
 
-    *padding* is the shell of water around it in ångströms, used unless *box* names the edge
-    lengths outright. *ionic_strength* is molar, and *neutralize* adds whatever counter-ions the
-    net charge needs on top of that salt.
+    *padding* is the least water between the complex and any face of the box, in ångströms,
+    used unless *box* names the shape's edge lengths outright: ``(e, e, e)`` for a cube,
+    ``(d, d, d)`` for a dodecahedron's or octahedron's lattice length, ``(a, b, c)`` for a
+    rectangular box and ``(a, a, c)`` for a hexagonal prism. *align* turns the complex's
+    principal axes onto the box's (a rectangular box or prism only). *ionic_strength* is molar,
+    and *neutralize* adds whatever counter-ions the net charge needs on top of that salt.
     """
 
     padding: float = PADDING
@@ -77,6 +89,7 @@ class SolvationSpec:
     negative: str = "Cl-"
     ionic_strength: float = IONIC_STRENGTH
     neutralize: bool = True
+    align: bool = False
 
     def __post_init__(self) -> None:
         if self.shape not in SHAPES:
@@ -92,6 +105,10 @@ class SolvationSpec:
                 raise SpecError("Padding is positive")
         elif len(self.box) != 3 or min(self.box) <= 0:
             raise SpecError("A box is three positive edge lengths")
+        elif EDGES[self.shape] == 1 and len(set(self.box)) != 1:
+            raise SpecError(f"A {SHAPE_TITLES[self.shape].lower()} has one edge length")
+        elif self.shape == HEXAGONAL and self.box[0] != self.box[1]:
+            raise SpecError("A hexagonal prism's two sides are one length")
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -102,6 +119,9 @@ class SolvationSpec:
             "negative": self.negative,
             "ionic_strength": self.ionic_strength,
             "neutralize": self.neutralize,
+            "align": self.align,
+            # a box of edges is the shape's own (S6); before, it was always rectangular
+            "box_of_shape": True,
         }
 
     @classmethod
@@ -119,14 +139,19 @@ class SolvationSpec:
         padding = saved.get("padding", d.padding)
         strength = saved.get("ionic_strength", d.ionic_strength)
         neutralize = saved.get("neutralize", d.neutralize)
+        align = saved.get("align", d.align)
+        shape = _text(saved.get("shape"), SHAPES, d.shape)
+        if box is not None and saved.get("box_of_shape") is not True:
+            shape = RECTANGULAR  # an older chemsuite built any box of edges as a rectangle
         return cls(
             float(padding) if _is(padding, float) else d.padding,
             box,
-            _text(saved.get("shape"), SHAPES, d.shape),
+            shape,
             _text(saved.get("positive"), POSITIVE, d.positive),
             _text(saved.get("negative"), NEGATIVE, d.negative),
             float(strength) if _is(strength, float) else d.ionic_strength,
             bool(neutralize) if isinstance(neutralize, bool) else d.neutralize,
+            align is True and shape in ALIGNABLE,
         )
 
 

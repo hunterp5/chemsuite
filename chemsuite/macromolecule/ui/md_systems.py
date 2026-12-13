@@ -42,7 +42,7 @@ from PySide6.QtWidgets import (
 from chemsuite.app.shell.metrics import splitter
 from chemsuite.app.widgets.panel import ToolPanel
 from chemsuite.macromolecule.simulate.pipeline import BuiltSystem
-from chemsuite.macromolecule.simulate.solvate import SHAPE_TITLES, SolvationSpec
+from chemsuite.macromolecule.simulate.solvate import EDGES, HEXAGONAL, SHAPE_TITLES, SolvationSpec
 from chemsuite.macromolecule.simulate.spec import WATER_TITLES, ForceFieldSpec, SpecError
 from chemsuite.macromolecule.workspace.events import Event
 from chemsuite.macromolecule.workspace.md_systems import (
@@ -83,9 +83,21 @@ def box_words(record: MdSystemRecord) -> str:
     box = solvation_of(record)
     if box is None:
         return ""
+    shape = SHAPE_TITLES.get(box.shape, box.shape)
     if box.box:
-        return "Rectangular, " + " × ".join(f"{e:g}" for e in box.box) + " Å"
-    return f"{SHAPE_TITLES.get(box.shape, box.shape)}, {box.padding:g} Å"
+        return f"{shape}, {edge_words(box)} Å"
+    return f"{shape}, {box.padding:g} Å"
+
+
+def edge_words(box: SolvationSpec) -> str:
+    """A box's edges as its shape reads them: one length, a prism's side and height, or a, b
+    and c."""
+    edges = box.box or ()
+    if EDGES.get(box.shape, 3) == 1:
+        return f"{edges[0]:g}"
+    if box.shape == HEXAGONAL:
+        return f"{edges[0]:g} × {edges[2]:g}"
+    return " × ".join(f"{e:g}" for e in edges)
 
 
 def status_words(record: MdSystemRecord) -> str:
@@ -103,10 +115,11 @@ def details(record: MdSystemRecord) -> list[tuple[str, str]]:
     out = [("Protein", record.protein)]
     box = solvation_of(record)
     if box is not None:
-        shape = "Rectangular" if box.box else SHAPE_TITLES.get(box.shape, box.shape)
-        size = (" × ".join(f"{e:g}" for e in box.box) + " Å edges" if box.box
+        shape = SHAPE_TITLES.get(box.shape, box.shape)
+        size = (f"{edge_words(box)} Å edges" if box.box
                 else f"{box.padding:g} Å of water around the complex")  # fmt: skip
-        out.append(("Box", f"{shape}, {size}"))
+        aligned = ", aligned to the box" if box.align else ""
+        out.append(("Box", f"{shape}, {size}{aligned}"))
         salt = f"{box.ionic_strength * 1000:g} mM {box.positive}/{box.negative}"
         out.append(("Ions", salt + (", neutralized" if box.neutralize else "")))
     ff = forcefield_of(record)
@@ -119,6 +132,8 @@ def details(record: MdSystemRecord) -> list[tuple[str, str]]:
         out.append(("Complex", f"{made.complex_atoms:,} atoms, net charge "
                                f"{made.net_charge:+.0f}"))  # fmt: skip
         out.append(("Minimized", "Yes, in implicit solvent" if made.minimized else "No"))
+        if made.nearest_image > 0:
+            out.append(("Nearest Image", f"{made.nearest_image:.1f} Å"))
     if record.made:
         out.append(("Built", record.made[:16].replace("T", " ")))
     if record.error:

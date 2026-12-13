@@ -24,7 +24,9 @@ from PySide6.QtWidgets import QCheckBox, QComboBox
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import Segmented, ToolDialog, inline
 from chemsuite.macromolecule.simulate.solvate import (
-    CUBE,
+    ALIGNABLE,
+    EDGES,
+    HEXAGONAL,
     NEGATIVE,
     POSITIVE,
     SHAPE_TITLES,
@@ -38,8 +40,8 @@ from .simulate_fields import PLATFORM_HELP, chosen_platform, platform_box, spin
 from .system import BuildSettings
 
 #: how the box's size is given: water around the complex, or its edges outright
-PADDED, EDGES = "padding", "edges"
-SIZES = ((PADDED, "Padding"), (EDGES, "Edges"))
+PADDED, BY_EDGES = "padding", "edges"
+SIZES = ((PADDED, "Padding"), (BY_EDGES, "Edges"))
 PROTEIN_FORCE_FIELDS = ((FF14SB, "ff14SB"), (FF19SB, "ff19SB"))
 
 
@@ -71,17 +73,22 @@ class BuildDialog(ToolDialog):
         self.shape = box.row("Shape", _combo(SHAPE_TITLES.items(), last.shape),
                              help="The periodic box. A rhombic dodecahedron holds 29% less "
                              "water than a cube for the same padding, a truncated octahedron "
-                             "23% less.")  # fmt: skip
-        self.size = box.row("Size", Segmented(SIZES, EDGES if last.box else PADDED),
-                            help="Padding: water around the complex in every direction. "
-                            "Edges: a rectangular box of these edges, whatever the "
-                            "shape.")  # fmt: skip
+                             "23% less. A rectangular box or a hexagonal prism suits an "
+                             "elongated protein, turned onto the box's axes with Align to "
+                             "Box.")  # fmt: skip
+        self.size = box.row("Size", Segmented(SIZES, BY_EDGES if last.box else PADDED),
+                            help="Padding: sized by the water around the complex. Edges: the "
+                            "shape's own edges, given outright.")  # fmt: skip
         self.padding = box.row("Padding", spin(6.0, 30.0, 1.0, last.padding, " Å"),
-                               help="10 Å keeps the protein from its own image.")  # fmt: skip
+                               help="The least water between the complex and any face of the "
+                               "box, so at least twice this to the protein's own image. 10 Å "
+                               "is the usual minimum.")  # fmt: skip
         edges = last.box or (80.0, 80.0, 80.0)
         self.edges = tuple(spin(20.0, 300.0, 5.0, e, " Å") for e in edges)
         box.row("Edges", inline(*self.edges, width=None),
-                help="The box's three edges, a, b and c.")  # fmt: skip
+                help="A cube's edge; a rhombic dodecahedron's or truncated octahedron's "
+                "lattice length (the distance between neighboring images); a rectangular "
+                "box's a, b and c; a hexagonal prism's side and height.")  # fmt: skip
         self.positive = box.row("Cation", _combo([(i, i) for i in POSITIVE], last.positive),
                                 help="The positive ion: counter-ion and salt.")  # fmt: skip
         self.negative = box.row("Anion", _combo([(i, i) for i in NEGATIVE], last.negative),
@@ -112,8 +119,16 @@ class BuildDialog(ToolDialog):
         self.minimize.setChecked(last.minimize)
         self.platform = more.row("Platform", platform_box(last.platform, -1),
                                  help=PLATFORM_HELP)  # fmt: skip
+        self.align = more.row("Align to Box", QCheckBox("Align to Box"),
+                              help="Turn the complex so its longest axis lies along the box's "
+                              "(z for a hexagonal prism), which shrinks a rectangular box or "
+                              "prism around an elongated protein. A protein that tumbles "
+                              "during the run can then come nearer its own image across the "
+                              "short sides.")  # fmt: skip
+        self.align.setChecked(last.align)
 
         self.size.changed.connect(lambda _key: self._sized())
+        self.shape.currentIndexChanged.connect(lambda *_: self._sized())
         for field in (self.protein, self.shape, self.positive, self.negative, self.protein_ff,
                       self.water):  # fmt: skip
             field.currentIndexChanged.connect(lambda *_: self.refresh())
@@ -123,18 +138,31 @@ class BuildDialog(ToolDialog):
 
     def _sized(self) -> None:
         padded = self.size.value() == PADDED
+        shape = str(self.shape.currentData())
         self.padding.setEnabled(padded)
-        self.shape.setEnabled(padded)
-        for edge in self.edges:
+        count = EDGES.get(shape, 3)
+        shown = {1: (True, False, False), 2: (True, False, True), 3: (True, True, True)}[count]
+        for edge, visible in zip(self.edges, shown, strict=True):
+            edge.setVisible(visible)
             edge.setEnabled(not padded)
+        self.align.setEnabled(shape in ALIGNABLE)
         self.refresh()
+
+    def box_edges(self) -> tuple[float, float, float]:
+        """The edges as the shape reads them: (e, e, e), (a, b, c) or a prism's (a, a, c)."""
+        a, b, c = (float(e.value()) for e in self.edges)
+        shape = str(self.shape.currentData())
+        if EDGES.get(shape, 3) == 1:
+            return (a, a, a)
+        return (a, a, c) if shape == HEXAGONAL else (a, b, c)
 
     def settings(self) -> BuildSettings:
         padded = self.size.value() == PADDED
+        shape = str(self.shape.currentData())
         return BuildSettings(
-            shape=str(self.shape.currentData()) if padded else CUBE,
+            shape=shape,
             padding=float(self.padding.value()),
-            box=None if padded else tuple(float(e.value()) for e in self.edges),
+            box=None if padded else self.box_edges(),
             positive=str(self.positive.currentData()),
             negative=str(self.negative.currentData()),
             salt_mm=float(self.salt.value()),
@@ -143,6 +171,7 @@ class BuildDialog(ToolDialog):
             water=str(self.water.currentData()),
             minimize=self.minimize.isChecked(),
             platform=chosen_platform(self.platform)[0],
+            align=self.align.isChecked() and shape in ALIGNABLE,
         )
 
     def problem(self) -> str:

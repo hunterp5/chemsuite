@@ -23,8 +23,10 @@ import pytest
 from chemsuite.macromolecule.simulate.solvate import (
     CUBE,
     DODECAHEDRON,
+    HEXAGONAL,
     NEGATIVE,
     POSITIVE,
+    RECTANGULAR,
     Solvated,
     SolvationSpec,
 )
@@ -35,8 +37,10 @@ def test_a_solvation_round_trips_through_json() -> None:
     spec = SolvationSpec(padding=12.0, shape=CUBE, positive="K+", negative="Br-",
                          ionic_strength=0.2, neutralize=False)  # fmt: skip
     assert SolvationSpec.from_json(spec.to_json()) == spec
-    boxed = SolvationSpec(box=(40.0, 45.0, 50.0))
+    boxed = SolvationSpec(box=(40.0, 45.0, 50.0), shape=RECTANGULAR, align=True)
     assert SolvationSpec.from_json(boxed.to_json()) == boxed
+    lattice = SolvationSpec(box=(70.0, 70.0, 70.0), shape=DODECAHEDRON)
+    assert SolvationSpec.from_json(lattice.to_json()) == lattice
     assert SolvationSpec.from_json(SolvationSpec().to_json()) == SolvationSpec()
 
 
@@ -57,6 +61,8 @@ def test_the_default_box_is_a_dodecahedron_of_physiological_saline() -> None:
         ({"padding": 0.0}, "Padding is positive"),
         ({"box": (30.0, 30.0)}, "three positive edge lengths"),
         ({"box": (30.0, 0.0, 30.0)}, "three positive edge lengths"),
+        ({"box": (30.0, 31.0, 30.0), "shape": CUBE}, "one edge length"),
+        ({"box": (30.0, 31.0, 40.0), "shape": HEXAGONAL}, "two sides are one length"),
     ],
 )
 def test_a_solvation_that_cannot_be_built_is_refused(kwargs, says) -> None:
@@ -97,3 +103,12 @@ def test_what_was_added_survives_a_malformed_reply() -> None:
     added = Solvated.from_json({"waters": 3, "positive": 1, "negative": 1,
                                 "box": [10.0, 11.0, 12.0]})  # fmt: skip
     assert (added.waters, added.ions, added.box) == (3, 2, (10.0, 11.0, 12.0))
+
+
+def test_an_older_box_of_edges_reads_as_the_rectangle_it_was_built_as() -> None:
+    # before S6, Edges built a rectangular box whatever the shape said
+    old = {"box": [40.0, 45.0, 50.0], "shape": "dodecahedron", "padding": 10.0}
+    assert SolvationSpec.from_json(old) == SolvationSpec(box=(40.0, 45.0, 50.0),
+                                                         shape=RECTANGULAR)  # fmt: skip
+    # Align to Box only for the shapes whose edges differ along the axes
+    assert not SolvationSpec.from_json({"shape": CUBE, "align": True}).align
