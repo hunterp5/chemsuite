@@ -3025,7 +3025,7 @@ first minimized as **Minimize** does, in GBn2, unless **Minimize First** is unti
 | **Water** | TIP3P | TIP3P, TIP3P-FB, SPC/E or OPC3. ff14SB was fitted with TIP3P and ff19SB with OPC; another water runs, but is not what the force field was made with. The 12-6-4 metal model needs TIP3P. |
 | **Minimize First** (More Options) | Ticked | Minimize the complex in implicit solvent before it goes in the box. |
 | **Platform** (More Options) | Auto | Where the minimization runs. |
-| **Align to Box** (More Options) | Unticked | Rectangular box and hexagonal prism only: the complex is turned so its principal axes lie along the box's, the longest along z, which shrinks the box around an elongated protein. A protein that tumbles during a long run can then come nearer its own image across the short sides; the run's frames are fitted onto the protein as shown, so the turn is never seen. |
+| **Align to Box** (More Options) | Unticked | Rectangular box and hexagonal prism only: the complex is turned so its principal axes lie along the box's, the longest along z, which can shrink the box around an elongated protein; a compact protein's box may come out larger (4UJ1's rectangular box grows by 7%), and the Systems pane's Nearest Image shows the result. A protein that tumbles during a long run can then come nearer its own image across the short sides. The system is drawn fitted onto the protein as shown, so the turn is not seen. |
 
 **How the box is sized.** The padded box is centered on the middle of the complex's bounding
 box. A cube, dodecahedron or octahedron is sized by the sphere about that center through the

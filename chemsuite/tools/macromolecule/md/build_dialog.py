@@ -121,8 +121,9 @@ class BuildDialog(ToolDialog):
                                  help=PLATFORM_HELP)  # fmt: skip
         self.align = more.row("Align to Box", QCheckBox("Align to Box"),
                               help="Turn the complex so its longest axis lies along the box's "
-                              "(z for a hexagonal prism), which shrinks a rectangular box or "
-                              "prism around an elongated protein. A protein that tumbles "
+                              "(z for a hexagonal prism), which can shrink a rectangular box "
+                              "or prism around an elongated protein; a compact one may come "
+                              "out larger. A protein that tumbles "
                               "during the run can then come nearer its own image across the "
                               "short sides.")  # fmt: skip
         self.align.setChecked(last.align)

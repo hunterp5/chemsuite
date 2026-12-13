@@ -151,6 +151,7 @@ def test_the_chain_runs_in_order_and_writes_its_files(tmp_path, minimized) -> No
                                built=(4,), protein="1ATP", solvation=SolvationSpec(padding=12),
                                progress=lambda *a: said.append(a))  # fmt: skip
     assert asked[0]["built"] == (4,)
+    assert worker.vectors is not None  # sized by chemsuite: padding to the face, as Build System
     assert worker.asked == ["solvate tip3p 12", "md 8 atoms, complex 5"]
     # each step's own time is put on the whole run's: heat, then equilibration, then production
     assert [(step, done) for step, done, *_ in said] == [

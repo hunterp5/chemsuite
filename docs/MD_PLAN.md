@@ -584,6 +584,10 @@ drawn"**: the user's decision of 2026-12-10. Phases, each one commit:
         aligned −0.7%. Every shape, the cube too, has OpenMM's seam clashes (O–O down to
         1.8 Å), which minimization removes.
       - Each shape (the new two aligned) builds, minimizes and runs 120 steps on CPU without NaN.
+    - The cost of the padding decision: 4UJ1's default 10 Å dodecahedron is 541,000 Å³, against
+      382,000 Å³ as OpenMM sized it (1.42× the water). Align to Box is principal axes, not the
+      smallest box: 4UJ1's rectangular box grows 7% aligned (459,000 against 429,000 Å³), the
+      prism shrinks 7%; the guide and tooltip say so.
 
 ## Verification
 

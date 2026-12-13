@@ -136,6 +136,8 @@ def solvate(request):
             ionicStrength=float(wanted["ionic_strength"]) * unit.molar,
             neutralize=bool(wanted["neutralize"]), residueTemplates=templates,
         )
+    elif wanted["shape"] not in ("cube", "dodecahedron", "octahedron"):  # OpenMM's own shapes
+        raise ValueError(f"a {wanted['shape']} box is solvated only in the vectors sent with it")
     else:
         modeller.addSolvent(
             forcefield, model=water,
