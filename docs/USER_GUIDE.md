@@ -2171,6 +2171,36 @@ conformers with torsions crystal structures almost never show.
 - It grades about a thousand molecules a second.
 - **Cancelling** keeps the rows already done.
 
+### Fix Bad Torsions
+
+**Chemistry ▸ 3D ▸ Fix Bad Torsions…** turns the red bonds of each row's 3D structure to
+angles crystal structures do show, and writes the result as structures. Use it on conformers
+or docked poses that [Torsion Strain](#torsion-strain) marks red, to see what the molecule
+looks like with those bonds where crystals put them.
+
+**What it does to a bond.** Each red bond, worst first, is turned to the peak of its own
+histogram nearest its current angle, moving the smaller side of the bond. The molecule is then
+relaxed with MMFF94 (UFF where MMFF has no parameters for it) while every bond turned so far
+is held at its new angle, so the clash the turn makes is taken up by the rest of the molecule.
+A turn is kept only if it leaves the structure with fewer red bonds and turns no other bond
+red; otherwise the bond is put back and left as it was. Every conformer of a row is fixed, and
+no atom is added or removed, so a fixed structure keeps the row's atom numbering.
+
+- **Input:** the **Structures** column and the rows, as in Torsion Strain. Rows with no 3D
+  structure are left blank in a new column, and as they were in Source. When no row has one,
+  nothing is written.
+- **Write to:** a **New Column** (*Poses* Fixed by default) or back into **Source**. A row
+  with no bond to turn is written back unchanged.
+- **Bonds Fixed:** an optional column counting the bonds turned in the row, over all of its
+  conformers. A bond that could not be turned without making another bond red is not counted;
+  the message says how many those were.
+- The grades, the statistics and their limits are those of the Browser's torsion mode: see
+  [Torsions in the Browser](#torsions-in-the-browser). In particular the statistics are from
+  small-molecule crystals, so a fix is a structure worth looking at, not a better answer than
+  a conformer generator's or a docking program's. Nothing checks that a fixed pose still fits
+  its protein.
+- **Cancelling** keeps the rows already done.
+
 ### Browser
 
 The Browser is a panel that shows one row's structure at a time, drawn in **2D** or in
@@ -2205,7 +2235,7 @@ they are, and a 3D view you turned is still turned when you come back to it.
   [Sites of Metabolism in the Browser](#sites-of-metabolism-in-the-browser) below.
 - The panel, its settings, 2D or 3D, the caption, the row and conformer shown, the 3D view,
   the sites overlay with its isoform, and the torsion mode with its picked bond and any bond
-  turned are saved with the document. A Structure Viewer or 3D Viewer panel saved by an
+  turned or fixed are saved with the document. A Structure Viewer or 3D Viewer panel saved by an
   earlier version reopens as a Browser.
 
 **In 2D** the structure is drawn as in the table, larger; ↑ and ↓ step through the rows too.
@@ -2339,6 +2369,14 @@ away until one is drawn again.
   the table is not changed. **Reset Angle**, at the end of the line, puts the bond back, as do
   picking another bond, stepping to another conformer and browsing to another row. One bond is
   turned at a time.
+- **Fix Bad Torsions**, beside Reset Angle, turns every red bond of the conformer shown to
+  the nearest angle crystal structures show and relaxes the molecule around each turn, on a
+  copy drawn in place of the row's; the table is not changed. The line under the view updates,
+  so the strain and the red count show what the fix was worth. It is offered only while a bond
+  is red, and goes away once there is nothing left to fix. **Reset Angle** puts the structure
+  back, as do dragging the histogram, stepping to another conformer and browsing to another
+  row. To write fixed structures to a column instead, use
+  [Fix Bad Torsions](#fix-bad-torsions).
 - **Conformers:** for a row with several conformers, each conformer's angle for the picked
   bond is a tick under the histogram's band, colored by its grade, and the bond's line says
   how many of them are green (for example "1 / 3 conformers green").

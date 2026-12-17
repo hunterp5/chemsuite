@@ -13,7 +13,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Torsion strain for many structures at once: one row of results per cell.
+"""Torsion strain for many structures at once: one row of results per cell, and the same cells
+with their red torsions fixed (:func:`fix_cells`).
 
 Each cell is graded on its first conformer (:data:`FIRST`) or on whichever of its conformers
 has the least statistical strain (:data:`LEAST`). About a millisecond a conformer, so it runs
@@ -30,7 +31,7 @@ import numpy as np
 from rdkit import Chem, rdBase
 
 from chemsuite.core.jobs import Cancelled, CancelToken
-from chemsuite.core.mols import has_3d, mol_from_blob, mol_from_text
+from chemsuite.core.mols import has_3d, mol_from_blob, mol_from_text, mol_to_blob, smiles_of
 
 from .bonds import torsions
 from .library import Library, shipped
@@ -121,6 +122,78 @@ def grade_cells(
                     results.add(nan, nan, nan, "", nan)
                     continue
                 results.add(*grade_cell(mol, mode, library))
+            if progress is not None:
+                progress(len(results), total)
+    return results
+
+
+@dataclass
+class FixResults:
+    """Per cell: the fixed structure as a blob and the text it shows (``b""`` and ``""`` where
+    the cell had no 3D structure), how many bonds were turned, and how many red bonds the cell
+    had before and has now, summed over its conformers."""
+
+    blobs: list[bytes] = field(default_factory=list)
+    displays: list[str] = field(default_factory=list)
+    turned: list[float] = field(default_factory=list)
+    red_before: list[float] = field(default_factory=list)
+    red_after: list[float] = field(default_factory=list)
+    not_3d: int = 0
+
+    def __len__(self) -> int:
+        return len(self.blobs)
+
+    def add(self, blob: bytes, display: str, turned: float, before: float, after: float) -> None:
+        self.blobs.append(blob)
+        self.displays.append(display)
+        self.turned.append(turned)
+        self.red_before.append(before)
+        self.red_after.append(after)
+
+    @property
+    def fixed_rows(self) -> int:
+        """How many rows had a bond turned."""
+        return sum(1 for n in self.turned if n > 0)
+
+
+def fix_cell(mol: Chem.Mol) -> tuple[Chem.Mol, int, int, int]:
+    """Every conformer of *mol* with its red torsions fixed: the molecule (a copy where
+    anything moved), the bonds turned, and the red bonds before and after."""
+    from .fix import fix
+
+    out, turned, before, after = mol, 0, 0, 0
+    for conformer in mol.GetConformers():
+        result = fix(out, conf_id=conformer.GetId())
+        out = result.mol
+        turned += len(result.turns)
+        before += result.red_before
+        after += result.red_after
+    return out, turned, before, after
+
+
+def fix_cells(
+    cells: Sequence[Cell],
+    *,
+    progress: Callable[[int, int], None] | None = None,
+    cancel: CancelToken | None = None,
+) -> FixResults:
+    """Fix every cell, in order. If *cancel* is set, raises :class:`Cancelled` whose ``partial``
+    holds the first rows finished, or None if none were."""
+    results = FixResults()
+    total = len(cells)
+    with rdBase.BlockLogs():
+        for start in range(0, total, CHUNK_ROWS):
+            if cancel is not None and cancel.cancelled:
+                raise Cancelled(results if len(results) else None)
+            for cell in cells[start : start + CHUNK_ROWS]:
+                mol = _mol(cell)
+                if mol is None or not has_3d(mol):
+                    results.not_3d += mol is not None
+                    results.add(b"", "", math.nan, math.nan, math.nan)
+                    continue
+                fixed, turned, before, after = fix_cell(mol)
+                text = smiles_of(Chem.RemoveHs(fixed))  # as the cell shows it: heavy atoms only
+                results.add(mol_to_blob(fixed), text, turned, before, after)
             if progress is not None:
                 progress(len(results), total)
     return results

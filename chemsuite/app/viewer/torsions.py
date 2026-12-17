@@ -46,6 +46,7 @@ from rdkit import Chem
 from chemsuite.molview.collars import collars
 from chemsuite.molview.pick import segment_hit
 from chemsuite.torsions.bonds import torsions
+from chemsuite.torsions.fix import fix
 from chemsuite.torsions.graded import (
     BASIS,
     COLORS,
@@ -110,8 +111,20 @@ class TorsionBar:
             "its histogram's highest point, summed) and its red and amber bonds. It ranks how "
             "unusual the torsions are; it is not an energy"
         )
+        self.fix = QPushButton("Fix Bad Torsions")
+        self.fix.setToolTip(
+            "Turn every red bond to the nearest angle crystal structures show and relax the "
+            "molecule around it, on a copy drawn in place of the row's conformer. The table is "
+            "not changed; Chemistry ▸ 3D ▸ Fix Bad Torsions… writes fixed structures to a column"
+        )
+        self.fix.setAutoDefault(False)
+        self.fix.clicked.connect(self._fix)
+        self.fix.setEnabled(False)
         self.reset = QPushButton("Reset Angle")
-        self.reset.setToolTip("Put the bond turned by dragging back to its angle in the structure")
+        self.reset.setToolTip(
+            "Put the bond turned by dragging, or the bonds Fix Bad Torsions turned, back to "
+            "their angles in the structure"
+        )
         self.reset.setAutoDefault(False)
         self.reset.clicked.connect(self._reset)
         self.reset.setEnabled(False)
@@ -122,6 +135,7 @@ class TorsionBar:
         top.setSpacing(12)
         top.addWidget(self.bond, 1)
         top.addWidget(self.summary)
+        top.addWidget(self.fix)
         top.addWidget(self.reset)
         self.pane = QWidget()
         layout = QVBoxLayout(self.pane)
@@ -139,6 +153,9 @@ class TorsionBar:
         self._conf_id = -1  # the conformer last drawn
         #: the what-if: (conformer id, or None for the next one drawn; bond; angle on [0, 360))
         self._turn: tuple[int | None, tuple[int, int], float] | None = None
+        self._fixed: int | None = None  # the conformer Fix Bad Torsions is shown on
+        self._fix_next = False  # apply a saved fix to the next conformer drawn
+        self._fix_made: tuple[int, Chem.Mol, Chem.Mol] | None = None  # conformer, from, fixed
 
     # -- the panel's surface ----------------------------------------------------------------
     def beside(self, view: QWidget) -> QWidget:
@@ -168,6 +185,7 @@ class TorsionBar:
         if self._row is not None and row != self._row:
             self._picked_bond = None
             self._turn = None
+            self._clear_fix()
         self._row = row
         if not self.on:
             return None
@@ -187,10 +205,19 @@ class TorsionBar:
         return decorate
 
     def adjust(self, mol: Chem.Mol, conf_id: int) -> Chem.Mol:
-        """The molecule to draw for conformer *conf_id*: a copy with the what-if bond turned,
-        else *mol* itself. Another conformer drops the what-if."""
+        """The molecule to draw for conformer *conf_id*: a copy with its red bonds fixed, or
+        with the what-if bond turned, else *mol* itself. Another conformer drops both."""
+        if not self.on:
+            return mol
+        if self._fix_next:
+            self._fix_next, self._fixed, self._turn = False, conf_id, None
+        if self._fixed is not None:
+            if self._fixed != conf_id:
+                self._clear_fix()
+                return mol
+            return self._fix_of(mol, conf_id)
         turn = self._turn
-        if not self.on or turn is None:
+        if turn is None:
             return mol
         wanted, bond, angle = turn
         if wanted is not None and wanted != conf_id:
@@ -241,12 +268,46 @@ class TorsionBar:
         bond = self._picked_bond
         if bond is None:
             return
+        self._clear_fix()  # one what-if at a time: dragging puts a fixed conformer back
         self._turn = (self._conf_id, bond, angle)
         self._redraw()
 
     def _reset(self) -> None:
         self._turn = None
+        self._clear_fix()
         self._redraw()
+
+    # -- Fix Bad Torsions -------------------------------------------------------------------
+    def _fix_of(self, mol: Chem.Mol, conf_id: int) -> Chem.Mol:
+        """*mol*'s conformer *conf_id* with its red bonds fixed, made once per molecule drawn
+        (a drawing costs nothing after the first)."""
+        made = self._fix_made
+        if made is not None and made[0] == conf_id and made[1] is mol:
+            return made[2]
+        fixed = fix(mol, self._library(), conf_id).mol
+        self._fix_made = (conf_id, mol, fixed)
+        return fixed
+
+    def _fix(self) -> None:
+        """Show the conformer drawn with its red bonds fixed, in place of the row's."""
+        if self._mol is None:
+            return
+        self._turn = None
+        self._fix_made = None
+        self._fixed, self._fix_next = self._conf_id, False
+        self._redraw()
+
+    def _clear_fix(self) -> None:
+        self._fixed, self._fix_next, self._fix_made = None, False, None
+
+    def fixed(self) -> bool:
+        """Whether Fix Bad Torsions is showing, for saving."""
+        return self._fixed is not None or self._fix_next
+
+    def set_fixed(self, on: object) -> None:
+        """A saved fix, applied to the next conformer drawn."""
+        self._clear_fix()
+        self._fix_next = on is True
 
     # -- the pane ---------------------------------------------------------------------------
     def fill(self) -> None:
@@ -262,7 +323,8 @@ class TorsionBar:
             if self._mol is not None
             else ""
         )
-        self.reset.setEnabled(self._turn is not None)
+        self.reset.setEnabled(self._turn is not None or self._fixed is not None)
+        self.fix.setEnabled(grades.count(RED) > 0 and self._fixed is None)
         graded = self.picked()
         self.plot.setVisible(graded is not None and graded.hist is not None)
         if graded is None:

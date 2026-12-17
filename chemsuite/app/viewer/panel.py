@@ -811,6 +811,7 @@ class StructureViewer(ToolPanel):
             "torsions": self.torsions.on,
             "torsion_bond": self.torsions.picked_bond(),
             "torsion_turn": self.torsions.turn(),
+            "torsion_fixed": self.torsions.fixed(),
             **self.conformers.state(),
             "camera": camera,
         }
@@ -851,6 +852,7 @@ class StructureViewer(ToolPanel):
         bond = state.get("torsion_bond")
         self.torsions.set_picked(bond if isinstance(bond, list) and len(bond) == 2 else None)
         self.torsions.set_turn(state.get("torsion_turn"))
+        self.torsions.set_fixed(state.get("torsion_fixed"))
         self.torsions.action.setChecked(bool(state.get("torsions", False)))
         self.conformers.set_state(state)
         camera = state.get("camera") if isinstance(state.get("camera"), dict) else None

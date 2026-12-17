@@ -159,6 +159,25 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
   basis, seen, conformers green) and its histogram. Bonds are picked by clicking them
   (`molview/pick.segment_hit`, through `MolRenderer.click_claimer`) or one of their atoms.
 - **Q5:** Fix Bad Torsions.
+  **Done 2026-12-16.** `torsions/fix.py`: each red bond, worst first, is turned to the peak of
+  its own histogram nearest its angle (`peaks` finds the maxima that reach the green threshold
+  and refines each between bin centers with a parabola), then the conformer is relaxed with
+  MMFF94 — UFF where MMFF has no parameters — while every bond turned so far is held with a
+  torsion constraint. A turn is kept only if it leaves fewer red bonds and turns no other bond
+  red; the rest are reported as `refused`.
+  - Two surfaces, decided with the user before building: **Fix Bad Torsions** in the Browser's
+    torsion pane, which draws the fixed conformer in place of the row's through the Q4 what-if
+    hook (the table is never changed, as Q4 settled, and Reset Angle puts it back), and
+    **Chemistry ▸ 3D ▸ Fix Bad Torsions…** (`tools/torsions/fix_dialog.py`, `batch.fix_cells`),
+    which fixes every conformer of every row into a new 3D column or back into the source,
+    with an optional Bonds Fixed count. The plan's older line about appending a conformer to
+    the cell from the Browser was dropped for this reason.
+  - Changed from the plan: the Browser's fix is saved with the document as a flag and re-run on
+    the conformer drawn when the document reopens, since it is deterministic; a fix made once
+    per molecule drawn is cached, so redrawing costs nothing.
+  - Found while building: with a non-empty histogram there is always a peak at its highest
+    point, so a red bond is only ever refused by the acceptance check — the "no peak" path is
+    reached only by a histogram with nothing in it.
 - Later, optional: PDB-bound ligand histograms as a second set of statistics (bioactive poses as
   opposed to small-molecule crystals).
 - **Collars in the Macromolecule Viewer. Done 2026-12-12.** View ▸ Torsions grades every ligand

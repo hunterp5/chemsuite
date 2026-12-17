@@ -101,6 +101,29 @@ other machine can pick it up. Update it at the end of a session that leaves work
     `addSolvent(boxVectors=…)`. Gates run under `-m openmm` (`test_worker_conditions.py`).
     Owed by hand: Build System with each new shape, the box drawn, a few ps simulated.
 
+- **Torsion Explorer (2026-12-16, Windows): Q5 done, so every planned phase is built.**
+  - Q5 is Fix Bad Torsions, in two places, decided with the user before building:
+    `chemsuite/torsions/fix.py` (Qt-free: each red bond turned to the nearest peak of its own
+    histogram, then MMFF94 — UFF where MMFF has no parameters — with every bond turned so far
+    held by a torsion constraint; a turn kept only if it leaves fewer red bonds and turns no
+    other bond red), the **Fix Bad Torsions** button in the Browser's torsion pane (drawn in
+    place of the row's conformer through Q4's what-if hook, Reset Angle puts it back, the table
+    is never changed), and **Chemistry ▸ 3D ▸ Fix Bad Torsions…**
+    (`tools/torsions/fix_dialog.py` on `batch.fix_cells`), which fixes every conformer of every
+    row into a new 3D column or back into the source, with an optional Bonds Fixed count.
+  - The plan's older line about the Browser appending a fixed conformer to the cell was
+    dropped: Q4 settled that the Browser never writes to the table, and it has no `ToolContext`.
+    `tools/torsions/tool.py` now exports `TOOLS = (STRAIN, FIX)` rather than `TOOL`.
+  - Tests: `tests/torsions/test_fix.py` (12), the fix half of `tests/torsions/test_batch.py`,
+    `tests/tools/torsions/test_fix_torsions_ui.py` and five more in
+    `tests/app/viewer/test_torsion_mode.py`. 137 pass across `tests/app/viewer`,
+    `tests/torsions` and `tests/tools/torsions`; the ratchets pass with no budget raised.
+  - **Owed by hand in the app:** Fix Bad Torsions in the Browser on a red bond (the button
+    appears only while one is red, the line under the view updates, Reset Angle puts it back),
+    and the table tool on a column of docked poses.
+  - What building it found, in `docs/TORSION_PLAN.md` under Q5: with a non-empty histogram
+    there is always a peak, so a red bond is only ever refused by the acceptance check.
+
 - **Density maps (2026-12-10, Windows): V0-V3 done; V4 next.**
   - Plan approved: `docs/DENSITY_PLAN.md` (phases V0–V5, ROADMAP §7a item 9). Measurements and
     the proposed gates and size cap (1 GiB): `docs/density/v0-review.md`, made by

@@ -313,3 +313,81 @@ def test_clicking_a_bond_picks_it(poses, qtbot) -> None:
     assert "Red" in panel.torsions.bond.text() and panel.torsions.plot.hist is not None
     panel.measure_action.setChecked(True)  # measuring keeps its clicks
     assert not panel.renderer.click_claimer(origin, direction, np.inf)
+
+
+# -- Fix Bad Torsions ---------------------------------------------------------------------------
+def test_fix_turns_the_red_bonds_on_a_copy_and_reset_puts_them_back(poses, qtbot) -> None:
+    from chemsuite.torsions.graded import COLORS
+
+    table = poses.workspace.table
+    stored = table.cell("Pose", 2)
+    panel = _open(poses, qtbot, 2)  # eclipsed butane
+    panel.torsions.action.setChecked(True)
+    _pick(panel)
+    assert _grades(panel) == ["Red"]
+    assert panel.torsions.fix.isEnabled() and not panel.torsions.reset.isEnabled()
+
+    panel.torsions.fix.click()
+    assert _grades(panel) == ["Green"]
+    assert abs(_angle(panel)) > 100  # eclipsed turned to anti
+    assert np.allclose(_collars(panel)[0, 8:11], COLORS["green"])
+    assert table.cell("Pose", 2) == stored  # the table is untouched
+    assert not panel.torsions.fix.isEnabled()  # nothing left to fix
+    assert panel.torsions.reset.isEnabled()
+
+    panel.torsions.reset.click()
+    assert _grades(panel) == ["Red"] and panel.torsions.fix.isEnabled()
+    assert not panel.torsions.reset.isEnabled()
+
+
+def test_fix_is_offered_only_where_a_bond_is_red(poses, qtbot) -> None:
+    panel = _open(poses, qtbot, 1)  # anti butane: green
+    panel.torsions.action.setChecked(True)
+    _pick(panel)
+    assert _grades(panel) == ["Green"]
+    assert not panel.torsions.fix.isEnabled()
+
+
+def test_a_fix_is_dropped_on_another_conformer_or_row(poses, qtbot) -> None:
+    panel = _open(poses, qtbot, 4)  # anti, gauche, eclipsed
+    panel.torsions.action.setChecked(True)
+    _pick(panel)
+    panel.step(2)  # the eclipsed conformer
+    assert _grades(panel) == ["Red"]
+    panel.torsions.fix.click()
+    assert panel.torsions.fixed() and _grades(panel) == ["Green"]
+    panel.step(-1)  # another conformer
+    assert not panel.torsions.fixed()
+    panel.go_by(-1)  # another row
+    qtbot.waitUntil(lambda: panel.oid == 3)
+    panel.refresh()
+    assert not panel.torsions.fixed()
+
+
+def test_dragging_puts_a_fixed_conformer_back(poses, qtbot) -> None:
+    panel = _open(poses, qtbot, 2)
+    panel.torsions.action.setChecked(True)
+    _pick(panel)
+    panel.torsions.fix.click()
+    assert panel.torsions.fixed()
+    panel.torsions.plot.dragged.emit(60.0)  # one what-if at a time
+    assert not panel.torsions.fixed()
+    assert _angle(panel) == 60 and panel.torsions.turn() is not None
+
+
+def test_a_fix_is_saved_with_the_document(poses, qtbot) -> None:
+    import json
+
+    panel = _open(poses, qtbot, 2)
+    panel.torsions.action.setChecked(True)
+    _pick(panel)
+    panel.torsions.fix.click()
+    state = json.loads(json.dumps(panel.state()))
+    assert state["torsion_fixed"] is True
+    panel.torsions.reset.click()
+    assert _grades(panel) == ["Red"]
+    panel.set_state(state)
+    panel.refresh()
+    assert _grades(panel) == ["Green"] and panel.torsions.fixed()
+    panel.torsions.set_fixed("junk")  # anything but True is no fix
+    assert not panel.torsions.fixed()

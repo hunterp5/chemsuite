@@ -76,3 +76,50 @@ def test_conformer_strains_match_one_conformer_at_a_time() -> None:
     AllChem.EmbedMultipleConfs(mol, 5, randomSeed=3)
     one_by_one = [strain(score(mol, shipped(), c.GetId())) for c in mol.GetConformers()]
     assert conformer_strains(mol, shipped()) == pytest.approx(one_by_one, abs=1e-9)
+
+
+# -- Fix Bad Torsions ---------------------------------------------------------------------------
+def test_every_conformer_of_a_cell_is_fixed() -> None:
+    from chemsuite.core.mols import mol_from_blob
+    from chemsuite.torsions.batch import fix_cells
+    from chemsuite.torsions.library import shipped
+    from chemsuite.torsions.score import RED, score
+
+    cell = butane(0.0, 60.0, 180.0)  # eclipsed, gauche, anti
+    results = fix_cells([cell])
+    assert results.red_before == [1] and results.red_after == [0]
+    assert results.turned == [1] and results.fixed_rows == 1
+    fixed = mol_from_blob(results.blobs[0])
+    assert fixed.GetNumConformers() == 3
+    for conformer in fixed.GetConformers():
+        assert not any(s.grade == RED for s in score(fixed, shipped(), conformer.GetId()))
+    assert results.displays == ["CCCC"]
+
+
+def test_a_cell_with_nothing_red_is_written_back_unchanged() -> None:
+    from chemsuite.torsions.batch import fix_cells
+
+    cell = butane(180.0)
+    results = fix_cells([cell])
+    assert results.turned == [0] and results.red_before == [0] and results.fixed_rows == 0
+    assert results.blobs[0] == cell  # the same molecule, written again
+
+
+def test_fixing_leaves_rows_without_3d_blank_and_counts_them() -> None:
+    from chemsuite.torsions.batch import fix_cells
+
+    results = fix_cells([butane(0.0), "CCO", b"", None])
+    assert len(results) == 4
+    assert results.blobs[1:] == [b"", b"", b""] and results.displays[1:] == ["", "", ""]
+    assert all(math.isnan(v) for v in results.turned[1:])
+    assert results.not_3d == 1
+
+
+def test_a_cancelled_fix_keeps_the_rows_finished() -> None:
+    from chemsuite.torsions.batch import fix_cells
+
+    token = CancelToken()
+    cells = [butane(0.0)] * (CHUNK_ROWS + 5)
+    with pytest.raises(Cancelled) as raised:
+        fix_cells(cells, progress=lambda *_: token.cancel(), cancel=token)
+    assert len(raised.value.partial) == CHUNK_ROWS

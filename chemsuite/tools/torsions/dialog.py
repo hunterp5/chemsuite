@@ -49,6 +49,20 @@ DEFAULT_OUTPUTS = ("strain", "counts", "worst")
 MODES = {FIRST: "First Conformer", LEAST: "Least-Strained Conformer"}
 
 
+def default_3d_column(ctx: ToolContext, oids) -> str | None:
+    """The column a torsion dialog opens on: the current cell's when it holds 3D, else the
+    first column whose first row does, else the default structure column."""
+    names = ctx.structure_columns()
+    current = ctx.default_structure_column()
+    if len(oids):
+        first = int(oids[0])
+        ordered = [current] + [n for n in names if n != current] if current else names
+        for name in ordered:
+            if ctx.cell_has_3d(name, first):
+                return name
+    return current
+
+
 class TorsionStrainDialog(ToolDialog):
     def __init__(self, ctx: ToolContext) -> None:
         super().__init__(ctx.parent, "Torsion Strain", guide="torsion-strain")
@@ -104,18 +118,7 @@ class TorsionStrainDialog(ToolDialog):
         self.refresh()
 
     def _default_column(self) -> str | None:
-        """The current cell's column when it holds 3D, else the first column whose first row
-        does, else the default structure column."""
-        names = self.ctx.structure_columns()
-        oids = self.rows.oids()
-        current = self.ctx.default_structure_column()
-        if len(oids):
-            first = int(oids[0])
-            ordered = [current] + [n for n in names if n != current] if current else names
-            for name in ordered:
-                if self.ctx.cell_has_3d(name, first):
-                    return name
-        return current
+        return default_3d_column(self.ctx, self.rows.oids())
 
     # -- what will happen ---------------------------------------------------------------------
     def chosen_mode(self) -> str:
