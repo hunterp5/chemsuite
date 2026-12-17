@@ -579,7 +579,7 @@ drawn"**: the user's decision of 2026-12-10. Phases, each one commit:
         measured as oxygens per Å³ more than 3.5 Å from the complex and its images (the region's
         volume sampled). The first measure, subtracting the complex at 1.21 Å³/Da, failed by up
         to 5.8% (water keeps further off a protein than that, which weighs more in a small
-        box) and was replaced. Bulk density against the cube's 0.03222: dodecahedron −0.1%,
+        box) and was replaced; the user accepted the bulk measure as the gate on 2026-12-16. Bulk density against the cube's 0.03222: dodecahedron −0.1%,
         octahedron +0.4%, rectangular +0.3%, rectangular aligned −1.8%, prism −0.4%, prism
         aligned −0.7%. Every shape, the cube too, has OpenMM's seam clashes (O–O down to
         1.8 Å), which minimization removes.
