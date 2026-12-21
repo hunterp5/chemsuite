@@ -303,7 +303,7 @@ print("PICK", view.atom_at(lx, ly) >= 0)
     reason="needs a display for the GPU",
 )
 def test_figures_draw_at_any_size_and_orthographic() -> None:
-    """File > Export Image draws at the size asked for, with a see-through background when
+    """File ▸ Export ▸ Image… draws at the size asked for, with a see-through background when
     asked, and leaves the view as it was; an orthographic view still ray-traces its atoms
     where the camera projects them and picks them."""
     env = {k: v for k, v in os.environ.items() if k != "QT_QPA_PLATFORM"}

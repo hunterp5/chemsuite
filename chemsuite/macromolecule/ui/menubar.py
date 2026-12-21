@@ -16,18 +16,21 @@
 """The Protein Viewer's menu bar: the viewer is a window of its own, so everything it
 does is here (and in the right-click menus), not in toolbar buttons.
 
-- File: open structures and sessions, fetch, save the shown structures, the session, the
-  selection or an image; export and import a pharmacophore; clear the session.
+The menus go by what is being worked on:
+
+- File: open and fetch structures, sessions and maps; import a pharmacophore; save the shown
+  structures or the session; Export (the selection, an image, a pharmacophore); clear the session.
 - Edit: undo and redo the document's steps; copy the selection; delete it, give its atoms an
   element or a charge, rename or renumber its residues or chain.
 - Select: everything, kinds, chains, around the selection, saved selections.
-- Display: Show, Hide, Color, Label (on the selection); Hydrogens; Surface (kind, color,
-  transparency, carving, probe, quality, smoothing).
-- Tools: what a tool of the app does to a structure (Prepare…), each in its own dialog;
-  measurements; ligands and their interactions to the table.
-- View: the camera, a ligand's pocket (focus, its surface), interactions, which areas show,
-  the table's window, full screen.
-- Sequence (pinned at the far right): the Sequence window, and which of its kind rows show.
+- Display: everything drawn. Show, Hide, Color, Label (on the selection); Hydrogens, Surface,
+  Density; Interactions, Torsions; measurements.
+- Structure: what is done to a protein (Prepare…, Superpose…), each in its tool's own dialog.
+- Ligand: a ligand in its pocket (focus, the pocket's surface), docking, pharmacophores, and
+  ligands and their interactions to the table.
+- Simulation: build a system, restrain it, simulate it; the systems and runs made.
+- View: the camera and background, which panels show, the table's window, full screen.
+- Sequence (pinned at the far right): the Sequence window, alignments, which kind rows show.
 
 Menus are filled when they open, so they always match the session.
 """
@@ -46,9 +49,11 @@ from chemsuite.macromolecule.chem import interactions as contacts
 from chemsuite.macromolecule.structure import io as protein_io
 from chemsuite.macromolecule.structure.sequence import KIND_ROWS
 
-from . import density_menu, menus, pharmacophore_files, select_menu, surface_menu
+from . import density_menu, menus, panes, pharmacophore_files, select_menu, surface_menu
 
 if TYPE_CHECKING:
+    from chemsuite.macromolecule.workspace.session import WorkbenchSession
+
     from .panel import MacromoleculePanel
 
 #: View ▸ Background: the theme's (light or dark), or a fixed colour for figures
@@ -75,24 +80,24 @@ RENAME = "rename"  # rename a structure: (structure id)
 DUPLICATE = "duplicate"  # copy a structure, look and all: (structure id)
 SAVE_SESSION = "save_session"  # every structure and how it looks, as a session file
 CLEAR = "clear"  # every structure removed: an empty workspace
-PREPARE = "prepare"  # hydrogens, flips and protonation states (Tools ▸ Prepare…)
-INSPECT = "inspect"  # every issue and choice, to tick and overrule (Tools ▸ Inspect…)
-MINIMISE = "minimise"  # a prepared protein minimised, as a new one (Tools ▸ Minimise…)
-SIMULATE = "simulate"  # molecular dynamics of a prepared protein (Tools ▸ Simulate…)
-SIMULATIONS = "simulations"  # the document's MD runs, listed (Tools ▸ Simulations)
-SYSTEMS = "systems"  # the document's built MD systems, listed (Tools ▸ Systems)
-BUILD_SYSTEM = "build-system"  # a prepared protein solvated for MD (Tools ▸ Build System…)
-RESTRAINTS = "restraints"  # what holds atoms in MD runs, listed (Tools ▸ Restraints)
-DOCK = "dock"  # dock the table's ligands into a pocket (Tools ▸ Dock…)
-RESCORE = "rescore"  # score poses that already exist (Tools ▸ Rescore Poses…)
+PREPARE = "prepare"  # hydrogens, flips and protonation states (Structure ▸ Prepare…)
+INSPECT = "inspect"  # every issue and choice, to tick and overrule (Structure ▸ Inspect…)
+MINIMISE = "minimise"  # a prepared protein minimised, as a new one (Structure ▸ Minimise…)
+SIMULATE = "simulate"  # molecular dynamics of a prepared protein (Simulation ▸ Simulate…)
+SIMULATIONS = "simulations"  # the document's MD runs, listed (Simulation ▸ Simulations)
+SYSTEMS = "systems"  # the document's built MD systems, listed (Simulation ▸ Systems)
+BUILD_SYSTEM = "build-system"  # a prepared protein solvated for MD (Simulation ▸ Build System…)
+RESTRAINTS = "restraints"  # what holds atoms in MD runs, listed (Simulation ▸ Restraints)
+DOCK = "dock"  # dock the table's ligands into a pocket (Ligand ▸ Dock…)
+RESCORE = "rescore"  # score poses that already exist (Ligand ▸ Rescore Poses…)
 PHARMACOPHORE = "pharmacophore"  # build one from the pocket (the Pharmacophores panel's Build…)
-PHARMACOPHORES = "pharmacophores"  # the document's pharmacophores, listed (Tools ▸ Pharmacophores)
-ALIGN = "align"  # chains aligned and kept with the document (Tools ▸ Align Sequences…)
-SUPERPOSE = "superpose"  # proteins moved onto a reference (Tools ▸ Superpose Proteins…)
-REGIONS = "regions"  # family landmarks found, listed and colored (Tools ▸ Family Regions)
+PHARMACOPHORES = "pharmacophores"  # the document's pharmacophores, listed (Ligand ▸ Pharmacophores)
+ALIGN = "align"  # chains aligned and kept with the document (Sequence ▸ Align Sequences…)
+SUPERPOSE = "superpose"  # proteins moved onto a reference (Structure ▸ Superpose Proteins…)
+REGIONS = "regions"  # family landmarks found, listed and colored (Structure ▸ Family Regions)
 SHOW_TABLE = "show_table"  # bring the document's table window forward
 Commands = Mapping[str, Callable[..., object]]
-MENUS = ("File", "Edit", "Select", "Display", "Tools", "View")
+MENUS = ("File", "Edit", "Select", "Display", "Structure", "Ligand", "Simulation", "View")
 #: pinned at the far right of the bar (the last menu where the bar is the system's: macOS)
 SEQUENCE = "Sequence"
 
@@ -119,17 +124,23 @@ def build(panel: MacromoleculePanel, commands: Commands) -> MenuBar:
         lambda m: _edit(m, panel),
         lambda m: _select(m, panel),
         lambda m: _display(m, panel),
-        lambda m: _tools(m, panel, commands),
+        lambda m: _structure(m, panel, commands),
+        lambda m: _ligand(m, panel, commands),
+        lambda m: _simulation(m, panel, commands),
         lambda m: _view(m, panel, commands),
     )
     filled = []
     for title, fill in zip(MENUS, fills, strict=True):
         menu = bar.addMenu(title)
+        menu.setToolTipsVisible(True)
         menu.aboutToShow.connect(lambda m=menu, f=fill: (m.clear(), f(m)))
         filled.append((menu, fill))
     _pin_sequence(bar)
-    bar.sequence.aboutToShow.connect(lambda: (bar.sequence.clear(), _sequence(bar.sequence, panel)))
-    filled.append((bar.sequence, lambda m: _sequence(m, panel)))
+    bar.sequence.setToolTipsVisible(True)
+    bar.sequence.aboutToShow.connect(
+        lambda: (bar.sequence.clear(), _sequence(bar.sequence, panel, commands))
+    )
+    filled.append((bar.sequence, lambda m: _sequence(m, panel, commands)))
 
     def refresh() -> None:
         """Fill the closed menus again, so their shortcuts are enabled as the session allows
@@ -177,6 +188,13 @@ def _file(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     fetch_map = _command(menu, "Fetch Map…", commands, FETCH_MAP)
     fetch_map.setToolTip("A structure's deposited map: from PDBe for X-ray, EMDB for cryo-EM")
     fetch_map.setEnabled(FETCH_MAP in commands and bool(shown))
+    _, why = pharmacophore_files.protein_in_hand(panel)
+    opening = menu.addAction(
+        "Import Pharmacophore…",
+        lambda: pharmacophore_files.import_file(panel, then=_shows(commands, PHARMACOPHORES)),
+    )
+    opening.setToolTip("A MOE .ph4 or LigandScout .pml, kept with the protein in hand")
+    opening.setEnabled(not why and panel.pharmacophores is not None)
     menu.addSeparator()
     save = menu.addAction("Save…", lambda: save_structures(panel))
     save.setShortcut(QKeySequence.StandardKey.Save)
@@ -187,34 +205,28 @@ def _file(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     session.setToolTip("Every structure, how it looks, selections, focus, labels, measurements, "
                        "reports and poses, in one file to open again")  # fmt: skip
     session.setEnabled(SAVE_SESSION in commands and bool(shown))
-    selection = menu.addAction("Save Selection…", lambda: save_selection(panel))
-    selection.setEnabled(panel.session.selected_count() > 0)
-    export = menu.addAction("Export Image…", panel.export_image)
-    export.setShortcut(QKeySequence("Ctrl+E"))
-    export.setEnabled(panel.view is not None and bool(shown))
-    menu.addSeparator()
-    _pharmacophore_files(menu, panel, commands)
+    _export(menu.addMenu("Export"), panel)
     menu.addSeparator()
     clear = _command(menu, "Clear Session…", commands, CLEAR)
     clear.setToolTip("Remove every structure: an empty workspace")
     clear.setEnabled(CLEAR in commands and bool(shown))
 
 
-def _pharmacophore_files(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
-    """Export Pharmacophore, one entry per hypothesis the document keeps, and Import
-    Pharmacophore… beside it (``pharmacophore_files``; neither needs the panel open)."""
+def _export(menu: QMenu, panel: MacromoleculePanel) -> None:
+    """File ▸ Export: the selection, an image, or a pharmacophore the document keeps (one entry
+    each; the Pharmacophores panel need not be open)."""
+    menu.setToolTipsVisible(True)
+    selection = menu.addAction("Selection…", lambda: save_selection(panel))
+    selection.setToolTip("The selected atoms as a PDB or mmCIF file")
+    selection.setEnabled(panel.session.selected_count() > 0)
+    image = menu.addAction("Image…", panel.export_image)
+    image.setShortcut(QKeySequence("Ctrl+E"))
+    image.setEnabled(panel.view is not None and bool(panel.session.displays))
     kept = pharmacophore_files.exportable(panel)
-    exporting = menu.addMenu("Export Pharmacophore")
+    exporting = menu.addMenu("Pharmacophore")
     exporting.setEnabled(bool(kept))
     for one in kept:
         exporting.addAction(one.name, lambda id=one.id: pharmacophore_files.export(panel, id))
-    _, why = pharmacophore_files.protein_in_hand(panel)
-    opening = menu.addAction(
-        "Import Pharmacophore…",
-        lambda: pharmacophore_files.import_file(panel, then=_shows(commands, PHARMACOPHORES)),
-    )
-    opening.setToolTip("A MOE .ph4 or LigandScout .pml, kept with the protein in hand")
-    opening.setEnabled(not why and panel.pharmacophores is not None)
 
 
 def _shows(commands: Commands, key: str):
@@ -275,32 +287,8 @@ def _display(menu: QMenu, panel: MacromoleculePanel) -> None:
     menus.fill_hydrogens(menu.addMenu("Hydrogens"), session)
     surface_menu.fill_surface(menu.addMenu("Surface"), session, panel)
     density_menu.fill_density(menu.addMenu("Density"), panel)
-
-
-def _view(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
-    session = panel.session
-    menu.addAction("Frame Selection", panel.frame_selection).setToolTip(
-        "Fit the selection (everything, when nothing is selected) to the view (F)"
-    )
-    menu.addAction("Reset View", panel.reset_view)
     menu.addSeparator()
-    _ligand(menu.addMenu("Ligand"), panel)
-    shown = menu.addAction(
-        "Interactions", lambda: session.show_interactions(not session.interactions_shown)
-    )
-    shown.setCheckable(True)
-    shown.setChecked(session.interactions_shown)
-    shown.setToolTip(
-        "Show the interactions of the selection, or of every ligand when nothing is selected"
-    )
-    kinds = menu.addMenu("Interaction Types")
-    for kind, title in contacts.NAMES.items():
-        action = kinds.addAction(
-            title,
-            lambda k=kind: session.show_interaction_kind(k, not session.interaction_kind_shown(k)),
-        )
-        action.setCheckable(True)
-        action.setChecked(session.interaction_kind_shown(kind))
+    _interactions(menu.addMenu("Interactions"), session)
     torsions = menu.addAction("Torsions", lambda: panel.torsions.set_on(not panel.torsions.on))
     torsions.setCheckable(True)
     torsions.setChecked(panel.torsions.on)
@@ -308,6 +296,36 @@ def _view(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
         "Grade each ligand's rotatable bonds against crystal statistics: green, amber or red. "
         "Click a collar for the bond's histogram"
     )
+    menu.addSeparator()
+    menus.fill_measure(menu.addMenu("Measure"), session)
+
+
+def _interactions(menu: QMenu, session: WorkbenchSession) -> None:
+    """Display ▸ Interactions: whether they are drawn, and which types."""
+    menu.setToolTipsVisible(True)
+    shown = menu.addAction(
+        "Show Interactions", lambda: session.show_interactions(not session.interactions_shown)
+    )
+    shown.setCheckable(True)
+    shown.setChecked(session.interactions_shown)
+    shown.setToolTip(
+        "Show the interactions of the selection, or of every ligand when nothing is selected"
+    )
+    menu.addSeparator()
+    for kind, title in contacts.NAMES.items():
+        action = menu.addAction(
+            title,
+            lambda k=kind: session.show_interaction_kind(k, not session.interaction_kind_shown(k)),
+        )
+        action.setCheckable(True)
+        action.setChecked(session.interaction_kind_shown(kind))
+
+
+def _view(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
+    menu.addAction("Frame Selection", panel.frame_selection).setToolTip(
+        "Fit the selection (everything, when nothing is selected) to the view (F)"
+    )
+    menu.addAction("Reset View", panel.reset_view)
     menu.addSeparator()
     background = menu.addMenu("Background")
     group = QActionGroup(background)
@@ -327,9 +345,9 @@ def _view(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     for action in (ortho, cue):
         action.setEnabled(panel.view is not None)
     menu.addSeparator()
-    tree = menu.addAction("Structures List", lambda: panel.tree.setVisible(panel.tree.isHidden()))
-    tree.setCheckable(True)
-    tree.setChecked(not panel.tree.isHidden())
+    structures = panes.Pane("Structures List", not panel.tree.isHidden(), True,
+                            lambda: panel.tree.setVisible(panel.tree.isHidden()))  # fmt: skip
+    panes.fill(menu.addMenu("Panels"), [structures, *panel.panes()])
     _command(menu, "Show Table", commands, SHOW_TABLE)
     menu.addSeparator()
     full = menu.addAction("Full Screen", panel.toggle_full_screen)
@@ -338,20 +356,7 @@ def _view(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     full.setChecked(panel.window().isFullScreen())
 
 
-def _ligand(menu: QMenu, panel: MacromoleculePanel) -> None:
-    """View ▸ Ligand: a ligand in its pocket."""
-    session = panel.session
-    menus.fill_focus(menu.addMenu("Focus"), session)
-    skin = menu.addMenu("Pocket Surface")
-    surface_menu.fill_pocket(skin, session)
-    skin.menuAction().setToolTip(
-        "A skin over the focused pocket, colored by hydrophobicity, of its protein's surface kind"
-    )
-    clear = menu.addAction("Clear Focus", session.clear_focus)
-    clear.setEnabled(session.focused is not None)
-
-
-def _tools(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
+def _structure(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     """What the app's tools do to a protein. Each opens a dialog of the tool's own, so the
     workbench only says the command's name."""
     prepare = _command(menu, "Prepare…", commands, PREPARE)
@@ -364,25 +369,30 @@ def _tools(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     relax = _command(menu, "Minimize…", commands, MINIMISE)
     relax.setEnabled(MINIMISE in commands and bool(panel.session.displays))
     relax.setToolTip("Relax a prepared protein in OpenMM, added as a new protein")
-    build = _command(menu, "Build System…", commands, BUILD_SYSTEM)
-    build.setEnabled(BUILD_SYSTEM in commands and bool(panel.session.displays))
-    build.setToolTip("Put a prepared protein in a box of water and ions of your choosing, to "
-                     "look at and simulate")  # fmt: skip
-    simulate = _command(menu, "Simulate…", commands, SIMULATE)
-    simulate.setEnabled(SIMULATE in commands and bool(panel.session.displays))
-    simulate.setToolTip("Molecular dynamics of a prepared protein in a box of water, in OpenMM; "
-                        "the run is listed in the Simulations pane")  # fmt: skip
-    systems = _command(menu, "Systems", commands, SYSTEMS)
-    systems.setEnabled(SYSTEMS in commands)
-    systems.setToolTip("The solvated systems built in this document, each one's box and solvent "
-                       "to draw over its protein")  # fmt: skip
-    runs = _command(menu, "Simulations", commands, SIMULATIONS)
-    runs.setEnabled(SIMULATIONS in commands)
-    runs.setToolTip("The MD runs made in this document: how each went, and Stop for one running")
-    held = _command(menu, "Restraints", commands, RESTRAINTS)
-    held.setEnabled(RESTRAINTS in commands)
-    held.setToolTip("Atoms held in place, frozen or held at a distance in every MD run of "
-                    "their protein, from the selection")  # fmt: skip
+    menu.addSeparator()
+    several = len(panel.session.displays) >= 2
+    superpose = _command(menu, "Superpose Proteins…", commands, SUPERPOSE)
+    superpose.setEnabled(SUPERPOSE in commands and several)
+    superpose.setToolTip("Move proteins onto a reference chain by their sequences, with their "
+                         "docked poses and the ligands of their rows")  # fmt: skip
+    regions = _command(menu, "Family Regions", commands, REGIONS)
+    regions.setEnabled(REGIONS in commands and bool(panel.session.displays))
+    regions.setToolTip("Find protein kinase domains in the chains, color their landmarks "
+                       "(P-loop, gatekeeper, hinge, DFG…) and list them under the proteins, "
+                       "each to color and select")  # fmt: skip
+
+
+def _ligand(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
+    """A ligand in its pocket, poses of others there, and what goes to the table."""
+    session = panel.session
+    menus.fill_focus(menu.addMenu("Focus"), session)
+    clear = menu.addAction("Clear Focus", session.clear_focus)
+    clear.setEnabled(session.focused is not None)
+    skin = menu.addMenu("Pocket Surface")
+    surface_menu.fill_pocket(skin, session)
+    skin.menuAction().setToolTip(
+        "A skin over the focused pocket, colored by hydrophobicity, of its protein's surface kind"
+    )
     menu.addSeparator()
     dock = _command(menu, "Dock…", commands, DOCK)
     dock.setEnabled(DOCK in commands and bool(panel.session.displays))
@@ -398,31 +408,38 @@ def _tools(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
                     "click a visible ligand's annotation points to place features "
                     "by hand")  # fmt: skip
     menu.addSeparator()
-    several = len(panel.session.displays) >= 2
-    align = _command(menu, "Align Sequences…", commands, ALIGN)
-    align.setEnabled(ALIGN in commands and bool(panel.session.displays))
-    align.setToolTip("Align chains of the proteins, two or many; the alignment is kept and "
-                     "shown in the Sequence window")  # fmt: skip
-    superpose = _command(menu, "Superpose Proteins…", commands, SUPERPOSE)
-    superpose.setEnabled(SUPERPOSE in commands and several)
-    superpose.setToolTip("Move proteins onto a reference chain by their sequences, with their "
-                         "docked poses and the ligands of their rows")  # fmt: skip
-    regions = _command(menu, "Family Regions", commands, REGIONS)
-    regions.setEnabled(REGIONS in commands and bool(panel.session.displays))
-    regions.setToolTip("Find protein kinase domains in the chains, color their landmarks "
-                       "(P-loop, gatekeeper, hinge, DFG…) and list them under the proteins, "
-                       "each to color and select")  # fmt: skip
-    menu.addSeparator()
-    menus.fill_measure(menu.addMenu("Measure"), panel.session)
-    menu.addSeparator()
-    have = bool(panel.session.displays)
+    have = bool(session.displays)
     _command(menu, "Ligands to Table", commands, EXTRACT).setEnabled(EXTRACT in commands and have)
     _command(menu, "Interactions to Table", commands, PROFILE).setEnabled(
         PROFILE in commands and have
     )
 
 
-def _sequence(menu: QMenu, panel: MacromoleculePanel) -> None:
+def _simulation(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
+    """Molecular dynamics in the order it is done, then what was made."""
+    build = _command(menu, "Build System…", commands, BUILD_SYSTEM)
+    build.setEnabled(BUILD_SYSTEM in commands and bool(panel.session.displays))
+    build.setToolTip("Put a prepared protein in a box of water and ions of your choosing, to "
+                     "look at and simulate")  # fmt: skip
+    held = _command(menu, "Restraints", commands, RESTRAINTS)
+    held.setEnabled(RESTRAINTS in commands)
+    held.setToolTip("Atoms held in place, frozen or held at a distance in every MD run of "
+                    "their protein, from the selection")  # fmt: skip
+    simulate = _command(menu, "Simulate…", commands, SIMULATE)
+    simulate.setEnabled(SIMULATE in commands and bool(panel.session.displays))
+    simulate.setToolTip("Molecular dynamics of a prepared protein in a box of water, in OpenMM; "
+                        "the run is listed in the Simulations pane")  # fmt: skip
+    menu.addSeparator()
+    systems = _command(menu, "Systems", commands, SYSTEMS)
+    systems.setEnabled(SYSTEMS in commands)
+    systems.setToolTip("The solvated systems built in this document, each one's box and solvent "
+                       "to draw over its protein")  # fmt: skip
+    runs = _command(menu, "Simulations", commands, SIMULATIONS)
+    runs.setEnabled(SIMULATIONS in commands)
+    runs.setToolTip("The MD runs made in this document: how each went, and Stop for one running")
+
+
+def _sequence(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     shown = panel.sequence_shown()
     viewer = menu.addAction("Sequence Viewer", lambda: panel.show_sequence(not shown))
     viewer.setShortcut(QKeySequence("Ctrl+Shift+L"))
@@ -430,18 +447,19 @@ def _sequence(menu: QMenu, panel: MacromoleculePanel) -> None:
     viewer.setChecked(shown)
     viewer.setToolTip("A window with each chain's sequence, and a row each for the ligands, "
                       "additives, ions and waters")  # fmt: skip
-    rows = menu.addMenu("Rows")
-    hidden = panel.sequence_hidden_kinds()
-    for kind, title in KIND_ROWS.items():
-        action = rows.addAction(title, lambda k=kind: panel.hide_sequence_kind(k, k not in hidden))
-        action.setCheckable(True)
-        action.setChecked(kind not in hidden)
+    menu.addSeparator()
+    align = _command(menu, "Align Sequences…", commands, ALIGN)
+    align.setEnabled(ALIGN in commands and bool(panel.session.displays))
+    align.setToolTip("Align chains of the proteins, two or many; the alignment is kept and "
+                     "shown in the Sequence window")  # fmt: skip
     kept = list(panel.alignments) if panel.alignments is not None else []
     chosen = panel.sequence_alignment()
     alignment = menu.addMenu("Alignment")
     alignment.setEnabled(bool(kept))
-    alignment.setToolTip("Show a kept alignment in place of the chains (Tools ▸ Align "
-                         "Sequences…, or a superposition, keeps one)")  # fmt: skip
+    alignment.menuAction().setToolTip(
+        "Show a kept alignment in place of the chains (Align Sequences…, or a superposition, "
+        "keeps one)"
+    )
     group = QActionGroup(alignment)
     for id, title in [(None, "None"), *((a.id, a.title) for a in kept)]:
         action = alignment.addAction(title, lambda i=id: panel.show_alignment(i))
@@ -456,6 +474,13 @@ def _sequence(menu: QMenu, panel: MacromoleculePanel) -> None:
     conservation.setEnabled(chosen is not None)
     conservation.setToolTip("A row under the alignment, each column's bar as tall as the "
                             "column is conserved (Jensen–Shannon divergence)")  # fmt: skip
+    menu.addSeparator()
+    rows = menu.addMenu("Rows")
+    hidden = panel.sequence_hidden_kinds()
+    for kind, title in KIND_ROWS.items():
+        action = rows.addAction(title, lambda k=kind: panel.hide_sequence_kind(k, k not in hidden))
+        action.setCheckable(True)
+        action.setChecked(kind not in hidden)
 
 
 def save_selection(panel: MacromoleculePanel, path: str | None = None) -> str:

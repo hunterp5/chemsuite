@@ -13,4 +13,4 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Tools ▸ Family Regions: the bridge between the workbench and the family search."""
+"""Structure ▸ Family Regions: the bridge between the workbench and the family search."""

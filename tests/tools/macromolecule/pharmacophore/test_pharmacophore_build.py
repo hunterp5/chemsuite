@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Tools ▸ Pharmacophore…: building one from the ligand the pocket is showing."""
+"""Ligand ▸ Pharmacophore…: building one from the ligand the pocket is showing."""
 
 from __future__ import annotations
 

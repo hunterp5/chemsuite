@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Tools ▸ Build System…: a prepared protein minimized and put in a box of water and ions, kept
+"""Simulation ▸ Build System…: a prepared protein minimized and put in a box of water and ions, kept
 with the document to look at and simulate (:mod:`.system`)."""
 
 from __future__ import annotations

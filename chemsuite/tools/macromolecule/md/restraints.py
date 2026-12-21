@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Tools ▸ Restraints: the chemist's own restraints on MD runs, from the viewer's selection
+"""Simulation ▸ Restraints: the chemist's own restraints on MD runs, from the viewer's selection
 (MD_PLAN, D3).
 
 They are kept with the document (``MacromoleculeWorkspace.md_restraints``), listed in the

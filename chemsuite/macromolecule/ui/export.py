@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""File ▸ Export Image… and Edit ▸ Copy Image: the view as a picture, for slides and papers.
+"""File ▸ Export ▸ Image… and Edit ▸ Copy Image: the view as a picture, for slides and papers.
 
 The picture keeps the view's shape (so labels and measurements land where they are on screen)
 and is drawn at the size asked for, not scaled up from the screen: in pixels, or in centimetres

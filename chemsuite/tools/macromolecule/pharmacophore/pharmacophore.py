@@ -252,7 +252,7 @@ def add_feature(ctx: ToolContext, id: str, kind: str) -> bool:
 def open_pharmacophores(ctx: ToolContext, state: dict | None = None):
     """Open the Pharmacophores panel, docked beside the pocket, with the annotation points of
     every visible ligand to place features on by hand; or bring the open one up to date
-    (Tools ▸ Pharmacophores)."""
+    (Ligand ▸ Pharmacophores)."""
     from chemsuite.macromolecule.ui.pharmacophores import PharmacophorePanel
 
     from ..tool import TOOL_ID, macromolecule_workspace

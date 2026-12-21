@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Tools ▸ Simulate…: molecular dynamics of a prepared protein (:mod:`.simulate`), in a system
+"""Simulation ▸ Simulate…: molecular dynamics of a prepared protein (:mod:`.simulate`), in a system
 built for it (Build System…) or in one built with the defaults."""
 
 from __future__ import annotations

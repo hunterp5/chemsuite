@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Tools ▸ Build System…, and Simulate… on a system it built."""
+"""Simulation ▸ Build System…, and Simulate… on a system it built."""
 
 from __future__ import annotations
 
@@ -35,12 +35,12 @@ from .test_simulate_ui import SHORT, dedicated  # noqa: F401 - the fixture
 pytestmark = gui
 
 
-def test_build_system_is_in_the_viewers_tools_menu(opened) -> None:  # noqa: F811
+def test_build_system_is_in_the_viewers_simulation_menu(opened) -> None:  # noqa: F811
     panel = ToolContext(opened).find_panel("protein")
-    menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Tools")
+    menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Simulation")
     menu.aboutToShow.emit()
     texts = [a.text() for a in menu.actions()]
-    assert texts.index("Build System…") == texts.index("Minimize…") + 1
+    assert texts[0] == "Build System…"
     next(a for a in menu.actions() if a.text() == "Build System…").trigger()
     dialog = next(d for d in panel.window().findChildren(BuildDialog))
     assert dialog.protein.currentData() == "1CRN"

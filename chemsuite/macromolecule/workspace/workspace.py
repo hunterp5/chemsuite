@@ -118,7 +118,7 @@ class MacromoleculeWorkspace:
         #: what is measured in the MD runs of each protein (Trajectory Analysis)
         self.md_measures = MdMeasures()
         self.md_measures.changed.connect(lambda _key: self._count())
-        #: the family regions found in each protein's chains (Tools ▸ Family Regions)
+        #: the family regions found in each protein's chains (Structure ▸ Family Regions)
         self.family_regions = FamilyRegions()
         self.family_regions.changed.connect(lambda _protein: self._count())
         #: the density maps shown over the proteins (their files stay where they are)

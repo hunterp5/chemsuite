@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Tools ▸ Family Regions: each protein's chains searched for family members, the landmarks
+"""Structure ▸ Family Regions: each protein's chains searched for family members, the landmarks
 found kept with the document, listed in the Family Regions section at the foot of the viewer's
 proteins list and colored on the protein (docs/FAMILY_PLAN.md, F2).
 
@@ -289,7 +289,7 @@ def section_of(ctx: ToolContext) -> RegionsSection | None:
 
 
 def family_regions(ctx: ToolContext):
-    """Tools ▸ Family Regions: search, unfold the section."""
+    """Structure ▸ Family Regions: search, unfold the section."""
     section = section_of(ctx)
     if section is not None:
         section.unfold(True)

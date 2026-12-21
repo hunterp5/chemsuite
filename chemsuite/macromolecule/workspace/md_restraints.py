@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The restraints a document keeps on its proteins for molecular dynamics (Tools ▸ Restraints).
+"""The restraints a document keeps on its proteins for molecular dynamics (Simulation ▸ Restraints).
 
 Each :class:`Restraint` belongs to one protein and names its atoms by uid, so an edit elsewhere
 in the protein leaves it on the same atoms; one whose atoms are gone is still kept, and Simulate

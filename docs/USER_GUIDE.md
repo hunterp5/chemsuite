@@ -2428,8 +2428,8 @@ own menus and the right-click menus:
 - **File:** **Open…** (Ctrl+O; PDB or mmCIF files, gzipped or not, and session files,
   `.cspx`), **Fetch Structure…** (Ctrl+Shift+O; download by ID, below), **Open Map…** and
   **Fetch Map…** (density maps, under [Density Maps](#density-maps)),
-  **Save…** (Ctrl+S), **Save Session…** (Ctrl+Shift+S), **Save Selection…** (PDB or mmCIF),
-  **Export Image…** (Ctrl+E, below), **Export Pharmacophore ▸** and
+  **Save…** (Ctrl+S), **Save Session…** (Ctrl+Shift+S), **Export ▸** (**Selection…** as PDB
+  or mmCIF, **Image…**, Ctrl+E, below, and **Pharmacophore ▸**),
   **Import Pharmacophore…** (MOE `.ph4` or LigandScout `.pml`, under Pharmacophores below) and
   **Clear Session…**. Ctrl+W closes the window.
   - **Save…** writes every shown structure to one PDB or mmCIF file. One structure is written
@@ -2444,7 +2444,7 @@ own menus and the right-click menus:
     ligand rows in the table are kept; Undo takes the session's structures out and brings
     back those it replaced) or **Add** the session's beside them (a structure whose ID is taken
     gets a new one, such as 1ATP-2, everywhere the session names it, and a saved selection
-    or group whose name is taken gets `_2`). A session holds no table rows: **Tools ▸ Ligands to
+    or group whose name is taken gets `_2`). A session holds no table rows: **Ligand ▸ Ligands to
     Table** makes them.
   - **Clear Session…** removes every structure, with the focus, saved selections, groups,
     labels and measurements: an empty workspace. When ligand rows in the table name the structures you
@@ -2507,26 +2507,36 @@ own menus and the right-click menus:
 - **Select:** **All** (Ctrl+A), the usual picks (ligands, binding site, protein, backbone,
   side chains, waters, ions…), **Chain ▸**, **Around ▸**, **Saved Selections ▸**, **Save
   Selection…** and **Clear Selection**.
-- **Display:** **Show**, **Hide**, **Color** and **Label** (on the selection), **Hydrogens**
-  (on every protein) and **Surface ▸** (below).
-- **Tools:** **Prepare…**, **Inspect…**, **Minimize…**, **Simulate…** and **Simulations**,
-  **Dock…** and **Rescore Poses…** (below), **Pharmacophores** (below), **Measure ▸**, **Ligands to
-  Table** and **Interactions to Table** (below).
-- **View:** **Frame Selection** (F), **Reset View**, **Ligand ▸** (**Focus ▸** a ligand in
-  its pocket, **Pocket Surface ▸**, **Clear Focus**), **Interactions**, **Interaction Types ▸**,
-  **Torsions** (below), **Background ▸** (black at first, or the
-  theme's, white or grey; labels turn light on a dark background), **Orthographic** (parallel projection: no perspective, so
-  sizes compare across depth), **Depth Cue** (fade what lies further back; off draws everything
-  fully), whether the **Structures List** shows, **Show Table** (brings the document's table
-  forward) and **Full Screen**. Background, projection and depth cue are saved with the
+- **Display:** everything drawn. **Show**, **Hide**, **Color** and **Label** (on the
+  selection), **Hydrogens** (on every protein), **Surface ▸** and **Density ▸** (below),
+  **Interactions ▸** (**Show Interactions**, and which types are drawn), **Torsions** (below)
+  and **Measure ▸**.
+- **Structure:** **Prepare…**, **Inspect…**, **Minimize…**, **Superpose Proteins…** and
+  **Family Regions** (below).
+- **Ligand:** **Focus ▸** a ligand in its pocket, **Clear Focus**, **Pocket Surface ▸**,
+  **Dock…** and **Rescore Poses…** (below), **Pharmacophores** (below), **Ligands to Table** and
+  **Interactions to Table** (below).
+- **Simulation:** **Build System…**, **Restraints** and **Simulate…**, then the **Systems** and
+  **Simulations** made (below).
+- **View:** **Frame Selection** (F), **Reset View**, **Background ▸** (black at first, or the
+  theme's, white or grey; labels turn light on a dark background), **Orthographic** (parallel
+  projection: no perspective, so sizes compare across depth), **Depth Cue** (fade what lies
+  further back; off draws everything fully), **Panels ▸**, **Show Table** (brings the document's
+  table forward) and **Full Screen**. Background, projection and depth cue are saved with the
   document.
+  - **Panels ▸** ticks what is open: the **Structures List**, **Preparation Report**,
+    **Inspect**, **Poses**, **Pharmacophores**, **Restraints**, **Systems**, **Simulations** and
+    **Trajectory Analysis**. Choosing one opens it, or closes it when it is open, so a closed
+    report or list of poses can be brought back. Preparation Report, Inspect and Poses open on
+    the focused ligand's protein if it has one to show, else on a selected or visible protein
+    that has; one with nothing to show is grayed out.
 - **Sequence** (pinned at the far right of the menu bar; on macOS, the last menu): **Sequence
-  Viewer** (Ctrl+Shift+L) opens the sequence in a window of its own, **Rows ▸** chooses
-  which of its rows for ligands, glycans, additives, ions and waters show (below),
-  **Alignment ▸** shows a kept alignment in place of the chains, and **Show Conservation**
-  adds a conservation row under it.
+  Viewer** (Ctrl+Shift+L) opens the sequence in a window of its own, **Align Sequences…**
+  (below) aligns chains, **Alignment ▸** shows a kept alignment in place of the chains, **Show
+  Conservation** adds a conservation row under it, and **Rows ▸** chooses which of the
+  sequence's rows for ligands, glycans, additives, ions and waters show (below).
 
-**Figures.** **File ▸ Export Image…** draws the view again at the size you ask for, rather
+**Figures.** **File ▸ Export ▸ Image…** draws the view again at the size you ask for, rather
 than enlarging the screen: give the width in pixels, centimetres or inches with a resolution
 (300 dpi to start; it is also written into the file), and the height follows, as the picture
 keeps the view's shape so labels and measurements land where they are on screen. **See-through
@@ -2544,10 +2554,10 @@ fetching one adds only the protein: the table is not touched. Its ligands' bond 
 chemical component dictionary when needed), and a ligand whose bond orders had to be guessed is
 marked ⚠ in the structures list. Ligands become table rows only when you ask:
 
-- **Tools ▸ Ligands to Table** adds a row for each ligand of every protein that has none in
+- **Ligand ▸ Ligands to Table** adds a row for each ligand of every protein that has none in
   the table yet. Cofactors (ATP, NAD, FAD, haem, SAM…) get a row only when they are the
   protein's only ligand; **Add Ligand to Table** in the right-click menu adds one.
-- **Tools ▸ Interactions to Table**: for each ligand row (the selected rows, or all), how many
+- **Ligand ▸ Interactions to Table**: for each ligand row (the selected rows, or all), how many
   hydrogen bonds, salt bridges, π-stacking, cation–π, hydrophobic, halogen-bond, metal and
   water-bridge contacts its ligand makes, one number column each, and a **Contacts** column
   naming the residues and how (`MET793 HB; LEU788 X`). With no ligand rows yet, it adds them
@@ -2590,8 +2600,8 @@ window's status line. The window closes with the viewer and is saved with the do
 or not, with the rows you chose and the alignment it shows.
 
 **Alignments in the Sequence window.** **Sequence ▸ Alignment ▸** lists the alignments kept
-with the document (from **Tools ▸ Align Sequences…**, which shows its result here at once, and
-from **Tools ▸ Superpose Proteins…**); choosing one shows its chains column for column, a gap
+with the document (from **Sequence ▸ Align Sequences…**, which shows its result here at once, and
+from **Structure ▸ Superpose Proteins…**); choosing one shows its chains column for column, a gap
 as `-`, and **None** goes back to the chains. Selecting, pointing and the keys work on the
 aligned rows as on a chain's own. Under the rows, **Show Conservation** draws a bar per column,
 as tall as the column is conserved (Jensen–Shannon divergence, Capra & Singh 2007, with
@@ -2669,7 +2679,7 @@ aligned.
   hydrophobic contacts (grey), halogen bonds (cyan), metal contacts (light gold) and water bridges
   (light blue). Point at an atom to read its interactions at the right of the workbench's
   status line.
-  **Interaction Types ▸** ticks which of these kinds are drawn (all, at first), on every
+  **Display ▸ Interactions ▸** ticks which of these kinds are drawn (all, at first), on every
   structure; the choice is saved with the session and kept through Prepare and other edits.
   Ligands to Table, Interactions to Table and the interaction fingerprint still count every kind.
 - **Torsions** grades each ligand's rotatable bonds where it sits, against the crystal statistics
@@ -2810,7 +2820,7 @@ whether a ligand, a side chain or a water is really supported by the data.
 
 ### Prepare
 
-**Tools ▸ Prepare…** gives a structure the hydrogens, side chains and protonation states it
+**Structure ▸ Prepare…** gives a structure the hydrogens, side chains and protonation states it
 needs before anything is measured or docked. Crystal structures carry almost no hydrogens, and
 X-ray maps cannot tell an Asn's oxygen from its nitrogen, so these are worked out here.
 
@@ -2837,7 +2847,7 @@ X-ray maps cannot tell an Asn's oxygen from its nitrogen, so these are worked ou
   loop ("Loop of 4 residues built"). A loop that cannot be closed, or is longer than Longest
   Loop, is capped as before. Built loops are a model, not the deposit: on the benchmark, the
   typical loop of up to 4 residues lands within 0.5 Å of where the deposit has it, one of 6 to
-  8 residues within 1.6 to 2.4 Å, and longer ones about 5 Å off. **Tools ▸ Minimize…** lets
+  8 residues within 1.6 to 2.4 Å, and longer ones about 5 Å off. **Structure ▸ Minimize…** lets
   the built residues move, so run it after a loop is built. A residue deposited without its CA or C (or, where
   a stretch stops, its backbone O) has nothing to build a side chain on or to cap from, so it
   is **removed** (⚠ in the report, under Residues removed) and the residue before or after it
@@ -2937,7 +2947,7 @@ His tautomer 64% (Reduce: 85/79/88/62).
 
 ### Inspect
 
-**Tools ▸ Inspect…** (in the viewer's **Tools** menu) runs the same preparation as Prepare…,
+**Structure ▸ Inspect…** runs the same preparation as Prepare…,
 with the same settings, but applies nothing: it lays out everything it found and would decide
 in the **Inspect** panel beside the structure, for you to go through first.
 
@@ -2988,13 +2998,13 @@ side chains and flipped groups settle against their neighbours while the deposit
 near where the file put them. OpenMM must be set up first (see
 [Setting up OpenMM](#setting-up-openmm)); until it is, Minimize is grayed out and says why.
 
-- **Tools ▸ Prepare…** with **Minimize** ticked leaves the protein as it was and adds two
+- **Structure ▸ Prepare…** with **Minimize** ticked leaves the protein as it was and adds two
   new ones in **one** step: **X-prep**, the prepared structure, and **X-min**, the same
   minimized. Minimize needs **Repair** with **Side Chains** and **Cap Ends** on, since a force
   field has no template for half a residue. **Minimize** is ticked by default once OpenMM is
   set up, and Prepare remembers the choice for the session. If the minimization cannot run,
   X-prep is still added, and its report's first line (⚠) says why.
-- **Tools ▸ Minimize…** (in the viewer's **Tools** menu) adds **X-min** for a protein
+- **Structure ▸ Minimize…** adds **X-min** for a protein
   already prepared. A protein edited after it was prepared must be prepared again first. A
   minimized protein is never minimized or prepared again: its restraints would hold it to the
   first result instead of the deposit, so start again from the one it came from. Each new
@@ -3044,7 +3054,7 @@ prepared and minimized, are saved with the document.
 
 ### Build System
 
-**Tools ▸ Build System…** (in the viewer's **Tools** menu) puts a prepared protein and its
+**Simulation ▸ Build System…** puts a prepared protein and its
 ligands in a box of water and ions, ready to simulate. It needs [OpenMM](https://openmm.org) set
 up (see [Setting up OpenMM](#setting-up-openmm)). The parts left out in the structures list are
 left out of the system, and with several models (NMR) the model shown is built. The complex is
@@ -3080,7 +3090,7 @@ the [Systems](#systems) pane. The settings are remembered until chemsuite closes
 
 ### Simulate
 
-**Tools ▸ Simulate…** (in the viewer's **Tools** menu) runs molecular dynamics of a prepared
+**Simulation ▸ Simulate…** runs molecular dynamics of a prepared
 protein and its ligands in [OpenMM](https://openmm.org), which must be set up first (see
 [Setting up OpenMM](#setting-up-openmm)). A protein edited after it was prepared must be
 prepared again first.
@@ -3136,7 +3146,7 @@ the rest of chemsuite's work, so the table and the viewer stay free while it goe
 goes at a time; a second waits in the **Jobs** list until the first ends. The computer is kept
 awake meanwhile.
 
-**Simulations** (Tools ▸ Simulations) is a pane beside the viewer. It lists every run of the
+**Simulations** (Simulation ▸ Simulations) is a pane beside the viewer. It lists every run of the
 document, newest first. A run in progress shows its step, how far it has got, the temperature
 and its speed in ns/day. **Stop** ends it at its next report and keeps the frames written so
 far; a stopped run can then be resumed (see [Resuming and extending a
@@ -3215,7 +3225,7 @@ stopped, failed, or cut off by chemsuite or the computer closing can go on from 
 
 #### Systems
 
-**Systems** (Tools ▸ Systems) is a pane beside the viewer. It lists the solvated systems built
+**Systems** (Simulation ▸ Systems) is a pane beside the viewer. It lists the solvated systems built
 in the document, newest first, each with its box and how much water went in. The systems are
 saved with the document, and their files stay in chemsuite's cache folder. Below the list are
 the chosen system's box, ions, force fields, what was added, its **Nearest Image** (how close
@@ -3237,7 +3247,7 @@ hides them too.
 
 #### Restraints
 
-**Restraints** (Tools ▸ Restraints) is a pane beside the viewer. It lists the restraints every
+**Restraints** (Simulation ▸ Restraints) is a pane beside the viewer. It lists the restraints every
 run of a protein is held by, kept with the document. Each restraint belongs to one protein and
 holds the same atoms through edits elsewhere in it.
 
@@ -3543,7 +3553,7 @@ Runs of different proteins are not measured together.
 
 ### Dock
 
-**Tools ▸ Dock…** docks the document's ligands into a pocket with
+**Ligand ▸ Dock…** docks the document's ligands into a pocket with
 [AutoDock Vina](https://github.com/ccsb-scripps/AutoDock-Vina) 1.2.7, which ships with
 chemsuite (Apache-2.0; no download and nothing to install). The poses are kept with the
 protein and listed in the **Poses** panel beside the pocket they were docked into, since that
@@ -3552,7 +3562,7 @@ each becomes a row linked to its protein, draws in its pocket when its row is cu
 answers plots, filters and SAR as anything else does.
 
 Prepare the protein first: Vina types an atom by the hydrogens on it, so a structure with none
-is turned away with a line pointing at **Tools ▸ Prepare…**.
+is turned away with a line pointing at **Structure ▸ Prepare…**.
 
 - **Protein** is the receptor. **Ligands from** is where the ligands come from:
   - **This Table** — a structure **Column**, over the **Rows** you choose (All, Shown or
@@ -3670,14 +3680,14 @@ that way — **RMSD l.b.** and
 the pocket. Ctrl+C copies the scores as text, and **Copy to Table** writes the chosen poses as
 rows holding **Protein**, **Ligand** (the pose), **Pose**, **Affinity (kcal/mol)**,
 **RMSD l.b.**, **RMSD u.b.** and **Docked From** (the row it was docked from) — then run
-**Tools ▸ Interactions to Table** on those rows to profile them. The runs are saved with the
+**Ligand ▸ Interactions to Table** on those rows to profile them. The runs are saved with the
 document and come back with it, panel and all.
 
 Only the parts of a receptor that AutoDock knows are used: the polymer, waters, ions and
 glycans. Ligands, buffers and additives are left out — a ligand is what is being docked — and
 the run says which residue names were left out.
 
-**Tools ▸ Rescore Poses…** scores poses that already exist exactly where they stand, with
+**Ligand ▸ Rescore Poses…** scores poses that already exist exactly where they stand, with
 Vina, Vinardo or MM/GBSA. **Poses** chooses what to score: **Docked**, the poses of one of the
 protein's runs (**Run**, the one shown in the Poses panel to begin with); or a **Table
 Column** of structures over the rows you choose. The scores are a new run beside the one they
@@ -3704,7 +3714,7 @@ planned rather than present, so chemsuite does not pretend to offer one.
 
 ### Align Sequences
 
-**Tools ▸ Align Sequences…** aligns chains of the document's proteins, from any of them, and
+**Sequence ▸ Align Sequences…** aligns chains of the document's proteins, from any of them, and
 keeps the alignment with the document.
 
 - **Chains** lists every protein chain of every protein, the first of each ticked to begin
@@ -3727,7 +3737,7 @@ skips the slowest step (consistency), so large sets stay quick.
 
 ### Superpose Proteins
 
-**Tools ▸ Superpose Proteins…** moves proteins onto a reference by their sequences: each
+**Structure ▸ Superpose Proteins…** moves proteins onto a reference by their sequences: each
 chain to move is aligned to the reference chain (free end gaps) and its Cα atoms are fitted
 onto the reference's paired ones.
 
@@ -3749,7 +3759,7 @@ it kept, and the alignment each fit used is kept with the document.
 
 ### Family Regions
 
-**Tools ▸ Family Regions** recognizes protein kinase domains in the chains of every protein in
+**Structure ▸ Family Regions** recognizes protein kinase domains in the chains of every protein in
 the viewer, colors their landmarks and lists them in the **Family Regions** section at the foot
 of the proteins list. It
 works offline on any structure, including a crystal structure, an AlphaFold model, a mutant or
@@ -3802,7 +3812,7 @@ shows its own.
   - BLAminus was right every time;
   - αC agrees for 99.2%.
 
-**Searching.** **Tools ▸ Family Regions**, or **Search** in the section, searches every
+**Searching.** **Structure ▸ Family Regions**, or **Search** in the section, searches every
 protein. Each protein's new results replace its old ones: the last search's colors are given
 back first, then every region found is colored. A result is dropped if its protein was edited
 while the search ran. The status line says what was found. Results are kept with the document
@@ -3845,7 +3855,7 @@ hydrogen bond or a ring has to point, and where the receptor itself leaves no ro
 volumes). chemsuite keeps a pharmacophore in the frame of the protein it was worked out in, so
 it belongs to that pocket and is saved with the document.
 
-**Tools ▸ Pharmacophores** opens the Pharmacophores panel, docked beside the pocket, and puts
+**Ligand ▸ Pharmacophores** opens the Pharmacophores panel, docked beside the pocket, and puts
 **annotation points** on every ligand the viewer is drawing — each shown protein's ligands, and
 the 3D ligand of the table's current row while its pose is shown — so several ligands can be
 worked on at once. A point is a place a feature could go:
@@ -3936,7 +3946,7 @@ ring green, metal gold, halogen bond cyan), with a cone along its direction wher
 for, and a projected feature has a thin line back to its atom; an exclusion volume is a small
 gray sphere. A pharmacophore is drawn only while its protein is shown.
 
-**File ▸ Export Pharmacophore** lists everything the document keeps, by name; choosing one asks
+**File ▸ Export ▸ Pharmacophore ▸** lists everything the document keeps, by name; choosing one asks
 where to put it and whether to write a **MOE `.ph4`** or a **LigandScout `.pml`**. **File ▸
 Import Pharmacophore…** reads either back and keeps it with the protein the viewer has in hand
 — the focused ligand's, or the only one shown — using the coordinates the file carries, so a

@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The family regions a document keeps on its proteins (Tools ▸ Family Regions).
+"""The family regions a document keeps on its proteins (Structure ▸ Family Regions).
 
 A search's result is stored, never worked out again on load: the shipped family data may change
 between versions, and an old document must still open as it was saved. Each :class:`Record` is

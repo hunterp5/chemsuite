@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Tools ▸ Pharmacophore…: build one from the ligand the pocket is showing.
+"""Ligand ▸ Pharmacophore…: build one from the ligand the pocket is showing.
 
 The ligand is the focused one, or the pose of the table's current row, and the dialog follows
 the viewer while it is open: focus another ligand, pick different atoms or move to another row

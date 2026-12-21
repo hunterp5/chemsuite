@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Tools ▸ Build System…'s bridge: a built system kept with the document, then simulated,
+"""Simulation ▸ Build System…'s bridge: a built system kept with the document, then simulated,
 run here on the fake OpenMM worker."""
 
 from __future__ import annotations

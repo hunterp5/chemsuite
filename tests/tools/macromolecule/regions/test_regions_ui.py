@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Tools ▸ Family Regions on 1ATP: the search, the section under the proteins list, every
+"""Structure ▸ Family Regions on 1ATP: the search, the section under the proteins list, every
 region colored at once on carbons only, selecting, and a result dropped when its protein changed
 while it was searched (FAMILY_PLAN, F2)."""
 
@@ -71,13 +71,15 @@ def _residues(shown, first: int, last: int) -> np.ndarray:
     return np.flatnonzero(chain_e & (s.res_seq >= first) & (s.res_seq <= last))
 
 
-def test_family_regions_is_in_the_viewers_tools_menu_and_fills_the_section(kinase, qtbot) -> None:
+def test_family_regions_is_in_the_viewers_structure_menu_and_fills_the_section(
+    kinase, qtbot
+) -> None:
     ctx = ToolContext(kinase)
     viewer = ctx.find_panel("protein")
     section = regions.section_of(ctx)
     assert section is not None and section.isHidden()  # nothing found yet: no section
     assert section.parent() is viewer.left  # at the foot of the proteins list
-    menu = next(a.menu() for a in viewer.menu_bar.actions() if a.text() == "Tools")
+    menu = next(a.menu() for a in viewer.menu_bar.actions() if a.text() == "Structure")
     menu.aboutToShow.emit()
     texts = [a.text() for a in menu.actions()]
     assert texts.index("Family Regions") == texts.index("Superpose Proteins…") + 1

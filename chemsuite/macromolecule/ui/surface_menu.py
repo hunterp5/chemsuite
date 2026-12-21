@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Display ▸ Surface and View ▸ Ligand ▸ Pocket Surface: how surfaces are made and drawn.
+"""Display ▸ Surface and Ligand ▸ Pocket Surface: how surfaces are made and drawn.
 
 Display ▸ Surface changes the surfaces of the proteins with a selection, else of every visible
 one, and its checks show the first of those (``WorkbenchSession.surface_displays``). Carving
@@ -93,7 +93,7 @@ def fill_surface(menu: QMenu, session: WorkbenchSession, parent: QWidget) -> Non
     probe = _choices(menu.addMenu("Probe Radius"), ((p, f"{p:g} Å") for p in surface.PROBES),
                      options.probe, lambda p: options_to(probe=p))  # fmt: skip
     probe.setEnabled(options.kind in (surface.SES, surface.SAS))
-    probe.setToolTip("The solvent probe's radius (water: 1.4 Å)")
+    probe.menuAction().setToolTip("The solvent probe's radius (water: 1.4 Å)")
     _choices(menu.addMenu("Quality"), QUALITY_TITLES.items(), options.quality,
              lambda q: options_to(quality=q))  # fmt: skip
     smoothing = _choices(menu.addMenu("Smoothing"), SMOOTHING_TITLES.items(),
@@ -102,7 +102,7 @@ def fill_surface(menu: QMenu, session: WorkbenchSession, parent: QWidget) -> Non
 
 
 def fill_pocket(menu: QMenu, session: WorkbenchSession) -> None:
-    """View ▸ Ligand ▸ Pocket Surface: the skin Focus draws over a ligand's pocket."""
+    """Ligand ▸ Pocket Surface: the skin Focus draws over a ligand's pocket."""
     menu.clear()
     shown = menu.addAction("Show", lambda: session.show_pocket_surface(not session.pocket_surface))
     shown.setCheckable(True)

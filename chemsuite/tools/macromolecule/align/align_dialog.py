@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Tools ▸ Align Sequences…: chains of the document's proteins aligned, pairwise or all
+"""Sequence ▸ Align Sequences…: chains of the document's proteins aligned, pairwise or all
 together, and the alignment kept with the document (the Sequence window shows it)."""
 
 from __future__ import annotations

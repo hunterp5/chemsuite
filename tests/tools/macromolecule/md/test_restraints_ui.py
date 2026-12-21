@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Tools ▸ Restraints on 1CRN: restraints from the selection and a measurement, the pane, the
+"""Simulation ▸ Restraints on 1CRN: restraints from the selection and a measurement, the pane, the
 marks in the view, and Simulate holding a run with them (MD_PLAN D3)."""
 
 from __future__ import annotations
@@ -43,12 +43,12 @@ def _residue(shown, number: int) -> np.ndarray:
     return np.isin(s.residue_of, np.flatnonzero(s.res_seq == number))
 
 
-def test_restraints_is_in_the_viewers_tools_menu_and_opens_its_pane(opened) -> None:  # noqa: F811
+def test_restraints_is_in_the_viewers_simulation_menu_and_opens_its_pane(opened) -> None:  # noqa: F811
     panel = ToolContext(opened).find_panel("protein")
-    menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Tools")
+    menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Simulation")
     menu.aboutToShow.emit()
     texts = [a.text() for a in menu.actions()]
-    assert texts.index("Restraints") == texts.index("Simulations") + 1
+    assert texts.index("Restraints") == texts.index("Build System…") + 1
     next(a for a in menu.actions() if a.text() == "Restraints").trigger()
     pane = ToolContext(opened).find_panel(TOOL_ID)
     assert isinstance(pane, RestraintsPanel) and pane.title() == "Restraints"

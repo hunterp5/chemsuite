@@ -88,6 +88,7 @@ def fill_colour(
     """The Color menu; *conservation* (when given) colors by the alignment the Sequence window
     shows."""
     menu.clear()
+    menu.setToolTipsVisible(True)
     selected = session.selected_count() > 0
     for key, title in colours.SCHEMES.items():
         menu.addAction(f"By {title}", lambda k=key: session.colour_by(k, everything=not selected))
@@ -241,7 +242,8 @@ def context_menu(
     hide = menu.addMenu("Hide")
     fill_hide(hide, session)
     colour = menu.addMenu("Color")
-    fill_colour(colour, session, parent)
+    aligned = panel is not None and panel.sequence_alignment()
+    fill_colour(colour, session, parent, panel.color_by_conservation if aligned else None)
     if session.interactions_shown:
         menu.addAction("Hide Interactions", lambda: session.show_interactions(False))
     else:

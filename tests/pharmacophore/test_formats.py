@@ -320,7 +320,7 @@ def test_a_file_with_no_name_in_it_is_named_after_the_file(tmp_path):
 
 @pytest.mark.parametrize("fmt", FORMATS)
 def test_a_receptor_hypothesis_of_a_real_complex_survives(egfr, fmt):
-    """The acceptance test that matters: what ``Tools ▸ Pharmacophore…`` builds from 5GNK's
+    """The acceptance test that matters: what ``Ligand ▸ Pharmacophores`` builds from 5GNK's
     pocket, written and read back."""
     built = receptor.from_complex(egfr, _ligand(egfr), name="5GNK 80U")
     assert built.features

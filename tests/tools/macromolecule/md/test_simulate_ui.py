@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Tools ▸ Simulate… and the Simulations pane, run here on the fake OpenMM worker."""
+"""Simulation ▸ Simulate… and the Simulations pane, run here on the fake OpenMM worker."""
 
 from __future__ import annotations
 
@@ -67,15 +67,12 @@ def dedicated(monkeypatch, fake, tmp_path):  # noqa: F811 - the fixture imported
         found.close()
 
 
-def test_simulate_and_simulations_are_in_the_viewers_tools_menu(opened) -> None:  # noqa: F811
+def test_simulate_and_simulations_are_in_the_viewers_simulation_menu(opened) -> None:  # noqa: F811
     panel = ToolContext(opened).find_panel("protein")
-    menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Tools")
+    menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Simulation")
     menu.aboutToShow.emit()
     texts = [a.text() for a in menu.actions()]
-    assert texts.index("Build System…") == texts.index("Minimize…") + 1
-    assert texts.index("Simulate…") == texts.index("Build System…") + 1
-    assert texts.index("Systems") == texts.index("Simulate…") + 1
-    assert texts.index("Simulations") == texts.index("Systems") + 1
+    assert texts == ["Build System…", "Restraints", "Simulate…", "", "Systems", "Simulations"]
     next(a for a in menu.actions() if a.text() == "Simulate…").trigger()
     dialog = next(d for d in panel.window().findChildren(SimulateDialog))
     assert dialog.protein.currentData() == "1CRN"

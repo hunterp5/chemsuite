@@ -87,7 +87,7 @@ def fill(
         for distance in AROUND:
             expression = template.format(distance)
             around.addAction(f"{kind} Within {distance} Å", lambda e=expression: pick(e))
-    around.setToolTip("Add what lies near the selection to it")
+    around.menuAction().setToolTip("Add what lies near the selection to it")
     around.setEnabled(session.selected_count() > 0)
     menu.addSeparator()
     saved = menu.addMenu("Saved Selections")

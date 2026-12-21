@@ -122,3 +122,16 @@ def test_color_by_conservation_follows_the_alignment_shown(panel) -> None:
     action_in(colour, "By Conservation").trigger()
     assert not np.allclose(panel.session.display("ONE").colours, before)
     assert panel.status.text().startswith("Colored 92 residues by conservation")
+
+
+def test_the_right_click_menu_colors_by_conservation_too(panel) -> None:
+    from chemsuite.macromolecule.ui.menus import context_menu
+
+    def by():
+        menu = context_menu(panel.session, -1, panel, focus=panel.frame_selection, panel=panel)
+        return action_in(action_in(menu, "Color").menu(), "By Conservation")
+
+    assert not by().isEnabled()
+    panel.show_alignment("a1")
+    by().trigger()
+    assert panel.status.text().startswith("Colored 92 residues by conservation")

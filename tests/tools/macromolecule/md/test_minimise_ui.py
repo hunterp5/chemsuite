@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Minimising in the workbench: Prepare's Minimise and Tools ▸ Minimise…, each result kept
+"""Minimising in the workbench: Prepare's Minimise and Structure ▸ Minimise…, each result kept
 as a new protein, run here on the fake OpenMM worker."""
 
 from __future__ import annotations
@@ -83,9 +83,9 @@ def shown(window, protein: str) -> bool:
     return display.visible
 
 
-def test_minimise_is_in_the_viewers_tools_menu(opened) -> None:
+def test_minimise_is_in_the_viewers_structure_menu(opened) -> None:
     panel = ToolContext(opened).find_panel("protein")
-    menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Tools")
+    menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Structure")
     menu.aboutToShow.emit()
     action = next(a for a in menu.actions() if a.text() == "Minimize…")
     assert action.isEnabled()

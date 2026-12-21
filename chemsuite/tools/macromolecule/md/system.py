@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Tools ▸ Build System…: a prepared protein minimized and put in a box of water with ions,
+"""Simulation ▸ Build System…: a prepared protein minimized and put in a box of water with ions,
 kept with the document to look at and then simulate (MD_PLAN, System Builder).
 
 The build is :func:`chemsuite.macromolecule.simulate.pipeline.build_system` on the warm OpenMM
@@ -174,7 +174,7 @@ def stale(ctx: ToolContext, record: MdSystemRecord) -> bool:
 
 
 def problem(ctx: ToolContext, protein: str, settings: BuildSettings) -> str:
-    """Why Tools ▸ Build System… cannot build *protein*, or ``""``: what stops a run stops a
+    """Why Simulation ▸ Build System… cannot build *protein*, or ``""``: what stops a run stops a
     build too (OpenMM not set up, not prepared, edited since)."""
     from .simulate import SimulateSettings
     from .simulate import problem as run_problem

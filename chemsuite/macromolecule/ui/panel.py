@@ -72,6 +72,7 @@ from .builds import Builder, Run
 from .density import DensityLayers
 from .host import LinkedRow
 from .models_bar import ModelsBar
+from .panes import Panes
 from .pocket import PocketCamera
 from .sequence_view import SequenceView, SequenceWindow
 from .session import SessionSignals
@@ -133,10 +134,13 @@ class MacromoleculePanel(ToolPanel):
         alignments: Alignments | None = None,
         pharmacophores: Pharmacophores | None = None,
         maps: Maps | None = None,
+        panes: Panes | None = None,
     ) -> None:
         super().__init__(parent)
         self.tool_id = TOOL_ID
         self.linked = linked
+        #: the panes its window can hold (View ▸ Panels)
+        self.panes: Panes = panes or (lambda: ())
         #: the document's kept alignments, for the Sequence window (None: none are kept)
         self.alignments = alignments
         #: the document's pharmacophores, drawn in their proteins' pockets (None: none are kept)
@@ -197,7 +201,7 @@ class MacromoleculePanel(ToolPanel):
         stack.setContentsMargins(0, 0, 0, 0)
         stack.setSpacing(0)
         stack.addWidget(self.views, 1)
-        self.torsions = LigandTorsions(self)  # View ▸ Torsions: its pane sits under the view
+        self.torsions = LigandTorsions(self)  # Display ▸ Torsions: its pane sits under the view
         self.atom_detail = ""  # the status strip's line for the atom under the pointer
         stack.addWidget(self.torsions.pane)
         stack.addWidget(self.models_bar)

@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The molecular dynamics runs a document has made (Tools ▸ Simulate…).
+"""The molecular dynamics runs a document has made (Simulation ▸ Simulate…).
 
 A run's frames are far too large for a document, so they stay in the cache folder and a record
 here points to them by path (MD_PLAN, decision 2): :class:`MdRunRecord` keeps what the run was,

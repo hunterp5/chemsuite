@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Tools ▸ Prepare…: the dialog, the one undoable edit, and the report panel."""
+"""Structure ▸ Prepare…: the dialog, the one undoable edit, and the report panel."""
 
 from __future__ import annotations
 
@@ -63,10 +63,10 @@ def prepared(window, qtbot, options: pipeline.Options | None = None) -> PrepareR
     return panel
 
 
-def test_prepare_is_in_the_viewers_tools_menu(opened) -> None:
+def test_prepare_is_in_the_viewers_structure_menu(opened) -> None:
     assert PrepareReportPanel.tool_id == tool.PREPARE_ID  # the tool reopens the report panel
     panel = ToolContext(opened).find_panel("protein")
-    menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Tools")
+    menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Structure")
     menu.aboutToShow.emit()
     action = next(a for a in menu.actions() if a.text() == "Prepare…")
     assert action.isEnabled()

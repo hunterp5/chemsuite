@@ -206,16 +206,15 @@ def test_the_viewer_menus_open_and_fetch(window, monkeypatch) -> None:
     panel = tool.open_viewer(ToolContext(window))
     file_menu = menu_of(panel, "File")
     titles = [a.text() for a in file_menu.actions() if a.text()]
-    assert titles == ["Open…", "Fetch Structure…", "Open Map…", "Fetch Map…", "Save…",
-                      "Save Session…", "Save Selection…",
-                      "Export Image…", "Export Pharmacophore", "Import Pharmacophore…",
+    assert titles == ["Open…", "Fetch Structure…", "Open Map…", "Fetch Map…",
+                      "Import Pharmacophore…", "Save…", "Save Session…", "Export",
                       "Clear Session…"]  # fmt: skip
     for action in file_menu.actions():
         if action.text() in ("Open…", "Fetch Structure…"):
             action.trigger()
     assert calls == ["open", "fetch"]
     titles = [a.text() for a in panel.menu_bar.actions() if a.menu() is not panel.menu_bar.sequence]
-    assert titles == list(MENUS)  # no Ligand or Window menu
+    assert titles == list(MENUS)
 
 
 def test_opening_adds_the_protein_but_not_its_ligands(opened, qtbot) -> None:
@@ -223,7 +222,7 @@ def test_opening_adds_the_protein_but_not_its_ligands(opened, qtbot) -> None:
     assert list(table.assets) == ["1ATP"] and len(table.oids) == 3 and "Ligand" not in table
     panel = ToolContext(opened).find_panel("protein")
     assert panel is not None and [d.id for d in panel.session.displays] == ["1ATP"]
-    action = next(a for a in menu_of(panel, "Tools").actions() if a.text() == "Ligands to Table")
+    action = next(a for a in menu_of(panel, "Ligand").actions() if a.text() == "Ligands to Table")
     action.trigger()
     qtbot.waitUntil(lambda: "Ligand" in table, timeout=30_000)
     oid = int(table.oids[-1])
@@ -493,12 +492,72 @@ def test_a_row_whose_ligand_moved_shows_as_a_pose(with_rows, qtbot) -> None:
     assert again.session.pose is None and again.session.focused_residue() == ("1ATP", 338)
 
 
+def test_the_panels_menu_opens_and_closes_the_viewers_panes(opened, qtbot) -> None:
+    panel = ToolContext(opened).find_panel("protein")
+
+    def pane(title: str):
+        panels = next(a for a in menu_of(panel, "View").actions() if a.text() == "Panels").menu()
+        return next(a for a in panels.actions() if a.text() == title)
+
+    for title in ("Preparation Report", "Inspect", "Poses", "Trajectory Analysis"):
+        assert not pane(title).isEnabled(), title  # nothing to show yet
+    assert not pane("Restraints").isChecked()
+    pane("Restraints").trigger()
+    assert pane("Restraints").isChecked()
+    assert ToolContext(opened).find_panel(tool.RESTRAINTS_ID) is not None
+    pane("Restraints").trigger()
+    qtbot.waitUntil(lambda: not pane("Restraints").isChecked())  # its dock is deleted later
+    assert ToolContext(opened).find_panel(tool.RESTRAINTS_ID) is None
+
+
+def test_closed_panes_open_again_from_the_panels_menu(opened, qtbot) -> None:
+    """The panes a document fills (poses, a report, runs) come back after their ✕, on what the
+    document keeps; closing the viewer with them open is quiet."""
+    from chemsuite.macromolecule.workspace.md_runs import DONE, MdRunRecord
+    from chemsuite.macromolecule.workspace.poses import DockedPoses, Pose
+    from chemsuite.macromolecule.workspace.reports import PrepareReport
+    from chemsuite.tools.macromolecule import panes
+
+    ctx = ToolContext(opened)
+    workspace = tool.macromolecule_workspace(ctx)
+    workspace.add_docked(DockedPoses("1ATP", (Pose("a", 1, -7.0, 0.0, 0.0, ""),)))
+    workspace.set_report(PrepareReport("1ATP", ()))
+    workspace.md_runs.add(MdRunRecord("run-1", "1ATP", "", status=DONE))
+
+    def pane(title: str):
+        return next(p for p in panes.panes(ctx) if p.title == title)
+
+    for title, tool_id in (("Poses", tool.POSES_ID), ("Preparation Report", tool.PREPARE_ID),
+                           ("Trajectory Analysis", tool.TRAJECTORY_ID)):  # fmt: skip
+        for _ in range(2):  # opened, closed, and opened once more
+            assert pane(title).available and not pane(title).open
+            pane(title).toggle()
+            assert pane(title).open and ctx.find_panel(tool_id) is not None
+            pane(title).toggle()
+            qtbot.waitUntil(lambda t=title: not pane(t).open)
+        pane(title).toggle()
+    assert ctx.find_panel(tool.POSES_ID).run.protein == "1ATP"
+    ctx.find_panel("protein").window().close()
+    qtbot.waitUntil(lambda: ctx.find_panel("protein") is None)
+    workspace.session().select_text("ligand")  # no menu of the closed window is filled
+
+
+def test_the_export_menu_holds_the_selection_image_and_pharmacophores(opened) -> None:
+    panel = ToolContext(opened).find_panel("protein")
+    panel.session.select_text("ligand")
+    export = next(a for a in menu_of(panel, "File").actions() if a.text() == "Export").menu()
+    actions = {a.text(): a for a in export.actions()}
+    assert list(actions) == ["Selection…", "Image…", "Pharmacophore"]
+    assert actions["Selection…"].isEnabled()
+    assert actions["Image…"].shortcut().toString() == "Ctrl+E"
+
+
 def test_interactions_to_table(opened, qtbot) -> None:
     """With no ligand rows yet, asking for the interactions adds the ligands first."""
     ctx = ToolContext(opened)
     table = opened.workspace.table
     panel = ctx.find_panel("protein")
-    tools = menu_of(panel, "Tools")
+    tools = menu_of(panel, "Ligand")
     action = next(a for a in tools.actions() if a.text() == "Interactions to Table")
     assert action.isEnabled()
     action.trigger()

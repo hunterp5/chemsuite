@@ -63,6 +63,10 @@ def action_in(menu, text: str):
     return next(a for a in menu.actions() if a.text() == text)
 
 
+def interactions_menu(panel):
+    return action_in(menu_of(panel, "Display"), "Interactions").menu()
+
+
 @pytest.fixture
 def panel(qtbot, table, monkeypatch):
     from chemsuite.app.shell import graphics
@@ -801,8 +805,8 @@ def _atp_atom(name: str) -> int:
 
 def test_interactions_of_the_ligands_or_the_selection(panel) -> None:
     session = panel.session
-    action_in(menu_of(panel, "View"), "Interactions").trigger()  # nothing selected: ligands
-    assert action_in(menu_of(panel, "View"), "Interactions").isChecked()
+    action_in(interactions_menu(panel), "Show Interactions").trigger()  # nothing selected: ligands
+    assert action_in(interactions_menu(panel), "Show Interactions").isChecked()
     shown = session.display("1ATP")
     s = shown.structure
     assert np.array_equal(shown.query, s.res_kind[s.residue_of] == 2)
@@ -811,8 +815,8 @@ def test_interactions_of_the_ligands_or_the_selection(panel) -> None:
     session.select_text("chain I")
     session.show_interactions()
     assert np.array_equal(shown.query, s.atom_chain == 1)
-    action_in(menu_of(panel, "View"), "Interactions").trigger()
-    assert not action_in(menu_of(panel, "View"), "Interactions").isChecked()
+    action_in(interactions_menu(panel), "Show Interactions").trigger()
+    assert not action_in(interactions_menu(panel), "Show Interactions").isChecked()
     assert not shown.query.any()
     assert len(session.scene.lines) == 0
 
@@ -822,14 +826,14 @@ def test_view_interaction_types_hides_a_kind(panel) -> None:
 
     session = panel.session
     session.show_interactions()
-    kinds = action_in(menu_of(panel, "View"), "Interaction Types").menu()
-    assert all(a.isChecked() for a in kinds.actions())
+    kinds = interactions_menu(panel)
+    assert all(a.isChecked() for a in kinds.actions() if not a.isSeparator())
     assert it.WATER_BRIDGE in session.scene.interactions[0].kind.tolist()
     action_in(kinds, "Water Bridge").trigger()
     assert not session.interaction_kind_shown(it.WATER_BRIDGE)
     assert it.WATER_BRIDGE not in session.scene.interactions[0].kind.tolist()
     assert len(session.scene.lines) > 0  # the others still drawn
-    kinds = action_in(menu_of(panel, "View"), "Interaction Types").menu()
+    kinds = interactions_menu(panel)
     assert not action_in(kinds, "Water Bridge").isChecked()
     action_in(kinds, "Water Bridge").trigger()
     assert it.WATER_BRIDGE in session.scene.interactions[0].kind.tolist()
@@ -945,13 +949,13 @@ def test_the_binding_site_picks_whole_residues(panel) -> None:
 
 
 def test_the_focus_menu_lists_the_ligands(panel) -> None:
-    ligand = action_in(menu_of(panel, "View"), "Ligand").menu()
+    ligand = menu_of(panel, "Ligand")
     focus = action_in(ligand, "Focus").menu()
     assert [a.text() for a in focus.actions()] == ["E/ATP 355"]
     assert not action_in(ligand, "Clear Focus").isEnabled()
     focus.actions()[0].trigger()
     assert panel.session.focused_residue() is not None
-    ligand = action_in(menu_of(panel, "View"), "Ligand").menu()
+    ligand = menu_of(panel, "Ligand")
     assert action_in(ligand, "Focus").menu().actions()[0].isChecked()
     assert action_in(ligand, "Clear Focus").isEnabled()
 
@@ -1141,11 +1145,30 @@ def test_the_menu_bar_holds_every_command(panel) -> None:
 
     assert [a.text() for a in panel.menu_bar.actions()] == list(MENUS)
     display = [a.text() for a in menu_of(panel, "Display").actions() if a.text()]
-    assert display == ["Show", "Hide", "Color", "Label", "Hydrogens", "Surface", "Density"]
+    assert display == ["Show", "Hide", "Color", "Label", "Hydrogens", "Surface", "Density",
+                       "Interactions", "Torsions", "Measure"]  # fmt: skip
     select = menu_of(panel, "Select")
     action_in(select, "All").trigger()
     assert panel.session.selected_count() == panel.session.display("1ATP").active.sum()
     assert action_in(menu_of(panel, "Edit"), "Copy").isEnabled()
+
+
+def test_the_menus_show_their_tooltips(panel) -> None:
+    for title in ("File", "Display", "Structure", "Ligand", "Simulation", "View", "Sequence"):
+        assert menu_of(panel, title).toolTipsVisible(), title
+    around = action_in(menu_of(panel, "Select"), "Around")
+    assert around.toolTip() == "Add what lies near the selection to it"
+
+
+def test_the_panels_menu_ticks_what_is_open(panel) -> None:
+    def structures():
+        return action_in(action_in(menu_of(panel, "View"), "Panels").menu(), "Structures List")
+
+    assert structures().isChecked()
+    structures().trigger()
+    assert panel.tree.isHidden() and not structures().isChecked()
+    structures().trigger()
+    assert not panel.tree.isHidden()
 
 
 # figures: export size, background, projection, depth cue

@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Tools ▸ Simulate…: molecular dynamics of a prepared protein, and the Simulations pane.
+"""Simulation ▸ Simulate…: molecular dynamics of a prepared protein, and the Simulations pane.
 
 A run is minimized, solvated and simulated by
 :func:`chemsuite.macromolecule.simulate.pipeline.run_complex` in a worker of its own
@@ -182,7 +182,7 @@ def _platform_spec(platform: str, device: int) -> dict:
 
 
 def problem(ctx: ToolContext, protein: str, settings: SimulateSettings) -> str:
-    """Why Tools ▸ Simulate… cannot run on *protein*, or ``""``."""
+    """Why Simulation ▸ Simulate… cannot run on *protein*, or ``""``."""
     if why := minimise.ready():
         return why
     asset = ctx.table.assets.get(protein)

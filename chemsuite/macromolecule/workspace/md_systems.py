@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The solvated systems a document has built (Tools ▸ Build System…), ready to simulate.
+"""The solvated systems a document has built (Simulation ▸ Build System…), ready to simulate.
 
 A built system is a prepared complex minimized and put in a box of water with ions, its files in
 the cache folder like a run's (``simulate.pipeline.build_system``: ``system.json``,

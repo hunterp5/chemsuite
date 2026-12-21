@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Tools ▸ Superpose Proteins…: proteins moved onto a reference chain by sequence
+"""Structure ▸ Superpose Proteins…: proteins moved onto a reference chain by sequence
 (:mod:`.superpose`)."""
 
 from __future__ import annotations

@@ -55,12 +55,12 @@ from .rows import PROTEIN_COLUMN, ligand_rows
 from .rows import guessed as guessed_ligands
 
 TOOL_ID = "protein"
-#: Tools ▸ Prepare…, which also reopens its report panel
+#: Structure ▸ Prepare…, which also reopens its report panel
 #: (``chemsuite.macromolecule.ui.report.TOOL_ID``, kept in step by the tests)
 PREPARE_ID = "protein-prepare"
 #: the Poses panel (``chemsuite.macromolecule.ui.poses.TOOL_ID``, kept in step by the tests)
 POSES_ID = "protein-poses"
-#: Tools ▸ Inspect… and its panel (``chemsuite.macromolecule.ui.inspector.TOOL_ID``)
+#: Structure ▸ Inspect… and its panel (``chemsuite.macromolecule.ui.inspector.TOOL_ID``)
 INSPECT_ID = "protein-inspect"
 #: the Pharmacophores panel (``chemsuite.macromolecule.ui.pharmacophores.TOOL_ID``)
 PHARMACOPHORES_ID = "protein-pharmacophores"
@@ -114,7 +114,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         MacromoleculePanel,
     )
 
-    from . import session_files
+    from . import panes, session_files
     from .maps import fetch_map_dialog, open_map_dialog
     from .to_table import add_ligand, extract_ligands, interactions_to_table
 
@@ -170,6 +170,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         alignments=workbench.alignments,
         pharmacophores=workbench.pharmacophores,
         maps=workbench.maps,
+        panes=lambda: panes.panes(ctx),
     )
     panel.set_view_state(workbench.view)
     if state is not None:
@@ -572,7 +573,7 @@ TOOLS = [
     Tool(
         id=PREPARE_ID,
         title="Prepare…",
-        menu=(),  # the viewer's own Tools menu holds it; this entry reopens its report panel
+        menu=(),  # one of the viewer's own menus holds it; this entry reopens its report panel
         open=open_prepare,
         restore=restore_report,
         requires=("gemmi",),
@@ -582,7 +583,7 @@ TOOLS = [
     Tool(
         id=INSPECT_ID,
         title="Inspect…",
-        menu=(),  # the viewer's own Tools menu holds it; this entry reopens its panel
+        menu=(),  # one of the viewer's own menus holds it; this entry reopens its panel
         open=open_inspect,
         restore=restore_inspect,
         requires=("gemmi",),
@@ -592,7 +593,7 @@ TOOLS = [
     Tool(
         id=PHARMACOPHORES_ID,
         title="Pharmacophores",
-        menu=(),  # the viewer's own Tools menu holds it; this entry reopens the panel
+        menu=(),  # one of the viewer's own menus holds it; this entry reopens the panel
         open=show_pharmacophores,
         restore=restore_pharmacophores,
         requires=("gemmi",),
@@ -611,7 +612,7 @@ TOOLS = [
     Tool(
         id=SIMULATIONS_ID,
         title="Simulations",
-        menu=(),  # the viewer's own Tools menu holds it; this entry reopens the panel
+        menu=(),  # one of the viewer's own menus holds it; this entry reopens the panel
         open=show_simulations,
         restore=restore_simulations,
         requires=("gemmi",),
@@ -620,7 +621,7 @@ TOOLS = [
     Tool(
         id=SYSTEMS_ID,
         title="Systems",
-        menu=(),  # the viewer's own Tools menu holds it; this entry reopens the panel
+        menu=(),  # one of the viewer's own menus holds it; this entry reopens the panel
         open=show_systems,
         restore=restore_systems,
         requires=("gemmi",),
@@ -629,7 +630,7 @@ TOOLS = [
     Tool(
         id=RESTRAINTS_ID,
         title="Restraints",
-        menu=(),  # the viewer's own Tools menu holds it; this entry reopens the panel
+        menu=(),  # one of the viewer's own menus holds it; this entry reopens the panel
         open=show_restraints,
         restore=restore_restraints,
         requires=("gemmi",),

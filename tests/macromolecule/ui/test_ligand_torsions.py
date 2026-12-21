@@ -35,12 +35,12 @@ def _release(x: float, y: float, modifiers=Qt.KeyboardModifier.NoModifier) -> QM
 
 def test_view_torsions_draws_a_collar_on_each_rotatable_bond_of_the_ligand(panel) -> None:
     assert TORSIONS not in panel.view.mesh_names
-    action_in(menu_of(panel, "View"), "Torsions").trigger()
+    action_in(menu_of(panel, "Display"), "Torsions").trigger()
     assert panel.torsions.on and len(panel.torsions.drawn) >= 5
     assert TORSIONS in panel.view.mesh_names
-    assert action_in(menu_of(panel, "View"), "Torsions").isChecked()
+    assert action_in(menu_of(panel, "Display"), "Torsions").isChecked()
     assert not panel.torsions.pane.isVisibleTo(panel)  # nothing picked yet
-    action_in(menu_of(panel, "View"), "Torsions").trigger()
+    action_in(menu_of(panel, "Display"), "Torsions").trigger()
     assert TORSIONS not in panel.view.mesh_names and not panel.torsions.drawn
 
 

@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""File ▸ Export Pharmacophore and Import Pharmacophore, in the viewer's own File menu.
+"""File ▸ Export ▸ Pharmacophore and Import Pharmacophore, in the viewer's own File menu.
 
 The viewer holds the document's pharmacophores already
 (:class:`~chemsuite.macromolecule.workspace.pharmacophores.Pharmacophores`, handed to the panel)
@@ -43,7 +43,7 @@ from ..workspace.pharmacophores import Kept
 
 
 def exportable(panel) -> list[Kept]:
-    """The pharmacophores of proteins the viewer is showing: what File ▸ Export Pharmacophore
+    """The pharmacophores of proteins the viewer is showing: what File ▸ Export ▸ Pharmacophore
     lists, in the order the panel lists them."""
     if panel.pharmacophores is None:
         return []

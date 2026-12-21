@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Tools ▸ Pharmacophores: the panel listing what the document keeps, and the pocket drawing.
+"""Ligand ▸ Pharmacophores: the panel listing what the document keeps, and the pocket drawing.
 
 The engine is tested in ``tests/pharmacophore``; these tests are the bridge — the store, the
 panel and the viewer's own layer.
@@ -455,12 +455,14 @@ def _action(menu, text: str):
 
 def test_the_file_menu_lists_each_pharmacophore_to_export(opened) -> None:
     panel = _viewer(opened)
-    exporting = _action(_file_menu(panel), "Export Pharmacophore").menu()
+    exporting = _action(_action(_file_menu(panel), "Export").menu(), "Pharmacophore").menu()
     assert exporting.isEnabled()
     assert [a.text() for a in exporting.actions()] == ["1CRN site"]
     store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
     store.clear()
-    assert not _action(_file_menu(panel), "Export Pharmacophore").menu().isEnabled()
+    assert (
+        not _action(_action(_file_menu(panel), "Export").menu(), "Pharmacophore").menu().isEnabled()
+    )
 
 
 def test_export_writes_the_chosen_pharmacophore_and_import_reads_it_back(opened, tmp_path) -> None:
