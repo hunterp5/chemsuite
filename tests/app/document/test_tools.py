@@ -128,7 +128,9 @@ def test_tools_fill_slots_among_menu_commands(window) -> None:
     ]
     assert not {"Structure Viewer", "Browser"} & set(visible(menus["Chemistry"]))
     three_d = submenu(menus["Chemistry"], "3D")
-    assert visible(three_d) == ["Generate Conformers…", "Superpose…", "Torsion Strain…"]
+    assert visible(three_d) == [
+        "Generate Conformers…", "Superpose…", "Torsion Strain…", "Fix Bad Torsions…",
+    ]  # fmt: skip
     top = [a.text().replace("&", "") or "—" for a in menus["Chemistry"].actions()]
     assert top == ["Sketcher…", "—", "Standardize…", "—", "Calculate", "3D", "—", "Similarity",
                    "Reaction", "Retrosynthesis", "Enumerate", "Decompose", "Design"]  # fmt: skip

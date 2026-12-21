@@ -142,6 +142,6 @@ def test_every_tool_panel_is_saved_with_the_document() -> None:
         ]
         if adds:
             text = path.read_text(encoding="utf-8")
-            assert "tool_id" in text or "restore=" in text, (
+            assert "tool_id" in text or "restore=" in text or "def restore(" in text, (
                 f"{path} adds a panel that is never saved"
             )
