@@ -74,6 +74,7 @@ from .host import LinkedRow
 from .models_bar import ModelsBar
 from .panes import Panes
 from .pocket import PocketCamera
+from .section import FoldingSection
 from .sequence_view import SequenceView, SequenceWindow
 from .session import SessionSignals
 from .torsions import LigandTorsions
@@ -210,8 +211,11 @@ class MacromoleculePanel(ToolPanel):
         self.status = StatusStrip()
 
         # the proteins list, with sections at its foot (Family Regions) that come and go
+        self.structures = FoldingSection("Structures", "The proteins in the viewer, with their "
+                                         "chains, ligands and other parts")  # fmt: skip
+        self.structures.inside.addWidget(self.tree, 1)
         self.left = splitter(Qt.Orientation.Vertical)
-        self.left.addWidget(self.tree)
+        self.left.addWidget(self.structures)
         self.left.setStretchFactor(0, 1)
         self.columns = splitter(Qt.Orientation.Horizontal)
         self.columns.addWidget(self.left)

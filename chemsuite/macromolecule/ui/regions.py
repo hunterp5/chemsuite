@@ -35,15 +35,14 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QPushButton,
-    QSizePolicy,
-    QToolButton,
     QTreeWidget,
     QTreeWidgetItem,
-    QVBoxLayout,
     QWidget,
 )
 
 from chemsuite.macromolecule.workspace.regions import FamilyRegions, KeptRegion, Record
+
+from .section import FoldingSection
 
 HEADERS = ("Region", "Residues", "Note")
 #: a region row's place, held in its first cell under this role
@@ -98,27 +97,20 @@ def outer_first(places: list[Place], on: bool) -> list[Place]:
     return sorted(places, key=lambda p: len(p.region.uids), reverse=on)
 
 
-class RegionsSection(QWidget):
+class RegionsSection(FoldingSection):
     """The family regions found in the document's proteins, chain by chain, under a header that
     folds them."""
 
     def __init__(self, regions: FamilyRegions, calls: Calls | None = None,
                  parent: QWidget | None = None) -> None:  # fmt: skip
-        super().__init__(parent)
+        super().__init__("Family Regions", "Protein family domains found in the chains, with "
+                         "their landmarks to color and select", parent)  # fmt: skip
         self.regions = regions
         self._calls = calls
         self._writing = False  # boxes set from the colors: no toggle
         self._disconnect = [regions.changed.connect(lambda _protein: self.fill())]
         if calls is not None:
             self._disconnect.append(calls.look_changed(self.refresh))
-
-        self.header = QToolButton()
-        self.header.setAutoRaise(True)
-        self.header.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self.header.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.header.setToolTip("Protein family domains found in the chains, with their "
-                               "landmarks to color and select")  # fmt: skip
-        self.header.clicked.connect(lambda: self.unfold(not self.unfolded()))
 
         self.tree = QTreeWidget()
         self.tree.setColumnCount(len(HEADERS))
@@ -149,17 +141,8 @@ class RegionsSection(QWidget):
         buttons.addWidget(self.show_all)
         buttons.addWidget(self.hide_all)
 
-        self.body = QWidget()
-        inside = QVBoxLayout(self.body)
-        inside.setContentsMargins(0, 0, 0, 0)
-        inside.addWidget(self.tree, 1)
-        inside.addLayout(buttons)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.setSpacing(4)
-        layout.addWidget(self.header)
-        layout.addWidget(self.body, 1)
-        self.unfold(True)
+        self.inside.addWidget(self.tree, 1)
+        self.inside.addLayout(buttons)
         self.fill()
 
     # -- contents -----------------------------------------------------------------------------
@@ -263,18 +246,6 @@ class RegionsSection(QWidget):
                             for item in self.region_items())  # fmt: skip
         self.show_all.setEnabled(some)
         self.hide_all.setEnabled(some)
-
-    def unfolded(self) -> bool:
-        return not self.body.isHidden()
-
-    def unfold(self, on: bool) -> None:
-        """Show the regions (*on*) or only the header."""
-        self.body.setVisible(on)
-        self.header.setArrowType(Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow)
-        if not on:  # folded, the section is only as tall as its header
-            self.setMaximumHeight(self.header.sizeHint().height() + 8)
-        else:
-            self.setMaximumHeight(16_777_215)
 
     def title(self) -> str:
         domains = sum(len(r.domains) for r in self.regions)

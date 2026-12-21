@@ -345,8 +345,9 @@ def _view(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     for action in (ortho, cue):
         action.setEnabled(panel.view is not None)
     menu.addSeparator()
-    structures = panes.Pane("Structures List", not panel.tree.isHidden(), True,
-                            lambda: panel.tree.setVisible(panel.tree.isHidden()))  # fmt: skip
+    section = panel.structures
+    structures = panes.Pane("Structures List", not section.isHidden(), True,
+                            lambda: section.setVisible(section.isHidden()))  # fmt: skip
     panes.fill(menu.addMenu("Panels"), [structures, *panel.panes()])
     _command(menu, "Show Table", commands, SHOW_TABLE)
     menu.addSeparator()

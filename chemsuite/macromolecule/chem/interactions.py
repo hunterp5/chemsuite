@@ -37,7 +37,8 @@ salt bridge. A water bridge needs each of its two hydrogen bonds to be one (the 
 hydrogen or lone pair pointing at the water, as above) and the angle at the water between its
 partners to be one a water can make (PLIP's 71–140°, :func:`_water_bridges`). Cut-offs follow
 PLIP (Salentin et al. 2015). Hydrophobic contacts and charged pairs keep only the closest pair
-per residue pair, so a pocket does not fill with lines.
+per residue pair, so a pocket does not fill with lines, and two residues π-stacked have no
+hydrophobic contact besides: the stack is drawn once, between the rings' centers.
 """
 
 from __future__ import annotations
@@ -547,12 +548,18 @@ def _cation_pi(found: _Found, cations: dict[int, int], rings, query_is_cation: b
 
 
 def _hydrophobic(found: _Found, mine, theirs, bonded) -> None:
+    """The closest pair of carbons (or halogens) per residue pair, but none for two residues
+    already π-stacked: their rings' carbons are the stack, drawn once, center to center."""
     s = found.s
+    stacked = {(int(s.residue_of[a]), int(s.residue_of[b]))
+               for kind, a, b, *_rest in found.rows if kind == PI_STACK}  # fmt: skip
     best: dict[tuple[int, int], tuple[float, int, int]] = {}
     for i, j, d in _pairs(found.xyz, mine, theirs, HYDROPHOBIC_MAX):
         if (min(i, j), max(i, j)) in bonded:
             continue
         key = (int(s.residue_of[i]), int(s.residue_of[j]))
+        if key in stacked:
+            continue
         if key not in best or d < best[key][0]:
             best[key] = (d, i, j)
     for _d, i, j in best.values():

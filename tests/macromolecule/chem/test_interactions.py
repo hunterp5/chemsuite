@@ -165,6 +165,35 @@ def test_a_halogen_bond_needs_the_c_x_line_to_point_at_the_acceptor() -> None:
     assert it.HALOGEN not in _found(bent, "CLB").counts()
 
 
+_STACK = """\
+HETATM    1  C1  BNZ A 900       0.000   1.400   3.700  1.00 10.00           C
+HETATM    2  C2  BNZ A 900       1.212   0.700   3.700  1.00 10.00           C
+HETATM    3  C3  BNZ A 900       1.212  -0.700   3.700  1.00 10.00           C
+HETATM    4  C4  BNZ A 900       0.000  -1.400   3.700  1.00 10.00           C
+HETATM    5  C5  BNZ A 900      -1.212  -0.700   3.700  1.00 10.00           C
+HETATM    6  C6  BNZ A 900      -1.212   0.700   3.700  1.00 10.00           C
+ATOM      7  CB  PHE B   1       0.000   2.900   0.000  1.00 10.00           C
+ATOM      8  CG  PHE B   1       0.000   1.400   0.000  1.00 10.00           C
+ATOM      9  CD1 PHE B   1       1.212   0.700   0.000  1.00 10.00           C
+ATOM     10  CD2 PHE B   1      -1.212   0.700   0.000  1.00 10.00           C
+ATOM     11  CE1 PHE B   1       1.212  -0.700   0.000  1.00 10.00           C
+ATOM     12  CE2 PHE B   1      -1.212  -0.700   0.000  1.00 10.00           C
+ATOM     13  CZ  PHE B   1       0.000  -1.400   0.000  1.00 10.00           C
+END
+"""
+
+
+def test_a_stacked_ring_has_no_hydrophobic_contact_besides() -> None:
+    s = io.parse(_STACK, "pdb")
+    counts = _found(s, "BNZ").counts()
+    assert counts.get(it.PI_STACK) == 1 and it.HYDROPHOBIC not in counts
+    # slid off the ring's axis, the rings no longer stack and their carbons touch
+    slid = s.with_coords(s.coords + np.where(s.res_name[s.residue_of] == "BNZ", 1, 0)[None, :, None]
+                         * np.array([3.0, 0.0, -0.2], np.float32))  # fmt: skip
+    counts = _found(slid, "BNZ").counts()
+    assert it.PI_STACK not in counts and counts.get(it.HYDROPHOBIC) == 1
+
+
 def test_describe(kinase) -> None:
     found = _found(kinase, "ATP")
     k = int(np.flatnonzero(found.kind == it.METAL)[0])

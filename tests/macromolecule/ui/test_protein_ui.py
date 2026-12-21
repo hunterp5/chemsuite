@@ -1166,9 +1166,18 @@ def test_the_panels_menu_ticks_what_is_open(panel) -> None:
 
     assert structures().isChecked()
     structures().trigger()
-    assert panel.tree.isHidden() and not structures().isChecked()
+    assert panel.structures.isHidden() and not structures().isChecked()
     structures().trigger()
-    assert not panel.tree.isHidden()
+    assert not panel.structures.isHidden()
+
+
+def test_the_structures_list_sits_under_a_header_that_folds_it(panel) -> None:
+    section = panel.structures
+    assert section.header.text() == "Structures" and section.body.isAncestorOf(panel.tree)
+    section.header.click()
+    assert section.body.isHidden() and section.header.arrowType() == Qt.ArrowType.RightArrow
+    section.header.click()
+    assert not section.body.isHidden()
 
 
 # figures: export size, background, projection, depth cue

@@ -2580,7 +2580,8 @@ with the viewer; making the row current brings it back.
 
 **The viewer.** The structures list (tick a protein to show or hide it, a chain, ligand or group
 to include it in calculations; click a chain or ligand to select it) beside the 3D view, the gap
-between them dragged to resize as every gap in the window is.
+between them dragged to resize as every gap in the window is. The list sits under a
+**Structures** header, as Family Regions does, and clicking the header folds it.
 
 **The workbench's status line** runs along its own foot, not the window's status bar, since that
 is where the work was done: what just happened at the left (prepared, docked, minimized,
@@ -2677,8 +2678,10 @@ aligned.
 - **Interactions** draws dashed lines from the ligands (or the selection) to what they touch:
   hydrogen bonds (blue), salt bridges (magenta), π-stacking (green), cation–π (orange),
   hydrophobic contacts (grey), halogen bonds (cyan), metal contacts (light gold) and water bridges
-  (light blue). Point at an atom to read its interactions at the right of the workbench's
-  status line.
+  (light blue). π-stacking and cation–π lines run to the ring's center; a hydrophobic contact
+  runs between the two closest carbons, one line per pair of residues, and none for two
+  residues already π-stacked (the stack is their contact, drawn once). Point at an atom to read
+  its interactions at the right of the workbench's status line.
   **Display ▸ Interactions ▸** ticks which of these kinds are drawn (all, at first), on every
   structure; the choice is saved with the session and kept through Prepare and other edits.
   Ligands to Table, Interactions to Table and the interaction fingerprint still count every kind.
