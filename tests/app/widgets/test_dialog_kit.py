@@ -154,3 +154,54 @@ def test_output_choice_writes_to_source_or_a_named_new_column(qtbot) -> None:
     only_name.set_in_place(True)  # no Source to choose
     assert only_name.write_to is None and not only_name.in_place()
     assert only_name.target("Mol") == "Poses"
+
+
+def test_a_problem_never_resizes_the_dialog(qtbot) -> None:
+    dialog, _section, _fields = _dialog(qtbot, 3)
+    dialog.show()
+    qtbot.waitExposed(dialog)
+    size = dialog.size()
+    dialog.report("There are no rows to cluster.")
+    qtbot.wait(20)
+    assert dialog.footer.isVisible() and dialog.size() == size
+    dialog.report("")
+    qtbot.wait(20)
+    assert not dialog.footer.isVisible() and dialog.size() == size
+
+
+def test_folded_sections_come_last_and_a_long_label_moves_every_field(qtbot) -> None:
+    from PySide6.QtCore import QPoint
+    from PySide6.QtWidgets import QLineEdit
+
+    dialog, _section, fields = _dialog(qtbot, 1)
+    more = dialog.section("More Options", collapsed=True)
+    output = dialog.section("Output")
+    other = output.row("A label much longer than the others", QLineEdit())
+    dialog.show()
+    qtbot.waitExposed(dialog)
+    assert output.y() < more.y()
+    lefts = {f.mapTo(dialog, QPoint(0, 0)).x() for f in (fields[0], other)}
+    assert len(lefts) == 1
+
+
+def test_a_workbench_has_its_settings_beside_the_stage_and_resizes(qtbot) -> None:
+    from PySide6.QtCore import QPoint
+    from PySide6.QtWidgets import QLineEdit, QListWidget
+
+    from chemsuite.app.widgets.dialogs.kit import ToolDialog
+
+    dialog = ToolDialog(None, "Test")
+    qtbot.addWidget(dialog)
+    stage = dialog.workbench()
+    table = QListWidget()
+    stage.addWidget(table)
+    more = dialog.section("More Options", collapsed=True)
+    first = dialog.section("Input")
+    field = first.row("Name", QLineEdit())
+    dialog.show()
+    qtbot.waitExposed(dialog)
+    assert first.y() < more.y()
+    assert table.mapTo(dialog, QPoint(0, 0)).x() > field.mapTo(dialog, QPoint(0, 0)).x() + 300
+    width = table.width()
+    dialog.resize(dialog.width() + 200, dialog.height() + 100)
+    qtbot.waitUntil(lambda: table.width() == width + 200)

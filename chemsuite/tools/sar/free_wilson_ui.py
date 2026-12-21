@@ -108,7 +108,7 @@ class FreeWilsonDialog(ToolDialog):
         return self.core.problem()
 
     def verb(self) -> str:
-        return f"Analyse {len(self.rows.oids()):,} Rows"
+        return f"Analyze {len(self.rows.oids()):,} Rows"
 
     def run(self):
         return self.analyse()

@@ -48,7 +48,7 @@ from chemsuite.core.table.split_join import (
     unescape,
 )
 
-from ..widgets.dialogs import FIELD_WIDTH, LABEL_WIDTH, RowsChoice, ToolDialog, inline
+from ..widgets.dialogs import FORM_WIDTH, RowsChoice, ToolDialog, inline
 
 PREVIEW_ROWS = 8
 SPLIT_TITLES = {
@@ -115,7 +115,7 @@ class _Base(ToolDialog):
         self.preview.setShowGrid(False)
         self.preview.setAlternatingRowColors(True)
         self.preview.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
-        self.preview.setFixedSize(LABEL_WIDTH + 10 + FIELD_WIDTH, 180)
+        self.preview.setFixedSize(FORM_WIDTH, 180)
         self.preview.setToolTip("The first rows shown, as they will be")
         self._problem_text = ""
         self._timer = QTimer(self)

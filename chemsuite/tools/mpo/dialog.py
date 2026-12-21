@@ -69,26 +69,26 @@ class MpoDialog(ToolDialog):
         self.columns = number_columns(ctx.table)
         self._shown = -1  # the row the curve panel is editing
 
+        stage = self.workbench()
         inputs = self.section("Input")
         self.rows = inputs.row("Rows", RowsChoice(ctx))
 
-        properties = self.section("Properties")
         self.grid = QTableWidget(0, len(HEADERS))
         self.grid.setHorizontalHeaderLabels(HEADERS)
         self.grid.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.grid.verticalHeader().hide()
-        self.grid.setMinimumSize(900, 180)
+        self.grid.setMinimumSize(710, 200)
         header = self.grid.horizontalHeader()
         # Cell widgets do not size their columns: give each a fixed width.
         widths = {
-            SHAPE: 215,
-            LOW: 80,
-            HIGH: 80,
-            TARGET: 80,
-            WIDTH: 80,
+            SHAPE: 134,
+            LOW: 68,
+            HIGH: 68,
+            TARGET: 68,
+            WIDTH: 68,
             STEEP: 80,
-            WEIGHT: 70,
-            HARD: 44,
+            WEIGHT: 66,
+            HARD: 48,
         }
         for col, width in widths.items():
             header.setSectionResizeMode(col, QHeaderView.ResizeMode.Fixed)
@@ -108,7 +108,7 @@ class MpoDialog(ToolDialog):
         }
         for column, tip in tips.items():
             self.grid.horizontalHeaderItem(column).setToolTip(tip)
-        properties.wide(self.grid)
+        stage.addWidget(self.grid, 1)
         add = QPushButton("Add Property")
         add.setToolTip("Add a row for another property")
         remove = QPushButton("Remove")
@@ -128,9 +128,10 @@ class MpoDialog(ToolDialog):
         row_buttons.addStretch(1)
         for button in (load, save):
             row_buttons.addWidget(button)
-        properties.wide(bar)
+        stage.addWidget(bar)
         self.curve = CurveView()
-        properties.wide(self.curve)
+        self.curve.setMinimumHeight(180)
+        stage.addWidget(self.curve, 1)
 
         method = self.section("Method")
         self.method = QComboBox()

@@ -84,13 +84,13 @@ class CustomThemeDialog(QDialog):
         for i, (key, label, _role) in enumerate(theme.CUSTOM_ROLES):
             swatch = QPushButton()
             swatch.setFixedSize(84, 24)
-            swatch.setToolTip(f"Choose the colour for {label.lower()}")
+            swatch.setToolTip(f"Choose the color for {label.lower()}")
             swatch.clicked.connect(lambda _c=False, k=key: self.pick(k))
             self.swatches[key] = swatch
             row, col = i % 8, (i // 8) * 2
             grid.addWidget(QLabel(label + ":"), row, col)
             grid.addWidget(swatch, row, col + 1)
-        colours_box = QGroupBox("Colours")
+        colours_box = QGroupBox("Colors")
         colours_box.setLayout(grid)
 
         self.preview = _Preview()
@@ -148,7 +148,7 @@ class CustomThemeDialog(QDialog):
 
     # -- colours -----------------------------------------------------------------------------------
     def pick(self, key: str) -> None:
-        chosen = QColorDialog.getColor(QColor(self.colours[key]), self, "Choose Colour")
+        chosen = QColorDialog.getColor(QColor(self.colours[key]), self, "Choose Color")
         if chosen.isValid():
             self.set_colour(key, chosen.name())
 
@@ -236,7 +236,7 @@ class _Preview(QGroupBox):
         layout.addLayout(buttons)
         layout.addWidget(link)
         layout.addWidget(table, 1)
-        self.setToolTip("Tooltips use the tooltip colours.")
+        self.setToolTip("Tooltips use the tooltip colors.")
 
     def show_palette(self, palette) -> None:
         self.setPalette(palette)

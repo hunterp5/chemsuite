@@ -238,6 +238,27 @@ def _chevron(p: QPainter, flip: bool, bar: bool) -> None:
     p.drawPath(path)
 
 
+def _expand(p: QPainter, open_: bool) -> None:
+    """A small chevron: a section folded (pointing right) or open (pointing down)."""
+    path = QPainterPath()
+    points = ((4.5, 6.2), (8, 9.8), (11.5, 6.2)) if open_ else ((6.2, 4.5), (9.8, 8), (6.2, 11.5))
+    path.moveTo(*points[0])
+    path.lineTo(*points[1])
+    path.lineTo(*points[2])
+    p.drawPath(path)
+
+
+def _warning(p: QPainter) -> None:
+    """A triangle with an exclamation mark: something must be fixed."""
+    path = QPainterPath(QPointF(8, 2.5))
+    path.lineTo(14, 13)
+    path.lineTo(2, 13)
+    path.closeSubpath()
+    p.drawPath(path)
+    p.drawLine(QPointF(8, 6.4), QPointF(8, 9.2))
+    p.drawPoint(QPointF(8, 11.1))
+
+
 def _letters(p: QPainter, text: str, y: float = 12.0, size: float = 9.5) -> None:
     """*text* filled in the glyph's colour, centred across the grid."""
     font = QFont()
@@ -449,6 +470,9 @@ GLYPHS: dict[str, Draw] = {
     "previous": lambda p: _chevron(p, False, False),
     "next": lambda p: _chevron(p, True, False),
     "last": lambda p: _chevron(p, True, True),
+    "folded": lambda p: _expand(p, False),
+    "unfolded": lambda p: _expand(p, True),
+    "warning": _warning,
     "play": _play,
     "pause": _pause,
     "case": _case,

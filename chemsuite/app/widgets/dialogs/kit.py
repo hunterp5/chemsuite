@@ -20,11 +20,16 @@ A tool dialog is a :class:`ToolDialog`:
 * **sections** in a fixed order, *Input* (structures or columns, which rows), *Method*,
   *Output* (column names, what to do if they exist), each a :class:`Section` with one label
   column, fields of one width, and explanations in tooltips on the field and its label;
+  Folded sections ("More Options") always come last;
 * a **footer**: Guide (bottom left, opening the tool's section of the user guide), Cancel and
   the primary button, which names the action ("Cluster 1,204 Rows"). Above them, only when
-  something must be fixed first, the problem with a warning mark. There is no header (the
+  something must be fixed first, the problem with a warning mark, on a line kept free for it
+  so the dialog does not jump. There is no header (the
   window title names the tool) and no explanatory text: no sentence describing what will
   happen, no heads-up notes. Explanations go in tooltips.
+
+A dialog built around a large table or drawing is a **workbench** (:meth:`ToolDialog.workbench`):
+its settings in a column at the left, the table at the right, and it can be resized.
 
 Shared controls keep tools alike: :class:`RowsChoice` (All · Shown · Selected, with counts)
 and :class:`OutputChoice` (write back into the input column, or to a named new one). Results
@@ -68,10 +73,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ...shell.glyphs import glyph
+from ...shell.look import RADIUS, control_height, warning_color
+
 #: every field (menu, number box, text box) has this width, so the right edges line up
 FIELD_WIDTH = 300
 #: the label column's minimum width, the same in every section of a dialog
 LABEL_WIDTH = 116
+#: between a label and its field
+LABEL_GAP = 12
+#: a section's fields and labels together: what goes across a whole section is this wide
+FORM_WIDTH = LABEL_WIDTH + LABEL_GAP + FIELD_WIDTH
 #: the user guide, when it ships beside the code (a source checkout or an unpacked install)
 GUIDE = Path(__file__).resolve().parents[4] / "docs" / "USER_GUIDE.md"
 
@@ -96,6 +108,7 @@ class Section(QWidget):
         """*collapsed* True or False makes the section foldable (folded or open to start);
         a foldable section holds optional settings whose defaults suit most runs."""
         super().__init__()
+        self._built = False
         self.title = QLabel(title)
         font = self.title.font()
         font.setWeight(QFont.Weight.DemiBold)
@@ -115,6 +128,8 @@ class Section(QWidget):
             self.toggle.setChecked(not collapsed)
             self.toggle.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonIconOnly)
             self.toggle.setStyleSheet("QToolButton { border: none; padding: 0; }")
+            self.toggle.setFixedSize(16, 16)
+            self.toggle.setIconSize(QSize(16, 16))
             self.toggle.setToolTip("Show or hide these settings")
             self.toggle.toggled.connect(self.set_open)
             heading.addWidget(self.toggle)
@@ -127,11 +142,11 @@ class Section(QWidget):
         self.form.setFormAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
         self.form.setFieldGrowthPolicy(QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint)
         self.form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.DontWrapRows)
-        self.form.setHorizontalSpacing(10)
-        self.form.setVerticalSpacing(7)
+        self.form.setHorizontalSpacing(LABEL_GAP)
+        self.form.setVerticalSpacing(6)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 6, 0, 2)
-        layout.setSpacing(6)
+        layout.setContentsMargins(0, 4, 0, 6)
+        layout.setSpacing(8)
         layout.addLayout(heading)
         self.body = QWidget()
         self.body.setLayout(self.form)
@@ -140,6 +155,7 @@ class Section(QWidget):
         self._captions: dict[QWidget, QLabel] = {}
         if self.toggle is not None:
             self.set_open(self.toggle.isChecked())
+        self._built = True
 
     def set_open(self, on: bool) -> None:
         """Unfold or fold a foldable section."""
@@ -148,8 +164,18 @@ class Section(QWidget):
         if self.toggle.isChecked() != on:
             self.toggle.setChecked(on)  # calls back here
             return
-        self.toggle.setArrowType(Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow)
+        self._draw_toggle()
         self.body.setVisible(on)
+
+    def _draw_toggle(self) -> None:
+        if self.toggle is not None:
+            name = "unfolded" if self.toggle.isChecked() else "folded"
+            self.toggle.setIcon(glyph(name, self.palette().color(QPalette.ColorRole.WindowText)))
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.PaletteChange and self._built:
+            self._draw_toggle()
 
     def is_open(self) -> bool:
         return self.toggle is None or self.toggle.isChecked()
@@ -158,9 +184,12 @@ class Section(QWidget):
         """Add *field* with *label* ("" for none); *help* becomes its tooltip. Returns *field*."""
         caption = QLabel(f"{label}:" if label else "")
         caption.setMinimumWidth(LABEL_WIDTH)
+        caption.setMinimumHeight(control_height())  # a check box's row is as high as a menu's
         caption.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         if isinstance(field, _FIXED_WIDTH_FIELDS):
             field.setFixedWidth(FIELD_WIDTH)
+        if isinstance(field, QCheckBox):  # level with its label
+            field.setMinimumHeight(control_height())
         self.form.addRow(caption, field)
         self._captions[field] = caption
         self.set_help(field, help)
@@ -181,6 +210,9 @@ class Section(QWidget):
     def caption(self, field: QWidget) -> QLabel:
         """The label in front of *field* (to rename it as other settings change)."""
         return self._captions[field]
+
+    def captions(self) -> list[QLabel]:
+        return list(self._captions.values())
 
     def help(self, field: QWidget) -> str:
         return field.toolTip()
@@ -229,12 +261,14 @@ class Segmented(QWidget):
         self.group.setExclusive(True)
         self.buttons: dict[str, QToolButton] = {}
         count = len(choices)
+        height = control_height()
         for i, (key, text) in enumerate(choices):
             button = QToolButton()
             button.setText(text)
             button.setCheckable(True)
             button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             button.setStyleSheet(_segment_style(i, count))
+            button.setFixedHeight(height)
             self.group.addButton(button, i)
             layout.addWidget(button)
             self.buttons[key] = button
@@ -263,16 +297,16 @@ class Segmented(QWidget):
 
 
 def _segment_style(index: int, count: int) -> str:
-    left = 5 if index == 0 else 0
-    right = 5 if index == count - 1 else 0
+    left = RADIUS if index == 0 else 0
+    right = RADIUS if index == count - 1 else 0
     return (
-        "QToolButton { border: 1px solid palette(mid); padding: 3px 8px;"
+        "QToolButton { border: 1px solid palette(dark); padding: 0 6px;"
         f" border-top-left-radius: {left}px; border-bottom-left-radius: {left}px;"
         f" border-top-right-radius: {right}px; border-bottom-right-radius: {right}px;"
         f"{' border-left: none;' if index else ''} background: palette(button); }}"
         " QToolButton:checked { background: palette(highlight);"
         " color: palette(highlighted-text); border-color: palette(highlight); }"
-        " QToolButton:disabled { color: palette(mid); }"
+        " QToolButton:disabled { color: palette(dark); }"
     )
 
 
@@ -506,9 +540,12 @@ class ToolDialog(QDialog):
 
     def __init__(self, parent: QWidget | None, title: str, *, guide: str = "") -> None:
         super().__init__(parent)
+        self._built = False
         self.setWindowTitle(title)
         self.job = None
         self.guide_anchor = guide
+        self._folded = 0  # folded sections, kept below the others
+        self._tail = 0  # what else ends the column of sections (a workbench's stretch)
         self.memory = None  # see remember()
 
         content = QWidget()
@@ -521,25 +558,24 @@ class ToolDialog(QDialog):
         rule.setFrameShape(QFrame.Shape.HLine)
         rule.setFrameShadow(QFrame.Shadow.Plain)
         rule.setEnabled(False)
-        self.warning_mark = QLabel("⚠")
-        self.warning_mark.setStyleSheet("color: #c77700; font-size: 14px;")
-        self.warning_mark.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.warning_mark = QLabel()
+        self.warning_mark.setFixedSize(16, 16)
         #: what must be fixed before running (hidden when nothing is wrong)
         self.status = QLabel()
         self.status.setWordWrap(True)
         self.status.setTextFormat(Qt.TextFormat.PlainText)
-        self.status.setStyleSheet("color: #b36b00;")
         self.buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
         self.primary = self.buttons.button(QDialogButtonBox.StandardButton.Ok)
         self.primary.setStyleSheet(
             "QPushButton { background: palette(highlight); color: palette(highlighted-text);"
-            " border: 1px solid palette(highlight); border-radius: 5px; padding: 4px 14px;"
-            " font-weight: 600; }"
-            " QPushButton:disabled { background: palette(button); color: palette(mid);"
+            f" border: 1px solid palette(highlight); border-radius: {RADIUS}px;"
+            " padding: 0 14px; font-weight: 600; }"
+            " QPushButton:disabled { background: palette(window); color: palette(dark);"
             " border-color: palette(mid); }"
         )
+        self.primary.setFixedHeight(control_height())
         self.guide_button = QPushButton("Guide")
         self.guide_button.setToolTip("Open this tool's section of the user guide")
         self.guide_button.setAutoDefault(False)
@@ -551,15 +587,14 @@ class ToolDialog(QDialog):
         footer = QHBoxLayout(self.footer)
         footer.setContentsMargins(0, 0, 0, 0)
         footer.setSpacing(8)
-        footer.addWidget(self.warning_mark)
+        footer.addWidget(self.warning_mark, 0, Qt.AlignmentFlag.AlignTop)
         footer.addWidget(self.status)
         footer.addStretch(1)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(18, 16, 18, 14)
-        layout.setSpacing(6)
-        layout.addWidget(self._scroll)
-        layout.addSpacing(4)
+        layout.setContentsMargins(20, 12, 20, 16)
+        layout.setSpacing(8)
+        layout.addWidget(self._scroll, 1)
         layout.addWidget(rule)
         layout.addWidget(self.footer)
         self._bottom = bottom = QHBoxLayout()
@@ -571,8 +606,29 @@ class ToolDialog(QDialog):
         # (another method's settings) resize it rather than leave gaps. Only past the screen's
         # height do the sections scroll instead (see _FitScroll).
         layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
-        self.status.setFixedWidth(LABEL_WIDTH + 10 + FIELD_WIDTH - 20)
+        # As wide as the sections, and its line kept while there is nothing to say, so a
+        # problem coming or going never resizes the dialog (a second line of text still can).
+        self.status.setFixedWidth(FORM_WIDTH - 16 - footer.spacing())
+        self.footer.setMinimumHeight(max(16, self.status.fontMetrics().height()))
+        keep = self.footer.sizePolicy()
+        keep.setRetainSizeWhenHidden(True)
+        self.footer.setSizePolicy(keep)
         self.footer.hide()
+        self._warn_color()
+        self._built = True
+
+    def _warn_color(self) -> None:
+        """The problem line in the theme's warning color."""
+        color = warning_color(QDialog.palette(self))
+        palette = self.status.palette()
+        palette.setColor(QPalette.ColorRole.WindowText, color)
+        self.status.setPalette(palette)
+        self.warning_mark.setPixmap(glyph("warning", color).pixmap(16, 16))
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.PaletteChange and self._built:
+            self._warn_color()
 
     def room_for_sections(self) -> int:
         """The most height the sections may take for the dialog to fit on its screen."""
@@ -596,16 +652,63 @@ class ToolDialog(QDialog):
         used += max(frame, 40)
         return max(160, screen.availableGeometry().height() - used)
 
+    def _align_labels(self) -> None:
+        """One label column for every section, wide enough for the longest label, so all
+        the fields line up."""
+        captions = [c for s in self.findChildren(Section) for c in s.captions()]
+        width = max([LABEL_WIDTH, *(c.sizeHint().width() for c in captions)])
+        for caption in captions:
+            caption.setMinimumWidth(width)
+        self.status.setFixedWidth(FORM_WIDTH - LABEL_WIDTH + width - 16 - 8)
+
+    def setVisible(self, visible: bool) -> None:
+        if visible:
+            self._align_labels()  # before it is laid out, so nothing moves on screen
+        super().setVisible(visible)
+
     def showEvent(self, event) -> None:
         self._scroll.updateGeometry()  # now on its screen, with its title bar
         super().showEvent(event)
 
     # -- building ---------------------------------------------------------------------------
     def section(self, title: str, *, collapsed: bool | None = None) -> Section:
-        """Add a section; ``collapsed=True`` makes a folded "More Options"-style section."""
+        """Add a section; ``collapsed=True`` makes a folded "More Options"-style section.
+        Folded sections stay below the others, whatever order they are added in."""
         section = Section(title, collapsed=collapsed)
-        self.sections.addWidget(section)
+        if collapsed:
+            self._folded += 1
+            self.sections.insertWidget(self.sections.count() - self._tail, section)
+        else:
+            self.sections.insertWidget(self.sections.count() - self._folded - self._tail, section)
         return section
+
+    def workbench(self) -> QVBoxLayout:
+        """Lay the dialog out as a workbench, before any section is added: its sections in a
+        column at the left; returns the layout of the space at the right, for the table or
+        drawing the settings are about. The dialog can then be resized."""
+        content = self._scroll.widget()
+        old = content.layout()
+        side, main = QWidget(), QWidget()
+        self.sections = QVBoxLayout(side)
+        self.sections.setContentsMargins(0, 0, 0, 0)
+        self.sections.setSpacing(old.spacing())
+        self.sections.addStretch(1)
+        self._tail = 1
+        stage = QVBoxLayout(main)
+        stage.setContentsMargins(0, 0, 0, 0)
+        stage.setSpacing(8)
+        line = QFrame()
+        line.setFrameShape(QFrame.Shape.VLine)
+        line.setFrameShadow(QFrame.Shadow.Plain)
+        line.setEnabled(False)
+        across = QHBoxLayout()
+        across.setSpacing(20)
+        across.addWidget(side)
+        across.addWidget(line)
+        across.addWidget(main, 1)
+        old.addLayout(across)
+        self.layout().setSizeConstraint(QLayout.SizeConstraint.SetMinimumSize)
+        return stage
 
     def remember(self, ctx, key: str, fields) -> None:
         """Open with the values *fields* (name -> widget) were last run with, keep them on
@@ -686,6 +789,7 @@ class ToolDialog(QDialog):
 
 __all__ = [
     "FIELD_WIDTH",
+    "FORM_WIDTH",
     "LABEL_WIDTH",
     "RowsChoice",
     "Section",

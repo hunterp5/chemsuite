@@ -61,7 +61,7 @@ def test_bad_values_fall_back_to_defaults(tmp_path) -> None:
         "unknown": 1,
     }
     settings, problems = from_dict(raw)
-    assert settings.appearance.theme == "system" and settings.appearance.app_font_pt == 12
+    assert settings.appearance.theme == "auto" and settings.appearance.app_font_pt == 12
     assert settings.appearance.table_font_pt == 0 and settings.appearance.status_bar is True
     assert settings.files.recent == ["a", "b"] and settings.shortcuts == {}
     assert set(problems) == {
@@ -148,7 +148,7 @@ def test_external_tools(tmp_path) -> None:
     assert all(t.id in et.BY_ID for t in et.visible_tools())
 
 
-@pytest.mark.parametrize("theme", ["system", "light", "dark", "groovy", "custom:Mine"])
+@pytest.mark.parametrize("theme", ["auto", "system", "light", "dark", "groovy", "custom:Mine"])
 def test_theme_names(theme) -> None:
     assert from_dict({"appearance": {"theme": theme}})[0].appearance.theme == theme
 
@@ -164,3 +164,12 @@ def test_remembered_tool_options(tmp_path) -> None:
     assert bad.tool_options == {} and problems == ["tool_options"]
     bad, problems = from_dict({"tool_options": {"som": [1, 2]}})
     assert bad.tool_options == {} and problems == ["tool_options"]
+
+
+def test_the_old_default_theme_becomes_automatic_but_a_later_choice_stays() -> None:
+    """Version 1 wrote "system" for everyone, chosen or not."""
+    old = {"version": 1, "appearance": {"theme": "system"}}
+    assert from_dict(old)[0].appearance.theme == "auto"
+    assert from_dict({**old, "version": 2})[0].appearance.theme == "system"
+    dark = {"version": 1, "appearance": {"theme": "dark"}}
+    assert from_dict(dark)[0].appearance.theme == "dark"

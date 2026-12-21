@@ -36,6 +36,6 @@ TOOL = Tool(
     open=_open,
     requires=("rdkit",),
     needs_structures=True,
-    tip="Prepare structures for docking: clean up, strip salts, neutralise, and optionally "
+    tip="Prepare structures for docking: clean up, strip salts, neutralize, and optionally "
     "pick the canonical tautomer and protonate at a pH.",
 )

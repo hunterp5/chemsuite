@@ -13,11 +13,13 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Application themes: System, Light, Dark, Groovy (a random palette) and named custom themes.
+"""Application themes: Automatic (Light or Dark, as the OS is), Light, Dark, System, Groovy (a
+random palette) and named custom themes.
 
-System keeps the platform's own style and follows the OS light/dark switch. The others use the
-Fusion style with an explicit palette, so they look the same on every OS. Widgets that draw
-their own colours read them from the palette, and repaint on ``ApplicationPaletteChange``.
+System keeps the platform's own controls and follows the OS light/dark switch. The others use
+chemsuite's own look (:mod:`.look`) with an explicit palette, so they are the same on every OS.
+Widgets that draw their own colours read them from the palette, and repaint on
+``ApplicationPaletteChange``.
 """
 
 from __future__ import annotations
@@ -27,14 +29,19 @@ import random
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QPalette
-from PySide6.QtWidgets import (
-    QApplication,
-    QProxyStyle,
-    QStyle,
-    QStyleOptionHeader,
+from PySide6.QtWidgets import QApplication
+
+from chemsuite.core.settings import (
+    AUTO,
+    DARK,
+    GROOVY,
+    LIGHT,
+    SYSTEM,
+    Appearance,
+    custom_theme_name,
 )
 
-from chemsuite.core.settings import DARK, GROOVY, LIGHT, SYSTEM, Appearance, custom_theme_name
+from .look import LookStyle, PolishStyle, is_dark
 
 Role = QPalette.ColorRole
 
@@ -67,73 +74,77 @@ def _remember(app: QApplication) -> None:
         _original["font"] = QFont(app.font())
 
 
-def light_palette() -> QPalette:
-    """A true light palette, fixed colours.
-
-    Not Fusion's ``standardPalette()``: since Qt 6.5 that follows the OS colour scheme, so with
-    macOS or Windows in dark mode "Light" came out as a grey dark theme.
-    """
-    text = QColor(28, 28, 30)
-    disabled = QColor(160, 160, 165)
+def _palette(colours: dict[QPalette.ColorRole, str], disabled: str, field: str) -> QPalette:
+    """*colours* by role, with the greyed-out text and the fill of a field that is off."""
     p = QPalette()
-    for role, colour in (
-        (Role.Window, QColor(246, 246, 247)),
-        (Role.WindowText, text),
-        (Role.Base, QColor(255, 255, 255)),
-        (Role.AlternateBase, QColor(245, 247, 250)),
-        (Role.ToolTipBase, QColor(255, 255, 240)),
-        (Role.ToolTipText, text),
-        (Role.PlaceholderText, QColor(128, 128, 134)),
-        (Role.Text, text),
-        (Role.Button, QColor(252, 252, 252)),
-        (Role.ButtonText, text),
-        (Role.BrightText, QColor(220, 30, 30)),
-        (Role.Link, QColor(0, 102, 204)),
-        (Role.Highlight, QColor(48, 140, 198)),
-        (Role.HighlightedText, QColor(255, 255, 255)),
-        (Role.Mid, QColor(196, 196, 200)),
-        (Role.Midlight, QColor(230, 230, 233)),
-        (Role.Dark, QColor(160, 160, 165)),
-        (Role.Light, QColor(255, 255, 255)),
-        (Role.Shadow, QColor(110, 110, 115)),
-    ):
-        p.setColor(role, colour)
+    for role, colour in colours.items():
+        p.setColor(role, QColor(colour))
     for role in (Role.Text, Role.ButtonText, Role.WindowText):
-        p.setColor(QPalette.ColorGroup.Disabled, role, disabled)
-    p.setColor(QPalette.ColorGroup.Disabled, Role.Base, QColor(240, 240, 242))
+        p.setColor(QPalette.ColorGroup.Disabled, role, QColor(disabled))
+    p.setColor(QPalette.ColorGroup.Disabled, Role.Base, QColor(field))
     return p
+
+
+def light_palette() -> QPalette:
+    """chemsuite's light theme: cool grey chrome, white tables, one steel-blue accent.
+
+    Fixed colours, not Fusion's ``standardPalette()``: since Qt 6.5 that follows the OS colour
+    scheme, so with macOS or Windows in dark mode "Light" came out as a grey dark theme.
+    """
+    return _palette(
+        {
+            Role.Window: "#eceef0",
+            Role.WindowText: "#1c2024",
+            Role.Base: "#ffffff",
+            Role.AlternateBase: "#f6f7f8",
+            Role.ToolTipBase: "#ffffff",
+            Role.ToolTipText: "#1c2024",
+            Role.PlaceholderText: "#5c646c",
+            Role.Text: "#1c2024",
+            Role.Button: "#f8f9fa",
+            Role.ButtonText: "#1c2024",
+            Role.BrightText: "#dc1e1e",
+            Role.Link: "#1f6596",
+            Role.Highlight: "#2a6893",
+            Role.HighlightedText: "#ffffff",
+            Role.Mid: "#cfd3d7",
+            Role.Midlight: "#dfe2e5",
+            Role.Dark: "#aeb4ba",
+            Role.Light: "#ffffff",
+            Role.Shadow: "#6e7378",
+        },
+        disabled="#8f969c",
+        field="#eceef0",
+    )
 
 
 def dark_palette() -> QPalette:
-    """Fusion's layout with dark surfaces; selection and link colours as in light mode."""
-    light = light_palette()
-    text = QColor(240, 240, 240)
-    disabled = QColor(128, 128, 128)
-    p = QPalette()
-    for role, colour in (
-        (Role.Window, QColor(53, 53, 53)),
-        (Role.WindowText, text),
-        (Role.Base, QColor(35, 35, 35)),
-        (Role.AlternateBase, QColor(45, 45, 45)),
-        (Role.ToolTipBase, QColor(53, 53, 53)),
-        (Role.ToolTipText, text),
-        (Role.PlaceholderText, QColor(150, 150, 150)),
-        (Role.Text, text),
-        (Role.Button, QColor(68, 68, 68)),
-        (Role.ButtonText, text),
-        (Role.BrightText, light.color(Role.BrightText)),
-        (Role.Link, QColor(110, 170, 255)),
-        (Role.Highlight, light.color(Role.Highlight)),
-        (Role.HighlightedText, light.color(Role.HighlightedText)),
-        (Role.Mid, QColor(128, 128, 128)),
-        (Role.Dark, QColor(30, 30, 30)),
-        (Role.Light, QColor(75, 75, 75)),
-        (Role.Shadow, QColor(15, 15, 15)),
-    ):
-        p.setColor(role, colour)
-    for role in (Role.Text, Role.ButtonText, Role.WindowText):
-        p.setColor(QPalette.ColorGroup.Disabled, role, disabled)
-    return p
+    """The dark theme: graphite surfaces, the same accent as in light mode."""
+    return _palette(
+        {
+            Role.Window: "#2a2d30",
+            Role.WindowText: "#e4e7ea",
+            Role.Base: "#1f2123",
+            Role.AlternateBase: "#242629",
+            Role.ToolTipBase: "#33373b",
+            Role.ToolTipText: "#e4e7ea",
+            Role.PlaceholderText: "#a0a7ae",
+            Role.Text: "#e4e7ea",
+            Role.Button: "#383c40",
+            Role.ButtonText: "#e4e7ea",
+            Role.BrightText: "#ff6b6b",
+            Role.Link: "#6eaaff",
+            Role.Highlight: "#34729f",
+            Role.HighlightedText: "#ffffff",
+            Role.Mid: "#43484d",
+            Role.Midlight: "#3a3e42",
+            Role.Dark: "#5a6066",
+            Role.Light: "#4b5055",
+            Role.Shadow: "#0f1011",
+        },
+        disabled="#7d848a",
+        field="#2a2d30",
+    )
 
 
 def _hsv(h: float, s: float, v: float) -> QColor:
@@ -220,6 +231,8 @@ def custom_palette(colours: dict[str, str]) -> QPalette:
 def palette_for(appearance: Appearance, rng: random.Random | None = None) -> QPalette | None:
     """The palette for the chosen theme (None: the platform's own)."""
     theme = appearance.theme
+    if theme == AUTO:
+        return dark_palette() if _os_is_dark() else light_palette()
     if theme == LIGHT:
         return light_palette()
     if theme == DARK:
@@ -236,62 +249,51 @@ def palette_for(appearance: Appearance, rng: random.Random | None = None) -> QPa
 _applied: tuple | None = None  # what is on screen now, so unchanged settings do nothing
 
 
-#: what a header section is drawn as (Qt draws a section and its label separately)
-_HEADER_PARTS = (
-    QStyle.ControlElement.CE_Header,
-    QStyle.ControlElement.CE_HeaderSection,
-    QStyle.ControlElement.CE_HeaderLabel,
-)
-
-
-class PolishStyle(QProxyStyle):
-    """App-wide details on top of the platform or Fusion style.
-
-    Horizontal headers whose text Qt would centre by default are left-aligned, as in native
-    macOS tables; a header that asks for an alignment of its own keeps it.
-
-    A header listing sections in its ``highlighted_sections`` property draws them highlighted,
-    as Qt's own section highlighting would (which the table turns off: it is slow on large
-    tables).
-    """
-
-    def drawControl(self, element, option, painter, widget=None) -> None:
-        header = isinstance(option, QStyleOptionHeader)
-        lit = False
-        if header and widget is not None and element in _HEADER_PARTS:
-            highlighted = widget.property("highlighted_sections")
-            lit = bool(highlighted) and option.section in highlighted
-            if lit:
-                option = QStyleOptionHeader(option)
-                option.state |= QStyle.StateFlag.State_On
-        if (
-            element == QStyle.ControlElement.CE_HeaderLabel
-            and header
-            and option.orientation == Qt.Orientation.Horizontal
-            and option.textAlignment & Qt.AlignmentFlag.AlignHCenter
-        ):
-            option = QStyleOptionHeader(option)
-            option.textAlignment = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
-        if not (lit and element == QStyle.ControlElement.CE_HeaderLabel):
-            super().drawControl(element, option, painter, widget)
-            return
-        painter.save()
-        font = painter.font()
-        font.setBold(True)  # as QHeaderView marks a highlighted section
-        painter.setFont(font)
-        try:
-            super().drawControl(element, option, painter, widget)
-        finally:
-            painter.restore()
-
-
-def _set_style(app: QApplication, name: str) -> None:
-    """Use *name* (with the app's polish) unless it is already in use: Qt deletes the style it
-    replaces, and a widget still holding the old one (one being torn down, say) would crash."""
+def _set_style(app: QApplication, native: str | None) -> None:
+    """Use chemsuite's own look, or (*native*) the platform style of that name with the app's
+    polish, unless it is already in use: Qt deletes the style it replaces, and a widget still
+    holding the old one (one being torn down, say) would crash."""
     current = app.style()
-    if isinstance(current, PolishStyle) and current.baseStyle().name().lower() == name.lower():
+    if native is None:
+        if not isinstance(current, LookStyle):
+            app.setStyle(LookStyle())
         return
-    app.setStyle(PolishStyle(name))
+    if (
+        isinstance(current, PolishStyle)
+        and not isinstance(current, LookStyle)
+        and current.baseStyle().name().lower() == native.lower()
+    ):
+        return
+    app.setStyle(PolishStyle(native))
+
+
+def _os_is_dark() -> bool:
+    """Whether the OS is in dark mode (asked with no scheme of our own set: see
+    :func:`_follow_os`)."""
+    return QApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
+
+
+#: the settings on screen while the theme is Automatic, to apply again when the OS switches
+_automatic: Appearance | None = None
+_following = False
+
+
+def _follow_os(app: QApplication, appearance: Appearance) -> None:
+    """Under Automatic, take the OS's scheme now and whenever it changes."""
+    global _automatic, _following
+    _automatic = appearance if appearance.theme == AUTO else None
+    if _automatic is None:
+        return
+    app.styleHints().unsetColorScheme()  # else Qt reports the last theme's, not the OS's
+    if not _following:
+        app.styleHints().colorSchemeChanged.connect(_os_switched)
+        _following = True
+
+
+def _os_switched(_scheme: Qt.ColorScheme) -> None:
+    app = QApplication.instance()
+    if _automatic is not None and app is not None:
+        apply_appearance(app, _automatic)
 
 
 def apply_appearance(app: QApplication, appearance: Appearance, *, reroll: bool = False) -> None:
@@ -302,17 +304,23 @@ def apply_appearance(app: QApplication, appearance: Appearance, *, reroll: bool 
     """
     global _applied
     _remember(app)
+    _follow_os(app, appearance)
     colours = appearance.custom_themes.get(custom_theme_name(appearance.theme) or "")
-    key = (appearance.theme, repr(sorted(colours.items())) if colours else None)
+    key = (
+        appearance.theme,
+        repr(sorted(colours.items())) if colours else None,
+        appearance.theme == AUTO and _os_is_dark(),
+    )
     if reroll or _applied is None or _applied[0] != key:
         palette = palette_for(appearance)
         if palette is None or appearance.theme == SYSTEM:
             _set_style(app, str(_original["style"]))
             app.setPalette(QPalette(_original["palette"]))
         else:
-            _set_style(app, "Fusion")
+            _set_style(app, None)
             app.setPalette(palette)
-        _set_colour_scheme(app, None if palette is None else palette)
+        # Automatic leaves the scheme to the OS, which it follows
+        _set_colour_scheme(app, None if appearance.theme == AUTO else palette)
         if _applied is not None:
             _repolish(app)
     font = QFont(_original["font"])
@@ -328,7 +336,7 @@ def _repolish(app: QApplication) -> None:
 
     A widget under a style sheet (the main window has one, so nearly every widget does) keeps
     the palette it was polished with: Qt repolishes it on a new style but not on a new palette,
-    and Light, Dark, Groovy and custom themes all use Fusion. Setting a sheet again repolishes
+    and every theme but System shares one. Setting a sheet again repolishes
     the widget and its children."""
     for widget in app.allWidgets():
         sheet = widget.styleSheet()
@@ -348,13 +356,10 @@ def _set_colour_scheme(app: QApplication, palette: QPalette | None) -> None:
         hints.setColorScheme(Qt.ColorScheme.Dark if is_dark(palette) else Qt.ColorScheme.Light)
 
 
-def is_dark(palette: QPalette) -> bool:
-    return palette.color(Role.Base).lightness() < 128
-
-
 def reset() -> None:
     """Back to the platform's look (tests)."""
-    global _applied
+    global _applied, _automatic
+    _automatic = None
     app = QApplication.instance()
     if _original and app is not None:
         _set_style(app, str(_original["style"]))

@@ -50,7 +50,7 @@ STEPS = {
     ),
     "strip_salts": ("Strip salts", "Keep the largest organic fragment."),
     "neutralise": (
-        "Neutralise",
+        "Neutralize",
         "Add or remove hydrogens so charges cancel. Quaternary nitrogens stay charged.",
     ),
     "remove_isotopes": ("Remove isotopes", "Deuterium becomes hydrogen, ¹³C carbon, …"),

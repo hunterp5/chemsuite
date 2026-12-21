@@ -491,7 +491,7 @@ def test_stereo_labels_and_menus(qapp):
     texts = sorted(t for t, _ in canvas.stereo_label_positions())
     assert texts == sorted([f"({code})", "(E)"])
     flip = stereo.opposite(code)
-    _action(_menu(canvas, "atom", centre), "Stereocentre (R/S)", flip).trigger()
+    _action(_menu(canvas, "atom", centre), "Stereocenter (R/S)", flip).trigger()
     assert canvas.stereo.atoms[centre] == flip
     assert canvas.history.undo_name == f"Make {flip}"
     _action(_menu(canvas, "bond", bond), "Double Bond (E/Z)", "Z").trigger()

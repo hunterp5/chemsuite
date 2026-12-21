@@ -123,8 +123,11 @@ user asks.
 - **Every tool dialog uses the kit** in `chemsuite/app/widgets/dialogs/kit.py` (`ToolDialog` with
   Input / Method / Output `Section`s, `RowsChoice`, `OutputChoice`; non-modal via
   `ctx.show_dialog`).
-- **Polish:** native look (system fonts and controls, 8/12/20 px spacing). Fix freely, show
-  before/after screenshots.
+- **Polish:** one chemsuite look on every OS (decided 2026-12-21): `LookStyle` in
+  `chemsuite/app/shell/look.py` draws the controls flat from the palette, 26 px high, with
+  system fonts and 4/8/12/20 px spacing; the System theme alone keeps the platform's controls.
+  Take a color from the palette or `look.py`, never a hex value in a widget. A dialog built
+  around a large table is a `ToolDialog.workbench()`. Fix freely, show before/after screenshots.
 
 ## Decided
 

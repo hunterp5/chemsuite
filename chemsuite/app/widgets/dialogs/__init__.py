@@ -20,6 +20,7 @@ See :mod:`chemsuite.app.widgets.dialogs.kit` for the layout rules.
 
 from .kit import (
     FIELD_WIDTH,
+    FORM_WIDTH,
     LABEL_WIDTH,
     NEW_COLUMN,
     SOURCE,
@@ -36,6 +37,7 @@ from .memory import FitChoice, Memory
 
 __all__ = [
     "FIELD_WIDTH",
+    "FORM_WIDTH",
     "LABEL_WIDTH",
     "FitChoice",
     "Memory",

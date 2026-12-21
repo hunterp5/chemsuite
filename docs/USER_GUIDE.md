@@ -723,7 +723,7 @@ zooms, scrolling or a middle-button drag pans.
 **Clean Structure (Ctrl+Shift+K).** Redraws the molecule with even bond lengths and angles,
 also on the background right-click menu. With atoms selected it cleans only the molecules they
 belong to (**Clean Selection**). The cleaned drawing stays where it was and keeps its turn on
-the page; it is never mirrored. Stereocentres and double bonds keep their configuration: your
+the page; it is never mirrored. Stereocenters and double bonds keep their configuration: your
 wedges stay where they still mean the same thing, and are re-placed where they would not. If
 a clean would change the stereochemistry, the drawing is left alone and a line says why.
 
@@ -790,13 +790,13 @@ since their bond order is open. Molfiles write these as standard CTfile query bo
 **Attachment Point**: **First**, **Second** or **First and second**. Each is drawn as a short
 wavy stub with its number. Molfiles write them as `M  APO` (V3000: `ATTCHPT=`).
 
-**Stereo labels.** Stereocentres show their CIP label, *(R)* or *(S)* (*(r)* / *(s)* for
+**Stereo labels.** Stereocenters show their CIP label, *(R)* or *(S)* (*(r)* / *(s)* for
 pseudo-asymmetric centres), and double bonds show *(E)* or *(Z)*. The labels come from
 RDKit's CIP labeller reading the drawing as any molfile reader would: wedges set
 stereocentres and the drawn geometry sets double bonds. Right-click the background and untick
 **Show Stereo Labels** to hide them all.
 
-- Right-click a stereocentre for **Stereocentre (R/S)**: choose **R** or **S** to set it, or
+- Right-click a stereocenter for **Stereocenter (R/S)**: choose **R** or **S** to set it, or
   untick **Show Label** to hide just that label. Switching swaps the wedges and hashes that
   start at the atom; an undefined centre gets a new wedge, placed on a hydrogen or chain end
   where possible.
@@ -831,7 +831,7 @@ Ketcher read; CXSMILES such as `C[C@H](N)O |&1:1|` pastes in with its groups.
 **Explicit hydrogens.** Right-click an atom (or one of several selected atoms) for **Show
 Explicit Hydrogens**, which draws its hydrogens as H atoms, or **Hide Explicit Hydrogens**,
 which makes plain drawn hydrogens implicit again. The background menu has **Show All
-Hydrogens** and **Hide All Hydrogens**. Stereocentres keep their R/S either way, and a
+Hydrogens** and **Hide All Hydrogens**. Stereocenters keep their R/S either way, and a
 hydrogen on a wedge stays, since it defines its stereocentre. The molecule itself does not
 change.
 
@@ -1942,7 +1942,7 @@ order of the ChEMBL structure pipeline and RDKit's MolStandardize:
 |---|---|---|
 | Clean up | On | Removes explicit hydrogens, disconnects metals bonded to N, O or F, draws functional groups one way (for example a charge-separated pyridone becomes the pyridone), and puts charges on the strongest acid. |
 | Strip salts | On | Keeps the largest organic fragment: a hydrochloride gives the free base, a hydrate the parent. |
-| Neutralise | On | Adds or removes hydrogens so that charges cancel. Quaternary nitrogens stay charged. |
+| Neutralize | On | Adds or removes hydrogens so that charges cancel. Quaternary nitrogens stay charged. |
 | Remove isotopes | Off | Deuterium becomes hydrogen, ¹³C becomes carbon. |
 | Canonical tautomer | Off | One consistent tautomer per molecule (RDKit), so duplicates collapse. It is not necessarily the most stable or the bioactive form. If the canonical tautomer would lose any drawn stereo, the drawn tautomer is kept. |
 | Protonate at pH | Off | The most populated protonation state at the pH (default 7.4), from chemsuite pKa (see [Predict pKa](#predict-pka) and its limits). It is never a carbanion. Kept counter-ions stay as they are. Without the model, Standardize cannot run with this step on. |
@@ -5320,7 +5320,7 @@ to be the Help menu: **User Guide**, **Log Folder** and **About**.
 
 | Dialog | Contents |
 |---|---|
-| Theme | Theme: System (follows your computer's light or dark mode), Light and Dark (fixed, whatever the computer uses), Groovy (a random colorful palette) or a custom theme. Switching repaints every open window and panel in the new colors. Also the application and table fonts, text alignment and structure row height. |
+| Theme | Theme: Automatic (chemsuite's own look, light or dark as your computer is set, following it when it changes), Light and Dark (the same look, fixed), System (your computer's own buttons and fields, in its light or dark mode), Groovy (a random colorful palette) or a custom theme. Switching repaints every open window and panel in the new colors. Also the application and table fonts, text alignment and structure row height. |
 | Hotkeys | Change any command's shortcut. |
 | External | Paths to the optional programs chemsuite runs: AiZynthFinder (its Python and config), [OpenMM](#setting-up-openmm) (its Python, or on Windows a Python inside WSL), [REINVENT](#generate-molecules) (its Python, or one inside WSL, and its priors folder) and, on Windows, the WSL that runs them, each with a **Test** button. Tools that need a missing program are grayed out, and their tooltip says why. |
 | General | Whether to show the status bar, processor cores to use (0 = automatic: one per physical core but one, and fewer when the computer is short of memory, so the window and other programs stay responsive; a change applies the next time the workers start), 3D graphics (Automatic, Software on Windows and Linux, or Off; takes effect after a restart), recent files to keep, and whether a long job that finishes in the background posts a desktop notification. Background workers run at below-normal priority with one thread each. They close a minute after the last job ends, giving their memory back (the next job starts them again), and when chemsuite closes, even after a crash. |

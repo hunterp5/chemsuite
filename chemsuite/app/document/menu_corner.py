@@ -84,7 +84,7 @@ def install(window: MainWindow, buttons: list[tuple[str, QAction]], log: QAction
         return
     corner = QWidget(bar)
     row = QHBoxLayout(corner)
-    row.setContentsMargins(0, 0, 8, 0)
+    row.setContentsMargins(0, 0, 8, 2)  # level with the menu titles
     row.setSpacing(2)
     for title, action in buttons:
         button = QToolButton()
@@ -98,6 +98,7 @@ def install(window: MainWindow, buttons: list[tuple[str, QAction]], log: QAction
         button.setAutoRaise(True)
         button.setStyleSheet(BUTTON_STYLE)
         button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        button.setFixedHeight(button.fontMetrics().height() + 6)  # as high as a menu title
         row.addWidget(button)
     bar.setCornerWidget(corner, Qt.Corner.TopRightCorner)
     window.log_button = log_button

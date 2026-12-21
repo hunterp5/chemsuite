@@ -79,7 +79,17 @@ from .settings_hub import PAGES, settings_hub
 LOCK = "🔒 "
 LOCKED_TIP = "Set by your IT department (machine policy)"
 GRAPHICS_TEXT = {GRAPHICS_AUTO: "Automatic", GRAPHICS_SOFTWARE: "Software", GRAPHICS_OFF: "Off"}
-THEME_TITLES = {"system": "System", "light": "Light", "dark": "Dark", "groovy": "Groovy"}
+THEME_TITLES = {
+    "auto": "Automatic",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System",
+    "groovy": "Groovy",
+}
+THEME_HELP = (
+    "Automatic is Light or Dark, as the computer is set. System uses the computer's own "
+    "buttons and fields."
+)
 
 
 class SettingsDialog(QDialog):
@@ -181,7 +191,8 @@ class AppearancePage(QWidget):
         self.dialog = dialog
         a = dialog.user.appearance
         self.theme = QComboBox()
-        self.reroll = QPushButton("New Colours")
+        self.theme.setToolTip(THEME_HELP)
+        self.reroll = QPushButton("New Colors")
         self.reroll.setToolTip("Roll a new Groovy palette.")
         self.reroll.clicked.connect(dialog.reroll)
         edit = QPushButton("Custom Themes…")

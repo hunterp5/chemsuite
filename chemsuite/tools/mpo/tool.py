@@ -33,5 +33,5 @@ TOOL = Tool(
     title="MPO Score…",
     menu=("Analyze", "Scoring"),
     open=_open,
-    tip="Score compounds on several properties at once (multi-parameter optimisation).",
+    tip="Score compounds on several properties at once (multi-parameter optimization).",
 )

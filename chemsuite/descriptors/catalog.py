@@ -116,14 +116,14 @@ _SHAPES = (
         "NPR1",
         rdMolDescriptors.CalcNPR1,
         3,
-        "Normalised PMI ratio I1/I3: 0 rod, 0.5 disc, 1 sphere (x of the PMI triangle).",
+        "Normalized PMI ratio I1/I3: 0 rod, 0.5 disc, 1 sphere (x of the PMI triangle).",
     ),
     (
         "NPR2",
         "NPR2",
         rdMolDescriptors.CalcNPR2,
         3,
-        "Normalised PMI ratio I2/I3 (y of the PMI triangle).",
+        "Normalized PMI ratio I2/I3 (y of the PMI triangle).",
     ),
     ("PBF", "PBF", rdMolDescriptors.CalcPBF, 3, "Plane of best fit: mean distance from it (Å)."),
     (
@@ -276,7 +276,7 @@ _ITEMS: tuple[Descriptor, ...] = (
     Descriptor(
         "PKA_ACIDIC",
         "pKa (most acidic)",
-        "Ionisation",
+        "Ionization",
         _most_acidic,
         2,
         "The lowest acid pKa; blank without an acid step." + PKA_NOTE,
@@ -284,7 +284,7 @@ _ITEMS: tuple[Descriptor, ...] = (
     Descriptor(
         "PKA_BASIC",
         "pKa (most basic)",
-        "Ionisation",
+        "Ionization",
         _most_basic,
         2,
         "The highest base pKa (of the conjugate acid); blank without a base step." + PKA_NOTE,
@@ -292,7 +292,7 @@ _ITEMS: tuple[Descriptor, ...] = (
     Descriptor(
         "CHARGE74",
         "Charge @ pH 7.4",
-        "Ionisation",
+        "Ionization",
         lambda mol: _profiled(mol).charge(7.4),
         2,
         "Mean net charge at pH 7.4." + PKA_NOTE,
@@ -300,7 +300,7 @@ _ITEMS: tuple[Descriptor, ...] = (
     Descriptor(
         "NEUTRAL74",
         "% Neutral @ pH 7.4",
-        "Ionisation",
+        "Ionization",
         lambda mol: 100.0 * _profiled(mol).fraction_neutral(7.4),
         1,
         "Share of molecules with no ionized site at pH 7.4 (zwitterions count as ionized)."

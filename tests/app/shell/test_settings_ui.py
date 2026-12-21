@@ -42,7 +42,7 @@ def test_theme_previews_then_cancel_restores(window) -> None:
     assert settings_hub().settings.appearance.theme == "dark"
     dialog.reject()
     assert _base() == before
-    assert settings_hub().settings.appearance.theme == "system"
+    assert settings_hub().settings.appearance.theme == "auto"
 
 
 def test_ok_saves_and_survives_reload(window, tmp_path) -> None:

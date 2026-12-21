@@ -168,7 +168,8 @@ class CurveView(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         palette = self.palette()
-        muted = palette.mid().color()
+        muted = palette.dark().color()
+        words = palette.placeholderText().color()  # readable on the window
         box = self._box()
 
         if self._counts is not None:
@@ -181,7 +182,7 @@ class CurveView(QWidget):
         for value in TICKS:
             y = self._to_y(value)
             painter.drawLine(QPointF(box.left(), y), QPointF(box.right(), y))
-            painter.setPen(muted)
+            painter.setPen(words)
             painter.drawText(
                 0, int(y) - 7, LEFT - 5, 14, int(Qt.AlignmentFlag.AlignRight), f"{value:g}"
             )
@@ -189,7 +190,7 @@ class CurveView(QWidget):
 
         self._paint_curve(painter, palette.highlight().color())
         self._paint_handles(painter, palette)
-        self._paint_labels(painter, muted)
+        self._paint_labels(painter, words)
         painter.end()
 
     def _paint_histogram(self, painter: QPainter, muted: QColor) -> None:

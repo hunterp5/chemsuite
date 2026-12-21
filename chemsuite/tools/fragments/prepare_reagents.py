@@ -119,7 +119,7 @@ class PrepareReagentsDialog(ToolDialog):
         more = self.section("More Options", collapsed=True)
         self.clean = more.row(
             "Clean up",
-            QCheckBox("Strip salts and neutralise"),
+            QCheckBox("Strip salts and neutralize"),
             help="Prepare a hydrochloride or a carboxylate the way its free base or acid "
             "would be prepared.",
         )

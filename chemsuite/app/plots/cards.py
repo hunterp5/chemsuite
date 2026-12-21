@@ -396,7 +396,7 @@ class CardControls(QObject):
         self.card_label = QCheckBox("Label")
         self.card_label.setToolTip("The row's first text column (its name or ID)")
         self.card_values = QCheckBox("Values")
-        self.card_values.setToolTip("The plotted columns: X, Y, colour and size")
+        self.card_values.setToolTip("The plotted columns: X, Y, color and size")
         for box in (self.card_structure, self.card_label, self.card_values):
             line.addWidget(box)
         line.addStretch(1)

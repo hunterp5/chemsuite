@@ -44,12 +44,13 @@ from typing import Any
 
 log = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 SETTINGS_FILE = "settings.json"
 POLICY_ENV = "CHEMSUITE_POLICY"
 
-SYSTEM, LIGHT, DARK, GROOVY = "system", "light", "dark", "groovy"
-BUILTIN_THEMES = (SYSTEM, LIGHT, DARK, GROOVY)
+#: AUTO is chemsuite's own look, light or dark as the OS is; SYSTEM the platform's own controls
+AUTO, SYSTEM, LIGHT, DARK, GROOVY = "auto", "system", "light", "dark", "groovy"
+BUILTIN_THEMES = (AUTO, LIGHT, DARK, SYSTEM, GROOVY)
 CUSTOM_PREFIX = "custom:"
 ALIGN_H = ("left", "center", "right")
 ALIGN_V = ("top", "center", "bottom")
@@ -71,7 +72,7 @@ def custom_theme_name(theme: str) -> str | None:
 
 @dataclass
 class Appearance:
-    theme: str = SYSTEM
+    theme: str = AUTO
     custom_themes: dict[str, dict[str, str]] = field(default_factory=dict)  # name → role → #hex
     app_font_pt: int = 0  # 0: the system's size
     table_font_pt: int = 0  # 0: same as the application
@@ -258,6 +259,8 @@ def from_dict(raw: Any) -> tuple[Settings, list[str]]:
     if not isinstance(raw, dict):
         return settings, ["(the file is not a JSON object)"]
     _fill(settings, raw, "", problems)
+    if raw.get("version") == 1 and settings.appearance.theme == SYSTEM:
+        settings.appearance.theme = AUTO  # version 1's default, written whether or not chosen
     settings.files.recent = settings.files.recent[: max(settings.files.recent_limit, 0)]
     return settings, problems
 

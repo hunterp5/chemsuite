@@ -1102,7 +1102,7 @@ class SketchCanvas(QWidget):
         code = self.stereo.atoms.get(atom)
         if code is None and atom not in self.stereo.undefined_atoms:
             return
-        sub = menu.addMenu("Stereocentre (R/S)")
+        sub = menu.addMenu("Stereocenter (R/S)")
         for want in ("R", "S"):
             action = sub.addAction(
                 want,
@@ -1150,7 +1150,7 @@ class SketchCanvas(QWidget):
         plain = menu.addAction("Absolute (as drawn)", setter("", "Enhanced stereo: absolute"))
         plain.setCheckable(True)
         plain.setChecked(current == "")
-        tagged = menu.addAction("Absolute, labelled abs", setter("abs", "Enhanced stereo: abs"))
+        tagged = menu.addAction("Absolute, labeled abs", setter("abs", "Enhanced stereo: abs"))
         tagged.setCheckable(True)
         tagged.setChecked(current == "abs")
         for kind, title, meaning in (

@@ -117,7 +117,7 @@ class HanschDialog(ToolDialog):
         terms.row(
             "Meta positions",
             self.meta_positions,
-            help="Positions meta to the reaction centre, which use σm.",
+            help="Positions meta to the reaction center, which use σm.",
         )
         self.steric = QComboBox()
         for key, title in STERIC.items():
@@ -195,7 +195,7 @@ class HanschDialog(ToolDialog):
         return self.core.problem()
 
     def verb(self) -> str:
-        return f"Analyse {len(self.rows.oids()):,} Rows"
+        return f"Analyze {len(self.rows.oids()):,} Rows"
 
     def _update(self) -> None:
         sigma = self.electronic.currentData() == "sigma"

@@ -204,7 +204,7 @@ TOOLS = [
         menu=("Plot",),
         open=lambda ctx: _open(ctx, "scatter3d"),
         restore=_restore_3d,
-        tip="Three number columns in a cube you can turn, coloured and sized by others.",
+        tip="Three number columns in a cube you can turn, colored and sized by others.",
     ),
     Tool(
         id="landscape",
@@ -221,7 +221,7 @@ TOOLS = [
         open=lambda ctx: _open(ctx, "constellation"),
         needs_structures=True,
         tip="The cores analog series share, placed in chemical space: sized by their "
-        "compounds, coloured by activity (Naveja and Medina-Franco, 2019).",
+        "compounds, colored by activity (Naveja and Medina-Franco, 2019).",
     ),
     Tool(
         id="tmap",
