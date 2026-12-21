@@ -54,12 +54,18 @@ from chemsuite.macromolecule.dock import control as control_tools
 from chemsuite.macromolecule.dock import export, pdbqt, run, vina
 from chemsuite.macromolecule.dock.box import Box
 from chemsuite.macromolecule.structure.model import Structure
-from chemsuite.macromolecule.workspace.poses import DOCKED, RESCORED, DockedPoses, Pose
+from chemsuite.macromolecule.workspace.poses import (
+    AFFINITY_SCORE,
+    DOCKED,
+    RESCORED,
+    DockedPoses,
+    Pose,
+)
 
 from ..rows import LIGAND_COLUMN, PROTEIN_COLUMN
 
 POSE_COLUMN = "Pose"
-AFFINITY_COLUMN = "Affinity (kcal/mol)"
+AFFINITY_COLUMN = f"{AFFINITY_SCORE} (kcal/mol)"
 RMSD_LB_COLUMN = "RMSD l.b."
 RMSD_UB_COLUMN = "RMSD u.b."
 PARENT_COLUMN = "Docked From"
@@ -316,25 +322,39 @@ def docked_poses(
     )
 
 
-def pose_rows(protein: str, poses: Sequence[Pose]) -> dict[str, list[str]]:
+def score_column(score: str = AFFINITY_SCORE) -> str:
+    """The table column a run scored as *score* (``DockedPoses.score_name``) writes its number
+    in: an MM/GBSA ΔE never shares a column with an affinity, since the two are not the same
+    quantity and a chemist sorting on one must not be sorting on both."""
+    return f"{score} (kcal/mol)"
+
+
+def pose_rows(
+    protein: str, poses: Sequence[Pose], score: str = AFFINITY_SCORE
+) -> dict[str, list[str]]:
     """Every pose as a row: the protein it is in, the pose, and its scores."""
-    rows: dict[str, list[str]] = {name: [] for name in POSE_COLUMNS}
+    affinity = score_column(score)
+    rows: dict[str, list[str]] = {
+        affinity if name == AFFINITY_COLUMN else name: [] for name in POSE_COLUMNS
+    }
     for pose in poses:
         rows[PROTEIN_COLUMN].append(protein)
         rows[LIGAND_COLUMN].append(pose.molblock)
         rows[POSE_COLUMN].append(str(pose.rank))
-        rows[AFFINITY_COLUMN].append(f"{pose.affinity:.2f}")
+        rows[affinity].append(f"{pose.affinity:.2f}")
         rows[RMSD_LB_COLUMN].append(f"{pose.rmsd_lb:.2f}")
         rows[RMSD_UB_COLUMN].append(f"{pose.rmsd_ub:.2f}")
         rows[PARENT_COLUMN].append(pose.ligand)
     return rows
 
 
-def poses_to_table(ctx: ToolContext, protein: str, poses: Sequence[Pose]) -> int:
+def poses_to_table(
+    ctx: ToolContext, protein: str, poses: Sequence[Pose], score: str = AFFINITY_SCORE
+) -> int:
     """Copy *poses* into the table, one row each. Returns how many were copied."""
     if not poses:
         return 0
-    rows = pose_rows(protein, poses)
+    rows = pose_rows(protein, poses, score)
     ctx.add_rows(rows, f"Copy {plural(len(poses), 'pose')} of {protein}",
                  structures=(LIGAND_COLUMN,))  # fmt: skip
     ctx.show_message(f"{plural(len(poses), 'pose')} copied to the table")  # the table's own news
@@ -750,7 +770,7 @@ def show_runs(ctx: ToolContext, protein: str, number: int | None = None):
     panel = PosesPanel(
         runs,
         show=lambda pose: show_pose(ctx, panel.run.protein, pose),
-        to_table=lambda poses: poses_to_table(ctx, panel.run.protein, poses),
+        to_table=lambda poses: poses_to_table(ctx, panel.run.protein, poses, panel.run.score_name),
         remove=lambda run: remove_run(ctx, panel, run),
     )
     panel.fill(runs, number)

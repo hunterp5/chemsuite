@@ -37,11 +37,35 @@ from typing import Any
 #: what a run was: a dock, or a rescore of poses that already existed
 DOCKED, RESCORED = "docked", "rescored"
 
+#: the ``scoring`` of a run scored with MM/GBSA (``simulate.gbsa``), whose number is a ΔE and
+#: not an affinity. A saved name: it is written into documents, so it keeps its spelling.
+MMGBSA = "mmgbsa"
+#: what the score of such a run is called, and what every other run's is
+MMGBSA_SCORE, AFFINITY_SCORE = "MM/GBSA ΔE", "Affinity"
+
 
 def _number(value: Any, fallback: float = 0.0) -> float:
     if isinstance(value, (int, float)) and not isinstance(value, bool):
         return float(value)
     return fallback
+
+
+def _terms(saved: Any) -> tuple[tuple[str, float], ...]:
+    """A pose's saved score breakdown; anything else reads as no breakdown at all, since a
+    term nobody can read is worse than none."""
+    if not isinstance(saved, list):
+        return ()
+    found = []
+    for pair in saved:
+        if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+            return ()
+        name, value = pair
+        if not isinstance(name, str) or isinstance(value, bool):
+            return ()
+        if not isinstance(value, (int, float)):
+            return ()
+        found.append((name, float(value)))
+    return tuple(found)
 
 
 @dataclass(frozen=True)
@@ -57,6 +81,13 @@ class Pose:
     #: where this pose put the receptor's flexible side chains, as their own PDBQT
     #: (``dock.pdbqt.side_chain_blocks``); empty when the receptor was rigid
     sidechains: str = ""
+    #: what the score is made of, as (name, kcal/mol) pairs in the order they are shown
+    #: (MM/GBSA's four terms); empty when the score has no breakdown. Pairs, not a mapping,
+    #: because a pose is hashable.
+    terms: tuple[tuple[str, float], ...] = ()
+    #: what to say beside this pose's score — a caveat the chemist must see, never a
+    #: description (``simulate.gbsa.GbsaResult.note``); "" when there is nothing to say
+    note: str = ""
 
     def to_json(self) -> dict[str, Any]:
         """The pose by name. A pose was once saved as a list of six, which
@@ -72,6 +103,10 @@ class Pose:
         }
         if self.sidechains:
             saved["sidechains"] = self.sidechains
+        if self.terms:
+            saved["terms"] = [[name, value] for name, value in self.terms]
+        if self.note:
+            saved["note"] = self.note
         return saved
 
     @classmethod
@@ -91,6 +126,7 @@ class Pose:
             return None
         if not isinstance(sidechains, str):
             return None
+        note = saved.get("note", "")
         return cls(
             ligand,
             rank,
@@ -99,6 +135,8 @@ class Pose:
             _number(saved.get("rmsd_ub")),
             molblock,
             sidechains,
+            _terms(saved.get("terms")),
+            note if isinstance(note, str) else "",
         )
 
 
@@ -133,6 +171,13 @@ class DockedPoses:
         if self.flexible:
             how.append("flexible")
         return f"Run {self.number} · {what}" + (f" ({', '.join(how)})" if how else "")
+
+    @property
+    def score_name(self) -> str:
+        """What this run's number is called: an MM/GBSA run holds a ΔE, which is not an
+        affinity, so everything that shows it — the panel's column, the clipboard, the
+        table — asks here rather than saying "Affinity"."""
+        return MMGBSA_SCORE if self.scoring == MMGBSA else AFFINITY_SCORE
 
     @property
     def control_pose(self) -> str:

@@ -44,13 +44,24 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.app.widgets.panel import ToolPanel
-from chemsuite.macromolecule.workspace.poses import DockedPoses, Pose
+from chemsuite.macromolecule.workspace.poses import AFFINITY_SCORE, DockedPoses, Pose
 
 #: the tool that reopens this panel with the document
 TOOL_ID = "protein-poses"
-HEADERS = ("Ligand", "Pose", "Affinity", "RMSD l.b.", "RMSD u.b.")
+HEADERS = ("Ligand", "Pose", AFFINITY_SCORE, "RMSD l.b.", "RMSD u.b.")
+#: the column whose head the run names (``DockedPoses.score_name``)
+SCORE_COLUMN = 2
 #: a pose is held in its row, under this role
 POSE = Qt.ItemDataRole.UserRole
+
+
+def pose_tooltip(pose: Pose) -> str:
+    """What *pose*'s score says beyond the number: the terms it is made of, and any caveat
+    that came with it. "" when it has neither, so the row shows no tooltip at all."""
+    said = [" · ".join(f"{name} {value:+.2f}" for name, value in pose.terms)] if pose.terms else []
+    if pose.note:
+        said.append(pose.note)
+    return "\n".join(said)
 
 
 class PosesPanel(ToolPanel):
@@ -143,6 +154,7 @@ class PosesPanel(ToolPanel):
         """List *run*'s poses."""
         self.run = run
         self.rows.clear()
+        self.rows.headerItem().setText(SCORE_COLUMN, run.score_name)
         for ligand in run.ligands:
             poses = [pose for pose in run.poses if pose.ligand == ligand]
             best = min(pose.affinity for pose in poses)
@@ -159,7 +171,10 @@ class PosesPanel(ToolPanel):
                         ]  # fmt: skip
                     )
                 )
-                parent.child(parent.childCount() - 1).setData(0, POSE, pose)
+                child = parent.child(parent.childCount() - 1)
+                child.setData(0, POSE, pose)
+                if said := pose_tooltip(pose):
+                    child.setToolTip(SCORE_COLUMN, said)
             self.rows.addTopLevelItem(parent)
             parent.setExpanded(len(run.ligands) == 1)
         self.titleChanged.emit(self.title())
@@ -182,7 +197,9 @@ class PosesPanel(ToolPanel):
 
     def copy_text(self) -> str:
         """The scores as lines of text, on the clipboard."""
-        lines = ["\t".join(HEADERS)]
+        heads = list(HEADERS)
+        heads[SCORE_COLUMN] = self.run.score_name
+        lines = ["\t".join(heads)]
         lines += [
             f"{pose.ligand}\t{pose.rank}\t{pose.affinity:.2f}"
             f"\t{pose.rmsd_lb:.2f}\t{pose.rmsd_ub:.2f}"

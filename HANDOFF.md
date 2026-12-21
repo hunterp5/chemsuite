@@ -26,8 +26,10 @@ other machine can pick it up. Update it at the end of a session that leaves work
     the GB term alone moves, by 3.4e-4; no chemsuite code is nondeterministic.
   - **G2 (Rescore with MM/GBSA in the Poses panel) was started and is on hold at the user's
     request (2026-12-11).** `chemsuite/tools/macromolecule/dock/gbsa.py` is written but
-    **does not work yet and is not committed** — it is untracked, so it will not travel to the
-    other machine. Nothing imports it, so the tree is unaffected. What is known wrong in it:
+    **does not work yet**; it is committed (2026-12-21) so it travels between machines, with the
+    groundwork it needs: a run's `score_name` ("MM/GBSA ΔE" for `scoring == "mmgbsa"`), a
+    pose's `terms` and `note` (saved), the panel's score column and tooltip, and a table column
+    per score. Nothing imports `gbsa.py`, so the tree is unaffected. What is known wrong in it:
     `ctx.run` takes `(label, work, done)`, not the keyword form it uses; the workspace keeps a
     run with `add_docked` (or the panel's `dock.show_poses`), not `add_poses`; and
     `parts.included`/`parts.excluded` are called clumsily (the structure is read twice).
