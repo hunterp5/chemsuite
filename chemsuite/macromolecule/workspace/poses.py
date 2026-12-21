@@ -42,6 +42,9 @@ DOCKED, RESCORED = "docked", "rescored"
 MMGBSA = "mmgbsa"
 #: what the score of such a run is called, and what every other run's is
 MMGBSA_SCORE, AFFINITY_SCORE = "MM/GBSA ΔE", "Affinity"
+#: what the run's label calls each scoring. Vina's own names are its spelling; MM/GBSA's saved
+#: name is not how it is written.
+SCORING_NAMES = {MMGBSA: "MM/GBSA"}
 
 
 def _number(value: Any, fallback: float = 0.0) -> float:
@@ -167,7 +170,7 @@ class DockedPoses:
         """What the run is called: "Run 2 · Rescored (vinardo)", or with flexible side chains
         "Run 3 · Docked (vina, flexible)"."""
         what = "Rescored" if self.kind == RESCORED else "Docked"
-        how = [self.scoring] if self.scoring else []
+        how = [SCORING_NAMES.get(self.scoring, self.scoring)] if self.scoring else []
         if self.flexible:
             how.append("flexible")
         return f"Run {self.number} · {what}" + (f" ({', '.join(how)})" if how else "")

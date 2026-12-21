@@ -21,7 +21,10 @@ from dataclasses import replace
 
 from chemsuite.core.assets import AssetStore
 from chemsuite.macromolecule.workspace.poses import (
+    AFFINITY_SCORE,
     DOCKED,
+    MMGBSA,
+    MMGBSA_SCORE,
     RESCORED,
     DockedPoses,
     Pose,
@@ -115,6 +118,37 @@ def test_a_rescore_keeps_what_kind_of_run_it_was_and_how_it_was_scored() -> None
     rescored = DockedPoses("1ATP", RUN.poses, RESCORED, scoring="vinardo", number=3)
     assert DockedPoses.from_json(rescored.to_json()) == rescored
     assert rescored.label == "Run 3 · Rescored (vinardo)"
+
+
+def test_an_mmgbsa_run_names_its_score_a_delta_e_and_never_an_affinity() -> None:
+    scored = DockedPoses("1ATP", RUN.poses, RESCORED, scoring=MMGBSA, number=4)
+    assert scored.score_name == MMGBSA_SCORE == "MM/GBSA ΔE"
+    assert scored.label == "Run 4 · Rescored (MM/GBSA)"  # not the saved spelling
+    assert DockedPoses("1ATP", RUN.poses).score_name == AFFINITY_SCORE
+    assert DockedPoses("1ATP", RUN.poses, RESCORED, scoring="vina").score_name == AFFINITY_SCORE
+
+
+def test_a_pose_keeps_the_terms_its_score_is_made_of_and_its_caveat() -> None:
+    terms = (("vdW", -15.3), ("Elec", -9.6), ("GB", 11.5), ("SA", -2.9))
+    pose = Pose("ethanol", 1, -16.3, 0.0, 0.0, MOLBLOCK, terms=terms, note="no parameters for Cl")
+    saved = pose.to_json()
+    assert Pose.from_json(saved) == pose
+    assert saved["terms"] == [["vdW", -15.3], ["Elec", -9.6], ["GB", 11.5], ["SA", -2.9]]
+    bare = Pose("ethanol", 1, -8.5, 0.0, 0.0, MOLBLOCK)
+    assert bare.terms == () and bare.note == ""
+    assert "terms" not in bare.to_json() and "note" not in bare.to_json()
+
+
+def test_a_score_breakdown_nobody_can_read_is_dropped_rather_than_half_read() -> None:
+    """A term read as a number that is not one would be shown as a number: all or nothing."""
+    saved = Pose("ethanol", 1, -8.5, 0.0, 0.0, MOLBLOCK).to_json()
+    for damaged in ([["vdW", "big"]], [["vdW"]], [["vdW", True]], [[1, 2.0]], "vdW -1"):
+        read = Pose.from_json({**saved, "terms": damaged})
+        assert read is not None and read.terms == ()
+    read = Pose.from_json({**saved, "note": 7})
+    assert read is not None and read.note == ""
+    read = Pose.from_json({**saved, "terms": [["vdW", -1], ["GB", 2]]})
+    assert read is not None and read.terms == (("vdW", -1.0), ("GB", 2.0))
 
 
 def test_damaged_saved_poses_are_ignored_rather_than_half_read() -> None:

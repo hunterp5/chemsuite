@@ -3664,7 +3664,8 @@ overwrites an earlier one. The **Poses**
 panel shows one protein's runs, one at a time: the list at its top chooses which, newest
 first, and **Remove Run** forgets the one shown (rows already copied to the table stay). It
 groups that run's poses by ligand, each ligand showing its best affinity and its poses under
-it: **Pose** (1 is Vina's best), **Affinity (kcal/mol)**, **RMSD l.b.** and
+it: **Pose** (1 is Vina's best), **Affinity (kcal/mol)** — **MM/GBSA ΔE** for a run scored
+that way — **RMSD l.b.** and
 **RMSD u.b.** (Vina's own spread of that pose against the best one). Click a pose to see it in
 the pocket. Ctrl+C copies the scores as text, and **Copy to Table** writes the chosen poses as
 rows holding **Protein**, **Ligand** (the pose), **Pose**, **Affinity (kcal/mol)**,
@@ -3677,11 +3678,25 @@ glycans. Ligands, buffers and additives are left out — a ligand is what is bei
 the run says which residue names were left out.
 
 **Tools ▸ Rescore Poses…** scores poses that already exist exactly where they stand, with
-Vina or Vinardo. **Poses** chooses what to score: **Docked**, the poses of one of the
+Vina, Vinardo or MM/GBSA. **Poses** chooses what to score: **Docked**, the poses of one of the
 protein's runs (**Run**, the one shown in the Poses panel to begin with); or a **Table
 Column** of structures over the rows you choose. The scores are a new run beside the one they
 came from, which is left as it was, so the two functions can be compared pose by pose. Use it
 too to score a pose moved by hand in the sketcher.
+
+**MM/GBSA** is not a docking score: it puts each pose back into the *prepared* protein and
+evaluates a force field (Amber's GBn2 implicit solvent) over the whole complex, in the same
+OpenMM environment minimization and dynamics use, so **Prepare** the protein first — until it
+is prepared, and until OpenMM is set up under **Edit ▸ Settings ▸ External**, the choice is
+greyed out with the reason as its tooltip. It scores poses kept with the protein, not a table
+column, and it costs seconds a pose rather than milliseconds. What it reports is an
+**MM/GBSA ΔE** — the column, the clipboard and the table column are all named that, never
+"Affinity" and never ΔG: there is **no entropy term** in it, so it ranks poses and does not
+predict a binding free energy. The run's poses are ranked by that ΔE, best first, and each
+pose's tooltip breaks it into **vdW**, **Elec**, **GB** and **SA**. Where a ligand carries an
+element GBn2 has no parameters for — chlorine, bromine, iodine above all — the tooltip says so:
+its solvation is approximated, as it is in Amber. A pose the force field cannot cover is
+counted as failed and the rest are still scored.
 
 Docking is not yet covalent and docks one receptor at a time. Covalent docking is not
 available: AutoDock Vina 1.2.7 has no covalent mode, and its own documentation lists it as

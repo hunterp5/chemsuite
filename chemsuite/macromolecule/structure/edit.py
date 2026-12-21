@@ -191,13 +191,16 @@ def insert_residue(
     icode: str = "",
     seqres: int = -1,
     entity: int = -1,
+    polymer: bool = True,
 ) -> Structure:
     """A new residue *name* numbered *seq* (*icode*) put before residue *at* (an index;
     ``n_residues`` for the very end), in chain *chain*, which must hold residue *at* or end
     there. Its atoms are *names*, *elements* and *xyz* as for :func:`add_atoms`, as are *bonds*
     (``n_atoms + j`` is new atom *j*) and *order*. Its kind follows from its name as in a
-    polymer; it is at *seqres* in *entity*'s sequence (-1: in none). The new atoms take uids
-    from ``next_uid`` up."""
+    polymer, unless *polymer* is off — then from its name and its atoms as a heteroatom
+    residue's does, which is what a ligand put into a chain of protein needs (a docked pose
+    scored with MM/GBSA, ``tools/macromolecule/dock/gbsa.py``). It is at *seqres* in *entity*'s
+    sequence (-1: in none). The new atoms take uids from ``next_uid`` up."""
     first, last = int(s.chain_start[chain]), int(s.chain_start[chain + 1])
     if not first <= at <= last:
         raise EditError("A residue goes inside its chain")
@@ -219,7 +222,8 @@ def insert_residue(
     old_bonds = old_to_new[s.bonds.astype(np.int64)] if len(s.bonds) else np.zeros((0, 2))
     all_bonds = np.sort(np.concatenate([old_bonds, links]), axis=1).astype(np.int32)
     heavy = tuple(gemmi.Element(int(z)).name.upper() for z in elements if z not in (0, 1))
-    kind = residue_kind(name, gemmi.EntityType.Polymer, heavy)
+    entity_type = gemmi.EntityType.Polymer if polymer else gemmi.EntityType.NonPolymer
+    kind = residue_kind(name, entity_type, heavy)
     neighbour = at if at < last else at - 1  # a residue of the chain, for its subchain
     res_start = np.concatenate([s.res_start[: at + 1], s.res_start[at:] + m]).astype(np.int32)
     chain_start = s.chain_start.copy()

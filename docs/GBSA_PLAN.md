@@ -137,14 +137,24 @@ used**: their terms could not be established from their own pages, so nothing wa
   fallback note), one real OpenMM run under `-m openmm` as `test_pipeline` does, and the gate
   numbers as a `-m bench` test, `test_bench_gbsa.py`.
 
-### G2 — Poses: Rescore with MM/GBSA
+### G2 — Poses: Rescore with MM/GBSA (wired up 2026-12-21, no by-hand run yet)
 
 The viewer's Poses pane already keeps every run with a `kind` (`DOCKED` / `RESCORED`) and a
 `scoring` name, and `tools/macromolecule/dock/dock.py` already has the rescore path, its job and
 its progress. **MM/GBSA is a third `scoring` value on that machinery, not a new pane.** The
 dialog is `ToolDialog` with the kit, Input / Method / Output as every tool has, and the new run's
-poses carry their ΔE where `affinity` is shown, with the terms in the pose's tooltip. The
-optional pre-score minimization is a check box whose default follows what G0's measurement says.
+poses carry their ΔE where `affinity` is shown, with the terms in the pose's tooltip.
+
+**What was built (2026-12-21):** MM/GBSA is a third **Scoring** in Rescore Poses…, offered only
+where it can run and only over poses kept with the protein. A run's score has a name
+(`DockedPoses.score_name`), so the panel's column, the clipboard and the table column say
+**MM/GBSA ΔE** rather than Affinity; a pose keeps the four terms and the GBn2 caveat, saved with
+the document. The complex is the prepared protein with the pose inserted as a non-polymer
+residue, built from the pose's own SMILES, bonds and formal charges.
+
+**The pre-score minimization is not built.** `GbsaSpec.minimize` exists but `Simulator.gbsa`
+does not act on it, so no check box offers it: a setting that does nothing is worse than none.
+G0 could not measure whether it helps the ranking, so whether to build it at all is still open.
 
 ### G3 — a trajectory's average
 

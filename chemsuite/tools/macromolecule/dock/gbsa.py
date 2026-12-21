@@ -38,29 +38,28 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Sequence
+from dataclasses import dataclass
 
 import numpy as np
 from rdkit import Chem
 
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.core.jobs import CancelToken
-from chemsuite.core.mols import mol_from_text
+from chemsuite.core.wording import plural
 from chemsuite.macromolecule.simulate import build, runner
 from chemsuite.macromolecule.simulate import gbsa as engine
 from chemsuite.macromolecule.simulate.spec import ForceFieldSpec
 from chemsuite.macromolecule.structure import edit, parts, store
 from chemsuite.macromolecule.structure.model import Structure
-from chemsuite.macromolecule.workspace.poses import RESCORED, DockedPoses, Pose
+from chemsuite.macromolecule.workspace.poses import MMGBSA, RESCORED, DockedPoses, Pose
 from chemsuite.macromolecule.workspace.prepared import PreparedRecord
 
 from ..md.minimise import ready, simulator
-from ..tool import macromolecule_workspace
+from ..tool import macromolecule_workspace, say
+from . import dock
 
 log = logging.getLogger(__name__)
 
-#: what a run scored this way is called (``DockedPoses.scoring``). A saved name: it is written
-#: into documents, so it keeps its spelling.
-MMGBSA = "mmgbsa"
 #: the residue a pose is inserted as, when it is put back into the prepared protein
 LIGAND_NAME = "LIG"
 #: RDKit bond types we keep, by the order the structure stores. An aromatic bond is written as
@@ -97,32 +96,61 @@ def problem(ctx: ToolContext, protein: str) -> str:
 
 
 def ligand_of(pose: Pose) -> Chem.Mol:
-    """*pose*'s molecule, with the hydrogens docking gave it."""
-    mol = mol_from_text(pose.molblock)
+    """*pose*'s molecule, with the hydrogens docking gave it.
+
+    Read with its hydrogens kept (docking puts them back, ``dock.pdbqt``), because a force
+    field needs every one of them, and kekulised, because a structure stores whole bond
+    orders and has nowhere to put an aromatic one.
+    """
+    mol = Chem.MolFromMolBlock(pose.molblock, removeHs=False)
     if mol is None or not mol.GetNumAtoms():
         raise PoseError(f"{pose.ligand}: its pose could not be read")
     if mol.GetNumConformers() == 0:
         raise PoseError(f"{pose.ligand}: its pose has no coordinates")
+    if any(atom.GetTotalNumHs() for atom in mol.GetAtoms()):
+        raise PoseError(f"{pose.ligand}: its pose is missing hydrogens")
+    Chem.Kekulize(mol, clearAromaticFlags=True)
     return mol
 
 
-def complex_of(s: Structure, pose: Pose) -> tuple[Structure, int]:
-    """*s* with *pose*'s ligand added as a residue: the complex, and that residue's index.
-
-    The ligand goes at the end of the last chain, which is where a heteroatom residue sits in a
-    deposited structure, and carries its own bonds and bond orders so that the force field has
-    the molecule docking posed rather than a guess from the geometry.
-    """
-    mol = ligand_of(pose)
-    conformer = mol.GetConformer()
-    xyz = np.array(conformer.GetPositions(), dtype=np.float32)
-    elements = np.array([a.GetAtomicNum() for a in mol.GetAtoms()], dtype=np.int32)
+def atom_names(mol: Chem.Mol) -> list[str]:
+    """A name per atom, unique in the residue, as a deposited heteroatom residue names its
+    own (``C1``, ``C2``, ``N1``)."""
     counts: dict[str, int] = {}
     names = []
     for atom in mol.GetAtoms():
         symbol = atom.GetSymbol().upper()
         counts[symbol] = counts.get(symbol, 0) + 1
         names.append(f"{symbol}{counts[symbol]}")
+    return names
+
+
+@dataclass(frozen=True)
+class PosedComplex:
+    """A pose put back into the prepared protein, ready to be built."""
+
+    structure: Structure
+    #: the ligand's residue index in :attr:`structure` (its last)
+    residue: int
+    #: the ligand as SMILES in the form the pose holds it, hydrogens as counts and the formal
+    #: charges the pose carries. The builder reads a ligand's bond orders by fitting a template
+    #: onto its heavy-atom graph (``chem.ligands.to_mol``) and refuses a guess from the
+    #: geometry, so the pose's own molecule is what it is given.
+    smiles: str
+
+
+def complex_of(s: Structure, pose: Pose) -> PosedComplex:
+    """*s* with *pose*'s ligand added as a residue.
+
+    The ligand goes at the end of the last chain, which is where a heteroatom residue sits in a
+    deposited structure. Its bonds go in because every hydrogen must be bonded to the heavy atom
+    it belongs to for the ligand to read as a molecule at all, and its formal charges because
+    they are the protomer that was docked: a carboxylate scored as a neutral acid is a different
+    molecule.
+    """
+    mol = ligand_of(pose)
+    xyz = np.array(mol.GetConformer().GetPositions(), dtype=np.float32)
+    elements = np.array([atom.GetAtomicNum() for atom in mol.GetAtoms()], dtype=np.int32)
     n = s.n_atoms
     bonds, orders = [], []
     for bond in mol.GetBonds():
@@ -131,21 +159,46 @@ def complex_of(s: Structure, pose: Pose) -> tuple[Structure, int]:
             raise PoseError(f"{pose.ligand}: it has a bond no force field reads")
         bonds.append([n + bond.GetBeginAtomIdx(), n + bond.GetEndAtomIdx()])
         orders.append(kind)
-    chain = s.n_chains - 1
     seq = int(s.res_seq.max()) + 1 if s.n_residues else 1
     made = edit.insert_residue(
         s,
         at=s.n_residues,
-        chain=chain,
+        chain=s.n_chains - 1,
         name=LIGAND_NAME,
         seq=seq,
-        names=np.array(names, dtype=object),
+        names=np.array(atom_names(mol), dtype=object),
         elements=elements,
         xyz=xyz,
         bonds=np.array(bonds, dtype=np.int64) if bonds else None,
         order=np.array(orders, dtype=np.int8) if orders else None,
+        polymer=False,  # a ligand at the end of a chain of protein is still a ligand
     )
-    return made, made.n_residues - 1
+    charges = [atom.GetFormalCharge() for atom in mol.GetAtoms()]
+    for charge in sorted(set(charges) - {0}):
+        mask = np.zeros(made.n_atoms, dtype=bool)
+        mask[[n + i for i, each in enumerate(charges) if each == charge]] = True
+        made = edit.set_charge(made, mask, charge)
+    bare = Chem.RemoveHs(Chem.Mol(mol))
+    return PosedComplex(made, made.n_residues - 1, Chem.MolToSmiles(bare))
+
+
+def graph_key(mol: Chem.Mol) -> tuple:
+    """What makes two poses the same molecule in the same atom order: their elements, formal
+    charges and bonds as the molblock lists them.
+
+    The charge model is a graph model (``openff-gnn-am1bcc``), so two poses of one ligand have
+    the same partial charges and the second pose need not pay for them again. The key is the
+    order as well as the graph, because the charges are handed back atom by atom.
+    """
+    atoms = tuple(
+        (atom.GetAtomicNum(), atom.GetFormalCharge(), atom.GetTotalNumHs())
+        for atom in mol.GetAtoms()
+    )
+    bonds = tuple(
+        (bond.GetBeginAtomIdx(), bond.GetEndAtomIdx(), BOND_ORDERS.get(bond.GetBondType(), 0))
+        for bond in mol.GetBonds()
+    )
+    return atoms, bonds
 
 
 def score_pose(
@@ -156,15 +209,36 @@ def score_pose(
     forcefield: ForceFieldSpec,
     protocol: engine.GbsaSpec | None = None,
     platform: str = "",
+    charges: dict[tuple, tuple[tuple[float, ...], str]] | None = None,
     cancel: CancelToken | None = None,
 ) -> engine.GbsaResult:
-    """One pose scored in the prepared protein *s*."""
-    whole, ligand = complex_of(s, pose)
-    system = build.system_spec(whole, record.states_on(whole), cancel=cancel)
+    """One pose scored in the prepared protein *s*.
+
+    *charges* carries the partial charges already computed this run, by :func:`graph_key`, so
+    that the nine poses of one ligand ask the charge model once.
+    """
+    posed = complex_of(s, pose)
+    whole = posed.structure
+    system = build.system_spec(whole, record.states_on(whole), {posed.residue: posed.smiles},
+                               cancel=cancel)  # fmt: skip
+    key = graph_key(ligand_of(pose))
+    known = charges.get(key) if charges is not None else None
+    if known is not None:
+        system = system.with_charges(posed.residue, known[0], known[1])
     system = worker.charges(system, forcefield, cancel=cancel)
+    if charges is not None and known is None:
+        for molecule in system.molecules:
+            if molecule.residue == posed.residue and molecule.charges:
+                charges[key] = (molecule.charges, molecule.charge_model)
     xyz = build.positions(whole, system)
-    return worker.gbsa(system, forcefield, xyz, ligand, protocol,
+    return worker.gbsa(system, forcefield, xyz, posed.residue, protocol,
                        platform=platform, cancel=cancel)  # fmt: skip
+
+
+def pose_terms(result: engine.GbsaResult) -> tuple[tuple[str, float], ...]:
+    """*result*'s four terms as the panel shows them, in the order they are reported."""
+    delta = result.delta
+    return (("vdW", delta.vdw), ("Elec", delta.elec), ("GB", delta.gb), ("SA", delta.sa))
 
 
 def scored_poses(
@@ -188,6 +262,8 @@ def scored_poses(
             pose.rmsd_ub,
             pose.molblock,
             pose.sidechains,
+            pose_terms(score),
+            score.note,
         )  # fmt: skip
         for rank, (pose, score) in enumerate(kept, start=1)
     )
@@ -207,30 +283,32 @@ def rescore_kept(
     protocol: engine.GbsaSpec | None = None,
     platform: str = "",
 ):
-    """Score the poses kept with *protein* by MM/GBSA, as a job; None when there are none."""
-    if not poses:
+    """Score the poses kept with *protein* by MM/GBSA, as a job; None when there are none, or
+    when the protein is no longer one MM/GBSA can score (:func:`problem`)."""
+    if not poses or problem(ctx, protein):
         return None
     workspace = macromolecule_workspace(ctx)
     record = workspace.prepared(protein)
     asset = ctx.table.assets.get(protein)
     if record is None or asset is None:
         return None
-    s = parts.included(
-        store.as_structure(asset.payload),
-        parts.excluded(asset.meta, store.as_structure(asset.payload)),
-    )
+    whole = store.as_structure(asset.payload)
+    s = parts.included(whole, parts.excluded(asset.meta, whole))
+    if s.n_models > 1:  # one pose, one geometry: the model the preparation was read from
+        s = s.with_coords(s.coords[0])
     kept = list(poses)
     forcefield = ForceFieldSpec()
 
     def work(job) -> DockedPoses:
         worker = simulator()
+        charges: dict[tuple, tuple[tuple[float, ...], str]] = {}
         scores: list[engine.GbsaResult | None] = []
         try:
             for i, pose in enumerate(kept):
-                job.progress(i, len(kept))
+                job.report(i, len(kept))
                 try:
                     scores.append(score_pose(worker, s, record, pose, forcefield, protocol,
-                                             platform, job.cancel))  # fmt: skip
+                                             platform, charges, job.cancel_token))  # fmt: skip
                 except (PoseError, build.BuildError, runner.SimulateError, engine.GbsaError):
                     log.exception("MM/GBSA could not score %s", pose.ligand)
                     scores.append(None)
@@ -239,6 +317,12 @@ def rescore_kept(
         return scored_poses(protein, kept, scores)
 
     def done(run: DockedPoses) -> None:
-        workspace.add_poses(run)
+        if protein not in ctx.table.assets:
+            say(ctx, f"{protein} is no longer in this document")
+            return
+        dock.show_poses(ctx, run)
+        scored = len(run.poses)
+        failed = f", {run.failed} that could not be scored" if run.failed else ""
+        say(ctx, f"{plural(scored, 'pose')} scored with MM/GBSA{failed}")
 
-    return ctx.run(work, done, label=f"Scoring {len(kept):,} poses with MM/GBSA…")
+    return ctx.run(f"Scoring {len(kept):,} poses with MM/GBSA…", work, done)

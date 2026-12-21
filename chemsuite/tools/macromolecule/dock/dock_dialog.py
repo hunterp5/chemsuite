@@ -50,11 +50,12 @@ from chemsuite.macromolecule.dock import control as control_tools
 from chemsuite.macromolecule.dock import vina
 from chemsuite.macromolecule.dock.box import PADDING, Box
 from chemsuite.macromolecule.structure.model import Structure
+from chemsuite.macromolecule.workspace.poses import MMGBSA
 
 from ..ligand_refs import LigandRef, ligand_mol, ligand_refs
 from ..prepare.prepare_dialog import included_of, proteins, shown_protein, structure_of
 from ..tool import dialog_parent, macromolecule_workspace
-from . import dock, flexres
+from . import dock, flexres, gbsa
 
 #: where the search box comes from
 FOCUSED = "focused"
@@ -68,6 +69,10 @@ SOURCES = (
     (TYPED, "Typed"),
 )
 SCORING = ((vina.VINA, "Vina"), (vina.VINARDO, "Vinardo"))
+#: Rescore Poses… scores with one more: MM/GBSA over the whole prepared complex, which is a
+#: force field rather than a docking score, so it needs the protein prepared and scores only
+#: poses kept with it (``docs/GBSA_PLAN.md``, G2).
+RESCORING = (*SCORING, (MMGBSA, "MM/GBSA"))
 #: how much Save Input Files… writes
 EVERYTHING, RECEPTOR, CONFIG = "everything", "receptor", "config"
 WRITE = ((EVERYTHING, "Everything"), (RECEPTOR, "Receptor"), (CONFIG, "Config"))
@@ -576,17 +581,43 @@ class RescoreDialog(ToolDialog):
         self.inputs = inputs
 
         method = self.section("Method")
-        self.scoring = Segmented(SCORING, vina.VINA)
-        method.row("Scoring", self.scoring)
+        self.scoring = Segmented(RESCORING, vina.VINA)
+        method.row(
+            "Scoring",
+            self.scoring,
+            help="Vina and Vinardo score the pose against the receptor; MM/GBSA evaluates a "
+            "force field over the whole prepared complex, which costs far more and gives a "
+            "ΔE, not an affinity.",
+        )
         self.protein.currentIndexChanged.connect(lambda *_: self._protein_changed())
         self.source.changed.connect(lambda *_: self._source_changed())
+        self.scoring.changed.connect(lambda *_: self._scoring_changed())
         self.run_choice.currentIndexChanged.connect(lambda *_: self.refresh())
         self.rows.changed.connect(lambda *_: self.refresh())
         self._protein_changed()
 
+    def _mmgbsa(self) -> bool:
+        return self.scoring.value() == MMGBSA
+
+    def _scoring_changed(self) -> None:
+        """MM/GBSA scores poses in the prepared protein, so the table's rows are not a source
+        for it: the choice is taken away rather than explained."""
+        self.source.set_enabled(TABLE, not self._mmgbsa(),
+                                "MM/GBSA scores poses kept with the protein")  # fmt: skip
+        self._source_changed()
+
     def _protein_changed(self) -> None:
         self._fill_runs()
+        self._gbsa_offered()
         self._source_changed()
+
+    def _gbsa_offered(self) -> None:
+        """MM/GBSA is offered only where it can run: the protein prepared, as it was prepared,
+        and an OpenMM environment set up (``gbsa.problem``)."""
+        protein = self.protein.currentData()
+        why = gbsa.problem(self.ctx, protein) if isinstance(protein, str) else "No protein"
+        self.scoring.set_enabled(MMGBSA, not why, why)
+        self._scoring_changed()
 
     def _runs(self) -> tuple:
         """The chosen protein's docking runs, oldest first."""
@@ -638,6 +669,8 @@ class RescoreDialog(ToolDialog):
                 return "There are no rows to score"
         elif not self._kept():
             return "This protein has no docked poses: dock into it first (Tools ▸ Dock…)"
+        if self._mmgbsa():
+            return gbsa.problem(self.ctx, self.protein.currentData())
         return dock.docking_problem(structure_of(self.ctx, self.protein.currentData()))
 
     def verb(self) -> str:
@@ -650,6 +683,8 @@ class RescoreDialog(ToolDialog):
         s = included_of(self.ctx, protein)
         if not isinstance(protein, str) or s is None:
             return None
+        if self._mmgbsa():
+            return gbsa.rescore_kept(self.ctx, protein, self._kept())
         options = vina.Options(scoring=self.scoring.value())
         if not self._from_table():
             return dock.rescore_kept(self.ctx, protein, s, self._kept(), options)
