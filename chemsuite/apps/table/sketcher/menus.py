@@ -13,8 +13,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Every sketcher window's menu bar: File (Save…, the window's own action such as Done or
-Add to Table, and Close) and Edit, the main window's Edit items for the drawing.
+"""Every sketcher window's menu bar: File (Open…, Save…, the window's own action such as
+Done or Add to Table, and Close) and Edit, the main window's Edit items for the drawing.
 
 The canvas already handles the Edit keys itself (Delete erases what the pointer is over), so
 those shortcuts are shown in the menu but act only while the menu is open."""
@@ -28,6 +28,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QFileDialog, QMenu, QMenuBar, QWidget
 
+from chemsuite.apps.table.sketcher import clipboard
 from chemsuite.apps.table.sketcher.canvas import SketchCanvas
 from chemsuite.chem.sketch import convert, files, reaction
 from chemsuite.ui.shell import ask
@@ -61,7 +62,7 @@ def ask_path(parent: QWidget, canvas: SketchCanvas) -> str:
         parent, "Save Drawing", name + next(iter(kinds)), filters
     )
     if path and Path(path).suffix.lower() not in kinds:  # no suffix typed: the filter's
-        path += next((s for s, title in kinds.items() if chosen.startswith(title)), "")
+        path += next((s for s in kinds if f"(*{s})" in chosen), "")
     return path
 
 
@@ -71,11 +72,35 @@ def save_drawing(parent: QWidget, canvas: SketchCanvas, path: str = "") -> bool:
     if not path:
         return False
     try:
-        text = files.file_text(canvas.sketch, Path(path).suffix)
-        Path(path).write_text(text, encoding="utf-8", newline="\n")
+        data, lost = files.file_data(canvas.sketch, Path(path).suffix)
+        Path(path).write_bytes(data)
     except (ValueError, OSError, convert.SketchError, reaction.ReactionError) as err:
         ask.tell(parent, "Save Drawing", "The drawing was not saved.", detail=str(err))
         return False
+    if lost:
+        canvas.notify(f"Saved without what this file cannot hold: {', '.join(lost)}.")
+    return True
+
+
+def open_drawing(parent: QWidget, canvas: SketchCanvas, path: str = "") -> bool:
+    """Replace the drawing with the one in *path* (asked for when not given), as one undo
+    step; False if none was opened."""
+    if not path:
+        patterns = " ".join(f"*{suffix}" for suffix in files.OPEN_SUFFIXES)
+        path, _chosen = QFileDialog.getOpenFileName(
+            parent, "Open Drawing", "", f"Structures and Reactions ({patterns});;All Files (*)"
+        )
+    if not path:
+        return False
+    try:
+        found = files.read_file(path)
+    except (ValueError, OSError) as err:
+        ask.tell(parent, "Open Drawing", "The file was not opened.", detail=str(err))
+        return False
+    canvas.cancel_preview()
+    canvas.set_sketch(found.sketch, "Open")
+    if found.lost:
+        canvas.notify(f"Opened without what the sketcher cannot hold: {', '.join(found.lost)}.")
     return True
 
 
@@ -104,6 +129,7 @@ def build(
         return act
 
     file_menu = bar.addMenu("&File")
+    action(file_menu, "&Open…", lambda: open_drawing(parent, canvas), key.Open)
     save = action(file_menu, "&Save…", lambda: save_drawing(parent, canvas), key.Save)
     finished = action(file_menu, done_text, done, "Ctrl+Return")
     file_menu.addSeparator()
@@ -115,6 +141,7 @@ def build(
     edit.addSeparator()
     action(edit, "Cu&t", canvas.cut, key.Cut, shown_only=True)
     action(edit, "&Copy", canvas.copy, key.Copy, shown_only=True)
+    action(edit, "Copy as &Image", lambda: clipboard.copy_image(canvas))
     action(edit, "&Paste", canvas.paste, key.Paste, shown_only=True)
     edit.addSeparator()
     select_all = lambda: canvas.select_atoms(canvas.sketch.atoms)  # noqa: E731

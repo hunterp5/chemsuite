@@ -20,27 +20,47 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QMimeData, QPointF
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtCore import QMimeData, QPointF, QSize, Qt
+from PySide6.QtGui import QBitmap, QColor, QGuiApplication, QImage, QPalette, QRegion
 
-from chemsuite.chem.sketch import convert, edits, losses, reaction
+from chemsuite.apps.table.widgets.structure_clipboard import (
+    CHEMDRAW_FORMAT,
+    chemdraw_from_mime,
+    structure_text_from_mime,
+)
+from chemsuite.chem.sketch import chemdraw, convert, edits, losses, reaction
+from chemsuite.chem.sketch.model import Sketch
 
 if TYPE_CHECKING:
     from chemsuite.apps.table.sketcher.canvas import SketchCanvas
 
+#: Marks a copy whose molfile holds all of the drawing, so that pasting it back does not go
+#: through the ChemDraw copy, which has no attached data or repeated groups. An RXN file holds
+#: less than ChemDraw's (no arrow kinds, no labels), so a reaction is not marked.
+OWN_FORMAT = "application/x-chemsuite-drawing"
+IMAGE_BOND = 48  # pixels per bond length of a copied image: 0.2 in at 240 dpi
+IMAGE_ROOM = 3  # bond lengths drawn round the atoms, for long labels; the empty part is cut
+IMAGE_LIMIT = 8000  # pixels along the longer side
+
+
+def _chosen(canvas: SketchCanvas) -> Sketch:
+    """The selection, or the whole drawing when nothing is selected."""
+    if canvas.selected_atoms or canvas.selected_objects:
+        return edits.subset(canvas.sketch, canvas.selected_atoms, canvas.selected_objects)
+    return canvas.sketch
+
 
 def copy(canvas: SketchCanvas) -> bool:
-    """Copy the selection (or the whole drawing): a molfile and SMILES, or for a
-    reaction an RXN file and reaction SMILES."""
-    selected = canvas.selected_atoms or canvas.selected_objects
-    part = (
-        edits.subset(canvas.sketch, canvas.selected_atoms, canvas.selected_objects)
-        if selected
-        else canvas.sketch
-    )
+    """Copy the selection (or the whole drawing): for ChemDraw as CDX, and as a molfile and
+    SMILES, or for a reaction an RXN file and reaction SMILES."""
+    part = _chosen(canvas)
     if part.is_empty():
         return False
     mime = QMimeData()
+    written = chemdraw.write(part)
+    mime.setData(CHEMDRAW_FORMAT, written.cdx())
+    if written.lost:
+        canvas.notify(f"Copied. ChemDraw does not get: {', '.join(written.lost)}.")
     if part.is_reaction:
         try:
             block = reaction.to_rxn_block(part)
@@ -54,6 +74,8 @@ def copy(canvas: SketchCanvas) -> bool:
         return False
     block = convert.to_molblock(part)
     mime.setData("chemical/x-mdl-molfile", block.encode())
+    if not part.arrows and not part.pluses:
+        mime.setData(OWN_FORMAT, b"1")
     try:
         mime.setText(convert.to_smiles(part))
     except convert.SketchError:
@@ -67,13 +89,69 @@ def cut(canvas: SketchCanvas) -> None:
         canvas.erase_selection("Cut")
 
 
-def paste(canvas: SketchCanvas) -> bool:
-    from chemsuite.apps.table.widgets.structure_clipboard import clipboard_structure_text
+def copy_image(canvas: SketchCanvas) -> bool:
+    """Copy the selection (or the whole drawing) as a picture on white, for slides and
+    documents."""
+    part = _chosen(canvas)
+    if part.is_empty():
+        return False
+    QGuiApplication.clipboard().setImage(image_of(canvas, part))
+    return True
 
-    text = clipboard_structure_text()
-    lost = losses.of_text(text)
-    incoming = reaction.from_text(text) if reaction.looks_like_reaction(text) else None
-    incoming = incoming or convert.from_text(text)
+
+def image_of(canvas: SketchCanvas, part: Sketch) -> QImage:
+    """*part* drawn as the canvas draws it, in the light theme's colors, at print size."""
+    from chemsuite.apps.table.sketcher.canvas import BOND_PX, SketchCanvas
+    from chemsuite.chem.sketch.edits import History
+
+    x0, y0, x1, y1 = part.bounds()
+    wide, high = x1 - x0 + 2 * IMAGE_ROOM, y1 - y0 + 2 * IMAGE_ROOM
+    scale = min(IMAGE_BOND, IMAGE_LIMIT / max(wide, high))
+    size = QSize(round(wide * scale), round(high * scale))
+    view = SketchCanvas(History(part))
+    try:
+        light = QPalette(QColor("white"))
+        light.setColor(QPalette.ColorRole.Base, Qt.GlobalColor.white)
+        light.setColor(QPalette.ColorRole.Text, Qt.GlobalColor.black)
+        view.setPalette(light)
+        view.show_stereo = canvas.show_stereo
+        view.hidden_stereo = set(canvas.hidden_stereo)
+        view.recompute()
+        view.wedge_problems = {}
+        view.setMinimumSize(1, 1)
+        view.resize(size)
+        view.zoom = scale / BOND_PX
+        view.origin = QPointF((IMAGE_ROOM - x0) * scale, (IMAGE_ROOM + y1) * scale)
+        image = QImage(size, QImage.Format.Format_RGB32)
+        image.fill(Qt.GlobalColor.white)
+        view.render(image)
+    finally:
+        view.deleteLater()
+    paper = image.createMaskFromColor(QColor("white").rgb(), Qt.MaskMode.MaskInColor)
+    ink = QRegion(QBitmap.fromImage(paper)).boundingRect()
+    edge = round(scale / 4)
+    image = image.copy(ink.adjusted(-edge, -edge, edge, edge) & image.rect())
+    image.setDotsPerMeterX(round(240 / 0.0254))
+    image.setDotsPerMeterY(round(240 / 0.0254))
+    return image
+
+
+def _incoming() -> tuple[Sketch | None, list[str]]:
+    """The drawing on the clipboard and what it had that the sketcher cannot hold."""
+    mime = QGuiApplication.clipboard().mimeData()
+    if mime is None:
+        return None, []
+    if not mime.hasFormat(OWN_FORMAT):
+        found = chemdraw_from_mime(mime)
+        if found is not None:
+            return found.sketch, found.lost
+    text = structure_text_from_mime(mime)
+    drawn = reaction.from_text(text) if reaction.looks_like_reaction(text) else None
+    return drawn or convert.from_text(text), losses.of_text(text)
+
+
+def paste(canvas: SketchCanvas) -> bool:
+    incoming, lost = _incoming()
     if incoming is None or incoming.is_empty():
         return False
     if canvas.mouse is not None and canvas.rect().contains(canvas.mouse.toPoint()):

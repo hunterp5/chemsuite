@@ -207,8 +207,7 @@ Ketcher's NOTICE lists further licences for its dependencies. We take only `ketc
 - **Interaction model.** Should it follow ChemDraw's hotkeys exactly where the team knows
   them, or Ketcher's? The proposal is ChemDraw's for the keys chemists use daily, and Ketcher's
   for everything else.
-- **CDXML.** RDKit can read it, which is enough for paste. Writing CDXML waits until someone
-  needs it.
+- **CDXML.** Answered by K2 (§9).
 
 ## 9. Second plan: industry standard (approved 2026-12-22)
 
@@ -219,11 +218,28 @@ speed, publication output and annotation. The phases, in order:
 |---|---|---|
 | K0 ✅ | Split `canvas.py` into `painting`, `keys`, `context_menu` and `clipboard`: functions of the canvas, no mixins. | Done 2026-12-22. |
 | K1 ✅ | Lose nothing: dative bonds (CTfile type 9), S-groups carried whole (`chem/sketch/sgroups.py`), and a line naming whatever cannot be held (`chem/sketch/losses.py`). | Done 2026-12-22; `tests/chem/sketch/test_lossless.py`. |
-| K2 | ChemDraw exchange: paste, open, save and copy CDX and CDXML; copy as image. | Needs a real ChemDraw to sign off. |
+| K2 | ChemDraw exchange: paste, open, save and copy CDX and CDXML; copy as image. | Built 2026-12-22, not signed off: nothing chemsuite writes has been opened in ChemDraw yet (see below). |
 | K3 | Keyboard speed: ChemDraw's atom and bond keys, arrow-key movement, a shortcut sheet. | Which existing keys change is for the user to decide. |
 | K4 | Publication output: ACS 1996 and custom styles, true-size SVG, PDF and PNG, color, align. | — |
 | K5 | Structure checker, formula and mass, periodic table, user templates, reaction clean-up. | — |
 | K6 | Text, conditions, curved arrows, brackets, shapes, multi-step schemes. | Where annotations are saved is for the user to decide. |
+
+**K2 in detail.** `chem/sketch/cdx.py` turns the binary form into the tree of the XML form and
+back; `chem/sketch/chemdraw.py` maps that tree to the drawing. Both are our own: RDKit's writer
+has no arrows, labels or styles and drops atom lists without saying so, and its reader turns
+unknown labels into carbon and mirrors the stereo of drawings with 3D coordinates.
+
+- *Checked:* the 248 CDX and CDXML files of RDKit's test data (most from ChemDraw 6 to 25, some
+  from other writers, broken on purpose or repeats), none crashing. Of the 448 stereocenters
+  ChemDraw labels R or S in them, 439 read the same, 228 of those not drawn with wedges. Four
+  have the same geometry but the other letter, since `Y` there is a variable and we read
+  yttrium; five get no label from us, and the four of those that cannot be wedged are named.
+  RDKit reads the same molecule from what we write.
+- *Clipboard:* on Windows, "ChemDraw Interchange Format" holds CDX; Qt reads and writes it by
+  that name, checked with the Windows API. PySide6 cannot reach macOS's own type
+  (`QUtiMimeConverter` is not in it), so ChemDraw's clipboard is not read there.
+- *To sign off, in a real ChemDraw:* open a saved .cdx and .cdxml, copy and paste both ways, with
+  abbreviations, a reaction, a polymer and a query.
 
 Not planned: structure to name, NMR prediction, OLE embedding. Later: HELM, R-group logic,
 name to structure (OPSIN needs Java).

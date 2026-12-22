@@ -17,3 +17,4 @@ chemsuite/apps/viewer/dock/bin/*/* binary
 *.npz binary
 *.png binary
 *.csd binary
+*.cdx binary

@@ -158,7 +158,7 @@ class SketcherDialog(QDialog):
                 f"{wedges} wedge{'s' if wedges != 1 else ''} that may not mean what you intend "
                 "(marked; hover for why)"
             )
-        if report.valid and drawn and self.lost:
+        if report.valid and drawn and self.lost and not self.canvas.history.replaced:
             warnings.append(
                 "The sketcher cannot hold everything in this structure. Any change you make here "
                 f"also removes: {', '.join(self.lost)}."

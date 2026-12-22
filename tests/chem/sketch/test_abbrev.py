@@ -99,6 +99,12 @@ def test_isomers_stated_by_the_names(label, expected):
         ("OH", "atom", "O"),
         ("NH2", "atom", "N"),
         ("D", "atom", "H"),
+        ("HO", "atom", "O"),  # hydrogens first, as on the left of a drawing
+        ("H2N", "atom", "N"),
+        ("H3C", "atom", "C"),
+        ("F3C", "abbrev", "CF3"),
+        ("MeO2C", "abbrev", "CO2Me"),
+        ("Ho", "atom", "Ho"),  # holmium
     ],
 )
 def test_parse_label(text, kind, value):
@@ -113,6 +119,11 @@ def test_parse_label_isotope_and_charge():
     assert abbrev.parse_label("O-") == ("atom", "O", 0, -1)
     assert abbrev.parse_label("Fe2+") == ("atom", "Fe", 0, 2)
     assert abbrev.parse_label("Xyz") is None
+
+
+@pytest.mark.parametrize("text", ["CO", "SO2", "C6H5", "NHCO", "HX", "N;", "C=O"])
+def test_a_label_that_is_no_atom_is_refused_not_a_crash(text):
+    assert abbrev.parse_label(text) is None
 
 
 def _on_benzene(label: str) -> History:

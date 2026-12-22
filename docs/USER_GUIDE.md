@@ -664,15 +664,20 @@ blank with **Chemistry ▸ Sketcher…**.
 
 Every sketcher window has two menus instead of buttons:
 
-- **File:** **Save…** (Ctrl/⌘+S) writes the drawing to a file: an MDL Molfile (.mol), SD
-  file (.sdf) or SMILES (.smi), or for a reaction an RXN file (.rxn) or reaction SMILES.
+- **File:** **Open…** (Ctrl/⌘+O) replaces the drawing with the one in a file: ChemDraw (.cdx
+  or .cdxml), molfile, SD file, RXN file or SMILES. Of a file with several structures it takes
+  the first and says so; Undo brings the old drawing back. **Save…** (Ctrl/⌘+S) writes the
+  drawing to a file: an MDL Molfile (.mol), SD file (.sdf) or SMILES (.smi), or for a reaction
+  an RXN file (.rxn) or reaction SMILES, and either as ChemDraw (.cdx or .cdxml).
   Then the window's own action (Ctrl/⌘+Enter): **Done** gives the drawing back to the cell or
   field it came from and closes the window; **Add** (Add Compound) adds it as a new row; and
   in the Sketcher opened from Chemistry, **Add to Table** adds it as a new, selected row and
   leaves the window open for the next drawing. **Close** (Ctrl+W, ⌘W) closes the window
   without giving the drawing back, as closing the window does.
 - **Edit:** the main window's Edit items for the drawing: Undo, Redo, Cut, Copy, Paste,
-  Select All, Invert Selection (Ctrl/⌘+I), Clear Selection and Delete Selection.
+  Select All, Invert Selection (Ctrl/⌘+I), Clear Selection and Delete Selection. **Copy as
+  Image** copies the selection, or the whole drawing, as a picture on white for slides and
+  documents.
 
 Drawing tools are along the top, elements down the left and rings along the bottom. Done,
 Add and Save are available only when every atom has a valid valence; a line under the drawing
@@ -723,7 +728,7 @@ a drawing (or OK) to draw with it. It then places like a ring: on empty canvas, 
 fused onto a bond, with aromatic bonds re-drawn across the fused system.
 
 **Other keys:** Ctrl+Z / Ctrl+Shift+Z or Ctrl+Y undo and redo; Ctrl+C, Ctrl+X, Ctrl+V copy,
-cut and paste (molfile and SMILES, so ChemDraw and others can read it); Ctrl+Shift+M copies a
+cut and paste (ChemDraw's own format, molfile and SMILES); Ctrl+Shift+M copies a
 molfile as text; Ctrl+A selects everything; Alt+H and Alt+V flip the selection (or the whole
 drawing) horizontally or vertically; Ctrl+Shift+K cleans the structure (below). Ctrl+scroll
 zooms, scrolling or a middle-button drag pans.
@@ -742,8 +747,8 @@ drawn to the right of the drawing and selected, so you can move it straight away
 
 **Labels and abbreviations.** Double-click an atom (or point at it and press Enter) and type:
 
-- an element, with an isotope, hydrogens or a charge if you like: `N`, `Cl`, `13C`, `NH2`,
-  `O-`, `Fe2+`, `D`;
+- an element, with an isotope, hydrogens (before or after it) or a charge if you like: `N`,
+  `Cl`, `13C`, `NH2`, `H2N`, `O-`, `Fe2+`, `D`;
 - or an abbreviation, which replaces the atom with that group and shows it as a label:
   Me, Et, Pr, iPr, cPr, Bu, iBu, sBu, tBu, Cy, Ph, Bn, Tol, Mes, Tr, PMB, Ac, Bz, Piv, Boc, Cbz, Fmoc, CHO, CO2H, CO2Me, CO2Et, CO2tBu, CONH2, CN, CF3, CCl3, OMe, OEt, OAc, OBn, OCF3, OTf, OTs, OMs, MOM, THP, SEM, NO2, NHAc, NHBoc, NMe2, NCO, NCS, SMe, SCN, Ms, Ts, Tf, SO2NH2, SO2Cl, SO3H, TMS, TES, TBS, TIPS, TBDPS, Bpin, PO3H2. Common spellings work too (COOH, TBDMS, Z, nBu …), and `Ac`, `Pr` and `Ts` mean
   acetyl, propyl and tosyl, not the elements.
@@ -793,6 +798,23 @@ When a structure has something the sketcher cannot hold, a line under the drawin
 bonds to several atoms at once, hydrogen bonds, link nodes, square-planar and other metal
 stereo, or query conditions on atoms. In a reaction, brackets and attached data are not kept
 either. Closing without a change leaves the cell as it was.
+
+**ChemDraw.** ChemDraw files (.cdx, .cdxml) open and save, and on Windows a drawing copied in
+ChemDraw pastes into the sketcher, or into a structure or reaction cell, and the other way
+round. On macOS use files: ChemDraw's clipboard is not read there.
+
+- *Kept both ways:* atoms, charges, isotopes, stereo with its and/or groups, bond orders and
+  bond queries, atom lists, R-groups, abbreviations as labels, arrows, plus signs, atom maps and
+  polymer brackets. Saved drawings use the ACS Document 1996 sizes.
+- *Not kept, and named by the sketcher when it happens:* text, curved arrows, shapes,
+  pictures, bold and dashed bonds, attached data and repeat counts on brackets.
+- Stereocenters that ChemDraw shows without a wedge, in a ring in perspective or with a hydrogen
+  dot, get a wedge that means the same.
+- A label neither program knows, such as `Gln` or `(CH2)n`, becomes "any atom", and is named so
+  that you can draw what it stands for.
+
+The exchange was checked on files written by ChemDraw 6 to 25 and with RDKit's reader, but the
+files chemsuite writes have not yet been opened in ChemDraw itself.
 
 **Bond queries.** For substructure searches a bond can match more than one kind of bond.
 Right-click it for **Bond Query**, or point at it and press `0` for **Any bond**:

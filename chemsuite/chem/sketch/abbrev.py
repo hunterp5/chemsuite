@@ -145,6 +145,8 @@ _BY_KEY = {}
 for _abbr in TABLE:
     for _key in (_abbr.label, *_abbr.aliases):
         _BY_KEY.setdefault(_key.lower(), _abbr)
+for _abbr in TABLE:  # as written on the left of a drawing: MeO2C, F3C
+    _BY_KEY.setdefault(_abbr.left_label.lower(), _abbr)
 
 
 _EXACT = {key: entry for entry in TABLE for key in (entry.label, *entry.aliases)}
@@ -155,7 +157,9 @@ def find(text: str) -> Abbreviation | None:
     return _BY_KEY.get(text.strip().lower())
 
 
-_ELEMENT_LABEL = re.compile(r"^(\d+)?([A-Z][a-z]?)(?:H(\d*))?([+-−]\d*|\d*[+-−])?$")
+_ELEMENT_LABEL = re.compile(r"^(\d+)?([A-Z][a-z]?)(?:H(\d*))?([+\-−]\d*|\d*[+\-−])?$")
+#: the same with the hydrogens written first, as on the left of a drawing (HO, H2N, H3C)
+_LEFT_LABEL = re.compile(r"^H\d*([A-Z][a-z]?)([+\-−]\d*|\d*[+\-−])?$")
 
 
 def parse_label(text: str):
@@ -185,7 +189,12 @@ def parse_label(text: str):
         if _is_element(symbol):
             return ("atom", symbol, int(isotope or 0), _charge(charge))
     entry = find(text)
-    return ("abbrev", entry) if entry else None
+    if entry is not None:
+        return ("abbrev", entry)
+    match = _LEFT_LABEL.match(text)
+    if match and _is_element(match.group(1)):
+        return ("atom", match.group(1), 0, _charge(match.group(2)))
+    return None
 
 
 def _is_element(symbol: str) -> bool:

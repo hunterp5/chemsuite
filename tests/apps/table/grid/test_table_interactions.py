@@ -193,7 +193,7 @@ def test_double_click_on_a_structure_opens_the_sketcher(structures) -> None:
     window.view.edit(index, window.view.EditTrigger.DoubleClicked, None)
     sketcher = window.findChild(SketcherDialog)
     files = next(a.menu() for a in sketcher.menu_bar.actions() if a.text() == "&File")
-    assert [a.text() for a in files.actions()] == ["&Save…", "&Done", "", "&Close"]
+    assert [a.text() for a in files.actions()] == ["&Open…", "&Save…", "&Done", "", "&Close"]
     sketcher.canvas.set_sketch(from_text("CCN"), "Replace")
     sketcher.done_action.trigger()  # File ▸ Done writes the cell and closes the sketcher
     assert not sketcher.isVisible()
@@ -466,12 +466,14 @@ def test_the_sketcher_window_has_file_and_edit_menus(window, tmp_path) -> None:
     assert isinstance(dialog, SketcherDialog) and dialog.canvas.sketch.is_empty()
     menus = {a.text(): a.menu() for a in dialog.menu_bar.actions()}
     assert list(menus) == ["&File", "&Edit"]
-    assert [a.text() for a in menus["&File"].actions()] == ["&Save…", "Add to Table", "", "&Close"]
+    files = [a.text() for a in menus["&File"].actions()]
+    assert files == ["&Open…", "&Save…", "Add to Table", "", "&Close"]
     edit = [a.text() for a in menus["&Edit"].actions() if not a.isSeparator()]
     main_edit = next(a.menu() for a in window.menuBar().actions() if a.text() == "&Edit")
     main_items = [a.text() for a in main_edit.actions() if not a.isSeparator()]
     editing = main_items[: main_items.index("&Delete Selection") + 1]  # not Layout or Settings
-    assert [t for t in edit if t != "Cu&t"] == editing
+    own = ("Cu&t", "Copy as &Image")
+    assert [t for t in edit if t not in own] == editing
     assert not dialog.done_action.isEnabled() and not dialog.save_action.isEnabled()
     # Elements run down the left of the canvas.
     assert dialog.toolbar.side.geometry().right() < dialog.canvas.geometry().left()

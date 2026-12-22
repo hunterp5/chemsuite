@@ -69,6 +69,7 @@ class Step:
 class Edit:
     name: str
     steps: list[Step] = field(default_factory=list)
+    whole: bool = False  # it swapped the drawing for another (open, clear)
 
     def undo(self, sketch: Sketch) -> None:
         for step in reversed(self.steps):
@@ -320,6 +321,11 @@ class History:
         return self._undo[-1] if self._undo else None
 
     @property
+    def replaced(self) -> bool:
+        """Whether the drawing this began with was swapped for another (and not undone)."""
+        return any(edit.whole for edit in self._undo)
+
+    @property
     def undo_name(self) -> str:
         return self._undo[-1].name if self._undo else ""
 
@@ -337,6 +343,7 @@ class History:
         for pid in list(self.sketch.pluses):
             change.set_plus(pid, None)
         insert(change, sketch)
+        change.edit.whole = True
         self.commit(change)
 
     def _notify(self) -> None:

@@ -186,3 +186,24 @@ def test_a_3d_structure_copies_as_smiles_without_its_hydrogens(qapp) -> None:
     assert mime.text() == "CCO"
     block = bytes(mime.data("chemical/x-mdl-molfile").data()).decode()
     assert Chem.MolFromMolBlock(block, removeHs=False).GetNumAtoms() == 9  # hydrogens kept
+
+
+def test_chemdraws_own_format_pastes_into_a_cell(qapp) -> None:
+    from chemsuite.apps.table.widgets import structure_clipboard as clip
+    from chemsuite.chem.sketch import chemdraw, convert, reaction
+
+    mime = QMimeData()
+    drawn = convert.from_text("C[C@@H](N)C(=O)O")
+    mime.setData(clip.CHEMDRAW_FORMAT, chemdraw.write(drawn).cdx())
+    mime.setText("ChemDraw")
+    block = clip.structure_text_from_mime(mime)
+    assert Chem.MolToSmiles(Chem.MolFromMolBlock(block)) == convert.to_smiles(drawn)
+    assert clip.rxn_text_from_mime(mime) == ""
+    mime = QMimeData()
+    mime.setData(clip.CHEMDRAW_FORMAT, chemdraw.write(reaction.from_text("CCO>>CC=O")).cdx())
+    mime.setData("chemical/x-mdl-molfile", block.encode())  # a molfile beside it has no arrow
+    assert clip.rxn_text_from_mime(mime).startswith("$RXN")
+    mime = QMimeData()
+    mime.setData(clip.CHEMDRAW_FORMAT, b"VjCD0100 damaged")
+    mime.setText("CCO")
+    assert clip.structure_text_from_mime(mime) == "CCO"

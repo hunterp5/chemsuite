@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 
 import pytest
 from PySide6.QtCore import QEvent, Qt
@@ -28,7 +29,7 @@ from rdkit import Chem
 from chemsuite.apps.table.sketcher import SketcherDialog, context_menu
 from chemsuite.apps.table.sketcher import canvas as sk_canvas
 from chemsuite.apps.table.sketcher import tools as sk_tools
-from chemsuite.chem.sketch import convert
+from chemsuite.chem.sketch import convert, edits
 from chemsuite.chem.sketch.convert import from_text, to_smiles
 from chemsuite.chem.sketch.model import Order
 from tests.gui import gui
@@ -928,3 +929,150 @@ def test_a_catalyzed_reaction_copies_and_pastes(dialog):
     canvas.erase_selection()
     assert canvas.paste()
     assert reaction.to_smiles(canvas.sketch) == want
+
+
+def test_a_drawing_copied_from_chemdraw_pastes(dialog):
+    from PySide6.QtCore import QMimeData
+
+    from chemsuite.chem.sketch import chemdraw, reaction
+
+    drawn = reaction.from_text("CCO>>CC=O")
+    mime = QMimeData()
+    mime.setData("ChemDraw Interchange Format", chemdraw.write(drawn).cdx())
+    mime.setText("not a structure")
+    QGuiApplication.clipboard().setMimeData(mime)
+    assert dialog.canvas.paste()
+    assert reaction.to_smiles(dialog.canvas.sketch) == "CCO>>CC=O"
+
+
+def test_copy_offers_chemdraw_the_drawing_and_pastes_all_of_it_back(dialog):
+    from chemsuite.chem.sketch import chemdraw
+    from tests.chem.sketch.test_lossless import polymer
+
+    canvas = dialog.canvas
+    canvas.set_sketch(convert.from_mol(polymer()))
+    said = []
+    canvas.message.connect(said.append)
+    assert canvas.copy()
+    assert said == ["Copied. ChemDraw does not get: attached data."]
+    data = bytes(QGuiApplication.clipboard().mimeData().data("ChemDraw Interchange Format").data())
+    assert len(chemdraw.read(data).sketch.atoms) == len(canvas.sketch.atoms)
+    kinds = sorted(g.kind for g in canvas.sketch.sgroups.values())
+    canvas.set_sketch(convert.from_text("C"))
+    assert canvas.paste()  # from the molfile, which has the data
+    assert sorted(g.kind for g in canvas.sketch.sgroups.values()) == kinds
+
+
+def test_two_arrows_copy_and_paste_with_their_arrows(dialog):
+    from chemsuite.chem.sketch import reaction
+    from chemsuite.chem.sketch.model import Arrow
+
+    canvas = dialog.canvas
+    sketch = reaction.from_text("CCO>>CC=O")
+    sketch.arrows[sketch.new_id()] = Arrow(20, 0, 22, 0)
+    canvas.set_sketch(sketch)
+    assert canvas.copy()
+    canvas.set_sketch(convert.from_text("C"))
+    assert canvas.paste()
+    assert len(canvas.sketch.arrows) == 2
+
+
+def test_copy_as_image_is_dark_ink_on_white_and_holds_the_whole_drawing(dialog):
+    from chemsuite.apps.table.sketcher import clipboard
+    from chemsuite.chem.sketch import reaction
+
+    canvas = dialog.canvas
+    canvas.set_sketch(reaction.from_text("CCO.CC(=O)O>>CC(=O)OCC"))
+    assert clipboard.copy_image(canvas)
+    image = QGuiApplication.clipboard().image()
+    assert not image.isNull() and image.width() > 2 * image.height()
+    w, h = image.width(), image.height()
+    edge = [image.pixelColor(x, y).lightness() for x in range(w) for y in (0, h - 1)]
+    edge += [image.pixelColor(x, y).lightness() for y in range(h) for x in (0, w - 1)]
+    assert min(edge) == 255  # nothing is cut off
+    near = [image.pixelColor(x, y).lightness() for y in range(h) for x in range(w // 20)]
+    assert min(near) < 128  # and no wide empty margin is left
+    ink = [image.pixelColor(x, y).lightness() for x in range(0, w, 2) for y in range(0, h, 2)]
+    assert min(ink) < 60
+
+
+def test_open_replaces_the_drawing_as_one_undo_step(dialog, tmp_path):
+    from chemsuite.apps.table.sketcher import menus
+    from chemsuite.chem.sketch import files
+
+    canvas = dialog.canvas
+    canvas.set_sketch(from_text("CCC"))
+    path = tmp_path / "a.cdx"
+    path.write_bytes(files.file_data(from_text("c1ccccc1O"), ".cdx")[0])
+    assert menus.open_drawing(dialog, canvas, str(path))
+    assert to_smiles(canvas.sketch) == "Oc1ccccc1"
+    canvas.history.undo()
+    assert to_smiles(canvas.sketch) == "CCC"
+
+
+def test_a_file_that_cannot_be_opened_says_so_and_leaves_the_drawing(dialog, tmp_path, monkeypatch):
+    from chemsuite.apps.table.sketcher import menus
+
+    told = []
+    monkeypatch.setattr(menus.ask, "tell", lambda *a, **k: told.append(k["detail"]))
+    dialog.canvas.set_sketch(from_text("CCC"))
+    path = tmp_path / "a.cdx"
+    path.write_bytes(b"VjCD0100")
+    assert not menus.open_drawing(dialog, dialog.canvas, str(path))
+    assert told == ["This ChemDraw file is cut short."]
+    assert to_smiles(dialog.canvas.sketch) == "CCC"
+
+
+@pytest.mark.parametrize("suffix", [".cdxml", ".cdx"])
+def test_a_name_without_a_suffix_takes_the_chosen_types(dialog, monkeypatch, suffix):
+    from chemsuite.apps.table.sketcher import menus
+
+    dialog.canvas.set_sketch(from_text("CCC"))
+    chosen = {".cdxml": "ChemDraw XML (*.cdxml)", ".cdx": "ChemDraw (*.cdx)"}[suffix]
+    monkeypatch.setattr(menus.QFileDialog, "getSaveFileName", lambda *a: ("C:/x/name", chosen))
+    assert menus.ask_path(dialog, dialog.canvas) == "C:/x/name" + suffix
+
+
+def test_typing_co_as_a_label_is_refused_with_a_reason(dialog):
+    from chemsuite.chem.sketch import abbrev
+
+    canvas = dialog.canvas
+    canvas.set_sketch(from_text("CC"))
+    said = []
+    canvas.edit(
+        "Label", lambda ch: said.append(abbrev.set_label(ch, min(canvas.sketch.atoms), "CO"))
+    )
+    assert said == ["“CO” is not an element, query atom or known abbreviation."]
+
+
+def test_a_copied_reaction_keeps_its_arrow_kind_and_labels(dialog):
+    from chemsuite.chem.sketch import reaction
+    from chemsuite.chem.sketch.model import ArrowKind
+    from tests.chem.sketch.test_chemdraw import labeled
+
+    canvas = dialog.canvas
+    sketch = reaction.from_text("CCO>>CC=O")
+    (rid,) = sketch.arrows
+    sketch.arrows[rid] = replace(sketch.arrows[rid], kind=ArrowKind.EQUILIBRIUM)
+    canvas.set_sketch(sketch)
+    agent = convert.placed(labeled("[2H]CC", "Boc"), (sketch.arrows[rid].x0 + 1.2, 3))
+    canvas.edit("Add", lambda ch: edits.insert(ch, agent))
+    assert canvas.copy()
+    canvas.set_sketch(convert.from_text("C"))
+    assert canvas.paste()
+    assert [a.kind for a in canvas.sketch.arrows.values()] == [ArrowKind.EQUILIBRIUM]
+    assert [g.label for g in canvas.sketch.groups.values()] == ["Boc"]
+
+
+def test_the_warning_about_the_cells_structure_goes_when_another_is_opened(qapp):
+    from tests.chem.sketch.test_lossless import drawn
+
+    dlg = SketcherDialog("CCO", source=drawn("CCO"))
+    dlg.lost = ["link nodes"]
+    dlg._update()
+    assert "link nodes" in dlg.info.text()
+    dlg.canvas.set_sketch(from_text("CCC"), "Open")
+    assert "link nodes" not in dlg.info.text()
+    dlg.canvas.history.undo()
+    assert "link nodes" in dlg.info.text()
+    dlg.deleteLater()
