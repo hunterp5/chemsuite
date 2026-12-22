@@ -59,6 +59,7 @@ from chemsuite.macromolecule.structure.model import (
     AMINO,
     GLYCAN,
     ION,
+    KIND_NAMES,
     LIGAND,
     NUCLEIC,
     WATER,
@@ -104,6 +105,13 @@ def residue_expression(structure: Structure, residue: int) -> str:
     chain = chain_word(str(structure.chain_name[c]), str(structure.chain_segment[c]))
     number = f"{structure.res_seq[residue]}{structure.icode[residue]}"
     return f"{chain} and resi {number} and resn {structure.res_name[residue]}"
+
+
+def residue_word(structure: Structure, residue: int) -> str:
+    """What the menus call a residue: Ligand, Water, Ion or Additive, else Residue (one of a
+    chain's, or one sugar of a glycan)."""
+    kind = int(structure.res_kind[residue])
+    return KIND_NAMES[kind] if kind in (LIGAND, WATER, ION, ADDITIVE) else "Residue"
 
 
 class StructureTree(QTreeWidget):

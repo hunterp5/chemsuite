@@ -388,7 +388,7 @@ def test_the_context_menu_offers_what_was_clicked(panel) -> None:
     assert titles[2:6] == ["Select", "Focus", "Center", "Frame Selection"]
     select = action_in(menu, "Select").menu()
     assert [a.text() for a in select.actions() if a.text()] == [
-        "Residue", "Chain", "Residues Within 5 Å", "Add Residue", "Add Chain", "Clear Selection",
+        "Ligand", "Chain", "Residues Within 5 Å", "Add Ligand", "Add Chain", "Clear Selection",
     ]  # fmt: skip
     action_in(select, "Residues Within 5 Å").trigger()
     assert panel.session.selected_count() > 31
@@ -399,6 +399,54 @@ def test_the_context_menu_offers_what_was_clicked(panel) -> None:
     assert [a.text() for a in action_in(empty, "Select").menu().actions() if a.text()] == [
         "All", "Clear Selection",
     ]  # fmt: skip
+
+
+def _right_click(panel, atom: int):
+    from chemsuite.macromolecule.ui.menus import context_menu
+
+    return context_menu(panel.session, atom, panel, frame=panel.frame_selection,
+                        center=panel.center_selection, panel=panel)  # fmt: skip
+
+
+def _titles(menu) -> list[str]:
+    return [a.text() for a in menu.actions() if a.text()]
+
+
+def test_the_context_menu_calls_a_ligand_a_ligand(panel) -> None:
+    session = panel.session
+    atom = _atp_atom("N6")
+    session.select_text("resn ATP")
+    count = session.selected_count()
+    menu = _right_click(panel, atom)
+    titles = _titles(menu)
+    assert "Delete Ligand" in titles and "Residue Group" not in titles
+    assert "Delete Atom" not in titles and "Delete Residue" not in titles
+    assert _titles(action_in(menu, "Label").menu()) == ["Ligand", "Atom"]
+    assert "Rename Ligand…" in _titles(action_in(menu, "Edit Selection").menu())
+    before = session.display("1ATP").structure
+    session.clear_selection()  # it deletes what was clicked, selected or not
+    action_in(_right_click(panel, atom), "Delete Ligand").trigger()
+    after = session.display("1ATP").structure
+    assert before.n_atoms - after.n_atoms == count and "ATP" not in after.res_name
+
+
+def test_the_context_menu_deletes_a_residue_unless_a_ligand_is_selected(panel) -> None:
+    s = panel.session.display("1ATP").structure
+    atom = int(np.flatnonzero(s.atom_kind == 0)[0])
+    titles = _titles(_right_click(panel, atom))
+    assert {"Delete Atom", "Delete Residue", "Residue Group"} <= set(titles)
+    panel.session.select_text("resn ATP")
+    assert not [t for t in _titles(_right_click(panel, atom)) if t.startswith("Delete")]
+    panel.session.select_text("resn ATP or resi 72")
+    assert {"Delete Atom", "Delete Residue"} <= set(_titles(_right_click(panel, atom)))
+
+
+@pytest.mark.parametrize(("kind", "word"), [(3, "Water"), (4, "Ion")])
+def test_the_context_menu_names_waters_and_ions(panel, kind: int, word: str) -> None:
+    s = panel.session.display("1ATP").structure
+    menu = _right_click(panel, int(np.flatnonzero(s.atom_kind == kind)[0]))
+    assert _titles(action_in(menu, "Select").menu())[0] == word
+    assert [t for t in _titles(menu) if t.startswith("Delete")] == [f"Delete {word}"]
 
 
 def test_the_context_menu_focuses_a_residue_a_chain_or_the_selection(panel) -> None:
@@ -470,7 +518,7 @@ def test_the_context_menu_labels_measures_and_adds_a_ligand(panel) -> None:
     actions["Add Ligand to Table"].trigger()
     assert added == [("1ATP", int(s.residue_of[atom]))]
     labels = {a.text(): a for a in actions["Label"].menu().actions()}
-    labels["Residue"].trigger()
+    labels["Ligand"].trigger()
     assert panel.session.labelled()[1] == ["ATP 355"]
     labels["Atom"].trigger()
     assert panel.session.labelled()[1] == ["ATP 355", str(s.name[atom])]

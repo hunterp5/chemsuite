@@ -34,7 +34,7 @@ from chemsuite.macromolecule.look.display import Display
 from chemsuite.macromolecule.structure.edit import EditError
 from chemsuite.macromolecule.workspace import parts
 
-from .tree import CHAIN, DELETE, DUPLICATE, RENAME
+from .tree import CHAIN, DELETE, DUPLICATE, RENAME, residue_word
 
 if TYPE_CHECKING:
     from .panel import MacromoleculePanel
@@ -125,7 +125,8 @@ def rename_residue(
     names = {str(n) for n in shown.structure.res_name[residues]}
     field = QLineEdit(names.pop() if len(names) == 1 else "")
     field.setMaxLength(5)
-    title = "Rename Residue" if len(residues) == 1 else f"Rename {len(residues)} Residues"
+    title = (f"Rename {residue_word(shown.structure, int(residues[0]))}" if len(residues) == 1
+             else f"Rename {len(residues)} Residues")  # fmt: skip
 
     def apply(name: str) -> None:
         panel.session.rename_residues(shown.id, residues, name)

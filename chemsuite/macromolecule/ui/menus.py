@@ -18,9 +18,10 @@ every protein), Focus and Measure, and the right-click menu on an atom.
 
 Every menu acts on the session's selection; the right-click menu's Select first offers what was
 clicked (its residue, chain or surroundings), so the rest of it then applies there, and its
-Focus looks at what was clicked or at the selection. Its
-Delete Atom and Delete Residue act on what was clicked at once; Edit is the Edit menu's
-editing of the selection (:func:`fill_edit`). An atom's element and charge, functional groups
+Focus looks at what was clicked or at the selection. It calls what was clicked by its kind
+(:func:`.tree.residue_word`: a ligand is never a residue). Its Delete entries act on what was
+clicked at once (:func:`_delete_entries`); Edit is the Edit menu's editing of the selection
+(:func:`fill_edit`). An atom's element and charge, functional groups
 and bond orders are the Editor pane's, not a menu's (:mod:`.editor`).
 """
 
@@ -38,6 +39,7 @@ from chemsuite.macromolecule.structure.io import MMCIF, PDB
 from chemsuite.macromolecule.structure.model import LIGAND, Structure
 from chemsuite.macromolecule.structure.select import SelectionError, chain_word
 from chemsuite.macromolecule.workspace import focus as focusing
+from chemsuite.macromolecule.workspace import residue_groups as kept
 from chemsuite.macromolecule.workspace.session import (
     ADD,
     ATOM_LABEL,
@@ -48,7 +50,7 @@ from chemsuite.macromolecule.workspace.session import (
 from chemsuite.molview.geometry import HYDROGENS
 
 from . import residue_groups
-from .tree import residue_expression
+from .tree import residue_expression, residue_word
 
 if TYPE_CHECKING:
     from chemsuite.macromolecule.look.display import Display
@@ -157,7 +159,8 @@ def fill_measure(menu: QMenu, session: WorkbenchSession) -> None:
 def _label_here(menu: QMenu, session: WorkbenchSession, protein: str, structure, atom: int) -> None:
     mask = np.zeros(structure.n_atoms, bool)
     mask[atom] = True
-    for title, kind in (("Residue", RESIDUE_LABEL), ("Atom", ATOM_LABEL)):
+    word = residue_word(structure, int(structure.residue_of[atom]))
+    for title, kind in ((word, RESIDUE_LABEL), ("Atom", ATOM_LABEL)):
         menu.addAction(title, lambda k=kind: session.label(k, {protein: mask}))
 
 
@@ -221,7 +224,8 @@ def context_menu(
         menu.addAction("Hide Interactions", lambda: session.show_interactions(False))
     else:
         menu.addAction("Show Interactions", session.show_interactions)
-    residue_groups.fill(menu.addMenu("Residue Group"), session, parent)
+    if not _only_ligands(session):
+        residue_groups.fill(menu.addMenu("Residue Group"), session, parent)
     menu.addSeparator()
     if found is not None:
         _atom_here(menu, session, atom, found, copy_smiles, add_ligand)
@@ -232,11 +236,30 @@ def context_menu(
         copying.addAction("mmCIF", lambda: copy_as(MMCIF))
         copying.setEnabled(selected)
     if panel is not None and found is not None:
-        shown, index = found
         fill_edit(menu.addMenu("Edit Selection"), panel, shortcuts=False)
-        menu.addAction("Delete Atom", lambda: _delete_here(panel, shown.id, index, False))
-        menu.addAction("Delete Residue", lambda: _delete_here(panel, shown.id, index, True))
+        _delete_entries(menu, panel, found)
     return menu
+
+
+def _only_ligands(session: WorkbenchSession) -> bool:
+    """Whether something is selected, and all of it is ligands."""
+    chosen = kept.selected(session)
+    return bool(chosen) and all(
+        (session.display(protein).structure.res_kind[residues] == LIGAND).all()
+        for protein, residues in chosen.items()
+    )
+
+
+def _delete_entries(menu: QMenu, panel: MacromoleculePanel, found: Clicked) -> None:
+    """Delete what was clicked: a ligand, water, ion or additive whole; a residue or one atom of
+    it, unless the selection is a ligand, which they would not act on."""
+    shown, index = found
+    word = residue_word(shown.structure, int(shown.structure.residue_of[index]))
+    if word == "Residue":
+        if _only_ligands(panel.session):
+            return
+        menu.addAction("Delete Atom", lambda: _delete_here(panel, shown.id, index, False))
+    menu.addAction(f"Delete {word}", lambda: _delete_here(panel, shown.id, index, True))
 
 
 def _expressions(structure: Structure, index: int) -> tuple[str, str]:
@@ -254,6 +277,7 @@ def _select_here(menu: QMenu, session: WorkbenchSession, found: Clicked | None) 
     else:
         shown, index = found
         residue, chain = _expressions(shown.structure, index)
+        word = residue_word(shown.structure, int(shown.structure.residue_of[index]))
 
         def pick(expression: str, mode: str = SET) -> None:
             try:
@@ -261,11 +285,11 @@ def _select_here(menu: QMenu, session: WorkbenchSession, found: Clicked | None) 
             except SelectionError:
                 return
 
-        menu.addAction("Residue", lambda: pick(residue))
+        menu.addAction(word, lambda: pick(residue))
         menu.addAction("Chain", lambda: pick(chain))
         menu.addAction("Residues Within 5 Å", lambda: pick(f"byres within 5 of ({residue})"))
         menu.addSeparator()
-        menu.addAction("Add Residue", lambda: pick(residue, ADD))
+        menu.addAction(f"Add {word}", lambda: pick(residue, ADD))
         menu.addAction("Add Chain", lambda: pick(chain, ADD))
     menu.addSeparator()
     clear = menu.addAction("Clear Selection", session.clear_selection)
@@ -278,8 +302,7 @@ def _focus_here(menu: QMenu, session: WorkbenchSession, found: Clicked | None) -
         shown, index = found
         s = shown.structure
         residue, chain = s.residue_of == s.residue_of[index], s.atom_chain == s.atom_chain[index]
-        ligand = s.res_kind[s.residue_of[index]] == LIGAND
-        menu.addAction("Ligand" if ligand else "Residue",
+        menu.addAction(residue_word(s, int(s.residue_of[index])),
                        lambda: focusing.on_atoms(session, {shown.id: residue}))  # fmt: skip
         menu.addAction("Chain", lambda: focusing.on_atoms(session, {shown.id: chain}))
     chosen = menu.addAction("Selection", lambda: focusing.on_atoms(
@@ -333,8 +356,11 @@ def fill_edit(menu: QMenu, panel: MacromoleculePanel, *, shortcuts: bool = True)
     delete.setEnabled(selected)
     menu.addSeparator()
     residues = session.selected_residues()
-    rename = menu.addAction("Rename Residue…" if residues is None or len(residues[1]) == 1
-                            else "Rename Residues…", panel.rename_residue)  # fmt: skip
+    word = "Residue"
+    if residues is not None:
+        shown, rows = residues
+        word = residue_word(shown.structure, int(rows[0])) if len(rows) == 1 else "Residues"
+    rename = menu.addAction(f"Rename {word}…", panel.rename_residue)
     rename.setEnabled(residues is not None)
     chain = menu.addAction("Rename Chain…", panel.rename_chain)
     chain.setEnabled(session.selected_chain() is not None)

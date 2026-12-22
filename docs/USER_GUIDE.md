@@ -2390,17 +2390,22 @@ ligands or poses to it or a trajectory analysis's results, offers to start one.
   - **Delete** (or press Delete) deletes the part.
 - **An atom in the view:** right-click an atom for:
   - **Select ▸** its **Residue**, its **Chain** or the **Residues Within 5 Å**; **Add Residue**
-    and **Add Chain** add to the selection instead, and **Clear Selection** empties it.
-  - **Focus ▸** its **Residue** (**Ligand**, on a ligand's atom), its **Chain** or the
+    and **Add Chain** add to the selection instead, and **Clear Selection** empties it. On a
+    ligand, water, ion or additive, this menu and those below say **Ligand**, **Water**,
+    **Ion** or **Additive** in place of **Residue**.
+  - **Focus ▸** its **Residue**, its **Chain** or the
     **Selection** (below), and **Clear Focus**.
   - **Center** brings the selection to the middle of the view without zooming, turning or
     fading anything; **Frame Selection** also zooms to fit it.
   - **Show**, **Hide**, **Color**, **Show/Hide Interactions** and **Residue Group ▸**, for the
-    selection.
+    selection (no **Residue Group ▸** while only ligands are selected).
   - **Label ▸**, **Measure From Here ▸** and, where there are any, **Alternate Location ▸**,
     for the atom clicked.
   - **Copy Selection As ▸** and **Edit Selection ▸**, then **Delete Atom** and **Delete
-    Residue**, which delete what was clicked.
+    Residue**, which delete what was clicked. They are left out while only ligands are
+    selected. A ligand, water, ion or additive has one entry instead, such as **Delete
+    Ligand**, which deletes all of it; to delete one of its atoms, select the atom and press
+    Delete.
 
   On empty space the entries for a clicked atom are left out, and **Select ▸** has **All**. A
   ligand's atom also offers **Add Ligand to Table** and **Copy Ligand SMILES**, which
@@ -2733,7 +2738,8 @@ aligned.
     and press Delete. Deleting every atom of a protein is refused: use **File ▸ Remove
     Protein**. When table rows name a residue that lost atoms, the status line says how many.
   - **Elements, charges, groups and bond orders** are the **Editor** pane's (below).
-  - **Rename Residue…** renames the selected residues (1 to 5 letters or digits); a residue
+  - **Rename Residue…** (**Rename Ligand…** with one ligand selected, and likewise for a
+    water, ion or additive) renames the selected residues (1 to 5 letters or digits); a residue
     outside the protein's chains takes the kind its new name gives it, so a water renamed `NA`
     becomes an ion. **Rename Chain…** renames the chain holding the selection (no other chain
     may have the name). **Renumber Residues…** numbers the selected residues of one chain from
@@ -2751,7 +2757,7 @@ aligned.
   22 in 1EJG, the letter picks which residue is shown, one at a time), copy a ligand's SMILES, **Add Ligand to Table** (a cofactor, say, or a
   ligand whose row you deleted), **Label ▸** its residue or the atom, start a **Measure From
   Here ▸** distance, angle or dihedral with it as the first atom, **Delete Atom** or
-  **Delete Residue** (what was clicked), **Edit Selection ▸** (delete, rename and renumber, as
+  **Delete Residue** (what was clicked; **Delete Ligand** on a ligand), **Edit Selection ▸** (delete, rename and renumber, as
   in the Edit menu), or **Copy Selection As ▸ PDB / mmCIF**.
 
 Surfaces, interactions and the cartoons of very large proteins are built in the background,
