@@ -30,8 +30,8 @@
 GPCRdb's sequence-based numbers. The classes are too small to hold half out, so they are measured
 by **5-fold cross-validation**: the profile, the helices' reach, the E-values and the cutoff are all
 made again without the receptors scored. This measures the way the profiles are made; those that
-ship are made from every human receptor. No setting was changed after a score was seen. Orthologs,
-which the plan allowed, were not tried.
+ship are made from every human receptor. Nothing was changed after a score was seen, except that H8
+is marked in B1, by the plan's rule. Orthologs, which the plan allowed, were not tried.
 
 ## Gates (approved with the plan)
 
@@ -53,6 +53,14 @@ helix (89.0%), TM4 is C's (84.5%). The eight mGlu receptors are not among the wo
 
 **H8** is marked in B1 only, by the plan's rule: 382 of 382 residues. In B2 its x.50 is right for
 28 of 29 receptors (96.6%); in C, 90.9%, and 90.5% of its residues.
+
+**One domain each:** all 70 receptors come out as a single domain, with their fold's profiles and with
+the shipped ones.
+
+**On structures:** 5NX2 (GLP-1R), 7SF7 (ADGRL3) and 4OO9 (mGlu5). 6FFI, whose lysozyme is numbered
+along with mGlu5, still gives the same 23 pocket residues, with the lysozyme counted in ICL2. mGlu5's
+ECL3 is noted as not found: its TM6 and TM7 are counted up to each other, where GPCRdb has a loop of
+one residue. Two of the 22 class C receptors do this. All ten families take under 0.1 s a structure.
 
 ## Telling the classes apart
 
