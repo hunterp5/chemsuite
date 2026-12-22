@@ -30,14 +30,8 @@ from chemsuite.macromolecule.chem import ligands
 from chemsuite.macromolecule.structure.components import CcdCache
 from chemsuite.macromolecule.structure.model import Structure
 
-PROTEIN_COLUMN = "Protein"
-LIGAND_ID_COLUMN = "Ligand ID"
-LIGAND_COLUMN = "Ligand"
-BOND_ORDERS_COLUMN = "Bond Orders"
-#: a pose taken from an MD run (a cluster's representative): the run's key and its frame there
-RUN_COLUMN, FRAME_COLUMN = "MD Run", "MD Frame"
-#: the columns that say what a row shows in the workbench: editing one follows the row again
-ROW_COLUMNS = (PROTEIN_COLUMN, LIGAND_ID_COLUMN, LIGAND_COLUMN)
+from .columns import BOND_ORDERS_COLUMN, LIGAND_COLUMN, LIGAND_ID_COLUMN, PROTEIN_COLUMN
+
 SOURCE_TITLES = {
     ligands.SMILES: "SMILES",
     ligands.FILE: "File",
@@ -78,12 +72,3 @@ def guessed(rows: dict[str, list[str]]) -> list[str]:
     """The ligand IDs of ``rows`` whose bond orders are a guess."""
     pairs = zip(rows[LIGAND_ID_COLUMN], rows[BOND_ORDERS_COLUMN], strict=True)
     return [label for label, source in pairs if source == SOURCE_TITLES[ligands.GEOMETRY]]
-
-
-def mol_of(given: bytes | str | None) -> Chem.Mol | None:
-    """A molecule from a :data:`~.bridge.Cell` (a blob, unparsed text or None)."""
-    from chemsuite.core.mols import mol_from_blob, mol_from_text
-
-    if isinstance(given, bytes):
-        return mol_from_blob(given) if given else None
-    return mol_from_text(given) if given else None

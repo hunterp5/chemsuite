@@ -51,7 +51,7 @@ RELEASE_COLUMNS = ("Share", "Others", "Backbone")
 MAX_RELEASE = 8
 PLATFORM_HELP = ("Where OpenMM runs: Auto takes the fastest that works. The platforms, and "
                  "each GPU where there are several, are listed once OpenMM has run (or "
-                 "Edit ▸ Settings ▸ External ▸ Test).")  # fmt: skip
+                 "Settings ▸ External ▸ Test).")  # fmt: skip
 
 
 def spin(low: float, high: float, step: float, value: float, suffix: str, decimals: int = 0):

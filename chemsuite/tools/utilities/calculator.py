@@ -217,7 +217,7 @@ class CalculatorDialog(ToolDialog):
         self.refresh()
 
     def _preview_text(self, formula: fx.Formula) -> str:
-        from chemsuite.plotting.data import shown_oids
+        from chemsuite.core.table.scopes import shown_oids
 
         oids = self.rows.oids()
         if formula.aggregate:

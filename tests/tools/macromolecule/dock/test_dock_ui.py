@@ -35,8 +35,8 @@ from chemsuite.macromolecule.dock.vina import Pose
 from chemsuite.macromolecule.prepare import pipeline
 from chemsuite.macromolecule.structure import store
 from chemsuite.tools.macromolecule import tool
+from chemsuite.tools.macromolecule.columns import LIGAND_COLUMN, PROTEIN_COLUMN
 from chemsuite.tools.macromolecule.dock import dock, dock_dialog
-from chemsuite.tools.macromolecule.rows import LIGAND_COLUMN, PROTEIN_COLUMN
 from chemsuite.tools.macromolecule.viewer_host import ViewerHost
 from tests.gui import gui, save_and_reopen, viewer_context
 

@@ -44,8 +44,9 @@ from chemsuite.app.widgets.dialogs import FitChoice, RowsChoice, Segmented, Tool
 from chemsuite.app.widgets.flow_layout import FlowRow, compact, field
 from chemsuite.core.table import Changed
 from chemsuite.core.table.columns import NumberColumn
+from chemsuite.core.table.scopes import shown_oids
 from chemsuite.core.wording import plural
-from chemsuite.plotting.data import number_columns, numbers, shown_oids
+from chemsuite.plotting.data import number_columns, numbers
 from chemsuite.sar.matrix import AGGREGATES
 from chemsuite.tools.shared.colors import heat
 from chemsuite.tools.shared.features import FeatureChooser

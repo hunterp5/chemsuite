@@ -30,6 +30,7 @@ import numpy as np
 from rdkit import Chem, rdBase
 from rdkit.Chem import rdMolAlign
 
+from chemsuite import kabsch
 from chemsuite.conformers import defaults
 from chemsuite.conformers.energies import delta_of
 from chemsuite.conformers.etkdg import Cell, ConformerSettings, generate
@@ -37,7 +38,7 @@ from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import mol_from_blob, mol_from_text, mol_to_blob, smiles_of
 
-from . import anchor, field, kabsch, o3a, shape, substructure
+from . import anchor, field, o3a, shape, substructure
 from .model import (
     COLOR,
     CORE,

@@ -49,12 +49,12 @@ from chemsuite.macromolecule.workspace.md_measures import (
     Measure,
 )
 from chemsuite.tools.macromolecule import tool
+from chemsuite.tools.macromolecule.columns import FRAME_COLUMN, LIGAND_COLUMN, RUN_COLUMN
 from chemsuite.tools.macromolecule.follow import TableRow
 from chemsuite.tools.macromolecule.md import played
 from chemsuite.tools.macromolecule.md.analysis import modes, outputs, outputs_runs, pane, run
 from chemsuite.tools.macromolecule.md.analysis import outputs_ensemble as t4
 from chemsuite.tools.macromolecule.md.analysis.measure_dialog import MeasureDialog
-from chemsuite.tools.macromolecule.rows import FRAME_COLUMN, LIGAND_COLUMN, RUN_COLUMN
 from tests.gui import gui, viewer_context
 
 from ..test_minimise_ui import DATA

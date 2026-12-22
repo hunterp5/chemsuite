@@ -51,7 +51,7 @@ from chemsuite.analysis.medchem_space import GUIDES
 from chemsuite.core.selection import Selection
 from chemsuite.core.table import Changed, Table
 from chemsuite.core.table.columns import STRUCTURE, TEXT
-from chemsuite.plotting.data import shown_oids
+from chemsuite.core.table.scopes import shown_oids
 from chemsuite.plotting.ink import ink
 from chemsuite.plotting.stats import AGGREGATES
 from chemsuite.sar.constellation import SUMMARIES

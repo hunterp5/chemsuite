@@ -50,6 +50,7 @@ from chemsuite.core.logbook import audit
 from chemsuite.core.mols import smiles_of
 from chemsuite.core.settings import Settings, add_recent
 from chemsuite.core.structure_input import molblock_of, read_structure
+from chemsuite.core.suite import TABLE
 from chemsuite.core.table import Changed, Table
 from chemsuite.core.table import events as ev
 from chemsuite.core.table.columns import REACTION, STRUCTURE
@@ -788,8 +789,9 @@ class MainWindow(QMainWindow):
 
     def open_settings(self, page: str = "appearance"):
         from ..shell.settings_dialog import SettingsDialog
+        from .external import TableTools
 
-        dialog = SettingsDialog(self, self.jobs, page)
+        dialog = SettingsDialog(self, self.jobs, page, app=TABLE, tools=TableTools)
         dialog.open()
         return dialog
 

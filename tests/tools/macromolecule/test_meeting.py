@@ -27,7 +27,9 @@ from chemsuite.core.jobs import children
 from chemsuite.core.locks import free
 from chemsuite.macromolecule.structure import store
 from chemsuite.macromolecule.workspace import file as session_file
-from chemsuite.tools.macromolecule import claims, ligand_refs, meeting, remote
+from chemsuite.tools.macromolecule import claims, ligand_refs, remote
+from chemsuite.tools.macromolecule import companion as companion_module
+from chemsuite.tools.macromolecule import door as door_module
 from chemsuite.tools.macromolecule.bridge import LigandRef
 from chemsuite.tools.macromolecule.table_host import TableBridge
 from tests.gui import gui
@@ -55,12 +57,12 @@ def companion(window, qtbot, tmp_path, monkeypatch):
     started, made = [], []
 
     def launch(id):
-        started.append(meeting._launch(id))
+        started.append(companion_module._launch(id))
         return started[-1]
 
     def make():
         table = TableBridge(ToolContext(window))
-        made.append(meeting.Companion(lambda: remote.serve_table(table), launch=launch))
+        made.append(companion_module.Companion(lambda: remote.serve_table(table), launch=launch))
         return made[-1]
 
     make.started = started
@@ -108,7 +110,7 @@ def test_they_meet_part_and_meet_again(companion, session, qtbot) -> None:
 
 def test_a_viewer_that_does_not_start_is_said(window, qtbot) -> None:
     dead = [sys.executable, "-c", "raise SystemExit(3)"]
-    side = meeting.Companion(lambda: None, launch=lambda _id: subprocess.Popen(dead))
+    side = companion_module.Companion(lambda: None, launch=lambda _id: subprocess.Popen(dead))
     failed = []
     side.start(failed.append)
     qtbot.waitUntil(lambda: bool(failed), timeout=20_000)
@@ -141,7 +143,7 @@ def test_a_viewer_alone_starts_a_table_and_uses_it(qtbot, tmp_path, monkeypatch)
     monkeypatch.setattr(viewer_host.ask, "confirm", lambda *_a, **_k: True)
     host = ViewerHost(JobRunner(origin=VIEWER))
     window = host.open()
-    door = meeting.Door(host)
+    door = door_module.Door(host)
     try:
         host.with_table(
             lambda: done.append(host.bridge.add_rows({"Name": ["ethanol"]}, "Add ethanol"))
@@ -181,9 +183,11 @@ def test_the_protein_button_opens_the_tables_session_and_finds_it_again(
     from chemsuite.core.table import Table
     from chemsuite.tools.macromolecule.table_host import linked_session
 
-    real = meeting._launch
+    real = companion_module._launch
     monkeypatch.setattr(
-        meeting, "_launch", lambda id: companion.started.append(real(id)) or companion.started[-1]
+        companion_module,
+        "_launch",
+        lambda id: companion.started.append(real(id)) or companion.started[-1],
     )
 
     def linked():

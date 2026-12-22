@@ -175,7 +175,7 @@ def test_the_row_showing_its_own_3d_ligand_is_the_ligand_in_hand(pocket, qtbot) 
     from rdkit import Chem
 
     from chemsuite.macromolecule.chem import ligands
-    from chemsuite.tools.macromolecule.rows import LIGAND_COLUMN, PROTEIN_COLUMN
+    from chemsuite.tools.macromolecule.columns import LIGAND_COLUMN, PROTEIN_COLUMN
 
     session = tool.macromolecule_workspace(pocket).session()
     s = session.display("3HTB").structure

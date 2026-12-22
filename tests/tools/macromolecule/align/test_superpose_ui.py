@@ -30,8 +30,8 @@ from chemsuite.macromolecule.structure import store
 from chemsuite.macromolecule.workspace.poses import DockedPoses, Pose
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.align import superpose
+from chemsuite.tools.macromolecule.columns import LIGAND_COLUMN, PROTEIN_COLUMN, mol_of
 from chemsuite.tools.macromolecule.context import ViewerContext
-from chemsuite.tools.macromolecule.rows import LIGAND_COLUMN, PROTEIN_COLUMN, mol_of
 from tests.gui import gui, viewer_context
 
 pytestmark = gui

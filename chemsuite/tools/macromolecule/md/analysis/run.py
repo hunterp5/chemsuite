@@ -51,8 +51,9 @@ from chemsuite.macromolecule.structure.model import WATER, Structure
 from chemsuite.macromolecule.workspace.md_measures import ALL_KINDS, CONTACTS, OVERVIEW, Measure
 from chemsuite.macromolecule.workspace.session import SELECTION
 
+from ...columns import FRAME_COLUMN, LIGAND_COLUMN, RUN_COLUMN
 from ...context import ViewerContext
-from ...rows import FRAME_COLUMN, LIGAND_COLUMN, RUN_COLUMN, ligand_rows
+from ...rows import ligand_rows
 from ...tool import ccd, macromolecule_workspace, say
 from .. import played
 from ..played import PlayError

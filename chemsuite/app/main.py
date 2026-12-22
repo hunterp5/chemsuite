@@ -73,9 +73,6 @@ def run_app(
         window.open_path(path)
     code = app.exec()
     close_workers()  # asks the warm AiZynthFinder worker to quit before it is ended
-    from chemsuite.macromolecule.simulate.runner import close_workers as close_simulation_workers
-
-    close_simulation_workers()  # and the OpenMM ones (imported only now: not at start-up)
     from chemsuite.generate.runner import close_workers as close_generate_workers
 
     close_generate_workers()  # and REINVENT's, which would otherwise keep holding a GPU

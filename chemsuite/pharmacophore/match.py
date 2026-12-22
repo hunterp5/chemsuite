@@ -23,7 +23,7 @@ The design is **G3PS**'s (Permann, Seidel & Langer, *Molecules* 2021, 26, 7201),
 2. **triplet seeds.** Three of the hypothesis's features that are spread out and not in a line,
    against every triplet of candidates whose three distances agree with theirs inside the
    features' tolerances. Three pairs is the least that fixes a rigid body.
-3. **Kabsch and refine.** The seed is fitted (:func:`chemsuite.superpose.kabsch.fit`), every
+3. **Kabsch and refine.** The seed is fitted (:func:`chemsuite.kabsch.fit`), every
    remaining feature is then given the nearest free candidate inside its tolerance sphere, and the
    fit is redone over the whole pairing until it stops growing.
 4. **directions after the alignment, never during it** — G3PS's own point, and what makes the
@@ -52,7 +52,7 @@ import numpy as np
 from rdkit import Chem
 from scipy.spatial import cKDTree
 
-from chemsuite.superpose.kabsch import fit
+from chemsuite.kabsch import fit
 
 from . import perceive, score
 from .model import RING, Feature, Hypothesis

@@ -389,7 +389,7 @@ class RowsChoice(Segmented):
         self._unsubscribe = []
 
     def update_counts(self) -> None:
-        from chemsuite.plotting.data import shown_oids
+        from chemsuite.core.table.scopes import shown_oids
 
         table = self.ctx.table
         counts = {
@@ -406,7 +406,7 @@ class RowsChoice(Segmented):
         return ""
 
     def oids(self) -> np.ndarray:
-        from chemsuite.plotting.data import scope_oids
+        from chemsuite.core.table.scopes import scope_oids
 
         return scope_oids(self.ctx.table, self.ctx.selection.as_array(), self.value())
 

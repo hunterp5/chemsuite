@@ -57,8 +57,8 @@ from chemsuite.macromolecule.workspace.md_measures import SASA, SECONDARY, Measu
 from chemsuite.macromolecule.workspace.session import SET
 
 from ...bridge import Plot
+from ...columns import LIGAND_COLUMN
 from ...context import ViewerContext
-from ...rows import LIGAND_COLUMN
 from . import modes
 from . import outputs_ensemble as t4
 

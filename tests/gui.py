@@ -211,7 +211,7 @@ def viewer_context(window):
     from chemsuite.app.document.tools import ToolContext
     from chemsuite.app.shell.jobs import VIEWER, JobRunner
     from chemsuite.tools.macromolecule import link, remote
-    from chemsuite.tools.macromolecule.meeting import HostLigands
+    from chemsuite.tools.macromolecule.door import HostLigands
     from chemsuite.tools.macromolecule.table_host import linked_session
     from chemsuite.tools.macromolecule.viewer_host import ViewerHost
 

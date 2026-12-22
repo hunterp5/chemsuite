@@ -36,7 +36,7 @@ def start(runner: JobRunner, files: list[Path], meet: str = "") -> ProgramWindow
     """The viewer's window, with *files* opening in it. *meet* is what the table that started it
     calls it."""
     from . import session_files
-    from .meeting import Door
+    from .door import Door
     from .viewer_host import ViewerHost
 
     host = ViewerHost(runner)

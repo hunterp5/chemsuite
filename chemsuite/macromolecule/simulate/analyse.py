@@ -23,7 +23,7 @@ wanders several ångströms in a nanosecond and rotates as it goes, so an RMSD t
 against the first frame measures Brownian motion, not structure.
 
 So every measurement here fits each frame rigidly onto the start first (Kabsch, through
-:mod:`chemsuite.superpose.kabsch`) and only then measures:
+:mod:`chemsuite.kabsch`) and only then measures:
 
 * the protein on its α-carbons, fitted on the same — "did it unfold?"
 * the pocket's heavy atoms, fitted on the α-carbons — "did the site hold its shape?"
@@ -41,7 +41,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.spatial import cKDTree
 
-from chemsuite.superpose import kabsch
+from chemsuite import kabsch
 
 from .spec import PROTEIN, SystemSpec
 

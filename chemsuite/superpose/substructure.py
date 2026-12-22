@@ -22,7 +22,8 @@ from __future__ import annotations
 from rdkit import Chem, rdBase
 from rdkit.Chem import rdFMCS
 
-from . import kabsch
+from chemsuite import kabsch
+
 from .model import CORE, CORE_ATOMS, CORE_RMSD, Fit, Settings
 
 #: a core smaller than this gives no meaningful fit

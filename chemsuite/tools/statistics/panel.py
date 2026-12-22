@@ -31,7 +31,8 @@ from chemsuite.app.document.tools import ToolContext, ToolPanel
 from chemsuite.app.widgets.flow_layout import FlowRow, compact, field
 from chemsuite.core.table import Changed
 from chemsuite.core.table.columns import NUMBER, TEXT, natural_key
-from chemsuite.plotting.data import BLANK_LABEL, categories, number_columns, numbers, shown_oids
+from chemsuite.core.table.scopes import shown_oids
+from chemsuite.plotting.data import BLANK_LABEL, categories, number_columns, numbers
 
 from .common import MAX_GROUPS, Groups, refill, restore_text
 from .correlation_tab import CorrelationTab

@@ -139,18 +139,3 @@ def xy(
     if log_y:
         ys = np.log10(ys)
     return XY(oids[shown], xs, ys, int((~ok).sum()), int((ok & ~shown).sum()))
-
-
-def shown_oids(table: Table) -> np.ndarray:
-    """Rows the table shows now (filters applied), in display order."""
-    return table.oids[table.view()]
-
-
-def scope_oids(table: Table, selected: np.ndarray, scope: str) -> np.ndarray:
-    """The rows in *scope*: ``"selected"`` (*selected*), ``"shown"`` (passing the filters, in
-    display order) or ``"all"`` (storage order)."""
-    if scope == "selected":
-        return selected
-    if scope == "shown":
-        return shown_oids(table)
-    return table.oids.copy()

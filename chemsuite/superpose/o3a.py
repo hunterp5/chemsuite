@@ -23,7 +23,8 @@ from rdkit import Chem, rdBase
 from rdkit.Chem import rdMolAlign, rdMolDescriptors
 from rdkit.Chem.rdForceFieldHelpers import MMFFGetMoleculeProperties
 
-from . import kabsch
+from chemsuite import kabsch
+
 from .model import O3A_SCORE, RMSD, Fit, Settings
 
 

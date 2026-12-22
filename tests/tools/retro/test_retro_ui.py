@@ -483,14 +483,17 @@ def test_download_failure_is_reported_on_the_row(window, qtbot, tmp_path, monkey
 def test_policy_can_turn_downloads_off(tmp_path, monkeypatch, qtbot) -> None:
     import json
 
-    from chemsuite.app.shell.settings_dialog import NETWORK_OFF_TIP, SettingsDialog
+    from chemsuite.app.document.external import TableTools
+    from chemsuite.app.shell.settings_dialog import SettingsDialog
     from chemsuite.app.shell.settings_hub import reset_hub
+    from chemsuite.app.shell.settings_tools import NETWORK_OFF_TIP
+    from chemsuite.core import suite
 
     policy = tmp_path / "policy.json"
     policy.write_text(json.dumps({"network_allowed": False}))
     monkeypatch.setenv("CHEMSUITE_POLICY", str(policy))
     reset_hub()
-    dialog = SettingsDialog()
+    dialog = SettingsDialog(app=suite.TABLE, tools=TableTools)
     qtbot.addWidget(dialog)
     assert not dialog.tools.download_button.isEnabled()
     assert dialog.tools.download_button.toolTip() == NETWORK_OFF_TIP

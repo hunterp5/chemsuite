@@ -57,7 +57,7 @@ from chemsuite.core.table.columns import (
     StructureColumn,
     flat_inputs,
 )
-from chemsuite.plotting.data import scope_oids
+from chemsuite.core.table.scopes import scope_oids
 
 from ..shell.job_host import JobHost
 from ..shell.jobs import QUEUE, Job
@@ -374,7 +374,7 @@ class ToolContext:
         then any the filters hide, in the order they were given.
 
         For per-row work that keeps what it finished when cancelled. The row scopes count
-        every row in storage order (``plotting.data.scope_oids``), which is not the order a
+        every row in storage order (``core.table.scopes.scope_oids``), which is not the order a
         sorted table shows, so a cancelled run left its finished rows scattered down the
         window. Run in this order and they are the rows at the top of it instead.
         """

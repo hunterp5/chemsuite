@@ -182,9 +182,11 @@ def test_policy_locks_settings(tmp_path, monkeypatch, qtbot) -> None:
     monkeypatch.setenv("CHEMSUITE_POLICY", str(policy))
     from chemsuite.app.shell.settings_dialog import SettingsDialog
     from chemsuite.app.shell.settings_hub import reset_hub
+    from chemsuite.core import suite
+    from chemsuite.macromolecule.ui.external import ViewerTools
 
     reset_hub()
-    dialog = SettingsDialog()
+    dialog = SettingsDialog(app=suite.VIEWER, tools=ViewerTools)
     qtbot.addWidget(dialog)
     assert not dialog.appearance.theme.isEnabled()
     assert dialog.appearance.row_height.isEnabled()
@@ -205,13 +207,18 @@ def test_external_tool_test_button(window, tmp_path) -> None:
     assert settings_hub().settings.tool_paths["aizynthfinder_config"] == str(tmp_path / "nope")
 
 
-def test_the_openmm_test_button_asks_the_worker(window, monkeypatch) -> None:
+def test_the_openmm_test_button_asks_the_worker(qtbot, monkeypatch) -> None:
     """The OpenMM interpreter is tested by a worker (versions, working platforms), not by
     ``--version``; chemsuite's own interpreter is refused before anything starts."""
+    from chemsuite.app.shell.settings_dialog import SettingsDialog
+    from chemsuite.core import suite
     from chemsuite.macromolecule.simulate import runner
     from chemsuite.macromolecule.simulate.config import Interpreter
+    from chemsuite.macromolecule.ui.external import ViewerTools
 
-    tools = window.open_settings().tools
+    dialog = SettingsDialog(app=suite.VIEWER, tools=ViewerTools)
+    qtbot.addWidget(dialog)
+    tools = dialog.tools
     assert tools.test("openmm_python") == (False, "Not set.")
     tools.edits["openmm_python"].setText(sys.executable)
     ok, message = tools.test("openmm_python")
@@ -224,16 +231,15 @@ def test_the_openmm_test_button_asks_the_worker(window, monkeypatch) -> None:
     assert tools.results["openmm_python"].text() == "✓ OpenMM 8.4"
 
 
-def test_external_tools_are_only_the_ones_chemsuite_runs(window) -> None:
+def test_external_tools_are_only_the_ones_the_table_runs(window) -> None:
     wanted = {
         "aizynthfinder_python",
         "aizynthfinder_config",
-        "openmm_python",
         "generate_python",
         "generate_priors",
     }
     if sys.platform == "win32":
-        wanted |= {"openmm_wsl_python", "generate_wsl_python", "wsl"}
+        wanted |= {"generate_wsl_python", "wsl"}
     assert set(window.open_settings().tools.edits) == wanted
 
 

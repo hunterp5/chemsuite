@@ -44,6 +44,7 @@ from pathlib import Path
 
 import numpy as np
 
+from chemsuite import kabsch
 from chemsuite.macromolecule.simulate import pipeline, trajectory
 from chemsuite.macromolecule.simulate.periodic import box_vectors, nearest_images
 from chemsuite.macromolecule.simulate.pipeline import SYSTEM
@@ -51,7 +52,6 @@ from chemsuite.macromolecule.simulate.solvent import Solvent, solvent_structure
 from chemsuite.macromolecule.structure.model import AMINO, NUCLEIC, Structure
 from chemsuite.macromolecule.workspace import played
 from chemsuite.macromolecule.workspace.md_runs import RUNNING, MdRunRecord
-from chemsuite.superpose import kabsch
 
 from ..context import ViewerContext
 from ..tool import macromolecule_workspace, say

@@ -27,8 +27,9 @@ from chemsuite.core.wording import plural
 from chemsuite.macromolecule.chem import profile
 from chemsuite.macromolecule.structure import store
 
+from .columns import LIGAND_COLUMN, PROTEIN_COLUMN, mol_of
 from .context import ViewerContext
-from .rows import LIGAND_COLUMN, PROTEIN_COLUMN, ligand_rows, mol_of
+from .rows import ligand_rows
 from .tool import KIND, ccd, say, say_rows
 
 

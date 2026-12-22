@@ -145,7 +145,7 @@ This file is the approved plan, linked from ROADMAP §7a 1 and HANDOFF. Phases a
   still feeds the A2 profile scores, and the A0 review records that.
 
 ### A4: superposition, Qt-free (`align/superpose.py`)
-- Cα pairs come from an `Alignment`. The fit reuses `chemsuite/superpose/kabsch.fit`, with
+- Cα pairs come from an `Alignment`. The fit reuses `chemsuite/kabsch.fit`, with
   PyMOL-style iterative trimming (cutoff 2 Å, 5 cycles). It returns
   `Fit(transform, rmsd, pairs used, pairs total)`.
 - **Scope:** the whole chain or chains, or a pocket, meaning the reference residues within 6 Å of

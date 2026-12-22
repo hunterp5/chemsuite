@@ -23,7 +23,7 @@ from chemsuite.app.widgets.dialogs import ask
 from chemsuite.core.document import load_document
 from chemsuite.core.table import Table
 from chemsuite.macromolecule.workspace import file as session_file
-from chemsuite.tools.macromolecule import meeting, session_files, tool
+from chemsuite.tools.macromolecule import companion, session_files, tool
 from chemsuite.tools.macromolecule.link import Link
 from chemsuite.tools.macromolecule.table_host import SESSION_KEY
 from tests.gui import save_and_reopen, viewer_context
@@ -232,8 +232,8 @@ def linked(window, monkeypatch):
     from chemsuite.tools.macromolecule.table_host import linked_session
 
     started = []
-    monkeypatch.setattr(meeting, "_launch", lambda id: started.append(id) or Program())
-    monkeypatch.setattr(meeting.claims, "waiting", lambda: [])
+    monkeypatch.setattr(companion, "_launch", lambda id: started.append(id) or Program())
+    monkeypatch.setattr(companion.claims, "waiting", lambda: [])
     return lambda: linked_session(ToolContext(window)), started
 
 
@@ -306,7 +306,7 @@ def test_the_table_follows_the_viewers_session(opened, tmp_path) -> None:  # noq
 
 
 def test_a_viewer_that_does_not_start_is_said(window, linked, monkeypatch, qtbot) -> None:
-    monkeypatch.setattr(meeting, "_launch", lambda id: Program(ended=True))
+    monkeypatch.setattr(companion, "_launch", lambda id: Program(ended=True))
     window.open_tool("protein")
     qtbot.waitUntil(lambda: "did not start" in window.statusBar().currentMessage(), timeout=5000)
     assert not linked[0]().companion.is_starting

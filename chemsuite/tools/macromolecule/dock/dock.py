@@ -60,8 +60,8 @@ from chemsuite.macromolecule.workspace.poses import (
 )
 
 from ..bridge import Cell
+from ..columns import LIGAND_COLUMN, PROTEIN_COLUMN
 from ..context import ViewerContext
-from ..rows import LIGAND_COLUMN, PROTEIN_COLUMN
 
 POSE_COLUMN = "Pose"
 AFFINITY_COLUMN = f"{AFFINITY_SCORE} (kcal/mol)"

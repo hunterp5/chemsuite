@@ -22,8 +22,7 @@ from rdkit.Chem import AllChem
 
 from chemsuite.app.widgets.dialogs import ToolDialog
 from chemsuite.tools.macromolecule.bridge import MoveLinked, RowCounts
-from chemsuite.tools.macromolecule.row_scope import LinkedRowsChoice
-from chemsuite.tools.macromolecule.rows import (
+from chemsuite.tools.macromolecule.columns import (
     FRAME_COLUMN,
     LIGAND_COLUMN,
     LIGAND_ID_COLUMN,
@@ -31,6 +30,7 @@ from chemsuite.tools.macromolecule.rows import (
     RUN_COLUMN,
     mol_of,
 )
+from chemsuite.tools.macromolecule.row_scope import LinkedRowsChoice
 from tests.gui import viewer_context
 
 

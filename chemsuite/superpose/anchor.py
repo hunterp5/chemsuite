@@ -30,7 +30,9 @@ from rdkit import Chem, rdBase
 from rdkit.Chem import rdMolAlign, rdMolDescriptors, rdShapeAlign
 from rdkit.Chem.rdForceFieldHelpers import MMFFGetMoleculeProperties
 
-from . import field, kabsch, shape
+from chemsuite import kabsch
+
+from . import field, shape
 from .model import (
     COLOR,
     COLOR_TANIMOTO,

@@ -36,7 +36,8 @@ from PySide6.QtWidgets import (
 from chemsuite.app.document.tools import ToolContext, ToolPanel
 from chemsuite.app.widgets.flow_layout import FlowRow, compact, field
 from chemsuite.core.table import Changed
-from chemsuite.plotting.data import number_columns, numbers, shown_oids
+from chemsuite.core.table.scopes import shown_oids
+from chemsuite.plotting.data import number_columns, numbers
 from chemsuite.sar.matrix import AGGREGATES, SarMatrix, build_matrix
 from chemsuite.tools.shared.colors import heat
 from chemsuite.tools.shared.rows import activity_combo

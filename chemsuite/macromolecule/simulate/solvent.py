@@ -31,8 +31,8 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from chemsuite import kabsch
 from chemsuite.macromolecule.structure.model import COIL, ION, WATER, Structure
-from chemsuite.superpose import kabsch
 
 from .periodic import nearest_images
 from .spec import WATER as WATER_KIND

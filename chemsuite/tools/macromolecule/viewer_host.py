@@ -58,7 +58,7 @@ class ViewerHost(ViewerContext):
                                name=lambda: self._document.name)  # fmt: skip
         self._document.workspace.layout_source = self.program.panel_states
         #: called once the window may close
-        #: starts the table's program and is told whom to tell why it did not (``meeting.Door``)
+        #: starts the table's program and is told whom to tell why it did not (``door.Door``)
         self.start_table: Callable[[Callable[[str], None]], None] | None = None
         self._for_table: list[Callable[[], object]] = []  # what waits for a table
         self._used = False  # nothing was opened in the window yet: a session may place it

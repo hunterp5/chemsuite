@@ -45,10 +45,11 @@ from chemsuite.macromolecule.structure.model import Structure
 from chemsuite.macromolecule.workspace.workspace import MacromoleculeWorkspace
 
 from .bridge import RemoveLinked
+from .columns import PROTEIN_COLUMN
 from .context import ViewerContext
 from .follow import TableRow
-from .rows import PROTEIN_COLUMN, ligand_rows
 from .rows import guessed as guessed_ligands
+from .rows import ligand_rows
 
 TOOL_ID = "protein"
 #: Structure ▸ Prepare…, which also reopens its report panel

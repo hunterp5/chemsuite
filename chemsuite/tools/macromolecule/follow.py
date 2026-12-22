@@ -32,7 +32,7 @@ import numpy as np
 from chemsuite.macromolecule.chem import ligands, poses
 from chemsuite.macromolecule.workspace import played
 
-from .rows import ROW_COLUMNS, mol_of
+from .columns import ROW_COLUMNS, mol_of
 
 if TYPE_CHECKING:
     from chemsuite.macromolecule.workspace.session import WorkbenchSession

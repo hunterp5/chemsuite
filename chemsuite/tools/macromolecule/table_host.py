@@ -35,13 +35,10 @@ from chemsuite.app.document.tools import LINK_PREFIX, LinkedDocument, ToolContex
 from chemsuite.core.table import Changed, Table
 from chemsuite.core.table.columns import STRUCTURE, StructureColumn
 from chemsuite.core.table.events import CellsChanged
-from chemsuite.plotting.data import shown_oids
+from chemsuite.core.table.scopes import shown_oids
 
 from .bridge import Bridge, Cell, LinkedLigand, MoveLinked, Plot, RowChange, RowCounts, Stop
-from .link import BridgeClosed, BridgeError
-from .meeting import Companion
-from .remote import serve_table
-from .rows import (
+from .columns import (
     FRAME_COLUMN,
     LIGAND_COLUMN,
     LIGAND_ID_COLUMN,
@@ -50,6 +47,9 @@ from .rows import (
     RUN_COLUMN,
     mol_of,
 )
+from .companion import Companion
+from .link import BridgeClosed, BridgeError
+from .remote import serve_table
 
 #: the document part naming the session file the rows' proteins are in
 SESSION_KEY = LINK_PREFIX + "viewer"
@@ -58,8 +58,8 @@ NAME_COLUMNS = ("Name", "ID", "Compound")
 
 
 class LinkedSession(LinkedDocument):
-    """The viewer's document beside a table's: a program of its own (:class:`~.meeting.Companion`),
-    of which the table keeps only the session file's path."""
+    """The viewer's document beside a table's: a program of its own
+    (:class:`~.companion.Companion`), of which the table keeps only the session file's path."""
 
     def __init__(self, tools: ToolContext, saved: Any) -> None:
         self._tools = tools

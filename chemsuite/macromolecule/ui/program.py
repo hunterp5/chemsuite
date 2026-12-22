@@ -37,13 +37,11 @@ from chemsuite.app.widgets.panel import ToolPanel
 from chemsuite.app.widgets.panel_dock import PanelDock
 from chemsuite.app.widgets.panel_states import GEOMETRY, LAYOUT, UID, place, window_states
 from chemsuite.app.widgets.panel_window import PanelWindow
-from chemsuite.core import layout
+from chemsuite.core import layout, suite
 
 log = logging.getLogger(__name__)
 
 RESULT_MS = 8000  # how long a finished job's message stays at the foot
-#: the Settings pages the viewer leaves out: the table's menus' shortcuts
-TABLE_PAGES = ("keyboard",)
 
 
 class ProgramWindow(PanelWindow):
@@ -209,9 +207,8 @@ class Program:
 
     def _add_menus(self, bar: QMenuBar) -> None:
         settings = bar.addMenu("Settings")
-        for page, title in PAGES.items():
-            if page not in TABLE_PAGES:
-                settings.addAction(f"{title}…", lambda p=page: self.open_settings(p))
+        for page in suite.VIEWER.settings:
+            settings.addAction(f"{PAGES[page]}…", lambda p=page: self.open_settings(p))
         about = bar.addMenu("Help")
         about.addAction("User Guide", self.open_guide)
         about.addAction("About chemsuite", self.show_about)
@@ -219,7 +216,9 @@ class Program:
     def open_settings(self, page: str = "general") -> QDialog:
         from chemsuite.app.shell.settings_dialog import SettingsDialog
 
-        dialog = SettingsDialog(self.front(), self.jobs, page, without=TABLE_PAGES)
+        from .external import ViewerTools
+
+        dialog = SettingsDialog(self.front(), self.jobs, page, app=suite.VIEWER, tools=ViewerTools)
         dialog.open()
         return dialog
 

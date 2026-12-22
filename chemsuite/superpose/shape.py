@@ -24,7 +24,8 @@ from __future__ import annotations
 from rdkit import Chem, rdBase
 from rdkit.Chem import rdShapeAlign
 
-from . import kabsch
+from chemsuite import kabsch
+
 from .model import COLOR, COLOR_TANIMOTO, COMBO, SHAPE_TANIMOTO, Fit, Settings
 
 

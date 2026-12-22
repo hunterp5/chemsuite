@@ -24,10 +24,11 @@ from rdkit import Chem
 from rdkit.Chem import AllChem, rdMolAlign
 from scipy.spatial.transform import Rotation
 
+from chemsuite import kabsch
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.core.mols import mol_from_blob, mol_to_blob
 from chemsuite.core.table.columns import StructureColumn
-from chemsuite.superpose import field, kabsch
+from chemsuite.superpose import field
 from chemsuite.superpose.model import (
     ANCHORED,
     COLOR,

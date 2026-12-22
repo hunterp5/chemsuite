@@ -57,7 +57,7 @@ class FitChoice(QComboBox):
 
     def oids(self) -> np.ndarray | None:
         """The rows to fit on, or None for every row the map covers."""
-        from chemsuite.plotting.data import scope_oids
+        from chemsuite.core.table.scopes import scope_oids
 
         key = self.currentData()
         if key == "all":

@@ -257,12 +257,14 @@ def click(dialog):
 
 def set_up(python: str, priors: Path, *, wsl: bool, out: Path) -> int:
     """Fill the two REINVENT rows the way a chemist does, and press each Test."""
+    from chemsuite.app.document.external import TableTools
     from chemsuite.app.shell.settings_dialog import SettingsDialog
     from chemsuite.app.shell.settings_hub import settings_hub
+    from chemsuite.core.suite import TABLE
     from chemsuite.generate.config import PRIORS_TOOL, PYTHON_TOOL, WSL_TOOL
 
     window = new_window(SERIES[:3])
-    dialog = SettingsDialog(window, page="tools")
+    dialog = SettingsDialog(window, page="tools", app=TABLE, tools=TableTools)
     key = WSL_TOOL if wsl else PYTHON_TOOL
     dialog.tools.edits[key].setText(python)
     dialog.tools.edits[PRIORS_TOOL].setText(str(priors))

@@ -22,20 +22,15 @@ IT policy fixes are shown disabled with a padlock.
 from __future__ import annotations
 
 import os
-from collections.abc import Collection
-from pathlib import Path
 
-import shiboken6
 from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QGuiApplication, QKeySequence
+from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
-    QFileDialog,
-    QFormLayout,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -51,7 +46,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.core import external_tools as et
 from chemsuite.core.jobs.parallel import default_workers
 from chemsuite.core.settings import (
     ALIGN_H,
@@ -69,21 +63,15 @@ from chemsuite.core.settings import (
     custom_theme_id,
     custom_theme_name,
 )
-from chemsuite.generate.config import PRIORS_TOOL as GENERATE_PRIORS_TOOL
-from chemsuite.generate.config import TOOLS as GENERATE_TOOLS
-from chemsuite.macromolecule.simulate.config import TOOLS as SIMULATE_TOOLS
-from chemsuite.retro.config import CONFIG_TOOL as RETRO_CONFIG_TOOL
-from chemsuite.retro.config import PYTHON_TOOL as RETRO_PYTHON_TOOL
+from chemsuite.core.suite import App
 
-from . import ask
 from .commands import Portable, all_shortcuts, commands, conflicts
 from .job_host import JobHost
 from .look import mark_primary, warning_color
 from .page_list import PageList
 from .settings_hub import PAGES, settings_hub
+from .settings_tools import LOCKED_TIP, ToolsPage, page_form
 
-LOCK = "🔒 "
-LOCKED_TIP = "Set by your IT department (machine policy)"
 GRAPHICS_TEXT = {GRAPHICS_AUTO: "Automatic", GRAPHICS_SOFTWARE: "Software", GRAPHICS_OFF: "Off"}
 THEME_TITLES = {
     "auto": "Automatic",
@@ -99,7 +87,8 @@ THEME_HELP = (
 
 
 class SettingsDialog(QDialog):
-    """The Settings window, opened at *page* (Settings ▸ Theme…, Hotkeys…, …)."""
+    """The Settings window of *app*, opened at *page* (Settings ▸ Theme…, Hotkeys…, …). *tools* is
+    its External page, which knows how to test the programs that application runs."""
 
     def __init__(
         self,
@@ -107,7 +96,8 @@ class SettingsDialog(QDialog):
         jobs: JobHost | None = None,
         page: str = "appearance",
         *,
-        without: Collection[str] = (),
+        app: App,
+        tools: type[ToolsPage] = ToolsPage,
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Settings")
@@ -120,7 +110,7 @@ class SettingsDialog(QDialog):
         self._reroll = False
         self.appearance = AppearancePage(self)
         self.keyboard = KeyboardPage(self)
-        self.tools = ToolsPage(self)
+        self.tools = tools(self, app.external)
         self.general = GeneralPage(self)
         self._widgets: dict[str, QWidget] = {
             "general": self.general,
@@ -130,7 +120,7 @@ class SettingsDialog(QDialog):
         }
         self.pages = PageList()
         self.stack = QStackedWidget()
-        self._keys = [key for key in PAGES if key not in without]
+        self._keys = list(app.settings)
         for key in self._keys:
             self.pages.addItem(PAGES[key])
             self.stack.addWidget(self._widgets[key])
@@ -229,24 +219,6 @@ def _rule(shape: QFrame.Shape) -> QFrame:
     return line
 
 
-def _form(page: QWidget, width: int | None = 440) -> QFormLayout:
-    """A page's rows, laid out as the tool dialogs' are, at most *width* wide."""
-    body = QWidget()
-    if width is not None:
-        body.setMaximumWidth(width)
-    across = QHBoxLayout(page)
-    across.setContentsMargins(20, 20, 20, 20)
-    across.addWidget(body, 1)
-    if width is not None:
-        across.addStretch()
-    form = QFormLayout(body)
-    form.setContentsMargins(0, 0, 0, 0)
-    form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-    form.setHorizontalSpacing(12)
-    form.setVerticalSpacing(8)
-    return form
-
-
 class AppearancePage(QWidget):
     def __init__(self, dialog: SettingsDialog) -> None:
         super().__init__()
@@ -280,7 +252,7 @@ class AppearancePage(QWidget):
         align.setSpacing(8)
         align.addWidget(self.align_h)
         align.addWidget(self.align_v)
-        form = _form(self)
+        form = page_form(self)
         form.addRow("Theme:", theme_row)
         form.addRow("Application font:", self.app_font)
         form.addRow("Table font:", self.table_font)
@@ -501,332 +473,6 @@ class KeyboardPage(QWidget):
             self.fill()
 
 
-RETRO_TOOLS = frozenset({RETRO_PYTHON_TOOL, RETRO_CONFIG_TOOL})
-NETWORK_OFF_TIP = "Downloads are turned off by your IT department (machine policy)."
-#: the AiZynthFinder data download in progress, so a reopened Settings cannot start a second
-_retro_download = None
-#: the same, for REINVENT's priors
-_priors_download = None
-
-
-class ToolsPage(QWidget):
-    def __init__(self, dialog: SettingsDialog) -> None:
-        super().__init__()
-        self.dialog = dialog
-        self.edits: dict[str, QLineEdit] = {}
-        self.results: dict[str, QLabel] = {}
-        form = _form(self, width=None)
-        for tool in et.visible_tools():
-            edit = QLineEdit(dialog.user.tool_paths.get(tool.id, ""))
-            found = et.resolve(tool.id, type(dialog.user)()) if tool.names else None
-            edit.setPlaceholderText(f"Found: {found}" if found else "Not found")
-            edit.setToolTip(tool.help)
-            browse = QPushButton("Browse…")
-            browse.clicked.connect(lambda _c=False, t=tool: self.browse(t))
-            test = QPushButton("Test")
-            test.clicked.connect(lambda _c=False, t=tool: self.test(t.id))
-            result = QLabel()
-            result.setWordWrap(True)
-            result.hide()  # shown once Test has something to say
-            row = QHBoxLayout()
-            row.setSpacing(8)
-            row.addWidget(edit, 1)
-            if tool.id == RETRO_CONFIG_TOOL:
-                row.addWidget(self._download_button())
-            elif tool.id == GENERATE_PRIORS_TOOL:
-                row.addWidget(self._priors_button())
-            row.addWidget(browse)
-            row.addWidget(test)
-            box = QVBoxLayout()
-            box.addLayout(row)
-            box.addWidget(result)
-            label = QLabel(tool.title + ":")
-            label.setToolTip(tool.help)
-            form.addRow(label, box)
-            if dialog.lock(edit, f"tool_paths.{tool.id}"):
-                browse.setEnabled(False)
-                label.setText(LOCK + label.text())
-            edit.textChanged.connect(lambda text, t=tool.id: self._store(t, text))
-            self.edits[tool.id] = edit
-            self.results[tool.id] = result
-
-    def _store(self, tool_id: str, text: str) -> None:
-        if text.strip():
-            self.dialog.user.tool_paths[tool_id] = text.strip()
-        else:
-            self.dialog.user.tool_paths.pop(tool_id, None)
-
-    def browse(self, tool: et.ExternalTool) -> None:
-        start = self.edits[tool.id].text() or os.path.expanduser("~")
-        if tool.kind == "folder":
-            path = QFileDialog.getExistingDirectory(self, tool.title, start)
-        else:
-            path, _ = QFileDialog.getOpenFileName(self, tool.title, start)
-        if path:
-            self.edits[tool.id].setText(path)
-
-    def test(self, tool_id: str) -> tuple[bool, str]:
-        path = self.edits[tool_id].text().strip() or et.resolve(tool_id, self.dialog.user) or ""
-        if tool_id in RETRO_TOOLS:
-            ok, message = self._test_retro(tool_id)
-        elif tool_id in SIMULATE_TOOLS:
-            ok, message = self._test_openmm(tool_id)
-        elif tool_id in GENERATE_TOOLS:
-            ok, message = self._test_generate(tool_id)
-        else:
-            ok, message = et.test_tool(tool_id, path) if path else (False, "Not found.")
-        self.results[tool_id].setText(("✓ " if ok else "✗ ") + message)
-        self.results[tool_id].show()
-        return ok, message
-
-    def _test_retro(self, tool_id: str) -> tuple[bool, str]:
-        """Test AiZynthFinder itself: the interpreter must have it, the config must be local.
-
-        A plain ``--version`` would only prove the interpreter runs, so the worker is asked
-        for AiZynthFinder's version instead; testing the config checks it alongside.
-        """
-        from chemsuite.retro.runner import probe
-
-        python = self.edits[RETRO_PYTHON_TOOL].text().strip()
-        config = self.edits[RETRO_CONFIG_TOOL].text().strip()
-        if tool_id == RETRO_CONFIG_TOOL and not config:
-            return False, "Not found."
-        if not python:
-            return False, "Set the AiZynthFinder Python interpreter as well."
-        guard = QGuiApplication.setOverrideCursor, QGuiApplication.restoreOverrideCursor
-        guard[0](Qt.CursorShape.WaitCursor)  # importing AiZynthFinder takes a few seconds
-        try:
-            return probe(python, config if tool_id == RETRO_CONFIG_TOOL and config else None)
-        finally:
-            guard[1]()
-
-    def _test_openmm(self, tool_id: str) -> tuple[bool, str]:
-        """Test the OpenMM environment itself: a worker reports the versions and the platforms
-        a context can be made on."""
-        from chemsuite.macromolecule.simulate.config import (
-            WSL_EXE_TOOL,
-            WSL_TOOL,
-            Interpreter,
-            wsl_launcher,
-        )
-        from chemsuite.macromolecule.simulate.runner import probe
-
-        python = self.edits[tool_id].text().strip()
-        if not python:
-            return False, "Not set."
-        wsl = tool_id == WSL_TOOL
-        launcher = self.edits.get(WSL_EXE_TOOL)
-        found = Interpreter(python, wsl=wsl, launcher=wsl_launcher(
-            self.dialog.user, launcher.text() if launcher is not None else ""))  # fmt: skip
-        guard = QGuiApplication.setOverrideCursor, QGuiApplication.restoreOverrideCursor
-        guard[0](Qt.CursorShape.WaitCursor)  # OpenMM tries each platform: a few seconds
-        try:
-            return probe(found)
-        finally:
-            guard[1]()
-
-    def _test_generate(self, tool_id: str) -> tuple[bool, str]:
-        """Test the REINVENT environment itself: a worker reports REINVENT's own version.
-
-        ``et.test_tool`` cannot do it for the WSL entry, whose Linux path does not exist on
-        Windows, and a native ``--version`` would only prove the interpreter runs.
-        """
-        from chemsuite.generate.config import WSL_EXE_TOOL, WSL_TOOL, Interpreter, wsl_launcher
-        from chemsuite.generate.runner import probe
-
-        python = self.edits[tool_id].text().strip()
-        if not python:
-            return False, "Not set."
-        launcher = self.edits.get(WSL_EXE_TOOL)
-        found = Interpreter(python, wsl=tool_id == WSL_TOOL, launcher=wsl_launcher(
-            self.dialog.user, launcher.text() if launcher is not None else ""))  # fmt: skip
-        guard = QGuiApplication.setOverrideCursor, QGuiApplication.restoreOverrideCursor
-        guard[0](Qt.CursorShape.WaitCursor)  # importing torch takes a few seconds
-        try:
-            return probe(found)
-        finally:
-            guard[1]()
-
-    # -- REINVENT's prior models -----------------------------------------------------------------
-    def _priors_button(self) -> QPushButton:
-        from chemsuite.generate.download import approx_megabytes
-
-        self.priors_button = QPushButton("Download…")
-        self.priors_button.setToolTip(
-            f"Download REINVENT's prior models (about {approx_megabytes()} MB) from Zenodo "
-            "into a folder, and use that folder."
-        )
-        self.priors_button.clicked.connect(self.download_priors)
-        if self.dialog.hub.store.policy.get("network_allowed", True) is False:
-            self.priors_button.setEnabled(False)
-            self.priors_button.setToolTip(NETWORK_OFF_TIP)
-        elif self.dialog.hub.locked(f"tool_paths.{GENERATE_PRIORS_TOOL}"):
-            self.priors_button.setEnabled(False)
-            self.priors_button.setToolTip(LOCKED_TIP)
-        elif _priors_download is not None:
-            self.priors_button.setEnabled(False)
-        return self.priors_button
-
-    def download_priors(self) -> None:
-        from chemsuite.generate.download import approx_megabytes
-        from chemsuite.generate.priors import missing
-
-        current = self.edits[GENERATE_PRIORS_TOOL].text().strip()
-        start = str(Path(current).expanduser()) if current else os.path.expanduser("~")
-        folder = QFileDialog.getExistingDirectory(self, "Download REINVENT Priors To", start)
-        if not folder:
-            return
-        if missing(Path(folder)) and not ask.confirm(
-            self,
-            "Download REINVENT Priors",
-            f"Download about {approx_megabytes()} MB of prior models?",
-            "Download",
-            detail=f"To {folder}",
-        ):
-            return
-        self.start_priors_download(Path(folder))
-
-    def start_priors_download(self, folder: Path):
-        """Fetch the priors in the background; the folder is set once they are all there."""
-        global _priors_download
-        from chemsuite.generate.download import download_priors
-
-        from .jobs import CANCELLED, FAILED, QUEUE
-
-        jobs = self.dialog.jobs
-        result = self.results[GENERATE_PRIORS_TOOL]
-        if jobs is None:
-            result.setText("✗ Open Settings from a document window to download.")
-            result.show()
-            return None
-
-        def work(job):
-            return download_priors(folder, cancel=job.cancel_token, progress=job.report)
-
-        def done(fetched) -> None:
-            def store(settings) -> None:
-                settings.tool_paths[GENERATE_PRIORS_TOOL] = str(folder)
-
-            settings_hub().update(store)
-            job.set_summary(f"Fetched {len(fetched)} prior models")
-            if shiboken6.isValid(self) and self.dialog.isVisible():
-                self.edits[GENERATE_PRIORS_TOOL].setText(str(folder))
-                result.setText(f"✓ Downloaded; priors folder {folder}")
-                result.show()
-            jobs.message(f"REINVENT priors downloaded to {folder}", 8000)
-
-        def ended() -> None:
-            global _priors_download
-            _priors_download = None
-            if not shiboken6.isValid(self):
-                return
-            self.priors_button.setEnabled(True)
-            if job.state == FAILED:
-                last = (job.error_text or "").strip().splitlines()[-1:] or ["Download failed."]
-                result.setText("✗ " + (last[0].partition(": ")[2] or last[0]))
-            elif job.state == CANCELLED:
-                result.setText("✗ Cancelled; Download again resumes where it stopped.")
-
-        job = jobs.run("Downloading REINVENT priors…", work, done, lane=QUEUE)
-        _priors_download = job
-        job.done.connect(ended)
-        self.priors_button.setEnabled(False)
-        result.setText("Downloading…")
-        result.show()
-        return job
-
-    # -- AiZynthFinder's public data -------------------------------------------------------------
-    def _download_button(self) -> QPushButton:
-        self.download_button = QPushButton("Download…")
-        self.download_button.setToolTip(
-            "Download AiZynthFinder's public USPTO policies and ZINC stock (about 1.5 GB) "
-            "into a folder, and use the config.yml written beside them."
-        )
-        self.download_button.clicked.connect(self.download)
-        if self.dialog.hub.store.policy.get("network_allowed", True) is False:
-            self.download_button.setEnabled(False)
-            self.download_button.setToolTip(NETWORK_OFF_TIP)
-        elif self.dialog.hub.locked(f"tool_paths.{RETRO_CONFIG_TOOL}"):
-            self.download_button.setEnabled(False)
-            self.download_button.setToolTip(LOCKED_TIP)
-        elif _retro_download is not None:
-            self.download_button.setEnabled(False)
-        return self.download_button
-
-    def download(self) -> None:
-        current = self.edits[RETRO_CONFIG_TOOL].text().strip()
-        start = str(Path(current).expanduser().parent) if current else os.path.expanduser("~")
-        folder = QFileDialog.getExistingDirectory(self, "Download AiZynthFinder Data To", start)
-        if not folder:
-            return
-        from chemsuite.retro.download import missing
-
-        if missing(Path(folder)) and not ask.confirm(
-            self,
-            "Download AiZynthFinder Data",
-            "Download about 1.5 GB of models and stock?",
-            "Download",
-            detail=f"To {folder}",
-        ):
-            return
-        self.start_download(Path(folder))
-
-    def start_download(self, folder: Path):
-        """Fetch the data in the background; the config path is set when it is written."""
-        global _retro_download
-        from chemsuite.retro.download import download_public_data
-
-        from .jobs import CANCELLED, FAILED, QUEUE
-
-        jobs = self.dialog.jobs
-        result = self.results[RETRO_CONFIG_TOOL]
-        if jobs is None:
-            result.setText("✗ Open Settings from a document window to download.")
-            result.show()
-            return None
-
-        def work(job):
-            return download_public_data(folder, cancel=job.cancel_token, progress=job.report)
-
-        def done(path: Path) -> None:
-            def store(settings) -> None:
-                settings.tool_paths[RETRO_CONFIG_TOOL] = str(path)
-
-            settings_hub().update(store)
-            job.set_summary(f"Wrote {path}")
-            if shiboken6.isValid(self) and self.dialog.isVisible():
-                self.edits[RETRO_CONFIG_TOOL].setText(str(path))
-                result.setText(f"✓ Downloaded; config {path}")
-                result.show()
-            jobs.message(f"AiZynthFinder data downloaded; config set to {path}", 8000)
-
-        def ended() -> None:
-            global _retro_download
-            _retro_download = None
-            if not shiboken6.isValid(self):
-                return
-            self.download_button.setEnabled(True)
-            if job.state == FAILED:
-                last = (job.error_text or "").strip().splitlines()[-1:] or ["Download failed."]
-                result.setText("✗ " + (last[0].partition(": ")[2] or last[0]))
-            elif job.state == CANCELLED:
-                result.setText("✗ Cancelled; Download again resumes where it stopped.")
-
-        job = jobs.run("Downloading AiZynthFinder data…", work, done, lane=QUEUE)
-        _retro_download = job
-        job.done.connect(ended)
-        self.download_button.setEnabled(False)
-        result.setText("Downloading…")
-        result.show()
-        return job
-
-    def reset(self) -> None:
-        for tool_id, edit in self.edits.items():
-            if edit.isEnabled():
-                edit.clear()
-                self.dialog.user.tool_paths.pop(tool_id, None)
-
-
 class GeneralPage(QWidget):
     def __init__(self, dialog: SettingsDialog) -> None:
         super().__init__()
@@ -859,7 +505,7 @@ class GeneralPage(QWidget):
             "while chemsuite is not in front."
         )
         self.status_bar = QCheckBox("Show the status bar")
-        form = _form(self)
+        form = page_form(self)
         form.addRow("Window:", self.status_bar)
         form.addRow("Processor cores:", self.workers)
         form.addRow("3D graphics:", self.graphics)

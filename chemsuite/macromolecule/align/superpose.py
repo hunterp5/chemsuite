@@ -23,7 +23,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from chemsuite.superpose.kabsch import fit as kabsch_fit
+from chemsuite.kabsch import fit as kabsch_fit
 
 from ..structure.model import AMINO, NUCLEIC, Structure
 from ..structure.sequence import ChainSequence

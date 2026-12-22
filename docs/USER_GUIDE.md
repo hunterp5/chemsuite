@@ -3183,7 +3183,7 @@ named, since its movement is then not its own.
 | **Water in Frames** (Output) | Keep | Frames hold the whole box, so the water can be shown and studied later. Unticked, they hold the complex alone, about a tenth the size. |
 | **Seed** (More Options) | Random | The thermostat's seed. The same seed on the same machine repeats a run. |
 | **Minimization** (More Options) | 5000 | The most iterations of the minimization in the box (0 skips it). |
-| **Platform** (More Options) | Auto | Where OpenMM runs. Auto takes the fastest that works; the platforms, and each GPU where there are several ("CUDA · 1: …"), are listed once OpenMM has run this session (or after Edit ▸ Settings ▸ External ▸ Test). |
+| **Platform** (More Options) | Auto | Where OpenMM runs. Auto takes the fastest that works; the platforms, and each GPU where there are several ("CUDA · 1: …"), are listed once OpenMM has run this session (or after **Test** under the viewer's Settings ▸ External). |
 
 The settings are remembered until chemsuite closes. A run waits only for another run, never for
 the rest of chemsuite's work, so the table and the viewer stay free while it goes. Only one run
@@ -3741,7 +3741,7 @@ too to score a pose moved by hand in the sketcher.
 **MM/GBSA** is not a docking score: it puts each pose back into the *prepared* protein and
 evaluates a force field (Amber's GBn2 implicit solvent) over the whole complex, in the same
 OpenMM environment minimization and dynamics use, so **Prepare** the protein first — until it
-is prepared, and until OpenMM is set up under **Edit ▸ Settings ▸ External**, the choice is
+is prepared, and until OpenMM is set up under the viewer's **Settings ▸ External**, the choice is
 greyed out with the reason as its tooltip. It scores poses kept with the protein, not a table
 column, and it costs seconds a pose rather than milliseconds. What it reports is an
 **MM/GBSA ΔE** — the column, the clipboard and the table column are all named that, never
@@ -4195,7 +4195,7 @@ uses it.
    `chemsuite-openmm` in Miniforge's `envs` folder.
    On Windows and macOS, the file's first lines give one more command, which installs
    `openmmforcefields`. The environment takes about 3.5 GB.
-3. In **Edit ▸ Settings ▸ External**, set **OpenMM Python** to that environment's `python`
+3. In the Protein Viewer's **Settings ▸ External**, set **OpenMM Python** to that environment's `python`
    and press **Test**. It reports the OpenMM, openmmforcefields and OpenFF versions and each
    platform a calculation can run on: **CUDA** on an NVIDIA graphics card, **OpenCL**, **CPU**.
 
@@ -5519,7 +5519,7 @@ to be the Help menu: **User Guide**, **Log Folder** and **About**.
 |---|---|
 | Theme | Theme: Automatic (chemsuite's own look, light or dark as your computer is set, following it when it changes), Light and Dark (the same look, fixed), System (your computer's own buttons and fields, in its light or dark mode), Groovy (a random colorful palette) or a custom theme. Switching repaints every open window and panel in the new colors. Also the application and table fonts, text alignment and structure row height. |
 | Hotkeys | Change any command's shortcut. |
-| External | Paths to the optional programs chemsuite runs: AiZynthFinder (its Python and config), [OpenMM](#setting-up-openmm) (its Python, or on Windows a Python inside WSL), [REINVENT](#generate-molecules) (its Python, or one inside WSL, and its priors folder) and, on Windows, the WSL that runs them, each with a **Test** button. Tools that need a missing program are grayed out, and their tooltip says why. |
+| External | Paths to the optional programs this window runs, each with a **Test** button. In the table: AiZynthFinder (its Python and config), [REINVENT](#generate-molecules) (its Python, or one inside WSL, and its priors folder) and, on Windows, the WSL that runs it. In the Protein Viewer (its own **Settings** menu): [OpenMM](#setting-up-openmm) (its Python, or on Windows a Python inside WSL) and, on Windows, WSL. Tools that need a missing program are grayed out, and their tooltip says why. |
 | General | Whether to show the status bar, processor cores to use (0 = automatic: one per physical core but one, and fewer when the computer is short of memory, so the window and other programs stay responsive; a change applies the next time the workers start), 3D graphics (Automatic, Software on Windows and Linux, or Off; takes effect after a restart), recent files to keep, and whether a long job that finishes in the background posts a desktop notification. Background workers run at below-normal priority with one thread each. They close a minute after the last job ends, giving their memory back (the next job starts them again), and when chemsuite closes, even after a crash. |
 
 Your IT department can fix some settings for everyone. Those are shown grayed out with a

@@ -129,7 +129,7 @@ def pocket(ctx: ViewerContext) -> Pocket | str:
 def row_smiles(ctx: ViewerContext, session) -> str:
     """The bond orders of the pose the viewer shows, from its row's molecule; "" where there
     is no pose or the row has no molecule to give them."""
-    from ..rows import mol_of
+    from ..columns import mol_of
 
     if session.pose is None or session.pose_row is None:
         return ""
