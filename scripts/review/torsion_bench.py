@@ -282,7 +282,10 @@ def run_energy(library: Path, limit: int | None, half: str | None, per: int) -> 
                 )
             )
             coarse.append(
-                apart(profile.energies, energy.for_torsion(mol, t, lib, points=36).energies)
+                apart(
+                    profile.energies,
+                    energy.for_torsion(mol, t, lib, points=histogram.BINS).energies,
+                )
             )
     rel = np.array([p[0] for p in pairs])
     kcal = np.array([p[1] for p in pairs])
@@ -297,7 +300,7 @@ def run_energy(library: Path, limit: int | None, half: str | None, per: int) -> 
         "seconds_per_bond": spread(seconds),
         "kcal_apart_from_shifted_starts": spread(walked),
         "kcal_apart_from_one_way": spread(one_way),
-        "kcal_apart_from_36_points": spread(coarse),
+        "kcal_apart_from_every_bin": spread(coarse),
         "pose_kcal": spread([float(k) for k in kcal]),
         "crystal_green_above_3_kcal": round(float((kcal[green] > 3.0).mean()), 4)
         if green.any()

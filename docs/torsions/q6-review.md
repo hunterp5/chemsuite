@@ -91,25 +91,49 @@ are each also an assert in `tests/torsions/test_energy.py`, so they hold on ever
 suite; the five below them are measured by the bench, since they are distributions over many
 ligands rather than facts about one molecule.
 
-| Gate | Frozen | Half A | Half B |
-|---|---|---|---|
-| Butane: gauche above anti, kcal/mol | 0.5 to 1.5 | 0.84 | — |
-| Butane: syn > 120° eclipsed > gauche > anti | ordered | ordered | — |
-| Amide: lowest angle planar, the other planar angle within | 4 kcal/mol | 2.17 | — |
-| Amide: 90° out of plane | > 10 kcal/mol | 11.74 | — |
-| Biphenyl: minimum off plane | 20° to 70° | 52.5° | — |
-| Biphenyl: both planar angles | > 2 kcal/mol | 3.58 | — |
-| Start-dependence, median | ≤ 0.5 kcal/mol | 0.166 | — |
-| Start-dependence, p90 | ≤ 5 kcal/mol | 4.089 | — |
-| Seconds per bond, median | ≤ 2 s | 1.595 | — |
-| Seconds per bond, p90 | ≤ 6 s | 4.775 | — |
-| Crystal pose above the scan's minimum, median | ≤ 2.5 kcal/mol | 1.609 | — |
+Half B: 119 bonds, one per ligand, median 23 heavy atoms (half A's were 20, max 44 against 36),
+`torsion_bench.py energy chemsuite/torsions/data/torsions-1.npz --half B --limit 120`.
 
-Half B is being measured by `torsion_bench.py energy chemsuite/torsions/data/torsions-1.npz
---half B --limit 120`; the column is filled from that run.
+| Gate | Frozen | Half A | Half B | |
+|---|---|---|---|---|
+| Butane: gauche above anti, kcal/mol | 0.5 to 1.5 | 0.84 | 0.84 | pass |
+| Butane: syn > 120° eclipsed > gauche > anti | ordered | ordered | ordered | pass |
+| Amide: lowest angle planar, the other planar angle within | 4 kcal/mol | 2.17 | 2.17 | pass |
+| Amide: 90° out of plane | > 10 kcal/mol | 11.74 | 11.74 | pass |
+| Biphenyl: minimum off plane | 20° to 70° | 52.5° | 52.5° | pass |
+| Biphenyl: both planar angles | > 2 kcal/mol | 3.58 | 3.58 | pass |
+| Start-dependence, median | ≤ 0.5 kcal/mol | 0.166 | 0.293 | pass |
+| Start-dependence, p90 | ≤ 5 kcal/mol | 4.089 | **5.44** | **miss** |
+| Seconds per bond, median | ≤ 2 s | 1.595 | **3.026** | **miss, contended** |
+| Seconds per bond, p90 | ≤ 6 s | 4.775 | **12.046** | **miss, contended** |
+| Crystal pose above the scan's minimum, median | ≤ 2.5 kcal/mol | 1.609 | 1.263 | pass |
 
-**Reported, not gated.** On half A, **20% of crystal bonds the library grades green sit above 3
-kcal/mol** on the profile. That number is the whole point of the feature rather than a fault in
+The six shape gates are molecule facts, identical on both halves by construction; they are listed
+twice only so the table reads as one set.
+
+**Three gates miss, and the two kinds of miss are not the same.**
+
+- **Start-dependence p90, 5.44 against 5.** A real miss: energies are deterministic, so no amount
+  of re-running changes it. Half B's ligands are the larger ones (median 23 heavy atoms against
+  20), and the flexible tail is exactly where a relaxed scan struggles. Either the threshold was
+  set one half too optimistically, or the method needs a third start; **not resolved here, and
+  not quietly relaxed.**
+- **Both speed gates, by a wide margin.** These are *not* clean measurements. Another session held
+  six worker processes on this twelve-core machine for most of the run, and was running `pytest
+  -n 8` when it finished. Wall-clock seconds under that load say little about what a user sees.
+  Half B is also the larger half. **The speed gates must be re-measured on a quiet machine before
+  anyone judges them**, and until then the half-A figures (1.595 s median, 4.775 s p90, measured
+  uncontended) are the better estimate of the real cost.
+
+One bench metric was broken when 36 points became the default: it compared the default against
+`points=36`, which is the same setting, and so reported 0.0 throughout. It now compares against
+all 72 bins (`kcal_apart_from_every_bin`). The 36-against-72 figure quoted above is from half A,
+measured before the default changed, and still stands.
+
+**Reported, not gated.** On half A **20% of crystal bonds the library grades green sit above 3
+kcal/mol** on the profile, and on half B 21% of 100 green bonds. Half B also had 3 red bonds, and
+**none of them read under 1 kcal/mol**: where the statistics call an angle almost unseen, the
+force field agrees it costs, which is the agreement worth having. That number is the whole point of the feature rather than a fault in
 it: those are the bonds where the statistics and the molecule disagree, which is what the second
 curve exists to show. It is reported each time and never gated, because gating it would be
 gating on how often the two sources of truth agree.
