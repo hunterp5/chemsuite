@@ -160,7 +160,9 @@ def test_prepare_and_minimise_adds_two_proteins_in_one_step(opened, qtbot, fake)
     assert workspace.prepared("1CRN-prep") is not None
     panel = viewer_context(opened).find_panel(REPORT_ID)
     assert isinstance(panel, PrepareReportPanel) and panel.report.protein == "1CRN-min"
-    assert any(row.text.startswith("Heavy atoms moved") for row in panel.report.rows)
+    assert any(row.label == "RMSD" for row in panel.report.rows)
+    moved = [row.text for row in panel.report.rows if row.text.startswith("Moved")]
+    assert moved and all(text.endswith(" Å") for text in moved)  # the distance alone
     assert table.history.undo_label == "Prepare and minimize 1CRN"
     table.undo()
     assert list(table.assets) == ["1CRN"] and shown(opened, "1CRN")
@@ -210,7 +212,7 @@ def test_minimise_adds_the_minimised_protein_beside_the_prepared_one(opened, qtb
     record = workspace.prepared("1CRN-min")
     assert record is not None and record.matches(s) and record.minimised is not None
     report = workspace.report("1CRN-min")
-    assert report is not None and report.rows[0].text.startswith("Energy")
+    assert report is not None and report.rows[0].label == "Energy"
     # never minimised twice: the restraints would hold it to the first result, not the deposit
     assert minimise.problem(ctx, "1CRN-min", MinimiseSettings()) == (
         "1CRN-min is minimized already: minimize 1CRN instead"

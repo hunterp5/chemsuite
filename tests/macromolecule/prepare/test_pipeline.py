@@ -360,7 +360,7 @@ def test_only_rotors_with_something_to_decide_are_reported(lysozyme) -> None:
         assert f.warn
     free = sum(1 for c in rotors if c.energy > pipeline.BONDED)
     (line,) = [f for f in done.report if f.label == "Rotors"]
-    assert line.text.endswith(f": {free}") and not line.warn  # free to spin: nothing to check
+    assert line.text == f"{free} free to spin" and not line.warn  # free to spin: nothing to check
 
 
 # -- loops (docs/LOOPS_PLAN.md L2) -------------------------------------------------------------

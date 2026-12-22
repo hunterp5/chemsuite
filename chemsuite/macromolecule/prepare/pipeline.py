@@ -643,7 +643,7 @@ def _site_findings(
         close = warns(c, fraction, ambiguous)
         what = {sites.AMIDE: "Amide", sites.HIS: "His", sites.ROTOR: "Rotor",
                 sites.ACID: "Acid"}[c.site.kind]  # fmt: skip
-        text = f"{what}: {state.label}" + (f" (next best within {c.gap:.1f})" if close else "")
+        text = f"{what}: {state.label}" + (" (near tie)" if close else "")
         if fraction is not None:
             text = f"{what}: {state.label}, {fraction:.0%} protonated"
         found.append(Finding(SITE, s.residue_label(c.site.residue), text, warn=close,
@@ -675,7 +675,7 @@ def _rotor_finding(choices: list[solve.Choice]) -> list[Finding]:
                if c.site.kind == sites.ROTOR and c.energy > BONDED)  # fmt: skip
     if not free:
         return []
-    text = f"Hydroxyl and amine hydrogens with no hydrogen bond: {free}"
+    text = f"{free} free to spin"
     return [Finding(SITE, "Rotors", text)]
 
 
@@ -685,4 +685,4 @@ def _water_finding(choices: list[solve.Choice]) -> list[Finding]:
     oriented = sum(1 for c in choices if c.site.kind == sites.WATER)
     if not oriented:
         return []
-    return [Finding(SITE, "Waters", f"Waters near ligands oriented: {oriented}")]
+    return [Finding(SITE, "Waters", f"{oriented} oriented near ligands")]

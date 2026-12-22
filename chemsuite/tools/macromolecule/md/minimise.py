@@ -228,8 +228,11 @@ def record_of(new: str, source: str, record: PreparedRecord, relaxed: Relaxed) -
                    minimised=minimised)  # fmt: skip
 
 
-def _contact(c: Contact | None) -> str:
-    return "none" if c is None else f"{c.a} – {c.b}, {c.distance:.2f} Å"
+def _contacts(before: Contact | None, after: Contact | None) -> str:
+    """The closest contact's distance before and after, and the atoms it is between now."""
+    was, now = (f"{c.distance:.2f}" if c is not None else "none" for c in (before, after))
+    text = f"{was} → {now} Å" if after is not None else f"{was} → {now}"
+    return f"{text}, {after.a} – {after.b}" if after is not None else text
 
 
 def report_of(new: str, relaxed: Relaxed, ph: float) -> PrepareReport:
@@ -238,25 +241,26 @@ def report_of(new: str, relaxed: Relaxed, ph: float) -> PrepareReport:
     zooms to it), and what it was run with."""
     s, result, settings = relaxed.structure, relaxed.done.result, relaxed.settings
     where = {s.residue_label(r): r for r in range(s.n_residues)}
-    rows = [Row("Minimized", f"Energy {result.energy_before:,.0f} → "
+    rows = [Row("Energy", f"{result.energy_before:,.0f} → "
                 f"{result.energy_after:,.0f} kJ/mol")]  # fmt: skip
     rows += [Row("Minimized", text, True) for text in result.warnings(settings.rmsd_limit)]
-    moved = f"Heavy atoms moved {result.rmsd:.2f} Å (RMSD)"
+    moved = f"{result.rmsd:.2f} Å"
     if result.rmsd_pocket is not None:
         moved += f", pocket {result.rmsd_pocket:.2f} Å"
     if result.rmsd_ligand is not None:
         moved += f", ligand {result.rmsd_ligand:.2f} Å"
-    rows.append(Row("Minimized", moved))
-    rows.append(Row("Closest contact", f"Before: {_contact(result.contact_before)}; after: "
-                    f"{_contact(result.contact_after)}"))  # fmt: skip
+    rows.append(Row("RMSD", moved))
+    rows.append(Row("Closest contact",
+                    _contacts(result.contact_before, result.contact_after)))  # fmt: skip
     if result.max_force_atom:
         residue = result.max_force_atom.rsplit("/", 1)[0]
-        rows.append(Row(residue, f"Largest force left: {result.max_force:,.0f} kJ/mol/nm on "
+        rows.append(Row(residue, f"Max force {result.max_force:,.0f} kJ/mol/nm, "
                         f"{result.max_force_atom.rsplit('/', 1)[-1]}",
                         residue=where.get(residue, -1)))  # fmt: skip
-    rows += [Row(label, f"Moved {distance:.2f} Å, the most of any residue"
-                 if i == 0 else f"Moved {distance:.2f} Å", residue=where.get(label, -1))
-             for i, (label, distance) in enumerate(result.moved_most)]  # fmt: skip
+    rows += [
+        Row(label, f"Moved {distance:.2f} Å", residue=where.get(label, -1))
+        for label, distance in result.moved_most
+    ]
     ff = settings.forcefield()
     charges = sorted({model for _label, model, _q in result.charges if model})
     used = f"{ff.protein} + {ff.water} + {ff.small_molecule}, {ff.solvent}"

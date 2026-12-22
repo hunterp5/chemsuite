@@ -2963,7 +2963,8 @@ or minimized copy (**X-prep**, **X-min**), the residue's atoms are also drawn fa
 were in the protein it was made from, when they moved: a flipped amide or His, or a
 minimization's shift. A protein prepared in place has nothing left to compare with, so it
 shows no ghost. Hydroxyl and amine hydrogens with nothing to bind to
-are free to spin, so they are counted in one line rather than listed. The panel's title gives
+are free to spin, so they are counted in one line rather than listed. The panel opens narrow;
+hover over a line cut short to read it whole. Its title gives
 the pH and the structure's net charge; right-click (or Ctrl+C) copies the report as text. The
 report is saved with the session and comes back with it.
 
@@ -3071,8 +3072,9 @@ they are remembered until chemsuite closes.
 
 The **report** of a minimized protein gives the energy before and after, how far the heavy
 atoms moved (RMSD overall, in the pocket — the deposited atoms within 5 Å of a small molecule
-— and of the ligand), the closest contact before and after, where the largest force is left,
-the five residues that moved most (click one to zoom to it), the force fields and ligand
+— and of the ligand), the closest contact's distance before
+and after and the atoms it is between now, where the largest force is left, the five
+residues that moved most (click one to zoom to it), the force fields and ligand
 charges used, the platform, the time and the OpenMM version. A run that ends beyond the RMSD
 Limit, or with two atoms closer than 2.2 Å, is marked ⚠. The report, and how the protein was
 prepared and minimized, are saved with the session.

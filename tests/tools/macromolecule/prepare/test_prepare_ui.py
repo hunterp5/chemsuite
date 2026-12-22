@@ -25,8 +25,8 @@ import pytest
 from chemsuite.macromolecule.prepare import pipeline, sites
 from chemsuite.macromolecule.structure import edit, store
 from chemsuite.macromolecule.ui.panel import MacromoleculePanel
+from chemsuite.macromolecule.ui.report import PANE_WIDTH, PrepareReportPanel
 from chemsuite.macromolecule.ui.report import TOOL_ID as REPORT_ID
-from chemsuite.macromolecule.ui.report import PrepareReportPanel
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.prepare import prepare_dialog, prepare_options
 from tests.gui import gui, viewer_context
@@ -282,9 +282,17 @@ def test_the_warned_lines_are_marked_and_counted(opened, qtbot) -> None:
     warned = [i for i, row in enumerate(panel.report.rows) if row.warn]
     for i in warned:
         assert panel.rows.topLevelItem(i).text(0) == "⚠"
-    assert f"net charge {panel.report.net_charge:+d}" in panel.title()
+    assert f"charge {panel.report.net_charge:+d}" in panel.title()
     assert f"pH {panel.report.ph:g}" in panel.title()
-    assert panel.copy_text().startswith("Residue\tWhat was done")
+    assert panel.copy_text().startswith("Residue\tResult")
+    for i, row in enumerate(panel.report.rows):  # a line cut short is whole in its tooltip
+        assert panel.rows.topLevelItem(i).toolTip(2) == row.text
+
+
+def test_the_report_opens_narrow(opened, qtbot) -> None:
+    panel = prepared(opened, qtbot)
+    qtbot.wait(50)
+    assert PANE_WIDTH <= panel.width() <= PANE_WIDTH + 10
 
 
 def test_the_report_comes_back_with_the_document(opened, qtbot) -> None:

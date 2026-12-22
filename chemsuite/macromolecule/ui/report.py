@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem,
 )
 
+from chemsuite.app.shell.look import warning_color
 from chemsuite.app.widgets.panel import ToolPanel
 from chemsuite.macromolecule.workspace.reports import PrepareReport
 
@@ -44,13 +45,16 @@ from .pane_layout import fill_pane
 #: the tool that reopens this panel with the document
 TOOL_ID = "protein-prepare"
 WARN = "⚠"
-HEADERS = ("", "Residue", "What was done")
+HEADERS = ("", "Residue", "Result")
+#: px: the longest common lines fit; a longer one is cut short, whole in its tooltip
+PANE_WIDTH = 320
 
 
 class PrepareReportPanel(ToolPanel):
     """One line per finding or decision of a preparation."""
 
     tool_id = TOOL_ID
+    opens_narrow = True  # short lines: more width would only be taken from the view
 
     def __init__(
         self,
@@ -59,6 +63,7 @@ class PrepareReportPanel(ToolPanel):
         stop: Callable[[], None] | None = None,
     ) -> None:
         super().__init__()
+        self.setMinimumWidth(PANE_WIDTH)
         self.report = report
         self._select = select
         self._stop = stop
@@ -92,15 +97,16 @@ class PrepareReportPanel(ToolPanel):
         for row in report.rows:
             item = QTreeWidgetItem([WARN if row.warn else "", row.label, row.text])
             item.setData(0, Qt.ItemDataRole.UserRole, row.residue)
+            item.setToolTip(2, row.text)
             if row.warn:
-                item.setForeground(0, Qt.GlobalColor.darkYellow)
-                item.setToolTip(0, "Worth checking: the next best choice was nearly as good")
+                item.setForeground(0, warning_color(self.palette()))
+                item.setToolTip(0, "Worth checking")
             self.rows.addTopLevelItem(item)
         self.titleChanged.emit(self.title())
 
     def title(self) -> str:
         report = self.report
-        return f"Prepare: {report.protein} · pH {report.ph:g} · net charge {report.net_charge:+d}"
+        return f"Prepare: {report.protein} · pH {report.ph:g} · charge {report.net_charge:+d}"
 
     def copy_text(self) -> str:
         """The report as lines of text, on the clipboard."""
