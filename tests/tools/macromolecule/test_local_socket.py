@@ -133,6 +133,28 @@ print(heard)
     assert ended(qtbot, process) == str([last])
 
 
+def test_the_viewer_asks_about_each_row_as_it_hears_of_it(window, viewer, qtbot) -> None:
+    """As the workbench does: it waits for an answer inside the news that made it ask."""
+    from chemsuite.app.document.tools import ToolContext
+
+    process, _link = viewer("""
+heard = []
+stop = table.watch_current(lambda id: heard.append(table.row(id).id))
+table.tell("ready")
+until(lambda: len(heard) == 1)
+table.tell("again")
+until(lambda: len(heard) == 2)
+print(heard)
+""")
+    said = window.statusBar().currentMessage
+    ids = [int(id) for id in window.workspace.table.oids[-2:]]
+    qtbot.waitUntil(lambda: "ready" in said(), timeout=20_000)
+    ToolContext(window).set_current_oid(ids[0])
+    qtbot.waitUntil(lambda: "again" in said(), timeout=20_000)
+    ToolContext(window).set_current_oid(ids[1])
+    assert ended(qtbot, process) == str(ids)
+
+
 def test_both_can_ask_at_once(window, viewer, qtbot) -> None:
     """The table waits for the viewer while the viewer waits for the table to add a row."""
     process, link = viewer("""
@@ -143,7 +165,8 @@ print(table.counts().all)
     rows = len(window.workspace.table)
     asked = remote.RemoteViewer(link)
     assert asked.ligand_refs() == [LigandRef("1ATP", "kinase", "E/ATP 355")]
-    assert len(window.workspace.table) == rows + 1  # held until the answer was in, then made
+    assert len(window.workspace.table) == rows  # not in the middle of the command that asked
+    qtbot.waitUntil(lambda: len(window.workspace.table) == rows + 1, timeout=10_000)
     assert ended(qtbot, process) == str(rows + 1)
 
 

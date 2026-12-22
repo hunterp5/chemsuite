@@ -18,8 +18,8 @@
 
 Either end may ask the other something and waits for the answer (:meth:`Link.call`), or tell it
 that something changed (:meth:`Link.tell`). Both can be waiting at once: an end that waits still
-answers what only reads, and keeps changes and news until its own answer is in, so neither end
-blocks the other and nothing is changed in the middle of a command.
+answers what only reads, and keeps changes and news until the command that waited is over, so
+neither end blocks the other and nothing is changed in the middle of a command.
 
 What carries the bytes is a :class:`Carrier`: :func:`loopback` within one program,
 :mod:`.local_socket` between two.
@@ -61,6 +61,10 @@ class Carrier(Protocol):
 
     def wait(self, seconds: float) -> bool:
         """Block until something arrived (and was fed), at most *seconds*: whether it did."""
+        ...
+
+    def later(self, run: Callable[[], None]) -> None:
+        """Call *run* once the command that is waiting now is over."""
         ...
 
     def close(self) -> None: ...
@@ -123,8 +127,8 @@ class Link:
             done, result = self._answers.pop(number)
         finally:
             self._awaited.discard(number)
-            if not self._awaited:
-                self._take_held()
+            if self._held and not self._awaited and self._carrier is not None:
+                self._carrier.later(self._take_held)
         if not done:
             raise BridgeError(str(result))
         check(result, signature(method)[1], name)
@@ -201,7 +205,7 @@ class Link:
         elif kind in ("done", "failed"):
             if message[1] in self._awaited:
                 self._answers[message[1]] = (kind == "done", message[2])
-        elif self._awaited and not self._only_reads(message):
+        elif (self._awaited or self._held) and not self._only_reads(message):  # in order
             self._held.append(message)
         else:
             self._act(message)
@@ -281,6 +285,9 @@ class _Near(Carrier):
 
     def wait(self, seconds: float) -> bool:
         return False  # nothing more is coming
+
+    def later(self, run: Callable[[], None]) -> None:
+        run()  # what it tells of, this very command did
 
     def close(self) -> None:
         self._other.close()

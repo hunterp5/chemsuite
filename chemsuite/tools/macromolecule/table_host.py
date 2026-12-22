@@ -17,7 +17,8 @@
 
 :class:`TableHost` is the viewer's :class:`~.context.ViewerContext` and :class:`TableBridge` its
 :class:`~.bridge.Bridge`, each over the ``ToolContext`` of the document the viewer was opened
-from. Neither keeps the table, which is replaced when another document opens in the window.
+from. A bridge belongs to the table it was made for: when another document opens in the window, it
+is closed rather than reaching the next one.
 
 The table's document holds none of the viewer's. It keeps a :class:`LinkedSession`: which session
 file its rows' proteins are in, and, while the window is open, that file as the viewer's document.

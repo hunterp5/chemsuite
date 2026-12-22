@@ -168,7 +168,8 @@ def _unpack(frame: bytes, text: int) -> list[Any]:
         message = _decode(encoded, parts)
     except MessageError:
         raise
-    except (ValueError, TypeError, KeyError, IndexError, RecursionError) as error:
+    except (ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError,
+            RecursionError) as error:  # fmt: skip
         raise MessageError(f"a damaged message ({type(error).__name__})") from error
     if not isinstance(message, list):
         raise MessageError("a message is a list")

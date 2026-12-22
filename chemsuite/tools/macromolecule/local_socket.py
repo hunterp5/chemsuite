@@ -28,6 +28,7 @@ import logging
 import secrets
 from collections.abc import Callable
 
+from PySide6.QtCore import QTimer
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
 from .link import BridgeClosed, Carrier, Link
@@ -60,6 +61,9 @@ class SocketCarrier(Carrier):
                 # (what the signal has read already, or a goodbye with its last words)
                 return self._link.closed or bool(socket.bytesAvailable()) and self._read()
         return self._read()
+
+    def later(self, run: Callable[[], None]) -> None:
+        QTimer.singleShot(0, self._socket, run)
 
     def _read(self) -> bool:
         self._link.feed(self._socket.readAll().data())

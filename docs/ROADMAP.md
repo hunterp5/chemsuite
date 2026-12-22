@@ -935,7 +935,8 @@ bridge that only passes information back and forth.
     two of this user's programs, tested with a real second process, and is not opened by the app
     before S5. Nothing changed for the user. Not messages yet, for S5: opening the linked session,
     its save question and its file's path (`LinkedSession`), starting the other program, saying
-    that it has gone, and coming back to it.
+    that it has gone, coming back to it, and closing the socket when the table's document closes
+    (a closed document only refuses each call now).
   - **S5: two programs.** `chemsuite-viewer`, with its own start-up, Settings pages and log
     file; memory measured before the one-process path goes.
   - **S6: the common library.** Shared `app` code moves to `chemsuite/ui`, the viewer's commands

@@ -112,6 +112,9 @@ def _frame(text: bytes, rest: bytes = b"", *, magic=b"CSBR", version=messages.VE
         _frame(json.dumps([[{"v": "RowCounts", "f": {"all": "1", "shown": 1, "selected": 1}}],
                            []]).encode()),
         _frame(json.dumps([[{"x": 1}], []]).encode()),
+        _frame(json.dumps([[{"d": [1]}], []]).encode()),
+        _frame(json.dumps([[{"v": "RowCounts", "f": ["all", "shown", "selected"]}], []]).encode()),
+        _frame(json.dumps([[{"a": [0, "<f8", [0, 10**30]]}], [0]]).encode()),
     ],
 )  # fmt: skip
 def test_what_is_not_a_message_is_refused(data) -> None:
@@ -240,6 +243,9 @@ class Wire:
         self.next.pop(0)()
         return True
 
+    def later(self, run: Any) -> None:
+        self.after = run
+
     def close(self) -> None: ...
 
 
@@ -258,9 +264,18 @@ def test_while_waiting_reads_are_answered_and_changes_kept_for_later() -> None:
 
     wire.next.append(meanwhile)
     assert link.call(bridge.ViewerBridge.ligand_refs) == []
+    assert not fake.rows  # not before the command that asked is over
+    link.feed(pack(["call", 3, "tell", ["after it"]]))
+    assert not fake.rows  # nor out of its turn
+    wire.after()
     kinds = [read_one(data)[:2] for data in wire.sent]
-    assert kinds == [["call", 1], ["done", 2], ["done", 1]]  # asked, the read, then the change
-    assert done_first == [0] and fake.rows == [("tell", ("held",))]
+    assert kinds == [
+        ["call", 1],
+        ["done", 2],
+        ["done", 1],
+        ["done", 3],
+    ]
+    assert done_first == [0] and fake.rows == [("tell", ("held",)), ("tell", ("after it",))]
 
 
 def read_one(data: bytes) -> list[Any]:
