@@ -69,6 +69,7 @@ class LinkedSession(LinkedDocument):
         self.companion = Companion(lambda: serve_table(self.bridge), changed=self._followed)
         #: the file a viewer just started is to open, until it has
         self._opening = ""
+        self._named = False  # the viewer here has had a session file open
         #: told when the viewer comes, goes or opens another session
         self._heard: list[Callable[[], None]] = []
 
@@ -94,15 +95,15 @@ class LinkedSession(LinkedDocument):
             return
         if self.companion.is_starting:
             return
-        path = self.path
+        path, starting = self.path, "Starting the Protein Viewer…"
         if path is not None and not path.is_file():
-            self._tools.show_message(f"Could not find the session file {path.name}")
+            starting = f"Could not find the session file {path.name}: the viewer starts empty"
             path = None
         if path is not None and self.companion.find(str(path)):
             self.companion.forward()
             return
         self._opening = str(path) if path is not None else ""
-        self._tools.show_message("Starting the Protein Viewer…")
+        self._tools.show_message(starting)
         self.companion.start(self._tools.show_message)
 
     def meet(self, id: str) -> None:
@@ -116,6 +117,8 @@ class LinkedSession(LinkedDocument):
             if self._opening and not companion.session:
                 companion.open(self._opening)
             self._keep(companion.session)
+        else:
+            self._named = False
         for heard in list(self._heard):
             heard()
 
@@ -126,10 +129,10 @@ class LinkedSession(LinkedDocument):
 
     def _keep(self, session: str) -> None:
         """The viewer has the file *session* open ("": none that is saved)."""
-        if self._opening:
-            if not session:  # not yet, or it could not be opened: the link stays
-                return
-            self._opening = ""
+        if not session and not self._named:  # nothing was saved or opened in it: the link stays
+            return
+        self._named = bool(session)
+        self._opening = ""
         if session == self._link or (session and session == str(self.path)):
             return
         self._link = session

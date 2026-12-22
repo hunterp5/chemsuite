@@ -61,14 +61,39 @@ def joined(tables: Sequence[dict[str, list]], labels: Sequence[str]) -> dict[str
     return out
 
 
-def show(
+def show(ctx: ViewerContext, records, each, components, *, fresh: bool) -> list[str]:
+    """Color the protein by several runs and keep their modes to play, in the viewer; returns
+    what to say. *each* holds a run's results, its scores on the joint *components* among
+    them, and its Overviews."""
+    session_ = outputs._session(ctx)
+    protein = records[0].protein
+    results = [found for found, _o in each]
+    now = session_.display(protein)
+    modes.remember(protein, now.structure if fresh and now is not None else None,
+                   tuple(components) if fresh else ())  # fmt: skip
+    overviewed = [item for _r, items in each for item in items]
+    mean = averaged(results)
+    wants_color = any(m.get("color") for m, _f, _r in overviewed) or outputs._wants_color(mean)
+    if not fresh and (wants_color or any(rows for _m, _f, rows in overviewed)):
+        return [f"{protein} changed meanwhile, so it was not colored and no cluster rows were "
+                "added"]  # fmt: skip
+    said = []
+    for record, (_r, items) in zip(records, each, strict=True):
+        for measure, found, rows in items:
+            said.extend(outputs._overview(session_, record, measure, found, rows))
+    said.extend(outputs._color(session_, protein, mean))
+    if wants_color:
+        said.append("colors are averaged over the runs")
+    if components:
+        said.append("its modes can be played from the pane")
+    return said
+
+
+def open_tables(
     ctx: ViewerContext, records, labels: Sequence[str], each, components, correlations, *,
     fresh: bool,
-) -> list[str]:  # fmt: skip
-    """Open the tables of several runs (*each* holds a run's results, its scores on the joint
-    *components* among them, and its Overviews), color the protein and add each run's cluster
-    rows; returns what to say."""
-    session_ = outputs._session(ctx)
+) -> None:  # fmt: skip
+    """Open the tables of several runs, and add each one's cluster rows."""
     protein = records[0].protein
     name = f"{len(records)} runs of {protein}"
     results = [found for found, _o in each]
@@ -89,25 +114,10 @@ def show(
                                        correlations=tuple(correlations)), name)  # fmt: skip
     if first.series:
         outputs.summary_table(ctx, joined([r.summary_columns() for r in results], labels), name)
-    now = session_.display(protein)
-    modes.remember(protein, now.structure if fresh and now is not None else None,
-                   tuple(components) if fresh else ())  # fmt: skip
-    overviewed = [item for _r, items in each for item in items]
-    mean = averaged(results)
-    wants_color = any(m.get("color") for m, _f, _r in overviewed) or outputs._wants_color(mean)
-    if not fresh and (wants_color or any(rows for _m, _f, rows in overviewed)):
-        return [f"{protein} changed meanwhile, so it was not colored and no cluster rows were "
-                "added"]  # fmt: skip
-    said = []
-    for record, (_r, items) in zip(records, each, strict=True):
-        for measure, found, rows in items:
-            said.extend(outputs._overview(ctx, session_, record, measure, found, rows))
-    said.extend(outputs._color(session_, protein, mean))
-    if wants_color:
-        said.append("colors are averaged over the runs")
-    if components:
-        said.append("its modes can be played from the pane")
-    return said
+    if fresh:
+        for _results, items in each:
+            for _measure, _found, rows in items:
+                outputs.add_cluster_rows(ctx, protein, rows)
 
 
 def frames_table(ctx: ViewerContext, each, labels: Sequence[str], name: str) -> None:

@@ -107,7 +107,7 @@ class References(QObject):
         self.current.setToolTip("Add the table's current row")
         self.ligand = QPushButton("Ligand")
         self.ligand.setAutoDefault(False)
-        self.ligand.setToolTip("Add a ligand of a protein in the document, in its bound pose")
+        self.ligand.setToolTip("Add a ligand of a protein in the viewer, in its bound pose")
         self.ligand.setMenu(QMenu(self.ligand))
         self._fill_ligands()
         stop = ligand_refs.watch_viewer(ctx, self._fill_ligands)

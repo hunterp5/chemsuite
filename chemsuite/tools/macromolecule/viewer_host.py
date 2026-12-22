@@ -29,7 +29,7 @@ from chemsuite.app.widgets.dialogs import ask
 from chemsuite.core.assets import AssetHost
 from chemsuite.core.download import network_allowed
 from chemsuite.core.history import Op
-from chemsuite.macromolecule.ui.program import Program, ProgramWindow
+from chemsuite.macromolecule.ui.program import RESULT_MS, Program, ProgramWindow
 from chemsuite.macromolecule.workspace.document import ViewerDocument
 from chemsuite.macromolecule.workspace.workspace import MacromoleculeWorkspace
 
@@ -37,6 +37,7 @@ from .attached import NO_TABLE, AttachedTable
 from .bridge import RowChange
 from .context import ViewerContext
 from .follow import TableRow
+from .front import let_come_forward
 
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QDialog, QMenuBar, QStatusBar, QWidget
@@ -117,6 +118,7 @@ class ViewerHost(ViewerContext):
     # -- the table it needs -------------------------------------------------------------------
     def with_table(self, run: Callable[[], object]) -> None:
         if self._table.table is not None:
+            let_come_forward()  # it may show its window, or open one
             run()
             return
         self._for_table.append(run)
@@ -134,7 +136,7 @@ class ViewerHost(ViewerContext):
 
     def _no_table(self, why: str) -> None:
         self._for_table.clear()
-        self.show_message(why)
+        self.jobs.message(why, RESULT_MS)  # not the result of the job whose tables these were
 
     def table_came(self) -> None:
         """A table is beside the viewer now: do what waited for it."""

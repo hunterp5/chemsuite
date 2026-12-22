@@ -297,9 +297,9 @@ def analyse_run(ctx: ViewerContext, key: str, skip_ns: float = 0.0, stride: int 
         from .pane import refresh  # the pane imports this module
 
         refresh(ctx)
+        ctx.with_table(lambda: outputs.open_tables(ctx, record, results, overviewed, fresh=fresh))
 
-    return ctx.run(f"Analyzing the run of {record.protein}…", work,
-                   lambda found: ctx.with_table(lambda: done(found)))  # fmt: skip
+    return ctx.run(f"Analyzing the run of {record.protein}…", work, done)
 
 
 def cluster_rows(s, frames, result, ligand, protein, key, cache, job) -> dict[str, list]:
@@ -434,13 +434,14 @@ def analyse_runs(ctx: ViewerContext, keys, skip_ns: float = 0.0, stride: int = 1
         said = [f"Analyzed {plural(frames, 'frame')} of {n} runs of {protein}"]
         now = session.display(protein)
         fresh = now is not None and now.structure is s
-        said.extend(outputs_runs.show(ctx, records, [run_label(r) for r in records], each,
-                                      components, correlations, fresh=fresh))  # fmt: skip
+        said.extend(outputs_runs.show(ctx, records, each, components, fresh=fresh))
         said.extend(notes)
         say(ctx, "; ".join(said))
         from .pane import refresh  # the pane imports this module
 
         refresh(ctx)
+        labels = [run_label(r) for r in records]
+        ctx.with_table(lambda: outputs_runs.open_tables(
+            ctx, records, labels, each, components, correlations, fresh=fresh))  # fmt: skip
 
-    return ctx.run(f"Analyzing {n} runs of {protein}…", work,
-                   lambda found: ctx.with_table(lambda: done(found)))  # fmt: skip
+    return ctx.run(f"Analyzing {n} runs of {protein}…", work, done)

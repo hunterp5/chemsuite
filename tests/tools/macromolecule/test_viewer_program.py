@@ -22,7 +22,7 @@ import sys
 import pytest
 
 from chemsuite.app.widgets.dialogs import ask
-from chemsuite.tools.macromolecule import panes, session_files, tool
+from chemsuite.tools.macromolecule import panes, session_files, tool, viewer_host
 from tests.gui import gui, viewer_context
 from tests.macromolecule.conftest import DATA as FILES
 
@@ -280,6 +280,10 @@ def test_a_command_that_needs_the_table_offers_to_start_it(
     assert len(started) == 2
     host.bridge.attach(near_table(TableBridge(ToolContext(window))))
     host.table_came()
+    allowed = []
+    monkeypatch.setattr(viewer_host, "let_come_forward", lambda: allowed.append(True))
+    host.with_table(lambda: None)
+    assert allowed  # Windows lets the table come to the front
     qtbot.waitUntil(lambda: len(window.workspace.table) == before + 1, timeout=30_000)
     settled(host, qtbot)
     assert not answers and "Added 1 ligand row" in panel.status.text()

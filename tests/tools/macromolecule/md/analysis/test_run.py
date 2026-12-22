@@ -683,3 +683,30 @@ def test_count_each_frame_and_nearest_atoms_in_the_dialog_and_the_pane(kinase, t
     two.set_atoms(AtomSet(uids=(1, 2)), "two atoms")  # taken by atom: not read on every frame
     assert not two.each.isEnabled() and not two.atoms().dynamic
     assert MeasureDialog(ctx, "1ATP", RMSD).fields[0].each is None
+
+
+@pytest.mark.parametrize("runs", [1, 2])
+def test_with_no_table_wanted_the_viewers_part_is_kept(
+    kinase, qtbot, tmp_path, monkeypatch, runs
+) -> None:
+    from chemsuite.tools.macromolecule import viewer_host
+
+    ctx = viewer_context(kinase)
+    record, shown = a_run(ctx, tmp_path)
+    keys = [record.key]
+    if runs == 2:
+        (tmp_path / "second").mkdir()
+        keys.append(a_second_run(ctx, tmp_path, shown.structure).key)
+    atoms = (AtomSet("resn ATP and not hydrogen"), AtomSet("polymer and name CA"))
+    tool.macromolecule_workspace(ctx).md_measures.add(
+        Measure("", "1ATP", PCA, "PCA", atoms, {"components": 2, "color": True})
+    )
+    ctx.bridge.detach()
+    ctx.start_table = lambda _failed: None
+    asked = []
+    monkeypatch.setattr(viewer_host.ask, "confirm", lambda *_a, **_k: asked.append(True) and False)
+    before = shown.colours.copy()
+    job = run.analyse_runs(ctx, keys)
+    qtbot.waitUntil(lambda: not job.running and bool(asked), timeout=60_000)
+    assert not np.allclose(shown.colours, before) and modes.titles("1ATP")
+    assert job.summary.startswith("Analyzed")

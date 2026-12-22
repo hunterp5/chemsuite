@@ -89,13 +89,33 @@ GRADED = {SASA: (SASA_BOUNDS, RMSF_GRADES), SECONDARY: (STATE_BOUNDS, STATE_GRAD
 def show(
     ctx: ViewerContext, record, results: engine.Results, overviewed, *, fresh: bool
 ) -> list[str]:
-    """Open the tables, color the protein and add the cluster rows; returns what to say.
+    """Color the protein and keep the modes to play, in the viewer; returns what to say.
     *overviewed* holds each Overview's measure, :class:`~fa.RunAnalysis` and cluster rows;
     *fresh* is False when the protein was edited while the run was measured (its residues may
     have moved, so it is not colored and gets no rows)."""
     session_ = _session(ctx)
-    name = f"{record.protein} · {record.started[:16]}"
+    now = session_.display(record.protein)
+    modes.remember(record.protein, now.structure if fresh and now is not None else None,
+                   results.components if fresh else ())  # fmt: skip
+    wants_color = any(m.get("color") for m, _f, _r in overviewed) or _wants_color(results)
+    wants_rows = any(rows for _m, _f, rows in overviewed)
+    if not fresh and (wants_color or wants_rows):
+        return [f"{record.protein} changed meanwhile, so it was not colored and no "
+                "cluster rows were added"]  # fmt: skip
     said: list[str] = []
+    for measure, found, rows in overviewed:
+        said.extend(_overview(session_, record, measure, found, rows))
+    said.extend(_color(session_, record.protein, results))
+    if results.components:
+        said.append("its modes can be played from the pane")
+    return said
+
+
+def open_tables(
+    ctx: ViewerContext, record, results: engine.Results, overviewed, *, fresh: bool
+) -> None:
+    """Open the tables and add the cluster rows (as :func:`show` was given them)."""
+    name = f"{record.protein} · {record.started[:16]}"
     open_frames_table(ctx, results, [found for _m, found, _rows in overviewed], name)
     if results.profiles:
         open_rmsf_table(ctx, results, name)
@@ -106,21 +126,14 @@ def show(
     t4.open_tables(ctx, results, name)
     if results.series:
         open_summary_table(ctx, results, name)
-    now = session_.display(record.protein)
-    modes.remember(record.protein, now.structure if fresh and now is not None else None,
-                   results.components if fresh else ())  # fmt: skip
-    wants_color = any(m.get("color") for m, _f, _r in overviewed) or _wants_color(results)
-    wants_rows = any(rows for _m, _f, rows in overviewed)
-    if not fresh and (wants_color or wants_rows):
-        said.append(f"{record.protein} changed meanwhile, so it was not colored and no "
-                    "cluster rows were added")  # fmt: skip
-        return said
-    for measure, found, rows in overviewed:
-        said.extend(_overview(ctx, session_, record, measure, found, rows))
-    said.extend(_color(session_, record.protein, results))
-    if results.components:
-        said.append("its modes can be played from the pane")
-    return said
+    if fresh:
+        for _measure, _found, rows in overviewed:
+            add_cluster_rows(ctx, record.protein, rows)
+
+
+def add_cluster_rows(ctx: ViewerContext, protein: str, rows: dict[str, list]) -> None:
+    if rows and rows.get(LIGAND_COLUMN):
+        ctx.bridge.add_rows(rows, f"Clusters of {protein}'s run", structures=[LIGAND_COLUMN])
 
 
 def _wants_color(results: engine.Results) -> bool:
@@ -160,7 +173,7 @@ def _session(ctx: ViewerContext):
     return macromolecule_workspace(ctx).session()
 
 
-def _overview(ctx, session, record, measure: Measure, found: fa.RunAnalysis, rows) -> list[str]:
+def _overview(session, record, measure: Measure, found: fa.RunAnalysis, rows) -> list[str]:
     said = []
     if measure.get("color") and color_by(session, record.protein, found.rmsf_residues,
                                            found.rmsf):  # fmt: skip
@@ -168,8 +181,6 @@ def _overview(ctx, session, record, measure: Measure, found: fa.RunAnalysis, row
         labels = ", ".join(s.residue_label(r) for r in found.most_mobile())
         said.append(f"most mobile {labels}")
     if rows and rows.get(LIGAND_COLUMN):
-        ctx.bridge.add_rows(rows, f"Clusters of {record.protein}'s run",
-                            structures=[LIGAND_COLUMN])  # fmt: skip
         said.append(plural(len(rows[LIGAND_COLUMN]), "cluster"))
     return said
 

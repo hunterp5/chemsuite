@@ -24,6 +24,7 @@ from chemsuite.core.document import load_document
 from chemsuite.core.table import Table
 from chemsuite.macromolecule.workspace import file as session_file
 from chemsuite.tools.macromolecule import meeting, session_files, tool
+from chemsuite.tools.macromolecule.link import Link
 from chemsuite.tools.macromolecule.table_host import SESSION_KEY
 from tests.gui import save_and_reopen, viewer_context
 
@@ -286,7 +287,10 @@ def test_files_moved_together_find_each_other_and_a_lost_one_is_said(
     session().companion.close()
     session().show()  # it starts empty, and the link is kept
     assert len(started) == 3 and not session()._opening
-    assert opened.workspace.links() == saved
+    assert "Could not find" in opened.statusBar().currentMessage()
+    session().companion.join(Link({}), "")
+    assert session().companion.viewer is not None
+    assert opened.workspace.links() == saved and not opened.workspace.is_modified
 
 
 def test_the_table_follows_the_viewers_session(opened, tmp_path) -> None:  # noqa: F811

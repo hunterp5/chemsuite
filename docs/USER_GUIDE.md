@@ -4907,7 +4907,7 @@ each run adds its own column and leaves the earlier ones alone.
 
 - **Structures:** a list. Type or paste SMILES (or draw it with the pencil) and press **Add**.
   **Current Row** adds the table's current row, and **Ligand** adds a ligand of a protein in
-  the document, in its bound pose. The current row is added when the dialog opens. A listed
+  the Protein Viewer, in its bound pose; with the viewer closed, it offers to open it. The current row is added when the dialog opens. A listed
   row is compared with itself too, so it scores 1.000 on its own row.
 - **Selected Rows:** every selected row, followed as the selection changes. A selected row is
   never compared with itself, so each row's score is to its nearest *other* selected compound.

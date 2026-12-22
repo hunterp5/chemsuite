@@ -28,7 +28,6 @@ import logging
 import os
 import secrets
 import subprocess
-import sys
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -42,6 +41,7 @@ from chemsuite.macromolecule.structure.components import CcdCache
 
 from . import claims
 from .bridge import LigandRef, ViewerBridge
+from .front import let_come_forward
 from .link import BridgeClosed, Link
 from .local_socket import Listener, connect
 from .remote import FORWARD, OPEN, SESSION, RemoteTable, RemoteViewer, viewer_calls
@@ -160,6 +160,8 @@ class Door:
 
     def _gone(self) -> None:
         self._table = None
+        if self._ended:
+            return
         window = self._host.program.window
         if self._started and self._host.document.is_empty and window is not None:
             QTimer.singleShot(0, window.close)  # nothing was opened in it: it ends with its table
@@ -348,11 +350,3 @@ class Companion:
 
 def _same(path: str) -> str:
     return os.path.normcase(str(Path(path).resolve()))
-
-
-def let_come_forward() -> None:
-    """Windows lets only the program in front put another there: let the next one that asks."""
-    if sys.platform == "win32":
-        import ctypes
-
-        ctypes.windll.user32.AllowSetForegroundWindow(-1)  # any program
