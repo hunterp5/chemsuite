@@ -5,7 +5,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## Known failures
 
-- **Two tests fail intermittently, and did so before 2026-12-21's merge to `main`** (the full CI
+- **Three tests fail intermittently; the first two did so before 2026-12-21's merge to `main`** (the full CI
   run on `f475e1f`: Linux and macOS red, Windows green).
   - `tests/app/shell/test_jobs.py::test_idle_worker_processes_end_and_come_back` — the runner is
     still busy when the test asks for its idle workers to end. The test says in a comment that it
@@ -14,7 +14,11 @@ other machine can pick it up. Update it at the end of a session that leaves work
     panel is not destroyed within 30 s. Measured on this PC at `e6742c5`, before any of that day's
     commits: it passes, then fails on a second run of the same test, so it is neither new nor
     caused by the merge.
-  Neither is investigated again unless the user asks.
+  - `tests/app/widgets/test_structure_clipboard.py` crashed its worker once on Windows (full CI
+    run 51114456832 on `20fed8f`; the run before it was green there): `FilterPanel.changeEvent`
+    ran on a panel Qt had already deleted, then an access violation during garbage collection as
+    the next test's window was built. Not reproduced or diagnosed.
+  None is investigated again unless the user asks.
 
 ## In progress
 
