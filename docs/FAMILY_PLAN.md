@@ -1,6 +1,6 @@
 # Annotate: a protein colored by its family's landmarks
 
-Plan approved 2026-12-08. ROADMAP §7a, "Annotate". The phases are F0–F9 ("F" for family),
+Plan approved 2026-12-08. ROADMAP §7a, "Annotate". The phases are F0–F10 ("F" for family),
 kept apart from Alignment's A, Pharmacophores' H, Prepare's P, Loops' L, MD's D and Uni-pKa's U.
 
 **Status (2026-12-08):** F0 is measured in [families/f0-review.md](families/f0-review.md):
@@ -60,6 +60,9 @@ passes.
 **F9 (2026-12-21): class C's Venus flytrap, done** ([families/f9-review.md](families/f9-review.md)).
 Missed: 14 of 15 receptors found when held out (not GABA-B2), one of 22 related proteins passing
 when held out (GUC2F), and all residues (85.4%, gate 95%); accepted by the user.
+
+**F10 (2026-12-21): Ras-like small GTPases, done** ([families/f10-review.md](families/f10-review.md)).
+Missed: members found, 63 of 64 on the test half (98.4%, gate 99%). Not yet accepted.
 
 ## Context
 

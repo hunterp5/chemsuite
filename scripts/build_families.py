@@ -395,8 +395,44 @@ PEPSIN = {
     "seeds": ("PF00026",),
     "regions": PEPSIN_REGIONS,
 }
+#: small GTPases in KRAS's numbering (isoform 4B, P01116-2). The switches as the KRAS literature
+#: usually bounds them (30-38, 60-76). The nucleotide pocket is what lies within 5 Å of GppNHp in
+#: 6GOD, the switch II pocket what lies within 5 Å of sotorasib in 6OIM (``domain_bench.py
+#: contacts``). The hotspots' letters are Ras's own: most Rab proteins have another at 12
+RAS_NEAR = 0.8  # KRAS, HRAS and NRAS are over 90% identical, the next relatives under 65%
+RAS_REGIONS = (
+    RegionDef("p_loop", "P-loop", MOTIF, 10, 17, (255, 170, 0), "GxxxxGK"),
+    RegionDef("switch1", "Switch I", SEGMENT, 30, 38, (230, 60, 60)),
+    RegionDef("switch2", "Switch II", SEGMENT, 60, 76, (40, 120, 230)),
+    RegionDef("dxxg", "DxxG", MOTIF, 57, 60, (255, 110, 0), "DxxG"),
+    RegionDef("nkxd", "NKxD", MOTIF, 116, 119, (150, 90, 210), "NKxD"),
+    RegionDef("sak", "SAK", MOTIF, 145, 147, (130, 70, 30), "SAx"),
+    RegionDef("g12", "Residue 12", RESIDUE, 12, 12, (255, 0, 255), "G", near=RAS_NEAR),
+    RegionDef("g13", "Residue 13", RESIDUE, 13, 13, (255, 0, 255), "G", near=RAS_NEAR),
+    RegionDef("q61", "Residue 61", RESIDUE, 61, 61, (255, 0, 255), "Q", near=RAS_NEAR),
+    RegionDef("nucleotide", "Nucleotide pocket", SITE, 10, 147, (0, 210, 190), members=(
+        10, 11, 12, 13, 14, 15, 16, 17, 18, 28, 29, 30, 31, 32, 33, 34, 35, 57, 58, 59, 60, 116,
+        117, 119, 120, 144, 145, 146, 147)),
+    RegionDef("switch2_pocket", "Switch II pocket", SITE, 9, 103, (60, 180, 90), members=(
+        9, 10, 11, 12, 13, 16, 34, 58, 59, 60, 61, 62, 63, 68, 69, 72, 92, 95, 96, 99, 100, 103)),
+)  # fmt: skip
+RAS = {
+    "key": "ras",
+    "title": "Ras-like small GTPase",
+    "version": "1",
+    "numbering": "KRAS",
+    "reference_name": "human KRAS",
+    "reference": ("uniprot", "P01116-2.fasta"),
+    "offset": 1,
+    "seeds": ("PF00071",),
+    "regions": RAS_REGIONS,
+    "structural": True,  # Pfam's domain starts at residue 5 and slips by one at 121 and 122
+    "outsiders": True,  # other GTP-binding proteins share the fold and its P-loop
+    "fill": True,  # the switches move from one member's model to the next
+}
+
 SPECS = {s["key"]: s for s in (KINASE, GPCR_A, GPCR_B1, GPCR_B2, GPCR_C, GPCR_F, VFT,
-                                      NR_DBD, NR_LBD, TRYPSIN, PAPAIN, PEPSIN)}  # fmt: skip
+                                      NR_DBD, NR_LBD, TRYPSIN, PAPAIN, PEPSIN, RAS)}  # fmt: skip
 
 NOTICE = """\
 chemsuite's family data (the *.json files beside this notice)
@@ -427,9 +463,9 @@ scripts/build_families.py in chemsuite; region extents are cited there.
 #: credits for data a family was built with beyond Pfam and UniProt
 CREDITS = {
     "alphafold": """\
-The nuclear receptor LBD, trypsin-like protease and class C GPCR flytrap profiles (nr_lbd.json,
-trypsin.json, vft.json) are computed from superposed AlphaFold DB models of human members,
-(c) DeepMind Technologies Limited, licensed under the
+The nuclear receptor LBD, trypsin-like protease, class C GPCR flytrap and Ras-like small GTPase
+profiles (nr_lbd.json, trypsin.json, vft.json, ras.json) are computed from superposed
+AlphaFold DB models of human members, (c) DeepMind Technologies Limited, licensed under the
 Creative Commons Attribution 4.0 International licence (CC BY 4.0). None of the models is
 included.
   Varadi M. et al. AlphaFold Protein Structure Database in 2024. Nucleic Acids Res. 2024, 52,
@@ -707,6 +743,16 @@ def set_apart(family: Family, others: list[str]) -> float:
 # --- alignments from structures -------------------------------------------------------------
 
 
+def filled(numbers: dict[int, int]) -> dict[int, int]:
+    """*numbers* with the gaps filled where a member has as many residues as the reference
+    between two placed ones: a loop that moves is off the crystal's but pairs one way only."""
+    out = dict(numbers)
+    for (k, n), (after, wanted) in pairwise(sorted(numbers.items())):
+        if after - k == wanted - n:
+            out |= {k + step: n + step for step in range(1, after - k)}
+    return out
+
+
 def structural_profile(spec: dict, reference: str, members: dict | None = None) -> Profile:
     """The profile over the reference's own residues, from the members ``domain_bench.py``
     superposed on its crystal structure: each member's residue in the column of the reference
@@ -717,6 +763,8 @@ def structural_profile(spec: dict, reference: str, members: dict | None = None) 
 
         members = aligned(spec["key"])
         members["reference"] = (reference, {k: k + spec["offset"] for k in range(len(reference))})
+    if spec.get("fill"):
+        members = {a: (letters, filled(numbers)) for a, (letters, numbers) in members.items()}
     counts: dict[int, int] = {}
     for _, numbers in members.values():
         for n in numbers.values():
@@ -828,6 +876,14 @@ def build(spec: dict) -> dict:
         lam, k = calibrate(profile, family)
         profiles.append((profile, lam, k))
         check_anchors(profile, reference, spec)
+    if spec.get("outsiders"):
+        from domain_bench import outsiders  # scripts/review
+
+        ((profile, lam, k),) = profiles
+        family = family_of(spec, reference, (replace(profile, lam=lam, k=k),))
+        cutoff = set_apart(family, list(outsiders(spec["key"])[0].values()))
+        spec = {**spec, "threshold": cutoff}
+        print(f"  {spec['key']}: cutoff {cutoff:g}")
     if "flytrap" in spec:
         import vft_bench  # scripts/review
 
@@ -871,6 +927,7 @@ def build(spec: dict) -> dict:
                 **({"members": list(r.members)} if r.members else {}),
                 **({"segment": r.segment} if r.segment else {}),
                 **({"between": list(r.between)} if r.between else {}),
+                **({"near": r.near} if r.near else {}),
             }
             for r in spec["regions"]
         ],  # fmt: skip

@@ -99,6 +99,12 @@ def flytrap() -> Structure:
 
 
 @pytest.fixture
+def kras_g12c() -> Structure:
+    """KRAS G12C with sotorasib and GDP (6OIM, without its waters)."""
+    return load("6oim.cif.gz")
+
+
+@pytest.fixture
 def thrombin() -> Structure:
     """Insertion codes, and PPACK (0G6) bound covalently to His57 and Ser195."""
     return load("1ppb.cif.gz")

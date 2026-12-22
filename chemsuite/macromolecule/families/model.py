@@ -49,6 +49,9 @@ class RegionDef:
     segment: str = ""
     #: a loop: the chain's residues between these two helices of the generic numbering
     between: tuple[str, str] | None = None
+    #: the motif is checked only in a chain at least this identical to the reference (a mutation
+    #: hotspot whose letter only the reference's closest relatives share); 0 for every chain
+    near: float = 0.0
 
     @property
     def numbers(self) -> tuple[int, ...]:

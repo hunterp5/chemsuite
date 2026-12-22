@@ -13,8 +13,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Annotate F5 and F6: the nuclear receptor and protease benchmark (docs/FAMILY_PLAN.md,
-docs/families/f5-review.md, f6-review.md).
+"""Annotate F5, F6 and F10: the nuclear receptor, protease and small GTPase benchmark
+(docs/FAMILY_PLAN.md, docs/families/f5-review.md, f6-review.md, f10-review.md).
 
 Data in ``samples/families/domains/`` (never committed): UniProt's reviewed human members of each
 family with their annotations (CC BY 4.0), their AlphaFold DB models (CC BY 4.0), the reference
@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 import time
 import urllib.parse
@@ -80,6 +81,8 @@ class Set:
     crystal: tuple[str, str]  # PDB id and chain of the reference structure
     negatives: str  # UniProt keyword
     shift: int = 0  # what to add to the crystal's numbers for the family's
+    #: Pfam entries of near relatives, scored apart from the negatives
+    relatives: tuple[str, ...] = ()
 
 
 SETS = {
@@ -88,12 +91,21 @@ SETS = {
     "trypsin": Set("PF00089", "CL0124", "P00766", ("1CHO", "E"), "KW-0645"),
     "papain": Set("PF00112", "CL0125", "P00784", ("1PE6", "A"), "KW-0645"),
     "pepsin": Set("PF00026", "CL0129", "P00791", ("4PEP", "A"), "KW-0645"),
+    # Arf, Gα, Roc and the signal recognition particle receptor's β subunit
+    "ras": Set(
+        "PF00071",
+        "",
+        "P01116",
+        ("6GOD", "A"),
+        "KW-0342",
+        relatives=("PF00025", "PF00503", "PF08477", "PF09439"),
+    ),  # fmt: skip
 }
 #: α-chymotrypsin is three chains of one numbering
 CRYSTAL_CHAINS = {"trypsin": ("E", "F", "G")}
 #: complexes the sites are read from: 1GWR (ERα, estradiol), 1CHO (α-chymotrypsin, OMTKY3),
 #: 1PE6 (papain, E-64c), 1POP (papain, leupeptin), 1PSO (human pepsin, pepstatin)
-COMPLEXES = ("1GWR", "1HCQ", "1CHO", "1PE6", "1POP", "1PSO", "4PEP")
+COMPLEXES = ("1GWR", "1HCQ", "1CHO", "1PE6", "1POP", "1PSO", "4PEP", "6GOD", "6OIM")
 
 
 def members(key: str) -> list[dict]:
@@ -122,6 +134,10 @@ def fetch() -> None:
                f"https://rest.uniprot.org/uniprotkb/{s.reference}.fasta")  # fmt: skip
         clan = [pf for pf in clan_of(s.clan) if pf != s.pfam] if s.clan else []
         others = "".join(f" AND NOT xref:pfam-{pf}" for pf in (s.pfam, *clan))
+        if s.relatives:
+            either = " OR ".join(f"xref:pfam-{pf}" for pf in s.relatives)
+            query(ROOT / f"{key}-relatives.fasta",
+                  f"({either}) AND NOT xref:pfam-{s.pfam} AND {HUMAN}", "fasta")  # fmt: skip
         query(ROOT / f"{key}.json", f"xref:pfam-{s.pfam} AND {HUMAN}", "json")
         query(ROOT / f"{key}-negatives.fasta", f"keyword:{s.negatives}{others} AND {HUMAN}",
               "fasta")  # fmt: skip
@@ -256,6 +272,35 @@ def aligned(key: str) -> dict[str, tuple[str, dict[int, int]]]:
             if f and a != SETS[key].reference and bucket_of(key, a) != "test"}  # fmt: skip
 
 
+def superpositions(key: str) -> dict[str, dict]:
+    if key not in _TRUTH:
+        _TRUTH[key] = json.loads((ROOT / f"{key}-truth.json").read_text(encoding="utf-8"))
+    return _TRUTH[key]
+
+
+_TRUTH: dict[str, dict] = {}
+
+
+def motifs(letters: str) -> dict[int, int]:
+    """A small GTPase's P-loop, DxxG and NKxD by their letters alone, with KRAS's numbers; empty
+    unless all three are there at about KRAS's spacing."""
+    loop = re.search("G.{4}GK[ST]", letters)
+    if loop is None:
+        return {}
+    i = loop.start()
+
+    def nearest(pattern: str, lo: int, hi: int, usual: int) -> int | None:
+        """Where *pattern* lies nearest to *usual* residues past the P-loop's first."""
+        found = [m.start() for m in re.finditer(f"(?={pattern})", letters[i + lo : i + hi])]
+        return min((i + lo + k for k in found), key=lambda k: abs(k - i - usual), default=None)
+
+    d, n = nearest("D.{2}G", 40, 70, 47), nearest("[NT]K.D", 85, 150, 106)
+    if d is None or n is None:
+        return {}
+    return {i: 10, i + 5: 15, i + 6: 16, i + 7: 17, d: 57, d + 3: 60,
+            n: 116, n + 1: 117, n + 3: 119}  # fmt: skip
+
+
 # --- landmarks -------------------------------------------------------------------------------
 
 
@@ -266,6 +311,16 @@ def landmarks(key: str, entry: dict) -> dict[int, int]:
         fingers = [f for f in entry["features"] if f["type"] == "Zinc finger"]
         for finger, number in zip(fingers[:2], (185, 221), strict=False):
             out[finger["location"]["start"]["value"] - 1] = number
+    elif key == "ras":  # what binds GTP, by the KRAS residue each lies on
+        lies_on = superpositions(key).get(entry["primaryAccession"])
+        if not lies_on or lies_on["letters"] != entry["sequence"]["value"]:
+            return {}  # no model, or one of an earlier sequence
+        for f in entry["features"]:
+            if f["type"] == "Binding site" and f.get("ligand", {}).get("name") == "GTP":
+                where = f["location"]
+                for k in range(where["start"]["value"] - 1, where["end"]["value"]):
+                    if str(k) in lies_on["numbers"]:
+                        out[k] = lies_on["numbers"][str(k)]
     else:
         wanted = {"trypsin": (57, 102, 195), "papain": (25, 159, 175),
                   "pepsin": (32, 215)}.get(key, ())  # fmt: skip
@@ -311,6 +366,9 @@ def score(key: str, tune: bool) -> None:
                 right[bucket]["given"].append(mine[-1])
         for position, number in landmarks(key, entries[accession]).items():
             right[bucket]["landmarks"].append(int(got[position]) == number)
+        if key == "ras":
+            for position, number in motifs(letters).items():
+                right[bucket]["motifs"].append(int(got[position]) == number)
         right[bucket]["members"].append(sum(mine) >= 0.95 * len(mine))
         if bucket != "test":
             worst.append((sum(mine) / len(mine), accession, entries[accession]["uniProtkbId"]))
@@ -327,35 +385,48 @@ def score(key: str, tune: bool) -> None:
     row("all residues", lambda k: isinstance(k, int))
     row("of the numbers given, right", lambda k: k == "given")
     row("annotated landmarks", lambda k: k == "landmarks")
+    if key == "ras":
+        row("motifs, by their letters", lambda k: k == "motifs")
     for region in family.regions:
         row(region.title, lambda k, r=region: k in r.numbers)
     print(f"per chain: median {1000 * np.median(seconds):.1f} ms, max {1000 * max(seconds):.1f} ms")
     print("worst seen:", ", ".join(f"{n} {100 * s:.0f}%" for s, _, n in sorted(worst)[:12]))
 
 
+def outsiders(key: str) -> tuple[dict[str, str], dict[str, str]]:
+    """The negatives, and the family's near relatives, which are no part of them."""
+    negatives = read_fasta(ROOT / f"{key}-negatives.fasta")
+    if not SETS[key].relatives:
+        return negatives, {}
+    relatives = read_fasta(ROOT / f"{key}-relatives.fasta")
+    return {n: s for n, s in negatives.items() if n not in relatives}, relatives
+
+
 def membership(key: str) -> None:
     from gpcr_bench import is_member
 
     entries = {e["primaryAccession"]: e for e in members(key)}
-    negatives = read_fasta(ROOT / f"{key}-negatives.fasta")
+    negatives, relatives = outsiders(key)
+    apart = {"relatives": relatives} if relatives else {}
     groups = {b: {} for b in BUCKETS}
     for accession, e in entries.items():
         groups[bucket_of(key, accession)][e["uniProtkbId"]] = e["sequence"]["value"]
     print("| set | n | members |\n|---|---|---|")
     with ProcessPoolExecutor(WORKERS) as pool:
-        for title, group in {**groups, "negatives": negatives}.items():
+        for title, group in {**groups, "negatives": negatives, **apart}.items():
             names = list(group)
             parts = [names[k :: 4 * WORKERS] for k in range(4 * WORKERS)]
             jobs = [pool.submit(is_member, key, [group[n] for n in part]) for part in parts]
             passed = {n: yes for part, job in zip(parts, jobs, strict=True)
                       for n, yes in zip(part, job.result(), strict=True)}  # fmt: skip
-            odd = [n for n, yes in passed.items() if yes == (title == "negatives")]
+            odd = [n for n, yes in passed.items() if yes == (title in ("negatives", "relatives"))]
             share = 100 * sum(passed.values()) / max(len(passed), 1)
             print(f"| {title} | {len(group)} | {share:.1f}% | {', '.join(odd[:15])}")
 
 
 # --- the sites -------------------------------------------------------------------------------
 CONTACT = 4.0  # Å between heavy atoms
+RADIUS = {"6GOD": 5.0, "6OIM": 5.0}  # the GTPases' pockets
 
 
 def contacts() -> None:
@@ -364,7 +435,7 @@ def contacts() -> None:
     from chemsuite.macromolecule.structure import io
 
     for code, chain in (("1GWR", "A"), ("1CHO", "EFG"), ("1PE6", "A"), ("1POP", "A"),
-                        ("1PSO", "E")):  # fmt: skip
+                        ("1PSO", "E"), ("6GOD", "A"), ("6OIM", "A")):  # fmt: skip
         s = io.read(ROOT / "pdb" / f"{code.lower()}.cif")
         name = s.chain_name[s.chain_of[s.residue_of]]
         heavy = s.element != 1
@@ -376,7 +447,9 @@ def contacts() -> None:
         for r in others:
             atoms = np.arange(*s.atoms_of(r).indices(s.n_atoms))
             near = np.linalg.norm(s.xyz(0)[enzyme][:, None] - s.xyz(0)[atoms][None], axis=2)
-            touching = np.unique(s.residue_of[enzyme[(near <= CONTACT).any(axis=1)]])
+            touching = np.unique(
+                s.residue_of[enzyme[(near <= RADIUS.get(code, CONTACT)).any(axis=1)]]
+            )
             if len(touching):
                 said = " ".join(f"{s.res_name[k]}{s.res_seq[k]}{s.icode[k]}" for k in touching)
                 print(f"  {s.chain_name[s.chain_of[r]]} {s.res_name[r]}{s.res_seq[r]}: {said}")

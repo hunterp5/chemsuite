@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 
 from chemsuite.macromolecule.families import data, generic, search
-from chemsuite.macromolecule.families.model import SEGMENT, ChainHit, DomainHit
+from chemsuite.macromolecule.families.model import RESIDUE, SEGMENT, ChainHit, DomainHit, RegionDef
 from chemsuite.macromolecule.structure import sequence
 
 
@@ -230,6 +230,35 @@ def test_a_whole_class_c_receptor_has_a_flytrap_and_its_helices() -> None:
     assert sorted(f.key for f, _, _ in kept) == ["gpcr_c", "vft"]
     spans = {f.key: (hit.first, hit.last) for f, _, hit in kept}
     assert spans["vft"][1] < spans["gpcr_c"][0]
+
+
+# -- Ras-like small GTPases (F10) ---------------------------------------------------------------
+def test_kras_g12c_names_its_mutation_and_its_drugs_pocket(kras_g12c) -> None:
+    (domain,) = chain(search.search(kras_g12c), "A").domains
+    assert domain.family == "ras" and domain.evalue < 1e-50
+    regions = {r.key: r for r in domain.regions}
+    assert regions["g12"].note == "C for G"
+    assert not regions["g13"].note and not regions["q61"].note
+    assert [regions[k].found_motif for k in ("dxxg", "nkxd")] == ["DTAG", "NKSD"]  # C118S
+    s = kras_g12c
+    drug = [r for r in range(s.n_residues) if s.res_name[r] == "MOV"]
+    at = s.xyz(0)[np.isin(s.residue_of, drug)]
+    for r in regions["switch2_pocket"].residues:
+        near = np.linalg.norm(s.xyz(0)[s.residue_of == r][:, None] - at[None], axis=2).min()
+        assert near <= 5.0
+
+
+def test_a_hotspots_letter_is_checked_only_near_the_reference() -> None:
+    hotspot = RegionDef("g12", "Residue 12", RESIDUE, 12, 12, (0, 0, 0), "G", near=0.8)
+    numbers, at = np.array([11, 12, 13]), np.arange(3)
+    notes = [search._region(hotspot, numbers, "ASG", at, at, identity=i).note for i in (0.9, 0.5)]
+    assert notes == ["S for G", ""]
+
+
+def test_the_small_gtpases_ship_with_their_own_cutoff_and_hotspots() -> None:
+    family = data.load("ras")
+    assert family.threshold == 1e-15
+    assert [r.near for r in family.regions if r.key in ("g12", "g13", "q61")] == [0.8] * 3
 
 
 # -- several families in one chain ---------------------------------------------------------------

@@ -3867,8 +3867,8 @@ it kept, and the alignment each fit used is kept with the document.
 
 ### Annotate
 
-**Structure ▸ Annotate** recognizes protein kinases, GPCRs of classes A, B, C and F, nuclear receptors
-and three families of proteases in the chains of every protein in the viewer, colors their
+**Structure ▸ Annotate** recognizes protein kinases, GPCRs of classes A, B, C and F, nuclear receptors,
+three families of proteases and Ras-like small GTPases in the chains of every protein in the viewer, colors their
 landmarks on the ribbon and lists them in the **Structures** list, under the chain they are in. It
 works offline on any structure, including a crystal structure, an AlphaFold model, a mutant or a fragment of the domain. Each chain is aligned
 to profiles that ship with chemsuite. A chain can hold several domains, of one family (JAK's JH2
@@ -3983,6 +3983,24 @@ uses.
 - **Accuracy.** On a held-out half of the human members, every annotated active-site residue is
   right. Of all residues, 94–96% get the number their place in the structure gives them. There
   are few human papain-like (13) and pepsin-like (10) proteases to measure on.
+
+**Ras-like small GTPases.** The Ras, Rho, Rab and Ran proteins and their relatives, numbered as human
+KRAS (isoform 4B). A chain is a member when its E-value is 1e-15 or lower.
+- **The landmarks:** the P-loop (GxxxxGK, 10–17), switch I (30–38), switch II (60–76), DxxG (57–60),
+  NKxD (116–119) and SAK (145–147; its K varies and is not checked).
+- **Residues 12, 13 and 61,** the mutation hotspots. In KRAS, HRAS and NRAS a mutation is noted: a G12C
+  protein says `C for G`. Other members often have another residue there by nature, so nothing is
+  noted for them.
+- **The nucleotide pocket** is what lies within 5 Å of GppNHp in KRAS (6GOD), and the **switch II
+  pocket** what lies within 5 Å of sotorasib in KRAS G12C (6OIM). They mark the equivalent residues,
+  not that a pocket is open or that a drug would bind.
+- **GTP- or GDP-bound** is not said.
+- **Related proteins.** The Arf proteins, about half of the Arf-like ones, LRRK2, RABL3 and RABL6 are
+  found too, being near relatives. G protein α subunits, Rag GTPases, septins and the translation
+  factors are not.
+- **Accuracy.** On a held-out half of the human members, 63 of 64 are found (not RHOBTB3), 99.7% of
+  UniProt's GTP-binding residues and every P-loop, DxxG and NKxD motif get the right number, and 96%
+  of all residues do.
 
 **Conformation.** Each kinase domain's row ends with its conformation as the atoms stand now,
 in Modi & Dunbrack's terms (PNAS 2019), for example `DFGin · BLAminus · αC-in`. It is worked out

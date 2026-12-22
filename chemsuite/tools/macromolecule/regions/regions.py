@@ -109,8 +109,9 @@ def keep(ctx: ToolContext, given: dict[str, Structure], found: dict[str, list[Re
 
 
 def _in_a_sentence(title: str) -> str:
-    """``Protein kinase`` as ``protein kinase``; ``GPCR class A`` as it is."""
-    return title if title[1:2].isupper() else title[:1].lower() + title[1:]
+    """``Protein kinase`` as ``protein kinase``; ``GPCR class A`` and ``Ras-like`` as they are."""
+    named = title[1:2].isupper() or title.startswith("Ras")
+    return title if named else title[:1].lower() + title[1:]
 
 
 # -- what the rows ask --------------------------------------------------------------------------

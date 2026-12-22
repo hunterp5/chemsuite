@@ -260,7 +260,8 @@ def _domain(family: Family, hit: Hit, numbering: np.ndarray, letters: str,
     cuts = (np.flatnonzero(np.diff(at) > 1) + 1).tolist()
     tags = generic.labels(numbering, family, cuts) if family.generic else None
     helices = generic.segments(numbering, family, cuts) if family.generic else {}
-    regions = tuple(_region(r, numbering, letters, residue_at, at, tags, helices)
+    identity = same / int(aligned.sum()) if aligned.any() else 0.0
+    regions = tuple(_region(r, numbering, letters, residue_at, at, tags, helices, identity)
                     for r in family.regions)  # fmt: skip
     flags = tuple(f"{r.title}: not found" for r in regions if not r.found)
     everywhere = np.full(len(whole), -1, np.int64)
@@ -274,7 +275,7 @@ def _domain(family: Family, hit: Hit, numbering: np.ndarray, letters: str,
         last=hit.last,
         score=hit.score,
         evalue=hit.evalue,
-        identity=same / int(aligned.sum()) if aligned.any() else 0.0,
+        identity=identity,
         numbering=everywhere,
         regions=regions,
         flags=flags,
@@ -298,7 +299,8 @@ def _positions(definition: RegionDef, numbering: np.ndarray,
 
 def _region(definition: RegionDef, numbering: np.ndarray, letters: str,
             residue_at: np.ndarray, at: np.ndarray, tags: list[str] | None = None,
-            helices: dict[str, tuple[int, int, int]] | None = None) -> Region:  # fmt: skip
+            helices: dict[str, tuple[int, int, int]] | None = None,
+            identity: float = 1.0) -> Region:  # fmt: skip
     """One region: *at* gives each position's place in the whole chain, whose jumps are the
     fused proteins cut out."""
     positions = _positions(definition, numbering, helices or {})
@@ -311,7 +313,7 @@ def _region(definition: RegionDef, numbering: np.ndarray, letters: str,
     missing = len(positions) - len(modeled)
     found_motif = ""
     notes = []
-    if definition.motif:
+    if definition.motif and identity >= definition.near:
         at = {int(numbering[k]): letters[k] for k in positions}
         found_motif = "".join(at.get(n, "-") for n in definition.numbers[: len(definition.motif)])
         if len(positions) and not _matches(found_motif, definition.motif):

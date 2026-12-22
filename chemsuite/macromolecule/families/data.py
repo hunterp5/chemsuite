@@ -48,6 +48,7 @@ SHA256 = {
     "trypsin": "eb5eeaa1528ac7342a04932064c29052ecc56a5bf350d83c9b67f5b82be79b62",
     "papain": "e28d2848b0ddeb47368321e47b80ff6d14c730f4eef964034ac3b4575642c85c",
     "pepsin": "3efb37ecbb007980ff4e7a620b3732c2cc87364d28beefb7133b78fe10e48c61",
+    "ras": "4c1a51fae308aaaedb8767f4fddb37326e1fed8cee692d45897df17fffcef29c",
 }
 
 
@@ -72,7 +73,8 @@ def load(key: str) -> Family:
         between = (str(loop[0]), str(loop[1])) if loop else None
         regions.append(RegionDef(r["key"], r["title"], r["kind"], int(r["first"]), int(r["last"]),
                                  tuple(r["rgb"]), r.get("motif", ""), members,
-                                 str(r.get("segment", "")), between))  # fmt: skip
+                                 str(r.get("segment", "")), between,
+                                 float(r.get("near", 0.0))))  # fmt: skip
     generic = {str(name): (int(x50), int(before), int(after))
                for name, (x50, before, after) in document.get("generic", {}).items()}  # fmt: skip
     return Family(

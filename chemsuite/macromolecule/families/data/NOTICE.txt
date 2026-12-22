@@ -7,7 +7,7 @@ Commons Zero licence (CC0 1.0): PF00069.32, PF07714.24, PF00105.25, PF00112.31, 
   Paysan-Lafosse T. et al. The Pfam protein families database: embracing AI/ML. Nucleic Acids
   Res. 2025, 53, D523-D534.
 
-Reference sequences are from UniProtKB: P05132, P07550, P43220, Q9HAR2, P41594, Q99835, P03372, P00766, P00784, P00791.
+Reference sequences are from UniProtKB: P05132, P07550, P43220, Q9HAR2, P41594, Q99835, P03372, P00766, P00784, P00791, P01116-2.
   UniProt's copyright statement, reproduced as it asks:
     We have chosen to apply the Creative Commons Attribution 4.0 International
     (CC BY 4.0) License (https://creativecommons.org/licenses/by/4.0/) to all
@@ -26,9 +26,9 @@ International licence (CC BY 4.0).
   Pandy-Szekeres G. et al. GPCRdb in 2023: state-specific structure models using AlphaFold2
   and new ligand resources. Nucleic Acids Res. 2023, 51, D395-D402.
 
-The nuclear receptor LBD, trypsin-like protease and class C GPCR flytrap profiles (nr_lbd.json,
-trypsin.json, vft.json) are computed from superposed AlphaFold DB models of human members,
-(c) DeepMind Technologies Limited, licensed under the
+The nuclear receptor LBD, trypsin-like protease, class C GPCR flytrap and Ras-like small GTPase
+profiles (nr_lbd.json, trypsin.json, vft.json, ras.json) are computed from superposed
+AlphaFold DB models of human members, (c) DeepMind Technologies Limited, licensed under the
 Creative Commons Attribution 4.0 International licence (CC BY 4.0). None of the models is
 included.
   Varadi M. et al. AlphaFold Protein Structure Database in 2024. Nucleic Acids Res. 2024, 52,
