@@ -887,9 +887,9 @@ Q0–Q4 done (2026-12-11); the same collars on ligands in the Macromolecule View
 (View ▸ Torsions, 2026-12-12). **Q5, Fix Bad Torsions, done 2026-12-16. Q6, the strain profile
 beside the crystal histogram, done 2026-12-21** in the Browser's pane, with three of its gates
 missed and accepted by the user on 2026-12-22 ([torsions/q6-review.md](torsions/q6-review.md)):
-the curve only informs, so nothing is graded or computed from it. **Q6c, the same profile in the
-Macromolecule Viewer's torsion pane, is what is left.** Later, optional: PDB-bound ligand
-histograms as a second set of statistics.
+the curve only informs, so nothing is graded or computed from it. **Q6c, the same curve in the Macromolecule
+Viewer's torsion pane, done 2026-12-22: all planned phases are built.** Later, optional:
+PDB-bound ligand histograms as a second set of statistics.
 
 ### 7a. Proteins: from viewer to medicinal-chemistry workspace (revised 2026-11-11)
 

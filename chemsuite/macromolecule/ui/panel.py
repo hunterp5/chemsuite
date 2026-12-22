@@ -201,7 +201,9 @@ class MacromoleculePanel(ToolPanel):
         stack.setContentsMargins(0, 0, 0, 0)
         stack.setSpacing(0)
         stack.addWidget(self.views, 1)
-        self.torsions = LigandTorsions(self)  # Ligand ▸ Torsions: its pane sits under the view
+        # Ligand ▸ Torsions: its pane sits under the view, and a picked bond's strain profile is
+        # scanned off the window's thread
+        self.torsions = LigandTorsions(self, run)
         #: the bonds the Editor pane can reorder, collared in the view while it is open
         self.bonds = EditableBonds(self)
         self.atom_detail = ""  # the status strip's line for the atom under the pointer

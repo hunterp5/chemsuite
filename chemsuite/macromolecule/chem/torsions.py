@@ -46,6 +46,10 @@ class LigandGrades:
     guessed: bool  # its bond orders were guessed from its geometry
     graded: tuple[Graded, ...]
     bonds: np.ndarray  # int64 (n, 2): each graded bond's two atoms, as structure atom indices
+    #: the molecule the grades were read from, kept so a strain profile can be scanned on it
+    #: (docs/TORSION_PLAN.md Q6c): every ``graded`` torsion indexes into this molecule, so
+    #: nothing is rebuilt or remapped to turn one of its bonds
+    mol: Chem.Mol
 
     @property
     def strain(self) -> float:
@@ -76,7 +80,7 @@ def grade_ligand(
     atoms = [index[a.GetIntProp("uid")] for a in ligand.mol.GetAtoms()]
     bonds = np.array([[atoms[b], atoms[c]] for b, c in (g.torsion.bond for g in graded)],
                      np.int64)  # fmt: skip
-    return LigandGrades(residue, ligand.guessed, tuple(graded), bonds)
+    return LigandGrades(residue, ligand.guessed, tuple(graded), bonds, ligand.mol)
 
 
 def describe(structure: Structure, grades: LigandGrades, k: int) -> list[str]:

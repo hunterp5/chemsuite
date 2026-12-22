@@ -44,6 +44,60 @@ def panel(qtbot, monkeypatch):
     return widget
 
 
+class _Lane:
+    """A runner that holds each job until the test lets it finish, as the quick lane would."""
+
+    def __init__(self) -> None:
+        self.waiting: list[tuple] = []
+
+    def run(self, _label, work, done):
+        self.waiting.append((work, done))
+        return None
+
+    def finish(self) -> int:
+        """Run every job waiting and deliver its result, as the window's thread would."""
+        waiting, self.waiting = self.waiting, []
+        for work, done in waiting:
+            done(work(None))
+        return len(waiting)
+
+
+@pytest.fixture
+def scans(monkeypatch):
+    """Every scan asked for, with the engine itself stubbed: it has its own tests
+    (tests/torsions/test_energy.py) and a real scan costs seconds a bond."""
+    from chemsuite.macromolecule.ui import torsions as mode
+    from chemsuite.torsions import histogram
+    from chemsuite.torsions.energy import Profile
+
+    asked: list[tuple] = []
+
+    def fake(mol, torsion, library, conf_id=-1, **kwargs):
+        asked.append((mol, torsion.bond))
+        return Profile(torsion.bond, np.linspace(0.0, 4.0, histogram.BINS), "MMFF94")
+
+    monkeypatch.setattr(mode, "for_torsion", fake)
+    return asked
+
+
+@pytest.fixture
+def scanning(qtbot, monkeypatch, scans):
+    """A panel whose torsion scans wait in a held lane, and that lane."""
+    from chemsuite.app.shell import graphics
+    from chemsuite.macromolecule.ui.panel import MacromoleculePanel
+
+    monkeypatch.setattr(graphics, "_problem", None)
+    table = Table()
+    add_protein(table, "3BE2", "3be2.cif.gz")
+    lane = _Lane()
+    widget = MacromoleculePanel(table, run=lane.run)
+    qtbot.addWidget(widget)
+    widget.resize(900, 600)
+    widget.view.resize(600, 400)
+    widget.torsions.set_on(True)
+    return widget, lane
+
+
 def _release(x: float, y: float, modifiers=Qt.KeyboardModifier.NoModifier) -> QMouseEvent:
     return QMouseEvent(QEvent.Type.MouseButtonRelease, QPointF(x, y), QPointF(x, y),
                        Qt.MouseButton.LeftButton, Qt.MouseButton.LeftButton, modifiers)  # fmt: skip
@@ -124,3 +178,63 @@ def test_a_pose_gets_collars_and_the_ligand_faded_behind_it_none(panel) -> None:
     shown = {c.protein for c in panel.torsions.drawn}
     assert shown == {panel.session.pose.id} and len(panel.torsions.drawn) == crystal
     assert not any(c.grades.guessed for c in panel.torsions.drawn)  # read with its SMILES
+
+
+def test_picking_a_bond_scans_its_strain_profile_onto_the_plot(scanning, scans) -> None:
+    """The curve is drawn over the picked bond's histogram once its scan lands, and the scan
+    reads the molecule the grades were read from."""
+    panel, lane = scanning
+    panel.torsions.clicked(0)
+    assert panel.torsions.plot.profile is None  # nothing until the scan comes back
+    collar = panel.torsions.picked_collar()
+    assert lane.finish() == 1
+    assert scans and scans[0][1] == collar.grades.graded[collar.k].torsion.bond
+    assert panel.torsions.plot.profile is not None
+    assert panel.torsions.profile_of(collar) is panel.torsions.plot.profile
+
+
+def test_a_scanned_profile_survives_a_redraw_and_is_not_scanned_twice(scanning, scans) -> None:
+    panel, lane = scanning
+    panel.torsions.clicked(0)
+    lane.finish()
+    first = panel.torsions.plot.profile
+    panel.torsions.draw()  # as any scene change does
+    assert panel.torsions.plot.profile is first
+    panel.torsions.scan_picked()
+    assert lane.waiting == [] and len(scans) == 1  # the one it has is the one it needs
+
+
+def test_a_regraded_ligand_drops_its_curve_and_a_late_scan_is_thrown_away(scanning, scans) -> None:
+    """A playing run regrades every frame, so a curve scanned on the frame before is gone: its
+    geometry is. A scan that lands after the regrade is dropped rather than drawn on it."""
+    panel, lane = scanning
+    panel.torsions.clicked(0)
+    collar = panel.torsions.picked_collar()
+    panel.torsions._grades = {}  # as another frame's structure does
+    panel.torsions.draw()
+    assert lane.finish() == 1  # the scan started before the regrade lands now
+    assert panel.torsions.plot.profile is None
+    assert panel.torsions.profile_of(panel.torsions.picked_collar()) is None
+    assert panel.torsions._profiles == {}  # and nothing is kept against the old grades
+    assert collar.grades is not panel.torsions.picked_collar().grades
+
+
+def test_a_redraw_never_starts_a_scan(scanning, scans) -> None:
+    """Only a pick scans: a scan a frame would finish none of them."""
+    panel, lane = scanning
+    panel.torsions.draw()
+    panel.torsions.draw()
+    assert lane.waiting == [] and scans == []
+    panel.torsions.clicked(0)
+    assert len(lane.waiting) == 1
+    panel.torsions.draw()
+    assert len(lane.waiting) == 1  # still the one the pick started
+
+
+def test_a_panel_with_no_runner_shows_the_histogram_and_no_curve(panel, scans) -> None:
+    """A scan takes seconds, so a panel built without a runner never blocks on one."""
+    panel.torsions.set_on(True)
+    panel.torsions.clicked(0)
+    assert panel.torsions.pane.isVisibleTo(panel)
+    assert panel.torsions.plot.hist is not None
+    assert panel.torsions.plot.profile is None and scans == []

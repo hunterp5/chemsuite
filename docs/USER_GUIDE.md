@@ -2620,8 +2620,19 @@ aligned.
   bond's line and its histogram. Click it again or press Escape to put it down. Nothing is
   turned here: the histogram only shows. A ligand whose bond orders had to be guessed from its
   geometry (marked in the Structures list) is graded all the same, and its bond's line ends
-  with **Bond orders guessed**, since a wrong bond order can change a grade. The mode and the
-  bond picked are saved with the document.
+  with **Bond orders guessed**, since a wrong bond order can change a grade — and the profile
+  below is read from those same bond orders, so treat its curve with the same caution. The mode
+  and the bond picked are saved with the document.
+- **The strain profile** is drawn over the picked bond's histogram, as it is in the Browser
+  ([Torsions in the Browser](#torsions-in-the-browser)): what turning *this* ligand's bond to
+  each angle costs the ligand itself. It is scanned when you pick the bond, so the line appears
+  a moment after the histogram — a couple of seconds for a bond in a drug-sized ligand, longer
+  for a big flexible one. **The scan is the ligand on its own**: it is lifted out of the
+  pocket, with no protein, no water and no metal, and relaxed at every angle, so the height of
+  the curve at the bound angle is not the strain of the pose in the site. Read it for which
+  angles the ligand itself can reach cheaply, against which angles crystals of that kind of bond
+  actually show. Playing a trajectory regrades each frame, so the curve goes with it: pick the
+  bond again on the frame you want.
 - **Water bridges** need a water with a hydrogen bond to both the query and a partner that is not
   a water or an additive (2.5–3.5 Å each). Each bond must point the right way, judged as for hydrogen bonds below: a
   donor's hydrogen at a D–H···O angle of at least 100° where it has one, otherwise the donor's

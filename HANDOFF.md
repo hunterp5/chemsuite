@@ -163,7 +163,25 @@ other machine can pick it up. Update it at the end of a session that leaves work
     `addSolvent(boxVectors=…)`. Gates run under `-m openmm` (`test_worker_conditions.py`).
     Owed by hand: Build System with each new shape, the box drawn, a few ps simulated.
 
-- **Torsion Explorer (2026-12-22, Windows): Q6 measured and settled; Q6c is what is left.**
+- **Torsion Explorer (2026-12-22, Windows): Q6 settled and Q6c built, so every planned phase is
+  done.**
+  - **Q6c (2026-12-22): the strain profile in the Macromolecule Viewer's torsion pane.**
+    `LigandGrades` keeps the molecule its grades were read from, `panel.py` hands
+    `LigandTorsions` the same `run` as `SurfaceLayers`, and the pane draws the curve over the
+    picked bond's histogram. Only a pick scans (a redraw never does, so a playing run does not
+    start a scan a frame); a profile lives with the `LigandGrades` it was scanned on, so a
+    regraded ligand drops its curve and a late scan is thrown away; a panel with no runner shows
+    the histogram and no curve. Tests: 5 more in
+    `tests/macromolecule/ui/test_ligand_torsions.py` (a held fake lane, the engine stubbed), 10
+    in the file, 271 pass across `tests/macromolecule/ui`, `tests/macromolecule/chem`,
+    `tests/app/viewer/test_torsion_mode.py` and the ratchets.
+    - **Decided without the user, and worth confirming:** a ligand whose bond orders were guessed
+      from geometry gets its curve, marked by the **Bond orders guessed** its line already
+      carries, rather than no curve. The plan asked the question and the answer was "start the
+      plan".
+    - **Owed by hand in the app:** pick a bond on a ligand in the viewer and watch the curve
+      arrive, then play a trajectory frame or two and confirm the curve goes and comes back on a
+      fresh pick.
   - **Q6 (the strain profile) is built and its gates are closed.** The engine
     (`chemsuite/torsions/energy.py`), the bench (`torsion_bench.py energy`) and the Browser's
     second curve are in `d5640ff`; the half-B measurements and the bench fix are in `8ee719f`.

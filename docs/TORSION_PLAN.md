@@ -197,11 +197,21 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
   likeliest reason, not a measured one. What makes the
   misses acceptable is that the curve only informs: no grade, collar or column is computed from
   it, it is scanned in the background on pick, and it is cached per conformer and bond.
-  **Q6c, the same profile in the Macromolecule Viewer's torsion pane, is not built.** Its pane
-  keeps `LigandGrades`, which does not hold the RDKit molecule a scan needs; the molecule is
-  rebuilt by `macromolecule.chem.torsions.grade_ligand` through `ligands.to_mol` and thrown away.
-  A runner is not the obstacle the review first said it was: `panel.py` already hands a `run` to
-  `SurfaceLayers` and `DensityLayers` and can hand one to `LigandTorsions` the same way.
+  **Q6c done 2026-12-22**: the same curve in the Macromolecule Viewer's torsion pane.
+  `LigandGrades` now keeps the molecule its grades were read from (`grade_ligand` built one
+  through `ligands.to_mol` and let it go), so every graded torsion indexes straight into it;
+  `panel.py` hands `LigandTorsions` the same `run` it hands `SurfaceLayers` and `DensityLayers`.
+  - **Only a pick starts a scan.** `draw()` runs on every scene change and a playing run regrades
+    each frame, so scanning from there would start a scan a frame and finish none.
+  - **The grades are the whole invalidation scheme.** A profile is kept with the `LigandGrades`
+    it was scanned on; the pane already keeps those per ligand against its structure, model,
+    active atoms and pose SMILES, so a regraded ligand drops its curve with its grades and a scan
+    that lands late is thrown away. Playing a trajectory therefore drops the curve each frame,
+    which the user guide says.
+  - A panel built without a runner shows the histogram and no curve, rather than scanning on the
+    window's thread: the workbench always has a runner, so that case is a test.
+  - A ligand with guessed bond orders gets its curve, with the same **Bond orders guessed** on
+    its line (the user's call was not recorded; this is the recommendation it was started on).
 - Later, optional: PDB-bound ligand histograms as a second set of statistics (bioactive poses as
   opposed to small-molecule crystals).
 - **Collars in the Macromolecule Viewer. Done 2026-12-12.** View ▸ Torsions grades every ligand

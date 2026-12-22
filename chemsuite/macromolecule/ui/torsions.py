@@ -20,8 +20,11 @@ Every ligand drawn, a docked or row pose included, gets a collar on each rotatab
 grade's color (gray: no statistics), as the Browser's torsion mode draws them. A ligand faded
 behind a pose gets none. Hovering a collar names the bond in the status strip; clicking it
 picks it, and the pane under the view gives the ligand's totals, the bond's line and its
-crystal histogram, which only shows (no bond is turned here). Atoms are named by the
-structure's own atom names, as the viewer names them everywhere else.
+crystal histogram, which only shows (no bond is turned here). Over that histogram goes the
+bond's strain profile, what turning this ligand's own bond to each angle costs it
+(:mod:`chemsuite.torsions.energy`, docs/TORSION_PLAN.md Q6c): scanned off the window's thread
+when the bond is picked, and only then. Atoms are named by the structure's own atom names, as
+the viewer names them everywhere else.
 
 The grades are kept per ligand as long as its structure, model and alternate locations stay,
 so redrawing costs only the collars.
@@ -31,18 +34,26 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import partial
+from typing import TYPE_CHECKING
 
 import numpy as np
+import shiboken6
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from rdkit import Chem
 
 from chemsuite.app.widgets.torsion_plot import TorsionPlot
 from chemsuite.macromolecule.chem.torsions import LigandGrades, describe, grade_ligand
 from chemsuite.macromolecule.look import collars as collaring
 from chemsuite.macromolecule.structure.model import LIGAND, Structure
+from chemsuite.torsions.energy import Profile, for_torsion
 from chemsuite.torsions.graded import COLORS
 from chemsuite.torsions.library import Library, shipped
 from chemsuite.torsions.score import AMBER, NO_DATA, RED
+
+if TYPE_CHECKING:
+    from .builds import Run
 
 TORSIONS = "torsions"  # the view's mesh layer
 #: how far around a collar's middle the pointer finds it, as a share of the bond's length
@@ -69,8 +80,9 @@ class Collar:
 class LigandTorsions:
     """The mode's state, its collars and its pane, for one viewer panel."""
 
-    def __init__(self, panel) -> None:
+    def __init__(self, panel, run: Run | None = None) -> None:
         self.panel = panel
+        self._run = run
         self.on = False
         self.picked: tuple[str, int, int] | None = None
         self.drawn: list[Collar] = []
@@ -80,6 +92,15 @@ class LigandTorsions:
         #: its atoms' locations and the hint) and its grades; only the last drawing's are kept,
         #: so a run playing frame after frame holds one structure per protein, not every frame
         self._grades: dict[tuple[str, int], tuple[tuple, LigandGrades | None]] = {}
+        #: each scanned bond's strain profile, with the grades it was scanned on: the grades are
+        #: kept as long as the ligand's structure, model, atoms and hint are, so holding them
+        #: here is the whole invalidation scheme — a regraded ligand is a new object, and its
+        #: profiles are dropped with it (a playing run regrades every frame, so a curve does not
+        #: survive playback: the geometry it was scanned on is gone)
+        self._profiles: dict[tuple[str, int, int], tuple[LigandGrades, Profile]] = {}
+        #: the scan running now, as its bond key and the grades it belongs to: one at a time,
+        #: and keyed on the ligand as well as the bond, as the Browser's must be
+        self._scanning: tuple[tuple[str, int, int], LigandGrades] | None = None
         self.pane = QWidget()
         layout = QVBoxLayout(self.pane)
         layout.setContentsMargins(12, 8, 12, 8)
@@ -148,6 +169,10 @@ class LigandTorsions:
                 if grades is not None:
                     out.extend(Collar(d.id, s, grades, k) for k in range(len(grades.graded))
                                if mine[grades.bonds[k]].all())  # fmt: skip
+        # a regraded ligand's curve was scanned on geometry that is gone, so it goes with it
+        held = {id(grades) for _read, grades in self._grades.values()}
+        for key in [k for k, (grades, _p) in self._profiles.items() if id(grades) not in held]:
+            del self._profiles[key]
         return out
 
     def _draw_collars(self, view) -> None:
@@ -188,9 +213,53 @@ class LigandTorsions:
             key = self.drawn[index].key
             self.picked = None if key == self.picked else key
             self.draw()
+            self.scan_picked()
 
     def picked_collar(self) -> Collar | None:
         return next((c for c in self.drawn if c.key == self.picked), None)
+
+    # -- the strain profile -----------------------------------------------------------------
+    def profile_of(self, collar: Collar) -> Profile | None:
+        """The picked bond's strain profile, if it has been scanned on the grades drawn now."""
+        kept = self._profiles.get(collar.key)
+        return kept[1] if kept is not None and kept[0] is collar.grades else None
+
+    def scan_picked(self) -> None:
+        """Scan the picked bond, unless it is scanned already or a scan is running. Only a pick
+        starts one: `draw` runs on every scene change, and a playing run regrades each frame, so
+        scanning from there would start a scan a frame and finish none."""
+        collar = self.picked_collar()
+        if collar is None or self.profile_of(collar) is not None:
+            return
+        if self._scanning is not None:  # one at a time; the pick that is waiting can be clicked
+            return
+        if self._run is None:
+            return  # a panel built without a runner gets no curve: a scan takes seconds, and
+            # the workbench always has one, so running it on the window's thread would block
+            # nothing but a test
+        grades, k = collar.grades, collar.k
+        torsion = grades.graded[k].torsion
+        work = partial(for_torsion, Chem.Mol(grades.mol), torsion, self.library(), -1)
+        key = collar.key
+        self._scanning = (key, grades)
+        alive = shiboken6.isValid  # the pane outlives this class; the window can close mid-scan
+        self._run(
+            "Scan torsion",
+            lambda _job: work(),
+            lambda profile: alive(self.pane) and self._scanned(key, grades, profile),
+        )
+
+    def _scanned(self, key: tuple[str, int, int], grades: LigandGrades, p: Profile | None) -> None:
+        """A finished scan: kept and shown, unless its ligand has been regraded since."""
+        self._scanning = None
+        if p is None or not self._grades_hold(grades):
+            return
+        self._profiles[key] = (grades, p)
+        self._fill()
+
+    def _grades_hold(self, grades: LigandGrades) -> bool:
+        """Whether *grades* is still what one of the ligands drawn is graded on."""
+        return any(held is grades for _read, held in self._grades.values())
 
     def _fill(self) -> None:
         """The pane: shown while a bond picked is drawn."""
@@ -210,7 +279,8 @@ class LigandTorsions:
         parts[1] = f"<b>{parts[1]}</b>"
         parts[3] = f"<span style='color: rgb({r},{gr},{bl})'><b>{parts[3]}</b></span>"
         self.bond.setText("&nbsp;&nbsp;&nbsp;".join(parts))
-        self.plot.show_bond(g.graded[c.k].hist, score.angle, score.grade)
+        self.plot.show_bond(g.graded[c.k].hist, score.angle, score.grade,
+                            profile=self.profile_of(c))  # fmt: skip
 
     # saving
     def state(self) -> dict:
@@ -223,3 +293,4 @@ class LigandTorsions:
         self.on = state.get("torsions") is True
         self.picked = (bond[0], bond[1], bond[2]) if valid and self.on else None
         self.draw()
+        self.scan_picked()  # a bond picked when the document was saved is a pick on reopening
