@@ -32,7 +32,6 @@ from chemsuite.app.widgets.dialogs import ask
 from chemsuite.core.assets import PutAsset
 from chemsuite.core.wording import plural
 from chemsuite.macromolecule.workspace import file as session_file
-from chemsuite.macromolecule.workspace.document import open_elsewhere
 from chemsuite.macromolecule.workspace.session import DERIVED_FROM
 
 from .bridge import RemoveLinked
@@ -120,10 +119,11 @@ def open_session(
             written = _written(path)
             if not may_leave(ctx):
                 return True
-            if open_elsewhere(Path(path), ctx.document):
+            if not ctx.document.claim(Path(path)):
                 say(ctx, f"{name} is open in another window")
                 return True
             if _written(path) != written:  # it was this session's own file, saved just now
+                ctx.document.unclaim()
                 open_session(ctx, path, REPLACE, then)
                 return False
             replace_session(ctx, found, Path(path))
@@ -245,7 +245,7 @@ def write_session(ctx: ViewerContext, path: Path) -> bool:
     if not session_file.is_session(path):
         path = path.with_name(path.name + session_file.SUFFIX)
     document = ctx.document
-    if open_elsewhere(path, document):
+    if not document.claim(path):
         say(ctx, f"{path.name} is open in another window: save under another name")
         return False
     now = document.snapshot()
@@ -260,6 +260,8 @@ def write_session(ctx: ViewerContext, path: Path) -> bool:
         saved.append(True)
 
     ctx.jobs.run(f"Saving {path.name}…", work, done, wait=True)
+    if not saved:
+        document.unclaim()
     return bool(saved)
 
 

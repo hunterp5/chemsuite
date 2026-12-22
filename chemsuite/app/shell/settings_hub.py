@@ -21,7 +21,7 @@ import os
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QStandardPaths, Signal
+from PySide6.QtCore import QFileSystemWatcher, QObject, QStandardPaths, QTimer, Signal
 from PySide6.QtWidgets import QApplication
 
 from chemsuite.core.settings import Policy, Settings, SettingsStore
@@ -30,6 +30,8 @@ from .theme import apply_appearance
 
 CONFIG_ENV = "CHEMSUITE_CONFIG_DIR"  # tests and portable installs point this elsewhere
 CACHE_ENV = "CHEMSUITE_CACHE_DIR"
+#: how long the settings folder must be quiet before it is read again
+SETTLE_MS = 200
 #: the pages of the Settings window, in order (the menu's too): page key → title
 PAGES = {
     "general": "General",
@@ -65,6 +67,27 @@ class SettingsHub(QObject):
         super().__init__(parent)
         self.store = store
         self._effective = store.effective()
+        #: the Settings window is showing choices not saved yet
+        self.previewing = False
+        # the suite's other programs save to the same file (which each save replaces, so the
+        # folder is watched)
+        self._watcher = QFileSystemWatcher(self)
+        self._settled = QTimer(self)
+        self._settled.setSingleShot(True)
+        self._settled.setInterval(SETTLE_MS)
+        self._settled.timeout.connect(self.refresh)
+        self._watcher.directoryChanged.connect(lambda _path: self._settled.start())
+
+    def watch(self) -> None:
+        """Follow what other programs save from now on."""
+        folder = self.store.path.parent
+        folder.mkdir(parents=True, exist_ok=True)
+        self._watcher.addPath(str(folder))
+
+    def refresh(self) -> None:
+        """Take what another program saved, if anything."""
+        if not self.previewing and self.store.refresh():
+            self._broadcast(self.store.effective())
 
     @property
     def settings(self) -> Settings:
@@ -94,14 +117,18 @@ class SettingsHub(QObject):
         self._effective = self.store.effective()
 
     def save(self, user: Settings) -> Settings:
+        self.previewing = False
         self.store.save(user)
         return self._broadcast(self.store.effective())
 
     def preview(self, user: Settings, *, reroll: bool = False) -> Settings:
         """Show *user* settings everywhere without saving (the Settings window's live preview)."""
+        self.previewing = True
         return self._broadcast(self.store.policy.apply(user), reroll=reroll)
 
     def revert(self) -> Settings:
+        self.previewing = False
+        self.store.refresh()
         return self._broadcast(self.store.effective())
 
     def _broadcast(self, effective: Settings, *, reroll: bool = False) -> Settings:

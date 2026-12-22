@@ -19,13 +19,15 @@
 :func:`bootstrap` does everything before the first window: worker threads limited, logging (so
 start-up problems are logged too), the IT policy, the graphics chosen before the
 ``QApplication``, the crash handlers, the audit log, the graphics check and the job runner. The
-table (``chemsuite``) and, later, the standalone viewer each make their window after it.
+table (``chemsuite``) and the viewer (``chemsuite-viewer``) each make their window after it, and
+end with :func:`finish`.
 """
 
 from __future__ import annotations
 
 import logging
 import multiprocessing
+import os
 import platform
 from importlib import metadata
 from typing import TYPE_CHECKING
@@ -36,8 +38,9 @@ if TYPE_CHECKING:
     from .jobs import JobRunner
 
 
-def bootstrap(argv: list[str]) -> tuple[QApplication, JobRunner]:
-    """The application and its job runner, with logging, settings and graphics ready."""
+def bootstrap(argv: list[str], origin: str = "table") -> tuple[QApplication, JobRunner]:
+    """The application and its job runner, with logging, settings and graphics ready. *origin*
+    is the program of the suite this is (``jobs.TABLE`` or ``jobs.VIEWER``)."""
     multiprocessing.freeze_support()  # required for the process pool in frozen builds
     from chemsuite.core.jobs.parallel import limit_app_threads
 
@@ -45,6 +48,7 @@ def bootstrap(argv: list[str]) -> tuple[QApplication, JobRunner]:
     from chemsuite.core import logbook
     from chemsuite.core.settings import Policy, SettingsStore
 
+    logbook.set_program("" if origin == "table" else origin)
     logbook.setup_logging()  # at once, so start-up problems are logged too
 
     from PySide6.QtCore import QCoreApplication, qVersion
@@ -60,6 +64,7 @@ def bootstrap(argv: list[str]) -> tuple[QApplication, JobRunner]:
     mode = SettingsStore(config_folder(), Policy.load()).effective().performance.graphics
     graphics.prepare(mode)  # before the QApplication: the graphics are chosen once
     app = QApplication(argv)
+    settings_hub().watch()
     policy = settings_hub().store.policy
     log_file = logbook.setup_logging(level=logbook.level_from(policy.get("log_level")))
     audit_file = logbook.setup_audit(policy.get("audit_log"))
@@ -76,7 +81,26 @@ def bootstrap(argv: list[str]) -> tuple[QApplication, JobRunner]:
     log.info("log file: %s%s", log_file, f"; audit log: {audit_file}" if audit_file else "")
     graphics.check()  # 3D views and plots read graphics.problem()
     logbook.audit("start", version=version())
-    return app, JobRunner(app, keep_awake=True)
+    return app, JobRunner(app, keep_awake=True, origin=origin)
+
+
+def finish(runner: JobRunner, code: int) -> int:
+    """Stop everything on the way out: jobs are cancelled, worker processes and external
+    programs (Vina, the AiZynthFinder worker) are ended whatever they are doing.
+
+    If a job's thread is stuck in a call that never looks at its cancel token, the process ends
+    here without waiting for it: documents and settings are always written atomically, so
+    nothing is half-saved.
+    """
+    from chemsuite.core import logbook
+
+    clean = runner.shutdown()
+    logbook.audit("exit", code=code, forced=not clean)
+    if clean:
+        return code
+    logging.getLogger("chemsuite").warning("forced exit: a job did not stop in time")
+    logging.shutdown()
+    os._exit(code)
 
 
 def version() -> str:

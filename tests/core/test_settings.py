@@ -173,3 +173,23 @@ def test_the_old_default_theme_becomes_automatic_but_a_later_choice_stays() -> N
     assert from_dict({**old, "version": 2})[0].appearance.theme == "system"
     dark = {"version": 1, "appearance": {"theme": "dark"}}
     assert from_dict(dark)[0].appearance.theme == "dark"
+
+
+def test_two_programs_keep_each_others_changes(tmp_path) -> None:
+    table, viewer = SettingsStore(tmp_path, Policy()), SettingsStore(tmp_path, Policy())
+    mine = table.user.copy()
+    mine.tool_options["dock"] = {"poses": 5}
+    mine.files.recent = ["a.csd"]
+    table.save(mine)
+    theirs = viewer.user.copy()  # made before it saw the table's
+    theirs.tool_options["prepare"] = {"ph": 7.0}
+    theirs.appearance.status_bar = False
+    viewer.save(theirs)
+    assert table.refresh() and not table.refresh()
+    for store in (table, viewer, SettingsStore(tmp_path, Policy())):
+        assert store.user.tool_options == {"dock": {"poses": 5}, "prepare": {"ph": 7.0}}
+        assert store.user.files.recent == ["a.csd"] and not store.user.appearance.status_bar
+    gone = viewer.user.copy()
+    del gone.tool_options["dock"]  # taken away, not merely missing
+    viewer.save(gone)
+    assert SettingsStore(tmp_path, Policy()).user.tool_options == {"prepare": {"ph": 7.0}}

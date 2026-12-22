@@ -188,6 +188,22 @@ def logbook() -> Logbook:
 
 
 # -- folders and setup ----------------------------------------------------------------
+_program = ""
+
+
+def set_program(name: str) -> None:
+    """Which of the suite's programs this is (``""``: the table), before :func:`setup_logging`.
+    Each writes files of its own: two cannot rotate one file on Windows."""
+    global _program
+    _program = name
+
+
+def program_file(name: str) -> str:
+    """This program's own file for the log file *name* (``chemsuite-viewer.log``)."""
+    path = Path(name)
+    return f"{path.stem}-{_program}{path.suffix}" if _program else name
+
+
 def log_folder() -> Path:
     """Where log files go: ``CHEMSUITE_LOG_DIR``, else the platform's per-user log folder."""
     if os.environ.get(LOG_ENV):
@@ -243,7 +259,7 @@ def setup_logging(
         folder = folder or log_folder()
         try:
             folder.mkdir(parents=True, exist_ok=True)
-            path = folder / LOG_FILE
+            path = folder / program_file(LOG_FILE)
             file = logging.handlers.RotatingFileHandler(
                 path, maxBytes=FILE_BYTES, backupCount=FILE_BACKUPS, encoding="utf-8", delay=True
             )
@@ -266,7 +282,7 @@ def enable_crash_trace(folder: Path | None = None) -> Path | None:
     native code (RDKit, Qt, a GPU driver): the one failure no exception hook sees. Returns
     the file, or None when the folder cannot be written."""
     global _crash_file
-    path = (folder or log_folder()) / CRASH_FILE
+    path = (folder or log_folder()) / program_file(CRASH_FILE)
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         if path.is_file() and path.stat().st_size > FILE_BYTES:
@@ -300,6 +316,7 @@ def setup_audit(setting: Any, folder: Path | None = None) -> Path | None:
         _audit.setLevel(logging.CRITICAL + 1)
         return None
     path = Path(setting) if isinstance(setting, str) else (folder or log_folder()) / AUDIT_FILE
+    path = path.with_name(program_file(path.name))
     try:
         path.parent.mkdir(parents=True, exist_ok=True)
         handler = logging.handlers.RotatingFileHandler(

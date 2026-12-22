@@ -38,11 +38,12 @@ from chemsuite.app.document.tools import LINK_PREFIX, LinkedDocument, ToolContex
 from chemsuite.app.shell.jobs import QUEUE, Job
 from chemsuite.core.assets import AssetHost
 from chemsuite.core.history import Op
+from chemsuite.core.locks import free
 from chemsuite.core.table import Changed, Table
 from chemsuite.core.table.columns import STRUCTURE, StructureColumn
 from chemsuite.core.table.events import CellsChanged
 from chemsuite.macromolecule.workspace import file as session_file
-from chemsuite.macromolecule.workspace.document import ViewerDocument, open_elsewhere
+from chemsuite.macromolecule.workspace.document import ViewerDocument
 from chemsuite.macromolecule.workspace.workspace import MacromoleculeWorkspace
 from chemsuite.plotting.data import shown_oids
 
@@ -112,7 +113,7 @@ class LinkedSession(LinkedDocument):
             log.warning("could not open the linked session %s: %s", path, error)
             self._tools.show_message(f"Could not open {path.name}: {error}")
             return None, None
-        if open_elsewhere(path):
+        if not free(path):
             self._tools.show_message(f"{path.name} is open in another window: this is a copy")
             return found, None
         return found, path

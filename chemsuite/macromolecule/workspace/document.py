@@ -23,16 +23,13 @@ from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from weakref import WeakSet
 
 from chemsuite.core.assets import Asset, AssetStore, PutAsset
+from chemsuite.core.locks import FileLock, lock_for
 
 from .events import Event
 from .file import Session
 from .workspace import VERSION, MacromoleculeWorkspace
-
-#: every document not closed yet, so that a file is never open in two
-_open: WeakSet[ViewerDocument] = WeakSet()
 
 
 @dataclass(frozen=True, eq=False)
@@ -66,14 +63,16 @@ class ViewerDocument:
             relabel=relabel,
             count_named=count_named,
         )
-        #: the session file it was opened from or saved to
-        self.path = path
+        #: the session file it was opened from or saved to, locked while it is
+        self.path: Path | None = None
+        self._locks: dict[Path, FileLock] = {}
+        if path is not None and self.claim(path):
+            self.path = path
         #: which document this is: work begun on an earlier one is not applied to it
         self.generation = 0
         #: emitted when it is saved, or another takes its place
         self.changed = Event()
         self._saved = self.workspace.changes
-        _open.add(self)
 
     @property
     def name(self) -> str:
@@ -91,6 +90,32 @@ class ViewerDocument:
             return False
         return not self.store.history.is_clean or self.workspace.revision != self._saved
 
+    # -- its file -----------------------------------------------------------------------------
+    def claim(self, path: Path) -> bool:
+        """Take the file *path*, to open it here or to save to it: False when another document
+        has it, in this program or any other. It is let go when another is opened or saved to,
+        or by :meth:`unclaim`."""
+        key = path.resolve()
+        if key not in self._locks:
+            lock = lock_for(path)
+            if not lock.acquire():
+                return False
+            self._locks[key] = lock
+        return True
+
+    def unclaim(self) -> None:
+        """Let go of what was claimed but neither opened nor saved to."""
+        self._settle(self.path)
+
+    def _settle(self, path: Path | None) -> None:
+        """*path* is the document's file, and the only one it holds."""
+        if path is not None:
+            self.claim(path)
+        self.path = path
+        kept = path.resolve() if path is not None else None
+        for key in [k for k in self._locks if k != kept]:
+            self._locks.pop(key).release()
+
     def open(self, found: Session, path: Path | None) -> None:
         """Put what *found* holds in place of everything here, under *path*."""
         self.generation += 1  # first: what the viewer starts to build meanwhile is this one's
@@ -100,7 +125,7 @@ class ViewerDocument:
         self.store.edit("Open", [*gone, *(PutAsset(a.id, None, a) for a in found.assets)])
         self.workspace.take(found.state or {"version": VERSION}, replace=True)
         self.store.history.clear()
-        self.path = path
+        self._settle(path)
         self._saved = self.workspace.changes
         self.changed.emit()
 
@@ -115,19 +140,9 @@ class ViewerDocument:
         self.store.history.mark_clean(saved.checkpoint)
         self._saved = saved.changes
         self.workspace.view = saved.view
-        self.path = path
+        self._settle(path)
         self.changed.emit()
 
     def close(self) -> None:
-        _open.discard(self)
+        self._settle(None)
         self.workspace.close()
-
-
-def open_elsewhere(path: Path, document: ViewerDocument | None = None) -> bool:
-    """Whether a document other than *document* has the file *path* open."""
-    path = path.resolve()
-    return any(
-        other.path is not None and other.path.resolve() == path
-        for other in _open
-        if other is not document
-    )

@@ -18,8 +18,6 @@
 
 from __future__ import annotations
 
-import logging
-import os
 import sys
 from collections.abc import Iterable
 from pathlib import Path
@@ -56,15 +54,11 @@ def run_app(
 ) -> int:
     """Show *window*, run until the last document window closes, then stop everything.
 
-    Everything ends with the app: jobs are cancelled, worker processes and external programs
-    (Vina, the AiZynthFinder worker) are ended whatever they are doing. If a job's thread is
-    stuck in a call that never looks at its cancel token, the process ends without waiting for
-    it: documents and settings are always written atomically, so nothing is half-saved.
-    """
-    from chemsuite.core import logbook
+    Everything ends with the app (:func:`~chemsuite.app.shell.startup.finish`)."""
     from chemsuite.retro.runner import close_workers
 
     from .shell import quitting
+    from .shell.startup import finish
 
     quitting.state.with_last_window = True
     window.show()
@@ -78,13 +72,7 @@ def run_app(
     from chemsuite.generate.runner import close_workers as close_generate_workers
 
     close_generate_workers()  # and REINVENT's, which would otherwise keep holding a GPU
-    clean = runner.shutdown()
-    logbook.audit("exit", code=code, forced=not clean)
-    if clean:
-        return code
-    logging.getLogger("chemsuite").warning("forced exit: a job did not stop in time")
-    logging.shutdown()
-    os._exit(code)
+    return finish(runner, code)
 
 
 if __name__ == "__main__":

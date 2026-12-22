@@ -42,6 +42,8 @@ from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from pathlib import Path
 from typing import Any
 
+from .locks import only_writer
+
 log = logging.getLogger(__name__)
 
 SCHEMA_VERSION = 2
@@ -333,13 +335,34 @@ class Policy:
 
 
 # -- storage ------------------------------------------------------------------------------------
+def merged(base: Any, mine: Any, theirs: Any) -> Any:
+    """*theirs* with what *mine* changed since *base*: settings as plain dicts, key by key."""
+    if not (isinstance(base, dict) and isinstance(mine, dict) and isinstance(theirs, dict)):
+        return theirs if mine == base else mine
+    out = {}
+    for key in {**theirs, **mine}:
+        if key not in mine:
+            if key not in base:
+                out[key] = theirs[key]  # new there (else: taken away here)
+        elif key not in theirs:
+            if key not in base or mine[key] != base[key]:
+                out[key] = mine[key]  # new or changed here (else: taken away there)
+        else:
+            out[key] = merged(base.get(key), mine[key], theirs[key])
+    return out
+
+
 class SettingsStore:
-    """Reads and writes the user's settings file; :meth:`effective` adds the policy."""
+    """Reads and writes the user's settings file; :meth:`effective` adds the policy.
+
+    The suite's programs share the file, so a save writes only what this one changed, over what
+    is there now."""
 
     def __init__(self, folder: Path, policy: Policy | None = None) -> None:
         self.path = Path(folder) / SETTINGS_FILE
         self.policy = policy if policy is not None else Policy.load()
         self.user = self.load()
+        self._read = self.user.copy()  # what the file held when last read or written
 
     def load(self) -> Settings:
         if not self.path.is_file():
@@ -357,9 +380,19 @@ class SettingsStore:
         return settings
 
     def save(self, settings: Settings) -> None:
-        """Write atomically: a crash mid-write leaves the previous file intact."""
-        self.user = settings.copy()
+        """Write what *settings* changes, atomically: a crash mid-write leaves the previous
+        file intact."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
+        with only_writer(self.path):
+            self._save(settings)
+
+    def _save(self, settings: Settings) -> None:
+        if self.path.is_file():
+            there = self.load().to_dict()
+            both = merged(self._read.to_dict(), settings.to_dict(), there)
+            settings = from_dict(both)[0]
+        self._read = settings.copy()
+        self.user = settings.copy()
         text = json.dumps(settings.to_dict(), indent=2, sort_keys=True)
         handle, temp = tempfile.mkstemp(prefix=".settings-", dir=self.path.parent)
         try:
@@ -369,6 +402,17 @@ class SettingsStore:
         except OSError:
             Path(temp).unlink(missing_ok=True)
             raise
+
+    def refresh(self) -> bool:
+        """Take what another program saved; whether that changed anything."""
+        if not self.path.is_file():
+            return False
+        there = self.load()
+        if there.to_dict() == self._read.to_dict():
+            return False
+        self._read = there.copy()
+        self.user = there
+        return True
 
     def effective(self) -> Settings:
         return self.policy.apply(self.user)
