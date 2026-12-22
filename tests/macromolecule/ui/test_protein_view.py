@@ -324,6 +324,112 @@ def test_figures_draw_at_any_size_and_orthographic() -> None:
     assert lines["PICK"] == ["True"]
 
 
+RENDER_SMOOTH = """
+import sys
+import numpy as np
+from PySide6.QtGui import QColor, QImage
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+from rdkit import Chem
+from rdkit.Chem import AllChem
+from chemsuite.app.render3d import rhi_view
+from chemsuite.app.render3d.renderer import MolRenderer
+from chemsuite.macromolecule.look import colours, scene
+from chemsuite.macromolecule.structure import io
+from chemsuite.macromolecule.structure.select import select
+from chemsuite.macromolecule.ui.view import MacromoleculeView
+from chemsuite.molview.geometry import combine, molecule_part
+
+
+def pixels(image):
+    image = image.convertToFormat(QImage.Format.Format_RGBA8888)
+    raw = np.frombuffer(image.constBits(), np.uint8)
+    return raw.reshape(image.height(), image.width(), 4).astype(int)
+
+
+mol = Chem.AddHs(Chem.MolFromSmiles("c1ccccc1O"))
+AllChem.EmbedMolecule(mol, randomSeed=7)
+small = MolRenderer()
+small.set_scene(combine([molecule_part(mol, mol.GetConformer().GetId())]), fit=True)
+s = io.read(sys.argv[1])
+styles = np.where(select(s, "ligand or within 6 of ligand"), scene.default_styles(s), 0)
+geometry = scene.geometry(s, styles.astype(np.uint8))
+rgba, flags = colours.colour(s), scene.flags(s.n_atoms)
+protein = MacromoleculeView()
+protein.set_scene(geometry, scene.sphere_look(geometry, rgba, flags),
+                  scene.cylinder_look(geometry, rgba, flags), fit=True)
+for name, view in (("small", small), ("protein", protein)):
+    view.resize(400, 300)
+    try:
+        view.show()
+        for _ in range(20):
+            app.processEvents()
+    except Exception as error:
+        print("NO-RHI", type(error).__name__)
+        sys.exit(0)
+    before = view.grabFramebuffer()
+    if before.isNull():
+        print("NO-RHI")
+        sys.exit(0)
+    before = pixels(before)
+    for parallel in ((False, True) if name == "protein" else (False,)):
+        view.camera.orthographic = parallel
+        whole = pixels(view.picture(1000, 750))
+        view.tile_side = 333
+        tiled = pixels(view.picture(1000, 750))
+        view.tile_side = rhi_view.TILE_SIDE
+        # an edge may round either way in one or two of the drawings averaged, in few pixels
+        apart = np.abs(whole - tiled).max(axis=2)
+        print("TILES", (apart > 2).mean(), apart.max(), len(np.unique(whole[..., 0])) > 20)
+    view.camera.orthographic = False
+    app.processEvents()
+    print("SAME", np.abs(pixels(view.grabFramebuffer()) - before).max())
+    clear = pixels(view.picture(800, 600, transparent=True))
+    alpha = clear[..., 3]
+    partly = (alpha > 20) & (alpha < 235)
+    # premultiplied against nothing, an edge keeps its atom's color: no white halo
+    old, rhi_view.passes_for = rhi_view.passes_for, lambda pixels: 1
+    once = pixels(view.picture(800, 600, transparent=True))[..., 3]
+    rhi_view.passes_for = old
+    print("EDGES", len(np.unique(alpha)), len(np.unique(once)))
+    view.set_background(QColor(0, 255, 0))
+    view.set_depth_cue(False)
+    green = pixels(view.picture(800, 600, transparent=True))[partly]
+    print("HALO", partly.sum(), (green[:, 1] - np.maximum(green[:, 0], green[:, 2])).max())
+"""
+
+
+@pytest.mark.skipif(
+    sys.platform.startswith("linux") and not os.environ.get("DISPLAY"),
+    reason="needs a display for the GPU",
+)
+def test_pictures_are_smooth_and_the_same_in_tiles() -> None:
+    """In both molecule views: a picture drawn in tiles is the one drawn whole, the view is
+    left as it was, edges are smoothed beyond multisampling, and a see-through picture's
+    edges hold none of the background's color."""
+    env = {k: v for k, v in os.environ.items() if k != "QT_QPA_PLATFORM"}
+    out = subprocess.run(
+        [sys.executable, "-c", RENDER_SMOOTH, str(KINASE)], capture_output=True, text=True,
+        env=env, cwd=ROOT, timeout=120,
+    )  # fmt: skip
+    assert out.returncode == 0, out.stderr
+    if "NO-RHI" in out.stdout:
+        if os.environ.get("CHEMSUITE_REQUIRE_GPU"):
+            pytest.fail("no GPU drawing: " + out.stderr)
+        pytest.skip("no GPU drawing on this machine")
+    lines = [line.split() for line in out.stdout.splitlines()]
+    said = {name: [line[1:] for line in lines if line[0] == name] for name in
+            ("TILES", "SAME", "EDGES", "HALO")}  # fmt: skip
+    assert len(said["TILES"]) == 3 and len(said["HALO"]) == 2, out.stdout
+    assert all(
+        float(share) < 0.01 and int(most) <= 48 and drew == "True"
+        for share, most, drew in said["TILES"]
+    ), out.stdout
+    assert all(int(change) <= 1 for (change,) in said["SAME"]), out.stdout
+    assert all(int(many) >= 3 * int(one) for many, one in said["EDGES"]), out.stdout
+    assert all(int(n) > 100 and int(green) < 40 for n, green in said["HALO"]), out.stdout
+
+
 RENDER_SHORT = """
 import sys
 import numpy as np

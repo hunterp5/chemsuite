@@ -77,6 +77,14 @@ BOX = np.array(
     np.float32,
 )  # fmt: skip
 
+#: a picture is drawn in tiles of at most this many pixels a side
+TILE_SIDE = 2048
+#: how many drawings a picture averages, by its size: fewer when there is more to draw
+PASSES = ((16_000_000, 16), (50_000_000, 8))
+FEWEST_PASSES = 4
+#: both hold a drawing's bytes as the GPU wrote them
+_RAW_FORMATS = (QImage.Format.Format_RGBA8888, QImage.Format.Format_RGBA8888_Premultiplied)
+
 FLOAT = QRhiVertexInputAttribute.Format.Float
 FLOAT2 = QRhiVertexInputAttribute.Format.Float2
 FLOAT3 = QRhiVertexInputAttribute.Format.Float3
@@ -96,6 +104,28 @@ def _matrix(qmatrix) -> np.ndarray:
 def _columns(m: np.ndarray) -> np.ndarray:
     """A matrix as std140 wants it: columns first."""
     return np.asarray(m, np.float32).T.ravel()
+
+
+def passes_for(pixels: int) -> int:
+    """How many drawings to average for a picture of this many pixels."""
+    return next((passes for most, passes in PASSES if pixels <= most), FEWEST_PASSES)
+
+
+def pixel_shifts(count: int) -> np.ndarray:
+    """*count* (x, y) shifts spread evenly over a pixel, -0.5 to 0.5 and centered on 0 (the R2
+    sequence)."""
+    steps = np.arange(1, count + 1)[:, None] * np.array([0.7548776662466927, 0.5698402909980532])
+    shifts = steps % 1.0
+    return shifts - shifts.mean(axis=0)
+
+
+def crop(left: float, top: float, across: int, down: int, width: int, height: int) -> np.ndarray:
+    """The clip-space matrix that makes one tile of a *width* x *height* picture fill the
+    target; depth is left alone."""
+    m = np.eye(4)
+    m[0, 0], m[0, 3] = width / across, (width - 2 * left) / across - 1
+    m[1, 1], m[1, 3] = height / down, 1 - (height - 2 * top) / down
+    return m
 
 
 class RhiView(QRhiWidget):
@@ -123,6 +153,9 @@ class RhiView(QRhiWidget):
         self.ghost = 0.75  # how far ghosted atoms fade into the background
         self.ghost_near = 0.0  # view depth in front of which ghosted atoms are cut; 0: none
         self._rhi_key = None  # the address of the QRhi the GPU resources belong to
+        self.tile_side = TILE_SIDE
+        self._tile: tuple[float, ...] | None = None  # the part of a picture being drawn
+        self._clear: QColor | None = None  # what a picture is drawn on; None: the background
         self._broken = False  # the GPU cannot run the shaders: draw nothing
         self._press: QPointF | None = None
         self._last: QPointF | None = None
@@ -243,18 +276,55 @@ class RhiView(QRhiWidget):
     def picture(self, width: int, height: int, transparent: bool = False) -> QImage:
         """The scene drawn at *width* x *height* pixels (the view's own shape gives the same
         framing), with a see-through background when *transparent*. Null when it cannot be
-        drawn (no GPU, or the view is not on screen)."""
-        background = QColor(self.background)
-        if transparent:
-            self.background.setAlpha(0)
-        self.setFixedColorBufferSize(QSize(width, height))
+        drawn (no GPU, or the view is not on screen).
+
+        It is drawn in tiles, so its size is not bound by the graphics memory, and each tile
+        several times, moved by a fraction of a pixel, and averaged: the ray-traced atoms and
+        bonds end at a whole pixel in any one drawing, so multisampling leaves them jagged."""
+        kind = QImage.Format.Format_RGBA8888_Premultiplied if transparent else (
+            QImage.Format.Format_RGBX8888
+        )  # fmt: skip
+        image = QImage(width, height, kind)
+        if image.isNull():
+            return image
+        pixels = np.frombuffer(image.bits(), np.uint8).reshape(height, image.bytesPerLine())
+        across, down = min(width, self.tile_side), min(height, self.tile_side)
+        shifts = pixel_shifts(passes_for(width * height))
+        self._clear = QColor(0, 0, 0, 0) if transparent else None
+        self.setFixedColorBufferSize(QSize(across, down))
         try:
-            image = self.grabFramebuffer()
+            for top in range(0, height, down):
+                for left in range(0, width, across):
+                    tile = self._draw_tile((left, top, across, down, width, height), shifts)
+                    if tile is None:
+                        return QImage()
+                    if not transparent:
+                        tile[..., 3] = 255
+                    rows, columns = min(down, height - top), min(across, width - left)
+                    pixels[top : top + rows, left * 4 : (left + columns) * 4] = tile[
+                        :rows, :columns
+                    ].reshape(rows, -1)
         finally:
+            self._tile = self._clear = None
             self.setFixedColorBufferSize(QSize())
-            self.background = background
             self.update()
         return image
+
+    def _draw_tile(self, tile: tuple[int, ...], shifts: np.ndarray) -> np.ndarray | None:
+        """One tile (left, top, width, height, and the whole picture's width and height) as
+        the mean of a drawing per shift: (height, width, RGBA), or None when it fails."""
+        left, top, across, down, *whole = tile
+        total = np.zeros((down, across, 4), np.uint16)  # up to 257 drawings fit
+        for dx, dy in shifts:
+            self._tile = (left + dx, top + dy, across, down, *whole)
+            drawn = self.grabFramebuffer()
+            if drawn.width() != across or drawn.height() != down:
+                return None  # null, or not what was asked for
+            if drawn.format() not in _RAW_FORMATS:
+                drawn = drawn.convertToFormat(QImage.Format.Format_RGBA8888)
+            data = np.frombuffer(drawn.constBits(), np.uint8)
+            total += data.reshape(down, drawn.bytesPerLine())[:, : across * 4].reshape(total.shape)
+        return ((total + len(shifts) // 2) // len(shifts)).astype(np.uint8)
 
     # -- QRhiWidget -------------------------------------------------------------------------
     def initialize(self, cb) -> None:
@@ -301,9 +371,14 @@ class RhiView(QRhiWidget):
         width, height = size.width(), size.height()
         batch = rhi.nextResourceUpdateBatch()
         self.upload(batch)
-        frame = self._frame_data(rhi, width / max(height, 1))
+        if self._tile is not None:
+            whole = self._tile[4] / self._tile[5]  # the picture's shape, not the tile's
+            frame = self._frame_data(rhi, whole, crop(*self._tile))
+        else:
+            frame = self._frame_data(rhi, width / max(height, 1))
         batch.updateDynamicBuffer(self._frame, 0, frame.nbytes, frame.tobytes())
-        cb.beginPass(target, self.background, QRhiDepthStencilClearValue(1.0, 0), batch)
+        clear = self.background if self._clear is None else self._clear
+        cb.beginPass(target, clear, QRhiDepthStencilClearValue(1.0, 0), batch)
         self.draw(cb, QRhiViewport(0, 0, width, height))
         cb.endPass()
 
@@ -365,9 +440,12 @@ class RhiView(QRhiWidget):
             return pipe
         return pipe if pipe.create() else None
 
-    def _frame_data(self, rhi, aspect: float) -> np.ndarray:
+    def _frame_data(self, rhi, aspect: float, part: np.ndarray | None = None) -> np.ndarray:
         camera = self.camera
-        projection = _matrix(rhi.clipSpaceCorrMatrix()) @ camera.projection(aspect)
+        projection = camera.projection(aspect)
+        if part is not None:
+            projection = part @ projection
+        projection = _matrix(rhi.clipSpaceCorrMatrix()) @ projection
         frame = np.zeros(FRAME_FLOATS, np.float32)
         frame[0:16] = _columns(camera.view())
         frame[16:32] = _columns(projection)

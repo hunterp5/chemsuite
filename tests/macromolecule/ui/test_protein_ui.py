@@ -1103,7 +1103,8 @@ def test_the_structures_list_cannot_be_dragged_away_altogether(panel) -> None:
 
 
 def test_export_image_sizes_keep_the_views_shape(panel, qtbot) -> None:
-    from chemsuite.macromolecule.ui.export import CENTIMETRES, INCHES, MAX_PIXELS, ExportImageDialog
+    from chemsuite.app.widgets.export_image import CENTIMETERS, INCHES, MAX_PIXELS
+    from chemsuite.macromolecule.ui.export import ExportImageDialog
 
     panel.view.resize(400, 300)
     dialog = ExportImageDialog(panel)
@@ -1117,7 +1118,7 @@ def test_export_image_sizes_keep_the_views_shape(panel, qtbot) -> None:
     assert dialog.width.value() == pytest.approx(400 / 300, abs=0.01)
     dialog.width.setValue(2.0)
     assert dialog.pixel_size() == (600, 450)
-    dialog.units.set_value(CENTIMETRES)
+    dialog.units.set_value(CENTIMETERS)
     assert dialog.width.value() == pytest.approx(5.08, abs=0.01)
     dialog.dpi.setValue(600)
     assert dialog.pixel_size() == (1200, 900)

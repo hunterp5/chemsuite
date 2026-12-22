@@ -97,11 +97,13 @@ def flat_picture(
     dpr: float,
     base: QColor,
     marks: Marks | None = None,
+    transparent: bool = False,
 ) -> QImage:
-    """The 2D page as an image: *mol* (if any) drawn on the *base* color, marks and all."""
-    image = QImage(int(width * dpr), int(height * dpr), QImage.Format.Format_ARGB32)
+    """The 2D page as an image: *mol* (if any) drawn for the *base* color, marks and all, and
+    on it unless *transparent*."""
+    image = QImage(round(width * dpr), round(height * dpr), QImage.Format.Format_ARGB32)
     image.setDevicePixelRatio(dpr)
-    image.fill(base)
+    image.fill(QColor(0, 0, 0, 0) if transparent else base)
     if mol is not None:
         drawing = structure_image(mol, width, height, dpr, base.lightness() < 128, marks)
         painter = QPainter(image)

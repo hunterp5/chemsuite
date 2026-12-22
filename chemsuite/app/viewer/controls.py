@@ -188,7 +188,7 @@ def build_toolbar(panel: StructureViewer) -> None:
         panel.reset_action,
         bar.addSeparator(),
     ]
-    add("export", "Export…", "save the view as a PNG image", panel.export_dialog)
+    add("export", "Export…", "save the view as a picture, at any size", panel.export_dialog)
 
 
 def build_rowbar(panel: StructureViewer) -> None:

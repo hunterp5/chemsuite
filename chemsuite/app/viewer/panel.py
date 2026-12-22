@@ -38,9 +38,8 @@ from typing import TYPE_CHECKING
 import numpy as np
 import shiboken6
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QImage, QPainter
+from PySide6.QtGui import QImage
 from PySide6.QtWidgets import (
-    QFileDialog,
     QFrame,
     QGridLayout,
     QStackedWidget,
@@ -57,9 +56,10 @@ from chemsuite.molview.geometry import Scene, combine
 
 from ..shell import graphics
 from ..widgets.panel import ToolPanel
-from .caption import CaptionOverlay, caption_columns, default_caption, paint_caption
+from . import export
+from .caption import CaptionOverlay, caption_columns, default_caption
 from .controls import build_options, build_rowbar, build_toolbar, restyle
-from .depiction import Depiction2D, Marks, flat_picture
+from .depiction import Depiction2D, Marks
 from .scene3d import BY_ROW, MAX_PARTS, MODES, THREE_D, TWO_D, Look, make_3d, scene_parts
 from .scene3d import is_3d as _is_3d
 
@@ -865,34 +865,20 @@ class StructureViewer(ToolPanel):
         if self._move_to is not None and self.oid is not None:
             self._move_to(self.oid)
 
+    @property
+    def drawing(self) -> QWidget:
+        """The widget the row is drawn in now: the 3D view, or the 2D page."""
+        if self.mode == THREE_D and self.renderer is not None:
+            return self.renderer
+        return self.depiction
+
     def export_dialog(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(self, "Export View", "structure.png", "PNG (*.png)")
-        if path:
-            self.export(Path(path))
+        export.dialog(self).open()
 
     def picture(self) -> QImage:
-        """The view as shown, caption included."""
-        if self.mode == THREE_D and self.renderer is not None:
-            image = self.renderer.grabFramebuffer()
-            image.setDevicePixelRatio(self.renderer.devicePixelRatioF())
-        else:
-            size = self.depiction.size()
-            base = self.palette().base().color()
-            dpr = self.devicePixelRatioF()
-            image = flat_picture(
-                self.depiction.mol,
-                size.width(),
-                size.height(),
-                dpr,
-                base,
-                self.depiction.marks,
-            )
-        if not image.isNull() and self.caption.lines:
-            painter = QPainter(image)
-            width = image.width() / image.devicePixelRatio()
-            paint_caption(painter, self.caption.lines, width, self.caption.font(), self.palette())
-            painter.end()
-        return image
+        """The view at its size on screen, caption included."""
+        view, ratio = self.drawing, self.devicePixelRatioF()
+        return export.picture(self, round(view.width() * ratio), round(view.height() * ratio))
 
     def export(self, path: Path) -> bool:
         image = self.picture()

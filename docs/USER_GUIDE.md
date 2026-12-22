@@ -2232,7 +2232,9 @@ they are, and a 3D view you turned is still turned when you come back to it.
   them. Choose the columns in the options menu (an ID or name column is chosen at first, if
   there is one). The caption is the same in 2D and 3D, and is part of an exported picture.
 - **Structure column:** chosen in the options menu.
-- **Export** saves the view (with its caption) as a PNG.
+- **Export…** draws the view again, with its caption, at the size you ask for, in 2D and in
+  3D. The size, resolution, see-through background and file types are those of the protein
+  viewer's **Image…** (see **Figures** under [Protein Viewer](#protein-viewer)).
 - **Sites of Metabolism** (the ring button with one atom filled in) scores every atom of the
   row shown and lists them, best first, for the isoform in the box beside it. See
   [Sites of Metabolism in the Browser](#sites-of-metabolism-in-the-browser) below.
@@ -2541,11 +2543,13 @@ own menus and the right-click menus:
   sequence's rows for ligands, glycans, additives, ions and waters show (below).
 
 **Figures.** **File ▸ Export ▸ Image…** draws the view again at the size you ask for, rather
-than enlarging the screen: give the width in pixels, centimetres or inches with a resolution
+than enlarging the screen: give the width in pixels, centimeters or inches with a resolution
 (300 dpi to start; it is also written into the file), and the height follows, as the picture
 keeps the view's shape so labels and measurements land where they are on screen. **See-through
 background** leaves the background out (PNG and TIFF) for a coloured slide. PNG, TIFF and JPEG;
-at most 12,000 pixels a side. For a paper, a white background with Depth Cue off and
+at most 12,000 pixels a side. Edges are smoothed at every size; the largest pictures get a
+little less smoothing. The lines of a mesh surface or density are always one pixel wide, so
+they look finer the larger the picture. For a paper, a white background with Depth Cue off and
 Orthographic on is a common choice.
 
 Proteins are saved inside the document, with how they look (colours given by hand

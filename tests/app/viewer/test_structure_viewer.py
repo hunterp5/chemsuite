@@ -593,6 +593,42 @@ def test_export_includes_the_caption(window, browser, tmp_path) -> None:
     assert not QImage(str(tmp_path / "view.png")).isNull()
 
 
+def test_export_draws_at_the_size_asked_for(browser, tmp_path, qtbot) -> None:
+    from PySide6.QtGui import QImage
+
+    from chemsuite.app.viewer import export
+
+    browser.set_caption(["ID"])
+    dialog = export.dialog(browser)
+    qtbot.addWidget(dialog)
+    view = browser.depiction
+    assert dialog.pixel_size()[0] == 2 * view.width()
+    dialog.units.set_value("in")
+    dialog.dpi.setValue(600)
+    dialog.width.setValue(2.0)
+    width, height = dialog.pixel_size()
+    assert width == 1200 and abs(height - 1200 * view.height() / view.width()) <= 1
+    dialog.transparent.setChecked(True)
+    dialog.path = str(tmp_path / "figure.png")
+    dialog.accept()
+    saved = QImage(dialog.path)
+    assert (saved.width(), saved.height()) == (width, height)
+    assert saved.dotsPerMeterX() == round(600 / 2.54 * 100)
+    assert saved.pixelColor(width - 2, height - 2).alpha() == 0
+    assert not dialog.isVisible()
+
+
+def test_a_failed_export_keeps_the_dialog_open(browser, tmp_path, qtbot) -> None:
+    from chemsuite.app.viewer import export
+
+    dialog = export.dialog(browser)
+    qtbot.addWidget(dialog)
+    dialog.show()
+    dialog.path = str(tmp_path / "no such folder" / "figure.png")
+    dialog.accept()
+    assert dialog.isVisible() and "Could not export" in dialog.status.text()
+
+
 # -- one viewer, two drawings ---------------------------------------------------------------------
 
 
