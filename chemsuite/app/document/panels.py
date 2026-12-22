@@ -29,22 +29,21 @@ Each saved panel keeps its dock's uid, which the saved arrangements name it by.
 
 from __future__ import annotations
 
-import base64
 import logging
 from collections.abc import Callable, Iterable
 from typing import TYPE_CHECKING
 
 import shiboken6
-from PySide6.QtCore import QByteArray
 from PySide6.QtWidgets import QMenuBar, QStatusBar, QWidget
 
 from chemsuite.core import layout
 
 from ..shell.windows import ToolWindow
+from ..widgets.dock_host import BOTTOM, LEFT, RIGHT, DockHost
 from ..widgets.panel import ToolPanel
-from .dock_host import BOTTOM, LEFT, RIGHT, DockHost
-from .panel_dock import PanelDock
-from .panel_window import PanelWindow
+from ..widgets.panel_dock import PanelDock
+from ..widgets.panel_states import GEOMETRY, LAYOUT, UID, dock_entry, place, window_states
+from ..widgets.panel_window import PanelWindow
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -52,9 +51,6 @@ if TYPE_CHECKING:
 
 log = logging.getLogger(__name__)
 
-GEOMETRY = "geometry"  # a saved window's size and place (base64 of saveGeometry)
-LAYOUT = "layout"  # a saved window's own panels' arrangement (core.layout JSON)
-UID = "uid"  # a saved panel's dock, as the saved arrangements name it
 #: the least width a first panel beside the table gets
 PANEL_MIN_WIDTH = 360
 
@@ -149,17 +145,9 @@ class DocumentPanels(DockHost):
         (``Tool.restore``): each panel with its dock's uid, each window with its size and
         place and, when it holds panels, their arrangement. A panel docked in a window
         follows the window's own entry, so the window is open again by then."""
-        states = [e for e in map(_dock_entry, self.docks) if e is not None]
+        states = [e for e in map(dock_entry, self.docks) if e is not None]
         for shown in self.windows:
-            entry = _entry(shown.panel)
-            if entry is not None:
-                geometry = bytes(shown.saveGeometry().data())
-                entry[GEOMETRY] = base64.b64encode(geometry).decode("ascii")
-                if isinstance(shown, PanelWindow):
-                    entry[LAYOUT] = layout.to_json(shown.panels.capture())
-                states.append(entry)
-            if isinstance(shown, PanelWindow):
-                states += [e for e in map(_dock_entry, shown.docks) if e is not None]
+            states += window_states(shown)
         return states
 
     def restore(self, saved: list, tools: Iterable[Tool]) -> None:
@@ -187,7 +175,7 @@ class DocumentPanels(DockHost):
                 added[-1].setObjectName(uid if isinstance(uid, str) and uid else f"Panel{i}")
             opened = [w for w in self.windows if w not in windows]
             if opened and isinstance(entry.get(GEOMETRY), str):
-                _place(opened[-1], entry[GEOMETRY])
+                place(opened[-1], entry[GEOMETRY])
             arrangement = layout.from_json(entry.get(LAYOUT))
             if opened and isinstance(opened[-1], PanelWindow) and arrangement is not None:
                 arranged.append((opened[-1], arrangement))
@@ -202,26 +190,3 @@ class DocumentPanels(DockHost):
             if isinstance(shown, PanelWindow):
                 found += shown.docks
         return found
-
-
-def _entry(widget: QWidget) -> dict | None:
-    """The saved form of a tool's widget, if it can be restored."""
-    if isinstance(widget, ToolPanel) and widget.tool_id:
-        return {"tool": widget.tool_id, "state": widget.state()}
-    return None
-
-
-def _dock_entry(dock: PanelDock) -> dict | None:
-    """The saved form of a docked panel, with the dock's uid."""
-    entry = _entry(dock.widget())
-    if entry is not None:
-        entry[UID] = dock.objectName()
-    return entry
-
-
-def _place(shown: ToolWindow, text: str) -> None:
-    try:
-        geometry = base64.b64decode(text.encode("ascii"), validate=True)
-    except ValueError:
-        return
-    shown.restoreGeometry(QByteArray(geometry))

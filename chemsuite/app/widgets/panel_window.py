@@ -20,7 +20,7 @@ preparation decided, the poses a docking run produced. Those belong beside the s
 describe, not beside the table in another window, so :class:`PanelWindow` is a
 :class:`~chemsuite.app.shell.windows.ToolWindow` that can hold panel docks of its own, with
 the same headers, tabs and Arrange menu as the panes beside the table: its
-:class:`~chemsuite.app.document.dock_host.DockHost` is the same as the document window's,
+:class:`~chemsuite.app.widgets.dock_host.DockHost` is the same as the document window's,
 without Filters, Search or the Layout menu.
 """
 
@@ -33,8 +33,8 @@ from PySide6.QtWidgets import QMenuBar, QStatusBar, QWidget
 
 from ..shell.metrics import SEPARATOR_STYLE
 from ..shell.windows import ToolWindow
-from ..widgets.panel import ToolPanel
 from .dock_host import DockHost
+from .panel import ToolPanel
 from .panel_dock import HIDE_DOCK_TABS, PanelDock
 
 

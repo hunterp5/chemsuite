@@ -51,7 +51,7 @@ from PySide6.QtWidgets import QDockWidget, QMainWindow, QMenu, QWidget
 from chemsuite.core import layout
 from chemsuite.core.layout import Floating, Node, Placed, Split, Tabs, WindowLayout
 
-from ..widgets.panel import ToolPanel
+from .panel import ToolPanel
 from .panel_dock import PanelDock, PanelHeader, is_open
 
 Area = Qt.DockWidgetArea

@@ -20,9 +20,9 @@ from __future__ import annotations
 from PySide6.QtCore import QCoreApplication, QEvent
 from PySide6.QtWidgets import QWidget
 
-from chemsuite.app.document.panel_dock import HeaderTabs, PanelHeader
-from chemsuite.app.document.panel_window import PanelWindow
 from chemsuite.app.widgets.panel import ToolPanel
+from chemsuite.app.widgets.panel_dock import HeaderTabs, PanelHeader
+from chemsuite.app.widgets.panel_window import PanelWindow
 from tests.gui import gui
 
 pytestmark = gui

@@ -64,7 +64,7 @@ from ..shell.jobs import QUEUE, TABLE, Job
 from ..table.highlights import set_source
 from ..widgets.panel import OptionsPopup as OptionsPopup  # a panel's gear-button popup
 from ..widgets.panel import ToolPanel as ToolPanel  # what a tool's panel is built on
-from .panel_window import PanelWindow
+from ..widgets.panel_window import PanelWindow
 from .workspace import LINK_PREFIX as LINK_PREFIX
 from .workspace import LinkedDocument as LinkedDocument  # a part naming its own document
 
