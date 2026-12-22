@@ -17,11 +17,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from scipy.spatial import cKDTree
 
-from chemsuite.macromolecule.look import colours, skin, surface
+from chemsuite.macromolecule.look import colours, legend, skin, surface
 from chemsuite.macromolecule.look import electrostatics as es
 from chemsuite.macromolecule.look import mesh as meshes
 from chemsuite.macromolecule.look.surface import SurfaceOptions
@@ -79,3 +81,49 @@ def test_dots_know_the_vertices_they_stand_for(kinase) -> None:
     assert skin.drawn(mesh, skin.MESH) == (mesh, None)
     dots, source = skin.drawn(mesh, skin.DOTS)
     assert len(source) == len(dots) and (mesh.owner[source] == dots.owner).all()
+
+
+@pytest.mark.parametrize("scheme", [*colours.SCHEMES, skin.ELECTROSTATICS])
+def test_a_legend_says_the_colors_drawn_and_its_own_are_drawn(kinase, scheme) -> None:
+    everything = np.ones(kinase.n_atoms, bool)
+    mesh = skin.build(kinase, _heavy(kinase, "chain I"), 0, COARSE)
+    values = np.linspace(-10, 10, len(mesh))
+    values[1] = 0.0
+    flags = np.zeros(kinase.n_atoms, np.float32)
+
+    def draw(own):
+        return skin.look(kinase, mesh, flags, scheme, skin.FLAT_RGB, 0.0, values, own)[:, :3]
+
+    said = legend.of(kinase, everything, scheme, {})
+    assert said.ramp == (scheme in colours.RAMPS or scheme == skin.ELECTROSTATICS)
+    if scheme in colours.SCHEMES:
+        assert np.array_equal(legend.colour(kinase, scheme, {}), colours.colour(kinase, scheme))
+    if not said.ramp:  # every atom's color is one the legend has
+        atoms = np.unique(colours.colour(kinase, scheme)[:, :3], axis=0)
+        assert {tuple(c) for c in atoms.tolist()} == {e.rgb for e in said.entries}
+    own = {e.key: (0.0, 1.0, 0.0) for e in said.entries}
+    before = draw({})
+    assert np.allclose(draw(own), (0.0, 1.0, 0.0))
+    assert np.array_equal(draw({}), before)  # nothing shared was changed
+    again = legend.of(kinase, everything, scheme, own)
+    assert {e.rgb for e in again.entries} == {(0.0, 1.0, 0.0)}
+
+
+def test_a_legend_lists_only_what_is_covered(kinase) -> None:
+    peptide = np.zeros(kinase.n_atoms, bool)
+    peptide[_heavy(kinase, "chain I and polymer")] = True
+    assert [e.title for e in legend.of(kinase, peptide, colours.CHAIN, {}).entries] == ["Chain I"]
+    elements = [e.title for e in legend.of(kinase, peptide, colours.ELEMENT, {}).entries]
+    assert elements[0] == "C (Chain I)" and {"N", "O"} <= set(elements)
+
+
+def test_small_b_factors_are_not_rounded_away(kinase) -> None:
+    scores = replace(kinase, b=np.linspace(0, 1, kinase.n_atoms, dtype=np.float32))
+    said = legend.of(scores, np.ones(kinase.n_atoms, bool), colours.B_FACTOR, {})
+    assert [e.title for e in said.entries] == ["Low (0.05)", "0.5", "High (0.95)"]
+
+
+def test_chains_of_one_label_are_one_entry(kinase) -> None:
+    twins = replace(kinase, chain_name=np.full_like(kinase.chain_name, "A"))
+    said = legend.of(twins, np.ones(kinase.n_atoms, bool), colours.CHAIN, {})
+    assert [e.title for e in said.entries] == ["Chain A"]

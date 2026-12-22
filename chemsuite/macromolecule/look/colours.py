@@ -131,6 +131,13 @@ def conservation_grade(scores: np.ndarray) -> np.ndarray:
     return np.clip((np.asarray(scores, float) * grades).astype(int), 0, grades - 1)
 
 
+#: the schemes that run along three colors: a low value's, the middle's and a high value's
+RAMPS = {
+    B_FACTOR: np.array([rgb(0x3B6FD4), (1, 1, 1), rgb(0xD6453D)], np.float32),
+    HYDROPHOBICITY: np.array([rgb(0x2A9D8F), (1, 1, 1), rgb(0xE07A2E)], np.float32),
+}
+
+
 def _rgba(rgb_rows: np.ndarray) -> np.ndarray:
     out = np.ones((len(rgb_rows), 4), np.float32)
     out[:, :3] = rgb_rows
@@ -142,8 +149,12 @@ def chain_colours(structure: Structure) -> np.ndarray:
     return CHAIN_PALETTE[np.arange(structure.n_chains) % len(CHAIN_PALETTE)]
 
 
-def colour(structure: Structure, scheme: str = ELEMENT) -> np.ndarray:
-    """RGBA (n, 4) for every atom."""
+def colour(
+    structure: Structure, scheme: str = ELEMENT, ramp: np.ndarray | None = None
+) -> np.ndarray:
+    """RGBA (n, 4) for every atom; *ramp* gives a scheme of :data:`RAMPS` other colors."""
+    if scheme in RAMPS and ramp is None:
+        ramp = RAMPS[scheme]
     if scheme == CHAIN:
         return _rgba(chain_colours(structure)[structure.atom_chain])
     if scheme == SECONDARY:
@@ -153,14 +164,15 @@ def colour(structure: Structure, scheme: str = ELEMENT) -> np.ndarray:
         table = np.array([_KIND[k] for k in sorted(_KIND)], np.float32)
         return _rgba(table[structure.atom_kind])
     if scheme == B_FACTOR:
-        return _rgba(_ramp(_scaled(structure.b)))
+        return _rgba(_ramp(_scaled(structure.b), ramp))
     if scheme == CONFIDENCE:
         if not holds_plddt(structure):
             return _rgba(np.broadcast_to(NO_CONFIDENCE, (structure.n_atoms, 3)))
-        return _rgba(_confidence(structure))
+        table = np.vstack([PLDDT_COLORS, NO_CONFIDENCE])
+        return _rgba(table[confidence_bands(structure)])
     if scheme == HYDROPHOBICITY:
         values = np.array([KYTE_DOOLITTLE.get(one_letter(str(n)), 0.0) for n in structure.res_name])
-        return _rgba(_ramp((values[structure.residue_of] + 4.5) / 9.0, hydrophobic=True))
+        return _rgba(_ramp((values[structure.residue_of] + 4.5) / 9.0, ramp))
     out = _rgba(element_colours(structure.element))
     carbon = structure.element == 6
     polymer = np.isin(structure.atom_kind, (AMINO, NUCLEIC))
@@ -169,26 +181,31 @@ def colour(structure: Structure, scheme: str = ELEMENT) -> np.ndarray:
     return out
 
 
-def _confidence(structure: Structure) -> np.ndarray:
-    """RGB per atom: its residue's pLDDT band, by the residue's highest value (an atom added
-    later, such as a hydrogen from Prepare, has none of its own); gray for a residue with
+def confidence_bands(structure: Structure) -> np.ndarray:
+    """Per atom, its residue's pLDDT band (0 to 3), by the residue's highest value (an atom
+    added later, such as a hydrogen from Prepare, has none of its own); 4 for a residue with
     none."""
     best = np.zeros(structure.n_residues, np.float64)
     np.maximum.at(best, structure.residue_of, structure.b)
-    out = PLDDT_COLORS[np.searchsorted(PLDDT_BANDS, best, side="left")]
-    out[best <= 0] = NO_CONFIDENCE
+    out = np.searchsorted(PLDDT_BANDS, best, side="left")
+    out[best <= 0] = len(PLDDT_COLORS)
     return out[structure.residue_of]
 
 
-def _scaled(values: np.ndarray) -> np.ndarray:
+def b_range(values: np.ndarray) -> tuple[float, float]:
+    """The B-factors that take the ramp's end colors."""
     low, high = np.percentile(values, [5, 95]) if len(values) else (0.0, 1.0)
+    return float(low), float(high)
+
+
+def _scaled(values: np.ndarray) -> np.ndarray:
+    low, high = b_range(values)
     return np.clip((values - low) / max(high - low, 1e-6), 0, 1)
 
 
-def _ramp(t: np.ndarray, hydrophobic: bool = False) -> np.ndarray:
-    """Blue - white - red (B-factor), or teal - white - orange (hydrophobicity)."""
-    low, high = (rgb(0x2A9D8F), rgb(0xE07A2E)) if hydrophobic else (rgb(0x3B6FD4), rgb(0xD6453D))
-    low, mid, high = np.array(low), np.ones(3), np.array(high)
+def _ramp(t: np.ndarray, colors: np.ndarray) -> np.ndarray:
+    """RGB along *colors*: the low one at 0, the middle one at 0.5 and the high one at 1."""
+    low, mid, high = np.asarray(colors, float)
     t = np.asarray(t, np.float32)[:, None]
     out = np.where(t < 0.5, low + (mid - low) * (t * 2), mid + (high - mid) * (t * 2 - 1))
     return out.astype(np.float32)

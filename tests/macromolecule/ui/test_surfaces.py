@@ -308,3 +308,79 @@ def test_a_proteins_rows_go_and_come_with_it(pane, panel, table) -> None:  # noq
     assert pane.rows.topLevelItemCount() == 0
     table.redo()
     assert pane.rows.topLevelItem(0).childCount() == 1
+
+
+def test_clicking_a_color_of_the_legend_changes_it(pane, panel, monkeypatch) -> None:  # noqa: F811
+    from PySide6.QtGui import QColor
+    from PySide6.QtWidgets import QColorDialog
+
+    session, layers = panel.session, panel.surface_layers
+    assert not pane.legend.legend.entries
+    one = _peptide(session, scheme="chain")
+    two = session.surfaces.duplicate(one).key
+    three = session.surfaces.duplicate(one).key
+    session.surfaces.change(three, scheme="hydrophobicity")
+    session.surfaces.change(two, palette=(("chain", "E", (0.0, 0.0, 1.0)),))
+    atoms = session.display("1ATP").colours.copy()
+    pane.choose([one, two, three])
+    assert list(pane.legend.buttons) == ["I"] and pane.reset_button.isEnabled()  # two's
+    drawn, button = layers.drawn(one), pane.legend.buttons["I"]
+    before = session.surfaces.get(one)
+    monkeypatch.setattr(QColorDialog, "getColor", lambda *a: QColor())  # canceled
+    button.click()
+    assert session.surfaces.get(one) == before
+    monkeypatch.setattr(QColorDialog, "getColor", lambda *a: QColor(255, 0, 0))
+    button.click()
+    assert pane.legend.buttons["I"] is button
+    assert pane.legend.legend.entries[0].rgb == (1.0, 0.0, 0.0)
+    assert layers.drawn(one) is drawn and np.allclose(drawn.look[:, :3], (1, 0, 0))
+    assert session.surfaces.get(two).own_colors() == {"E": (0.0, 0.0, 1.0), "I": (1.0, 0.0, 0.0)}
+    assert not session.surfaces.get(three).own_colors()  # colored another way
+    assert np.array_equal(session.display("1ATP").colours, atoms)
+    pane.choose([one])
+    pane.reset_button.click()
+    assert not session.surfaces.get(one).palette and not pane.reset_button.isEnabled()
+    session.surfaces.change(one, scheme=skin.FLAT)
+    pane.legend.buttons[skin.FLAT].click()
+    assert session.surfaces.get(one).rgb == (1.0, 0.0, 0.0)
+
+
+def test_a_pockets_legend_has_every_color_drawn(pane, panel) -> None:  # noqa: F811
+    session = panel.session
+    record = surfaces.of_pocket(session, surfaces.site_of(session, "1ATP", _atp()))
+    session.surfaces.change(record.key, options=COARSE, scheme="element", reach=3.0)
+    pane.choose([record.key])
+    drawn = np.unique(panel.surface_layers.drawn(record.key).look[:, :3], axis=0)
+    said = np.array([e.rgb for e in pane.legend.legend.entries])
+    assert all(np.isclose(said, c, atol=1e-5).all(axis=1).any() for c in drawn)
+
+
+def test_a_long_legend_scrolls_and_a_short_one_does_not(qtbot) -> None:
+    from chemsuite.macromolecule.look.legend import Entry, Legend
+    from chemsuite.macromolecule.ui.surface_legend import TALLEST, SurfaceLegend
+
+    widget = SurfaceLegend()
+    qtbot.addWidget(widget)
+    widget.set_legend(Legend((Entry("A", "Chain A", (1.0, 0.0, 0.0)),)))
+    widget.show()
+    assert widget._scroll.height() == widget._inside.sizeHint().height() < TALLEST
+    many = tuple(Entry(str(n), f"Chain {n}", (1.0, 0.0, 0.0)) for n in range(60))
+    widget.set_legend(Legend(many))
+    assert widget._scroll.height() == TALLEST and len(widget.buttons) == 60
+
+
+def test_the_legend_follows_an_edit_of_the_protein(pane, panel, table) -> None:  # noqa: F811
+    from chemsuite.core.table import Asset, PutAsset
+    from chemsuite.macromolecule.structure.select import select
+
+    record = surfaces.of_protein(panel.session, "1ATP")
+    panel.session.surfaces.change(record.key, options=COARSE, scheme="chain")
+    pane.choose([record.key])
+    assert set(pane.legend.buttons) == {"E", "I"}
+    asset = table.assets["1ATP"]
+    whole = structure("1atp.cif.gz")
+    fewer = whole.subset(~select(whole, "chain I"))
+    table.edit("Delete", [PutAsset("1ATP", asset, Asset("1ATP", "protein", "1ATP", fewer, {}))])
+    assert set(pane.legend.buttons) == {"E"}
+    table.undo()
+    assert set(pane.legend.buttons) == {"E", "I"}

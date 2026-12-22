@@ -23,12 +23,14 @@ built from the atoms near enough to shape that piece, not from all of them, and 
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+
 import numpy as np
 from scipy.spatial import cKDTree
 
 from ..structure.model import Structure
 from . import colours as schemes
-from . import electrostatics
+from . import electrostatics, legend
 from . import mesh as meshes
 from .surface import SurfaceOptions
 from .surface import build as build_surface
@@ -96,18 +98,23 @@ def look(
     rgb: tuple[float, float, float],
     transparency: float,
     values: np.ndarray | None = None,
+    own: Mapping[str, legend.RGB] | None = None,
 ) -> np.ndarray:
     """The look of *mesh*, owned by *structure*'s atoms: *scheme*'s colors (*rgb* when FLAT; by
-    ELECTROSTATICS, those of *values*, the potential per vertex, and white without them), at
-    its transparency, with each owner's *flags*."""
+    ELECTROSTATICS, those of *values*, the potential per vertex, and zero's without them), at
+    its transparency, with each owner's *flags*. *own* are colors to use in place of the
+    scheme's, by their keys in its legend (:mod:`.legend`)."""
+    own = own or {}
     if scheme in schemes.SCHEMES:
-        colours = schemes.colour(structure, scheme)
+        colours = legend.colour(structure, scheme, own)
     else:
         colours = np.ones((structure.n_atoms, 4), np.float32)
         if scheme == FLAT:
             colours[:, :3] = rgb
+        elif legend.MID in own:
+            colours[:, :3] = own[legend.MID]  # until the potential arrives
     colours[:, 3] = 1.0 - transparency
     out = meshes.look(mesh, colours, flags)
     if scheme == ELECTROSTATICS and values is not None:
-        out[:, :3] = electrostatics.colour(values)
+        out[:, :3] = electrostatics.colour(values, legend.with_own(electrostatics.RAMP, own))
     return out

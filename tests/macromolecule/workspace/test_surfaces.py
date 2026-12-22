@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import json
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -258,3 +260,20 @@ def test_uids_are_saved_as_runs() -> None:
     record = SurfaceRecord("s1", "P", "x", atoms=(3, 4, 5, 9, 12, 13))
     assert record.to_json()["atoms"] == [3, 3, 9, 1, 12, 2]
     assert SurfaceRecord.from_json(record.to_json()) == record
+
+
+def test_chosen_colors_are_saved_and_damaged_ones_left_out() -> None:
+    record = SurfaceRecord("s1", "P", "x", surfaces.PROTEIN)
+    assert "palette" not in record.to_json()
+    red, blue = (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)
+    record = replace(record, palette=record.recolored(colours.CHAIN, "A", red))
+    record = replace(record, palette=record.recolored(colours.HYDROPHOBICITY, "low", red))
+    record = replace(record, palette=record.recolored(colours.HYDROPHOBICITY, "low", blue))
+    assert record.own_colors() == {"low": blue} and len(record.palette) == 2
+    saved = json.loads(json.dumps(record.to_json()))
+    assert SurfaceRecord.from_json(saved) == record
+    saved["palette"] += ["x", ["nope", "A", [1, 0, 0]], [[], "A", [1, 0, 0]],
+                         ["chain", 3, [1, 0, 0]],
+                         ["chain", "B", [2, 0, 0]], ["chain", "B"]]  # fmt: skip
+    assert SurfaceRecord.from_json(saved) == record
+    assert SurfaceRecord.from_json({**saved, "palette": 3}).palette == ()

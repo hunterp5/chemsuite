@@ -200,7 +200,7 @@ class SurfaceLayers(QObject):
         # a pocket's wall belongs partly to residues past the focused site: it never fades
         flags = flags_of(shown.structure.n_atoms, shown.selected) if record.near else shown.flags()
         look = skin.look(shown.structure, mesh, flags, record.scheme, record.rgb,
-                         record.transparency, values)  # fmt: skip
+                         record.transparency, values, record.own_colors())  # fmt: skip
         scene = self.session.scene
         offset = int(scene.atom_offsets[scene.displays.index(shown)])
         lines = record.style == skin.MESH

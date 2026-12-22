@@ -277,8 +277,13 @@ def surface_potential(
     return Potential(mesh, values)
 
 
-def colour(values: np.ndarray) -> np.ndarray:
-    """RGB (float32 (n, 3)) for potentials: red at -SCALE, white at 0, blue at +SCALE."""
+#: the colors at -SCALE, 0 and +SCALE
+RAMP = np.stack([RED, WHITE, BLUE])
+
+
+def colour(values: np.ndarray, ramp: np.ndarray = RAMP) -> np.ndarray:
+    """RGB (float32 (n, 3)) for potentials: *ramp*'s colors at -SCALE, 0 and +SCALE."""
+    low, mid, high = np.asarray(ramp, np.float32)
     t = np.clip(np.asarray(values, np.float32) / SCALE, -1.0, 1.0)[:, None]
-    toward = np.where(t < 0, RED, BLUE)
-    return WHITE + np.abs(t) * (toward - WHITE)
+    toward = np.where(t < 0, low, high)
+    return mid + np.abs(t) * (toward - mid)

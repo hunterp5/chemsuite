@@ -22,6 +22,9 @@ protein's row chooses its surfaces.
 Choosing rows does not select their atoms: a selection tints a surface, and would hide the
 color being chosen; Select Atoms in the right-click menu does.
 
+The legend under Color says what the first chosen surface's colors mean; clicking one of them
+changes it, on the chosen surfaces colored the same way.
+
 The pane works on the session's surfaces (:mod:`chemsuite.macromolecule.workspace.surfaces`)
 and only on them, so it can stay open while the viewer closes.
 """
@@ -51,7 +54,7 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.app.widgets.panel import ToolPanel
-from chemsuite.macromolecule.look import colours, skin, surface
+from chemsuite.macromolecule.look import colours, legend, skin, surface
 from chemsuite.macromolecule.workspace import surfaces as made
 from chemsuite.macromolecule.workspace.session import SET, WorkbenchSession
 from chemsuite.macromolecule.workspace.surfaces import SurfaceRecord
@@ -59,6 +62,7 @@ from chemsuite.macromolecule.workspace.surfaces import SurfaceRecord
 from .pane_layout import fill_pane
 from .regions import swatch
 from .section import FoldingSection
+from .surface_legend import SurfaceLegend
 
 TOOL_ID = "protein-surfaces"
 _KEEP = QItemSelectionModel.SelectionFlag.NoUpdate
@@ -135,6 +139,17 @@ class SurfacesPanel(ToolPanel):
         self.remove_action = self._action("Remove", QKeySequence.StandardKey.Delete, self.remove)
 
         self.color = _combo(COLOR_TITLES.items())
+        self.legend = SurfaceLegend()
+        self.legend.picked.connect(self._recolor)
+        self.reset_button = QPushButton("Reset")
+        self.reset_button.setToolTip("Go back to the usual colors")
+        self.reset_button.clicked.connect(self.reset_colors)
+        color = QWidget()
+        beside = QHBoxLayout(color)
+        beside.setContentsMargins(0, 0, 0, 0)
+        beside.setSpacing(4)
+        beside.addWidget(self.color, 1)
+        beside.addWidget(self.reset_button)
         self.style_ = _combo(skin.STYLES.items())
         self.transparency = _combo((v, f"{v:.0%}" if v else "Opaque") for v in skin.TRANSPARENCIES)
         self.kind = _combo(surface.KINDS.items(), KIND_TIPS)
@@ -155,12 +170,12 @@ class SurfacesPanel(ToolPanel):
             )
 
         look = _form(
-            ("Color", self.color, "By Electrostatics: the Coulomb potential 1.4 Å above the "
-             "surface, red (−10) to blue (+10 kcal/mol/e), from Amber charges for the "
-             "protonation states the hydrogens show"),
+            ("Color", color, "By Electrostatics: the Coulomb potential 1.4 Å above the "
+             "surface, from Amber charges for the protonation states the hydrogens show"),
             ("Style", self.style_, "Filled, as a wire frame, or as dots"),
             ("Transparency", self.transparency, "How see-through the surface is"),
         )  # fmt: skip
+        look.insertRow(1, self.legend)
         self.more = FoldingSection("More Options", "How the surface is made")
         self.more.inside.addLayout(_form(
             ("Kind", self.kind, "What the surface is"),
@@ -310,8 +325,11 @@ class SurfacesPanel(ToolPanel):
         self.remove_button.setEnabled(bool(chosen))
         self.settings.setEnabled(bool(chosen))
         if not chosen:
+            self.legend.set_legend(legend.Legend())
             return
         first = chosen[0]
+        self.legend.set_legend(self._legend_of(first))
+        self.reset_button.setEnabled(any(r.own_colors() for r in _like(first, chosen)))
         options = first.options
         for combo, value in (
             (self.color, first.scheme), (self.style_, first.style),
@@ -323,6 +341,16 @@ class SurfacesPanel(ToolPanel):
         self.probe.setEnabled(any(r.options.kind in (surface.SES, surface.SAS) for r in chosen))
         self.smoothing.setEnabled(any(r.options.kind != surface.BLOB for r in chosen))
         self.reach.setEnabled(any(r.near for r in chosen))
+
+    def _legend_of(self, record: SurfaceRecord) -> legend.Legend:
+        if record.scheme == skin.FLAT:
+            return legend.Legend((legend.Entry(skin.FLAT, "Surface", record.rgb),))
+        shown = self.session.display(record.protein)
+        # an atom colors the surface it is nearest to, which is up to its own radius and the
+        # probe's nearer to what a pocket is cut around than its center is
+        wider = replace(record, reach=record.reach + record.options.probe + 2.0)
+        atoms = wider.covers(shown)
+        return legend.of(shown.structure, atoms, record.scheme, record.own_colors())
 
     # -- changing -------------------------------------------------------------------------------
     def change(self, **changes: Any) -> None:
@@ -344,6 +372,32 @@ class SurfacesPanel(ToolPanel):
             self.change(scheme=scheme, rgb=(picked.redF(), picked.greenF(), picked.blueF()))
         else:
             self._chosen_changed()  # back to the color it has
+
+    def _recolor(self, key: str) -> None:
+        """Ask for another color for the legend's *key*."""
+        now = {e.key: e.rgb for e in self.legend.legend.entries}[key]
+        chosen = self.chosen()
+        if not chosen:
+            return
+        scheme, keys = chosen[0].scheme, [r.key for r in _like(chosen[0], chosen)]
+        picked = QColorDialog.getColor(QColor.fromRgbF(*now), self, "Surface Color")
+        if not picked.isValid():
+            return
+        rgb = (picked.redF(), picked.greenF(), picked.blueF())
+        for record in map(self.surfaces.get, keys):
+            if record is None:
+                continue
+            if scheme == skin.FLAT:
+                self.surfaces.change(record.key, rgb=rgb)
+            else:
+                self.surfaces.change(record.key, palette=record.recolored(scheme, key, rgb))
+
+    def reset_colors(self) -> None:
+        """Go back to the scheme's own colors on the chosen surfaces colored by it."""
+        chosen = self.chosen()
+        for record in _like(chosen[0], chosen) if chosen else []:
+            kept = tuple(own for own in record.palette if own[0] != record.scheme)
+            self.surfaces.change(record.key, palette=kept)
 
     def duplicate(self) -> None:
         copies = [self.surfaces.duplicate(r.key) for r in self.chosen()]
@@ -447,6 +501,11 @@ class SurfacesPanel(ToolPanel):
             stop()
         self._stops = []
         self._frame = None
+
+
+def _like(first: SurfaceRecord, records: list[SurfaceRecord]) -> list[SurfaceRecord]:
+    """Those of *records* colored by the scheme *first* is."""
+    return [r for r in records if r.scheme == first.scheme]
 
 
 def _state(on: bool) -> Qt.CheckState:

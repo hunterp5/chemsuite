@@ -2551,6 +2551,13 @@ aligned.
     (choosing a protein's row chooses all of its surfaces). **Color:** any of the schemes
     above, **Electrostatics** (below), or **Single Color…**. **Style:** **Solid**, **Mesh**
     (its wire frame) or **Dots**. **Transparency:** opaque to 80%.
+  - **The legend** under **Color** says what the first chosen surface's colors mean: a gradient
+    with the values at its ends and middle (hydrophobicity on Kyte and Doolittle's scale,
+    B-factor, electrostatics), or a swatch for each chain, element, residue kind, secondary
+    structure or confidence band the surface has. Click a color to change it; the chosen
+    surfaces colored the same way all take it, and the atoms and cartoon keep theirs.
+    **Reset** goes back to the usual colors. Each way of coloring keeps the colors you gave
+    it, and a new surface takes them too.
   - **More Options** holds how the surface is made. **Kind:** **Molecular (SES)**, the surface
     a water-sized probe rolling over the atoms cannot pass (Connolly's; the kind a new surface
     is at first); **Solvent Accessible (SAS)**, where the probe's center can go; **Van der
@@ -2560,17 +2567,18 @@ aligned.
     **Distance**, how far from the ligand or selection a pocket's surface reaches (3, 5, 8 or
     12 Å). A molecular surface of a large protein takes a few seconds, in the background.
   - **Electrostatics** colors the surface by the Coulomb potential 1.4 Å above it (as
-    ChimeraX does), red at −10 through white to blue at +10 kcal/(mol·e), with a dielectric of
-    4r and the charges within 15 Å. Amino acids and nucleotides take Amber's charges (Cornell
-    et al. 1995, as kept by ff14SB, from PDB2PQR's table) for the protonation states their
+    ChimeraX does), by default red at −10 through white to blue at +10 kcal/(mol·e), with a
+    dielectric of 4r and the charges within 15 Å. Amino acids and nucleotides take Amber's
+    charges (Cornell et al. 1995, as kept by ff14SB, from PDB2PQR's table) for the protonation states their
     hydrogens show: a prepared His with HD1 and HE2 is charged, Asp with HD2 or Glu with HE2
     neutral, Lys missing a hydrogen neutral. An unprepared protein takes the usual states
     (His neutral, on NE2), its hydrogens' charges on their heavy atoms. Chain ends are charged.
     Ligands, glycans and residues the table lacks take Gasteiger charges: a prepared ligand in
     the protomer [Prepare](#prepare) chose, else in the form of its template, which may be
     neutral (ATP's phosphates are protonated there). Ions take their charge, or their usual
-    one when the file gives none (Na⁺, Mg²⁺, Zn²⁺, Cl⁻ …); waters none. The surface is white
-    until the potential arrives (a few seconds for a large protein, in the background).
+    one when the file gives none (Na⁺, Mg²⁺, Zn²⁺, Cl⁻ …); waters none. The surface has the
+    color of zero (white by default) until the potential arrives (a few seconds for a large
+    protein, in the background).
   - **Show ▸ Surface** makes a surface of the selected atoms, and **Hide ▸ Surface** hides
     every surface over any of them. A document saved when a protein had one surface and a
     pocket skin opens with each as a row of the list, looking as it did.

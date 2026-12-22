@@ -42,6 +42,7 @@ from scipy.spatial import cKDTree
 
 from ..look import colours, skin
 from ..look.display import Display, unruns
+from ..look.legend import RGB
 from ..look.surface import DEFAULT_OPTIONS, SurfaceOptions
 from ..structure.model import AMINO, NUCLEIC
 from ..structure.select import select
@@ -55,7 +56,7 @@ if TYPE_CHECKING:
 PROTEIN, CHAIN, SELECTION, POCKET = "protein", "chain", "selection", "pocket"
 SOURCES = (PROTEIN, CHAIN, SELECTION, POCKET)
 #: a new surface looks as the one last made or changed in these
-LOOK = ("options", "scheme", "rgb", "style", "transparency")
+LOOK = ("options", "scheme", "rgb", "style", "transparency", "palette")
 Points = tuple[tuple[float, float, float], ...]
 
 
@@ -75,6 +76,17 @@ class SurfaceRecord:
     style: str = skin.SOLID
     transparency: float = skin.TRANSPARENCY
     visible: bool = True
+    #: the colors chosen in place of the schemes' own: (scheme, key in its legend, color)
+    palette: tuple[tuple[str, str, RGB], ...] = ()
+
+    def own_colors(self) -> dict[str, RGB]:
+        """The colors chosen in place of the scheme's, by their keys in its legend."""
+        return {key: rgb for scheme, key, rgb in self.palette if scheme == self.scheme}
+
+    def recolored(self, scheme: str, key: str, rgb: RGB) -> tuple[tuple[str, str, RGB], ...]:
+        """The palette with *rgb* for *key* of *scheme*."""
+        others = tuple(own for own in self.palette if own[:2] != (scheme, key))
+        return (*others, (scheme, key, rgb))
 
     def mask(self, shown: Display) -> np.ndarray:
         """The atoms of *shown* the surface is of: drawn ones, without hydrogens."""
@@ -110,6 +122,8 @@ class SurfaceRecord:
         if self.near:
             out["near"] = [list(p) for p in self.near]
             out["reach"] = self.reach
+        if self.palette:
+            out["palette"] = [[scheme, key, list(rgb)] for scheme, key, rgb in self.palette]
         return out
 
     @classmethod
@@ -142,6 +156,7 @@ class SurfaceRecord:
             style if style in skin.STYLES else skin.SOLID,
             _fraction(saved.get("transparency"), skin.TRANSPARENCY),
             saved.get("visible") is not False,
+            _palette(saved.get("palette")),
         )
 
 
@@ -429,10 +444,26 @@ def _points(saved: Any) -> Points | None:
     return tuple((float(x), float(y), float(z)) for x, y, z in saved)
 
 
-def _rgb(saved: Any) -> tuple[float, float, float]:
+def _color(saved: Any) -> RGB | None:
     if _numbers(saved) and all(0 <= c <= 1 for c in saved):
         return float(saved[0]), float(saved[1]), float(saved[2])
-    return skin.FLAT_RGB
+    return None
+
+
+def _rgb(saved: Any) -> RGB:
+    return _color(saved) or skin.FLAT_RGB
+
+
+def _palette(saved: Any) -> tuple[tuple[str, str, RGB], ...]:
+    """The chosen colors *saved* lists, damaged ones left out."""
+    out: dict[tuple[str, str], RGB] = {}
+    for own in saved if isinstance(saved, list) else []:
+        if not (isinstance(own, list) and len(own) == 3):
+            continue
+        scheme, key, rgb = own[0], own[1], _color(own[2])
+        if isinstance(scheme, str) and skin.valid_scheme(scheme) and isinstance(key, str) and rgb:
+            out[scheme, key] = rgb
+    return tuple((scheme, key, rgb) for (scheme, key), rgb in out.items())
 
 
 def _reach(saved: Any) -> float:
