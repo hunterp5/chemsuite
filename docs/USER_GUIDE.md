@@ -2099,7 +2099,9 @@ the group instead (*and1*, *or1*); undefined centers have no label.
 - A row with only a 2D structure gets 3D coordinates in the background (one ETKDG conformer);
   they are not written to the table. They are made ahead for the rows either side of the one
   shown, in 2D as well, so switching to 3D or stepping on usually finds them ready.
-- **Style:** Ball and Stick, Stick, Spacefill or Wire. **Hydrogens:** All, Polar (on atoms
+- **Style:** Ball and Stick, Stick, Spacefill or Wire. In Stick and Wire an atom at the end of a
+  double or triple bond (a carbonyl O, a nitrile N) is the bond's rounded ends, with no ball
+  between them. **Hydrogens:** All, Polar (on atoms
   other than carbon) or None. **Color:** by element, or each conformer's carbons in a colour of
   its own (with Overlay Rows, each row's). These options show in the options menu in 3D.
 - **Conformers:** for a row with several, ‹ and › in the panel's header (or ↑ and ↓) step
@@ -2571,7 +2573,9 @@ aligned.
   (conserved); the rest keep their colors, and the colors are saved with the session.
 - **Bond orders** show in wire, sticks and ball and stick: a double bond is two thinner lines side
   by side, a triple bond three, and aromatic rings are drawn with alternating single and double
-  bonds (a Kekulé form; a pyrrole-type NH, O or S takes no double bond).
+  bonds (a Kekulé form; a pyrrole-type NH, O or S takes no double bond). In wire and sticks an
+  atom at the end of a double or triple bond (a carbonyl O, a nitrile N) is the lines' rounded
+  ends, with no ball between them.
 - **Label ▸ Residues / Atoms** labels what is selected (a residue on its Cα, a ligand in its
   middle); **Clear Labels** removes them. Labels stay legible: nearer ones win where they would
   overlap, faded and sliced-away atoms lose theirs, and at most 300 show at once.

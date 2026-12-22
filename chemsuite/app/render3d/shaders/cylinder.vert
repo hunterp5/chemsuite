@@ -2,7 +2,7 @@
 // chemsuite 3D Viewer: one bond as a ray-traced cylinder in a box (GPL-3.0-or-later).
 layout(location = 0) in vec3 corner;      // per vertex: x 0..1 along the bond, y and z -1..1
 layout(location = 1) in vec4 start;       // per instance: first end xyz, radius
-layout(location = 2) in vec4 end;         // per instance: second end xyz, unused
+layout(location = 2) in vec4 end;         // per instance: second end xyz, 1 for rounded ends
 layout(location = 3) in vec4 color0;      // the first half's colour
 layout(location = 4) in vec4 color1;      // the second half's colour
 
@@ -19,6 +19,7 @@ layout(location = 1) out vec4 v_start;   // view-space first end, radius
 layout(location = 2) out vec4 v_axis;    // view-space unit axis, length
 layout(location = 3) out vec4 v_color0;
 layout(location = 4) out vec4 v_color1;
+layout(location = 5) out float v_round;
 
 void main()
 {
@@ -31,11 +32,13 @@ void main()
     vec3 helper = abs(ax.y) < 0.99 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
     vec3 u = normalize(cross(ax, helper));
     vec3 w = cross(ax, u);
-    vec3 p = a + ax * (corner.x * len) + (u * corner.y + w * corner.z) * (r * 1.02);
+    float cap = end.w > 0.5 ? r * 1.02 : 0.0;  // room for the rounded ends
+    vec3 p = a + ax * mix(-cap, len + cap, corner.x) + (u * corner.y + w * corner.z) * (r * 1.02);
     v_pos = p;
     v_start = vec4(a, r);
     v_axis = vec4(ax, len);
     v_color0 = color0;
     v_color1 = color1;
+    v_round = end.w;
     gl_Position = proj * vec4(p, 1.0);
 }

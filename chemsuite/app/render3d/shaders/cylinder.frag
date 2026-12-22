@@ -1,11 +1,12 @@
 #version 440
-// chemsuite 3D Viewer: ray-cylinder hit (open ends: atoms cover them), two-colour bonds
-// (GPL-3.0-or-later).
+// chemsuite 3D Viewer: ray-cylinder hit (ends open, where atoms cover them, or rounded),
+// two-colour bonds (GPL-3.0-or-later).
 layout(location = 0) in vec3 v_pos;
 layout(location = 1) in vec4 v_start;
 layout(location = 2) in vec4 v_axis;
 layout(location = 3) in vec4 v_color0;
 layout(location = 4) in vec4 v_color1;
+layout(location = 5) in float v_round;
 
 layout(std140, binding = 0) uniform Frame {
     mat4 view;
@@ -33,12 +34,24 @@ void main()
     float qb = 2.0 * dot(dp, op);
     float qc = dot(op, op) - r * r;
     float disc = qb * qb - 4.0 * qa * qc;
-    if (qa < 1e-10 || disc < 0.0)
+    bool rounded = v_round > 0.5;
+    bool along = qa < 1e-10;                   // looking straight down the bond
+    if (disc < 0.0 || (along && !rounded))
         discard;
-    float t = (-qb - sqrt(disc)) / (2.0 * qa);
-    float s = od + t * dd;                     // how far along the bond the hit is
-    if (s < 0.0 || s > len)
-        discard;
+    float t = along ? 0.0 : (-qb - sqrt(disc)) / (2.0 * qa);
+    // how far along the bond the hit is
+    float s = along ? (dd > 0.0 ? -1.0 : len + 1.0) : od + t * dd;
+    if (s < 0.0 || s > len) {                  // past an end: the half sphere there, if any
+        if (!rounded)
+            discard;
+        s = s < 0.0 ? 0.0 : len;
+        vec3 c = a + ax * s;
+        float b = dot(dir, c);
+        float h = b * b - dot(c, c) + r * r;
+        if (h < 0.0)
+            discard;
+        t = b - sqrt(h);
+    }
     vec3 p = dir * t;
     vec3 n = normalize(p - (a + ax * s));
     vec4 clip = proj * vec4(p, 1.0);

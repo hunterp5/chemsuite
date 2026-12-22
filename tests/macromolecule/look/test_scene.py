@@ -19,7 +19,10 @@ from __future__ import annotations
 
 import numpy as np
 import pytest
+from rdkit import Chem
+from rdkit.Chem import AllChem
 
+from chemsuite.macromolecule.chem import poses
 from chemsuite.macromolecule.look import colours, scene
 from chemsuite.macromolecule.look.pick import ScreenPicker
 from chemsuite.macromolecule.structure.model import ION, LIGAND, WATER, Structure
@@ -60,9 +63,11 @@ def test_geometry_draws_shown_atoms_and_bonds_between_them(kinase: Structure) ->
         a, b = kinase.coords[0][kinase.bonds[bond]]
         assert np.allclose(geometry.cylinders[rows, :3].mean(axis=0), a, atol=1e-4)
         assert np.allclose(geometry.cylinders[rows, 4:7].mean(axis=0), b, atol=1e-4)
-    # the ligand as sticks: joints as wide as its bonds; ions are visible balls
+    # the ligand as sticks: joints as wide as its bonds, but for ATP's three P=O oxygens;
+    # ions are visible balls
     ligand = np.isin(geometry.atoms, np.flatnonzero(kinase.atom_kind == LIGAND))
-    assert np.allclose(geometry.spheres[ligand, 3], 0.15)
+    radii = geometry.spheres[ligand, 3]
+    assert np.allclose(radii[radii > 0], 0.15) and (radii == 0).sum() == 3
     ion = np.isin(geometry.atoms, np.flatnonzero(kinase.atom_kind == ION))
     assert ion.sum() == 2 and (geometry.spheres[ion, 3] > 0.5).all()
 
@@ -108,7 +113,42 @@ def test_double_bonds_are_two_cylinders_in_sticks_and_in_wire(kinase: Structure)
     assert len(rows) == 2
     assert (sticks.cylinders[rows, 3] < 0.15).all()  # thinner than a single stick
     apart = np.linalg.norm(sticks.cylinders[rows[0], :3] - sticks.cylinders[rows[1], :3])
-    assert apart == pytest.approx(2 * 0.9 * 0.15, abs=1e-4)
+    assert apart > 2 * sticks.cylinders[rows[0], 3]  # with a gap between them
+    # rounded ends on the double and triple bonds' cylinders alone
+    assert np.array_equal(sticks.cylinders[:, 7] == 1, orders[sticks.bonds] > 1)
+
+
+@pytest.mark.parametrize("style", [scene.WIRE, scene.STICK, scene.BALL_AND_STICK])
+def test_an_atom_ending_a_multiple_bond_has_no_loose_ball(style: int) -> None:
+    """A carbonyl's O and a nitrile's N are their bonds' rounded ends in wire and stick; they
+    can still be picked, and every cylinder reaches the joint at the bond's other end."""
+    mol = Chem.MolFromSmiles("N#CCC(=O)O")
+    AllChem.EmbedMolecule(mol, randomSeed=7)
+    s = poses.from_mol(mol)
+    geometry = scene.geometry(s, np.full(s.n_atoms, style, np.uint8))
+    assert np.array_equal(geometry.atoms, np.arange(s.n_atoms))
+    bare = np.flatnonzero(geometry.spheres[:, 3] == 0).tolist()
+    assert bare == ([] if style == scene.BALL_AND_STICK else [0, 4])  # not the hydroxyl O
+    assert (geometry.pick_radii >= scene.MIN_PICK_RADIUS).all()
+    for row, (a, b) in zip(geometry.cylinders, geometry.ends.tolist(), strict=True):
+        for atom, end in ((a, row[:3]), (b, row[4:7])):
+            if atom not in bare:
+                off = np.linalg.norm(end - geometry.spheres[atom, :3])
+                assert off - row[3] < geometry.spheres[atom, 3]
+
+
+def test_a_multiple_bond_keeps_its_joint_where_another_bond_is_drawn(kinase: Structure) -> None:
+    """Only the drawn bonds count: a C=O drawn alone has no ball at either end."""
+    orders = scene.drawn_orders(kinase)
+    names = kinase.name[kinase.bonds]
+    bond = int(np.flatnonzero((orders == 2) & (names == ["C", "O"]).all(axis=1))[0])
+    styles = np.zeros(kinase.n_atoms, np.uint8)
+    styles[kinase.bonds[bond]] = scene.STICK
+    assert (scene.geometry(kinase, styles).spheres[:, 3] == 0).all()
+    styles[:] = scene.STICK
+    carbon, oxygen = kinase.bonds[bond]
+    radii = scene.geometry(kinase, styles).spheres[:, 3]
+    assert radii[carbon] == pytest.approx(0.15) and radii[oxygen] == 0
 
 
 def test_spacefill_atoms_have_no_bonds_and_hidden_atoms_nothing(crambin) -> None:

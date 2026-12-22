@@ -15,9 +15,10 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Atoms and bonds as GPU-ready rows: one sphere per atom, one cylinder per bond (or two or
 three for a double or triple bond, side by side in the plane of a neighbouring atom, as
-3Dmol.js draws them).
+3Dmol.js draws them). Those of a double or triple bond have rounded ends, and but for ball and
+stick an atom at the end of one (a carbonyl's O) is those ends alone: its sphere has no radius.
 
-Sphere rows are ``x y z radius r g b a`` and cylinder rows ``x0 y0 z0 radius x1 y1 z1 0``
+Sphere rows are ``x y z radius r g b a`` and cylinder rows ``x0 y0 z0 radius x1 y1 z1 round``
 followed by the colour of each half (``r g b a`` twice), all float32: the layouts the
 renderer's shaders read.
 """
@@ -55,19 +56,39 @@ class Look:
     atom_scale: float  # times the van der Waals radius; 0: use atom_radius
     atom_radius: float
     bond_radius: float  # 0: no bonds
+    #: a double and a triple bond's cylinders: their radius as a share of the bond's, and their
+    #: offsets across it in bond radii, close enough to run into the next bond's joint
+    double: tuple[float, tuple[float, ...]] = (0.48, (-0.72, 0.72))
+    triple: tuple[float, tuple[float, ...]] = (0.32, (-0.9, 0.0, 0.9))
+
+    @property
+    def balls(self) -> bool:
+        """Whether atoms are drawn wider than their bonds."""
+        return self.atom_scale > 0
 
 
 LOOKS = {
-    BALL_AND_STICK: Look(atom_scale=0.25, atom_radius=0.0, bond_radius=0.1),
+    BALL_AND_STICK: Look(
+        atom_scale=0.25,
+        atom_radius=0.0,
+        bond_radius=0.1,
+        double=(0.6, (-0.9, 0.9)),
+        triple=(0.45, (-1.25, 0.0, 1.25)),
+    ),
     STICK: Look(atom_scale=0.0, atom_radius=0.15, bond_radius=0.15),
     SPACEFILL: Look(atom_scale=1.0, atom_radius=0.0, bond_radius=0.0),
-    WIRE: Look(atom_scale=0.0, atom_radius=0.045, bond_radius=0.045),
+    WIRE: Look(  # spread more, or its lines would read as one
+        atom_scale=0.0,
+        atom_radius=0.045,
+        bond_radius=0.045,
+        double=(0.5, (-1.4, 1.4)),
+        triple=(0.35, (-1.3, 0.0, 1.3)),
+    ),
     THIN: Look(atom_scale=0.0, atom_radius=0.09, bond_radius=0.09),
 }
 
-#: a thinner cylinder per extra bond, and how far apart they sit (in bond radii)
-_DOUBLE = (0.6, (-0.9, 0.9))
-_TRIPLE = (0.45, (-1.25, 0.0, 1.25))
+#: how wide an atom with no sphere is to the pointer, and to the ring drawn around it
+BARE_RADIUS = 0.15
 
 
 @dataclass
@@ -86,7 +107,9 @@ class Scene:
 
     @property
     def radii(self) -> np.ndarray:
-        return self.spheres[:, 3]
+        """How wide each atom is to the pointer: as drawn, or :data:`BARE_RADIUS`."""
+        drawn = self.spheres[:, 3]
+        return np.where(drawn > 0, drawn, np.float32(BARE_RADIUS))
 
     def __len__(self) -> int:
         return len(self.spheres)
@@ -116,6 +139,7 @@ class Topology:
     #: for each double or triple bond (in order), the first neighbouring atom drawn whose
     #: plane its cylinders lie in, and the bond atom it is bonded to (-1, -1: none)
     planes: np.ndarray  # (p, 2)
+    bare: np.ndarray  # (n,) atoms whose only bond drawn is a double or triple one
 
 
 def drawable(mol: Chem.Mol, hydrogens: str = ALL_H) -> Chem.Mol:
@@ -149,7 +173,11 @@ def topology(mol: Chem.Mol, hydrogens: str = ALL_H) -> Topology:
         )
         for i, j, _order in bonds[bonds[:, 2] > 1].tolist()
     ]
-    return Topology(numbers, keep, bonds, neighbours, np.array(planes, np.int64).reshape(-1, 2))
+    count = np.bincount(bonds[:, :2].ravel(), minlength=len(numbers))
+    multiple = np.bincount(bonds[bonds[:, 2] > 1, :2].ravel(), minlength=len(numbers))
+    bare = (count == 1) & (multiple == 1)
+    planes = np.array(planes, np.int64).reshape(-1, 2)
+    return Topology(numbers, keep, bonds, neighbours, planes, bare)
 
 
 def molecule_part(
@@ -183,9 +211,11 @@ def molecule_part(
     spheres = np.zeros((len(numbers), SPHERE_FLOATS), np.float32)
     spheres[:, :3] = xyz
     spheres[:, 3] = radius
+    if not look.balls:
+        spheres[shared.bare, 3] = 0.0
     spheres[:, 4:7] = rgb
     spheres[:, 7] = 1.0
-    cylinders = _bonds(shared, xyz, rgb, look.bond_radius) if look.bond_radius else _no_cylinders()
+    cylinders = _bonds(shared, xyz, rgb, look) if look.bond_radius else _no_cylinders()
     index = np.flatnonzero(keep)
     return _Part(spheres[index], cylinders, index, numbers[index])
 
@@ -238,10 +268,10 @@ def _orders(mol: Chem.Mol) -> list[int]:
     return out
 
 
-def _bonds(shared: Topology, xyz: np.ndarray, rgb: np.ndarray, radius: float) -> np.ndarray:
+def _bonds(shared: Topology, xyz: np.ndarray, rgb: np.ndarray, look: Look) -> np.ndarray:
     """Single bonds as one cylinder each, double and triple bonds as two or three thinner ones
     side by side, worked out for all bonds at once and kept in bond order."""
-    bonds = shared.bonds
+    bonds, radius = shared.bonds, look.bond_radius
     numbers = np.arange(len(bonds))
     single = bonds[:, 2] == 1
     i, j = bonds[single, 0], bonds[single, 1]
@@ -250,13 +280,14 @@ def _bonds(shared: Topology, xyz: np.ndarray, rgb: np.ndarray, radius: float) ->
     multiple = ~single
     if multiple.any():
         sides = _sides(shared, xyz, bonds[multiple]) * radius
-        for order, (scale, offsets) in ((2, _DOUBLE), (3, _TRIPLE)):
+        for order, (scale, offsets) in ((2, look.double), (3, look.triple)):
             rows = bonds[multiple, 2] == order
             i, j = bonds[multiple][rows, 0], bonds[multiple][rows, 1]
             for n, k in enumerate(offsets):
                 shift = sides[rows] * k
-                parts.append(_cylinders(xyz[i] + shift, xyz[j] + shift, radius * scale,
-                                        rgb[i], rgb[j]))  # fmt: skip
+                rods = _cylinders(xyz[i] + shift, xyz[j] + shift, radius * scale, rgb[i], rgb[j])
+                rods[:, 7] = 1.0  # rounded ends
+                parts.append(rods)
                 keys.append(numbers[multiple][rows] * 4 + n)
     order = np.argsort(np.concatenate(keys), kind="stable")
     return np.concatenate(parts).astype(np.float32, copy=False)[order]

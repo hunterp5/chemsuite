@@ -16,10 +16,12 @@
 """What a protein view draws, as GPU-ready rows, in two parts that change at different rates.
 
 - :class:`Geometry`: one sphere per shown atom (``x y z radius``) and one cylinder per bond
-  between shown atoms (``x0 y0 z0 radius x1 y1 z1 0``); a double or triple bond is two or
-  three thinner ones side by side in the plane of a neighbouring atom (wider apart in wire),
-  and aromatic rings are drawn in a Kekulé form (:func:`drawn_orders`), as the table's 3D view
-  draws them (:mod:`chemsuite.molview.geometry`). Rebuilt when atoms move or the styles change.
+  between shown atoms (``x0 y0 z0 radius x1 y1 z1 round``); a double or triple bond is two or
+  three thinner ones with rounded ends (``round`` 1), side by side in the plane of a
+  neighboring atom (wider apart in wire), and aromatic rings are drawn in a Kekulé form
+  (:func:`drawn_orders`). In stick and wire an atom at the end of a double or triple bond (a
+  carbonyl's O) is those rounded ends alone: its sphere has no radius. Rebuilt when atoms move
+  or the styles change.
 - The *look*: per sphere ``r g b a flags`` and per cylinder each end's colour and flags
   (:func:`sphere_look`, :func:`cylinder_look`). Rebuilt on a colour or selection change, which
   then uploads only these rows; hovering rewrites one atom's flags.
@@ -35,6 +37,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
+from chemsuite.molview import geometry as small
 from chemsuite.molview.elements import vdw_radii
 from chemsuite.molview.geometry import ALL_H, NO_H, POLAR_H
 
@@ -71,12 +74,16 @@ CYLINDER_LOOK_FLOATS = 10
 _BOND = np.array([0.0, 0.06, 0.15, 0.1, 0.0], np.float32)
 _ATOM_FIXED = np.array([0.0, 0.06, 0.15, 0.0, 0.0], np.float32)
 _ATOM_SCALE = np.array([0.0, 0.0, 0.0, 0.25, 1.0], np.float32)
-#: a double or triple bond's cylinders: their radius as a share of the bond's, and their offsets
-#: across it in bond radii (as :mod:`chemsuite.molview.geometry` draws them)
-_DOUBLE = (0.6, (-0.9, 0.9))
-_TRIPLE = (0.45, (-1.25, 0.0, 1.25))
-#: a bond as thin as a wire's spreads its cylinders this much more, or they would read as one line
-_WIRE_SPREAD = 2.0
+#: a double and a triple bond's cylinders by the bond's style: their radius as a share of the
+#: bond's, and their offsets across it in bond radii, as the table's 3D view draws them
+_MULTIPLE = {
+    style: {2: small.LOOKS[name].double, 3: small.LOOKS[name].triple}
+    for style, name in (
+        (WIRE, small.WIRE),
+        (STICK, small.STICK),
+        (BALL_AND_STICK, small.BALL_AND_STICK),
+    )
+}
 #: an aromatic system larger than this keeps its bonds single (no Kekulé form is searched)
 _KEKULE_MAX = 40
 #: an ion shown as a stick or wire would vanish: it gets a ball
@@ -223,15 +230,17 @@ def geometry(structure: Structure, styles: np.ndarray, model: int = 0) -> Geomet
     bond_radius = np.minimum(_BOND[styles[i]], _BOND[styles[j]])
     shown = np.flatnonzero((styles[i] != HIDDEN) & (styles[j] != HIDDEN) & (bond_radius > 0))
     order = drawn_orders(structure)[shown] if len(shown) else np.ones(0, np.int8)
-    drawn, step, scale = [shown], [np.zeros(len(shown))], [np.ones(len(shown))]
-    for n, (share, offsets) in ((2, _DOUBLE), (3, _TRIPLE)):
-        these = shown[order == n]
-        drawn[0] = drawn[0][np.isin(drawn[0], these, invert=True)]
-        step[0], scale[0] = np.zeros(len(drawn[0])), np.ones(len(drawn[0]))
-        for offset in offsets:
-            drawn.append(these)
-            step.append(np.full(len(these), offset))
-            scale.append(np.full(len(these), share))
+    spheres[_bare_ends(structure, atoms, style, shown, order), 3] = 0.0
+    single = shown[order == 1]
+    drawn, step, scale = [single], [np.zeros(len(single))], [np.ones(len(single))]
+    for bond_style, orders in _MULTIPLE.items():
+        alike = bond_radius[shown] == _BOND[bond_style]
+        for n, (share, offsets) in orders.items():
+            these = shown[alike & (order == n)]
+            for offset in offsets:
+                drawn.append(these)
+                step.append(np.full(len(these), offset))
+                scale.append(np.full(len(these), share))
     bonds = np.concatenate(drawn).astype(np.int64)
     steps, radius = np.concatenate(step), bond_radius[bonds] * np.concatenate(scale)
     keep = np.argsort(bonds, kind="stable")  # each bond's cylinders together
@@ -241,14 +250,31 @@ def geometry(structure: Structure, styles: np.ndarray, model: int = 0) -> Geomet
     if multi.any():
         across = _sides(structure, xyz, bonds[multi])
         apart = steps[multi] * bond_radius[bonds[multi]]
-        apart[bond_radius[bonds[multi]] <= _BOND[WIRE]] *= _WIRE_SPREAD
         shift[multi] = across * apart[:, None]
     cylinders = np.zeros((len(bonds), CYLINDER_FLOATS), np.float32)
     cylinders[:, :3] = xyz[i[bonds]] + shift
     cylinders[:, 3] = radius
     cylinders[:, 4:7] = xyz[j[bonds]] + shift
+    cylinders[:, 7] = np.isin(bonds, single, invert=True)
     ends = np.stack([i[bonds], j[bonds]], axis=1).astype(np.int64)
     return Geometry(atoms, spheres, bonds, ends, cylinders)
+
+
+def _bare_ends(
+    structure: Structure,
+    atoms: np.ndarray,
+    style: np.ndarray,
+    shown: np.ndarray,
+    order: np.ndarray,
+) -> np.ndarray:
+    """Which of the drawn *atoms* (a mask) get no sphere: in stick or wire, those whose only
+    drawn bond (*shown*, of *order*) is double or triple. A ball there would sit loose between
+    the bond's cylinders."""
+    n = structure.n_atoms
+    bonds = np.bincount(structure.bonds[shown].ravel(), minlength=n)
+    multiple = np.bincount(structure.bonds[shown[order > 1]].ravel(), minlength=n)
+    bare = (bonds[atoms] == 1) & (multiple[atoms] == 1)
+    return bare & np.isin(style, (WIRE, STICK)) & (structure.atom_kind[atoms] != ION)
 
 
 def _sides(structure: Structure, xyz: np.ndarray, bonds: np.ndarray) -> np.ndarray:

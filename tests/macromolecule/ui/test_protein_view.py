@@ -440,8 +440,8 @@ from chemsuite.macromolecule.look import cartoon, mesh, scene
 from chemsuite.macromolecule.structure import io
 made = []
 chunks = mesh.chunks
-def small(m):  # many chunks, as a large mesh would make
-    parts = chunks(m, 2000)
+def small(m, indices=None):  # many chunks, as a large mesh would make
+    parts = chunks(m, 2000, indices)
     made.append(len(parts))
     return parts
 mesh.chunks = small
@@ -492,6 +492,7 @@ def test_meshes_draw_in_chunks_without_32_bit_indices() -> None:
         env=env, cwd=ROOT, timeout=120,
     )  # fmt: skip
     assert out.returncode == 0, out.stderr
+    assert "TypeError" not in out.stdout, "the stand-in for mesh.chunks takes other arguments"
     if "NO-RHI" in out.stdout:
         if os.environ.get("CHEMSUITE_REQUIRE_GPU"):
             pytest.fail("no GPU drawing: " + out.stderr)
