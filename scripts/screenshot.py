@@ -84,7 +84,7 @@ def main(argv: list[str]) -> int:  # noqa: C901 - a linear script
 
     from chemsuite.apps.table.document.main_window import MainWindow, Workspace
     from chemsuite.apps.table.grid.cells import StructureImages
-    from chemsuite.chem.io.load import load_table, parse_pending_structures
+    from chemsuite.apps.table.model.load import load_table, parse_pending_structures
     from chemsuite.core import logbook
     from chemsuite.ui.shell.jobs import JobRunner
 

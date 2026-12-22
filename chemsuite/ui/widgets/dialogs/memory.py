@@ -57,15 +57,13 @@ class FitChoice(QComboBox):
 
     def oids(self) -> np.ndarray | None:
         """The rows to fit on, or None for every row the map covers."""
-        from chemsuite.core.table.scopes import scope_oids
-
         key = self.currentData()
         if key == "all":
             return None
         if key.startswith("list:"):
             name = key[len("list:") :]
             return self.ctx.lists.oids(name) if name in self.ctx.lists else np.empty(0, int)
-        return scope_oids(self.ctx.table, self.ctx.selection.as_array(), key)
+        return self.ctx.scope_oids(key)
 
     def rows(self, oids: np.ndarray) -> np.ndarray | None:
         """Positions in *oids* (the rows mapped) to fit on; None for all of them."""

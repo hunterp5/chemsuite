@@ -22,6 +22,7 @@ import math
 import numpy as np
 import pytest
 
+from chemsuite.apps.table.analysis import regression
 from chemsuite.apps.table.qsar import metrics
 
 
@@ -31,7 +32,7 @@ def test_regression_metrics_agree_with_scikit_learn():
     rng = np.random.default_rng(0)
     y = rng.normal(size=60)
     predicted = y + rng.normal(scale=0.3, size=60)
-    got = metrics.regression_scores(y, predicted)
+    got = regression.regression_scores(y, predicted)
     assert got["r2"] == pytest.approx(r2_score(y, predicted))
     assert got["mae"] == pytest.approx(mean_absolute_error(y, predicted))
     assert got["rmse"] == pytest.approx(math.sqrt(mean_squared_error(y, predicted)))
@@ -40,11 +41,11 @@ def test_regression_metrics_agree_with_scikit_learn():
 
 def test_a_perfect_regression_and_a_useless_one():
     y = np.linspace(0, 1, 30)
-    perfect = metrics.regression_scores(y, y.copy())
+    perfect = regression.regression_scores(y, y.copy())
     assert perfect["rmse"] == pytest.approx(0.0)
     assert perfect["r2"] == pytest.approx(1.0)
     assert perfect["spearman"] == pytest.approx(1.0)
-    mean_only = metrics.regression_scores(y, np.full_like(y, y.mean()))
+    mean_only = regression.regression_scores(y, np.full_like(y, y.mean()))
     assert mean_only["r2"] == pytest.approx(0.0)
     assert math.isnan(mean_only["spearman"])  # a flat prediction has no rank order
 
@@ -52,14 +53,14 @@ def test_a_perfect_regression_and_a_useless_one():
 def test_rows_without_a_value_are_left_out():
     y = np.array([1.0, 2.0, 3.0, np.nan])
     predicted = np.array([1.0, 2.0, 3.0, 99.0])
-    assert metrics.regression_scores(y, predicted)["rmse"] == pytest.approx(0.0)
+    assert regression.regression_scores(y, predicted)["rmse"] == pytest.approx(0.0)
     missed = np.array([1.0, 2.0, 3.0, np.nan])
-    assert metrics.regression_scores(y, missed)["rmse"] == pytest.approx(0.0)
+    assert regression.regression_scores(y, missed)["rmse"] == pytest.approx(0.0)
 
 
 def test_too_few_rows_to_score_is_nan_not_an_error():
-    got = metrics.regression_scores(np.array([1.0]), np.array([1.0]))
-    assert set(got) == set(metrics.REGRESSION_METRICS)
+    got = regression.regression_scores(np.array([1.0]), np.array([1.0]))
+    assert set(got) == set(regression.REGRESSION_METRICS)
     assert all(math.isnan(value) for value in got.values())
 
 
@@ -155,7 +156,7 @@ def test_the_worst_value_is_beaten_by_anything():
 
 
 def test_every_metric_has_a_title():
-    for metric in metrics.REGRESSION_METRICS + metrics.CLASSIFICATION_METRICS:
+    for metric in regression.REGRESSION_METRICS + metrics.CLASSIFICATION_METRICS:
         assert metrics.TITLES[metric]
 
 

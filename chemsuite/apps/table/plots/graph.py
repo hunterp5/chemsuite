@@ -37,7 +37,6 @@ from chemsuite.apps.table.analysis.fingerprints import (
 )
 from chemsuite.apps.table.analysis.graphs.csn import (
     Network,
-    mmp_edges,
     nearest_edges,
     neighbor_strength,
     network,
@@ -47,6 +46,7 @@ from chemsuite.apps.table.analysis.graphs.mhfp import MinHashes, compute_mhfp
 from chemsuite.apps.table.analysis.graphs.tmap import Tree, tmap
 from chemsuite.apps.table.plotting.data import numbers
 from chemsuite.apps.table.plotting.style import scale_bins, scale_colors
+from chemsuite.apps.table.sar.mmp import mmp_edges
 from chemsuite.apps.table.sar.sali import EPSILON, within_groups
 from chemsuite.core.table import Table
 from chemsuite.core.table.columns import NUMBER, contents_hash, flat_inputs

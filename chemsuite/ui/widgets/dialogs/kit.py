@@ -358,7 +358,8 @@ def selected_only(ctx, text: str = "Selected rows only") -> QCheckBox:
 class RowsChoice(Segmented):
     """Which rows a tool works on: All · Shown · Selected, with counts that stay current.
 
-    *ctx* is the tool's ``ToolContext``. Dialogs do not block the window, so the counts follow
+    *ctx* is the tool's ``ToolContext``, or what has its ``table``, ``selection`` and
+    ``scope_oids``. Dialogs do not block the window, so the counts follow
     the selection and filters while the dialog is open. Choosing Selected with nothing selected
     is allowed (you may be about to select rows); :meth:`problem` then says so.
     """
@@ -389,12 +390,9 @@ class RowsChoice(Segmented):
         self._unsubscribe = []
 
     def update_counts(self) -> None:
-        from chemsuite.core.table.scopes import shown_oids
-
-        table = self.ctx.table
         counts = {
-            "all": len(table),
-            "shown": len(shown_oids(table)),
+            "all": len(self.ctx.table),
+            "shown": len(self.ctx.scope_oids("shown")),
             "selected": len(self.ctx.selection),
         }
         for key, title in (("all", "All"), ("shown", "Shown"), ("selected", "Selected")):
@@ -406,9 +404,7 @@ class RowsChoice(Segmented):
         return ""
 
     def oids(self) -> np.ndarray:
-        from chemsuite.core.table.scopes import scope_oids
-
-        return scope_oids(self.ctx.table, self.ctx.selection.as_array(), self.value())
+        return self.ctx.scope_oids(self.value())
 
     def describe(self) -> str:
         return {"all": "", "shown": "shown ", "selected": "selected "}[self.value()]

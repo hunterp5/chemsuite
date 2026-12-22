@@ -116,6 +116,31 @@ def test_a_session_brings_back_its_panes(host, qtbot, tmp_path) -> None:
     assert not host.document.is_modified
 
 
+def test_a_session_brings_back_its_panes_as_arranged(host, qtbot, tmp_path) -> None:
+    """The panes were once reopened tabbed on the right, whatever their arrangement."""
+    from PySide6.QtCore import Qt
+
+    opened(host, qtbot)
+    host.program.window.resize(1100, 800)
+    tool.show_surfaces(host)
+    tool.show_restraints(host)
+    window = host.program.window
+    first, second = window.docks
+    window.panels.split(first, second, Qt.Orientation.Vertical)
+    qtbot.wait(50)
+    assert not window.tabifiedDockWidgets(first)
+    assert session_files.save_session(host, tmp_path / "a.cspx")
+    assert session_files.new_session(host)
+    session_files.open_files(host, [str(tmp_path / "a.cspx")])
+    qtbot.waitUntil(lambda: len(host.program.window.docks) == 2, timeout=20_000)
+    settled(host, qtbot)
+    window = host.program.window
+    again = {dock.widget().tool_id: dock for dock in window.docks}
+    top, below = again[tool.SURFACES_ID], again[tool.RESTRAINTS_ID]
+    assert not window.tabifiedDockWidgets(top)
+    assert below.y() > top.y() and abs(below.x() - top.x()) < 5
+
+
 def test_moving_a_pane_is_not_a_change_to_save(host, qtbot, tmp_path) -> None:
     opened(host, qtbot)
     settled(host, qtbot)

@@ -46,9 +46,14 @@ from PySide6.QtWidgets import (
 from chemsuite.apps.table.analysis.structure_search import StructureQuery
 from chemsuite.apps.table.model.document import SUFFIX as DOCUMENT_SUFFIX
 from chemsuite.apps.table.model.document import load_document, save_document
+from chemsuite.apps.table.model.load import (
+    apply_parsed,
+    load_table,
+    parse_chunks,
+    pending_structure_chunks,
+)
 from chemsuite.apps.table.model.structure_input import molblock_of, read_structure
 from chemsuite.chem.io.formats import read_filter, readable
-from chemsuite.chem.io.load import apply_parsed, load_table, parse_chunks, pending_structure_chunks
 from chemsuite.core.logbook import audit
 from chemsuite.core.mols import smiles_of
 from chemsuite.core.settings import Settings, add_recent
@@ -153,7 +158,7 @@ class MainWindow(QMainWindow):
         self._searcher: StructureSearcher | None = None
         self._last_structure_query: StructureQuery | None = None
         self._lists: ListActions | None = None
-        self.tool_panels = DocumentPanels(self)  # docked panels and tool windows
+        self.tool_panels = DocumentPanels(self)
         self._dialogs: list[QDialog] = []  # open tool dialogs (they do not block the table)
         # Filters is pinned to the window's right edge at a fixed width; Advanced Search is
         # always its own floating window, so it never crowds Filters (dock_layout's policies).
@@ -309,7 +314,7 @@ class MainWindow(QMainWindow):
             if shiboken6.isValid(dialog):
                 dialog.reject()
         self._dialogs.clear()
-        self.tool_panels.close_all()
+        self.tool_panels.close_docks()
         if self._find is not None:
             self._find.close_dialog()
             self._find = None

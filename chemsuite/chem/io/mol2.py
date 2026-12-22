@@ -39,11 +39,9 @@ from rdkit.Chem import rdDepictor, rdPartialCharges
 
 from chemsuite.core.jobs import CancelToken, Progress, check
 from chemsuite.core.jobs.parallel import ordered_map
-from chemsuite.core.table import Column, Table
-from chemsuite.core.table.columns import StructureColumn
 
-from .formats import Batch, atomic_write, decode, file_size, open_binary
-from .sdf import STRUCTURE, TITLE, SdfBlock, first_structure_column
+from .formats import Batch, ParsedCells, Structures, decode, file_size, open_binary
+from .sdf import STRUCTURE, TITLE, SdfBlock
 
 BLOCK_BYTES = 1 << 20
 MOLECULE = b"@<TRIPOS>MOLECULE"
@@ -103,8 +101,8 @@ def read_mol2(
         for block in ordered_map(parse_block, iter_blocks(stream), executor, cancel=cancel):
             check(cancel)
             if len(block):
-                batch: dict[str, Sequence[object] | Column] = {
-                    STRUCTURE: StructureColumn.from_parsed(block.blobs, block.texts)
+                batch: dict[str, Sequence[object] | ParsedCells] = {
+                    STRUCTURE: Structures(block.texts, block.blobs)
                 }
                 if any(block.titles):
                     batch[TITLE] = block.titles
@@ -288,33 +286,3 @@ def mol2_block(mol: Chem.Mol, title: str = "", conformer: int = -1) -> str:
         "     1 UNL1        1 TEMP              0 ****  ****    0 ROOT",
     ]
     return "\n".join(lines) + "\n"
-
-
-def write_mol2(
-    table: Table,
-    path: str | Path,
-    *,
-    oids: Sequence[int] | np.ndarray | None = None,
-    structure: str | None = None,
-    progress: Progress | None = None,
-    cancel: CancelToken | None = None,
-) -> None:
-    """Write rows as a mol2 file, one record per row; a ``Title`` column names each record.
-    A cell with no molecule (blank or invalid) is skipped: mol2 has no empty record."""
-    structure = structure or first_structure_column(table)
-    column = table.column(structure)
-    if not isinstance(column, StructureColumn):
-        raise ValueError(f"{structure!r} is not a structure column")
-    slots = np.arange(len(table)) if oids is None else table.slots_of(oids)
-    titles = table.column(TITLE) if TITLE in table else None
-    with atomic_write(path, "w", encoding="utf-8", newline="\n") as handle:
-        for start in range(0, len(slots), 512):
-            check(cancel)
-            for slot in slots[start : start + 512].tolist():
-                mol = column.mol(slot)
-                if mol is None or not mol.GetNumAtoms():
-                    continue
-                title = titles.display(slot) if titles is not None else ""
-                handle.write(mol2_block(mol, title))
-            if progress is not None:
-                progress(min(start + 512, len(slots)), len(slots))

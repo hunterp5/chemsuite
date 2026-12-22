@@ -36,9 +36,7 @@ from rdkit import Chem, rdBase
 from rdkit.Chem import rdDetermineBonds
 
 from chemsuite.core.jobs import CancelToken, check
-from chemsuite.core.mols import as_drawn, as_read, mol_to_blob, smiles_of, without_hydrogens
-from chemsuite.core.table import Column, Table
-from chemsuite.core.table.columns import NumberColumn, StructureColumn
+from chemsuite.core.mols import as_read, mol_to_blob, smiles_of, without_hydrogens
 
 from .formats import (
     CDX,
@@ -48,12 +46,13 @@ from .formats import (
     MRV,
     XYZ,
     Batch,
-    atomic_write,
+    ParsedCells,
+    Structures,
     decode,
     open_binary,
     split_suffix,
 )
-from .sdf import STRUCTURE, TITLE, first_structure_column
+from .sdf import STRUCTURE, TITLE
 
 BATCH_ROWS = 2_000
 
@@ -87,8 +86,8 @@ class _Records:
                 column.append(None)
 
     def batch(self) -> Batch:
-        out: dict[str, Sequence[object] | Column] = {
-            STRUCTURE: StructureColumn.from_parsed(self.blobs, self.texts)
+        out: dict[str, Sequence[object] | ParsedCells] = {
+            STRUCTURE: Structures(self.texts, self.blobs)
         }
         if any(self.titles):
             out[TITLE] = self.titles
@@ -220,97 +219,3 @@ FORMATS = frozenset(_RECORDS)
 
 
 # -- writing ------------------------------------------------------------------------------------
-
-#: Formats chemsuite writes with :func:`write_molecules`.
-WRITE_FORMATS = frozenset({CDXML, MRV, MAE, XYZ, INCHI})
-_ONE_MOLECULE = frozenset({CDXML, MRV})
-
-
-def write_molecules(
-    table: Table,
-    path: str | Path,
-    *,
-    oids: Sequence[int] | None = None,
-    structure: str | None = None,
-    columns: Sequence[str] | None = None,
-    cancel: CancelToken | None = None,
-) -> None:
-    """Write rows as a Maestro, XYZ, InChI, CDXML or MRV file (chosen by *path*'s suffix).
-
-    Rows without a valid structure are left out: these formats cannot hold one. A ``Title``
-    column names each molecule; for Maestro the other columns (all by default) become
-    properties, numbers as real-valued ones.
-    """
-    fmt, _ = split_suffix(path)
-    if fmt not in WRITE_FORMATS:
-        raise ValueError(f"chemsuite does not write {fmt.upper()} files")
-    structure = structure or first_structure_column(table)
-    column = table.column(structure)
-    if not isinstance(column, StructureColumn):
-        raise ValueError(f"{structure!r} is not a structure column")
-    slots = range(len(table)) if oids is None else table.slots_of(oids).tolist()
-    titles = table.column(TITLE) if TITLE in table else None
-    rows = [(slot, column.mol(slot)) for slot in slots]
-    rows = [(slot, mol) for slot, mol in rows if mol is not None and mol.GetNumAtoms()]
-    if not rows:
-        raise ValueError("no row has a valid structure to write")
-    if fmt in _ONE_MOLECULE and len(rows) != 1:
-        raise ValueError(
-            f"a {fmt.upper()} file holds one molecule: export one row, or use an SD file"
-        )
-    if fmt == XYZ:
-        flat = sum(1 for _, mol in rows if not _has_3d(mol))
-        if flat:
-            raise ValueError(
-                f"XYZ needs 3D coordinates and {flat} of the rows have none: "
-                "generate conformers first"
-            )
-    named = []
-    for slot, mol in rows:
-        check(cancel)
-        mol = Chem.Mol(mol)  # the column's molecule is shared
-        mol.SetProp("_Name", titles.display(slot) if titles is not None else "")
-        named.append((slot, mol))
-    if fmt == MAE:
-        _write_maestro(table, path, named, structure, columns)
-        return
-    with atomic_write(path, "w", encoding="utf-8", newline="\n") as handle:
-        if fmt == XYZ:  # every atom, hydrogens included, as quantum chemistry programs expect
-            for _, mol in named:
-                handle.write(Chem.MolToXYZBlock(Chem.AddHs(mol, addCoords=True)))
-        elif fmt == INCHI:
-            for _, mol in named:
-                name = mol.GetProp("_Name")
-                handle.write(Chem.MolToInchi(as_drawn(mol)) + (f"\t{name}" if name else "") + "\n")
-        elif fmt == MRV:
-            handle.write(Chem.MolToMrvBlock(named[0][1]))
-        else:
-            handle.write(Chem.MolToCDXMLBlock(named[0][1]))
-
-
-def _has_3d(mol: Chem.Mol) -> bool:
-    return mol.GetNumConformers() > 0 and mol.GetConformer().Is3D()
-
-
-def _write_maestro(
-    table: Table,
-    path: str | Path,
-    rows: list[tuple[int, Chem.Mol]],
-    structure: str,
-    columns: Sequence[str] | None,
-) -> None:
-    names = [c for c in (columns or table.column_names) if c not in (structure, TITLE)]
-    names = [n for n in names if not isinstance(table.column(n), StructureColumn)]
-    with atomic_write(path, "w", encoding="utf-8", newline="\n") as handle:
-        writer = Chem.MaeWriter(handle)
-        for slot, mol in rows:
-            for name in names:
-                values = table.column(name)
-                if isinstance(values, NumberColumn):
-                    number = values.value(slot)
-                    if number is not None:
-                        mol.SetDoubleProp(name, number)
-                elif text := values.display(slot):
-                    mol.SetProp(name, text)
-            writer.write(mol)
-        writer.close()

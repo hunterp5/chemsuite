@@ -24,13 +24,13 @@ from rdkit import Chem
 
 from chemsuite.apps.table.descriptors.compute import compute_chunk
 from chemsuite.apps.table.model.depict import depiction_mol
+from chemsuite.apps.table.model.save import write_sdf
 from chemsuite.chem.conformers.etkdg import (
     ConformerSettings,
     generate,
     generate_chunk,
     generate_conformers,
 )
-from chemsuite.chem.io.sdf import write_sdf
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.core.mols import mol_from_blob, mol_to_blob
 from chemsuite.core.table import Table

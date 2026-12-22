@@ -25,12 +25,11 @@ molfile, flagged invalid, so nothing in the user's file silently disappears.
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from concurrent.futures import Executor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import numpy as np
 from rdkit import Chem, rdBase
 from rdkit.Chem import rdDepictor
 
@@ -42,13 +41,10 @@ from chemsuite.core.mols import (
     looks_like_molblock,
     mol_to_blob,
     smiles_of,
-    with_hydrogens,
     without_hydrogens,
 )
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import StructureColumn
 
-from .formats import Batch, atomic_write, decode, file_size, open_binary
+from .formats import Batch, Structures, decode, file_size, open_binary
 
 STRUCTURE = "Structure"
 TITLE = "Title"
@@ -180,7 +176,7 @@ def read_sdf(
 
 
 def _batch(block: SdfBlock) -> Batch:
-    batch: dict[str, object] = {STRUCTURE: StructureColumn.from_parsed(block.blobs, block.texts)}
+    batch: dict[str, object] = {STRUCTURE: Structures(block.texts, block.blobs)}
     if any(block.titles):
         batch[TITLE] = block.titles
     for name, values in block.fields.items():
@@ -191,71 +187,7 @@ def _batch(block: SdfBlock) -> Batch:
 # -- writing ------------------------------------------------------------------------------------
 
 
-def write_sdf(
-    table: Table,
-    path: str | Path,
-    *,
-    oids: Sequence[int] | np.ndarray | None = None,
-    structure: str | None = None,
-    columns: Sequence[str] | None = None,
-    progress: Progress | None = None,
-    cancel: CancelToken | None = None,
-    all_conformers: bool = False,
-    hydrogens: str = AS_STORED,
-) -> None:
-    """Write rows as an SD file. Other columns become data fields (all of them by default).
-
-    *structure* defaults to the first structure column. A ``Title`` column becomes each
-    record's title line. Invalid structures read from a molfile are written back as read.
-    With *all_conformers*, a row whose molecule has several conformers is written once per
-    conformer (lowest energy first, as stored), with a ``Conformer`` field numbering them, and
-    each conformer's stored energy, relative energy, population and force field as fields.
-    *hydrogens* writes the hydrogens as stored, adds every one (placed on each conformer) or
-    removes them (:data:`HYDROGENS`).
-    """
-    if hydrogens not in HYDROGENS:
-        raise ValueError(f"unknown hydrogens option {hydrogens!r}")
-    structure = structure or first_structure_column(table)
-    column = table.column(structure)
-    if not isinstance(column, StructureColumn):
-        raise ValueError(f"{structure!r} is not a structure column")
-    fields = [c for c in (columns or table.column_names) if c not in (structure, TITLE)]
-    slots = np.arange(len(table)) if oids is None else table.slots_of(oids)
-    titles = table.column(TITLE) if TITLE in table else None
-    tags = {name: field_name(name) for name in fields}
-    step = 16 if all_conformers else 2048  # rows between cancel checks and progress
-    with atomic_write(path, "w", encoding="utf-8", newline="\n") as handle:
-        for start in range(0, len(slots), step):
-            check(cancel)
-            chunk = slots[start : start + step]
-            values = {name: table.column(name).displays(chunk) for name in fields}
-            for i, slot in enumerate(chunk.tolist()):
-                title = titles.display(slot) if titles is not None else ""
-                mol = column.mol(slot)
-                if mol is not None:
-                    mol = _with(mol, hydrogens)
-                conformers = mol.GetNumConformers() if all_conformers and mol is not None else 0
-                if conformers > 1:
-                    blocks = _conformer_blocks(mol, title)
-                else:
-                    text = column.display(slot) if mol is None else ""
-                    blocks = [_molblock(mol, text, title)]
-                for index, block in enumerate(blocks):
-                    conformer = index if conformers > 1 else None
-                    handle.write(block)
-                    handle.write("\n")
-                    if conformer is not None:
-                        handle.write(f"> <Conformer>\n{index + 1}\n\n")
-                    if conformers:
-                        handle.write(_energy_fields(mol.GetConformers()[index]))
-                    for name in fields:
-                        handle.write(f"> <{tags[name]}>\n{field_value(values[name][i])}\n\n")
-                    handle.write("$$$$\n")
-            if progress is not None:
-                progress(min(start + step, len(slots)), len(slots))
-
-
-def _energy_fields(conformer: Chem.Conformer) -> str:
+def energy_fields(conformer: Chem.Conformer) -> str:
     """The conformer's stored energies as SD fields ("" when it has none)."""
     row = energies.row_of(conformer, 0)
     if row is None:
@@ -290,16 +222,7 @@ def field_value(text: str) -> str:
     return "\n".join(f" {line}" if line.startswith("$$$$") else line for line in lines)
 
 
-def _with(mol: Chem.Mol, hydrogens: str) -> Chem.Mol:
-    """*mol* with its hydrogens as the export asks."""
-    if hydrogens == ADD_H:
-        return with_hydrogens(mol)
-    if hydrogens == REMOVE_H:
-        return without_hydrogens(mol)
-    return mol
-
-
-def _molblock(mol: Chem.Mol | None, text: str, title: str, conformer: int | None = None) -> str:
+def molblock(mol: Chem.Mol | None, text: str, title: str, conformer: int | None = None) -> str:
     """One molfile of *mol*, or of the cell's *text* when it holds no valid molecule;
     *conformer* picks a conformer by position (default: the first)."""
     if mol is not None:
@@ -329,13 +252,13 @@ def _titled(block: str, title: str) -> str:
     return f"{title.splitlines()[0] if title else ''}\n{rest}".rstrip("\n")
 
 
-def _conformer_blocks(mol: Chem.Mol, title: str) -> list[str]:
+def conformer_blocks(mol: Chem.Mol, title: str) -> list[str]:
     """A molfile per conformer of *mol*, in order, the same text
     RDKit writes for each. RDKit copies the whole ensemble for every molfile, which made
     hundreds of conformers slow, so a V2000 molfile is written once and each conformer's
     coordinates put in its atom lines. Wedge flags follow each conformer's geometry, so a
     molecule with any is written one conformer at a time from a one-conformer copy."""
-    first = _molblock(mol, "", title, 0)
+    first = molblock(mol, "", title, 0)
     lines = first.split("\n")
     atoms = mol.GetNumAtoms()
     bonds = lines[4 + atoms : 4 + atoms + mol.GetNumBonds()] if len(lines) > 3 else []
@@ -358,10 +281,3 @@ def _conformer_blocks(mol: Chem.Mol, title: str) -> list[str]:
             block[4 + k] = f"{x:10.4f}{y:10.4f}{z:10.4f}{lines[4 + k][30:]}"
         out.append("\n".join(block))
     return out
-
-
-def first_structure_column(table: Table) -> str:
-    for name in table.column_names:
-        if isinstance(table.column(name), StructureColumn):
-            return name
-    raise ValueError("the table has no structure column")

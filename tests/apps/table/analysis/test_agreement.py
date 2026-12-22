@@ -22,7 +22,7 @@ import math
 import numpy as np
 import pytest
 
-from chemsuite.apps.table.plotting.agreement import agreement, default_columns, predicted_columns
+from chemsuite.apps.table.analysis.agreement import agreement, default_columns, predicted_columns
 from chemsuite.core.table import Table
 
 

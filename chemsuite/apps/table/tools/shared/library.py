@@ -47,7 +47,7 @@ def load_blocks(path: Path, wanted: Callable[[list[str]], bool] | None = None) -
     structure column is recognised by its header (``SMILES``, ``Structure``…) and a saved
     ``Fragment`` column is not, every other column.
     """
-    from chemsuite.chem.io.load import load_table
+    from chemsuite.apps.table.model.load import load_table
 
     table = load_table(path)
     columns = [(name, table.column(name)) for name in table.column_names]

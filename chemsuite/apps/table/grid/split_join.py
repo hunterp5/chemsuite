@@ -36,6 +36,7 @@ from PySide6.QtWidgets import (
 
 from chemsuite.apps.table.model.selection import Selection
 from chemsuite.core.table import Table
+from chemsuite.core.table.scopes import scope_oids
 from chemsuite.core.table.split_join import (
     JOIN_DELIMITERS,
     MAX_SPLIT_COLUMNS,
@@ -89,6 +90,10 @@ class _Rows:
     def __init__(self, table: Table, selection: Selection) -> None:
         self.table = table
         self.selection = selection
+
+    def scope_oids(self, scope: str) -> np.ndarray:
+        """The rows in *scope* (:func:`~chemsuite.core.table.scopes.scope_oids`)."""
+        return scope_oids(self.table, self.selection.as_array(), scope)
 
 
 class _Base(ToolDialog):

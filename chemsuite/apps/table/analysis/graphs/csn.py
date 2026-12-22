@@ -22,7 +22,7 @@ M., Vogt, M., Maggiora, G. M. and Bajorath, J. (2015). "Design and characterizat
 space networks for different compound data sets." *J. Comput.-Aided Mol. Des.* 29, 113–125.
 
 - **Edges** join every pair whose Tanimoto similarity reaches a threshold (threshold CSNs),
-  every matched molecular pair (MMP CSNs, :func:`chemsuite.apps.table.sar.mmp.find_pairs`), or each
+  every matched molecular pair (MMP CSNs, whose pairs the caller finds), or each
   compound to its few most similar compounds that reach the threshold (:func:`nearest_edges`).
   The last is DataWarrior's activity-cliff map: every compound links to its own neighborhood,
   however crowded or sparse, so a dense series does not become a hairball, and
@@ -33,8 +33,7 @@ space networks for different compound data sets." *J. Comput.-Aided Mol. Des.* 2
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
-from concurrent.futures import Executor
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -117,28 +116,6 @@ def neighbor_strength(similarity: np.ndarray, threshold: float) -> np.ndarray:
     ``1 + STRENGTH_GAIN`` for identical fingerprints, so near-twins sit closest."""
     span = max(1.0 - threshold, 1e-6)
     return 1.0 + STRENGTH_GAIN * np.clip((similarity - threshold) / span, 0.0, 1.0)
-
-
-def mmp_edges(
-    cells: Sequence[bytes | str | None],
-    *,
-    executor: Executor | None = None,
-    progress: Progress | None = None,
-    cancel: CancelToken | None = None,
-) -> tuple[np.ndarray, np.ndarray]:
-    """``(a, b)``: every matched molecular pair, ``a < b``."""
-    from chemsuite.apps.table.sar.mmp import find_pairs
-
-    pairs = find_pairs(
-        cells,
-        np.full(len(cells), np.nan),
-        executor=executor,
-        progress=progress,
-        cancel=cancel,
-    )
-    a = np.array([p.a for p in pairs], dtype=np.int64)
-    b = np.array([p.b for p in pairs], dtype=np.int64)
-    return a, b
 
 
 def network(

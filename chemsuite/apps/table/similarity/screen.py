@@ -31,10 +31,12 @@ from pathlib import Path
 import numpy as np
 
 from chemsuite.apps.table.analysis.fingerprints import compute_fingerprints
-from chemsuite.chem.io.load import TableBuilder, read_batches
+from chemsuite.apps.table.model.load import TableBuilder
+from chemsuite.chem.io.formats import Batch, ParsedCells
+from chemsuite.chem.io.load import read_batches
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.core.table import Table
-from chemsuite.core.table.columns import Column, ParsedColumn
+from chemsuite.core.table.columns import Column
 
 from . import fingerprint
 from .fusion import ranking
@@ -68,28 +70,20 @@ class Hits:
         return len(self.table)
 
 
-def structure_name(batch) -> str | None:
+def structure_name(batch: Batch) -> str | None:
     """The name of the batch's structure column (None: it has none)."""
     for name, values in batch.items():
-        if isinstance(values, ParsedColumn):
+        if isinstance(values, ParsedCells):
             return name
     return None
 
 
-def cells(column: ParsedColumn) -> list[bytes | str | None]:
-    """Every row of *column* as the scorers take it (a blob, unparsed text, or None)."""
-    return column.worker_inputs(np.arange(len(column)))
-
-
-def slice_batch(batch, rows: np.ndarray) -> dict:
-    """*batch* cut down to *rows* (a batch's values are columns or plain lists)."""
-    out: dict[str, object] = {}
-    for name, values in batch.items():
-        if isinstance(values, Column):
-            out[name] = values.take(rows)
-        else:
-            out[name] = [values[i] for i in rows.tolist()]
-    return out
+def slice_batch(batch: Batch, rows: np.ndarray) -> dict:
+    """*batch* cut down to *rows*."""
+    return {
+        name: values.take(rows) if isinstance(values, ParsedCells) else [values[i] for i in rows]
+        for name, values in batch.items()
+    }
 
 
 def _lengths(batch) -> int:
@@ -155,7 +149,7 @@ def _scan(
             if name is None:
                 raise ValueError("the file has no structure column")
             scanned += _lengths(batch)
-            fps = compute_fingerprints(cells(batch[name]), method.fingerprint)
+            fps = compute_fingerprints(batch[name].inputs(), method.fingerprint)
             readable += int(fps.valid.sum())
             scores, _nearest = fingerprint.score(fps, references, method, fuse)
             keeper.offer(batch, scores, threshold)
@@ -203,7 +197,8 @@ def screen_file(
         return Hits(table, scanned, readable, stopped)
     name = next(n for n in table.column_names if table.kind(n) == "structure")
     column = table.column(name)
-    found = score_cells(cells(column), references, search, executor=executor, progress=progress)
+    cells = column.worker_inputs(np.arange(len(column)))
+    found = score_cells(cells, references, search, executor=executor, progress=progress)
     return Hits(_with_scores(table, found, search, references), scanned, readable, stopped)
 
 

@@ -29,8 +29,8 @@ import math
 
 import numpy as np
 
-#: Reported for a regression, in the order the leaderboard shows them.
-REGRESSION_METRICS = ("rmse", "mae", "r2", "q2", "spearman")
+from chemsuite.apps.table.analysis.regression import regression_scores
+
 #: Reported for a classification.
 CLASSIFICATION_METRICS = ("roc_auc", "pr_auc", "mcc", "balanced_accuracy", "calibration")
 #: What the search minimizes or maximizes, per task.
@@ -74,30 +74,6 @@ def is_better(metric: str, value: float, than: float) -> bool:
 def worst(metric: str) -> float:
     """The starting value a search can only improve on."""
     return -math.inf if metric in HIGHER_IS_BETTER else math.inf
-
-
-def regression_scores(y: np.ndarray, predicted: np.ndarray) -> dict[str, float]:
-    """Every regression metric from held-out predictions. Rows whose y or prediction is NaN
-    are left out; fewer than two rows leaves every metric NaN."""
-    from scipy import stats
-    from sklearn import metrics as skm
-
-    y = np.asarray(y, dtype=np.float64)
-    predicted = np.asarray(predicted, dtype=np.float64)
-    keep = np.isfinite(y) & np.isfinite(predicted)
-    y, predicted = y[keep], predicted[keep]
-    if len(y) < 2:
-        return dict.fromkeys(REGRESSION_METRICS, math.nan)
-    rmse = float(np.sqrt(np.mean((y - predicted) ** 2)))
-    r2 = float(skm.r2_score(y, predicted)) if np.ptp(y) > 0 else math.nan
-    rho = stats.spearmanr(y, predicted).statistic if np.ptp(predicted) > 0 else math.nan
-    return {
-        "rmse": rmse,
-        "mae": float(np.mean(np.abs(y - predicted))),
-        "r2": r2,
-        "q2": r2,  # the same number: these predictions are already out of fold
-        "spearman": float(rho),
-    }
 
 
 def classification_scores(

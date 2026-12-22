@@ -18,9 +18,10 @@ is beside it, and there only because two of them use it.
 - `chemsuite/core`: jobs, settings, files, locks, layouts and downloads, beneath everything else.
   `core/suite.py` lists the applications, one short manifest each (command, file types, Settings
   pages, the external programs it sets up, what it offers and asks over the bridge). `core/table`
-  is still here because the shared file readers return a `Table` (ROADMAP §7.0l, S7).
-- `chemsuite/chem`: the chemistry they share, without Qt: `io` (reading and writing compound
-  files), `sketch`, `ionisation`, `conformers`, `torsions`, `molview`, `kabsch.py`.
+  is still here until it moves into the table (ROADMAP §7.0l, S7).
+- `chemsuite/chem`: the chemistry they share, without Qt: `io` (reading compound
+  files as plain cells; the table makes its `Table` in `apps/table/model/load.py` and writes files
+  in `save.py`), `sketch`, `ionisation`, `conformers`, `torsions`, `molview`, `kabsch.py`.
 - `chemsuite/ui`: the Qt they share, layered (`UI_LAYERS`): `shell` (what every window uses: jobs
   and `JobHost`, errors, notifications, settings, themes, commands, glyphs, `ToolWindow`) and
   `render3d` (the `RhiView` base and the shared shaders), then `widgets` (the dialog kit,
@@ -167,13 +168,10 @@ is usually better than an exemption.
   viewer's session is one.
 - **One `RhiView` base for 3D views** (`ui/render3d/rhi_view.py`): camera, picking, slab and
   fog. Meshes fall back to 16-bit index chunks where the GPU lacks 32-bit indices.
-- **A workspace of its own is a window, not a dock.** `ToolContext.add_window` hosts a tool's
-  widget in a top-level `ToolWindow` (`ui/shell/windows.py`, owned by the window's
-  `DocumentPanels` in `apps/table/document/panels.py`) with the tool's own menu bar
-  and no toolbar: the Macromolecule Viewer. It belongs to the document (closes with it, saved and
-  reopened with it, geometry included) and its shortcuts are its own. Docks
-  (`add_panel`) stay for panels that sit beside the table; a `PanelWindow` holds panels of its
-  own through the same `DockHost`, and their arrangement is saved with the window's entry.
+- **A workspace of its own is a program, not a dock.** Docks (`ToolContext.add_panel`) are for
+  panels that sit beside the table. The Macromolecule Viewer is a program with one `PanelWindow`
+  (`ui/widgets/panel_window.py`, on `ToolWindow`), which has its own menu bar and holds panels of
+  its own through the same `DockHost`; their arrangement is saved with the viewer's session.
 - **Slow protein parts build in the background, never stale.** Interactions and
   large cartoons are `Build`s from `Display.pending()`, run as quick background jobs
   (`apps/viewer/ui/builds.py`); a result is kept only if the display is still shown, still holds

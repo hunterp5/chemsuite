@@ -27,10 +27,11 @@ from hypothesis import strategies as st
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
+from chemsuite.apps.table.model.load import TableBuilder, load_table, parse_pending_structures
+from chemsuite.apps.table.model.save import save_table, write_sdf
 from chemsuite.chem.conformers import energies
 from chemsuite.chem.io import sdf as sdf_io
 from chemsuite.chem.io.formats import UnsupportedFormat, detect_encoding, split_suffix
-from chemsuite.chem.io.load import TableBuilder, load_table, parse_pending_structures, save_table
 from chemsuite.core.jobs.parallel import process_pool
 from chemsuite.core.mols import mol_to_blob
 from chemsuite.core.table import NUMBER, TEXT, Table
@@ -152,7 +153,7 @@ def test_sdf_export_adds_or_removes_hydrogens_on_every_conformer(tmp_path, hydro
         undoable=False,
     )  # fmt: skip
     out = tmp_path / "out.sdf"
-    sdf_io.write_sdf(table, out, all_conformers=True, hydrogens=hydrogens)
+    write_sdf(table, out, all_conformers=True, hydrogens=hydrogens)
     records = list(Chem.SDMolSupplier(str(out), removeHs=False))
     want = {
         sdf_io.AS_STORED: [heavy.GetNumAtoms()] * 3 + [full.GetNumAtoms()] * 3,
@@ -376,7 +377,7 @@ def test_parse_pending_structures_serial_and_parallel() -> None:
 
 
 def test_parse_skips_rows_edited_meanwhile(monkeypatch) -> None:
-    from chemsuite.chem.io import load
+    from chemsuite.apps.table.model import load
 
     table = Table()
     table.add_rows({"S": StructureColumn.from_texts(["CCO", "CCN"])}, undoable=False)
@@ -460,3 +461,20 @@ def test_xlsx_text_starting_with_equals_stays_text(tmp_path: Path) -> None:
     sheet = openpyxl.load_workbook(out).worksheets[0]
     assert [cell.data_type for row in sheet.iter_rows() for cell in row] == ["s"] * 4
     assert all_cells(load_table(out))["=Name"] == values
+
+
+def test_read_cells_reach_a_worker_as_the_table_column_sends_them() -> None:
+    """The viewer reads a file's cells with no table: they must be what a column gives."""
+    from chemsuite.apps.table.model.load import column_of
+    from chemsuite.chem.io.formats import Reactions, Structures
+
+    cells = [
+        Structures(["CCO", "", "not a molecule"]),
+        Structures(["CCO", "", "bad"], [b"blob", b"", b""]),
+        Reactions(["CO>>C=O", ""], [b"blob", b""]),
+    ]
+    for read in cells:
+        column = column_of(read)
+        assert column.worker_inputs(np.arange(len(column))) == read.inputs()
+        assert len(column) == len(read)
+    assert column_of(cells[0]).kind == "structure" and column_of(cells[2]).kind == "reaction"

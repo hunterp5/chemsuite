@@ -28,9 +28,10 @@ from hypothesis import strategies as st
 from rdkit import Chem, rdBase
 from rdkit.Chem import AllChem
 
+from chemsuite.apps.table.model.load import load_table
+from chemsuite.apps.table.model.save import save_table
 from chemsuite.chem.io import mol2 as mol2_io
 from chemsuite.chem.io.formats import split_suffix
-from chemsuite.chem.io.load import load_table, save_table
 from chemsuite.core.jobs.parallel import process_pool
 from chemsuite.core.table import Table
 from chemsuite.core.table.columns import STRUCTURE

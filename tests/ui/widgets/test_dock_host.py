@@ -126,58 +126,6 @@ def test_a_tool_window_layout_reads_back_and_applies(qtbot) -> None:
     assert d2.isFloating() and d2.isVisible()
 
 
-def test_the_viewer_panels_reopen_as_arranged(window, qtbot) -> None:
-    """A tool window's panels were reopened tabbed on the right, whatever their arrangement:
-    only the window's size and place were saved."""
-    from chemsuite.apps.table.document.tools import Tool
-
-    def open_window(ctx, state):
-        return ctx.add_window(Panel("fake_viewer"), "Viewer", docks=True)
-
-    def open_panel(ctx, state):
-        n = state["n"]
-        return ctx.add_panel(Panel("fake_result", n), f"R{n}", beside=ctx.find_panel("fake_viewer"))
-
-    tools = [
-        Tool("fake_viewer", "Viewer", (), open_window, restore=open_window),
-        Tool("fake_result", "Result", (), open_panel, restore=open_panel),
-    ]
-    window.show()
-    host = window.tool_panels
-    host.restore([{"tool": "fake_viewer", "state": {}}], tools)
-    viewer = host.windows[-1]
-    assert isinstance(viewer, PanelWindow)
-    viewer.resize(1000, 700)
-    qtbot.waitExposed(viewer)
-    for n in range(3):
-        open_panel(_context(window), {"n": n})
-    first, second, third = viewer.docks
-    viewer.panels.split(first, second, H)
-    viewer.panels.split(second, third, V)
-    qtbot.wait(50)
-    saved = host.states()
-    assert [e["tool"] for e in saved] == ["fake_viewer"] + ["fake_result"] * 3
-    host.close_all()
-    qtbot.waitUntil(lambda: not host.windows)
-
-    host.restore(saved, tools)
-    viewer = host.windows[-1]
-    qtbot.waitExposed(viewer)
-    qtbot.wait(50)
-    first, second, third = viewer.docks
-    assert [d.widget().n for d in viewer.docks] == [0, 1, 2]
-    assert not viewer.tabifiedDockWidgets(first) and not viewer.tabifiedDockWidgets(second)
-    assert pos(second).x() > pos(first).x()
-    assert pos(third).y() > pos(second).y() and abs(pos(third).x() - pos(second).x()) < 5
-    host.close_all()
-
-
-def _context(window):
-    from chemsuite.apps.table.document.tools import ToolContext
-
-    return ToolContext(window)
-
-
 def plots(window, count):
     for k in range(count):
         window.open_tool("scatter" if k % 2 == 0 else "histogram")
@@ -215,7 +163,7 @@ def test_a_document_saved_with_qt_state_still_opens_as_saved(window, qtbot) -> N
     qtbot.wait(50)
     blob = base64.b64encode(bytes(window.saveState(dock_layout.LAYOUT_VERSION).data()))
     entries = [{k: v for k, v in e.items() if k != "uid"} for e in window.panel_states()]
-    window.tool_panels.close_all()
+    window.tool_panels.close_docks()
     qtbot.wait(50)
 
     window.restore_panels(entries)

@@ -128,7 +128,7 @@ def test_every_row_is_predicted_out_of_fold_exactly_once(searched):
 @pytest.mark.slow
 def test_the_headline_score_is_the_out_of_fold_score_not_the_fit(searched):
     x, y, outcome, _seen = searched
-    from chemsuite.apps.table.qsar.metrics import regression_scores
+    from chemsuite.apps.table.analysis.regression import regression_scores
 
     own_fit = regression_scores(y, search.predict(outcome.model, x, np.arange(len(y))))
     assert outcome.scores["r2"] == pytest.approx(

@@ -21,9 +21,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.apps.table.model import document
-from chemsuite.chem.io import rdf
-from chemsuite.chem.io.load import load_table, parse_pending_structures, save_table
+from chemsuite.apps.table.model import document, save
+from chemsuite.apps.table.model.load import load_table, parse_pending_structures
+from chemsuite.apps.table.model.save import save_table
 from chemsuite.chem.io.rdf import rxn_block
 from chemsuite.core.reactions import parse_reaction, reaction_from_text, reaction_smiles
 from chemsuite.core.table import Table
@@ -253,4 +253,4 @@ def test_rd_file_needs_a_reaction_column(tmp_path) -> None:
     table = Table()
     table.add_rows({"ID": ["a"]}, undoable=False)
     with pytest.raises(ValueError, match="no reaction column"):
-        rdf.write_rdf(table, tmp_path / "x.rdf")
+        save.write_rdf(table, tmp_path / "x.rdf")

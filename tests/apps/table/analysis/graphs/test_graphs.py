@@ -30,7 +30,6 @@ from chemsuite.apps.table.analysis.fingerprints import (
     pack,
 )
 from chemsuite.apps.table.analysis.graphs.csn import (
-    mmp_edges,
     nearest_edges,
     neighbor_strength,
     network,
@@ -41,6 +40,7 @@ from chemsuite.apps.table.analysis.graphs.layout import force, layout, multileve
 from chemsuite.apps.table.analysis.graphs.layout import pack as pack_layout
 from chemsuite.apps.table.analysis.graphs.tmap import tmap
 from chemsuite.apps.table.analysis.graphs.trees import components, spanning_forest
+from chemsuite.apps.table.sar.mmp import mmp_edges
 from chemsuite.core.jobs import Cancelled, CancelToken
 
 KIND = KINDS["morgan2"]

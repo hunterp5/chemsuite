@@ -32,7 +32,7 @@ from PySide6.QtCore import QPointF
 from PySide6.QtGui import QColor, QPolygonF
 from PySide6.QtWidgets import QGraphicsPolygonItem
 
-from chemsuite.apps.table.plotting.agreement import (
+from chemsuite.apps.table.analysis.agreement import (
     BANDS,
     IN_DOMAIN,
     NEEDS_PREDICTED,

@@ -25,8 +25,9 @@ import pytest
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
+from chemsuite.apps.table.model.load import load_table
+from chemsuite.apps.table.model.save import save_table
 from chemsuite.chem.io.formats import UnsupportedFormat, read_filter, split_suffix
-from chemsuite.chem.io.load import load_table, save_table
 
 
 def smiles(table) -> list[str]:
@@ -216,7 +217,7 @@ def test_one_molecule_formats(tmp_path, suffix) -> None:
 
 
 def test_export_filter_names_every_written_format() -> None:
-    from chemsuite.chem.io.molecules import WRITE_FORMATS
+    from chemsuite.apps.table.model.save import WRITE_FORMATS
 
     source = (
         Path(__file__).parents[3] / "chemsuite" / "apps" / "table" / "document" / "main_window.py"

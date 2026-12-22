@@ -15,14 +15,9 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Tool windows, and saving and reopening tool panels with the document.
 
-A tool shows its work either in a dock beside the table (``ToolContext.add_panel``) or, for a
-workspace of its own such as the Protein Viewer, in a
-:class:`~chemsuite.ui.shell.windows.ToolWindow` (``ToolContext.add_window``): a top-level
-window with its own menu bar, titled after the document, that cannot be docked. Either way it
-belongs to the document: it closes with it, and when its widget is a ``ToolPanel`` with a
-``tool_id`` it is saved with it and reopened by the tool's ``restore`` (a window also gets its
-size and place back, and a window with panels of its own their arrangement).
-:class:`DocumentPanels` owns both lists.
+A tool shows its work in a dock beside the table (``ToolContext.add_panel``). It belongs to the
+document: it closes with it, and when its widget is a ``ToolPanel`` with a ``tool_id`` it is saved
+with it and reopened by the tool's ``restore``. :class:`DocumentPanels` owns the list.
 
 Each saved panel keeps its dock's uid, which the saved arrangements name it by.
 """
@@ -30,26 +25,17 @@ Each saved panel keeps its dock's uid, which the saved arrangements name it by.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from typing import TYPE_CHECKING
 
-import shiboken6
-from PySide6.QtWidgets import QMenuBar, QStatusBar, QWidget
+from PySide6.QtWidgets import QWidget
 
-from chemsuite.core import layout
-from chemsuite.ui.shell.windows import ToolWindow
 from chemsuite.ui.widgets.dock_host import BOTTOM, LEFT, RIGHT, DockHost
 from chemsuite.ui.widgets.panel import ToolPanel
-from chemsuite.ui.widgets.panel_dock import PanelDock
 from chemsuite.ui.widgets.panel_states import (
-    GEOMETRY,
-    LAYOUT,
     UID,
     dock_entry,
-    place,
-    window_states,
 )
-from chemsuite.ui.widgets.panel_window import PanelWindow
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -62,8 +48,8 @@ PANEL_MIN_WIDTH = 360
 
 
 class DocumentPanels(DockHost):
-    """The tool panels of one document window: docks beside the table and windows of their
-    own. The only owner of those lists; the window, its tools and its saved session ask it."""
+    """The tool panels of one document window: docks beside the table. The
+    only owner of that list; the window, its tools and its saved session ask it."""
 
     window: MainWindow
     areas = (
@@ -74,47 +60,9 @@ class DocumentPanels(DockHost):
     first_share = 1 / 2
     first_width = PANEL_MIN_WIDTH
 
-    def __init__(self, window: MainWindow) -> None:
-        super().__init__(window)
-        self.windows: list[ToolWindow] = []
-
     def widgets(self) -> list[QWidget]:
-        """Every open panel: docked beside the table, a window of its own, or docked in one."""
-        found = [dock.widget() for dock in self.docks]
-        for shown in self.windows:
-            found.append(shown.panel)
-            if isinstance(shown, PanelWindow):
-                found += shown.panel_widgets()
-        return found
-
-    # -- windows -------------------------------------------------------------------------------
-    def add_window(
-        self,
-        widget: QWidget,
-        title: str,
-        menu_bar: QMenuBar | None,
-        on_close: Callable[[], None] | None,
-        docks: bool = False,
-        status: QStatusBar | None = None,
-        name: Callable[[], str] | None = None,
-        modified: Callable[[], bool] | None = None,
-    ) -> ToolWindow:
-        """Show *widget* in a new tool window of the document; with *docks*, one that can
-        hold panels of its own (:class:`PanelWindow`). *status* is the widget's status strip,
-        which the window wears at its foot."""
-        window = self.window
-        make = PanelWindow if docks else ToolWindow
-        shown = make(widget, title, name=name or (lambda: window.document_name), menu_bar=menu_bar,
-                     on_close=on_close, status=status, modified=modified)  # fmt: skip
-        window.windowTitleChanged.connect(shown.retitle)
-        self.windows.append(shown)
-        shown.destroyed.connect(lambda _o=None, w=shown: self._forget_window(w))
-        shown.show()
-        return shown
-
-    def _forget_window(self, shown: ToolWindow) -> None:
-        if shown in self.windows:
-            self.windows.remove(shown)
+        """Every open panel."""
+        return [dock.widget() for dock in self.docks]
 
     def find(self, tool_id: str, *, front: bool = True) -> QWidget | None:
         """The open panel of *tool_id*, if there is one: brought to the front unless *front*
@@ -126,34 +74,13 @@ class DocumentPanels(DockHost):
                     dock.show()
                     dock.raise_()
                 return widget
-        for shown in self.windows:
-            if isinstance(shown.panel, ToolPanel) and shown.panel.tool_id == tool_id:
-                if front:
-                    shown.bring_forward()
-                return shown.panel
-            if isinstance(shown, PanelWindow):
-                found = shown.find_panel(tool_id, front=front)
-                if found is not None:
-                    return found
         return None
-
-    def close_all(self) -> None:
-        """Close every panel (the document is closing or being replaced)."""
-        self.close_docks()
-        for shown in list(self.windows):
-            if shiboken6.isValid(shown):
-                shown.close()
-        self.windows.clear()
 
     # -- saving and reopening ------------------------------------------------------------------
     def states(self) -> list[dict]:
-        """Saved form of the open panels and tool windows that can be restored
-        (``Tool.restore``): each panel with its dock's uid, each window with its size and
-        place and, when it holds panels, their arrangement. A panel docked in a window
-        follows the window's own entry, so the window is open again by then."""
+        """Saved form of the open panels that can be restored (``Tool.restore``), each with its
+        dock's uid."""
         states = [e for e in map(dock_entry, self.docks) if e is not None]
-        for shown in self.windows:
-            states += window_states(shown)
         return states + self.window.workspace.link_panels()
 
     def restore(self, saved: list, tools: Iterable[Tool]) -> None:
@@ -162,37 +89,19 @@ class DocumentPanels(DockHost):
         by_id = {}
         for tool in tools:
             by_id.update(dict.fromkeys((*tool.aliases, tool.id), tool))
-        arranged: list[tuple[PanelWindow, layout.WindowLayout]] = []
         for i, entry in enumerate(saved):
             tool = by_id.get(entry.get("tool")) if isinstance(entry, dict) else None
             if tool is None or tool.restore is None or tool.missing():
                 log.warning("cannot restore saved panel %r", entry)
                 continue
-            docks, windows = self._all_docks(), list(self.windows)
+            docks = list(self.docks)
             try:
                 tool.restore(ToolContext(self.window), dict(entry.get("state") or {}))
             except (KeyError, ValueError, TypeError):  # a damaged or outdated entry
                 log.exception("failed to restore panel %r", entry)
                 continue
-            added = [d for d in self._all_docks() if d not in docks]
+            added = [d for d in self.docks if d not in docks]
             if added:
                 uid = entry.get(UID)
                 # documents saved before uids named their docks Panel0… by position
                 added[-1].setObjectName(uid if isinstance(uid, str) and uid else f"Panel{i}")
-            opened = [w for w in self.windows if w not in windows]
-            if opened and isinstance(entry.get(GEOMETRY), str):
-                place(opened[-1], entry[GEOMETRY])
-            arrangement = layout.from_json(entry.get(LAYOUT))
-            if opened and isinstance(opened[-1], PanelWindow) and arrangement is not None:
-                arranged.append((opened[-1], arrangement))
-        for shown, arrangement in arranged:  # once every panel docked in them is back
-            if shiboken6.isValid(shown):
-                shown.panels.apply(arrangement)
-
-    def _all_docks(self) -> list[PanelDock]:
-        """The panel docks beside the table and in every tool window."""
-        found = list(self.docks)
-        for shown in self.windows:
-            if isinstance(shown, PanelWindow):
-                found += shown.docks
-        return found

@@ -377,3 +377,23 @@ def readable(group: str) -> str:
     from .rgroups import substituent_label
 
     return substituent_label(group)
+
+
+def mmp_edges(
+    cells: Sequence[bytes | str | None],
+    *,
+    executor: Executor | None = None,
+    progress: Callable[[int, int], None] | None = None,
+    cancel: CancelToken | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
+    """``(a, b)``: every matched molecular pair, ``a < b``."""
+    pairs = find_pairs(
+        cells,
+        np.full(len(cells), np.nan),
+        executor=executor,
+        progress=progress,
+        cancel=cancel,
+    )
+    a = np.array([p.a for p in pairs], dtype=np.int64)
+    b = np.array([p.b for p in pairs], dtype=np.int64)
+    return a, b

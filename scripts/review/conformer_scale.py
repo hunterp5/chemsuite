@@ -50,8 +50,8 @@ from chemsuite.apps.table.analysis.structure_search import SCREEN_KIND, Structur
 from chemsuite.apps.table.descriptors.compute import compute_descriptors
 from chemsuite.apps.table.model.depict import depiction_mol
 from chemsuite.apps.table.model.document import load_document, save_document
+from chemsuite.apps.table.model.save import write_sdf
 from chemsuite.chem.conformers.etkdg import ConformerSettings, generate_conformers
-from chemsuite.chem.io.sdf import write_sdf
 from chemsuite.core.jobs.parallel import process_pool
 from chemsuite.core.table import Table
 from chemsuite.core.table.columns import StructureColumn

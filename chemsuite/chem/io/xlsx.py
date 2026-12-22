@@ -19,19 +19,16 @@
 from __future__ import annotations
 
 import datetime as dt
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from pathlib import Path
 
-import numpy as np
-
 from chemsuite.core.jobs import CancelToken, check
-from chemsuite.core.table import NUMBER, Table
-from chemsuite.core.table.columns import ReactionColumn, StructureColumn
 
 from .delimited import AUTO, CHUNK_ROWS
 from .formats import (
     Batch,
-    atomic_write,
+    Reactions,
+    Structures,
     guess_structure_column,
     reaction_columns,
     unique_headers,
@@ -103,52 +100,9 @@ def _batch(
     for i, name in enumerate(headers):
         values = [_cell(row[i]) if i < len(row) else None for row in rows]
         if name == structure:
-            batch[name] = StructureColumn.from_texts(["" if v is None else str(v) for v in values])
+            batch[name] = Structures(["" if v is None else str(v) for v in values])
         elif name in reactions:
-            batch[name] = ReactionColumn.from_texts(["" if v is None else str(v) for v in values])
+            batch[name] = Reactions(["" if v is None else str(v) for v in values])
         else:
             batch[name] = values
     return batch  # type: ignore[return-value]
-
-
-def write_xlsx(
-    table: Table,
-    path: str | Path,
-    *,
-    oids: Sequence[int] | np.ndarray | None = None,
-    columns: Sequence[str] | None = None,
-    cancel: CancelToken | None = None,
-) -> None:
-    """Numbers are written as numbers (so Excel can compute with them), everything else as text."""
-    import openpyxl
-    from openpyxl.cell import WriteOnlyCell
-
-    names = list(columns or table.column_names)
-    slots = np.arange(len(table)) if oids is None else table.slots_of(oids)
-    workbook = openpyxl.Workbook(write_only=True)
-    sheet = workbook.create_sheet("chemsuite")
-
-    def text_cell(text: str | None) -> object:
-        # openpyxl stores a string starting with "=" as a formula: say it is text
-        if text and text[0] == "=":
-            cell = WriteOnlyCell(sheet, value=text)
-            cell.data_type = "s"
-            return cell
-        return text or None
-
-    sheet.append([text_cell(name) for name in names])
-    for start in range(0, len(slots), 4096):
-        check(cancel)
-        chunk = slots[start : start + 4096]
-        cells = []
-        for name in names:
-            column = table.column(name)
-            if column.kind == NUMBER:
-                values = column.values(chunk)
-                cells.append([None if np.isnan(v) else float(v) for v in values])
-            else:
-                cells.append([text_cell(text) for text in column.displays(chunk)])
-        for row in zip(*cells, strict=True):
-            sheet.append(list(row))
-    with atomic_write(path, "wb") as handle:
-        workbook.save(handle)

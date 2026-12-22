@@ -30,8 +30,8 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog
 
 from chemsuite.apps.table.model.document import SUFFIX as DOCUMENT_SUFFIX
 from chemsuite.apps.table.model.document import load_document
-from chemsuite.chem.io.delimited import EXPORT_DELIMITERS
-from chemsuite.chem.io.load import load_table, save_table
+from chemsuite.apps.table.model.load import load_table
+from chemsuite.apps.table.model.save import EXPORT_DELIMITERS, save_table
 from chemsuite.core.logbook import audit
 from chemsuite.core.table import Table
 from chemsuite.core.table.columns import STRUCTURE

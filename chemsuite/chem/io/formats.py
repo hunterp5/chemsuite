@@ -23,15 +23,49 @@ import gzip
 import io
 import os
 import tempfile
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
-from typing import IO
+from typing import IO, Self
 
-from chemsuite.core.table import Column
 
-#: One chunk of rows read from a file: column name -> values (or a ready-made Column).
-Batch = Mapping[str, Sequence[object] | Column]
+@dataclass(frozen=True, eq=False)
+class ParsedCells:
+    """A column's cells of one chunk, as read: each cell's text ("" for a blank) and, from a format
+    read through RDKit, the blob it parsed to (``b""`` where it did not). Without *blobs* the
+    texts are still to be parsed."""
+
+    texts: Sequence[str]
+    blobs: Sequence[bytes] | None = None
+
+    def __len__(self) -> int:
+        return len(self.texts)
+
+    def inputs(self) -> list[bytes | str | None]:
+        """Each cell as a worker process takes it: the blob, the text of one not parsed yet, or
+        None for a blank."""
+        if self.blobs is None:
+            return [text or None for text in self.texts]
+        return [b if t else None for b, t in zip(self.blobs, self.texts, strict=True)]
+
+    def take(self, rows: Iterable[int]) -> Self:
+        """The cells of *rows* alone."""
+        rows = list(rows)
+        blobs = None if self.blobs is None else [self.blobs[i] for i in rows]
+        return type(self)([self.texts[i] for i in rows], blobs)
+
+
+class Structures(ParsedCells):
+    """Cells holding molecules."""
+
+
+class Reactions(ParsedCells):
+    """Cells holding reactions."""
+
+
+#: One chunk of rows read from a file: column name -> values.
+Batch = Mapping[str, Sequence[object] | ParsedCells]
 
 SDF = "sdf"
 CSV = "csv"

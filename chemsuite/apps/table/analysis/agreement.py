@@ -23,7 +23,7 @@ import math
 
 import numpy as np
 
-from chemsuite.apps.table.qsar.metrics import regression_scores
+from chemsuite.apps.table.analysis.regression import regression_scores
 from chemsuite.core.table import Table
 from chemsuite.core.table.columns import NUMBER, TEXT
 

@@ -13,4 +13,5 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Reading and writing tables in the file formats chemsuite knows (CSV, SDF, RDF, XLSX…)."""
+"""The compound file formats chemsuite knows (SDF, CSV, RDF, XLSX…): each file read as batches of
+plain cells, and molecules and reactions written as text."""

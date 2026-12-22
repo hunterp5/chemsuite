@@ -32,14 +32,12 @@ theirs. Data are written unwrapped.
 
 from __future__ import annotations
 
-import datetime as dt
 import re
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator
 from concurrent.futures import Executor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import numpy as np
 from rdkit import Chem, rdBase
 from rdkit.Chem import rdChemReactions
 
@@ -53,16 +51,13 @@ from chemsuite.core.reactions import (
     parse_reaction,
     reaction_from_blob,
 )
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import ReactionColumn, StructureColumn
 
-from .formats import Batch, atomic_write, decode, file_size, open_binary
+from .formats import Batch, Reactions, Structures, decode, file_size, open_binary
 
 REACTION = "Reaction"
 STRUCTURE = "Structure"
 ID = "ID"
 BLOCK_BYTES = 1 << 20
-WRITE_CHUNK = 256  # reactions per worker task when writing
 WRAP = 80
 
 _RECORD_START = re.compile(r"^\$[RM]FMT", re.MULTILINE)
@@ -192,10 +187,10 @@ def _batch(block: RdfBlock) -> Batch:
     batch: dict[str, object] = {}
     if any(text for _, text in block.reactions) or not any(t for _, t in block.molecules):
         blobs, texts = zip(*block.reactions, strict=True)
-        batch[REACTION] = ReactionColumn.from_parsed(list(blobs), list(texts))
+        batch[REACTION] = Reactions(list(texts), list(blobs))
     if any(text for _, text in block.molecules):
         blobs, texts = zip(*block.molecules, strict=True)
-        batch[STRUCTURE] = StructureColumn.from_parsed(list(blobs), list(texts))
+        batch[STRUCTURE] = Structures(list(texts), list(blobs))
     if any(block.ids):
         batch[ID] = block.ids
     for name, values in block.fields.items():
@@ -204,76 +199,6 @@ def _batch(block: RdfBlock) -> Batch:
 
 
 # -- writing ------------------------------------------------------------------------------------
-
-
-def write_rdf(
-    table: Table,
-    path: str | Path,
-    *,
-    oids: Sequence[int] | np.ndarray | None = None,
-    reaction: str | None = None,
-    columns: Sequence[str] | None = None,
-    executor: Executor | None = None,
-    progress: Progress | None = None,
-    cancel: CancelToken | None = None,
-) -> None:
-    """Write rows as an RD file: one ``$RFMT`` record per row with the reaction as an RXN block
-    and the other columns (all by default) as ``$DTYPE`` / ``$DATUM`` data.
-
-    *reaction* defaults to the first reaction column. Reactions with no coordinates are laid
-    out as the sketcher lays them out, in worker processes with *executor*. Blank data are
-    left out of a record.
-    """
-    reaction = reaction or first_reaction_column(table)
-    column = table.column(reaction)
-    if not isinstance(column, ReactionColumn):
-        raise ValueError(f"{reaction!r} is not a reaction column")
-    fields = [c for c in (columns or table.column_names) if c != reaction]
-    slots = np.arange(len(table)) if oids is None else table.slots_of(oids)
-    stamp = dt.datetime.now().strftime("%m/%d/%y %H:%M")
-    with atomic_write(path, "w", encoding="utf-8", newline="\n") as handle:
-        handle.write(f"$RDFILE 1\n$DATM    {stamp}\n")
-        chunks = [slots[i : i + WRITE_CHUNK] for i in range(0, len(slots), WRITE_CHUNK)]
-        cells = ((column.blobs(c), column.displays(c)) for c in chunks)
-        done = 0
-        for chunk, blocks in zip(
-            chunks, ordered_map(rxn_blocks, cells, executor, cancel=cancel), strict=False
-        ):
-            check(cancel)
-            values = {name: table.column(name).displays(chunk) for name in fields}
-            for i, block in enumerate(blocks):
-                handle.write(f"$RFMT\n{block}\n")
-                for name in fields:
-                    value = values[name][i]
-                    if value:
-                        handle.write(f"$DTYPE {_one_line(name)}\n$DATUM {_datum(value)}\n")
-            done += len(chunk)
-            if progress is not None:
-                progress(done, len(slots))
-
-
-def _one_line(name: str) -> str:
-    return " ".join(name.splitlines())
-
-
-def _datum(value: str) -> str:
-    """*value* as a datum, which the next line starting with ``$`` ends: such lines of the
-    value itself are indented."""
-    if "\n$" not in value and "\r" not in value:
-        return value
-    lines = value.splitlines()
-    return "\n".join([lines[0], *(f" {x}" if x.startswith("$") else x for x in lines[1:])])
-
-
-def write_rxn(table: Table, path: str | Path, oid: int, reaction: str | None = None) -> None:
-    """Write one row's reaction as an RXN file."""
-    reaction = reaction or first_reaction_column(table)
-    column = table.column(reaction)
-    if not isinstance(column, ReactionColumn):
-        raise ValueError(f"{reaction!r} is not a reaction column")
-    with atomic_write(path, "w", encoding="utf-8", newline="\n") as handle:
-        slots = table.slots_of([oid])
-        handle.write(rxn_blocks((column.blobs(slots), column.displays(slots)))[0] + "\n")
 
 
 def rxn_block(rxn: rdChemReactions.ChemicalReaction) -> str:
@@ -311,19 +236,9 @@ def rxn_blocks(cells: tuple[list[bytes | None], list[str]]) -> list[str]:
     return out
 
 
-def first_reaction_column(table: Table) -> str:
-    for name in table.column_names:
-        if isinstance(table.column(name), ReactionColumn):
-            return name
-    raise ValueError("the table has no reaction column")
-
-
 __all__ = [
-    "first_reaction_column",
     "parse_block",
     "read_rdf",
     "rxn_block",
     "rxn_blocks",
-    "write_rdf",
-    "write_rxn",
 ]

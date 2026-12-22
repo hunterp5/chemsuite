@@ -19,9 +19,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from chemsuite.apps.table.analysis.agreement import NEEDS_PREDICTED, predicted_columns
 from chemsuite.apps.table.document.tools import Tool, ToolContext
 from chemsuite.apps.table.doseresponse.columns import NEEDS_POINTS, points_column
-from chemsuite.apps.table.plotting.agreement import NEEDS_PREDICTED, predicted_columns
 from chemsuite.apps.table.plotting.data import number_columns
 from chemsuite.core.table import Table
 from chemsuite.ui.shell.jobs import QUICK, Job
