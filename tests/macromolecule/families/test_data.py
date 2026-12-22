@@ -133,6 +133,12 @@ def test_every_region_number_is_on_the_profile(key) -> None:
             region.key, lost)  # fmt: skip
 
 
+def test_the_notice_credits_alphafold_for_each_profile_made_from_its_models() -> None:
+    notice = (data.DATA / "NOTICE.txt").read_text(encoding="utf-8")
+    credit = notice[: notice.index("AlphaFold DB models")].rsplit("\n\n", 1)[-1]
+    assert all(f"{key}.json" in credit for key in ("nr_lbd", "trypsin", "vft"))
+
+
 def test_the_notice_credits_gpcrdb() -> None:
     notice = (data.DATA / "NOTICE.txt").read_text(encoding="utf-8")
     assert "GPCRdb" in notice

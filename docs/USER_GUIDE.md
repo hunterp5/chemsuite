@@ -3904,7 +3904,8 @@ For the families below other than class A, B2 and F GPCRs, a chain is a member w
 
 **Class B, C and F GPCRs.** They are found and numbered as class A receptors are, fused proteins
 included, but each class has its own numbering: 3.50 in class B is not the residue that 3.50 is in
-class A. Only the transmembrane part is marked, not the large extracellular domains.
+class A. Only the transmembrane part is marked here; class C's extracellular domain is a family of
+its own, below.
 - **Class B1 (secretin),** such as GLP-1R, in Wootten's numbering: TM1–TM7, H8, the loops, W4.50,
   the PxxG kink of TM6 (6.47–6.50) and the HETY network (H2.50, E3.50, T6.42, Y7.57).
 - **Class B2 (adhesion),** in the same numbering: TM1–TM7, the loops and W6.53, the toggle switch
@@ -3924,6 +3925,22 @@ class A. Only the transmembrane part is marked, not the large extracellular doma
     weakest helix (89%).
   - **Weakest:** the most divergent receptors, such as ADGRF2, ADGRV1, the sweet and umami taste
     receptors and GPR158, where a helix can be off by several residues.
+
+**Class C's Venus flytrap.** The extracellular domain that glutamate, GABA or calcium acts on has a
+row of its own beside the receptor's, so a full-length mGlu receptor has two. It is found in the mGlu,
+GABA-B, calcium-sensing and taste 1 receptors and GPRC6A, and numbered as human mGlu5 (UniProt).
+- **The landmarks:** lobe 1 and lobe 2, each in two parts because the chain crosses between them
+  three times; the hinge, which is those crossings; and the amino-acid pocket, what lies within 5 Å
+  of glutamate in mGlu5 (3LMK).
+- **The pocket marks a place, not binding.** GABA-B2 has one too, and binds no GABA there. Whether
+  the flytrap is open or closed is not said, and calcium sites are not marked.
+- **Related proteins** (glutamate-gated ion channels, natriuretic peptide receptors, guanylate
+  cyclases) have a similar domain. No human one is called a flytrap, but another species' might be.
+  A chain is a member when its E-value is 1e-22 or lower.
+- **Accuracy.** Measured on human receptors left out of the profile, 14 of 15 are found; the one
+  missed is GABA-B2, which the shipped profile includes. All of UniProt's glutamate residues in the
+  mGlu receptors get the right number. Of all residues 85% do; most of the rest get no number, and 97%
+  of the numbers given are right.
 
 **Nuclear receptors.** The DNA-binding domain (DBD) and the ligand-binding domain (LBD) are found
 separately, so a full-length receptor has two rows. Both are numbered as human ERα.

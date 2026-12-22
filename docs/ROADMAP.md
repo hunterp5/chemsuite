@@ -1140,8 +1140,9 @@ pip extra.
    numbering; 2026-12-21, [families/f4-review.md](families/f4-review.md)), F5 (nuclear
    receptors, [families/f5-review.md](families/f5-review.md)) and F6 (trypsin-, papain- and
    pepsin-like proteases, [families/f6-review.md](families/f6-review.md)), both 2026-12-21, and
-   F7 (GPCR classes B1, B2 and C, [families/f7-review.md](families/f7-review.md)) and F8 (class F,
-   [families/f8-review.md](families/f8-review.md)), 2026-12-21.
+   F7 (GPCR classes B1, B2 and C, [families/f7-review.md](families/f7-review.md)), F8 (class F,
+   [families/f8-review.md](families/f8-review.md)) and F9 (class C's Venus flytrap,
+   [families/f9-review.md](families/f9-review.md)), 2026-12-21.
 9. **Density maps** (added 2026-12-09, from [GAPS.md](GAPS.md) §6). Electron density and cryo-EM
    maps over a structure: fetched from PDBe or EMDB, or opened from a local CCP4/MRC file,
    contoured as a wire frame or a surface, carved around the selection, kept with the document by

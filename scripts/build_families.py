@@ -237,6 +237,33 @@ GPCR_F = gpcr_spec("gpcr_f", "F", "class F (Wang)", "smo_human", "Q99835", "Smoo
                    GPCR_F_REGIONS)  # fmt: skip
 GPCR_F["helices"] = "12345678"
 
+#: The Venus flytrap of the class C receptors, in human mGlu5's UniProt numbering (P41594). Its two
+#: lobes cross three times; 1EWK's closed and open copies of mGlu1 show where (``vft_bench.py
+#: lobes``). The pocket is what lies within 5 Å of glutamate in 3LMK (``vft_bench.py pocket``)
+LOBE_1, LOBE_2 = (90, 140, 220), (235, 160, 70)
+VFT_REGIONS = (
+    RegionDef("lobe1a", "Lobe 1, first part", SEGMENT, 25, 196, LOBE_1),
+    RegionDef("lobe2a", "Lobe 2, first part", SEGMENT, 197, 330, LOBE_2),
+    RegionDef("lobe1b", "Lobe 1, second part", SEGMENT, 331, 466, LOBE_1),
+    RegionDef("lobe2b", "Lobe 2, second part", SEGMENT, 467, 495, LOBE_2),
+    RegionDef("hinge", "Hinge", SITE, 195, 468, (150, 90, 210), members=(
+        195, 196, 197, 198, 329, 330, 331, 332, 465, 466, 467, 468)),
+    RegionDef("pocket", "Amino-acid pocket", SITE, 64, 396, (0, 210, 190), members=(
+        64, 100, 150, 151, 152, 173, 174, 175, 176, 223, 305, 306, 310, 396)),
+)  # fmt: skip
+VFT = {
+    "key": "vft",
+    "title": "GPCR class C Venus flytrap",
+    "version": "1",
+    "numbering": "mGlu5",
+    "reference_name": "human mGlu5",
+    "reference": ("uniprot", "P41594.fasta"),
+    "offset": 1,
+    "seeds": ("PF01094",),
+    "flytrap": True,
+    "regions": VFT_REGIONS,
+}
+
 #: nuclear receptor regions in human ERα's UniProt numbering (P03372), the literature's own.
 #: The DBD: its zinc ligands, the P- and D-boxes (Schwabe et al., Cell 1993, 75, 567) and the
 #: helices as deposited in 1HCQ (its residue 25 is ERα 203)
@@ -368,8 +395,8 @@ PEPSIN = {
     "seeds": ("PF00026",),
     "regions": PEPSIN_REGIONS,
 }
-SPECS = {s["key"]: s for s in (KINASE, GPCR_A, GPCR_B1, GPCR_B2, GPCR_C, GPCR_F, NR_DBD,
-                                      NR_LBD, TRYPSIN, PAPAIN, PEPSIN)}  # fmt: skip
+SPECS = {s["key"]: s for s in (KINASE, GPCR_A, GPCR_B1, GPCR_B2, GPCR_C, GPCR_F, VFT,
+                                      NR_DBD, NR_LBD, TRYPSIN, PAPAIN, PEPSIN)}  # fmt: skip
 
 NOTICE = """\
 chemsuite's family data (the *.json files beside this notice)
@@ -400,10 +427,11 @@ scripts/build_families.py in chemsuite; region extents are cited there.
 #: credits for data a family was built with beyond Pfam and UniProt
 CREDITS = {
     "alphafold": """\
-The nuclear receptor LBD and trypsin-like protease profiles (nr_lbd.json, trypsin.json) are
-computed from superposed AlphaFold DB models of human members, (c) DeepMind Technologies Limited,
-licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0). None of
-the models is included.
+The nuclear receptor LBD, trypsin-like protease and class C GPCR flytrap profiles (nr_lbd.json,
+trypsin.json, vft.json) are computed from superposed AlphaFold DB models of human members,
+(c) DeepMind Technologies Limited, licensed under the
+Creative Commons Attribution 4.0 International licence (CC BY 4.0). None of the models is
+included.
   Varadi M. et al. AlphaFold Protein Structure Database in 2024. Nucleic Acids Res. 2024, 52,
   D368-D375.
   Jumper J. et al. Highly accurate protein structure prediction with AlphaFold. Nature 2021,
@@ -679,14 +707,16 @@ def set_apart(family: Family, others: list[str]) -> float:
 # --- alignments from structures -------------------------------------------------------------
 
 
-def structural_profile(spec: dict, reference: str) -> Profile:
+def structural_profile(spec: dict, reference: str, members: dict | None = None) -> Profile:
     """The profile over the reference's own residues, from the members ``domain_bench.py``
     superposed on its crystal structure: each member's residue in the column of the reference
-    residue it lies on. The benchmark's test half is never read here."""
-    from domain_bench import aligned  # scripts/review
+    residue it lies on. The benchmark's test half is never read here. *members* are those to
+    build from instead, the reference only if it is among them."""
+    if members is None:
+        from domain_bench import aligned  # scripts/review
 
-    members = aligned(spec["key"])
-    members["reference"] = (reference, {k: k + spec["offset"] for k in range(len(reference))})
+        members = aligned(spec["key"])
+        members["reference"] = (reference, {k: k + spec["offset"] for k in range(len(reference))})
     counts: dict[int, int] = {}
     for _, numbers in members.values():
         for n in numbers.values():
@@ -707,6 +737,17 @@ def structural_profile(spec: dict, reference: str) -> Profile:
     print(f"  {spec['key']}: {len(members)} structures, {len(columns)} columns")
     profile = build_profile(f"{spec['title']} structures", rows, np.array(columns), match)
     return replace(profile, insert_extend=np.round(loop_costs(lengths), 3))
+
+
+def flytrap_family(spec: dict, members: dict, others: list[str]) -> Family:
+    """The calibrated family of the class C receptors' Venus flytrap, from the *members*
+    ``vft_bench.py`` superposed lobe by lobe, set apart from the *others*."""
+    reference = reference_of(spec)
+    profile = structural_profile(spec, reference, members)
+    lam, k = calibrate(profile, family_of(spec, reference, (profile,)))
+    profile = replace(profile, lam=lam, k=k)
+    cutoff = set_apart(family_of(spec, reference, (profile,)), others)
+    return family_of({**spec, "threshold": cutoff}, reference, (profile,))
 
 
 def loop_costs(lengths: np.ndarray) -> np.ndarray:
@@ -779,13 +820,23 @@ def pfam_family(key: str) -> Family:
 def build(spec: dict) -> dict:
     reference = reference_of(spec)
     profiles = []
-    made = ([structural_profile(spec, reference)] if "structural" in spec
+    made = ([] if "flytrap" in spec else
+            [structural_profile(spec, reference)] if "structural" in spec
             else [pfam_profile(pf, reference, spec) for pf in spec["seeds"]])  # fmt: skip
     for profile in made:
         family = family_of(spec, reference, (profile,))
         lam, k = calibrate(profile, family)
         profiles.append((profile, lam, k))
         check_anchors(profile, reference, spec)
+    if "flytrap" in spec:
+        import vft_bench  # scripts/review
+
+        family = flytrap_family(spec, vft_bench.aligned(), list(vft_bench.relatives().values()))
+        spec = {**spec, "threshold": family.threshold}
+        (profile,) = family.profiles
+        profiles.append((profile, profile.lam, profile.k))
+        check_anchors(profile, reference, spec)
+        print(f"  {spec['key']}: cutoff {family.threshold:g}")
     if "gpcrdb" in spec:
         from gpcr_bench import other_classes  # scripts/review
 
@@ -867,12 +918,12 @@ def main() -> None:
         path.write_text(text, encoding="utf-8", newline="\n")
         sha = hashlib.sha256(path.read_bytes()).hexdigest()
         print(f"{path.name}: {path.stat().st_size} bytes, SHA-256 {sha}")
-        if "gpcrdb" not in spec and "structural" not in spec:
+        if not {"gpcrdb", "structural", "flytrap"} & set(spec):
             seeds += [p["name"] for p in document["profiles"]]
         name = spec["reference"][1].split(".")[0]
         if name not in references:
             references.append(name)
-        if "structural" in spec and CREDITS["alphafold"] not in credits:
+        if ("structural" in spec or "flytrap" in spec) and CREDITS["alphafold"] not in credits:
             credits.append(CREDITS["alphafold"])
         if "credit" in spec:
             receptors = sum(len(gpcrdb_rows(s)) for s in SPECS.values() if "gpcrdb" in s)

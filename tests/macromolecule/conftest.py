@@ -93,6 +93,12 @@ def fzd4() -> Structure:
 
 
 @pytest.fixture
+def flytrap() -> Structure:
+    """mGlu5's extracellular domain with glutamate (3LMK, chain A alone)."""
+    return load("3lmk_a.cif.gz")
+
+
+@pytest.fixture
 def thrombin() -> Structure:
     """Insertion codes, and PPACK (0G6) bound covalently to His57 and Ser195."""
     return load("1ppb.cif.gz")

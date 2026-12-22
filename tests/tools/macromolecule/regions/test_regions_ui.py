@@ -243,6 +243,7 @@ def test_a_receptors_row_names_its_reference_and_numbering(receptor, qtbot) -> N
         ("5nx2.cif.gz", "GPCR class B1 (secretin)", "class B (Wootten)", "hety", "3.50"),
         ("4oo9.cif.gz", "GPCR class C", "class C (Pin)", "allosteric", "6.50"),
         ("6bd4.cif.gz", "GPCR class F", "class F (Wang)", "switch", "7.55"),
+        ("3lmk_a.cif.gz", "GPCR class C Venus flytrap", "mGlu5", "pocket", None),
     ],
 )
 def test_receptors_of_other_classes_are_listed_in_their_own_numbering(
@@ -257,5 +258,6 @@ def test_receptors_of_other_classes_are_listed_in_their_own_numbering(
     head = rows.rows()[0]
     assert head.text(0).startswith(title)
     assert f"follow {numbering} numbering" in head.toolTip(0)
-    assert label in place_of(_item(rows, key)).region.labels
+    region = place_of(_item(rows, key)).region
+    assert label in region.labels if label else region.labels == ()
     assert ToolContext(window).find_panel("protein").status.text() == f"1 {title} domain found"

@@ -213,6 +213,25 @@ def test_an_adhesion_receptor_is_told_from_a_secretin_one() -> None:
     assert adhesion.reference[labels.index("6.53")] == "W"
 
 
+# -- class C's Venus flytrap (F9) -----------------------------------------------------------------
+def test_a_flytraps_pocket_is_where_glutamate_lies(flytrap) -> None:
+    (domain,) = chain(search.search(flytrap), "A").domains
+    assert domain.family == "vft" and domain.evalue < 1e-100
+    pocket = next(r for r in domain.regions if r.key == "pocket")
+    # the file keeps UniProt's numbers, which are the reference's
+    assert [int(n) for n in flytrap.res_seq[list(pocket.residues)]] == list(pocket.numbers)
+    assert {152, 173, 174, 175, 223, 305, 396} <= set(pocket.numbers)  # UniProt's own
+
+
+def test_a_whole_class_c_receptor_has_a_flytrap_and_its_helices() -> None:
+    letters = data.load("gpcr_c").reference  # full-length mGlu5
+    found = [(f, *one) for f in data.families() for one in search.scan(letters, f)]
+    kept = search.apart(found)
+    assert sorted(f.key for f, _, _ in kept) == ["gpcr_c", "vft"]
+    spans = {f.key: (hit.first, hit.last) for f, _, hit in kept}
+    assert spans["vft"][1] < spans["gpcr_c"][0]
+
+
 # -- several families in one chain ---------------------------------------------------------------
 def _hit(first: int, last: int, evalue: float) -> search.Hit:
     return search.Hit(data.load("kinase").profiles[0], 0.0, evalue, first, last)

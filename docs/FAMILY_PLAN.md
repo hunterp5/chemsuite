@@ -1,6 +1,6 @@
 # Annotate: a protein colored by its family's landmarks
 
-Plan approved 2026-12-08. ROADMAP §7a, "Annotate". The phases are F0–F8 ("F" for family),
+Plan approved 2026-12-08. ROADMAP §7a, "Annotate". The phases are F0–F9 ("F" for family),
 kept apart from Alignment's A, Pharmacophores' H, Prepare's P, Loops' L, MD's D and Uni-pKa's U.
 
 **Status (2026-12-08):** F0 is measured in [families/f0-review.md](families/f0-review.md):
@@ -52,10 +52,14 @@ trypsin-like (94.2%) and papain-like (94.0%), and the LBD's charge clamp (90.5%)
 ([families/f7-review.md](families/f7-review.md)). Class B is two families, since the secretin
 receptors' motifs do not hold in the adhesion receptors. B1 passes every gate. Missed: B2's x.50
 (96.97%), W6.53 (31/33) and all residues (94.2%); C's x.50 (96.8%) and all residues (93.2%); accepted.
-The extracellular domains (class C's Venus flytrap) are left for later.
+Class C's Venus flytrap is F9.
 
 **F8 (2026-12-21): GPCR class F, done** ([families/f8-review.md](families/f8-review.md)). Every gate
 passes.
+
+**F9 (2026-12-21): class C's Venus flytrap, done** ([families/f9-review.md](families/f9-review.md)).
+Missed: 14 of 15 receptors found when held out (not GABA-B2), one of 22 related proteins passing
+when held out (GUC2F), and all residues (85.4%, gate 95%). Not yet accepted.
 
 ## Context
 
