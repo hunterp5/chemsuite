@@ -30,11 +30,12 @@ from __future__ import annotations
 
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import QDialog, QGridLayout, QVBoxLayout, QWidget
+from rdkit import Chem
 
 from chemsuite.apps.table.sketcher import menus as sketch_menus
 from chemsuite.apps.table.sketcher.canvas import SketchCanvas
 from chemsuite.apps.table.sketcher.toolbar import SketchToolBar
-from chemsuite.chem.sketch import convert, reaction
+from chemsuite.chem.sketch import convert, losses, reaction
 from chemsuite.chem.sketch.edits import History
 from chemsuite.chem.sketch.model import Sketch
 from chemsuite.ui.shell.warning_label import WarningLabel
@@ -51,6 +52,9 @@ class SketcherDialog(QDialog):
     by default; it needs a drawing when *ok_text* is given), and an Edit menu holds the main
     window's Edit items. With ``keep_open=True`` (Chemistry ▸ Sketcher) giving the drawing back
     emits :attr:`submitted` and leaves the window open; otherwise it accepts the dialog.
+
+    *source* is the molecule *text* was written from, when there is one: a molfile already
+    lacks some of what the user should be told an edit will lose.
     """
 
     #: the drawing was given back from File (``keep_open=True``); the window stays open
@@ -66,6 +70,7 @@ class SketcherDialog(QDialog):
         reactions: bool = False,
         reaction_only: bool = False,
         keep_open: bool = False,
+        source: Chem.Mol | None = None,
     ):
         super().__init__(parent)
         self.setWindowTitle(title)
@@ -73,6 +78,8 @@ class SketcherDialog(QDialog):
         #: a reaction cell: OK needs a reaction (or an empty drawing), not a lone structure
         self.reaction_only = reaction_only
         self.rxn = ""
+        #: what the structure opened has that the drawing cannot hold
+        self.lost = losses.of_mol(source) if source is not None else losses.of_text(text)
         start = None
         if text.strip() and reaction.looks_like_reaction(text):
             start = reaction.from_text(text)
@@ -145,11 +152,19 @@ class SketcherDialog(QDialog):
         self.done_action.setEnabled(report.valid and (drawn or not self.needs_drawing))
         self.save_action.setEnabled(report.valid and drawn)
         wedges = len(self.canvas.wedge_problems)
+        warnings = []
         if report.valid and wedges:
-            self._show_message(
+            warnings.append(
                 f"{wedges} wedge{'s' if wedges != 1 else ''} that may not mean what you intend "
                 "(marked; hover for why)"
             )
+        if report.valid and drawn and self.lost:
+            warnings.append(
+                "The sketcher cannot hold everything in this structure. Any change you make here "
+                f"also removes: {', '.join(self.lost)}."
+            )
+        if warnings:
+            self._show_message("\n".join(warnings))
         elif self.canvas.sketch.is_empty() or report.valid:
             self.info.hide()
             self.info.clear()

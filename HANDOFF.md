@@ -30,6 +30,11 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **Sketcher, second plan (`docs/SKETCHER_PLAN.md` §9): K0 and K1 done 2026-12-22, K2 (ChemDraw
+  exchange) next.** Owed by the user: whether ChemDraw's meanings replace today's `1` `2` `3` `=`
+  and Shift+N over an atom and `4` `0` over a bond (K3), where text and colors are saved (K6),
+  and a ChemDraw to test K2 with.
+
 - **Splitting the table and the viewer (ROADMAP §7.0l): S1, S2 and S4 to S6 done 2026-12-22,
   S3 dropped, S7 (the shared chemistry gives plain data, not a `Table`) next.** **On the other
   machine, run `pip install -e .[dev]` again after pulling S6:** the `chemsuite` and

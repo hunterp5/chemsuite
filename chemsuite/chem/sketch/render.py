@@ -28,7 +28,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-from chemsuite.chem.sketch import geometry
+from chemsuite.chem.sketch import geometry, sgroups
 from chemsuite.chem.sketch.model import Arrow, ArrowKind, Group, Order, Sketch, Stereo
 from chemsuite.chem.sketch.valence import Report
 
@@ -40,6 +40,7 @@ INNER_TRIM = 0.14
 TRIPLE_OFFSET = 0.15
 WEDGE_WIDTH = 0.2
 HASH_STEP = 0.11
+DATIVE_HEAD = 0.24  # length of a dative bond's arrowhead
 #: Radius around a labelled atom that bonds stop short of.
 LABEL_GAP = 0.24
 
@@ -98,6 +99,8 @@ class Scene:
     strokes: list[tuple[int, Point, Point]] = field(default_factory=list)
     #: atom-atom map numbers: (atom, position, text)
     maps: list[tuple[int, Point, str]] = field(default_factory=list)
+    #: polymer brackets as plain strokes
+    brackets: list[tuple[Point, Point]] = field(default_factory=list)
 
 
 #: Tags on query bonds (Ketcher and ChemDraw label these bonds in the same spirit).
@@ -224,7 +227,13 @@ def build(sketch: Sketch, report: Report) -> Scene:  # noqa: C901 - one branch p
         if bond.order.is_query:  # any or either-of: a dashed line, the tag says which
             scene.lines.append(Line(p, q, bid, dashed=True))
             continue
-        if bond.stereo is Stereo.WEDGE and bond.order is Order.SINGLE:
+        if bond.order is Order.DATIVE:  # an arrow from the donor to the acceptor
+            head = _dative_head(p, q, bid)
+            back = head.base
+            mid = ((back[0][0] + back[1][0]) / 2, (back[0][1] + back[1][1]) / 2)
+            scene.lines.append(Line(p, mid, bid))
+            scene.wedges.append(head)
+        elif bond.stereo is Stereo.WEDGE and bond.order is Order.SINGLE:
             scene.wedges.append(_wedge(p, q, bid))
         elif bond.stereo is Stereo.HASH and bond.order is Order.SINGLE:
             scene.lines.extend(_hashes(p, q, bid))
@@ -260,6 +269,10 @@ def build(sketch: Sketch, report: Report) -> Scene:  # noqa: C901 - one branch p
             spots = [sketch.atoms[n].pos for n in sketch.neighbours(aid)]
             spots += _label_spots(scene.labels.get(aid))
             scene.maps.append((aid, _beside(atom.pos, spots, MAP_OFFSET), str(atom.mapping)))
+    for group in sketch.sgroups.values():
+        strokes, tags = sgroups.drawn(sketch, group)
+        scene.brackets.extend(strokes)
+        scene.tags.extend(tags)
     for rid, arrow in sketch.arrows.items():
         scene.strokes.extend((rid, a, b) for a, b in arrow_strokes(arrow))
     for pid, plus in sketch.pluses.items():
@@ -424,6 +437,15 @@ def _double_side(sketch: Sketch, bid: int, rings: dict[int, Point]) -> int:
     if left == right or (1 in ends and left and right):
         return 0
     return 1 if left > right else -1
+
+
+def _dative_head(tail: Point, head: Point, bid: int) -> Wedge:
+    """The filled arrowhead of a dative bond, its tip at the acceptor."""
+    length = math.dist(tail, head) or 1.0
+    ux, uy = (head[0] - tail[0]) / length, (head[1] - tail[1]) / length
+    reach, half = min(DATIVE_HEAD, length / 2), DATIVE_HEAD * 0.4
+    x, y = head[0] - ux * reach, head[1] - uy * reach
+    return Wedge(head, ((x - uy * half, y + ux * half), (x + uy * half, y - ux * half)), bid)
 
 
 def _wedge(tip: Point, end: Point, bid: int) -> Wedge:

@@ -252,7 +252,6 @@ def test_fallbacks_and_blind_excepts_do_not_grow() -> None:
 MAX_LINES = 1000
 LONG_FILES = {
     "chemsuite/apps/table/document/main_window.py": 1479,
-    "chemsuite/apps/table/sketcher/canvas.py": 1341,
     "chemsuite/apps/table/grid/table_view.py": 975,
 }
 

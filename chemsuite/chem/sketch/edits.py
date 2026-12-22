@@ -39,20 +39,22 @@ from chemsuite.chem.sketch.model import (
     Group,
     Order,
     Plus,
+    SGroup,
     Sketch,
     Stereo,
     query_fields,
 )
 
 Point = tuple[float, float]
+Item = Atom | Bond | Group | SGroup | Arrow | Plus
 
 
 @dataclass(frozen=True)
 class Step:
-    kind: str  # "atom", "bond", "group", "arrow" or "plus"
+    kind: str  # "atom", "bond", "group", "sgroup", "arrow" or "plus"
     id: int
-    old: Atom | Bond | Group | Arrow | Plus | None
-    new: Atom | Bond | Group | Arrow | Plus | None
+    old: Item | None
+    new: Item | None
 
     def apply(self, sketch: Sketch, forward: bool = True) -> None:
         value = self.new if forward else self.old
@@ -82,6 +84,7 @@ def _store(sketch: Sketch, kind: str) -> dict:
         "atom": sketch.atoms,
         "bond": sketch.bonds,
         "group": sketch.groups,
+        "sgroup": sketch.sgroups,
         "arrow": sketch.arrows,
         "plus": sketch.pluses,
     }[kind]
@@ -94,7 +97,7 @@ class Change:
         self.sketch = sketch
         self.edit = Edit(name)
 
-    def _step(self, kind: str, id_: int, new: Atom | Bond | Group | Arrow | Plus | None) -> None:
+    def _step(self, kind: str, id_: int, new: Item | None) -> None:
         store = _store(self.sketch, kind)
         old = store.get(id_)
         if old == new:
@@ -135,12 +138,59 @@ class Change:
     def set_group(self, gid: int, group: Group | None) -> None:
         self._step("group", gid, group)
 
+    def add_sgroup(self, group: SGroup) -> int:
+        gid = self.sketch.new_id()
+        self._step("sgroup", gid, group)
+        return gid
+
+    def set_sgroup(self, gid: int, group: SGroup | None) -> None:
+        self._step("sgroup", gid, group)
+
+    def _leave_sgroups(self, aid: int, instead: int | None = None) -> None:
+        """Take *aid* out of its S-groups (*instead* takes its place). A group left empty goes,
+        and so does a multiple group, whose repeats must stay equal."""
+        for gid, group in list(self.sketch.sgroups.items()):
+            if aid not in group.atoms:
+                continue
+            put = {instead} if instead is not None else set()
+            atoms = (group.atoms - {aid}) | put
+            if not atoms or (group.kind == "MUL" and instead is None):
+                self._step("sgroup", gid, None)
+                continue
+            repeat = (group.repeat - {aid}) | put if aid in group.repeat else group.repeat
+            self._step("sgroup", gid, replace(group, atoms=atoms, repeat=repeat))
+
+    def settle_sgroups(self) -> None:
+        """Keep S-groups true to what was drawn. New atoms attached only to a bracketed unit
+        belong to it (its end bonds stay the ones its brackets cross). A multiple group whose
+        atoms or bonds changed is no longer so many equal repeats, and goes."""
+        if not self.sketch.sgroups:
+            return
+        steps = list(self.edit.steps)
+        new = {s.id for s in steps if s.kind == "atom" and s.old is None} & set(self.sketch.atoms)
+        changed = {s.id for s in steps if s.kind == "atom" and _other_atom(s.old, s.new)}
+        for s in steps:
+            if s.kind == "bond" and (s.old is None or s.new is None or s.old.order != s.new.order):
+                bond = s.new or s.old
+                changed |= {bond.begin, bond.end} if isinstance(bond, Bond) else set()
+        for piece, beside in _pieces(self.sketch, new):
+            for gid, group in list(self.sketch.sgroups.items()):
+                if group.kind == "DAT" or not beside or not beside <= group.atoms:
+                    continue
+                self._step("sgroup", gid, replace(group, atoms=group.atoms | piece))
+        for gid, group in list(self.sketch.sgroups.items()):
+            before = next((s.old for s in steps if s.kind == "sgroup" and s.id == gid), group)
+            inside = isinstance(before, SGroup) and len(changed & before.atoms) > 0
+            if group.kind == "MUL" and inside:
+                self._step("sgroup", gid, None)
+
     def remove_atom(self, aid: int) -> None:
         found = self.sketch.group_of(aid)
         if found is not None:  # an abbreviation that loses an atom is no longer that group
             self._step("group", found[0], None)
+        self._leave_sgroups(aid)
         for bid, _ in list(self.sketch.bonds_of(aid)):
-            self._step("bond", bid, None)
+            self.remove_bond(bid)
         self._step("atom", aid, None)
 
     def add_bond(
@@ -159,6 +209,9 @@ class Change:
         self._step("bond", bid, bond)
 
     def remove_bond(self, bid: int) -> None:
+        for gid, group in list(self.sketch.sgroups.items()):
+            if bid in group.bonds:
+                self._step("sgroup", gid, replace(group, bonds=group.bonds - {bid}))
         self._step("bond", bid, None)
 
     def move_atom(self, aid: int, x: float, y: float) -> None:
@@ -177,10 +230,36 @@ class Change:
                 continue
             ends = (target, other) if bond.begin == source else (other, target)
             self._step("bond", self.sketch.new_id(), replace(bond, begin=ends[0], end=ends[1]))
+        self._leave_sgroups(source, instead=target)
         found = self.sketch.group_of(source)
         if found is not None:
             self._step("group", found[0], None)
         self._step("atom", source, None)
+
+
+def _other_atom(old: Item | None, new: Item | None) -> bool:
+    """Whether an edit made an atom something else, rather than moving or labeling it."""
+    if not isinstance(old, Atom) or not isinstance(new, Atom):
+        return False
+    return replace(new, x=old.x, y=old.y, mapping=old.mapping, enhanced=old.enhanced) != old
+
+
+def _pieces(sketch: Sketch, atoms: set[int]) -> list[tuple[set[int], set[int]]]:
+    """*atoms* split into connected pieces, each with the other atoms it is bonded to."""
+    out, left = [], set(atoms)
+    while left:
+        piece, beside, todo = set(), set(), [left.pop()]
+        while todo:
+            aid = todo.pop()
+            piece.add(aid)
+            for n in sketch.neighbours(aid):
+                if n in left:
+                    left.discard(n)
+                    todo.append(n)
+                elif n not in atoms:
+                    beside.add(n)
+        out.append((piece, beside))
+    return out
 
 
 class History:
@@ -199,6 +278,7 @@ class History:
         """Keep a finished change for undo. Changes that changed nothing are dropped."""
         if not change.edit.steps:
             return None
+        change.settle_sgroups()
         self._undo.append(change.edit)
         self._redo.clear()
         self._notify()
@@ -311,11 +391,12 @@ def click_bond(change: Change, bid: int, order: Order, stereo: Stereo = Stereo.N
     """Clicking a bond with a bond tool (Ketcher ``bondChangingAction``).
 
     - The plain single-bond tool on a plain bond steps single → double → triple → single.
-    - A wedge tool on a bond that already has that wedge flips its direction.
+    - A wedge or dative tool on a bond that is already that flips its direction.
     - Otherwise the bond becomes the tool's type.
     """
     bond = change.sketch.bonds[bid]
-    if stereo is not Stereo.NONE and bond.order is order and bond.stereo is stereo:
+    directed = stereo is not Stereo.NONE or order is Order.DATIVE
+    if directed and bond.order is order and bond.stereo is stereo:
         change.set_bond(bid, bond.flipped())
         return
     if order is Order.SINGLE and stereo is Stereo.NONE and bond.is_plain:
@@ -407,11 +488,12 @@ def erase(
 
 
 def insert(change: Change, other: Sketch) -> list[int]:
-    """Add every atom, bond, arrow and plus sign of ``other`` (a paste). Returns the new atom
-    ids."""
+    """Add everything in ``other`` (a paste). Returns the new atom ids."""
     mapping = {aid: change.add_atom(atom) for aid, atom in other.atoms.items()}
-    for bond in other.bonds.values():
+    bonds: dict[int, int] = {}
+    for old, bond in other.bonds.items():
         bid = change.add_bond(mapping[bond.begin], mapping[bond.end], bond.order, bond.stereo)
+        bonds[old] = bid
         if bond.topology:
             change.set_bond(bid, replace(change.sketch.bonds[bid], topology=bond.topology))
     for arrow in other.arrows.values():
@@ -426,6 +508,13 @@ def insert(change: Change, other: Sketch) -> list[int]:
                 attach=mapping[group.attach],
             )
         )
+    placed = {
+        gid: change.add_sgroup(group.renumbered(mapping, bonds))
+        for gid, group in other.sgroups.items()
+    }
+    for new in placed.values():
+        group = change.sketch.sgroups[new]
+        change.set_sgroup(new, replace(group, parent=placed.get(group.parent, 0)))
     return list(mapping.values())
 
 
@@ -438,6 +527,7 @@ def subset(sketch: Sketch, atoms: Iterable[int], objects: Iterable[int] = ()) ->
     out.atoms = {aid: a for aid, a in sketch.atoms.items() if aid in keep}
     out.bonds = {bid: b for bid, b in sketch.bonds.items() if b.begin in keep and b.end in keep}
     out.groups = {gid: g for gid, g in sketch.groups.items() if g.atoms <= keep}
+    out.sgroups = {gid: g for gid, g in sketch.sgroups.items() if g.atoms <= keep}
     out.arrows = {rid: a for rid, a in sketch.arrows.items() if rid in chosen}
     out.pluses = {pid: p for pid, p in sketch.pluses.items() if pid in chosen}
     return out

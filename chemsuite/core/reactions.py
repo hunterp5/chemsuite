@@ -31,6 +31,7 @@ from rdkit import Chem, rdBase
 from rdkit.Chem import rdChemReactions
 
 _BRACKETS = re.compile(r"\[[^\]]*\]")
+_DATIVE = re.compile(r"<-|->(?!>)")  # dative bonds in SMILES: not the reaction's ``>``
 
 
 def looks_like_reaction(text: str) -> bool:
@@ -40,7 +41,7 @@ def looks_like_reaction(text: str) -> bool:
         return True
     if not text or "\n" in text:
         return False
-    return _BRACKETS.sub("", text.split()[0]).count(">") == 2
+    return _DATIVE.sub("", _BRACKETS.sub("*", text.split()[0])).count(">") == 2
 
 
 def read_reaction(text: str) -> rdChemReactions.ChemicalReaction | None:
@@ -82,6 +83,14 @@ def kekule_reaction(rxn: rdChemReactions.ChemicalReaction) -> rdChemReactions.Ch
                 Chem.Kekulize(mol, clearAromaticFlags=True)
             add(mol)
     return out
+
+
+def needs_v3000(rxn: rdChemReactions.ChemicalReaction) -> bool:
+    """Whether a component has dative bonds, which only V3000 files hold: RDKit would write that
+    component as V3000 inside a V2000 RXN file."""
+    return any(
+        b.GetBondType() == Chem.BondType.DATIVE for mol in _templates(rxn) for b in mol.GetBonds()
+    )
 
 
 def looks_like_rxn_block(text: str) -> bool:
@@ -175,6 +184,7 @@ __all__ = [
     "kekule_reaction",
     "looks_like_reaction",
     "looks_like_rxn_block",
+    "needs_v3000",
     "parse_reaction",
     "parse_reactions",
     "reaction_from_blob",

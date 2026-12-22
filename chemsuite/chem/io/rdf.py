@@ -49,6 +49,7 @@ from chemsuite.core.mols import mol_to_blob, smiles_of
 from chemsuite.core.reactions import (
     kekule_reaction,
     looks_like_rxn_block,
+    needs_v3000,
     parse_reaction,
     reaction_from_blob,
 )
@@ -288,7 +289,7 @@ def rxn_block(rxn: rdChemReactions.ChemicalReaction) -> str:
         with rdBase.BlockLogs():
             try:
                 return rdChemReactions.ReactionToRxnBlock(
-                    kekule_reaction(copy), separateAgents=True
+                    kekule_reaction(copy), separateAgents=True, forceV3000=needs_v3000(copy)
                 )
             except (RuntimeError, ValueError):
                 pass

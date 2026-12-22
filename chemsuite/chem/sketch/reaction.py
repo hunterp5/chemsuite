@@ -45,10 +45,10 @@ from dataclasses import dataclass, field
 from rdkit import Chem, rdBase
 from rdkit.Chem import rdChemReactions
 
-from chemsuite.chem.sketch import convert
+from chemsuite.chem.sketch import convert, edits
 from chemsuite.chem.sketch.model import Arrow, ArrowKind, Atom, Bond, Group, Plus, Sketch
 from chemsuite.core.reactions import kekule_reaction as _kekule
-from chemsuite.core.reactions import looks_like_reaction
+from chemsuite.core.reactions import looks_like_reaction, needs_v3000
 from chemsuite.core.reactions import read_reaction as reaction_from_text
 
 #: How far off the arrow's line (in bond lengths) a fragment's centre must be to be an agent.
@@ -139,12 +139,7 @@ def components(sketch: Sketch) -> Components:
 
 # -- to RDKit, RXN and reaction SMILES --------------------------------------------------------
 def _part(sketch: Sketch, atoms: list[int]) -> Sketch:
-    keep = set(atoms)
-    out = Sketch(next_id=sketch.next_id)
-    out.atoms = {aid: a for aid, a in sketch.atoms.items() if aid in keep}
-    out.bonds = {bid: b for bid, b in sketch.bonds.items() if b.begin in keep and b.end in keep}
-    out.groups = {gid: g for gid, g in sketch.groups.items() if g.atoms <= keep}
-    return out
+    return edits.subset(sketch, atoms)
 
 
 def to_reaction(sketch: Sketch) -> rdChemReactions.ChemicalReaction:
@@ -176,7 +171,7 @@ def to_rxn_block(sketch: Sketch) -> str:
     of an aromatic [nH], and such a file cannot be read back.
     """
     rxn = _kekule(to_reaction(sketch))
-    big = any(
+    big = needs_v3000(rxn) or any(
         m.GetNumAtoms() > convert.MAX_V2000_ATOMS
         for m in (*rxn.GetReactants(), *rxn.GetAgents(), *rxn.GetProducts())
     )
@@ -231,8 +226,10 @@ def _add(target: Sketch, part: Sketch, dx: float, dy: float) -> None:
     for aid, atom in part.atoms.items():
         ids[aid] = target.new_id()
         target.atoms[ids[aid]] = atom.moved(atom.x + dx, atom.y + dy)
-    for bond in part.bonds.values():
-        target.bonds[target.new_id()] = Bond(
+    bonds: dict[int, int] = {}
+    for old, bond in part.bonds.items():
+        bonds[old] = target.new_id()
+        target.bonds[bonds[old]] = Bond(
             ids[bond.begin], ids[bond.end], bond.order, bond.stereo, bond.topology
         )
     for group in part.groups.values():
@@ -240,6 +237,8 @@ def _add(target: Sketch, part: Sketch, dx: float, dy: float) -> None:
             group.label, frozenset(ids[a] for a in group.atoms), ids[group.attach],
             group.expanded,
         )  # fmt: skip
+    for sgroup in part.sgroups.values():
+        target.sgroups[target.new_id()] = sgroup.renumbered(ids, bonds)
 
 
 def from_reaction(rxn: rdChemReactions.ChemicalReaction) -> Sketch:

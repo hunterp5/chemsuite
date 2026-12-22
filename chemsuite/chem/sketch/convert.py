@@ -33,7 +33,7 @@ from statistics import median
 from rdkit import Chem, rdBase
 from rdkit.Chem import rdDepictor
 
-from chemsuite.chem.sketch import ctfile
+from chemsuite.chem.sketch import ctfile, sgroups
 from chemsuite.chem.sketch.model import (
     ATOM_LIST,
     QUERY_ATOMS,
@@ -174,6 +174,8 @@ def to_rdkit(sketch: Sketch, *, sanitize: bool = True) -> Chem.Mol:
         raise SketchError("RDKit cannot read this drawing.")
     if any(a.enhanced for a in sketch.atoms.values()):
         mol = _with_stereo_groups(sketch, mol)
+    if sketch.sgroups:
+        sgroups.write(sketch, mol, atom_order(sketch), FILE_BOND_LENGTH)
     return mol
 
 
@@ -255,6 +257,7 @@ def to_molblock(sketch: Sketch) -> str:
         mol.GetNumAtoms() > MAX_V2000_ATOMS
         or mol.GetNumBonds() > MAX_V2000_ATOMS
         or bool(mol.GetStereoGroups())  # enhanced stereo exists only in V3000
+        or any(b.GetBondType() == Chem.BondType.DATIVE for b in mol.GetBonds())  # so do these
     )
     if v3000:
         return _v3000_with_valences(mol, [sketch.atoms[a].attach for a in atom_order(sketch)])
@@ -313,6 +316,12 @@ def _add_attach_points(mol: Chem.Mol) -> None:
                 break
 
 
+def _is_query_type(bond: Chem.Bond) -> bool:
+    """A CTfile query bond, which matches more than one bond order."""
+    kind = bond.GetIntProp("_MolFileBondType") if bond.HasProp("_MolFileBondType") else 0
+    return 5 <= kind <= 8 or bond.GetBondType() == Chem.BondType.UNSPECIFIED
+
+
 def _ctfile_valence(atom: Chem.Atom) -> int | None:
     """The molfile valence field this atom needs, or None if CTfile readers agree with RDKit.
 
@@ -320,7 +329,10 @@ def _ctfile_valence(atom: Chem.Atom) -> int | None:
     """
     if atom.GetAtomicNum() == 0:
         return None  # query atoms and R-groups have no valence of their own
-    bonds = int(sum(b.GetBondTypeAsDouble() for b in atom.GetBonds()))
+    if any(_is_query_type(b) for b in atom.GetBonds()):
+        return None  # nor has an atom on a bond of no fixed order: a number here reads as radicals
+    # a dative bond counts for the acceptor only
+    bonds = int(sum(b.GetValenceContrib(atom) for b in atom.GetBonds()))
     hydrogens = atom.GetTotalNumHs()
     symbol = atom.GetSymbol()
     if symbol in ctfile.ELEMENTS:
@@ -468,13 +480,16 @@ def _sketch_of(mol: Chem.Mol, unknown: set[int]) -> Sketch:
             **_atom_kind(atom),
         )
         ids.append(aid)
+    bond_ids: list[int] = []
     for bond in mol.GetBonds():
         kind = bond.GetBondType()
         order = {
             Chem.BondType.DOUBLE: Order.DOUBLE,
             Chem.BondType.TRIPLE: Order.TRIPLE,
             Chem.BondType.AROMATIC: Order.AROMATIC,
-        }.get(kind, Order.SINGLE)
+            Chem.BondType.DATIVE: Order.DATIVE,
+            Chem.BondType.SINGLE: Order.SINGLE,
+        }.get(kind, Order.ANY)  # losses.py tells the user of the kinds not listed
         file_type = bond.GetIntProp("_MolFileBondType") if bond.HasProp("_MolFileBondType") else 0
         if 5 <= file_type <= 8:
             order = Order(file_type)
@@ -493,9 +508,11 @@ def _sketch_of(mol: Chem.Mol, unknown: set[int]) -> Sketch:
                 or bond.GetStereo() == Chem.BondStereo.STEREOANY
             )
             stereo = Stereo.EITHER if either or bond.GetIdx() in unknown else Stereo.NONE
-        sketch.bonds[sketch.new_id()] = Bond(
+        bond_ids.append(sketch.new_id())
+        sketch.bonds[bond_ids[-1]] = Bond(
             ids[bond.GetBeginAtomIdx()], ids[bond.GetEndAtomIdx()], order, stereo, topology
         )
+    sgroups.read(mol, sketch, ids, bond_ids)
     for group in Chem.GetMolSubstanceGroups(mol):
         if group.GetProp("TYPE") != "SUP" or not group.HasProp("LABEL"):
             continue

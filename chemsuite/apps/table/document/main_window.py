@@ -1132,7 +1132,7 @@ class MainWindow(QMainWindow):
         # open from the stored molecule: it keeps drawn coordinates and query atoms the cell
         # text (SMILES) cannot hold
         start = molblock_of(mol) if mol is not None else ""
-        dialog = SketcherDialog(start, title, self)
+        dialog = SketcherDialog(start, title, self, source=mol)
 
         def accepted() -> None:
             if name not in table or oid not in table.oids:

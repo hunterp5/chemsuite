@@ -62,6 +62,12 @@ def _line(p: QPainter, n: int, gap: float = 4.0) -> None:
         p.drawLine(QPointF(4, 15 + off), QPointF(16, 5 + off))
 
 
+def _dative(p: QPainter) -> None:
+    p.drawLine(QPointF(4, 15), QPointF(12, 8.33))
+    p.setBrush(p.pen().color())
+    p.drawPolygon(QPolygonF([QPointF(16.5, 4.6), QPointF(13.6, 10.2), QPointF(10.4, 6.4)]))
+
+
 def _wedge(p: QPainter) -> None:
     p.setBrush(p.pen().color())
     p.drawPolygon(QPolygonF([QPointF(4, 16), QPointF(15, 3), QPointF(17.5, 6)]))
@@ -208,6 +214,8 @@ TOOLS: list[tuple[str, str, Callable[[QPainter], None], Callable[[], tools.Tool]
      lambda: tools.BondTool(Order.SINGLE)),
     ("double", "Double bond (2)", lambda p: _line(p, 2), lambda: tools.BondTool(Order.DOUBLE)),
     ("triple", "Triple bond (3)", lambda p: _line(p, 3, 3.5), lambda: tools.BondTool(Order.TRIPLE)),
+    ("dative", "Dative bond: drag from the donor to the metal; click a bond to turn it round",
+     _dative, lambda: tools.BondTool(Order.DATIVE)),
     ("wedge", "Wedge: towards the viewer", _wedge,
      lambda: tools.BondTool(Order.SINGLE, Stereo.WEDGE)),
     ("hash", "Hash: away from the viewer", _hash,
@@ -263,9 +271,12 @@ def tool_key(tool: tools.Tool) -> str:
             return "hash"
         if tool.stereo is Stereo.EITHER:
             return "wavy"
-        return {Order.SINGLE: "single", Order.DOUBLE: "double", Order.TRIPLE: "triple"}.get(
-            tool.order, ""
-        )
+        return {
+            Order.SINGLE: "single",
+            Order.DOUBLE: "double",
+            Order.TRIPLE: "triple",
+            Order.DATIVE: "dative",
+        }.get(tool.order, "")
     if isinstance(tool, tools.TemplateTool):
         return f"template:{tool.template.name}"
     if isinstance(tool, tools.ChargeTool):
@@ -302,9 +313,9 @@ class SketchToolBar(QWidget):
             strip.setContentsMargins(0, 0, 0, 0)
             strip.setSpacing(3)
         top, bottom, side = strips
-        for i, (key, tip, draw, factory) in enumerate(TOOLS):
+        for key, tip, draw, factory in TOOLS:
             self._add(top, key, tip, draw, factory)
-            if i in (2, 5, 8, 9, 11):
+            if key in ("erase", "dative", "wavy", "chain", "minus"):
                 top.addSpacing(10)
         top.addStretch(1)
         for template in RING_BAR:

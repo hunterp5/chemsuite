@@ -204,6 +204,35 @@ def test_double_click_on_a_structure_opens_the_sketcher(structures) -> None:
     assert table.cell("SMILES", model.oid_at(0)) == "CCO"
 
 
+def test_editing_a_cell_keeps_its_dative_bonds_and_polymer_brackets(structures) -> None:
+    from rdkit import Chem
+
+    from chemsuite.apps.table.model.structure_input import molblock_of, read_structure
+    from chemsuite.apps.table.sketcher import SketcherDialog
+    from chemsuite.chem.sketch import edits
+
+    window = structures
+    table = window.workspace.table
+    oid = window.workspace.model.oid_at(0)
+    slot = int(table.slots_of([oid])[0])
+    unit = Chem.MolFromSmiles("*CCO* |$star_e;;;;star_e$,Sg:n:1,2,3:n:ht|")
+    for start in ("N->[Pt](Cl)(Cl)<-N", molblock_of(unit)):
+        table.set_cells("SMILES", [oid], read_structure(start).as_column(), label="Set")
+        before = Chem.Mol(table.column("SMILES").mol(slot))
+        window.draw_structure(oid, "SMILES")
+        sketcher = window.findChildren(SketcherDialog)[-1]
+        assert not sketcher.lost
+        sketcher.canvas.edit("Add", lambda ch: edits.atom_on_canvas(ch, (0.0, 20.0)))
+        sketcher.done_action.trigger()
+        after = table.column("SMILES").mol(slot)
+        assert Chem.MolToSmiles(after) == Chem.CanonSmiles(Chem.MolToSmiles(before) + ".C")
+        groups = [
+            [(g.GetProp("TYPE"), list(g.GetAtoms())) for g in Chem.GetMolSubstanceGroups(m)]
+            for m in (before, after)
+        ]
+        assert groups[0] == groups[1]
+
+
 def test_double_click_on_an_invalid_structure_opens_an_empty_sketcher(structures) -> None:
     from chemsuite.apps.table.sketcher import SketcherDialog
 

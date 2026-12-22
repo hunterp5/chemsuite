@@ -687,6 +687,7 @@ C, V, A) and on the drawing's right-click menu.
 | Lasso | As Select | From empty canvas: draw a loop round the atoms to select (Shift adds). Moving and rotating work as in Select. |
 | Erase | Delete the atom or bond | Delete everything you pass over (one undo step) |
 | Single, double, triple bond | On an atom: add a bond in the free direction (chains zig-zag; alkynes and allenes stay straight). On a bond: set that order; the single-bond tool steps single → double → triple. On empty canvas: a new bond. | From an atom or empty canvas: draw a bond. It snaps to 15° steps; hold Ctrl (⌘) for any angle. Release on an atom to bond to it. |
+| Dative bond | As for bonds, drawn as an arrow from the donor to the acceptor. Clicking a dative bond turns it round. | From the donor to the metal |
 | Wedge, hash, wavy | As for bonds; clicking a bond that already has that wedge reverses it | As for bonds |
 | Chain | Add a bond | Draw a zig-zag chain, one bond per bond length; the count shows by the pointer |
 | Rings (benzene, 3- to 8-membered) | On empty canvas: place the ring. On an atom: the ring shares that atom, facing the free direction. On a bond: fuse the ring onto it, away from the rest of the molecule. Fusing benzene re-draws the alternating bonds of the whole aromatic system, so naphthalene or phenanthrene come out valid whichever bond you click. | On empty canvas: turn the ring (15° steps). From an atom: aim it; drag more than a bond length to attach it through a new bond. On a bond: choose the side. |
@@ -779,6 +780,19 @@ Molfiles write them the standard CTfile way (`R#` with `M  RGP`, `A`/`Q`/`X`/`M`
 `[1*]` or `[*:1]` read back as R1. In a table cell, a structure with query atoms shows as
 SMARTS (SMILES has no wildcards) and keeps its queries, so it can serve as a substructure
 query or R-group core.
+
+**Dative bonds, polymers and attached data.** A dative bond does not use up the donor's
+valence, so NH₃ on platinum keeps its three hydrogens. Molfiles with a dative bond are written
+as V3000, the only version that has them. Polymer brackets and data attached to atoms (CTfile
+S-groups) are drawn, follow the atoms and are written back unchanged; the sketcher does not
+create them. Right-click an atom inside for **Remove Brackets** or **Remove Data**, which keep
+the atoms. What you draw onto a bracketed unit joins it, and erasing an atom takes
+it out. A multiple group (×3) goes when its atoms change, since its repeats must be equal.
+
+When a structure has something the sketcher cannot hold, a line under the drawing names it:
+bonds to several atoms at once, hydrogen bonds, link nodes, square-planar and other metal
+stereo, or query conditions on atoms. In a reaction, brackets and attached data are not kept
+either. Closing without a change leaves the cell as it was.
 
 **Bond queries.** For substructure searches a bond can match more than one kind of bond.
 Right-click it for **Bond Query**, or point at it and press `0` for **Any bond**:
@@ -2490,8 +2504,8 @@ marked ⚠ in the structures list. Ligands become table rows only when you ask:
   protein's only ligand; **Add Ligand to Table** in the right-click menu adds one.
 - **Ligand ▸ Interactions to Table**: for each ligand row (the selected rows, or all), how many
   hydrogen bonds, salt bridges, π-stacking, cation–π, hydrophobic, halogen-bond, metal and
-  water-bridge contacts its ligand makes, one number column each, and a **Contacts** column
-  naming the residues and how (`MET793 HB; LEU788 X`). With no ligand rows yet, it adds them
+  water-bridge contacts its ligand makes, and how many clashes, one number column each, and a
+  **Contacts** column naming the residues and how (`MET793 HB; LEU788 X`, a clash `CL`). With no ligand rows yet, it adds them
   first. A row's own pose is used when it has one. It runs in the job queue; cancelling it
   keeps the rows finished, and running it again updates the same columns.
 
@@ -2637,8 +2651,8 @@ aligned.
     pocket skin opens with each as a row of the list, looking as it did.
 - **Interactions** draws dashed lines from the ligands (or the selection) to what they touch:
   hydrogen bonds (blue), salt bridges (magenta), π-stacking (green), cation–π (orange),
-  hydrophobic contacts (grey), halogen bonds (cyan), metal contacts (light gold) and water bridges
-  (light blue). π-stacking and cation–π lines run to the ring's center; a hydrophobic contact
+  hydrophobic contacts (grey), halogen bonds (cyan), metal contacts (light gold), water bridges
+  (light blue) and clashes (red, on wider dashes: the one kind that is a warning). π-stacking and cation–π lines run to the ring's center; a hydrophobic contact
   runs between the two closest carbons, one line per pair of residues, and none for two
   residues already π-stacked (the stack is their contact, drawn once). **A charged pair that is
   also a hydrogen bond is drawn as the hydrogen bond**, with no salt-bridge line beside it, so a
@@ -2648,7 +2662,7 @@ aligned.
   its interactions, each with its distance and strength, at the right of the workbench's status
   line.
   **Ligand ▸ Interactions ▸ Show Strength** (on at first) puts a collar on the middle of each line, in its
-  type's color, longer the stronger the interaction (0.9 Å at full strength, never more than
+  type's color, longer the stronger the interaction, or for a clash the deeper the overlap (0.9 Å at full strength, never more than
   45% of a short line, so the dashes still read as a line; none at 0). The strength runs from 0
   to 1 and is judged on geometry
   alone: 1 at or inside the type's usual distance (2.8 Å for hydrogen bonds, salt bridges and
@@ -2661,6 +2675,20 @@ aligned.
   **Ligand ▸ Interactions ▸** ticks which of these kinds are drawn (all but salt bridges,
   hydrophobic contacts and metal contacts, at first), on every structure; the choice is saved with the session and kept through Prepare and other edits.
   Ligands to Table, Interactions to Table and the interaction fingerprint still count every kind.
+- **A clash** is two atoms whose van der Waals shells overlap by 0.6 Å or more, the radii the
+  ones the atoms are drawn with, so a clash is where the spheres on screen run into each other.
+  The cut-off and the allowance below are ChimeraX's, read with van der Waals radii as these
+  are (after Word et al. 1999). Hydrogens count as any other atom where the structure places
+  them, so a prepared pocket is judged all-atom and an unprepared one on its heavy atoms. Atoms
+  four bonds apart or fewer are no clash (a peptide bond holds the two ends of its torsion
+  2.7 Å apart), nor are two atoms of one residue, a pair already drawn as a hydrogen bond, salt
+  bridge, halogen bond or metal contact, or any pair at a metal, whose contact distances are
+  nothing like a van der Waals sum. A polar pair that could have hydrogen bonded and did not is
+  allowed 0.4 Å of overlap before it counts, since a donor and an acceptor come closer than
+  their shells. Only the worst clash of a pair of residues is drawn. The status line gives the
+  overlap in Å in place of a strength, and the collar grows with it: none at 0.6 Å, full at
+  1.2 Å. A refined crystal structure's pocket holds none; a docked or hand-placed pose is what
+  these are for.
 - **A hydrogen bond's energy**, in kcal/mol, is given on the status line beside its distance and
   strength where the structure places the donor's hydrogen and the acceptor has a heavy atom
   behind it. It is the electrostatic estimate of Kabsch & Sander's secondary-structure
@@ -3376,8 +3404,8 @@ every RMSD, RMSF, distance, angle and dihedral matched cpptraj's within 0.0001 �
 
 **Contacts.** In each frame, Set A's interactions are found by the same rules as a pose's
 (PLIP's criteria: hydrogen bonds, salt bridges, π-stacking, cation–π, hydrophobic contacts,
-halogen bonds, metal coordination and water bridges; each kind's tooltip gives its distances
-and angles), and those whose partner is in Set B are kept. An interaction is named by its kind
+halogen bonds, metal coordination and water bridges, and clashes; each kind's tooltip gives its
+distances and angles), and those whose partner is in Set B are kept. An interaction is named by its kind
 and the two residues it joins (`Hydrogen Bond A/NVX 1351 – A/GLU 170`), or the two atoms with
 **Per** atom pair, and counted once per frame however many atoms of the two residues take part.
 Its **occupancy** is the share of frames it holds in. A water bridge (two hydrogen bonds through

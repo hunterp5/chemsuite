@@ -25,7 +25,7 @@ from PySide6.QtCore import QEvent, Qt
 from PySide6.QtGui import QGuiApplication, QKeyEvent, QMouseEvent
 from rdkit import Chem
 
-from chemsuite.apps.table.sketcher import SketcherDialog
+from chemsuite.apps.table.sketcher import SketcherDialog, context_menu
 from chemsuite.apps.table.sketcher import canvas as sk_canvas
 from chemsuite.apps.table.sketcher import tools as sk_tools
 from chemsuite.chem.sketch import convert
@@ -591,7 +591,7 @@ def test_salts_menu_adds_a_solvent_beside_the_drawing(dialog):
     assert len(canvas.selected_atoms) == 5
     assert canvas.history.undo_name == "Add N,N-dimethylformamide"
     texts = [a.text() for a in canvas.context_menu(sk_canvas.NOTHING).actions()]
-    assert "Clean Selection\t" + sk_canvas._shortcut("Ctrl+Shift+K") in texts
+    assert "Clean Selection\t" + context_menu.shortcut("Ctrl+Shift+K") in texts
 
 
 def test_either_double_bond_from_the_menu_draws_crossed(dialog):
@@ -860,3 +860,71 @@ def test_the_edit_keys_still_reach_the_canvas_under_the_menu_bar(qapp, qtbot) ->
     assert invert.shortcut().toString() == "Ctrl+I"  # a window shortcut: the canvas has none
     invert.trigger()
     assert not dlg.canvas.selected_atoms
+
+
+# -- nothing lost without a word ------------------------------------------------------------------
+
+
+def test_the_dative_tool_draws_from_donor_to_metal(dialog):
+    canvas = dialog.canvas
+    canvas.set_sketch(from_text("N"), "Paste")
+    ((nitrogen, atom),) = canvas.sketch.atoms.items()
+    dialog.toolbar.buttons["dative"].click()
+    drag(canvas, atom.pos, (atom.x + 1, atom.y))
+    ((bid, bond),) = canvas.sketch.bonds.items()
+    assert bond.order is Order.DATIVE and bond.begin == nitrogen
+    canvas.edit_label(bond.end)
+    canvas._apply_label(bond.end, "Pt")
+    assert canvas.report.hydrogens[nitrogen] == 3
+    assert dialog.toolbar.buttons["dative"].isChecked()
+    a, b = (canvas.sketch.atoms[x].pos for x in (bond.begin, bond.end))
+    click(canvas, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+    assert canvas.sketch.bonds[bid].begin != nitrogen
+
+
+def test_opening_a_structure_the_sketcher_cannot_hold_says_what_goes(qapp):
+    mol = Chem.MolFromSmiles("Cl[Pt@SP1](Cl)([NH3])[NH3]")
+    dlg = SketcherDialog(Chem.MolToSmiles(mol), source=mol)
+    dlg.show()
+    qapp.processEvents()
+    assert dlg.info.isVisible() and "square-planar stereo" in dlg.info.text()
+    dlg.canvas.edit("Charge", lambda ch: None)  # an update does not hide it
+    assert dlg.info.isVisible()
+    dlg.close()
+    dlg.deleteLater()
+
+
+def test_pasting_names_what_was_left_out(dialog):
+    QGuiApplication.clipboard().setText("OC1CCC(F)C1 |LN:1:1.3.2.6|")
+    assert dialog.canvas.paste()
+    assert "link nodes" in dialog.info.text()
+
+
+def test_brackets_can_be_removed_from_the_atom_menu(dialog):
+    from chemsuite.chem.sketch.model import SGroup
+
+    canvas = dialog.canvas
+    canvas.set_sketch(from_text("CCOCC"), "Paste")
+    atoms = sorted(canvas.sketch.atoms)[1:4]
+    group = SGroup("SRU", frozenset(atoms), props=(("LABEL", "n"),))
+    canvas.edit("Brackets", lambda ch: ch.add_sgroup(group))
+    canvas.grab()  # paints them
+    menu = canvas.context_menu(sk_canvas.Hit("atom", atoms[0]))
+    next(a for a in menu.actions() if a.text() == "Remove Brackets “n”").trigger()
+    assert not canvas.sketch.sgroups and len(canvas.sketch.atoms) == 5
+
+
+def test_a_catalyzed_reaction_copies_and_pastes(dialog):
+    from chemsuite.chem.sketch import reaction
+
+    text = "Brc1ccccc1>N->[Pd](Cl)(Cl)<-N>c1ccccc1"
+    canvas = dialog.canvas
+    canvas.set_sketch(reaction.from_text(text), "Paste")
+    want = reaction.to_smiles(canvas.sketch)
+    assert canvas.copy()
+    canvas.set_sketch(from_text("C"), "Replace")
+    canvas.erase_selection()
+    canvas.select_atoms(canvas.sketch.atoms)
+    canvas.erase_selection()
+    assert canvas.paste()
+    assert reaction.to_smiles(canvas.sketch) == want

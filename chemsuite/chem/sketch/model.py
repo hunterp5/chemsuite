@@ -37,7 +37,8 @@ class Order(Enum):
     """Bond order as drawn; the value is the CTfile bond type.
 
     ``AROMATIC`` comes only from files or the aromatic bond key. 5–8 are CTfile query bonds,
-    which match more than one kind of bond in a structure search.
+    which match more than one kind of bond in a structure search. ``DATIVE`` (a coordination
+    bond) points from the donor to the acceptor and does not use up the donor's valence.
     """
 
     SINGLE = 1
@@ -48,10 +49,11 @@ class Order(Enum):
     SINGLE_OR_AROMATIC = 6
     DOUBLE_OR_AROMATIC = 7
     ANY = 8
+    DATIVE = 9
 
     @property
     def is_query(self) -> bool:
-        return self.value >= 5
+        return 5 <= self.value <= 8
 
 
 #: Bond query names as menus show them.
@@ -258,6 +260,32 @@ class Group:
     expanded: bool = False
 
 
+@dataclass(frozen=True)
+class SGroup:
+    """A CTfile S-group that is not an abbreviation: polymer brackets (``SRU``, ``MUL``,
+    ``COP`` …) or data attached to atoms (``DAT``). ``sgroups.py`` reads, writes and draws it."""
+
+    kind: str  # the CTfile type
+    atoms: frozenset[int]
+    bonds: frozenset[int] = frozenset()  # DAT only: brackets cross the bonds that leave atoms
+    repeat: frozenset[int] = frozenset()  # MUL: the atoms of one repeat (M  SPA)
+    props: tuple[tuple[str, str], ...] = ()  # RDKit's S-group properties (LABEL, CONNECT …)
+    data: str = ""  # DAT: the field's value
+    parent: int = 0  # the S-group this one is nested in
+
+    def prop(self, name: str) -> str:
+        return dict(self.props).get(name, "")
+
+    def renumbered(self, atoms: dict[int, int], bonds: dict[int, int]) -> SGroup:
+        """The group for a copy of its drawing, given the old ids -> the new ones."""
+        return replace(
+            self,
+            atoms=frozenset(atoms[a] for a in self.atoms),
+            bonds=frozenset(bonds[b] for b in self.bonds if b in bonds),
+            repeat=frozenset(atoms[a] for a in self.repeat),
+        )
+
+
 class ArrowKind(Enum):
     """Reaction arrow styles (a subset of Ketcher's ``RxnArrowMode``, ``rxnArrow.ts``)."""
 
@@ -324,6 +352,7 @@ class Sketch:
     groups: dict[int, Group] = field(default_factory=dict)
     arrows: dict[int, Arrow] = field(default_factory=dict)
     pluses: dict[int, Plus] = field(default_factory=dict)
+    sgroups: dict[int, SGroup] = field(default_factory=dict)
 
     # -- queries ------------------------------------------------------------------------------
 
@@ -421,6 +450,7 @@ class Sketch:
             dict(self.groups),
             dict(self.arrows),
             dict(self.pluses),
+            dict(self.sgroups),
         )
 
     def group_of(self, atom: int) -> tuple[int, Group] | None:

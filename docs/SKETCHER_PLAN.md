@@ -200,7 +200,7 @@ Ketcher's NOTICE lists further licences for its dependencies. We take only `ketc
 | P4 ✅ | Queries: generic atoms, atom lists, bond queries, R-groups, attachment points; hook into structure search and filters. | Done 2026-11-06: R-groups, A/Q/X/M (+H) and `*`, atom lists and NOT lists; bond queries (CTfile types 5–8, ring/chain topology; `0` key, Bond Query menu); attachment points (`M  APO`, V3000 `ATTCHPT`); drawn queries reach Structure Search, the filter card and Advanced Search as SMARTS (`analysis.structure_search.drawn_query_text`; R-groups match any atom), and text with SMARTS-only syntax is read as SMARTS before SMILES. Verified by substructure searches against reference molecules (`tests/chem/sketch/test_query_bonds.py`). |
 | P5 ✅ | Edit cells in place, add compounds, replace the text editor; user guide section. | Done 2026-11-06: double-click, Ctrl+E, F2, Add Compound and the Draw… buttons of Structure Search and Similarity open the sketcher directly; text pastes onto the canvas. A SMILES line in the sketcher was tried and removed at the user's request (2026-11-06): typing in a cell, **Edit as Text…** and cells whose text is not a structure use the text editor. |
 | Next | Reactions: arrow and plus, components by side, atom mapping, RXN and reaction SMILES (requested 2026-11-05). | Planned in docs/REACTIONS_PLAN.md; R1 (Qt-free model) done 2026-11-06. |
-| Later | Text, CDXML export. | — |
+| Later | Text, CDXML export. | Taken up by the second plan, §9. |
 
 ## 8. Open questions
 
@@ -209,3 +209,21 @@ Ketcher's NOTICE lists further licences for its dependencies. We take only `ketc
   for everything else.
 - **CDXML.** RDKit can read it, which is enough for paste. Writing CDXML waits until someone
   needs it.
+
+## 9. Second plan: industry standard (approved 2026-12-22)
+
+Compared with ChemDraw 21, Marvin and Ketcher, the sketcher trails in file exchange, keyboard
+speed, publication output and annotation. The phases, in order:
+
+| Phase | Work | State |
+|---|---|---|
+| K0 ✅ | Split `canvas.py` into `painting`, `keys`, `context_menu` and `clipboard`: functions of the canvas, no mixins. | Done 2026-12-22. |
+| K1 ✅ | Lose nothing: dative bonds (CTfile type 9), S-groups carried whole (`chem/sketch/sgroups.py`), and a line naming whatever cannot be held (`chem/sketch/losses.py`). | Done 2026-12-22; `tests/chem/sketch/test_lossless.py`. |
+| K2 | ChemDraw exchange: paste, open, save and copy CDX and CDXML; copy as image. | Needs a real ChemDraw to sign off. |
+| K3 | Keyboard speed: ChemDraw's atom and bond keys, arrow-key movement, a shortcut sheet. | Which existing keys change is for the user to decide. |
+| K4 | Publication output: ACS 1996 and custom styles, true-size SVG, PDF and PNG, color, align. | — |
+| K5 | Structure checker, formula and mass, periodic table, user templates, reaction clean-up. | — |
+| K6 | Text, conditions, curved arrows, brackets, shapes, multi-step schemes. | Where annotations are saved is for the user to decide. |
+
+Not planned: structure to name, NMR prediction, OLE embedding. Later: HELM, R-group logic,
+name to structure (OPSIN needs Java).
