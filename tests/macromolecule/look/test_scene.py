@@ -22,7 +22,6 @@ import pytest
 
 from chemsuite.macromolecule.look import colours, scene
 from chemsuite.macromolecule.look.pick import ScreenPicker
-from chemsuite.macromolecule.look.surface import BLOB_OPTIONS
 from chemsuite.macromolecule.structure.model import ION, LIGAND, WATER, Structure
 from chemsuite.macromolecule.structure.select import select
 from chemsuite.molview.camera import Camera
@@ -233,26 +232,30 @@ def test_the_model_shown_is_saved_and_a_bad_one_is_ignored(nmr: Structure) -> No
         assert again.model == 0
 
 
-def test_a_deferring_display_hands_out_slow_work_and_keeps_the_last_result(kinase) -> None:
+def test_a_deferring_display_keeps_the_last_result_until_the_new_one_arrives(kinase) -> None:
     from chemsuite.macromolecule.look.display import Display
 
-    shown = Display("1ATP", "1ATP", kinase, deferred=True, surface_options=BLOB_OPTIONS)
+    shown = Display("1ATP", "1ATP", kinase, deferred=True)
     assert shown.pending() == []  # the cartoon of 350 residues is quick: built inline
     assert len(shown.cartoon_mesh().triangles)
-    shown.show_surface(np.ones(kinase.n_atoms, bool))
-    assert not len(shown.surface_mesh().triangles)  # nothing built yet
+    ligand = kinase.atom_kind == LIGAND
+    shown.show_interactions(ligand)
     (first,) = shown.pending()
-    assert first.part == "surface"
+    assert first.part == "interactions"
     built = first()
-    assert shown.accept("surface", first.version, built)
-    assert shown.surface_mesh() is built and shown.pending() == []
-    shown.show_surface(select(kinase, "chain I"), on=False)
-    assert shown.surface_mesh() is built  # the last one stays until the new one arrives
+    assert shown.accept("interactions", first.version, built) and shown.pending() == []
+    shown.show_interactions(ligand)
     (second,) = shown.pending()
-    assert not shown.accept("surface", first.version, built)  # stale: dropped
-    assert shown.accept("surface", second.version, second())
-    shown.show_surface(np.ones(kinase.n_atoms, bool), on=False)
-    assert shown.pending() == [] and not len(shown.surface_mesh().triangles)  # empty: inline
+    assert not shown.accept("interactions", first.version, built)  # stale: dropped
+    assert shown.accept("interactions", second.version, second())
+
+
+def test_without_deferring_everything_is_built_at_once(kinase) -> None:
+    from chemsuite.macromolecule.look.display import Display
+
+    shown = Display("1ATP", "1ATP", kinase)
+    shown.show_interactions(kinase.atom_kind == LIGAND)
+    assert shown.pending() == []
 
 
 def test_deferred_work_reads_copies_taken_when_it_was_handed_out(kinase) -> None:
@@ -266,25 +269,16 @@ def test_deferred_work_reads_copies_taken_when_it_was_handed_out(kinase) -> None
     assert np.array_equal(build.args[1], query) and len(build())
 
 
-def test_without_deferring_everything_is_built_at_once(kinase) -> None:
+def test_hydrogens_are_saved_and_bad_ones_ignored(nmr: Structure) -> None:
     from chemsuite.macromolecule.look.display import Display
-
-    shown = Display("1ATP", "1ATP", kinase, surface_options=BLOB_OPTIONS)
-    shown.show_surface(np.ones(kinase.n_atoms, bool))
-    assert shown.pending() == [] and len(shown.surface_mesh().triangles)
-
-
-def test_hydrogens_and_transparency_are_saved_and_bad_ones_ignored(nmr: Structure) -> None:
-    from chemsuite.macromolecule.look.display import SURFACE_TRANSPARENCY, Display
 
     shown = Display("1D3Z", "1D3Z", nmr)
     shown.show_hydrogens("all")
-    shown.transparency = 0.2
     again = Display("1D3Z", "1D3Z", nmr)
     again.set_state(shown.state())
-    assert again.hydrogens == "all" and again.transparency == 0.2
-    again.set_state({**shown.state(), "hydrogens": "some", "transparency": 1.5})
-    assert again.hydrogens == "polar" and again.transparency == SURFACE_TRANSPARENCY
+    assert again.hydrogens == "all"
+    again.set_state({**shown.state(), "hydrogens": "some"})
+    assert again.hydrogens == "polar"
 
 
 def test_a_hydrogen_is_drawn_as_its_atom_is(nmr: Structure) -> None:

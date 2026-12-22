@@ -51,6 +51,7 @@ def panes(ctx: ToolContext) -> list[Pane]:
         about("Preparation Report", tool.PREPARE_ID, workspace.reports, tool.restore_report),
         about("Inspect", tool.INSPECT_ID, workspace.reviews, tool.restore_inspect),
         about("Poses", tool.POSES_ID, workspace.poses, tool.restore_poses),
+        _pane(ctx, "Surfaces", tool.SURFACES_ID, lambda: tool.show_surfaces(ctx)),
         _pane(ctx, "Pharmacophores", tool.PHARMACOPHORES_ID, lambda: tool.show_pharmacophores(ctx)),
         _pane(ctx, "Restraints", tool.RESTRAINTS_ID, lambda: tool.show_restraints(ctx)),
         _pane(ctx, "Systems", tool.SYSTEMS_ID, lambda: tool.show_systems(ctx)),

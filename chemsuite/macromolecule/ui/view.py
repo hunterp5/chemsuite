@@ -72,8 +72,14 @@ class _Layer:
     chunks: list | None = None  # without 32-bit indices: the mesh's chunks, made when drawn
     parts: list = field(default_factory=list)  # and each chunk's buffers
 
+    centre: np.ndarray = field(init=False)
+    radius: float = field(init=False)
+
     def __post_init__(self) -> None:
         self.indices = meshes.edges(self.mesh) if self.lines else self.mesh.triangles
+        low, high = self.mesh.positions.min(axis=0), self.mesh.positions.max(axis=0)
+        self.centre = (low + high) / 2.0
+        self.radius = float(np.linalg.norm(self.mesh.positions - self.centre, axis=1).max())
 
     @property
     def uploaded(self) -> bool:
@@ -495,10 +501,16 @@ class MacromoleculeView(RhiView):
         for layer in layers:
             if not layer.transparent:
                 self._draw_mesh(cb, viewport, layer, "opaque")
-        for layer in layers:
-            if layer.transparent:
-                self._draw_mesh(cb, viewport, layer, "depth")
-                self._draw_mesh(cb, viewport, layer, "blend")
+        for layer in self._back_to_front([layer for layer in layers if layer.transparent]):
+            self._draw_mesh(cb, viewport, layer, "depth")
+            self._draw_mesh(cb, viewport, layer, "blend")
+
+    def _back_to_front(self, layers: list[_Layer]) -> list[_Layer]:
+        """See-through *layers* in the order to draw them: each hides what is drawn after it
+        and lies behind it, so the one whose nearest point is farthest goes first. A surface
+        inside another (a pocket in its protein) then shows through it from every side."""
+        toward = self.camera.rotation[2]  # the world's direction to the eye
+        return sorted(layers, key=lambda layer: float(layer.centre @ toward) + layer.radius)
 
     def _draw_mesh(self, cb, viewport, layer: _Layer, mode: str) -> None:
         cb.setGraphicsPipeline(self._mesh_pipes[mode, layer.lines])

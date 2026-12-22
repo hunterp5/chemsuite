@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""A section of the workbench's left column (the Structures list, Family Regions): a header that
+"""A section of the workbench's left column (the Structures list, Annotate): a header that
 folds it over a body, inside a small margin."""
 
 from __future__ import annotations

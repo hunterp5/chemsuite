@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Family Regions search on the protein fixtures (docs/FAMILY_PLAN.md, F1)."""
+"""Annotate search on the protein fixtures (docs/FAMILY_PLAN.md, F1)."""
 
 from __future__ import annotations
 

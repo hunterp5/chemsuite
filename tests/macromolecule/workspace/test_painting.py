@@ -13,18 +13,24 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Showing a region's color and taking it away: what was there comes back, nested regions
-included, and a color given since is kept."""
+"""A region's color goes on the ribbon alone and comes off again, a color given since wins, it is
+saved, and an older document's carbon paint moves to the ribbon."""
 
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from chemsuite.core.assets import AssetStore
 from chemsuite.macromolecule.look import colours
+from chemsuite.macromolecule.look.display import Display
+from chemsuite.macromolecule.structure import edit
 from chemsuite.macromolecule.workspace import painting
+from chemsuite.macromolecule.workspace.regions import ident
 from chemsuite.macromolecule.workspace.session import WorkbenchSession
+from chemsuite.macromolecule.workspace.workspace import MacromoleculeWorkspace
 
+from .test_regions import pka
 from .test_session import _add
 
 HELIX, GLU = (230, 60, 60), (255, 0, 255)
@@ -41,75 +47,117 @@ def _session() -> tuple[WorkbenchSession, np.ndarray, np.ndarray]:
     return session, helix, glu
 
 
-def test_showing_and_hiding_gives_back_what_was_there() -> None:
+def test_a_region_colors_the_ribbon_and_no_atom() -> None:
     session, helix, _ = _session()
     shown = session.display("1ATP")
-    before = shown.colours.copy()
+    atoms, ribbon = shown.colours.copy(), shown.residue_look()[0]
     heard = []
     session.lookChanged.connect(lambda *a: heard.append(a))
     session.sceneChanged.connect(lambda *a: heard.append(a))  # before a scene is built
-    covered: dict[int, int] = {}
-    assert painting.show(session, "1ATP", helix, HELIX, covered) > 0
+    painting.show(session, "1ATP", helix, HELIX)
     assert painting.showing(shown, helix, HELIX)
     assert len(heard) == 1  # one change for the whole region
-    painting.hide(session, "1ATP", helix, HELIX, covered)
+    assert np.array_equal(shown.colours, atoms)
+    now = shown.residue_look()[0]
+    assert np.allclose(now[helix, :3], np.array(HELIX) / 255)
+    others = np.setdiff1d(np.arange(len(now)), helix)
+    assert np.array_equal(now[others], ribbon[others])
+    painting.hide(session, "1ATP", helix, HELIX)
     assert not painting.showing(shown, helix, HELIX)
-    assert np.allclose(shown.colours, before, atol=1 / 255)
-    assert covered == {}
+    assert np.array_equal(shown.residue_look()[0], ribbon)
 
 
-def test_a_region_inside_another_gives_back_the_outer_color() -> None:
+def test_hiding_leaves_the_color_under_it_and_other_regions_alone() -> None:
     session, helix, glu = _session()
     shown = session.display("1ATP")
-    outer: dict[int, int] = {}
-    inner: dict[int, int] = {}
-    painting.show(session, "1ATP", helix, HELIX, outer)
-    painting.show(session, "1ATP", glu, GLU, inner)
-    assert not painting.showing(shown, helix, HELIX)  # the Glu wears its own color
-    painting.hide(session, "1ATP", glu, GLU, inner, others=[outer])
+    painting.show(session, "1ATP", helix, HELIX)
+    painting.show(session, "1ATP", glu, GLU)
+    painting.hide(session, "1ATP", helix, HELIX)
+    assert painting.showing(shown, glu, GLU)  # not the outer one's to take away
+    painting.show(session, "1ATP", np.setdiff1d(helix, glu), HELIX)
+    painting.hide(session, "1ATP", glu, GLU, under=HELIX)
     assert painting.showing(shown, helix, HELIX)
 
 
-def test_hiding_the_outer_region_first_leaves_the_inner_one_right() -> None:
-    session, helix, glu = _session()
+@pytest.mark.parametrize("how", ["scheme", "scheme on atoms", "picked", "painted"])
+def test_a_color_given_since_shows_on_the_ribbon(how: str) -> None:
+    session, helix, _ = _session()
+    shown = session.display("1ATP")
+    painting.show(session, "1ATP", helix, HELIX)
+    atoms = painting.region_atoms(shown, helix[:3])
+    mask = np.isin(np.arange(shown.structure.n_atoms), atoms)
+    if how == "scheme":
+        session.colour_by(colours.ELEMENT, everything=True)
+    elif how == "scheme on atoms":
+        shown.colour_by(colours.ELEMENT, mask)
+    elif how == "picked":
+        shown.colour(mask, (0.0, 1.0, 0.0))
+    else:
+        session.paint("1ATP", atoms, np.tile([0.0, 1.0, 0.0], (len(atoms), 1)))
+    assert not painting.showing(shown, helix, HELIX)
+    assert (shown.ribbon[helix[:3]] == -1).all()
+    if how in ("picked", "painted"):
+        assert np.allclose(shown.residue_look()[0][helix[:3], :3], [0.0, 1.0, 0.0])
+        assert painting.showing(shown, helix[3:], HELIX)
+
+
+def test_coloring_a_side_chain_leaves_the_ribbon() -> None:
+    session, _, glu = _session()
+    shown = session.display("1ATP")
+    painting.show(session, "1ATP", glu, GLU)
+    s = shown.structure
+    shown.colour(np.isin(s.residue_of, glu) & (s.name == "CD"), (0.0, 1.0, 0.0))
+    assert painting.showing(shown, glu, GLU)
+
+
+def test_the_ribbon_is_saved_and_kept_through_an_edit() -> None:
+    session, helix, _ = _session()
+    painting.show(session, "1ATP", helix, HELIX)
+    shown = session.display("1ATP")
+    again = Display("1ATP", "1ATP", shown.structure)
+    again.set_state(shown.state())
+    assert np.array_equal(again.ribbon, shown.ribbon)
+    s = shown.structure
+    first = s.residue_of == 0  # shifts every residue after it
+    session.edit("Delete", {"1ATP": edit.delete(s, first)})
+    now = session.display("1ATP")
+    assert now.structure is not s
+    assert painting.showing(now, helix - 1, HELIX)
+
+
+def test_an_older_documents_paint_moves_to_the_ribbon() -> None:
+    """Its regions colored the carbons: nested ones remembered the outer one's color."""
+    store = AssetStore()
+    _add(store)
+    workspace = MacromoleculeWorkspace(store, deferred=False)
+    session = workspace.session()
     shown = session.display("1ATP")
     before = shown.colours.copy()
-    outer: dict[int, int] = {}
-    inner: dict[int, int] = {}
-    painting.show(session, "1ATP", helix, HELIX, outer)
-    painting.show(session, "1ATP", glu, GLU, inner)
-    painting.hide(session, "1ATP", helix, HELIX, outer, others=[inner])
-    assert painting.showing(shown, glu, GLU)
-    painting.hide(session, "1ATP", glu, GLU, inner, others=[outer])
-    assert np.allclose(shown.colours, before, atol=1 / 255)
+    s = shown.structure
+    _, (record,) = pka()
+    workspace.family_regions.put("1ATP", [record])
+    regions = {r.key: r for r in record.domains[0].regions}
+    mine = {}
+    for key in ("ac_helix", "ac_glu"):  # as the old code painted them
+        region = regions[key]
+        residues = s.residue_of[s.indices(np.array(region.uids))]
+        atoms = painting.region_atoms(shown, residues)
+        atoms = atoms[s.element[atoms] == 6]
+        rgb = np.round(shown.colours[atoms, :3] * 255).astype(int)
+        workspace.family_regions.painted[ident("1ATP", "E", 0, key)] = {
+            int(u): int(r << 16 | g << 8 | b)
+            for u, (r, g, b) in zip(s.uid[atoms], rgb, strict=True)
+        }
+        shown.colours[atoms, :3] = np.array(region.rgb) / 255
+        mine[key] = residues
+    saved = workspace.capture()
+    del saved["session"]["proteins"]["1ATP"]["ribbon"]
 
-
-def test_a_color_given_since_is_kept() -> None:
-    session, helix, _ = _session()
-    shown = session.display("1ATP")
-    covered: dict[int, int] = {}
-    painting.show(session, "1ATP", helix, HELIX, covered)
-    mine = helix[:3]
-    session.paint("1ATP", mine, np.tile([0.0, 1.0, 0.0], (3, 1)))
-    painting.hide(session, "1ATP", helix, HELIX, covered)
-    assert np.allclose(shown.colours[mine, :3], [0.0, 1.0, 0.0])
-
-
-def test_a_scheme_over_a_region_turns_it_off_and_nothing_remembered_gives_the_scheme() -> None:
-    session, helix, _ = _session()
-    shown = session.display("1ATP")
-    covered: dict[int, int] = {}
-    painting.show(session, "1ATP", helix, HELIX, covered)
-    session.colour_by(colours.ELEMENT, everything=True)
-    assert not painting.showing(shown, helix, HELIX)
-    painting.show(session, "1ATP", helix, HELIX, {})
-    painting.hide(session, "1ATP", helix, HELIX, {})  # as after reopening an old document
-    scheme = colours.colour(shown.structure, shown.scheme)
-    assert np.allclose(shown.colours[helix, :3], scheme[helix, :3], atol=1 / 255)
-
-
-def test_paint_is_saved_as_custom_colors() -> None:
-    session, helix, _ = _session()
-    painting.show(session, "1ATP", helix, HELIX, {})
-    saved = session.display("1ATP").state()
-    assert "custom_colours" in saved and saved["custom_colours"]
+    again = MacromoleculeWorkspace(store, saved, deferred=False)
+    now = again.session().display("1ATP")
+    assert again.revision == 0
+    assert np.allclose(now.colours, before, atol=1 / 255)
+    glu, helix = mine["ac_glu"], np.setdiff1d(mine["ac_helix"], mine["ac_glu"])
+    assert painting.showing(now, glu, regions["ac_glu"].rgb)
+    assert painting.showing(now, helix, regions["ac_helix"].rgb)
+    assert "painted" not in again.capture()["family_regions"][0]

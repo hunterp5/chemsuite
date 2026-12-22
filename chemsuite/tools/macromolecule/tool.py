@@ -64,6 +64,8 @@ POSES_ID = "protein-poses"
 INSPECT_ID = "protein-inspect"
 #: the Pharmacophores panel (``chemsuite.macromolecule.ui.pharmacophores.TOOL_ID``)
 PHARMACOPHORES_ID = "protein-pharmacophores"
+#: the Surfaces pane (``chemsuite.macromolecule.ui.surfaces.TOOL_ID``)
+SURFACES_ID = "protein-surfaces"
 #: the Simulations panel (``chemsuite.macromolecule.ui.md_runs.TOOL_ID``)
 SIMULATIONS_ID = "protein-simulations"
 #: the Systems panel (``chemsuite.macromolecule.ui.md_systems.TOOL_ID``)
@@ -110,6 +112,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         SIMULATE,
         SIMULATIONS,
         SUPERPOSE,
+        SURFACES,
         SYSTEMS,
         MacromoleculePanel,
     )
@@ -153,6 +156,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         ALIGN: lambda: open_align(ctx),
         SUPERPOSE: lambda: open_superpose(ctx),
         REGIONS: lambda: family_regions(ctx),
+        SURFACES: lambda: show_surfaces(ctx),
         SHOW_TABLE: lambda: show_table(ctx),
     }
 
@@ -539,6 +543,16 @@ def show_pharmacophores(ctx: ToolContext):
     return open_pharmacophores(ctx)
 
 
+def show_surfaces(ctx: ToolContext):
+    from .surfaces import open_surfaces
+
+    return open_surfaces(ctx)
+
+
+def restore_surfaces(ctx: ToolContext, state: dict):
+    return show_surfaces(ctx)
+
+
 def restore_pharmacophores(ctx: ToolContext, state: dict):
     from .pharmacophore.pharmacophore import restore_pharmacophores as reopen
 
@@ -599,6 +613,16 @@ TOOLS = [
         requires=("gemmi",),
         tip="The pharmacophores kept with the document, listed beside the pockets they were "
         "worked out in",
+    ),
+    Tool(
+        id=SURFACES_ID,
+        title="Surfaces",
+        menu=(),  # one of the viewer's own menus holds it; this entry reopens the pane
+        open=show_surfaces,
+        restore=restore_surfaces,
+        requires=("gemmi",),
+        tip="The surfaces of the document's proteins: whole proteins, chains, selections and "
+        "ligand pockets, each shown, colored and made on its own",
     ),
     Tool(
         id=POSES_ID,

@@ -29,7 +29,7 @@ changing code.
     dialogs that drive the window, such as Structure Search).
 - `chemsuite/macromolecule`: the Protein Workbench, a subproject. `structure`, `chem`, `look`,
   `prepare`, `align`, `dock`, `simulate` (molecular dynamics, run by a worker in OpenMM's own
-  interpreter), `families` (Family Regions: chains recognized by profiles from shipped seed
+  interpreter), `families` (Annotate: chains recognized by profiles from shipped seed
   data, their landmarks read off the alignment) and `workspace` (the session) are Qt-free; `ui`
   is its Qt workbench.
 - `chemsuite/tools`: one package per menu feature. `tools/macromolecule` is the workbench's
@@ -138,11 +138,13 @@ is usually better than an exemption.
   reopened with it, geometry included) and its shortcuts are its own. Docks
   (`add_panel`) stay for panels that sit beside the table; a `PanelWindow` holds panels of its
   own through the same `DockHost`, and their arrangement is saved with the window's entry.
-- **Slow protein parts build in the background, never stale.** Surfaces, interactions, pocket
-  skins and large cartoons are `Build`s from `Display.pending()`, run as quick background jobs
+- **Slow protein parts build in the background, never stale.** Interactions and
+  large cartoons are `Build`s from `Display.pending()`, run as quick background jobs
   (`macromolecule/ui/builds.py`); a result is kept only if the display is still shown, still holds
   the structure the work was handed, and the part's version has not moved on. The last result
-  stays drawn until the new one lands.
+  stays drawn until the new one lands. Surfaces are records the session keeps
+  (`macromolecule/workspace/surfaces.py`), any number per protein; `ui/surface_layers.py` builds
+  and draws each as a layer of its own, by the same rule.
 - **Every download goes through `core/download.py`**: HTTPS only, audited, refused when IT
   policy turns the network off, with an injectable opener so tests never touch the network.
   Files that can be fetched again (the CCD components) live in `ToolContext.cache_folder`.

@@ -15,7 +15,7 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Building the slow parts of shown proteins off the GUI thread.
 
-Surfaces, interactions and the cartoons of large proteins are built as quick background jobs
+Interactions and the cartoons of large proteins are built as quick background jobs
 (see :class:`~chemsuite.macromolecule.look.display.Display` and its ``pending``/``accept``).
 Until a part arrives the view keeps drawing the last one, so nothing flickers.
 
@@ -43,11 +43,8 @@ if TYPE_CHECKING:
 #: runs ``work(job)`` in the background and ``on_done(result)`` on the GUI thread
 Run = Callable[[str, Callable[[Any], Any], Callable[[Any], None]], "Job | None"]
 TITLES = {
-    "surface": "Building a surface",
-    "pocket": "Building a pocket surface",
     "interactions": "Finding interactions",
     "cartoon": "Building a cartoon",
-    "potential": "Coloring a surface by electrostatics",
 }
 
 

@@ -1,4 +1,4 @@
-# Family Regions F1 review: the kinase engine
+# Annotate F1 review: the kinase engine
 
 Part of [FAMILY_PLAN.md](../FAMILY_PLAN.md). Measured 2026-12-09.
 - **Result: F1 passes every gate on the test half,** scored once (table below), against gates

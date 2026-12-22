@@ -15,7 +15,7 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Placing features by hand: the annotation points of every visible ligand.
 
-While the Pharmacophores panel is open and its Annotate button is on, every ligand drawn in
+While the Pharmacophores panel is open and its Show Points button is on, every ligand drawn in
 the viewer — each visible protein's ligands whose atoms are drawn, and the pose of the table's
 current row — shows the places a feature could go (:func:`chemsuite.pharmacophore.annotate`):
 on its atoms and groups, and out where a partner would sit. Several ligands at once is the

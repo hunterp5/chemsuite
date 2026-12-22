@@ -13,17 +13,15 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Coloring surfaces by electrostatics: the charges, the potential, and the display's part."""
+"""Coloring surfaces by electrostatics: the charges and the potential."""
 
 from __future__ import annotations
 
 import numpy as np
 import pytest
 
-from chemsuite.macromolecule.look import display as displays
 from chemsuite.macromolecule.look import electrostatics as es
 from chemsuite.macromolecule.look import surface
-from chemsuite.macromolecule.look.display import ELECTROSTATICS, Display
 from chemsuite.macromolecule.structure.model import AMINO, Structure
 from chemsuite.macromolecule.structure.select import select
 
@@ -127,45 +125,3 @@ def test_lysines_make_their_surface_blue_and_acids_red(kinase) -> None:
     )
     assert len(basic) > 5 and len(acidic) > 5
     assert np.median(basic) > 2 and np.median(acidic) < -2
-
-
-def test_a_display_hands_out_the_potential_once_its_surface_is_built(kinase) -> None:
-    shown = Display("1ATP", "1ATP", kinase, deferred=True, surface_options=COARSE)
-    shown.show_surface(select(kinase, "chain I"))
-    shown.colour_surface(ELECTROSTATICS)
-    assert [b.part for b in shown.pending()] == ["surface"]  # the potential waits for it
-    (build,) = shown.pending()
-    assert shown.accept("surface", build.version, build())
-    (potential,) = shown.pending()
-    assert potential.part == "potential"
-    white = shown.drawn_potential()
-    assert len(white) == len(shown.surface_mesh()) and not white.any()  # 0 until it arrives
-    assert shown.accept("potential", potential.version, potential())
-    assert shown.drawn_potential().any() and shown.pending() == []
-    shown.show_surface(select(kinase, "chain I"), on=False)  # a new surface: a new potential
-    assert not shown.accept("potential", potential.version, potential())
-
-
-def test_electrostatic_colors_follow_carving_dots_and_a_selection(kinase) -> None:
-    shown = Display("1ATP", "1ATP", kinase, surface_options=COARSE)
-    shown.show_surface(select(kinase, "chain I"))
-    shown.colour_surface(ELECTROSTATICS)
-    whole = shown.drawn_potential()
-    scene = displays.compose([shown])
-    assert np.isfinite(scene.surface_potential).all()
-    assert scene.surface_look[:, :3] == pytest.approx(es.colour(whole))
-    shown.selected[:] = True
-    again = displays.relook(scene)  # a selection keeps the potential's colors
-    assert again.surface_look[:, :3] == pytest.approx(scene.surface_look[:, :3])
-    assert (again.surface_look[:, 4] > 0).all()
-    centre = kinase.coords[0][select(kinase, "chain I and resi 10")]
-    shown.carve_surface(centre, 5.0)
-    _, _, used = shown._drawn(False)
-    assert shown.drawn_potential() == pytest.approx(whole[used])
-    shown.set_surface_style(displays.DOTS)
-    mesh, _, source = shown._drawn(False)
-    assert len(shown.drawn_potential()) == len(mesh)
-    assert shown.drawn_potential() == pytest.approx(whole[source])
-    shown.colour_surface(displays.FLAT)
-    assert shown.drawn_potential() is None
-    assert np.isnan(displays.compose([shown]).surface_potential).all()

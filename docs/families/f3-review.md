@@ -1,4 +1,4 @@
-# Family Regions F3: kinase conformation, measured (2026-12-10)
+# Annotate F3: kinase conformation, measured (2026-12-10)
 
 **Engine:** `chemsuite/macromolecule/families/conformation.py`. **Bench:**
 `scripts/review/conformation_bench.py`.

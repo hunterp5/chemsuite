@@ -1,6 +1,6 @@
-# Family Regions: a protein colored by its family's landmarks
+# Annotate: a protein colored by its family's landmarks
 
-Plan approved 2026-12-08. ROADMAP §7a, "Family Regions". The phases are F0–F6 ("F" for family),
+Plan approved 2026-12-08. ROADMAP §7a, "Annotate". The phases are F0–F6 ("F" for family),
 kept apart from Alignment's A, Pharmacophores' H, Prepare's P, Loops' L, MD's D and Uni-pKa's U.
 
 **Status (2026-12-08):** F0 is measured in [families/f0-review.md](families/f0-review.md):
@@ -22,7 +22,7 @@ Gates 2–3 were revised with the user before that score.
 **F2 (2026-12-10): done.**
 - The results are kept with the document (`workspace/regions.py`) and colored through
   `workspace/painting.py` and `WorkbenchSession.paint`.
-- Tools ▸ Family Regions (`tools/macromolecule/regions`) searches and colors every region
+- Structure ▸ Annotate (`tools/macromolecule/regions`) searches and colors every region
   found. The regions are listed in a folding section under the viewer's proteins list
   (`ui/regions.py`), not in a docked pane.
 - Changes asked for by the user on 2026-12-10:
@@ -60,13 +60,17 @@ nearest existing pieces are:
 - **After kinases:** GPCRs, nuclear receptors and proteases, in that order.
 - Legends, selection keywords and a sequence-window track are left for later, if asked.
 
-**Naming.** "Annotate" is already used by the pharmacophore points
-(`tools/macromolecule/pharmacophore/annotations.py`, the Pharmacophores panel's Annotate
-button). This feature is **Family Regions** everywhere: package `macromolecule/families`, store
-`FamilyRegions`, saved key `family_regions`, menu item Tools ▸ Family Regions.
+**Naming.** The tool is **Annotate**, Structure ▸ Annotate (decided 2026-12-21; it was Family
+Regions). In code it keeps its first name: package `macromolecule/families`, store
+`FamilyRegions`, saved key `family_regions`. The Pharmacophores panel's Annotate button is a
+different thing: it shows the ligands' annotation points.
+
+**Coloring.** A region colors the ribbon only (decided 2026-12-21): `Display.ribbon`, a color per
+residue beside the atoms' own. It colored the carbons before; `painting.lift` moves an older
+document's.
 
 **Goal:** the user opens any kinase structure (crystal, AlphaFold, a fragment of the domain),
-runs Tools ▸ Family Regions, and sees each landmark found, numbered and colorable. A missing
+runs Structure ▸ Annotate, and sees each landmark found, numbered and colorable. A missing
 landmark is flagged, never guessed. The document reopens exactly as saved.
 
 ## Method
@@ -184,7 +188,7 @@ decisions go in CLAUDE.md "Decided".
     if the display still holds the structure the job was given.
   - Wiring: a `REGIONS` key in `ui/menubar.py` `_tools`, re-exported from `ui/panel.py`, mapped
     in `tools/macromolecule/tool.py`, with a `Tool(...)` entry and a restore function.
-- **USER_GUIDE:** a Family Regions section in the same commit.
+- **USER_GUIDE:** an Annotate section in the same commit.
 
 ### F3: kinase conformation
 
@@ -243,6 +247,6 @@ track, and online lookups.
     test-runner agent.
   - No CI run without asking.
 - **By hand:**
-  - Open 1ATP and an AlphaFold kinase model, run Tools ▸ Family Regions and toggle the regions.
+  - Open 1ATP and an AlphaFold kinase model, run Structure ▸ Annotate and toggle the regions.
   - Save, reopen, and check that the colors and the panel are the same.
   - Take before and after screenshots.

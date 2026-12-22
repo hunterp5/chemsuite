@@ -27,7 +27,7 @@ bar and the 3D view all read and change the session, never each other, and redra
 events (:class:`~.events.Event`):
 
 - ``proteinsChanged``: proteins came or went, or one was shown or hidden;
-- ``sceneChanged``: what is drawn changed (styles, cartoon, surface, the model shown):
+- ``sceneChanged``: what is drawn changed (styles, cartoon, the model shown):
   geometry is rebuilt;
 - ``lookChanged``: only colours or the selection changed: only the look is uploaded;
 - ``selectionChanged``: the atom selection changed;
@@ -42,7 +42,7 @@ events (:class:`~.events.Event`):
 labels, measurements), not the atom selection or hover, so the document can tell it needs
 saving.
 
-Slow parts (surfaces, interactions, large cartoons) are built off the GUI thread when the
+Slow parts (interactions, large cartoons) are built off the GUI thread when the
 session is ``deferred``: the viewer sets :attr:`schedule` (its builder's) while it is open;
 the scene shows the last build until the new one arrives (:meth:`built`).
 
@@ -78,7 +78,7 @@ from chemsuite.macromolecule.structure.select import Mask, SelectionError, selec
 from chemsuite.molview.measure import describe
 
 from . import focus as focusing
-from . import inspected, solvent
+from . import inspected, solvent, surfaces
 from .events import Event
 from .groups import Groups
 
@@ -152,10 +152,10 @@ class WorkbenchSession:
         self._pose_atoms: np.ndarray | None = None  # the pose's own atoms in its display
         self.inspection = inspected.Inspection()  # a report line's residue, looked at
         self.solvation = solvent.Solvation()  # a simulation's box and solvent, over its protein
-        self._site: np.ndarray | None = None  # the focused pocket's residues (for its skin)
         self.measurements: list[tuple[Point, ...]] = []
         self.measuring = 0  # how many atoms the next measurement takes (0: not measuring)
-        self.pocket_surface = False  # Focus draws a skin over the pocket (when turned on)
+        self.surfaces = surfaces.Surfaces()  # kept over the proteins, any number each
+        self.surfaces.changed.connect(lambda _key: self.touched())
         #: what is labelled, in order: (protein, atom uid, ATOM_LABEL or RESIDUE_LABEL); a
         #: residue's label is kept on its first atom
         self.labels: dict[tuple[str, int, str], None] = {}
@@ -198,6 +198,7 @@ class WorkbenchSession:
             state = self._pending.pop(asset.id, None)
             if state is not None:
                 shown.set_state(state)
+                surfaces.adopt(self.surfaces, shown, state)
             elif current is not None:
                 shown.carry(current)  # replaced (an edit, or its undo): atoms keep their look
                 replaced = True
@@ -211,7 +212,7 @@ class WorkbenchSession:
         self.displays = new
         self._shown_assets = {asset.id: asset for asset in assets}
         if self.focused is not None and self.display(self.focused[0]) is None:
-            self.focused = self._site = None  # its protein was removed
+            self.focused = None  # its protein was removed
         if self.pose is not None:
             protein = self.display(self.pose.name)
             if protein is None or protein.structure is not self._posed_in:
@@ -500,10 +501,11 @@ class WorkbenchSession:
         self._changed(rebuilt=True)
 
     def show_surface(self, on: bool) -> None:
-        for shown, mask in self._each_selected():
-            shown.show_surface(mask, on)
-        self.touched()
-        self._changed(rebuilt=True)
+        """Make a surface of the selected atoms of each protein, or hide those over them."""
+        if on:
+            surfaces.of_selection(self)
+        else:
+            surfaces.hide_selected(self)
 
     def colour_by(self, scheme: str, everything: bool = False) -> None:
         for shown in self.displays:
@@ -524,7 +526,14 @@ class WorkbenchSession:
         """Color *protein*'s *atoms* (indices) each its own row of *rgb* (k, 3, 0–1), in one
         change; the selection is left as it is."""
         shown = self._shown_or_raise(protein)
-        shown.colours[np.asarray(atoms, np.int64), :3] = np.asarray(rgb, np.float32)
+        shown.colour(np.asarray(atoms, np.int64), np.asarray(rgb, np.float32))
+        self.touched()
+        self._changed(rebuilt=False)
+
+    def paint_ribbon(self, protein: str, residues: np.ndarray, rgb: int | np.ndarray) -> None:
+        """Give the ribbon of *protein*'s *residues* its own color (0xRRGGBB, one for all or one
+        each; -1: its atoms' again); the atoms keep theirs."""
+        self._shown_or_raise(protein).ribbon[residues] = rgb
         self.touched()
         self._changed(rebuilt=False)
 
@@ -538,31 +547,6 @@ class WorkbenchSession:
             shown.show_hydrogens(which)
         self.touched()
         self._changed(rebuilt=True)
-
-    def surface_displays(self) -> list[displays.Display]:
-        """The proteins a surface setting is for: the visible ones with a selection, else
-        every visible one (the first one's settings are the ones a menu shows)."""
-        visible = [d for d in self.displays if d.visible]
-        return [d for d in visible if d.selected.any()] or visible
-
-    def change_surfaces(
-        self,
-        change: Callable[[displays.Display], object],
-        every: bool = False,
-        rebuilt: bool = True,
-    ) -> None:
-        """Apply *change* to the :meth:`surface_displays` (to every protein with *every*);
-        a change of color or transparency only (not *rebuilt*) redraws the look alone."""
-        for shown in self.displays if every else self.surface_displays():
-            change(shown)
-        self.touched()
-        self._changed(rebuilt=rebuilt)
-
-    def selected_points(self) -> np.ndarray:
-        """The positions of the selected atoms of every visible protein (what a surface is
-        carved around)."""
-        points = [d.xyz[d.selected] for d in self.displays if d.visible and d.selected.any()]
-        return np.concatenate(points).astype(np.float32) if points else np.zeros((0, 3))
 
     def choose_altloc(self, protein: str, residue: int, letter: str) -> None:
         shown = self.display(protein)
@@ -683,24 +667,11 @@ class WorkbenchSession:
             return
         self.focused = None
         self.pose = self.pose_row = None
-        self._site = None
         for shown in self.displays:
             shown.ghost = np.zeros(shown.structure.n_atoms, bool)
-            shown.show_pocket(None)
         self.touched()
         self._changed(rebuilt=True)
         self.focusChanged.emit()
-
-    def show_pocket_surface(self, on: bool) -> None:
-        """Whether Focus draws a skin over the pocket (coloured by hydrophobicity)."""
-        self.pocket_surface = on
-        found = self.focused_atoms()
-        if found is not None and self._site is not None:
-            shown, _atoms = found
-            if len(self._site) == shown.structure.n_atoms:
-                shown.show_pocket(self._site if on else None)
-        self.touched()
-        self._changed(rebuilt=True)
 
     # labels
     def label(self, kind: str, masks: Mapping[str, Mask] | None = None) -> None:
@@ -833,7 +804,7 @@ class WorkbenchSession:
             "groups": self.groups.state(),
             "focused": list(self.focused) if self.focused else None,
             "measurements": [[list(p) for p in m] for m in self.measurements],
-            "pocket_surface": self.pocket_surface,
+            "surfaces": self.surfaces.to_json({d.id for d in self.displays}),
             "labels": [list(label) for label in self.labels],
         }
 
@@ -844,12 +815,11 @@ class WorkbenchSession:
             for name, proteins in dict(state.get("named", {})).items()
         }
         self.groups = Groups(state.get("groups"))
-        for shown in self.displays:
-            if shown.id in saved:
-                shown.set_state(saved.pop(shown.id))
+        self.surfaces.forget_all()
+        self.surfaces.load(state.get("surfaces"))
+        self._take_looks(saved)
         self._pending = saved
         self.measurements = _points(state.get("measurements"))
-        self.pocket_surface = state.get("pocket_surface", False) is True
         self.labels = dict.fromkeys(_labels(state.get("labels")))
         self.labelsChanged.emit()
         focused = _points([[state.get("focused")]])
@@ -858,9 +828,18 @@ class WorkbenchSession:
             place = self.focused_residue()
             if place is not None:
                 self.focus(*place, restyle=False)
+                surfaces.adopt_pocket(self, state)
         self._scene = None
         self.proteinsChanged.emit()
         self.sceneChanged.emit()
+
+    def _take_looks(self, saved: dict[str, dict]) -> None:
+        """Give each protein here its *saved* look, taken out of it."""
+        for shown in self.displays:
+            if shown.id in saved:
+                look = saved.pop(shown.id)
+                shown.set_state(look)
+                surfaces.adopt(self.surfaces, shown, look)
 
     # a session file opened beside what is here, or the workspace emptied
     def merge_state(self, state: Mapping) -> None:
@@ -868,9 +847,8 @@ class WorkbenchSession:
         here) to this one: the looks, named selections (a name taken gets _2, _3…),
         measurements and labels. The focus stays as it is."""
         saved = dict(state.get("proteins", {}))
-        for shown in self.displays:
-            if shown.id in saved:
-                shown.set_state(saved.pop(shown.id))
+        self.surfaces.take(state.get("surfaces"), saved)
+        self._take_looks(saved)
         self._pending.update(saved)
         for name, proteins in dict(state.get("named", {})).items():
             new, n = str(name), 2
@@ -904,6 +882,7 @@ class WorkbenchSession:
         shown = self.display(source)
         if shown is not None:
             self._pending[copy] = shown.state()
+            self.surfaces.follow(source, copy)
 
 
 def _labels(data) -> list[tuple[str, int, str]]:

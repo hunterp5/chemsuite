@@ -13,36 +13,27 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Showing a region's color on a protein, and taking it away again without losing what was
-there.
+"""Showing an annotated region's color on a protein, and taking it away again.
 
-A region's color goes on its carbons only (:func:`painted_atoms`): its N, O and S keep their
-own colors, so the chemistry still reads through it.
+A region colors the ribbon only (``Display.ribbon``): its atoms keep their own colors, so the
+side chains in a pocket stay readable. Nothing has to be remembered to take it away: the ribbon
+follows its atoms again, or takes the color of the region around it (the αC Glu in the αC
+helix). Whether a region shows is read from the ribbon itself (:func:`showing`), never stored,
+so coloring its atoms by a scheme or by hand simply turns it off.
 
-Showing a region remembers each atom's color by uid, in a dictionary the caller keeps (the
-document's, so it is saved), and paints the region's color. Hiding it puts the remembered color
-back only where the region's color still shows: a color the user gave an atom since is kept, and
-a region inside another (the αC Glu in the αC helix) gives back the outer region's color. An
-atom with nothing remembered (a document from before its paint was kept) takes its scheme's
-color. Whether a region shows is read from the colors themselves (:func:`showing`), never
-stored, so coloring by a scheme over it simply turns it off.
-
-The colors live in the display's own per-atom colors, saved with the rest of its look as custom
-colors; nothing here touches how a display is saved.
+Documents saved before 2026-12-21 have the color on the region's carbons, with what each carbon
+wore before (``FamilyRegions.painted``). :func:`lift` moves such a color to the ribbon.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, MutableMapping
-
 import numpy as np
 
-from ..look import colours
 from ..look.display import Display
+from .regions import FamilyRegions, KeptRegion, ident
 from .session import WorkbenchSession
 
-#: how near an atom's color must be to a region's to count as showing it (in 0–1 units)
-NEAR = 0.6 / 255
+RGB = tuple[int, int, int]
 
 
 def region_atoms(shown: Display, residues: np.ndarray) -> np.ndarray:
@@ -50,92 +41,80 @@ def region_atoms(shown: Display, residues: np.ndarray) -> np.ndarray:
     return np.flatnonzero(np.isin(shown.structure.residue_of, residues) & shown.active)
 
 
-#: the element a region colors (carbon); the others keep what they wear
-CARBON = 6
+def _packed(rgb: RGB) -> int:
+    return rgb[0] << 16 | rgb[1] << 8 | rgb[2]
 
 
-def painted_atoms(shown: Display, residues: np.ndarray) -> np.ndarray:
-    """The drawn carbons of *residues*: what a region's color goes on."""
-    atoms = region_atoms(shown, residues)
-    return atoms[shown.structure.element[atoms] == CARBON]
+def showing(shown: Display, residues: np.ndarray, rgb: RGB) -> bool:
+    """Whether the ribbon of every one of *residues* wears *rgb* (False for no residues)."""
+    return bool(len(residues)) and bool((shown.ribbon[residues] == _packed(rgb)).all())
 
 
-def _unit(rgb: tuple[int, int, int]) -> np.ndarray:
-    return np.asarray(rgb, np.float32) / 255.0
-
-
-def _packed(rows: np.ndarray) -> list[int]:
-    b = np.clip(np.round(rows * 255), 0, 255).astype(np.int64)
-    return (b[:, 0] << 16 | b[:, 1] << 8 | b[:, 2]).tolist()
-
-
-def _unpacked(value: int) -> np.ndarray:
-    return np.array([(value >> 16) & 255, (value >> 8) & 255, value & 255], np.float32) / 255.0
-
-
-def _wearing(shown: Display, atoms: np.ndarray, rgb: tuple[int, int, int]) -> np.ndarray:
-    return np.all(np.abs(shown.colours[atoms, :3] - _unit(rgb)) <= NEAR, axis=1)
-
-
-def showing(shown: Display, residues: np.ndarray, rgb: tuple[int, int, int]) -> bool:
-    """Whether every drawn carbon of *residues* wears *rgb* (False when none is drawn)."""
-    atoms = painted_atoms(shown, residues)
-    return bool(len(atoms)) and bool(_wearing(shown, atoms, rgb).all())
-
-
-def show(
-    session: WorkbenchSession,
-    protein: str,
-    residues: np.ndarray,
-    rgb: tuple[int, int, int],
-    covered: MutableMapping[int, int],
-) -> int:
-    """Paint the carbons of *residues* of *protein* in *rgb*, remembering in *covered*
-    (uid -> 0xRRGGBB) what each atom wore; an atom already remembered keeps its first color.
-    Returns the atoms painted."""
-    shown = session.display(protein)
-    if shown is None:
-        return 0
-    atoms = painted_atoms(shown, residues)
-    if not len(atoms):
-        return 0
-    uids = shown.structure.uid[atoms].tolist()
-    for uid, was in zip(uids, _packed(shown.colours[atoms, :3]), strict=True):
-        covered.setdefault(int(uid), was)
-    session.paint(protein, atoms, np.tile(_unit(rgb), (len(atoms), 1)))
-    return len(atoms)
+def show(session: WorkbenchSession, protein: str, residues: np.ndarray, rgb: RGB) -> None:
+    """Color the ribbon of *residues* of *protein* in *rgb*."""
+    if session.display(protein) is not None and len(residues):
+        session.paint_ribbon(protein, residues, _packed(rgb))
 
 
 def hide(
     session: WorkbenchSession,
     protein: str,
     residues: np.ndarray,
-    rgb: tuple[int, int, int],
-    covered: MutableMapping[int, int],
-    others: Iterable[MutableMapping[int, int]] = (),
-) -> int:
-    """Give back what *residues* wore before *rgb*, on the atoms still wearing it; *covered*
-    is emptied. A region shown over this one (*others*: what the other regions remember)
-    that remembers this one's color on an atom now remembers what this one covered there, so
-    hiding it later gives back the right color. Returns the atoms given back."""
-    mine = _packed(_unit(rgb)[None])[0]
-    for other in others:
-        if other is covered:
-            continue
-        for uid, was in other.items():
-            if was == mine and uid in covered:
-                other[uid] = covered[uid]
+    rgb: RGB,
+    under: RGB | None = None,
+) -> None:
+    """Take *rgb* off the ribbon of *residues* where it still shows, leaving the color of the
+    region *under* it, or else the atoms' own."""
     shown = session.display(protein)
     if shown is None:
-        covered.clear()
-        return 0
-    atoms = painted_atoms(shown, residues)
-    atoms = atoms[_wearing(shown, atoms, rgb)]
+        return
+    mine = residues[shown.ribbon[residues] == _packed(rgb)]
+    if len(mine):
+        session.paint_ribbon(protein, mine, -1 if under is None else _packed(under))
+
+
+def lift(session: WorkbenchSession, kept: FamilyRegions) -> None:
+    """Move the regions' colors an older document has on its carbons to the ribbon: the
+    carbons get back what they wore, except where they were colored since."""
+    for shown in session.displays:
+        old: list[tuple[KeptRegion, dict[int, int]]] = []
+        for record in kept.of(shown.id):
+            for number, domain in enumerate(record.domains):
+                for region in domain.regions:
+                    name = ident(record.protein, record.chain, number, region.key)
+                    covered = kept.painted.pop(name, None)
+                    if covered:
+                        old.append((region, dict(covered)))
+        if old:
+            _lift(session, shown, old)
+
+
+def _lift(
+    session: WorkbenchSession, shown: Display, old: list[tuple[KeptRegion, dict[int, int]]]
+) -> None:
+    s = shown.structure
+    rgb = np.clip(np.round(shown.colours[:, :3] * 255), 0, 255).astype(np.int64)
+    worn = rgb[:, 0] << 16 | rgb[:, 1] << 8 | rgb[:, 2]
+    ribbon = np.full(s.n_residues, -1, np.int64)
+    for region, _ in old:
+        anchors = s.indices(np.array(region.uids, np.int64))
+        anchors = anchors[anchors >= 0]
+        on = anchors[worn[anchors] == _packed(region.rgb)]
+        ribbon[s.residue_of[on]] = _packed(region.rgb)
+    # an atom under two regions goes back one region at a time, whichever was painted last
+    changed = np.zeros(s.n_atoms, bool)
+    for _ in old:
+        for region, covered in old:
+            uids = np.array(list(covered), np.int64)
+            index = s.indices(uids)
+            for uid, i in zip(uids.tolist(), index.tolist(), strict=True):
+                if i >= 0 and worn[i] == _packed(region.rgb):
+                    worn[i] = covered.pop(uid)
+                    changed[i] = True
+    atoms = np.flatnonzero(changed)
     if len(atoms):
-        scheme = colours.colour(shown.structure, shown.scheme)[atoms, :3]
-        uids = shown.structure.uid[atoms].tolist()
-        rows = np.array([_unpacked(covered[u]) if u in covered else scheme[k]
-                         for k, u in enumerate(uids)], np.float32)  # fmt: skip
-        session.paint(protein, atoms, rows)
-    covered.clear()
-    return len(atoms)
+        rows = np.stack([worn[atoms] >> 16, worn[atoms] >> 8 & 255, worn[atoms] & 255], 1) / 255
+        session.paint(shown.id, atoms, rows)
+    residues = np.flatnonzero(ribbon >= 0)
+    if len(residues):
+        session.paint_ribbon(shown.id, residues, ribbon[residues])

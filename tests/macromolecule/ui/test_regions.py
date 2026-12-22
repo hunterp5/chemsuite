@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The Family Regions section on its own: the tree, the boxes, the fold, and what it asks of
+"""The Annotate section on its own: the tree, the boxes, the fold, and what it asks of
 the viewer."""
 
 from __future__ import annotations
@@ -74,7 +74,7 @@ def _item(panel: RegionsSection, key: str):
 def test_the_tree_lists_each_chains_domain_and_regions(qtbot) -> None:
     panel = _panel(Viewer())
     try:
-        assert panel.header.text() == "Family Regions · 1" and not panel.isHidden()
+        assert panel.header.text() == "Annotate · 1" and not panel.isHidden()
         record = panel.tree.topLevelItem(0)
         assert record.text(0) == "1ATP · E"
         domain = record.child(0)
@@ -152,7 +152,7 @@ def test_the_pane_redraws_when_the_regions_change(qtbot) -> None:
     panel = _panel(Viewer())
     try:
         panel.regions.put("1ATP", [])
-        assert panel.tree.topLevelItemCount() == 0 and panel.title() == "Family Regions"
+        assert panel.tree.topLevelItemCount() == 0 and panel.title() == "Annotate"
         assert panel.isHidden()  # nothing found: no section
     finally:
         panel.close_section()

@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Family Regions F3: kinase conformation measured against Modi & Dunbrack's own labels
+"""Annotate F3: kinase conformation measured against Modi & Dunbrack's own labels
 (docs/FAMILY_PLAN.md, docs/families/f3-review.md).
 
 The truth is Dataset S1 of Modi & Dunbrack, PNAS 2019 (every human kinase chain of the PDB,

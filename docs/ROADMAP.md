@@ -556,6 +556,10 @@ the same polish as the table and the dockable plots and tools.
   potential at eps 4r); transparency per surface and for the pocket skin; carving around the
   selection. SES of about 6,000 heavy atoms takes 3 s and its potential 5 s, both in the
   background.
+- **Surfaces pane, done 2026-12-21:** any number of surfaces per protein, made and managed in a
+  pane docked beside the viewer, as pharmacophores are (Display ▸ Surfaces); it replaces the
+  Surface submenu, carving and the pocket skin. A pocket's surface is cut from the whole
+  protein's, and Focus adds none by itself.
 - **Polished 2026-11-19:** faded structure between the eye and a focused ligand is cut away
   (a ghost-only near plane at the ligand's front, following the camera), so ribbons no longer
   cross it; a kept row whose protein was removed shows its Protein cell in red with a tooltip.
@@ -1120,14 +1124,14 @@ pip extra.
    **Its gates are not yet approved.** The alchemical half gets its own plan.
 7. **Optional add-ons, if the team asks:** local folding (Boltz or ESMFold: multi-GB weights and
    a GPU), ML charge models to avoid AmberTools' conda-only AM1-BCC, metadynamics.
-8. **Family Regions** (added 2026-12-08). The structure is recognized as a family member and its
-   landmarks are found and colored: for kinases the P-loop, β3 Lys, αC helix and Glu,
-   gatekeeper, hinge, HRD, DFG, activation loop and APE. It works offline, by aligning each
+8. **Annotate** (added 2026-12-08 as Family Regions, renamed 2026-12-21). The
+   structure is recognized as a family member and its landmarks are found and colored: for
+   kinases the P-loop, β3 Lys, αC helix and Glu, gatekeeper, hinge, HRD, DFG, activation loop and APE. It works offline, by aligning each
    chain to a profile from chemsuite's own shipped seed data. The regions are listed in a
    docked panel and kept with the document. Kinase conformation (Modi & Dunbrack) comes next,
    then GPCRs, nuclear receptors and proteases. **Plan approved 2026-12-08** in
    [FAMILY_PLAN.md](FAMILY_PLAN.md), phases F0–F6; F0 (licences and benchmark), F1 (the Qt-free kinase
-   engine), F2 (Tools ▸ Family Regions: kept, colored, listed) and F3 (kinase conformation,
+   engine), F2 (Structure ▸ Annotate: kept, colored, listed) and F3 (kinase conformation,
    Modi & Dunbrack) are done (2026-12-10); F4 (GPCRs) is next.
 9. **Density maps** (added 2026-12-09, from [GAPS.md](GAPS.md) §6). Electron density and cryo-EM
    maps over a structure: fetched from PDBe or EMDB, or opened from a local CCP4/MRC file,

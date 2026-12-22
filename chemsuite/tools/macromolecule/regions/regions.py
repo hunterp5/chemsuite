@@ -13,13 +13,13 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Structure ▸ Family Regions: each protein's chains searched for family members, the landmarks
-found kept with the document, listed in the Family Regions section at the foot of the viewer's
-proteins list and colored on the protein (docs/FAMILY_PLAN.md, F2).
+"""Structure ▸ Annotate: each protein's chains searched for family members, the landmarks
+found kept with the document, listed in the Annotate section at the foot of the viewer's
+proteins list and colored on the protein's ribbon (docs/FAMILY_PLAN.md, F2).
 
 The search runs only when asked (the menu item, or Search in the section), as a quick job; a
 result is kept only if the protein still has the structure the job was given, and every region
-of what it found is colored at once, the last search's colors given back first. What it found
+of what it found is colored at once, the last search's colors taken off first. What it found
 is kept (``MacromoleculeWorkspace.family_regions``), never searched again on load.
 """
 
@@ -40,7 +40,6 @@ from chemsuite.macromolecule.workspace import painting
 from chemsuite.macromolecule.workspace.regions import (
     FamilyRegions,
     Record,
-    ident,
     records_from,
     residues_of,
     stale,
@@ -142,43 +141,52 @@ def paint_all(ctx: ToolContext, records: list[Record], on: bool) -> None:
             toggle(ctx, place, on)
 
 
-def _covered(ctx: ToolContext, place) -> tuple[dict[int, int], list[dict[int, int]]]:
-    """What *place*'s paint covers, and what the other regions of its protein remember."""
-    kept = _regions(ctx)
-    record = place.record
-    name = ident(record.protein, record.chain, place.domain, place.region.key)
-    mine = kept.painted.setdefault(name, {})
-    prefix = f"{record.protein}\x1f"
-    others = [c for n, c in kept.painted.items() if n.startswith(prefix) and n != name]
-    return mine, others
+def _shown_beside(ctx: ToolContext, place: Place, *, inside: bool) -> list[Place]:
+    """The regions nested in *place* (*inside*), or those it is nested in, that show their
+    color; the smallest first."""
+    mine = set(place.region.uids)
+    found = []
+    for other in place.record.domains[place.domain].regions:
+        theirs = set(other.uids)
+        nested = theirs < mine if inside else mine < theirs
+        beside = Place(place.record, place.domain, other)
+        if theirs and nested and showing(ctx, beside):
+            found.append(beside)
+    return outer_first(found, on=False)
 
 
-def toggle(ctx: ToolContext, place, on: bool) -> None:
+def _less_nested(ctx: ToolContext, place: Place, shown: Display, residues: np.ndarray):
+    """*residues* of *place* but for those of a region nested in it that shows its own color."""
+    for inner in _shown_beside(ctx, place, inside=True):
+        residues = np.setdiff1d(residues, residues_of(shown.structure, inner.region))
+    return residues
+
+
+def toggle(ctx: ToolContext, place: Place, on: bool) -> None:
+    """Color *place*'s ribbon (a nested region that shows stays over it), or take the color
+    away."""
     session = macromolecule_workspace(ctx).session()
     found = _residues(ctx, place.record.protein, place.region)
     if found is None:
         return
-    _, residues = found
-    mine, others = _covered(ctx, place)
+    shown, residues = found
+    protein, rgb = place.record.protein, place.region.rgb
     if on:
-        painting.show(session, place.record.protein, residues, place.region.rgb, mine)
+        painting.show(session, protein, _less_nested(ctx, place, shown, residues), rgb)
     else:
-        painting.hide(session, place.record.protein, residues, place.region.rgb, mine, others)
+        around = _shown_beside(ctx, place, inside=False)
+        under = around[0].region.rgb if around else None
+        painting.hide(session, protein, residues, rgb, under)
 
 
 def showing(ctx: ToolContext, place: Place) -> bool:
-    """Whether *place*'s color shows on its protein: on every carbon of it, apart from those of
-    a region nested in it (the APE in the activation loop) that shows its own."""
+    """Whether *place*'s color shows on its protein's ribbon: on every residue of it, apart from
+    those of a region nested in it (the APE in the activation loop) that shows its own."""
     found = _residues(ctx, place.record.protein, place.region)
     if found is None:
         return False
     shown, residues = found
-    mine = set(place.region.uids)
-    for other in place.record.domains[place.domain].regions:
-        inner = Place(place.record, place.domain, other)
-        if other.uids and set(other.uids) < mine and showing(ctx, inner):
-            residues = np.setdiff1d(residues, residues_of(shown.structure, other))
-    return painting.showing(shown, residues, place.region.rgb)
+    return painting.showing(shown, _less_nested(ctx, place, shown, residues), place.region.rgb)
 
 
 def select(ctx: ToolContext, place) -> None:
@@ -263,7 +271,7 @@ def _look_changed(ctx: ToolContext, callback: Callable[[], None]) -> Callable[[]
 
 # -- the section --------------------------------------------------------------------------------
 def attach(ctx: ToolContext, viewer) -> Callable[[], None]:
-    """Put the Family Regions section at the foot of *viewer*'s proteins list; returns what
+    """Put the Annotate section at the foot of *viewer*'s proteins list; returns what
     takes it away again (when the viewer closes)."""
     calls = Calls(
         search=lambda: run_search(ctx),
@@ -282,14 +290,14 @@ def attach(ctx: ToolContext, viewer) -> Callable[[], None]:
 
 
 def section_of(ctx: ToolContext) -> RegionsSection | None:
-    """The open viewer's Family Regions section, if any."""
+    """The open viewer's Annotate section, if any."""
     viewer = ctx.find_panel(TOOL_ID, front=False)
     found = viewer.findChildren(RegionsSection) if viewer is not None else []
     return found[0] if found else None
 
 
 def family_regions(ctx: ToolContext):
-    """Structure ▸ Family Regions: search, unfold the section."""
+    """Structure ▸ Annotate: search, unfold the section."""
     section = section_of(ctx)
     if section is not None:
         section.unfold(True)

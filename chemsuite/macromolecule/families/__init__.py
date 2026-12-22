@@ -13,8 +13,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Family Regions, Qt-free: a protein chain recognized as a family member and its landmarks
-located (docs/FAMILY_PLAN.md).
+"""What Structure ▸ Annotate finds, Qt-free: a protein chain recognized as a family member
+and its landmarks located (docs/FAMILY_PLAN.md).
 
 Each chain is aligned to profiles built from shipped seed alignments (``data/``, written by
 ``scripts/build_families.py``); a hit's E-value decides membership, and each region, defined in

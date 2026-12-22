@@ -95,6 +95,7 @@ def test_the_table_only_opens_the_viewer(window) -> None:
         tool.PREPARE_ID,
         tool.INSPECT_ID,
         tool.PHARMACOPHORES_ID,
+        tool.SURFACES_ID,
         tool.POSES_ID,
         tool.SIMULATIONS_ID,
         tool.SYSTEMS_ID,
@@ -108,12 +109,14 @@ def test_the_table_only_opens_the_viewer(window) -> None:
     from chemsuite.macromolecule.ui.pharmacophores import PharmacophorePanel
     from chemsuite.macromolecule.ui.poses import PosesPanel
     from chemsuite.macromolecule.ui.restraints import RestraintsPanel
+    from chemsuite.macromolecule.ui.surfaces import SurfacesPanel
 
     assert SimulationsPanel.tool_id == tool.SIMULATIONS_ID
     assert SystemsPanel.tool_id == tool.SYSTEMS_ID
     assert RestraintsPanel.tool_id == tool.RESTRAINTS_ID
     assert AnalysisPanel.tool_id == tool.TRAJECTORY_ID
     assert PosesPanel.tool_id == tool.POSES_ID
+    assert SurfacesPanel.tool_id == tool.SURFACES_ID
     assert PharmacophorePanel.tool_id == tool.PHARMACOPHORES_ID
 
 
@@ -508,6 +511,22 @@ def test_the_panels_menu_opens_and_closes_the_viewers_panes(opened, qtbot) -> No
     pane("Restraints").trigger()
     qtbot.waitUntil(lambda: not pane("Restraints").isChecked())  # its dock is deleted later
     assert ToolContext(opened).find_panel(tool.RESTRAINTS_ID) is None
+
+
+def test_the_surfaces_pane_opens_docked_and_reopens_with_the_document(opened, qtbot) -> None:
+    from chemsuite.macromolecule.workspace import surfaces
+
+    ctx = ToolContext(opened)
+    panel = ctx.find_panel("protein")
+    next(a for a in menu_of(panel, "Display").actions() if a.text() == "Surfaces").trigger()
+    pane = ctx.find_panel(tool.SURFACES_ID)
+    assert tool.show_surfaces(ctx) is pane  # one pane, brought forward
+    kept = surfaces.of_chain(panel.session, "1ATP", 1)
+    assert pane.rows.topLevelItemCount() == 1
+    pane.choose([kept.key])
+    pane.frame()
+    entry = next(t for t in tool.TOOLS if t.id == tool.SURFACES_ID)
+    assert entry.restore(ctx, pane.state()) is pane
 
 
 def test_closed_panes_open_again_from_the_panels_menu(opened, qtbot) -> None:

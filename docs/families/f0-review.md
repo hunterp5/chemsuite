@@ -1,4 +1,4 @@
-# Family Regions F0 review: licences, benchmark, baseline, proposed gates
+# Annotate F0 review: licences, benchmark, baseline, proposed gates
 
 Part of [FAMILY_PLAN.md](../FAMILY_PLAN.md). Measured 2026-12-08. The licence decisions and
 the gates below were **approved by the user on 2026-12-09** and are frozen for F1.

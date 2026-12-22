@@ -120,8 +120,7 @@ def test_slow_parts_wait_for_the_schedule_when_deferred(store) -> None:
     session = WorkbenchSession(store, deferred=True)
     asked = []
     session.schedule = asked.append
-    session.select_text("polymer")
-    session.show_surface(True)
+    session.show_interactions(True)
     _scene = session.scene
     assert asked and asked[-1] == session.scene.displays
 

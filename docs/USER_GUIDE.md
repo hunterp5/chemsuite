@@ -2509,12 +2509,12 @@ own menus and the right-click menus:
   side chains, waters, ions…), **Chain ▸**, **Around ▸**, **Saved Selections ▸**, **Save
   Selection…** and **Clear Selection**.
 - **Display:** everything drawn. **Show**, **Hide**, **Color** and **Label** (on the
-  selection), **Hydrogens** (on every protein), **Surface ▸** and **Density ▸** (below),
+  selection), **Hydrogens** (on every protein), **Surfaces** and **Density ▸** (below),
   **Interactions ▸** (**Show Interactions**, and which types are drawn), **Torsions** (below)
   and **Measure ▸**.
 - **Structure:** **Prepare…**, **Inspect…**, **Minimize…**, **Superpose Proteins…** and
-  **Family Regions** (below).
-- **Ligand:** **Focus ▸** a ligand in its pocket, **Clear Focus**, **Pocket Surface ▸**,
+  **Annotate** (below).
+- **Ligand:** **Focus ▸** a ligand in its pocket, **Clear Focus**, **Pocket Surface**,
   **Dock…** and **Rescore Poses…** (below), **Pharmacophores** (below), **Ligands to Table** and
   **Interactions to Table** (below).
 - **Simulation:** **Build System…**, **Restraints** and **Simulate…**, then the **Systems** and
@@ -2526,8 +2526,8 @@ own menus and the right-click menus:
   table forward) and **Full Screen**. Background, projection and depth cue are saved with the
   document.
   - **Panels ▸** ticks what is open: the **Structures List**, **Preparation Report**,
-    **Inspect**, **Poses**, **Pharmacophores**, **Restraints**, **Systems**, **Simulations** and
-    **Trajectory Analysis**. Choosing one opens it, or closes it when it is open, so a closed
+    **Inspect**, **Poses**, **Surfaces**, **Pharmacophores**, **Restraints**, **Systems**,
+    **Simulations** and **Trajectory Analysis**. Choosing one opens it, or closes it when it is open, so a closed
     report or list of poses can be brought back. Preparation Report, Inspect and Poses open on
     the focused ligand's protein if it has one to show, else on a selected or visible protein
     that has; one with nothing to show is grayed out.
@@ -2582,7 +2582,7 @@ with the viewer; making the row current brings it back.
 **The viewer.** The structures list (tick a protein to show or hide it, a chain, ligand or group
 to include it in calculations; click a chain or ligand to select it) beside the 3D view, the gap
 between them dragged to resize as every gap in the window is. The list sits under a
-**Structures** header, as Family Regions does, and clicking the header folds it.
+**Structures** header, as Annotate does, and clicking the header folds it.
 
 **The workbench's status line** runs along its own foot, not the window's status bar, since that
 is where the work was done: what just happened at the left (prepared, docked, minimized,
@@ -2646,18 +2646,32 @@ aligned.
 - **Hydrogens** (all, polar or none) applies to every protein. A hydrogen is drawn as the
   atom it is bonded to is shown, so showing
   a residue as sticks shows its hydrogens too.
-- **Surface ▸** sets how the surfaces of the proteins with a selection are made and drawn (of
-  every visible protein when nothing is selected); its checks show the first of them.
-  - **Kind:** **Molecular (SES)**, the surface a water-sized probe rolling over the atoms
-    cannot pass (Connolly's; new surfaces are this kind); **Solvent Accessible (SAS)**, where
-    the probe's center can go; **Van der Waals**, the atoms' spheres; **Gaussian**, a smooth
-    skin over the atoms (quicker, and the kind of every surface in documents saved before
-    there were kinds, which open as they were).
-  - **Style:** **Solid**, **Mesh** (its wire frame) or **Dots**.
-  - **Color:** by any of the schemes above (by hydrophobicity at first), **By
-    Electrostatics** (below), or **Single Color…** for one color over the whole surface.
-    **Transparency:** opaque to 80%.
-  - **By Electrostatics** colors the surface by the Coulomb potential 1.4 Å above it (as
+- **Surfaces** (Display ▸ Surfaces, or View ▸ Panels) opens a pane beside the viewer that makes
+  and lists surfaces, as many per protein as you like. They are saved with the document.
+  - **New ▸ Whole Protein**, **Chain ▸** or **Selection** wraps those atoms on their own.
+    **Ligand Pocket ▸** a ligand (or the shown pose), and **Near Selection**, show the part of
+    the whole protein's surface near it, so a pocket has its real wall, open where the pocket
+    is open. A pocket's surface stays where it was made when you look at another ligand or
+    pose, and moves with its protein when proteins are superposed. A new surface looks like the
+    last one you made or changed; the first is colored by hydrophobicity. A whole protein,
+    chain or pocket leaves out ligands, ions and waters.
+  - **The list** has each protein with its surfaces under it. A surface's box shows or hides
+    it, and the protein's box all of its surfaces. **Duplicate** and **Remove** act on the
+    chosen rows; F2 renames one; double-click brings it into view. The right-click menu also
+    has **Select Atoms**. Hover over a name to see what the surface covers.
+  - **The settings under the list** are those of the chosen rows, several at once if you like
+    (choosing a protein's row chooses all of its surfaces). **Color:** any of the schemes
+    above, **Electrostatics** (below), or **Single Color…**. **Style:** **Solid**, **Mesh**
+    (its wire frame) or **Dots**. **Transparency:** opaque to 80%.
+  - **More Options** holds how the surface is made. **Kind:** **Molecular (SES)**, the surface
+    a water-sized probe rolling over the atoms cannot pass (Connolly's; the kind a new surface
+    is at first); **Solvent Accessible (SAS)**, where the probe's center can go; **Van der
+    Waals**, the atoms' spheres; **Gaussian**, a smooth skin over the atoms (quicker).
+    **Probe Radius** (1–2 Å; SES and SAS), **Quality** (Coarse, Normal or Fine: how fine the
+    grid it is made on is), **Smoothing** (Off, Low or High; not for Gaussian), and
+    **Distance**, how far from the ligand or selection a pocket's surface reaches (3, 5, 8 or
+    12 Å). A molecular surface of a large protein takes a few seconds, in the background.
+  - **Electrostatics** colors the surface by the Coulomb potential 1.4 Å above it (as
     ChimeraX does), red at −10 through white to blue at +10 kcal/(mol·e), with a dielectric of
     4r and the charges within 15 Å. Amino acids and nucleotides take Amber's charges (Cornell
     et al. 1995, as kept by ff14SB, from PDB2PQR's table) for the protonation states their
@@ -2667,15 +2681,11 @@ aligned.
     Ligands, glycans and residues the table lacks take Gasteiger charges: a prepared ligand in
     the protomer [Prepare](#prepare) chose, else in the form of its template, which may be
     neutral (ATP's phosphates are protonated there). Ions take their charge, or their usual
-    one when the file gives none (Na⁺, Mg²⁺, Zn²⁺, Cl⁻ …); waters none. The surface is white until the potential arrives (a
-    few seconds for a large protein, in the background); carving and Dots keep it.
-  - **Carve Around Selection ▸** 3, 5, 8 or 12 Å shows only the part of every protein's surface
-    near the selected atoms, whichever protein they belong to (a ligand or a pose); **Show
-    Whole Surface** undoes it. Carving cuts the surface already built, so it is immediate.
-  - **Probe Radius** (1–2 Å; SES and SAS), **Quality** (Coarse, Normal or Fine: how fine
-    the grid it is made on is) and **Smoothing** (Off, Low or High; not for Gaussian)
-    rebuild the surface. A molecular surface of a large protein takes a few seconds, in the
-    background.
+    one when the file gives none (Na⁺, Mg²⁺, Zn²⁺, Cl⁻ …); waters none. The surface is white
+    until the potential arrives (a few seconds for a large protein, in the background).
+  - **Show ▸ Surface** makes a surface of the selected atoms, and **Hide ▸ Surface** hides
+    every surface over any of them. A document saved when a protein had one surface and a
+    pocket skin opens with each as a row of the list, looking as it did.
 - **Interactions** draws dashed lines from the ligands (or the selection) to what they touch:
   hydrogen bonds (blue), salt bridges (magenta), π-stacking (green), cation–π (orange),
   hydrophobic contacts (grey), halogen bonds (cyan), metal contacts (light gold) and water bridges
@@ -2722,10 +2732,8 @@ aligned.
   molecules. A slice of
   depth around the pocket follows the camera, with the back of the pocket fading into the
   background; faded parts of the protein between you and the ligand are cut away, so a ribbon
-  never crosses in front of it. **Pocket Surface ▸ Show** in the same menu adds a see-through
-  skin over the pocket, colored by hydrophobicity (off unless turned on; a document keeps
-  the choice), and sets its **Style** and **Transparency**; the skin is of its protein's
-  surface kind. **Clear
+  never crosses in front of it. Focusing adds no surface: **Pocket Surface** in the same menu
+  makes one of the pocket (see **Surfaces** above), or shows or hides the one it has. **Clear
   Focus** undoes the fading.
 - **Measure ▸ Distance / Angle / Dihedral**, then click two, three or four atoms. Esc stops
   measuring.
@@ -3177,8 +3185,8 @@ reopens as stopped, and can be resumed from its last checkpoint.
 **Play** shows the chosen run's frames on its protein in the viewer, and the models bar
 steps through them. The bar works as it does for NMR models: arrows, `[` and `]`, a frame's
 number, the slider, or Play to loop. Beside the count is the simulated time of the frame shown.
-The protein keeps its look (styles, colors, selection, surface), and its cartoon, surface and
-interactions follow the frame. Selecting by distance and **Focus Ligand** use the frame shown.
+The protein keeps its look (styles, colors, selection, surfaces), and its cartoon, ticked
+surfaces and interactions follow the frame. Selecting by distance and **Focus Ligand** use the frame shown.
 Tools that work on the structure, such as Minimize, Dock or another Simulate, still use the
 structure itself, never a frame.
 
@@ -3761,11 +3769,11 @@ A protein whose preparation is still under review in **Inspect** cannot be moved
 review is applied or discarded. The status line gives each fit's RMSD and how many Cα pairs
 it kept, and the alignment each fit used is kept with the document.
 
-### Family Regions
+### Annotate
 
-**Structure ▸ Family Regions** recognizes protein kinase domains in the chains of every protein in
-the viewer, colors their landmarks and lists them in the **Family Regions** section at the foot
-of the proteins list. It
+**Structure ▸ Annotate** recognizes protein kinase domains in the chains of every protein in
+the viewer, colors their landmarks on the ribbon and lists them in the **Annotate** section at
+the foot of the proteins list. It
 works offline on any structure, including a crystal structure, an AlphaFold model, a mutant or
 a fragment of the domain. Each chain is aligned to profiles built from Pfam's kinase seed
 alignments (Pkinase and PK_Tyr_Ser-Thr), which ship with chemsuite.
@@ -3816,9 +3824,9 @@ shows its own.
   - BLAminus was right every time;
   - αC agrees for 99.2%.
 
-**Searching.** **Structure ▸ Family Regions**, or **Search** in the section, searches every
-protein. Each protein's new results replace its old ones: the last search's colors are given
-back first, then every region found is colored. A result is dropped if its protein was edited
+**Searching.** **Structure ▸ Annotate**, or **Search** in the section, searches every
+protein. Each protein's new results replace its old ones: the last search's colors are taken
+off first, then every region found is colored. A result is dropped if its protein was edited
 while the search ran. The status line says what was found. Results are kept with the document
 and never worked out again on opening, so an old document shows what was found when it was
 saved.
@@ -3838,9 +3846,10 @@ folds it, and the divider above it sets its height. It lists protein · chain, t
   ⚠ **sequence changed**, and its regions cannot be colored until it is searched again.
 
 **Coloring and selecting.**
-- **Tick a region** to color its residues' carbons; their nitrogens, oxygens and sulfurs keep
-  their own colors. Untick it to give the carbons back the colors they had.
-  - A color you gave some of those atoms since is kept.
+- **Tick a region** to color its ribbon. Only the ribbon changes: side chains and every other
+  atom keep their own colors, so a pocket stays readable. Untick it to give the ribbon back the
+  color it had.
+  - A color you give a residue afterwards shows on its ribbon too, in place of the region's.
   - A region inside another (the αC Glu in the αC helix, the APE in the activation loop)
     shows over it, both stay ticked, and unticking the inner one gives back the outer one's
     color.
@@ -3848,8 +3857,9 @@ folds it, and the divider above it sets its height. It lists protein · chain, t
   All** takes them all away.
 - **The boxes follow the colors.** Coloring by a scheme over a region unticks it.
 - **Click** a region to select its residues; **double-click** to frame them.
-- **Saved with the document.** The colors are saved as the protein's own colors and the regions
-  with the document, so it reopens exactly as it was.
+- **Saved with the document.** The colors and the regions are saved with the document. A document
+  from before regions colored the ribbon alone opens with its regions' colors moved from the
+  carbons to the ribbon.
 
 ### Pharmacophores
 
@@ -3885,7 +3895,7 @@ ligand's protein and chosen, so the next click adds to it. Clicking a point the 
 already has does nothing. The points of the chosen pharmacophore's features are drawn lit. A
 click with **Shift**, **Ctrl** or **Alt** held selects the atom under a point as usual, which is
 how you pick atoms for **Add Feature** or **Build… ▸ Selection** while the points are shown.
-**Annotate** in the panel turns the points on and off, and is kept with the document.
+**Show Points** in the panel turns the points on and off, and is kept with the document.
 
 **Build…** in the panel builds a whole pharmacophore at once from the ligand the pocket is
 showing — the focused ligand, or the 3D ligand of the table's current row while its pose is

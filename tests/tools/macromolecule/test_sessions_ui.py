@@ -57,6 +57,7 @@ def test_a_saved_session_opens_again_in_place_of_what_is_there(opened, qtbot, tm
     assert table.history.undo_label == "Open kinase.cspx"
     assert session.named.keys() == {"site"}
     assert session.display("1ATP").state() == looks
+    assert [(r.protein, r.name) for r in session.surfaces] == [("1ATP", "Selection")]
 
 
 def test_a_session_added_beside_the_same_structure_gets_new_ids(opened, qtbot, tmp_path) -> None:
@@ -128,6 +129,7 @@ def test_clear_session_asks_once_about_rows_and_undoes_in_one_step(with_rows, mo
     table.undo()
     assert list(session_files.structures(ctx)) == ["1ATP"] and len(table.oids) == rows
     assert session.display("1ATP").state() == looks  # back as it looked
+    assert len(session.surfaces.of("1ATP")) == 1
 
 
 def test_rename_keeps_the_id_and_undoes(opened) -> None:
@@ -153,6 +155,8 @@ def test_duplicate_copies_the_look_and_the_record(opened) -> None:
     assert new == "1ATP-copy" and list(session_files.structures(ctx)) == ["1ATP", new]
     original, copy = session.display("1ATP"), session.display(new)
     assert copy.state() == original.state()
+    (mine,), (its,) = session.surfaces.of("1ATP"), session.surfaces.of(new)
+    assert its.atoms == mine.atoms and its.key != mine.key
     copied = workspace.prepared(new)
     assert copied is not None and copied.protein == new and copied.ph == 7.0
     assert opened.workspace.table.history.undo_label == "Duplicate 1ATP"

@@ -16,7 +16,7 @@
 """How each protein in a view is shown, and all of them as one scene.
 
 A :class:`Display` holds one structure's representation: a style per atom, which residues
-show as cartoon and which atoms make up a surface, colours, the selection and the ghosted
+show as cartoon, colours, the selection and the ghosted
 atoms, the alternate locations chosen and which model is shown (an NMR model). It builds its
 geometry and
 meshes only when what they depend on changed (each part has its own version), so a selection
@@ -30,7 +30,7 @@ never writes a trajectory into the document. Tools that act on the structure (mi
 read ``structure`` and ``model`` and so never run on a frame.
 
 A display that *defers* (the viewer has a way to run work in the background) never builds its
-slow parts inline: surfaces, interactions and the cartoon of a large protein. It draws the last
+slow parts inline: interactions and the cartoon of a large protein. It draws the last
 one it accepted while :meth:`Display.pending` hands out the work (a :class:`Build`, whose
 arguments are copies taken when it was asked for) and :meth:`Display.accept` takes a result
 only if that part has not changed since. Without deferring, everything builds inline, as
@@ -59,35 +59,16 @@ from ..structure.fetch import holds_plddt
 from ..structure.model import AMINO, NUCLEIC, Structure
 from . import cartoon as cartoons
 from . import colours as schemes
-from . import electrostatics
 from . import mesh as meshes
 from . import scene as scenes
-from . import surface as surfaces
 
-#: how see-through a surface is drawn (0 opaque, 1 invisible), and the choices offered
-SURFACE_TRANSPARENCY = 0.4
-TRANSPARENCIES = (0.0, 0.2, 0.4, 0.6, 0.8)
-#: a surface's scheme for one color (``surface_rgb``) over the whole surface
-FLAT = "flat"
-FLAT_RGB = (0.85, 0.85, 0.85)
-#: a surface's scheme for its electrostatic potential, per vertex (the ``potential`` part)
-ELECTROSTATICS = "electrostatics"
-#: how far (Å) a carved surface reaches from the atoms it was carved around, and the choices
-CARVE_DISTANCE = 5.0
-CARVE_DISTANCES = (3.0, 5.0, 8.0, 12.0)
-#: how a surface is drawn: filled, as its wire frame, or as dots
-SOLID, MESH, DOTS = "solid", "mesh", "dots"
-SURFACE_STYLES = {SOLID: "Solid", MESH: "Mesh", DOTS: "Dots"}
 #: the parts a deferring display builds in the background
-DEFERRED = ("surface", "pocket", "interactions", "cartoon", "potential")
+DEFERRED = ("interactions", "cartoon")
 #: a cartoon of more residues than this is built in the background
 LARGE_CARTOON = 2000
 _EMPTY: dict[str, Callable[[], Any]] = {
-    "surface": meshes.Mesh.empty,
-    "pocket": meshes.Mesh.empty,
     "cartoon": meshes.Mesh.empty,
     "interactions": contacts.Interactions.empty,
-    "potential": lambda: electrostatics.Potential(meshes.Mesh.empty(), np.zeros(0, np.float32)),
 }
 
 
@@ -112,19 +93,10 @@ class Display:
     structure: Structure
     visible: bool = True
     scheme: str = schemes.ELEMENT
-    surface_scheme: str = schemes.HYDROPHOBICITY
     altlocs: dict[int, str] = field(default_factory=dict)
     model: int = 0  # which of the structure's coordinate sets is shown
     deferred: bool = False  # slow parts are built through pending() and accept()
     hydrogens: str = POLAR_H  # which hydrogens are drawn: all, polar, none
-    transparency: float = SURFACE_TRANSPARENCY  # of the surface
-    surface_options: surfaces.SurfaceOptions = surfaces.DEFAULT_OPTIONS  # also the pocket's
-    surface_rgb: tuple[float, float, float] = FLAT_RGB  # the surface's color when FLAT
-    pocket_transparency: float = SURFACE_TRANSPARENCY
-    carve_points: np.ndarray | None = None  # float32 (k, 3): the surface shown near these only
-    carve_distance: float = CARVE_DISTANCE
-    surface_style: str = SOLID
-    pocket_style: str = SOLID
     #: interaction kinds (:mod:`..chem.interactions`) left out of the drawing
     hidden_kinds: frozenset[int] = frozenset()
     #: a run's frames playing over the structure (float32 (k, n, 3), the structure's atom
@@ -140,8 +112,8 @@ class Display:
     wanted: tuple[str, int] | None = field(default=None, init=False)
     styles: np.ndarray = field(init=False)
     cartoon: np.ndarray = field(init=False)  # bool per residue
-    surface: np.ndarray = field(init=False)  # bool per atom
-    pocket: np.ndarray = field(init=False)  # bool per atom: the focused pocket's skin
+    #: int64 per residue: its ribbon's own color as 0xRRGGBB, or -1 to follow its atoms'
+    ribbon: np.ndarray = field(init=False)
     colours: np.ndarray = field(init=False)  # rgba per atom
     selected: np.ndarray = field(init=False)  # bool per atom
     ghost: np.ndarray = field(init=False)  # bool per atom
@@ -151,11 +123,6 @@ class Display:
     excluded: np.ndarray = field(init=False)
     _cache: dict = field(default_factory=dict, init=False, repr=False)
     _latest: dict = field(default_factory=dict, init=False, repr=False)  # last built, per part
-    _rgba: dict = field(default_factory=dict, init=False, repr=False)  # surface and pocket colors
-    #: (whole, how, carved, each carved vertex's in the whole)
-    _carved: tuple | None = field(default=None, init=False, repr=False)
-    #: per part: (mesh, dots, each dot vertex's in the mesh)
-    _dotted: dict = field(default_factory=dict, init=False, repr=False)
     _versions: dict = field(init=False, repr=False)
     _positioned: tuple[int, Structure] | None = field(default=None, init=False, repr=False)
 
@@ -163,25 +130,21 @@ class Display:
         s = self.structure
         polymer = np.isin(s.res_kind, (AMINO, NUCLEIC))
         self.cartoon = polymer.copy()
+        self.ribbon = np.full(s.n_residues, -1, np.int64)
         self.excluded = np.zeros(s.n_atoms, bool)
         self.styles = scenes.default_styles(s, self.located, cartoon=bool(polymer.any()))
-        self.surface = np.zeros(s.n_atoms, bool)
-        self.pocket = np.zeros(s.n_atoms, bool)
         if self.scheme == schemes.ELEMENT and holds_plddt(s):
             self.scheme = schemes.CONFIDENCE  # a predicted model opens showing its confidence
         self.colours = schemes.colour(s, self.scheme)
         self.selected = np.zeros(s.n_atoms, bool)
         self.ghost = np.zeros(s.n_atoms, bool)
         self.query = np.zeros(s.n_atoms, bool)
-        self._versions = {"geometry": 0, "cartoon": 0, "surface": 0, "pocket": 0, "trace": 0,
-                          "interactions": 0, "potential": 0}  # fmt: skip
+        self._versions = {"geometry": 0, "cartoon": 0, "trace": 0, "interactions": 0}
 
     # what changed
     def touch(self, *parts: str) -> None:
         for part in parts:
             self._versions[part] += 1
-            if part == "surface":  # the potential is of the surface's vertices
-                self._versions["potential"] += 1
 
     @property
     def located(self) -> np.ndarray:
@@ -201,7 +164,7 @@ class Display:
             return False
         self.excluded = mask.copy()
         self.selected &= ~mask
-        self.touch("geometry", "cartoon", "surface", "pocket", "trace", "interactions")
+        self.touch("geometry", "cartoon", "trace", "interactions")
         return True
 
     @property
@@ -230,7 +193,7 @@ class Display:
         if not 0 <= model < self.n_models or model == self.model:
             return False
         self.model = model
-        self.touch("geometry", "cartoon", "surface", "pocket", "interactions")
+        self.touch("geometry", "cartoon", "interactions")
         return True
 
     # a run's frames
@@ -254,7 +217,7 @@ class Display:
         self.played_saved = saved
         self.frame = min(max(frame, 0), len(frames) - 1)
         self.wanted, self._positioned = None, None
-        self.touch("geometry", "cartoon", "surface", "pocket", "interactions")
+        self.touch("geometry", "cartoon", "interactions")
 
     def extend(self, more: np.ndarray) -> bool:
         """Add frames a run has written since; False when none was playing or none came."""
@@ -268,7 +231,7 @@ class Display:
         if self.frames is None or not 0 <= frame < len(self.frames) or frame == self.frame:
             return False
         self.frame = frame
-        self.touch("geometry", "cartoon", "surface", "pocket", "interactions")
+        self.touch("geometry", "cartoon", "interactions")
         return True
 
     def stop_playing(self) -> bool:
@@ -277,7 +240,7 @@ class Display:
             return False
         self.frames, self.frame, self.frame_ps, self.played = None, 0, 0.0, ""
         self._positioned = None
-        self.touch("geometry", "cartoon", "surface", "pocket", "interactions")
+        self.touch("geometry", "cartoon", "interactions")
         return True
 
     # representations
@@ -293,81 +256,41 @@ class Display:
         self.cartoon[residues[polymer]] = on
         self.touch("cartoon")
 
-    def show_surface(self, atoms: np.ndarray, on: bool = True) -> None:
-        heavy = self.structure.element != 1
-        self.surface[atoms & heavy & self.located] = on
-        self.touch("surface")
-
-    def show_pocket(self, atoms: np.ndarray | None) -> None:
-        """Draw a skin over these atoms (a focused ligand's pocket), or none."""
-        heavy = self.structure.element != 1
-        pocket = np.zeros(self.structure.n_atoms, bool) if atoms is None else atoms & heavy
-        if not np.array_equal(pocket, self.pocket):
-            self.pocket = pocket
-            self.touch("pocket")
-
     def show_hydrogens(self, which: str) -> None:
         """Draw all, the polar or no hydrogens (each as its heavy atom is shown)."""
         if which in HYDROGENS and which != self.hydrogens:
             self.hydrogens = which
             self.touch("geometry")
 
-    def surface_alpha(self) -> float:
-        return 1.0 - self.transparency
-
-    def surface_colours(self, pocket: bool = False) -> np.ndarray:
-        """Per atom, the surface's colors (a pocket's: hydrophobicity) at its alpha; kept, one
-        set each for the surface and the pocket, as they change only with the scheme, the flat
-        color or the transparency (do not modify)."""
-        if pocket:
-            key = ("pocket", schemes.HYDROPHOBICITY, None, 1.0 - self.pocket_transparency)
-        else:
-            # one color: the flat one, or white under an electrostatic potential's colors
-            flat = {FLAT: self.surface_rgb, ELECTROSTATICS: (1.0, 1.0, 1.0)}.get(
-                self.surface_scheme
-            )
-            key = ("surface", self.surface_scheme, flat, self.surface_alpha())
-        rgba = self._rgba.get(key)
-        if rgba is None:
-            if key[2] is not None:
-                rgba = np.empty((self.structure.n_atoms, 4), np.float32)
-                rgba[:, :3] = key[2]
-            else:
-                rgba = schemes.colour(self.structure, key[1])
-            rgba[:, 3] = key[3]
-            self._rgba = {key: rgba, **{k: v for k, v in self._rgba.items() if k[0] != key[0]}}
-        return rgba
-
-    def colour_surface(self, scheme: str, rgb: tuple[float, float, float] | None = None) -> None:
-        """Color the surface by a scheme, or (FLAT) all in *rgb* (the last one, when None)."""
-        if scheme in schemes.SCHEMES or scheme in (FLAT, ELECTROSTATICS):
-            self.surface_scheme = scheme
-            if rgb is not None:
-                self.surface_rgb = tuple(float(c) for c in rgb)
-
-    def set_surface_options(self, options: surfaces.SurfaceOptions) -> None:
-        """How the surface (and the pocket's skin) is made: rebuilt when it changes."""
-        if options != self.surface_options:
-            self.surface_options = options
-            self.touch("surface", "pocket")
-
-    def carve_surface(self, points: np.ndarray | None, distance: float = CARVE_DISTANCE) -> None:
-        """Show the surface only within *distance* Å of *points* (None or none: all of it).
-        Carving rebuilds nothing; it cuts the built surface."""
-        points = None if points is None else np.asarray(points, np.float32).reshape(-1, 3)
-        self.carve_points = points.copy() if points is not None and len(points) else None
-        self.carve_distance = float(distance)
-
     def colour_by(self, scheme: str, atoms: np.ndarray | None = None) -> None:
         coloured = schemes.colour(self.structure, scheme)
         if atoms is None:
             self.scheme = scheme
             self.colours = coloured
+            self.ribbon[:] = -1
         else:
             self.colours[atoms] = coloured[atoms]
+            self._follow_atoms(atoms)
 
-    def colour(self, atoms: np.ndarray, rgb: tuple[float, float, float]) -> None:
+    def colour(self, atoms: np.ndarray, rgb: tuple[float, float, float] | np.ndarray) -> None:
+        """Color these atoms (a mask or indices) in *rgb*, one for all or a row each."""
         self.colours[atoms, :3] = rgb
+        self._follow_atoms(atoms)
+
+    def _follow_atoms(self, atoms: np.ndarray) -> None:
+        """A residue whose ribbon atom was just colored drops its ribbon's own color, so the
+        color given shows on both."""
+        coloured = np.zeros(self.structure.n_atoms, bool)
+        coloured[atoms] = True
+        self.ribbon[coloured[self._ribbon_atoms()]] = -1
+
+    def _ribbon_atoms(self) -> np.ndarray:
+        """Per residue, the atom its ribbon takes its color from: its trace atom, or else its
+        first."""
+        out = self.structure.res_start[:-1].copy()
+        residues, atoms = self._part("trace")
+        out[residues] = atoms
+        return out
 
     def choose_altloc(self, residue: int, letter: str) -> None:
         was = self.located
@@ -384,9 +307,7 @@ class Display:
                 )
                 self.styles[i] = self.styles[span.start + twins[0]] if len(twins) else 0
         self.styles[~now] = scenes.HIDDEN
-        self.surface &= now
-        self.pocket &= now
-        self.touch("geometry", "cartoon", "surface", "pocket", "trace", "interactions")
+        self.touch("geometry", "cartoon", "trace", "interactions")
 
     def show_interactions(self, atoms: np.ndarray | None) -> None:
         """Show the interactions of these atoms with the rest (None: none)."""
@@ -402,14 +323,8 @@ class Display:
             return scenes.geometry, (s, styles, model)
         if part == "cartoon":
             return cartoons.build, (s, np.flatnonzero(self.cartoon), model, self.active)
-        if part in ("surface", "pocket"):
-            atoms = (self.surface if part == "surface" else self.pocket) & ~self.excluded
-            return surfaces.build, (s, np.flatnonzero(atoms), model, self.surface_options)
         if part == "trace":
             return cartoons.trace, (self.structure, self.active)
-        if part == "potential":
-            return electrostatics.surface_potential, (s, self._part("surface"), model,
-                                                      self.active)  # fmt: skip
         return contacts.find, (s, self.query.copy(), self.active, model)
 
     def _inline(self, part: str, args: tuple) -> bool:
@@ -418,8 +333,6 @@ class Display:
             return True
         if part == "cartoon":
             return len(args[1]) <= LARGE_CARTOON
-        if part in ("surface", "pocket", "potential"):
-            return not len(args[1])
         return False
 
     def _part(self, part: str) -> Any:
@@ -446,8 +359,6 @@ class Display:
         for part in DEFERRED:
             if part == "interactions" and not self.query.any():
                 continue
-            if part == "potential" and not self._potential_due():
-                continue
             version = self._versions[part]
             if (part, version) in self._cache:
                 continue
@@ -469,67 +380,6 @@ class Display:
 
     def cartoon_mesh(self) -> meshes.Mesh:
         return self._part("cartoon")
-
-    def surface_mesh(self) -> meshes.Mesh:
-        """The surface as shown: carved, when it is, from the last one built."""
-        return self._carve()[0]
-
-    def _carve(self) -> tuple[meshes.Mesh, np.ndarray | None]:
-        """The surface as shown, and each of its vertices' in the whole surface (None when it
-        is the whole)."""
-        whole = self._part("surface")
-        if self.carve_points is None:
-            return whole, None
-        how = (self.carve_points.tobytes(), self.carve_distance)
-        if self._carved is None or self._carved[0] is not whole or self._carved[1] != how:
-            carved, used = meshes.carved(whole, self.carve_points, self.carve_distance)
-            self._carved = (whole, how, carved, used)
-        return self._carved[2], self._carved[3]
-
-    def pocket_mesh(self) -> meshes.Mesh:
-        return self._part("pocket")
-
-    def drawn_mesh(self, pocket: bool = False) -> tuple[meshes.Mesh, str]:
-        """The surface (or the pocket's skin) and its style, as drawn: a dotted one as its
-        dots (kept until the surface changes); a wire frame is drawn from the mesh itself."""
-        mesh, style, _source = self._drawn(pocket)
-        return mesh, style
-
-    def _drawn(self, pocket: bool) -> tuple[meshes.Mesh, str, np.ndarray | None]:
-        """:meth:`drawn_mesh`, and each vertex's in the whole surface (None: the same)."""
-        part, style = ("pocket", self.pocket_style) if pocket else ("surface", self.surface_style)
-        mesh, source = (self.pocket_mesh(), None) if pocket else self._carve()
-        if style != DOTS or not len(mesh):
-            return mesh, style, source
-        kept = self._dotted.get(part)
-        if kept is None or kept[0] is not mesh:
-            kept = self._dotted[part] = (mesh, *meshes.dotted(mesh))
-        dots, of = kept[1], kept[2]
-        return dots, style, of if source is None else source[of]
-
-    def drawn_potential(self, pocket: bool = False) -> np.ndarray | None:
-        """Per vertex of the drawn surface, its electrostatic potential when the surface is
-        colored by it (0, white, until it is computed); None otherwise."""
-        if pocket or self.surface_scheme != ELECTROSTATICS:
-            return None
-        mesh, _style, source = self._drawn(False)
-        whole = self._part("surface")
-        found = self._part("potential")
-        values = found.values if found.mesh is whole else np.zeros(len(whole), np.float32)
-        return values if source is None else values[source]
-
-    def _potential_due(self) -> bool:
-        """Whether the potential is wanted and its surface is built (it is of that surface)."""
-        if self.surface_scheme != ELECTROSTATICS:
-            return False
-        return ("surface", self._versions["surface"]) in self._cache
-
-    def set_surface_style(self, style: str, pocket: bool = False) -> None:
-        if style in SURFACE_STYLES:
-            if pocket:
-                self.pocket_style = style
-            else:
-                self.surface_style = style
 
     def trace(self) -> tuple[np.ndarray, np.ndarray]:
         """Cartoon residues and their trace atoms (what picks the cartoon)."""
@@ -553,12 +403,14 @@ class Display:
         return scenes.flags(self.structure.n_atoms, selected=self.selected, ghost=self.ghost)
 
     def residue_look(self) -> tuple[np.ndarray, np.ndarray]:
-        """Colour and flags per residue, for the cartoon: the trace atom's colour (or the
-        residue's first atom's), selected when any of its atoms is."""
+        """Colour and flags per residue, for the cartoon: its ribbon's own colour, or else its
+        trace atom's (or first atom's); selected when any of its atoms is."""
         s = self.structure
         colour = self.colours[s.res_start[:-1]].copy()
         residues, atoms = self.trace()
         colour[residues] = self.colours[atoms]
+        own = self.ribbon >= 0
+        colour[own, :3] = _unpacked(self.ribbon[own])
         flags = np.zeros(s.n_residues, np.float32)
         flags[np.unique(s.residue_of[self.selected])] += scenes.SELECTED
         flags[np.unique(s.residue_of[self.ghost])] += scenes.GHOST
@@ -571,12 +423,7 @@ class Display:
         Atoms new to this structure (brought back by an undo) keep the default look; an atom
         whose element changed takes its scheme's colour."""
         s, o = self.structure, old.structure
-        self.visible, self.scheme, self.surface_scheme = old.visible, old.scheme, old.surface_scheme
-        self.hydrogens, self.transparency = old.hydrogens, old.transparency
-        self.surface_options, self.surface_rgb = old.surface_options, old.surface_rgb
-        self.pocket_transparency = old.pocket_transparency
-        self.carve_points, self.carve_distance = old.carve_points, old.carve_distance
-        self.surface_style, self.pocket_style = old.surface_style, old.pocket_style
+        self.visible, self.scheme, self.hydrogens = old.visible, old.scheme, old.hydrogens
         self.hidden_kinds = old.hidden_kinds
         self.model = old.model if old.model < self.n_models else 0
         source = o.indices(s.uid)  # each atom's index in the old structure, or -1
@@ -589,8 +436,8 @@ class Display:
                         if r in residue_now}  # fmt: skip
         carried = old_residue >= 0
         self.cartoon[carried] = old.cartoon[old_residue[carried]]
+        self.ribbon[carried] = old.ribbon[old_residue[carried]]
         self.styles[kept] = old.styles[was]
-        self.surface[kept] = old.surface[was]
         self.query[kept] = old.query[was]
         self.selected[kept] = old.selected[was]
         self.colours = schemes.colour(s, self.scheme)
@@ -598,30 +445,20 @@ class Display:
         same[kept] = s.element[kept] == o.element[was]
         self.colours[same] = old.colours[source[same]]
         self.styles[~self.located] = scenes.HIDDEN
-        self.surface &= self.located
-        self.touch("geometry", "cartoon", "surface", "pocket", "trace", "interactions")
+        self.touch("geometry", "cartoon", "trace", "interactions")
 
     # saving
     def state(self) -> dict:
         return {
             "visible": self.visible,
             "scheme": self.scheme,
-            "surface_scheme": self.surface_scheme,
             "altlocs": {str(k): v for k, v in self.altlocs.items()},
             "model": self.model,
             **self._played_state(),
             "hydrogens": self.hydrogens,
-            "transparency": self.transparency,
-            "surface_options": self.surface_options.state(),
-            "surface_rgb": list(self.surface_rgb),
-            "pocket_transparency": self.pocket_transparency,
-            "carve": None if self.carve_points is None else np.round(self.carve_points, 3).tolist(),
-            "carve_distance": self.carve_distance,
-            "surface_style": self.surface_style,
-            "pocket_style": self.pocket_style,
             "styles": runs(self.styles),
             "cartoon": runs(self.cartoon.astype(np.uint8)),
-            "surface": runs(self.surface.astype(np.uint8)),
+            "ribbon": runs(self.ribbon),
             "interactions": runs(self.query.astype(np.uint8)),
             "hidden_interactions": sorted(self.hidden_kinds),
             "custom_colours": runs(self._custom_colours()),
@@ -653,31 +490,16 @@ class Display:
         self.wanted = _wanted(state.get("played"))
         hydrogens = state.get("hydrogens", POLAR_H)
         self.hydrogens = hydrogens if hydrogens in HYDROGENS else POLAR_H
-        self.transparency = _fraction(state.get("transparency"), SURFACE_TRANSPARENCY)
-        self.pocket_transparency = _fraction(state.get("pocket_transparency"), self.transparency)
-        # a document saved before surfaces had kinds drew the Gaussian
-        self.surface_options = surfaces.SurfaceOptions.from_state(state.get("surface_options"))
-        rgb = state.get("surface_rgb")
-        if _numbers(rgb, 3) and all(0 <= c <= 1 for c in rgb):
-            self.surface_rgb = (float(rgb[0]), float(rgb[1]), float(rgb[2]))
-        carve = state.get("carve")
-        points = [p for p in carve if _numbers(p, 3)] if isinstance(carve, list) else []
-        self.carve_points = np.array(points, np.float32).reshape(-1, 3) if points else None
-        distance = state.get("carve_distance")
-        valid = isinstance(distance, int | float) and 0 < distance <= 50
-        self.carve_distance = float(distance) if valid else CARVE_DISTANCE
-        style, pocket_style = state.get("surface_style"), state.get("pocket_style")
-        self.surface_style = style if style in SURFACE_STYLES else SOLID
-        self.pocket_style = pocket_style if pocket_style in SURFACE_STYLES else SOLID
         styles = unruns(state.get("styles"), n)
         if styles is not None:
             self.styles = styles.astype(np.uint8)
         cartoon = unruns(state.get("cartoon"), r)
         if cartoon is not None:
             self.cartoon = cartoon.astype(bool)
-        surface = unruns(state.get("surface"), n)
-        if surface is not None:
-            self.surface = surface.astype(bool)
+        ribbon = unruns(state.get("ribbon"), r)
+        self.ribbon = np.full(r, -1, np.int64)
+        if ribbon is not None:
+            self.ribbon = np.where(ribbon >= 0, ribbon & 0xFFFFFF, -1)
         query = unruns(state.get("interactions"), n)
         self.query = np.zeros(n, bool) if query is None else query.astype(bool)
         hidden = state.get("hidden_interactions")
@@ -690,12 +512,13 @@ class Display:
         own = unruns(state.get("custom_colours"), n)
         if own is not None:
             given = own >= 0
-            rgb = own[given] & 0xFFFFFF
-            self.colours[given, :3] = np.stack([rgb >> 16, rgb >> 8 & 255, rgb & 255], 1) / 255
-        surface_scheme = str(state.get("surface_scheme", self.surface_scheme))
-        if surface_scheme in schemes.SCHEMES or surface_scheme in (FLAT, ELECTROSTATICS):
-            self.surface_scheme = surface_scheme
-        self.touch("geometry", "cartoon", "surface", "pocket", "interactions")
+            self.colours[given, :3] = _unpacked(own[given] & 0xFFFFFF)
+        self.touch("geometry", "cartoon", "interactions")
+
+
+def _unpacked(rgb: np.ndarray) -> np.ndarray:
+    """Colors as 0xRRGGBB, as rows of 0–1."""
+    return np.stack([rgb >> 16, rgb >> 8 & 255, rgb & 255], 1) / 255
 
 
 def _wanted(saved: object) -> tuple[str, int] | None:
@@ -707,18 +530,6 @@ def _wanted(saved: object) -> tuple[str, int] | None:
         return None
     whole = isinstance(frame, int) and not isinstance(frame, bool) and frame >= 0
     return run, frame if whole else 0
-
-
-def _fraction(value: object, default: float) -> float:
-    """A saved transparency: a number from 0 to under 1, else *default*."""
-    valid = isinstance(value, int | float) and not isinstance(value, bool) and 0 <= value < 1
-    return float(value) if valid else default
-
-
-def _numbers(value: object, count: int) -> bool:
-    if not isinstance(value, list) or len(value) != count:
-        return False
-    return all(isinstance(v, int | float) and not isinstance(v, bool) for v in value)
 
 
 def runs(values: np.ndarray) -> list[int]:
@@ -753,23 +564,11 @@ class Scene:
     cylinder_look: np.ndarray
     cartoon: meshes.Mesh  # owners: global residues
     cartoon_look: np.ndarray
-    surface: meshes.Mesh  # owners: global atoms
-    surface_look: np.ndarray
-    pocket: meshes.Mesh  # owners: global atoms
-    pocket_look: np.ndarray
     pick_atoms: np.ndarray  # global atoms of the cartoon trace
     pick_centres: np.ndarray
     interactions: tuple[contacts.Interactions, ...] = ()  # per display
     lines: meshes.Mesh = field(default_factory=meshes.Mesh.empty)  # owners: global atoms
     lines_look: np.ndarray = field(default_factory=lambda: np.zeros((0, meshes.LOOK_FLOATS)))
-    #: the surfaces and pocket skins drawn as wire frames (owners: global atoms)
-    surface_wire: meshes.Mesh = field(default_factory=meshes.Mesh.empty)
-    surface_wire_look: np.ndarray = field(default_factory=lambda: _no_look())
-    pocket_wire: meshes.Mesh = field(default_factory=meshes.Mesh.empty)
-    pocket_wire_look: np.ndarray = field(default_factory=lambda: _no_look())
-    #: per vertex of surface and surface_wire, the potential that colors it (NaN: by scheme)
-    surface_potential: np.ndarray = field(default_factory=lambda: np.zeros(0, np.float32))
-    surface_wire_potential: np.ndarray = field(default_factory=lambda: np.zeros(0, np.float32))
 
     def locate(self, atom: int) -> tuple[Display, int] | None:
         """The display and its own atom index for a global atom index."""
@@ -806,8 +605,6 @@ def compose(displays: list[Display] | tuple[Display, ...]) -> Scene:
     looks = [d.residue_look() for d in shown]
     residue_colours = _cat([c for c, _ in looks], np.float32, 4)
     residue_flags = _cat([f for _, f in looks], np.float32)
-    surface, surface_wire, potential, wire_potential = _drawn(shown, atom_offsets, pocket=False)
-    pocket, pocket_wire, _, _ = _drawn(shown, atom_offsets, pocket=True)
     traces = [d.trace()[1] for d in shown]
     pick_atoms = _cat([t + o for t, o in zip(traces, atom_offsets, strict=False)], np.int64)
     pick_centres = _cat([d.xyz[t] for d, t in zip(shown, traces, strict=True)], np.float32, 3)
@@ -822,62 +619,12 @@ def compose(displays: list[Display] | tuple[Display, ...]) -> Scene:
         cylinder_look=scenes.cylinder_look(geometry, colours, flags),
         cartoon=cartoon,
         cartoon_look=meshes.look(cartoon, residue_colours, residue_flags),
-        surface=surface,
-        surface_look=_surface_look(shown, surface, flags, potential),
-        pocket=pocket,
-        pocket_look=_surface_look(shown, pocket, flags, pocket=True),
         pick_atoms=pick_atoms,
         pick_centres=pick_centres,
         interactions=found,
         lines=lines,
         lines_look=lines_look,
-        surface_wire=surface_wire,
-        surface_wire_look=_surface_look(shown, surface_wire, flags, wire_potential),
-        pocket_wire=pocket_wire,
-        pocket_wire_look=_surface_look(shown, pocket_wire, flags, pocket=True),
-        surface_potential=potential,
-        surface_wire_potential=wire_potential,
     )
-
-
-def _drawn(
-    shown: tuple[Display, ...], atom_offsets: np.ndarray, pocket: bool
-) -> tuple[meshes.Mesh, meshes.Mesh, np.ndarray, np.ndarray]:
-    """The displays' surfaces (or pocket skins) as two meshes, those drawn filled (solid or
-    dotted) and those drawn as wire frames, and each one's per-vertex potential (NaN where a
-    surface is colored by a scheme)."""
-    filled: tuple[list, list] = ([], [])
-    wire: tuple[list, list] = ([], [])
-    for d, offset in zip(shown, atom_offsets, strict=False):
-        mesh, style = d.drawn_mesh(pocket)
-        if not len(mesh):
-            continue
-        values = d.drawn_potential(pocket)
-        into = wire if style == MESH else filled
-        into[0].append(_shifted(mesh, offset))
-        into[1].append(np.full(len(mesh), np.nan, np.float32) if values is None else values)
-    return (meshes.join(filled[0]), meshes.join(wire[0]),
-            _cat(filled[1], np.float32), _cat(wire[1], np.float32))  # fmt: skip
-
-
-def _surface_look(
-    shown: tuple[Display, ...],
-    mesh: meshes.Mesh,
-    flags: np.ndarray,
-    potential: np.ndarray | None = None,
-    pocket: bool = False,
-) -> np.ndarray:
-    """A surface's look: its atoms' surface colors, or where it has a *potential*, that."""
-    look = meshes.look(mesh, _surface_colours(shown, mesh, pocket), flags)
-    if potential is not None and len(potential):
-        known = np.isfinite(potential)
-        if known.any():
-            look[known, :3] = electrostatics.colour(potential[known])
-    return look
-
-
-def _no_look() -> np.ndarray:
-    return np.zeros((0, meshes.LOOK_FLOATS), np.float32)
 
 
 def interaction_lines(found, atom_offsets) -> tuple[meshes.Mesh, np.ndarray]:
@@ -905,7 +652,6 @@ def relook(scene: Scene) -> Scene:
     colours = _cat([d.colours for d in scene.displays], np.float32, 4)
     flags = _cat([d.flags() for d in scene.displays], np.float32)
     looks = [d.residue_look() for d in scene.displays]
-    shown = scene.displays
     return replace(
         scene,
         sphere_look=scenes.sphere_look(scene.geometry, colours, flags),
@@ -915,23 +661,7 @@ def relook(scene: Scene) -> Scene:
             _cat([c for c, _ in looks], np.float32, 4),
             _cat([f for _, f in looks], np.float32),
         ),
-        surface_look=_surface_look(shown, scene.surface, flags, scene.surface_potential),
-        pocket_look=_surface_look(shown, scene.pocket, flags, pocket=True),
-        surface_wire_look=_surface_look(
-            shown, scene.surface_wire, flags, scene.surface_wire_potential
-        ),
-        pocket_wire_look=_surface_look(shown, scene.pocket_wire, flags, pocket=True),
     )
-
-
-def _surface_colours(
-    shown: tuple[Display, ...], mesh: meshes.Mesh, pocket: bool = False
-) -> np.ndarray:
-    """Per atom, each display's surface scheme (a pocket's: hydrophobicity) with its surface's
-    alpha; nothing when there is no surface to colour."""
-    if not len(mesh):
-        return np.zeros((0, 4), np.float32)
-    return _cat([d.surface_colours(pocket) for d in shown], np.float32, 4)
 
 
 def _shifted(mesh: meshes.Mesh, offset: int) -> meshes.Mesh:

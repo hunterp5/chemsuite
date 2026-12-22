@@ -221,7 +221,7 @@ class PharmacophorePanel(ToolPanel):
         )
         self.build.setEnabled(build is not None)
         self.build.clicked.connect(self.build_chosen)
-        self.annotating = QPushButton("Annotate")
+        self.annotating = QPushButton("Show Points")
         self.annotating.setCheckable(True)
         self.annotating.setChecked(True)
         self.annotating.setToolTip(

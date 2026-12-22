@@ -266,8 +266,9 @@ def test_show_hide_and_colour_act_on_the_selection(panel, qtbot) -> None:
     assert not shown.cartoon[shown.structure.chain_of == 1].any()
     session.select_text("ligand")
     session.show_surface(True)
-    assert len(session.scene.surface) > 0
-    assert set(np.unique(session.scene.surface.owner)) <= set(np.flatnonzero(
+    (kept,) = session.surfaces.of("1ATP")
+    drawn = panel.surface_layers.drawn(kept.key)
+    assert set(np.unique(drawn.mesh.owner)) <= set(np.flatnonzero(
         shown.structure.atom_kind == 2).tolist())  # fmt: skip
     session.colour((1.0, 0.0, 1.0))
     assert np.allclose(shown.colours[shown.structure.atom_kind == 2, :3], (1, 0, 1))
@@ -305,73 +306,6 @@ def test_hydrogens_follow_their_atom_and_the_choice(qtbot, monkeypatch) -> None:
     session.show_hydrogens("none")
     assert drawn("hydrogen") == 0
     assert nmr.styles[select(s, polar)].max() == scene.STICK  # styles are never rewritten
-
-
-def test_surface_transparency_and_color_change_only_the_look(panel, qtbot) -> None:
-    from PySide6.QtWidgets import QMenu
-
-    from chemsuite.macromolecule.look import surface
-    from chemsuite.macromolecule.ui.surface_menu import fill_surface
-
-    session = panel.session
-    session.select_text("chain I")
-    shown = session.display("1ATP")
-    shown.set_surface_options(surface.SurfaceOptions(quality="coarse"))
-    session.show_surface(True)
-    assert session.scene.surface_look[:, 3] == pytest.approx(0.6)
-    menu = QMenu()
-    fill_surface(menu, session, panel)
-    titles = [a.text() for a in menu.actions() if a.text()]
-    assert titles == ["Kind", "Style", "Color", "Transparency", "Carve Around Selection",
-                      "Show Whole Surface", "Probe Radius", "Quality", "Smoothing"]  # fmt: skip
-    transparency = action_in(menu, "Transparency").menu()
-    assert [a.text() for a in transparency.actions()] == ["Opaque", "20%", "40%", "60%", "80%"]
-    kind = action_in(menu, "Kind").menu()
-    assert [a.text() for a in kind.actions() if a.isChecked()] == ["Molecular (SES)"]
-    with qtbot.assertNotEmitted(panel.signals.sceneChanged):
-        action_in(transparency, "80%").trigger()
-        action_in(action_in(menu, "Color").menu(), "By Chain").trigger()
-    assert session.scene.surface_look[:, 3] == pytest.approx(0.2)
-    assert shown.surface_scheme == "chain"
-    again = shown.state()
-    assert again["transparency"] == 0.8 and again["hydrogens"] == "polar"
-
-
-def test_the_surface_menu_rebuilds_carves_and_follows_the_selection(panel, qtbot) -> None:
-    from PySide6.QtWidgets import QMenu
-
-    from chemsuite.macromolecule.look import surface
-    from chemsuite.macromolecule.ui.surface_menu import fill_surface
-
-    session = panel.session
-    shown = session.display("1ATP")
-    shown.set_surface_options(surface.SurfaceOptions(quality="coarse"))
-    session.select_text("chain I")
-    session.show_surface(True)
-    whole = len(session.scene.surface.triangles)
-    menu = QMenu()
-    fill_surface(menu, session, panel)
-    assert not action_in(menu, "Show Whole Surface").isEnabled()
-    with qtbot.waitSignal(panel.signals.sceneChanged):
-        action_in(action_in(menu, "Kind").menu(), "Van der Waals").trigger()
-    assert shown.surface_options.kind == surface.VDW
-    fill_surface(menu, session, panel)
-    assert not action_in(menu, "Probe Radius").isEnabled()  # no probe for vdW
-    session.select_text("chain I and resi 10")
-    fill_surface(menu, session, panel)
-    action_in(action_in(menu, "Carve Around Selection").menu(), "5 Å").trigger()
-    carved = session.scene.surface
-    assert 0 < len(carved.triangles) < whole
-    assert shown.carve_points is not None and shown.carve_distance == 5.0
-    fill_surface(menu, session, panel)
-    action_in(menu, "Show Whole Surface").trigger()
-    assert shown.carve_points is None
-    assert len(session.scene.surface.triangles) > len(carved.triangles)
-    fill_surface(menu, session, panel)  # electrostatics: the scene is composed again
-    with qtbot.waitSignal(panel.signals.sceneChanged):
-        action_in(action_in(menu, "Color").menu(), "By Electrostatics").trigger()
-    assert shown.surface_scheme == "electrostatics"
-    qtbot.waitUntil(lambda: np.abs(session.scene.surface_potential).max() > 1, timeout=20000)
 
 
 def test_label_layout_goes_front_to_back_and_skips_overlaps() -> None:
@@ -689,26 +623,6 @@ def deferring(qtbot, table, monkeypatch):
     return widget, runner
 
 
-def test_a_surface_is_built_in_the_background_and_a_stale_one_dropped(deferring) -> None:
-    panel, runner = deferring
-    session = panel.session
-    session.select_text("chain E")
-    session.show_surface(True)
-    assert not len(session.scene.surface.triangles)  # drawn without waiting
-    assert [label for label, *_ in runner.jobs] == ["Building a surface"]
-    session.built()  # drawn again: asking for the version being built starts nothing
-    assert len(runner.jobs) == 1
-    session.select_text("chain I")
-    session.show_surface(True)  # changed before the first arrived
-    assert len(runner.jobs) == 2 and runner.jobs[0][3].cancelled
-    runner.finish(1)
-    newest = session.scene.surface
-    assert len(newest.triangles)
-    runner.finish(0)  # the stale one arrives last: dropped
-    assert session.scene.surface is newest  # nothing was redrawn
-    assert not panel.builder.busy()
-
-
 def test_interactions_are_found_in_the_background(deferring) -> None:
     panel, runner = deferring
     session = panel.session
@@ -725,7 +639,7 @@ def test_work_for_a_protein_that_went_is_ignored(deferring, table) -> None:
     assert len(runner.jobs) == 1
     table.undo()  # the protein is gone before its surface arrives
     runner.finish(0)
-    assert panel.session.displays == [] and not panel.builder.busy()
+    assert panel.session.displays == [] and not panel.surface_layers.busy()
 
 
 def test_closing_the_viewer_cancels_its_work(deferring) -> None:
@@ -891,48 +805,6 @@ def test_focus_shows_the_pocket_and_fades_the_rest(panel, qtbot) -> None:
     session.clear_focus()
     assert not shown.ghost.any() and panel.view.slab[1] > 1e8 and panel.view.fog is None
     assert panel.view.ghost_near == 0.0
-
-
-def test_focus_draws_a_skin_over_the_pocket(panel) -> None:
-    session = panel.session
-    s = structure("1atp.cif.gz")
-    atp = int(s.residue_of[_atp_atom("N6")])
-    session.focus("1ATP", atp)
-    assert not len(session.scene.pocket.triangles)  # off until Pocket Surface ▸ Show
-    session.show_pocket_surface(True)
-    shown = session.display("1ATP")
-    skin = session.scene.pocket
-    assert len(skin.triangles)
-    owners = np.unique(skin.owner)
-    assert (s.res_kind[s.residue_of[owners]] == 0).all()  # the protein's side of the pocket
-    assert not shown.ghost[owners].any() and (s.element[owners] != 1).all()
-    assert session.scene.pocket_look[:, 3] == pytest.approx(1 - shown.pocket_transparency)
-    session.show_pocket_surface(False)
-    assert not len(session.scene.pocket.triangles)
-    session.show_pocket_surface(True)
-    assert len(session.scene.pocket.triangles)
-    session.clear_focus()
-    assert not len(session.scene.pocket.triangles)
-
-
-def test_a_saved_focus_brings_its_pocket_skin_back(panel, table, qtbot, monkeypatch) -> None:
-    from chemsuite.app.shell import graphics
-    from chemsuite.macromolecule.ui.panel import MacromoleculePanel
-
-    s = structure("1atp.cif.gz")
-    panel.session.show_pocket_surface(True)
-    panel.session.focus("1ATP", int(s.residue_of[_atp_atom("N6")]))
-    state = panel.state()
-    monkeypatch.setattr(graphics, "_problem", None)
-    again = MacromoleculePanel(table)
-    qtbot.addWidget(again)
-    again.set_state(state)
-    assert len(again.session.scene.pocket.triangles)
-    panel.session.show_pocket_surface(False)
-    later = MacromoleculePanel(table)
-    qtbot.addWidget(later)
-    later.set_state(panel.state())
-    assert not later.session.pocket_surface and not len(later.session.scene.pocket.triangles)
 
 
 def test_the_binding_site_picks_whole_residues(panel) -> None:
@@ -1145,7 +1017,7 @@ def test_the_menu_bar_holds_every_command(panel) -> None:
 
     assert [a.text() for a in panel.menu_bar.actions()] == list(MENUS)
     display = [a.text() for a in menu_of(panel, "Display").actions() if a.text()]
-    assert display == ["Show", "Hide", "Color", "Label", "Hydrogens", "Surface", "Density",
+    assert display == ["Show", "Hide", "Color", "Label", "Hydrogens", "Surfaces", "Density",
                        "Interactions", "Torsions", "Measure"]  # fmt: skip
     select = menu_of(panel, "Select")
     action_in(select, "All").trigger()

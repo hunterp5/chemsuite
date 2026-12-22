@@ -13,14 +13,14 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The Family Regions section, at the foot of the proteins list: each chain's family domains
+"""The Annotate section, at the foot of the proteins list: each chain's family domains
 and their regions (FAMILY_PLAN, F2).
 
 The regions are the document's (:class:`~chemsuite.macromolecule.workspace.regions.
 FamilyRegions`), so the section redraws whenever they change, and it shows only while there are
-some. Its header folds it. A region's box shows its color on the protein; the boxes are read
-back from the colors whenever the look changes, so coloring by a scheme over a region unticks
-it. Clicking a region selects its residues, double-clicking frames them. The section knows
+some. Its header folds it. A region's box shows its color on the protein's ribbon; the boxes are
+read back from the ribbon whenever the look changes, so coloring by a scheme over a region
+unticks it. Clicking a region selects its residues, double-clicking frames them. The section knows
 nothing of the session or the tools: it is handed what to call.
 """
 
@@ -81,7 +81,7 @@ class Calls:
     )
 
 
-def _swatch(rgb: tuple[int, int, int]) -> QIcon:
+def swatch(rgb: tuple[int, int, int]) -> QIcon:
     pixmap = QPixmap(SWATCH, SWATCH)
     pixmap.fill(QColor(*rgb))
     return QIcon(pixmap)
@@ -103,7 +103,7 @@ class RegionsSection(FoldingSection):
 
     def __init__(self, regions: FamilyRegions, calls: Calls | None = None,
                  parent: QWidget | None = None) -> None:  # fmt: skip
-        super().__init__("Family Regions", "Protein family domains found in the chains, with "
+        super().__init__("Annotate", "Protein family domains found in the chains, with "
                          "their landmarks to color and select", parent)  # fmt: skip
         self.regions = regions
         self._calls = calls
@@ -130,10 +130,10 @@ class RegionsSection(FoldingSection):
                                "the regions found, in place of the last search's")  # fmt: skip
         self.search.clicked.connect(self._search)
         self.show_all = QPushButton("Show All")
-        self.show_all.setToolTip("Color every region found")
+        self.show_all.setToolTip("Color the ribbon of every region found")
         self.show_all.clicked.connect(lambda: self.set_all(True))
         self.hide_all = QPushButton("Hide All")
-        self.hide_all.setToolTip("Give every region's residues back the colors they had")
+        self.hide_all.setToolTip("Take every region's color off the ribbon")
         self.hide_all.clicked.connect(lambda: self.set_all(False))
         buttons = QHBoxLayout()
         buttons.addWidget(self.search)
@@ -197,7 +197,7 @@ class RegionsSection(FoldingSection):
         runs = self._calls.residues(place) if self._calls is not None else ""
         note = WARNING + region.note if region.note else ""
         item = QTreeWidgetItem([region.title, runs, note])
-        item.setIcon(0, _swatch(region.rgb))
+        item.setIcon(0, swatch(region.rgb))
         item.setData(0, PLACE, place)
         item.setToolTip(0, f"{region.title}: click to select its residues, double-click to "
                            "frame them")  # fmt: skip
@@ -249,7 +249,7 @@ class RegionsSection(FoldingSection):
 
     def title(self) -> str:
         domains = sum(len(r.domains) for r in self.regions)
-        return f"Family Regions · {domains}" if domains else "Family Regions"
+        return f"Annotate · {domains}" if domains else "Annotate"
 
     # -- actions ------------------------------------------------------------------------------
     def _search(self) -> None:

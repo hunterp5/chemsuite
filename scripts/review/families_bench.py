@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Family Regions F0: the kinase benchmark (docs/FAMILY_PLAN.md, docs/families/f0-review.md).
+"""Annotate F0: the kinase benchmark (docs/FAMILY_PLAN.md, docs/families/f0-review.md).
 
 Everything lives under ``samples/families/`` (local data, never committed: KLIFS and KinCore
 state no licence, so they are used for measuring only):

@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The family regions a document keeps on its proteins (Structure ▸ Family Regions).
+"""The family regions a document keeps on its proteins (Structure ▸ Annotate).
 
 A search's result is stored, never worked out again on load: the shipped family data may change
 between versions, and an old document must still open as it was saved. Each :class:`Record` is
@@ -22,10 +22,10 @@ has them is stale (:func:`stale`), shown with a warning and never painted. Regio
 residues by the uid of each residue's CA atom (its first atom where it has none), so an edit
 elsewhere in the protein leaves them on the same residues.
 
-They are saved under ``family_regions`` of the protein workspace's state, a list of records,
-with what each region's paint covered up (``painted``, by region :func:`ident`) so a reopened
-document can still take a region's color away again. Records of proteins that are gone are
-left out only when the document is saved, so undoing a protein's removal brings them back.
+They are saved under ``family_regions`` of the protein workspace's state, a list of records;
+their colors are saved with the protein's look (``Display.ribbon``). Records of
+proteins that are gone are left out only when the document is saved, so undoing a protein's
+removal brings them back.
 """
 
 from __future__ import annotations
@@ -194,7 +194,9 @@ class FamilyRegions:
 
     def __init__(self) -> None:
         self._kept: dict[tuple[str, str], Record] = {}
-        #: what each region's paint covered: region ident -> {atom uid: 0xRRGGBB}
+        #: from documents saved before regions colored the ribbon alone, what each region's
+        #: paint covered on its carbons (region ident -> {atom uid: 0xRRGGBB}), until
+        #: :func:`.painting.lift` gives it back
         self.painted: dict[str, dict[int, int]] = {}
         #: emitted with a protein id when its records change ("" for many)
         self.changed = Event()

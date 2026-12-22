@@ -23,7 +23,7 @@ The menus go by what is being worked on:
 - Edit: undo and redo the document's steps; copy the selection; delete it, give its atoms an
   element or a charge, rename or renumber its residues or chain.
 - Select: everything, kinds, chains, around the selection, saved selections.
-- Display: everything drawn. Show, Hide, Color, Label (on the selection); Hydrogens, Surface,
+- Display: everything drawn. Show, Hide, Color, Label (on the selection); Hydrogens, Surfaces,
   Density; Interactions, Torsions; measurements.
 - Structure: what is done to a protein (Prepare…, Superpose…), each in its tool's own dialog.
 - Ligand: a ligand in its pocket (focus, the pocket's surface), docking, pharmacophores, and
@@ -48,8 +48,9 @@ from PySide6.QtWidgets import QFileDialog, QMenu, QMenuBar
 from chemsuite.macromolecule.chem import interactions as contacts
 from chemsuite.macromolecule.structure import io as protein_io
 from chemsuite.macromolecule.structure.sequence import KIND_ROWS
+from chemsuite.macromolecule.workspace import surfaces
 
-from . import density_menu, menus, panes, pharmacophore_files, select_menu, surface_menu
+from . import density_menu, menus, panes, pharmacophore_files, select_menu
 
 if TYPE_CHECKING:
     from chemsuite.macromolecule.workspace.session import WorkbenchSession
@@ -94,7 +95,8 @@ PHARMACOPHORE = "pharmacophore"  # build one from the pocket (the Pharmacophores
 PHARMACOPHORES = "pharmacophores"  # the document's pharmacophores, listed (Ligand ▸ Pharmacophores)
 ALIGN = "align"  # chains aligned and kept with the document (Sequence ▸ Align Sequences…)
 SUPERPOSE = "superpose"  # proteins moved onto a reference (Structure ▸ Superpose Proteins…)
-REGIONS = "regions"  # family landmarks found, listed and colored (Structure ▸ Family Regions)
+REGIONS = "regions"  # family landmarks found, listed and colored (Structure ▸ Annotate)
+SURFACES = "surfaces"  # the proteins' surfaces, made and listed (Display ▸ Surfaces)
 SHOW_TABLE = "show_table"  # bring the document's table window forward
 Commands = Mapping[str, Callable[..., object]]
 MENUS = ("File", "Edit", "Select", "Display", "Structure", "Ligand", "Simulation", "View")
@@ -123,7 +125,7 @@ def build(panel: MacromoleculePanel, commands: Commands) -> MenuBar:
         lambda m: _file(m, panel, commands),
         lambda m: _edit(m, panel),
         lambda m: _select(m, panel),
-        lambda m: _display(m, panel),
+        lambda m: _display(m, panel, commands),
         lambda m: _structure(m, panel, commands),
         lambda m: _ligand(m, panel, commands),
         lambda m: _simulation(m, panel, commands),
@@ -276,7 +278,7 @@ def _select(menu: QMenu, panel: MacromoleculePanel) -> None:
     clear.setEnabled(session.selected_count() > 0)
 
 
-def _display(menu: QMenu, panel: MacromoleculePanel) -> None:
+def _display(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     session = panel.session
     menus.fill_show(menu.addMenu("Show"), session)
     menus.fill_hide(menu.addMenu("Hide"), session)
@@ -285,7 +287,9 @@ def _display(menu: QMenu, panel: MacromoleculePanel) -> None:
     menus.fill_label(menu.addMenu("Label"), session)
     menu.addSeparator()
     menus.fill_hydrogens(menu.addMenu("Hydrogens"), session)
-    surface_menu.fill_surface(menu.addMenu("Surface"), session, panel)
+    kept = _command(menu, "Surfaces", commands, SURFACES)
+    kept.setToolTip("Make surfaces of proteins, chains, selections and ligand pockets, and show, "
+                    "color and change each on its own")  # fmt: skip
     density_menu.fill_density(menu.addMenu("Density"), panel)
     menu.addSeparator()
     _interactions(menu.addMenu("Interactions"), session)
@@ -376,7 +380,7 @@ def _structure(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> No
     superpose.setEnabled(SUPERPOSE in commands and several)
     superpose.setToolTip("Move proteins onto a reference chain by their sequences, with their "
                          "docked poses and the ligands of their rows")  # fmt: skip
-    regions = _command(menu, "Family Regions", commands, REGIONS)
+    regions = _command(menu, "Annotate", commands, REGIONS)
     regions.setEnabled(REGIONS in commands and bool(panel.session.displays))
     regions.setToolTip("Find protein kinase domains in the chains, color their landmarks "
                        "(P-loop, gatekeeper, hinge, DFG…) and list them under the proteins, "
@@ -389,11 +393,14 @@ def _ligand(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     menus.fill_focus(menu.addMenu("Focus"), session)
     clear = menu.addAction("Clear Focus", session.clear_focus)
     clear.setEnabled(session.focused is not None)
-    skin = menu.addMenu("Pocket Surface")
-    surface_menu.fill_pocket(skin, session)
-    skin.menuAction().setToolTip(
-        "A skin over the focused pocket, colored by hydrophobicity, of its protein's surface kind"
-    )
+    site = surfaces.site_in_hand(session)
+    kept = surfaces.pockets_at(session, site) if site is not None else []
+    wall = menu.addAction("Pocket Surface", lambda: surfaces.toggle_pocket(session))
+    wall.setCheckable(True)
+    wall.setChecked(any(r.visible for r in kept))
+    wall.setEnabled(site is not None)
+    wall.setToolTip("The wall of the focused ligand's pocket: the part of the protein's surface "
+                    "near it, kept in the Surfaces pane")  # fmt: skip
     menu.addSeparator()
     dock = _command(menu, "Dock…", commands, DOCK)
     dock.setEnabled(DOCK in commands and bool(panel.session.displays))

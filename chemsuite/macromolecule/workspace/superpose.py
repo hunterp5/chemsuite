@@ -108,6 +108,27 @@ class MoveMaps(Op):
         return 128 + 16 * len(self.keys)
 
 
+@dataclass(eq=False)
+class MoveSurfaces(Op):
+    """Move what one protein's surfaces are cut around by *transform*, and back by its inverse:
+    a pocket's wall stays on the pocket. It moves the surfaces there are when it is applied, so
+    undoing a superpose takes a pocket made since with it."""
+
+    workspace: MacromoleculeWorkspace
+    protein: str
+    transform: np.ndarray
+
+    def apply(self, target: object) -> None:
+        self.workspace.session().surfaces.move(self.protein, self.transform)
+
+    def inverse(self) -> Op:
+        return MoveSurfaces(self.workspace, self.protein, np.linalg.inv(self.transform))
+
+    @property
+    def nbytes(self) -> int:
+        return 256
+
+
 def moved_xyz(xyz: np.ndarray, transform: np.ndarray) -> np.ndarray:
     return np.asarray(xyz, dtype=np.float64) @ transform[:3, :3].T + transform[:3, 3]
 
@@ -184,4 +205,5 @@ def move_ops(workspace: MacromoleculeWorkspace, protein: str, transform: np.ndar
     maps = tuple(record.key for record in workspace.maps.of(protein))
     if maps:
         ops.append(MoveMaps(workspace, maps, np.asarray(transform, np.float64)))
+    ops.append(MoveSurfaces(workspace, protein, np.asarray(transform, np.float64)))
     return ops

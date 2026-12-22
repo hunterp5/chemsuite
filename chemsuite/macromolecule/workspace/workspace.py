@@ -50,6 +50,7 @@ from typing import Any
 
 from chemsuite.core.assets import AssetHost
 
+from . import painting
 from .alignments import Alignments
 from .events import Event
 from .maps import Maps
@@ -118,7 +119,7 @@ class MacromoleculeWorkspace:
         #: what is measured in the MD runs of each protein (Trajectory Analysis)
         self.md_measures = MdMeasures()
         self.md_measures.changed.connect(lambda _key: self._count())
-        #: the family regions found in each protein's chains (Structure ▸ Family Regions)
+        #: the family regions found in each protein's chains (Structure ▸ Annotate)
         self.family_regions = FamilyRegions()
         self.family_regions.changed.connect(lambda _protein: self._count())
         #: the density maps shown over the proteins (their files stay where they are)
@@ -193,6 +194,7 @@ class MacromoleculeWorkspace:
             )
             if self._pending:
                 session.set_state(self._pending)
+            painting.lift(session, self.family_regions)
             session.revision = 0
             self._session = session
             self._pending = {}
@@ -363,6 +365,7 @@ class MacromoleculeWorkspace:
         for protein in {r.protein for r in incoming.family_regions}:
             self.family_regions.put(protein, incoming.family_regions.of(protein))
         self.family_regions.painted.update(incoming.family_regions.painted)
+        painting.lift(self.session(), self.family_regions)
         for record in incoming.maps:  # under keys free here
             self.maps.add(record.keyed(self.maps.free_key()))
         self._changes += 1

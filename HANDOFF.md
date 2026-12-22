@@ -154,8 +154,16 @@ other machine can pick it up. Update it at the end of a session that leaves work
   - `docs/GAPS.md` §6 was added the same day: what stands between chemsuite and the leading
     suites (distribution, validation, physics depth, automation, density maps).
 
-- **Family Regions (2026-12-10, Windows): F3 done, F4 next.**
-  - Tools ▸ Family Regions searches and colors the kinase landmarks (carbons only). They are
+- **Surfaces pane (2026-12-21, Windows): done, not yet tried by the user.** The records are in
+  `workspace/surfaces.py` (owned by the session, saved as `surfaces`), one surface's geometry
+  and look in `look/skin.py`, building and drawing in `ui/surface_layers.py`, the pane in
+  `ui/surfaces.py`. Older documents are converted on opening (`surfaces.adopt`, `adopt_pocket`).
+- **Seen once, not reproduced (2026-12-21, Windows):** a test worker died with an access violation
+  in `theme.py` `_set_style`, called while `test_quitting.py` read the settings, in a run of the
+  190 selected files on 8 workers. The file passes alone, and so do `tests/app` and
+  `tests/app/shell`.
+- **Annotate (Family Regions until 2026-12-21; 2026-12-10, Windows): F3 done, F4 next.**
+  - Structure ▸ Annotate searches and colors the kinase landmarks (the ribbon only). They are
     listed in a folding section under the viewer's proteins list.
   - Each domain row shows its Modi & Dunbrack conformation, read from the current coordinates.
     Every F3 gate passes on the test half (`docs/families/f3-review.md`).

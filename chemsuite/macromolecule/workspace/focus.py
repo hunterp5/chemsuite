@@ -75,7 +75,6 @@ def pocket(session, shown, ligand, site, waters, restyle: bool) -> None:
     """Fade every protein, show this one's pocket and hide its other small molecules."""
     for other in session.displays:
         other.ghost = np.zeros(other.structure.n_atoms, bool)
-        other.show_pocket(None)
         if restyle:
             other.show_interactions(None)
     if restyle:
@@ -85,8 +84,6 @@ def pocket(session, shown, ligand, site, waters, restyle: bool) -> None:
         shown.show(site, scenes.STICK)
         shown.show(waters, scenes.BALL_AND_STICK)
         shown.show(ligand, scenes.STICK)
-    session._site = site
-    shown.show_pocket(site if session.pocket_surface else None)
 
 
 def on_pose(session, protein: str, mol, oid: int | None = None, sidechains: str = "") -> bool:
@@ -117,8 +114,6 @@ def on_pose(session, protein: str, mol, oid: int | None = None, sidechains: str 
         hydrogens=shown.hydrogens,
         altlocs={} if replaced.any() else dict(shown.altlocs),
         deferred=session.deferred,
-        surface_options=shown.surface_options,
-        pocket_transparency=shown.pocket_transparency,
         hidden_kinds=shown.hidden_kinds,
     )
     display.show(~mine, scenes.HIDDEN)

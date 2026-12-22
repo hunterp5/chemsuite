@@ -133,10 +133,10 @@ def remap_assets(assets: Iterable[Asset], ids: Mapping[str, str]) -> list[Asset]
 
 def remap(state: Mapping[str, Any], ids: Mapping[str, str]) -> dict[str, Any]:
     """A saved workspace *state* with every structure id renamed by *ids*: displays, named
-    selections, groups, focus, labels, measurements; reports, poses, reviews and preparation records
-    (their keys, the structure each names, and the one a minimised structure came from); the
-    proteins of the alignments' rows; the protein each pharmacophore was built in; and the
-    protein of each family record."""
+    selections, groups, focus, labels, measurements, surfaces; reports, poses, reviews and
+    preparation records (their keys, the structure each names, and the one a minimised
+    structure came from); the proteins of the alignments' rows; the protein each pharmacophore
+    was built in; and the protein of each family record."""
     if not ids:
         return dict(state)
     out = dict(state)
@@ -218,4 +218,6 @@ def _remap_session(session: Mapping[str, Any], ids: Mapping[str, str]) -> dict[s
     labels = session.get("labels")
     if isinstance(labels, list):
         out["labels"] = [_first(label, ids) for label in labels]
+    if isinstance(session.get("surfaces"), list):
+        out["surfaces"] = [_record(s, ids) for s in session["surfaces"]]
     return out

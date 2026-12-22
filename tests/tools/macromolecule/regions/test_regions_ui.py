@@ -13,8 +13,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Structure ▸ Family Regions on 1ATP: the search, the section under the proteins list, every
-region colored at once on carbons only, selecting, and a result dropped when its protein changed
+"""Structure ▸ Annotate on 1ATP: the search, the section under the proteins list, every
+region colored at once on the ribbon only, selecting, and a result dropped when its protein changed
 while it was searched (FAMILY_PLAN, F2)."""
 
 from __future__ import annotations
@@ -71,9 +71,7 @@ def _residues(shown, first: int, last: int) -> np.ndarray:
     return np.flatnonzero(chain_e & (s.res_seq >= first) & (s.res_seq <= last))
 
 
-def test_family_regions_is_in_the_viewers_structure_menu_and_fills_the_section(
-    kinase, qtbot
-) -> None:
+def test_annotate_is_in_the_viewers_structure_menu_and_fills_the_section(kinase, qtbot) -> None:
     ctx = ToolContext(kinase)
     viewer = ctx.find_panel("protein")
     section = regions.section_of(ctx)
@@ -82,9 +80,9 @@ def test_family_regions_is_in_the_viewers_structure_menu_and_fills_the_section(
     menu = next(a.menu() for a in viewer.menu_bar.actions() if a.text() == "Structure")
     menu.aboutToShow.emit()
     texts = [a.text() for a in menu.actions()]
-    assert texts.index("Family Regions") == texts.index("Superpose Proteins…") + 1
-    next(a for a in menu.actions() if a.text() == "Family Regions").trigger()
-    qtbot.waitUntil(lambda: section.title() == "Family Regions · 1", timeout=60_000)
+    assert texts.index("Annotate") == texts.index("Superpose Proteins…") + 1
+    next(a for a in menu.actions() if a.text() == "Annotate").trigger()
+    qtbot.waitUntil(lambda: section.title() == "Annotate · 1", timeout=60_000)
     assert not section.isHidden()
     domain = section.tree.topLevelItem(0).child(0)
     assert domain.text(0).endswith("· DFGin · BLAminus · αC-in")  # PKA's, as the atoms stand
@@ -92,26 +90,42 @@ def test_family_regions_is_in_the_viewers_structure_menu_and_fills_the_section(
     assert viewer.status.text() == "1 protein kinase domain found"
 
 
-def test_a_search_colors_every_region_on_its_carbons(kinase, qtbot) -> None:
+def test_a_search_colors_every_region_on_the_ribbon_alone(kinase, qtbot) -> None:
     session = tool.macromolecule_workspace(ToolContext(kinase)).session()
     shown = session.display("1ATP")
-    before = shown.colours.copy()
+    atoms, ribbon = shown.colours.copy(), shown.residue_look()[0]
     section = _searched(kinase, qtbot)
     assert all(i.checkState(0) == Qt.CheckState.Checked for i in section.region_items())
-    s = shown.structure
-    dfg = painting.region_atoms(shown, _residues(shown, 184, 186))
-    carbons = dfg[s.element[dfg] == 6]
-    others = dfg[s.element[dfg] != 6]
-    assert np.allclose(shown.colours[carbons, :3], DFG_RGB, atol=1 / 255)
-    assert np.allclose(shown.colours[others], before[others])  # N and O keep theirs
-    loop = painting.painted_atoms(shown, _residues(shown, 187, 205))
-    assert np.allclose(shown.colours[loop, :3], LOOP_RGB, atol=1 / 255)  # DFG and loop both on
+    assert np.array_equal(shown.colours, atoms)  # no side chain is colored
+    now = shown.residue_look()[0]
+    assert np.allclose(now[_residues(shown, 184, 186), :3], DFG_RGB)
+    assert np.allclose(now[_residues(shown, 187, 205), :3], LOOP_RGB)  # DFG and loop both on
     section.hide_all.click()
-    assert np.allclose(shown.colours, before, atol=1 / 255)
-    # a second search gives back the first one's colors before it colors its own
+    assert np.array_equal(shown.residue_look()[0], ribbon)
+    # a second search takes the first one's colors off before it colors its own
     _searched(kinase, qtbot)
     section.hide_all.click()
-    assert np.allclose(shown.colours, before, atol=1 / 255)
+    assert np.array_equal(shown.residue_look()[0], ribbon)
+
+
+def test_nested_regions_stay_ticked_whichever_is_ticked_last(kinase, qtbot) -> None:
+    section = _searched(kinase, qtbot)
+    session = tool.macromolecule_workspace(ToolContext(kinase)).session()
+    shown = session.display("1ATP")
+    loop, ape = _item(section, "activation_loop"), _item(section, "ape")
+    region = ape.data(0, Qt.ItemDataRole.UserRole).region
+    residues = _residues(shown, 206, 208)
+    checked, unchecked = Qt.CheckState.Checked, Qt.CheckState.Unchecked
+    ape.setCheckState(0, unchecked)
+    assert painting.showing(
+        shown, _residues(shown, 187, 208), tuple(round(c * 255) for c in LOOP_RGB)
+    )
+    ape.setCheckState(0, checked)
+    loop.setCheckState(0, unchecked)
+    assert painting.showing(shown, residues, region.rgb) and ape.checkState(0) == checked
+    loop.setCheckState(0, checked)  # the outer one goes around the APE, not over it
+    assert painting.showing(shown, residues, region.rgb)
+    assert loop.checkState(0) == ape.checkState(0) == checked
 
 
 def test_a_region_is_selected_and_given_back(kinase, qtbot) -> None:
@@ -127,17 +141,16 @@ def test_a_region_is_selected_and_given_back(kinase, qtbot) -> None:
     dfg.setCheckState(0, Qt.CheckState.Unchecked)
     loop = _item(section, "activation_loop")
     assert loop.checkState(0) == Qt.CheckState.Checked  # the loop is no longer under the DFG
-    carbons = painting.painted_atoms(shown, _residues(shown, 184, 186))
-    assert not np.allclose(shown.colours[carbons, :3], DFG_RGB, atol=1 / 255)
+    assert (shown.ribbon[_residues(shown, 184, 186)] == -1).all()
 
 
-def test_the_paint_and_the_regions_are_saved_with_the_document(kinase, qtbot) -> None:
+def test_the_colors_and_the_regions_are_saved_with_the_document(kinase, qtbot) -> None:
     _searched(kinase, qtbot)
     workspace = tool.macromolecule_workspace(ToolContext(kinase))
     saved = workspace.capture()
     (record,) = saved["family_regions"]
-    assert record["chain"] == "E" and record["painted"]
-    assert saved["session"]["proteins"]["1ATP"]["custom_colours"]
+    assert record["chain"] == "E" and "painted" not in record
+    assert max(saved["session"]["proteins"]["1ATP"]["ribbon"]) > 0
 
 
 def test_a_result_for_a_protein_changed_meanwhile_is_not_kept(kinase, qtbot) -> None:

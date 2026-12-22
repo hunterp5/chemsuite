@@ -193,7 +193,8 @@ user asks.
   says so. Phase's survival-score weights could not be verified and are not copied. DUD-E and
   LIT-PCBA state no licence: fetched into `samples/pharmacophore/` for local measurement only,
   never committed or shipped.
-- Family Regions (F0, approved 2026-12-09, `docs/families/f0-review.md`): Pfam's seed
+- Annotate (called Family Regions until 2026-12-21; F0, approved 2026-12-09,
+  `docs/families/f0-review.md`): Pfam's seed
   alignments (CC0) and UniProtKB sequences (CC BY 4.0, with UniProt's copyright statement in a
   NOTICE) ship as the families' data, built by `scripts/build_families.py`. KLIFS and KinCore
   state no licence: they are fetched into `samples/families/` for measurement only, never

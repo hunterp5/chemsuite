@@ -77,18 +77,15 @@ from .pocket import PocketCamera
 from .section import FoldingSection
 from .sequence_view import SequenceView, SequenceWindow
 from .session import SessionSignals
+from .surface_layers import SurfaceLayers
 from .torsions import LigandTorsions
 from .tree import StructureTree
 
 TOOL_ID = "protein"
 CARTOON = "cartoon"
-SURFACE = "surface"
 LINES = "interactions"
-POCKET = "pocket"
 PHARM = "pharmacophore"  # the layer the document's pharmacophores are drawn as
 ANNOTATIONS = "annotations"  # and the points a feature can be placed on by hand
-SURFACE_WIRE = "surface wire"
-POCKET_WIRE = "pocket wire"
 CELL = "cell"  # a simulation's periodic box
 #: Å of surroundings kept in view when a residue is framed (:meth:`MacromoleculePanel.frame_atoms`)
 AROUND = 8.0
@@ -103,7 +100,7 @@ SIMULATE, SIMULATIONS = menubar.SIMULATE, menubar.SIMULATIONS
 SYSTEMS, BUILD_SYSTEM = menubar.SYSTEMS, menubar.BUILD_SYSTEM
 RESTRAINTS = menubar.RESTRAINTS
 ALIGN, SUPERPOSE = menubar.ALIGN, menubar.SUPERPOSE
-REGIONS = menubar.REGIONS
+REGIONS, SURFACES = menubar.REGIONS, menubar.SURFACES
 OPEN_MAP, FETCH_MAP = menubar.OPEN_MAP, menubar.FETCH_MAP
 RENAME, DUPLICATE, SAVE_SESSION, CLEAR = (
     menubar.RENAME,
@@ -210,7 +207,7 @@ class MacromoleculePanel(ToolPanel):
         # what just happened at the left, what the pointer is over at the right
         self.status = StatusStrip()
 
-        # the proteins list, with sections at its foot (Family Regions) that come and go
+        # the proteins list, with sections at its foot (Annotate) that come and go
         self.structures = FoldingSection("Structures", "The proteins in the viewer, with their "
                                          "chains, ligands and other parts")  # fmt: skip
         self.structures.inside.addWidget(self.tree, 1)
@@ -244,6 +241,7 @@ class MacromoleculePanel(ToolPanel):
         self._make_view()
         self.density = DensityLayers(self, maps, run) if maps is not None else None
         self._redraw()
+        self.surface_layers = SurfaceLayers(self, run)
         self._show_page()
         self._stop_watching = watch_current(self.follow_row) if watch_current else lambda: None
         self._stop_rows: Callable[[], None] = lambda: None
@@ -386,12 +384,6 @@ class MacromoleculePanel(ToolPanel):
             scene.pick_atoms, scene.pick_centres, np.full(len(scene.pick_atoms), 1.2)
         )
         view.set_mesh(CARTOON, scene.cartoon, scene.cartoon_look)
-        view.set_mesh(SURFACE, scene.surface, scene.surface_look, owner=ATOM, transparent=True)
-        view.set_mesh(POCKET, scene.pocket, scene.pocket_look, owner=ATOM, transparent=True)
-        wires = ((SURFACE_WIRE, scene.surface_wire, scene.surface_wire_look),
-                 (POCKET_WIRE, scene.pocket_wire, scene.pocket_wire_look))  # fmt: skip
-        for name, mesh, look in wires:
-            view.set_mesh(name, mesh, look, owner=ATOM, transparent=True, lines=True)
         view.set_mesh(LINES, scene.lines, scene.lines_look, owner=ATOM)
         self.draw_cells()
         self.draw_pharmacophores()
@@ -487,10 +479,6 @@ class MacromoleculePanel(ToolPanel):
         scene = self.session.scene
         self.view.set_look(scene.sphere_look, scene.cylinder_look)
         self.view.set_mesh_look(CARTOON, scene.cartoon_look)
-        self.view.set_mesh_look(SURFACE, scene.surface_look)
-        self.view.set_mesh_look(POCKET, scene.pocket_look)
-        self.view.set_mesh_look(SURFACE_WIRE, scene.surface_wire_look)
-        self.view.set_mesh_look(POCKET_WIRE, scene.pocket_wire_look)
 
     def _proteins_changed(self) -> None:
         self._fitted &= {d.id for d in self.session.displays if d.visible}
@@ -866,6 +854,7 @@ class MacromoleculePanel(ToolPanel):
         self._stop_pharmacophores = lambda: None
         if self.density is not None:
             self.density.close()
+        self.surface_layers.close()
         if self._sequence_window is not None:
             self._sequence_state = self._sequence_window.state()
             self._sequence_window.hide()
