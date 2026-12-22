@@ -68,7 +68,7 @@ from ..shell.error_report import show_log_folder
 from ..shell.job_host import JobHost
 from ..shell.jobs import Job, JobRunner
 from ..shell.jobs_ui import JobsIndicator
-from ..shell.log_window import JOBS, MESSAGES, LogWindow
+from ..shell.log_window import JOBS, LogWindow, show_log
 from ..shell.metrics import SEPARATOR_STYLE
 from ..shell.settings_hub import PAGES, settings_hub
 from ..table.advanced_search import AdvancedSearchPanel
@@ -105,16 +105,6 @@ EXPORT_FILTER = (
 )
 
 _windows: list[MainWindow] = []
-_log_windows: dict[int, LogWindow] = {}
-
-
-def _log_window(runner: JobRunner) -> LogWindow:
-    """One Log window (jobs and messages) per runner, the application's."""
-    window = _log_windows.get(id(runner))
-    if window is None or window.runner is not runner:  # ids get reused
-        window = _log_windows[id(runner)] = LogWindow(runner)
-        runner.destroyed.connect(lambda *_: _log_windows.pop(id(runner), None))
-    return window
 
 
 @functools.cache
@@ -473,7 +463,7 @@ class MainWindow(QMainWindow):
         same, at *oid* and showing *column*, in 3D where that cell holds conformers."""
         tool = next(t for t in registered_tools() if t.id == BROWSER_TOOL)
         assert tool.open_at is not None
-        return tool.open_at(ToolContext(self), oid, column)
+        return tool.open_at(ToolContext(self, tool.app), oid, column)
 
     def show_all_rows(self) -> None:
         with self.workspace.table.batch():
@@ -856,7 +846,7 @@ class MainWindow(QMainWindow):
         """Open a tool (by declaration or id) on this window's document."""
         if isinstance(tool, str):
             tool = next(t for t in registered_tools() if t.id == tool)
-        return tool.open(ToolContext(self))
+        return tool.open(ToolContext(self, tool.app))
 
     def add_panel(self, widget: QWidget, title: str) -> PanelDock:
         """Beside the table, left of Filters; later panels join the last one as tabs."""
@@ -1384,19 +1374,9 @@ class MainWindow(QMainWindow):
         return self.show_log(JOBS)
 
     def show_log(self, tab: int | None = None) -> LogWindow:
-        """The Log window; it opens at the Jobs tab while jobs run or a failure is unseen."""
-        window = _log_window(self._runner)
-        if tab is None and not window.isVisible():
-            busy = self.jobs_indicator.isVisible() or self.jobs_indicator.unseen_failures()
-            tab = JOBS if busy else MESSAGES
-        if tab is not None:
-            window.show_tab(tab)
-        window.show()
-        window.raise_()
-        window.activateWindow()
-        for w in _windows:
-            w.jobs_indicator.acknowledge()
-        return window
+        """The table's Log window; it opens at the Jobs tab while jobs run or a failure is
+        unseen."""
+        return show_log(self._runner, tab)
 
     def _start_parsing(self) -> None:
         """Parse text structures (CSV, SMILES, Excel) in the background after opening."""
@@ -1474,7 +1454,8 @@ class MainWindow(QMainWindow):
         return True
 
     def _stop_work(self) -> None:
-        self._runner.cancel_all(owner=self)
+        for runner in self._runner.runners():
+            runner.cancel_all(owner=self)
         if self._parse_job is not None:  # not owned (it never blocks closing), so stop it here
             self._parse_job.cancel()
 

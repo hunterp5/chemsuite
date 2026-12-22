@@ -82,8 +82,7 @@ class JobsIndicator(QWidget):
     """The running job's progress as a sentence, plus what else is running, queued or failed:
     ``Generating conformers… (120/500) · 3 queued``. Click to open the Log window's jobs.
 
-    Failures stay flagged until the jobs have been seen. *accepts* picks the jobs it speaks
-    for (each window shows only its own: see :attr:`Job.origin`); None: every job.
+    Failures stay flagged until the jobs have been seen.
     """
 
     clicked = Signal()
@@ -94,13 +93,9 @@ class JobsIndicator(QWidget):
         self,
         runner: JobRunner,
         parent: QWidget | None = None,
-        *,
-        accepts: Callable[[Job], bool] | None = None,
     ) -> None:
         super().__init__(parent)
         self.runner = runner
-        self.accepts = accepts
-        self._seen_failures: set[int] = set()
         self.button = QToolButton()
         self.button.setAutoRaise(True)
         self.button.setStyleSheet(BUTTON_STYLE)
@@ -116,33 +111,16 @@ class JobsIndicator(QWidget):
         runner.changed.connect(self.refresh)
         self.refresh()
 
-    def acknowledge(self) -> None:
-        """The user has seen the failures (the jobs were shown)."""
-        self._seen_failures |= {j.id for j in self.jobs() if j.state == FAILED}
-        self.refresh()
-
-    def jobs(self) -> list[Job]:
-        """The runner's jobs this indicator speaks for."""
-        accepts = self.accepts
-        return (
-            list(self.runner.jobs)
-            if accepts is None
-            else [j for j in self.runner.jobs if accepts(j)]
-        )
-
-    def unseen_failures(self) -> int:
-        return sum(j.state == FAILED and j.id not in self._seen_failures for j in self.jobs())
-
     def current_job(self) -> Job | None:
         """The job the status bar describes: the running queue job, else any running job."""
-        running = [j for j in self.jobs() if j.state == RUNNING]
+        running = [j for j in self.runner.jobs if j.state == RUNNING]
         return next((j for j in running if j.lane == QUEUE), running[0] if running else None)
 
     def refresh(self) -> None:
-        jobs = self.jobs()
+        jobs = self.runner.jobs
         running = [j for j in jobs if j.state == RUNNING]
         queued = sum(j.state == QUEUED for j in jobs)
-        failed = self.unseen_failures()
+        failed = self.runner.unseen_failures()
         current = self.current_job()
         parts = []
         if current is not None:
@@ -186,9 +164,6 @@ class JobsPanel(QWidget):
         super().__init__(parent)
         self.runner = runner
         self._show_messages = show_messages
-        #: the jobs of one window's work (None: every job); off while ``scoped`` is False
-        self.accepts: Callable[[Job], bool] | None = None
-        self.scoped = True
         self.table = QTableWidget(0, len(self.COLUMNS))
         self.table.setHorizontalHeaderLabels(list(self.COLUMNS))
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -253,19 +228,11 @@ class JobsPanel(QWidget):
         self.refresh()
 
     # -- contents ----------------------------------------------------------------------------------
-    def shows(self, job: Job) -> bool:
-        return not self.scoped or self.accepts is None or self.accepts(job)
-
-    def set_scoped(self, scoped: bool) -> None:
-        """List only this window's jobs (False: every job, Show All)."""
-        self.scoped = scoped
-        self.refresh()
-
     def ordered(self) -> list[Job]:
         """Running first, then the queue in order, then ended jobs newest first."""
-        jobs = [j for j in self.runner.jobs if self.shows(j)]
+        jobs = self.runner.jobs
         running = [j for j in jobs if j.state == RUNNING]
-        queued = [j for j in self.runner.queued_jobs if self.shows(j)]
+        queued = self.runner.queued_jobs
         queued += [j for j in jobs if j.state == QUEUED and j not in queued]  # quick, waiting
         ended = [j for j in reversed(jobs) if not j.running]
         return running + queued + ended

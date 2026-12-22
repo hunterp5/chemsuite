@@ -374,17 +374,19 @@ def test_log_button_shows_only_failed_jobs(window, qtbot) -> None:
     window.show_log().close()
 
 
-def test_an_indicator_speaks_only_for_the_jobs_it_accepts(window, qtbot) -> None:
+def test_each_applications_indicator_speaks_only_for_its_jobs(window, qtbot) -> None:
     from chemsuite.app.shell.jobs import VIEWER
     from chemsuite.app.shell.jobs_ui import JobsIndicator
 
-    viewer = JobsIndicator(window.jobs.runner, accepts=lambda job: job.origin == VIEWER)
+    runner = window.jobs.runner.for_app(VIEWER)
+    viewer = JobsIndicator(runner)
     work, release = _gate()
-    job = window.jobs.runner.submit("Preparing 1ABC…", work, owner=window, origin=VIEWER)
+    job = runner.submit("Preparing 1ABC…", work, owner=window)
     qtbot.waitUntil(lambda: job.state == RUNNING, timeout=5000)
     viewer.refresh()
     window.jobs_indicator.refresh()
     assert viewer.button.text() == "Preparing 1ABC…" and not viewer.isHidden()
+    assert "Preparing" not in window.jobs_indicator.button.text()
     release.set()
     qtbot.waitUntil(lambda: not job.running, timeout=5000)
     viewer.deleteLater()

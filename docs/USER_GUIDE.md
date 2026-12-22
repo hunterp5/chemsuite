@@ -1097,6 +1097,9 @@ descriptors, conformers, clustering, maps and searches.
 - **Log**, at the right end of the menu bar (**Window ▸ Log** on macOS), opens the Log window.
   A red dot beside it shows that a job failed and you have not looked yet. The window opens at **Jobs** while jobs run or a failure is unseen,
   otherwise at **Messages** (see [The log](#16-the-log-and-reporting-problems)).
+- **The Protein Viewer runs its own jobs.** It has its own queue, status bar and **Log** button
+  (right of **Sequence**), which work as described here. Docking and a descriptor run go on side
+  by side, neither waiting for the other, and each window reports and lists only its own work.
 - The **Jobs** tab lists running, queued and finished jobs with their elapsed time and result.
   The tab's title counts the running and queued jobs, and turns red when one has failed.
   From there you can:
@@ -2414,7 +2417,7 @@ own menus and the right-click menus:
     report or list of poses can be brought back. Preparation Report, Inspect and Poses open on
     the focused ligand's protein if it has one to show, else on a selected or visible protein
     that has; one with nothing to show is grayed out.
-- **Sequence** (pinned at the far right of the menu bar; on macOS, the last menu): **Sequence
+- **Sequence** (pinned at the right of the menu bar, before **Log**; on macOS, before **Window**): **Sequence
   Viewer** (Ctrl+Shift+L) opens the sequence in a window of its own, **Align Sequences…**
   (below) aligns chains, **Alignment ▸** shows a kept alignment in place of the chains, **Show
   Conservation** adds a conservation row under it, and **Rows ▸** chooses which of the
@@ -2472,13 +2475,20 @@ window's edge brings it back, as **View ▸ Panels ▸ Structures List** does. W
 saved with the document. What [Annotate](#annotate) finds is listed under its chain, and your own
 [residue groups](#residue-groups) after a protein's chains.
 
-**The workbench's status line** runs along its own foot, not the window's status bar, since that
-is where the work was done: what just happened at the left (prepared, docked, minimized,
-aligned, exported, renamed, undone), and what the pointer is over at the right, so pointing at an
-atom never wipes out the message about the run that just finished. It is the same height and font
-as the window's status bar. News about the *table* — ligand rows added, poses copied — still
-appears in the window's status bar, beside the table it changed. With the workbench closed, a
-protein's news goes to the window's status bar too, there being nowhere else for it.
+**The viewer's status bar** runs along its own foot: at the left the job that is running
+("Docking 3 ligands…"; click it to see the viewer's jobs), then what just happened (prepared,
+docked, minimized, aligned, exported, renamed, undone), and what the pointer is over at the
+right, so pointing at an atom never wipes out the message about the run that just finished.
+The viewer's work is never reported in the table window's status bar. Rows the viewer writes to
+the table (ligand rows added, poses copied) are reported in both windows.
+
+**The viewer's jobs and Log.** Docking, preparation, simulations and everything else started in
+the viewer run in a queue of its own, apart from the table's (see
+[background jobs](#8-background-jobs)). **Log**, at the far right of the
+viewer's menu bar (**Window ▸ Log** on macOS), lists those jobs and their messages, with a red dot
+when one has failed and you have not looked yet. Closing the viewer does not stop its jobs: they
+belong to the document. The last message is shown when the viewer next opens, and a failure
+opens its report over the table window.
 
 The sequence has a window of its own (**Sequence ▸ Sequence
 Viewer**): a row for each chain, its letters following the full sequence (residues missing
@@ -5474,7 +5484,8 @@ padlock.
 ## 17. The log and reporting problems
 
 - The **Messages** tab of the Log window (**Log**, at the right end of the menu bar; Window ▸
-  Log on macOS) shows the session's log. Filter it by level and text. A job's messages
+  Log on macOS) shows the session's log. The Protein Viewer's Log shows the viewer's messages,
+  the table's Log everything else; **Clear** empties only the one it is pressed in. Filter it by level and text. A job's messages
   (Show Messages on the Jobs tab) show with the job's name above the list; click it to show
   every message again. Double-click a message from a job to find the job on the Jobs tab.
 - **Edit ▸ Settings ▸ Log Folder** opens the folder of log files to attach to a bug report. If

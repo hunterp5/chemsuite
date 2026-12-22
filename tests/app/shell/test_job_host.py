@@ -24,7 +24,7 @@ import pytest
 from PySide6.QtWidgets import QWidget
 
 from chemsuite.app.shell.job_host import JobHost
-from chemsuite.app.shell.jobs import JobRunner
+from chemsuite.app.shell.jobs import QUEUE, JobRunner
 from chemsuite.core.jobs import check
 from tests.gui import destroy_now
 
@@ -85,23 +85,60 @@ def test_a_job_that_ends_after_its_window_closed_reports_nothing(qtbot, runner) 
     assert shown == [] and applied == []
 
 
-def test_jobs_carry_their_origin_and_report_over_their_face(qtbot, runner, monkeypatch) -> None:
+def test_another_applications_jobs_report_to_its_front(qtbot, runner, monkeypatch) -> None:
     from chemsuite.app.shell import job_host
-    from chemsuite.app.shell.jobs import TABLE, VIEWER
+    from chemsuite.app.shell.jobs import VIEWER
 
-    window = QWidget()
-    viewer = QWidget()
+    window, table, table_said = _host(runner)
+    viewer, said = QWidget(), []
     parents: list[QWidget] = []
     monkeypatch.setattr(job_host, "show_error", lambda parent, *args: parents.append(parent))
-    host = JobHost(window, runner, current=lambda: None, name=lambda: "", origin=VIEWER,
-                   face=lambda: viewer, message=lambda text, ms: None)  # fmt: skip
-    plain = JobHost(window, runner, current=lambda: None, name=lambda: "",
-                    message=lambda text, ms: None)  # fmt: skip
-    assert plain.run("Quick…", lambda job: 1, lambda result: None).origin == TABLE
-    job = host.run("Bad…", lambda job: 1 / 0, lambda result: None)
-    assert job.origin == VIEWER and job.owner is window  # the document still owns it
+    host = table.for_app(VIEWER)
+    assert table.for_app(VIEWER) is host and host.runner is not runner
+    assert host.runner is runner.for_app(VIEWER) and host.runner.origin == VIEWER
+    host.attach(viewer, lambda text, ms: said.append(text))
+    job = host.run("Bad…", lambda job: 1 / 0, lambda result: None, lane=QUEUE)
+    assert job.owner is window  # the document still owns it
     qtbot.waitSignal(job.done, timeout=5000).wait()
-    assert parents == [viewer]
-    destroy_now(viewer)  # the face closed: boxes go over the window that owns the jobs
+    assert parents == [viewer] and said == ["Bad failed: division by zero"]
+    assert table_said == []  # never in the table's window
+    host.detach(viewer)
+    destroy_now(viewer)  # closed: boxes go over the window that owns the jobs
     assert host.face() is window
+    host.message("Docked 3 ligands", 1000)
+    assert table_said == []
+    again, later = QWidget(), []
+    host.attach(again, lambda text, ms: later.append(text))
+    assert later == ["Docked 3 ligands"]  # it waited for the viewer to open again
+    destroy_now(again)
+    destroy_now(window)
+
+
+def test_a_message_that_waited_goes_with_its_document(runner) -> None:
+    from chemsuite.app.shell.jobs import VIEWER
+
+    window, open_now, later = QWidget(), [object()], []
+    table = JobHost(window, runner, current=lambda: open_now[0], name=lambda: "",
+                    message=lambda text, ms: None)  # fmt: skip
+    host = table.for_app(VIEWER)
+    host.message("Docked 3 ligands", 1000)
+    open_now[0] = object()  # File ▸ Close, then another document in the same window
+    host.attach(window, lambda text, ms: later.append(text))
+    assert later == []
+    destroy_now(window)
+
+
+def test_a_long_jobs_result_is_not_wiped_out_by_done(qtbot, runner, monkeypatch) -> None:
+    from chemsuite.app.shell import job_host
+
+    monkeypatch.setattr(job_host, "NOTIFY_AFTER_S", -1)
+    window, host, shown = _host(runner)
+    monkeypatch.setattr(host, "notify_unseen", lambda *args: None)
+    holder = []
+    job = host.run("Dock…", lambda job: 1, lambda r: holder[0].set_summary("Docked 3"), lane=QUEUE)
+    holder.append(job)
+    qtbot.waitSignal(job.done, timeout=5000).wait()
+    plain = host.run("Fit…", lambda job: 1, lambda r: None, lane=QUEUE)
+    qtbot.waitSignal(plain.done, timeout=5000).wait()
+    assert shown == ["Docked 3", "Fit: done"]
     destroy_now(window)

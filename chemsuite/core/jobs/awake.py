@@ -37,7 +37,13 @@ _ES_SYSTEM_REQUIRED = 0x00000001
 
 
 class KeepAwake:
-    """``hold(True)`` keeps the system awake until ``hold(False)``. Call from one thread."""
+    """``hold(True)`` keeps the system awake until ``hold(False)``. Call from one thread.
+
+    Several may hold at once (the table's jobs and the viewer's): the system may sleep only
+    when the last lets go."""
+
+    #: how many hold Windows' execution state: the thread has one, shared by every holder
+    _windows_holds = 0
 
     def __init__(self) -> None:
         self._held = False
@@ -58,9 +64,9 @@ class KeepAwake:
 
     def _start(self) -> None:
         if sys.platform == "win32":
-            import ctypes
-
-            ctypes.windll.kernel32.SetThreadExecutionState(_ES_CONTINUOUS | _ES_SYSTEM_REQUIRED)
+            KeepAwake._windows_holds += 1
+            if KeepAwake._windows_holds == 1:
+                _set_execution_state(_ES_CONTINUOUS | _ES_SYSTEM_REQUIRED)
             return
         command = _command()
         if command:
@@ -73,13 +79,19 @@ class KeepAwake:
 
     def _stop(self) -> None:
         if sys.platform == "win32":
-            import ctypes
-
-            ctypes.windll.kernel32.SetThreadExecutionState(_ES_CONTINUOUS)
+            KeepAwake._windows_holds -= 1
+            if KeepAwake._windows_holds == 0:
+                _set_execution_state(_ES_CONTINUOUS)
             return
         process, self._process = self._process, None
         if process is not None:
             children.stop(process)
+
+
+def _set_execution_state(state: int) -> None:
+    import ctypes
+
+    ctypes.windll.kernel32.SetThreadExecutionState(state)
 
 
 def _command() -> list[str] | None:

@@ -25,6 +25,7 @@ import numpy as np
 import pytest
 
 from chemsuite.app.document.tools import ToolContext
+from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.core.assets import PutAsset
 from chemsuite.macromolecule.prepare import pipeline
 from chemsuite.macromolecule.simulate.spec import MinimiseSettings
@@ -49,7 +50,7 @@ def lysozyme(window, qtbot, monkeypatch):
     from chemsuite.app.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    ctx = ToolContext(window)
+    ctx = ToolContext(window, VIEWER)
     wait(qtbot, tool.open_protein(ctx, [str(DATA / "3htb.cif.gz")]))
     asset = window.workspace.table.assets["3HTB"]
     s = store.as_structure(asset.payload)
@@ -72,7 +73,7 @@ def _hydrogens_on(s: Structure, atoms: np.ndarray) -> int:
 
 
 def test_prepare_and_minimise_carry_the_parts_left_out_untouched(lysozyme, qtbot, fake) -> None:
-    ctx = ToolContext(lysozyme)
+    ctx = ToolContext(lysozyme, VIEWER)
     table = lysozyme.workspace.table
     s = store.as_structure(table.assets["3HTB"].payload)
     left_out = _left_out(s)
@@ -102,7 +103,7 @@ def test_prepare_and_minimise_carry_the_parts_left_out_untouched(lysozyme, qtbot
 
 
 def test_preparing_in_place_puts_the_parts_back_where_they_were(lysozyme, qtbot) -> None:
-    ctx = ToolContext(lysozyme)
+    ctx = ToolContext(lysozyme, VIEWER)
     table = lysozyme.workspace.table
     s = store.as_structure(table.assets["3HTB"].payload)
     wait(qtbot, prepare_dialog.prepare_protein(ctx, "3HTB", pipeline.Options()))

@@ -167,31 +167,46 @@ def test_entry_scope_follows_the_job_then_the_logger() -> None:
         assert entry_scope(entry, origins.get) == scope, entry.message
 
 
-def test_a_scoped_log_window_shows_its_own_work_until_show_all(qtbot) -> None:
-    from chemsuite.app.shell.jobs import TABLE, VIEWER, JobRunner
-    from chemsuite.app.shell.log_window import LogWindow
+def test_each_application_has_a_log_of_its_own_work(qtbot) -> None:
+    from chemsuite.app.shell.jobs import VIEWER, JobRunner
+    from chemsuite.app.shell.log_window import LogWindow, log_window
 
-    runner = JobRunner(threads=2)
+    table = JobRunner(threads=2)
+    viewer = table.for_app(VIEWER)
     try:
-        viewer_job = runner.submit("Preparing 1ABC…", lambda job: None, origin=VIEWER)
-        table_job = runner.submit("Clustering…", lambda job: None, origin=TABLE)
-        for job in (viewer_job, table_job):
+        docking = viewer.submit("Docking…", lambda job: None)
+        clustering = table.submit("Clustering…", lambda job: None)
+        for job in (docking, clustering):
             if job.running:
                 qtbot.waitSignal(job.done, timeout=5000).wait()
         book = Logbook()
+        # a job's messages go with it, whichever module wrote them
+        book.add(logging.INFO, "chemsuite.app.shell.jobs", "started: Docking", job=docking.id)
+        book.add(logging.INFO, "chemsuite.app.shell.jobs", "started: Clustering", job=clustering.id)
         book.add(logging.INFO, "chemsuite.macromolecule.prepare", "repaired 3 residues")
         book.add(logging.INFO, "chemsuite.io", "read 40 rows")
-        window = LogWindow(runner, book, scope=VIEWER)
-        qtbot.addWidget(window)
-        window.show()
-        assert window.windowTitle() == "Protein Viewer Log"
-        assert [j.title for j in window.jobs.ordered()] == ["Preparing 1ABC…"]
-        assert [e.message for e in window.messages.model.rows] == ["repaired 3 residues"]
-        window.show_all.setChecked(True)
-        assert {j.title for j in window.jobs.ordered()} == {"Preparing 1ABC…", "Clustering…"}
-        assert len(window.messages.model.rows) == 2
-        everything = LogWindow(runner, book)
-        qtbot.addWidget(everything)
-        assert everything.show_all.parent() is None  # unscoped: no Show All
+        windows = [LogWindow(runner, book) for runner in (viewer, table)]
+        for window in windows:
+            qtbot.addWidget(window)
+            window.show()
+        assert [w.windowTitle() for w in windows] == ["Protein Viewer Log", "Log"]
+        assert [[j.title for j in w.jobs.ordered()] for w in windows] == [
+            ["Docking…"], ["Clustering…"]]  # fmt: skip
+
+        def messages() -> list[list[str]]:
+            return [[e.message for e in w.messages.model.rows] for w in windows]
+
+        read = ["started: Clustering", "read 40 rows"]
+        assert messages() == [["started: Docking", "repaired 3 residues"], read]
+        assert windows[0].messages.count.text() == "2 of 2 entries"
+        windows[0].messages.clear()  # its own list only: the logbook is shared
+        windows[1].messages.poll()
+        assert messages() == [[], read] and len(book) == 4
+        book.add(logging.INFO, "chemsuite.macromolecule.prepare", "new")
+        windows[0].messages.poll()
+        assert messages()[0] == ["new"]
+        assert log_window(viewer) is log_window(viewer) is not log_window(table)
+        for runner in (viewer, table):
+            qtbot.addWidget(log_window(runner))
     finally:
-        runner.shutdown()
+        table.shutdown()

@@ -31,6 +31,11 @@ Lanes:
   the computer awake too.
 - ``QUICK``: short or interactive work (opening files, a panel's statistics) starts at once on
   a small thread pool, never waiting behind the queue.
+
+Each application of the suite (the table, the Protein Viewer) has a runner of its own: its own
+lanes, worker processes and history, so neither waits for the other or lists the other's work.
+While they share a process, :meth:`JobRunner.for_app` makes the others beside the first, which
+stops them all on the way out.
 """
 
 from __future__ import annotations
@@ -56,7 +61,7 @@ log = logging.getLogger(__name__)
 QUEUE, QUICK, LONG = "queue", "quick", "long"
 #: the lanes whose jobs wait their turn, one at a time each
 QUEUED_LANES = (QUEUE, LONG)
-#: where a job was started, so each window shows only its own (the owner stays the document)
+#: the suite's applications, each with a runner of its own (the owner stays the document)
 TABLE, VIEWER = "table", "viewer"
 QUEUED, RUNNING, FINISHED, FAILED, CANCELLED = (
     "queued",
@@ -106,7 +111,6 @@ class Job(QObject):
         lane: str = QUICK,
         owner: object = None,
         document: str = "",
-        origin: str = TABLE,
     ) -> None:
         super().__init__(parent)
         self.id = next(_ids)
@@ -114,7 +118,6 @@ class Job(QObject):
         self.lane = lane
         self.owner = owner  # what the job belongs to (a window); its jobs end with it
         self.document = document
-        self.origin = origin  # TABLE or VIEWER: the window whose status bar shows it
         #: work nobody asked for (made ahead for a view): closing the document cancels it
         #: without asking
         self.background = False
@@ -265,14 +268,22 @@ class _Runnable(QRunnable):
 
 
 class JobRunner(QObject):
-    """Owns the worker threads, the job queue and the (lazily started) process pool."""
+    """Owns the worker threads, the job queue and the (lazily started) process pool of one
+    application (*origin*: ``TABLE`` or ``VIEWER``)."""
 
     changed = Signal()  # a job was added, removed, moved or changed state
 
     def __init__(
-        self, parent: QObject | None = None, *, threads: int = 3, keep_awake: bool = False
+        self,
+        parent: QObject | None = None,
+        *,
+        threads: int = 3,
+        keep_awake: bool = False,
+        origin: str = TABLE,
     ) -> None:
         super().__init__(parent)
+        self.origin = origin
+        self._others: dict[str, JobRunner] = {}  # the other applications' (see for_app)
         self._threads = QThreadPool(self)
         self._threads.setMaxThreadCount(threads)
         #: each queued lane's one worker thread, its jobs waiting in order, and the one running
@@ -286,7 +297,8 @@ class JobRunner(QObject):
         #: Settings ▸ General ▸ Processor cores, read on the GUI thread (see process_pool)
         self._pool_workers: int | None = None
         self._jobs: list[Job] = []  # every job not cleared, in the order submitted
-        self._origins: dict[int, str] = {}  # every job's origin, kept after it is cleared
+        self._submitted: set[int] = set()  # every job's id, kept after it is cleared
+        self._seen_failures: set[int] = set()
         self._waiting: list[tuple[Job, Callable[[Job], Any]]] = []  # every queued lane's
         self._current: dict[str, Job] = {}  # each queued lane's running job
         self._awake = KeepAwake() if keep_awake else None
@@ -295,6 +307,31 @@ class JobRunner(QObject):
         self._idle_check = QTimer(self)
         self._idle_check.setInterval(_IDLE_CHECK_MS)
         self._idle_check.timeout.connect(self.end_idle_workers)
+
+    # -- the suite's applications ----------------------------------------------------------------
+    def _first(self) -> JobRunner:
+        """The runner the others were made beside (this one, unless it is one of those)."""
+        parent = self.parent()
+        return parent if isinstance(parent, JobRunner) else self
+
+    def for_app(self, origin: str) -> JobRunner:
+        """The runner of application *origin*, made when first asked for."""
+        first = self._first()
+        if origin == first.origin:
+            return first
+        if origin not in first._others:
+            first._others[origin] = JobRunner(
+                first,
+                threads=first._threads.maxThreadCount(),
+                keep_awake=first._awake is not None,
+                origin=origin,
+            )
+        return first._others[origin]
+
+    def runners(self) -> list[JobRunner]:
+        """Every application's runner in this process, for closing and quitting."""
+        first = self._first()
+        return [first, *first._others.values()]
 
     def process_pool(self) -> ProcessPoolExecutor:
         """The shared worker processes, started on first use (usually from a job's thread).
@@ -339,16 +376,15 @@ class JobRunner(QObject):
         lane: str = QUICK,
         owner: object = None,
         document: str = "",
-        origin: str = TABLE,
     ) -> Job:
         if lane != QUICK and lane not in QUEUED_LANES:
             raise ValueError(f"No job lane {lane!r}")
         if self._pool is None and self._pool_workers is None:
             self._pool_workers = self._configured_workers()  # on the GUI thread, see process_pool
         self._idle_since = None
-        job = Job(title, self, lane=lane, owner=owner, document=document, origin=origin)
+        job = Job(title, self, lane=lane, owner=owner, document=document)
         self._jobs.append(job)
-        self._origins[job.id] = origin
+        self._submitted.add(job.id)
         job.changed.connect(self.changed)
         job.done.connect(lambda: self._ended(job))
         log.info("queued (%s lane): %s", lane, job.name, extra={"job": job.id})
@@ -466,8 +502,17 @@ class JobRunner(QObject):
             self.changed.emit()
 
     def origin_of(self, job_id: int) -> str | None:
-        """Where job *job_id* was started (None: not one of this runner's jobs)."""
-        return self._origins.get(job_id)
+        """The application job *job_id* was started in (None: a job of none of them)."""
+        return next((r.origin for r in self.runners() if job_id in r._submitted), None)
+
+    def unseen_failures(self) -> int:
+        """How many listed jobs failed since the failures were last looked at."""
+        return sum(j.state == FAILED and j.id not in self._seen_failures for j in self._jobs)
+
+    def acknowledge_failures(self) -> None:
+        """The user has seen the failures (the Log window was shown)."""
+        self._seen_failures |= {j.id for j in self._jobs if j.state == FAILED}
+        self.changed.emit()
 
     def clear_finished(self) -> None:
         self._jobs = [job for job in self._jobs if job.running]
@@ -482,13 +527,22 @@ class JobRunner(QObject):
     def shutdown(self, timeout_ms: int = 3000) -> bool:
         """Stop all work on the way out: cancel every job, give the threads *timeout_ms* in all
         to see it, then end the worker processes and external programs whatever they are doing.
+        Every application's runner stops with the first one.
 
         Returns whether everything stopped. False means a job's thread is stuck in a call that
         never looks at its cancel token; the app then ends without waiting for it (see
         ``main.run_app``).
         """
-        self.cancel_all()
+        runners = self.runners()
+        for runner in runners:  # all of them first: they stop side by side
+            runner.cancel_all()
         deadline = time.monotonic() + timeout_ms / 1000
+        stopped = [runner._stop(deadline) for runner in runners]
+        children.stop_all()
+        return all(stopped)
+
+    def _stop(self, deadline: float) -> bool:
+        """Wait for this runner's cancelled threads until *deadline*, then end its workers."""
         stopped = True
         for threads in (self._threads, *self._lanes.values()):
             left = max(0, int((deadline - time.monotonic()) * 1000))
@@ -500,7 +554,6 @@ class JobRunner(QObject):
             if pool is not None:
                 stopped = stop_pool(pool) and stopped
         self._pool = self._wide = None
-        children.stop_all()
         if self._awake is not None:
             self._awake.hold(False)
         return stopped

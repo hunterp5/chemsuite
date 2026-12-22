@@ -21,6 +21,7 @@ from __future__ import annotations
 import pytest
 
 from chemsuite.app.document.tools import ToolContext
+from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.macromolecule.density import fetch as archive
 from chemsuite.tools.macromolecule import maps as bridge
 from chemsuite.tools.macromolecule import tool
@@ -44,7 +45,7 @@ def map_file(tmp_path):
 
 
 def test_open_map_keeps_and_draws_it(opened, qtbot, map_file):
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     dialog = bridge.OpenMapDialog(ctx)
     qtbot.addWidget(dialog)
     assert dialog.problem() == "Choose a map file"
@@ -61,7 +62,7 @@ def test_open_map_keeps_and_draws_it(opened, qtbot, map_file):
 
 
 def test_a_map_of_another_cell_is_refused(opened, qtbot, tmp_path):
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     truth, _center = gaussian((40.0, 36.0, 32.0, 90.0, 114.6, 90.0))
     other = write(tmp_path / "other.ccp4", truth, (40.0, 36.0, 32.0, 90.0, 114.6, 90.0))
     wait(qtbot, bridge.open_map(ctx, other, "1ATP"))
@@ -71,7 +72,7 @@ def test_a_map_of_another_cell_is_refused(opened, qtbot, tmp_path):
 
 
 def test_fetch_map_offers_the_entry_and_keeps_both_maps(opened, qtbot, monkeypatch, map_file):
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     dialog = bridge.FetchMapDialog(ctx)
     qtbot.addWidget(dialog)
     assert dialog.chosen() == archive.PDBE and dialog.code.text() == "1ATP"
@@ -93,7 +94,7 @@ def test_fetch_map_offers_the_entry_and_keeps_both_maps(opened, qtbot, monkeypat
 
 
 def test_fetch_map_checks_its_id(opened, qtbot):
-    dialog = bridge.FetchMapDialog(ToolContext(opened))
+    dialog = bridge.FetchMapDialog(ToolContext(opened, VIEWER))
     qtbot.addWidget(dialog)
     dialog.code.setText("12345")
     assert dialog.problem() == "A PDB ID is four characters, such as 1O08"

@@ -26,22 +26,15 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QRectF, Qt
-from PySide6.QtGui import QAction, QColor, QIcon, QKeySequence, QPainter, QPixmap
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QHBoxLayout, QMenu, QToolButton, QWidget
 
-from ..shell.jobs_ui import FAILED_COLOUR, JobsIndicator
+from ..shell.log_button import LogButton, as_menu_title
 from . import dock_layout
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
-
-#: menu-bar buttons look like the menu titles next to them
-BUTTON_STYLE = (
-    "QToolButton { border: none; border-radius: 4px; padding: 2px 8px; }"
-    "QToolButton:hover, QToolButton:open { background: palette(midlight); }"
-    "QToolButton::menu-indicator { image: none; width: 0px; }"
-)
 
 
 def layout_menu(window: MainWindow, action: Callable) -> QMenu:
@@ -95,52 +88,7 @@ def install(window: MainWindow, buttons: list[tuple[str, QAction]], log: QAction
         window.bar_buttons[title.replace("&", "")] = button
     log_button = LogButton(log, window.jobs_indicator)
     for button in (*window.bar_buttons.values(), log_button):
-        button.setAutoRaise(True)
-        button.setStyleSheet(BUTTON_STYLE)
-        button.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        button.setFixedHeight(button.fontMetrics().height() + 6)  # as high as a menu title
+        as_menu_title(button)
         row.addWidget(button)
     bar.setCornerWidget(corner, Qt.Corner.TopRightCorner)
     window.log_button = log_button
-
-
-class LogButton(QToolButton):
-    """Opens the Log window; a red dot shows a failure not yet seen. Running jobs show in the
-    status bar, not here."""
-
-    def __init__(self, action: QAction, indicator: JobsIndicator) -> None:
-        super().__init__()
-        self.indicator = indicator
-        self.setDefaultAction(action)
-        self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-        self._shown: str | None = None
-        indicator.refreshed.connect(self.refresh)
-        self.refresh()
-
-    def state(self) -> str:
-        """``failed`` or ``""``."""
-        return "failed" if self.indicator.unseen_failures() else ""
-
-    def refresh(self) -> None:
-        state = self.state()
-        if state == self._shown:  # the indicator refreshes often while jobs run
-            return
-        self._shown = state
-        self.setIcon(_dot(FAILED_COLOUR, self) if state else QIcon())
-        self.setToolTip(
-            "A job failed. Show the jobs and messages." if state else "Show the jobs and messages"
-        )
-
-
-def _dot(colour: QColor, widget: QWidget) -> QIcon:
-    size, ratio = 8, widget.devicePixelRatioF()
-    pixmap = QPixmap(round(size * ratio), round(size * ratio))
-    pixmap.setDevicePixelRatio(ratio)
-    pixmap.fill(Qt.GlobalColor.transparent)
-    painter = QPainter(pixmap)
-    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-    painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(colour)
-    painter.drawEllipse(QRectF(0.5, 0.5, size - 1, size - 1))
-    painter.end()
-    return QIcon(pixmap)

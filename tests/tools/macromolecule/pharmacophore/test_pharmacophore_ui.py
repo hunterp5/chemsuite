@@ -30,6 +30,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QLineEdit
 
 from chemsuite.app.document.tools import ToolContext
+from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.macromolecule.ui.pharmacophores import EXCLUSIONS, WHOLE, PharmacophorePanel
 from chemsuite.pharmacophore.model import (
     ACCEPTOR,
@@ -67,7 +68,7 @@ def opened(window, qtbot, monkeypatch):
     from chemsuite.app.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    ctx = ToolContext(window)
+    ctx = ToolContext(window, VIEWER)
     job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     store = tool.macromolecule_workspace(ctx).pharmacophores
@@ -76,7 +77,7 @@ def opened(window, qtbot, monkeypatch):
 
 
 def _panel(window) -> PharmacophorePanel:
-    panel = pharmacophore.open_pharmacophores(ToolContext(window))
+    panel = pharmacophore.open_pharmacophores(ToolContext(window, VIEWER))
     assert isinstance(panel, PharmacophorePanel)
     return panel
 
@@ -99,7 +100,7 @@ def test_the_panel_lists_each_hypothesis_with_its_features_under_it(opened) -> N
 
 def test_the_panel_hides_a_hypothesis_and_one_feature_through_the_store(opened) -> None:
     panel = _panel(opened)
-    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    store = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).pharmacophores
     (kept,) = tuple(store)
     top = panel.rows.topLevelItem(0)
     assert top.checkState(0) == Qt.CheckState.Checked
@@ -124,8 +125,8 @@ def test_the_viewer_draws_the_visible_proteins_pharmacophores(opened, qtbot) -> 
     (the offscreen platform these tests run on cannot draw)."""
     from chemsuite.macromolecule.look.pharmacophore import drawn
 
-    viewer = tool.open_viewer(ToolContext(opened))
-    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    viewer = tool.open_viewer(ToolContext(opened, VIEWER))
+    store = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).pharmacophores
     (kept,) = tuple(store)
     (shown,) = viewer.shown_pharmacophores()
     assert shown.id == kept.id and shown.hypothesis == HYPOTHESIS and not shown.hidden
@@ -138,14 +139,14 @@ def test_the_viewer_draws_the_visible_proteins_pharmacophores(opened, qtbot) -> 
     assert viewer.shown_pharmacophores() == []  # nothing to draw: the layer is empty
     store.set_visible(kept.id, True)
 
-    session = tool.macromolecule_workspace(ToolContext(opened)).session()
+    session = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).session()
     session.set_visible("1CRN", False)  # a hidden protein's pharmacophore is not drawn
     assert viewer.shown_pharmacophores() == []
     viewer.draw_pharmacophores()  # sets the layer, and does nothing where there is no 3D
 
 
 def test_the_panels_selection_lights_the_features_in_the_pocket(opened) -> None:
-    viewer = tool.open_viewer(ToolContext(opened))
+    viewer = tool.open_viewer(ToolContext(opened, VIEWER))
     panel = _panel(opened)
     top = panel.rows.topLevelItem(0)
     top.child(0).setSelected(True)
@@ -162,7 +163,7 @@ def test_the_panels_selection_lights_the_features_in_the_pocket(opened) -> None:
 
 def test_remove_forgets_the_chosen_pharmacophore(opened) -> None:
     panel = _panel(opened)
-    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    store = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).pharmacophores
     assert not panel.remove.isEnabled()
     (kept,) = tuple(store)
     panel.rows.topLevelItem(0).setSelected(True)
@@ -173,8 +174,8 @@ def test_remove_forgets_the_chosen_pharmacophore(opened) -> None:
 
 
 def test_the_store_outliving_the_viewer_changes_nothing_in_a_closed_window(opened) -> None:
-    viewer = tool.open_viewer(ToolContext(opened))
-    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    viewer = tool.open_viewer(ToolContext(opened, VIEWER))
+    store = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).pharmacophores
     viewer.close_panel()  # the window closed; the store lives on with the document
     store.add("1CRN", HYPOTHESIS)  # must not call into the closed window
     assert len(store) == 2
@@ -183,7 +184,7 @@ def test_the_store_outliving_the_viewer_changes_nothing_in_a_closed_window(opene
 def test_the_panel_reopens_with_the_document(opened) -> None:
     panel = _panel(opened)
     assert panel.state() == {"annotate": True}
-    again = pharmacophore.restore_pharmacophores(ToolContext(opened), {})
+    again = pharmacophore.restore_pharmacophores(ToolContext(opened, VIEWER), {})
     assert again is panel
 
 
@@ -191,8 +192,8 @@ def test_the_pharmacophores_and_their_panel_come_back_with_the_document(
     opened, qtbot, tmp_path
 ) -> None:
     panel = _panel(opened)
-    kept = tuple(tool.macromolecule_workspace(ToolContext(opened)).pharmacophores)
-    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    kept = tuple(tool.macromolecule_workspace(ToolContext(opened, VIEWER)).pharmacophores)
+    store = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).pharmacophores
     store.set_feature_visible(kept[0].id, 2, False)
     path = tmp_path / "pharmacophore.csd"
     assert opened._save_to(path)
@@ -200,7 +201,7 @@ def test_the_pharmacophores_and_their_panel_come_back_with_the_document(
     opened.open_path(path)
     qtbot.waitUntil(lambda: opened.workspace.path == path, timeout=10_000)
     qtbot.wait(20)
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     (back,) = tuple(tool.macromolecule_workspace(ctx).pharmacophores)
     assert back.protein == "1CRN" and back.hypothesis == HYPOTHESIS
     assert back.hidden == frozenset({2})  # what was hidden stays hidden
@@ -213,7 +214,7 @@ def test_a_session_file_carries_the_pharmacophores(opened, qtbot, tmp_path) -> N
     from chemsuite.macromolecule.workspace import file as session_file
     from chemsuite.tools.macromolecule import session_files
 
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     path = str(tmp_path / "crambin.cspx")
     job = session_files.save_session(ctx, path)
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
@@ -231,7 +232,7 @@ def test_a_session_file_carries_the_pharmacophores(opened, qtbot, tmp_path) -> N
 def test_a_pharmacophore_whose_protein_was_removed_is_not_listed(opened, qtbot) -> None:
     """It is kept, so undoing the removal brings it back with its protein, but a row for a
     protein that is gone would be a row nothing can be done with."""
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     panel = _panel(opened)
     store = tool.macromolecule_workspace(ctx).pharmacophores
     assert panel.rows.topLevelItemCount() == 1
@@ -243,7 +244,7 @@ def test_a_pharmacophore_whose_protein_was_removed_is_not_listed(opened, qtbot) 
 
 def test_choosing_a_row_does_not_throw_the_viewer_window_forward(opened) -> None:
     """The viewer is found without ``find_panel``, which raises the window it is in."""
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     viewer = tool.open_viewer(ctx)
     assert pharmacophore.viewer_panel(ctx) is viewer
     assert pharmacophore.light(ctx, [("h1", 0)])
@@ -284,7 +285,7 @@ def test_the_delegate_opens_an_editor_only_where_a_cell_can_be_edited(opened) ->
 
 def test_the_editor_opens_with_what_is_kept_and_writes_it_back(opened) -> None:
     panel = _panel(opened)
-    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    store = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).pharmacophores
     (kept,) = tuple(store)
     delegate = _delegate(panel)
     item = panel.rows.topLevelItem(0).child(2)  # the hydrophobe
@@ -310,7 +311,7 @@ def test_the_editor_opens_with_what_is_kept_and_writes_it_back(opened) -> None:
 
 def test_a_features_type_can_be_changed_and_takes_its_direction_with_it(opened) -> None:
     panel = _panel(opened)
-    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    store = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).pharmacophores
     (kept,) = tuple(store)
     delegate = _delegate(panel)
     item = panel.rows.topLevelItem(0).child(0)  # the directed acceptor
@@ -336,7 +337,7 @@ def test_a_features_label_is_edited_from_what_is_kept_not_from_the_row(opened) -
     """The row falls back to "Feature 1" where a feature has no label of its own, and a
     no-op edit must not write that fallback in."""
     panel = _panel(opened)
-    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    store = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).pharmacophores
     (kept,) = tuple(store)
     delegate = _delegate(panel)
     item = panel.rows.topLevelItem(0).child(0)
@@ -355,7 +356,7 @@ def test_a_features_label_is_edited_from_what_is_kept_not_from_the_row(opened) -
 
 def test_a_pharmacophore_is_renamed_in_its_own_row(opened) -> None:
     panel = _panel(opened)
-    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    store = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).pharmacophores
     (kept,) = tuple(store)
     delegate = _delegate(panel)
     top = panel.rows.topLevelItem(0)
@@ -372,7 +373,7 @@ def test_a_pharmacophore_is_renamed_in_its_own_row(opened) -> None:
 
 def test_optional_and_direction_are_ticked_in_their_own_columns(opened) -> None:
     panel = _panel(opened)
-    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    store = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).pharmacophores
     (kept,) = tuple(store)
     item = panel.rows.topLevelItem(0).child(0)
     assert item.checkState(4) == Qt.CheckState.Unchecked
@@ -397,7 +398,7 @@ def test_optional_and_direction_are_ticked_in_their_own_columns(opened) -> None:
 
 
 def test_a_feature_is_added_where_the_viewer_selection_is(opened) -> None:
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     tool.open_viewer(ctx)
     panel = _panel(opened)
     store = tool.macromolecule_workspace(ctx).pharmacophores
@@ -421,7 +422,7 @@ def test_a_feature_is_added_where_the_viewer_selection_is(opened) -> None:
 
 def test_remove_forgets_the_chosen_features_and_keeps_the_rest(opened) -> None:
     panel = _panel(opened)
-    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    store = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).pharmacophores
     (kept,) = tuple(store)
     store.set_feature_visible(kept.id, 2, False)
     top = panel.rows.topLevelItem(0)
@@ -440,7 +441,7 @@ def test_remove_forgets_the_chosen_features_and_keeps_the_rest(opened) -> None:
 
 
 def _viewer(window):
-    return ToolContext(window).find_panel("protein")
+    return ToolContext(window, VIEWER).find_panel("protein")
 
 
 def _file_menu(panel):
@@ -458,7 +459,7 @@ def test_the_file_menu_lists_each_pharmacophore_to_export(opened) -> None:
     exporting = _action(_action(_file_menu(panel), "Export").menu(), "Pharmacophore").menu()
     assert exporting.isEnabled()
     assert [a.text() for a in exporting.actions()] == ["1CRN site"]
-    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    store = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).pharmacophores
     store.clear()
     assert (
         not _action(_action(_file_menu(panel), "Export").menu(), "Pharmacophore").menu().isEnabled()
@@ -469,7 +470,7 @@ def test_export_writes_the_chosen_pharmacophore_and_import_reads_it_back(opened,
     from chemsuite.macromolecule.ui import pharmacophore_files
 
     panel = _viewer(opened)
-    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    store = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).pharmacophores
     (kept,) = tuple(store)
     path = tmp_path / "1crn.ph4"
     said = pharmacophore_files.export(panel, kept.id, str(path))
@@ -497,7 +498,7 @@ def test_an_exported_pml_keeps_what_a_ph4_cannot(opened, tmp_path) -> None:
     from chemsuite.macromolecule.ui import pharmacophore_files
 
     panel = _viewer(opened)
-    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    store = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).pharmacophores
     (kept,) = tuple(store)
     store.set_feature(kept.id, 2, replace(HYPOTHESIS.features[2], optional=True))
     path = tmp_path / "1crn.pml"
@@ -515,7 +516,7 @@ def test_import_refuses_a_file_that_is_not_a_pharmacophore(opened, tmp_path) -> 
     path.write_text("ATOM      1  N   MET A   1\n", encoding="utf-8")
     said = pharmacophore_files.import_file(panel, str(path))
     assert said.startswith("Could not read nonsense.ph4: not a MOE pharmacophore")
-    assert len(tuple(tool.macromolecule_workspace(ToolContext(opened)).pharmacophores)) == 1
+    assert len(tuple(tool.macromolecule_workspace(ToolContext(opened, VIEWER)).pharmacophores)) == 1
     missing = pharmacophore_files.import_file(panel, str(tmp_path / "gone.pml"))
     assert missing.startswith("Could not read gone.pml: ")
 
@@ -524,7 +525,7 @@ def test_import_needs_a_protein_in_hand(opened, tmp_path) -> None:
     from chemsuite.macromolecule.ui import pharmacophore_files
 
     panel = _viewer(opened)
-    store = tool.macromolecule_workspace(ToolContext(opened)).pharmacophores
+    store = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).pharmacophores
     (kept,) = tuple(store)
     path = tmp_path / "1crn.pml"
     pharmacophore_files.export(panel, kept.id, str(path))

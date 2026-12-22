@@ -25,6 +25,7 @@ from pathlib import Path
 import numpy as np
 
 from chemsuite.app.document.tools import ToolContext
+from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.macromolecule.simulate import pipeline, runner
 from chemsuite.macromolecule.simulate.config import Interpreter
 from chemsuite.macromolecule.simulate.trajectory import count_frames, write_dcd
@@ -56,7 +57,7 @@ def _checkpointed(folder: Path, frames: int, time_ps: float) -> None:
 
 
 def test_a_stopped_run_resumes_and_a_finished_one_extends(opened, qtbot, dedicated) -> None:  # noqa: F811
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     prepare(opened, qtbot)
     wait(qtbot, simulate.simulate_protein(ctx, "1CRN", SHORT))
     runs = tool.macromolecule_workspace(ctx).md_runs
@@ -103,7 +104,7 @@ def test_the_platform_and_each_gpu_can_be_chosen_for_a_run(opened, dedicated) ->
         assert simulate.platform_choices() == [
             ("Auto", "", -1), ("CUDA · 0: RTX A", "CUDA", 0), ("CUDA · 1: RTX B", "CUDA", 1),
             ("CPU", "CPU", -1)]  # fmt: skip
-        dialog = SimulateDialog(ToolContext(opened))
+        dialog = SimulateDialog(ToolContext(opened, VIEWER))
         box = dialog.fields.platform
         box.setCurrentIndex(box.findData(platform_key("CUDA", 1)))
         settings = dialog.fields.settings()

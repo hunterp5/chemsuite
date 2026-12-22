@@ -352,12 +352,14 @@ def poses_to_table(
     ctx: ToolContext, protein: str, poses: Sequence[Pose], score: str = AFFINITY_SCORE
 ) -> int:
     """Copy *poses* into the table, one row each. Returns how many were copied."""
+    from ..tool import say_rows
+
     if not poses:
         return 0
     rows = pose_rows(protein, poses, score)
     ctx.add_rows(rows, f"Copy {plural(len(poses), 'pose')} of {protein}",
                  structures=(LIGAND_COLUMN,))  # fmt: skip
-    ctx.show_message(f"{plural(len(poses), 'pose')} copied to the table")  # the table's own news
+    say_rows(ctx, f"{plural(len(poses), 'pose')} copied to the table")
     return len(poses)
 
 

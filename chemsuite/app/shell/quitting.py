@@ -18,7 +18,8 @@
 the last one.
 
 - Closing a document window while others stay open asks only about that document's jobs.
-- Closing the last one asks about every job the user started, from any window, and
+- Closing the last one asks about every job the user started, from any window (the
+  Protein Viewer's too), and
   names the background tasks that stop with them. Background work alone stops without asking.
 - Once the last document window has closed, every other window (the Log, a Sketcher, tool
   windows) closes too and the app quits; ``main.run_app`` then stops whatever still runs.
@@ -72,7 +73,7 @@ def jobs_question(runner: JobRunner, owner: QObject, *, last: bool) -> Question 
     *last*: no other document window is open, so closing it quits the app.
     """
     if not (last and state.with_last_window):
-        jobs = [job for job in runner.jobs_of(owner) if not job.background]
+        jobs = [j for r in runner.runners() for j in r.jobs_of(owner) if not j.background]
         if not jobs:
             return None
         return _question(len(jobs), " for this document", "", "close")
@@ -81,7 +82,7 @@ def jobs_question(runner: JobRunner, owner: QObject, *, last: bool) -> Question 
 
 def quit_question(runner: JobRunner) -> Question | None:
     """What to ask before quitting, or None when only background work (or nothing) runs."""
-    active = runner.active_jobs
+    active = [job for r in runner.runners() for job in r.active_jobs]
     started = [job for job in active if not job.background]
     if not started:
         return None

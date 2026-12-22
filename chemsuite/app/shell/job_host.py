@@ -33,7 +33,7 @@ from PySide6.QtCore import QEventLoop, QTimer
 from PySide6.QtWidgets import QApplication, QProgressDialog, QWidget
 
 from .error_report import details_of, show_error
-from .jobs import QUEUED_LANES, QUICK, TABLE, Job, JobRunner
+from .jobs import QUEUED_LANES, QUICK, Job, JobRunner
 from .jobs_ui import duration
 from .settings_hub import settings_hub
 
@@ -46,15 +46,17 @@ Run = Callable[..., Job]
 
 
 class JobHost:
-    """The jobs of one window.
+    """The jobs of one document in one application of the suite.
 
     *current* names what results apply to (the window's document): a guarded job whose
     *current* changed meanwhile is not applied. *name* is the document's name, shown with each
     job; *message* shows a line in the window's status bar.
 
-    *window* owns the jobs: they end with it. *origin* (``TABLE`` or ``VIEWER``) says which
-    window's status bar shows them, and *face* gives the widget their failure boxes, progress
-    dialogs and alerts appear over (None, or a face that has closed: *window*).
+    *window* owns the jobs: they end with it. The document's jobs in another application (the
+    Protein Viewer) have a host of their own (:meth:`for_app`), with that application's
+    runner. It has no *message*: its window, while open, is its *front* (:meth:`attach`), which
+    shows its messages and has its failure boxes, progress dialogs and alerts over it. With no
+    front the last message waits for the next one, never shown in the table's window.
     """
 
     def __init__(
@@ -64,19 +66,50 @@ class JobHost:
         *,
         current: Callable[[], object],
         name: Callable[[], str],
-        message: Callable[[str, int], None],
-        origin: str = TABLE,
-        face: Callable[[], QWidget | None] | None = None,
+        message: Callable[[str, int], None] | None,
     ) -> None:
         self.window = window
-        self.origin = origin
-        self._face = face
         self.runner = runner
         self._current = current
         self._name = name
-        self.message = message
+        self._message = message
+        self._front: QWidget | None = window if message is not None else None
+        #: the last message no front was there to show, and what was current then
+        self._waiting: tuple[str, object] | None = None
+        self._others: dict[str, JobHost] = {}  # the document's hosts in other applications
         #: the last failure's box (kept so it is not deleted while shown)
         self.failure_box: QWidget | None = None
+
+    def for_app(self, origin: str) -> JobHost:
+        """The host of this document's jobs in application *origin*."""
+        if origin == self.runner.origin:
+            return self
+        if origin not in self._others:
+            self._others[origin] = JobHost(self.window, self.runner.for_app(origin),
+                                           current=self._current, name=self._name,
+                                           message=None)  # fmt: skip
+        return self._others[origin]
+
+    # -- the window that reports ---------------------------------------------------------------
+    def attach(self, front: QWidget, message: Callable[[str, int], None]) -> None:
+        """*front* reports these jobs from now on, *message* showing a line at its foot (the
+        last one that found no front at once, if its document is still there)."""
+        self._front, self._message = front, message
+        waiting, self._waiting = self._waiting, None
+        if waiting is not None and waiting[1] is self._current():
+            message(waiting[0], 0)
+
+    def detach(self, front: QWidget) -> None:
+        """*front* is closing; its jobs go on (a later front may have taken over already)."""
+        if self._front is front:
+            self._front = self._message = None
+
+    def message(self, text: str, ms: int) -> None:
+        """Show *text* in the front's status bar for *ms*, or keep it for the next front."""
+        if self._message is not None:
+            self._message(text, ms)
+        else:
+            self._waiting = (text, self._current())
 
     def run(
         self,
@@ -99,9 +132,7 @@ class JobHost:
         status bar shows the job's progress as a count (see :attr:`Job.counted`).
         """
         current = self._current()
-        job = self.runner.submit(
-            label, work, lane=lane, owner=self.window, document=self._name(), origin=self.origin
-        )
+        job = self.runner.submit(label, work, lane=lane, owner=self.window, document=self._name())
         job.counted = counted
 
         def finished(result: Any) -> None:
@@ -115,7 +146,8 @@ class JobHost:
                 return
             on_done(result)
             if job.lane in QUEUED_LANES and job.elapsed > NOTIFY_AFTER_S:
-                self.message(f"{label.rstrip('…')}: done", 8000)
+                # the result itself where the job gave one: "done" would wipe it out
+                self.message(job.summary or f"{label.rstrip('…')}: done", 8000)
                 self.notify_unseen(job, job.summary or "Done")
 
         job.finished.connect(finished)
@@ -150,10 +182,10 @@ class JobHost:
         return shiboken6.isValid(self.window)
 
     def face(self) -> QWidget:
-        """Where the jobs' boxes and alerts appear: the face while it is open, else the
+        """Where the jobs' boxes and alerts appear: the front while it is open, else the
         window that owns them."""
-        widget = self._face() if self._face is not None else None
-        return widget if widget is not None and shiboken6.isValid(widget) else self.window
+        front = self._front
+        return front if front is not None and shiboken6.isValid(front) else self.window
 
     def wait_for(self, job: Job) -> None:
         """Block, with a progress dialog that can cancel, until *job* ends."""
@@ -183,10 +215,10 @@ class JobHost:
         dialog.deleteLater()
 
     def notify_unseen(self, job: Job, outcome: str) -> None:
-        """A long job ended while the window was not in front: alert the dock or taskbar and,
-        unless Settings ▸ General turns it off, post a desktop notification."""
+        """A long job ended while the window was not in front (or was closed): alert the dock or
+        taskbar and, unless Settings ▸ General turns it off, post a desktop notification."""
         face = self.face().window()
-        if face.isActiveWindow():
+        if self._front is not None and face.isActiveWindow():
             return
         QApplication.alert(face)
         if settings_hub().settings.jobs.notify:

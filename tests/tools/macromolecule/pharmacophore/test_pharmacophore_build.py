@@ -23,6 +23,7 @@ import numpy as np
 import pytest
 
 from chemsuite.app.document.tools import ToolContext
+from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.pharmacophore import model as m
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.pharmacophore import pharmacophore
@@ -44,7 +45,7 @@ def pocket(window, qtbot, monkeypatch):
     from chemsuite.app.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    ctx = ToolContext(window)
+    ctx = ToolContext(window, VIEWER)
     job = tool.open_protein(ctx, [str(DATA / "3htb.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     session = tool.macromolecule_workspace(ctx).session()
@@ -132,7 +133,7 @@ def test_the_dialog_says_what_is_missing_rather_than_building_nothing(window, mo
     from chemsuite.app.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    ctx = ToolContext(window)
+    ctx = ToolContext(window, VIEWER)
     assert pharmacophore.pocket(ctx) == "Open a protein in the viewer first"
     dialog = PharmacophoreDialog(ctx)
     assert dialog.problem() == "Open a protein in the viewer first"

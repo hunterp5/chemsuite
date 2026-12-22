@@ -31,7 +31,8 @@ The menus go by what is being worked on:
 - Simulation: dock ligands and rescore poses; build a system, restrain it, simulate it;
   the systems and runs made.
 - View: the camera and background, which panels show, the table's window, full screen.
-- Sequence (pinned at the far right): the Sequence window, alignments, which kind rows show.
+- Sequence (pinned at the right): the Sequence window, alignments, which kind rows show.
+- Log (a button at the far right; in a Window menu on macOS): the viewer's own jobs and messages.
 
 Menus are filled when they open, so they always match the session. A menu's on/off items leave
 it open (:mod:`.toggle_menu`).
@@ -44,9 +45,11 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QActionGroup, QColor, QKeySequence
-from PySide6.QtWidgets import QFileDialog, QMenu, QMenuBar
+from PySide6.QtGui import QAction, QActionGroup, QColor, QKeySequence
+from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QMenu, QMenuBar, QToolButton, QWidget
 
+from chemsuite.app.shell.log_button import LogButton, as_menu_title
+from chemsuite.app.shell.log_window import show_log
 from chemsuite.macromolecule.chem import interactions as contacts
 from chemsuite.macromolecule.structure import io as protein_io
 from chemsuite.macromolecule.structure.sequence import KIND_ROWS
@@ -103,7 +106,7 @@ SURFACES = "surfaces"  # the proteins' surfaces, made and listed (Display ▸ Su
 SHOW_TABLE = "show_table"  # bring the document's table window forward
 Commands = Mapping[str, Callable[..., object]]
 MENUS = ("File", "Edit", "Select", "Display", "Structure", "Ligand", "Simulation", "View")
-#: pinned at the far right of the bar (the last menu where the bar is the system's: macOS)
+#: pinned at the right of the bar (after the other menus where the bar is the system's: macOS)
 SEQUENCE = "Sequence"
 
 
@@ -113,6 +116,7 @@ class MenuBar(QMenuBar):
     def __init__(self, parent) -> None:
         super().__init__(parent)
         self.sequence = QMenu(SEQUENCE, self)
+        self.log_button: LogButton | None = None  # none on macOS, or with no jobs to log
 
     def menus(self) -> dict[str, QMenu]:
         """Every menu by its title, the Sequence menu included."""
@@ -141,7 +145,7 @@ def build(panel: MacromoleculePanel, commands: Commands) -> MenuBar:
         menu.setToolTipsVisible(True)
         menu.aboutToShow.connect(lambda m=menu, f=fill: (m.clear(), f(m)))
         filled.append((menu, fill))
-    _pin_sequence(bar)
+    _pin_right(bar, panel)
     bar.sequence.setToolTipsVisible(True)
     bar.sequence.aboutToShow.connect(
         lambda: (bar.sequence.clear(), _sequence(bar.sequence, panel, commands))
@@ -165,15 +169,34 @@ def build(panel: MacromoleculePanel, commands: Commands) -> MenuBar:
     return bar
 
 
-def _pin_sequence(bar: MenuBar) -> None:
-    """The Sequence menu at the far right, in the bar's corner, or the last menu where the
-    system draws the bar (macOS, which has no corner)."""
+def _pin_right(bar: MenuBar, panel: MacromoleculePanel) -> None:
+    """The Sequence menu and then the Log button at the far right, in the bar's corner; where
+    the system draws the bar (macOS, which has no corner), the last menus: Sequence, and a
+    Window menu holding Log. A viewer with no jobs of its own has no Log."""
+    jobs, indicator = panel.jobs, panel.jobs_indicator
+    log = QAction("Log", bar)
+    if jobs is not None:
+        log.triggered.connect(lambda: show_log(jobs.runner))
     if bar.isNativeMenuBar():
         bar.addMenu(bar.sequence)
+        if jobs is not None:
+            bar.addMenu("Window").addAction(log)
         return
-    corner = QMenuBar(bar)  # a menu bar of its own: drawn as the titles beside it, any theme
-    corner.setNativeMenuBar(False)
-    corner.addMenu(bar.sequence)
+    sequence = QToolButton()
+    sequence.setText(SEQUENCE)
+    sequence.setMenu(bar.sequence)
+    sequence.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+    buttons = [sequence]
+    if indicator is not None:
+        bar.log_button = LogButton(log, indicator)
+        buttons.append(bar.log_button)
+    corner = QWidget(bar)
+    row = QHBoxLayout(corner)
+    row.setContentsMargins(0, 0, 8, 2)  # level with the menu titles, as in the table's window
+    row.setSpacing(2)
+    for button in buttons:
+        as_menu_title(button)
+        row.addWidget(button)
     bar.setCornerWidget(corner, Qt.Corner.TopRightCorner)
 
 

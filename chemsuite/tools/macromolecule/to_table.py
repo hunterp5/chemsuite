@@ -30,7 +30,7 @@ from chemsuite.macromolecule.structure import store
 from chemsuite.macromolecule.structure.model import Structure
 
 from .rows import LIGAND_COLUMN, LIGAND_ID_COLUMN, PROTEIN_COLUMN, ligand_rows, mol_of
-from .tool import KIND, ccd
+from .tool import KIND, ccd, say, say_rows
 
 
 def extract_ligands(ctx: ToolContext, then: Callable[[], object] | None = None):
@@ -44,7 +44,7 @@ def extract_ligands(ctx: ToolContext, then: Callable[[], object] | None = None):
     pending = [(asset.id, store.as_structure(asset.payload)) for asset in table.assets.values()
                if asset.kind == KIND and asset.id not in linked]  # fmt: skip
     if not pending:
-        ctx.show_message("No new ligands to add")
+        say(ctx, "No new ligands to add")
         return None
     cache = ccd(ctx)
 
@@ -60,7 +60,10 @@ def extract_ligands(ctx: ToolContext, then: Callable[[], object] | None = None):
                 ctx.add_rows(rows, f"Ligands of {protein} to table",
                              structures=(LIGAND_COLUMN,))  # fmt: skip
                 added += len(rows[PROTEIN_COLUMN])
-        ctx.show_message(f"Added {plural(added, 'ligand row')}" if added else "No ligands to add")
+        if added:
+            say_rows(ctx, f"Added {plural(added, 'ligand row')}")
+        else:
+            say(ctx, "No ligands to add")
         if then is not None and added:
             then()
 
@@ -80,14 +83,14 @@ def add_ligand(ctx: ToolContext, protein: str, residue: int) -> int:
             o = int(oid)
             if (table.cell(PROTEIN_COLUMN, o) == protein
                     and table.cell(LIGAND_ID_COLUMN, o) == label):  # fmt: skip
-                ctx.show_message(f"{label} of {protein} is in the table already")
+                say(ctx, f"{label} of {protein} is in the table already")
                 return 0
     rows = ligand_rows(structure, protein, [residue], ccd=ccd(ctx, offline=True))
     if not rows[PROTEIN_COLUMN]:
-        ctx.show_message(f"{label} could not be read as a molecule")
+        say(ctx, f"{label} could not be read as a molecule")
         return 0
     ctx.add_rows(rows, f"Add ligand {label}", structures=(LIGAND_COLUMN,))
-    ctx.show_message(f"Added {label} of {protein}")
+    say_rows(ctx, f"Added {label} of {protein}")
     return 1
 
 
@@ -108,7 +111,7 @@ def interactions_to_table(ctx: ToolContext):
             oids.append(int(oid))
             names.append(protein)
     if not oids:
-        ctx.show_message("No rows name a structure in this document")
+        say(ctx, "No rows name a structure in this document")
         return None
     labels, smiles, inputs = _row_ligands(ctx, oids)
 
@@ -126,9 +129,7 @@ def interactions_to_table(ctx: ToolContext):
         }
         results[profile.CONTACTS_COLUMN] = (done_oids, [p.contacts if p else "" for p in found])
         ctx.apply_results(results, label="Interactions to table", overwrite=True)
-        ctx.show_message(
-            f"Found interactions for {len(found):,} of {plural(len(oids), 'ligand row')}"
-        )
+        say_rows(ctx, f"Found interactions for {len(found):,} of {plural(len(oids), 'ligand row')}")
 
     return ctx.run("Finding interactions…", work, done, keep_partial=True)
 

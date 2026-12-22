@@ -26,7 +26,7 @@ import numpy as np
 import pytest
 
 from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.shell.jobs import LONG
+from chemsuite.app.shell.jobs import LONG, VIEWER
 from chemsuite.macromolecule.simulate import frames_analysis, runner
 from chemsuite.macromolecule.simulate.config import Interpreter
 from chemsuite.macromolecule.simulate.dynamics import MdSpec
@@ -68,7 +68,7 @@ def dedicated(monkeypatch, fake, tmp_path):  # noqa: F811 - the fixture imported
 
 
 def test_simulate_and_simulations_are_in_the_viewers_simulation_menu(opened) -> None:  # noqa: F811
-    panel = ToolContext(opened).find_panel("protein")
+    panel = ToolContext(opened, VIEWER).find_panel("protein")
     menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Simulation")
     menu.aboutToShow.emit()
     texts = [a.text() for a in menu.actions()]
@@ -131,7 +131,7 @@ def test_settings_make_the_gates_protocol() -> None:
 
 
 def test_a_runs_reports_leave_a_minimized_viewer_minimized(opened) -> None:  # noqa: F811
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     panel = simulate.show_simulations(ctx)
     window = panel.window()
     window.showMinimized()
@@ -144,7 +144,7 @@ def test_a_runs_reports_leave_a_minimized_viewer_minimized(opened) -> None:  # n
 
 
 def test_only_a_prepared_protein_is_simulated(opened, fake, monkeypatch) -> None:  # noqa: F811
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     assert simulate.problem(ctx, "1CRN", SimulateSettings()) == "Prepare 1CRN first"
     dialog = SimulateDialog(ctx)
     assert dialog.problem() == "Prepare 1CRN first" and not dialog.primary.isEnabled()
@@ -155,7 +155,7 @@ def test_only_a_prepared_protein_is_simulated(opened, fake, monkeypatch) -> None
 
 
 def test_a_run_is_kept_with_the_document_and_listed(opened, qtbot, dedicated) -> None:  # noqa: F811
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     prepare(opened, qtbot)
     assert simulate.problem(ctx, "1CRN", SHORT) == ""
     job = simulate.simulate_protein(ctx, "1CRN", SHORT)
@@ -183,7 +183,7 @@ def test_a_run_is_kept_with_the_document_and_listed(opened, qtbot, dedicated) ->
 
 
 def test_a_run_stopped_at_once_is_recorded_as_stopped(opened, qtbot, dedicated) -> None:  # noqa: F811
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     prepare(opened, qtbot)
     job = simulate.simulate_protein(ctx, "1CRN", SHORT)
     (record,) = tool.macromolecule_workspace(ctx).md_runs
@@ -194,7 +194,7 @@ def test_a_run_stopped_at_once_is_recorded_as_stopped(opened, qtbot, dedicated) 
 
 
 def test_the_pane_reopens_on_the_run_it_showed(opened, tmp_path) -> None:  # noqa: F811
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     runs = tool.macromolecule_workspace(ctx).md_runs
     for key in ("a", "b"):
         runs.add(MdRunRecord(key, "1CRN", str(tmp_path / key), DONE,
@@ -214,7 +214,7 @@ def test_a_run_plays_over_its_protein_and_the_models_bar_steps_it(opened, qtbot,
 
     from .test_played import run_folder, tumbled
 
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     workspace = tool.macromolecule_workspace(ctx)
     session = workspace.session()
     shown = session.display("1CRN")
@@ -256,7 +256,7 @@ def test_a_reopened_documents_run_plays(opened, qtbot, tmp_path) -> None:  # noq
 
     from .test_played import run_folder, tumbled
 
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     workspace = tool.macromolecule_workspace(ctx)
     shown = workspace.session().display("1CRN")
     # a document read from a file keeps its proteins as bytes: each unpacking a new object
@@ -273,7 +273,7 @@ def test_a_reopened_documents_run_plays(opened, qtbot, tmp_path) -> None:  # noq
 def test_a_playing_run_shows_its_box_and_then_its_solvent(opened, qtbot, tmp_path) -> None:  # noqa: F811
     from .test_played import whole_run
 
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     workspace = tool.macromolecule_workspace(ctx)
     session = workspace.session()
     shown = session.display("1CRN")
@@ -310,7 +310,7 @@ def test_a_real_run_from_the_app_keeps_its_frames(opened, qtbot, monkeypatch, tm
     monkeypatch.setattr(minimise, "ready", lambda: "")
     monkeypatch.setattr(simulate.config, "interpreter", lambda settings: Interpreter(PYTHON))
     monkeypatch.setenv("CHEMSUITE_CACHE_DIR", str(tmp_path))
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     prepare(opened, qtbot)
     job = simulate.simulate_protein(
         ctx, "1CRN", SimulateSettings(produce_ns=0.004, equilibrate_ps=4.0, frame_ps=2.0)

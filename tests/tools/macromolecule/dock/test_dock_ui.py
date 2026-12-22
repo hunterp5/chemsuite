@@ -29,6 +29,7 @@ from rdkit import Chem
 from rdkit.Chem import AllChem
 
 from chemsuite.app.document.tools import ToolContext
+from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.conformers import conforge, defaults
 from chemsuite.macromolecule.dock import export
 from chemsuite.macromolecule.dock import run as dock_run
@@ -50,7 +51,7 @@ def opened(window, qtbot, monkeypatch):
     from chemsuite.app.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    ctx = ToolContext(window)
+    ctx = ToolContext(window, VIEWER)
     job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     asset = window.workspace.table.assets["1CRN"]
@@ -78,7 +79,7 @@ def no_vina(monkeypatch):
 
 
 def test_the_dialog_asks_for_a_prepared_protein(window) -> None:
-    dialog = dock_dialog.DockDialog(ToolContext(window))
+    dialog = dock_dialog.DockDialog(ToolContext(window, VIEWER))
     assert dialog.problem() == "There are no proteins in this document"
     dialog.close()
 
@@ -87,7 +88,7 @@ def test_an_unprepared_protein_is_sent_to_prepare_first(window, qtbot, monkeypat
     from chemsuite.app.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    ctx = ToolContext(window)
+    ctx = ToolContext(window, VIEWER)
     job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     ctx.add_rows({"Ligand": ["CCO"]}, "Add", structures=("Ligand",))
@@ -97,7 +98,7 @@ def test_an_unprepared_protein_is_sent_to_prepare_first(window, qtbot, monkeypat
 
 
 def test_the_box_comes_from_the_atoms_it_is_asked_for(opened) -> None:
-    dialog = dock_dialog.DockDialog(ToolContext(opened))
+    dialog = dock_dialog.DockDialog(ToolContext(opened, VIEWER))
     dialog.source.set_value(dock_dialog.WHOLE)
     dialog._update()
     whole = dialog.box()
@@ -131,7 +132,7 @@ def test_every_pose_is_kept_in_the_viewer_and_copied_to_a_row_on_request(
 ) -> None:
     from chemsuite.macromolecule.ui.poses import PosesPanel
 
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     dialog = dock_dialog.DockDialog(ctx)
     dialog.structure.setCurrentText("Ligand")
     dialog.source.set_value(dock_dialog.WHOLE)
@@ -169,7 +170,7 @@ def test_rescoring_keeps_one_pose_a_row_in_the_viewer(opened, qtbot, no_vina) ->
     the table is left alone until they are asked for."""
     from chemsuite.macromolecule.ui.poses import PosesPanel
 
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     ctx.add_rows(
         {"Name": ["pose"], "Ligand": [Chem.MolToMolBlock(_mol())]},
         "Add pose",
@@ -306,7 +307,7 @@ def test_the_conformers_asked_for_are_capped(opened) -> None:
     """Vina searches the torsions itself, so conformers past a handful only re-try the
     geometry it holds fixed, and the flexible molecules that strain to reach a high count are
     what the time is spent on."""
-    dialog = dock_dialog.DockDialog(ToolContext(opened))
+    dialog = dock_dialog.DockDialog(ToolContext(opened, VIEWER))
     assert dialog.conformers.maximum() == dock_dialog.MAX_CONFORMERS
     assert dock_dialog.MAX_CONFORMERS < 100  # it was 100, which froze the app on 1,890 rows
     assert dialog.conformers.value() == dock_dialog.DEFAULT_CONFORMERS
@@ -321,7 +322,7 @@ def test_a_run_costs_its_ligands_not_their_conformers(opened, qtbot, monkeypatch
 
     made = dock.generate(Chem.MolFromSmiles("C1CCCCC1C(=O)O"), dock.conformer_settings(5)).mol
     assert made is not None and made.GetNumConformers() > 1
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     ctx.add_rows({"Name": ["ring"], "Ensemble": [Chem.MolToMolBlock(made)]}, "Add",
                  structures=("Ensemble",))  # fmt: skip
     dialog = dock_dialog.DockDialog(ctx)
@@ -360,7 +361,7 @@ def test_a_ligands_conformers_come_back_as_one_ranked_set(opened, qtbot, monkeyp
         return [Pose(mol, 1, next(scores), 0.0, 0.0)]
 
     monkeypatch.setattr(dock_run, "dock_one", fake)
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     dialog = dock_dialog.DockDialog(ctx)
     dialog.where.set_value(dock.TEXT)  # a SMILES holds no 3D: chemsuite builds the conformers
     dialog.text.setPlainText("CCCCCCOC(=O)CCCC flexible")
@@ -415,7 +416,7 @@ def test_a_control_ligand_is_docked_with_the_run_and_measured(opened, qtbot, mon
         return [Pose(moved, 1, -8.5, 0.0, 0.0)]
 
     monkeypatch.setattr(dock_run, "dock_one", fake)
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     dialog = dock_dialog.DockDialog(ctx)
     dialog.structure.setCurrentText("Ligand")
     dialog.source.set_value(dock_dialog.WHOLE)
@@ -448,7 +449,7 @@ def test_a_run_without_a_control_measures_none() -> None:
 
 def test_the_control_row_lists_only_the_chosen_proteins_ligands(opened) -> None:
     """Crambin has no ligand, so there is nothing to redock and the row is not shown."""
-    dialog = dock_dialog.DockDialog(ToolContext(opened))
+    dialog = dock_dialog.DockDialog(ToolContext(opened, VIEWER))
     assert dialog.control.count() == 1 and dialog.control.currentData() is None
     assert not dialog._method_section.is_row_visible(dialog.control)
     assert dialog.control_ligand() is None
@@ -477,7 +478,7 @@ def _dock(window, qtbot):
     """Dock the ligand row and return the Poses panel."""
     from chemsuite.macromolecule.ui.poses import PosesPanel
 
-    ctx = ToolContext(window)
+    ctx = ToolContext(window, VIEWER)
     dialog = dock_dialog.DockDialog(ctx)
     dialog.structure.setCurrentText("Ligand")
     dialog.source.set_value(dock_dialog.WHOLE)
@@ -493,7 +494,7 @@ def _dock(window, qtbot):
 def test_the_poses_panel_docks_in_the_viewers_window(opened, qtbot, no_vina) -> None:
     from chemsuite.app.document.panel_window import PanelWindow
 
-    viewer = tool.open_viewer(ToolContext(opened))
+    viewer = tool.open_viewer(ToolContext(opened, VIEWER))
     panel = _dock(opened, qtbot)
     assert isinstance(viewer.window(), PanelWindow)
     assert panel.window() is viewer.window()  # beside the pocket, not beside the table
@@ -501,9 +502,9 @@ def test_the_poses_panel_docks_in_the_viewers_window(opened, qtbot, no_vina) -> 
 
 
 def test_choosing_a_pose_shows_it_in_the_pocket(opened, qtbot, no_vina) -> None:
-    tool.open_viewer(ToolContext(opened))
+    tool.open_viewer(ToolContext(opened, VIEWER))
     panel = _dock(opened, qtbot)
-    session = tool.macromolecule_workspace(ToolContext(opened)).session()
+    session = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).session()
     assert session.pose is None
     top = panel.rows.topLevelItem(0)
     panel.rows.setCurrentItem(top.child(0))
@@ -523,7 +524,7 @@ def test_the_poses_come_back_with_the_document(opened, qtbot, no_vina, tmp_path)
     opened.open_path(path)
     qtbot.waitUntil(lambda: opened.workspace.path == path, timeout=10_000)
     qtbot.wait(20)
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     assert tool.macromolecule_workspace(ctx).docked("1CRN") == kept
     again = ctx.find_panel(PosesPanel.tool_id)
     assert isinstance(again, PosesPanel) and again.run == kept and kept.number == 1
@@ -531,7 +532,7 @@ def test_the_poses_come_back_with_the_document(opened, qtbot, no_vina, tmp_path)
 
 def test_rescore_offers_the_docked_poses_first(opened, qtbot, no_vina) -> None:
     """A protein that has been docked into is rescored from its own poses, not the table."""
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     dialog = dock_dialog.RescoreDialog(ctx)
     assert dialog.source.value() == dock_dialog.TABLE  # nothing docked yet
     assert dialog.problem() == "" and dialog.verb().endswith("Rows")
@@ -555,7 +556,7 @@ def test_rescore_offers_the_docked_poses_first(opened, qtbot, no_vina) -> None:
 
 
 def test_rescore_scores_the_run_shown_in_the_poses_panel(opened, qtbot, no_vina) -> None:
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     panel = _dock(opened, qtbot)
     first = panel.run
     _dock(opened, qtbot)  # a second run, now shown
@@ -569,7 +570,7 @@ def test_rescore_scores_the_run_shown_in_the_poses_panel(opened, qtbot, no_vina)
 def test_a_run_can_be_removed_and_the_last_one_closes_the_panel(opened, qtbot, no_vina) -> None:
     from chemsuite.macromolecule.ui.poses import PosesPanel
 
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     panel = _dock(opened, qtbot)
     _dock(opened, qtbot)
     workspace = tool.macromolecule_workspace(ctx)
@@ -584,7 +585,7 @@ def test_a_run_can_be_removed_and_the_last_one_closes_the_panel(opened, qtbot, n
 
 
 def test_rescore_says_so_when_a_protein_has_no_docked_poses(opened) -> None:
-    dialog = dock_dialog.RescoreDialog(ToolContext(opened))
+    dialog = dock_dialog.RescoreDialog(ToolContext(opened, VIEWER))
     dialog.source.set_value(dock_dialog.KEPT)
     assert dialog.problem() == (
         "This protein has no docked poses: dock into it first (Simulation ▸ Dock…)"
@@ -598,7 +599,7 @@ def test_a_later_run_into_another_protein_copies_with_that_protein(opened, qtbot
     from chemsuite.macromolecule.workspace.poses import DockedPoses
     from chemsuite.macromolecule.workspace.poses import Pose as KeptPose
 
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     block = Chem.MolToMolBlock(_mol())
     first = DockedPoses("1CRN", (KeptPose("a", 1, -7.0, 0.0, 0.0, block),))
     second = DockedPoses("2XYZ", (KeptPose("b", 1, -8.0, 0.0, 0.0, block),))
@@ -616,7 +617,7 @@ def test_saving_the_box_alone_needs_no_prepared_protein(
     window, tmp_path, qtbot, monkeypatch
 ) -> None:
     """Config only wants a box, so the search box can be written before Prepare has run."""
-    dialog = dock_dialog.DockDialog(ToolContext(window))
+    dialog = dock_dialog.DockDialog(ToolContext(window, VIEWER))
     dialog.write.set_value(dock_dialog.CONFIG)
     dialog.source.set_value(dock_dialog.TYPED)
     dialog._update()
@@ -639,7 +640,7 @@ def test_saving_the_box_alone_needs_no_prepared_protein(
 def test_saving_everything_writes_the_ligands_and_the_manifest(
     opened, tmp_path, qtbot, monkeypatch
 ) -> None:
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     dialog = dock_dialog.DockDialog(ctx)
     dialog.source.set_value(dock_dialog.WHOLE)
     dialog._update()
@@ -752,7 +753,7 @@ def dock_box():
 
 
 def test_the_dialog_shows_only_the_chosen_sources_fields(opened) -> None:
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     dialog = dock_dialog.DockDialog(ctx)
     inputs = dialog.inputs
     assert dialog.where.value() == dock.TABLE
@@ -782,7 +783,7 @@ def test_the_dialog_shows_only_the_chosen_sources_fields(opened) -> None:
 
 
 def test_pasted_ligands_are_docked_and_named_without_becoming_rows(opened, qtbot, no_vina) -> None:
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     before = set(opened.workspace.table.oids.tolist())
     dialog = dock_dialog.DockDialog(ctx)
     dialog.where.set_value(dock.TEXT)
@@ -813,7 +814,7 @@ def test_a_file_of_ligands_is_docked_through_the_job(opened, qtbot, no_vina, tmp
         writer.write(mol)
     writer.close()
 
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     before = set(opened.workspace.table.oids.tolist())
     dialog = dock_dialog.DockDialog(ctx)
     dialog.where.set_value(dock.FILE)
@@ -833,33 +834,28 @@ def test_a_file_of_ligands_is_docked_through_the_job(opened, qtbot, no_vina, tmp
     assert set(opened.workspace.table.oids.tolist()) == before
 
 
-def test_a_proteins_news_goes_to_the_workbench_and_the_tables_to_the_window(
-    opened, monkeypatch
-) -> None:
-    """News about a protein belongs with the protein; news about rows belongs with the table.
-    With no workbench open there is nowhere else for a protein's news to go, so it falls back
-    to the window's status bar."""
-    ctx = ToolContext(opened)
+def test_the_viewers_news_stays_in_the_viewer_and_new_rows_are_told_in_both(opened) -> None:
+    """News about a protein is the viewer's alone; rows it wrote are the table's news too."""
+    ctx = ToolContext(opened, VIEWER)
     panel = ctx.find_panel(tool.TOOL_ID)
-    said: list[str] = []
-    monkeypatch.setattr(ToolContext, "show_message", lambda self, text, *a, **k: said.append(text))
+    before = opened.statusBar().currentMessage()
 
     tool.say(ctx, "Prepared 1CRN")
-    assert panel.status.text() == "Prepared 1CRN" and said == []
+    assert panel.status.text() == "Prepared 1CRN"
+    assert opened.statusBar().currentMessage() == before
 
-    # the table's own news keeps going to the window, beside the table it changed
     from chemsuite.macromolecule.workspace.poses import Pose as KeptPose
 
     molblock = Chem.MolToMolBlock(dock.dockable(Chem.MolFromSmiles("CCO"),
                                                 dock.conformer_settings(1))[0])  # fmt: skip
     dock.poses_to_table(ctx, "1CRN", [KeptPose("ethanol", 1, -8.5, 0.0, 0.0, molblock)])
-    assert said and "copied to the table" in said[-1]
+    assert panel.status.text() == "1 pose copied to the table"
+    assert opened.statusBar().currentMessage() == "1 pose copied to the table"
 
 
-def test_a_proteins_news_falls_back_to_the_window_with_no_workbench(window, monkeypatch) -> None:
-    ctx = ToolContext(window)
+def test_the_viewers_news_waits_for_it_while_it_is_closed(window) -> None:
+    ctx = ToolContext(window, VIEWER)
     assert ctx.find_panel(tool.TOOL_ID) is None
-    said: list[str] = []
-    monkeypatch.setattr(ToolContext, "show_message", lambda self, text, *a, **k: said.append(text))
     tool.say(ctx, "Removed 1CRN")
-    assert said == ["Removed 1CRN"]
+    assert window.statusBar().currentMessage() == ""
+    assert tool.open_viewer(ctx).status.text() == "Removed 1CRN"

@@ -23,6 +23,7 @@ import numpy as np
 import pytest
 
 from chemsuite.app.document.tools import ToolContext
+from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.macromolecule.prepare import pipeline, sites
 from chemsuite.macromolecule.structure import edit, store
 from chemsuite.macromolecule.ui.panel import MacromoleculePanel
@@ -43,7 +44,7 @@ def opened(window, qtbot, monkeypatch):
     from chemsuite.app.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    job = tool.open_protein(ToolContext(window), [str(DATA / "1crn.cif.gz")])
+    job = tool.open_protein(ToolContext(window, VIEWER), [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     return window
 
@@ -55,7 +56,7 @@ def hydrogens(window, protein: str = "1CRN") -> int:
 
 def prepared(window, qtbot, options: pipeline.Options | None = None) -> PrepareReportPanel:
     """Prepare the protein and wait for the report panel."""
-    ctx = ToolContext(window)
+    ctx = ToolContext(window, VIEWER)
     job = prepare_dialog.prepare_protein(ctx, "1CRN", options or pipeline.Options())
     qtbot.waitUntil(lambda: not job.running, timeout=120_000)
     panel = ctx.find_panel(REPORT_ID)
@@ -65,7 +66,7 @@ def prepared(window, qtbot, options: pipeline.Options | None = None) -> PrepareR
 
 def test_prepare_is_in_the_viewers_structure_menu(opened) -> None:
     assert PrepareReportPanel.tool_id == tool.PREPARE_ID  # the tool reopens the report panel
-    panel = ToolContext(opened).find_panel("protein")
+    panel = ToolContext(opened, VIEWER).find_panel("protein")
     menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Structure")
     menu.aboutToShow.emit()
     action = next(a for a in menu.actions() if a.text() == "Prepare…")
@@ -78,7 +79,7 @@ def test_prepare_is_in_the_viewers_structure_menu(opened) -> None:
 
 
 def test_keep_open_leaves_the_dialog_up_with_its_settings(opened, qtbot) -> None:
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     dialog = prepare_dialog.PrepareDialog(ctx)
     dialog.show()
     dialog.keep_open.setChecked(True)
@@ -99,13 +100,13 @@ def test_keep_open_leaves_the_dialog_up_with_its_settings(opened, qtbot) -> None
 
 
 def test_the_dialog_needs_a_protein(window) -> None:
-    dialog = prepare_dialog.PrepareDialog(ToolContext(window))
+    dialog = prepare_dialog.PrepareDialog(ToolContext(window, VIEWER))
     assert dialog.problem() == "There are no proteins in this document"
     assert not dialog.primary.isEnabled() and dialog.run() is None
 
 
 def test_the_dialog_offers_the_shown_protein_and_its_defaults(opened) -> None:
-    dialog = prepare_dialog.PrepareDialog(ToolContext(opened))
+    dialog = prepare_dialog.PrepareDialog(ToolContext(opened, VIEWER))
     assert dialog.protein.currentData() == "1CRN" and dialog.problem() == ""
     assert dialog.verb() == "Prepare 1CRN"
     options = dialog.options()
@@ -125,7 +126,7 @@ def test_every_setting_goes_through_the_dialog_and_the_document(opened) -> None:
         ambiguous=2.0,
     )  # fmt: skip
     assert set(changed.changed()) == set(prepare_options.NAMES)  # not one left out
-    dialog = prepare_dialog.PrepareDialog(ToolContext(opened))
+    dialog = prepare_dialog.PrepareDialog(ToolContext(opened, VIEWER))
     dialog.fields.set_options(changed)
     assert dialog.options() == changed
     saved = prepare_options.settings_of(changed)
@@ -136,7 +137,7 @@ def test_every_setting_goes_through_the_dialog_and_the_document(opened) -> None:
 
 
 def test_settings_under_another_follow_it(opened) -> None:
-    fields = prepare_dialog.PrepareDialog(ToolContext(opened)).fields
+    fields = prepare_dialog.PrepareDialog(ToolContext(opened, VIEWER)).fields
     assert not fields.water_reach.isEnabled()  # Waters ▸ All
     fields.waters.set_value(pipeline.NEAR_LIGANDS)
     assert fields.water_reach.isEnabled()
@@ -169,7 +170,7 @@ def test_preparing_adds_hydrogens_in_one_undoable_step(opened, qtbot) -> None:
 def test_preparing_keeps_its_record_and_a_second_run_keeps_what_the_first_built(
     opened, qtbot
 ) -> None:
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     workspace = tool.macromolecule_workspace(ctx)
     s = prepare_dialog.structure_of(ctx, "1CRN")
     tip = (s.name == "CZ") & (s.res_name[s.residue_of] == "ARG")  # Arg 10's, to be rebuilt
@@ -188,7 +189,7 @@ def test_the_report_docks_in_the_viewers_window(opened, qtbot) -> None:
     """A result worked out in the viewer shows there, not beside the table in another window."""
     from chemsuite.app.document.panel_window import PanelWindow
 
-    viewer = ToolContext(opened).find_panel(tool.TOOL_ID)
+    viewer = ToolContext(opened, VIEWER).find_panel(tool.TOOL_ID)
     assert isinstance(viewer.window(), PanelWindow)
     panel = prepared(opened, qtbot)
     assert panel.window() is viewer.window()
@@ -198,16 +199,18 @@ def test_the_report_docks_in_the_viewers_window(opened, qtbot) -> None:
 
 
 def test_the_report_docks_beside_the_table_with_the_viewer_closed(opened, qtbot) -> None:
-    viewer = ToolContext(opened).find_panel(tool.TOOL_ID)
+    viewer = ToolContext(opened, VIEWER).find_panel(tool.TOOL_ID)
     viewer.window().close()
-    qtbot.waitUntil(lambda: ToolContext(opened).find_panel(tool.TOOL_ID) is None, timeout=5_000)
+    qtbot.waitUntil(
+        lambda: ToolContext(opened, VIEWER).find_panel(tool.TOOL_ID) is None, timeout=5_000
+    )
     panel = prepared(opened, qtbot)
     assert panel.window() is opened  # never out of reach
 
 
 def test_the_report_lines_select_their_residue_in_the_workbench(opened, qtbot) -> None:
     panel = prepared(opened, qtbot)
-    session = tool.macromolecule_workspace(ToolContext(opened)).session()
+    session = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).session()
     rows = [i for i in range(panel.rows.topLevelItemCount())
             if panel.report.rows[i].residue >= 0]  # fmt: skip
     assert rows, "a report of nothing in particular"
@@ -224,7 +227,7 @@ def test_a_report_line_shows_its_residue_as_sticks_until_the_report_closes(opene
     from chemsuite.macromolecule.look import scene as scenes
 
     panel = prepared(opened, qtbot)
-    session = tool.macromolecule_workspace(ToolContext(opened)).session()
+    session = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).session()
     shown = session.display("1CRN")
     styles = shown.styles.copy()
     rows = [i for i, row in enumerate(panel.report.rows) if row.residue >= 0]
@@ -247,7 +250,7 @@ def framed(opened, monkeypatch) -> list[np.ndarray]:
 
 def test_a_report_line_zooms_to_its_residue(opened, qtbot, framed) -> None:
     panel = prepared(opened, qtbot)
-    session = tool.macromolecule_workspace(ToolContext(opened)).session()
+    session = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).session()
     rows = [i for i, row in enumerate(panel.report.rows) if row.residue >= 0]
     panel.rows.setCurrentItem(panel.rows.topLevelItem(rows[-1]))
     shown = session.display("1CRN")
@@ -256,7 +259,7 @@ def test_a_report_line_zooms_to_its_residue(opened, qtbot, framed) -> None:
 
 
 def test_a_line_naming_two_residues_frames_both(opened, framed) -> None:
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     session = tool.macromolecule_workspace(ctx).session()
     s = session.display("1CRN").structure
     first, last = 0, s.n_residues - 1
@@ -270,7 +273,7 @@ def test_a_line_naming_two_residues_frames_both(opened, framed) -> None:
 
 
 def test_a_hidden_protein_is_selected_but_not_framed(opened, framed) -> None:
-    ctx = ToolContext(opened)
+    ctx = ToolContext(opened, VIEWER)
     session = tool.macromolecule_workspace(ctx).session()
     session.set_visible("1CRN", False)
     prepare_dialog.select(ctx, "1CRN", 3)
@@ -291,14 +294,14 @@ def test_the_warned_lines_are_marked_and_counted(opened, qtbot) -> None:
 def test_the_report_comes_back_with_the_document(opened, qtbot) -> None:
     panel = prepared(opened, qtbot)
     rows = list(panel.report.rows)
-    workspace = tool.macromolecule_workspace(ToolContext(opened))
+    workspace = tool.macromolecule_workspace(ToolContext(opened, VIEWER))
     assert workspace.capture()["reports"]["1CRN"] == panel.report.to_json()
     entry = next(e for e in opened.panel_states() if e["tool"] == tool.PREPARE_ID)
     assert entry["state"] == {"protein": "1CRN"}
     opened.tool_panels.close_all()
-    assert ToolContext(opened).find_panel(REPORT_ID) is None
+    assert ToolContext(opened, VIEWER).find_panel(REPORT_ID) is None
     opened.restore_panels([entry])
-    again = ToolContext(opened).find_panel(REPORT_ID)
+    again = ToolContext(opened, VIEWER).find_panel(REPORT_ID)
     assert isinstance(again, PrepareReportPanel) and list(again.report.rows) == rows
 
 
@@ -310,7 +313,7 @@ def test_preparing_again_fills_the_open_panel(opened, qtbot) -> None:
 
 
 def test_the_longest_loop_is_off_at_one_follows_repair_and_is_kept_in_range(opened) -> None:
-    fields = prepare_dialog.PrepareDialog(ToolContext(opened)).fields
+    fields = prepare_dialog.PrepareDialog(ToolContext(opened, VIEWER)).fields
     assert fields.loop_max.value() == pipeline.Options().loop_max == 8
     fields.loop_max.setValue(prepare_options.LOOP_OFF)
     assert fields.loop_max.text() == "Off" and fields.options().loop_max == 1

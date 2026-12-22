@@ -57,6 +57,7 @@ changing code.
 | Every window with panes docked around it moves them through one `DockHost` (`app/document/dock_host.py`; the document window's is `DocumentPanels`, a `PanelWindow` has its own): adding, splitting, tabbing, edges, floating and the Layout menu's arrangements. The window's own fixed panes (Filters, Advanced Search) carry a `PanePolicy`, kept in one place (`DockHost.settle`). | One set of Qt workarounds, not one per window; no pane special-cased by name. | `tests/app/document/test_dock_host.py`, `test_workspace_layout.py` |
 | A window's arrangement is saved as a Qt-free `core.layout` tree (splits, tabs, floating panes, sizes as weights) naming each pane by its dock's uid, which the panel's saved entry keeps; never as Qt's `saveState`, which only older documents hold. | A layout can be checked, pruned when a pane is missing, and read without Qt. | `tests/core/test_layout.py`, `test_dock_host.py` |
 | Every window runs its work through a `JobHost` (`app/shell/job_host.py`): progress, failures, notices, kept partial results, results dropped once the document is gone. | One way to run work, whatever the window. | `tests/app/shell/test_jobs_ui.py` |
+| Each application of the suite has its own `JobRunner` (lanes, worker processes, history), status bar and Log. A tool names its application (`Tool.app`: `TABLE` or `VIEWER`), and its `ToolContext` runs, reports and logs there; the open viewer is the *front* its `JobHost` reports to. Only `ctx.tell_table` speaks in the table's window. | The table and the viewer are on the way to being separate applications: neither waits for, lists or reports the other's work. | `tests/tools/macromolecule/test_viewer_jobs.py`, `tests/app/shell/test_job_host.py` |
 | Work runs as jobs (`ctx.run`): the queue lane for heavy work, the quick lane for interactive work; per-row tools keep finished rows on cancel; work the user did not ask for is `background=True`. | The window never blocks; nothing is lost; closing never asks about work nobody started. | `tests/app/shell/test_jobs_ui.py` |
 | External programs (Vina, the AiZynthFinder worker, …) start through `core/jobs/children.start`; the process pools are stopped with `parallel.stop_pool`. | Quitting ends everything: each program and whatever it started (a process group on macOS and Linux, a kill-on-close Job Object on Windows), and busy pool workers. | `test_external_programs_start_through_the_registry` (`POPEN_MODULES`), `tests/app/shell/test_exit.py` |
 | No blind `except Exception` except at a top-level handler, with a reason. | Errors surface instead of hiding. | ruff `BLE001`, `S110` and the ratchet below |
@@ -85,6 +86,10 @@ is usually better than an exemption.
 
 ## Decisions
 
+- **chemsuite is a suite of applications** (decided 2026-12-22): the *table*, the *viewer*
+  and later *litextractor*. They are to end up with no dependency on each other, joined only by a
+  bridge that passes information between them (`tools/macromolecule` for the first two). What is
+  done and what still ties them is in ROADMAP §7.0l.
 - **Structures are a column kind** (`StructureColumn`), not a separate store: one undo, copy and
   save path for every column. (PLAN.md §2.2)
 - **3D draws through QRhi** (Qt's GPU layer): the Structure Viewer and the 3D plots, in the

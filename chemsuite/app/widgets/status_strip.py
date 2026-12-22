@@ -20,7 +20,8 @@ in its own right — the Protein Workbench — says what it is doing at its own 
 news sits where the work is. Both are the same height, hold the same font and use the same
 padding (:mod:`chemsuite.app.shell.metrics`), so the two read as one piece of chrome.
 
-The left zone is what just happened; the right is what the pointer is over.
+The left zone is what just happened; the right is what the pointer is over. A panel that runs
+jobs of its own puts their indicator before both (:meth:`StatusStrip.set_jobs`).
 
 It is a ``QStatusBar``, which is what lets a panel that has grown a window of its own hand the
 strip to the window (``ToolWindow``'s *status*): a window's status bar reaches across its whole
@@ -53,7 +54,8 @@ class StatusStrip(QStatusBar):
         # pushes the text off centre in a slim bar. The row fills the bar instead (resizeEvent),
         # as the window's own status bar does.
         holder = self.holder = QWidget(self)
-        row = QHBoxLayout(holder)
+        self.jobs: QWidget | None = None
+        row = self._row = QHBoxLayout(holder)
         row.setContentsMargins(STATUS_MARGIN, 0, STATUS_MARGIN, 0)
         row.setSpacing(STATUS_SPACING)
         row.addWidget(self.message, 1)
@@ -62,7 +64,10 @@ class StatusStrip(QStatusBar):
         self._fit_height()
 
     def _fit_height(self) -> None:
-        self.setFixedHeight(self.fontMetrics().height() + 2 * STATUS_PADDING)
+        height = self.fontMetrics().height()
+        self.setFixedHeight(height + 2 * STATUS_PADDING)
+        if self.jobs is not None:
+            self.jobs.setMaximumHeight(height + 2)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
@@ -72,6 +77,12 @@ class StatusStrip(QStatusBar):
         super().changeEvent(event)
         if event.type() == QEvent.Type.FontChange:  # Settings ▸ Theme ▸ font size
             self._fit_height()
+
+    def set_jobs(self, jobs: QWidget) -> None:
+        """Put the panel's jobs indicator at the far left, as in the window's status bar."""
+        self.jobs = jobs
+        self._row.insertWidget(0, jobs)
+        self._fit_height()
 
     # -- what the panel says ------------------------------------------------------------------
     def setText(self, text: str) -> None:

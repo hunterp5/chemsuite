@@ -31,6 +31,7 @@ from rdkit import Chem
 from rdkit.Chem import AllChem
 
 from chemsuite.app.document.tools import ToolContext
+from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.macromolecule.prepare import pipeline
 from chemsuite.macromolecule.simulate import build
 from chemsuite.macromolecule.simulate import gbsa as engine
@@ -65,7 +66,7 @@ def prepared(window, qtbot, monkeypatch):
     from chemsuite.app.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    ctx = ToolContext(window)
+    ctx = ToolContext(window, VIEWER)
     job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     asset = window.workspace.table.assets["1CRN"]
@@ -97,7 +98,7 @@ def test_the_complex_is_one_the_force_field_can_be_built_over(prepared) -> None:
     """The point of the whole exercise: a pose that does not read as a molecule cannot be
     scored, and bond orders guessed from the geometry are refused by the builder."""
     s = store.as_structure(prepared.workspace.table.assets["1CRN"].payload)
-    record = tool.macromolecule_workspace(ToolContext(prepared)).prepared("1CRN")
+    record = tool.macromolecule_workspace(ToolContext(prepared, VIEWER)).prepared("1CRN")
     made = gbsa.complex_of(s, posed("c1ccccc1O", "phenol"))
     system = build.system_spec(
         made.structure, record.states_on(made.structure), {made.residue: made.smiles}
@@ -114,7 +115,7 @@ def test_a_charged_pose_is_scored_as_the_protomer_that_was_docked(prepared) -> N
     made = gbsa.complex_of(s, posed("CC(=O)[O-]", "acetate"))
     charges = made.structure.charge[s.n_atoms :]
     assert charges.sum() == -1 and made.smiles == "CC(=O)[O-]"
-    record = tool.macromolecule_workspace(ToolContext(prepared)).prepared("1CRN")
+    record = tool.macromolecule_workspace(ToolContext(prepared, VIEWER)).prepared("1CRN")
     system = build.system_spec(
         made.structure, record.states_on(made.structure), {made.residue: made.smiles}
     )
@@ -167,7 +168,7 @@ def test_rescoring_keeps_the_run_with_the_protein_and_says_what_it_scored(
     monkeypatch.setattr(gbsa, "simulator", lambda: _NoWorker())
     scores = iter([result(-9.0), result(-4.0)])
     monkeypatch.setattr(gbsa, "score_pose", lambda *a, **k: next(scores))
-    ctx = ToolContext(prepared)
+    ctx = ToolContext(prepared, VIEWER)
     poses = [posed("CCO", "ethanol"), posed("CCO", "ethanol", rank=2, affinity=-7.1)]
     job = gbsa.rescore_kept(ctx, "1CRN", poses)
     qtbot.waitUntil(lambda: not job.running, timeout=60_000)
@@ -180,7 +181,7 @@ def test_rescoring_does_nothing_without_poses_or_without_a_prepared_protein(
     prepared, monkeypatch
 ) -> None:
     monkeypatch.setattr(gbsa, "ready", lambda: "")
-    ctx = ToolContext(prepared)
+    ctx = ToolContext(prepared, VIEWER)
     assert gbsa.rescore_kept(ctx, "1CRN", []) is None
     assert gbsa.problem(ctx, "1CRN") == ""
     assert gbsa.problem(ctx, "nothing") == "There is no such protein"
@@ -196,7 +197,7 @@ def test_an_unprepared_protein_is_told_to_prepare_rather_than_half_scored(
 
     monkeypatch.setattr(graphics, "_problem", None)
     monkeypatch.setattr(gbsa, "ready", lambda: "")
-    ctx = ToolContext(window)
+    ctx = ToolContext(window, VIEWER)
     job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     assert gbsa.problem(ctx, "1CRN").startswith("Prepare 1CRN first")
@@ -205,7 +206,7 @@ def test_an_unprepared_protein_is_told_to_prepare_rather_than_half_scored(
 # -- the dialog ----------------------------------------------------------------------------------
 def test_mmgbsa_is_offered_in_rescore_poses_only_where_it_can_run(prepared, monkeypatch) -> None:
     monkeypatch.setattr(gbsa, "ready", lambda: "")
-    dialog = dock_dialog.RescoreDialog(ToolContext(prepared))
+    dialog = dock_dialog.RescoreDialog(ToolContext(prepared, VIEWER))
     assert dialog.scoring.buttons[MMGBSA].isEnabled()
     dialog.scoring.set_value(MMGBSA)
     assert not dialog.source.buttons[dock_dialog.TABLE].isEnabled()  # poses, not rows
@@ -215,7 +216,7 @@ def test_mmgbsa_is_offered_in_rescore_poses_only_where_it_can_run(prepared, monk
 
 def test_without_openmm_mmgbsa_cannot_be_chosen(prepared, monkeypatch) -> None:
     monkeypatch.setattr(gbsa, "ready", lambda: "OpenMM is not set up")
-    dialog = dock_dialog.RescoreDialog(ToolContext(prepared))
+    dialog = dock_dialog.RescoreDialog(ToolContext(prepared, VIEWER))
     button = dialog.scoring.buttons[MMGBSA]
     assert not button.isEnabled() and button.toolTip() == "OpenMM is not set up"
     assert not button.isChecked() and dialog.source.buttons[dock_dialog.TABLE].isEnabled()

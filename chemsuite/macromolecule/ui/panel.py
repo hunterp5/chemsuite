@@ -52,6 +52,9 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.app.shell import graphics
+from chemsuite.app.shell.job_host import JobHost
+from chemsuite.app.shell.jobs_ui import JobsIndicator
+from chemsuite.app.shell.log_window import JOBS, show_log
 from chemsuite.app.shell.metrics import GAP, splitter
 from chemsuite.app.widgets.panel import ToolPanel
 from chemsuite.app.widgets.status_strip import StatusStrip
@@ -135,9 +138,13 @@ class MacromoleculePanel(ToolPanel):
         pharmacophores: Pharmacophores | None = None,
         maps: Maps | None = None,
         panes: Panes | None = None,
+        jobs: JobHost | None = None,
     ) -> None:
         super().__init__(parent)
         self.tool_id = TOOL_ID
+        #: the viewer's own jobs: they report at its foot and are listed in its own Log (None:
+        #: it runs none)
+        self.jobs = jobs
         self.linked = linked
         #: the panes its window can hold (View ▸ Panels)
         self.panes: Panes = panes or (lambda: ())
@@ -212,6 +219,12 @@ class MacromoleculePanel(ToolPanel):
         # the workbench says what it is doing at its own foot, not in the window's status bar:
         # what just happened at the left, what the pointer is over at the right
         self.status = StatusStrip()
+        self.jobs_indicator: JobsIndicator | None = None
+        if jobs is not None:
+            self.jobs_indicator = JobsIndicator(jobs.runner)
+            self.jobs_indicator.clicked.connect(lambda: show_log(jobs.runner, JOBS))
+            self.status.set_jobs(self.jobs_indicator)
+            jobs.attach(self, lambda text, _ms: self.status.setText(text))
 
         self.structures = SideColumn("Structures", "The proteins in the viewer, with their "
                                      "chains, ligands and other parts. Click to hide the list",
@@ -900,6 +913,8 @@ class MacromoleculePanel(ToolPanel):
         """Let go of the session and the document: its window calls this when closed, then
         deletes the panel, so nothing may still call into it. A session the document keeps
         lives on, for the window to attach to when it opens again."""
+        if self.jobs is not None:
+            self.jobs.detach(self)  # they go on, and report to the next viewer
         self._stop_watching()
         self._stop_watching = lambda: None
         self._stop_rows()

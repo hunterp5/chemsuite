@@ -19,10 +19,9 @@ It opens from the **Log** button at the right of the menu bar (Window ▸ Log on
 the jobs indicator in the status bar. A job's row shows its messages; a message from a job
 shows that job's row.
 
-The table and the Protein Viewer each have one (a *scope*: ``TABLE`` or ``VIEWER``),
-showing only their own work until **Show All** is ticked. A job belongs where it was started
-(:attr:`Job.origin`); a message to its job's scope, else to the viewer's when a viewer module
-wrote it (:data:`VIEWER_LOGGERS`).
+The table and the Protein Viewer each have one, of their own runner (:attr:`JobRunner.origin`):
+it lists that runner's jobs, and the messages of those jobs. A message written outside a job is
+the viewer's when a viewer module wrote it (:data:`VIEWER_LOGGERS`), else the table's.
 """
 
 from __future__ import annotations
@@ -31,7 +30,7 @@ from collections.abc import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import QCheckBox, QTabWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QTabWidget, QVBoxLayout, QWidget
 
 from chemsuite.core.logbook import Entry, Logbook
 
@@ -50,6 +49,34 @@ VIEWER_LOGGERS = (
 )
 
 
+_windows: dict[int, LogWindow] = {}
+
+
+def log_window(runner: JobRunner) -> LogWindow:
+    """The one Log window of *runner*, made when first asked for."""
+    key = id(runner)
+    window = _windows.get(key)
+    if window is None or window.runner is not runner:  # ids get reused
+        window = _windows[key] = LogWindow(runner)
+        runner.destroyed.connect(lambda *_: _windows.pop(key, None))
+    return window
+
+
+def show_log(runner: JobRunner, tab: int | None = None) -> LogWindow:
+    """Bring *runner*'s Log window forward, at *tab*; opened without one, it shows the Jobs tab
+    while jobs run or a failure is unseen, else the messages."""
+    window = log_window(runner)
+    if tab is None and not window.isVisible():
+        tab = JOBS if runner.active_jobs or runner.unseen_failures() else MESSAGES
+    if tab is not None:
+        window.show_tab(tab)
+    window.show()
+    window.raise_()
+    window.activateWindow()
+    runner.acknowledge_failures()
+    return window
+
+
 def entry_scope(entry: Entry, origin_of: Callable[[int], str | None]) -> str:
     """Whose work *entry* tells of: its job's origin, else the viewer's for a viewer module."""
     origin = origin_of(entry.job) if entry.job is not None else None
@@ -60,37 +87,24 @@ def entry_scope(entry: Entry, origin_of: Callable[[int], str | None]) -> str:
 
 
 class LogWindow(QWidget):
-    """One per application and scope: the Jobs and Messages tabs (*scope* None: everything,
-    with no Show All)."""
+    """One per application of the suite: the Jobs and Messages tabs of *runner*'s work."""
 
     def __init__(
         self,
         runner: JobRunner,
         book: Logbook | None = None,
         parent: QWidget | None = None,
-        *,
-        scope: str | None = None,
     ) -> None:
         super().__init__(parent, Qt.WindowType.Window)
-        self.setWindowTitle(TITLES.get(scope or TABLE, "Log"))
+        self.setWindowTitle(TITLES.get(runner.origin, "Log"))
         self.runner = runner
-        self.scope = scope
         self.jobs = JobsPanel(runner, show_messages=self.show_messages)
         self.messages = LogPanel(book, show_job=self.show_job)
         self.tabs = QTabWidget()
         self.tabs.addTab(self.jobs, "Jobs")
         self.tabs.addTab(self.messages, "Messages")
-        self.show_all = QCheckBox("Show All")
-        self.show_all.setToolTip(
-            "Show the jobs and messages of the table and the Protein Viewer alike"
-        )
-        if scope is not None:
-            self.jobs.accepts = lambda job: job.origin == scope
-            self.messages.model.scope = lambda e: entry_scope(e, runner.origin_of) == scope
-            self.messages.refilter()
-            self.jobs.refresh()
-            self.show_all.toggled.connect(self._show_all)
-            self.tabs.setCornerWidget(self.show_all)
+        self.messages.model.scope = lambda e: entry_scope(e, runner.origin_of) == runner.origin
+        self.messages.refilter()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
         layout.addWidget(self.tabs)
@@ -99,11 +113,6 @@ class LogWindow(QWidget):
         runner.changed.connect(self._label_jobs)
         self._label_jobs()
         self.resize(960, 600)
-
-    def _show_all(self, everything: bool) -> None:
-        self.jobs.set_scoped(not everything)
-        self.messages.set_scoped(not everything)
-        self._label_jobs()
 
     def show_tab(self, index: int) -> None:
         self.tabs.setCurrentIndex(index)
@@ -122,7 +131,7 @@ class LogWindow(QWidget):
         self.show_tab(MESSAGES)
 
     def _label_jobs(self) -> None:
-        jobs = [j for j in self.runner.jobs if self.jobs.shows(j)]
+        jobs = self.runner.jobs
         active = sum(j.state in (RUNNING, QUEUED) for j in jobs)
         failed = any(j.state == FAILED for j in jobs)
         self.tabs.setTabText(JOBS, f"Jobs ({active})" if active else "Jobs")

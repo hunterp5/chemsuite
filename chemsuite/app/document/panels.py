@@ -174,7 +174,7 @@ class DocumentPanels(DockHost):
                 continue
             docks, windows = self._all_docks(), list(self.windows)
             try:
-                tool.restore(ToolContext(self.window), dict(entry.get("state") or {}))
+                tool.restore(ToolContext(self.window, tool.app), dict(entry.get("state") or {}))
             except (KeyError, ValueError, TypeError):  # a damaged or outdated entry
                 log.exception("failed to restore panel %r", entry)
                 continue

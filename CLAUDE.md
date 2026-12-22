@@ -6,9 +6,12 @@ travel, so every durable rule lives here; `HANDOFF.md` holds only the current st
 ## The project
 
 A desktop medicinal-chemistry workbench: PySide6 (Essentials only, no WebEngine) + RDKit,
-GPL-3.0-or-later, Python 3.11–3.13. Two halves: the **data table** (work up and visualise data,
-generate chemical information) and the **Macromolecule Viewer** (binding modes, PLIF, alignment, and
-later docking, MD and free energy). It replaces MolManager, whose 60-mixin window, `getattr`
+GPL-3.0-or-later, Python 3.11–3.13. It is a suite of applications (decided 2026-12-22) on the
+way to having no dependency on each other, only a bridge that passes information: the table and
+the viewer now, litextractor later (`docs/ROADMAP.md` §7.0l). Each has its own jobs, status bar
+and Log (`Tool.app`); never report one's work in another's window. Today: the **data table**
+(work up and visualise data, generate chemical information) and the **Macromolecule Viewer**
+(binding modes, PLIF, alignment, and later docking, MD and free energy). It replaces MolManager, whose 60-mixin window, `getattr`
 fallbacks and blind excepts are the anti-pattern.
 
 Docs: `docs/PLAN.md` (full design), `docs/ARCHITECTURE.md` (rules and what enforces them),

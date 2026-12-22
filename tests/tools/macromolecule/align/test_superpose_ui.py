@@ -26,6 +26,7 @@ from rdkit import Chem
 from rdkit.Chem import AllChem
 
 from chemsuite.app.document.tools import ToolContext
+from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.macromolecule.align.superpose import transformed
 from chemsuite.macromolecule.structure import store
 from chemsuite.macromolecule.workspace.poses import DockedPoses, Pose
@@ -52,7 +53,7 @@ def two(window, qtbot, monkeypatch):
     from chemsuite.app.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    ctx = ToolContext(window)
+    ctx = ToolContext(window, VIEWER)
     job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     crambin = store.as_structure(window.workspace.table.assets["1CRN"].payload)
@@ -172,7 +173,7 @@ def test_the_dialogs_say_what_is_missing_in_an_empty_document(window) -> None:
     from chemsuite.tools.macromolecule.align.align_dialog import AlignDialog
     from chemsuite.tools.macromolecule.align.superpose_dialog import SuperposeDialog
 
-    ctx = ToolContext(window)
+    ctx = ToolContext(window, VIEWER)
     for made in (AlignDialog(ctx), SuperposeDialog(ctx)):
         assert "needs two" in made.problem()
         made.close()

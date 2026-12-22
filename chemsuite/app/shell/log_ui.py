@@ -84,9 +84,9 @@ class LogModel(QAbstractTableModel):
         self.min_level = logging.INFO
         self.needle = ""
         self.job: int | None = None  # only this job's entries
-        #: the entries of one window's work (None: every entry); off while ``scoped`` is False
+        #: the entries of one application's work (None: every entry)
         self.scope: Callable[[Entry], bool] | None = None
-        self.scoped = True
+        self.start = 0  # entries up to this seq were cleared from this list
         self.rows: list[Entry] = []
         self._last = 0  # newest seq looked at
         self._cleared = book.cleared_through
@@ -97,12 +97,29 @@ class LogModel(QAbstractTableModel):
             return False
         if self.job is not None and entry.job != self.job:
             return False
-        if self.scoped and self.scope is not None and not self.scope(entry):
+        if not self.holds(entry):
             return False
         if not self.needle:
             return True
         text = f"{entry.source} {entry.message} {entry.details}".casefold()
         return self.needle in text
+
+    def holds(self, entry: Entry) -> bool:
+        """Whether *entry* belongs in this list at all, whatever the filters."""
+        return entry.seq > self.start and (self.scope is None or self.scope(entry))
+
+    def total(self) -> int:
+        """How many entries the list holds, shown or filtered out."""
+        return sum(self.holds(e) for e in self.book.entries())
+
+    def clear(self) -> None:
+        """Empty the list: the logbook itself, or only this list when the logbook also holds
+        another application's entries."""
+        if self.scope is None:
+            self.book.clear()
+            return
+        entries = self.book.entries()
+        self.start = entries[-1].seq if entries else self.start
 
     def set_filter(self, min_level: int, needle: str) -> None:
         self.min_level, self.needle = min_level, needle.strip().casefold()
@@ -230,7 +247,7 @@ class LogPanel(QWidget):
         save = QPushButton("Save As…")
         save.clicked.connect(self.save_as)
         clear = QPushButton("Clear")
-        clear.clicked.connect(self.book.clear)
+        clear.clicked.connect(self.clear)
         folder = QPushButton("Show Log Folder")
         folder.clicked.connect(show_log_folder)
         self.count = QLabel()
@@ -264,9 +281,8 @@ class LogPanel(QWidget):
         self.model.set_filter(self.level.currentData(), self.search.text())
         self._after_change()
 
-    def set_scoped(self, scoped: bool) -> None:
-        """Show only this window's entries (False: every entry, Show All)."""
-        self.model.scoped = scoped
+    def clear(self) -> None:
+        self.model.clear()
         self.refilter()
 
     def show_job_entries(self, job: int | None, title: str = "") -> None:
@@ -283,7 +299,7 @@ class LogPanel(QWidget):
             self._after_change()
 
     def _after_change(self) -> None:
-        self.count.setText(f"{self.model.rowCount():,} of {len(self.book):,} entries")
+        self.count.setText(f"{self.model.rowCount():,} of {self.model.total():,} entries")
         if self.follow.isChecked():
             self.view.scrollToBottom()
 

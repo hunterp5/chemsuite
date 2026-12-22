@@ -891,6 +891,29 @@ the curve only informs, so nothing is graded or computed from it. **Q6c, the sam
 Viewer's torsion pane, done 2026-12-22: all planned phases are built.** Later, optional:
 PDB-bound ligand histograms as a second set of statistics.
 
+### 7.0l chemsuite as a suite: the table and the viewer split apart (added 2026-12-22)
+
+Decided with the user: chemsuite is a suite of tools, today the **table** and the **viewer**, and
+later **litextractor**. The aim is applications with no dependency on each other at all, and a
+bridge that only passes information back and forth.
+
+- **Done 2026-12-22: the viewer's own jobs, status bar and Log.** A `JobRunner` per application
+  (`JobRunner.for_app`), so docking and a table job never queue behind each other; `Tool.app`
+  says whose work a tool's is; the viewer has a jobs indicator in its status bar and a Log
+  button right of Sequence. A further application needs its own runner origin and a front.
+  Each runner has its own worker processes, so both at full load share the processor cores.
+- **Still tying them together:**
+  - the viewer's proteins, workspace and undo steps are stored in the table's document
+    (`ToolContext.document_part`, `PutAsset`), its windows belong to the document window, and
+    closing the document ends its jobs;
+  - the viewer's commands (`tools/macromolecule`) are written against `ToolContext`, which is
+    the table window's;
+  - the viewer uses `chemsuite.app` (`shell`, `widgets`, `render3d`) and `chemsuite.core`,
+    which would become a library both share;
+  - one process, one start-up, one Settings and one logbook, which each Log filters.
+- **Next:** decide what the viewer's own document is and what the bridge carries (rows to
+  ligands, poses and interactions to rows, the current row), then plan it in plan mode.
+
 ### 7a. Proteins: from viewer to medicinal-chemistry workspace (revised 2026-11-11)
 
 Proteins are stored in the document; ligands are table rows linked to their protein by a

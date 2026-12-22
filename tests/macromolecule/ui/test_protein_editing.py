@@ -60,7 +60,8 @@ def test_the_sequence_has_its_own_window_from_the_pinned_menu(panel, qtbot) -> N
     if panel.menu_bar.isNativeMenuBar():  # macOS: the last menu
         assert panel.menu_bar.actions()[-1].menu() is panel.menu_bar.sequence
     else:  # pinned at the right of the bar
-        assert [a.menu() for a in corner.actions()] == [panel.menu_bar.sequence]
+        assert corner.layout().itemAt(0).widget().menu() is panel.menu_bar.sequence
+        assert corner.layout().count() == 1  # no Log: this panel was given no jobs
     assert panel._sequence_window is None  # made when first asked for
     action_in(menu_of(panel, "Sequence"), "Sequence Viewer").trigger()
     window = panel.sequence_window

@@ -40,7 +40,7 @@ from pathlib import Path
 import numpy as np
 
 from chemsuite.app.document.tools import Tool, ToolContext
-from chemsuite.app.shell.jobs import QUICK
+from chemsuite.app.shell.jobs import QUICK, VIEWER
 from chemsuite.core.table import Asset, PutAsset
 from chemsuite.core.wording import plural
 from chemsuite.macromolecule.chem import ligands
@@ -181,6 +181,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         pharmacophores=workbench.pharmacophores,
         maps=workbench.maps,
         panes=lambda: panes.panes(ctx),
+        jobs=ctx.jobs,
     )
     panel.set_view_state(workbench.view)
     if ctx.find_panel(EDITOR_ID, front=False) is not None:
@@ -258,20 +259,17 @@ def dialog_parent(ctx: ToolContext):
 
 
 def say(ctx: ToolContext, text: str) -> None:
-    """Report *text* at the workbench's own foot, where the work was done.
-
-    News about a protein — prepared, docked, minimized, aligned — belongs with the protein, not
-    in the window's status bar, which is the table's. When the workbench is not open there is
-    nowhere else for it to go, so it falls back to the window. News about the *table* (rows
-    added, poses copied) stays with the table and calls ``ctx.show_message`` directly.
-    """
-    from chemsuite.macromolecule.ui.panel import MacromoleculePanel
-
-    panel = ctx.find_panel(TOOL_ID, front=False)  # a run ending never pulls the viewer up
-    if isinstance(panel, MacromoleculePanel):
-        panel.status.setText(text)
-        return
+    """Report *text* at the viewer's own foot, never in the table window's status bar; from a
+    job, it is also the job's result in the viewer's Log. With the viewer closed, the last
+    message shows when it next opens (:class:`~chemsuite.app.shell.job_host.JobHost`)."""
     ctx.show_message(text)
+
+
+def say_rows(ctx: ToolContext, text: str) -> None:
+    """Report *text*, about rows the viewer wrote to the table, in both windows: here, where it
+    was asked for, and beside the table that changed."""
+    say(ctx, text)
+    ctx.tell_table(text)
 
 
 def unique_id(ctx: ToolContext, name: str) -> str:
@@ -322,8 +320,8 @@ def add_protein(
     ctx.edit(f"Add {protein}",
              [PutAsset(protein, None, Asset(protein, KIND, protein, structure, meta))])  # fmt: skip
     count = len(rows[PROTEIN_COLUMN])
-    say(ctx, f"Added {protein} ({structure.n_atoms:,} atoms, {plural(count, 'ligand')})")
     open_viewer(ctx)
+    say(ctx, f"Added {protein} ({structure.n_atoms:,} atoms, {plural(count, 'ligand')})")
     return protein
 
 
@@ -598,6 +596,7 @@ TOOLS = [
         open=open_viewer,
         restore=lambda ctx, state: open_viewer(ctx, state),
         requires=("gemmi",),
+        app=VIEWER,
         shortcut="Ctrl+Shift+R",
         tip="A workspace for macromolecules: open or fetch structures, cartoon and surface, "
         "selections, interactions and ligand pockets",
@@ -609,6 +608,7 @@ TOOLS = [
         open=open_prepare,
         restore=restore_report,
         requires=("gemmi",),
+        app=VIEWER,
         tip="Hydrogens, missing side chains, Asn/Gln/His flips, His tautomers and protonation "
         "states, applied as one undoable edit with a report of what was decided",
     ),
@@ -619,6 +619,7 @@ TOOLS = [
         open=open_inspect,
         restore=restore_inspect,
         requires=("gemmi",),
+        app=VIEWER,
         tip="Everything a preparation would find and decide, each issue to fix or leave and "
         "each choice to overrule, applied as one undoable edit",
     ),
@@ -629,6 +630,7 @@ TOOLS = [
         open=show_pharmacophores,
         restore=restore_pharmacophores,
         requires=("gemmi",),
+        app=VIEWER,
         tip="The pharmacophores kept with the document, listed beside the pockets they were "
         "worked out in",
     ),
@@ -639,6 +641,7 @@ TOOLS = [
         open=show_surfaces,
         restore=restore_surfaces,
         requires=("gemmi",),
+        app=VIEWER,
         tip="The surfaces of the document's proteins: whole proteins, chains, selections and "
         "ligand pockets, each shown, colored and made on its own",
     ),
@@ -649,6 +652,7 @@ TOOLS = [
         open=show_editor,
         restore=restore_editor,
         requires=("gemmi",),
+        app=VIEWER,
         tip="Edit the structure in hand: the selected atoms' element and charge, a functional "
         "group in place of an atom, and the order of a bond clicked in the view",
     ),
@@ -659,6 +663,7 @@ TOOLS = [
         open=lambda ctx: None,
         restore=restore_poses,
         requires=("gemmi",),
+        app=VIEWER,
         tip="The poses of the last docking run, beside the pocket they were docked into",
     ),
     Tool(
@@ -668,6 +673,7 @@ TOOLS = [
         open=show_simulations,
         restore=restore_simulations,
         requires=("gemmi",),
+        app=VIEWER,
         tip="The molecular dynamics runs made in this document, and how each went",
     ),
     Tool(
@@ -677,6 +683,7 @@ TOOLS = [
         open=show_systems,
         restore=restore_systems,
         requires=("gemmi",),
+        app=VIEWER,
         tip="The solvated systems built in this document, ready to simulate",
     ),
     Tool(
@@ -686,6 +693,7 @@ TOOLS = [
         open=show_restraints,
         restore=restore_restraints,
         requires=("gemmi",),
+        app=VIEWER,
         tip="Atoms held in place, frozen or held at a distance in the MD runs of their protein",
     ),
     Tool(
@@ -695,6 +703,7 @@ TOOLS = [
         open=show_analysis,
         restore=restore_analysis,
         requires=("gemmi",),
+        app=VIEWER,
         tip="What is measured in the MD runs of each protein: RMSD, RMSF, distances, angles, "
         "dihedrals and the ligand's overview, as tables and plots",
     ),
