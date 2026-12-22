@@ -51,7 +51,6 @@ from PySide6.QtWidgets import (
     QStyledItemDelegate,
     QTreeWidget,
     QTreeWidgetItem,
-    QVBoxLayout,
     QWidget,
 )
 
@@ -69,6 +68,8 @@ from chemsuite.pharmacophore.model import (
     TYPES,
     Feature,
 )
+
+from .pane_layout import fill_pane
 
 #: the tool that reopens this panel with the document
 TOOL_ID = "protein-pharmacophores"
@@ -254,10 +255,7 @@ class PharmacophorePanel(ToolPanel):
         footer.addWidget(self.add)
         footer.addStretch(1)
         footer.addWidget(self.remove)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.addWidget(self.rows, 1)
-        layout.addLayout(footer)
+        fill_pane(self, self.rows, footer)
         self.fill(kept)
 
     # -- contents -----------------------------------------------------------------------------

@@ -555,6 +555,28 @@ def test_the_surfaces_pane_opens_docked_and_reopens_with_the_document(opened, qt
     assert entry.restore(ctx, pane.state()) is pane
 
 
+def test_a_docked_pane_starts_and_ends_where_the_view_does(opened, qtbot) -> None:
+    from PySide6.QtCore import QPoint
+
+    ctx = ToolContext(opened)
+    viewer = ctx.find_panel(tool.TOOL_ID)
+    window = viewer.window()
+    window.resize(1200, 800)
+    window.show()
+    tool.show_restraints(ctx)
+    pane = ctx.find_panel(tool.RESTRAINTS_ID)
+
+    def rows(widget) -> tuple[int, int]:
+        top = widget.mapTo(window, QPoint(0, 0)).y()
+        return top, top + widget.height()
+
+    title = pane.parentWidget().titleBarWidget()
+    qtbot.waitUntil(lambda: rows(title) == rows(viewer.structures.header))
+    assert rows(pane)[1] == rows(viewer.views)[1] == rows(viewer.tree)[1]
+    assert rows(pane.table)[0] == rows(viewer.tree)[0]
+    assert pane.table.width() == pane.width()  # the list runs to the pane's edges
+
+
 def test_closed_panes_open_again_from_the_panels_menu(opened, qtbot) -> None:
     """The panes a document fills (poses, a report, runs) come back after their ✕, on what the
     document keeps; closing the viewer with them open is quiet."""

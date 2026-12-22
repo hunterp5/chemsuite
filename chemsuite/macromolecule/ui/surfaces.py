@@ -56,6 +56,7 @@ from chemsuite.macromolecule.workspace import surfaces as made
 from chemsuite.macromolecule.workspace.session import SET, WorkbenchSession
 from chemsuite.macromolecule.workspace.surfaces import SurfaceRecord
 
+from .pane_layout import fill_pane
 from .regions import swatch
 from .section import FoldingSection
 
@@ -176,11 +177,7 @@ class SurfacesPanel(ToolPanel):
         inside.addLayout(look)
         inside.addWidget(self.more)
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.addWidget(self.rows, 1)
-        layout.addLayout(buttons)
-        layout.addWidget(self.settings)
+        fill_pane(self, self.rows, buttons, self.settings)
         self._stops = [
             self.surfaces.changed.connect(lambda _key: self.fill()),
             session.proteinsChanged.connect(self.fill),

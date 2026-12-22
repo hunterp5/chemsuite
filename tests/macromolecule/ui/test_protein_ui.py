@@ -1152,6 +1152,32 @@ def test_folding_the_structures_list_gives_the_view_its_width_and_keeps_its_heig
     assert panel.structures.is_folded()
 
 
+def test_the_structures_list_runs_the_views_full_height_and_folds_to_a_thin_strip(
+    panel, qtbot
+) -> None:
+    from chemsuite.app.shell.metrics import HEADER_HEIGHT
+
+    def rows(widget) -> tuple[int, int]:
+        top = widget.mapTo(panel, QPoint(0, 0)).y()
+        return top, top + widget.height()
+
+    panel.resize(1000, 700)
+    panel.show()
+    qtbot.waitUntil(lambda: panel.views.height() > 500)
+    top, bottom = rows(panel.views)
+    assert rows(panel.structures.header) == (top, top + HEADER_HEIGHT)
+    assert rows(panel.tree) == (top + HEADER_HEIGHT, bottom)
+    assert panel.tree.width() == panel.structures.width()
+    panel.structures.fold(True)
+    qtbot.waitUntil(lambda: panel.structures.width() < 20)
+    assert panel.views.mapTo(panel, QPoint(0, 0)).x() == panel.structures.width()  # no gap
+    assert rows(panel.structures.header) == (top, bottom)  # the whole strip is the button
+    strip = [panel.columns.childAt(x, 300) for x in range(panel.structures.width())]
+    assert all(under is panel.structures.header for under in strip)  # not the splitter's handle
+    beside = panel.columns.childAt(panel.structures.width(), 300)
+    assert beside is not panel.columns.handle(1)
+
+
 def test_a_viewer_saved_with_its_list_folded_reopens_so(qtbot, table) -> None:
     from chemsuite.macromolecule.ui.panel import MacromoleculePanel
 

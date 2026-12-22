@@ -2467,9 +2467,9 @@ with the viewer; making the row current brings it back.
 **The viewer.** The structures list (tick a protein to show or hide it, a chain, ligand or group
 to include it in calculations; click a chain or ligand to select it) beside the 3D view, the gap
 between them dragged to resize as every gap in the window is. Clicking the **Structures** header
-hides the list and gives its width to the 3D view; the arrow left at the window's edge brings it
-back, as **View ▸ Panels ▸ Structures List** does. Whether it is hidden is saved with the
-document. What [Annotate](#annotate) finds is listed under its chain, and your own
+hides the list and gives its width to the 3D view; a click anywhere on the thin strip left at the
+window's edge brings it back, as **View ▸ Panels ▸ Structures List** does. Whether it is hidden is
+saved with the document. What [Annotate](#annotate) finds is listed under its chain, and your own
 [residue groups](#residue-groups) after a protein's chains.
 
 **The workbench's status line** runs along its own foot, not the window's status bar, since that

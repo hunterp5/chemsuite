@@ -34,11 +34,12 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QTreeWidget,
     QTreeWidgetItem,
-    QVBoxLayout,
 )
 
 from chemsuite.app.widgets.panel import ToolPanel
 from chemsuite.macromolecule.workspace.reports import PrepareReport
+
+from .pane_layout import fill_pane
 
 #: the tool that reopens this panel with the document
 TOOL_ID = "protein-prepare"
@@ -80,9 +81,7 @@ class PrepareReportPanel(ToolPanel):
         copy.setShortcutContext(Qt.ShortcutContext.WidgetShortcut)
         copy.triggered.connect(self.copy_text)
         self.rows.addAction(copy)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.addWidget(self.rows, 1)
+        fill_pane(self, self.rows)
         self.fill(report)
 
     # -- contents -----------------------------------------------------------------------------

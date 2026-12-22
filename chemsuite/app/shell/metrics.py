@@ -33,6 +33,8 @@ from PySide6.QtWidgets import QSplitter, QSplitterHandle, QWidget
 #: the gap you drag to resize, whether it splits panels or panes: wide enough to grab, narrow
 #: enough that two panes still read as meeting at a line
 GAP = 5
+#: the height of every pane's title bar, with or without a toolbar or tabs
+HEADER_HEIGHT = 26
 #: pixels above and below a status strip's text: a slim bar that does not grow with its contents
 STATUS_PADDING = 2
 #: between a status strip's zones

@@ -40,11 +40,12 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTreeWidget,
     QTreeWidgetItem,
-    QVBoxLayout,
 )
 
 from chemsuite.app.widgets.panel import ToolPanel
 from chemsuite.macromolecule.workspace.poses import AFFINITY_SCORE, DockedPoses, Pose
+
+from .pane_layout import fill_pane
 
 #: the tool that reopens this panel with the document
 TOOL_ID = "protein-poses"
@@ -115,11 +116,7 @@ class PosesPanel(ToolPanel):
         footer = QHBoxLayout()
         footer.addStretch(1)
         footer.addWidget(self.to_table)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.addLayout(top)
-        layout.addWidget(self.rows, 1)
-        layout.addLayout(footer)
+        fill_pane(self, top, self.rows, footer)
         self.fill(runs)
 
     # -- contents -----------------------------------------------------------------------------

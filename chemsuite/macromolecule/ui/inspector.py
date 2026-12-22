@@ -50,13 +50,14 @@ from PySide6.QtWidgets import (
     QToolButton,
     QTreeWidget,
     QTreeWidgetItem,
-    QVBoxLayout,
     QWidget,
 )
 
 from chemsuite.app.widgets.panel import ToolPanel
 from chemsuite.macromolecule.prepare import inspect as inspection
 from chemsuite.macromolecule.prepare.review import KINDS, Choice, Issue, Survey
+
+from .pane_layout import fill_pane
 
 #: the tool that reopens this panel with the document
 TOOL_ID = "protein-inspect"
@@ -183,10 +184,7 @@ class InspectorPanel(ToolPanel):
         footer.addWidget(self.reset_button)
         footer.addWidget(self.resurvey_button)
         footer.addWidget(self.apply_button)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.addWidget(self.rows, 1)
-        layout.addLayout(footer)
+        fill_pane(self, self.rows, footer)
         self.fill(found)
 
     # -- contents -----------------------------------------------------------------------------

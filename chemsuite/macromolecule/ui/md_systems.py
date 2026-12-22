@@ -36,7 +36,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTreeWidget,
     QTreeWidgetItem,
-    QVBoxLayout,
 )
 
 from chemsuite.app.shell.metrics import splitter
@@ -51,6 +50,8 @@ from chemsuite.macromolecule.workspace.md_systems import (
     MdSystemRecord,
     MdSystems,
 )
+
+from .pane_layout import fill_pane
 
 #: the tool that reopens this panel with the document
 TOOL_ID = "protein-systems"
@@ -220,10 +221,7 @@ class SystemsPanel(ToolPanel):
         split.addWidget(self.rows)
         split.addWidget(self.details)
         split.setStretchFactor(1, 2)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.addWidget(split, 1)
-        layout.addLayout(buttons)
+        fill_pane(self, split, buttons)
         self.fill()
 
     # -- contents -----------------------------------------------------------------------------

@@ -37,7 +37,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
-    QVBoxLayout,
 )
 
 from chemsuite.app.widgets.panel import ToolPanel
@@ -49,6 +48,8 @@ from chemsuite.macromolecule.workspace.md_restraints import (
     MdRestraints,
     Restraint,
 )
+
+from .pane_layout import fill_pane
 
 #: the tool that reopens this panel with the document
 TOOL_ID = "protein-restraints"
@@ -125,10 +126,7 @@ class RestraintsPanel(ToolPanel):
         buttons.addStretch(1)
         buttons.addWidget(self.remove)
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.addWidget(self.table, 1)
-        layout.addLayout(buttons)
+        fill_pane(self, self.table, buttons)
         self.fill()
 
     # -- contents -----------------------------------------------------------------------------

@@ -52,7 +52,7 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.app.shell import graphics
-from chemsuite.app.shell.metrics import splitter
+from chemsuite.app.shell.metrics import GAP, splitter
 from chemsuite.app.widgets.panel import ToolPanel
 from chemsuite.app.widgets.status_strip import StatusStrip
 from chemsuite.core.assets import AssetHost
@@ -264,6 +264,10 @@ class MacromoleculePanel(ToolPanel):
 
     def _structures_folded(self, on: bool) -> None:
         """The 3D view takes the width the list gives up, and gives it back."""
+        # nothing to drag while folded: the strip meets the view with no gap between them
+        self.columns.setHandleWidth(0 if on else GAP)
+        # (Qt lays a handle of no width over its neighbors' edges, where it would take clicks)
+        self.columns.handle(1).setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, on)
         width = self.structures.maximumWidth() if on else self._open_sizes[0]
         self.columns.setSizes([width, max(sum(self.columns.sizes()) - width, 1)])
 

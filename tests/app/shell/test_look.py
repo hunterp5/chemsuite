@@ -137,7 +137,7 @@ def test_a_scroll_bar_pages_and_drags(qapp, qtbot) -> None:
 
 
 def test_an_expanded_table_header_meets_the_pane_headers(window) -> None:
-    from chemsuite.app.document.panel_dock import HEADER_HEIGHT
+    from chemsuite.app.shell.metrics import HEADER_HEIGHT
 
     window.show()
     assert window.view.horizontalHeader().height() == HEADER_HEIGHT

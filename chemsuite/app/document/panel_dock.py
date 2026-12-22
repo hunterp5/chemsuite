@@ -65,6 +65,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..shell.glyphs import glyph
+from ..shell.metrics import HEADER_HEIGHT
 from ..widgets.panel import ToolPanel
 
 if TYPE_CHECKING:
@@ -72,8 +73,6 @@ if TYPE_CHECKING:
 
 #: panes sit flush against each other, as in native macOS split views
 INSET = 0
-#: the height of every pane's title bar, with or without a toolbar or tabs
-HEADER_HEIGHT = 26
 #: Qt's tab bar under tabbed panes, hidden because the tabs are in the panes' headers (only
 #: the main window's own tab bars match, not tab widgets inside panes)
 HIDE_DOCK_TABS = (

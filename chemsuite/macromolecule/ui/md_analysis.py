@@ -45,7 +45,6 @@ from PySide6.QtWidgets import (
     QTableWidget,
     QTableWidgetItem,
     QToolButton,
-    QVBoxLayout,
     QWidget,
 )
 
@@ -71,6 +70,8 @@ from chemsuite.macromolecule.workspace.md_measures import (
     MdMeasures,
     Measure,
 )
+
+from .pane_layout import fill_pane
 
 TOOL_ID = "protein-trajectory-analysis"
 HEADERS = ("Name", "Kind", "Atoms", "Settings")
@@ -231,12 +232,7 @@ class AnalysisPanel(ToolPanel):
         footer.addWidget(self.mode_button)
         footer.addWidget(self.analyze_button)
 
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(4, 4, 4, 4)
-        layout.addLayout(form)
-        layout.addWidget(self.table, 1)
-        layout.addLayout(buttons)
-        layout.addLayout(footer)
+        fill_pane(self, form, self.table, buttons, footer)
         self.fill_runs(run)
 
     @staticmethod
