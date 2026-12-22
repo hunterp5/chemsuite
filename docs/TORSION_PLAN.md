@@ -182,7 +182,7 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
   this *kind* of bond is seen at an angle; it cannot see that in *this* molecule the common angle
   puts two substituents into each other. A second curve on the same plot gives the molecule's own
   energy as the bond is turned: a relaxed scan (`chemsuite/torsions/energy.py`), the torsion held
-  at each of the 72 bin centers while the rest of the molecule is minimized with MMFF94 (UFF
+  at each of 36 angles, from two starts, while the rest of the molecule is minimized with MMFF94 (UFF
   where MMFF has no parameters), walked both ways around the circle from the pose and the lower
   energy kept. Read as Boltzmann weights it shares the histogram's 0-1 axis, and its -RT ln is the
   statistical strain the pane already reports. Grades, collars and columns stay crystal-based:
@@ -193,7 +193,8 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
   accepted by the user on 2026-12-22** rather than relaxed or bought back with a slower scan:
   start-dependence p90 (5.44 against 5) and both speed gates (2.69 s median against 2, 8.79 s
   p90 against 6, re-measured on a quiet machine, with half A re-run the same day as the control).
-  Half B's ligands are the larger ones, and the thresholds were frozen on half A. What makes the
+  Half B's ligands are the larger ones and the thresholds were frozen on half A; that is the
+  likeliest reason, not a measured one. What makes the
   misses acceptable is that the curve only informs: no grade, collar or column is computed from
   it, it is scanned in the background on pick, and it is cached per conformer and bond.
   **Q6c, the same profile in the Macromolecule Viewer's torsion pane, is not built.** Its pane

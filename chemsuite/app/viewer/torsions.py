@@ -163,7 +163,11 @@ class TorsionBar:
         self._fix_made: tuple[int, Chem.Mol, Chem.Mol] | None = None  # conformer, from, fixed
         #: each bond's strain profile, for the conformer shown: scanned once, when it is picked
         self._profiles: dict[tuple[int, int], Profile] = {}
-        self._scanning: set[tuple[int, int]] = set()  # the bonds being scanned right now
+        #: the scans running right now, each as its bond and the conformer it was started on: a
+        #: scan is stale once another conformer is drawn, and the new one needs its own, so the
+        #: conformer belongs in the key (keyed on the bond alone, stepping to another conformer
+        #: while a scan ran left that conformer with no profile at all)
+        self._scanning: set[tuple[tuple[int, int], int]] = set()
 
     # -- the panel's surface ----------------------------------------------------------------
     def beside(self, view: QWidget) -> QWidget:
@@ -361,11 +365,11 @@ class TorsionBar:
     def _scan(self, graded: Graded) -> None:
         """Start the picked bond's scan, off the window's thread where there is a runner."""
         mol, bond = self._mol, graded.torsion.bond
-        if mol is None or bond in self._scanning:
-            return
         torsion, library, conf_id = graded.torsion, self._library(), self._conf_id
+        if mol is None or (bond, conf_id) in self._scanning:
+            return
         work = partial(for_torsion, Chem.Mol(mol), torsion, library, conf_id)
-        self._scanning.add(bond)
+        self._scanning.add((bond, conf_id))
         if self._run is None:  # no runner (a test, or a panel built on its own): here and now
             self._scanned(bond, conf_id, work())
             return
@@ -378,7 +382,7 @@ class TorsionBar:
 
     def _scanned(self, bond: tuple[int, int], conf_id: int, profile: Profile | None) -> None:
         """A finished scan: kept and shown, unless another conformer is drawn by now."""
-        self._scanning.discard(bond)
+        self._scanning.discard((bond, conf_id))
         if profile is None or conf_id != self._conf_id:
             return
         self._profiles[bond] = profile

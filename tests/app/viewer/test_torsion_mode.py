@@ -411,6 +411,39 @@ def test_picking_a_bond_scans_its_strain_profile(poses, qtbot) -> None:
     assert profile.at(180.0) < profile.at(0.0)
 
 
+def test_another_conformer_is_scanned_while_the_last_one_s_scan_still_runs(poses, qtbot) -> None:
+    """A scan belongs to the conformer it started on. Stepping to another conformer while one is
+    still running must start that conformer's own scan: keyed on the bond alone, the new
+    conformer was left with no profile at all, since the stale scan's result is thrown away."""
+    import threading
+
+    from chemsuite.app.viewer import torsions as mode
+
+    held, real = threading.Event(), mode.for_torsion
+    calls = []
+
+    def slow(*args, **kwargs):
+        calls.append(args)
+        if len(calls) == 1:  # the first conformer's scan waits until the test lets it finish
+            held.wait(30.0)
+        return real(*args, **kwargs)
+
+    monkey = pytest.MonkeyPatch()
+    monkey.setattr(mode, "for_torsion", slow)
+    try:
+        panel = _open(poses, qtbot, 4)  # butane in three conformers
+        panel.torsions.action.setChecked(True)
+        _pick(panel)
+        qtbot.waitUntil(lambda: len(calls) == 1)  # the first scan is in flight and held
+        panel.step(1)  # another conformer, while it runs
+        qtbot.waitUntil(lambda: len(calls) == 2)  # the new conformer is scanned on its own
+        held.set()
+        assert _scanned(panel, qtbot) is not None
+    finally:
+        held.set()
+        monkey.undo()
+
+
 def test_a_scanned_profile_is_kept_until_the_row_changes(poses, qtbot) -> None:
     """The scan costs a second or two, so picking the same bond again must not run it again."""
     panel = _open(poses, qtbot, 1)

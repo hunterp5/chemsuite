@@ -63,6 +63,11 @@ question that decides whether a relaxed scan can be trusted at all.
 
 So: `POINTS = 36`, `STARTS = (0°, 90°)`, each walked both ways, lowest energy kept at each angle.
 
+The 0.59 and 1.96 kcal/mol above are the figures the settings were chosen on, measured before 36
+points became the default. Re-measured on the same 39 bonds at the shipped settings (2026-12-22)
+they read 0.308 against all 72 bins and 1.709 for one way only, so both conclusions hold; the
+numbers are left as they were, since they are what the choice was made on.
+
 ## The shapes, and why they are the gate
 
 MMFF94 reproduces the *shapes* a chemist reads a torsion profile for, and its absolute barriers
@@ -127,8 +132,10 @@ wait on one pick, not a cost on anything the rest of the app does.
 
 - **Start-dependence p90, 5.44 against 5.** A real miss, and reproduced to three decimals on a
   second run: the energies are deterministic, so no amount of re-running changes it. Half B's
-  ligands are the larger ones (median 23 heavy atoms against 20, max 44 against 36), and the
-  flexible tail is exactly where a relaxed scan struggles. The threshold was frozen on the smaller
+  ligands are the larger ones (median 23 heavy atoms against 20, max 44 against 36), which is the
+  likeliest reason — a relaxed scan has more to settle, and the flexible tail is where it
+  struggles. Nobody has correlated the gap against size bond by bond, so that stays a reading of
+  the two halves rather than a measured cause. The threshold was frozen on the smaller
   half; a third start would cut the tail at about 1.5× the time, on speed gates that already miss.
 - **Both speed gates: 2.69 s median against 2, 8.79 s p90 against 6.** The first measurement of
   these was taken while another session held six worker processes on this twelve-core machine, and
@@ -165,7 +172,8 @@ gating on how often the two sources of truth agree.
   walk began — 5.4 kcal/mol at the p90 on half B, against 0.29 at the median. A relaxed scan
   cannot explore the rest of the molecule's conformational space, and no setting measured here
   removes that; 36 × 2 keeps the median under 0.3 kcal/mol, which is what can honestly be claimed.
-  The tail grows with the molecule, so it is the big flexible ligands whose curves to trust least.
+  The two halves suggest the tail grows with the molecule, so treat a big flexible ligand's curve
+  with the most caution; that is a reading of half A against half B, not a measured relationship.
 - **A scan takes a couple of seconds, and longer on a big ligand.** About 2.7 s for a drug-like
   bond at the median and 8.8 s at the p90 (119 bonds, median 23 heavy atoms), on one core. It runs
   in the background when a bond is picked and is cached per conformer and bond, so it is paid once

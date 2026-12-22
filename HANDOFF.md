@@ -169,7 +169,8 @@ other machine can pick it up. Update it at the end of a session that leaves work
     was taken while another session held six workers on this machine, so it was re-measured
     quiet; **contention inflated the numbers but was not the cause** (half A re-run the same day
     as a control reads 1.511 s and 4.184 s, against the 1.595 s and 4.775 s it was frozen at).
-    Half B's ligands are the larger ones and the thresholds were frozen on half A. The misses are
+    Half B's ligands are the larger ones and the thresholds were frozen on half A, which is the
+    likeliest reason rather than a measured one: no per-bond correlation against size was run. The misses are
     acceptable because the curve only informs: no grade, collar or column comes from it, it is
     scanned in the background on pick and cached per conformer and bond. **Do not re-litigate
     these or quietly relax them.**
@@ -188,6 +189,14 @@ other machine can pick it up. Update it at the end of a session that leaves work
     whose request is no longer the newest. To settle before coding: where the molecule comes from
     on pick, the cache's lifetime across structure edits and model or pose changes, and what a
     ligand with guessed bond orders shows.
+  - **A Q6b bug found and fixed on 2026-12-22**: the Browser kept its running scans keyed on the
+    bond alone, so stepping to another conformer while a scan ran left that conformer with no
+    profile at all — the new scan was refused as a duplicate and the old one's result thrown away
+    for the wrong conformer. The key is now the bond and the conformer
+    (`tests/app/viewer/test_torsion_mode.py`, a scan held mid-flight; it times out without the
+    fix). Stale scans are still not cancelled, which is cheap only because the quick lane is a
+    three-thread pool rather than a queue (`app/shell/jobs.py`), so a scan never holds up the
+    Browser's 3D structures. Q6c must not copy the unkeyed version.
   - Note `chemsuite/macromolecule/ui/torsions.py` had another session's uncommitted edits on
     2026-12-21; re-read it before starting Q6c.
 
