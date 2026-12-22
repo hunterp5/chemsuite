@@ -32,8 +32,13 @@ ammonium is the exception (:func:`_free_rotor`): its hydrogen spins about one bo
 placed, not seen, so when none points at the acceptor the heavy atoms decide as before. A
 residue that carries hydrogens and still has none on a polar atom is not a donor there, so a
 prepared His donates from the nitrogen its tautomer protonated and not the other.
-One bond to a water is shown as part of a water bridge, one between salt-bridge atoms as the
-salt bridge. A water bridge needs each of its two hydrogen bonds to be one (the partner's
+One bond to a water is shown as part of a water bridge. **A charged pair that is also a
+hydrogen bond is drawn as the hydrogen bond**, and no ionic line beside it: the bond is
+directional and that is what the pocket is read by. A salt bridge is what is left over, charged
+groups in reach of each other (up to :data:`SALT_BRIDGE_MAX`) whose geometry makes no hydrogen
+bond, so the two kinds never name the same pair.
+
+A water bridge needs each of its two hydrogen bonds to be one (the partner's
 hydrogen or lone pair pointing at the water, as above) and the angle at the water between its
 partners to be one a water can make (PLIP's 71–140°, :func:`_water_bridges`). Cut-offs follow
 PLIP (Salentin et al. 2015). Hydrophobic contacts and charged pairs keep only the closest pair
@@ -406,9 +411,9 @@ def find(
     neighbours = _heavy_neighbours(s)
     hydrogens = _Hydrogens(s, active)
     found = _Found(s, xyz)
+    _hbonds(found, q, p, neighbours, bonded, hydrogens)
     _charged(found, q.positive, p.negative, SALT_BRIDGE)
     _charged(found, q.negative, p.positive, SALT_BRIDGE)
-    _hbonds(found, q, p, neighbours, bonded, hydrogens)
     _stacking(found, q.rings, p.rings)
     _cation_pi(found, q.positive, p.rings, query_is_cation=True)
     _cation_pi(found, p.positive, q.rings, query_is_cation=False)
@@ -509,7 +514,7 @@ def _free_rotor(s: Structure, neighbours, hydrogens: _Hydrogens, donor: int) -> 
 
 def _hbonds(found: _Found, q: Features, p: Features, neighbours, bonded, hydrogens) -> None:
     xyz = found.xyz
-    seen = {(a, b) for kind, a, b, *_rest in found.rows if kind == SALT_BRIDGE}
+    seen: set[tuple[int, int]] = set()
     for donors, acceptors in ((q.donors, p.acceptors), (q.acceptors, p.donors)):
         query_donates = donors is q.donors
         for i, j, d in _pairs(xyz, donors, acceptors, HBOND_MAX):
@@ -540,13 +545,21 @@ def _hbonds(found: _Found, q: Features, p: Features, neighbours, bonded, hydroge
 
 
 def _charged(found: _Found, mine: dict[int, int], theirs: dict[int, int], kind: int) -> None:
+    """The closest pair per pair of charged groups, unless one of that pair's atoms already
+    makes a hydrogen bond with the other group: then the hydrogen bond is the contact, drawn
+    once, and this leaves the ionic line out (:func:`_hbonds` runs first)."""
+    hbonded = {(a, b) for k, a, b, *_rest in found.rows if k == HBOND}
     best: dict[tuple[int, int], tuple[float, int, int]] = {}
+    drawn: set[tuple[int, int]] = set()
     for i, j, d in _pairs(found.xyz, mine, theirs, SALT_BRIDGE_MAX):
         key = (mine[i], theirs[j])
-        if key not in best or d < best[key][0]:
+        if (i, j) in hbonded:
+            drawn.add(key)
+        elif key not in best or d < best[key][0]:
             best[key] = (d, i, j)
-    for _d, i, j in best.values():
-        found.add(kind, i, j)
+    for key, (_d, i, j) in best.items():
+        if key not in drawn:
+            found.add(kind, i, j)
 
 
 def _ring_geometry(xyz, ring: tuple[int, ...]) -> tuple[np.ndarray, np.ndarray]:

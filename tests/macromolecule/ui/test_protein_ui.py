@@ -807,14 +807,14 @@ def test_interactions_of_the_ligands_or_the_selection(panel) -> None:
 def test_show_strength_puts_collars_on_the_interaction_lines(panel) -> None:
     session = panel.session
     session.show_interactions()
-    dashes = len(session.scene.lines)
+    worn = len(session.scene.lines)
     strength = action_in(interactions_menu(panel), "Show Strength")
-    assert not strength.isChecked()
+    assert strength.isChecked()  # the collars are on at first
     strength.trigger()
-    assert action_in(interactions_menu(panel), "Show Strength").isChecked()
-    assert session.display("1ATP").show_strength and len(session.scene.lines) > dashes
+    assert not action_in(interactions_menu(panel), "Show Strength").isChecked()
+    assert not session.display("1ATP").show_strength and len(session.scene.lines) < worn
     action_in(interactions_menu(panel), "Show Strength").trigger()
-    assert len(session.scene.lines) == dashes
+    assert len(session.scene.lines) == worn
 
 
 def test_view_interaction_types_hides_a_kind(panel) -> None:
@@ -824,7 +824,7 @@ def test_view_interaction_types_hides_a_kind(panel) -> None:
     session.show_interactions()
     kinds = interactions_menu(panel)
     unticked = [title for title in it.NAMES.values() if not action_in(kinds, title).isChecked()]
-    assert unticked == ["Hydrophobic"]
+    assert unticked == ["Salt Bridge", "Hydrophobic", "Metal"]
     assert it.WATER_BRIDGE in session.scene.interactions[0].kind.tolist()
     action_in(kinds, "Water Bridge").trigger()
     assert not session.interaction_kind_shown(it.WATER_BRIDGE)

@@ -46,13 +46,14 @@ def _pairs(s: Structure, found: it.Interactions, kind: int) -> dict[tuple[str, s
 
 def test_ppack_in_thrombin(thrombin) -> None:
     found = _found(thrombin, "0G6")
-    salt = _pairs(thrombin, found, it.SALT_BRIDGE)
-    assert salt == {("NH2", "ASP189 OD2"): pytest.approx(2.68, abs=0.01)}  # the S1 pocket
     hbonds = _pairs(thrombin, found, it.HBOND)
     for pair in [("N", "GLY216 O"), ("O", "GLY216 N"),  # the antiparallel strand
                  ("O2", "GLY193 N"), ("O2", "SER195 N")]:  # the oxyanion hole  # fmt: skip
         assert pair in hbonds
-    assert ("NH2", "ASP189 OD2") not in hbonds  # the salt bridge, drawn once
+    # the S1 pocket: the arginine on ASP189 is a hydrogen bond, drawn as one, with no ionic
+    # line beside it, and nothing is left to call a salt bridge
+    assert hbonds[("NH2", "ASP189 OD2")] == pytest.approx(2.68, abs=0.01)
+    assert not _pairs(thrombin, found, it.SALT_BRIDGE)
     assert all(it.HBOND_MIN <= d <= it.HBOND_MAX for d in hbonds.values())
 
 
@@ -61,7 +62,12 @@ def test_atp_in_protein_kinase_a(kinase) -> None:
     hbonds = _pairs(kinase, found, it.HBOND)
     assert hbonds[("N6", "GLU121 O")] == pytest.approx(3.01, abs=0.01)  # the hinge
     assert ("N1", "VAL123 N") in hbonds
-    assert {b for _a, b in _pairs(kinase, found, it.SALT_BRIDGE)} == {"LYS72 NZ", "LYS168 NZ"}
+    # both catalytic lysines hold the phosphates: LYS72 within the hydrogen-bond window is
+    # drawn as bonds, LYS168 at 2.44 Å is nearer than HBOND_MIN and stays an ionic contact
+    assert {"LYS72 NZ"} <= {b for _a, b in hbonds}
+    salt = _pairs(kinase, found, it.SALT_BRIDGE)
+    assert {b for _a, b in salt} == {"LYS168 NZ"}
+    assert all(d < it.HBOND_MIN for d in salt.values())
     metals = _pairs(kinase, found, it.METAL)
     assert len(metals) == 4 and {b for _a, b in metals} == {"MN351 MN", "MN352 MN"}
     assert all(d < 2.3 for d in metals.values())
@@ -131,7 +137,7 @@ def test_lines_start_at_the_query(kinase) -> None:
 def test_a_peptide_can_be_the_query(kinase) -> None:
     peptide = kinase.atom_chain == 1
     found = it.find(kinase, peptide)
-    assert found.counts()[it.SALT_BRIDGE] >= 3  # PKI's arginines on the kinase's acids
+    assert found.counts()[it.HBOND] >= 3  # PKI's arginines on the kinase's acids, as bonds
     assert not peptide[found.b[found.kind != it.WATER_BRIDGE]].any()
 
 
@@ -220,9 +226,11 @@ def test_every_interaction_found_has_a_strength(kinase, thrombin) -> None:
         assert len(found.strength) == len(found)
         assert (found.strength >= 0).all() and (found.strength <= 1).all()
         assert (found.strength > 0.5).any()
-    # the S1 salt bridge at 2.68 Å is inside its typical distance
-    salt = _found(thrombin, "0G6")
-    assert salt.strength[salt.kind == it.SALT_BRIDGE].tolist() == [1.0]
+    # the S1 contact at 2.68 Å, drawn as a hydrogen bond, is inside its typical distance
+    found = _found(thrombin, "0G6")
+    s1 = next(k for k in range(len(found))
+              if found.kind[k] == it.HBOND and abs(found.distance[k] - 2.68) < 0.01)  # fmt: skip
+    assert found.strength[s1] == 1.0
 
 
 def test_a_stack_is_judged_by_its_arrangements_distance() -> None:
@@ -238,7 +246,7 @@ def test_a_stack_is_judged_by_its_arrangements_distance() -> None:
 def test_a_display_shows_and_saves_its_interactions(kinase) -> None:
     from chemsuite.macromolecule.look.display import Display, compose
 
-    shown = Display("1ATP", "1ATP", kinase, hidden_kinds=frozenset())
+    shown = Display("1ATP", "1ATP", kinase, hidden_kinds=frozenset(), show_strength=False)
     assert len(compose([shown]).lines) == 0
     shown.show_interactions(it.ligand_query(kinase, _ligand(kinase, "ATP")))
     scene = compose([shown])
@@ -268,7 +276,7 @@ def test_kinds_of_interaction_can_be_hidden_and_stay_hidden(kinase) -> None:
 
     shown = Display("1ATP", "1ATP", kinase)
     shown.show_interactions(it.ligand_query(kinase, _ligand(kinase, "ATP")))
-    assert shown.hidden_kinds == {it.HYDROPHOBIC}  # at first
+    assert shown.hidden_kinds == {it.SALT_BRIDGE, it.HYDROPHOBIC, it.METAL}  # at first
     shown.hidden_kinds = frozenset()
     every = compose([shown]).interactions[0]
     assert {it.HBOND, it.WATER_BRIDGE} <= set(every.kind.tolist())

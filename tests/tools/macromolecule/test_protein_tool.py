@@ -608,7 +608,8 @@ def test_interactions_to_table(opened, qtbot) -> None:
     action.trigger()
     qtbot.waitUntil(lambda: "Contacts" in table, timeout=30_000)
     atp = int(table.oids[-1])
-    assert "LYS72 SB" in table.cell("Contacts", atp).split("; ")
+    touched = table.cell("Contacts", atp).split("; ")
+    assert "LYS72 HB" in touched and "LYS168 SB" in touched
     assert table.kind("Metal Contacts") == "number" and table.cell("Metal Contacts", atp) == "4"
     assert table.read(["H-Bonds"], [atp])["H-Bonds"][0] > 0
     assert table.cell("Contacts", int(table.oids[0])) in ("", None)  # no protein: not written

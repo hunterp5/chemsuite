@@ -47,7 +47,10 @@ def test_a_kinase_inhibitor_row(egfr) -> None:
 
 def test_atp_with_its_lysine_and_metals(kinase) -> None:
     found = profile.profile(row_of(kinase))
-    assert "LYS72 SB" in found.contacts.split("; ")
+    parts = found.contacts.split("; ")
+    # a charged pair that is a hydrogen bond counts as the bond; LYS168, nearer than a
+    # hydrogen bond's shortest, is still a salt bridge
+    assert "LYS72 HB" in parts and "LYS168 SB" in parts
     assert "MN" in found.contacts and count(found, interactions.METAL) == 4
     assert len(found.counts) == len(profile.COUNT_COLUMNS)
 

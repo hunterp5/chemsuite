@@ -67,9 +67,10 @@ from . import scene as scenes
 DEFERRED = ("interactions", "cartoon")
 #: a cartoon of more residues than this is built in the background
 LARGE_CARTOON = 2000
-#: the interaction kinds a new structure leaves out: hydrophobic contacts are many, and crowd
-#: the pocket's directed interactions
-HIDDEN_KINDS = frozenset({contacts.HYDROPHOBIC})
+#: the interaction kinds a new structure leaves out: hydrophobic and metal contacts are many
+#: and crowd the pocket's directed interactions, and a salt bridge is what is left where a
+#: charged pair makes no hydrogen bond, which reads as an ionic contact rather than a bond
+HIDDEN_KINDS = frozenset({contacts.SALT_BRIDGE, contacts.HYDROPHOBIC, contacts.METAL})
 _EMPTY: dict[str, Callable[[], Any]] = {
     "cartoon": meshes.Mesh.empty,
     "interactions": contacts.Interactions.empty,
@@ -104,7 +105,7 @@ class Display:
     #: interaction kinds (:mod:`..chem.interactions`) left out of the drawing
     hidden_kinds: frozenset[int] = HIDDEN_KINDS
     #: whether each interaction line wears a collar as long as its strength
-    show_strength: bool = False
+    show_strength: bool = True
     #: a run's frames playing over the structure (float32 (k, n, 3), the structure's atom
     #: order), the one shown, the simulated time between two, and the run's key; None when no
     #: run plays
@@ -510,7 +511,7 @@ class Display:
         self.hidden_kinds = frozenset(
             k for k in (hidden if isinstance(hidden, list) else []) if k in contacts.NAMES
         )
-        self.show_strength = state.get("interaction_strength") is True
+        self.show_strength = state.get("interaction_strength", True) is True
         scheme = str(state.get("scheme", self.scheme))
         self.scheme = scheme if scheme in schemes.SCHEMES else schemes.ELEMENT
         self.colours = schemes.colour(self.structure, self.scheme)
