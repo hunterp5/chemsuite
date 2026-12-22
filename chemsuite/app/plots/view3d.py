@@ -55,14 +55,13 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QRhiWidget, QWidget
 from shiboken6 import getCppPointer
 
+from chemsuite.plotting.ink import ink
 from chemsuite.plotting.orbit import OrbitCamera
 
 from .view_box import BOX, LASSO, ZOOM
 
 CLICK_SLOP = 4  # pixels the mouse may move and still count as a click
-BACKGROUND = (255, 255, 255)
 HIGHLIGHT = (230, 70, 20)
-INK = (70, 70, 70)  # labels
 TITLE_POINTS = 12.0  # the title drawn at the top
 _FRAME_FLOATS = 16 + 16 + 4 + 4  # mvp, view, viewport, light
 _LIGHT = (0.3, 0.5, 1.0, 0.0)
@@ -154,7 +153,7 @@ class _Overlay(QWidget):
             font = QFont(self.font())
             font.setPointSizeF(TITLE_POINTS)
             painter.setFont(font)
-            painter.setPen(QColor(*INK))
+            painter.setPen(QColor(*self.view.ink.label))
             painter.drawText(
                 QRect(0, 8, width, painter.fontMetrics().height()),
                 Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
@@ -165,7 +164,7 @@ class _Overlay(QWidget):
         font = QFont(self.font())
         font.setPointSizeF(max(8.0, font.pointSizeF() - 2))
         painter.setFont(font)
-        painter.setPen(QColor(*INK))
+        painter.setPen(QColor(*self.view.ink.label))
         xy, front = self.view.camera.project(np.array([p for p, _ in self.labels]), width, height)
         metrics = painter.fontMetrics()
         for (x, y), ok, (_pos, text) in zip(xy, front, self.labels, strict=True):
@@ -192,6 +191,7 @@ class View3D(QRhiWidget):
         self.setMouseTracking(True)
         self.setMinimumSize(120, 120)
         self.mode = ZOOM
+        self.ink = ink()  # the picture's colors, set with what it draws
         self.camera = OrbitCamera()
         self.overlay = _Overlay(self)
         self._points = points_array(np.empty((0, 3)), np.empty((0, 4)), 0)
@@ -364,7 +364,7 @@ class View3D(QRhiWidget):
         self._dirty.clear()
         frame = self._frame_data(rhi, width, height)
         batch.updateDynamicBuffer(self._frame, 0, frame.nbytes, frame.tobytes())
-        cb.beginPass(target, QColor(*BACKGROUND), QRhiDepthStencilClearValue(1.0, 0), batch)
+        cb.beginPass(target, QColor(*self.ink.ground), QRhiDepthStencilClearValue(1.0, 0), batch)
         viewport = QRhiViewport(0, 0, width, height)
 
         def use(pipe: str) -> None:

@@ -56,6 +56,7 @@ from .cards import (
     pinned_size,
 )
 from .export import export_plot
+from .theme_ink import follow_theme, paint_axes, saved_on_paper
 from .view_box import BOX, LASSO, ZOOM, SelectViewBox
 
 __all__ = ["BOX", "LASSO", "ZOOM", "PairScatter"]
@@ -69,9 +70,6 @@ OPACITY = 0.82  # the points' opacity at first (a pair without a value: a little
 RING = (230, 60, 30)
 GUIDE = (120, 120, 120)
 NO_VALUE = (170, 170, 170)
-#: the plot area is light in every theme, as the Plot panel's is
-BACKGROUND = QColor(255, 255, 255)
-INK = QColor(40, 40, 40)
 TITLE_SIZE = "12pt"  # the title drawn above the plot, as the Plot panel's
 #: room between a pair's two drawings on its card
 PICTURE_GAP = 8
@@ -97,24 +95,21 @@ class PairScatter(QWidget):
     picked = Signal(int)
     #: (pair indices, keyboard modifiers): pairs boxed or lassoed
     chosen = Signal(object, object)
+    _ready = False  # Qt can report a palette while the widget is still being made
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.view_box = SelectViewBox()
         self.plot_widget = pg.PlotWidget(viewBox=self.view_box)
-        self.plot_widget.setBackground(BACKGROUND)
         self.plot_widget.setFrameShape(QFrame.Shape.NoFrame)
         self.plot = self.plot_widget.getPlotItem()
         self.plot.showGrid(x=True, y=True, alpha=0.15)
         self.plot.setMenuEnabled(False)
         self.plot.hideButtons()
         self.plot.layout.setContentsMargins(*MARGINS)
-        pen = pg.mkPen(INK)
         for side in ("bottom", "left"):  # similarity 0.5–0.8, not "500–800 (×0.001)"
             axis = self.plot.getAxis(side)
             axis.enableAutoSIPrefix(False)
-            axis.setPen(pen)
-            axis.setTextPen(pen)
         self.points = pg.ScatterPlotItem(pxMode=True, size=POINT_SIZE, pen=None)
         self.rings = pg.ScatterPlotItem(
             pxMode=True, size=POINT_SIZE + 8, pen=pg.mkPen(RING, width=2), brush=None
@@ -140,6 +135,10 @@ class PairScatter(QWidget):
         self._guides: list[pg.InfiniteLine] = []
         self._labels: list[tuple[pg.TextItem, int, int]] = []  # (label, side of x, side of y)
         self.bar: pg.ColorBarItem | None = None
+        self._names = ("", "")
+        self._title = ""
+        self._ink = follow_theme(self)
+        self._paint()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.plot_widget)
@@ -155,15 +154,44 @@ class PairScatter(QWidget):
         self.plot_widget.scene().sigMouseMoved.connect(self._moved)
         self.view_box.sigRangeChanged.connect(lambda *_: self._place_labels())
         self.view_box.sigRangeChanged.connect(lambda *_: self.pinned.place())
+        self._ready = True
 
     # -- data ------------------------------------------------------------------------------------
     def set_axes(self, x: str, y: str) -> None:
-        self.plot.setLabel("bottom", x, color=INK.name())
-        self.plot.setLabel("left", y, color=INK.name())
+        self._names = (x, y)
+        for side, name in (("bottom", x), ("left", y)):
+            if name:
+                self.plot.setLabel(side, name, color=self._text())
 
     def set_title(self, text: str) -> None:
         """The title drawn above the plot (kept in an exported picture); empty: none."""
-        self.plot.setTitle(text.strip() or None, color=INK.name(), size=TITLE_SIZE)
+        self._title = text.strip()
+        self.plot.setTitle(self._title or None, color=self._text(), size=TITLE_SIZE)
+
+    # -- the theme -------------------------------------------------------------------------------
+    def _text(self) -> str:
+        return QColor(*self._ink.text).name()
+
+    def _paint(self) -> None:
+        """The ground and the axes, in the theme's colors or a saved figure's."""
+        axes = [self.plot.getAxis(side) for side in ("bottom", "left")]
+        if self.bar is not None:
+            axes.append(self.bar.getAxis("right"))
+        paint_axes(self.plot_widget, axes, self._ink)
+
+    def restyle(self) -> None:
+        """Draw again in the colors to draw with now; the view, rings and cards stay."""
+        self._ink = follow_theme(self)
+        self._paint()
+        self.set_axes(*self._names)
+        self.set_title(self._title)
+        if self.bar is not None:
+            self.set_color_map(self.cmap)
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.PaletteChange and self._ready:
+            self.restyle()
 
     def set_point_style(self, size: float, opacity: float) -> None:
         """The points' size in pixels and their opacity (0–1)."""
@@ -212,6 +240,7 @@ class PairScatter(QWidget):
             self.y,
             brush=[brushes[b] if b >= 0 else gray for b in bins.tolist()],
             size=self.point_size,
+            pen=self._ink.outline,
         )
         self._color_bar(lo, hi, self.cmap, self._bar_title)
 
@@ -221,13 +250,11 @@ class PairScatter(QWidget):
                 values=(lo, hi), colorMap=_color_map(cmap), interactive=False, width=12
             )
             self.plot.layout.addItem(self.bar, 2, 5)
-            axis = self.bar.getAxis("right")
-            axis.setPen(pg.mkPen(INK))
-            axis.setTextPen(pg.mkPen(INK))
+            self._paint()
         else:
             self.bar.setColorMap(_color_map(cmap))
             self.bar.setLevels((lo, hi))
-        self.bar.getAxis("right").setLabel(title, color=INK.name())
+        self.bar.getAxis("right").setLabel(title, color=self._text())
 
     def show_picked(self, indices: Sequence[int] | np.ndarray) -> None:
         """Ring these pairs (chosen here or elsewhere); indices out of range are ignored."""
@@ -251,9 +278,11 @@ class PairScatter(QWidget):
         self.plot.enableAutoRange()
 
     def export(self, path: Path) -> None:
-        """Save the plot as PNG or SVG (by *path*'s suffix)."""
+        """Save the plot as PNG or SVG (by *path*'s suffix), on white in every theme."""
         cards = [(w, w.pos()) for w in self.pinned.shown()]
-        export_plot(self.plot, self.plot_widget, path, cards)
+        saved_on_paper(
+            self, self.restyle, lambda: export_plot(self.plot, self.plot_widget, path, cards)
+        )
 
     # -- guides ----------------------------------------------------------------------------------
     def set_guides(self, x: float | None, y: float | None, labels: Sequence[str] = ()) -> None:

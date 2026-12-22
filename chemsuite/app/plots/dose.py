@@ -32,6 +32,7 @@ from chemsuite.doseresponse.columns import NEEDS_POINTS, points_column, points_u
 from chemsuite.doseresponse.points import Points, decode
 from chemsuite.doseresponse.report import FIXED, decode_fixed
 from chemsuite.plotting.geometry import box_mask, lasso_mask, nearest
+from chemsuite.plotting.ink import ink
 from chemsuite.plotting.style import category_color
 
 from .legend import Categories, PlotLegend
@@ -151,7 +152,7 @@ class DoseRenderer:
     def _draw(self, points: Points, fixed: dict, rgb: tuple[int, int, int], fitted: bool) -> None:
         x = np.log10(points.conc)
         pen = pg.mkPen(rgb, width=1.5)
-        filled, hollow = pg.mkBrush(*rgb, 230), pg.mkBrush(255, 255, 255)
+        filled, hollow = pg.mkBrush(*rgb, 230), pg.mkBrush(*ink().ground)
         brushes = [hollow if out else filled for out in points.excluded]
         dots = ScatterItem(x=x, y=points.resp, size=POINT_SIZE, pen=pen, brush=brushes)
         self.plot.addItem(dots)

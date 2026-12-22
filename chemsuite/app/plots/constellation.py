@@ -39,6 +39,7 @@ from chemsuite.core.table import Table
 from chemsuite.core.table.columns import NUMBER, contents_hash, flat_inputs
 from chemsuite.plotting.data import numbers
 from chemsuite.plotting.geometry import box_mask, lasso_mask
+from chemsuite.plotting.ink import ink
 from chemsuite.plotting.style import (
     DEFAULT_COLOR,
     GREY,
@@ -241,7 +242,7 @@ class ConstellationRenderer:
             y=self.cy[order],
             size=self.sizes[order],
             brush=[brushes[colors[i]] for i in order],
-            pen=pg.mkPen(60, 60, 60, 160, width=0.8),
+            pen=pg.mkPen(*ink().strong, 160, width=0.8),
             pxMode=True,
         )
         self._add(self._points)
@@ -281,7 +282,7 @@ class ConstellationRenderer:
             if series in named:
                 continue
             named.add(series)
-            text = pg.TextItem(str(series), color=(70, 70, 70), anchor=(-0.15, 1.1))
+            text = pg.TextItem(str(series), color=ink().label, anchor=(-0.15, 1.1))
             text.setPos(float(self.cx[i]), float(self.cy[i]))
             self._add(text)
 

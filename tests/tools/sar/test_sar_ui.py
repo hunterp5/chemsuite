@@ -140,12 +140,12 @@ def test_hansch(series, qtbot, tmp_path) -> None:
     path = tmp_path / "constants.csv"
     dialog.save_template(str(path))
     assert "smiles,pi" in path.read_text()
-    assert dialog.problem() == ""  # a header-only file is chosen; loading reports it
-    dialog.accept()
-    assert "no substituents" in dialog.status.text()
+    assert "no substituents" in dialog.status.text()  # a header-only file
+    assert not dialog.primary.isEnabled()
     with path.open("a") as handle:  # made-up π values that track the R1 effects
         handle.write("*Cl,1.0\n*C,0.5\n*OC,-0.3\n*F,0.7\n*N,-0.4\n")
     dialog.electronic.setCurrentIndex(dialog.electronic.findData(""))
+    assert dialog.table.model().rowCount() == 5  # the edited file is read again
     _run(qtbot, dialog)
     model = dialog.panel.model
     assert model.terms == ["pi"] and model.fit.r2 > 0.99
@@ -540,9 +540,11 @@ def test_analysis_panels_reopen_with_the_document(series, qtbot, tmp_path) -> No
     assert sali_panel.toolbar is not None and sali_panel.cliffs is None
     sali_panel.colors.setCurrentIndex(sali_panel.colors.findData("plasma"))  # while waiting
     qtbot.waitUntil(
-        lambda: all(h.panel is not None for h in holders[:2])
-        and mmp_panel.found is not None
-        and sali_panel.cliffs is not None,
+        lambda: (
+            all(h.panel is not None for h in holders[:2])
+            and mmp_panel.found is not None
+            and sali_panel.cliffs is not None
+        ),
         timeout=30_000,
     )
     fw_panel, hansch_panel = (h.panel for h in holders[:2])

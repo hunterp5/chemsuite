@@ -74,21 +74,38 @@ def test_scatter_opens_in_a_dock_with_defaults(data) -> None:
     assert data.findChild(type(data.tool_panels.docks[0])).windowTitle() == "pIC50 vs MW"
 
 
-def test_the_plot_area_stays_light_in_a_dark_theme(data, qtbot) -> None:
+def _darken(widget) -> None:
     from PySide6.QtGui import QColor, QPalette
 
-    from chemsuite.app.plots.panel import PLOT_BACKGROUND, PLOT_INK
-
-    panel = data.open_tool("scatter")
-    dark = QPalette(panel.palette())
+    dark = QPalette(widget.palette())
     for role in (QPalette.ColorRole.Base, QPalette.ColorRole.Window):
         dark.setColor(role, QColor(30, 30, 30))
     dark.setColor(QPalette.ColorRole.Text, QColor(230, 230, 230))
-    panel.setPalette(dark)
-    qtbot.wait(10)
-    assert panel.plot_widget.backgroundBrush().color() == PLOT_BACKGROUND
-    assert panel.plot.getAxis("left").pen().color() == PLOT_INK
-    assert PLOT_BACKGROUND.lightness() > 200 and PLOT_INK.lightness() < 80
+    widget.setPalette(dark)
+
+
+@pytest.mark.parametrize("suffix", [".png", ".svg"])
+def test_a_plot_is_dark_in_a_dark_theme_and_saved_on_white(data, qtbot, tmp_path, suffix) -> None:
+    from PySide6.QtGui import QImage
+
+    panel = data.open_tool("scatter")
+    panel.set_spec(color="pIC50")
+    assert panel.plot_widget.backgroundBrush().color().lightness() == 255
+    _darken(panel)
+    qtbot.waitUntil(lambda: panel.plot_widget.backgroundBrush().color().lightness() < 60)
+    axis = panel.plot.getAxis("left")
+    assert axis.pen().color().lightness() > 180
+    panel.view_box.setRange(xRange=(0, 1000), yRange=(0, 20), padding=0)  # zoomed by the user
+    before = panel.view_box.viewRange()
+    path = tmp_path / f"plot{suffix}"
+    panel.export(path)
+    image = QImage(str(path))
+    assert image.pixelColor(2, 2).lightness() == 255 or image.pixelColor(2, 2).alpha() == 0
+    if suffix == ".svg":
+        assert "#d6d9dd" not in path.read_text(encoding="utf-8")  # the dark theme's ink
+    assert panel.plot_widget.backgroundBrush().color().lightness() < 60  # dark again on screen
+    assert axis.pen().color().lightness() > 180
+    assert panel.view_box.viewRange() == before
 
 
 def test_box_lasso_and_modifiers_select_rows(data) -> None:

@@ -64,6 +64,8 @@ TEMPLATE = f"""# Substituent constants for chemsuite's Hansch analysis.
 # Fill in values from your own reference source (e.g. Hansch, Leo & Taft, Chem. Rev. 1991).
 {HEADER}
 """
+#: the headers of the constants table, one for each of FIELDS
+COLUMN_TITLES = ("π", "σm", "σp", "F", "R", "Es", "MR", "υ", "σ*")
 _last_path = ""  # the constants file used last in this session
 
 
@@ -72,6 +74,7 @@ class HanschDialog(ToolDialog):
         super().__init__(ctx.parent, "Hansch Analysis", guide="hansch-analysis")
         self.ctx = ctx
         self.panel: HanschPanel | None = None
+        stage = self.workbench()
         inputs = self.section("Input")
         self.core = CoreChooser(ctx, inputs)
         self.activity = inputs.row("Activity", activity_combo(ctx))
@@ -133,6 +136,12 @@ class HanschDialog(ToolDialog):
         )
         self._terms = terms
 
+        #: the constants read from the file, with when it was read and what was wrong with it
+        self._read: tuple[object, dict, str] = (None, {}, "")
+        self.table = ResultTable(["Substituent", *COLUMN_TITLES])
+        self.table.setMinimumSize(650, 360)
+        stage.addWidget(self.table, 1)
+
         output = self.section("Output")
         self.output = QLineEdit(PREDICTED_COLUMN)
         output.row("Prediction column", self.output)
@@ -168,6 +177,25 @@ class HanschDialog(ToolDialog):
             self.constants.setText(path)
         return path or ""
 
+    def _read_constants(self) -> None:
+        """Show the file's constants, read again only when the path or the file changed."""
+        path = self.constants.text().strip()
+        try:
+            stat = Path(path).stat() if path and Path(path).is_file() else None
+            stamp = (path, stat and (stat.st_mtime_ns, stat.st_size))
+            if stamp == self._read[0]:
+                return
+            constants, wrong = (load_constants(path) if stat else {}), ""
+        except (OSError, ValueError) as err:
+            stamp, constants, wrong = None, {}, str(err)
+        self._read = (stamp, constants, wrong)
+        self.table.fill(
+            [
+                [label, *("" if (v := values.get(f)) is None else v for f in FIELDS)]
+                for label, values in constants.items()
+            ]
+        )
+
     def settings(self) -> HanschSettings:
         meta = [p.strip().upper() for p in self.meta_positions.text().replace(";", ",").split(",")]
         return HanschSettings(
@@ -190,6 +218,8 @@ class HanschDialog(ToolDialog):
             return "Choose a CSV of substituent constants, or save a template to fill in."
         if not Path(path).is_file():
             return f"There is no file {path}."
+        if self._read[2]:
+            return self._read[2]
         if not self.settings().terms():
             return "Choose at least one term."
         return self.core.problem()
@@ -202,6 +232,7 @@ class HanschDialog(ToolDialog):
         self._terms.set_row_visible(self.sigma, sigma)
         self._terms.set_row_visible(self.meta_positions, sigma)
         self.pi_squared.setEnabled(self.pi.isChecked())
+        self._read_constants()
         self.refresh()
 
     def accept(self) -> None:

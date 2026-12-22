@@ -42,6 +42,7 @@ from chemsuite.plotting.data import (
     xy,
 )
 from chemsuite.plotting.geometry import box_mask, jitter, lasso_mask, nearest
+from chemsuite.plotting.ink import ink
 from chemsuite.plotting.stats import (
     AGGREGATES,
     aggregate,
@@ -190,7 +191,7 @@ class ScatterRenderer:
                 y=self.y[mask],
                 # one size for all points is much faster than an array of equal sizes
                 size=self.sizes[mask] if spec.size else POINT_SIZE,
-                pen=None,
+                pen=ink().outline,
                 brush=_brush(rgb),
                 pxMode=True,
                 name=label,
@@ -375,7 +376,7 @@ class HistogramRenderer:
             x1=self.right,
             height=self.counts,
             brush=_brush(DEFAULT_COLOR, 190),
-            pen=pg.mkPen(255, 255, 255, 120),
+            pen=pg.mkPen(*ink().ground, 120),
         )
         self.plot.addItem(self._bars)
         self.plot.setLabel("bottom", spec.x)
@@ -387,7 +388,7 @@ class HistogramRenderer:
         status += "".join(" · " + part for part in _below_zero(below))
         if fit is not None:
             xs, ys = fit.curve(edges)
-            self._curve = self.plot.plot(xs, ys, pen=pg.mkPen((40, 40, 40), width=2))
+            self._curve = self.plot.plot(xs, ys, pen=pg.mkPen(ink().text, width=2))
             self._curve.setZValue(12)
             status += " · " + fit.describe()
         elif spec.curve and self.labels is None:
@@ -497,7 +498,7 @@ class BoxRenderer(ScatterRenderer):
             x=self.x,
             y=self.y,
             size=POINT_SIZE - 2,
-            pen=None,
+            pen=ink().outline,
             brush=_brush(DEFAULT_COLOR, 110),
             pxMode=True,
         )
@@ -607,7 +608,7 @@ class BarRenderer(HistogramRenderer):
             x1=self.right,
             height=self.counts,
             brush=_brush(DEFAULT_COLOR, 190),
-            pen=pg.mkPen(255, 255, 255, 120),
+            pen=pg.mkPen(*ink().ground, 120),
         )
         self.plot.addItem(self._bars)
         if spec.errors and self.how == "mean":
@@ -618,7 +619,7 @@ class BarRenderer(HistogramRenderer):
                 top=spread,
                 bottom=spread,
                 beam=0.25,
-                pen=pg.mkPen((60, 60, 60), width=1.5),
+                pen=pg.mkPen(ink().strong, width=1.5),
             )
             self._errors.setZValue(12)
             self.plot.addItem(self._errors)
@@ -867,7 +868,7 @@ class RadarRenderer:
         return f"{len(oids):,} rows on {len(self.columns)} axes"
 
     def _draw_frame(self) -> None:
-        ink = (150, 150, 150)
+        line = (150, 150, 150)
         angles = self._angles()
         # invisible corners: fitting the view to the data keeps room for the axis labels
         room = ScatterItem(x=[-1.6, 1.6], y=[-1.25, 1.25], size=0, pen=None, brush=None)
@@ -876,17 +877,17 @@ class RadarRenderer:
         for ring in self.RINGS:
             xs = np.append(ring * np.cos(angles), ring * np.cos(angles[0]))
             ys = np.append(ring * np.sin(angles), ring * np.sin(angles[0]))
-            item = pg.PlotDataItem(xs, ys, pen=pg.mkPen(*ink, 90, width=1))
+            item = pg.PlotDataItem(xs, ys, pen=pg.mkPen(*line, 90, width=1))
             self.plot.addItem(item)
             self._frame.append(item)
         for name, angle in zip(self.columns, angles, strict=True):
             spoke = pg.PlotDataItem(
-                [0, np.cos(angle)], [0, np.sin(angle)], pen=pg.mkPen(*ink, 140, width=1)
+                [0, np.cos(angle)], [0, np.sin(angle)], pen=pg.mkPen(*line, 140, width=1)
             )
             self.plot.addItem(spoke)
             cx, cy = np.cos(angle), np.sin(angle)
             anchor = (0.5 - 0.5 * cx, 0.5 + 0.5 * cy)
-            label = pg.TextItem(name, color=(110, 110, 110), anchor=anchor)
+            label = pg.TextItem(name, color=ink().faint, anchor=anchor)
             label.setPos(1.08 * cx, 1.08 * cy)
             # Text is sized in pixels: in a pane not yet laid out it would span a huge range,
             # and fitting the view to it drew the radar tiny. The "room" corners keep space.

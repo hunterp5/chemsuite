@@ -1145,9 +1145,9 @@ descriptors, conformers, clustering, maps and searches.
 
 ## 9. Plots
 
-Open a plot from the **Plot** menu. It opens to the right of the table. The plot area is
-white with dark axes in every theme, so points, lines and labels stay legible in dark mode;
-the toolbar and hover cards follow the theme.
+Open a plot from the **Plot** menu. It opens to the right of the table. Plots follow the theme:
+dark axes on white, or light axes on the theme's dark background. An exported figure is always
+drawn on white with dark axes, whatever the theme.
 
 | Plot | Shows |
 |---|---|
@@ -1309,7 +1309,7 @@ The toolbar in the plot's header has five buttons:
 ### 3D plots
 
 **Plot ▸ 3D Scatter** draws three number columns (X, Y and Z, set with the cog) in a
-cube, on a white background. Each axis is scaled to the cube's side, so columns with very
+cube. Each axis is scaled to the cube's side, so columns with very
 different ranges share the space; the lowest and highest values are written at the ends of
 each axis. **Color** takes a number or text column, **Size** a number column. **Drop lines**
 draws a line from each point down to the floor, so heights read at a glance (above 20,000
@@ -1474,7 +1474,7 @@ its activity difference (up), colored by SALI. Two dashed lines split it into fo
 pairs with very different activity are **Activity Cliffs** (top right), similar pairs with
 similar activity **Smooth SAR** (bottom right), dissimilar pairs with similar activity
 **Scaffold Hops** (bottom left), and the rest **Nondescript** (top left). Like the other plots,
-the map is white with dark axes in every theme.
+the map follows the theme and is exported on white.
 
 The buttons in the pane's header change with the view. **Switch View**, at the right next to
 the cog, stays in the same place in both views:
@@ -1566,15 +1566,16 @@ Chemistry ▸ Calculate ▸ Descriptors…
 Pick a structure column, the rows (All, Shown or Selected), and the properties you want.
 Nothing is ticked the first time the dialog opens; after a run it keeps what you ticked
 until the app closes. Only the Physicochemical group starts open; click a group to open it.
-**Find** narrows the list and opens every group with a match; **All** and **None** tick or
-untick every descriptor.
+The list is at the right, and **Selected** at the left names everything ticked, in folded groups
+too; double-click a name there to untick it. **Find** narrows the list and opens every group with
+a match; **All** and **None** tick or untick every descriptor.
 Each property becomes a number (or text) column; the scaffolds become structure columns. An
 existing column is never replaced: calculating MW again adds "MW (2)".
 
 | Group | Descriptors |
 |---|---|
 | Physicochemical | MW, Exact Mass, cLogP, cLogD 7.4, LogS (ESOL), TPSA, TPSA (N,O,S,P), Molar Refractivity, Labute ASA, Fsp3 |
-| Ionisation | pKa (most acidic), pKa (most basic), Charge @ pH 7.4, % Neutral @ pH 7.4 |
+| Ionization | pKa (most acidic), pKa (most basic), Charge @ pH 7.4, % Neutral @ pH 7.4 |
 | Drug-likeness | QED, SAScore, Ro5 Violations, Ro5 Pass, CNS MPO, BBB Score, AB-MPS |
 | Counts | HBD, HBA, NH/OH Count, N+O Count, Rotatable Bonds, Heavy Atoms, Heteroatoms, Valence Electrons, Net Charge |
 | Rings | Rings, Aromatic Rings, Aliphatic Rings, Saturated Rings, Spiro Atoms, Bridgehead Atoms |
@@ -1586,7 +1587,7 @@ existing column is never replaced: calculating MW again adds "MW (2)".
 | Scaffolds | Murcko Scaffold, Generic Scaffold, Strict Murcko Scaffold, Strict Generic Scaffold |
 | Identifiers | Canonical SMILES, InChIKey, InChI, Formula |
 
-- **pKa-based values.** The Ionisation group, cLogD 7.4, CNS MPO, BBB Score and AB-MPS use
+- **pKa-based values.** The Ionization group, cLogD 7.4, CNS MPO, BBB Score and AB-MPS use
   chemsuite pKa (see [Predict pKa](#predict-pka)), which takes seconds per molecule. For CNS MPO and BBB Score, a compound with no basic site is scored as if its most
   basic pKa were 2.
 - **SAScore** is the synthetic accessibility score of Ertl and Schuffenhauer (2009): 1 (easy
@@ -4961,7 +4962,8 @@ Analyze ▸ SAR ▸ Hansch… regresses activity on substituent constants:
   `smiles` is `H` or an attachment SMILES such as `*Cl`. A blank means the constant is unknown,
   and rows needing it are left out. The header needs `smiles` and at least one of the constant
   names above (in any case and order); other columns, such as a name or a source, are ignored.
-  A file whose header names no constant is refused rather than read as empty.
+  A file whose header names no constant is refused rather than read as empty. The constants read
+  from the file are listed at the right of the dialog.
 - **Terms.** Choose the hydrophobic (π, π²), electronic (Hammett σ, which positions are meta)
   and steric terms.
 - **Coefficients** are either **Summed** over positions (classical Hansch) or fitted **Per
@@ -5315,13 +5317,15 @@ a map exists) draws the map as a colored image, with each compound a point at it
 
 ## 16. Settings
 
-The **Settings** menu (at the bottom of Edit) opens each group of settings in a dialog of its own:
-**Theme…** (Ctrl+,), **Hotkeys…**, **External…** and **General…**, then **Status Bar**.
-Changes preview immediately in every window. **OK** keeps them, **Cancel** puts everything
-back, and **Reset** returns that dialog's settings to their defaults. Below them is what used
+The **Settings** menu (at the bottom of Edit) opens the Settings window at one of its pages:
+**General…**, **Theme…** (Ctrl+,), **Hotkeys…** or **External…**; **Status Bar** follows them. The
+pages are listed at the left of the window.
+Changes preview immediately in every window. **OK** keeps the changes on
+every page, **Cancel** puts everything back, and **Reset** returns the page showing to its
+defaults. Below them in the menu is what used
 to be the Help menu: **User Guide**, **Log Folder** and **About**.
 
-| Dialog | Contents |
+| Page | Contents |
 |---|---|
 | Theme | Theme: Automatic (chemsuite's own look, light or dark as your computer is set, following it when it changes), Light and Dark (the same look, fixed), System (your computer's own buttons and fields, in its light or dark mode), Groovy (a random colorful palette) or a custom theme. Switching repaints every open window and panel in the new colors. Also the application and table fonts, text alignment and structure row height. |
 | Hotkeys | Change any command's shortcut. |

@@ -35,6 +35,7 @@ from chemsuite.core.table import Table
 from chemsuite.core.table.columns import NUMBER
 from chemsuite.plotting.data import BLANK_LABEL, OTHER_LABEL, categories, numbers
 from chemsuite.plotting.geometry import lasso_mask
+from chemsuite.plotting.ink import ink, readable
 from chemsuite.plotting.stats import landscape
 from chemsuite.plotting.style import (
     DEFAULT_COLOR,
@@ -45,7 +46,7 @@ from chemsuite.plotting.style import (
     scale_colors,
 )
 
-from .view3d import HIGHLIGHT, INK, View3D
+from .view3d import HIGHLIGHT, View3D
 
 POINT_SIZE = 7.0
 DIMMED = 0.25  # opacity of unselected points while something is selected
@@ -113,6 +114,7 @@ class Scene3D:
     # -- drawing --------------------------------------------------------------------------------
     def build(self, table: Table, spec, oids: np.ndarray) -> str:
         """Draw *spec* (a ``PlotSpec`` of a 3D kind); returns the status line."""
+        self.view.ink = ink()
         self.kind = spec.kind
         self.names = (spec.x, spec.y, spec.z)
         self.axis_titles = (spec.x_label, spec.y_label, spec.z_label)  # "": the column's name
@@ -173,7 +175,7 @@ class Scene3D:
                     dtype=float,
                 )
                 rgb = palette[cats.codes]
-        return np.column_stack([rgb / 255.0, np.full(n, 0.85)])
+        return np.column_stack([readable(rgb) / 255.0, np.full(n, 0.85)])
 
     def _height_colours(self, heights: np.ndarray, spec) -> np.ndarray:
         bins, _lo, _hi = scale_bins(heights, SCALE_STEPS, -1.0, 1.0)
@@ -229,7 +231,10 @@ class Scene3D:
         floor = np.array(floor, dtype=float)
         self._lines = np.concatenate([floor, frame])
         self._line_colors = np.concatenate(
-            [np.tile(_rgba(INK, 0.12), (len(floor), 1)), np.tile(_rgba(INK, 0.35), (len(frame), 1))]
+            [
+                np.tile(_rgba(self.view.ink.label, 0.12), (len(floor), 1)),
+                np.tile(_rgba(self.view.ink.label, 0.35), (len(frame), 1)),
+            ]
         )
         labels = []
         if len(self.ranges) == 3 and len(self.oids):
@@ -258,7 +263,9 @@ class Scene3D:
         drops = self._drops(mask)
         self.view.set_lines(
             np.concatenate([self._lines, drops]),
-            np.concatenate([self._line_colors, np.tile(_rgba(INK, 0.22), (len(drops), 1))]),
+            np.concatenate(
+                [self._line_colors, np.tile(_rgba(self.view.ink.label, 0.22), (len(drops), 1))]
+            ),
         )
 
     def _drops(self, mask: np.ndarray) -> np.ndarray:

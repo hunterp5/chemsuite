@@ -300,3 +300,23 @@ def test_log_ticks_label_decades_as_plain_numbers_then_powers() -> None:
     # within a decade every tick is labeled
     assert log_tick_labels([0, np.log10(2), np.log10(5)], span=1) == ["1", "2", "5"]
     assert log_tick_labels([np.log10(3e6)], span=1) == ["3×10⁶"]
+
+
+def test_the_ink_follows_the_ground_but_a_saved_figure_is_on_white() -> None:
+    from chemsuite.plotting.ink import PAPER, follow, ink, paper, readable
+    from chemsuite.plotting.style import category_color
+
+    dark_end = np.array([[68.0, 1.0, 84.0], [253.0, 231.0, 37.0]])  # viridis's two ends
+    try:
+        assert follow((250, 250, 250)) is PAPER
+        assert (readable(dark_end) == dark_end).all()
+        assert follow((32, 33, 35)).dark
+        assert category_color(7, "x", special=()) == (235, 235, 235)  # black on paper
+        lifted = readable(dark_end)
+        assert lifted[0].sum() > dark_end[0].sum() + 60 and (lifted[1] == dark_end[1]).all()
+        with paper():
+            assert follow((32, 33, 35)) is PAPER and ink() is PAPER
+            assert category_color(7, "x", special=()) == (0, 0, 0)
+        assert ink().dark
+    finally:
+        follow((255, 255, 255))

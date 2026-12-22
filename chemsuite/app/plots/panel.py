@@ -52,6 +52,7 @@ from chemsuite.core.selection import Selection
 from chemsuite.core.table import Changed, Table
 from chemsuite.core.table.columns import STRUCTURE, TEXT
 from chemsuite.plotting.data import shown_oids
+from chemsuite.plotting.ink import ink
 from chemsuite.plotting.stats import AGGREGATES
 from chemsuite.sar.constellation import SUMMARIES
 
@@ -81,6 +82,7 @@ from .log_axis import PlotAxis
 from .obspred import ObsPredRenderer
 from .renderers import RENDERERS
 from .spec import DOSE, HEATMAP, OBSPRED, Hover, PlotSpec
+from .theme_ink import follow_theme, paint_axes, saved_on_paper
 from .view_box import BOX, LASSO, ZOOM, SelectViewBox
 
 #: what the first mode button does and looks like, in 2D and in 3D
@@ -95,10 +97,6 @@ MOVE_MODE = {
 REBUILD_DELAY_MS = 150
 #: left, top, right, bottom space round the plot, so the axis titles do not touch the edges
 AXIS_MARGINS = (6, 6, 10, 6)
-#: the plot area is light in every theme, so the fixed point, line and label colors stay
-#: legible (white, as the 3D view and an exported figure)
-PLOT_BACKGROUND = QColor(255, 255, 255)
-PLOT_INK = QColor(40, 40, 40)
 TITLE_SIZE = "12pt"  # the title drawn above the plot
 
 
@@ -306,6 +304,7 @@ class PlotPanel(ToolPanel):
     # -- drawing --------------------------------------------------------------------------------
     def rebuild(self) -> None:
         self._rebuild_timer.stop()
+        self._apply_palette()
         spec = self.spec()
         three = spec.kind in KINDS_3D and self._ensure_3d()
         self._show_page(three)
@@ -332,7 +331,8 @@ class PlotPanel(ToolPanel):
             # log mode, which would transform its lines a second time)
             self.plot.getAxis("bottom").setLogMode(spec.log_x)
             self.plot.getAxis("left").setLogMode(spec.log_y)
-            self.plot.setTitle(spec.plot_title or None, color=PLOT_INK.name(), size=TITLE_SIZE)
+            color = QColor(*ink().text)
+            self.plot.setTitle(spec.plot_title or None, color=color, size=TITLE_SIZE)
             for side, label in (("bottom", spec.x_label), ("left", spec.y_label)):
                 if label:  # the renderer named the axis after its column
                     self.plot.setLabel(side, label)
@@ -520,7 +520,7 @@ class PlotPanel(ToolPanel):
         super().changeEvent(event)
         if event.type() == QEvent.Type.PaletteChange and hasattr(self, "plot"):
             self._style_toolbar()
-            self._rebuild_timer.start()  # hover cards follow the theme
+            self._rebuild_timer.start()  # the plot and its cards follow the theme
 
     def _style_toolbar(self) -> None:
         """Toolbar and frame colours from the palette (called again when the theme changes)."""
@@ -551,12 +551,9 @@ class PlotPanel(ToolPanel):
         )
 
     def _apply_palette(self) -> None:
-        """The plot area's light colors (the same in every theme)."""
-        self.plot_widget.setBackground(PLOT_BACKGROUND)
-        pen = pg.mkPen(PLOT_INK)
-        for axis in ("left", "bottom"):
-            self.plot.getAxis(axis).setPen(pen)
-            self.plot.getAxis(axis).setTextPen(pen)
+        """The plot area's colors: the theme's, or a saved figure's."""
+        axes = [self.plot.getAxis(side) for side in ("left", "bottom")]
+        paint_axes(self.plot_widget, axes, follow_theme(self))
 
     # -- following the table and the selection --------------------------------------------------
     def _on_table_event(self, event: object) -> None:
@@ -729,7 +726,10 @@ class PlotPanel(ToolPanel):
             self.export(Path(path))
 
     def export(self, path: Path) -> None:
-        """Save the plot with the cards shown on it."""
+        """Save the plot with the cards shown on it, on white in every theme."""
+        saved_on_paper(self, self.rebuild, lambda: self._save(path))
+
+    def _save(self, path: Path) -> None:
         cards = self.shown_cards()
         if self.is_3d() and self.view3d is not None:
             self.view3d.export(path.with_suffix(".png"), cards)

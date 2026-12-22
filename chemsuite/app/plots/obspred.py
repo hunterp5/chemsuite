@@ -39,13 +39,13 @@ from chemsuite.plotting.agreement import (
     agreement,
     predicted_columns,
 )
+from chemsuite.plotting.ink import ink
 
 from .legend import Categories
 from .renderers import ScatterRenderer
 from .spec import PlotSpec
 
 BAND_RGB = (90, 140, 200)
-LINE_RGB = (60, 60, 60)
 INSIDE_RGB = (31, 119, 180)
 OUTSIDE_RGB = (240, 130, 30)
 DOMAIN_LABELS = {"Yes": "In domain", "No": "Outside"}
@@ -114,7 +114,7 @@ class ObsPredRenderer(ScatterRenderer):
                 band.setPen(pg.mkPen(None))
                 band.setZValue(-10)
                 self._add_reference(band)
-        line = pg.PlotDataItem([lo, hi], [lo, hi], pen=pg.mkPen(LINE_RGB, width=1.2))
+        line = pg.PlotDataItem([lo, hi], [lo, hi], pen=pg.mkPen(ink().strong, width=1.2))
         line.setZValue(-5)
         self._add_reference(line)
 
@@ -130,7 +130,7 @@ class ObsPredRenderer(ScatterRenderer):
             f"RMSE = {_number(s['rmse'])}",
             f"MAE = {_number(s['mae'])}",
         ]
-        self._stats = pg.LabelItem("<br>".join(lines), color=LINE_RGB, justify="left")
+        self._stats = pg.LabelItem("<br>".join(lines), color=ink().strong, justify="left")
         self._stats.setParentItem(self.plot.getViewBox())
         self._stats.anchor(itemPos=(0, 0), parentPos=(0, 0), offset=(10, 10))
 

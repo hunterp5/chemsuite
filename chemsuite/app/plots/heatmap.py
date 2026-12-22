@@ -30,19 +30,17 @@ from chemsuite.core.table import Table
 from chemsuite.plotting.data import number_columns, numbers
 from chemsuite.plotting.geometry import lasso_mask
 from chemsuite.plotting.heatmap import SCALINGS, HeatMatrix, Tree, heat_matrix
+from chemsuite.plotting.ink import ink
 from chemsuite.plotting.style import scale_colors
 
 from .renderers import color_map
 from .spec import HEATMAP, Hover, PlotSpec
 
 STEPS = 256  # colors along the map
-BLANK_RGB = (225, 225, 225)
 HIGHLIGHT = (230, 70, 20)
 MAX_ROW_LABELS = 60  # more rows than this are drawn without their names
 TREE_SHARE = 0.18  # a dendrogram's depth, as a share of the cells' width or height
 GAP = 0.25  # cells between the matrix and a dendrogram (the selection marks sit in it)
-TREE_PEN = (90, 90, 90)
-INK = (40, 40, 40)  # the color bar's axis, as the plot's own
 
 
 def _tree_xy(tree: Tree) -> tuple[np.ndarray, np.ndarray]:
@@ -146,7 +144,7 @@ class HeatmapRenderer:
         with np.errstate(invalid="ignore"):
             index = np.clip((shown - lo) / span * (STEPS - 1), 0, STEPS - 1)
         rgb = lut[np.nan_to_num(index).astype(np.int64)]
-        rgb[np.isnan(shown)] = BLANK_RGB
+        rgb[np.isnan(shown)] = ink().blank
         # ImageItem reads image[x, y] with y upward: columns along x, the first row at the top
         cells = np.ascontiguousarray(rgb.transpose(1, 0, 2)[:, ::-1])
         image = pg.ImageItem(cells, levels=(0, 255))  # the colors as they are, never stretched
@@ -165,12 +163,12 @@ class HeatmapRenderer:
         )
         self.plot.layout.addItem(bar, 2, 5)
         axis = bar.getAxis("right")
-        axis.setPen(pg.mkPen(INK))
-        axis.setTextPen(pg.mkPen(INK))
-        axis.setLabel(title, color=pg.mkColor(INK).name())
+        axis.setPen(pg.mkPen(ink().text))
+        axis.setTextPen(pg.mkPen(ink().text))
+        axis.setLabel(title, color=pg.mkColor(ink().text).name())
 
     def _draw_trees(self) -> None:
-        m, pen = self.matrix, pg.mkPen(TREE_PEN, width=1)
+        m, pen = self.matrix, pg.mkPen(ink().faint, width=1)
         rows, columns = len(m.oids), len(m.columns)
         if m.row_tree is not None:
             leaves, heights = _tree_xy(m.row_tree)

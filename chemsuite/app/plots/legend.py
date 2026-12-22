@@ -33,6 +33,7 @@ import pyqtgraph as pg
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen
 
+from chemsuite.plotting.ink import ink
 from chemsuite.plotting.style import GREY
 
 RGB = tuple[int, int, int]
@@ -41,10 +42,6 @@ GAP = 10.0  # between sections
 BAR = (12.0, 96.0)  # the spectrum's width and height
 SWATCH = 10.0  # a category's or "No value"'s dot
 TICK = 4.0
-INK = QColor(40, 40, 40)
-FAINT = QColor(110, 110, 110)
-FILL = QColor(255, 255, 255, 225)
-FRAME = QColor(200, 200, 200)
 SIZE_FILL = QColor(150, 150, 150, 150)
 NO_VALUE = "No value"
 
@@ -111,6 +108,7 @@ class PlotLegend(pg.GraphicsWidgetAnchor, pg.GraphicsWidget):
         self.setFlag(self.GraphicsItemFlag.ItemIgnoresTransformations)
         self.setZValue(20)
         self.sections = sections
+        self._ink = ink()  # as the plot was drawn, whenever it is painted
         self._bold = QFont(self.font())
         self._bold.setBold(True)
         width, height = self._walk(None)
@@ -132,8 +130,8 @@ class PlotLegend(pg.GraphicsWidgetAnchor, pg.GraphicsWidget):
 
     def paint(self, painter: QPainter, *_args) -> None:
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setPen(QPen(FRAME, 1))
-        painter.setBrush(FILL)
+        painter.setPen(QPen(QColor(*self._ink.frame), 1))
+        painter.setBrush(QColor(*self._ink.card))
         painter.drawRoundedRect(self.boundingRect().adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
         self._walk(painter)
 
@@ -146,7 +144,7 @@ class PlotLegend(pg.GraphicsWidgetAnchor, pg.GraphicsWidget):
                 y += GAP
             if painter is not None:
                 painter.setFont(self._bold)
-                painter.setPen(INK)
+                painter.setPen(QColor(*self._ink.text))
                 painter.drawText(QPointF(PAD, y + bold.ascent()), section.title)
             width = max(width, bold.horizontalAdvance(section.title))
             y += bold.height() + 4
@@ -176,16 +174,16 @@ class PlotLegend(pg.GraphicsWidgetAnchor, pg.GraphicsWidget):
             for i, rgb in enumerate(scale.colors):  # the lowest value's color at the bottom
                 painter.setBrush(QColor(*rgb))
                 painter.drawPath(_rect(QRectF(PAD, top + bar_h - (i + 1) * band, bar_w, band)))
-            painter.setPen(QPen(FAINT, 0.8))
+            painter.setPen(QPen(QColor(*self._ink.faint), 0.8))
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawPath(_rect(QRectF(PAD, top, bar_w, bar_h)))
             for text, (_v, at) in zip(texts, ticks, strict=True):
                 y = top + at * bar_h
                 painter.drawLine(QPointF(PAD + bar_w, y), QPointF(PAD + bar_w + TICK, y))
                 baseline = y + metrics.ascent() - metrics.height() / 2
-                painter.setPen(INK)
+                painter.setPen(QColor(*self._ink.text))
                 painter.drawText(QPointF(PAD + bar_w + TICK + 4, baseline), text)
-                painter.setPen(QPen(FAINT, 0.8))
+                painter.setPen(QPen(QColor(*self._ink.faint), 0.8))
         height = bar_h + metrics.height()
         if scale.blank:
             w, h = self._swatches(painter, ((GREY, NO_VALUE),), metrics, start + height + 4)
@@ -208,7 +206,7 @@ class PlotLegend(pg.GraphicsWidgetAnchor, pg.GraphicsWidget):
                 painter.setBrush(QColor(*rgb))
                 center = QPointF(PAD + SWATCH / 2, y + row / 2)
                 painter.drawPath(_circle(center, SWATCH / 2))
-                painter.setPen(INK)
+                painter.setPen(QColor(*self._ink.text))
                 baseline = y + (row - metrics.height()) / 2 + metrics.ascent()
                 painter.drawText(QPointF(PAD + SWATCH + 6, baseline), label)
             width = max(width, SWATCH + 6 + metrics.horizontalAdvance(label))
@@ -223,11 +221,11 @@ class PlotLegend(pg.GraphicsWidgetAnchor, pg.GraphicsWidget):
             row = max(diameter, metrics.height()) + 4
             text = number(value)
             if painter is not None:
-                painter.setPen(QPen(FAINT, 0.8))
+                painter.setPen(QPen(QColor(*self._ink.faint), 0.8))
                 painter.setBrush(SIZE_FILL)
                 center = QPointF(PAD + column / 2, y + row / 2)
                 painter.drawPath(_circle(center, diameter / 2))
-                painter.setPen(INK)
+                painter.setPen(QColor(*self._ink.text))
                 baseline = y + (row - metrics.height()) / 2 + metrics.ascent()
                 painter.drawText(QPointF(PAD + column + 6, baseline), text)
             width = max(width, column + 6 + metrics.horizontalAdvance(text))

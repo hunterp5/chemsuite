@@ -23,18 +23,17 @@ import math
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6.QtCore import QPointF, Signal
+from PySide6.QtCore import QEvent, QPointF, Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
+from chemsuite.app.plots.panel import follow_theme, paint_axes
 from chemsuite.plotting.heatmap import correlation_order
 from chemsuite.plotting.style import scale_colors
 
 CMAP = "coolwarm"
 STEPS = 256  # colors along the scale
-BLANK_RGB = (225, 225, 225)  # a pair with too few rows, or a constant column
-INK = (40, 40, 40)  # text and axes, as the plots' own
+CELL_INK = (40, 40, 40)  # the r in a pale cell
 MAX_TEXT = 16  # more variables than this are drawn without their r in the cells
-BACKGROUND = (255, 255, 255)
 
 
 class MatrixPlot(QWidget):
@@ -42,20 +41,17 @@ class MatrixPlot(QWidget):
     the matrix as it was handed over, whatever order they are drawn in."""
 
     cellDoubleClicked = Signal(int, int)
+    _ready = False  # Qt can report a palette while the widget is still being made
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.widget = pg.PlotWidget(background=BACKGROUND)
+        self.widget = pg.PlotWidget()
         self.plot = self.widget.getPlotItem()
         self.plot.setMenuEnabled(False)
         self.plot.hideButtons()
         self.plot.layout.setContentsMargins(8, 12, 8, 8)  # room for the color bar's ends
         self.plot.getViewBox().setMouseEnabled(x=False, y=False)
         self.plot.getViewBox().invertY(True)  # the first variable at the top
-        for side in ("bottom", "left"):
-            axis = self.plot.getAxis(side)
-            axis.setPen(pg.mkPen(INK))
-            axis.setTextPen(pg.mkPen(INK))
         self.names: tuple[str, ...] = ()
         self.r = np.empty((0, 0))
         self.n = np.empty((0, 0), dtype=np.int64)
@@ -67,14 +63,26 @@ class MatrixPlot(QWidget):
             values=(-1.0, 1.0), colorMap=scale, interactive=False, width=12
         )
         self.plot.layout.addItem(bar, 2, 5)
-        bar.getAxis("right").setPen(pg.mkPen(INK))
-        bar.getAxis("right").setTextPen(pg.mkPen(INK))
+        self._cluster = False
+        self._restyle()
+        self._ready = True
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.widget)
         scene = self.widget.scene()
         scene.sigMouseMoved.connect(self._moved)
         scene.sigMouseClicked.connect(self._clicked)
+
+    def _restyle(self) -> None:
+        axes = [self.plot.getAxis("bottom"), self.plot.getAxis("left"), self.bar.getAxis("right")]
+        self._ink = follow_theme(self)
+        paint_axes(self.widget, axes, self._ink)
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.PaletteChange and self._ready:
+            self._restyle()
+            self.set_matrix(self.names, self.r, self.n, cluster=self._cluster)
 
     @property
     def count(self) -> int:
@@ -86,6 +94,7 @@ class MatrixPlot(QWidget):
         for item in self._items:
             self.plot.removeItem(item)
         self._items = []
+        self._cluster = cluster
         self.names, self.r, self.n = tuple(names), np.asarray(r), np.asarray(n)
         k = len(self.names)
         self.order = correlation_order(self.r) if cluster else np.arange(k, dtype=np.int64)
@@ -98,7 +107,7 @@ class MatrixPlot(QWidget):
         with np.errstate(invalid="ignore"):
             index = np.clip((shown + 1.0) / 2.0 * (STEPS - 1), 0, STEPS - 1)
         rgb = lut[np.nan_to_num(index).astype(np.int64)]
-        rgb[np.isnan(shown)] = BLANK_RGB
+        rgb[np.isnan(shown)] = self._ink.blank  # too few rows, or a constant column
         cells = np.ascontiguousarray(rgb.transpose(1, 0, 2))  # image[x, y]
         image = pg.ImageItem(cells, levels=(0, 255))  # the colors as they are, never stretched
         image.setRect(pg.QtCore.QRectF(0, 0, k, k))
@@ -109,7 +118,7 @@ class MatrixPlot(QWidget):
                     value = float(shown[row, column])
                     if not math.isfinite(value):
                         continue
-                    ink = (255, 255, 255) if abs(value) > 0.6 else INK
+                    ink = (255, 255, 255) if abs(value) > 0.6 else CELL_INK
                     text = pg.TextItem(f"{value:.2f}", color=ink, anchor=(0.5, 0.5))
                     text.setPos(column + 0.5, row + 0.5)
                     self._add(text)

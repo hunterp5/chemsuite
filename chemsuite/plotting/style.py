@@ -21,6 +21,8 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from .ink import ink
+
 #: Colour maps for number scales: key -> (title, anchor colours, low to high), interpolated
 #: linearly. Viridis, Plasma, Inferno, Magma and Cividis are matplotlib's (CC0); Turbo is
 #: Google's (Mikhailov 2019, Apache-2.0); Rainbow (R1) and Blue–Red (D1) are Peter Kovesi's
@@ -276,7 +278,8 @@ def scale_bins(values: np.ndarray, steps: int, lo: float | None = None, hi: floa
 def category_color(index: int, label: str, *, special: tuple[str, ...]) -> tuple[int, int, int]:
     if label in special:
         return GREY
-    return CATEGORY_COLORS[index % len(CATEGORY_COLORS)]
+    rgb = CATEGORY_COLORS[index % len(CATEGORY_COLORS)]
+    return ink().black if rgb == (0, 0, 0) else rgb
 
 
 def marker_sizes(

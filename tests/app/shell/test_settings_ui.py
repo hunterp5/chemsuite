@@ -45,6 +45,18 @@ def test_theme_previews_then_cancel_restores(window) -> None:
     assert settings_hub().settings.appearance.theme == "auto"
 
 
+def test_the_page_list_follows_a_theme_previewed_from_it(window) -> None:
+    dialog = window.open_settings()
+    combo = dialog.appearance.theme
+    seen = {}
+    for name in ("light", "dark"):
+        combo.setCurrentIndex(combo.findData(name))
+        image = dialog.pages.grab().toImage()
+        seen[name] = image.pixelColor(image.width() // 2, image.height() - 5).lightness()
+    dialog.reject()
+    assert seen["light"] > 200 and seen["dark"] < 80
+
+
 def test_ok_saves_and_survives_reload(window, tmp_path) -> None:
     dialog = window.open_settings()
     page = dialog.appearance
@@ -56,7 +68,7 @@ def test_ok_saves_and_survives_reload(window, tmp_path) -> None:
     assert saved["appearance"]["structure_row_height"] == 150
     assert window.view.row_sizer.height == 150
     general = window.open_settings("general")  # the status bar is a General setting
-    assert general.windowTitle() == "General" and general.page is general.general
+    assert general.windowTitle() == "Settings" and general.page is general.general
     general.general.status_bar.setChecked(False)
     assert not window.statusBar().isVisible()
     general.accept()
@@ -141,6 +153,9 @@ def test_shortcut_change_and_conflict(window) -> None:
     assert "Add Column" in keys.status.text()
     dialog.accept()
     assert dialog.isVisible()
+    dialog.show_page("general")
+    dialog.accept()  # refused from another page too, which goes back to the shortcuts
+    assert dialog.isVisible() and dialog.page is keys
     keys.set_shortcuts("data.add_rows", None)  # back to its default
     assert dialog.problem() == ""
     dialog.accept()
@@ -279,14 +294,14 @@ def test_the_settings_menu_holds_each_page_the_status_bar_and_help(window) -> No
     settings = edit.actions()[-1].menu()
     names = [a.text() for a in settings.actions() if not a.isSeparator()]
     assert names == [
-        "Theme…", "Hotkeys…", "External…", "General…", "Status &Bar",
+        "General…", "Theme…", "Hotkeys…", "External…", "Status &Bar",
         "&User Guide", "&Log Folder", "&About",
     ]  # fmt: skip
     window.command_action("settings.tools").trigger()
     dialog = window.findChildren(QDialog)[-1]
     separators = [a.isSeparator() for a in settings.actions()]
     assert separators.index(True) == 5  # Status Bar with the pages, then the help items
-    assert dialog.windowTitle() == "External" and dialog.page is dialog.tools
+    assert dialog.windowTitle() == "Settings" and dialog.page is dialog.tools
     assert dialog.tools.isVisible() and not dialog.keyboard.isVisible()
     dialog.reject()
 

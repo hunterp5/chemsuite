@@ -22,11 +22,12 @@ from PySide6.QtWidgets import (
     QComboBox,
     QHBoxLayout,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QPushButton,
     QTreeWidget,
     QTreeWidgetItem,
     QTreeWidgetItemIterator,
-    QWidget,
 )
 
 from chemsuite.app.document.tools import ToolContext
@@ -57,6 +58,7 @@ class DescriptorDialog(ToolDialog):
             ctx.parent, "Calculate Descriptors", guide="calculate-descriptors-ctrlshiftd"
         )
         self.ctx = ctx
+        stage = self.workbench()
 
         inputs = self.section("Input")
         self.structure = QComboBox()
@@ -68,24 +70,26 @@ class DescriptorDialog(ToolDialog):
         self.rows = inputs.row("Rows", RowsChoice(ctx))
 
         chosen = self.section("Descriptors")
+        self.selected = QListWidget()
+        self.selected.setFixedSize(FIELD_WIDTH, 260)
+        self.selected.setUniformItemSizes(True)
+        chosen.row(
+            "Selected",
+            self.selected,
+            help="The descriptors ticked in the list. Double-click one to untick it.",
+        )
+
         self.search = QLineEdit()
         self.search.setPlaceholderText("Find a descriptor")
         self.search.setClearButtonEnabled(True)
-        chosen.row("Find", self.search)
         self.tree = QTreeWidget()
         self.tree.setHeaderHidden(True)
         self.tree.setUniformRowHeights(True)
-        self.tree.setFixedSize(FIELD_WIDTH, 300)
+        self.tree.setMinimumSize(380, 360)
         self._fill_tree()
-        chosen.row(
-            "Calculate",
-            self.tree,
-            help="Tick the descriptors to calculate; point at one for what it is.",
-        )
-        presets = QWidget()
-        row = QHBoxLayout(presets)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(6)
+        row = QHBoxLayout()
+        row.setSpacing(8)
+        row.addWidget(self.search, 1)
         everything = QPushButton("All")
         everything.setToolTip("Tick every descriptor")
         none = QPushButton("None")
@@ -93,13 +97,14 @@ class DescriptorDialog(ToolDialog):
         for button in (everything, none):
             button.setAutoDefault(False)
             row.addWidget(button)
-        row.addStretch(1)
-        chosen.row("", presets)
+        stage.addLayout(row)
+        stage.addWidget(self.tree, 1)
 
         everything.clicked.connect(lambda: self.set_checked(CATALOG))
         none.clicked.connect(lambda: self.set_checked(()))
         self.search.textChanged.connect(self._filter)
-        self.tree.itemChanged.connect(lambda *_: self.refresh())
+        self.tree.itemChanged.connect(lambda *_: self._ticked())
+        self.selected.itemDoubleClicked.connect(self._untick)
         self.rows.changed.connect(self.refresh)
         self.structure.currentIndexChanged.connect(lambda _i: self.refresh())
         self.set_checked(_last_keys)
@@ -139,7 +144,20 @@ class DescriptorDialog(ToolDialog):
             )
             item.setCheckState(0, state)
         self.tree.blockSignals(False)
+        self._ticked()
+
+    def _ticked(self) -> None:
+        """Show what is ticked, whatever group is folded or filtered out."""
+        self.selected.clear()
+        for key in self.chosen_keys():
+            item = QListWidgetItem(CATALOG[key].title, self.selected)
+            item.setData(KEY_ROLE, key)
+            item.setToolTip(CATALOG[key].help)
         self.refresh()
+
+    def _untick(self, item: QListWidgetItem) -> None:
+        gone = item.data(KEY_ROLE)
+        self.set_checked([key for key in self.chosen_keys() if key != gone])
 
     def chosen_keys(self) -> list[str]:
         return [

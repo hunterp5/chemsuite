@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QLineEdit,
     QProxyStyle,
+    QPushButton,
     QStyle,
     QStyleOptionHeader,
     QStyleOptionViewItem,
@@ -92,6 +93,19 @@ def selection_tint(palette: QPalette) -> QColor:
 
 def header_fill(palette: QPalette) -> QColor:
     return blend(palette.color(Role.Window), palette.color(Role.WindowText), 0.05)
+
+
+def mark_primary(button: QPushButton) -> None:
+    """Draw *button* as its dialog's main action."""
+    button.setStyleSheet(
+        "QPushButton { background: palette(highlight); color: palette(highlighted-text);"
+        f" border: 1px solid palette(highlight); border-radius: {RADIUS}px;"
+        " padding: 0 14px; font-weight: 600; }"
+        " QPushButton:disabled { background: palette(window); color: palette(dark);"
+        " border-color: palette(mid); }"
+    )
+    button.setFixedHeight(control_height())
+    button.setMinimumWidth(80)  # as the plain buttons beside it
 
 
 def warning_color(palette: QPalette) -> QColor:

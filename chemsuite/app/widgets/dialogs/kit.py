@@ -74,7 +74,7 @@ from PySide6.QtWidgets import (
 )
 
 from ...shell.glyphs import glyph
-from ...shell.look import RADIUS, control_height, warning_color
+from ...shell.look import RADIUS, control_height, mark_primary, warning_color
 
 #: every field (menu, number box, text box) has this width, so the right edges line up
 FIELD_WIDTH = 300
@@ -568,14 +568,7 @@ class ToolDialog(QDialog):
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
         self.primary = self.buttons.button(QDialogButtonBox.StandardButton.Ok)
-        self.primary.setStyleSheet(
-            "QPushButton { background: palette(highlight); color: palette(highlighted-text);"
-            f" border: 1px solid palette(highlight); border-radius: {RADIUS}px;"
-            " padding: 0 14px; font-weight: 600; }"
-            " QPushButton:disabled { background: palette(window); color: palette(dark);"
-            " border-color: palette(mid); }"
-        )
-        self.primary.setFixedHeight(control_height())
+        mark_primary(self.primary)
         self.guide_button = QPushButton("Guide")
         self.guide_button.setToolTip("Open this tool's section of the user guide")
         self.guide_button.setAutoDefault(False)

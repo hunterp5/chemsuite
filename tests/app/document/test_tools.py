@@ -270,7 +270,10 @@ def test_descriptor_dialog_filter_and_presets(chem) -> None:
     dialog.search.setText("inchi")
     visible = [i.text(0) for i in dialog._items() if not i.isHidden()]
     assert visible == ["InChIKey", "InChI"]
-    dialog.set_checked(["QED"])
+    dialog.set_checked(["QED", "MolWt"])
+    assert {dialog.selected.item(i).text() for i in range(2)} == {"QED", "MW"}
+    mw = next(i for i in range(2) if dialog.selected.item(i).text() == "MW")
+    dialog.selected.itemDoubleClicked.emit(dialog.selected.item(mw))
     assert dialog.chosen_keys() == ["QED"] and ok.isEnabled()
     dialog.reject()
 

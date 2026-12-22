@@ -22,11 +22,11 @@ import math
 
 import numpy as np
 import pyqtgraph as pg
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QEvent, Qt, Signal
 from PySide6.QtGui import QColor
 
 from chemsuite.app.plots.log_axis import PlotAxis
-from chemsuite.app.plots.panel import PLOT_BACKGROUND, PLOT_INK
+from chemsuite.app.plots.panel import follow_theme, paint_axes
 from chemsuite.doseresponse.batch import Curve
 from chemsuite.doseresponse.points import Points
 from chemsuite.plotting.style import DEFAULT_COLOR
@@ -42,18 +42,14 @@ class CurveView(pg.PlotWidget):
 
     #: a point was clicked: its index in the shown :class:`Points`
     pointClicked = Signal(int)
+    _ready = False  # Qt can report a palette while the view is still being made
 
     def __init__(self) -> None:
         super().__init__(axisItems={side: PlotAxis(side) for side in ("bottom", "left")})
-        self.setBackground(PLOT_BACKGROUND)
         plot = self.getPlotItem()
         plot.setMenuEnabled(False)
         plot.hideButtons()
-        pen = pg.mkPen(PLOT_INK)
-        for side in ("bottom", "left"):
-            axis = plot.getAxis(side)
-            axis.setPen(pen)
-            axis.setTextPen(pen)
+        self._shown: tuple | None = None  # what show_curve drew, for a change of theme
         plot.getAxis("bottom").setLogMode(True)  # labels only: the x values are log10 already
         color = QColor(*DEFAULT_COLOR)
         band = QColor(color)
@@ -66,7 +62,20 @@ class CurveView(pg.PlotWidget):
         for item in (self.band, self.line, self.curve, self.scatter):
             plot.addItem(item)
         self._color = color
+        self._restyle()
         self.clear_curve()
+        self._ready = True
+
+    def _restyle(self) -> None:
+        self._ink = follow_theme(self)
+        paint_axes(self, [self.getPlotItem().getAxis(s) for s in ("bottom", "left")], self._ink)
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.PaletteChange and self._ready:
+            self._restyle()
+            if self._shown is not None:
+                self.show_curve(*self._shown)
 
     def _clicked(self, _item, spots, *_rest) -> None:
         if len(spots):
@@ -77,6 +86,7 @@ class CurveView(pg.PlotWidget):
         self.getPlotItem().setLabel("left", "Response")
 
     def clear_curve(self) -> None:
+        self._shown = None
         self.scatter.setData([])
         self.curve.setData([], [])
         self.line.hide()
@@ -90,9 +100,10 @@ class CurveView(pg.PlotWidget):
         self.clear_curve()
         if not len(points):
             return
+        self._shown = (points, curve, ci)
         x = np.log10(points.conc)
         low, high = float(x.min()) - MARGIN, float(x.max()) + MARGIN
-        hollow = pg.mkBrush(PLOT_BACKGROUND)
+        hollow = pg.mkBrush(self._ink.ground)
         filled = pg.mkBrush(self._color)
         spots = [
             {"pos": (float(xi), float(yi)), "data": i,

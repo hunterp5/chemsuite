@@ -25,7 +25,7 @@ import os
 from pathlib import Path
 
 import shiboken6
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
     QDialogButtonBox,
     QFileDialog,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QHeaderView,
     QKeySequenceEdit,
@@ -43,6 +44,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QSpinBox,
+    QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -54,6 +56,7 @@ from chemsuite.core.jobs.parallel import default_workers
 from chemsuite.core.settings import (
     ALIGN_H,
     ALIGN_V,
+    AUTO,
     BUILTIN_THEMES,
     GRAPHICS_AUTO,
     GRAPHICS_OFF,
@@ -74,6 +77,8 @@ from chemsuite.retro.config import PYTHON_TOOL as RETRO_PYTHON_TOOL
 
 from .commands import Portable, all_shortcuts, commands, conflicts
 from .job_host import JobHost
+from .look import mark_primary, warning_color
+from .page_list import PageList
 from .settings_hub import PAGES, settings_hub
 
 LOCK = "🔒 "
@@ -93,13 +98,13 @@ THEME_HELP = (
 
 
 class SettingsDialog(QDialog):
-    """One page of the settings (Settings ▸ Theme…, Hotkeys…, …)."""
+    """The Settings window, opened at *page* (Settings ▸ Theme…, Hotkeys…, …)."""
 
     def __init__(
         self, parent: QWidget | None = None, jobs: JobHost | None = None, page: str = "appearance"
     ) -> None:
         super().__init__(parent)
-        self.setWindowTitle(PAGES[page])
+        self.setWindowTitle("Settings")
         #: runs the dialog's own work (a download) as the document window's job
         self.jobs = jobs
         self.hub = settings_hub()
@@ -109,33 +114,52 @@ class SettingsDialog(QDialog):
         self.keyboard = KeyboardPage(self)
         self.tools = ToolsPage(self)
         self.general = GeneralPage(self)
-        shown: dict[str, QWidget] = {
+        self._widgets: dict[str, QWidget] = {
+            "general": self.general,
             "appearance": self.appearance,
             "keyboard": self.keyboard,
             "tools": self.tools,
-            "general": self.general,
         }
-        #: the page this dialog shows (the others are made but not shown)
-        self.page = shown[page]
+        self.pages = PageList()
+        self.stack = QStackedWidget()
+        for key, title in PAGES.items():
+            self.pages.addItem(title)
+            self.stack.addWidget(self._widgets[key])
+        self.pages.currentRowChanged.connect(self.stack.setCurrentIndex)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok
             | QDialogButtonBox.StandardButton.Cancel
             | QDialogButtonBox.StandardButton.RestoreDefaults
         )
-        buttons.button(QDialogButtonBox.StandardButton.RestoreDefaults).setText("Reset")
-        buttons.button(QDialogButtonBox.StandardButton.RestoreDefaults).clicked.connect(
-            self.reset_page
-        )
+        mark_primary(buttons.button(QDialogButtonBox.StandardButton.Ok))
+        reset = buttons.button(QDialogButtonBox.StandardButton.RestoreDefaults)
+        reset.setText("Reset")
+        reset.setToolTip("Set this page back to its defaults")
+        reset.clicked.connect(self.reset_page)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
+        buttons.setContentsMargins(20, 12, 20, 12)
+        across = QHBoxLayout()
+        across.setSpacing(0)
+        across.addWidget(self.pages)
+        across.addWidget(_rule(QFrame.Shape.VLine))
+        across.addWidget(self.stack, 1)
         layout = QVBoxLayout(self)
-        layout.addWidget(self.page, 1)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addLayout(across, 1)
+        layout.addWidget(_rule(QFrame.Shape.HLine))
         layout.addWidget(buttons)
-        if page == "keyboard":  # a long list of commands
-            self.resize(720, 560)
-        else:  # just as big as the page
-            hint = self.sizeHint()
-            self.resize(max(hint.width(), 520 if page != "tools" else 760), hint.height())
+        self.show_page(page)
+        self.resize(self.sizeHint().expandedTo(QSize(860, 520)))
+
+    @property
+    def page(self) -> QWidget:
+        """The page showing."""
+        return self.stack.currentWidget()
+
+    def show_page(self, page: str) -> None:
+        self.pages.setCurrentRow(list(PAGES).index(page))
 
     # -- helpers for the pages -------------------------------------------------------------------
     def lock(self, widget: QWidget, key: str) -> bool:
@@ -168,8 +192,11 @@ class SettingsDialog(QDialog):
         return ""
 
     def accept(self) -> None:
-        problem = self.problem() if self.page is self.keyboard else ""
+        # A clash that was there before does not keep the other pages from saving.
+        edited = self.page is self.keyboard or self.user.shortcuts != self.hub.user.shortcuts
+        problem = self.problem() if edited else ""
         if problem:
+            self.show_page("keyboard")
             self.keyboard.status.setText(problem)
             return
         self.hub.save(self.user)
@@ -185,6 +212,32 @@ def _title(command_id: str) -> str:
     return known.title if known else command_id
 
 
+def _rule(shape: QFrame.Shape) -> QFrame:
+    line = QFrame()
+    line.setFrameShape(shape)
+    line.setFrameShadow(QFrame.Shadow.Plain)
+    line.setEnabled(False)
+    return line
+
+
+def _form(page: QWidget, width: int | None = 440) -> QFormLayout:
+    """A page's rows, laid out as the tool dialogs' are, at most *width* wide."""
+    body = QWidget()
+    if width is not None:
+        body.setMaximumWidth(width)
+    across = QHBoxLayout(page)
+    across.setContentsMargins(20, 20, 20, 20)
+    across.addWidget(body, 1)
+    if width is not None:
+        across.addStretch()
+    form = QFormLayout(body)
+    form.setContentsMargins(0, 0, 0, 0)
+    form.setLabelAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+    form.setHorizontalSpacing(12)
+    form.setVerticalSpacing(8)
+    return form
+
+
 class AppearancePage(QWidget):
     def __init__(self, dialog: SettingsDialog) -> None:
         super().__init__()
@@ -198,6 +251,7 @@ class AppearancePage(QWidget):
         edit = QPushButton("Custom Themes…")
         edit.clicked.connect(self.edit_custom)
         theme_row = QHBoxLayout()
+        theme_row.setSpacing(8)
         theme_row.addWidget(self.theme, 1)
         theme_row.addWidget(self.reroll)
         theme_row.addWidget(edit)
@@ -214,9 +268,10 @@ class AppearancePage(QWidget):
         for combo in (self.align_h, self.align_v):
             combo.setToolTip("Applies to text cells; numbers stay right-aligned.")
         align = QHBoxLayout()
+        align.setSpacing(8)
         align.addWidget(self.align_h)
         align.addWidget(self.align_v)
-        form = QFormLayout(self)
+        form = _form(self)
         form.addRow("Theme:", theme_row)
         form.addRow("Application font:", self.app_font)
         form.addRow("Table font:", self.table_font)
@@ -289,7 +344,7 @@ class AppearancePage(QWidget):
         if editor.chosen:
             a.theme = custom_theme_id(editor.chosen)
         elif custom_theme_name(a.theme) not in (None, *a.custom_themes):
-            a.theme = "system"  # the theme in use was deleted
+            a.theme = AUTO  # the theme in use was deleted
         self._fill_themes(a.theme)
         self.dialog.changed()
 
@@ -355,6 +410,8 @@ class KeyboardPage(QWidget):
         self.status = QLabel()
         self.status.setWordWrap(True)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 12)
+        layout.setSpacing(8)
         layout.addWidget(self.search)
         layout.addWidget(self.table, 1)
         layout.addLayout(row)
@@ -384,7 +441,7 @@ class KeyboardPage(QWidget):
                 item = QTableWidgetItem(value)
                 item.setData(Qt.ItemDataRole.UserRole, c.id)
                 if c.id in clashes:
-                    item.setForeground(Qt.GlobalColor.red)
+                    item.setForeground(warning_color(self.palette()))
                     item.setToolTip("This shortcut is also used by another command.")
                 elif c.id in self.dialog.user.shortcuts:
                     font = item.font()
@@ -449,7 +506,7 @@ class ToolsPage(QWidget):
         self.dialog = dialog
         self.edits: dict[str, QLineEdit] = {}
         self.results: dict[str, QLabel] = {}
-        form = QFormLayout(self)
+        form = _form(self, width=None)
         for tool in et.visible_tools():
             edit = QLineEdit(dialog.user.tool_paths.get(tool.id, ""))
             found = et.resolve(tool.id, type(dialog.user)()) if tool.names else None
@@ -463,12 +520,13 @@ class ToolsPage(QWidget):
             result.setWordWrap(True)
             result.hide()  # shown once Test has something to say
             row = QHBoxLayout()
+            row.setSpacing(8)
             row.addWidget(edit, 1)
-            row.addWidget(browse)
             if tool.id == RETRO_CONFIG_TOOL:
                 row.addWidget(self._download_button())
             elif tool.id == GENERATE_PRIORS_TOOL:
                 row.addWidget(self._priors_button())
+            row.addWidget(browse)
             row.addWidget(test)
             box = QVBoxLayout()
             box.addLayout(row)
@@ -792,12 +850,15 @@ class GeneralPage(QWidget):
             "while chemsuite is not in front."
         )
         self.status_bar = QCheckBox("Show the status bar")
-        form = QFormLayout(self)
+        form = _form(self)
         form.addRow("Window:", self.status_bar)
         form.addRow("Processor cores:", self.workers)
         form.addRow("3D graphics:", self.graphics)
         form.addRow("Recent files to keep:", self.recent_limit)
-        form.addRow("", clear)
+        recent = QHBoxLayout()
+        recent.addWidget(clear)
+        recent.addStretch()
+        form.addRow("", recent)
         form.addRow("Jobs:", self.notify)
         self.load()
         dialog.lock(self.workers, "performance.max_workers")
