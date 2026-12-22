@@ -51,7 +51,7 @@ trypsin-like (94.2%) and papain-like (94.0%), and the LBD's charge clamp (90.5%)
 **F7 (2026-12-21): GPCR classes B1, B2 and C, done**
 ([families/f7-review.md](families/f7-review.md)). Class B is two families, since the secretin
 receptors' motifs do not hold in the adhesion receptors. B1 passes every gate. Missed: B2's x.50
-(96.97%), W6.53 (31/33) and all residues (94.2%); C's x.50 (96.8%) and all residues (93.2%).
+(96.97%), W6.53 (31/33) and all residues (94.2%); C's x.50 (96.8%) and all residues (93.2%); accepted.
 The extracellular domains (class C's Venus flytrap) are left for later.
 
 **F8 (2026-12-21): GPCR class F, done** ([families/f8-review.md](families/f8-review.md)). Every gate

@@ -44,6 +44,9 @@ is marked in B1, by the plan's rule. Orthologs, which the plan allowed, were not
 | All TM1–7 residues | ≥ 95% | **97.5%** | **94.2%, missed** | **93.2%, missed** |
 | Time per chain, median | ≤ 20 ms | 3.7 ms | 11.7 ms | 9.5 ms |
 
+**The B2 and C misses are accepted as they stand (2026-12-21):** the user left the decision to Claude's
+recommendation.
+
 **Harder test, a whole receptor family left out:** x.50 100%, 95.7% and 94.8%; all of TM1–7 97.3%,
 92.3% and 91.4%; the pocket 95.5%. Every receptor is still found.
 

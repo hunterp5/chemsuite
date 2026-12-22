@@ -184,7 +184,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   - F7 (2026-12-21): GPCR classes B1, B2 and C, measured by cross-validation
     (`docs/families/f7-review.md`, `scripts/review/gpcr_cv.py`). B1 passes every gate; B2 misses
     x.50 (96.97%), W6.53 (31/33) and all residues (94.2%), C misses x.50 (96.8%) and all residues
-    (93.2%): the user is to say whether that stands.
+    (93.2%); accepted.
   - F8 (2026-12-21): GPCR class F (Frizzled, Smoothened), every gate passes
     (`docs/families/f8-review.md`).
   - No phase is planned after F8. Class C's Venus flytrap was left for later.
