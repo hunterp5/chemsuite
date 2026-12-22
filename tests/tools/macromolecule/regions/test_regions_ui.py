@@ -242,6 +242,7 @@ def test_a_receptors_row_names_its_reference_and_numbering(receptor, qtbot) -> N
     [
         ("5nx2.cif.gz", "GPCR class B1 (secretin)", "class B (Wootten)", "hety", "3.50"),
         ("4oo9.cif.gz", "GPCR class C", "class C (Pin)", "allosteric", "6.50"),
+        ("6bd4.cif.gz", "GPCR class F", "class F (Wang)", "switch", "7.55"),
     ],
 )
 def test_receptors_of_other_classes_are_listed_in_their_own_numbering(

@@ -184,8 +184,26 @@ def test_a_class_c_receptor_has_its_pocket_and_no_lysozyme(mglu5) -> None:
     assert mglu5.res_seq[colored].max() < 1000
 
 
+def test_a_frizzled_receptor_has_its_switch(fzd4) -> None:
+    (domain,) = chain(search.search(fzd4), "A").domains  # and is no adhesion receptor
+    assert domain.family == "gpcr_f" and domain.evalue < 1e-30
+    assert residues(fzd4, domain, "switch") == ["LYS436", "TRP494"]
+    assert next(r for r in domain.regions if r.key == "switch").labels == ("6.32", "7.55")
+    assert note(domain, "switch") == "KW for RW"
+
+
+def test_smoothened_has_its_ligand_pocket() -> None:
+    family = data.load("gpcr_f")
+    ((numbering, _),) = search.scan(family.reference, family)
+    pocket = next(r for r in family.regions if r.key == "ligand")
+    assert len(pocket.members) == 15
+    assert all(numbering[n - 1] == n for n in pocket.members)
+    labels = generic.labels(numbering, family)
+    assert [labels[n - 1] for n in (473, 518)] == ["6.54", "7.38"]  # D473 and E518
+
+
 def test_an_adhesion_receptor_is_told_from_a_secretin_one() -> None:
-    classes = [data.load(key) for key in ("gpcr_a", "gpcr_b1", "gpcr_b2", "gpcr_c")]
+    classes = [data.load(key) for key in ("gpcr_a", "gpcr_b1", "gpcr_b2", "gpcr_c", "gpcr_f")]
     for family in classes:
         found = [(f, *one) for f in classes for one in search.scan(family.reference, f)]
         assert [f.key for f, _, _ in search.apart(found)] == [family.key]

@@ -87,6 +87,12 @@ def mglu5() -> Structure:
 
 
 @pytest.fixture
+def fzd4() -> Structure:
+    """Frizzled-4 with no ligand and rubredoxin in ICL3 (6BD4): a class F GPCR."""
+    return load("6bd4.cif.gz")
+
+
+@pytest.fixture
 def thrombin() -> Structure:
     """Insertion codes, and PPACK (0G6) bound covalently to His57 and Ser195."""
     return load("1ppb.cif.gz")

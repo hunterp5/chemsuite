@@ -107,12 +107,17 @@ def test_a_class_b_receptor_would_not_pass_as_class_a() -> None:
 
 def test_the_other_gpcr_classes_are_counted_from_their_own_x50s() -> None:
     letters = {}
-    for key in ("gpcr_b1", "gpcr_b2", "gpcr_c"):
+    for key in ("gpcr_b1", "gpcr_b2", "gpcr_c", "gpcr_f"):
         family = data.load(key)
         assert "class" in family.numbering  # 3.50 is another residue in each class
         letters[key] = "".join(family.reference[x50 - family.offset]
                                for x50, _, _ in family.generic.values())  # fmt: skip
-    assert letters == {"gpcr_b1": "SHEWNGGV", "gpcr_b2": "SHEYNGG", "gpcr_c": "GYKLLWP"}
+    assert letters == {
+        "gpcr_b1": "SHEWNGGV",
+        "gpcr_b2": "SHEYNGG",
+        "gpcr_c": "GYKLLWP",
+        "gpcr_f": "TCWWPCIT",
+    }
 
 
 @pytest.mark.parametrize("key", list(data.SHA256))
@@ -136,6 +141,7 @@ def test_the_notice_credits_gpcrdb() -> None:
         "P43220",
         "Q9HAR2",
         "P41594",
+        "Q99835",
         "P03372",
         "P00766",
         "P00784",

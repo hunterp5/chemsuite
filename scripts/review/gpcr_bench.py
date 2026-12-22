@@ -67,9 +67,10 @@ CLASSES = {
     "gpcr_b1": "Class B1 (Secretin)",
     "gpcr_b2": "Class B2 (Adhesion)",
     "gpcr_c": "Class C (Glutamate)",
+    "gpcr_f": "Class F (Frizzled)",
 }
-CLASS_F = "Class F (Frizzled)"
-SMALL = ("gpcr_b1", "gpcr_b2", "gpcr_c")  # too few receptors for a held-out half (F7)
+#: too few receptors for a held-out half (F7, F8)
+SMALL = ("gpcr_b1", "gpcr_b2", "gpcr_c", "gpcr_f")
 FOLDS = 5
 MULTIPASS = "KW-1133"  # transmembrane helix
 WORKERS = 4
@@ -99,7 +100,7 @@ def fetch() -> None:
     listed = json.loads(cached(ROOT / "gpcr" / "receptors.json", GPCRDB.format("receptorlist")))
     names = [r["entry_name"] for r in listed
              if r["species"] == "Homo sapiens"
-             and r["receptor_class"] in (*CLASSES.values(), CLASS_F)]  # fmt: skip
+             and r["receptor_class"] in CLASSES.values()]  # fmt: skip
 
     def one(name: str) -> str:
         try:
@@ -159,7 +160,7 @@ def other_classes(key: str, keep=lambda receptor: True) -> list[str]:
     class that *keep* accepts. B1 and B2 share a fold and a numbering, so neither is set apart
     from the other: a chain both find goes to the better match."""
     siblings = {"gpcr_b1", "gpcr_b2"} if key in ("gpcr_b1", "gpcr_b2") else {key}
-    classes = [c for k, c in CLASSES.items() if k not in siblings] + [CLASS_F]
+    classes = [c for k, c in CLASSES.items() if k not in siblings]
     return [r["sequence"] for c in classes for r in human(c) if keep(r)]
 
 

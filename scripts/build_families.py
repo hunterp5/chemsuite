@@ -76,7 +76,7 @@ THRESHOLD = 1e-5
 NULL_LENGTHS = (100, 300, 1000, 3000)
 NULL_SAMPLES = 200
 NULL_SEED = 20261209
-#: H8 is placed too rarely to be shown outside class B1 (f4-review, f7-review)
+#: H8 is placed too rarely to be shown outside classes B1 and F (f4-review, f7-review, f8-review)
 HELICES = "1234567"
 
 #: the kinase regions in PKA's literature numbering (mouse PKA, UniProt P05132: the 0-based
@@ -201,6 +201,19 @@ GPCR_C_REGIONS = (
                788, 802, 805, 806, 809, 810, 813)),
 )  # fmt: skip
 
+#: F: the switch R6.32–W7.55 (Wright et al., Nat. Commun. 2019, 10, 667; two receptors have K6.32)
+#: and Smoothened's ligand pocket, what lies within 5 Å of vismodegib in 5L7I and in a helix
+#: (``gpcr_cv.py pocket``: its nine other residues are in loops and the extracellular domain);
+#: numbers after Wang et al. (Nature 2013, 497, 338)
+GPCR_F_REGIONS = (
+    *helices(((223, 255), (261, 285), (312, 345), (356, 379), (396, 433), (438, 496),
+              (514, 537))),
+    RegionDef("h8", "H8", SEGMENT, 538, 553, (200, 110, 170), segment="8"),
+    RegionDef("switch", "R6.32–W7.55 switch", MOTIF, 451, 535, (255, 0, 255), "RW", (451, 535)),
+    RegionDef("ligand", "Ligand pocket", SITE, 230, 525, (0, 210, 190), "",
+              (230, 234, 281, 400, 470, 473, 477, 480, 481, 484, 515, 518, 521, 522, 525)),
+)  # fmt: skip
+
 
 def gpcr_spec(key: str, letter: str, numbering: str, entry: str, accession: str, name: str,
               regions: tuple[RegionDef, ...]) -> dict:  # fmt: skip
@@ -220,6 +233,9 @@ GPCR_B2 = gpcr_spec("gpcr_b2", "B2 (adhesion)", "class B (Wootten)", "agrl3_huma
 GPCR_B1["helices"] = "12345678"
 GPCR_C = gpcr_spec("gpcr_c", "C", "class C (Pin)", "grm5_human", "P41594", "mGlu5",
                    GPCR_C_REGIONS)  # fmt: skip
+GPCR_F = gpcr_spec("gpcr_f", "F", "class F (Wang)", "smo_human", "Q99835", "Smoothened",
+                   GPCR_F_REGIONS)  # fmt: skip
+GPCR_F["helices"] = "12345678"
 
 #: nuclear receptor regions in human ERα's UniProt numbering (P03372), the literature's own.
 #: The DBD: its zinc ligands, the P- and D-boxes (Schwabe et al., Cell 1993, 75, 567) and the
@@ -352,7 +368,7 @@ PEPSIN = {
     "seeds": ("PF00026",),
     "regions": PEPSIN_REGIONS,
 }
-SPECS = {s["key"]: s for s in (KINASE, GPCR_A, GPCR_B1, GPCR_B2, GPCR_C, NR_DBD,
+SPECS = {s["key"]: s for s in (KINASE, GPCR_A, GPCR_B1, GPCR_B2, GPCR_C, GPCR_F, NR_DBD,
                                       NR_LBD, TRYPSIN, PAPAIN, PEPSIN)}  # fmt: skip
 
 NOTICE = """\
@@ -395,10 +411,10 @@ the models is included.
 
 """,
     "gpcrdb": """\
-The GPCR profiles and helices (gpcr_a.json, gpcr_b1.json, gpcr_b2.json, gpcr_c.json) are computed
-from GPCRdb's residue tables of {receptors} human receptors (their sequences are UniProtKB's),
-whose data is licensed under the Creative Commons Attribution 4.0 International licence
-(CC BY 4.0).
+The GPCR profiles and helices (gpcr_a.json, gpcr_b1.json, gpcr_b2.json, gpcr_c.json,
+gpcr_f.json) are computed from GPCRdb's residue tables of {receptors} human receptors (their
+sequences are UniProtKB's), whose data is licensed under the Creative Commons Attribution 4.0
+International licence (CC BY 4.0).
   Pandy-Szekeres G. et al. GPCRdb in 2023: state-specific structure models using AlphaFold2
   and new ligand resources. Nucleic Acids Res. 2023, 51, D395-D402.
 

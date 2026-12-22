@@ -162,7 +162,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   in `theme.py` `_set_style`, called while `test_quitting.py` read the settings, in a run of the
   190 selected files on 8 workers. The file passes alone, and so do `tests/app` and
   `tests/app/shell`.
-- **Annotate (Family Regions until 2026-12-21; 2026-12-10, Windows): F4–F7 done.**
+- **Annotate (Family Regions until 2026-12-21; 2026-12-10, Windows): F4–F8 done.**
   - Structure ▸ Annotate searches and colors the kinase landmarks (the ribbon only). They are
     listed under their chain in the Structures list, with a swatch to switch each color
     (`ui/regions.py`, in one list since 2026-12-21).
@@ -185,7 +185,9 @@ other machine can pick it up. Update it at the end of a session that leaves work
     (`docs/families/f7-review.md`, `scripts/review/gpcr_cv.py`). B1 passes every gate; B2 misses
     x.50 (96.97%), W6.53 (31/33) and all residues (94.2%), C misses x.50 (96.8%) and all residues
     (93.2%): the user is to say whether that stands.
-  - No phase is planned after F7. Class F and class C's Venus flytrap were left for later.
+  - F8 (2026-12-21): GPCR class F (Frizzled, Smoothened), every gate passes
+    (`docs/families/f8-review.md`).
+  - No phase is planned after F8. Class C's Venus flytrap was left for later.
 
 - **Sites of metabolism in the Browser (2026-12-08, Windows).** The overlay the user asked for
   as "a SoM browser" went into the existing Browser rather than a panel of its own. The first
