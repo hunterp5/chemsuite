@@ -360,8 +360,8 @@ def _view(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
         action.setEnabled(panel.view is not None)
     menu.addSeparator()
     section = panel.structures
-    structures = panes.Pane("Structures List", not section.isHidden(), True,
-                            lambda: section.setVisible(section.isHidden()))  # fmt: skip
+    structures = panes.Pane("Structures List", not section.is_folded(), True,
+                            lambda: section.fold(not section.is_folded()))  # fmt: skip
     panes.fill(menu.addMenu("Panels"), [structures, *panel.panes()])
     _command(menu, "Show Table", commands, SHOW_TABLE)
     menu.addSeparator()

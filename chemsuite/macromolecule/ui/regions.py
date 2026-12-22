@@ -13,66 +13,94 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The Annotate section, at the foot of the proteins list: each chain's family domains
-and their regions (FAMILY_PLAN, F2).
+"""Annotations in the Structures list: under each chain its family domains, and under each
+domain its regions (FAMILY_PLAN, F2).
 
 The regions are the document's (:class:`~chemsuite.macromolecule.workspace.regions.
-FamilyRegions`), so the section redraws whenever they change, and it shows only while there are
-some. Its header folds it. A region's box shows its color on the protein's ribbon; the boxes are
-read back from the ribbon whenever the look changes, so coloring by a scheme over a region
-unticks it. Clicking a region selects its residues, double-clicking frames them. The section knows
-nothing of the session or the tools: it is handed what to call.
+FamilyRegions`). A row's swatch, not a tick box, says whether its color is on the protein's
+ribbon (filled) or not (outlined), since a tick in this list means shown or included; clicking it
+switches the color. The swatches are read back from the ribbon whenever the look changes, so
+coloring by a scheme over a region empties its swatch. A domain's swatch stands for all its
+regions, half filled when only some show.
+
+:class:`Annotations` fills and draws the rows for the :class:`~.tree.StructureTree` that holds
+them, and knows nothing of the tools: it is handed what to call.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QIcon, QPixmap
+import numpy as np
+from PySide6.QtCore import QPoint, QRect, QRectF, Qt
+from PySide6.QtGui import QColor, QFontMetrics, QIcon, QPainter, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import (
-    QHBoxLayout,
-    QHeaderView,
-    QPushButton,
-    QTreeWidget,
+    QApplication,
+    QMenu,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QTreeWidgetItem,
-    QWidget,
 )
 
-from chemsuite.macromolecule.workspace.regions import FamilyRegions, KeptRegion, Record
+from chemsuite.macromolecule.workspace.regions import (
+    FamilyRegions,
+    KeptDomain,
+    KeptRegion,
+    Record,
+)
 
-from .section import FoldingSection
+if TYPE_CHECKING:
+    from .tree import StructureTree
 
-HEADERS = ("Region", "Residues", "Note")
-#: a region row's place, held in its first cell under this role
-PLACE = Qt.ItemDataRole.UserRole
-#: a domain row's (record, domain index), held in its first cell under this role
-DOMAIN = Qt.ItemDataRole.UserRole + 1
-WARNING = "⚠ "
+#: a row's place, held in its cell under this role: a region's, or a domain's (no region)
+PLACE = Qt.ItemDataRole.UserRole + 10
+#: how much of a row's color shows on the ribbon (ALL, SOME or NONE)
+SHOWS = Qt.ItemDataRole.UserRole + 11
+#: a row's residues, drawn at its right (``G50–G55``)
+RESIDUES = Qt.ItemDataRole.UserRole + 12
+NONE, SOME, ALL = 0, 1, 2
+WARNING = " ⚠"
 SWATCH = 12
+GAP = 8  # between a row's name and its residues, px
+NARROW = 30  # residues with less room than this are left out: the tooltip has them
 
 
 @dataclass(frozen=True)
 class Place:
-    """One region of one domain of one record."""
+    """One region of one domain of one record; without a region, the whole domain."""
 
     record: Record
     domain: int
-    region: KeptRegion
+    region: KeptRegion | None = None
+
+    @property
+    def kept(self) -> KeptDomain:
+        return self.record.domains[self.domain]
+
+    @property
+    def key(self) -> tuple[str, str, int, str]:
+        """What names this row from one filling of the list to the next."""
+        return (self.record.protein, self.record.chain, self.domain,
+                self.region.key if self.region is not None else "")  # fmt: skip
+
+    def regions(self) -> list[Place]:
+        """A domain's regions that have residues to color."""
+        return [Place(self.record, self.domain, r) for r in self.kept.regions if r.uids]
 
 
 @dataclass(frozen=True)
 class Calls:
-    """What the pane asks of the viewer."""
+    """What the rows ask of the viewer."""
 
-    search: Callable[[], None]
-    select: Callable[[Place], None]
-    frame: Callable[[Place], None]
+    search: Callable[[], object]
     toggle: Callable[[Place, bool], None]
     showing: Callable[[Place], bool]
     stale: Callable[[Record], bool]
-    residues: Callable[[Place], str]  # the region's residues as runs, ``G50–G55``
+    residues: Callable[[Place], str]  # a place's residues as runs, ``G50–G55``
+    atoms: Callable[[Place], np.ndarray]  # a place's atoms, a mask over its protein's
     #: connects a callback to the look changing; returns what disconnects it
     look_changed: Callable[[Callable[[], None]], Callable[[], None]]
     #: a domain's conformation as shown now (record, domain index): its label and tooltip
@@ -87,205 +115,225 @@ def swatch(rgb: tuple[int, int, int]) -> QIcon:
     return QIcon(pixmap)
 
 
+def switch(color: QColor, shows: int, ratio: float = 1.0) -> QIcon:
+    """A swatch that says whether its color is on: filled, half filled or an outline."""
+    pixmap = QPixmap(round(SWATCH * ratio), round(SWATCH * ratio))
+    pixmap.setDevicePixelRatio(ratio)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    box = QRectF(1, 1, SWATCH - 2, SWATCH - 2)
+    if shows:
+        painter.save()
+        if shows == SOME:
+            painter.setClipRect(QRectF(0, 0, SWATCH / 2, SWATCH))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(color)
+        painter.drawRoundedRect(box, 2, 2)
+        painter.restore()
+    painter.setPen(QPen(color, 1.5))
+    painter.drawRoundedRect(box, 2, 2)
+    painter.end()
+    return QIcon(pixmap)
+
+
+def outer_first(places: list[Place], on: bool) -> list[Place]:
+    """Regions' *places* in the order to show them (*on*: larger ones first, so the ones nested
+    in them show over them) or to hide them (smaller first)."""
+    return sorted(places, key=lambda p: len(p.region.uids) if p.region else 0, reverse=on)
+
+
+def _family(title: str) -> str:
+    """A family's name as a row says it: ``Protein kinase`` under a protein is ``Kinase``."""
+    short = title.removeprefix("Protein ")
+    return short[:1].upper() + short[1:]
+
+
 def _evalue(value: float) -> str:
     return f"E {value:.0e}".replace("e-0", "e-").replace("e+0", "e+")
 
 
-def outer_first(places: list[Place], on: bool) -> list[Place]:
-    """*places* in the order to show them (*on*: larger regions first, so the ones nested in
-    them show over them) or to hide them (smaller first)."""
-    return sorted(places, key=lambda p: len(p.region.uids), reverse=on)
+class Annotations:
+    """The domain and region rows of a structures list."""
 
-
-class RegionsSection(FoldingSection):
-    """The family regions found in the document's proteins, chain by chain, under a header that
-    folds them."""
-
-    def __init__(self, regions: FamilyRegions, calls: Calls | None = None,
-                 parent: QWidget | None = None) -> None:  # fmt: skip
-        super().__init__("Annotate", "Protein family domains found in the chains, with "
-                         "their landmarks to color and select", parent)  # fmt: skip
+    def __init__(self, tree: StructureTree, regions: FamilyRegions, calls: Calls) -> None:
+        self.tree = tree
         self.regions = regions
-        self._calls = calls
-        self._writing = False  # boxes set from the colors: no toggle
-        self._disconnect = [regions.changed.connect(lambda _protein: self.fill())]
-        if calls is not None:
-            self._disconnect.append(calls.look_changed(self.refresh))
+        self.calls = calls
+        self._busy = False  # several regions are being switched: the rows are read once after
+        self._stops = [regions.changed.connect(lambda _protein: tree.reload()),
+                       calls.look_changed(self.refresh)]  # fmt: skip
 
-        self.tree = QTreeWidget()
-        self.tree.setColumnCount(len(HEADERS))
-        self.tree.setHeaderLabels(list(HEADERS))
-        self.tree.setAlternatingRowColors(True)
-        self.tree.setUniformRowHeights(True)
-        header = self.tree.header()
-        header.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        header.setStretchLastSection(True)
-        self.tree.itemChanged.connect(self._ticked)
-        self.tree.itemClicked.connect(self._clicked)
-        self.tree.itemDoubleClicked.connect(self._double_clicked)
+    def close(self) -> None:
+        for stop in self._stops:
+            stop()
+        self._stops = []
 
-        self.search = QPushButton("Search")
-        self.search.setToolTip("Look for protein families in every protein's chains and list "
-                               "the regions found, in place of the last search's")  # fmt: skip
-        self.search.clicked.connect(self._search)
-        self.show_all = QPushButton("Show All")
-        self.show_all.setToolTip("Color the ribbon of every region found")
-        self.show_all.clicked.connect(lambda: self.set_all(True))
-        self.hide_all = QPushButton("Hide All")
-        self.hide_all.setToolTip("Take every region's color off the ribbon")
-        self.hide_all.clicked.connect(lambda: self.set_all(False))
-        buttons = QHBoxLayout()
-        buttons.addWidget(self.search)
-        buttons.addStretch(1)
-        buttons.addWidget(self.show_all)
-        buttons.addWidget(self.hide_all)
-
-        self.inside.addWidget(self.tree, 1)
-        self.inside.addLayout(buttons)
-        self.fill()
-
-    # -- contents -----------------------------------------------------------------------------
-    def fill(self) -> None:
-        self._writing = True
-        try:
-            self.tree.clear()
-            for record in self.regions:
-                self.tree.addTopLevelItem(self._record_item(record))
-            self.tree.expandAll()
-        finally:
-            self._writing = False
-        self._update()
-        self.header.setText(self.title())
-        self.setVisible(bool(self.regions))
-
-    def _record_item(self, record: Record) -> QTreeWidgetItem:
-        stale = self._calls is not None and self._calls.stale(record)
-        item = QTreeWidgetItem([f"{record.protein} · {record.chain}", "", ""])
-        if stale:
-            item.setText(2, WARNING + "sequence changed")
-            item.setToolTip(2, "The chain's sequence is not the one searched: search again")
+    # -- rows ---------------------------------------------------------------------------------
+    def fill(self, chain: QTreeWidgetItem, protein: str, label: str) -> None:
+        """Put the domains found in *protein*'s chain *label* under its row, *chain*."""
+        record = self.regions.get(protein, label)
+        if record is None:
+            return
+        stale = self.calls.stale(record)
         for number, domain in enumerate(record.domains):
-            head = QTreeWidgetItem(["", "", WARNING + "; ".join(domain.flags)
-                                    if domain.flags else ""])  # fmt: skip
-            head.setData(0, DOMAIN, (record, number))
-            self._name_domain(head, stale)
-            item.addChild(head)
+            head = QTreeWidgetItem()
+            place = Place(record, number)
+            head.setData(0, PLACE, place)
+            head.setData(0, RESIDUES, "" if stale else self.calls.residues(place))
+            chain.addChild(head)
             for region in domain.regions:
-                head.addChild(self._region_item(Place(record, number, region), stale))
-        return item
+                head.addChild(self._region(Place(record, number, region), stale))
+            self._show(head)
+            self._name(head, stale)
 
-    def _name_domain(self, head: QTreeWidgetItem, stale: bool) -> None:
-        """The domain row's text: family, E-value, numbering and, as shown now, its
-        conformation."""
-        record, number = head.data(0, DOMAIN)
-        domain = record.domains[number]
-        text = f"{record.title} · {_evalue(domain.evalue)} · {record.numbering} numbering"
-        tip = (f"{domain.profile}, {domain.identity:.0%} identical to {record.numbering}, "
-               f"score {domain.score:.0f}")  # fmt: skip
-        if self._calls is not None and not stale:
-            label, why = self._calls.conformation(record, number)
-            if label:
-                text += f" · {label}"
-            if why:
-                tip += "\n" + why
-        head.setText(0, text)
-        head.setToolTip(0, tip)
-
-    def _region_item(self, place: Place, stale: bool) -> QTreeWidgetItem:
+    def _region(self, place: Place, stale: bool) -> QTreeWidgetItem:
         region = place.region
-        runs = self._calls.residues(place) if self._calls is not None else ""
-        note = WARNING + region.note if region.note else ""
-        item = QTreeWidgetItem([region.title, runs, note])
-        item.setIcon(0, swatch(region.rgb))
+        assert region is not None
+        runs = self.calls.residues(place)
+        item = QTreeWidgetItem([region.title + (WARNING if region.note else "")])
         item.setData(0, PLACE, place)
-        item.setToolTip(0, f"{region.title}: click to select its residues, double-click to "
-                           "frame them")  # fmt: skip
-        flags = item.flags() | Qt.ItemFlag.ItemIsUserCheckable
+        item.setData(0, RESIDUES, runs)
+        lines = [f"{region.title} {runs}".rstrip(), region.note]
+        item.setToolTip(0, "\n".join(line for line in lines if line))
         if stale or not region.uids:
-            flags &= ~Qt.ItemFlag.ItemIsEnabled
-        item.setFlags(flags)
-        item.setCheckState(0, self._state(place))
+            item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEnabled)
         return item
 
-    def _state(self, place: Place) -> Qt.CheckState:
-        on = self._calls is not None and bool(place.region.uids) and self._calls.showing(place)
-        return Qt.CheckState.Checked if on else Qt.CheckState.Unchecked
+    def _name(self, head: QTreeWidgetItem, stale: bool) -> None:
+        """A domain row's text: its family and, as its atoms stand now, its conformation. The
+        rest is in its tooltip."""
+        place = head.data(0, PLACE)
+        record, domain = place.record, place.kept
+        name = _family(record.title)
+        tip = [f"{record.title} {head.data(0, RESIDUES)}".rstrip(),
+               f"{domain.profile}, {_evalue(domain.evalue)}, score {domain.score:.0f}",
+               f"{domain.identity:.0%} identical to {record.numbering}, whose numbering the "
+               "regions follow"]  # fmt: skip
+        if stale:
+            head.setText(0, f"{name} · sequence changed{WARNING}")
+            tip.append("The chain's sequence is not the one searched: search again")
+        else:
+            label, why = self.calls.conformation(record, place.domain)
+            head.setText(0, " · ".join(t for t in (name, label) if t)
+                         + (WARNING if domain.flags else ""))  # fmt: skip
+            tip += [*domain.flags, why]
+        head.setToolTip(0, "\n".join(line for line in tip if line))
 
-    def region_items(self) -> list[QTreeWidgetItem]:
-        out = []
-        for i in range(self.tree.topLevelItemCount()):
-            record = self.tree.topLevelItem(i)
-            for d in range(record.childCount()):
-                domain = record.child(d)
-                out += [domain.child(r) for r in range(domain.childCount())]
-        return out
+    def rows(self) -> list[QTreeWidgetItem]:
+        """The domain rows."""
+        return [i for i in self.tree.rows() if (p := place_of(i)) is not None and not p.region]
 
     def refresh(self) -> None:
-        """Tick each box from the colors on the protein now, and say each domain's
-        conformation as its atoms stand now."""
-        self._writing = True
+        """Read each swatch from the colors on the ribbon now, and each domain's conformation
+        from its atoms as they stand now."""
+        if self._busy:
+            return
+        with self.tree.filling():
+            for head in self.rows():
+                self._show(head)
+                self._name(head, self.calls.stale(head.data(0, PLACE).record))
+
+    def _show(self, head: QTreeWidgetItem) -> None:
+        """A domain row's swatch and its regions'."""
+        ratio = self.tree.devicePixelRatioF()
+        shown = []
+        for k in range(head.childCount()):
+            item = head.child(k)
+            region = item.data(0, PLACE).region
+            on = bool(region.uids) and self.calls.showing(item.data(0, PLACE))
+            if region.uids:
+                shown.append(on)
+            self._put(item, QColor(*region.rgb), ALL if on else NONE, ratio)
+        some = ALL if shown and all(shown) else SOME if any(shown) else NONE
+        self._put(head, self.tree.palette().color(QPalette.ColorRole.Text), some, ratio)
+
+    @staticmethod
+    def _put(item: QTreeWidgetItem, color: QColor, shows: int, ratio: float) -> None:
+        item.setData(0, SHOWS, shows)
+        item.setIcon(0, switch(color, shows, ratio))
+
+    # -- acting -------------------------------------------------------------------------------
+    def usable(self, place: Place) -> bool:
+        """Whether *place* has residues to color and select: not in a chain changed since."""
+        some = bool(place.region.uids) if place.region is not None else bool(place.regions())
+        return some and not self.calls.stale(place.record)
+
+    def press(self, item: QTreeWidgetItem) -> None:
+        """*item*'s swatch clicked: its color put on the ribbon, or taken off."""
+        self.color(item.data(0, PLACE), item.data(0, SHOWS) != ALL)
+
+    def color(self, place: Place, on: bool) -> None:
+        if not self.usable(place):
+            return
+        self._busy = True
         try:
-            for item in self.region_items():
-                place = item.data(0, PLACE)
-                if isinstance(place, Place):
-                    item.setCheckState(0, self._state(place))
-            for i in range(self.tree.topLevelItemCount()):
-                top = self.tree.topLevelItem(i)
-                for d in range(top.childCount()):
-                    head = top.child(d)
-                    record, _ = head.data(0, DOMAIN)
-                    self._name_domain(head, self._calls is not None and self._calls.stale(record))
+            for one in outer_first([place] if place.region else place.regions(), on):
+                if self.calls.showing(one) != on:
+                    self.calls.toggle(one, on)
         finally:
-            self._writing = False
-
-    def _update(self) -> None:
-        able = self._calls is not None
-        self.search.setEnabled(able)
-        some = able and any(item.flags() & Qt.ItemFlag.ItemIsEnabled
-                            for item in self.region_items())  # fmt: skip
-        self.show_all.setEnabled(some)
-        self.hide_all.setEnabled(some)
-
-    def title(self) -> str:
-        domains = sum(len(r.domains) for r in self.regions)
-        return f"Annotate · {domains}" if domains else "Annotate"
-
-    # -- actions ------------------------------------------------------------------------------
-    def _search(self) -> None:
-        if self._calls is not None:
-            self._calls.search()
-
-    def _ticked(self, item: QTreeWidgetItem, column: int) -> None:
-        place = item.data(0, PLACE)
-        if self._writing or column != 0 or not isinstance(place, Place) or self._calls is None:
-            return
-        self._calls.toggle(place, item.checkState(0) == Qt.CheckState.Checked)
-
-    def _clicked(self, item: QTreeWidgetItem, column: int) -> None:
-        place = item.data(0, PLACE)
-        if isinstance(place, Place) and self._calls is not None and place.region.uids:
-            self._calls.select(place)
-
-    def _double_clicked(self, item: QTreeWidgetItem, column: int) -> None:
-        place = item.data(0, PLACE)
-        if isinstance(place, Place) and self._calls is not None and place.region.uids:
-            self._calls.frame(place)
-
-    def set_all(self, on: bool) -> None:
-        """Show (outer regions first, so nested ones show over them) or hide (inner first)
-        every region that can be."""
-        if self._calls is None:
-            return
-        places = [item.data(0, PLACE) for item in self.region_items()
-                  if item.flags() & Qt.ItemFlag.ItemIsEnabled]  # fmt: skip
-        for place in outer_first([p for p in places if isinstance(p, Place)], on):
-            if self._calls.showing(place) != on:
-                self._calls.toggle(place, on)
+            self._busy = False
         self.refresh()
 
-    def close_section(self) -> None:
-        for disconnect in self._disconnect:
-            disconnect()
-        self._disconnect = []
-        self._calls = None
+    def fill_menu(self, menu: QMenu, item: QTreeWidgetItem) -> None:
+        place = item.data(0, PLACE)
+        on = item.data(0, SHOWS) != ALL
+        actions = [
+            menu.addAction("Select", lambda: self.tree.select_item(item)),
+            menu.addAction("Frame", lambda: self.tree.frame_item(item)),
+            menu.addAction("Show Color" if on else "Hide Color", lambda: self.color(place, on)),
+        ]
+        for action in actions:
+            action.setEnabled(self.usable(place))
+        if place.region is None:
+            menu.addSeparator()
+            menu.addAction("Search Again", self.calls.search)
+
+
+def place_of(item: QTreeWidgetItem) -> Place | None:
+    """The place an annotation's row stands for; None for any other row."""
+    place = item.data(0, PLACE)
+    return place if isinstance(place, Place) else None
+
+
+class RowDelegate(QStyledItemDelegate):
+    """Draws an annotation's residues in gray at the right of its row, where there is room."""
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
+        super().paint(painter, option, index)
+        residues = index.data(RESIDUES)
+        if not residues:
+            return
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        style = opt.widget.style() if opt.widget is not None else QApplication.style()
+        area = style.subElementRect(QStyle.SubElement.SE_ItemViewItemText, opt, opt.widget)
+        metrics = QFontMetrics(opt.font)
+        left = area.left() + metrics.horizontalAdvance(opt.text) + GAP
+        room = QRect(left, option.rect.top(), option.rect.right() - 4 - left, option.rect.height())
+        if room.width() < NARROW:
+            return
+        painter.save()
+        painter.setFont(opt.font)
+        behind = index.data(Qt.ItemDataRole.BackgroundRole)
+        chosen = behind is not None and behind.style() != Qt.BrushStyle.NoBrush
+        painter.setPen(
+            opt.palette.color(QPalette.ColorRole.HighlightedText)
+            if chosen
+            else opt.palette.color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text)
+        )
+        painter.drawText(
+            room,
+            int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+            metrics.elidedText(residues, Qt.TextElideMode.ElideRight, room.width()),
+        )
+        painter.restore()
+
+    def on_swatch(self, tree: StructureTree, index, where: QPoint) -> bool:
+        """Whether *where* (in the viewport) is on the row's swatch, or just beside it."""
+        opt = QStyleOptionViewItem()
+        tree.initViewItemOption(opt)
+        opt.rect = tree.visualRect(index)
+        self.initStyleOption(opt, index)
+        box = tree.style().subElementRect(QStyle.SubElement.SE_ItemViewItemDecoration, opt, tree)
+        return box.adjusted(-3, -3, 3, 3).contains(where)

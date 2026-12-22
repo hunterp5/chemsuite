@@ -164,7 +164,8 @@ other machine can pick it up. Update it at the end of a session that leaves work
   `tests/app/shell`.
 - **Annotate (Family Regions until 2026-12-21; 2026-12-10, Windows): F3 done, F4 next.**
   - Structure ▸ Annotate searches and colors the kinase landmarks (the ribbon only). They are
-    listed in a folding section under the viewer's proteins list.
+    listed under their chain in the Structures list, with a swatch to switch each color
+    (`ui/regions.py`, in one list since 2026-12-21).
   - Each domain row shows its Modi & Dunbrack conformation, read from the current coordinates.
     Every F3 gate passes on the test half (`docs/families/f3-review.md`).
   - `scripts/review/conformation_bench.py` measures against the paper's Dataset S1 (in

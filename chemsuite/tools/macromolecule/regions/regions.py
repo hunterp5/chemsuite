@@ -14,10 +14,10 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Structure ▸ Annotate: each protein's chains searched for family members, the landmarks
-found kept with the document, listed in the Annotate section at the foot of the viewer's
-proteins list and colored on the protein's ribbon (docs/FAMILY_PLAN.md, F2).
+found kept with the document, listed under their chains in the viewer's Structures list and
+colored on the protein's ribbon (docs/FAMILY_PLAN.md, F2).
 
-The search runs only when asked (the menu item, or Search in the section), as a quick job; a
+The search runs only when asked (the menu item, or a domain's Search Again), as a quick job; a
 result is kept only if the protein still has the structure the job was given, and every region
 of what it found is colored at once, the last search's colors taken off first. What it found
 is kept (``MacromoleculeWorkspace.family_regions``), never searched again on load.
@@ -26,6 +26,7 @@ is kept (``MacromoleculeWorkspace.family_regions``), never searched again on loa
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 import numpy as np
 
@@ -35,18 +36,21 @@ from chemsuite.core.wording import plural
 from chemsuite.macromolecule.look.display import Display
 from chemsuite.macromolecule.structure.model import Structure
 from chemsuite.macromolecule.structure.sequence import one_letter
-from chemsuite.macromolecule.ui.regions import Calls, Place, RegionsSection, outer_first
+from chemsuite.macromolecule.ui.regions import Calls, Place, outer_first
 from chemsuite.macromolecule.workspace import painting
 from chemsuite.macromolecule.workspace.regions import (
     FamilyRegions,
     Record,
+    domain_residues,
     records_from,
     residues_of,
     stale,
 )
-from chemsuite.macromolecule.workspace.session import SET
 
 from ..tool import TOOL_ID, macromolecule_workspace, say
+
+if TYPE_CHECKING:
+    from chemsuite.macromolecule.ui.panel import MacromoleculePanel
 
 
 def _regions(ctx: ToolContext) -> FamilyRegions:
@@ -54,9 +58,9 @@ def _regions(ctx: ToolContext) -> FamilyRegions:
 
 
 # -- searching -----------------------------------------------------------------------------------
-def run_search(ctx: ToolContext):
+def run_search(ctx: ToolContext, then: Callable[[], None] = lambda: None):
     """Search every protein in the viewer, in a quick job; the records found replace each
-    protein's last ones."""
+    protein's last ones, and *then* is called."""
     session = macromolecule_workspace(ctx).session()
     given = {d.id: d.structure for d in session.displays}
     if not given:
@@ -77,6 +81,7 @@ def run_search(ctx: ToolContext):
 
     def done(found: dict[str, list[Record]]) -> None:
         say(ctx, keep(ctx, given, found))
+        then()
 
     return ctx.run("Searching for protein families…", work, done, lane=QUICK)
 
@@ -101,12 +106,14 @@ def keep(ctx: ToolContext, given: dict[str, Structure], found: dict[str, list[Re
     return f"{plural(domains, ' and '.join(titles) + ' domain')} found"
 
 
-# -- what the pane asks --------------------------------------------------------------------------
-def _residues(ctx: ToolContext, protein: str, region) -> tuple[Display, np.ndarray] | None:
-    shown = macromolecule_workspace(ctx).session().display(protein)
+# -- what the rows ask --------------------------------------------------------------------------
+def _residues(ctx: ToolContext, place: Place) -> tuple[Display, np.ndarray] | None:
+    shown = macromolecule_workspace(ctx).session().display(place.record.protein)
     if shown is None:
         return None
-    return shown, residues_of(shown.structure, region)
+    if place.region is None:
+        return shown, domain_residues(shown.structure, place.record, place.domain)
+    return shown, residues_of(shown.structure, place.region)
 
 
 def runs(structure: Structure, residues: np.ndarray) -> str:
@@ -166,7 +173,7 @@ def toggle(ctx: ToolContext, place: Place, on: bool) -> None:
     """Color *place*'s ribbon (a nested region that shows stays over it), or take the color
     away."""
     session = macromolecule_workspace(ctx).session()
-    found = _residues(ctx, place.record.protein, place.region)
+    found = _residues(ctx, place)
     if found is None:
         return
     shown, residues = found
@@ -182,31 +189,20 @@ def toggle(ctx: ToolContext, place: Place, on: bool) -> None:
 def showing(ctx: ToolContext, place: Place) -> bool:
     """Whether *place*'s color shows on its protein's ribbon: on every residue of it, apart from
     those of a region nested in it (the APE in the activation loop) that shows its own."""
-    found = _residues(ctx, place.record.protein, place.region)
+    found = _residues(ctx, place)
     if found is None:
         return False
     shown, residues = found
     return painting.showing(shown, _less_nested(ctx, place, shown, residues), place.region.rgb)
 
 
-def select(ctx: ToolContext, place) -> None:
-    found = _residues(ctx, place.record.protein, place.region)
+def atoms_of(ctx: ToolContext, place: Place) -> np.ndarray:
+    """The drawn atoms of a region or a whole domain, a mask over its protein's."""
+    found = _residues(ctx, place)
     if found is None:
-        return
+        return np.zeros(0, bool)
     shown, residues = found
-    session = macromolecule_workspace(ctx).session()
-    session.select({shown.id: np.isin(shown.structure.residue_of, residues) & shown.active}, SET)
-
-
-def frame(ctx: ToolContext, place) -> None:
-    from chemsuite.macromolecule.ui.panel import MacromoleculePanel
-
-    found = _residues(ctx, place.record.protein, place.region)
-    viewer = ctx.find_panel(TOOL_ID, front=False)
-    if found is None or not isinstance(viewer, MacromoleculePanel):
-        return
-    shown, residues = found
-    viewer.frame_atoms(shown.xyz[painting.region_atoms(shown, residues)])
+    return np.isin(shown.structure.residue_of, residues) & shown.active
 
 
 def conformation(ctx: ToolContext, record: Record, number: int) -> tuple[str, str]:
@@ -245,12 +241,14 @@ def is_stale(ctx: ToolContext, record: Record) -> bool:
     return shown is None or stale(record, shown.structure)
 
 
-def residue_text(ctx: ToolContext, place) -> str:
-    """The region's residues as runs, with its generic labels (``D130–Y132 · 3.49–3.51``)
-    when the family has them."""
-    found = _residues(ctx, place.record.protein, place.region)
-    if found is None:
+def residue_text(ctx: ToolContext, place: Place) -> str:
+    """A region's residues as runs, with its generic labels (``D130–Y132 · 3.49–3.51``)
+    when the family has them; a whole domain's first and last."""
+    found = _residues(ctx, place)
+    if found is None or not len(found[1]):
         return ""
+    if place.region is None:
+        return "–".join(runs(found[0].structure, found[1][[k]]) for k in (0, -1))
     text = runs(found[0].structure, found[1])
     tags = [tag for tag in place.region.labels if tag]
     if tags:
@@ -269,36 +267,37 @@ def _look_changed(ctx: ToolContext, callback: Callable[[], None]) -> Callable[[]
     return stop
 
 
-# -- the section --------------------------------------------------------------------------------
-def attach(ctx: ToolContext, viewer) -> Callable[[], None]:
-    """Put the Annotate section at the foot of *viewer*'s proteins list; returns what
-    takes it away again (when the viewer closes)."""
+# -- the rows -----------------------------------------------------------------------------------
+def attach(ctx: ToolContext, viewer: MacromoleculePanel) -> Callable[[], None]:
+    """List what is found under the chains of *viewer*'s Structures list; returns what stops it
+    (when the viewer closes)."""
     calls = Calls(
-        search=lambda: run_search(ctx),
-        select=lambda place: select(ctx, place),
-        frame=lambda place: frame(ctx, place),
+        search=lambda: family_regions(ctx),
         toggle=lambda place, on: toggle(ctx, place, on),
         showing=lambda place: showing(ctx, place),
         stale=lambda record: is_stale(ctx, record),
         residues=lambda place: residue_text(ctx, place),
+        atoms=lambda place: atoms_of(ctx, place),
         look_changed=lambda callback: _look_changed(ctx, callback),
         conformation=lambda record, number: conformation(ctx, record, number),
     )
-    section = RegionsSection(_regions(ctx), calls)
-    viewer.add_section(section)
-    return section.close_section
+    return viewer.tree.annotate(_regions(ctx), calls)
 
 
-def section_of(ctx: ToolContext) -> RegionsSection | None:
-    """The open viewer's Annotate section, if any."""
+def _viewer(ctx: ToolContext) -> MacromoleculePanel | None:
+    from chemsuite.macromolecule.ui.panel import MacromoleculePanel
+
     viewer = ctx.find_panel(TOOL_ID, front=False)
-    found = viewer.findChildren(RegionsSection) if viewer is not None else []
-    return found[0] if found else None
+    return viewer if isinstance(viewer, MacromoleculePanel) else None
 
 
 def family_regions(ctx: ToolContext):
-    """Structure ▸ Annotate: search, unfold the section."""
-    section = section_of(ctx)
-    if section is not None:
-        section.unfold(True)
-    return run_search(ctx)
+    """Structure ▸ Annotate: search, then open the list on what was found."""
+
+    def found() -> None:
+        viewer = _viewer(ctx)
+        if viewer is not None and _regions(ctx):
+            viewer.structures.fold(False)
+            viewer.tree.open_annotations()
+
+    return run_search(ctx, found)

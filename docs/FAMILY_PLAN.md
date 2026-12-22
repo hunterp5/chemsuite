@@ -24,7 +24,8 @@ Gates 2–3 were revised with the user before that score.
   `workspace/painting.py` and `WorkbenchSession.paint`.
 - Structure ▸ Annotate (`tools/macromolecule/regions`) searches and colors every region
   found. The regions are listed in a folding section under the viewer's proteins list
-  (`ui/regions.py`), not in a docked pane.
+  (`ui/regions.py`), not in a docked pane; since 2026-12-21 they are rows under their chain in
+  the Structures list itself.
 - Changes asked for by the user on 2026-12-10:
   - regions color carbons only;
   - the activation loop starts after the DFG (PKA 187–208), so the two show together;

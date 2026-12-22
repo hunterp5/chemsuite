@@ -1051,18 +1051,52 @@ def test_the_panels_menu_ticks_what_is_open(panel) -> None:
 
     assert structures().isChecked()
     structures().trigger()
-    assert panel.structures.isHidden() and not structures().isChecked()
+    assert panel.structures.is_folded() and not structures().isChecked()
     structures().trigger()
-    assert not panel.structures.isHidden()
+    assert not panel.structures.is_folded() and structures().isChecked()
 
 
-def test_the_structures_list_sits_under_a_header_that_folds_it(panel) -> None:
-    section = panel.structures
-    assert section.header.text() == "Structures" and section.body.isAncestorOf(panel.tree)
-    section.header.click()
-    assert section.body.isHidden() and section.header.arrowType() == Qt.ArrowType.RightArrow
-    section.header.click()
-    assert not section.body.isHidden()
+def test_folding_the_structures_list_gives_the_view_its_width_and_keeps_its_height(
+    panel, qtbot
+) -> None:
+    panel.resize(1000, 700)
+    panel.show()
+    qtbot.waitUntil(lambda: panel.views.height() > 500)
+    before, sizes = panel.views.size(), panel.columns.sizes()
+    assert panel.structures.header.text() == "Structures"
+    panel.structures.header.click()
+    qtbot.waitUntil(lambda: panel.views.width() > before.width() + 100)
+    assert panel.views.height() == before.height()
+    assert panel.tree.isHidden() and panel.structures.header.isVisible()  # the strip opens it
+    saved = panel.state()
+    assert saved["structures_folded"] is True and saved["columns"] == sizes
+    panel.structures.header.click()
+    qtbot.waitUntil(lambda: panel.views.width() == before.width())
+    assert not panel.tree.isHidden() and panel.views.height() == before.height()
+    panel.set_state(saved)
+    assert panel.structures.is_folded()
+
+
+def test_a_viewer_saved_with_its_list_folded_reopens_so(qtbot, table) -> None:
+    from chemsuite.macromolecule.ui.panel import MacromoleculePanel
+
+    panel = MacromoleculePanel(table)
+    qtbot.addWidget(panel)
+    panel.set_state({"columns": [310, 590], "structures_folded": True})
+    assert panel.state()["columns"] == [310, 590]
+    panel.resize(910, 600)
+    panel.show()
+    qtbot.waitUntil(lambda: panel.views.width() > 700)
+    assert panel.state()["columns"] == [310, 590]
+    panel.structures.fold(False)
+    qtbot.waitUntil(lambda: abs(panel.structures.width() - 310) < 12)
+
+
+def test_the_structures_list_cannot_be_dragged_away_altogether(panel) -> None:
+    panel.resize(1000, 700)
+    panel.show()
+    panel.columns.setSizes([0, 1000])
+    assert panel.columns.sizes()[0] > 0
 
 
 # figures: export size, background, projection, depth cue

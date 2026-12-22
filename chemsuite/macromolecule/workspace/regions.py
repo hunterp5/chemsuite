@@ -344,6 +344,16 @@ def stale(record: Record, structure: Structure) -> bool:
     return True
 
 
+def domain_residues(structure: Structure, record: Record, number: int) -> np.ndarray:
+    """The modeled residues of *record*'s domain *number*: none when its chain is gone."""
+    domain = record.domains[number]
+    for chain in chain_sequences(structure):
+        if structure.chain_label(chain.chain) == record.chain:
+            here = chain.residue_at[domain.first : domain.last + 1]
+            return here[here >= 0].astype(np.int64)
+    return np.zeros(0, np.int64)
+
+
 def residues_of(structure: Structure, region: KeptRegion) -> np.ndarray:
     """The residues *region* names that are still in *structure*."""
     index = structure.indices(np.array(region.uids, np.int64))

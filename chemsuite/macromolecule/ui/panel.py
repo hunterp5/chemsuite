@@ -74,7 +74,7 @@ from .host import LinkedRow
 from .models_bar import ModelsBar
 from .panes import Panes
 from .pocket import PocketCamera
-from .section import FoldingSection
+from .section import SideColumn
 from .sequence_view import SequenceView, SequenceWindow
 from .session import SessionSignals
 from .surface_layers import SurfaceLayers
@@ -207,18 +207,18 @@ class MacromoleculePanel(ToolPanel):
         # what just happened at the left, what the pointer is over at the right
         self.status = StatusStrip()
 
-        # the proteins list, with sections at its foot (Annotate) that come and go
-        self.structures = FoldingSection("Structures", "The proteins in the viewer, with their "
-                                         "chains, ligands and other parts")  # fmt: skip
-        self.structures.inside.addWidget(self.tree, 1)
-        self.left = splitter(Qt.Orientation.Vertical)
-        self.left.addWidget(self.structures)
-        self.left.setStretchFactor(0, 1)
+        self.structures = SideColumn("Structures", "The proteins in the viewer, with their "
+                                     "chains, ligands and other parts. Click to hide the list",
+                                     self.tree)  # fmt: skip
+        self.structures.folding.connect(self._structures_folding)
+        self.structures.folded.connect(self._structures_folded)
         self.columns = splitter(Qt.Orientation.Horizontal)
-        self.columns.addWidget(self.left)
+        self.columns.addWidget(self.structures)
         self.columns.addWidget(middle)
         self.columns.setStretchFactor(1, 1)
-        self.columns.setSizes([200, 700])
+        self.columns.setCollapsible(0, False)  # hidden by folding, which leaves its strip
+        self.columns.setSizes([264, 636])
+        self._open_sizes = self.columns.sizes()  # what unfolding the list goes back to
         layout = QVBoxLayout(self)
         # no margins: the workbench fills its window, so a pane docked beside it meets the
         # view at the separator's hairline rather than across a band of empty space
@@ -253,10 +253,14 @@ class MacromoleculePanel(ToolPanel):
 
         QWidget.setTabOrder(self.tree, self.views)
 
-    def add_section(self, widget: QWidget) -> None:
-        """Put *widget* at the foot of the proteins list, under what is there."""
-        self.left.addWidget(widget)
-        self.left.setStretchFactor(self.left.count() - 1, 0)
+    def _structures_folding(self, on: bool) -> None:
+        if on:
+            self._open_sizes = self.columns.sizes()
+
+    def _structures_folded(self, on: bool) -> None:
+        """The 3D view takes the width the list gives up, and gives it back."""
+        width = self.structures.maximumWidth() if on else self._open_sizes[0]
+        self.columns.setSizes([width, max(sum(self.columns.sizes()) - width, 1)])
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)
@@ -815,8 +819,10 @@ class MacromoleculePanel(ToolPanel):
     def state(self) -> dict:
         """The window's layout (column sizes, the Sequence window). A panel with a session of
         its own adds the session and the view; a document's workspace saves those itself."""
+        folded = self.structures.is_folded()
         state = {
-            "columns": self.columns.sizes(),
+            "columns": self._open_sizes if folded else self.columns.sizes(),
+            "structures_folded": folded,
             "sequence": (
                 self._sequence_window.state()
                 if self._sequence_window is not None
@@ -835,6 +841,9 @@ class MacromoleculePanel(ToolPanel):
         sizes = state.get("columns")
         if isinstance(sizes, list) and len(sizes) == self.columns.count():
             self.columns.setSizes([int(v) for v in sizes])
+        self.structures.fold(state.get("structures_folded") is True)
+        if self.structures.is_folded() and isinstance(sizes, list) and len(sizes) == 2:
+            self._open_sizes = [int(v) for v in sizes]  # as saved, not as laid out so far
         sequence = state.get("sequence")
         self._sequence_state = dict(sequence) if isinstance(sequence, dict) else {}
         if self._sequence_window is not None or self._sequence_state.get("open") is True:

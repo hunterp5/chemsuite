@@ -15,6 +15,8 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """The proteins list: each protein (its box shows or hides it), its chains, its ligands, and
 its ions, waters and additives (each one's box includes it in calculations or leaves it out).
+A chain searched by Structure ▸ Annotate has its family domains under it, and each domain its
+regions (:mod:`.regions`): their swatches, not boxes, put their colors on the ribbon.
 Proteins can be gathered into named groups (``workspace.groups``): a group's box shows or hides
 all of them.
 
@@ -27,6 +29,9 @@ protein in no group, or onto empty space, takes it out of its group.
 """
 
 from __future__ import annotations
+
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 
 import numpy as np
 from PySide6.QtCore import QEvent, QMimeData, QPoint, Qt, QTimer, Signal
@@ -54,8 +59,10 @@ from chemsuite.macromolecule.structure.model import (
 )
 from chemsuite.macromolecule.structure.select import chain_title, chain_word, select
 from chemsuite.macromolecule.workspace import groups, parts
+from chemsuite.macromolecule.workspace.regions import FamilyRegions
 from chemsuite.macromolecule.workspace.session import ADD, SET, TOGGLE
 
+from .regions import Annotations, Calls, Place, RowDelegate, place_of
 from .session import SessionSignals
 
 _PROTEIN = Qt.ItemDataRole.UserRole
@@ -64,11 +71,14 @@ _PART = Qt.ItemDataRole.UserRole + 2  # a part's kind: CHAIN, RESIDUE or GROUP; 
 _FOLDER_NAME = Qt.ItemDataRole.UserRole + 3  # a group of proteins: its name
 #: the kinds of part, and the commands on one (``partRequested``)
 CHAIN, RESIDUE, GROUP = "chain", "residue", "group"
+#: a family domain found in a chain, or one of its regions
+ANNOTATION = "annotation"
 #: a group of proteins (GROUP is a protein's ions, waters…)
 FOLDER = "folder"
 #: a protein dragged in the list: its id
 DRAGGED = "application/x-chemsuite-structure"
 RENAME, DUPLICATE, DELETE = "rename", "duplicate", "delete"
+INDENT = 14  # px a level: a region is three deep in a narrow column
 #: a part's tooltip: what its box does
 INCLUDED_TIP = "Ticked: included in Prepare, Minimize and Dock. Unticked: left out of them"
 _GROUPS = ((ION, "Ions", "ion"), (WATER, "Waters", "water"), (ADDITIVE, "Additives", "additive"),
@@ -99,6 +109,12 @@ class StructureTree(QTreeWidget):
         self.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
         self.setUniformRowHeights(True)
         self.setExpandsOnDoubleClick(False)
+        self.setIndentation(INDENT)
+        self._delegate = RowDelegate(self)
+        self.setItemDelegate(self._delegate)
+        self.annotations: Annotations | None = None  # the family domains found (annotate)
+        self._open: dict[tuple, bool] = {}  # chains' and domains' rows opened or closed
+        self._swatch_pressed = False  # the press was on a swatch: its release is not a click
         self.setAcceptDrops(True)
         self._pressed: tuple[QPoint, str] | None = None  # where a protein was pressed, its id
         self._filling = False
@@ -121,6 +137,7 @@ class StructureTree(QTreeWidget):
         collapsed = {
             str(item.data(0, _FOLDER_NAME)) for item in self._folders() if not item.isExpanded()
         }
+        self._open.update({k: i.isExpanded() for i in self.rows() if (k := _fold_key(i))})
         self._filling = True
         self.clear()
         placed: set[str] = set()
@@ -146,9 +163,39 @@ class StructureTree(QTreeWidget):
                 entry.setExpanded(member in expanded)
             self._tick_folder(folder)
             folder.setExpanded(name not in collapsed)
+        for item in self.rows():
+            if key := _fold_key(item):  # a chain opens on its domains, a domain when asked
+                item.setExpanded(self._open.get(key, _kind(item) == CHAIN))
         self._filling = False
         self._masks = {}
         self.show_selection()
+
+    @contextmanager
+    def filling(self) -> Iterator[None]:
+        """Rows changed within are written, not ticked."""
+        was, self._filling = self._filling, True
+        try:
+            yield
+        finally:
+            self._filling = was
+
+    # the family domains found in the chains
+    def annotate(self, regions: FamilyRegions, calls: Calls) -> Callable[[], None]:
+        """List *regions* under their chains; returns what stops it (when the viewer
+        closes)."""
+        self.annotations = Annotations(self, regions, calls)
+        self.reload()
+        return self.annotations.close
+
+    def open_annotations(self) -> None:
+        """Open every domain found, down to its regions."""
+        if self.annotations is None:
+            return
+        for head in self.annotations.rows():
+            row = head
+            while row is not None:
+                row.setExpanded(True)
+                row = row.parent()
 
     def _entry(self, shown) -> QTreeWidgetItem:
         """A protein's item, with its parts."""
@@ -171,8 +218,8 @@ class StructureTree(QTreeWidget):
         state = states.pop() if len(states) == 1 else Qt.CheckState.PartiallyChecked
         folder.setCheckState(0, state)
 
-    def _items(self) -> list[QTreeWidgetItem]:
-        """Every item: groups, proteins and parts."""
+    def rows(self) -> list[QTreeWidgetItem]:
+        """Every item: groups, proteins, parts and what is annotated."""
         out: list[QTreeWidgetItem] = []
         stack = [self.topLevelItem(i) for i in reversed(range(self.topLevelItemCount()))]
         while stack:
@@ -183,10 +230,10 @@ class StructureTree(QTreeWidget):
 
     def _entries(self) -> list[QTreeWidgetItem]:
         """The proteins' items."""
-        return [item for item in self._items() if _kind(item) == ""]
+        return [item for item in self.rows() if _kind(item) == ""]
 
     def _folders(self) -> list[QTreeWidgetItem]:
-        return [item for item in self._items() if _kind(item) == FOLDER]
+        return [item for item in self.rows() if _kind(item) == FOLDER]
 
     def entry(self, protein: str) -> QTreeWidgetItem | None:
         """*protein*'s item, in a group or not."""
@@ -204,7 +251,7 @@ class StructureTree(QTreeWidget):
         self._filling = True
         blocked = self.blockSignals(True)
         try:
-            for item in self._items():
+            for item in self.rows():
                 self._mark(item, fill, ink)
         finally:
             self.blockSignals(blocked)
@@ -229,14 +276,25 @@ class StructureTree(QTreeWidget):
 
     def _chosen(self, item: QTreeWidgetItem) -> np.ndarray:
         """Of the atoms a protein or part stands for, which are selected."""
-        shown = self.session.display(str(item.data(0, _PROTEIN)))
+        place = place_of(item)
+        protein = place.record.protein if place else str(item.data(0, _PROTEIN))
+        shown = self.session.display(protein)
         if shown is None or not shown.selected.any():
             return np.zeros(0, bool)
         mask = self._masks.get(id(item))
         if mask is None:
-            mask = select(shown.structure, str(item.data(0, _SELECTS))) & shown.active
+            if place is None:
+                mask = select(shown.structure, str(item.data(0, _SELECTS))) & shown.active
+            else:
+                mask = self._annotated(place)
             self._masks[id(item)] = mask
-        return shown.selected[mask]
+        return shown.selected[mask] if len(mask) else np.zeros(0, bool)
+
+    def _annotated(self, place: Place) -> np.ndarray:
+        """The atoms of a domain or region; none where its chain has changed since."""
+        if self.annotations is None or not self.annotations.usable(place):
+            return np.zeros(0, bool)
+        return self.annotations.calls.atoms(place)
 
     def _members(self, folder: QTreeWidgetItem) -> list[str]:
         return groups.present(self.session, str(folder.data(0, _FOLDER_NAME)))
@@ -250,8 +308,10 @@ class StructureTree(QTreeWidget):
             polymer = int((np.isin(kinds[span], (AMINO, NUCLEIC)) & first[span]).sum())
             if polymer:
                 name, segment = str(structure.chain_name[c]), str(structure.chain_segment[c])
-                self._child(top, protein, f"Chain {chain_title(name, segment)} ({polymer})",
-                            f"{chain_word(name, segment)} and polymer", CHAIN)  # fmt: skip
+                item = self._child(top, protein, f"Chain {chain_title(name, segment)} ({polymer})",
+                                   f"{chain_word(name, segment)} and polymer", CHAIN)  # fmt: skip
+                if self.annotations is not None:
+                    self.annotations.fill(item, protein, structure.chain_label(c))
         asset = self.session.store.assets.get(protein)
         guessed = set(asset.meta.get(GUESSED, "").splitlines()) if asset is not None else set()
         for residue in np.flatnonzero(kinds == LIGAND):
@@ -350,13 +410,26 @@ class StructureTree(QTreeWidget):
             if masks:
                 self.session.select(masks, mode)
             return
-        protein = item.data(0, _PROTEIN)
+        place = place_of(item)
+        protein = place.record.protein if place else item.data(0, _PROTEIN)
         shown = self.session.display(protein)
         if shown is None or not shown.visible:
+            return
+        if place is not None:
+            mask = self._annotated(place)
+            if len(mask):
+                self.session.select({protein: mask}, mode)
             return
         self.session.select_text(item.data(0, _SELECTS), mode, protein=protein)
 
     def _item_double_clicked(self, item: QTreeWidgetItem, _column: int) -> None:
+        self.frame_item(item)
+
+    def frame_item(self, item: QTreeWidgetItem) -> None:
+        """Select what *item* stands for and bring it into view."""
+        place = place_of(item)
+        if place is not None and not len(self._annotated(place)):
+            return  # its chain has changed since: there is nothing to frame
         self.select_item(item, SET)
         self.focusRequested.emit()
 
@@ -373,6 +446,9 @@ class StructureTree(QTreeWidget):
             name = str(item.data(0, _FOLDER_NAME))
             menu.addAction("Rename…", lambda: self._rename_group(name))
             menu.addAction("Ungroup", lambda: groups.ungroup(self.session, name))
+        elif _kind(item) == ANNOTATION:
+            if self.annotations is not None:
+                self.annotations.fill_menu(menu, item)
         elif _is_part(item):
             group = str(item.data(0, _PART)) == GROUP
             for title, command in (("Rename…", RENAME), ("Duplicate", DUPLICATE),
@@ -445,7 +521,32 @@ class StructureTree(QTreeWidget):
         self._offered = {"Rename…": rename, "Duplicate": duplicate, "Delete…": delete}
 
     # dragging a protein into a group, or out of one
+    def _swatch_at(self, event) -> QTreeWidgetItem | None:
+        """The annotation whose swatch a left button pressed, if it did."""
+        where = event.position().toPoint()
+        item = self.itemAt(where)
+        if item is None or event.button() != Qt.MouseButton.LeftButton:
+            return None
+        if _kind(item) != ANNOTATION or not self._delegate.on_swatch(
+            self, self.indexFromItem(item), where
+        ):
+            return None
+        return item
+
+    def mouseDoubleClickEvent(self, event) -> None:
+        if self._swatch_at(event) is not None:
+            self.mousePressEvent(event)  # two quick clicks on a swatch: on and off again
+        else:
+            super().mouseDoubleClickEvent(event)
+
     def mousePressEvent(self, event) -> None:
+        pressed = self._swatch_at(event)
+        self._swatch_pressed = pressed is not None
+        if pressed is not None and self.annotations is not None:
+            self._pressed = None
+            self.annotations.press(pressed)
+            event.accept()
+            return
         item = self.itemAt(event.position().toPoint())
         on_protein = (
             item is not None and _kind(item) == "" and event.button() == Qt.MouseButton.LeftButton
@@ -472,6 +573,10 @@ class StructureTree(QTreeWidget):
 
     def mouseReleaseEvent(self, event) -> None:
         self._pressed = None
+        if self._swatch_pressed:
+            self._swatch_pressed = False
+            event.accept()
+            return
         super().mouseReleaseEvent(event)
 
     def dragEnterEvent(self, event) -> None:
@@ -502,7 +607,9 @@ class StructureTree(QTreeWidget):
             return None
         if _kind(item) == FOLDER:
             return str(item.data(0, _FOLDER_NAME))
-        return self.session.groups.group_of(str(item.data(0, _PROTEIN)))
+        place = place_of(item)
+        protein = place.record.protein if place else str(item.data(0, _PROTEIN))
+        return self.session.groups.group_of(protein)
 
     def move_to(self, protein: str, item: QTreeWidgetItem | None) -> None:
         """Move *protein*, dropped on *item*, into that item's group or out of any."""
@@ -523,6 +630,12 @@ class StructureTree(QTreeWidget):
             event.ignore()  # the viewer's: select every atom, copy the selection
             return
         item = self.currentItem()
+        if item is not None and _kind(item) == ANNOTATION:
+            if event.key() == Qt.Key.Key_Space and self.annotations is not None:
+                self.annotations.press(item)
+            elif event.key() not in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+                super().keyPressEvent(event)
+            return  # what was found is not deleted by hand: the chain's own row is
         if item is not None and event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
             if _kind(item) == FOLDER:
                 pass  # a group holds proteins: Ungroup, from its menu, never deletes them
@@ -537,12 +650,30 @@ class StructureTree(QTreeWidget):
         super().changeEvent(event)
         if event.type() == QEvent.Type.PaletteChange:
             self.show_selection()  # the highlight's colours, light or dark
+            if self.annotations is not None:
+                self.annotations.refresh()  # a domain's swatch is in the text's color
 
 
 def _kind(item: QTreeWidgetItem) -> str:
-    """CHAIN, RESIDUE or GROUP for a part, FOLDER for a group of proteins, "" for a protein."""
+    """CHAIN, RESIDUE or GROUP for a part, FOLDER for a group of proteins, ANNOTATION for a
+    domain or region found in a chain, "" for a protein."""
+    if place_of(item) is not None:
+        return ANNOTATION
     kind = item.data(0, _PART)
     return str(kind) if kind else ""
+
+
+def _fold_key(item: QTreeWidgetItem) -> tuple:
+    """What a row with domains or regions under it goes by when the list is filled again; empty
+    for any other row."""
+    if not item.childCount():
+        return ()
+    place = place_of(item)
+    if place is not None:
+        return place.key
+    if _kind(item) == CHAIN:
+        return (str(item.data(0, _PROTEIN)), str(item.data(0, _SELECTS)))
+    return ()
 
 
 def _is_part(item: QTreeWidgetItem) -> bool:

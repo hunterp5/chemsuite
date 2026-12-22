@@ -66,6 +66,8 @@ INSPECT_ID = "protein-inspect"
 PHARMACOPHORES_ID = "protein-pharmacophores"
 #: the Surfaces pane (``chemsuite.macromolecule.ui.surfaces.TOOL_ID``)
 SURFACES_ID = "protein-surfaces"
+#: the viewer's own layout, saved with its window (``MacromoleculePanel.state``)
+WINDOW_STATE = ("columns", "structures_folded", "sequence")
 #: the Simulations panel (``chemsuite.macromolecule.ui.md_runs.TOOL_ID``)
 SIMULATIONS_ID = "protein-simulations"
 #: the Systems panel (``chemsuite.macromolecule.ui.md_systems.TOOL_ID``)
@@ -178,17 +180,17 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
     )
     panel.set_view_state(workbench.view)
     if state is not None:
-        panel.set_state({k: v for k, v in state.items() if k in ("columns", "sequence")})
+        panel.set_state({k: v for k, v in state.items() if k in WINDOW_STATE})
     workbench.view_source = panel.view_state
 
     from .md import played, restraints
-    from .regions import regions as family_sections
+    from .regions import regions as family_regions_rows
 
     # a document reopened while a run played over a protein plays it again
     unwatch = workbench.session().proteinsChanged.connect(lambda: played.restore(ctx))
     played.restore(ctx)
     undraw = restraints.draw_on(ctx, panel.overlay)
-    unregion = family_sections.attach(ctx, panel)
+    unregion = family_regions_rows.attach(ctx, panel)
 
     def closed() -> None:
         unwatch()

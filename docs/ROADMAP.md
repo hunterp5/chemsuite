@@ -1126,9 +1126,10 @@ pip extra.
    a GPU), ML charge models to avoid AmberTools' conda-only AM1-BCC, metadynamics.
 8. **Annotate** (added 2026-12-08 as Family Regions, renamed 2026-12-21). The
    structure is recognized as a family member and its landmarks are found and colored: for
-   kinases the P-loop, β3 Lys, αC helix and Glu, gatekeeper, hinge, HRD, DFG, activation loop and APE. It works offline, by aligning each
-   chain to a profile from chemsuite's own shipped seed data. The regions are listed in a
-   docked panel and kept with the document. Kinase conformation (Modi & Dunbrack) comes next,
+   kinases the P-loop, β3 Lys, αC helix and Glu, gatekeeper, hinge, HRD, DFG, activation loop
+   and APE. It works offline, by aligning each
+   chain to a profile from chemsuite's own shipped seed data. The regions are listed under their
+   chain in the Structures list and kept with the document. Kinase conformation (Modi & Dunbrack) comes next,
    then GPCRs, nuclear receptors and proteases. **Plan approved 2026-12-08** in
    [FAMILY_PLAN.md](FAMILY_PLAN.md), phases F0–F6; F0 (licences and benchmark), F1 (the Qt-free kinase
    engine), F2 (Structure ▸ Annotate: kept, colored, listed) and F3 (kinase conformation,

@@ -2583,8 +2583,10 @@ with the viewer; making the row current brings it back.
 
 **The viewer.** The structures list (tick a protein to show or hide it, a chain, ligand or group
 to include it in calculations; click a chain or ligand to select it) beside the 3D view, the gap
-between them dragged to resize as every gap in the window is. The list sits under a
-**Structures** header, as Annotate does, and clicking the header folds it.
+between them dragged to resize as every gap in the window is. Clicking the **Structures** header
+hides the list and gives its width to the 3D view; the arrow left at the window's edge brings it
+back, as **View ▸ Panels ▸ Structures List** does. Whether it is hidden is saved with the
+document. What [Annotate](#annotate) finds is listed under its chain.
 
 **The workbench's status line** runs along its own foot, not the window's status bar, since that
 is where the work was done: what just happened at the left (prepared, docked, minimized,
@@ -3785,8 +3787,8 @@ it kept, and the alignment each fit used is kept with the document.
 ### Annotate
 
 **Structure ▸ Annotate** recognizes protein kinase domains in the chains of every protein in
-the viewer, colors their landmarks on the ribbon and lists them in the **Annotate** section at
-the foot of the proteins list. It
+the viewer, colors their landmarks on the ribbon and lists them in the **Structures** list, under
+the chain they are in. It
 works offline on any structure, including a crystal structure, an AlphaFold model, a mutant or
 a fragment of the domain. Each chain is aligned to profiles built from Pfam's kinase seed
 alignments (Pkinase and PK_Tyr_Ser-Thr), which ship with chemsuite.
@@ -3837,19 +3839,19 @@ shows its own.
   - BLAminus was right every time;
   - αC agrees for 99.2%.
 
-**Searching.** **Structure ▸ Annotate**, or **Search** in the section, searches every
-protein. Each protein's new results replace its old ones: the last search's colors are taken
+**Searching.** **Structure ▸ Annotate**, or **Search Again** in a domain's right-click menu,
+searches every protein and opens the list on what was found. Each protein's new results replace its old ones: the last search's colors are taken
 off first, then every region found is colored. A result is dropped if its protein was edited
 while the search ran. The status line says what was found. Results are kept with the document
 and never worked out again on opening, so an old document shows what was found when it was
 saved.
 
-**The section** appears under the proteins list once something has been found; its header
-folds it, and the divider above it sets its height. It lists protein · chain, then each domain
-(family, E-value, numbering), then its regions:
-- **Each region row** shows the region's color swatch, its residues as runs (`G50–G55`) and a
-  note.
-- **A ⚠ note** flags:
+**The rows.** Each domain found is a row under its chain, named by its family and conformation; a
+chain with two domains has two. Point at it for its residues, profile, E-value and identity to
+PKA. It opens to its regions:
+- **Each region row** has a swatch in the region's color, its name and, at the right, its residues
+  as runs (`G50–G55`).
+- **A ⚠** marks a region with a note, which its tooltip gives:
   - a motif with other letters than the usual ones, such as `YRDLKPEN for HRDxxxxN` (PKA
     has YRD) or `ALE for APE`. The motif only informs and never rejects a hit;
   - residues aligned to the region but not modeled (`not modeled: 17`, a disordered activation
@@ -3859,17 +3861,20 @@ folds it, and the divider above it sets its height. It lists protein · chain, t
   ⚠ **sequence changed**, and its regions cannot be colored until it is searched again.
 
 **Coloring and selecting.**
-- **Tick a region** to color its ribbon. Only the ribbon changes: side chains and every other
-  atom keep their own colors, so a pocket stays readable. Untick it to give the ribbon back the
-  color it had.
+- **Click a region's swatch** to color its ribbon: filled is colored, an outline is not. The
+  space bar does the same for the current row. Only the ribbon changes: side chains and every other
+  atom keep their own colors, so a pocket stays readable. Click it again to give the ribbon back
+  the color it had.
   - A color you give a residue afterwards shows on its ribbon too, in place of the region's.
   - A region inside another (the αC Glu in the αC helix, the APE in the activation loop)
-    shows over it, both stay ticked, and unticking the inner one gives back the outer one's
-    color.
-- **Show All** colors every region, outer ones first, so nested ones show over them. **Hide
-  All** takes them all away.
-- **The boxes follow the colors.** Coloring by a scheme over a region unticks it.
-- **Click** a region to select its residues; **double-click** to frame them.
+    shows over it; both swatches stay filled, and taking the inner color off gives back the
+    outer one's.
+- **The domain's swatch** colors all of its regions, or takes them all away; it is half filled
+  when only some are colored. Outer regions are colored first, so nested ones show over them.
+- **The swatches follow the colors.** Coloring by a scheme over a region empties its swatch.
+- **Click** a region or domain to select its residues (Shift adds, Ctrl or Cmd toggles);
+  **double-click** to frame them. Its row is highlighted while all of them are selected. The
+  right-click menu has **Select**, **Frame** and **Show Color** or **Hide Color**.
 - **Saved with the document.** The colors and the regions are saved with the document. A document
   from before regions colored the ribbon alone opens with its regions' colors moved from the
   carbons to the ribbon.
