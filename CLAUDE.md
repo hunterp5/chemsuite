@@ -176,6 +176,8 @@ user asks.
 - Fetched structures (A6, 2026-12-01): AlphaFold DB models are CC-BY-4.0 and PDB-REDO's files
   are copyright-free with credit to PDB-REDO and the original authors; both are fetched on
   request only, never shipped, and the credit is kept in the structure's `meta`.
+  Data computed from AlphaFold models may ship with credit in a NOTICE, as Annotate's nuclear
+  receptor LBD and trypsin-like profiles do (2026-12-21); the models themselves never do.
 - 3D pharmacophores (H0, 2026-12-01, `docs/PHARMACOPHORE_PLAN.md`): chemsuite's own Qt-free
   engine (`chemsuite/pharmacophore/`) on numpy, scipy and numba, with RDKit for perception only.
   **CDPKit is a benchmark comparator, never the engine** (no wheel on Windows 3.11/3.13, macOS
