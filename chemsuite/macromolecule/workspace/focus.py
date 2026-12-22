@@ -115,6 +115,7 @@ def on_pose(session, protein: str, mol, oid: int | None = None, sidechains: str 
         altlocs={} if replaced.any() else dict(shown.altlocs),
         deferred=session.deferred,
         hidden_kinds=shown.hidden_kinds,
+        show_strength=shown.show_strength,
     )
     display.show(~mine, scenes.HIDDEN)
     display.show(mine, scenes.STICK)

@@ -198,7 +198,41 @@ def test_describe(kinase) -> None:
     found = _found(kinase, "ATP")
     k = int(np.flatnonzero(found.kind == it.METAL)[0])
     text = it.describe(kinase, found, k)
-    assert text.startswith("Metal  E/ATP 355/O") and text.endswith(" Å")
+    assert text.startswith("Metal  E/ATP 355/O")
+    assert text.endswith(f" Å  strength {found.strength[k]:.2f}")
+
+
+def test_strength_runs_from_the_typical_distance_to_the_cut_off() -> None:
+    for kind in it.TYPICAL:
+        typical, cutoff = it.TYPICAL[kind], it.CUTOFF[kind]
+        assert it.strength(kind, typical - 0.3) == it.strength(kind, typical) == 1.0
+        assert it.strength(kind, cutoff) == 0.0
+        assert it.strength(kind, (typical + cutoff) / 2) == pytest.approx(0.5)
+    # the angle a kind is judged on scales it, from 1 straight on to 0 at its cut-off
+    assert it.strength(it.HBOND, 2.8, angle=180.0) == 1.0
+    assert it.strength(it.HBOND, 2.8, angle=it.HBOND_DHA_MIN) == 0.0
+    assert it.strength(it.HALOGEN, 3.0, angle=160.0) == pytest.approx(0.5)
+
+
+def test_every_interaction_found_has_a_strength(kinase, thrombin) -> None:
+    for s, name in ((kinase, "ATP"), (thrombin, "0G6")):
+        found = _found(s, name)
+        assert len(found.strength) == len(found)
+        assert (found.strength >= 0).all() and (found.strength <= 1).all()
+        assert (found.strength > 0.5).any()
+    # the S1 salt bridge at 2.68 Å is inside its typical distance
+    salt = _found(thrombin, "0G6")
+    assert salt.strength[salt.kind == it.SALT_BRIDGE].tolist() == [1.0]
+
+
+def test_a_stack_is_judged_by_its_arrangements_distance() -> None:
+    s = io.parse(_STACK, "pdb")  # face to face, 3.7 Å apart
+    found = _found(s, "BNZ")
+    assert found.strength[found.kind == it.PI_STACK].tolist() == [1.0]
+    raised = s.with_coords(s.coords + np.where(s.res_name[s.residue_of] == "BNZ", 1, 0)
+                           [None, :, None] * np.array([0.0, 0.0, 1.0], np.float32))  # fmt: skip
+    found = _found(raised, "BNZ")  # 4.7 Å: (5.5 - 4.7) / (5.5 - 3.8) of the way
+    assert found.strength[found.kind == it.PI_STACK][0] == pytest.approx(0.8 / 1.7, abs=1e-3)
 
 
 def test_a_display_shows_and_saves_its_interactions(kinase) -> None:
@@ -213,6 +247,15 @@ def test_a_display_shows_and_saves_its_interactions(kinase) -> None:
     assert set(np.unique(scene.lines.owner)) == set(found.a.tolist())
     hbond = np.array(it.COLOURS[it.HBOND], np.float32)
     assert np.isclose(scene.lines_look[:, :3], hbond).all(axis=1).any()
+    # strength collars join the lines, owned by the same query atoms, and are saved
+    dashes = len(scene.lines)
+    shown.show_strength = True
+    worn = compose([shown])
+    assert len(worn.lines) > dashes and len(worn.lines_look) == len(worn.lines)
+    assert set(np.unique(worn.lines.owner)) == set(found.a.tolist())
+    again = Display("1ATP", "1ATP", kinase)
+    again.set_state(shown.state())
+    assert again.show_strength
     again = Display("1ATP", "1ATP", kinase)
     again.set_state(shown.state())
     assert np.array_equal(again.query, shown.query)

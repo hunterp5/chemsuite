@@ -315,6 +315,16 @@ def _interactions(menu: QMenu, session: WorkbenchSession) -> None:
     shown.setToolTip(
         "Show the interactions of the selection, or of every ligand when nothing is selected"
     )
+    strength = menu.addAction(
+        "Show Strength",
+        lambda: session.show_interaction_strength(not session.interaction_strength_shown),
+    )
+    strength.setCheckable(True)
+    strength.setChecked(session.interaction_strength_shown)
+    strength.setToolTip(
+        "A collar on each interaction line, longer the nearer it is to its type's ideal "
+        "distance and angle (0 to 1; compares interactions of one type, not an energy)"
+    )
     menu.addSeparator()
     for kind, title in contacts.NAMES.items():
         action = menu.addAction(

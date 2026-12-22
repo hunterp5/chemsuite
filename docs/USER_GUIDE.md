@@ -2692,7 +2692,18 @@ aligned.
   (light blue). π-stacking and cation–π lines run to the ring's center; a hydrophobic contact
   runs between the two closest carbons, one line per pair of residues, and none for two
   residues already π-stacked (the stack is their contact, drawn once). Point at an atom to read
-  its interactions at the right of the workbench's status line.
+  its interactions, each with its distance and strength, at the right of the workbench's status
+  line.
+  **Display ▸ Interactions ▸ Show Strength** puts a collar on the middle of each line, in its
+  type's color, longer the stronger the interaction (1.2 Å at full strength, never more than
+  most of a short line; none at 0). The strength runs from 0 to 1 and is judged on geometry
+  alone: 1 at or inside the type's usual distance (2.8 Å for hydrogen bonds, salt bridges and
+  water-bridge legs, 3.5 Å for hydrophobic contacts and cation–π, 3.0 Å for halogen bonds, 2.1
+  Å for metal contacts, 3.8 Å face to face or 5.0 Å edge to face for π-stacking), falling
+  evenly to 0 at the distance cut-off that admits it. A hydrogen bond whose hydrogen is placed
+  is also scaled by its D–H···A angle (1 at 180°, 0 at 100°), and a halogen bond by its C–X···A
+  angle (1 at 180°, 0 at 140°). It ranks interactions of one type; it is not an energy, and
+  strengths of different types do not compare. The choice is saved with the session.
   **Display ▸ Interactions ▸** ticks which of these kinds are drawn (all, at first), on every
   structure; the choice is saved with the session and kept through Prepare and other edits.
   Ligands to Table, Interactions to Table and the interaction fingerprint still count every kind.

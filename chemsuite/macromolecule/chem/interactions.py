@@ -39,6 +39,13 @@ partners to be one a water can make (PLIP's 71–140°, :func:`_water_bridges`).
 PLIP (Salentin et al. 2015). Hydrophobic contacts and charged pairs keep only the closest pair
 per residue pair, so a pocket does not fill with lines, and two residues π-stacked have no
 hydrophobic contact besides: the stack is drawn once, between the rings' centers.
+
+Each interaction has a **strength** from 0 to 1 (:func:`strength`), from its geometry alone: 1
+at or inside its kind's typical distance (:data:`TYPICAL`), falling in a straight line to 0 at
+the cut-off that admits it, and multiplied by the same ramp on the angle the kind is judged on
+(D–H···A where the donor's hydrogen is placed, C–X···A for a halogen bond) from its cut-off up to
+180°. A π-stack's typical distance is its arrangement's: face to face or edge to face. It ranks
+an interaction against others of its kind; it is not an energy, and kinds do not compare.
 """
 
 from __future__ import annotations
@@ -106,6 +113,16 @@ WATER_MAX = 3.5
 WATER_OMEGA_MIN, WATER_OMEGA_MAX = 71.0, 140.0
 WATER_THETA_MIN = 100.0
 NEAR = 7.0  # partners are looked for this far from the query
+#: each kind's typical distance, Å (heavy atom to heavy atom, a ring's center for π): an
+#: interaction this close or closer has strength 1 (chemsuite's choice, from the usual contact
+#: distances, not a fitted value); a π-stack's is face to face unless it is edge to face
+PI_FACE, PI_EDGE = 3.8, 5.0  # a π-stack's typical center distance, face to face, edge to face
+TYPICAL = {HBOND: 2.8, SALT_BRIDGE: 2.8, PI_STACK: PI_FACE, CATION_PI: 3.5, HYDROPHOBIC: 3.5,
+           HALOGEN: 3.0, METAL: 2.1, WATER_BRIDGE: 2.8}  # fmt: skip
+#: where each kind's strength reaches 0: the cut-off that admits it
+CUTOFF = {HBOND: HBOND_MAX, SALT_BRIDGE: SALT_BRIDGE_MAX, PI_STACK: PI_STACK_MAX,
+          CATION_PI: CATION_PI_MAX, HYDROPHOBIC: HYDROPHOBIC_MAX, HALOGEN: HALOGEN_MAX,
+          METAL: METAL_MAX, WATER_BRIDGE: WATER_MAX}  # fmt: skip
 
 # Amino-acid features by atom name ("*": every amino acid)
 _DONORS = {"*": {"N"}, "ARG": {"NE", "NH1", "NH2"}, "ASN": {"ND2"}, "GLN": {"NE2"},
@@ -176,15 +193,22 @@ class Interactions:
     #: float32 (m,): what the interaction measures — the length of the line, except that a
     #: hydrogen bond's is the donor–acceptor distance its cut-offs bound, not H···A
     distance: np.ndarray
+    #: float32 (m,): how near each is to its kind's ideal geometry, 0 to 1 (:func:`strength`)
+    strength: np.ndarray
 
     @classmethod
     def empty(cls) -> Interactions:
         return cls(np.zeros(0, np.int8), np.zeros(0, np.int64), np.zeros(0, np.int64),
                    np.zeros((0, 3), np.float32), np.zeros((0, 3), np.float32),
-                   np.zeros(0, np.float32))  # fmt: skip
+                   np.zeros(0, np.float32), np.zeros(0, np.float32))  # fmt: skip
 
     def __len__(self) -> int:
         return len(self.kind)
+
+    def subset(self, keep: np.ndarray) -> Interactions:
+        """The interactions *keep* (a bool mask or indices) picks."""
+        return Interactions(self.kind[keep], self.a[keep], self.b[keep], self.start[keep],
+                            self.end[keep], self.distance[keep], self.strength[keep])  # fmt: skip
 
     def counts(self) -> dict[int, int]:
         kinds, counts = np.unique(self.kind, return_counts=True)
@@ -192,9 +216,29 @@ class Interactions:
 
 
 def describe(structure: Structure, found: Interactions, k: int) -> str:
-    """One interaction in words: ``Hydrogen Bond  ATP E355 N6 – GLU E121 O  2.9 Å``."""
+    """One interaction in words: ``Hydrogen Bond  ATP E355 N6 – GLU E121 O  2.9 Å  0.86``."""
     return (f"{NAMES[int(found.kind[k])]}  {structure.atom_label(int(found.a[k]))} – "
-            f"{structure.atom_label(int(found.b[k]))}  {found.distance[k]:.1f} Å")  # fmt: skip
+            f"{structure.atom_label(int(found.b[k]))}  {found.distance[k]:.1f} Å  "
+            f"strength {found.strength[k]:.2f}")  # fmt: skip
+
+
+def ramp(value: float, best: float, worst: float) -> float:
+    """1 at *best* or better, 0 at *worst* or beyond, a straight line between."""
+    if best == worst:
+        return 1.0
+    return float(min(max((worst - value) / (worst - best), 0.0), 1.0))
+
+
+def strength(kind: int, distance: float, angle: float | None = None,
+             typical: float | None = None) -> float:  # fmt: skip
+    """How near an interaction is to its kind's ideal geometry, 0 to 1: its *distance* from
+    *typical* (the kind's :data:`TYPICAL` by default) to its cut-off, times *angle* (degrees,
+    where the kind is judged on one: D–H···A, C–X···A) from its cut-off to 180°."""
+    near = ramp(distance, TYPICAL[kind] if typical is None else typical, CUTOFF[kind])
+    if angle is None:
+        return near
+    least = HBOND_DHA_MIN if kind == HBOND else HALOGEN_ANGLE
+    return near * ramp(-angle, -180.0, -least)
 
 
 # -- features -----------------------------------------------------------------------------------
@@ -380,24 +424,28 @@ class _Found:
     def __init__(self, structure: Structure, xyz: np.ndarray) -> None:
         self.s = structure
         self.xyz = xyz
-        self.rows: list[tuple[int, int, int, np.ndarray, np.ndarray, float]] = []
+        self.rows: list[tuple[int, int, int, np.ndarray, np.ndarray, float, float]] = []
 
-    def add(self, kind: int, a: int, b: int, start=None, end=None, distance=None) -> None:
+    def add(self, kind: int, a: int, b: int, start=None, end=None, distance=None,
+            angle: float | None = None, typical: float | None = None) -> None:  # fmt: skip
         """*start* and *end* move where the line is drawn (a ring's centre, a hydrogen bond's
-        hydrogen); *distance* is what it measures, the length of the line by default."""
+        hydrogen); *distance* is what it measures, the length of the line by default; *angle*
+        and *typical* go to its :func:`strength`."""
         start = self.xyz[a] if start is None else start
         end = self.xyz[b] if end is None else end
         length = float(np.linalg.norm(end - start)) if distance is None else float(distance)
-        self.rows.append((kind, a, b, start, end, length))
+        score = strength(kind, length, angle, typical)
+        self.rows.append((kind, a, b, start, end, length, score))
 
     def result(self) -> Interactions:
         if not self.rows:
             return Interactions.empty()
-        kind, a, b, start, end, distance = zip(*self.rows, strict=True)
+        kind, a, b, start, end, distance, score = zip(*self.rows, strict=True)
         start, end = np.array(start, np.float32), np.array(end, np.float32)
         return Interactions(np.array(kind, np.int8), np.array(a, np.int64),
                             np.array(b, np.int64), start, end,
-                            np.array(distance, np.float32))  # fmt: skip
+                            np.array(distance, np.float32),
+                            np.array(score, np.float32))  # fmt: skip
 
 
 def _pairs(xyz, first, second, cutoff: float):
@@ -477,7 +525,8 @@ def _hbonds(found: _Found, q: Features, p: Features, neighbours, bonded, hydroge
                     # the line starts where the bond does: at the hydrogen
                     start, end = (xyz[h], xyz[j]) if query_donates else (xyz[i], xyz[h])
                     seen.add((i, j))
-                    found.add(HBOND, i, j, start, end, distance=d)
+                    angle = _angle(xyz[donor], xyz[h], xyz[acceptor])
+                    found.add(HBOND, i, j, start, end, distance=d, angle=angle)
                     continue
                 if not _free_rotor(found.s, neighbours, hydrogens, donor):
                     continue
@@ -525,7 +574,8 @@ def _stacking(found: _Found, mine, theirs) -> None:
             angle = float(np.degrees(np.arccos(min(abs(float(n1 @ n2)), 1.0))))
             offset = min(_offset(c2, c1, n1), _offset(c1, c2, n2))
             if offset <= PI_OFFSET_MAX and (angle < PI_PARALLEL or angle > PI_T_SHAPED):
-                found.add(PI_STACK, ring[0], other[0], c1, c2)
+                typical = PI_FACE if angle < PI_PARALLEL else PI_EDGE
+                found.add(PI_STACK, ring[0], other[0], c1, c2, typical=typical)
 
 
 def _cation_pi(found: _Found, cations: dict[int, int], rings, query_is_cation: bool) -> None:
@@ -570,8 +620,9 @@ def _halogens(found: _Found, halogens, acceptors, neighbours, query_is_donor: bo
     xyz = found.xyz
     for x, a, _d in _pairs(xyz, halogens, acceptors, HALOGEN_MAX):
         carbons = [n for n in neighbours.get(x, ()) if found.s.element[n] == 6]
-        if carbons and _angle(xyz[carbons[0]], xyz[x], xyz[a]) >= HALOGEN_ANGLE:
-            found.add(HALOGEN, *((x, a) if query_is_donor else (a, x)))
+        angle = _angle(xyz[carbons[0]], xyz[x], xyz[a]) if carbons else 0.0
+        if angle >= HALOGEN_ANGLE:
+            found.add(HALOGEN, *((x, a) if query_is_donor else (a, x)), angle=angle)
 
 
 def _metals(found: _Found, q: Features, p: Features) -> None:

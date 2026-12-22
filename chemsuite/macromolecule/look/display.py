@@ -58,6 +58,7 @@ from ..chem import interactions as contacts
 from ..structure.fetch import holds_plddt
 from ..structure.model import AMINO, NUCLEIC, Structure
 from . import cartoon as cartoons
+from . import collars as collaring
 from . import colours as schemes
 from . import mesh as meshes
 from . import scene as scenes
@@ -99,6 +100,8 @@ class Display:
     hydrogens: str = POLAR_H  # which hydrogens are drawn: all, polar, none
     #: interaction kinds (:mod:`..chem.interactions`) left out of the drawing
     hidden_kinds: frozenset[int] = frozenset()
+    #: whether each interaction line wears a collar as long as its strength
+    show_strength: bool = False
     #: a run's frames playing over the structure (float32 (k, n, 3), the structure's atom
     #: order), the one shown, the simulated time between two, and the run's key; None when no
     #: run plays
@@ -394,10 +397,7 @@ class Display:
         found = self._part("interactions")
         if not self.hidden_kinds or not len(found):
             return found
-        keep = ~np.isin(found.kind, list(self.hidden_kinds))
-        return contacts.Interactions(found.kind[keep], found.a[keep], found.b[keep],
-                                     found.start[keep], found.end[keep],
-                                     found.distance[keep])  # fmt: skip
+        return found.subset(~np.isin(found.kind, list(self.hidden_kinds)))
 
     def flags(self) -> np.ndarray:
         return scenes.flags(self.structure.n_atoms, selected=self.selected, ghost=self.ghost)
@@ -424,7 +424,7 @@ class Display:
         whose element changed takes its scheme's colour."""
         s, o = self.structure, old.structure
         self.visible, self.scheme, self.hydrogens = old.visible, old.scheme, old.hydrogens
-        self.hidden_kinds = old.hidden_kinds
+        self.hidden_kinds, self.show_strength = old.hidden_kinds, old.show_strength
         self.model = old.model if old.model < self.n_models else 0
         source = o.indices(s.uid)  # each atom's index in the old structure, or -1
         kept = source >= 0
@@ -461,6 +461,7 @@ class Display:
             "ribbon": runs(self.ribbon),
             "interactions": runs(self.query.astype(np.uint8)),
             "hidden_interactions": sorted(self.hidden_kinds),
+            "interaction_strength": self.show_strength,
             "custom_colours": runs(self._custom_colours()),
         }
 
@@ -506,6 +507,7 @@ class Display:
         self.hidden_kinds = frozenset(
             k for k in (hidden if isinstance(hidden, list) else []) if k in contacts.NAMES
         )
+        self.show_strength = state.get("interaction_strength") is True
         scheme = str(state.get("scheme", self.scheme))
         self.scheme = scheme if scheme in schemes.SCHEMES else schemes.ELEMENT
         self.colours = schemes.colour(self.structure, self.scheme)
@@ -609,7 +611,7 @@ def compose(displays: list[Display] | tuple[Display, ...]) -> Scene:
     pick_atoms = _cat([t + o for t, o in zip(traces, atom_offsets, strict=False)], np.int64)
     pick_centres = _cat([d.xyz[t] for d, t in zip(shown, traces, strict=True)], np.float32, 3)
     found = tuple(d.interactions() for d in shown)
-    lines, lines_look = interaction_lines(found, atom_offsets)
+    lines, lines_look = interaction_lines(found, atom_offsets, [d.show_strength for d in shown])
     return Scene(
         displays=shown,
         atom_offsets=atom_offsets,
@@ -627,9 +629,11 @@ def compose(displays: list[Display] | tuple[Display, ...]) -> Scene:
     )
 
 
-def interaction_lines(found, atom_offsets) -> tuple[meshes.Mesh, np.ndarray]:
-    """Dashed lines for the interactions, coloured by kind; each line is owned by its
-    query atom, so hovering that atom lights its lines."""
+def interaction_lines(found, atom_offsets, strengths=()) -> tuple[meshes.Mesh, np.ndarray]:
+    """Dashed lines for the interactions, coloured by kind, and where a display's
+    *strengths* is on, a collar on each line as long as its strength (:func:`collars.
+    strength_collars`); each line and collar is owned by its query atom, so hovering that atom
+    lights them."""
     found = [f for f in found]
     if not any(len(f) for f in found):
         return meshes.Mesh.empty(), np.zeros((0, meshes.LOOK_FLOATS), np.float32)
@@ -637,12 +641,23 @@ def interaction_lines(found, atom_offsets) -> tuple[meshes.Mesh, np.ndarray]:
     ends = np.concatenate([f.end for f in found])
     owners = np.concatenate([f.a + o for f, o in zip(found, atom_offsets, strict=False)])
     kinds = np.concatenate([f.kind for f in found])
+    on = list(strengths) or [False] * len(found)
+    worn = np.concatenate([np.full(len(f), bool(w)) for f, w in zip(found, on, strict=True)])
     lines = meshes.dashes(starts, ends)
+    line = lines.owner  # each vertex's interaction
+    if worn.any():
+        strength = np.concatenate([f.strength for f in found])
+        picked = np.flatnonzero(worn)
+        rings = collaring.cylinders(*collaring.strength_collars(
+            starts[picked], ends[picked], strength[picked]))  # fmt: skip
+        lines = meshes.join([lines, meshes.Mesh(rings.vertices, rings.triangles,
+                                                picked[rings.owner])])  # fmt: skip
+        line = lines.owner
     palette = np.array([(*contacts.COLOURS[k], 1.0) for k in sorted(contacts.COLOURS)],
                        np.float32)  # fmt: skip
     look = np.zeros((len(lines), meshes.LOOK_FLOATS), np.float32)
-    look[:, :4] = palette[kinds[lines.owner]]
-    return meshes.Mesh(lines.vertices, lines.triangles, owners[lines.owner]), look
+    look[:, :4] = palette[kinds[line]]
+    return meshes.Mesh(lines.vertices, lines.triangles, owners[line]), look
 
 
 def relook(scene: Scene) -> Scene:

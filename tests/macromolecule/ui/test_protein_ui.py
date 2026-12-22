@@ -735,13 +735,26 @@ def test_interactions_of_the_ligands_or_the_selection(panel) -> None:
     assert len(session.scene.lines) == 0
 
 
+def test_show_strength_puts_collars_on_the_interaction_lines(panel) -> None:
+    session = panel.session
+    session.show_interactions()
+    dashes = len(session.scene.lines)
+    strength = action_in(interactions_menu(panel), "Show Strength")
+    assert not strength.isChecked()
+    strength.trigger()
+    assert action_in(interactions_menu(panel), "Show Strength").isChecked()
+    assert session.display("1ATP").show_strength and len(session.scene.lines) > dashes
+    action_in(interactions_menu(panel), "Show Strength").trigger()
+    assert len(session.scene.lines) == dashes
+
+
 def test_view_interaction_types_hides_a_kind(panel) -> None:
     from chemsuite.macromolecule.chem import interactions as it
 
     session = panel.session
     session.show_interactions()
     kinds = interactions_menu(panel)
-    assert all(a.isChecked() for a in kinds.actions() if not a.isSeparator())
+    assert all(action_in(kinds, title).isChecked() for title in it.NAMES.values())
     assert it.WATER_BRIDGE in session.scene.interactions[0].kind.tolist()
     action_in(kinds, "Water Bridge").trigger()
     assert not session.interaction_kind_shown(it.WATER_BRIDGE)

@@ -595,6 +595,17 @@ class WorkbenchSession:
         self.touched()
         self._changed(rebuilt=True)
 
+    @property
+    def interaction_strength_shown(self) -> bool:
+        return any(d.show_strength for d in self.displays)
+
+    def show_interaction_strength(self, on: bool) -> None:
+        """Put a collar on each interaction line as long as its strength, or take them off."""
+        for shown in self.displays:
+            shown.show_strength = on
+        self.touched()
+        self._changed(rebuilt=True)
+
     def interactions_of(self, protein: str, atom: int) -> list[str]:
         """The shown interactions this atom takes part in, in words."""
         from chemsuite.macromolecule.chem.interactions import describe as say

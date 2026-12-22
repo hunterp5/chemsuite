@@ -4,7 +4,15 @@ from __future__ import annotations
 
 import numpy as np
 
-from chemsuite.macromolecule.look.collars import NO_OWNER, collars, cylinders, drawn
+from chemsuite.macromolecule.look.collars import (
+    NO_OWNER,
+    STRENGTH_LENGTH,
+    STRENGTH_SHARE,
+    collars,
+    cylinders,
+    drawn,
+    strength_collars,
+)
 from chemsuite.molview.collars import PICKED, SPAN
 
 
@@ -38,3 +46,14 @@ def test_the_drawn_collars_own_no_atom_and_take_their_colors() -> None:
     assert np.allclose(look[:, :4], [1.0, 0.0, 0.0, 1.0]) and (look[:, 4] == 0).all()
     empty, none = drawn(np.zeros((0, 3)), np.zeros((0, 3)), np.zeros(0), [])
     assert not len(empty) and none.shape == (0, 5)
+
+
+def test_a_stronger_interaction_wears_a_longer_collar_on_its_lines_middle() -> None:
+    starts = np.zeros((4, 3))
+    ends = np.array([[4.0, 0, 0], [4.0, 0, 0], [4.0, 0, 0], [1.0, 0, 0]])
+    a, b, radii = strength_collars(starts, ends, np.array([1.0, 0.5, 0.0, 1.0]))
+    length = np.linalg.norm(b - a, axis=1)
+    assert np.allclose(length[:3], [STRENGTH_LENGTH, STRENGTH_LENGTH / 2, 0.0])
+    assert np.isclose(length[3], STRENGTH_SHARE)  # never more than most of a short line
+    assert np.allclose((a + b) / 2, (starts + ends) / 2) and (radii > 0).all()
+    assert len(np.unique(cylinders(a, b, radii).owner)) == 3  # strength 0: no collar

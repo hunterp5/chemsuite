@@ -117,3 +117,29 @@ def drawn(
         look[:, 3] = 1.0
     unowned = meshes.Mesh(made.vertices, made.triangles, np.full(len(made), NO_OWNER, np.int64))
     return unowned, look
+
+
+#: an interaction's strength collar: its length at strength 1 (Å), the most of its line it
+#: covers, and its radius
+STRENGTH_LENGTH = 1.2
+STRENGTH_SHARE = 0.8
+STRENGTH_RADIUS = 0.12
+
+
+def strength_collars(
+    starts: np.ndarray, ends: np.ndarray, strength: np.ndarray
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """For interaction lines from *starts* to *ends* (k, 3): a collar around each line's middle
+    whose length is its *strength* (0 to 1) times :data:`STRENGTH_LENGTH`, never more than
+    :data:`STRENGTH_SHARE` of the line, so a stronger interaction wears a longer collar. Each
+    collar's two ends and radius; one of strength 0 has no length, and :func:`cylinders` leaves
+    it out."""
+    a = np.asarray(starts, np.float64).reshape(-1, 3)
+    b = np.asarray(ends, np.float64).reshape(-1, 3)
+    axis = b - a
+    length = np.linalg.norm(axis, axis=1)
+    want = np.clip(np.asarray(strength, np.float64).reshape(-1), 0.0, 1.0) * STRENGTH_LENGTH
+    span = np.minimum(want, length * STRENGTH_SHARE)
+    half = axis / np.maximum(length, 1e-9)[:, None] * (span / 2)[:, None]
+    middle = (a + b) / 2
+    return middle - half, middle + half, np.full(len(a), STRENGTH_RADIUS)
