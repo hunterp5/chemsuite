@@ -3853,14 +3853,15 @@ it kept, and the alignment each fit used is kept with the document.
 
 ### Annotate
 
-**Structure ▸ Annotate** recognizes protein kinases, class A GPCRs, nuclear receptors and three
-families of proteases in the chains of every protein in the viewer, colors their landmarks on the ribbon and lists them in the
-**Structures** list, under the chain they are in. It works offline on any structure, including a
-crystal structure, an AlphaFold model, a mutant or a fragment of the domain. Each chain is aligned
+**Structure ▸ Annotate** recognizes protein kinases, GPCRs of classes A, B and C, nuclear receptors
+and three families of proteases in the chains of every protein in the viewer, colors their
+landmarks on the ribbon and lists them in the **Structures** list, under the chain they are in. It
+works offline on any structure, including a crystal structure, an AlphaFold model, a mutant or a fragment of the domain. Each chain is aligned
 to profiles that ship with chemsuite. A chain can hold several domains, of one family (JAK's JH2
 and JH1) or of different ones; where two families fit the same stretch, the better match is kept.
 
-For the families below other than GPCRs, a chain is a member when its E-value is 1e-5 or lower.
+For the families below other than class A and B2 GPCRs, a chain is a member when its E-value is
+1e-5 or lower.
 
 **Protein kinases.**
 - **Membership.** A chain is a member when its E-value against Pfam's kinase seed alignments
@@ -3885,8 +3886,9 @@ For the families below other than GPCRs, a chain is a member when its E-value is
 
 **Class A GPCRs.**
 - **Membership.** A chain is a member when its E-value is 1e-10 or lower against a profile of 159
-  human receptors aligned by GPCRdb. Class B, C and F receptors are not found. Olfactory receptors
-  are found as class A, and so may a few taste and vomeronasal receptors be.
+  human receptors aligned by GPCRdb. Class F receptors (Frizzled, Smoothened) are not
+  found. Olfactory receptors are found as class A, and so may a few taste and vomeronasal receptors
+  be.
 - **Numbering.** Ballesteros–Weinstein: in each helix the most conserved residue is x.50 and the
   others are counted from it along the chain. A region's row shows the numbers after its residues
   (`D130–Y132 · 3.49–3.51`). These are the sequence-based numbers, not GPCRdb's
@@ -3900,6 +3902,23 @@ For the families below other than GPCRs, a chain is a member when its E-value is
   GPCRdb's number. The x.50 residues are right 97.7% of the time, DRY, CWxP and NPxxY 99.2%, and
   the PIF triad 96.4%. TM5 is the weakest helix (about 85%): in receptors with no P5.50, such as
   the prostanoid receptors, it can be off by a residue or two.
+
+**Class B and C GPCRs.** They are found and numbered as class A receptors are, fused proteins
+included, but each class has its own numbering: 3.50 in class B is not the residue that 3.50 is in
+class A. Only the transmembrane part is marked, not the large extracellular domains.
+- **Class B1 (secretin),** such as GLP-1R, in Wootten's numbering: TM1–TM7, H8, the loops, W4.50,
+  the PxxG kink of TM6 (6.47–6.50) and the HETY network (H2.50, E3.50, T6.42, Y7.57).
+- **Class B2 (adhesion),** in the same numbering: TM1–TM7, the loops and W6.53, the toggle switch
+  that reads the tethered agonist. A chain is a member when its E-value is 1e-7 or lower.
+- **Class C,** such as the mGlu, GABA-B and calcium-sensing receptors, in Pin's numbering: TM1–TM7,
+  the loops, and the allosteric pocket (what lies within 5 Å of mavoglurant in mGlu5, 4OO9). The
+  usual mGlu motifs, such as W6.50, do not hold across the class and are not marked.
+- **Accuracy.** Measured on human receptors left out of the profiles, every one is found.
+  - **Class B1:** 97.5% of helix residues get GPCRdb's number, and every x.50 and landmark does.
+  - **Class B2:** 94% of helix residues, 97% of the x.50 residues and 31 of 33 W6.53.
+  - **Class C:** 93% of helix residues, 97% of the x.50 residues and 99% of the pocket.
+  - **Weakest:** the most divergent receptors, such as ADGRF2, ADGRV1, the sweet and umami taste
+    receptors and GPR158, where a helix can be off by several residues.
 
 **Nuclear receptors.** The DNA-binding domain (DBD) and the ligand-binding domain (LBD) are found
 separately, so a full-length receptor has two rows. Both are numbered as human ERα.
@@ -3963,8 +3982,8 @@ saved.
 
 **The rows.** Each domain found is a row under its chain, named by its family and conformation; a
 chain with two domains has two. Point at it for its residues, profile, E-value and identity to
-the family's reference protein (PKA, the human β2-adrenergic receptor, ERα, chymotrypsin, papain
-or pepsin). It opens to its regions:
+the family's reference protein (PKA, the human β2-adrenergic receptor, GLP-1R, ADGRL3, mGlu5,
+ERα, chymotrypsin, papain or pepsin). It opens to its regions:
 - **Each region row** has a swatch in the region's color, its name and, at the right, its residues
   as runs (`G50–G55`).
 - **A ⚠** marks a region with a note, which its tooltip gives:

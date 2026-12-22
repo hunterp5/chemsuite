@@ -62,6 +62,15 @@ SEED = "PF00001"
 CLAN = "CL0192"  # Pfam's GPCR_A clan: classes B, C and F, olfactory and taste receptors
 GPCRDB = "https://gpcrdb.org/services/{}/"
 CLASS_A = "Class A (Rhodopsin)"
+CLASSES = {
+    "gpcr_a": CLASS_A,
+    "gpcr_b1": "Class B1 (Secretin)",
+    "gpcr_b2": "Class B2 (Adhesion)",
+    "gpcr_c": "Class C (Glutamate)",
+}
+CLASS_F = "Class F (Frizzled)"
+SMALL = ("gpcr_b1", "gpcr_b2", "gpcr_c")  # too few receptors for a held-out half (F7)
+FOLDS = 5
 MULTIPASS = "KW-1133"  # transmembrane helix
 WORKERS = 4
 BUCKETS = ("tune", "test", "seed")
@@ -89,7 +98,8 @@ def fetch() -> None:
     cached(ROOT / "uniprot" / "P07550.fasta", "https://rest.uniprot.org/uniprotkb/P07550.fasta")
     listed = json.loads(cached(ROOT / "gpcr" / "receptors.json", GPCRDB.format("receptorlist")))
     names = [r["entry_name"] for r in listed
-             if r["species"] == "Homo sapiens" and r["receptor_class"] == CLASS_A]  # fmt: skip
+             if r["species"] == "Homo sapiens"
+             and r["receptor_class"] in (*CLASSES.values(), CLASS_F)]  # fmt: skip
 
     def one(name: str) -> str:
         try:
@@ -115,26 +125,42 @@ def truth(name: str) -> tuple[str, list[str]]:
     for r in rows:
         number = r["display_generic_number"] or ""
         helix = number.split(".")[0]
-        # helices only: GPCRdb also numbers loops (12.50, 34.50, 45.50), which this does not
-        labels.append(number.split("x")[0] if len(helix) == 1 else "")
+        # helices only: GPCRdb also numbers loops, which this does not
+        # (12.50, 34.50, 45.50) and the adhesion receptors' GAIN domain (B.S1.50)
+        labels.append(number.split("x")[0] if len(helix) == 1 and helix.isdigit() else "")
     return letters, labels
 
 
-def human_class_a() -> list[dict]:
+def human(receptor_class: str) -> list[dict]:
     listed = json.loads((ROOT / "gpcr" / "receptors.json").read_text(encoding="utf-8"))
-    return [r for r in listed
-            if r["species"] == "Homo sapiens" and r["receptor_class"] == CLASS_A]  # fmt: skip
+    mine = [r for r in listed if r["receptor_class"] == receptor_class]
+    return [r for r in mine if r["species"] == "Homo sapiens"]
+
+
+def human_class_a() -> list[dict]:
+    return human(CLASS_A)
 
 
 def bucket_of(receptor: dict, seeds: set[str]) -> str:
     return "seed" if receptor["accession"] in seeds else half(receptor["entry_name"])
 
 
-def training() -> list[str]:
+def training(key: str = "gpcr_a") -> list[str]:
     """The receptors ``scripts/build_families.py`` builds the profile from: all but the test
-    half."""
+    half of class A, and all of the classes measured by cross-validation (``gpcr_cv.py``)."""
+    if key in SMALL:
+        return [r["entry_name"] for r in human(CLASSES[key])]
     seeds = seed_members(SEED)
     return [r["entry_name"] for r in human_class_a() if bucket_of(r, seeds) != "test"]
+
+
+def other_classes(key: str, keep=lambda receptor: True) -> list[str]:
+    """The sequences a class's cutoff is set apart from: the human receptors of every other
+    class that *keep* accepts. B1 and B2 share a fold and a numbering, so neither is set apart
+    from the other: a chain both find goes to the better match."""
+    siblings = {"gpcr_b1", "gpcr_b2"} if key in ("gpcr_b1", "gpcr_b2") else {key}
+    classes = [c for k, c in CLASSES.items() if k not in siblings] + [CLASS_F]
+    return [r["sequence"] for c in classes for r in human(c) if keep(r)]
 
 
 def score(tune: bool) -> None:

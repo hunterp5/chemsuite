@@ -235,3 +235,26 @@ def test_a_receptors_row_names_its_reference_and_numbering(receptor, qtbot) -> N
     assert head.text(0).startswith("GPCR class A")
     assert "identical to human β2AR; the regions follow Ballesteros–Weinstein" in head.toolTip(0)
     assert _item(rows, "dry").data(0, RESIDUES).endswith("3.49–3.51")
+
+
+@pytest.mark.parametrize(
+    ("file", "title", "numbering", "key", "label"),
+    [
+        ("5nx2.cif.gz", "GPCR class B1 (secretin)", "class B (Wootten)", "hety", "3.50"),
+        ("4oo9.cif.gz", "GPCR class C", "class C (Pin)", "allosteric", "6.50"),
+    ],
+)
+def test_receptors_of_other_classes_are_listed_in_their_own_numbering(
+    window, qtbot, monkeypatch, file, title, numbering, key, label
+) -> None:
+    from chemsuite.app.shell import graphics
+
+    monkeypatch.setattr(graphics, "_problem", None)
+    job = tool.open_protein(ToolContext(window), [str(DATA / file)])
+    qtbot.waitUntil(lambda: not job.running, timeout=30_000)
+    rows = _searched(window, qtbot)
+    head = rows.rows()[0]
+    assert head.text(0).startswith(title)
+    assert f"follow {numbering} numbering" in head.toolTip(0)
+    assert label in place_of(_item(rows, key)).region.labels
+    assert ToolContext(window).find_panel("protein").status.text() == f"1 {title} domain found"

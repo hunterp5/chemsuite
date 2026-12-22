@@ -105,6 +105,16 @@ def test_a_class_b_receptor_would_not_pass_as_class_a() -> None:
     assert data.load("gpcr_a").threshold < 1e-8 < data.load("kinase").threshold
 
 
+def test_the_other_gpcr_classes_are_counted_from_their_own_x50s() -> None:
+    letters = {}
+    for key in ("gpcr_b1", "gpcr_b2", "gpcr_c"):
+        family = data.load(key)
+        assert "class" in family.numbering  # 3.50 is another residue in each class
+        letters[key] = "".join(family.reference[x50 - family.offset]
+                               for x50, _, _ in family.generic.values())  # fmt: skip
+    assert letters == {"gpcr_b1": "SHEWNGGV", "gpcr_b2": "SHEYNGG", "gpcr_c": "GYKLLWP"}
+
+
 @pytest.mark.parametrize("key", list(data.SHA256))
 def test_every_region_number_is_on_the_profile(key) -> None:
     """All but one or two residues of a stretch: a landmark off it could never be found."""
@@ -121,7 +131,16 @@ def test_every_region_number_is_on_the_profile(key) -> None:
 def test_the_notice_credits_gpcrdb() -> None:
     notice = (data.DATA / "NOTICE.txt").read_text(encoding="utf-8")
     assert "GPCRdb" in notice
-    for reference in ("P07550", "P03372", "P00766", "P00784", "P00791"):
+    for reference in (
+        "P07550",
+        "P43220",
+        "Q9HAR2",
+        "P41594",
+        "P03372",
+        "P00766",
+        "P00784",
+        "P00791",
+    ):
         assert reference in notice
     assert "AlphaFold" in notice  # the LBD's and trypsin's alignments are from its models
     assert "Creative Commons Attribution 4.0 International licence" in notice

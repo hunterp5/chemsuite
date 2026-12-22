@@ -160,6 +160,41 @@ def test_helices_that_would_meet_share_what_lies_between() -> None:
     assert cut["6"][2] == 13 and cut["7"][1] >= 14
 
 
+# -- GPCR classes B and C (F7) ---------------------------------------------------------------------
+def test_a_secretin_receptor_has_its_motifs_in_class_b_numbers(glp1r) -> None:
+    (domain,) = chain(search.search(glp1r), "A").domains  # and is no class A receptor
+    assert domain.family == "gpcr_b1" and domain.evalue < 1e-30 and domain.flags == ()
+    assert residues(glp1r, domain, "hety") == ["HIS180", "GLU247", "THR353", "TYR402"]
+    labels = {r.key: r.labels for r in domain.regions}
+    assert labels["hety"] == ("2.50", "3.50", "6.42", "7.57")
+    assert labels["pxxg"] == ("6.47", "6.48", "6.49", "6.50")
+    assert note(domain, "pxxg") == "ALLA for PxxG"  # stabilized: P358A, G361A
+    assert set(labels["h8"]) >= {"8.49", "8.50"}
+
+
+def test_a_class_c_receptor_has_its_pocket_and_no_lysozyme(mglu5) -> None:
+    (domain,) = chain(search.search(mglu5), "A").domains
+    assert domain.family == "gpcr_c"
+    pocket = next(r for r in domain.regions if r.key == "allosteric")
+    assert len(pocket.residues) == 23 and "6.50" in pocket.labels
+    # the file keeps UniProt's numbers, which are the reference's
+    assert [int(n) for n in mglu5.res_seq[list(pocket.residues)]] == list(pocket.numbers)
+    assert note(domain, "icl2").startswith("a fused protein left out: 161")
+    colored = [i for r in domain.regions for i in r.residues]
+    assert mglu5.res_seq[colored].max() < 1000
+
+
+def test_an_adhesion_receptor_is_told_from_a_secretin_one() -> None:
+    classes = [data.load(key) for key in ("gpcr_a", "gpcr_b1", "gpcr_b2", "gpcr_c")]
+    for family in classes:
+        found = [(f, *one) for f in classes for one in search.scan(family.reference, f)]
+        assert [f.key for f, _, _ in search.apart(found)] == [family.key]
+    adhesion = classes[2]
+    ((numbering, _),) = search.scan(adhesion.reference, adhesion)
+    labels = generic.labels(numbering, adhesion)
+    assert adhesion.reference[labels.index("6.53")] == "W"
+
+
 # -- several families in one chain ---------------------------------------------------------------
 def _hit(first: int, last: int, evalue: float) -> search.Hit:
     return search.Hit(data.load("kinase").profiles[0], 0.0, evalue, first, last)

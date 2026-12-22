@@ -7,7 +7,7 @@ Commons Zero licence (CC0 1.0): PF00069.32, PF07714.24, PF00105.25, PF00112.31, 
   Paysan-Lafosse T. et al. The Pfam protein families database: embracing AI/ML. Nucleic Acids
   Res. 2025, 53, D523-D534.
 
-Reference sequences are from UniProtKB: P05132, P07550, P03372, P00766, P00784, P00791.
+Reference sequences are from UniProtKB: P05132, P07550, P43220, Q9HAR2, P41594, P03372, P00766, P00784, P00791.
   UniProt's copyright statement, reproduced as it asks:
     We have chosen to apply the Creative Commons Attribution 4.0 International
     (CC BY 4.0) License (https://creativecommons.org/licenses/by/4.0/) to all
@@ -19,9 +19,10 @@ Reference sequences are from UniProtKB: P05132, P07550, P03372, P00766, P00784, 
   The UniProt Consortium. UniProt: the Universal Protein Knowledgebase in 2025. Nucleic Acids
   Res. 2025, 53, D609-D617.
 
-The class A GPCR profile and helices (gpcr_a.json) are computed from GPCRdb's residue tables of
-159 human receptors (their sequences are UniProtKB's), whose data is licensed under the
-Creative Commons Attribution 4.0 International licence (CC BY 4.0).
+The GPCR profiles and helices (gpcr_a.json, gpcr_b1.json, gpcr_b2.json, gpcr_c.json) are computed
+from GPCRdb's residue tables of 229 human receptors (their sequences are UniProtKB's),
+whose data is licensed under the Creative Commons Attribution 4.0 International licence
+(CC BY 4.0).
   Pandy-Szekeres G. et al. GPCRdb in 2023: state-specific structure models using AlphaFold2
   and new ligand resources. Nucleic Acids Res. 2023, 51, D395-D402.
 

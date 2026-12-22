@@ -1,6 +1,6 @@
 # Annotate: a protein colored by its family's landmarks
 
-Plan approved 2026-12-08. ROADMAP §7a, "Annotate". The phases are F0–F6 ("F" for family),
+Plan approved 2026-12-08. ROADMAP §7a, "Annotate". The phases are F0–F7 ("F" for family),
 kept apart from Alignment's A, Pharmacophores' H, Prepare's P, Loops' L, MD's D and Uni-pKa's U.
 
 **Status (2026-12-08):** F0 is measured in [families/f0-review.md](families/f0-review.md):
@@ -47,6 +47,12 @@ Gates 2–3 were revised with the user before that score.
 ([families/f5-review.md](families/f5-review.md), [families/f6-review.md](families/f6-review.md)).
 Every membership and active-site gate passes. Missed: the all-residues gate for the LBD (84.6%),
 trypsin-like (94.2%) and papain-like (94.0%), and the LBD's charge clamp (90.5%); accepted by the user.
+
+**F7 (2026-12-21): GPCR classes B1, B2 and C, done**
+([families/f7-review.md](families/f7-review.md)). Class B is two families, since the secretin
+receptors' motifs do not hold in the adhesion receptors. B1 passes every gate. Missed: B2's x.50
+(96.97%), W6.53 (31/33) and all residues (94.2%); C's x.50 (96.8%) and all residues (93.2%).
+Class F and the extracellular domains (class C's Venus flytrap) are left for later.
 
 ## Context
 
@@ -215,7 +221,7 @@ are, apart from family-specific region kinds.
 
 | Phase | Family | Pfam profiles | Regions |
 |---|---|---|---|
-| F4 | GPCRs | 7tm_1 (class A); classes B and C later | TM1–7, ICL/ECL loops, H8, DRY, CWxP, NPxxY. Ballesteros–Weinstein numbering (x.50 = the most conserved residue of each helix) is computed from the alignment |
+| F4 | GPCRs | 7tm_1 (class A); classes B and C in F7 | TM1–7, ICL/ECL loops, H8, DRY, CWxP, NPxxY. Ballesteros–Weinstein numbering (x.50 = the most conserved residue of each helix) is computed from the alignment |
 | F5 | Nuclear receptors | PF00104 LBD, PF00105 DBD; often two domains per chain | H1–H12, AF-2/H12, the β-sheet, the ligand-binding pocket lining |
 | F6 | Proteases | Trypsin PF00089, papain C1 PF00112, pepsin A1 PF00026 | Catalytic triad or dyad, oxyanion hole, S1–S4 subsites, in chymotrypsin, papain or pepsin numbering |
 

@@ -75,6 +75,18 @@ def gpcr() -> Structure:
 
 
 @pytest.fixture
+def glp1r() -> Structure:
+    """The GLP-1 receptor with a peptide agonist (5NX2): a class B1 GPCR, with P6.47 mutated."""
+    return load("5nx2.cif.gz")
+
+
+@pytest.fixture
+def mglu5() -> Structure:
+    """mGlu5 with mavoglurant and T4 lysozyme in ICL2 (4OO9): a class C GPCR."""
+    return load("4oo9.cif.gz")
+
+
+@pytest.fixture
 def thrombin() -> Structure:
     """Insertion codes, and PPACK (0G6) bound covalently to His57 and Ser195."""
     return load("1ppb.cif.gz")

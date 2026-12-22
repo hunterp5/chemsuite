@@ -76,6 +76,8 @@ THRESHOLD = 1e-5
 NULL_LENGTHS = (100, 300, 1000, 3000)
 NULL_SAMPLES = 200
 NULL_SEED = 20261209
+#: H8 is placed too rarely to be shown outside class B1 (f4-review, f7-review)
+HELICES = "1234567"
 
 #: the kinase regions in PKA's literature numbering (mouse PKA, UniProt P05132: the 0-based
 #: index into its UniProt sequence is the literature number). Extents: Knighton et al., Science
@@ -153,6 +155,71 @@ GPCR_A = {
     # all pass 1e-14 (f4-review)
     "threshold": 1e-10,
 }
+
+
+def helices(spans: tuple[tuple[int, int], ...]) -> tuple[RegionDef, ...]:
+    """TM1–TM7 and the loops between them, from the reference's own helix ends."""
+    loops = ("icl1", "ecl1", "icl2", "ecl2", "icl3", "ecl3")
+    out = []
+    for k, (first, last) in enumerate(spans, 1):
+        out.append(RegionDef(f"tm{k}", f"TM{k}", SEGMENT, first, last, TM[k - 1], segment=str(k)))
+        if k < 7:
+            out.append(RegionDef(loops[k - 1], loops[k - 1].upper(), SEGMENT, last + 1,
+                                 spans[k][0] - 1, LOOP, between=(str(k), str(k + 1))))  # fmt: skip
+    return tuple(out)
+
+
+#: GPCRs of the other classes, in their references' UniProt numbering (helix ends: GPCRdb). A
+#: motif is kept when each of its letters holds in 80% of the class's human receptors
+#: (``gpcr_cv.py letters``, f7-review).
+#: B1: the HETY network H2.50–E3.50–T6.42–Y7.57 (Cell Discov. 2024, s41421-024-00649-0), TM6's
+#: PxxG kink and W4.50, in Wootten et al.'s numbers (PNAS 2013, 110, 5211)
+GPCR_B1_REGIONS = (
+    *helices(((138, 169), (174, 206), (224, 257), (261, 292), (302, 339), (341, 371),
+              (377, 405))),
+    RegionDef("h8", "H8", SEGMENT, 406, 431, (200, 110, 170), segment="8"),
+    RegionDef("w450", "W4.50", RESIDUE, 274, 274, (0, 120, 90), "W"),
+    RegionDef("pxxg", "PxxG", MOTIF, 358, 361, (255, 200, 0), "PxxG"),
+    RegionDef("hety", "HETY network", MOTIF, 180, 402, (255, 0, 255), "HETY",
+              (180, 247, 353, 402)),
+)  # fmt: skip
+#: B2: the toggle switch W6.53 that reads the tethered agonist (Nature 2022,
+#: s41586-022-04619-y)
+GPCR_B2_REGIONS = (
+    *helices(((858, 889), (894, 917), (923, 958), (966, 989), (1006, 1040), (1048, 1073),
+              (1079, 1104))),
+    RegionDef("w653", "W6.53", RESIDUE, 1068, 1068, (255, 200, 0), "W"),
+)  # fmt: skip
+#: C: the allosteric pocket is what lies within 5 Å of mavoglurant in 4OO9 (Doré et al., Nature
+#: 2014, 511, 557; ``gpcr_cv.py pocket``); numbers after Pin et al. (Pharmacol. Ther. 2003,
+#: 98, 325)
+GPCR_C_REGIONS = (
+    *helices(((578, 604), (614, 636), (640, 673), (689, 715), (736, 761), (770, 795),
+              (797, 828))),
+    RegionDef("allosteric", "Allosteric pocket", SITE, 624, 813, (0, 210, 190), "",
+              (624, 625, 628, 651, 652, 654, 655, 658, 659, 740, 743, 744, 747, 751, 784, 785,
+               788, 802, 805, 806, 809, 810, 813)),
+)  # fmt: skip
+
+
+def gpcr_spec(key: str, letter: str, numbering: str, entry: str, accession: str, name: str,
+              regions: tuple[RegionDef, ...]) -> dict:  # fmt: skip
+    """A GPCR class whose cutoff is set apart from the other classes (:func:`set_apart`) and
+    whose E-values are for chains with a receptor's composition between TM1 and TM7: the large
+    extracellular domains would hide how greasy the helices are."""
+    return {"key": key, "title": f"GPCR class {letter}", "version": "1", "numbering": numbering,
+            "reference_name": f"human {name}", "reference": ("uniprot", f"{accession}.fasta"),
+            "offset": 1, "seeds": (), "gpcrdb": entry, "regions": regions,
+            "set_apart": True}  # fmt: skip
+
+
+GPCR_B1 = gpcr_spec("gpcr_b1", "B1 (secretin)", "class B (Wootten)", "glp1r_human", "P43220",
+                    "GLP-1R", GPCR_B1_REGIONS)  # fmt: skip
+GPCR_B2 = gpcr_spec("gpcr_b2", "B2 (adhesion)", "class B (Wootten)", "agrl3_human", "Q9HAR2",
+                    "ADGRL3", GPCR_B2_REGIONS)  # fmt: skip
+GPCR_B1["helices"] = "12345678"
+GPCR_C = gpcr_spec("gpcr_c", "C", "class C (Pin)", "grm5_human", "P41594", "mGlu5",
+                   GPCR_C_REGIONS)  # fmt: skip
 
 #: nuclear receptor regions in human ERα's UniProt numbering (P03372), the literature's own.
 #: The DBD: its zinc ligands, the P- and D-boxes (Schwabe et al., Cell 1993, 75, 567) and the
@@ -285,7 +352,8 @@ PEPSIN = {
     "seeds": ("PF00026",),
     "regions": PEPSIN_REGIONS,
 }
-SPECS = {s["key"]: s for s in (KINASE, GPCR_A, NR_DBD, NR_LBD, TRYPSIN, PAPAIN, PEPSIN)}
+SPECS = {s["key"]: s for s in (KINASE, GPCR_A, GPCR_B1, GPCR_B2, GPCR_C, NR_DBD,
+                                      NR_LBD, TRYPSIN, PAPAIN, PEPSIN)}  # fmt: skip
 
 NOTICE = """\
 chemsuite's family data (the *.json files beside this notice)
@@ -327,9 +395,10 @@ the models is included.
 
 """,
     "gpcrdb": """\
-The class A GPCR profile and helices (gpcr_a.json) are computed from GPCRdb's residue tables of
-{receptors} human receptors (their sequences are UniProtKB's), whose data is licensed under the
-Creative Commons Attribution 4.0 International licence (CC BY 4.0).
+The GPCR profiles and helices (gpcr_a.json, gpcr_b1.json, gpcr_b2.json, gpcr_c.json) are computed
+from GPCRdb's residue tables of {receptors} human receptors (their sequences are UniProtKB's),
+whose data is licensed under the Creative Commons Attribution 4.0 International licence
+(CC BY 4.0).
   Pandy-Szekeres G. et al. GPCRdb in 2023: state-specific structure models using AlphaFold2
   and new ligand resources. Nucleic Acids Res. 2023, 51, D395-D402.
 
@@ -469,12 +538,37 @@ def with_reference(rows: list[str], ref_row: str) -> list[str]:
 
 
 def gpcrdb_rows(spec: dict) -> dict[str, list[dict]]:
-    """GPCRdb's residue tables of the receptors the profile is built from: the benchmark's tune
-    half and the members of Pfam's 7tm_1 seed. The test half is never read here."""
+    """GPCRdb's residue tables of the receptors the profile is built from: for class A
+    the benchmark's tune half and the members of Pfam's 7tm_1 seed, whose test half is never
+    read here; every human receptor of the small classes, or the spec's own ``receptors``
+    (cross-validation)."""
     from gpcr_bench import training  # scripts/review
 
-    return {name: json.loads((SAMPLES / "gpcr" / "residues" / f"{name}.json")
-                             .read_text(encoding="utf-8")) for name in training()}  # fmt: skip
+    return {name: gpcrdb_table(name) for name in spec.get("receptors") or training(spec["key"])}
+
+
+def gpcrdb_table(name: str) -> list[dict]:
+    path = SAMPLES / "gpcr" / "residues" / f"{name}.json"
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def gpcrdb_row(table: list[dict]) -> tuple[list, dict[str, list[int]]]:
+    """Each residue with its column ``(helix, number)`` (None between columns), and the
+    sequence-based numbers of each helix, from x.50."""
+    row: list[tuple[str, tuple[str, int] | None]] = []
+    spans: dict[str, list[int]] = {}
+    for residue in table:
+        number = residue["display_generic_number"] or ""
+        helix, _, column = number.replace(".", "x", 1).replace("x", " ", 1).partition(" ")
+        if not helix.isdigit():  # none, or an adhesion receptor's GAIN domain (B.S1.50)
+            row.append((residue["amino_acid"], None))
+            continue
+        sequence, _, column = column.partition("x")
+        key = (helix, int(column)) if len(column) == 2 else None
+        row.append((residue["amino_acid"], key))
+        if len(helix) == 1:
+            spans.setdefault(helix, []).append(int(sequence) - 50)
+    return row, spans
 
 
 def gpcrdb_profile(spec: dict, reference: str) -> tuple[Profile, dict, np.ndarray]:
@@ -485,18 +579,10 @@ def gpcrdb_profile(spec: dict, reference: str) -> tuple[Profile, dict, np.ndarra
     reach: dict[str, list[tuple[int, int]]] = {}
     placed: dict[str, list[tuple[str, tuple[str, int] | None]]] = {}
     for name, table in tables.items():
-        row = []
-        spans: dict[str, list[int]] = {}
-        for residue in table:
-            number = residue["display_generic_number"] or ""
-            helix, _, column = number.replace(".", "x", 1).replace("x", " ", 1).partition(" ")
-            sequence, _, column = column.partition("x")
-            key = (helix, int(column)) if number and len(column) == 2 else None
-            row.append((residue["amino_acid"], key))
+        row, spans = gpcrdb_row(table)
+        for _, key in row:
             if key is not None:
                 counts[key] = counts.get(key, 0) + 1
-            if len(helix) == 1:
-                spans.setdefault(helix, []).append(int(sequence) - 50)
         for helix, places in spans.items():
             reach.setdefault(helix, []).append((-min(places), max(places)))
         placed[name] = row
@@ -520,22 +606,58 @@ def gpcrdb_profile(spec: dict, reference: str) -> tuple[Profile, dict, np.ndarra
         rows.append("".join(letters))
     match = np.arange(2 * len(columns) + 1) % 2 == 1
     ref_number = np.full(len(columns), -1, np.int64)
-    mine = placed[spec["gpcrdb"]]
+    mine, _ = gpcrdb_row(gpcrdb_table(spec["gpcrdb"]))  # it may be left out of the receptors
     assert "".join(letter for letter, _ in mine) == reference
     for n, (_, key) in enumerate(mine):
         if key in where:
             ref_number[where[key]] = n + spec["offset"]
-    profile = build_profile("GPCRdb class A", rows, ref_number, match)
+    profile = build_profile(
+        f"GPCRdb {spec['title'].removeprefix('GPCR ')}", rows, ref_number, match
+    )
     profile = replace(profile, insert_extend=np.round(loop_costs(lengths), 3))
     generic = {}
-    for helix in "1234567":  # H8 is placed too rarely to be shown (f4-review)
+    for helix in spec.get("helices", HELICES):
         x50 = int(ref_number[where[(helix, 50)]])
         before, after = (int(np.median(side)) for side in zip(*reach[helix], strict=True))
         generic[helix] = (x50, before, after)
-    codes = matrices.matrix().encode("".join(a for row in placed.values() for a, _ in row))
+    counted = ""
+    for row in placed.values():
+        inside = [k for k, (_, key) in enumerate(row) if key is not None and key[0] in "1234567"]
+        whole = "set_apart" not in spec
+        lo, hi = (0, len(row)) if whole else (inside[0], inside[-1] + 1)
+        counted += "".join(letter for letter, _ in row[lo:hi])
+    codes = matrices.matrix().encode(counted)
     composition = np.bincount(codes[codes < 20], minlength=20).astype(np.float64)
     print(f"  {len(tables)} receptors, {len(columns)} columns, segments {generic}")
     return profile, generic, composition
+
+
+def gpcr_family(spec: dict, others: list[str]) -> tuple[Family, dict]:
+    """The calibrated family of a GPCR class, and *spec* with its helices and cutoff: *others*
+    are the sequences of the other classes' receptors it is set apart from."""
+    reference = reference_of(spec)
+    profile, generic, composition = gpcrdb_profile(spec, reference)
+    spec = {**spec, "generic": generic}
+    family = family_of(spec, reference, (profile,))
+    lam, k = calibrate(profile, family, composition)
+    if "set_apart" in spec:
+        family = family_of(spec, reference, (replace(profile, lam=lam, k=k),))
+        spec["threshold"] = set_apart(family, others)
+    return family_of(spec, reference, (replace(profile, lam=lam, k=k),)), spec
+
+
+def set_apart(family: Family, others: list[str]) -> float:
+    """The cutoff that keeps *others* out: a power of ten, at least ten times below the best
+    E-value any of them reaches, and never above :data:`THRESHOLD`. Decided before any receptor
+    was scored (f7-review)."""
+    best = THRESHOLD
+    for letters in others:
+        codes = matrices.matrix().encode(letters)
+        hit = search.best_hit(codes, np.zeros(len(codes), bool), family)
+        best = best if hit is None else min(best, hit.evalue)
+    if best >= THRESHOLD:
+        return THRESHOLD
+    return float(f"1e{int(np.floor(np.log10(best))) - 1}")
 
 
 # --- alignments from structures -------------------------------------------------------------
@@ -649,11 +771,13 @@ def build(spec: dict) -> dict:
         profiles.append((profile, lam, k))
         check_anchors(profile, reference, spec)
     if "gpcrdb" in spec:
-        profile, generic, composition = gpcrdb_profile(spec, reference)
-        spec["generic"] = generic
-        family = family_of(spec, reference, (profile,))
-        profiles.append((profile, *calibrate(profile, family, composition)))
+        from gpcr_bench import other_classes  # scripts/review
+
+        family, spec = gpcr_family(spec, other_classes(spec["key"]))
+        (profile,) = family.profiles
+        profiles.append((profile, profile.lam, profile.k))
         check_anchors(profile, reference, spec)
+        print(f"  {spec['key']}: cutoff {family.threshold:g}")
     return {
         "format": data.FORMAT,
         "key": spec["key"],
@@ -735,7 +859,8 @@ def main() -> None:
         if "structural" in spec and CREDITS["alphafold"] not in credits:
             credits.append(CREDITS["alphafold"])
         if "credit" in spec:
-            credits.append(CREDITS[spec["credit"]].format(receptors=len(gpcrdb_rows(spec))))
+            receptors = sum(len(gpcrdb_rows(s)) for s in SPECS.values() if "gpcrdb" in s)
+            credits.append(CREDITS[spec["credit"]].format(receptors=receptors))
     notice = NOTICE.format(seeds=", ".join(seeds), references=", ".join(references),
                            credits="".join(credits))  # fmt: skip
     (OUT / "NOTICE.txt").write_text(notice, encoding="utf-8", newline="\n")
