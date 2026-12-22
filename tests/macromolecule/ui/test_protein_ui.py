@@ -380,14 +380,81 @@ def test_the_context_menu_offers_what_was_clicked(panel) -> None:
 
     s = structure("1atp.cif.gz")
     atom = int(np.flatnonzero(s.atom_kind == 2)[0])
-    menu = context_menu(panel.session, atom, panel, focus=panel.frame_selection)
+    menu = context_menu(
+        panel.session, atom, panel, frame=panel.frame_selection, center=panel.center_selection
+    )
     titles = [a.text() for a in menu.actions()]
     assert titles[0] == s.atom_label(atom)
-    assert "Select Residue" in titles and "Select Chain" in titles
-    next(a for a in menu.actions() if a.text() == "Select Residues Within 5 Å").trigger()
+    assert titles[2:6] == ["Select", "Focus", "Center", "Frame Selection"]
+    select = action_in(menu, "Select").menu()
+    assert [a.text() for a in select.actions() if a.text()] == [
+        "Residue", "Chain", "Residues Within 5 Å", "Add Residue", "Add Chain", "Clear Selection",
+    ]  # fmt: skip
+    action_in(select, "Residues Within 5 Å").trigger()
     assert panel.session.selected_count() > 31
-    empty = context_menu(panel.session, -1, panel, focus=panel.frame_selection)
-    assert [a.text() for a in empty.actions()][:3] == ["Show", "Hide", "Color"]
+    empty = context_menu(
+        panel.session, -1, panel, frame=panel.frame_selection, center=panel.center_selection
+    )
+    assert [a.text() for a in empty.actions()][:3] == ["Select", "Focus", "Center"]
+    assert [a.text() for a in action_in(empty, "Select").menu().actions() if a.text()] == [
+        "All", "Clear Selection",
+    ]  # fmt: skip
+
+
+def test_the_context_menu_focuses_a_residue_a_chain_or_the_selection(panel) -> None:
+    from chemsuite.macromolecule.ui.menus import context_menu
+
+    session = panel.session
+    shown = session.display("1ATP")
+    s = shown.structure
+
+    def focus(atom: int):
+        menu = context_menu(session, atom, panel, frame=panel.frame_selection,
+                            center=panel.center_selection)  # fmt: skip
+        return action_in(menu, "Focus").menu()
+
+    lysine = int(np.flatnonzero((s.res_name == "LYS") & (s.res_seq == 72))[0])
+    atom = s.atoms_of(lysine).start
+    assert not action_in(focus(atom), "Selection").isEnabled()
+    assert not action_in(focus(atom), "Clear Focus").isEnabled()
+    action_in(focus(atom), "Residue").trigger()
+    assert set(session.focus_area) == {"1ATP"} and panel.view.slab[1] < 1e8
+    assert panel.view.ghost_near > 0  # nothing faded hides the residue
+    action_in(focus(atom), "Clear Focus").trigger()
+    assert not session.has_focus and panel.view.slab[1] > 1e8
+    action_in(focus(atom), "Chain").trigger()
+    assert len(session.focus_area["1ATP"]) > 2000
+    session.select_text("resi 72+91 and protein")
+    action_in(focus(-1), "Selection").trigger()
+    assert len(session.focus_area["1ATP"]) == session.selected_count()
+    assert action_in(menu_of(panel, "Ligand"), "Clear Focus").isEnabled()
+    ligand = focus(_atp_atom("N6"))
+    assert ligand.actions()[0].text() == "Ligand"
+    ligand.actions()[0].trigger()
+    assert session.focused_residue() is not None and not session.focus_area
+
+
+def test_center_moves_the_view_without_turning_or_zooming(panel) -> None:
+    from chemsuite.macromolecule.ui.menus import context_menu
+
+    center = action_in(menu_of(panel, "View"), "Center Selection")
+    assert not center.isEnabled()  # nothing selected
+    panel.view.fit()
+    camera = panel.view.camera
+    turned, distance = camera.rotation.copy(), camera.distance
+    panel.session.select_text("resn ATP")
+    menu = context_menu(panel.session, -1, panel, frame=panel.frame_selection,
+                        center=panel.center_selection)  # fmt: skip
+    action_in(menu, "Center").trigger()
+    camera = panel.view.camera
+    shown = panel.session.display("1ATP")
+    atoms = shown.xyz[shown.selected]
+    assert np.allclose(camera.centre, (atoms.min(axis=0) + atoms.max(axis=0)) / 2)
+    assert np.array_equal(camera.rotation, turned) and camera.distance == distance
+    assert not panel.view.auto_fitting and not panel.session.has_focus
+    near, far = camera.clip_range()  # and nothing drawn is cut away
+    _xy, depth = camera.project(panel.view.extent()[0], 900, 600)
+    assert depth.max() < far and (near < depth.min() or near == pytest.approx(distance * 0.02))
 
 
 def test_the_context_menu_labels_measures_and_adds_a_ligand(panel) -> None:
@@ -396,7 +463,8 @@ def test_the_context_menu_labels_measures_and_adds_a_ligand(panel) -> None:
     s = structure("1atp.cif.gz")
     atom = int(np.flatnonzero(s.atom_kind == 2)[0])
     added = []
-    menu = context_menu(panel.session, atom, panel, focus=panel.frame_selection,
+    menu = context_menu(panel.session, atom, panel, frame=panel.frame_selection,
+                        center=panel.center_selection,
                         add_ligand=lambda p, r: added.append((p, r)))  # fmt: skip
     actions = {a.text(): a for a in menu.actions()}
     actions["Add Ligand to Table"].trigger()
@@ -410,7 +478,8 @@ def test_the_context_menu_labels_measures_and_adds_a_ligand(panel) -> None:
     measuring["Angle"].trigger()
     assert panel.session.measuring == 3 and panel.session.picked == [("1ATP", int(s.uid[atom]))]
     protein_atom = int(np.flatnonzero(s.atom_kind == 0)[0])
-    plain = context_menu(panel.session, protein_atom, panel, focus=panel.frame_selection,
+    plain = context_menu(panel.session, protein_atom, panel, frame=panel.frame_selection,
+                        center=panel.center_selection,
                          add_ligand=lambda p, r: None)  # fmt: skip
     assert "Add Ligand to Table" not in [a.text() for a in plain.actions()]
 
@@ -754,7 +823,8 @@ def test_view_interaction_types_hides_a_kind(panel) -> None:
     session = panel.session
     session.show_interactions()
     kinds = interactions_menu(panel)
-    assert all(action_in(kinds, title).isChecked() for title in it.NAMES.values())
+    unticked = [title for title in it.NAMES.values() if not action_in(kinds, title).isChecked()]
+    assert unticked == ["Hydrophobic"]
     assert it.WATER_BRIDGE in session.scene.interactions[0].kind.tolist()
     action_in(kinds, "Water Bridge").trigger()
     assert not session.interaction_kind_shown(it.WATER_BRIDGE)
@@ -794,8 +864,9 @@ def test_focus_shows_the_pocket_and_fades_the_rest(panel, qtbot) -> None:
     site = np.unique(s.residue_of[pocket & (s.res_kind[s.residue_of] == 0)])
     assert {"LYS", "GLU", "VAL"} <= set(s.res_name[site].tolist()) and len(site) < 40
     assert (
-        shown.styles[pocket & shown.active & (s.res_kind[s.residue_of] == 0)] == scene.STICK
-    ).all()
+        shown.styles[pocket & shown.active & (s.res_kind[s.residue_of] == 0)] == scene.WIRE
+    ).all()  # thinner than the ligand
+    assert (shown.styles[(s.residue_of == atp) & shown.active] == scene.STICK).all()
     assert shown.query[s.residue_of == atp].all() and len(session.scene.lines) > 0
     ions = s.res_kind[s.residue_of] == 4
     assert pocket[ions].all()  # both Mn bind the phosphates

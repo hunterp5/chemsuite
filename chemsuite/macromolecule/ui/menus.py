@@ -16,8 +16,9 @@
 """The protein viewer's menus: Show, Hide, Color and Label (on the selection), Hydrogens (for
 every protein), Focus and Measure, and the right-click menu on an atom.
 
-Every menu acts on the session's selection; the right-click menu first offers to select what
-was clicked (its residue, chain or binding site), so the rest of it then applies there. Its
+Every menu acts on the session's selection; the right-click menu's Select first offers what was
+clicked (its residue, chain or surroundings), so the rest of it then applies there, and its
+Focus looks at what was clicked or at the selection. Its
 Delete Atom and Delete Residue act on what was clicked at once; Edit is the Edit menu's
 editing of the selection (:func:`fill_edit`). An atom's element and charge, functional groups
 and bond orders are the Editor pane's, not a menu's (:mod:`.editor`).
@@ -34,8 +35,9 @@ from PySide6.QtWidgets import QColorDialog, QMenu, QWidget
 
 from chemsuite.macromolecule.look import colours, scene
 from chemsuite.macromolecule.structure.io import MMCIF, PDB
-from chemsuite.macromolecule.structure.model import LIGAND
+from chemsuite.macromolecule.structure.model import LIGAND, Structure
 from chemsuite.macromolecule.structure.select import SelectionError, chain_word
+from chemsuite.macromolecule.workspace import focus as focusing
 from chemsuite.macromolecule.workspace.session import (
     ADD,
     ATOM_LABEL,
@@ -49,7 +51,11 @@ from . import residue_groups
 from .tree import residue_expression
 
 if TYPE_CHECKING:
+    from chemsuite.macromolecule.look.display import Display
+
     from .panel import MacromoleculePanel
+
+    Clicked = tuple[Display, int]  # an atom: its display, and its index there
 
 MEASURES = (("Distance", 2), ("Angle", 3), ("Dihedral", 4))
 SHOW_STYLES = (
@@ -178,26 +184,76 @@ def context_menu(
     atom: int,
     parent: QWidget,
     *,
-    focus,
+    frame: Callable[[], None],
+    center: Callable[[], None],
     copy_smiles=None,
     copy_as=None,
     add_ligand=None,
     panel: MacromoleculePanel | None = None,
 ) -> QMenu:
-    """The right-click menu for scene atom ``atom`` (-1: empty space)."""
+    """The right-click menu for scene atom ``atom`` (-1: empty space): what to select and look
+    at, how the selection looks, what the clicked atom offers, then copying and editing."""
     menu = QMenu(parent)
     found = session.scene.locate(atom)
     if found is not None and found[0] is session.pose:
         found = None  # a pose's atoms: the menu for empty space
     if found is not None:
-        shown, index = found
-        structure = shown.structure
-        residue = int(structure.residue_of[index])
-        title = menu.addAction(structure.atom_label(index))
+        title = menu.addAction(found[0].structure.atom_label(found[1]))
         title.setEnabled(False)
-        here = residue_expression(structure, residue)
-        c = int(structure.chain_of[residue])
-        chain = chain_word(str(structure.chain_name[c]), str(structure.chain_segment[c]))
+        menu.addSeparator()
+    selected = session.selected_count() > 0
+    _select_here(menu.addMenu("Select"), session, found)
+    _focus_here(menu.addMenu("Focus"), session, found)
+    centered = menu.addAction("Center", center)
+    centered.setToolTip("Bring the selection to the middle of the view without zooming")
+    centered.setEnabled(selected)
+    framed = menu.addAction("Frame Selection", frame)
+    framed.setToolTip("Fit the selection to the view (F)")
+    framed.setEnabled(selected)
+    menu.setToolTipsVisible(True)
+    menu.addSeparator()
+    fill_show(menu.addMenu("Show"), session)
+    fill_hide(menu.addMenu("Hide"), session)
+    aligned = panel is not None and panel.sequence_alignment()
+    conservation = panel.color_by_conservation if aligned else None
+    fill_colour(menu.addMenu("Color"), session, parent, conservation)
+    if session.interactions_shown:
+        menu.addAction("Hide Interactions", lambda: session.show_interactions(False))
+    else:
+        menu.addAction("Show Interactions", session.show_interactions)
+    residue_groups.fill(menu.addMenu("Residue Group"), session, parent)
+    menu.addSeparator()
+    if found is not None:
+        _atom_here(menu, session, atom, found, copy_smiles, add_ligand)
+        menu.addSeparator()
+    if copy_as is not None:
+        copying = menu.addMenu("Copy Selection As")
+        copying.addAction("PDB", lambda: copy_as(PDB))
+        copying.addAction("mmCIF", lambda: copy_as(MMCIF))
+        copying.setEnabled(selected)
+    if panel is not None and found is not None:
+        shown, index = found
+        fill_edit(menu.addMenu("Edit Selection"), panel, shortcuts=False)
+        menu.addAction("Delete Atom", lambda: _delete_here(panel, shown.id, index, False))
+        menu.addAction("Delete Residue", lambda: _delete_here(panel, shown.id, index, True))
+    return menu
+
+
+def _expressions(structure: Structure, index: int) -> tuple[str, str]:
+    """What selects an atom's residue, and its chain."""
+    residue = int(structure.residue_of[index])
+    c = int(structure.chain_of[residue])
+    chain = chain_word(str(structure.chain_name[c]), str(structure.chain_segment[c]))
+    return residue_expression(structure, residue), chain
+
+
+def _select_here(menu: QMenu, session: WorkbenchSession, found: Clicked | None) -> None:
+    """Select ▸: what was clicked (alone, or added to the selection), or everything."""
+    if found is None:
+        menu.addAction("All", lambda: session.select_text("all"))
+    else:
+        shown, index = found
+        residue, chain = _expressions(shown.structure, index)
 
         def pick(expression: str, mode: str = SET) -> None:
             try:
@@ -205,62 +261,62 @@ def context_menu(
             except SelectionError:
                 return
 
-        menu.addAction("Select Residue", lambda: pick(here))
-        menu.addAction("Add Residue to Selection", lambda: pick(here, ADD))
-        menu.addAction("Select Chain", lambda: pick(chain))
-        menu.addAction("Select Residues Within 5 Å", lambda: pick(f"byres within 5 of ({here})"))
-        if structure.res_kind[residue] == LIGAND:
-            menu.addAction("Focus This Ligand", lambda: session.focus(shown.id, residue))
-        if copy_smiles is not None and structure.res_kind[residue] == LIGAND:
-            menu.addAction("Copy Ligand SMILES", lambda: copy_smiles(shown, residue))
-        if add_ligand is not None and structure.res_kind[residue] == LIGAND:
-            menu.addAction("Add Ligand to Table", lambda: add_ligand(shown.id, residue))
-        _label_here(menu.addMenu("Label"), session, shown.id, structure, index)
-        measuring = menu.addMenu("Measure From Here")
-        for name, atoms in MEASURES:
-            measuring.addAction(name, lambda n=atoms: _measure_from(session, n, atom))
-        if panel is not None:
-            menu.addSeparator()
-            menu.addAction("Delete Atom", lambda: _delete_here(panel, shown.id, index, False))
-            menu.addAction("Delete Residue", lambda: _delete_here(panel, shown.id, index, True))
-            fill_edit(menu.addMenu("Edit Selection"), panel, shortcuts=False)
-        alternates = sorted(set(structure.altloc[structure.altloc_span(residue)].tolist()) - {""})
-        if alternates:
-            alt = menu.addMenu("Alternate Location")
-            place = int(structure.altloc_group[residue])
-            current = shown.altlocs.get(place, structure.default_altlocs.get(residue, ""))
-            for letter in alternates:
-                action = alt.addAction(
-                    letter, lambda x=letter: session.choose_altloc(shown.id, residue, x)
-                )
-                action.setCheckable(True)
-                action.setChecked(letter == current)
+        menu.addAction("Residue", lambda: pick(residue))
+        menu.addAction("Chain", lambda: pick(chain))
+        menu.addAction("Residues Within 5 Å", lambda: pick(f"byres within 5 of ({residue})"))
         menu.addSeparator()
-    show = menu.addMenu("Show")
-    fill_show(show, session)
-    hide = menu.addMenu("Hide")
-    fill_hide(hide, session)
-    colour = menu.addMenu("Color")
-    aligned = panel is not None and panel.sequence_alignment()
-    fill_colour(colour, session, parent, panel.color_by_conservation if aligned else None)
-    residue_groups.fill(menu.addMenu("Residue Group"), session, parent)
-    if session.interactions_shown:
-        menu.addAction("Hide Interactions", lambda: session.show_interactions(False))
-    else:
-        menu.addAction("Show Interactions", session.show_interactions)
-    if session.focused is not None:
-        menu.addAction("Clear Focus", session.clear_focus)
+        menu.addAction("Add Residue", lambda: pick(residue, ADD))
+        menu.addAction("Add Chain", lambda: pick(chain, ADD))
     menu.addSeparator()
-    framed = menu.addAction("Frame Selection", focus)
-    framed.setEnabled(session.selected_count() > 0)
     clear = menu.addAction("Clear Selection", session.clear_selection)
     clear.setEnabled(session.selected_count() > 0)
-    if copy_as is not None:
-        copying = menu.addMenu("Copy Selection As")
-        copying.addAction("PDB", lambda: copy_as(PDB))
-        copying.addAction("mmCIF", lambda: copy_as(MMCIF))
-        copying.setEnabled(session.selected_count() > 0)
-    return menu
+
+
+def _focus_here(menu: QMenu, session: WorkbenchSession, found: Clicked | None) -> None:
+    """Focus ▸: the ligand or residue clicked, its chain, or the selection."""
+    if found is not None:
+        shown, index = found
+        s = shown.structure
+        residue, chain = s.residue_of == s.residue_of[index], s.atom_chain == s.atom_chain[index]
+        ligand = s.res_kind[s.residue_of[index]] == LIGAND
+        menu.addAction("Ligand" if ligand else "Residue",
+                       lambda: focusing.on_atoms(session, {shown.id: residue}))  # fmt: skip
+        menu.addAction("Chain", lambda: focusing.on_atoms(session, {shown.id: chain}))
+    chosen = menu.addAction("Selection", lambda: focusing.on_atoms(
+        session, {d.id: d.selected for d in session.displays if d.visible}))  # fmt: skip
+    chosen.setEnabled(session.selected_count() > 0)
+    menu.addSeparator()
+    clear = menu.addAction("Clear Focus", session.clear_focus)
+    clear.setEnabled(session.has_focus)
+
+
+def _atom_here(
+    menu: QMenu, session: WorkbenchSession, atom: int, found: Clicked, copy_smiles, add_ligand
+) -> None:
+    """What the clicked atom offers: labels, measuring, its alternate locations, its ligand."""
+    shown, index = found
+    structure = shown.structure
+    residue = int(structure.residue_of[index])
+    _label_here(menu.addMenu("Label"), session, shown.id, structure, index)
+    measuring = menu.addMenu("Measure From Here")
+    for name, atoms in MEASURES:
+        measuring.addAction(name, lambda n=atoms: _measure_from(session, n, atom))
+    alternates = sorted(set(structure.altloc[structure.altloc_span(residue)].tolist()) - {""})
+    if alternates:
+        alt = menu.addMenu("Alternate Location")
+        place = int(structure.altloc_group[residue])
+        current = shown.altlocs.get(place, structure.default_altlocs.get(residue, ""))
+        for letter in alternates:
+            action = alt.addAction(
+                letter, lambda x=letter: session.choose_altloc(shown.id, residue, x)
+            )
+            action.setCheckable(True)
+            action.setChecked(letter == current)
+    if structure.res_kind[residue] == LIGAND:
+        if copy_smiles is not None:
+            menu.addAction("Copy Ligand SMILES", lambda: copy_smiles(shown, residue))
+        if add_ligand is not None:
+            menu.addAction("Add Ligand to Table", lambda: add_ligand(shown.id, residue))
 
 
 def fill_edit(menu: QMenu, panel: MacromoleculePanel, *, shortcuts: bool = True) -> None:

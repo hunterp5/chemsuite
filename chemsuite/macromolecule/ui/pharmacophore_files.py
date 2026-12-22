@@ -55,8 +55,9 @@ def protein_in_hand(panel) -> tuple[str, str]:
     """The protein an imported hypothesis is kept with, or why there is none: the focused
     ligand's protein, or the only one shown."""
     session = panel.session
-    if session.focused is not None:
-        return session.focused[0], ""
+    focused = session.focused_protein()
+    if focused is not None:
+        return focused, ""
     visible = [shown for shown in session.displays if shown.visible]
     if len(visible) == 1:
         return visible[0].id, ""

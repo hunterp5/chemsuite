@@ -236,6 +236,17 @@ class RhiView(QRhiWidget):
         self.camera.fit(positions, radii, self._aspect())
         self.set_camera(self.camera)
 
+    def center(self, positions: np.ndarray) -> None:
+        """Bring the middle of these points to the middle of the view, neither turned nor
+        zoomed (not refitted on resize)."""
+        if not len(positions):
+            return
+        middle = (positions.min(axis=0) + positions.max(axis=0)) / 2
+        everything, radii = self.extent()
+        reach = np.linalg.norm(everything - middle, axis=1) + radii
+        self.camera.look_at(middle, float(reach.max(initial=0.0)))
+        self.set_camera(self.camera)
+
     def set_camera(self, camera: Camera) -> None:
         self.camera = camera
         self._auto_fit = self._fit_pending = self._orient_pending = False

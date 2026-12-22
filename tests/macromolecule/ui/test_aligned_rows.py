@@ -128,7 +128,8 @@ def test_the_right_click_menu_colors_by_conservation_too(panel) -> None:
     from chemsuite.macromolecule.ui.menus import context_menu
 
     def by():
-        menu = context_menu(panel.session, -1, panel, focus=panel.frame_selection, panel=panel)
+        menu = context_menu(panel.session, -1, panel, frame=panel.frame_selection,
+                            center=panel.center_selection, panel=panel)  # fmt: skip
         return action_in(action_in(menu, "Color").menu(), "By Conservation")
 
     assert not by().isEnabled()

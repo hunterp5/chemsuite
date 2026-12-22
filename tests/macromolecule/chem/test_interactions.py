@@ -238,7 +238,7 @@ def test_a_stack_is_judged_by_its_arrangements_distance() -> None:
 def test_a_display_shows_and_saves_its_interactions(kinase) -> None:
     from chemsuite.macromolecule.look.display import Display, compose
 
-    shown = Display("1ATP", "1ATP", kinase)
+    shown = Display("1ATP", "1ATP", kinase, hidden_kinds=frozenset())
     assert len(compose([shown]).lines) == 0
     shown.show_interactions(it.ligand_query(kinase, _ligand(kinase, "ATP")))
     scene = compose([shown])
@@ -268,6 +268,8 @@ def test_kinds_of_interaction_can_be_hidden_and_stay_hidden(kinase) -> None:
 
     shown = Display("1ATP", "1ATP", kinase)
     shown.show_interactions(it.ligand_query(kinase, _ligand(kinase, "ATP")))
+    assert shown.hidden_kinds == {it.HYDROPHOBIC}  # at first
+    shown.hidden_kinds = frozenset()
     every = compose([shown]).interactions[0]
     assert {it.HBOND, it.WATER_BRIDGE} <= set(every.kind.tolist())
     shown.hidden_kinds = frozenset({it.WATER_BRIDGE, it.HYDROPHOBIC})

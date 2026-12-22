@@ -157,9 +157,9 @@ def shown_protein(ctx: ToolContext) -> str | None:
     if not workspace.started:
         return None
     session = workspace.session()
-    focused = session.focused_residue()
+    focused = session.focused_protein()
     if focused is not None:
-        return focused[0]
+        return focused
     for shown in session.displays:
         if shown.visible:
             return shown.id

@@ -164,7 +164,7 @@ def test_the_menu_is_in_select_and_the_right_click_menu(viewer, qtbot) -> None:
     menu = QMenu(parent)
     select_menu.fill(menu, viewer.session, parent, lambda _text: None)
     assert _action(menu, "Residue Group")
-    here = menus.context_menu(viewer.session, -1, parent, focus=lambda: None)
+    here = menus.context_menu(viewer.session, -1, parent, frame=lambda: None, center=lambda: None)
     assert _action(here, "Residue Group")
 
 

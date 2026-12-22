@@ -27,6 +27,7 @@ from PySide6.QtWidgets import QPushButton
 
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.core.settings import POLICY_ENV
+from chemsuite.macromolecule.workspace.focus import in_view, on_atoms
 from chemsuite.tools.macromolecule import to_table, tool
 from tests.gui import gui
 
@@ -297,6 +298,20 @@ def test_the_current_row_focuses_its_ligand(with_rows) -> None:
     assert panel.session.focused_residue() == ("1ATP", 338) and shown.ghost.any()
 
 
+def test_an_edit_leaves_a_focused_residue_in_focus(with_rows) -> None:
+    ctx = ToolContext(with_rows)
+    ctx.set_current_oid(int(with_rows.workspace.table.oids[-1]))
+    panel = ctx.find_panel("protein")
+    session = panel.session
+    on_atoms(session, session.evaluate("protein and resi 72"))
+    session.select_text("water and resi 400-410")
+    assert panel.delete_selection() > 0
+    assert set(session.focus_area) == {"1ATP"} and session.focused is None
+    ctx.set_current_oid(int(with_rows.workspace.table.oids[0]))
+    ctx.set_current_oid(int(with_rows.workspace.table.oids[-1]))  # another row still moves it
+    assert session.focused_residue() is not None and not session.focus_area
+
+
 def test_extract_ligands_fills_in_proteins_without_rows(with_rows, qtbot) -> None:
     ctx = ToolContext(with_rows)
     assert to_table.extract_ligands(ctx) is None  # 1ATP has its row already
@@ -480,7 +495,7 @@ def test_a_row_whose_ligand_moved_shows_as_a_pose(with_rows, qtbot) -> None:
     shown = session.display("1ATP")
     atp_atoms = shown.structure.residue_of == 338
     assert shown.ghost[atp_atoms].all() and not shown.ghost.all()  # the crystal ATP, faded
-    assert session.focused_atoms() is not None
+    assert in_view(session) is not None
     qtbot.waitUntil(lambda: len(pose.interactions().kind) > 0, timeout=30_000)
     # a row with no protein takes the pose away; the moved row brings it back
     ctx.set_current_oid(int(table.oids[0]))

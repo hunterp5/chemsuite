@@ -2469,7 +2469,7 @@ own menus and the right-click menus:
     chain whose ID another structure took first is renamed (the status line says how). A
     selection across several structures is written the same way.
   - **Save Session…** writes the whole workspace to a session file: every structure, how each
-    looks, groups, residue groups, saved selections, the focused ligand, labels, measurements, the view (background
+    looks, groups, residue groups, saved selections, the focus, labels, measurements, the view (background
     and depth cue), and the preparation reports, poses, records, alignments,
     pharmacophores and density maps. **Open…** on a session
     file brings it all back. With structures already open it asks: **Replace** them (their
@@ -2510,17 +2510,26 @@ own menus and the right-click menus:
     into its own chain, numbered on from the chain's last residue; a chain's polymer is copied
     as a new chain, under the first free chain name. A group copies all its members.
   - **Delete** (or press Delete) deletes the part.
-- **An atom in the view:** right-click an atom for **Select Residue**, **Add Residue to
-  Selection**, **Select Chain**, **Select Residues Within 5 Å**, a **Label** submenu,
-  **Measure From Here ▸**, **Delete Atom** and **Delete Residue**. On a ligand's atom it also
-  offers **Focus This Ligand**, **Add Ligand to Table** and **Copy Ligand SMILES**, which
+- **An atom in the view:** right-click an atom for:
+  - **Select ▸** its **Residue**, its **Chain** or the **Residues Within 5 Å**; **Add Residue**
+    and **Add Chain** add to the selection instead, and **Clear Selection** empties it.
+  - **Focus ▸** its **Residue** (**Ligand**, on a ligand's atom), its **Chain** or the
+    **Selection** (below), and **Clear Focus**.
+  - **Center** brings the selection to the middle of the view without zooming, turning or
+    fading anything; **Frame Selection** also zooms to fit it.
+  - **Show**, **Hide**, **Color**, **Show/Hide Interactions** and **Residue Group ▸**, for the
+    selection.
+  - **Label ▸**, **Measure From Here ▸** and, where there are any, **Alternate Location ▸**,
+    for the atom clicked.
+  - **Copy Selection As ▸** and **Edit Selection ▸**, then **Delete Atom** and **Delete
+    Residue**, which delete what was clicked.
+
+  On empty space the entries for a clicked atom are left out, and **Select ▸** has **All**. A
+  ligand's atom also offers **Add Ligand to Table** and **Copy Ligand SMILES**, which
   copies the ligand as SMILES in the form the structure holds it: once the protein has been
   prepared that is the protomer Prepare chose, charges and all (ATP's phosphates copy as
   `[O-]`, not `O`). A ligand with no such form to read — one bonded to the protein, or an
-  unprepared one — copies as its heavy-atom structure instead. Below those, on an atom or on
-  empty space alike: **Show**, **Hide**, **Color**, **Show/Hide Interactions**, **Clear Focus**
-  while a ligand is focused, **Frame Selection**, **Clear Selection** and
-  **Copy Selection As ▸**.
+  unprepared one — copies as its heavy-atom structure instead.
 - **Including and leaving out parts:** each chain, ligand and group has a box. Untick it to
   leave that part out of calculations: it is no longer drawn or selectable, and Prepare,
   Minimize and Dock run without it. It stays in the structure, and ticking the box brings it
@@ -2551,7 +2560,7 @@ own menus and the right-click menus:
   **Interactions to Table** (below).
 - **Simulation:** **Build System…**, **Restraints** and **Simulate…**, then the **Systems** and
   **Simulations** made (below).
-- **View:** **Frame Selection** (F), **Reset View**, **Background ▸** (black at first, or the
+- **View:** **Frame Selection** (F), **Center Selection** (no zoom), **Reset View**, **Background ▸** (black at first, or the
   theme's, white or grey; labels turn light on a dark background), **Orthographic** (parallel
   projection: no perspective, so sizes compare across depth), **Depth Cue** (fade what lies
   further back; off draws everything fully), **Panels ▸**, **Show Table** (brings the document's
@@ -2580,7 +2589,7 @@ they look finer the larger the picture. For a paper, a white background with Dep
 Orthographic on is a common choice.
 
 Proteins are saved inside the document, with how they look (colours given by hand
-included), saved selections, the focused ligand, labels, measurements and the view. These
+included), saved selections, the focus, labels, measurements and the view. These
 belong to the document, not the window: closing the viewer keeps them, it opens again as you
 left it, and they are saved even while the viewer is closed. Changing how proteins look marks
 the document as changed; selecting atoms or turning the camera does not. Closing a document
@@ -2741,8 +2750,8 @@ aligned.
   is also scaled by its D–H···A angle (1 at 180°, 0 at 100°), and a halogen bond by its C–X···A
   angle (1 at 180°, 0 at 140°). It ranks interactions of one type; it is not an energy, and
   strengths of different types do not compare. The choice is saved with the session.
-  **Display ▸ Interactions ▸** ticks which of these kinds are drawn (all, at first), on every
-  structure; the choice is saved with the session and kept through Prepare and other edits.
+  **Display ▸ Interactions ▸** ticks which of these kinds are drawn (all but hydrophobic
+  contacts, at first), on every structure; the choice is saved with the session and kept through Prepare and other edits.
   Ligands to Table, Interactions to Table and the interaction fingerprint still count every kind.
 - **Torsions** grades each ligand's rotatable bonds where it sits, against the crystal statistics
   of [Torsions in the Browser](#torsions-in-the-browser), with the same green, amber, red and
@@ -2775,7 +2784,7 @@ aligned.
   acceptor heavy atoms are judged on their distance (2.5–3.5 Å) and on whether a hydrogen or
   lone pair could point the right way, and the line runs heavy atom to heavy atom. Either way
   the distance reported is the donor–acceptor one.
-- **Focus ▸** a ligand shows its pocket (residues within 5 Å as sticks, the waters and ions
+- **Focus ▸** a ligand shows its pocket (residues within 5 Å as wire, the waters and ions
   touching it) with its interactions, fades the rest of the protein and hides other small
   molecules. A slice of
   depth around the pocket follows the camera, with the back of the pocket fading into the
@@ -2783,6 +2792,11 @@ aligned.
   never crosses in front of it. Focusing adds no surface: **Pocket Surface** in the same menu
   makes one of the pocket (see **Surfaces** above), or shows or hides the one it has. **Clear
   Focus** undoes the fading.
+  The right-click menu's **Focus ▸** does the same for a residue, a chain or the selection. Up
+  to 25 residues (not counting waters and ions) are shown as sticks with their interactions, the residues around them as wire,
+  and the ligands, waters and ions beside them. More than that (most chains) keep the look
+  they have, with the ligands, waters and ions beside them, and only the rest is faded. Docking, pharmacophores
+  and **Pocket Surface** never take a focused residue or chain for the ligand.
 - **Measure ▸ Distance / Angle / Dihedral**, then click two, three or four atoms. Esc stops
   measuring.
 - **Editing** (the Edit menu, or **Edit Selection ▸** in the right-click menu) changes the
@@ -2808,7 +2822,7 @@ aligned.
   shown proteins have models, the list at its left picks which one the bar steps. The model
   shown is saved with the document. The same bar plays an MD run's frames (see
   [Simulate](#simulate)).
-- Right-click an atom to select its residue, chain or surroundings, focus a ligand, switch an
+- Right-click an atom to select its residue, chain or surroundings, focus on it, switch an
   alternate location (where a file models two residues at one place, such as PRO and SER at
   22 in 1EJG, the letter picks which residue is shown, one at a time), copy a ligand's SMILES, **Add Ligand to Table** (a cofactor, say, or a
   ligand whose row you deleted), **Label ▸** its residue or the atom, start a **Measure From

@@ -344,6 +344,9 @@ def _view(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     menu.addAction("Frame Selection", panel.frame_selection).setToolTip(
         "Fit the selection (everything, when nothing is selected) to the view (F)"
     )
+    center = menu.addAction("Center Selection", panel.center_selection)
+    center.setToolTip("Bring the selection to the middle of the view without zooming")
+    center.setEnabled(panel.session.selected_count() > 0)
     menu.addAction("Reset View", panel.reset_view)
     menu.addSeparator()
     background = menu.addMenu("Background")
@@ -407,7 +410,7 @@ def _ligand(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     session = panel.session
     menus.fill_focus(menu.addMenu("Focus"), session)
     clear = menu.addAction("Clear Focus", session.clear_focus)
-    clear.setEnabled(session.focused is not None)
+    clear.setEnabled(session.has_focus)
     site = surfaces.site_in_hand(session)
     kept = surfaces.pockets_at(session, site) if site is not None else []
     wall = menu.addAction("Pocket Surface", lambda: surfaces.toggle_pocket(session))

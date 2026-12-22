@@ -67,6 +67,9 @@ from . import scene as scenes
 DEFERRED = ("interactions", "cartoon")
 #: a cartoon of more residues than this is built in the background
 LARGE_CARTOON = 2000
+#: the interaction kinds a new structure leaves out: hydrophobic contacts are many, and crowd
+#: the pocket's directed interactions
+HIDDEN_KINDS = frozenset({contacts.HYDROPHOBIC})
 _EMPTY: dict[str, Callable[[], Any]] = {
     "cartoon": meshes.Mesh.empty,
     "interactions": contacts.Interactions.empty,
@@ -99,7 +102,7 @@ class Display:
     deferred: bool = False  # slow parts are built through pending() and accept()
     hydrogens: str = POLAR_H  # which hydrogens are drawn: all, polar, none
     #: interaction kinds (:mod:`..chem.interactions`) left out of the drawing
-    hidden_kinds: frozenset[int] = frozenset()
+    hidden_kinds: frozenset[int] = HIDDEN_KINDS
     #: whether each interaction line wears a collar as long as its strength
     show_strength: bool = False
     #: a run's frames playing over the structure (float32 (k, n, 3), the structure's atom

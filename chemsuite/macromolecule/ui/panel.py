@@ -254,7 +254,7 @@ class MacromoleculePanel(ToolPanel):
             self.follow_row(current())
             if linked is not None:
                 self._stop_rows = linked.watch(lambda oids: self._row_edited(current(), oids))
-            self.signals.edited.connect(lambda: self.follow_row(current()))
+            self.signals.edited.connect(lambda: self._structure_edited(current()))
 
         QWidget.setTabOrder(self.tree, self.views)
 
@@ -499,13 +499,20 @@ class MacromoleculePanel(ToolPanel):
         """Fit the selection (everything, when nothing is selected) to the view."""
         if self.view is None:
             return
-        points = [d.xyz[d.selected] for d in self.session.displays
-                  if d.visible and d.selected.any()]  # fmt: skip
-        if not points:
+        positions = self._selected_positions()
+        if not len(positions):
             self.view.fit()
             return
-        positions = np.concatenate(points)
         self.view.frame(positions, np.full(len(positions), 1.5))
+
+    def center_selection(self) -> None:
+        """Bring the selection to the middle of the view, at the zoom it has."""
+        if self.view is not None:
+            self.view.center(self._selected_positions())
+
+    def _selected_positions(self) -> np.ndarray:
+        points = [d.xyz[d.selected] for d in self.session.displays if d.visible]
+        return np.concatenate([np.zeros((0, 3)), *points])
 
     def frame_atoms(self, positions: np.ndarray) -> None:
         """Bring these atoms (a residue, or the two either side of a gap) to the middle of the
@@ -729,7 +736,8 @@ class MacromoleculePanel(ToolPanel):
             self.session,
             atom,
             self,
-            focus=self.frame_selection,
+            frame=self.frame_selection,
+            center=self.center_selection,
             copy_smiles=self.copy_smiles,
             copy_as=self.copy_selection,
             add_ligand=self.commands.get(LIGAND),
@@ -748,6 +756,10 @@ class MacromoleculePanel(ToolPanel):
         if missing:
             self.status.setText(f"Structure {missing} is not in this document")
         return False
+
+    def _structure_edited(self, oid: int | None) -> None:
+        if not self.session.focus_area:  # a residue focused to work on it stays in focus
+            self.follow_row(oid)
 
     def _row_edited(self, oid: int | None, oids: np.ndarray) -> None:
         if oid is not None and oid in oids:

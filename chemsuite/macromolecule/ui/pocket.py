@@ -25,13 +25,14 @@ import numpy as np
 from PySide6.QtCore import QObject
 
 from chemsuite.app.render3d.rhi_view import NO_SLAB
+from chemsuite.macromolecule.workspace.focus import in_view
 
 if TYPE_CHECKING:
     from .panel import MacromoleculePanel
 
 #: Å beyond the focused pocket kept in the slab
 SLAB_PAD = 2.0
-#: Å in front of the focused ligand that faded structure may still come
+#: Å in front of what is focused that faded structure may still come
 LIGAND_PAD = 1.5
 
 
@@ -49,25 +50,25 @@ class PocketCamera(QObject):
         view = self.panel.view
         if view is None:
             return
-        found = self.panel.session.focused_atoms()
+        found = in_view(self.panel.session)
         if found is None:
-            view.set_slab(*NO_SLAB)
-            view.set_fog(None)
-            view.set_ghost_near(0.0)
+            self._release(view)
             return
-        shown, atoms = found
-        positions = shown.xyz[atoms]
+        positions, _target = found
         view.frame(positions, np.full(len(positions), 1.5))
         self.apply()
 
     def apply(self) -> None:
         """Keep the slab and fog around the focused pocket where the camera now is."""
         view = self.panel.view
-        found = self.panel.session.focused_atoms()
-        if view is None or found is None:
+        found = in_view(self.panel.session)
+        if view is None:
             return
-        shown, atoms = found
-        positions = shown.xyz[atoms]
+        if found is None:
+            if view.slab != NO_SLAB:  # the focused protein was removed or hidden
+                self._release(view)
+            return
+        positions, target = found
         centre = positions.mean(axis=0)
         radius = float(np.linalg.norm(positions - centre, axis=1).max()) + SLAB_PAD
         _xy, depth = view.camera.project(centre[None], view.width(), view.height())
@@ -75,15 +76,20 @@ class PocketCamera(QObject):
         near = max(middle - radius, 0.0)
         view.set_slab(near, middle + radius)
         view.set_fog((middle, middle + radius))
-        view.set_ghost_near(self._ligand_front(view, near))
+        view.set_ghost_near(self._front(view, target, near))
 
-    def _ligand_front(self, view, near: float) -> float:
-        """The view depth just in front of the focused ligand: faded structure nearer the eye
-        than this is cut, so a ribbon passing in front cannot hide the ligand. The pocket's own
+    @staticmethod
+    def _release(view) -> None:
+        """Draw everything again."""
+        view.set_slab(*NO_SLAB)
+        view.set_fog(None)
+        view.set_ghost_near(0.0)
+
+    def _front(self, view, target: np.ndarray, near: float) -> float:
+        """The view depth just in front of what is focused: faded structure nearer the eye
+        than this is cut, so a ribbon passing in front cannot hide it. The pocket's own
         residues are not faded, so they stay."""
-        found = self.panel.session.focused_ligand()
-        if found is None or not found[1].any():
+        if not len(target):
             return 0.0
-        shown, atoms = found
-        _xy, depth = view.camera.project(shown.xyz[atoms], view.width(), view.height())
+        _xy, depth = view.camera.project(target, view.width(), view.height())
         return max(float(depth.min()) - LIGAND_PAD, near)

@@ -97,6 +97,14 @@ class Camera:
         offset = positions - self.centre
         self.radius = max(float((np.linalg.norm(offset, axis=1) + pad).max()), MIN_RADIUS)
 
+    def look_at(self, point: np.ndarray, reach: float) -> None:
+        """Move *point* to the middle of the view, from the same direction and distance.
+        *reach* is how far the scene goes from it: the near and far planes keep all they
+        showed, but never spread past the scene."""
+        moved = float(np.linalg.norm(point - self.centre))
+        self.centre = np.asarray(point, float)
+        self.radius = max(min(self.radius + moved, reach), MIN_RADIUS)
+
     def orient(self, positions: np.ndarray, aspect: float = 1.0) -> None:
         """Turn to the scene's principal axes: its longest along the view's longer side, its
         thinnest pointing at the eye (as PyMOL's ``orient``)."""

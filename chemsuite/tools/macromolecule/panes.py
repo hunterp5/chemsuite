@@ -90,7 +90,7 @@ def _close(ctx: ToolContext, tool_id: str) -> bool:
 def _in_hand(ctx: ToolContext, having: Container[str]) -> str:
     """The protein a pane opens on, of the document's proteins in *having*; "" for none."""
     session = tool.macromolecule_workspace(ctx).session()
-    focused = session.focused[0] if session.focused is not None else ""
+    focused = session.focused_protein()
     ranked = sorted(
         session.displays,
         key=lambda d: (d.id != focused, not d.selected.any(), not d.visible),

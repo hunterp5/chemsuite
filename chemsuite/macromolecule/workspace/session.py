@@ -32,7 +32,7 @@ events (:class:`~.events.Event`):
 - ``lookChanged``: only colours or the selection changed: only the look is uploaded;
 - ``selectionChanged``: the atom selection changed;
 - ``hovered``: the atom under the pointer (the protein's id and atom index, or "" and -1);
-- ``focusChanged``: a ligand was focused or the focus cleared (the panel moves the camera);
+- ``focusChanged``: a ligand or other atoms were focused, or the focus cleared (moves the camera);
 - ``measurementsChanged``: a measurement was added or removed, or atoms picked for one;
 - ``labelsChanged``: labels were added or cleared;
 - ``edited``: a protein's structure was replaced (an edit here, or its undo): the viewer
@@ -147,6 +147,7 @@ class WorkbenchSession:
         self.named: dict[str, dict[str, list[int]]] = {}
         self.groups = Groups()  # the proteins list's groups (see .groups)
         self.focused: Point | None = None  # the focused ligand: one of its atoms
+        self.focus_area: dict[str, list[int]] = {}  # or other atoms' uids, by protein
         self.pose: displays.Display | None = None  # a row's own pose, in its protein
         self.pose_row: int | None = None  # that row
         self.pose_smiles = ""  # the pose's SMILES, read only while there is a pose
@@ -206,6 +207,8 @@ class WorkbenchSession:
             elif current is not None:
                 shown.carry(current)  # replaced (an edit, or its undo): atoms keep their look
                 replaced = True
+            elif old:  # a new protein: the interaction types drawn are the menu's, for all
+                shown.hidden_kinds = next(iter(old.values())).hidden_kinds
             shown.set_excluded(parts.excluded(asset.meta, structure))
             new.append(shown)
         self._swap_sources(old, new, assets)
@@ -217,6 +220,7 @@ class WorkbenchSession:
         self._shown_assets = {asset.id: asset for asset in assets}
         if self.focused is not None and self.display(self.focused[0]) is None:
             self.focused = None  # its protein was removed
+        self.focus_area = {p: uids for p, uids in self.focus_area.items() if self.display(p)}
         if self.pose is not None:
             protein = self.display(self.pose.name)
             if protein is None or protein.structure is not self._posed_in:
@@ -686,20 +690,13 @@ class WorkbenchSession:
         flexible run turned the side chains it was allowed to."""
         return focusing.on_pose(self, protein, mol, oid, sidechains)
 
-    def focused_atoms(self) -> tuple[displays.Display, np.ndarray] | None:
-        """The focused ligand's display and its pocket's atoms (ligand, site, waters); for a
-        pose, its protein's display and the pocket's."""
-        if self.pose is not None:
-            shown = self.display(self.pose.name)
-            if shown is None or not shown.visible:
-                return None
-            return shown, ~shown.ghost
-        if self.focused is None:
-            return None
-        shown = self.display(self.focused[0])
-        if shown is None or not shown.visible:
-            return None
-        return shown, ~shown.ghost
+    @property
+    def has_focus(self) -> bool:
+        return self.focused is not None or self.pose is not None or bool(self.focus_area)
+
+    def focused_protein(self) -> str | None:
+        """The protein whose ligand, or other atoms, are focused."""
+        return self.focused[0] if self.focused is not None else next(iter(self.focus_area), None)
 
     def focused_ligand(self) -> tuple[displays.Display, np.ndarray] | None:
         """The focused ligand's display and its atoms there; for a pose, the pose's display and
@@ -728,9 +725,9 @@ class WorkbenchSession:
         return shown.id, int(shown.structure.residue_of[index])
 
     def clear_focus(self) -> None:
-        if self.focused is None and self.pose is None:
+        if not self.has_focus:
             return
-        self.focused = None
+        self.focused, self.focus_area = None, {}
         self.pose = self.pose_row = None
         for shown in self.displays:
             shown.ghost = np.zeros(shown.structure.n_atoms, bool)
@@ -868,6 +865,7 @@ class WorkbenchSession:
             "named": self.named,
             "groups": self.groups.state(),
             "focused": list(self.focused) if self.focused else None,
+            "focus_area": self.focus_area,
             "measurements": [[list(p) for p in m] for m in self.measurements],
             "surfaces": self.surfaces.to_json({d.id for d in self.displays}),
             "residue_groups": self.residue_groups.to_json({d.id for d in self.displays}),
@@ -897,6 +895,8 @@ class WorkbenchSession:
             if place is not None:
                 self.focus(*place, restyle=False)
                 surfaces.adopt_pocket(self, state)
+        self.focus_area = {}
+        focusing.on_atoms(self, focusing.saved_area(self, state.get("focus_area")), restyle=False)
         self._scene = None
         self.proteinsChanged.emit()
         self.sceneChanged.emit()

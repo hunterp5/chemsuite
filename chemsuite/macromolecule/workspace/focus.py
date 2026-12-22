@@ -13,21 +13,26 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Looking at one ligand, or at one docked pose, in its pocket.
+"""Looking at one ligand, at one docked pose in its pocket, or at any other atoms.
 
-Both build the same picture — the pocket's residues as sticks, the waters and ions touching
-the ligand, its interactions, the rest of the protein faded — so both are here, beside
+The first two build the same picture — the pocket's residues as wire, the waters and ions
+touching the ligand, its interactions, the rest of the protein faded — so both are here, beside
 :func:`pocket`, which is the part they share. A pose differs in that it is not in the protein:
 it gets a display of its own (``pose:`` then the protein's id) over the protein with the pose
 merged in, which is also how a flexible run's side chains are drawn where Vina turned them.
 
+Any other atoms (a residue, a chain, the selection: :func:`on_atoms`) are the session's
+``focus_area``, never its ``focused``, which is always a ligand: docking, pharmacophores and
+pocket surfaces read that as the ligand in hand.
+
 These take the session as their first argument rather than living on it, as
 :func:`.inspected.look_at` does: the session holds what is focused, these work it out. The
-session keeps the short questions about it (``focused_atoms``, ``focused_ligand``,
-``focused_residue``).
+session keeps the short questions about it (``focused_ligand``, ``focused_residue``).
 """
 
 from __future__ import annotations
+
+from collections.abc import Mapping
 
 import numpy as np
 
@@ -35,19 +40,24 @@ from chemsuite.macromolecule.chem import poses, torsions
 from chemsuite.macromolecule.dock import pdbqt
 from chemsuite.macromolecule.look import display as displays
 from chemsuite.macromolecule.look import scene as scenes
-from chemsuite.macromolecule.structure.model import AMINO, NUCLEIC
-from chemsuite.macromolecule.structure.select import select
+from chemsuite.macromolecule.structure.model import AMINO, ION, LIGAND, NUCLEIC, WATER
+from chemsuite.macromolecule.structure.select import Mask, select
 
-#: Focus Ligand shows these as sticks and the rest faded
+#: Focus Ligand shows these as wire, thinner than the ligand, and the rest faded
 #: whole residues: ``byres`` takes what follows it, so the distance test is in brackets
 FOCUS_SITE = "byres (polymer within 5 of $focus)"
 FOCUS_NEAR = "(water or ion) within 3.5 of $focus"
+#: the small molecules kept beside a focused area: a residue is seen with the ligand it touches
+AREA_MOLECULES = "byres (organic within 5 of $focus)"
+#: an area of more residues than this (a chain), waters and ions aside, keeps its look: only the
+#: rest is faded
+MOST_STICKS = 25
 #: a pose's display id: this, then its protein's
 POSE = "pose:"
 
 
 def on_ligand(session, protein: str, residue: int, restyle: bool = True) -> None:
-    """Show this ligand in its pocket: the pocket's residues as sticks, the waters and ions
+    """Show this ligand in its pocket: the pocket's residues as wire, the waters and ions
     touching it, its interactions; the rest of this protein faded, and its other waters,
     ions and small molecules hidden. ``restyle=False`` only
     fades (a saved focus coming back: the styles were saved already)."""
@@ -60,6 +70,7 @@ def on_ligand(session, protein: str, residue: int, restyle: bool = True) -> None
     site = select(s, FOCUS_SITE, named=named, model=model) & shown.active
     waters = select(s, FOCUS_NEAR, named=named, model=model) & shown.active
     session.pose = session.pose_row = None
+    session.focus_area = {}
     pocket(session, shown, ligand, site, waters, restyle)
     if restyle:
         shown.show_interactions(ligand)
@@ -73,17 +84,108 @@ def on_ligand(session, protein: str, residue: int, restyle: bool = True) -> None
 
 def pocket(session, shown, ligand, site, waters, restyle: bool) -> None:
     """Fade every protein, show this one's pocket and hide its other small molecules."""
+    _unfade(session, restyle)
+    if restyle:
+        _dress(shown, ligand, site, waters)
+
+
+def _unfade(session, restyle: bool) -> None:
+    """Take the last focus's fading away and, with *restyle*, every protein's interactions."""
     for other in session.displays:
         other.ghost = np.zeros(other.structure.n_atoms, bool)
         if restyle:
             other.show_interactions(None)
+
+
+def _dress(shown, focus, site, waters) -> None:
+    """Sticks for the focus, wire for its site, balls for the waters and ions; other small
+    molecules hidden."""
+    s = shown.structure
+    polymer = np.isin(s.res_kind[s.residue_of], (AMINO, NUCLEIC))
+    shown.show(~(site | waters | focus | polymer), scenes.HIDDEN)
+    shown.show(site, scenes.WIRE)
+    shown.show(focus, scenes.STICK)
+    shown.show(waters, scenes.BALL_AND_STICK)
+
+
+def on_atoms(session, masks: Mapping[str, Mask], restyle: bool = True) -> bool:
+    """Focus these atoms (per protein id), whatever they are; False when there are none.
+
+    One ligand is focused as a ligand (:func:`on_ligand`). Up to :data:`MOST_STICKS` residues
+    are shown as a ligand is, with what surrounds them, the ligands there included. More (a
+    chain) keep the look they have, as sticks and interactions would bury them, and only the
+    rest is faded."""
+    areas = []
+    for shown in session.displays:
+        mask = masks.get(shown.id)
+        if mask is not None and (mask & shown.active).any():
+            areas.append((shown, mask & shown.active))
+    if not areas:
+        return False
+    residues = [np.unique(shown.structure.residue_of[mask]) for shown, mask in areas]
+    first = areas[0][0]
+    if sum(map(len, residues)) == 1 and first.structure.res_kind[residues[0][0]] == LIGAND:
+        on_ligand(session, first.id, int(residues[0][0]), restyle)
+        return True
+    count = sum(int((~np.isin(d.structure.res_kind[rows], (WATER, ION))).sum())
+                for (d, _mask), rows in zip(areas, residues, strict=True))  # fmt: skip
+    dress = restyle and count <= MOST_STICKS
+    session.pose = session.pose_row = session.focused = None
+    _unfade(session, dress)
+    for (shown, mask), rows in zip(areas, residues, strict=True):
+        s, model = shown.positioned()
+        named = {"focus": mask}
+        whole = np.isin(s.residue_of, rows) & shown.active
+        beside = select(s, FOCUS_NEAR, named=named, model=model) & shown.active
+        beside |= select(s, AREA_MOLECULES, named=named, model=model) & shown.active
+        site = whole
+        if count <= MOST_STICKS:
+            site = whole | (select(s, FOCUS_SITE, named=named, model=model) & shown.active)
+        shown.ghost = ~(site | beside)
+        if dress:
+            balls = np.isin(s.res_kind[s.residue_of], (WATER, ION))
+            _dress(shown, (whole | beside) & ~balls, site & ~balls, (site | beside) & balls)
+            shown.show_interactions(mask)
+    session.focus_area = {d.id: d.structure.uid[mask].tolist() for d, mask in areas}
     if restyle:
-        s = shown.structure
-        polymer = np.isin(s.res_kind[s.residue_of], (AMINO, NUCLEIC))
-        shown.show(~(site | waters | ligand | polymer), scenes.HIDDEN)
-        shown.show(site, scenes.STICK)
-        shown.show(waters, scenes.BALL_AND_STICK)
-        shown.show(ligand, scenes.STICK)
+        session.touched()
+    session._changed(rebuilt=True)
+    session.focusChanged.emit()
+    return True
+
+
+def saved_area(session, saved) -> dict[str, Mask]:
+    """The atoms a saved ``focus_area`` names, per protein here; what cannot be read is left
+    out."""
+    out = {}
+    for protein, uids in saved.items() if isinstance(saved, Mapping) else ():
+        shown = session.display(str(protein))
+        if shown is None or not isinstance(uids, list):
+            continue
+        kept = [u for u in uids if isinstance(u, int)]
+        out[shown.id] = np.isin(shown.structure.uid, np.array(kept, np.int64))
+    return out
+
+
+def in_view(session) -> tuple[np.ndarray, np.ndarray] | None:
+    """Where the camera looks while something is focused: the positions of all that is not
+    faded, and those of the focus itself (the ligand, pose or area). None without a focus."""
+    if session.focus_area:
+        masks = saved_area(session, session.focus_area)
+        areas = [(d, masks[d.id]) for d in session.displays if d.visible and d.id in masks]
+        kept = [d.xyz[~d.ghost] for d, _mask in areas]
+        target = [d.xyz[mask] for d, mask in areas]
+    else:
+        id = session.pose.name if session.pose is not None else session.focused_protein()
+        shown = None if id is None else session.display(id)
+        if shown is None or not shown.visible:
+            return None
+        kept = [shown.xyz[~shown.ghost]]
+        ligand = session.focused_ligand()
+        target = [] if ligand is None else [ligand[0].xyz[ligand[1]]]
+    if not sum(map(len, kept)):
+        return None
+    return np.concatenate(kept), np.concatenate([np.zeros((0, 3)), *target])
 
 
 def on_pose(session, protein: str, mol, oid: int | None = None, sidechains: str = "") -> bool:
@@ -135,7 +237,7 @@ def on_pose(session, protein: str, mol, oid: int | None = None, sidechains: str 
     if stale.any():  # hydrogens whose side chain turned out from under them
         left = both.indices(s.uid[stale])
         display.show(np.isin(np.arange(both.n_atoms), left[left >= 0]), scenes.HIDDEN)
-    session.focused = None
+    session.focused, session.focus_area = None, {}
     pocket(session, shown, replaced, site, waters, restyle=True)
     shown.show(replaced, scenes.STICK)
     shown.ghost = ~(site | waters)

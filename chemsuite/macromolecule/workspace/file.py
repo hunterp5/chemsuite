@@ -203,6 +203,7 @@ def _remap_session(session: Mapping[str, Any], ids: Mapping[str, str]) -> dict[s
     if isinstance(named, dict):
         out["named"] = {n: _keyed(by, ids) for n, by in named.items()}
     out["focused"] = _first(session.get("focused"), ids)
+    out["focus_area"] = _keyed(session.get("focus_area"), ids)
     groups = session.get("groups")
     if isinstance(groups, list):
         out["groups"] = [
