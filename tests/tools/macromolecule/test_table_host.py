@@ -135,3 +135,12 @@ def test_a_dialogs_row_choice_follows_the_table_until_it_closes(window, qtbot) -
     heard.clear()
     window.workspace.selection.set([one], "test")
     assert not heard
+
+
+def test_a_protein_named_by_a_number_keeps_its_rows(window) -> None:
+    """A column of such names holds numbers, whose text is the name and whose value is not."""
+    ctx = viewer_context(window)
+    ctx.bridge.add_rows({PROTEIN_COLUMN: ["1234"], LIGAND_ID_COLUMN: ["7"]}, "Add")
+    assert ctx.bridge.linked_proteins() == {"1234"} and ctx.bridge.linked_count(["1234"]) == 1
+    assert ctx.bridge.has_ligand("1234", "7")
+    assert [row.protein for row in ctx.bridge.chosen({"1234"})] == ["1234"]

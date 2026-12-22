@@ -268,7 +268,7 @@ class TableBridge(Bridge):
         """The protein each row names, in storage order."""
         if not self.has_links():
             return []
-        return [str(v) for v in self._table.read([PROTEIN_COLUMN])[PROTEIN_COLUMN].tolist()]
+        return self._tools.texts(PROTEIN_COLUMN, self._table.oids)
 
     def linked(self, proteins: Collection[str]) -> np.ndarray:
         """The rows naming one of *proteins*."""
@@ -280,7 +280,7 @@ class TableBridge(Bridge):
         return len(self.linked(proteins))
 
     def linked_proteins(self) -> set[str]:
-        return set(self._named())
+        return {name for name in self._named() if name}
 
     def has_ligand(self, protein: str, label: str) -> bool:
         return self.naming(protein, (label,)) > 0
@@ -306,7 +306,7 @@ class TableBridge(Bridge):
         table = self._table
         if not self.has_links() or LIGAND_ID_COLUMN not in table:
             return np.zeros(0, np.int64), []
-        ids = [str(v) for v in table.read([LIGAND_ID_COLUMN])[LIGAND_ID_COLUMN].tolist()]
+        ids = self._tools.texts(LIGAND_ID_COLUMN, table.oids)
         keep = [i for i, (p, name) in enumerate(zip(self._named(), ids, strict=True))
                 if p == protein and name in labels]  # fmt: skip
         return table.oids[np.array(keep, np.int64)], [ids[i] for i in keep]
