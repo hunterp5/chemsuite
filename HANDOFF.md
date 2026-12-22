@@ -162,8 +162,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   in `theme.py` `_set_style`, called while `test_quitting.py` read the settings, in a run of the
   190 selected files on 8 workers. The file passes alone, and so do `tests/app` and
   `tests/app/shell`.
-- **Annotate (Family Regions until 2026-12-21; 2026-12-10, Windows): F4 done but for two
-  gates just missed, F5 next.**
+- **Annotate (Family Regions until 2026-12-21; 2026-12-10, Windows): F4–F6 done.**
   - Structure ▸ Annotate searches and colors the kinase landmarks (the ribbon only). They are
     listed under their chain in the Structures list, with a swatch to switch each color
     (`ui/regions.py`, in one list since 2026-12-21).
@@ -172,12 +171,17 @@ other machine can pick it up. Update it at the end of a session that leaves work
   - `scripts/review/conformation_bench.py` measures against the paper's Dataset S1 (in
     `samples/families/zenodo/si/`, not committed).
   - F4, class A GPCRs (2026-12-21): the profile is built from GPCRdb's tables, the test half held
-    out. All TM1–7 residues 94.7% (gate 95%) and the PIF triad 96.4% (gate 97%): the user is to
-    say whether that stands (`docs/families/f4-review.md`). H8 left out.
+    out. All TM1–7 residues 94.7% (gate 95%) and the PIF triad 96.4% (gate 97%), both misses
+    accepted by the user (`docs/families/f4-review.md`). H8 left out.
   - A chain keeps one record per family found (`FamilyRegions.in_chain`), and overlapping regions
     are read top down (`painting.read`).
-  - Next is F5, nuclear receptors: Pfam's PF00104 seed ends at ERα 531, before H12, so its
-    profile must be extended. Then F6, proteases, whose seeds hold every catalytic residue.
+  - F5 and F6 (2026-12-21): nuclear receptor DBD and LBD, trypsin-, papain- and pepsin-like
+    proteases (`docs/families/f5-review.md`, `f6-review.md`). Membership and active sites pass;
+    the all-residues gate is missed for the LBD (84.6%), trypsin-like (94.2%) and papain-like
+    (94.0%), and the LBD's charge clamp is 90.5%; accepted by the user.
+  - The LBD's and trypsin-like profiles are computed from superposed AlphaFold models (CC BY 4.0,
+    credited; no model ships).
+  - No phase is planned after F6. GPCR classes B and C were left for later.
 
 - **Sites of metabolism in the Browser (2026-12-08, Windows).** The overlay the user asked for
   as "a SoM browser" went into the existing Browser rather than a panel of its own. The first

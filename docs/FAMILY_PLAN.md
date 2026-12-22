@@ -37,13 +37,16 @@ Gates 2–3 were revised with the user before that score.
   coordinates (`families/conformation.py`).
 - Every gate passes on the test half (`docs/families/f3-review.md`).
 
-**F4 (2026-12-21): class A GPCRs, done but for two gates just missed**
+**F4 (2026-12-21): class A GPCRs, done; two gates just missed, accepted by the user**
 ([families/f4-review.md](families/f4-review.md)). H8 is left out, by the plan's rule. With it:
 - a chain keeps domains of several families, each with its own numbering;
 - where regions overlap, the smaller one's color shows;
 - a region can be residues apart from each other (kind `site`).
 
-F5 (nuclear receptors) is next.
+**F5 and F6 (2026-12-21): nuclear receptors and proteases, done**
+([families/f5-review.md](families/f5-review.md), [families/f6-review.md](families/f6-review.md)).
+Every membership and active-site gate passes. Missed: the all-residues gate for the LBD (84.6%),
+trypsin-like (94.2%) and papain-like (94.0%), and the LBD's charge clamp (90.5%); accepted by the user.
 
 ## Context
 

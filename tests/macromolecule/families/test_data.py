@@ -23,6 +23,7 @@ import numpy as np
 import pytest
 
 from chemsuite.macromolecule.families import data
+from chemsuite.macromolecule.families.model import SEGMENT
 
 
 @pytest.mark.parametrize("key", list(data.SHA256))
@@ -104,9 +105,25 @@ def test_a_class_b_receptor_would_not_pass_as_class_a() -> None:
     assert data.load("gpcr_a").threshold < 1e-8 < data.load("kinase").threshold
 
 
+@pytest.mark.parametrize("key", list(data.SHA256))
+def test_every_region_number_is_on_the_profile(key) -> None:
+    """All but one or two residues of a stretch: a landmark off it could never be found."""
+    family = data.load(key)
+    placed = set().union(*(p.ref_number.tolist() for p in family.profiles))
+    for region in family.regions:
+        if region.segment or region.between:
+            continue
+        lost = [n for n in region.numbers if n not in placed]
+        assert not lost if region.kind != SEGMENT else len(lost) <= len(region.numbers) // 3, (
+            region.key, lost)  # fmt: skip
+
+
 def test_the_notice_credits_gpcrdb() -> None:
     notice = (data.DATA / "NOTICE.txt").read_text(encoding="utf-8")
-    assert "GPCRdb" in notice and "P07550" in notice
+    assert "GPCRdb" in notice
+    for reference in ("P07550", "P03372", "P00766", "P00784", "P00791"):
+        assert reference in notice
+    assert "AlphaFold" in notice  # the LBD's and trypsin's alignments are from its models
     assert "Creative Commons Attribution 4.0 International licence" in notice
 
 

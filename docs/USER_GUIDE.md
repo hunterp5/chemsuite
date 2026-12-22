@@ -3792,12 +3792,14 @@ it kept, and the alignment each fit used is kept with the document.
 
 ### Annotate
 
-**Structure ▸ Annotate** recognizes protein kinase domains and class A GPCRs in the chains of
-every protein in the viewer, colors their landmarks on the ribbon and lists them in the
+**Structure ▸ Annotate** recognizes protein kinases, class A GPCRs, nuclear receptors and three
+families of proteases in the chains of every protein in the viewer, colors their landmarks on the ribbon and lists them in the
 **Structures** list, under the chain they are in. It works offline on any structure, including a
 crystal structure, an AlphaFold model, a mutant or a fragment of the domain. Each chain is aligned
 to profiles that ship with chemsuite. A chain can hold several domains, of one family (JAK's JH2
 and JH1) or of different ones; where two families fit the same stretch, the better match is kept.
+
+For the families below other than GPCRs, a chain is a member when its E-value is 1e-5 or lower.
 
 **Protein kinases.**
 - **Membership.** A chain is a member when its E-value against Pfam's kinase seed alignments
@@ -3838,6 +3840,34 @@ and JH1) or of different ones; where two families fit the same stretch, the bett
   the PIF triad 96.4%. TM5 is the weakest helix (about 85%): in receptors with no P5.50, such as
   the prostanoid receptors, it can be off by a residue or two.
 
+**Nuclear receptors.** The DNA-binding domain (DBD) and the ligand-binding domain (LBD) are found
+separately, so a full-length receptor has two rows. Both are numbered as human ERα.
+- **DBD:** the two zinc fingers and their cysteines, the recognition helix, the P-box, the D-box
+  and helix 2.
+- **LBD:** H3, H4/H5, H7–H9, H10/H11 and H12 (AF-2); the ligand pocket (what lies near estradiol in
+  1GWR); the coactivator groove; and the charge clamp (K362 and E542 in ERα). H1, H6 and the
+  β-sheet differ too much between receptors and are not marked. The regions say where a residue is
+  in the sequence, not whether H12 is in its agonist position.
+- **Accuracy.** On a held-out half of the human receptors, 98.4% of the DBD's residues get the
+  number their place in the structure gives them. In the LBD 84.6% do; most of the rest get no
+  number, and 96.1% of the numbers given are right. Its weakest regions are H7 and H12 (88%); the
+  ligand pocket is 95% right and the charge clamp 90%.
+
+**Proteases.** Each is numbered as its family's archetype, which is the numbering the literature
+uses.
+- **Trypsin-like serine proteases** (chymotrypsin numbering): the catalytic triad (H57, D102,
+  S195), the oxyanion hole (G193), residue 189 at the floor of S1, and the S1, S2 and S3/S4 sites.
+- **Papain-like cysteine proteases** (papain numbering), the cathepsins among them: the triad
+  (C25, H159, N175), the oxyanion hole (Q19), S1, S2 and S3.
+- **Pepsin-like aspartic proteases** (pepsin numbering), renin and BACE among them: the two DTG
+  motifs, the flap and its Tyr75, S1, S2, S3 and S1′/S2′.
+- **Not found:** HIV protease, subtilisins, caspases, metalloproteases and the proteasome.
+- **Cut chains.** In a protease cut into chains, such as α-chymotrypsin, each chain is found by
+  itself, and the landmarks in the other chain are noted as not found.
+- **Accuracy.** On a held-out half of the human members, every annotated active-site residue is
+  right. Of all residues, 94–96% get the number their place in the structure gives them. There
+  are few human papain-like (13) and pepsin-like (10) proteases to measure on.
+
 **Conformation.** Each kinase domain's row ends with its conformation as the atoms stand now,
 in Modi & Dunbrack's terms (PNAS 2019), for example `DFGin · BLAminus · αC-in`. It is worked out
 again whenever the protein changes, so a minimized structure, another model or an MD frame
@@ -3872,7 +3902,8 @@ saved.
 
 **The rows.** Each domain found is a row under its chain, named by its family and conformation; a
 chain with two domains has two. Point at it for its residues, profile, E-value and identity to
-the family's reference protein (PKA, or the human β2-adrenergic receptor). It opens to its regions:
+the family's reference protein (PKA, the human β2-adrenergic receptor, ERα, chymotrypsin, papain
+or pepsin). It opens to its regions:
 - **Each region row** has a swatch in the region's color, its name and, at the right, its residues
   as runs (`G50–G55`).
 - **A ⚠** marks a region with a note, which its tooltip gives:

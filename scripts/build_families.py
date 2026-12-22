@@ -42,7 +42,9 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -56,6 +58,7 @@ from chemsuite.macromolecule.families.model import (  # noqa: E402
     MOTIF,
     RESIDUE,
     SEGMENT,
+    SITE,
     Family,
     Profile,
     RegionDef,
@@ -151,6 +154,139 @@ GPCR_A = {
     "threshold": 1e-10,
 }
 
+#: nuclear receptor regions in human ERα's UniProt numbering (P03372), the literature's own.
+#: The DBD: its zinc ligands, the P- and D-boxes (Schwabe et al., Cell 1993, 75, 567) and the
+#: helices as deposited in 1HCQ (its residue 25 is ERα 203)
+NR_DBD_REGIONS = (
+    RegionDef("finger1", "Zinc finger 1", SEGMENT, 185, 205, (90, 190, 70)),
+    RegionDef("zinc1", "Zinc 1 cysteines", MOTIF, 185, 205, (230, 200, 40), "CCCC",
+              (185, 188, 202, 205)),
+    RegionDef("recognition", "Recognition helix", SEGMENT, 203, 213, (230, 60, 60)),
+    RegionDef("p_box", "P-box", SITE, 203, 207, (255, 0, 255), members=(203, 204, 207)),
+    RegionDef("finger2", "Zinc finger 2", SEGMENT, 221, 240, (40, 170, 200)),
+    RegionDef("zinc2", "Zinc 2 cysteines", MOTIF, 221, 240, (255, 150, 0), "CCCC",
+              (221, 227, 237, 240)),
+    RegionDef("d_box", "D-box", SEGMENT, 222, 226, (150, 90, 210)),
+    RegionDef("helix2", "Helix 2", SEGMENT, 241, 248, (70, 100, 220)),
+)  # fmt: skip
+NR_DBD = {
+    "key": "nr_dbd",
+    "title": "Nuclear receptor DBD",
+    "version": "1",
+    "numbering": "ERα",
+    "reference": ("uniprot", "P03372.fasta"),
+    "offset": 1,
+    "seeds": ("PF00105",),
+    "regions": NR_DBD_REGIONS,
+}
+#: the LBD: the helices of the canonical fold (Wurtz et al., Nat. Struct. Biol. 1996, 3, 87;
+#: Brzozowski et al., Nature 1997, 389, 753) with the extents deposited in 1ERE. The ligand
+#: pocket is what lies within 5 Å of estradiol in 1GWR, and the AF-2 groove within 4 Å of the
+#: TIF2 peptide there (``domain_bench.py contacts``). H1, H6 and the β-sheet (with the pocket's
+#: F404, and M421) are left out: they differ too much between receptors to be placed (f5-review)
+NR_LBD_REGIONS = (
+    RegionDef("h3", "H3", SEGMENT, 339, 363, (240, 140, 40)),
+    RegionDef("h45", "H4/H5", SEGMENT, 372, 394, (230, 200, 40)),
+    RegionDef("h7", "H7", SEGMENT, 421, 437, (90, 190, 70)),
+    RegionDef("h8", "H8", SEGMENT, 442, 455, (40, 190, 150)),
+    RegionDef("h9", "H9", SEGMENT, 466, 492, (40, 170, 200)),
+    RegionDef("h1011", "H10/H11", SEGMENT, 497, 530, (70, 100, 220)),
+    RegionDef("h12", "H12 (AF-2)", SEGMENT, 538, 546, (150, 90, 210)),
+    RegionDef("pocket", "Ligand pocket", SITE, 343, 525, (0, 210, 190), members=(
+        343, 346, 347, 349, 350, 353, 384, 387, 388, 391, 394, 424, 428, 521, 524,
+        525)),
+    RegionDef("groove", "Coactivator groove", SITE, 355, 543, (255, 130, 180), members=(
+        355, 358, 362, 372, 375, 376, 379, 380, 539, 542, 543)),
+    RegionDef("clamp", "Charge clamp", MOTIF, 362, 542, (255, 0, 255), "KE", (362, 542)),
+)  # fmt: skip
+NR_LBD = {
+    "key": "nr_lbd",
+    "title": "Nuclear receptor LBD",
+    "version": "1",
+    "numbering": "ERα",
+    "reference": ("uniprot", "P03372.fasta"),
+    "offset": 1,
+    "seeds": ("PF00104",),
+    "regions": NR_LBD_REGIONS,
+    # Pfam's domain runs from H3 to H11 only, and places ERα's H6 and H7 off by a residue or two
+    "structural": True,
+}
+
+#: protease regions in the numbering of each family's archetype. The subsites are the residues
+#: within 5 Å of the inhibitor's P residues in the complexes named (``domain_bench.py
+#: contacts``), with the pocket's floor where a small side chain leaves it untouched
+TRIAD, OXYANION = (230, 40, 40), (255, 170, 0)
+S1, S2, S3 = (40, 120, 230), (60, 180, 90), (150, 90, 210)
+#: chymotrypsin (P00766; its UniProt numbering is the literature's). 1CHO, with turkey
+#: ovomucoid's third domain; the S1 pocket as in Hedstrom, Chem. Rev. 2002, 102, 4501. S3/S4
+#: leaves out 174, 175 and 218, in loops that differ too much from one protease to the next
+TRYPSIN_REGIONS = (
+    RegionDef("triad", "Catalytic triad", MOTIF, 57, 195, TRIAD, "HDS", (57, 102, 195)),
+    RegionDef("oxyanion", "Oxyanion hole", RESIDUE, 193, 193, OXYANION, "G"),
+    RegionDef("s1_floor", "S1 residue 189", RESIDUE, 189, 189, (255, 0, 255)),
+    RegionDef("s1", "S1 pocket", SITE, 189, 228, S1,
+              members=(189, 190, 191, 192, 214, 215, 216, 226, 228)),
+    RegionDef("s2", "S2", SITE, 57, 215, S2, members=(57, 99, 214, 215)),
+    RegionDef("s34", "S3/S4", SITE, 172, 217, S3, members=(172, 215, 216, 217)),
+)  # fmt: skip
+TRYPSIN = {
+    "key": "trypsin",
+    "title": "Trypsin-like serine protease",
+    "version": "1",
+    "numbering": "chymotrypsin",
+    "reference": ("uniprot", "P00766.fasta"),
+    "offset": 1,
+    "seeds": ("PF00089",),
+    "regions": TRYPSIN_REGIONS,
+    "structural": True,  # Pfam's own alignment misplaces the loops
+}
+#: papain, numbered from the mature enzyme's first residue (P00784's 134th). 1PE6 (E-64c) and
+#: 1POP (leupeptin); S2 with 205, its floor (Turk et al., BBA 2012, 1824, 68)
+PAPAIN_REGIONS = (
+    RegionDef("triad", "Catalytic triad", MOTIF, 25, 175, TRIAD, "CHN", (25, 159, 175)),
+    RegionDef("oxyanion", "Oxyanion hole", RESIDUE, 19, 19, OXYANION, "Q"),
+    RegionDef("s1", "S1", SITE, 23, 65, S1, members=(23, 24, 64, 65)),
+    RegionDef("s2", "S2 pocket", SITE, 66, 205, S2,
+              members=(66, 67, 68, 133, 157, 158, 160, 205)),
+    RegionDef("s3", "S3", SITE, 61, 67, S3, members=(61, 66, 67)),
+)  # fmt: skip
+PAPAIN = {
+    "key": "papain",
+    "title": "Papain-like cysteine protease",
+    "version": "1",
+    "numbering": "papain",
+    "reference": ("uniprot", "P00784.fasta"),
+    "trim": 133,
+    "offset": 1,
+    "seeds": ("PF00112",),
+    "regions": PAPAIN_REGIONS,
+}
+#: pepsin, numbered from the mature enzyme's first residue (porcine, P00791's 60th). 1PSO, with
+#: pepstatin; S4 (12) and S2's 287 and 289 are left out, for most of the family has nothing there
+PEPSIN_REGIONS = (
+    RegionDef("dtg1", "DTG 32–34", MOTIF, 32, 34, TRIAD, "DTG"),
+    RegionDef("dtg2", "DTG 215–217", MOTIF, 215, 217, (255, 110, 0), "DTG"),
+    RegionDef("flap", "Flap", SEGMENT, 72, 81, (230, 200, 40)),
+    RegionDef("tyr75", "Tyr75", RESIDUE, 75, 75, (255, 0, 255), "Y"),
+    RegionDef("s1", "S1", SITE, 30, 120, S1, members=(30, 75, 111, 117, 120)),
+    RegionDef("s2", "S2", SITE, 76, 300, S2, members=(76, 77, 218, 222, 300)),
+    RegionDef("s3", "S3", SITE, 13, 220, S3, members=(13, 219, 220)),
+    RegionDef("s1p", "S1′/S2′", SITE, 35, 291, (0, 200, 220),
+              members=(35, 73, 74, 128, 189, 291)),
+)  # fmt: skip
+PEPSIN = {
+    "key": "pepsin",
+    "title": "Pepsin-like aspartic protease",
+    "version": "1",
+    "numbering": "pepsin",
+    "reference": ("uniprot", "P00791.fasta"),
+    "trim": 59,
+    "offset": 1,
+    "seeds": ("PF00026",),
+    "regions": PEPSIN_REGIONS,
+}
+SPECS = {s["key"]: s for s in (KINASE, GPCR_A, NR_DBD, NR_LBD, TRYPSIN, PAPAIN, PEPSIN)}
+
 NOTICE = """\
 chemsuite's family data (the *.json files beside this notice)
 
@@ -179,6 +315,17 @@ scripts/build_families.py in chemsuite; region extents are cited there.
 
 #: credits for data a family was built with beyond Pfam and UniProt
 CREDITS = {
+    "alphafold": """\
+The nuclear receptor LBD and trypsin-like protease profiles (nr_lbd.json, trypsin.json) are
+computed from superposed AlphaFold DB models of human members, (c) DeepMind Technologies Limited,
+licensed under the Creative Commons Attribution 4.0 International licence (CC BY 4.0). None of
+the models is included.
+  Varadi M. et al. AlphaFold Protein Structure Database in 2024. Nucleic Acids Res. 2024, 52,
+  D368-D375.
+  Jumper J. et al. Highly accurate protein structure prediction with AlphaFold. Nature 2021,
+  596, 583-589.
+
+""",
     "gpcrdb": """\
 The class A GPCR profile and helices (gpcr_a.json) are computed from GPCRdb's residue tables of
 {receptors} human receptors (their sequences are UniProtKB's), whose data is licensed under the
@@ -207,6 +354,11 @@ def read_stockholm(path: Path) -> tuple[str, list[str]]:
 
 def read_fasta(path: Path) -> str:
     return "".join(line.strip() for line in path.read_text().splitlines()[1:])
+
+
+def reference_of(spec: dict) -> str:
+    """The reference sequence, without the residues before the mature protein's first."""
+    return read_fasta(SAMPLES.joinpath(*spec["reference"]))[spec.get("trim", 0) :]
 
 
 # --- profiles ----------------------------------------------------------------------------
@@ -374,13 +526,7 @@ def gpcrdb_profile(spec: dict, reference: str) -> tuple[Profile, dict, np.ndarra
         if key in where:
             ref_number[where[key]] = n + spec["offset"]
     profile = build_profile("GPCRdb class A", rows, ref_number, match)
-    # a loop of mean length m goes on with probability m / (m + 1) at each residue
-    extend = np.full(len(columns) + 1, GAP_EXTEND)
-    for k in range(1, len(columns)):
-        seen = lengths[:, k][lengths[:, k] > 0]
-        if len(seen) > len(tables) / 2:
-            extend[k] = min(2.0 * np.log2((seen.mean() + 1) / seen.mean()), GAP_EXTEND)
-    profile = replace(profile, insert_extend=np.round(extend, 3))
+    profile = replace(profile, insert_extend=np.round(loop_costs(lengths), 3))
     generic = {}
     for helix in "1234567":  # H8 is placed too rarely to be shown (f4-review)
         x50 = int(ref_number[where[(helix, 50)]])
@@ -390,6 +536,51 @@ def gpcrdb_profile(spec: dict, reference: str) -> tuple[Profile, dict, np.ndarra
     composition = np.bincount(codes[codes < 20], minlength=20).astype(np.float64)
     print(f"  {len(tables)} receptors, {len(columns)} columns, segments {generic}")
     return profile, generic, composition
+
+
+# --- alignments from structures -------------------------------------------------------------
+
+
+def structural_profile(spec: dict, reference: str) -> Profile:
+    """The profile over the reference's own residues, from the members ``domain_bench.py``
+    superposed on its crystal structure: each member's residue in the column of the reference
+    residue it lies on. The benchmark's test half is never read here."""
+    from domain_bench import aligned  # scripts/review
+
+    members = aligned(spec["key"])
+    members["reference"] = (reference, {k: k + spec["offset"] for k in range(len(reference))})
+    counts: dict[int, int] = {}
+    for _, numbers in members.values():
+        for n in numbers.values():
+            counts[n] = counts.get(n, 0) + 1
+    columns = sorted(n for n, seen in counts.items() if seen > len(members) / 2)
+    where = {n: k for k, n in enumerate(columns)}
+    rows, lengths = [], np.zeros((len(members), len(columns) + 1))
+    for m, (sequence, numbers) in enumerate(members.values()):
+        letters = ["-"] * (2 * len(columns) + 1)
+        placed = sorted((k, where[n]) for k, n in numbers.items() if n in where)
+        for (k, column), (after, _) in pairwise([*placed, (placed[-1][0] + 1, 0)]):
+            letters[2 * column + 1] = sequence[k]
+            if after > k + 1:
+                letters[2 * column + 2] = sequence[k + 1]
+                lengths[m, column + 1] = after - k - 1
+        rows.append("".join(letters))
+    match = np.arange(2 * len(columns) + 1) % 2 == 1
+    print(f"  {spec['key']}: {len(members)} structures, {len(columns)} columns")
+    profile = build_profile(f"{spec['title']} structures", rows, np.array(columns), match)
+    return replace(profile, insert_extend=np.round(loop_costs(lengths), 3))
+
+
+def loop_costs(lengths: np.ndarray) -> np.ndarray:
+    """What lengthening an insertion costs at each column boundary, from the *lengths* (rows
+    x boundaries) of the family's own: a loop of mean length m goes on with probability
+    m / (m + 1) at each residue. Where most have none, the full cost."""
+    extend = np.full(lengths.shape[1], GAP_EXTEND)
+    for k in range(1, lengths.shape[1] - 1):
+        seen = lengths[:, k][lengths[:, k] > 0]
+        if len(seen) > len(lengths) / 2:
+            extend[k] = min(2.0 * np.log2((seen.mean() + 1) / seen.mean()), GAP_EXTEND)
+    return extend
 
 
 # --- the null model ----------------------------------------------------------------------
@@ -427,17 +618,32 @@ def calibrate(
 # --- writing -----------------------------------------------------------------------------
 
 
+def pfam_profile(pf: str, reference: str, spec: dict) -> Profile:
+    """The profile of one Pfam seed with the reference added, not calibrated."""
+    accession, rows = read_stockholm(SAMPLES / "seeds" / f"{pf}.sto")
+    first = build_profile(accession, rows, None)
+    _, ref_row = place_reference(first, reference, spec)
+    rows = with_reference(rows, ref_row)
+    profile = build_profile(accession, rows, None)
+    ref_number, _ = place_reference(profile, reference, spec)
+    return build_profile(accession, rows, ref_number)
+
+
+def pfam_family(key: str) -> Family:
+    """Family *key* on Pfam's own seed: where ``domain_bench.py`` starts its superpositions."""
+    spec = SPECS[key]
+    reference = reference_of(spec)
+    return family_of(spec, reference, tuple(
+        replace(pfam_profile(pf, reference, spec), lam=0.27, k=0.08)
+        for pf in spec["seeds"]))  # fmt: skip
+
+
 def build(spec: dict) -> dict:
-    reference = read_fasta(SAMPLES.joinpath(*spec["reference"]))
+    reference = reference_of(spec)
     profiles = []
-    for pf in spec["seeds"]:
-        accession, rows = read_stockholm(SAMPLES / "seeds" / f"{pf}.sto")
-        first = build_profile(accession, rows, None)
-        _, ref_row = place_reference(first, reference, spec)
-        rows = with_reference(rows, ref_row)
-        profile = build_profile(accession, rows, None)
-        ref_number, _ = place_reference(profile, reference, spec)
-        profile = build_profile(accession, rows, ref_number)
+    made = ([structural_profile(spec, reference)] if "structural" in spec
+            else [pfam_profile(pf, reference, spec) for pf in spec["seeds"]])  # fmt: skip
+    for profile in made:
         family = family_of(spec, reference, (profile,))
         lam, k = calibrate(profile, family)
         profiles.append((profile, lam, k))
@@ -513,16 +719,21 @@ def check_anchors(profile: Profile, reference: str, spec: dict) -> None:
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     seeds, references, credits = [], [], []
-    for spec in (KINASE, GPCR_A):
-        document = build(spec)
+    with ProcessPoolExecutor(4) as pool:
+        documents = list(pool.map(build, SPECS.values()))
+    for spec, document in zip(SPECS.values(), documents, strict=True):
         text = json.dumps(document, separators=(",", ":"), ensure_ascii=False) + "\n"
         path = OUT / f"{spec['key']}.json"
         path.write_text(text, encoding="utf-8", newline="\n")
         sha = hashlib.sha256(path.read_bytes()).hexdigest()
         print(f"{path.name}: {path.stat().st_size} bytes, SHA-256 {sha}")
-        if spec["seeds"]:
+        if "gpcrdb" not in spec and "structural" not in spec:
             seeds += [p["name"] for p in document["profiles"]]
-        references.append(spec["reference"][1].split(".")[0])
+        name = spec["reference"][1].split(".")[0]
+        if name not in references:
+            references.append(name)
+        if "structural" in spec and CREDITS["alphafold"] not in credits:
+            credits.append(CREDITS["alphafold"])
         if "credit" in spec:
             credits.append(CREDITS[spec["credit"]].format(receptors=len(gpcrdb_rows(spec))))
     notice = NOTICE.format(seeds=", ".join(seeds), references=", ".join(references),

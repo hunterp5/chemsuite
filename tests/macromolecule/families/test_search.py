@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 
 from chemsuite.macromolecule.families import data, generic, search
-from chemsuite.macromolecule.families.model import ChainHit, DomainHit
+from chemsuite.macromolecule.families.model import SEGMENT, ChainHit, DomainHit
 from chemsuite.macromolecule.structure import sequence
 
 
@@ -71,6 +71,12 @@ def test_the_inhibitor_peptide_is_not_a_kinase(kinase) -> None:
 
 @pytest.mark.parametrize("name", ["thrombin", "lysozyme", "crambin"])
 def test_other_proteins_are_not_kinases(name, request) -> None:
+    structure = request.getfixturevalue(name)
+    assert all(not hit.domains for hit in search.search(structure, which=["kinase"]))
+
+
+@pytest.mark.parametrize("name", ["lysozyme", "crambin"])
+def test_proteins_of_no_family_have_none(name, request) -> None:
     structure = request.getfixturevalue(name)
     assert all(not hit.domains for hit in search.search(structure))
 
@@ -173,3 +179,47 @@ def test_a_chain_with_domains_of_two_families_has_both() -> None:
     letters = gpcr.reference + kinase.reference
     found = [(f, *one) for f in (kinase, gpcr) for one in search.scan(letters, f)]
     assert {f.key for f, _, _ in search.apart(found)} == {"kinase", "gpcr_a"}
+
+
+# -- nuclear receptors and proteases (F5, F6) ------------------------------------------------------
+def test_thrombin_is_a_trypsin_like_protease_in_chymotrypsin_numbering(thrombin) -> None:
+    (domain,) = chain(search.search(thrombin), "H").domains
+    assert domain.family == "trypsin"
+    assert residues(thrombin, domain, "triad") == ["HIS57", "ASP102", "SER195"]
+    assert residues(thrombin, domain, "oxyanion") == ["GLY193"]
+    assert residues(thrombin, domain, "s1_floor") == ["ASP189"]
+    # thrombin's file is in chymotrypsin numbering itself, so the sites keep their numbers
+    s1 = next(r for r in domain.regions if r.key == "s1")
+    assert [int(n) for n in thrombin.res_seq[list(s1.residues)]] == list(s1.numbers)
+    assert s1.numbers == (189, 190, 191, 192, 214, 215, 216, 226, 228)  # none filled in between
+    assert note(domain, "triad") == ""
+
+
+def test_a_nuclear_receptor_has_both_its_domains() -> None:
+    families = [data.load("nr_lbd"), data.load("nr_dbd")]
+    letters = families[0].reference  # full-length ERα
+    found = search.apart([(f, *one) for f in families for one in search.scan(letters, f)])
+    spans = {family.key: (hit.first, hit.last) for family, _, hit in found}
+    assert set(spans) == {"nr_dbd", "nr_lbd"}
+    assert spans["nr_dbd"][1] < spans["nr_lbd"][0]
+    for family, numbering, _ in found:  # ERα's own numbers, on itself
+        at = np.flatnonzero(numbering >= 0)
+        assert (numbering[at] == at + 1).mean() > 0.97  # a loop's end may slip by one
+        for region in family.regions:
+            if region.kind != SEGMENT:
+                assert all(numbering[n - 1] == n for n in region.numbers), region.key
+    lbd = next(numbering for family, numbering, _ in found if family.key == "nr_lbd")
+    assert {353, 394, 524, 540, 542, 545} <= set(lbd.tolist())  # the pocket and H12
+
+
+@pytest.mark.parametrize("key", ["papain", "pepsin", "trypsin"])
+def test_a_protease_is_numbered_as_the_literature_numbers_it(key) -> None:
+    family = data.load(key)
+    anchors = {"papain": {19: "Q", 25: "C", 159: "H", 175: "N"},
+               "pepsin": {32: "D", 75: "Y", 215: "D"},
+               "trypsin": {16: "I", 57: "H", 102: "D", 189: "S", 195: "S"}}[key]  # fmt: skip
+    for number, letter in anchors.items():
+        assert family.reference[number - family.offset] == letter
+    ((numbering, _),) = search.scan("GS" * 30 + family.reference, family)  # a longer chain
+    for number in anchors:
+        assert numbering[60 + number - family.offset] == number or number == 16

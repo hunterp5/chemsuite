@@ -40,6 +40,8 @@
 | All TM1–7 residues | ≥ 95% | **94.7%, missed** |
 | Time per chain, median | ≤ 20 ms | **3.3 ms** |
 
+**The user accepted the two misses as they stand (2026-12-21).**
+
 **The threshold changed after the first test score.** The test half was scored at an E-value of 1e-5
 first: 95.1% of residues, PIF 96.6%. A look at the borderline set then showed class B receptors
 passing (GLP1R at 4e-6), to be numbered as class A. The threshold was set to 1e-10 from the

@@ -1134,8 +1134,9 @@ pip extra.
    [FAMILY_PLAN.md](FAMILY_PLAN.md), phases F0–F6; F0 (licences and benchmark), F1 (the Qt-free kinase
    engine), F2 (Structure ▸ Annotate: kept, colored, listed) and F3 (kinase conformation,
    Modi & Dunbrack) are done (2026-12-10), and F4 (class A GPCRs, Ballesteros–Weinstein
-   numbering; 2026-12-21, [families/f4-review.md](families/f4-review.md)); F5 (nuclear
-   receptors) is next.
+   numbering; 2026-12-21, [families/f4-review.md](families/f4-review.md)), F5 (nuclear
+   receptors, [families/f5-review.md](families/f5-review.md)) and F6 (trypsin-, papain- and
+   pepsin-like proteases, [families/f6-review.md](families/f6-review.md)), both 2026-12-21.
 9. **Density maps** (added 2026-12-09, from [GAPS.md](GAPS.md) §6). Electron density and cryo-EM
    maps over a structure: fetched from PDBe or EMDB, or opened from a local CCP4/MRC file,
    contoured as a wire frame or a surface, carved around the selection, kept with the document by
