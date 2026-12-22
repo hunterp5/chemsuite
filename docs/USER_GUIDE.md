@@ -2217,9 +2217,11 @@ away until one is drawn again.
   something; where the histogram is high and the profile low, that is what has happened. The
   two curves share the plot's height: the profile is at the top at the angle the molecule is
   happiest at and falls away as turning there costs it more, so reading them together is the
-  point. The scan takes a second or two and starts when you pick the bond, so the line appears
-  a moment after the histogram; it is worked out once per conformer and the table is never
-  changed.
+  point. The scan starts when you pick the bond, so the line appears a moment after the
+  histogram: a couple of seconds for a bond in a drug-sized molecule, and ten or more for a big
+  flexible one, since the rest of the molecule is relaxed at every angle. It is worked out once
+  per conformer and bond and then kept, so looking at the same bond again is immediate, and the
+  table is never changed.
 - **What if:** drag across the histogram to turn the picked bond to the angle under the
   pointer. The structure turns as you drag, moving the smaller side of the bond, and its
   collar, grade and strain follow. The turned structure is a copy drawn in place of the row's;
@@ -2273,8 +2275,8 @@ DataWarrior's own statistics are not used.
 - The profile is a relaxed scan, so for a flexible molecule the rest of it settles differently
   at different angles. Most bonds come out the same whichever angle the scan sets off from; for
   about one in ten of the more flexible ones the curve depends on where it began, and those are
-  the ones to treat as indicative. A bond with no crystal statistics has no plot at all, so it
-  gets no profile either.
+  the ones to treat as indicative. The bigger the molecule, the more often that happens. A bond
+  with no crystal statistics has no plot at all, so it gets no profile either.
 - In PDB ligands, which oxygen of a carboxylic acid carries the hydrogen is often a guess, so
   an acid's torsion can read red when the pose is fine.
 - The grades are statistics from small-molecule crystals, not energies. A red bond is worth a

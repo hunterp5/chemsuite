@@ -159,7 +159,39 @@ other machine can pick it up. Update it at the end of a session that leaves work
     `addSolvent(boxVectors=…)`. Gates run under `-m openmm` (`test_worker_conditions.py`).
     Owed by hand: Build System with each new shape, the box drawn, a few ps simulated.
 
-- **Torsion Explorer (2026-12-16, Windows): Q5 done, so every planned phase is built.**
+- **Torsion Explorer (2026-12-22, Windows): Q6 measured and settled; Q6c is what is left.**
+  - **Q6 (the strain profile) is built and its gates are closed.** The engine
+    (`chemsuite/torsions/energy.py`), the bench (`torsion_bench.py energy`) and the Browser's
+    second curve are in `d5640ff`; the half-B measurements and the bench fix are in `8ee719f`.
+  - **Three gates miss and the user accepted all three on 2026-12-22**
+    ([torsions/q6-review.md](docs/torsions/q6-review.md)): start-dependence p90 5.44 against 5,
+    and both speed gates, 2.69 s median against 2 and 8.79 s p90 against 6. The first speed run
+    was taken while another session held six workers on this machine, so it was re-measured
+    quiet; **contention inflated the numbers but was not the cause** (half A re-run the same day
+    as a control reads 1.511 s and 4.184 s, against the 1.595 s and 4.775 s it was frozen at).
+    Half B's ligands are the larger ones and the thresholds were frozen on half A. The misses are
+    acceptable because the curve only informs: no grade, collar or column comes from it, it is
+    scanned in the background on pick and cached per conformer and bond. **Do not re-litigate
+    these or quietly relax them.**
+  - The review's half-A column was refreshed from one clean run at the shipped settings, since it
+    had been assembled from runs before and after 36 points became the default (the pose figure
+    reads 0.887 now, not 1.609, and green-but-strained 17.1%, not 20%; both pass either way).
+  - **A speed lead, measured by nobody yet:** `energy.py`'s `_minimize` rebuilds the force field
+    on every 200-step pass and once more to read the energy, so a slow bond builds eleven fields
+    an angle over 36 angles and four sweeps. Worth a measurement before anyone tries anything
+    cleverer.
+  - **Q6c, the same profile in the Macromolecule Viewer's torsion pane, is next and not built.**
+    The pane keeps `LigandGrades`, which does not hold the RDKit molecule a scan needs
+    (`grade_ligand` builds one through `ligands.to_mol` and lets it go). The review's other
+    reason, "no runner", was wrong: `panel.py` already hands a `run` to `SurfaceLayers` and
+    `DensityLayers`, and `macromolecule/ui/density.py` is the pattern, down to dropping a result
+    whose request is no longer the newest. To settle before coding: where the molecule comes from
+    on pick, the cache's lifetime across structure edits and model or pose changes, and what a
+    ligand with guessed bond orders shows.
+  - Note `chemsuite/macromolecule/ui/torsions.py` had another session's uncommitted edits on
+    2026-12-21; re-read it before starting Q6c.
+
+- **Torsion Explorer (2026-12-16, Windows): Q5 done, so every planned phase through Q5 is built.**
   - Q5 is Fix Bad Torsions, in two places, decided with the user before building:
     `chemsuite/torsions/fix.py` (Qt-free: each red bond turned to the nearest peak of its own
     histogram, then MMFF94 — UFF where MMFF has no parameters — with every bond turned so far

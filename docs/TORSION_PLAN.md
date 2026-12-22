@@ -189,6 +189,18 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
   this phase only shows. Q6a measures and freezes the gates
   ([torsions/q6-review.md](torsions/q6-review.md), `torsion_bench.py energy`); Q6b draws it in
   the Browser's pane and the Macromolecule Viewer's.
+  **Q6a and Q6b done 2026-12-21; the gates were measured on half B and three of them miss,
+  accepted by the user on 2026-12-22** rather than relaxed or bought back with a slower scan:
+  start-dependence p90 (5.44 against 5) and both speed gates (2.69 s median against 2, 8.79 s
+  p90 against 6, re-measured on a quiet machine, with half A re-run the same day as the control).
+  Half B's ligands are the larger ones, and the thresholds were frozen on half A. What makes the
+  misses acceptable is that the curve only informs: no grade, collar or column is computed from
+  it, it is scanned in the background on pick, and it is cached per conformer and bond.
+  **Q6c, the same profile in the Macromolecule Viewer's torsion pane, is not built.** Its pane
+  keeps `LigandGrades`, which does not hold the RDKit molecule a scan needs; the molecule is
+  rebuilt by `macromolecule.chem.torsions.grade_ligand` through `ligands.to_mol` and thrown away.
+  A runner is not the obstacle the review first said it was: `panel.py` already hands a `run` to
+  `SurfaceLayers` and `DensityLayers` and can hand one to `LigandTorsions` the same way.
 - Later, optional: PDB-bound ligand histograms as a second set of statistics (bioactive poses as
   opposed to small-molecule crystals).
 - **Collars in the Macromolecule Viewer. Done 2026-12-12.** View ▸ Torsions grades every ligand

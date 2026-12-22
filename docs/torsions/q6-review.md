@@ -103,34 +103,54 @@ Half B: 119 bonds, one per ligand, median 23 heavy atoms (half A's were 20, max 
 | Biphenyl: minimum off plane | 20° to 70° | 52.5° | 52.5° | pass |
 | Biphenyl: both planar angles | > 2 kcal/mol | 3.58 | 3.58 | pass |
 | Start-dependence, median | ≤ 0.5 kcal/mol | 0.166 | 0.293 | pass |
-| Start-dependence, p90 | ≤ 5 kcal/mol | 4.089 | **5.44** | **miss** |
-| Seconds per bond, median | ≤ 2 s | 1.595 | **3.026** | **miss, contended** |
-| Seconds per bond, p90 | ≤ 6 s | 4.775 | **12.046** | **miss, contended** |
-| Crystal pose above the scan's minimum, median | ≤ 2.5 kcal/mol | 1.609 | 1.263 | pass |
+| Start-dependence, p90 | ≤ 5 kcal/mol | 4.089 | **5.44** | **miss, accepted** |
+| Seconds per bond, median | ≤ 2 s | 1.511 | **2.692** | **miss, accepted** |
+| Seconds per bond, p90 | ≤ 6 s | 4.184 | **8.791** | **miss, accepted** |
+| Crystal pose above the scan's minimum, median | ≤ 2.5 kcal/mol | 0.887 | 1.263 | pass |
 
 The six shape gates are molecule facts, identical on both halves by construction; they are listed
 twice only so the table reads as one set.
 
-**Three gates miss, and the two kinds of miss are not the same.**
+The half-A column is one clean run at the shipped settings
+(`torsion_bench.py energy … --half A --limit 40`, 39 bonds, median 20 heavy atoms, 2026-12-22).
+It is not the column the thresholds were read off: those were frozen from the settings table
+above, measured before 36 points became the default, where the pose sat 1.609 kcal/mol above the
+minimum and 20% of green bonds read above 3 kcal/mol. At today's settings the same 39 bonds give
+0.887 and 17.1%. Both pass either way; the column was refreshed so the table is one run rather
+than three.
 
-- **Start-dependence p90, 5.44 against 5.** A real miss: energies are deterministic, so no amount
-  of re-running changes it. Half B's ligands are the larger ones (median 23 heavy atoms against
-  20), and the flexible tail is exactly where a relaxed scan struggles. Either the threshold was
-  set one half too optimistically, or the method needs a third start; **not resolved here, and
-  not quietly relaxed.**
-- **Both speed gates, by a wide margin.** These are *not* clean measurements. Another session held
-  six worker processes on this twelve-core machine for most of the run, and was running `pytest
-  -n 8` when it finished. Wall-clock seconds under that load say little about what a user sees.
-  Half B is also the larger half. **The speed gates must be re-measured on a quiet machine before
-  anyone judges them**, and until then the half-A figures (1.595 s median, 4.775 s p90, measured
-  uncontended) are the better estimate of the real cost.
+**Three gates miss, and the user accepted all three on 2026-12-22**, rather than move a frozen
+threshold or buy them back with a slower scan. What makes that defensible is what the curve does:
+it only informs. No grade, collar or table column is computed from it, it is scanned in the
+background when a bond is picked, and it is cached per conformer and bond — so its cost is a
+wait on one pick, not a cost on anything the rest of the app does.
+
+- **Start-dependence p90, 5.44 against 5.** A real miss, and reproduced to three decimals on a
+  second run: the energies are deterministic, so no amount of re-running changes it. Half B's
+  ligands are the larger ones (median 23 heavy atoms against 20, max 44 against 36), and the
+  flexible tail is exactly where a relaxed scan struggles. The threshold was frozen on the smaller
+  half; a third start would cut the tail at about 1.5× the time, on speed gates that already miss.
+- **Both speed gates: 2.69 s median against 2, 8.79 s p90 against 6.** The first measurement of
+  these was taken while another session held six worker processes on this twelve-core machine, and
+  read 3.03 and 12.05. **Contention inflated them but was not the cause.** Re-measured quiet
+  (2026-12-22) they still miss, and the control settles it: half A re-run the same day reads
+  1.511 s and 4.184 s against the 1.595 s and 4.775 s it was frozen at, so the machine is
+  comparable and the half-B figures are the ligands, not the load. **The earlier "must be
+  re-measured before anyone judges them" is answered: they were, and they miss.**
+
+**For anyone who does want the scan faster**, the place to look first is
+[energy.py](../../chemsuite/torsions/energy.py)'s `_minimize`: the force field is rebuilt on every
+200-step pass, and once more to read the energy off a fresh field, so a bond that takes its full
+`MAX_ITERS` builds eleven fields per angle, over 36 angles and four sweeps. Whether MMFF setup is
+cheap next to the minimization itself was not measured, so this is a lead and not a finding.
 
 One bench metric was broken when 36 points became the default: it compared the default against
 `points=36`, which is the same setting, and so reported 0.0 throughout. It now compares against
-all 72 bins (`kcal_apart_from_every_bin`). The 36-against-72 figure quoted above is from half A,
-measured before the default changed, and still stands.
+all 72 bins (`kcal_apart_from_every_bin`): the median is 0.278 kcal/mol on half B and 0.308 on
+half A, so 36 angles follow the full scan closely in the middle — but the p90 is 5.34 on half B
+and 2.84 on half A, the same flexible tail that start-dependence shows.
 
-**Reported, not gated.** On half A **20% of crystal bonds the library grades green sit above 3
+**Reported, not gated.** On half A **17.1% of crystal bonds the library grades green sit above 3
 kcal/mol** on the profile, and on half B 21% of 100 green bonds. Half B also had 3 red bonds, and
 **none of them read under 1 kcal/mol**: where the statistics call an angle almost unseen, the
 force field agrees it costs, which is the agreement worth having. That number is the whole point of the feature rather than a fault in
@@ -142,9 +162,14 @@ gating on how often the two sources of truth agree.
 
 - **Gas phase, the molecule alone.** No solvent, and for a ligand drawn in a protein, no protein.
 - **The p90 tail is real.** About one flexible bond in ten gives a curve that depends on where the
-  walk began. A relaxed scan cannot explore the rest of the molecule's conformational space, and
-  no setting measured here removes that; 36 × 2 keeps the median at 0.17 kcal/mol, which is what
-  can honestly be claimed.
+  walk began — 5.4 kcal/mol at the p90 on half B, against 0.29 at the median. A relaxed scan
+  cannot explore the rest of the molecule's conformational space, and no setting measured here
+  removes that; 36 × 2 keeps the median under 0.3 kcal/mol, which is what can honestly be claimed.
+  The tail grows with the molecule, so it is the big flexible ligands whose curves to trust least.
+- **A scan takes a couple of seconds, and longer on a big ligand.** About 2.7 s for a drug-like
+  bond at the median and 8.8 s at the p90 (119 bonds, median 23 heavy atoms), on one core. It runs
+  in the background when a bond is picked and is cached per conformer and bond, so it is paid once
+  per bond looked at.
 - **A bond with no crystal statistics gets no plot**, and so no profile either: the curve is
   drawn over the histogram and the pane hides the plot without one. That is the case where the
   profile would be worth most, and it is a deliberate later call rather than an oversight.
@@ -159,5 +184,9 @@ gating on how often the two sources of truth agree.
   structures), caches per conformer and bond, and drops the cache when the row or conformer
   changes.
 - **Q6c, the Macromolecule Viewer's pane, is split out** and not built here: its pane keeps
-  `LigandGrades`, which does not hold the RDKit molecule the scan needs, and it has no runner to
-  put a scan on.
+  `LigandGrades`, which does not hold the RDKit molecule the scan needs — `grade_ligand` builds one
+  through `ligands.to_mol` and lets it go. **The "no runner" half of that reason was wrong**
+  (noted 2026-12-22): `panel.py` already hands a `run` to `SurfaceLayers` and `DensityLayers`, and
+  `density.py` is the pattern to copy, down to dropping a result whose request is no longer the
+  newest. What Q6c has to settle is the molecule, the cache's lifetime across structure edits and
+  model or pose changes, and what a ligand with guessed bond orders shows.
