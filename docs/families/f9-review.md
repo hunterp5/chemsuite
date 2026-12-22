@@ -40,6 +40,8 @@ the held-out E-values were seen.
 | All residues | ≥ 95% | **85.4%, missed** (4768/5586) | |
 | Time per chain, median | ≤ 20 ms | 7.9 ms | |
 
+**The user accepted the three misses (2026-12-21).**
+
 - **GABA-B2 and the relatives cannot be told apart by a cutoff when it is held out:** it scores 2e-19,
   behind ANPRC (4e-21), GUC2F (5e-21) and GRIN1 (8e-20). With it in the profile the cutoff separates
   them, but the relatives were seen by that cutoff, so the shipped column is no measurement.

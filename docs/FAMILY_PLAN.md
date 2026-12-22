@@ -59,7 +59,7 @@ passes.
 
 **F9 (2026-12-21): class C's Venus flytrap, done** ([families/f9-review.md](families/f9-review.md)).
 Missed: 14 of 15 receptors found when held out (not GABA-B2), one of 22 related proteins passing
-when held out (GUC2F), and all residues (85.4%, gate 95%). Not yet accepted.
+when held out (GUC2F), and all residues (85.4%, gate 95%); accepted by the user.
 
 ## Context
 

@@ -189,8 +189,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
     (`docs/families/f8-review.md`).
   - F9 (2026-12-21): class C's Venus flytrap, from AlphaFold models superposed lobe by lobe on 3LMK
     (`docs/families/f9-review.md`, `scripts/review/vft_bench.py`). Held out, GABA-B2 is missed
-    (14/15), GUC2F passes (1/22) and all residues are 85.4% (gate 95%): the user is to say whether
-    that stands.
+    (14/15), GUC2F passes (1/22) and all residues are 85.4% (gate 95%); accepted by the user.
   - No phase is planned after F9.
 
 - **Sites of metabolism in the Browser (2026-12-08, Windows).** The overlay the user asked for
