@@ -191,8 +191,8 @@ other machine can pick it up. Update it at the end of a session that leaves work
     (`docs/families/f9-review.md`, `scripts/review/vft_bench.py`). Held out, GABA-B2 is missed
     (14/15), GUC2F passes (1/22) and all residues are 85.4% (gate 95%); accepted by the user.
   - F10 (2026-12-21): Ras-like small GTPases in KRAS numbering (`docs/families/f10-review.md`,
-    `scripts/review/domain_bench.py`). Members found is 63/64 on the test half (gate 99%): the user
-    is to say whether that stands. Every other gate passes.
+    `scripts/review/domain_bench.py`). Members found is 63/64 on the test half (gate 99%),
+    accepted by the user. Every other gate passes.
   - No phase is planned after F10.
 
 - **Sites of metabolism in the Browser (2026-12-08, Windows).** The overlay the user asked for

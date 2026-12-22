@@ -40,6 +40,8 @@ residues are not scored. Many members have close paralogs in the other half.
 | All residues | ≥ 95% | **95.7%** (9476) |
 | Time per chain, median | ≤ 20 ms | 1.0 ms |
 
+**The user accepted the miss (2026-12-21).**
+
 - **The cutoff was changed after a first look at the test half.** At the default 1e-5 every member was
   found, but 27 of the 174 other GTP-binding proteins passed too (Rag GTPases, septins, translation
   factors). F7's rule, already in use, was then applied: ten times below the best other protein (RRAGA,

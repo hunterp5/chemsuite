@@ -62,7 +62,7 @@ Missed: 14 of 15 receptors found when held out (not GABA-B2), one of 22 related 
 when held out (GUC2F), and all residues (85.4%, gate 95%); accepted by the user.
 
 **F10 (2026-12-21): Ras-like small GTPases, done** ([families/f10-review.md](families/f10-review.md)).
-Missed: members found, 63 of 64 on the test half (98.4%, gate 99%). Not yet accepted.
+Missed: members found, 63 of 64 on the test half (98.4%, gate 99%); accepted by the user.
 
 ## Context
 
