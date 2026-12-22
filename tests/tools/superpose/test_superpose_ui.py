@@ -309,3 +309,26 @@ def test_writing_to_source_with_no_row_superposed_leaves_it_alone(window, qtbot)
     assert not table.column("SMILES").mol(0).GetNumConformers() or not (
         table.column("SMILES").mol(0).GetConformer().Is3D()
     )
+
+
+def test_with_the_viewer_closed_its_ligands_are_offered_by_opening_it(
+    window, monkeypatch, tmp_path
+) -> None:
+    from chemsuite.app.document.tools import ToolContext
+    from chemsuite.tools.macromolecule.table_host import linked_session
+    from chemsuite.tools.superpose.dialog import SuperposeDialog
+
+    ctx = ToolContext(window)
+    dialog = SuperposeDialog(ctx)
+    assert dialog.reference.count() == 1  # no session: no viewer to open
+    dialog.close()
+    session = linked_session(ctx)
+    session._link = str(tmp_path / "kinase.cspx")
+    shown = []
+    monkeypatch.setattr(session, "show", lambda: shown.append(True))
+    dialog = SuperposeDialog(ctx)
+    assert dialog.reference.itemText(1) == "Open Protein Viewer"
+    dialog.reference.setCurrentIndex(1)
+    dialog.reference.activated.emit(1)
+    assert shown == [True] and dialog.reference.currentIndex() == 0
+    dialog.close()

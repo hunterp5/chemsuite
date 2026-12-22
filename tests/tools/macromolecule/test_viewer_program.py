@@ -249,3 +249,37 @@ def test_a_new_window_goes_where_its_session_was(host, qtbot, tmp_path) -> None:
         window.close()
         other.document.close()
         runner.shutdown()
+
+
+def test_a_command_that_needs_the_table_offers_to_start_it(
+    host, window, qtbot, monkeypatch
+) -> None:
+    from chemsuite.app.document.tools import ToolContext
+    from chemsuite.macromolecule.ui.panel import EXTRACT
+    from chemsuite.tools.macromolecule.remote import near_table
+    from chemsuite.tools.macromolecule.table_host import TableBridge
+
+    opened(host, qtbot)
+    panel = host.find_panel(tool.TOOL_ID)
+    answers, asked, started = [False, True, True], [], []
+    monkeypatch.setattr(ask, "confirm", lambda *a, **k: asked.append(a) or answers.pop(0))
+    host.start_table = started.append
+    before = len(window.workspace.table)
+
+    def extract() -> None:
+        panel.commands[EXTRACT]()
+
+    extract()
+    assert not started and "No table" in panel.status.text()
+    extract()
+    extract()  # it is on its way: not asked about again
+    assert len(asked) == 2 and len(started) == 1
+    started[0]("The table did not start")
+    assert panel.status.text() == "The table did not start"
+    extract()
+    assert len(started) == 2
+    host.bridge.attach(near_table(TableBridge(ToolContext(window))))
+    host.table_came()
+    qtbot.waitUntil(lambda: len(window.workspace.table) == before + 1, timeout=30_000)
+    settled(host, qtbot)
+    assert not answers and "Added 1 ligand row" in panel.status.text()

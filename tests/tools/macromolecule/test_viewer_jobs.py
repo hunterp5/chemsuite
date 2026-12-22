@@ -24,12 +24,11 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
-from chemsuite.app.document.main_window import registered_tools
 from chemsuite.app.shell import quitting
-from chemsuite.app.shell.jobs import FAILED, QUEUE, RUNNING, VIEWER
+from chemsuite.app.shell.jobs import FAILED, QUEUE, RUNNING
 from chemsuite.app.shell.log_window import JOBS, log_window
 from chemsuite.core.jobs import check
-from chemsuite.tools.macromolecule import entries, tool
+from chemsuite.tools.macromolecule import tool
 from tests.gui import gui, viewer_context
 
 pytestmark = gui
@@ -37,17 +36,12 @@ pytestmark = gui
 
 @pytest.fixture
 def viewer(window):
-    return window.open_tool(tool.TOOL_ID)  # the way the app opens it
+    return viewer_context(window).open().panel
 
 
 def _spin(job):
     while True:
         check(job.cancel_token)
-
-
-def test_every_tool_of_the_bridge_belongs_to_the_viewer() -> None:
-    mine = {t.id for t in entries.TOOLS}
-    assert {t.id for t in registered_tools() if t.app == VIEWER} == mine
 
 
 def test_the_viewers_work_reports_only_in_the_viewer(window, viewer, qtbot) -> None:
@@ -94,23 +88,15 @@ def test_log_is_the_button_after_sequence(window, viewer, qtbot) -> None:
     log.close()
 
 
-def test_a_job_outlives_the_viewer_and_ends_with_the_document(window, viewer, qtbot) -> None:
+def test_closing_the_table_leaves_the_viewers_jobs_running(window, viewer, qtbot) -> None:
     ctx = viewer_context(window)
-    release = threading.Event()
-    job = ctx.run("Docking…", lambda job: release.wait(10), lambda r: tool.say(ctx, "Docked"))
-    viewer.window().close()
-    qtbot.waitUntil(lambda: ctx.find_panel(tool.TOOL_ID) is None, timeout=5000)
-    before = window.statusBar().currentMessage()
-    release.set()
-    qtbot.waitUntil(lambda: not job.running, timeout=5000)
-    assert window.statusBar().currentMessage() == before  # not in the table's window
-    assert window.open_tool(tool.TOOL_ID).status.text() == "Docked"  # it waited
-
     running = ctx.run("Docking…", _spin, lambda result: None)
     qtbot.waitUntil(lambda: running.state == RUNNING, timeout=5000)
-    question = quitting.jobs_question(window.jobs.runner, window, last=False)
-    assert question is not None and "1 job for this document" in question.running
+    assert quitting.jobs_question(window.jobs.runner, window, last=False) is None
     window._stop_work()
+    qtbot.wait(50)
+    assert running.state == RUNNING
+    running.cancel()
     qtbot.waitUntil(lambda: not running.running, timeout=5000)
 
 

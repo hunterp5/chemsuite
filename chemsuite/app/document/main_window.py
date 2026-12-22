@@ -463,7 +463,7 @@ class MainWindow(QMainWindow):
         same, at *oid* and showing *column*, in 3D where that cell holds conformers."""
         tool = next(t for t in registered_tools() if t.id == BROWSER_TOOL)
         assert tool.open_at is not None
-        return tool.open_at(ToolContext(self, tool.app), oid, column)
+        return tool.open_at(ToolContext(self), oid, column)
 
     def show_all_rows(self) -> None:
         with self.workspace.table.batch():
@@ -837,7 +837,7 @@ class MainWindow(QMainWindow):
         """Open a tool (by declaration or id) on this window's document."""
         if isinstance(tool, str):
             tool = next(t for t in registered_tools() if t.id == tool)
-        return tool.open(ToolContext(self, tool.app))
+        return tool.open(ToolContext(self))
 
     def add_panel(self, widget: QWidget, title: str) -> PanelDock:
         """Beside the table, left of Filters; later panels join the last one as tabs."""
@@ -1436,7 +1436,7 @@ class MainWindow(QMainWindow):
         """Ask about running jobs, then whether to save: False when the user cancels."""
         question = quitting.jobs_question(self._runner, self, last=last)
         stop = not question or quitting.confirm(self, question)
-        if not (stop and self.workspace.links_may_close()):
+        if not stop:
             return False
         if self.workspace.is_modified and self.workspace.has_content:
             answer = ask.save_changes(self, self.workspace.spoken_name)
@@ -1445,8 +1445,7 @@ class MainWindow(QMainWindow):
         return True
 
     def _stop_work(self) -> None:
-        for runner in self._runner.runners():
-            runner.cancel_all(owner=self)
+        self._runner.cancel_all(owner=self)
         if self._parse_job is not None:  # not owned (it never blocks closing), so stop it here
             self._parse_job.cancel()
 

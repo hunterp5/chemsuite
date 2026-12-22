@@ -17,7 +17,7 @@
 """The bridge over a :class:`~.link.Link`: each side as the other one holds it.
 
 :func:`serve_table` lets a link's other end use a :class:`~.bridge.Bridge`, and
-:class:`RemoteTable` is that other end's; :func:`serve_viewer` and :class:`RemoteViewer` are the
+:class:`RemoteTable` is that other end's; :func:`viewer_calls` and :class:`RemoteViewer` are the
 same for what the table asks of the viewer. The methods listed here are all a peer can reach.
 """
 
@@ -249,14 +249,10 @@ class RemoteTable(Bridge):
 
 
 # -- the viewer's end ----------------------------------------------------------------------------
-def serve_viewer(viewer: ViewerBridge) -> Link:
-    """A link whose other end may ask *viewer* for its ligands."""
-    return Link(viewer_calls(viewer))
-
-
 def viewer_calls(viewer: ViewerBridge) -> dict:
     """What the table may ask of *viewer*; all of it reads, so that both ends can ask at once."""
     return protocol_calls(
+        (ViewerBridge.is_empty, viewer.is_empty),
         (ViewerBridge.ligand_refs, viewer.ligand_refs),
         (ViewerBridge.ligand, viewer.ligand),
         reads=True,
@@ -277,6 +273,9 @@ class RemoteViewer(ViewerBridge):
             checked(values, (str,), topic)
             self._session(values[0])
 
+    def is_empty(self) -> bool:
+        return self.link.call(ViewerBridge.is_empty)
+
     def ligand_refs(self) -> list[LigandRef]:
         return self.link.call(ViewerBridge.ligand_refs)
 
@@ -288,8 +287,3 @@ class RemoteViewer(ViewerBridge):
 def near_table(table: Bridge) -> RemoteTable:
     """*table* over messages within this program."""
     return RemoteTable(loopback(serve_table(table)))
-
-
-def near_viewer(viewer: ViewerBridge) -> RemoteViewer:
-    """*viewer* over messages within this program."""
-    return RemoteViewer(loopback(serve_viewer(viewer)))

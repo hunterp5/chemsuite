@@ -25,6 +25,8 @@ from typing import TYPE_CHECKING
 
 WARMUP_DELAY_MS = 1500  # after start-up: the warm-up imports should not slow the first paint
 
+TOOL = "--tool="
+
 if TYPE_CHECKING:
     from PySide6.QtWidgets import QApplication
 
@@ -45,6 +47,11 @@ def main(argv: list[str] | None = None) -> int:
 
     window = MainWindow(runner, StructureImages())
     paths = [Path(arg) for arg in argv[1:] if not arg.startswith("-")]
+    # --tool=protein:<id>: what another program of the suite started this one for
+    asked = [arg.removeprefix(TOOL).partition(":") for arg in argv if arg.startswith(TOOL)]
+    for tool, _, value in asked:
+        entry = {"tool": tool, "state": {"meet": value}}
+        QTimer.singleShot(0, lambda e=entry: window.restore_panels([e]))
     QTimer.singleShot(WARMUP_DELAY_MS, warmup.start)  # once the window is up and drawn
     return run_app(app, runner, window, paths)
 

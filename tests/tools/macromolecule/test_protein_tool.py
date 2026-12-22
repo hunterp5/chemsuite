@@ -26,10 +26,9 @@ import pytest
 from PySide6.QtWidgets import QPushButton
 
 from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.core.settings import POLICY_ENV
 from chemsuite.macromolecule.workspace.focus import in_view, on_atoms
-from chemsuite.tools.macromolecule import entries, to_table, tool
+from chemsuite.tools.macromolecule import entries, panes, to_table, tool
 from tests.gui import gui, save_and_reopen, viewer_context
 
 pytestmark = gui
@@ -90,37 +89,9 @@ def menu_of(panel, title: str):
 
 def test_the_table_only_opens_the_viewer(window) -> None:
     assert window.tool_action("protein").isEnabled()
-    # the table is the way in: what the viewer does (prepare, minimize, dock, rescore) is in
-    # its own menus; Prepare, Inspect and Poses are tools only to reopen their saved panels
-    assert [t.id for t in entries.TOOLS] == [
-        "protein",
-        tool.PREPARE_ID,
-        tool.INSPECT_ID,
-        tool.PHARMACOPHORES_ID,
-        tool.SURFACES_ID,
-        tool.EDITOR_ID,
-        tool.POSES_ID,
-        tool.SIMULATIONS_ID,
-        tool.SYSTEMS_ID,
-        tool.RESTRAINTS_ID,
-        tool.TRAJECTORY_ID,
-    ]
-    assert not [t.id for t in entries.TOOLS if t.menu]
-    from chemsuite.macromolecule.ui.md_analysis import AnalysisPanel
-    from chemsuite.macromolecule.ui.md_runs import SimulationsPanel
-    from chemsuite.macromolecule.ui.md_systems import SystemsPanel
-    from chemsuite.macromolecule.ui.pharmacophores import PharmacophorePanel
-    from chemsuite.macromolecule.ui.poses import PosesPanel
-    from chemsuite.macromolecule.ui.restraints import RestraintsPanel
-    from chemsuite.macromolecule.ui.surfaces import SurfacesPanel
-
-    assert SimulationsPanel.tool_id == tool.SIMULATIONS_ID
-    assert SystemsPanel.tool_id == tool.SYSTEMS_ID
-    assert RestraintsPanel.tool_id == tool.RESTRAINTS_ID
-    assert AnalysisPanel.tool_id == tool.TRAJECTORY_ID
-    assert PosesPanel.tool_id == tool.POSES_ID
-    assert SurfacesPanel.tool_id == tool.SURFACES_ID
-    assert PharmacophorePanel.tool_id == tool.PHARMACOPHORES_ID
+    # the table is the way in: what the viewer does is in its own menus
+    assert [t.id for t in entries.TOOLS] == ["protein"] and not entries.TOOLS[0].menu
+    assert tool.TOOL_ID == entries.TOOL_ID
 
 
 def test_the_viewer_is_a_button_on_the_menu_bar(window, monkeypatch) -> None:
@@ -152,7 +123,7 @@ def test_the_viewer_opens_as_its_own_window(window, qtbot, monkeypatch) -> None:
     assert not any(
         d.widget() is panel for d in window.tool_panels.docks
     )  # not a dock: not dockable
-    assert viewer.menuBar() is panel.menu_bar and viewer.width() >= window.width() * 0.8
+    assert viewer.menuBar() is panel.menu_bar
     assert viewer.windowTitle() == "Protein Viewer — Untitled[*]"
     assert panel.views.currentWidget() is panel.empty  # no structures yet
     assert not panel.empty.findChildren(QPushButton)  # an empty workspace: File ▸ Open…
@@ -189,20 +160,6 @@ def test_the_status_strip_reaches_across_the_viewers_foot(window, qtbot, monkeyp
     assert panel.status.text() == "Prepared 1CRN"
 
 
-def test_the_viewer_window_closes_with_the_document_and_comes_back(with_rows) -> None:
-    window = with_rows
-    panel = viewer_context(window).find_panel("protein")
-    panel.window().setGeometry(60, 70, 610, 430)
-    entry = next(e for e in window.panel_states() if e["tool"] == "protein")
-    assert "geometry" in entry
-    window._teardown()
-    assert not window.tool_panels.windows
-    assert viewer_context(window).find_panel("protein") is None
-    window.restore_panels([entry])
-    again = viewer_context(window).find_panel("protein")
-    assert again is not None and again.window().size().width() == 610
-
-
 def test_the_viewer_menus_open_and_fetch(window, monkeypatch) -> None:
     from chemsuite.macromolecule.ui.menubar import MENUS
 
@@ -222,7 +179,7 @@ def test_the_viewer_menus_open_and_fetch(window, monkeypatch) -> None:
             action.trigger()
     assert calls == ["open", "fetch"]
     titles = [a.text() for a in panel.menu_bar.actions() if a.menu() is not panel.menu_bar.sequence]
-    assert titles == list(MENUS)
+    assert titles == [*MENUS, "Settings", "Help"]
 
 
 def test_opening_adds_the_protein_but_not_its_ligands(opened, qtbot) -> None:
@@ -458,8 +415,7 @@ def test_the_viewer_reopens_from_its_saved_state(opened, qtbot) -> None:
     panel = viewer_context(opened).find_panel("protein")
     panel.session.select_text("chain I")
     panel.session.save_selection("peptide")
-    restore = next(t for t in entries.TOOLS if t.id == "protein").restore
-    again = restore(ToolContext(opened, VIEWER), panel.state())
+    again = tool.open_viewer(viewer_context(opened), panel.state())
     assert again is not panel and again.session.named == panel.session.named
 
 
@@ -529,8 +485,7 @@ def test_a_row_whose_ligand_moved_shows_as_a_pose(with_rows, qtbot) -> None:
     ToolContext(opened).set_current_oid(atp)
     assert session.pose is not None
     # not saved: the current row brings it back when the viewer reopens
-    restore = next(t for t in entries.TOOLS if t.id == "protein").restore
-    again = restore(ToolContext(with_rows, VIEWER), panel.state())
+    again = tool.open_viewer(viewer_context(with_rows), panel.state())
     assert "pose" not in str(panel.state()) and again.session.pose is not None
     # back where the file has it: the residue itself is focused again
     table.undo()
@@ -583,8 +538,8 @@ def test_the_surfaces_pane_opens_docked_and_reopens_with_the_document(opened, qt
     assert pane.rows.topLevelItemCount() == 1
     pane.choose([kept.key])
     pane.frame()
-    entry = next(t for t in entries.TOOLS if t.id == tool.SURFACES_ID)
-    assert entry.restore(ToolContext(opened, VIEWER), pane.state()) is pane
+    panes.restore(ctx, tool.SURFACES_ID, pane.state())
+    assert ctx.find_panel(tool.SURFACES_ID) is pane
 
 
 def test_a_docked_pane_starts_and_ends_where_the_view_does(opened, qtbot) -> None:
@@ -710,7 +665,7 @@ def test_removing_a_protein_asks_about_its_rows(with_rows, qtbot, monkeypatch) -
 
 
 def test_copied_rows_are_linked_to_the_same_session(with_rows, tmp_path) -> None:
-    """The new document opens the session too, as a copy: one file is never open twice."""
+    """The new document knows the file; the viewer that has it open stays with the first."""
     from chemsuite.tools.macromolecule import session_files
 
     opened = with_rows
@@ -720,10 +675,8 @@ def test_copied_rows_are_linked_to_the_same_session(with_rows, tmp_path) -> None
     try:
         table = new.workspace.table
         assert len(table) == 4 and not table.assets
-        document = viewer_context(new).document
-        assert list(document.store.assets) == ["1ATP"] and document.path is None
-        assert not document.is_modified
         assert new.workspace.links() == opened.workspace.links()
+        assert ctx.bridge.table is not None
     finally:
         new.workspace.mark_saved(table.history.checkpoint(), new.workspace.lists.revision)
         new.close()
@@ -795,19 +748,6 @@ def test_renaming_a_ligand_renames_its_row_as_a_step_of_the_tables(with_rows) ->
 
 
 # -- the viewer's session beside the table ---------------------------------------------------
-
-
-def test_the_session_comes_back_with_the_viewer_closed(opened, qtbot, tmp_path) -> None:
-    panel = viewer_context(opened).find_panel("protein")
-    panel.session.select_text("resn ATP")
-    panel.session.save_selection("atp")
-    panel.set_background("black")
-    panel.window().close()
-    qtbot.waitUntil(lambda: viewer_context(opened).find_panel("protein") is None)
-    save_and_reopen(opened, qtbot, tmp_path)
-    assert viewer_context(opened).find_panel("protein") is None
-    again = tool.open_viewer(viewer_context(opened))
-    assert set(again.session.named) == {"atp"} and again.background == "black"
 
 
 def test_a_closed_viewers_menus_stop_listening_to_the_session(opened, qtbot) -> None:

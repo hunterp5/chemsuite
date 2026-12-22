@@ -27,7 +27,7 @@ from chemsuite.macromolecule.ui.md_runs import details
 from chemsuite.macromolecule.ui.restraints import K_COLUMN, TOOL_ID, RestraintsPanel
 from chemsuite.macromolecule.workspace.md_restraints import DISTANCE, FREEZE, HOLD, Restraint
 from chemsuite.macromolecule.workspace.session import SET
-from chemsuite.tools.macromolecule import entries, tool
+from chemsuite.tools.macromolecule import panes, tool
 from chemsuite.tools.macromolecule.md import restraints, simulate
 from tests.gui import gui, viewer_context
 
@@ -52,7 +52,7 @@ def test_restraints_is_in_the_viewers_simulation_menu_and_opens_its_pane(opened)
     pane = viewer_context(opened).find_panel(TOOL_ID)
     assert isinstance(pane, RestraintsPanel) and pane.title() == "Restraints"
     assert tool.RESTRAINTS_ID == TOOL_ID
-    assert any(entry.id == TOOL_ID for entry in entries.TOOLS)
+    assert TOOL_ID in panes.RESTORE
 
 
 def test_holds_freezes_and_distances_come_from_the_viewer(opened) -> None:  # noqa: F811

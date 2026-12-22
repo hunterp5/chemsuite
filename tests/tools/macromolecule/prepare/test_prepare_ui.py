@@ -27,7 +27,7 @@ from chemsuite.macromolecule.structure import edit, store
 from chemsuite.macromolecule.ui.panel import MacromoleculePanel
 from chemsuite.macromolecule.ui.report import PANE_WIDTH, PrepareReportPanel
 from chemsuite.macromolecule.ui.report import TOOL_ID as REPORT_ID
-from chemsuite.tools.macromolecule import tool
+from chemsuite.tools.macromolecule import panes, tool
 from chemsuite.tools.macromolecule.prepare import prepare_dialog, prepare_options
 from tests.gui import gui, viewer_context
 
@@ -192,16 +192,9 @@ def test_the_report_docks_in_the_viewers_window(opened, qtbot) -> None:
     panel = prepared(opened, qtbot)
     assert panel.window() is viewer.window()
     assert panel not in [dock.widget() for dock in opened.tool_panels.docks]
-    # and it is saved with the document, as a panel beside the table would be
-    assert REPORT_ID in [entry.get("tool") for entry in opened.panel_states()]
-
-
-def test_the_report_docks_beside_the_table_with_the_viewer_closed(opened, qtbot) -> None:
-    viewer = viewer_context(opened).find_panel(tool.TOOL_ID)
-    viewer.window().close()
-    qtbot.waitUntil(lambda: viewer_context(opened).find_panel(tool.TOOL_ID) is None, timeout=5_000)
-    panel = prepared(opened, qtbot)
-    assert panel.window() is opened  # never out of reach
+    # and it is saved with the session, not with the table
+    states = viewer_context(opened).program.panel_states()
+    assert REPORT_ID in [entry.get("tool") for entry in states] and not opened.panel_states()
 
 
 def test_the_report_lines_select_their_residue_in_the_workbench(opened, qtbot) -> None:
@@ -300,11 +293,12 @@ def test_the_report_comes_back_with_the_document(opened, qtbot) -> None:
     rows = list(panel.report.rows)
     workspace = tool.macromolecule_workspace(viewer_context(opened))
     assert workspace.capture()["reports"]["1CRN"] == panel.report.to_json()
-    entry = next(e for e in opened.panel_states() if e["tool"] == tool.PREPARE_ID)
+    ctx = viewer_context(opened)
+    entry = next(e for e in ctx.program.panel_states() if e["tool"] == tool.PREPARE_ID)
     assert entry["state"] == {"protein": "1CRN"}
-    opened.tool_panels.close_all()
+    ctx.program.window.panels.close_docks()
     assert viewer_context(opened).find_panel(REPORT_ID) is None
-    opened.restore_panels([entry])
+    panes.restore(ctx, entry["tool"], entry["state"])
     again = viewer_context(opened).find_panel(REPORT_ID)
     assert isinstance(again, PrepareReportPanel) and list(again.report.rows) == rows
 
@@ -313,7 +307,8 @@ def test_preparing_again_fills_the_open_panel(opened, qtbot) -> None:
     panel = prepared(opened, qtbot)
     again = prepared(opened, qtbot, pipeline.Options(waters=pipeline.NONE))
     assert again is panel  # one report panel, not two
-    assert len([e for e in opened.panel_states() if e["tool"] == tool.PREPARE_ID]) == 1
+    states = viewer_context(opened).program.panel_states()
+    assert len([e for e in states if e["tool"] == tool.PREPARE_ID]) == 1
 
 
 def test_the_longest_loop_is_off_at_one_follows_repair_and_is_kept_in_range(opened) -> None:

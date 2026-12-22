@@ -132,9 +132,9 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
         FETCH: lambda: fetch_from_pdb(ctx),
         OPEN_MAP: lambda: open_map_dialog(ctx),
         FETCH_MAP: lambda: fetch_map_dialog(ctx),
-        EXTRACT: lambda: extract_ligands(ctx),
-        LIGAND: lambda protein, residue: add_ligand(ctx, protein, residue),
-        PROFILE: lambda: interactions_to_table(ctx),
+        EXTRACT: lambda: ctx.with_table(lambda: extract_ligands(ctx)),
+        LIGAND: lambda protein, residue: ctx.with_table(lambda: add_ligand(ctx, protein, residue)),
+        PROFILE: lambda: ctx.with_table(lambda: interactions_to_table(ctx)),
         REMOVE: lambda protein: remove_protein(ctx, protein),
         RENAME: lambda protein: session_files.rename_structure(ctx, protein),
         DUPLICATE: lambda protein: session_files.duplicate_structure(ctx, protein),
@@ -159,7 +159,7 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
         REGIONS: lambda: family_regions(ctx),
         SURFACES: lambda: show_surfaces(ctx),
         EDITOR: lambda: show_editor(ctx),
-        SHOW_TABLE: lambda: show_table(ctx),
+        SHOW_TABLE: lambda: ctx.with_table(lambda: show_table(ctx)),
     }
 
     def run(label, work, on_done):  # surfaces and interactions: never hold up closing
@@ -233,7 +233,7 @@ def centre_over(window, parent) -> None:
 
 
 def show_table(ctx: ViewerContext) -> None:
-    """Bring the document's table window forward (Window ▸ Show Table in the viewer)."""
+    """Bring the table forward (View ▸ Show Table)."""
     ctx.bridge.show()
 
 

@@ -22,6 +22,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
+import shiboken6
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import (
     QComboBox,
@@ -40,6 +41,7 @@ from chemsuite.core.mols import smiles_of
 from chemsuite.core.structure_input import read_structure
 from chemsuite.similarity.model import FUSIONS, MAX_UNFUSED, NONE, Reference
 from chemsuite.superpose.run import mol_of_cell
+from chemsuite.tools.macromolecule import ligand_refs
 
 from ..shared.features import labels
 
@@ -106,12 +108,10 @@ class References(QObject):
         self.ligand = QPushButton("Ligand")
         self.ligand.setAutoDefault(False)
         self.ligand.setToolTip("Add a ligand of a protein in the document, in its bound pose")
-        self._ligands = self._ligand_refs()
-        menu = QMenu(self.ligand)
-        for ref in self._ligands:
-            menu.addAction(ref.title, lambda r=ref: self.add_ligand(r))
-        self.ligand.setMenu(menu)
-        self.ligand.setVisible(bool(self._ligands))
+        self.ligand.setMenu(QMenu(self.ligand))
+        self._fill_ligands()
+        stop = ligand_refs.watch_viewer(ctx, self._fill_ligands)
+        self.destroyed.connect(lambda *_: stop())
         self.remove = QPushButton("Remove")
         self.remove.setAutoDefault(False)
         self.buttons = inline(self.current, self.ligand, self.remove)
@@ -144,10 +144,17 @@ class References(QObject):
             self.add_current_row()
         self._update()
 
-    def _ligand_refs(self) -> list:
-        from chemsuite.tools.macromolecule.ligand_refs import ligand_refs
-
-        return ligand_refs(self.ctx)
+    def _fill_ligands(self) -> None:
+        """The viewer's ligands; with the viewer closed, what opens it."""
+        if not shiboken6.isValid(self):
+            return
+        menu = self.ligand.menu()
+        menu.clear()
+        for ref in ligand_refs.ligand_refs(self.ctx):
+            menu.addAction(ref.title, lambda r=ref: self.add_ligand(r))
+        if ligand_refs.is_closed(self.ctx):
+            menu.addAction("Open Protein Viewer", lambda: ligand_refs.open_viewer(self.ctx))
+        self.ligand.setVisible(not menu.isEmpty())
 
     # -- adding and removing ------------------------------------------------------------------
     def add(self, entry: Entry) -> None:
@@ -179,9 +186,7 @@ class References(QObject):
         self.add(Entry(mol, name, oid, {"source": "row", "oid": str(oid), "column": column}))
 
     def add_ligand(self, ref) -> None:
-        from chemsuite.tools.macromolecule.ligand_refs import ligand_mol
-
-        mol = ligand_mol(self.ctx, ref)
+        mol = ligand_refs.ligand_mol(self.ctx, ref)
         if mol is None:
             return
         meta = {"source": "protein", "protein": ref.protein, "ligand": ref.label}

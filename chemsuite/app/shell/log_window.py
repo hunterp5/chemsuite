@@ -19,20 +19,16 @@ It opens from the **Log** button at the right of the menu bar (Window ▸ Log on
 the jobs indicator in the status bar. A job's row shows its messages; a message from a job
 shows that job's row.
 
-The table and the Protein Viewer each have one, of their own runner (:attr:`JobRunner.origin`):
-it lists that runner's jobs, and the messages of those jobs. A message written outside a job is
-the viewer's when a viewer module wrote it (:data:`VIEWER_LOGGERS`), else the table's.
+Each program of the suite (:attr:`JobRunner.origin`) has one, of its own jobs and messages.
 """
 
 from __future__ import annotations
-
-from collections.abc import Callable
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QTabWidget, QVBoxLayout, QWidget
 
-from chemsuite.core.logbook import Entry, Logbook
+from chemsuite.core.logbook import Logbook
 
 from .jobs import FAILED, QUEUED, RUNNING, TABLE, VIEWER, Job, JobRunner
 from .jobs_ui import FAILED_COLOUR, JobsPanel
@@ -40,13 +36,6 @@ from .log_ui import LogPanel
 
 JOBS, MESSAGES = 0, 1
 TITLES = {TABLE: "Log", VIEWER: "Protein Viewer Log"}
-#: loggers whose messages, written outside a job, are the viewer's
-VIEWER_LOGGERS = (
-    "chemsuite.macromolecule",
-    "chemsuite.tools.macromolecule",
-    "chemsuite.macromolecule.simulate",
-    "chemsuite.pharmacophore",
-)
 
 
 _windows: dict[int, LogWindow] = {}
@@ -77,18 +66,8 @@ def show_log(runner: JobRunner, tab: int | None = None) -> LogWindow:
     return window
 
 
-def entry_scope(entry: Entry, origin_of: Callable[[int], str | None], other: str = TABLE) -> str:
-    """Whose work *entry* tells of: its job's origin, else the viewer's for a viewer module, else
-    *other* (the program's own, such as its start-up)."""
-    origin = origin_of(entry.job) if entry.job is not None else None
-    if origin is not None:
-        return origin
-    viewer = any(entry.source == n or entry.source.startswith(n + ".") for n in VIEWER_LOGGERS)
-    return VIEWER if viewer else other
-
-
 class LogWindow(QWidget):
-    """One per application of the suite: the Jobs and Messages tabs of *runner*'s work."""
+    """The Jobs and Messages tabs of *runner*'s work."""
 
     def __init__(
         self,
@@ -104,11 +83,6 @@ class LogWindow(QWidget):
         self.tabs = QTabWidget()
         self.tabs.addTab(self.jobs, "Jobs")
         self.tabs.addTab(self.messages, "Messages")
-        program = runner.runners()[0].origin
-        self.messages.model.scope = lambda e: (
-            entry_scope(e, runner.origin_of, program) == runner.origin
-        )
-        self.messages.refilter()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
         layout.addWidget(self.tabs)

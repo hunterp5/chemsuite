@@ -9,8 +9,8 @@ A desktop medicinal-chemistry workbench: PySide6 (Essentials only, no WebEngine)
 GPL-3.0-or-later, Python 3.11–3.13. It is a suite of applications (decided 2026-12-22) on the
 way to having no dependency on each other, only a bridge that passes information: the table and
 the viewer now, litextractor later (`docs/ROADMAP.md` §7.0l: the approved plan and its phases).
-Each has its own jobs, status bar
-and Log (`Tool.app`); never report one's work in another's window. Today: the **data table**
+Each is a program with its own jobs, status bar
+and Log; never report one's work in another's window. Today: the **data table**
 (work up and visualise data, generate chemical information) and the **Macromolecule Viewer**
 (binding modes, PLIF, alignment, and later docking, MD and free energy). It replaces MolManager, whose 60-mixin window, `getattr`
 fallbacks and blind excepts are the anti-pattern.
@@ -38,7 +38,8 @@ the file instead.
   an `AssetHost` (`core/assets.py`) and the current row through the `LinkedRow` they are handed.
   `macromolecule/ui` never imports `app.document`, `app.table` or a tool. The viewer's
   commands (`tools/macromolecule`) take a `ViewerContext` and reach the table only through its
-  `Bridge`, plain values alone, which cross as checked messages (`messages.py`, `remote.py`); `table_host.py` there is the one place that knows both.
+  `Bridge`, plain values alone, which cross as checked messages (`messages.py`, `remote.py`); `table_host.py` there is the one place that knows both. The table starts the viewer's program
+  (`chemsuite-viewer`, `meeting.py`); a command that needs the table uses `ctx.with_table`.
 - **State that lives with the document, not a window,** is a document part
   (`ToolContext.document_part`, `app/document/workspace.py`): saved under its own key whether or
   not the tool's window is open, with a `revision` for "needs saving".

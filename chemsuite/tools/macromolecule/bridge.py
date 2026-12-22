@@ -114,6 +114,10 @@ class ViewerBridge(Protocol):
     """The viewer, as far as the table knows it. Everything here only reads: the table may ask
     while the viewer waits for it."""
 
+    def is_empty(self) -> bool:
+        """Whether nothing was opened in it: closing it loses nothing."""
+        ...
+
     def ligand_refs(self) -> list[LigandRef]:
         """Every ligand of every protein in the viewer, in order."""
         ...

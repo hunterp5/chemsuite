@@ -148,7 +148,7 @@ class DocumentPanels(DockHost):
         states = [e for e in map(dock_entry, self.docks) if e is not None]
         for shown in self.windows:
             states += window_states(shown)
-        return states
+        return states + self.window.workspace.link_panels()
 
     def restore(self, saved: list, tools: Iterable[Tool]) -> None:
         from .tools import ToolContext
@@ -164,7 +164,7 @@ class DocumentPanels(DockHost):
                 continue
             docks, windows = self._all_docks(), list(self.windows)
             try:
-                tool.restore(ToolContext(self.window, tool.app), dict(entry.get("state") or {}))
+                tool.restore(ToolContext(self.window), dict(entry.get("state") or {}))
             except (KeyError, ValueError, TypeError):  # a damaged or outdated entry
                 log.exception("failed to restore panel %r", entry)
                 continue

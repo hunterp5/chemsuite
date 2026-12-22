@@ -67,6 +67,11 @@ class ViewerContext(Protocol):
         a step of the table's: each side undoes its own."""
         ...
 
+    def with_table(self, run: Callable[[], object]) -> None:
+        """Do *run*, which needs the table, now that there is one; with none open, offer to start
+        it, and do *run* once it is there."""
+        ...
+
     def restore_window(self) -> None:
         """Another session took this one's place: show the panes it was saved with."""
         ...

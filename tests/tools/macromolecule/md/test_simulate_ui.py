@@ -32,7 +32,7 @@ from chemsuite.macromolecule.simulate.dynamics import MdSpec
 from chemsuite.macromolecule.simulate.nonbonded import NonbondedSpec
 from chemsuite.macromolecule.ui.md_runs import TOOL_ID, Live, SimulationsPanel, details
 from chemsuite.macromolecule.workspace.md_runs import DONE, RUNNING, STOPPED, MdRunRecord, MdRuns
-from chemsuite.tools.macromolecule import entries, tool
+from chemsuite.tools.macromolecule import panes, tool
 from chemsuite.tools.macromolecule.md import minimise, played, simulate
 from chemsuite.tools.macromolecule.md.simulate import NVT, SimulateSettings
 from chemsuite.tools.macromolecule.md.simulate_dialog import SimulateDialog
@@ -204,7 +204,7 @@ def test_the_pane_reopens_on_the_run_it_showed(opened, tmp_path) -> None:  # noq
     assert not panel.stop.isEnabled() and panel.remove.isEnabled()
     panel.set_live("a", Live("produce", 600.0, 1150.0, temperature=300.0, ns_per_day=480.0))
     assert not panel.stop.isEnabled()  # a run that is not running has nothing to stop
-    assert tool.SIMULATIONS_ID == TOOL_ID and any(t.id == TOOL_ID for t in entries.TOOLS)
+    assert tool.SIMULATIONS_ID == TOOL_ID and TOOL_ID in panes.RESTORE
 
 
 def test_a_run_plays_over_its_protein_and_the_models_bar_steps_it(opened, qtbot, tmp_path) -> None:  # noqa: F811

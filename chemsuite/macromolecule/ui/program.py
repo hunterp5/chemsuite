@@ -159,12 +159,17 @@ class Program:
         name: Callable[[], str],
         modified: Callable[[], bool] | None,
     ) -> ProgramWindow:
+        before = self.window
         self.window = ProgramWindow(widget, title, name=name, menu_bar=menu_bar,
                                     on_close=on_close, status=status,
                                     modified=modified)  # fmt: skip
         if menu_bar is not None:
             self._add_menus(menu_bar)
         self.window.show()
+        if before is not None and shiboken6.isValid(before):  # a program has one window
+            before.may_close = lambda: True
+            before.closed = lambda: None
+            before.close()
         return self.window
 
     def panel_states(self) -> list[dict]:

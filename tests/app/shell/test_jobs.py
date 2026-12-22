@@ -291,38 +291,6 @@ def test_workers_never_end_while_a_job_runs_or_waits(qtbot, runner: JobRunner) -
     assert runner.end_idle_workers(later) == ["pool"]
 
 
-def test_each_application_queues_on_its_own(qtbot, runner: JobRunner) -> None:
-    from chemsuite.app.shell.jobs import QUEUE, TABLE, VIEWER
-
-    viewer = runner.for_app(VIEWER)
-    assert viewer is runner.for_app(VIEWER) and viewer.for_app(TABLE) is runner
-    assert runner.runners() == viewer.runners() == [runner, viewer]
-    work, release = _gate()
-    descriptors = runner.submit("descriptors", work, lane=QUEUE)
-    docking = viewer.submit("docking", work, lane=QUEUE)  # does not wait for the table's queue
-    qtbot.waitUntil(lambda: descriptors.state == docking.state == RUNNING, timeout=5000)
-    assert runner.jobs == [descriptors] and viewer.jobs == [docking]
-    assert runner.origin_of(docking.id) == VIEWER and viewer.origin_of(descriptors.id) == TABLE
-    release.set()
-    qtbot.waitUntil(lambda: not descriptors.running and not docking.running, timeout=5000)
-
-
-def test_shutdown_stops_every_applications_jobs(qtbot, qapp) -> None:
-    from chemsuite.app.shell.jobs import VIEWER
-    from chemsuite.core.jobs import check
-
-    runner = JobRunner(threads=2)
-
-    def spin(job):
-        while True:
-            check(job.cancel_token)
-
-    job = runner.for_app(VIEWER).submit("docking", spin)
-    qtbot.waitUntil(lambda: job.state == RUNNING, timeout=5000)
-    assert runner.shutdown()
-    assert job.returned
-
-
 def test_windows_stays_awake_until_the_last_runner_lets_go(monkeypatch) -> None:
     from chemsuite.core.jobs import awake
 

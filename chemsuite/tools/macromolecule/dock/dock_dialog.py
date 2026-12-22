@@ -277,7 +277,7 @@ class DockDialog(ToolDialog):
         self.path.textChanged.connect(lambda *_: self.refresh())
         if not ctx.bridge.structure_columns():  # nothing to dock from the table
             self.where.set_value(dock.TEXT)
-            self.where.set_enabled(dock.TABLE, False, "The table has no structure column.")
+            self.where.set_enabled(dock.TABLE, False, "No table with a structure column is open.")
         self._update()
 
     # -- the box ------------------------------------------------------------------------------

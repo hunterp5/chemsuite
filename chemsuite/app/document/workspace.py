@@ -63,8 +63,8 @@ LINK_PREFIX = "link:"
 
 
 class LinkedDocument(ABC):
-    """A :class:`DocumentPart` naming a document of its own (the viewer's session), which is open
-    as long as this one: it is saved apart, and closing asks about both."""
+    """A :class:`DocumentPart` naming a document of another program (the viewer's session), which
+    that program opens, saves and asks about."""
 
     revision: int
 
@@ -75,9 +75,11 @@ class LinkedDocument(ABC):
     @abstractmethod
     def is_empty(self) -> bool: ...
 
+    @property
     @abstractmethod
-    def may_close(self) -> bool:
-        """Ask about its unsaved changes: False when the user cancels."""
+    def panel(self) -> dict | None:
+        """The entry (as :attr:`Tool.restore` takes one) that opens it again with this document,
+        if it is open."""
 
     @abstractmethod
     def close(self) -> None: ...
@@ -136,9 +138,9 @@ class Workspace:
     def _linked(self) -> list[LinkedDocument]:
         return [part for part in self._parts.values() if isinstance(part, LinkedDocument)]
 
-    def links_may_close(self) -> bool:
-        """Ask about the linked documents' unsaved changes: False when the user cancels."""
-        return all(part.may_close() for part in self._linked())
+    def link_panels(self) -> list[dict]:
+        """What opens the linked documents that are open now again (see ``Tool.restore``)."""
+        return [part.panel for part in self._linked() if part.panel is not None]
 
     def links(self) -> dict[str, Any]:
         """The parts naming other documents, as saved."""

@@ -21,6 +21,7 @@ names, so the Browser can show it."""
 from __future__ import annotations
 
 import numpy as np
+import shiboken6
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -39,6 +40,7 @@ from chemsuite.core.wording import plural
 from chemsuite.superpose import model as sp
 from chemsuite.superpose.run import align_conformers_rows, mol_of_cell, superpose_rows
 from chemsuite.superpose.substructure import MIN_ATOMS, parse_core
+from chemsuite.tools.macromolecule import ligand_refs
 
 from ..shared.poses import DELTA_E, new_reference_id, output_name, put, reference_asset
 from ..shared.written import structure_results
@@ -49,6 +51,7 @@ BEST_CONFORMER = "Best Conformer"
 ONTO_REFERENCE = "reference"
 ONTO_FIRST = "conformers"
 CURRENT_ROW = "row"
+OPEN_VIEWER = "viewer"  # not a reference: what opens the viewer, whose ligands are
 #: which conformers of each row a new column keeps
 BEST = "best"
 ALL = "all"
@@ -75,7 +78,7 @@ class SuperposeDialog(ToolDialog):
     def __init__(self, ctx: ToolContext) -> None:
         super().__init__(ctx.parent, "Superpose", guide="superpose")
         self.ctx = ctx
-        self._refs = self._ligand_refs()
+        self._refs: list = []
         self._reference_cache: tuple[object, Chem.Mol | None] | None = None
         names = ctx.structure_columns()
         three_d = [n for n in names if n.endswith(" 3D")]
@@ -99,8 +102,8 @@ class SuperposeDialog(ToolDialog):
         inputs.row("Superpose", self.mode)
         self.reference = QComboBox()
         self.reference.addItem("Current row", CURRENT_ROW)
-        for index, ref in enumerate(self._refs):
-            self.reference.addItem(ref.title, index)
+        self._fill_ligands()
+        self.reference.activated.connect(self._reference_picked)
         inputs.row(
             "Reference",
             self.reference,
@@ -231,12 +234,34 @@ class SuperposeDialog(ToolDialog):
             signal.connect(lambda *_: self._update())
         stop = ctx.watch_current(lambda _oid: self._update())
         self.destroyed.connect(lambda *_: stop())
+        unwatch = ligand_refs.watch_viewer(ctx, self._fill_ligands)
+        self.destroyed.connect(lambda *_: unwatch())
         self._update()
 
-    def _ligand_refs(self) -> list:
-        from chemsuite.tools.macromolecule.ligand_refs import ligand_refs
+    def _fill_ligands(self) -> None:
+        """The viewer's ligands after the current row; with the viewer closed, what opens it."""
+        if not shiboken6.isValid(self):
+            return
+        chosen = self.reference.currentData()
+        chosen_ref = self._refs[chosen] if isinstance(chosen, int) else None
+        self._refs = ligand_refs.ligand_refs(self.ctx)
+        self._reference_cache = None
+        self.reference.blockSignals(True)
+        while self.reference.count() > 1:
+            self.reference.removeItem(1)
+        for index, ref in enumerate(self._refs):
+            self.reference.addItem(ref.title, index)
+        if ligand_refs.is_closed(self.ctx):
+            self.reference.addItem("Open Protein Viewer", OPEN_VIEWER)
+        if chosen_ref in self._refs:
+            self.reference.setCurrentIndex(1 + self._refs.index(chosen_ref))
+        self.reference.blockSignals(False)
+        self.reference.currentIndexChanged.emit(self.reference.currentIndex())
 
-        return ligand_refs(self.ctx)
+    def _reference_picked(self, _index: int) -> None:
+        if self.reference.currentData() == OPEN_VIEWER:
+            self.reference.setCurrentIndex(0)
+            ligand_refs.open_viewer(self.ctx)
 
     # -- settings -----------------------------------------------------------------------------
     def set_settings(self, settings: sp.Settings) -> None:
@@ -314,7 +339,7 @@ class SuperposeDialog(ToolDialog):
     # -- the reference ------------------------------------------------------------------------
     def _reference_key(self) -> tuple:
         choice = self.reference.currentData()
-        if choice == CURRENT_ROW:
+        if not isinstance(choice, int):
             return (CURRENT_ROW, self.reference_column.currentText(), self.ctx.current_oid())
         return ("ligand", choice)
 
@@ -329,9 +354,7 @@ class SuperposeDialog(ToolDialog):
             if column and oid is not None:
                 mol = mol_of_cell(self.ctx.structure_inputs(column, [oid])[0])
         else:
-            from chemsuite.tools.macromolecule.ligand_refs import ligand_mol
-
-            mol = ligand_mol(self.ctx, self._refs[key[1]])
+            mol = ligand_refs.ligand_mol(self.ctx, self._refs[key[1]])
         self._reference_cache = (key, mol)
         return mol
 

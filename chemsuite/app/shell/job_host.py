@@ -46,17 +46,16 @@ Run = Callable[..., Job]
 
 
 class JobHost:
-    """The jobs of one document in one application of the suite.
+    """The jobs of one document.
 
     *current* names what results apply to (the window's document): a guarded job whose
     *current* changed meanwhile is not applied. *name* is the document's name, shown with each
     job; *message* shows a line in the window's status bar.
 
-    *window* owns the jobs: they end with it. The document's jobs in another application (the
-    Protein Viewer) have a host of their own (:meth:`for_app`), with that application's
-    runner. It has no *message*: its window, while open, is its *front* (:meth:`attach`), which
-    shows its messages and has its failure boxes, progress dialogs and alerts over it. With no
-    front the last message waits for the next one, never shown in the table's window.
+    *window* owns the jobs: they end with it. The Protein Viewer's owner is never shown and has no
+    *message*: the viewer's window is the *front* (:meth:`attach`), which shows the messages and
+    has the failure boxes, progress dialogs and alerts over it. With no front the last message
+    waits for the next one.
     """
 
     def __init__(
@@ -76,19 +75,8 @@ class JobHost:
         self._front: QWidget | None = window if message is not None else None
         #: the last message no front was there to show, and what was current then
         self._waiting: tuple[str, object] | None = None
-        self._others: dict[str, JobHost] = {}  # the document's hosts in other applications
         #: the last failure's box (kept so it is not deleted while shown)
         self.failure_box: QWidget | None = None
-
-    def for_app(self, origin: str) -> JobHost:
-        """The host of this document's jobs in application *origin*."""
-        if origin == self.runner.origin:
-            return self
-        if origin not in self._others:
-            self._others[origin] = JobHost(self.window, self.runner.for_app(origin),
-                                           current=self._current, name=self._name,
-                                           message=None)  # fmt: skip
-        return self._others[origin]
 
     # -- the window that reports ---------------------------------------------------------------
     def attach(self, front: QWidget, message: Callable[[str, int], None]) -> None:

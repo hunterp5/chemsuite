@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from chemsuite.app.shell.jobs import QUEUE, Job
+from chemsuite.app.widgets.dialogs import ask
 from chemsuite.core.assets import AssetHost
 from chemsuite.core.download import network_allowed
 from chemsuite.core.history import Op
@@ -32,7 +33,7 @@ from chemsuite.macromolecule.ui.program import Program, ProgramWindow
 from chemsuite.macromolecule.workspace.document import ViewerDocument
 from chemsuite.macromolecule.workspace.workspace import MacromoleculeWorkspace
 
-from .attached import AttachedTable
+from .attached import NO_TABLE, AttachedTable
 from .bridge import RowChange
 from .context import ViewerContext
 from .follow import TableRow
@@ -56,6 +57,9 @@ class ViewerHost(ViewerContext):
                                name=lambda: self._document.name)  # fmt: skip
         self._document.workspace.layout_source = self.program.panel_states
         #: called once the window may close
+        #: starts the table's program and is told whom to tell why it did not (``meeting.Door``)
+        self.start_table: Callable[[Callable[[str], None]], None] | None = None
+        self._for_table: list[Callable[[], object]] = []  # what waits for a table
         self._used = False  # nothing was opened in the window yet: a session may place it
         self.on_close: list[Callable[[], None]] = []
 
@@ -109,6 +113,34 @@ class ViewerHost(ViewerContext):
 
     def same_document(self, other: ViewerContext) -> bool:
         return other is self
+
+    # -- the table it needs -------------------------------------------------------------------
+    def with_table(self, run: Callable[[], object]) -> None:
+        if self._table.table is not None:
+            run()
+            return
+        self._for_table.append(run)
+        if len(self._for_table) > 1:  # asked already, and it is on its way
+            return
+        if self.start_table is None or not ask.confirm(
+            self.program.front(), "No Table Open", "Start the table?", "Start",
+            detail="This needs a table, and none is open beside the viewer.",
+        ):  # fmt: skip
+            self._no_table(NO_TABLE)
+            return
+        if self._table.table is None:  # (one may have come while the question was open)
+            self.show_message("Starting the table…")
+            self.start_table(self._no_table)
+
+    def _no_table(self, why: str) -> None:
+        self._for_table.clear()
+        self.show_message(why)
+
+    def table_came(self) -> None:
+        """A table is beside the viewer now: do what waited for it."""
+        waiting, self._for_table = self._for_table, []
+        for run in waiting:
+            run()
 
     def restore_window(self) -> None:
         """Close the panes, then open those the session was saved with, where they were."""

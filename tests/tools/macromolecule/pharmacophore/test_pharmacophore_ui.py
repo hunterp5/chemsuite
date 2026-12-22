@@ -193,7 +193,9 @@ def test_the_pharmacophores_and_their_panel_come_back_with_the_document(
     kept = tuple(tool.macromolecule_workspace(viewer_context(opened)).pharmacophores)
     store = tool.macromolecule_workspace(viewer_context(opened)).pharmacophores
     store.set_feature_visible(kept[0].id, 2, False)
-    assert panel.tool_id in [entry.get("tool") for entry in opened.panel_states()]
+    assert panel.tool_id in [
+        entry.get("tool") for entry in viewer_context(opened).program.panel_states()
+    ]
     save_and_reopen(opened, qtbot, tmp_path)
     ctx = viewer_context(opened)
     (back,) = tuple(tool.macromolecule_workspace(ctx).pharmacophores)

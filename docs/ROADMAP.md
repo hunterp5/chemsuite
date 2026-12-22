@@ -898,18 +898,12 @@ later **litextractor**. The aim is applications with no dependency on each other
 bridge that only passes information back and forth.
 
 - **Done 2026-12-22: the viewer's own jobs, status bar and Log.** A `JobRunner` per application
-  (`JobRunner.for_app`), so docking and a table job never queue behind each other; `Tool.app`
-  says whose work a tool's is; the viewer has a jobs indicator in its status bar and a Log
+  so docking and a table job never queue behind each other; the viewer has a jobs indicator in its status bar and a Log
   button right of Sequence. A further application needs its own runner origin and a front.
   Each runner has its own worker processes, so both at full load share the processor cores.
-- **Still tying them together:**
-  - the viewer's document is opened, asked about and closed by the table's (`LinkedSession`), its
-    windows belong to the document window, and closing the document ends its jobs;
-  - the viewer's menu entries and its host (`tools/macromolecule/entries.py`, `table_host.py`)
-    are still the table's tools;
-  - the viewer uses `chemsuite.app` (`shell`, `widgets`, `render3d`) and `chemsuite.core`,
-    which would become a library both share;
-  - one process, one start-up, one Settings and one logbook, which each Log filters.
+- **Still tying them together:** the viewer uses `chemsuite.app` (`shell`, `widgets`, `render3d`) and
+  `chemsuite.core`, which become the library both share (S6); the shared file readers, fingerprints
+  and descriptors return a table's own `Table`, so the viewer loads it too.
 - **Decided 2026-12-22** (the plan approved by the user):
   - *Files:* the viewer's document is the `.cspx` session file. A `.csd` holds no proteins; its
     rows keep the protein's name and a link to the session.
@@ -948,14 +942,20 @@ bridge that only passes information back and forth.
     - *Memory, measured on Windows with 1ATP open,* working set (counts shared library pages in
       each program) and private (counts some that is reserved and unused): one program 470 and
       722 MB; two programs 693 (viewer 335, table 358) and 1,225 MB (671 and 554).
-    - *Stage 2, next: the table uses it.* The Protein button starts the viewer's program or
-      brings it forward; `LinkedSession` keeps the path and a `Companion`; Similarity and
-      Superpose take their ligands from the program; a command that needs the other program
-      offers to start it; the one-program path (`TableHost`, `entries.py`'s pane entries) goes.
-      Closing the table then leaves the viewer open. Before it: a run on macOS and Linux, where
-      stage 1 is untested. Bringing windows forward needs a check by hand.
-  - **S6: the common library.** Shared `app` code moves to `chemsuite/ui`, the viewer's commands
-    into its own package, with tests that fail on any import across the line.
+    - *Stage 2, done 2026-12-22: the table uses it.* The Protein button starts the viewer's program
+      or brings it forward; `LinkedSession` keeps the path and a `Companion`; Similarity and
+      Superpose take their ligands from the program; a command that needs a table offers to start
+      one; the one-program path is gone. CI was skipped at the user's choice: macOS and Linux are
+      untested. By hand: that each window comes to the front when the other asks.
+  - **S6: the suite's folders** (the layout agreed with the user 2026-12-22): `apps/table`,
+    `apps/viewer`, later `apps/litextractor`; `bridge`; `ui` (shared Qt); `chem` (shared chemistry
+    without Qt); `core`. Apps never import each other, shared code never imports an app, and code is
+    shared only when two apps use it; tests hold all three. Each app has a short manifest (name,
+    command, file types, Settings pages, what it offers and asks) in a fixed list: no dynamic
+    plugins, no separate packages. Moves only, with `scripts/move_modules.py`, while no other
+    session works here.
+  - **S7: the shared chemistry gives plain data,** not a `Table`, so that the viewer stops loading
+    the table's classes. Also left over: `ToolContext.add_window`, which only the viewer used.
 
 ### 7a. Proteins: from viewer to medicinal-chemistry workspace (revised 2026-11-11)
 

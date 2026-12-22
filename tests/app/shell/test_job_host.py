@@ -85,28 +85,23 @@ def test_a_job_that_ends_after_its_window_closed_reports_nothing(qtbot, runner) 
     assert shown == [] and applied == []
 
 
-def test_another_applications_jobs_report_to_its_front(qtbot, runner, monkeypatch) -> None:
+def test_jobs_report_to_the_front_their_owner_is_given(qtbot, runner, monkeypatch) -> None:
     from chemsuite.app.shell import job_host
-    from chemsuite.app.shell.jobs import VIEWER
 
-    window, table, table_said = _host(runner)
+    window = QWidget()
     viewer, said = QWidget(), []
     parents: list[QWidget] = []
     monkeypatch.setattr(job_host, "show_error", lambda parent, *args: parents.append(parent))
-    host = table.for_app(VIEWER)
-    assert table.for_app(VIEWER) is host and host.runner is not runner
-    assert host.runner is runner.for_app(VIEWER) and host.runner.origin == VIEWER
+    host = JobHost(window, runner, current=lambda: None, name=lambda: "", message=None)
     host.attach(viewer, lambda text, ms: said.append(text))
     job = host.run("Bad…", lambda job: 1 / 0, lambda result: None, lane=QUEUE)
     assert job.owner is window  # the document still owns it
     qtbot.waitSignal(job.done, timeout=5000).wait()
     assert parents == [viewer] and said == ["Bad failed: division by zero"]
-    assert table_said == []  # never in the table's window
     host.detach(viewer)
     destroy_now(viewer)  # closed: boxes go over the window that owns the jobs
     assert host.face() is window
     host.message("Docked 3 ligands", 1000)
-    assert table_said == []
     again, later = QWidget(), []
     host.attach(again, lambda text, ms: later.append(text))
     assert later == ["Docked 3 ligands"]  # it waited for the viewer to open again
@@ -115,12 +110,8 @@ def test_another_applications_jobs_report_to_its_front(qtbot, runner, monkeypatc
 
 
 def test_a_message_that_waited_goes_with_its_document(runner) -> None:
-    from chemsuite.app.shell.jobs import VIEWER
-
     window, open_now, later = QWidget(), [object()], []
-    table = JobHost(window, runner, current=lambda: open_now[0], name=lambda: "",
-                    message=lambda text, ms: None)  # fmt: skip
-    host = table.for_app(VIEWER)
+    host = JobHost(window, runner, current=lambda: open_now[0], name=lambda: "", message=None)
     host.message("Docked 3 ligands", 1000)
     open_now[0] = object()  # File ▸ Close, then another document in the same window
     host.attach(window, lambda text, ms: later.append(text))

@@ -741,7 +741,9 @@ def show_runs(ctx: ViewerContext, protein: str, number: int | None = None):
     panel = PosesPanel(
         runs,
         show=lambda pose: show_pose(ctx, panel.run.protein, pose),
-        to_table=lambda poses: poses_to_table(ctx, panel.run.protein, poses, panel.run.score_name),
+        to_table=lambda poses: ctx.with_table(
+            lambda: poses_to_table(ctx, panel.run.protein, poses, panel.run.score_name)
+        ),
         remove=lambda run: remove_run(ctx, panel, run),
     )
     panel.fill(runs, number)

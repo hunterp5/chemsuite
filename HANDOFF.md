@@ -17,16 +17,18 @@ other machine can pick it up. Update it at the end of a session that leaves work
   - `tests/app/widgets/test_structure_clipboard.py` crashed its worker once on Windows (full CI
     run 51114456832 on `20fed8f`; the run before it was green there): `FilterPanel.changeEvent`
     ran on a panel Qt had already deleted, then an access violation during garbage collection as
-    the next test's window was built. Not reproduced or diagnosed.
+    the next test's window was built. Not reproduced or diagnosed. The same kind of crash (garbage
+    collected on a worker thread, reading a document in
+    `test_log_ui.py::test_window_log_menu_and_open_failure`) took one mixed run of `tests/app` on
+    2026-12-22; eight runs after it, on the commits before and after, were clean.
   None is investigated again unless the user asks.
 
 ## In progress
 
-- **Splitting the table and the viewer (ROADMAP §7.0l): S1, S2, S4 and S5's stage 1 done
-  2026-12-22, S3 dropped, S5's stage 2 (the table uses the viewer's program) next.** Stage 1 is
-  untested on macOS and Linux. Owed by hand: open the real app, save a session and its table, and
-  reopen them; run `chemsuite-viewer` (after `pip install -e .[dev]`, which adds the command) or
-  `python -m chemsuite.tools.macromolecule.program`.
+- **Splitting the table and the viewer (ROADMAP §7.0l): S1, S2, S4 and S5 done 2026-12-22, S3
+  dropped, S6 (the suite's folders) next.** The user chose to skip CI for S5, so two programs are
+  untested on macOS and Linux. Owed by hand: press Protein, close the table, open it again and press
+  Protein (it comes back to the same viewer), and see that each window comes to the front.
 
 - **Permeability and ADMET dropped, and Similarity Search split into one dialog per method
   (2026-12-21, Windows).** Decided with the user; nothing here is left half-done, but two

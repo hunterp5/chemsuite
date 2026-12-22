@@ -157,11 +157,11 @@ def window(qtbot):
     yield w
     # a job still running (reading structures after an open, on a slow machine) would make
     # the close ask whether to cancel it
-    for each in runner.runners():  # the table's and the viewer's
-        each.cancel_all(owner=w)
-    qtbot.waitUntil(lambda: not any(r.jobs_of(w) for r in runner.runners()), timeout=10_000)
+    runner.cancel_all(owner=w)
+    qtbot.waitUntil(lambda: not runner.jobs_of(w), timeout=10_000)
+    for viewer in list(_viewers):
+        _end_viewer(viewer, qtbot)
     w.workspace.mark_saved(w.workspace.table.history.checkpoint(), w.workspace.lists.revision)
-    w.workspace.links_may_close = lambda: True  # nor for the viewer's session
     w.close()
     # left open, a window stays in main_window._windows for the next test on this process
     for other in [x for x in main_window._windows if x is not w]:
@@ -201,26 +201,87 @@ def delete_leftover_windows():
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
-def viewer_context(window):
-    """The Protein Viewer's context in the document *window* holds, as its menu entry gets it."""
-    from chemsuite.app.document.tools import ToolContext
-    from chemsuite.app.shell.jobs import VIEWER
-    from chemsuite.tools.macromolecule.table_host import TableHost
+#: the viewers tests have opened: (the table's document, the viewer)
+_viewers: list = []
 
-    return TableHost(ToolContext(window, VIEWER))
+
+def viewer_context(window):
+    """The Protein Viewer beside the document in *window*: hosted as in its own program, and
+    joined to the table by the messages the two programs send, all in this one."""
+    from chemsuite.app.document.tools import ToolContext
+    from chemsuite.app.shell.jobs import VIEWER, JobRunner
+    from chemsuite.tools.macromolecule import link, remote
+    from chemsuite.tools.macromolecule.meeting import HostLigands
+    from chemsuite.tools.macromolecule.table_host import linked_session
+    from chemsuite.tools.macromolecule.viewer_host import ViewerHost
+
+    for document, host in _viewers:
+        if document is window.workspace:
+            return host
+    host = ViewerHost(JobRunner(origin=VIEWER))
+    session = linked_session(ToolContext(window))
+    served = remote.serve_table(session.bridge)
+    end = link.loopback(served, remote.viewer_calls(HostLigands(host)))
+    session.companion.join(served, "")
+    host.bridge.attach(remote.RemoteTable(end))
+
+    def renamed() -> None:
+        end.tell(remote.SESSION, str(host.document.path or ""))
+
+    host.document.changed.connect(renamed)
+    _viewers.append((window.workspace, host))
+    return host
+
+
+def _end_viewer(viewer, qtbot) -> None:
+    """End a viewer's program: its window, its work and its document."""
+    import shiboken6
+
+    _viewers.remove(viewer)
+    host = viewer[1]
+    host.bridge.detach()
+    host.jobs.runner.cancel_all()
+    qtbot.waitUntil(lambda: not host.jobs.runner.active_jobs, timeout=10_000)
+    host.program.close_dialogs()
+    window = host.program.window
+    if window is not None and shiboken6.isValid(window):
+        window.may_close = lambda: True
+        window.close()
+        if shiboken6.isValid(window):
+            destroy_now(window)
+    host.document.close()
+    host.jobs.runner.shutdown()
+    destroy_now(host.program.anchor)
+
+
+@pytest.fixture(autouse=True)
+def no_programs(monkeypatch):
+    """A test that starts another of the suite's programs says so (``test_meeting.py``)."""
+    from chemsuite.core.jobs import children
+
+    def refused(module, *args):
+        raise OSError(f"a test tried to start {module}")
+
+    monkeypatch.setattr(children, "start_sibling", refused)
 
 
 def save_and_reopen(window, qtbot, folder) -> None:
-    """Save the viewer's session and the table to files in *folder*, then open the table again in
-    *window*, which finds its session."""
+    """Save the viewer's session and the table to files in *folder*, end the viewer, then open
+    the table again in *window* and the session in a new viewer beside it."""
     from chemsuite.app.document.main_window import Workspace
     from chemsuite.core.table import Table
     from chemsuite.tools.macromolecule import session_files
 
-    assert session_files.save_session(viewer_context(window), folder / "session.cspx")
+    host, session = viewer_context(window), folder / "session.cspx"
+    assert session_files.save_session(host, session)
     path = folder / "table.csd"
     assert window._save_to(path)
+    _end_viewer((window.workspace, host), qtbot)
     window._install(Workspace(Table()))
     window.open_path(path)
     qtbot.waitUntil(lambda: window.workspace.path == path, timeout=10_000)
+    again = viewer_context(window)
+    again.open()
+    session_files.open_session(again, str(session), session_files.REPLACE)
+    qtbot.waitUntil(lambda: again.document.path == session, timeout=20_000)
     qtbot.wait(20)

@@ -37,7 +37,7 @@ from chemsuite.macromolecule.structure import store
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.dock import dock, dock_dialog
 from chemsuite.tools.macromolecule.rows import LIGAND_COLUMN, PROTEIN_COLUMN
-from chemsuite.tools.macromolecule.table_host import TableHost
+from chemsuite.tools.macromolecule.viewer_host import ViewerHost
 from tests.gui import gui, save_and_reopen, viewer_context
 
 pytestmark = gui
@@ -517,7 +517,9 @@ def test_the_poses_come_back_with_the_document(opened, qtbot, no_vina, tmp_path)
 
     panel = _dock(opened, qtbot)
     kept = panel.run
-    assert PosesPanel.tool_id in [entry.get("tool") for entry in opened.panel_states()]
+    assert PosesPanel.tool_id in [
+        entry.get("tool") for entry in viewer_context(opened).program.panel_states()
+    ]
     save_and_reopen(opened, qtbot, tmp_path)
     ctx = viewer_context(opened)
     assert tool.macromolecule_workspace(ctx).docked("1CRN") == kept
@@ -622,7 +624,7 @@ def test_saving_the_box_alone_needs_no_prepared_protein(
         dock_dialog.QFileDialog, "getExistingDirectory", lambda *a, **k: str(tmp_path)
     )
     said: list[str] = []
-    monkeypatch.setattr(TableHost, "show_message", lambda self, text, *a, **k: said.append(text))
+    monkeypatch.setattr(ViewerHost, "show_message", lambda self, text, *a, **k: said.append(text))
     dialog._save()
     qtbot.waitUntil(lambda: bool(said), timeout=30_000)  # the job is done: the file is whole
     assert said == [f"Saved to {tmp_path}"]

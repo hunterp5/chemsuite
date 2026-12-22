@@ -60,7 +60,7 @@ from chemsuite.core.table.columns import (
 from chemsuite.plotting.data import scope_oids
 
 from ..shell.job_host import JobHost
-from ..shell.jobs import QUEUE, TABLE, Job
+from ..shell.jobs import QUEUE, Job
 from ..table.highlights import set_source
 from ..widgets.panel import OptionsPopup as OptionsPopup  # a panel's gear-button popup
 from ..widgets.panel import ToolPanel as ToolPanel  # what a tool's panel is built on
@@ -100,8 +100,6 @@ class Tool:
     does: the window asks the tool with :data:`BROWSER_TOOL`'s id, never importing it.
     ``bar_button`` (with an empty ``menu``) puts a button of that name on the menu bar that
     opens the tool (a menu of that name holding it on macOS, whose menu bar has no buttons).
-    ``app`` is the application of the suite the tool belongs to (``TABLE`` or ``VIEWER``):
-    its jobs queue, report and are logged there (:attr:`ToolContext.jobs`).
     """
 
     id: str
@@ -121,7 +119,6 @@ class Tool:
     #: opens the tool at a row, and at the column whose cell was used where it is given
     open_at: Callable[[ToolContext, int | None, str | None], Any] | None = None
     bar_button: str = ""
-    app: str = TABLE
 
     def missing(self) -> list[str]:
         """Required modules that cannot be imported."""
@@ -142,12 +139,10 @@ class Tool:
 
 
 class ToolContext:
-    """What a tool may do with the open document (and nothing else), its work running and
-    reporting in *app* (see :attr:`Tool.app`)."""
+    """What a tool may do with the open document (and nothing else)."""
 
-    def __init__(self, window: MainWindow, app: str = TABLE) -> None:
+    def __init__(self, window: MainWindow) -> None:
         self._window = window
-        self._app = app
         self._finishing: Job | None = None  # the job whose results are being applied
 
     # -- reading ------------------------------------------------------------------------------
@@ -265,8 +260,8 @@ class ToolContext:
     # -- work ---------------------------------------------------------------------------------
     @property
     def jobs(self) -> JobHost:
-        """The document's jobs in the tool's own application: what its window reports."""
-        return self._window.jobs.for_app(self._app)
+        """The document's jobs, which its window reports."""
+        return self._window.jobs
 
     def run(
         self,
@@ -704,16 +699,11 @@ class ToolContext:
         return self._window.open_tool(tool_id)
 
     def show_message(self, text: str, ms: int = RESULT_MS) -> None:
-        """Say *text* in the status bar of the tool's application; from a job's *on_done*, it is
+        """Say *text* in the window's status bar; from a job's *on_done*, it is
         also the job's result in the Log."""
         self.jobs.message(text, ms)
         if self._finishing is not None:
             self._finishing.set_summary(text)
-
-    def tell_table(self, text: str, ms: int = RESULT_MS) -> None:
-        """Say *text* in the table window's status bar: for a tool of another application that
-        changed the table (rows added from the Protein Viewer)."""
-        self._window.show_message(text, ms)
 
 
 def load_tools(modules: Sequence[str]) -> list[Tool]:

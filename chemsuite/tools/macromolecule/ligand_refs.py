@@ -13,46 +13,56 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The document's proteins' ligands, in their bound poses, for tools that take a reference
-(Chemistry ▸ 3D ▸ Superpose)."""
+
+"""The viewer's ligands, in their bound poses, for the table's tools that take a reference
+(Chemistry ▸ 3D ▸ Superpose). The viewer has them only while it is open."""
 
 from __future__ import annotations
+
+from collections.abc import Callable
 
 from rdkit import Chem
 
 from chemsuite.app.document.tools import ToolContext
-from chemsuite.core.mols import mol_from_blob, mol_to_blob
-from chemsuite.macromolecule.structure.components import CcdCache
+from chemsuite.core.mols import mol_from_blob
 
-from .bridge import LigandRef, ViewerBridge
-from .remote import near_viewer
-from .table_host import viewer_document
-from .viewer_ligands import mol_in, refs_in
-
-
-class ViewerLigands(ViewerBridge):
-    """The ligands of the viewer beside a table."""
-
-    def __init__(self, ctx: ToolContext) -> None:
-        self._tools = ctx
-
-    def ligand_refs(self) -> list[LigandRef]:
-        return refs_in(viewer_document(self._tools).store.assets)
-
-    def ligand(self, protein: str, label: str) -> bytes | None:
-        ccd = CcdCache(self._tools.cache_folder("ccd"), offline=True)
-        found = mol_in(
-            viewer_document(self._tools).store.assets, LigandRef(protein, "", label), ccd
-        )
-        return mol_to_blob(found) if found is not None else None
+from .bridge import LigandRef
+from .link import BridgeError
+from .table_host import linked_session
 
 
 def ligand_refs(ctx: ToolContext) -> list[LigandRef]:
-    """Every ligand of every protein in the viewer, in order."""
-    return near_viewer(ViewerLigands(ctx)).ligand_refs()
+    """Every ligand of every protein in the open viewer, in order."""
+    viewer = linked_session(ctx).companion.viewer
+    try:
+        return viewer.ligand_refs() if viewer is not None else []
+    except BridgeError:  # it went as it was asked
+        return []
 
 
 def ligand_mol(ctx: ToolContext, ref: LigandRef) -> Chem.Mol | None:
-    """The ligand's heavy atoms in their pose; None if the protein or the ligand has gone."""
-    blob = near_viewer(ViewerLigands(ctx)).ligand(ref.protein, ref.label)
+    """The ligand's heavy atoms in their pose; None if the viewer, the protein or the ligand has
+    gone."""
+    viewer = linked_session(ctx).companion.viewer
+    try:
+        blob = viewer.ligand(ref.protein, ref.label) if viewer is not None else None
+    except BridgeError:
+        return None
     return mol_from_blob(blob) if blob is not None else None
+
+
+def is_closed(ctx: ToolContext) -> bool:
+    """Whether the document has a session whose viewer is not open: its ligands are to be had by
+    opening it (:func:`open_viewer`)."""
+    session = linked_session(ctx)
+    return session.companion.viewer is None and session.path is not None
+
+
+def open_viewer(ctx: ToolContext) -> None:
+    linked_session(ctx).show()
+
+
+def watch_viewer(ctx: ToolContext, callback: Callable[[], None]) -> Callable[[], None]:
+    """Call *callback* when the viewer comes, goes or opens another session; returns what stops
+    it."""
+    return linked_session(ctx).watch(callback)

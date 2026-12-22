@@ -1140,10 +1140,10 @@ descriptors, conformers, clustering, maps and searches.
     running or queued, in any window, and says how many background tasks (pictures, views
     made ahead, structures being read) stop with them. Background work alone stops without
     asking.
-  - When the last document window closes, everything closes with it: the Log, Sketcher and
-    Protein Viewer windows, the worker processes and external programs such as AutoDock
-    Vina, together with anything they started. Nothing keeps running after chemsuite is
-    gone, and a save that was cut short leaves the old file as it was.
+  - When the last document window closes, everything of the table's closes with it: the Log and
+    Sketcher windows, the worker processes and external programs such as AutoDock
+    Vina, together with anything they started. The Protein Viewer is a program of its own: it
+    stays open, and ends in the same way when its own window closes. A save that was cut short leaves the old file as it was.
   - Results from a job are never written into a different document.
 - **Long runs.**
   - The computer is kept awake while jobs run.
@@ -1927,7 +1927,7 @@ them in the [Browser](#browser).
   - **Superpose:** **Onto a reference**, or **Each row's conformers onto its first**.
   - **Reference:** **Current row** (the table's current row: click another row while the
     dialog is open to change it), or a ligand of a protein in the viewer, in its bound pose
-    ("1ATP ▸ E/ATP 355"). For a row, **Reference from** is the column its 3D structure is read
+    ("1ATP ▸ E/ATP 355"). With the viewer closed, **Open Protein Viewer** in the list opens it. For a row, **Reference from** is the column its 3D structure is read
     from; its first conformer is used.
 - **Method:**
 
@@ -2289,31 +2289,33 @@ DataWarrior's own statistics are not used.
 
 The **Protein** button, beside Log at the right end of the menu bar (Ctrl+Shift+R; on macOS,
 **Protein ▸ Protein Viewer**) opens a workspace for macromolecules — proteins, nucleic acids,
-glycans and their complexes: a window of its own, titled after its session, with its own menu bar
-(on macOS the menu bar at the top of the screen switches to the viewer's menus while it is in
-front). It is not docked beside the table; it closes with the table's document and reopens with it, in the
-same size and place, and the panels docked in it (the preparation report, Inspect, Pharmacophores,
+glycans and their complexes. The viewer is a program of its own, beside the table's: a window
+titled after its session, with its own menu bar, jobs, Log and Settings. The button starts it, which takes a
+few seconds, or brings it forward. A table saved while its viewer is open on a saved session opens
+the viewer again with it, the panels docked in it (the preparation report, Inspect, Pharmacophores,
 docking poses) arranged as you left them: beside, stacked, tabbed or floating. Their headers have
 the same **Arrange** menu as the panels beside the table, with the window's four edges. The table is
 only the way in: everything the viewer does (preparing, minimizing, docking, rescoring) is in its
-own menus and the right-click menus:
+own menus and the right-click menus.
+
+**The two windows close on their own.** Closing the table leaves the viewer open with its work and its
+running jobs; opening that table again and pressing **Protein** comes back to it. Closing the
+viewer asks about its unsaved changes and running jobs, and the table stays. (A viewer in which
+nothing was opened closes with its table.) While both are open, the table's current row shows in the
+viewer, and what the viewer writes goes to the table. The viewer works with one table at a time.
 
 **The session** is the viewer's own document, kept in a session file (`.cspx`): the structures, how
 they look and everything worked out about them. It has its own Save and its own Undo, apart from
 the table's. A table document (`.csd`) holds no structures: it remembers which session file goes
-with it, and opens that session with it. Keep the two files in one folder and they still find each
-other when the folder is moved or copied. If the session file cannot be found, the viewer opens
-empty and says so; if it is already open in another window, a copy opens, to be saved under another
-name.
+with it, once the session is saved, and the viewer opens that session with it. Save a new session
+while its table is open, so that the table can remember it. Keep the two files in one folder and
+they still find each other when the folder is moved or copied. If the session file cannot be found,
+the table says so and the viewer opens empty. A session file is open in one viewer at a time.
 
 **On its own:** the command `chemsuite-viewer` runs the viewer as a program without a table;
-`chemsuite-viewer kinase.cspx 1atp.cif` opens those files in it. It has the same menus, with
-**Settings** (General, Theme and External, shared with the table) and **Help** at their
-end. A session it saves brings back its panels as they were, and a newly
+`chemsuite-viewer kinase.cspx 1atp.cif` opens those files in it. A session it saves brings back its panels as they were, and a newly
 opened window its size and place. What needs a table, such as copying
-ligands or poses to it, says at the foot of the window that none is open. Closing the window asks
-about unsaved changes and ends the program. A session open in it cannot be opened by the table's
-viewer at the same time.
+ligands or poses to it or a trajectory analysis's results, offers to start one.
 
 - **File:** **New** (Ctrl+N; an empty session), **Open…** (Ctrl+O; PDB or mmCIF files, gzipped or not, and session files,
   `.cspx`), **Fetch Structure…** (Ctrl+Shift+O; download by ID, below), **Open Map…** and
@@ -2326,7 +2328,7 @@ viewer at the same time.
     structure, how each looks, groups, residue groups, saved selections, the focus, labels,
     measurements, the view (background and depth cue), and the preparation reports, poses, records,
     alignments, pharmacophores and density maps. A `*` in the title means there are changes to
-    save. Closing the table's document, **New** and opening another session ask first. When a
+    save. Closing the viewer, **New** and opening another session ask first. When a
     session gets its first file, or a new one with **Save As…**, save the table too, so that it
     remembers it.
   - **Open…** on a session file brings it all back. With structures already open it asks:
@@ -2470,8 +2472,7 @@ little less smoothing. The lines of a mesh surface or density are always one pix
 they look finer the larger the picture. For a paper, a white background with Depth Cue off and
 Orthographic on is a common choice.
 
-The session belongs to the table's document, not to the viewer's window: closing the viewer keeps it, and it
-opens again as you left it. Changing how proteins look marks the session as changed; selecting atoms
+Changing how proteins look marks the session as changed; selecting atoms
 or turning the camera does not. Opening or
 fetching one adds only the protein: the table is not touched. Its ligands' bond orders are worked out as it loads (asking the PDB's
 chemical component dictionary when needed), and a ligand whose bond orders had to be guessed is
@@ -2507,7 +2508,7 @@ beside the 3D view, the gap
 between them dragged to resize as every gap in the window is. Clicking the **Structures** header
 hides the list and gives its width to the 3D view; a click anywhere on the thin strip left at the
 window's edge brings it back, as **View ▸ Panels ▸ Structures List** does. Whether it is hidden is
-saved with the table's document. What [Annotate](#annotate) finds is listed under its chain, and your own
+saved with the session. What [Annotate](#annotate) finds is listed under its chain, and your own
 [residue groups](#residue-groups) after a protein's chains.
 
 **The viewer's status bar** runs along its own foot: at the left the job that is running
@@ -2521,9 +2522,8 @@ the table (ligand rows added, poses copied) are reported in both windows.
 the viewer run in a queue of its own, apart from the table's (see
 [background jobs](#8-background-jobs)). **Log**, at the far right of the
 viewer's menu bar (**Window ▸ Log** on macOS), lists those jobs and their messages, with a red dot
-when one has failed and you have not looked yet. Closing the viewer does not stop its jobs: they
-belong to the session. The last message is shown when the viewer next opens, and a failure
-opens its report over the table window.
+when one has failed and you have not looked yet. Closing the viewer, or opening another session,
+asks before it stops them; closing the table does not touch them.
 
 The sequence has a window of its own (**Sequence ▸ Sequence
 Viewer**): a row for each chain, its letters following the full sequence (residues missing
@@ -2531,7 +2531,7 @@ from the model show faint), and under the chains one row each for the ligands, g
 additives, ions and waters, every residue in a cell of its own named by its residue name
 (`HOH`, `NO3`), numbered above. So one water among hundreds can be found, selected and
 deleted. Point at a cell to light the residue up in 3D and read its name and number in the
-window's status line. The window closes with the viewer and is saved with the table's document, open
+window's status line. The window closes with the viewer and is saved with the session, open
 or not, with the rows you chose and the alignment it shows.
 
 **Alignments in the Sequence window.** **Sequence ▸ Alignment ▸** lists the alignments kept
@@ -2956,8 +2956,7 @@ The work runs in the background and can be cancelled. What comes back replaces t
 **one** step: Undo (Ctrl+Z, in the viewer) puts the structure back as it was.
 Everything else about the protein — how it is shown, coloured, selected and labelled — stays.
 
-The **report** opens beside the structure in the viewer's own window — with the viewer closed
-it goes beside the table instead — one line per thing found or decided: alternate
+The **report** opens beside the structure in the viewer's window: one line per thing found or decided: alternate
 locations, chain breaks, gaps and chain ends not modelled, residues built, caps, missing atoms,
 covalent links, disulfides and metal sites, each flip, His state and uncommon protonation
 state. A line marked ⚠ is worth your eye: a chain break or gap, a residue built from nothing,
@@ -5521,13 +5520,12 @@ padlock.
 ## 17. The log and reporting problems
 
 - The **Messages** tab of the Log window (**Log**, at the right end of the menu bar; Window ▸
-  Log on macOS) shows the session's log. The Protein Viewer's Log shows the viewer's messages,
-  the table's Log everything else; **Clear** empties only the one it is pressed in. Filter it by level and text. A job's messages
+  Log on macOS) shows the session's log. The Protein Viewer has a Log of its own. **Clear** empties it. Filter it by level and text. A job's messages
   (Show Messages on the Jobs tab) show with the job's name above the list; click it to show
   every message again. Double-click a message from a job to find the job on the Jobs tab.
 - **Edit ▸ Settings ▸ Log Folder** opens the folder of log files to attach to a bug report. If
-  chemsuite ever closes by itself, `crash.log` there says where it was at that moment. The viewer
-  run by itself has its own files, `chemsuite-viewer.log` and `crash-viewer.log`; a second copy of either program open at the same
+  chemsuite ever closes by itself, `crash.log` there says where it was at that moment. The Protein
+  Viewer has its own files, `chemsuite-viewer.log` and `crash-viewer.log`; a second copy of either program open at the same
   time adds a number (`chemsuite-viewer-2.log`).
 - **Edit ▸ Settings ▸ User Guide** opens this guide; **About** (in the chemsuite menu on macOS)
   shows the version and license.

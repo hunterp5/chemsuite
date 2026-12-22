@@ -84,9 +84,6 @@ class LogModel(QAbstractTableModel):
         self.min_level = logging.INFO
         self.needle = ""
         self.job: int | None = None  # only this job's entries
-        #: the entries of one application's work (None: every entry)
-        self.scope: Callable[[Entry], bool] | None = None
-        self.start = 0  # entries up to this seq were cleared from this list
         self.rows: list[Entry] = []
         self._last = 0  # newest seq looked at
         self._cleared = book.cleared_through
@@ -97,29 +94,18 @@ class LogModel(QAbstractTableModel):
             return False
         if self.job is not None and entry.job != self.job:
             return False
-        if not self.holds(entry):
-            return False
         if not self.needle:
             return True
         text = f"{entry.source} {entry.message} {entry.details}".casefold()
         return self.needle in text
 
-    def holds(self, entry: Entry) -> bool:
-        """Whether *entry* belongs in this list at all, whatever the filters."""
-        return entry.seq > self.start and (self.scope is None or self.scope(entry))
-
     def total(self) -> int:
         """How many entries the list holds, shown or filtered out."""
-        return sum(self.holds(e) for e in self.book.entries())
+        return len(self.book.entries())
 
     def clear(self) -> None:
-        """Empty the list: the logbook itself, or only this list when the logbook also holds
-        another application's entries."""
-        if self.scope is None:
-            self.book.clear()
-            return
-        entries = self.book.entries()
-        self.start = entries[-1].seq if entries else self.start
+        """Empty the logbook."""
+        self.book.clear()
 
     def set_filter(self, min_level: int, needle: str) -> None:
         self.min_level, self.needle = min_level, needle.strip().casefold()

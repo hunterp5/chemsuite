@@ -298,7 +298,8 @@ def analyse_run(ctx: ViewerContext, key: str, skip_ns: float = 0.0, stride: int 
 
         refresh(ctx)
 
-    return ctx.run(f"Analyzing the run of {record.protein}…", work, done)
+    return ctx.run(f"Analyzing the run of {record.protein}…", work,
+                   lambda found: ctx.with_table(lambda: done(found)))  # fmt: skip
 
 
 def cluster_rows(s, frames, result, ligand, protein, key, cache, job) -> dict[str, list]:
@@ -441,4 +442,5 @@ def analyse_runs(ctx: ViewerContext, keys, skip_ns: float = 0.0, stride: int = 1
 
         refresh(ctx)
 
-    return ctx.run(f"Analyzing {n} runs of {protein}…", work, done)
+    return ctx.run(f"Analyzing {n} runs of {protein}…", work,
+                   lambda found: ctx.with_table(lambda: done(found)))  # fmt: skip

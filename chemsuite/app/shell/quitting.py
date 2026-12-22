@@ -73,7 +73,7 @@ def jobs_question(runner: JobRunner, owner: QObject, *, last: bool) -> Question 
     *last*: no other document window is open, so closing it quits the app.
     """
     if not (last and state.with_last_window):
-        jobs = [j for r in runner.runners() for j in r.jobs_of(owner) if not j.background]
+        jobs = [j for j in runner.jobs_of(owner) if not j.background]
         if not jobs:
             return None
         return _question(len(jobs), " for this document", "", "close")
@@ -82,7 +82,7 @@ def jobs_question(runner: JobRunner, owner: QObject, *, last: bool) -> Question 
 
 def quit_question(runner: JobRunner) -> Question | None:
     """What to ask before quitting, or None when only background work (or nothing) runs."""
-    active = [job for r in runner.runners() for job in r.active_jobs]
+    active = list(runner.active_jobs)
     started = [job for job in active if not job.background]
     if not started:
         return None

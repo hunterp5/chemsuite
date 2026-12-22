@@ -186,7 +186,9 @@ def test_a_half_finished_review_comes_back_with_the_document(opened, qtbot, tmp_
     panel = surveyed(opened, qtbot)
     missing = next(i for i in panel.survey.issues if i.kind == inspection.MISSING)
     panel.set_fixed(missing.id, False)
-    assert INSPECT_ID in [entry.get("tool") for entry in opened.panel_states()]
+    assert INSPECT_ID in [
+        entry.get("tool") for entry in viewer_context(opened).program.panel_states()
+    ]
     save_and_reopen(opened, qtbot, tmp_path)
     ctx = viewer_context(opened)
 

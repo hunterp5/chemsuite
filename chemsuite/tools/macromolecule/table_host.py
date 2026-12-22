@@ -13,45 +13,34 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The table hosting the viewer: the one module here that knows both.
+"""The table's side of the bridge: the one module here that knows the table.
 
-:class:`TableHost` is the viewer's :class:`~.context.ViewerContext` and :class:`TableBridge` its
-:class:`~.bridge.Bridge`, each over the ``ToolContext`` of the document the viewer was opened
-from. A bridge belongs to the table it was made for: when another document opens in the window, it
-is closed rather than reaching the next one.
+:class:`TableBridge` is the :class:`~.bridge.Bridge` over the ``ToolContext`` of a table's
+document. It belongs to the table it was made for: when another document opens in the window, it is
+closed rather than reaching the next one.
 
 The table's document holds none of the viewer's. It keeps a :class:`LinkedSession`: which session
-file its rows' proteins are in, and, while the window is open, that file as the viewer's document.
+file its rows' proteins are in, and the way to the viewer's program while that is open.
 """
 
 from __future__ import annotations
 
-import logging
 from collections.abc import Callable, Collection, Mapping, Sequence
-from concurrent.futures import Executor
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 import numpy as np
 
 from chemsuite.app.document.tools import LINK_PREFIX, LinkedDocument, ToolContext
-from chemsuite.app.shell.jobs import QUEUE, Job
-from chemsuite.core.assets import AssetHost
-from chemsuite.core.history import Op
-from chemsuite.core.locks import free
 from chemsuite.core.table import Changed, Table
 from chemsuite.core.table.columns import STRUCTURE, StructureColumn
 from chemsuite.core.table.events import CellsChanged
-from chemsuite.macromolecule.workspace import file as session_file
-from chemsuite.macromolecule.workspace.document import ViewerDocument
-from chemsuite.macromolecule.workspace.workspace import MacromoleculeWorkspace
 from chemsuite.plotting.data import shown_oids
 
 from .bridge import Bridge, Cell, LinkedLigand, MoveLinked, Plot, RowChange, RowCounts, Stop
-from .context import ViewerContext
-from .follow import TableRow
-from .link import BridgeClosed
-from .remote import near_table
+from .link import BridgeClosed, BridgeError
+from .meeting import Companion
+from .remote import serve_table
 from .rows import (
     FRAME_COLUMN,
     LIGAND_COLUMN,
@@ -62,209 +51,119 @@ from .rows import (
     mol_of,
 )
 
-if TYPE_CHECKING:
-    from PySide6.QtWidgets import QDialog, QMenuBar, QStatusBar, QWidget
-
-
-log = logging.getLogger(__name__)
-
 #: the document part naming the session file the rows' proteins are in
 SESSION_KEY = LINK_PREFIX + "viewer"
 #: the columns a row's name is read from, the first there is
 NAME_COLUMNS = ("Name", "ID", "Compound")
 
 
-def hosted(command: Callable[..., Any]) -> Callable[..., Any]:
-    """*command*, which takes a viewer's context, as a table's menu entry calls it."""
-
-    def call(ctx: ToolContext, *args: Any) -> Any:
-        return command(TableHost(ctx), *args)
-
-    return call
-
-
 class LinkedSession(LinkedDocument):
-    """The viewer's document beside a table's: the table saves only its file's path."""
+    """The viewer's document beside a table's: a program of its own (:class:`~.meeting.Companion`),
+    of which the table keeps only the session file's path."""
 
     def __init__(self, tools: ToolContext, saved: Any) -> None:
         self._tools = tools
         self._link = str(saved.get("path") or "") if isinstance(saved, dict) else ""
         self.revision = 0
-        self._bridge = near_table(TableBridge(tools))
-        rows = TableRow(self._bridge)
-        found, path = self._read()
-        self.document = ViewerDocument(
-            relabel=rows.relabel, count_named=rows.naming, found=found, path=path
-        )
-        self.document.changed.connect(self._followed)
+        self.bridge = TableBridge(tools)
+        self.companion = Companion(lambda: serve_table(self.bridge), changed=self._followed)
+        #: the file a viewer just started is to open, until it has
+        self._opening = ""
+        #: told when the viewer comes, goes or opens another session
+        self._heard: list[Callable[[], None]] = []
 
-    def _read(self) -> tuple[session_file.Session | None, Path | None]:
-        """What the linked file holds. One that is open already opens as an untitled copy, and
-        one that cannot be read leaves the viewer empty; the link itself is kept."""
+    @property
+    def path(self) -> Path | None:
+        """The session file: where it was, else beside the table (both files moved, or another
+        computer)."""
         if not self._link:
-            return None, None
+            return None
         path = Path(self._link)
         beside = self._tools.document_folder()
-        if not path.is_file() and beside is not None:  # both files moved, or another computer
-            path = beside / self._link.replace("\\", "/").rsplit("/", 1)[-1]
-        try:
-            found = session_file.read(path)
-        except (session_file.SessionFileError, OSError) as error:
-            log.warning("could not open the linked session %s: %s", path, error)
-            self._tools.show_message(f"Could not open {path.name}: {error}")
-            return None, None
-        if not free(path):
-            self._tools.show_message(f"{path.name} is open in another window: this is a copy")
-            return found, None
-        return found, path
+        if not path.is_file() and beside is not None:
+            near = beside / self._link.replace("\\", "/").rsplit("/", 1)[-1]
+            return near if near.is_file() else path
+        return path
+
+    # -- the viewer's program -----------------------------------------------------------------
+    def show(self) -> None:
+        """Bring the viewer forward: the one here, else the one that has the session open, else
+        a new one, which opens it."""
+        if self.companion.viewer is not None:
+            self.companion.forward()
+            return
+        if self.companion.is_starting:
+            return
+        path = self.path
+        if path is not None and not path.is_file():
+            self._tools.show_message(f"Could not find the session file {path.name}")
+            path = None
+        if path is not None and self.companion.find(str(path)):
+            self.companion.forward()
+            return
+        self._opening = str(path) if path is not None else ""
+        self._tools.show_message("Starting the Protein Viewer…")
+        self.companion.start(self._tools.show_message)
+
+    def meet(self, id: str) -> None:
+        """Come to the viewer *id*, which started this table."""
+        if not self.companion.meet(id):
+            self._tools.show_message("The Protein Viewer that asked for a table has gone")
 
     def _followed(self) -> None:
-        link = str(self.document.path) if self.document.path is not None else ""
-        if link != self._link:
-            self._link = link
-            self.revision += 1
+        companion = self.companion
+        if companion.viewer is not None:
+            if self._opening and not companion.session:
+                companion.open(self._opening)
+            self._keep(companion.session)
+        for heard in list(self._heard):
+            heard()
 
+    def watch(self, callback: Callable[[], None]) -> Stop:
+        """Call *callback* when the viewer comes, goes or opens another session."""
+        self._heard.append(callback)
+        return lambda: self._heard.remove(callback) if callback in self._heard else None
+
+    def _keep(self, session: str) -> None:
+        """The viewer has the file *session* open ("": none that is saved)."""
+        if self._opening:
+            if not session:  # not yet, or it could not be opened: the link stays
+                return
+            self._opening = ""
+        if session == self._link or (session and session == str(self.path)):
+            return
+        self._link = session
+        self.revision += 1
+
+    # -- the document part --------------------------------------------------------------------
     def capture(self) -> Any:
         return {"path": self._link} if self._link else None
 
     @property
+    def panel(self) -> dict | None:
+        """The viewer opens again with the table if it was open, on a session that is saved."""
+        open_now = self.companion.viewer is not None or self.companion.is_starting
+        return {"tool": "protein", "state": {}} if open_now and self._link else None
+
+    @property
     def is_empty(self) -> bool:
-        return self.document.is_empty
-
-    def may_close(self) -> bool:
-        from .session_files import may_leave
-
-        return may_leave(TableHost(self._tools), jobs=False)
+        viewer = self.companion.viewer
+        if viewer is None:
+            return not (self._link or self.companion.is_starting)
+        try:
+            return viewer.is_empty()
+        except BridgeError:
+            return False
 
     def close(self) -> None:
-        self.document.close()
-        self._bridge.link.close()
+        """The table's document is closing. The viewer goes on, and asks about its own."""
+        self._heard.clear()
+        self.companion.close()
 
 
-def viewer_document(tools: ToolContext) -> ViewerDocument:
-    """The viewer's document beside *tools*' (opened when first asked for)."""
-    return tools.document_part(SESSION_KEY, lambda saved: LinkedSession(tools, saved)).document
-
-
-class TableHost(ViewerContext):
-    """The viewer's context in a table's document."""
-
-    def __init__(self, tools: ToolContext) -> None:
-        self._tools = tools  # one for all: it knows which job's results are being applied
-        self._bridge = near_table(TableBridge(tools))
-
-    # -- the document -------------------------------------------------------------------------
-    @property
-    def document(self) -> ViewerDocument:
-        return viewer_document(self._tools)
-
-    @property
-    def store(self) -> AssetHost:
-        return self.document.store
-
-    @property
-    def workspace(self) -> MacromoleculeWorkspace:
-        return self.document.workspace
-
-    @property
-    def bridge(self) -> Bridge:
-        return self._bridge
-
-    def edit(self, label: str, ops: Sequence[Op], *, rows: RowChange | None = None) -> None:
-        self.store.edit(label, ops)
-        if rows is not None:
-            self._bridge.change(label, rows)
-
-    def restore_window(self) -> None:
-        """The table's document keeps the panes: they stay."""
-
-    def same_document(self, other: ViewerContext) -> bool:
-        return self.home_window is other.home_window
-
-    # -- work ---------------------------------------------------------------------------------
-    @property
-    def jobs(self) -> Any:
-        return self._tools.jobs
-
-    def run(
-        self,
-        label: str,
-        work: Callable[[Job], Any],
-        on_done: Callable[[Any], None],
-        *,
-        lane: str = QUEUE,
-        keep_partial: bool = False,
-        background: bool = False,
-        counted: bool | None = None,
-    ) -> Job:
-        document = self.document
-        begun = document.generation
-        # (what the viewer makes ahead to draw checks for itself that it is still wanted)
-
-        def finish(result: Any) -> None:
-            if background or document.generation == begun:
-                on_done(result)
-            else:
-                self.show_message(f"{label.rstrip('…')}: not applied, its session was closed")
-
-        return self._tools.run(
-            label,
-            work,
-            finish,
-            lane=lane,
-            keep_partial=keep_partial,
-            background=background,
-            counted=counted,
-        )
-
-    def workers_for(self, rows: int, min_rows: int) -> Executor | None:
-        return self._tools.workers_for(rows, min_rows)
-
-    def show_message(self, text: str) -> None:
-        self._tools.show_message(text)
-
-    # -- files, downloads and remembered settings ---------------------------------------------
-    def cache_folder(self, name: str) -> Path:
-        return self._tools.cache_folder(name)
-
-    def network_allowed(self) -> bool:
-        return self._tools.network_allowed()
-
-    def tool_options(self, key: str) -> dict:
-        return self._tools.tool_options(key)
-
-    def set_tool_options(self, key: str, values: dict) -> None:
-        self._tools.set_tool_options(key, values)
-
-    # -- showing ------------------------------------------------------------------------------
-    @property
-    def home_window(self) -> QWidget:
-        return self._tools.parent
-
-    def show_dialog(self, dialog: QDialog) -> QDialog:
-        return self._tools.show_dialog(dialog)
-
-    def find_panel(self, tool_id: str, *, front: bool = True) -> QWidget | None:
-        return self._tools.find_panel(tool_id, front=front)
-
-    def add_panel(self, widget: QWidget, title: str, *, beside: QWidget | None = None) -> Any:
-        return self._tools.add_panel(widget, title, beside=beside)
-
-    def add_window(
-        self,
-        widget: QWidget,
-        title: str,
-        *,
-        menu_bar: QMenuBar | None = None,
-        on_close: Callable[[], None] | None = None,
-        docks: bool = False,
-        status: QStatusBar | None = None,
-        name: Callable[[], str] | None = None,
-        modified: Callable[[], bool] | None = None,
-    ) -> Any:
-        return self._tools.add_window(widget, title, menu_bar=menu_bar, on_close=on_close,
-                                      docks=docks, status=status, name=name,
-                                      modified=modified)  # fmt: skip
+def linked_session(tools: ToolContext) -> LinkedSession:
+    """The viewer's session beside *tools*' document."""
+    return tools.document_part(SESSION_KEY, lambda saved: LinkedSession(tools, saved))
 
 
 class TableBridge(Bridge):
@@ -493,4 +392,4 @@ class TableBridge(Bridge):
         window.activateWindow()
 
     def tell(self, text: str) -> None:
-        self._context.tell_table(text)
+        self._context.show_message(text)

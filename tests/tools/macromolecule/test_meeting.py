@@ -21,16 +21,21 @@ import sys
 
 import pytest
 
+from chemsuite.app.document.tools import ToolContext
 from chemsuite.core.assets import Asset
+from chemsuite.core.jobs import children
 from chemsuite.core.locks import free
 from chemsuite.macromolecule.structure import store
 from chemsuite.macromolecule.workspace import file as session_file
-from chemsuite.tools.macromolecule import claims, meeting, remote
+from chemsuite.tools.macromolecule import claims, ligand_refs, meeting, remote
+from chemsuite.tools.macromolecule.bridge import LigandRef
 from chemsuite.tools.macromolecule.table_host import TableBridge
 from tests.gui import gui
 from tests.macromolecule.conftest import load
 
 pytestmark = gui
+
+START = children.start_sibling
 
 
 @pytest.fixture
@@ -45,13 +50,12 @@ def session(tmp_path):
 @pytest.fixture
 def companion(window, qtbot, tmp_path, monkeypatch):
     """``companion()`` makes a table's side; every viewer it starts is ended with the test."""
-    from chemsuite.app.document.tools import ToolContext
-
+    monkeypatch.setattr(children, "start_sibling", START)  # these are real programs
     monkeypatch.setenv("CHEMSUITE_LOG_DIR", str(tmp_path / "logs"))
     started, made = [], []
 
     def launch(id):
-        started.append(meeting.launch(id))
+        started.append(meeting._launch(id))
         return started[-1]
 
     def make():
@@ -122,3 +126,78 @@ def test_what_a_dead_viewer_left_is_cleared_away(tmp_path, monkeypatch) -> None:
     assert not dead.path.exists() and alive.path.exists()
     alive.end()
     assert not claims.waiting()
+
+
+def test_a_viewer_alone_starts_a_table_and_uses_it(qtbot, tmp_path, monkeypatch) -> None:
+    from chemsuite.app.shell.jobs import VIEWER, JobRunner
+    from chemsuite.tools.macromolecule import viewer_host
+    from chemsuite.tools.macromolecule.viewer_host import ViewerHost
+
+    monkeypatch.setenv("CHEMSUITE_LOG_DIR", str(tmp_path / "logs"))
+    started, done = [], []
+    monkeypatch.setattr(
+        children, "start_sibling", lambda *a: started.append(START(*a)) or started[-1]
+    )
+    monkeypatch.setattr(viewer_host.ask, "confirm", lambda *_a, **_k: True)
+    host = ViewerHost(JobRunner(origin=VIEWER))
+    window = host.open()
+    door = meeting.Door(host)
+    try:
+        host.with_table(
+            lambda: done.append(host.bridge.add_rows({"Name": ["ethanol"]}, "Add ethanol"))
+        )
+        qtbot.waitUntil(lambda: bool(done), timeout=60_000)
+        assert host.bridge.counts().all == 1
+        host.bridge.show()
+        started[0].kill()  # the table dies: the viewer says so at the next command, and waits
+        qtbot.waitUntil(lambda: host.bridge.table is None, timeout=10_000)
+        qtbot.waitUntil(lambda: bool(claims.waiting()), timeout=10_000)
+        assert window.isVisible()
+    finally:
+        door.end()
+        host.bridge.detach()
+        window.may_close = lambda: True
+        window.close()
+        host.jobs.runner.shutdown()
+        for process in started:
+            if process.poll() is None:
+                process.kill()
+            process.wait(30)
+
+
+def test_an_empty_viewer_ends_with_the_table_that_started_it(companion, qtbot) -> None:
+    side = companion()
+    met(side, qtbot)
+    assert side.viewer.is_empty()
+    side.close()
+    qtbot.waitUntil(lambda: companion.started[0].poll() is not None, timeout=20_000)
+    assert companion.started[0].poll() == 0
+
+
+def test_the_protein_button_opens_the_tables_session_and_finds_it_again(
+    companion, window, session, qtbot, monkeypatch, tmp_path
+) -> None:
+    from chemsuite.app.document.main_window import Workspace
+    from chemsuite.core.table import Table
+    from chemsuite.tools.macromolecule.table_host import linked_session
+
+    real = meeting._launch
+    monkeypatch.setattr(
+        meeting, "_launch", lambda id: companion.started.append(real(id)) or companion.started[-1]
+    )
+
+    def linked():
+        return linked_session(ToolContext(window))
+
+    linked()._link = str(session)
+    window.open_tool("protein")
+    qtbot.waitUntil(lambda: linked().companion.session == str(session), timeout=60_000)
+    assert linked().capture() == {"path": str(session)} and not window.workspace.is_modified
+    assert len(ligand_refs.ligand_refs(ToolContext(window))) == 1
+    assert ligand_refs.ligand_mol(ToolContext(window), LigandRef("1ATP", "", "E/ATP 355"))
+    assert window._save_to(tmp_path / "table.csd")
+    window._install(Workspace(Table()))  # the table closes: the viewer goes on
+    qtbot.waitUntil(lambda: bool(claims.waiting()), timeout=10_000)
+    window.open_path(tmp_path / "table.csd")
+    qtbot.waitUntil(lambda: linked().companion.viewer is not None, timeout=20_000)
+    assert len(companion.started) == 1 and companion.started[0].poll() is None  # the same one

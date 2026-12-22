@@ -52,6 +52,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 
 PROGRAM = "chemsuite.tools.macromolecule.program"
+TABLE_PROGRAM = "chemsuite.app.main"
 #: how a table names the viewer it starts
 MEET = "--meet="
 LOOK_MS = 100
@@ -65,6 +66,9 @@ class HostLigands(ViewerBridge):
 
     def __init__(self, host: ViewerHost) -> None:
         self._host = host
+
+    def is_empty(self) -> bool:
+        return self._host.document.is_empty
 
     def ligand_refs(self) -> list[LigandRef]:
         from .viewer_ligands import refs_in
@@ -85,12 +89,15 @@ class Door:
 
     def __init__(self, host: ViewerHost, id: str = "") -> None:
         self._host = host
-        self._claim = claims.Waiting(id if claims.is_id(id) else secrets.token_hex(16))
+        self._started = claims.is_id(id)  # by a table, whose window it came up beside
+        self._claim = claims.Waiting(id if self._started else secrets.token_hex(16))
+        self._starting = _Wait()
         self._listener: Listener | None = None
         self._table: Link | None = None
         self._session = self._named()
         self._ended = False
         host.document.changed.connect(self._renamed)
+        host.start_table = self.start_table
         self.open()
 
     def open(self) -> None:
@@ -105,6 +112,7 @@ class Door:
 
     def end(self) -> None:
         self._ended = True
+        self._starting.stop()
         self._shut()
         self._claim.end()
 
@@ -120,19 +128,42 @@ class Door:
     def _met(self, link: Link) -> None:
         self._table = link
         link.on_close.append(self._gone)
-        # (once its greeting is dealt with)
-        QTimer.singleShot(0, lambda: None if link.closed else self._attach(link))
-
-    def _attach(self, link: Link) -> None:
-        self._shut()
-        table = RemoteTable(link)
+        table = RemoteTable(link)  # hearing from now on: its first wish may be here already
         table.when_told(FORWARD, self._forward)
         table.when_told(OPEN, self._open)
+        # (once its greeting is dealt with)
+        QTimer.singleShot(0, lambda: None if link.closed else self._attach(table))
+
+    def _attach(self, table: RemoteTable) -> None:
+        self._shut()
+        link = table.link
         link.tell(SESSION, self._session)
+        self._starting.stop()
         self._host.bridge.attach(table)
+        self._host.table_came()
+
+    def start_table(self, failed: Callable[[str], None]) -> None:
+        """Start the table's program, which comes here; *failed* is told why it did not."""
+        self.open()
+        if self._listener is None:
+            failed("The table cannot be reached from this viewer: its log file says why")
+            return
+        let_come_forward()
+        try:
+            process = children.start_sibling(TABLE_PROGRAM, f"--tool=protein:{self._claim.id}")
+        except OSError as error:
+            failed(f"The table did not start: {error}")
+            return
+        self._starting.start(process, lambda: False,
+                             lambda: failed("The table did not start: its log file says "
+                                            "why"))  # fmt: skip
 
     def _gone(self) -> None:
         self._table = None
+        window = self._host.program.window
+        if self._started and self._host.document.is_empty and window is not None:
+            QTimer.singleShot(0, window.close)  # nothing was opened in it: it ends with its table
+            return
         QTimer.singleShot(0, self._reopen)
 
     def _reopen(self) -> None:
@@ -169,8 +200,45 @@ class Door:
             open_session(self._host, path)
 
 
+class _Wait:
+    """Waits for a program just started: until *there*, or it has ended or takes too long."""
+
+    def __init__(self) -> None:
+        self._timer: QTimer | None = None
+
+    @property
+    def active(self) -> bool:
+        return self._timer is not None
+
+    def start(
+        self,
+        process: subprocess.Popen,
+        there: Callable[[], bool],
+        failed: Callable[[], None],
+    ) -> None:
+        self.stop()
+        until = time.monotonic() + START_SECONDS
+        timer = self._timer = QTimer()
+        timer.setInterval(LOOK_MS)
+
+        def look() -> None:
+            if there():
+                self.stop()
+            elif process.poll() is not None or time.monotonic() > until:
+                self.stop()
+                failed()
+
+        timer.timeout.connect(look)
+        timer.start()
+
+    def stop(self) -> None:
+        if self._timer is not None:
+            self._timer.stop()
+            self._timer = None
+
+
 # -- the table's side ----------------------------------------------------------------------------
-def launch(id: str) -> subprocess.Popen:
+def _launch(id: str) -> subprocess.Popen:
     """Start a viewer called *id*, a program that outlives this one."""
     return children.start_sibling(PROGRAM, MEET + id)
 
@@ -183,20 +251,20 @@ class Companion:
         self,
         serve: Callable[[], Link],
         *,
-        launch: Callable[[str], subprocess.Popen] = launch,
+        launch: Callable[[str], subprocess.Popen] | None = None,
         changed: Callable[[], None] = lambda: None,
     ) -> None:
         self._serve = serve
-        self._launch = launch
+        self._launch = launch or _launch
         self._changed = changed  # it came, went, or has another session file
         self.viewer: RemoteViewer | None = None
         #: the session file the viewer has open; kept once it is gone
         self.session = ""
-        self._starting: QTimer | None = None
+        self._starting = _Wait()
 
     @property
     def is_starting(self) -> bool:
-        return self._starting is not None
+        return self._starting.active
 
     def find(self, session: str) -> bool:
         """Come to the viewer waiting with the file *session* open, if there is one."""
@@ -207,7 +275,7 @@ class Companion:
 
     def start(self, failed: Callable[[str], None]) -> None:
         """Start a viewer and come to it once it is up; *failed* is told why it did not."""
-        if self.viewer is not None or self._starting is not None:
+        if self.viewer is not None or self.is_starting:
             return
         id = secrets.token_hex(16)
         try:
@@ -215,27 +283,21 @@ class Companion:
         except OSError as error:
             failed(f"The Protein Viewer did not start: {error}")
             return
-        until = time.monotonic() + START_SECONDS
-        timer = self._starting = QTimer()
-        timer.setInterval(LOOK_MS)
 
-        def look() -> None:
-            claim = next((c for c in claims.waiting() if c.id == id), None)
-            if claim is not None:
-                self._stop_waiting()
-                if not self._come_to(claim):
-                    failed("The Protein Viewer started but does not answer")
-            elif process.poll() is not None or time.monotonic() > until:
-                self._stop_waiting()
-                failed("The Protein Viewer did not start: its log file says why")
+        def there() -> bool:
+            if not any(claim.id == id for claim in claims.waiting()):
+                return False
+            if not self.meet(id):
+                failed("The Protein Viewer started but does not answer")
+            return True
 
-        timer.timeout.connect(look)
-        timer.start()
+        self._starting.start(process, there, lambda: failed(
+            "The Protein Viewer did not start: its log file says why"))  # fmt: skip
 
-    def _stop_waiting(self) -> None:
-        if self._starting is not None:
-            self._starting.stop()
-            self._starting = None
+    def meet(self, id: str) -> bool:
+        """Come to the waiting viewer called *id*."""
+        claim = next((c for c in claims.waiting() if c.id == id), None)
+        return claim is not None and self._come_to(claim)
 
     def _come_to(self, claim: claims.Claim) -> bool:
         link = self._serve()
@@ -245,11 +307,16 @@ class Companion:
             log.warning("could not come to the viewer: %s", error)
             link.close()
             return False
+        self.join(link, claim.session)
+        return True
+
+    def join(self, link: Link, session: str) -> None:
+        """The viewer is at the other end of *link*, with the file *session* open."""
+        self._starting.stop()
         self.viewer = RemoteViewer(link, session=self._has_open)
-        self.session = claim.session
+        self.session = session
         link.on_close.append(self._gone)
         self._changed()
-        return True
 
     def _has_open(self, session: str) -> None:
         if session != self.session:
@@ -274,7 +341,7 @@ class Companion:
 
     def close(self) -> None:
         """The table's document is closing: the viewer goes on without it."""
-        self._stop_waiting()
+        self._starting.stop()
         if self.viewer is not None:
             self.viewer.link.close()
 

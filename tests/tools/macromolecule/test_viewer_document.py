@@ -23,7 +23,7 @@ from chemsuite.app.widgets.dialogs import ask
 from chemsuite.core.document import load_document
 from chemsuite.core.table import Table
 from chemsuite.macromolecule.workspace import file as session_file
-from chemsuite.tools.macromolecule import session_files, tool
+from chemsuite.tools.macromolecule import meeting, session_files, tool
 from chemsuite.tools.macromolecule.table_host import SESSION_KEY
 from tests.gui import save_and_reopen, viewer_context
 
@@ -80,50 +80,6 @@ def test_a_change_made_while_saving_stays_unsaved(opened, tmp_path) -> None:  # 
     assert document.is_modified
 
 
-def test_reopening_changes_nothing(opened, qtbot, tmp_path) -> None:  # noqa: F811
-    save_and_reopen(opened, qtbot, tmp_path)
-    ctx = viewer_context(opened)
-    assert ctx.find_panel("protein") is not None and list(ctx.store.assets) == ["1ATP"]
-    qtbot.wait(300)  # what the viewer builds once it is open
-    assert not ctx.document.is_modified and not opened.workspace.is_modified
-
-
-def test_both_files_moved_together_find_each_other(opened, qtbot, tmp_path) -> None:  # noqa: F811
-    first, second = tmp_path / "first", tmp_path / "second"
-    first.mkdir()
-    save_and_reopen(opened, qtbot, first)
-    opened._install(Workspace(Table()))
-    first.rename(second)
-    opened.open_path(second / "table.csd")
-    qtbot.waitUntil(lambda: opened.workspace.path == second / "table.csd", timeout=10_000)
-    assert viewer_context(opened).document.path == second / "session.cspx"
-
-
-def test_a_session_that_is_gone_leaves_its_link(opened, qtbot, tmp_path) -> None:  # noqa: F811
-    save_and_reopen(opened, qtbot, tmp_path)
-    opened._install(Workspace(Table()))
-    (tmp_path / "session.cspx").unlink()
-    opened.open_path(tmp_path / "table.csd")
-    qtbot.waitUntil(lambda: opened.workspace.path is not None, timeout=10_000)
-    ctx = viewer_context(opened)
-    assert ctx.document.is_empty
-    assert ctx.find_panel("protein").status.text().startswith("Could not open session.cspx")
-    assert opened.workspace.links() == {SESSION_KEY: {"path": str(tmp_path / "session.cspx")}}
-
-
-def test_closing_asks_about_the_session(opened, tmp_path, answers) -> None:  # noqa: F811
-    given, asked = answers
-    ctx = viewer_context(opened)
-    given[:] = [ask.CANCEL]
-    assert not opened._may_close(last=False) and asked == ["this session"]
-    assert session_files.save_session(ctx, tmp_path / "kinase.cspx")
-    session_files.rename_structure(ctx, "1ATP", "kinase")
-    given[:] = [ask.SAVE, ask.DISCARD]
-    assert opened._may_close(last=False)
-    assert asked[1:] == ["“kinase.cspx”", "this document"]  # the session, then the table
-    assert session_file.read(tmp_path / "kinase.cspx").assets[0].name == "kinase"
-
-
 def test_new_asks_and_leaves_the_table_alone(opened, answers) -> None:  # noqa: F811
     given, asked = answers
     ctx = viewer_context(opened)
@@ -134,19 +90,6 @@ def test_new_asks_and_leaves_the_table_alone(opened, answers) -> None:  # noqa: 
     assert ctx.document.is_empty and not ctx.find_panel("protein").session.displays
     assert len(opened.workspace.table) == rows and len(asked) == 2
     assert session_files.new_session(ctx) and len(asked) == 2  # nothing to lose
-
-
-def test_a_window_whose_viewer_holds_a_session_is_not_empty(window, qtbot) -> None:
-    window._install(Workspace(Table()))
-    assert window.workspace.is_empty
-    tool.open_viewer(viewer_context(window))
-    assert window.workspace.is_empty
-    from chemsuite.macromolecule.structure import io
-
-    from .test_protein_tool import DATA
-
-    tool.add_protein(viewer_context(window), io.read(DATA / "1crn.cif.gz"), "1CRN", "test")
-    assert not window.workspace.is_empty  # opening a table here would close the session
 
 
 def test_sessions_opened_together_all_arrive(window, qtbot, tmp_path, monkeypatch) -> None:
@@ -261,3 +204,105 @@ def test_a_session_saved_on_the_way_to_reopening_it_is_read_again(
     session_files.open_session(ctx, str(path), session_files.REPLACE)
     qtbot.waitUntil(lambda: not ctx.store.history.can_undo, timeout=20_000)
     assert ctx.store.assets["1ATP"].name == "kinase" and len(asked) == 1
+
+
+def test_closing_the_table_asks_nothing_of_the_viewer(opened, answers) -> None:  # noqa: F811
+    _given, asked = answers
+    ctx = viewer_context(opened)
+    assert ctx.document.is_modified and opened._may_close(last=False) and not asked
+    opened._install(Workspace(Table()))
+    assert ctx.bridge.table is None and list(ctx.store.assets) == ["1ATP"]  # it goes on alone
+
+
+class Program:
+    """A program started: running, or ended."""
+
+    def __init__(self, ended: bool = False) -> None:
+        self.ended = ended
+
+    def poll(self):
+        return 3 if self.ended else None
+
+
+@pytest.fixture
+def linked(window, monkeypatch):
+    """The table's side with no viewer, and the ids of those it starts."""
+    from chemsuite.app.document.tools import ToolContext
+    from chemsuite.tools.macromolecule.table_host import linked_session
+
+    started = []
+    monkeypatch.setattr(meeting, "_launch", lambda id: started.append(id) or Program())
+    monkeypatch.setattr(meeting.claims, "waiting", lambda: [])
+    return lambda: linked_session(ToolContext(window)), started
+
+
+def test_the_protein_button_starts_one_viewer(window, linked) -> None:
+    session, started = linked
+    assert window.open_tool("protein") is session()
+    window.open_tool("protein")
+    assert len(started) == 1 and session().companion.is_starting
+    assert not window.workspace.is_empty and session().panel is None  # nothing saved to reopen
+
+
+def test_a_table_saved_with_its_viewer_open_starts_it_again(
+    opened,  # noqa: F811
+    linked,
+    qtbot,
+    tmp_path,
+) -> None:
+    session, started = linked
+    save_and_reopen(opened, qtbot, tmp_path)
+    assert len(started) == 1
+    # (save_and_reopen has joined a viewer that opened the session since)
+    assert not opened.workspace.is_modified and session().panel is not None
+    viewer_context(opened).bridge.detach()  # the viewer is closed, and the table saved so
+    assert opened._save_to(tmp_path / "table.csd")
+    opened._install(Workspace(Table()))
+    opened.open_path(tmp_path / "table.csd")
+    qtbot.waitUntil(lambda: opened.workspace.path is not None, timeout=10_000)
+    assert len(started) == 1 and session().path == tmp_path / "session.cspx"
+
+
+def test_files_moved_together_find_each_other_and_a_lost_one_is_said(
+    opened,  # noqa: F811
+    linked,
+    qtbot,
+    tmp_path,
+) -> None:
+    session, started = linked
+    first, second = tmp_path / "first", tmp_path / "second"
+    first.mkdir()
+    second.mkdir()
+    save_and_reopen(opened, qtbot, first)
+    saved = opened.workspace.links()
+    for name in ("table.csd", "session.cspx"):
+        (second / name).write_bytes((first / name).read_bytes())
+    (first / "session.cspx").unlink()
+    opened._install(Workspace(Table()))
+    opened.open_path(second / "table.csd")
+    qtbot.waitUntil(lambda: opened.workspace.path == second / "table.csd", timeout=10_000)
+    assert session().path == second / "session.cspx" and len(started) == 2
+    (second / "session.cspx").unlink()
+    session().companion.close()
+    session().show()  # it starts empty, and the link is kept
+    assert len(started) == 3 and not session()._opening
+    assert opened.workspace.links() == saved
+
+
+def test_the_table_follows_the_viewers_session(opened, tmp_path) -> None:  # noqa: F811
+    from chemsuite.app.document.tools import ToolContext
+    from chemsuite.tools.macromolecule.table_host import linked_session
+
+    ctx, session = viewer_context(opened), linked_session(ToolContext(opened))
+    assert not opened.workspace.is_empty and session.capture() is None
+    assert session_files.save_session(ctx, tmp_path / "a.cspx")
+    assert session.capture() == {"path": str(tmp_path / "a.cspx")}
+    assert session_files.new_session(ctx)
+    assert session.capture() is None  # File ▸ New: the rows go with no session now
+
+
+def test_a_viewer_that_does_not_start_is_said(window, linked, monkeypatch, qtbot) -> None:
+    monkeypatch.setattr(meeting, "_launch", lambda id: Program(ended=True))
+    window.open_tool("protein")
+    qtbot.waitUntil(lambda: "did not start" in window.statusBar().currentMessage(), timeout=5000)
+    assert not linked[0]().companion.is_starting
