@@ -16,8 +16,8 @@
 """What a protein view draws, as GPU-ready rows, in two parts that change at different rates.
 
 - :class:`Geometry`: one sphere per shown atom (``x y z radius``) and one cylinder per bond
-  between shown atoms (``x0 y0 z0 radius x1 y1 z1 0``); in sticks and ball and stick, a double
-  or triple bond is two or three thinner ones side by side in the plane of a neighbouring atom,
+  between shown atoms (``x0 y0 z0 radius x1 y1 z1 0``); a double or triple bond is two or
+  three thinner ones side by side in the plane of a neighbouring atom (wider apart in wire),
   and aromatic rings are drawn in a Kekulé form (:func:`drawn_orders`), as the table's 3D view
   draws them (:mod:`chemsuite.molview.geometry`). Rebuilt when atoms move or the styles change.
 - The *look*: per sphere ``r g b a flags`` and per cylinder each end's colour and flags
@@ -75,8 +75,8 @@ _ATOM_SCALE = np.array([0.0, 0.0, 0.0, 0.25, 1.0], np.float32)
 #: across it in bond radii (as :mod:`chemsuite.molview.geometry` draws them)
 _DOUBLE = (0.6, (-0.9, 0.9))
 _TRIPLE = (0.45, (-1.25, 0.0, 1.25))
-#: styles whose bonds show their order (a wire stays one line)
-_ORDERED = (STICK, BALL_AND_STICK)
+#: a bond as thin as a wire's spreads its cylinders this much more, or they would read as one line
+_WIRE_SPREAD = 2.0
 #: an aromatic system larger than this keeps its bonds single (no Kekulé form is searched)
 _KEKULE_MAX = 40
 #: an ion shown as a stick or wire would vanish: it gets a ball
@@ -222,10 +222,7 @@ def geometry(structure: Structure, styles: np.ndarray, model: int = 0) -> Geomet
     i, j = structure.bonds[:, 0], structure.bonds[:, 1]
     bond_radius = np.minimum(_BOND[styles[i]], _BOND[styles[j]])
     shown = np.flatnonzero((styles[i] != HIDDEN) & (styles[j] != HIDDEN) & (bond_radius > 0))
-    order = np.ones(len(shown), np.int8)
-    ordered = np.isin(styles[i[shown]], _ORDERED) & np.isin(styles[j[shown]], _ORDERED)
-    if ordered.any():
-        order[ordered] = drawn_orders(structure)[shown[ordered]]
+    order = drawn_orders(structure)[shown] if len(shown) else np.ones(0, np.int8)
     drawn, step, scale = [shown], [np.zeros(len(shown))], [np.ones(len(shown))]
     for n, (share, offsets) in ((2, _DOUBLE), (3, _TRIPLE)):
         these = shown[order == n]
@@ -243,7 +240,9 @@ def geometry(structure: Structure, styles: np.ndarray, model: int = 0) -> Geomet
     multi = steps != 0
     if multi.any():
         across = _sides(structure, xyz, bonds[multi])
-        shift[multi] = across * (steps[multi] * bond_radius[bonds[multi]])[:, None]
+        apart = steps[multi] * bond_radius[bonds[multi]]
+        apart[bond_radius[bonds[multi]] <= _BOND[WIRE]] *= _WIRE_SPREAD
+        shift[multi] = across * apart[:, None]
     cylinders = np.zeros((len(bonds), CYLINDER_FLOATS), np.float32)
     cylinders[:, :3] = xyz[i[bonds]] + shift
     cylinders[:, 3] = radius
@@ -256,33 +255,31 @@ def _sides(structure: Structure, xyz: np.ndarray, bonds: np.ndarray) -> np.ndarr
     """A unit vector across each of *bonds* (structure bond indices), in the plane of a
     neighbouring heavy atom when there is one, else any perpendicular."""
     s = structure
-    heavy = s.element != 1
-    neighbours: dict[int, list[int]] = {int(a): [] for a in np.unique(s.bonds[bonds])}
-    for a, b in s.bonds.tolist():
-        if a in neighbours and heavy[b]:
-            neighbours[a].append(b)
-        if b in neighbours and heavy[a]:
-            neighbours[b].append(a)
-    out = np.zeros((len(bonds), 3))
-    for row, (a, b) in enumerate(s.bonds[bonds].tolist()):
-        axis = xyz[b] - xyz[a]
-        axis = axis / max(float(np.linalg.norm(axis)), 1e-6)
-        out[row] = _across(xyz, axis, neighbours, a, b)
-    return out
-
-
-def _across(xyz, axis, neighbours, a: int, b: int) -> np.ndarray:
+    # every atom's heavy neighbours, in the order of the bonds: near[first[x]:first[x + 1]]
+    source, near = np.concatenate([s.bonds, s.bonds[:, ::-1]]).astype(np.int64).T
+    heavy = np.flatnonzero(s.element[near] != 1)
+    row = heavy % len(s.bonds)
+    heavy = heavy[np.lexsort((row, source[heavy]))]
+    source, near = source[heavy], near[heavy]
+    first = np.searchsorted(source, np.arange(s.n_atoms + 1))
+    a, b = s.bonds[bonds].astype(np.int64).T
+    axis = (xyz[b] - xyz[a]).astype(np.float64)
+    axis /= np.maximum(np.linalg.norm(axis, axis=1), 1e-6)[:, None]
+    guess = np.where(np.abs(axis[:, :1]) < 0.9, [[1.0, 0.0, 0.0]], [[0.0, 1.0, 0.0]])
+    out = np.cross(axis, guess)
+    todo = np.ones(len(bonds), bool)
     for here, other in ((a, b), (b, a)):
-        for k in neighbours[here]:
-            if k != other:
-                v = xyz[k] - xyz[here]
-                v = v - axis * float(v @ axis)
-                norm = float(np.linalg.norm(v))
-                if norm > 1e-3:
-                    return v / norm
-    guess = np.array([1.0, 0.0, 0.0]) if abs(axis[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
-    v = np.cross(axis, guess)
-    return v / np.linalg.norm(v)
+        count = first[here + 1] - first[here]
+        for k in range(int(count.max(initial=0))):
+            rows = np.flatnonzero(todo & (k < count))
+            atom = near[first[here[rows]] + k]
+            rows, atom = rows[atom != other[rows]], atom[atom != other[rows]]
+            v = (xyz[atom] - xyz[here[rows]]).astype(np.float64)
+            v -= axis[rows] * (v * axis[rows]).sum(axis=1)[:, None]
+            bent = np.linalg.norm(v, axis=1) > 1e-3  # a neighbour in line gives no plane
+            out[rows[bent]] = v[bent]
+            todo[rows[bent]] = False
+    return out / np.linalg.norm(out, axis=1)[:, None]
 
 
 def drawn_orders(structure: Structure) -> np.ndarray:

@@ -92,15 +92,18 @@ def test_aromatic_rings_are_drawn_in_a_kekule_form(kinase: Structure) -> None:
             assert {"CG", "CD2", "CE1"} <= touched  # the carbons all double-bonded
 
 
-def test_double_bonds_are_two_sticks_and_wires_stay_one_line(kinase: Structure) -> None:
+def test_double_bonds_are_two_cylinders_in_sticks_and_in_wire(kinase: Structure) -> None:
     orders = scene.drawn_orders(kinase)
     wires = scene.geometry(kinase, np.full(kinase.n_atoms, scene.WIRE, np.uint8))
-    assert len(wires.cylinders) == len(kinase.bonds)
     sticks = scene.geometry(kinase, np.full(kinase.n_atoms, scene.STICK, np.uint8))
     assert len(sticks.cylinders) == len(kinase.bonds) + int((orders == 2).sum()) + 2 * int(
         (orders == 3).sum()
     )
     double = int(np.flatnonzero(orders == 2)[0])
+    assert np.array_equal(wires.bonds, sticks.bonds)  # a focused pocket's residues are wire
+    thin = np.flatnonzero(wires.bonds == double)
+    gap = np.linalg.norm(wires.cylinders[thin[0], :3] - wires.cylinders[thin[1], :3])
+    assert gap > 4 * wires.cylinders[thin[0], 3]  # clear space between the two lines
     rows = np.flatnonzero(sticks.bonds == double)
     assert len(rows) == 2
     assert (sticks.cylinders[rows, 3] < 0.15).all()  # thinner than a single stick

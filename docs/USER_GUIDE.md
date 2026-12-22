@@ -2560,10 +2560,9 @@ aligned.
   shows an alignment) colors every aligned residue of the shown proteins by its column's
   conservation, in ConSurf's nine grades from teal (variable) through white to maroon
   (conserved); the rest keep their colors, and the colors are saved with the session.
-- **Bond orders** show in sticks and ball and stick: a double bond is two thinner sticks side
+- **Bond orders** show in wire, sticks and ball and stick: a double bond is two thinner lines side
   by side, a triple bond three, and aromatic rings are drawn with alternating single and double
-  bonds (a Kekulé form; a pyrrole-type NH, O or S takes no double bond). Wire stays one line
-  per bond.
+  bonds (a Kekulé form; a pyrrole-type NH, O or S takes no double bond).
 - **Label ▸ Residues / Atoms** labels what is selected (a residue on its Cα, a ligand in its
   middle); **Clear Labels** removes them. Labels stay legible: nearer ones win where they would
   overlap, faded and sliced-away atoms lose theirs, and at most 300 show at once.
