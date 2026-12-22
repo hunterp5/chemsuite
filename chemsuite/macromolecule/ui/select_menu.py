@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """The viewer's Select menu: the usual picks (ligands, binding site, waters…), chains, Around,
-saved selections and Save Selection.
+saved selections, Save Selection and Residue Group.
 
 Each pick selects by an expression (:mod:`chemsuite.macromolecule.structure.select`); a mistake
 (a name Save Selection cannot take) goes to the status line the menu is given.
@@ -29,6 +29,8 @@ from PySide6.QtWidgets import QInputDialog, QMenu, QWidget
 
 from chemsuite.macromolecule.structure.select import SelectionError, chain_title, chain_word
 from chemsuite.macromolecule.workspace.session import WorkbenchSession
+
+from . import residue_groups
 
 #: the Select menu's quick picks: title, expression
 PICKS = (
@@ -96,6 +98,7 @@ def fill(
     saved.setEnabled(bool(session.named))
     save = menu.addAction("Save Selection…", lambda: save_selection(session, parent, say))
     save.setEnabled(session.selected_count() > 0)
+    residue_groups.fill(menu.addMenu("Residue Group"), session, parent)
 
 
 def save_selection(session: WorkbenchSession, parent: QWidget, say: Callable[[str], None]) -> None:

@@ -16,7 +16,8 @@
 """The proteins list: each protein (its box shows or hides it), its chains, its ligands, and
 its ions, waters and additives (each one's box includes it in calculations or leaves it out).
 A chain searched by Structure ▸ Annotate has its family domains under it, and each domain its
-regions (:mod:`.regions`): their swatches, not boxes, put their colors on the ribbon.
+regions (:mod:`.regions`): their swatches, not boxes, put their colors on the ribbon. The
+residue groups the user makes (:mod:`.residue_groups`) are after the chains, with a swatch too.
 Proteins can be gathered into named groups (``workspace.groups``): a group's box shows or hides
 all of them.
 
@@ -63,6 +64,7 @@ from chemsuite.macromolecule.workspace.regions import FamilyRegions
 from chemsuite.macromolecule.workspace.session import ADD, SET, TOGGLE
 
 from .regions import Annotations, Calls, Place, RowDelegate, place_of
+from .residue_groups import GroupRows, key_of, new_group
 from .session import SessionSignals
 
 _PROTEIN = Qt.ItemDataRole.UserRole
@@ -73,6 +75,8 @@ _FOLDER_NAME = Qt.ItemDataRole.UserRole + 3  # a group of proteins: its name
 CHAIN, RESIDUE, GROUP = "chain", "residue", "group"
 #: a family domain found in a chain, or one of its regions
 ANNOTATION = "annotation"
+#: a named set of residues the user made
+RESIDUE_GROUP = "residue group"
 #: a group of proteins (GROUP is a protein's ions, waters…)
 FOLDER = "folder"
 #: a protein dragged in the list: its id
@@ -113,6 +117,7 @@ class StructureTree(QTreeWidget):
         self._delegate = RowDelegate(self)
         self.setItemDelegate(self._delegate)
         self.annotations: Annotations | None = None  # the family domains found (annotate)
+        self.residue_groups = GroupRows(self)
         self._open: dict[tuple, bool] = {}  # chains' and domains' rows opened or closed
         self._swatch_pressed = False  # the press was on a swatch: its release is not a click
         self.setAcceptDrops(True)
@@ -127,6 +132,8 @@ class StructureTree(QTreeWidget):
         self._masks: dict[int, np.ndarray] = {}  # id(item) -> the atoms it selects, when asked
         signals.proteinsChanged.connect(self.reload)
         signals.selectionChanged.connect(self.show_selection)
+        signals.lookChanged.connect(self.residue_groups.refresh)
+        signals.sceneChanged.connect(self.residue_groups.refresh)
         self.reload()
 
     def reload(self) -> None:
@@ -166,6 +173,7 @@ class StructureTree(QTreeWidget):
         for item in self.rows():
             if key := _fold_key(item):  # a chain opens on its domains, a domain when asked
                 item.setExpanded(self._open.get(key, _kind(item) == CHAIN))
+        self.residue_groups.reveal()
         self._filling = False
         self._masks = {}
         self.show_selection()
@@ -283,7 +291,9 @@ class StructureTree(QTreeWidget):
             return np.zeros(0, bool)
         mask = self._masks.get(id(item))
         if mask is None:
-            if place is None:
+            if key_of(item):
+                mask = self.residue_groups.atoms(item)
+            elif place is None:
                 mask = select(shown.structure, str(item.data(0, _SELECTS))) & shown.active
             else:
                 mask = self._annotated(place)
@@ -312,6 +322,7 @@ class StructureTree(QTreeWidget):
                                    f"{chain_word(name, segment)} and polymer", CHAIN)  # fmt: skip
                 if self.annotations is not None:
                     self.annotations.fill(item, protein, structure.chain_label(c))
+        self.residue_groups.fill(top, protein, structure)
         asset = self.session.store.assets.get(protein)
         guessed = set(asset.meta.get(GUESSED, "").splitlines()) if asset is not None else set()
         for residue in np.flatnonzero(kinds == LIGAND):
@@ -415,8 +426,8 @@ class StructureTree(QTreeWidget):
         shown = self.session.display(protein)
         if shown is None or not shown.visible:
             return
-        if place is not None:
-            mask = self._annotated(place)
+        if place is not None or key_of(item):
+            mask = self._annotated(place) if place else self.residue_groups.atoms(item)
             if len(mask):
                 self.session.select({protein: mask}, mode)
             return
@@ -449,6 +460,8 @@ class StructureTree(QTreeWidget):
         elif _kind(item) == ANNOTATION:
             if self.annotations is not None:
                 self.annotations.fill_menu(menu, item)
+        elif _kind(item) == RESIDUE_GROUP:
+            self.residue_groups.fill_menu(menu, item)
         elif _is_part(item):
             group = str(item.data(0, _PART)) == GROUP
             for title, command in (("Rename…", RENAME), ("Duplicate", DUPLICATE),
@@ -512,6 +525,14 @@ class StructureTree(QTreeWidget):
             if renamed is not None:
                 renamed.setExpanded(False)
 
+    def group_place(self, place: Place) -> None:
+        """Make a residue group of an annotated region or domain, which stays as it is."""
+        shown = self.session.display(place.record.protein)
+        if shown is not None:
+            residues = np.unique(shown.structure.residue_of[self._annotated(place)])
+            name = place.region.title if place.region else place.record.title
+            new_group(self, self.session, {shown.id: residues}, name)
+
     def _part(self, item: QTreeWidgetItem, command: str) -> None:
         self.partRequested.emit(command, str(item.data(0, _PROTEIN)), str(item.data(0, _SELECTS)),
                                 _name(item), str(item.data(0, _PART)))  # fmt: skip
@@ -522,12 +543,12 @@ class StructureTree(QTreeWidget):
 
     # dragging a protein into a group, or out of one
     def _swatch_at(self, event) -> QTreeWidgetItem | None:
-        """The annotation whose swatch a left button pressed, if it did."""
+        """The annotation or residue group whose swatch a left button pressed, if it did."""
         where = event.position().toPoint()
         item = self.itemAt(where)
         if item is None or event.button() != Qt.MouseButton.LeftButton:
             return None
-        if _kind(item) != ANNOTATION or not self._delegate.on_swatch(
+        if _kind(item) not in (ANNOTATION, RESIDUE_GROUP) or not self._delegate.on_swatch(
             self, self.indexFromItem(item), where
         ):
             return None
@@ -542,9 +563,12 @@ class StructureTree(QTreeWidget):
     def mousePressEvent(self, event) -> None:
         pressed = self._swatch_at(event)
         self._swatch_pressed = pressed is not None
-        if pressed is not None and self.annotations is not None:
+        if pressed is not None:
             self._pressed = None
-            self.annotations.press(pressed)
+            if key_of(pressed):
+                self.residue_groups.press(pressed)
+            elif self.annotations is not None:
+                self.annotations.press(pressed)
             event.accept()
             return
         item = self.itemAt(event.position().toPoint())
@@ -636,9 +660,14 @@ class StructureTree(QTreeWidget):
             elif event.key() not in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
                 super().keyPressEvent(event)
             return  # what was found is not deleted by hand: the chain's own row is
+        if item is not None and key_of(item) and event.key() == Qt.Key.Key_Space:
+            self.residue_groups.press(item)
+            return
         if item is not None and event.key() in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
             if _kind(item) == FOLDER:
                 pass  # a group holds proteins: Ungroup, from its menu, never deletes them
+            elif key_of(item):
+                self.residue_groups.delete(item)  # the group, never its atoms
             elif _is_part(item):
                 self._part(item, DELETE)
             else:
@@ -656,9 +685,11 @@ class StructureTree(QTreeWidget):
 
 def _kind(item: QTreeWidgetItem) -> str:
     """CHAIN, RESIDUE or GROUP for a part, FOLDER for a group of proteins, ANNOTATION for a
-    domain or region found in a chain, "" for a protein."""
+    domain or region found in a chain, RESIDUE_GROUP for one the user made, "" for a protein."""
     if place_of(item) is not None:
         return ANNOTATION
+    if key_of(item):
+        return RESIDUE_GROUP
     kind = item.data(0, _PART)
     return str(kind) if kind else ""
 

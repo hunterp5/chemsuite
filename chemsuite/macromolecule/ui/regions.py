@@ -283,6 +283,8 @@ class Annotations:
             menu.addAction("Frame", lambda: self.tree.frame_item(item)),
             menu.addAction("Show Color" if on else "Hide Color", lambda: self.color(place, on)),
         ]
+        menu.addSeparator()
+        actions.append(menu.addAction("New Residue Group…", lambda: self.tree.group_place(place)))
         for action in actions:
             action.setEnabled(self.usable(place))
         if place.region is None:

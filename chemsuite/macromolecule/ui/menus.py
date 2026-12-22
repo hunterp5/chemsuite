@@ -44,6 +44,7 @@ from chemsuite.macromolecule.workspace.session import (
 )
 from chemsuite.molview.geometry import HYDROGENS
 
+from . import residue_groups
 from .tree import residue_expression
 
 if TYPE_CHECKING:
@@ -244,6 +245,7 @@ def context_menu(
     colour = menu.addMenu("Color")
     aligned = panel is not None and panel.sequence_alignment()
     fill_colour(colour, session, parent, panel.color_by_conservation if aligned else None)
+    residue_groups.fill(menu.addMenu("Residue Group"), session, parent)
     if session.interactions_shown:
         menu.addAction("Hide Interactions", lambda: session.show_interactions(False))
     else:

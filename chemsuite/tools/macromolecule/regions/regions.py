@@ -35,9 +35,9 @@ from chemsuite.app.shell.jobs import QUICK
 from chemsuite.core.wording import plural
 from chemsuite.macromolecule.look.display import Display
 from chemsuite.macromolecule.structure.model import Structure
-from chemsuite.macromolecule.structure.sequence import one_letter
+from chemsuite.macromolecule.structure.sequence import runs
 from chemsuite.macromolecule.ui.regions import Calls, Place, outer_first
-from chemsuite.macromolecule.workspace import painting
+from chemsuite.macromolecule.workspace import painting, residue_groups
 from chemsuite.macromolecule.workspace.regions import (
     FamilyRegions,
     Record,
@@ -96,9 +96,11 @@ def keep(ctx: ToolContext, given: dict[str, Structure], found: dict[str, list[Re
         shown = session.display(protein)
         if shown is None or shown.structure is not given[protein]:
             continue  # changed or removed while it was searched: the result is not its own
+        groups = residue_groups.lift(session, protein)  # the user's groups stay on top
         paint_all(ctx, kept.of(protein), False)  # the last search's colors given back
         kept.put(protein, records)
         paint_all(ctx, records, True)
+        residue_groups.lay(session, groups)
         domains += sum(len(r.domains) for r in records)
     if not domains:
         return "No protein family found"
@@ -114,23 +116,6 @@ def _residues(ctx: ToolContext, place: Place) -> tuple[Display, np.ndarray] | No
     if place.region is None:
         return shown, domain_residues(shown.structure, place.record, place.domain)
     return shown, residues_of(shown.structure, place.region)
-
-
-def runs(structure: Structure, residues: np.ndarray) -> str:
-    """Residues as runs of consecutive numbers in one chain: ``G50–G55, K72``."""
-    parts: list[list[int]] = []
-    for r in residues.tolist():
-        last = parts[-1][-1] if parts else -1
-        if (parts and structure.chain_of[r] == structure.chain_of[last]
-                and structure.res_seq[r] == structure.res_seq[last] + 1):  # fmt: skip
-            parts[-1].append(r)
-        else:
-            parts.append([r])
-
-    def name(r: int) -> str:
-        return f"{one_letter(str(structure.res_name[r]))}{structure.res_seq[r]}"
-
-    return ", ".join(name(p[0]) if len(p) == 1 else f"{name(p[0])}–{name(p[-1])}" for p in parts)
 
 
 def places_of(record: Record) -> list[Place]:

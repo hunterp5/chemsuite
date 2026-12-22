@@ -25,9 +25,9 @@ import numpy as np
 import pytest
 
 from chemsuite.app.document.tools import ToolContext
-from chemsuite.macromolecule.structure import edit
+from chemsuite.macromolecule.structure import edit, sequence
 from chemsuite.macromolecule.ui.regions import ALL, NONE, RESIDUES, SHOWS, Annotations, place_of
-from chemsuite.macromolecule.workspace import painting
+from chemsuite.macromolecule.workspace import painting, residue_groups
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.regions import regions
 from tests.gui import gui
@@ -176,4 +176,19 @@ def test_runs_name_consecutive_residues_once(kinase) -> None:
     s = shown.structure
     chain_e = s.chain_name[s.chain_of] == "E"
     residues = np.flatnonzero(chain_e & np.isin(s.res_seq, [50, 51, 52, 72]))
-    assert regions.runs(s, residues) == "G50–G52, K72"
+    assert sequence.runs(s, residues) == "G50–G52, K72"
+
+
+def test_a_residue_group_stays_over_what_a_new_search_colors(kinase, qtbot) -> None:
+    rows = _searched(kinase, qtbot)
+    session = tool.macromolecule_workspace(ToolContext(kinase)).session()
+    shown = session.display("1ATP")
+    before = shown.ribbon.copy()
+    (made,) = residue_groups.make(session, "Mine", {"1ATP": _residues(shown, 183, 190)})
+    residue_groups.show(session, made.key)
+    _searched(kinase, qtbot)
+    kept = session.residue_groups.get(made.key)
+    assert residue_groups.showing(session, kept) == residue_groups.ALL
+    assert rows.rows()  # the regions were searched again, the group was not lost
+    residue_groups.hide(session, made.key)
+    assert np.array_equal(shown.ribbon, before)

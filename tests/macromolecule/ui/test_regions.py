@@ -196,7 +196,7 @@ def test_the_menu_and_the_keys_never_delete_a_protein(viewer) -> None:
     viewer.tree.partRequested.connect(lambda *a: asked.append(a))
     hinge = viewer.row("hinge")
     texts = [a.text() for a in viewer.tree.menu_for(hinge).actions()]
-    assert texts == ["Select", "Frame", "Show Color"]
+    assert texts == ["Select", "Frame", "Show Color", "", "New Residue Group…"]
     menu = viewer.tree.menu_for(viewer.domain)
     assert [a.text() for a in menu.actions() if a.text()][-1] == "Search Again"
     menu.actions()[-1].trigger()

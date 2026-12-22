@@ -46,6 +46,26 @@ def one_letter(name: str) -> str:
     return code.upper() if code.strip() else "X"
 
 
+def runs(structure: Structure, residues: np.ndarray) -> str:
+    """Residues as runs of consecutive numbers in one chain: ``G50–G55, K72``; a
+    ligand or water by its residue name, ``ATP 350``."""
+    parts: list[list[int]] = []
+    for r in residues.tolist():
+        last = parts[-1][-1] if parts else -1
+        if (parts and structure.chain_of[r] == structure.chain_of[last]
+                and structure.res_seq[r] == structure.res_seq[last] + 1):  # fmt: skip
+            parts[-1].append(r)
+        else:
+            parts.append([r])
+
+    def name(r: int) -> str:
+        if structure.res_kind[r] not in (AMINO, NUCLEIC):
+            return f"{structure.res_name[r]} {structure.res_seq[r]}"
+        return f"{one_letter(str(structure.res_name[r]))}{structure.res_seq[r]}"
+
+    return ", ".join(name(p[0]) if len(p) == 1 else f"{name(p[0])}–{name(p[-1])}" for p in parts)
+
+
 @dataclass(frozen=True)
 class ChainSequence:
     chain: int  # chain index in the structure

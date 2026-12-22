@@ -2440,7 +2440,7 @@ own menus and the right-click menus:
     chain whose ID another structure took first is renamed (the status line says how). A
     selection across several structures is written the same way.
   - **Save Session…** writes the whole workspace to a session file: every structure, how each
-    looks, groups, saved selections, the focused ligand, labels, measurements, the view (background
+    looks, groups, residue groups, saved selections, the focused ligand, labels, measurements, the view (background
     and depth cue), and the preparation reports, poses, records, alignments,
     pharmacophores and density maps. **Open…** on a session
     file brings it all back. With structures already open it asks: **Replace** them (their
@@ -2450,10 +2450,10 @@ own menus and the right-click menus:
     or group whose name is taken gets `_2`). A session holds no table rows: **Ligand ▸ Ligands to
     Table** makes them.
   - **Clear Session…** removes every structure, with the focus, saved selections, groups,
-    labels and measurements: an empty workspace. When ligand rows in the table name the structures you
+    residue groups, labels and measurements: an empty workspace. When ligand rows in the table name the structures you
     choose **Delete Rows** or **Keep Rows**, once for all of them. One Undo brings the
-    structures (and any rows deleted) back, looking as they did; the focus, saved selections,
-    groups, labels and measurements are not brought back.
+    structures (and any rows deleted) back, looking as they did (without the residue
+    groups' colors); the focus, saved selections, groups, residue groups, labels and measurements are not brought back.
   - Saving writes a temporary file first, so a save that fails leaves the old file as it was.
 - **The structures list:** right-click a structure for **Rename…** (the name shown; the ID the
   table's rows link to stays), **Duplicate** (a copy, `name-copy`, looking the same and keeping
@@ -2509,7 +2509,8 @@ own menus and the right-click menus:
   Residues…**.
 - **Select:** **All** (Ctrl+A), the usual picks (ligands, binding site, protein, backbone,
   side chains, waters, ions…), **Chain ▸**, **Around ▸**, **Saved Selections ▸**, **Save
-  Selection…** and **Clear Selection**.
+  Selection…**, **Residue Group ▸** ([Residue groups](#residue-groups)) and **Clear
+  Selection**.
 - **Display:** everything drawn. **Show**, **Hide**, **Color** and **Label** (on the
   selection), **Hydrogens** (on every protein), **Surfaces** and **Density ▸** (below),
   **Interactions ▸** (**Show Interactions**, and which types are drawn), **Torsions** (below)
@@ -2586,7 +2587,8 @@ to include it in calculations; click a chain or ligand to select it) beside the 
 between them dragged to resize as every gap in the window is. Clicking the **Structures** header
 hides the list and gives its width to the 3D view; the arrow left at the window's edge brings it
 back, as **View ▸ Panels ▸ Structures List** does. Whether it is hidden is saved with the
-document. What [Annotate](#annotate) finds is listed under its chain.
+document. What [Annotate](#annotate) finds is listed under its chain, and your own
+[residue groups](#residue-groups) after a protein's chains.
 
 **The workbench's status line** runs along its own foot, not the window's status bar, since that
 is where the work was done: what just happened at the left (prepared, docked, minimized,
@@ -3874,10 +3876,45 @@ PKA. It opens to its regions:
 - **The swatches follow the colors.** Coloring by a scheme over a region empties its swatch.
 - **Click** a region or domain to select its residues (Shift adds, Ctrl or Cmd toggles);
   **double-click** to frame them. Its row is highlighted while all of them are selected. The
-  right-click menu has **Select**, **Frame** and **Show Color** or **Hide Color**.
+  right-click menu has **Select**, **Frame**, **Show Color** or **Hide Color**, and **New Residue
+  Group…**, which copies the region into a group of your own that you can edit.
 - **Saved with the document.** The colors and the regions are saved with the document. A document
   from before regions colored the ribbon alone opens with its regions' colors moved from the
   carbons to the ribbon.
+
+### Residue groups
+
+A residue group is a named set of residues you choose, such as a binding site, a patch of
+mutations or an allosteric pocket, with a color of its own if you want one. Each group belongs
+to one protein and is a row under it in the **Structures** list, after the chains: a swatch, its
+name and its residues as runs (`G50–G55, K72`; with the chain's name where it spans several).
+
+- **Making one.** Select residues in the 3D view, the Sequence window or the list, then
+  **Residue Group ▸ New…** in the **Select** menu or the 3D view's right-click menu. Any selected
+  atom brings in its whole residue. A selection over several proteins makes a group of that
+  name in each. A region [Annotate](#annotate) found has **New Residue Group…** in its menu; the
+  region itself stays as it was found.
+- **Adding and removing residues.** Select them, then **Residue Group ▸ Add to ▸** or **Remove
+  from ▸** and the group, or **Add Selection** or **Remove Selection** in the row's right-click
+  menu. Groups of the same name in several proteins are changed together from the Residue Group
+  menu, each by the residues selected in its own protein. A group left with no residues goes.
+- **Coloring.** A new group takes a color but does not show it. Click its swatch, or press the
+  space bar on its row, to put the color on the ribbon and again to take it off; **Color…** in
+  its menu chooses another and shows it. As with Annotate, only the ribbon is colored, so the
+  color is seen where the cartoon is shown, and atoms keep their own. Ligands, waters and ions can be in a
+  group but have no ribbon to color.
+  - **Overlaps.** The color put on last shows. A group partly covered has a half-filled swatch,
+    and taking the upper color off gives back what was under it, a region's color included.
+  - **Search Again** puts the groups' colors back over the regions it finds.
+- **Its row.** Click selects the residues (Shift adds, Ctrl or Cmd toggles) and double-click
+  frames them. The right-click menu also has **Rename…** and **Delete**. Deleting a group, there or
+  with the Delete key, never deletes its atoms.
+- **Kept with the document** and in session files. Groups stay on their residues when the protein is
+  edited, and a duplicate, a prepared or a minimized copy has them too. Making and changing groups
+  are not undo steps.
+
+A saved selection is different: it names atoms, in any number of proteins, for use in
+selection expressions (`$site`), and has no color or row in the list.
 
 ### Pharmacophores
 

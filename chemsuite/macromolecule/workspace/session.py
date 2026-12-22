@@ -78,7 +78,7 @@ from chemsuite.macromolecule.structure.select import Mask, SelectionError, selec
 from chemsuite.molview.measure import describe
 
 from . import focus as focusing
-from . import inspected, solvent, surfaces
+from . import inspected, residue_groups, solvent, surfaces
 from .events import Event
 from .groups import Groups
 
@@ -156,6 +156,8 @@ class WorkbenchSession:
         self.measuring = 0  # how many atoms the next measurement takes (0: not measuring)
         self.surfaces = surfaces.Surfaces()  # kept over the proteins, any number each
         self.surfaces.changed.connect(lambda _key: self.touched())
+        self.residue_groups = residue_groups.ResidueGroups()  # the user's, of any protein
+        self.residue_groups.changed.connect(lambda _key: self.touched())
         #: what is labelled, in order: (protein, atom uid, ATOM_LABEL or RESIDUE_LABEL); a
         #: residue's label is kept on its first atom
         self.labels: dict[tuple[str, int, str], None] = {}
@@ -238,6 +240,8 @@ class WorkbenchSession:
             if old and asset.id not in old and source is not None:
                 source.visible = False
                 self.groups.follow(source.id, asset.id)
+                if not self.residue_groups.of(asset.id):  # one brought back has its own
+                    self.residue_groups.follow(source.id, asset.id, colored=False)
         for gone, asset in self._shown_assets.items():
             was = old.get(gone)
             if gone in now or was is None or not was.visible:
@@ -816,6 +820,7 @@ class WorkbenchSession:
             "focused": list(self.focused) if self.focused else None,
             "measurements": [[list(p) for p in m] for m in self.measurements],
             "surfaces": self.surfaces.to_json({d.id for d in self.displays}),
+            "residue_groups": self.residue_groups.to_json({d.id for d in self.displays}),
             "labels": [list(label) for label in self.labels],
         }
 
@@ -828,6 +833,8 @@ class WorkbenchSession:
         self.groups = Groups(state.get("groups"))
         self.surfaces.forget_all()
         self.surfaces.load(state.get("surfaces"))
+        self.residue_groups.forget_all()
+        self.residue_groups.load(state.get("residue_groups"))
         self._take_looks(saved)
         self._pending = saved
         self.measurements = _points(state.get("measurements"))
@@ -859,6 +866,7 @@ class WorkbenchSession:
         measurements and labels. The focus stays as it is."""
         saved = dict(state.get("proteins", {}))
         self.surfaces.take(state.get("surfaces"), saved)
+        self.residue_groups.take(state.get("residue_groups"), saved)
         self._take_looks(saved)
         self._pending.update(saved)
         for name, proteins in dict(state.get("named", {})).items():
@@ -882,6 +890,7 @@ class WorkbenchSession:
         self.clear_focus()
         self.named = {}
         self.groups = Groups()
+        residue_groups.clear(self)
         self._pending = {}
         self.clear_labels()
         self.clear_measurements()
@@ -894,6 +903,7 @@ class WorkbenchSession:
         if shown is not None:
             self._pending[copy] = shown.state()
             self.surfaces.follow(source, copy)
+            self.residue_groups.follow(source, copy)
 
 
 def _labels(data) -> list[tuple[str, int, str]]:
