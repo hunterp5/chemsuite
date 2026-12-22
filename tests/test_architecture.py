@@ -33,14 +33,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "chemsuite"
-TOOLS = PACKAGE / "tools"
+TOOLS = PACKAGE / "apps" / "table" / "tools"
+#: the viewer's commands, held to the tools' rules
+COMMANDS = PACKAGE / "apps" / "viewer" / "commands"
 
 
 def _sources(folder: Path = PACKAGE) -> dict[str, str]:
-    return {
+    found = {
         path.relative_to(ROOT).as_posix(): path.read_text(encoding="utf-8")
         for path in sorted(folder.rglob("*.py"))
     }
+    assert found, f"nothing in {folder}: has it moved?"  # else a rule passes on nothing
+    return found
 
 
 def _count(pattern: str, folder: Path = PACKAGE) -> dict[str, int]:
@@ -59,26 +63,34 @@ def _over(found: dict[str, int], budget: dict[str, int], default: int = 0) -> li
 
 # -- rules ----------------------------------------------------------------------------------------
 
-#: The app modules a tool may import. ToolContext (chemsuite.app.document.tools) is the API; the
-#: rest are shared widgets. Adding one here is an architecture decision: say why in the commit.
+#: The app modules a tool may import. ToolContext (chemsuite.apps.table.document.tools) is the API;
+#: the rest are shared widgets. Adding one here is an architecture decision: say why in the commit.
 TOOL_APP_IMPORTS = {
-    "chemsuite.app.document.tools",  # Tool, ToolContext: the tool API
-    "chemsuite.app.shell.jobs",  # lane names
-    "chemsuite.app.widgets.dialogs",  # the dialog kit every tool dialog is built on
-    "chemsuite.app.widgets.dialogs.kit",
-    "chemsuite.app.widgets.flow_layout",  # compact combo boxes for narrow panels
-    "chemsuite.app.shell.glyphs",  # toolbar icons
-    "chemsuite.app.shell.metrics",  # the chrome's measurements: one resizable gap everywhere
-    "chemsuite.app.shell.settings_hub",  # read-only settings (fingerprint defaults)
-    "chemsuite.app.table.structure_copy",  # Copy as SMILES / molfile
-    "chemsuite.app.sketcher",  # the structure editor, opened by tools that draw
-    "chemsuite.app.plots.panel",  # plots opened by analysis tools
-    "chemsuite.app.plots.log_axis",  # the plots' log-axis labels (the dose-response curve)
-    "chemsuite.app.viewer.panel",  # the Browser, opened by its tool
-    "chemsuite.app.sketcher.reaction_text",  # the reaction field (shared with a filter card)
-    "chemsuite.app.widgets.result_table",  # the sortable results table of analysis panels
-    "chemsuite.app.widgets.curve_view",  # the desirability curve (MPO dialog and objective grid)
+    "chemsuite.apps.table.document.tools",  # Tool, ToolContext: the tool API
+    "chemsuite.ui.shell.jobs",  # lane names
+    "chemsuite.ui.widgets.dialogs",  # the dialog kit every tool dialog is built on
+    "chemsuite.ui.widgets.dialogs.kit",
+    "chemsuite.ui.widgets.flow_layout",  # compact combo boxes for narrow panels
+    "chemsuite.ui.shell.glyphs",  # toolbar icons
+    "chemsuite.ui.shell.metrics",  # the chrome's measurements: one resizable gap everywhere
+    "chemsuite.ui.shell.settings_hub",  # read-only settings (fingerprint defaults)
+    "chemsuite.apps.table.grid.structure_copy",  # Copy as SMILES / molfile
+    "chemsuite.apps.table.sketcher",  # the structure editor, opened by tools that draw
+    "chemsuite.apps.table.plots.panel",  # plots opened by analysis tools
+    "chemsuite.apps.table.plots.log_axis",  # the plots' log-axis labels (the dose-response curve)
+    "chemsuite.apps.table.browser.panel",  # the Browser, opened by its tool
+    "chemsuite.apps.table.sketcher.reaction_text",  # the reaction field (shared with a filter card)
+    "chemsuite.apps.table.widgets.result_table",  # the sortable results table of analysis panels
+    "chemsuite.apps.table.widgets.curve_view",  # the desirability curve (MPO, objectives)
 }
+
+
+#: What of the windows' code the list above is about: the shared Qt and the table's own.
+WINDOW_CODE = (
+    "chemsuite.ui",
+    *(f"chemsuite.apps.table.{p}"
+      for p in ("widgets", "sketcher", "plots", "browser", "grid", "document")),
+)  # fmt: skip
 
 
 def _app_imports(path: Path) -> set[str]:
@@ -95,7 +107,7 @@ def _app_imports(path: Path) -> set[str]:
                 names = [node.module]
         else:
             continue
-        found.update(n for n in names if n == "chemsuite.app" or n.startswith("chemsuite.app."))
+        found.update(n for n in names if any(f"{n}.".startswith(f"{w}.") for w in WINDOW_CODE))
     return found
 
 
@@ -104,29 +116,32 @@ def test_tools_use_the_app_only_through_its_tool_api() -> None:
     a few shared widgets, nothing else of the app."""
     offenders = [
         f"{path.relative_to(ROOT).as_posix()}: {module}"
-        for path in sorted(TOOLS.rglob("*.py"))
+        for path in sorted([*TOOLS.rglob("*.py"), *COMMANDS.rglob("*.py")])
         for module in sorted(_app_imports(path))
         if module not in TOOL_APP_IMPORTS
     ]
+    assert len(_sources(TOOLS)) > 100 and len(_sources(COMMANDS)) > 40
     assert not offenders, (
         "Tools may import only the tool API and shared widgets (TOOL_APP_IMPORTS); use "
         "ToolContext or add a narrow method to it:\n" + "\n".join(offenders)
     )
 
 
-#: What any tool may import from chemsuite.tools besides its own package: the shared package and
-#: the bridge's public modules. Code another tool wants moves to chemsuite.tools.shared.
+#: What any tool may import from chemsuite.apps.table.tools besides its own package: the shared
+#: package and the bridge's public modules. Code another tool wants moves to
+#: chemsuite.apps.table.tools.shared.
 SHARED_TOOL_MODULES = (
-    "chemsuite.tools.shared",
-    "chemsuite.tools.macromolecule.ligand_refs",  # the table's ligand rows, read by the bridge
+    "chemsuite.apps.table.tools.shared",
+    "chemsuite.apps.table.tools.protein.ligand_refs",  # the table's ligand rows, read by the bridge
 )
-#: Imports of another tool's internals still to move to chemsuite.tools.shared: a ratchet.
-#: Empty since Permeability and ADMET were dropped (2026-12-21); nothing goes back in.
+#: Imports of another tool's internals still to move to chemsuite.apps.table.tools.shared: a
+#: ratchet. Empty since Permeability and ADMET were dropped (2026-12-21); nothing goes back in.
 TOOL_CROSS_IMPORTS: dict[str, set[str]] = {}
 
 
 def _tool_imports(path: Path) -> set[str]:
-    """The chemsuite.tools modules *path* imports (``from package import module``: the module)."""
+    """The chemsuite.apps.table.tools modules *path* imports (``from package import module``: the
+    module)."""
     found: set[str] = set()
     for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Import):
@@ -142,17 +157,17 @@ def _tool_imports(path: Path) -> set[str]:
                     folder / alias.name
                 ).is_dir()
                 found.add(f"{base}.{alias.name}" if is_module else base)
-    return {m for m in found if m.startswith("chemsuite.tools.")}
+    return {m for m in found if m.startswith("chemsuite.apps.table.tools.")}
 
 
 def test_tools_import_no_other_tools_internals() -> None:
-    """A tool's folder is its own: what two tools share lives in chemsuite.tools.shared, so
-    changing one tool never breaks another."""
+    """A tool's folder is its own: what two tools share lives in chemsuite.apps.table.tools.shared,
+    so changing one tool never breaks another."""
     offenders = []
     for path in sorted(TOOLS.rglob("*.py")):
         name = path.relative_to(ROOT).as_posix()
         parts = path.relative_to(ROOT).parts
-        own = ".".join(parts[:3]) if len(parts) > 3 else None
+        own = ".".join(parts[:5]) if len(parts) > 5 else None  # chemsuite.apps.table.tools.X
         allowed = TOOL_CROSS_IMPORTS.get(name, set())
         for module in sorted(_tool_imports(path)):
             if own and (module == own or module.startswith(own + ".")):
@@ -163,12 +178,13 @@ def test_tools_import_no_other_tools_internals() -> None:
                 offenders.append(f"{name}: {module}")
     assert not offenders, (
         "a tool imports another tool's internals; move what they share to "
-        "chemsuite.tools.shared:\n" + "\n".join(offenders)
+        "chemsuite.apps.table.tools.shared:\n" + "\n".join(offenders)
     )
 
 
 def test_tools_never_reach_into_the_window() -> None:
-    found = _count(r"ctx\._|\._window\b|main_window", TOOLS)
+    reach = r"ctx\._|\._window\b|main_window"
+    found = _count(reach, TOOLS) | _count(reach, COMMANDS)
     assert not found, f"tools reach past ToolContext: {found}"
 
 
@@ -177,26 +193,27 @@ def test_tools_never_reach_into_the_window() -> None:
 #: Tools reading or writing table columns directly instead of through ToolContext /
 #: table.read() / apply_results. Lower these as tools move to the context's helpers.
 COLUMN_INTERNALS_IN_TOOLS = {
-    "chemsuite/tools/retro/dialog.py": 9,
-    "chemsuite/tools/utilities/calculator.py": 7,  # formulas read whole columns by design
-    "chemsuite/tools/shared/library.py": 2,  # building blocks read from a file's own table
-    "chemsuite/tools/reactions/common.py": 4,
-    "chemsuite/tools/medchem/dialog.py": 3,
-    "chemsuite/tools/sar/matrix_panel.py": 3,
+    "chemsuite/apps/table/tools/retro/dialog.py": 9,
+    "chemsuite/apps/table/tools/utilities/calculator.py": 7,  # formulas read whole columns
+    "chemsuite/apps/table/tools/shared/library.py": 2,  # blocks read from a file's table
+    "chemsuite/apps/table/tools/reactions/common.py": 4,
+    "chemsuite/apps/table/tools/medchem/dialog.py": 3,
+    "chemsuite/apps/table/tools/sar/matrix_panel.py": 3,
 }
 #: Tools changing the table other than through ToolContext.apply_results.
 DIRECT_WRITES_IN_TOOLS = {
-    "chemsuite/tools/sar/free_wilson_ui.py": 1,
+    "chemsuite/apps/table/tools/sar/free_wilson_ui.py": 1,
 }
 
 
 def test_tools_use_the_table_through_the_context() -> None:
-    internals = _count(r"\.column\(|slots_of\(|\.blobs\(|\.mol\(|\.obj\(|\.displays\(", TOOLS)
-    writes = _count(
+    reads = r"\.column\(|slots_of\(|\.blobs\(|\.mol\(|\.obj\(|\.displays\("
+    changes = (
         r"table\.(add_rows|set_cells|set_block|add_column|remove_rows|remove_columns|"
-        r"convert_column|rename_column)\(",
-        TOOLS,
+        r"convert_column|rename_column)\("
     )
+    internals = _count(reads, TOOLS) | _count(reads, COMMANDS)
+    writes = _count(changes, TOOLS) | _count(changes, COMMANDS)
     over = _over(internals, COLUMN_INTERNALS_IN_TOOLS) + _over(writes, DIRECT_WRITES_IN_TOOLS)
     assert not over, (
         "Tools should read through ToolContext (structure_inputs, table.read) and write "
@@ -208,8 +225,8 @@ def test_tools_use_the_table_through_the_context() -> None:
 #: fallbacks and 1,088 blind excepts). Each use should be rare and deliberate.
 BUDGETS = {
     r"\b(?:getattr|hasattr)\(": 53,
-    # 17, agreed with the user on 2026-12-01, for chemsuite/generate/score.py: REINVENT runs
-    # that scorer with check=True, so anything escaping it aborts a campaign of hours, and a
+    # 17, agreed with the user on 2026-12-01, for chemsuite/apps/table/generate/score.py: REINVENT
+    # runs that scorer with check=True, so anything escaping it aborts a campaign of hours, and a
     # narrower tuple would end one on the first type nobody listed. It catches, logs the reason
     # to the run's own log, and still answers with a well-formed payload.
     r"except\s+(?:Exception|BaseException)\b": 17,
@@ -234,9 +251,9 @@ def test_fallbacks_and_blind_excepts_do_not_grow() -> None:
 #: of the window) rather than raise its budget.
 MAX_LINES = 1000
 LONG_FILES = {
-    "chemsuite/app/document/main_window.py": 1479,
-    "chemsuite/app/sketcher/canvas.py": 1341,
-    "chemsuite/app/table/table_view.py": 975,
+    "chemsuite/apps/table/document/main_window.py": 1479,
+    "chemsuite/apps/table/sketcher/canvas.py": 1341,
+    "chemsuite/apps/table/grid/table_view.py": 975,
 }
 
 
@@ -249,14 +266,14 @@ def test_files_stay_within_their_line_budgets() -> None:
 #: The only modules that start a program with ``subprocess.Popen`` themselves: the registry
 #: every other external program goes through, and the desktop notifier, whose short-lived
 #: helper hands the message to the system and must outlive nothing.
-#: ``generate/worker.py``'s match is inside its ``SCRIPT``, which runs in REINVENT's own
+#: ``apps/table/generate/worker.py``'s match is inside its ``SCRIPT``, which runs in REINVENT's own
 #: interpreter, where chemsuite is not importable and ``children.start`` cannot be reached. That
 #: worker kills REINVENT on SIGTERM, SIGINT and stdin EOF; a SIGKILL of the worker itself is the
 #: one case it cannot cover, and the cancel path stops the worker rather than killing it.
 POPEN_MODULES = {
     "chemsuite/core/jobs/children.py",
-    "chemsuite/app/shell/notify.py",
-    "chemsuite/generate/worker.py",
+    "chemsuite/ui/shell/notify.py",
+    "chemsuite/apps/table/generate/worker.py",
 }
 
 
@@ -282,7 +299,7 @@ def test_the_app_never_uses_cdpkits_pharmacophores() -> None:
 def test_every_resizable_gap_is_the_same_width() -> None:
     """Qt gives a ``QSplitter``'s handle and a ``QMainWindow``'s dock separator different widths
     (4 and 6 px under Fusion), so a panel split inside a pane did not look like one split from
-    its neighbour. Every splitter is made by ``app/shell/metrics.splitter``, which sets the one
+    its neighbour. Every splitter is made by ``ui/shell/metrics.splitter``, which sets the one
     width both use; constructing ``QSplitter`` directly would drift from it again."""
     offenders = [
         path.relative_to(PACKAGE.parent).as_posix()
@@ -290,26 +307,26 @@ def test_every_resizable_gap_is_the_same_width() -> None:
         if path.name != "metrics.py" and "QSplitter(" in path.read_text(encoding="utf-8")
     ]
     assert not offenders, (
-        "make a splitter with chemsuite.app.shell.metrics.splitter, so every resizable gap is "
+        "make a splitter with chemsuite.ui.shell.metrics.splitter, so every resizable gap is "
         "the same width:\n" + "\n".join(offenders)
     )
 
 
-#: Still to move to app/shell/ask.py: a ratchet, so only shorten it.
+#: Still to move to ui/shell/ask.py: a ratchet, so only shorten it.
 PLAIN_PROMPTS = {
-    "chemsuite/macromolecule/ui/density_menu.py",
-    "chemsuite/macromolecule/ui/select_menu.py",
-    "chemsuite/macromolecule/ui/tree.py",
-    "chemsuite/tools/macromolecule/session_files.py",
-    "chemsuite/tools/macromolecule/tool.py",
+    "chemsuite/apps/viewer/ui/density_menu.py",
+    "chemsuite/apps/viewer/ui/select_menu.py",
+    "chemsuite/apps/viewer/ui/tree.py",
+    "chemsuite/apps/viewer/commands/session_files.py",
+    "chemsuite/apps/viewer/commands/tool.py",
 }
 
 
 def test_questions_are_asked_in_the_apps_own_prompts() -> None:
     """Qt's message and input boxes say Yes and No, are laid out differently on each OS, and
-    need a second box to say that a name is taken; ``app/shell/ask.py`` has none of that."""
+    need a second box to say that a name is taken; ``ui/shell/ask.py`` has none of that."""
     found = set(_count(r"\bQMessageBox\b|\bQInputDialog\b"))
     offenders = sorted(found - PLAIN_PROMPTS)
-    assert not offenders, "ask with chemsuite.app.shell.ask instead:\n" + "\n".join(offenders)
+    assert not offenders, "ask with chemsuite.ui.shell.ask instead:\n" + "\n".join(offenders)
     done = sorted(PLAIN_PROMPTS - found)
     assert not done, "moved: take these out of PLAIN_PROMPTS:\n" + "\n".join(done)

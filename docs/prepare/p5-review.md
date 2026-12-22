@@ -1,6 +1,6 @@
 # Protein preparation: can titration decide states? (2026-11-19)
 
-Plan: ROADMAP §7a 3 and [`p2-review.md`](p2-review.md) §4. Code: `chemsuite/macromolecule/prepare/`
+Plan: ROADMAP §7a 3 and [`p2-review.md`](p2-review.md) §4. Code: `chemsuite/apps/viewer/prepare/`
 (`energy`, `sites`, `pipeline`). Benchmarks: `scripts/review/prepare_states.py` (the neutron
 set) and `scripts/review/pkad_features.py` (PKAD-R).
 

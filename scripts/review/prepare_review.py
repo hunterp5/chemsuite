@@ -108,7 +108,7 @@ def ligand_names(pdb_id: str) -> set[str]:
 def ideal(names: set[str]) -> dict[str, dict[str, int]]:
     """Hydrogens per heavy atom of each component, as the CCD draws it (downloaded with curl
     into ``ccd/``)."""
-    from chemsuite.macromolecule.structure.components import CcdCache
+    from chemsuite.apps.viewer.structure.components import CcdCache
 
     folder = DATA / "ccd"
     folder.mkdir(parents=True, exist_ok=True)
@@ -206,7 +206,7 @@ def _option(name: str) -> str:
 
 
 def run_chemsuite() -> None:
-    """chemsuite's own pipeline (``macromolecule/prepare``) at each crystal pH, with the CCD
+    """chemsuite's own pipeline (``apps/viewer/prepare``) at each crystal pH, with the CCD
     entries in ``ccd/``: ``--variant NAME`` (one of :data:`VARIANTS`, default ``chemsuite``) into
     ``out/NAME``; ``--jobs N`` runs N entries at once."""
     from concurrent.futures import ProcessPoolExecutor
@@ -224,9 +224,9 @@ def run_chemsuite() -> None:
 
 
 def _prepare_one(pdb_id: str, variant: str) -> str:
-    from chemsuite.macromolecule.prepare.pipeline import Options, prepare
-    from chemsuite.macromolecule.structure import io
-    from chemsuite.macromolecule.structure.components import CcdCache
+    from chemsuite.apps.viewer.prepare.pipeline import Options, prepare
+    from chemsuite.apps.viewer.structure import io
+    from chemsuite.apps.viewer.structure.components import CcdCache
 
     ccd = CcdCache(DATA / "ccd", offline=True)
     try:
@@ -247,10 +247,10 @@ def training(pdb_id: str) -> bool:
 
 def _site_answers(pdb_id: str, expected: pt.Truth):
     """The tables of one entry, and for each scored site its key and each state's answer."""
-    from chemsuite.macromolecule.prepare import energy, sites
-    from chemsuite.macromolecule.prepare.hydrogens import add_hydrogens
-    from chemsuite.macromolecule.structure import io
-    from chemsuite.macromolecule.structure.components import CcdCache
+    from chemsuite.apps.viewer.prepare import energy, sites
+    from chemsuite.apps.viewer.prepare.hydrogens import add_hydrogens
+    from chemsuite.apps.viewer.structure import io
+    from chemsuite.apps.viewer.structure.components import CcdCache
 
     built = add_hydrogens(io.read(INPUTS / f"{pdb_id}.pdb"),
                           ccd=CcdCache(DATA / "ccd", offline=True))  # fmt: skip
@@ -280,7 +280,7 @@ def _site_answers(pdb_id: str, expected: pt.Truth):
 
 
 def _accuracy(cases, weights) -> dict[str, tuple[int, int]]:
-    from chemsuite.macromolecule.prepare.solve import solve
+    from chemsuite.apps.viewer.prepare.solve import solve
 
     tally: dict[str, list[int]] = {}
     for table, scored in cases:
@@ -304,7 +304,7 @@ def fit() -> None:
     """A coordinate search over the weights on the training half; prints both halves."""
     from dataclasses import replace
 
-    from chemsuite.macromolecule.prepare.energy import Weights
+    from chemsuite.apps.viewer.prepare.energy import Weights
 
     found = truths()
     cases = {True: [], False: []}
@@ -349,8 +349,8 @@ LIGAND_CASES = DATA / "ligand_cases_pka.pkl"
 
 def _ligand_model():
     """chemsuite pKa, the weights shipped with the app (one predictor per process)."""
-    from chemsuite.ionisation.unipka import weights
-    from chemsuite.macromolecule.prepare.ligand_pka import ModelStates
+    from chemsuite.apps.viewer.prepare.ligand_pka import ModelStates
+    from chemsuite.chem.ionisation.unipka import weights
 
     return ModelStates(weights.predictor())
 
@@ -370,16 +370,9 @@ def _ligand_case(pdb_id: str, expected: pt.Truth):
     """The pipeline's tables for one entry (ligand states on, titration off), and each scored
     ligand atom: (site, the hydrogens of each of its states) or (-1, the fixed count), with the
     truth and the CCD's count."""
-    from chemsuite.macromolecule.prepare import (
-        energy,
-        hydrogens,
-        pipeline,
-        repair,
-        sites,
-        templates,
-    )
-    from chemsuite.macromolecule.structure import io
-    from chemsuite.macromolecule.structure.components import CcdCache
+    from chemsuite.apps.viewer.prepare import energy, hydrogens, pipeline, repair, sites, templates
+    from chemsuite.apps.viewer.structure import io
+    from chemsuite.apps.viewer.structure.components import CcdCache
 
     ccd = CcdCache(DATA / "ccd", offline=True)
     library = templates.Library(ccd)
@@ -423,8 +416,8 @@ def _ligand_case_or_none(pdb_id: str, expected: pt.Truth):
 
 def _ligand_accuracy(cases, weights) -> tuple[int, int, int, int]:
     """(right, scored, exceptions caught, exceptions)."""
-    from chemsuite.macromolecule.prepare import pipeline, populations
-    from chemsuite.macromolecule.prepare.solve import solve
+    from chemsuite.apps.viewer.prepare import pipeline, populations
+    from chemsuite.apps.viewer.prepare.solve import solve
 
     right = total = caught = unusual = 0
     for table, items, ph in cases:
@@ -452,7 +445,7 @@ def fit_ligands() -> None:
     import pickle
     from dataclasses import asdict, replace
 
-    from chemsuite.macromolecule.prepare.energy import Weights
+    from chemsuite.apps.viewer.prepare.energy import Weights
 
     cases_file = _ligand_cases_file()
     if cases_file.exists() and "--redo" not in sys.argv:

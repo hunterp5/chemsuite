@@ -56,7 +56,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import prepare_review as pr
 
-from chemsuite.macromolecule.prepare.pipeline import SWITCH
+from chemsuite.apps.viewer.prepare.pipeline import SWITCH
 
 CASES = pr.DATA / "state_cases.pkl"
 TYPES = ("ASP", "GLU", "LYS", "TYR", "CYS")
@@ -94,7 +94,7 @@ sys.modules.setdefault("prepare_states", sys.modules[__name__])
 
 
 def _scored(s, found, expected, kinds) -> list[Scored]:
-    from chemsuite.macromolecule.prepare import sites
+    from chemsuite.apps.viewer.prepare import sites
 
     out = []
     for k, site in enumerate(found):
@@ -127,7 +127,7 @@ def _scored(s, found, expected, kinds) -> list[Scored]:
 def _keys(s, found) -> tuple:
     """Each site's (chain, res_seq, icode, group), or None for one that is not a titrating
     protein group: how an external tool's values find their site."""
-    from chemsuite.macromolecule.prepare import sites
+    from chemsuite.apps.viewer.prepare import sites
 
     out = []
     for site in found:
@@ -144,10 +144,10 @@ def _nterm(forms: list[str]) -> bool:
 
 
 def _case(pdb_id: str) -> Case | str:
-    from chemsuite.macromolecule.prepare import energy, sites
-    from chemsuite.macromolecule.prepare.hydrogens import add_hydrogens
-    from chemsuite.macromolecule.structure import io
-    from chemsuite.macromolecule.structure.components import CcdCache
+    from chemsuite.apps.viewer.prepare import energy, sites
+    from chemsuite.apps.viewer.prepare.hydrogens import add_hydrogens
+    from chemsuite.apps.viewer.structure import io
+    from chemsuite.apps.viewer.structure.components import CcdCache
 
     try:
         expected = pr.truths()[pdb_id]
@@ -168,7 +168,7 @@ def _case(pdb_id: str) -> Case | str:
 def build() -> None:
     from concurrent.futures import ProcessPoolExecutor
 
-    from chemsuite.macromolecule.prepare.energy import TERMS
+    from chemsuite.apps.viewer.prepare.energy import TERMS
 
     if CASES.exists() and "--redo" not in sys.argv:
         print(CASES, "exists (--redo to rebuild)")
@@ -188,7 +188,7 @@ def build() -> None:
 
 
 def cases() -> list[Case]:
-    from chemsuite.macromolecule.prepare.energy import TERMS
+    from chemsuite.apps.viewer.prepare.energy import TERMS
 
     with CASES.open("rb") as handle:
         d = pickle.load(handle)
@@ -200,10 +200,10 @@ def cases() -> list[Case]:
 # -- deciding, as the pipeline does --------------------------------------------------------------
 def _levels(table, populations_at, ph: float, switch) -> dict[int, np.ndarray]:
     """Each titrating site's allowed states: its proton count chosen as ``pipeline`` chooses it
-    (:func:`~chemsuite.macromolecule.prepare.pipeline.protonated`, with the thresholds
+    (:func:`~chemsuite.apps.viewer.prepare.pipeline.protonated`, with the thresholds
     *switch*)."""
-    from chemsuite.macromolecule.prepare import sites
-    from chemsuite.macromolecule.prepare.pipeline import protonated
+    from chemsuite.apps.viewer.prepare import sites
+    from chemsuite.apps.viewer.prepare.pipeline import protonated
 
     allowed = {}
     for i, (n, pop) in enumerate(zip(table.protons, populations_at, strict=True)):
@@ -218,7 +218,7 @@ def _levels(table, populations_at, ph: float, switch) -> dict[int, np.ndarray]:
 def decide(table, weights, ph: float, switch) -> list[int]:
     """The best states, then each titrating group in its form at *ph* (``pipeline.prepare``
     without the report)."""
-    from chemsuite.macromolecule.prepare import populations, solve
+    from chemsuite.apps.viewer.prepare import populations, solve
 
     picked = solve.solve(table, weights)
     if not any(n.max() > n.min() for n in table.protons if len(n)):
@@ -235,7 +235,7 @@ def decide_fast(table, weights, ph: float, switch) -> list[int]:
     then its most populated state in that form (each other site's most populated state). Close
     to the exact answer and a hundred times faster: for the fit, whose result is then checked
     with :func:`decide`."""
-    from chemsuite.macromolecule.prepare import populations
+    from chemsuite.apps.viewer.prepare import populations
 
     done = populations.titration(table, weights, grid=np.array([ph]))
     at = [pop[0] for pop in done.populations]
@@ -261,8 +261,8 @@ def external(tool: str, pdb_id: str) -> dict[Key, float]:
 def decide_external(case: Case, pkas: dict[Key, float], weights, switch=None) -> list[int]:
     """The titrated tables solved with each protein group in the form its external pKa gives
     at the crystal pH (its form in water where there is none)."""
-    from chemsuite.macromolecule.prepare import sites, solve
-    from chemsuite.macromolecule.prepare.pipeline import protonated
+    from chemsuite.apps.viewer.prepare import sites, solve
+    from chemsuite.apps.viewer.prepare.pipeline import protonated
 
     if not case.keys:
         raise SystemExit("the cases predate external scoring: build --redo")
@@ -334,7 +334,7 @@ def propka_csv() -> None:
     insertion codes, so a number takes the code of the one residue of that name it can be."""
     import csv
 
-    from chemsuite.macromolecule.prepare.sites import MODEL_PKA
+    from chemsuite.apps.viewer.prepare.sites import MODEL_PKA
 
     out = PKA / "propka"
     out.mkdir(parents=True, exist_ok=True)
@@ -440,7 +440,7 @@ def evaluate(chosen: list[Case], weights, method: str, switch=None) -> dict[str,
 
 
 def pr_solve(table, weights) -> list[int]:
-    from chemsuite.macromolecule.prepare import solve
+    from chemsuite.apps.viewer.prepare import solve
 
     return solve.solve(table, weights)
 
@@ -469,7 +469,7 @@ def objective(found: dict[str, Counts]) -> float:
 
 
 def score() -> None:
-    from chemsuite.macromolecule.prepare.energy import Weights
+    from chemsuite.apps.viewer.prepare.energy import Weights
 
     weights = FITTED or Weights()
     every = cases()
@@ -545,7 +545,7 @@ def margin() -> None:
     on the test half: a switch only where the tool's pKa clears the pH by a margin."""
     from concurrent.futures import ProcessPoolExecutor
 
-    from chemsuite.macromolecule.prepare.energy import Weights
+    from chemsuite.apps.viewer.prepare.energy import Weights
 
     weights, tool = FITTED or Weights(), pr._option("tools")
     method = f"ext:{tool}"
@@ -598,7 +598,7 @@ def _value(weights, switch: dict[str, float], name: str) -> float:
 
 def fit() -> None:
     """A coordinate search over :data:`FIT_GRID` on the training half's objective."""
-    from chemsuite.macromolecule.prepare.energy import Weights
+    from chemsuite.apps.viewer.prepare.energy import Weights
 
     train = [c for c in cases() if pr.training(c.pdb_id)]
     weights = FITTED or Weights()
@@ -622,7 +622,7 @@ def fit() -> None:
 
 
 def _weight(weights, name: str) -> float:
-    from chemsuite.macromolecule.prepare.energy import TERMS
+    from chemsuite.apps.viewer.prepare.energy import TERMS
 
     return float(weights.vector()[TERMS.index(name)])
 

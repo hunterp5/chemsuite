@@ -27,7 +27,7 @@ the same files open in the app for the by-hand checks. Steps::
 ``run`` prints one Markdown table per count: each step on the 3D column next to the same step
 on the 2D column, and the process's memory (RSS) as it goes. The app's own timings (painting,
 the Browser, applying results) are the ``-m bench`` tests in
-``tests/app/table/test_bench_conformers.py``.
+``tests/apps/table/grid/test_bench_conformers.py``.
 """
 
 from __future__ import annotations
@@ -45,16 +45,16 @@ import numpy as np
 from rdkit import Chem, rdBase
 from rdkit.Chem import Descriptors, Lipinski
 
-from chemsuite.analysis.fingerprints import compute_fingerprints
-from chemsuite.analysis.structure_search import SCREEN_KIND, StructureQuery, search
-from chemsuite.conformers.etkdg import ConformerSettings, generate_conformers
-from chemsuite.core.depict import depiction_mol
-from chemsuite.core.document import load_document, save_document
+from chemsuite.apps.table.analysis.fingerprints import compute_fingerprints
+from chemsuite.apps.table.analysis.structure_search import SCREEN_KIND, StructureQuery, search
+from chemsuite.apps.table.descriptors.compute import compute_descriptors
+from chemsuite.apps.table.model.depict import depiction_mol
+from chemsuite.apps.table.model.document import load_document, save_document
+from chemsuite.chem.conformers.etkdg import ConformerSettings, generate_conformers
+from chemsuite.chem.io.sdf import write_sdf
 from chemsuite.core.jobs.parallel import process_pool
 from chemsuite.core.table import Table
 from chemsuite.core.table.columns import StructureColumn
-from chemsuite.descriptors.compute import compute_descriptors
-from chemsuite.io.sdf import write_sdf
 
 ROOT = Path(__file__).resolve().parents[2]
 SMILES = ROOT / "samples" / "chemspace" / "all.smi"

@@ -21,7 +21,10 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.core import document
+from chemsuite.apps.table.model import document
+from chemsuite.chem.io import rdf
+from chemsuite.chem.io.load import load_table, parse_pending_structures, save_table
+from chemsuite.chem.io.rdf import rxn_block
 from chemsuite.core.reactions import parse_reaction, reaction_from_text, reaction_smiles
 from chemsuite.core.table import Table
 from chemsuite.core.table.columns import (
@@ -32,9 +35,6 @@ from chemsuite.core.table.columns import (
     StructureColumn,
     concat_columns,
 )
-from chemsuite.io import rdf
-from chemsuite.io.load import load_table, parse_pending_structures, save_table
-from chemsuite.io.rdf import rxn_block
 
 ESTER = "CC(=O)O.OCC>[H+]>CC(=O)OCC"
 AMIDE = "[CH3:1][C:2](=[O:3])[OH:4].[NH2:5][CH3:6]>CN(C)C=O>[CH3:1][C:2](=[O:3])[NH:5][CH3:6]"

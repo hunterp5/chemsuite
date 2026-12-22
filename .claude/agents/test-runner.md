@@ -16,7 +16,7 @@ core. CI runs only when the user starts it; never start a CI run (`gh workflow r
 Never run the full suite unless you are told to. Otherwise:
 
 1. Run the files you were given. If you were given none, run the mirrored test files of the
-   changed modules (`chemsuite/<package>/<sub>/x.py` → `tests/<package>/<sub>/test_x*.py`).
+   changed modules (`chemsuite/<path>/x.py` → `tests/<path>/test_x*.py`).
    Only when told the change is broad, pick with `python scripts/select_tests.py HEAD` (`main`
    instead of `HEAD` for everything not yet on `main`); if it prints ALL, say why and ask
    before running everything.

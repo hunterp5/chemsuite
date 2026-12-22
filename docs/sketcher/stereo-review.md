@@ -29,7 +29,7 @@ Model.* 2018, 58, 1755, with the labels the authors agreed.
   - The rest are rule 4 and 5 cases where it misses some centres, or adds labels the suite
     does not give (VS155, VS229).
   - These are upstream limits, recorded here, not hidden.
-- **15 suite records are in `tests/sketch/test_stereo_checks.py`.** Their SMILES and labels are
+- **15 suite records are in `tests/chem/sketch/test_stereo_checks.py`.** Their SMILES and labels are
   verbatim from `compounds.smi`. They need sequence rules 3, 4b and 5: Z beats E;
   like/unlike pairs; pseudo-asymmetric r/s.
 - **Not labelled by the sketcher:** axial, helical and extended (allene, cumulene) units

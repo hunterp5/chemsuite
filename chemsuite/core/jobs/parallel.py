@@ -38,7 +38,7 @@ CANCEL_POLL_S = 0.05
 
 
 #: a worker process's own memory at its busiest (MB): pKa's measured 70–120 MB with its
-#: network shared (ionisation/unipka/mapped.py), with room for larger molecules
+#: network shared (chem/ionisation/unipka/mapped.py), with room for larger molecules
 WORKER_MB = 250
 #: the most of the machine's memory the workers may take together, and of what is free when
 #: they start

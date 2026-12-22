@@ -14,13 +14,15 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Architecture rules that keep chemsuite's layers apart.
+"""The suite's layout, held: which package may import which.
 
-``chemsuite.core`` (and the ported domain packages) must never depend on Qt or on the
-``chemsuite.app`` shell, so the table, files and computations stay testable without a GUI and
-reusable from scripts. Tools may use the app only through ``ToolContext``. The Protein
-Workbench's Qt layer (``chemsuite.macromolecule.ui``) reaches the table only through its bridge,
-``chemsuite.tools.macromolecule``.
+``chemsuite.apps`` holds the applications (the table, the viewer), which never import each other.
+What they share never imports an application: ``ui`` (Qt), ``chem`` (chemistry without Qt), ``core``
+beneath everything, and ``bridge``, which carries what two applications tell each other. Code is
+shared only when two applications use it; until then it is in the one that does.
+
+Every folder scanned must have files in it (:func:`_files`), so a rule whose folder has moved fails
+rather than passing on nothing.
 """
 
 from __future__ import annotations
@@ -29,29 +31,59 @@ import ast
 import os
 import subprocess
 import sys
+from collections.abc import Iterable
+from functools import cache
 from pathlib import Path
 
+from chemsuite.core.suite import APPS
+
 PACKAGE = Path(__file__).resolve().parents[1] / "chemsuite"
+ROOT = PACKAGE.parent
+TABLE, VIEWER = "chemsuite.apps.table", "chemsuite.apps.viewer"
+SHARED = ("chemsuite.ui", "chemsuite.chem", "chemsuite.core", "chemsuite.bridge")
 
-#: The only top-level packages that may use Qt: the application and the tools that plug into it.
-QT_PACKAGES = ("app", "tools")
-# Every other package must stay free of Qt and of the GUI shell, a new one included.
-QT_FREE = tuple(
-    sorted(
-        p.name
-        for p in PACKAGE.iterdir()
-        if p.is_dir() and (p / "__init__.py").is_file() and p.name not in QT_PACKAGES
-    )
+QT = ("PySide6", "shiboken6", "pyqtgraph")
+#: All that may use Qt. Everything else, a new package included, is Qt-free.
+QT_PARTS = (
+    "chemsuite.ui",
+    "chemsuite.bridge.local_socket",  # the socket between two programs
+    "chemsuite.bridge.meeting",  # and the wait for one to start
+    f"{TABLE}.widgets",
+    f"{TABLE}.sketcher",
+    f"{TABLE}.plots",
+    f"{TABLE}.browser",
+    f"{TABLE}.grid",
+    f"{TABLE}.document",
+    f"{TABLE}.tools",
+    f"{TABLE}.main",
+    f"{VIEWER}.ui",
+    f"{VIEWER}.commands",
+    f"{VIEWER}.main",
 )
-FORBIDDEN_FOR_QT_FREE = ("PySide6", "shiboken6", "pyqtgraph", "chemsuite.app", "chemsuite.tools")
-#: The Qt part of a Qt-free package, scanned by its own rules below.
-WORKBENCH_UI = PACKAGE / "macromolecule" / "ui"
 
 
-def _imported_modules(path: Path) -> set[str]:
-    """Every module *path* imports, relative imports resolved."""
+def _module(path: Path) -> str:
+    parts = list(path.relative_to(ROOT).with_suffix("").parts)
+    return ".".join(parts[:-1] if parts[-1] == "__init__" else parts)
+
+
+def _files(name: str) -> list[Path]:
+    """The files of the package or module *name*, of which there must be some."""
+    path = ROOT.joinpath(*name.split("."))
+    found = sorted(path.rglob("*.py")) if path.is_dir() else [path.with_suffix(".py")]
+    assert found and all(p.is_file() for p in found), f"nothing at {name}: has it moved?"
+    return found
+
+
+def _within(module: str, names: Iterable[str]) -> bool:
+    return any(module == name or module.startswith(name + ".") for name in names)
+
+
+@cache
+def _imported_modules(path: Path) -> frozenset[str]:
+    """Every module *path* imports, at any depth in it, relative imports resolved."""
     tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-    package = path.parent.relative_to(PACKAGE.parent).parts
+    package = path.parent.relative_to(ROOT).parts
     found: set[str] = set()
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -65,184 +97,222 @@ def _imported_modules(path: Path) -> set[str]:
                 for alias in node.names
                 if _is_module(f"{module}.{alias.name}")
             )
-    return found
+    return frozenset(found)
+
+
+@cache
+def _entries(folder: Path) -> frozenset[str]:
+    return frozenset(os.listdir(folder)) if folder.is_dir() else frozenset()
 
 
 def _is_module(name: str) -> bool:
     *parents, last = name.split(".")
-    folder = PACKAGE.parent.joinpath(*parents)
     # exact names: Windows and macOS would find table.py for "Table"
-    return folder.is_dir() and bool({last, f"{last}.py"} & set(os.listdir(folder)))
+    return bool({last, f"{last}.py"} & _entries(ROOT.joinpath(*parents)))
 
 
-def _qt_free_files(package: str) -> list[Path]:
-    return sorted(
-        p for p in (PACKAGE / package).rglob("*.py") if not p.is_relative_to(WORKBENCH_UI)
-    )
+def _offenders(paths: Iterable[Path], forbidden: Iterable[str]) -> list[str]:
+    forbidden = tuple(forbidden)
+    for name in forbidden:  # a forbidden name that has moved forbids nothing
+        assert not name.startswith("chemsuite") or _is_module(name), f"nothing at {name}"
+    return [
+        f"{path.relative_to(ROOT).as_posix()}: {module}"
+        for path in paths
+        for module in sorted(_imported_modules(path))
+        if _within(module, forbidden)
+    ]
 
 
-def test_every_package_but_the_app_and_tools_is_qt_free() -> None:
-    """Default-deny: a new top-level package is Qt-free unless it is added to QT_PACKAGES."""
-    assert {"core", "qsar", "similarity", "macromolecule"} <= set(QT_FREE)
+# -- the applications and what they share ---------------------------------------------------------
 
 
-def test_qt_free_packages_do_not_import_qt_or_the_app() -> None:
-    offenders: list[str] = []
-    for package in QT_FREE:
-        for path in _qt_free_files(package):
-            for module in _imported_modules(path):
-                if any(
-                    module == bad or module.startswith(bad + ".") for bad in FORBIDDEN_FOR_QT_FREE
-                ):
-                    offenders.append(f"{path.relative_to(PACKAGE.parent).as_posix()}: {module}")
-    assert not offenders, "Qt-free package imports Qt or the GUI:\n" + "\n".join(offenders)
+def test_the_layout_is_the_agreed_one() -> None:
+    packages = {p.parent.name for p in PACKAGE.glob("*/__init__.py")}
+    assert packages == {"apps", "bridge", "ui", "chem", "core"}, "see docs/ARCHITECTURE.md"
+    assert {p.parent.name for p in PACKAGE.glob("apps/*/__init__.py")} == {a.id for a in APPS}
 
 
-#: Domain packages sit above core: core never imports them (chemsuite.io, which reads and
-#: writes files, sits above core and the sketcher, whose model lays out reactions it writes).
-DOMAIN = tuple(p for p in QT_FREE if p != "core")
-
-
-def _offenders(paths, forbidden) -> list[str]:
-    found = []
-    for path in paths:
-        for module in _imported_modules(path):
-            if any(module == bad or module.startswith(bad + ".") for bad in forbidden):
-                found.append(f"{path.relative_to(PACKAGE.parent).as_posix()}: {module}")
-    return found
-
-
-def test_core_imports_no_domain_package() -> None:
+def test_the_applications_never_import_each_other() -> None:
+    apps = [f"chemsuite.apps.{app.id}" for app in APPS]
     offenders = []
-    forbidden = [f"chemsuite.{p}" for p in DOMAIN]
-    for path in sorted((PACKAGE / "core").rglob("*.py")):
-        offenders += _offenders([path], forbidden)
-    assert not offenders, "core imports a package above it:\n" + "\n".join(offenders)
+    for app in apps:
+        offenders += _offenders(_files(app), [other for other in apps if other != app])
+    assert not offenders, "an application imports another:\n" + "\n".join(offenders)
 
 
-def test_the_app_never_imports_a_tool() -> None:
-    """Tools plug into the app (the registry in chemsuite.tools lists them); the app reaches a
-    tool only through its Tool declaration, never by importing it."""
-    found = []
-    for path in sorted((PACKAGE / "app").rglob("*.py")):
-        for module in _imported_modules(path):
-            if module.startswith("chemsuite.tools."):
-                found.append(f"{path.relative_to(PACKAGE.parent).as_posix()}: {module}")
-    assert not found, "app imports a tool:\n" + "\n".join(found)
+def test_shared_code_never_imports_an_application() -> None:
+    offenders = []
+    for package in SHARED:
+        offenders += _offenders(_files(package), ["chemsuite.apps"])
+    assert not offenders, "shared code imports an application:\n" + "\n".join(offenders)
 
 
-def test_importing_core_does_not_load_qt() -> None:
-    """Catches indirect imports the static scan cannot see (e.g. via a third-party module).
-    Covers core and the file formats above it."""
+#: What each shared package may use of the others: ``core`` is beneath them all.
+MAY_USE = {
+    "chemsuite.core": (),
+    "chemsuite.chem": ("chemsuite.core",),
+    "chemsuite.bridge": ("chemsuite.core",),
+    "chemsuite.ui": ("chemsuite.core", "chemsuite.chem"),
+}
+
+
+def test_the_shared_packages_point_down() -> None:
+    assert set(MAY_USE) == set(SHARED)
+    offenders = []
+    for package, below in MAY_USE.items():
+        above = [other for other in SHARED if other != package and other not in below]
+        offenders += _offenders(_files(package), above)
+    assert not offenders, "a shared package imports one above it:\n" + "\n".join(offenders)
+
+
+#: Shared though one application uses it: ``core.table`` stays whole until the shared chemistry
+#: gives plain data rather than a ``Table`` (ROADMAP 7.0l, S7), and then goes to the table.
+SHARED_BY_ONE = ("chemsuite.core.table",)
+
+
+def _units() -> list[str]:
+    """What is shared as one piece: a package of ``chem``, a module elsewhere."""
+    units = {".".join(_module(p).split(".")[:3]) for p in _files("chemsuite.chem")}
+    for package in SHARED:
+        if package != "chemsuite.chem":
+            units |= {_module(p) for p in _files(package) if p.name != "__init__.py"}
+    return sorted(units - {"chemsuite.chem"})
+
+
+def _reached(app: str) -> set[str]:
+    """Every module of chemsuite the application *app* uses, directly or not."""
+    seen: set[str] = set()
+    stack = [_module(p) for p in _files(app)]
+    while stack:
+        name = stack.pop()
+        if name in seen or not _within(name, ["chemsuite"]):
+            continue
+        seen.add(name)
+        path = ROOT.joinpath(*name.split("."))
+        path = path / "__init__.py" if path.is_dir() else path.with_suffix(".py")
+        if path.is_file():
+            stack += _imported_modules(path)
+    return seen
+
+
+def test_code_is_shared_only_when_two_applications_use_it() -> None:
+    reached = {app.id: _reached(f"chemsuite.apps.{app.id}") for app in APPS}
+    units = _units()
+    assert len(units) > 40
+    lonely = []
+    for unit in units:
+        users = [id for id, used in reached.items() if any(_within(m, [unit]) for m in used)]
+        if len(users) < 2 and not _within(unit, SHARED_BY_ONE):
+            lonely.append(f"{unit}: {', '.join(users) or 'nobody'}")
+    assert not lonely, "move into the one application that uses it:\n" + "\n".join(lonely)
+
+
+def _loaded(package: str, name: str) -> str:
+    """The modules under *name* that are loaded once everything in *package* is imported."""
     code = (
         "import pkgutil, importlib, sys\n"
-        "import chemsuite.core, chemsuite.io\n"
-        "for package in (chemsuite.core, chemsuite.io):\n"
-        "    for m in pkgutil.walk_packages(package.__path__, package.__name__ + '.'):\n"
-        "        importlib.import_module(m.name)\n"
-        "bad = sorted(n for n in sys.modules if n.split('.')[0] in ('PySide6', 'pyqtgraph'))\n"
-        "print(','.join(bad))\n"
+        f"package = importlib.import_module({package!r})\n"
+        "for m in pkgutil.walk_packages(package.__path__, package.__name__ + '.'):\n"
+        "    importlib.import_module(m.name)\n"
+        f"print(','.join(sorted(n for n in sys.modules if (n + '.').startswith({name + '.'!r}))))"
     )
-    result = subprocess.run(
-        [sys.executable, "-c", code], capture_output=True, text=True, check=True
-    )
-    assert result.stdout.strip() == "", f"core loaded Qt modules: {result.stdout.strip()}"
+    run = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
+    return run.stdout.strip()
 
 
-#: The workbench's Qt layer uses the app's shell, widgets and 3D base, never the table window
-#: or a tool.
-WORKBENCH_UI_FORBIDDEN = ("chemsuite.app.document", "chemsuite.app.table", "chemsuite.tools")
+def test_an_application_never_loads_another() -> None:
+    """Catches what the static scan cannot see: a module loaded by its name."""
+    assert _loaded(VIEWER, TABLE) == ""
+    assert _loaded(TABLE, VIEWER) == ""
 
 
-def test_the_workbench_reaches_the_table_only_through_the_bridge() -> None:
-    """The workbench UI and its engine never import the table (they read proteins through an
-    AssetHost, rows through a LinkedRow), nor the UI the table window or a tool."""
-    paths = sorted(WORKBENCH_UI.rglob("*.py"))
-    offenders = _offenders(paths, (*WORKBENCH_UI_FORBIDDEN, "chemsuite.core.table"))
-    engine = sorted(
-        p for p in (PACKAGE / "macromolecule").rglob("*.py") if not p.is_relative_to(WORKBENCH_UI)
-    )
-    offenders += _offenders(engine, ["chemsuite.core.table"])
-    assert not offenders, "the workbench reaches past its bridge:\n" + "\n".join(offenders)
+# -- Qt -------------------------------------------------------------------------------------------
 
 
-#: The viewer's modules that may know the table: the host and bridge it supplies, the entries in
-#: its menus, and the ligands its own tools ask for.
-TABLE_SIDE = ("table_host.py", "entries.py", "ligand_refs.py")
+def test_everything_but_the_named_parts_is_qt_free() -> None:
+    """Default-deny: a new package is Qt-free unless it is added to QT_PARTS."""
+    for part in QT_PARTS:
+        _files(part)
+    paths = [p for p in _files("chemsuite") if not _within(_module(p), QT_PARTS)]
+    free = {_module(p) for p in paths}
+    assert {"chemsuite.core.table", "chemsuite.chem.io", f"{TABLE}.qsar", f"{VIEWER}.look",
+            "chemsuite.bridge.messages"} <= free  # fmt: skip
+    offenders = _offenders(paths, (*QT, *QT_PARTS))
+    assert not offenders, "Qt-free code imports Qt or a window:\n" + "\n".join(offenders)
 
 
-def test_the_viewers_commands_know_the_table_only_as_a_bridge() -> None:
-    """The commands work through a ViewerContext and its Bridge, never a ToolContext or the
-    table itself: that is what lets the viewer become an application of its own."""
-    commands = PACKAGE / "tools" / "macromolecule"
-    paths = [p for p in sorted(commands.rglob("*.py")) if p.name not in TABLE_SIDE]
-    offenders = _offenders(paths, ("chemsuite.app.document", "chemsuite.app.table",
-                                   "chemsuite.core.table", "chemsuite.plotting"))  # fmt: skip
-    assert len(paths) > 40 and not offenders, "a viewer command reaches the table:\n" + "\n".join(
-        offenders
-    )
+def test_importing_the_shared_qt_free_code_does_not_load_qt() -> None:
+    """Catches indirect imports the static scan cannot see (e.g. via a third-party module)."""
+    for package in ("chemsuite.core", "chemsuite.chem.io"):
+        for name in ("PySide6", "pyqtgraph"):
+            assert _loaded(package, name) == "", f"{package} loads {name}"
 
 
-def test_the_simulation_side_never_loads_the_engines_or_the_table() -> None:
-    """chemsuite.macromolecule.simulate describes systems and talks to a worker in OpenMM's own
-    interpreter: it never imports OpenMM or OpenFF (they are not in the app's interpreter), the
-    table, or the workbench UI."""
-    paths = sorted((PACKAGE / "macromolecule" / "simulate").rglob("*.py"))
-    forbidden = ("openmm", "openff", "openmmforcefields", "torch", "chemsuite.core.table",
-                 "chemsuite.macromolecule.ui")  # fmt: skip
-    offenders = _offenders(paths, forbidden)
-    assert paths and not offenders, "chemsuite.macromolecule.simulate imports:\n" + "\n".join(
-        offenders
-    )
+# -- inside the applications ----------------------------------------------------------------------
 
-
-def test_the_generative_side_never_loads_reinvent_or_torch() -> None:
-    """chemsuite.generate writes REINVENT's config and drives its command line in REINVENT's own
-    interpreter: it never imports REINVENT or torch (neither is in the app's interpreter), and it
-    never touches the table — the tool builds that from the columns it is handed."""
-    paths = sorted((PACKAGE / "generate").rglob("*.py"))
-    forbidden = ("reinvent", "torch", "chemsuite.core.table", "chemsuite.macromolecule.ui")
-    offenders = _offenders(paths, forbidden)
-    assert paths and not offenders, "chemsuite.generate imports:\n" + "\n".join(offenders)
-
-
-def test_only_the_bridge_imports_the_workbench_ui() -> None:
-    """The engine (the rest of chemsuite.macromolecule) and the app never import the workbench UI;
-    the table side opens it through its bridge, chemsuite.tools.macromolecule."""
-    bridge = PACKAGE / "tools" / "macromolecule"
-    found = []
-    for path in sorted(PACKAGE.rglob("*.py")):
-        if not (path.is_relative_to(WORKBENCH_UI) or path.is_relative_to(bridge)):
-            found += _offenders([path], ["chemsuite.macromolecule.ui"])
-    assert not found, "imports the workbench UI from outside its bridge:\n" + "\n".join(found)
-
-
-#: The application's layers, lowest first: a subpackage of chemsuite.app imports only its own
-#: package and those in lower layers. ``app/main.py``, the entry point, sits above them all.
-APP_LAYERS = (
-    ("shell", "render3d"),  # what every window uses; the 3D base
-    ("widgets",),  # shared widgets
-    ("sketcher", "plots", "viewer"),  # editors and panels any window opens
-    ("table",),  # the table view and its filters
+#: The Qt layers, lowest first: a package imports only its own and those in lower layers. The
+#: table's tools plug in at the top (their registry lists them by name); its ``main`` is above all.
+UI_LAYERS = (("shell", "render3d"), ("widgets",))
+TABLE_LAYERS = (
+    ("widgets",),
+    ("sketcher", "plots", "browser"),  # editors and panels any window opens
+    ("grid",),  # the table view and its filters
     ("document",),  # the table window, which assembles all of the above
+    ("tools",),
 )
 
 
-def test_the_app_layers_point_down() -> None:
-    rank = {name: i for i, layer in enumerate(APP_LAYERS) for name in layer}
-    app = PACKAGE / "app"
-    assert {p.name for p in app.iterdir() if (p / "__init__.py").is_file()} == set(rank), (
-        "add the new chemsuite.app subpackage to APP_LAYERS"
-    )
+def _points_down(package: str, layers: tuple[tuple[str, ...], ...]) -> None:
+    rank = {f"{package}.{name}": i for i, layer in enumerate(layers) for name in layer}
     offenders = []
     for name, own in rank.items():
-        for path in sorted((app / name).rglob("*.py")):
-            for module in _imported_modules(path):
-                parts = module.split(".")
-                if parts[:2] != ["chemsuite", "app"] or len(parts) < 3 or parts[2] == name:
-                    continue
-                if parts[2] in rank and rank[parts[2]] >= own:
-                    offenders.append(f"{path.relative_to(PACKAGE.parent).as_posix()}: {module}")
-    assert not offenders, "imports a chemsuite.app layer at or above its own:\n" + "\n".join(
-        offenders
-    )
+        above = [other for other, i in rank.items() if i >= own and other != name]
+        offenders += _offenders(_files(name), above)
+    registry = f": {TABLE}.tools"  # it only lists the tools by name
+    offenders = [found for found in offenders if not found.endswith(registry)]
+    assert not offenders, "imports a layer at or above its own:\n" + "\n".join(offenders)
+
+
+def test_the_qt_layers_point_down() -> None:
+    folders = {p.parent.name for p in (PACKAGE / "ui").glob("*/__init__.py")}
+    assert folders == {name for layer in UI_LAYERS for name in layer}, "add it to UI_LAYERS"
+    table = {p.removeprefix(f"{TABLE}.") for p in QT_PARTS if p.startswith(f"{TABLE}.")}
+    assert table - {"main"} == {name for layer in TABLE_LAYERS for name in layer}
+    _points_down("chemsuite.ui", UI_LAYERS)
+    _points_down(TABLE, TABLE_LAYERS)
+
+
+def test_the_viewers_layers_point_down() -> None:
+    """The viewer's engine never imports its windows, nor these its commands."""
+    offenders = _offenders(_files(f"{VIEWER}.ui"), [f"{VIEWER}.commands", f"{VIEWER}.main"])
+    offenders += _offenders(_files(f"{VIEWER}.commands"), [f"{VIEWER}.main"])
+    assert not offenders, "the viewer's layers:\n" + "\n".join(offenders)
+
+
+def test_the_viewer_knows_the_table_only_as_a_bridge() -> None:
+    """It reads proteins through an AssetHost and rows through the Bridge's plain values, never
+    a table: that is what lets it run without one."""
+    offenders = _offenders(_files(VIEWER), ["chemsuite.core.table"])
+    assert not offenders, "the viewer reaches past its bridge:\n" + "\n".join(offenders)
+
+
+def test_the_bridge_carries_no_table() -> None:
+    offenders = _offenders(_files("chemsuite.bridge"), ["chemsuite.core.table"])
+    assert not offenders, "the bridge knows the table:\n" + "\n".join(offenders)
+
+
+def test_the_simulation_side_never_loads_the_engines() -> None:
+    """The viewer's ``simulate`` describes systems and talks to a worker in OpenMM's own
+    interpreter: it never imports OpenMM or OpenFF, which are not in the app's interpreter."""
+    engines = ("openmm", "openff", "openmmforcefields", "torch")
+    offenders = _offenders(_files(f"{VIEWER}.simulate"), engines)
+    assert not offenders, "the simulation side imports:\n" + "\n".join(offenders)
+
+
+def test_the_generative_side_never_loads_reinvent_or_torch() -> None:
+    """The table's ``generate`` writes REINVENT's config and drives its command line in REINVENT's
+    own interpreter: it never imports REINVENT or torch (neither is in the app's interpreter), and
+    it never touches the table: the tool builds that from the columns it is handed."""
+    forbidden = ("reinvent", "torch", "chemsuite.core.table")
+    offenders = _offenders(_files(f"{TABLE}.generate"), forbidden)
+    assert not offenders, "generate imports:\n" + "\n".join(offenders)

@@ -38,8 +38,8 @@ of which is written or fetched. **H5 (matching in the pocket) is next.**
 ## Context
 
 Nothing 3D exists today. The only pharmacophore code in the app is the Gobbi **2D** fingerprint
-(`analysis/fingerprints.py`, a Similarity Search method) and RDKit's unexposed "color" features
-inside `superpose/shape.py`. The chemist cannot write down what a pocket wants.
+(`apps/table/analysis/fingerprints.py`, a Similarity Search method) and RDKit's unexposed "color" features
+inside `apps/table/superpose/shape.py`. The chemist cannot write down what a pocket wants.
 
 What this project gives them: work a pharmacophore out **in the pocket** — features from a bound
 ligand's real interactions, receptor-side features and exclusion volumes from the pocket itself,
@@ -50,8 +50,8 @@ it, and take it to MOE or Schrödinger.
 - **Viewer first, screen next.** This project is generation, editing, portability and in-pocket
   matching. The table- and library-wide screen (§6 Tier 2, a `pharm3d` method in Similarity
   Search beside shape and field) is the next project and is not built here.
-- **chemsuite's own engine, CDPKit as the bar.** A Qt-free `chemsuite/pharmacophore/` on numpy,
-  scipy and numba, reusing `macromolecule/chem/interactions.Features` and RDKit for perception
+- **chemsuite's own engine, CDPKit as the bar.** A Qt-free `chemsuite/apps/viewer/pharmacophore/` on numpy,
+  scipy and numba, reusing `apps/viewer/chem/interactions.Features` and RDKit for perception
   only. CDPKit (LGPL-2.1) is already a per-platform dependency for CONFORGE, but it has **no
   wheel on Windows 3.11 or 3.13, macOS Intel, or Linux arm**, so it is a benchmark comparator,
   never the engine. This is how the MSA aligner, the pKa model and the QSAR engine were decided.
@@ -115,7 +115,7 @@ the file carries no licence header, but the RDKit repository is BSD-3 — it shi
 with PDB2PQR's). Charged groups are decided with chemsuite's own ionisation and pKa code rather
 than static SMARTS where that applies.
 
-A **receptor-based** hypothesis needs no new perception: `macromolecule/chem/interactions.py`
+A **receptor-based** hypothesis needs no new perception: `apps/viewer/chem/interactions.py`
 already finds hydrogen bonds, salt bridges, π-stacking, cation–π, hydrophobic contacts, halogen
 bonds, metal contacts and water bridges on PLIP's geometry, with ring normals and donor/acceptor
 directions in hand. A hypothesis is a map from each interaction kind to a feature type, placed on
@@ -170,15 +170,15 @@ the speed of RDKit's Pharm3D; apo-pocket methods; Pharmit's exclusion-sphere JSO
 
 | Need | Reuse |
 |---|---|
-| Donor/acceptor/charge/aromatic/hydrophobe/halogen/metal perception, protein **and** ligand | `macromolecule/chem/interactions.py`: `Features`, `features()`, `_points_at` (the lone-pair/H direction a projected point needs), `_ring_geometry` (centre and normal), `_heavy_neighbours`, `_Hydrogens` |
+| Donor/acceptor/charge/aromatic/hydrophobe/halogen/metal perception, protein **and** ligand | `apps/viewer/chem/interactions.py`: `Features`, `features()`, `_points_at` (the lone-pair/H direction a projected point needs), `_ring_geometry` (centre and normal), `_heavy_neighbours`, `_Hydrogens` |
 | The interactions a receptor-based hypothesis is built from | `interactions.find()`, `ligand_query()`, `NAMES`, `COLOURS`, the PLIP cut-offs |
 | A ligand as an RDKit molecule with bond orders and `uid` back-mapping | `chem/ligands.to_mol()` |
-| Rigid fit and RMSD | `superpose/kabsch.py` (`fit`, `best_fit`, `rmsd`); the numba kernel style of `macromolecule/align/kernels.py` |
-| Conformers | `conformers/defaults.default_settings()` — never invent settings |
-| Charged state at a pH | `chemsuite/ionisation` |
-| State kept with the document | `macromolecule/workspace/poses.py` beside `workspace.py`'s optional `capture()` keys, and `workspace/file.py::remap` |
-| Drawing | `ui/view.py::set_mesh(..., transparent=True)` (the `blend` pass exists; no new shader), `look/mesh.py` (`join`, `look`, `dashes`), `ui/overlay.py` with `molview/camera.Camera.project` for labels |
-| Panel, menu, dialog | `ui/poses.py` (`ToolPanel`), `ui/menubar.py` command keys, `tools/macromolecule/dock/dock_dialog.py` on `app/widgets/dialogs/kit.py` |
+| Rigid fit and RMSD | `superpose/kabsch.py` (`fit`, `best_fit`, `rmsd`); the numba kernel style of `apps/viewer/align/kernels.py` |
+| Conformers | `chem/conformers/defaults.default_settings()` — never invent settings |
+| Charged state at a pH | `chemsuite/chem/ionisation` |
+| State kept with the document | `apps/viewer/workspace/poses.py` beside `workspace.py`'s optional `capture()` keys, and `workspace/file.py::remap` |
+| Drawing | `ui/view.py::set_mesh(..., transparent=True)` (the `blend` pass exists; no new shader), `look/mesh.py` (`join`, `look`, `dashes`), `ui/overlay.py` with `chem/molview/camera.Camera.project` for labels |
+| Panel, menu, dialog | `ui/poses.py` (`ToolPanel`), `ui/menubar.py` command keys, `apps/viewer/commands/dock/dock_dialog.py` on `ui/widgets/dialogs/kit.py` |
 | Per-item cancel | `core/jobs` `Cancelled(partial)` with `ctx.run(..., keep_partial=True)` |
 
 ## Phases (each one a commit on `dev`, usable on its own)
@@ -199,16 +199,16 @@ the speed of RDKit's Pharm3D; apo-pocket methods; Pharmit's exclusion-sphere JSO
   2. **agreement:** the hit set on a small library matches CDPKit's, and any difference is
      reported, not hidden;
   3. **enrichment:** ROC-AUC and EF1% on the ten targets beat the shape-only baseline
-     (`superpose/shape.py`) and come within a stated margin of CDPKit;
+     (`apps/table/superpose/shape.py`) and come within a stated margin of CDPKit;
   4. **speed:** conformers matched per second per core, against G3PS's published ratios.
 - The licence decisions go in CLAUDE.md "Decided".
 
-### H1: the Qt-free engine, `chemsuite/pharmacophore/`
+### H1: the Qt-free engine, `chemsuite/apps/viewer/pharmacophore/`
 - `model.py`: `Feature` (type, centre, tolerance, optional direction and angle, weight,
   optional, disabled, provenance), `Exclusion` (centre, radius), `Hypothesis` (name, features,
   exclusions, how it was made, what it came from), versioned `to_json`/`from_json`.
 - `data/features.json` and `perceive.py`: SMARTS perception for a ligand or a conformer, with
-  charged groups from `chemsuite/ionisation` where a pH decides them.
+  charged groups from `chemsuite/chem/ionisation` where a pH decides them.
 - `receptor.py`: a hypothesis from a complex. Each interaction `find()` reports becomes a feature
   on the **ligand** side — hydrogen bond → D or A with its direction, salt bridge → P or N,
   π-stacking and cation–π → R with the ring normal, hydrophobic contact → H, halogen bond → XB
@@ -221,19 +221,19 @@ the speed of RDKit's Pharm3D; apo-pocket methods; Pharmit's exclusion-sphere JSO
   alignment, and partial matching (match *n* of *m*, features marked optional). Returns the
   transform, the feature pairing and the fit score.
 - `score.py`: the fit score (ours, documented where defined) and the enrichment metrics.
-- Tests mirror the code in `tests/pharmacophore/`; the package joins the Qt-free list in
+- Tests mirror the code in `tests/apps/viewer/pharmacophore/`; the package joins the Qt-free list in
   `tests/test_import_boundaries.py`.
 
 ### H2: kept with the document, listed and drawn
-- `macromolecule/workspace/pharmacophores.py`: the store, saved as JSON under a new optional
+- `apps/viewer/workspace/pharmacophores.py`: the store, saved as JSON under a new optional
   `"pharmacophores"` key of `MacromoleculeWorkspace.capture()`, with a `pharmacophoresChanged`
   event, `_changes += 1` on every change, hypotheses whose protein has gone dropped on the way
   out, and an entry in `workspace/file.py::remap` so session files remap ids.
   **`workspace/session.py` is at 994 of its 1,000-line budget: nothing new goes in it.**
-- `macromolecule/look/pharmacophore.py`, with an icosphere and a cone added to `look/mesh.py`:
+- `apps/viewer/look/pharmacophore.py`, with an icosphere and a cone added to `look/mesh.py`:
   feature spheres (translucent, colored by type), direction cones and exclusion spheres, as one
   mesh.
-- `macromolecule/ui/pharmacophores.py`: a `ToolPanel` listing hypotheses and their features
+- `apps/viewer/ui/pharmacophores.py`: a `ToolPanel` listing hypotheses and their features
   (type, label, tolerance, optional, weight), shown or hidden per hypothesis and per feature;
   the selected row lights up in 3D. Type labels ride the existing `QPainter` overlay.
 - One `PHARMACOPHORE` command key in `ui/menubar.py`'s `_tools()`, a branch in `ui/tree.py`, and
@@ -246,7 +246,7 @@ See the status at the top of this file: the store, the drawing and the panel are
 differences from the bullets above listed there.
 
 ### H3: building and editing it in the pocket
-**Tools ▸ Pharmacophore…** (`tools/macromolecule/pharmacophore/pharmacophore_dialog.py` on the dialog kit,
+**Tools ▸ Pharmacophore…** (`apps/viewer/commands/pharmacophore/pharmacophore_dialog.py` on the dialog kit,
 with the engine calls in `pharmacophore.py` beside it, opened from `tool.py`'s `commands`):
 - **From**: the focused ligand's interactions (receptor-based), the current row's 3D ligand, or
   the selection in the viewer. **Exclusion volumes** from the pocket, with a radius.
@@ -290,7 +290,7 @@ with the engine calls in `pharmacophore.py` beside it, opened from `tool.py`'s `
 - `ui/panel.py` grew by one re-export line and `workspace/session.py` not at all.
 
 ### H4: portability — `.ph4` and `.pml`
-- `pharmacophore/formats/ph4.py` and `formats/pml.py`, each reading **and** writing, clean-room
+- `apps/viewer/pharmacophore/formats/ph4.py` and `formats/pml.py`, each reading **and** writing, clean-room
   from the format facts above.
 - Export and Import in the viewer's File menu. Our own reader is the acceptance test.
 - The user guide states that MOE, Phase and LigandScout round trips are unverified.
@@ -304,16 +304,16 @@ The plan's own table above was incomplete in ways that mattered, and that file s
 
 Where it differs from the bullets above:
 
-- **`chemsuite/pharmacophore/formats/`** is a subpackage, not two loose modules: `ph4.py`,
+- **`chemsuite/apps/viewer/pharmacophore/formats/`** is a subpackage, not two loose modules: `ph4.py`,
   `pml.py` and an `__init__.py` that dispatches on the suffix, holds the file-dialog filters and
-  writes LF-only through `chemsuite.io.formats.atomic_write` (the viewer's own
+  writes LF-only through `chemsuite.chem.io.formats.atomic_write` (the viewer's own
   `protein_io.write_text` has no `newline=`, so it writes CRLF on Windows).
 - **Export is `File ▸ Export Pharmacophore ▸ <name>`**, a submenu of what the document keeps,
   and `Import Pharmacophore…` beside it (the user's call, 2026-12-08). It needs neither the
   Pharmacophores panel open nor a selection.
-- **No bridge and no new command key.** `macromolecule/ui/pharmacophore_files.py` does the
+- **No bridge and no new command key.** `apps/viewer/ui/pharmacophore_files.py` does the
   whole job: the viewer already holds the store and may import the Qt-free engine, so
-  `tools/macromolecule` is untouched and Import reuses the existing `PHARMACOPHORES` command to
+  `apps/viewer/commands` is untouched and Import reuses the existing `PHARMACOPHORES` command to
   open the panel. It sits beside `save_structures`/`save_selection`, reports through
   `panel.status`, and takes an explicit *path* so a test skips the dialog.
 - **An import lands on the protein in hand** (the focused ligand's, or the only one shown) with
@@ -343,8 +343,8 @@ Where it differs from the bullets above:
 
 Decided with the user (2026-12-08). **Tools ▸ Pharmacophores** opens the panel, not the
 build dialog. The dialog moves to the panel's **Build…** button. Every ligand the viewer draws
-shows **annotation points** (`pharmacophore/annotate.py`, Qt-free; the bridge is
-`tools/macromolecule/pharmacophore/annotations.py`). Several ligands are annotated at once,
+shows **annotation points** (`apps/viewer/pharmacophore/annotate.py`, Qt-free; the bridge is
+`apps/viewer/commands/pharmacophore/annotations.py`). Several ligands are annotated at once,
 which is the groundwork for a consensus tool. Clicking a point adds its feature to the
 chosen pharmacophore if that one is kept on the clicked ligand's protein; otherwise it starts a
 new one there (`FROM_MANUAL`).
@@ -361,7 +361,7 @@ new one there (`FROM_MANUAL`).
   one-neighbor atom's bisector is its bond axis, while a hydroxyl's partner sits about 70° off
   it. Free rotors (hydroxyl, thiol, ammonium, primary amine) get no projected point. A carbonyl,
   carboxylate or nitro oxygen and an sp2 NH₂ get two, at 120° from the bond in the substituent
-  plane. The gate (`tests/pharmacophore/test_annotate.py`, 80U in 5GNK) is that every protein
+  plane. The gate (`tests/apps/viewer/pharmacophore/test_annotate.py`, 80U in 5GNK) is that every protein
   hydrogen-bond partner of a projecting atom lies inside the feature's cone. The 80U hinge
   bond runs 31° off the bisector, so a partner is not *on* the point.
 - **Met points only near a metal** (the user's call, 2026-12-08): perception puts ML on
@@ -391,8 +391,8 @@ features in 3D.
 
 ## Constraints to respect
 
-- `macromolecule/ui` never imports the table, `app.document` or a tool; only
-  `tools/macromolecule` knows both sides. The engine imports neither Qt nor `core.table`.
+- `apps/viewer/ui` never imports the table, `app.document` or a tool; only
+  `apps/viewer/commands` knows both sides. The engine imports neither Qt nor `core.table`.
 - No `getattr`/`hasattr` (the budget is full), no blind `except`, no `type: ignore`. Every new
   file under 1,000 lines; `workspace/session.py` (994) and `ui/panel.py` (732) must not grow.
 - No new dependency: numpy, scipy, numba and RDKit are already in.
@@ -406,7 +406,7 @@ features in 3D.
 - Per phase, the targeted run CI would pick:
   `pytest -n 8 --dist loadfile -q -rfE --tb=short $(python scripts/select_tests.py main)`, through
   the `test-runner` agent when it is more than a few files. Always included:
-  `tests/pharmacophore`, `tests/macromolecule`, `tests/tools/macromolecule`,
+  `tests/apps/viewer/pharmacophore`, `tests/apps/viewer`, `tests/apps/viewer/commands`,
   `tests/test_architecture.py`, `tests/test_import_boundaries.py`.
 - `ruff check` and `ruff format` on the touched paths only.
 - Formats: a round trip inside chemsuite, and a `.ph4` and `.pml` we wrote read back with every

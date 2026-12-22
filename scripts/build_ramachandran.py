@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Write ``chemsuite/macromolecule/prepare/data/ramachandran.json``: φ/ψ log-probability grids
+"""Write ``chemsuite/apps/viewer/prepare/data/ramachandran.json``: φ/ψ log-probability grids
 for the loop modeler (docs/LOOPS_PLAN.md L1), from the loop benchmark's training deposits.
 
 Four classes, as Lovell et al. (Proteins 2003, 50, 437) split them: general, Gly, Pro, and
@@ -45,7 +45,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts" / "review"))
 import loop_bench as lb  # noqa: E402
 
-OUT = ROOT / "chemsuite" / "macromolecule" / "prepare" / "data" / "ramachandran.json"
+OUT = ROOT / "chemsuite" / "apps" / "viewer" / "prepare" / "data" / "ramachandran.json"
 STEP = 10  # degrees
 B_MAX = 30.0  # Å²
 FLOOR = 1e-6  # probability added to every bin before normalizing

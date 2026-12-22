@@ -24,7 +24,7 @@ was decided to be needed (§6, tier 2) and is built.
 **All four gaps this roadmap opened with are closed** (re-checked against the code 2026-12-02):
 background work (§2: two lanes and the Jobs panel), logging (§3: the Logbook and the Log
 window), search (§4: structure, advanced and quick search with saved filter sets) and Settings
-(`app/shell/settings_dialog.py`, `settings_hub.py`, `custom_theme_dialog.py`, with the
+(`ui/shell/settings_dialog.py`, `settings_hub.py`, `custom_theme_dialog.py`, with the
 custom-theme editor). What is left is in §5 (the tools' remaining polish), §6 (the MolManager
 features still missing) and §7/§7a (the phased features).
 
@@ -124,7 +124,7 @@ substructure from SMILES, SMARTS or a drawing, exact match with or without stere
 above a threshold. The dialog closes on Search and the job runs in the background. Matches can be shown
 alone (as a filter card), selected, or added to a list. Substructure matches are highlighted in the
 table (Edit ▸ Clear Structure Highlighting). Speed: pattern fingerprints are cached per column, and
-the bench (`tests/analysis/test_bench_structure_search.py`) measures 0.5–0.9 s over 200k rows
+the bench (`tests/apps/table/analysis/test_bench_structure_search.py`) measures 0.5–0.9 s over 200k rows
 once they are cached. The first search of a column computes them (about 8 s at 200k rows). Not
 yet: nothing (structure filters are saved with the other filters, see item 4).
 
@@ -184,7 +184,7 @@ modified.
     2026-11-07.
   - ✅ Larger hover previews, done 2026-11-07.
   - ✅ "Copy as SMILES / image" (cell menu ▸ Copy As).
-- **Plots** (checked against `app/plots/spec.py` and `controls.py`, 2026-12-02)
+- **Plots** (checked against `apps/table/plots/spec.py` and `controls.py`, 2026-12-02)
   - ✅ Color-range controls (`color_range`, `size_range`, `point_sizes`, the color map and
     its reverse switch).
   - ✅ A density mode for 200k points (the **Density** kind, on `plotting.data.density_grid`).
@@ -192,27 +192,27 @@ modified.
   - Marker shapes, several Y columns and saved plot templates moved to §7.0j (plots to
     industry standard, 2026-12-10).
 - ✅ **Desirability curves** (done 2026-12-03): the MPO dialog and the campaign's objective grid
-  both draw the chosen row's curve under the grid (`app/widgets/curve_view.py`), over a histogram
+  both draw the chosen row's curve under the grid (`apps/table/widgets/curve_view.py`), over a histogram
   of the values it scores, with the mean and the share above 0.5. Every point of the curve drags
-  (the handle model is Qt-free, in `analysis/mpo.py`). Three S-curve shapes came with it —
+  (the handle model is Qt-free, in `apps/table/analysis/mpo.py`). Three S-curve shapes came with it —
   `sigmoid`, `reversesigmoid` and `doublesigmoid`, with a `steepness` — parameterized so `low`
   and `high` keep the meaning they have for `maximize`; they are still computed in chemsuite, not
   handed to REINVENT (`docs/generate/phase2.md`).
-- **Browser** (`tools/viewer/`, `app/viewer/panel.py`): it follows the table's current row, one
+- **Browser** (`apps/table/tools/viewer/`, `apps/table/browser/panel.py`): it follows the table's current row, one
   compound at a time. Still to do: **sort options, a size slider, and pinning compounds to
   compare them side by side.**
 - **SAR tools**
-  - ✅ MMP neighborhood map and transform ledger (the Matched Pairs panel, `sar/mmp.py`,
-    `sar/mmp_layout.py`, `tools/sar/mmp_panel.py`).
+  - ✅ MMP neighborhood map and transform ledger (the Matched Pairs panel, `apps/table/sar/mmp.py`,
+    `apps/table/sar/mmp_layout.py`, `apps/table/tools/sar/mmp_panel.py`).
   - ✅ An activity-cliff plot: Data ▸ SAR ▸ Activity Cliffs… draws DataWarrior's cliff map,
-    and SALI has its SAS map (`sar/sali.py`, `sar/cliff_depiction.py`).
+    and SALI has its SAS map (`apps/table/sar/sali.py`, `apps/table/sar/cliff_depiction.py`).
   - ✅ Free-Wilson proposals, added as rows ("Add Free-Wilson proposals",
-    `tools/sar/free_wilson_ui.py`); the design sheet MolManager's Design Studio implied is now
+    `apps/table/tools/sar/free_wilson_ui.py`); the design sheet MolManager's Design Studio implied is now
     the Design menu (§7.0i), so no separate sheet is planned.
 - **Similarity and clustering:** Cluster… has Butina, k-means and hierarchical
-  (`analysis/clustering.py`), ✅ sphere exclusion, Jarvis-Patrick, DBSCAN and HDBSCAN
-  (`analysis/cluster_methods.py`), and ✅ scaffold clustering (`analysis/scaffold_clusters.py`);
-  Diverse Subset… picks by MaxMin (`analysis/diversity.py`). Still to do: **a cluster
+  (`apps/table/analysis/clustering.py`), ✅ sphere exclusion, Jarvis-Patrick, DBSCAN and HDBSCAN
+  (`apps/table/analysis/cluster_methods.py`), and ✅ scaffold clustering (`apps/table/analysis/scaffold_clusters.py`);
+  Diverse Subset… picks by MaxMin (`apps/table/analysis/diversity.py`). Still to do: **a cluster
   browser** (representative compound plus members).
 
 ## 6. MolManager features not yet in chemsuite
@@ -224,30 +224,30 @@ says where it stands and, when it is built, where it lives.
 
 | Feature | Notes |
 |---|---|
-| Calculator / formula columns | **Done.** Tools ▸ Calculator… (`analysis/formula.py`, `tools/utilities/calculator.py`): a safe expression language over columns, with math and chemistry functions, recomputed when its inputs change. |
-| Potency standardization | **Done.** Tools ▸ Standardize Values… (`tools/utilities/standardize_units.py`): IC50, Ki or EC50 in any units to pIC50 / pKi, with unit detection. |
-| Structure preparation | **Done.** Chemistry ▸ Standardize… (`analysis/standardize.py`, `tools/standardize/`): metal disconnection, salt and solvent stripping to the largest organic fragment, neutralization, optional canonical tautomer (never one that loses drawn stereo), hydrogens. |
-| Scaffolds | **Done.** Bemis–Murcko and generic scaffolds as columns (`descriptors/scaffold.py`) and the scaffold tree (§7.0h, built 2026-11-25). |
+| Calculator / formula columns | **Done.** Tools ▸ Calculator… (`apps/table/analysis/formula.py`, `apps/table/tools/utilities/calculator.py`): a safe expression language over columns, with math and chemistry functions, recomputed when its inputs change. |
+| Potency standardization | **Done.** Tools ▸ Standardize Values… (`apps/table/tools/utilities/standardize_units.py`): IC50, Ki or EC50 in any units to pIC50 / pKi, with unit detection. |
+| Structure preparation | **Done.** Chemistry ▸ Standardize… (`apps/table/analysis/standardize.py`, `apps/table/tools/standardize/`): metal disconnection, salt and solvent stripping to the largest organic fragment, neutralization, optional canonical tautomer (never one that loses drawn stereo), hydrogens. |
+| Scaffolds | **Done.** Bemis–Murcko and generic scaffolds as columns (`apps/table/descriptors/scaffold.py`) and the scaffold tree (§7.0h, built 2026-11-25). |
 | Decomposition and enumeration | **Done 2026-11-14:** Chemistry ▸ Decompose (R-Group Decomposition, Fragments by BRICS or RECAP, Central Ring) and Chemistry ▸ Enumerate (Reaction Products with 28 named templates, R-Groups on a Core, Recombine Fragments). **2026-11-15:** Prepare Reagents turns reagents into substituents (13 kinds, the leaving group replaced by an attachment point). |
-| Documents | **Part done.** Notes is Tools ▸ Notepad (`tools/notepad/`, a document part with fonts, colors and lists), and Data ▸ Copy Shown Rows to New Document sends the shown rows, in view order, to a new document. **Still to do: Duplicate Document** (the row menu's Duplicate copies rows, not the document). |
-| Macros | **Not started.** Record and replay sequences of commands with their settings. The command registry (`app/shell/commands.py`) is the base for this; nothing records yet. |
-| Random utilities | **Done** for what is in the table: Tools ▸ Random ▸ Random Numbers… and Random Rows… (`analysis/random_values.py`, `tools/utilities/random_dialogs.py`). Random molecules from outside the table (ChEMBL, PubChem) belong to External data, Tier 2. |
-| QSAR, Auto QSAR | **Done** (planned 2026-11-23 in [QSAR_PLAN.md](QSAR_PLAN.md), built as chemsuite's own engine, not a port of MolManager's `qsar_models.py` / `auto_qsar*.py`): `chemsuite/qsar/` (`features`, `search`, `select`, `fit`, `zoo`, `conformal`, `neighbors`, `refine`, `splits`, `apply`, `export`) under Data ▸ QSAR ▸ Auto QSAR…, Apply Model…, Refine Model… and the QSAR Models panel (`tools/qsar/`). Models are `.csqm` archives applied in numpy; the app never loads a pickle. |
-| CoMSIA | **Not started.** MolManager's `comsia.py` (780 lines): 3D-QSAR fields on aligned conformers. Builds on Superpose for the alignment, and now on `chemsuite/qsar` for the fit. |
-| Sites of metabolism, CYP inhibition | **Sites of metabolism done 2026-11-18** (§7.0f, [SOM_PLAN.md](SOM_PLAN.md)): Chemistry ▸ Calculate ▸ Sites of Metabolism… on `chemsuite/metabolism/` — a gradient boosting machine over 34 RDKit atom descriptors and a nine-wide isoform one-hot. **CYP inhibition is phase C and is next:** `scripts/cyp/{fetch,curate,benchmark}.py` exist, but nothing is in `chemsuite/metabolism/` or the app yet. |
-| Structural alerts | **Done 2026-11-25:** Chemistry ▸ Calculate ▸ Structural Alerts… matches RDKit's FilterCatalog sets (PAINS, Brenk, NIH, ZINC, Glaxo, Dundee, BMS, MLSMR, Inpharmatica, SureChEMBL, LINT) and writes a count and a names column per set (`descriptors/alerts.py`, `tools/alerts/`). |
-| MMP neighborhood map and transform ledger | **Done 2026-11-18:** the Matched Pairs panel draws transformations and pairs with the change highlighted, and shows each transform with its count and mean activity change (`sar/mmp.py`, `sar/mmp_layout.py`, `tools/sar/mmp_panel.py`). |
+| Documents | **Part done.** Notes is Tools ▸ Notepad (`apps/table/tools/notepad/`, a document part with fonts, colors and lists), and Data ▸ Copy Shown Rows to New Document sends the shown rows, in view order, to a new document. **Still to do: Duplicate Document** (the row menu's Duplicate copies rows, not the document). |
+| Macros | **Not started.** Record and replay sequences of commands with their settings. The command registry (`ui/shell/commands.py`) is the base for this; nothing records yet. |
+| Random utilities | **Done** for what is in the table: Tools ▸ Random ▸ Random Numbers… and Random Rows… (`apps/table/analysis/random_values.py`, `apps/table/tools/utilities/random_dialogs.py`). Random molecules from outside the table (ChEMBL, PubChem) belong to External data, Tier 2. |
+| QSAR, Auto QSAR | **Done** (planned 2026-11-23 in [QSAR_PLAN.md](QSAR_PLAN.md), built as chemsuite's own engine, not a port of MolManager's `qsar_models.py` / `auto_qsar*.py`): `chemsuite/apps/table/qsar/` (`features`, `search`, `select`, `fit`, `zoo`, `conformal`, `neighbors`, `refine`, `splits`, `apply`, `export`) under Data ▸ QSAR ▸ Auto QSAR…, Apply Model…, Refine Model… and the QSAR Models panel (`apps/table/tools/qsar/`). Models are `.csqm` archives applied in numpy; the app never loads a pickle. |
+| CoMSIA | **Not started.** MolManager's `comsia.py` (780 lines): 3D-QSAR fields on aligned conformers. Builds on Superpose for the alignment, and now on `chemsuite/apps/table/qsar` for the fit. |
+| Sites of metabolism, CYP inhibition | **Sites of metabolism done 2026-11-18** (§7.0f, [SOM_PLAN.md](SOM_PLAN.md)): Chemistry ▸ Calculate ▸ Sites of Metabolism… on `chemsuite/apps/table/metabolism/` — a gradient boosting machine over 34 RDKit atom descriptors and a nine-wide isoform one-hot. **CYP inhibition is phase C and is next:** `scripts/cyp/{fetch,curate,benchmark}.py` exist, but nothing is in `chemsuite/apps/table/metabolism/` or the app yet. |
+| Structural alerts | **Done 2026-11-25:** Chemistry ▸ Calculate ▸ Structural Alerts… matches RDKit's FilterCatalog sets (PAINS, Brenk, NIH, ZINC, Glaxo, Dundee, BMS, MLSMR, Inpharmatica, SureChEMBL, LINT) and writes a count and a names column per set (`apps/table/descriptors/alerts.py`, `apps/table/tools/alerts/`). |
+| MMP neighborhood map and transform ledger | **Done 2026-11-18:** the Matched Pairs panel draws transformations and pairs with the change highlighted, and shows each transform with its count and mean activity change (`apps/table/sar/mmp.py`, `apps/table/sar/mmp_layout.py`, `apps/table/tools/sar/mmp_panel.py`). |
 
 **Tier 2: external tools or network access (optional, controlled by policy)**
 
 | Feature | Notes |
 |---|---|
 | Confab conformers | **Not started**, and no Open Babel code is in the tree. (CONFORGE is in: a Generator choice in Generate Conformers, from the optional `cdpkit` package.) |
-| Superpose conformers | **Done 2026-11-16:** Chemistry ▸ 3D ▸ Superpose (`chemsuite/superpose`) fits rows onto a row or a protein's ligand by MCS or a core, O3A, shape, shape + features (RDKit's `rdShapeAlign`) or field (our own Gaussian ESP overlap), keeps each row's best conformer and its scores, and the Browser shows the reference. Similarity Search carries the 3D methods beside the 2D ones (`similarity/shape3d.py`). |
+| Superpose conformers | **Done 2026-11-16:** Chemistry ▸ 3D ▸ Superpose (`chemsuite/apps/table/superpose`) fits rows onto a row or a protein's ligand by MCS or a core, O3A, shape, shape + features (RDKit's `rdShapeAlign`) or field (our own Gaussian ESP overlap), keeps each row's best conformer and its scores, and the Browser shows the reference. Similarity Search carries the 3D methods beside the 2D ones (`apps/table/similarity/shape3d.py`). |
 | 3D pharmacophore screen (the table side) | **Next, and the only part of the pharmacophore work still unplanned.** The engine, the store, the drawing, building and editing are done in the viewer (§7a 2, phases H0–H3); [PHARMACOPHORE_PLAN.md](PHARMACOPHORE_PLAN.md) names "the table and library screen" as **the next project**, deliberately outside H0–H6: screen the table or a library file by point alignment over each row's conformers, keeping the fit score and the aligned pose. Since 2026-12-21 it has a place waiting for it: **Chemistry ▸ Similarity ▸ Pharmacophore ▸**, which holds Gobbi 2D… today and is where the 3D screen goes. H5 scores one ligand, a row's conformers or a docking run's poses inside the viewer; it is not the table screen. |
 | External data: PubChem, ChEMBL, vendors, SureChEMBL patents, Open Reaction Database, SQL | **Not started.** Nothing in the tree talks to any of them. The SQL half has an approved plan — [DATABASE_PLAN.md](DATABASE_PLAN.md), File ▸ Import from Database, read-only DB-API 2.0, approved 2026-11-12 — and is the piece to build first. Network access stays off by default under policy; plain HTTPS REST calls, not MolManager's client libraries. |
-| Retrosynthesis | **Done:** Chemistry ▸ Retrosynthesis… and the Routes panel on `chemsuite/retro/` (`config`, `download`, `routes`, `runner`, `worker`), AiZynthFinder through its own interpreter with its path in Settings ([RETRO_PLAN.md](RETRO_PLAN.md)). |
-| Sketcher | **Done** ([SKETCHER_PLAN.md](SKETCHER_PLAN.md)): `chemsuite/sketch/` (layout, geometry, stereo, valence, abbreviations, templates, reactions, CTfile I/O) with `app/sketcher/` and Tools ▸ Sketcher…, non-modal, editing a structure cell in place (a cell's Edit in Sketcher…), drawing a query for structure search, and adding compounds. Original code; Ketcher's rules as a cited reference only. |
+| Retrosynthesis | **Done:** Chemistry ▸ Retrosynthesis… and the Routes panel on `chemsuite/apps/table/retro/` (`config`, `download`, `routes`, `runner`, `worker`), AiZynthFinder through its own interpreter with its path in Settings ([RETRO_PLAN.md](RETRO_PLAN.md)). |
+| Sketcher | **Done** ([SKETCHER_PLAN.md](SKETCHER_PLAN.md)): `chemsuite/chem/sketch/` (layout, geometry, stereo, valence, abbreviations, templates, reactions, CTfile I/O) with `apps/table/sketcher/` and Tools ▸ Sketcher…, non-modal, editing a structure cell in place (a cell's Edit in Sketcher…), drawing a query for structure search, and adding compounds. Original code; Ketcher's rules as a cited reference only. |
 
 **Tier 3: heavy add-ons (a separate optional install)**
 
@@ -266,7 +266,7 @@ says where it stands and, when it is built, where it lives.
 Closing the last document window shuts chemsuite down completely, whatever is in flight:
 - **The prompt** counts every job the user started, from every window, and names the
   background tasks that stop with them; background work alone stops without asking
-  (`app/shell/quitting.py`). A window closed while others stay open asks only about its own
+  (`ui/shell/quitting.py`). A window closed while others stay open asks only about its own
   document.
 - **Windows:** once the last document window has closed, every other top-level window (Log,
   Sketcher, tool windows, error reports) closes and the event loop ends.
@@ -282,7 +282,7 @@ Closing the last document window shuts chemsuite down completely, whatever is in
   token, `main.run_app` logs a forced exit, writes the audit `exit` record and ends the process
   without waiting (saves are atomic, so nothing is half-written).
 
-`tests/app/shell/test_exit.py` starts a stuck job, a busy pool worker, an external program with
+`tests/ui/shell/test_exit.py` starts a stuck job, a busy pool worker, an external program with
 a child of its own, background work, the Log and a tool window, closes the last window and
 checks that the app and every process it started are gone. It passes on Windows, and on
 2026-11-19 a scripted run docked eight ligands with the bundled Vina (four `vina.exe` at once):
@@ -290,7 +290,7 @@ closing the window mid-run ended the app in 0.4 s with no Vina left, and killing
 outright ended them too (the Job Object).
 
 Still to do, on macOS only: run `tests/core/test_children.py`, `tests/core/test_parallel.py`
-and `tests/app/shell/test_exit.py` (the process-group path has not run yet); by hand, dock
+and `tests/ui/shell/test_exit.py` (the process-group path has not run yet); by hand, dock
 several ligands, close the window mid-run and check Activity Monitor or `ps`; and check that
 ⌘Q from the application menu goes through the same prompt and shutdown.
 
@@ -299,7 +299,7 @@ several ligands, close the window mid-run and check Activity Monitor or `ps`; an
 Good drug-like conformers are essential to chemsuite: docking, 3D similarity, pharmacophores,
 superposition and the protein work all start from them. Today Chemistry ▸ Generate
 Conformers is RDKit's ETKDGv3 followed by MMFF94 (or UFF) optimisation
-(`chemsuite/conformers/etkdg.py`).
+(`chemsuite/chem/conformers/etkdg.py`).
 
 The goal is a generator that is **measurably better than that baseline at reproducing the
 bioactive conformation**: the pose of a ligand crystallised in its protein.
@@ -321,7 +321,7 @@ bioactive conformation**: the pose of a ligand crystallised in its protein.
     size.
 
   Compare against open generators (CONFORGE, OMEGA-like settings) where licences allow.
-- **Status (2026-11-14):** CONFORGE is wired in as an optional Generator (`conformers/conforge.py`,
+- **Status (2026-11-14):** CONFORGE is wired in as an optional Generator (`chem/conformers/conforge.py`,
   the `cdpkit` wheel; plan approved 2026-11-14). ETKDG stays the default until the benchmark
   (`scripts/review/conformer_bench.py`, `docs/conformers/bench.md`) is built and run. Wang et
   al. (JCIM 2023, 63, 6525) found ETKDG within 0.03–0.07 Å of OMEGA and ConfGenX at 1–250
@@ -339,7 +339,7 @@ bioactive conformation**: the pose of a ligand crystallised in its protein.
   stays available. It keeps partial results on cancel and runs in the process pool. The user
   guide states the benchmark numbers.
 - **Defaults moved to the benchmark's best (2026-12-01):** 50 conformers, energy window off,
-  in one Qt-free place (`conformers/defaults.py`) that Generate Conformers, shape alignment and
+  in one Qt-free place (`chem/conformers/defaults.py`) that Generate Conformers, shape alignment and
   docking all read. See the close-out below.
 
 **Closed 2026-12-01.** The item asked for a generator measurably better than ETKDGv3 + MMFF94
@@ -363,7 +363,7 @@ How each candidate step ended:
   a molecule there against 0.5 s at 10. RMSD pruning stays at 0.5 Å: without it ETKDG returns
   duplicates, and with it the MMFF clean-up is the more accurate of the two windowless ETKDG
   variants (0.773 against 0.796 Å at 50).
-- **Macrocycle-aware settings** — adopted (`conformers/conforge.py`, `MACROCYCLE_SAMPLES = 200`,
+- **Macrocycle-aware settings** — adopted (`chem/conformers/conforge.py`, `MACROCYCLE_SAMPLES = 200`,
   chosen on timing: CONFORGE's own 2,000 took 40–70 s on plain 13- and 18-membered rings, 200
   takes about 7 s). Not tuned for accuracy: Wang et al.'s Dataset I is drug-like and carries too
   few macrocycles to score them separately. A macrocycle benchmark of its own would be new work,
@@ -374,7 +374,7 @@ How each candidate step ended:
   population columns report.
 - **Correct protonation and tautomer states** — not pursued here. Standardize's Protonate and
   chemsuite pKa already set the state before conformers are generated, so this belongs to the
-  pKa and standardizing work (`chemsuite/ionisation`), not to the generator.
+  pKa and standardizing work (`chemsuite/chem/ionisation`), not to the generator.
 - **Solvent-aware or implicit-solvent minimization** — not pursued. It was a fix for gas-phase
   MMFF collapsing polar ligands, and the benchmark removed the reason by dropping the
   minimization step.
@@ -412,13 +412,13 @@ conformer quality; this item is about scale.
 
 **Done 2026-11-14:**
 - both plots are built (Data ▸ Plot ▸ Chemical Space Network and TMAP), on chemsuite's own
-  engine in `chemsuite/analysis/graphs` (no `tmap` dependency);
+  engine in `chemsuite/apps/table/analysis/graphs` (no `tmap` dependency);
 - the user guide has a section for each.
 
 **Done 2026-11-19** ([chemspace/bench.md](chemspace/bench.md)):
 - **MHFP6 as a fingerprint choice** for TMAP (ECFP4 stays the default; the network stays on
   ECFP4): RDKit's encoder, 256 MinHash values put straight into the forest
-  (`analysis/graphs/mhfp.py`). Encoding is its cost: about a minute for 50,000 compounds.
+  (`apps/table/analysis/graphs/mhfp.py`). Encoding is its cost: about a minute for 50,000 compounds.
 - **Above 49k**, on ChEMBL 37: 250,000 compounds in 52 s (before the layout change below;
   about 63 s since) and 1.2 GB on ECFP4, 82 s (plus 152 s of encoding) and 1.5 GB on MHFP6;
   the forest's candidates went to int32 to get there.
@@ -476,8 +476,8 @@ each starts in plan mode.
    settle the grid size, the RBF count and width, the regularization, and how far it scales
    (EM costs rows × nodes per step; 100k rows on a 25 × 25 grid is the first target).
 
-   **Map and landscapes built 2026-11-25** (`analysis/gtm.py`, `tools/space/gtm_ui.py`, the
-   GTM Landscape plot kind in `app/plots/gtm.py`). Defaults: 10 / 16 / 25 nodes per side below
+   **Map and landscapes built 2026-11-25** (`apps/table/analysis/gtm.py`, `apps/table/tools/space/gtm_ui.py`, the
+   GTM Landscape plot kind in `apps/table/plots/gtm.py`). Defaults: 10 / 16 / 25 nodes per side below
    300 / 3,000 / above, basis functions max(3, nodes/4) per side, width 1.0 × their spacing
    (Netlab), regularization 0.1 (ugtm), at most 100 EM iterations, stopping when the penalized
    log-likelihood per row and dimension gains < 1e-4. The map is a document asset (`gtm_map`,
@@ -501,9 +501,9 @@ each starts in plan mode.
      pIC50, say); clicking a node selects its compounds in the table, like any plot.
    - The pruning rules are reimplemented from the paper with tests (RDKit has no scaffold-tree
      builder; Scaffold Hunter's Java code is a reference only).
-   - Builds on the scaffold columns that already exist (`descriptors/scaffold.py`).
-   **Built 2026-11-25** (Data ▸ SAR ▸ Scaffold Tree…; `sar/scaffold_tree.py`,
-   `tools/sar/scaffold_tree_ui.py`): an expandable tree list whose counts and summaries
+   - Builds on the scaffold columns that already exist (`apps/table/descriptors/scaffold.py`).
+   **Built 2026-11-25** (Data ▸ SAR ▸ Scaffold Tree…; `apps/table/sar/scaffold_tree.py`,
+   `apps/table/tools/sar/scaffold_tree_ui.py`): an expandable tree list whose counts and summaries
    cover each node's whole branch. The rules follow ScaffoldGraph's (MIT, reference only);
    rule 7, which it leaves out, is chemsuite's own reading. Cross-checked against
    ScaffoldGraph 1.1.2 (`use_scheme_4=True`) on the 2,612 multi-ring scaffolds of 3,024
@@ -577,7 +577,7 @@ TIP3P by default, ff19SB + OPC offered; no in-app MMFF tier; the minimised coord
 model beside the prepared one; on by default when the worker is set; a native env with an
 optional WSL interpreter. M0 (the feasibility gates) passed on 2026-11-15
 ([simulate/m0-review.md](simulate/m0-review.md)); M1 (the Prepare fixes and
-`chemsuite/macromolecule/simulate`'s spec, build and result) and M2 (the OpenMM worker, its runner and the
+`chemsuite/apps/viewer/simulate`'s spec, build and result) and M2 (the OpenMM worker, its runner and the
 shared JSON-lines client) done the same day, as are M3 (the minimisation protocol and its
 measured result) and M4 (Minimise in Prepare and Protein ▸ Minimise…, each result a new
 protein). **M5, the benchmark,** splits: M5a is the minimization metrics on the
@@ -619,7 +619,7 @@ reimplementation and 17 MB of vendored weights impossible to justify against sci
 already a base dependency, and a model measured in kilobytes. The Hückel descriptors that first
 motivated the switch were measured and dropped too. Full record in [SOM_PLAN.md](SOM_PLAN.md).
 
-**The engine is in (2026-11-18).** `chemsuite/metabolism` holds the features, the trees walked in
+**The engine is in (2026-11-18).** `chemsuite/apps/table/metabolism` holds the features, the trees walked in
 numpy and the batch driver, with a 250 KB `som_gbm.npz` vendored in-tree — no download, no consent
 prompt, and no scikit-learn at run time (the export is refused unless the numpy path reproduces
 scikit-learn's probabilities, measured at 1.1e-16). Molecule-grouped over ten seeds it reaches
@@ -655,7 +655,7 @@ applicability-domain flag — and **dropped from the project on 2026-12-21** at 
 decision, together with ADMET (Tier 3 above). `chemsuite/permeability/`, its tool, its tests,
 its curation and training scripts and `PERMEABILITY_PLAN.md` are out of the repository, the two
 `.csqm` archives no longer ship, and the shipped-endpoint machinery they alone used
-(`chemsuite/qsar/shipped.py`, `chemsuite/tools/qsar/endpoint_dialog.py`) went with them. The
+(`chemsuite/apps/table/qsar/shipped.py`, `chemsuite/apps/table/tools/qsar/endpoint_dialog.py`) went with them. The
 models, scripts and plan are kept locally in `samples/permeability/`; git history holds the
 rest. What the work settled — that boosted trees over descriptors beat a D-MPNN at these set
 sizes, so **torch stays out of the app** — still stands and is why no neural endpoint is
@@ -682,7 +682,7 @@ zoo applied in numpy at ~13 ms a row, Uni-pKa, sites of metabolism, descriptors,
 alerts, medchem filters, and Vina with meeko. REINVENT's `ExternalProcess` component takes
 SMILES on stdin and JSON on stdout, so all of that scores an RL run **in chemsuite's own
 interpreter**: torch stays out of the app, GPL code stays out of REINVENT's environment, and
-one MPO profile renders twice — as the table column `tools/mpo` already produces and as a
+one MPO profile renders twice — as the table column `apps/table/tools/mpo` already produces and as a
 `[stage.scoring]` block. Generated molecules land as rows, so TMAP, GTM, SOM, PCoA, CSNs, the
 scaffold tree, activity cliffs and Free-Wilson all apply untouched; an RL run projected onto
 the training set's landscape answers whether it left the series.
@@ -709,9 +709,9 @@ and every run logs `ERROR: … prior has invalid hash` for a file that matches i
 — so a runner must never decide failure by finding `ERROR` in the log.
 
 **Phase 1 done 2026-12-01: Design ▸ Generate…** The **Design** menu exists, with Generate… in
-it. The Qt-free `chemsuite/generate` writes REINVENT's TOML and seed file, drives its command
+it. The Qt-free `chemsuite/apps/table/generate` writes REINVENT's TOML and seed file, drives its command
 line through a thin worker in REINVENT's own interpreter (`python -I -c`, through `wsl.exe -e`
-when configured that way) and reads the molecules back from the run's CSV; `chemsuite/tools/generate`
+when configured that way) and reads the molecules back from the run's CSV; `chemsuite/apps/table/tools/generate`
 is the only part that knows both the table and REINVENT. The four generators are offered, native
 and WSL interpreters are both supported with native preferred, and the priors download from
 Zenodo with every file checked against its published md5 and a pinned SHA-256 before it is kept.
@@ -719,13 +719,13 @@ A cancel asks the worker to stop, which SIGTERMs REINVENT, and keeps nothing: th
 showed that REINVENT opens its output file only once sampling has finished, so a cancelled
 sampling run has no molecules to keep (`7366ab3`; phase 3's staged learning will, since its CSV
 grows as it goes). **Checked against the real install on 2026-12-01**, all four generators
-sampling through `chemsuite/generate`, repeatable as `scripts/review/generate_check.py`.
+sampling through `chemsuite/apps/table/generate`, repeatable as `scripts/review/generate_check.py`.
 
 **Phase 2 done 2026-12-01: chemsuite is the objective** ([generate/phase2.md](generate/phase2.md)).
-`generate/objective.py` computes an endpoint from a bare SMILES — any descriptor-catalog key, a
+`apps/table/generate/objective.py` computes an endpoint from a bare SMILES — any descriptor-catalog key, a
 project's `.csqm` model, an alert set's count — and applies
-`analysis/mpo.py`'s own `Desirability` to it; `generate/score.py` is the scorer REINVENT runs in
-chemsuite's interpreter; `generate/stage.py` writes the staged-learning config, with chemsuite as
+`apps/table/analysis/mpo.py`'s own `Desirability` to it; `apps/table/generate/score.py` is the scorer REINVENT runs in
+chemsuite's interpreter; `apps/table/generate/stage.py` writes the staged-learning config, with chemsuite as
 **one ordinary `ExternalProcess` component** so REINVENT's own components can sit beside it. A
 real 25-step campaign on the WSL install learns (mean score 0.595 → 0.842) scored entirely by
 chemsuite, at **0.92 s a step of bridge** — about 7.7 minutes over a 500-step campaign — and
@@ -742,7 +742,7 @@ with every key the objective names.
 ([generate/phase3.md](generate/phase3.md)). A chemist builds an objective in the dialog's own grid
 — one row per endpoint, a descriptor, a `.csqm` model or an alert set, each
 with the MPO dialog's desirability curve and weight — picks a generator, steps and batch, and
-watches the score climb in the **Campaign** pane. `generate/learn.py` reads REINVENT's own
+watches the score climb in the **Campaign** pane. `apps/table/generate/learn.py` reads REINVENT's own
 per-step log line (which the worker has forwarded since phase 1) for the curve and its summary CSV
 for the molecules, best score first with duplicates collapsed; `runner.learn()` runs the campaign
 with progress and `keep_partial=True`, since a stopped campaign keeps both its molecules and its
@@ -755,7 +755,7 @@ drives the shipped `runner.learn()` instead of the worker by hand.
 
 **Phase 4 done 2026-12-02: Design ▸ Fine-tune… and the Models pane**
 ([generate/phase4.md](generate/phase4.md)) — the last planned phase. A chemist picks rows, and the
-generator learns them: `generate/tune.py` writes the transfer-learning config and splits the
+generator learns them: `apps/table/generate/tune.py` writes the transfer-learning config and splits the
 molecules (a tenth held back, seeded so the same rows split the same way), `runner.tune()` runs it
 with progress by epoch and keeps **the epoch REINVENT called best**, renamed over `model.prior`,
 deleting the other checkpoints — each is the size of the prior, and REINVENT writes one every save
@@ -809,7 +809,7 @@ comparable across filter choices.
    REINVENT's ReactionFilter wants *retro* reaction SMARTS (`product >> frag1.frag2`) while
    chemsuite's named Hartenfeller templates run forwards — a question for the user, not a
    conversion to invent. The components not offered, each with its reason, are in
-   `generate/components.py`'s `NOT_OFFERED`; SynthSense/CAZP against the AiZynthFinder
+   `apps/table/generate/components.py`'s `NOT_OFFERED`; SynthSense/CAZP against the AiZynthFinder
    environment chemsuite already configures is still open.
 2. **Several stages in a campaign** (curriculum learning). `[[stage]]` is a list upstream and its
    own examples ship `stage1_scoring.toml`/`stage2_scoring.toml`: tighten the objective, or swap
@@ -842,7 +842,7 @@ Done in this order. Each big phase (dose-response at least) starts in plan mode.
 1. ✅ **Log axes** (done 2026-12-10): X and Y of Scatter, Line and Density, a number
    Histogram's X and a Box Plot's values, saved with the plot (`PlotSpec.log_x`/`log_y`,
    `spec.LOG_AXES`). The renderers draw log₁₀ values (`plotting.data.xy`, `log_values`) and
-   the axis only labels them (`app/plots/log_axis.py`, decades as plain numbers); rows at or
+   the axis only labels them (`apps/table/plots/log_axis.py`, decades as plain numbers); rows at or
    below zero are left out and counted. Not on Bar (no baseline on a log axis) or the MedChem
    kinds (fixed axes, already logs).
 2. ✅ **Dose-response curves** (done 2026-12-11): a four-parameter Hill fit per compound on a log concentration
@@ -853,11 +853,11 @@ Done in this order. Each big phase (dose-response at least) starts in plan mode.
    (Plot ▸ Dose-Response, which follows the current row when nothing is selected) are done.
 3. ✅ **Heatmap kind** (done 2026-12-11): rows × columns of values (compounds × assays,
    selectivity panels), optionally clustered with dendrograms (Plot ▸ Heatmap,
-   `plotting/heatmap.py`, `app/plots/heatmap.py`); the Statistics correlation matrix is drawn
-   as one, ordered by 1 − |r| on request (`tools/statistics/matrix_plot.py`).
+   `apps/table/plotting/heatmap.py`, `apps/table/plots/heatmap.py`); the Statistics correlation matrix is drawn
+   as one, ordered by 1 − |r| on request (`apps/table/tools/statistics/matrix_plot.py`).
 4. ✅ **Observed vs predicted** (done 2026-12-11): the y = x line, ±0.5 and ±1 log-unit
    bands, n, R², RMSE and MAE, colored by applicability domain; Plot ▸ Observed vs Predicted
-   and the QSAR Models panel's Plot (`app/plots/obspred.py`, `plotting/agreement.py`).
+   and the QSAR Models panel's Plot (`apps/table/plots/obspred.py`, `apps/table/plotting/agreement.py`).
 5. **Small multiples (trellis)**: any 2D plot split into a grid by a text column, axes shared.
 6. **Error bars on Scatter and Line** (SD, SEM or 95% CI from replicates, or from a column);
    **several Y columns and a second Y axis**; **marker shapes** by a column (the last two
@@ -867,7 +867,7 @@ Done in this order. Each big phase (dose-response at least) starts in plan mode.
    (fixed range, reversed, number format); export to PDF with size and DPI, and copy to the
    clipboard; saved plot templates (from §5).
 8. **The high-value kinds**: points over the Box Plot (violin, strip, swarm); the scatter
-   matrix as a kind (`app/plots/pair_scatter.py` exists, not offered as one); parallel
+   matrix as a kind (`apps/table/plots/pair_scatter.py` exists, not offered as one); parallel
    coordinates, brushed and selectable.
 9. **The expected kinds**: waterfall; cumulative distribution and Q-Q; ROC, precision-recall
    and enrichment curves; residuals and Bland-Altman; contour and 2D density surfaces; pie or
@@ -901,9 +901,8 @@ bridge that only passes information back and forth.
   so docking and a table job never queue behind each other; the viewer has a jobs indicator in its status bar and a Log
   button right of Sequence. A further application needs its own runner origin and a front.
   Each runner has its own worker processes, so both at full load share the processor cores.
-- **Still tying them together:** the viewer uses `chemsuite.app` (`shell`, `widgets`, `render3d`) and
-  `chemsuite.core`, which become the library both share (S6); the shared file readers, fingerprints
-  and descriptors return a table's own `Table`, so the viewer loads it too.
+- **Still tying them together:** the shared file readers return a table's own `Table`, so the viewer
+  loads those classes too (S7).
 - **Decided 2026-12-22** (the plan approved by the user):
   - *Files:* the viewer's document is the `.cspx` session file. A `.csd` holds no proteins; its
     rows keep the protein's name and a link to the session.
@@ -933,8 +932,8 @@ bridge that only passes information back and forth.
     (a closed document only refuses each call now).
   - **S5: two programs,** in two stages.
     - *Stage 1, done 2026-12-22: the viewer's program beside the one-program path.*
-      `chemsuite-viewer` runs with no table (`tools/macromolecule/program.py`, `viewer_host.py`;
-      the window is `macromolecule/ui/program.py`), with its own jobs, Settings, log files and
+      `chemsuite-viewer` runs with no table (`apps/viewer/main.py`, `viewer_host.py`;
+      the window is `apps/viewer/ui/program.py`), with its own jobs, Settings, log files and
       close prompt, and its panels saved in the `.cspx`. Settings are merged between programs
       and a session file is locked while open (`core/locks.py`). `meeting.py`: a viewer with no
       table waits for one, and a table starts a viewer or comes back to the one with its session
@@ -947,13 +946,15 @@ bridge that only passes information back and forth.
       Superpose take their ligands from the program; a command that needs a table offers to start
       one; the one-program path is gone. CI was skipped at the user's choice: macOS and Linux are
       untested. By hand: that each window comes to the front when the other asks.
-  - **S6: the suite's folders** (the layout agreed with the user 2026-12-22): `apps/table`,
+  - **S6, done 2026-12-22: the suite's folders** (the layout agreed with the user): `apps/table`,
     `apps/viewer`, later `apps/litextractor`; `bridge`; `ui` (shared Qt); `chem` (shared chemistry
     without Qt); `core`. Apps never import each other, shared code never imports an app, and code is
-    shared only when two apps use it; tests hold all three. Each app has a short manifest (name,
-    command, file types, Settings pages, what it offers and asks) in a fixed list: no dynamic
-    plugins, no separate packages. Moves only, with `scripts/move_modules.py`, while no other
-    session works here.
+    shared only when two apps use it; `tests/test_import_boundaries.py` holds all three. Each app
+    has a short manifest in a fixed list (`core/suite.py`): no dynamic plugins, no separate
+    packages. One change for the user: each program's Settings ▸ External lists only the programs
+    it runs (the viewer: OpenMM; the table: AiZynthFinder and REINVENT). Most chemistry packages
+    turned out to be the table's alone, and `pharmacophore` the viewer's: each moves to `chem` when
+    the other app comes to use it.
   - **S7: the shared chemistry gives plain data,** not a `Table`, so that the viewer stops loading
     the table's classes. Also left over: `ToolContext.add_window`, which only the viewer used.
 
@@ -970,7 +971,7 @@ Table**. Each phase is usable on its own and starts in plan mode.
 from CCD templates: the benchmark found gemmi's `prepare_topology` misses entries without CCP4
 monomers; PDBFixer and pdb2pqr are dropped). `propka` and `meeko` stay light pip dependencies (licences checked first).
 OpenMM and openfe run in an interpreter of their own, set in Settings ▸ External Tools and
-driven as a JSON-lines worker (the `retro/runner.py` pattern); there is no `chemsuite[protein]`
+driven as a JSON-lines worker (the `apps/table/retro/runner.py` pattern); there is no `chemsuite[protein]`
 pip extra.
 
 0. **Viewer and selection.** Done (see §7.0c).
@@ -1008,7 +1009,7 @@ pip extra.
    CDPKit keeps a ligand's whole feature set, ours is interaction-only, so gate 2 compares hit
    sets rather than hypotheses. **H1 done 2026-12-01**
    ([pharmacophore/h1-review.md](pharmacophore/h1-review.md)): the Qt-free
-   `chemsuite/pharmacophore` is the model (`model.py`, versioned JSON), SMARTS perception adapted
+   `chemsuite/apps/viewer/pharmacophore` is the model (`model.py`, versioned JSON), SMARTS perception adapted
    from RDKit's fdef (`perceive.py`, `data/features.json` with RDKit's BSD-3 licence), the
    receptor-based generator (`receptor.py`, a hypothesis in 0.05–0.08 s against CDPKit's
    0.15–0.92 s), G3PS's matcher (`match.py`) and the fit score with ROC-AUC, EF and BEDROC
@@ -1016,14 +1017,14 @@ pip extra.
    moved pose back to 1e-4 Å; gate 4 is 34–184 conformers a second on one core. Gates 2 and 3
    wait on a CDPKit-matcher screen and the DUD-E download. **H2 done 2026-12-02:** a
    pharmacophore is kept with the document in its protein's frame
-   (`macromolecule/workspace/pharmacophores.py`, saved under `pharmacophores`, remapped by
+   (`apps/viewer/workspace/pharmacophores.py`, saved under `pharmacophores`, remapped by
    session files and moved with its protein by Superpose in the same undo step), drawn in the
-   pocket as its own translucent layer (`macromolecule/look/pharmacophore.py`, with an
+   pocket as its own translucent layer (`apps/viewer/look/pharmacophore.py`, with an
    icosphere and a cone in `look/mesh.py`) and listed in **Tools ▸ Pharmacophores**
-   (`macromolecule/ui/pharmacophores.py`, shown or hidden per hypothesis and per feature, the
+   (`apps/viewer/ui/pharmacophores.py`, shown or hidden per hypothesis and per feature, the
    selection lit in 3D). No tree branch: the structure tree's children are selectable parts
    with include boxes, and a pharmacophore is neither. **H3 done 2026-12-02:** **Tools ▸
-   Pharmacophore…** (`tools/macromolecule/pharmacophore/pharmacophore_dialog.py`) builds one from the ligand
+   Pharmacophore…** (`apps/viewer/commands/pharmacophore/pharmacophore_dialog.py`) builds one from the ligand
    the pocket is showing — the focused ligand or the current row's pose — as the interactions it
    makes there (with exclusion volumes, their radius and reach now parameters), everything it
    could do, or only the part of it picked in the viewer; and every feature is edited in the
@@ -1032,7 +1033,7 @@ pip extra.
    (`ANY_DIRECTION`). **H4 done 2026-12-08:** a pharmacophore travels — **File ▸ Export
    Pharmacophore ▸ <name>** writes a MOE `.ph4` or a LigandScout `.pml` and **Import
    Pharmacophore…** reads either back onto the protein in hand
-   (`pharmacophore/formats/`, `macromolecule/ui/pharmacophore_files.py`). The grammars were
+   (`apps/viewer/pharmacophore/formats/`, `apps/viewer/ui/pharmacophore_files.py`). The grammars were
    researched and written down first ([pharmacophore/h4-formats.md](pharmacophore/h4-formats.md),
    every claim graded), each format drops the one type it has no name for (`.ph4` the halogen
    bond, `.pml` the metal) and says so, and **no vendor has read one of our files**: the
@@ -1042,12 +1043,12 @@ pip extra.
    abbreviations, and the build dialog behind **Build…**
    ([PHARMACOPHORE_PLAN.md](PHARMACOPHORE_PLAN.md), "Placing features by hand").
    The
-   receptor is prepared by `macromolecule/prepare` (phase 3's P1 is enough for docking).
+   receptor is prepared by `apps/viewer/prepare` (phase 3's P1 is enough for docking).
    - **Progress (2026-11-14):** Stage A is Prepare (phase 3's P4). Stage B: AutoDock Vina 1.2.7
      bundled for Windows, macOS and Linux with its licence and pinned hashes
-     (`macromolecule/dock/bin`, `scripts/fetch_vina.py`); the Qt-free engine `macromolecule/dock/` (box,
+     (`apps/viewer/dock/bin`, `scripts/fetch_vina.py`); the Qt-free engine `apps/viewer/dock/` (box,
      Meeko PDBQT, the Vina binary, many ligands with progress, cancel and finished ligands
-     kept); **Protein ▸ Dock…** and **Rescore Poses…** (`tools/macromolecule/dock/dock.py`,
+     kept); **Protein ▸ Dock…** and **Rescore Poses…** (`apps/viewer/commands/dock/dock.py`,
      `dock_dialog.py`). Redocking 80U into 5GNK puts the top pose 1.13 Å from the crystal's.
      **2026-11-15:** poses moved out of the table into the viewer's Poses panel (Copy to Table
      on request); every run kept and numbered with its scoring function, a rescore a run
@@ -1061,7 +1062,7 @@ pip extra.
      `PreparedRecord` does), the side chains go to Vina as their own PDBQT, and each pose
      carries where they ended up. Chosen in the Dock dialog from the viewer's selection, from
      the side chains reaching into the box (Gnina's `--flexdist`, capped at 8), or typed as
-     `A/MET 790` (`tools/macromolecule/dock/flexres.py`). Measured on 5GNK: the EGFR gatekeepers
+     `A/MET 790` (`apps/viewer/commands/dock/flexres.py`). Measured on 5GNK: the EGFR gatekeepers
      M790/M793/C797 move 2.9 Å from the crystal and 3.1 Å between poses. A pose is drawn with
      its side chains where Vina turned them; AutoDock merges a side chain's non-polar
      hydrogens away, so those are hidden rather than left behind. Pose JSON moved from a
@@ -1210,7 +1211,7 @@ pip extra.
    a column. gemmi, already a dependency, reads the maps. **Plan approved 2026-12-09** in
    [DENSITY_PLAN.md](DENSITY_PLAN.md), phases V0–V5; V0 (sources, measurements and proposed
    gates) is done, its gates approved 2026-12-10 in [density/v0-review.md](density/v0-review.md);
-   V1, the Qt-free engine (`chemsuite/macromolecule/density/`), is done and meets them;
+   V1, the Qt-free engine (`chemsuite/apps/viewer/density/`), is done and meets them;
    V2 and V3 (File ▸ Open Map… and Fetch Map…, Display ▸ Density, kept with the document) are
    done (2026-12-10); V4 (real-space correlation per ligand) is next.
 
@@ -1253,9 +1254,9 @@ What is left, in the order it is worth doing:
    protein editing** (§7a 4). Flexible side chains are done (2026-12-06).
 7. **The remaining small polish**: the Browser's sort, size and pinning, the cluster browser, Jarvis-Patrick and sphere
    exclusion; §6's Duplicate Document and Macros; §7.0h's PCoA; CoMSIA; Confab.
-   **Chrome done 2026-12-06:** every resizable gap is one width (`app/shell/metrics.py`, a
+   **Chrome done 2026-12-06:** every resizable gap is one width (`ui/shell/metrics.py`, a
    ratchet holds it: a splitter's handle was 4 px and a dock separator 6), and the workbench has
-   its own two-zone status strip (`app/widgets/status_strip.py`) — a protein's news at the left,
+   its own two-zone status strip (`apps/viewer/ui/status_strip.py`) — a protein's news at the left,
    the hovered atom at the right — with `tool.say()` routing a protein's news there and the
    table's to the window.
 8. **What REINVENT4 still does not expose** (§7.0i's audit of 2026-12-02), as the team asks for

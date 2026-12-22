@@ -30,7 +30,7 @@ Decided by the user in planning:
 
 ## What exists, and the gaps this plan must close
 
-- `prepare()` (`macromolecule/prepare/pipeline.py:93`) returns
+- `prepare()` (`apps/viewer/prepare/pipeline.py:93`) returns
   `Prepared(structure, states, report, choices, pka, population)`. `states` holds Amber-style
   labels (HID/HIE/HIP, ASH, GLH, LYN, TYM, CYM, "NH2") **but `res_name` is never changed**, and
   `prepare_dialog.py:168-176` throws `states`, `pka`, `population` and `choices` away: only the
@@ -44,7 +44,7 @@ Decided by the user in planning:
 - `ligands.to_mol` (`chem/ligands.py:77`) returns heavy atoms only, with the CCD's charges, not
   the chosen protomer. `ligand_sites._drawn` (`ligand_sites.py:132`) is the code that applies the
   structure's own H counts and charges; a public helper is missing.
-- `retro/runner.py` and `retro/worker.py` are the worker pattern to generalise: `Worker`,
+- `apps/table/retro/runner.py` and `apps/table/retro/worker.py` are the worker pattern to generalise: `Worker`,
   `worker_for`, `child_environment`, `probe`, and the `os.dup2(2, 1)` trick that keeps a
   library's prints out of the reply stream. Its protocol has **one reply per request and no
   in-flight progress**, which MD needs.
@@ -97,7 +97,7 @@ Each gate can change the design, so none of M1–M5 starts until M0 is written u
 6. **WSL mechanics.** Path translation (`/mnt/c`), and whether a Job Object kill of `wsl.exe`
    stops the Linux process — the worker also exits when stdin closes, so it cannot be orphaned.
 
-## M1 — the system spec (Qt-free, `chemsuite/macromolecule/simulate/`)
+## M1 — the system spec (Qt-free, `chemsuite/apps/viewer/simulate/`)
 
 **Done 2026-11-15.** The Prepare fixes 1–7 above, each with its tests, plus what they turned
 up:
@@ -133,7 +133,7 @@ It imports `protein.structure`, `protein.chem` and `core.jobs`; never Qt, `core.
 - Prepare's own `relax.py` is **not** created; `docs/PREPARE_PLAN.md:143` and ROADMAP §7a 3 are
   rewritten to point here.
 
-## M2 — the worker and its runner (`chemsuite/macromolecule/simulate/`)
+## M2 — the worker and its runner (`chemsuite/apps/viewer/simulate/`)
 
 **Done 2026-11-15.** As below, with:
 - `core/jobs/lines.py` (`LineWorker`, `WarmWorkers`, `child_environment`, `is_app_python`);
@@ -153,9 +153,9 @@ It imports `protein.structure`, `protein.chem` and `core.jobs`; never Qt, `core.
 - Tests: `tests/core/test_lines.py` (a plain-Python fake worker, so they run on Windows),
   `tests/simulate/test_runner.py` (a fake OpenMM worker), and `tests/simulate/test_worker.py`
   against a real env (`CHEMSUITE_OPENMM_PYTHON`, marker `openmm`). Retro's own worker tests
-  still need a POSIX shell: run `tests/retro` on the Mac before the merge.
+  still need a POSIX shell: run `tests/apps/table/retro` on the Mac before the merge.
 
-- Extract the JSON-lines client from `retro/runner.py` into a shared
+- Extract the JSON-lines client from `apps/table/retro/runner.py` into a shared
   `core/jobs/lines.py` (`LineWorker`, `worker_for`, `child_environment`, `probe` helpers) and
   **move retro onto it**, so there is one implementation, not two. Protocol additions needed by
   MD: **event lines** (progress, energies, frames) interleaved before a request's reply, and a
@@ -170,7 +170,7 @@ It imports `protein.structure`, `protein.chem` and `core.jobs`; never Qt, `core.
   registered in `core/external_tools.py:47`, with a `probe` behind Settings ▸ Test reporting
   OpenMM, OpenFF and force-field versions and the available platforms. `ready_problem`-style
   functions give the dialog its blocking ⚠ text.
-- Tests: a **Python fake worker** (the shell-script fake in `tests/retro/fake.py` skips on
+- Tests: a **Python fake worker** (the shell-script fake in `tests/apps/table/retro/fake.py` skips on
   win32, so protocol tests never run on the Windows PC), plus a marker for the few tests that
   need a real OpenMM env.
 
@@ -230,16 +230,16 @@ shown in its place (`WorkbenchSession._swap_sources`, undone both ways). Each ke
 result's numbers) and report. Invalidation is the record's atom digest: a protein edited after
 preparation must be prepared again, and a minimised one is never prepared or minimised again.
 `MinimiseSettings` (force field, GBn2/vacuum, restraint scale, RMSD limit, platform) is shared
-by both dialogs (`tools/macromolecule/md/minimise_options.py`); ff19SB is refused while crystal waters
+by both dialogs (`apps/viewer/commands/md/minimise_options.py`); ff19SB is refused while crystal waters
 are kept (OPC's virtual site is not placed). Prepare's Minimise is off by default until M5.
-Code: `tools/macromolecule/md/minimise.py`, `minimise_dialog.py`; tests
-`tests/tools/macromolecule/md/test_minimise_ui.py` (the fake worker).
+Code: `apps/viewer/commands/md/minimise.py`, `minimise_dialog.py`; tests
+`tests/apps/viewer/commands/md/test_minimise_ui.py` (the fake worker).
 
-- `tools/macromolecule/prepare/prepare_dialog.py`: a **Minimise** checkbox in Method (on when the worker is
+- `apps/viewer/commands/prepare/prepare_dialog.py`: a **Minimise** checkbox in Method (on when the worker is
   configured; its ⚠ problem text when not), and the force-field choice under More Options
   (ff14SB+Sage+TIP3P or ff19SB+OPC). No helper text — explanations go in `help=` tooltips.
 - A separate **Protein ▸ Minimise…** command for an already-prepared structure, registered in
-  `TOOLS` (`tools/macromolecule/tool.py:358`) and the viewer's command map.
+  `TOOLS` (`apps/viewer/commands/tool.py:358`) and the viewer's command map.
 - Run through `ctx.run(..., keep_partial=False)` (a whole-structure result): `job.report` for
   progress, `job.emit_partial` for live energy.
 - Applied as **one undoable edit** via `WorkbenchSession.edit` (`workspace/session.py:332`),
@@ -261,7 +261,7 @@ Code: `tools/macromolecule/md/minimise.py`, `minimise_dialog.py`; tests
 
 ## M5 — benchmark and acceptance (`-m bench`, not the regular suite)
 
-On the P0 neutron and named-case sets (`tests/macromolecule/test_bench_prepare.py` alongside):
+On the P0 neutron and named-case sets (`tests/apps/viewer/test_bench_prepare.py` alongside):
 heavy-atom RMSD to the deposit, clash score, hydrogen-position accuracy before and after
 (minimisation must not spoil the states Prepare chose), and ligand RMSD. Plus the real test of
 "simulation-ready": a **short explicit-solvent MD (100 ps–1 ns)** on each benchmark complex runs
@@ -366,7 +366,7 @@ The `SystemSpec` + worker pair is the single entry point for all of it:
 
 ## Verification
 
-- `pytest tests/simulate tests/macromolecule/prepare tests/tools/macromolecule tests/test_architecture.py
+- `pytest tests/simulate tests/apps/viewer/prepare tests/apps/viewer/commands tests/test_architecture.py
   tests/test_import_boundaries.py`; the full suite once before the release merge.
 - `pytest -m bench tests/simulate/test_bench_minimise.py` against the M5 thresholds.
 - `ruff check` / `ruff format` on the touched paths.

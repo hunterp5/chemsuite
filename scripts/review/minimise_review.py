@@ -70,7 +70,7 @@ LIGAND_MOVERS = 8
 # -- clash score -------------------------------------------------------------------------------
 def clashes(system, xyz: np.ndarray) -> int:
     """How many pairs of *system*'s atoms at *xyz* (Å, the spec's order) clash."""
-    from chemsuite.macromolecule.simulate import spec
+    from chemsuite.apps.viewer.simulate import spec
 
     n = system.n_atoms
     element = np.array(system.element)
@@ -102,8 +102,8 @@ def clashes(system, xyz: np.ndarray) -> int:
 
 # -- the run -----------------------------------------------------------------------------------
 def _worker():
-    from chemsuite.macromolecule.simulate.config import Interpreter
-    from chemsuite.macromolecule.simulate.runner import Simulator
+    from chemsuite.apps.viewer.simulate.config import Interpreter
+    from chemsuite.apps.viewer.simulate.runner import Simulator
 
     python = os.environ.get("CHEMSUITE_OPENMM_PYTHON", "")
     if not python:
@@ -117,7 +117,7 @@ def read_input(pdb_id: str):
     A1D, which no dictionary has, where the app would read the deposit's mmCIF whole."""
     from dataclasses import replace
 
-    from chemsuite.macromolecule.structure import io
+    from chemsuite.apps.viewer.structure import io
 
     s = io.read(pr.INPUTS / f"{pdb_id}.pdb")
     deposit = io.read(pr.deposit(pdb_id))
@@ -138,11 +138,11 @@ def read_input(pdb_id: str):
 
 
 def _one(worker, pdb_id: str, ccd, ligand_model) -> dict:
-    from chemsuite.macromolecule.prepare.pipeline import Options, prepare
-    from chemsuite.macromolecule.simulate import build
-    from chemsuite.macromolecule.simulate.minimise import minimise
-    from chemsuite.macromolecule.simulate.spec import MinimiseSettings
-    from chemsuite.macromolecule.structure import io
+    from chemsuite.apps.viewer.prepare.pipeline import Options, prepare
+    from chemsuite.apps.viewer.simulate import build
+    from chemsuite.apps.viewer.simulate.minimise import minimise
+    from chemsuite.apps.viewer.simulate.spec import MinimiseSettings
+    from chemsuite.apps.viewer.structure import io
 
     numbers: dict = {"id": pdb_id}
     began = time.perf_counter()
@@ -187,7 +187,7 @@ def _one(worker, pdb_id: str, ccd, ligand_model) -> dict:
 
 
 def run() -> None:
-    from chemsuite.macromolecule.structure.components import CcdCache
+    from chemsuite.apps.viewer.structure.components import CcdCache
 
     for folder in (OUT / PREP, OUT / MIN, NUMBERS):
         folder.mkdir(parents=True, exist_ok=True)
@@ -438,7 +438,7 @@ def metal_sites(done: list[dict]) -> list[tuple[str, str, float, list[str]]]:
     contact's distance (Å), the heavy atoms that came within :data:`METAL_NEWCOMER` of it
     from further out).
     Contacts as Prepare reads them: an N, O or S within ``METAL_CONTACT`` of the metal."""
-    from chemsuite.macromolecule.prepare.hydrogens import METAL_CONTACT, SOFT_METALS
+    from chemsuite.apps.viewer.prepare.hydrogens import METAL_CONTACT, SOFT_METALS
 
     found = []
     for r in done:

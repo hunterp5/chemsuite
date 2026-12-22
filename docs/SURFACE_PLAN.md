@@ -3,7 +3,7 @@
 ## Context
 
 Asked for 2026-11-15 (HANDOFF, "Next (protein)"). Today each protein has one surface: a
-Gaussian "blob" (`macromolecule/look/surface.py`, VMD QuickSurf-like) over the atoms the user
+Gaussian "blob" (`apps/viewer/look/surface.py`, VMD QuickSurf-like) over the atoms the user
 showed it on, always colored by hydrophobicity (`Display.surface_scheme` is never set from the
 UI), with one transparency for every protein (Display ▸ Surface Transparency). Focus draws a
 pocket skin with the same fixed look. Chemists expect what PyMOL and ChimeraX give: the
@@ -23,7 +23,7 @@ This file is the approved plan, linked from ROADMAP §7.0c and HANDOFF.
 
 ## Design
 
-### Qt-free geometry (`chemsuite/macromolecule/look/`)
+### Qt-free geometry (`chemsuite/apps/viewer/look/`)
 
 - **`surface.py`**: `build(structure, atoms, model, options)` where `options` is a frozen
   `SurfaceOptions(kind, probe, quality, smoothing)`.
@@ -80,7 +80,7 @@ This file is the approved plan, linked from ROADMAP §7.0c and HANDOFF.
   per-vertex colors as an alternative to per-owner ones, and `relook` keeps them on a selection
   change. The layers carry their style.
 
-### Drawing (`macromolecule/ui/view.py`)
+### Drawing (`apps/viewer/ui/view.py`)
 
 - `set_mesh(..., style=)`: Solid as today. **Dots** is the octahedra mesh through the
   existing triangle pipelines. **Mesh** draws the mesh's edges with a `Lines` topology built
@@ -91,7 +91,7 @@ This file is the approved plan, linked from ROADMAP §7.0c and HANDOFF.
   - Check first that `RhiView.pipeline()` accepts a Lines topology.
   - Both styles work opaque, transparent, and in chunks without 32-bit indices.
 
-### Menus (`macromolecule/ui/menus.py`, `menubar.py`)
+### Menus (`apps/viewer/ui/menus.py`, `menubar.py`)
 
 Display ▸ **Surface** replaces Display ▸ Surface Transparency. It acts on the proteins with a
 selection, else every visible one (as Color does), and checks show the first one's value:
@@ -117,7 +117,7 @@ Colour menu is renamed Color on the way.
    - **Checkpoint:** report the source, its licence and the citation to the user, and commit
      the JSON only after their OK. The decision then goes in CLAUDE.md's Decided section.
 1. **Geometry:** kinds, quality, smoothing, carve, edges, dots in `look/`. `surface.build`
-   always names its kind. Tests in `tests/macromolecule/look/`:
+   always names its kind. Tests in `tests/apps/viewer/look/`:
    - every kind's mesh is closed (`open_edges == 0`);
    - one atom's vdW and SAS areas are near 4πr², with the tolerance set by measuring what
      surface nets gives at 0.5 Å first (no code tuned to a guessed number);
@@ -134,8 +134,8 @@ Colour menu is renamed Color on the way.
      they meant; `test_a_selection_change_is_drawn_within_a_frame` is already timing-sensitive.
 2. **Display, session, saving, menus:** the fields above, `Display.state` round-trip and old
    state loading as Blob, session setters on the selected-or-all proteins, the Surface menu and
-   the pocket submenu. Tests in `tests/macromolecule/look/test_display*.py`,
-   `tests/macromolecule/ui/`.
+   the pocket submenu. Tests in `tests/apps/viewer/look/test_display*.py`,
+   `tests/apps/viewer/ui/`.
 3. **Styles in the view:** Mesh (lines pipeline) and Dots. GUI tests check the layers and their
    buffers offscreen; screenshots in the app.
 4. **Electrostatics:** `electrostatics.py`, the `potential` part, By Electrostatics. The
@@ -149,8 +149,8 @@ Colour menu is renamed Color on the way.
 
 ## Verification
 
-- Per phase: `pytest tests/macromolecule/look tests/macromolecule/ui
-  tests/tools/macromolecule tests/test_architecture.py tests/test_import_boundaries.py`,
+- Per phase: `pytest tests/apps/viewer/look tests/apps/viewer/ui
+  tests/apps/viewer/commands tests/test_architecture.py tests/test_import_boundaries.py`,
   `ruff check` / `ruff format` on touched paths.
 - The full suite once at the end (the renderer and document save/load are touched), and say so.
 - In the app (run skill), on a sample protein (e.g. 1ATP from `tests/data/protein`): SES vs

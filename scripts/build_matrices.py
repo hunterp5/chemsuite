@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Write ``chemsuite/macromolecule/align/data/matrices.json`` from NCBI's substitution matrices.
+"""Write ``chemsuite/apps/viewer/align/data/matrices.json`` from NCBI's substitution matrices.
 
 BLOSUM45/62/80 (Henikoff & Henikoff, Proc. Natl. Acad. Sci. USA 1992, 89, 10915) and
 PAM30/70/250 (Dayhoff, Schwartz & Orcutt, Atlas of Protein Sequence and Structure 1978, 5,
@@ -24,7 +24,7 @@ numbers are kept, with each source file's SHA-256.
     python scripts/build_matrices.py path/to/folder   # holding BLOSUM45 ... PAM250
 
 Download them from https://ftp.ncbi.nih.gov/blast/matrices/ into a folder of their own first.
-Afterwards update ``SHA256`` in ``chemsuite/macromolecule/align/matrices.py``.
+Afterwards update ``SHA256`` in ``chemsuite/apps/viewer/align/matrices.py``.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ import json
 import sys
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parents[1] / "chemsuite" / "macromolecule" / "align" / "data"
+OUT = Path(__file__).resolve().parents[1] / "chemsuite" / "apps" / "viewer" / "align" / "data"
 SOURCE = "https://ftp.ncbi.nih.gov/blast/matrices/{name}"
 NAMES = ("BLOSUM45", "BLOSUM62", "BLOSUM80", "PAM30", "PAM70", "PAM250")
 #: the letters every matrix is stored in (NCBI's order; B, Z, X and * as NCBI gives them)

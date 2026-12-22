@@ -5,14 +5,14 @@ apart from Alignment's A, Pharmacophores' H, Prepare's P, Loops' L, MD's D, Mini
 Families' F, Uni-pKa's U, Density's V and Trajectory Analysis' T.
 
 **Status (2026-12-11):** E0 is done and its gates frozen (2026-12-10). **E1 is done**
-(`chemsuite/doseresponse/`): every gate passes, gate 1 as amended by the user on 2026-12-11
+(`chemsuite/apps/table/doseresponse/`): every gate passes, gate 1 as amended by the user on 2026-12-11
 to count only identifiable curves ([dose/e0-review.md](dose/e0-review.md), E1 results).
 **E2 is done**: Analyze ▸ Dose-Response ▸ Fit Curves… writes a new compound table
 (`ToolContext.open_table` takes `parts=`). **E3 is built**: the Dose-Response Review pane opens
 with the results (`open_table`'s `tools=`), and is grayed out without a Points column
 (`Tool.needs`, a per-document availability check every tool can use, added 2026-12-11 with the
 user's approval). The pane shows the profile-likelihood CI while the table keeps the asymptotic
-one (E1, gate 4). **E4 is built**: Plot ▸ Dose-Response (`app/plots/dose.py`). One departure:
+one (E1, gate 4). **E4 is built**: Plot ▸ Dose-Response (`apps/table/plots/dose.py`). One departure:
 with nothing selected it draws the first 12 plotted compounds rather than the current row (the
 plot panel does not follow the current row; the review pane shows it). Checking the
 sources corrected two things this plan was approved with; both are folded in below:
@@ -26,7 +26,7 @@ sources corrected two things this plan was approved with; both are folded in bel
 
 Chemists leave chemsuite for Prism, Genedata or an Excel add-in to turn concentration–response
 data into IC50s. Nothing in the tree fits a sigmoid:
-- `analysis/statistics.fit_curve` offers only polynomial, exponential, log and power fits;
+- `apps/table/analysis/statistics.fit_curve` offers only polynomial, exponential, log and power fits;
 - log axes landed on 2026-12-10, so a log-concentration plot is now possible.
 
 The goal: pick a table of dose-response points, get a new compound table with one row per
@@ -78,7 +78,7 @@ refits, with undo.
   - An IC50 above the highest tested concentration, or a response that never reaches
     half-way, becomes **"> highest concentration"**; one below the lowest becomes **"< lowest"**.
   - The limit goes in the number column and the qualifier in its own text column, read the way
-    `analysis/units.parse_value` reads `>`/`<`.
+    `apps/table/analysis/units.parse_value` reads `>`/`<`.
   - **Inactive** (the largest effect is below a threshold, 30% to start, set under More
     Options) is reported as "> highest" with no fit drawn.
 - **Flags** (a text column, several joined with "; "): `extrapolated`, `incomplete`
@@ -115,9 +115,9 @@ refits, with undo.
 
 ## What is reused
 
-- `analysis/units.py`: `MOLAR` and `parse_unit` for the concentration unit and for reading
+- `apps/table/analysis/units.py`: `MOLAR` and `parse_unit` for the concentration unit and for reading
   wide headers such as "% inh 10 µM"; `parse_value` for the qualifier convention.
-- `app/widgets/dialogs/kit.py`: `ToolDialog`, Input / Method / Output `Section`s, the folded
+- `ui/widgets/dialogs/kit.py`: `ToolDialog`, Input / Method / Output `Section`s, the folded
   "More Options" section, and `problem()`.
 - `ToolContext`:
   - `run` for the background fit; whole-dataset output, so `keep_partial` stays off;
@@ -126,8 +126,8 @@ refits, with undo.
   - `watch_current` to follow the current row;
   - `document_part` for the set's settings;
   - `add_panel` with `tool_id`, `state()` and `restore` (session `Part`).
-- `app/plots/log_axis.PlotAxis` and the log axes of `PlotSpec` for drawing the curves.
-- The plot panel's renderer protocol (`app/plots/renderers.py`) for the E4 plot kind.
+- `apps/table/plots/log_axis.PlotAxis` and the log axes of `PlotSpec` for drawing the curves.
+- The plot panel's renderer protocol (`apps/table/plots/renderers.py`) for the E4 plot kind.
 - `scipy.optimize` (already a dependency). No new dependency.
 
 ## Phases (one commit on `dev` each, usable on its own)
@@ -154,7 +154,7 @@ refits, with undo.
   - no crash and a flag on every edge case;
   - 10,000 compounds fitted in under 10 s on the PC.
 
-### E1: the Qt-free engine, `chemsuite/doseresponse/`
+### E1: the Qt-free engine, `chemsuite/apps/table/doseresponse/`
 - `model.py`: the 4PL, `fit_4pl(x, y, fixed) -> CurveResult` (parameters, SEs, CI, R², RMSE,
   n, qualifier, flags, curve class), and `predict`.
 - `points.py`:
@@ -168,11 +168,11 @@ refits, with undo.
   progress per compound.
 - The new package is Qt-free: add it to `tests/test_import_boundaries.py` if the test does
   not cover new packages on its own.
-- Tests in `tests/doseresponse/`: model recovery, fixed parameters, qualifiers, every flag,
+- Tests in `tests/apps/table/doseresponse/`: model recovery, fixed parameters, qualifiers, every flag,
   the codec round-trip, and long vs. wide giving the same result. Run the E0 gates.
 
 ### E2: the tool, Analyze ▸ Dose-Response ▸ Fit Curves…
-- `tools/doseresponse/` (`tool.py`, `dialog.py`, `results.py`), registered in `TOOL_MODULES`.
+- `apps/table/tools/doseresponse/` (`tool.py`, `dialog.py`, `results.py`), registered in `TOOL_MODULES`.
 - The dialog uses the kit:
   - **Input:** layout (Long or Wide); for long data, the compound, concentration and response
     columns, plus an optional structure column; for wide data, the response columns and a
@@ -189,11 +189,11 @@ refits, with undo.
   - Points (unit), Fixed.
 - `ToolContext.open_table` gains `parts=` (to seed the new `Workspace`'s extras, so the
   settings arrive as a `document_part`) and `tools=` (tool ids to open in the new window).
-  These are small changes in `app/document/tools.py` and `main_window.open_table`.
+  These are small changes in `apps/table/document/tools.py` and `main_window.open_table`.
 - `docs/USER_GUIDE.md`: a Dose-Response section, in the same commit.
 
 ### E3: the review panel, Analyze ▸ Dose-Response ▸ Review Curves
-- `tools/doseresponse/review.py`: a docked panel that opens with the result window and follows
+- `apps/table/tools/doseresponse/review.py`: a docked panel that opens with the result window and follows
   the current row.
 - **The curve:** points and the fitted curve on a log-concentration axis (`PlotAxis`).
   Left-out points are drawn hollow, and a dashed line marks the IC50 with its CI band.
@@ -224,7 +224,7 @@ refits, with undo.
   - no `getattr`/`hasattr` (that budget is full);
   - `except Exception` stays within its budget;
   - every file stays under 1,000 lines (`renderers.py` is at 978, so the E4 renderer goes in
-    its own module, `app/plots/dose.py`).
+    its own module, `apps/table/plots/dose.py`).
 - No helper text in dialogs (tooltips only), American English, and the user guide updated
   with each phase.
 - The comparator (`drc`, R) stays in WSL and is never imported or shipped. The benchmark sets
@@ -232,10 +232,10 @@ refits, with undo.
 
 ## Verification
 
-- E1: `pytest tests/doseresponse -q -rfE --tb=short`; `scripts/review/dose_bench.py` reports
+- E1: `pytest tests/apps/table/doseresponse -q -rfE --tb=short`; `scripts/review/dose_bench.py` reports
   each gate against its frozen threshold in `docs/dose/e0-review.md`.
-- E2–E4: the mirrored test files (`tests/tools/doseresponse/test_*_ui.py`,
-  `tests/app/plots/test_dose_plot.py`). They cover:
+- E2–E4: the mirrored test files (`tests/apps/table/tools/doseresponse/test_*_ui.py`,
+  `tests/apps/table/plots/test_dose_plot.py`). They cover:
   - long and wide input giving the same table;
   - a click knocking out a point, refitting, and Undo putting it back;
   - fixed parameters;

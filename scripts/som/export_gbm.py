@@ -17,7 +17,7 @@
 """A fitted ``HistGradientBoostingClassifier`` to the flat arrays the app evaluates.
 
 docs/SOM_PLAN.md: the app must not depend on scikit-learn's pickle format, so the
-ensemble ships as one ``.npz`` of tree arrays that ``chemsuite/metabolism/trees.py``
+ensemble ships as one ``.npz`` of tree arrays that ``chemsuite/apps/table/metabolism/trees.py``
 walks in numpy. Deliberately not pickle: a pickled estimator is opaque, tied to one
 scikit-learn version, and a load-time hazard.
 
@@ -94,7 +94,7 @@ def write(
     """
     arrays = tree_arrays(model)
 
-    from chemsuite.metabolism import trees
+    from chemsuite.apps.table.metabolism import trees
 
     ours = trees.probabilities(check_on, trees.Ensemble.from_arrays(arrays))
     theirs = model.predict_proba(check_on)[:, 1]

@@ -1,0 +1,407 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+"""The table's side of the bridge: the one module here that knows the table.
+
+:class:`TableBridge` is the :class:`~.bridge.Bridge` over the ``ToolContext`` of a table's
+document. It belongs to the table it was made for: when another document opens in the window, it is
+closed rather than reaching the next one.
+
+The table's document holds none of the viewer's. It keeps a :class:`LinkedSession`: which session
+file its rows' proteins are in, and the way to the viewer's program while that is open.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Collection, Mapping, Sequence
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+
+from chemsuite.apps.table.document.tools import LINK_PREFIX, LinkedDocument, ToolContext
+from chemsuite.bridge.columns import (
+    FRAME_COLUMN,
+    LIGAND_COLUMN,
+    LIGAND_ID_COLUMN,
+    PROTEIN_COLUMN,
+    ROW_COLUMNS,
+    RUN_COLUMN,
+    mol_of,
+)
+from chemsuite.bridge.link import BridgeClosed, BridgeError
+from chemsuite.bridge.protocols import (
+    Bridge,
+    Cell,
+    LinkedLigand,
+    MoveLinked,
+    Plot,
+    RowChange,
+    RowCounts,
+    Stop,
+)
+from chemsuite.bridge.remote import serve_table
+from chemsuite.core.table import Changed, Table
+from chemsuite.core.table.columns import STRUCTURE, StructureColumn
+from chemsuite.core.table.events import CellsChanged
+from chemsuite.core.table.scopes import shown_oids
+
+from .companion import Companion
+
+#: the document part naming the session file the rows' proteins are in
+SESSION_KEY = LINK_PREFIX + "viewer"
+#: the columns a row's name is read from, the first there is
+NAME_COLUMNS = ("Name", "ID", "Compound")
+
+
+class LinkedSession(LinkedDocument):
+    """The viewer's document beside a table's: a program of its own
+    (:class:`~.companion.Companion`), of which the table keeps only the session file's path."""
+
+    def __init__(self, tools: ToolContext, saved: Any) -> None:
+        self._tools = tools
+        self._link = str(saved.get("path") or "") if isinstance(saved, dict) else ""
+        self.revision = 0
+        self.bridge = TableBridge(tools)
+        self.companion = Companion(lambda: serve_table(self.bridge), changed=self._followed)
+        #: the file a viewer just started is to open, until it has
+        self._opening = ""
+        self._named = False  # the viewer here has had a session file open
+        #: told when the viewer comes, goes or opens another session
+        self._heard: list[Callable[[], None]] = []
+
+    @property
+    def path(self) -> Path | None:
+        """The session file: where it was, else beside the table (both files moved, or another
+        computer)."""
+        if not self._link:
+            return None
+        path = Path(self._link)
+        beside = self._tools.document_folder()
+        if not path.is_file() and beside is not None:
+            near = beside / self._link.replace("\\", "/").rsplit("/", 1)[-1]
+            return near if near.is_file() else path
+        return path
+
+    # -- the viewer's program -----------------------------------------------------------------
+    def show(self) -> None:
+        """Bring the viewer forward: the one here, else the one that has the session open, else
+        a new one, which opens it."""
+        if self.companion.viewer is not None:
+            self.companion.forward()
+            return
+        if self.companion.is_starting:
+            return
+        path, starting = self.path, "Starting the Protein Viewer…"
+        if path is not None and not path.is_file():
+            starting = f"Could not find the session file {path.name}: the viewer starts empty"
+            path = None
+        if path is not None and self.companion.find(str(path)):
+            self.companion.forward()
+            return
+        self._opening = str(path) if path is not None else ""
+        self._tools.show_message(starting)
+        self.companion.start(self._tools.show_message)
+
+    def meet(self, id: str) -> None:
+        """Come to the viewer *id*, which started this table."""
+        if not self.companion.meet(id):
+            self._tools.show_message("The Protein Viewer that asked for a table has gone")
+
+    def _followed(self) -> None:
+        companion = self.companion
+        if companion.viewer is not None:
+            if self._opening and not companion.session:
+                companion.open(self._opening)
+            self._keep(companion.session)
+        else:
+            self._named = False
+        for heard in list(self._heard):
+            heard()
+
+    def watch(self, callback: Callable[[], None]) -> Stop:
+        """Call *callback* when the viewer comes, goes or opens another session."""
+        self._heard.append(callback)
+        return lambda: self._heard.remove(callback) if callback in self._heard else None
+
+    def _keep(self, session: str) -> None:
+        """The viewer has the file *session* open ("": none that is saved)."""
+        if not session and not self._named:  # nothing was saved or opened in it: the link stays
+            return
+        self._named = bool(session)
+        self._opening = ""
+        if session == self._link or (session and session == str(self.path)):
+            return
+        self._link = session
+        self.revision += 1
+
+    # -- the document part --------------------------------------------------------------------
+    def capture(self) -> Any:
+        return {"path": self._link} if self._link else None
+
+    @property
+    def panel(self) -> dict | None:
+        """The viewer opens again with the table if it was open, on a session that is saved."""
+        open_now = self.companion.viewer is not None or self.companion.is_starting
+        return {"tool": "protein", "state": {}} if open_now and self._link else None
+
+    @property
+    def is_empty(self) -> bool:
+        viewer = self.companion.viewer
+        if viewer is None:
+            return not (self._link or self.companion.is_starting)
+        try:
+            return viewer.is_empty()
+        except BridgeError:
+            return False
+
+    def close(self) -> None:
+        """The table's document is closing. The viewer goes on, and asks about its own."""
+        self._heard.clear()
+        self.companion.close()
+
+
+def linked_session(tools: ToolContext) -> LinkedSession:
+    """The viewer's session beside *tools*' document."""
+    return tools.document_part(SESSION_KEY, lambda saved: LinkedSession(tools, saved))
+
+
+class TableBridge(Bridge):
+    """The open table, as the viewer knows it: that document's only. Once another one is open in
+    the window, nothing here reads or writes it."""
+
+    def __init__(self, tools: ToolContext) -> None:
+        self._context = tools
+        self._opened = tools.table
+
+    @property
+    def _tools(self) -> ToolContext:
+        if self._context.table is not self._opened:
+            raise BridgeClosed("The table's document was closed")
+        return self._context
+
+    @property
+    def _table(self) -> Table:
+        return self._tools.table
+
+    # -- the current row ----------------------------------------------------------------------
+    def current(self) -> int | None:
+        return self._tools.current_oid()
+
+    def watch_current(self, callback: Callable[[int | None], None]) -> Stop:
+        return self._tools.watch_current(callback)
+
+    def watch_linked(self, callback: Callable[[np.ndarray], None]) -> Stop:
+        def on_event(event: object) -> None:
+            if isinstance(event, Changed):
+                edited = [c.oids for c in event.changes
+                          if isinstance(c, CellsChanged) and c.column in ROW_COLUMNS]  # fmt: skip
+                if edited:
+                    callback(np.unique(np.concatenate(edited)))
+
+        return self._table.subscribe(on_event)
+
+    def row(self, id: int) -> LinkedLigand | None:
+        if id not in self._table.oids:
+            return None
+        protein = self._text(PROTEIN_COLUMN, id) if self.has_links() else None
+        return self._read([id], [protein])[0]
+
+    def _read(self, ids: list[int], proteins: Sequence[str | None]) -> list[LinkedLigand]:
+        """Rows *ids*, which name *proteins*."""
+        table = self._table
+        cells: list[Cell] = [None] * len(ids)
+        drawn = LIGAND_COLUMN in table and table.kind(LIGAND_COLUMN) == STRUCTURE
+        if drawn and ids:
+            cells = self._tools.structure_inputs(LIGAND_COLUMN, ids)
+        return [
+            LinkedLigand(
+                id,
+                protein,
+                self._text(LIGAND_ID_COLUMN, id),
+                cell,
+                self._text(LIGAND_COLUMN, id) if drawn else "",
+                self._text(RUN_COLUMN, id),
+                self._frame(id),
+            )
+            for id, protein, cell in zip(ids, proteins, cells, strict=True)
+        ]
+
+    def _text(self, column: str, id: int) -> str:
+        return str(self._table.cell(column, id) or "") if column in self._table else ""
+
+    def _frame(self, id: int) -> int | None:
+        try:
+            return int(float(self._text(FRAME_COLUMN, id))) - 1
+        except ValueError:
+            return None
+
+    # -- rows linked to proteins --------------------------------------------------------------
+    def has_links(self) -> bool:
+        return PROTEIN_COLUMN in self._table
+
+    def _named(self) -> list[str]:
+        """The protein each row names, in storage order."""
+        if not self.has_links():
+            return []
+        return self._tools.texts(PROTEIN_COLUMN, self._table.oids)
+
+    def linked(self, proteins: Collection[str]) -> np.ndarray:
+        """The rows naming one of *proteins*."""
+        if not self.has_links():
+            return np.zeros(0, np.int64)
+        return self._table.oids[np.array([p in proteins for p in self._named()], bool)]
+
+    def linked_count(self, proteins: Collection[str]) -> int:
+        return len(self.linked(proteins))
+
+    def linked_proteins(self) -> set[str]:
+        return {name for name in self._named() if name}
+
+    def has_ligand(self, protein: str, label: str) -> bool:
+        return self.naming(protein, (label,)) > 0
+
+    def chosen(self, proteins: Collection[str]) -> list[LinkedLigand]:
+        if not self.has_links():
+            return []
+        ids = self._tools.target_oids(selected_only=len(self._tools.selection) > 0).tolist()
+        named = [(int(id), self._text(PROTEIN_COLUMN, id)) for id in ids]
+        kept = [(id, protein) for id, protein in named if protein in proteins]
+        return self._read([id for id, _ in kept], [protein for _, protein in kept])
+
+    def naming(self, protein: str, labels: Collection[str]) -> int:
+        return len(self._labeled(protein, labels)[0])
+
+    def relabel(self, protein: str, labels: Mapping[str, str], step: str) -> None:
+        ids, names = self._labeled(protein, labels)
+        if len(ids):
+            new = [labels[name] for name in names]
+            self._tools.edit(step, self._tools.cell_ops(LIGAND_ID_COLUMN, ids, new))
+
+    def change(self, step: str, rows: RowChange) -> None:
+        if isinstance(rows, MoveLinked):
+            self._move(step, rows)
+            return
+        linked = self.linked(rows.proteins)
+        if len(linked):
+            self._tools.remove_rows(linked, step)
+
+    def _move(self, step: str, rows: MoveLinked) -> None:
+        ids: list[int] = []
+        blobs: list[bytes] = []
+        for protein, transform in rows.moved:
+            moved, made = self.moved(protein, transform)
+            ids += moved
+            blobs += made
+        if ids:
+            values = StructureColumn.from_parsed(blobs, self._tools.texts(LIGAND_COLUMN, ids))
+            self._tools.apply_results({LIGAND_COLUMN: (np.array(ids, np.int64), values)},
+                                      label=step, overwrite={LIGAND_COLUMN})  # fmt: skip
+
+    def _labeled(self, protein: str, labels: Collection[str]) -> tuple[np.ndarray, list[str]]:
+        """The rows linked to *protein* whose Ligand ID is one of *labels*, and those IDs."""
+        table = self._table
+        if not self.has_links() or LIGAND_ID_COLUMN not in table:
+            return np.zeros(0, np.int64), []
+        ids = self._tools.texts(LIGAND_ID_COLUMN, table.oids)
+        keep = [i for i, (p, name) in enumerate(zip(self._named(), ids, strict=True))
+                if p == protein and name in labels]  # fmt: skip
+        return table.oids[np.array(keep, np.int64)], [ids[i] for i in keep]
+
+    def moved(self, protein: str, transform: np.ndarray) -> tuple[list[int], list[bytes]]:
+        """The rows linked to *protein* whose ligand is 3D, and their ligands moved (every
+        conformer), as blobs."""
+        from chemsuite.apps.table.superpose.model import apply_transform
+        from chemsuite.core.mols import has_3d, mol_to_blob
+
+        table = self._table
+        ids: list[int] = []
+        blobs: list[bytes] = []
+        linked = self.linked((protein,))
+        if LIGAND_COLUMN not in table or table.kind(LIGAND_COLUMN) != STRUCTURE or not len(linked):
+            return ids, blobs
+        cells = self._tools.structure_inputs(LIGAND_COLUMN, linked)
+        for id, given in zip(linked.tolist(), cells, strict=True):
+            mol = mol_of(given)
+            if mol is None or not has_3d(mol):
+                continue
+            for conf in mol.GetConformers():
+                apply_transform(conf, transform)
+            ids.append(int(id))
+            blobs.append(mol_to_blob(mol))
+        return ids, blobs
+
+    # -- structures to work on ----------------------------------------------------------------
+    def structure_columns(self) -> list[str]:
+        return self._tools.structure_columns()
+
+    def default_structure_column(self) -> str | None:
+        return self._tools.default_structure_column()
+
+    def counts(self) -> RowCounts:
+        table = self._table
+        return RowCounts(len(table), len(shown_oids(table)), len(self._tools.selection))
+
+    def watch_counts(self, callback: Callable[[], None]) -> Stop:
+        stops = [self._tools.selection.subscribe(lambda *_a: callback()),
+                 self._table.subscribe(lambda *_a: callback())]  # fmt: skip
+
+        def stop() -> None:
+            while stops:
+                stops.pop()()
+
+        return stop
+
+    def ids(self, scope: str) -> np.ndarray:
+        return self._tools.scope_oids(scope)
+
+    def ligands(self, column: str, ids: np.ndarray) -> list[tuple[str, Cell]]:
+        names = [self._name(int(id)) for id in ids]
+        return list(zip(names, self._tools.structure_inputs(column, ids), strict=True))
+
+    def _name(self, id: int) -> str:
+        """What a row is called: its name column's cell, else its row number."""
+        column = next((name for name in NAME_COLUMNS if name in self._table), "")
+        return self._text(column, id) or str(id)
+
+    # -- results ------------------------------------------------------------------------------
+    def add_rows(
+        self, cells: Mapping[str, Sequence[str]], label: str, *, structures: Collection[str] = ()
+    ) -> None:
+        self._tools.add_rows(cells, label, structures=structures)
+
+    def write_columns(
+        self, ids: np.ndarray, columns: Mapping[str, Sequence[object]], label: str
+    ) -> None:
+        results = {name: (ids, values) for name, values in columns.items()}
+        self._tools.apply_results(results, label=label, overwrite=True)
+
+    def open_table(
+        self, columns: Mapping[str, Sequence[object]], title: str, plots: Sequence[Plot] = ()
+    ) -> None:
+        window = self._tools.open_table(Table.from_values(columns), title)
+        for plot in plots:
+            window.open_tool(plot.kind).set_spec(**plot.spec)
+
+    # -- the table's window -------------------------------------------------------------------
+    def show(self) -> None:
+        window = self._context.parent
+        if window.isMinimized():
+            window.showNormal()
+        window.raise_()
+        window.activateWindow()
+
+    def tell(self, text: str) -> None:
+        self._context.show_message(text)

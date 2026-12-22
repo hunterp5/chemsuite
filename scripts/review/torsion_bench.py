@@ -51,11 +51,11 @@ from rdkit.Chem import rdMolTransforms
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from chemsuite.torsions import energy, histogram  # noqa: E402
-from chemsuite.torsions.bonds import Torsion, torsions  # noqa: E402
-from chemsuite.torsions.keys import LEVELS  # noqa: E402
-from chemsuite.torsions.library import Library  # noqa: E402
-from chemsuite.torsions.score import (  # noqa: E402
+from chemsuite.chem.torsions import energy, histogram  # noqa: E402
+from chemsuite.chem.torsions.bonds import Torsion, torsions  # noqa: E402
+from chemsuite.chem.torsions.keys import LEVELS  # noqa: E402
+from chemsuite.chem.torsions.library import Library  # noqa: E402
+from chemsuite.chem.torsions.score import (  # noqa: E402
     AMBER,
     GREEN,
     NO_DATA,

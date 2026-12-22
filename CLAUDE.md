@@ -22,42 +22,46 @@ Docs: `docs/PLAN.md` (full design), `docs/ARCHITECTURE.md` (rules and what enfor
 
 Read `docs/ARCHITECTURE.md` before structural changes. Tools use the app only through
 `ToolContext`, never `.column(`, `slots_of(`, `.mol(` or direct table writes. A tool imports
-only its own package and `tools/shared`: move what two tools share there, never import another
-tool's internals. `tests/test_architecture.py` holds ratchets (budgets that only go down:
+only its own package and `apps/table/tools/shared`: move what two tools share there, never import
+another tool's internals. `tests/test_architecture.py` holds ratchets (budgets that only go down:
 `getattr`/`hasattr`, `except Exception`, `type: ignore`, files under 1,000 lines with a few
 budgeted). The getattr budget is full: write explicit code. Never raise a budget or widen an
 allowlist to make a change pass without asking the user: add a `ToolContext` helper or split
 the file instead.
 
-- **Every package but `app` and `tools` is Qt-free** (`macromolecule/ui` aside), a new one
-  included: it never imports Qt or the app (`tests/test_import_boundaries.py`, `QT_PACKAGES`).
-- **The Protein Workbench is a subproject** (`chemsuite/macromolecule`): Qt-free `structure`, `chem`,
-  `look` and `workspace` (the session, with plain events, and the document's
-  `MacromoleculeWorkspace`), and the Qt `ui` (`SessionSignals` relays the session's events per
-  window). Neither `macromolecule/ui` nor the engine imports `core.table`; they read proteins through
-  an `AssetHost` (`core/assets.py`) and the current row through the `LinkedRow` they are handed.
-  `macromolecule/ui` never imports `app.document`, `app.table` or a tool. The viewer's
-  commands (`tools/macromolecule`) take a `ViewerContext` and reach the table only through its
-  `Bridge`, plain values alone, which cross as checked messages (`messages.py`, `remote.py`); `table_host.py` there is the one place that knows both. The table starts the viewer's program
-  (`chemsuite-viewer`, `meeting.py`); a command that needs the table uses `ctx.with_table`.
+- **The layout** (S6, 2026-12-22): `apps/table` and `apps/viewer` never import each other; `ui`
+  (Qt), `chem` (no Qt), `core` and `bridge` never import an application, and hold only what two
+  applications use (`core/table` aside, until S7). `core/suite.py` is the fixed list of
+  applications. `tests/test_import_boundaries.py` holds all of it.
+- **Everything is Qt-free but the parts in `QT_PARTS`** there, a new package included.
+- **The Protein Viewer** (`chemsuite/apps/viewer`): a Qt-free engine (`structure`, `chem`, `look`,
+  `workspace`: the session, with plain events, and the document's `MacromoleculeWorkspace`), the Qt
+  `ui` (`SessionSignals` relays the session's events per window) and `commands`. It never imports
+  `core.table`: it reads proteins through an `AssetHost` (`core/assets.py`) and the current row
+  through the `LinkedRow` it is handed. The commands take a `ViewerContext` and reach the table
+  only through its `Bridge` (`chemsuite/bridge`), plain values alone, which cross as checked
+  messages (`messages.py`, `remote.py`); the table's end is `apps/table/tools/protein`. The table
+  starts the viewer's program (`chemsuite-viewer`, `companion.py`; the viewer's side is `door.py`);
+  a command that needs the table uses `ctx.with_table`.
 - **State that lives with the document, not a window,** is a document part
-  (`ToolContext.document_part`, `app/document/workspace.py`): saved under its own key whether or
+  (`ToolContext.document_part`, `apps/table/document/workspace.py`): saved under its own key whether or
   not the tool's window is open, with a `revision` for "needs saving".
 - **The viewer's document is its own** (`ViewerDocument`, a `.cspx`): the table saves only a link to
   it, and a command that changes both sides is an undo step in each. Old session and document
   formats need no support while chemsuite has no users (decided 2026-12-22).
-- **Move modules with `scripts/move_modules.py`** (a moves file of `old new` lines): it runs
+- **Move modules with `scripts/move_modules.py`** (a moves file of `old new` lines, a file before
+  the folder it leaves): it runs
   `git mv` and rewrites imports, dotted names and paths everywhere. Then `ruff check --fix`,
   `ruff format`, the quick broad check, and CI (see Testing).
 - **3D is QRhi only**: any new 3D view is a `QRhiWidget` (the protein view is on the `RhiView`
-  base in `app/render3d`), never `QOpenGLWidget`. Shaders are LF-only and hashed, in a
-  `shaders` folder per package (`app/render3d`, `macromolecule/ui`); compiled `.qsb` files are
+  base in `ui/render3d`), never `QOpenGLWidget`. Shaders are LF-only and hashed, in a
+  `shaders` folder per package (`ui/render3d`, `apps/viewer/ui`); compiled `.qsb` files are
   checked in and rebuilt only with `scripts/build_shaders.py`.
 - **Per-row tools keep finished rows on cancel**: the core raises `Cancelled(partial)`, the
   dialog passes `keep_partial=True` to `ctx.run`. Not for whole-dataset results (clustering,
   embeddings, model fits).
 - **Documents reopen exactly as saved.** New window state registers as a `Part` in
-  `chemsuite/app/document/session.py`; tool panels need `tool_id`, `state()` and a `restore`.
+  `chemsuite/apps/table/document/session.py`; tool panels need `tool_id`, `state()` and a `restore`.
 - **Big new features start in plan mode** (required for the conformer work, ROADMAP §7.0b, and
   each protein phase, §7a).
 
@@ -74,7 +78,7 @@ user asks.
 
 - **Test in proportion to the change.** A small edit (a fix in one module, a dialog, a doc or
   wording change) runs only the mirrored test file(s), narrowed with `-k` where that is enough:
-  `chemsuite/<package>/<sub>/x.py` → `tests/<package>/<sub>/test_x*.py` (GUI folders share
+  `chemsuite/<path>/x.py` → `tests/<path>/test_x*.py` (GUI folders share
   `tests/gui.py` through their conftest). Docs-only changes run nothing.
 - **Wider runs only for broad or risky changes** (shared infrastructure such as `core/table`,
   `jobs`, document save/load, the renderer, cross-cutting refactors): the selected set, once, at
@@ -129,14 +133,14 @@ user asks.
   (`Section.row(..., help=...)`). The only text a dialog shows is a problem that blocks running
   (`ToolDialog.problem()`, marked ⚠). Optional settings go in a folded section
   (`self.section("More Options", collapsed=True)`).
-- **Every tool dialog uses the kit** in `chemsuite/app/widgets/dialogs/kit.py` (`ToolDialog` with
+- **Every tool dialog uses the kit** in `chemsuite/ui/widgets/dialogs/kit.py` (`ToolDialog` with
   Input / Method / Output `Section`s, `RowsChoice`, `OutputChoice`; non-modal via
   `ctx.show_dialog`).
-- **Questions, names and messages** go through `chemsuite/app/shell/ask.py` (tools:
-  `from chemsuite.app.widgets.dialogs import ask`), never `QMessageBox` or `QInputDialog`: the
+- **Questions, names and messages** go through `chemsuite/ui/shell/ask.py` (tools:
+  `from chemsuite.ui.widgets.dialogs import ask`), never `QMessageBox` or `QInputDialog`: the
   button names the action, and a bad name is said under the field as it is typed.
 - **Polish:** one chemsuite look on every OS (decided 2026-12-21): `LookStyle` in
-  `chemsuite/app/shell/look.py` draws the controls flat from the palette, 26 px high, with
+  `chemsuite/ui/shell/look.py` draws the controls flat from the palette, 26 px high, with
   system fonts and 4/8/12/20 px spacing; the System theme alone keeps the platform's controls.
   Take a color from the palette or `look.py`, never a hex value in a widget. A dialog built
   around a large table is a `ToolDialog.workbench()`. Fix freely, show before/after screenshots.
@@ -144,14 +148,14 @@ user asks.
 ## Decided
 
 - pKa: chemsuite's own model of Uni-pKa's design, trained on pKaHub's data in WSL and run in numpy
-  (`chemsuite/ionisation/unipka/`, `docs/UNIPKA_PLAN.md`); it replaced MolGpKa everywhere
+  (`chemsuite/chem/ionisation/unipka/`, `docs/UNIPKA_PLAN.md`); it replaced MolGpKa everywhere
   (U5, 2026-11-18). Every pKa used to train or test it is measured in water (no cosolvent,
   non-aqueous or extrapolated values). pKaHub is an aqueous compilation (Sipos-Szabó et al.,
   JCIM 2026: cosolvent over 5% excluded), so its shipped sources qualify; any new source must
   be checked. The app's weights are released as GPL-3.0-or-later (GitHub release
   `pka-weights-N`, with Uni-Mol's MIT license, since they are fine-tuned from its backbone, and
-  a NOTICE), shipped in `ionisation/unipka/data/` (84 MB) and pinned by size and SHA-256 in
-  `ionisation/unipka/weights.py`, which a test checks.
+  a NOTICE), shipped in `chem/ionisation/unipka/data/` (84 MB) and pinned by size and SHA-256 in
+  `chem/ionisation/unipka/weights.py`, which a test checks.
   Never add torch to the app. Uni-pKa's published weights, and the iBonD, DataWarrior
   and IUPAC pKa data, never ship (licences).
 - The sketcher is original code that uses Ketcher (Apache-2.0) only as a reference for its
@@ -164,7 +168,7 @@ user asks.
   PDB2PQR's licence beside it (`scripts/build_amber_charges.py`); only the numbers, never
   pdb2pqr itself.
 - Auto QSAR/QSPR is chemsuite's own engine on numpy, scipy and scikit-learn
-  (`chemsuite/qsar/`, `docs/QSAR_PLAN.md`, decided 2026-11-23). QSARtuna (Apache-2.0) is the
+  (`chemsuite/apps/table/qsar/`, `docs/QSAR_PLAN.md`, decided 2026-11-23). QSARtuna (Apache-2.0) is the
   design reference, never a dependency; QSPRpred and Optuna are out. **chemprop and torch stay
   out of the app**, so there is no neural candidate in the zoo; chemprop may come back only as
   an optional external engine with its own interpreter, like OpenMM. Models are fitted with
@@ -188,8 +192,8 @@ user asks.
   Data computed from AlphaFold models may ship with credit in a NOTICE, as Annotate's nuclear
   receptor LBD and trypsin-like profiles do (2026-12-21); the models themselves never do.
 - 3D pharmacophores (H0, 2026-12-01, `docs/PHARMACOPHORE_PLAN.md`): chemsuite's own Qt-free
-  engine (`chemsuite/pharmacophore/`) on numpy, scipy and numba, with RDKit for perception only.
-  **CDPKit is a benchmark comparator, never the engine** (no wheel on Windows 3.11/3.13, macOS
+  engine (`chemsuite/apps/viewer/pharmacophore/`) on numpy, scipy and numba, with RDKit for perception
+  only. **CDPKit is a benchmark comparator, never the engine** (no wheel on Windows 3.11/3.13, macOS
   Intel or Linux arm): `CDPL.Pharm` is imported by `scripts/review/pharm_bench.py` only, never by
   the app, and a test holds that. The feature scheme is Phase's
   six types (A, D, H, N, P, R) plus exclusion spheres, an optional direction on A, D and R, and
@@ -253,6 +257,6 @@ user asks.
 - Keep the repo and venv out of OneDrive/iCloud-synced folders (sync hid `.venv` files and Qt
   could not find its plugins).
 - 3D draws with Direct3D 11 on Windows (WARP software fallback), Metal on macOS.
-  `chemsuite/app/shell/graphics.py` checks 3D once at start-up.
+  `chemsuite/ui/shell/graphics.py` checks 3D once at start-up.
 - Text files are LF on both systems (`.gitattributes`). `samples/` is local test data and is
   not committed.

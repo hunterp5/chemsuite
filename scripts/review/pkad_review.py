@@ -45,7 +45,7 @@ from pathlib import Path
 
 import numpy as np
 
-from chemsuite.macromolecule.prepare.energy import Weights
+from chemsuite.apps.viewer.prepare.energy import Weights
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "samples" / "prepare" / "pkad"
@@ -132,9 +132,9 @@ def metal_bound() -> frozenset[tuple[str, str, int]]:
     term) and its pKa is about 0. So no method is scored on them: on the 8 in the test half
     (2026-11-18) the null model's RMSE is 0.63, PROPKA's 1.51, chemsuite's 4.75.
     """
-    from chemsuite.macromolecule.prepare.energy import HALIDES
-    from chemsuite.macromolecule.structure import io
-    from chemsuite.macromolecule.structure.model import ION
+    from chemsuite.apps.viewer.prepare.energy import HALIDES
+    from chemsuite.apps.viewer.structure import io
+    from chemsuite.apps.viewer.structure.model import ION
 
     out = set()
     for pdb in structures():
@@ -215,9 +215,9 @@ def propka_pkas(pdb: str) -> dict[tuple[str, int, str], float]:
 def build_tables() -> None:
     """Each structure prepared (one location, missing atoms built, hydrogens), its titration
     sites found and their energy tables pickled with each site's key."""
-    from chemsuite.macromolecule.prepare import energy, hydrogens, repair, sites, templates
-    from chemsuite.macromolecule.structure import io
-    from chemsuite.macromolecule.structure.components import CcdCache
+    from chemsuite.apps.viewer.prepare import energy, hydrogens, repair, sites, templates
+    from chemsuite.apps.viewer.structure import io
+    from chemsuite.apps.viewer.structure.components import CcdCache
 
     TABLES.mkdir(parents=True, exist_ok=True)
     ccd = CcdCache(CCD)
@@ -253,7 +253,7 @@ def _key(s, site) -> tuple[str, int, str]:
 @cache
 def loaded() -> dict[str, tuple[list, object]]:
     """Each structure's site keys and tables."""
-    from chemsuite.macromolecule.prepare.energy import Tables
+    from chemsuite.apps.viewer.prepare.energy import Tables
 
     out = {}
     for path in sorted(TABLES.glob("*.pkl")):
@@ -265,7 +265,7 @@ def loaded() -> dict[str, tuple[list, object]]:
 
 def chemsuite_run(weights, method: str = "mean field", only: set[str] | None = None) -> dict:
     """pKa values of every PKAD-R entry with tables: {Entry: pKa}."""
-    from chemsuite.macromolecule.prepare import populations
+    from chemsuite.apps.viewer.prepare import populations
 
     by_pdb: dict[str, list[Entry]] = {}
     for e in entries():
@@ -333,7 +333,7 @@ def fit() -> None:
 
 def _weight(weights, name: str) -> float:
     """One weight by name."""
-    from chemsuite.macromolecule.prepare.energy import TERMS
+    from chemsuite.apps.viewer.prepare.energy import TERMS
 
     return float(weights.vector()[TERMS.index(name)])
 

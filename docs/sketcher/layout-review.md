@@ -36,7 +36,7 @@ layout engine shipped with RDKit)?
 bond lengths at random, runs Clean, and compares isomeric SMILES before and after:
 - **500 of 500 kept the same molecule and stereo; none was refused.**
 
-**Decision.** Clean Structure (`chemsuite/sketch/layout.py`) works as follows:
+**Decision.** Clean Structure (`chemsuite/chem/sketch/layout.py`) works as follows:
 1. Lay the drawing out both ways and rank the two layouts as above.
 2. Turn and move (never mirror) each cleaned fragment onto where it was drawn, by a
    least-squares rigid fit (Kabsch).
@@ -45,6 +45,6 @@ bond lengths at random, runs Clean, and compares isomeric SMILES before and afte
 5. Try the next layout if neither keeps the molecule. If none does, leave the drawing
    unchanged and say why.
 
-The tests are `tests/sketch/test_layout.py`: drug cases with stereocentres, E/Z bonds, a
+The tests are `tests/chem/sketch/test_layout.py`: drug cases with stereocentres, E/Z bonds, a
 bridged bicycle and a salt; a drawing with no sensible coordinates; place and turn kept; no
 mirroring; re-wedging.

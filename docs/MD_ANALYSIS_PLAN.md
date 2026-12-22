@@ -42,11 +42,11 @@ The user's calls (2026-12-10):
 - `simulate/frames_analysis.py`: `alpha_carbons`, `pocket_atoms`, `held_contacts`, `gromos`.
 - `chem/interactions.py`: `find`, which covers every kind including water bridges.
 - `structure/secondary.py`: `assign`, the cartoon's secondary structure, run per frame.
-- `tools/macromolecule/md/played.py`: frames in the structure's atom order, fitted on Cα, and
+- `apps/viewer/commands/md/played.py`: frames in the structure's atom order, fitted on Cα, and
   `whole_box`/`solvent=True` for runs that kept their solvent.
 - `session.measurements`: the viewer's 2-, 3- and 4-atom picks, by uid.
 - The Restraints trio as the pattern for a document part, a pane and a bridge
-  (`workspace/md_restraints.py`, `ui/restraints.py`, `tools/macromolecule/md/restraints.py`).
+  (`workspace/md_restraints.py`, `ui/restraints.py`, `apps/viewer/commands/md/restraints.py`).
 - The plot tools (line, bar, histogram) through `window.open_tool(kind).set_spec(...)`.
 
 ## Design
@@ -79,7 +79,7 @@ through the engine, and its `RunAnalysis` output is kept.
 - The Simulations pane's Analyze… opens it. A protein with no measures starts with the Standard
   preset, so one click still gives D4's result.
 
-### Outputs (bridge, `tools/macromolecule/md/analysis/`)
+### Outputs (bridge, `apps/viewer/commands/md/analysis/`)
 
 - **Frames table**: Frame, Time and a column per series, with a line plot per unit and a
   histogram for a measure with a cutoff.
@@ -158,7 +158,7 @@ user before anything changes.
   **Built 2026-12-10.**
   - `workspace/md_measures.py` (the `md_measures` part), `simulate/analysis/` (`engine`,
     `rmsd` with batched Kabsch fits, `geometry`), `ui/md_analysis.py` (the pane), and the bridge
-    `tools/macromolecule/md/analysis/` (`pane`, `measure_dialog`, `run`, `outputs`).
+    `apps/viewer/commands/md/analysis/` (`pane`, `measure_dialog`, `run`, `outputs`).
     `md_analysis.py` moved to `analysis/run.py`; `md_analysis_dialog.py` is gone, its settings
     now the Overview measure's.
   - One change from the plan as approved: the Overview is not re-expressed as engine measures.
@@ -185,9 +185,9 @@ user before anything changes.
     iterates until it settles. Speed: ten distances take 2 ms per 1,000 frames (gate 8: under
     2 s per 10,000), and the eight measures above, the iterated average included, take 2.7 s.
     The Overview is D4's code unchanged, so its speed is D4's.
-  - Checked by `tests/macromolecule/simulate/analysis/test_engine.py`,
-    `tests/macromolecule/workspace/test_md_measures.py`, `tests/macromolecule/ui/
-    test_md_analysis.py` and `tests/tools/macromolecule/md/analysis/test_run.py` (D4's
+  - Checked by `tests/apps/viewer/simulate/analysis/test_engine.py`,
+    `tests/apps/viewer/workspace/test_md_measures.py`, `tests/apps/viewer/ui/
+    test_md_analysis.py` and `tests/apps/viewer/commands/md/analysis/test_run.py` (D4's
     assertions kept, plus measures of one's own, the presets, the viewer's measurements and the
     dialog). The gate is `scripts/review/md_analysis_bench.py`, run on a run in the local cache.
 - **T2: interaction occupancy.**
@@ -222,7 +222,7 @@ user before anything changes.
     at 97%, the VAL 57 and LEU 173 hydrophobics, the LYS 72 cation–π) are the expected ones.
     The run's water was measured only as the search alone, on frames not imaged or fitted
     (27 s), so no water-bridge figure is recorded until the run is analyzed in the app.
-  - Checked by `tests/macromolecule/simulate/analysis/test_contacts.py` (occupancy, kinds,
+  - Checked by `tests/apps/viewer/simulate/analysis/test_contacts.py` (occupancy, kinds,
     by atom, the run's waters bridging as the structure's own do, the pool), and
     `test_md_measures.py`, `test_run.py` (the preset end to end with its table, plot and colors;
     the dialog's kinds; a whole-box run read with its waters).
@@ -340,7 +340,7 @@ user before anything changes.
       - A PCA of the real 1,000 frames, with the mode carried to all 5,605 atoms, took 0.6 s.
       - First measured at 5.0 s and 8.1 s: a transposed view on the left of a matrix product
         was 5× slower than a copy, and `einsum` never reached BLAS.
-    - Checked by `tests/macromolecule/simulate/analysis/test_pca.py` (planted modes and
+    - Checked by `tests/apps/viewer/simulate/analysis/test_pca.py` (planted modes and
       variances, signs, the mode on every atom, the medoid, joint runs, the SVD route, mass
       weights, scores found again when not kept, ±1 correlations, pooling about each run's
       mean), `test_md_measures.py` (the kinds; components 1–10) and `test_run.py` (tables,

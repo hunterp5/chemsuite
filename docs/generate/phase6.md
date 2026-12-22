@@ -8,13 +8,13 @@ What landed:
 
 | Where | What |
 |---|---|
-| `generate/stage.py` | all five filters with only the settings each reads, `[inception]`, `use_checkpoint`, `min_steps` clamped |
-| `generate/config.py` | `inception_problem`: a structure the prior cannot spell is refused here |
-| `generate/runner.py` | `learn(..., inception=[...])` writes `inception.smi` beside the seeds |
-| `tools/generate/filter_row.py` | the filter and the rows it alone reads |
-| `tools/generate/inception_row.py` | the memory, from the document's own rows |
-| `tools/generate/optimize_dialog.py` | the **Strategy** combo, and `continue_from` |
-| `tools/generate/campaign_panel.py` | **Continue**, enabled when the checkpoint is on this machine |
+| `apps/table/generate/stage.py` | all five filters with only the settings each reads, `[inception]`, `use_checkpoint`, `min_steps` clamped |
+| `apps/table/generate/config.py` | `inception_problem`: a structure the prior cannot spell is refused here |
+| `apps/table/generate/runner.py` | `learn(..., inception=[...])` writes `inception.smi` beside the seeds |
+| `apps/table/tools/generate/filter_row.py` | the filter and the rows it alone reads |
+| `apps/table/tools/generate/inception_row.py` | the memory, from the document's own rows |
+| `apps/table/tools/generate/optimize_dialog.py` | the **Strategy** combo, and `continue_from` |
+| `apps/table/tools/generate/campaign_panel.py` | **Continue**, enabled when the checkpoint is on this machine |
 
 ## 1. Twelve configs, validated by REINVENT itself
 

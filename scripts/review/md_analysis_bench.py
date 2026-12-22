@@ -36,7 +36,7 @@ equilibration start against pymbar's ``detect_equilibration``, both in the WSL c
 ``AmberTools26``) then measure those same frames on the same atoms, and the largest difference
 of each measure over all frames is printed as JSON, with the engine's timings.
 
-Two things the harness has to undo: :func:`chemsuite.macromolecule.structure.io.read` orders
+Two things the harness has to undo: :func:`chemsuite.apps.viewer.structure.io.read` orders
 atoms its own way, so the frames (in the PDB's order) are put in the structure's order and the
 cpptraj masks are written in the PDB's; and Amber's four-letter terminal residue names
 (``CPHE``) are cut to three letters so the PDB's columns hold. No comparator output is
@@ -53,11 +53,11 @@ from pathlib import Path
 
 import numpy as np
 
-from chemsuite.macromolecule.simulate import trajectory
-from chemsuite.macromolecule.simulate.analysis import engine
-from chemsuite.macromolecule.structure import io
-from chemsuite.macromolecule.structure.model import LIGAND
-from chemsuite.macromolecule.workspace.md_measures import AtomSet, Measure
+from chemsuite.apps.viewer.simulate import trajectory
+from chemsuite.apps.viewer.simulate.analysis import engine
+from chemsuite.apps.viewer.structure import io
+from chemsuite.apps.viewer.structure.model import LIGAND
+from chemsuite.apps.viewer.workspace.md_measures import AtomSet, Measure
 
 SYMBOLS = {1: "H", 6: "C", 7: "N", 8: "O", 9: "F", 11: "Na", 12: "Mg", 15: "P", 16: "S",
            17: "Cl", 30: "Zn", 35: "Br"}  # fmt: skip
@@ -231,9 +231,9 @@ run
 
 def structure_gates(out: Path) -> dict:
     """Gates 4-7 and T3's speed."""
-    from chemsuite.macromolecule.simulate.analysis import sasa, stability
-    from chemsuite.macromolecule.simulate.analysis import structure_time as over_time
-    from chemsuite.macromolecule.structure.model import AMINO, COIL, HELIX, STRAND, WATER
+    from chemsuite.apps.viewer.simulate.analysis import sasa, stability
+    from chemsuite.apps.viewer.simulate.analysis import structure_time as over_time
+    from chemsuite.apps.viewer.structure.model import AMINO, COIL, HELIX, STRAND, WATER
 
     s, frames, order = load(out)
     active = np.ones(s.n_atoms, bool)
@@ -298,7 +298,7 @@ run
     lig = engine.atoms_of(s, AtomSet(f"resn {s.res_name[ligand]} and not hydrogen"), active)
     pocket = engine.atoms_of(s, AtomSet(f"byres (polymer within 5 of (resn {s.res_name[ligand]}))"
                                         " and not hydrogen"), active)  # fmt: skip
-    from chemsuite.macromolecule.simulate.analysis import rmsd as fits
+    from chemsuite.apps.viewer.simulate.analysis import rmsd as fits
 
     series = np.stack([fits.rmsd(frames, np.asarray(frames[0], np.float64), ca, ca),
                        fits.rmsd(frames, s.xyz(0).astype(np.float64), lig, pocket),
@@ -344,7 +344,7 @@ def _modes_file(path: Path) -> tuple[np.ndarray, np.ndarray]:
 
 def ensemble_gates(out: Path) -> dict:
     """T4a's gates 9, 10 and 12: PCA and the cross-correlation of the α-carbons."""
-    from chemsuite.macromolecule.simulate.analysis import pca
+    from chemsuite.apps.viewer.simulate.analysis import pca
 
     s, frames, order = load(out)
     active = np.ones(s.n_atoms, bool)
@@ -438,7 +438,7 @@ run
 def several_runs(s, frames, active, median) -> dict:
     """T4b's clause of gate 12: the run's two halves measured together (each run's RMSD, one
     PCA and one cross-correlation over both) against each half measured alone."""
-    from chemsuite.macromolecule.workspace.md_measures import DCCM, PCA, RMSD
+    from chemsuite.apps.viewer.workspace.md_measures import DCCM, PCA, RMSD
 
     ca = ("polymer and name CA", "polymer and name CA")
     measures = [

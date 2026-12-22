@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Build ``chemsuite/macromolecule/families/data/<family>.json`` (docs/FAMILY_PLAN.md, F1).
+"""Build ``chemsuite/apps/viewer/families/data/<family>.json`` (docs/FAMILY_PLAN.md, F1).
 
 Inputs are fetched by ``scripts/review/families_bench.py fetch`` into ``samples/families/``:
 Pfam's seed alignments (CC0) and the reference sequence from UniProtKB (CC BY 4.0).
@@ -52,9 +52,9 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts" / "review")]
 
-from chemsuite.macromolecule.align import matrices  # noqa: E402
-from chemsuite.macromolecule.families import data, search  # noqa: E402
-from chemsuite.macromolecule.families.model import (  # noqa: E402
+from chemsuite.apps.viewer.align import matrices  # noqa: E402
+from chemsuite.apps.viewer.families import data, search  # noqa: E402
+from chemsuite.apps.viewer.families.model import (  # noqa: E402
     MOTIF,
     RESIDUE,
     SEGMENT,

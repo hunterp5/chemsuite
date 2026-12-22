@@ -1,6 +1,6 @@
 # Annotate F4: class A GPCRs, measured (2026-12-21)
 
-**Engine:** `chemsuite/macromolecule/families/` (`generic.py` counts the helices).
+**Engine:** `chemsuite/apps/viewer/families/` (`generic.py` counts the helices).
 **Bench:** `scripts/review/gpcr_bench.py`. **Data:** `data/gpcr_a.json`.
 
 ## Method

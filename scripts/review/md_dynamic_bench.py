@@ -44,9 +44,10 @@ from pathlib import Path
 import numpy as np
 from md_analysis_bench import BENCH_ENV, in_wsl, load, wsl_path
 
-from chemsuite.macromolecule.simulate.analysis import engine
-from chemsuite.macromolecule.structure.model import AMINO, WATER
-from chemsuite.macromolecule.workspace.md_measures import (
+from chemsuite.apps.viewer.commands.md import played
+from chemsuite.apps.viewer.simulate.analysis import engine
+from chemsuite.apps.viewer.structure.model import AMINO, WATER
+from chemsuite.apps.viewer.workspace.md_measures import (
     COUNT,
     DISTANCE,
     NEAREST,
@@ -55,8 +56,7 @@ from chemsuite.macromolecule.workspace.md_measures import (
     AtomSet,
     Measure,
 )
-from chemsuite.macromolecule.workspace.md_runs import DONE, MdRunRecord
-from chemsuite.tools.macromolecule.md import played
+from chemsuite.apps.viewer.workspace.md_runs import DONE, MdRunRecord
 
 LIGAND = "NVX"
 SCRIPT = r"""

@@ -13,7 +13,7 @@
 > deviations worth recording. The kit has no `OutputChoice`, so the output is a `Segmented`.
 > There is no separate scaffold or warheads text field: all four generators take their input
 > from the table's rows, which is what REINVENT itself does (it reads a file of scaffolds or
-> warhead pairs), and what every other tool in the app does. And `chemsuite/generate/worker.py`
+> warhead pairs), and what every other tool in the app does. And `chemsuite/apps/table/generate/worker.py`
 > is in `test_architecture.py`'s `POPEN_MODULES`, agreed with the user: its `Popen` is inside the
 > script that runs in REINVENT's interpreter, where `core.jobs.children` cannot be imported.
 
@@ -50,7 +50,7 @@ score a REINVENT run through REINVENT's own `ExternalProcess` component.
 |---|---|---|
 | Generators | Reinvent (de novo), LibInvent (R-groups on a `*`-marked scaffold), LinkInvent (a linker between two `\|`-separated warheads), Mol2Mol (similar molecules), Pepinvent (peptides) | reaction enumeration, fragment recombination, the sketcher |
 | Objectives | ~60 RDKit/similarity/alert components, ChemProp, Qptuna, Maize, DockStream | QSAR `.csqm` zoo, Uni-pKa, sites of metabolism, descriptors, alerts, medchem filters, Vina + meeko |
-| Aggregation | `geometric_mean`/`arithmetic_mean` over weighted endpoints with `sigmoid`, `double_sigmoid`, `step`, `value_mapping` transforms | `tools/mpo` weighted desirability |
+| Aggregation | `geometric_mean`/`arithmetic_mean` over weighted endpoints with `sigmoid`, `double_sigmoid`, `step`, `value_mapping` transforms | `apps/table/tools/mpo` weighted desirability |
 | Looking at the output | a CSV and TensorBoard | TMAP, GTM, SOM, PCoA, CSNs, scaffold tree, activity cliffs, Free-Wilson, the Protein Viewer |
 
 The division of labour writes itself: **REINVENT generates, chemsuite scores and looks.** The
@@ -82,21 +82,21 @@ precedent (`openmm_wsl_python`) and costs path translation at the boundary for e
 
 ## 4. Phase 1 — Design ▸ Generate… (sampling)
 
-New Qt-free package `chemsuite/generate/`:
+New Qt-free package `chemsuite/apps/table/generate/`:
 
 - `config.py` — the run's options as a frozen dataclass, and the TOML it renders
   (`run_type = "sampling"`, `[parameters]` with `model_file`, `smiles_file`, `num_smiles`,
   `unique_molecules`, `randomize_smiles`, `sample_strategy`, `temperature`, `output_file`).
   Refuses a config that would reach the network or write outside the run folder.
 - `priors.py` + `download.py` — the Zenodo files, pinned by size and md5 (SHA-256 where we can
-  compute one), `.part` + rename + resume, through `core/download.py` like `retro/download.py`.
+  compute one), `.part` + rename + resume, through `core/download.py` like `apps/table/retro/download.py`.
 - `runner.py` — one run in a scratch folder under `ctx.cache_folder`: write the TOML and the
   seed `.smi`, start the process through `core/jobs`, stream the log for progress, and read the
   CSV when it exits. Cancel terminates and keeps whatever the CSV holds.
 - `result.py` — the CSV to rows: SMILES, NLL, and the input it came from. Column names are
   undocumented, so they are read from the header, never assumed.
 
-New `chemsuite/tools/generate/` with one kit dialog (Input / Method / Output):
+New `chemsuite/apps/table/tools/generate/` with one kit dialog (Input / Method / Output):
 
 | Input | Method | Output |
 |---|---|---|
@@ -106,7 +106,7 @@ Generated molecules go to `ctx.open_table`, so they arrive as a document with th
 pointed at them. A cancelled run still opens what it sampled.
 
 Plumbing: `generate_python` (and, if phase 0 says so, `generate_wsl_python`) in
-`core/external_tools.py` with a `probe` in `generate/runner.py`; `envs/reinvent-*.yml` beside
+`core/external_tools.py` with a `probe` in `apps/table/generate/runner.py`; `envs/reinvent-*.yml` beside
 the OpenMM ones; a **Design** menu in the shell.
 
 ## 5. Phase 2 — chemsuite as the objective
@@ -122,16 +122,16 @@ section held up: the scorer CLI, the endpoint list, and the cost (0.92 s a step 
 REINVENT's `ExternalProcess` component runs an executable, writes SMILES on stdin and reads
 `{"payload": {"<property>": [score, …]}}` on stdout. So:
 
-- `chemsuite/generate/score.py` — a small CLI (`python -m chemsuite.generate.score <spec.json>`)
+- `chemsuite/apps/table/generate/score.py` — a small CLI (`python -m chemsuite.apps.table.generate.score <spec.json>`)
   run in **chemsuite's own interpreter**: it loads a saved objective and scores a batch of
-  SMILES. It must stay import-light (numpy, RDKit, `qsar/apply`) and must not touch Qt: the
+  SMILES. It must stay import-light (numpy, RDKit, `apps/table/qsar/apply`) and must not touch Qt: the
   import-boundary test covers that.
 - The objective is an **MPO profile**, saved once and rendered twice: as the table column
-  `tools/mpo` already produces, and as REINVENT's `[stage.scoring]` block (weights,
+  `apps/table/tools/mpo` already produces, and as REINVENT's `[stage.scoring]` block (weights,
   `geometric_mean`, and our desirability curves mapped onto their `sigmoid`/`double_sigmoid`/
   `step`/`value_mapping` transforms, with anything that does not map refused rather than
   approximated). This is the piece that keeps the RL dialog down to "pick a profile".
-- Endpoints available on day one: `qsar/apply` `.csqm` models (~13 ms/row, the right shape for
+- Endpoints available on day one: `apps/table/qsar/apply` `.csqm` models (~13 ms/row, the right shape for
   a per-step scorer), Uni-pKa, descriptors, alerts and medchem filters. Vina
   docking and AiZynthFinder route counts come later, as their own endpoint kinds, because each
   costs seconds per molecule and needs its own budget.
@@ -199,7 +199,7 @@ What made one grid serve both sides: chemsuite's desirability curves and REINVEN
 are the **same functions** for five of seven shapes, with
 `k = 2·ln(99)·steepness / (10·ln 10)` — measured against the install's own transform objects
 (deviation ≤1.5e-7, ≤1e-4 for the double sigmoid) and again against a rewrite of its formulas in
-`tests/generate/test_scoring.py`, which needs no REINVENT. The soft linear ramps and `gaussian`
+`tests/apps/table/generate/test_scoring.py`, which needs no REINVENT. The soft linear ramps and `gaussian`
 have no counterpart and are refused rather than approximated.
 
 Left out, and why: the **reaction filter** wants retro reaction SMARTS (`product >> a.b`) while
@@ -221,14 +221,14 @@ carrying REINVENT's markup raised `unknown token *` from the prior's vocabulary.
 ## 7. Testing
 
 Two by-hand scripts stand outside the suite, since REINVENT is never installed on CI:
-`scripts/review/generate_check.py` drives `chemsuite/generate` against a real install, and
+`scripts/review/generate_check.py` drives `chemsuite/apps/table/generate` against a real install, and
 `scripts/review/generate_gui_check.py` drives the dialogs and panes on a real window against the
 same install, rendering each one to a PNG. Both are run when the supported REINVENT version moves.
 
-REINVENT can never be installed on CI, so every test uses the `tests/retro/fake.py` pattern: a
+REINVENT can never be installed on CI, so every test uses the `tests/apps/table/retro/fake.py` pattern: a
 shim interpreter on PATH that recognises our TOML, writes a recorded CSV and emits recorded log
 lines, including a run that fails mid-way and a run that is cancelled. Mirrored as
-`tests/generate/` and `tests/tools/generate/`. The scorer CLI is tested directly, both as a
+`tests/apps/table/generate/` and `tests/apps/table/tools/generate/`. The scorer CLI is tested directly, both as a
 module and through a real pipe, since REINVENT's end of it cannot be.
 
 ## 8. Open questions

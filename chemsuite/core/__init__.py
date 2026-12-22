@@ -16,6 +16,6 @@
 
 """Qt-free core: table, structures, files, documents, jobs and settings.
 
-Nothing under ``chemsuite.core`` may import Qt or ``chemsuite.app`` (enforced by
+Nothing under ``chemsuite.core`` may import Qt or ``chemsuite.ui`` (enforced by
 ``tests/test_import_boundaries.py``).
 """

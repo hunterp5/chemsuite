@@ -149,7 +149,7 @@ Measured in [density/v0-review.md](density/v0-review.md) by
 `scripts/review/density_bench.py` against `samples/density/` (never committed). No code in
 `chemsuite/`. Done: the gates were approved on 2026-12-10 and are frozen.
 
-### V1: the Qt-free engine, `chemsuite/macromolecule/density/`
+### V1: the Qt-free engine, `chemsuite/apps/viewer/density/`
 
 Inside `macromolecule`, so already Qt-free by `tests/test_import_boundaries.py`.
 - `read.py`: the header pre-check (magic, mode, ISPG, the float32 size of the larger of N and M
@@ -166,7 +166,7 @@ Inside `macromolecule`, so already Qt-free by `tests/test_import_boundaries.py`.
 **Done 2026-12-10.** `density/{read,grid,contour}.py`; `look/surface.py`'s surface nets are now
 the public `surface_nets`; `_meta` keeps `cell` and `spacegroup` when gemmi calls the cell a
 crystal's, and `grid.cell_disagreement`, `is_xray` and `model_cell` are there for V2 to use.
-Tests in `tests/macromolecule/density/` write their own maps (`maps.py`, struct and the PDB
+Tests in `tests/apps/viewer/density/` write their own maps (`maps.py`, struct and the PDB
 orthogonalization, independent of gemmi); no map file is committed. Against the frozen gates:
 
 | # | Result |
@@ -174,7 +174,7 @@ orthogonalization, independent of gemmi); no map file is committed. Against the 
 | 1, 3 | Cell, grid and x, y, z order right in all six axis orders, monoclinic and triclinic; stored values equal the analytic Gaussian, and gemmi's interpolation at `to_world(node)` equals them, to 1e-6; the same nodes placed with the axes in the wrong order are off by more than 0.1 |
 | 2 | σ equals the whole array's float64 std to 1e-6, summed in slabs (no 2 GiB copy of a 1 GiB map); contouring elsewhere and moving leave it alone |
 | 4 | Mean distance to the analytic sphere 0.011, 0.025 and 0.052 Å at L = 0.2, 0.5 and 0.8, against a limit of 0.33 Å (half the 0.65 Å step); largest 0.093 Å |
-| 5 | 8-26 ms for a whole re-contour of a 10 Å box around each real map's highest node (`pytest -m bench tests/macromolecule/density`) |
+| 5 | 8-26 ms for a whole re-contour of a 10 Å box around each real map's highest node (`pytest -m bench tests/apps/viewer/density`) |
 | 6 | Positive volume and agreeing normals in all six orders, for a negative contour and for a mirrored map. gemmi reorders every file to x, y, z, so no file gives a negative determinant: only the mirrored map (a move with a reflection) exercises the determinant check, and without it that case fails in all 12 cell and order combinations |
 | 7 | Truncated (plain and gzip), N lying smaller and larger, a lying M, a non-map, image and volume stacks, a nonexistent space group, a non-density mode, an impossible axis order or cell, an ORIGIN that disagrees with the start, and a map past the cap: each refused with a sentence while gemmi is replaced by a function that fails the test if called. The PDBe 404 sentence belongs to the fetch, in V2 |
 | 8 | ISPG 2-230 wraps whatever the method, ISPG 1 only for X-ray; a box cut through a peak shows no vertex past its face, and the same peak at a cell's edge continues across it; a P1 X-ray map short of its cell is kept as its box. A box's placement is also checked against gemmi's own full-cell setup, independently of the tests' writer |
@@ -203,7 +203,7 @@ for a map whose mean is zero).
   tumbles, so it is not in the crystal frame); removed with its protein.
 - **File ▸ Open Map…** (naming the structure it attaches to) and **File ▸ Fetch Map…** (PDBe or
   EMDB by the entry's method, the EMD number read from the entry or asked for), as dialogs in
-  `tools/macromolecule/dialogs.py` beside `FetchDialog`.
+  `apps/viewer/commands/dialogs.py` beside `FetchDialog`.
 - **Display ▸ Density ▸** Level (σ), Style, Color, Carve Around Selection ▸ 3, 5, 8, 12 Å,
   Follow Selection, Remove Map.
 
@@ -213,7 +213,7 @@ What was built, and where it differs from the list above:
 - `density/fetch.py` (PDBe and EMDB, a 404 read as `NoMap`, a fetched file used again),
   `look/density.py`, `workspace/maps.py` (`MapRecord`, `Maps` on `md_runs.Records`),
   `ui/density.py` (`DensityLayers`, a layer `density <key>` per map), `ui/density_menu.py`; the
-  dialogs are in a new `tools/macromolecule/maps.py`, not `dialogs.py`. `ui/panel.py` gained
+  dialogs are in a new `apps/viewer/commands/maps.py`, not `dialogs.py`. `ui/panel.py` gained
   only the `maps=` argument and the layer (859 lines).
 - Around what a map is drawn: **Follow Selection** (the default) uses the selection, else the
   focused ligand, else the protein's ligands, else the whole protein; **Carve Around Selection**
@@ -259,8 +259,8 @@ a resolution too low for the question each refuse rather than report a number.
 
 - No blind excepts (the budget is spoken for); the `getattr`/`hasattr` budget is full.
 - `look/display.py` is 938 of its 1,000 lines and density does not touch it.
-- `macromolecule/ui` imports no tool, `app.document` or `app.table`: the dialogs are in
-  `tools/macromolecule`.
+- `apps/viewer/ui` imports no tool, `app.document` or `app.table`: the dialogs are in
+  `apps/viewer/commands`.
 - Every new file carries the GPL header; American English in menus, guide and code; no helper
   text in dialogs.
 - `docs/USER_GUIDE.md` changes in the same commit as each behavior change.
@@ -270,8 +270,8 @@ a resolution too low for the question each refuse rather than report a number.
 - No map files are committed. Tests build synthetic maps in the test, written by a small writer
   of their own (as `density_bench.py` does), where the right answer is analytic.
 - Engine tests assert invariants (outward winding, distance to the analytic isosurface, the node
-  test), never golden vertices; `tests/macromolecule/look/test_mesh.py`'s helpers are reused.
+  test), never golden vertices; `tests/apps/viewer/look/test_mesh.py`'s helpers are reused.
 - Persistence gets a round trip and the house "corrupt every field" test.
-- Menu tests follow `tests/macromolecule/ui/test_protein_ui.py`.
+- Menu tests follow `tests/apps/viewer/ui/test_protein_ui.py`.
 - Each phase runs its mirrored test files; the surface-nets promotion and the `_meta` change are
   shared, so V1 ends with one selected run through the `test-runner` agent. CI only if asked.

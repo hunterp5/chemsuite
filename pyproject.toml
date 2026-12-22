@@ -34,8 +34,8 @@ dependencies = [
 ]
 
 [project.gui-scripts]
-chemsuite = "chemsuite.app.main:main"
-chemsuite-viewer = "chemsuite.tools.macromolecule.program:main"
+chemsuite = "chemsuite.apps.table.main:main"
+chemsuite-viewer = "chemsuite.apps.viewer.main:main"
 
 [project.optional-dependencies]
 confab = ["openbabel>=3.2.0"]
@@ -53,19 +53,19 @@ where = ["."]
 include = ["chemsuite*"]
 
 [tool.setuptools.package-data]
-"chemsuite.ionisation.unipka" = ["data/*"]  # site templates, chemsuite pKa weights, licenses
-"chemsuite.metabolism" = ["data/*"]  # the sites-of-metabolism trees and som-benchmark's licence
-"chemsuite.torsions" = ["data/*"]  # the torsion library mined from COD (CC0) and its notice
-"chemsuite.pharmacophore" = ["data/*"]  # feature SMARTS adapted from RDKit's fdef, and its licence
-"chemsuite.sketch" = ["data/*"]  # Ketcher licence and notice; templates from P2
-"chemsuite.macromolecule.structure" = ["data/*"]  # residue templates from the wwPDB CCD (public domain)
-"chemsuite.macromolecule.prepare" = ["data/*"]  # ideal residue geometry from the wwPDB CCD (public domain)
-"chemsuite.macromolecule.look" = ["data/*"]  # Amber RESP charges from PDB2PQR (BSD-3) and its licence
-"chemsuite.macromolecule.align" = ["data/*"]  # BLOSUM/PAM substitution matrices from NCBI BLAST (cited)
-"chemsuite.macromolecule.families" = ["data/*"]  # profiles from Pfam seeds (CC0), PKA from UniProt (CC BY 4.0), NOTICE
-"chemsuite.macromolecule.dock" = ["bin/*", "bin/*/*"]  # the AutoDock Vina binaries, their licence and notice
-"chemsuite.app.render3d" = ["shaders/*"]  # 3D Viewer shaders: sources and compiled .qsb
-"chemsuite.macromolecule.ui" = ["shaders/*"]  # Protein Viewer shaders
+"chemsuite.chem.ionisation.unipka" = ["data/*"]  # site templates, chemsuite pKa weights, licenses
+"chemsuite.apps.table.metabolism" = ["data/*"]  # the sites-of-metabolism trees and som-benchmark's licence
+"chemsuite.chem.torsions" = ["data/*"]  # the torsion library mined from COD (CC0) and its notice
+"chemsuite.apps.viewer.pharmacophore" = ["data/*"]  # feature SMARTS adapted from RDKit's fdef, and its licence
+"chemsuite.chem.sketch" = ["data/*"]  # Ketcher licence and notice; templates from P2
+"chemsuite.apps.viewer.structure" = ["data/*"]  # residue templates from the wwPDB CCD (public domain)
+"chemsuite.apps.viewer.prepare" = ["data/*"]  # ideal residue geometry from the wwPDB CCD (public domain)
+"chemsuite.apps.viewer.look" = ["data/*"]  # Amber RESP charges from PDB2PQR (BSD-3) and its licence
+"chemsuite.apps.viewer.align" = ["data/*"]  # BLOSUM/PAM substitution matrices from NCBI BLAST (cited)
+"chemsuite.apps.viewer.families" = ["data/*"]  # profiles from Pfam seeds (CC0), PKA from UniProt (CC BY 4.0), NOTICE
+"chemsuite.apps.viewer.dock" = ["bin/*", "bin/*/*"]  # the AutoDock Vina binaries, their licence and notice
+"chemsuite.ui.render3d" = ["shaders/*"]  # 3D Viewer shaders: sources and compiled .qsb
+"chemsuite.apps.viewer.ui" = ["shaders/*"]  # Protein Viewer shaders
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

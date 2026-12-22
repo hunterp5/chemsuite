@@ -45,8 +45,8 @@ hand-waving:
 1. *self-match*: a native ligand's own conformer matches its own receptor-derived hypothesis,
    RMSD close to 0;
 2. *agreement*: the hit set on a small library matches CDPKit's, and any difference is reported;
-3. *enrichment*: ROC-AUC and EF1% beat the shape-only baseline (``superpose/shape.py``) and come
-   within a stated margin of CDPKit;
+3. *enrichment*: ROC-AUC and EF1% beat the shape-only baseline (``apps/table/superpose/shape.py``)
+   and come within a stated margin of CDPKit;
 4. *speed*: conformers matched per second per core, against G3PS's published ratios.
 
 CDPKit is the comparator and never the engine: ``CDPL.Pharm`` is imported here and nowhere in
@@ -137,9 +137,9 @@ def formats(only: list[str]) -> None:
     writer is (docs/pharmacophore/h4-formats.md).
     """
     _app()
-    from chemsuite.macromolecule.structure import io as structures
-    from chemsuite.pharmacophore import formats as writers
-    from chemsuite.pharmacophore import receptor
+    from chemsuite.apps.viewer.pharmacophore import formats as writers
+    from chemsuite.apps.viewer.pharmacophore import receptor
+    from chemsuite.apps.viewer.structure import io as structures
 
     folder = OUT / "formats"
     folder.mkdir(parents=True, exist_ok=True)
@@ -198,10 +198,10 @@ def selfmatch(only: list[str]) -> None:
     """Gate 1: a native ligand's own conformer against its own receptor-derived hypothesis. The
     answer must be the identity: every required feature met, RMSD 0, the ligand not moved."""
     _app()
-    from chemsuite.macromolecule.chem import ligands
-    from chemsuite.macromolecule.structure import io as structures
-    from chemsuite.pharmacophore import match as matching
-    from chemsuite.pharmacophore import receptor
+    from chemsuite.apps.viewer.chem import ligands
+    from chemsuite.apps.viewer.pharmacophore import match as matching
+    from chemsuite.apps.viewer.pharmacophore import receptor
+    from chemsuite.apps.viewer.structure import io as structures
 
     out = {}
     for name, code in COMPLEXES:
@@ -242,10 +242,10 @@ def speed(conformers: int) -> None:
     from rdkit import Chem
     from rdkit.Chem import AllChem
 
-    from chemsuite.macromolecule.chem import ligands
-    from chemsuite.macromolecule.structure import io as structures
-    from chemsuite.pharmacophore import match as matching
-    from chemsuite.pharmacophore import perceive, receptor
+    from chemsuite.apps.viewer.chem import ligands
+    from chemsuite.apps.viewer.pharmacophore import match as matching
+    from chemsuite.apps.viewer.pharmacophore import perceive, receptor
+    from chemsuite.apps.viewer.structure import io as structures
 
     out = {}
     for name, code in COMPLEXES:
@@ -399,14 +399,14 @@ def _cdpkit_hypothesis(path: Path, code: str) -> tuple[list[dict], int]:
 
 
 def _chemsuite_hypothesis(path: Path, code: str) -> tuple[list[dict], int]:
-    """Ours (chemsuite/pharmacophore/receptor.py)."""
+    """Ours (chemsuite/apps/viewer/pharmacophore/receptor.py)."""
     _app()
     from importlib.util import find_spec
 
-    if find_spec("chemsuite.pharmacophore") is None:
-        raise SystemExit("chemsuite/pharmacophore does not exist yet: that is H1")
-    from chemsuite.macromolecule.structure import io as structures
-    from chemsuite.pharmacophore import receptor
+    if find_spec("chemsuite.apps.viewer.pharmacophore") is None:
+        raise SystemExit("chemsuite/apps/viewer/pharmacophore does not exist yet: that is H1")
+    from chemsuite.apps.viewer.pharmacophore import receptor
+    from chemsuite.apps.viewer.structure import io as structures
 
     structure = structures.read(str(path))
     found = receptor.from_complex(structure, code)

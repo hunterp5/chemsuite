@@ -98,7 +98,7 @@ used**: their terms could not be established from their own pages, so nothing wa
   in the part's order).
 - `Simulator.gbsa(system, forcefield, xyz, ligand, ...) -> GbsaResult`, which splits the complex,
   asks the worker for the MM and GB terms and measures the nonpolar one here.
-- Tests: `tests/macromolecule/simulate/test_gbsa.py` (12 unit tests and one real complex under
+- Tests: `tests/apps/viewer/simulate/test_gbsa.py` (12 unit tests and one real complex under
   `-m openmm`: T4 lysozyme L99A with JZ4) and `test_bench_gbsa.py` (gates 1–6 against the saved
   comparator run, `-m bench`). The real complex gives ΔE = −16.4 kcal/mol, with ΔE_vdW −15.3,
   ΔE_elec −9.6, ΔE_GB +11.5 and ΔE_SA −2.9, and its bonded terms cancel to under 1e-6.
@@ -119,7 +119,7 @@ used**: their terms could not be established from their own pages, so nothing wa
 
 ### G1 — the design
 
-- **`chemsuite/macromolecule/simulate/gbsa.py`**: the spec (what to score, which GB model, the
+- **`chemsuite/apps/viewer/simulate/gbsa.py`**: the spec (what to score, which GB model, the
   surface tension, whether to minimize first), the result (per-pose or per-frame terms with
   their sum), and the measuring — the counterpart of `minimise.py` for the `minimise` request.
 - **`worker_gbsa.py`**, a new part of the worker script: `worker.py`'s `source()` already joins
@@ -133,14 +133,14 @@ used**: their terms could not be established from their own pages, so nothing wa
 - The request builds the three systems in GBn2 with no cutoff, evaluates them at one set of
   coordinates, and replies with ΔE<sub>vdW</sub>, ΔE<sub>elec</sub>, ΔE<sub>GB</sub>,
   ΔE<sub>SA</sub> and their sum, plus the elements that fell back to GBn2's defaults.
-- Tests: `tests/macromolecule/simulate/test_gbsa.py` (the subset operation, the parsing, the
+- Tests: `tests/apps/viewer/simulate/test_gbsa.py` (the subset operation, the parsing, the
   fallback note), one real OpenMM run under `-m openmm` as `test_pipeline` does, and the gate
   numbers as a `-m bench` test, `test_bench_gbsa.py`.
 
 ### G2 — Poses: Rescore with MM/GBSA (wired up 2026-12-21, no by-hand run yet)
 
 The viewer's Poses pane already keeps every run with a `kind` (`DOCKED` / `RESCORED`) and a
-`scoring` name, and `tools/macromolecule/dock/dock.py` already has the rescore path, its job and
+`scoring` name, and `apps/viewer/commands/dock/dock.py` already has the rescore path, its job and
 its progress. **MM/GBSA is a third `scoring` value on that machinery, not a new pane.** The
 dialog is `ToolDialog` with the kit, Input / Method / Output as every tool has, and the new run's
 poses carry their ΔE where `affinity` is shown, with the terms in the pose's tooltip.

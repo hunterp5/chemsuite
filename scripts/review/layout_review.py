@@ -45,8 +45,8 @@ from statistics import mean, median
 from rdkit import Chem, RDLogger
 from rdkit.Chem.MolStandardize import rdMolStandardize
 
-from chemsuite.sketch import convert, layout
-from chemsuite.sketch.edits import History
+from chemsuite.chem.sketch import convert, layout
+from chemsuite.chem.sketch.edits import History
 
 METHODS = {
     "RDKit Compute2DCoords": layout.rdkit_coords,

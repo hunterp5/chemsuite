@@ -22,7 +22,7 @@
 USPTO_CSV is ``data_processed.csv`` of github.com/connorcoley/retrosim (MIT): the USPTO-50k
 set of Schneider et al. (J. Chem. Inf. Model. 2016, 56, 2336), 50,016 atom-mapped reactions
 drawn from Lowe's CC0 extraction of US patents. Each ``rxn_smiles`` is read by RDKit (the
-reference), drawn by ``chemsuite.sketch.reaction.from_text``, written back as reaction SMILES
+reference), drawn by ``chemsuite.chem.sketch.reaction.from_text``, written back as reaction SMILES
 and as an RXN file, and the RXN file read again. A reaction passes when every result equals
 RDKit's own reaction SMILES of the input: same components on each side, in order, with the
 same atom maps and stereo. Results print as Markdown for docs/sketcher/reaction-review.md.
@@ -39,7 +39,7 @@ from concurrent.futures import ProcessPoolExecutor
 from rdkit import RDLogger
 from rdkit.Chem import rdChemReactions
 
-from chemsuite.sketch import convert, reaction
+from chemsuite.chem.sketch import convert, reaction
 
 
 def side_sets(smiles: str) -> list[list[str]]:

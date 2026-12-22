@@ -22,10 +22,10 @@ from pathlib import Path
 
 import pytest
 
+from chemsuite.apps.table.model.document import DocumentError, load_document, save_document
 from chemsuite.core import container
 from chemsuite.core.assets import Asset
 from chemsuite.core.container import ContainerError
-from chemsuite.core.document import DocumentError, load_document, save_document
 
 #: saved by the document code as it was before the container was shared (Phase B)
 PHASE_B = Path(__file__).parent / "data" / "phase_b.csd"

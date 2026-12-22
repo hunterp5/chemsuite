@@ -53,7 +53,7 @@ import numpy as np
 from rdkit import Chem, rdBase
 from rdkit.Chem import rdMolAlign
 
-from chemsuite.conformers.etkdg import ConformerSettings, generate
+from chemsuite.chem.conformers.etkdg import ConformerSettings, generate
 
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "samples" / "conformers" / "wang"

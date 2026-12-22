@@ -99,8 +99,8 @@ def fetch() -> None:
 
 def chains(code: str) -> tuple:
     """A crystal's structure and its protein chains of a flytrap's length."""
-    from chemsuite.macromolecule.structure import io as files
-    from chemsuite.macromolecule.structure import sequence
+    from chemsuite.apps.viewer.structure import io as files
+    from chemsuite.apps.viewer.structure import sequence
 
     s = files.read(ROOT / "pdb" / f"{code.lower()}.cif")
     return s, [c for c in sequence.chain_sequences(s) if len(c.letters) > 300]
@@ -109,7 +109,7 @@ def chains(code: str) -> tuple:
 def lobes() -> None:
     """1EWK's open copy laid on its closed one by the lobe that keeps its shape: the stretches
     that move with it and those that do not."""
-    from chemsuite.macromolecule.align import structural
+    from chemsuite.apps.viewer.align import structural
 
     s, found = chains("1EWK")
     a, b = ({int(s.res_seq[r]): x for r, x in zip(c.residue_at, anchors(s, c), strict=True)
@@ -133,9 +133,9 @@ def in_lobe(numbers: np.ndarray, lobe: tuple) -> np.ndarray:
 
 def superposed(accession: str) -> dict:
     """One receptor's ``{position: mGlu5 number}``, each lobe superposed by itself."""
-    from chemsuite.macromolecule.align import structural
-    from chemsuite.macromolecule.structure import io as files
-    from chemsuite.macromolecule.structure import sequence
+    from chemsuite.apps.viewer.align import structural
+    from chemsuite.apps.viewer.structure import io as files
+    from chemsuite.apps.viewer.structure import sequence
 
     s = files.read(ROOT / "alphafold" / f"{accession}.cif")
     (chain,) = sequence.chain_sequences(s)
@@ -200,7 +200,7 @@ DIMERS = {"6N51": "P41594", "7DTT": "P41180", "4MS4": "Q9UBS5"}
 def numbered(code: str, accession: str) -> tuple:
     """The crystal, and for each chain of that receptor its residues' UniProt numbers, by
     aligning the letters: a crystal's own numbers may be another isoform's."""
-    from chemsuite.macromolecule.align import matrices, pairwise
+    from chemsuite.apps.viewer.align import matrices, pairwise
 
     s, found = chains(code)
     letters = receptors()[accession]["sequence"]["value"]
@@ -301,8 +301,8 @@ def fitted(left_out: tuple[str, ...]):
 
 
 def evalues(k: int) -> list[tuple]:
-    from chemsuite.macromolecule.align import matrices
-    from chemsuite.macromolecule.families import search
+    from chemsuite.apps.viewer.align import matrices
+    from chemsuite.apps.viewer.families import search
 
     out = tuple(n for n, f in folds().items() if f == k)
     family = fitted(out)
@@ -329,7 +329,7 @@ def apart() -> None:
 def score_one(job: tuple[tuple[str, ...], bool]) -> list[dict]:
     """The proteins named, read by the family made without them; and whose domains they hold when
     every family searches them."""
-    from chemsuite.macromolecule.families import data, search
+    from chemsuite.apps.viewer.families import data, search
 
     names, rivals = job
     family = fitted(names)

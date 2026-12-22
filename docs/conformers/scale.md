@@ -5,7 +5,7 @@ before and after the fixes below. Reproduce with:
 
     python scripts/review/conformer_scale.py data      # once: the three documents below
     python scripts/review/conformer_scale.py run       # the Qt-free steps
-    pytest -m bench -s tests/app/table/test_bench_conformers.py   # the app steps
+    pytest -m bench -s tests/apps/table/grid/test_bench_conformers.py   # the app steps
 
 **The set.** 1,000 distinct drug-like molecules from BindingDB (20–45 heavy atoms, 3–10
 rotatable bonds, neutral; seed 2026), with CONFORGE conformers asked for at 10, 100 and 300
@@ -71,7 +71,7 @@ substructure, exact and similarity search in the table; the Constellation plot; 
 Descriptors (unless a 3D shape descriptor is chosen) and the MedChem plots. Similarity search,
 Superpose and every tool that writes structures back still read the blob.
 
-`tests/analysis/test_flat_inputs.py` pins that each gives the same answer from the text as from
+`tests/apps/table/analysis/test_flat_inputs.py` pins that each gives the same answer from the text as from
 the blob, on 3D cells with charges, deuterium, carbon-13, defined and undefined stereocenters,
 E/Z and an imine whose geometry is set by its hydrogen: every fingerprint, MHFP6, 28 searches
 (H, isotope, charge and stereo queries, exact with and without stereo), every 2D descriptor

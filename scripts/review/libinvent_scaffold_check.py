@@ -17,8 +17,8 @@
 
 Two things the R-groups generator rests on are unmeasured. ``docs/generate/phase0.md`` §4 records
 "LibInvent, 2 scaffolds, 100 each, giving 192" but not what those scaffolds looked like, and
-:func:`chemsuite.generate.config.seed_problem` refuses a scaffold carrying fewer than two ``*``
-characters. Neither the notation nor the two-point floor was measured against the model. This
+:func:`chemsuite.apps.table.generate.config.seed_problem` refuses a scaffold carrying fewer than two
+``*`` characters. Neither the notation nor the two-point floor was measured against the model. This
 script measures both, because phase 0 §3's rule is that REINVENT's behavior is measured rather
 than reasoned about::
 
@@ -26,12 +26,13 @@ than reasoned about::
     CHEMSUITE_REINVENT_PRIORS=//wsl.localhost/Ubuntu/home/me/reinvent/priors \\
     python scripts/review/libinvent_scaffold_check.py [folder] [--wsl] [--per-input 20]
 
-**Notation.** The seed file is written verbatim (:func:`chemsuite.generate.config.render_seeds`),
-so whatever a chemist types reaches the model unchanged. Four spellings of one two-point scaffold
-are sampled: phase 0's zero-based maps, the one-based maps the sketcher writes
-(:func:`chemsuite.analysis.rgroup_library.core_from_drawing` turns a drawn R1 into ``[*:1]``),
-bracketed bare dummies, and bare ``*``. If the one-based spelling fails, a single-structure input
-that opens the sketcher has to renumber before it writes the seed.
+**Notation.** The seed file is written verbatim
+(:func:`chemsuite.apps.table.generate.config.render_seeds`), so whatever a chemist types reaches the
+model unchanged. Four spellings of one two-point scaffold are sampled: phase 0's zero-based maps,
+the one-based maps the sketcher writes
+(:func:`chemsuite.apps.table.analysis.rgroup_library.core_from_drawing` turns a drawn R1 into
+``[*:1]``), bracketed bare dummies, and bare ``*``. If the one-based spelling fails, a
+single-structure input that opens the sketcher has to renumber before it writes the seed.
 
 **Count.** The same core with one, two and three attachment points, in both numbering styles. One
 point — grow a single substituent off a fixed core — is an ordinary LibInvent job, and if the model
@@ -59,9 +60,9 @@ from pathlib import Path
 
 from rdkit import Chem, rdBase
 
-from chemsuite.generate import Interpreter, SampleOptions, missing, seed_problem
-from chemsuite.generate.config import ATTACHMENT, generator_for, render_seeds
-from chemsuite.generate.runner import GenerateError, close_workers, probe, sample
+from chemsuite.apps.table.generate import Interpreter, SampleOptions, missing, seed_problem
+from chemsuite.apps.table.generate.config import ATTACHMENT, generator_for, render_seeds
+from chemsuite.apps.table.generate.runner import GenerateError, close_workers, probe, sample
 
 #: molecules shown per case, so the output stays readable
 SHOWN = 3

@@ -48,10 +48,10 @@ in the same leaderboard — only if real project data shows the in-app zoo falli
 
 ---
 
-## The engine: `chemsuite/qsar/`
+## The engine: `chemsuite/apps/table/qsar/`
 
 Qt-free, and it never imports the app (`tests/test_import_boundaries.py`). Mirrored by
-`tests/qsar/`. Every module stays well under the 1,000-line budget.
+`tests/apps/table/qsar/`. Every module stays well under the 1,000-line budget.
 
 ### `recipe.py` — what makes a model reproducible
 
@@ -64,10 +64,10 @@ it. Nothing about a model is implicit.
 
 Builds the design matrix from a `Recipe`, reusing what exists:
 
-- descriptors through `chemsuite/descriptors/catalog.py` (`CATALOG`, `GROUPS`, `COMMON`,
-  `in_group`) and `compute_descriptors` (`descriptors/compute.py`);
+- descriptors through `chemsuite/apps/table/descriptors/catalog.py` (`CATALOG`, `GROUPS`, `COMMON`,
+  `in_group`) and `compute_descriptors` (`apps/table/descriptors/compute.py`);
 - fingerprints through `compute_fingerprints` and `compute_counts`
-  (`analysis/fingerprints.py`), with `variant()` for radius and size — Morgan bits and counts,
+  (`apps/table/analysis/fingerprints.py`), with `variant()` for radius and size — Morgan bits and counts,
   FCFP, RDKit, atom pairs, torsions, MACCS;
 - any numeric column the user already has in the table.
 
@@ -81,8 +81,8 @@ what makes that safe.
 
 ### `splits.py` — how the data is divided
 
-Random, **scaffold** (`descriptors/scaffold.murcko`), **cluster** (Butina through
-`analysis/clustering.butina`), and **by column** (a date or series column, for a
+Random, **scaffold** (`apps/table/descriptors/scaffold.murcko`), **cluster** (Butina through
+`apps/table/analysis/clustering.butina`), and **by column** (a date or series column, for a
 train-on-the-past split). Stratified variants for classification. It generates nested outer and
 inner folds, and never puts the same scaffold or cluster on both sides.
 
@@ -163,7 +163,7 @@ A general walker over flat node arrays: forests as well as boosting, regression 
 classification, several values in a leaf, and a per-tree output column for multiclass
 boosting.
 
-**`chemsuite/metabolism/trees.py` stays where it is** — decided with the user on 2026-11-24,
+**`chemsuite/apps/table/metabolism/trees.py` stays where it is** — decided with the user on 2026-11-24,
 against this plan's first instinct of moving it. That walker is specialized to the
 site-of-metabolism model: a binary classifier, a scalar baseline, one log-odds value per leaf
 and a logistic on top. It is also pinned by `scripts/som/golden.py` and the shipped
@@ -191,7 +191,7 @@ else: scikit-learn is never imported to apply a model.
 
 ### `model.py` — the `.csqm` archive
 
-An uncompressed `.npz` on the `macromolecule/structure/store.py` pattern: a `_format` integer
+An uncompressed `.npz` on the `apps/viewer/structure/store.py` pattern: a `_format` integer
 array, a `_meta` JSON blob as `uint8`, and plain numeric or fixed-width text arrays beside
 them. Read with `np.load(..., allow_pickle=False)`, and a `ModelError` for anything else. The
 manifest holds:
@@ -221,14 +221,14 @@ the training set is matched by key and its y updated, not duplicated.
 
 ---
 
-## The tool: `chemsuite/tools/qsar/`
+## The tool: `chemsuite/apps/table/tools/qsar/`
 
 Data ▸ QSAR ▸ **Auto QSAR…**, **Apply Model…**, **Refine Model…**, with the model panel
-reopening through its `restore`, following `chemsuite/tools/space/tool.py`.
+reopening through its `restore`, following `chemsuite/apps/table/tools/space/tool.py`.
 
 - `tool.py` — the `Tool` entries, `requires=("rdkit", "sklearn", "scipy")`.
-- `dialog.py` — a kit `ToolDialog` (`app/widgets/dialogs/kit.py`), built like
-  `tools/metabolism/dialog.py`: **Input** — structures, the target column, `RowsChoice`;
+- `dialog.py` — a kit `ToolDialog` (`ui/widgets/dialogs/kit.py`), built like
+  `apps/table/tools/metabolism/dialog.py`: **Input** — structures, the target column, `RowsChoice`;
   **Method** — the detected task shown, the split, the budget; **More Options** (collapsed) —
   the feature pool, the confidence, the seed, the selection thresholds; **Output** — the
   columns to write, as checkboxes. No helper text anywhere: explanations are
@@ -238,7 +238,7 @@ reopening through its `restore`, following `chemsuite/tools/space/tool.py`.
   pyqtgraph, feature importance, the lineage, and the actions Apply to Table, Refine with New
   Data…, Save Model…, Export for Python….
 - `part.py` — the document part under key `qsar_models` (`ToolContext.document_part`,
-  `app/document/workspace.py`): each fitted model's archive bytes and the panel state, with a
+  `apps/table/document/workspace.py`): each fitted model's archive bytes and the panel state, with a
   `revision` so the document knows it needs saving. A model survives closing the panel.
 - `apply_dialog.py`, `refine_dialog.py` — choose a model (a `.csqm` file, or one already in the
   document), the rows, and the columns.
@@ -292,7 +292,7 @@ Then, from step 4:
   instead of 0, and scikit-learn's inverse-distance weighting gives a *coincident* training row
   all of the weight, so 1e-8 silently takes the other branch. The kNN export missed
   scikit-learn by 1.9e-07 until this was fixed — caught by the 1e-9 check, which is exactly
-  what it is for. `chemsuite/qsar/neighbors.py` now holds one tiled, accurate implementation,
+  what it is for. `chemsuite/apps/table/qsar/neighbors.py` now holds one tiled, accurate implementation,
   used by both the neighborhood model and the conformal/domain distances.
 - **PLS is exported as a linear model.** `PLSRegression.predict` only *centers* its columns —
   "the coefficients are already scaled" — so the centering folds into the intercept and what
@@ -311,7 +311,7 @@ Then, from step 4:
 
 Then, from steps 5 and 6 — the tool:
 
-- **A model is a document asset, not part state.** `tools/qsar/part.py` keeps only asset ids
+- **A model is a document asset, not part state.** `apps/table/tools/qsar/part.py` keeps only asset ids
   and the panel's layout; each model's bytes go in the document's asset store, where proteins
   live. That buys three things the part could not give on its own: adding a model is an op, so
   a fit undoes with its columns in one step; an undone fit's entry disappears from the list
@@ -379,6 +379,6 @@ Each one fails without the code it covers.
 - **Refine:** added rows keep the recipe, extend the lineage, and do not duplicate a row
   already trained on.
 
-Targeted runs per CLAUDE.md: `pytest tests/qsar`, `pytest tests/tools/qsar`, plus
+Targeted runs per CLAUDE.md: `pytest tests/apps/table/qsar`, `pytest tests/apps/table/tools/qsar`, plus
 `tests/test_architecture.py` and `tests/test_import_boundaries.py` between steps. The full
 suite runs once, before the `dev`→`main` merge.

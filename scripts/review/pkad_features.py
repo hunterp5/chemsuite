@@ -64,7 +64,7 @@ def ramp(d: np.ndarray, near: float = 2.9, far: float = 3.5) -> np.ndarray:
 
 def charges(s) -> list[tuple[np.ndarray, float, int]]:
     """(centre, charge, residue) of each charged group, His left neutral."""
-    from chemsuite.macromolecule.structure.model import AMINO
+    from chemsuite.apps.viewer.structure.model import AMINO
 
     x = s.xyz()
     out = []
@@ -92,8 +92,8 @@ def charges(s) -> list[tuple[np.ndarray, float, int]]:
 
 def helix_starts(s) -> np.ndarray:
     """Backbone N atoms of the first four residues of each helix."""
-    from chemsuite.macromolecule.structure import secondary
-    from chemsuite.macromolecule.structure.model import HELIX
+    from chemsuite.apps.viewer.structure import secondary
+    from chemsuite.apps.viewer.structure.model import HELIX
 
     ss = secondary.assign(s)
     atoms = []
@@ -140,7 +140,7 @@ def features(s, r: int, groups, helix: np.ndarray) -> dict[str, float] | None:
             elif key in ANION_O:
                 ion += w
     centre = g.mean(axis=0)
-    from chemsuite.macromolecule.structure.model import WATER
+    from chemsuite.apps.viewer.structure.model import WATER
 
     near = np.linalg.norm(x - centre, axis=1) < 15.5
     count = int((near & (s.element > 1) & (s.atom_kind != WATER)).sum())
@@ -160,8 +160,8 @@ def features(s, r: int, groups, helix: np.ndarray) -> dict[str, float] | None:
 
 
 def build() -> None:
-    from chemsuite.macromolecule.prepare import repair
-    from chemsuite.macromolecule.structure import io
+    from chemsuite.apps.viewer.prepare import repair
+    from chemsuite.apps.viewer.structure import io
 
     by_pdb: dict[str, list] = {}
     for e in pk.entries():

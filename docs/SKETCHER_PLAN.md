@@ -9,7 +9,7 @@ commercial one (ChemDraw, Marvin). It should let them:
 - draw queries for structure search and filters;
 - add new compounds.
 
-It replaces the text-first editor (`chemsuite/app/structure_editor.py`), and keeps that editor's
+It replaces the text-first editor (`chemsuite/ui/structure_editor.py`), and keeps that editor's
 paste and type-SMILES paths as one way in.
 
 The rules for this work:
@@ -30,7 +30,7 @@ The rules for this work:
 ## 2. Architecture
 
 ```
-chemsuite/sketch/            Qt-free (added to QT_FREE in tests/test_import_boundaries.py)
+chemsuite/chem/sketch/            Qt-free (added to QT_FREE in tests/test_import_boundaries.py)
   model.py      the drawing: atoms and bonds with 2D coordinates, charges, isotopes,
                 radicals, query features, S-groups (abbreviations), R-groups,
                 attachment points; later arrows and text
@@ -44,7 +44,7 @@ chemsuite/sketch/            Qt-free (added to QT_FREE in tests/test_import_boun
   convert.py    model to and from RDKit and molfile (V2000/V3000), SMILES and SMARTS
   data/         Ketcher's LICENSE and NOTICE (for ctfile.py); later salts-and-solvents.sdf
                 and library.sdf after their checks
-chemsuite/app/sketcher/      Qt
+chemsuite/apps/table/sketcher/      Qt
   canvas.py     the drawing surface, built on QGraphicsView, drawn with chemsuite's depiction
                 code so a sketch looks like the table's drawings
   tools.py      the tools (select, bond, chain, ring and template, atom, charge, eraser,
@@ -88,7 +88,7 @@ Ketcher's NOTICE lists further licences for its dependencies. We take only `ketc
   not refused (as Ketcher's `badConn` does).
 - **Exporting a molfile** writes an explicit valence on any atom where a CTfile reader would
   count hydrogens differently from RDKit. RDKit's own writer misses some (it leaves PF₆⁻'s
-  phosphorus unmarked), so `sketch/ctfile.py` carries a port of Ketcher's `calcValence` to
+  phosphorus unmarked), so `chem/sketch/ctfile.py` carries a port of Ketcher's `calcValence` to
   find them; a test reads every exported reference species back through it.
 - **Tests:** the reference species become a test (`scripts/review/valence_review.py` holds
   them). ClF₃ and IF₇ are recorded as known gaps.
@@ -194,10 +194,10 @@ Ketcher's NOTICE lists further licences for its dependencies. We take only `ketc
 | Phase | Work | Done when |
 |---|---|---|
 | P0 ✅ | Licence check, MolManager review, valence review, interaction spec: `docs/sketcher/`. | Done 2026-11-05. Still open: ChemDraw hotkeys checked against the team's ChemDraw (interaction-spec, open item 1). |
-| P1 ✅ | Model, edits with undo, valence, geometry, convert; canvas with select, bond, chain, atom, charge and eraser tools; molfile and SMILES copy and paste. | Done 2026-11-05: `chemsuite/sketch/` (plus `render.py` for drawing conventions and `ctfile.py` for export valences) and `chemsuite/app/sketcher/`, opened by **Draw…** in the structure editor. Moved to P2: lasso selection, the rotate handle, and double-click label editing (abbreviations need P2's `fg.sdf`). Ketcher's `0` (any bond) and generic-atom keys wait for P4. |
-| P2 ✅ | Rings and templates (`library.sdf`), fusing, abbreviations (`fg.sdf`), salts and solvents, clean-up. | Done 2026-11-06: rings, fusing, abbreviations (own table), label editing; lasso selection and the rotate handle; Clean Structure (Mod+Shift+K, `sketch/layout.py`: best of CoordGen and RDKit, fitted onto the drawing, stereo kept; `docs/sketcher/layout-review.md`); 135 salts and solvents written afresh and checked against PubChem, two Ketcher records corrected (`sketch/salts.py`, `docs/sketcher/salts-review.md`). Template library (Shift+T, `sketch/library.py`): 64 ring systems written afresh as SMILES and laid out by Clean, each checked by InChIKey and formula. |
+| P1 ✅ | Model, edits with undo, valence, geometry, convert; canvas with select, bond, chain, atom, charge and eraser tools; molfile and SMILES copy and paste. | Done 2026-11-05: `chemsuite/chem/sketch/` (plus `render.py` for drawing conventions and `ctfile.py` for export valences) and `chemsuite/apps/table/sketcher/`, opened by **Draw…** in the structure editor. Moved to P2: lasso selection, the rotate handle, and double-click label editing (abbreviations need P2's `fg.sdf`). Ketcher's `0` (any bond) and generic-atom keys wait for P4. |
+| P2 ✅ | Rings and templates (`library.sdf`), fusing, abbreviations (`fg.sdf`), salts and solvents, clean-up. | Done 2026-11-06: rings, fusing, abbreviations (own table), label editing; lasso selection and the rotate handle; Clean Structure (Mod+Shift+K, `chem/sketch/layout.py`: best of CoordGen and RDKit, fitted onto the drawing, stereo kept; `docs/sketcher/layout-review.md`); 135 salts and solvents written afresh and checked against PubChem, two Ketcher records corrected (`chem/sketch/salts.py`, `docs/sketcher/salts-review.md`). Template library (Shift+T, `chem/sketch/library.py`): 64 ring systems written afresh as SMILES and laid out by Clean, each checked by InChIKey and formula. |
 | P3 ✅ | Stereo: wedges, CIP display, enhanced stereo; layout comparison. | Done 2026-11-06: R/S and E/Z labels (`rdCIPLabeler`) with set R/S and switch E/Z; explicit hydrogens; wedge warnings judged by RDKit's reading (no-effect, backwards, contradictory, ambiguous under a 10° nudge) instead of Ketcher's `stereoValidator`; "either" double bonds (crossed, CTfile stereo 3); enhanced stereo ABS/AND/OR (V3000, CXSMILES in); CIP Validation Suite (Hanson et al. 2018): the sketcher matches RDKit on all 266 tetrahedral/E-Z records, 233 agree with the suite, the rest are labeller limits (`docs/sketcher/stereo-review.md`); layout comparison in P2. |
-| P4 ✅ | Queries: generic atoms, atom lists, bond queries, R-groups, attachment points; hook into structure search and filters. | Done 2026-11-06: R-groups, A/Q/X/M (+H) and `*`, atom lists and NOT lists; bond queries (CTfile types 5–8, ring/chain topology; `0` key, Bond Query menu); attachment points (`M  APO`, V3000 `ATTCHPT`); drawn queries reach Structure Search, the filter card and Advanced Search as SMARTS (`analysis.structure_search.drawn_query_text`; R-groups match any atom), and text with SMARTS-only syntax is read as SMARTS before SMILES. Verified by substructure searches against reference molecules (`tests/sketch/test_query_bonds.py`). |
+| P4 ✅ | Queries: generic atoms, atom lists, bond queries, R-groups, attachment points; hook into structure search and filters. | Done 2026-11-06: R-groups, A/Q/X/M (+H) and `*`, atom lists and NOT lists; bond queries (CTfile types 5–8, ring/chain topology; `0` key, Bond Query menu); attachment points (`M  APO`, V3000 `ATTCHPT`); drawn queries reach Structure Search, the filter card and Advanced Search as SMARTS (`analysis.structure_search.drawn_query_text`; R-groups match any atom), and text with SMARTS-only syntax is read as SMARTS before SMILES. Verified by substructure searches against reference molecules (`tests/chem/sketch/test_query_bonds.py`). |
 | P5 ✅ | Edit cells in place, add compounds, replace the text editor; user guide section. | Done 2026-11-06: double-click, Ctrl+E, F2, Add Compound and the Draw… buttons of Structure Search and Similarity open the sketcher directly; text pastes onto the canvas. A SMILES line in the sketcher was tried and removed at the user's request (2026-11-06): typing in a cell, **Edit as Text…** and cells whose text is not a structure use the text editor. |
 | Next | Reactions: arrow and plus, components by side, atom mapping, RXN and reaction SMILES (requested 2026-11-05). | Planned in docs/REACTIONS_PLAN.md; R1 (Qt-free model) done 2026-11-06. |
 | Later | Text, CDXML export. | — |

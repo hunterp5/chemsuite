@@ -6,7 +6,7 @@ Measured 2026-12-01 on win32, Python 3.12, one core of a 6-core PC, with
 
 ## What H1 built
 
-`chemsuite/pharmacophore/`, Qt-free, numpy + scipy + RDKit (perception only), no numba (below):
+`chemsuite/apps/viewer/pharmacophore/`, Qt-free, numpy + scipy + RDKit (perception only), no numba (below):
 
 | Module | What it is |
 |---|---|
@@ -66,7 +66,7 @@ RMSD is **0.000 Å** on all five, and "moved" — the furthest any atom travels 
 the matcher returns — is 0.000 Å as well, so the answer is the identity and not a lucky
 realignment. Every required feature is met; the shortfall in the score is exactly the optional
 features above, which no perception of that ligand could meet. The same run over the nine
-committed test complexes (`tests/pharmacophore/test_match.py`, which holds gate 1 as a test)
+committed test complexes (`tests/apps/viewer/pharmacophore/test_match.py`, which holds gate 1 as a test)
 gives RMSD 0.000 Å on all nine, with scores 0.600 to 1.000.
 
 Two more things that run measured, which the tests now hold:
@@ -112,7 +112,7 @@ not written: it is the next piece of `pharm_bench.py`, and the gate stays open u
 
 It needs gate 2's screen and the ten DUD-E targets (`pharm_bench.py fetch`, about 20 MB a
 target), which are not on this machine. The shape-only baseline it must beat is
-`superpose/shape.py`.
+`apps/table/superpose/shape.py`.
 
 ## What H1 did not do
 
@@ -124,8 +124,8 @@ target), which are not on this machine. The shape-only baseline it must beat is
 ## What H2 added (2026-12-02)
 
 The engine is now in the app, as far as keeping and drawing goes: the store
-(`macromolecule/workspace/pharmacophores.py`), the layer
-(`macromolecule/look/pharmacophore.py`, on new `spheres` and `cones` in `look/mesh.py`) and the
+(`apps/viewer/workspace/pharmacophores.py`), the layer
+(`apps/viewer/look/pharmacophore.py`, on new `spheres` and `cones` in `look/mesh.py`) and the
 list (**Tools ▸ Pharmacophores**). Nothing yet makes a hypothesis inside the app — that is H3 —
 so the panel can only be empty until then; the paths are held by 31 tests that build one by
 hand. `docs/PHARMACOPHORE_PLAN.md` lists where H2 as built differs from H2 as planned.

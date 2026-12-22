@@ -19,7 +19,7 @@
 
     python scripts/review/salts_review.py [KETCHER_SALTS_SDF]
 
-Each entry of ``chemsuite.sketch.salts.TABLE`` is looked up on PubChem by its ``pubchem``
+Each entry of ``chemsuite.chem.sketch.salts.TABLE`` is looked up on PubChem by its ``pubchem``
 name (PUG REST, network needed) and compared by InChIKey: the full key, or the connectivity
 block where PubChem's record has no stereo. With KETCHER_SALTS_SDF (Ketcher's
 ``packages/ketcher-react/src/templates/salts-and-solvents.sdf``, commit 2b031cc2) each Ketcher
@@ -38,7 +38,7 @@ from pathlib import Path
 
 from rdkit import Chem, RDLogger
 
-from chemsuite.sketch.salts import TABLE
+from chemsuite.chem.sketch.salts import TABLE
 
 PUG = "https://pubchem.ncbi.nlm.nih.gov/rest/pug/compound/name/{}/property/SMILES,InChIKey/JSON"
 

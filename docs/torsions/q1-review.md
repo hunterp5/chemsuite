@@ -21,7 +21,7 @@ Q1 of [TORSION_PLAN.md](../TORSION_PLAN.md), 2026-12-11. It measures the gates f
   CH2–CH2 histograms the Q0 review found.
 - **The Wang half split is in the bench** (`torsion_bench.py wang … --half A|B`). Settings are
   chosen on A and the gates measured on B.
-- **The library ships** as `chemsuite/torsions/data/torsions-1.npz` (953 KB, minimum count 20,
+- **The library ships** as `chemsuite/chem/torsions/data/torsions-1.npz` (953 KB, minimum count 20,
   κ = 20). Its NOTICE cites COD (CC0), Vaitkus et al. 2023 and Gražulis et al. 2012, and credits
   the original authors. `library.SHA256` pins the file, and a test checks the shipped copy and
   four textbook torsions:

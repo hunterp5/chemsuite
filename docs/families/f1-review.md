@@ -34,7 +34,7 @@ residues and 39.4% of structures on the same half.
 
 ## What was built
 
-- `chemsuite/macromolecule/families/`, Qt-free:
+- `chemsuite/apps/viewer/families/`, Qt-free:
   - `model.py`;
   - `data.py`, which loads `data/kinase.json`, pinned by SHA-256, with `data/NOTICE.txt`;
   - `search.py`: `search(structure)` and `scan(letters, family)`.

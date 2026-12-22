@@ -38,7 +38,7 @@ from pathlib import Path
 from rdkit import Chem, RDLogger
 from rdkit.Chem import rdCIPLabeler
 
-from chemsuite.sketch import convert, stereo
+from chemsuite.chem.sketch import convert, stereo
 
 _LABEL = re.compile(r"(\d+)([RSrsEZMPmp])")
 

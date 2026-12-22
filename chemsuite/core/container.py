@@ -18,7 +18,7 @@
 A container is one SQLite file with a ``meta`` table of key → bytes, saying at least which
 ``format`` it is and its ``version``, and optionally an ``assets`` table (see
 :mod:`chemsuite.core.assets`). Each format adds tables of its own: the document's column chunks
-(:mod:`chemsuite.core.document`).
+(:mod:`chemsuite.apps.table.model.document`).
 
 - **Saving** writes a complete new file next to the target and swaps it into place, so a crash or
   a full disk never damages the previous version.

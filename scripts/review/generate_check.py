@@ -58,14 +58,19 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
-from chemsuite.analysis.mpo import Desirability
-from chemsuite.core.jobs import Cancelled, CancelToken
-from chemsuite.generate import Interpreter, SampleOptions, missing, seed_problem
-from chemsuite.generate.config import generator_for, inception_problem, wsl_file
-from chemsuite.generate.constraints import Constraints
-from chemsuite.generate.learn import StepLine
-from chemsuite.generate.objective import ALERTS, DESCRIPTOR, REINVENT, Endpoint, Objective
-from chemsuite.generate.runner import (
+from chemsuite.apps.table.analysis.mpo import Desirability
+from chemsuite.apps.table.generate import Interpreter, SampleOptions, missing, seed_problem
+from chemsuite.apps.table.generate.config import generator_for, inception_problem, wsl_file
+from chemsuite.apps.table.generate.constraints import Constraints
+from chemsuite.apps.table.generate.learn import StepLine
+from chemsuite.apps.table.generate.objective import (
+    ALERTS,
+    DESCRIPTOR,
+    REINVENT,
+    Endpoint,
+    Objective,
+)
+from chemsuite.apps.table.generate.runner import (
     GenerateError,
     close_workers,
     learn,
@@ -74,16 +79,17 @@ from chemsuite.generate.runner import (
     tune,
     worker_for,
 )
-from chemsuite.generate.score import VALUE_SUFFIX
-from chemsuite.generate.stage import (
+from chemsuite.apps.table.generate.score import VALUE_SUFFIX
+from chemsuite.apps.table.generate.stage import (
     CHECKPOINT,
     LearnOptions,
     learn_paths,
     spec_file,
     summary_csv,
 )
-from chemsuite.generate.stage import render_toml as render_learning
-from chemsuite.generate.tune import TuneOptions
+from chemsuite.apps.table.generate.stage import render_toml as render_learning
+from chemsuite.apps.table.generate.tune import TuneOptions
+from chemsuite.core.jobs import Cancelled, CancelToken
 
 #: the seeds phase 0 sampled from, in REINVENT's own markup
 SEEDS: dict[str, list[str]] = {
@@ -105,7 +111,7 @@ BATCH_ROWS = 128
 #: steps of a campaign that mixes chemsuite's endpoints with REINVENT's own components
 COMPONENT_STEPS = 25
 #: the curves ``--transforms`` measures, one per shape chemsuite allows on a component row and
-#: one per edge of the steepness range (``chemsuite/generate/scoring.py``'s own table)
+#: one per edge of the steepness range (``chemsuite/apps/table/generate/scoring.py``'s own table)
 TRANSFORM_CURVES = (
     Desirability("rising", "sigmoid", 2.0, 5.0),
     Desirability("rising sharp", "sigmoid", 2.0, 5.0, steepness=3.0),
@@ -334,7 +340,7 @@ def scorer_alone(folder: Path) -> None:
     for run in (1, 2):
         start = time.monotonic()
         done = subprocess.run(
-            [sys.executable, "-I", "-m", "chemsuite.generate.score", str(spec)],
+            [sys.executable, "-I", "-m", "chemsuite.apps.table.generate.score", str(spec)],
             input="\n".join(smiles),
             capture_output=True,
             text=True,
@@ -398,13 +404,13 @@ def transform_check(found: Interpreter, folder: Path) -> int:
     """Every curve a REINVENT component may be scored on, measured against the install itself.
 
     chemsuite draws the curve and REINVENT applies it, so the two have to be the same function.
-    The config is the one ``chemsuite/generate/scoring.py`` writes; the comparison runs inside
-    REINVENT's interpreter, where its own transform classes are, and the numbers printed here
+    The config is the one ``chemsuite/apps/table/generate/scoring.py`` writes; the comparison runs
+    inside REINVENT's interpreter, where its own transform classes are, and the numbers printed here
     are the ones that module's table records.
     """
     import numpy as np
 
-    from chemsuite.generate.scoring import transform_lines
+    from chemsuite.apps.table.generate.scoring import transform_lines
 
     folder.mkdir(parents=True, exist_ok=True)
     lines = ["[scoring]", 'type = "geometric_mean"']

@@ -172,7 +172,7 @@ def anchors(structure, chain) -> np.ndarray:
 def reference_chain(key: str) -> tuple[str, np.ndarray, np.ndarray]:
     """The reference crystal's letters, Cα and numbers (the file's own, which are the family's:
     chymotrypsin, papain and pepsin numbering, UniProt's for ERα)."""
-    from chemsuite.macromolecule.structure import io, sequence
+    from chemsuite.apps.viewer.structure import io, sequence
 
     code, name = SETS[key].crystal
     structure = io.read(ROOT / "pdb" / f"{code.lower()}.cif")
@@ -195,8 +195,8 @@ def seed_pairs(key: str, letters: str) -> tuple[np.ndarray, np.ndarray]:
     """Where the superposition starts: the reference numbers Pfam's own profile gives the
     chain's best domain, as (positions, numbers)."""
     import build_families
-    from chemsuite.macromolecule.align import matrices
-    from chemsuite.macromolecule.families import search
+    from chemsuite.apps.viewer.align import matrices
+    from chemsuite.apps.viewer.families import search
 
     family = build_families.pfam_family(key)
     codes = matrices.matrix().encode(letters)
@@ -214,8 +214,8 @@ def seed_pairs(key: str, letters: str) -> tuple[np.ndarray, np.ndarray]:
 def superposed(key: str, accession: str) -> dict:
     """One member's truth: ``{position: number}`` over its UniProt sequence, and how well the
     model fits."""
-    from chemsuite.macromolecule.align import structural
-    from chemsuite.macromolecule.structure import io, sequence
+    from chemsuite.apps.viewer.align import structural
+    from chemsuite.apps.viewer.structure import io, sequence
 
     path = ROOT / "alphafold" / f"{accession}.cif"
     if not path.exists():
@@ -340,7 +340,7 @@ def bucket_of(key: str, accession: str) -> str:
 
 
 def score(key: str, tune: bool) -> None:
-    from chemsuite.macromolecule.families import data, search
+    from chemsuite.apps.viewer.families import data, search
 
     family = data.load(key)
     search.scan(family.reference, family)
@@ -432,7 +432,7 @@ RADIUS = {"6GOD": 5.0, "6OIM": 5.0}  # the GTPases' pockets
 def contacts() -> None:
     """The enzyme's residues within :data:`CONTACT` of each residue of a bound ligand or
     inhibitor: what the pocket and subsite regions are read from."""
-    from chemsuite.macromolecule.structure import io
+    from chemsuite.apps.viewer.structure import io
 
     for code, chain in (("1GWR", "A"), ("1CHO", "EFG"), ("1PE6", "A"), ("1POP", "A"),
                         ("1PSO", "E"), ("6GOD", "A"), ("6OIM", "A")):  # fmt: skip

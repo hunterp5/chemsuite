@@ -31,7 +31,7 @@
 
 ## Design
 
-### Engine (Qt-free): `chemsuite/macromolecule/prepare/fixes.py` (new)
+### Engine (Qt-free): `chemsuite/apps/viewer/prepare/fixes.py` (new)
 
 **Issue list.** `issues(s, library, cancel) -> list[Issue]` builds the list from:
 - `inspect.inspect`;
@@ -109,7 +109,7 @@ Each Fix is `session.edit(label, {protein: s}, extra_ops=[PutRepairs(...)])`.
   - the Issues are found again in the background;
   - the Choices are surveyed again in the background (`inspect_protein`), and the Choices section is disabled until that finishes.
 
-### UI: `macromolecule/ui/inspector.py`, split into `ui/issue_list.py` (new)
+### UI: `apps/viewer/ui/inspector.py`, split into `ui/issue_list.py` (new)
 
 - **Issues section:**
   - Lines are grouped by kind, in fix order.
@@ -134,7 +134,7 @@ Each Fix is `session.edit(label, {protein: s}, extra_ops=[PutRepairs(...)])`.
    - `only=` on `shared_sites` and `remove_stubs`; `skip=` on `cap_ends`; a public `cap`;
    - `edit.rename_atoms`;
    - the faster `missing_atoms`.
-   - Tests in `tests/macromolecule/prepare/test_fixes.py`:
+   - Tests in `tests/apps/viewer/prepare/test_fixes.py`:
      - each action on 1CRN with atoms cut out;
      - lysozyme `_looped` (gap build, cap, leave);
      - 3HTB alternate locations;

@@ -114,7 +114,7 @@ def fitted(key: str, left_out: tuple[str, ...]):
 def score_one(job) -> list[dict]:
     """The receptors of one group, each read by the family made without it, and whose domain it
     is when every family searches it."""
-    from chemsuite.macromolecule.families import data, generic, search
+    from chemsuite.apps.viewer.families import data, generic, search
 
     key, names, families, rivals = job
     family = families[key] if key else None
@@ -240,7 +240,7 @@ def letters() -> None:
 def pocket() -> None:
     """The residues within 5 Å of the ligand in the crystals the pockets were read from, whose
     receptors keep UniProt's numbers; their fused proteins start at 1000."""
-    from chemsuite.macromolecule.structure import io as files
+    from chemsuite.apps.viewer.structure import io as files
 
     for code, ligand, entry in (("4oo9", "2U8", "grm5_human"), ("5l7i", "VIS", "smo_human")):
         path = ROOT / "gpcr" / "pdb" / f"{code}.cif"

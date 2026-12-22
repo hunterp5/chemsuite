@@ -8,7 +8,7 @@ turning this molecule's own bond to each angle costs the molecule itself.
 
 ## What it is
 
-`chemsuite/torsions/energy.py` (Qt-free). A **relaxed scan**: the torsion is held at an angle
+`chemsuite/chem/torsions/energy.py` (Qt-free). A **relaxed scan**: the torsion is held at an angle
 with a constraint while the rest of the molecule is minimized, exactly as
 [fix.py](../../chemsuite/torsions/fix.py) relaxes a turn (MMFF94, UFF where MMFF has no
 parameters, force 1000 kcal/mol/rad², tolerance 0.1°). Hydrogens are added first, at the end of
@@ -92,12 +92,12 @@ rotatable bond, being a symmetric rotor.
 ## The frozen gates
 
 Thresholds frozen on half A, as Q0 and Q1 froze theirs; measured on half B. The six shape gates
-are each also an assert in `tests/torsions/test_energy.py`, so they hold on every run of the
+are each also an assert in `tests/chem/torsions/test_energy.py`, so they hold on every run of the
 suite; the five below them are measured by the bench, since they are distributions over many
 ligands rather than facts about one molecule.
 
 Half B: 119 bonds, one per ligand, median 23 heavy atoms (half A's were 20, max 44 against 36),
-`torsion_bench.py energy chemsuite/torsions/data/torsions-1.npz --half B --limit 120`.
+`torsion_bench.py energy chemsuite/chem/torsions/data/torsions-1.npz --half B --limit 120`.
 
 | Gate | Frozen | Half A | Half B | |
 |---|---|---|---|---|
@@ -184,7 +184,7 @@ gating on how often the two sources of truth agree.
 
 ## What Q6 built
 
-- `chemsuite/torsions/energy.py`: `scan`, `for_torsion`, `Profile`, `weights`; 10 tests.
+- `chemsuite/chem/torsions/energy.py`: `scan`, `for_torsion`, `Profile`, `weights`; 10 tests.
 - `scripts/review/torsion_bench.py energy`: speed, start-dependence, the 36-against-72 check, the
   pose's height above the minimum, and the green-but-strained share.
 - Q6b, the Browser: `TorsionPlot` draws the profile as a line over the filled histogram; the

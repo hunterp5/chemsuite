@@ -3,7 +3,7 @@
 **Source list:** the 135 records of Ketcher's `salts-and-solvents.sdf` (commit `2b031cc2`).
 
 **What ships:**
-- Ketcher's file is **not** shipped. `chemsuite/sketch/salts.py` writes each structure out
+- Ketcher's file is **not** shipped. `chemsuite/chem/sketch/salts.py` writes each structure out
   afresh as SMILES, in groups for the menu, with full names and the short names chemists use
   (DMF, THF, TFA).
 - Each entry has a `pubchem` lookup name: its name, a synonym or a CAS number.
@@ -17,7 +17,7 @@
 - **All 135 entries agree with PubChem.**
   - 134 agree by full InChIKey.
   - cis-decalin agrees by connectivity, because PubChem's record for it (CAS 493-01-6) has no
-    stereo. `tests/sketch/test_salts.py` checks it is cis: in an embedded, MMFF-optimised
+    stereo. `tests/chem/sketch/test_salts.py` checks it is cis: in an embedded, MMFF-optimised
     3D structure, the bridgehead H–C–C–H dihedral is under 90°, never anti.
 - **Two Ketcher records are drawn wrongly; both are corrected:**
   - **DBU.** Ketcher's record is `C1=C2CCCCNN2CCC1`, a hydrazine with a C=C bond and an N–N

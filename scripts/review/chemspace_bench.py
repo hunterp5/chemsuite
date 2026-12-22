@@ -44,7 +44,7 @@ from pathlib import Path
 import numpy as np
 from rdkit import Chem, rdBase
 
-from chemsuite.analysis.fingerprints import Fingerprints, compute_fingerprints
+from chemsuite.apps.table.analysis.fingerprints import Fingerprints, compute_fingerprints
 from chemsuite.core.jobs.parallel import default_workers
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -144,7 +144,7 @@ def fingerprints(n: int) -> Fingerprints:
     cache = DATA / f"{_source(n)}morgan2_{n}.npz"
     if cache.exists():
         saved = np.load(cache)
-        from chemsuite.analysis.fingerprints import KINDS
+        from chemsuite.apps.table.analysis.fingerprints import KINDS
 
         return Fingerprints(KINDS["morgan2"], saved["packed"], saved["valid"])
     from concurrent.futures import ProcessPoolExecutor
@@ -160,7 +160,7 @@ def mhfp(n: int, perms: int):
     """MHFP6 of *n* compounds with *perms* values each, cached as ``mhfp6_<perms>_<n>.npz``."""
     from concurrent.futures import ProcessPoolExecutor
 
-    from chemsuite.analysis.graphs.mhfp import MinHashes, compute_mhfp
+    from chemsuite.apps.table.analysis.graphs.mhfp import MinHashes, compute_mhfp
 
     cache = DATA / f"{_source(n)}mhfp6_{perms}_{n}.npz"
     if cache.exists():
@@ -188,8 +188,8 @@ def _timed(label: str, fn):
 
 def run_knn(n: int, k: int, sample: int, trees: int, window: int, perms: int, refine: int,
             fingerprint: str = "ecfp4") -> None:  # fmt: skip
-    from chemsuite.analysis.embedding import bit_neighbours
-    from chemsuite.analysis.graphs.knn import lsh_neighbours
+    from chemsuite.apps.table.analysis.embedding import bit_neighbours
+    from chemsuite.apps.table.analysis.graphs.knn import lsh_neighbours
 
     if fingerprint == "mhfp6":
         run_knn_mhfp(n, k, sample, trees, window, perms, refine)
@@ -224,7 +224,7 @@ def run_knn(n: int, k: int, sample: int, trees: int, window: int, perms: int, re
 def run_knn_mhfp(n: int, k: int, sample: int, trees: int, window: int, perms: int,
                  refine: int) -> None:  # fmt: skip
     """Recall of the MHFP6 forest against every pair's agreement, for sampled rows."""
-    from chemsuite.analysis.graphs.knn import lsh_neighbours
+    from chemsuite.apps.table.analysis.graphs.knn import lsh_neighbours
 
     values = vectors(n, "mhfp6", perms)
     print(f"{len(values):,} valid MHFP6 ({perms} values), k = {k}")
@@ -270,9 +270,9 @@ def draw(path: Path, coords: np.ndarray, a: np.ndarray, b: np.ndarray, size: int
 
 
 def run_tmap(n: int, k: int, fingerprint: str = "ecfp4", perms: int = 256) -> None:
-    from chemsuite.analysis.graphs.knn import knn, knn_edges
-    from chemsuite.analysis.graphs.layout import layout
-    from chemsuite.analysis.graphs.trees import components, spanning_forest
+    from chemsuite.apps.table.analysis.graphs.knn import knn, knn_edges
+    from chemsuite.apps.table.analysis.graphs.layout import layout
+    from chemsuite.apps.table.analysis.graphs.trees import components, spanning_forest
 
     fps = vectors(n, fingerprint, perms)
     print(f"{len(fps):,} valid {fingerprint}, k = {k}; peak so far {peak_mb():,.0f} MB")
@@ -290,7 +290,7 @@ def run_tmap(n: int, k: int, fingerprint: str = "ecfp4", perms: int = 256) -> No
 
 
 def run_csn(n: int, threshold: float) -> None:
-    from chemsuite.analysis.graphs.csn import network, similarity_edges
+    from chemsuite.apps.table.analysis.graphs.csn import network, similarity_edges
 
     fps = fingerprints(max(n, 10_000)).take(np.arange(n))
     start = time.perf_counter()

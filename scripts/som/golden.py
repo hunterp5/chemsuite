@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 #
-"""Write ``tests/metabolism/som_golden.json``: the shipped model's scores, pinned.
+"""Write ``tests/apps/table/metabolism/som_golden.json``: the shipped model's scores, pinned.
 
 Run after ``train_gbm.py --export`` replaces the archive, and read the diff: a change in
 the features or the trees shows up here as changed numbers, and a change in the model
@@ -31,8 +31,8 @@ from pathlib import Path
 
 from rdkit import Chem
 
-from chemsuite.metabolism import ISOFORMS
-from chemsuite.metabolism.sites import predict_sites
+from chemsuite.apps.table.metabolism import ISOFORMS
+from chemsuite.apps.table.metabolism.sites import predict_sites
 
 GOLDEN = Path(__file__).resolve().parents[2] / "tests" / "metabolism" / "som_golden.json"
 

@@ -4435,7 +4435,7 @@ REINVENT's interpreter and the priors under Edit ▸ Settings ▸ External — a
   the same function on both sides, measured against the install. And there is no histogram behind
   such a row's curve, because chemsuite cannot compute the property to draw one. Everything
   REINVENT offers that chemsuite does not is listed with its reason in
-  `chemsuite/generate/components.py`: the external engines (DockStream, Icolos, Maize, a REST
+  `chemsuite/apps/table/generate/components.py`: the external engines (DockStream, Icolos, Maize, a REST
   server, SynthSense/CAZP), the ones whose licence the project will not take (OpenEye ROCS,
   QPTUNA), ChemProp, and the two that need a precedence database.
 - **Generator** is De novo by default, which optimizes from scratch; Analogs, R-groups and Linker

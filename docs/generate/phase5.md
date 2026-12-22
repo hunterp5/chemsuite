@@ -9,13 +9,13 @@ What landed:
 
 | Where | What |
 |---|---|
-| `generate/components.py` | the catalog: 45 components in five groups, each refusal recorded with its reason |
-| `generate/scoring.py` | `render_scoring`, out of `stage.py`, and the curve → transform mapping |
-| `generate/constraints.py` | `Constraints`: the Must-contain penalty and the reaction filter |
-| `generate/objective.py` | the `REINVENT` kind, `Endpoint.param`, `local`/`external` splits |
-| `tools/generate/property_cell.py` | `PropertyCell`, out of the grid, with the component combo and its parameter |
-| `tools/generate/objective_grid.py` | a REINVENT row's shapes narrowed, Step forced, no histogram |
-| `tools/generate/optimize_dialog.py` | **Must contain** and **Match chirality** in More Options |
+| `apps/table/generate/components.py` | the catalog: 45 components in five groups, each refusal recorded with its reason |
+| `apps/table/generate/scoring.py` | `render_scoring`, out of `stage.py`, and the curve → transform mapping |
+| `apps/table/generate/constraints.py` | `Constraints`: the Must-contain penalty and the reaction filter |
+| `apps/table/generate/objective.py` | the `REINVENT` kind, `Endpoint.param`, `local`/`external` splits |
+| `apps/table/tools/generate/property_cell.py` | `PropertyCell`, out of the grid, with the component combo and its parameter |
+| `apps/table/tools/generate/objective_grid.py` | a REINVENT row's shapes narrowed, Step forced, no histogram |
+| `apps/table/tools/generate/optimize_dialog.py` | **Must contain** and **Match chirality** in More Options |
 
 ## 1. One curve language, measured both ways
 
@@ -34,7 +34,7 @@ coef_si  = coef_se = 100·2·ln(99)·steepness / (half·ln 10)
 
 Measured twice, independently: against the install's own transform objects
 (`generate_check.py --transforms`, REINVENT 4.9.34), and against a rewrite of its formulas from
-source in `tests/generate/test_scoring.py`, which needs no REINVENT at all.
+source in `tests/apps/table/generate/test_scoring.py`, which needs no REINVENT at all.
 
 | chemsuite | REINVENT | Max deviation over the curve |
 |---|---|---|
@@ -111,7 +111,7 @@ exercised: 58 molecules kept, `Linker size` in the summary CSV.
 
 The **reaction filter** has a data model (`Constraints.reaction_filter`, `reactions`) and no UI.
 REINVENT's ReactionFilter wants **retro** reaction SMARTS — `product >> frag1.frag2` — while
-chemsuite's named Hartenfeller templates in `analysis/reaction_templates.py` run forwards. They
+chemsuite's named Hartenfeller templates in `apps/table/analysis/reaction_templates.py` run forwards. They
 are not interchangeable and no conversion was invented, so the field is not offered. Either a
 plain text box for retro SMARTS, or a second template set written for the purpose, is a question
 for the user.

@@ -23,7 +23,7 @@ import math
 import numpy as np
 import pytest
 
-from chemsuite.core.document import load_document, save_document
+from chemsuite.apps.table.model.document import load_document, save_document
 from chemsuite.core.table import NUMBER, TEXT, ColourRule, ColumnStyle, Table
 from chemsuite.core.table.style import CATEGORIES, GRADIENT, GRADIENT3, format_fixed
 

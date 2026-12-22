@@ -1,41 +1,50 @@
-# Handoff: state of play (updated 2026-12-08, on Windows)
+# Handoff: state of play (updated 2026-12-22, on Windows)
 
 The rules live in `CLAUDE.md`; this file is only what is in flight, so the next session on the
 other machine can pick it up. Update it at the end of a session that leaves work open.
 
 ## Known failures
 
-- **Three tests fail intermittently; the first two did so before 2026-12-21's merge to `main`** (the full CI
+- **Some tests fail intermittently; the first two did so before 2026-12-21's merge to `main`** (the full CI
   run on `f475e1f`: Linux and macOS red, Windows green).
-  - `tests/app/shell/test_jobs.py::test_idle_worker_processes_end_and_come_back` — the runner is
+  - `tests/ui/shell/test_jobs.py::test_idle_worker_processes_end_and_come_back` — the runner is
     still busy when the test asks for its idle workers to end. The test says in a comment that it
     is intermittent on the macOS and Windows runners; it is now intermittent on Linux too.
-  - `tests/tools/plot/test_plot_tool.py::test_a_cancelled_network_is_never_docked` — the cancelled
+  - `tests/apps/table/tools/plot/test_plot_tool.py::test_a_cancelled_network_is_never_docked` — the cancelled
     panel is not destroyed within 30 s. Measured on this PC at `e6742c5`, before any of that day's
     commits: it passes, then fails on a second run of the same test, so it is neither new nor
     caused by the merge.
-  - `tests/app/widgets/test_structure_clipboard.py` crashed its worker once on Windows (full CI
+  - `tests/apps/table/widgets/test_structure_clipboard.py` crashed its worker once on Windows (full CI
     run 51114456832 on `20fed8f`; the run before it was green there): `FilterPanel.changeEvent`
     ran on a panel Qt had already deleted, then an access violation during garbage collection as
     the next test's window was built. Not reproduced or diagnosed. The same kind of crash (garbage
     collected on a worker thread, reading a document in
-    `test_log_ui.py::test_window_log_menu_and_open_failure`) took one mixed run of `tests/app` on
+    `test_log_ui.py::test_window_log_menu_and_open_failure`) took one mixed run of `tests/ui` on
     2026-12-22; eight runs after it, on the commits before and after, were clean.
+  - The viewer's `commands/md` and `commands/dock` tests sometimes crash their process on Windows
+    (an access violation while the `opened` fixture pumps events). Seen 2026-12-22 once in a quick
+    broad check after S6, and once in four runs of the same tests on `529b1e7`, before S6; four runs
+    after S6 were clean. With `-n 8` the run then stalls at 99% instead of ending: xdist does not
+    recover from the lost worker.
   None is investigated again unless the user asks.
 
 ## In progress
 
-- **Splitting the table and the viewer (ROADMAP §7.0l): S1, S2, S4 and S5 done 2026-12-22, S3
-  dropped, S6 (the suite's folders) next.** The user chose to skip CI for S5, so two programs are
-  untested on macOS and Linux. Owed by hand: press Protein, close the table, open it again and press
-  Protein (it comes back to the same viewer), and see that each window comes to the front.
+- **Splitting the table and the viewer (ROADMAP §7.0l): S1, S2 and S4 to S6 done 2026-12-22,
+  S3 dropped, S7 (the shared chemistry gives plain data, not a `Table`) next.** **On the other
+  machine, run `pip install -e .[dev]` again after pulling S6:** the `chemsuite` and
+  `chemsuite-viewer` launchers point at modules that have moved. No CI was run for S5 or S6, so two
+  programs and the new folders are untested on macOS and Linux. The branch `viewer-app` is an
+  earlier attempt that S1–S5 look to have replaced; ask the user before deleting it. Owed by
+  hand: press Protein, close the table, open it again and press Protein (it comes back to the same
+  viewer), and see that each window comes to the front.
 
 - **Permeability and ADMET dropped, and Similarity Search split into one dialog per method
   (2026-12-21, Windows).** Decided with the user; nothing here is left half-done, but two
   things are owed by hand.
   - **Dropped:** `chemsuite/permeability/`, `chemsuite/admet/`, their tool packages, tests,
     `scripts/{permeability,admet}/`, `docs/{PERMEABILITY,ADMET}_PLAN.md`, and the machinery
-    they alone used — `chemsuite/qsar/shipped.py` and `chemsuite/tools/qsar/endpoint_dialog.py`
+    they alone used — `chemsuite/apps/table/qsar/shipped.py` and `chemsuite/apps/table/tools/qsar/endpoint_dialog.py`
     with its test. The two Chemistry ▸ Calculate entries are gone, the four `.csqm` models no
     longer ship (29 MB and 5 MB), and `pyproject.toml` no longer packages their data. The
     **Permeability endpoint kind left the Design ▸ Generate objective grid** with them, so a
@@ -50,7 +59,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   - **Similarity Search is four dialogs** under Chemistry ▸ Similarity — Fingerprint…,
     Pharmacophore ▸ Gobbi 2D…, Substructure…, 3D Shape… — in place of the one Search… entry
     (ids `similarity_fingerprint`, `similarity_pharm2d`, `similarity_substructure`,
-    `similarity_shape`; the `similarity` id is gone). `tools/similarity/methods.py` is now one
+    `similarity_shape`; the `similarity` id is gone). `apps/table/tools/similarity/methods.py` is now one
     `MethodPanel` per method (`MetricPanel` for the two fingerprint ones) and `search.py` is a
     shared `SearchDialog` with four thin subclasses. **The engine is untouched**: it still runs
     several methods and their consensus in one call, and the file screen, the references, the
@@ -69,7 +78,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   - **The gates were approved and frozen by the user on 2026-12-11**, and G1 (the Qt-free
     engine) is built: `simulate/gbsa.py`, `simulate/worker_gbsa.py` (joined by
     `worker.source()`), `SystemSpec.subset` and `Simulator.gbsa`. Tests:
-    `tests/macromolecule/simulate/test_gbsa.py` (12 unit, one real complex under `-m openmm`)
+    `tests/apps/viewer/simulate/test_gbsa.py` (12 unit, one real complex under `-m openmm`)
     and `test_bench_gbsa.py` (gates 1-6 against the saved comparator run, `-m bench`). All pass,
     as do the ratchets; no budget was raised (`difference` is written out rather than looping
     over `getattr`, since that budget is full).
@@ -95,8 +104,8 @@ other machine can pick it up. Update it at the end of a session that leaves work
     (`gbsa.graph_key`). The run is a third `scoring`, `mmgbsa`, ranked by ΔE with the four terms
     and any GBn2 caveat in each pose's tooltip. `insert_residue` grew a `polymer=False` so a
     ligand at the end of a chain of protein is still a ligand (it was read as a 21st amino acid).
-    Tests: `tests/tools/macromolecule/dock/test_gbsa.py` (11, one of them building a real force
-    field over crambin + phenol) and three more in `tests/macromolecule/workspace/test_poses.py`.
+    Tests: `tests/apps/viewer/commands/dock/test_gbsa.py` (11, one of them building a real force
+    field over crambin + phenol) and three more in `tests/apps/viewer/workspace/test_poses.py`.
     - **Owed, by hand:** one real run — dock into a prepared protein, rescore with MM/GBSA, and
       check the panel, the tooltip, the clipboard and Copy to Table against the engine's own
       numbers (`CHEMSUITE_OPENMM_PYTHON="C:/Users/hunte/miniforge3/envs/cs-sim-m0/python.exe"`).
@@ -144,7 +153,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
     SASA, secondary structure, φ/ψ/χ1, H-bond counts, equilibration — T4 PCA/DCCM, later).
   - T1 built: the `md_measures` part, `simulate/analysis/` (engine, batched Kabsch, geometry),
     the Trajectory Analysis pane (`ui/md_analysis.py`, opened by Analyze… in Simulations) and the
-    bridge `tools/macromolecule/md/analysis/`. D4's analysis is the Overview measure.
+    bridge `apps/viewer/commands/md/analysis/`. D4's analysis is the Overview measure.
   - Gates 1-3 and 8 pass against cpptraj (WSL env `AmberTools26`):
     `scripts/review/md_analysis_bench.py RUN_FOLDER OUT_FOLDER` on a cached run (4UJ1 used).
     T3 needs a `cs-md-bench` env with MDTraj and pymbar for SASA and equilibration.
@@ -180,9 +189,9 @@ other machine can pick it up. Update it at the end of a session that leaves work
     start a scan a frame); a profile lives with the `LigandGrades` it was scanned on, so a
     regraded ligand drops its curve and a late scan is thrown away; a panel with no runner shows
     the histogram and no curve. Tests: 5 more in
-    `tests/macromolecule/ui/test_ligand_torsions.py` (a held fake lane, the engine stubbed), 10
-    in the file, 271 pass across `tests/macromolecule/ui`, `tests/macromolecule/chem`,
-    `tests/app/viewer/test_torsion_mode.py` and the ratchets.
+    `tests/apps/viewer/ui/test_ligand_torsions.py` (a held fake lane, the engine stubbed), 10
+    in the file, 271 pass across `tests/apps/viewer/ui`, `tests/apps/viewer/chem`,
+    `tests/apps/table/browser/test_torsion_mode.py` and the ratchets.
     - **Decided without the user, and worth confirming:** a ligand whose bond orders were guessed
       from geometry gets its curve, marked by the **Bond orders guessed** its line already
       carries, rather than no curve. The plan asked the question and the answer was "start the
@@ -191,7 +200,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
       arrive, then play a trajectory frame or two and confirm the curve goes and comes back on a
       fresh pick.
   - **Q6 (the strain profile) is built and its gates are closed.** The engine
-    (`chemsuite/torsions/energy.py`), the bench (`torsion_bench.py energy`) and the Browser's
+    (`chemsuite/chem/torsions/energy.py`), the bench (`torsion_bench.py energy`) and the Browser's
     second curve are in `d5640ff`; the half-B measurements and the bench fix are in `8ee719f`.
   - **Three gates miss and the user accepted all three on 2026-12-22**
     ([torsions/q6-review.md](docs/torsions/q6-review.md)): start-dependence p90 5.44 against 5,
@@ -215,7 +224,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
     The pane keeps `LigandGrades`, which does not hold the RDKit molecule a scan needs
     (`grade_ligand` builds one through `ligands.to_mol` and lets it go). The review's other
     reason, "no runner", was wrong: `panel.py` already hands a `run` to `SurfaceLayers` and
-    `DensityLayers`, and `macromolecule/ui/density.py` is the pattern, down to dropping a result
+    `DensityLayers`, and `apps/viewer/ui/density.py` is the pattern, down to dropping a result
     whose request is no longer the newest. To settle before coding: where the molecule comes from
     on pick, the cache's lifetime across structure edits and model or pose changes, and what a
     ligand with guessed bond orders shows.
@@ -223,30 +232,30 @@ other machine can pick it up. Update it at the end of a session that leaves work
     bond alone, so stepping to another conformer while a scan ran left that conformer with no
     profile at all — the new scan was refused as a duplicate and the old one's result thrown away
     for the wrong conformer. The key is now the bond and the conformer
-    (`tests/app/viewer/test_torsion_mode.py`, a scan held mid-flight; it times out without the
+    (`tests/apps/table/browser/test_torsion_mode.py`, a scan held mid-flight; it times out without the
     fix). Stale scans are still not cancelled, which is cheap only because the quick lane is a
-    three-thread pool rather than a queue (`app/shell/jobs.py`), so a scan never holds up the
+    three-thread pool rather than a queue (`ui/shell/jobs.py`), so a scan never holds up the
     Browser's 3D structures. Q6c must not copy the unkeyed version.
-  - Note `chemsuite/macromolecule/ui/torsions.py` had another session's uncommitted edits on
+  - Note `chemsuite/apps/viewer/ui/torsions.py` had another session's uncommitted edits on
     2026-12-21; re-read it before starting Q6c.
 
 - **Torsion Explorer (2026-12-16, Windows): Q5 done, so every planned phase through Q5 is built.**
   - Q5 is Fix Bad Torsions, in two places, decided with the user before building:
-    `chemsuite/torsions/fix.py` (Qt-free: each red bond turned to the nearest peak of its own
+    `chemsuite/chem/torsions/fix.py` (Qt-free: each red bond turned to the nearest peak of its own
     histogram, then MMFF94 — UFF where MMFF has no parameters — with every bond turned so far
     held by a torsion constraint; a turn kept only if it leaves fewer red bonds and turns no
     other bond red), the **Fix Bad Torsions** button in the Browser's torsion pane (drawn in
     place of the row's conformer through Q4's what-if hook, Reset Angle puts it back, the table
     is never changed), and **Chemistry ▸ 3D ▸ Fix Bad Torsions…**
-    (`tools/torsions/fix_dialog.py` on `batch.fix_cells`), which fixes every conformer of every
+    (`apps/table/tools/torsions/fix_dialog.py` on `batch.fix_cells`), which fixes every conformer of every
     row into a new 3D column or back into the source, with an optional Bonds Fixed count.
   - The plan's older line about the Browser appending a fixed conformer to the cell was
     dropped: Q4 settled that the Browser never writes to the table, and it has no `ToolContext`.
-    `tools/torsions/tool.py` now exports `TOOLS = (STRAIN, FIX)` rather than `TOOL`.
-  - Tests: `tests/torsions/test_fix.py` (12), the fix half of `tests/torsions/test_batch.py`,
-    `tests/tools/torsions/test_fix_torsions_ui.py` and five more in
-    `tests/app/viewer/test_torsion_mode.py`. 137 pass across `tests/app/viewer`,
-    `tests/torsions` and `tests/tools/torsions`; the ratchets pass with no budget raised.
+    `apps/table/tools/torsions/tool.py` now exports `TOOLS = (STRAIN, FIX)` rather than `TOOL`.
+  - Tests: `tests/chem/torsions/test_fix.py` (12), the fix half of `tests/chem/torsions/test_batch.py`,
+    `tests/apps/table/tools/torsions/test_fix_torsions_ui.py` and five more in
+    `tests/apps/table/browser/test_torsion_mode.py`. 137 pass across `tests/apps/table/browser`,
+    `tests/chem/torsions` and `tests/apps/table/tools/torsions`; the ratchets pass with no budget raised.
   - **Owed by hand in the app:** Fix Bad Torsions in the Browser on a red bond (the button
     appears only while one is red, the line under the view updates, Reset Angle puts it back),
     and the table tool on a column of docked poses.
@@ -262,10 +271,10 @@ other machine can pick it up. Update it at the end of a session that leaves work
     404 for an entry with no map, not HTML under a 200; ISPG 2–230 always wraps and only ISPG 1
     is decided by the structure's method, never edge-extended; the cap is on the larger of N and
     M, since `setup()` expands to M; mrcfile and scikit-image are not needed.
-  - V1 done: `chemsuite/macromolecule/density/` (`read`, `grid`, `contour`) meets gates 1-8;
+  - V1 done: `chemsuite/apps/viewer/density/` (`read`, `grid`, `contour`) meets gates 1-8;
     results and what building it found are in `DENSITY_PLAN.md` under V1. `look/surface.py`'s
     `surface_nets` is public; `structure/io.py`'s `_meta` keeps `cell` and `spacegroup`.
-  - V2 and V3 done as one phase: File ▸ Open Map… / Fetch Map… (`tools/macromolecule/maps.py`),
+  - V2 and V3 done as one phase: File ▸ Open Map… / Fetch Map… (`apps/viewer/commands/maps.py`),
     Display ▸ Density, a layer per map (`ui/density.py`), kept with the document and session
     files (`workspace/maps.py`), moved by superpose (`superpose.MoveMaps`, by key). What was
     built and found is in `DENSITY_PLAN.md` under V2.
@@ -279,8 +288,8 @@ other machine can pick it up. Update it at the end of a session that leaves work
   `ui/surfaces.py`. Older documents are converted on opening (`surfaces.adopt`, `adopt_pocket`).
 - **Intermittent (2026-12-21 and 2026-12-22, Windows):** a test worker died with an access violation
   in `theme.py` `_set_style`, called while `test_quitting.py` read the settings, in a run of the
-  190 selected files on 8 workers. The file passes alone, and so do `tests/app` and
-  `tests/app/shell`.
+  190 selected files on 8 workers. The file passes alone, and so do `tests/ui` and
+  `tests/ui/shell`.
   Again on 2026-12-22, same stack, on an untouched copy of `8ca2191` (3 workers over mixed
   folders); that run then hung instead of failing. `test_quitting.py` alone passed 18 of 18.
 - **Annotate (Family Regions until 2026-12-21; 2026-12-10, Windows): F4–F10 done.**
@@ -319,23 +328,23 @@ other machine can pick it up. Update it at the end of a session that leaves work
 - **Sites of metabolism in the Browser (2026-12-08, Windows).** The overlay the user asked for
   as "a SoM browser" went into the existing Browser rather than a panel of its own. The first
   plan was a new panel; the reasons given for it did not survive checking — `app/` already
-  imports science packages (`app/viewer` runs ETKDG itself, `scene3d.py`), `ConformerBar.beside`
+  imports science packages (`apps/table/browser` runs ETKDG itself, `scene3d.py`), `ConformerBar.beside`
   is the side-pane pattern a scores list needs, 3D already has atom picking and tooltips, and
   two panels would both follow the current row and both want `ctx.mark_row`. The only real cost
-  was `app/viewer/panel.py` sitting at its 1,013-line budget, which is a reason to split, not to
+  was `apps/table/browser/panel.py` sitting at its 1,013-line budget, which is a reason to split, not to
   build elsewhere.
-  - **The split came first**: `app/viewer/controls.py` (the options popup, the toolbar, the row
+  - **The split came first**: `apps/table/browser/controls.py` (the options popup, the toolbar, the row
     strip, `restyle`) as functions that hang their widgets on the panel — deliberately not a
     widget-owning class, which would have renamed ~25 attributes across the panel and its
     tests. `panel.py` 1,013 → 852 and **out of `LONG_FILES` entirely** (not lowered: deleted).
     Browser tests passed unchanged, and the window was driven offscreen to see it.
-  - **`core/depict.py`** gained `scored_colors` (continuous score ramp; `graded_colors` steps
+  - **`apps/table/model/depict.py`** gained `scored_colors` (continuous score ramp; `graded_colors` steps
     one notch per rank and bottoms out after three, which greys a 20-atom list), `drawn_notes`
     and `atom_notes=` on `render_png`. `drawn_highlight` takes a `shade=` function, so the two
     shadings share one path. **The note path copies the molecule first**: `depiction_mol`
     returns a 2D molecule *as it is*, so writing `atomNote` would have stuck labels on the
     table's cached mol — the test fails without the copy.
-  - **`app/viewer/metabolism.py`** (`SitesBar`): toggle and isoform box on the toolbar, the
+  - **`apps/table/browser/metabolism.py`** (`SitesBar`): toggle and isoform box on the toolbar, the
     ranked list under the view, scores kept per row (`REMEMBERED = 64`, all nine isoforms in
     one pass, so the isoform box is instant). Marks at most 5 atoms and only those scoring
     ≥ 10% of the best (`FLOOR`), each labeled with its name — the shading says the score, the
@@ -345,25 +354,25 @@ other machine can pick it up. Update it at the end of a session that leaves work
     columns from 0, so one panel says both. Agreed with the user to match the columns and leave
     `describe_atom` alone; changing it is two lines if it grates.
   - **Not done: 3D shading** (the planned step 4). It needs `atom_colors=` in
-    `molview/geometry.py:155` (today only all-carbons-at-once), which is small — but the row
+    `chem/molview/geometry.py:155` (today only all-carbons-at-once), which is small — but the row
     drawn in 3D may be an ETKDG conformer made for it or a file structure with explicit
     hydrogens, while the scores are read from the table's molecule, so the indices can
     disagree with no `_depictSourceAtom` tags to catch it. **This is the M5 question again**
     (see below, "The index shift is real"): decide whose numbering governs in 3D before
     building it.
-  - Tests: `tests/app/viewer/test_sites_overlay.py` (9) and two in `tests/core/test_depict.py`;
+  - Tests: `tests/apps/table/browser/test_sites_overlay.py` (9) and two in `tests/apps/table/model/test_depict.py`;
     the floor, the cache and the copy were each checked to fail without their code.
 
 - **Package layout tidied (2026-12-08, Windows), on `dev` and `main`.** Moved with
   `scripts/move_modules.py`; no `pip install` needed:
-  - `chemsuite/simulate` → **`chemsuite/macromolecule/simulate`** (tests:
-    `tests/macromolecule/simulate`). Saved names did not change (the `"simulate"` command key,
-    the Settings keys, `docs/simulate/`). The logger is now `chemsuite.macromolecule.simulate`.
-  - The bridge `tools/macromolecule` is in **feature folders**: `md/` (simulate, extend,
+  - `chemsuite/simulate` → **`chemsuite/apps/viewer/simulate`** (tests:
+    `tests/apps/viewer/simulate`). Saved names did not change (the `"simulate"` command key,
+    the Settings keys, `docs/simulate/`). The logger is now `chemsuite.apps.viewer.simulate`.
+  - The bridge `apps/viewer/commands` is in **feature folders**: `md/` (simulate, extend,
     minimise, restraints, md_analysis, played), `dock/`, `pharmacophore/`, `prepare/`
     (prepare, inspect, ligand_pka) and `align/` (align, superpose). The shared bridge files
     stay at the top (`tool`, `rows`, `follow`, `ligand_refs`, `to_table`, `dialogs`,
-    `session_files`). Tests mirror it under `tests/tools/macromolecule/<folder>/`.
+    `session_files`). Tests mirror it under `tests/apps/viewer/commands/<folder>/`.
   - The M0 spikes moved from `docs/simulate/` to `scripts/review/md_m0_spike.py` and
     `md_m0_wsl.py`.
   - **After pulling on the Mac:** delete the leftover `chemsuite/simulate` and `tests/simulate`
@@ -376,8 +385,8 @@ other machine can pick it up. Update it at the end of a session that leaves work
     basename and needs the subfolder paths (`prepare/prepare_dialog`, `align/superpose`, ...).
     Any import of `chemsuite.simulate` or a moved bridge module there needs the new path.
 
-- **Known failure: `tests/app/document/test_session.py::test_every_tool_panel_is_saved_with_the_document`**
-  (seen 2026-12-11). `chemsuite/tools/sar/mmp_ui.py` (126c6af, Matched Pairs) adds a panel and
+- **Known failure: `tests/apps/table/document/test_session.py::test_every_tool_panel_is_saved_with_the_document`**
+  (seen 2026-12-11). `chemsuite/apps/table/tools/sar/mmp_ui.py` (126c6af, Matched Pairs) adds a panel and
   defines `def restore(...)`, but the test looks for `tool_id` or `restore=` in the file.
 
 - **Known failure, Windows only: `pytest -n` kills its workers on GUI files** (seen 2026-12-06).
@@ -386,7 +395,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   sometimes `INTERNALERROR ... KeyError: <WorkerController gw9>` so no summary is printed. The
   one stack that names a location is `tests/gui.py:194 delete_leftover_windows`, in a
   yield-fixture teardown. **The `F` markers in that run are the crashes, not assertion
-  failures:** `-n 4` over `tests/app/table tests/app/plots tests/app/widgets` alone reproduces
+  failures:** `-n 4` over `tests/apps/table/grid tests/apps/table/plots tests/ui/widgets` alone reproduces
   it, and those files have nothing to do with whatever is being changed. So a dirty `-n` run on
   this PC is not evidence of a regression — rerun the files that matter with `-n 0`, which is
   green. Not investigated further; reopen only if it starts happening on Linux CI too.
@@ -416,10 +425,10 @@ other machine can pick it up. Update it at the end of a session that leaves work
   - **The user turned down** defaulting the Dock dialog's Column to a 3D structure column
     (tried, then reverted at their request: since Vina rotates bonds itself it does not
     matter). `ToolContext` has no `three_d_structure_column`; don't add one back without asking.
-  - Tests: `tests/macromolecule/dock/test_run.py` (+2, the receptor written once and the rigid
+  - Tests: `tests/apps/viewer/dock/test_run.py` (+2, the receptor written once and the rigid
     case), `tests/core/test_machine.py` (+1 parametrized over `child_workers`),
-    `tests/tools/macromolecule/dock/test_dock_ui.py` (+1 that a run costs its ligands and not their
-    conformers, and three updated for the cap). Green, with `tests/macromolecule/dock`,
+    `tests/apps/viewer/commands/dock/test_dock_ui.py` (+1 that a run costs its ligands and not their
+    conformers, and three updated for the cap). Green, with `tests/apps/viewer/dock`,
     `tests/core`, `tests/test_architecture.py` and `tests/test_import_boundaries.py`.
 
 - **Flexible-receptor docking, done 2026-12-06 (Windows), not yet tried by hand in the app.**
@@ -427,7 +436,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   the receptor — `pdbqt.receptor` was discarding it at the `rigid, _flexible = ...` line. Now
   `pdbqt.receptor(s, flexres=[...])` turns the named side chains, `Receptor.flexible` goes to
   Vina as its own PDBQT, and each `Pose` carries `sidechains`, the pose's own `BEGIN_RES`
-  blocks. Chosen in the Dock dialog three ways (`tools/macromolecule/dock/flexres.py`): the
+  blocks. Chosen in the Dock dialog three ways (`apps/viewer/commands/dock/flexres.py`): the
   viewer's selection, the side chains reaching into the search box (Gnina's `--flexdist`,
   `NEAR = 3 Å`, capped at `MAX_FLEXIBLE = 8`), or typed as `A/MET 790`.
   - **Found on the way, and worth knowing:** `Polymer.flexibilize_sidechain` wants a Meeko
@@ -454,18 +463,18 @@ other machine can pick it up. Update it at the end of a session that leaves work
     ride with Gnina, which has `--covalent_bond_order` / `--covalent_optimize_lig` in 1.3.
     Gnina itself cannot be bundled — the releases are a single Linux-only asset of
     1.36–1.96 GB, CUDA-built, GPL-2 via OpenBabel — so it stays an optional external engine.
-  - Tests: `tests/macromolecule/dock/test_pdbqt.py` (+9), `test_vina.py` (+4, two `slow` using
-    the real binary), `tests/macromolecule/workspace/test_poses.py` (+3) and a new
-    `tests/tools/macromolecule/dock/test_flexres.py` (7). `tests/macromolecule/` and
-    `tests/tools/macromolecule/` are green (878 passed).
+  - Tests: `tests/apps/viewer/dock/test_pdbqt.py` (+9), `test_vina.py` (+4, two `slow` using
+    the real binary), `tests/apps/viewer/workspace/test_poses.py` (+3) and a new
+    `tests/apps/viewer/commands/dock/test_flexres.py` (7). `tests/apps/viewer/` and
+    `tests/apps/viewer/commands/` are green (878 passed).
 
 - **Architecture review done** (2026-12-05, Windows; rules in `docs/ARCHITECTURE.md`). Every
-  package but `app` and `tools` is Qt-free by default; cross-tool code lives in `tools/shared`
+  package but `app` and `tools` is Qt-free by default; cross-tool code lives in `apps/table/tools/shared`
   and `test_tools_import_no_other_tools_internals` holds it; `app/` subpackages are layered
   (`test_the_app_layers_point_down`); 23 unused definitions removed. **On the Mac:** the
-  launcher moved to `chemsuite.app.main`, so rerun `pip install -e .`. **Owed:** move
-  `tools/qsar/endpoint_dialog.py` to `tools/shared` — the ADMET/permeability work it waited on
-  was committed 2026-12-08, so this is unblocked — then empty `TOOL_CROSS_IMPORTS`. **`macromolecule/workspace/session.py` is split**
+  launcher moved to `chemsuite.apps.table.main`, so rerun `pip install -e .`. **Owed:** move
+  `tools/qsar/endpoint_dialog.py` to `apps/table/tools/shared` — the ADMET/permeability work it waited on
+  was committed 2026-12-08, so this is unblocked — then empty `TOOL_CROSS_IMPORTS`. **`apps/viewer/workspace/session.py` is split**
   (2026-12-06, see the flexible-docking entry): the focus and pose builders moved to
   `workspace/focus.py` and it is now 907 lines. **Next to split:** `core/table/table.py` (~990).
 
@@ -479,10 +488,10 @@ other machine can pick it up. Update it at the end of a session that leaves work
   `chemsuite/admet/models.py`). Out of fold: **ROC-AUC 0.853, PR-AUC 0.842, MCC 0.542,
   balanced accuracy 0.769, calibration 0.06**.
 
-  `pytest tests/admet tests/qsar tests/permeability tests/tools/admet tests/tools/qsar` is
+  `pytest tests/admet tests/apps/table/qsar tests/permeability tests/apps/table/tools/admet tests/apps/table/tools/qsar` is
   **312 passed, 2 skipped** (2026-12-08). The four tests an earlier version of this entry
   listed as failing on the stale archive all pass, and so does
-  `tests/app/document/test_tools.py::test_tools_fill_slots_among_menu_commands`, which the same
+  `tests/apps/table/document/test_tools.py::test_tools_fill_slots_among_menu_commands`, which the same
   entry reported broken by Chemistry ▸ Calculate ▸ ADMET… being added without the test's
   `calculate` list being extended.
 
@@ -497,8 +506,8 @@ other machine can pick it up. Update it at the end of a session that leaves work
   0.968, cisapride 0.885, dofetilide 0.808), and no `ADMET_HERG_EXTERNAL` placeholder is left
   in `docs/USER_GUIDE.md`.
 
-  The shipped-model machinery and the dialog live once in `chemsuite/qsar/shipped.py` and
-  `chemsuite/tools/qsar/endpoint_dialog.py`, with permeability moved onto them (its goldens
+  The shipped-model machinery and the dialog live once in `chemsuite/apps/table/qsar/shipped.py` and
+  `chemsuite/apps/table/tools/qsar/endpoint_dialog.py`, with permeability moved onto them (its goldens
   unchanged, which is what made that safe). One checkbox covers both shapes of answer:
   `interval_label()` calls it **Confidence** when every endpoint is a class, **Interval** when
   any is a regression, so ADMET never offers a chemist an interval it does not write.
@@ -531,7 +540,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
     too). This was found by doing exactly what this refit does: the pin checks only size and
     SHA-256, so the *previous* archive passes it, and the mismatch used to end as
     `TypeError: len() of unsized object` inside `core/table/columns.py` instead of a sentence
-    saying refit and repin. Two tests in `tests/qsar/test_shipped.py` hold it.
+    saying refit and repin. Two tests in `tests/apps/table/qsar/test_shipped.py` hold it.
   - **The admet and golden tests are silent until a model is built** (they skip when the archive
     is missing), so a green suite on a machine without `chemsuite/admet/data/*.csqm` says much
     less than it looks like it does. That is how the first shipped clearance archive got as far
@@ -581,7 +590,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
 - **MD D3 built: restraints from a selection (2026-12-07, Windows; "D3" in
   `docs/MD_PLAN.md`).** The user's calls: kept on the protein and managed in a pane; Freeze is
   a 100 kcal/mol/Å² hold, not zero mass; on for the whole run. Store
-  `workspace/md_restraints.py`, pane `ui/restraints.py`, bridge `tools/macromolecule/
+  `workspace/md_restraints.py`, pane `ui/restraints.py`, bridge `apps/viewer/commands/
   restraints.py`, engine `simulate/restraints.py` and two forces in `worker_md` (`_hold_user`).
   Tests: `test_restraints` (engine), `test_md_restraints`, `test_restraints_ui`, the worker's
   expression test and a `-m openmm` crambin run held by a distance and a freeze: green.
@@ -644,16 +653,16 @@ other machine can pick it up. Update it at the end of a session that leaves work
   and the hypothesis measurements in
   [docs/pharmacophore/h0-review.md](docs/pharmacophore/h0-review.md). **H1 is the whole Qt-free
   engine** — `model.py`, `perceive.py` + `data/features.json`, `receptor.py`, `match.py` (G3PS)
-  and `score.py` — with 49 tests in `tests/pharmacophore`, and everything measured in
+  and `score.py` — with 49 tests in `tests/apps/viewer/pharmacophore`, and everything measured in
   [docs/pharmacophore/h1-review.md](docs/pharmacophore/h1-review.md).
 
   **H2 put it in the app, as far as keeping and drawing goes** (2026-12-02): the store
-  (`macromolecule/workspace/pharmacophores.py`: `Kept` = id, protein, hypothesis, visible,
+  (`apps/viewer/workspace/pharmacophores.py`: `Kept` = id, protein, hypothesis, visible,
   hidden features; saved under `pharmacophores` of the protein workspace, remapped by session
   files, moved with its protein by Superpose in the same undo step), the layer
-  (`macromolecule/look/pharmacophore.py`, on new `spheres`/`cones` in `look/mesh.py`) and
-  **Tools ▸ Pharmacophores** (`macromolecule/ui/pharmacophores.py`, the bridge in
-  `tools/macromolecule/pharmacophore/pharmacophore.py`), 31 tests. Where it differs from the plan's H2
+  (`apps/viewer/look/pharmacophore.py`, on new `spheres`/`cones` in `look/mesh.py`) and
+  **Tools ▸ Pharmacophores** (`apps/viewer/ui/pharmacophores.py`, the bridge in
+  `apps/viewer/commands/pharmacophore/pharmacophore.py`), 31 tests. Where it differs from the plan's H2
   bullets is listed at the top of `docs/PHARMACOPHORE_PLAN.md` — worth reading before H3, in
   particular: the store's event is the collection's own `changed`, so `workspace/session.py`
   (997 of 1,000 lines) was not touched; `look` takes a `Shown`, not the store's `Kept`, to keep
@@ -664,7 +673,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   item), and an edit updates the row's cells in place rather than refilling.
 
   **H3 made it buildable and editable** (2026-12-02): **Tools ▸ Pharmacophore…**
-  (`tools/macromolecule/pharmacophore/pharmacophore_dialog.py`, the engine calls beside it in
+  (`apps/viewer/commands/pharmacophore/pharmacophore_dialog.py`, the engine calls beside it in
   `pharmacophore.py`) builds from the one ligand the viewer has in hand — the focused one, or
   the pose of the current row, through `session.focused_ligand()` — with **From** choosing what
   is made of it: **Pocket** (receptor-based, the only source with exclusion volumes, whose
@@ -681,7 +690,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   so setting 180 and back would narrow it to 50°). **H4's `.ph4`/`.pml` writers must read
   `Feature.directed`, not `direction is not None`,** or a switched-off direction exports as a
   cone. A ligand is also in hand when only its atoms are picked, with nothing focused.
-  28 tests (13 in `tests/tools/macromolecule/pharmacophore/test_pharmacophore_build.py`, 8 more in
+  28 tests (13 in `tests/apps/viewer/commands/pharmacophore/test_pharmacophore_build.py`, 8 more in
   `test_pharmacophore_ui.py`, 3 in the store's, 3 in the engine's and 1 in the look's), and the
   differences from the plan are listed under "H3 as built" in `docs/PHARMACOPHORE_PLAN.md`:
   **From** is Pocket · Ligand · Selection on one ligand, not the three sources the plan named.
@@ -696,13 +705,13 @@ other machine can pick it up. Update it at the end of a session that leaves work
   four places: `.ph4`'s scheme line has no `#` and is `tag type value` triples, its records
   carry `color`, `ebits`, `gbits` and (since 2014) `m` as well, **records wrap mid-line** in real
   MOE output, and `.pml`'s real root is `ElementContainer`, not `pharmacophore`.
-  - **The engine** is `chemsuite/pharmacophore/formats/` (`ph4.py`, `pml.py`, and an
+  - **The engine** is `chemsuite/apps/viewer/pharmacophore/formats/` (`ph4.py`, `pml.py`, and an
     `__init__.py` that dispatches on the suffix, holds the dialog filters and writes LF-only
     through `io.formats.atomic_write` — the viewer's own `protein_io.write_text` has no
-    `newline=` and writes CRLF on Windows). 34 tests in `tests/pharmacophore/test_formats.py`.
-  - **The UI is viewer-local**: `macromolecule/ui/pharmacophore_files.py` and two entries in
+    `newline=` and writes CRLF on Windows). 34 tests in `tests/apps/viewer/pharmacophore/test_formats.py`.
+  - **The UI is viewer-local**: `apps/viewer/ui/pharmacophore_files.py` and two entries in
     `menubar.py`'s `_file()`. **No bridge function and no new command key** — the viewer already
-    holds the store and may import the Qt-free engine, so `tools/macromolecule` is untouched and
+    holds the store and may import the Qt-free engine, so `apps/viewer/commands` is untouched and
     Import reuses the existing `PHARMACOPHORES` command to open the panel. Both functions take
     an explicit `path` so a test skips the dialog, as `save_structures` does.
   - **The user's calls (2026-12-08):** export is a submenu listing each hypothesis by name;
@@ -722,10 +731,10 @@ other machine can pick it up. Update it at the end of a session that leaves work
     `FileIOStream` overload needs a format argument and fails with a C++ signature dump.
   - **Still owed:** the by-hand pass in the app on 5GNK (build from the pocket, export both,
     read both back through the File menu).
-  - Tests: `tests/pharmacophore/test_formats.py` (34) and 6 more in
-    `tests/tools/macromolecule/pharmacophore/test_pharmacophore_ui.py`; `test_protein_tool.py`'s File-menu
-    list grew the two entries. `tests/macromolecule`, `tests/tools/macromolecule`,
-    `tests/pharmacophore`, the architecture and import ratchets: green (927 passed, `-n 0`).
+  - Tests: `tests/apps/viewer/pharmacophore/test_formats.py` (34) and 6 more in
+    `tests/apps/viewer/commands/pharmacophore/test_pharmacophore_ui.py`; `test_protein_tool.py`'s File-menu
+    list grew the two entries. `tests/apps/viewer`, `tests/apps/viewer/commands`,
+    `tests/apps/viewer/pharmacophore`, the architecture and import ratchets: green (927 passed, `-n 0`).
 
   **Gate 1 (self-match) passes:** RMSD **0.000 Å** and the identity transform on five sample
   complexes and nine committed test ones; a pose moved anywhere comes back to 1e-4 Å; 0.2 Å of
@@ -773,12 +782,12 @@ other machine can pick it up. Update it at the end of a session that leaves work
   signals the Linux pid instead of terminating `wsl.exe`.
 
 - **REINVENT4 phase 1 done** (2026-12-01, Windows; ROADMAP §7.0i). **Design ▸ Generate…**
-  ships: the Qt-free `chemsuite/generate` (config, priors, download, worker, runner, result) and
-  the bridge `chemsuite/tools/generate` (tool, dialog, table), a new **Design** menu, the three
+  ships: the Qt-free `chemsuite/apps/table/generate` (config, priors, download, worker, runner, result) and
+  the bridge `chemsuite/apps/table/tools/generate` (tool, dialog, table), a new **Design** menu, the three
   `generate_*` entries in `core/external_tools.py` with a **Test** button and a priors
   **Download…** in Settings ▸ External, and `envs/reinvent-linux-64.yml`. User guide §11 is new.
 
-  **Two things to know before changing it.** `chemsuite/generate/worker.py` is listed in
+  **Two things to know before changing it.** `chemsuite/apps/table/generate/worker.py` is listed in
   `tests/test_architecture.py`'s `POPEN_MODULES`, agreed with the user on 2026-12-01: its
   `Popen` is inside the `SCRIPT` that runs in REINVENT's interpreter, which cannot import
   `core.jobs.children`; the worker reaps REINVENT on SIGTERM, SIGINT and stdin EOF, and a
@@ -787,11 +796,11 @@ other machine can pick it up. Update it at the end of a session that leaves work
   looks at the event, so an id-less event is silently discarded and never resets the silence
   timer; the worker also beats every 10 s so a quiet run is not called hung.
 
-  `tests/generate/fake.py` builds a **real throwaway venv** with a stub `reinvent` package in
+  `tests/apps/table/generate/fake.py` builds a **real throwaway venv** with a stub `reinvent` package in
   it, rather than retro's `/bin/sh` shim, so the worker suite (including both cancel paths)
   runs on Windows as well as Linux. It runs chemsuite's own `worker.SCRIPT`, never a copy.
 
-  **The engine half of the manual pass is done** (2026-12-01): `chemsuite/generate` drove the
+  **The engine half of the manual pass is done** (2026-12-01): `chemsuite/apps/table/generate` drove the
   real install in WSL and all four generators sampled — Analogs 14, R-groups 20, Linker 18,
   de novo 17 of 20 asked, 4.3–7.0 s each — with the Test button reporting
   `REINVENT 4.9.34 … PyTorch 2.13.0+cu126` in 8.9 s. It is repeatable as
@@ -815,8 +824,8 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 - **REINVENT4 phase 2 done** (2026-12-01, Windows; ROADMAP §7.0i,
   [docs/generate/phase2.md](docs/generate/phase2.md)). New and Qt-free:
-  `chemsuite/generate/objective.py` (an endpoint computed from a bare SMILES — a descriptor key, a
-  `.csqm` model, a shipped permeability model, an alert count — with `analysis/mpo.py`'s own
+  `chemsuite/apps/table/generate/objective.py` (an endpoint computed from a bare SMILES — a descriptor key, a
+  `.csqm` model, a shipped permeability model, an alert count — with `apps/table/analysis/mpo.py`'s own
   `Desirability` applied unchanged), `score.py` (the scorer REINVENT runs in chemsuite's own
   interpreter) and `stage.py` (the staged-learning TOML, chemsuite as one `ExternalProcess`
   component). `scripts/review/generate_check.py` gained `--rl`. **No UI**, by agreement: phase 3's
@@ -844,10 +853,10 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 - **REINVENT4 phase 3 done** (2026-12-02, Windows; ROADMAP §7.0i,
   [docs/generate/phase3.md](docs/generate/phase3.md)). **Design ▸ Optimize…** and the **Campaign**
-  pane ship. New: `generate/learn.py` (REINVENT's per-step log line, and the summary CSV read back
+  pane ship. New: `apps/table/generate/learn.py` (REINVENT's per-step log line, and the summary CSV read back
   best-first with duplicates collapsed), `runner.learn()`, `stage.py`'s `smiles_file` /
   `sample_strategy` / `[diversity_filter]` / `limit`, `objective.choices_for`, and in
-  `tools/generate`: `campaign.py` (the document part), `optimize_dialog.py`, `objective_grid.py`,
+  `apps/table/tools/generate`: `campaign.py` (the document part), `optimize_dialog.py`, `objective_grid.py`,
   `campaign_panel.py`, `curve.py`. User guide §11 has two new sections.
 
   **Four things to know before changing it.**
@@ -875,10 +884,10 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 - **REINVENT4 phase 4 done — the last planned phase** (2026-12-02, Windows; ROADMAP §7.0i,
   [docs/generate/phase4.md](docs/generate/phase4.md)). **Design ▸ Fine-tune…**, the **Models**
-  pane, and a **Model** row in Generate and Optimize. New: `generate/tune.py` (the
+  pane, and a **Model** row in Generate and Optimize. New: `apps/table/generate/tune.py` (the
   transfer-learning config, the seeded split, `epoch_of`/`best_epoch_of`), `runner.tune()` +
   `TuneResult`, a `model` field on `SampleOptions` and `LearnOptions` (with `config.model_in`),
-  and in `tools/generate`: `models.py` (the document part), `tune_dialog.py`, `models_panel.py`,
+  and in `apps/table/tools/generate`: `models.py` (the document part), `tune_dialog.py`, `models_panel.py`,
   `model_row.py`. `generate_check.py` gained `--tune`; user guide §11 has three new sections.
 
   **Five things to know before changing it.**
@@ -928,7 +937,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
 - **Permeability** (2026-11-25, Windows, committed to `dev` as `647054e`; ROADMAP §7.0d, plan
   approved in-session). **Done and shipping:** two models at Chemistry ▸ Calculate ▸
   Permeability…, MDR1-MDCK ER (0.360 MAE, R² 0.512, SVR) and Caco-2 (0.354 MAE, R² 0.655,
-  random forest), both out of fold on scaffold splits, fitted by `chemsuite/qsar` and applied
+  random forest), both out of fold on scaffold splits, fitted by `chemsuite/apps/table/qsar` and applied
   in numpy at ~13 ms a row. `chemsuite/permeability/data/*.csqm` (12 MB total) is pinned by
   size and SHA-256 in `models.PINS`, with Biogen's MIT licence and a NOTICE beside it, and
   `pyproject.toml` has the `package-data` entry they need to reach a wheel. Full suite green.
@@ -961,17 +970,17 @@ other machine can pick it up. Update it at the end of a session that leaves work
   `scripts/permeability/fetch.py` reproduces them by digest on the Mac.
 
 - **Scaffold Tree** (2026-11-25, Windows, merged to `main`; ROADMAP §7.0h item 2, plan
-  approved in-session). New: `sar/scaffold_tree.py` (the engine; rules after ScaffoldGraph,
-  rule 7 chemsuite's own), `tools/sar/scaffold_tree_ui.py` (Data ▸ SAR ▸ Scaffold Tree…, a
-  `QTreeView` panel), `TreeTableModel` in `app/widgets/result_table.py` (a tree model base:
+  approved in-session). New: `apps/table/sar/scaffold_tree.py` (the engine; rules after ScaffoldGraph,
+  rule 7 chemsuite's own), `apps/table/tools/sar/scaffold_tree_ui.py` (Data ▸ SAR ▸ Scaffold Tree…, a
+  `QTreeView` panel), `TreeTableModel` in `apps/table/widgets/result_table.py` (a tree model base:
   tools cannot call `index.column()` under the `.column(` ratchet), tests
-  `tests/sar/test_scaffold_tree.py`, `tests/tools/sar/test_scaffold_tree_ui.py`. Targeted
+  `tests/apps/table/sar/test_scaffold_tree.py`, `tests/apps/table/tools/sar/test_scaffold_tree_ui.py`. Targeted
   tests pass; the full suite passed before the merge (with GTM).
 - **GTM, map + landscapes** (2026-11-25, Windows, merged to `main`; ROADMAP §7.0h item 1, plan
-  approved in-session). New: `analysis/gtm.py`, `tools/space/gtm_ui.py` (Data ▸
-  Dimensionality Reduction ▸ Generative Topographic Map…), `app/plots/gtm.py` (the GTM
-  Landscape plot kind), tests `tests/analysis/test_gtm.py`, `tests/tools/space/test_gtm_ui.py`;
-  edits to `app/plots/{spec,controls,panel}.py`, `tools/{space,plot}/tool.py`, the guide and
+  approved in-session). New: `apps/table/analysis/gtm.py`, `apps/table/tools/space/gtm_ui.py` (Data ▸
+  Dimensionality Reduction ▸ Generative Topographic Map…), `apps/table/plots/gtm.py` (the GTM
+  Landscape plot kind), tests `tests/apps/table/analysis/test_gtm.py`, `tests/apps/table/tools/space/test_gtm_ui.py`;
+  edits to `apps/table/plots/{spec,controls,panel}.py`, `tools/{space,plot}/tool.py`, the guide and
   ROADMAP. The full suite passed before the merge (every plot's saved
   state gained `gtm_map`/`gtm_value`, and documents gained the `gtm_map` asset kind). Found,
   not fixed:
@@ -983,7 +992,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   machine, and Python's memory (Task Manager's default column, the private working set) stays
   high while idle. Harness in `scripts/review/` (`memlib.py`, `pka_pool_mem.py`,
   `mmp_mem.py`; `.venv` python, args `SDF N [workers]`). Done:
-  - **pKa model shared** (`ionisation/unipka/mapped.py`, `core/folders.py`): the weights are
+  - **pKa model shared** (`chem/ionisation/unipka/mapped.py`, `core/folders.py`): the weights are
     written once as float32 to `<cache>/derived/` and memory-mapped read-only by every
     worker. 11 pKa workers: ~3 GB private → 0.57 GB (52 MB each) plus one shared 182 MB;
     predictions bit-identical, same speed.
@@ -998,7 +1007,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
     Memory column; now follow `default_workers`, so fewer).
 - **Table responsiveness at 100k rows** (2026-11-24, uncommitted; bench
   `scripts/review/table_ops_bench.py samples/bindingdb_100k.csd [--profile STEP]`, a real
-  offscreen window, each step timed until idle). Fixed in `app/table/view_selection.py`:
+  offscreen window, each step timed until idle). Fixed in `apps/table/grid/view_selection.py`:
   - Replacing a scattered selection used `ClearAndSelect`, which compares old and new ranges
     pairwise: every other row 11.7 s, inverting it 22 s → 0.4 / 0.7 s (clear, then Select).
   - Select All mirrored every column into the header's selection model, so each header
@@ -1013,13 +1022,13 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 - **Macromolecule Viewer** (2026-11-16, plan approved; Claude's plan file on the Windows PC,
   `whimsical-growing-ripple.md`). The Protein Viewer is renamed in the code and on screen:
-  `chemsuite/protein` → `chemsuite/macromolecule`, `tools/protein` → `tools/macromolecule`
+  `chemsuite/protein` → `chemsuite/apps/viewer`, `apps/table/tools/protein` → `apps/viewer/commands`
   (tests follow). **After pulling, run `pip install -e .` once, and delete any leftover
-  `chemsuite/protein`, `tests/protein` and `tests/tools/protein` folders** (only
+  `chemsuite/protein`, `tests/protein` and `tests/apps/table/tools/protein` folders** (only
   `__pycache__` is left in them, and Python can import them as namespace packages). Saved
   names are unchanged (asset kind `protein`, the `protein_workspace` part, tool ids), so every
   document opens as before.
-  - Done: session files (`.cspx`, `macromolecule/workspace/file.py`; Open, Save Session,
+  - Done: session files (`.cspx`, `apps/viewer/workspace/file.py`; Open, Save Session,
     Replace or Add with ids renamed); File ▸ Save (every shown structure in one file);
     Clear Session; the list's Rename / Duplicate / Delete; the Ligand and Window menus folded
     into View and Tools; Sequence pinned at the right (a corner `QMenuBar`).
@@ -1052,8 +1061,8 @@ other machine can pick it up. Update it at the end of a session that leaves work
       picked (ChimeraX does the same).
 - **Architecture refactor** (plan approved 2026-11-11; a copy is in Claude's plan file on the
   Windows PC, summarised here). The Protein Viewer becomes a subproject: a Qt-free engine and
-  workspace (`chemsuite/macromolecule`, with its own `.cspx` session format), a Qt workbench UI
-  (`chemsuite/macromolecule/ui`), and one bridge to the table (`chemsuite/tools/macromolecule`). The app
+  workspace (`chemsuite/apps/viewer`, with its own `.cspx` session format), a Qt workbench UI
+  (`chemsuite/apps/viewer/ui`), and one bridge to the table (`chemsuite/apps/viewer/commands`). The app
   around it gets a shared shell.
   - Phase A, done: protein-only documents ask to save; reopened proteins keep their look;
     custom colours saved; `ToolPanel` base and `DocumentPanels`; `JobHost`; layering tests
@@ -1061,38 +1070,38 @@ other machine can pick it up. Update it at the end of a session that leaves work
     tool).
   - Phase B, done 2026-11-11: `app/{shell,widgets,render3d,document,table}`;
     `protein/{structure,chem,look,ui}` (`ui` was `app/protein`, with its own shaders); the
-    bridge in `tools/macromolecule` (`rows.py`, `follow.py` with the workbench's `LinkedRow`,
-    `to_table.py`); `core/io` → `chemsuite/io`; tests mirror the code. Moves are done by
-    `scripts/move_modules.py`. The launcher moved to `chemsuite.app.main`: after
+    bridge in `apps/viewer/commands` (`rows.py`, `follow.py` with the workbench's `LinkedRow`,
+    `to_table.py`); `core/io` → `chemsuite/chem/io`; tests mirror the code. Moves are done by
+    `scripts/move_modules.py`. The launcher moved to `chemsuite.apps.table.main`: after
     pulling, run `pip install -e .` once on each machine (until then `chemsuite` will not
     start).
-  - Not moved in Phase B: `macromolecule/workspace` (Phase C creates it), and the plan's shared
-    choosers (`tools/*/common` widgets into `app/widgets`), which merge code rather than move
+  - Not moved in Phase B: `apps/viewer/workspace` (Phase C creates it), and the plan's shared
+    choosers (`tools/*/common` widgets into `ui/widgets`), which merge code rather than move
     files (Phase E).
   - Phase C, done 2026-11-12: `core/history.py`, `core/assets.py` (`AssetStore`, `AssetHost`),
-    `core/container.py`; the Qt-free `macromolecule/workspace` session with `SessionSignals` in the
+    `core/container.py`; the Qt-free `apps/viewer/workspace` session with `SessionSignals` in the
     UI; the workspace saved as a document part (`ToolContext.document_part`) with the viewer
-    closed, old documents migrated. `Workspace` moved to `app/document/workspace.py`.
+    closed, old documents migrated. `Workspace` moved to `apps/table/document/workspace.py`.
   - Next, Phase D (`.cspx`, the shared start-up, scoped commands, standalone
     `chemsuite --protein`), and Phase E (ToolContext helpers, one 3D stack, tool hooks and
     external workers, splitting long files). After that, viewer Phases 3–5 (presets and views,
     look undo, analysis).
   - Several tables in one window was considered and set aside (2026-11-11).
 - **Plots** (2026-11-12): colour maps, colour and size ranges and point sizes in every plot's
-  options (`app/plots/controls.py` holds the controls, `spec.py` the `PlotSpec`); the
-  Constellation Plot (`sar/constellation.py`, the CCR method with a pruned RECAP search;
-  `app/plots/constellation.py`, the renderer and the background `CoreFinder`).
+  options (`apps/table/plots/controls.py` holds the controls, `spec.py` the `PlotSpec`); the
+  Constellation Plot (`apps/table/sar/constellation.py`, the CCR method with a pruned RECAP search;
+  `apps/table/plots/constellation.py`, the renderer and the background `CoreFinder`).
 - **Plots, 2026-11-14:** a selection made in a plot scrolls the table to its first new row
-  (`app/table/snap.py`). **TMAP and Chemical Space Networks** (ROADMAP §7.0d, plan approved
+  (`apps/table/grid/snap.py`). **TMAP and Chemical Space Networks** (ROADMAP §7.0d, plan approved
   2026-11-14) are done:
-  - The Qt-free `analysis/graphs` package holds:
+  - The Qt-free `apps/table/analysis/graphs` package holds:
     - `knn.py`: exact neighbours up to 10k rows; above that, MinHash over the Morgan bits, a
       prefix forest and one neighbour-of-neighbour pass, reranked by exact Tanimoto;
     - `trees.py`;
     - `layout.py`: a seeded multilevel force layout (Walshaw), with packing;
     - `tmap.py` and `csn.py`.
-  - `app/plots/finder.py` is the shared background `Finder`, and `CoreFinder` now builds on it.
-  - `app/plots/graph.py` holds `GraphFinder` and `GraphRenderer`; `GraphRenderer` is a
+  - `apps/table/plots/finder.py` is the shared background `Finder`, and `CoreFinder` now builds on it.
+  - `apps/table/plots/graph.py` holds `GraphFinder` and `GraphRenderer`; `GraphRenderer` is a
     `ScatterRenderer` whose points come from the layout.
   - Bench: `scripts/review/chemspace_bench.py` (`smiles`, `knn`, `tmap`, `csn`; it caches under
     `samples/chemspace`).
@@ -1107,14 +1116,14 @@ other machine can pick it up. Update it at the end of a session that leaves work
 - **Protein editing and the Sequence window** (2026-11-11/12, before Phase C, at the user's
   request): a click selects an atom (double-click the residue, Alt-click the chain); Edit ▸
   Delete, Element, Charge, Rename Residue/Chain, Renumber, Undo/Redo, each one table step
-  (`macromolecule/structure/edit.py`, `ProteinSession.edit`, the look carried by uid in
+  (`apps/viewer/structure/edit.py`, `ProteinSession.edit`, the look carried by uid in
   `Display.carry`); a ligand's linked rows are relabelled in the same step
   (`LinkedRow.relabel`, `ToolContext.cell_ops`). The sequence strip moved into its own window
   (the Sequence menu, last), with a row each for ligands, glycans, additives, ions and waters.
-  Phase C moves the session's edit code into `macromolecule/workspace` with the rest.
+  Phase C moves the session's edit code into `apps/viewer/workspace` with the rest.
 - **CI** was red from RDKit 2026.9.2 (fixed 2026-11-12): cocaine's wedges (the sketcher now
   keeps the layout whose stereo survives nudges), Murcko scaffolds on macOS ("bad any cast":
-  `descriptors/scaffold.py` stands in, equal to RDKit's on 26,048 molecules), a protein-tree
+  `apps/table/descriptors/scaffold.py` stands in, equal to RDKit's on 26,048 molecules), a protein-tree
   use-after-free on Linux, and job callbacks reaching a closed window.
 - **By-hand check of Protein Viewer Phase 1 on Windows** (ROADMAP §7.0c).
   Done 2026-11-11 by script:
@@ -1144,11 +1153,11 @@ other machine can pick it up. Update it at the end of a session that leaves work
     entry reopened offline falls back to a geometry guess. Document saves keep them.
 
 - **Protein preparation** (plan approved 2026-11-11, `docs/PREPARE_PLAN.md`): a coupled
-  protein–ligand protonation and hydrogen model in `chemsuite/macromolecule/prepare/`.
+  protein–ligand protonation and hydrogen model in `chemsuite/apps/viewer/prepare/`.
   - **P0 done 2026-11-12**: [`docs/prepare/p0-review.md`](docs/prepare/p0-review.md)
     has the licences, the 262-entry neutron set, the scores and the acceptance thresholds for
     P1–P3. The harness is `scripts/review/prepare_truth.py` and `prepare_review.py`, with the
-    bench test `tests/macromolecule/test_bench_prepare.py`.
+    bench test `tests/apps/viewer/test_bench_prepare.py`.
   - The data live under `samples/prepare` (not committed) and are rebuilt by
     `prepare_review.py`'s steps: inputs, reduce (in WSL), propka and gemmi (in a bench venv),
     protoss and score.
@@ -1158,7 +1167,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
     re-run `score` and add the column to the review.
   - **P1 in progress** (plan approved 2026-11-12; Claude's plan file on the Windows PC,
     summarised here). Done: `structure/edit.add_atoms` (new atoms into residues, uids kept);
-    `CcdCache.block`; `macromolecule/prepare/templates.py` (CCD ideal geometry, internal
+    `CcdCache.block`; `apps/viewer/prepare/templates.py` (CCD ideal geometry, internal
     coordinates and rotors for every hydrogen; 51 residues bundled in `prepare/data`, rebuilt
     by `scripts/build_prepare_templates.py`). Facts found: the CCD draws Lys, Arg and His
     charged and the termini neutral; NME's hydrogen is placed from the residue before it.
@@ -1195,12 +1204,12 @@ other machine can pick it up. Update it at the end of a session that leaves work
     off. Data: `samples/prepare/pkad` (PKAD-R CSV saved by hand; `pkad_review.py fetch`,
     `propka`, `tables`, `fit`, `chemsuite`, `score`).
   - **P3 done 2026-11-13**: ligand protomers and tautomers (`ligand_sites.py`), pocket waters
-    (`waters.py`), metal coordination; the named cases in `tests/macromolecule/prepare/test_named_cases.py`.
+    (`waters.py`), metal coordination; the named cases in `tests/apps/viewer/prepare/test_named_cases.py`.
   - **P4 done 2026-11-14** (the docking plan's Stage A): **Protein ▸ Prepare…**
-    (`tools/macromolecule/prepare/prepare_dialog.py`) — protein, pH, waters, repair, optimise, and Titrate
+    (`apps/viewer/commands/prepare/prepare_dialog.py`) — protein, pH, waters, repair, optimise, and Titrate
     (Off / Pocket / All) folded away — run as a background job and applied with
-    `session.edit` as one undo step; the report panel (`macromolecule/ui/report.py`), whose lines
-    select their residue, kept with the document (`macromolecule/workspace/reports.py`, saved under
+    `session.edit` as one undo step; the report panel (`apps/viewer/ui/report.py`), whose lines
+    select their residue, kept with the document (`apps/viewer/workspace/reports.py`, saved under
     the protein workspace's `reports`; older documents load unchanged). On the way: `titrate=POCKET`
     now actually titrates the pocket (`pipeline._pocket`), and rotor rows are reported only when
     the orientation makes a hydrogen bond *and* a different one was nearly as good
@@ -1208,13 +1217,13 @@ other machine can pick it up. Update it at the end of a session that leaves work
     crambin's report went from 14 ⚠ of 17 rows to 7 of 11.
   - **Stage B of the docking plan, 2026-11-14 (committed and merged, not yet tried by hand):** the
     bundled Vina 1.2.7 binaries with their licence, NOTICE and pinned hashes
-    (`macromolecule/dock/bin`, `scripts/fetch_vina.py`); the Qt-free engine `macromolecule/dock/`
+    (`apps/viewer/dock/bin`, `scripts/fetch_vina.py`); the Qt-free engine `apps/viewer/dock/`
     (`box.py`, `pdbqt.py` the Meeko boundary, `vina.py` the binary, `run.py` many ligands with
-    progress, cancel and finished ligands kept); the bridge `tools/macromolecule/dock/dock.py` and
+    progress, cancel and finished ligands kept); the bridge `apps/viewer/commands/dock/dock.py` and
     `dock_dialog.py` (Protein ▸ Dock… and Rescore Poses…, also in the viewer's Tools menu);
     `meeko>=0.8` a core dependency; package data and `.gitattributes` for the binaries.
-    Tests: `tests/macromolecule/dock/` (27, one real dock at exhaustiveness 1 ≈ 11 s, the redocking
-    accuracy check behind `-m bench` ≈ 75 s) and `tests/tools/macromolecule/dock/test_dock_ui.py` (7).
+    Tests: `tests/apps/viewer/dock/` (27, one real dock at exhaustiveness 1 ≈ 11 s, the redocking
+    accuracy check behind `-m bench` ≈ 75 s) and `tests/apps/viewer/commands/dock/test_dock_ui.py` (7).
     Found on the way: **Meeko downloads a CCD component for any residue name it does not
     know**, so `pdbqt.receptor` keeps only `known_residues()` (polymer, waters, ions, glycans)
     and names the rest in `Receptor.dropped`; `--score_only` still needs a box, so
@@ -1225,11 +1234,11 @@ other machine can pick it up. Update it at the end of a session that leaves work
     - The viewer's window holds docks (`app/document/panel_window.py`: `PanelWindow`,
       `WindowPanels`; `ToolContext.add_panel(..., beside=)`). The Prepare report, the Inspect
       panel and the Poses panel dock there, falling back to the main window.
-    - Poses stay in the viewer (`macromolecule/workspace/poses.py`, `macromolecule/ui/poses.py`): every
+    - Poses stay in the viewer (`apps/viewer/workspace/poses.py`, `apps/viewer/ui/poses.py`): every
       run kept and numbered with its scoring function, a rescore a run of its own, Remove Run,
       Copy to Table on request. Saved as a list per protein (an older single run reads as run 1).
-    - **Protein ▸ Inspect…** (`macromolecule/prepare/review.py`, `macromolecule/ui/inspector.py`,
-      `tools/macromolecule/prepare/inspect_dialog.py`): `pipeline.Decisions` (repairs, waters, alternate
+    - **Protein ▸ Inspect…** (`apps/viewer/prepare/review.py`, `apps/viewer/ui/inspector.py`,
+      `apps/viewer/commands/prepare/inspect_dialog.py`): `pipeline.Decisions` (repairs, waters, alternate
       locations, pinned states; residues named by label so edits elsewhere cannot move them),
       Re-survey, Apply as one edit, a report that records what was chosen by hand, the review
       saved with the document. One ⚠ rule, `pipeline.warns`, for the report and the review.
@@ -1275,7 +1284,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   - **Loop modeler** ([`docs/LOOPS_PLAN.md`](docs/LOOPS_PLAN.md); ROADMAP §7a.3): gaps of 2 to
     N residues closed by CCD in the Qt-free `prepare/loops.py`, relaxed by Minimize. **L0 and
     L1 done 2026-11-25:** `loops.py`, `prepare/data/ramachandran.json`
-    (`scripts/build_ramachandran.py`, train half only), `tests/macromolecule/prepare/test_loops.py`
+    (`scripts/build_ramachandran.py`, train half only), `tests/apps/viewer/prepare/test_loops.py`
     (8), `scripts/review/loop_bench.py` (+ `loop_bench_fixer.py`, PDBFixer in the OpenMM env).
     Results in [`docs/loops/l0-review.md`](docs/loops/l0-review.md): on the 285 test cuts, ours
     + Minimize has median RMSD 0.22–2.4 Å at lengths 2–8 against PDBFixer's 1.7–4.8 Å, and it
@@ -1337,13 +1346,13 @@ other machine can pick it up. Update it at the end of a session that leaves work
     Uni-Mol's MIT license). Since U5 the same file ships in the package.
   - Ligand-H benchmark: tied with MolGpKa on the test half (94.7%).
   **U5 built 2026-11-18** (details in `docs/UNIPKA_PLAN.md` U5): Predict pKa, Standardize's
-  Protonate and the pKa descriptors run on chemsuite pKa (`ionisation/profile.py`); MolGpKa is
+  Protonate and the pKa descriptors run on chemsuite pKa (`chem/ionisation/profile.py`); MolGpKa is
   removed. The weights ship in the package (`ionisation/unipka/data/chemsuite-pka-1.npz`,
   88 MB, committed to git): no download, prompt or cache. About 5 s per drug-sized molecule
   (3 conformers + 2D).
 - **CONFORGE conformers** (§7.0b, plan approved 2026-11-14; the item was **closed 2026-12-01**,
   close-out in the roadmap): the default Generator in Generate
-  Conformers since 2026-11-15 (`conformers/conforge.py`); `cdpkit` is a base dependency with
+  Conformers since 2026-11-15 (`chem/conformers/conforge.py`); `cdpkit` is a base dependency with
   platform markers (no wheel on Windows 3.11/3.13 or Intel Macs: ETKDG there).
   Benchmark: `scripts/review/conformer_bench.py` on Wang et al.'s 3,354 crystal ligands
   (`samples/conformers/wang`, fetched; ids from their SI xlsx). CONFORGE's two variants are done
@@ -1356,19 +1365,19 @@ other machine can pick it up. Update it at the end of a session that leaves work
   set has too few macrocycles to score the cap on accuracy). Committed and merged.
 - **Decomposition and enumeration** (done 2026-11-14, ROADMAP §6): Chemistry ▸ Decompose
   (R-Group Decomposition, Fragments, Central Ring), Chemistry ▸ Enumerate (Reaction
-  Products with 28 named templates in `analysis/reaction_templates.py`, R-Groups on a Core,
+  Products with 28 named templates in `apps/table/analysis/reaction_templates.py`, R-Groups on a Core,
   Recombine Fragments); Standardize keeps stripped salts in a `Salts` column and can form
-  salts (`analysis/salts.py`). The Structure Viewer is now Data ▸ Browser (bottom section,
+  salts (`apps/table/analysis/salts.py`). The Structure Viewer is now Data ▸ Browser (bottom section,
   Ctrl+Shift+B); Ctrl+Shift+3 is gone. Merged to `main` 2026-11-14 (full suite green).
 - **Prepare Reagents, and R-groups from a file** (done 2026-11-15, at the user's request; the
   plan is in Claude's plan file on the Windows PC). Chemistry ▸ Enumerate ▸ **Prepare
-  Reagents…** turns reagents into substituents: `chemsuite/analysis/reagents.py` holds 13 kinds
+  Reagents…** turns reagents into substituents: `chemsuite/apps/table/analysis/reagents.py` holds 13 kinds
   (acyl chloride, carboxylic acid, sulfonyl chloride, chloroformate, isocyanate, aryl halide,
   boronic, alkyl halide, aldehyde, alkyne, amine, alcohol, thiol), each a one-reactant
   transform whose product carries a plain `*`, in **tiers** so an aryl halide loses iodide
   before bromide before triflate before chloride. Output is a new window (one row per
   fragment: `Fragment`, `Reagent`, `Sites Found`) or columns. **R-Groups on a Core** gained
-  **From a File…** per position (`tools/fragments/rgroups_library.py`), reading the file in the
+  **From a File…** per position (`apps/table/tools/fragments/rgroups_library.py`), reading the file in the
   job, so the count is unknown until the run.
   - **The user's choice:** *every* matching site is prepared (identical fragments collapse, so
     a symmetric diacid gives one). A fragment from a bifunctional reagent therefore carries the
@@ -1384,7 +1393,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   - **Still to do:** the by-hand run in the app (prepare a reagent column, save it, build
     amides from a drawn core with it). Not yet tried outside the tests.
 - **Unified Similarity Search** (done 2026-11-17, all five phases of `docs/SIMILARITY_PLAN.md`):
-  the engine is `chemsuite/similarity`, the dialog `tools/similarity/search.py` with
+  the engine is `chemsuite/apps/table/similarity`, the dialog `apps/table/tools/similarity/search.py` with
   `references.py` and `methods.py`; Superpose's pose writing is shared in
   `tools/superpose/poses.py`. **Still to do:** the by-hand run in the app (plan §Verification:
   ECFP4 + 3D Shape against two references with Keep Aligned Poses; an SDF from `samples/`
@@ -1397,21 +1406,21 @@ other machine can pick it up. Update it at the end of a session that leaves work
   split hunk by hunk across the commits they belong to. The full suite passed on Windows
   (3361 passed, 48 skipped, 2 xfailed, 15:11).
   - **CI's macOS job is red and was red before this work**, on
-    `tests/metabolism/test_sites.py::test_the_shipped_model_reproduces_the_golden_scores`:
+    `tests/apps/table/metabolism/test_sites.py::test_the_shipped_model_reproduces_the_golden_scores`:
     paracetamol on 1A2, 2 of 11 atoms off by 0.0066 (0.0412 against the golden 0.0347), far
     outside the 5e-07 the test allows. Windows and Ubuntu pass, so it is a macOS arm64
     numeric divergence in the shipped GBM, not a wrong model. Whoever picks up the SoM work
     should decide whether the golden scores get a platform tolerance or the export is made
     bit-stable; until then a red CI on macOS means nothing new.
   - **Known intermittent CI failure (2026-12-01):**
-    `tests/app/shell/test_jobs.py::test_idle_worker_processes_end_and_come_back`. It has
+    `tests/ui/shell/test_jobs.py::test_idle_worker_processes_end_and_come_back`. It has
     failed on macOS and Windows (`088ebe7` made it say which condition held the wide worker),
     and on Linux (run 46583992794, on `b3c490a`) at the earlier step:
     `end_idle_workers(start + POOL_IDLE_S)` returned `[]`, so the runner still counted itself
     busy just after `job.done`. It passed 5 of 5 times locally on Windows; a red CI on this
     test alone means nothing new until someone looks at the job runner's bookkeeping.
   - **Known intermittent CI failure (2026-12-01):**
-    `tests/tools/plot/test_plot_tool.py::test_a_cancelled_network_is_never_docked` (added in
+    `tests/apps/table/tools/plot/test_plot_tool.py::test_a_cancelled_network_is_never_docked` (added in
     `4aa5af0`) on macOS, run 46617607079 on `8a8f35b`: the cancelled network's panel was still
     alive after the 30 s `waitUntil`. It passed on macOS the run before, and locally the panel
     closes 0.45 s after the cancel, so it is not a slow test: something in how a cancelled
@@ -1441,7 +1450,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   ([docs/chemspace/bench.md](docs/chemspace/bench.md)); 2D work on a 3D column reads the
   cell's SMILES, and 2D descriptors no longer read InChI stereo from the first conformer.
   - **On the Mac:** run `tests/core/test_children.py`, `tests/core/test_parallel.py` and
-    `tests/app/shell/test_exit.py` (§7.0's process-group path has never run), and check the
+    `tests/ui/shell/test_exit.py` (§7.0's process-group path has never run), and check the
     focused-pocket cut on Metal (Focus a ligand, turn the view: no ribbon in front of it).
   - **TMAP's layout fixed 2026-11-24** (ROADMAP §7.0d, bench notes): repulsion reaches 16 edge
     lengths on coarse levels and 8 on the finest; crossings halved, coverage matches
@@ -1462,15 +1471,15 @@ other machine can pick it up. Update it at the end of a session that leaves work
   ATTNSOM (reproduced, then found to be measured on a leaking split) to an independent benchmark
   that showed a plain atom-feature GBM ties it; the plan's own sections hold that history, and the
   **decision with the user on 2026-11-18 was the GBM, `PRIMARY_SOM` labels only**.
-  - **`chemsuite/metabolism/` ships**: `features.py` (43 columns, ported from `som-benchmark`,
+  - **`chemsuite/apps/table/metabolism/` ships**: `features.py` (43 columns, ported from `som-benchmark`,
     MIT, and checked identical to it), `trees.py` (the exported trees walked in numpy),
     `sites.py` (`predict_sites`, `top_site`, ties broken by lowest atom index),
     `predict.py` (chunked, cancellable), `data/som_gbm.npz` (**250 KB**, vendored, no download,
     no consent prompt) and `data/LICENSE-SOMBENCH.txt`. Added to `QT_FREE`; 35 tests in
-    `tests/metabolism/`.
+    `tests/apps/table/metabolism/`.
   - **Training is in the app's venv now**, not WSL: `scripts/som/train_gbm.py` (measure and fit),
     `export_gbm.py` (sklearn → `.npz`, refusing to write if the numpy path disagrees by more than
-    1e-9; measured 1.1e-16) and `golden.py` (`tests/metabolism/som_golden.json`). The whole run is
+    1e-9; measured 1.1e-16) and `golden.py` (`tests/apps/table/metabolism/som_golden.json`). The whole run is
     **24 seconds** on the Windows PC. **It needs the curated table**, which the WSL
     `som-benchmark` clone produces (`scripts/01_download.py`, `02_curate.py`) and which is copied
     to `samples/som/instances.csv` — local test data, not committed, and the Zaretzki labels never
@@ -1484,16 +1493,16 @@ other machine can pick it up. Update it at the end of a session that leaves work
     paracetamol → the amide N, caffeine → C8, ethanol → the carbinol C for 2E1, each the
     top-ranked atom.
   - **M4 and M6 are done too** (2026-11-18): Chemistry ▸ Calculate ▸ Sites of Metabolism…
-    (`chemsuite/tools/metabolism/`, the two-file Predict pKa pattern) with the four common
+    (`chemsuite/apps/table/tools/metabolism/`, the two-file Predict pKa pattern) with the four common
     isoforms on and the other five under More Options, and Top Site / Score / Sites /
     Applicability columns per isoform; the guide section is `### Sites of Metabolism`, with the
     accuracy table, the `PRIMARY_SOM` definition and why the numbers are below published ones.
   - **M5 is done (2026-11-18): the sites are marked on the drawings.** It is an app feature,
     not the tool's: a structure column marks the atoms *any* column names (`C7`, or
     `C7 0.81, N3 0.05`), through **Highlight Atoms ▸** in its header menu, each name checked
-    against the molecule in that row. New: Qt-free `core/atom_names.py`; `graded_colors` /
-    `drawn_highlight` / `render_png(highlight_colors=…)` in `core/depict.py`; and
-    `app/table/highlights.py`, which now owns every kind of cell highlight (`Highlight`,
+    against the molecule in that row. New: Qt-free `apps/table/model/atom_names.py`; `graded_colors` /
+    `drawn_highlight` / `render_png(highlight_colors=…)` in `apps/table/model/depict.py`; and
+    `apps/table/grid/highlights.py`, which now owns every kind of cell highlight (`Highlight`,
     `AtomSource`, `AtomHighlight`) — `table_view.py` ended 3 lines shorter than before, and
     `ColumnActions` takes the view instead of four callbacks. Saved with the window layout, so a
     reopened document still marks them; a finished run marks the most prescribed isoform it was
@@ -1504,12 +1513,12 @@ other machine can pick it up. Update it at the end of a session that leaves work
     column read from an SDF mark the same atoms in every row, light and dark, and the dark
     theme's faded marks stay legible on the dark base.
     - **The index shift is real in the 3D case and is handled.** The SDF reader keeps a 3D
-      record's explicit hydrogens (`io/sdf.py`, `removeHs=False`), so testosterone is 49 atoms
+      record's explicit hydrogens (`chem/io/sdf.py`, `removeHs=False`), so testosterone is 49 atoms
       in the table and its top site is `C15`, where the 2D cell's is `C7`; the drawing leaves
       the hydrogens out and `depiction_mol`'s `_depictSourceAtom` tags carry each site to the
       atom it means. A molblock pasted into a cell goes the other way (`core/mols.py`,
       RDKit's default `removeHs=True`), so that column has no hydrogens to shift.
-      `tests/core/test_depict.py` now renumbers a molecule with its hydrogens *between* the
+      `tests/apps/table/model/test_depict.py` now renumbers a molecule with its hydrogens *between* the
       heavy atoms — the earlier test used `AddHs`, which appends them and so never moved an
       index; without the tags it marks a carbon instead of the nitrogen.
     - Sites columns are named for the molecules of the column the run saw, so pointing a 3D
@@ -1530,7 +1539,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
       reproduced once a suite has touched the palette. This is the same family as the menu-bar
       corner `QToolButton` issue above (a run-time theme switch not reaching a widget).
     - `table_view.py` was at its line budget, so the drawing half moved to
-      **`app/table/cells.py`** (`Alignment`, `StructureImages`, `CellDelegate`); the budget in
+      **`apps/table/grid/cells.py`** (`Alignment`, `StructureImages`, `CellDelegate`); the budget in
       `tests/test_architecture.py` came down from 1,139 to 976.
   - **Phase C, step C1 is done (2026-11-24, Windows): CYP inhibition has data and a baseline.**
     Three uncommitted-data scripts in `scripts/cyp/` — `fetch.py` (OpenADMET's
@@ -1572,7 +1581,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   user's choice over crowded caps), puts hydrogens on every kept water, charges ions by
   component/element (`prepare/ions.py`, one table with `energy.py`), turns rebuilt side chains
   clear, renames the neutral N-terminus state `N-neutral` (saved reviews migrate);
-  `ligands.prepared_form`; `edit.insert_residue`; the Qt-free `chemsuite/macromolecule/simulate`
+  `ligands.prepared_form`; `edit.insert_residue`; the Qt-free `chemsuite/apps/viewer/simulate`
   (`spec.py`, `build.py`, `result.py`; tests in `tests/simulate`). **M2 is done** too (the
   shared `core/jobs/lines.py` client, retro moved onto it, `simulate/worker.py`, `runner.py`,
   `config.py`, the External Tools rows, `envs/openmm-*.yml`; see M2 in the plan).
@@ -1597,7 +1606,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   found in M3 are in the plan's M4 section (`built` is kept and unioned across re-prepares;
   minimise only from the prepared model). To run the real-env tests
   here: `$env:CHEMSUITE_OPENMM_PYTHON = "$HOME\miniforge3\envs\cs-sim-m0\python.exe"` then
-  `pytest -m openmm` (about 5 minutes). On the Mac, before the merge: `pytest tests/retro`
+  `pytest -m openmm` (about 5 minutes). On the Mac, before the merge: `pytest tests/apps/table/retro`
   (its fake worker is a shell script, so it skips on Windows) and gate 1. The P1 neutron marks hold after M1 (Asn 86.2, Gln 80.3, His 89.6,
   tautomer 63.8%; Reduce 85.4/78.9/88.3/62.5).
   - **Open, found 2026-11-15, older than M1:** the P2 mark fails. PKAD-R's pickled tables were
@@ -1630,8 +1639,8 @@ other machine can pick it up. Update it at the end of a session that leaves work
    PDB-REDO or AlphaFold DB, with Color ▸ Confidence (pLDDT). Owed: a by-hand pass in the app
    (fetch 1ATP and the AlphaFold model of PKA, P17612, align them, superpose on the pocket
    with a docked run and linked rows, Undo, save and reopen). Code:
-   `macromolecule/align/` (Qt-free engine), `workspace/{alignments,superpose,conservation}.py`,
-   `ui/aligned_rows.py`, `tools/macromolecule/{superpose,align_dialog,superpose_dialog}.py`;
+   `apps/viewer/align/` (Qt-free engine), `workspace/{alignments,superpose,conservation}.py`,
+   `ui/aligned_rows.py`, `apps/viewer/commands/{superpose,align_dialog,superpose_dialog}.py`;
    the benchmark is `scripts/review/align_bench.py` with the WSL env `cs-align-bench`.
    Bioactive conformers (§7.0b) are **closed (2026-12-01)**: see the close-out under §7.0b in
    the roadmap, which records how each candidate step ended. CONFORGE ships as the default, and
@@ -1640,8 +1649,8 @@ other machine can pick it up. Update it at the end of a session that leaves work
    same median 0.02 s a molecule. The ETKDG fallback gains too (0.985 → 0.773 Å) but costs about
    2 s a molecule at 50 rather than 0.5 s. Nothing is left open except a macrocycle accuracy
    benchmark, which would be new work. The defaults now live in one Qt-free place,
-   `conformers/defaults.py`: the dialog, shape alignment (`superpose/run.py`) and docking
-   (`tools/macromolecule/dock/dock.py`) all read them, so the window cannot be on in one place and
+   `chem/conformers/defaults.py`: the dialog, shape alignment (`apps/table/superpose/run.py`) and docking
+   (`apps/viewer/commands/dock/dock.py`) all read them, so the window cannot be on in one place and
    off in another again. Docking had been asking ETKDG for its conformers with a 10 kcal/mol
    window, which was an inherited dataclass default, not a choice; it now generates with
    CONFORGE like everything else (the user's call, 2026-12-01).
@@ -1652,7 +1661,7 @@ Still owed by the user: the ChemDraw hotkey list.
 
 ## Protein code map
 
-- `chemsuite/macromolecule/` (Qt-free outside `ui`):
+- `chemsuite/apps/viewer/` (Qt-free outside `ui`):
   - `structure/`: `model.Structure` (a struct-of-arrays keyed by atom uids), `store` (its
     bytes), `io` and `fetch` (files and downloads), `bonds`, `bond_orders`, `components`
     (CCD cache), `classify`, `select`, `sequence`, `secondary`, and `data/`.
@@ -1670,9 +1679,9 @@ Still owed by the user: the ChemDraw hotkey list.
     `export.py`, `tree.py`, `sequence_view.py`, `selection_bar.py`, `models_bar.py`,
     `pocket.py`, `labels.py`, `overlay.py`; `builds.py` runs builds as background jobs and
     drops stale results; `view.py` is on `RhiView`; `shaders/` holds the `pro_*` shaders.
-- `chemsuite/tools/macromolecule/`, the bridge: `tool.py` (the tool, its window, open, fetch,
+- `chemsuite/apps/viewer/commands/`, the bridge: `tool.py` (the tool, its window, open, fetch,
   remove), `rows.py` (the ligand-row columns, `ligand_rows`), `follow.py` (`TableRow`, the
   current row followed in the workbench), `to_table.py` (Ligands, Add Ligand and
   Interactions to Table), `dialogs.py`.
-- Tests: `tests/macromolecule/{structure,chem,look,ui}`, `tests/tools/macromolecule/test_protein_tool.py`,
-  and the benchmarks (`pytest -m bench tests/macromolecule/test_bench_protein.py`).
+- Tests: `tests/apps/viewer/{structure,chem,look,ui}`, `tests/apps/viewer/commands/test_protein_tool.py`,
+  and the benchmarks (`pytest -m bench tests/apps/viewer/test_bench_protein.py`).

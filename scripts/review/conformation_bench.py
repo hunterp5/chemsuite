@@ -106,8 +106,8 @@ def _active(structure) -> np.ndarray:
 
 def measure(rows: list[dict]) -> list[dict]:
     """Each sampled chain's own measurement, or why it has none."""
-    from chemsuite.macromolecule.families import conformation, search
-    from chemsuite.macromolecule.structure import io, sequence
+    from chemsuite.apps.viewer.families import conformation, search
+    from chemsuite.apps.viewer.structure import io, sequence
 
     out = []
     cache: dict[str, object] = {}
@@ -146,7 +146,7 @@ def _share(hits: list[bool]) -> str:
 
 def fit(rows: list[dict]) -> tuple[float, float]:
     """The cutoffs that agree with the most spatial groups among *rows*."""
-    from chemsuite.macromolecule.families import conformation
+    from chemsuite.apps.viewer.families import conformation
 
     usable = [r for r in rows if not r["why"]]
     d1 = np.array([r["d1"] for r in usable])
@@ -167,7 +167,7 @@ def fit(rows: list[dict]) -> tuple[float, float]:
 
 
 def report(rows: list[dict], halves: tuple[str, ...]) -> None:
-    from chemsuite.macromolecule.families import conformation
+    from chemsuite.apps.viewer.families import conformation
 
     print(f"cutoffs: {conformation.SPATIAL}\n")
     print("| | " + " | ".join(halves) + " |\n|---|" + "---|" * len(halves))
@@ -225,7 +225,7 @@ def score(tune: bool) -> None:
     if tune:  # while settings are tuned, the test half stays unseen
         measured = [r for r in measured if r["half"] == "tune"]
         fit(measured)
-        from chemsuite.macromolecule.families import conformation
+        from chemsuite.apps.viewer.families import conformation
 
         for r in measured:  # the clusters again, with the cutoffs just fitted
             if not r["why"]:

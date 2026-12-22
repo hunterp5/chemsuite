@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Write ``chemsuite/macromolecule/look/data/amber_charges.json`` from PDB2PQR's ``AMBER.DAT``.
+"""Write ``chemsuite/apps/viewer/look/data/amber_charges.json`` from PDB2PQR's ``AMBER.DAT``.
 
 The charges are Amber's RESP charges for the standard residues (Cornell et al., J. Am. Chem.
 Soc. 1995, 117, 5179), which ff99SB and ff14SB keep; PDB2PQR distributes them under BSD-3
@@ -33,7 +33,7 @@ import shutil
 import sys
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parents[1] / "chemsuite" / "macromolecule" / "look" / "data"
+OUT = Path(__file__).resolve().parents[1] / "chemsuite" / "apps" / "viewer" / "look" / "data"
 SOURCE = "https://github.com/Electrostatics/pdb2pqr/blob/master/pdb2pqr/dat/AMBER.DAT"
 
 

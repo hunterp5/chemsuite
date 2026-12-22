@@ -44,7 +44,7 @@ CC BY-SA 3.0 requires).
 | Part | Source | Licence | Use |
 |---|---|---|---|
 | Model and training code | dptech-corp/Uni-pKa | Apache-2.0 | Trained with, in WSL; the forward pass ported to numpy |
-| Microstate templates | Uni-pKa's `smarts_pattern.tsv` (full; the simple one kept for tests), from MolGpKa's | Apache-2.0, MIT | Vendored (`chemsuite/ionisation/unipka/data`) |
+| Microstate templates | Uni-pKa's `smarts_pattern.tsv` (full; the simple one kept for tests), from MolGpKa's | Apache-2.0, MIT | Vendored (`chemsuite/chem/ionisation/unipka/data`) |
 | Pretrained backbone | Uni-Mol `mol_pre_all_h_220816.pt` (v0.1 release) | MIT | Initial weights |
 | Training data (shipped model) | pKaHub (Sipos-Szabó et al., JCIM 2026, doi:10.1021/acs.jcim.6c00107; keserulab/pkahub): Baltruschat's ChEMBL set; the Hunt, Yu, Settimo, Manchester, Caine and Jensen sets; OCHEM; QSARToolbox; with pKaHub's Epik assignments | MIT (the compilation); ChEMBL CC BY-SA 3.0 | The shipped weights cite pKaHub and ChEMBL |
 | **Not used** from pKaHub | IUPAC digitised (CC BY-NC), DataWarrior (unknown), the AttenGpKa set (may repeat both) | – | – |
@@ -121,7 +121,7 @@ CC BY-SA 3.0 requires).
     sulfonamides (SAMPL7 0.88 too acidic on average) are worst; the training set has about
     590 sulfonamide and 570 ring N–H transitions against 11,900 bases. More data in those
     classes, not label cleaning, is the likely fix.
-- **U3:** `chemsuite/ionisation/unipka/`:
+- **U3:** `chemsuite/chem/ionisation/unipka/`:
   - `microstates.py`: upstream's enumerator, identical on SAMPL6 (with the simple templates),
     with atom maps kept;
   - `conformers.py`: upstream's recipe;
@@ -130,12 +130,12 @@ CC BY-SA 3.0 requires).
   - `Predictor`, which caches by microstate.
   - The weights archive is converted by `scripts/unipka/convert_weights.py` and checked by
     `scripts/unipka/golden.py`.
-- **U4:** ligand states in `macromolecule/prepare/ligand_sites.py` from the model's free energies. A
+- **U4:** ligand states in `apps/viewer/prepare/ligand_sites.py` from the model's free energies. A
   microstate's energy at pH is `G + ln10 · n · (pH − μ)` kT, with μ the training mean.
   - **Built 2026-11-17** (plan approved that day):
     - The app runs fold 0 of `e20` (`e20_f0.npz`, 1 fold, 3 conformers + 2D), released as
       GPL-3.0-or-later. The release is `pka-weights-1`, with Uni-Mol's MIT license and a NOTICE.
-      `ionisation/unipka/weights.py` pins the URL and SHA-256.
+      `chem/ionisation/unipka/weights.py` pins the URL and SHA-256.
     - Prepare and Inspect ask once per session to download it (`tools/macromolecule/pka_model.py`).
       They use MolGpKa until it is downloaded, when it is declined, or when IT policy blocks the
       network.
@@ -168,7 +168,7 @@ CC BY-SA 3.0 requires).
       its handling of sites that affect each other.
 - **U5:** Predict pKa, standardise and the descriptors move over; MolGpKa is removed.
   - **Built 2026-11-18** (plan approved 2026-11-17):
-    - `ionisation/profile.py` is rebuilt on the model.
+    - `chem/ionisation/profile.py` is rebuilt on the model.
       - It enumerates the neutral parent's microstates and scores them with the app's weights
         (1 fold, 3 conformers + 2D, as in Prepare), giving populations at a pH.
       - Each macroscopic pKa is marked acid or base by the atom that loses the most hydrogen

@@ -30,8 +30,8 @@ parameter, so its Wald CI is on the log scale), converged to ``relTol`` 1e-12 (d
 1e-7, stops short on about 1 curve in 20), in the WSL conda env ``cs-dose-bench`` and writes
 ``drc.csv``: hill (−b), bottom (c), top (d), log10 IC50, its SE and 95% CI, or the error.
 
-``compare`` fits the same curves with chemsuite's engine (``chemsuite.doseresponse``) and prints
-each E1 gate of ``docs/dose/e0-review.md`` as JSON, measured, with its threshold and verdict.
+``compare`` fits the same curves with chemsuite's engine (``chemsuite.apps.table.doseresponse``) and
+prints each E1 gate of ``docs/dose/e0-review.md`` as JSON, measured, with its threshold and verdict.
 
 Nothing here is imported by the app, and nothing it writes is committed: ``samples/`` is local.
 """
@@ -171,7 +171,7 @@ def _close(a: float, b: float) -> bool:
 
 def _unidentifiable(c, d, t) -> bool:
     """Whether either fit of a curve is shallow, steep, wide in CI or at the hill bound."""
-    from chemsuite.doseresponse.model import HILL_BOUND
+    from chemsuite.apps.table.doseresponse.model import HILL_BOUND
 
     ours_bad = {"shallow", "steep", "wide CI"} & set(c.verdict.flags) or (
         abs(c.fit.hill) >= HILL_BOUND * 0.999
@@ -185,7 +185,7 @@ def _agreement(complete, theirs, ours, t):
     """Gate 1 as amended on 2026-12-11: agreement with drc on the complete curves where both
     converge and neither fit is unidentifiable; and the curves left out whose disagreement
     our own fit does not flag (there should be none)."""
-    from chemsuite.doseresponse.model import HILL_BOUND
+    from chemsuite.apps.table.doseresponse.model import HILL_BOUND
 
     agree, compared, misses, left_out, unflagged_left_out = 0, 0, [], 0, []
     for i in complete:
@@ -217,9 +217,9 @@ def compare(out: Path, workers: int) -> None:
     import time
     from concurrent.futures import ProcessPoolExecutor
 
-    from chemsuite.doseresponse.batch import Settings, fit_curve, fit_set
-    from chemsuite.doseresponse.model import HILL_BOUND
-    from chemsuite.doseresponse.points import Points
+    from chemsuite.apps.table.doseresponse.batch import Settings, fit_curve, fit_set
+    from chemsuite.apps.table.doseresponse.model import HILL_BOUND
+    from chemsuite.apps.table.doseresponse.points import Points
 
     truth = json.loads((out / "truth.json").read_text(encoding="utf-8"))
     with (out / "points.csv").open(encoding="utf-8") as handle:

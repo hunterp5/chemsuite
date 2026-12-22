@@ -7,7 +7,7 @@ How to use it: [docs/USER_GUIDE.md](docs/USER_GUIDE.md). The design and roadmap 
 [docs/PLAN.md](docs/PLAN.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
 
 When you add a tool or change how something works, update the user guide in the same change.
-Build tool dialogs from `chemsuite.app.widgets.dialogs` (header, Input / Method / Output sections, footer),
+Build tool dialogs from `chemsuite.ui.widgets.dialogs` (header, Input / Method / Output sections, footer),
 so every dialog is laid out the same way.
 
 ## Development setup
@@ -32,7 +32,10 @@ pytest -m bench -s                       # performance targets at 200k rows
 
 | Path | Contents |
 |---|---|
-| `chemsuite/core/` | Qt-free core: table, structures, files, jobs. Must never import Qt (enforced by tests). |
-| `chemsuite/app/` | Qt shell: main window, table view, plots, panels. |
-| `chemsuite/tools/` | One folder per menu feature. |
+| `chemsuite/apps/table/` | The table (`chemsuite`): its window, tools and data work. `tools/` has one folder per menu feature. |
+| `chemsuite/apps/viewer/` | The Protein Viewer (`chemsuite-viewer`). |
+| `chemsuite/bridge/` | What the two programs tell each other. |
+| `chemsuite/ui/` | The Qt they share: dialogs, docks, settings, 3D base. |
+| `chemsuite/chem/` | The chemistry they share. Must never import Qt (enforced by tests). |
+| `chemsuite/core/` | Jobs, settings, files, the table's data. Must never import Qt. |
 | `tests/` | pytest suite; `tests/core/test_bench.py` holds the performance gates. |

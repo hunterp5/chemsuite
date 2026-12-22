@@ -10,7 +10,7 @@ halves ([a0-review.md](align/a0-review.md)), gates approved by the user. A4: `al
 (PyMOL-style rejection in multiples of the RMSD, never below 0.5 Å). A5: alignments kept with
 the document (`workspace/alignments.py`); Superpose Proteins… moves the protein, its docking
 runs and its rows' 3D ligands in one undo step (`workspace/superpose.py`,
-`tools/macromolecule/align/superpose.py`); Align Sequences… and Superpose Proteins… dialogs; the
+`apps/viewer/commands/align/superpose.py`); Align Sequences… and Superpose Proteins… dialogs; the
 Sequence window's aligned mode with a conservation row (`ui/aligned_rows.py`); Color ▸ By
 Conservation in ConSurf's nine grades (`workspace/conservation.py`). A6: File ▸ Fetch
 Structure… with a Source of RCSB PDB, PDB-REDO or AlphaFold DB (`structure/fetch.py`; the
@@ -102,7 +102,7 @@ This file is the approved plan, linked from ROADMAP §7a 1 and HANDOFF. Phases a
   (`core/external_tools.py`), or pyFAMSA as an optional pip dependency. That is the user's call
   at that point.
 
-### A1: the pairwise engine, Qt-free (`chemsuite/macromolecule/align/`, a new package)
+### A1: the pairwise engine, Qt-free (`chemsuite/apps/viewer/align/`, a new package)
 - **`matrices.py` and `data/*.json`:** BLOSUM45/62/80 and PAM30/70/250. The 20-letter core is
   fixed, with a documented rule for the ambiguity codes (B, Z, X, U, O, J). Add a `pyproject.toml`
   package-data entry.
@@ -118,7 +118,7 @@ This file is the approved plan, linked from ROADMAP §7a 1 and HANDOFF. Phases a
   - `AlignedChain(protein, chain, columns)`, where each column holds a residue index or -1;
   - `Alignment` (rows, scores, method, parameters), with `to_json`/`from_json`. Saved keys stay
     stable.
-- **Tests** in `tests/macromolecule/align/`:
+- **Tests** in `tests/apps/viewer/align/`:
   - textbook cases;
   - agreement with gemmi's `align_string_sequences` on global BLOSUM62;
   - symmetric and degenerate inputs;
@@ -145,7 +145,7 @@ This file is the approved plan, linked from ROADMAP §7a 1 and HANDOFF. Phases a
   still feeds the A2 profile scores, and the A0 review records that.
 
 ### A4: superposition, Qt-free (`align/superpose.py`)
-- Cα pairs come from an `Alignment`. The fit reuses `chemsuite/kabsch.fit`, with
+- Cα pairs come from an `Alignment`. The fit reuses `chemsuite/chem/kabsch.fit`, with
   PyMOL-style iterative trimming (cutoff 2 Å, 5 cycles). It returns
   `Fit(transform, rmsd, pairs used, pairs total)`.
 - **Scope:** the whole chain or chains, or a pocket, meaning the reference residues within 6 Å of
@@ -160,9 +160,9 @@ This file is the approved plan, linked from ROADMAP §7a 1 and HANDOFF. Phases a
 - **Superposition** goes in a new `workspace/superpose.py`, because `workspace/session.py` is 991
   lines. It makes one `session.edit(label, {mobile: moved}, extra_ops)`. The extra ops:
   - **Linked rows' Ligand poses move.** Add a new `LinkedRow.move_poses(protein, T) -> ops` in
-    `ui/host.py`, implemented by `TableRow` in `tools/macromolecule/follow.py` with
-    `ctx.cell_ops(LIGAND_COLUMN, …)` and `superpose/model.apply_transform`. It is injected like
-    `relabel`, the precedent being `session._relabelled` and `tools/macromolecule/tool.py`.
+    `ui/host.py`, implemented by `TableRow` in `apps/viewer/commands/follow.py` with
+    `ctx.cell_ops(LIGAND_COLUMN, …)` and `apps/table/superpose/model.apply_transform`. It is injected like
+    `relabel`, the precedent being `session._relabelled` and `apps/viewer/commands/tool.py`.
   - **Docked runs and boxes move.** A new `Op` with an inverse transforms `workspace.poses`, so
     undo moves them back.
 - **Saved alignments:** `workspace/alignments.py` adds an `alignments` key to
@@ -189,9 +189,9 @@ This file is the approved plan, linked from ROADMAP §7a 1 and HANDOFF. Phases a
 
   Both run as jobs through `ctx.run` and can be cancelled.
 - **Tests:**
-  - `tests/macromolecule/workspace/test_alignments.py` (round trip);
-  - `tests/macromolecule/ui/test_sequence_view_aligned.py`;
-  - `tests/tools/macromolecule/test_superpose.py`: one Undo restores the protein, the rows'
+  - `tests/apps/viewer/workspace/test_alignments.py` (round trip);
+  - `tests/apps/viewer/ui/test_sequence_view_aligned.py`;
+  - `tests/apps/viewer/commands/test_superpose.py`: one Undo restores the protein, the rows'
     poses and the docked runs.
 
 ### A6: predicted and re-refined models
@@ -214,23 +214,23 @@ Each phase updates `docs/USER_GUIDE.md` (A5 and A6), and ROADMAP and HANDOFF, in
 
 ## Files
 - **New:**
-  - `chemsuite/macromolecule/align/{__init__,matrices,pairwise,model,tree,profile,msa,conservation,superpose}.py`
+  - `chemsuite/apps/viewer/align/{__init__,matrices,pairwise,model,tree,profile,msa,conservation,superpose}.py`
     and `align/data/`;
-  - `macromolecule/workspace/{alignments,superpose}.py`;
-  - `macromolecule/ui/aligned_rows.py`;
-  - `tools/macromolecule/{align_dialog,superpose_dialog}.py`;
+  - `apps/viewer/workspace/{alignments,superpose}.py`;
+  - `apps/viewer/ui/aligned_rows.py`;
+  - `apps/viewer/commands/{align_dialog,superpose_dialog}.py`;
   - `scripts/review/align_bench.py`;
   - `docs/align/a0-review.md`.
 - **Changed:**
   - `ui/{sequence_view,menubar,panel,host}.py`;
   - `workspace/workspace.py`;
-  - `tools/macromolecule/{tool,follow,dialogs}.py`;
+  - `apps/viewer/commands/{tool,follow,dialogs}.py`;
   - `structure/fetch.py`, `look/colours.py`;
   - `pyproject.toml`;
   - `docs/{USER_GUIDE,ROADMAP}.md`, `HANDOFF.md`, `CLAUDE.md` ("Decided");
   - `tests/test_import_boundaries.py`, adding `align` as a Qt-free package.
 - **Reused:**
-  - `superpose/kabsch.py`, `superpose/model.apply_transform`;
+  - `superpose/kabsch.py`, `apps/table/superpose/model.apply_transform`;
   - `structure/sequence.py`, `Structure.with_coords`;
   - `session.edit(extra_ops=)`, `ctx.cell_ops`;
   - `core/download.fetch_bytes`, `core/jobs` (`CancelToken`, `Cancelled`).

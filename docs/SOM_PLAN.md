@@ -47,7 +47,7 @@ docstrings cite:
 - **ATTNSOM** (Kim, Lee, Chung, Park, Baek, Kang; *Bioinformatics* 2026,
   doi:10.1093/bioinformatics/btag314; MIT): the architecture, the atom and bond featurization, and
   the training recipe. The featurizer and forward pass are ports of its code, so its notice ships
-  (`chemsuite/metabolism/data/LICENSE-ATTNSOM.txt`).
+  (`chemsuite/apps/table/metabolism/data/LICENSE-ATTNSOM.txt`).
 - **Zaretzki et al.** (JCIM 2012/2013, RS-Predictor and XenoSite): the training labels.
 - **Chen et al.** (2025): the AZ-ExactSOM test set.
 
@@ -177,7 +177,7 @@ openly-licensed set, at a measured cost in accuracy. Record the decision here ei
 - **M1:** train in WSL on the local GPU. `scripts/som/` holds the environment, the training
   driver, `convert_weights.py` (torch state dicts → one `.npz` keyed by PyTorch parameter name,
   folds keyed `f0/…` as the pKa weights are) and `golden.py` (upstream torch on ~40 diverse
-  molecules → `tests/metabolism/som_golden.json`, plus per-layer tensors for the first two so the
+  molecules → `tests/apps/table/metabolism/som_golden.json`, plus per-layer tensors for the first two so the
   port can be debugged layer by layer). Also build the applicability-domain index: Morgan
   atom-environment (radius 2) fingerprints of every training atom, packed into the same `.npz`.
 
@@ -245,12 +245,12 @@ openly-licensed set, at a measured cost in accuracy. Record the decision here ei
     batch**, exactly as `predict_sites(mol, isoforms)` is designed to. The one-graph mean branch
     is dead code we deliberately never reach, and the golden file must be generated through the
     batched path so the port is checked against the right numbers. No retraining is needed.
-- **M2:** the Qt-free `chemsuite/metabolism/` package — `features.py` (33 atom features, 13 bond
+- **M2:** the Qt-free `chemsuite/apps/table/metabolism/` package — `features.py` (33 atom features, 13 bond
   features, every upstream quirk documented as `ionisation/molgpka.py` documents its own; the
   quirks found while reading the source on 2026-11-17 are listed under **Upstream quirks** below),
   `graphnet.py` (the numpy forward pass), `sites.py` (`ISOFORMS`, `MetaboliteSite`,
   `predict_sites`, `predict_on` remapping atom indices through `_smilesAtomOutputOrder`),
-  and `predict.py` (the chunked, cancellable batch driver, copied from `ionisation/predict.py`).
+  and `predict.py` (the chunked, cancellable batch driver, copied from `chem/ionisation/predict.py`).
   `data/som_weights.npz` is loaded by `sites.py` through `importlib.resources` and
   `functools.cache`, as `ionisation/molgpka.py` loads its own archives — **there is no
   `weights.py`**, since nothing is fetched. Added to `QT_FREE` in
@@ -306,7 +306,7 @@ openly-licensed set, at a measured cost in accuracy. Record the decision here ei
   column should ideally group equivalent atoms rather than pick one arbitrarily.
 
   **Decided with the user, 2026-11-18: one fold, vendored in-tree.** About 17 MB at float16,
-  committed to `chemsuite/metabolism/data/` beside the `LICENSE-ATTNSOM.txt` notice, loaded with
+  committed to `chemsuite/apps/table/metabolism/data/` beside the `LICENSE-ATTNSOM.txt` notice, loaded with
   `importlib.resources` and `functools.cache` exactly as `ionisation/molgpka.py` loads its own
   5.5 MB archives. The tool then works offline, first time, for everyone.
 
@@ -316,7 +316,7 @@ openly-licensed set, at a measured cost in accuracy. Record the decision here ei
   is dropped from the M2 file list; the loader lives in `sites.py`. That is a large simplification
   bought for about five points of top-1, and a later `som-weights-2` release can still add the
   three- or ten-fold ensemble as an optional download if anyone wants it.
-- **M4:** the tool, `chemsuite/tools/metabolism/`, on the two-file Predict pKa pattern: `Tool(id=
+- **M4:** the tool, `chemsuite/apps/table/tools/metabolism/`, on the two-file Predict pKa pattern: `Tool(id=
   "predict_som", title="Sites of Metabolism…", menu=("Chemistry", "Calculate"))`, a kit dialog with
   isoform choice (3A4, 2D6, 2C9, 1A2 on by default; the other five in a collapsed section) and an
   `OUTPUTS` dict writing, per isoform, the ranked sites, the top site, its score and an
@@ -324,18 +324,18 @@ openly-licensed set, at a measured cost in accuracy. Record the decision here ei
 - **M5 is done (2026-11-18): the sites are marked on the drawings**, and the feature is the
   app's, not the tool's — a structure column can mark the atoms *any* column names, so nothing in
   `app` knows what wrote them.
-  - `core/atom_names.py` (Qt-free) reads the convention the tool already wrote: comma-separated
+  - `apps/table/model/atom_names.py` (Qt-free) reads the convention the tool already wrote: comma-separated
     `C7`, optionally with a score (`C7 0.81, N3 0.05, C12 0.04`). `atoms_named` checks each name
     against the molecule beside it — the element must be that atom's element and the index inside
     the molecule — so a column written for other structures marks nothing instead of the wrong
     atoms.
-  - `core/depict.py` grew `graded_colors` (the best site at full strength, each weaker *score*
+  - `apps/table/model/depict.py` grew `graded_colors` (the best site at full strength, each weaker *score*
     fainter, blended toward white or the dark base; equal scores share a shade, so
     symmetry-equivalent atoms do not invent a ranking), `drawn_highlight` and
     `render_png(highlight_colors=…)` → RDKit's `highlightAtomColors`. `depiction_mol` now tags
     each kept atom with its index in the molecule as given, since removing a 3D structure's
     hydrogens renumbers the rest; the tag is how a site's index survives into the drawing.
-  - `app/table/highlights.py` is a new module that owns every kind of cell highlight: the old
+  - `apps/table/grid/highlights.py` is a new module that owns every kind of cell highlight: the old
     `Highlight` (a column-wide substructure query, Structure Search's), the new `AtomSource` (the
     setting: which column names the atoms) and `AtomHighlight` (one row's resolved atoms, whose
     `key` carries the cell text, so `StructureImages`' cache key varies per row). `table_view.py`
@@ -348,14 +348,14 @@ openly-licensed set, at a measured cost in accuracy. Record the decision here ei
     is the only way a tool reaches it.
   - Saved with the window layout (`atom_highlights`), as Align Drawings is, so a reopened
     document still marks them.
-  - Tests: `tests/core/test_atom_names.py`, two in `tests/core/test_depict.py`,
-    `tests/app/table/test_atom_highlight_ui.py` and one in `tests/tools/metabolism`. The full
+  - Tests: `tests/apps/table/model/test_atom_names.py`, two in `tests/apps/table/model/test_depict.py`,
+    `tests/apps/table/grid/test_atom_highlight_ui.py` and one in `tests/apps/table/tools/metabolism`. The full
     suite was run (shared rendering).
 - **M5's by-hand check, done 2026-11-23 (Windows).** A script drove the real window offscreen
   over a 2D SMILES column and a 3D column read from an SDF: the same atoms are marked in both,
   light and dark, and the faded marks stay legible on the dark base.
   - **The index shift is real and is handled.** The SDF reader keeps a 3D record's explicit
-    hydrogens (`io/sdf.py`, `removeHs=False`), so testosterone is 49 atoms in the table and its
+    hydrogens (`chem/io/sdf.py`, `removeHs=False`), so testosterone is 49 atoms in the table and its
     top site reads `C15` where the 2D cell's reads `C7`; the drawing leaves the hydrogens out
     and `depiction_mol`'s `_depictSourceAtom` tags carry each site to the atom it means. The
     scores are identical between the two columns, so the model is indifferent to the numbering.
@@ -374,7 +374,7 @@ openly-licensed set, at a measured cost in accuracy. Record the decision here ei
   `QToolTip.palette()`, which Qt freezes the first time anything reads it — the preview itself,
   on the first structure hovered — so after a switch to the dark theme the preview drew a
   white-backed structure on the dark tooltip; it reads the application's palette now. The
-  drawing half of `table_view.py` moved to `app/table/cells.py` to stay inside the line budget,
+  drawing half of `table_view.py` moved to `apps/table/grid/cells.py` to stay inside the line budget,
   which came down from 1,139 to 976.
 - **M6:** `docs/USER_GUIDE.md` in the same commit as the tool, and the results above.
 
@@ -393,7 +393,7 @@ single-concentration data are all out of scope for now.
 
 The paragraph written on 2026-11-17 is superseded in four ways, each checked rather than assumed:
 
-- It said Phase C reuses `metabolism/features.py`, **`graphnet.py`** and `predict.py`.
+- It said Phase C reuses `apps/table/metabolism/features.py`, **`graphnet.py`** and `predict.py`.
   `graphnet.py` has never existed in any commit — the GBM pivot dropped it before it was written.
   And `features.py` is **not** reusable: all 34 of its columns are per atom, and the isoform
   one-hot is a condition flag broadcast onto atom rows, so a molecule-level head has no feature
@@ -402,8 +402,8 @@ The paragraph written on 2026-11-17 is superseded in four ways, each checked rat
 - It said to train a D-MPNN if the baseline was not good enough. `CLAUDE.md` (2026-11-23) now
   keeps chemprop and torch out of the app, returning only as an optional external engine. That
   option is closed before it is reached.
-- **An Auto QSAR engine now exists** (`chemsuite/qsar/`, `docs/QSAR_PLAN.md`, 2026-11-23). Its
-  step 4 moves `metabolism/trees.py` into it and builds the general `export.py` / `apply.py` /
+- **An Auto QSAR engine now exists** (`chemsuite/apps/table/qsar/`, `docs/QSAR_PLAN.md`, 2026-11-23). Its
+  step 4 moves `apps/table/metabolism/trees.py` into it and builds the general `export.py` / `apply.py` /
   `model.py` layer — the same 1e-9 export check and a `.csqm` read with `allow_pickle=False`.
   That is exactly what a shipped CYP model needs, so Phase C must not write a third runtime of
   its own beside pKa's and the SoM trees'.
@@ -449,7 +449,7 @@ Two checks that had to come before any fitting:
 ### The baseline, measured (2026-11-24)
 
 `scripts/cyp/benchmark.py`, on ECFP4 counts plus the 104 cheap 2D descriptors
-(`qsar/recipe.py:default_descriptors()`), a `HistGradientBoostingRegressor`, **Bemis-Murcko
+(`apps/table/qsar/recipe.py:default_descriptors()`), a `HistGradientBoostingRegressor`, **Bemis-Murcko
 scaffold-grouped folds** over several seeds. Predicted pKa is left out: it costs seconds per
 molecule against microseconds for the rest, which is why the engine's own default pool excludes
 it. **Whether it earns that cost has not been measured yet**; it wants a subsample run, and it is
@@ -549,7 +549,7 @@ Three things still gate even that:
 
 The options as they were framed:
 
-- **Ship it** as one vendored `.csqm` per isoform applied through `qsar/apply.py`, once the QSAR
+- **Ship it** as one vendored `.csqm` per isoform applied through `apps/table/qsar/apply.py`, once the QSAR
   engine's step 4 lands. Needs the license question answered first, and needs `trees.py` and the
   exporter extended from binary classification to regression — `raw_scores` already *is* the
   prediction for a squared-loss `HistGradientBoostingRegressor`, so the work is the exporter's
@@ -827,14 +827,14 @@ no reader mistakes ours for a published `som_all` figure.
 
 ### What M2 becomes
 
-A Qt-free `chemsuite/metabolism/`, added to `QT_FREE` in `tests/test_import_boundaries.py`:
+A Qt-free `chemsuite/apps/table/metabolism/`, added to `QT_FREE` in `tests/test_import_boundaries.py`:
 
 | file | contents |
 |---|---|
 | `features.py` | The 43 columns above, ported from `som-benchmark`'s `features.py` (MIT) with attribution. Keep its `_safe()` guard: Gasteiger charges can come back NaN or infinite. |
 | `trees.py` | Numpy inference over the exported ensemble: walk `feature`, `threshold`, `left`, `right`, `is_leaf`, `value` per tree, sum the leaf values onto `baseline_prediction`, then a logistic. ~40 lines, and the only "port" left. |
 | `sites.py` | `ISOFORMS`, `MetaboliteSite(atom, isoform, score, domain)`, `predict_sites(mol, isoforms)`, `predict_on(mol)`. Loads `data/som_gbm.npz` with `importlib.resources` + `functools.cache`. **Ties broken by lowest atom index** — symmetry-equivalent atoms score identically. |
-| `predict.py` | The chunked, cancellable batch driver copied from `ionisation/predict.py`, unchanged by the pivot. |
+| `predict.py` | The chunked, cancellable batch driver copied from `chem/ionisation/predict.py`, unchanged by the pivot. |
 | `data/som_gbm.npz` | The trees, order of 100 KB rather than 17 MB. |
 | `data/LICENSE-SOMBENCH.txt` | `som-benchmark`'s MIT text, beside the other vendored licences. |
 
@@ -859,14 +859,14 @@ reporting; the grouped-numbers-only rule; the chemistry sanity check as a method
 applicability-domain index (Morgan atom-environment fingerprints), which is now cheap beside the
 model rather than dwarfed by it.
 
-**Dropped, and `tests/metabolism/som_golden.json` with them**: `graphnet.py`, the `SAGPooling`
+**Dropped, and `tests/apps/table/metabolism/som_golden.json` with them**: `graphnet.py`, the `SAGPooling`
 reimplementation, the float16 weight archive, `convert_weights.py` and `golden.py`. The trained
 ATTNSOM checkpoints stay in WSL as the baseline our own GBM must match, and the sections below are
 kept as the record of how the decision was reached.
 
 ### M2 is done (2026-11-18): the package, the model and its measured accuracy
 
-`chemsuite/metabolism/` is written, trained and tested, and the whole of it took 24 seconds of
+`chemsuite/apps/table/metabolism/` is written, trained and tested, and the whole of it took 24 seconds of
 CPU rather than a GPU afternoon — which is the pivot's dividend.
 
 | file | what it is |
@@ -880,7 +880,7 @@ CPU rather than a GPU afternoon — which is the pivot's dividend.
 | `data/LICENSE-SOMBENCH.txt` | som-benchmark's MIT text, with a note on what was reused |
 
 **The features are the app's, and training imports them.** `scripts/som/train_gbm.py` builds its
-design matrix from `chemsuite.metabolism.features`, so train and serve cannot drift. The port was
+design matrix from `chemsuite.apps.table.metabolism.features`, so train and serve cannot drift. The port was
 checked against `som-benchmark`'s own `basic_atom_block` + `charge_block` over 22 molecules taken across the
 curated set: **identical to 0.0 in every column**, names and order included.
 
@@ -953,15 +953,15 @@ reports an environment only where it adds atoms to the smaller one, which is why
   what the dialog's failure count should mean.
 
 **Chemistry spot-check, in the test suite rather than a notebook**
-(`tests/metabolism/test_sites.py`): testosterone → C6, allylic to the enone, 3A4's
+(`tests/apps/table/metabolism/test_sites.py`): testosterone → C6, allylic to the enone, 3A4's
 6β-hydroxylation (score 0.59, next atom 0.04); paracetamol → the amide nitrogen, the route to
 NAPQI (0.57); caffeine → C8, oxidized to 1,3,7-trimethyluric acid (0.27); ethanol → the carbinol
 carbon for 2E1 (0.74). All four are the top-ranked atom.
 
-**35 tests** in `tests/metabolism/` cover the column contract, the split rule and the missing-value
+**35 tests** in `tests/apps/table/metabolism/` cover the column contract, the split rule and the missing-value
 flag of the trees, the scikit-learn parity of a freshly fitted model, the chemistry above, the
 hydrogen handling, the domain, the blank and failure rows, progress and cancel.
-`tests/metabolism/som_golden.json` (36 KB) pins every isoform's scores for 15 molecules, written by
+`tests/apps/table/metabolism/som_golden.json` (36 KB) pins every isoform's scores for 15 molecules, written by
 `scripts/som/golden.py`.
 
 **Still to do:** M4 (the tool), M5 (showing the sites on the structure) and M6 (the user guide).
@@ -1055,7 +1055,7 @@ a plain bug on a path that never runs, the port documents it and does not copy i
   are private and could change without notice.
 - **Isoform order is fixed** by `main.py`: `['1A2', '2A6', '2B6', '2C8', '2C9', '2C19', '2D6',
   '2E1', '3A4']`. The isoform embedding rows are indexed in exactly that order, so
-  `metabolism/sites.py`'s `ISOFORMS` must match it.
+  `apps/table/metabolism/sites.py`'s `ISOFORMS` must match it.
 - **Shapes, from `main.py`'s defaults:** hidden 256, `num_layers` **4**, `groups` 4, `mid_K` 3,
   4 attention heads, `attn_tau` 0.1, train batch 32. Inside each of the 4 `GraphCliffFilter`
   layers the projection widens to `3 × 256 = 768` and **`ShortGINE` runs at 768**, so its GIN MLP
@@ -1078,12 +1078,12 @@ a plain bug on a path that never runs, the port documents it and does not copy i
 ## Notes
 
 - **No torch in the app, ever.** Training happens in WSL; the app runs the exported `.npz` in
-  numpy, as `ionisation/unipka` does.
+  numpy, as `chem/ionisation/unipka` does.
 - **BLAS threads:** pin workers to one BLAS thread. numpy's multithreaded BLAS loses on matrices
   this small, and a broadcast zero-stride array makes numpy skip BLAS entirely — both recorded in
   the pKa port.
-- **`som` is taken.** `chemsuite/analysis/som.py` is self-organizing maps with a `Som` class.
-  This package is `chemsuite/metabolism/`, and the result type is `MetaboliteSite`.
+- **`som` is taken.** `chemsuite/apps/table/analysis/som.py` is self-organizing maps with a `Som` class.
+  This package is `chemsuite/apps/table/metabolism/`, and the result type is `MetaboliteSite`.
 - **It is a screening estimate**, not a measured value. Say so in the tooltips and the user guide,
-  in the wording `descriptors/catalog.py`'s `PKA_NOTE` already uses — and ship the
+  in the wording `apps/table/descriptors/catalog.py`'s `PKA_NOTE` already uses — and ship the
   applicability-domain column, as the QSAR roadmap entry expects of any prediction.

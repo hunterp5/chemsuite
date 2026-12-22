@@ -32,28 +32,32 @@ FILES = {
     "chemsuite/core/data/colors.json": "{}",
     "chemsuite/align/__init__.py": "",
     "chemsuite/align/msa.py": "",
-    "chemsuite/app/__init__.py": "",
-    "chemsuite/app/window.py": "import chemsuite.tools\n",
-    "chemsuite/tools/__init__.py": 'TOOL_MODULES = ("chemsuite.tools.align.tool",)\n',
-    "chemsuite/tools/align/__init__.py": "",
-    "chemsuite/tools/align/tool.py": (
-        "import chemsuite.tools\ndef run():\n    from chemsuite.align import msa\n"
+    "chemsuite/ui/__init__.py": "",
+    "chemsuite/ui/window.py": "import chemsuite.apps.table.tools\n",
+    "chemsuite/apps/table/tools/__init__.py": (
+        'TOOL_MODULES = ("chemsuite.apps.table.tools.align.tool",)\n'
+    ),
+    "chemsuite/apps/table/tools/align/__init__.py": "",
+    "chemsuite/apps/table/tools/align/tool.py": (
+        "import chemsuite.apps.table.tools\ndef run():\n    from chemsuite.align import msa\n"
     ),
     "tests/__init__.py": "",
-    "tests/gui.py": "from chemsuite.app.window import W\n",
+    "tests/gui.py": "from chemsuite.ui.window import W\n",
     "tests/core/__init__.py": "",
     "tests/core/test_table.py": "from chemsuite.core.table import X\n",
     "tests/core/test_depict.py": "from chemsuite.core import depict\n",
     "tests/align/__init__.py": "",
     "tests/align/test_msa.py": 'from chemsuite.align.msa import f\nPDB = "1abc.pdb"\n',
     "tests/data/protein/1abc.pdb": "",
-    "tests/app/test_registry.py": "from chemsuite.app.window import registered_tools\n",
-    "tests/tools/__init__.py": "",
-    "tests/tools/align/__init__.py": "",
-    "tests/tools/align/conftest.py": "from tests.gui import window\n",
-    "tests/tools/align/test_tool.py": "from chemsuite.tools.align import tool\n",
-    "tests/app/__init__.py": "",
-    "tests/app/test_window.py": "from tests.gui import window\n",
+    "tests/ui/test_registry.py": "from chemsuite.ui.window import registered_tools\n",
+    "tests/apps/table/tools/__init__.py": "",
+    "tests/apps/table/tools/align/__init__.py": "",
+    "tests/apps/table/tools/align/conftest.py": "from tests.gui import window\n",
+    "tests/apps/table/tools/align/test_tool.py": (
+        "from chemsuite.apps.table.tools.align import tool\n"
+    ),
+    "tests/ui/__init__.py": "",
+    "tests/ui/test_window.py": "from tests.gui import window\n",
 }
 ALWAYS = {
     "tests/test_architecture.py",
@@ -91,14 +95,14 @@ def test_a_module_selects_its_tests_and_its_importers_tests(select):
 def test_a_leaf_module_selects_its_folder_and_the_tool_that_uses_it(select):
     assert select("chemsuite/align/msa.py") == {
         "tests/align/test_msa.py",
-        "tests/tools/align/test_tool.py",
+        "tests/apps/table/tools/align/test_tool.py",
     }
 
 
 def test_a_tool_named_in_the_registry_does_not_reach_the_main_window_tests(select):
-    assert select("chemsuite/tools/align/tool.py") == {
-        "tests/tools/align/test_tool.py",
-        "tests/app/test_registry.py",  # it goes through every registered tool
+    assert select("chemsuite/apps/table/tools/align/tool.py") == {
+        "tests/apps/table/tools/align/test_tool.py",
+        "tests/ui/test_registry.py",  # it goes through every registered tool
     }
 
 
@@ -107,10 +111,10 @@ def test_test_data_selects_the_tests_that_name_it(select):
 
 
 def test_the_main_window_reaches_tests_through_their_helpers_and_conftests(select):
-    assert select("chemsuite/app/window.py") == {
-        "tests/app/test_window.py",
-        "tests/app/test_registry.py",
-        "tests/tools/align/test_tool.py",
+    assert select("chemsuite/ui/window.py") == {
+        "tests/ui/test_window.py",
+        "tests/ui/test_registry.py",
+        "tests/apps/table/tools/align/test_tool.py",
     }
 
 

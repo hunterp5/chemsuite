@@ -1,6 +1,6 @@
 # Annotate F3: kinase conformation, measured (2026-12-10)
 
-**Engine:** `chemsuite/macromolecule/families/conformation.py`. **Bench:**
+**Engine:** `chemsuite/apps/viewer/families/conformation.py`. **Bench:**
 `scripts/review/conformation_bench.py`.
 
 **Method.** The criteria are Modi & Dunbrack's (PNAS 2019), implemented from the paper, with no

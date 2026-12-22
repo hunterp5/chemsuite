@@ -14,9 +14,10 @@ its rules override general style advice.
 2. Read each touched file in context, not just the hunk.
 3. Check the project rules:
    - tools use the app only through `ToolContext`: no `.column(`, `slots_of(`, `.mol(` or
-     direct table writes in `chemsuite/tools`;
-   - Qt-free packages (`core`, `analysis`, `sketch`, `ionisation`, `protein` outside
-     `macromolecule/ui`) import no Qt or app code;
+     direct table writes in `chemsuite/apps/table/tools`;
+   - applications (`apps/table`, `apps/viewer`) never import each other, nor shared code (`ui`,
+     `chem`, `core`, `bridge`) an application; what is not in `QT_PARTS`
+     (`tests/test_import_boundaries.py`) imports no Qt or window code;
    - no new `getattr`/`hasattr`, `except Exception` or `type: ignore`; no file pushed past its
      line budget (`tests/test_architecture.py`);
    - dialogs and panels have no helper text: explanations go in tooltips, and the only text

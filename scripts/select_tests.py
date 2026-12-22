@@ -18,8 +18,8 @@
 A test file is selected when it changed, when it imports (directly or through other chemsuite
 modules) a module that changed, or when it sits in the test folder that mirrors a changed
 package. Only import statements count, at any depth in a file: the tool registry
-(``chemsuite.tools.TOOL_MODULES``) names tools as strings, so a tool's change reaches its own
-tests and the tests that go through every registered tool, not every test that opens a main
+(``chemsuite.apps.table.tools.TOOL_MODULES``) names tools as strings, so a tool's change reaches its
+own tests and the tests that go through every registered tool, not every test that opens a main
 window. A changed data file also selects the tests that name it. A change that can affect every
 test (pytest settings, shared fixtures, the CI workflow) or a file that does not parse selects
 everything.
@@ -57,7 +57,7 @@ EVERYTHING = {
     ".github/workflows/ci.yml",
 }
 TREES = ("chemsuite/", "tests/")
-# how a test reaches every tool in chemsuite.tools.TOOL_MODULES
+# how a test reaches every tool in chemsuite.apps.table.tools.TOOL_MODULES
 REGISTRY_WORDS = {
     "registered_tools",
     "TOOL_MODULES",
@@ -194,7 +194,7 @@ def select(changed: list[str]) -> list[str] | None:
     data = {Path(n).name for n in changed if not n.endswith(".py") and n.startswith(TREES)}
     touched |= mentioning(sources, data)
     # a tool's module is loaded by name: the tests that go through every registered tool
-    if any(m.startswith("chemsuite.tools.") for m in touched):
+    if any(m.startswith("chemsuite.apps.table.tools.") for m in touched):
         touched |= mentioning(sources, REGISTRY_WORDS)
     affected = spread(touched, imported_by)
     selected = set(ALWAYS)

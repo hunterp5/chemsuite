@@ -19,7 +19,7 @@
 Runs in the app's own venv -- scikit-learn is already a dependency, a fit takes seconds,
 and the pivot away from the graph network took training out of WSL and off the GPU.
 
-**The features come from the app**, ``chemsuite.metabolism.features``, not from a copy
+**The features come from the app**, ``chemsuite.apps.table.metabolism.features``, not from a copy
 kept here: training and prediction then cannot drift apart, which is the usual way a
 model that measured well ships badly.
 
@@ -45,7 +45,7 @@ Only the grouped numbers are quoted.
 Typical use::
 
     python scripts/som/train_gbm.py                       # measure, 10 seeds
-    python scripts/som/train_gbm.py --export chemsuite/metabolism/data/som_gbm.npz
+    python scripts/som/train_gbm.py --export chemsuite/apps/table/metabolism/data/som_gbm.npz
 """
 
 from __future__ import annotations
@@ -61,8 +61,8 @@ from rdkit import Chem, RDLogger
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import average_precision_score, matthews_corrcoef
 
-from chemsuite.metabolism import ISOFORMS
-from chemsuite.metabolism.features import (
+from chemsuite.apps.table.metabolism import ISOFORMS
+from chemsuite.apps.table.metabolism.features import (
     DOMAIN_RADII,
     FEATURE_NAMES,
     atom_block,

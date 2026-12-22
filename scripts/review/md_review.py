@@ -28,7 +28,7 @@ reviews measure the same preparations — then solvated, heated, equilibrated an
 
 Trajectories are written to ``out/md/<ID>.dcd`` stripped to the complex: the water is what makes
 a frame large, and nothing measured here needs it. What is measured is the complex, with its
-rigid drift taken out (:mod:`chemsuite.macromolecule.simulate.analyse`) — an unrestrained
+rigid drift taken out (:mod:`chemsuite.apps.viewer.simulate.analyse`) — an unrestrained
 complex translates and tumbles, so an unfitted RMSD measures Brownian motion rather than structure.
 
 An entry chemsuite refuses by design (a metal site, a covalent ligand, a glycan) is recorded as
@@ -97,7 +97,7 @@ def protocol(produce_ps: float):
     ``--metals plain`` (or another of ``dynamics.METAL_MODELS``) models every metal site with
     that model, validated or not and a ligand on it or not: D6, stage 2's measurement of what
     a model does with nothing holding the site."""
-    from chemsuite.macromolecule.simulate.dynamics import METAL_MODELS, MODEL, MdSpec
+    from chemsuite.apps.viewer.simulate.dynamics import METAL_MODELS, MODEL, MdSpec
 
     model = _option("--metals")
     if model and model not in METAL_MODELS:
@@ -115,20 +115,20 @@ def protocol(produce_ps: float):
 
 def _one(worker, pdb_id: str, ccd, ligand_model, produce_ps: float) -> dict:
     """Prepare, minimise, solvate and run one entry; its numbers."""
-    from chemsuite.macromolecule.prepare.pipeline import Options, prepare
-    from chemsuite.macromolecule.simulate import build
-    from chemsuite.macromolecule.simulate.analyse import motion
-    from chemsuite.macromolecule.simulate.dynamics import RESTRAIN
-    from chemsuite.macromolecule.simulate.minimise import free_atoms, metal_contacts, minimise
-    from chemsuite.macromolecule.simulate.solvate import SolvationSpec
-    from chemsuite.macromolecule.simulate.spec import (
+    from chemsuite.apps.viewer.prepare.pipeline import Options, prepare
+    from chemsuite.apps.viewer.simulate import build
+    from chemsuite.apps.viewer.simulate.analyse import motion
+    from chemsuite.apps.viewer.simulate.dynamics import RESTRAIN
+    from chemsuite.apps.viewer.simulate.minimise import free_atoms, metal_contacts, minimise
+    from chemsuite.apps.viewer.simulate.solvate import SolvationSpec
+    from chemsuite.apps.viewer.simulate.spec import (
         EXPLICIT,
         TRANSITION_METALS,
         ForceFieldSpec,
         MinimiseSettings,
     )
-    from chemsuite.macromolecule.simulate.trajectory import frames
-    from chemsuite.macromolecule.structure.model import LIGAND
+    from chemsuite.apps.viewer.simulate.trajectory import frames
+    from chemsuite.apps.viewer.structure.model import LIGAND
 
     numbers: dict = {"id": pdb_id}
     try:
@@ -358,7 +358,7 @@ def minimised() -> list[str]:
 
 
 def run() -> None:
-    from chemsuite.macromolecule.structure.components import CcdCache
+    from chemsuite.apps.viewer.structure.components import CcdCache
 
     NUMBERS.mkdir(parents=True, exist_ok=True)
     produce_ps = float(_option("--ps", str(PRODUCE_PS)))

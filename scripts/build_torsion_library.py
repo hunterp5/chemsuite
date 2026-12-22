@@ -53,10 +53,10 @@ from rdkit import Chem, rdBase
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from chemsuite.torsions import histogram  # noqa: E402
-from chemsuite.torsions.bonds import dihedrals, torsions  # noqa: E402
-from chemsuite.torsions.keys import LEVELS  # noqa: E402
-from chemsuite.torsions.library import Library  # noqa: E402
+from chemsuite.chem.torsions import histogram  # noqa: E402
+from chemsuite.chem.torsions.bonds import dihedrals, torsions  # noqa: E402
+from chemsuite.chem.torsions.keys import LEVELS  # noqa: E402
+from chemsuite.chem.torsions.library import Library  # noqa: E402
 
 ORGANIC = {1, 5, 6, 7, 8, 9, 14, 15, 16, 17, 34, 35, 53}
 MIN_HEAVY = 4

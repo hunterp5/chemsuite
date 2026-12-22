@@ -37,7 +37,7 @@ comparators here are a header parser and a writer written from the MRC2014 speci
 value at every point is known. mrcfile and scikit-image were considered and are not needed.
 
 ``measure`` times ``look.surface.surface_nets`` alone (gate 5's whole pipeline is V1's
-``density.contour``, tested in ``tests/macromolecule/density``).
+``density.contour``, tested in ``tests/apps/viewer/density``).
 """
 
 from __future__ import annotations
@@ -333,7 +333,7 @@ def _precheck(path: Path) -> str:
 def _contour_times(array: np.ndarray, step: np.ndarray, level: float) -> dict:
     """Median seconds to contour the whole map, and a box CARVE Å each way around its middle
     (wrapping, as an X-ray cell does)."""
-    from chemsuite.macromolecule.look.surface import surface_nets
+    from chemsuite.apps.viewer.look.surface import surface_nets
 
     half = np.ceil(CARVE / step).astype(int)
     middle = np.array(array.shape) // 2

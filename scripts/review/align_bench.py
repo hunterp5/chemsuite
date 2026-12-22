@@ -187,7 +187,7 @@ def run(bench: str, method: str, only: list[str], half: str, label: str, options
 
 def _run_chemsuite(inp: Path, out: Path, options: dict) -> float:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from chemsuite.macromolecule.align import msa  # built in A2
+    from chemsuite.apps.viewer.align import msa  # built in A2
 
     seqs = read_fasta(inp)
     start = time.perf_counter()

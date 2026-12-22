@@ -1,0 +1,198 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+"""One dialog for the MedChem plots: compute what is missing, classify, then plot."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+import numpy as np
+from PySide6.QtWidgets import QCheckBox, QComboBox
+
+from chemsuite.apps.table.analysis import medchem_space as ms
+from chemsuite.apps.table.descriptors.catalog import CATALOG, PKA_KEYS
+from chemsuite.apps.table.descriptors.compute import compute_descriptors, pool_min_rows
+from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.plotting.data import numbers
+from chemsuite.apps.table.tools.shared.rows import activity_combo
+from chemsuite.core.table.columns import NumberColumn
+from chemsuite.core.wording import plural
+from chemsuite.ui.widgets.dialogs import ToolDialog
+
+LIPE_COLUMN = "LipE"
+
+
+@dataclass(frozen=True)
+class Kind:
+    title: str
+    keys: tuple[str, ...]  # descriptors the plot needs
+    x: str  # descriptor key on X ("" for the activity)
+    y: str
+    column: str  # the classification (or LipE) column written
+    about: str
+
+
+KINDS = {
+    "boiled_egg": Kind(
+        "BOILED-Egg",
+        ("TPSA_SP", "MolLogP"),
+        "TPSA_SP",
+        "MolLogP",
+        "BOILED-Egg",
+        "Compounds in the white are predicted to be absorbed from the gut; in the yolk, also to "
+        "cross the blood-brain barrier (Daina & Zoete 2016). Writes a BOILED-Egg column.",
+    ),
+    "golden_triangle": Kind(
+        "Golden Triangle",
+        ("MolLogP", "MolWt"),
+        "MolLogP",
+        "MolWt",
+        "Golden Triangle",
+        "Compounds inside the triangle tend to combine good permeability with low clearance "
+        "(Johnson et al. 2009; drawn with cLogP for logD). Writes a Golden Triangle column.",
+    ),
+    "lipe": Kind(
+        "Lipophilic Efficiency",
+        ("MolLogP",),
+        "MolLogP",
+        "",
+        LIPE_COLUMN,
+        "LipE = pActivity − cLogP: potency gained without adding lipophilicity. Dashed lines "
+        "mark LipE 3, 5 and 7. Writes a LipE column.",
+    ),
+}
+
+
+def title_of(key: str) -> str:
+    return CATALOG[key].title
+
+
+class MedChemPlotDialog(ToolDialog):
+    def __init__(self, ctx: ToolContext, kind: str) -> None:
+        self.kind_key = kind
+        self.kind = KINDS[kind]
+        super().__init__(ctx.parent, self.kind.title, guide="medchem-plots")
+        self.ctx = ctx
+        self.plot = None
+        inputs = self.section("Input")
+        self.structure = QComboBox()
+        self.structure.addItems(ctx.structure_columns())
+        default = ctx.default_structure_column()
+        if default:
+            self.structure.setCurrentText(default)
+        inputs.row("Structures", self.structure)
+        self.activity = activity_combo(ctx)
+        if kind == "lipe":
+            inputs.row("pActivity", self.activity, help="Potency as a p-value: pIC50, pKi…")
+        more = self.section("More Options", collapsed=True)
+        self.recalculate = QCheckBox("Recalculate existing columns")
+        more.row(
+            "Descriptors",
+            self.recalculate,
+            help="Descriptors the plot needs are calculated only when they are not already "
+            "columns; tick to calculate them again.",
+        )
+        self.primary.setToolTip(self.kind.about)
+        for signal in (
+            self.recalculate.toggled,
+            self.structure.currentIndexChanged,
+            self.activity.currentIndexChanged,
+        ):
+            signal.connect(lambda *_: self.refresh())
+        self.refresh()
+
+    def missing(self) -> list[str]:
+        table = self.ctx.table
+        if self.recalculate.isChecked():
+            return list(self.kind.keys)
+        return [k for k in self.kind.keys if title_of(k) not in table]
+
+    def problem(self) -> str:
+        if not self.structure.currentText():
+            return "There is no structure column."
+        if self.kind_key == "lipe" and not self.activity.currentText():
+            return "There is no number column for activity (pIC50, pKi…)."
+        return ""
+
+    def verb(self) -> str:
+        return "Plot"
+
+    def run(self):
+        ctx = self.ctx
+        keys = self.missing()
+        if not keys:
+            self.finish()
+            return None
+        oids = ctx.table.oids.copy()
+        cells = ctx.flat_structure_inputs(self.structure.currentText(), oids)  # 2D only
+        pka = bool(PKA_KEYS.intersection(keys))
+        use_pool = len(cells) >= pool_min_rows(pka)
+
+        def work(job):
+            return compute_descriptors(
+                cells,
+                keys,
+                executor=ctx.process_pool() if use_pool else None,
+                progress=job.report,
+                cancel=job.cancel_token,
+            )
+
+        def done(columns) -> None:
+            finished = len(next(iter(columns.values())))  # fewer after a cancel
+            ctx.apply_results(
+                {title_of(k): (oids[:finished], columns[k]) for k in keys},
+                label=f"Calculate {plural(len(keys), 'descriptor')}",
+            )
+            if finished == len(oids):  # classify and plot only a complete set
+                self.finish()
+
+        return ctx.run("Calculating descriptors…", work, done, keep_partial=True)
+
+    def finish(self):
+        """Write the classification column and open the plot."""
+        ctx = self.ctx
+        table = ctx.table
+        kind = self.kind
+        oids = table.oids.copy()
+        x_name = title_of(kind.x)
+        if self.kind_key == "lipe":
+            y_name = self.activity.currentText()
+            values = ms.lipe(numbers(table, y_name, oids), numbers(table, x_name, oids))
+            result = NumberColumn.from_floats(values, 2)
+        else:
+            y_name = title_of(kind.y)
+            x, y = numbers(table, x_name, oids), numbers(table, y_name, oids)
+            result = (
+                ms.boiled_egg(x, y) if self.kind_key == "boiled_egg" else ms.golden_triangle(x, y)
+            )
+        names = ctx.apply_results({kind.column: (oids, result)}, label=kind.title)
+        column = names[kind.column]
+        self.plot = ctx.open_tool("scatter")
+        self.plot.set_spec(kind=self.kind_key, y=y_name, color=column)  # X is the kind's
+        ctx.show_message(self.summary(column, oids))
+        return self.plot
+
+    def summary(self, column: str, oids: np.ndarray) -> str:
+        table = self.ctx.table
+        if self.kind_key == "lipe":
+            values = numbers(table, column, oids)
+            good = int(np.sum(values >= 5))
+            return f"Found {plural(good, 'compound')} with LipE ≥ 5 in “{column}”"
+        labels = table.column(column).displays(table.slots_of(oids))
+        counts = {label: labels.count(label) for label in sorted(set(labels)) if label}
+        return f"Classified {plural(len(oids), 'row')} by {self.kind.title}: " + ", ".join(
+            f"{k} {v:,}" for k, v in counts.items()
+        )

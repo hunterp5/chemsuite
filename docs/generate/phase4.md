@@ -9,12 +9,12 @@ What landed:
 
 | Where | What |
 |---|---|
-| `generate/tune.py` | `TuneOptions`, the transfer-learning config, the seeded split, `epoch_of`/`best_epoch_of` |
-| `generate/runner.py` | `tune()`: the two `.smi` files, progress by epoch, the model kept, the checkpoints cleaned up, `Cancelled(partial)` |
-| `generate/config.py`, `stage.py` | a `model` override: sampling reads it, a campaign *trains* it while the stock prior stays the anchor |
-| `tools/generate/models.py` | the fine-tuned models as a document part — by path, never in the document |
-| `tools/generate/tune_dialog.py` | Design ▸ Fine-tune… |
-| `tools/generate/models_panel.py`, `model_row.py` | the Models pane, and the Model row Generate and Optimize share |
+| `apps/table/generate/tune.py` | `TuneOptions`, the transfer-learning config, the seeded split, `epoch_of`/`best_epoch_of` |
+| `apps/table/generate/runner.py` | `tune()`: the two `.smi` files, progress by epoch, the model kept, the checkpoints cleaned up, `Cancelled(partial)` |
+| `apps/table/generate/config.py`, `stage.py` | a `model` override: sampling reads it, a campaign *trains* it while the stock prior stays the anchor |
+| `apps/table/tools/generate/models.py` | the fine-tuned models as a document part — by path, never in the document |
+| `apps/table/tools/generate/tune_dialog.py` | Design ▸ Fine-tune… |
+| `apps/table/tools/generate/models_panel.py`, `model_row.py` | the Models pane, and the Model row Generate and Optimize share |
 
 ## 1. Measured against the real install
 

@@ -37,8 +37,8 @@ catches gross mistakes, and it is labelled as what it is wherever it is quoted.
 
 The baseline is a plain ``HistGradientBoostingRegressor``, which is what the engine's own zoo
 would reach for and which needs nothing that is still being written. ``--engine`` additionally
-runs chemsuite's Auto QSAR engine (``chemsuite/qsar``) over the same pool and folds, which both
-measures what the full search adds and exercises that engine on a real, messy dataset.
+runs chemsuite's Auto QSAR engine (``chemsuite/apps/table/qsar``) over the same pool and folds,
+which both measures what the full search adds and exercises that engine on a real, messy dataset.
 """
 
 from __future__ import annotations
@@ -105,11 +105,11 @@ def pool_for(data: Data) -> tuple[np.ndarray, tuple[str, ...]]:
     Both come from the app's own code, so a feature here means the same number the table's
     Calculate Descriptors and similarity tools would give. Predicted pKa is deliberately left
     out: it costs seconds per molecule against microseconds for the rest, and
-    ``qsar/recipe.py`` excludes it from its default pool for that reason.
+    ``apps/table/qsar/recipe.py`` excludes it from its default pool for that reason.
     """
-    from chemsuite.analysis import fingerprints as fp
-    from chemsuite.descriptors.compute import compute_descriptors
-    from chemsuite.qsar.recipe import default_descriptors
+    from chemsuite.apps.table.analysis import fingerprints as fp
+    from chemsuite.apps.table.descriptors.compute import compute_descriptors
+    from chemsuite.apps.table.qsar.recipe import default_descriptors
 
     cells = list(data.smiles)
     keys = default_descriptors()
@@ -129,7 +129,7 @@ def scaffold_folds(data: Data, rows: np.ndarray, folds: int, seed: int) -> list[
     Largest group first into the emptiest fold, which keeps the folds even while keeping every
     scaffold whole; acyclic rows have no scaffold to share and are dealt one at a time.
     """
-    from chemsuite.qsar.splits import scaffold_groups
+    from chemsuite.apps.table.qsar.splits import scaffold_groups
 
     groups = scaffold_groups([data.mols[i] for i in rows])
     members: dict[str, list[int]] = {}
@@ -260,9 +260,9 @@ def report(results: dict[str, dict[str, object]], outside: dict[str, dict[str, f
 
 def through_engine(data: Data, x: np.ndarray, names: tuple[str, ...], isoform: str) -> None:
     """The same pool and target through chemsuite's Auto QSAR engine, for comparison."""
-    from chemsuite.qsar import search
-    from chemsuite.qsar.recipe import Recipe
-    from chemsuite.qsar.splits import scaffold_groups
+    from chemsuite.apps.table.qsar import search
+    from chemsuite.apps.table.qsar.recipe import Recipe
+    from chemsuite.apps.table.qsar.splits import scaffold_groups
 
     rows = data.rows_for(isoform, "train")
     recipe = Recipe(

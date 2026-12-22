@@ -1,7 +1,7 @@
 # A unified Similarity Search (plan approved 2026-11-16)
 
 > **Superseded in part, 2026-12-21.** Everything below was built, and the engine
-> (`chemsuite/similarity`) is unchanged — it still runs several methods, and their
+> (`chemsuite/apps/table/similarity`) is unchanged — it still runs several methods, and their
 > consensus, in one call. What changed is the dialog: the one combined Search… entry was
 > split into **one dialog per method** under Chemistry ▸ Similarity (Fingerprint,
 > Pharmacophore ▸ Gobbi 2D, Substructure, 3D Shape), so each method's settings are in
@@ -13,7 +13,7 @@
 
 Similarity Search… today scores rows against one structure (or the nearest selected row) with
 one 2D fingerprint. Superposition now gives chemsuite shape, shape + features and field scoring
-(`chemsuite/superpose`). ROADMAP §6 names "3D similarity on the same engine" as next. The goal
+(`chemsuite/apps/table/superpose`). ROADMAP §6 names "3D similarity on the same engine" as next. The goal
 is one tool that finds similar chemical matter in several ways and in two places:
 
 - **Where it searches:** the open table, or a library file (SDF or SMILES, such as a vendor
@@ -30,18 +30,18 @@ is one tool that finds similar chemical matter in several ways and in two places
 
 ## Architecture
 
-There is a new **Qt-free engine package, `chemsuite/similarity/`**, added to `QT_FREE` in
-`tests/test_import_boundaries.py`. It follows `chemsuite/superpose`'s shape:
-model / methods / run. The tool UI stays in `chemsuite/tools/similarity/`. The tool reaches the
+There is a new **Qt-free engine package, `chemsuite/apps/table/similarity/`**, added to `QT_FREE` in
+`tests/test_import_boundaries.py`. It follows `chemsuite/apps/table/superpose`'s shape:
+model / methods / run. The tool UI stays in `chemsuite/apps/table/tools/similarity/`. The tool reaches the
 app only through `ToolContext`: `structure_inputs`, `run(keep_partial=True)`, `apply_results`,
 `open_table`, `workers_for`, `cache_folder`.
 
 ```
-chemsuite/similarity/
+chemsuite/apps/table/similarity/
   model.py        Reference(mol, name), Method specs (frozen dataclasses), Search settings,
                   score column names, LOWER_IS_BETTER; validation in __post_init__ (as superpose)
   fingerprint.py  wraps analysis.fingerprints; Tversky; several references
-  substructure.py MCS Tanimoto (rdFMCS, timeout) and scaffold match (descriptors/scaffold.py)
+  substructure.py MCS Tanimoto (rdFMCS, timeout) and scaffold match (apps/table/descriptors/scaffold.py)
   pharmacophore.py Gobbi 2D pharmacophore fingerprint (RDKit Pharm2D), folded to fixed bits
   shape3d.py      delegates to superpose (shape, shape + features, field), best over references
   fusion.py       per-row fusion over references (max | mean); consensus over methods
@@ -52,22 +52,22 @@ chemsuite/similarity/
 
 ### Reuse, not rewrite
 
-- **2D:** `analysis/fingerprints.py` already has `KINDS`, `compute_fingerprints`,
+- **2D:** `apps/table/analysis/fingerprints.py` already has `KINDS`, `compute_fingerprints`,
   `FingerprintCache`/`cache_for` (table rows), `similarity`, `max_similarity`/`_best`
   (nearest of many references) and `from_counts`/`at_least`.
   - Add **Tversky (α, β)** to `from_counts` and `at_least`.
   - Add a **`pharm2d`** `FingerprintKind` (Gobbi, folded to 4096 bits), so pharmacophore 2D
     rides on the same packed, BLAS-tiled path, with no new similarity code.
-- **3D:** `superpose/run.py` has `prepare_reference`, `probe_of` (generates conformers for 2D
+- **3D:** `apps/table/superpose/run.py` has `prepare_reference`, `probe_of` (generates conformers for 2D
   rows), `superpose_one`, the `ALIGNERS` and `Fit.scores`.
   - Add one engine function, `best_over_references(mol, refs, settings) -> (ref_index, Fit)`.
     It prepares each reference once per chunk and generates the probe's conformers once for
     all references. The Superpose dialog is unchanged.
   - Keeping poses: lift the "write superposed column + reference asset" code out of
-    `tools/superpose/dialog.py` into a small shared helper both tools call (`blob_with_reference`,
+    `apps/table/tools/superpose/dialog.py` into a small shared helper both tools call (`blob_with_reference`,
     `PutAsset`), so the Browser shows the reference as it does today.
-- **Scaffolds:** `chemsuite/descriptors/scaffold.py` (Bemis–Murcko and generic).
-- **Files:** `io/load.read_batches` (streamed), `io/load.TableBuilder` to build the hits
+- **Scaffolds:** `chemsuite/apps/table/descriptors/scaffold.py` (Bemis–Murcko and generic).
+- **Files:** `chem/io/load.read_batches` (streamed), `chem/io/load.TableBuilder` to build the hits
   table, `ctx.open_table(table, message)` to open it as a new document.
 - **UI kit:** `ToolDialog`, `Section.row(help=…)`, `RowsChoice`, `Segmented`, `inline`,
   `follow_rows`. `FeatureChooser`'s fingerprint combo (`tools/similarity/common.py`) and the
@@ -120,27 +120,27 @@ The dialog is split to stay well under 1,000 lines: `search.py` (dialog), `refer
 
 ## Phases (each a commit on `dev`, targeted tests + architecture/boundaries per step)
 
-1. **Engine, 2D:** `similarity/model.py`, `fingerprint.py`, `fusion.py`, `run.score_cells`;
-   Tversky; the `pharm2d` kind. Tests in `tests/similarity/`: identity = 1, Tversky
+1. **Engine, 2D:** `apps/table/similarity/model.py`, `fingerprint.py`, `fusion.py`, `run.score_cells`;
+   Tversky; the `pharm2d` kind. Tests in `tests/apps/table/similarity/`: identity = 1, Tversky
    asymmetry, several-reference max/mean, consensus ranks, Cancelled partial.
 2. **Substructure:** MCS Tanimoto (timeout), scaffold and generic scaffold; the prefilter.
    Tests on known pairs.
-3. **3D:** `fits_over_references` in `superpose/run.py` (one embedding for all the
-   references) and `similarity/shape3d.py`. **Done 2026-11-16:** shape, shape + features and
+3. **3D:** `fits_over_references` in `apps/table/superpose/run.py` (one embedding for all the
+   references) and `apps/table/similarity/shape3d.py`. **Done 2026-11-16:** shape, shape + features and
    field, fused over the references as the search asks, with a flat reference turned away up
    front by `check_references`. Tests: a molecule against itself scores highest, the best of
    two references is chosen, stored conformers give exactly Superpose's score, and the
    superpose tests still pass. **Keeping the aligned poses moved to phase 5**: it needs the
    worker to carry the winning conformer and the reference's asset id, which belongs with the
-   dialog's Keep Aligned Poses option and the helper lifted out of `tools/superpose/dialog.py`.
+   dialog's Keep Aligned Poses option and the helper lifted out of `apps/table/tools/superpose/dialog.py`.
 4. **File screening:** `screen_file` with the heap, two stages and the hits `Table`. Tests on a
    small SDF and SMILES file in `tmp_path`: top K is exact, the threshold works, and cancel
    keeps the hits so far.
 5. **Dialog, and the aligned poses:** the shared pose-writing helper out of
-   `tools/superpose/dialog.py` (`blob_with_reference`, `PutAsset`), the 3D worker carrying the
+   `apps/table/tools/superpose/dialog.py` (`blob_with_reference`, `PutAsset`), the 3D worker carrying the
    winning pose, and Keep Aligned Poses writing "<column> superposed" so the Browser shows the
-   reference. Then replace `tools/similarity/search.py`, update `tool.py` and its tip, and update
-   `tests/tools/similarity/test_similarity_ui.py` (table run, several references, the file run
+   reference. Then replace `apps/table/tools/similarity/search.py`, update `tool.py` and its tip, and update
+   `tests/apps/table/tools/similarity/test_similarity_ui.py` (table run, several references, the file run
    opens a document, keep poses). Update `docs/USER_GUIDE.md` (Similarity Search section;
    keep the `similarity-search` anchor) and ROADMAP §6 (3D similarity done). Before/after
    screenshots of the dialog. **Done 2026-11-17:** the
@@ -187,10 +187,10 @@ Possible options later:
 
 ## Verification
 
-- Per phase: `pytest tests/similarity tests/superpose tests/analysis/test_fingerprints*.py
-  tests/tools/similarity tests/test_architecture.py tests/test_import_boundaries.py`, plus
+- Per phase: `pytest tests/apps/table/similarity tests/apps/table/superpose tests/apps/table/analysis/test_fingerprints*.py
+  tests/apps/table/tools/similarity tests/test_architecture.py tests/test_import_boundaries.py`, plus
   `ruff check` / `ruff format` on the touched paths.
-- At the end: the full suite once, since `analysis/fingerprints.py` and `superpose/run.py` are
+- At the end: the full suite once, since `apps/table/analysis/fingerprints.py` and `apps/table/superpose/run.py` are
   shared, and say so.
 - In the app (run skill):
   - Search a sample table by ECFP4 + 3D Shape against two references: Consensus and Nearest

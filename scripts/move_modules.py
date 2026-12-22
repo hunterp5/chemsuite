@@ -19,7 +19,8 @@
     python scripts/move_modules.py MOVES [--dry-run]
 
 *MOVES* is a text file of ``old new`` lines (repo-relative files or folders; ``#`` starts a
-comment). Then, in ``chemsuite``, ``tests`` and ``scripts``:
+comment), moved in that order: where a file goes elsewhere than its folder, name the file first.
+Then, in ``chemsuite``, ``tests`` and ``scripts``:
 
 - ``from ... import`` statements, absolute or relative, are rewritten to the new places. A name
   that is a module (``from chemsuite.app import theme``) follows its own module, so one import
@@ -27,8 +28,8 @@ comment). Then, in ``chemsuite``, ``tests`` and ``scripts``:
   package; a renamed module keeps its old name in the importing file (``import x as old``).
 - The same for an import on a line of its own inside a string (a script run in a subprocess).
 - Dotted names (``"chemsuite.app.jobs.Job"``, ``import chemsuite.app.jobs``) and paths
-  (``chemsuite/app/main_window.py``) are rewritten anywhere in the code, in ``pyproject.toml``
-  and in the Markdown docs.
+  (``chemsuite/app/main_window.py``), of ``chemsuite`` and ``tests``, are rewritten anywhere in the
+  code, in the Markdown docs and in the other files that name them (``TEXT_FILES``).
 
 Run ``ruff check --fix`` and ``ruff format`` on the touched files afterwards: rewritten imports
 are written one per line and left for ruff to sort and wrap.
@@ -39,6 +40,7 @@ from __future__ import annotations
 import argparse
 import ast
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -46,10 +48,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SELF = Path(__file__).resolve().relative_to(ROOT)  # its examples are not references
 CODE_ROOTS = ("chemsuite", "tests", "scripts")
-TEXT_FILES = ("pyproject.toml", "CLAUDE.md", "HANDOFF.md", "README.md")
-DOTTED = re.compile(r"(?<![\w.])chemsuite(?:\.[A-Za-z_]\w*)+")
+TEXT_FILES = (
+    "pyproject.toml",
+    "CLAUDE.md",
+    "HANDOFF.md",
+    "README.md",
+    ".gitattributes",
+    ".github/workflows/ci.yml",
+    *(f".claude/agents/{p.name}" for p in sorted((ROOT / ".claude" / "agents").glob("*.md"))),
+)
+DOTTED = re.compile(r"(?<![\w.])(?:chemsuite|tests)(?:\.[A-Za-z_]\w*)+")
 QUOTED_IMPORT = re.compile(r"^\s*from chemsuite[\w.]* import [\w ,]+$")
-SLASHED = re.compile(r"(?<![\w/])chemsuite(?:/[A-Za-z_]\w*)+(?:\.py)?")
+SLASHED = re.compile(r"(?<![\w/])(?:chemsuite|tests)(?:/[A-Za-z_]\w*)+(?:\.py)?")
 
 
 def module_of(path: Path) -> str:
@@ -85,10 +95,10 @@ def file_moves(moves: list[tuple[Path, Path]], files: list[Path]) -> dict[Path, 
         if (ROOT / old).is_dir():
             for f in files:
                 if f.is_relative_to(old):
-                    out[f] = new / f.relative_to(old)
+                    out.setdefault(f, new / f.relative_to(old))
         elif (ROOT / old).is_file():
             if old.suffix == ".py":
-                out[old] = new
+                out.setdefault(old, new)
         else:
             sys.exit(f"nothing to move at {old}")
     return out
@@ -244,6 +254,9 @@ def main() -> None:
         print(f"edit  {f}")
     if args.dry_run:
         return
+    for root in CODE_ROOTS:  # numba's compiled code there names the modules it was made for
+        for cache in [*(ROOT / root).rglob("__pycache__")]:
+            shutil.rmtree(cache)
     for old, new in moves:
         (ROOT / new).parent.mkdir(parents=True, exist_ok=True)
         subprocess.run(["git", "mv", str(old), str(new)], cwd=ROOT, check=True)

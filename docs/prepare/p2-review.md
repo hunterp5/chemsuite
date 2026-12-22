@@ -1,7 +1,7 @@
 # Protein preparation P2: titration (2026-11-12)
 
 Plan: [`docs/PREPARE_PLAN.md`](../PREPARE_PLAN.md); P1: [`p1-review.md`](p1-review.md). Code:
-`chemsuite/macromolecule/prepare/` (`sites`, `energy`, `populations`, `solve`, `pipeline`). The
+`chemsuite/apps/viewer/prepare/` (`sites`, `energy`, `populations`, `solve`, `pipeline`). The
 benchmark is `scripts/review/pkad_review.py`.
 
 **Outcome:** P2 works end to end and reaches PROPKA's accuracy on experimental pKa values. It
@@ -85,7 +85,7 @@ RMSE in pH units (share within 1 unit):
 | Tyr | test | 0.82 | 0.87 | 0.39 |
 | Lys | test | 0.66 | 0.63 | 0.77 |
 
-- **Matching PROPKA** (test half): met, 1.32 against 1.33. `tests/macromolecule/test_bench_prepare.py`
+- **Matching PROPKA** (test half): met, 1.32 against 1.33. `tests/apps/viewer/test_bench_prepare.py`
   holds it.
   - **2026-11-18: metal-bound residues are left out.** P3's `coordination` term (a hydrogen
     near a metal ion costs 5 kcal/mol) puts a His on zinc at pKa 0, as it should be in the
@@ -129,5 +129,5 @@ default.
   Then refit, aiming to beat the null model and to turn titration on by default.
 - His with titration on: keep P1's orientation terms for the flip, titrate only the charge.
 - Titrate the C-terminus.
-- Bench and runs: `pytest -m bench tests/macromolecule/test_bench_prepare.py -s`;
+- Bench and runs: `pytest -m bench tests/apps/viewer/test_bench_prepare.py -s`;
   `pkad_review.py tables`, `fit`, `chemsuite`, `score`.

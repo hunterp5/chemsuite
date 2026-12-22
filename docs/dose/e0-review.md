@@ -155,5 +155,5 @@ What a chemist will see on these curves: a shallow, ill-determined curve can sti
 
 ## Next
 
-E1 (the engine, `chemsuite/doseresponse/`, tests in `tests/doseresponse/`) is done: the
+E1 (the engine, `chemsuite/apps/table/doseresponse/`, tests in `tests/apps/table/doseresponse/`) is done: the
 amendment to gate 1 was approved on 2026-12-11. E2, the Fit Curves tool, follows.

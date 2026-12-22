@@ -17,7 +17,7 @@ Measured 2026-12-01 on win32, Python 3.12.
 | 6BBU.cif | D7D | cdpkit | 9 | HYDROPHOBIC 4, H_BOND_ACCEPTOR 3, H_BOND_DONOR 2 | 20 | 0.16 |
 | 6BBU.cif | D7D | chemsuite | 4 | A 1, D 2, H 1 | 31 | 0.05 |
 
-The chemsuite rows are H1's `pharmacophore/receptor.py` (added 2026-12-01; the 0.54 s of the first
+The chemsuite rows are H1's `apps/viewer/pharmacophore/receptor.py` (added 2026-12-01; the 0.54 s of the first
 row is the import and the SMARTS compiling, which the four after it reuse). They are **fewer
 features by design**, which is the next section: interaction-only against CDPKit's whole ligand.
 Every one of them is an interaction `chem/interactions.find` reports, so the 4 hydrogen bonds of

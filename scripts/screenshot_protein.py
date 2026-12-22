@@ -41,13 +41,13 @@ def main(argv: list[str]) -> int:
     from PySide6.QtWidgets import QApplication
 
     app = QApplication([argv[0]])
-    from chemsuite.app.shell import theme
-    from chemsuite.app.shell.windows import ToolWindow
+    from chemsuite.apps.viewer.chem import ligands
+    from chemsuite.apps.viewer.structure import io
+    from chemsuite.apps.viewer.ui.panel import MacromoleculePanel
     from chemsuite.core.settings import DARK, LIGHT, Appearance
     from chemsuite.core.table import Asset, PutAsset, Table
-    from chemsuite.macromolecule.chem import ligands
-    from chemsuite.macromolecule.structure import io
-    from chemsuite.macromolecule.ui.panel import MacromoleculePanel
+    from chemsuite.ui.shell import theme
+    from chemsuite.ui.shell.windows import ToolWindow
 
     out = Path(argv[1])
     out.mkdir(parents=True, exist_ok=True)

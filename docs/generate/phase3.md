@@ -10,13 +10,13 @@ What landed:
 
 | Where | What |
 |---|---|
-| `generate/learn.py` | the per-step log line (`step_of`), and the summary CSV read back best-first (`read_learned`) |
-| `generate/runner.py` | `learn()`: the config, the objective, the seeds, progress, the curve, `Cancelled(partial)` |
-| `generate/stage.py` | `smiles_file` and `sample_strategy` for the seeded generators, an optional `[diversity_filter]`, and `limit` |
-| `generate/objective.py` | `choices_for`: what a dialog may offer, so a refusal is a last resort |
-| `tools/generate/campaign.py` | the campaigns as a document part |
-| `tools/generate/optimize_dialog.py`, `objective_grid.py` | Design ▸ Optimize… |
-| `tools/generate/campaign_panel.py`, `curve.py` | the Campaign pane and its score curve |
+| `apps/table/generate/learn.py` | the per-step log line (`step_of`), and the summary CSV read back best-first (`read_learned`) |
+| `apps/table/generate/runner.py` | `learn()`: the config, the objective, the seeds, progress, the curve, `Cancelled(partial)` |
+| `apps/table/generate/stage.py` | `smiles_file` and `sample_strategy` for the seeded generators, an optional `[diversity_filter]`, and `limit` |
+| `apps/table/generate/objective.py` | `choices_for`: what a dialog may offer, so a refusal is a last resort |
+| `apps/table/tools/generate/campaign.py` | the campaigns as a document part |
+| `apps/table/tools/generate/optimize_dialog.py`, `objective_grid.py` | Design ▸ Optimize… |
+| `apps/table/tools/generate/campaign_panel.py`, `curve.py` | the Campaign pane and its score curve |
 
 ## 1. The curve comes from the log, not from the CSV
 
@@ -94,7 +94,7 @@ special-cased; only the expectation is.
 
 ## 5. The pane does not own the run
 
-The campaigns are a document part (`tools/generate/campaign.py`), and the pane only draws them:
+The campaigns are a document part (`apps/table/tools/generate/campaign.py`), and the pane only draws them:
 
 - closing the pane does not stop a run, and reopening it picks the run back up — the part is a
   `QObject` whose `changed` signal the pane follows;
@@ -107,7 +107,7 @@ The campaigns are a document part (`tools/generate/campaign.py`), and the pane o
 
 ## 6. Tests, where REINVENT cannot be installed
 
-`tests/generate/fake.py`'s stub grew a `staged_learning` branch: it reads the config chemsuite
+`tests/apps/table/generate/fake.py`'s stub grew a `staged_learning` branch: it reads the config chemsuite
 wrote, logs REINVENT's real per-step line, appends a batch to `<prefix>_1.csv` each step and
 writes a checkpoint, with `FAKE_REINVENT_LEARN` choosing a clean run, a failure or a run that
 waits to be stopped. It still runs chemsuite's own `worker.SCRIPT`, so the protocol, the event

@@ -41,7 +41,7 @@ The total free energy of one assignment is
 `G = Σ_i G_intrinsic(i, s_i, pH) + Σ_i<j W(i, s_i, j, s_j) + Σ_i E_self(i, s_i)`:
 - **Intrinsic (solution) term.** For protein sites: `1.364·(pH − pKa_model)` per proton, from
   model pKa values. For ligand sites: MolGpKa's per-site pKa values
-  (`chemsuite/ionisation/molgpka.py`, `predict_sites`) plus a tautomer penalty. This is the
+  (`chemsuite/chem/ionisation/molgpka.py`, `predict_sites`) plus a tautomer penalty. This is the
   piece every open tool lacks: ligand states start from a real solution-pKa model.
 - **Environment (microenvironment) term.** A PROPKA-style empirical desolvation term from
   burial (atom counts in shells) applies to **every** site, protein and ligand alike, so a
@@ -62,7 +62,7 @@ The total free energy of one assignment is
 Output per site: chosen state, population, and the evidence (partners, ΔG to the next state).
 A site whose second state is within ~1 kcal/mol is marked **⚠ ambiguous**.
 
-## Pipeline (Qt-free, `chemsuite/macromolecule/prepare/`)
+## Pipeline (Qt-free, `chemsuite/apps/viewer/prepare/`)
 
 1. **Inspect**: altlocs (take the highest occupancy, or keep both as models); chain breaks;
    missing atoms and residues; non-standard residues; covalent links; metals; disulfides. Each
@@ -79,7 +79,7 @@ A site whose second state is within ~1 kcal/mol is marked **⚠ ambiguous**.
    to ≥2 partners) as candidate structural waters; others removed by choice.
 5. **Coupled state assignment** (the model above) at a chosen pH.
 6. **Relax**: superseded by [SIMULATE_PLAN.md](SIMULATE_PLAN.md) (2026-11-15): a staged,
-   restrained minimisation in OpenMM's own interpreter (`chemsuite/macromolecule/simulate`), no in-app tier;
+   restrained minimisation in OpenMM's own interpreter (`chemsuite/apps/viewer/simulate`), no in-app tier;
    skipped with a note when the worker is not configured.
 7. **Report**: every decision with its evidence; flips; ambiguous sites; buried unsatisfied
    donors/acceptors; clashes; net charge. Shown in the workbench as rows and drawn in the view
@@ -131,7 +131,7 @@ A site whose second state is within ~1 kcal/mol is marked **⚠ ambiguous**.
 
 ## Code layout
 
-- `chemsuite/macromolecule/prepare/` (Qt-free, imports `structure`, `chem`, `ionisation`; never Qt or
+- `chemsuite/apps/viewer/prepare/` (Qt-free, imports `structure`, `chem`, `ionisation`; never Qt or
   `core.table`):
   - `inspect.py`;
   - `repair.py`;
@@ -142,20 +142,20 @@ A site whose second state is within ~1 kcal/mol is marked **⚠ ambiguous**.
   - `solve.py`: clusters, DEE, branch-and-bound, MC populations;
   - `report.py`.
 
-  (No `relax.py`: minimisation lives in `chemsuite/macromolecule/simulate`, SIMULATE_PLAN.md.)
+  (No `relax.py`: minimisation lives in `chemsuite/apps/viewer/simulate`, SIMULATE_PLAN.md.)
 
   Each file stays under 1,000 lines.
 - `structure/edit.py`: add atoms and hydrogens as one undoable edit (`ProteinSession.edit`), so
   Prepare is a single undo step. Phase 4's "protonation states and flips by hand" reuses
   `sites.py` (set a site's state, re-solve its neighbours).
-- `macromolecule/ui`: a Prepare dialog on the kit (`ToolDialog`; Input: protein and ligands; Method:
+- `apps/viewer/ui`: a Prepare dialog on the kit (`ToolDialog`; Input: protein and ligands; Method:
   pH, waters, caps, relax; More Options folded), run as a background job that keeps nothing
   partial (it is a whole-structure result). The report goes in a panel registered as a `Part`.
 - Prepared state is saved with the document (workspace part).
-- `tools/macromolecule`: once prepared, a ligand row's structure can be updated to the bound state
+- `apps/viewer/commands`: once prepared, a ligand row's structure can be updated to the bound state
   chosen.
-- Tests: `tests/macromolecule/prepare/` (unit tests per module plus the named cases, using small local
-  fixtures), benchmark `tests/macromolecule/test_bench_prepare.py`.
+- Tests: `tests/apps/viewer/prepare/` (unit tests per module plus the named cases, using small local
+  fixtures), benchmark `tests/apps/viewer/test_bench_prepare.py`.
 
 ## Phases (each usable alone)
 
@@ -171,18 +171,18 @@ A site whose second state is within ~1 kcal/mol is marked **⚠ ambiguous**.
   off ([`prepare/p5-review.md`](prepare/p5-review.md)).
 - **P3**: ligand sites, waters and metals in the graph. The named cases pass. Populations and ⚠.
   Done 2026-11-13 (`ligand_sites.py`, `waters.py`, the named cases in
-  `tests/macromolecule/prepare/test_named_cases.py`).
-- **P4**: the UI. Done 2026-11-14: **Protein ▸ Prepare…** (`tools/macromolecule/prepare/prepare_dialog.py`)
+  `tests/apps/viewer/prepare/test_named_cases.py`).
+- **P4**: the UI. Done 2026-11-14: **Protein ▸ Prepare…** (`apps/viewer/commands/prepare/prepare_dialog.py`)
   with Input (protein), Method (pH, waters, repair, optimise) and a folded Titrate
   (Off / Pocket / All), run as a background job and applied as one undoable edit; the report
-  panel (`macromolecule/ui/report.py`), whose lines select their residue and which is saved with the
-  document (`macromolecule/workspace/reports.py`, under the protein workspace's `reports`). Titrating
+  panel (`apps/viewer/ui/report.py`), whose lines select their residue and which is saved with the
+  document (`apps/viewer/workspace/reports.py`, under the protein workspace's `reports`). Titrating
   the pocket alone now works (`pipeline._pocket`), and a rotor is reported only when its
   orientation makes a hydrogen bond and a different one was nearly as good: the free ones are
   counted in a line of their own, as the waters are.
   The **docking export** (Meeko PDBQT, an ensemble for ambiguous sites) moved to the docking
   plan, where the receptor is written. Done 2026-11-14 for a single receptor
-  (`macromolecule/dock/pdbqt.py`; residues Meeko does not know are left out and named in
+  (`apps/viewer/dock/pdbqt.py`; residues Meeko does not know are left out and named in
   `Receptor.dropped`, since Meeko would otherwise download them from the CCD); the ensemble
   for ambiguous sites is still to do.
 - **P5**: restrained minimisation and the MD hand-off, planned on their own in
@@ -194,8 +194,8 @@ A site whose second state is within ~1 kcal/mol is marked **⚠ ambiguous**.
 
 ## Verification
 
-- `pytest tests/macromolecule/prepare tests/test_architecture.py tests/test_import_boundaries.py`.
-- `pytest -m bench tests/macromolecule/test_bench_prepare.py`: report vs the acceptance thresholds.
+- `pytest tests/apps/viewer/prepare tests/test_architecture.py tests/test_import_boundaries.py`.
+- `pytest -m bench tests/apps/viewer/test_bench_prepare.py`: report vs the acceptance thresholds.
 - By hand: prepare 5GNK and a DHFR–MTX complex in the workbench. Check the report, H-bond
   partners drawn, undo as one step, save, reopen.
 - `docs/USER_GUIDE.md` updated with each phase, and ROADMAP §7a phase 3 rewritten to this plan.

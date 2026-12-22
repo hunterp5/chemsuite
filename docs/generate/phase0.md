@@ -145,7 +145,7 @@ randomize_smiles = true
 
 REINVENT validates the whole config with pydantic and then exits non-zero, which from the app's
 side is a job that fails seconds after the chemist pressed OK. Every rule found here belongs in
-`generate/config.py`, surfaced as `ToolDialog.problem()` instead:
+`apps/table/generate/config.py`, surfaced as `ToolDialog.problem()` instead:
 
 | rule | what it says |
 |---|---|
@@ -166,7 +166,7 @@ of keys chemsuite may emit is version-specific**, and the examples cannot be tru
 reference. Two consequences for phase 1:
 
 1. We pin the REINVENT version we support, record it, and test the TOML we generate against
-   that version — the fake interpreter in `tests/generate/` cannot catch a schema change, so
+   that version — the fake interpreter in `tests/apps/table/generate/` cannot catch a schema change, so
    there is a real-install check that is run by hand when the pin moves.
 2. Settings ▸ External's **Test** button should do more than `--version`: a one-molecule
    sampling run proves the install, the prior path and the schema all at once, for a few
@@ -306,7 +306,7 @@ four spellings, all 20 of 20:
 | `*Cc2ccc1cncc(C*)c1c2` | `[*]Cc1cc2c(C[*])cncc2cc1` |
 
 Two consequences. A core drawn in the sketcher
-(`chemsuite.analysis.rgroup_library.core_from_drawing` numbers from 1) needs **no renumbering**
+(`chemsuite.apps.table.analysis.rgroup_library.core_from_drawing` numbers from 1) needs **no renumbering**
 before it is written as a seed. And a chemist **cannot** steer which substituent lands at which
 position by numbering the points: the numbers are decoration, so the user guide must not imply
 otherwise. The `[*:0]` in `generate_check.py`'s `SEEDS` is therefore arbitrary, not required.
@@ -429,7 +429,7 @@ with one constraint the plan did not know about:
   payload.
 - `run_command` uses `check=True`, so **a non-zero exit from our scorer aborts the whole REINVENT
   run** with a `ValueError`. The chemsuite scorer must therefore catch everything and still print
-  a payload; that is a hard requirement on `generate/score.py`, not a nicety.
+  a payload; that is a hard requirement on `apps/table/generate/score.py`, not a nicety.
 - `executable` is passed through `os.path.abspath`, so it must be a path, never a name found on
   `PATH`. chemsuite writes the absolute path of its own interpreter.
 
@@ -471,7 +471,7 @@ interpreter stays in the page cache, which the one-shot measurements above never
 cold number is still the one that matters for the *first* call of a run and for Settings'
 **Test** button, so it is kept here; it is not the number to design the RL loop around.
 
-`generate/score.py` must still keep its imports minimal and lazy, and the scorer is measured per
+`apps/table/generate/score.py` must still keep its imports minimal and lazy, and the scorer is measured per
 *step*, never per molecule. A persistent scoring server is not an option: the component always
 launches a new process.
 

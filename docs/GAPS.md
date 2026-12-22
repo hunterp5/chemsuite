@@ -25,7 +25,7 @@ Nothing in this group needs new science, and it is where the gap is widest.
 
 ### Dose-response curve fitting — the largest real gap
 
-`analysis/statistics.py` fits linear, polynomial, logarithmic, power and exponential curves and
+`apps/table/analysis/statistics.py` fits linear, polynomial, logarithmic, power and exponential curves and
 reports R² and RMSE, so **the curve-fitting machinery exists**. What is missing is the one model
 medicinal chemists actually use: the **four-parameter logistic (Hill)** fit that turns raw
 concentration-response readings into an IC50 or EC50 with a confidence interval, a Hill slope,
@@ -74,7 +74,7 @@ library — plain HTTPS through `core.download`, under the same network policy a
 ### Names: no name-to-structure or structure-to-name
 
 Nothing converts a chemical name to a structure or back; the only `iupac` mention in the tree is
-a table of substituent names in `sketch/abbrev.py`. Pasting "4-(trifluoromethyl)benzoic acid"
+a table of substituent names in `chem/sketch/abbrev.py`. Pasting "4-(trifluoromethyl)benzoic acid"
 into a structure cell does not work.
 
 The two halves are very different jobs. **Name to structure** has a good free option in OPSIN
@@ -87,7 +87,7 @@ first half and explicitly decline the second.
 ### Macros
 
 On the roadmap (§6 Tier 1), **not started**: record and replay a sequence of commands with
-their settings. `app/shell/commands.py` is the base; nothing records. Pipeline Pilot and KNIME
+their settings. `ui/shell/commands.py` is the base; nothing records. Pipeline Pilot and KNIME
 are built entirely around this, and it is what makes a tool usable by a team rather than by one
 person who remembers the clicks.
 
@@ -97,8 +97,8 @@ person who remembers the clicks.
 
 What ships today: pKa (`ionisation/`, chemsuite's own Uni-pKa), sites of metabolism
 (`metabolism/`), ESOL intrinsic solubility and SAscore as descriptors
-(`descriptors/medchem.py`), cLogD 7.4 from the pKa model, and eleven structural-alert catalogs
-(`descriptors/alerts.py`). **No fitted ADMET endpoint ships at all since 2026-12-21**, when
+(`apps/table/descriptors/medchem.py`), cLogD 7.4 from the pKa model, and eleven structural-alert catalogs
+(`apps/table/descriptors/alerts.py`). **No fitted ADMET endpoint ships at all since 2026-12-21**, when
 permeability (Caco-2, MDCK efflux) and the two ADMET classes (hERG, human microsomal clearance)
 were dropped from the project at the user's decision; the models and their scripts are kept
 locally in `samples/`, outside the repository.
@@ -122,7 +122,7 @@ column is open again: plasma protein binding, blood-brain barrier, Ames and CYP 
 never started.
 
 The important structural point: **none of these need a new modelling package.** Permeability
-established the pattern — curate a licence-clean public set, fit through `chemsuite/qsar`, ship
+established the pattern — curate a licence-clean public set, fit through `chemsuite/apps/table/qsar`, ship
 a `.csqm` archive applied in numpy, no torch, no pickle, nothing downloaded at run time — and
 that pattern, including the shipped-endpoint loader and the shared endpoint dialog, is in git
 history rather than in the tree. Each new endpoint is curated data plus a thin tool. The hard part of each is never the fit; it is
@@ -139,7 +139,7 @@ docking's first pass, and pharmacophores H0–H3. Against Schrödinger, MOE and 
   "pocket" but nothing *finds* one. This is the step logically *before* docking, and its absence
   means a user must already know where the site is.
 - **PLIF across poses** — on the roadmap (§7a 2), unbuilt. Per-structure interactions exist
-  (`macromolecule/chem/interactions.py`); the comparison matrix across a docking run or a
+  (`apps/viewer/chem/interactions.py`); the comparison matrix across a docking run or a
   compound series does not.
 - **Torsion strain on conformers** — only CONFORGE mentions strain. A strain filter (the CSD
   torsion library, or Guba et al. 2016) is a cheap, high-value screen that catches physically
@@ -161,7 +161,7 @@ docking's first pass, and pharmacophores H0–H3. Against Schrödinger, MOE and 
   This is WaterMap's territory; doing it credibly needs the MD stack plus a grid-inhomogeneous
   solvation theory implementation, and doing it badly is worse than not having it.
 - **CoMSIA** — on the roadmap (§6 Tier 1), not started, and now much cheaper than when it was
-  listed, since Superpose provides the alignment and `chemsuite/qsar` provides the fit.
+  listed, since Superpose provides the alignment and `chemsuite/apps/table/qsar` provides the fit.
 
 ---
 

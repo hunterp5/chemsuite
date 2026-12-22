@@ -165,7 +165,7 @@ def other_classes(key: str, keep=lambda receptor: True) -> list[str]:
 
 
 def score(tune: bool) -> None:
-    from chemsuite.macromolecule.families import data, generic, search
+    from chemsuite.apps.viewer.families import data, generic, search
 
     family = data.load("gpcr_a")
     search.scan(family.reference, family)  # the numba kernels load before anything is timed
@@ -223,8 +223,8 @@ def score(tune: bool) -> None:
 
 def is_member(key: str, sequences: list[str]) -> list[bool]:
     """Whether each sequence passes family *key*'s E-value."""
-    from chemsuite.macromolecule.align import matrices
-    from chemsuite.macromolecule.families import data, search
+    from chemsuite.apps.viewer.align import matrices
+    from chemsuite.apps.viewer.families import data, search
 
     family = data.load(key)
     out = []

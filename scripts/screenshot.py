@@ -82,11 +82,11 @@ def main(argv: list[str]) -> int:  # noqa: C901 - a linear script
     from PySide6.QtCore import QCoreApplication, QEventLoop
     from PySide6.QtWidgets import QApplication
 
-    from chemsuite.app.document.main_window import MainWindow, Workspace
-    from chemsuite.app.shell.jobs import JobRunner
-    from chemsuite.app.table.cells import StructureImages
+    from chemsuite.apps.table.document.main_window import MainWindow, Workspace
+    from chemsuite.apps.table.grid.cells import StructureImages
+    from chemsuite.chem.io.load import load_table, parse_pending_structures
     from chemsuite.core import logbook
-    from chemsuite.io.load import load_table, parse_pending_structures
+    from chemsuite.ui.shell.jobs import JobRunner
 
     logbook.setup_logging(to_file=False, to_stderr=False)  # the Log window shows the session
     app = QApplication([argv[0]])
@@ -226,9 +226,9 @@ def main(argv: list[str]) -> int:  # noqa: C901 - a linear script
         dialog.reject()
     import threading
 
-    from chemsuite.app.document.tools import ToolContext
-    from chemsuite.app.shell.log_window import MESSAGES
+    from chemsuite.apps.table.document.tools import ToolContext
     from chemsuite.core.jobs import check
+    from chemsuite.ui.shell.log_window import MESSAGES
 
     release = threading.Event()
 
@@ -285,7 +285,7 @@ def main(argv: list[str]) -> int:  # noqa: C901 - a linear script
     settings.grab().save(str(out / "settings-dark.png"))
     window.grab().save(str(out / "main-dark.png"))
     settings.reject()
-    from chemsuite.app.shell.custom_theme_dialog import CustomThemeDialog
+    from chemsuite.ui.shell.custom_theme_dialog import CustomThemeDialog
 
     editor = CustomThemeDialog({}, None, window)
     editor.show()

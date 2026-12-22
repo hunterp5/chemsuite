@@ -37,7 +37,7 @@ TBDPS), and 19 of our labels are not in Ketcher.
 
 ## Decision
 
-chemsuite keeps **its own table** (`chemsuite/sketch/abbrev.py`, 63 entries).
+chemsuite keeps **its own table** (`chemsuite/chem/sketch/abbrev.py`, 63 entries).
 
 Each entry has:
 - **its IUPAC substituent name and the formula that name gives, written by hand.** A test
@@ -48,7 +48,7 @@ Each entry has:
 
 Ketcher's and RDKit's lists remain cross-checks: the review script reports every disagreement.
 `fg.sdf` is **not** shipped, so no correction file is needed.
-- Ketcher's `LICENSE` and `NOTICE` stay in `chemsuite/sketch/data/` because of `ctfile.py`.
+- Ketcher's `LICENSE` and `NOTICE` stay in `chemsuite/chem/sketch/data/` because of `ctfile.py`.
 - Its salts and solvents and its template library still need the same checks when they are
   added.
 

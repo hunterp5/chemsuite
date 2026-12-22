@@ -155,7 +155,7 @@ def _entry(entry: str) -> dict[str, list]:
 def anchors(name: str, sequence: str) -> np.ndarray | None:
     """(len(sequence), 3) the Cα of each residue of a benchmark sequence (NaN where none), or
     None when under :data:`COVERAGE` of it maps onto a same-letter residue."""
-    from chemsuite.macromolecule.align import pairwise
+    from chemsuite.apps.viewer.align import pairwise
 
     entry, wanted = entry_and_chain(name)
     seq = sequence.upper()

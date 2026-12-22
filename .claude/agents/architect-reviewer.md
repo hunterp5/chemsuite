@@ -14,12 +14,12 @@ not against general taste:
 
 - Tools reach the app only through `ToolContext`: never `.column(`, `slots_of(`, `.mol(` or
   direct table writes. A missing capability becomes a `ToolContext` helper.
-- Qt-free packages (`core`, `analysis`, `sketch`, `ionisation`, `protein` outside
-  `macromolecule/ui`, …) never import Qt or the app (`tests/test_import_boundaries.py`). Computation
-  lives there; the app only drives and draws it.
-- The Protein Workbench is a subproject: `macromolecule/ui` never imports `app.document`, `app.table`
-  or a tool; `tools/macromolecule` is the only bridge between the table and the workbench; proteins
-  are read through an `AssetHost`.
+- The applications (`apps/table`, `apps/viewer`) never import each other; `ui`, `chem`, `core` and
+  `bridge` never import an application and hold only what two of them use.
+- Everything outside `QT_PARTS` (`tests/test_import_boundaries.py`) never imports Qt or a window.
+  Computation lives there; the windows only drive and draw it.
+- The viewer reaches the table only through `chemsuite/bridge`, and never imports `core.table`;
+  proteins are read through an `AssetHost`.
 - State that belongs to the document, not a window, is a document part with a `revision`.
   Documents reopen exactly as saved: new window state registers as a `Part`.
 - 3D is `QRhiWidget` only, never `QOpenGLWidget`.

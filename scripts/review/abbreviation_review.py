@@ -33,7 +33,7 @@ from pathlib import Path
 from rdkit import Chem, RDLogger
 from rdkit.Chem import rdAbbreviations
 
-from chemsuite.sketch.abbrev import TABLE
+from chemsuite.chem.sketch.abbrev import TABLE
 
 
 def _canon(smiles: str) -> str:

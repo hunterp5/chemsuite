@@ -14,8 +14,8 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Qt test setup, shared by the GUI test folders (``tests/app``, ``tests/tools`` and
-``tests/macromolecule/ui``): each folder's ``conftest.py`` imports these fixtures.
+"""Qt test setup, shared by the GUI test folders (``tests/ui``, ``tests/apps/table/tools`` and
+``tests/apps/viewer/ui``): each folder's ``conftest.py`` imports these fixtures.
 
 Set ``CHEMSUITE_NO_GUI=1`` to run the model-level tests under a ``QCoreApplication`` where no Qt
 platform plugin can load (some sandboxes); tests marked ``gui`` are then skipped. CI and
@@ -63,7 +63,7 @@ def no_modal_dialogs(monkeypatch):
         monkeypatch.setattr(QMessageBox, name, refuse("QMessageBox", name))
     for name in ("getInt", "getText", "getItem", "getDouble"):
         monkeypatch.setattr(QInputDialog, name, refuse("QInputDialog", name))
-    from chemsuite.app.shell import ask
+    from chemsuite.ui.shell import ask
 
     for name in ("confirm", "save_changes", "tell", "text", "number", "choose"):
         monkeypatch.setattr(ask, name, refuse("ask", name))
@@ -81,8 +81,8 @@ def private_settings(tmp_path, monkeypatch):
     if NO_GUI:
         yield
         return
-    from chemsuite.app.shell import theme
-    from chemsuite.app.shell.settings_hub import reset_hub
+    from chemsuite.ui.shell import theme
+    from chemsuite.ui.shell.settings_hub import reset_hub
 
     reset_hub()
     yield
@@ -131,7 +131,7 @@ def graphics_state():
     if NO_GUI:
         yield
         return
-    from chemsuite.app.shell import graphics
+    from chemsuite.ui.shell import graphics
 
     before = graphics.problem()
     yield
@@ -142,10 +142,10 @@ def graphics_state():
 def window(qtbot):
     """A main window on a small table (ID, pIC50), closed without a save prompt, with every
     window the test opened from it (a new document, rows copied to one)."""
-    from chemsuite.app.document import main_window
-    from chemsuite.app.document.main_window import MainWindow, Workspace
-    from chemsuite.app.shell.jobs import JobRunner
-    from chemsuite.app.table.cells import StructureImages
+    from chemsuite.apps.table.document import main_window
+    from chemsuite.apps.table.document.main_window import MainWindow, Workspace
+    from chemsuite.apps.table.grid.cells import StructureImages
+    from chemsuite.ui.shell.jobs import JobRunner
 
     runner = JobRunner()
     from chemsuite.core.table import Table
@@ -208,12 +208,12 @@ _viewers: list = []
 def viewer_context(window):
     """The Protein Viewer beside the document in *window*: hosted as in its own program, and
     joined to the table by the messages the two programs send, all in this one."""
-    from chemsuite.app.document.tools import ToolContext
-    from chemsuite.app.shell.jobs import VIEWER, JobRunner
-    from chemsuite.tools.macromolecule import link, remote
-    from chemsuite.tools.macromolecule.door import HostLigands
-    from chemsuite.tools.macromolecule.table_host import linked_session
-    from chemsuite.tools.macromolecule.viewer_host import ViewerHost
+    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.tools.protein.table_host import linked_session
+    from chemsuite.apps.viewer.commands.door import HostLigands
+    from chemsuite.apps.viewer.commands.viewer_host import ViewerHost
+    from chemsuite.bridge import link, remote
+    from chemsuite.ui.shell.jobs import VIEWER, JobRunner
 
     for document, host in _viewers:
         if document is window.workspace:
@@ -268,9 +268,9 @@ def no_programs(monkeypatch):
 def save_and_reopen(window, qtbot, folder) -> None:
     """Save the viewer's session and the table to files in *folder*, end the viewer, then open
     the table again in *window* and the session in a new viewer beside it."""
-    from chemsuite.app.document.main_window import Workspace
+    from chemsuite.apps.table.document.main_window import Workspace
+    from chemsuite.apps.viewer.commands import session_files
     from chemsuite.core.table import Table
-    from chemsuite.tools.macromolecule import session_files
 
     host, session = viewer_context(window), folder / "session.cspx"
     assert session_files.save_session(host, session)

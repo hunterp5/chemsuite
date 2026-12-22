@@ -15,11 +15,11 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """The Design menu against a real REINVENT install, through the app's own windows.
 
-``generate_check.py`` drives ``chemsuite/generate`` directly, so it proves the engine and the TOML
-against the installed REINVENT; it never opens a dialog. This script is the other half: the real
-``GenerateDialog``, ``OptimizeDialog`` and ``TuneDialog`` on a real ``MainWindow``, with the paths
-set the way Settings ▸ External sets them, each run reaching REINVENT and its molecules landing in
-a table. It renders offscreen, so it needs no display::
+``generate_check.py`` drives ``chemsuite/apps/table/generate`` directly, so it proves the engine and
+the TOML against the installed REINVENT; it never opens a dialog. This script is the other half: the
+real ``GenerateDialog``, ``OptimizeDialog`` and ``TuneDialog`` on a real ``MainWindow``, with the
+paths set the way Settings ▸ External sets them, each run reaching REINVENT and its molecules
+landing in a table. It renders offscreen, so it needs no display::
 
     CHEMSUITE_REINVENT_PYTHON=/home/me/miniconda3/envs/reinvent4/bin/python \\
     CHEMSUITE_REINVENT_PRIORS=//wsl.localhost/Ubuntu/home/me/reinvent/priors \\
@@ -163,11 +163,11 @@ def application():
 
 def new_window(rows: list[str] | None = None):
     """A main window, as the app opens one, on *rows* (a structure column and a name)."""
-    from chemsuite.app.document.main_window import MainWindow, Workspace
-    from chemsuite.app.shell.jobs import JobRunner
-    from chemsuite.app.table.cells import StructureImages
+    from chemsuite.apps.table.document.main_window import MainWindow, Workspace
+    from chemsuite.apps.table.grid.cells import StructureImages
     from chemsuite.core.table import Table
     from chemsuite.core.table.columns import StructureColumn
+    from chemsuite.ui.shell.jobs import JobRunner
 
     table = Table()
     molecules = rows or []
@@ -184,7 +184,7 @@ def new_window(rows: list[str] | None = None):
 
 
 def context(window):
-    from chemsuite.app.document.tools import ToolContext
+    from chemsuite.apps.table.document.tools import ToolContext
 
     return ToolContext(window)
 
@@ -238,7 +238,7 @@ def shot(widget, out: Path, name: str) -> None:
 
 
 def windows():
-    from chemsuite.app.document import main_window
+    from chemsuite.apps.table.document import main_window
 
     return list(main_window._windows)
 
@@ -257,11 +257,11 @@ def click(dialog):
 
 def set_up(python: str, priors: Path, *, wsl: bool, out: Path) -> int:
     """Fill the two REINVENT rows the way a chemist does, and press each Test."""
-    from chemsuite.app.document.external import TableTools
-    from chemsuite.app.shell.settings_dialog import SettingsDialog
-    from chemsuite.app.shell.settings_hub import settings_hub
+    from chemsuite.apps.table.document.external import TableTools
+    from chemsuite.apps.table.generate.config import PRIORS_TOOL, PYTHON_TOOL, WSL_TOOL
     from chemsuite.core.suite import TABLE
-    from chemsuite.generate.config import PRIORS_TOOL, PYTHON_TOOL, WSL_TOOL
+    from chemsuite.ui.shell.settings_dialog import SettingsDialog
+    from chemsuite.ui.shell.settings_hub import settings_hub
 
     window = new_window(SERIES[:3])
     dialog = SettingsDialog(window, page="tools", app=TABLE, tools=TableTools)
@@ -298,8 +298,8 @@ def set_up(python: str, priors: Path, *, wsl: bool, out: Path) -> int:
 
 def generate_each(out: Path, per_input: int) -> int:
     """Open Design ▸ Generate… for each generator and let its molecules land in a new window."""
-    from chemsuite.generate.config import GENERATORS
-    from chemsuite.tools.generate.dialog import GenerateDialog
+    from chemsuite.apps.table.generate.config import GENERATORS
+    from chemsuite.apps.table.tools.generate.dialog import GenerateDialog
 
     failed = 0
     for item in GENERATORS:
@@ -348,8 +348,8 @@ def generate_each(out: Path, per_input: int) -> int:
 
 def an_objective():
     """What a chemist builds in the grid: drug-likeness up, no PAINS alert."""
-    from chemsuite.analysis.mpo import Desirability
-    from chemsuite.generate.objective import ALERTS, DESCRIPTOR, Endpoint, Objective
+    from chemsuite.apps.table.analysis.mpo import Desirability
+    from chemsuite.apps.table.generate.objective import ALERTS, DESCRIPTOR, Endpoint, Objective
 
     return Objective(
         (
@@ -367,9 +367,9 @@ def pane_of(window, kind):
 
 def a_campaign(window, out: Path, steps: int, label: str, *, stop_after: float = 0.0) -> tuple:
     """Run one campaign from Design ▸ Optimize…, watching the Campaign pane. Returns (key, part)."""
-    from chemsuite.tools.generate.campaign import PART_KEY, Campaigns
-    from chemsuite.tools.generate.campaign_panel import CampaignPanel
-    from chemsuite.tools.generate.optimize_dialog import OptimizeDialog
+    from chemsuite.apps.table.tools.generate.campaign import PART_KEY, Campaigns
+    from chemsuite.apps.table.tools.generate.campaign_panel import CampaignPanel
+    from chemsuite.apps.table.tools.generate.optimize_dialog import OptimizeDialog
 
     dialog = window.open_tool("optimize")  # Design ▸ Optimize…
     assert isinstance(dialog, OptimizeDialog)
@@ -438,8 +438,8 @@ def a_campaign(window, out: Path, steps: int, label: str, *, stop_after: float =
 
 def continue_run(out: Path, steps: int) -> int:
     """The Campaign pane's Continue: a finished campaign carried on from its checkpoint."""
-    from chemsuite.tools.generate.campaign_panel import CampaignPanel
-    from chemsuite.tools.generate.optimize_dialog import OptimizeDialog
+    from chemsuite.apps.table.tools.generate.campaign_panel import CampaignPanel
+    from chemsuite.apps.table.tools.generate.optimize_dialog import OptimizeDialog
 
     failed = 0
     window = new_window(SERIES[:3])
@@ -495,8 +495,8 @@ def continue_run(out: Path, steps: int) -> int:
 
 def optimize_run(out: Path, steps: int) -> int:
     """A campaign watched to the end, one stopped mid-run, then saved and reopened."""
-    from chemsuite.tools.generate.campaign import DONE, STOPPED
-    from chemsuite.tools.generate.campaign_panel import CampaignPanel
+    from chemsuite.apps.table.tools.generate.campaign import DONE, STOPPED
+    from chemsuite.apps.table.tools.generate.campaign_panel import CampaignPanel
 
     failed = 0
     window = new_window(SERIES[:3])
@@ -531,7 +531,7 @@ def optimize_run(out: Path, steps: int) -> int:
     again = new_window()
     again.open_path(path)
     pump(5.0)
-    from chemsuite.tools.generate.campaign import PART_KEY, Campaigns
+    from chemsuite.apps.table.tools.generate.campaign import PART_KEY, Campaigns
 
     back: Campaigns = context(again).document_part(PART_KEY, Campaigns)
     names = [(c.key, c.status, c.steps, c.kept) for c in back.all()]
@@ -560,10 +560,10 @@ def optimize_run(out: Path, steps: int) -> int:
 
 def tune_run(out: Path, epochs: int) -> int:
     """A prior fine-tuned on the window's rows, listed in the pane, then sampled from."""
-    from chemsuite.tools.generate.dialog import GenerateDialog
-    from chemsuite.tools.generate.models import PART_KEY, TunedModels
-    from chemsuite.tools.generate.models_panel import ModelsPanel
-    from chemsuite.tools.generate.tune_dialog import TuneDialog
+    from chemsuite.apps.table.tools.generate.dialog import GenerateDialog
+    from chemsuite.apps.table.tools.generate.models import PART_KEY, TunedModels
+    from chemsuite.apps.table.tools.generate.models_panel import ModelsPanel
+    from chemsuite.apps.table.tools.generate.tune_dialog import TuneDialog
 
     failed = 0
     window = new_window(SERIES)
@@ -688,8 +688,8 @@ def main(argv: list[str]) -> int:
         say("Settings ▸ External")
         failed += set_up(python, Path(priors), wsl=args.wsl, out=out)
     else:  # the later stages need the paths stored anyway
-        from chemsuite.app.shell.settings_hub import settings_hub
-        from chemsuite.generate.config import PRIORS_TOOL, PYTHON_TOOL, WSL_TOOL
+        from chemsuite.apps.table.generate.config import PRIORS_TOOL, PYTHON_TOOL, WSL_TOOL
+        from chemsuite.ui.shell.settings_hub import settings_hub
 
         def store(settings) -> None:
             settings.tool_paths[WSL_TOOL if args.wsl else PYTHON_TOOL] = python
@@ -709,7 +709,7 @@ def main(argv: list[str]) -> int:
         say("Design ▸ Fine-tune…")
         failed += tune_run(out, args.epochs)
 
-    from chemsuite.generate.runner import close_workers
+    from chemsuite.apps.table.generate.runner import close_workers
 
     close_workers()
     if modal:

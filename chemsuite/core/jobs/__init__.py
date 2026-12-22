@@ -17,7 +17,7 @@
 """Background work without Qt: cancellation, progress reporting and process-pool helpers.
 
 A job is a plain function that accepts optional ``progress`` and ``cancel`` arguments. The Qt
-job runner (``chemsuite.app``) decides which thread or process runs it; the job itself only
+job runner (``chemsuite.ui``) decides which thread or process runs it; the job itself only
 reports and checks.
 """
 

@@ -202,7 +202,7 @@ def seed_structures() -> dict[str, str]:
 
 
 def first_kinase_chain(accession: str) -> str:
-    from chemsuite.macromolecule.structure import io
+    from chemsuite.apps.viewer.structure import io
 
     candidates = cached_json(ROOT / "seedpdb" / "rcsb" / f"{accession}.json",
                              lambda: rcsb_chains(accession))  # fmt: skip
@@ -221,8 +221,8 @@ def first_kinase_chain(accession: str) -> str:
 
 def kinase_cover(structure, chain_name: str) -> int:
     """Positions of the chain numbered PKA 40–300 by the engine and modeled."""
-    from chemsuite.macromolecule.families import data, search
-    from chemsuite.macromolecule.structure import sequence
+    from chemsuite.apps.viewer.families import data, search
+    from chemsuite.apps.viewer.structure import sequence
 
     family = data.load("kinase")
     for chain in sequence.chain_sequences(structure):
@@ -348,7 +348,7 @@ def bucket_of(s: dict, info: dict[int, dict], seeds: set[str]) -> str:
 
 def pka_pairwise() -> tuple[Callable[[str], np.ndarray], Callable[[str], float], None]:
     """The baseline: one pairwise alignment to mouse PKA (BLOSUM62, BLAST's gaps)."""
-    from chemsuite.macromolecule.align import pairwise
+    from chemsuite.apps.viewer.align import pairwise
 
     pka = next(iter(read_fasta(ROOT / "uniprot" / "P05132.fasta").values()))
 
@@ -366,10 +366,10 @@ def pka_pairwise() -> tuple[Callable[[str], np.ndarray], Callable[[str], float],
 
 
 def families() -> tuple[Callable[[str], np.ndarray], Callable[[str], float], float]:
-    """F1's engine as shipped: ``chemsuite.macromolecule.families`` on ``data/kinase.json``.
+    """F1's engine as shipped: ``chemsuite.apps.viewer.families`` on ``data/kinase.json``.
     The membership score is -log10 of the best hit's E-value, whether or not it passes."""
-    from chemsuite.macromolecule.align import matrices
-    from chemsuite.macromolecule.families import data, search
+    from chemsuite.apps.viewer.align import matrices
+    from chemsuite.apps.viewer.families import data, search
 
     family = data.load("kinase")
 
@@ -395,7 +395,7 @@ METHODS = {"pka-pairwise": pka_pairwise, "families": families}
 
 def score(method: str, tune: bool = False) -> None:
     numbers, member, threshold = METHODS[method]()
-    from chemsuite.macromolecule.structure import io, sequence
+    from chemsuite.apps.viewer.structure import io, sequence
 
     chosen = json.loads((ROOT / "klifs" / "structures.json").read_text())
     reference = chosen.pop("reference")

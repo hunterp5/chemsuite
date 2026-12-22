@@ -10,7 +10,7 @@ paper, existing implementations, libraries, data sets and their licences. Then y
 onto what chemsuite already has. Read `CLAUDE.md` and the relevant `docs/ROADMAP.md` section
 first.
 
-1. **Look at chemsuite first.** Search the code for what can be reused (`chemsuite/analysis`,
+1. **Look at chemsuite first.** Search the code for what can be reused (`chemsuite/apps/table/analysis`,
    `core`, `sar`, `plotting`, `protein`, …) and check `pyproject.toml` for current
    dependencies. Name the functions you would build on.
 2. **Read primary sources.** That means the paper, the official documentation, the package

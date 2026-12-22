@@ -1,0 +1,99 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+"""What a plot draws (:class:`PlotSpec`) and what is under the mouse (:class:`Hover`)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from chemsuite.apps.table.plotting.style import DEFAULT_MAP
+
+Range = tuple[float | None, float | None]
+DOSE = "dose"  # the Dose-Response kind (``dose.DoseRenderer``)
+HEATMAP = "heatmap"  # the Heatmap kind (``heatmap.HeatmapRenderer``)
+OBSPRED = "obspred"  # Observed vs Predicted (``obspred.ObsPredRenderer``)
+
+#: the kinds whose X and Y axes can be drawn on a log scale (a histogram's X only for numbers)
+LOG_AXES: dict[str, tuple[bool, bool]] = {
+    "scatter": (True, True),
+    "line": (True, True),
+    "density": (True, True),
+    "histogram": (True, False),
+    "box": (False, True),
+}
+
+
+@dataclass(frozen=True)
+class PlotSpec:
+    kind: str = "scatter"  # a key of controls.KINDS (a MedChem kind: a key of GUIDES)
+    plot_title: str = ""  # drawn above the plot (and saved with an exported picture)
+    x_label: str = ""  # axis titles ("": the column's name)
+    y_label: str = ""
+    z_label: str = ""
+    x: str | None = None
+    y: str | None = None
+    log_x: bool = False  # X drawn on a log10 scale (a key of LOG_AXES only)
+    log_y: bool = False
+    color: str | None = None
+    size: str | None = None
+    bins: int | None = None  # None: automatic
+    fit: bool = False  # scatter: least-squares curve(s)
+    fit_model: str = "polynomial"  # scatter fit: a key of analysis.statistics.CURVE_MODELS
+    fit_degree: int = 1  # scatter fit, polynomial: 1 is a straight line
+    curve: str | None = None  # histogram: "normal" or "lognormal" density overlay
+    aggregate: str = "mean"  # bar: a key of AGGREGATES
+    errors: bool = False  # bar: standard deviation whiskers (with "mean")
+    columns: tuple[str, ...] = ()  # radar: the axes; heatmap: the columns drawn
+    heat_cluster: str = "none"  # heatmap: a key of plotting.heatmap.CLUSTERS
+    heat_scaling: str = "none"  # heatmap: a key of plotting.heatmap.SCALINGS
+    heat_linkage: str = "average"  # heatmap: a key of plotting.heatmap.LINKAGES
+    row_labels: str | None = None  # heatmap: a text column naming the rows
+    bands: bool = True  # observed vs predicted: shade ±0.5 and ±1 about y = x
+    z: str | None = None  # 3D: the third axis (the landscape's height)
+    drop: bool = False  # 3D scatter: lines from each point down to the floor
+    cmap: str = DEFAULT_MAP  # number colours: a key of COLOR_MAPS
+    reverse: bool = False  # the colour map runs high to low
+    color_range: Range = (None, None)  # number colours span this (None: the data's own end)
+    size_range: Range = (None, None)  # sizes span these values (None: the data's own end)
+    point_sizes: tuple[float, float] = (4.0, 18.0)  # smallest and largest marker, in pixels
+    legend: bool = True  # 2D: what the colors and sizes mean, in the plot's corner
+    structure: str | None = None  # constellation: the structure column
+    summary: str = "mean"  # constellation: a key of SUMMARIES, over each core's compounds
+    layout: str = "tsne"  # constellation: a key of MAPS
+    min_compounds: int = 2  # constellation: cores shared by fewer are left out
+    core_percent: int = 67  # constellation: a core keeps at least this % of the heavy atoms
+    labels: bool = True  # constellation: name each analog series
+    neighbours: int = 10  # TMAP: the nearest neighbours each compound is joined to
+    fingerprint: str = "ecfp4"  # TMAP: a key of graph.FINGERPRINTS
+    edges: str = "similarity"  # network: a key of graph.EDGES
+    threshold: float = 0.65  # network: the Tanimoto similarity an edge needs
+    network_neighbors: int = 3  # network, "nearest" edges: the neighbors each compound joins
+    network_fingerprint: str = "morgan2"  # network: a listed key of fingerprints.KINDS
+    edge_groups: str | None = None  # network: edges only within a value of this column
+    edge_color: str = "plain"  # network: a key of graph.EDGE_COLORS
+    singletons: bool = True  # network: draw compounds with no edge
+    gtm_map: str | None = None  # GTM: the map's asset id (None: the newest)
+    gtm_value: str | None = None  # GTM: the landscape's column (None: density)
+
+
+@dataclass(frozen=True)
+class Hover:
+    """What is under the mouse: one row (``oid``) or a group of rows (a histogram bar)."""
+
+    oid: int | None
+    title: str
+    lines: tuple[str, ...]
+    smiles: str | None = None  # a structure to draw on the card (a constellation's core)

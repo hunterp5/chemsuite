@@ -17,7 +17,7 @@
 
 """Sketcher review: Ketcher's valence model compared with RDKit's, case by case.
 
-``ketcher_hydrogens`` is ``chemsuite.sketch.ctfile.default_hydrogens``, a port of
+``ketcher_hydrogens`` is ``chemsuite.chem.sketch.ctfile.default_hydrogens``, a port of
 ``Atom.calcValence`` from Ketcher (github.com/epam/ketcher,
 packages/ketcher-core/src/domain/entities/atom.ts, commit 2b031cc2, Apache-2.0) in its
 default valence mode. For every element in
@@ -36,8 +36,8 @@ from collections import defaultdict
 
 from rdkit import Chem, RDLogger
 
-from chemsuite.sketch.ctfile import ELEMENTS, INVALID
-from chemsuite.sketch.ctfile import default_hydrogens as ketcher_hydrogens
+from chemsuite.chem.sketch.ctfile import ELEMENTS, INVALID
+from chemsuite.chem.sketch.ctfile import default_hydrogens as ketcher_hydrogens
 
 
 def rdkit_hydrogens(label: str, charge: int, conn: int, rad: int) -> int | None:

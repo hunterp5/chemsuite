@@ -257,7 +257,7 @@ def _peptide(a: gemmi.Residue, b: gemmi.Residue) -> float:
 
 
 def _ss_class(codes: list[int]) -> str:
-    from chemsuite.macromolecule.structure.model import COIL, HELIX, STRAND
+    from chemsuite.apps.viewer.structure.model import COIL, HELIX, STRAND
 
     names = {COIL: "coil", HELIX: "helix", STRAND: "strand"}
     kinds = {names[int(c)] for c in codes}
@@ -267,7 +267,7 @@ def _ss_class(codes: list[int]) -> str:
 def cut() -> None:
     """Find each entry's usable chain, write its reference, and cut :data:`PER_LENGTH` loops
     per length from different entries (seeded), each into its own input file."""
-    from chemsuite.macromolecule.structure import io, secondary
+    from chemsuite.apps.viewer.structure import io, secondary
 
     REF.mkdir(parents=True, exist_ok=True)
     INPUTS.mkdir(parents=True, exist_ok=True)
@@ -366,8 +366,8 @@ def _option(name: str) -> str:
 def run_caps() -> None:
     """chemsuite's Prepare as it is today: every gap longer than one residue capped (repair
     and hydrogens only, no waters, no optimization)."""
-    from chemsuite.macromolecule.prepare.pipeline import NONE, Options, prepare
-    from chemsuite.macromolecule.structure import io
+    from chemsuite.apps.viewer.prepare.pipeline import NONE, Options, prepare
+    from chemsuite.apps.viewer.structure import io
 
     _run_ours("caps", lambda s: prepare(s, Options(waters=NONE, optimise=False)), io)
 
@@ -375,10 +375,10 @@ def run_caps() -> None:
 def run_loops() -> None:
     """The loop modeler (``prepare/loops.py``), then Prepare as :func:`run_caps` does, until
     Prepare calls it itself (L2)."""
-    from chemsuite.macromolecule.prepare import loops, repair
-    from chemsuite.macromolecule.prepare.pipeline import NONE, Options, prepare
-    from chemsuite.macromolecule.prepare.templates import Library
-    from chemsuite.macromolecule.structure import io
+    from chemsuite.apps.viewer.prepare import loops, repair
+    from chemsuite.apps.viewer.prepare.pipeline import NONE, Options, prepare
+    from chemsuite.apps.viewer.prepare.templates import Library
+    from chemsuite.apps.viewer.structure import io
 
     library = Library()
 
@@ -426,13 +426,13 @@ def run_pdbfixer() -> None:
 def run_minimize() -> None:
     """Prepare (as in :func:`run_caps`) and Minimize with the app's default settings, on
     ``--method``'s outputs, the loop's heavy atoms free (``out/<method>-min``)."""
-    from chemsuite.macromolecule.prepare.pipeline import NONE, Options, prepare
-    from chemsuite.macromolecule.simulate import build
-    from chemsuite.macromolecule.simulate.config import Interpreter
-    from chemsuite.macromolecule.simulate.minimise import minimise
-    from chemsuite.macromolecule.simulate.runner import Simulator
-    from chemsuite.macromolecule.simulate.spec import MinimiseSettings
-    from chemsuite.macromolecule.structure import io
+    from chemsuite.apps.viewer.prepare.pipeline import NONE, Options, prepare
+    from chemsuite.apps.viewer.simulate import build
+    from chemsuite.apps.viewer.simulate.config import Interpreter
+    from chemsuite.apps.viewer.simulate.minimise import minimise
+    from chemsuite.apps.viewer.simulate.runner import Simulator
+    from chemsuite.apps.viewer.simulate.spec import MinimiseSettings
+    from chemsuite.apps.viewer.structure import io
 
     method = _option("method")
     if not method:
@@ -643,7 +643,7 @@ def _grid_value(grid: dict, phi: float, psi: float) -> float:
 
 
 def _grids() -> dict | None:
-    path = ROOT / "chemsuite" / "macromolecule" / "prepare" / "data" / "ramachandran.json"
+    path = ROOT / "chemsuite" / "apps" / "viewer" / "prepare" / "data" / "ramachandran.json"
     return json.loads(path.read_text())["classes"] if path.exists() else None
 
 

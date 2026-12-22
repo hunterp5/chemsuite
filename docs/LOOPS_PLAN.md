@@ -58,7 +58,7 @@ is used only as a benchmark comparator, in the OpenMM environment, never in the 
 - **Output:** `docs/loops/l0-review.md`, with the gates for L1 set from what PDBFixer and the
   caps score.
 
-### L1 — closure, Qt-free (`chemsuite/macromolecule/prepare/loops.py`, new; `repair.py` is 443 lines)
+### L1 — closure, Qt-free (`chemsuite/apps/viewer/prepare/loops.py`, new; `repair.py` is 443 lines)
 
 - **Ramachandran data:** `scripts/build_ramachandran.py` reads φ/ψ from the L0 training set's
   deposits (B-factor filtered). It writes `prepare/data/ramachandran.json`, 10° log-probability
@@ -84,7 +84,7 @@ is used only as a benchmark comparator, in the OpenMM environment, never in the 
 - **Models:** each model of a multi-model file is closed on its own anchors.
 - **Lone residues:** a one-residue gap goes through the same path once L0 shows it does at
   least as well as `_fill`. Otherwise `_fill` stays for m = 1.
-- **Unit tests** (`tests/macromolecule/prepare/test_loops.py`), on a fixture protein with a
+- **Unit tests** (`tests/apps/viewer/prepare/test_loops.py`), on a fixture protein with a
   loop cut out:
   - closes exactly;
   - no severe clash;
@@ -97,7 +97,7 @@ is used only as a benchmark comparator, in the OpenMM environment, never in the 
 
 - `pipeline.Options`: keep `fill_gaps` (saved key; tooltip "Missing Loops") and add
   `loop_max: int` (the longest gap built; 1 = today's behavior). `settings_of` and
-  `options_from` in `tools/macromolecule/prepare/prepare_options.py` read and write it, clamped to
+  `options_from` in `apps/viewer/commands/prepare/prepare_options.py` read and write it, clamped to
   1–12. Older documents take the default.
 - `pipeline.prepare`: `repair.fill_single_gaps` becomes `loops.fill_gaps(s, loop_max, cancel)`
   (cancellable; `check(cancel)` per gap). Caps go on what is left.
@@ -128,11 +128,11 @@ is used only as a benchmark comparator, in the OpenMM environment, never in the 
 ## Files
 
 - **New:**
-  - `chemsuite/macromolecule/prepare/loops.py`
-  - `chemsuite/macromolecule/prepare/data/ramachandran.json`
+  - `chemsuite/apps/viewer/prepare/loops.py`
+  - `chemsuite/apps/viewer/prepare/data/ramachandran.json`
   - `scripts/build_ramachandran.py`
   - `scripts/review/loop_bench.py`
-  - `tests/macromolecule/prepare/test_loops.py`
+  - `tests/apps/viewer/prepare/test_loops.py`
   - `docs/LOOPS_PLAN.md` (this plan)
   - `docs/loops/`
 - **Changed:**
@@ -140,7 +140,7 @@ is used only as a benchmark comparator, in the OpenMM environment, never in the 
   - `prepare/repair.py` (shared helpers stay here; the module docstring)
   - `prepare/inspect.py` (FILLED's comment)
   - `prepare/review.py` (gap boxes)
-  - `tools/macromolecule/prepare/prepare_options.py`
+  - `apps/viewer/commands/prepare/prepare_options.py`
   - `docs/USER_GUIDE.md`, `docs/ROADMAP.md`, `HANDOFF.md`
 - **Reused:**
   - `templates.place`
@@ -152,7 +152,7 @@ is used only as a benchmark comparator, in the OpenMM environment, never in the 
 
 ## Verification
 
-- `pytest tests/macromolecule/prepare/test_loops.py tests/macromolecule/prepare/test_pipeline.py tests/macromolecule/prepare/test_review.py tests/tools/macromolecule tests/test_architecture.py tests/test_import_boundaries.py`
+- `pytest tests/apps/viewer/prepare/test_loops.py tests/apps/viewer/prepare/test_pipeline.py tests/apps/viewer/prepare/test_review.py tests/apps/viewer/commands tests/test_architecture.py tests/test_import_boundaries.py`
 - `pytest -m openmm tests/simulate`, with `CHEMSUITE_OPENMM_PYTHON` set: Prepare + Minimize
   on a structure with a built loop.
 - `python scripts/review/loop_bench.py score --test`: the L3 table.

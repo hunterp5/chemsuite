@@ -11,7 +11,7 @@ SMILES into the sketcher, then out to an RXN file, and back again? That means:
   atom-mapped patent reactions of Schneider et al. (J. Chem. Inf. Model. 2016, 56, 2336),
   drawn from Lowe's CC0 extraction.
 - **Each `rxn_smiles` goes through four steps:**
-  1. `chemsuite.sketch.reaction.from_text` draws it;
+  1. `chemsuite.chem.sketch.reaction.from_text` draws it;
   2. the drawing is written back as reaction SMILES;
   3. the drawing is written as an RXN file;
   4. the RXN file is drawn and written again.
@@ -57,5 +57,5 @@ SMILES into the sketcher, then out to an RXN file, and back again? That means:
    RDKit's wedges on its preferred layout read back as contradictory. When the drawing does
    not read back with the molecule's stereo, `convert.from_mol` now tries the other layout.
 
-Tests: `tests/sketch/test_reaction.py` and `tests/sketch/test_layout.py`
+Tests: `tests/chem/sketch/test_reaction.py` and `tests/chem/sketch/test_layout.py`
 (`test_text_without_a_drawing_keeps_bridged_stereo`).

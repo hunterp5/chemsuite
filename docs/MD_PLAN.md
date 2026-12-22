@@ -8,9 +8,9 @@ explicit-solvent MD (100 ps–1 ns) on each benchmark complex runs without insta
 the ligand in the pocket" — has never been run, so **Prepare's Minimize is still off by
 default** even though M5a's minimization metrics passed (2026-11-24, rerun 2026-12-01). M5b was
 deferred in these words: it "needs solvation, ions, a thermostat and a production loop that
-`chemsuite/macromolecule/simulate` does not have yet, so it is planned with §7a 5".
+`chemsuite/apps/viewer/simulate` does not have yet, so it is planned with §7a 5".
 
-The first phase here therefore pays both debts with one engine: it gives `chemsuite/macromolecule/simulate`
+The first phase here therefore pays both debts with one engine: it gives `chemsuite/apps/viewer/simulate`
 the pieces every later MD feature needs, and it runs the gate that lets Prepare minimize by
 default.
 
@@ -38,7 +38,7 @@ What this builds on, all of it already in the tree:
 1. **Phases, gates first, D0 before any UI.** D0 is the engine and the measurement, with no
    dialog at all; D0 *is* M5b.
 2. **Trajectories live in the cache folder and are referred to by path**, exactly as
-   `tools/generate/models.py` keeps fine-tuned models (each the size of its prior): the document
+   `apps/table/tools/generate/models.py` keeps fine-tuned models (each the size of its prior): the document
    keeps the path and enough of the run to say what it is, and the pane says so when the file has
    gone. A trajectory is the one thing besides a tuned model that cannot sit inside a `.csd`.
 3. **The worker writes DCD, and chemsuite reads it itself** — a Qt-free numpy reader in
@@ -227,7 +227,7 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
 
 - **D1 — the run in the app.** Tools ▸ Simulate…, the run kept as a document part by path
   (decision 2), a Runs pane listing each with its status, and progress as it goes. Follows the
-  Campaign pane (`tools/generate/campaign.py`) for a long run watched from a panel.
+  Campaign pane (`apps/table/tools/generate/campaign.py`) for a long run watched from a panel.
 
   **D1 as built (2026-12-07).** The user's calls: a run gets a job lane of its own and a
   worker process of its own, so a run of hours holds up neither the queue nor the warm worker
@@ -240,25 +240,25 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
     **`md_review` still runs its own copy:** it times each step and names the step that failed,
     and the gate's bench test reads those numbers, so moving it onto the pipeline is left for
     the next time the gate is rerun.
-  - `app/shell/jobs.py` has a third lane, `LONG`: one at a time, never behind `QUEUE`, keeping
+  - `ui/shell/jobs.py` has a third lane, `LONG`: one at a time, never behind `QUEUE`, keeping
     the computer awake; a queued job moves only within its own lane. `runner.dedicated(where)`
     is a worker closed when the run ends. `Simulator.md` now sends the trajectory's path as WSL
     sees it (`/mnt/c/…`) to a WSL interpreter; it sent the Windows path before, which nothing
     caught because the gate ran a native one.
-  - `macromolecule/workspace/md_runs.py`: `MdRunRecord` (plain JSON, so the workspace does not
+  - `apps/viewer/workspace/md_runs.py`: `MdRunRecord` (plain JSON, so the workspace does not
     import the engine) and `MdRuns`, saved under `md_runs`; a run saved running reads back as
     stopped, and the record leaves the trajectory's per-atom uids in the folder's `run.json`.
-  - Tools ▸ Simulate… (`tools/macromolecule/md/simulate_dialog.py`, `simulate.py`) on a prepared
+  - Tools ▸ Simulate… (`apps/viewer/commands/md/simulate_dialog.py`, `simulate.py`) on a prepared
     protein, the parts left out and the model shown as Minimize takes them; the metal sites
     held (`metals="restrain"`). Folders are `cache/md/runs/<key>`.
-  - The Simulations pane (`macromolecule/ui/md_runs.py`): the runs newest first with a live
+  - The Simulations pane (`apps/viewer/ui/md_runs.py`): the runs newest first with a live
     status (step, ns of ns, K, ns/day) and progress bar, the chosen run's details, Stop, Show
     Folder and Forget (which leaves the files). The bridge keeps each job by run key, so a pane
     opened later can still stop it.
   - Checked by `tests/simulate/test_pipeline.py` (a stand-in worker, and one real run of
-    crambin under `-m openmm`), `tests/app/shell/test_jobs.py`,
-    `tests/macromolecule/workspace/test_md_runs.py` and
-    `tests/tools/macromolecule/md/test_simulate_ui.py` (the fake worker, and under `-m openmm` a
+    crambin under `-m openmm`), `tests/ui/shell/test_jobs.py`,
+    `tests/apps/viewer/workspace/test_md_runs.py` and
+    `tests/apps/viewer/commands/md/test_simulate_ui.py` (the fake worker, and under `-m openmm` a
     real run through the app: cache folder, own worker, record, pane).
 - **D2 — playing it.** The models bar steps a trajectory's frames; its docstring already says
   "trajectory frames later". This is where decision 5's map earns its place, since the frames
@@ -275,8 +275,8 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
     tools that act on the structure (Minimize, Dock, Simulate, Pharmacophore, Superpose,
     Align) keep `structure` and `model`, so none runs on a frame. `carry()` takes no frames,
     so an edit stops playing. A frame step never moves a docking pose.
-  - `macromolecule/workspace/played.py` holds the session side as free functions (session.py
-    is at 907 of 1,000 lines). `tools/macromolecule/md/played.py` reads the frames: the atom map
+  - `apps/viewer/workspace/played.py` holds the session side as free functions (session.py
+    is at 907 of 1,000 lines). `apps/viewer/commands/md/played.py` reads the frames: the atom map
     from `system.json`'s uids (written before the dynamics, so a live run plays; `run.json`
     is written only at the end), the solvent's `ADDED` atoms left out, structure atoms the run
     lacked kept where they are, each frame fitted on Cα (`analyse.fitted`), and every s-th
@@ -292,8 +292,8 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
     count, ✕ Stop Playing); the Simulations pane has Play / Stop Playing. The run and frame are
     saved in the display's state (`played`) and played again when the viewer opens; frames
     that are not on the machine are let go with a sentence.
-  - Checked by `tests/macromolecule/look/test_display_frames.py`,
-    `tests/macromolecule/workspace/test_played.py`, `tests/tools/macromolecule/md/test_played.py`
+  - Checked by `tests/apps/viewer/look/test_display_frames.py`,
+    `tests/apps/viewer/workspace/test_played.py`, `tests/apps/viewer/commands/md/test_played.py`
     (DCDs written with `trajectory.write_dcd`) and a pane-and-bar test in
     `test_simulate_ui.py`. **Not yet done by hand in the app** (with D1's 5GNK run).
 - **D3 — restraints from a selection, built 2026-12-07.**
@@ -340,7 +340,7 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
     colors or rows.
   - The run's own waters are not in the played frames, so bridges through them are not counted
     (D2's choice); solvent analysis is still to come with the whole-box frames.
-  - Checked by `tests/simulate/test_frames_analysis.py`, `tests/tools/macromolecule/
+  - Checked by `tests/simulate/test_frames_analysis.py`, `tests/apps/viewer/commands/
     test_md_analysis.py` (1ATP with two ATP poses: table columns, plot spec, RMSF colors, two
     cluster rows, the frame jump) and the `-m openmm` crambin run analyzed in
     `test_simulate_ui.py`.
@@ -369,7 +369,7 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
     `runner.Platform.devices`, `runner.devices_seen`; the Simulate dialog's Platform row (Auto,
     each platform, one entry per GPU where there are several), recorded in the run's spec; the
     result keeps the device used.
-  - *App*: Stop toggles to Resume, Extend… (`tools/macromolecule/md/extend_dialog.py`), the
+  - *App*: Stop toggles to Resume, Extend… (`apps/viewer/commands/md/extend_dialog.py`), the
     shared job plumbing in `simulate._launch`; playing stops before a resume truncates.
   - Checked by `test_trajectory` (truncate), `test_runner` (request, devices, an older
     platform list), `test_pipeline` (request.json, resumable, resume and extend, no run.json)
@@ -492,7 +492,7 @@ drawn"**: the user's decision of 2026-12-10. Phases, each one commit:
   The workspace keeps `md_systems` (`workspace/md_systems.py`) beside `md_runs`, both on a
   generic `Records` store; a system saved while building reads back as failed, and each
   record fingerprints the structure it was built from, so Simulate refuses one built before
-  the protein changed. The bridge is `tools/macromolecule/md/system.py` (`BuildSettings`,
+  the protein changed. The bridge is `apps/viewer/commands/md/system.py` (`BuildSettings`,
   `build_system` on the warm worker) and `simulate.simulate_system`, whose run records the
   system's key and force fields. No menu reaches it until S5.
 - **S3, drawing (done 2026-12-10).** `simulate/solvent.py` turns a system's added atoms
@@ -508,7 +508,7 @@ drawn"**: the user's decision of 2026-12-10. Phases, each one commit:
   selected, measured, listed or fitted to; the panel draws the cells as a `cell` layer. The
   Systems pane (`ui/md_systems.py`, Tools ▸ Systems, a document part) lists the systems with
   Show Box, Show Solvent, Simulate…, Show Folder and Forget. Nothing shown is saved.
-- **S4, playback (done 2026-12-10).** The playback reader (`tools/macromolecule/md/played.py`)
+- **S4, playback (done 2026-12-10).** The playback reader (`apps/viewer/commands/md/played.py`)
   fits each frame with `kabsch.fit` and keeps the transform, the complex's center and the
   frame's box (`periodic.box_vectors` from the DCD's `a, cos γ, b, cos β, cos α, c`, which
   OpenMM writes as `sin(π/2 − angle)`), every frame read so far on the reader (`cells`), so

@@ -26,7 +26,7 @@ Decided with the user (2026-12-10):
 
 ## Approach
 
-### The engine: new Qt-free package `chemsuite/torsions/`
+### The engine: new Qt-free package `chemsuite/chem/torsions/`
 - `bonds.py`: rotatable bonds. These are acyclic single bonds between two heavy atoms that each
   have another heavy neighbor. Amides are kept, so a cis amide is flagged. Symmetric terminal
   rotors (CH3, CF3, tBu) are dropped. Each bond's reference atoms are picked from canonical ranks
@@ -48,7 +48,7 @@ Decided with the user (2026-12-10):
   ("no data"). It works for one conformer or for every conformer of a cell.
 - `fix.py`: sets a red torsion to its nearest peak (`rdMolTransforms.SetDihedralDeg` on the
   smaller side). It then minimizes with MMFF94 while that torsion is held
-  (`MMFFAddTorsionConstraint`), using UFF where MMFF has no parameters as `conformers/etkdg.py`
+  (`MMFFAddTorsionConstraint`), using UFF where MMFF has no parameters as `chem/conformers/etkdg.py`
   does. The fix is accepted only if no other bond turns red.
 
 ### The library build: `scripts/build_torsion_library.py`
@@ -62,11 +62,11 @@ Decided with the user (2026-12-10):
   of the shipped library (decided 2026-12-11), so they remain a test set.
 
 ### Browser torsion mode
-`app/viewer/panel.py` is at 889 lines, close to the 1,000-line ratchet, so the mode goes in new
+`apps/table/browser/panel.py` is at 889 lines, close to the 1,000-line ratchet, so the mode goes in new
 modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
 - `app/viewer/torsion_scene.py`: a colored **collar** on each rotatable bond. It is a wider, short
   cylinder over the middle of the bond, so atoms and bond orders stay visible. It is added as an
-  extra part through the existing cylinder rows (`molview/geometry.py` `_cylinders`, which takes a
+  extra part through the existing cylinder rows (`chem/molview/geometry.py` `_cylinders`, which takes a
   color for each half). The picked bond's collar is drawn thicker.
 - `app/viewer/torsion_pane.py`: a docked pane next to the 3D view.
   - A list of the bonds, worst first: atoms, angle, class, strain, which key level matched, and n.
@@ -74,7 +74,7 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
     a marker at the current angle.
   - **What-if:** drag the marker along the histogram to rotate that bond live in 3D, on a copy
     of the conformer. The collar's color updates as you drag, and Reset puts the angle back.
-    Clicking a bond in 3D picks it, using the existing atom picking in `molview/pick.py`.
+    Clicking a bond in 3D picks it, using the existing atom picking in `chem/molview/pick.py`.
   - **Ensemble:** when the row has several conformers, each conformer's angle is drawn as a tick
     under the histogram, along with the share of conformers that land in green.
   - **Fix Bad Torsions:** applies `fix.py` and appends the result as a new conformer in the cell,
@@ -82,7 +82,7 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
 - `state()` and `restore` save whether the mode is on and which bond is picked, so documents
   reopen exactly as saved.
 
-### Table tool: Chemistry ▸ 3D ▸ Torsion Strain… (`chemsuite/tools/torsions/`)
+### Table tool: Chemistry ▸ 3D ▸ Torsion Strain… (`chemsuite/apps/table/tools/torsions/`)
 - A kit `ToolDialog` with these sections:
   - Input: the 3D column and the rows.
   - Method: score the first conformer, or every conformer (and report the best or the mean).
@@ -92,15 +92,15 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
 - It runs per row through `ctx.run` in the process pool. If cancelled, finished rows are kept
   (`Cancelled(partial)`, `keep_partial=True`).
 - Each conformer's strain is also stored as a conformer property, so the Browser's conformer list
-  (`app/viewer/conformer_list.py`) can show it next to the energy.
+  (`apps/table/browser/conformer_list.py`) can show it next to the energy.
 
 ### What is reused
-- Cylinder rows, scene parts and picking: `molview/geometry.py`, `molview/pick.py`, and
-  `app/viewer/scene3d.py` (`scene_parts`, `Look`).
-- Measuring dihedrals: `molview/measure.py`.
-- The MMFF/UFF fallback pattern: `conformers/etkdg.py`.
-- The dialog kit: `app/widgets/dialogs/kit.py`. The tool pattern follows `tools/conformers/`.
-- Pinning shipped data: `ionisation/unipka/weights.py`.
+- Cylinder rows, scene parts and picking: `chem/molview/geometry.py`, `chem/molview/pick.py`, and
+  `apps/table/browser/scene3d.py` (`scene_parts`, `Look`).
+- Measuring dihedrals: `chem/molview/measure.py`.
+- The MMFF/UFF fallback pattern: `chem/conformers/etkdg.py`.
+- The dialog kit: `ui/widgets/dialogs/kit.py`. The tool pattern follows `apps/table/tools/conformers/`.
+- Pinning shipped data: `chem/ionisation/unipka/weights.py`.
 
 ## Phases
 
@@ -131,15 +131,15 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
   sp3 chains, and every gate passes on Wang half B; COD's R-factor metadata is still
   unreachable ([torsions/q1-review.md](torsions/q1-review.md)).
 - **Q2:** Browser torsion mode: collars, the pane, the histogram, picking.
-  **Done 2026-12-11.** `app/viewer/torsions.py` (`TorsionBar`, `TorsionPlot`), collars from
-  `molview/collars.py` through a `decorate` hook in `scene3d.scene_parts`, so they are built
+  **Done 2026-12-11.** `apps/table/browser/torsions.py` (`TorsionBar`, `TorsionPlot`), collars from
+  `chem/molview/collars.py` through a `decorate` hook in `scene3d.scene_parts`, so they are built
   from the molecule exactly as drawn. Clicking an atom picks the rotatable bond through it,
   stepping on with each click. Found while building: PDB ligands' carboxylic acids can read red
   because which O carries the H is arbitrary there; a fold for resonance-equivalent atoms is a
   later fix.
 - **Q3:** the table tool, the strain columns, and conformer properties.
-  **Done 2026-12-11.** `torsions/batch.py` grades cells in one thread (about 1 s per 1,000
-  ligands read from cells), first conformer or least strained; `tools/torsions` writes Torsion
+  **Done 2026-12-11.** `chem/torsions/batch.py` grades cells in one thread (about 1 s per 1,000
+  ligands read from cells), first conformer or least strained; `apps/table/tools/torsions` writes Torsion
   Strain, Red Bonds, Amber Bonds, Worst Bond (only when red or amber) and Least-Strained
   Conformer, keeping finished rows on cancel. Changed from the plan: each conformer's strain is
   not stored as a conformer property but computed live for the Browser's conformer list
@@ -147,19 +147,19 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
   written into the structures.
 - **Q4:** the what-if drag and the ensemble view.
   **Done 2026-12-11.** Dragging across the histogram turns the picked bond on a copy drawn in
-  place of the row's (`torsions/rotate.py` `turned`: a rigid turn of the smaller side, set on
+  place of the row's (`chem/torsions/rotate.py` `turned`: a rigid turn of the smaller side, set on
   the quadruple the score reads, so the angle shown is the angle dragged to), through an
   `adjust` hook in `scene3d.scene_parts` applied after aligning. Reset Angle, another bond,
   conformer or row puts it back; the turn is saved with the document. The ensemble is a rug of
   ticks under the grade band, colored by grade, with "k / n green" (`rotate.ensemble`). The plot
-  moved to `app/viewer/torsion_plot.py` (now `app/widgets/torsion_plot.py`, shared with the
+  moved to `app/viewer/torsion_plot.py` (now `ui/widgets/torsion_plot.py`, shared with the
   Macromolecule Viewer); `panel.py` grew by 3 lines (918).
   **Redesigned 2026-12-11 (the user):** no bond list and no side pane. The pane sits under the
   view: one line with the totals, and once a bond is picked its details (angle, grade, strain,
   basis, seen, conformers green) and its histogram. Bonds are picked by clicking them
-  (`molview/pick.segment_hit`, through `MolRenderer.click_claimer`) or one of their atoms.
+  (`chem/molview/pick.segment_hit`, through `MolRenderer.click_claimer`) or one of their atoms.
 - **Q5:** Fix Bad Torsions.
-  **Done 2026-12-16.** `torsions/fix.py`: each red bond, worst first, is turned to the peak of
+  **Done 2026-12-16.** `chem/torsions/fix.py`: each red bond, worst first, is turned to the peak of
   its own histogram nearest its angle (`peaks` finds the maxima that reach the green threshold
   and refines each between bin centers with a parabola), then the conformer is relaxed with
   MMFF94 — UFF where MMFF has no parameters — while every bond turned so far is held with a
@@ -168,7 +168,7 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
   - Two surfaces, decided with the user before building: **Fix Bad Torsions** in the Browser's
     torsion pane, which draws the fixed conformer in place of the row's through the Q4 what-if
     hook (the table is never changed, as Q4 settled, and Reset Angle puts it back), and
-    **Chemistry ▸ 3D ▸ Fix Bad Torsions…** (`tools/torsions/fix_dialog.py`, `batch.fix_cells`),
+    **Chemistry ▸ 3D ▸ Fix Bad Torsions…** (`apps/table/tools/torsions/fix_dialog.py`, `batch.fix_cells`),
     which fixes every conformer of every row into a new 3D column or back into the source,
     with an optional Bonds Fixed count. The plan's older line about appending a conformer to
     the cell from the Browser was dropped for this reason.
@@ -181,7 +181,7 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
 - **Q6: the strain profile beside the crystal histogram.** The crystal histogram says how often
   this *kind* of bond is seen at an angle; it cannot see that in *this* molecule the common angle
   puts two substituents into each other. A second curve on the same plot gives the molecule's own
-  energy as the bond is turned: a relaxed scan (`chemsuite/torsions/energy.py`), the torsion held
+  energy as the bond is turned: a relaxed scan (`chemsuite/chem/torsions/energy.py`), the torsion held
   at each of 36 angles, from two starts, while the rest of the molecule is minimized with MMFF94 (UFF
   where MMFF has no parameters), walked both ways around the circle from the pose and the lower
   energy kept. Read as Boltzmann weights it shares the histogram's 0-1 axis, and its -RT ln is the
@@ -215,16 +215,16 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
 - Later, optional: PDB-bound ligand histograms as a second set of statistics (bioactive poses as
   opposed to small-molecule crystals).
 - **Collars in the Macromolecule Viewer. Done 2026-12-12.** View ▸ Torsions grades every ligand
-  drawn, poses included, where it sits: `macromolecule/chem/torsions.py` (Qt-free, read through
-  `ligands.to_mol`, a pose with its own SMILES), capped collars in `macromolecule/look/collars.py`,
-  and `macromolecule/ui/torsions.py` for hover, click and the pane, with a read-only
+  drawn, poses included, where it sits: `apps/viewer/chem/torsions.py` (Qt-free, read through
+  `ligands.to_mol`, a pose with its own SMILES), capped collars in `apps/viewer/look/collars.py`,
+  and `apps/viewer/ui/torsions.py` for hover, click and the pane, with a read-only
   `TorsionPlot`. Changed from the plan: no bridge was needed, since the viewer reads the
   structure itself; atoms are named by the structure's atom names, as the viewer names them
-  everywhere; guessed bond orders are graded and marked. `torsions/graded.py` now holds what both
+  everywhere; guessed bond orders are graded and marked. `chem/torsions/graded.py` now holds what both
   views share.
 
 ## Constraints to respect
-- `chemsuite/torsions` is Qt-free: add it to the boundary test's Qt-free set.
+- `chemsuite/chem/torsions` is Qt-free: add it to the boundary test's Qt-free set.
 - Tools work only through `ToolContext`.
 - No helper text. Explanations of the classes and levels go in tooltips.
 - American English everywhere.
@@ -234,13 +234,13 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
   gap as planned.
 
 ## Verification
-- Unit tests mirrored under `tests/torsions/`. They cover:
+- Unit tests mirrored under `tests/chem/torsions/`. They cover:
   - Bond perception and symmetry folding on known molecules (biphenyl, amides, esters, tBu).
   - Key fallback.
   - A distorted conformer turning red.
   - The pinned SHA-256 of the data.
   - `fix.py` turning a red torsion green without creating another red one.
-- GUI tests in `tests/app/viewer/` and `tests/tools/torsions/`:
+- GUI tests in `tests/apps/table/browser/` and `tests/apps/table/tools/torsions/`:
   - Collars match the classes.
   - The dragged angle changes the color.
   - State round-trips.

@@ -22,7 +22,7 @@ Gates 2–3 were revised with the user before that score.
 **F2 (2026-12-10): done.**
 - The results are kept with the document (`workspace/regions.py`) and colored through
   `workspace/painting.py` and `WorkbenchSession.paint`.
-- Structure ▸ Annotate (`tools/macromolecule/regions`) searches and colors every region
+- Structure ▸ Annotate (`apps/viewer/commands/regions`) searches and colors every region
   found. The regions are listed in a folding section under the viewer's proteins list
   (`ui/regions.py`), not in a docked pane; since 2026-12-21 they are rows under their chain in
   the Structures list itself.
@@ -72,7 +72,7 @@ hinge, the catalytic loop (HRD), DFG, the activation loop, APE and αD. The view
 like this today. KLIFS, DFG, αC, P-loop, Pfam, HMMER and SIFTS appear nowhere in the repo. The
 nearest existing pieces are:
 - the UniProt facts that come with an AlphaFold fetch (`structure/fetch.py`);
-- the sequences and the aligner (`structure/sequence.py`, `macromolecule/align/`);
+- the sequences and the aligner (`structure/sequence.py`, `apps/viewer/align/`);
 - the binding site by ligand distance (`look/scene.py binding_site`).
 
 **Decided with the user (2026-12-08):**
@@ -87,7 +87,7 @@ nearest existing pieces are:
 - Legends, selection keywords and a sequence-window track are left for later, if asked.
 
 **Naming.** The tool is **Annotate**, Structure ▸ Annotate (decided 2026-12-21; it was Family
-Regions). In code it keeps its first name: package `macromolecule/families`, store
+Regions). In code it keeps its first name: package `apps/viewer/families`, store
 `FamilyRegions`, saved key `family_regions`. The Pharmacophores panel's Annotate button is a
 different thing: it shows the ligands' annotation points.
 
@@ -150,7 +150,7 @@ decisions go in CLAUDE.md "Decided".
 | Matrices and loading data | `align/matrices.py` (`matrix().encode`, `Path(__file__).with_name("data")`, cached) |
 | Store with the document | `workspace/md_restraints.py` (template), `workspace/workspace.py`, `workspace/file.py` `remap` |
 | Stale-sequence check | `workspace/alignments.py` `resolve` |
-| Docked panel | `macromolecule/ui/restraints.py`, `tools/macromolecule/md/restraints.py`, `tools/macromolecule/pharmacophore/pharmacophore.py` `open_pharmacophores` |
+| Docked panel | `apps/viewer/ui/restraints.py`, `apps/viewer/commands/md/restraints.py`, `apps/viewer/commands/pharmacophore/pharmacophore.py` `open_pharmacophores` |
 
 ## Phases (each one a commit on `dev`, usable on its own)
 
@@ -162,7 +162,7 @@ decisions go in CLAUDE.md "Decided".
 - **The gates**, written down before F1 in `docs/families/f0-review.md`: membership, residue
   correspondence with KLIFS's pocket, the anchors, and the time per chain.
 
-### F1: the Qt-free kinase engine, `chemsuite/macromolecule/families/`
+### F1: the Qt-free kinase engine, `chemsuite/apps/viewer/families/`
 
 - **`model.py`:**
   - `RegionDef(key, title, kind, columns, rgb, motif)`
@@ -175,7 +175,7 @@ decisions go in CLAUDE.md "Decided".
 - **Data files:**
   - `data/kinase.json` with its licence/NOTICE file beside it, pinned by SHA-256.
   - It is built by `scripts/build_families.py`.
-  - The `pyproject.toml` package-data gets `"chemsuite.macromolecule.families" = ["data/*"]`.
+  - The `pyproject.toml` package-data gets `"chemsuite.apps.viewer.families" = ["data/*"]`.
 - **Docs:** `docs/ARCHITECTURE.md` gets a layout entry.
 - **Review:** `docs/families/f1-review.md` reports each gate.
 
@@ -203,17 +203,17 @@ decisions go in CLAUDE.md "Decided".
     so it is saved and carried through edits with no change to `look/display.py`.
   - **Checkbox state** is read from `showing()` whenever the look changes, never stored. After
     Color ▸ By Element the boxes uncheck themselves.
-- **Panel** `macromolecule/ui/regions.py` `RegionsPanel`, `tool_id = "protein-regions"`:
+- **Panel** `apps/viewer/ui/regions.py` `RegionsPanel`, `tool_id = "protein-regions"`:
   - A tree: protein · chain ▸ domain ("Protein kinase · E-value · PKA numbering") ▸ region rows.
   - Each region row has a checkbox with a color swatch, the title, the range as runs
     ("G50–G55"), and a ⚠ note ("not modeled: 3", "DLG for DFG").
   - Click selects the region; double-click frames it.
   - Buttons: Search, Show All, Hide All. Tooltips only, no helper text.
-- **Bridge** `tools/macromolecule/regions/regions.py`:
+- **Bridge** `apps/viewer/commands/regions/regions.py`:
   - The search runs on demand as a QUICK job, so it never runs on load. A result is kept only
     if the display still holds the structure the job was given.
   - Wiring: a `REGIONS` key in `ui/menubar.py` `_tools`, re-exported from `ui/panel.py`, mapped
-    in `tools/macromolecule/tool.py`, with a `Tool(...)` entry and a restore function.
+    in `apps/viewer/commands/tool.py`, with a `Tool(...)` entry and a restore function.
 - **USER_GUIDE:** an Annotate section in the same commit.
 
 ### F3: kinase conformation
@@ -241,7 +241,7 @@ track, and online lookups.
 ## Constraints to respect
 
 - `families` and `workspace` stay Qt-free (`tests/test_import_boundaries.py`).
-- `macromolecule/ui` imports neither `app.document` nor a tool.
+- `apps/viewer/ui` imports neither `app.document` nor a tool.
 - No getattr/hasattr (the budget is full) and no new dependency.
 - Files stay under 1,000 lines: `session.py` is at about 922, and `display.py` (938) is not
   touched.
@@ -250,22 +250,22 @@ track, and online lookups.
 
 ## Verification
 
-- **Engine tests,** `tests/macromolecule/families/test_search.py` and `test_model.py`:
+- **Engine tests,** `tests/apps/viewer/families/test_search.py` and `test_model.py`:
   - On the `kinase` fixture (1ATP), chain E is a kinase with LYS 72, GLU 91, MET 120
     (the gatekeeper), D184–G186 and A206–E208. Chain I (PKI) is not a kinase.
   - The `thrombin`, `lysozyme` and `crambin` fixtures are not kinases.
   - On `egfr`, the gatekeeper is MET 790 and the regions it lacks are flagged as not modeled.
   - A chain with two kinase domains has both found.
   - The data's anchor letters, SHA-256 and licence file are checked.
-- **Workspace tests,** `tests/macromolecule/workspace/test_regions.py` and `test_painting.py`,
+- **Workspace tests,** `tests/apps/viewer/workspace/test_regions.py` and `test_painting.py`,
   plus additions to `test_workspace.py` and `test_file.py`:
   - save and load round trip, and merge versus replace;
   - uids survive an edit elsewhere in the structure;
   - the stale-sequence case;
   - nested regions restore correctly, and a user's color is kept.
-- **UI tests,** `tests/macromolecule/ui/test_regions.py` and
-  `tests/tools/macromolecule/regions/test_regions_ui.py`, plus the TOOLS list in
-  `tests/tools/macromolecule/test_protein_tool.py`.
+- **UI tests,** `tests/apps/viewer/ui/test_regions.py` and
+  `tests/apps/viewer/commands/regions/test_regions_ui.py`, plus the TOOLS list in
+  `tests/apps/viewer/commands/test_protein_tool.py`.
 - **How to run:**
   - The mirrored test files only, with `pytest -q -rfE --tb=short`.
   - `ruff check` and `ruff format` on the touched paths.

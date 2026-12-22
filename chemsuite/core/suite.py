@@ -45,7 +45,7 @@ class App:
 TABLE = App(
     id="table",
     command="chemsuite",
-    module="chemsuite.app.main",
+    module="chemsuite.apps.table.main",
     files=(".csd",),
     settings=("general", "appearance", "keyboard", "tools"),
     external=(
@@ -62,7 +62,7 @@ TABLE = App(
 VIEWER = App(
     id="viewer",
     command="chemsuite-viewer",
-    module="chemsuite.tools.macromolecule.program",
+    module="chemsuite.apps.viewer.main",
     files=(".cspx",),
     settings=("general", "appearance", "tools"),
     external=("openmm_python", "openmm_wsl_python", "wsl"),

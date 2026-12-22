@@ -11,7 +11,7 @@ so we talk DB-API 2.0 directly. CLAUDE.md requires plan mode for a big feature.
 
 ## Design
 
-### Qt-free core: `chemsuite/io/database.py`
+### Qt-free core: `chemsuite/chem/io/database.py`
 
 - `Connection` (frozen dataclass): `kind` (`sqlite`, `postgresql`, `mysql`, `oracle`,
   `sqlserver`), `path` (SQLite), `host`, `port`, `database`, `user`.
@@ -70,7 +70,7 @@ so we talk DB-API 2.0 directly. CLAUDE.md requires plan mode for a big feature.
 - No base-install change. Licences are all GPL-compatible; recorded in the USER_GUIDE
   licence table.
 
-### The dialog: `chemsuite/app/document/database_dialog.py` (kit `ToolDialog`, non-modal)
+### The dialog: `chemsuite/apps/table/document/database_dialog.py` (kit `ToolDialog`, non-modal)
 
 - **Input** section:
   - Database type combo. A type whose driver is missing stays listable; choosing it shows
@@ -113,9 +113,9 @@ so we talk DB-API 2.0 directly. CLAUDE.md requires plan mode for a big feature.
 
 ## Files
 
-- New: `chemsuite/io/database.py`, `chemsuite/app/document/database_dialog.py`,
-  `tests/io/test_database.py`, `tests/app/document/test_database_dialog.py`.
-- Changed: `chemsuite/app/document/main_window.py` (one menu action; it is at its line budget,
+- New: `chemsuite/chem/io/database.py`, `chemsuite/apps/table/document/database_dialog.py`,
+  `tests/chem/io/test_database.py`, `tests/apps/table/document/test_database_dialog.py`.
+- Changed: `chemsuite/apps/table/document/main_window.py` (one menu action; it is at its line budget,
   so the dialog opens through a small function in the dialog module), `pyproject.toml`,
   `docs/USER_GUIDE.md`, `docs/ROADMAP.md`.
 - Reused:
@@ -128,7 +128,7 @@ so we talk DB-API 2.0 directly. CLAUDE.md requires plan mode for a big feature.
 
 ## Verification
 
-- `tests/io/test_database.py` (SQLite in `tmp_path`, plus a fake DB-API module for the
+- `tests/chem/io/test_database.py` (SQLite in `tmp_path`, plus a fake DB-API module for the
   servers):
   - types, NULLs and blobs;
   - unique headers;
@@ -142,7 +142,7 @@ so we talk DB-API 2.0 directly. CLAUDE.md requires plan mode for a big feature.
   - the network policy blocks server kinds;
   - a missing driver gives a clear message;
   - the password is never in a log record.
-- `tests/app/document/test_database_dialog.py`:
+- `tests/apps/table/document/test_database_dialog.py`:
   - a SQLite file → Preview → Run Query → a new table with the right rows and a structure
     column;
   - a missing driver shows a ⚠ problem and disables Run;
