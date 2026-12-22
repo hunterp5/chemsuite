@@ -83,6 +83,7 @@ class EditorPanel(ToolPanel):
     collars on and off."""
 
     tool_id = TOOL_ID
+    opens_narrow = True  # its buttons keep their size: more width would only be taken from the view
 
     def __init__(
         self,

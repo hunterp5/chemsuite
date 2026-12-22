@@ -163,26 +163,14 @@ def test_see_through_layers_go_back_to_front(panel) -> None:  # noqa: F811
         assert view._back_to_front(layers) == layers[::-1]
 
 
-# -- the menus ------------------------------------------------------------------------------------
-def test_the_ligand_menu_shows_and_hides_the_focused_pocket(panel) -> None:  # noqa: F811
-    session = panel.session
-    session.focus("1ATP", _atp())
-    assert not list(session.surfaces)
-    command = action_in(menu_of(panel, "Ligand"), "Pocket Surface")
-    assert command.isEnabled() and not command.isChecked()
-    command.trigger()
-    assert action_in(menu_of(panel, "Ligand"), "Pocket Surface").isChecked()
-    action_in(menu_of(panel, "Ligand"), "Pocket Surface").trigger()
-    assert [r.visible for r in session.surfaces] == [False]
-
-
+# -- a pocket in focus ----------------------------------------------------------------------------
 def test_a_focused_pockets_wall_does_not_fade(panel) -> None:  # noqa: F811
     from chemsuite.macromolecule.look import scene
 
     session = panel.session
     whole = surfaces.of_protein(session, "1ATP").key
     session.focus("1ATP", _atp())
-    surfaces.toggle_pocket(session)
+    surfaces.of_pocket(session, surfaces.site_of(session, "1ATP", _atp()))
     pocket = panel.surface_layers.drawn("s2")
     ghost = session.display("1ATP").ghost
     assert ghost[pocket.mesh.owner].any()  # some of it is of residues past the site

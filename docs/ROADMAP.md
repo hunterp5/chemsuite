@@ -1067,7 +1067,7 @@ pip extra.
    waters and ions.* **The Editor pane, 2026-12-21:** elements, charges, 26 functional groups
    placed in an atom's stead (their geometry RDKit-embedded once, turned about the new bond for
    room) and bond orders picked by clicking a bond's collar in the view, which takes turns with
-   Display ▸ Torsions for the view's one collar layer. Still to do: waters beyond X Å;
+   Ligand ▸ Torsions for the view's one collar layer. Still to do: waters beyond X Å;
    move and rotate a ligand; collapse alternate locations; split and merge;
    protonation states and flips by hand; mutations from a rotamer library (licence checked)
    with the fewest clashes; Edit in Sketcher with an MCS-constrained re-embed back into the

@@ -170,7 +170,7 @@ def test_the_torsion_grades_and_the_editable_bonds_take_turns(editor, panel) -> 
     assert panel.bonds.on and not panel.torsions.on
     panel.session.select_text("resn RAJ")
     assert BONDS in panel.view.mesh_names
-    action_in(menu_of(panel, "Display"), "Torsions").trigger()
+    action_in(menu_of(panel, "Ligand"), "Torsions").trigger()
     assert panel.torsions.on and not panel.bonds.on
     assert TORSIONS in panel.view.mesh_names and BONDS not in panel.view.mesh_names
     panel.edit_bonds(True)

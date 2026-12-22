@@ -298,6 +298,16 @@ def test_the_current_row_focuses_its_ligand(with_rows) -> None:
     assert panel.session.focused_residue() == ("1ATP", 338) and shown.ghost.any()
 
 
+def test_the_editor_opens_at_its_narrowest_beside_the_viewer(opened, qtbot) -> None:
+    from chemsuite.macromolecule.ui.editor import PANE_WIDTH
+
+    editor = tool.show_editor(ToolContext(opened))
+    window = editor.window()
+    window.resize(1500, 900)
+    qtbot.wait(50)
+    assert PANE_WIDTH <= editor.width() <= PANE_WIDTH + 10
+
+
 def test_an_edit_leaves_a_focused_residue_in_focus(with_rows) -> None:
     ctx = ToolContext(with_rows)
     ctx.set_current_oid(int(with_rows.workspace.table.oids[-1]))

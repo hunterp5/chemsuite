@@ -22,8 +22,8 @@ it gets a display of its own (``pose:`` then the protein's id) over the protein 
 merged in, which is also how a flexible run's side chains are drawn where Vina turned them.
 
 Any other atoms (a residue, a chain, the selection: :func:`on_atoms`) are the session's
-``focus_area``, never its ``focused``, which is always a ligand: docking, pharmacophores and
-pocket surfaces read that as the ligand in hand.
+``focus_area``, never its ``focused``, which is always a ligand: docking and
+pharmacophores read that as the ligand in hand.
 
 These take the session as their first argument rather than living on it, as
 :func:`.inspected.look_at` does: the session holds what is focused, these work it out. The

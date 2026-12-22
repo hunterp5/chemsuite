@@ -301,23 +301,14 @@ def site_of(session: WorkbenchSession, protein: str, residue: int) -> Site | Non
     return Site(protein, points_of(shown.xyz[mask]), str(s.res_name[residue]))
 
 
-def site_in_hand(session: WorkbenchSession) -> Site | None:
-    """The focused ligand's or pose's site, else that of the visible proteins' only ligand."""
-    if session.pose is not None:
-        found = session.focused_ligand()
-        if found is None:
-            return None
-        shown, atoms = found
-        mask = atoms & (shown.structure.element != 1)
-        return Site(session.pose.name, points_of(shown.xyz[mask]), "Pose") if mask.any() else None
-    focused = session.focused_residue()
-    if focused is None:
-        ligands = session.ligands()
-        if len(ligands) != 1:
-            return None
-        focused = ligands[0]
-    shown = session.display(focused[0])
-    return site_of(session, *focused) if shown is not None and shown.visible else None
+def site_of_pose(session: WorkbenchSession) -> Site | None:
+    """The site of the pose shown, if one is."""
+    found = session.focused_ligand() if session.pose is not None else None
+    if found is None:
+        return None
+    shown, atoms = found
+    mask = atoms & (shown.structure.element != 1)
+    return Site(session.pose.name, points_of(shown.xyz[mask]), "Pose") if mask.any() else None
 
 
 def of_pocket(session: WorkbenchSession, site: Site) -> SurfaceRecord:
@@ -338,32 +329,6 @@ def near_selection(session: WorkbenchSession) -> list[SurfaceRecord]:
         if d.visible and SurfaceRecord("", d.id, "", POCKET, near=near).covers(d).any():
             out.append(session.surfaces.make(d.id, "Near Selection", POCKET, near=near))
     return out
-
-
-def pockets_at(session: WorkbenchSession, site: Site) -> list[SurfaceRecord]:
-    """The pocket surfaces kept around *site*: at least half of its atoms lie among what each
-    was made around, whichever ligand or pose that was."""
-    out = []
-    for record in session.surfaces.of(site.protein):
-        if record.source == POCKET and record.near:
-            away, _ = cKDTree(record.near).query(np.asarray(site.near))
-            if np.mean(away <= 2.0) >= 0.5:
-                out.append(record)
-    return out
-
-
-def toggle_pocket(session: WorkbenchSession) -> None:
-    """Ligand ▸ Pocket Surface: make the one in hand, or hide or show it when it is kept."""
-    site = site_in_hand(session)
-    if site is None:
-        return
-    kept = pockets_at(session, site)
-    if not kept:
-        of_pocket(session, site)
-        return
-    on = not any(r.visible for r in kept)
-    for record in kept:
-        session.surfaces.change(record.key, visible=on)
 
 
 # -- documents from before there were several ------------------------------------------------------

@@ -2550,15 +2550,15 @@ own menus and the right-click menus:
   Selection…**, **Residue Group ▸** ([Residue groups](#residue-groups)) and **Clear
   Selection**.
 - **Display:** everything drawn. **Show**, **Hide**, **Color** and **Label** (on the
-  selection), **Hydrogens** (on every protein), **Surfaces** and **Density ▸** (below),
-  **Interactions ▸** (**Show Interactions**, and which types are drawn), **Torsions** (below)
+  selection), **Hydrogens** (on every protein), **Surfaces** and **Density ▸** (below)
   and **Measure ▸**.
 - **Structure:** **Prepare…**, **Inspect…**, **Minimize…**, **Superpose Proteins…** and
   **Annotate** (below).
-- **Ligand:** **Focus ▸** a ligand in its pocket, **Clear Focus**, **Pocket Surface**,
-  **Dock…** and **Rescore Poses…** (below), **Pharmacophores** (below), **Ligands to Table** and
+- **Ligand:** **Focus ▸** a ligand in its pocket,
+  **Interactions ▸** (**Show Interactions**, and which types are drawn), **Torsions** (below),
+  **Pharmacophores** (below), **Ligands to Table** and
   **Interactions to Table** (below).
-- **Simulation:** **Build System…**, **Restraints** and **Simulate…**, then the **Systems** and
+- **Simulation:** **Dock…** and **Rescore Poses…** (below), **Build System…**, **Restraints** and **Simulate…**, then the **Systems** and
   **Simulations** made (below).
 - **View:** **Frame Selection** (F), **Center Selection** (no zoom), **Reset View**, **Background ▸** (black at first, or the
   theme's, white or grey; labels turn light on a dark background), **Orthographic** (parallel
@@ -2740,7 +2740,7 @@ aligned.
   residues already π-stacked (the stack is their contact, drawn once). Point at an atom to read
   its interactions, each with its distance and strength, at the right of the workbench's status
   line.
-  **Display ▸ Interactions ▸ Show Strength** puts a collar on the middle of each line, in its
+  **Ligand ▸ Interactions ▸ Show Strength** puts a collar on the middle of each line, in its
   type's color, longer the stronger the interaction (1.2 Å at full strength, never more than
   most of a short line; none at 0). The strength runs from 0 to 1 and is judged on geometry
   alone: 1 at or inside the type's usual distance (2.8 Å for hydrogen bonds, salt bridges and
@@ -2750,7 +2750,7 @@ aligned.
   is also scaled by its D–H···A angle (1 at 180°, 0 at 100°), and a halogen bond by its C–X···A
   angle (1 at 180°, 0 at 140°). It ranks interactions of one type; it is not an energy, and
   strengths of different types do not compare. The choice is saved with the session.
-  **Display ▸ Interactions ▸** ticks which of these kinds are drawn (all but hydrophobic
+  **Ligand ▸ Interactions ▸** ticks which of these kinds are drawn (all but hydrophobic
   contacts, at first), on every structure; the choice is saved with the session and kept through Prepare and other edits.
   Ligands to Table, Interactions to Table and the interaction fingerprint still count every kind.
 - **Torsions** grades each ligand's rotatable bonds where it sits, against the crystal statistics
@@ -2789,14 +2789,14 @@ aligned.
   molecules. A slice of
   depth around the pocket follows the camera, with the back of the pocket fading into the
   background; faded parts of the protein between you and the ligand are cut away, so a ribbon
-  never crosses in front of it. Focusing adds no surface: **Pocket Surface** in the same menu
-  makes one of the pocket (see **Surfaces** above), or shows or hides the one it has. **Clear
-  Focus** undoes the fading.
+  never crosses in front of it. Focusing adds no surface: **New ▸ Ligand Pocket ▸** in the
+  Surfaces pane (above) makes one of the pocket. **Focus ▸ Clear Focus** in the right-click menu
+  undoes the fading.
   The right-click menu's **Focus ▸** does the same for a residue, a chain or the selection. Up
   to 25 residues (not counting waters and ions) are shown as sticks with their interactions, the residues around them as wire,
   and the ligands, waters and ions beside them. More than that (most chains) keep the look
-  they have, with the ligands, waters and ions beside them, and only the rest is faded. Docking, pharmacophores
-  and **Pocket Surface** never take a focused residue or chain for the ligand.
+  they have, with the ligands, waters and ions beside them, and only the rest is faded. Docking and
+  pharmacophores never take a focused residue or chain for the ligand.
 - **Measure ▸ Distance / Angle / Dihedral**, then click two, three or four atoms. Esc stops
   measuring.
 - **Editing** (the Edit menu, or **Edit Selection ▸** in the right-click menu) changes the
@@ -2861,7 +2861,8 @@ instead.
 **Edit ▸ Editor** (also **View ▸ Panels ▸ Editor**) opens a pane beside the viewer that changes
 the structure itself: the element and charge of the selected atoms, the order of a bond, and a
 functional group in place of an atom. Each button acts at once and makes one step that Undo takes
-back, here or in the table, and the pane stays open while you work. A button whose edit cannot be
+back, here or in the table, and the pane stays open while you work. With no other pane beside the
+viewer it opens at its narrowest, leaving the room to the view. A button whose edit cannot be
 made with what is selected is grayed.
 
 - **Element** gives the selected atoms another element — C, N, O, S, P, H, F, Cl, Br, I, or
@@ -2888,7 +2889,7 @@ made with what is selected is grayed.
     structure, not one fitted to its surroundings: it is a sketch in 3D, so check it, and run
     **Structure ▸ Prepare** or **Minimize** to add hydrogens and settle the geometry.
 
-The view draws one set of collars at a time, so the Editor's bonds and **Display ▸ Torsions**
+The view draws one set of collars at a time, so the Editor's bonds and **Ligand ▸ Torsions**
 take turns: turning one on turns the other off.
 
 ### Density Maps
@@ -3661,7 +3662,7 @@ Runs of different proteins are not measured together.
 
 ### Dock
 
-**Ligand ▸ Dock…** docks the document's ligands into a pocket with
+**Simulation ▸ Dock…** docks the document's ligands into a pocket with
 [AutoDock Vina](https://github.com/ccsb-scripps/AutoDock-Vina) 1.2.7, which ships with
 chemsuite (Apache-2.0; no download and nothing to install). The poses are kept with the
 protein and listed in the **Poses** panel beside the pocket they were docked into, since that
@@ -3795,7 +3796,7 @@ Only the parts of a receptor that AutoDock knows are used: the polymer, waters, 
 glycans. Ligands, buffers and additives are left out — a ligand is what is being docked — and
 the run says which residue names were left out.
 
-**Ligand ▸ Rescore Poses…** scores poses that already exist exactly where they stand, with
+**Simulation ▸ Rescore Poses…** scores poses that already exist exactly where they stand, with
 Vina, Vinardo or MM/GBSA. **Poses** chooses what to score: **Docked**, the poses of one of the
 protein's runs (**Run**, the one shown in the Poses panel to begin with); or a **Table
 Column** of structures over the rows you choose. The scores are a new run beside the one they

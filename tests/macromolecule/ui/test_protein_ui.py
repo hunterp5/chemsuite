@@ -64,7 +64,7 @@ def action_in(menu, text: str):
 
 
 def interactions_menu(panel):
-    return action_in(menu_of(panel, "Display"), "Interactions").menu()
+    return action_in(menu_of(panel, "Ligand"), "Interactions").menu()
 
 
 @pytest.fixture
@@ -427,7 +427,7 @@ def test_the_context_menu_focuses_a_residue_a_chain_or_the_selection(panel) -> N
     session.select_text("resi 72+91 and protein")
     action_in(focus(-1), "Selection").trigger()
     assert len(session.focus_area["1ATP"]) == session.selected_count()
-    assert action_in(menu_of(panel, "Ligand"), "Clear Focus").isEnabled()
+    assert action_in(focus(-1), "Clear Focus").isEnabled()
     ligand = focus(_atp_atom("N6"))
     assert ligand.actions()[0].text() == "Ligand"
     ligand.actions()[0].trigger()
@@ -908,12 +908,10 @@ def test_the_focus_menu_lists_the_ligands(panel) -> None:
     ligand = menu_of(panel, "Ligand")
     focus = action_in(ligand, "Focus").menu()
     assert [a.text() for a in focus.actions()] == ["E/ATP 355"]
-    assert not action_in(ligand, "Clear Focus").isEnabled()
     focus.actions()[0].trigger()
     assert panel.session.focused_residue() is not None
     ligand = menu_of(panel, "Ligand")
     assert action_in(ligand, "Focus").menu().actions()[0].isChecked()
-    assert action_in(ligand, "Clear Focus").isEnabled()
 
 
 def test_measuring_takes_the_clicks(panel) -> None:
@@ -1102,7 +1100,13 @@ def test_the_menu_bar_holds_every_command(panel) -> None:
     assert [a.text() for a in panel.menu_bar.actions()] == list(MENUS)
     display = [a.text() for a in menu_of(panel, "Display").actions() if a.text()]
     assert display == ["Show", "Hide", "Color", "Label", "Hydrogens", "Surfaces", "Density",
-                       "Interactions", "Torsions", "Measure"]  # fmt: skip
+                       "Measure"]  # fmt: skip
+    ligand = [a.text() for a in menu_of(panel, "Ligand").actions() if a.text()]
+    assert ligand == ["Focus", "Interactions", "Torsions",
+                      "Pharmacophores", "Ligands to Table", "Interactions to Table"]  # fmt: skip
+    simulation = [a.text() for a in menu_of(panel, "Simulation").actions() if a.text()]
+    assert simulation == ["Dock…", "Rescore Poses…", "Build System…", "Restraints", "Simulate…",
+                          "Systems", "Simulations"]  # fmt: skip
     select = menu_of(panel, "Select")
     action_in(select, "All").trigger()
     assert panel.session.selected_count() == panel.session.display("1ATP").active.sum()

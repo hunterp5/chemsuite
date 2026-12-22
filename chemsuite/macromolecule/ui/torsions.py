@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The viewer's torsion mode (Display ▸ Torsions): each shown ligand's rotatable bonds graded
+"""The viewer's torsion mode (Ligand ▸ Torsions): each shown ligand's rotatable bonds graded
 against crystal statistics where the ligand sits (:mod:`..chem.torsions`).
 
 Every ligand drawn, a docked or row pose included, gets a collar on each rotatable bond in its

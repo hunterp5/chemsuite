@@ -238,8 +238,12 @@ class DockHost:
     def add_panel(self, widget: QWidget, title: str) -> PanelDock:
         """Show *widget* in a new dock beside the central widget (not under it: tables, plots
         and views all want height). Later panels join the last one as tabs; a first one takes
-        :attr:`first_share` of the window."""
+        :attr:`first_share` of the window, or its minimum width if it ``opens_narrow``; the
+        first pane to join one still that narrow gives the slot the share it would have had."""
         previous = [d for d in self.docks if d.isVisible() and not d.isFloating()]
+        cramped = bool(previous) and all(
+            _opens_narrow(d.widget()) and d.width() <= _least(d) for d in previous
+        )
         dock = self.new_dock(title)
         dock.setWidget(widget)
         if isinstance(widget, ToolPanel):
@@ -249,7 +253,10 @@ class DockHost:
             self.window.tabifyDockWidget(previous[-1], dock)
         dock.show()
         self.settle()  # the new panel goes inside a pinned pane
-        if not previous:
+        narrow = _opens_narrow(widget)
+        if not previous and narrow:
+            self.widen(dock, _least(dock))
+        elif not previous or (cramped and not narrow):
             width = max(self.first_width, round(self.window.width() * self.first_share))
             self.widen(dock, width)
         dock.raise_()
@@ -573,6 +580,15 @@ def _leaves(node: Node) -> list[Tabs]:
     if isinstance(node, Tabs):
         return [node]
     return [leaf for child in node.children for leaf in _leaves(child)]
+
+
+def _opens_narrow(widget: QWidget | None) -> bool:
+    return isinstance(widget, ToolPanel) and widget.opens_narrow
+
+
+def _least(dock: QDockWidget) -> int:
+    """The narrowest *dock* can be."""
+    return max(dock.minimumSizeHint().width(), dock.minimumWidth())
 
 
 def _share(weights: tuple[float, ...], total: int) -> list[int]:

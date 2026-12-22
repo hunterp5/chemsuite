@@ -391,7 +391,7 @@ class SurfacesPanel(ToolPanel):
         pocket.menuAction().setToolTip(
             "The wall of a ligand's pocket: the part of the whole protein's surface near it"
         )
-        if session.pose is not None and (site := made.site_in_hand(session)) is not None:
+        if (site := made.site_of_pose(session)) is not None:
             pocket.addAction("Shown Pose", lambda: self._made(made.of_pocket(session, site)))
         for protein, residue in session.ligands():
             d = session.display(protein)

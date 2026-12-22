@@ -24,11 +24,12 @@ The menus go by what is being worked on:
   charges, groups, bond orders); delete the selection, rename or renumber its residues or chain.
 - Select: everything, kinds, chains, around the selection, saved selections.
 - Display: everything drawn. Show, Hide, Color, Label (on the selection); Hydrogens, Surfaces,
-  Density; Interactions, Torsions; measurements.
+  Density; measurements.
 - Structure: what is done to a protein (Prepare…, Superpose…), each in its tool's own dialog.
-- Ligand: a ligand in its pocket (focus, the pocket's surface), docking, pharmacophores, and
-  ligands and their interactions to the table.
-- Simulation: build a system, restrain it, simulate it; the systems and runs made.
+- Ligand: a ligand in its pocket (focus), its interactions and torsions,
+  pharmacophores, and ligands and their interactions to the table.
+- Simulation: dock ligands and rescore poses; build a system, restrain it, simulate it;
+  the systems and runs made.
 - View: the camera and background, which panels show, the table's window, full screen.
 - Sequence (pinned at the far right): the Sequence window, alignments, which kind rows show.
 
@@ -48,7 +49,6 @@ from PySide6.QtWidgets import QFileDialog, QMenu, QMenuBar
 from chemsuite.macromolecule.chem import interactions as contacts
 from chemsuite.macromolecule.structure import io as protein_io
 from chemsuite.macromolecule.structure.sequence import KIND_ROWS
-from chemsuite.macromolecule.workspace import surfaces
 
 from . import density_menu, menus, panes, pharmacophore_files, select_menu
 
@@ -89,8 +89,8 @@ SIMULATIONS = "simulations"  # the document's MD runs, listed (Simulation ▸ Si
 SYSTEMS = "systems"  # the document's built MD systems, listed (Simulation ▸ Systems)
 BUILD_SYSTEM = "build-system"  # a prepared protein solvated for MD (Simulation ▸ Build System…)
 RESTRAINTS = "restraints"  # what holds atoms in MD runs, listed (Simulation ▸ Restraints)
-DOCK = "dock"  # dock the table's ligands into a pocket (Ligand ▸ Dock…)
-RESCORE = "rescore"  # score poses that already exist (Ligand ▸ Rescore Poses…)
+DOCK = "dock"  # dock the table's ligands into a pocket (Simulation ▸ Dock…)
+RESCORE = "rescore"  # score poses that already exist (Simulation ▸ Rescore Poses…)
 PHARMACOPHORE = "pharmacophore"  # build one from the pocket (the Pharmacophores panel's Build…)
 PHARMACOPHORES = "pharmacophores"  # the document's pharmacophores, listed (Ligand ▸ Pharmacophores)
 ALIGN = "align"  # chains aligned and kept with the document (Sequence ▸ Align Sequences…)
@@ -297,20 +297,11 @@ def _display(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None
                     "color and change each on its own")  # fmt: skip
     density_menu.fill_density(menu.addMenu("Density"), panel)
     menu.addSeparator()
-    _interactions(menu.addMenu("Interactions"), session)
-    torsions = menu.addAction("Torsions", lambda: panel.show_torsions(not panel.torsions.on))
-    torsions.setCheckable(True)
-    torsions.setChecked(panel.torsions.on)
-    torsions.setToolTip(
-        "Grade each ligand's rotatable bonds against crystal statistics: green, amber or red. "
-        "Click a collar for the bond's histogram"
-    )
-    menu.addSeparator()
     menus.fill_measure(menu.addMenu("Measure"), session)
 
 
 def _interactions(menu: QMenu, session: WorkbenchSession) -> None:
-    """Display ▸ Interactions: whether they are drawn, and which types."""
+    """Ligand ▸ Interactions: whether they are drawn, and which types."""
     menu.setToolTipsVisible(True)
     shown = menu.addAction(
         "Show Interactions", lambda: session.show_interactions(not session.interactions_shown)
@@ -406,27 +397,18 @@ def _structure(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> No
 
 
 def _ligand(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
-    """A ligand in its pocket, poses of others there, and what goes to the table."""
+    """A ligand in its pocket, its interactions and torsions, and what goes to the table."""
     session = panel.session
     menus.fill_focus(menu.addMenu("Focus"), session)
-    clear = menu.addAction("Clear Focus", session.clear_focus)
-    clear.setEnabled(session.has_focus)
-    site = surfaces.site_in_hand(session)
-    kept = surfaces.pockets_at(session, site) if site is not None else []
-    wall = menu.addAction("Pocket Surface", lambda: surfaces.toggle_pocket(session))
-    wall.setCheckable(True)
-    wall.setChecked(any(r.visible for r in kept))
-    wall.setEnabled(site is not None)
-    wall.setToolTip("The wall of the focused ligand's pocket: the part of the protein's surface "
-                    "near it, kept in the Surfaces pane")  # fmt: skip
     menu.addSeparator()
-    dock = _command(menu, "Dock…", commands, DOCK)
-    dock.setEnabled(DOCK in commands and bool(panel.session.displays))
-    dock.setToolTip("Dock the table's ligands into a pocket with AutoDock Vina; the poses "
-                    "are listed beside the pocket")  # fmt: skip
-    rescore = _command(menu, "Rescore Poses…", commands, RESCORE)
-    rescore.setEnabled(RESCORE in commands and bool(panel.session.displays))
-    rescore.setToolTip("Score poses that already exist where they stand")
+    _interactions(menu.addMenu("Interactions"), session)
+    torsions = menu.addAction("Torsions", lambda: panel.show_torsions(not panel.torsions.on))
+    torsions.setCheckable(True)
+    torsions.setChecked(panel.torsions.on)
+    torsions.setToolTip(
+        "Grade each ligand's rotatable bonds against crystal statistics: green, amber or red. "
+        "Click a collar for the bond's histogram"
+    )
     menu.addSeparator()
     kept = _command(menu, "Pharmacophores", commands, PHARMACOPHORES)
     kept.setEnabled(PHARMACOPHORES in commands)
@@ -442,7 +424,15 @@ def _ligand(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
 
 
 def _simulation(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
-    """Molecular dynamics in the order it is done, then what was made."""
+    """Docking, then molecular dynamics in the order it is done, then what was made."""
+    dock = _command(menu, "Dock…", commands, DOCK)
+    dock.setEnabled(DOCK in commands and bool(panel.session.displays))
+    dock.setToolTip("Dock the table's ligands into a pocket with AutoDock Vina; the poses "
+                    "are listed beside the pocket")  # fmt: skip
+    rescore = _command(menu, "Rescore Poses…", commands, RESCORE)
+    rescore.setEnabled(RESCORE in commands and bool(panel.session.displays))
+    rescore.setToolTip("Score poses that already exist where they stand")
+    menu.addSeparator()
     build = _command(menu, "Build System…", commands, BUILD_SYSTEM)
     build.setEnabled(BUILD_SYSTEM in commands and bool(panel.session.displays))
     build.setToolTip("Put a prepared protein in a box of water and ions of your choosing, to "

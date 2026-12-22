@@ -61,6 +61,8 @@ class ToolPanel(QWidget):
     toolbar: QWidget | None = None
     #: the dock's title can be renamed by the user (``set_custom_title``)
     renamable: bool = False
+    #: opened with no other pane docked, it takes its minimum width, not a share of the window
+    opens_narrow: bool = False
 
     def state(self) -> dict:
         """What reopens the panel with the document (``Tool.restore`` takes it back)."""

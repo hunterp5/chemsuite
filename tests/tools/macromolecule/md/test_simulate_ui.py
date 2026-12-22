@@ -72,7 +72,8 @@ def test_simulate_and_simulations_are_in_the_viewers_simulation_menu(opened) -> 
     menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Simulation")
     menu.aboutToShow.emit()
     texts = [a.text() for a in menu.actions()]
-    assert texts == ["Build System…", "Restraints", "Simulate…", "", "Systems", "Simulations"]
+    assert texts == ["Dock…", "Rescore Poses…", "", "Build System…", "Restraints", "Simulate…", "",
+                     "Systems", "Simulations"]  # fmt: skip
     next(a for a in menu.actions() if a.text() == "Simulate…").trigger()
     dialog = next(d for d in panel.window().findChildren(SimulateDialog))
     assert dialog.protein.currentData() == "1CRN"

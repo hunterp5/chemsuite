@@ -21,7 +21,7 @@ atoms, which is all the pane needs: it reads the bond from the selection
 (``WorkbenchSession.selected_bond``), so what is picked and what is selected are never two
 different things.
 
-The view has one collar layer, so this mode and Display ▸ Torsions take turns: the panel turns
+The view has one collar layer, so this mode and Ligand ▸ Torsions take turns: the panel turns
 one off as the other comes on (:meth:`.MacromoleculePanel.show_torsions`).
 """
 

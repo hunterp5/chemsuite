@@ -201,7 +201,7 @@ class MacromoleculePanel(ToolPanel):
         stack.setContentsMargins(0, 0, 0, 0)
         stack.setSpacing(0)
         stack.addWidget(self.views, 1)
-        self.torsions = LigandTorsions(self)  # Display ▸ Torsions: its pane sits under the view
+        self.torsions = LigandTorsions(self)  # Ligand ▸ Torsions: its pane sits under the view
         #: the bonds the Editor pane can reorder, collared in the view while it is open
         self.bonds = EditableBonds(self)
         self.atom_detail = ""  # the status strip's line for the atom under the pointer
@@ -572,7 +572,7 @@ class MacromoleculePanel(ToolPanel):
         self.bonds.hovered(index) if self.bonds.on else self.torsions.hovered(index)
 
     def show_torsions(self, on: bool) -> None:
-        """Display ▸ Torsions. The view has one collar layer, so the Editor's bonds give it up
+        """Ligand ▸ Torsions. The view has one collar layer, so the Editor's bonds give it up
         while the grades are shown."""
         if on:
             self.bonds.set_on(False)

@@ -72,6 +72,32 @@ def test_splitting_a_tabbed_panel_in_a_tool_window_keeps_its_tabs(qtbot) -> None
     assert pos(third).x() > pos(first).x()
 
 
+def test_a_narrow_panel_opens_at_its_minimum_width_when_alone(qtbot) -> None:
+    def narrow() -> Panel:
+        panel = Panel()
+        panel.opens_narrow = True
+        panel.setMinimumWidth(200)
+        return panel
+
+    window = shown_window(qtbot)
+    alone = window.add_panel(narrow(), "Editor")
+    qtbot.wait(50)
+    assert 200 <= alone.width() <= 210
+    wide = window.add_panel(Panel(), "Report")  # a tab of it: the slot is no longer too narrow
+    qtbot.wait(50)
+    assert alone in window.tabifiedDockWidgets(wide)
+    share = wide.width()
+    assert share >= 320
+
+    other = shown_window(qtbot)
+    first = other.add_panel(Panel(), "Report")
+    qtbot.wait(50)
+    assert first.width() == share
+    second = other.add_panel(narrow(), "Editor")
+    qtbot.wait(50)
+    assert second.width() == share  # another pane is there: its width stays
+
+
 def test_a_tool_window_layout_reads_back_and_applies(qtbot) -> None:
     window = shown_window(qtbot)
     a, b, c, d = (window.add_panel(Panel(), t) for t in "ABCD")

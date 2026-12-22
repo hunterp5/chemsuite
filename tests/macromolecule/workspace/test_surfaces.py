@@ -100,28 +100,13 @@ def test_the_show_menu_shows_one_that_is_there_already(session) -> None:
 
 
 # -- pockets --------------------------------------------------------------------------------------
-def test_focusing_adds_no_surface_and_the_command_toggles_one(session) -> None:
+def test_focusing_adds_no_surface_and_a_pockets_stays_where_it_was_made(session) -> None:
     session.focus("1ATP", _atp(session))
     assert not list(session.surfaces)
-    surfaces.toggle_pocket(session)
-    (pocket,) = session.surfaces
-    assert pocket.source == surfaces.POCKET and pocket.scheme == colours.HYDROPHOBICITY
-    session.clear_focus()  # it stays where it was made
-    assert session.surfaces.get(pocket.key).visible
-    session.focus("1ATP", _atp(session))
-    surfaces.toggle_pocket(session)
-    assert not session.surfaces.get(pocket.key).visible
-    surfaces.toggle_pocket(session)
-    assert [r.visible for r in session.surfaces] == [True]
-
-
-def test_a_pocket_elsewhere_is_another_surface(session) -> None:
     pocket = surfaces.of_pocket(session, surfaces.site_of(session, "1ATP", _atp(session)))
-    near = np.asarray(pocket.near)
-    beside = surfaces.Site("1ATP", surfaces.points_of(near + [1.0, 0, 0]), "Pose")
-    away = surfaces.Site("1ATP", surfaces.points_of(near + [15.0, 0, 0]), "Pose")
-    assert surfaces.pockets_at(session, beside) == [pocket]
-    assert surfaces.pockets_at(session, away) == []
+    assert pocket.source == surfaces.POCKET and pocket.scheme == colours.HYDROPHOBICITY
+    session.clear_focus()
+    assert session.surfaces.get(pocket.key).visible
 
 
 def test_near_the_selection_is_a_piece_of_each_proteins_surface(session) -> None:
