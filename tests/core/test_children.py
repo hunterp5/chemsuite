@@ -66,3 +66,16 @@ def test_stopping_a_finished_program_is_harmless() -> None:
     children.stop(process)
     children.stop(process)
     assert process.returncode == 0
+
+
+def test_a_sibling_is_not_ended_with_the_others(tmp_path, monkeypatch) -> None:
+    (tmp_path / "sibling.py").write_text("import time\ntime.sleep(60)\n", encoding="utf-8")
+    monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    process = children.start_sibling("sibling")
+    try:
+        assert process not in children.running()
+        children.stop_all()
+        assert process.poll() is None
+    finally:
+        process.kill()
+        process.wait(30)

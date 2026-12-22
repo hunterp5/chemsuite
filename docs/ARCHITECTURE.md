@@ -116,6 +116,14 @@ is usually better than an exemption.
   (`tools/macromolecule/table_host.py`), a `LinkedDocument` part that saves only the session file's
   path and asks about unsaved changes when the table closes; rows name a protein in their
   `Protein` column. A change to both sides is a step in each.
+- **Two programs share files, never memory.** `chemsuite-viewer` (`tools/macromolecule/program.py`)
+  hosts itself (`ViewerHost`); its `AttachedTable` is a `Bridge` whose table may come and go: with
+  none it holds no rows, and what would add to one raises `BridgeClosed`, said at the window's
+  foot. A settings save writes only what this program changed (`core/settings.py merged`), each
+  program has its own log files (`logbook.set_program`), and an open session file is locked
+  (`core/locks.py`, a lock the system frees when its holder dies). `meeting.py` has the two find
+  each other through a claim file (`claims.py`) that only this user can read. The table's Protein
+  button does not use it yet (ROADMAP §7.0l, S5 stage 2).
 - **The bridge is messages** (`tools/macromolecule`): `bridge.py` declares what the viewer may ask
   of the table (`Bridge`) and the table of the viewer (`ViewerBridge`), and its annotations are
   what every message is checked against. `messages.py` writes and reads the bytes (JSON, raw

@@ -2308,7 +2308,7 @@ name.
 
 **On its own:** the command `chemsuite-viewer` runs the viewer as a program without a table;
 `chemsuite-viewer kinase.cspx 1atp.cif` opens those files in it. It has the same menus, with
-**Settings** (General, Appearance and External Tools, shared with the table) and **Help** at their
+**Settings** (General, Theme and External, shared with the table) and **Help** at their
 end. A session it saves brings back its panels as they were. What needs a table, such as copying
 ligands or poses to it, says at the foot of the window that none is open. Closing the window asks
 about unsaved changes and ends the program. A session open in it cannot be opened by the table's

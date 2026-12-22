@@ -18,8 +18,8 @@
 
 One program listens (:class:`Listener`) and gives the other its *address*, a random name and a
 password; the other one comes to it (:func:`connect`). Only this user's programs may open the
-socket, and only the first to say the password is let in. The app does not listen yet: the table and
-the viewer are still one program (``docs/ROADMAP.md`` §7.0l, S5).
+socket, and only the first to say the password is let in. ``meeting.py`` says who listens and how
+the other learns the address.
 """
 
 from __future__ import annotations

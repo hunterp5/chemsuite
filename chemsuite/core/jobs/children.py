@@ -26,6 +26,9 @@ programs it started in turn, and :func:`stop_all` ends them all when chemsuite q
   crash or End Task, Windows closes the handles and the programs end with it. Only the
   programs started here are put in a job: files and links chemsuite opens in other
   applications are left alone.
+
+The suite's own other programs (the Protein Viewer's) are not external: :func:`start_sibling` starts
+one that outlives this.
 """
 
 from __future__ import annotations
@@ -64,6 +67,19 @@ def start(command: Sequence[str], **kwargs) -> subprocess.Popen:
             _close_job(_live.pop(ended))
         _live[process] = job
     return process
+
+
+def start_sibling(module: str, *args: str) -> subprocess.Popen:
+    """Start another of the suite's own programs, ``python -m module args``: a window of the
+    user's, which goes on when this one closes. Everything else goes through :func:`start`."""
+    nothing = subprocess.DEVNULL
+    command = [sys.executable, "-m", module, *args]
+    if sys.platform == "win32":
+        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        return subprocess.Popen(command, stdin=nothing, stdout=nothing, stderr=nothing,
+                                creationflags=flags)  # fmt: skip
+    return subprocess.Popen(command, stdin=nothing, stdout=nothing, stderr=nothing,
+                            start_new_session=True)  # fmt: skip
 
 
 def running() -> list[subprocess.Popen]:

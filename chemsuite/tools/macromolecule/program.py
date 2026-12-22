@@ -32,14 +32,17 @@ if TYPE_CHECKING:
     from .viewer_host import ViewerHost
 
 
-def start(runner: JobRunner, files: list[Path]) -> ProgramWindow:
-    """The viewer's window, with *files* opening in it."""
+def start(runner: JobRunner, files: list[Path], meet: str = "") -> ProgramWindow:
+    """The viewer's window, with *files* opening in it. *meet* is what the table that started it
+    calls it."""
     from . import session_files
+    from .meeting import Door
     from .viewer_host import ViewerHost
 
     host = ViewerHost(runner)
     window = host.open()
     say_what_the_bridge_cannot(host)
+    host.on_close.append(Door(host, meet).end)
     if files:
         session_files.open_files(host, [str(path) for path in files])
     return window
@@ -64,7 +67,11 @@ def say_what_the_bridge_cannot(host: ViewerHost) -> None:
 def main(argv: list[str] | None = None) -> int:
     from chemsuite.macromolecule.ui.program import run
 
-    return run(list(sys.argv if argv is None else argv), start)
+    from .meeting import MEET
+
+    argv = list(sys.argv if argv is None else argv)
+    meet = next((a.removeprefix(MEET) for a in argv if a.startswith(MEET)), "")
+    return run(argv, lambda runner, files: start(runner, files, meet))
 
 
 if __name__ == "__main__":

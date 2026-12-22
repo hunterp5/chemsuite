@@ -45,6 +45,11 @@ from .link import BridgeError, Link, checked, loopback, protocol_calls
 #: what the table tells of, and the values that come with it
 CURRENT, LINKED, COUNTS = "current", "linked", "counts"
 NEWS: dict[str, tuple[Any, ...]] = {CURRENT: (int | None,), LINKED: (Ids,), COUNTS: ()}
+#: what the table wants of the viewer, which waits for no answer: a person may have to give it
+FORWARD, OPEN = "forward", "open"
+WISHES: dict[str, tuple[Any, ...]] = {FORWARD: (), OPEN: (str,)}
+#: what the viewer tells of: the session file it has open ("": none)
+SESSION = "session"
 #: the rows asked about at once, so that no answer is very large
 ROWS_AT_ONCE = 2000
 
@@ -132,14 +137,20 @@ class RemoteTable(Bridge):
 
     def __init__(self, link: Link) -> None:
         self.link = link
-        self._watchers: dict[str, list[Callable[..., None]]] = {topic: [] for topic in NEWS}
+        self._watchers: dict[str, list[Callable[..., None]]] = {
+            topic: [] for topic in (*NEWS, *WISHES)
+        }
         link.heard = self._heard
 
     # -- following ----------------------------------------------------------------------------
     def _heard(self, topic: str, values: list[Any]) -> None:
-        checked(values, NEWS.get(topic, ()), topic)
+        checked(values, {**NEWS, **WISHES}.get(topic, ()), topic)
         for callback in list(self._watchers.get(topic, ())):
             callback(*values)
+
+    def when_told(self, topic: str, callback: Callable[..., None]) -> None:
+        """Do *callback* when the table wants *topic*, one of :data:`WISHES`."""
+        self._watchers[topic].append(callback)
 
     def _follow(self, topic: str, callback: Callable[..., None]) -> Stop:
         watchers = self._watchers[topic]
@@ -255,8 +266,16 @@ def viewer_calls(viewer: ViewerBridge) -> dict:
 class RemoteViewer(ViewerBridge):
     """The viewer at the other end of *link*."""
 
-    def __init__(self, link: Link) -> None:
+    def __init__(self, link: Link, session: Callable[[str], None] = lambda _path: None) -> None:
+        """*session* is told which session file the viewer has open."""
         self.link = link
+        self._session = session
+        link.heard = self._heard
+
+    def _heard(self, topic: str, values: list[Any]) -> None:
+        if topic == SESSION:
+            checked(values, (str,), topic)
+            self._session(values[0])
 
     def ligand_refs(self) -> list[LigandRef]:
         return self.link.call(ViewerBridge.ligand_refs)

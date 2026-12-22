@@ -937,8 +937,22 @@ bridge that only passes information back and forth.
     its save question and its file's path (`LinkedSession`), starting the other program, saying
     that it has gone, coming back to it, and closing the socket when the table's document closes
     (a closed document only refuses each call now).
-  - **S5: two programs.** `chemsuite-viewer`, with its own start-up, Settings pages and log
-    file; memory measured before the one-process path goes.
+  - **S5: two programs,** in two stages.
+    - *Stage 1, done 2026-12-22: the viewer's program beside the one-program path.*
+      `chemsuite-viewer` runs with no table (`tools/macromolecule/program.py`, `viewer_host.py`;
+      the window is `macromolecule/ui/program.py`), with its own jobs, Settings, log files and
+      close prompt, and its panels saved in the `.cspx`. Settings are merged between programs
+      and a session file is locked while open (`core/locks.py`). `meeting.py`: a viewer with no
+      table waits for one, and a table starts a viewer or comes back to the one with its session
+      open; tested with the real program, not used by the app yet.
+    - *Memory, measured on Windows with 1ATP open:* one program 470 MB; two programs 693 MB (the
+      viewer 335, the table after its warm-up 358). An empty viewer is 250 MB.
+    - *Stage 2, next: the table uses it.* The Protein button starts the viewer's program or
+      brings it forward; `LinkedSession` keeps the path and a `Companion`; Similarity and
+      Superpose take their ligands from the program; a command that needs the other program
+      offers to start it; the one-program path (`TableHost`, `entries.py`'s pane entries) goes.
+      Closing the table then leaves the viewer open. Before it: a run on macOS and Linux, where
+      stage 1 is untested. Bringing windows forward needs a check by hand.
   - **S6: the common library.** Shared `app` code moves to `chemsuite/ui`, the viewer's commands
     into its own package, with tests that fail on any import across the line.
 

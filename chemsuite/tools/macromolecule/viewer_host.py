@@ -55,6 +55,8 @@ class ViewerHost(ViewerContext):
         self.program = Program(runner, current=lambda: self._document.generation,
                                name=lambda: self._document.name)  # fmt: skip
         self._document.workspace.layout_source = self.program.panel_states
+        #: called once the window may close
+        self.on_close: list[Callable[[], None]] = []
 
     def open(self) -> ProgramWindow:
         """The viewer's window, opened if it is not."""
@@ -74,6 +76,8 @@ class ViewerHost(ViewerContext):
         self.program.close_dialogs()
         for job in self.jobs.runner.active_jobs:
             job.cancel()
+        for end in self.on_close:
+            end()
         self._table.detach()
         self._document.workspace.layout_source = None
         self._document.close()
