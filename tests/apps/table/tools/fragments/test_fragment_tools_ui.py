@@ -36,7 +36,7 @@ ACTIVITY = [5.0, 7.0, 6.0, None]
 @pytest.fixture
 def chem(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(
@@ -316,7 +316,7 @@ REAGENTS = [
 @pytest.fixture
 def reagents(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(

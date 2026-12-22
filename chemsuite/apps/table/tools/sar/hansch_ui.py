@@ -33,7 +33,8 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.apps.table.document.tools import ToolContext, ToolPanel
-from chemsuite.apps.table.plotting.data import numbers
+from chemsuite.apps.table.model.table.columns import NumberColumn
+from chemsuite.apps.table.plotdata.data import numbers
 from chemsuite.apps.table.sar.hansch import (
     ELECTRONIC,
     FIELDS,
@@ -47,7 +48,6 @@ from chemsuite.apps.table.sar.hansch import (
 from chemsuite.apps.table.tools.shared.panels import RerunPanel
 from chemsuite.apps.table.tools.shared.rows import activity_combo, saved_rows
 from chemsuite.apps.table.widgets.result_table import ResultTable
-from chemsuite.core.table.columns import NumberColumn
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import RowsChoice, Segmented, ToolDialog, inline
 

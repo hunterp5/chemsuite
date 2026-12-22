@@ -21,9 +21,9 @@ import numpy as np
 from PySide6.QtWidgets import QCheckBox, QComboBox
 
 from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.apps.table.tools.shared.written import structure_results
 from chemsuite.chem.torsions.batch import FixResults, fix_cells
-from chemsuite.core.table.columns import NumberColumn
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import OutputChoice, RowsChoice, ToolDialog
 

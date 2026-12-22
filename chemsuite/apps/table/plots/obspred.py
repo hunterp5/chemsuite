@@ -39,8 +39,8 @@ from chemsuite.apps.table.analysis.agreement import (
     agreement,
     predicted_columns,
 )
-from chemsuite.apps.table.plotting.ink import ink
-from chemsuite.core.table import Table
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.plotdata.ink import ink
 
 from .legend import Categories
 from .renderers import ScatterRenderer

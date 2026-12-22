@@ -24,12 +24,12 @@ import numpy as np
 import pytest
 from PySide6.QtCore import QObject, QPoint, Qt, Signal
 
+from chemsuite.apps.table.model.table import Asset, PutAsset, Table
 from chemsuite.apps.viewer.look import scene
 from chemsuite.apps.viewer.structure import io, store
 from chemsuite.apps.viewer.structure.model import Structure
 from chemsuite.apps.viewer.structure.select import SelectionError, select
 from chemsuite.apps.viewer.ui.sequence_view import POLYMER
-from chemsuite.core.table import Asset, PutAsset, Table
 
 DATA = Path(__file__).resolve().parents[3] / "data" / "protein"
 
@@ -815,7 +815,7 @@ def test_a_view_that_fails_when_drawn_is_replaced(panel, monkeypatch) -> None:
 
 
 def test_stored_proteins_round_trip_through_a_document(tmp_path) -> None:
-    from chemsuite.apps.table.model.document import load_document, save_document
+    from chemsuite.apps.table.model.csd import load_document, save_document
 
     t = Table()
     add_protein(t, "1ATP", "1atp.cif.gz")  # held as a Structure, written as bytes

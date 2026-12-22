@@ -38,8 +38,8 @@ from PySide6.QtWidgets import (
 
 from chemsuite.apps.table.model.lists import RowLists
 from chemsuite.apps.table.model.selection import Selection
-from chemsuite.core.table import Table
-from chemsuite.core.table.filters import OidFilter
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.filters import OidFilter
 from chemsuite.core.wording import plural
 from chemsuite.ui.shell import ask
 

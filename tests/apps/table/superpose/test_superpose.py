@@ -24,6 +24,7 @@ from rdkit import Chem
 from rdkit.Chem import AllChem, rdMolAlign
 from scipy.spatial.transform import Rotation
 
+from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.apps.table.superpose import field
 from chemsuite.apps.table.superpose.model import (
     ANCHORED,
@@ -53,7 +54,6 @@ from chemsuite.apps.table.superpose.run import (
 from chemsuite.chem import kabsch
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.core.mols import mol_from_blob, mol_to_blob
-from chemsuite.core.table.columns import StructureColumn
 
 SULFONAMIDE = "Cc1ccc(cc1)S(=O)(=O)Nc1ncccn1"
 ATP = "Nc1ncnc2c1ncn2[C@@H]1O[C@H](COP(=O)(O)OP(=O)(O)OP(=O)(O)O)[C@@H](O)[C@H]1O"

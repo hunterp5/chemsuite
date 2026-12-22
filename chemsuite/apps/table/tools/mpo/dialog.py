@@ -44,9 +44,9 @@ from chemsuite.apps.table.analysis.mpo import (
     MpoProfile,
 )
 from chemsuite.apps.table.document.tools import ToolContext
-from chemsuite.apps.table.plotting.data import number_columns, numbers
+from chemsuite.apps.table.model.table.columns import NumberColumn
+from chemsuite.apps.table.plotdata.data import number_columns, numbers
 from chemsuite.apps.table.widgets.curve_view import CurveView
-from chemsuite.core.table.columns import NumberColumn
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog, ask
 

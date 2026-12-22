@@ -34,6 +34,7 @@ from chemsuite.apps.table.analysis.reactions import (
     parse_template,
 )
 from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.apps.table.tools.shared.library import (
     FILE,
     FILE_FILTER,
@@ -44,7 +45,6 @@ from chemsuite.apps.table.tools.shared.library import (
 )
 from chemsuite.core.jobs import Cancelled
 from chemsuite.core.mols import mol_from_text, parse_structure
-from chemsuite.core.table.columns import StructureColumn
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import RowsChoice, Segmented, ToolDialog
 

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from chemsuite.apps.table.document.tools import Tool, ToolContext
 from chemsuite.apps.table.doseresponse.columns import NEEDS_POINTS, points_column
-from chemsuite.core.table import Table
+from chemsuite.apps.table.model.table import Table
 
 
 def _needs_points(table: Table) -> str:

@@ -35,7 +35,7 @@ SMILES = [
 @pytest.fixture
 def chem(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows({"ID": [f"C{i}" for i in range(len(SMILES))], "SMILES": SMILES}, undoable=False)

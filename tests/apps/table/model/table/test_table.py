@@ -19,7 +19,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.core.table import (
+from chemsuite.apps.table.model.table import (
     NUMBER,
     TEXT,
     AboutToChange,
@@ -30,7 +30,7 @@ from chemsuite.core.table import (
     Table,
     TextFilter,
 )
-from chemsuite.core.table import events as ev
+from chemsuite.apps.table.model.table import events as ev
 
 
 def cells(table: Table, name: str) -> list[str]:
@@ -302,7 +302,7 @@ def test_set_block_is_one_undo_step(table: Table) -> None:
 
 
 def test_snapshot_is_independent(table: Table) -> None:
-    from chemsuite.core.table.columns import StructureColumn
+    from chemsuite.apps.table.model.table.columns import StructureColumn
 
     table.add_column("S", StructureColumn.from_texts(["CCO", "", "", "C"]))
     snap = table.snapshot()
@@ -384,7 +384,7 @@ def test_convert_to_structure_drops_sort_and_filters() -> None:
 
 
 def test_empty_structure_column_keeps_its_kind() -> None:
-    from chemsuite.core.table.columns import StructureColumn
+    from chemsuite.apps.table.model.table.columns import StructureColumn
 
     t = Table()
     t.add_rows({"Structure": StructureColumn.from_texts(["", ""])}, undoable=False)
@@ -394,7 +394,7 @@ def test_empty_structure_column_keeps_its_kind() -> None:
 
 
 def test_every_filter_can_be_negated() -> None:
-    from chemsuite.core.table.filters import number_values, value_counts
+    from chemsuite.apps.table.model.table.filters import number_values, value_counts
 
     t = Table()
     t.add_rows({"x": ["1", "5", "", "9"], "c": ["a", "b", "a", ""]}, undoable=False)
@@ -438,7 +438,7 @@ def test_apply_results_overwrites_only_the_named_columns() -> None:
 
 
 def test_apply_results_never_overwrites_a_structure_column() -> None:
-    from chemsuite.core.table.columns import StructureColumn
+    from chemsuite.apps.table.model.table.columns import StructureColumn
 
     table = Table()
     table.add_rows({"Structure": StructureColumn.from_texts(["C", "CC"])}, undoable=False)
@@ -447,7 +447,7 @@ def test_apply_results_never_overwrites_a_structure_column() -> None:
 
 
 def test_apply_results_overwrites_structures_with_structures() -> None:
-    from chemsuite.core.table.columns import StructureColumn
+    from chemsuite.apps.table.model.table.columns import StructureColumn
 
     table = Table()
     table.add_rows({"Structure 3D": StructureColumn.from_texts(["C", "CC"])}, undoable=False)

@@ -45,8 +45,8 @@ def report(count: int, label: str, seconds: float) -> None:
 @pytest.fixture(params=COUNTS, ids=[f"{c}x1k" for c in COUNTS])
 def scaled(request, qtbot, window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.apps.table.model.document import load_document
-    from chemsuite.core.table.columns import StructureColumn
+    from chemsuite.apps.table.model.csd import load_document
+    from chemsuite.apps.table.model.table.columns import StructureColumn
 
     path = DATA / f"scale_{request.param}.csd"
     if not path.exists():
@@ -62,7 +62,7 @@ def scaled(request, qtbot, window):
 
 
 def _cold(window) -> None:
-    from chemsuite.core.table.columns import StructureColumn
+    from chemsuite.apps.table.model.table.columns import StructureColumn
 
     StructureColumn._cache.clear()
     window._images.clear()
@@ -124,7 +124,7 @@ def test_applying_a_new_3d_column_and_undoing_it(scaled) -> None:
 def test_the_browser_steps_and_moves(scaled, monkeypatch) -> None:
     from chemsuite.apps.table.browser.panel import StructureViewer
     from chemsuite.apps.table.document.tools import ToolContext
-    from chemsuite.apps.table.tools.viewer.tool import open_viewer
+    from chemsuite.apps.table.tools.browser.tool import open_viewer
 
     monkeypatch.setattr(StructureViewer, "_failed", lambda self, *_: None)  # offscreen: no GPU
     count, window = scaled

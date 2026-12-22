@@ -27,6 +27,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QStyle, QStyleOptionViewItem
 
+from chemsuite.apps.table.model.table import Asset, PutAsset, Table
 from chemsuite.apps.viewer.structure import io
 from chemsuite.apps.viewer.ui.regions import (
     ALL,
@@ -42,7 +43,6 @@ from chemsuite.apps.viewer.ui.session import SessionSignals
 from chemsuite.apps.viewer.ui.tree import StructureTree
 from chemsuite.apps.viewer.workspace.regions import FamilyRegions
 from chemsuite.apps.viewer.workspace.session import WorkbenchSession
-from chemsuite.core.table import Asset, PutAsset, Table
 from tests.apps.viewer.workspace.test_regions import pka
 from tests.gui import gui
 

@@ -30,10 +30,10 @@ from chemsuite.apps.table.doseresponse.batch import Settings, fit_curve
 from chemsuite.apps.table.doseresponse.columns import NEEDS_POINTS, points_column, points_unit
 from chemsuite.apps.table.doseresponse.points import Points, decode
 from chemsuite.apps.table.doseresponse.report import FIXED, decode_fixed
-from chemsuite.apps.table.plotting.geometry import box_mask, lasso_mask, nearest
-from chemsuite.apps.table.plotting.ink import ink
-from chemsuite.apps.table.plotting.style import category_color
-from chemsuite.core.table import Table
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.plotdata.geometry import box_mask, lasso_mask, nearest
+from chemsuite.apps.table.plotdata.ink import ink
+from chemsuite.apps.table.plotdata.style import category_color
 
 from .legend import Categories, PlotLegend
 from .scatter_item import ScatterItem

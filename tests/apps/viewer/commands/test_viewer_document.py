@@ -19,13 +19,13 @@
 import pytest
 
 from chemsuite.apps.table.document.main_window import Workspace
-from chemsuite.apps.table.model.document import load_document
+from chemsuite.apps.table.model.csd import load_document
+from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.tools.protein import companion
 from chemsuite.apps.table.tools.protein.table_host import SESSION_KEY
 from chemsuite.apps.viewer.commands import session_files, tool
 from chemsuite.apps.viewer.workspace import file as session_file
 from chemsuite.bridge.link import Link
-from chemsuite.core.table import Table
 from chemsuite.ui.widgets.dialogs import ask
 from tests.gui import save_and_reopen, viewer_context
 

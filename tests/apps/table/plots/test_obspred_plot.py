@@ -35,7 +35,7 @@ DOMAIN = ["Yes", "Yes", "Yes", "No", "Yes", "No"]
 @pytest.fixture
 def data(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(
@@ -120,7 +120,7 @@ def test_it_reopens_with_its_document(data, qtbot, tmp_path) -> None:
 
 def test_it_needs_a_predicted_column(window) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows({"ID": ["A"], "pIC50": ["5"], "MW": ["300"]}, undoable=False)

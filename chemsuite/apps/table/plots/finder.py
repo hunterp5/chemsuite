@@ -29,7 +29,7 @@ from concurrent.futures import Executor
 import numpy as np
 from PySide6.QtCore import QObject, Signal
 
-from chemsuite.core.table import Table
+from chemsuite.apps.table.model.table import Table
 
 from .spec import PlotSpec
 

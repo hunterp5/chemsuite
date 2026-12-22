@@ -47,8 +47,8 @@ SAMPLE = {
 
 
 def sample_table():
-    from chemsuite.core.table import Table
-    from chemsuite.core.table.columns import StructureColumn
+    from chemsuite.apps.table.model.table import Table
+    from chemsuite.apps.table.model.table.columns import StructureColumn
 
     table = Table()
     names = list(SAMPLE)

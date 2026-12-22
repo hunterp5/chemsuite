@@ -300,7 +300,7 @@ class CampaignPanel(ToolPanel):
         if not made.count:
             self.ctx.show_message("The run's folder has no molecules")
             return
-        from chemsuite.core.table import Table
+        from chemsuite.apps.table.model.table import Table
 
         from .table import table_of
 

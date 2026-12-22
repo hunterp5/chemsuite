@@ -18,8 +18,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from chemsuite.apps.table.model.document import load_document
-from chemsuite.core.table import Table
+from chemsuite.apps.table.model.csd import load_document
+from chemsuite.apps.table.model.table import Table
 from tests.gui import gui
 
 pytestmark = gui
@@ -71,7 +71,7 @@ def test_a_document_holding_only_a_protein_asks_to_save_and_is_not_reused(
     window, monkeypatch
 ) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Asset, PutAsset
+    from chemsuite.apps.table.model.table import Asset, PutAsset
     from chemsuite.ui.shell import ask
 
     table = Table()

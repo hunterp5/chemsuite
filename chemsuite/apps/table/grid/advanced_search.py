@@ -47,10 +47,10 @@ from PySide6.QtWidgets import (
 from chemsuite.apps.table.analysis.structure_search import QueryError, StructureQuery
 from chemsuite.apps.table.model.lists import ListError, RowLists
 from chemsuite.apps.table.model.selection import Selection
-from chemsuite.core.table import Changed, Table
-from chemsuite.core.table import events as ev
-from chemsuite.core.table.columns import STRUCTURE
-from chemsuite.core.table.criteria import (
+from chemsuite.apps.table.model.table import Changed, Table
+from chemsuite.apps.table.model.table import events as ev
+from chemsuite.apps.table.model.table.columns import STRUCTURE
+from chemsuite.apps.table.model.table.criteria import (
     ANY_COLUMN,
     CriteriaFilter,
     CriteriaSearch,

@@ -46,7 +46,7 @@ def molblock(smiles: str, count: int = 1, seed: int = 7) -> str:
 
 def _install(window, three_d: bool = True):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     cells = {"ID": ["A", "B", "C"], "SMILES": SMILES}
@@ -115,7 +115,7 @@ def test_2d_rows_get_the_pose_s_energy_above_its_lowest_conformer(window, qtbot)
 
 
 def test_the_reference_survives_save_rename_and_reopen(window, qtbot, tmp_path) -> None:
-    from chemsuite.apps.table.model.document import load_document, save_document
+    from chemsuite.apps.table.model.csd import load_document, save_document
     from chemsuite.apps.table.superpose.model import reference_id_of
 
     chem = _install(window)
@@ -180,9 +180,9 @@ def test_offers_the_ligands_of_the_document_s_proteins(window) -> None:
 
 def test_each_row_s_conformers_onto_its_first(window, qtbot) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
+    from chemsuite.apps.table.model.table import Table
+    from chemsuite.apps.table.model.table.columns import StructureColumn
     from chemsuite.core.mols import mol_to_blob
-    from chemsuite.core.table import Table
-    from chemsuite.core.table.columns import StructureColumn
 
     mol = Chem.MolFromMolBlock(molblock("CCCCCC(=O)NCCc1ccccc1"), removeHs=False)
     AllChem.EmbedMultipleConfs(mol, 4, randomSeed=5)
@@ -208,9 +208,9 @@ def test_each_row_s_conformers_onto_its_first(window, qtbot) -> None:
 def _ensembles(window):
     """Rows A and B (sulfonamides) and C (ethanol), each with three stored conformers."""
     from chemsuite.apps.table.document.main_window import Workspace
+    from chemsuite.apps.table.model.table import Table
+    from chemsuite.apps.table.model.table.columns import StructureColumn
     from chemsuite.core.mols import mol_to_blob
-    from chemsuite.core.table import Table
-    from chemsuite.core.table.columns import StructureColumn
 
     mols = []
     for smiles in SMILES:

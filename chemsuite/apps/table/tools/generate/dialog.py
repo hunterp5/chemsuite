@@ -245,7 +245,7 @@ def finish(ctx: ToolContext, made: Generated, title: str, *, append: bool) -> No
     if append:
         ctx.add_rows(made.columns, f"Generate ({title})", structures=made.structures)
     else:
-        from chemsuite.core.table import Table
+        from chemsuite.apps.table.model.table import Table
 
         from .table import table_of
 

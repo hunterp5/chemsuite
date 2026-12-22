@@ -47,8 +47,8 @@ from chemsuite.apps.table.analysis.structure_search import (
     parse_query,
     search,
 )
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import STRUCTURE, flat_inputs
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import STRUCTURE, flat_inputs
 from chemsuite.ui.shell.jobs import QUICK, Job
 
 from .highlights import Highlight

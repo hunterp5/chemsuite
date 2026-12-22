@@ -31,7 +31,7 @@ from chemsuite.apps.table.analysis.scaffold_clusters import (
 )
 from chemsuite.apps.table.descriptors.scaffold import SCAFFOLDS
 from chemsuite.apps.table.document.tools import ToolContext
-from chemsuite.core.table.columns import NumberColumn, StructureColumn
+from chemsuite.apps.table.model.table.columns import NumberColumn, StructureColumn
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog
 

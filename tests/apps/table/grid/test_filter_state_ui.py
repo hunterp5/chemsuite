@@ -27,7 +27,7 @@ pytestmark = gui
 @pytest.fixture
 def chem(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(
@@ -64,7 +64,7 @@ def add_cards(window) -> None:
 
 def test_filters_are_saved_with_the_document(chem, tmp_path, qtbot) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     add_cards(chem)
     assert shown(chem) == ["C4"]

@@ -12,7 +12,7 @@ fixes several licence questions.
 
 **Untrusted input.** Chemists open files from colleagues, vendors and the web.
 
-- Readers (`chemsuite/chem/io`, `apps/table/model/document.py`, `apps/viewer/structure`) for SDF, mol2, CSV, XLSX,
+- Readers (`chemsuite/chem/io`, `apps/table/model/csd.py`, `apps/viewer/structure`) for SDF, mol2, CSV, XLSX,
   RD/RXN, CDX/CDXML, MRV, Maestro, XYZ, PDB/mmCIF, and `.csd`/`.cspx` documents (SQLite
   containers): path traversal from names stored inside, decompression bombs (gzip, zip), huge
   allocations from sizes stored in headers, SQL built from strings.

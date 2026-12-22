@@ -49,7 +49,7 @@ def main() -> None:
     from chemsuite.apps.table.document.main_window import MainWindow
     from chemsuite.apps.table.document.workspace import Workspace
     from chemsuite.apps.table.grid.cells import StructureImages
-    from chemsuite.apps.table.model.document import load_document
+    from chemsuite.apps.table.model.csd import load_document
     from chemsuite.ui.shell.jobs import JobRunner
 
     app = QApplication.instance() or QApplication(sys.argv)

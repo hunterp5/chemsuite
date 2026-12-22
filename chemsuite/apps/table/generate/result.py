@@ -25,8 +25,8 @@ Phase 0 §4 recorded the headers of all four generators; §4a recorded the two r
 - **Beamsearch returns the seed itself as its own top hit** (Tanimoto 1.0), so a molecule
   identical to the structure it was generated from is dropped unless the chemist asks to keep it.
 
-Nothing here builds a :class:`~chemsuite.core.table.Table`: it returns plain columns, and the tool
-makes the table. That keeps this module Qt-free and keeps table writes out of the tool.
+Nothing here builds a :class:`~chemsuite.apps.table.model.table.Table`: it returns plain columns,
+and the tool makes the table. That keeps this module Qt-free and keeps table writes out of the tool.
 """
 
 from __future__ import annotations

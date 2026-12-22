@@ -26,9 +26,9 @@ import pyqtgraph as pg
 from PySide6.QtCore import QEvent, QPointF, Signal
 from PySide6.QtWidgets import QVBoxLayout, QWidget
 
+from chemsuite.apps.table.plotdata.heatmap import correlation_order
+from chemsuite.apps.table.plotdata.style import scale_colors
 from chemsuite.apps.table.plots.panel import follow_theme, paint_axes
-from chemsuite.apps.table.plotting.heatmap import correlation_order
-from chemsuite.apps.table.plotting.style import scale_colors
 
 CMAP = "coolwarm"
 STEPS = 256  # colors along the scale

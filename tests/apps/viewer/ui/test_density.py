@@ -37,8 +37,8 @@ def map_file(tmp_path):
 
 
 def _panel(qtbot, monkeypatch, run=None):
+    from chemsuite.apps.table.model.table import Table
     from chemsuite.apps.viewer.ui.panel import MacromoleculePanel
-    from chemsuite.core.table import Table
     from chemsuite.ui.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)

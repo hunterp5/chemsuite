@@ -52,9 +52,9 @@ from PySide6.QtWidgets import (
 from chemsuite.apps.table.model.depict import alignment_core
 from chemsuite.apps.table.model.selection import Selection
 from chemsuite.apps.table.model.structure_input import read_structure
+from chemsuite.apps.table.model.table.columns import REACTION, STRUCTURE, ReactionColumn
 from chemsuite.core.mols import looks_like_molblock
 from chemsuite.core.reactions import parse_reaction
-from chemsuite.core.table.columns import REACTION, STRUCTURE, ReactionColumn
 
 from ..widgets.structure_clipboard import rxn_text_from_mime, structure_text_from_mime
 from .cells import DRAWN, Alignment, CellDelegate, StructureImages

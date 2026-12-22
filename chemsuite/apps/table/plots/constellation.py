@@ -35,10 +35,12 @@ from PySide6.QtCore import QObject
 from PySide6.QtGui import QImage
 from rdkit import Chem
 
-from chemsuite.apps.table.plotting.data import numbers
-from chemsuite.apps.table.plotting.geometry import box_mask, lasso_mask
-from chemsuite.apps.table.plotting.ink import ink
-from chemsuite.apps.table.plotting.style import (
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import NUMBER, contents_hash, flat_inputs
+from chemsuite.apps.table.plotdata.data import numbers
+from chemsuite.apps.table.plotdata.geometry import box_mask, lasso_mask
+from chemsuite.apps.table.plotdata.ink import ink
+from chemsuite.apps.table.plotdata.style import (
     DEFAULT_COLOR,
     GREY,
     marker_sizes,
@@ -54,8 +56,6 @@ from chemsuite.apps.table.sar.constellation import (
     place,
     summarise,
 )
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import NUMBER, contents_hash, flat_inputs
 
 from .finder import Finder, Outcome, Runner
 from .legend import ColorScale, PlotLegend, Section, size_scale

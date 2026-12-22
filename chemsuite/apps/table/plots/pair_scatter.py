@@ -42,8 +42,8 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QCursor, QImage, QPainter
 from PySide6.QtWidgets import QFormLayout, QFrame, QVBoxLayout, QWidget
 
-from chemsuite.apps.table.plotting.geometry import box_mask, lasso_mask, nearest
-from chemsuite.apps.table.plotting.style import COLOR_MAPS, DEFAULT_MAP, scale_bins, scale_colors
+from chemsuite.apps.table.plotdata.geometry import box_mask, lasso_mask, nearest
+from chemsuite.apps.table.plotdata.style import COLOR_MAPS, DEFAULT_MAP, scale_bins, scale_colors
 
 from .cards import (
     MAX_PINNED,

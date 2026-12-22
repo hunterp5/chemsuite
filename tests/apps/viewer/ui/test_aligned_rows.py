@@ -21,11 +21,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.viewer.align.model import MSA, AlignedRow, Alignment
 from chemsuite.apps.viewer.structure.sequence import chain_sequences
 from chemsuite.apps.viewer.ui.sequence_view import CONSERVATION, POLYMER
 from chemsuite.apps.viewer.workspace.alignments import Alignments
-from chemsuite.core.table import Table
 
 from .test_protein_ui import action_in, add_protein, menu_of
 

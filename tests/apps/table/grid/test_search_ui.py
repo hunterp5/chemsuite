@@ -93,7 +93,7 @@ def test_search_bar_starts_hidden_and_closing_clears_it(window, qtbot) -> None:
     from PySide6.QtCore import Qt
 
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     bar = window.search
     assert not bar.is_open
@@ -139,7 +139,7 @@ def test_search_bar_searches_one_column(window) -> None:
 
 def test_search_bar_substructure_search(window, qtbot) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(

@@ -41,11 +41,11 @@ def main(argv: list[str]) -> int:
     from PySide6.QtWidgets import QApplication
 
     app = QApplication([argv[0]])
+    from chemsuite.apps.table.model.table import Asset, PutAsset, Table
     from chemsuite.apps.viewer.chem import ligands
     from chemsuite.apps.viewer.structure import io
     from chemsuite.apps.viewer.ui.panel import MacromoleculePanel
     from chemsuite.core.settings import DARK, LIGHT, Appearance
-    from chemsuite.core.table import Asset, PutAsset, Table
     from chemsuite.ui.shell import theme
     from chemsuite.ui.shell.windows import ToolWindow
 

@@ -29,13 +29,13 @@ from rdkit.Chem import AllChem
 
 from chemsuite.apps.table.model.load import TableBuilder, load_table, parse_pending_structures
 from chemsuite.apps.table.model.save import save_table, write_sdf
+from chemsuite.apps.table.model.table import NUMBER, TEXT, Table
+from chemsuite.apps.table.model.table.columns import STRUCTURE, StructureColumn
 from chemsuite.chem.conformers import energies
 from chemsuite.chem.io import sdf as sdf_io
 from chemsuite.chem.io.formats import UnsupportedFormat, detect_encoding, split_suffix
 from chemsuite.core.jobs.parallel import process_pool
 from chemsuite.core.mols import mol_to_blob
-from chemsuite.core.table import NUMBER, TEXT, Table
-from chemsuite.core.table.columns import STRUCTURE, StructureColumn
 from tests.core.conftest import DRUGS
 
 

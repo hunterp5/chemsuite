@@ -44,12 +44,12 @@ from chemsuite.apps.table.analysis.graphs.csn import (
 )
 from chemsuite.apps.table.analysis.graphs.mhfp import MinHashes, compute_mhfp
 from chemsuite.apps.table.analysis.graphs.tmap import Tree, tmap
-from chemsuite.apps.table.plotting.data import numbers
-from chemsuite.apps.table.plotting.style import scale_bins, scale_colors
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import NUMBER, contents_hash, flat_inputs
+from chemsuite.apps.table.plotdata.data import numbers
+from chemsuite.apps.table.plotdata.style import scale_bins, scale_colors
 from chemsuite.apps.table.sar.mmp import mmp_edges
 from chemsuite.apps.table.sar.sali import EPSILON, within_groups
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import NUMBER, contents_hash, flat_inputs
 
 from .finder import Finder, Outcome
 from .renderers import ScatterRenderer

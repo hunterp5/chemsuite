@@ -29,7 +29,7 @@ from typing import Any
 
 import numpy as np
 
-from chemsuite.core.table import Table
+from chemsuite.apps.table.model.table import Table
 
 EXTRAS_KEY = "lists"
 ListsListener = Callable[[], None]

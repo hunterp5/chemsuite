@@ -28,7 +28,7 @@ pytestmark = gui
 @pytest.fixture
 def data(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(
@@ -176,7 +176,7 @@ def test_random_rows_select_or_save_a_list(data):
 @pytest.fixture
 def potencies(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(

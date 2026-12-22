@@ -68,7 +68,7 @@ def dialog_on(window):
 
 def filled(window, rows: int = 40):
     """A structure column with *rows* molecules in it, as a series would have."""
-    from chemsuite.core.table.columns import StructureColumn
+    from chemsuite.apps.table.model.table.columns import StructureColumn
 
     table = window.workspace.table
     if len(table) < rows:

@@ -24,8 +24,8 @@ import math
 import numpy as np
 
 from chemsuite.apps.table.analysis.regression import regression_scores
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import NUMBER, TEXT
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import NUMBER, TEXT
 
 PREDICTED = " Predicted"
 IN_DOMAIN = " In Domain"

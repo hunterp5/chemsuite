@@ -80,7 +80,7 @@ def test_tool_job_runs_in_background_and_records_its_result(window, qtbot) -> No
 
 def test_result_dropped_when_document_replaced(window, qtbot) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     ctx = ToolContext(window)
     work, release = _gate()

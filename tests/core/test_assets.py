@@ -22,9 +22,9 @@ import sqlite3
 import numpy as np
 import pytest
 
-from chemsuite.apps.table.model import document
-from chemsuite.apps.table.model.document import DocumentError, load_document, save_document
-from chemsuite.core.table import Asset, AssetsChanged, Changed, PutAsset, Table
+from chemsuite.apps.table.model import csd as document
+from chemsuite.apps.table.model.csd import DocumentError, load_document, save_document
+from chemsuite.apps.table.model.table import Asset, AssetsChanged, Changed, PutAsset, Table
 
 
 class Decoded:

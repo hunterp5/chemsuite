@@ -326,7 +326,7 @@ Then, from steps 5 and 6 — the tool:
   needed `table.column(...).displays(table.slots_of(...))`, which
   `tests/test_architecture.py::test_tools_use_the_table_through_the_context` refuses in a tool
   — correctly. The helper is the general one the rule asks for: cell texts for oids, beside
-  `plotting.data.numbers` for floats.
+  `plotdata.data.numbers` for floats.
 - **The zoo is asked what it can export before the search, not after.** `for_task(...,
   classes=n)` drops a candidate whose arrays cannot be written for that many classes, so a
   three-class target is never offered support vectors. Without it, a Thorough fit could search

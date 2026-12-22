@@ -21,9 +21,9 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QMenu
 
+from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.viewer.ui import eyes
 from chemsuite.apps.viewer.workspace import groups
-from chemsuite.core.table import Table
 
 from .test_protein_ui import add_protein
 

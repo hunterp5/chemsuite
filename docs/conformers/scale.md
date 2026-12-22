@@ -38,7 +38,7 @@ Generating them is not the problem: CONFORGE made the 1k × 300 set in 153 s on 
 
 ## What changed
 
-- **The molecule cache is limited by size** (`LoadedCache` in `core/table/columns.py`): at
+- **The molecule cache is limited by size** (`LoadedCache` in `apps/table/model/table/columns.py`): at
   most 1,024 molecules and 64 MB of blobs. It was 1,024 molecules whatever their size; a
   190-conformer molecule takes about 3× its blob in memory, so a full cache of the 1k × 300
   set held about 430 MB.

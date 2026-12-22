@@ -33,7 +33,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from chemsuite.apps.table.plotting.geometry import lasso_mask
+from chemsuite.apps.table.plotdata.geometry import lasso_mask
 
 # [TPSA, WLOGP]
 HIA_POLYGON: tuple[tuple[float, float], ...] = (

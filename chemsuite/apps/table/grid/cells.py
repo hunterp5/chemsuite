@@ -44,8 +44,8 @@ from PySide6.QtWidgets import (
 from rdkit import Chem
 
 from chemsuite.apps.table.model.depict import aligned_mol, render_png, render_reaction_png
+from chemsuite.apps.table.model.table.columns import REACTION, STRUCTURE, ParsedColumn
 from chemsuite.core.mols import has_3d
-from chemsuite.core.table.columns import REACTION, STRUCTURE, ParsedColumn
 
 from .drawing_queue import DrawingQueue
 from .highlights import AtomHighlight, AtomSource, Highlight, marked, resolve

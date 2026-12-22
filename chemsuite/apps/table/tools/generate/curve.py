@@ -34,7 +34,7 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
 from chemsuite.apps.table.generate.learn import StepLine
-from chemsuite.apps.table.plotting.style import DEFAULT_COLOR, GREY
+from chemsuite.apps.table.plotdata.style import DEFAULT_COLOR, GREY
 
 #: the plot's margins: room for the axis numbers, and nothing more
 LEFT, RIGHT, TOP, BOTTOM = 38, 10, 10, 22

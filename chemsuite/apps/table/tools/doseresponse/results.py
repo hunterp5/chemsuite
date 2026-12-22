@@ -34,8 +34,8 @@ from chemsuite.apps.table.doseresponse.report import (
     encode_fixed,
     row,
 )
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import (
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import (
     GENERAL,
     Column,
     NumberColumn,

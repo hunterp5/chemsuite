@@ -31,13 +31,13 @@ the file instead.
 
 - **The layout** (S6, 2026-12-22): `apps/table` and `apps/viewer` never import each other; `ui`
   (Qt), `chem` (no Qt), `core` and `bridge` never import an application, and hold only what two
-  applications use (`core/table` aside, until S7). `core/suite.py` is the fixed list of
-  applications. `tests/test_import_boundaries.py` holds all of it.
+  applications use. `core/suite.py` is the fixed list of applications.
+  `tests/test_import_boundaries.py` holds all of it.
 - **Everything is Qt-free but the parts in `QT_PARTS`** there, a new package included.
 - **The Protein Viewer** (`chemsuite/apps/viewer`): a Qt-free engine (`structure`, `chem`, `look`,
   `workspace`: the session, with plain events, and the document's `MacromoleculeWorkspace`), the Qt
   `ui` (`SessionSignals` relays the session's events per window) and `commands`. It never imports
-  `core.table`: it reads proteins through an `AssetHost` (`core/assets.py`) and the current row
+  the table: it reads proteins through an `AssetHost` (`core/assets.py`) and the current row
   through the `LinkedRow` it is handed. The commands take a `ViewerContext` and reach the table
   only through its `Bridge` (`chemsuite/bridge`), plain values alone, which cross as checked
   messages (`messages.py`, `remote.py`); the table's end is `apps/table/tools/protein`. The table
@@ -80,7 +80,8 @@ user asks.
   wording change) runs only the mirrored test file(s), narrowed with `-k` where that is enough:
   `chemsuite/<path>/x.py` → `tests/<path>/test_x*.py` (GUI folders share
   `tests/gui.py` through their conftest). Docs-only changes run nothing.
-- **Wider runs only for broad or risky changes** (shared infrastructure such as `core/table`,
+- **Wider runs only for broad or risky changes** (shared infrastructure such as the table
+  in `apps/table/model/table`,
   `jobs`, document save/load, the renderer, cross-cutting refactors): the selected set, once, at
   the end of the work, through the `test-runner` agent:
   `pytest -n 8 --dist loadfile -q -rfE --tb=short $(python scripts/select_tests.py HEAD)`

@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
 
 from chemsuite.apps.table.analysis.group_tests import fit_by_group, fitted_values
 from chemsuite.apps.table.analysis.statistics import CURVE_MODELS, CurveFit
-from chemsuite.core.table.columns import NumberColumn
+from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.ui.widgets.flow_layout import FlowRow
 
 from .common import (

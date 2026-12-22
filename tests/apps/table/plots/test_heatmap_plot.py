@@ -31,7 +31,7 @@ NONE = Qt.KeyboardModifier.NoModifier
 @pytest.fixture
 def data(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(
@@ -133,7 +133,7 @@ def test_the_settings_reopen_with_the_document(data, qtbot, tmp_path) -> None:
 
 def test_it_needs_two_number_columns(window) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows({"ID": ["A"], "pIC50": ["5"]}, undoable=False)

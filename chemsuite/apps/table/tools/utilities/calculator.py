@@ -40,10 +40,10 @@ from PySide6.QtWidgets import (
 
 from chemsuite.apps.table.analysis import formula as fx
 from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.model.table import NUMBER
+from chemsuite.apps.table.model.table.columns import STRUCTURE
+from chemsuite.apps.table.model.table.filters import number_values
 from chemsuite.core.jobs import Cancelled
-from chemsuite.core.table import NUMBER
-from chemsuite.core.table.columns import STRUCTURE
-from chemsuite.core.table.filters import number_values
 from chemsuite.ui.widgets.dialogs import FIELD_WIDTH, LABEL_WIDTH, RowsChoice, ToolDialog
 
 PREVIEW_ROWS = 5
@@ -217,7 +217,7 @@ class CalculatorDialog(ToolDialog):
         self.refresh()
 
     def _preview_text(self, formula: fx.Formula) -> str:
-        from chemsuite.core.table.scopes import shown_oids
+        from chemsuite.apps.table.model.table.scopes import shown_oids
 
         oids = self.rows.oids()
         if formula.aggregate:

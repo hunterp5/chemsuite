@@ -20,11 +20,11 @@ from __future__ import annotations
 
 from chemsuite.apps.table.generate.learn import LearnResult
 from chemsuite.apps.table.generate.result import Generated
-from chemsuite.core.table.columns import StructureColumn
+from chemsuite.apps.table.model.table.columns import StructureColumn
 
 
 def table_of(made: Generated | LearnResult) -> dict[str, object]:
-    """*made* as columns for :meth:`chemsuite.core.table.Table.from_values`.
+    """*made* as columns for :meth:`chemsuite.apps.table.model.table.Table.from_values`.
 
     A sampling run's molecules and a campaign's are the same thing here: columns of text, some of
     which are structures and some numbers.

@@ -23,10 +23,10 @@ import numpy as np
 import pytest
 from PySide6.QtCore import Qt
 
+from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.viewer.structure import parts
 from chemsuite.apps.viewer.structure.model import LIGAND, WATER
 from chemsuite.apps.viewer.ui.tree import DELETE, DUPLICATE, RENAME
-from chemsuite.core.table import Table
 
 from .test_protein_ui import add_protein, structure
 
@@ -144,8 +144,8 @@ def test_deleting_and_renaming_a_part(panel, table) -> None:
 def test_a_reopened_document_keeps_its_parts_left_out(qtbot, monkeypatch) -> None:
     """A reopened document holds stored bytes and its exclusions in the asset's meta: they
     show at once, and including a part keeps the display (and its selection) as it was."""
+    from chemsuite.apps.table.model.table import Asset, PutAsset
     from chemsuite.apps.viewer.ui.panel import MacromoleculePanel
-    from chemsuite.core.table import Asset, PutAsset
     from chemsuite.ui.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)

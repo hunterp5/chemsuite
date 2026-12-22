@@ -106,8 +106,8 @@ def test_a_second_map_can_be_chosen(chem, qtbot) -> None:  # noqa: F811
 
 def test_the_map_and_plot_come_back_when_the_document_reopens(chem, qtbot, tmp_path) -> None:  # noqa: F811
     from chemsuite.apps.table.document.main_window import Workspace
+    from chemsuite.apps.table.model.table import Table
     from chemsuite.apps.table.plots.gtm import gtm_maps
-    from chemsuite.core.table import Table
 
     dialog = _train(chem, qtbot)
     before = dialog.map

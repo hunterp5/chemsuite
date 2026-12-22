@@ -15,7 +15,7 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """File ▸ New from Shown Rows and New from Selected Rows (a copy in a new document),
 File ▸ Append… and File ▸ Merge…, another file's rows brought into the open document as one
-undoable step (:mod:`chemsuite.core.table.combine`), and File ▸ Export (with a dialog
+undoable step (:mod:`chemsuite.apps.table.model.table.combine`), and File ▸ Export (with a dialog
 for the delimiter and header of text and SMILES files)."""
 
 from __future__ import annotations
@@ -28,14 +28,14 @@ from typing import TYPE_CHECKING
 import numpy as np
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog
 
-from chemsuite.apps.table.model.document import SUFFIX as DOCUMENT_SUFFIX
-from chemsuite.apps.table.model.document import load_document
+from chemsuite.apps.table.model.csd import SUFFIX as DOCUMENT_SUFFIX
+from chemsuite.apps.table.model.csd import load_document
 from chemsuite.apps.table.model.load import load_table
 from chemsuite.apps.table.model.save import EXPORT_DELIMITERS, save_table
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import STRUCTURE
+from chemsuite.apps.table.model.table.combine import append, keys_of, merge
 from chemsuite.core.logbook import audit
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import STRUCTURE
-from chemsuite.core.table.combine import append, keys_of, merge
 from chemsuite.core.wording import plural
 from chemsuite.ui.shell import ask
 from chemsuite.ui.shell.jobs import Job

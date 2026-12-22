@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Change notifications emitted by :class:`~chemsuite.core.table.table.Table`.
+"""Change notifications emitted by :class:`~chemsuite.apps.table.model.table.table.Table`.
 
 Every operation is bracketed by exactly one :class:`AboutToChange` and one :class:`Changed`.
 ``structural`` is True when the visible rows, their order or the columns may differ afterwards

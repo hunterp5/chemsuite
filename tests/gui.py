@@ -148,7 +148,7 @@ def window(qtbot):
     from chemsuite.ui.shell.jobs import JobRunner
 
     runner = JobRunner()
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows({"ID": ["A", "B", "C"], "pIC50": ["5", "6", "7"]}, undoable=False)
@@ -269,8 +269,8 @@ def save_and_reopen(window, qtbot, folder) -> None:
     """Save the viewer's session and the table to files in *folder*, end the viewer, then open
     the table again in *window* and the session in a new viewer beside it."""
     from chemsuite.apps.table.document.main_window import Workspace
+    from chemsuite.apps.table.model.table import Table
     from chemsuite.apps.viewer.commands import session_files
-    from chemsuite.core.table import Table
 
     host, session = viewer_context(window), folder / "session.cspx"
     assert session_files.save_session(host, session)

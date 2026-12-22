@@ -55,8 +55,8 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QRhiWidget, QWidget
 from shiboken6 import getCppPointer
 
-from chemsuite.apps.table.plotting.ink import ink
-from chemsuite.apps.table.plotting.orbit import OrbitCamera
+from chemsuite.apps.table.plotdata.ink import ink
+from chemsuite.apps.table.plotdata.orbit import OrbitCamera
 
 from .view_box import BOX, LASSO, ZOOM
 

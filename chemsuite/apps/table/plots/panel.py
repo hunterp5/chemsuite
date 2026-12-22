@@ -49,12 +49,12 @@ from PySide6.QtWidgets import (
 
 from chemsuite.apps.table.analysis.medchem_space import GUIDES
 from chemsuite.apps.table.model.selection import Selection
-from chemsuite.apps.table.plotting.ink import ink
-from chemsuite.apps.table.plotting.stats import AGGREGATES
+from chemsuite.apps.table.model.table import Changed, Table
+from chemsuite.apps.table.model.table.columns import STRUCTURE, TEXT
+from chemsuite.apps.table.model.table.scopes import shown_oids
+from chemsuite.apps.table.plotdata.ink import ink
+from chemsuite.apps.table.plotdata.stats import AGGREGATES
 from chemsuite.apps.table.sar.constellation import SUMMARIES
-from chemsuite.core.table import Changed, Table
-from chemsuite.core.table.columns import STRUCTURE, TEXT
-from chemsuite.core.table.scopes import shown_oids
 from chemsuite.ui.shell import graphics
 from chemsuite.ui.shell.glyphs import glyph
 from chemsuite.ui.widgets.panel import OptionsPopup, ToolPanel

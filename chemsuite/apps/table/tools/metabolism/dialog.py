@@ -24,7 +24,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QGridLayout, QVBoxLayout, QW
 from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.apps.table.metabolism import COMMON_ISOFORMS, ISOFORMS
 from chemsuite.apps.table.metabolism.predict import SiteResults, predict_metabolism
-from chemsuite.core.table.columns import NumberColumn
+from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog
 

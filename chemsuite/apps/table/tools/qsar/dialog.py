@@ -21,7 +21,7 @@ import numpy as np
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QSpinBox
 
 from chemsuite.apps.table.document.tools import ToolContext
-from chemsuite.apps.table.plotting.data import number_columns, numbers
+from chemsuite.apps.table.plotdata.data import number_columns, numbers
 from chemsuite.apps.table.qsar.recipe import (
     BUDGETS,
     MIN_ROWS,

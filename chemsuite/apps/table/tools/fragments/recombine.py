@@ -31,9 +31,9 @@ from chemsuite.apps.table.analysis.recombine import (
     usable_fragments,
 )
 from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.core.mols import mol_from_text, parse_structure
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import StructureColumn
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog, inline
 

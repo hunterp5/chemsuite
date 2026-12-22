@@ -40,7 +40,7 @@ from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import mol_from_blob, mol_from_text
 
 if TYPE_CHECKING:
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
 Cell = bytes | str | None
 CHUNK_ROWS = 2000
@@ -696,7 +696,7 @@ class FingerprintCache:
     MAX_ENTRIES = 3
 
     def __init__(self, table: Table) -> None:
-        from chemsuite.core.table.events import (
+        from chemsuite.apps.table.model.table.events import (
             CellsChanged,
             ColumnKindChanged,
             ColumnRemoved,
@@ -826,7 +826,7 @@ def fingerprint_task(
 
 
 def _cells(table: Table, column: str, oids: np.ndarray) -> list[Cell]:
-    from chemsuite.core.table.columns import flat_inputs
+    from chemsuite.apps.table.model.table.columns import flat_inputs
 
     return flat_inputs(table.column(column), table.slots_of(oids))
 

@@ -23,9 +23,9 @@ import math
 import numpy as np
 import pytest
 
-from chemsuite.apps.table.model.document import load_document, save_document
-from chemsuite.core.table import NUMBER, TEXT, ColourRule, ColumnStyle, Table
-from chemsuite.core.table.style import CATEGORIES, GRADIENT, GRADIENT3, format_fixed
+from chemsuite.apps.table.model.csd import load_document, save_document
+from chemsuite.apps.table.model.table import NUMBER, TEXT, ColourRule, ColumnStyle, Table
+from chemsuite.apps.table.model.table.style import CATEGORIES, GRADIENT, GRADIENT3, format_fixed
 
 
 def _table() -> Table:
@@ -195,7 +195,7 @@ def test_bad_values_are_rejected():
 
 
 def test_number_formats_show_every_value_the_columns_way():
-    from chemsuite.core.table.style import format_with
+    from chemsuite.apps.table.model.table.style import format_with
 
     assert format_with(1234567.891, "thousands", 2) == "1,234,567.89"
     assert format_with(0.000123456, "scientific", 2) == "1.23e-04"
@@ -214,7 +214,7 @@ def test_number_formats_show_every_value_the_columns_way():
 
 
 def test_number_format_is_saved_and_searched():
-    from chemsuite.core.table.search import Query, find
+    from chemsuite.apps.table.model.table.search import Query, find
 
     table = _table()
     style = ColumnStyle(precision=1, number_format="percent")

@@ -42,8 +42,8 @@ from chemsuite.apps.table.doseresponse.points import (
 )
 from chemsuite.apps.table.doseresponse.quality import Thresholds
 from chemsuite.apps.table.doseresponse.report import Naming, settings_json
-from chemsuite.apps.table.plotting.data import number_columns, numbers
-from chemsuite.core.table.columns import REACTION, STRUCTURE
+from chemsuite.apps.table.model.table.columns import REACTION, STRUCTURE
+from chemsuite.apps.table.plotdata.data import number_columns, numbers
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import RowsChoice, Segmented, ToolDialog
 from chemsuite.ui.widgets.dialogs.kit import inline

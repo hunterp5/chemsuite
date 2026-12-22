@@ -20,8 +20,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.core.table import NUMBER, Table, picks
-from chemsuite.core.table.columns import STRUCTURE
+from chemsuite.apps.table.model.table import NUMBER, Table, picks
+from chemsuite.apps.table.model.table.columns import STRUCTURE
 
 
 @pytest.fixture

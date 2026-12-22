@@ -21,10 +21,10 @@ import numpy as np
 import pytest
 from PySide6.QtWidgets import QPushButton
 
+from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.viewer.structure.model import AROMATIC
 from chemsuite.apps.viewer.ui.edit_bonds import BONDS
 from chemsuite.apps.viewer.ui.editor import EditorPanel
-from chemsuite.core.table import Table
 
 from .test_protein_ui import action_in, add_protein, menu_of
 

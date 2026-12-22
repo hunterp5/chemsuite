@@ -247,9 +247,9 @@ def test_every_inchi_key_of_a_3d_cell_is_the_same(tmp_path) -> None:
     from chemsuite.apps.table.analysis.formula import MOL, Value, parse
     from chemsuite.apps.table.grid.structure_copy import structure_text
     from chemsuite.apps.table.model.save import write_molecules
+    from chemsuite.apps.table.model.table import Table
+    from chemsuite.apps.table.model.table.columns import StructureColumn
     from chemsuite.core.mols import mol_to_blob
-    from chemsuite.core.table import Table
-    from chemsuite.core.table.columns import StructureColumn
 
     mol = Chem.AddHs(Chem.MolFromSmiles("CC(N)C(=O)O"))
     AllChem.EmbedMultipleConfs(mol, 3, randomSeed=1)

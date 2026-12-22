@@ -30,8 +30,8 @@ from typing import Literal
 from rdkit import Chem, rdBase
 from rdkit.Chem import Descriptors, rdDepictor, rdMolDescriptors
 
+from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.core.mols import looks_like_molblock, mol_to_blob, smiles_of
-from chemsuite.core.table.columns import StructureColumn
 
 InputKind = Literal["blank", "smiles", "molfile", "inchi"]
 

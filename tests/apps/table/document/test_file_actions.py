@@ -82,7 +82,7 @@ def test_merge_matches_rows_by_a_column(window, qtbot, tmp_path, monkeypatch) ->
 
 def test_export_visible_rows_writes_only_the_rows_shown(window, qtbot, tmp_path, monkeypatch):
     from chemsuite.apps.table.document import file_actions
-    from chemsuite.core.table.filters import CategoryFilter
+    from chemsuite.apps.table.model.table.filters import CategoryFilter
 
     table = window.workspace.table
     table.set_filter("test", CategoryFilter("ID", frozenset({"B"})))
@@ -97,7 +97,7 @@ def test_export_visible_rows_writes_only_the_rows_shown(window, qtbot, tmp_path,
 def test_export_smiles_asks_for_the_delimiter_and_header(window, qtbot, tmp_path, monkeypatch):
     from chemsuite.apps.table.document import file_actions
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows({"ID": ["A", "B"], "SMILES": ["CCO", "CCN"]}, undoable=False)

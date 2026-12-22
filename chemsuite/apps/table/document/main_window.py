@@ -44,8 +44,8 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.apps.table.analysis.structure_search import StructureQuery
-from chemsuite.apps.table.model.document import SUFFIX as DOCUMENT_SUFFIX
-from chemsuite.apps.table.model.document import load_document, save_document
+from chemsuite.apps.table.model.csd import SUFFIX as DOCUMENT_SUFFIX
+from chemsuite.apps.table.model.csd import load_document, save_document
 from chemsuite.apps.table.model.load import (
     apply_parsed,
     load_table,
@@ -53,14 +53,14 @@ from chemsuite.apps.table.model.load import (
     pending_structure_chunks,
 )
 from chemsuite.apps.table.model.structure_input import molblock_of, read_structure
+from chemsuite.apps.table.model.table import Changed, Table
+from chemsuite.apps.table.model.table import events as ev
+from chemsuite.apps.table.model.table.columns import REACTION, STRUCTURE
 from chemsuite.chem.io.formats import read_filter, readable
 from chemsuite.core.logbook import audit
 from chemsuite.core.mols import smiles_of
 from chemsuite.core.settings import Settings, add_recent
 from chemsuite.core.suite import TABLE
-from chemsuite.core.table import Changed, Table
-from chemsuite.core.table import events as ev
-from chemsuite.core.table.columns import REACTION, STRUCTURE
 from chemsuite.core.wording import plural
 from chemsuite.ui.shell import ask, quitting
 from chemsuite.ui.shell.commands import apply_shortcuts, register
@@ -1157,10 +1157,10 @@ class MainWindow(QMainWindow):
     def draw_reaction(self, oid: int, name: str):
         """Open the sketcher on one reaction cell; OK writes it back (one undo step). A cell
         whose text is not a valid reaction opens with that text in an inline editor instead."""
+        from chemsuite.apps.table.model.table.columns import ReactionColumn
         from chemsuite.apps.table.sketcher import SketcherDialog
         from chemsuite.chem.io.rdf import rxn_blocks
         from chemsuite.core.reactions import parse_reaction
-        from chemsuite.core.table.columns import ReactionColumn
 
         table = self.workspace.table
         column = table.column(name)

@@ -28,10 +28,10 @@ from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QComboBox, QLabel, QTabWidget, QVBoxLayout, QWidget
 
 from chemsuite.apps.table.document.tools import ToolContext, ToolPanel
-from chemsuite.apps.table.plotting.data import BLANK_LABEL, categories, number_columns, numbers
-from chemsuite.core.table import Changed
-from chemsuite.core.table.columns import NUMBER, TEXT, natural_key
-from chemsuite.core.table.scopes import shown_oids
+from chemsuite.apps.table.model.table import Changed
+from chemsuite.apps.table.model.table.columns import NUMBER, TEXT, natural_key
+from chemsuite.apps.table.model.table.scopes import shown_oids
+from chemsuite.apps.table.plotdata.data import BLANK_LABEL, categories, number_columns, numbers
 from chemsuite.ui.widgets.flow_layout import FlowRow, compact, field
 
 from .common import MAX_GROUPS, Groups, refill, restore_text

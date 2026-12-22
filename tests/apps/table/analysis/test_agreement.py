@@ -23,7 +23,7 @@ import numpy as np
 import pytest
 
 from chemsuite.apps.table.analysis.agreement import agreement, default_columns, predicted_columns
-from chemsuite.core.table import Table
+from chemsuite.apps.table.model.table import Table
 
 
 def test_default_columns_follow_the_qsar_names() -> None:

@@ -50,9 +50,9 @@ from PySide6.QtWidgets import (
 from rdkit import Chem
 
 from chemsuite.apps.table.model.selection import Selection
+from chemsuite.apps.table.model.table import Changed, Table
+from chemsuite.apps.table.model.table.columns import STRUCTURE
 from chemsuite.chem.molview.geometry import Scene, combine
-from chemsuite.core.table import Changed, Table
-from chemsuite.core.table.columns import STRUCTURE
 from chemsuite.ui.shell import graphics
 from chemsuite.ui.widgets.panel import ToolPanel
 

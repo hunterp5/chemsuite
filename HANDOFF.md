@@ -35,8 +35,8 @@ other machine can pick it up. Update it at the end of a session that leaves work
   Owed by the user: that check, whether ChemDraw's meanings replace today's `1` `2` `3` `=` and
   Shift+N over an atom and `4` `0` over a bond (K3), and where text and colors are saved (K6).
 
-- **Splitting the table and the viewer (ROADMAP §7.0l): S1, S2 and S4 to S6 done 2026-12-22,
-  S3 dropped, S7 (the shared chemistry gives plain data, not a `Table`) next.** **On the other
+- **Splitting the table and the viewer (ROADMAP §7.0l): S1, S2 and S4 to S7 done 2026-12-22,
+  S3 dropped.** **On the other
   machine, run `pip install -e .[dev]` again after pulling S6:** the `chemsuite` and
   `chemsuite-viewer` launchers point at modules that have moved. No CI was run for S5 or S6, so two
   programs and the new folders are untested on macOS and Linux. The branch `viewer-app` is an
@@ -481,7 +481,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
   `tools/qsar/endpoint_dialog.py` to `apps/table/tools/shared` — the ADMET/permeability work it waited on
   was committed 2026-12-08, so this is unblocked — then empty `TOOL_CROSS_IMPORTS`. **`apps/viewer/workspace/session.py` is split**
   (2026-12-06, see the flexible-docking entry): the focus and pose builders moved to
-  `workspace/focus.py` and it is now 907 lines. **Next to split:** `core/table/table.py` (~990).
+  `workspace/focus.py` and it is now 907 lines. **Next to split:** `apps/table/model/table/table.py` (~990).
 
 - **ADMET: hERG ships as a class, and the fit is done** (2026-12-07, Windows;
   [docs/ADMET_PLAN.md](docs/ADMET_PLAN.md), ROADMAP tier 3). `chemsuite/admet/` with
@@ -544,7 +544,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
     `shipped.task_mismatch()`, called once per chunk in `predict_chunk` (so permeability gets it
     too). This was found by doing exactly what this refit does: the pin checks only size and
     SHA-256, so the *previous* archive passes it, and the mismatch used to end as
-    `TypeError: len() of unsized object` inside `core/table/columns.py` instead of a sentence
+    `TypeError: len() of unsized object` inside `apps/table/model/table/columns.py` instead of a sentence
     saying refit and repin. Two tests in `tests/apps/table/qsar/test_shipped.py` hold it.
   - **The admet and golden tests are silent until a model is built** (they skip when the archive
     is missing), so a green suite on a machine without `chemsuite/admet/data/*.csqm` says much

@@ -23,10 +23,15 @@ from concurrent.futures import Executor
 import numpy as np
 from rdkit import Chem, rdBase
 
+from chemsuite.apps.table.model.table.columns import (
+    Column,
+    NumberColumn,
+    StructureColumn,
+    TextColumn,
+)
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import as_drawn, has_3d, mol_from_blob, mol_from_text, with_hydrogens
-from chemsuite.core.table.columns import Column, NumberColumn, StructureColumn, TextColumn
 
 from .catalog import CATALOG, PKA_KEYS, SHAPE_GROUP
 

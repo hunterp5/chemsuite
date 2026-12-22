@@ -28,7 +28,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QSpinBox, QW
 
 from chemsuite.apps.table.analysis import embedding as em
 from chemsuite.apps.table.document.tools import ToolContext
-from chemsuite.apps.table.plotting.data import BLANK_LABEL, categories, colorable_columns, numbers
+from chemsuite.apps.table.plotdata.data import BLANK_LABEL, categories, colorable_columns, numbers
 from chemsuite.ui.widgets.dialogs import Section, inline
 
 #: the PCA axes offered: (first, second) component, 1-based

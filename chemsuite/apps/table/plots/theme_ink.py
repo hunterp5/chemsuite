@@ -23,7 +23,7 @@ from typing import Any
 import pyqtgraph as pg
 from PySide6.QtWidgets import QWidget
 
-from chemsuite.apps.table.plotting.ink import Ink, follow, paper
+from chemsuite.apps.table.plotdata.ink import Ink, follow, paper
 
 
 def follow_theme(widget: QWidget) -> Ink:

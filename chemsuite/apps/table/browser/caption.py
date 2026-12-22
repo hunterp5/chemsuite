@@ -24,8 +24,8 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPalette
 from PySide6.QtWidgets import QWidget
 
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import REACTION, STRUCTURE
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import REACTION, STRUCTURE
 
 MARGIN = 8.0  # from the view's corner
 PAD = 6.0  # inside the plate

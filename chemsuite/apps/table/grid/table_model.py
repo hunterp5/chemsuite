@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Qt item model over a :class:`~chemsuite.core.table.Table`.
+"""Qt item model over a :class:`~chemsuite.apps.table.model.table.Table`.
 
 The model is a *mirror*: it caches the column names and the visible rows (as oids) that Qt last
 saw, and answers ``rowCount``/``data`` from that mirror. When the table reports a change, the
@@ -38,9 +38,9 @@ import numpy as np
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QPersistentModelIndex, Qt
 from PySide6.QtGui import QColor
 
-from chemsuite.core.table import NUMBER, Changed, Table
-from chemsuite.core.table import events as ev
-from chemsuite.core.table.columns import (
+from chemsuite.apps.table.model.table import NUMBER, Changed, Table
+from chemsuite.apps.table.model.table import events as ev
+from chemsuite.apps.table.model.table.columns import (
     REACTION,
     STRUCTURE,
     TEXT,
@@ -49,7 +49,7 @@ from chemsuite.core.table.columns import (
     ParsedColumn,
     StructureColumn,
 )
-from chemsuite.core.table.summary import column_summary, format_title
+from chemsuite.apps.table.model.table.summary import column_summary, format_title
 
 from .structure_preview import preview_html
 

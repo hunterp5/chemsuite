@@ -35,8 +35,8 @@ import numpy as np
 from chemsuite.apps.table.model.lists import EXTRAS_KEY as LISTS_KEY
 from chemsuite.apps.table.model.lists import RowLists
 from chemsuite.apps.table.model.selection import Selection
-from chemsuite.core.table import Table
-from chemsuite.core.table.scopes import scope_oids
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.scopes import scope_oids
 
 from ..grid.table_model import TableModel
 from . import session
@@ -125,7 +125,7 @@ class Workspace:
         self._saved_parts: dict[str, int] = {}
 
     def scope_oids(self, scope: str) -> np.ndarray:
-        """The rows in *scope* (:func:`~chemsuite.core.table.scopes.scope_oids`)."""
+        """The rows in *scope* (:func:`~chemsuite.apps.table.model.table.scopes.scope_oids`)."""
         return scope_oids(self.table, self.selection.as_array(), scope)
 
     @property

@@ -112,7 +112,7 @@ def test_manage_dialog_renames_and_deletes(window, monkeypatch) -> None:
 
 
 def test_lists_are_saved_with_the_document(window, monkeypatch, tmp_path: Path) -> None:
-    from chemsuite.apps.table.model.document import load_document
+    from chemsuite.apps.table.model.csd import load_document
 
     select(window, ["B", "C"])
     answer_item(monkeypatch, "hits")
@@ -129,8 +129,8 @@ def test_lists_are_saved_with_the_document(window, monkeypatch, tmp_path: Path) 
 
 def test_opening_a_document_restores_lists(qtbot, window, tmp_path: Path) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.apps.table.model.document import save_document
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.csd import save_document
+    from chemsuite.apps.table.model.table import Table
 
     table = window.workspace.table
     target = tmp_path / "t.csd"

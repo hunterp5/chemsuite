@@ -27,8 +27,8 @@ from collections.abc import Callable, Iterable
 
 import numpy as np
 
-from chemsuite.core.table import Changed, Table
-from chemsuite.core.table import events as ev
+from chemsuite.apps.table.model.table import Changed, Table
+from chemsuite.apps.table.model.table import events as ev
 
 SelectionListener = Callable[[frozenset[int], str], None]
 

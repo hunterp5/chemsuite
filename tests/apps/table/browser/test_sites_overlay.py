@@ -33,7 +33,7 @@ SMILES = ["CC12CCC3C(CCC4=CC(=O)CCC34C)C1CCC2O", "CC(=O)Nc1ccc(O)cc1", ""]
 @pytest.fixture
 def drugs(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows({"ID": ["Testosterone", "Paracetamol", "Blank"], "SMILES": SMILES},
@@ -48,7 +48,7 @@ def drugs(window):
 
 def _browser(host, oid: int = 1):
     from chemsuite.apps.table.document.tools import ToolContext
-    from chemsuite.apps.table.tools.viewer.tool import open_viewer
+    from chemsuite.apps.table.tools.browser.tool import open_viewer
 
     panel = open_viewer(ToolContext(host), "2d", at=oid)
     panel.refresh()
@@ -163,7 +163,7 @@ def test_the_overlay_is_saved_with_the_document_and_comes_back(drugs) -> None:
     assert state["sites"] is True and state["isoform"] == "2C9"
 
     from chemsuite.apps.table.document.tools import ToolContext
-    from chemsuite.apps.table.tools.viewer.tool import open_viewer
+    from chemsuite.apps.table.tools.browser.tool import open_viewer
 
     again = open_viewer(ToolContext(drugs), "2d", state)  # a second viewer, as on reopening
     assert again is not panel

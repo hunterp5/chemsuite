@@ -21,10 +21,10 @@ import numpy as np
 import pytest
 from PySide6.QtCore import QPoint, Qt
 
+from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.viewer.look import scene
 from chemsuite.apps.viewer.structure.model import WATER
 from chemsuite.apps.viewer.ui.sequence_view import POLYMER
-from chemsuite.core.table import Table
 
 from .test_protein_ui import action_in, add_protein, menu_of
 

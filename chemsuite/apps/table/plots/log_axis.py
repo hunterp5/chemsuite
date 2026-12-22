@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import pyqtgraph as pg
 
-from chemsuite.apps.table.plotting.style import log_tick_labels
+from chemsuite.apps.table.plotdata.style import log_tick_labels
 
 
 class PlotAxis(pg.AxisItem):

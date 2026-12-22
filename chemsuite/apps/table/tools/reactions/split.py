@@ -23,8 +23,8 @@ from PySide6.QtWidgets import QCheckBox, QComboBox
 
 from chemsuite.apps.table.analysis.reactions import POOL_MIN_ROWS, SPLIT_ROLES, split_cells
 from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.core.mols import parse_structure
-from chemsuite.core.table.columns import StructureColumn
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import RowsChoice, Segmented, ToolDialog
 

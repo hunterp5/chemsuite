@@ -25,7 +25,7 @@ pytestmark = gui
 
 def _install(window) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     smiles = ["c1ccccc1C(=O)NC", "c1ccccc1C(=O)NCC", "CCCCCCCCO", "CCCCCCCCCO", "c1ccncc1"]
@@ -84,8 +84,8 @@ def test_a_network_whose_document_closed_is_never_docked(window, qtbot, monkeypa
     import shiboken6
 
     from chemsuite.apps.table.document.main_window import Workspace
+    from chemsuite.apps.table.model.table import Table
     from chemsuite.apps.table.plots.graph import GraphFinder
-    from chemsuite.core.table import Table
 
     release = threading.Event()
     real = GraphFinder.work

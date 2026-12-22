@@ -53,9 +53,9 @@ def poses(window):
     """Rows: anti butane, eclipsed butane, trans N-methylacetamide, and butane in three
     conformers (anti, gauche, eclipsed), all in 3D."""
     from chemsuite.apps.table.document.main_window import Workspace
+    from chemsuite.apps.table.model.table import Table
+    from chemsuite.apps.table.model.table.columns import StructureColumn
     from chemsuite.core.mols import mol_to_blob
-    from chemsuite.core.table import Table
-    from chemsuite.core.table.columns import StructureColumn
 
     smiles = ["CCCC", "CCCC", "CC(=O)NC", "CCCC"]
     mols = [
@@ -77,7 +77,7 @@ def poses(window):
 
 def _open(host, qtbot, oid: int = 1):
     from chemsuite.apps.table.document.tools import ToolContext
-    from chemsuite.apps.table.tools.viewer.tool import open_viewer
+    from chemsuite.apps.table.tools.browser.tool import open_viewer
 
     panel = open_viewer(ToolContext(host), "3d", at=oid, column="Pose")
     qtbot.waitUntil(lambda: panel.oid == oid and len(panel.renderer.scene) == ATOMS[oid])
@@ -192,7 +192,7 @@ def test_2d_hides_the_pane(poses, qtbot) -> None:
 
 def test_state_round_trip(poses, qtbot) -> None:
     from chemsuite.apps.table.document.tools import ToolContext
-    from chemsuite.apps.table.tools.viewer.tool import open_viewer
+    from chemsuite.apps.table.tools.browser.tool import open_viewer
 
     panel = _open(poses, qtbot, 3)
     panel.torsions.action.setChecked(True)

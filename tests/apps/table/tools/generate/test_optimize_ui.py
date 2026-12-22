@@ -90,7 +90,7 @@ def an_objective() -> Objective:
 
 
 def filled(window, smiles: str = "c1ccccc1O"):
-    from chemsuite.core.table.columns import StructureColumn
+    from chemsuite.apps.table.model.table.columns import StructureColumn
 
     rows = len(window.workspace.table)
     window.workspace.table.add_column("Structure", StructureColumn.from_texts([smiles] * rows))

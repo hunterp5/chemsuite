@@ -59,9 +59,9 @@ def _conformers(smiles: str, count: int) -> Chem.Mol:
 def chem(window):
     """Rows A (butanol, 3 conformers), B (benzene, 1 conformer) and C (piperidine, 2D only)."""
     from chemsuite.apps.table.document.main_window import Workspace
+    from chemsuite.apps.table.model.table import Table
+    from chemsuite.apps.table.model.table.columns import StructureColumn
     from chemsuite.core.mols import mol_to_blob
-    from chemsuite.core.table import Table
-    from chemsuite.core.table.columns import StructureColumn
 
     table = Table()
     smiles = ["CCCCO", "c1ccccc1", "C1CCNCC1"]
@@ -95,7 +95,7 @@ def _open(chem, qtbot, oid: int = 1):
     """The Browser opened in 3D (as a saved 3D view reopens), with *oid* the table's current
     row."""
     from chemsuite.apps.table.document.tools import ToolContext
-    from chemsuite.apps.table.tools.viewer.tool import open_viewer
+    from chemsuite.apps.table.tools.browser.tool import open_viewer
 
     _current(chem, oid)
     panel = open_viewer(ToolContext(chem), "3d")
@@ -136,7 +136,7 @@ def test_browsing_moves_the_table_and_follows_it(chem, qtbot) -> None:
 
 
 def test_browse_selected_and_visible(chem, qtbot) -> None:
-    from chemsuite.core.table.filters import OidFilter
+    from chemsuite.apps.table.model.table.filters import OidFilter
 
     table = chem.workspace.table
     panel = _open(chem, qtbot, 1)
@@ -209,9 +209,9 @@ def test_conformer_stepper_and_overlay(chem, qtbot) -> None:
 
 def _with_energies(chem) -> None:
     """Row A's butanol again in "Energies 3D", its conformers carrying energies."""
+    from chemsuite.apps.table.model.table.columns import StructureColumn
     from chemsuite.chem.conformers import energies
     from chemsuite.core.mols import mol_to_blob
-    from chemsuite.core.table.columns import StructureColumn
 
     mol = _conformers("CCCCO", 3)
     energies.annotate(mol, [-5.0, -4.0, -2.5], "MMFF94")
@@ -357,7 +357,7 @@ def test_each_row_browsed_to_is_centered_and_fitted(chem, qtbot) -> None:
 def test_state_round_trip(chem, qtbot) -> None:
     from chemsuite.apps.table.browser.scene3d import BY_ROW
     from chemsuite.apps.table.document.tools import ToolContext
-    from chemsuite.apps.table.tools.viewer.tool import open_viewer
+    from chemsuite.apps.table.tools.browser.tool import open_viewer
     from chemsuite.chem.molview.geometry import SPACEFILL
 
     panel = _open(chem, qtbot, 1)
@@ -377,7 +377,7 @@ def test_state_round_trip(chem, qtbot) -> None:
 
 def test_state_survives_save_and_reopen(chem, qtbot, tmp_path) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     panel = _open(chem, qtbot, 1)
     panel.step(1)
@@ -403,7 +403,7 @@ def test_state_survives_save_and_reopen(chem, qtbot, tmp_path) -> None:
 def browser(window, qtbot):
     """Data ▸ Browser on rows A–D (D's SMILES is invalid), with a number column."""
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(
@@ -832,15 +832,15 @@ def test_a_superposed_row_shows_its_reference(window, qtbot) -> None:
     hydrogens on carbon, until Show Reference is turned off."""
     from chemsuite.apps.table.document.main_window import Workspace
     from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.model.table import Table
+    from chemsuite.apps.table.model.table.columns import StructureColumn
     from chemsuite.apps.table.superpose.model import (
         REFERENCE_KIND,
         blob_with_reference,
         reference_block,
     )
-    from chemsuite.apps.table.tools.viewer.tool import open_viewer
+    from chemsuite.apps.table.tools.browser.tool import open_viewer
     from chemsuite.core.assets import Asset, PutAsset
-    from chemsuite.core.table import Table
-    from chemsuite.core.table.columns import StructureColumn
 
     table = Table()
     blob = blob_with_reference(_conformers("c1ccccc1", 1), "ref-1")
@@ -870,9 +870,9 @@ def test_browse_on_a_3d_cell_opens_the_conformer_view(window, qtbot) -> None:
     conformers opens in 3D, where they can be stepped through, rather than in 2D."""
     from chemsuite.apps.table.browser.scene3d import THREE_D, TWO_D
     from chemsuite.apps.table.document.main_window import Workspace
+    from chemsuite.apps.table.model.table import Table
+    from chemsuite.apps.table.model.table.columns import StructureColumn
     from chemsuite.core.mols import mol_to_blob
-    from chemsuite.core.table import Table
-    from chemsuite.core.table.columns import StructureColumn
 
     mol = Chem.AddHs(Chem.MolFromSmiles("CCCCO"))
     AllChem.EmbedMultipleConfs(mol, numConfs=5, randomSeed=7)

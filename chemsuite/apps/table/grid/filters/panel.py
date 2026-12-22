@@ -41,8 +41,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.core.table import Changed, Table
-from chemsuite.core.table import events as ev
+from chemsuite.apps.table.model.table import Changed, Table
+from chemsuite.apps.table.model.table import events as ev
 from chemsuite.ui.shell import ask
 from chemsuite.ui.shell.glyphs import glyph
 

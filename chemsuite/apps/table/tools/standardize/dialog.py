@@ -31,8 +31,8 @@ from PySide6.QtWidgets import (
 from chemsuite.apps.table.analysis.salts import COUNTERIONS
 from chemsuite.apps.table.analysis.standardize import Options, StandardizeResults, standardize_cells
 from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.apps.table.tools.shared.written import structure_results
-from chemsuite.core.table.columns import StructureColumn
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import OutputChoice, RowsChoice, ToolDialog
 

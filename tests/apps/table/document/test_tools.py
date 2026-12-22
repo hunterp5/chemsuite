@@ -26,7 +26,7 @@ pytestmark = gui
 @pytest.fixture
 def chem(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(
@@ -232,7 +232,7 @@ def test_descriptor_dialog_never_replaces_a_column(chem, qtbot) -> None:
 
 
 def test_descriptor_dialog_writes_scaffolds_as_structures(chem, qtbot) -> None:
-    from chemsuite.core.table.columns import STRUCTURE
+    from chemsuite.apps.table.model.table.columns import STRUCTURE
 
     table = chem.workspace.table
     dialog = chem.open_tool("descriptors")
@@ -309,7 +309,7 @@ def test_work_that_holds_the_gil_runs_in_a_worker_process(window) -> None:
 
 def test_texts_gives_a_label_column_row_for_row(window) -> None:
     """``ToolContext.texts`` is how a tool reads labels, the counterpart of
-    ``plotting.data.numbers`` for floats: tools may not reach into a column themselves."""
+    ``plotdata.data.numbers`` for floats: tools may not reach into a column themselves."""
     from chemsuite.apps.table.document.tools import ToolContext
 
     table = window.workspace.table
@@ -331,7 +331,7 @@ def test_row_labels_fall_back_to_the_shown_row_number(window) -> None:
     oids = table.oids
     assert ctx.row_labels("Series", oids[::-1]) == ["base", "", "acid"]
     assert ctx.row_numbers(oids).tolist() == [0, 1, 2]
-    from chemsuite.core.table.filters import CategoryFilter
+    from chemsuite.apps.table.model.table.filters import CategoryFilter
 
     table.set_filter("test", CategoryFilter("Series", frozenset({"acid", "base"})))
     assert ctx.row_numbers(oids).tolist() == [0, -1, 1]
@@ -353,7 +353,7 @@ def test_in_display_order_follows_the_window_not_storage(chem) -> None:
     assert ctx.in_display_order(oids).tolist() == oids[::-1].tolist()
     assert ctx.in_display_order(oids[:1]).tolist() == oids[:1].tolist(), "one row is itself"
 
-    from chemsuite.core.table.filters import CategoryFilter
+    from chemsuite.apps.table.model.table.filters import CategoryFilter
 
     table.set_filter("test", CategoryFilter("ID", frozenset({"A", "C"})))
     # B is hidden, so it is left until after every row on screen rather than dropped
@@ -367,7 +367,7 @@ def test_in_display_order_follows_the_window_not_storage(chem) -> None:
 
 def test_a_tool_says_why_it_cannot_run_on_a_table() -> None:
     from chemsuite.apps.table.document.tools import Tool
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table.from_values({"ID": ["A"]})
     plain = Tool(id="t", title="T", menu=(), open=lambda ctx: None)

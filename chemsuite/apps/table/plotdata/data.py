@@ -25,9 +25,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import NUMBER, TEXT, TextColumn
-from chemsuite.core.table.filters import number_values
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import NUMBER, TEXT, TextColumn
+from chemsuite.apps.table.model.table.filters import number_values
 
 BLANK_LABEL = "(blank)"
 OTHER_LABEL = "Other"

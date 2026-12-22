@@ -20,11 +20,10 @@ asset changes undo and redo like any other edit. The core never interprets a pay
 either the stored bytes or an object that can turn itself into them (:class:`Packable`), which
 lets a package decode an asset once and keep working with the decoded object.
 
-An :class:`AssetStore` holds a document's assets. Inside a table document the
-:class:`~chemsuite.core.table.Table` holds the store and runs its ops, so adding a protein and
-its rows is one undo step and its changes come out with the table's events. Standing alone (a
-protein workspace with no table) the store keeps its own history and tells its own listeners.
-Either way, what reads assets sees an :class:`AssetHost`.
+An :class:`AssetStore` holds a document's assets. Inside a document of rows the table holds the
+store and runs its ops, so adding a protein and its rows is one undo step and its changes come out
+with the table's events. Standing alone (a protein workspace with no table) the store keeps its own
+history and tells its own listeners. Either way, what reads assets sees an :class:`AssetHost`.
 """
 
 from __future__ import annotations
@@ -102,8 +101,8 @@ class AssetTarget(Protocol):
 
 
 class AssetHost(Protocol):
-    """What reads and edits a document's assets (the protein workbench) asks of it: a
-    :class:`~chemsuite.core.table.Table` in a table document, an :class:`AssetStore` alone."""
+    """What reads and edits a document's assets (the protein workbench) asks of it: the
+    table in a table document, an :class:`AssetStore` alone."""
 
     #: the undo stack the edits go on (the whole document's, in a table document)
     history: History

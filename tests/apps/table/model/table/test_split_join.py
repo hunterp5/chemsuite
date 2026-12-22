@@ -18,8 +18,8 @@ from __future__ import annotations
 
 import pytest
 
-from chemsuite.core.table import Table
-from chemsuite.core.table.split_join import (
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.split_join import (
     detect_delimiter,
     join_columns,
     keep_fields,

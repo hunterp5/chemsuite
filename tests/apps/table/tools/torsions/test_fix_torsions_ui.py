@@ -55,9 +55,9 @@ def chem(window):
     """Rows: butane anti (nothing red), butane eclipsed then anti (one red), and one with no
     3D structure."""
     from chemsuite.apps.table.document.main_window import Workspace
+    from chemsuite.apps.table.model.table import Table
+    from chemsuite.apps.table.model.table.columns import StructureColumn
     from chemsuite.core.mols import mol_to_blob
-    from chemsuite.core.table import Table
-    from chemsuite.core.table.columns import StructureColumn
 
     smiles = ["CCCC", "CCCC", "CCO"]
     table = Table()

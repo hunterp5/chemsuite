@@ -34,9 +34,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.core.table import NUMBER, ColourRule, Table
-from chemsuite.core.table.columns import NumberColumn
-from chemsuite.core.table.style import CATEGORIES, GRADIENT, GRADIENT3, HIGH, LOW, MID
+from chemsuite.apps.table.model.table import NUMBER, ColourRule, Table
+from chemsuite.apps.table.model.table.columns import NumberColumn
+from chemsuite.apps.table.model.table.style import CATEGORIES, GRADIENT, GRADIENT3, HIGH, LOW, MID
 from chemsuite.ui.widgets.dialogs import ToolDialog
 
 OFF = "off"

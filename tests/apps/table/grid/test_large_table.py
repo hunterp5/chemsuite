@@ -35,7 +35,7 @@ CALLS = {"flags": 0, "row labels": 0}
 def big(qtbot, window, monkeypatch):
     from chemsuite.apps.table.document.main_window import Workspace
     from chemsuite.apps.table.grid.table_model import TableModel
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     flags, header_data = TableModel.flags, TableModel.headerData
 

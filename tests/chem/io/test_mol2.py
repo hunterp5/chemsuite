@@ -30,11 +30,11 @@ from rdkit.Chem import AllChem
 
 from chemsuite.apps.table.model.load import load_table
 from chemsuite.apps.table.model.save import save_table
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import STRUCTURE
 from chemsuite.chem.io import mol2 as mol2_io
 from chemsuite.chem.io.formats import split_suffix
 from chemsuite.core.jobs.parallel import process_pool
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import STRUCTURE
 
 #: what a medicinal chemist's mol2 files hold: charged groups, aromatic N-H rings, amides,
 #: sulfonamides, phosphates, nitro groups, salts

@@ -18,7 +18,7 @@ not against general taste:
   `bridge` never import an application and hold only what two of them use.
 - Everything outside `QT_PARTS` (`tests/test_import_boundaries.py`) never imports Qt or a window.
   Computation lives there; the windows only drive and draw it.
-- The viewer reaches the table only through `chemsuite/bridge`, and never imports `core.table`;
+- The viewer reaches the table only through `chemsuite/bridge`, and never imports the table;
   proteins are read through an `AssetHost`.
 - State that belongs to the document, not a window, is a document part with a `revision`.
   Documents reopen exactly as saved: new window state registers as a `Part`.

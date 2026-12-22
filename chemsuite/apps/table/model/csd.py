@@ -45,11 +45,8 @@ from typing import Any
 import numpy as np
 
 import chemsuite
-from chemsuite.core import container
-from chemsuite.core.container import ContainerError
-from chemsuite.core.jobs import CancelToken, Progress, check
-from chemsuite.core.table import NUMBER, TEXT, ColumnStyle, Table
-from chemsuite.core.table.columns import (
+from chemsuite.apps.table.model.table import NUMBER, TEXT, ColumnStyle, Table
+from chemsuite.apps.table.model.table.columns import (
     REACTION,
     STRUCTURE,
     Column,
@@ -62,6 +59,9 @@ from chemsuite.core.table.columns import (
     concat_columns,
     object_array,
 )
+from chemsuite.core import container
+from chemsuite.core.container import ContainerError
+from chemsuite.core.jobs import CancelToken, Progress, check
 
 FORMAT = "chemsuite-document"
 VERSION = 2  # the newest format this version reads

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from chemsuite.apps.table.plotting.style import DEFAULT_MAP
+from chemsuite.apps.table.plotdata.style import DEFAULT_MAP
 
 Range = tuple[float | None, float | None]
 DOSE = "dose"  # the Dose-Response kind (``dose.DoseRenderer``)
@@ -57,9 +57,9 @@ class PlotSpec:
     aggregate: str = "mean"  # bar: a key of AGGREGATES
     errors: bool = False  # bar: standard deviation whiskers (with "mean")
     columns: tuple[str, ...] = ()  # radar: the axes; heatmap: the columns drawn
-    heat_cluster: str = "none"  # heatmap: a key of plotting.heatmap.CLUSTERS
-    heat_scaling: str = "none"  # heatmap: a key of plotting.heatmap.SCALINGS
-    heat_linkage: str = "average"  # heatmap: a key of plotting.heatmap.LINKAGES
+    heat_cluster: str = "none"  # heatmap: a key of plotdata.heatmap.CLUSTERS
+    heat_scaling: str = "none"  # heatmap: a key of plotdata.heatmap.SCALINGS
+    heat_linkage: str = "average"  # heatmap: a key of plotdata.heatmap.LINKAGES
     row_labels: str | None = None  # heatmap: a text column naming the rows
     bands: bool = True  # observed vs predicted: shade ±0.5 and ±1 about y = x
     z: str | None = None  # 3D: the third axis (the landscape's height)

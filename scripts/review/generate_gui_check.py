@@ -165,8 +165,8 @@ def new_window(rows: list[str] | None = None):
     """A main window, as the app opens one, on *rows* (a structure column and a name)."""
     from chemsuite.apps.table.document.main_window import MainWindow, Workspace
     from chemsuite.apps.table.grid.cells import StructureImages
-    from chemsuite.core.table import Table
-    from chemsuite.core.table.columns import StructureColumn
+    from chemsuite.apps.table.model.table import Table
+    from chemsuite.apps.table.model.table.columns import StructureColumn
     from chemsuite.ui.shell.jobs import JobRunner
 
     table = Table()

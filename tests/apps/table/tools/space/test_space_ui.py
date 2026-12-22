@@ -52,7 +52,7 @@ def shared_wide_process(monkeypatch, one_wide_process):
 @pytest.fixture
 def chem(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     rng = np.random.default_rng(0)
     smiles = ALCOHOLS + AROMATICS + [""]
@@ -77,7 +77,7 @@ def chem(window):
 
 
 def _numbers(table, name):
-    from chemsuite.apps.table.plotting.data import numbers
+    from chemsuite.apps.table.plotdata.data import numbers
 
     return numbers(table, name, table.oids)
 
@@ -411,7 +411,7 @@ def test_a_remembered_fingerprint_stays_off_without_structures(chem, qtbot, wind
     dialog = chem.open_tool("space_map_pca")
     _run(qtbot, dialog)  # remembers a fingerprint
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows({"A": ["1", "2", "3", "4"], "B": ["4", "1", "3", "2"]}, undoable=False)

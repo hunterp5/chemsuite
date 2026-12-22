@@ -31,11 +31,13 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtCore import QPoint, QRect
 
-from chemsuite.apps.table.plotting.data import BLANK_LABEL, OTHER_LABEL, categories, numbers
-from chemsuite.apps.table.plotting.geometry import lasso_mask
-from chemsuite.apps.table.plotting.ink import ink, readable
-from chemsuite.apps.table.plotting.stats import landscape
-from chemsuite.apps.table.plotting.style import (
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import NUMBER
+from chemsuite.apps.table.plotdata.data import BLANK_LABEL, OTHER_LABEL, categories, numbers
+from chemsuite.apps.table.plotdata.geometry import lasso_mask
+from chemsuite.apps.table.plotdata.ink import ink, readable
+from chemsuite.apps.table.plotdata.stats import landscape
+from chemsuite.apps.table.plotdata.style import (
     DEFAULT_COLOR,
     GREY,
     category_color,
@@ -43,8 +45,6 @@ from chemsuite.apps.table.plotting.style import (
     scale_bins,
     scale_colors,
 )
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import NUMBER
 
 from .view3d import HIGHLIGHT, View3D
 

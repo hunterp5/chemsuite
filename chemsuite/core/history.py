@@ -17,9 +17,9 @@
 
 Every edit the user can undo is a :class:`Command`: a label plus a list of primitive operations
 (:class:`Op`). Each op captures exactly the data it needs to run in both directions and nothing
-else. Undo applies the inverses in reverse order; redo replays the operations. The table's ops
-are in :mod:`chemsuite.core.table.history`, the assets' in :mod:`chemsuite.core.assets`; a table
-and the asset store it holds share one :class:`History`, so a document has one undo stack.
+else. Undo applies the inverses in reverse order; redo replays the operations. The assets' ops
+are in :mod:`chemsuite.core.assets`, a table's with the table; a table and the asset store it
+holds share one :class:`History`, so a document has one undo stack.
 """
 
 from __future__ import annotations

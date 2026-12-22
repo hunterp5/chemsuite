@@ -43,8 +43,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.core.table import NUMBER, Table
-from chemsuite.core.table.filters import (
+from chemsuite.apps.table.model.table import NUMBER, Table
+from chemsuite.apps.table.model.table.filters import (
     CategoryFilter,
     Filter,
     RangeFilter,
@@ -52,7 +52,7 @@ from chemsuite.core.table.filters import (
     number_values,
     value_counts,
 )
-from chemsuite.core.table.numbers import format_general
+from chemsuite.apps.table.model.table.numbers import format_general
 from chemsuite.ui.shell.glyphs import flat_buttons, glyph
 from chemsuite.ui.shell.look import invalid_edge
 

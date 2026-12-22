@@ -40,14 +40,14 @@ from chemsuite.apps.table.analysis.som import (
     som,
 )
 from chemsuite.apps.table.document.tools import ToolContext, ToolPanel
-from chemsuite.apps.table.plotting.data import number_columns, numbers
+from chemsuite.apps.table.model.table import Changed
+from chemsuite.apps.table.model.table.columns import NumberColumn
+from chemsuite.apps.table.model.table.scopes import shown_oids
+from chemsuite.apps.table.plotdata.data import number_columns, numbers
 from chemsuite.apps.table.sar.matrix import AGGREGATES
 from chemsuite.apps.table.tools.shared.colors import heat
 from chemsuite.apps.table.tools.shared.features import FeatureChooser
 from chemsuite.apps.table.tools.shared.rows import activity_combo
-from chemsuite.core.table import Changed
-from chemsuite.core.table.columns import NumberColumn
-from chemsuite.core.table.scopes import shown_oids
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import FitChoice, RowsChoice, Segmented, ToolDialog, inline
 from chemsuite.ui.widgets.flow_layout import FlowRow, compact, field

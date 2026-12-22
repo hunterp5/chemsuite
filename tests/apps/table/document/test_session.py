@@ -34,7 +34,7 @@ TOOLS = Path(__file__).parents[4] / "chemsuite" / "apps" / "table" / "tools"
 @pytest.fixture
 def chem(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(
@@ -55,7 +55,7 @@ def chem(window):
 
 def reopen(window, qtbot, path: Path) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     assert window._save_to(path)
     window._install(Workspace(Table()))

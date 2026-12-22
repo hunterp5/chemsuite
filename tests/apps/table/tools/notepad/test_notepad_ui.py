@@ -89,7 +89,7 @@ def test_formatting_survives_save_and_reopen(window, qtbot, tmp_path: Path) -> N
 
     path = tmp_path / "notes.csd"
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     assert window._save_to(path)
     window._install(Workspace(Table()))

@@ -135,7 +135,7 @@ combine with all or any. Results can be shown alone (one table filter, ANDed wit
 panel), selected, or added to a list. Text and number conditions follow edits as you make them.
 Structure conditions (substructure or exact) run as background searches and run again when the
 structure column changes. The search, whether it is showing, and the last 10 searches are
-saved with the document. Show All Rows clears it. Core: `chemsuite/core/table/criteria.py`.
+saved with the document. Show All Rows clears it. Core: `chemsuite/apps/table/model/table/criteria.py`.
 
 **Status (2026-11-05): filters (item 4) built.** Filter cards are saved with the document,
 including their settings and on/off state, and the Filters panel opens on load when there are
@@ -187,7 +187,7 @@ modified.
 - **Plots** (checked against `apps/table/plots/spec.py` and `controls.py`, 2026-12-02)
   - ✅ Color-range controls (`color_range`, `size_range`, `point_sizes`, the color map and
     its reverse switch).
-  - ✅ A density mode for 200k points (the **Density** kind, on `plotting.data.density_grid`).
+  - ✅ A density mode for 200k points (the **Density** kind, on `plotdata.data.density_grid`).
   - ✅ A radar plot for MPO profiles (the **Radar** kind, its axes in `spec.columns`).
   - Marker shapes, several Y columns and saved plot templates moved to §7.0j (plots to
     industry standard, 2026-12-10).
@@ -198,7 +198,7 @@ modified.
   `sigmoid`, `reversesigmoid` and `doublesigmoid`, with a `steepness` — parameterized so `low`
   and `high` keep the meaning they have for `maximize`; they are still computed in chemsuite, not
   handed to REINVENT (`docs/generate/phase2.md`).
-- **Browser** (`apps/table/tools/viewer/`, `apps/table/browser/panel.py`): it follows the table's current row, one
+- **Browser** (`apps/table/tools/browser/`, `apps/table/browser/panel.py`): it follows the table's current row, one
   compound at a time. Still to do: **sort options, a size slider, and pinning compounds to
   compare them side by side.**
 - **SAR tools**
@@ -841,7 +841,7 @@ Done in this order. Each big phase (dose-response at least) starts in plan mode.
 
 1. ✅ **Log axes** (done 2026-12-10): X and Y of Scatter, Line and Density, a number
    Histogram's X and a Box Plot's values, saved with the plot (`PlotSpec.log_x`/`log_y`,
-   `spec.LOG_AXES`). The renderers draw log₁₀ values (`plotting.data.xy`, `log_values`) and
+   `spec.LOG_AXES`). The renderers draw log₁₀ values (`plotdata.data.xy`, `log_values`) and
    the axis only labels them (`apps/table/plots/log_axis.py`, decades as plain numbers); rows at or
    below zero are left out and counted. Not on Bar (no baseline on a log axis) or the MedChem
    kinds (fixed axes, already logs).
@@ -853,11 +853,11 @@ Done in this order. Each big phase (dose-response at least) starts in plan mode.
    (Plot ▸ Dose-Response, which follows the current row when nothing is selected) are done.
 3. ✅ **Heatmap kind** (done 2026-12-11): rows × columns of values (compounds × assays,
    selectivity panels), optionally clustered with dendrograms (Plot ▸ Heatmap,
-   `apps/table/plotting/heatmap.py`, `apps/table/plots/heatmap.py`); the Statistics correlation matrix is drawn
+   `apps/table/plotdata/heatmap.py`, `apps/table/plots/heatmap.py`); the Statistics correlation matrix is drawn
    as one, ordered by 1 − |r| on request (`apps/table/tools/statistics/matrix_plot.py`).
 4. ✅ **Observed vs predicted** (done 2026-12-11): the y = x line, ±0.5 and ±1 log-unit
    bands, n, R², RMSE and MAE, colored by applicability domain; Plot ▸ Observed vs Predicted
-   and the QSAR Models panel's Plot (`apps/table/plots/obspred.py`, `apps/table/plotting/agreement.py`).
+   and the QSAR Models panel's Plot (`apps/table/plots/obspred.py`, `apps/table/analysis/agreement.py`).
 5. **Small multiples (trellis)**: any 2D plot split into a grid by a text column, axes shared.
 6. **Error bars on Scatter and Line** (SD, SEM or 95% CI from replicates, or from a column);
    **several Y columns and a second Y axis**; **marker shapes** by a column (the last two
@@ -901,8 +901,8 @@ bridge that only passes information back and forth.
   so docking and a table job never queue behind each other; the viewer has a jobs indicator in its status bar and a Log
   button right of Sequence. A further application needs its own runner origin and a front.
   Each runner has its own worker processes, so both at full load share the processor cores.
-- **Still tying them together:** the shared file readers return a table's own `Table`, so the viewer
-  loads those classes too (S7).
+- **Nothing ties them together in code** since S7: neither application loads a module of the
+  other's, and the table's classes are in `apps/table/model/table`.
 - **Decided 2026-12-22** (the plan approved by the user):
   - *Files:* the viewer's document is the `.cspx` session file. A `.csd` holds no proteins; its
     rows keep the protein's name and a link to the session.
@@ -956,7 +956,12 @@ bridge that only passes information back and forth.
     turned out to be the table's alone, and `pharmacophore` the viewer's: each moves to `chem` when
     the other app comes to use it.
   - **S7: the shared chemistry gives plain data,** not a `Table`, so that the viewer stops loading
-    the table's classes. Also left over: `ToolContext.add_window`, which only the viewer used.
+    the table's classes. ✅ Done 2026-12-22: the readers yield `Structures` and `Reactions` cells,
+    the table is built and written in `apps/table/model` (`load.py`, `save.py`), `core/table` is
+    `apps/table/model/table`, and `ToolContext.add_window`, which only the viewer used, is gone.
+    With it `plotting` became `plotdata`, `tools/viewer` `tools/browser` and `model/document.py`
+    `model/csd.py`, and `analysis` no longer depends on `sar` nor plot data on `qsar`. Later:
+    `analysis` (34 files) split into `statistics`, `chemspace` and `reactions`.
 
 ### 7a. Proteins: from viewer to medicinal-chemistry workspace (revised 2026-11-11)
 

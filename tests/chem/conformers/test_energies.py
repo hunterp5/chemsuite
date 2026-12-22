@@ -112,9 +112,9 @@ def test_conforge_energies_follow_its_sort() -> None:
 
 
 def test_energies_reopen_with_the_document(tmp_path) -> None:
-    from chemsuite.apps.table.model.document import load_document, save_document
-    from chemsuite.core.table import Table
-    from chemsuite.core.table.columns import StructureColumn
+    from chemsuite.apps.table.model.csd import load_document, save_document
+    from chemsuite.apps.table.model.table import Table
+    from chemsuite.apps.table.model.table.columns import StructureColumn
 
     result = generate(Chem.MolFromSmiles(FLEXIBLE), ConformerSettings(count=5))
     table = Table()

@@ -27,7 +27,7 @@ from pathlib import Path
 
 import pytest
 
-from chemsuite.apps.table.model.document import load_document, save_document
+from chemsuite.apps.table.model.csd import load_document, save_document
 from chemsuite.apps.table.model.load import load_table, parse_pending_structures
 from chemsuite.apps.table.model.save import save_table
 from chemsuite.core.jobs.parallel import process_pool

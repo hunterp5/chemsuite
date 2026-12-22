@@ -24,11 +24,11 @@ import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from chemsuite.apps.table.model import document
-from chemsuite.apps.table.model.document import DocumentError, load_document, save_document
+from chemsuite.apps.table.model import csd as document
+from chemsuite.apps.table.model.csd import DocumentError, load_document, save_document
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.core.mols import parse_structures
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import StructureColumn
 
 
 def snapshot(table: Table) -> dict:

@@ -16,9 +16,9 @@
 
 from __future__ import annotations
 
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.combine import append, merge
 from chemsuite.core.assets import Asset, PutAsset
-from chemsuite.core.table import Table
-from chemsuite.core.table.combine import append, merge
 
 
 def _table(data: dict, structure: str | None = None) -> Table:

@@ -24,9 +24,9 @@ import numpy as np
 import pytest
 
 from chemsuite.apps.table.doseresponse.model import predict
-from chemsuite.apps.table.plotting.data import numbers
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import StructureColumn
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import StructureColumn
+from chemsuite.apps.table.plotdata.data import numbers
 from tests.gui import gui
 
 pytestmark = gui

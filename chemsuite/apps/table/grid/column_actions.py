@@ -31,9 +31,9 @@ from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import QMenu, QWidget
 
 from chemsuite.apps.table.model.selection import Selection
-from chemsuite.core.table import NUMBER, TEXT, Table
-from chemsuite.core.table import picks as row_picks
-from chemsuite.core.table.columns import REACTION, STRUCTURE, to_number
+from chemsuite.apps.table.model.table import NUMBER, TEXT, Table
+from chemsuite.apps.table.model.table import picks as row_picks
+from chemsuite.apps.table.model.table.columns import REACTION, STRUCTURE, to_number
 from chemsuite.core.wording import plural
 from chemsuite.ui.shell import ask
 
@@ -108,8 +108,8 @@ class ColumnActions:
 
     # -- selecting rows by value --------------------------------------------------------------
     def select_rows(self, name: str, pick: str) -> int:
-        """Select the shown rows that ``pick`` (:mod:`chemsuite.core.table.picks`) finds in
-        column *name*; returns how many."""
+        """Select the shown rows that ``pick`` (:mod:`chemsuite.apps.table.model.table.picks`)
+        finds in column *name*; returns how many."""
         if self._selection is None:
             return 0
         oids = row_picks.PICKS[pick](self._table, name, self._table.visible_oids())

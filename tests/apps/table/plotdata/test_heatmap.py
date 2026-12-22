@@ -22,8 +22,8 @@ import numpy as np
 import pytest
 from scipy.cluster.hierarchy import leaves_list, linkage
 
-from chemsuite.apps.table.plotting import heatmap
-from chemsuite.apps.table.plotting.heatmap import heat_matrix, scale
+from chemsuite.apps.table.plotdata import heatmap
+from chemsuite.apps.table.plotdata.heatmap import heat_matrix, scale
 
 NAN = np.nan
 
@@ -97,7 +97,7 @@ def test_no_columns_give_an_empty_matrix() -> None:
 
 
 def test_a_correlation_matrix_is_ordered_by_the_strength_of_r_of_either_sign() -> None:
-    from chemsuite.apps.table.plotting.heatmap import correlation_order
+    from chemsuite.apps.table.plotdata.heatmap import correlation_order
 
     # a and c rise together, b falls with them; d is unrelated to all three
     r = np.array(

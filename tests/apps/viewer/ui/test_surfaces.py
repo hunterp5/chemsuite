@@ -370,8 +370,8 @@ def test_a_long_legend_scrolls_and_a_short_one_does_not(qtbot) -> None:
 
 
 def test_the_legend_follows_an_edit_of_the_protein(pane, panel, table) -> None:  # noqa: F811
+    from chemsuite.apps.table.model.table import Asset, PutAsset
     from chemsuite.apps.viewer.structure.select import select
-    from chemsuite.core.table import Asset, PutAsset
 
     record = surfaces.of_protein(panel.session, "1ATP")
     panel.session.surfaces.change(record.key, options=COARSE, scheme="chain")

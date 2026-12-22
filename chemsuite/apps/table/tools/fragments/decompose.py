@@ -22,6 +22,7 @@ import numpy as np
 from PySide6.QtWidgets import QCheckBox, QComboBox, QSpinBox
 
 from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.apps.table.sar.fragments import (
     MIN_SIZE,
     POOL_MIN_ROWS,
@@ -32,7 +33,6 @@ from chemsuite.apps.table.sar.fragments import (
 )
 from chemsuite.apps.table.tools.shared.rows import activity_combo
 from chemsuite.core.jobs import Cancelled
-from chemsuite.core.table.columns import StructureColumn
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import RowsChoice, Segmented, ToolDialog
 
@@ -216,7 +216,7 @@ def finish(
 
 def activity_values(ctx: ToolContext, activity: str, oids: np.ndarray) -> np.ndarray | None:
     """*activity*'s numbers for *oids*, or None when there is no activity column."""
-    from chemsuite.apps.table.plotting.data import numbers
+    from chemsuite.apps.table.plotdata.data import numbers
 
     if activity and activity != NO_ACTIVITY and activity in ctx.table:
         return numbers(ctx.table, activity, oids)

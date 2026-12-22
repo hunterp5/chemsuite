@@ -32,11 +32,11 @@ import numpy as np
 
 from chemsuite.apps.table.analysis.fingerprints import compute_fingerprints
 from chemsuite.apps.table.model.load import TableBuilder
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import Column
 from chemsuite.chem.io.formats import Batch, ParsedCells
 from chemsuite.chem.io.load import read_batches
 from chemsuite.core.jobs import Cancelled, CancelToken
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import Column
 
 from . import fingerprint
 from .fusion import ranking
@@ -211,7 +211,7 @@ def _with_scores(
     The nearest reference is named only when there is more than one to tell apart and the
     scores were fused.
     """
-    from chemsuite.core.table.columns import NumberColumn, column_from_values
+    from chemsuite.apps.table.model.table.columns import NumberColumn, column_from_values
 
     everything = np.arange(len(table))
     columns: dict[str, Column] = {

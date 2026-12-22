@@ -21,7 +21,7 @@ the same small set of vectorised operations, so the table, its undo history and 
 need to know which kind of column they are handling.
 
 * :class:`NumberColumn`: ``float64`` values, a validity mask, and an ``int8`` display code per
-  cell (see :mod:`chemsuite.core.table.numbers`), about 10 bytes per row.
+  cell (see :mod:`chemsuite.apps.table.model.table.numbers`), about 10 bytes per row.
 * :class:`TextColumn`: dictionary-encoded; ``uint32`` codes into a shared, append-only list of
   unique strings. Repeated values (series, assay, project) cost 4 bytes per row, and per-value
   work such as text filters or sort ranks is done once per unique string, not once per row.

@@ -34,11 +34,11 @@ from chemsuite.apps.table.analysis.gtm import (
     landscape,
     unpack,
 )
-from chemsuite.apps.table.plotting.data import categories, numbers
-from chemsuite.apps.table.plotting.style import category_color, scale_colors
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import NUMBER
+from chemsuite.apps.table.plotdata.data import categories, numbers
+from chemsuite.apps.table.plotdata.style import category_color, scale_colors
 from chemsuite.core.assets import Asset
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import NUMBER
 
 from .renderers import SPECIAL, ScatterRenderer
 from .spec import Hover, PlotSpec

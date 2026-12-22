@@ -16,10 +16,9 @@
 
 """Converting between reaction text, RDKit reactions and the binary a reaction column stores.
 
-The counterpart of :mod:`chemsuite.core.mols` for :class:`~chemsuite.core.table.columns.
-ReactionColumn`. A cell's text is reaction SMILES (or SMARTS, or an RXN file block); its blob is
-RDKit's ``ChemicalReaction`` binary, which keeps the components, agents, atom maps and any
-coordinates read from an RXN file.
+The counterpart of :mod:`chemsuite.core.mols` for reactions. A cell's text is reaction SMILES (or
+SMARTS, or an RXN file block); its blob is RDKit's ``ChemicalReaction`` binary, which keeps the
+components, agents, atom maps and any coordinates read from an RXN file.
 """
 
 from __future__ import annotations

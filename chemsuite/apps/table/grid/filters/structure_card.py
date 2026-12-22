@@ -41,8 +41,8 @@ from chemsuite.apps.table.analysis.structure_search import (
     StructureQuery,
     parse_query,
 )
-from chemsuite.core.table import Table
-from chemsuite.core.table.filters import Filter, OidFilter
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.filters import Filter, OidFilter
 from chemsuite.ui.shell.jobs import Job
 
 from ..structure_search import QueryInput, StructureSearcher, highlight_for

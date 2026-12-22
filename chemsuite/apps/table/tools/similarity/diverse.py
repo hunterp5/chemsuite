@@ -22,8 +22,8 @@ from PySide6.QtWidgets import QCheckBox, QLineEdit, QSpinBox
 
 from chemsuite.apps.table.analysis.diversity import Picks, maxmin_fingerprints, maxmin_numeric
 from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.core.jobs import Cancelled
-from chemsuite.core.table.columns import NumberColumn
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog, selected_only
 

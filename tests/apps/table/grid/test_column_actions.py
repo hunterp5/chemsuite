@@ -163,7 +163,7 @@ def test_convert_to_structure_parses_in_background(qtbot, window) -> None:
 
 
 def test_pasted_smiles_in_a_structure_column_get_parsed(qtbot, window) -> None:
-    from chemsuite.core.table.columns import StructureColumn
+    from chemsuite.apps.table.model.table.columns import StructureColumn
 
     table = window.workspace.table
     table.add_column("Structure", StructureColumn.from_texts(["", "", ""]))
@@ -188,7 +188,7 @@ def test_widths_survive_resets_and_header_drag_moves_columns(qtbot, window) -> N
 
 
 def test_clicking_an_unsortable_header_keeps_the_indicator(qtbot, window) -> None:
-    from chemsuite.core.table.columns import StructureColumn
+    from chemsuite.apps.table.model.table.columns import StructureColumn
 
     table = window.workspace.table
     table.add_column("Structure", StructureColumn.from_texts(["", "", ""]), position=0)

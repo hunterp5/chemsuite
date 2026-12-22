@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.apps.table.document.tools import ToolContext
-from chemsuite.core.table import Table
+from chemsuite.apps.table.model.table import Table
 from chemsuite.ui.widgets.flow_layout import compact
 
 #: Group by refuses a column with more distinct values than this.

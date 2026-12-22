@@ -46,7 +46,7 @@ from chemsuite.apps.table.analysis.fingerprints import (
 )
 from chemsuite.apps.table.analysis.fingerprints import fingerprint_task as cached_fingerprint_task
 from chemsuite.apps.table.document.tools import ToolContext
-from chemsuite.apps.table.plotting.data import number_columns, numbers
+from chemsuite.apps.table.plotdata.data import number_columns, numbers
 
 LABEL_COLUMNS = ("ID", "Name", "Title", "Compound", "Compound ID")
 

@@ -30,7 +30,7 @@ SMILES = ["CC(=O)Oc1ccccc1C(=O)O", CATECHOL, ""]
 @pytest.fixture
 def chem(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows({"ID": ["aspirin", "catechol", "blank"], "SMILES": SMILES}, undoable=False)

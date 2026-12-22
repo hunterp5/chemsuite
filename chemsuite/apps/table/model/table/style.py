@@ -18,7 +18,7 @@
 
 A :class:`ColumnStyle` belongs to its column object, so it moves with renames, comes back with
 an undone delete and is saved in the document. Changing it is an undoable table edit
-(:meth:`Table.set_style <chemsuite.core.table.table.Table.set_style>`).
+(:meth:`Table.set_style <chemsuite.apps.table.model.table.table.Table.set_style>`).
 
 * ``precision`` and ``number_format``: how every number in the column is shown. ``fixed``
   gives *precision* decimals (``None``: each cell's own format); ``thousands`` adds digit

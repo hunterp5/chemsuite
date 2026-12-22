@@ -31,7 +31,9 @@ from PySide6.QtGui import QColor, QPolygonF
 from PySide6.QtWidgets import QGraphicsPolygonItem
 
 from chemsuite.apps.table.analysis.medchem_space import GUIDES, Guide
-from chemsuite.apps.table.plotting.data import (
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import NUMBER
+from chemsuite.apps.table.plotdata.data import (
     BLANK_LABEL,
     OTHER_LABEL,
     categories,
@@ -39,9 +41,9 @@ from chemsuite.apps.table.plotting.data import (
     numbers,
     xy,
 )
-from chemsuite.apps.table.plotting.geometry import box_mask, jitter, lasso_mask, nearest
-from chemsuite.apps.table.plotting.ink import ink
-from chemsuite.apps.table.plotting.stats import (
+from chemsuite.apps.table.plotdata.geometry import box_mask, jitter, lasso_mask, nearest
+from chemsuite.apps.table.plotdata.ink import ink
+from chemsuite.apps.table.plotdata.stats import (
     AGGREGATES,
     aggregate,
     bin_of,
@@ -52,7 +54,7 @@ from chemsuite.apps.table.plotting.stats import (
     mean_by_x,
     unit_scale,
 )
-from chemsuite.apps.table.plotting.style import (
+from chemsuite.apps.table.plotdata.style import (
     COLOR_MAPS,
     DEFAULT_COLOR,
     DEFAULT_MAP,
@@ -62,8 +64,6 @@ from chemsuite.apps.table.plotting.style import (
     scale_bins,
     scale_colors,
 )
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import NUMBER
 
 from .fit_lines import NEUTRAL, draw_fits
 from .legend import Categories, ColorScale, PlotLegend, Section, size_scale

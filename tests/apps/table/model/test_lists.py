@@ -19,7 +19,7 @@ from __future__ import annotations
 import pytest
 
 from chemsuite.apps.table.model.lists import ListError, RowLists
-from chemsuite.core.table import Table
+from chemsuite.apps.table.model.table import Table
 
 
 @pytest.fixture

@@ -43,6 +43,7 @@ from PySide6.QtWidgets import (
 
 from chemsuite.apps.table.analysis.fingerprints import cache_for
 from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.model.table.columns import NumberColumn, StructureColumn
 from chemsuite.apps.table.similarity import model as sm
 from chemsuite.apps.table.similarity.fusion import ranking
 from chemsuite.apps.table.similarity.run import RANKING
@@ -54,7 +55,6 @@ from chemsuite.apps.table.tools.shared.poses import (
     reference_asset,
 )
 from chemsuite.chem.io.formats import UnsupportedFormat, read_filter, split_suffix
-from chemsuite.core.table.columns import NumberColumn, StructureColumn
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import OutputChoice, RowsChoice, Segmented, ToolDialog, inline
 

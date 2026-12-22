@@ -23,7 +23,7 @@ import numpy as np
 import pyqtgraph as pg
 
 from chemsuite.apps.table.analysis.statistics import fit_curve
-from chemsuite.apps.table.plotting.stats import linear_fit
+from chemsuite.apps.table.plotdata.stats import linear_fit
 
 #: points along a curve (a straight line needs only its two ends)
 CURVE_POINTS = 200

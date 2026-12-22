@@ -27,9 +27,9 @@ from PySide6.QtGui import QColor
 
 from chemsuite.apps.table.doseresponse.batch import Curve
 from chemsuite.apps.table.doseresponse.points import Points
+from chemsuite.apps.table.plotdata.style import DEFAULT_COLOR
 from chemsuite.apps.table.plots.log_axis import PlotAxis
 from chemsuite.apps.table.plots.panel import follow_theme, paint_axes
-from chemsuite.apps.table.plotting.style import DEFAULT_COLOR
 
 #: log units drawn beyond the tested concentrations on each side
 MARGIN = 0.3

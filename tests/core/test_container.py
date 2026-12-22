@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from chemsuite.apps.table.model.document import DocumentError, load_document, save_document
+from chemsuite.apps.table.model.csd import DocumentError, load_document, save_document
 from chemsuite.core import container
 from chemsuite.core.assets import Asset
 from chemsuite.core.container import ContainerError

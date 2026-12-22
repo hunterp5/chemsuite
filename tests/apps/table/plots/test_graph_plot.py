@@ -39,7 +39,7 @@ ROWS = [
 
 def open_plot(window, qtbot, kind: str):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     names, smiles, pic50 = zip(*ROWS, strict=True)
@@ -110,8 +110,8 @@ def test_hiding_singletons_and_colouring_edges(network, qtbot) -> None:
 
 
 def test_edges_coloured_by_sali(network, qtbot) -> None:
+    from chemsuite.apps.table.plotdata.data import numbers
     from chemsuite.apps.table.plots.graph import edge_sali
-    from chemsuite.apps.table.plotting.data import numbers
 
     window, panel = network
     panel.set_spec(singletons=False, color="pIC50", edge_color="sali")
@@ -238,7 +238,7 @@ def test_the_options_are_saved_with_the_plot(network, qtbot) -> None:
 
 
 def test_a_filter_finds_the_graph_again(network, qtbot) -> None:
-    from chemsuite.core.table.filters import RangeFilter
+    from chemsuite.apps.table.model.table.filters import RangeFilter
 
     window, panel = network
     before = panel.renderer.data

@@ -42,7 +42,7 @@ ROWS = [
 @pytest.fixture
 def plotted(window, qtbot):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     names, smiles, pic50 = zip(*ROWS, strict=True)
@@ -121,7 +121,7 @@ def test_the_options_are_saved_with_the_plot(plotted, qtbot) -> None:
 
 def test_no_shared_core_says_so(window, qtbot) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows({"SMILES": ["CCO", "c1ccccc1"]}, undoable=False)

@@ -32,7 +32,7 @@ pytestmark = gui
 
 def _install(window, columns: dict[str, list[str]], structure: str | None = "SMILES"):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(columns, undoable=False)
@@ -177,7 +177,7 @@ def test_frozen_rows_follow_and_their_dividers_drag(structures, qtbot) -> None:
 
 def test_a_structure_column_can_show_smiles_in_place_of_drawings(window) -> None:
     from chemsuite.apps.table.grid.table_model import DRAWN_ROLE
-    from chemsuite.core.table.style import ColumnStyle
+    from chemsuite.apps.table.model.table.style import ColumnStyle
 
     inchi = "InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3"
     _install(window, {"ID": ["A", "B", "C"], "SMILES": ["OCC", inchi, "C1CC"]})

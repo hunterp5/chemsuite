@@ -34,10 +34,10 @@ from chemsuite.apps.table.analysis.fingerprints import (
     query_fingerprint,
     similarity,
 )
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.core.mols import mol_to_blob
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import StructureColumn
 
 SMILES = [
     "CCO", "CCCO", "CCCCO", "CCCCCO", "c1ccccc1", "Cc1ccccc1", "CCc1ccccc1", "c1ccncc1",

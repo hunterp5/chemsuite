@@ -18,10 +18,10 @@ from __future__ import annotations
 
 import pytest
 
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import StructureColumn
-from chemsuite.core.table.filters import SearchFilter
-from chemsuite.core.table.search import Query, find, replace_all, replace_cell
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import StructureColumn
+from chemsuite.apps.table.model.table.filters import SearchFilter
+from chemsuite.apps.table.model.table.search import Query, find, replace_all, replace_cell
 
 
 @pytest.fixture
@@ -59,7 +59,7 @@ def test_modes_and_case(table: Table) -> None:
 
 
 def test_shown_only_and_hidden_rows(table: Table) -> None:
-    from chemsuite.core.table import TextFilter
+    from chemsuite.apps.table.model.table import TextFilter
 
     table.set_filter("f", TextFilter("Assay", "kinase"))
     assert [o for o, _ in cells(find(table, Query("CPD")))] == [1, 2]
@@ -108,13 +108,13 @@ def _ids(table: Table, flt) -> list[str]:
 
 
 def _terms(table: Table, text: str):
-    from chemsuite.core.table.search import parse_terms
+    from chemsuite.apps.table.model.table.search import parse_terms
 
     return SearchFilter(Query(text), terms=parse_terms(text, table.column_names))
 
 
 def test_parse_terms() -> None:
-    from chemsuite.core.table.search import Term, parse_terms
+    from chemsuite.apps.table.model.table.search import Term, parse_terms
 
     columns = ["ID", "pIC50", "Mol Wt", "Series"]
     assert parse_terms('id:CPD-1 pIC50>7 "kinase a" -Series:B', columns) == (
@@ -152,7 +152,7 @@ def test_terms_mask(table: Table) -> None:
 
 
 def test_parse_operators_wildcards_and_either() -> None:
-    from chemsuite.core.table.search import Either, Term, parse_terms
+    from chemsuite.apps.table.model.table.search import Either, Term, parse_terms
 
     columns = ["ID", "pIC50", "Series"]
     # "!" excludes like "-", but "!=" is a comparison
@@ -236,7 +236,7 @@ def test_find_within_cells(table: Table) -> None:
 
 
 def test_regex_replacement_groups(table: Table) -> None:
-    from chemsuite.core.table.search import regex_template
+    from chemsuite.apps.table.model.table.search import regex_template
 
     assert regex_template(r"$2-${name} $$ \1") == r"\g<2>-\g<name> $ \1"
     query = Query(r"(?i)(cpd)-(?P<n>\d+)", "regex")

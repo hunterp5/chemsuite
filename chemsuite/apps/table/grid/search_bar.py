@@ -25,7 +25,7 @@ search, and a second Escape (or the close button) hides the bar. Hiding the bar 
 search, so it never leaves rows hidden by a search you cannot see.
 
 In its normal mode the box understands field syntax
-(:func:`chemsuite.core.table.search.parse_terms`): ``ID:CPD-12``, ``pIC50>7``, ``>7``,
+(:func:`chemsuite.apps.table.model.table.search.parse_terms`): ``ID:CPD-12``, ``pIC50>7``, ``>7``,
 ``"exact phrase"``, ``ID:CPD*``, ``Series=A|B``, ``-Series:B``, ``!kinase``; Whole Cell and
 Regular Expression take the text as typed. A count of matching rows sits beside the box, and the
 clock button lists the last searches (saved with the document).
@@ -49,11 +49,11 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.apps.table.analysis.structure_search import QueryError, StructureQuery
-from chemsuite.core.table import Changed, Table
-from chemsuite.core.table import events as ev
-from chemsuite.core.table.columns import REACTION, STRUCTURE
-from chemsuite.core.table.filters import OidFilter, SearchFilter
-from chemsuite.core.table.search import Query, parse_terms
+from chemsuite.apps.table.model.table import Changed, Table
+from chemsuite.apps.table.model.table import events as ev
+from chemsuite.apps.table.model.table.columns import REACTION, STRUCTURE
+from chemsuite.apps.table.model.table.filters import OidFilter, SearchFilter
+from chemsuite.apps.table.model.table.search import Query, parse_terms
 from chemsuite.ui.shell.look import invalid_edge
 
 FILTER_KEY = "search"

@@ -36,8 +36,8 @@ from hypothesis.stateful import (
     rule,
 )
 
-from chemsuite.core.table import NUMBER, Table
-from chemsuite.core.table.columns import natural_key
+from chemsuite.apps.table.model.table import NUMBER, Table
+from chemsuite.apps.table.model.table.columns import natural_key
 
 CELL = st.one_of(
     st.none(),

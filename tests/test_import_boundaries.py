@@ -165,11 +165,6 @@ def test_the_shared_packages_point_down() -> None:
     assert not offenders, "a shared package imports one above it:\n" + "\n".join(offenders)
 
 
-#: Shared though one application uses it: ``core.table`` stays whole until the shared chemistry
-#: gives plain data rather than a ``Table`` (ROADMAP 7.0l, S7), and then goes to the table.
-SHARED_BY_ONE = ("chemsuite.core.table",)
-
-
 def _units() -> list[str]:
     """What is shared as one piece: a package of ``chem``, a module elsewhere."""
     units = {".".join(_module(p).split(".")[:3]) for p in _files("chemsuite.chem")}
@@ -202,7 +197,7 @@ def test_code_is_shared_only_when_two_applications_use_it() -> None:
     lonely = []
     for unit in units:
         users = [id for id, used in reached.items() if any(_within(m, [unit]) for m in used)]
-        if len(users) < 2 and not _within(unit, SHARED_BY_ONE):
+        if len(users) < 2:
             lonely.append(f"{unit}: {', '.join(users) or 'nobody'}")
     assert not lonely, "move into the one application that uses it:\n" + "\n".join(lonely)
 
@@ -235,7 +230,7 @@ def test_everything_but_the_named_parts_is_qt_free() -> None:
         _files(part)
     paths = [p for p in _files("chemsuite") if not _within(_module(p), QT_PARTS)]
     free = {_module(p) for p in paths}
-    assert {"chemsuite.core.table", "chemsuite.chem.io", f"{TABLE}.qsar", f"{VIEWER}.look",
+    assert {f"{TABLE}.model.table", "chemsuite.chem.io", f"{TABLE}.qsar", f"{VIEWER}.look",
             "chemsuite.bridge.messages"} <= free  # fmt: skip
     offenders = _offenders(paths, (*QT, *QT_PARTS))
     assert not offenders, "Qt-free code imports Qt or a window:\n" + "\n".join(offenders)
@@ -289,18 +284,6 @@ def test_the_viewers_layers_point_down() -> None:
     assert not offenders, "the viewer's layers:\n" + "\n".join(offenders)
 
 
-def test_the_viewer_knows_the_table_only_as_a_bridge() -> None:
-    """It reads proteins through an AssetHost and rows through the Bridge's plain values, never
-    a table: that is what lets it run without one."""
-    offenders = _offenders(_files(VIEWER), ["chemsuite.core.table"])
-    assert not offenders, "the viewer reaches past its bridge:\n" + "\n".join(offenders)
-
-
-def test_the_bridge_carries_no_table() -> None:
-    offenders = _offenders(_files("chemsuite.bridge"), ["chemsuite.core.table"])
-    assert not offenders, "the bridge knows the table:\n" + "\n".join(offenders)
-
-
 def test_the_simulation_side_never_loads_the_engines() -> None:
     """The viewer's ``simulate`` describes systems and talks to a worker in OpenMM's own
     interpreter: it never imports OpenMM or OpenFF, which are not in the app's interpreter."""
@@ -313,6 +296,6 @@ def test_the_generative_side_never_loads_reinvent_or_torch() -> None:
     """The table's ``generate`` writes REINVENT's config and drives its command line in REINVENT's
     own interpreter: it never imports REINVENT or torch (neither is in the app's interpreter), and
     it never touches the table: the tool builds that from the columns it is handed."""
-    forbidden = ("reinvent", "torch", "chemsuite.core.table")
+    forbidden = ("reinvent", "torch", f"{TABLE}.model.table")
     offenders = _offenders(_files(f"{TABLE}.generate"), forbidden)
     assert not offenders, "generate imports:\n" + "\n".join(offenders)

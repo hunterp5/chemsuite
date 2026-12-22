@@ -20,10 +20,9 @@ import numpy as np
 import pytest
 from rdkit import Chem
 
-from chemsuite.core.mols import mol_from_text, parse_structure, parse_structures
-from chemsuite.core.table import TEXT, Table
-from chemsuite.core.table import events as ev
-from chemsuite.core.table.columns import (
+from chemsuite.apps.table.model.table import TEXT, Table
+from chemsuite.apps.table.model.table import events as ev
+from chemsuite.apps.table.model.table.columns import (
     STRUCTURE,
     NumberColumn,
     StructureColumn,
@@ -32,6 +31,7 @@ from chemsuite.core.table.columns import (
     contents_hash,
     flat_inputs,
 )
+from chemsuite.core.mols import mol_from_text, parse_structure, parse_structures
 
 from .conftest import DRUGS, molblock
 
@@ -116,7 +116,7 @@ def test_typing_smiles_into_a_structure_cell_is_undoable() -> None:
 
 
 def test_structure_columns_cannot_be_sorted_but_can_be_filtered() -> None:
-    from chemsuite.core.table import TextFilter
+    from chemsuite.apps.table.model.table import TextFilter
 
     table = Table()
     table.add_rows({"S": StructureColumn.from_texts(["CCO", "c1ccccc1"])})
@@ -167,7 +167,7 @@ def test_worker_inputs_send_blobs_unparsed_text_or_none() -> None:
 
 
 def test_loaded_molecules_are_kept_to_a_size_as_well_as_a_count() -> None:
-    from chemsuite.core.table.columns import LoadedCache
+    from chemsuite.apps.table.model.table.columns import LoadedCache
 
     cache = LoadedCache(items=3, size=100)
     for name in (b"a" * 10, b"b" * 10, b"c" * 10, b"d" * 10):

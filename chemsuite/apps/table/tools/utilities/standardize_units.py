@@ -22,7 +22,7 @@ from PySide6.QtWidgets import QComboBox
 
 from chemsuite.apps.table.analysis.units import MASS, MOLAR, convert_rows, needs_weight, parse_unit
 from chemsuite.apps.table.document.tools import ToolContext
-from chemsuite.core.table.columns import NUMBER, STRUCTURE, TEXT, NumberColumn
+from chemsuite.apps.table.model.table.columns import NUMBER, STRUCTURE, TEXT, NumberColumn
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog
 

@@ -22,8 +22,8 @@ import numpy as np
 from PySide6.QtWidgets import QComboBox
 
 from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.apps.table.sar.central_ring import POOL_MIN_ROWS, CentralRings, central_ring_rows
-from chemsuite.core.table.columns import StructureColumn
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog
 

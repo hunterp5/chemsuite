@@ -24,6 +24,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from chemsuite.apps.table.model.table import Asset, PutAsset, Table
 from chemsuite.apps.viewer.look import colours, skin, surface
 from chemsuite.apps.viewer.look.display import runs
 from chemsuite.apps.viewer.structure import io
@@ -31,7 +32,6 @@ from chemsuite.apps.viewer.structure.select import select
 from chemsuite.apps.viewer.workspace import superpose, surfaces
 from chemsuite.apps.viewer.workspace.session import WorkbenchSession
 from chemsuite.apps.viewer.workspace.surfaces import SurfaceRecord
-from chemsuite.core.table import Asset, PutAsset, Table
 
 DATA = Path(__file__).resolve().parents[3] / "data" / "protein"
 

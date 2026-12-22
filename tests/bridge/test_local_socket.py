@@ -229,8 +229,8 @@ def test_a_wrong_password_is_not_let_in_and_the_right_one_still_is(window, qtbot
 
 def test_a_link_never_reaches_the_next_document(window) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
+    from chemsuite.apps.table.model.table import Table
     from chemsuite.bridge.link import BridgeError
-    from chemsuite.core.table import Table
     from tests.gui import viewer_context
 
     bridge = viewer_context(window).bridge

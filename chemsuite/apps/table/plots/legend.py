@@ -33,8 +33,8 @@ import pyqtgraph as pg
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen
 
-from chemsuite.apps.table.plotting.ink import ink
-from chemsuite.apps.table.plotting.style import GREY
+from chemsuite.apps.table.plotdata.ink import ink
+from chemsuite.apps.table.plotdata.style import GREY
 
 RGB = tuple[int, int, int]
 PAD = 8.0  # inside the frame
@@ -82,7 +82,7 @@ def size_scale(
     lo: float | None = None,
     hi: float | None = None,
 ) -> SizeScale | None:
-    """The sizes :func:`~chemsuite.apps.table.plotting.style.marker_sizes` gives the low, middle and
+    """The sizes :func:`~chemsuite.apps.table.plotdata.style.marker_sizes` gives the low, middle and
     high values (the values' own range where *lo* or *hi* is not given); None without values."""
     finite = values[np.isfinite(values)]
     if not len(finite):

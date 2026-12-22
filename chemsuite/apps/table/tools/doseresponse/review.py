@@ -46,7 +46,7 @@ from chemsuite.apps.table.doseresponse.columns import NEEDS_POINTS, points_colum
 from chemsuite.apps.table.doseresponse.model import HILL_BOUND, profile_ci
 from chemsuite.apps.table.doseresponse.points import Points, decode
 from chemsuite.apps.table.doseresponse.report import FIXED, FLAGS, decode_fixed, encode_fixed
-from chemsuite.core.table.events import Changed
+from chemsuite.apps.table.model.table.events import Changed
 
 from .curve_view import CurveView
 from .part import FitSettings

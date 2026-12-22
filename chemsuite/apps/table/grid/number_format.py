@@ -21,8 +21,8 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QSpinBox, QWidget
 
-from chemsuite.core.table import Table
-from chemsuite.core.table.style import (
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.style import (
     FIXED,
     MAX_PRECISION,
     PERCENT,
@@ -31,7 +31,7 @@ from chemsuite.core.table.style import (
     THOUSANDS,
     format_with,
 )
-from chemsuite.core.table.summary import FORMAT_TITLES
+from chemsuite.apps.table.model.table.summary import FORMAT_TITLES
 from chemsuite.ui.widgets.dialogs import ToolDialog
 
 AS_TYPED = "as_typed"

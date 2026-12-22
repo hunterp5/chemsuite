@@ -443,7 +443,7 @@ def finish(
     if append:
         ctx.add_rows(made.columns, f"Optimize ({title})", structures=made.structures)
     else:
-        from chemsuite.core.table import Table
+        from chemsuite.apps.table.model.table import Table
 
         from .table import table_of
 

@@ -19,8 +19,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.core.table import Table
-from chemsuite.core.table.criteria import (
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.criteria import (
     ANY_COLUMN,
     CriteriaFilter,
     CriteriaSearch,

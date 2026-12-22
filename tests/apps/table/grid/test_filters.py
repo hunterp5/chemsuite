@@ -26,7 +26,7 @@ pytestmark = gui
 @pytest.fixture
 def panel(qapp):
     from chemsuite.apps.table.grid.filters.panel import FilterPanel
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(

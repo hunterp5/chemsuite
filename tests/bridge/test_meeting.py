@@ -181,8 +181,8 @@ def test_the_protein_button_opens_the_tables_session_and_finds_it_again(
     companion, window, session, qtbot, monkeypatch, tmp_path
 ) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
+    from chemsuite.apps.table.model.table import Table
     from chemsuite.apps.table.tools.protein.table_host import linked_session
-    from chemsuite.core.table import Table
 
     real = companion_module._launch
     monkeypatch.setattr(

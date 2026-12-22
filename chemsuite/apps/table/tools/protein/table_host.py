@@ -32,6 +32,10 @@ from typing import Any
 import numpy as np
 
 from chemsuite.apps.table.document.tools import LINK_PREFIX, LinkedDocument, ToolContext
+from chemsuite.apps.table.model.table import Changed, Table
+from chemsuite.apps.table.model.table.columns import STRUCTURE, StructureColumn
+from chemsuite.apps.table.model.table.events import CellsChanged
+from chemsuite.apps.table.model.table.scopes import shown_oids
 from chemsuite.bridge.columns import (
     FRAME_COLUMN,
     LIGAND_COLUMN,
@@ -53,10 +57,6 @@ from chemsuite.bridge.protocols import (
     Stop,
 )
 from chemsuite.bridge.remote import serve_table
-from chemsuite.core.table import Changed, Table
-from chemsuite.core.table.columns import STRUCTURE, StructureColumn
-from chemsuite.core.table.events import CellsChanged
-from chemsuite.core.table.scopes import shown_oids
 
 from .companion import Companion
 

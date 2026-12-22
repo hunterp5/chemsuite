@@ -50,7 +50,7 @@ def test_every_external_program_is_set_up_somewhere() -> None:
 
 
 def test_each_document_is_one_applications_own() -> None:
-    from chemsuite.apps.table.model.document import SUFFIX as TABLE_FILE
+    from chemsuite.apps.table.model.csd import SUFFIX as TABLE_FILE
     from chemsuite.apps.viewer.workspace.file import SUFFIX as VIEWER_FILE
 
     assert TABLE.files == (TABLE_FILE,) and VIEWER.files == (VIEWER_FILE,)

@@ -23,10 +23,10 @@ from PySide6.QtCore import QMimeData, QSize, Qt
 from PySide6.QtGui import QGuiApplication
 
 from chemsuite.apps.table.grid.table_model import KIND_ROLE, STATUS_ROLE
+from chemsuite.apps.table.model.table.columns import REACTION
 from chemsuite.chem.io.rdf import rxn_block
 from chemsuite.chem.sketch import convert, reaction
 from chemsuite.core.reactions import reaction_from_text
-from chemsuite.core.table.columns import REACTION
 from tests.gui import gui
 
 pytestmark = gui
@@ -38,7 +38,7 @@ AMIDE = "[CH3:1][C:2](=[O:3])[OH:4].[NH2:5][CH3:6]>>[CH3:1][C:2](=[O:3])[NH:5][C
 @pytest.fixture
 def reactions(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows({"ID": ["A", "B", "C"], "Rxn": [ESTER, AMIDE, "not>>a reaction"]})
@@ -159,7 +159,7 @@ def test_paste_an_rxn_file_into_a_reaction_cell(reactions) -> None:
 
 def test_column_type_menu_converts_to_reaction(window) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows({"Text": [ESTER]}, undoable=False)

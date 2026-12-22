@@ -70,7 +70,7 @@ def context(window):
 
 def filled(window, smiles: str = "c1ccccc1O"):
     """The window's table with a structure column, one structure per row."""
-    from chemsuite.core.table.columns import StructureColumn
+    from chemsuite.apps.table.model.table.columns import StructureColumn
 
     rows = len(window.workspace.table)
     window.workspace.table.add_column("Structure", StructureColumn.from_texts([smiles] * rows))
@@ -213,7 +213,7 @@ class TestTheDialog:
         assert not dialog.options().randomize  # Mol2Mol was not (phase 0 section 4a)
 
     def test_the_seeds_are_the_chosen_rows_structures(self, window, ready: Path) -> None:
-        from chemsuite.core.table.columns import StructureColumn
+        from chemsuite.apps.table.model.table.columns import StructureColumn
 
         window.workspace.table.add_column(
             "Structure", StructureColumn.from_texts(["CCO", "", "CCC"])

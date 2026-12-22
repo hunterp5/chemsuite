@@ -26,7 +26,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QGuiApplication
 from rdkit import Chem
 
-from chemsuite.core.table.style import CATEGORIES, GRADIENT3
+from chemsuite.apps.table.model.table.style import CATEGORIES, GRADIENT3
 from chemsuite.ui.shell import ask
 from tests.gui import gui
 
@@ -38,7 +38,7 @@ pytestmark = gui
 @pytest.fixture
 def structures(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(

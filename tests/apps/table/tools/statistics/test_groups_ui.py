@@ -31,7 +31,7 @@ SERIES = ["Series 2"] * 12 + ["Series 10"] * 10 + ["Series 1"] * 15 + [""] * 8
 @pytest.fixture
 def data(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     rng = np.random.default_rng(5)
     means = {"Series 1": 6.0, "Series 2": 7.0, "Series 10": 7.5, "": 0.0}

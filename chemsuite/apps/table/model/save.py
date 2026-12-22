@@ -27,6 +27,8 @@ from pathlib import Path
 import numpy as np
 from rdkit import Chem
 
+from chemsuite.apps.table.model.table import NUMBER, Table
+from chemsuite.apps.table.model.table.columns import NumberColumn, ReactionColumn, StructureColumn
 from chemsuite.chem.io.formats import (
     CDXML,
     CSV,
@@ -61,8 +63,6 @@ from chemsuite.chem.io.sdf import (
 from chemsuite.core.jobs import CancelToken, Progress, check
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import as_drawn, with_hydrogens, without_hydrogens
-from chemsuite.core.table import NUMBER, Table
-from chemsuite.core.table.columns import NumberColumn, ReactionColumn, StructureColumn
 
 #: The delimiters an export can offer, ``(label, character)``.
 EXPORT_DELIMITERS = (

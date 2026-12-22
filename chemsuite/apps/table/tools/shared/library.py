@@ -26,10 +26,10 @@ import numpy as np
 
 from chemsuite.apps.table.analysis.reactions import Library, TemplateError
 from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.chem.io.formats import read_filter
 from chemsuite.core.mols import parse_structure
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import StructureColumn
 from chemsuite.core.wording import plural
 
 MAX_COMBINATIONS = 2_000_000

@@ -21,7 +21,8 @@ import time
 import numpy as np
 import pytest
 
-from chemsuite.apps.table.plotting.data import (
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.plotdata.data import (
     BLANK_LABEL,
     OTHER_LABEL,
     categories,
@@ -29,9 +30,9 @@ from chemsuite.apps.table.plotting.data import (
     numbers,
     xy,
 )
-from chemsuite.apps.table.plotting.geometry import box_mask, lasso_mask, nearest
-from chemsuite.apps.table.plotting.stats import bin_of, histogram_edges, linear_fit
-from chemsuite.apps.table.plotting.style import (
+from chemsuite.apps.table.plotdata.geometry import box_mask, lasso_mask, nearest
+from chemsuite.apps.table.plotdata.stats import bin_of, histogram_edges, linear_fit
+from chemsuite.apps.table.plotdata.style import (
     COLOR_MAPS,
     DEFAULT_MAP,
     log_tick_labels,
@@ -40,7 +41,6 @@ from chemsuite.apps.table.plotting.style import (
     scale_bins,
     scale_colors,
 )
-from chemsuite.core.table import Table
 
 
 @pytest.fixture
@@ -174,8 +174,8 @@ def test_range_ends_typed_by_hand() -> None:
 
 
 def test_box_stats_and_jitter() -> None:
-    from chemsuite.apps.table.plotting.geometry import jitter
-    from chemsuite.apps.table.plotting.stats import box_stats
+    from chemsuite.apps.table.plotdata.geometry import jitter
+    from chemsuite.apps.table.plotdata.stats import box_stats
 
     values = np.array([1, 2, 3, 4, 5, 6, 7, 8, 100, np.nan], dtype=float)
     box = box_stats(values)
@@ -189,7 +189,7 @@ def test_box_stats_and_jitter() -> None:
 
 
 def test_distribution_fits() -> None:
-    from chemsuite.apps.table.plotting.stats import fit_distribution
+    from chemsuite.apps.table.plotdata.stats import fit_distribution
 
     rng = np.random.default_rng(7)
     normal = fit_distribution(rng.normal(5, 2, 20_000), "normal")
@@ -209,7 +209,7 @@ def test_distribution_fits() -> None:
 
 
 def test_aggregate_per_group() -> None:
-    from chemsuite.apps.table.plotting.stats import aggregate
+    from chemsuite.apps.table.plotdata.stats import aggregate
 
     values = np.array([1.0, 3.0, np.nan, 10.0, 2.0])
     codes = np.array([0, 0, 0, 1, -1])
@@ -224,7 +224,7 @@ def test_aggregate_per_group() -> None:
 
 
 def test_density_grid() -> None:
-    from chemsuite.apps.table.plotting.stats import density_grid
+    from chemsuite.apps.table.plotdata.stats import density_grid
 
     x = np.array([0.0, 0.1, 0.9, 1.0, np.nan])
     y = np.array([0.0, 0.0, 1.0, 1.0, 5.0])
@@ -237,7 +237,7 @@ def test_density_grid() -> None:
 
 
 def test_unit_scale() -> None:
-    from chemsuite.apps.table.plotting.stats import unit_scale
+    from chemsuite.apps.table.plotdata.stats import unit_scale
 
     scaled, lows, highs = unit_scale([np.array([1.0, 3.0, np.nan]), np.array([5.0, 5.0, 5.0])])
     assert scaled[:, 0][:2].tolist() == [0.0, 1.0] and np.isnan(scaled[2, 0])
@@ -246,14 +246,14 @@ def test_unit_scale() -> None:
 
 
 def test_mean_by_x() -> None:
-    from chemsuite.apps.table.plotting.stats import mean_by_x
+    from chemsuite.apps.table.plotdata.stats import mean_by_x
 
     xs, ys = mean_by_x(np.array([2.0, 1.0, 2.0, np.nan]), np.array([4.0, 1.0, 6.0, 9.0]))
     assert xs.tolist() == [1.0, 2.0] and ys.tolist() == [1.0, 5.0]
 
 
 def test_project_to_the_screen() -> None:
-    from chemsuite.apps.table.plotting.geometry import project
+    from chemsuite.apps.table.plotdata.geometry import project
 
     # a camera 2 units back looking down -z, 90° field of view
     near, far = 0.1, 100.0
@@ -275,7 +275,7 @@ def test_project_to_the_screen() -> None:
 
 
 def test_activity_landscape_surface() -> None:
-    from chemsuite.apps.table.plotting.stats import landscape
+    from chemsuite.apps.table.plotdata.stats import landscape
 
     rng = np.random.default_rng(0)
     # two islands in the plane: one active (z ≈ 8), one inactive (z ≈ 5), far apart
@@ -303,8 +303,8 @@ def test_log_ticks_label_decades_as_plain_numbers_then_powers() -> None:
 
 
 def test_the_ink_follows_the_ground_but_a_saved_figure_is_on_white() -> None:
-    from chemsuite.apps.table.plotting.ink import PAPER, follow, ink, paper, readable
-    from chemsuite.apps.table.plotting.style import category_color
+    from chemsuite.apps.table.plotdata.ink import PAPER, follow, ink, paper, readable
+    from chemsuite.apps.table.plotdata.style import category_color
 
     dark_end = np.array([[68.0, 1.0, 84.0], [253.0, 231.0, 37.0]])  # viridis's two ends
     try:

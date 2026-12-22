@@ -36,7 +36,7 @@ def benzamides(window):
     tells a little more in the fluorinated series, so a transformation's pairs do not all
     shift by exactly the same amount (which would leave t with no spread to measure)."""
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     smiles, ids, activity = [], [], []
     for name, group in SUBSTITUENTS.items():

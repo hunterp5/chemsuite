@@ -46,7 +46,7 @@ def _on_screen(view) -> np.ndarray:
 @pytest.fixture
 def wide(window, qtbot):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows({f"C{i}": [f"{i}-{r}" for r in range(40)] for i in range(30)}, undoable=False)

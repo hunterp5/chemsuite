@@ -36,7 +36,7 @@ BOTTOM = Qt.DockWidgetArea.BottomDockWidgetArea
 @pytest.fixture
 def data(window, qtbot):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(
@@ -116,7 +116,7 @@ def test_arrange_menu_lists_the_other_panes(data):
 
 def test_layout_widths_and_search_are_saved_with_the_document(data, qtbot, tmp_path):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     first, second = two_plots(data)
     data.tool_panels.split(first, second, Qt.Orientation.Vertical)
@@ -196,7 +196,7 @@ def test_header_tabs_share_the_width_when_crowded():
 
 def test_splitter_positions_are_saved_with_the_document(data, qtbot, tmp_path):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     data.resize(1400, 900)
     first, second = two_plots(data)

@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """The Heatmap plot kind: compounds × number columns as colored cells, optionally clustered,
-with the dendrograms beside the rows and above the columns (``plotting.heatmap``).
+with the dendrograms beside the rows and above the columns (``plotdata.heatmap``).
 
 In data coordinates each cell is 1 × 1: column *j* spans x = j … j + 1, and the first drawn row
 is at the top. The row dendrogram grows to the left of x = 0, the column dendrogram above the
@@ -26,12 +26,12 @@ from __future__ import annotations
 import numpy as np
 import pyqtgraph as pg
 
-from chemsuite.apps.table.plotting.data import number_columns, numbers
-from chemsuite.apps.table.plotting.geometry import lasso_mask
-from chemsuite.apps.table.plotting.heatmap import SCALINGS, HeatMatrix, Tree, heat_matrix
-from chemsuite.apps.table.plotting.ink import ink
-from chemsuite.apps.table.plotting.style import scale_colors
-from chemsuite.core.table import Table
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.plotdata.data import number_columns, numbers
+from chemsuite.apps.table.plotdata.geometry import lasso_mask
+from chemsuite.apps.table.plotdata.heatmap import SCALINGS, HeatMatrix, Tree, heat_matrix
+from chemsuite.apps.table.plotdata.ink import ink
+from chemsuite.apps.table.plotdata.style import scale_colors
 
 from .renderers import color_map
 from .spec import HEATMAP, Hover, PlotSpec

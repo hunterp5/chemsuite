@@ -78,7 +78,7 @@ SMILES = ["c1ccccc1" + "C" * n + "O" for n in range(40)]
 def test_drawings_a_paint_cannot_afford_are_made_between_frames(window, qtbot, monkeypatch):
     import chemsuite.apps.table.grid.drawing_queue as queue
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows({"ID": [str(i) for i in range(40)], "Structure": SMILES}, undoable=False)
@@ -171,8 +171,8 @@ def test_the_badge_is_drawn_into_the_cached_picture(monkeypatch) -> None:
     from rdkit.Chem import AllChem
 
     from chemsuite.apps.table.grid import cells
+    from chemsuite.apps.table.model.table.columns import StructureColumn
     from chemsuite.core.mols import mol_to_blob
-    from chemsuite.core.table.columns import StructureColumn
 
     mol = Chem.AddHs(Chem.MolFromSmiles("CCCCO"))
     AllChem.EmbedMultipleConfs(mol, numConfs=7, randomSeed=7)

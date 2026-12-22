@@ -36,7 +36,7 @@ def fresh_settings(monkeypatch):
 @pytest.fixture
 def chem(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(
@@ -453,7 +453,7 @@ def test_cluster_dialog_uses_the_dialog_kit(chem, qtbot) -> None:
 def test_older_dialogs_follow_the_selection_and_close_with_the_document(chem) -> None:
     """Dialogs do not block the table, so their selected-row counts stay current."""
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = chem.workspace.table
     dialog = chem.open_tool("diverse_subset")

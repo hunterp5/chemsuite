@@ -31,14 +31,14 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.apps.table.document.tools import ToolContext, ToolPanel
-from chemsuite.apps.table.plotting.data import numbers
+from chemsuite.apps.table.model.table.columns import NumberColumn, StructureColumn
+from chemsuite.apps.table.plotdata.data import numbers
 from chemsuite.apps.table.sar.free_wilson import FreeWilson, free_wilson
 from chemsuite.apps.table.sar.rgroups import HYDROGEN, Decomposition, assemble
 from chemsuite.apps.table.tools.shared.panels import RerunPanel
 from chemsuite.apps.table.tools.shared.rows import activity_combo, saved_rows
 from chemsuite.apps.table.widgets.result_table import ResultTable
 from chemsuite.core.mols import mol_to_blob, smiles_of
-from chemsuite.core.table.columns import NumberColumn, StructureColumn
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog
 

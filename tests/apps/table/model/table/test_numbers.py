@@ -21,7 +21,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from chemsuite.core.table.numbers import (
+from chemsuite.apps.table.model.table.numbers import (
     GENERAL,
     INTEGER,
     classify_number,

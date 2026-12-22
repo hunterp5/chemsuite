@@ -28,7 +28,7 @@ TOOL_MODULES: tuple[str, ...] = (
     "chemsuite.apps.table.tools.alerts.tool",
     "chemsuite.apps.table.tools.pka.tool",
     "chemsuite.apps.table.tools.metabolism.tool",
-    "chemsuite.apps.table.tools.viewer.tool",
+    "chemsuite.apps.table.tools.browser.tool",
     "chemsuite.apps.table.tools.protein.tool",
     "chemsuite.apps.table.tools.conformers.tool",
     "chemsuite.apps.table.tools.superpose.tool",

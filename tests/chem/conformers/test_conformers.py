@@ -25,6 +25,8 @@ from rdkit import Chem
 from chemsuite.apps.table.descriptors.compute import compute_chunk
 from chemsuite.apps.table.model.depict import depiction_mol
 from chemsuite.apps.table.model.save import write_sdf
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.chem.conformers.etkdg import (
     ConformerSettings,
     generate,
@@ -33,8 +35,6 @@ from chemsuite.chem.conformers.etkdg import (
 )
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.core.mols import mol_from_blob, mol_to_blob
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import StructureColumn
 
 FLEXIBLE = "CCCCCCCCO"
 

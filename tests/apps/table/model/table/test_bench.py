@@ -28,7 +28,13 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
-from chemsuite.core.table import NumberColumn, RangeFilter, Table, TextColumn, TextFilter
+from chemsuite.apps.table.model.table import (
+    NumberColumn,
+    RangeFilter,
+    Table,
+    TextColumn,
+    TextFilter,
+)
 
 ROWS = 200_000
 NUMBER_COLUMNS = 40

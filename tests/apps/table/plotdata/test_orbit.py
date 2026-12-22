@@ -22,7 +22,7 @@ import math
 import numpy as np
 import pytest
 
-from chemsuite.apps.table.plotting.orbit import DEFAULT, FOV, OrbitCamera
+from chemsuite.apps.table.plotdata.orbit import DEFAULT, FOV, OrbitCamera
 
 CUBE = np.array([[x, y, z] for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], float)
 
@@ -51,7 +51,7 @@ def test_saved_views_look_as_they_did_with_pyqtgraph(distance, elevation, azimut
     camera = OrbitCamera(distance=distance, elevation=elevation, azimuth=azimuth)
     ours, front = camera.project(CUBE, *size)
     theirs = _pyqtgraph_matrix(distance, elevation, azimuth, *size)
-    from chemsuite.apps.table.plotting.geometry import project
+    from chemsuite.apps.table.plotdata.geometry import project
 
     expected, _ = project(CUBE, theirs, *size)
     assert front.all()

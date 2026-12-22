@@ -43,7 +43,7 @@ SMILES = [recorded.TARGET, "CCO", ""]
 def chem(window, tmp_path, monkeypatch):
     """A window on three structures, with the fake AiZynthFinder configured."""
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
     from chemsuite.ui.shell.settings_hub import settings_hub
 
     recorded_environment(
@@ -101,7 +101,7 @@ def test_the_dialog_offers_what_the_config_holds(chem) -> None:
 
 def test_a_missing_install_blocks_the_run(window) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows({"SMILES": ["CCO"]}, undoable=False)

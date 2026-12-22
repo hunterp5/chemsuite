@@ -30,7 +30,7 @@ ROWS = 500
 @pytest.fixture
 def long(qtbot, window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows({"ID": [f"C{i}" for i in range(ROWS)]}, undoable=False)

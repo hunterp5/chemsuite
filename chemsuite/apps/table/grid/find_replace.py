@@ -46,8 +46,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.core.table import Changed
-from chemsuite.core.table.search import (
+from chemsuite.apps.table.model.table import Changed
+from chemsuite.apps.table.model.table.search import (
     Cells,
     Matches,
     Query,

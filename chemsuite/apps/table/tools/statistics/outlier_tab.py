@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
 
 from chemsuite.apps.table.analysis.group_tests import find_outliers_by_group
 from chemsuite.apps.table.analysis.statistics import OUTLIER_METHODS, Outliers, find_outliers
-from chemsuite.core.table.columns import TEXT
+from chemsuite.apps.table.model.table.columns import TEXT
 from chemsuite.ui.widgets.flow_layout import FlowRow
 
 from .common import (

@@ -30,9 +30,9 @@ from chemsuite.apps.table.analysis.graphs.mhfp import compute_mhfp
 from chemsuite.apps.table.analysis.structure_search import StructureQuery, search
 from chemsuite.apps.table.descriptors.catalog import CATALOG, PKA_KEYS, SHAPE_GROUP
 from chemsuite.apps.table.descriptors.compute import compute_descriptors
+from chemsuite.apps.table.model.table.columns import FLAT_MIN_BYTES, StructureColumn
 from chemsuite.apps.table.sar.constellation import cores_chunk
 from chemsuite.core.mols import mol_to_blob, smiles_of
-from chemsuite.core.table.columns import FLAT_MIN_BYTES, StructureColumn
 
 SOURCES = [
     "C[C@H](N)C(=O)O",  # a defined stereocenter

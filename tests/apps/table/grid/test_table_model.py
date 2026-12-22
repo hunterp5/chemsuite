@@ -21,9 +21,9 @@ import pytest
 from PySide6.QtCore import QPersistentModelIndex, Qt
 
 from chemsuite.apps.table.grid.table_model import KIND_ROLE, OID_ROLE, STATUS_ROLE, TableModel
+from chemsuite.apps.table.model.table import RangeFilter, Table
+from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.core.mols import parse_structures
-from chemsuite.core.table import RangeFilter, Table
-from chemsuite.core.table.columns import StructureColumn
 
 DISPLAY = Qt.ItemDataRole.DisplayRole
 

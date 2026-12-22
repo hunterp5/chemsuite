@@ -25,9 +25,9 @@ import pytest
 from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 
+from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.viewer.ui.torsions import TORSIONS
 from chemsuite.apps.viewer.workspace.events import Event
-from chemsuite.core.table import Table
 
 from .test_protein_ui import action_in, add_protein, menu_of
 

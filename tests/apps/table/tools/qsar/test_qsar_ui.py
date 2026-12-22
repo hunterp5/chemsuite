@@ -46,7 +46,7 @@ def a_table():
     from rdkit import Chem
     from rdkit.Chem import Crippen
 
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     measured = [round(Crippen.MolLogP(Chem.MolFromSmiles(s)), 3) for s in SMILES]
     table = Table()
@@ -147,7 +147,7 @@ def test_a_fit_needs_rows_features_and_a_column_to_write(chem) -> None:
 def test_too_few_rows_are_refused_rather_than_modeled(window) -> None:
     """Four rows can be fitted perfectly and mean nothing; the dialog says so."""
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(
@@ -424,9 +424,9 @@ def test_a_model_and_its_panel_come_back_when_the_document_reopens(chem, qtbot, 
     that the two halves are saved and matched up again.
     """
     from chemsuite.apps.table.document.main_window import Workspace
+    from chemsuite.apps.table.model.table import Table
     from chemsuite.apps.table.tools.qsar.panel import show_panel
     from chemsuite.apps.table.tools.qsar.part import PART_KEY, QsarModels
-    from chemsuite.core.table import Table
 
     table = chem.workspace.table
     part = chem.workspace.part(PART_KEY, lambda saved: QsarModels(table, saved))

@@ -23,12 +23,12 @@ from typing import Any
 import numpy as np
 import pytest
 
+from chemsuite.apps.table.model.table import Table
 from chemsuite.bridge import messages, remote
 from chemsuite.bridge import protocols as bridge
 from chemsuite.bridge.link import BridgeClosed, BridgeError, Link, loopback
 from chemsuite.bridge.messages import Frames, MessageError, check, pack
 from chemsuite.bridge.protocols import Bridge, LinkedLigand, MoveLinked, Plot
-from chemsuite.core.table import Table
 
 
 def crossed(value: Any) -> Any:

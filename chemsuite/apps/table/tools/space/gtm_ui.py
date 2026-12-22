@@ -35,10 +35,10 @@ from chemsuite.apps.table.analysis.gtm import (
 )
 from chemsuite.apps.table.analysis.selectivity import looks_like_assay
 from chemsuite.apps.table.document.tools import ToolContext
-from chemsuite.apps.table.plotting.data import number_columns
+from chemsuite.apps.table.model.table.columns import NumberColumn
+from chemsuite.apps.table.plotdata.data import number_columns
 from chemsuite.apps.table.tools.shared.features import FeatureChooser
 from chemsuite.core.assets import Asset, PutAsset
-from chemsuite.core.table.columns import NumberColumn
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import FitChoice, RowsChoice, ToolDialog, inline
 

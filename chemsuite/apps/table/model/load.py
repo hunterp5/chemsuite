@@ -25,15 +25,8 @@ from pathlib import Path
 
 import numpy as np
 
-from chemsuite.chem.io.delimited import AUTO
-from chemsuite.chem.io.formats import Batch, ParsedCells, Structures
-from chemsuite.chem.io.load import read_batches
-from chemsuite.core.jobs import CancelToken, Progress, check
-from chemsuite.core.jobs.parallel import ordered_map
-from chemsuite.core.mols import parse_structures
-from chemsuite.core.reactions import parse_reactions
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import (
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import (
     Column,
     ParsedColumn,
     ReactionColumn,
@@ -42,6 +35,13 @@ from chemsuite.core.table.columns import (
     column_from_values,
     concat_columns,
 )
+from chemsuite.chem.io.delimited import AUTO
+from chemsuite.chem.io.formats import Batch, ParsedCells, Structures
+from chemsuite.chem.io.load import read_batches
+from chemsuite.core.jobs import CancelToken, Progress, check
+from chemsuite.core.jobs.parallel import ordered_map
+from chemsuite.core.mols import parse_structures
+from chemsuite.core.reactions import parse_reactions
 
 PARSE_CHUNK = 2_000
 

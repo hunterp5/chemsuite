@@ -44,17 +44,17 @@ from PySide6.QtWidgets import (
 
 from chemsuite.apps.table.model.lists import RowLists
 from chemsuite.apps.table.model.selection import Selection
-from chemsuite.core.history import Op
-from chemsuite.core.jobs import Cancelled
-from chemsuite.core.table import Table
-from chemsuite.core.table.columns import (
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import (
     REACTION,
     STRUCTURE,
     Column,
     StructureColumn,
     flat_inputs,
 )
-from chemsuite.core.table.scopes import scope_oids
+from chemsuite.apps.table.model.table.scopes import scope_oids
+from chemsuite.core.history import Op
+from chemsuite.core.jobs import Cancelled
 from chemsuite.ui.shell.job_host import JobHost
 from chemsuite.ui.shell.jobs import QUEUE, Job
 from chemsuite.ui.widgets.panel import OptionsPopup as OptionsPopup  # a panel's gear-button popup
@@ -370,7 +370,7 @@ class ToolContext:
         then any the filters hide, in the order they were given.
 
         For per-row work that keeps what it finished when cancelled. The row scopes count
-        every row in storage order (``core.table.scopes.scope_oids``), which is not the order a
+        every row in storage order (``model.table.scopes.scope_oids``), which is not the order a
         sorted table shows, so a cancelled run left its finished rows scattered down the
         window. Run in this order and they are the rows at the top of it instead.
         """
@@ -401,7 +401,7 @@ class ToolContext:
         """*column*'s cell texts for *oids*, in *oids* order ("" for a blank cell).
 
         What a tool needs when a column holds labels rather than numbers: the classes a model
-        predicts, a series name, a flag. Numbers come from ``plotting.data.numbers`` instead,
+        predicts, a series name, a flag. Numbers come from ``plotdata.data.numbers`` instead,
         which gives a float array with NaN for a blank.
         """
         table = self.table

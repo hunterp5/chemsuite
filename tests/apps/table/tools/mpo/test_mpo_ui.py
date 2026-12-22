@@ -23,7 +23,7 @@ import pytest
 from PySide6.QtWidgets import QCheckBox
 
 from chemsuite.apps.table.analysis.mpo import Desirability, MpoProfile, dragged, steepened
-from chemsuite.apps.table.plotting.data import numbers
+from chemsuite.apps.table.plotdata.data import numbers
 from chemsuite.apps.table.tools.mpo.dialog import HARD, HIGH, LOW, SHAPE, STEEP
 from tests.gui import gui
 

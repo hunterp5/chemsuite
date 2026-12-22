@@ -22,7 +22,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from chemsuite.core.table.columns import StructureColumn
+from chemsuite.apps.table.model.table.columns import StructureColumn
 
 
 def structure_results(

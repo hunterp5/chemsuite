@@ -46,7 +46,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from chemsuite.apps.table.analysis.mpo import Desirability, dragged, handles, span, steepened
-from chemsuite.core.table.numbers import format_general
+from chemsuite.apps.table.model.table.numbers import format_general
 
 #: room for the axis numbers, and nothing more
 LEFT, RIGHT, TOP, BOTTOM = 34, 10, 10, 18

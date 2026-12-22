@@ -33,10 +33,10 @@ import numpy as np
 from rdkit import Chem, rdBase
 from rdkit.Chem.FilterCatalog import FilterCatalog, FilterCatalogParams
 
+from chemsuite.apps.table.model.table.columns import NumberColumn, TextColumn
 from chemsuite.core.jobs import Cancelled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import as_drawn, mol_from_blob, mol_from_text, without_hydrogens
-from chemsuite.core.table.columns import NumberColumn, TextColumn
 
 #: A structure cell for a worker: its RDKit blob, or its text when not parsed yet (None: blank).
 Cell = bytes | str | None

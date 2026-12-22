@@ -45,7 +45,7 @@ CTRL = Qt.KeyboardModifier.ControlModifier
 @pytest.fixture
 def data(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(
@@ -143,7 +143,7 @@ def test_click_selects_nearest_point_and_empty_click_clears(data) -> None:
 
 
 def test_plot_follows_filters_and_edits(data, qtbot) -> None:
-    from chemsuite.core.table.filters import RangeFilter
+    from chemsuite.apps.table.model.table.filters import RangeFilter
 
     panel = data.open_tool("scatter")
     table = data.workspace.table
@@ -261,7 +261,7 @@ def test_axis_titles_replace_the_column_names(data) -> None:
 
 
 def test_colour_maps_ranges_and_point_sizes(data) -> None:
-    from chemsuite.apps.table.plotting.style import scale_colors
+    from chemsuite.apps.table.plotdata.style import scale_colors
 
     panel = data.open_tool("scatter")
     form, controls = panel.options.form, panel.controls
@@ -392,7 +392,7 @@ def test_plot_menu(data) -> None:
 
 def test_hover_card_draws_the_structure(window, qtbot) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(
@@ -435,8 +435,8 @@ def test_box_plot_without_groups(data) -> None:
 
 def test_plots_are_saved_and_reopened_with_the_document(data, qtbot, tmp_path) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
+    from chemsuite.apps.table.model.table import Table
     from chemsuite.apps.table.plots.cards import CardOptions
-    from chemsuite.core.table import Table
 
     first = data.open_tool("scatter")
     first.set_spec(x="MW", y="pIC50", color="Series", fit=True)
@@ -869,7 +869,7 @@ def test_radar_draws_selected_rows(data) -> None:
 @pytest.fixture
 def cube(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows(
@@ -964,7 +964,7 @@ def test_switching_between_2d_and_3d_keeps_the_pane(cube) -> None:
 
 
 def test_landscape_draws_a_surface(cube) -> None:
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     rng = np.random.default_rng(0)
     table = cube.workspace.table

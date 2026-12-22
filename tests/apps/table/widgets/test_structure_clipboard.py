@@ -33,7 +33,7 @@ ASPIRIN_SMILES = "CC(=O)Oc1ccccc1C(=O)O"
 @pytest.fixture
 def structures(window):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.core.table import Table
+    from chemsuite.apps.table.model.table import Table
 
     table = Table()
     table.add_rows({"ID": ["A", "B"], "SMILES": ["CCO", "c1ccccc1"]}, undoable=False)
