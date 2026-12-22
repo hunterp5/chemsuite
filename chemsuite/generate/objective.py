@@ -16,7 +16,7 @@
 """What a generative run is optimizing for: chemsuite's own endpoints, scored from SMILES.
 
 An objective is an MPO profile whose properties are *computed* rather than read from a table: a
-descriptor from the catalog, a saved ``.csqm`` model, a shipped permeability model, the count
+descriptor from the catalog, a saved ``.csqm`` model, the count
 of a structural-alert set — or one of **REINVENT's own scoring components**
 (:mod:`chemsuite.generate.components`), which is the one kind this module never computes: it is
 named in the run's config and answered in REINVENT's interpreter, so :attr:`Objective.local` is
@@ -67,22 +67,19 @@ VERSION = 1
 DESCRIPTOR = "descriptor"
 #: a ``.csqm`` model saved by :mod:`chemsuite.qsar`, by path
 MODEL = "model"
-#: one of the shipped :mod:`chemsuite.permeability` models, by endpoint id
-PERMEABILITY = "permeability"
 #: how many alerts of one :data:`chemsuite.descriptors.alerts.ALERT_SETS` set a molecule hits
 ALERTS = "alerts"
 #: one of REINVENT's own scoring components (:mod:`chemsuite.generate.components`), computed in
 #: REINVENT's interpreter rather than this one
 REINVENT = "reinvent"
-KINDS = (DESCRIPTOR, MODEL, PERMEABILITY, ALERTS, REINVENT)
+KINDS = (DESCRIPTOR, MODEL, ALERTS, REINVENT)
 #: the kinds chemsuite computes itself, through its scorer
-LOCAL_KINDS = (DESCRIPTOR, MODEL, PERMEABILITY, ALERTS)
+LOCAL_KINDS = (DESCRIPTOR, MODEL, ALERTS)
 
 #: what a title looks like for each kind, for a dialog and for error messages
 KIND_TITLES = {
     DESCRIPTOR: "descriptor",
     MODEL: "model",
-    PERMEABILITY: "permeability model",
     ALERTS: "alert set",
     REINVENT: "REINVENT component",
 }
@@ -319,17 +316,6 @@ def _alert_values(items: Sequence[Endpoint], cells: list[str]) -> dict[str, np.n
     }
 
 
-def _permeability_values(items: Sequence[Endpoint], cells: list[str]) -> dict[str, np.ndarray]:
-    from chemsuite.permeability import by_id
-    from chemsuite.permeability.predict import predict_chunk
-
-    results = predict_chunk(cells, [by_id(key) for key in _unique_keys(items)])
-    return {
-        item.name: np.asarray(results.per_endpoint[item.key].predicted, dtype=np.float64)
-        for item in items
-    }
-
-
 def _model_values(items: Sequence[Endpoint], cells: list[str]) -> dict[str, np.ndarray]:
     from chemsuite.qsar import features
 
@@ -351,7 +337,6 @@ def _model_values(items: Sequence[Endpoint], cells: list[str]) -> dict[str, np.n
 _BY_KIND = {
     DESCRIPTOR: _descriptor_values,
     ALERTS: _alert_values,
-    PERMEABILITY: _permeability_values,
     MODEL: _model_values,
 }
 
@@ -403,22 +388,12 @@ def alert_choices() -> list[tuple[str, str]]:
     return [(key, item.title) for key, item in ALERT_SETS.items()]
 
 
-def permeability_choices() -> list[tuple[str, str]]:
-    """The permeability models that are installed, as (id, title)."""
-    from chemsuite.permeability import ENDPOINTS
-    from chemsuite.permeability.models import installed
-
-    return [(item.id, item.title) for item in ENDPOINTS if installed(item)]
-
-
 def choices_for(kind: str, generator: str = "") -> list[tuple[str, str]]:
     """What a kind of endpoint can be computed from, as (key, title); a model is a file."""
     if kind == DESCRIPTOR:
         return descriptor_choices()
     if kind == ALERTS:
         return alert_choices()
-    if kind == PERMEABILITY:
-        return permeability_choices()
     if kind == REINVENT:
         from .components import component_choices
 
@@ -442,8 +417,6 @@ def _endpoint_problem(item: Endpoint, generator: str = "") -> str:
         from chemsuite.descriptors.alerts import ALERT_SETS
 
         return "" if item.key in ALERT_SETS else f"There is no alert set called {item.key!r}."
-    if item.kind == PERMEABILITY:
-        return _permeability_problem(item.key)
     return _model_problem(item.key)
 
 
@@ -462,19 +435,6 @@ def _descriptor_problem(key: str) -> str:
             f"{found.title} needs a pKa prediction, which takes seconds a molecule — too slow "
             "to score every step of a run."
         )
-    return ""
-
-
-def _permeability_problem(key: str) -> str:
-    from chemsuite.permeability import by_id
-    from chemsuite.permeability.models import installed
-
-    try:
-        found = by_id(key)
-    except KeyError:
-        return f"There is no permeability model called {key!r}."
-    if not installed(found):
-        return f"The {found.title} model is not installed."
     return ""
 
 

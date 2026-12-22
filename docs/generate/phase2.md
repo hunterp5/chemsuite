@@ -3,7 +3,7 @@
 Phase 1 ships **Design ▸ Generate…**, which samples molecules. Phase 2 is the other direction:
 REINVENT's `ExternalProcess` component runs a chemsuite scorer, so a reinforcement-learning run
 is driven by **the app's own endpoints** — the descriptor catalog, a project's `.csqm` models, the
-shipped permeability models, structural alerts — with torch never entering chemsuite's environment
+structural alerts — with torch never entering chemsuite's environment
 and GPL code never entering REINVENT's.
 
 Nothing about REINVENT is modified. chemsuite writes a TOML, runs the stock install, and reads

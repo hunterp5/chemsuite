@@ -18,7 +18,7 @@
 The grid is the MPO dialog's (``tools/mpo/dialog.py``) with one difference, and it is the whole
 difference between scoring a table and scoring a generated molecule: the first cell does not pick
 a **column**, because a molecule REINVENT has just invented is in no table. It picks what to
-*compute* — a descriptor, a saved model, a permeability model, an alert set — and the curves,
+*compute* — a descriptor, a saved model, an alert set — and the curves,
 weights and the mean that follow are the same code the table's MPO column uses
 (:class:`chemsuite.analysis.mpo.Desirability`).
 

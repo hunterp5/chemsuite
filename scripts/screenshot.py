@@ -211,7 +211,9 @@ def main(argv: list[str]) -> int:  # noqa: C901 - a linear script
         name = stats.tabs.tabText(stats.tabs.currentIndex()).lower()
         window.grab().save(str(out / f"statistics-{name}.png"))
     for tool in (
-        *("mpo", "binning", "selectivity", "similarity", "diverse_subset", "cluster"),
+        *("mpo", "binning", "selectivity", "diverse_subset", "cluster"),
+        *("similarity_fingerprint", "similarity_pharm2d", "similarity_substructure"),
+        *("similarity_shape",),
         *("rgroups", "free_wilson", "hansch", "mmp", "sali"),
         *("boiled_egg", "space_map", "som"),
     ):

@@ -96,9 +96,12 @@ person who remembers the clicks.
 ## 2. ADMET coverage
 
 What ships today: pKa (`ionisation/`, chemsuite's own Uni-pKa), sites of metabolism
-(`metabolism/`), MDCK efflux and Caco-2 permeability (`permeability/`), ESOL intrinsic
-solubility and SAscore as descriptors (`descriptors/medchem.py`), cLogD 7.4 from the pKa model,
-and eleven structural-alert catalogs (`descriptors/alerts.py`).
+(`metabolism/`), ESOL intrinsic solubility and SAscore as descriptors
+(`descriptors/medchem.py`), cLogD 7.4 from the pKa model, and eleven structural-alert catalogs
+(`descriptors/alerts.py`). **No fitted ADMET endpoint ships at all since 2026-12-21**, when
+permeability (Caco-2, MDCK efflux) and the two ADMET classes (hERG, human microsomal clearance)
+were dropped from the project at the user's decision; the models and their scripts are kept
+locally in `samples/`, outside the repository.
 
 So the property picture is better than it first looks — **logP, logD, solubility and synthetic
 accessibility are all present** as descriptor columns. What is missing is the fitted-model
@@ -107,20 +110,22 @@ endpoints a safety or DMPK scientist asks about:
 | Endpoint | Status | Why it matters |
 |---|---|---|
 | CYP inhibition | **Next on the roadmap** (§7.0f phase C). `scripts/cyp/{fetch,curate,benchmark}.py` exist; nothing in `chemsuite/` or the app yet. The OpenADMET source's licence is unsettled and must be answered before anything fitted from it ships. | Drug-drug interactions. |
-| **hERG** | **Done 2026-12-03** ([ADMET_PLAN.md](ADMET_PLAN.md)): `chemsuite/admet/`, on 21,313 CC-BY-4.0 compounds. Shipped as a **class** split at 10 µM (2026-12-04): the pIC50 regression was fitted, held up off its training chemistry, and was still dropped because the data spans barely more than the assay's own reproducibility. | The single safety endpoint chemists ask about most; cardiac liability kills programs late and expensively. |
-| **Metabolic clearance** (microsomal, hepatocyte) | **Done 2026-12-03**, human microsomal, as a *classification*: 31% of the public values sit on the assay's lower limit, so a rate could not be reported honestly. Rat clearance comes almost free from the same file. | Governs dose and half-life. The other half of the DMPK picture that permeability started. |
+| **hERG** | **Built 2026-12-03, dropped 2026-12-21.** Was `chemsuite/admet/`, a class split at 10 µM on 21,313 CC-BY-4.0 compounds (ROC-AUC 0.85 out of fold, and 0.86/0.81 on the two similarity-capped external sets). Out of the repository; the fitted model and its scripts are in `samples/admet/`. | The single safety endpoint chemists ask about most; cardiac liability kills programs late and expensively. |
+| **Metabolic clearance** (microsomal, hepatocyte) | **Built 2026-12-03, dropped 2026-12-21** with hERG. Was human microsomal as a *classification*, because 31% of the public values sit on the assay's lower limit. Out of the repository; kept in `samples/admet/`. | Governs dose and half-life. |
+| **Permeability** (Caco-2, MDCK efflux) | **Built 2026-11-25, dropped 2026-12-21.** Was `chemsuite/permeability/`, two regressions with conformal intervals (Caco-2 0.35 log MAE, R² 0.66; MDCK ER 0.36, 0.51). Out of the repository; kept in `samples/permeability/`. | Absorption, and the efflux question Caco-2 Papp alone cannot answer. |
 | Plasma protein binding | Nothing. | Converts total to free concentration; needed to interpret everything else. |
 | Blood-brain barrier | Nothing. | Only matters for CNS programs, but matters absolutely there. |
 | Ames / mutagenicity | Alerts only, no model. | A regulatory gate. |
 
-hERG and clearance were the two worth doing first and are **done**
-([ADMET_PLAN.md](ADMET_PLAN.md)); plasma protein binding, blood-brain barrier and Ames are what
-is left, plus CYP inhibition, which the roadmap already had next.
+hERG, clearance and permeability were built first and have all been dropped, so the whole
+column is open again: plasma protein binding, blood-brain barrier, Ames and CYP inhibition were
+never started.
 
 The important structural point: **none of these need a new modelling package.** Permeability
 established the pattern — curate a licence-clean public set, fit through `chemsuite/qsar`, ship
-a `.csqm` archive applied in numpy, no torch, no pickle, nothing downloaded at run time. Each
-new endpoint is curated data plus a thin tool. The hard part of each is never the fit; it is
+a `.csqm` archive applied in numpy, no torch, no pickle, nothing downloaded at run time — and
+that pattern, including the shipped-endpoint loader and the shared endpoint dialog, is in git
+history rather than in the tree. Each new endpoint is curated data plus a thin tool. The hard part of each is never the fit; it is
 the data licence and the applicability domain.
 
 ---
@@ -198,8 +203,8 @@ claims that this survey does not try to override:
 
 1. **Dose-response fitting.** Nothing else in the app produces the primary data that everything
    downstream consumes, and the curve fitter is already there.
-2. ~~**hERG, then clearance.**~~ **Done 2026-12-03** ([ADMET_PLAN.md](ADMET_PLAN.md)), and the
-   pattern is now cheap to repeat: each further endpoint is curated data plus a row in a table.
+2. ~~**hERG, then clearance.**~~ Built 2026-12-03 and **dropped from the project 2026-12-21**,
+   with permeability; no fitted ADMET endpoint ships now.
 3. **Report export** (slides and PDF of compound cards). High visibility, no new science.
 4. **ChEMBL and PubChem lookup**, after the approved database import.
 5. **Pocket detection**, as the missing step before docking.

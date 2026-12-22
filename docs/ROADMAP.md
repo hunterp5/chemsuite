@@ -244,7 +244,7 @@ says where it stands and, when it is built, where it lives.
 |---|---|
 | Confab conformers | **Not started**, and no Open Babel code is in the tree. (CONFORGE is in: a Generator choice in Generate Conformers, from the optional `cdpkit` package.) |
 | Superpose conformers | **Done 2026-11-16:** Chemistry ▸ 3D ▸ Superpose (`chemsuite/superpose`) fits rows onto a row or a protein's ligand by MCS or a core, O3A, shape, shape + features (RDKit's `rdShapeAlign`) or field (our own Gaussian ESP overlap), keeps each row's best conformer and its scores, and the Browser shows the reference. Similarity Search carries the 3D methods beside the 2D ones (`similarity/shape3d.py`). |
-| 3D pharmacophore screen (the table side) | **Next, and the only part of the pharmacophore work still unplanned.** The engine, the store, the drawing, building and editing are done in the viewer (§7a 2, phases H0–H3); [PHARMACOPHORE_PLAN.md](PHARMACOPHORE_PLAN.md) names "the table and library screen" as **the next project**, deliberately outside H0–H6: screen the table or a library file by point alignment over each row's conformers, keeping the fit score and the aligned pose, as a method in Similarity Search. H5 scores one ligand, a row's conformers or a docking run's poses inside the viewer; it is not the table screen. |
+| 3D pharmacophore screen (the table side) | **Next, and the only part of the pharmacophore work still unplanned.** The engine, the store, the drawing, building and editing are done in the viewer (§7a 2, phases H0–H3); [PHARMACOPHORE_PLAN.md](PHARMACOPHORE_PLAN.md) names "the table and library screen" as **the next project**, deliberately outside H0–H6: screen the table or a library file by point alignment over each row's conformers, keeping the fit score and the aligned pose. Since 2026-12-21 it has a place waiting for it: **Chemistry ▸ Similarity ▸ Pharmacophore ▸**, which holds Gobbi 2D… today and is where the 3D screen goes. H5 scores one ligand, a row's conformers or a docking run's poses inside the viewer; it is not the table screen. |
 | External data: PubChem, ChEMBL, vendors, SureChEMBL patents, Open Reaction Database, SQL | **Not started.** Nothing in the tree talks to any of them. The SQL half has an approved plan — [DATABASE_PLAN.md](DATABASE_PLAN.md), File ▸ Import from Database, read-only DB-API 2.0, approved 2026-11-12 — and is the piece to build first. Network access stays off by default under policy; plain HTTPS REST calls, not MolManager's client libraries. |
 | Retrosynthesis | **Done:** Chemistry ▸ Retrosynthesis… and the Routes panel on `chemsuite/retro/` (`config`, `download`, `routes`, `runner`, `worker`), AiZynthFinder through its own interpreter with its path in Settings ([RETRO_PLAN.md](RETRO_PLAN.md)). |
 | Sketcher | **Done** ([SKETCHER_PLAN.md](SKETCHER_PLAN.md)): `chemsuite/sketch/` (layout, geometry, stereo, valence, abbreviations, templates, reactions, CTfile I/O) with `app/sketcher/` and Tools ▸ Sketcher…, non-modal, editing a structure cell in place (a cell's Edit in Sketcher…), drawing a query for structure search, and adding compounds. Original code; Ketcher's rules as a cited reference only. |
@@ -253,8 +253,8 @@ says where it stands and, when it is built, where it lives.
 
 | Feature | Notes |
 |---|---|
-| ~~hERG and metabolic clearance~~ | **Moved to the base install and done, 2026-12-04** (planned and built 2026-12-03, both models fitted and shipped 2026-12-04) — see [ADMET_PLAN.md](ADMET_PLAN.md). `chemsuite/admet/` with Chemistry ▸ Calculate ▸ ADMET…, on the same pattern as permeability: `.csqm` archives fitted by `chemsuite/qsar` and applied in numpy. Both are **classifications** (CC BY 4.0 data for hERG), for unrelated reasons: clearance because 31% of the public values sit on the assay's lower limit, and hERG — refitted as a class on 2026-12-04, having first shipped as a pIC50 — because its 21,313 values span only 0.87 log against the ~0.5 log that pooled hERG IC50 repeats to, so the regression's 0.44-log error was a 2.8-fold error in IC50. It is cut *strictly above* pIC50 5.0, which puts the 14% of censored "above 10 µM" rows on the Clear side; the plan had rejected a `>=` cut for mislabeling exactly those. The shipped-model machinery and the dialog now live once, in `chemsuite/qsar/shipped.py` and `chemsuite/tools/qsar/endpoint_dialog.py`, with permeability moved onto them. **Owed a tidy:** the menu now shows both Permeability… and ADMET…, which is odd since permeability is also ADMET; folding permeability's two endpoints into the one dialog is a small follow-up the shared dialog already allows. Both ship on the `descriptors` pool, which beat the fingerprint pool on clearance and tied it on hERG: **hERG** is a random forest at ROC-AUC 0.853 out of fold (balanced accuracy 0.769, MCC 0.542), and **clearance** is support vectors at ROC-AUC 0.812. hERG is fitted at the `quick` budget and **the budget question is now closed** (2026-12-06): `quick` measured 653.5 min on this pool, so `standard`'s 2,489 fits are days rather than an overnight, and clearance got nothing measurable from the same step up. Plasma protein binding, blood-brain barrier and Ames are the next endpoints, and rat clearance and measured solubility at pH 6.8 come almost free from the file already pinned. |
-| ~~Permeability models~~ | **Moved to the base install, 2026-11-25, and done** — see §7.0d and [PERMEABILITY_PLAN.md](PERMEABILITY_PLAN.md). `chemsuite/permeability/` with Chemistry ▸ Calculate ▸ Permeability…: neither chemprop nor torch, `.csqm` archives fitted by `chemsuite/qsar` and applied in numpy. pKa was already done (§7.0e). |
+| ~~hERG and metabolic clearance~~ | **Dropped from the project, 2026-12-21.** Built and shipped 2026-12-04 (`chemsuite/admet/`, Chemistry ▸ Calculate ▸ ADMET…), then removed at the user's decision: the package, its tool, its tests, its training scripts and `ADMET_PLAN.md` are gone from the repository and the two `.csqm` models no longer ship. The fitted models, the curation and training scripts and the plan are kept locally in `samples/admet/`, and everything is recoverable from git history. |
+| ~~Permeability models~~ | **Dropped from the project, 2026-12-21**, with ADMET and for the same reason. Built and shipped 2026-11-25 (`chemsuite/permeability/`, Chemistry ▸ Calculate ▸ Permeability…); the package, its tool, its tests, its scripts and `PERMEABILITY_PLAN.md` are gone and the Caco-2 and MDCK models no longer ship. Kept locally in `samples/permeability/`. The Permeability endpoint kind went out of the Design ▸ Generate objective grid with it. |
 | Protein viewer and editor, sequence alignment, docking, preparation, MD simulation | Phased in **§7a** below. Done: the viewer, editing's first pass, preparation (P0–P4, loops L0–L2), minimization (M0–M5a), alignment and MSA (A0–A6), docking's first pass, pharmacophores H0–H3, MD's engine (D0), runs in the app (D1), playing them (D2), restraints from a selection (D3), analyzing them (D4), checkpoints with the GPU per run (D5) and the measures a chemist picks (Trajectory Analysis T1, [MD_ANALYSIS_PLAN.md](MD_ANALYSIS_PLAN.md)). Still open: PLIF across poses, pocket detection and druggability, Gnina, covalent docking, the rest of editing, **the rest of MD (§7a 5, D6)** and **free energy (§7a 6)**. |
 
 ---
@@ -647,30 +647,19 @@ rule-based enumerator of metabolite *structures* run as an external Java tool. T
 that scores atoms on a graph: no external tool, no new runtime dependency, and no generated
 structures — metabolite structure generation stays out of scope.
 
-### 7.0d Permeability, in the base install (added 2026-11-25)
+### 7.0d Permeability, in the base install (added 2026-11-25, dropped 2026-12-21)
 
-Chemistry ▸ Calculate ▸ Permeability… predicts two endpoints — Caco-2 log Papp and the
-MDR1-MDCK efflux ratio — each with a conformal interval and an applicability-domain flag. Full
-design, data licences, measured accuracy and the open questions:
-[PERMEABILITY_PLAN.md](PERMEABILITY_PLAN.md).
-
-**This closes the chemprop question.** The endpoint's state of the art is boosted trees over
-descriptors — the TDC Caco-2 leader is AutoML over descriptors, and the Feb-2026 leaderboard
-audit found leakage in several entries that beat them — so there is nothing for a D-MPNN to
-add at these set sizes, and torch stays out of the app. The models are `.csqm` archives fitted
-by `chemsuite/qsar`, chemsuite's own engine, and applied in numpy with no scikit-learn at run
-time. This also settles the open question about the "(est.)" descriptors.
-
-**What the bake-off settled (2026-11-25).** Measured out of fold on scaffold splits, with the
-numbers in the plan: fingerprints are **out** (103 descriptors beat descriptors plus 2,048
-Morgan counts on MDCK, 0.370 against 0.380 MAE, and tie on Caco-2); the **3D arm is closed**
-(+0.016 log on MDCK, 0.000 on Caco-2 — far under the assay's own 0.3–0.5 scatter, so no
-Uni-Mol head and no second 84 MB of weights); **PAMPA is held back** (ROC-AUC 0.740 but
-balanced accuracy 0.570 on data that is 85% permeable, so it ranks a series without reliably
-calling a compound); and **Caco-2 is data-limited** — three pools and three estimators give
-identical scores, so the Esaki 2024 ChEMBL curation (+1,661 entries) is the next lever, not
-more tuning. The `pka` arm was abandoned on measured cost, about 60 CPU-seconds per molecule,
-which the plan records along with how to settle its accuracy later.
+Built and shipped as planned on 2026-11-25 — Chemistry ▸ Calculate ▸ Permeability… over Caco-2
+log Papp and the MDR1-MDCK efflux ratio, each with a conformal interval and an
+applicability-domain flag — and **dropped from the project on 2026-12-21** at the user's
+decision, together with ADMET (Tier 3 above). `chemsuite/permeability/`, its tool, its tests,
+its curation and training scripts and `PERMEABILITY_PLAN.md` are out of the repository, the two
+`.csqm` archives no longer ship, and the shipped-endpoint machinery they alone used
+(`chemsuite/qsar/shipped.py`, `chemsuite/tools/qsar/endpoint_dialog.py`) went with them. The
+models, scripts and plan are kept locally in `samples/permeability/`; git history holds the
+rest. What the work settled — that boosted trees over descriptors beat a D-MPNN at these set
+sizes, so **torch stays out of the app** — still stands and is why no neural endpoint is
+planned.
 
 ### 7.0i High priority: generative design with REINVENT4 (added 2026-11-30)
 
@@ -689,7 +678,7 @@ AiZynthFinder's data does. The `openeye` extra (proprietary, ROCS) and the `isim
 
 **Why it fits this app rather than the reverse.** REINVENT has the generators (Mol2Mol,
 LibInvent, LinkInvent, Pepinvent, de novo); chemsuite has the objectives — the `qsar` `.csqm`
-zoo applied in numpy at ~13 ms a row, permeability, Uni-pKa, sites of metabolism, descriptors,
+zoo applied in numpy at ~13 ms a row, Uni-pKa, sites of metabolism, descriptors,
 alerts, medchem filters, and Vina with meeko. REINVENT's `ExternalProcess` component takes
 SMILES on stdin and JSON on stdout, so all of that scores an RL run **in chemsuite's own
 interpreter**: torch stays out of the app, GPL code stays out of REINVENT's environment, and
@@ -734,7 +723,7 @@ sampling through `chemsuite/generate`, repeatable as `scripts/review/generate_ch
 
 **Phase 2 done 2026-12-01: chemsuite is the objective** ([generate/phase2.md](generate/phase2.md)).
 `generate/objective.py` computes an endpoint from a bare SMILES — any descriptor-catalog key, a
-project's `.csqm` model, the shipped permeability models, an alert set's count — and applies
+project's `.csqm` model, an alert set's count — and applies
 `analysis/mpo.py`'s own `Desirability` to it; `generate/score.py` is the scorer REINVENT runs in
 chemsuite's interpreter; `generate/stage.py` writes the staged-learning config, with chemsuite as
 **one ordinary `ExternalProcess` component** so REINVENT's own components can sit beside it. A
@@ -751,7 +740,7 @@ with every key the objective names.
 
 **Phase 3 done 2026-12-02: Design ▸ Optimize… and the Campaign pane**
 ([generate/phase3.md](generate/phase3.md)). A chemist builds an objective in the dialog's own grid
-— one row per endpoint, a descriptor, a `.csqm` model, a permeability model or an alert set, each
+— one row per endpoint, a descriptor, a `.csqm` model or an alert set, each
 with the MPO dialog's desirability curve and weight — picks a generator, steps and batch, and
 watches the score climb in the **Campaign** pane. `generate/learn.py` reads REINVENT's own
 per-step log line (which the worker has forwarded since phase 1) for the curve and its summary CSV

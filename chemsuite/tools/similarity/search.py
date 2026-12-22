@@ -13,8 +13,16 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Similarity Search: the table's rows, or a library file, scored against one or more
-references by fingerprints, pharmacophores, substructure and 3D shape (``chemsuite.similarity``).
+"""Similarity searches: the table's rows, or a library file, scored against one or more
+references (``chemsuite.similarity``).
+
+Each way of comparing molecules has a dialog of its own in Chemistry ▸ Similarity (2026-12-21,
+in place of the one combined Search… dialog): Fingerprint, Pharmacophore ▸ Gobbi 2D,
+Substructure and 3D Shape. Everything but the method is the same for all of them, so
+:class:`SearchDialog` holds it — the references, which rows or which library file, the pose
+column and the file screen — and each subclass names the :mod:`.methods` panel that fills its
+Method section. A dialog runs one method, so there is no consensus column; the methods are
+still combined in one run from the engine's side, which :mod:`chemsuite.similarity` keeps.
 """
 
 from __future__ import annotations
@@ -49,7 +57,13 @@ from chemsuite.tools.shared.poses import (
     reference_asset,
 )
 
-from .methods import Methods
+from .methods import (
+    FingerprintPanel,
+    MethodPanel,
+    PharmacophorePanel,
+    ShapePanel,
+    SubstructurePanel,
+)
 from .references import Entry, References
 
 TABLE, FILE = "table", "file"
@@ -57,12 +71,24 @@ TABLE, FILE = "table", "file"
 POOL_MIN_ROWS = 20
 FILE_FILTER = read_filter(reactions=False) + ";;All files (*)"
 
-_last: dict | None = None  # the settings of the last run, remembered for the session
+#: the settings of each dialog's last run, remembered for the session, by title
+_last: dict[str, dict] = {}
 
 
-class SimilarityDialog(ToolDialog):
+class SearchDialog(ToolDialog):
+    """One method's search: the rows or a library file, scored against the references.
+
+    A subclass names the dialog (:attr:`label`) and the panel that fills its Method section
+    (:attr:`panel`).
+    """
+
+    #: the window title, and the undo label the written columns are grouped under
+    label = ""
+    #: the method panel class (:class:`chemsuite.tools.similarity.methods.MethodPanel`)
+    panel: type[MethodPanel] = MethodPanel
+
     def __init__(self, ctx: ToolContext) -> None:
-        super().__init__(ctx.parent, "Similarity Search", guide="similarity-search")
+        super().__init__(ctx.parent, self.label, guide="similarity-search")
         self.ctx = ctx
 
         inputs = self.inputs = self.section("Input")
@@ -97,7 +123,7 @@ class SimilarityDialog(ToolDialog):
         method = self.section("Method")
         output = self.output = self.section("Output")
         more = self.more = self.section("More Options", collapsed=True)
-        self.methods = Methods(method, more)
+        self.methods = self.panel(method, more)
 
         self.sort = QCheckBox("Most similar first")
         self.sort.setChecked(True)
@@ -155,8 +181,9 @@ class SimilarityDialog(ToolDialog):
             help="Keep only compounds whose fingerprint similarity reaches this.",
         )
 
-        if _last is not None:
-            self._restore(_last)
+        remembered = _last.get(self.label)
+        if remembered is not None:
+            self._restore(remembered)
         self.where.changed.connect(lambda _k: self._update())
         self.structure.currentIndexChanged.connect(lambda _i: self._update())
         self.poses.toggled.connect(lambda _on: self._update())
@@ -222,8 +249,6 @@ class SimilarityDialog(ToolDialog):
         problem = problem or self.refs.problem()
         if problem:
             return problem
-        if not self.methods.count():
-            return "Choose at least one method."
         try:
             search = self.search()
             sm.check_references(self.refs.references(self.targets()), search)
@@ -251,9 +276,8 @@ class SimilarityDialog(ToolDialog):
 
     # -- running ------------------------------------------------------------------------------
     def run(self):
-        global _last
         search = self.search()
-        _last = {
+        _last[self.label] = {
             "search": search,
             "fuse": self.refs.chosen_fusion(),
             "sort": self.sort.isChecked(),
@@ -340,7 +364,7 @@ class SimilarityDialog(ToolDialog):
         if not results:
             ctx.show_message("Nothing was scored")
             return
-        written = ctx.apply_results(results, label="Similarity search", extra_ops=extra)
+        written = ctx.apply_results(results, label=self.label, extra_ops=extra)
         ranked, values = ranking(scores, search)
         message = f"Scored {plural(int(np.isfinite(values).sum()), 'row')}"
         if ranked in written:
@@ -384,3 +408,23 @@ class SimilarityDialog(ToolDialog):
 
         # progress is through the file, not a count of molecules
         return ctx.run(f"Screening {path.name}…", work, done, keep_partial=True, counted=False)
+
+
+class FingerprintSearchDialog(SearchDialog):
+    label = "Fingerprint Search"
+    panel = FingerprintPanel
+
+
+class PharmacophoreSearchDialog(SearchDialog):
+    label = "Pharmacophore Search"
+    panel = PharmacophorePanel
+
+
+class SubstructureSearchDialog(SearchDialog):
+    label = "Substructure Search"
+    panel = SubstructurePanel
+
+
+class ShapeSearchDialog(SearchDialog):
+    label = "3D Shape Search"
+    panel = ShapePanel

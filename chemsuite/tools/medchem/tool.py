@@ -48,7 +48,7 @@ TOOLS = (
         open=_dialog("golden_triangle"),
         requires=("rdkit",),
         needs_structures=True,
-        tip="MW against logP, with the region favoured for permeability and clearance.",
+        tip="MW against logP, with the region favored for permeability and clearance.",
     ),
     Tool(
         id="lipe",

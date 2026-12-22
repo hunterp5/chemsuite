@@ -13,16 +13,20 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The Method section of Similarity Search: one row per family of methods, each switched on
-by its box, with its settings in More Options; and what they make, an engine ``Search``."""
+"""The Method section of each similarity search: one panel per way of comparing molecules.
+
+Each search method has a dialog of its own in Chemistry ▸ Similarity (2026-12-21), so a panel
+here fills one dialog's Method section and its More Options, and makes the engine's single
+:class:`~chemsuite.similarity.model.Method`. The references, the rows, the file screen and the
+output are the same for all of them and live in :mod:`.search`.
+"""
 
 from __future__ import annotations
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QSpinBox
+from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QSpinBox
 
 from chemsuite.analysis.fingerprints import ASYMMETRIC_METRICS, DEFAULT_KIND, KINDS, METRICS
-from chemsuite.app.widgets.dialogs import inline
 from chemsuite.similarity import model as sm
 
 SUBSTRUCTURES = {
@@ -31,6 +35,7 @@ SUBSTRUCTURES = {
     sm.GENERIC_SCAFFOLD: "Same Generic Scaffold",
 }
 SHAPES = {sm.SHAPE: "Shape", sm.COLOR: "Shape + Features", sm.FIELD: "Field + Shape"}
+#: the Gobbi 2D pharmacophore fingerprint, which the Pharmacophore dialog searches with
 PHARMACOPHORE = "pharm2d"
 
 
@@ -49,87 +54,233 @@ def _weight() -> QDoubleSpinBox:
     return box
 
 
-class Methods(QObject):
-    """The method rows (in *section*) and their settings (in *more*, folded)."""
+class MethodPanel(QObject):
+    """One method's settings: its own rows in *section*, the rest in *more* (folded).
+
+    A subclass builds its rows in :meth:`_build`, answers :meth:`method` with what the engine
+    takes, and reads a remembered one back in :meth:`_restore`.
+    """
 
     changed = Signal()
 
     def __init__(self, section, more) -> None:
         super().__init__(section)
         self.section, self.more = section, more
+        self._build()
+        self._update()
 
-        self.use_fingerprint = QCheckBox()
-        self.use_fingerprint.setChecked(True)
+    # -- what a subclass provides -------------------------------------------------------------
+    def _build(self) -> None:
+        """Add the panel's rows to its section (and to More Options)."""
+        raise NotImplementedError
+
+    def method(self) -> sm.Method:
+        """What the rows describe (raises ``ValueError`` on settings the engine refuses)."""
+        raise NotImplementedError
+
+    def _restore(self, method: sm.Method) -> None:
+        """Show *method*'s own settings again (the shared ones are read here)."""
+
+    def has_3d(self) -> bool:
+        """Whether the method superposes in 3D, so poses can be kept."""
+        return False
+
+    def prefilter(self) -> int:
+        """How many rows the fingerprint ranking passes on to an expensive method (0: all)."""
+        return 0
+
+    # -- the search ---------------------------------------------------------------------------
+    def search(self, fuse: str) -> sm.Search:
+        """The search the dialog will run. One method, so there is no consensus to combine."""
+        return sm.Search((self.method(),), fuse=fuse, consensus=sm.NONE, prefilter=self.prefilter())
+
+    def set_search(self, search: sm.Search) -> None:
+        """Show the settings of a search remembered from the last run."""
+        self._restore(search.methods[0])
+        self._update()
+
+    # -- shared rows ----------------------------------------------------------------------------
+    def _prefilter_row(self) -> QSpinBox:
+        """How many rows go on to a method that costs seconds each."""
+        self.prefilter_rows = QSpinBox()
+        self.prefilter_rows.setRange(0, 1_000_000)
+        self.prefilter_rows.setSpecialValueText("Every row")
+        self.prefilter_rows.setValue(500)
+        self.more.row(
+            "Prefilter",
+            self.prefilter_rows,
+            help="This method takes seconds a row, so it scores only this many rows, the ones "
+            "an ECFP4 fingerprint ranks best; the rest are left blank.",
+        )
+        self._follow(self.prefilter_rows)
+        return self.prefilter_rows
+
+    # -- plumbing ---------------------------------------------------------------------------
+    def _follow(self, *widgets) -> None:
+        """Report a change of each widget, and follow a combo with :meth:`_update`."""
+        for widget in widgets:
+            if isinstance(widget, QComboBox):
+                widget.currentIndexChanged.connect(lambda _i: self._update())
+            else:
+                widget.valueChanged.connect(lambda _v: self.changed.emit())
+
+    def _update(self) -> None:
+        self._follow_settings()
+        self.changed.emit()
+
+    def _follow_settings(self) -> None:
+        """Show the settings the chosen method has; a panel with settings overrides this."""
+
+
+class MetricPanel(MethodPanel):
+    """A fingerprint panel: the metric row, Tversky's weights, and the method they make.
+
+    The fingerprint itself is the subclass's (:meth:`fingerprint`): Fingerprint Search offers
+    every listed kind, Pharmacophore Search searches with Gobbi's alone.
+    """
+
+    def _metric_row(self, *, help: str) -> QComboBox:
+        """A similarity metric, with Tversky's weights in More Options."""
+        self.metric = _combo({**METRICS, **ASYMMETRIC_METRICS})
+        self.section.row("Similarity", self.metric, help=help)
+        self.alpha = _weight()
+        self.alpha.setValue(0.5)
+        self.more.row(
+            "Tversky α", self.alpha, help="The weight of the bits only the reference has."
+        )
+        self.beta = _weight()
+        self.beta.setValue(0.5)
+        self.more.row("Tversky β", self.beta, help="The weight of the bits only the row has.")
+        self._follow(self.metric)
+        self._follow(self.alpha, self.beta)
+        return self.metric
+
+    def fingerprint(self) -> str:
+        """Which fingerprint the rows are compared by."""
+        raise NotImplementedError
+
+    def method(self) -> sm.Method:
+        return sm.Method(
+            kind=sm.FINGERPRINT,
+            fingerprint=self.fingerprint(),
+            metric=self.metric.currentData(),
+            alpha=self.alpha.value(),
+            beta=self.beta.value(),
+        )
+
+    def _restore(self, method: sm.Method) -> None:
+        self.metric.setCurrentIndex(max(0, self.metric.findData(method.metric)))
+        self.alpha.setValue(method.alpha)
+        self.beta.setValue(method.beta)
+
+    def _follow_settings(self) -> None:
+        tversky = self.metric.currentData() in ASYMMETRIC_METRICS
+        self.more.set_row_visible(self.alpha, tversky)
+        self.more.set_row_visible(self.beta, tversky)
+
+
+class FingerprintPanel(MetricPanel):
+    """Fingerprint similarity: a kind of fingerprint, compared by a metric."""
+
+    def _build(self) -> None:
         self.kind = QComboBox()
         for kind in (k for k in KINDS.values() if k.listed):
             self.kind.addItem(kind.title, kind.key)
             if kind.help:
                 self.kind.setItemData(self.kind.count() - 1, kind.help, Qt.ItemDataRole.ToolTipRole)
         self.kind.setCurrentIndex(self.kind.findData(DEFAULT_KIND))
-        section.row("Fingerprint", inline(self.use_fingerprint, self.kind, stretch=1))
-        self.metric = _combo({**METRICS, **ASYMMETRIC_METRICS})
-        section.row(
-            "Similarity",
-            self.metric,
+        self.section.row(
+            "Fingerprint",
+            self.kind,
+            help="Which bits each molecule is reduced to before the two are compared.",
+        )
+        self._follow(self.kind)
+        self._metric_row(
             help="Tanimoto, Dice and Cosine treat the row and the reference alike. Tversky "
             "weighs the bits only the reference has (α) and those only the row has (β), in "
-            "More Options: α 1, β 0 asks how much of the reference the row contains.",
+            "More Options: α 1, β 0 asks how much of the reference the row contains."
         )
-        self.use_pharmacophore = QCheckBox("Gobbi 2D pharmacophore")
-        section.row(
-            "Pharmacophore",
-            self.use_pharmacophore,
-            help="Pairs and triplets of donors, acceptors, charges, rings and hydrophobes and the "
-            "bonds between them, compared by Tanimoto.",
+
+    def fingerprint(self) -> str:
+        return str(self.kind.currentData())
+
+    def _restore(self, method: sm.Method) -> None:
+        super()._restore(method)
+        self.kind.setCurrentIndex(max(0, self.kind.findData(method.fingerprint)))
+
+
+class PharmacophorePanel(MetricPanel):
+    """The Gobbi 2D pharmacophore fingerprint: features and the bonds between them."""
+
+    def _build(self) -> None:
+        self._metric_row(
+            help="Tanimoto, Dice and Cosine treat the row and the reference alike. Tversky "
+            "weighs the features only the reference has (α) and those only the row has (β), in "
+            "More Options."
         )
-        self.use_substructure = QCheckBox()
+
+    def fingerprint(self) -> str:
+        return PHARMACOPHORE
+
+
+class SubstructurePanel(MethodPanel):
+    """What the two molecules share: their largest common substructure, or their scaffold."""
+
+    def _build(self) -> None:
         self.substructure = _combo(SUBSTRUCTURES)
-        section.row(
-            "Substructure",
-            inline(self.use_substructure, self.substructure, stretch=1),
+        self.section.row(
+            "Compare by",
+            self.substructure,
             help="Common Substructure: the largest substructure the two share, as a share of "
             "their heavy atoms (an atom Tanimoto). Same Scaffold: 1 when the Bemis–Murcko "
             "scaffolds are the same, else 0; the generic one ignores elements and bond orders.",
         )
-        self.use_3d = QCheckBox()
+        self._follow(self.substructure)
+        self.timeout = QSpinBox()
+        self.timeout.setRange(1, 600)
+        self.timeout.setSuffix(" s")
+        self.timeout.setValue(2)
+        self.more.row("MCS time limit", self.timeout, help="Per row: the best substructure so far.")
+        self._follow(self.timeout)
+        self._prefilter_row()
+
+    def method(self) -> sm.Method:
+        return sm.Method(kind=self.substructure.currentData(), mcs_timeout=self.timeout.value())
+
+    def _restore(self, method: sm.Method) -> None:
+        self.substructure.setCurrentIndex(max(0, self.substructure.findData(method.kind)))
+        self.timeout.setValue(method.mcs_timeout)
+
+    def prefilter(self) -> int:
+        return self.prefilter_rows.value() if self._expensive() else 0
+
+    def _expensive(self) -> bool:
+        return self.substructure.currentData() in sm.EXPENSIVE
+
+    def _follow_settings(self) -> None:
+        mcs = self.substructure.currentData() == sm.MCS
+        self.more.set_row_visible(self.timeout, mcs)
+        self.more.set_row_visible(self.prefilter_rows, self._expensive())
+
+
+class ShapePanel(MethodPanel):
+    """3D: each row superposed onto the reference and scored by the fit."""
+
+    def _build(self) -> None:
         self.shape = _combo(SHAPES)
-        section.row(
-            "3D",
-            inline(self.use_3d, self.shape, stretch=1),
+        self.section.row(
+            "Fit",
+            self.shape,
             help="Each row is superposed onto the reference (as Superpose does) and scored by "
             "the fit: shape overlap; shape plus donors, acceptors, rings and charges (0–2); or "
             "electrostatic field plus shape. The references must have 3D coordinates; a row "
             "with only 2D gets conformers first.",
         )
-        self.consensus = _combo(sm.CONSENSUS)
-        self.consensus.setCurrentIndex(self.consensus.findData("rank"))
-        section.row(
-            "Combine",
-            self.consensus,
-            help="None: each method's own column, no Consensus. Otherwise one Consensus score "
-            "from the methods: the mean of their scores (each on a 0–1 scale), the mean of their "
-            "rank among the rows, or the mean after stretching each method's scores to fill 0–1.",
-        )
-
-        self.prefilter = QSpinBox()
-        self.prefilter.setRange(0, 1_000_000)
-        self.prefilter.setSpecialValueText("Every row")
-        self.prefilter.setValue(500)
-        more.row(
-            "Prefilter",
-            self.prefilter,
-            help="The common substructure and 3D methods take seconds a row, so they score only "
-            "this many rows, the ones the fingerprint ranks best; the rest are left blank.",
-        )
-        self.timeout = QSpinBox()
-        self.timeout.setRange(1, 600)
-        self.timeout.setSuffix(" s")
-        self.timeout.setValue(2)
-        more.row("MCS time limit", self.timeout, help="Per row: the best substructure so far.")
+        self._follow(self.shape)
         self.conformers = QSpinBox()
         self.conformers.setRange(1, 300)
         self.conformers.setValue(30)
-        more.row(
+        self.more.row(
             "Conformers for 2D rows",
             self.conformers,
             help="Generated as Generate Conformers does (CONFORGE where installed, else ETKDG); "
@@ -137,129 +288,42 @@ class Methods(QObject):
         )
         self.color_weight = _weight()
         self.color_weight.setValue(0.5)
-        more.row(
+        self.more.row(
             "Feature weight",
             self.color_weight,
             help="The share of the features in the fit: 0 is shape only, 1 features only.",
         )
         self.field_weight = _weight()
         self.field_weight.setValue(0.5)
-        more.row(
+        self.more.row(
             "Field weight",
             self.field_weight,
             help="The share of the field in the fit: 0 is shape only, 1 field only.",
         )
-        self.alpha = _weight()
-        self.alpha.setValue(0.5)
-        more.row("Tversky α", self.alpha, help="The weight of the bits only the reference has.")
-        self.beta = _weight()
-        self.beta.setValue(0.5)
-        more.row("Tversky β", self.beta, help="The weight of the bits only the row has.")
+        self._follow(self.conformers, self.color_weight, self.field_weight)
+        self._prefilter_row()
 
-        for box in (self.use_fingerprint, self.use_pharmacophore, self.use_substructure,
-                    self.use_3d):  # fmt: skip
-            box.toggled.connect(lambda _on: self._update())
-        for combo in (self.kind, self.metric, self.substructure, self.shape, self.consensus):
-            combo.currentIndexChanged.connect(lambda _i: self._update())
-        for spin in (self.prefilter, self.timeout, self.conformers, self.color_weight,
-                     self.field_weight, self.alpha, self.beta):  # fmt: skip
-            spin.valueChanged.connect(lambda _v: self.changed.emit())
-        self._update()
-
-    # -- what is chosen -----------------------------------------------------------------------
-    def kinds(self) -> list[str]:
-        """The chosen methods' kinds, in the order their columns come (the first is primary)."""
-        out = []
-        if self.use_fingerprint.isChecked() or self.use_pharmacophore.isChecked():
-            out.append(sm.FINGERPRINT)
-        if self.use_substructure.isChecked():
-            out.append(self.substructure.currentData())
-        if self.use_3d.isChecked():
-            out.append(self.shape.currentData())
-        return out
-
-    def methods(self) -> tuple[sm.Method, ...]:
-        """The chosen methods as the engine takes them (raises ``ValueError`` on bad settings)."""
-        out = []
-        if self.use_fingerprint.isChecked():
-            out.append(self._method(sm.FINGERPRINT, self.kind.currentData(),
-                                    self.metric.currentData()))  # fmt: skip
-        if self.use_pharmacophore.isChecked():
-            out.append(self._method(sm.FINGERPRINT, PHARMACOPHORE, "tanimoto"))
-        if self.use_substructure.isChecked():
-            out.append(self._method(self.substructure.currentData()))
-        if self.use_3d.isChecked():
-            out.append(self._method(self.shape.currentData()))
-        return tuple(out)
-
-    def _method(self, kind: str, fingerprint: str = DEFAULT_KIND, metric: str = "tanimoto"):
+    def method(self) -> sm.Method:
         return sm.Method(
-            kind=kind,
-            fingerprint=fingerprint,
-            metric=metric,
-            alpha=self.alpha.value(),
-            beta=self.beta.value(),
-            mcs_timeout=self.timeout.value(),
+            kind=self.shape.currentData(),
             conformers=self.conformers.value(),
             color_weight=self.color_weight.value(),
             field_weight=self.field_weight.value(),
         )
 
-    def search(self, fuse: str) -> sm.Search:
-        """The search the rows describe (raises ``ValueError`` when it cannot be run)."""
-        return sm.Search(self.methods(), fuse=fuse, consensus=self.consensus.currentData(),
-                         prefilter=self.prefilter.value())  # fmt: skip
+    def _restore(self, method: sm.Method) -> None:
+        self.shape.setCurrentIndex(max(0, self.shape.findData(method.kind)))
+        self.conformers.setValue(method.conformers)
+        self.color_weight.setValue(method.color_weight)
+        self.field_weight.setValue(method.field_weight)
 
     def has_3d(self) -> bool:
-        return self.use_3d.isChecked()
+        return True
 
-    def count(self) -> int:
-        boxes = (self.use_fingerprint, self.use_pharmacophore, self.use_substructure, self.use_3d)
-        return sum(b.isChecked() for b in boxes)
+    def prefilter(self) -> int:
+        return self.prefilter_rows.value()
 
-    def set_search(self, search: sm.Search) -> None:
-        """Show *search*'s methods and settings (a search remembered from the last run)."""
-        kinds = {m.kind for m in search.methods}
-        prints = [m for m in search.methods if m.kind == sm.FINGERPRINT]
-        plain = [m for m in prints if m.fingerprint != PHARMACOPHORE]
-        self.use_fingerprint.setChecked(bool(plain))
-        if plain:
-            self.kind.setCurrentIndex(max(0, self.kind.findData(plain[0].fingerprint)))
-            self.metric.setCurrentIndex(max(0, self.metric.findData(plain[0].metric)))
-        self.use_pharmacophore.setChecked(any(m.fingerprint == PHARMACOPHORE for m in prints))
-        found = kinds & set(SUBSTRUCTURES)
-        self.use_substructure.setChecked(bool(found))
-        if found:
-            self.substructure.setCurrentIndex(self.substructure.findData(found.pop()))
-        found = kinds & set(SHAPES)
-        self.use_3d.setChecked(bool(found))
-        if found:
-            self.shape.setCurrentIndex(self.shape.findData(found.pop()))
-        self.consensus.setCurrentIndex(max(0, self.consensus.findData(search.consensus)))
-        self.prefilter.setValue(search.prefilter)
-        first = search.methods[0]
-        self.timeout.setValue(first.mcs_timeout)
-        self.conformers.setValue(first.conformers)
-        self.color_weight.setValue(first.color_weight)
-        self.field_weight.setValue(first.field_weight)
-        self.alpha.setValue(first.alpha)
-        self.beta.setValue(first.beta)
-
-    def _update(self) -> None:
-        fingerprint = self.use_fingerprint.isChecked()
-        kinds = set(self.kinds())
-        tversky = fingerprint and self.metric.currentData() in ASYMMETRIC_METRICS
-        self.kind.setEnabled(fingerprint)
-        self.substructure.setEnabled(self.use_substructure.isChecked())
-        self.shape.setEnabled(self.use_3d.isChecked())
-        self.section.set_row_visible(self.metric, fingerprint)
-        self.section.set_row_visible(self.consensus, self.count() > 1)
-        more = self.more
-        more.set_row_visible(self.prefilter, bool(kinds & sm.EXPENSIVE))
-        more.set_row_visible(self.timeout, sm.MCS in kinds)
-        more.set_row_visible(self.conformers, bool(kinds & sm.THREE_D))
-        more.set_row_visible(self.color_weight, sm.COLOR in kinds)
-        more.set_row_visible(self.field_weight, sm.FIELD in kinds)
-        more.set_row_visible(self.alpha, tversky)
-        more.set_row_visible(self.beta, tversky)
-        self.changed.emit()
+    def _follow_settings(self) -> None:
+        kind = self.shape.currentData()
+        self.more.set_row_visible(self.color_weight, kind == sm.COLOR)
+        self.more.set_row_visible(self.field_weight, kind == sm.FIELD)

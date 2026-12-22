@@ -27,10 +27,10 @@ SMILES = ["CCO", "CCCO", "CCCCO", "c1ccccc1", "Cc1ccccc1", "CCc1ccccc1", "c1ccnc
 
 @pytest.fixture(autouse=True)
 def fresh_settings(monkeypatch):
-    """Similarity Search remembers the last run's settings; each test starts without them."""
+    """Each search dialog remembers its own last run; every test starts without them."""
     from chemsuite.tools.similarity import search
 
-    monkeypatch.setattr(search, "_last", None)
+    monkeypatch.setattr(search, "_last", {})
 
 
 @pytest.fixture
@@ -69,7 +69,7 @@ def _run(dialog, qtbot):
 def test_similarity_to_a_structure(chem, qtbot) -> None:
     table = chem.workspace.table
     chem.view.setCurrentIndex(chem.workspace.model.index(1, 0))
-    dialog = chem.open_tool("similarity")
+    dialog = chem.open_tool("similarity_fingerprint")
     assert [e.name for e in dialog.refs.entries()] == ["C1"]  # the current row
     assert dialog.primary.text() == "Compare 9 Rows"
     assert not dialog.refs.section.is_row_visible(dialog.refs.fuse)  # one reference
@@ -81,11 +81,11 @@ def test_similarity_to_a_structure(chem, qtbot) -> None:
     assert "Nearest Reference" not in table and "Consensus" not in table
     assert chem.workspace.selection.as_array().tolist() == [int(table.oids[1])]
     assert table.sort_keys[0] == ("ECFP4 Tanimoto", False)
-    assert table.history.undo_label == "Similarity search"
+    assert table.history.undo_label == "Fingerprint Search"
 
 
 def test_references_are_added_typed_and_removed(chem) -> None:
-    dialog = chem.open_tool("similarity")
+    dialog = chem.open_tool("similarity_fingerprint")
     refs = dialog.refs
     assert not refs.entries() and "Add a reference" in dialog.status.text()
     refs.smiles.setText("not smiles")
@@ -106,7 +106,7 @@ def test_references_are_added_typed_and_removed(chem) -> None:
 def test_similarity_to_the_selected_rows(chem, qtbot) -> None:
     table = chem.workspace.table
     chem.workspace.selection.set(table.oids[[0, 3]].tolist(), "test")
-    dialog = chem.open_tool("similarity")
+    dialog = chem.open_tool("similarity_fingerprint")
     assert dialog.refs.source.buttons["selection"].text() == "Selected Rows (2)"
     dialog.refs.source.set_value("selection")
     assert not dialog.refs.section.is_row_visible(dialog.refs.list)
@@ -129,7 +129,7 @@ def test_similarity_to_the_selected_rows(chem, qtbot) -> None:
 def test_unfused_references_score_side_by_side(chem, qtbot) -> None:
     table = chem.workspace.table
     chem.view.setCurrentIndex(chem.workspace.model.index(1, 0))
-    dialog = chem.open_tool("similarity")
+    dialog = chem.open_tool("similarity_fingerprint")
     dialog.refs.smiles.setText("CCO")
     dialog.refs.add_button.click()
     assert dialog.refs.fusion() == "none"
@@ -138,7 +138,7 @@ def test_unfused_references_score_side_by_side(chem, qtbot) -> None:
         assert name in table
     assert "ECFP4 Tanimoto" not in table and "Nearest Reference" not in table
     assert table.sort_keys[0] == ("ECFP4 Tanimoto (C1)", False)
-    again = chem.open_tool("similarity")  # it was never picked, so it follows the count
+    again = chem.open_tool("similarity_fingerprint")  # it was never picked, so it follows the count
     assert again.refs.chosen_fusion() is None
     again.reject()
 
@@ -149,7 +149,7 @@ def test_unfused_takes_a_handful_of_references(chem, monkeypatch) -> None:
     monkeypatch.setattr(references, "MAX_UNFUSED", 3)
     table = chem.workspace.table
     chem.workspace.selection.set(table.oids.tolist(), "test")  # every row: more than 3
-    dialog = chem.open_tool("similarity")
+    dialog = chem.open_tool("similarity_fingerprint")
     dialog.refs.source.set_value("selection")
     assert dialog.refs.fusion() == "max" and not dialog.refs.problem()  # too many: Best
     dialog.refs.set_fusion("none")
@@ -159,7 +159,7 @@ def test_unfused_takes_a_handful_of_references(chem, monkeypatch) -> None:
 
 def test_empty_sections_are_left_out(chem, qtbot) -> None:
     chem.view.setCurrentIndex(chem.workspace.model.index(4, 0))
-    dialog = chem.open_tool("similarity")
+    dialog = chem.open_tool("similarity_fingerprint")
     assert dialog.methods.section.is_row_visible(dialog.methods.metric)
     assert not dialog.more.isVisibleTo(dialog)  # ECFP4 Tanimoto has nothing more to set
     assert dialog.output.isVisibleTo(dialog)
@@ -170,41 +170,51 @@ def test_empty_sections_are_left_out(chem, qtbot) -> None:
     dialog.reject()
 
 
-def test_combine_none_keeps_each_method_apart(chem, qtbot) -> None:
+def test_each_method_is_its_own_dialog(chem, qtbot) -> None:
+    """One method a dialog: its own column, no Consensus, and its own remembered settings."""
     table = chem.workspace.table
     chem.view.setCurrentIndex(chem.workspace.model.index(4, 0))  # toluene
-    dialog = chem.open_tool("similarity")
-    methods = dialog.methods
-    assert methods.consensus.currentData() == "rank"
-    methods.use_pharmacophore.setChecked(True)
-    methods.consensus.setCurrentIndex(methods.consensus.findData("none"))
+    dialog = chem.open_tool("similarity_pharm2d")
+    assert dialog.windowTitle() == "Pharmacophore Search"
+    assert dialog.methods.metric.currentData() == "tanimoto"
     _run(dialog, qtbot)
-    assert "ECFP4 Tanimoto" in table and "Pharmacophore 2D Tanimoto" in table
-    assert "Consensus" not in table
-    assert table.sort_keys[0] == ("ECFP4 Tanimoto", False)  # by the first method
-    again = chem.open_tool("similarity")
-    assert again.methods.consensus.currentData() == "none"
+    assert "Pharmacophore 2D Tanimoto" in table
+    assert "ECFP4 Tanimoto" not in table and "Consensus" not in table
+    assert table.sort_keys[0] == ("Pharmacophore 2D Tanimoto", False)
+    assert table.history.undo_label == "Pharmacophore Search"
+    # Another metric is another column, and the dialog opens on what it was last run with.
+    chem.view.setCurrentIndex(chem.workspace.model.index(4, 0))  # the run sorted the table
+    dialog = chem.open_tool("similarity_pharm2d")
+    dialog.methods.metric.setCurrentIndex(dialog.methods.metric.findData("dice"))
+    _run(dialog, qtbot)
+    assert "Pharmacophore 2D Dice" in table
+    again = chem.open_tool("similarity_pharm2d")
+    assert again.methods.metric.currentData() == "dice"
     again.reject()
+    # Each dialog remembers its own run, and never the other's.
+    fingerprint = chem.open_tool("similarity_fingerprint")
+    assert fingerprint.methods.metric.currentData() == "tanimoto"
+    fingerprint.reject()
 
 
-def test_several_methods_give_a_consensus(chem, qtbot) -> None:
+def test_substructure_search(chem, qtbot) -> None:
     table = chem.workspace.table
     chem.view.setCurrentIndex(chem.workspace.model.index(4, 0))  # toluene
-    dialog = chem.open_tool("similarity")
+    dialog = chem.open_tool("similarity_substructure")
     methods = dialog.methods
-    assert not methods.section.is_row_visible(methods.consensus)
-    methods.use_pharmacophore.setChecked(True)
-    methods.use_substructure.setChecked(True)
+    # MCS costs seconds a row, so it alone offers a prefilter and a time limit.
+    assert methods.more.is_row_visible(methods.timeout)
+    assert methods.more.is_row_visible(methods.prefilter_rows)
     methods.substructure.setCurrentIndex(methods.substructure.findData("scaffold"))
-    assert methods.section.is_row_visible(methods.consensus)
+    assert not methods.more.is_row_visible(methods.timeout)
+    assert not methods.more.is_row_visible(methods.prefilter_rows)
     _run(dialog, qtbot)
-    for name in ("ECFP4 Tanimoto", "Pharmacophore 2D Tanimoto", "Scaffold Match", "Consensus"):
-        assert name in table
+    assert "Scaffold Match" in table and "Consensus" not in table
     assert _cells(table, "Scaffold Match")[3] == "1.000"  # benzene: the same scaffold
-    assert table.sort_keys[0] == ("Consensus", False)
-    # the next dialog remembers the methods
-    again = chem.open_tool("similarity")
-    assert again.methods.use_substructure.isChecked() and again.methods.count() == 3
+    assert table.sort_keys[0] == ("Scaffold Match", False)
+    # the next dialog remembers the method it was run with
+    again = chem.open_tool("similarity_substructure")
+    assert again.methods.substructure.currentData() == "scaffold"
     again.reject()
 
 
@@ -215,9 +225,7 @@ def test_3d_keeps_the_aligned_poses_with_their_reference(window, qtbot) -> None:
     chem = _install(window)
     table = chem.workspace.table
     chem.view.setCurrentIndex(chem.workspace.model.index(0, 0))
-    dialog = chem.open_tool("similarity")
-    assert not dialog.output.is_row_visible(dialog.poses)
-    dialog.methods.use_3d.setChecked(True)
+    dialog = chem.open_tool("similarity_shape")
     assert "no 3D coordinates" in dialog.status.text()  # the SMILES column is flat
     dialog.structure.setCurrentText("Mol 3D")
     dialog.refs.list.setCurrentRow(0)
@@ -231,7 +239,7 @@ def test_3d_keeps_the_aligned_poses_with_their_reference(window, qtbot) -> None:
     assert name.placeholderText() == "Mol 3D superposed"
     _run(dialog, qtbot)
     assert "Shape Tanimoto" in table and "Mol 3D superposed" in table
-    assert table.history.undo_label == "Similarity search"
+    assert table.history.undo_label == "3D Shape Search"
     poses = table.column("Mol 3D superposed")
     assert poses.mol(1) is not None and poses.mol(1).GetNumConformers() == 1
     found = {reference_id_of(poses.mol(i)) for i in range(len(table)) if poses.mol(i)}
@@ -249,7 +257,7 @@ def test_screening_a_file_opens_the_hits(chem, qtbot, tmp_path) -> None:
     path.write_text("CCO one\nCCCO two\nc1ccccc1 three\nCCCCO four\n", encoding="utf-8")
     opened = []
     chem.open_table = lambda table, message="", parts=None: opened.append((table, message))
-    dialog = chem.open_tool("similarity")
+    dialog = chem.open_tool("similarity_fingerprint")
     dialog.where.set_value("file")
     assert dialog.status.text() == "Choose a library file to screen."
     dialog.path.setText(str(tmp_path / "missing.smi"))

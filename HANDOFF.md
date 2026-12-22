@@ -5,6 +5,41 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **Permeability and ADMET dropped, and Similarity Search split into one dialog per method
+  (2026-12-21, Windows).** Decided with the user; nothing here is left half-done, but two
+  things are owed by hand.
+  - **Dropped:** `chemsuite/permeability/`, `chemsuite/admet/`, their tool packages, tests,
+    `scripts/{permeability,admet}/`, `docs/{PERMEABILITY,ADMET}_PLAN.md`, and the machinery
+    they alone used — `chemsuite/qsar/shipped.py` and `chemsuite/tools/qsar/endpoint_dialog.py`
+    with its test. The two Chemistry ▸ Calculate entries are gone, the four `.csqm` models no
+    longer ship (29 MB and 5 MB), and `pyproject.toml` no longer packages their data. The
+    **Permeability endpoint kind left the Design ▸ Generate objective grid** with them, so a
+    saved objective naming `"permeability"` now fails to load with "unknown endpoint kind";
+    none was shipped, but a chemist's own file could hold one.
+  - **Kept locally, never committed** (`samples/` is gitignored): the fitted models and their
+    NOTICEs in `samples/{permeability,admet}/shipped/`, and a copy of every deleted file —
+    package, tool, tests, scripts, plan — under `samples/<name>/dropped-from-repo/`. Git
+    history holds the same, from `d5640ff` backwards.
+  - `TOOL_CROSS_IMPORTS` in `tests/test_architecture.py` is now **empty**: the only two entries
+    were the dropped dialogs. It is a ratchet, so nothing goes back into it.
+  - **Similarity Search is four dialogs** under Chemistry ▸ Similarity — Fingerprint…,
+    Pharmacophore ▸ Gobbi 2D…, Substructure…, 3D Shape… — in place of the one Search… entry
+    (ids `similarity_fingerprint`, `similarity_pharm2d`, `similarity_substructure`,
+    `similarity_shape`; the `similarity` id is gone). `tools/similarity/methods.py` is now one
+    `MethodPanel` per method (`MetricPanel` for the two fingerprint ones) and `search.py` is a
+    shared `SearchDialog` with four thin subclasses. **The engine is untouched**: it still runs
+    several methods and their consensus in one call, and the file screen, the references, the
+    fusion and the poses all work as before. A one-method dialog has no Combine row and writes
+    no Consensus column; each dialog remembers its own last run.
+  - **3D pharmacophore searching is not built** — it is still ROADMAP §6 Tier 2's unplanned
+    "table side" project — but the Pharmacophore submenu now exists for it to join.
+  - **Owed by hand:** open the four dialogs in the real app and look at them (the offscreen
+    renderer has no fonts here, so the shots show boxes), and check Design ▸ Generate's
+    objective grid still builds a run now that Permeability is not one of its kinds.
+  - **Pre-existing break found, not caused here:** `scripts/screenshot.py` dies at
+    `window.edit_current_structure()`, which `MainWindow` no longer has, after writing the
+    menu and main-window shots but before any tool dialog.
+
 - **MM/GBSA (2026-12-11, Windows): G0 and G1 done; G2 (the Poses pane) next.**
   - **The gates were approved and frozen by the user on 2026-12-11**, and G1 (the Qt-free
     engine) is built: `simulate/gbsa.py`, `simulate/worker_gbsa.py` (joined by

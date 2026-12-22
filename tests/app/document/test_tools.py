@@ -118,7 +118,10 @@ def test_tools_fill_slots_among_menu_commands(window) -> None:
     assert operations == ["Add Compound…", "Add Rows…", "Add Column…", "Split Column…",
                           "Join Columns…"]  # fmt: skip
     similarity = submenu(menus["Chemistry"], "Similarity")
-    assert visible(similarity) == ["Search…", "Diverse Subset…"]
+    assert visible(similarity) == [
+        "Fingerprint…", "Pharmacophore", "Substructure…", "3D Shape…", "Diverse Subset…",
+    ]  # fmt: skip
+    assert visible(submenu(similarity, "Pharmacophore")) == ["Gobbi 2D…"]
     assert visible(submenu(menus["Analyze"], "Scoring")) == ["MPO Score…", "Selectivity…"]
     decompose = submenu(menus["Chemistry"], "Decompose")
     assert visible(decompose) == ["R-Group Decomposition…", "Fragments…", "Central Ring…"]
@@ -143,8 +146,6 @@ def test_tools_fill_slots_among_menu_commands(window) -> None:
         "Structural Alerts…",
         "pKa…",
         "Sites of Metabolism…",
-        "Permeability…",
-        "ADMET…",
     ]
     reaction = submenu(menus["Chemistry"], "Reaction")
     assert visible(reaction) == ["Perform Reaction…", "Parse…"]

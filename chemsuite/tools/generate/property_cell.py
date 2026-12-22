@@ -16,8 +16,8 @@
 """The first cell of an objective row: what the endpoint is computed from.
 
 The MPO dialog's first cell picks a column. This one cannot, because a molecule REINVENT has
-just invented is in no table, so it picks what to *compute*: a descriptor, a saved model, a
-permeability model, an alert set — or one of REINVENT's own scoring components, which is the one
+just invented is in no table, so it picks what to *compute*: a descriptor, a saved model, an
+alert set — or one of REINVENT's own scoring components, which is the one
 kind chemsuite does not compute at all (:mod:`chemsuite.generate.components`).
 
 A REINVENT component brings two things the other kinds do not. It may ask for one thing of its
@@ -46,7 +46,6 @@ from chemsuite.generate.objective import (
     ALERTS,
     DESCRIPTOR,
     MODEL,
-    PERMEABILITY,
     REINVENT,
     Endpoint,
     choices_for,
@@ -57,7 +56,6 @@ from chemsuite.qsar.model import SUFFIX
 KINDS = (
     (DESCRIPTOR, "Descriptor"),
     (MODEL, "Model"),
-    (PERMEABILITY, "Permeability"),
     (ALERTS, "Alerts"),
     (REINVENT, "REINVENT"),
 )

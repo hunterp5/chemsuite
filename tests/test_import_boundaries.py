@@ -83,7 +83,7 @@ def _qt_free_files(package: str) -> list[Path]:
 
 def test_every_package_but_the_app_and_tools_is_qt_free() -> None:
     """Default-deny: a new top-level package is Qt-free unless it is added to QT_PACKAGES."""
-    assert {"core", "qsar", "permeability", "macromolecule"} <= set(QT_FREE)
+    assert {"core", "qsar", "similarity", "macromolecule"} <= set(QT_FREE)
 
 
 def test_qt_free_packages_do_not_import_qt_or_the_app() -> None:

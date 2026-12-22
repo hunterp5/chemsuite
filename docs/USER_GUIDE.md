@@ -43,7 +43,7 @@ Each document has its own window. From top to bottom:
   |---|---|
   | File | New, New from Shown Rows, New from Selected Rows, Open, Append, Merge, Save, Export ▸ Table, Visible Rows, Selected Rows or Conformers (SDF), Close (clears the window to a new, empty document; with other windows open it closes this one) |
   | Edit | Undo, Copy and Paste, selecting rows (Select All, Invert, Clear, Delete Selection); Layout ▸; Settings ▸ |
-  | Chemistry | Sketcher; Standardize; Calculate ▸ (Descriptors, pKa) and 3D ▸ (Generate Conformers, Superpose); Similarity ▸ (Search, Diverse Subset), Reaction ▸ (Perform Reaction, Parse), Retrosynthesis ▸ (Perform, Browse Routes), Enumerate ▸ (Prepare Reagents, R-Groups on a Core, Fragments), Decompose ▸ (R-Group Decomposition, Fragments, Central Ring), Design ▸ (Generate, Optimize, Fine-tune; Campaign, Models) |
+  | Chemistry | Sketcher; Standardize; Calculate ▸ (Descriptors, pKa) and 3D ▸ (Generate Conformers, Superpose); Similarity ▸ (Fingerprint, Pharmacophore ▸ Gobbi 2D, Substructure, 3D Shape, Diverse Subset), Reaction ▸ (Perform Reaction, Parse), Retrosynthesis ▸ (Perform, Browse Routes), Enumerate ▸ (Prepare Reagents, R-Groups on a Core, Fragments), Decompose ▸ (R-Group Decomposition, Fragments, Central Ring), Design ▸ (Generate, Optimize, Fine-tune; Campaign, Models) |
   | Data | Table ▸ and Lists ▸; Standardize Values, Bin Values and Random ▸ (Random Numbers and Random Rows); Calculator and Notepad; Search ▸ and Filters; Browser |
   | Data ▸ Table | Operations ▸ (Add Compound, Add Rows, Add Column, Split Column, Join Columns), Statistics |
   | Data ▸ Search | Search Rows, Find and Replace, Advanced Search, Structure and Reaction Search, Clear Highlighting, Show All Rows |
@@ -1552,7 +1552,7 @@ existing columns** under **More Options**. Hover over **Plot** for what the plot
 | Plot | Axes | What it shows |
 |---|---|---|
 | BOILED-Egg | WLOGP against TPSA | The white predicts gut absorption; the yolk, brain penetration (Daina & Zoete 2016). |
-| Golden Triangle | MW against logP | The region favoured for permeability and clearance (Johnson et al. 2009). |
+| Golden Triangle | MW against logP | The region favored for permeability and clearance (Johnson et al. 2009). |
 | Lipophilic Efficiency (LipE) | Potency (pActivity) against logP | Lines of equal LipE = pActivity − logP. |
 
 Each one opens as a plot kind of its own (BOILED-Egg, Golden Triangle or LipE under **Plot** in
@@ -1776,170 +1776,6 @@ scores a molecule in about a millisecond.
   [Sites of Metabolism overlay](#sites-of-metabolism-in-the-browser) scores the row you are
   looking at and lists all of its atoms for any isoform, without a run and without columns.
 - **Cancelling** keeps the rows already found.
-
-### Permeability
-
-Chemistry ▸ Calculate ▸ Permeability… predicts how well each structure crosses a membrane. The
-models are chemsuite's own, fitted by the same Auto QSAR engine as Analyze ▸ QSAR and applied the
-same way: in numpy, from a model file that is read without ever running code. They come with
-chemsuite and need no network, and they score several thousand structures a minute — the
-predictions come from cheap 2D descriptors, with no conformers to generate.
-
-Two endpoints, each a separate model on its own public assay data, each writing its own
-columns.
-
-| Endpoint | What the assay measures | How to read it |
-|---|---|---|
-| MDR1-MDCK efflux ratio | How much more compound is carried basolateral-to-apical than the other way, across MDCK cells overexpressing MDR1 | log10 of the ratio. Above about 0.5 (a ratio of 3) is usually read as a P-glycoprotein substrate. |
-| Caco-2 permeability | Apparent permeability across a Caco-2 monolayer | log10 cm/s. Above about −5.0 is usually read as good absorption. |
-
-There is deliberately no PAMPA endpoint. One was fitted on the public NCATS data and held back:
-that data is a yes-or-no label and 85% permeable, and the model could rank a series but could
-not reliably tell an impermeable compound from a permeable one, so shipping it would have meant
-a number you had to distrust.
-
-- **Input.** A structure column and the rows. Salts are not reduced for you — run Standardize
-  first if your structures have counter-ions, because the models were fitted on single,
-  neutralized fragments.
-- **Columns.** The prediction is always written. *Interval* and *Applicability* are optional:
-
-  | Column | Meaning |
-  |---|---|
-  | *Endpoint* Predicted | The predicted value. |
-  | *Endpoint* Low, *Endpoint* High | The range the measured value should fall in, at the model's confidence. Wide where the model has little nearby to go on, narrow where it has company. |
-  | *Endpoint* Distance | How far the compound sits from the model's training set. |
-  | *Endpoint* In Domain | Whether that distance is within the range the training compounds themselves span. |
-
-  Each run writes new columns and never changes an earlier run's. When a name is already taken,
-  all the columns of the run get the same suffix, (2), (3)…
-
-- **How accurate they are.** Measured out of fold on scaffold splits, so every figure describes a
-  compound the model had not seen, and on a split that keeps a scaffold out of training rather
-  than letting a near-copy leak in:
-
-  | Endpoint | Compounds | Mean absolute error | R² |
-  |---|---|---|---|
-  | MDR1-MDCK efflux ratio | 2,638 | 0.36 log | 0.51 |
-  | Caco-2 permeability | 893 | 0.35 log | 0.66 |
-
-  Both models are right to within about a third of a log unit typically. For context, the Caco-2
-  assay itself disagrees by 0.3 to 0.5 log units between laboratories, so these predictions are
-  close to as good as the measurement they are trained on — and a prediction quoted to two
-  decimals is false precision either way.
-
-- **Read the interval, not just the number.** The interval is calibrated against predictions the
-  model never fitted on, so it means what it says, and it is the honest part of the answer. It
-  widens where the model has little nearby to go on: propranolol, a compound surrounded by
-  training data, comes back −4.66 with a range of ±0.6, while a compound in a sparse corner gets
-  a range two or three times wider.
-- **A prediction outside the domain is one the interval was never calibrated for.** ADMET models
-  are reliable only within the chemistry they were fitted on, and published comparisons find
-  permeability predictors losing almost all of their correlation on compound classes they have
-  not seen, such as natural products. When In Domain says No, treat the number as a guess.
-- **Limits.**
-  - These are screening aids for ranking a series, not measurements.
-  - Efflux and passive permeability are different questions: a compound can be intrinsically
-    permeable and still show poor Caco-2 flux because it is pumped out. That is why the efflux
-    ratio is a separate endpoint rather than a correction to the Caco-2 number.
-  - Beyond-Rule-of-5 space — macrocycles, peptides, PROTACs — is thin in all three training sets.
-  - Nothing here predicts human oral bioavailability, which depends on solubility, metabolism and
-    dose as much as on permeability.
-- **Cancelling** keeps the rows already predicted.
-
-### ADMET
-
-Chemistry ▸ Calculate ▸ ADMET… predicts two liability endpoints: whether each structure blocks
-the cardiac hERG channel, and whether human liver microsomes turn it over. The models are built
-and read exactly as the permeability ones are — chemsuite's own Auto QSAR engine, applied in
-numpy from a file that is read without ever running code — and they ship with chemsuite, need no
-network, and score several thousand structures a minute from 2D descriptors alone.
-
-| Endpoint | What the assay measures | How to read it |
-|---|---|---|
-| hERG blockade | Block of the hERG potassium channel, pooled from patch clamp and radioligand binding | *Clear* or *Blocker*, split at an IC50 of 10 µM, with a confidence. |
-| Human microsomal clearance | Whether human liver microsomes turn the compound over | *Stable* or *Cleared*, with a confidence. |
-
-**Clearance is a class and not a rate, on purpose.** 31% of the public measurements sit exactly
-on the assay's lower limit of quantitation — those are the compounds that did not turn over at
-all. A column that is a third pinned to its floor cannot honestly be fitted as a number, so the
-endpoint is thresholded at that limit into the two answers the data can actually support.
-
-**hERG is a class and not a pIC50, for a different reason.** A potency was fitted first and then
-dropped. The public values span barely more than the assay's own reproducibility — a standard
-deviation of 0.87 of a log unit, against the roughly 0.5 log that pooled hERG IC50 repeats to
-between laboratories — so the number came with a typical error of 0.44 log, a **2.8-fold error
-in IC50**. The model ranked compounds well, and that ranking is what the class keeps; the digits
-it could not support are what the class drops. The boundary is drawn *strictly above* pIC50 5.0,
-which matters: a compound that did not block is recorded in the public data as though it had
-been measured at the top test concentration, so 14% of the training values are exactly 5.00,
-meaning "IC50 above 10 µM" — and a strict cut puts every one of them on the *Clear* side, where
-they belong.
-
-- **Input.** A structure column and the rows, and one checkbox per endpoint. Salts are not
-  reduced for you — run Standardize first if your structures carry counter-ions, because the
-  models were fitted on single, neutralized fragments.
-- **Columns.** Each endpoint writes its own, and the prediction is always written. *Confidence*
-  and *Applicability* are optional. (The same checkbox is called *Interval* under Permeability,
-  where the endpoints are numbers rather than classes.)
-
-  | Column | Meaning |
-  |---|---|
-  | hERG Predicted | *Clear* or *Blocker*. |
-  | HLM Clearance Predicted | *Stable* or *Cleared*. |
-  | *Endpoint* Confidence | How strongly the model prefers the class it chose. |
-  | *Endpoint* Possible | Every class the model cannot rule out at that confidence. Both classes at once means it is genuinely unsure, which is more useful than a forced answer. |
-  | *Endpoint* Distance | How far the compound sits from that model's training set. |
-  | *Endpoint* In Domain | Whether that distance is within the range the training compounds themselves span. |
-
-  Each run writes new columns and never changes an earlier run's. When a name is already taken,
-  all the columns of the run get the same suffix, (2), (3)…
-
-- **How accurate they are.** Measured out of fold on scaffold splits, so every figure describes a
-  compound the model had not seen:
-
-  | Endpoint | Compounds | Accuracy |
-  |---|---|---|
-  | hERG blockade | 21,313 | ROC-AUC 0.85, balanced accuracy 0.77 |
-  | Human microsomal clearance | 3,086 | ROC-AUC 0.81, balanced accuracy 0.71 |
-
-  Both are two-class calls, so read ROC-AUC as how reliably the model puts a worse compound
-  above a better one, and balanced accuracy as how often it is right when both answers are
-  treated as equally important.
-
-- **hERG is also checked on unfamiliar chemistry.** Its source ships two external sets capped by
-  Tanimoto similarity to the training set — compounds deliberately unlike anything fitted — and
-  the model is scored on both. That check is the one worth trusting: a 2026 natural-products
-  benchmark found three commercial ADMET predictors correlating r = 0.05–0.10 with measurement
-  once off their training chemistry, so holding up there is not a given.
-  | External set | Compounds | Accuracy |
-  |---|---|---|
-  | Similarity capped at 0.7 | 415 | ROC-AUC 0.86, balanced accuracy 0.79 |
-  | Similarity capped at 0.6 | 223 | ROC-AUC 0.81, balanced accuracy 0.71 |
-
-  The looser set holds the table's accuracy almost exactly; the stricter one gives up about
-  0.05 ROC-AUC. So accuracy does fall away as the chemistry gets less familiar, and a prediction
-  on chemistry unlike your series should be read accordingly.
-- **Read the class set, not just the answer.** It is calibrated against predictions the model
-  never fitted on, so it means what it says: *Possible* listing both classes is the model telling
-  you it cannot separate them for this compound. For hERG that is the signal to measure, and it
-  is the honest form of the compounds that used to come back as a pIC50 near the boundary.
-- **A prediction outside the domain is one the class set was never calibrated for.** The
-  applicability flag is a warning about an individual compound sitting far from anything the
-  model has seen, not a filter that rescues an average: when hERG was fitted as a potency, the
-  in-domain subset of those external sets scored barely better than the whole set. When In
-  Domain says No, treat the answer as a guess.
-- **Limits.**
-  - These are screening aids for ranking a series, not measurements, and neither replaces an
-    assay before a decision that matters.
-  - hERG block is one cardiac liability among several; Nav1.5 and Cav1.2 are not predicted here.
-  - Neither endpoint gives a potency. *Blocker* means "blocks below 10 µM", not how strongly,
-    so two blockers cannot be ranked against each other by these columns.
-  - Microsomes see cytochrome P450 and little else. A compound cleared by aldehyde oxidase, by a
-    UGT or in the gut wall can read *Stable* and still disappear in vivo, and nothing here
-    predicts human clearance or half-life.
-  - Rat clearance is not offered, though the same public file carries it.
-  - Beyond-Rule-of-5 space — macrocycles, peptides, PROTACs — is thin in both training sets.
-- **Cancelling** keeps the rows already predicted.
 
 ### Standardize
 
@@ -4468,7 +4304,6 @@ REINVENT's interpreter and the priors under Edit ▸ Settings ▸ External — a
   |---|---|
   | Descriptor | Any descriptor in the catalog that can be computed from a SMILES in milliseconds. |
   | Model | A model saved as a `.csqm` file (save one from the QSAR Models pane first). |
-  | Permeability | One of the shipped permeability models. |
   | Alerts | How many alerts of one set the molecule hits. |
   | REINVENT | One of REINVENT's own scoring components (see below). |
 
@@ -4936,8 +4771,9 @@ document as needing a save, and they reopen as you left them.
 ## 13. Similarity
 
 Diverse Subset and Cluster compare compounds either by **fingerprints** or by **number
-columns** (scaled Euclidean distance), and Cluster also by **scaffold**; Similarity Search
-uses fingerprints and the other methods below. The fingerprint options are:
+columns** (scaled Euclidean distance), and Cluster also by **scaffold**; the four
+[Similarity Search](#similarity-search) dialogs each use one method of their own. The
+fingerprint options are:
 
 | Fingerprint | Notes |
 |---|---|
@@ -4954,8 +4790,20 @@ cached per column, so a second run on the same column is much faster.
 
 ### Similarity Search
 
-Chemistry ▸ Similarity ▸ Search… scores compounds against one or more references,
-in several ways at once.
+Chemistry ▸ Similarity holds **one dialog per way of comparing compounds**. Each scores the
+table's rows, or screens a library file, against one or more references, and each writes its
+own score column:
+
+| Menu entry | Settings | Score column | Score |
+|---|---|---|---|
+| **Fingerprint…** | Any fingerprint above, with Tanimoto, Dice, Cosine or **Tversky** | e.g. ECFP4 Tanimoto | 0–1 |
+| **Pharmacophore ▸ Gobbi 2D…** | The same metrics | Pharmacophore 2D Tanimoto | 0–1 |
+| **Substructure…** | Common Substructure (MCS), Same Scaffold, Same Generic Scaffold | MCS Tanimoto; Scaffold Match, Generic Scaffold Match | Atoms of the largest common substructure over the heavy atoms of the two molecules, 0–1; or 1 when the Bemis–Murcko scaffolds match, else 0 |
+| **3D Shape…** | Shape, Shape + Features, Field + Shape | Shape Tanimoto, Shape + Features, Field Similarity | As in [Superpose](#superpose): 0–1, 0–2 and up to 1 |
+
+Everything but the method is the same in all four, and each dialog remembers its own last run
+for the session. To score one set of compounds several ways, run the dialogs one after another:
+each run adds its own column and leaves the earlier ones alone.
 
 **Search in:**
 
@@ -4975,65 +4823,53 @@ in several ways at once.
   never compared with itself, so each row's score is to its nearest *other* selected compound.
 - **Fuse references** (with several):
   - **None** (the default for 2–10 references) scores every reference on its own in the same
-    run: each method's column, and the Consensus, come once per reference, named for it, e.g.
+    run: the score column comes once per reference, named for it, e.g.
     "ECFP4 Tanimoto (aspirin)". Two references with the same name are numbered ("aspirin #2").
     It takes at most 10 references; with more selected rows, Best is the default.
   - **Best** scores a row by its best score against any of them, **Mean** by the mean over all
     of them. A **Nearest Reference** column names the one each row is most like.
 
-**Method:** tick one or more.
+**Method**, per dialog:
 
-| Method | Score column | Score |
-|---|---|---|
-| Fingerprint (any of those above), with Tanimoto, Dice, Cosine or **Tversky** | e.g. ECFP4 Tanimoto | 0–1 |
-| Pharmacophore (Gobbi 2D) | Pharmacophore 2D Tanimoto | 0–1 |
-| Substructure: Common Substructure (MCS) | MCS Tanimoto | Atoms of the largest common substructure over the heavy atoms of the two molecules, 0–1 |
-| Substructure: Same Scaffold, Same Generic Scaffold | Scaffold Match, Generic Scaffold Match | 1 when the Bemis–Murcko scaffolds match, else 0 |
-| 3D: Shape, Shape + Features, Field + Shape | Shape Tanimoto, Shape + Features, Field Similarity | As in [Superpose](#superpose): 0–1, 0–2 and up to 1 |
-
-- **Tversky** is asymmetric: **α** weighs the bits only the reference has, **β** those only the
-  row has (More Options). α 1, β 0 asks how much of the reference a row contains.
-- **3D** superposes each row onto every reference as [Superpose](#superpose) does and scores
-  the best fit. The references need 3D coordinates (a 3D structure column, or a protein's
-  ligand). A row with only 2D gets conformers first (**Conformers for 2D rows**, 30), and a row
-  with 3D is fitted as stored.
-- **Combine** (with two or more methods): **None** runs them side by side, each in its own
-  column, with no Consensus. Otherwise it adds a **Consensus** column: the **Mean** of the scores
-  (each on a 0–1 scale: Shape + Features halved, a negative field score taken as 0), the **Mean
-  Rank** of each row among the rows, or the **Normalized Mean** (each method's scores
-  stretched to fill 0–1 first; Mean Rank is the default). A row needs every method's score to get
-  one.
-- **Prefilter** (More Options, 500 by default): the common substructure and 3D methods take
-  seconds a row, so they score only the rows the fingerprint ranks best, and leave the rest
-  blank. The ranking uses the first fingerprint method chosen, or ECFP4 Tanimoto. **Every
-  row** turns it off. **MCS time limit** (2 s a row) keeps the best substructure found by then.
+- **Tversky** (Fingerprint, Gobbi 2D) is asymmetric: **α** weighs the bits only the reference
+  has, **β** those only the row has (More Options). α 1, β 0 asks how much of the reference a
+  row contains.
+- **3D Shape** superposes each row onto every reference as [Superpose](#superpose) does and
+  scores the best fit. The references need 3D coordinates (a 3D structure column, or a
+  protein's ligand); the dialog says so until they have them. A row with only 2D gets
+  conformers first (**Conformers for 2D rows**, 30), and a row with 3D is fitted as stored.
+- **Prefilter** (More Options, 500 by default) is offered by the two methods that take seconds
+  a row, Common Substructure and 3D Shape: they score only the rows an ECFP4 fingerprint ranks
+  best, and leave the rest blank. **Every row** turns it off. **MCS time limit** (2 s a row)
+  keeps the best substructure found by then.
 
 **Output** (a table):
 
-- **Sort: Most similar first** sorts by Consensus, when there is one, else by the first
-  method's score.
-  With Fuse None it sorts by the first reference's.
+- **Sort: Most similar first** sorts by the score column; with Fuse None, by the first
+  reference's.
 - **Select: At least** selects the rows scoring at least that much, by the same score, on a
   0–1 scale.
-- **Keep aligned poses** (with 3D) writes each row's best pose, fitted onto the reference it
-  is most like (with Fuse None too), in a new structure column named in **Pose column** ("*column* superposed" if
-  you leave it blank; a name the table already holds is numbered). As with Superpose, the [Browser](#browser) shows
-  each pose with its reference, and **Pose ΔE (kcal/mol)** gives the pose conformer's energy
-  above its molecule's lowest when the conformers carry energies.
+- **Keep aligned poses** (3D Shape) writes each row's best pose, fitted onto the reference it
+  is most like (with Fuse None too), in a new structure column named in **Pose column**
+  ("*column* superposed" if you leave it blank; a name the table already holds is numbered). As
+  with Superpose, the [Browser](#browser) shows each pose with its reference, and
+  **Pose ΔE (kcal/mol)** gives the pose conformer's energy above its molecule's lowest when the
+  conformers carry energies.
 
 **Output** (a file):
 
 - **Keep:** the best this many compounds (1,000 by default; **Every hit** for all), ranked by
-  the fingerprint while the file is read. Every method then scores just those, and the
+  the fingerprint while the file is read. The method then scores just those, and the
   prefilter applies to them as it does to a table.
 - **At least:** keeps only compounds whose fingerprint similarity reaches this.
 - While the file is read, Fuse None ranks a compound by its best score against any reference.
-- The new document has the file's own columns, the score columns, Consensus and Nearest
-  Reference (with Fuse None: each reference's columns, sorted by the first reference's).
+- The new document has the file's own columns, the score column and Nearest Reference (with
+  Fuse None: each reference's columns, sorted by the first reference's).
 
 Fingerprints of the table's rows are cached, so a second search is faster. Cancelling keeps
 the rows already scored. Cancelling a file screen stops reading the file and opens the hits
 found so far.
+
 
 ### Diverse Subset
 

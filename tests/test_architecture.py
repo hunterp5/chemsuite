@@ -121,11 +121,8 @@ SHARED_TOOL_MODULES = (
     "chemsuite.tools.macromolecule.ligand_refs",  # the table's ligand rows, read by the bridge
 )
 #: Imports of another tool's internals still to move to chemsuite.tools.shared: a ratchet.
-TOOL_CROSS_IMPORTS = {
-    # EndpointDialog belongs in tools/shared; held back while ADMET's in-flight work is uncommitted
-    "chemsuite/tools/admet/dialog.py": {"chemsuite.tools.qsar.endpoint_dialog"},
-    "chemsuite/tools/permeability/dialog.py": {"chemsuite.tools.qsar.endpoint_dialog"},
-}
+#: Empty since Permeability and ADMET were dropped (2026-12-21); nothing goes back in.
+TOOL_CROSS_IMPORTS: dict[str, set[str]] = {}
 
 
 def _tool_imports(path: Path) -> set[str]:

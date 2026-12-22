@@ -16,9 +16,8 @@
 """What a generative run is scored on: the endpoints, and the ones that are refused.
 
 The endpoints are computed from bare SMILES, because a generated molecule is in no table. These
-tests fit their own small model rather than reading a shipped archive, as
-``tests/permeability/test_predict.py`` does, so what they measure is the objective and not the
-model.
+tests fit their own small model rather than reading a shipped archive, so what they measure is
+the objective and not the model.
 """
 
 from __future__ import annotations
@@ -35,15 +34,12 @@ from chemsuite.generate.objective import (
     ALERTS,
     DESCRIPTOR,
     MODEL,
-    PERMEABILITY,
     Endpoint,
     Objective,
     ObjectiveError,
     scored,
     values,
 )
-from chemsuite.permeability import ENDPOINTS
-from chemsuite.permeability import models as shipped
 from chemsuite.qsar.fit import fit
 from chemsuite.qsar.recipe import Recipe
 
@@ -215,26 +211,6 @@ class TestScoringABatch:
             assert part == pytest.approx(result.desirability[name], nan_ok=True)
 
 
-@pytest.mark.skipif(
-    not all(shipped.installed(item) for item in ENDPOINTS),
-    reason="the shipped permeability models are not installed",
-)
-class TestThePermeabilityEndpoints:
-    def test_each_shipped_model_scores_a_batch(self) -> None:
-        objective = Objective(
-            tuple(
-                Endpoint(PERMEABILITY, item.id, Desirability(item.column, "maximize", -7, -4))
-                for item in ENDPOINTS
-            )
-        )
-        result = scored(objective, BATCH)
-
-        assert objective.problem() == ""
-        for item in ENDPOINTS:
-            assert np.isfinite(result.raw[item.column][:2]).all()
-            assert np.isnan(result.raw[item.column][2:]).all()
-
-
 class TestWhatIsRefused:
     """Every refusal is checked before a run starts: REINVENT aborts a whole campaign on a
     scorer that fails, so an endpoint that cannot be computed must never reach one."""
@@ -257,10 +233,6 @@ class TestWhatIsRefused:
     def test_an_unknown_alert_set(self) -> None:
         objective = an_objective(Endpoint(ALERTS, "VIBES", Desirability("Vibes")))
         assert "no alert set called 'VIBES'" in objective.problem()
-
-    def test_an_unknown_permeability_model(self) -> None:
-        objective = an_objective(Endpoint(PERMEABILITY, "pampa", Desirability("PAMPA")))
-        assert "no permeability model called 'pampa'" in objective.problem()
 
     def test_a_model_file_that_is_not_there(self, tmp_path: Path) -> None:
         missing = tmp_path / "gone.csqm"

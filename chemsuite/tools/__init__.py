@@ -28,8 +28,6 @@ TOOL_MODULES: tuple[str, ...] = (
     "chemsuite.tools.alerts.tool",
     "chemsuite.tools.pka.tool",
     "chemsuite.tools.metabolism.tool",
-    "chemsuite.tools.permeability.tool",
-    "chemsuite.tools.admet.tool",
     "chemsuite.tools.viewer.tool",
     "chemsuite.tools.macromolecule.tool",
     "chemsuite.tools.conformers.tool",

@@ -1,5 +1,14 @@
 # A unified Similarity Search (plan approved 2026-11-16)
 
+> **Superseded in part, 2026-12-21.** Everything below was built, and the engine
+> (`chemsuite/similarity`) is unchanged — it still runs several methods, and their
+> consensus, in one call. What changed is the dialog: the one combined Search… entry was
+> split into **one dialog per method** under Chemistry ▸ Similarity (Fingerprint,
+> Pharmacophore ▸ Gobbi 2D, Substructure, 3D Shape), so each method's settings are in
+> plain view, and no dialog offers Combine or writes a Consensus column. The user guide's
+> `similarity-search` anchor is kept. 3D pharmacophore searching is to join the
+> Pharmacophore submenu when the table-side screen is built (ROADMAP §6, Tier 2).
+
 ## Context
 
 Similarity Search… today scores rows against one structure (or the nearest selected row) with

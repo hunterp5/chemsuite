@@ -26,7 +26,7 @@ then the chemsuite scorer bridge), phases 3 and 4 sketched.
 A chemist picks a row and asks for analogs, or marks a scaffold's attachment points and asks
 for R-groups: chemsuite drives a local REINVENT4 install and opens the generated molecules as a
 new table, where every chemical-space view, model and plot already in the app applies to them.
-Then chemsuite becomes the *objective*: its QSAR models, permeability, pKa, alerts and docking
+Then chemsuite becomes the *objective*: its QSAR models, pKa, alerts and docking
 score a REINVENT run through REINVENT's own `ExternalProcess` component.
 
 - **Its own interpreter, always.** REINVENT4 pins `torch==2.13.0` (CUDA/ROCm/XPU/CPU wheels
@@ -49,7 +49,7 @@ score a REINVENT run through REINVENT's own `ExternalProcess` component.
 | | REINVENT4 | chemsuite today |
 |---|---|---|
 | Generators | Reinvent (de novo), LibInvent (R-groups on a `*`-marked scaffold), LinkInvent (a linker between two `\|`-separated warheads), Mol2Mol (similar molecules), Pepinvent (peptides) | reaction enumeration, fragment recombination, the sketcher |
-| Objectives | ~60 RDKit/similarity/alert components, ChemProp, Qptuna, Maize, DockStream | QSAR `.csqm` zoo, permeability, Uni-pKa, sites of metabolism, descriptors, alerts, medchem filters, Vina + meeko |
+| Objectives | ~60 RDKit/similarity/alert components, ChemProp, Qptuna, Maize, DockStream | QSAR `.csqm` zoo, Uni-pKa, sites of metabolism, descriptors, alerts, medchem filters, Vina + meeko |
 | Aggregation | `geometric_mean`/`arithmetic_mean` over weighted endpoints with `sigmoid`, `double_sigmoid`, `step`, `value_mapping` transforms | `tools/mpo` weighted desirability |
 | Looking at the output | a CSV and TensorBoard | TMAP, GTM, SOM, PCoA, CSNs, scaffold tree, activity cliffs, Free-Wilson, the Protein Viewer |
 
@@ -132,7 +132,7 @@ REINVENT's `ExternalProcess` component runs an executable, writes SMILES on stdi
   `step`/`value_mapping` transforms, with anything that does not map refused rather than
   approximated). This is the piece that keeps the RL dialog down to "pick a profile".
 - Endpoints available on day one: `qsar/apply` `.csqm` models (~13 ms/row, the right shape for
-  a per-step scorer), permeability, Uni-pKa, descriptors, alerts and medchem filters. Vina
+  a per-step scorer), Uni-pKa, descriptors, alerts and medchem filters. Vina
   docking and AiZynthFinder route counts come later, as their own endpoint kinds, because each
   costs seconds per molecule and needs its own budget.
 - A `scoring` run of REINVENT itself is **not** wrapped: we already score molecules better in
