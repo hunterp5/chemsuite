@@ -43,7 +43,6 @@ from PySide6.QtWidgets import (
     QColorDialog,
     QComboBox,
     QFontComboBox,
-    QMessageBox,
     QTextEdit,
     QToolBar,
     QVBoxLayout,
@@ -51,6 +50,7 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.app.document.tools import ToolPanel
+from chemsuite.app.widgets.dialogs import ask
 
 from .notes import Notes
 
@@ -148,14 +148,8 @@ class NotepadPanel(ToolPanel):
     def user_closing(self) -> bool:
         """Closing the pane deletes the note: asked first when it has text."""
         if self.editor.toPlainText().strip():
-            answer = QMessageBox.question(
-                self,
-                "Notepad",
-                f"Delete note “{self.title()}”?",
-                QMessageBox.StandardButton.Discard | QMessageBox.StandardButton.Cancel,
-                QMessageBox.StandardButton.Cancel,
-            )
-            if answer != QMessageBox.StandardButton.Discard:
+            question = f"Delete note “{self.title()}”?"
+            if not ask.confirm(self, "Delete Note", question, "Delete", risky=True):
                 return False
         self.notes.remove(self.note_id)
         return True

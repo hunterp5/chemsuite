@@ -33,7 +33,6 @@ from typing import Any
 from PySide6.QtCore import QEvent, QSize, Qt, QTimer
 from PySide6.QtWidgets import (
     QFrame,
-    QInputDialog,
     QMenu,
     QScrollArea,
     QToolBar,
@@ -45,6 +44,7 @@ from PySide6.QtWidgets import (
 from chemsuite.core.table import Changed, Table
 from chemsuite.core.table import events as ev
 
+from ...shell import ask
 from ...shell.glyphs import glyph
 from .cards import FILTER_TYPES, FilterCard, card_for, default_source, sources_for
 
@@ -260,10 +260,14 @@ class FilterPanel(QWidget):
         self.sets.pop(name, None)
 
     def ask_save_set(self) -> None:
-        name, ok = QInputDialog.getText(
-            self, "Save Filter Set", "Name for the current filters (an existing name is replaced):"
+        name = ask.text(
+            self,
+            "Save Filter Set",
+            "Name",
+            action=lambda n: "Replace" if n in self.sets else "Save",
+            help="The current filters are saved under this name; a set that has it is replaced.",
         )
-        if ok and name.strip():
+        if name is not None:
             self.save_set(name)
 
     def _fill_sets_menu(self) -> None:

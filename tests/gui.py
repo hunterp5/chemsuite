@@ -63,6 +63,10 @@ def no_modal_dialogs(monkeypatch):
         monkeypatch.setattr(QMessageBox, name, refuse("QMessageBox", name))
     for name in ("getInt", "getText", "getItem", "getDouble"):
         monkeypatch.setattr(QInputDialog, name, refuse("QInputDialog", name))
+    from chemsuite.app.shell import ask
+
+    for name in ("confirm", "save_changes", "tell", "text", "number", "choose"):
+        monkeypatch.setattr(ask, name, refuse("ask", name))
     for name in ("getOpenFileName", "getOpenFileNames", "getSaveFileName"):
         monkeypatch.setattr(QFileDialog, name, refuse("QFileDialog", name))
 

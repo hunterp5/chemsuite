@@ -41,7 +41,7 @@ from chemsuite.core.settings import (
     custom_theme_name,
 )
 
-from .look import LookStyle, PolishStyle, is_dark
+from .look import LookStyle, PolishStyle, blend, is_dark
 
 Role = QPalette.ColorRole
 
@@ -159,6 +159,17 @@ def contrasting_text(background: QColor) -> QColor:
     return QColor(18, 18, 22) if luminance > 0.55 else QColor(250, 248, 255)
 
 
+def _set_disabled(palette: QPalette) -> None:
+    """Disabled text halfway to what is behind it: plainly off, but still readable."""
+    for role, ground in (
+        (Role.Text, Role.Base),
+        (Role.ButtonText, Role.Button),
+        (Role.WindowText, Role.Window),
+    ):
+        color = blend(palette.color(role), palette.color(ground), 0.5)
+        palette.setColor(QPalette.ColorGroup.Disabled, role, color)
+
+
 def groovy_palette(rng: random.Random | None = None) -> QPalette:
     """A random, saturated palette around one hue, with readable text on every surface."""
     rng = rng or random.Random()
@@ -177,7 +188,6 @@ def groovy_palette(rng: random.Random | None = None) -> QPalette:
     light = shift(0.05, (0.35, 0.70), (0.70, 0.95))
     dark = shift(0.02, (0.40, 0.80), (0.12, 0.30))
     tip = shift(0.40, (0.50, 0.90), (0.35, 0.70))
-    disabled = QColor(mid.red(), mid.green(), mid.blue(), 160)
     p = QPalette()
     for role, colour in (
         (Role.Window, window),
@@ -199,8 +209,7 @@ def groovy_palette(rng: random.Random | None = None) -> QPalette:
         (Role.Shadow, QColor(10, 5, 20)),
     ):
         p.setColor(role, colour)
-    for role in (Role.Text, Role.ButtonText, Role.WindowText):
-        p.setColor(QPalette.ColorGroup.Disabled, role, disabled)
+    _set_disabled(p)
     return p
 
 
@@ -219,12 +228,9 @@ def custom_palette(colours: dict[str, str]) -> QPalette:
     p = QPalette()
     for key, _label, role in CUSTOM_ROLES:
         p.setColor(role, QColor(merged[key]))
-    mid = QColor(merged["mid"])
-    disabled = QColor(mid.red(), mid.green(), mid.blue(), 160)
     p.setColor(Role.BrightText, QColor(255, 255, 80))
     p.setColor(Role.Shadow, QColor(20, 20, 20))
-    for role in (Role.Text, Role.ButtonText, Role.WindowText):
-        p.setColor(QPalette.ColorGroup.Disabled, role, disabled)
+    _set_disabled(p)
     return p
 
 

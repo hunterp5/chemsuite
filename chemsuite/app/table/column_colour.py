@@ -62,7 +62,7 @@ class ColourButton(QPushButton):
     def set_rgb(self, rgb: int) -> None:
         self.rgb = rgb
         colour = QColor.fromRgb(rgb)
-        text = "#000000" if colour.lightness() > 140 else "#ffffff"
+        text = "black" if colour.lightness() > 140 else "white"
         self.setStyleSheet(
             f"QPushButton {{ background: {colour.name()}; color: {text};"
             " border: 1px solid palette(mid); border-radius: 4px; padding: 3px 10px; }"

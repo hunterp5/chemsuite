@@ -52,6 +52,7 @@ from chemsuite.analysis.mpo import SHAPES, SIGMOIDS, STEEPNESS, Desirability
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.shell.jobs import QUICK, Job
 from chemsuite.app.widgets.curve_view import CurveView
+from chemsuite.app.widgets.dialogs import ask
 from chemsuite.generate.components import RENDERABLE, STEP_ONLY
 from chemsuite.generate.objective import (
     REINVENT,
@@ -448,23 +449,19 @@ class ObjectiveGrid(QWidget):
             self._update()
 
     def load_dialog(self) -> None:
-        from PySide6.QtWidgets import QMessageBox
-
         path, _ = QFileDialog.getOpenFileName(self, "Load Objective", "", "Objectives (*.json)")
         if not path:
             return
         try:
             self.set_objective(Objective.from_json(Path(path).read_text(encoding="utf-8")))
         except (OSError, ObjectiveError) as err:
-            QMessageBox.warning(self, "Load Objective", str(err))
+            ask.tell(self, "Load Objective", "The objective was not loaded.", detail=str(err))
 
     def save_dialog(self) -> None:
-        from PySide6.QtWidgets import QMessageBox
-
         try:
             objective = self.objective()
         except ValueError as err:
-            QMessageBox.warning(self, "Save Objective", str(err))
+            ask.tell(self, "Save Objective", "The objective was not saved.", detail=str(err))
             return
         path, _ = QFileDialog.getSaveFileName(self, "Save Objective", "", "Objectives (*.json)")
         if path:

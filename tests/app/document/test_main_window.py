@@ -70,9 +70,8 @@ def test_open_csv_parses_structures_in_background(qtbot, window, tmp_path: Path)
 def test_a_document_holding_only_a_protein_asks_to_save_and_is_not_reused(
     window, monkeypatch
 ) -> None:
-    from PySide6.QtWidgets import QMessageBox
-
     from chemsuite.app.document.main_window import Workspace
+    from chemsuite.app.shell import ask
     from chemsuite.core.table import Asset, PutAsset
 
     table = Table()
@@ -82,13 +81,13 @@ def test_a_document_holding_only_a_protein_asks_to_save_and_is_not_reused(
     assert not window.workspace.is_empty  # File ▸ Open must not replace it
     asked: list[str] = []
 
-    def question(_parent, _title, text, *_a, **_k):
-        asked.append(text)
-        return QMessageBox.StandardButton.Cancel
+    def question(_parent, name):
+        asked.append(name)
+        return ask.CANCEL
 
-    monkeypatch.setattr(QMessageBox, "question", question)
+    monkeypatch.setattr(ask, "save_changes", question)
     assert not window.close()
-    assert asked == ["Save changes before closing?"]
+    assert asked == ["this document"]
 
 
 def _drop(window, *paths: Path, enter: bool = False):
@@ -129,14 +128,13 @@ def test_files_dropped_on_an_empty_window_open_in_it(qtbot, window, tmp_path: Pa
 
 
 def test_close_clears_the_last_window_and_keeps_it_open(window, monkeypatch) -> None:
-    from PySide6.QtWidgets import QMessageBox
-
     from chemsuite.app.document import main_window
+    from chemsuite.app.shell import ask
 
     assert main_window._windows == [window]
     window.workspace.table.set_cells("ID", [1], ["Z"])
-    answers = [QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Discard]
-    monkeypatch.setattr(QMessageBox, "question", lambda *_a, **_k: answers.pop(0))
+    answers = [ask.CANCEL, ask.DISCARD]
+    monkeypatch.setattr(ask, "save_changes", lambda *_a, **_k: answers.pop(0))
     before = window.workspace
     window._commands["file.close"].trigger()
     assert window.workspace is before  # Cancel: nothing changed

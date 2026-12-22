@@ -29,8 +29,9 @@ way to edit a structure in the app; there is no text editor.
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QDialog, QGridLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QGridLayout, QVBoxLayout, QWidget
 
+from chemsuite.app.shell.warning_label import WarningLabel
 from chemsuite.app.sketcher import menus as sketch_menus
 from chemsuite.app.sketcher.canvas import SketchCanvas
 from chemsuite.app.sketcher.toolbar import SketchToolBar
@@ -79,9 +80,7 @@ class SketcherDialog(QDialog):
         self.canvas = SketchCanvas(History(start) if start is not None else None)
         self.toolbar = SketchToolBar(self)  # holds the strips laid out below; not shown itself
         self.toolbar.hide()
-        self.info = QLabel()
-        self.info.setWordWrap(True)
-        self.info.setStyleSheet("color: #c62828")
+        self.info = WarningLabel()
         self.info.hide()
         #: the File action gives back only a drawing (Add, Add to Table), never an empty one
         self.needs_drawing = bool(ok_text)

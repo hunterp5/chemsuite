@@ -80,7 +80,7 @@ def main():  # pool workers are spawned: they import this file without running i
     app = QApplication([])
     runner = JobRunner(app)
     window = MainWindow(runner, StructureImages())
-    quitting.confirm = lambda parent, question: True  # "Cancel them and quit?" answered Yes
+    quitting.confirm = lambda parent, question: True  # "Stop them and quit?" answered yes
     pids["app"] = os.getpid()
     program = children.start([sys.executable, "-c", PARENT], stdout=subprocess.PIPE, text=True)
     pids["program"] = program.pid

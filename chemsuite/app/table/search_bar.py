@@ -55,12 +55,13 @@ from chemsuite.core.table.columns import REACTION, STRUCTURE
 from chemsuite.core.table.filters import OidFilter, SearchFilter
 from chemsuite.core.table.search import Query, parse_terms
 
+from ..shell.look import invalid_edge
+
 FILTER_KEY = "search"
 DELAY_MS = 200
 #: structure searches wait a little longer: each keystroke would start a background job
 STRUCTURE_DELAY_MS = 500
 ALL_COLUMNS = "All Columns"
-INVALID_STYLE = "border: 1px solid #d33"
 HISTORY_LIMIT = 10
 #: a search kept this long (or confirmed with Return) goes into the history
 HISTORY_AFTER_MS = 1500
@@ -338,7 +339,7 @@ class SearchBar(QWidget):
             self.table.set_filter(FILTER_KEY, flt)
 
     def _show_problem(self, problem: str) -> None:
-        self.edit.setStyleSheet(INVALID_STYLE if problem else "")
+        self.edit.setStyleSheet(invalid_edge(self.palette()) if problem else "")
         self.edit.setToolTip(problem or ("" if self.structure_mode() else SYNTAX_TIP))
 
     # -- the count ----------------------------------------------------------------------------

@@ -21,8 +21,8 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QTextCursor
-from PySide6.QtWidgets import QMessageBox
 
+from chemsuite.app.shell import ask
 from chemsuite.tools.notepad.notes import KEY, Notes
 from chemsuite.tools.notepad.panel import NotepadPanel
 from tests.gui import gui
@@ -122,14 +122,14 @@ def test_closing_a_pane_deletes_its_note_asking_when_it_has_text(window, qtbot, 
 
     def question(*args, **_kw):
         asked.append(args[2])
-        return QMessageBox.StandardButton.Cancel
+        return False
 
-    monkeypatch.setattr(QMessageBox, "question", question)
+    monkeypatch.setattr(ask, "confirm", question)
     written.parentWidget().title_bar.close_button.click()
     assert asked == ["Delete note “Notepad 2”?"] and written.note_id in notes(window)
     empty.parentWidget().title_bar.close_button.click()
     assert len(asked) == 1 and empty.note_id not in notes(window)
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.StandardButton.Discard)
+    monkeypatch.setattr(ask, "confirm", lambda *a, **k: True)
     written.parentWidget().title_bar.close_button.click()
     assert notes(window).ids == []
 

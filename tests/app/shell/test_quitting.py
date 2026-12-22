@@ -50,7 +50,7 @@ def test_another_window_still_open_asks_only_about_this_document(runner) -> None
     submit(runner, other)
     submit(runner, mine, background=True)
     question = quitting.jobs_question(runner, mine, last=False)
-    assert question.startswith("1 job(s) for this document")
+    assert question.running.startswith("1 job for this document is still")
     assert quitting.jobs_question(runner, QObject(), last=False) is None
 
 
@@ -60,14 +60,18 @@ def test_the_last_window_asks_about_every_job_the_user_started(runner) -> None:
     submit(runner)  # no owner
     submit(runner, background=True)
     question = quitting.jobs_question(runner, window, last=True)
-    assert question.startswith("2 jobs are still running or queued (and 1 background task).")
-    assert question.endswith("Cancel them and quit?")
+    assert question.running.startswith(
+        "2 jobs are still running or queued (and 1 background task)."
+    )
+    assert question.text == "Stop them and quit?" and question.action == "Stop and Quit"
 
 
 def test_one_job_reads_naturally(runner) -> None:
     submit(runner)
     assert quitting.quit_question(runner) == (
-        "1 job is still running or queued.\n\nCancel it and quit?"
+        "Stop it and quit?",
+        "1 job is still running or queued.",
+        "Stop and Quit",
     )
 
 

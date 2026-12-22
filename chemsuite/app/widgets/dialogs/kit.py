@@ -106,7 +106,8 @@ class Section(QWidget):
 
     def __init__(self, title: str, *, collapsed: bool | None = None) -> None:
         """*collapsed* True or False makes the section foldable (folded or open to start);
-        a foldable section holds optional settings whose defaults suit most runs."""
+        a foldable section holds optional settings whose defaults suit most runs. A dialog
+        with one section leaves *title* empty: no heading repeats the window's title."""
         super().__init__()
         self._built = False
         self.title = QLabel(title)
@@ -147,7 +148,11 @@ class Section(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 4, 0, 6)
         layout.setSpacing(8)
-        layout.addLayout(heading)
+        if title:
+            layout.addLayout(heading)
+        else:
+            self.title.hide()
+            rule.hide()
         self.body = QWidget()
         self.body.setLayout(self.form)
         self.form.setContentsMargins(0, 0, 0, 0)
@@ -184,7 +189,7 @@ class Section(QWidget):
         """Add *field* with *label* ("" for none); *help* becomes its tooltip. Returns *field*."""
         caption = QLabel(f"{label}:" if label else "")
         caption.setMinimumWidth(LABEL_WIDTH)
-        caption.setMinimumHeight(control_height())  # a check box's row is as high as a menu's
+        caption.setFixedHeight(control_height())  # level with the first line of a taller field
         caption.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         if isinstance(field, _FIXED_WIDTH_FIELDS):
             field.setFixedWidth(FIELD_WIDTH)

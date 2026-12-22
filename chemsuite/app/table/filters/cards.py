@@ -55,6 +55,7 @@ from chemsuite.core.table.filters import (
 from chemsuite.core.table.numbers import format_general
 
 from ...shell.glyphs import flat_buttons, glyph
+from ...shell.look import invalid_edge
 from .range_slider import RangeSlider
 
 #: Text columns with at most this many distinct values get a category card by default.
@@ -453,7 +454,7 @@ class TextCard(FilterCard):
             except re.error as err:
                 valid = False
                 self.query.setToolTip(f"Invalid regular expression: {err}")
-        self.query.setStyleSheet("" if valid else "border: 1px solid #d33")
+        self.query.setStyleSheet("" if valid else invalid_edge(self.palette()))
         if valid:
             self.query.setToolTip("")
         if not text or not valid:

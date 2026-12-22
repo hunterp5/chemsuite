@@ -41,7 +41,6 @@ from PySide6.QtWidgets import (
     QKeySequenceEdit,
     QLabel,
     QLineEdit,
-    QMessageBox,
     QPushButton,
     QSpinBox,
     QStackedWidget,
@@ -75,6 +74,7 @@ from chemsuite.macromolecule.simulate.config import TOOLS as SIMULATE_TOOLS
 from chemsuite.retro.config import CONFIG_TOOL as RETRO_CONFIG_TOOL
 from chemsuite.retro.config import PYTHON_TOOL as RETRO_PYTHON_TOOL
 
+from . import ask
 from .commands import Portable, all_shortcuts, commands, conflicts
 from .job_host import JobHost
 from .look import mark_primary, warning_color
@@ -667,14 +667,14 @@ class ToolsPage(QWidget):
         folder = QFileDialog.getExistingDirectory(self, "Download REINVENT Priors To", start)
         if not folder:
             return
-        if missing(Path(folder)):
-            answer = QMessageBox.question(
-                self,
-                "Download REINVENT Priors",
-                f"Download about {approx_megabytes()} MB of REINVENT prior models to {folder}?",
-            )
-            if answer != QMessageBox.StandardButton.Yes:
-                return
+        if missing(Path(folder)) and not ask.confirm(
+            self,
+            "Download REINVENT Priors",
+            f"Download about {approx_megabytes()} MB of prior models?",
+            "Download",
+            detail=f"To {folder}",
+        ):
+            return
         self.start_priors_download(Path(folder))
 
     def start_priors_download(self, folder: Path):
@@ -752,14 +752,14 @@ class ToolsPage(QWidget):
             return
         from chemsuite.retro.download import missing
 
-        if missing(Path(folder)):
-            answer = QMessageBox.question(
-                self,
-                "Download AiZynthFinder Data",
-                f"Download about 1.5 GB of AiZynthFinder models and stock to {folder}?",
-            )
-            if answer != QMessageBox.StandardButton.Yes:
-                return
+        if missing(Path(folder)) and not ask.confirm(
+            self,
+            "Download AiZynthFinder Data",
+            "Download about 1.5 GB of models and stock?",
+            "Download",
+            detail=f"To {folder}",
+        ):
+            return
         self.start_download(Path(folder))
 
     def start_download(self, folder: Path):

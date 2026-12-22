@@ -30,7 +30,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLineEdit,
-    QMessageBox,
     QPushButton,
     QTableWidget,
     QWidget,
@@ -39,7 +38,7 @@ from PySide6.QtWidgets import (
 from chemsuite.analysis.mpo import COMBINE, SHAPES, SIGMOIDS, STEEPNESS, Desirability, MpoProfile
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.curve_view import CurveView
-from chemsuite.app.widgets.dialogs import RowsChoice, ToolDialog
+from chemsuite.app.widgets.dialogs import RowsChoice, ToolDialog, ask
 from chemsuite.core.table.columns import NumberColumn
 from chemsuite.core.wording import plural
 from chemsuite.plotting.data import number_columns, numbers
@@ -399,13 +398,13 @@ class MpoDialog(ToolDialog):
             try:
                 self.set_profile(MpoProfile.from_json(Path(path).read_text(encoding="utf-8")))
             except (OSError, ValueError) as err:
-                QMessageBox.warning(self, "Load MPO Profile", str(err))
+                ask.tell(self, "Load MPO Profile", "The profile was not loaded.", detail=str(err))
 
     def save_dialog(self) -> None:
         try:
             profile = self.profile()
         except ValueError as err:
-            QMessageBox.warning(self, "Save MPO Profile", str(err))
+            ask.tell(self, "Save MPO Profile", "The profile was not saved.", detail=str(err))
             return
         path, _ = QFileDialog.getSaveFileName(self, "Save MPO Profile", "", FILE_FILTER)
         if path:

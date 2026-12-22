@@ -18,19 +18,19 @@ from __future__ import annotations
 
 import pytest
 from PySide6.QtCore import QItemSelection, QItemSelectionModel, Qt
-from PySide6.QtWidgets import QInputDialog, QMessageBox
 
+from chemsuite.app.shell import ask
 from tests.gui import gui
 
 pytestmark = gui
 
 
-def answer_text(monkeypatch, text: str, ok: bool = True) -> None:
-    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: (text, ok))
+def answer_text(monkeypatch, text: str) -> None:
+    monkeypatch.setattr(ask, "text", lambda *a, **k: text)
 
 
-def answer_question(monkeypatch, button) -> None:
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: button)
+def answer_question(monkeypatch, yes: bool) -> None:
+    monkeypatch.setattr(ask, "confirm", lambda *a, **k: yes)
 
 
 def menu_titles(menu) -> list[str]:
@@ -139,17 +139,11 @@ def test_delete_uses_fully_selected_columns(window) -> None:
     assert "Delete “pIC50”" in menu_titles(menu)
 
 
-@pytest.mark.parametrize(
-    ("button", "converted"),
-    [
-        (QMessageBox.StandardButton.Yes, True),
-        (QMessageBox.StandardButton.Cancel, False),
-    ],
-)
-def test_convert_to_number_asks_before_clearing(window, monkeypatch, button, converted) -> None:
+@pytest.mark.parametrize("converted", [True, False])
+def test_convert_to_number_asks_before_clearing(window, monkeypatch, converted) -> None:
     table = window.workspace.table
     table.add_column("Mixed", ["1.5", "n/a", "3"])
-    answer_question(monkeypatch, button)
+    answer_question(monkeypatch, converted)
     trigger(window.columns.build_menu("Mixed", [], 2), "Number")
     assert table.kind("Mixed") == ("number" if converted else "text")
     if converted:

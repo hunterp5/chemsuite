@@ -27,10 +27,12 @@ the last one.
 from __future__ import annotations
 
 from collections.abc import Callable
+from typing import NamedTuple
 
 from PySide6.QtCore import QCoreApplication, QObject, QTimer
-from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
+from PySide6.QtWidgets import QApplication, QWidget
 
+from . import ask
 from .jobs import JobRunner
 
 
@@ -47,7 +49,24 @@ def _count(n: int, word: str) -> str:
     return f"{n} {word}{'' if n == 1 else 's'}"
 
 
-def jobs_question(runner: JobRunner, owner: QObject, *, last: bool) -> str | None:
+class Question(NamedTuple):
+    """What to ask about running jobs: the question, what is running, the button's text."""
+
+    text: str
+    running: str
+    action: str
+
+
+def _question(jobs: int, whose: str, also: str, then: str) -> Question:
+    one = jobs == 1
+    return Question(
+        f"Stop {'it' if one else 'them'} and {then}?",
+        f"{_count(jobs, 'job')}{whose} {'is' if one else 'are'} still running or queued{also}.",
+        f"Stop and {then.capitalize()}",
+    )
+
+
+def jobs_question(runner: JobRunner, owner: QObject, *, last: bool) -> Question | None:
     """What to ask before closing *owner*'s window, or None to close without asking.
 
     *last*: no other document window is open, so closing it quits the app.
@@ -56,36 +75,25 @@ def jobs_question(runner: JobRunner, owner: QObject, *, last: bool) -> str | Non
         jobs = [job for job in runner.jobs_of(owner) if not job.background]
         if not jobs:
             return None
-        return (
-            f"{len(jobs)} job(s) for this document are still running or queued.\n\n"
-            "Cancel them and close?"
-        )
+        return _question(len(jobs), " for this document", "", "close")
     return quit_question(runner)
 
 
-def quit_question(runner: JobRunner) -> str | None:
+def quit_question(runner: JobRunner) -> Question | None:
     """What to ask before quitting, or None when only background work (or nothing) runs."""
     active = runner.active_jobs
     started = [job for job in active if not job.background]
     if not started:
         return None
-    one = len(started) == 1
     background = len(active) - len(started)
     also = f" (and {_count(background, 'background task')})" if background else ""
-    return (
-        f"{_count(len(started), 'job')} {'is' if one else 'are'} still running or queued{also}."
-        f"\n\nCancel {'it' if one else 'them'} and quit?"
-    )
+    return _question(len(started), "", also, "quit")
 
 
-def confirm(parent: QWidget, question: str) -> bool:
-    answer = QMessageBox.question(
-        parent,
-        "chemsuite",
-        question,
-        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+def confirm(parent: QWidget, question: Question) -> bool:
+    return ask.confirm(
+        parent, "Jobs Running", question.running, question.action, detail=question.text
     )
-    return answer == QMessageBox.StandardButton.Yes
 
 
 def window_closed(none_left: Callable[[], bool]) -> None:

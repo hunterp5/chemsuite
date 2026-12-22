@@ -24,14 +24,12 @@ from collections.abc import Callable
 from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QComboBox,
-    QDialog,
-    QDialogButtonBox,
-    QVBoxLayout,
     QWidget,
 )
 
 from chemsuite.analysis.reaction_templates import GROUPS, Template, by_id, in_group
 from chemsuite.app.sketcher.reaction_text import ReactionText as ReactionText
+from chemsuite.app.widgets.dialogs import ToolDialog
 
 CUSTOM = ""  # the chooser's data for "Custom", a template typed or drawn by hand
 
@@ -75,27 +73,27 @@ class TemplateChoice(QComboBox):
         self.setCurrentIndex(0)
 
 
-class StructureDialog(QDialog):
+class StructureDialog(ToolDialog):
     """One building block, typed as SMILES or drawn, for a component that is a single
     structure rather than a column."""
 
     def __init__(self, parent: QWidget | None, role: str, text: str = "") -> None:
-        super().__init__(parent)
-        self.setWindowTitle(role)
-        self.field = ReactionText("SMILES", dialog_width=False)
+        super().__init__(parent, role, guide="perform-reaction")
+        self.field = self.section("").row("Structure", ReactionText("SMILES"))
         self.field.set_reactions(False)
         self.field.set_text(text)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        layout = QVBoxLayout(self)
-        layout.addWidget(self.field)
-        layout.addWidget(buttons)
+        self.field.changed.connect(self.refresh)
+        self.refresh()
 
     def text(self) -> str:
         return self.field.text()
+
+    def verb(self) -> str:
+        return "Use Structure"
+
+    def refresh(self) -> None:
+        super().refresh()
+        self.primary.setEnabled(bool(self.text()))
 
 
 def ask_structure(parent: QWidget | None, role: str, text: str = "") -> str:

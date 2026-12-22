@@ -60,6 +60,7 @@ from chemsuite.core.table.criteria import (
 )
 from chemsuite.core.wording import plural
 
+from ..shell.warning_label import WarningLabel
 from ..widgets.flow_layout import FlowRow, compact
 from ..widgets.pane import menu_button, pane_layout, section
 from .structure_search import QueryInput, StructureSearcher
@@ -99,9 +100,7 @@ class CriterionRow(QFrame):
         remove.setText("✕")
         remove.setAutoRaise(True)
         remove.setToolTip("Remove condition")
-        self.error = QLabel()
-        self.error.setWordWrap(True)
-        self.error.setStyleSheet("color: #d33")
+        self.error = WarningLabel()
         self.error.hide()
 
         flow = FlowRow()

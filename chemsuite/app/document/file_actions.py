@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 import numpy as np
-from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QMessageBox
+from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog
 
 from chemsuite.core.document import SUFFIX as DOCUMENT_SUFFIX
 from chemsuite.core.document import load_document
@@ -38,6 +38,7 @@ from chemsuite.core.wording import plural
 from chemsuite.io.delimited import EXPORT_DELIMITERS
 from chemsuite.io.load import load_table, save_table
 
+from ..shell import ask
 from ..shell.jobs import Job
 from ..widgets.dialogs import ToolDialog
 
@@ -108,7 +109,7 @@ def export(window: MainWindow, rows: str = "all") -> None:
 
     oids = _rows(window, rows)
     if oids is not None and not len(oids):
-        QMessageBox.information(window, "Export", f"No rows are {rows}.")
+        ask.tell(window, "Export", f"No rows are {rows}.")
         return
     path, _ = QFileDialog.getSaveFileName(window, "Export", window._start_folder(), EXPORT_FILTER)
     if not path:

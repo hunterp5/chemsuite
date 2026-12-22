@@ -18,6 +18,8 @@
 See :mod:`chemsuite.app.widgets.dialogs.kit` for the layout rules.
 """
 
+from ...shell import ask
+from ...shell.look import success_color, warning_color
 from .kit import (
     FIELD_WIDTH,
     FORM_WIDTH,
@@ -45,10 +47,13 @@ __all__ = [
     "OutputChoice",
     "RowsChoice",
     "SOURCE",
+    "ask",
     "Section",
     "Segmented",
     "ToolDialog",
     "follow_rows",
     "inline",
     "selected_only",
+    "success_color",
+    "warning_color",
 ]

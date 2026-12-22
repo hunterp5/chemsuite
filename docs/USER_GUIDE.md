@@ -48,7 +48,7 @@ Each document has its own window. From top to bottom:
   | Data ▸ Table | Operations ▸ (Add Compound, Add Rows, Add Column, Split Column, Join Columns), Statistics |
   | Data ▸ Search | Search Rows, Find and Replace, Advanced Search, Structure and Reaction Search, Clear Highlighting, Show All Rows |
   | Analyze | Scoring ▸ (MPO Score, Selectivity), Dose-Response ▸ (Fit Curves, Review Curves) and Cluster; SAR ▸ (SAR Matrix, Free-Wilson, Hansch, Matched Pairs, Scaffold Tree); QSAR ▸ (Auto QSAR, Apply Model, Refine Model) |
-  | Plot | Scatter, Line, Bar Chart, Histogram, Box Plot, Density, Radar, Dose-Response, Heatmap, Observed vs Predicted, 3D Scatter, 3D Landscape, Activity Cliffs; Dimensionality Reduction ▸, Chemical Space ▸, MedChem ▸ |
+  | Plot | Scatter, Line; Bar Chart, Histogram, Box Plot, Density; Heatmap, Radar; 3D Scatter, 3D Landscape; Dose-Response, Observed vs Predicted, Activity Cliffs; Dimensionality Reduction ▸, Chemical Space ▸, MedChem ▸ |
   | Plot ▸ Dimensionality Reduction | PCA, UMAP, t-SNE, PaCMAP; Self-Organizing Map, Generative Topographic Map |
   | Plot ▸ Chemical Space | Constellation Plot, TMAP, Chemical Space Network |
   | Plot ▸ MedChem | BOILED-Egg, Golden Triangle, Lipophilic Efficiency (LipE) |
@@ -271,7 +271,8 @@ one step that Undo takes back. The table's own columns, filters and panels stay 
 
 - **File ▸ New (Ctrl+N)** opens an empty document in a new window.
 - **Close (Ctrl+F4)** closes the window. It asks first if there are unsaved changes or jobs
-  still running.
+  still running: **Save**, **Don't Save** or **Cancel** for changes, **Stop and Close** or
+  **Cancel** for jobs.
 
 ---
 
@@ -901,7 +902,8 @@ with the document.
   | Show Only These Rows | Hides every other row. |
 
 - **Stop Showing Only a List** brings the other rows back.
-- **Manage Lists…** renames and deletes lists.
+- **Manage Lists…** shows every list with its number of rows, and selects a list's rows,
+  renames it or deletes it.
 - Deleting a row takes it out of its lists. Undoing the delete puts it back.
 
 ---
@@ -956,7 +958,7 @@ rows that match, and the count of matching rows appears beside the box.
 ### Find and Replace (Ctrl+H)
 
 A window that steps through matching cells, with **Previous**, **Next**, **Replace** and
-**Replace All**; the match count ("3 of 12") shows beside the buttons. A replacement is one
+**Replace All**; the match count ("3 of 12") shows above the buttons. A replacement is one
 step you can undo. **Hidden rows too** makes Replace All also change rows hidden by filters or
 searches.
 

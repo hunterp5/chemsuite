@@ -18,8 +18,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from PySide6.QtWidgets import QInputDialog, QMessageBox
-
+from chemsuite.app.shell import ask
 from tests.gui import gui
 
 from .test_column_actions import answer_question, answer_text, menu_titles, trigger
@@ -27,8 +26,8 @@ from .test_column_actions import answer_question, answer_text, menu_titles, trig
 pytestmark = gui
 
 
-def answer_item(monkeypatch, text: str, ok: bool = True) -> None:
-    monkeypatch.setattr(QInputDialog, "getItem", lambda *a, **k: (text, ok))
+def answer_item(monkeypatch, text: str) -> None:
+    monkeypatch.setattr(ask, "choose", lambda *a, **k: text)
 
 
 def select(window, ids: list[str]) -> None:
@@ -93,18 +92,20 @@ def test_manage_dialog_renames_and_deletes(window, monkeypatch) -> None:
     lists.add("a", window.workspace.table.oids[:1])
     lists.add("b", window.workspace.table.oids[:2])
     dialog = window.lists.manage()
-    assert dialog.view.count() == 2
-    dialog.view.setCurrentRow(1)
-    answer_text(monkeypatch, "a")
-    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: None)
-    dialog.rename_current()  # taken: warned, unchanged
+    assert dialog.view.rowCount() == 2
+    dialog.view.selectRow(1)
+    assert dialog.view.item(1, 1).text() == "2"
+    checks = []
+    monkeypatch.setattr(ask, "text", lambda *a, problem, **k: checks.append(problem))
+    dialog.rename_current()  # cancelled: unchanged
     assert lists.names == ["a", "b"]
+    assert "already" in checks[0]("a") and not checks[0]("b") and not checks[0]("best")
     answer_text(monkeypatch, "best")
     dialog.rename_current()
     assert lists.names == ["a", "best"] and dialog.current_name() == "best"
-    answer_question(monkeypatch, QMessageBox.StandardButton.Yes)
+    answer_question(monkeypatch, True)
     dialog.delete_current()
-    assert lists.names == ["a"] and dialog.view.count() == 1
+    assert lists.names == ["a"] and dialog.view.rowCount() == 1
     dialog.select_current()
     assert len(window.workspace.selection) == 1
     dialog.accept()

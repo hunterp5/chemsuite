@@ -23,25 +23,31 @@ from collections.abc import Callable
 import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
+    QAbstractItemView,
     QDialog,
+    QFrame,
     QHBoxLayout,
-    QInputDialog,
-    QListWidget,
-    QListWidgetItem,
+    QHeaderView,
     QMenu,
-    QMessageBox,
     QPushButton,
+    QTableWidget,
+    QTableWidgetItem,
     QVBoxLayout,
     QWidget,
 )
 
-from chemsuite.core.lists import ListError, RowLists
+from chemsuite.core.lists import RowLists
 from chemsuite.core.selection import Selection
 from chemsuite.core.table import Table
 from chemsuite.core.table.filters import OidFilter
+from chemsuite.core.wording import plural
+
+from ..shell import ask
 
 FILTER_KEY = "list"
 ORIGIN = "lists"
+LEFT = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 
 
 class ListActions:
@@ -71,7 +77,7 @@ class ListActions:
         if not len(oids):
             self.show_message("Select some rows first")
             return None
-        return self._add(oids, "selected")
+        return self._add(oids, "Selected")
 
     def add_visible(self) -> str | None:
         """Ask for a list name (new or existing) and add the rows the table shows to it."""
@@ -79,26 +85,21 @@ class ListActions:
         if not len(oids):
             self.show_message("No rows are shown")
             return None
-        return self._add(oids, "visible")
+        return self._add(oids, "Visible")
 
     def _add(self, oids: np.ndarray, which: str) -> str | None:
-        names = self.lists.names
-        name, ok = QInputDialog.getItem(
+        name = ask.choose(
             self.parent,
             "Add to List",
-            f"Add {len(oids):,} {which} row(s) to list (pick one or type a new name):",
-            names,
-            0,
-            True,
+            "List",
+            self.lists.names,
+            action=f"Add {plural(len(oids), f'{which} Row')}",
+            new=True,
+            help="Pick a list, or type a name to make a new one",
         )
-        if not ok:
+        if name is None:
             return None
-        try:
-            added = self.lists.add(name, oids)
-        except ListError as err:
-            QMessageBox.warning(self.parent, "Add to List", str(err))
-            return None
-        name = name.strip()
+        added = self.lists.add(name, oids)
         self.show_message(f"Added {added:,} row(s) to “{name}” ({self.lists.count(name):,} rows)")
         return name
 
@@ -107,15 +108,14 @@ class ListActions:
         if not len(oids) or not len(self.lists):
             self.show_message("Select some rows first" if len(self.lists) else "No lists yet")
             return None
-        name, ok = QInputDialog.getItem(
+        name = ask.choose(
             self.parent,
             "Remove from List",
-            f"Remove {len(oids):,} selected row(s) from list:",
+            "List",
             self.lists.names,
-            0,
-            False,
+            action=f"Remove {plural(len(oids), 'Selected Row')}",
         )
-        if not ok or name not in self.lists:
+        if name is None:
             return None
         removed = self.lists.remove(name, oids)
         self.show_message(f"Removed {removed:,} row(s) from “{name}”")
@@ -182,26 +182,54 @@ class ManageListsDialog(QDialog):
         self.setWindowTitle("Manage Lists")
         self.actions = actions
         self.lists = actions.lists
-        self.view = QListWidget()
+        self.view = QTableWidget(0, 2)
+        for column, (title, align) in enumerate((("List", LEFT), ("Rows", RIGHT))):
+            heading = QTableWidgetItem(title)
+            heading.setTextAlignment(align)
+            self.view.setHorizontalHeaderItem(column, heading)
+        self.view.verticalHeader().hide()
+        self.view.verticalHeader().setDefaultSectionSize(26)
+        self.view.setShowGrid(False)
+        self.view.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.view.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.view.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.view.setTabKeyNavigation(False)
+        header = self.view.horizontalHeader()
+        header.setHighlightSections(False)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
+        header.resizeSection(1, 90)
         self.rename_button = QPushButton("Rename…")
         self.delete_button = QPushButton("Delete")
         self.select_button = QPushButton("Select Rows")
         close = QPushButton("Close")
         buttons = QVBoxLayout()
+        buttons.setSpacing(8)
         for button in (self.select_button, self.rename_button, self.delete_button):
+            button.setAutoDefault(False)
             buttons.addWidget(button)
         buttons.addStretch(1)
-        buttons.addWidget(close)
-        layout = QHBoxLayout(self)
-        layout.addWidget(self.view, 1)
-        layout.addLayout(buttons)
-        self.resize(420, 300)
+        across = QHBoxLayout()
+        across.setSpacing(12)
+        across.addWidget(self.view, 1)
+        across.addLayout(buttons)
+        rule = QFrame()
+        rule.setFrameShape(QFrame.Shape.HLine)
+        rule.setFrameShadow(QFrame.Shadow.Plain)
+        rule.setEnabled(False)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 20, 20, 16)
+        layout.setSpacing(12)
+        layout.addLayout(across, 1)
+        layout.addWidget(rule)
+        layout.addWidget(close, 0, Qt.AlignmentFlag.AlignRight)
+        self.resize(460, 340)
 
         self.rename_button.clicked.connect(self.rename_current)
         self.delete_button.clicked.connect(self.delete_current)
         self.select_button.clicked.connect(self.select_current)
-        self.view.itemDoubleClicked.connect(lambda _i: self.select_current())
-        self.view.currentRowChanged.connect(lambda _r: self._update_buttons())
+        self.view.itemDoubleClicked.connect(lambda *_: self.select_current())
+        self.view.currentItemChanged.connect(lambda *_: self._update_buttons())
         close.clicked.connect(self.accept)
         self._unsubscribe = self.lists.subscribe(self.reload)
         self.finished.connect(lambda _r: self._unsubscribe())
@@ -209,20 +237,20 @@ class ManageListsDialog(QDialog):
 
     def reload(self) -> None:
         current = self.current_name()
-        self.view.clear()
-        for name in self.lists.names:
-            item = QListWidgetItem(f"{name}  —  {self.lists.count(name):,} rows")
-            item.setData(Qt.ItemDataRole.UserRole, name)
-            self.view.addItem(item)
-            if name == current:
-                self.view.setCurrentItem(item)
-        if self.view.currentRow() < 0 and self.view.count():
-            self.view.setCurrentRow(0)
+        names = self.lists.names
+        self.view.setRowCount(len(names))
+        for row, name in enumerate(names):
+            count = QTableWidgetItem(f"{self.lists.count(name):,}")
+            count.setTextAlignment(RIGHT)
+            self.view.setItem(row, 0, QTableWidgetItem(name))
+            self.view.setItem(row, 1, count)
+        if names:
+            self.view.selectRow(names.index(current) if current in names else 0)
         self._update_buttons()
 
     def current_name(self) -> str | None:
-        item = self.view.currentItem()
-        return None if item is None else item.data(Qt.ItemDataRole.UserRole)
+        item = self.view.item(self.view.currentRow(), 0)
+        return None if item is None else item.text()
 
     def _update_buttons(self) -> None:
         on = self.current_name() is not None
@@ -233,24 +261,28 @@ class ManageListsDialog(QDialog):
         old = self.current_name()
         if old is None:
             return
-        new, ok = QInputDialog.getText(self, "Rename List", "New name:", text=old)
-        if not ok:
-            return
-        try:
+
+        def problem(new: str) -> str:
+            taken = new != old and new in self.lists
+            return f"There is already a list “{new}”." if taken else ""
+
+        new = ask.text(self, "Rename List", "Name", old, action="Rename", problem=problem)
+        if new is not None:
             self.lists.rename(old, new)
-        except ListError as err:
-            QMessageBox.warning(self, "Rename List", str(err))
-            return
-        self._select_name(new.strip())
+            self._select_name(new)
 
     def delete_current(self) -> None:
         name = self.current_name()
         if name is None:
             return
-        answer = QMessageBox.question(
-            self, "Delete List", f"Delete the list “{name}”? Its rows stay in the table."
-        )
-        if answer == QMessageBox.StandardButton.Yes:
+        if ask.confirm(
+            self,
+            "Delete List",
+            f"Delete the list “{name}”?",
+            "Delete",
+            detail="Its rows stay in the table.",
+            risky=True,
+        ):
             self.lists.delete(name)
 
     def select_current(self) -> None:
@@ -259,6 +291,5 @@ class ManageListsDialog(QDialog):
             self.actions.select(name)
 
     def _select_name(self, name: str) -> None:
-        for row in range(self.view.count()):
-            if self.view.item(row).data(Qt.ItemDataRole.UserRole) == name:
-                self.view.setCurrentRow(row)
+        if name in self.lists:
+            self.view.selectRow(self.lists.names.index(name))

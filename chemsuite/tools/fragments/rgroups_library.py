@@ -23,11 +23,8 @@ from pathlib import Path
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDialog,
-    QDialogButtonBox,
     QFileDialog,
     QPlainTextEdit,
-    QVBoxLayout,
 )
 
 from chemsuite.analysis.reactions import Library, TemplateError, combinations_count
@@ -42,7 +39,7 @@ from chemsuite.analysis.rgroup_library import (
 )
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.sketcher.reaction_text import ReactionText
-from chemsuite.app.widgets.dialogs import RowsChoice, ToolDialog, inline
+from chemsuite.app.widgets.dialogs import FORM_WIDTH, RowsChoice, ToolDialog, inline
 from chemsuite.core.jobs import Cancelled
 from chemsuite.core.wording import plural
 from chemsuite.tools.shared.library import (
@@ -82,31 +79,44 @@ def prepared(texts: list[str]) -> bool:
     return any(parse_group(text, 1) is not None or is_hydrogen(text) for text in texts)
 
 
-class GroupsDialog(QDialog):
+class GroupsDialog(ToolDialog):
     """A list of substituents, one per line."""
 
     def __init__(self, parent, position: str, text: str = "") -> None:
-        super().__init__(parent)
-        self.setWindowTitle(position)
+        super().__init__(parent, f"{position} Substituents", guide="r-groups-on-a-core")
         self.edit = QPlainTextEdit()
         self.edit.setPlaceholderText("*Cl\n*OC\nH")
         self.edit.setPlainText(text)
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        layout = QVBoxLayout(self)
-        layout.addWidget(self.edit)
-        layout.addWidget(buttons)
+        self.edit.setToolTip("One substituent a line, as SMILES with * where it is attached")
+        self.edit.setFixedSize(FORM_WIDTH, 200)
+        self.edit.textChanged.connect(self.refresh)
+        self.section("").wide(self.edit)
+        self.refresh()
 
     def text(self) -> str:
         return self.edit.toPlainText()
+
+    def verb(self) -> str:
+        count = len(split_groups(self.text()))
+        return f"Use {plural(count, 'Group')}" if count else "Use Groups"
+
+    def refresh(self) -> None:
+        super().refresh()
+        self.primary.setEnabled(bool(split_groups(self.text())))
 
 
 def ask_groups(parent, position: str, text: str = "") -> str:
     dialog = GroupsDialog(parent, position, text)
     return dialog.text() if dialog.exec() else ""
+
+
+def split_groups(text: str) -> list[str]:
+    """The distinct substituents typed in *text*, one per line or between commas."""
+    seen: dict[str, None] = {}
+    for line in text.replace(",", "\n").splitlines():
+        if line.strip():
+            seen.setdefault(line.strip(), None)
+    return list(seen)
 
 
 class RGroupLibraryDialog(ToolDialog):
@@ -191,7 +201,7 @@ class RGroupLibraryDialog(ToolDialog):
         """Name the chosen file or typed list on its combo item."""
         combo = self.sources[slot]
         text = self.typed.get(slot, "")
-        count = len(self._split(text)) if text else 0
+        count = len(split_groups(text)) if text else 0
         combo.setItemText(
             combo.findData(TYPED), f"Typed: {plural(count, 'group')}" if count else "Typed…"
         )
@@ -208,14 +218,6 @@ class RGroupLibraryDialog(ToolDialog):
     def uses_file(self, slot: int) -> bool:
         return self.sources[slot].currentData() == FILE
 
-    @staticmethod
-    def _split(text: str) -> list[str]:
-        seen: dict[str, None] = {}
-        for line in text.replace(",", "\n").splitlines():
-            if line.strip():
-                seen.setdefault(line.strip(), None)
-        return list(seen)
-
     def groups_for(self, slot: int) -> list[str]:
         """The substituents chosen for this position, with H last when it is wanted.
 
@@ -227,7 +229,7 @@ class RGroupLibraryDialog(ToolDialog):
         if chosen == FILE:
             return []
         if chosen == TYPED:
-            found = self._split(self.typed.get(slot, ""))
+            found = split_groups(self.typed.get(slot, ""))
         else:
             found = self._column_values(chosen)
         if self.hydrogens[slot].isChecked() and not any(is_hydrogen(g) for g in found):

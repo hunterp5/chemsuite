@@ -24,13 +24,16 @@ from __future__ import annotations
 import traceback
 
 import shiboken6
-from PySide6.QtCore import QObject, Qt, QUrl, Signal, Slot
-from PySide6.QtGui import QDesktopServices, QGuiApplication
-from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
+from PySide6.QtCore import QObject, QSize, Qt, QUrl, Signal, Slot
+from PySide6.QtGui import QDesktopServices, QFontDatabase, QGuiApplication
+from PySide6.QtWidgets import QApplication, QDialogButtonBox, QPlainTextEdit, QWidget
 
 from chemsuite.core import logbook
 
+from .ask import MessagePrompt
+
 MAX_OPEN = 3  # more errors at once than this go to the log only
+DETAILS_SIZE = QSize(560, 220)
 
 
 def show_log_folder() -> None:
@@ -43,36 +46,48 @@ def details_of(error: BaseException) -> str:
     return "".join(traceback.format_exception(error))
 
 
-_open: list[QMessageBox] = []
+_open: list[ErrorBox] = []
+
+
+class ErrorBox(MessagePrompt):
+    """What went wrong and why, with the technical details folded away under it."""
+
+    def __init__(self, parent: QWidget | None, summary: str, reason: str, details: str) -> None:
+        super().__init__(parent, "Error", summary, reason)
+        self.details = QPlainTextEdit(details)
+        self.details.setReadOnly(True)
+        self.details.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
+        self.details.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
+        self.details.setFixedSize(DETAILS_SIZE)
+        self.details.hide()
+        self.content.addWidget(self.details)
+        action = QDialogButtonBox.ButtonRole.ActionRole
+        if details:
+            self.show_button = self.add_button("Show Details", action)
+            self.show_button.clicked.connect(self.toggle_details)
+            self.add_button("Copy Details", action).clicked.connect(
+                lambda: QGuiApplication.clipboard().setText(f"{summary}\n{details}")
+            )
+        self.add_button("Show Log Folder", action).clicked.connect(show_log_folder)
+        close = self.add_button("Close", QDialogButtonBox.ButtonRole.RejectRole)
+        self.make_main(close)
+        close.setFocus()
+        self.buttons.rejected.connect(self.reject)
+
+    def toggle_details(self) -> None:
+        shown = self.details.isHidden()
+        self.details.setVisible(shown)
+        self.show_button.setText("Hide Details" if shown else "Show Details")
 
 
 def show_error(
-    parent: QWidget | None,
-    summary: str,
-    reason: str = "",
-    details: str = "",
-    *,
-    icon: QMessageBox.Icon = QMessageBox.Icon.Warning,
-) -> QMessageBox | None:
-    """A non-blocking error box: *summary*, *reason*, and *details* behind "Show Details…"."""
+    parent: QWidget | None, summary: str, reason: str = "", details: str = ""
+) -> ErrorBox | None:
+    """A non-blocking error box: *summary*, *reason*, and *details* behind "Show Details"."""
     _open[:] = [b for b in _open if shiboken6.isValid(b) and b.isVisible()]
     if len(_open) >= MAX_OPEN:
         return None
-    box = QMessageBox(parent)
-    box.setIcon(icon)
-    box.setWindowTitle("chemsuite")
-    box.setText(summary)
-    if reason:
-        box.setInformativeText(reason)
-    if details:
-        box.setDetailedText(details)
-        copy = box.addButton("Copy Details", QMessageBox.ButtonRole.ActionRole)
-        copy.clicked.disconnect()  # an action button would otherwise close the box
-        copy.clicked.connect(lambda: QGuiApplication.clipboard().setText(f"{summary}\n{details}"))
-    folder = box.addButton("Show Log Folder", QMessageBox.ButtonRole.ActionRole)
-    folder.clicked.disconnect()
-    folder.clicked.connect(show_log_folder)
-    box.addButton(QMessageBox.StandardButton.Close)
+    box = ErrorBox(parent, summary, reason, details)
     box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
     box.open()
     _open.append(box)
@@ -104,7 +119,6 @@ class _Bridge(QObject):
             f"{summary}\n\nYour work is still open; saving a copy now is a good idea. "
             "The full details are in the log.",
             details,
-            icon=QMessageBox.Icon.Critical,
         )
 
 

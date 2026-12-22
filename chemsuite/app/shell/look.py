@@ -113,6 +113,21 @@ def warning_color(palette: QPalette) -> QColor:
     return QColor(227, 168, 87) if is_dark(palette) else QColor(138, 79, 0)
 
 
+def error_color(palette: QPalette) -> QColor:
+    """What is wrong and marked where it is: an invalid field's edge, an atom's bad valence."""
+    return QColor(255, 107, 107) if is_dark(palette) else QColor(211, 47, 47)
+
+
+def success_color(palette: QPalette) -> QColor:
+    """What is found or done, where it is told from what is not."""
+    return QColor(102, 187, 106) if is_dark(palette) else QColor(46, 125, 50)
+
+
+def invalid_edge(palette: QPalette) -> str:
+    """The style of a field whose text cannot be used."""
+    return f"border: 1px solid {error_color(palette).name()}; border-radius: {RADIUS}px"
+
+
 def control_height() -> int:
     """The height of a field in the style now in use (the System theme's are its own)."""
     return QComboBox().sizeHint().height()
@@ -269,7 +284,9 @@ class LookStyle(PolishStyle):
             if not option.frame:
                 painter.fillRect(rect, palette.color(Role.Base))
             else:
-                _box(painter, rect, _button_fill(option), _edge(option))
+                typed = option.editable  # a field with a menu: one ground from edge to edge
+                fill = _field_fill(option) if typed else _button_fill(option)
+                _box(painter, rect, fill, _edge(option))
             _down(painter, rect.right() - 11, middle, 3.5, ink)
         elif control == _Complex.CC_SpinBox:
             if option.frame:

@@ -37,10 +37,8 @@ from PySide6.QtWidgets import (
     QDialog,
     QDockWidget,
     QFileDialog,
-    QInputDialog,
     QMainWindow,
     QMenu,
-    QMessageBox,
     QVBoxLayout,
     QWidget,
 )
@@ -64,7 +62,7 @@ from chemsuite.io.load import (
     pending_structure_chunks,
 )
 
-from ..shell import quitting
+from ..shell import ask, quitting
 from ..shell.commands import apply_shortcuts, register
 from ..shell.error_report import show_log_folder
 from ..shell.job_host import JobHost
@@ -134,6 +132,13 @@ MENU_ORDER: dict[tuple[str, ...], tuple[str, ...]] = {
     ("Chemistry", "Reaction"): ("enumerate-products", "split-reaction"),
     ("Chemistry", "Decompose"): ("rgroups", "fragments", "central-ring"),
     ("Chemistry", "Enumerate"): ("rgroup-library", "recombine"),
+    ("Plot",): (  # each line a group; its last tool has separator_after
+        *("scatter", "line"),
+        *("bar", "histogram", "box", "density"),
+        *("heatmap", "radar"),
+        *("scatter3d", "landscape"),
+        *("dose", "obspred", "sali"),
+    ),
 }
 
 
@@ -733,12 +738,12 @@ class MainWindow(QMainWindow):
     def show_about(self) -> None:
         import chemsuite
 
-        QMessageBox.about(
+        ask.tell(
             self,
             "About chemsuite",
-            f"<b>chemsuite {chemsuite.__version__}</b><br>"
-            "Compound tables, chemistry and SAR tools.<br><br>"
-            "Free software under the GNU General Public License, version 3 or later.<br>"
+            f"chemsuite {chemsuite.__version__}",
+            detail="Compound tables, chemistry and SAR tools.\n\n"
+            "Free software under the GNU General Public License, version 3 or later.\n"
             "Built on RDKit, Qt (PySide6), NumPy and pyqtgraph.",
         )
 
@@ -929,20 +934,21 @@ class MainWindow(QMainWindow):
             self.workspace.table.remove_rows(oids, label=f"Delete {plural(len(oids), 'row')}")
 
     def add_rows(self) -> None:
-        count, ok = QInputDialog.getInt(self, "Add Rows", "Number of empty rows:", 1, 1, 100_000)
-        if ok:
+        count = ask.number(self, "Add Rows", "Empty rows", 1, 1, 100_000, action="Add")
+        if count is not None:
             self.workspace.table.add_rows(count=count, label=f"Add {plural(count, 'row')}")
 
     def add_column(self) -> None:
         table = self.workspace.table
-        name, ok = QInputDialog.getText(
-            self, "Add Column", "Column name:", text=table.unique_name("New column")
+        name = ask.text(
+            self,
+            "Add Column",
+            "Name",
+            table.unique_name("New column"),
+            action="Add",
+            problem=lambda n: f"There is already a column “{n}”." if n in table else "",
         )
-        name = name.strip()
-        if ok and name:
-            if name in table:
-                QMessageBox.warning(self, "Add Column", f"A column named “{name}” already exists.")
-                return
+        if name is not None:
             table.add_column(name)
 
     # -- split / join ------------------------------------------------------------------------
@@ -1461,17 +1467,9 @@ class MainWindow(QMainWindow):
         if question and not quitting.confirm(self, question):
             return False
         if self.workspace.is_modified and not self.workspace.is_empty:
-            answer = QMessageBox.question(
-                self,
-                "chemsuite",
-                "Save changes before closing?",
-                QMessageBox.StandardButton.Save
-                | QMessageBox.StandardButton.Discard
-                | QMessageBox.StandardButton.Cancel,
-            )
-            if answer == QMessageBox.StandardButton.Cancel or (
-                answer == QMessageBox.StandardButton.Save and not self.save()
-            ):
+            path = self.workspace.path
+            answer = ask.save_changes(self, f"“{path.name}”" if path else "this document")
+            if answer == ask.CANCEL or (answer == ask.SAVE and not self.save()):
                 return False
         return True
 

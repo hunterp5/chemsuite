@@ -21,9 +21,9 @@ import threading
 
 import pytest
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QMessageBox
 
 from chemsuite.app.document.tools import ToolContext
+from chemsuite.app.shell import ask
 from chemsuite.app.shell.jobs import FAILED, QUEUE, RUNNING
 from chemsuite.core.jobs import check
 from tests.gui import gui
@@ -102,8 +102,8 @@ def test_failed_job_reports_without_blocking(window, qtbot) -> None:
     job = ctx.run("Clustering…", broken, lambda r: None)
     qtbot.waitUntil(lambda: job.state == FAILED, timeout=5000)
     box = window.jobs.failure_box
-    assert box.isVisible() and "bad input" in box.informativeText()
-    assert "RuntimeError" in box.detailedText()
+    assert box.isVisible() and "bad input" in box.detail.text()
+    assert "RuntimeError" in box.details.toPlainText()
     assert "1 failed" in window.jobs_indicator.button.text()
     log = window.show_jobs()
     jobs = log.jobs
@@ -150,11 +150,12 @@ def test_close_asks_about_running_jobs(window, qtbot, monkeypatch) -> None:
     ctx = ToolContext(window)
     work, release = _gate()
     job = ctx.run("Long…", work, lambda r: None)
-    answers = [QMessageBox.StandardButton.Cancel]
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: answers.pop(0))
+    answers = [False]
+    monkeypatch.setattr(ask, "confirm", lambda *a, **k: answers.pop(0))
     assert not window.close()
     assert job.running
-    answers.append(QMessageBox.StandardButton.Yes)
+    answers.append(True)
+    monkeypatch.setattr(ask, "save_changes", lambda *a: ask.DISCARD)
     window.close()
     qtbot.waitUntil(lambda: not job.running, timeout=5000)
     assert job.state == "cancelled"
@@ -170,7 +171,7 @@ def test_background_work_never_holds_up_closing(window, qtbot, monkeypatch) -> N
     def asked(*_a, **_k):
         raise AssertionError("asked about a background job")
 
-    monkeypatch.setattr(QMessageBox, "question", asked)
+    monkeypatch.setattr(ask, "confirm", asked)
     window.workspace.mark_saved(
         window.workspace.table.history.checkpoint(), window.workspace.lists.revision
     )

@@ -26,8 +26,9 @@ from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence
-from PySide6.QtWidgets import QFileDialog, QMenu, QMenuBar, QMessageBox, QWidget
+from PySide6.QtWidgets import QFileDialog, QMenu, QMenuBar, QWidget
 
+from chemsuite.app.shell import ask
 from chemsuite.app.sketcher.canvas import SketchCanvas
 from chemsuite.sketch import convert, files, reaction
 
@@ -73,7 +74,7 @@ def save_drawing(parent: QWidget, canvas: SketchCanvas, path: str = "") -> bool:
         text = files.file_text(canvas.sketch, Path(path).suffix)
         Path(path).write_text(text, encoding="utf-8", newline="\n")
     except (ValueError, OSError, convert.SketchError, reaction.ReactionError) as err:
-        QMessageBox.warning(parent, "Save Drawing", f"The drawing was not saved: {err}")
+        ask.tell(parent, "Save Drawing", "The drawing was not saved.", detail=str(err))
         return False
     return True
 

@@ -20,7 +20,6 @@ from __future__ import annotations
 import logging
 
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QMessageBox
 
 from chemsuite.app.shell.log_ui import LogPanel
 from chemsuite.core.logbook import Logbook, LogbookHandler
@@ -109,9 +108,11 @@ def test_window_log_menu_and_open_failure(window, qtbot, tmp_path) -> None:
         window.open_path(tmp_path / "missing.csv")
         qtbot.waitUntil(lambda: window.jobs.failure_box is not None, timeout=5000)
         box = window.jobs.failure_box
-        assert isinstance(box, QMessageBox) and "Opening missing.csv failed" in box.text()
-        assert "Traceback" in box.detailedText()
-        texts = [b.text() for b in box.buttons()]
+        assert "Opening missing.csv failed" in box.message.text()
+        assert "Traceback" in box.details.toPlainText() and box.details.isHidden()
+        box.show_button.click()
+        assert not box.details.isHidden() and box.isVisible()
+        texts = [b.text() for b in box.buttons.buttons()]
         assert "Copy Details" in texts and "Show Log Folder" in texts
         box.close()
         log_window.close()

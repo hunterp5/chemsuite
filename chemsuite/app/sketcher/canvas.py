@@ -45,6 +45,7 @@ from PySide6.QtWidgets import QToolTip, QWidget
 from rdkit import Chem
 from rdkit.Chem.Draw import rdMolDraw2D
 
+from chemsuite.app.shell.look import error_color, warning_color
 from chemsuite.app.shell.theme import is_dark
 from chemsuite.sketch import convert, edits, reaction, render, stereo, valence
 from chemsuite.sketch.edits import Change, History
@@ -495,7 +496,7 @@ class SketchCanvas(QWidget):
         font.setPixelSize(max(6, round(0.42 * s)))
         small = QFont(font)
         small.setPixelSize(max(5, round(0.3 * s)))
-        problem = QColor("#d32f2f")
+        problem = error_color(pal)
         for label in self.scene.labels.values():
             colour = problem if label.problem else self._atom_colour(label.symbol, dark)
             self._paint_label(p, label, font, small, colour, pal.base().color())
@@ -506,7 +507,7 @@ class SketchCanvas(QWidget):
                 p.setPen(QPen(problem, max(1.0, 0.03 * s), Qt.PenStyle.DotLine))
                 p.setBrush(Qt.BrushStyle.NoBrush)
                 p.drawEllipse(centre, 0.36 * s, 0.36 * s)
-        warn = QColor("#e65100")  # amber: a warning, not an error
+        warn = warning_color(pal)
         for bid in self.wedge_problems:
             bond = self.sketch.bonds.get(bid)
             if bond is None:

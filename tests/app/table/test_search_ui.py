@@ -225,7 +225,7 @@ def test_find_replace_in_selected_cells_and_chosen_columns(window) -> None:
     dialog.replace_edit.setText("$3")  # a group the expression does not have
     dialog.scope.setCurrentIndex(dialog.scope.findData("all"))
     assert dialog.replace_everything() == 0
-    assert "invalid group reference 3" in dialog.status.text()
+    assert "invalid group reference 3" in dialog.warning.text()
     assert table.cell("Notes", int(table.oids[1])) == "B-6"
 
     dialog.find_edit.setText("6")

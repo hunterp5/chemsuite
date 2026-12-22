@@ -296,3 +296,24 @@ def test_every_resizable_gap_is_the_same_width() -> None:
         "make a splitter with chemsuite.app.shell.metrics.splitter, so every resizable gap is "
         "the same width:\n" + "\n".join(offenders)
     )
+
+
+#: Still to move to app/shell/ask.py: a ratchet, so only shorten it.
+PLAIN_PROMPTS = {
+    "chemsuite/macromolecule/ui/density_menu.py",
+    "chemsuite/macromolecule/ui/menus.py",
+    "chemsuite/macromolecule/ui/select_menu.py",
+    "chemsuite/macromolecule/ui/tree.py",
+    "chemsuite/tools/macromolecule/session_files.py",
+    "chemsuite/tools/macromolecule/tool.py",
+}
+
+
+def test_questions_are_asked_in_the_apps_own_prompts() -> None:
+    """Qt's message and input boxes say Yes and No, are laid out differently on each OS, and
+    need a second box to say that a name is taken; ``app/shell/ask.py`` has none of that."""
+    found = set(_count(r"\bQMessageBox\b|\bQInputDialog\b"))
+    offenders = sorted(found - PLAIN_PROMPTS)
+    assert not offenders, "ask with chemsuite.app.shell.ask instead:\n" + "\n".join(offenders)
+    done = sorted(PLAIN_PROMPTS - found)
+    assert not done, "moved: take these out of PLAIN_PROMPTS:\n" + "\n".join(done)

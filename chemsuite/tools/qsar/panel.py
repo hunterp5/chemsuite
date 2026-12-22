@@ -34,7 +34,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QMessageBox,
     QPushButton,
     QTableWidget,
     QTableWidgetItem,
@@ -43,6 +42,7 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.app.document.tools import ToolContext, ToolPanel
+from chemsuite.app.widgets.dialogs import ask
 from chemsuite.plotting.agreement import IN_DOMAIN, PREDICTED
 from chemsuite.qsar.features import title_of
 from chemsuite.qsar.metrics import TITLES
@@ -281,7 +281,7 @@ class ModelsPanel(ToolPanel):
 
         why = exportable(self.part, str(self.which.currentData()))
         if why:
-            QMessageBox.information(self, "Export for Python", why)
+            ask.tell(self, "Export for Python", why)
             return
         suggested = f"{model.recipe.target}.joblib".replace("/", "-")
         chosen, _filter = QFileDialog.getSaveFileName(
@@ -297,14 +297,14 @@ class ModelsPanel(ToolPanel):
         model = self.current()
         if asset is None or model is None:
             return
-        answer = QMessageBox.question(
+        if not ask.confirm(
             self,
             "Remove Model",
-            f"Remove {model.title} from this document? Its columns stay in the table.",
-            QMessageBox.StandardButton.Cancel | QMessageBox.StandardButton.Yes,
-            QMessageBox.StandardButton.Cancel,
-        )
-        if answer != QMessageBox.StandardButton.Yes:
+            f"Remove {model.title} from this document?",
+            "Remove",
+            detail="Its columns stay in the table.",
+            risky=True,
+        ):
             return
         op = self.part.forget(str(asset))
         if op is not None:

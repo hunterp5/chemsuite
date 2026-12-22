@@ -57,7 +57,9 @@ from chemsuite.core.table.search import (
     searchable_columns,
 )
 
-from ..widgets.dialogs import Section, inline
+from ..shell.look import mark_primary
+from ..shell.warning_label import WarningLabel
+from ..widgets.dialogs import FORM_WIDTH, Section, inline
 from ..widgets.dialogs.kit import muted
 from .table_view import TableView
 
@@ -104,8 +106,10 @@ class FindReplaceDialog(QDialog):
         self.case.setToolTip("Upper and lower case must match")
         self.status = QLabel(" ")
         muted(self.status)
+        self.warning = WarningLabel()
+        self.warning.hide()
 
-        find = Section("Find")
+        find = Section("")
         find.row("Find", self.find_edit)
         find.row("Replace with", self.replace_edit, help=self.replace_edit.toolTip())
         find.row("Match", self.mode)
@@ -123,9 +127,15 @@ class FindReplaceDialog(QDialog):
         self.replace_button = QPushButton("Replace")
         self.replace_all_button = QPushButton("Replace All")
         self.next_button.setDefault(True)
+        mark_primary(self.next_button)
+        lines = QVBoxLayout()  # the count or what is wrong, on one line that is always there
+        lines.addWidget(self.status)
+        lines.addWidget(self.warning)
+        for line in (self.status, self.warning):
+            line.setFixedWidth(FORM_WIDTH)
         buttons = QHBoxLayout()
         buttons.setSpacing(8)
-        buttons.addWidget(self.status, 1)
+        buttons.addStretch(1)
         for button in (
             self.previous_button,
             self.next_button,
@@ -139,10 +149,10 @@ class FindReplaceDialog(QDialog):
         rule.setEnabled(False)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(18, 16, 18, 14)
-        layout.setSpacing(6)
+        layout.setContentsMargins(20, 12, 20, 16)
+        layout.setSpacing(8)
         layout.addWidget(find)
-        layout.addSpacing(4)
+        layout.addLayout(lines)
         layout.addWidget(rule)
         layout.addLayout(buttons)
         layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
@@ -177,7 +187,7 @@ class FindReplaceDialog(QDialog):
         try:
             query.pattern()
         except re.error as err:
-            self._say(f"Invalid regular expression: {err}")
+            self._warn(f"Invalid regular expression: {err}")
             return None
         return query
 
@@ -248,7 +258,14 @@ class FindReplaceDialog(QDialog):
             self._matches = None  # positions or contents moved; recompute on next use
 
     def _say(self, text: str) -> None:
+        self.warning.hide()
         self.status.setText(text or " ")
+        self.status.show()
+
+    def _warn(self, problem: str) -> None:
+        self.status.hide()
+        self.warning.setText(problem)
+        self.warning.show()
 
     # -- walking ------------------------------------------------------------------------------
     def _positions(self, matches: Matches) -> tuple[np.ndarray, np.ndarray]:
@@ -298,7 +315,7 @@ class FindReplaceDialog(QDialog):
     def _replacement_ok(self, query: Query) -> bool:
         problem = query.replacement_problem(self.replace_edit.text())
         if problem:
-            self._say(problem)
+            self._warn(problem)
         return not problem
 
     def replace_one(self) -> None:

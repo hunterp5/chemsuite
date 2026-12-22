@@ -123,6 +123,9 @@ user asks.
 - **Every tool dialog uses the kit** in `chemsuite/app/widgets/dialogs/kit.py` (`ToolDialog` with
   Input / Method / Output `Section`s, `RowsChoice`, `OutputChoice`; non-modal via
   `ctx.show_dialog`).
+- **Questions, names and messages** go through `chemsuite/app/shell/ask.py` (tools:
+  `from chemsuite.app.widgets.dialogs import ask`), never `QMessageBox` or `QInputDialog`: the
+  button names the action, and a bad name is said under the field as it is typed.
 - **Polish:** one chemsuite look on every OS (decided 2026-12-21): `LookStyle` in
   `chemsuite/app/shell/look.py` draws the controls flat from the palette, 26 px high, with
   system fonts and 4/8/12/20 px spacing; the System theme alone keeps the platform's controls.

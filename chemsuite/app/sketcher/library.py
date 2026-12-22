@@ -20,24 +20,31 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from PySide6.QtCore import QSize, Qt, Signal
-from PySide6.QtGui import QIcon, QPixmap
+from PySide6.QtCore import QModelIndex, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtGui import QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
+    QFrame,
     QHBoxLayout,
     QLineEdit,
     QListView,
     QListWidget,
     QListWidgetItem,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QVBoxLayout,
     QWidget,
 )
 
+from chemsuite.app.shell.look import RADIUS, mark_primary, selection_tint
+from chemsuite.app.shell.page_list import PageList
 from chemsuite.sketch import library
 
 ALL = "All"
 TILE = QSize(104, 84)
+TILE_CELL = QSize(TILE.width() + 20, TILE.height() + 44)  # with its name, on two lines
 ZOOM = 1.35  # drawings a little larger than in table cells
 
 
@@ -58,6 +65,32 @@ def _drawing(smiles: str, dark: bool, ratio: float) -> QPixmap:
     return drawing
 
 
+class _TileDelegate(QStyledItemDelegate):
+    """A drawing over its name, the whole tile tinted when it is chosen."""
+
+    def sizeHint(self, option: QStyleOptionViewItem, index: QModelIndex) -> QSize:
+        return TILE_CELL
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: QModelIndex) -> None:
+        palette = option.palette
+        tile = option.rect.adjusted(4, 4, -4, -4)
+        if option.state & QStyle.StateFlag.State_Selected:
+            painter.save()
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(QPen(palette.highlight().color(), 1))
+            painter.setBrush(selection_tint(palette))
+            painter.drawRoundedRect(QRectF(tile).adjusted(0.5, 0.5, -0.5, -0.5), RADIUS, RADIUS)
+            painter.restore()
+        drawing = QRect(tile.left(), tile.top() + 2, tile.width(), TILE.height())
+        index.data(Qt.ItemDataRole.DecorationRole).paint(painter, drawing)
+        painter.setPen(palette.text().color())
+        painter.setFont(option.font)
+        name = QRect(tile.left() + 2, drawing.bottom() + 2, tile.width() - 4, 0)
+        name.setBottom(tile.bottom() - 1)
+        flags = Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop
+        painter.drawText(name, flags | Qt.TextFlag.TextWordWrap, index.data())
+
+
 class TemplateLibrary(QDialog):
     """Groups on the left, drawings on the right; double-click (or OK) picks one."""
 
@@ -69,29 +102,42 @@ class TemplateLibrary(QDialog):
         self.search = QLineEdit()
         self.search.setPlaceholderText("Find a template")
         self.search.setClearButtonEnabled(True)
-        self.groups = QListWidget()
+        self.groups = PageList()
         self.groups.addItems([ALL, *library.GROUPS])
-        self.groups.setFixedWidth(190)
+        self.groups.setFixedWidth(180)
         self.groups.setCurrentRow(0)
         self.tiles = QListWidget()
         self.tiles.setViewMode(QListView.ViewMode.IconMode)
         self.tiles.setResizeMode(QListView.ResizeMode.Adjust)
         self.tiles.setMovement(QListView.Movement.Static)
         self.tiles.setIconSize(TILE)
-        self.tiles.setGridSize(QSize(TILE.width() + 20, TILE.height() + 36))
-        self.tiles.setWordWrap(True)
+        self.tiles.setGridSize(TILE_CELL)
+        self.tiles.setItemDelegate(_TileDelegate(self.tiles))
         self.tiles.setUniformItemSizes(True)
         self.buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
+        self.use_button = self.buttons.button(QDialogButtonBox.StandardButton.Ok)
+        self.use_button.setText("Use Template")
+        mark_primary(self.use_button)
+        self.buttons.setContentsMargins(20, 12, 20, 16)
+        right = QVBoxLayout()
+        right.setContentsMargins(20, 20, 20, 20)
+        right.setSpacing(8)
+        right.addWidget(self.search)
+        right.addWidget(self.tiles, 1)
         body = QHBoxLayout()
+        body.setSpacing(0)
         body.addWidget(self.groups)
-        body.addWidget(self.tiles, 1)
-        layout = QVBoxLayout(self)
-        layout.addWidget(self.search)
+        body.addWidget(_rule(QFrame.Shape.VLine))
+        body.addLayout(right, 1)
+        layout = QVBoxLayout(self)  # laid out as the Settings window is
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
         layout.addLayout(body, 1)
+        layout.addWidget(_rule(QFrame.Shape.HLine))
         layout.addWidget(self.buttons)
-        self.resize(760, 520)
+        self.resize(870, 580)
 
         self.search.textChanged.connect(lambda _t: self.fill())
         self.groups.currentRowChanged.connect(lambda _r: self.fill())
@@ -113,7 +159,6 @@ class TemplateLibrary(QDialog):
             item = QListWidgetItem(QIcon(_drawing(entry.smiles, dark, ratio)), entry.name)
             item.setData(Qt.ItemDataRole.UserRole, entry.name)
             item.setToolTip(f"{entry.name} · {entry.group}")
-            item.setTextAlignment(Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop)
             self.tiles.addItem(item)
         if self.tiles.count():
             self.tiles.setCurrentRow(0)
@@ -129,9 +174,7 @@ class TemplateLibrary(QDialog):
         return item.data(Qt.ItemDataRole.UserRole) if item is not None else None
 
     def _update_ok(self) -> None:
-        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(
-            self.current() is not None
-        )
+        self.use_button.setEnabled(self.current() is not None)
 
     def accept(self) -> None:
         name = self.current()
@@ -139,3 +182,11 @@ class TemplateLibrary(QDialog):
             return
         super().accept()
         self.chosen.emit(name)
+
+
+def _rule(shape: QFrame.Shape) -> QFrame:
+    line = QFrame()
+    line.setFrameShape(shape)
+    line.setFrameShadow(QFrame.Shadow.Plain)
+    line.setEnabled(False)
+    return line

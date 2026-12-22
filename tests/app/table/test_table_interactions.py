@@ -24,9 +24,9 @@ import re
 import pytest
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QGuiApplication
-from PySide6.QtWidgets import QMessageBox
 from rdkit import Chem
 
+from chemsuite.app.shell import ask
 from chemsuite.core.table.style import CATEGORIES, GRADIENT3
 from tests.gui import gui
 
@@ -333,7 +333,7 @@ def test_logarithmic_is_disabled_with_a_reason(window, monkeypatch) -> None:
     action = next(a for a in menu.actions() if a.text() == "Logarithmic (log₁₀)")
     assert not action.isEnabled() and "above zero" in action.toolTip()
     warned = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: warned.append(a[2]))
+    monkeypatch.setattr(ask, "tell", lambda *a, **k: warned.append(a[2]))
     assert not window.columns.toggle_log("pIC50")
     assert warned
 

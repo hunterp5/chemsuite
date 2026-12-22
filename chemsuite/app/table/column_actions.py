@@ -17,7 +17,7 @@
 """Column operations behind the table header's context menu.
 
 Each operation asks for what it needs (a name, a confirmation) and then makes one undoable change
-to the table. The dialogs are plain ``QInputDialog``/``QMessageBox`` calls so tests can answer
+to the table. The dialogs are calls through :mod:`~chemsuite.app.shell.ask` so tests can answer
 them by monkeypatching (Color… has its own dialog, :mod:`.column_colour`).
 """
 
@@ -28,7 +28,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from PySide6.QtGui import QAction, QActionGroup
-from PySide6.QtWidgets import QInputDialog, QMenu, QMessageBox, QWidget
+from PySide6.QtWidgets import QMenu, QWidget
 
 from chemsuite.core.selection import Selection
 from chemsuite.core.table import NUMBER, TEXT, Table
@@ -36,6 +36,7 @@ from chemsuite.core.table import picks as row_picks
 from chemsuite.core.table.columns import REACTION, STRUCTURE, to_number
 from chemsuite.core.wording import plural
 
+from ..shell import ask
 from .highlights import atom_name_columns, set_source, sources
 
 if TYPE_CHECKING:
@@ -118,12 +119,14 @@ class ColumnActions:
 
     # -- structure ----------------------------------------------------------------------------
     def rename(self, name: str) -> bool:
-        new, ok = QInputDialog.getText(self._parent, "Rename Column", "Column name:", text=name)
-        new = new.strip()
-        if not ok or not new or new == name:
-            return False
-        if new in self._table:
-            QMessageBox.warning(self._parent, "Rename Column", f"“{new}” already exists.")
+        def problem(new: str) -> str:
+            taken = new != name and new in self._table
+            return f"There is already a column “{new}”." if taken else ""
+
+        new = ask.text(
+            self._parent, "Rename Column", "Name", name, action="Rename", problem=problem
+        )
+        if new is None or new == name:
             return False
         self._table.rename_column(name, new)
         return True
@@ -161,7 +164,7 @@ class ColumnActions:
         """Convert *name*'s values to log₁₀, or back if they already are. One undo step."""
         problem = self.log_problem(name)
         if problem:
-            QMessageBox.warning(self._parent, "Logarithmic", problem)
+            ask.tell(self._parent, "Logarithmic", problem)
             return False
         on = not self._table.column(name).style.log10
         count = self._table.set_log10(name, on)
@@ -203,14 +206,14 @@ class ColumnActions:
             return True
         forced = to_number(column, force=True)
         lost = forced[1] if forced is not None else len(column)
-        answer = QMessageBox.question(
+        if not ask.confirm(
             self._parent,
             "Convert to Number",
-            f"{lost:,} value(s) in “{name}” are not plain numbers and will be cleared.\n\n"
-            "Convert anyway? (You can undo this.)",
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
-        )
-        if answer != QMessageBox.StandardButton.Yes:
+            f"Convert “{name}” and clear {plural(lost, 'value')}?",
+            "Convert",
+            detail=f"{'It is not a plain number' if lost == 1 else 'They are not plain numbers'}. "
+            "You can undo this.",
+        ):
             return False
         blanked = table.convert_column(name, NUMBER, force=True)
         self._show(f"Converted “{name}” to numbers; cleared {plural(blanked, 'value')}")

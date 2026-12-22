@@ -43,6 +43,7 @@ from PySide6.QtGui import (
     QGuiApplication,
     QImage,
     QPainter,
+    QPalette,
     QPen,
     QPixmap,
 )
@@ -66,6 +67,7 @@ from rdkit import Chem, rdBase
 from chemsuite.app.document.tools import ToolContext, ToolPanel
 from chemsuite.app.shell.metrics import splitter as make_splitter
 from chemsuite.app.table.structure_copy import FORMATS, copy_structures
+from chemsuite.app.widgets.dialogs import success_color, warning_color
 from chemsuite.app.widgets.flow_layout import FlowRow, compact, field
 from chemsuite.core.depict import render_png
 from chemsuite.retro.routes import leaf_stock_counts, route_tree, sort_routes
@@ -77,8 +79,6 @@ CARD_PAD = 6  # between a card's frame and its structure
 STEP_W = 86
 STEP_H = 22
 BRANCH = 34
-IN_STOCK = QColor("#2e7d32")
-NOT_IN_STOCK = QColor("#ef6c00")
 ROUTE_COLUMNS = ("#", "Status", "Score", "Steps", "In stock")
 ZOOM_MIN = 0.2
 ZOOM_MAX = 4.0
@@ -159,7 +159,7 @@ class _MoleculeCard(QGraphicsItem):
     def paint(self, painter: QPainter, _option, _widget=None) -> None:
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = self.boundingRect().adjusted(1, 1, -1, -1)
-        painter.setPen(QPen(IN_STOCK if self.in_stock else NOT_IN_STOCK, 2))
+        painter.setPen(QPen(stock_color(self.panel.palette(), self.in_stock), 2))
         painter.setBrush(QBrush(self.panel.palette().base().color()))
         painter.drawRoundedRect(rect, 5, 5)
         device = painter.device()
@@ -426,7 +426,7 @@ class RoutesPanel(ToolPanel):
                 item = QTableWidgetItem(text)
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 if column == 1:
-                    item.setForeground(QBrush(IN_STOCK if solved else NOT_IN_STOCK))
+                    item.setForeground(QBrush(stock_color(self.palette(), solved)))
                 table.setItem(row, column, item)
         table.setMaximumHeight(min(160, 26 + 22 * max(1, len(self._routes))))
         table.blockSignals(False)
@@ -649,6 +649,11 @@ class RoutesPanel(ToolPanel):
 
 
 # -- helpers ------------------------------------------------------------------------------------
+def stock_color(palette: QPalette, in_stock: bool) -> QColor:
+    """What can be bought (or a route solved with it) against what cannot."""
+    return success_color(palette) if in_stock else warning_color(palette)
+
+
 def _parse(smiles: str) -> Chem.Mol | None:
     if not smiles:
         return None
