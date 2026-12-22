@@ -161,7 +161,7 @@ class LigandTorsions:
         where[geometry.atoms] = geometry.spheres[:, :3]
         offsets = {d.id: int(o) for d, o in zip(scene.displays, scene.atom_offsets, strict=False)}
         ends = np.array([c.grades.bonds[c.k] + offsets[c.protein] for c in self.drawn], np.int64)
-        widths = self._bond_radii(geometry, ends)
+        widths = collaring.bond_radii(geometry, ends)
         a, b = where[ends[:, 0]], where[ends[:, 1]]
         keys = [c.key for c in self.drawn]
         picked = keys.index(self.picked) if self.picked in keys else -1
@@ -171,17 +171,6 @@ class LigandTorsions:
         view.set_mesh(TORSIONS, mesh, look)
         reach = np.maximum(np.linalg.norm(b - a, axis=1) * PICK_SHARE, radii)
         view.set_collar_points((a + b) / 2, reach)
-
-    @staticmethod
-    def _bond_radii(geometry, ends: np.ndarray) -> np.ndarray:
-        """Each bond's radius as drawn (both atoms' order either way round)."""
-        n = np.int64(max(int(geometry.ends.max(initial=0)), int(ends.max(initial=0))) + 1)
-        drawn = np.minimum(geometry.ends[:, 0], geometry.ends[:, 1]) * n + np.maximum(
-            geometry.ends[:, 0], geometry.ends[:, 1]
-        )
-        wanted = ends.min(axis=1) * n + ends.max(axis=1)
-        radius = dict(zip(drawn.tolist(), geometry.cylinders[:, 3].tolist(), strict=True))
-        return np.array([radius.get(k, 0.0) for k in wanted.tolist()])
 
     # what the pointer is over, and what is picked
     def hovered(self, index: int) -> None:

@@ -1,0 +1,109 @@
+{
+  "comment": "Functional groups the Editor pane places (chemsuite's own SMILES). The * is where the group bonds to the structure; names are what the pane shows.",
+  "groups": [
+    {
+      "name": "Methyl",
+      "smiles": "*C"
+    },
+    {
+      "name": "Ethyl",
+      "smiles": "*CC"
+    },
+    {
+      "name": "Isopropyl",
+      "smiles": "*C(C)C"
+    },
+    {
+      "name": "tert-Butyl",
+      "smiles": "*C(C)(C)C"
+    },
+    {
+      "name": "Cyclopropyl",
+      "smiles": "*C1CC1"
+    },
+    {
+      "name": "Trifluoromethyl",
+      "smiles": "*C(F)(F)F"
+    },
+    {
+      "name": "Hydroxyl",
+      "smiles": "*O"
+    },
+    {
+      "name": "Methoxy",
+      "smiles": "*OC"
+    },
+    {
+      "name": "Carboxyl",
+      "smiles": "*C(=O)O"
+    },
+    {
+      "name": "Methyl Ester",
+      "smiles": "*C(=O)OC"
+    },
+    {
+      "name": "Aldehyde",
+      "smiles": "*C=O"
+    },
+    {
+      "name": "Ketone",
+      "smiles": "*C(=O)C"
+    },
+    {
+      "name": "Amine",
+      "smiles": "*N"
+    },
+    {
+      "name": "Methylamine",
+      "smiles": "*NC"
+    },
+    {
+      "name": "Amide",
+      "smiles": "*C(=O)N"
+    },
+    {
+      "name": "Sulfonamide",
+      "smiles": "*S(=O)(=O)N"
+    },
+    {
+      "name": "Nitro",
+      "smiles": "*[N+](=O)[O-]"
+    },
+    {
+      "name": "Nitrile",
+      "smiles": "*C#N"
+    },
+    {
+      "name": "Thiol",
+      "smiles": "*S"
+    },
+    {
+      "name": "Phenyl",
+      "smiles": "*c1ccccc1"
+    },
+    {
+      "name": "Pyridin-2-yl",
+      "smiles": "*c1ccccn1"
+    },
+    {
+      "name": "Pyridin-4-yl",
+      "smiles": "*c1ccncc1"
+    },
+    {
+      "name": "Imidazol-1-yl",
+      "smiles": "*n1ccnc1"
+    },
+    {
+      "name": "Piperidin-1-yl",
+      "smiles": "*N1CCCCC1"
+    },
+    {
+      "name": "Morpholin-4-yl",
+      "smiles": "*N1CCOCC1"
+    },
+    {
+      "name": "Piperazin-1-yl",
+      "smiles": "*N1CCNCC1"
+    }
+  ]
+}

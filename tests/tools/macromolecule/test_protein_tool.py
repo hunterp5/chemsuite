@@ -96,6 +96,7 @@ def test_the_table_only_opens_the_viewer(window) -> None:
         tool.INSPECT_ID,
         tool.PHARMACOPHORES_ID,
         tool.SURFACES_ID,
+        tool.EDITOR_ID,
         tool.POSES_ID,
         tool.SIMULATIONS_ID,
         tool.SYSTEMS_ID,

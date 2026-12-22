@@ -33,6 +33,13 @@ from . import mesh as meshes
 
 SIDES = 16
 MIN_RADIUS = 0.12  # Å: a collar on the thinnest bond is still seen
+#: the Editor pane's collar for each bond order (:data:`~..structure.model.AROMATIC` is 4)
+ORDER_COLORS = {
+    1: (0.62, 0.64, 0.67),
+    2: (0.18, 0.72, 0.64),
+    3: (0.27, 0.51, 0.88),
+    4: (0.69, 0.47, 0.86),
+}
 
 
 def radius(bond_radius: np.ndarray) -> np.ndarray:
@@ -51,6 +58,18 @@ def collars(
     if 0 <= picked < len(radii):
         radii[picked] *= PICKED
     return middle - half, middle + half, radii
+
+
+def bond_radii(geometry, ends: np.ndarray) -> np.ndarray:
+    """Each bond's radius as the scene draws it, for bonds given as pairs of global atom
+    indices *ends* (either way round); 0 for a bond the scene does not draw."""
+    n = np.int64(max(int(geometry.ends.max(initial=0)), int(ends.max(initial=0))) + 1)
+    drawn = np.minimum(geometry.ends[:, 0], geometry.ends[:, 1]) * n + np.maximum(
+        geometry.ends[:, 0], geometry.ends[:, 1]
+    )
+    wanted = ends.min(axis=1) * n + ends.max(axis=1)
+    radius = dict(zip(drawn.tolist(), geometry.cylinders[:, 3].tolist(), strict=True))
+    return np.array([radius.get(k, 0.0) for k in wanted.tolist()])
 
 
 def cylinders(starts: np.ndarray, ends: np.ndarray, radii: np.ndarray, sides: int = SIDES):

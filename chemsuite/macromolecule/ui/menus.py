@@ -19,7 +19,8 @@ every protein), Focus and Measure, and the right-click menu on an atom.
 Every menu acts on the session's selection; the right-click menu first offers to select what
 was clicked (its residue, chain or binding site), so the rest of it then applies there. Its
 Delete Atom and Delete Residue act on what was clicked at once; Edit is the Edit menu's
-editing of the selection (:func:`fill_edit`).
+editing of the selection (:func:`fill_edit`). An atom's element and charge, functional groups
+and bond orders are the Editor pane's, not a menu's (:mod:`.editor`).
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 from PySide6.QtGui import QActionGroup, QColor, QKeySequence
-from PySide6.QtWidgets import QColorDialog, QInputDialog, QMenu, QWidget
+from PySide6.QtWidgets import QColorDialog, QMenu, QWidget
 
 from chemsuite.macromolecule.look import colours, scene
 from chemsuite.macromolecule.structure.io import MMCIF, PDB
@@ -51,9 +52,6 @@ if TYPE_CHECKING:
     from .panel import MacromoleculePanel
 
 MEASURES = (("Distance", 2), ("Angle", 3), ("Dihedral", 4))
-#: the elements Element ▸ offers (Other… asks for any)
-ELEMENTS = ("C", "N", "O", "S", "P", "F", "Cl", "Br", "I", "H")
-CHARGES = (-2, -1, 0, 1, 2)
 SHOW_STYLES = (
     ("Wire", scene.WIRE),
     ("Sticks", scene.STICK),
@@ -266,8 +264,9 @@ def context_menu(
 
 
 def fill_edit(menu: QMenu, panel: MacromoleculePanel, *, shortcuts: bool = True) -> None:
-    """Delete the selection, give its atoms an element or a charge, rename or renumber its
-    residues or chain: each one undoable step of the document."""
+    """Delete the selection, rename or renumber its residues or chain: each one undoable step
+    of the document. Elements, charges, groups and bond orders are the Editor pane's
+    (:mod:`.editor`)."""
     session = panel.session
     selected = session.selected_count() > 0
     delete = menu.addAction("Delete", panel.delete_selection)
@@ -276,16 +275,6 @@ def fill_edit(menu: QMenu, panel: MacromoleculePanel, *, shortcuts: bool = True)
                              QKeySequence("Backspace")])  # fmt: skip
     delete.setToolTip("Delete the selected atoms (each with its alternate locations)")
     delete.setEnabled(selected)
-    element = menu.addMenu("Element")
-    for symbol in ELEMENTS:
-        element.addAction(symbol, lambda s=symbol: panel.set_element(s))
-    element.addSeparator()
-    element.addAction("Other…", lambda: _other_element(panel))
-    element.setEnabled(selected)
-    charge = menu.addMenu("Charge")
-    for value in CHARGES:
-        charge.addAction(f"{value:+d}" if value else "0", lambda q=value: panel.set_charge(q))
-    charge.setEnabled(selected)
     menu.addSeparator()
     residues = session.selected_residues()
     rename = menu.addAction("Rename Residue…" if residues is None or len(residues[1]) == 1
@@ -295,12 +284,6 @@ def fill_edit(menu: QMenu, panel: MacromoleculePanel, *, shortcuts: bool = True)
     chain.setEnabled(session.selected_chain() is not None)
     renumber = menu.addAction("Renumber Residues…", panel.renumber)
     renumber.setEnabled(session.selected_chain() is not None)
-
-
-def _other_element(panel: MacromoleculePanel) -> None:
-    symbol, ok = QInputDialog.getText(panel, "Element", "Element symbol:")
-    if ok and symbol.strip():
-        panel.set_element(symbol)
 
 
 def _delete_here(panel: MacromoleculePanel, protein: str, index: int, residue: bool) -> None:

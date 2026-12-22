@@ -20,8 +20,8 @@ The menus go by what is being worked on:
 
 - File: open and fetch structures, sessions and maps; import a pharmacophore; save the shown
   structures or the session; Export (the selection, an image, a pharmacophore); clear the session.
-- Edit: undo and redo the document's steps; copy the selection; delete it, give its atoms an
-  element or a charge, rename or renumber its residues or chain.
+- Edit: undo and redo the document's steps; copy the selection; the Editor pane (elements,
+  charges, groups, bond orders); delete the selection, rename or renumber its residues or chain.
 - Select: everything, kinds, chains, around the selection, saved selections.
 - Display: everything drawn. Show, Hide, Color, Label (on the selection); Hydrogens, Surfaces,
   Density; Interactions, Torsions; measurements.
@@ -96,6 +96,7 @@ PHARMACOPHORES = "pharmacophores"  # the document's pharmacophores, listed (Liga
 ALIGN = "align"  # chains aligned and kept with the document (Sequence ▸ Align Sequences…)
 SUPERPOSE = "superpose"  # proteins moved onto a reference (Structure ▸ Superpose Proteins…)
 REGIONS = "regions"  # family landmarks found, listed and colored (Structure ▸ Annotate)
+EDITOR = "editor"  # the pane that edits atoms, groups and bonds (Edit ▸ Editor)
 SURFACES = "surfaces"  # the proteins' surfaces, made and listed (Display ▸ Surfaces)
 SHOW_TABLE = "show_table"  # bring the document's table window forward
 Commands = Mapping[str, Callable[..., object]]
@@ -123,7 +124,7 @@ def build(panel: MacromoleculePanel, commands: Commands) -> MenuBar:
     bar.hide()
     fills = (
         lambda m: _file(m, panel, commands),
-        lambda m: _edit(m, panel),
+        lambda m: _edit(m, panel, commands),
         lambda m: _select(m, panel),
         lambda m: _display(m, panel, commands),
         lambda m: _structure(m, panel, commands),
@@ -238,7 +239,7 @@ def _shows(commands: Commands, key: str):
     return lambda: commands[key]()
 
 
-def _edit(menu: QMenu, panel: MacromoleculePanel) -> None:
+def _edit(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     selected = panel.session.selected_count() > 0
     history = panel.session.store.history
     undo = menu.addAction(_step("Undo", history.undo_label), panel.undo)
@@ -259,6 +260,10 @@ def _edit(menu: QMenu, panel: MacromoleculePanel) -> None:
     image = menu.addAction("Copy Image", panel.copy_image)
     image.setShortcut(QKeySequence("Ctrl+Shift+C"))
     image.setEnabled(panel.view is not None and bool(panel.session.displays))
+    menu.addSeparator()
+    editor = _command(menu, "Editor", commands, EDITOR)
+    editor.setToolTip("Edit the structure in hand: the selected atoms' element and charge, a "
+                      "functional group in place of an atom, and a bond's order")  # fmt: skip
     menu.addSeparator()
     menus.fill_edit(menu, panel)
 
@@ -293,7 +298,7 @@ def _display(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None
     density_menu.fill_density(menu.addMenu("Density"), panel)
     menu.addSeparator()
     _interactions(menu.addMenu("Interactions"), session)
-    torsions = menu.addAction("Torsions", lambda: panel.torsions.set_on(not panel.torsions.on))
+    torsions = menu.addAction("Torsions", lambda: panel.show_torsions(not panel.torsions.on))
     torsions.setCheckable(True)
     torsions.setChecked(panel.torsions.on)
     torsions.setToolTip(

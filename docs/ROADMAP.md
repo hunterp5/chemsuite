@@ -1064,8 +1064,11 @@ pip extra.
      Sage 2.3 in GBn2), on by default when the worker is set; no in-app MMFF tier.
 4. **Editing** (every edit one undoable step). *Done 2026-11-12, ahead of the rest: delete,
    element and charge, rename and renumber, with the Sequence window's kind rows to pick out
-   waters and ions.* Still to do: waters beyond X Å;
-   move and rotate a ligand; bonds and orders; collapse alternate locations; split and merge;
+   waters and ions.* **The Editor pane, 2026-12-21:** elements, charges, 26 functional groups
+   placed in an atom's stead (their geometry RDKit-embedded once, turned about the new bond for
+   room) and bond orders picked by clicking a bond's collar in the view, which takes turns with
+   Display ▸ Torsions for the view's one collar layer. Still to do: waters beyond X Å;
+   move and rotate a ligand; collapse alternate locations; split and merge;
    protonation states and flips by hand; mutations from a rotamer library (licence checked)
    with the fewest clashes; Edit in Sketcher with an MCS-constrained re-embed back into the
    pocket.

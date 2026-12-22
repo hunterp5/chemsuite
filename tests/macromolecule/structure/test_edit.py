@@ -21,7 +21,14 @@ import numpy as np
 import pytest
 
 from chemsuite.macromolecule.structure import edit
-from chemsuite.macromolecule.structure.model import ADDITIVE, ION, LIGAND, WATER, Structure
+from chemsuite.macromolecule.structure.model import (
+    ADDITIVE,
+    AROMATIC,
+    ION,
+    LIGAND,
+    WATER,
+    Structure,
+)
 
 
 def residue(s: Structure, label: str) -> int:
@@ -220,3 +227,25 @@ def test_added_atoms_need_a_place_in_every_model(nmr) -> None:
     assert grown.coords.shape == (2, nmr.n_atoms + 1, 3)
     with pytest.raises(edit.EditError):
         edit.add_atoms(nmr, np.array([0]), np.array(["X"]), np.array([1]), np.zeros((3, 1, 3)))
+
+
+def test_a_bond_is_given_another_order(egfr) -> None:
+    a, b = (int(x) for x in egfr.bonds[0])
+    made = edit.set_order(egfr, (a, b), AROMATIC)
+    assert made.order[0] == AROMATIC
+    assert np.array_equal(made.order[1:], egfr.order[1:])
+    assert np.array_equal(made.bonds, egfr.bonds)
+    assert made.uid.tolist() == egfr.uid.tolist()
+    assert edit.set_order(egfr, (b, a), 2).order[0] == 2  # either way round
+
+
+def test_a_bond_order_that_cannot_be_set(egfr) -> None:
+    a, b = (int(x) for x in egfr.bonds[0])
+    with pytest.raises(edit.EditError, match="single, double, triple or aromatic"):
+        edit.set_order(egfr, (a, b), 5)
+    with pytest.raises(edit.EditError, match="not bonded"):
+        edit.set_order(egfr, (a, a + 500), 2)
+    with pytest.raises(edit.EditError, match="two atoms"):
+        edit.set_order(egfr, (a, a), 2)
+    with pytest.raises(edit.EditError, match="two atoms"):
+        edit.set_order(egfr, (a, egfr.n_atoms), 2)

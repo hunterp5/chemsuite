@@ -66,6 +66,8 @@ INSPECT_ID = "protein-inspect"
 PHARMACOPHORES_ID = "protein-pharmacophores"
 #: the Surfaces pane (``chemsuite.macromolecule.ui.surfaces.TOOL_ID``)
 SURFACES_ID = "protein-surfaces"
+#: the Editor pane (``chemsuite.macromolecule.ui.editor.TOOL_ID``)
+EDITOR_ID = "protein-editor"
 #: the viewer's own layout, saved with its window (``MacromoleculePanel.state``)
 WINDOW_STATE = ("columns", "structures_folded", "sequence")
 #: the Simulations panel (``chemsuite.macromolecule.ui.md_runs.TOOL_ID``)
@@ -92,6 +94,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         CLEAR,
         DOCK,
         DUPLICATE,
+        EDITOR,
         EXTRACT,
         FETCH,
         FETCH_MAP,
@@ -159,6 +162,7 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         SUPERPOSE: lambda: open_superpose(ctx),
         REGIONS: lambda: family_regions(ctx),
         SURFACES: lambda: show_surfaces(ctx),
+        EDITOR: lambda: show_editor(ctx),
         SHOW_TABLE: lambda: show_table(ctx),
     }
 
@@ -179,6 +183,8 @@ def open_viewer(ctx: ToolContext, state: dict | None = None):
         panes=lambda: panes.panes(ctx),
     )
     panel.set_view_state(workbench.view)
+    if ctx.find_panel(EDITOR_ID, front=False) is not None:
+        panel.edit_bonds(True)  # the Editor pane outlived an earlier window of the viewer
     if state is not None:
         panel.set_state({k: v for k, v in state.items() if k in WINDOW_STATE})
     workbench.view_source = panel.view_state
@@ -555,6 +561,16 @@ def restore_surfaces(ctx: ToolContext, state: dict):
     return show_surfaces(ctx)
 
 
+def show_editor(ctx: ToolContext, state: dict | None = None):
+    from .editor import open_editor
+
+    return open_editor(ctx, state)
+
+
+def restore_editor(ctx: ToolContext, state: dict):
+    return show_editor(ctx, state)
+
+
 def restore_pharmacophores(ctx: ToolContext, state: dict):
     from .pharmacophore.pharmacophore import restore_pharmacophores as reopen
 
@@ -625,6 +641,16 @@ TOOLS = [
         requires=("gemmi",),
         tip="The surfaces of the document's proteins: whole proteins, chains, selections and "
         "ligand pockets, each shown, colored and made on its own",
+    ),
+    Tool(
+        id=EDITOR_ID,
+        title="Editor",
+        menu=(),  # the viewer's Edit menu holds it; this entry reopens the pane
+        open=show_editor,
+        restore=restore_editor,
+        requires=("gemmi",),
+        tip="Edit the structure in hand: the selected atoms' element and charge, a functional "
+        "group in place of an atom, and the order of a bond clicked in the view",
     ),
     Tool(
         id=POSES_ID,

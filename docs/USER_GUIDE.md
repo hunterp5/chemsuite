@@ -2506,8 +2506,8 @@ own menus and the right-click menus:
 - **Edit:** **Undo** and **Redo** (Ctrl+Z, Ctrl+Y: the document's last step, named in
   the menu, whether made here or in the table), **Copy** (Ctrl+C: the selected atoms as PDB
   text), **Copy Selection As ▸ PDB / mmCIF**, **Copy Image** (Ctrl+Shift+C: the view at twice
-  its size, labels included), and the edits below: **Delete** (Delete or Backspace),
-  **Element ▸**, **Charge ▸**, **Rename Residue…**, **Rename Chain…** and **Renumber
+  its size, labels included), **Editor** (the pane below), and the edits below: **Delete**
+  (Delete or Backspace), **Rename Residue…**, **Rename Chain…** and **Renumber
   Residues…**.
 - **Select:** **All** (Ctrl+A), the usual picks (ligands, binding site, protein, backbone,
   side chains, waters, ions…), **Chain ▸**, **Around ▸**, **Saved Selections ▸**, **Save
@@ -2531,7 +2531,7 @@ own menus and the right-click menus:
   table forward) and **Full Screen**. Background, projection and depth cue are saved with the
   document.
   - **Panels ▸** ticks what is open: the **Structures List**, **Preparation Report**,
-    **Inspect**, **Poses**, **Surfaces**, **Pharmacophores**, **Restraints**, **Systems**,
+    **Inspect**, **Poses**, **Editor**, **Surfaces**, **Pharmacophores**, **Restraints**, **Systems**,
     **Simulations** and **Trajectory Analysis**. Choosing one opens it, or closes it when it is open, so a closed
     report or list of poses can be brought back. Preparation Report, Inspect and Poses open on
     the focused ligand's protein if it has one to show, else on a selected or visible protein
@@ -2767,8 +2767,7 @@ aligned.
     pick them out in the Waters row of the Sequence window (Ctrl/⌘-click adds one at a time)
     and press Delete. Deleting every atom of a protein is refused: use **File ▸ Remove
     Protein**. When table rows name a residue that lost atoms, the status line says how many.
-  - **Element ▸** (C, N, O, S, P, F, Cl, Br, I, H or **Other…**) and **Charge ▸** (−2 to +2)
-    change the selected atoms; their bonds stay.
+  - **Elements, charges, groups and bond orders** are the **Editor** pane's (below).
   - **Rename Residue…** renames the selected residues (1 to 5 letters or digits); a residue
     outside the protein's chains takes the kind its new name gives it, so a water renamed `NA`
     becomes an ion. **Rename Chain…** renames the chain holding the selection (no other chain
@@ -2787,8 +2786,8 @@ aligned.
   22 in 1EJG, the letter picks which residue is shown, one at a time), copy a ligand's SMILES, **Add Ligand to Table** (a cofactor, say, or a
   ligand whose row you deleted), **Label ▸** its residue or the atom, start a **Measure From
   Here ▸** distance, angle or dihedral with it as the first atom, **Delete Atom** or
-  **Delete Residue** (what was clicked), **Edit Selection ▸** (as in the Edit menu), or **Copy
-  Selection As ▸ PDB / mmCIF**.
+  **Delete Residue** (what was clicked), **Edit Selection ▸** (delete, rename and renumber, as
+  in the Edit menu), or **Copy Selection As ▸ PDB / mmCIF**.
 
 Surfaces, interactions and the cartoons of very large proteins are built in the background,
 so the viewer never stops answering: each appears as soon as it is ready, and until then the
@@ -2815,6 +2814,41 @@ Hovering a structure in the structures list shows its title, method and resoluti
 PDB-REDO or AlphaFold model, how to credit it. Only the ID is sent (to files.rcsb.org,
 pdb-redo.eu or alphafold.ebi.ac.uk), over HTTPS; when IT turns downloads off the dialog says so
 instead.
+
+### Editor
+
+**Edit ▸ Editor** (also **View ▸ Panels ▸ Editor**) opens a pane beside the viewer that changes
+the structure itself: the element and charge of the selected atoms, the order of a bond, and a
+functional group in place of an atom. Each button acts at once and makes one step that Undo takes
+back, here or in the table, and the pane stays open while you work. A button whose edit cannot be
+made with what is selected is grayed.
+
+- **Element** gives the selected atoms another element — C, N, O, S, P, H, F, Cl, Br, I, or
+  **…** for any other symbol. Their bonds stay as they were.
+- **Charge** gives the selected atoms a formal charge, −2 to +2, or **…** for anything up to
+  ±8.
+- **Bond** names the bond the selection holds — two atoms that are bonded — and makes it
+  **Single**, **Double**, **Triple** or **Aromatic**; the order it has now is pressed in. While
+  the pane is open, every bond of the residues the selection touches (the focused ligand's, when
+  nothing is selected) wears a collar in the view, gray for single, teal for double, blue for
+  triple and violet for aromatic. Clicking a collar selects that bond's two atoms, which is how
+  you pick a bond; the picked one is drawn wider, and the status line names the bond under the
+  pointer.
+- **Group** puts a functional group in place of **one** selected atom, which must have exactly
+  one bond: a hydrogen, or a terminal atom such as a chlorine. The group takes the direction that
+  atom had from its neighbor, at the bond length of the two elements, and is turned about the new
+  bond to the angle that holds it furthest from the rest of the structure. There are 26 groups:
+  alkyls (methyl to tert-butyl, cyclopropyl, trifluoromethyl), oxygens (hydroxyl, methoxy,
+  carboxyl, methyl ester, aldehyde, ketone), nitrogens (amine, methylamine, amide, sulfonamide,
+  nitro, nitrile), thiol, and rings (phenyl, pyridin-2-yl and -4-yl, imidazol-1-yl,
+  piperidin-1-yl, morpholin-4-yl, piperazin-1-yl).
+
+    Only the group's heavy atoms are placed, with the geometry of a clean small-molecule
+    structure, not one fitted to its surroundings: it is a sketch in 3D, so check it, and run
+    **Structure ▸ Prepare** or **Minimize** to add hydrogens and settle the geometry.
+
+The view draws one set of collars at a time, so the Editor's bonds and **Display ▸ Torsions**
+take turns: turning one on turns the other off.
 
 ### Density Maps
 
@@ -2901,7 +2935,7 @@ X-ray maps cannot tell an Asn's oxygen from its nitrogen, so these are worked ou
   pocket, say); an additive deleted by hand in the viewer beforehand stays deleted either way.
 - Ions take their formal charge from the file, else from the component (``FE`` is Fe³⁺, ``FE2``
   Fe²⁺, ``CU1`` Cu⁺) or the element (Na⁺, Mg²⁺, Zn²⁺, Cl⁻). An ion with neither is marked ⚠:
-  set its charge by hand (Edit ▸ Charge).
+  set its charge by hand (the Editor pane's **Charge**).
 - Phosphoserine, phosphothreonine and phosphotyrosine (SEP, TPO, PTR) take a dianionic
   phosphate (charge −2), their form at neutral pH. A protein prepared before chemsuite did
   this has a neutral phosphate, which Minimize cannot take, and preparing it again keeps it

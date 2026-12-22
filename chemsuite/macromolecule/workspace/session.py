@@ -73,7 +73,7 @@ from chemsuite.core.assets import Asset, AssetHost, PutAsset
 from chemsuite.macromolecule.look import display as displays
 from chemsuite.macromolecule.structure import edit as edits
 from chemsuite.macromolecule.structure import parts, store
-from chemsuite.macromolecule.structure.model import LIGAND, Structure
+from chemsuite.macromolecule.structure.model import AROMATIC, LIGAND, Structure
 from chemsuite.macromolecule.structure.select import Mask, SelectionError, select
 from chemsuite.molview.measure import describe
 
@@ -94,6 +94,8 @@ Point = tuple[str, int]  # a protein id and an atom uid
 SELECTION = "selection"
 ATOM_LABEL = "atom"
 RESIDUE_LABEL = "residue"
+#: how a bond's order reads in the history (Edit ▸ Undo) and the Editor pane
+ORDER_NAMES = {1: "single", 2: "double", 3: "triple", AROMATIC: "aromatic"}
 
 
 structure_of = store.as_structure  # an asset's structure, decoding stored bytes
@@ -417,6 +419,54 @@ class WorkbenchSession:
         made = {d.id: edits.set_charge(d.structure, d.selected, charge) for d in chosen}
         count = sum(int(d.selected.sum()) for d in chosen)
         self.edit(f"Set the charge of {_atoms(count)} to {charge:+d}", made)
+
+    def set_bond_order(self, protein: str, bond: tuple[int, int], order: int) -> None:
+        """Make the bond between two atoms of *protein* single, double, triple or aromatic.
+        Raises EditError."""
+        shown = self.display(protein)
+        if shown is None:
+            raise edits.EditError("That structure is not in the viewer")
+        made = edits.set_order(shown.structure, bond, order)
+        a, b = (shown.structure.atom_label(int(x)) for x in bond)
+        self.edit(f"Make {a}–{b} {ORDER_NAMES[order]}", {protein: made})
+
+    def place_group(self, protein: str, atom: int, name: str) -> None:
+        """Put group *name* in place of *atom* of *protein*. Raises EditError."""
+        shown = self.display(protein)
+        if shown is None:
+            raise edits.EditError("That structure is not in the viewer")
+        from chemsuite.macromolecule.structure import groups as group_edits
+
+        where = shown.structure.atom_label(int(atom))
+        made = group_edits.place(shown.structure, atom, name, model=shown.model)
+        self.edit(f"Place {name.lower()} on {where}", {protein: made})
+
+    def selected_atom(self) -> tuple[displays.Display, int] | None:
+        """The protein and the one atom selected in it (None when the selection is not a
+        single atom of one protein)."""
+        chosen = self._chosen()
+        if len(chosen) != 1:
+            return None
+        shown = chosen[0]
+        found = np.flatnonzero(shown.selected)
+        return (shown, int(found[0])) if len(found) == 1 else None
+
+    def selected_bond(self) -> tuple[displays.Display, tuple[int, int], int] | None:
+        """The protein, the two selected atoms and their bond's order, when exactly two atoms
+        of one protein are selected and they are bonded (None otherwise)."""
+        chosen = self._chosen()
+        if len(chosen) != 1:
+            return None
+        shown = chosen[0]
+        found = np.flatnonzero(shown.selected)
+        if len(found) != 2:
+            return None
+        s = shown.structure
+        low, high = int(found[0]), int(found[1])
+        where = np.flatnonzero((s.bonds[:, 0] == low) & (s.bonds[:, 1] == high))
+        if not len(where):
+            return None
+        return shown, (low, high), int(s.order[where[0]])
 
     def selected_residues(self) -> tuple[displays.Display, np.ndarray] | None:
         """The protein holding the whole selection, and the residues selected in it (None when

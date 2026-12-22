@@ -120,17 +120,21 @@ def test_a_row_label_selects_the_whole_row(panel, qtbot) -> None:
     assert np.array_equal(shown.selected, (s.res_kind[s.residue_of] == WATER) & shown.active)
 
 
-def test_element_and_charge_from_the_edit_menu(panel) -> None:
+def test_element_and_charge_are_the_editor_panes_not_the_menus(panel) -> None:
+    """Edit keeps deleting and renaming; elements and charges moved to the Editor pane."""
+    titles = [a.text() for a in menu_of(panel, "Edit").actions()]
+    assert "Element" not in titles and "Charge" not in titles
+    assert "Editor" in titles and "Delete" in titles
+    assert "Rename Residue…" in titles and "Renumber Residues…" in titles
+    # the pane's edits are the session's, and each is one undoable step
     session = panel.session
     session.select_text("resn HOH and resi 1103")
-    edit = menu_of(panel, "Edit")
-    action_in(action_in(edit, "Element").menu(), "S").trigger()
-    action_in(action_in(menu_of(panel, "Edit"), "Charge").menu(), "-2").trigger()
+    session.set_element("S")
+    session.set_charge(-2)
     s = session.display("5GNK").structure
     oxygen = s.residue_of == np.flatnonzero(s.res_seq == 1103)[0]
     assert (s.element[oxygen] == 16).all() and (s.charge[oxygen] == -2).all()
-    undo = action_in(menu_of(panel, "Edit"), "Undo Set the charge of 1 atom to -2")
-    undo.trigger()
+    action_in(menu_of(panel, "Edit"), "Undo Set the charge of 1 atom to -2").trigger()
     assert (session.display("5GNK").structure.charge[oxygen] == 0).all()
 
 

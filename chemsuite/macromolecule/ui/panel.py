@@ -70,6 +70,7 @@ from chemsuite.molview.camera import Camera
 from . import menubar, menus
 from .builds import Builder, Run
 from .density import DensityLayers
+from .edit_bonds import EditableBonds
 from .host import LinkedRow
 from .models_bar import ModelsBar
 from .panes import Panes
@@ -101,6 +102,7 @@ SYSTEMS, BUILD_SYSTEM = menubar.SYSTEMS, menubar.BUILD_SYSTEM
 RESTRAINTS = menubar.RESTRAINTS
 ALIGN, SUPERPOSE = menubar.ALIGN, menubar.SUPERPOSE
 REGIONS, SURFACES = menubar.REGIONS, menubar.SURFACES
+EDITOR = menubar.EDITOR
 OPEN_MAP, FETCH_MAP = menubar.OPEN_MAP, menubar.FETCH_MAP
 RENAME, DUPLICATE, SAVE_SESSION, CLEAR = (
     menubar.RENAME,
@@ -200,6 +202,8 @@ class MacromoleculePanel(ToolPanel):
         stack.setSpacing(0)
         stack.addWidget(self.views, 1)
         self.torsions = LigandTorsions(self)  # Display ▸ Torsions: its pane sits under the view
+        #: the bonds the Editor pane can reorder, collared in the view while it is open
+        self.bonds = EditableBonds(self)
         self.atom_detail = ""  # the status strip's line for the atom under the pointer
         stack.addWidget(self.torsions.pane)
         stack.addWidget(self.models_bar)
@@ -234,6 +238,7 @@ class MacromoleculePanel(ToolPanel):
         QShortcut(QKeySequence("]"), self, lambda: self.models_bar.step(1))
         frame = QShortcut(QKeySequence(Qt.Key.Key_F), self, lambda: self.frame_selection())
         frame.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)  # text fields keep "f"
+        self.signals.selectionChanged.connect(self.bonds.draw)  # which bonds wear a collar
         self.signals.sceneChanged.connect(self._redraw)
         self.signals.lookChanged.connect(self._relook)
         self.signals.proteinsChanged.connect(self._proteins_changed)
@@ -350,8 +355,8 @@ class MacromoleculePanel(ToolPanel):
         self.view.atomClicked.connect(self._clicked)
         self.view.atomDoubleClicked.connect(self._double_clicked)
         self.view.annotationClicked.connect(self.annotationClicked)
-        self.view.collarClicked.connect(self.torsions.clicked)
-        self.view.collarHovered.connect(self.torsions.hovered)
+        self.view.collarClicked.connect(self._collar_clicked)
+        self.view.collarHovered.connect(self._collar_hovered)
         self.view.contextRequested.connect(self._context_menu)
         self.pocket_camera.watch(self.view)
         self.overlay = MacromoleculeOverlay(self.view, self.signals)
@@ -397,6 +402,7 @@ class MacromoleculePanel(ToolPanel):
         new = {d.id for d in drawn} - self._fitted
         view.set_scene(scene.geometry, scene.sphere_look, scene.cylinder_look)
         self.torsions.draw()
+        self.bonds.draw()  # after the torsions: one of the two owns the collar layer
         if new:
             if not self._fitted:
                 view.orient()
@@ -550,6 +556,27 @@ class MacromoleculePanel(ToolPanel):
                 self.session.clear_selection()
             return
         self.session.select(masks, mode)
+
+    # the collar layer: the torsion grades, or the bonds the Editor pane can reorder
+    def _collar_clicked(self, index: int) -> None:
+        self.bonds.clicked(index) if self.bonds.on else self.torsions.clicked(index)
+
+    def _collar_hovered(self, index: int) -> None:
+        self.bonds.hovered(index) if self.bonds.on else self.torsions.hovered(index)
+
+    def show_torsions(self, on: bool) -> None:
+        """Display ▸ Torsions. The view has one collar layer, so the Editor's bonds give it up
+        while the grades are shown."""
+        if on:
+            self.bonds.set_on(False)
+        self.torsions.set_on(on)
+
+    def edit_bonds(self, on: bool) -> None:
+        """Collar the bonds that can be reordered (the Editor pane opened or closed); the
+        torsion grades give up the collar layer while they are shown."""
+        if on:
+            self.torsions.set_on(False)
+        self.bonds.set_on(on)
 
     def _double_clicked(self, atom: int) -> None:
         masks = self._mask(atom, RESIDUE)

@@ -301,7 +301,6 @@ def test_every_resizable_gap_is_the_same_width() -> None:
 #: Still to move to app/shell/ask.py: a ratchet, so only shorten it.
 PLAIN_PROMPTS = {
     "chemsuite/macromolecule/ui/density_menu.py",
-    "chemsuite/macromolecule/ui/menus.py",
     "chemsuite/macromolecule/ui/select_menu.py",
     "chemsuite/macromolecule/ui/tree.py",
     "chemsuite/tools/macromolecule/session_files.py",

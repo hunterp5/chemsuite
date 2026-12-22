@@ -14,8 +14,8 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Edits to a structure: add or delete atoms, change an element or a charge, rename and
-renumber.
+"""Edits to a structure: add or delete atoms, change an element, a charge or a bond's order,
+rename and renumber.
 
 Each edit returns a new :class:`~.model.Structure` (structures are never changed in place) and
 keeps every atom's ``uid``, so selections, labels and measurements follow the atoms. An edit
@@ -31,7 +31,7 @@ import gemmi
 import numpy as np
 
 from .classify import residue_kind
-from .model import AMINO, NUCLEIC, Structure
+from .model import AMINO, AROMATIC, NUCLEIC, Structure
 
 _NAME = re.compile(r"[A-Z0-9]{1,5}")
 _CHAIN = re.compile(r"[A-Za-z0-9]{1,4}")
@@ -81,6 +81,23 @@ def set_charge(s: Structure, atoms: np.ndarray, charge: int) -> Structure:
     values = s.charge.copy()
     values[np.asarray(atoms, dtype=bool)] = charge
     return replace(s, charge=values)
+
+
+def set_order(s: Structure, bond: tuple[int, int], order: int) -> Structure:
+    """The bond between the two atoms *bond* made *order* (1, 2, 3 or
+    :data:`~.model.AROMATIC`). The atoms must be bonded; nothing else changes."""
+    if order not in (1, 2, 3, AROMATIC):
+        raise EditError("A bond order is single, double, triple or aromatic")
+    a, b = (int(x) for x in bond)
+    if not (0 <= a < s.n_atoms and 0 <= b < s.n_atoms) or a == b:
+        raise EditError("A bond joins two atoms of the structure")
+    low, high = min(a, b), max(a, b)
+    found = np.flatnonzero((s.bonds[:, 0] == low) & (s.bonds[:, 1] == high))
+    if not len(found):
+        raise EditError(f"{s.atom_label(a)} and {s.atom_label(b)} are not bonded")
+    orders = s.order.copy()
+    orders[found[0]] = order
+    return replace(s, order=orders)
 
 
 def rename_residues(s: Structure, residues: np.ndarray, name: str) -> Structure:
