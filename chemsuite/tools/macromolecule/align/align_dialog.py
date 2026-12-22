@@ -30,7 +30,6 @@ from PySide6.QtWidgets import (
     QListWidgetItem,
 )
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import ToolDialog
 from chemsuite.core.jobs import CancelToken
 from chemsuite.macromolecule.align import matrices, msa, pairwise
@@ -38,6 +37,7 @@ from chemsuite.macromolecule.align import superpose as fitting
 from chemsuite.macromolecule.align.model import MSA, PAIRWISE, AlignedRow, Alignment
 from chemsuite.macromolecule.structure.model import Structure
 
+from ..context import ViewerContext
 from ..prepare.prepare_dialog import proteins, structure_of
 from ..tool import dialog_parent, macromolecule_workspace, say
 from .superpose import chain_named, protein_chains
@@ -98,7 +98,7 @@ def _has_coordinates(s: Structure, chain) -> bool:
 
 
 class AlignDialog(ToolDialog):
-    def __init__(self, ctx: ToolContext) -> None:
+    def __init__(self, ctx: ViewerContext) -> None:
         super().__init__(dialog_parent(ctx), "Align Sequences", guide="align-sequences")
         self.ctx = ctx
         inputs = self.section("Input")
@@ -206,7 +206,7 @@ class AlignDialog(ToolDialog):
         return ctx.run(f"Aligning {len(chosen)} chains…", work, done)
 
 
-def show_alignment(ctx: ToolContext, id: str) -> None:
+def show_alignment(ctx: ViewerContext, id: str) -> None:
     """Show kept alignment *id* in the viewer's Sequence window, when the viewer is open."""
     from chemsuite.macromolecule.ui.panel import MacromoleculePanel
 
@@ -225,5 +225,5 @@ def _number(low: float, high: float) -> QDoubleSpinBox:
     return field
 
 
-def open_align(ctx: ToolContext):
+def open_align(ctx: ViewerContext):
     return ctx.show_dialog(AlignDialog(ctx))

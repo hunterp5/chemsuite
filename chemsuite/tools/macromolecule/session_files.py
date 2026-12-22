@@ -27,13 +27,12 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-import numpy as np
-
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.core.assets import PutAsset
 from chemsuite.macromolecule.workspace import file as session_file
 from chemsuite.macromolecule.workspace.session import DERIVED_FROM
 
+from .bridge import RemoveLinked
+from .context import ViewerContext
 from .tool import (
     DELETE_ROWS,
     FILE_FILTER,
@@ -41,7 +40,6 @@ from .tool import (
     KIND,
     TOOL_ID,
     dialog_parent,
-    linked_rows,
     macromolecule_workspace,
     open_protein,
     open_viewer,
@@ -53,13 +51,13 @@ SESSION_FILTER = "Sessions (*.cspx)"
 REPLACE, ADD = "replace", "add"
 
 
-def structures(ctx: ToolContext) -> dict:
+def structures(ctx: ViewerContext) -> dict:
     """The document's structures, by id, in order."""
-    return {id: a for id, a in ctx.table.assets.items() if a.kind == KIND}
+    return {id: a for id, a in ctx.store.assets.items() if a.kind == KIND}
 
 
 # -- File ▸ Open… --------------------------------------------------------------------------------
-def open_files(ctx: ToolContext, paths: list[str] | None = None):
+def open_files(ctx: ViewerContext, paths: list[str] | None = None):
     """Open structure files and session files (asked for when *paths* is None)."""
     if paths is None:
         from PySide6.QtWidgets import QFileDialog
@@ -79,7 +77,7 @@ def _patterns(dialog_filter: str) -> str:
     return dialog_filter[dialog_filter.index("(") + 1 : dialog_filter.rindex(")")]
 
 
-def open_session(ctx: ToolContext, path: str, how: str | None = None):
+def open_session(ctx: ViewerContext, path: str, how: str | None = None):
     """Read the session file at *path* in the background, then add its structures and how
     they looked: in place of the structures open (*how* REPLACE), beside them (ADD), or as
     asked when there are some (None)."""
@@ -105,16 +103,16 @@ def open_session(ctx: ToolContext, path: str, how: str | None = None):
     return ctx.run(f"Opening {Path(path).name}…", work, done)
 
 
-def take_session(ctx: ToolContext, found: session_file.Session, how: str, name: str) -> None:
+def take_session(ctx: ViewerContext, found: session_file.Session, how: str, name: str) -> None:
     """Add a session's structures (one undo step) and its state to the workspace."""
     workspace = macromolecule_workspace(ctx)
     ops = []
     if how == REPLACE:
         ops = [PutAsset(id, asset, None) for id, asset in structures(ctx).items()]
         workspace.clear()
-        taken = {id for id in ctx.table.assets if id not in structures(ctx)}
+        taken = {id for id in ctx.store.assets if id not in structures(ctx)}
     else:
-        taken = set(ctx.table.assets)
+        taken = set(ctx.store.assets)
 
     def unique(wanted: str) -> str:
         found_id, n = wanted, 2
@@ -136,7 +134,7 @@ def take_session(ctx: ToolContext, found: session_file.Session, how: str, name: 
     say(ctx, f"Opened {name}: {count} structure{'s' if count != 1 else ''}")
 
 
-def _ask_how(ctx: ToolContext, name: str) -> str | None:
+def _ask_how(ctx: ViewerContext, name: str) -> str | None:
     """Replace the structures open, or add the session's beside them (None: cancel)."""
     from PySide6.QtWidgets import QMessageBox
 
@@ -156,7 +154,7 @@ def _ask_how(ctx: ToolContext, name: str) -> str | None:
 
 
 # -- File ▸ Save Session… ------------------------------------------------------------------------
-def save_session(ctx: ToolContext, path: str | None = None):
+def save_session(ctx: ViewerContext, path: str | None = None):
     """Write every structure and the workspace's state to a session file, in the background.
     Returns the job, or None when there is nothing to save or the dialog was cancelled."""
     assets = list(structures(ctx).values())
@@ -184,28 +182,28 @@ def save_session(ctx: ToolContext, path: str | None = None):
 
 
 # -- File ▸ Clear Session… -----------------------------------------------------------------------
-def clear_session(ctx: ToolContext, rows: str | None = None) -> bool:
+def clear_session(ctx: ViewerContext, rows: str | None = None) -> bool:
     """Remove every structure, and their ligand rows unless *rows* is KEEP_ROWS (asked once
     when None and there are some), in one undo step; the focus, named selections, labels and
     measurements go too. False when cancelled or there is nothing to clear."""
     here = structures(ctx)
     if not here:
         return False
-    linked = np.unique(np.concatenate([linked_rows(ctx, id) for id in here]))
-    if rows is None and len(linked):
-        rows = _ask_rows(ctx, len(here), len(linked))
+    linked = ctx.bridge.linked_count(here)
+    if rows is None and linked:
+        rows = _ask_rows(ctx, len(here), linked)
         if rows is None:
             return False
     deleting = rows != KEEP_ROWS
     macromolecule_workspace(ctx).clear()
     removing = [PutAsset(id, asset, None) for id, asset in here.items()]
-    ctx.remove_rows(linked if deleting else [], "Clear session", extra_ops=removing)
-    gone = f" and {len(linked)} ligand row(s)" if deleting and len(linked) else ""
+    ctx.edit("Clear session", removing, rows=RemoveLinked(tuple(here)) if deleting else None)
+    gone = f" and {linked} ligand row(s)" if deleting and linked else ""
     say(ctx, f"Cleared {len(here)} structure(s){gone}")
     return True
 
 
-def _ask_rows(ctx: ToolContext, count: int, rows: int) -> str | None:
+def _ask_rows(ctx: ViewerContext, count: int, rows: int) -> str | None:
     from PySide6.QtWidgets import QMessageBox
 
     box = QMessageBox(
@@ -224,7 +222,7 @@ def _ask_rows(ctx: ToolContext, count: int, rows: int) -> str | None:
 
 
 # -- a structure's Rename… and Duplicate ---------------------------------------------------------
-def rename_structure(ctx: ToolContext, id: str, name: str | None = None) -> bool:
+def rename_structure(ctx: ViewerContext, id: str, name: str | None = None) -> bool:
     """Give structure *id* a new name (asked for when None), one undo step. The id, which the
     table's rows link to, stays."""
     asset = structures(ctx).get(id)
@@ -243,13 +241,13 @@ def rename_structure(ctx: ToolContext, id: str, name: str | None = None) -> bool
     return True
 
 
-def duplicate_structure(ctx: ToolContext, id: str) -> str:
+def duplicate_structure(ctx: ViewerContext, id: str) -> str:
     """Add a copy of structure *id* that looks as it does (one undo step), with its
     preparation record. Returns the copy's id ("" when there is no such structure)."""
     asset = structures(ctx).get(id)
     if asset is None:
         return ""
-    new = ctx.table.unique_asset_id(f"{asset.name}-copy")
+    new = ctx.store.unique_asset_id(f"{asset.name}-copy")
     workspace = macromolecule_workspace(ctx)
     meta = {k: v for k, v in asset.meta.items() if k != DERIVED_FROM}
     workspace.session().copy_look(id, new)

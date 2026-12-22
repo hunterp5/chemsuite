@@ -22,10 +22,10 @@ import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QListWidget, QListWidgetItem, QSpinBox
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import Segmented, ToolDialog
 from chemsuite.macromolecule.align import superpose as fitting
 
+from ..context import ViewerContext
 from ..prepare.prepare_dialog import proteins, shown_protein, structure_of
 from ..tool import dialog_parent, macromolecule_workspace, say
 from . import superpose
@@ -34,7 +34,7 @@ _ROLE = Qt.ItemDataRole.UserRole
 
 
 class SuperposeDialog(ToolDialog):
-    def __init__(self, ctx: ToolContext) -> None:
+    def __init__(self, ctx: ViewerContext) -> None:
         super().__init__(dialog_parent(ctx), "Superpose Proteins", guide="superpose-proteins")
         self.ctx = ctx
         inputs = self.section("Input")
@@ -186,9 +186,9 @@ class SuperposeDialog(ToolDialog):
         return ctx.run(f"Superposing onto {name}…", work, done)
 
     def _name(self, protein: str) -> str:
-        asset = self.ctx.table.assets.get(protein)
+        asset = self.ctx.store.assets.get(protein)
         return asset.name if asset is not None else protein
 
 
-def open_superpose(ctx: ToolContext):
+def open_superpose(ctx: ViewerContext):
     return ctx.show_dialog(SuperposeDialog(ctx))

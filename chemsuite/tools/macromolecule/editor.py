@@ -22,10 +22,10 @@ from typing import TYPE_CHECKING
 from . import tool
 
 if TYPE_CHECKING:
-    from chemsuite.app.document.tools import ToolContext
+    from .context import ViewerContext
 
 
-def open_editor(ctx: ToolContext, state: dict | None = None):
+def open_editor(ctx: ViewerContext, state: dict | None = None):
     """Open the Editor pane beside the viewer, or bring the open one forward."""
     from chemsuite.macromolecule.ui.editor import EditorPanel
     from chemsuite.macromolecule.ui.panel import MacromoleculePanel

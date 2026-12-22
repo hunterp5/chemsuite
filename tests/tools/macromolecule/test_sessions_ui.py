@@ -19,12 +19,10 @@ structure's Rename and Duplicate. Each change to the structures is one undo step
 
 from __future__ import annotations
 
-from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.macromolecule.workspace import file as session_file
 from chemsuite.macromolecule.workspace.prepared import PreparedRecord
 from chemsuite.tools.macromolecule import session_files, tool
-from tests.gui import gui
+from tests.gui import gui, viewer_context
 
 from .test_protein_tool import DATA, network, opened, wait, with_rows  # noqa: F401  (fixtures)
 
@@ -32,17 +30,17 @@ pytestmark = gui
 
 
 def panel_of(window):
-    return ToolContext(window, VIEWER).find_panel(tool.TOOL_ID)
+    return viewer_context(window).find_panel(tool.TOOL_ID)
 
 
 def saved(window, qtbot, tmp_path) -> str:
     path = str(tmp_path / "kinase.cspx")
-    wait(qtbot, session_files.save_session(ToolContext(window, VIEWER), path))
+    wait(qtbot, session_files.save_session(viewer_context(window), path))
     return path
 
 
 def test_a_saved_session_opens_again_in_place_of_what_is_there(opened, qtbot, tmp_path) -> None:
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     session = panel_of(opened).session
     session.select_text("chain E and resi 10-20")
     session.save_selection("site")
@@ -62,7 +60,7 @@ def test_a_saved_session_opens_again_in_place_of_what_is_there(opened, qtbot, tm
 
 
 def test_a_session_added_beside_the_same_structure_gets_new_ids(opened, qtbot, tmp_path) -> None:
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     session = panel_of(opened).session
     session.select_text("chain E and resi 10-20")
     session.save_selection("site")
@@ -79,7 +77,7 @@ def test_a_session_added_beside_the_same_structure_gets_new_ids(opened, qtbot, t
 
 
 def test_replace_asks_first_when_structures_are_open(opened, qtbot, tmp_path, monkeypatch) -> None:
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     path = saved(opened, qtbot, tmp_path)
     monkeypatch.setattr(session_files, "_ask_how", lambda ctx, name: None)
     wait(qtbot, session_files.open_session(ctx, path))
@@ -97,7 +95,7 @@ def test_replace_asks_first_when_structures_are_open(opened, qtbot, tmp_path, mo
 def test_a_file_that_is_not_a_session_says_so(opened, qtbot, tmp_path) -> None:
     junk = tmp_path / "junk.cspx"
     junk.write_bytes(b"junk" * 100)
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     wait(qtbot, session_files.open_session(ctx, str(junk)))
     assert list(session_files.structures(ctx)) == ["1ATP"]
 
@@ -106,12 +104,12 @@ def test_open_sends_sessions_and_structure_files_their_ways(opened, monkeypatch)
     calls = []
     monkeypatch.setattr(session_files, "open_session", lambda ctx, p: calls.append(("s", p)))
     monkeypatch.setattr(session_files, "open_protein", lambda ctx, ps: calls.append(("f", ps)))
-    session_files.open_files(ToolContext(opened, VIEWER), ["a.cspx", "b.cif", "C.CSPX"])
+    session_files.open_files(viewer_context(opened), ["a.cspx", "b.cif", "C.CSPX"])
     assert calls == [("s", "a.cspx"), ("s", "C.CSPX"), ("f", ["b.cif"])]
 
 
 def test_clear_session_asks_once_about_rows_and_undoes_in_one_step(with_rows, monkeypatch) -> None:
-    ctx = ToolContext(with_rows, VIEWER)
+    ctx = viewer_context(with_rows)
     table = with_rows.workspace.table
     rows = len(table.oids)
     asked = []
@@ -134,7 +132,7 @@ def test_clear_session_asks_once_about_rows_and_undoes_in_one_step(with_rows, mo
 
 
 def test_rename_keeps_the_id_and_undoes(opened) -> None:
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     assert session_files.rename_structure(ctx, "1ATP", "  kinase ")
     assert opened.workspace.table.assets["1ATP"].name == "kinase"
     tree = panel_of(opened).tree
@@ -145,7 +143,7 @@ def test_rename_keeps_the_id_and_undoes(opened) -> None:
 
 
 def test_duplicate_copies_the_look_and_the_record(opened) -> None:
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     workspace = tool.macromolecule_workspace(ctx)
     session = workspace.session()
     session.select_text("chain E")

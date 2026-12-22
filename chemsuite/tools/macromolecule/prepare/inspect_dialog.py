@@ -31,7 +31,6 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.core.wording import plural
 from chemsuite.macromolecule.prepare import pipeline, review
 from chemsuite.macromolecule.prepare.ligand_pka import LigandPka
@@ -40,6 +39,7 @@ from chemsuite.macromolecule.structure.model import Structure
 from chemsuite.macromolecule.workspace.reports import PrepareReport, Row
 from chemsuite.macromolecule.workspace.reviews import Review
 
+from ..context import ViewerContext
 from ..tool import TOOL_ID, ccd, macromolecule_workspace, say
 from . import ligand_pka as pka_model
 from .prepare_dialog import (
@@ -59,7 +59,7 @@ HYDROGEN = 1
 class InspectDialog(PrepareDialog):
     """The same settings as Prepare…; the survey opens for review instead of being applied."""
 
-    def __init__(self, ctx: ToolContext) -> None:
+    def __init__(self, ctx: ViewerContext) -> None:
         super().__init__(ctx)
         self.setWindowTitle("Inspect Protein")
         # a review is applied in place; minimise it afterwards (Structure ▸ Minimise…)
@@ -109,7 +109,7 @@ def _survey(
 
 
 def inspect_protein(
-    ctx: ToolContext,
+    ctx: ViewerContext,
     protein: str,
     options: pipeline.Options,
     skipped: tuple[str, ...] = (),
@@ -145,7 +145,7 @@ def inspect_protein(
 
 
 def show_inspector(
-    ctx: ToolContext,
+    ctx: ViewerContext,
     found: review.Survey,
     skipped: tuple[str, ...] = (),
     overrides: Mapping[str, str] | None = None,
@@ -171,7 +171,7 @@ def show_inspector(
     return panel
 
 
-def select_prepared(ctx: ToolContext, panel, protein: str, residue: int, line: str = "") -> None:
+def select_prepared(ctx: ViewerContext, panel, protein: str, residue: int, line: str = "") -> None:
     """Select the residue an Inspect line names. The line's *residue* indexes the survey's
     prepared structure, which has caps and built residues the viewer's structure does not yet
     have, so the residue is found again by its label."""
@@ -179,7 +179,7 @@ def select_prepared(ctx: ToolContext, panel, protein: str, residue: int, line: s
     select_named(ctx, protein, label, line)
 
 
-def remember(ctx: ToolContext, panel) -> None:
+def remember(ctx: ViewerContext, panel) -> None:
     """Keep what has been decided so far with the document."""
     found = panel.survey
     skipped, overrides = panel.decisions()
@@ -188,7 +188,7 @@ def remember(ctx: ToolContext, panel) -> None:
     )
 
 
-def _resurvey(ctx: ToolContext, panel, skipped, overrides):
+def _resurvey(ctx: ViewerContext, panel, skipped, overrides):
     panel.set_busy(True)
     proposals = panel.base  # the survey with nothing held: the decisions are read against it
     job = inspect_protein(ctx, proposals.protein, proposals.options, skipped, overrides,
@@ -198,7 +198,7 @@ def _resurvey(ctx: ToolContext, panel, skipped, overrides):
     return job
 
 
-def open_saved(ctx: ToolContext, state: dict):
+def open_saved(ctx: ViewerContext, state: dict):
     """Reopen the Inspect panel with the document: the structure is surveyed again and the
     decisions saved with it put back."""
     protein = state.get("protein")
@@ -212,14 +212,14 @@ def open_saved(ctx: ToolContext, state: dict):
 
 
 # -- applying -------------------------------------------------------------------------------------
-def apply_review(ctx: ToolContext, panel, skipped, overrides):
+def apply_review(ctx: ViewerContext, panel, skipped, overrides):
     """Prepare the protein as reviewed, as one undoable edit; the review becomes its report."""
     found: review.Survey = panel.base  # the proposals: read the answers against them
     protein = found.protein
     s = structure_of(ctx, protein)
     if s is None:
         return None
-    left_out = parts.excluded(ctx.table.assets[protein].meta, s)
+    left_out = parts.excluded(ctx.store.assets[protein].meta, s)
     said = parts.describe(s, left_out)
     decisions = review.decisions_from(
         found, skip_issues=dict.fromkeys(skipped, True), overrides=overrides
@@ -289,5 +289,5 @@ def _with_provenance(
     return PrepareReport(report.protein, (*rows, *report.rows), report.ph, report.net_charge)
 
 
-def open_inspect(ctx: ToolContext):
+def open_inspect(ctx: ViewerContext):
     return ctx.show_dialog(InspectDialog(ctx))

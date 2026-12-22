@@ -35,13 +35,13 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from chemsuite.app.document.tools import ToolContext
-from chemsuite.core.table import Table
 from chemsuite.macromolecule.simulate import frames_analysis as fa
 from chemsuite.macromolecule.simulate.analysis import engine
 from chemsuite.macromolecule.simulate.analysis.structure_measures import Colors
 from chemsuite.macromolecule.workspace.md_measures import SECONDARY
 
+from ...bridge import Plot
+from ...context import ViewerContext
 from . import modes, outputs
 from . import outputs_ensemble as t4
 
@@ -62,7 +62,7 @@ def joined(tables: Sequence[dict[str, list]], labels: Sequence[str]) -> dict[str
 
 
 def show(
-    ctx: ToolContext, records, labels: Sequence[str], each, components, correlations, *,
+    ctx: ViewerContext, records, labels: Sequence[str], each, components, correlations, *,
     fresh: bool,
 ) -> list[str]:  # fmt: skip
     """Open the tables of several runs (*each* holds a run's results, its scores on the joint
@@ -74,13 +74,13 @@ def show(
     results = [found for found, _o in each]
     frames_table(ctx, each, labels, name)
     if results[0].profiles:
-        window = ctx.open_table(Table.from_values(joined(
-            [r.profile_columns() for r in results], labels)), f"RMSF of {name}")  # fmt: skip
-        window.open_tool("bar").set_spec(x="Residue", y=outputs.RMSF_VALUE)
+        ctx.bridge.open_table(joined([r.profile_columns() for r in results], labels),
+                              f"RMSF of {name}",
+                              [Plot("bar", {"x": "Residue", "y": outputs.RMSF_VALUE})])  # fmt: skip
     if any(found.held.pairs for r in results for found in r.contacts):
-        window = ctx.open_table(Table.from_values(joined(
-            [r.contact_columns() for r in results], labels)), f"Contacts of {name}")  # fmt: skip
-        window.open_tool("bar").set_spec(x="Pair", y=engine.OCCUPANCY)
+        ctx.bridge.open_table(joined([r.contact_columns() for r in results], labels),
+                              f"Contacts of {name}",
+                              [Plot("bar", {"x": "Pair", "y": engine.OCCUPANCY})])  # fmt: skip
     for title in results[0].table_columns():
         columns = joined([r.table_columns().get(title, {}) for r in results], labels)
         outputs.open_items_table(ctx, title, columns, name)
@@ -110,7 +110,7 @@ def show(
     return said
 
 
-def frames_table(ctx: ToolContext, each, labels: Sequence[str], name: str):
+def frames_table(ctx: ViewerContext, each, labels: Sequence[str], name: str) -> None:
     """Every run's frames, a Run column first, with each measure's line per run and each PCA's
     scores colored by run."""
     tables, measured = [], []
@@ -119,25 +119,23 @@ def frames_table(ctx: ToolContext, each, labels: Sequence[str], name: str):
         tables.append(columns)
         measured = names
     columns = joined(tables, labels)
-    window = ctx.open_table(Table.from_values(columns), f"Frames of {name}")
     first, items = each[0]
-    plots: list[tuple[str, dict]] = []
+    plots: list[Plot] = []
     if items:
         y = fa.RMSD_LIGAND if fa.RMSD_LIGAND in columns else fa.RMSD_PROTEIN
-        plots.append(("line", {"x": engine.TIME, "y": y, "color": RUN}))
+        plots.append(Plot("line", {"x": engine.TIME, "y": y, "color": RUN}))
     named = dict(zip((s.name for s in first.series), measured, strict=False))
     for series in first.series:
         if series.plot and series.name in named:
-            plots.append(("line", {"x": engine.TIME, "y": named[series.name], "color": RUN}))
-    for kind, spec in plots[: outputs.MOST_PLOTS]:
-        window.open_tool(kind).set_spec(**spec)
+            plots.append(Plot("line", {"x": engine.TIME, "y": named[series.name], "color": RUN}))
+    plots = plots[: outputs.MOST_PLOTS]
     for made in first.components:
         names = made.score_names()
         if len(names) >= 2 and names[0] in named and names[1] in named:
             x, y = named[names[0]], named[names[1]]
-            window.open_tool("scatter").set_spec(x=x, y=y, color=RUN, plot_title=made.name)
-            window.open_tool("density").set_spec(x=x, y=y, plot_title=made.name)
-    return window
+            spec = {"x": x, "y": y, "plot_title": made.name}
+            plots += [Plot("scatter", {**spec, "color": RUN}), Plot("density", spec)]
+    ctx.bridge.open_table(columns, f"Frames of {name}", plots)
 
 
 def averaged(results: Sequence[engine.Results]) -> engine.Results:

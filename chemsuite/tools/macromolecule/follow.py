@@ -24,29 +24,20 @@ plays the run: there the ligand residue is the pose.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Mapping
+from collections.abc import Callable, Collection, Mapping, Sequence
 from typing import TYPE_CHECKING
 
 import numpy as np
 
-from chemsuite.app.document.tools import ToolContext
-from chemsuite.core.table import Changed
-from chemsuite.core.table.events import CellsChanged
 from chemsuite.macromolecule.chem import ligands, poses
 from chemsuite.macromolecule.workspace import played
 
-from .rows import (
-    FRAME_COLUMN,
-    LIGAND_COLUMN,
-    LIGAND_ID_COLUMN,
-    PROTEIN_COLUMN,
-    ROW_COLUMNS,
-    RUN_COLUMN,
-    mol_of,
-)
+from .rows import ROW_COLUMNS, mol_of
 
 if TYPE_CHECKING:
     from chemsuite.macromolecule.workspace.session import WorkbenchSession
+
+    from .bridge import Bridge, LinkedLigand
 
 
 class TableRow:
@@ -55,40 +46,30 @@ class TableRow:
 
     columns = ROW_COLUMNS
 
-    def __init__(self, ctx: ToolContext) -> None:
-        self._ctx = ctx
+    def __init__(self, bridge: Bridge) -> None:
+        self._bridge = bridge
 
     def watch(self, callback: Callable[[np.ndarray], None]) -> Callable[[], None]:
         """Call *callback* with the rows whose :attr:`columns` cells changed."""
-        columns = frozenset(self.columns)
-
-        def on_event(event: object) -> None:
-            if isinstance(event, Changed):
-                edited = [c.oids for c in event.changes
-                          if isinstance(c, CellsChanged) and c.column in columns]  # fmt: skip
-                if edited:
-                    callback(np.unique(np.concatenate(edited)))
-
-        return self._ctx.table.subscribe(on_event)
+        return self._bridge.watch_linked(callback)
 
     def follow(self, session: WorkbenchSession, oid: int | None) -> bool:
-        table = self._ctx.table
-        if oid is None or PROTEIN_COLUMN not in table or oid not in table.oids:
+        row = self._bridge.row(oid) if oid is not None else None
+        if row is None or row.protein is None:
             return False
-        protein = str(table.cell(PROTEIN_COLUMN, oid) or "")
+        protein = row.protein
         shown = session.display(protein)
         if shown is None:
             _leave_pose(session)
             return False
-        label = str(table.cell(LIGAND_ID_COLUMN, oid) or "") if LIGAND_ID_COLUMN in table else ""
-        residue = ligands.residue_named(shown.structure, label) if label else -1
-        frame = self._frame(session, protein, oid)
+        residue = ligands.residue_named(shown.structure, row.label) if row.label else -1
+        frame = _frame(session, row)
         if frame is not None and residue >= 0:
             played.set_frame(session, protein, frame)
             session.set_visible(protein, True)
             session.focus(protein, residue)
             return True
-        pose = self._pose(oid)
+        pose = poses.pose_of(mol_of(row.ligand))
         if pose is not None and (residue < 0 or not poses.same_pose(
                 shown.structure, residue, pose, shown.included, shown.model)):  # fmt: skip
             session.set_visible(protein, True)
@@ -102,53 +83,26 @@ class TableRow:
         return True
 
     def missing(self, session: WorkbenchSession, oid: int | None) -> str:
-        table = self._ctx.table
-        if oid is None or PROTEIN_COLUMN not in table or oid not in table.oids:
+        row = self._bridge.row(oid) if oid is not None else None
+        if row is None or not row.protein:
             return ""
-        protein = str(table.cell(PROTEIN_COLUMN, oid) or "")
-        return protein if protein and session.display(protein) is None else ""
+        return row.protein if session.display(row.protein) is None else ""
 
-    def relabel(self, protein: str, labels: Mapping[str, str]) -> list:
-        oids, names = self._named(protein, labels)
-        new = [labels[name] for name in names]
-        return self._ctx.cell_ops(LIGAND_ID_COLUMN, oids, new) if len(oids) else []
+    def relabel(self, protein: str, labels: Mapping[str, str]) -> Sequence[object]:
+        return self._bridge.relabel(protein, labels)
 
     def naming(self, protein: str, labels: Collection[str]) -> int:
-        return len(self._named(protein, labels)[0])
+        return self._bridge.naming(protein, labels)
 
-    def _named(self, protein: str, labels: Collection[str]) -> tuple[np.ndarray, list[str]]:
-        """The rows linked to *protein* whose Ligand ID is one of *labels*, and those IDs."""
-        table = self._ctx.table
-        if PROTEIN_COLUMN not in table or LIGAND_ID_COLUMN not in table:
-            return np.zeros(0, np.int64), []
-        read = table.read([PROTEIN_COLUMN, LIGAND_ID_COLUMN])
-        proteins = [str(v) for v in read[PROTEIN_COLUMN].tolist()]
-        ids = [str(v) for v in read[LIGAND_ID_COLUMN].tolist()]
-        keep = [i for i, (p, name) in enumerate(zip(proteins, ids, strict=True))
-                if p == protein and name in labels]  # fmt: skip
-        return table.oids[np.array(keep, np.int64)], [ids[i] for i in keep]
 
-    def _frame(self, session: WorkbenchSession, protein: str, oid: int) -> int | None:
-        """The frame of the run *protein* plays that this row's pose came from, or None."""
-        table = self._ctx.table
-        if RUN_COLUMN not in table or FRAME_COLUMN not in table:
-            return None
-        run = str(table.cell(RUN_COLUMN, oid) or "")
-        shown = session.display(protein)
-        if not run or shown is None or played.playing(session, run) != protein:
-            return None
-        try:
-            frame = int(float(str(table.cell(FRAME_COLUMN, oid)))) - 1
-        except ValueError:
-            return None
-        return frame if 0 <= frame < shown.n_frames else None
-
-    def _pose(self, oid: int):
-        table = self._ctx.table
-        if LIGAND_COLUMN not in table or table.kind(LIGAND_COLUMN) != "structure":
-            return None
-        (given,) = self._ctx.structure_inputs(LIGAND_COLUMN, [oid])
-        return poses.pose_of(mol_of(given))
+def _frame(session: WorkbenchSession, row: LinkedLigand) -> int | None:
+    """The frame of the run the row's protein plays that its pose came from, or None."""
+    shown = session.display(row.protein or "")
+    if not row.run or row.frame is None or shown is None:
+        return None
+    if played.playing(session, row.run) != row.protein:
+        return None
+    return row.frame if 0 <= row.frame < shown.n_frames else None
 
 
 def _leave_pose(session: WorkbenchSession) -> None:

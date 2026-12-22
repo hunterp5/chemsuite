@@ -18,15 +18,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from rdkit import Chem
 
 from chemsuite.app.document.tools import ToolContext
+from chemsuite.core.assets import Asset
 from chemsuite.macromolecule.chem import ligands
 from chemsuite.macromolecule.structure import store
+from chemsuite.macromolecule.structure.components import CcdCache
 
-from .tool import KIND, ccd
+from .tool import KIND
 
 
 @dataclass(frozen=True)
@@ -42,8 +45,18 @@ class LigandRef:
 
 def ligand_refs(ctx: ToolContext) -> list[LigandRef]:
     """Every ligand of every protein in the document, in document order."""
+    return refs_in(ctx.table.assets)
+
+
+def ligand_mol(ctx: ToolContext, ref: LigandRef) -> Chem.Mol | None:
+    """The ligand's heavy atoms in their pose; None if the protein or the ligand has gone."""
+    return mol_in(ctx.table.assets, ref, CcdCache(ctx.cache_folder("ccd"), offline=True))
+
+
+def refs_in(assets: Mapping[str, Asset]) -> list[LigandRef]:
+    """Every ligand of every protein of *assets*, in order."""
     found = []
-    for asset in ctx.table.assets.values():
+    for asset in assets.values():
         if asset.kind != KIND:
             continue
         structure = store.as_structure(asset.payload)
@@ -52,14 +65,14 @@ def ligand_refs(ctx: ToolContext) -> list[LigandRef]:
     return found
 
 
-def ligand_mol(ctx: ToolContext, ref: LigandRef) -> Chem.Mol | None:
+def mol_in(assets: Mapping[str, Asset], ref: LigandRef, ccd: CcdCache) -> Chem.Mol | None:
     """The ligand's heavy atoms in their pose (bond orders from the file, the dictionary
     already on disk, or a template); None if the protein or the ligand has gone."""
-    asset = ctx.table.assets.get(ref.protein)
+    asset = assets.get(ref.protein)
     if asset is None or asset.kind != KIND:
         return None
     structure = store.as_structure(asset.payload)
     residue = ligands.residue_named(structure, ref.label)
     if residue < 0:
         return None
-    return ligands.to_mol(structure, residue, ccd=ccd(ctx, offline=True)).mol
+    return ligands.to_mol(structure, residue, ccd=ccd).mol

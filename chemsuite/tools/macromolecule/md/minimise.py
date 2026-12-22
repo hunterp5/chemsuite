@@ -37,7 +37,6 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.shell.settings_hub import settings_hub
 from chemsuite.core.assets import Asset, PutAsset
 from chemsuite.core.jobs import CancelToken
@@ -52,6 +51,7 @@ from chemsuite.macromolecule.workspace.prepared import Minimisation, PreparedRec
 from chemsuite.macromolecule.workspace.reports import PrepareReport, Row
 from chemsuite.macromolecule.workspace.session import DERIVED_FROM
 
+from ..context import ViewerContext
 from ..tool import KIND, ccd, macromolecule_workspace, say
 
 #: an asset's meta key saying what made it, and its values
@@ -94,19 +94,19 @@ def platforms() -> tuple[str, ...]:
 
 
 # -- the proteins --------------------------------------------------------------------------------
-def stage_of(ctx: ToolContext, protein: str) -> str:
+def stage_of(ctx: ViewerContext, protein: str) -> str:
     """What made *protein*: PREPARED, MINIMISED, or "" for one opened or fetched."""
-    asset = ctx.table.assets.get(protein)
+    asset = ctx.store.assets.get(protein)
     return str(asset.meta.get(STAGE, "")) if asset is not None else ""
 
 
-def root_of(ctx: ToolContext, protein: str) -> str:
+def root_of(ctx: ViewerContext, protein: str) -> str:
     """The protein *protein* was first made from (itself, for one opened or fetched): the
     name its copies are called after, so a copy of ``X-prep`` is ``X-min``, not
     ``X-prep-min``."""
     seen = {protein}
     while True:
-        asset = ctx.table.assets.get(protein)
+        asset = ctx.store.assets.get(protein)
         source = str(asset.meta.get(DERIVED_FROM, "")) if asset is not None else ""
         if not source or source in seen:
             break
@@ -118,11 +118,11 @@ def root_of(ctx: ToolContext, protein: str) -> str:
     return protein
 
 
-def copy_id(ctx: ToolContext, protein: str, stage: str, taken: Collection[str] = ()) -> str:
+def copy_id(ctx: ViewerContext, protein: str, stage: str, taken: Collection[str] = ()) -> str:
     """A new id for *protein*'s copy at *stage* (``X-min``, ``X-min-2``…); *taken* holds ids
     claimed in the same step but not yet added."""
     base = root_of(ctx, protein) + SUFFIX[stage]
-    used = {*ctx.table.assets, *taken}
+    used = {*ctx.store.assets, *taken}
     found, n = base, 2
     while found in used:
         found, n = f"{base}-{n}", n + 1
@@ -136,14 +136,14 @@ def copy_op(new: str, source: str, s: Structure, stage: str, meta: Mapping[str, 
     return PutAsset(new, None, Asset(new, KIND, new, s, meta))
 
 
-def minimised_already(ctx: ToolContext, protein: str) -> str:
+def minimised_already(ctx: ViewerContext, protein: str) -> str:
     """The ⚠ for a protein that is minimised already ("" when it is not)."""
     record = macromolecule_workspace(ctx).prepared(protein)
     if stage_of(ctx, protein) != MINIMISED and (record is None or record.minimised is None):
         return ""
-    asset = ctx.table.assets.get(protein)
+    asset = ctx.store.assets.get(protein)
     source = str(asset.meta.get(DERIVED_FROM, "")) if asset is not None else ""
-    instead = f": minimize {source} instead" if source in ctx.table.assets else ""
+    instead = f": minimize {source} instead" if source in ctx.store.assets else ""
     return f"{protein} is minimized already{instead}"
 
 
@@ -155,13 +155,13 @@ def has_waters(s: Structure) -> bool:
     return bool((s.atom_kind == WATER).any())
 
 
-def problem(ctx: ToolContext, protein: str, settings: MinimiseSettings) -> str:
+def problem(ctx: ViewerContext, protein: str, settings: MinimiseSettings) -> str:
     """Why Structure ▸ Minimise… cannot run on *protein*, or ``""``."""
     if why := ready():
         return why
     if why := minimised_already(ctx, protein):
         return why
-    asset = ctx.table.assets.get(protein)
+    asset = ctx.store.assets.get(protein)
     if asset is None or asset.kind != KIND:
         return "There is no such protein"
     record = macromolecule_workspace(ctx).prepared(protein)
@@ -280,7 +280,7 @@ def failed_row(error: BaseException) -> Row:
 
 
 # -- Structure ▸ Minimise… -------------------------------------------------------------------------
-def minimise_protein(ctx: ToolContext, protein: str, settings: MinimiseSettings):
+def minimise_protein(ctx: ViewerContext, protein: str, settings: MinimiseSettings):
     """Minimise *protein* (prepared) in the background and add the result as a new protein,
     with its report. Returns the job, or None when it cannot run (:func:`problem`)."""
     from ..prepare.prepare_dialog import show_report
@@ -289,7 +289,7 @@ def minimise_protein(ctx: ToolContext, protein: str, settings: MinimiseSettings)
         return None
     workspace = macromolecule_workspace(ctx)
     record = workspace.prepared(protein)
-    s = store.as_structure(ctx.table.assets[protein].payload)
+    s = store.as_structure(ctx.store.assets[protein].payload)
     shown = workspace.session().display(protein)
     model = shown.model if shown is not None else 0
     if s.n_models > 1:
@@ -299,18 +299,18 @@ def minimise_protein(ctx: ToolContext, protein: str, settings: MinimiseSettings)
     cache = ccd(ctx)
     remember(settings)
 
-    left_out = parts.excluded(ctx.table.assets[protein].meta, s)
+    left_out = parts.excluded(ctx.store.assets[protein].meta, s)
 
     def work(job) -> Relaxed:
         return relax(worker, s, record, settings, cache, model, job.report, job.cancel_token,
                      left_out)  # fmt: skip
 
     def done(relaxed: Relaxed) -> None:
-        if protein not in ctx.table.assets:
+        if protein not in ctx.store.assets:
             say(ctx, f"{protein} is no longer in this document")
             return
         new = copy_id(ctx, protein, MINIMISED)
-        meta = ctx.table.assets[protein].meta
+        meta = ctx.store.assets[protein].meta
         ctx.edit(f"Minimize {protein}", [copy_op(new, protein, relaxed.structure, MINIMISED, meta)])
         workspace.set_prepared(record_of(new, protein, record, relaxed))
         report = report_of(new, relaxed, record.ph)

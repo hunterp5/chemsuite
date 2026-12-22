@@ -20,9 +20,9 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QComboBox
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import ToolDialog
 
+from ..context import ViewerContext
 from ..prepare.prepare_dialog import included_of, proteins, shown_protein
 from ..tool import dialog_parent
 from . import minimise
@@ -30,7 +30,7 @@ from .minimise_options import MinimiseFields
 
 
 class MinimiseDialog(ToolDialog):
-    def __init__(self, ctx: ToolContext) -> None:
+    def __init__(self, ctx: ViewerContext) -> None:
         super().__init__(dialog_parent(ctx), "Minimize Protein", guide="minimize")
         self.ctx = ctx
         inputs = self.section("Input")
@@ -70,5 +70,5 @@ class MinimiseDialog(ToolDialog):
         return minimise.minimise_protein(self.ctx, protein, self.fields.settings())
 
 
-def open_minimise(ctx: ToolContext):
+def open_minimise(ctx: ViewerContext):
     return ctx.show_dialog(MinimiseDialog(ctx))

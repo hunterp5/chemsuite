@@ -40,15 +40,12 @@ from pathlib import Path
 import numpy as np
 from rdkit import Chem
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.conformers import defaults
 from chemsuite.conformers.etkdg import ConformerSettings, generate, generate_conformers
 from chemsuite.core.jobs import Cancelled, CancelToken, check
 from chemsuite.core.mols import mol_from_blob, mol_from_text, mol_to_blob, named_structures
-from chemsuite.core.table.columns import StructureColumn
 from chemsuite.core.wording import plural
-from chemsuite.io.load import read_batches
-from chemsuite.io.sdf import TITLE
+from chemsuite.io.load import read_named_structures
 from chemsuite.macromolecule.chem import poses as pose_tools
 from chemsuite.macromolecule.dock import control as control_tools
 from chemsuite.macromolecule.dock import export, pdbqt, run, vina
@@ -62,6 +59,8 @@ from chemsuite.macromolecule.workspace.poses import (
     Pose,
 )
 
+from ..bridge import Cell
+from ..context import ViewerContext
 from ..rows import LIGAND_COLUMN, PROTEIN_COLUMN
 
 POSE_COLUMN = "Pose"
@@ -83,8 +82,6 @@ HYDROGEN = 1
 
 #: where a run's ligands come from
 TABLE, TEXT, FILE = "table", "text", "file"
-#: the name a file's record falls back to, where the file gives none
-FILE_NAME = "Name"
 
 
 @dataclass(frozen=True)
@@ -123,7 +120,7 @@ class LigandSource:
 
 
 def ligand_reader(
-    ctx: ToolContext, source: LigandSource
+    ctx: ViewerContext, source: LigandSource
 ) -> Callable[[CancelToken | None], list[tuple[str, Chem.Mol | None]]]:
     """A callable the job uses to read *source*'s molecules, each with its name.
 
@@ -131,9 +128,8 @@ def ligand_reader(
     the reading costs — parsing a cell, a pasted line, a whole file — is left to the job.
     """
     if source.rows():
-        cells = ctx.structure_inputs(source.column, source.oids)
-        names = row_names(ctx, source.oids)
-        return lambda _cancel: list(zip(names, ligand_mols(cells), strict=True))
+        cells = ctx.bridge.ligands(source.column, source.oids)
+        return lambda _cancel: [(name, ligand_mol(cell)) for name, cell in cells]
     if source.kind == TEXT:
         text = source.text
         return lambda _cancel: named_structures(text)
@@ -142,7 +138,7 @@ def ligand_reader(
 
 
 def named_mols(
-    ctx: ToolContext, source: LigandSource, cancel: CancelToken | None = None
+    ctx: ViewerContext, source: LigandSource, cancel: CancelToken | None = None
 ) -> list[tuple[str, Chem.Mol | None]]:
     """``(name, molecule)`` for everything *source* holds, in its own order, read now.
 
@@ -155,23 +151,12 @@ def named_mols(
 def _file_mols(path: str, cancel: CancelToken | None) -> list[tuple[str, Chem.Mol | None]]:
     """Every molecule of a molecule file, named by the file's own titles.
 
-    Any format chemsuite opens will do (:func:`chemsuite.io.load.read_batches`). A text format's
-    cells arrive unparsed, which :func:`ligand_mols` reads as the text it is given.
+    Any format chemsuite opens will do (:func:`chemsuite.io.load.read_named_structures`). A text
+    format's cells arrive unparsed, which :func:`ligand_mol` reads as the text it is given.
     """
-    out: list[tuple[str, Chem.Mol | None]] = []
     stem = Path(path).stem
-    for batch in read_batches(path, cancel=cancel):
-        column = next(
-            (values for values in batch.values() if isinstance(values, StructureColumn)), None
-        )
-        if column is None:
-            continue
-        titles = batch.get(TITLE) or batch.get(FILE_NAME) or ()
-        mols = ligand_mols(column.worker_inputs(np.arange(len(column))))
-        for i, mol in enumerate(mols):
-            title = str(titles[i]).strip() if i < len(titles) and titles[i] is not None else ""
-            out.append((title or f"{stem} {len(out) + 1}", mol))
-    return out
+    found = read_named_structures(path, cancel=cancel)
+    return [(name or f"{stem} {n}", ligand_mol(cell)) for n, (name, cell) in enumerate(found, 1)]
 
 
 def has_hydrogens(s: Structure) -> bool:
@@ -179,18 +164,11 @@ def has_hydrogens(s: Structure) -> bool:
     return bool((s.element == HYDROGEN).any())
 
 
-def ligand_mols(cells: Sequence[bytes | str | None]) -> list[Chem.Mol | None]:
-    """The molecules of a structure column's cells, in order (None for a blank or unreadable
-    cell)."""
-    out: list[Chem.Mol | None] = []
-    for cell in cells:
-        if isinstance(cell, bytes):
-            out.append(mol_from_blob(cell) if cell else None)
-        elif isinstance(cell, str):
-            out.append(mol_from_text(cell))
-        else:
-            out.append(None)
-    return out
+def ligand_mol(cell: Cell) -> Chem.Mol | None:
+    """The molecule of a structure cell (None for a blank or unreadable one)."""
+    if isinstance(cell, bytes):
+        return mol_from_blob(cell) if cell else None
+    return mol_from_text(cell) if isinstance(cell, str) else None
 
 
 def conformer_settings(conformers: int) -> ConformerSettings:
@@ -250,7 +228,7 @@ def dockable_many(
     The processes are why this exists. CONFORGE and ETKDG are long C calls that hold the GIL,
     which the GUI thread needs too, so building a run's conformers one molecule at a time in
     the job's own thread froze the window (see
-    :meth:`~chemsuite.app.document.tools.ToolContext.in_process`).
+    :meth:`~..context.ViewerContext.workers_for`).
 
     Raises :class:`~chemsuite.core.jobs.Cancelled` with no partial result: a cancel here comes
     before anything has been docked, so there is nothing yet worth keeping.
@@ -349,7 +327,7 @@ def pose_rows(
 
 
 def poses_to_table(
-    ctx: ToolContext, protein: str, poses: Sequence[Pose], score: str = AFFINITY_SCORE
+    ctx: ViewerContext, protein: str, poses: Sequence[Pose], score: str = AFFINITY_SCORE
 ) -> int:
     """Copy *poses* into the table, one row each. Returns how many were copied."""
     from ..tool import say_rows
@@ -357,8 +335,8 @@ def poses_to_table(
     if not poses:
         return 0
     rows = pose_rows(protein, poses, score)
-    ctx.add_rows(rows, f"Copy {plural(len(poses), 'pose')} of {protein}",
-                 structures=(LIGAND_COLUMN,))  # fmt: skip
+    ctx.bridge.add_rows(rows, f"Copy {plural(len(poses), 'pose')} of {protein}",
+                        structures=(LIGAND_COLUMN,))  # fmt: skip
     say_rows(ctx, f"{plural(len(poses), 'pose')} copied to the table")
     return len(poses)
 
@@ -415,7 +393,7 @@ def ligand_inputs(
 
 
 def save_input(
-    ctx: ToolContext,
+    ctx: ViewerContext,
     protein: str,
     structure: Structure | None,
     source: LigandSource,
@@ -492,7 +470,7 @@ def save_input(
 
 
 def dock_rows(
-    ctx: ToolContext,
+    ctx: ViewerContext,
     protein: str,
     structure: Structure,
     column: str,
@@ -520,7 +498,7 @@ SKIPPED_AS = {TABLE: "row", TEXT: "line", FILE: "record"}
 
 
 def dock_ligands(
-    ctx: ToolContext,
+    ctx: ViewerContext,
     protein: str,
     structure: Structure,
     source: LigandSource,
@@ -549,7 +527,7 @@ def dock_ligands(
 
 
 def rescore_kept(
-    ctx: ToolContext,
+    ctx: ViewerContext,
     protein: str,
     structure: Structure,
     poses: Sequence[Pose],
@@ -569,7 +547,7 @@ def rescore_kept(
 
 
 def _dock_job(
-    ctx: ToolContext,
+    ctx: ViewerContext,
     protein: str,
     structure: Structure,
     ligands: Callable[[CancelToken | None], list[tuple[str, Chem.Mol | None]]],
@@ -718,15 +696,6 @@ def _merged(
     return out
 
 
-def row_names(ctx: ToolContext, oids: np.ndarray) -> list[str]:
-    """What each row is called: its name column's cell, else its row number."""
-    table = ctx.table
-    name_column = next((n for n in ("Name", "ID", "Compound") if n in table), None)
-    if name_column is None:
-        return [str(int(oid)) for oid in oids]
-    return [str(table.cell(name_column, int(oid)) or int(oid)) for oid in oids]
-
-
 def docking_problem(structure: Structure | None) -> str:
     """Why this protein cannot be docked into, or ``""``."""
     if structure is None:
@@ -743,7 +712,7 @@ def cancelled_partial(err: Cancelled) -> list[run.Docked]:
 
 
 # -- the poses panel ----------------------------------------------------------------------------
-def show_poses(ctx: ToolContext, run_poses: DockedPoses):
+def show_poses(ctx: ViewerContext, run_poses: DockedPoses):
     """Keep *run_poses* with the document, beside its protein's earlier runs, and show it in
     the Poses panel."""
     from ..tool import macromolecule_workspace
@@ -752,7 +721,7 @@ def show_poses(ctx: ToolContext, run_poses: DockedPoses):
     return show_runs(ctx, kept.protein, kept.number)
 
 
-def show_runs(ctx: ToolContext, protein: str, number: int | None = None):
+def show_runs(ctx: ViewerContext, protein: str, number: int | None = None):
     """Open the Poses panel on *protein*'s runs, run *number* shown (None: the newest), or
     fill the open one. It docks in the viewer's window, beside the pocket. None when the
     protein has no runs."""
@@ -792,7 +761,7 @@ def show_runs(ctx: ToolContext, protein: str, number: int | None = None):
     return panel
 
 
-def remove_run(ctx: ToolContext, panel, run: DockedPoses) -> bool:
+def remove_run(ctx: ViewerContext, panel, run: DockedPoses) -> bool:
     """Forget *run* (Remove Run): the panel shows the protein's next newest, or closes when
     none are left."""
     from ..tool import macromolecule_workspace, say
@@ -808,7 +777,7 @@ def remove_run(ctx: ToolContext, panel, run: DockedPoses) -> bool:
     return True
 
 
-def open_poses(ctx: ToolContext, state: dict):
+def open_poses(ctx: ViewerContext, state: dict):
     """Reopen the Poses panel with the document (the runs were saved with the protein
     workspace), on the run it showed."""
     protein = state.get("protein")
@@ -818,7 +787,7 @@ def open_poses(ctx: ToolContext, state: dict):
     return show_runs(ctx, protein, number if isinstance(number, int) else None)
 
 
-def show_pose(ctx: ToolContext, protein: str, pose: Pose) -> bool:
+def show_pose(ctx: ViewerContext, protein: str, pose: Pose) -> bool:
     """Draw *pose* in *protein*'s pocket (a pose was chosen in the panel)."""
     from ..tool import macromolecule_workspace
 

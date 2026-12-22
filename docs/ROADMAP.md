@@ -906,13 +906,35 @@ bridge that only passes information back and forth.
   - the viewer's proteins, workspace and undo steps are stored in the table's document
     (`ToolContext.document_part`, `PutAsset`), its windows belong to the document window, and
     closing the document ends its jobs;
-  - the viewer's commands (`tools/macromolecule`) are written against `ToolContext`, which is
-    the table window's;
+  - the viewer's menu entries and its host (`tools/macromolecule/entries.py`, `table_host.py`)
+    are still the table's tools;
   - the viewer uses `chemsuite.app` (`shell`, `widgets`, `render3d`) and `chemsuite.core`,
     which would become a library both share;
   - one process, one start-up, one Settings and one logbook, which each Log filters.
-- **Next:** decide what the viewer's own document is and what the bridge carries (rows to
-  ligands, poses and interactions to rows, the current row), then plan it in plan mode.
+- **Decided 2026-12-22** (the plan approved by the user):
+  - *Files:* the viewer's document is the `.cspx` session file. A `.csd` holds no proteins; its
+    rows keep the protein's name and a link to the session.
+  - *Processes:* separate programs. The table's Protein button starts the viewer or brings it
+    forward.
+  - *Undo:* each side undoes only its own changes, so deleting a protein with its rows becomes
+    a step in each window.
+  - *Shared code:* the Qt basics and the chemistry stay one library in this repository; the
+    table and the viewer never import each other.
+- **Phases,** each shipping working on `dev`:
+  - **S1, done 2026-12-22: the viewer's own host.** Its commands work through a `ViewerContext`
+    and know the table only as a `Bridge` of plain values (ARCHITECTURE, Rules). Nothing changed
+    for the user.
+  - **S2: the viewer's own document.** Proteins and the workspace move to an `AssetStore` with
+    its own undo, New, Open, Save, title and save prompt; still one process. `ViewerContext.edit`'s
+    `rows` and `Bridge.relabel` are the two places where one undo step still spans both.
+  - **S3: old files.** A `.csd` with proteins offers to save them as a `.cspx` beside it; the
+    original is untouched until saved.
+  - **S4: messages.** The `Bridge` over a local, current-user-only socket (`QLocalSocket`):
+    versioned, no pickles, sizes and fields checked on arrival.
+  - **S5: two programs.** `chemsuite-viewer`, with its own start-up, Settings pages and log
+    file; memory measured before the one-process path goes.
+  - **S6: the common library.** Shared `app` code moves to `chemsuite/ui`, the viewer's commands
+    into its own package, with tests that fail on any import across the line.
 
 ### 7a. Proteins: from viewer to medicinal-chemistry workspace (revised 2026-11-11)
 

@@ -31,7 +31,6 @@ from typing import Any
 
 import numpy as np
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.shell.jobs import Job
 from chemsuite.macromolecule.simulate import build, pipeline
 from chemsuite.macromolecule.simulate.pipeline import BuiltSystem
@@ -60,6 +59,7 @@ from chemsuite.macromolecule.workspace.md_systems import (
     MdSystemRecord,
 )
 
+from ..context import ViewerContext
 from ..tool import ccd, macromolecule_workspace, say
 from . import minimise
 
@@ -153,9 +153,9 @@ def fingerprint(s: Structure) -> str:
     return digest.hexdigest()[:16]
 
 
-def _structure(ctx: ToolContext, protein: str) -> tuple[Structure, int]:
+def _structure(ctx: ViewerContext, protein: str) -> tuple[Structure, int]:
     """*protein* as it is simulated: the model shown, its excluded parts left out."""
-    asset = ctx.table.assets[protein]
+    asset = ctx.store.assets[protein]
     s = store.as_structure(asset.payload)
     shown = macromolecule_workspace(ctx).session().display(protein)
     model = shown.model if shown is not None else 0
@@ -165,15 +165,15 @@ def _structure(ctx: ToolContext, protein: str) -> tuple[Structure, int]:
     return parts.included(s, parts.excluded(asset.meta, s)), model
 
 
-def stale(ctx: ToolContext, record: MdSystemRecord) -> bool:
+def stale(ctx: ViewerContext, record: MdSystemRecord) -> bool:
     """Whether *record* was built from another version of its protein than the one here."""
-    if record.protein not in ctx.table.assets:
+    if record.protein not in ctx.store.assets:
         return True
     s, _model = _structure(ctx, record.protein)
     return bool(record.source) and record.source != fingerprint(s)
 
 
-def problem(ctx: ToolContext, protein: str, settings: BuildSettings) -> str:
+def problem(ctx: ViewerContext, protein: str, settings: BuildSettings) -> str:
     """Why Simulation ▸ Build System… cannot build *protein*, or ``""``: what stops a run stops a
     build too (OpenMM not set up, not prepared, edited since)."""
     from .simulate import SimulateSettings
@@ -190,7 +190,7 @@ def new_key(protein: str) -> str:
     return f"{stamp}-{safe}"
 
 
-def build_system(ctx: ToolContext, protein: str, settings: BuildSettings) -> Job | None:
+def build_system(ctx: ViewerContext, protein: str, settings: BuildSettings) -> Job | None:
     """Build *protein*'s system in the background, its record kept with the document.
     Returns the job, or None when it cannot be built."""
     if problem(ctx, protein, settings):
@@ -244,14 +244,14 @@ def built(record: MdSystemRecord) -> BuiltSystem | None:
     return pipeline.read_built(record.folder) if record.ready else None
 
 
-def forget_system(ctx: ToolContext, key: str) -> bool:
+def forget_system(ctx: ViewerContext, key: str) -> bool:
     """Forget a built system, and stop showing it; its files stay in the cache folder."""
     show_system(ctx, key, box=False, water=False)
     return macromolecule_workspace(ctx).md_systems.forget(key)
 
 
 # -- the box and solvent, drawn ------------------------------------------------------------------
-def show_system(ctx: ToolContext, key: str, *, box: bool, water: bool) -> bool:
+def show_system(ctx: ViewerContext, key: str, *, box: bool, water: bool) -> bool:
     """Draw the system *key*'s box and its solvent (each as asked) over its protein, or stop
     drawing them when neither is asked. False when it cannot be drawn."""
     from chemsuite.macromolecule.simulate.solvent import place
@@ -290,7 +290,7 @@ def show_system(ctx: ToolContext, key: str, *, box: bool, water: bool) -> bool:
     return True
 
 
-def shown_system(ctx: ToolContext, key: str) -> tuple[bool, bool]:
+def shown_system(ctx: ViewerContext, key: str) -> tuple[bool, bool]:
     """Whether the system *key*'s box and its solvent are drawn."""
     session = macromolecule_workspace(ctx).session()
     protein = session.solvation.showing(key)
@@ -299,14 +299,14 @@ def shown_system(ctx: ToolContext, key: str) -> tuple[bool, bool]:
 
 
 # -- the Systems pane ----------------------------------------------------------------------------
-def _panel(ctx: ToolContext, *, front: bool = False):
+def _panel(ctx: ViewerContext, *, front: bool = False):
     from chemsuite.macromolecule.ui.md_systems import SystemsPanel
 
     panel = ctx.find_panel(SystemsPanel.tool_id, front=front)
     return panel if isinstance(panel, SystemsPanel) else None
 
 
-def show_systems(ctx: ToolContext, key: str | None = None):
+def show_systems(ctx: ViewerContext, key: str | None = None):
     """Open the Systems pane (or bring the open one forward), *key* chosen. It docks in the
     viewer's window, beside the structures."""
     from chemsuite.macromolecule.ui.md_systems import SystemsPanel
@@ -330,19 +330,19 @@ def show_systems(ctx: ToolContext, key: str | None = None):
     return panel
 
 
-def restore_systems(ctx: ToolContext, state: dict):
+def restore_systems(ctx: ViewerContext, state: dict):
     """Reopen the pane with the document, on the system it showed."""
     key = state.get("system")
     return show_systems(ctx, key if isinstance(key, str) else None)
 
 
-def _simulate(ctx: ToolContext, key: str):
+def _simulate(ctx: ViewerContext, key: str):
     from .simulate_dialog import open_simulate
 
     return open_simulate(ctx, key)
 
 
-def show_folder(ctx: ToolContext, key: str) -> bool:
+def show_folder(ctx: ViewerContext, key: str) -> bool:
     """Open the folder of the system *key* in the system's file browser."""
     from .simulate import open_folder
 

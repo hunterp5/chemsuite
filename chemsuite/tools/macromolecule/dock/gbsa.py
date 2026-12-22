@@ -43,7 +43,6 @@ from dataclasses import dataclass
 import numpy as np
 from rdkit import Chem
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.core.jobs import CancelToken
 from chemsuite.core.wording import plural
 from chemsuite.macromolecule.simulate import build, runner
@@ -54,6 +53,7 @@ from chemsuite.macromolecule.structure.model import Structure
 from chemsuite.macromolecule.workspace.poses import MMGBSA, RESCORED, DockedPoses, Pose
 from chemsuite.macromolecule.workspace.prepared import PreparedRecord
 
+from ..context import ViewerContext
 from ..md.minimise import ready, simulator
 from ..tool import macromolecule_workspace, say
 from . import dock
@@ -75,7 +75,7 @@ class PoseError(ValueError):
     """A pose that cannot be scored; the message says why."""
 
 
-def problem(ctx: ToolContext, protein: str) -> str:
+def problem(ctx: ViewerContext, protein: str) -> str:
     """Why MM/GBSA cannot score poses of *protein*, or ``""``.
 
     The same three questions minimization asks — is there an OpenMM environment, is the protein
@@ -84,7 +84,7 @@ def problem(ctx: ToolContext, protein: str) -> str:
     """
     if why := ready():
         return why
-    asset = ctx.table.assets.get(protein)
+    asset = ctx.store.assets.get(protein)
     if asset is None:
         return "There is no such protein"
     record = macromolecule_workspace(ctx).prepared(protein)
@@ -277,7 +277,7 @@ def scored_poses(
 
 
 def rescore_kept(
-    ctx: ToolContext,
+    ctx: ViewerContext,
     protein: str,
     poses: Sequence[Pose],
     protocol: engine.GbsaSpec | None = None,
@@ -289,7 +289,7 @@ def rescore_kept(
         return None
     workspace = macromolecule_workspace(ctx)
     record = workspace.prepared(protein)
-    asset = ctx.table.assets.get(protein)
+    asset = ctx.store.assets.get(protein)
     if record is None or asset is None:
         return None
     whole = store.as_structure(asset.payload)
@@ -317,7 +317,7 @@ def rescore_kept(
         return scored_poses(protein, kept, scores)
 
     def done(run: DockedPoses) -> None:
-        if protein not in ctx.table.assets:
+        if protein not in ctx.store.assets:
             say(ctx, f"{protein} is no longer in this document")
             return
         dock.show_poses(ctx, run)

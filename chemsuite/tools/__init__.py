@@ -29,7 +29,7 @@ TOOL_MODULES: tuple[str, ...] = (
     "chemsuite.tools.pka.tool",
     "chemsuite.tools.metabolism.tool",
     "chemsuite.tools.viewer.tool",
-    "chemsuite.tools.macromolecule.tool",
+    "chemsuite.tools.macromolecule.entries",
     "chemsuite.tools.conformers.tool",
     "chemsuite.tools.superpose.tool",
     "chemsuite.tools.torsions.tool",

@@ -81,7 +81,7 @@ def guessed(rows: dict[str, list[str]]) -> list[str]:
 
 
 def mol_of(given: bytes | str | None) -> Chem.Mol | None:
-    """A molecule from :meth:`ToolContext.structure_inputs` (a blob, unparsed text or None)."""
+    """A molecule from a :data:`~.bridge.Cell` (a blob, unparsed text or None)."""
     from chemsuite.core.mols import mol_from_blob, mol_from_text
 
     if isinstance(given, bytes):

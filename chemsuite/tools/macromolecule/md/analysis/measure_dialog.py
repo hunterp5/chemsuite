@@ -39,7 +39,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import ToolDialog
 from chemsuite.core.wording import plural
 from chemsuite.macromolecule.simulate.analysis import engine
@@ -86,6 +85,7 @@ from chemsuite.macromolecule.workspace.md_measures import (
     Measure,
 )
 
+from ...context import ViewerContext
 from ...tool import dialog_parent, macromolecule_workspace
 from . import run
 
@@ -221,7 +221,7 @@ class MeasureDialog(ToolDialog):
     """A new measure of *kind* for *protein*, or *measure* edited."""
 
     def __init__(
-        self, ctx: ToolContext, protein: str, kind: str, measure: Measure | None = None
+        self, ctx: ViewerContext, protein: str, kind: str, measure: Measure | None = None
     ) -> None:
         verb = "Edit" if measure is not None else "Add"
         super().__init__(dialog_parent(ctx), f"{verb} {TITLES[kind]}", guide="analyzing-a-run")
@@ -539,5 +539,5 @@ def describe_uids(s, uids) -> str:
     return f"{plural(len(found), 'atom')} of {first} to {last}{lost}"
 
 
-def open_measure(ctx: ToolContext, protein: str, kind: str, measure: Measure | None = None):
+def open_measure(ctx: ViewerContext, protein: str, kind: str, measure: Measure | None = None):
     return ctx.show_dialog(MeasureDialog(ctx, protein, kind, measure))

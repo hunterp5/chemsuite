@@ -32,8 +32,9 @@ changing code.
   interpreter), `families` (Annotate: chains recognized by profiles from shipped seed
   data, their landmarks read off the alignment) and `workspace` (the session) are Qt-free; `ui`
   is its Qt workbench.
-- `chemsuite/tools`: one package per menu feature. `tools/macromolecule` is the workbench's
-  bridge to the table (its shared modules at the top, each feature in a folder: `md`, `dock`,
+- `chemsuite/tools`: one package per menu feature. `tools/macromolecule` holds the viewer's
+  commands and, in `table_host.py`, its bridge to the table (the shared modules at the top, each
+  feature in a folder: `md`, `dock`,
   `pharmacophore`, `prepare`, `align`); `tools/shared` holds what more than one tool uses (the feature chooser,
   row helpers, the rerun panel, the library builder, the heat scale).
 - `tests` mirrors the code. The GUI test folders (`tests/app`, `tests/tools`,
@@ -48,6 +49,7 @@ changing code.
 | `core` imports no domain package (file formats live above it, in `chemsuite/io`, which may use `sketch` to lay out reactions it writes), and the app never imports a tool: it reaches one through its `Tool` declaration (`open_at` for Data ▸ Browser). | Layers only point down; tools plug in. | `test_core_imports_no_domain_package`, `test_the_app_never_imports_a_tool` |
 | Tools use the app only through `ToolContext` (`chemsuite.app.document.tools`) and a short list of shared widgets. | Tools never depend on the window, so adding one never means editing it. | `test_tools_use_the_app_only_through_its_tool_api` (`TOOL_APP_IMPORTS`) |
 | The Protein Workbench's Qt layer (`macromolecule/ui`) never imports the table window, the table view or a tool; it reaches the document's current row through a `LinkedRow` (`macromolecule/ui/host.py`) its host hands it. Only the bridge, `tools/macromolecule`, imports it. | The workbench grows on its own and will run without a table. | `test_the_workbench_reaches_the_table_only_through_the_bridge` (the engine never imports `core.table` either), `test_only_the_bridge_imports_the_workbench_ui` |
+| The viewer's commands (`tools/macromolecule`) work through a `ViewerContext` (`context.py`) and know the table only as its `Bridge` (`bridge.py`), which carries plain values: ids, text, numbers, stored molecules and small frozen classes, never a table, a column or a window. `table_host.py` supplies both from the table's document; only it, `entries.py` (the viewer's menu entries) and `ligand_refs.py` (the viewer's ligands, for the table's own tools) know the table. | The bridge can become messages between two programs without touching a command. | `test_the_viewers_commands_know_the_table_only_as_a_bridge` (`TABLE_SIDE`), `tests/tools/macromolecule/test_table_host.py` |
 | A tool imports only its own package, `tools/shared` and the bridge's `ligand_refs`, never another tool's internals; code a second tool wants moves to `tools/shared` (or, if it has no Qt, to the domain package beside the engine). | Changing one tool never breaks another. | `test_tools_import_no_other_tools_internals` (`SHARED_TOOL_MODULES`; `TOOL_CROSS_IMPORTS` a ratchet) |
 | Tools never reach into the window or the context's private members. | MolManager's 271 `app._x` reaches. | `test_tools_never_reach_into_the_window` |
 | Tools read the table through `ToolContext` (`structure_inputs`, `table.read`) and write results only through `ctx.apply_results`. | One place handles undo, name clashes, deleted rows, and speed at 200k rows. | `test_tools_use_the_table_through_the_context` (ratchet) |
@@ -116,9 +118,11 @@ is usually better than an exemption.
 - **The Protein Workbench is a subproject** (`chemsuite/macromolecule`), so it can grow on its own and
   later open without a table: Qt-free `structure` (the arrays, files, bonds, selections),
   `chem` (ligands, poses, interactions) and `look` (displays, scenes, meshes), and the Qt
-  `ui`. Only the bridge, `tools/macromolecule`, knows both the table and the workbench: the
-  ligand-row columns and `ligand_rows` (`rows.py`), following the current row (`follow.py`,
-  the workbench's `LinkedRow`), and Ligands and Interactions to Table (`to_table.py`).
+  `ui`. `tools/macromolecule` holds its commands: the ligand-row columns and `ligand_rows`
+  (`rows.py`), following the current row (`follow.py`, the workbench's `LinkedRow`), and Ligands
+  and Interactions to Table (`to_table.py`), which reach the table through the `Bridge` alone.
+  An edit that also changes the linked rows is one `ViewerContext.edit` with a `RowChange`, one
+  undo step while the two share a document.
 - **Proteins are Qt-free arrays** (`chemsuite/macromolecule/structure`): an immutable struct-of-arrays
   `Structure` keyed by atom uids (selections, labels, measurements and focus survive edits),
   a `Display` per protein holding how it looks, and a composed `Scene` the view uploads as a

@@ -28,7 +28,6 @@ from collections.abc import Callable
 
 import numpy as np
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.core.wording import plural
 from chemsuite.macromolecule.simulate.restraints import (
     DISTANCE_K,
@@ -48,17 +47,18 @@ from chemsuite.macromolecule.workspace.md_restraints import (
     drawn,
 )
 
+from ..context import ViewerContext
 from ..tool import macromolecule_workspace, say
 
 
-def _restraints(ctx: ToolContext) -> MdRestraints:
+def _restraints(ctx: ViewerContext) -> MdRestraints:
     return macromolecule_workspace(ctx).md_restraints
 
 
-def _structure(ctx: ToolContext, protein: str) -> Structure | None:
+def _structure(ctx: ViewerContext, protein: str) -> Structure | None:
     """*protein*'s structure: the one shown, else its asset's (a reopened document keeps it as
     bytes, and each unpacking is a new object)."""
-    asset = ctx.table.assets.get(protein)
+    asset = ctx.store.assets.get(protein)
     if asset is None:
         return None
     shown = macromolecule_workspace(ctx).session().display(protein)
@@ -66,7 +66,7 @@ def _structure(ctx: ToolContext, protein: str) -> Structure | None:
 
 
 # -- adding --------------------------------------------------------------------------------------
-def add_from_selection(ctx: ToolContext, kind: str) -> list[Restraint]:
+def add_from_selection(ctx: ViewerContext, kind: str) -> list[Restraint]:
     """Restraints of *kind* from the viewer: a hold or freeze on each protein's selected heavy
     atoms, a distance between two selected atoms (else the last two-atom measurement)."""
     if kind == DISTANCE:
@@ -90,7 +90,7 @@ def add_from_selection(ctx: ToolContext, kind: str) -> list[Restraint]:
     return out
 
 
-def add_distance(ctx: ToolContext) -> Restraint | None:
+def add_distance(ctx: ViewerContext) -> Restraint | None:
     """A distance between the two atoms selected, or else the last distance measured, its
     target the distance now."""
     session = macromolecule_workspace(ctx).session()
@@ -128,7 +128,7 @@ def _measured_pair(session) -> tuple[str, tuple[int, int]] | None:
 
 
 # -- naming and checking -------------------------------------------------------------------------
-def describe(ctx: ToolContext, restraint: Restraint) -> str:
+def describe(ctx: ViewerContext, restraint: Restraint) -> str:
     """The atoms *restraint* holds, in words."""
     s = _structure(ctx, restraint.protein)
     if s is None:
@@ -149,14 +149,14 @@ def describe(ctx: ToolContext, restraint: Restraint) -> str:
     return f"{plural(len(found), 'atom')} of {where}{lost}"
 
 
-def specs(ctx: ToolContext, protein: str) -> list[RestraintSpec]:
+def specs(ctx: ViewerContext, protein: str) -> list[RestraintSpec]:
     """*protein*'s restraints as a run takes them. Raises :exc:`SpecError` for one a run cannot
     take."""
     return [RestraintSpec(r.kind, r.uids, r.k, r.target, r.tolerance, describe(ctx, r))
             for r in _restraints(ctx).of(protein)]  # fmt: skip
 
 
-def problem(ctx: ToolContext, protein: str, s: Structure) -> str:
+def problem(ctx: ViewerContext, protein: str, s: Structure) -> str:
     """Why *protein*'s restraints cannot hold a run of *s* (the structure the run is of, its
     excluded parts left out), or ""."""
     try:
@@ -173,14 +173,14 @@ def problem(ctx: ToolContext, protein: str, s: Structure) -> str:
 
 
 # -- the pane and the view -----------------------------------------------------------------------
-def _panel(ctx: ToolContext):
+def _panel(ctx: ViewerContext):
     from chemsuite.macromolecule.ui.restraints import RestraintsPanel
 
     panel = ctx.find_panel(RestraintsPanel.tool_id)
     return panel if isinstance(panel, RestraintsPanel) else None
 
 
-def show_restraints(ctx: ToolContext):
+def show_restraints(ctx: ViewerContext):
     """Open the Restraints pane (or bring the open one forward), beside the viewer."""
     from chemsuite.macromolecule.ui.restraints import RestraintsPanel
 
@@ -197,11 +197,11 @@ def show_restraints(ctx: ToolContext):
     return panel
 
 
-def restore_restraints(ctx: ToolContext, state: dict):
+def restore_restraints(ctx: ViewerContext, state: dict):
     return show_restraints(ctx)
 
 
-def draw_on(ctx: ToolContext, overlay) -> Callable[[], None]:
+def draw_on(ctx: ViewerContext, overlay) -> Callable[[], None]:
     """Draw the document's restraints on the viewer's *overlay* (None with no 3D view);
     returns what stops it."""
     if overlay is None:

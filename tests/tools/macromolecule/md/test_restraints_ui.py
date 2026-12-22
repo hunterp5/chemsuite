@@ -22,16 +22,14 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.macromolecule.simulate.restraints import FREEZE_K, HOLD_K
 from chemsuite.macromolecule.ui.md_runs import details
 from chemsuite.macromolecule.ui.restraints import K_COLUMN, TOOL_ID, RestraintsPanel
 from chemsuite.macromolecule.workspace.md_restraints import DISTANCE, FREEZE, HOLD, Restraint
 from chemsuite.macromolecule.workspace.session import SET
-from chemsuite.tools.macromolecule import tool
+from chemsuite.tools.macromolecule import entries, tool
 from chemsuite.tools.macromolecule.md import restraints, simulate
-from tests.gui import gui
+from tests.gui import gui, viewer_context
 
 from .test_minimise_ui import fake, opened, prepare, wait  # noqa: F401 - fixtures
 from .test_simulate_ui import SHORT, dedicated  # noqa: F401 - fixtures
@@ -45,20 +43,20 @@ def _residue(shown, number: int) -> np.ndarray:
 
 
 def test_restraints_is_in_the_viewers_simulation_menu_and_opens_its_pane(opened) -> None:  # noqa: F811
-    panel = ToolContext(opened, VIEWER).find_panel("protein")
+    panel = viewer_context(opened).find_panel("protein")
     menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Simulation")
     menu.aboutToShow.emit()
     texts = [a.text() for a in menu.actions()]
     assert texts.index("Restraints") == texts.index("Build System…") + 1
     next(a for a in menu.actions() if a.text() == "Restraints").trigger()
-    pane = ToolContext(opened, VIEWER).find_panel(TOOL_ID)
+    pane = viewer_context(opened).find_panel(TOOL_ID)
     assert isinstance(pane, RestraintsPanel) and pane.title() == "Restraints"
     assert tool.RESTRAINTS_ID == TOOL_ID
-    assert any(entry.id == TOOL_ID for entry in tool.TOOLS)
+    assert any(entry.id == TOOL_ID for entry in entries.TOOLS)
 
 
 def test_holds_freezes_and_distances_come_from_the_viewer(opened) -> None:  # noqa: F811
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     session = tool.macromolecule_workspace(ctx).session()
     shown = session.display("1CRN")
     s = shown.structure
@@ -97,7 +95,7 @@ def test_holds_freezes_and_distances_come_from_the_viewer(opened) -> None:  # no
 
 
 def test_a_constant_changed_in_the_pane_is_kept_and_the_marks_follow(opened) -> None:  # noqa: F811
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     workspace = tool.macromolecule_workspace(ctx)
     s = workspace.session().display("1CRN").structure
     ca = np.flatnonzero(s.name == "CA")
@@ -123,7 +121,7 @@ def test_simulate_refuses_atoms_the_run_lacks_and_records_what_held_it(
     qtbot,
     dedicated,  # noqa: F811
 ) -> None:
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     prepare(opened, qtbot)
     workspace = tool.macromolecule_workspace(ctx)
     s = workspace.session().display("1CRN").structure

@@ -21,7 +21,6 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QCheckBox, QComboBox
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import Segmented, ToolDialog, inline
 from chemsuite.macromolecule.simulate.solvate import (
     ALIGNABLE,
@@ -33,6 +32,7 @@ from chemsuite.macromolecule.simulate.solvate import (
 )
 from chemsuite.macromolecule.simulate.spec import EXPLICIT_WATERS, FF14SB, FF19SB, WATER_TITLES
 
+from ..context import ViewerContext
 from ..prepare.prepare_dialog import proteins, shown_protein
 from ..tool import dialog_parent
 from . import system
@@ -54,7 +54,7 @@ def _combo(choices, current: str) -> QComboBox:
 
 
 class BuildDialog(ToolDialog):
-    def __init__(self, ctx: ToolContext) -> None:
+    def __init__(self, ctx: ViewerContext) -> None:
         super().__init__(dialog_parent(ctx), "Build System", guide="build-system")
         self.ctx = ctx
         last = system.last_settings()
@@ -192,5 +192,5 @@ class BuildDialog(ToolDialog):
         return system.build_system(self.ctx, protein, self.settings())
 
 
-def open_build(ctx: ToolContext):
+def open_build(ctx: ViewerContext):
     return ctx.show_dialog(BuildDialog(ctx))

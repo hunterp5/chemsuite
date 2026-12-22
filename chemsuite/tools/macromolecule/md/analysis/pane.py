@@ -23,7 +23,6 @@ with the Standard preset (the Overview, D4's analysis), so one click still gives
 
 from __future__ import annotations
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.core.wording import plural
 from chemsuite.macromolecule.simulate.analysis import engine
 from chemsuite.macromolecule.workspace.md_measures import (
@@ -59,6 +58,7 @@ from chemsuite.macromolecule.workspace.md_measures import (
     Measure,
 )
 
+from ...context import ViewerContext
 from ...tool import macromolecule_workspace, say
 from . import modes, run
 from .measure_dialog import describe_uids, open_measure
@@ -72,12 +72,12 @@ POCKET = "byres (polymer within 5 of ligand) and not hydrogen"
 REFERENCE_TITLES = {FIRST: "first frame", STRUCTURE: "structure", AVERAGE: "average structure"}
 
 
-def _measures(ctx: ToolContext) -> MdMeasures:
+def _measures(ctx: ViewerContext) -> MdMeasures:
     return macromolecule_workspace(ctx).md_measures
 
 
 # -- presets and measurements --------------------------------------------------------------------
-def preset_measures(ctx: ToolContext, protein: str, preset: str) -> list[Measure]:
+def preset_measures(ctx: ViewerContext, protein: str, preset: str) -> list[Measure]:
     """The measures of *preset* for *protein*: Standard, its Overview; Stability, RMSDs of the
     protein's α-carbons and (with a ligand) of the ligand on its pocket, the α-carbons' RMSF
     coloring the protein, the protein's radius of gyration, SASA and secondary structure, and
@@ -129,7 +129,7 @@ def ligand_selection(s, residue: int) -> str:
     return f"chain {chain} and resi {seq} and resn {s.res_name[residue]}"
 
 
-def add_preset(ctx: ToolContext, protein: str, preset: str) -> list[Measure]:
+def add_preset(ctx: ViewerContext, protein: str, preset: str) -> list[Measure]:
     """Add *preset*'s measures to *protein*'s."""
     made = [_measures(ctx).add(m) for m in preset_measures(ctx, protein, preset)]
     if made:
@@ -137,7 +137,7 @@ def add_preset(ctx: ToolContext, protein: str, preset: str) -> list[Measure]:
     return made
 
 
-def from_measurements(ctx: ToolContext, protein: str) -> list[Measure]:
+def from_measurements(ctx: ViewerContext, protein: str) -> list[Measure]:
     """A distance, angle or dihedral for each of the viewer's measurements on *protein*'s atoms
     alone, those already measured left out."""
     session = macromolecule_workspace(ctx).session()
@@ -166,7 +166,7 @@ def from_measurements(ctx: ToolContext, protein: str) -> list[Measure]:
 
 
 # -- describing ----------------------------------------------------------------------------------
-def describe(ctx: ToolContext, measure: Measure) -> str:
+def describe(ctx: ViewerContext, measure: Measure) -> str:
     """The atoms *measure* uses, in words."""
     if measure.kind in (OVERVIEW, LIGAND_TORSIONS):
         return measure.get("ligand") or "The first ligand"
@@ -237,7 +237,7 @@ def settings(measure: Measure) -> str:
 
 
 # -- the pane ------------------------------------------------------------------------------------
-def runs(ctx: ToolContext):
+def runs(ctx: ViewerContext):
     from chemsuite.macromolecule.ui.md_analysis import Run
 
     out = []
@@ -246,14 +246,14 @@ def runs(ctx: ToolContext):
     return out
 
 
-def _panel(ctx: ToolContext):
+def _panel(ctx: ViewerContext):
     from chemsuite.macromolecule.ui.md_analysis import AnalysisPanel
 
     panel = ctx.find_panel(AnalysisPanel.tool_id)
     return panel if isinstance(panel, AnalysisPanel) else None
 
 
-def show_analysis(ctx: ToolContext, key: str | list[str] | None = None, *, seed: bool = True):
+def show_analysis(ctx: ViewerContext, key: str | list[str] | None = None, *, seed: bool = True):
     """Open the Trajectory Analysis pane (or bring the open one forward) on the run *key* (or
     several runs of one protein); with *seed*, a protein with nothing to measure gets the
     Standard preset."""
@@ -290,14 +290,14 @@ def show_analysis(ctx: ToolContext, key: str | list[str] | None = None, *, seed:
     return panel
 
 
-def refresh(ctx: ToolContext) -> None:
+def refresh(ctx: ViewerContext) -> None:
     """Tell the open pane an analysis finished (its modes may have changed)."""
     panel = _panel(ctx)
     if panel is not None:
         panel.refresh()
 
 
-def restore_analysis(ctx: ToolContext, state: dict):
+def restore_analysis(ctx: ViewerContext, state: dict):
     """Reopen the pane with the document, on the runs it had ticked (``run`` alone: older)."""
     keys = state.get("runs")
     if isinstance(keys, list) and keys and all(isinstance(k, str) for k in keys):

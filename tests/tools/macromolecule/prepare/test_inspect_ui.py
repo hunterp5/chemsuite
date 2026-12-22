@@ -22,8 +22,6 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.macromolecule.prepare import inspect as inspection
 from chemsuite.macromolecule.prepare import pipeline, sites
 from chemsuite.macromolecule.structure import edit, store
@@ -32,7 +30,7 @@ from chemsuite.macromolecule.ui.inspector import InspectorPanel
 from chemsuite.macromolecule.ui.report import PrepareReportPanel
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.prepare import inspect_dialog
-from tests.gui import gui
+from tests.gui import gui, viewer_context
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[3] / "data" / "protein"
@@ -45,7 +43,7 @@ def opened(window, qtbot, monkeypatch):
     from chemsuite.app.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    ctx = ToolContext(window, VIEWER)
+    ctx = viewer_context(window)
     job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     s = store.as_structure(window.workspace.table.assets["1CRN"].payload)
@@ -59,7 +57,7 @@ def opened(window, qtbot, monkeypatch):
 
 
 def surveyed(window, qtbot, options: pipeline.Options | None = None) -> InspectorPanel:
-    ctx = ToolContext(window, VIEWER)
+    ctx = viewer_context(window)
     job = inspect_dialog.inspect_protein(ctx, "1CRN", options or pipeline.Options())
     qtbot.waitUntil(lambda: not job.running, timeout=120_000)
     panel = ctx.find_panel(INSPECT_ID)
@@ -73,7 +71,7 @@ def structure(window):
 
 def test_inspect_is_in_the_viewers_structure_menu(opened) -> None:
     assert InspectorPanel.tool_id == tool.INSPECT_ID
-    panel = ToolContext(opened, VIEWER).find_panel(tool.TOOL_ID)
+    panel = viewer_context(opened).find_panel(tool.TOOL_ID)
     menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Structure")
     menu.aboutToShow.emit()
     action = next(a for a in menu.actions() if a.text() == "Inspect…")
@@ -89,7 +87,7 @@ def test_surveying_commits_nothing_and_docks_in_the_viewer(opened, qtbot) -> Non
     before = structure(opened)
     undo = table.history.undo_label
     panel = surveyed(opened, qtbot)
-    viewer = ToolContext(opened, VIEWER).find_panel(tool.TOOL_ID)
+    viewer = viewer_context(opened).find_panel(tool.TOOL_ID)
     assert panel.window() is viewer.window()
     after = structure(opened)
     assert after.n_atoms == before.n_atoms and table.history.undo_label == undo
@@ -100,7 +98,7 @@ def test_surveying_commits_nothing_and_docks_in_the_viewer(opened, qtbot) -> Non
 def test_a_line_selects_its_residue_though_the_survey_put_in_a_cap(opened, qtbot) -> None:
     """The survey's structure has an ACE before the cut first residue; the viewer's does not,
     so every index after it differs by one. A line selects the residue it names."""
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     s = structure(opened)
     gone = np.asarray(s.residue_of == 0, dtype=bool)
     tool.macromolecule_workspace(ctx).session().edit("Cut", {"1CRN": edit.delete(s, gone)})
@@ -128,11 +126,11 @@ def test_an_unticked_repair_and_an_overruled_flip_are_applied_as_one_step(opened
     assert panel.decisions() == ((missing.id,), {amide.id: other})
     assert "2 by hand" in panel.title()
     # what was decided is kept with the document before it is applied
-    saved = tool.macromolecule_workspace(ToolContext(opened, VIEWER)).review("1CRN")
+    saved = tool.macromolecule_workspace(viewer_context(opened)).review("1CRN")
     assert saved is not None and saved.skipped == (missing.id,)
     assert saved.overrides == {amide.id: other}
 
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     job = inspect_dialog.apply_review(ctx, panel, *panel.decisions())
     qtbot.waitUntil(lambda: not job.running, timeout=120_000)
     s = structure(opened)
@@ -193,7 +191,7 @@ def test_a_half_finished_review_comes_back_with_the_document(opened, qtbot, tmp_
     assert INSPECT_ID in [entry.get("tool") for entry in opened.panel_states()]
     opened.open_path(path)
     qtbot.waitUntil(lambda: opened.workspace.path == path, timeout=10_000)
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
 
     def back() -> bool:
         found = ctx.find_panel(INSPECT_ID)
@@ -221,7 +219,7 @@ def test_after_a_resurvey_the_report_still_says_what_was_proposed(opened, qtbot)
     the survey with nothing held, or it records the chemist's choice as the program's."""
     panel, amide, proposed, other = _overruled_and_resurveyed(opened, qtbot)
     assert proposed != other
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     job = inspect_dialog.apply_review(ctx, panel, *panel.decisions())
     qtbot.waitUntil(lambda: not job.running, timeout=120_000)
     report = ctx.find_panel(PrepareReportPanel.tool_id)
@@ -235,7 +233,7 @@ def test_reset_after_a_resurvey_applies_exactly_what_prepare_would(opened, qtbot
     panel, _amide, _proposed, _other = _overruled_and_resurveyed(opened, qtbot)
     panel.reset()
     assert panel.decisions() == ((), {})
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     job = inspect_dialog.apply_review(ctx, panel, *panel.decisions())
     qtbot.waitUntil(lambda: not job.running, timeout=120_000)
     plain = pipeline.prepare(before, pipeline.Options())

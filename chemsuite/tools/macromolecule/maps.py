@@ -27,7 +27,6 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QLineEdit, QPushButton
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import ToolDialog
 from chemsuite.app.widgets.dialogs.kit import inline
 from chemsuite.core.download import DownloadError
@@ -36,6 +35,7 @@ from chemsuite.macromolecule.density import grid, read
 from chemsuite.macromolecule.structure import store as structure_store
 from chemsuite.macromolecule.workspace.maps import DIFFERENCE, LEVEL, MAP, MapRecord
 
+from .context import ViewerContext
 from .prepare.prepare_dialog import proteins, shown_protein
 from .tool import dialog_parent, macromolecule_workspace, say
 
@@ -43,8 +43,8 @@ MAP_FILES = "Density maps (*.ccp4 *.mrc *.map *.ccp4.gz *.mrc.gz *.map.gz);;All 
 FOLDER = "density"  # the cache folder fetched maps are kept in
 
 
-def structure_meta(ctx: ToolContext, protein: str) -> dict[str, str]:
-    asset = ctx.table.assets.get(protein)
+def structure_meta(ctx: ViewerContext, protein: str) -> dict[str, str]:
+    asset = ctx.store.assets.get(protein)
     if asset is None:
         return {}
     return dict(structure_store.as_structure(asset.payload).meta)
@@ -62,7 +62,7 @@ def checked(path: Path, meta: dict[str, str]) -> str:
     return ""
 
 
-def keep(ctx: ToolContext, protein: str, path: Path, name: str, kind: str = MAP,
+def keep(ctx: ViewerContext, protein: str, path: Path, name: str, kind: str = MAP,
          source: str = "File", credit: str = "") -> MapRecord:  # fmt: skip
     """Keep the map at *path* over *protein* in the document, drawn at its kind's level."""
     maps = macromolecule_workspace(ctx).maps
@@ -75,7 +75,7 @@ def keep(ctx: ToolContext, protein: str, path: Path, name: str, kind: str = MAP,
 
 # -- Open Map… ---------------------------------------------------------------------------------
 class OpenMapDialog(ToolDialog):
-    def __init__(self, ctx: ToolContext, path: str = "") -> None:
+    def __init__(self, ctx: ViewerContext, path: str = "") -> None:
         super().__init__(dialog_parent(ctx), "Open Map", guide="density-maps")
         self.ctx = ctx
         inputs = self.section("Input")
@@ -116,7 +116,7 @@ class OpenMapDialog(ToolDialog):
         return open_map(self.ctx, Path(self.file.text().strip()), protein)
 
 
-def open_map(ctx: ToolContext, path: Path, protein: str):
+def open_map(ctx: ViewerContext, path: Path, protein: str):
     """Check the map at *path* and keep it over *protein* (a message says why not)."""
     meta = structure_meta(ctx, protein)
 
@@ -133,7 +133,7 @@ def open_map(ctx: ToolContext, path: Path, protein: str):
     return ctx.run(f"Reading {path.name}…", work, done)
 
 
-def open_map_dialog(ctx: ToolContext):
+def open_map_dialog(ctx: ViewerContext):
     return ctx.show_dialog(OpenMapDialog(ctx))
 
 
@@ -145,7 +145,7 @@ SOURCE_HELP = (
 
 
 class FetchMapDialog(ToolDialog):
-    def __init__(self, ctx: ToolContext) -> None:
+    def __init__(self, ctx: ViewerContext) -> None:
         super().__init__(dialog_parent(ctx), "Fetch Map", guide="density-maps")
         self.ctx = ctx
         entry = self.entry = self.section("Entry")
@@ -219,7 +219,7 @@ class FetchMapDialog(ToolDialog):
         return fetch_map(self.ctx, protein, self.chosen(), code, kinds)
 
 
-def fetch_map(ctx: ToolContext, protein: str, source: str, code: str, kinds: list[str]):
+def fetch_map(ctx: ViewerContext, protein: str, source: str, code: str, kinds: list[str]):
     """Download entry *code*'s maps of *kinds* from *source*, check them and keep them over
     *protein* (a message says what went wrong)."""
     folder = ctx.cache_folder(FOLDER)
@@ -253,7 +253,7 @@ def fetch_map(ctx: ToolContext, protein: str, source: str, code: str, kinds: lis
     return ctx.run(f"Fetching the map of {title}…", work, done)
 
 
-def fetch_map_dialog(ctx: ToolContext):
+def fetch_map_dialog(ctx: ViewerContext):
     return ctx.show_dialog(FetchMapDialog(ctx))
 
 
@@ -263,7 +263,7 @@ def _name(source: str, code: str, kind: str) -> str:
     return f"{code.upper()} {'Fo-Fc' if kind == DIFFERENCE else '2Fo-Fc'}"
 
 
-def _protein_box(ctx: ToolContext) -> QComboBox:
+def _protein_box(ctx: ViewerContext) -> QComboBox:
     box = QComboBox()
     for id, name in proteins(ctx):
         box.addItem(name, id)

@@ -44,7 +44,6 @@ from pathlib import Path
 
 import numpy as np
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.macromolecule.simulate import pipeline, trajectory
 from chemsuite.macromolecule.simulate.periodic import box_vectors, nearest_images
 from chemsuite.macromolecule.simulate.pipeline import SYSTEM
@@ -54,6 +53,7 @@ from chemsuite.macromolecule.workspace import played
 from chemsuite.macromolecule.workspace.md_runs import RUNNING, MdRunRecord
 from chemsuite.superpose import kabsch
 
+from ..context import ViewerContext
 from ..tool import macromolecule_workspace, say
 
 #: the most memory a played trajectory may hold (bytes); past it, every s-th frame is kept
@@ -259,12 +259,12 @@ _LOADING: set[str] = set()
 _SHOW: dict[str, tuple[bool, bool]] = {}
 
 
-def is_playing(ctx: ToolContext, key: str) -> bool:
+def is_playing(ctx: ViewerContext, key: str) -> bool:
     session = macromolecule_workspace(ctx).session()
     return key in _PLAYING and played.playing(session, key) is not None
 
 
-def can_play(ctx: ToolContext, key: str) -> bool:
+def can_play(ctx: ViewerContext, key: str) -> bool:
     """Whether the run *key* has a frame to show on this machine."""
     record = macromolecule_workspace(ctx).md_runs.get(key)
     if record is None or record.missing:
@@ -275,7 +275,7 @@ def can_play(ctx: ToolContext, key: str) -> bool:
         return False
 
 
-def toggle(ctx: ToolContext, key: str) -> None:
+def toggle(ctx: ViewerContext, key: str) -> None:
     """Play the run *key* over its protein, or stop playing it."""
     if is_playing(ctx, key):
         stop(ctx, key)
@@ -283,12 +283,12 @@ def toggle(ctx: ToolContext, key: str) -> None:
         start(ctx, key)
 
 
-def start(ctx: ToolContext, key: str, frame: int = 0, *, solvent: bool = False) -> bool:
+def start(ctx: ViewerContext, key: str, frame: int = 0, *, solvent: bool = False) -> bool:
     """Read the run *key*'s frames in the background and play them over its protein, its
     solvent too when asked."""
     workspace = macromolecule_workspace(ctx)
     record = workspace.md_runs.get(key)
-    asset = ctx.table.assets.get(record.protein) if record is not None else None
+    asset = ctx.store.assets.get(record.protein) if record is not None else None
     session = workspace.session()
     shown = session.display(record.protein) if record is not None else None
     if record is None or asset is None or shown is None or key in _LOADING:
@@ -331,7 +331,7 @@ def start(ctx: ToolContext, key: str, frame: int = 0, *, solvent: bool = False) 
     return True
 
 
-def stop(ctx: ToolContext, key: str) -> bool:
+def stop(ctx: ViewerContext, key: str) -> bool:
     _PLAYING.pop(key, None)
     _SHOW.pop(key, None)
     session = macromolecule_workspace(ctx).session()
@@ -343,7 +343,7 @@ def stop(ctx: ToolContext, key: str) -> bool:
     return protein is not None and played.stop(session, protein)
 
 
-def grow(ctx: ToolContext, key: str) -> int:
+def grow(ctx: ViewerContext, key: str) -> int:
     """Add the frames the run *key* has written since, if it is playing; how many came."""
     made = _PLAYING.get(key)
     session = macromolecule_workspace(ctx).session()
@@ -391,7 +391,7 @@ def _cell(session, protein: str, key: str, made: Reader, water: np.ndarray | Non
     session.solvation.put(protein, held)
 
 
-def can_show(ctx: ToolContext, key: str) -> tuple[bool, bool]:
+def can_show(ctx: ViewerContext, key: str) -> tuple[bool, bool]:
     """Whether the run *key*, playing, can show its box, and its solvent."""
     made = _PLAYING.get(key)
     if made is None or not is_playing(ctx, key) or not made.boxed:
@@ -400,7 +400,7 @@ def can_show(ctx: ToolContext, key: str) -> tuple[bool, bool]:
     return True, record is not None and whole_box(record)
 
 
-def shown_run(ctx: ToolContext, key: str) -> tuple[bool, bool]:
+def shown_run(ctx: ViewerContext, key: str) -> tuple[bool, bool]:
     """Whether the run *key*'s box and its solvent are drawn."""
     session = macromolecule_workspace(ctx).session()
     protein = played.playing(session, key)
@@ -410,7 +410,7 @@ def shown_run(ctx: ToolContext, key: str) -> tuple[bool, bool]:
     return held.box, held.water
 
 
-def show_run(ctx: ToolContext, key: str, *, box: bool, water: bool) -> bool:
+def show_run(ctx: ViewerContext, key: str, *, box: bool, water: bool) -> bool:
     """Draw the box and the solvent of the run *key*, playing, as asked. The solvent is read
     the first time it is asked for (the frames read again, from the frame shown)."""
     workspace = macromolecule_workspace(ctx)
@@ -437,7 +437,7 @@ def show_run(ctx: ToolContext, key: str, *, box: bool, water: bool) -> bool:
     return True
 
 
-def restore(ctx: ToolContext) -> None:
+def restore(ctx: ViewerContext) -> None:
     """Play the runs a reopened document was playing, from the frame it showed. Each stays
     wanted (and saved) until its frames are read or found missing."""
     session = macromolecule_workspace(ctx).session()

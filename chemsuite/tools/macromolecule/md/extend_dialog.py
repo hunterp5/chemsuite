@@ -21,9 +21,9 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QDoubleSpinBox
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import ToolDialog
 
+from ..context import ViewerContext
 from ..tool import dialog_parent, macromolecule_workspace
 from . import simulate
 from .simulate_fields import PLATFORM_HELP, chosen_platform, platform_box
@@ -33,7 +33,7 @@ MORE_NS = 10.0
 
 
 class ExtendDialog(ToolDialog):
-    def __init__(self, ctx: ToolContext, key: str) -> None:
+    def __init__(self, ctx: ViewerContext, key: str) -> None:
         super().__init__(dialog_parent(ctx), "Extend Run", guide="resuming-and-extending-a-run")
         self.ctx, self.key = ctx, key
         record = macromolecule_workspace(ctx).md_runs.get(key)
@@ -66,5 +66,5 @@ class ExtendDialog(ToolDialog):
                                    chosen_platform(self.platform))  # fmt: skip
 
 
-def open_extend(ctx: ToolContext, key: str):
+def open_extend(ctx: ViewerContext, key: str):
     return ctx.show_dialog(ExtendDialog(ctx, key))

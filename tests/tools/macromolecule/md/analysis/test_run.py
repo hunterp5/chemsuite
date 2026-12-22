@@ -24,8 +24,6 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.macromolecule.simulate import frames_analysis as fa
 from chemsuite.macromolecule.simulate.analysis import contacts, engine
 from chemsuite.macromolecule.simulate.analysis.structure_measures import Colors
@@ -57,7 +55,7 @@ from chemsuite.tools.macromolecule.md.analysis import modes, outputs, outputs_ru
 from chemsuite.tools.macromolecule.md.analysis import outputs_ensemble as t4
 from chemsuite.tools.macromolecule.md.analysis.measure_dialog import MeasureDialog
 from chemsuite.tools.macromolecule.rows import FRAME_COLUMN, LIGAND_COLUMN, RUN_COLUMN
-from tests.gui import gui
+from tests.gui import gui, viewer_context
 
 from ..test_minimise_ui import DATA
 from ..test_played import SOLVENT, run_folder, whole_run
@@ -72,7 +70,7 @@ def kinase(window, qtbot):
     from chemsuite.app.shell import graphics
 
     graphics._problem = None
-    job = tool.open_protein(ToolContext(window, VIEWER), [str(DATA / "1atp.cif.gz")])
+    job = tool.open_protein(viewer_context(window), [str(DATA / "1atp.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     return window
 
@@ -138,7 +136,7 @@ def analysed(ctx, qtbot, key, skip=0.0, stride=1):
 def test_analyze_opens_the_pane_with_the_overview_and_it_gives_d4s_results(
     kinase, qtbot, tmp_path
 ) -> None:
-    ctx = ToolContext(kinase, VIEWER)
+    ctx = viewer_context(kinase)
     record, shown = a_run(ctx, tmp_path)
     opened = opening(kinase)
     before = shown.colours.copy()
@@ -158,7 +156,7 @@ def test_analyze_opens_the_pane_with_the_overview_and_it_gives_d4s_results(
         assert column in table, column
     assert window.plots == [("line", {"x": fa.TIME, "y": fa.RMSD_LIGAND})]
     assert not np.allclose(shown.colours, before)  # colored by RMSF
-    rows = ctx.table
+    rows = ctx.store
     assert RUN_COLUMN in rows and FRAME_COLUMN in rows and LIGAND_COLUMN in rows
     linked = [o for o in rows.oids if rows.cell(RUN_COLUMN, int(o)) == record.key]
     assert len(linked) == 2  # one row per cluster, the larger first
@@ -168,7 +166,7 @@ def test_analyze_opens_the_pane_with_the_overview_and_it_gives_d4s_results(
     # while the run plays, a cluster row shows its frame
     played.start(ctx, record.key)
     qtbot.waitUntil(lambda: shown.playing, timeout=30_000)
-    assert TableRow(ctx).follow(tool.macromolecule_workspace(ctx).session(), second)
+    assert TableRow(ctx.bridge).follow(tool.macromolecule_workspace(ctx).session(), second)
     assert shown.frame == int(float(rows.cell(FRAME_COLUMN, second))) - 1
     # reopened with the document, it adds nothing
     again = pane.restore_analysis(ctx, panel.state())
@@ -176,7 +174,7 @@ def test_analyze_opens_the_pane_with_the_overview_and_it_gives_d4s_results(
 
 
 def test_measures_of_ones_own_give_series_profiles_and_a_summary(kinase, qtbot, tmp_path) -> None:
-    ctx = ToolContext(kinase, VIEWER)
+    ctx = viewer_context(kinase)
     record, shown = a_run(ctx, tmp_path)
     kept = tool.macromolecule_workspace(ctx).md_measures
     s = shown.structure
@@ -204,7 +202,7 @@ def test_measures_of_ones_own_give_series_profiles_and_a_summary(kinase, qtbot, 
 
 
 def test_what_stops_an_analysis(kinase, tmp_path) -> None:
-    ctx = ToolContext(kinase, VIEWER)
+    ctx = viewer_context(kinase)
     record, _shown = a_run(ctx, tmp_path)
     assert run.problem(ctx, "gone") == "Choose a run"
     assert run.problem(ctx, record.key) == "Add something to measure"
@@ -225,7 +223,7 @@ def test_what_stops_an_analysis(kinase, tmp_path) -> None:
 
 
 def test_the_viewers_measurements_and_selection_become_measures(kinase, tmp_path) -> None:
-    ctx = ToolContext(kinase, VIEWER)
+    ctx = viewer_context(kinase)
     _record, shown = a_run(ctx, tmp_path)
     session = tool.macromolecule_workspace(ctx).session()
     s = shown.structure
@@ -258,7 +256,7 @@ def test_the_viewers_measurements_and_selection_become_measures(kinase, tmp_path
 
 
 def test_ligand_interactions_count_the_atps_contacts(kinase, qtbot, tmp_path) -> None:
-    ctx = ToolContext(kinase, VIEWER)
+    ctx = viewer_context(kinase)
     record, shown = a_run(ctx, tmp_path)
     kept = tool.macromolecule_workspace(ctx).md_measures
     (contacts,) = pane.add_preset(ctx, "1ATP", LIGAND_INTERACTIONS)
@@ -295,7 +293,7 @@ def test_occupancy_grades() -> None:
 
 
 def test_the_contacts_dialog_keeps_the_kinds_checked(kinase, tmp_path) -> None:
-    ctx = ToolContext(kinase, VIEWER)
+    ctx = viewer_context(kinase)
     a_run(ctx, tmp_path)
     dialog = MeasureDialog(ctx, "1ATP", CONTACTS)
     assert [f.atoms().text for f in dialog.fields] == ["ligand", "polymer"]
@@ -321,7 +319,7 @@ def whole_box_contacts(window, qtbot, tmp_path):
     from chemsuite.app.shell import graphics
 
     graphics._problem = None
-    ctx = ToolContext(window, VIEWER)
+    ctx = viewer_context(window)
     job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     workspace = tool.macromolecule_workspace(ctx)
@@ -367,7 +365,7 @@ def test_water_that_would_cost_frames_is_left_out(window, qtbot, tmp_path, monke
 
 
 def test_the_stability_preset_gives_t3s_tables_summary_and_colors(kinase, qtbot, tmp_path) -> None:
-    ctx = ToolContext(kinase, VIEWER)
+    ctx = viewer_context(kinase)
     record, shown = a_run(ctx, tmp_path)
     kept = tool.macromolecule_workspace(ctx).md_measures
     made = pane.add_preset(ctx, "1ATP", STABILITY)
@@ -409,7 +407,7 @@ def test_the_stability_preset_gives_t3s_tables_summary_and_colors(kinase, qtbot,
 
 
 def test_t3_settings_in_words_and_dialogs(kinase, tmp_path) -> None:
-    ctx = ToolContext(kinase, VIEWER)
+    ctx = viewer_context(kinase)
     a_run(ctx, tmp_path)
     one = (AtomSet("polymer"),)
     assert pane.settings(Measure("", "1ATP", RG, "r", one)) == "Mass-weighted"
@@ -439,7 +437,7 @@ def test_t3_settings_in_words_and_dialogs(kinase, tmp_path) -> None:
 def test_a_pca_and_a_cross_correlation_open_their_tables_and_a_mode_plays(
     kinase, qtbot, tmp_path
 ) -> None:
-    ctx = ToolContext(kinase, VIEWER)
+    ctx = viewer_context(kinase)
     record, shown = a_run(ctx, tmp_path)
     kept = tool.macromolecule_workspace(ctx).md_measures
     atp = AtomSet("resn ATP and not hydrogen")
@@ -498,7 +496,7 @@ def test_a_pca_and_a_cross_correlation_open_their_tables_and_a_mode_plays(
 
 
 def test_pca_settings_in_words_and_its_dialog(kinase, tmp_path) -> None:
-    ctx = ToolContext(kinase, VIEWER)
+    ctx = viewer_context(kinase)
     a_run(ctx, tmp_path)
     two = (AtomSet("polymer and name CA"), AtomSet("polymer and name CA"))
     assert pane.settings(Measure("", "1ATP", PCA, "p", two)) == "3 components"
@@ -524,7 +522,7 @@ def test_pca_settings_in_words_and_its_dialog(kinase, tmp_path) -> None:
 def test_two_runs_are_measured_together_with_a_run_column_and_one_pca(
     kinase, qtbot, tmp_path
 ) -> None:
-    ctx = ToolContext(kinase, VIEWER)
+    ctx = viewer_context(kinase)
     record, shown = a_run(ctx, tmp_path)
     (tmp_path / "second").mkdir()
     second = a_second_run(ctx, tmp_path, shown.structure)
@@ -576,7 +574,7 @@ def test_two_runs_are_measured_together_with_a_run_column_and_one_pca(
 
 
 def test_one_run_alone_and_runs_of_two_proteins(kinase, tmp_path) -> None:
-    ctx = ToolContext(kinase, VIEWER)
+    ctx = viewer_context(kinase)
     record, _shown = a_run(ctx, tmp_path)
     other = type(record)("other", "2X", record.folder, record.status, spec=record.spec)
     tool.macromolecule_workspace(ctx).md_runs.add(other)
@@ -618,7 +616,7 @@ def test_several_runs_color_by_values_averaged_over_them_and_tables_join() -> No
 
 
 def test_runs_read_together_share_the_players_memory(kinase, tmp_path, monkeypatch) -> None:
-    ctx = ToolContext(kinase, VIEWER)
+    ctx = viewer_context(kinase)
     record, shown = a_run(ctx, tmp_path)
     (tmp_path / "second").mkdir()
     second = a_second_run(ctx, tmp_path, shown.structure)
@@ -660,7 +658,7 @@ def test_a_count_read_on_every_frame_finds_the_runs_own_waters(
 def test_count_each_frame_and_nearest_atoms_in_the_dialog_and_the_pane(kinase, tmp_path) -> None:
     from chemsuite.macromolecule.workspace.md_measures import COUNT, NEAREST, RESIDUES
 
-    ctx = ToolContext(kinase, VIEWER)
+    ctx = viewer_context(kinase)
     a_run(ctx, tmp_path)
     count = MeasureDialog(ctx, "1ATP", COUNT)
     (field,) = count.fields

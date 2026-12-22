@@ -24,8 +24,6 @@ from pathlib import Path
 
 import numpy as np
 
-from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.macromolecule.simulate import pipeline, runner
 from chemsuite.macromolecule.simulate.config import Interpreter
 from chemsuite.macromolecule.simulate.trajectory import count_frames, write_dcd
@@ -36,7 +34,7 @@ from chemsuite.tools.macromolecule.md import simulate
 from chemsuite.tools.macromolecule.md.extend_dialog import ExtendDialog
 from chemsuite.tools.macromolecule.md.simulate_dialog import SimulateDialog
 from chemsuite.tools.macromolecule.md.simulate_fields import platform_key
-from tests.gui import gui
+from tests.gui import gui, viewer_context
 
 from .test_minimise_ui import fake, opened, prepare, wait  # noqa: F401 - fixtures
 from .test_simulate_ui import SHORT, dedicated  # noqa: F401 - fixtures
@@ -57,7 +55,7 @@ def _checkpointed(folder: Path, frames: int, time_ps: float) -> None:
 
 
 def test_a_stopped_run_resumes_and_a_finished_one_extends(opened, qtbot, dedicated) -> None:  # noqa: F811
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     prepare(opened, qtbot)
     wait(qtbot, simulate.simulate_protein(ctx, "1CRN", SHORT))
     runs = tool.macromolecule_workspace(ctx).md_runs
@@ -104,7 +102,7 @@ def test_the_platform_and_each_gpu_can_be_chosen_for_a_run(opened, dedicated) ->
         assert simulate.platform_choices() == [
             ("Auto", "", -1), ("CUDA · 0: RTX A", "CUDA", 0), ("CUDA · 1: RTX B", "CUDA", 1),
             ("CPU", "CPU", -1)]  # fmt: skip
-        dialog = SimulateDialog(ToolContext(opened, VIEWER))
+        dialog = SimulateDialog(viewer_context(opened))
         box = dialog.fields.platform
         box.setCurrentIndex(box.findData(platform_key("CUDA", 1)))
         settings = dialog.fields.settings()

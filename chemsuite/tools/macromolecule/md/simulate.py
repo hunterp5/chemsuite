@@ -35,7 +35,6 @@ from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.shell.jobs import LONG, Job
 from chemsuite.app.shell.settings_hub import settings_hub
 from chemsuite.core.jobs import CancelToken
@@ -68,6 +67,7 @@ from chemsuite.macromolecule.workspace.md_runs import (
     MdRunRecord,
 )
 
+from ..context import ViewerContext
 from ..tool import KIND, ccd, macromolecule_workspace, say
 from . import minimise, played, restraints
 from .system import BuildSettings
@@ -181,11 +181,11 @@ def _platform_spec(platform: str, device: int) -> dict:
     return {"name": platform, "device": device} if platform else {}
 
 
-def problem(ctx: ToolContext, protein: str, settings: SimulateSettings) -> str:
+def problem(ctx: ViewerContext, protein: str, settings: SimulateSettings) -> str:
     """Why Simulation ▸ Simulate… cannot run on *protein*, or ``""``."""
     if why := minimise.ready():
         return why
-    asset = ctx.table.assets.get(protein)
+    asset = ctx.store.assets.get(protein)
     if asset is None or asset.kind != KIND:
         return "There is no such protein"
     record = macromolecule_workspace(ctx).prepared(protein)
@@ -221,7 +221,7 @@ def _now() -> str:
     return datetime.now().isoformat(timespec="seconds")
 
 
-def simulate_protein(ctx: ToolContext, protein: str, settings: SimulateSettings) -> Job | None:
+def simulate_protein(ctx: ViewerContext, protein: str, settings: SimulateSettings) -> Job | None:
     """Simulate *protein* (prepared) in the background, its record kept with the document and
     shown in the Simulations pane. Returns the job, or None when it cannot run."""
     from chemsuite.macromolecule.ui.md_runs import Live
@@ -231,13 +231,13 @@ def simulate_protein(ctx: ToolContext, protein: str, settings: SimulateSettings)
     remember(settings)
     workspace = macromolecule_workspace(ctx)
     prepared = workspace.prepared(protein)
-    s = store.as_structure(ctx.table.assets[protein].payload)
+    s = store.as_structure(ctx.store.assets[protein].payload)
     shown = workspace.session().display(protein)
     model = shown.model if shown is not None else 0
     if s.n_models > 1:
         s = s.with_coords(s.coords[model])
         model = 0
-    s = parts.included(s, parts.excluded(ctx.table.assets[protein].meta, s))
+    s = parts.included(s, parts.excluded(ctx.store.assets[protein].meta, s))
     defaults = BuildSettings()  # "Build with Defaults": the box the gate measured
     protocol = settings.protocol()
     solvation, forcefield = defaults.solvation(), defaults.forcefield()
@@ -277,7 +277,7 @@ def simulate_protein(ctx: ToolContext, protein: str, settings: SimulateSettings)
     return _launch(ctx, record, work, protocol.total_ps)
 
 
-def system_problem(ctx: ToolContext, key: str, settings: SimulateSettings) -> str:
+def system_problem(ctx: ViewerContext, key: str, settings: SimulateSettings) -> str:
     """Why the built system *key* cannot be simulated with *settings*, or ``""``."""
     from . import system as systems
 
@@ -297,7 +297,7 @@ def system_problem(ctx: ToolContext, key: str, settings: SimulateSettings) -> st
         return str(err)
 
 
-def simulate_system(ctx: ToolContext, key: str, settings: SimulateSettings) -> Job | None:
+def simulate_system(ctx: ViewerContext, key: str, settings: SimulateSettings) -> Job | None:
     """Simulate the built system *key* in the background, its run kept with the document and
     shown in the Simulations pane. Returns the job, or None when it cannot run."""
     from chemsuite.macromolecule.ui.md_runs import Live
@@ -365,7 +365,11 @@ def _progress(job: Job):
 
 
 def _launch(
-    ctx: ToolContext, record: MdRunRecord, work, total_ps: float, before: MdRunRecord | None = None
+    ctx: ViewerContext,
+    record: MdRunRecord,
+    work,
+    total_ps: float,
+    before: MdRunRecord | None = None,
 ) -> Job:
     """Run *work* on the long lane for the run *record* (kept already, as running): its live
     status in the pane, its record put right when it ends. *before* is the record as it stood
@@ -415,7 +419,7 @@ def checkpoint(record: MdRunRecord) -> pipeline.Checkpoint | None:
     return pipeline.resumable(record.folder) if record.status != RUNNING else None
 
 
-def resume_problem(ctx: ToolContext, key: str, extra_ns: float = 0.0) -> str:
+def resume_problem(ctx: ViewerContext, key: str, extra_ns: float = 0.0) -> str:
     """Why the run *key* cannot go on (to the production it asked for, or *extra_ns* past its
     checkpoint), or ""."""
     if why := minimise.ready():
@@ -425,7 +429,7 @@ def resume_problem(ctx: ToolContext, key: str, extra_ns: float = 0.0) -> str:
         return "Choose a run"
     if record.status == RUNNING:
         return "This run is going"
-    if record.protein not in ctx.table.assets:
+    if record.protein not in ctx.store.assets:
         return f"{record.protein} is not in this document"
     at = checkpoint(record)
     if at is None:
@@ -440,13 +444,13 @@ def _asked_ps(record: MdRunRecord) -> float:
     return float(produce) if isinstance(produce, (int, float)) else 0.0
 
 
-def can_resume(ctx: ToolContext, key: str) -> bool:
+def can_resume(ctx: ViewerContext, key: str) -> bool:
     record = macromolecule_workspace(ctx).md_runs.get(key)
     return (record is not None and record.status in (STOPPED, FAILED)
             and not resume_problem(ctx, key))  # fmt: skip
 
 
-def can_extend(ctx: ToolContext, key: str) -> bool:
+def can_extend(ctx: ViewerContext, key: str) -> bool:
     record = macromolecule_workspace(ctx).md_runs.get(key)
     return (record is not None and record.status in (DONE, STOPPED)
             and not resume_problem(ctx, key, extra_ns=1.0))  # fmt: skip
@@ -468,7 +472,7 @@ def own_platform(record: MdRunRecord) -> tuple[str, int]:
 
 
 def resume_run(
-    ctx: ToolContext, key: str, extra_ns: float = 0.0, platform: tuple[str, int] | None = None
+    ctx: ViewerContext, key: str, extra_ns: float = 0.0, platform: tuple[str, int] | None = None
 ) -> Job | None:
     """Go on with the run *key* from its checkpoint: to the production it asked for, or
     *extra_ns* past the checkpoint (an extension), on *platform* (name and GPU; None the run's
@@ -508,7 +512,7 @@ def resume_run(
     return _launch(ctx, record, work, total, before=before)
 
 
-def _live(ctx: ToolContext, key: str, live) -> None:
+def _live(ctx: ViewerContext, key: str, live) -> None:
     _LIVE[key] = live
     if live.step == PRODUCE:  # a run playing while it goes takes its new frames
         played.grow(ctx, key)
@@ -517,7 +521,7 @@ def _live(ctx: ToolContext, key: str, live) -> None:
         panel.set_live(key, live)
 
 
-def _ended(ctx: ToolContext, key: str) -> None:
+def _ended(ctx: ViewerContext, key: str) -> None:
     _LIVE.pop(key, None)
     panel = _panel(ctx)
     if panel is not None:
@@ -534,7 +538,7 @@ def stop_run(key: str) -> bool:
 
 
 # -- the Simulations pane ------------------------------------------------------------------------
-def _panel(ctx: ToolContext, *, front: bool = False):
+def _panel(ctx: ViewerContext, *, front: bool = False):
     """The open Simulations pane, or None; raised only with *front* (a run's reports arrive
     every few seconds and must never pull up a window the user has minimized)."""
     from chemsuite.macromolecule.ui.md_runs import SimulationsPanel
@@ -543,7 +547,7 @@ def _panel(ctx: ToolContext, *, front: bool = False):
     return panel if isinstance(panel, SimulationsPanel) else None
 
 
-def show_simulations(ctx: ToolContext, key: str | None = None):
+def show_simulations(ctx: ViewerContext, key: str | None = None):
     """Open the Simulations pane (or bring the open one forward), *key* chosen. It docks in
     the viewer's window, beside the structures."""
     from chemsuite.macromolecule.ui.md_runs import SimulationsPanel
@@ -578,31 +582,31 @@ def show_simulations(ctx: ToolContext, key: str | None = None):
     return panel
 
 
-def _extend(ctx: ToolContext, key: str):
+def _extend(ctx: ViewerContext, key: str):
     from .extend_dialog import open_extend
 
     return open_extend(ctx, key)
 
 
-def _analyze(ctx: ToolContext, key: str):
+def _analyze(ctx: ViewerContext, key: str):
     from .analysis.pane import show_analysis
 
     return show_analysis(ctx, key)
 
 
-def restore_simulations(ctx: ToolContext, state: dict):
+def restore_simulations(ctx: ViewerContext, state: dict):
     """Reopen the pane with the document, on the run it showed."""
     key = state.get("run")
     return show_simulations(ctx, key if isinstance(key, str) else None)
 
 
-def show_folder(ctx: ToolContext, key: str) -> bool:
+def show_folder(ctx: ViewerContext, key: str) -> bool:
     """Open the folder of the run *key* in the system's file browser."""
     record = macromolecule_workspace(ctx).md_runs.get(key)
     return record is not None and open_folder(ctx, record.folder, "run")
 
 
-def open_folder(ctx: ToolContext, where: str, noun: str) -> bool:
+def open_folder(ctx: ViewerContext, where: str, noun: str) -> bool:
     """Open the folder *where* of a *noun* (run, system) in the system's file browser."""
     from PySide6.QtCore import QUrl
     from PySide6.QtGui import QDesktopServices
@@ -614,7 +618,7 @@ def open_folder(ctx: ToolContext, where: str, noun: str) -> bool:
     return QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
 
-def forget_run(ctx: ToolContext, key: str) -> bool:
+def forget_run(ctx: ViewerContext, key: str) -> bool:
     """Take the run *key* off the list; its files stay."""
     workspace = macromolecule_workspace(ctx)
     record = workspace.md_runs.get(key)

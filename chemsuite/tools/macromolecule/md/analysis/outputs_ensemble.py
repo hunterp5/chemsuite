@@ -32,9 +32,10 @@ from collections.abc import Mapping
 
 import numpy as np
 
-from chemsuite.app.document.tools import ToolContext
-from chemsuite.core.table import Table
 from chemsuite.macromolecule.simulate.analysis import engine
+
+from ...bridge import Plot
+from ...context import ViewerContext
 
 #: a residue's share of the first component, as a fraction of the largest share, at which each
 #: next grade starts (RMSF's grades: still blue to moving red)
@@ -43,9 +44,10 @@ EIGENVALUE, VARIANCE, CUMULATIVE = "Eigenvalue", "Variance (%)", "Cumulative (%)
 RESIDUE = "Residue"
 
 
-def frame_plots(window, results: engine.Results, columns: Mapping[str, str]) -> None:
-    """Each PCA's PC1 against PC2 on the frames *window*, as points colored by time and as a
+def frame_plots(results: engine.Results, columns: Mapping[str, str]) -> list[Plot]:
+    """Each PCA's PC1 against PC2 on the frames table, as points colored by time and as a
     density; *columns* names each series' column in the table."""
+    plots: list[Plot] = []
     for made in results.components:
         names = made.score_names()
         if len(names) < 2:
@@ -53,9 +55,9 @@ def frame_plots(window, results: engine.Results, columns: Mapping[str, str]) -> 
         x, y = columns.get(names[0]), columns.get(names[1])
         if x is None or y is None:
             continue
-        window.open_tool("scatter").set_spec(x=x, y=y, color=engine.TIME,
-                                             plot_title=made.name)  # fmt: skip
-        window.open_tool("density").set_spec(x=x, y=y, plot_title=made.name)
+        spec = {"x": x, "y": y, "plot_title": made.name}
+        plots += [Plot("scatter", {**spec, "color": engine.TIME}), Plot("density", spec)]
+    return plots
 
 
 def pca_columns(results: engine.Results) -> dict[str, list]:
@@ -103,20 +105,20 @@ def correlation_columns(found: engine.Correlation) -> dict[str, list]:
     return out
 
 
-def open_tables(ctx: ToolContext, results: engine.Results, name: str) -> None:
+def open_tables(ctx: ViewerContext, results: engine.Results, name: str) -> None:
     """The PCA, modes and cross-correlation tables, each with its plot."""
     if results.components:
-        window = ctx.open_table(Table.from_values(pca_columns(results)), f"PCA of {name}")
-        window.open_tool("bar").set_spec(x="PC", y=VARIANCE)
-        window = ctx.open_table(Table.from_values(mode_columns(results)), f"Modes of {name}")
-        window.open_tool("bar").set_spec(x=RESIDUE, y="PC1 (%)")
+        ctx.bridge.open_table(pca_columns(results), f"PCA of {name}",
+                              [Plot("bar", {"x": "PC", "y": VARIANCE})])  # fmt: skip
+        ctx.bridge.open_table(mode_columns(results), f"Modes of {name}",
+                              [Plot("bar", {"x": RESIDUE, "y": "PC1 (%)"})])  # fmt: skip
     for found in results.correlations:
         columns = correlation_columns(found)
-        window = ctx.open_table(Table.from_values(columns), f"{found.name} of {name}")
-        window.open_tool("heatmap").set_spec(
-            columns=tuple(c for c in columns if c != RESIDUE), row_labels=RESIDUE,
-            cmap="coolwarm", color_range=(-1.0, 1.0), plot_title=found.name,
-        )  # fmt: skip
+        heatmap = Plot("heatmap", {
+            "columns": tuple(c for c in columns if c != RESIDUE), "row_labels": RESIDUE,
+            "cmap": "coolwarm", "color_range": (-1.0, 1.0), "plot_title": found.name,
+        })  # fmt: skip
+        ctx.bridge.open_table(columns, f"{found.name} of {name}", [heatmap])
 
 
 def share_grades(made: engine.Components) -> np.ndarray:

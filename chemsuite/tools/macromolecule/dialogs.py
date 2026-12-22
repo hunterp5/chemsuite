@@ -20,11 +20,12 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QComboBox, QLineEdit
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import ToolDialog
 from chemsuite.core.download import DownloadError
 from chemsuite.macromolecule.structure import fetch as pdb
 from chemsuite.macromolecule.structure.io import ProteinFileError
+
+from .context import ViewerContext
 
 SOURCE_HELP = (
     "RCSB PDB: the deposited entry. PDB-REDO: the entry re-refined from its diffraction data "
@@ -40,7 +41,7 @@ FIELDS = {
 
 
 class FetchDialog(ToolDialog):
-    def __init__(self, ctx: ToolContext) -> None:
+    def __init__(self, ctx: ViewerContext) -> None:
         from .tool import dialog_parent
 
         super().__init__(dialog_parent(ctx), "Fetch Structure", guide="macromolecules")
@@ -80,7 +81,7 @@ class FetchDialog(ToolDialog):
         return fetch(self.ctx, pdb.normalise(self.code.text(), source) or "", source)
 
 
-def fetch(ctx: ToolContext, code: str, source: str = pdb.RCSB):
+def fetch(ctx: ViewerContext, code: str, source: str = pdb.RCSB):
     """Download *code* from *source* in the background and add it (a message says what went
     wrong)."""
     from .tool import add_protein, ligand_work, say

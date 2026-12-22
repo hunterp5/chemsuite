@@ -39,7 +39,6 @@ from __future__ import annotations
 
 import numpy as np
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.shell.jobs import Job
 from chemsuite.core.wording import plural
 from chemsuite.macromolecule.chem import ligands
@@ -52,6 +51,7 @@ from chemsuite.macromolecule.structure.model import WATER, Structure
 from chemsuite.macromolecule.workspace.md_measures import ALL_KINDS, CONTACTS, OVERVIEW, Measure
 from chemsuite.macromolecule.workspace.session import SELECTION
 
+from ...context import ViewerContext
 from ...rows import FRAME_COLUMN, LIGAND_COLUMN, RUN_COLUMN, ligand_rows
 from ...tool import ccd, macromolecule_workspace, say
 from .. import played
@@ -83,10 +83,10 @@ def ligand_of(s: Structure, measure: Measure) -> int:
 
 
 # -- the run and its structure -------------------------------------------------------------------
-def structure_of(ctx: ToolContext, protein: str) -> tuple[Structure, int] | None:
+def structure_of(ctx: ViewerContext, protein: str) -> tuple[Structure, int] | None:
     """*protein*'s structure, the one shown where there is one (unpacking a reopened document's
     bytes makes a new object, which "edited meanwhile" would take for an edit), and its model."""
-    asset = ctx.table.assets.get(protein)
+    asset = ctx.store.assets.get(protein)
     if asset is None:
         return None
     shown = macromolecule_workspace(ctx).session().display(protein)
@@ -95,7 +95,7 @@ def structure_of(ctx: ToolContext, protein: str) -> tuple[Structure, int] | None
     return store.as_structure(asset.payload), 0
 
 
-def named_masks(ctx: ToolContext, protein: str, s: Structure) -> dict[str, np.ndarray]:
+def named_masks(ctx: ViewerContext, protein: str, s: Structure) -> dict[str, np.ndarray]:
     """The session's named selections (and ``$selection``, what is selected now) as masks of
     *s*, for measures whose text names them."""
     session = macromolecule_workspace(ctx).session()
@@ -112,7 +112,7 @@ def named_masks(ctx: ToolContext, protein: str, s: Structure) -> dict[str, np.nd
 
 
 def resolved(
-    ctx: ToolContext, protein: str, s: Structure, active: np.ndarray, model: int = 0
+    ctx: ViewerContext, protein: str, s: Structure, active: np.ndarray, model: int = 0
 ) -> list[Resolved]:
     """*protein*'s measures read on *s*. Raises :exc:`MeasureError`."""
     named = named_masks(ctx, protein, s)
@@ -120,7 +120,7 @@ def resolved(
     return [engine.resolve(s, m, active, named, model) for m in measures]
 
 
-def wants_water(ctx: ToolContext, record) -> bool:
+def wants_water(ctx: ViewerContext, record) -> bool:
     """Whether the run's own waters are read: a Contacts measure counts water bridges, or a
     selection is read on every frame (it may hold waters), and the run's frames hold its
     solvent."""
@@ -132,7 +132,7 @@ def wants_water(ctx: ToolContext, record) -> bool:
     return (counting or needs_water(ctx, record.protein)) and played.whole_box(record)
 
 
-def needs_water(ctx: ToolContext, protein: str) -> bool:
+def needs_water(ctx: ViewerContext, protein: str) -> bool:
     """Whether a measure of *protein* reads a selection on every frame: its run's water is read
     even when that means fewer frames, since a count of waters without them would be wrong,
     where a water bridge only goes through the structure's own waters instead."""
@@ -168,12 +168,12 @@ def skipped(record, skip_ns: float) -> int:
     return skip_frames(skip_ns, interval)
 
 
-def problem(ctx: ToolContext, key: str, skip_ns: float = 0.0, stride: int = 1) -> str:
+def problem(ctx: ViewerContext, key: str, skip_ns: float = 0.0, stride: int = 1) -> str:
     """Why the run *key* cannot be analyzed so, or ""."""
     record = macromolecule_workspace(ctx).md_runs.get(key)
     if record is None:
         return "Choose a run"
-    if record.protein not in ctx.table.assets:
+    if record.protein not in ctx.store.assets:
         return f"{record.protein} is not in this document"
     if not played.can_play(ctx, key):
         return "This run has no frames on this machine"
@@ -198,7 +198,7 @@ def run_label(record) -> str:
     return f"{record.protein} · {started}" if started else record.protein
 
 
-def problem_runs(ctx: ToolContext, keys, skip_ns: float = 0.0, stride: int = 1) -> str:
+def problem_runs(ctx: ViewerContext, keys, skip_ns: float = 0.0, stride: int = 1) -> str:
     """Why the runs *keys* cannot be analyzed together so, or ""."""
     if not keys:
         return "Tick a run to measure"
@@ -214,7 +214,7 @@ def problem_runs(ctx: ToolContext, keys, skip_ns: float = 0.0, stride: int = 1) 
 
 
 # -- analyzing -----------------------------------------------------------------------------------
-def analyse_run(ctx: ToolContext, key: str, skip_ns: float = 0.0, stride: int = 1) -> Job | None:
+def analyse_run(ctx: ViewerContext, key: str, skip_ns: float = 0.0, stride: int = 1) -> Job | None:
     """Measure the run *key* in the background as its protein's measures ask."""
     if problem(ctx, key, skip_ns, stride):
         return None
@@ -324,7 +324,7 @@ def cluster_rows(s, frames, result, ligand, protein, key, cache, job) -> dict[st
     return out
 
 
-def _readers(ctx: ToolContext, records, s: Structure, model: int, notes: list[str]):
+def _readers(ctx: ViewerContext, records, s: Structure, model: int, notes: list[str]):
     """A reader per run, sharing the player's memory; with each run's water when it is wanted
     and fits. Raises :class:`PlayError`."""
     share = played.MEMORY // len(records)
@@ -346,7 +346,7 @@ def _readers(ctx: ToolContext, records, s: Structure, model: int, notes: list[st
     return out
 
 
-def analyse_runs(ctx: ToolContext, keys, skip_ns: float = 0.0, stride: int = 1) -> Job | None:
+def analyse_runs(ctx: ViewerContext, keys, skip_ns: float = 0.0, stride: int = 1) -> Job | None:
     """Measure the runs *keys* of one protein together in the background; one run alone is
     :func:`analyse_run`."""
     keys = list(keys)

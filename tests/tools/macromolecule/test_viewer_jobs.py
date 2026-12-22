@@ -25,13 +25,12 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
 from chemsuite.app.document.main_window import registered_tools
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.shell import quitting
 from chemsuite.app.shell.jobs import FAILED, QUEUE, RUNNING, VIEWER
 from chemsuite.app.shell.log_window import JOBS, log_window
 from chemsuite.core.jobs import check
-from chemsuite.tools.macromolecule import tool
-from tests.gui import gui
+from chemsuite.tools.macromolecule import entries, tool
+from tests.gui import gui, viewer_context
 
 pytestmark = gui
 
@@ -47,12 +46,12 @@ def _spin(job):
 
 
 def test_every_tool_of_the_bridge_belongs_to_the_viewer() -> None:
-    mine = {t.id for t in tool.TOOLS}
+    mine = {t.id for t in entries.TOOLS}
     assert {t.id for t in registered_tools() if t.app == VIEWER} == mine
 
 
 def test_the_viewers_work_reports_only_in_the_viewer(window, viewer, qtbot) -> None:
-    ctx = ToolContext(window, VIEWER)
+    ctx = viewer_context(window)
     assert viewer.jobs is ctx.jobs  # what the app's own way of opening it handed the panel
     release = threading.Event()
     job = ctx.run("Docking 3 ligands…", lambda job: release.wait(10),
@@ -72,7 +71,7 @@ def test_the_viewers_work_reports_only_in_the_viewer(window, viewer, qtbot) -> N
 
 def test_log_is_the_button_after_sequence(window, viewer, qtbot) -> None:
     bar = viewer.menu_bar
-    ctx = ToolContext(window, VIEWER)
+    ctx = viewer_context(window)
     failed = ctx.run("Docking…", lambda job: 1 / 0, lambda result: None)
     qtbot.waitUntil(lambda: failed.state == FAILED, timeout=5000)
     ctx.jobs.failure_box.close()
@@ -96,7 +95,7 @@ def test_log_is_the_button_after_sequence(window, viewer, qtbot) -> None:
 
 
 def test_a_job_outlives_the_viewer_and_ends_with_the_document(window, viewer, qtbot) -> None:
-    ctx = ToolContext(window, VIEWER)
+    ctx = viewer_context(window)
     release = threading.Event()
     job = ctx.run("Docking…", lambda job: release.wait(10), lambda r: tool.say(ctx, "Docked"))
     viewer.window().close()

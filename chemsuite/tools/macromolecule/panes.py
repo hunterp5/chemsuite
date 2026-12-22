@@ -30,10 +30,10 @@ from chemsuite.macromolecule.ui.panes import Pane
 from . import tool
 
 if TYPE_CHECKING:
-    from chemsuite.app.document.tools import ToolContext
+    from .context import ViewerContext
 
 
-def panes(ctx: ToolContext) -> list[Pane]:
+def panes(ctx: ViewerContext) -> list[Pane]:
     """Every pane of the viewer, in the menu's order."""
     workspace = tool.macromolecule_workspace(ctx)
 
@@ -41,7 +41,7 @@ def panes(ctx: ToolContext) -> list[Pane]:
         title: str,
         tool_id: str,
         having: Container[str],
-        reopen: Callable[[ToolContext, dict], object],
+        reopen: Callable[[ViewerContext, dict], object],
     ) -> Pane:
         """A pane about one protein, of those *having* what it shows."""
         protein = _in_hand(ctx, having)
@@ -63,7 +63,7 @@ def panes(ctx: ToolContext) -> list[Pane]:
 
 
 def _pane(
-    ctx: ToolContext,
+    ctx: ViewerContext,
     title: str,
     tool_id: str,
     show: Callable[[], object],
@@ -76,7 +76,7 @@ def _pane(
     return Pane(title, ctx.find_panel(tool_id, front=False) is not None, available, toggle)
 
 
-def _close(ctx: ToolContext, tool_id: str) -> bool:
+def _close(ctx: ViewerContext, tool_id: str) -> bool:
     """Close the pane as its header's ✕ does; False when it was not open."""
     panel = ctx.find_panel(tool_id, front=False)
     if panel is None:
@@ -87,7 +87,7 @@ def _close(ctx: ToolContext, tool_id: str) -> bool:
     return True
 
 
-def _in_hand(ctx: ToolContext, having: Container[str]) -> str:
+def _in_hand(ctx: ViewerContext, having: Container[str]) -> str:
     """The protein a pane opens on, of the document's proteins in *having*; "" for none."""
     session = tool.macromolecule_workspace(ctx).session()
     focused = session.focused_protein()

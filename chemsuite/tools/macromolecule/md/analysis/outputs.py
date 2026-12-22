@@ -49,8 +49,6 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from chemsuite.app.document.tools import ToolContext
-from chemsuite.core.table import Table
 from chemsuite.core.wording import plural
 from chemsuite.macromolecule.simulate import frames_analysis as fa
 from chemsuite.macromolecule.simulate.analysis import engine
@@ -58,6 +56,8 @@ from chemsuite.macromolecule.simulate.analysis import structure_measures as t3
 from chemsuite.macromolecule.workspace.md_measures import SASA, SECONDARY, Measure
 from chemsuite.macromolecule.workspace.session import SET
 
+from ...bridge import Plot
+from ...context import ViewerContext
 from ...rows import LIGAND_COLUMN
 from . import modes
 from . import outputs_ensemble as t4
@@ -87,7 +87,7 @@ GRADED = {SASA: (SASA_BOUNDS, RMSF_GRADES), SECONDARY: (STATE_BOUNDS, STATE_GRAD
 
 
 def show(
-    ctx: ToolContext, record, results: engine.Results, overviewed, *, fresh: bool
+    ctx: ViewerContext, record, results: engine.Results, overviewed, *, fresh: bool
 ) -> list[str]:
     """Open the tables, color the protein and add the cluster rows; returns what to say.
     *overviewed* holds each Overview's measure, :class:`~fa.RunAnalysis` and cluster rows;
@@ -154,7 +154,7 @@ def _color(session_, protein: str, results: engine.Results) -> list[str]:
     return said
 
 
-def _session(ctx: ToolContext):
+def _session(ctx: ViewerContext):
     from ...tool import macromolecule_workspace
 
     return macromolecule_workspace(ctx).session()
@@ -168,7 +168,8 @@ def _overview(ctx, session, record, measure: Measure, found: fa.RunAnalysis, row
         labels = ", ".join(s.residue_label(r) for r in found.most_mobile())
         said.append(f"most mobile {labels}")
     if rows and rows.get(LIGAND_COLUMN):
-        ctx.add_rows(rows, f"Clusters of {record.protein}'s run", structures=[LIGAND_COLUMN])
+        ctx.bridge.add_rows(rows, f"Clusters of {record.protein}'s run",
+                            structures=[LIGAND_COLUMN])  # fmt: skip
         said.append(plural(len(rows[LIGAND_COLUMN]), "cluster"))
     return said
 
@@ -195,69 +196,61 @@ def frame_columns(
     return out, names
 
 
-def open_frames_table(ctx: ToolContext, results: engine.Results, overviews, name: str):
+def open_frames_table(ctx: ViewerContext, results: engine.Results, overviews, name: str) -> None:
     """The frames in a window of their own, with a plot of each Overview's ligand RMSD (else
     its protein's), each series over time and a histogram of each with a cutoff."""
     columns, measured = frame_columns(results, overviews)
-    window = ctx.open_table(Table.from_values(columns), f"Frames of {name}")
-    plots: list[tuple[str, dict]] = []
+    plots: list[Plot] = []
     measured = measured[: len(results.series)]  # each held contact's 0/1 column is not plotted
     if overviews:
         y = fa.RMSD_LIGAND if fa.RMSD_LIGAND in columns else fa.RMSD_PROTEIN
-        plots.append(("line", {"x": engine.TIME, "y": y}))
+        plots.append(Plot("line", {"x": engine.TIME, "y": y}))
     for series, column in zip(results.series, measured, strict=True):
         if not series.plot:
             continue
-        plots.append(("line", {"x": engine.TIME, "y": column}))
+        plots.append(Plot("line", {"x": engine.TIME, "y": column}))
         if series.cutoff > 0:
-            plots.append(("histogram", {"x": column}))
-    for kind, spec in plots[:MOST_PLOTS]:
-        window.open_tool(kind).set_spec(**spec)
-    t4.frame_plots(window, results, {s.name: c for s, c in zip(results.series, measured,
-                                                               strict=True)})  # fmt: skip
-    return window
+            plots.append(Plot("histogram", {"x": column}))
+    scores = t4.frame_plots(results, {s.name: c for s, c in zip(results.series, measured,
+                                                                strict=True)})  # fmt: skip
+    ctx.bridge.open_table(columns, f"Frames of {name}", [*plots[:MOST_PLOTS], *scores])
 
 
-def open_rmsf_table(ctx: ToolContext, results: engine.Results, name: str):
+def open_rmsf_table(ctx: ViewerContext, results: engine.Results, name: str) -> None:
     """A row per residue (or atom) of each RMSF, with a bar plot of the first."""
     columns = results.profile_columns()
-    window = ctx.open_table(Table.from_values(columns), f"RMSF of {name}")
-    window.open_tool("bar").set_spec(x="Residue", y=RMSF_VALUE)
-    return window
+    ctx.bridge.open_table(columns, f"RMSF of {name}",
+                          [Plot("bar", {"x": "Residue", "y": RMSF_VALUE})])  # fmt: skip
 
 
-def open_contacts_table(ctx: ToolContext, results: engine.Results, name: str):
+def open_contacts_table(ctx: ViewerContext, results: engine.Results, name: str) -> None:
     """A row per interaction of each Contacts measure, the most held first, with a bar plot
     of their occupancy."""
     columns = results.contact_columns()
-    window = ctx.open_table(Table.from_values(columns), f"Contacts of {name}")
-    window.open_tool("bar").set_spec(x="Pair", y=engine.OCCUPANCY)
-    return window
+    ctx.bridge.open_table(columns, f"Contacts of {name}",
+                          [Plot("bar", {"x": "Pair", "y": engine.OCCUPANCY})])  # fmt: skip
 
 
-def open_items_table(ctx: ToolContext, title: str, columns: dict[str, list], name: str):
+def open_items_table(ctx: ViewerContext, title: str, columns: dict[str, list], name: str) -> None:
     """One of T3's tables (SASA, Secondary Structure, Torsions, Ramachandran), with its plot."""
-    window = ctx.open_table(Table.from_values(columns), f"{title} of {name}")
-    if title in TABLE_PLOTS:
-        kind, spec = TABLE_PLOTS[title]
-        window.open_tool(kind).set_spec(**spec)
-    return window
+    plots = [Plot(*TABLE_PLOTS[title])] if title in TABLE_PLOTS else []
+    ctx.bridge.open_table(columns, f"{title} of {name}", plots)
 
 
-def open_summary_table(ctx: ToolContext, results: engine.Results, name: str):
+def open_summary_table(ctx: ViewerContext, results: engine.Results, name: str) -> None:
     """A row per measure over time: its mean, SD, min, max, share within its cutoff, and where
     it settled, its effective samples, standard error and drift."""
-    return summary_table(ctx, results.summary_columns(), name)
+    summary_table(ctx, results.summary_columns(), name)
 
 
-def summary_table(ctx: ToolContext, columns: dict[str, list], name: str):
+def summary_table(ctx: ViewerContext, columns: dict[str, list], name: str) -> None:
     """The summary *columns* in a window, those empty in every row left out."""
     for column in list(columns):
         if all(v is None for v in columns[column]):
             del columns[column]
         else:
             columns[column] = ["" if v is None else v for v in columns[column]]
-    return ctx.open_table(Table.from_values(columns), f"Summary of {name}")
+    ctx.bridge.open_table(columns, f"Summary of {name}")
 
 
 # -- colors --------------------------------------------------------------------------------------

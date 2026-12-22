@@ -197,3 +197,12 @@ def delete_leftover_windows():
     from PySide6.QtCore import QCoreApplication, QEvent
 
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def viewer_context(window):
+    """The Protein Viewer's context in the document *window* holds, as its menu entry gets it."""
+    from chemsuite.app.document.tools import ToolContext
+    from chemsuite.app.shell.jobs import VIEWER
+    from chemsuite.tools.macromolecule.table_host import TableHost
+
+    return TableHost(ToolContext(window, VIEWER))

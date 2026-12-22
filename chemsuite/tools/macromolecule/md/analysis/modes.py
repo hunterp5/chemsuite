@@ -28,11 +28,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.macromolecule.simulate.analysis import engine
 from chemsuite.macromolecule.structure.model import Structure
 from chemsuite.macromolecule.workspace import played as playing
 
+from ...context import ViewerContext
 from ...tool import macromolecule_workspace, say
 from .. import played
 
@@ -77,7 +77,7 @@ def titles(protein: str) -> list[str]:
     return out
 
 
-def play(ctx: ToolContext, protein: str, index: int) -> bool:
+def play(ctx: ViewerContext, protein: str, index: int) -> bool:
     """Play mode *index* (counted over :func:`titles`) over *protein*."""
     kept = _KEPT.get(protein)
     session = macromolecule_workspace(ctx).session()

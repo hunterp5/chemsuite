@@ -22,13 +22,11 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import QPoint
 
-from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.macromolecule.ui.pharmacophores import PharmacophorePanel
 from chemsuite.pharmacophore.model import ACCEPTOR, DONOR, FROM_MANUAL, Hypothesis
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.pharmacophore import annotations, pharmacophore
-from tests.gui import gui
+from tests.gui import gui, viewer_context
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[3] / "data" / "protein"
@@ -41,7 +39,7 @@ def two(window, qtbot, monkeypatch):
     from chemsuite.app.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    ctx = ToolContext(window, VIEWER)
+    ctx = viewer_context(window)
     for name in ("5gnk_pocket.cif.gz", "3htb.cif.gz"):
         job = tool.open_protein(ctx, [str(DATA / name)])
         qtbot.waitUntil(lambda job=job: not job.running, timeout=30_000)
@@ -49,7 +47,7 @@ def two(window, qtbot, monkeypatch):
 
 
 def _opened(window):
-    ctx = ToolContext(window, VIEWER)
+    ctx = viewer_context(window)
     panel = pharmacophore.open_pharmacophores(ctx)
     assert isinstance(panel, PharmacophorePanel)
     viewer = pharmacophore.viewer_panel(ctx)

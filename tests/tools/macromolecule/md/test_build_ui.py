@@ -18,8 +18,6 @@
 
 from __future__ import annotations
 
-from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.macromolecule.simulate.solvate import HEXAGONAL, OCTAHEDRON, RECTANGULAR
 from chemsuite.macromolecule.simulate.spec import FF19SB, SPCE
 from chemsuite.macromolecule.ui.md_systems import SystemsPanel
@@ -28,7 +26,7 @@ from chemsuite.tools.macromolecule.md import simulate, system
 from chemsuite.tools.macromolecule.md.build_dialog import BY_EDGES, PADDED, BuildDialog
 from chemsuite.tools.macromolecule.md.simulate_dialog import DEFAULTS, SimulateDialog
 from chemsuite.tools.macromolecule.md.system import BuildSettings
-from tests.gui import gui
+from tests.gui import gui, viewer_context
 
 from .test_minimise_ui import fake, opened, prepare, wait  # noqa: F401 - fixtures
 from .test_simulate_ui import SHORT, dedicated  # noqa: F401 - the fixture
@@ -37,7 +35,7 @@ pytestmark = gui
 
 
 def test_build_system_is_in_the_viewers_simulation_menu(opened) -> None:  # noqa: F811
-    panel = ToolContext(opened, VIEWER).find_panel("protein")
+    panel = viewer_context(opened).find_panel("protein")
     menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Simulation")
     menu.aboutToShow.emit()
     next(a for a in menu.actions() if a.text() == "Build System…").trigger()
@@ -52,7 +50,7 @@ def test_the_dialog_gives_the_settings_chosen(opened, monkeypatch) -> None:  # n
                            salt_mm=50.0, neutralize=False, protein_ff=FF19SB, water=SPCE,
                            minimize=False)  # fmt: skip
     monkeypatch.setattr(system, "_last", chosen)
-    dialog = BuildDialog(ToolContext(opened, VIEWER))
+    dialog = BuildDialog(viewer_context(opened))
     try:
         assert dialog.size.value() == PADDED and dialog.shape.isEnabled()
         assert dialog.settings() == chosen
@@ -84,7 +82,7 @@ def test_a_system_built_is_shown_then_simulated_from_its_pane(
     tmp_path,
     monkeypatch,
 ) -> None:
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     prepare(opened, qtbot)
     monkeypatch.setenv("CHEMSUITE_CACHE_DIR", str(tmp_path))
     builder = BuildDialog(ctx)

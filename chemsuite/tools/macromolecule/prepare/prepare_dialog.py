@@ -30,7 +30,6 @@ from dataclasses import dataclass, replace
 import numpy as np
 from PySide6.QtWidgets import QCheckBox, QComboBox
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import ToolDialog
 from chemsuite.core.wording import plural
 from chemsuite.macromolecule.prepare import pipeline
@@ -43,6 +42,7 @@ from chemsuite.macromolecule.workspace.prepared import PreparedRecord, carried_b
 from chemsuite.macromolecule.workspace.reports import PrepareReport, Row
 from chemsuite.macromolecule.workspace.session import DERIVED_FROM
 
+from ..context import ViewerContext
 from ..md import minimise
 from ..md.minimise_options import MinimiseFields
 from ..tool import KIND, TOOL_ID, ccd, dialog_parent, macromolecule_workspace, say
@@ -57,7 +57,7 @@ _keep_open = False  # Keep Open, remembered for the session
 
 
 class PrepareDialog(ToolDialog):
-    def __init__(self, ctx: ToolContext) -> None:
+    def __init__(self, ctx: ViewerContext) -> None:
         super().__init__(dialog_parent(ctx), "Prepare Protein", guide="prepare")
         self.ctx = ctx
 
@@ -163,12 +163,12 @@ class PrepareDialog(ToolDialog):
 
 
 # -- the proteins -------------------------------------------------------------------------------
-def proteins(ctx: ToolContext) -> list[tuple[str, str]]:
+def proteins(ctx: ViewerContext) -> list[tuple[str, str]]:
     """Every protein in the document, as (id, name)."""
-    return [(asset.id, asset.name) for asset in ctx.table.assets.values() if asset.kind == KIND]
+    return [(asset.id, asset.name) for asset in ctx.store.assets.values() if asset.kind == KIND]
 
 
-def shown_protein(ctx: ToolContext) -> str | None:
+def shown_protein(ctx: ViewerContext) -> str | None:
     """The protein the viewer is looking at (the focused one, else the first shown), or None
     when the viewer has not been opened in this document."""
     workspace = macromolecule_workspace(ctx)
@@ -184,25 +184,25 @@ def shown_protein(ctx: ToolContext) -> str | None:
     return None
 
 
-def structure_of(ctx: ToolContext, protein: str) -> Structure | None:
-    asset = ctx.table.assets.get(protein)
+def structure_of(ctx: ViewerContext, protein: str) -> Structure | None:
+    asset = ctx.store.assets.get(protein)
     if asset is None or asset.kind != KIND:
         return None
     return store.as_structure(asset.payload)
 
 
-def included_of(ctx: ToolContext, protein: str) -> Structure | None:
+def included_of(ctx: ViewerContext, protein: str) -> Structure | None:
     """*protein*'s structure less the parts left out of calculations (the proteins list's
     boxes)."""
     s = structure_of(ctx, protein)
     if s is None:
         return None
-    return parts.included(s, parts.excluded(ctx.table.assets[protein].meta, s))
+    return parts.included(s, parts.excluded(ctx.store.assets[protein].meta, s))
 
 
 # -- running ------------------------------------------------------------------------------------
 def prepare_protein(
-    ctx: ToolContext,
+    ctx: ViewerContext,
     protein: str,
     options: pipeline.Options,
     minimising: MinimiseSettings | None = None,
@@ -221,7 +221,7 @@ def prepare_protein(
     before = int((s.element == HYDROGEN).sum())
     earlier = macromolecule_workspace(ctx).prepared(protein)
     worker = minimise.simulator() if minimising is not None else None
-    meta = ctx.table.assets[protein].meta
+    meta = ctx.store.assets[protein].meta
     left_out = parts.excluded(meta, s)
     said = parts.describe(s, left_out)
 
@@ -280,7 +280,7 @@ class Outcome:
 
 
 def _add_copies(
-    ctx: ToolContext,
+    ctx: ViewerContext,
     protein: str,
     options: pipeline.Options,
     outcome: Outcome,
@@ -290,7 +290,7 @@ def _add_copies(
     """Add the prepared protein, and the minimised one when there is one, in one step; keep
     their records and reports, and show the last. Returns the report shown."""
     workspace = macromolecule_workspace(ctx)
-    meta = ctx.table.assets[protein].meta
+    meta = ctx.store.assets[protein].meta
     prepared, relaxed = outcome.prepared, outcome.relaxed
     prep = minimise.copy_id(ctx, protein, minimise.PREPARED)
     ops = [minimise.copy_op(prep, protein, prepared.structure, minimise.PREPARED, meta)]
@@ -347,7 +347,7 @@ def record_of(
 
 
 # -- the report panel ---------------------------------------------------------------------------
-def show_report(ctx: ToolContext, report: PrepareReport):
+def show_report(ctx: ViewerContext, report: PrepareReport):
     """Open the report panel on *report*, or fill the open one.
 
     It docks in the viewer's window, beside the structure it describes; with the viewer
@@ -367,7 +367,7 @@ def show_report(ctx: ToolContext, report: PrepareReport):
     return panel
 
 
-def open_report(ctx: ToolContext, state: dict):
+def open_report(ctx: ViewerContext, state: dict):
     """Reopen the report panel with the document (the report itself was saved with the
     protein workspace)."""
     protein = state.get("protein")
@@ -377,7 +377,7 @@ def open_report(ctx: ToolContext, state: dict):
     return show_report(ctx, report) if report is not None else None
 
 
-def select(ctx: ToolContext, protein: str, residue: int, line: str = "") -> None:
+def select(ctx: ViewerContext, protein: str, residue: int, line: str = "") -> None:
     """Select *residue* in the workbench and bring it into view (a report line was clicked).
 
     *line* is the line's label: one that names two residues (``A/LYS 10 – A/GLY 15``, a gap,
@@ -400,17 +400,17 @@ def select(ctx: ToolContext, protein: str, residue: int, line: str = "") -> None
     frame(ctx, protein, around)
 
 
-def look_at(ctx: ToolContext, protein: str, residue: int, line: str = "") -> None:
+def look_at(ctx: ViewerContext, protein: str, residue: int, line: str = "") -> None:
     """Select *residue* and bring it into view as :func:`select` does, shown as sticks, with
     where it was in the protein this one was made from as a ghost (a report line was
     clicked)."""
     select(ctx, protein, residue, line)
-    asset = ctx.table.assets.get(protein)
+    asset = ctx.store.assets.get(protein)
     source = str(asset.meta.get(DERIVED_FROM, "")) if asset is not None else ""
     inspected.look_at(macromolecule_workspace(ctx).session(), protein, residue, source)
 
 
-def frame(ctx: ToolContext, protein: str, atoms: np.ndarray) -> None:
+def frame(ctx: ViewerContext, protein: str, atoms: np.ndarray) -> None:
     """Zoom the viewer onto these atoms of *protein* (not when it is hidden or the viewer is
     closed)."""
     from chemsuite.macromolecule.ui.panel import MacromoleculePanel
@@ -421,7 +421,7 @@ def frame(ctx: ToolContext, protein: str, atoms: np.ndarray) -> None:
         panel.frame_atoms(shown.xyz[atoms])
 
 
-def select_named(ctx: ToolContext, protein: str, label: str, line: str = "") -> None:
+def select_named(ctx: ViewerContext, protein: str, label: str, line: str = "") -> None:
     """Select the residue the workbench calls *label* (``A/HIS 57``) in *protein*: for a line
     found on another structure than the one shown (Inspect's, which is prepared, with caps and
     built residues put in, while the viewer still shows the file's)."""
@@ -433,5 +433,5 @@ def select_named(ctx: ToolContext, protein: str, label: str, line: str = "") -> 
         select(ctx, protein, found[0], line)
 
 
-def open_prepare(ctx: ToolContext):
+def open_prepare(ctx: ViewerContext):
     return ctx.show_dialog(PrepareDialog(ctx))

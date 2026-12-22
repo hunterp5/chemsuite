@@ -28,15 +28,14 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from chemsuite.app.document.tools import ToolContext
-from chemsuite.core.table.columns import StructureColumn
 from chemsuite.macromolecule.align import superpose as fitting
 from chemsuite.macromolecule.align.model import PAIRWISE, AlignedRow, Alignment
 from chemsuite.macromolecule.structure.model import AMINO, Structure
 from chemsuite.macromolecule.structure.sequence import ChainSequence, chain_sequences
 from chemsuite.macromolecule.workspace.superpose import move_ops
 
-from ..rows import LIGAND_COLUMN, PROTEIN_COLUMN, mol_of
+from ..bridge import MoveLinked
+from ..context import ViewerContext
 
 WHOLE, POCKET = "whole", "pocket"
 
@@ -100,38 +99,7 @@ def fit_all(
     return out
 
 
-def moved_rows(
-    ctx: ToolContext, protein: str, transform: np.ndarray
-) -> tuple[list[int], list[bytes]]:
-    """The rows linked to *protein* whose ligand is 3D, and their ligands moved (every
-    conformer), as blobs."""
-    from chemsuite.core.mols import has_3d, mol_to_blob
-    from chemsuite.superpose.model import apply_transform
-
-    table = ctx.table
-    if PROTEIN_COLUMN not in table or LIGAND_COLUMN not in table:
-        return [], []
-    if table.kind(LIGAND_COLUMN) != "structure":
-        return [], []
-    proteins = [str(v) for v in table.read([PROTEIN_COLUMN])[PROTEIN_COLUMN].tolist()]
-    linked = table.oids[np.array([p == protein for p in proteins], bool)]
-    oids: list[int] = []
-    blobs: list[bytes] = []
-    if not len(linked):
-        return oids, blobs
-    cells = ctx.structure_inputs(LIGAND_COLUMN, linked)
-    for oid, given in zip(linked.tolist(), cells, strict=True):
-        mol = mol_of(given)
-        if mol is None or not has_3d(mol):
-            continue
-        for conf in mol.GetConformers():
-            apply_transform(conf, transform)
-        oids.append(int(oid))
-        blobs.append(mol_to_blob(mol))
-    return oids, blobs
-
-
-def apply(ctx: ToolContext, reference_name: str, outcomes: list[Outcome]) -> str:
+def apply(ctx: ViewerContext, reference_name: str, outcomes: list[Outcome]) -> str:
     """Move every fitted protein, its runs and its rows as one edit; keep the alignments.
     Returns the message to show."""
     from ..tool import macromolecule_workspace
@@ -143,21 +111,11 @@ def apply(ctx: ToolContext, reference_name: str, outcomes: list[Outcome]) -> str
         if o.fit is not None and o.alignment is not None
     ]
     ops: list = []
-    oids: list[int] = []
-    blobs: list[bytes] = []
     for mobile, fit, _ in done:
         ops += move_ops(workspace, mobile.protein, fit.transform)
-        moved_oids, moved_blobs = moved_rows(ctx, mobile.protein, fit.transform)
-        oids += moved_oids
-        blobs += moved_blobs
     names = ", ".join(_name(ctx, m.protein) for m, _, _ in done)
     label = f"Superpose {names} onto {reference_name}"
-    if ops and oids:
-        values = StructureColumn.from_parsed(blobs, ctx.texts(LIGAND_COLUMN, oids))
-        ctx.apply_results({LIGAND_COLUMN: (np.array(oids, np.int64), values)}, label=label,
-                          overwrite={LIGAND_COLUMN}, extra_ops=ops)  # fmt: skip
-    elif ops:
-        ctx.edit(label, ops)
+    ctx.edit(label, ops, rows=MoveLinked(tuple((m.protein, f.transform) for m, f, _ in done)))
     said = []
     for mobile, fit, alignment in done:
         name = _name(ctx, mobile.protein)
@@ -168,6 +126,6 @@ def apply(ctx: ToolContext, reference_name: str, outcomes: list[Outcome]) -> str
     return "; ".join(said)
 
 
-def _name(ctx: ToolContext, protein: str) -> str:
-    asset = ctx.table.assets.get(protein)
+def _name(ctx: ViewerContext, protein: str) -> str:
+    asset = ctx.store.assets.get(protein)
     return asset.name if asset is not None else protein

@@ -24,11 +24,11 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QCheckBox, QDoubleSpinBox, QLineEdit
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.shell.jobs import QUICK
 from chemsuite.app.widgets.dialogs import Segmented, ToolDialog
 from chemsuite.pharmacophore import receptor
 
+from ..context import ViewerContext
 from ..tool import dialog_parent, macromolecule_workspace, say
 from . import pharmacophore
 
@@ -39,7 +39,7 @@ SELECTION = "selection"
 
 
 class PharmacophoreDialog(ToolDialog):
-    def __init__(self, ctx: ToolContext) -> None:
+    def __init__(self, ctx: ViewerContext) -> None:
         super().__init__(dialog_parent(ctx), "Build Pharmacophore", guide="pharmacophores")
         self.ctx = ctx
         self._stops: list = []
@@ -109,7 +109,7 @@ class PharmacophoreDialog(ToolDialog):
                 session.proteinsChanged,
             ):
                 self._stops.append(event.connect(self._seen))
-        self._stops.append(self.ctx.watch_current(lambda *_: self._seen()))
+        self._stops.append(self.ctx.bridge.watch_current(lambda *_: self._seen()))
 
     def _seen(self, *_args) -> None:
         """The viewer moved on: another ligand, other atoms, another row."""
@@ -201,5 +201,5 @@ class PharmacophoreDialog(ToolDialog):
         return ctx.run(f"Building {name}…", work, done, lane=QUICK)
 
 
-def open_pharmacophore_dialog(ctx: ToolContext):
+def open_pharmacophore_dialog(ctx: ViewerContext):
     return ctx.show_dialog(PharmacophoreDialog(ctx))

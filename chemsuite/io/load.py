@@ -34,6 +34,7 @@ from chemsuite.core.table.columns import (
     Column,
     ParsedColumn,
     ReactionColumn,
+    StructureColumn,
     blank_column,
     column_from_values,
     concat_columns,
@@ -43,6 +44,8 @@ from . import delimited, mol2, molecules, rdf, sdf, xlsx
 from .formats import CSV, MOL2, RDF, RXN, SDF, SMILES, TSV, XLSX, Batch, split_suffix
 
 PARSE_CHUNK = 2_000
+#: the column a record's name is read from where the file has no titles
+NAME = "Name"
 
 
 class TableBuilder:
@@ -110,6 +113,23 @@ def read_batches(
     if fmt in molecules.FORMATS:
         return molecules.read_molecules(path, cancel=cancel)
     raise AssertionError(fmt)  # split_suffix only returns known formats
+
+
+def read_named_structures(
+    path: str | Path, *, cancel: CancelToken | None = None
+) -> list[tuple[str, bytes | str | None]]:
+    """Every structure of a molecule file as it is stored (a blob, text not parsed yet, or None
+    for a blank), with the title or name the file gives it ("" for none)."""
+    out: list[tuple[str, bytes | str | None]] = []
+    for batch in read_batches(path, cancel=cancel):
+        column = next((v for v in batch.values() if isinstance(v, StructureColumn)), None)
+        if column is None:
+            continue
+        titles = batch.get(sdf.TITLE) or batch.get(NAME) or ()
+        for i, cell in enumerate(column.worker_inputs(np.arange(len(column)))):
+            named = i < len(titles) and titles[i] is not None
+            out.append((str(titles[i]).strip() if named else "", cell))
+    return out
 
 
 def load_table(

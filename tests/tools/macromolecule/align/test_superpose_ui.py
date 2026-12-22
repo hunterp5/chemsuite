@@ -25,15 +25,14 @@ import pytest
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
-from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.macromolecule.align.superpose import transformed
 from chemsuite.macromolecule.structure import store
 from chemsuite.macromolecule.workspace.poses import DockedPoses, Pose
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.align import superpose
+from chemsuite.tools.macromolecule.context import ViewerContext
 from chemsuite.tools.macromolecule.rows import LIGAND_COLUMN, PROTEIN_COLUMN, mol_of
-from tests.gui import gui
+from tests.gui import gui, viewer_context
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[3] / "data" / "protein"
@@ -53,14 +52,14 @@ def two(window, qtbot, monkeypatch):
     from chemsuite.app.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    ctx = ToolContext(window, VIEWER)
+    ctx = viewer_context(window)
     job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     crambin = store.as_structure(window.workspace.table.assets["1CRN"].payload)
     copy = tool.add_protein(ctx, transformed(crambin, _turn()), "COPY", "test")
     mol = Chem.AddHs(Chem.MolFromSmiles("CCO"))
     AllChem.EmbedMolecule(mol, randomSeed=1)
-    ctx.add_rows({"Name": ["ethanol"], PROTEIN_COLUMN: [copy],
+    ctx.bridge.add_rows({"Name": ["ethanol"], PROTEIN_COLUMN: [copy],
                   LIGAND_COLUMN: [Chem.MolToMolBlock(mol)]}, "Add",
                  structures=(LIGAND_COLUMN,))  # fmt: skip
     pose = Pose("ethanol", 1, -6.0, 0.0, 0.0, Chem.MolToMolBlock(mol))
@@ -68,19 +67,19 @@ def two(window, qtbot, monkeypatch):
     return ctx, crambin, copy
 
 
-def _ligand(ctx: ToolContext) -> np.ndarray:
-    (given,) = ctx.structure_inputs(LIGAND_COLUMN, ctx.table.oids[-1:])
-    return mol_of(given).GetConformer().GetPositions()
+def _ligand(ctx: ViewerContext) -> np.ndarray:
+    row = ctx.bridge.row(int(ctx.store.oids[-1]))
+    return mol_of(row.ligand).GetConformer().GetPositions()
 
 
-def _run(ctx: ToolContext, copy: str) -> np.ndarray:
+def _run(ctx: ViewerContext, copy: str) -> np.ndarray:
     block = tool.macromolecule_workspace(ctx).runs(copy)[0].poses[0].molblock
     return Chem.MolFromMolBlock(block, removeHs=False).GetConformer().GetPositions()
 
 
 def test_superposing_moves_protein_rows_and_runs_and_one_undo_restores_them(two) -> None:
     ctx, crambin, copy = two
-    table = ctx.table
+    table = ctx.store
     was = (store.as_structure(table.assets[copy].payload).xyz(), _ligand(ctx), _run(ctx, copy))
     mobile = superpose.Mobile(copy, "A")
     mobiles = [(mobile, store.as_structure(table.assets[copy].payload))]
@@ -108,7 +107,7 @@ def test_superposing_moves_protein_rows_and_runs_and_one_undo_restores_them(two)
 
 def test_a_chain_with_too_few_pairs_says_so(two) -> None:
     ctx, crambin, copy = two
-    table = ctx.table
+    table = ctx.store
     pocket = np.zeros(crambin.n_residues, bool)
     pocket[:2] = True
     outcomes = superpose.fit_all(crambin, "A", "1CRN",
@@ -131,7 +130,7 @@ def test_the_superpose_dialog_moves_the_ticked_protein(two, qtbot) -> None:
     dialog.scope.set_value(superpose.WHOLE)
     job = dialog.run()
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
-    moved = store.as_structure(ctx.table.assets[copy].payload).xyz()
+    moved = store.as_structure(ctx.store.assets[copy].payload).xyz()
     assert np.allclose(moved, crambin.xyz(), atol=1e-2)
     dialog.close()
 
@@ -173,7 +172,7 @@ def test_the_dialogs_say_what_is_missing_in_an_empty_document(window) -> None:
     from chemsuite.tools.macromolecule.align.align_dialog import AlignDialog
     from chemsuite.tools.macromolecule.align.superpose_dialog import SuperposeDialog
 
-    ctx = ToolContext(window, VIEWER)
+    ctx = viewer_context(window)
     for made in (AlignDialog(ctx), SuperposeDialog(ctx)):
         assert "needs two" in made.problem()
         made.close()

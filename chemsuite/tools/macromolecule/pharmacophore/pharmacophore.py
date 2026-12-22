@@ -38,11 +38,12 @@ from dataclasses import dataclass
 import numpy as np
 from rdkit import Chem
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.macromolecule.chem import ligands
 from chemsuite.macromolecule.structure.model import Structure
 from chemsuite.pharmacophore import perceive, receptor
 from chemsuite.pharmacophore.model import Feature, Hypothesis
+
+from ..context import ViewerContext
 
 #: how wide the exclusion volumes may be set, Å
 RADIUS_RANGE = (0.4, 2.5)
@@ -90,7 +91,7 @@ class Pocket:
         return [atom.GetIdx() for atom in mol.GetAtoms() if int(atom.GetIntProp("uid")) in uids]
 
 
-def pocket(ctx: ToolContext) -> Pocket | str:
+def pocket(ctx: ViewerContext) -> Pocket | str:
     """The ligand the viewer has in hand, or why there is none: the focused ligand, or the pose
     of the table's current row, whichever the pocket is showing."""
     from ..tool import macromolecule_workspace
@@ -112,7 +113,7 @@ def pocket(ctx: ToolContext) -> Pocket | str:
         return "Focus a ligand in the viewer, or select one's atoms"
     smiles = row_smiles(ctx, session)
     protein = shown.name if session.pose is not None else shown.id
-    if protein not in ctx.table.assets:
+    if protein not in ctx.store.assets:
         return "This ligand's protein is not in the document"
     return Pocket(
         protein=protein,
@@ -125,18 +126,15 @@ def pocket(ctx: ToolContext) -> Pocket | str:
     )
 
 
-def row_smiles(ctx: ToolContext, session) -> str:
+def row_smiles(ctx: ViewerContext, session) -> str:
     """The bond orders of the pose the viewer shows, from its row's molecule; "" where there
     is no pose or the row has no molecule to give them."""
-    from ..rows import LIGAND_COLUMN, mol_of
+    from ..rows import mol_of
 
     if session.pose is None or session.pose_row is None:
         return ""
-    table = ctx.table
-    if LIGAND_COLUMN not in table or table.kind(LIGAND_COLUMN) != "structure":
-        return ""
-    (given,) = ctx.structure_inputs(LIGAND_COLUMN, [session.pose_row])
-    row_mol = mol_of(given)
+    row = ctx.bridge.row(session.pose_row)
+    row_mol = mol_of(row.ligand) if row is not None else None
     return "" if row_mol is None else Chem.MolToSmiles(Chem.RemoveHs(row_mol))
 
 
@@ -212,7 +210,7 @@ def from_selection(held: Pocket, *, name: str) -> Hypothesis | str:
     return found
 
 
-def keep(ctx: ToolContext, protein: str, hypothesis: Hypothesis) -> str:
+def keep(ctx: ViewerContext, protein: str, hypothesis: Hypothesis) -> str:
     """Keep *hypothesis* with the document and show it: the message for the status bar."""
     from chemsuite.core.wording import plural
 
@@ -223,7 +221,7 @@ def keep(ctx: ToolContext, protein: str, hypothesis: Hypothesis) -> str:
     return f"Built {kept.name} ({plural(len(kept.hypothesis.features), 'feature')})"
 
 
-def add_feature(ctx: ToolContext, id: str, kind: str) -> bool:
+def add_feature(ctx: ViewerContext, id: str, kind: str) -> bool:
     """Put one feature of *kind* where the viewer's selection is, in the frame of the
     pharmacophore's own protein (the panel's Add Feature)."""
     from ..tool import macromolecule_workspace
@@ -249,7 +247,7 @@ def add_feature(ctx: ToolContext, id: str, kind: str) -> bool:
     return store.add_feature(id, Feature.make(kind, center)) is not None
 
 
-def open_pharmacophores(ctx: ToolContext, state: dict | None = None):
+def open_pharmacophores(ctx: ViewerContext, state: dict | None = None):
     """Open the Pharmacophores panel, docked beside the pocket, with the annotation points of
     every visible ligand to place features on by hand; or bring the open one up to date
     (Ligand ▸ Pharmacophores)."""
@@ -264,7 +262,7 @@ def open_pharmacophores(ctx: ToolContext, state: dict | None = None):
     def listed() -> list:
         """Those of proteins the document still holds: one whose protein was removed is kept,
         so an undo brings it back with its protein, but it is not listed meanwhile."""
-        here = set(ctx.table.assets)
+        here = set(ctx.store.assets)
         return [one for one in store if one.protein in here]
 
     panel = ctx.find_panel(PharmacophorePanel.tool_id)
@@ -326,7 +324,7 @@ def open_pharmacophores(ctx: ToolContext, state: dict | None = None):
     return panel
 
 
-def build(ctx: ToolContext):
+def build(ctx: ViewerContext):
     """The panel's Build…: a whole pharmacophore at once, from the pocket, the ligand or the
     part of it picked."""
     from .pharmacophore_dialog import open_pharmacophore_dialog
@@ -334,7 +332,7 @@ def build(ctx: ToolContext):
     return open_pharmacophore_dialog(ctx)
 
 
-def light(ctx: ToolContext, chosen: Sequence[tuple[str, int]]) -> bool:
+def light(ctx: ViewerContext, chosen: Sequence[tuple[str, int]]) -> bool:
     """Light the features *chosen* names in the pocket (the panel's selection); False when the
     viewer is not open."""
     viewer = viewer_panel(ctx)
@@ -344,18 +342,18 @@ def light(ctx: ToolContext, chosen: Sequence[tuple[str, int]]) -> bool:
     return True
 
 
-def viewer_panel(ctx: ToolContext):
-    """The open viewer, or None. Found without ``find_panel``, which brings its window
-    forward: choosing a row must not throw the viewer over whatever is in front."""
+def viewer_panel(ctx: ViewerContext):
+    """The open viewer, or None. Its window is not brought forward: choosing a row must not
+    throw the viewer over whatever is in front."""
     from chemsuite.macromolecule.ui.panel import MacromoleculePanel
 
-    for panel in ctx.parent.panels:
-        if isinstance(panel, MacromoleculePanel):
-            return panel
-    return None
+    from ..tool import TOOL_ID
+
+    panel = ctx.find_panel(TOOL_ID, front=False)
+    return panel if isinstance(panel, MacromoleculePanel) else None
 
 
-def restore_pharmacophores(ctx: ToolContext, state: dict):
+def restore_pharmacophores(ctx: ViewerContext, state: dict):
     """Reopen the panel with the document (the hypotheses were saved with the protein
     workspace), annotating as it was left."""
     return open_pharmacophores(ctx, state)

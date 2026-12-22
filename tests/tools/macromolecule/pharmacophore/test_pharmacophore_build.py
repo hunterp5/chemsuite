@@ -22,10 +22,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.pharmacophore import model as m
 from chemsuite.tools.macromolecule import tool
+from chemsuite.tools.macromolecule.context import ViewerContext
 from chemsuite.tools.macromolecule.pharmacophore import pharmacophore
 from chemsuite.tools.macromolecule.pharmacophore.pharmacophore_dialog import (
     LIGAND,
@@ -33,7 +32,7 @@ from chemsuite.tools.macromolecule.pharmacophore.pharmacophore_dialog import (
     SELECTION,
     PharmacophoreDialog,
 )
-from tests.gui import gui
+from tests.gui import gui, viewer_context
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[3] / "data" / "protein"
@@ -45,7 +44,7 @@ def pocket(window, qtbot, monkeypatch):
     from chemsuite.app.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    ctx = ToolContext(window, VIEWER)
+    ctx = viewer_context(window)
     job = tool.open_protein(ctx, [str(DATA / "3htb.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     session = tool.macromolecule_workspace(ctx).session()
@@ -56,7 +55,7 @@ def pocket(window, qtbot, monkeypatch):
     return ctx
 
 
-def _dialog(ctx: ToolContext, source: str) -> PharmacophoreDialog:
+def _dialog(ctx: ViewerContext, source: str) -> PharmacophoreDialog:
     dialog = PharmacophoreDialog(ctx)
     dialog.source.set_value(source)
     return dialog
@@ -133,7 +132,7 @@ def test_the_dialog_says_what_is_missing_rather_than_building_nothing(window, mo
     from chemsuite.app.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    ctx = ToolContext(window, VIEWER)
+    ctx = viewer_context(window)
     assert pharmacophore.pocket(ctx) == "Open a protein in the viewer first"
     dialog = PharmacophoreDialog(ctx)
     assert dialog.problem() == "Open a protein in the viewer first"
@@ -182,10 +181,10 @@ def test_the_row_showing_its_own_3d_ligand_is_the_ligand_in_hand(pocket, qtbot) 
     s = session.display("3HTB").structure
     (residue,) = np.flatnonzero(s.res_name == "JZ4")[:1]
     mol = ligands.to_mol(s, int(residue)).mol  # the crystal ligand, as a row's own pose
-    pocket.add_rows({"Name": ["propylphenol"], PROTEIN_COLUMN: ["3HTB"],
-                     LIGAND_COLUMN: [Chem.MolToMolBlock(mol)]}, "Add",
-                    structures=(LIGAND_COLUMN,))  # fmt: skip
-    oid = int(pocket.table.oids[-1])
+    pocket.bridge.add_rows({"Name": ["propylphenol"], PROTEIN_COLUMN: ["3HTB"],
+                            LIGAND_COLUMN: [Chem.MolToMolBlock(mol)]}, "Add",
+                           structures=(LIGAND_COLUMN,))  # fmt: skip
+    oid = int(pocket.store.oids[-1])
     assert session.show_pose("3HTB", mol, oid)
     held = pharmacophore.pocket(pocket)
     assert not isinstance(held, str)

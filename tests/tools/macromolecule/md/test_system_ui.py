@@ -22,8 +22,6 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from chemsuite.app.document.tools import ToolContext
-from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.macromolecule.simulate import pipeline
 from chemsuite.macromolecule.simulate.spec import SPCE
 from chemsuite.macromolecule.workspace.md_runs import DONE
@@ -31,7 +29,7 @@ from chemsuite.macromolecule.workspace.md_systems import READY
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.md import simulate, system
 from chemsuite.tools.macromolecule.md.system import BuildSettings
-from tests.gui import gui
+from tests.gui import gui, viewer_context
 
 from .test_minimise_ui import fake, opened, prepare, wait  # noqa: F401 - fixtures
 from .test_simulate_ui import SHORT, dedicated  # noqa: F401 - the fixture
@@ -49,7 +47,7 @@ def test_settings_round_trip_through_what_the_record_keeps() -> None:
 
 
 def test_only_a_prepared_protein_is_built(opened, fake) -> None:  # noqa: F811
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     assert system.problem(ctx, "1CRN", BuildSettings()) == "Prepare 1CRN first"
     assert system.build_system(ctx, "1CRN", BuildSettings()) is None
     assert not tool.macromolecule_workspace(ctx).md_systems
@@ -63,7 +61,7 @@ def test_a_built_system_is_kept_with_the_document_and_simulated(
     tmp_path,
     monkeypatch,
 ) -> None:
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     prepare(opened, qtbot)
     monkeypatch.setenv("CHEMSUITE_CACHE_DIR", str(tmp_path))
     assert system.problem(ctx, "1CRN", CHOSEN) == ""
@@ -107,7 +105,7 @@ def test_a_system_built_from_another_version_of_its_protein_is_not_run(
     tmp_path,
     monkeypatch,
 ) -> None:
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     prepare(opened, qtbot)
     monkeypatch.setenv("CHEMSUITE_CACHE_DIR", str(tmp_path))
     wait(qtbot, system.build_system(ctx, "1CRN", BuildSettings()))
@@ -123,7 +121,7 @@ def test_a_system_built_from_another_version_of_its_protein_is_not_run(
 def test_a_system_of_a_protein_not_here_is_stale(opened) -> None:  # noqa: F811
     from chemsuite.macromolecule.workspace.md_systems import MdSystemRecord
 
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     assert system.stale(ctx, MdSystemRecord("k", "GONE", "nowhere", READY))
 
 
@@ -136,7 +134,7 @@ def test_a_built_system_s_box_and_solvent_are_drawn_from_the_systems_pane(
 ) -> None:
     from chemsuite.macromolecule.ui.md_systems import SystemsPanel
 
-    ctx = ToolContext(opened, VIEWER)
+    ctx = viewer_context(opened)
     prepare(opened, qtbot)
     monkeypatch.setenv("CHEMSUITE_CACHE_DIR", str(tmp_path))
     wait(qtbot, system.build_system(ctx, "1CRN", BuildSettings()))

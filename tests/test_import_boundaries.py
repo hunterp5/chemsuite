@@ -166,6 +166,23 @@ def test_the_workbench_reaches_the_table_only_through_the_bridge() -> None:
     assert not offenders, "the workbench reaches past its bridge:\n" + "\n".join(offenders)
 
 
+#: The viewer's modules that may know the table: the host and bridge it supplies, the entries in
+#: its menus, and the ligands its own tools ask for.
+TABLE_SIDE = ("table_host.py", "entries.py", "ligand_refs.py")
+
+
+def test_the_viewers_commands_know_the_table_only_as_a_bridge() -> None:
+    """The commands work through a ViewerContext and its Bridge, never a ToolContext or the
+    table itself: that is what lets the viewer become an application of its own."""
+    commands = PACKAGE / "tools" / "macromolecule"
+    paths = [p for p in sorted(commands.rglob("*.py")) if p.name not in TABLE_SIDE]
+    offenders = _offenders(paths, ("chemsuite.app.document", "chemsuite.app.table",
+                                   "chemsuite.core.table", "chemsuite.plotting"))  # fmt: skip
+    assert len(paths) > 40 and not offenders, "a viewer command reaches the table:\n" + "\n".join(
+        offenders
+    )
+
+
 def test_the_simulation_side_never_loads_the_engines_or_the_table() -> None:
     """chemsuite.macromolecule.simulate describes systems and talks to a worker in OpenMM's own
     interpreter: it never imports OpenMM or OpenFF (they are not in the app's interpreter), the

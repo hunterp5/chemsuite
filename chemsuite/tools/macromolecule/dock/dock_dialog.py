@@ -35,10 +35,8 @@ from PySide6.QtWidgets import (
     QSpinBox,
 )
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import (
     FIELD_WIDTH,
-    RowsChoice,
     Segmented,
     ToolDialog,
     inline,
@@ -52,9 +50,11 @@ from chemsuite.macromolecule.dock.box import PADDING, Box
 from chemsuite.macromolecule.structure.model import Structure
 from chemsuite.macromolecule.workspace.poses import MMGBSA
 
-from ..ligand_refs import LigandRef, ligand_mol, ligand_refs
+from ..context import ViewerContext
+from ..ligand_refs import LigandRef, mol_in, refs_in
 from ..prepare.prepare_dialog import included_of, proteins, shown_protein, structure_of
-from ..tool import dialog_parent, macromolecule_workspace
+from ..row_scope import LinkedRowsChoice
+from ..tool import ccd, dialog_parent, macromolecule_workspace
 from . import dock, flexres, gbsa
 
 #: where the search box comes from
@@ -101,7 +101,7 @@ _last = vina.Options()  # remembered for the session
 
 
 class DockDialog(ToolDialog):
-    def __init__(self, ctx: ToolContext) -> None:
+    def __init__(self, ctx: ViewerContext) -> None:
         super().__init__(dialog_parent(ctx), "Dock Ligands", guide="dock")
         self.ctx = ctx
         # before any field: refresh() keeps it up to date, and the fields set that going
@@ -130,8 +130,8 @@ class DockDialog(ToolDialog):
             "file ligands are docked without becoming rows.",
         )
         self.structure = QComboBox()
-        self.structure.addItems(ctx.structure_columns())
-        default = ctx.default_structure_column()
+        self.structure.addItems(ctx.bridge.structure_columns())
+        default = ctx.bridge.default_structure_column()
         if default:
             self.structure.setCurrentText(default)
         inputs.row(
@@ -140,7 +140,7 @@ class DockDialog(ToolDialog):
             help="A row whose structure has no 3D coordinates is given conformers first, as "
             "many as Conformers asks for.",
         )
-        self.rows = inputs.row("Rows", RowsChoice(ctx, "selected" if len(ctx.selection) else "all"))
+        self.rows = inputs.row("Rows", LinkedRowsChoice(ctx.bridge))
         self.text = QPlainTextEdit()
         self.text.setPlaceholderText("CCO ethanol")
         self.text.setTabChangesFocus(True)
@@ -274,7 +274,7 @@ class DockDialog(ToolDialog):
         self.where.changed.connect(lambda *_: self._update())
         self.text.textChanged.connect(lambda *_: self.refresh())
         self.path.textChanged.connect(lambda *_: self.refresh())
-        if not ctx.structure_columns():  # nothing to dock from the table
+        if not ctx.bridge.structure_columns():  # nothing to dock from the table
             self.where.set_value(dock.TEXT)
             self.where.set_enabled(dock.TABLE, False, "The table has no structure column.")
         self._update()
@@ -364,7 +364,7 @@ class DockDialog(ToolDialog):
         kept = self.control.currentData()
         self.control.clear()
         self.control.addItem("None", None)
-        for ref in ligand_refs(self.ctx):
+        for ref in refs_in(self.ctx.store.assets):
             if ref.protein == protein:
                 self.control.addItem(ref.label, ref)
         if isinstance(kept, LigandRef):  # the same ligand stays chosen where it is still there
@@ -425,7 +425,7 @@ class DockDialog(ToolDialog):
             return ""
         if not self.structure.currentText():
             return "There is no structure column"
-        if not len(self.rows.oids()):
+        if not self.rows.count():
             return "There are no rows to dock"
         return ""
 
@@ -453,7 +453,7 @@ class DockDialog(ToolDialog):
             return f"Dock {self._molecules():,} Molecules"
         if kind == dock.FILE:  # how many it holds is known only once the job has read it
             return "Dock File"
-        return f"Dock {len(self.rows.oids()):,} Rows"
+        return f"Dock {self.rows.count():,} Rows"
 
     # -- saving for the command line -----------------------------------------------------------
     def save_problem(self) -> str:
@@ -543,14 +543,14 @@ class DockDialog(ToolDialog):
         ref = self.control.currentData()
         if not isinstance(ref, LigandRef):
             return None
-        mol = ligand_mol(self.ctx, ref)
+        mol = mol_in(self.ctx.store.assets, ref, ccd(self.ctx, offline=True))
         return None if mol is None else dock.Control(ref.label, mol)
 
 
 class RescoreDialog(ToolDialog):
     """Score poses that already exist, where they stand."""
 
-    def __init__(self, ctx: ToolContext) -> None:
+    def __init__(self, ctx: ViewerContext) -> None:
         super().__init__(dialog_parent(ctx), "Rescore Poses", guide="rescore-poses")
         self.ctx = ctx
 
@@ -572,12 +572,12 @@ class RescoreDialog(ToolDialog):
         self.run_choice = QComboBox()
         inputs.row("Run", self.run_choice, help="Which of the protein's runs to score again.")
         self.structure = QComboBox()
-        self.structure.addItems(ctx.structure_columns())
-        default = ctx.default_structure_column()
+        self.structure.addItems(ctx.bridge.structure_columns())
+        default = ctx.bridge.default_structure_column()
         if default:
             self.structure.setCurrentText(default)
         inputs.row("Column", self.structure, help="Each one is scored exactly where it sits.")
-        self.rows = inputs.row("Rows", RowsChoice(ctx, "selected" if len(ctx.selection) else "all"))
+        self.rows = inputs.row("Rows", LinkedRowsChoice(ctx.bridge))
         self.inputs = inputs
 
         method = self.section("Method")
@@ -665,7 +665,7 @@ class RescoreDialog(ToolDialog):
         if self._from_table():
             if not self.structure.currentText():
                 return "There is no structure column"
-            if not len(self.rows.oids()):
+            if not self.rows.count():
                 return "There are no rows to score"
         elif not self._kept():
             return "This protein has no docked poses: dock into it first (Simulation ▸ Dock…)"
@@ -675,7 +675,7 @@ class RescoreDialog(ToolDialog):
 
     def verb(self) -> str:
         if self._from_table():
-            return f"Rescore {len(self.rows.oids()):,} Rows"
+            return f"Rescore {self.rows.count():,} Rows"
         return f"Rescore {len(self._kept()):,} Poses"
 
     def run(self):
@@ -709,9 +709,9 @@ def _number(low: float, high: float, value: float = 0.0) -> QDoubleSpinBox:
     return field
 
 
-def open_dock(ctx: ToolContext):
+def open_dock(ctx: ViewerContext):
     return ctx.show_dialog(DockDialog(ctx))
 
 
-def open_rescore(ctx: ToolContext):
+def open_rescore(ctx: ViewerContext):
     return ctx.show_dialog(RescoreDialog(ctx))

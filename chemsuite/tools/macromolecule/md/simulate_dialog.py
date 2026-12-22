@@ -21,9 +21,9 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QComboBox
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.widgets.dialogs import ToolDialog
 
+from ..context import ViewerContext
 from ..prepare.prepare_dialog import proteins, shown_protein
 from ..tool import dialog_parent, macromolecule_workspace
 from . import simulate
@@ -34,7 +34,7 @@ DEFAULTS = ""
 
 
 class SimulateDialog(ToolDialog):
-    def __init__(self, ctx: ToolContext, system: str | None = None) -> None:
+    def __init__(self, ctx: ViewerContext, system: str | None = None) -> None:
         super().__init__(dialog_parent(ctx), "Simulate", guide="simulate")
         self.ctx = ctx
         self.systems = macromolecule_workspace(ctx).md_systems
@@ -112,6 +112,6 @@ class SimulateDialog(ToolDialog):
         super().done(result)
 
 
-def open_simulate(ctx: ToolContext, system: str | None = None):
+def open_simulate(ctx: ViewerContext, system: str | None = None):
     """Open the Simulate dialog, the built system *system* chosen if given."""
     return ctx.show_dialog(SimulateDialog(ctx, system))

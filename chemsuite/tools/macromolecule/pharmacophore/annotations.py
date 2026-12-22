@@ -41,13 +41,14 @@ from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QMenu
 from rdkit import Chem
 
-from chemsuite.app.document.tools import ToolContext
 from chemsuite.macromolecule.chem import ligands
 from chemsuite.macromolecule.chem.interactions import METALS
 from chemsuite.macromolecule.look import pharmacophore as looks
 from chemsuite.macromolecule.structure.model import Structure
 from chemsuite.pharmacophore.annotate import SAME_PLACE, Annotation, annotate, near_metals
 from chemsuite.pharmacophore.model import FROM_MANUAL, Feature, Hypothesis
+
+from ..context import ViewerContext
 
 
 @dataclass(frozen=True)
@@ -75,7 +76,7 @@ class Annotator:
     """The annotation points of the open Pharmacophores panel: shown in the viewer, kept up to
     date with it, and turned into features when clicked."""
 
-    def __init__(self, ctx: ToolContext, chosen: Callable[[], list[str]],
+    def __init__(self, ctx: ViewerContext, chosen: Callable[[], list[str]],
                  choose: Callable[[str], None]) -> None:  # fmt: skip
         self.ctx = ctx
         self._chosen = chosen  # the pharmacophores chosen in the panel, by id
@@ -101,7 +102,7 @@ class Annotator:
             for event in (session.proteinsChanged, session.sceneChanged, session.focusChanged,
                           session.edited):  # fmt: skip
                 self._stops.append(event.connect(self.refresh))
-        self._stops.append(self.ctx.watch_current(lambda *_: self.refresh()))
+        self._stops.append(self.ctx.bridge.watch_current(lambda *_: self.refresh()))
         pharmacophores = workspace.pharmacophores
         self._stops.append(pharmacophores.changed.connect(self.relight))
         self.refresh()
@@ -214,7 +215,7 @@ class Annotator:
             else:
                 residues = ligands.ligand_residues(s).tolist()
                 smiles, protein = "", shown.id
-            if protein not in self.ctx.table.assets:
+            if protein not in self.ctx.store.assets:
                 continue
             for residue in residues:
                 span = s.atoms_of(residue)
@@ -342,11 +343,11 @@ def _metals(displays) -> np.ndarray:
     return np.concatenate(found)
 
 
-def viewer_opened(ctx: ToolContext) -> None:
+def viewer_opened(ctx: ViewerContext) -> None:
     """A viewer opened (or reopened with the document): the open Pharmacophores panel's points
     go onto it, since no session event says so."""
     for annotator in list(_OPEN.values()):
-        if annotator.ctx.parent is ctx.parent:
+        if annotator.ctx.same_document(ctx):
             annotator.refresh()
 
 

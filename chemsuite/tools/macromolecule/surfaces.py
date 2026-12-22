@@ -24,10 +24,10 @@ import numpy as np
 from . import tool
 
 if TYPE_CHECKING:
-    from chemsuite.app.document.tools import ToolContext
+    from .context import ViewerContext
 
 
-def open_surfaces(ctx: ToolContext):
+def open_surfaces(ctx: ViewerContext):
     """Open the Surfaces pane beside the viewer, or bring the open one forward."""
     from chemsuite.macromolecule.ui.panel import MacromoleculePanel
     from chemsuite.macromolecule.ui.surfaces import SurfacesPanel
