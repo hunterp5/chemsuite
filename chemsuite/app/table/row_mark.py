@@ -58,7 +58,9 @@ def paint_row_mark(view: QTableView, row: int, *, closed: bool = True) -> None:
     """Draw the mark over display *row* in *view*'s viewport (after the cells are painted).
 
     A frozen-columns overlay leaves the outline open on the right (*closed* False), where the
-    rest of the row carries on in the table beside it.
+    rest of the row carries on in the table beside it. The outline's ends are the row's own, out
+    of sight when they are scrolled away: scrolling moves what is drawn, so ends kept at the
+    viewport's edges would be left behind as stripes.
     """
     if row < 0:
         return
@@ -66,10 +68,12 @@ def paint_row_mark(view: QTableView, row: int, *, closed: bool = True) -> None:
     viewport = view.viewport()
     if height <= 0 or top + height < 0 or top > viewport.height():
         return
-    right = view.horizontalHeader().length() - view.horizontalOffset()  # the last column's edge
-    rect = QRect(0, top, min(right, viewport.width()), height)
-    if rect.width() <= 0:
+    left = -view.horizontalOffset()  # the first column's edge, and the last one's
+    right = left + view.horizontalHeader().length()
+    if right <= 0:
         return
+    left, right = max(left, -2 * OUTLINE), min(right, viewport.width() + 2 * OUTLINE)
+    rect = QRect(left, top, right - left, height)
     color = view.palette().highlight().color()
     tint = QColor(color)
     tint.setAlphaF(TINT)
