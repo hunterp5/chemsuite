@@ -48,6 +48,8 @@ from chemsuite.plotting.data import shown_oids
 from .bridge import Bridge, Cell, LinkedLigand, MoveLinked, Plot, RowChange, RowCounts, Stop
 from .context import ViewerContext
 from .follow import TableRow
+from .link import BridgeClosed
+from .remote import near_table
 from .rows import (
     FRAME_COLUMN,
     LIGAND_COLUMN,
@@ -86,7 +88,8 @@ class LinkedSession(LinkedDocument):
         self._tools = tools
         self._link = str(saved.get("path") or "") if isinstance(saved, dict) else ""
         self.revision = 0
-        rows = TableRow(TableBridge(tools))
+        self._bridge = near_table(TableBridge(tools))
+        rows = TableRow(self._bridge)
         found, path = self._read()
         self.document = ViewerDocument(
             relabel=rows.relabel, count_named=rows.naming, found=found, path=path
@@ -133,6 +136,7 @@ class LinkedSession(LinkedDocument):
 
     def close(self) -> None:
         self.document.close()
+        self._bridge.link.close()
 
 
 def viewer_document(tools: ToolContext) -> ViewerDocument:
@@ -145,7 +149,7 @@ class TableHost(ViewerContext):
 
     def __init__(self, tools: ToolContext) -> None:
         self._tools = tools  # one for all: it knows which job's results are being applied
-        self._bridge = TableBridge(tools)
+        self._bridge = near_table(TableBridge(tools))
 
     # -- the document -------------------------------------------------------------------------
     @property
@@ -259,10 +263,18 @@ class TableHost(ViewerContext):
 
 
 class TableBridge(Bridge):
-    """The open table, as the viewer knows it."""
+    """The open table, as the viewer knows it: that document's only. Once another one is open in
+    the window, nothing here reads or writes it."""
 
     def __init__(self, tools: ToolContext) -> None:
-        self._tools = tools
+        self._context = tools
+        self._opened = tools.table
+
+    @property
+    def _tools(self) -> ToolContext:
+        if self._context.table is not self._opened:
+            raise BridgeClosed("The table's document was closed")
+        return self._context
 
     @property
     def _table(self) -> Table:
@@ -469,11 +481,11 @@ class TableBridge(Bridge):
 
     # -- the table's window -------------------------------------------------------------------
     def show(self) -> None:
-        window = self._tools.parent
+        window = self._context.parent
         if window.isMinimized():
             window.showNormal()
         window.raise_()
         window.activateWindow()
 
     def tell(self, text: str) -> None:
-        self._tools.tell_table(text)
+        self._context.tell_table(text)

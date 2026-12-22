@@ -929,8 +929,13 @@ bridge that only passes information back and forth.
     document, so a `.cspx` opened by itself does not bring its panels back: for S5.
   - **S3: dropped 2026-12-22.** No reading of proteins in old `.csd` files: chemsuite has no users
     yet, so old session formats need no support (the user's decision).
-  - **S4: messages.** The `Bridge` over a local, current-user-only socket (`QLocalSocket`):
-    versioned, no pickles, sizes and fields checked on arrival.
+  - **S4, done 2026-12-22: messages.** Everything that crosses the bridge, either way, is a
+    versioned message (`messages.py`, `link.py`, `remote.py`): no pickles, sizes and types checked
+    on arrival. The app passes them within its one program; `local_socket.py` carries them between
+    two of this user's programs, tested with a real second process, and is not opened by the app
+    before S5. Nothing changed for the user. Not messages yet, for S5: opening the linked session,
+    its save question and its file's path (`LinkedSession`), starting the other program, saying
+    that it has gone, and coming back to it.
   - **S5: two programs.** `chemsuite-viewer`, with its own start-up, Settings pages and log
     file; memory measured before the one-process path goes.
   - **S6: the common library.** Shared `app` code moves to `chemsuite/ui`, the viewer's commands

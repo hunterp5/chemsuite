@@ -38,7 +38,7 @@ the file instead.
   an `AssetHost` (`core/assets.py`) and the current row through the `LinkedRow` they are handed.
   `macromolecule/ui` never imports `app.document`, `app.table` or a tool. The viewer's
   commands (`tools/macromolecule`) take a `ViewerContext` and reach the table only through its
-  `Bridge`, plain values alone; `table_host.py` there is the one place that knows both.
+  `Bridge`, plain values alone, which cross as checked messages (`messages.py`, `remote.py`); `table_host.py` there is the one place that knows both.
 - **State that lives with the document, not a window,** is a document part
   (`ToolContext.document_part`, `app/document/workspace.py`): saved under its own key whether or
   not the tool's window is open, with a `revision` for "needs saving".

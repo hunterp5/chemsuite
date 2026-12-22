@@ -19,40 +19,48 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
 
 from rdkit import Chem
 
 from chemsuite.app.document.tools import ToolContext
 from chemsuite.core.assets import Asset
+from chemsuite.core.mols import mol_from_blob, mol_to_blob
 from chemsuite.macromolecule.chem import ligands
 from chemsuite.macromolecule.structure import store
 from chemsuite.macromolecule.structure.components import CcdCache
 
+from .bridge import LigandRef, ViewerBridge
+from .remote import near_viewer
 from .table_host import viewer_document
 from .tool import KIND
 
 
-@dataclass(frozen=True)
-class LigandRef:
-    protein: str  # the protein asset's id
-    protein_name: str
-    label: str  # the residue, as ``A/ATP 355``
+class ViewerLigands(ViewerBridge):
+    """The ligands of the viewer beside a table."""
 
-    @property
-    def title(self) -> str:
-        return f"{self.protein_name} ▸ {self.label}"
+    def __init__(self, ctx: ToolContext) -> None:
+        self._tools = ctx
+
+    def ligand_refs(self) -> list[LigandRef]:
+        return refs_in(viewer_document(self._tools).store.assets)
+
+    def ligand(self, protein: str, label: str) -> bytes | None:
+        ccd = CcdCache(self._tools.cache_folder("ccd"), offline=True)
+        found = mol_in(
+            viewer_document(self._tools).store.assets, LigandRef(protein, "", label), ccd
+        )
+        return mol_to_blob(found) if found is not None else None
 
 
 def ligand_refs(ctx: ToolContext) -> list[LigandRef]:
     """Every ligand of every protein in the viewer, in order."""
-    return refs_in(viewer_document(ctx).store.assets)
+    return near_viewer(ViewerLigands(ctx)).ligand_refs()
 
 
 def ligand_mol(ctx: ToolContext, ref: LigandRef) -> Chem.Mol | None:
     """The ligand's heavy atoms in their pose; None if the protein or the ligand has gone."""
-    ccd = CcdCache(ctx.cache_folder("ccd"), offline=True)
-    return mol_in(viewer_document(ctx).store.assets, ref, ccd)
+    blob = near_viewer(ViewerLigands(ctx)).ligand(ref.protein, ref.label)
+    return mol_from_blob(blob) if blob is not None else None
 
 
 def refs_in(assets: Mapping[str, Asset]) -> list[LigandRef]:

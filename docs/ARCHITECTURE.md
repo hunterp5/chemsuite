@@ -116,6 +116,15 @@ is usually better than an exemption.
   (`tools/macromolecule/table_host.py`), a `LinkedDocument` part that saves only the session file's
   path and asks about unsaved changes when the table closes; rows name a protein in their
   `Protein` column. A change to both sides is a step in each.
+- **The bridge is messages** (`tools/macromolecule`): `bridge.py` declares what the viewer may ask
+  of the table (`Bridge`) and the table of the viewer (`ViewerBridge`), and its annotations are
+  what every message is checked against. `messages.py` writes and reads the bytes (JSON, raw
+  arrays, never a pickle), `link.py` is one end of a connection, `remote.py` lists what a peer can
+  reach. Each call waits for its answer; an end that waits still answers calls that only read and
+  keeps changes for afterwards, so whatever the table asks of the viewer must only read. Within
+  one program `loopback` carries the same bytes: never wait on a socket whose other end is on the
+  same thread. A new method needs its entry in `remote.py`, and `VERSION` goes up when a message
+  changes.
 - **The Protein Workbench is a subproject** (`chemsuite/macromolecule`), so it can grow on its own and
   later open without a table: Qt-free `structure` (the arrays, files, bonds, selections),
   `chem` (ligands, poses, interactions) and `look` (displays, scenes, meshes), and the Qt

@@ -18,24 +18,31 @@
 The viewer is on the way to being an application of its own (``docs/ROADMAP.md`` §7.0l), so
 its commands know the table only as a :class:`Bridge`. Nothing live crosses one: no table, no
 column, no window, only ids, text, numbers, molecules as stored bytes or text, and the small
-frozen classes here. That is what lets a bridge become messages between two programs.
-
+frozen classes here. It crosses as messages (:mod:`.messages`, :mod:`.remote`), within one program
+as between two, and these protocols' annotations are what each message is checked against.
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Protocol
+from typing import Annotated, Any, Protocol
 
 import numpy as np
 
+from .messages import Array, value
+
 #: a molecule as the table stores it: a blob, text not parsed yet, or None for a blank cell
 Cell = bytes | str | None
+#: rows, by id
+Ids = Annotated[np.ndarray, Array("iu", (None,))]
+#: a move in space: a 4 x 4 matrix
+Transform = Annotated[np.ndarray, Array("f", (4, 4))]
 #: stops what a ``watch_*`` started
 Stop = Callable[[], None]
 
 
+@value
 @dataclass(frozen=True)
 class LinkedLigand:
     """A row as the viewer reads it: the protein it names, which ligand, and its own pose."""
@@ -49,6 +56,7 @@ class LinkedLigand:
     frame: int | None = None  # and the frame there, from 0
 
 
+@value
 @dataclass(frozen=True)
 class RowCounts:
     """How many rows each scope holds now."""
@@ -58,6 +66,7 @@ class RowCounts:
     selected: int = 0
 
 
+@value
 @dataclass(frozen=True)
 class Plot:
     """A plot to open with a table: its kind and its settings, by name."""
@@ -66,6 +75,7 @@ class Plot:
     spec: Mapping[str, Any] = field(default_factory=dict)
 
 
+@value
 @dataclass(frozen=True)
 class RemoveLinked:
     """The rows linked to *proteins* go."""
@@ -73,16 +83,45 @@ class RemoveLinked:
     proteins: tuple[str, ...]
 
 
+@value
 @dataclass(frozen=True, eq=False)
 class MoveLinked:
     """The 3D ligands of the rows linked to each protein move with it: ``(protein, 4 x 4
     transform)`` pairs."""
 
-    moved: tuple[tuple[str, np.ndarray], ...]
+    moved: tuple[tuple[str, Transform], ...]
 
 
 #: what an edit of the viewer's does to the rows linked to its proteins
 RowChange = RemoveLinked | MoveLinked
+
+
+@value
+@dataclass(frozen=True)
+class LigandRef:
+    """A ligand of one of the viewer's proteins."""
+
+    protein: str  # the protein's id
+    protein_name: str
+    label: str  # the residue, as ``A/ATP 355``
+
+    @property
+    def title(self) -> str:
+        return f"{self.protein_name} ▸ {self.label}"
+
+
+class ViewerBridge(Protocol):
+    """The viewer, as far as the table knows it. Everything here only reads: the table may ask
+    while the viewer waits for it."""
+
+    def ligand_refs(self) -> list[LigandRef]:
+        """Every ligand of every protein in the viewer, in order."""
+        ...
+
+    def ligand(self, protein: str, label: str) -> bytes | None:
+        """The ligand *label* of *protein*, its heavy atoms in their pose, as a stored molecule;
+        None if either has gone."""
+        ...
 
 
 class Bridge(Protocol):
@@ -150,11 +189,11 @@ class Bridge(Protocol):
         """Call *callback* when the rows, the filters or the selection change."""
         ...
 
-    def ids(self, scope: str) -> np.ndarray:
+    def ids(self, scope: str) -> Ids:
         """The rows in *scope*: ``all``, ``shown`` or ``selected``."""
         ...
 
-    def ligands(self, column: str, ids: np.ndarray) -> list[tuple[str, Cell]]:
+    def ligands(self, column: str, ids: Ids) -> list[tuple[str, Cell]]:
         """What each of *ids* is called and the structure *column* holds for it, in order."""
         ...
 
@@ -165,9 +204,7 @@ class Bridge(Protocol):
         """Append rows, the columns named in *structures* holding molecules."""
         ...
 
-    def write_columns(
-        self, ids: np.ndarray, columns: Mapping[str, Sequence[object]], label: str
-    ) -> None:
+    def write_columns(self, ids: Ids, columns: Mapping[str, Sequence[object]], label: str) -> None:
         """Write *columns* over the rows *ids*, replacing columns of those names."""
         ...
 
