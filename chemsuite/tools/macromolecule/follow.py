@@ -90,7 +90,7 @@ class TableRow:
             return True
         pose = self._pose(oid)
         if pose is not None and (residue < 0 or not poses.same_pose(
-                shown.structure, residue, pose, shown.active, shown.model)):  # fmt: skip
+                shown.structure, residue, pose, shown.included, shown.model)):  # fmt: skip
             session.set_visible(protein, True)
             return session.show_pose(protein, pose, oid)
         if residue < 0:

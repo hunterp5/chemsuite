@@ -38,7 +38,17 @@ import numpy as np
 from chemsuite.molview.elements import vdw_radii
 from chemsuite.molview.geometry import ALL_H, NO_H, POLAR_H
 
-from ..structure.model import ADDITIVE, AMINO, AROMATIC, GLYCAN, ION, LIGAND, NUCLEIC, Structure
+from ..structure.model import (
+    ADDITIVE,
+    AMINO,
+    AROMATIC,
+    GLYCAN,
+    ION,
+    LIGAND,
+    NUCLEIC,
+    WATER,
+    Structure,
+)
 
 HIDDEN = 0
 WIRE = 1
@@ -102,6 +112,18 @@ class Geometry:
 SITE = 5.0
 
 
+def kind_styles(structure: Structure) -> np.ndarray:
+    """The style each atom is shown in when it is shown at all, by what it is: a polymer as
+    wire, a ligand, additive or glycan as sticks, an ion or water as ball and stick. What an
+    eye in the structures list draws a part in when nothing of it was drawn."""
+    kind = structure.atom_kind
+    styles = np.full(structure.n_atoms, WIRE, np.uint8)
+    styles[kind == LIGAND] = STICK
+    styles[np.isin(kind, (ADDITIVE, GLYCAN))] = STICK
+    styles[np.isin(kind, (ION, WATER))] = BALL_AND_STICK
+    return styles
+
+
 def default_styles(
     structure: Structure, active: np.ndarray | None = None, cartoon: bool = False
 ) -> np.ndarray:
@@ -116,9 +138,8 @@ def default_styles(
         styles[polymer & binding_site(structure)] = STICK
     else:
         styles[polymer] = WIRE
-    styles[kind == LIGAND] = STICK
-    styles[kind == ION] = BALL_AND_STICK
-    styles[np.isin(kind, (ADDITIVE, GLYCAN))] = STICK
+    shown = np.isin(kind, (LIGAND, ION, ADDITIVE, GLYCAN))
+    styles[shown] = kind_styles(structure)[shown]
     styles[nonpolar_hydrogens(structure)] = HIDDEN
     if active is None:
         active = structure.active()

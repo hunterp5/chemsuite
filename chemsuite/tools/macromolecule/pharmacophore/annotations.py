@@ -221,12 +221,12 @@ class Annotator:
                 mine = np.arange(span.start, span.stop)[shown.active[span]]
                 if not len(mine) or not drawn[mine + offset].any():
                     continue
-                points = self._perceived(s, residue, shown.active, shown.model, smiles)
+                points = self._perceived(s, residue, shown.included, shown.model, smiles)
                 points = near_metals(points, metals)
                 if not points:
                     continue
                 label = str(s.residue_label(residue))
-                index = self._indices(s, residue, shown.active, shown.model, smiles)
+                index = self._indices(s, residue, shown.included, shown.model, smiles)
                 for point in points:
                     at = [index[a] for a in point.atoms if a in index]
                     names = " ".join(str(s.name[a]) for a in at[:3])

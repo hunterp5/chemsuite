@@ -118,7 +118,7 @@ def pocket(ctx: ToolContext) -> Pocket | str:
         protein=protein,
         structure=shown.structure,
         residue=int(shown.structure.residue_of[atoms[0]]),
-        active=shown.active,
+        active=shown.included,
         model=shown.model,
         smiles=smiles,
         selected=shown.selected & mine & shown.active,

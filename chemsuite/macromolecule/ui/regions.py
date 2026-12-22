@@ -52,6 +52,8 @@ from chemsuite.macromolecule.workspace.regions import (
     Record,
 )
 
+from . import eyes
+
 if TYPE_CHECKING:
     from .tree import StructureTree
 
@@ -306,26 +308,32 @@ def place_of(item: QTreeWidgetItem) -> Place | None:
 
 
 class RowDelegate(QStyledItemDelegate):
-    """Draws an annotation's residues in gray at the right of its row, where there is room."""
+    """Draws a row's eye at its right (:mod:`.eyes`), and an annotation's residues in gray
+    beside its name where there is room."""
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index) -> None:
         super().paint(painter, option, index)
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        behind = index.data(Qt.ItemDataRole.BackgroundRole)
+        chosen = behind is not None and behind.style() != Qt.BrushStyle.NoBrush
+        state = index.data(eyes.EYE)
+        kept = eyes.room() if isinstance(state, int) else 4
+        if isinstance(state, int):
+            eyes.paint(painter, option.rect, int(state), opt.palette, chosen)
         residues = index.data(RESIDUES)
         if not residues:
             return
-        opt = QStyleOptionViewItem(option)
-        self.initStyleOption(opt, index)
         style = opt.widget.style() if opt.widget is not None else QApplication.style()
         area = style.subElementRect(QStyle.SubElement.SE_ItemViewItemText, opt, opt.widget)
         metrics = QFontMetrics(opt.font)
         left = area.left() + metrics.horizontalAdvance(opt.text) + GAP
-        room = QRect(left, option.rect.top(), option.rect.right() - 4 - left, option.rect.height())
+        room = QRect(left, option.rect.top(), option.rect.right() - kept - left,
+                     option.rect.height())  # fmt: skip
         if room.width() < NARROW:
             return
         painter.save()
         painter.setFont(opt.font)
-        behind = index.data(Qt.ItemDataRole.BackgroundRole)
-        chosen = behind is not None and behind.style() != Qt.BrushStyle.NoBrush
         painter.setPen(
             opt.palette.color(QPalette.ColorRole.HighlightedText)
             if chosen
@@ -337,6 +345,10 @@ class RowDelegate(QStyledItemDelegate):
             metrics.elidedText(residues, Qt.TextElideMode.ElideRight, room.width()),
         )
         painter.restore()
+
+    def on_eye(self, tree: StructureTree, index, where: QPoint) -> bool:
+        """Whether *where* (in the viewport) is on the row's eye, if it has one."""
+        return index.data(eyes.EYE) is not None and eyes.at(tree, index, where)
 
     def on_swatch(self, tree: StructureTree, index, where: QPoint) -> bool:
         """Whether *where* (in the viewport) is on the row's swatch, or just beside it."""

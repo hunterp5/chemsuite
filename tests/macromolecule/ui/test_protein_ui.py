@@ -117,8 +117,8 @@ def test_hiding_a_protein_takes_it_out_of_the_scene(panel, table) -> None:
     session = panel.session
     both = session.scene.atom_offsets[-1]
     item = panel.tree.topLevelItem(1)
-    item.setCheckState(0, Qt.CheckState.Unchecked)
-    # the tree is not rebuilt under Qt's feet: the ticked item lives on (a crash on Linux)
+    panel.tree.press_eye(item)
+    # the list is not rebuilt under Qt's feet: the row whose eye was clicked lives on
     assert panel.tree.topLevelItem(1) is item
     assert not session.display("3HTB").visible
     assert session.scene.atom_offsets[-1] == both - structure("3htb.cif.gz").n_atoms

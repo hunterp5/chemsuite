@@ -2325,6 +2325,18 @@ own menus and the right-click menus:
     structures (and any rows deleted) back, looking as they did (without the residue
     groups' colors); the focus, saved selections, groups, residue groups, labels and measurements are not brought back.
   - Saving writes a temporary file first, so a save that fails leaves the old file as it was.
+- **Showing and including are two different things.** Every row of the structures list — a
+  group, a structure, a chain, a ligand, Ions, Waters, Additives, Glycans — has an **eye** at
+  its right that shows or hides it in the 3D view, and every *part* row also has a **box** at
+  its left that includes it in Prepare, Minimize and Dock or leaves it out. Hiding a chain to
+  see the pocket therefore never changes what a calculation reads, and leaving the waters out
+  of docking does not take them off the screen. Click an eye to show or hide; an eye half open
+  means only some of that part is drawn, and clicking it draws the rest. **Show** and **Hide**
+  in the row's right-click menu do the same. What is hidden is saved with the document, as
+  colors and styles are, and is not an undo step; leaving a part out is an undoable edit.
+  Hidden atoms are not clicked on in the view, the **Select** menu's picks pass over them, and
+  they draw no interactions or labels. A file's waters are not drawn when it opens, so their
+  eye starts shut; opening it draws them as balls and sticks.
 - **The structures list:** right-click a structure for **Rename…** (the name shown; the ID the
   table's rows link to stays), **Duplicate** (a copy, `name-copy`, looking the same and keeping
   its preparation record) and **Delete…** (or press Delete). When ligand rows in the table name
@@ -2338,14 +2350,16 @@ own menus and the right-click menus:
   name in that menu moves them into an existing group, and **Remove from Group** takes them
   out. You can also drag a structure: dropped on a group, or on a structure or part in one, it
   moves into that group; dropped on a structure in no group, or on empty space, it leaves its
-  group. A structure is in one group at most. A group's box shows or hides all its structures
-  (half-ticked when only some are shown); clicking it selects them all, and double-clicking
-  also frames them. Right-click a group for **Rename…** and **Ungroup**, which leaves its
+  group. A structure is in one group at most. A group's eye shows or hides all its structures
+  (half open when only some are shown, and a click then shows them all); clicking the row
+  selects them all, and double-clicking also frames them. Right-click a group for
+  **Rename…** and **Ungroup**, which leaves its
   structures in the list. A duplicate, or a copy made by Prepare or Minimize, joins its
   source's group. Groups are saved with the document and in session files; they are not
   undo steps, as showing and hiding are not.
 - **Parts of a structure:** right-click a chain, a ligand or a group (Ions, Waters, Additives,
   Glycans) under a structure to act on that part alone, each one undoable step:
+  - **Show** and **Hide** draw that part or take it off the screen, as its eye does.
   - **Rename…** renames a chain or a ligand (not a group).
   - **Duplicate** adds a copy in the same place: a ligand, ion, water or additive is copied
     into its own chain, numbered on from the chain's last residue; a chain's polymer is copied
@@ -2372,9 +2386,11 @@ own menus and the right-click menus:
   `[O-]`, not `O`). A ligand with no such form to read — one bonded to the protein, or an
   unprepared one — copies as its heavy-atom structure instead.
 - **Including and leaving out parts:** each chain, ligand and group has a box. Untick it to
-  leave that part out of calculations: it is no longer drawn or selectable, and Prepare,
-  Minimize and Dock run without it. It stays in the structure, and ticking the box brings it
-  back. A box is half-ticked when only some of the part is left out. Prepare and Minimize carry
+  leave that part out of calculations: Prepare, Minimize and Dock run without it. It stays in
+  the structure and stays on the screen — its name is grayed in the list to say it is left out
+  — and ticking the box brings it back into the work. To take it off the screen as well, shut
+  its eye. A box is half-ticked when only some of the part is left out. Prepare and
+  Minimize carry
   a part left out into their results (**X-prep**, **X-min**, or the protein prepared in place)
   exactly as it was, with no hydrogens added and not moved, and still left out; their report
   ends with a **Left out** line naming it. Include it later and it needs preparing. Dock
@@ -2467,8 +2483,9 @@ pocket and interactions, and the ligand of the file it stands in for faded besid
 comparison. Editing the current row's ligand updates the pose at once. The pose is not saved
 with the viewer; making the row current brings it back.
 
-**The viewer.** The structures list (tick a protein to show or hide it, a chain, ligand or group
-to include it in calculations; click a chain or ligand to select it) beside the 3D view, the gap
+**The viewer.** The structures list (an eye at the right of every row shows or hides it, a
+part's box at the left includes it in calculations; click a chain or ligand to select it)
+beside the 3D view, the gap
 between them dragged to resize as every gap in the window is. Clicking the **Structures** header
 hides the list and gives its width to the 3D view; a click anywhere on the thin strip left at the
 window's edge brings it back, as **View ▸ Panels ▸ Structures List** does. Whether it is hidden is

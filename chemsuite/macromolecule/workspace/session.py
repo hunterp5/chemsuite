@@ -195,7 +195,7 @@ class WorkbenchSession:
             )  # assets are immutable: the same payload (renamed, parts left out) needs no new one
             if current is not None and same:
                 current.name = asset.name
-                current.set_excluded(parts.excluded(asset.meta, current.structure))
+                _leave_out(current, parts.excluded(asset.meta, current.structure))
                 new.append(current)
                 continue
             structure = structure_of(asset.payload)
@@ -209,7 +209,7 @@ class WorkbenchSession:
                 replaced = True
             elif old:  # a new protein: the interaction types drawn are the menu's, for all
                 shown.hidden_kinds = next(iter(old.values())).hidden_kinds
-            shown.set_excluded(parts.excluded(asset.meta, structure))
+            _leave_out(shown, parts.excluded(asset.meta, structure))
             new.append(shown)
         self._swap_sources(old, new, assets)
         here = {asset.id for asset in assets}
@@ -954,6 +954,16 @@ class WorkbenchSession:
             self._pending[copy] = shown.state()
             self.surfaces.follow(source, copy)
             self.residue_groups.follow(source, copy)
+
+
+def _leave_out(shown: displays.Display, excluded: np.ndarray) -> None:
+    """Leave *excluded* out of calculations. A display from a document or session file written
+    before parts had their own eyes is also hidden there, so it opens as it was saved: leaving
+    a part out hid it then."""
+    shown.set_excluded(excluded)
+    if not shown.hidden_saved:
+        shown.hidden_saved = True
+        shown.set_hidden(excluded)
 
 
 def _labels(data) -> list[tuple[str, int, str]]:

@@ -22,6 +22,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QMenu
 
 from chemsuite.core.table import Table
+from chemsuite.macromolecule.ui import eyes
 from chemsuite.macromolecule.workspace import groups
 
 from .test_protein_ui import add_protein
@@ -70,27 +71,29 @@ def test_new_group_gathers_the_protein_and_those_with_atoms_selected(panel, monk
     assert _tops(panel) == ["1ATP", "Crambins"]
     folder = tree.folder("Crambins")
     assert [folder.child(k).text(0) for k in range(folder.childCount())] == ["1CRN", "2CRN"]
-    assert folder.isExpanded() and folder.checkState(0) == Qt.CheckState.Checked
+    assert folder.isExpanded() and eyes.state_of(folder) == eyes.ALL
     assert folder.child(0).childCount()  # a protein in a group keeps its chains and ligands
     # the group's menu, and the protein's
-    assert set(_actions(tree.menu_for(folder))) == {"Rename…", "Ungroup"}
+    assert set(_actions(tree.menu_for(folder))) == {"Show", "Hide", "Rename…", "Ungroup"}
     assert _group_menu(panel, "1ATP")["Crambins"].isEnabled()
     assert not _group_menu(panel, "1ATP")["Remove from Group"].isEnabled()  # not in a group
     assert _group_menu(panel, "1CRN")["Remove from Group"].isEnabled()
 
 
-def test_a_groups_box_shows_and_hides_its_proteins(panel) -> None:
+def test_a_groups_eye_shows_and_hides_its_proteins(panel) -> None:
     tree = panel.tree
     groups.make(panel.session, "Crambins", ["1CRN", "2CRN"])
     folder = tree.folder("Crambins")
-    folder.setCheckState(0, Qt.CheckState.Unchecked)
+    tree.press_eye(folder)
     assert [d.visible for d in panel.session.displays] == [True, False, False]
-    assert folder.child(0).checkState(0) == Qt.CheckState.Unchecked
-    folder.child(1).setCheckState(0, Qt.CheckState.Checked)  # one shown again: partly ticked
-    assert folder.checkState(0) == Qt.CheckState.PartiallyChecked
+    assert eyes.state_of(folder.child(0)) == eyes.NONE
+    tree.press_eye(folder.child(1))  # one shown again: the group's eye is half open
+    assert eyes.state_of(folder) == eyes.SOME
     assert panel.session.display("2CRN").visible
     tree.reload()
-    assert tree.folder("Crambins").checkState(0) == Qt.CheckState.PartiallyChecked
+    assert eyes.state_of(tree.folder("Crambins")) == eyes.SOME
+    tree.press_eye(tree.folder("Crambins"))  # half open: a click shows them all
+    assert [d.visible for d in panel.session.displays] == [True, True, True]
 
 
 def test_clicking_a_group_selects_its_shown_proteins(panel) -> None:

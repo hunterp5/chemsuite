@@ -117,6 +117,11 @@ class Display:
     played_saved: bool = field(default=True, init=False)
     #: a saved document's run to play once its frames are read: (run key, frame), or None
     wanted: tuple[str, int] | None = field(default=None, init=False)
+    #: whether the state this display took named the hidden atoms. False only for a document
+    #: or session file written before the eyes, where leaving a part out hid it: the session
+    #: then hides what that document left out, so it opens looking as it was saved
+    #: (:func:`..workspace.session._leave_out`), and nothing else reads this
+    hidden_saved: bool = field(default=True, init=False)
     styles: np.ndarray = field(init=False)
     cartoon: np.ndarray = field(init=False)  # bool per residue
     #: int64 per residue: its ribbon's own color as 0xRRGGBB, or -1 to follow its atoms'
@@ -125,9 +130,12 @@ class Display:
     selected: np.ndarray = field(init=False)  # bool per atom
     ghost: np.ndarray = field(init=False)  # bool per atom
     query: np.ndarray = field(init=False)  # bool per atom: whose interactions are shown
-    #: bool per atom: left out of calculations (the asset's meta, :mod:`..structure.parts`), so
-    #: not drawn or selected; their look is kept for when they are included again
+    #: bool per atom: left out of calculations (the asset's meta, :mod:`..structure.parts`).
+    #: It says nothing about the drawing: a part left out is still drawn and selectable
     excluded: np.ndarray = field(init=False)
+    #: bool per atom: hidden by hand (a part's eye in the structures list), so neither drawn
+    #: nor selectable. Their styles and colors are kept for when they are shown again
+    hidden: np.ndarray = field(init=False)
     _cache: dict = field(default_factory=dict, init=False, repr=False)
     _latest: dict = field(default_factory=dict, init=False, repr=False)  # last built, per part
     _versions: dict = field(init=False, repr=False)
@@ -139,6 +147,7 @@ class Display:
         self.cartoon = polymer.copy()
         self.ribbon = np.full(s.n_residues, -1, np.int64)
         self.excluded = np.zeros(s.n_atoms, bool)
+        self.hidden = np.zeros(s.n_atoms, bool)
         self.styles = scenes.default_styles(s, self.located, cartoon=bool(polymer.any()))
         if self.scheme == schemes.ELEMENT and holds_plddt(s):
             self.scheme = schemes.CONFIDENCE  # a predicted model opens showing its confidence
@@ -160,19 +169,74 @@ class Display:
 
     @property
     def active(self) -> np.ndarray:
-        """The atoms drawn, selected and measured: :attr:`located` less the excluded ones."""
+        """The atoms drawn, selected and measured: :attr:`located` less the hidden ones. A
+        part left out of calculations is still here: it is drawn and can be selected."""
+        located = self.located
+        return located & ~self.hidden if self.hidden.any() else located
+
+    @property
+    def included(self) -> np.ndarray:
+        """The atoms a calculation reads: :attr:`located` less those left out. Hiding a part
+        is not here, so what is drawn never changes a number."""
         located = self.located
         return located & ~self.excluded if self.excluded.any() else located
 
     def set_excluded(self, mask: np.ndarray) -> bool:
-        """Leave these atoms out (and only these); False when nothing changed."""
+        """Leave these atoms out of calculations (and only these); False when nothing changed.
+        The drawing and the selection are untouched: that is :meth:`set_hidden`."""
         mask = np.asarray(mask, dtype=bool)
         if np.array_equal(mask, self.excluded):
             return False
         self.excluded = mask.copy()
+        return True
+
+    def set_hidden(self, mask: np.ndarray) -> bool:
+        """Hide these atoms (and only these); False when nothing changed. An atom shown again
+        that has no style to come back to is drawn as its kind usually is."""
+        mask = np.asarray(mask, dtype=bool)
+        if np.array_equal(mask, self.hidden):
+            return False
+        back = self.hidden & ~mask & self.located  # shown again
+        self.hidden = mask.copy()
         self.selected &= ~mask
+        if back.any():
+            self._dress(back)
         self.touch("geometry", "cartoon", "trace", "interactions")
         return True
+
+    def hide(self, atoms: np.ndarray) -> bool:
+        """Hide *atoms* as well as those already hidden."""
+        return self.set_hidden(self.hidden | np.asarray(atoms, dtype=bool))
+
+    def unhide(self, atoms: np.ndarray) -> bool:
+        """Show *atoms* again, the rest staying as they are. Atoms drawn in nothing at all
+        (a file's waters, hidden by their style when it opened) are given a style, so showing
+        them really does draw them."""
+        mask = np.asarray(atoms, dtype=bool)
+        changed = self.set_hidden(self.hidden & ~mask)
+        was = self.styles.copy()
+        self._dress(mask & self.located)
+        if np.array_equal(was, self.styles):
+            return changed
+        self.touch("geometry")
+        return True
+
+    def _dress(self, atoms: np.ndarray) -> None:
+        """Give *atoms* that are drawn in nothing at all the style their kind usually takes,
+        so showing a part that was never drawn (a file's waters) draws it."""
+        s = self.structure
+        bare = atoms & (self.styles == scenes.HIDDEN) & ~self.cartoon[s.residue_of]
+        parents = scenes.hydrogen_parents(s)
+        heavy = parents < 0  # a hydrogen follows its heavy atom: it needs no style of its own
+        bare &= heavy
+        if bare.any():
+            self.styles[bare] = scenes.kind_styles(s)[bare]
+
+    def shown_atoms(self) -> np.ndarray:
+        """The atoms the view really draws: not hidden, and drawn by a style or a cartoon.
+        What a part's eye in the structures list reads."""
+        drawn = (self.styles != scenes.HIDDEN) | self.cartoon[self.structure.residue_of]
+        return drawn & self.active
 
     @property
     def xyz(self) -> np.ndarray:
@@ -428,6 +492,7 @@ class Display:
         whose element changed takes its scheme's colour."""
         s, o = self.structure, old.structure
         self.visible, self.scheme, self.hydrogens = old.visible, old.scheme, old.hydrogens
+        self.hidden_saved = old.hidden_saved
         self.hidden_kinds, self.show_strength = old.hidden_kinds, old.show_strength
         self.model = old.model if old.model < self.n_models else 0
         source = o.indices(s.uid)  # each atom's index in the old structure, or -1
@@ -442,6 +507,7 @@ class Display:
         self.cartoon[carried] = old.cartoon[old_residue[carried]]
         self.ribbon[carried] = old.ribbon[old_residue[carried]]
         self.styles[kept] = old.styles[was]
+        self.hidden[kept] = old.hidden[was]
         self.query[kept] = old.query[was]
         self.selected[kept] = old.selected[was]
         self.colours = schemes.colour(s, self.scheme)
@@ -461,6 +527,7 @@ class Display:
             **self._played_state(),
             "hydrogens": self.hydrogens,
             "styles": runs(self.styles),
+            "hidden": runs(self.hidden.astype(np.uint8)),
             "cartoon": runs(self.cartoon.astype(np.uint8)),
             "ribbon": runs(self.ribbon),
             "interactions": runs(self.query.astype(np.uint8)),
@@ -498,6 +565,9 @@ class Display:
         styles = unruns(state.get("styles"), n)
         if styles is not None:
             self.styles = styles.astype(np.uint8)
+        hidden = unruns(state.get("hidden"), n)
+        self.hidden_saved = hidden is not None
+        self.hidden = np.zeros(n, bool) if hidden is None else hidden.astype(bool)
         cartoon = unruns(state.get("cartoon"), r)
         if cartoon is not None:
             self.cartoon = cartoon.astype(bool)

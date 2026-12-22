@@ -223,7 +223,7 @@ def analyse_run(ctx: ToolContext, key: str, skip_ns: float = 0.0, stride: int = 
     session = workspace.session()
     shown = session.display(record.protein)
     s, model = structure_of(ctx, record.protein)
-    active = shown.active.copy() if shown is not None and shown.structure is s else s.active()
+    active = shown.included.copy() if shown is not None and shown.structure is s else s.active()
     notes: list[str] = []
     try:
         made = played.reader(record, s, model)
@@ -360,7 +360,7 @@ def analyse_runs(ctx: ToolContext, keys, skip_ns: float = 0.0, stride: int = 1) 
     session = workspace.session()
     shown = session.display(protein)
     s, model = structure_of(ctx, protein)
-    active = shown.active.copy() if shown is not None and shown.structure is s else s.active()
+    active = shown.included.copy() if shown is not None and shown.structure is s else s.active()
     notes: list[str] = []
     try:
         readers = _readers(ctx, records, s, model, notes)

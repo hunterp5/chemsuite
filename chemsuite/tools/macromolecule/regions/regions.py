@@ -197,7 +197,7 @@ def conformation(ctx: ToolContext, record: Record, number: int) -> tuple[str, st
     index = s.indices(np.array(list(domain.anchors.values()), np.int64))
     found = {key: int(s.residue_of[i]) for key, i in zip(domain.anchors, index, strict=True)
              if i >= 0}  # fmt: skip
-    state = kinase.classify(s, found, shown.xyz, shown.active)
+    state = kinase.classify(s, found, shown.xyz, shown.included)
     lines = []
     if state.spatial:
         lines.append(f"DFG Phe Cζ to αC-Glu(+4) Cα {state.d1:.1f} Å, to β3-Lys Cα "

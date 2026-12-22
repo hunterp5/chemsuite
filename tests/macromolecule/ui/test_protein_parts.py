@@ -57,7 +57,7 @@ def _row(panel, text: str):
 
 def _menu(panel, row) -> dict[str, bool]:
     """The commands *row*'s menu offers, and whether each is enabled."""
-    return {a.text(): a.isEnabled() for a in panel.tree.menu_for(row).actions()}
+    return {a.text(): a.isEnabled() for a in panel.tree.menu_for(row).actions() if a.text()}
 
 
 def test_unticking_a_part_leaves_it_out_and_an_undo_brings_it_back(panel, table, qtbot) -> None:
@@ -70,9 +70,11 @@ def test_unticking_a_part_leaves_it_out_and_an_undo_brings_it_back(panel, table,
     qtbot.waitUntil(lambda: session.display("1ATP").excluded.any())
     shown = session.display("1ATP")
     assert np.array_equal(shown.excluded, waters)
-    assert not shown.active[waters].any()  # neither drawn nor selectable
+    assert not shown.included[waters].any()  # left out of every calculation
+    assert shown.active[waters].all()  # and still drawn and selectable: that is its eye
     session.select_text("water", protein="1ATP")
-    assert not shown.selected.any()
+    assert shown.selected[waters].any()
+    session.clear_selection()
     asset = table.assets["1ATP"]
     assert asset.payload is shown.structure  # the structure itself is unchanged
     assert np.array_equal(parts.excluded(asset.meta, shown.structure), waters)
@@ -84,10 +86,12 @@ def test_unticking_a_part_leaves_it_out_and_an_undo_brings_it_back(panel, table,
 
 def test_a_parts_menu_acts_on_the_part(panel) -> None:
     assert _menu(panel, _row(panel, "ATP E355")) == {
+        "Show": False, "Hide": True,
         "Rename…": True, "Duplicate": True, "Delete": True}  # fmt: skip
     assert _menu(panel, _row(panel, "Waters (103)"))["Rename…"] is False
     top = panel.tree.topLevelItem(0)
-    assert set(_menu(panel, top)) == {"Rename…", "Duplicate", "Delete…", "Group"}  # the protein's
+    assert set(_menu(panel, top)) == {"Show", "Hide", "Rename…", "Duplicate", "Delete…",
+                                      "Group"}  # the protein's  # fmt: skip
 
 
 def test_duplicating_a_ligand_adds_one_copy_in_its_chain(panel, table) -> None:

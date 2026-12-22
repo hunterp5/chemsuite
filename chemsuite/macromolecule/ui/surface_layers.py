@@ -290,7 +290,7 @@ def _work(
 ) -> Callable[[Any], Made]:
     """What builds *shape*, with copies of what it reads."""
     structure, model = shown.positioned()
-    active = shown.active.copy() if potential else None
+    active = shown.included.copy() if potential else None  # the potential of what is there
 
     def work(_job: Any) -> Made:
         if made is not None:

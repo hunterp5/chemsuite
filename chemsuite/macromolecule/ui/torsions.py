@@ -152,7 +152,7 @@ class LigandTorsions:
         kept, self._grades = self._grades, {}
         for d, offset in zip(scene.displays, scene.atom_offsets[:-1].tolist(), strict=False):
             s, model = d.positioned()
-            active = d.active
+            active = d.included  # a torsion is graded on the ligand, drawn or not
             mine = drawn[offset : offset + s.n_atoms] & ~d.ghost
             hint = session.pose_smiles if d is session.pose else None
             for residue in np.flatnonzero(s.res_kind == LIGAND).tolist():
