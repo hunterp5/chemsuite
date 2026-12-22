@@ -182,11 +182,17 @@ def test_editing_the_structures_drops_the_scores_kept_for_them(drugs) -> None:
     assert _scores(panel)[0] != before, "the row is scored again from the structure it holds now"
 
 
-def test_the_3d_tooltip_says_the_score_of_the_atom_under_the_pointer(drugs) -> None:
-    from chemsuite.metabolism.sites import predict_sites
+def test_the_overlay_is_there_in_2d_only_and_comes_back(drugs, monkeypatch) -> None:
+    from chemsuite.app.viewer.panel import StructureViewer
 
+    monkeypatch.setattr(StructureViewer, "_failed", lambda self: None)  # offscreen: no GPU
     panel = _browser(drugs)
     panel.sites.action.setChecked(True)
-    ranked = predict_sites(Chem.MolFromSmiles(SMILES[0]), ("3A4",))["3A4"]
-    assert panel.sites.describe(ranked, ranked[0].atom) == f"{ranked[0].score:.2f}"
-    assert panel.sites.describe(ranked, 999) == ""
+    panel.set_mode("3d")
+    assert panel.mode == "3d"
+    assert not panel.sites.action.isVisible() and not panel.sites._isoform_action.isVisible()
+    assert not panel.sites.on and panel.sites.list.isHidden()
+    assert panel.state()["sites"] is True  # saved as it was left
+    panel.set_mode("2d")
+    assert panel.sites.action.isVisible() and panel.sites.on
+    assert not panel.sites.list.isHidden() and panel.depiction.marks

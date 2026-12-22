@@ -119,6 +119,7 @@ class ColumnStyle:
     log10: bool = False
     colour: ColourRule | None = None
     number_format: str = FIXED
+    as_text: bool = False  # a structure column shows its SMILES in place of the drawings
 
     def __post_init__(self) -> None:
         if self.precision is not None and not 0 <= self.precision <= MAX_PRECISION:
@@ -151,7 +152,9 @@ class ColumnStyle:
     def for_kind(self, kind: str) -> ColumnStyle:
         """The parts of this style that still mean something after a change of kind."""
         if kind == "number":
-            return self
+            return self.with_(as_text=False)
+        if kind == "structure":
+            return ColumnStyle(as_text=self.as_text)
         colour = self.colour if self.colour and not self.colour.numeric else None
         return ColumnStyle(colour=colour) if kind == "text" else DEFAULT_STYLE
 
@@ -168,6 +171,8 @@ class ColumnStyle:
             out["colour"] = self.colour.to_json()
         if self.number_format != FIXED:
             out["number_format"] = self.number_format
+        if self.as_text:
+            out["as_text"] = True
         return out
 
     @classmethod
@@ -180,6 +185,7 @@ class ColumnStyle:
             number_format=(
                 data["number_format"] if data.get("number_format") in NUMBER_FORMATS else FIXED
             ),
+            as_text=data.get("as_text") is True,
         )
 
 

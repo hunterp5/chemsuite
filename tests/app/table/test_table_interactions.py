@@ -665,7 +665,7 @@ def test_column_menu_order(window, structures) -> None:
         "Column Type", "--", "Logarithmic (log₁₀)", "Precision…",
     ]  # fmt: skip
     assert _menu_layout(window.columns.build_menu("SMILES", [], 1)) == [
-        "Freeze Columns", "Align Drawings…", "--",
+        "Freeze Columns", "Show as SMILES", "Align Drawings…", "--",
         "Select", "Sort", "Search", "Filter", "Color…", "--", *common("SMILES"),
         "Column Type",
     ]  # fmt: skip

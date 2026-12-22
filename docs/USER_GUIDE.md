@@ -326,6 +326,12 @@ Right-click a column header for:
   the rest of the table scrolls sideways; **Unfreeze Columns** lets them scroll again. Drag the
   columns you want to keep in view (ID, Structure) to the front first. Frozen columns are saved
   with the document.
+- **Show as SMILES** (Structure columns). Shows each structure's SMILES in place of its drawing;
+  choose it again for the drawings. The structures are not changed: double-clicking a cell still
+  opens the sketcher, and hovering over it still shows the drawing. A structure entered as an
+  InChI or a molfile is shown as SMILES too, and one that does not read keeps its text, in red.
+  When no column is drawn, the rows shrink to one line of text. It is saved in the document and
+  can be undone.
 - **Align Drawings…** (Structure columns). Type, draw or take from the current row a core
   (SMILES or SMARTS); every structure that contains it is drawn with the core in the same place
   and orientation, so a series lines up down the column. Structures without the core keep
@@ -2303,7 +2309,7 @@ tooltips give the reason. Edit ▸ Settings ▸ General ▸ 3D graphics can forc
 
 #### Sites of Metabolism in the Browser
 
-The **Sites of Metabolism** button scores the row shown atom by atom and lists every atom
+In 2D, the **Sites of Metabolism** button scores the row shown atom by atom and lists every atom
 under the view, best first, for the isoform chosen in the box beside the button. It uses the
 same model as [Sites of Metabolism](#sites-of-metabolism) and needs nothing to have been run
 first: the row is scored as you browse to it, and nothing is written to the table.
@@ -2322,8 +2328,8 @@ run. The nine are scored in one pass and kept, so changing the isoform is immedi
 - **Pick an atom** in the list to emphasize it on the drawing: it is drawn larger and in full
   color, and the other marks fade back but stay. An atom too weak to be marked is marked
   while it is picked, wherever it comes in the ranking.
-- **In 3D**, pointing at an atom adds its score to the name in the tooltip. The atoms are not
-  shaded in 3D; the list and the tooltips carry the scores there.
+- **In 3D** the button and the list are not there; switched on, they are back when you return
+  to 2D.
 - A row with no structure, or one the model cannot read, shows an empty list.
 - The overlay and its isoform are saved with the document.
 

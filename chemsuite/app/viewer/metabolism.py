@@ -27,7 +27,9 @@ isoform box is free to switch: the row is scored once and kept
 
 Atoms are named as the tool's columns name them — the element and the atom's index in the
 molecule, ``C7``, counting from zero — so a site read here is the site that column holds.
-The 3D view's own atom tooltips count from one, which is older and is left alone.
+
+The overlay marks the 2D drawing, so it is there in 2D only; switched on, it is there again on
+coming back from 3D.
 """
 
 from __future__ import annotations
@@ -99,6 +101,7 @@ class SitesBar:
         self.list.hide()
         self._scored: dict[object, dict[str, list[MetaboliteSite]]] = {}
         self._filling = False
+        self._offered = True  # the Browser draws in 2D
 
     # -- the panel's surface ----------------------------------------------------------------
     def beside(self, view: QWidget) -> QSplitter:
@@ -112,11 +115,17 @@ class SitesBar:
 
     @property
     def on(self) -> bool:
-        return self.action.isChecked()
+        """Switched on, and in 2D."""
+        return self._offered and self.action.isChecked()
+
+    def offer(self, two_d: bool) -> None:
+        """Show the toggle in 2D and hide it, with all it brings, in 3D."""
+        self._offered = two_d
+        self.action.setVisible(two_d)
+        self.set_visible()
 
     def set_visible(self) -> None:
-        """The list and the isoform box are there only while the overlay is on; the toggle
-        itself stays, in 2D and in 3D alike."""
+        """The list and the isoform box are there only while the overlay is on."""
         self.list.setVisible(self.on)
         self._isoform_action.setVisible(self.on)
 
@@ -205,8 +214,3 @@ class SitesBar:
                 self.list.selectRow(row)
                 break
         self._filling = False
-
-    def describe(self, ranked: Sequence[MetaboliteSite], atom: int) -> str:
-        """``0.59`` for the atom hovered in 3D, or "" when it has no score."""
-        found = next((site for site in ranked if site.atom == atom), None)
-        return f"{found.score:.2f}" if found is not None else ""

@@ -150,9 +150,9 @@ def build_toolbar(panel: StructureViewer) -> None:
         panel._glyphs[action] = name
         return action
 
-    # the sites overlay works in 2D and in 3D, so it comes before the 3D-only actions
+    # 2D only; the separator above stands before it, and before the 3D-only actions in 3D
     panel.sites = SitesBar(bar, add, panel._sites_changed, panel._site_picked)
-    panel._three_d_actions = [bar.addSeparator()]
+    panel._three_d_actions = []
     panel.conformers = ConformerBar(bar, add, panel.step, panel._picked, panel._schedule)
     panel.overlay_action = add(
         "overlay",

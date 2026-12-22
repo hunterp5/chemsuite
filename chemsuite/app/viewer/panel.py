@@ -234,7 +234,7 @@ class StructureViewer(ToolPanel):
             action.setVisible(three_d)
         for widget in self._three_d_rows:
             self.options.form.setRowVisible(widget, three_d)
-        self.sites.set_visible()
+        self.sites.offer(not three_d)
         self.torsions.set_visible(three_d)
         self.refresh()
 
@@ -681,14 +681,7 @@ class StructureViewer(ToolPanel):
     def describe_atom(self, atom: int) -> str:
         scene = self.renderer.scene
         symbol = Chem.GetPeriodicTable().GetElementSymbol(int(scene.atom_number[atom]))
-        text = f"{symbol}{int(scene.atom_index[atom])}"  # from zero, as the columns name atoms
-        if self.sites.on:
-            name = self.column_name()
-            mol = self._structure(name, self.oid) if name and self.oid is not None else None
-            ranked = self.sites.ranked((name, self.oid), mol)
-            if score := self.sites.describe(ranked, int(scene.atom_index[atom])):
-                text += f"  {score}"
-        return text
+        return f"{symbol}{int(scene.atom_index[atom])}"  # from zero, as the columns name atoms
 
     def _clicked(self, atom: int, modifiers) -> None:
         if self.measuring:
@@ -806,7 +799,7 @@ class StructureViewer(ToolPanel):
             "overlay": self.overlay_action.isChecked(),
             "overlay_rows": self.rows_action.isChecked(),
             "conformer": self.conformer,
-            "sites": self.sites.on,
+            "sites": self.sites.action.isChecked(),
             "isoform": self.sites.isoform_name(),
             "torsions": self.torsions.on,
             "torsion_bond": self.torsions.picked_bond(),

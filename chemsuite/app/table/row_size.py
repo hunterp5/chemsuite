@@ -36,7 +36,8 @@ from PySide6.QtGui import QMouseEvent, QWheelEvent
 from PySide6.QtWidgets import QHeaderView
 
 from chemsuite.core.settings import DEFAULT_ROW_HEIGHT, MAX_ROW_HEIGHT, MIN_ROW_HEIGHT
-from chemsuite.core.table.columns import REACTION, STRUCTURE
+
+from .table_model import is_drawn
 
 if TYPE_CHECKING:
     from .table_view import TableView
@@ -77,7 +78,7 @@ class RowSizer(QObject):
     def drawn(self) -> bool:
         """Whether the table draws structures, so its rows are structure rows."""
         table = self.view.table_model.table
-        return any(table.kind(name) in (STRUCTURE, REACTION) for name in table.column_names)
+        return any(is_drawn(table.column(name)) for name in table.column_names)
 
     def set_default(self, height: int) -> bool:
         """Settings' height. A new value replaces the document's; True when the rows change."""
@@ -139,7 +140,7 @@ class RowSizer(QObject):
             widths = {
                 col: view.columnWidth(col)
                 for col in range(model.columnCount())
-                if table.kind(model.column_name(col)) in (STRUCTURE, REACTION)
+                if is_drawn(table.column(model.column_name(col)))
             }
             self._zoom, self._zoom_level = (self.height, widths), 0
         base_height, widths = self._zoom

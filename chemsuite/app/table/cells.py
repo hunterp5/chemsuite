@@ -50,9 +50,10 @@ from chemsuite.core.table.columns import REACTION, STRUCTURE, ParsedColumn
 from .drawing_queue import DrawingQueue
 from .highlights import AtomHighlight, AtomSource, Highlight, marked, resolve
 from .structure_preview import preview_html
-from .table_model import KIND_ROLE, STATUS_ROLE, STRUCTURE_ROLE
+from .table_model import DRAWN_ROLE, KIND_ROLE, STATUS_ROLE, STRUCTURE_ROLE
 
-#: Column kinds whose cells are drawn as pictures.
+#: Column kinds whose cells are drawn as pictures and edited in the sketcher (a structure
+#: column shown as SMILES is still edited there).
 DRAWN = (STRUCTURE, REACTION)
 #: The conformer-count badge a 3D cell carries, in device-independent pixels: how tall the
 #: chip is, how far it sits from the corner, and the smallest cell that still gets one (a
@@ -283,7 +284,8 @@ def _paint_scaled(painter: QPainter, rect: QRect, image: QImage) -> None:
 
 
 class CellDelegate(QStyledItemDelegate):
-    """Draws structure cells as pictures; every other cell is drawn by Qt as text."""
+    """Draws structure cells as pictures (unless their column shows SMILES); every other cell is
+    drawn by Qt as text."""
 
     def __init__(self, images: StructureImages, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -302,7 +304,7 @@ class CellDelegate(QStyledItemDelegate):
             option.text = visible_text(option.text, option)
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: QModelIndex) -> None:
-        if index.data(KIND_ROLE) not in DRAWN:
+        if not index.data(DRAWN_ROLE):
             self._painting = True
             try:
                 super().paint(painter, option, index)
@@ -367,7 +369,7 @@ class CellDelegate(QStyledItemDelegate):
         right = model.columnCount() - 1 if right < 0 else right
         columns = [
             c for c in range(max(left, 0), right + 1)
-            if not view.isColumnHidden(c) and model.index(0, c).data(KIND_ROLE) in DRAWN
+            if not view.isColumnHidden(c) and model.index(0, c).data(DRAWN_ROLE)
         ]  # fmt: skip
         dpr = viewport.devicePixelRatioF()
         dark = viewport.palette().color(QPalette.ColorRole.Base).lightness() < 128

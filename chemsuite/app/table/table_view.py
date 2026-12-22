@@ -65,7 +65,7 @@ from .highlights import AtomSource, Highlight
 from .row_mark import marked_row, paint_row_mark
 from .row_size import RowSizer
 from .snap import follow_selection, rows_for
-from .table_model import KIND_ROLE, TableModel
+from .table_model import KIND_ROLE, TableModel, shown_kind
 from .view_selection import full_columns, mirror_columns, replace_selection
 
 STRUCTURE_COLUMN_WIDTH = 200
@@ -319,7 +319,7 @@ class TableView(QTableView):
         self.fit_rows()
         for col in range(model.columnCount()):
             name = model.column_name(col)
-            kind = table.kind(name)
+            kind = shown_kind(table.column(name))
             known = self._widths.get(name)
             if known is not None and self._kinds.get(name) == kind:
                 self.setColumnWidth(col, known)
@@ -330,7 +330,7 @@ class TableView(QTableView):
             else:
                 self.resizeColumnToContents(col)
                 self.setColumnWidth(col, min(self.columnWidth(col), MAX_AUTO_COLUMN_WIDTH))
-        self._kinds = {name: table.kind(name) for name in table.column_names}
+        self._kinds = {name: shown_kind(table.column(name)) for name in table.column_names}
         self._sync_sort_indicator()
         for overlay in self._overlays():
             overlay.refresh()

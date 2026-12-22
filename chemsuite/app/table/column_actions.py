@@ -192,6 +192,11 @@ class ColumnActions:
         dialog.open()
         return dialog
 
+    def show_smiles(self, name: str, on: bool) -> None:
+        """Show structure column *name* as SMILES, or as drawings again (one undoable step)."""
+        style = self._table.column(name).style.with_(as_text=on)
+        self._table.set_style(name, style, label=f"Show {name} as {'SMILES' if on else 'drawings'}")
+
     # -- type ---------------------------------------------------------------------------------
     def convert(self, name: str, kind: str) -> bool:
         table = self._table
@@ -326,9 +331,17 @@ class ColumnActions:
         return menu
 
     def _drawing_items(self, menu: QMenu, name: str) -> None:
-        """What a structure column's drawings can be made to show: a shared core, and the
-        atoms another column names."""
+        """How a structure column is shown: as SMILES or drawings, and what the drawings can
+        be made to show, a shared core and the atoms another column names."""
         view = self._view
+        smiles = menu.addAction("Show as SMILES")
+        smiles.setCheckable(True)
+        smiles.setChecked(self._table.column(name).style.as_text)
+        smiles.setToolTip(
+            "Show each structure's SMILES in place of its drawing; the structures themselves "
+            "are not changed."
+        )
+        smiles.triggered.connect(lambda on: self.show_smiles(name, on))
         if self._align is not None:
             align = self._align
             aligning = menu.addAction("Align Drawings…")

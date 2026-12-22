@@ -173,3 +173,45 @@ def test_frozen_rows_follow_and_their_dividers_drag(structures, qtbot) -> None:
     assert frozen.rowHeight(0) == 200 and frozen.frozen_height() == 200
     _drag(qtbot, frozen, 0, 20)
     assert view.rowHeight(1) == 220 and frozen.rowHeight(0) == 220
+
+
+def test_a_structure_column_can_show_smiles_in_place_of_drawings(window) -> None:
+    from chemsuite.app.table.table_model import DRAWN_ROLE
+    from chemsuite.core.table.style import ColumnStyle
+
+    inchi = "InChI=1S/C2H6O/c1-2-3/h3H,2H2,1H3"
+    _install(window, {"ID": ["A", "B", "C"], "SMILES": ["OCC", inchi, "C1CC"]})
+    view, table = window.view, window.workspace.table
+    column = table.column("SMILES")
+    for slot in range(3):
+        column.mol(slot)  # parsed, as drawing them would
+    model = view.table_model
+    tall, wide = view.rowHeight(0), view.columnWidth(1)
+
+    def toggle():
+        menu = window.columns.build_menu("SMILES", [], 1)
+        action = next(a for a in menu.actions() if a.text() == "Show as SMILES")
+        action.trigger()
+        return action.isChecked()
+
+    assert model.index(0, 1).data(DRAWN_ROLE)
+    assert toggle()
+    assert not model.index(0, 1).data(DRAWN_ROLE)
+    assert [model.index(row, 1).data() for row in range(3)] == ["OCC", "CCO", "C1CC"]
+    red = [model.index(row, 1).data(Qt.ItemDataRole.ForegroundRole) for row in range(3)]
+    assert red[:2] == [None, None] and red[2] is not None  # the one that does not read
+    assert table.cell("SMILES", int(table.oids[1])) == inchi  # the cell itself is unchanged
+    assert view.rowHeight(0) < tall  # nothing is drawn: a line of text
+    style = table.column("SMILES").style
+    assert ColumnStyle.from_json(style.to_json()).for_kind("structure") == style
+    assert not style.for_kind("text").as_text
+    table.undo()
+    assert model.index(0, 1).data(DRAWN_ROLE)
+    assert (view.rowHeight(0), view.columnWidth(1)) == (tall, wide)
+    assert toggle() and not toggle()  # and the menu turns it back off
+
+
+def test_a_column_with_no_structures_is_not_offered_smiles(window) -> None:
+    _install(window, {"ID": ["A"], "SMILES": ["CCO"]})
+    titles = [a.text() for a in window.columns.build_menu("ID", [], 0).actions()]
+    assert "Show as SMILES" not in titles

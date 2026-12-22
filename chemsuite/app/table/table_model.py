@@ -40,7 +40,15 @@ from PySide6.QtGui import QColor
 from chemsuite.core.table import NUMBER, Changed, Table
 from chemsuite.core.table import events as ev
 from chemsuite.core.table.assets import LINK_COLUMNS
-from chemsuite.core.table.columns import REACTION, STRUCTURE, NumberColumn, ParsedColumn
+from chemsuite.core.table.columns import (
+    REACTION,
+    STRUCTURE,
+    TEXT,
+    Column,
+    NumberColumn,
+    ParsedColumn,
+    StructureColumn,
+)
 from chemsuite.core.table.summary import column_summary, format_title
 
 from .structure_preview import preview_html
@@ -51,11 +59,14 @@ KIND_ROLE = Qt.ItemDataRole.UserRole + 2
 STRUCTURE_ROLE = Qt.ItemDataRole.UserRole + 3
 #: ``"blank" | "pending" | "ok" | "invalid"`` for structure cells.
 STATUS_ROLE = Qt.ItemDataRole.UserRole + 4
+#: whether the cell is drawn as a picture (:func:`is_drawn`)
+DRAWN_ROLE = Qt.ItemDataRole.UserRole + 5
 
 _RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 _LEFT = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
 _TOOLTIP_CHARS = 400
-#: a link column's cell naming an asset the document no longer has (the invalid-structure red)
+#: a link column's cell naming an asset the document no longer has, and the SMILES of an
+#: invalid structure (the red its drawing has)
 _MISSING = QColor(200, 40, 40)
 
 Index = QModelIndex | QPersistentModelIndex
@@ -63,6 +74,18 @@ Index = QModelIndex | QPersistentModelIndex
 
 _CELL_FLAGS = Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable | Qt.ItemFlag.ItemIsEditable
 _NO_FLAGS = Qt.ItemFlag.NoItemFlags
+
+
+def is_drawn(column: Column) -> bool:
+    """Whether *column*'s cells are pictures: structures and reactions, unless the column
+    shows its SMILES."""
+    return isinstance(column, ParsedColumn) and not column.style.as_text
+
+
+def shown_kind(column: Column) -> str:
+    """The kind *column*'s cells look like, which sets its first width: a structure column
+    that shows SMILES looks like text."""
+    return TEXT if isinstance(column, ParsedColumn) and not is_drawn(column) else column.kind
 
 
 class TableModel(QAbstractTableModel):
@@ -162,6 +185,12 @@ class TableModel(QAbstractTableModel):
         slot = int(self._slots[index.row()])
         if role == Qt.ItemDataRole.EditRole and isinstance(column, NumberColumn):
             return column.plain(slot)  # "45.7%" or "1,234" would edit as text
+        if (
+            role == Qt.ItemDataRole.DisplayRole
+            and isinstance(column, StructureColumn)
+            and column.style.as_text
+        ):
+            return column.smiles(slot)
         if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.EditRole):
             return column.display(slot)
         if role == Qt.ItemDataRole.TextAlignmentRole:
@@ -170,6 +199,8 @@ class TableModel(QAbstractTableModel):
             return int(self._oids[index.row()])
         if role == KIND_ROLE:
             return column.kind
+        if role == DRAWN_ROLE:
+            return is_drawn(column)
         if role == Qt.ItemDataRole.BackgroundRole:
             return self._background(name, column, slot) if column.style.colour else None
         if isinstance(column, ParsedColumn):
@@ -177,6 +208,8 @@ class TableModel(QAbstractTableModel):
                 return column, slot
             if role == STATUS_ROLE:
                 return _status(column, slot)
+            if role == Qt.ItemDataRole.ForegroundRole and column.style.as_text:
+                return _MISSING if _status(column, slot) == "invalid" else None
             if role == Qt.ItemDataRole.ToolTipRole:
                 text = column.display(slot)
                 if not text:
@@ -216,6 +249,8 @@ class TableModel(QAbstractTableModel):
                     lines.append("Values converted to log₁₀ (Logarithmic)")
                 if style.formats_numbers:
                     lines.append(f"Shown as {format_title(style)}")
+                if style.as_text:
+                    lines.append("Shown as SMILES")
                 lines += ["", *column_summary(self._table.column(name))]
                 return "\n".join(lines)
             if role == KIND_ROLE:

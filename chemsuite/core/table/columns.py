@@ -642,6 +642,17 @@ class StructureColumn(ParsedColumn):
         """The RDKit molecule (cached and shared: copy it before modifying), or None."""
         return self.obj(slot)
 
+    def smiles(self, slot: int) -> str:
+        """The cell's SMILES: its text, unless that is an InChI or a molfile, which are written
+        as SMILES; a cell that does not parse keeps its text."""
+        text = self._texts[slot]
+        if "\n" not in text and not text.lstrip().startswith("InChI="):
+            return text
+        from chemsuite.core.mols import smiles_of
+
+        mol = self.mol(slot)
+        return (smiles_of(mol) if mol is not None else "") or text
+
     def flat_inputs(self, slots: np.ndarray) -> list[bytes | str | None]:
         """:meth:`worker_inputs` for work that needs only the 2D structure, read-only: a cell
         whose blob is large (many conformers) is handed its text instead, which parses in a
