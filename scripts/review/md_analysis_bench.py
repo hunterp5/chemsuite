@@ -441,9 +441,12 @@ def several_runs(s, frames, active, median) -> dict:
     from chemsuite.macromolecule.workspace.md_measures import DCCM, PCA, RMSD
 
     ca = ("polymer and name CA", "polymer and name CA")
-    measures = [engine.resolve(s, Measure("", "x", kind, kind, tuple(AtomSet(t) for t in ca),
-                                          params), active)  # fmt: skip
-                for kind, params in ((RMSD, {}), (PCA, {"components": 3}), (DCCM, {}))]
+    measures = [
+        engine.resolve(
+            s, Measure("", "x", kind, kind, tuple(AtomSet(t) for t in ca), params), active
+        )  # fmt: skip
+        for kind, params in ((RMSD, {}), (PCA, {"components": 3}), (DCCM, {}))
+    ]
     half = len(frames) // 2
     runs = [frames[:half], frames[half:]]
 
@@ -462,9 +465,12 @@ def several_runs(s, frames, active, median) -> dict:
         "seconds_two_halves_alone": median(alone),
         "seconds_two_halves_together": median(together),
         # two halves of one run, joined, are that run: the same eigenvalues
-        "two_halves_eigenvalue_relative_max": float(np.max(np.abs(
-            joint[0].found.eigenvalues[:10] - whole.found.eigenvalues[:10])
-            / whole.found.eigenvalues[:10])),  # fmt: skip
+        "two_halves_eigenvalue_relative_max": float(
+            np.max(
+                np.abs(joint[0].found.eigenvalues[:10] - whole.found.eigenvalues[:10])
+                / whole.found.eigenvalues[:10]
+            )
+        ),  # fmt: skip
     }
 
 

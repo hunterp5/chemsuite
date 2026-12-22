@@ -3,6 +3,19 @@
 The rules live in `CLAUDE.md`; this file is only what is in flight, so the next session on the
 other machine can pick it up. Update it at the end of a session that leaves work open.
 
+## Known failures
+
+- **Two tests fail intermittently, and did so before 2026-12-21's merge to `main`** (the full CI
+  run on `f475e1f`: Linux and macOS red, Windows green).
+  - `tests/app/shell/test_jobs.py::test_idle_worker_processes_end_and_come_back` — the runner is
+    still busy when the test asks for its idle workers to end. The test says in a comment that it
+    is intermittent on the macOS and Windows runners; it is now intermittent on Linux too.
+  - `tests/tools/plot/test_plot_tool.py::test_a_cancelled_network_is_never_docked` — the cancelled
+    panel is not destroyed within 30 s. Measured on this PC at `e6742c5`, before any of that day's
+    commits: it passes, then fails on a second run of the same test, so it is neither new nor
+    caused by the merge.
+  Neither is investigated again unless the user asks.
+
 ## In progress
 
 - **Permeability and ADMET dropped, and Similarity Search split into one dialog per method
