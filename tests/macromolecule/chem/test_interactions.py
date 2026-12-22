@@ -208,6 +208,32 @@ def test_describe(kinase) -> None:
     assert text.endswith(f" Å  strength {found.strength[k]:.2f}")
 
 
+def test_a_hydrogen_bonds_energy_is_kabsch_and_sanders(kinase) -> None:
+    """An ideal amide bond is about -3 kcal/mol, as Kabsch & Sander say of a good one."""
+    o, c = np.array([0.0, 0, 0]), np.array([-1.23, 0, 0])  # C=O, the H and N along x from O
+    h, n = np.array([1.9, 0, 0]), np.array([2.9, 0, 0])
+    ideal = it.hbond_energy(o, c, h, n)
+    assert ideal == pytest.approx(-2.9, abs=0.1)
+    further = it.hbond_energy(o, c, np.array([2.2, 0, 0]), np.array([3.2, 0, 0]))
+    assert -0.5 > further > ideal  # weaker, but still a bond the dictionary counts
+    bent = it.hbond_energy(o, c, np.array([0.0, 1.9, 0]), np.array([0.0, 2.9, 0]))
+    assert bent > ideal  # the same distance, the hydrogen off the C=O axis
+    # only hydrogen bonds carry one, and only where the hydrogen is placed
+    found = _found(kinase, "ATP")  # no hydrogens: the heavy atoms decide
+    assert np.isnan(found.energy).all()
+    assert np.isnan(found.energy[found.kind != it.HBOND]).all()
+
+
+def test_a_hydrogen_bonds_energy_is_said_where_it_is_known(kinase) -> None:
+    found = _found(kinase, "ATP")
+    k = int(np.flatnonzero(found.kind == it.HBOND)[0])
+    assert "kcal/mol" not in it.describe(kinase, found, k)
+    told = it.Interactions(found.kind, found.a, found.b, found.start, found.end,
+                           found.distance, found.strength,
+                           np.full(len(found), -1.63, np.float32))  # fmt: skip
+    assert it.describe(kinase, told, k).endswith("  -1.6 kcal/mol")
+
+
 def test_strength_runs_from_the_typical_distance_to_the_cut_off() -> None:
     for kind in it.TYPICAL:
         typical, cutoff = it.TYPICAL[kind], it.CUTOFF[kind]

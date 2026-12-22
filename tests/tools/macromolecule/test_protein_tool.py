@@ -539,6 +539,22 @@ def test_the_panels_menu_opens_and_closes_the_viewers_panes(opened, qtbot) -> No
     assert ToolContext(opened).find_panel(tool.RESTRAINTS_ID) is None
 
 
+def test_opening_panes_leaves_the_panels_menu_open(opened, qtbot) -> None:
+    from tests.macromolecule.ui import test_toggle_menu as menus
+
+    ctx = ToolContext(opened)
+    opened.show()
+    menu = menus.opened(ctx.find_panel("protein"), "View", "Panels")
+    for title, tool_id in (("Restraints", tool.RESTRAINTS_ID), ("Surfaces", tool.SURFACES_ID)):
+        menus.click(qtbot, menu, title)
+        qtbot.wait(50)  # the dock is laid out and takes the focus
+        assert menu.isVisible() and ctx.find_panel(tool_id, front=False) is not None
+    menus.click(qtbot, menu, "Restraints")
+    qtbot.waitUntil(lambda: ctx.find_panel(tool.RESTRAINTS_ID, front=False) is None)
+    assert menu.isVisible()
+    menu.close()
+
+
 def test_the_surfaces_pane_opens_docked_and_reopens_with_the_document(opened, qtbot) -> None:
     from chemsuite.macromolecule.workspace import surfaces
 

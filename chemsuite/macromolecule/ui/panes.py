@@ -24,7 +24,7 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
-from PySide6.QtWidgets import QMenu
+from .toggle_menu import ToggleMenu
 
 
 @dataclass(frozen=True)
@@ -41,9 +41,8 @@ class Pane:
 Panes = Callable[[], Sequence[Pane]]
 
 
-def fill(menu: QMenu, panes: Sequence[Pane]) -> None:
+def fill(menu: ToggleMenu, panes: Sequence[Pane]) -> None:
     for pane in panes:
-        action = menu.addAction(pane.title, pane.toggle)
-        action.setCheckable(True)
-        action.setChecked(pane.open)
+        # no reading back after a flip: a closed pane's dock is deleted a moment later
+        action = menu.toggle(pane.title, pane.toggle, pane.open)
         action.setEnabled(pane.open or pane.available)

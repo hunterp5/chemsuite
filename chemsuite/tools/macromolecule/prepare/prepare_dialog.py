@@ -53,6 +53,7 @@ HYDROGEN = 1
 #: the report line naming the settings changed from the defaults
 SETTINGS = "Settings"
 _minimise_on = True  # Minimise, remembered for the session (on since the MD gate passed)
+_keep_open = False  # Keep Open, remembered for the session
 
 
 class PrepareDialog(ToolDialog):
@@ -73,6 +74,13 @@ class PrepareDialog(ToolDialog):
         self.fields = OptionsFields(method, self.section("More Options", collapsed=True))
         self.minimise = method.row("Minimize", QCheckBox())
         self.minimise.setChecked(_minimise_on)
+        self.keep_open = method.row("Keep Open", QCheckBox())
+        self.keep_open.setChecked(_keep_open)
+        method.set_help(
+            self.keep_open,
+            "Leave this dialog open when it runs, with its settings, so another protein can be "
+            "prepared or these settings changed and run again",
+        )
         self.minimising = MinimiseFields(
             self.section("Minimization", collapsed=True), minimise.last_settings()
         )
@@ -130,6 +138,16 @@ class PrepareDialog(ToolDialog):
 
     def options(self) -> pipeline.Options:
         return self.fields.options()
+
+    def accept(self) -> None:
+        """Keep Open starts the work and stays, so the next protein needs no reopening."""
+        global _keep_open
+        _keep_open = self.keep_open.isChecked()
+        if not _keep_open or self._problem():
+            super().accept()
+            return
+        self.job = self.run()
+        self.refresh()
 
     def run(self):
         global _minimise_on

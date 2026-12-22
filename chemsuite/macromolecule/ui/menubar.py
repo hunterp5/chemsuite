@@ -33,7 +33,8 @@ The menus go by what is being worked on:
 - View: the camera and background, which panels show, the table's window, full screen.
 - Sequence (pinned at the far right): the Sequence window, alignments, which kind rows show.
 
-Menus are filled when they open, so they always match the session.
+Menus are filled when they open, so they always match the session. A menu's on/off items leave
+it open (:mod:`.toggle_menu`).
 """
 
 from __future__ import annotations
@@ -51,6 +52,7 @@ from chemsuite.macromolecule.structure import io as protein_io
 from chemsuite.macromolecule.structure.sequence import KIND_ROWS
 
 from . import density_menu, menus, panes, pharmacophore_files, select_menu
+from .toggle_menu import ToggleMenu
 
 if TYPE_CHECKING:
     from chemsuite.macromolecule.workspace.session import WorkbenchSession
@@ -134,7 +136,8 @@ def build(panel: MacromoleculePanel, commands: Commands) -> MenuBar:
     )
     filled = []
     for title, fill in zip(MENUS, fills, strict=True):
-        menu = bar.addMenu(title)
+        menu = ToggleMenu(title, bar)
+        bar.addMenu(menu)
         menu.setToolTipsVisible(True)
         menu.aboutToShow.connect(lambda m=menu, f=fill: (m.clear(), f(m)))
         filled.append((menu, fill))
@@ -295,43 +298,46 @@ def _display(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None
     kept = _command(menu, "Surfaces", commands, SURFACES)
     kept.setToolTip("Make surfaces of proteins, chains, selections and ligand pockets, and show, "
                     "color and change each on its own")  # fmt: skip
-    density_menu.fill_density(menu.addMenu("Density"), panel)
+    density = ToggleMenu("Density", menu)
+    menu.addMenu(density)
+    density_menu.fill_density(density, panel)
     menu.addSeparator()
     menus.fill_measure(menu.addMenu("Measure"), session)
 
 
-def _interactions(menu: QMenu, session: WorkbenchSession) -> None:
+def _interactions(menu: ToggleMenu, session: WorkbenchSession) -> None:
     """Ligand ▸ Interactions: whether they are drawn, and which types."""
     menu.setToolTipsVisible(True)
-    shown = menu.addAction(
-        "Show Interactions", lambda: session.show_interactions(not session.interactions_shown)
+    shown = menu.toggle(
+        "Show Interactions",
+        lambda: session.show_interactions(not session.interactions_shown),
+        session.interactions_shown,
+        lambda: session.interactions_shown,
     )
-    shown.setCheckable(True)
-    shown.setChecked(session.interactions_shown)
     shown.setToolTip(
         "Show the interactions of the selection, or of every ligand when nothing is selected"
     )
-    strength = menu.addAction(
+    strength = menu.toggle(
         "Show Strength",
         lambda: session.show_interaction_strength(not session.interaction_strength_shown),
+        session.interaction_strength_shown,
+        lambda: session.interaction_strength_shown,
     )
-    strength.setCheckable(True)
-    strength.setChecked(session.interaction_strength_shown)
     strength.setToolTip(
         "A collar on each interaction line, longer the nearer it is to its type's ideal "
         "distance and angle (0 to 1; compares interactions of one type, not an energy)"
     )
     menu.addSeparator()
     for kind, title in contacts.NAMES.items():
-        action = menu.addAction(
+        menu.toggle(
             title,
             lambda k=kind: session.show_interaction_kind(k, not session.interaction_kind_shown(k)),
+            session.interaction_kind_shown(kind),
+            lambda k=kind: session.interaction_kind_shown(k),
         )
-        action.setCheckable(True)
-        action.setChecked(session.interaction_kind_shown(kind))
 
 
-def _view(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
+def _view(menu: ToggleMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     menu.addAction("Frame Selection", panel.frame_selection).setToolTip(
         "Fit the selection (everything, when nothing is selected) to the view (F)"
     )
@@ -347,13 +353,11 @@ def _view(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
         action.setCheckable(True)
         action.setChecked(panel.background == key)
         group.addAction(action)
-    ortho = menu.addAction("Orthographic", lambda: panel.set_orthographic(not panel.orthographic))
-    ortho.setCheckable(True)
-    ortho.setChecked(panel.orthographic)
+    ortho = menu.toggle("Orthographic", lambda: panel.set_orthographic(not panel.orthographic),
+                        panel.orthographic)  # fmt: skip
     ortho.setToolTip("Parallel projection: no perspective, sizes compare across depth")
-    cue = menu.addAction("Depth Cue", lambda: panel.set_depth_cue(not panel.depth_cue))
-    cue.setCheckable(True)
-    cue.setChecked(panel.depth_cue)
+    cue = menu.toggle("Depth Cue", lambda: panel.set_depth_cue(not panel.depth_cue),
+                      panel.depth_cue)  # fmt: skip
     cue.setToolTip("Fade what lies further back into the background (fog)")
     for action in (ortho, cue):
         action.setEnabled(panel.view is not None)
@@ -361,7 +365,9 @@ def _view(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     section = panel.structures
     structures = panes.Pane("Structures List", not section.is_folded(), True,
                             lambda: section.fold(not section.is_folded()))  # fmt: skip
-    panes.fill(menu.addMenu("Panels"), [structures, *panel.panes()])
+    shown = ToggleMenu("Panels", menu)
+    menu.addMenu(shown)
+    panes.fill(shown, [structures, *panel.panes()])
     _command(menu, "Show Table", commands, SHOW_TABLE)
     menu.addSeparator()
     full = menu.addAction("Full Screen", panel.toggle_full_screen)
@@ -401,7 +407,9 @@ def _ligand(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     session = panel.session
     menus.fill_focus(menu.addMenu("Focus"), session)
     menu.addSeparator()
-    _interactions(menu.addMenu("Interactions"), session)
+    interactions = ToggleMenu("Interactions", menu)
+    menu.addMenu(interactions)
+    _interactions(interactions, session)
     torsions = menu.addAction("Torsions", lambda: panel.show_torsions(not panel.torsions.on))
     torsions.setCheckable(True)
     torsions.setChecked(panel.torsions.on)
@@ -491,12 +499,15 @@ def _sequence(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> Non
     conservation.setToolTip("A row under the alignment, each column's bar as tall as the "
                             "column is conserved (Jensen–Shannon divergence)")  # fmt: skip
     menu.addSeparator()
-    rows = menu.addMenu("Rows")
+    rows = ToggleMenu("Rows", menu)
+    menu.addMenu(rows)
     hidden = panel.sequence_hidden_kinds()
     for kind, title in KIND_ROWS.items():
-        action = rows.addAction(title, lambda k=kind: panel.hide_sequence_kind(k, k not in hidden))
-        action.setCheckable(True)
-        action.setChecked(kind not in hidden)
+        rows.toggle(
+            title,
+            lambda k=kind: panel.hide_sequence_kind(k, k not in panel.sequence_hidden_kinds()),
+            kind not in hidden,
+        )
 
 
 def save_selection(panel: MacromoleculePanel, path: str | None = None) -> str:

@@ -440,8 +440,6 @@ class PanelHeader(QWidget):
         # (Advanced Search) cannot be docked
         pinned = not dock.features() & QDockWidget.DockWidgetFeature.DockWidgetFloatable
         undockable = dock.allowedAreas() == Qt.DockWidgetArea.NoDockWidgetArea
-        self.float_button.setVisible(not pinned and not undockable)
-        self.arrange_button.setVisible(not pinned and not undockable)
         self.close_button.clicked.connect(lambda: _close_by_user(dock))
 
         self.tabs = HeaderTabs(dock)
@@ -461,6 +459,10 @@ class PanelHeader(QWidget):
         outer = QHBoxLayout(self)
         outer.setContentsMargins(INSET, INSET, INSET, 0)
         outer.addWidget(self.strip)
+        # only once they have a parent: shown without one, a button is a window of its own for
+        # a moment, which closes any open menu
+        self.float_button.setVisible(not pinned and not undockable)
+        self.arrange_button.setVisible(not pinned and not undockable)
         self.toolbar: QWidget | None = None
         dock.windowTitleChanged.connect(self.title.show_title)
         for signal in (

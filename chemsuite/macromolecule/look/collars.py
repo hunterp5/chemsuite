@@ -140,8 +140,8 @@ def drawn(
 
 #: an interaction's strength collar: its length at strength 1 (Å), the most of its line it
 #: covers, and its radius
-STRENGTH_LENGTH = 1.2
-STRENGTH_SHARE = 0.8
+STRENGTH_LENGTH = 0.9
+STRENGTH_SHARE = 0.45
 STRENGTH_RADIUS = 0.12
 
 

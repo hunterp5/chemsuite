@@ -121,6 +121,19 @@ def test_the_density_menu_changes_the_record(qtbot, monkeypatch, map_file):
     assert maps.get("m1") is None
 
 
+def test_showing_a_map_leaves_the_menu_open(qtbot, monkeypatch, map_file):
+    from tests.macromolecule.ui.test_toggle_menu import click, opened
+
+    panel, maps = _panel(qtbot, monkeypatch)
+    maps.add(_record(map_file))
+    menu = opened(panel, "Display", "Density")
+    for visible in (False, True):
+        click(qtbot, menu, "Show")
+        assert menu.isVisible() and maps.get("m1").visible is visible
+        assert action_in(menu, "Show").isChecked() is visible
+    menu.close()
+
+
 def test_carving_keeps_the_selected_atoms(qtbot, monkeypatch, map_file):
     from chemsuite.macromolecule.structure.select import select
 

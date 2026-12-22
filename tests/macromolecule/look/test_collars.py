@@ -70,6 +70,7 @@ def test_a_stronger_interaction_wears_a_longer_collar_on_its_lines_middle() -> N
     a, b, radii = strength_collars(starts, ends, np.array([1.0, 0.5, 0.0, 1.0]))
     length = np.linalg.norm(b - a, axis=1)
     assert np.allclose(length[:3], [STRENGTH_LENGTH, STRENGTH_LENGTH / 2, 0.0])
-    assert np.isclose(length[3], STRENGTH_SHARE)  # never more than most of a short line
+    # never more than part of a short line, so its dashes still read as a line
+    assert np.isclose(length[3], STRENGTH_SHARE) and STRENGTH_SHARE < 0.5
     assert np.allclose((a + b) / 2, (starts + ends) / 2) and (radii > 0).all()
     assert len(np.unique(cylinders(a, b, radii).owner)) == 3  # strength 0: no collar

@@ -77,6 +77,27 @@ def test_prepare_is_in_the_viewers_structure_menu(opened) -> None:
     dialog.close()
 
 
+def test_keep_open_leaves_the_dialog_up_with_its_settings(opened, qtbot) -> None:
+    ctx = ToolContext(opened)
+    dialog = prepare_dialog.PrepareDialog(ctx)
+    dialog.show()
+    dialog.keep_open.setChecked(True)
+    dialog.fields.caps.setChecked(False)
+    dialog.accept()
+    assert dialog.isVisible() and dialog.job is not None
+    assert not dialog.fields.caps.isChecked()  # its settings are as they were
+    qtbot.waitUntil(lambda: not dialog.job.running, timeout=120_000)
+    dialog.close()
+    # remembered for the session, and off again leaves the dialog closing as before
+    again = prepare_dialog.PrepareDialog(ctx)
+    again.show()
+    assert again.keep_open.isChecked()
+    again.keep_open.setChecked(False)
+    again.accept()
+    assert not again.isVisible()
+    qtbot.waitUntil(lambda: not again.job.running, timeout=120_000)
+
+
 def test_the_dialog_needs_a_protein(window) -> None:
     dialog = prepare_dialog.PrepareDialog(ToolContext(window))
     assert dialog.problem() == "There are no proteins in this document"

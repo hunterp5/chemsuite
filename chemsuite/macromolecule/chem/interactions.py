@@ -51,6 +51,17 @@ the cut-off that admits it, and multiplied by the same ramp on the angle the kin
 (D–H···A where the donor's hydrogen is placed, C–X···A for a halogen bond) from its cut-off up to
 180°. A π-stack's typical distance is its arrangement's: face to face or edge to face. It ranks
 an interaction against others of its kind; it is not an energy, and kinds do not compare.
+
+A hydrogen bond also carries an **energy** in kcal/mol (:func:`hbond_energy`), the electrostatic
+estimate of Kabsch & Sander's secondary-structure dictionary (Biopolymers 1983, 22, 2577): the
+Coulomb energy of the four charges of an amide hydrogen bond, −0.42 e on the acceptor and
++0.20 e on the hydrogen with their opposites on the two atoms behind them. It needs all four
+atoms, so it is known only where the donor's hydrogen is placed and the acceptor has a heavy
+neighbour; elsewhere it is ``nan``. The charges are an amide's, so on a hydroxyl, an amine or a
+ligand's polar atom it is an estimate of that geometry's worth, not that group's energy, and no
+other kind of interaction has one. The equation and its charges were read from the dictionary's
+usual descriptions (Wikipedia's DSSP article, ChimeraX's ``dssp`` documentation), not from the
+1983 paper itself.
 """
 
 from __future__ import annotations
@@ -117,6 +128,10 @@ WATER_MAX = 3.5
 #: donor's hydrogen
 WATER_OMEGA_MIN, WATER_OMEGA_MAX = 71.0, 140.0
 WATER_THETA_MIN = 100.0
+#: Kabsch & Sander's hydrogen-bond energy: the acceptor's and the hydrogen's charges (e), and
+#: Coulomb's constant for kcal/mol with distances in Å
+KS_ACCEPTOR_CHARGE, KS_HYDROGEN_CHARGE = 0.42, 0.20
+KS_COULOMB = 332.0
 NEAR = 7.0  # partners are looked for this far from the query
 #: each kind's typical distance, Å (heavy atom to heavy atom, a ring's center for π): an
 #: interaction this close or closer has strength 1 (chemsuite's choice, from the usual contact
@@ -200,12 +215,16 @@ class Interactions:
     distance: np.ndarray
     #: float32 (m,): how near each is to its kind's ideal geometry, 0 to 1 (:func:`strength`)
     strength: np.ndarray
+    #: float32 (m,): a hydrogen bond's energy in kcal/mol (:func:`hbond_energy`); ``nan`` for
+    #: every other kind, and for one whose four atoms are not all there
+    energy: np.ndarray
 
     @classmethod
     def empty(cls) -> Interactions:
         return cls(np.zeros(0, np.int8), np.zeros(0, np.int64), np.zeros(0, np.int64),
                    np.zeros((0, 3), np.float32), np.zeros((0, 3), np.float32),
-                   np.zeros(0, np.float32), np.zeros(0, np.float32))  # fmt: skip
+                   np.zeros(0, np.float32), np.zeros(0, np.float32),
+                   np.zeros(0, np.float32))  # fmt: skip
 
     def __len__(self) -> int:
         return len(self.kind)
@@ -213,7 +232,8 @@ class Interactions:
     def subset(self, keep: np.ndarray) -> Interactions:
         """The interactions *keep* (a bool mask or indices) picks."""
         return Interactions(self.kind[keep], self.a[keep], self.b[keep], self.start[keep],
-                            self.end[keep], self.distance[keep], self.strength[keep])  # fmt: skip
+                            self.end[keep], self.distance[keep], self.strength[keep],
+                            self.energy[keep])  # fmt: skip
 
     def counts(self) -> dict[int, int]:
         kinds, counts = np.unique(self.kind, return_counts=True)
@@ -221,10 +241,31 @@ class Interactions:
 
 
 def describe(structure: Structure, found: Interactions, k: int) -> str:
-    """One interaction in words: ``Hydrogen Bond  ATP E355 N6 – GLU E121 O  2.9 Å  0.86``."""
+    """One interaction in words: ``Hydrogen Bond  ATP E355 N6 – GLU E121 O  2.9 Å  0.86``.
+
+    A hydrogen bond whose energy is known gives it too (:func:`hbond_energy`)."""
+    energy = float(found.energy[k])
+    said = "" if np.isnan(energy) else f"  {energy:.1f} kcal/mol"
     return (f"{NAMES[int(found.kind[k])]}  {structure.atom_label(int(found.a[k]))} – "
             f"{structure.atom_label(int(found.b[k]))}  {found.distance[k]:.1f} Å  "
-            f"strength {found.strength[k]:.2f}")  # fmt: skip
+            f"strength {found.strength[k]:.2f}{said}")  # fmt: skip
+
+
+def hbond_energy(acceptor, behind_acceptor, hydrogen, donor) -> float:
+    """Kabsch & Sander's electrostatic energy of one hydrogen bond, kcal/mol (see the module
+    notes): ``q1·q2·(1/r(AD) + 1/r(BH) − 1/r(AH) − 1/r(BD))·332``, where *behind_acceptor* is
+    the heavy atom bonded to the acceptor (their amide's C) and *donor* carries *hydrogen*.
+
+    Each argument is one atom's coordinates. A negative energy is a bond that holds; around
+    −3 kcal/mol is a good one, and the dictionary counts anything under −0.5."""
+    a, b = np.asarray(acceptor, float), np.asarray(behind_acceptor, float)
+    h, d = np.asarray(hydrogen, float), np.asarray(donor, float)
+
+    def apart(u, v) -> float:
+        return float(max(np.linalg.norm(u - v), 1e-9))
+
+    sum_of = 1 / apart(a, d) + 1 / apart(b, h) - 1 / apart(a, h) - 1 / apart(b, d)
+    return KS_ACCEPTOR_CHARGE * KS_HYDROGEN_CHARGE * sum_of * KS_COULOMB
 
 
 def ramp(value: float, best: float, worst: float) -> float:
@@ -429,28 +470,30 @@ class _Found:
     def __init__(self, structure: Structure, xyz: np.ndarray) -> None:
         self.s = structure
         self.xyz = xyz
-        self.rows: list[tuple[int, int, int, np.ndarray, np.ndarray, float, float]] = []
+        self.rows: list[tuple[int, int, int, np.ndarray, np.ndarray, float, float, float]] = []
 
     def add(self, kind: int, a: int, b: int, start=None, end=None, distance=None,
-            angle: float | None = None, typical: float | None = None) -> None:  # fmt: skip
+            angle: float | None = None, typical: float | None = None,
+            energy: float = float("nan")) -> None:  # fmt: skip
         """*start* and *end* move where the line is drawn (a ring's centre, a hydrogen bond's
         hydrogen); *distance* is what it measures, the length of the line by default; *angle*
-        and *typical* go to its :func:`strength`."""
+        and *typical* go to its :func:`strength`; *energy* is a hydrogen bond's, kcal/mol."""
         start = self.xyz[a] if start is None else start
         end = self.xyz[b] if end is None else end
         length = float(np.linalg.norm(end - start)) if distance is None else float(distance)
         score = strength(kind, length, angle, typical)
-        self.rows.append((kind, a, b, start, end, length, score))
+        self.rows.append((kind, a, b, start, end, length, score, energy))
 
     def result(self) -> Interactions:
         if not self.rows:
             return Interactions.empty()
-        kind, a, b, start, end, distance, score = zip(*self.rows, strict=True)
+        kind, a, b, start, end, distance, score, energy = zip(*self.rows, strict=True)
         start, end = np.array(start, np.float32), np.array(end, np.float32)
         return Interactions(np.array(kind, np.int8), np.array(a, np.int64),
                             np.array(b, np.int64), start, end,
                             np.array(distance, np.float32),
-                            np.array(score, np.float32))  # fmt: skip
+                            np.array(score, np.float32),
+                            np.array(energy, np.float32))  # fmt: skip
 
 
 def _pairs(xyz, first, second, cutoff: float):
@@ -512,6 +555,16 @@ def _free_rotor(s: Structure, neighbours, hydrogens: _Hydrogens, donor: int) -> 
     return element in (8, 16) or (element == 7 and len(hydrogens.on(donor)) >= 3)
 
 
+def _ks_energy(xyz, neighbours, acceptor: int, hydrogen: int, donor: int) -> float:
+    """:func:`hbond_energy` for this bond, or ``nan`` when the acceptor has no heavy neighbour
+    to stand behind it (a lone water oxygen, an ion)."""
+    behind = neighbours.get(acceptor, ())
+    if not len(behind):
+        return float("nan")
+    nearest = min(behind, key=lambda c: float(np.linalg.norm(xyz[c] - xyz[hydrogen])))
+    return hbond_energy(xyz[acceptor], xyz[nearest], xyz[hydrogen], xyz[donor])
+
+
 def _hbonds(found: _Found, q: Features, p: Features, neighbours, bonded, hydrogens) -> None:
     xyz = found.xyz
     seen: set[tuple[int, int]] = set()
@@ -531,7 +584,8 @@ def _hbonds(found: _Found, q: Features, p: Features, neighbours, bonded, hydroge
                     start, end = (xyz[h], xyz[j]) if query_donates else (xyz[i], xyz[h])
                     seen.add((i, j))
                     angle = _angle(xyz[donor], xyz[h], xyz[acceptor])
-                    found.add(HBOND, i, j, start, end, distance=d, angle=angle)
+                    found.add(HBOND, i, j, start, end, distance=d, angle=angle,
+                              energy=_ks_energy(xyz, neighbours, acceptor, h, donor))  # fmt: skip
                     continue
                 if not _free_rotor(found.s, neighbours, hydrogens, donor):
                     continue

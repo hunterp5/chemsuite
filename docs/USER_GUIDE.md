@@ -2587,8 +2587,9 @@ aligned.
   its interactions, each with its distance and strength, at the right of the workbench's status
   line.
   **Ligand ▸ Interactions ▸ Show Strength** (on at first) puts a collar on the middle of each line, in its
-  type's color, longer the stronger the interaction (1.2 Å at full strength, never more than
-  most of a short line; none at 0). The strength runs from 0 to 1 and is judged on geometry
+  type's color, longer the stronger the interaction (0.9 Å at full strength, never more than
+  45% of a short line, so the dashes still read as a line; none at 0). The strength runs from 0
+  to 1 and is judged on geometry
   alone: 1 at or inside the type's usual distance (2.8 Å for hydrogen bonds, salt bridges and
   water-bridge legs, 3.5 Å for hydrophobic contacts and cation–π, 3.0 Å for halogen bonds, 2.1
   Å for metal contacts, 3.8 Å face to face or 5.0 Å edge to face for π-stacking), falling
@@ -2599,6 +2600,16 @@ aligned.
   **Ligand ▸ Interactions ▸** ticks which of these kinds are drawn (all but salt bridges,
   hydrophobic contacts and metal contacts, at first), on every structure; the choice is saved with the session and kept through Prepare and other edits.
   Ligands to Table, Interactions to Table and the interaction fingerprint still count every kind.
+- **A hydrogen bond's energy**, in kcal/mol, is given on the status line beside its distance and
+  strength where the structure places the donor's hydrogen and the acceptor has a heavy atom
+  behind it. It is the electrostatic estimate of Kabsch & Sander's secondary-structure
+  dictionary (Biopolymers 1983): the Coulomb energy of an amide hydrogen bond's four charges,
+  −0.42 e on the acceptor and +0.20 e on the hydrogen with their opposites behind them. An ideal
+  bond comes to about −3 kcal/mol, which is what they call a good one, and anything under
+  −0.5 kcal/mol is a bond by their reckoning. The charges are an amide's, so on a hydroxyl, an
+  amine or a ligand's polar atom the number weighs that geometry rather than that group, and no
+  other kind of interaction carries one. Without the hydrogen there is no energy to give, and
+  the strength alone is shown.
 - **Torsions** grades each ligand's rotatable bonds where it sits, against the crystal statistics
   of [Torsions in the Browser](#torsions-in-the-browser), with the same green, amber, red and
   gray collars. Every ligand drawn gets them, and so does a docked or row pose; a ligand faded
@@ -2873,6 +2884,10 @@ The repair settings apply only with **Repair** on. His, Flips, the threshold, Ti
 Orient Waters and Ligand Forms apply only with **Optimise** on. When a setting is changed from
 its default, the report's first line (**Settings**) names it, so the report says how the
 structure was made.
+
+**Keep Open** leaves the dialog open when it runs, with its settings as they were, so the next
+protein can be prepared, or the same one prepared again with a setting changed, without
+reopening Prepare…. The choice is remembered until chemsuite closes.
 
 The work runs in the background and can be cancelled. What comes back replaces the protein in
 **one** step: Undo (Ctrl+Z, in the table or the viewer) puts the structure back as it was.

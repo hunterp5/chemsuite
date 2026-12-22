@@ -38,6 +38,8 @@ from chemsuite.macromolecule.workspace.maps import (
     Maps,
 )
 
+from .toggle_menu import ToggleMenu
+
 if TYPE_CHECKING:
     from .panel import MacromoleculePanel
 
@@ -50,7 +52,7 @@ def shown_maps(panel: MacromoleculePanel) -> list[MapRecord]:
     return [record for record in panel.maps if record.protein in here]
 
 
-def fill_density(menu: QMenu, panel: MacromoleculePanel) -> None:
+def fill_density(menu: ToggleMenu, panel: MacromoleculePanel) -> None:
     menu.clear()
     menu.setToolTipsVisible(True)
     records = shown_maps(panel)
@@ -59,10 +61,12 @@ def fill_density(menu: QMenu, panel: MacromoleculePanel) -> None:
         _fill_one(menu, panel, records[0])
         return
     for record in records:
-        _fill_one(menu.addMenu(record.name or record.key), panel, record)
+        one = ToggleMenu(record.name or record.key, menu)
+        menu.addMenu(one)
+        _fill_one(one, panel, record)
 
 
-def _fill_one(menu: QMenu, panel: MacromoleculePanel, record: MapRecord) -> None:
+def _fill_one(menu: ToggleMenu, panel: MacromoleculePanel, record: MapRecord) -> None:
     maps: Maps = panel.maps
     key = record.key
     menu.setToolTipsVisible(True)
@@ -70,9 +74,11 @@ def _fill_one(menu: QMenu, panel: MacromoleculePanel, record: MapRecord) -> None
     def change(**changes: object) -> None:
         maps.change(key, **changes)
 
-    shown = menu.addAction("Show", lambda: change(visible=not record.visible))
-    shown.setCheckable(True)
-    shown.setChecked(record.visible)
+    def visible() -> bool:
+        kept = maps.get(key)
+        return kept is not None and kept.visible
+
+    menu.toggle("Show", lambda: change(visible=not visible()), record.visible, visible)
     levels = menu.addMenu("Level")
     levels.setToolTipsVisible(True)
     _choices(levels, ((s, f"{s:g} σ") for s in looks.LEVELS), record.level,

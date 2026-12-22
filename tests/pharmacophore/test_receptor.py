@@ -67,9 +67,15 @@ def test_a_hydrogen_bond_is_directed_at_its_partner(egfr) -> None:
 
 
 def test_atp_is_charged_and_holds_two_manganese(kinase) -> None:
+    """A charged pair that is also a hydrogen bond is read as the bond, so Lys72 holds the
+    phosphates through two acceptors and Lys168, nearer than ``HBOND_MIN``, is the one ionic
+    feature left."""
     found = receptor.from_complex(kinase, "ATP")
     kinds = _by_kind(found)
-    assert len(kinds[m.NEGATIVE]) == 3  # the phosphates against Lys72 and Lys168
+    (ionic,) = kinds[m.NEGATIVE]
+    assert "LYS 168" in ionic.origin and ionic.origin.startswith("Salt Bridge")
+    by_lys72 = [f for f in kinds[m.ACCEPTOR] if "LYS 72" in f.origin]
+    assert len(by_lys72) == 2 and all("Hydrogen Bond" in f.origin for f in by_lys72)
     assert len(kinds[m.METAL]) == 4
     assert all(f.direction is None for f in kinds[m.NEGATIVE] + kinds[m.METAL])
     assert all("MN" in f.origin for f in kinds[m.METAL])
