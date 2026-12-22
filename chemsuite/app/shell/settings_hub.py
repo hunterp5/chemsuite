@@ -116,9 +116,10 @@ class SettingsHub(QObject):
         self.store.save(user)
         self._effective = self.store.effective()
 
-    def save(self, user: Settings) -> Settings:
+    def save(self, user: Settings, *, since: Settings | None = None) -> Settings:
+        """Save what *user* changes *since* the copy it was made from (else since last read)."""
         self.previewing = False
-        self.store.save(user)
+        self.store.save(user, since=since)
         return self._broadcast(self.store.effective())
 
     def preview(self, user: Settings, *, reroll: bool = False) -> Settings:

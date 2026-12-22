@@ -174,3 +174,25 @@ def test_lines_logged_inside_a_job_carry_its_id() -> None:
         ("tagged", 9),
         ("after", None),
     ]
+
+
+def test_a_second_program_of_a_kind_has_files_of_its_own(tmp_path, monkeypatch) -> None:
+    import subprocess
+    import sys
+
+    from chemsuite.core import logbook
+
+    monkeypatch.setenv("CHEMSUITE_LOCK_DIR", str(tmp_path / "locks"))
+    code = ("import time\nfrom chemsuite.core import logbook\nlogbook.set_program('viewer')\n"
+            "print(logbook.program_file('a.log'), flush=True)\ntime.sleep(60)")  # fmt: skip
+    first = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE)
+    try:
+        assert first.stdout is not None and first.stdout.readline().strip() == b"a-viewer.log"
+        logbook.set_program("viewer")
+        assert logbook.program_file("a.log") == "a-viewer-2.log"
+        logbook.set_program("")
+        assert logbook.program_file("a.log") == "a.log"
+    finally:
+        first.kill()
+        first.communicate()
+        logbook.set_program("")

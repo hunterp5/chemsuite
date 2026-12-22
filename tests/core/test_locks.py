@@ -62,3 +62,13 @@ def test_a_program_that_dies_lets_go(tmp_path) -> None:
         process.kill()
         process.communicate()
     assert free(path)
+
+
+def test_locks_never_lie_with_the_logs(tmp_path, monkeypatch) -> None:
+    """The log folder may be a shared one, and the folder holds passwords."""
+    from chemsuite.core.locks import lock_folder
+
+    monkeypatch.delenv("CHEMSUITE_LOCK_DIR")
+    monkeypatch.setenv("CHEMSUITE_LOG_DIR", str(tmp_path / "shared" / "logs"))
+    assert not lock_folder().is_relative_to(tmp_path / "shared")
+    assert "chemsuite" in lock_folder().parts

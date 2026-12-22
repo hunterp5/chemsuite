@@ -28,8 +28,6 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import IO
 
-from .logbook import log_folder
-
 log = logging.getLogger(__name__)
 
 LOCK_ENV = "CHEMSUITE_LOCK_DIR"
@@ -38,9 +36,19 @@ PATIENCE = 2.0
 
 
 def lock_folder() -> Path:
-    """This user's own folder for locks on files that lie elsewhere."""
+    """This user's own folder for locks on files that lie elsewhere, and for how the suite's
+    programs find each other: never beside the log files, which may be in a shared folder."""
     override = os.environ.get(LOCK_ENV, "").strip()
-    return Path(override) if override else log_folder().parent / "locks"
+    if override:
+        return Path(override)
+    home = Path.home()
+    if sys.platform == "win32":
+        base = os.environ.get("LOCALAPPDATA") or str(home / "AppData" / "Local")
+        return Path(base) / "chemsuite" / "Locks"
+    if sys.platform == "darwin":
+        return home / "Library" / "Application Support" / "chemsuite" / "locks"
+    state = os.environ.get("XDG_STATE_HOME") or str(home / ".local" / "state")
+    return Path(state) / "chemsuite" / "locks"
 
 
 def lock_for(path: Path) -> FileLock:
@@ -85,7 +93,8 @@ class FileLock:
 
     def release(self) -> None:
         if self._file is not None:
-            self._file.close()  # which unlocks it
+            _unlock(self._file)
+            self._file.close()
             self._file = None
 
 
@@ -99,6 +108,14 @@ def _lock(file: IO[bytes]) -> None:
         import fcntl
 
         fcntl.flock(file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+
+def _unlock(file: IO[bytes]) -> None:
+    if sys.platform != "win32":  # (there, closing it does)
+        import fcntl
+
+        # a worker process forked meanwhile has the file too: closing it here is not enough
+        fcntl.flock(file.fileno(), fcntl.LOCK_UN)
 
 
 @contextlib.contextmanager

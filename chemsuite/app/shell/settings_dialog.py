@@ -115,6 +115,8 @@ class SettingsDialog(QDialog):
         self.jobs = jobs
         self.hub = settings_hub()
         self.user = self.hub.user.copy()
+        #: as they were when it opened: what differs from them is what it saves
+        self._opened = self.user.copy()
         self._reroll = False
         self.appearance = AppearancePage(self)
         self.keyboard = KeyboardPage(self)
@@ -206,7 +208,7 @@ class SettingsDialog(QDialog):
             self.show_page("keyboard")
             self.keyboard.status.setText(problem)
             return
-        self.hub.save(self.user)
+        self.hub.save(self.user, since=self._opened)
         super().accept()
 
     def reject(self) -> None:

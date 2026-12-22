@@ -56,6 +56,7 @@ class ViewerHost(ViewerContext):
                                name=lambda: self._document.name)  # fmt: skip
         self._document.workspace.layout_source = self.program.panel_states
         #: called once the window may close
+        self._used = False  # nothing was opened in the window yet: a session may place it
         self.on_close: list[Callable[[], None]] = []
 
     def open(self) -> ProgramWindow:
@@ -101,6 +102,7 @@ class ViewerHost(ViewerContext):
         return self._table
 
     def edit(self, label: str, ops: Sequence[Op], *, rows: RowChange | None = None) -> None:
+        self._used = True
         self.store.edit(label, ops)
         if rows is not None:
             self._table.change(label, rows)
@@ -112,8 +114,11 @@ class ViewerHost(ViewerContext):
         """Close the panes, then open those the session was saved with, where they were."""
         from .panes import restore
 
+        fresh, self._used = not self._used, True
         self.program.restore_panels(
-            self.workspace.layout, lambda tool_id, state: restore(self, tool_id, state)
+            self.workspace.layout,
+            lambda tool_id, state: restore(self, tool_id, state),
+            move=fresh,
         )
 
     # -- work ---------------------------------------------------------------------------------

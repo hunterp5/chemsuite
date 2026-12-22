@@ -21,6 +21,8 @@ from __future__ import annotations
 import subprocess
 import sys
 
+import pytest
+
 from chemsuite.core.jobs import children
 from tests.processes import alive, gone
 
@@ -71,8 +73,14 @@ def test_stopping_a_finished_program_is_harmless() -> None:
 def test_a_sibling_is_not_ended_with_the_others(tmp_path, monkeypatch) -> None:
     (tmp_path / "sibling.py").write_text("import time\ntime.sleep(60)\n", encoding="utf-8")
     monkeypatch.setenv("PYTHONPATH", str(tmp_path))
+    here = tmp_path / "downloads"  # what lies in the folder it is started in is not imported
+    here.mkdir()
+    (here / "sibling.py").write_text("raise SystemExit(3)\n", encoding="utf-8")
+    monkeypatch.chdir(here)
     process = children.start_sibling("sibling")
     try:
+        with pytest.raises(subprocess.TimeoutExpired):
+            process.wait(1.5)
         assert process not in children.running()
         children.stop_all()
         assert process.poll() is None

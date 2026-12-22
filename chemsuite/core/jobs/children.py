@@ -71,9 +71,10 @@ def start(command: Sequence[str], **kwargs) -> subprocess.Popen:
 
 def start_sibling(module: str, *args: str) -> subprocess.Popen:
     """Start another of the suite's own programs, ``python -m module args``: a window of the
-    user's, which goes on when this one closes. Everything else goes through :func:`start`."""
+    user's, which goes on when this one closes. Everything else goes through :func:`start`.
+    (``-P``: nothing is imported from the folder chemsuite happens to be started in.)"""
     nothing = subprocess.DEVNULL
-    command = [sys.executable, "-m", module, *args]
+    command = [sys.executable, "-P", "-m", module, *args]
     if sys.platform == "win32":
         flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
         return subprocess.Popen(command, stdin=nothing, stdout=nothing, stderr=nothing,

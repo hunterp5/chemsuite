@@ -2309,7 +2309,8 @@ name.
 **On its own:** the command `chemsuite-viewer` runs the viewer as a program without a table;
 `chemsuite-viewer kinase.cspx 1atp.cif` opens those files in it. It has the same menus, with
 **Settings** (General, Theme and External, shared with the table) and **Help** at their
-end. A session it saves brings back its panels as they were. What needs a table, such as copying
+end. A session it saves brings back its panels as they were, and a newly
+opened window its size and place. What needs a table, such as copying
 ligands or poses to it, says at the foot of the window that none is open. Closing the window asks
 about unsaved changes and ends the program. A session open in it cannot be opened by the table's
 viewer at the same time.
@@ -5526,7 +5527,8 @@ padlock.
   every message again. Double-click a message from a job to find the job on the Jobs tab.
 - **Edit ▸ Settings ▸ Log Folder** opens the folder of log files to attach to a bug report. If
   chemsuite ever closes by itself, `crash.log` there says where it was at that moment. The viewer
-  run by itself has its own files, `chemsuite-viewer.log` and `crash-viewer.log`.
+  run by itself has its own files, `chemsuite-viewer.log` and `crash-viewer.log`; a second copy of either program open at the same
+  time adds a number (`chemsuite-viewer-2.log`).
 - **Edit ▸ Settings ▸ User Guide** opens this guide; **About** (in the chemsuite menu on macOS)
   shows the version and license.
 - If chemsuite hits an unexpected error, it shows a report you can copy. The details are also

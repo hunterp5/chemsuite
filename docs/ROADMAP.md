@@ -945,8 +945,9 @@ bridge that only passes information back and forth.
       and a session file is locked while open (`core/locks.py`). `meeting.py`: a viewer with no
       table waits for one, and a table starts a viewer or comes back to the one with its session
       open; tested with the real program, not used by the app yet.
-    - *Memory, measured on Windows with 1ATP open:* one program 470 MB; two programs 693 MB (the
-      viewer 335, the table after its warm-up 358). An empty viewer is 250 MB.
+    - *Memory, measured on Windows with 1ATP open,* working set (counts shared library pages in
+      each program) and private (counts some that is reserved and unused): one program 470 and
+      722 MB; two programs 693 (viewer 335, table 358) and 1,225 MB (671 and 554).
     - *Stage 2, next: the table uses it.* The Protein button starts the viewer's program or
       brings it forward; `LinkedSession` keeps the path and a `Companion`; Similarity and
       Superpose take their ligands from the program; a command that needs the other program

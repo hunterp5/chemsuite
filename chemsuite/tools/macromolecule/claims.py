@@ -69,7 +69,7 @@ class Waiting:
 
     def publish(self, address: str, session: str) -> None:
         """Raises OSError."""
-        folder().mkdir(parents=True, exist_ok=True)
+        folder().mkdir(mode=0o700, parents=True, exist_ok=True)
         self._alive.acquire()
         handle, temp = tempfile.mkstemp(prefix=".claim-", dir=folder())  # this user's alone
         with os.fdopen(handle, "w", encoding="utf-8") as out:

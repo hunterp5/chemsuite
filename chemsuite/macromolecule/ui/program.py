@@ -35,7 +35,7 @@ from chemsuite.app.shell.jobs import QUEUE, VIEWER, Job, JobRunner
 from chemsuite.app.shell.settings_hub import PAGES, cache_folder, settings_hub
 from chemsuite.app.widgets.panel import ToolPanel
 from chemsuite.app.widgets.panel_dock import PanelDock
-from chemsuite.app.widgets.panel_states import LAYOUT, UID, window_states
+from chemsuite.app.widgets.panel_states import GEOMETRY, LAYOUT, UID, place, window_states
 from chemsuite.app.widgets.panel_window import PanelWindow
 from chemsuite.core import layout
 
@@ -172,9 +172,12 @@ class Program:
         window = self.window
         return window_states(window) if window is not None and shiboken6.isValid(window) else []
 
-    def restore_panels(self, saved: list, reopen: Callable[[str, dict], object]) -> None:
+    def restore_panels(
+        self, saved: list, reopen: Callable[[str, dict], object], *, move: bool = False
+    ) -> None:
         """Close the panes, then have *reopen* show each of *saved* (from :meth:`panel_states`)
-        and arrange them as they were. The window keeps its place on the screen."""
+        and arrange them as they were. With *move*, the window goes where it was too; else it
+        keeps its place on the screen."""
         window = self.window
         if window is None or not shiboken6.isValid(window):
             return
@@ -191,6 +194,8 @@ class Program:
                 log.exception("failed to restore panel %r", entry)
                 continue
             arrangement = layout.from_json(entry.get(LAYOUT)) or arrangement
+            if move and isinstance(entry.get(GEOMETRY), str):
+                place(window, entry[GEOMETRY])
             added = [dock for dock in window.docks if dock not in there]
             if added and isinstance(entry.get(UID), str):
                 added[-1].setObjectName(entry[UID])

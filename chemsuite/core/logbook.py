@@ -49,6 +49,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO, Any
 
+from .locks import FileLock, lock_folder
+
 CAPACITY = 10_000
 LOG_FILE = "chemsuite.log"
 AUDIT_FILE = "audit.log"
@@ -189,13 +191,23 @@ def logbook() -> Logbook:
 
 # -- folders and setup ----------------------------------------------------------------
 _program = ""
+_slot: FileLock | None = None
+MOST_PROGRAMS = 50
 
 
 def set_program(name: str) -> None:
     """Which of the suite's programs this is (``""``: the table), before :func:`setup_logging`.
-    Each writes files of its own: two cannot rotate one file on Windows."""
-    global _program
-    _program = name
+    Each writes files of its own, and so does a second one of the same (``viewer-2``) while the
+    first runs: two cannot rotate one file on Windows."""
+    global _program, _slot
+    if _slot is not None:
+        _slot.release()
+    for number in range(1, MOST_PROGRAMS + 1):
+        slot = "-".join(filter(None, (name, str(number) if number > 1 else "")))
+        lock = FileLock(lock_folder() / f"program-{slot or 'table'}.lock")
+        if lock.acquire():
+            break
+    _program, _slot = slot, lock  # held for as long as this program runs
 
 
 def program_file(name: str) -> str:

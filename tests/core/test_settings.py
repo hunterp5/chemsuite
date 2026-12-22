@@ -193,3 +193,50 @@ def test_two_programs_keep_each_others_changes(tmp_path) -> None:
     del gone.tool_options["dock"]  # taken away, not merely missing
     viewer.save(gone)
     assert SettingsStore(tmp_path, Policy()).user.tool_options == {"prepare": {"ph": 7.0}}
+
+
+def test_a_change_seen_since_a_copy_was_taken_is_kept(tmp_path) -> None:
+    """The Settings window's copy is older than what another program has saved meanwhile."""
+    table, viewer = SettingsStore(tmp_path, Policy()), SettingsStore(tmp_path, Policy())
+    opened = table.user.copy()
+    mine = opened.copy()
+    mine.appearance.status_bar = False
+    theirs = viewer.user.copy()
+    theirs.tool_options["dock"] = {"poses": 5}
+    viewer.save(theirs)
+    assert table.refresh()
+    table.save(mine, since=opened)
+    found = SettingsStore(tmp_path, Policy()).user
+    assert found.tool_options == {"dock": {"poses": 5}} and not found.appearance.status_bar
+
+
+def test_a_file_that_cannot_be_read_now_is_not_a_bad_one(tmp_path, monkeypatch) -> None:
+    store = SettingsStore(tmp_path, Policy())
+    mine = store.user.copy()
+    mine.files.recent = ["a.csd"]
+    store.save(mine)
+    monkeypatch.setattr("chemsuite.core.settings.time.sleep", lambda _s: None)
+
+    def refused(_self):
+        raise PermissionError("in use")
+
+    with monkeypatch.context() as patch:
+        patch.setattr("pathlib.Path.read_bytes", refused)
+        assert not store.refresh() and store.user.files.recent == ["a.csd"]
+        blind = SettingsStore(tmp_path, Policy())
+        with pytest.raises(PermissionError):  # it does not know what it would write over
+            blind.save(blind.user.copy())
+    assert SettingsStore(tmp_path, Policy()).user.files.recent == ["a.csd"]
+    assert not list(tmp_path.glob("*.bad"))
+
+
+def test_a_damaged_file_is_written_whole_again(tmp_path) -> None:
+    store = SettingsStore(tmp_path, Policy())
+    mine = store.user.copy()
+    mine.files.recent = ["a.csd"]
+    store.save(mine)
+    store.path.write_text("{", encoding="utf-8")
+    again = store.user.copy()
+    again.appearance.status_bar = False
+    store.save(again)  # what it did not change this time is not lost with the file
+    assert SettingsStore(tmp_path, Policy()).user.files.recent == ["a.csd"]

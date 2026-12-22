@@ -199,3 +199,53 @@ def test_the_program_opens_a_file_and_ends_with_its_window(tmp_path, monkeypatch
     assert found.returncode == 0, found.stderr
     assert (tmp_path / "logs" / "chemsuite-viewer.log").is_file()
     assert not (tmp_path / "logs" / "chemsuite.log").exists()
+
+
+def test_every_way_to_the_table_ends_with_a_line_at_the_foot(host, monkeypatch, qtbot) -> None:
+    from chemsuite.tools.macromolecule import to_table
+    from chemsuite.tools.macromolecule.link import BridgeClosed
+    from chemsuite.tools.macromolecule.program import say_what_the_bridge_cannot
+
+    opened(host, qtbot)
+    monkeypatch.setattr(sys, "excepthook", sys.excepthook)  # put back after the test
+    say_what_the_bridge_cannot(host)
+    status = host.find_panel(tool.TOOL_ID).status
+    for command in (to_table.extract_ligands, to_table.interactions_to_table):
+        host.show_message("")
+        command(host)  # a job, whose result is written to the table
+        qtbot.waitUntil(lambda: "No table" in status.text(), timeout=30_000)
+    with pytest.raises(BridgeClosed):
+        tool.show_table(host)
+    settled(host, qtbot)
+    assert host.jobs.failure_box is None
+
+
+def test_a_new_window_goes_where_its_session_was(host, qtbot, tmp_path) -> None:
+    from chemsuite.app.shell.jobs import VIEWER, JobRunner
+    from chemsuite.tools.macromolecule.viewer_host import ViewerHost
+
+    opened(host, qtbot)
+    host.program.window.setGeometry(60, 70, 640, 480)
+    assert session_files.save_session(host, tmp_path / "a.cspx")
+    host.document.unclaim()
+    copy = tmp_path / "b.cspx"
+    copy.write_bytes((tmp_path / "a.cspx").read_bytes())
+    runner = JobRunner(origin=VIEWER)
+    other = ViewerHost(runner)
+    window = other.open()
+    try:
+        session_files.open_files(other, [str(copy)])
+        qtbot.waitUntil(lambda: bool(other.store.assets), timeout=20_000)
+        qtbot.waitUntil(lambda: window.size().width() == 640, timeout=5_000)
+        window.resize(700, 500)  # in use from now on: the next session leaves it where it is
+        assert session_files.save_session(other)
+        session_files.open_session(other, str(copy), session_files.REPLACE)
+        settled(other, qtbot)
+        qtbot.wait(50)
+        assert window.size().width() == 700
+        settled(other, qtbot)
+    finally:
+        window.may_close = lambda: True
+        window.close()
+        other.document.close()
+        runner.shutdown()

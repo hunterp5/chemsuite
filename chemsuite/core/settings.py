@@ -38,13 +38,17 @@ import logging
 import os
 import sys
 import tempfile
+import time
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field, fields, is_dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from .locks import only_writer
 
 log = logging.getLogger(__name__)
+
+T = TypeVar("T")
 
 SCHEMA_VERSION = 2
 SETTINGS_FILE = "settings.json"
@@ -352,6 +356,16 @@ def merged(base: Any, mine: Any, theirs: Any) -> Any:
     return out
 
 
+def _patiently(act: Callable[[], T]) -> T:
+    """*act*, tried again for a moment while Windows refuses it: another program has the file."""
+    for _ in range(20):
+        try:
+            return act()
+        except PermissionError:
+            time.sleep(0.02)
+    return act()
+
+
 class SettingsStore:
     """Reads and writes the user's settings file; :meth:`effective` adds the policy.
 
@@ -361,54 +375,84 @@ class SettingsStore:
     def __init__(self, folder: Path, policy: Policy | None = None) -> None:
         self.path = Path(folder) / SETTINGS_FILE
         self.policy = policy if policy is not None else Policy.load()
+        #: the file could not be read, so what it holds is not known
+        self._unread = False
         self.user = self.load()
         self._read = self.user.copy()  # what the file held when last read or written
 
     def load(self) -> Settings:
-        if not self.path.is_file():
-            return Settings()
         try:
-            raw = json.loads(self.path.read_text(encoding="utf-8"))
-        except (OSError, ValueError) as err:
-            log.error("settings file %s is unreadable (%s); starting from defaults", self.path, err)
+            there = self._there()
+        except OSError as err:
+            log.error("settings file %s cannot be read (%s); starting from defaults",
+                      self.path, err)  # fmt: skip
+            self._unread = True
+            return Settings()
+        return there if there is not None else Settings()
+
+    def _there(self) -> Settings | None:
+        """What the file holds; None when there is none, or a damaged one (now set aside).
+        Raises OSError: another program may be putting a new file there at this moment, which is
+        no reason to think the file bad."""
+        try:
+            data = _patiently(self.path.read_bytes)
+        except FileNotFoundError:
+            return None
+        try:
+            raw = json.loads(data.decode("utf-8"))
+        except ValueError as err:
+            log.error("settings file %s is damaged (%s); set aside", self.path, err)
             with contextlib.suppress(OSError):
                 os.replace(self.path, self.path.with_name(SETTINGS_FILE + ".bad"))
-            return Settings()
+            return None
         settings, problems = from_dict(raw)
         for key in problems:
             log.warning("settings file %s: ignoring a bad value for %s", self.path, key)
         return settings
 
-    def save(self, settings: Settings) -> None:
+    def save(self, settings: Settings, *, since: Settings | None = None) -> None:
         """Write what *settings* changes, atomically: a crash mid-write leaves the previous
-        file intact."""
+        file intact. The changes are those made *since* a copy taken earlier, else since the
+        file was last read. Raises OSError."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with only_writer(self.path):
-            self._save(settings)
+            self._save(settings, since or self._read)
 
-    def _save(self, settings: Settings) -> None:
-        if self.path.is_file():
-            there = self.load().to_dict()
-            both = merged(self._read.to_dict(), settings.to_dict(), there)
+    def _save(self, settings: Settings, base: Settings) -> None:
+        try:
+            there = self._there()
+        except OSError:
+            if self._unread:
+                raise  # never seen: writing would lose whatever it holds
+            there = None
+        if there is not None:
+            both = merged(base.to_dict(), settings.to_dict(), there.to_dict())
             settings = from_dict(both)[0]
-        self._read = settings.copy()
-        self.user = settings.copy()
         text = json.dumps(settings.to_dict(), indent=2, sort_keys=True)
         handle, temp = tempfile.mkstemp(prefix=".settings-", dir=self.path.parent)
         try:
             with os.fdopen(handle, "w", encoding="utf-8") as out:
                 out.write(text)
-            os.replace(temp, self.path)
+            _patiently(lambda: os.replace(temp, self.path))
         except OSError:
             Path(temp).unlink(missing_ok=True)
             raise
+        self._read = settings.copy()
+        self.user = settings.copy()
+        self._unread = False
 
     def refresh(self) -> bool:
         """Take what another program saved; whether that changed anything."""
         if not self.path.is_file():
             return False
-        there = self.load()
-        if there.to_dict() == self._read.to_dict():
+        try:
+            with only_writer(self.path):
+                there = self._there()
+        except OSError as err:
+            log.warning("settings file %s cannot be read: %s", self.path, err)
+            return False
+        self._unread = False
+        if there is None or there.to_dict() == self._read.to_dict():
             return False
         self._read = there.copy()
         self.user = there
