@@ -178,6 +178,17 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
   - Found while building: with a non-empty histogram there is always a peak at its highest
     point, so a red bond is only ever refused by the acceptance check — the "no peak" path is
     reached only by a histogram with nothing in it.
+- **Q6: the strain profile beside the crystal histogram.** The crystal histogram says how often
+  this *kind* of bond is seen at an angle; it cannot see that in *this* molecule the common angle
+  puts two substituents into each other. A second curve on the same plot gives the molecule's own
+  energy as the bond is turned: a relaxed scan (`chemsuite/torsions/energy.py`), the torsion held
+  at each of the 72 bin centers while the rest of the molecule is minimized with MMFF94 (UFF
+  where MMFF has no parameters), walked both ways around the circle from the pose and the lower
+  energy kept. Read as Boltzmann weights it shares the histogram's 0-1 axis, and its -RT ln is the
+  statistical strain the pane already reports. Grades, collars and columns stay crystal-based:
+  this phase only shows. Q6a measures and freezes the gates
+  ([torsions/q6-review.md](torsions/q6-review.md), `torsion_bench.py energy`); Q6b draws it in
+  the Browser's pane and the Macromolecule Viewer's.
 - Later, optional: PDB-bound ligand histograms as a second set of statistics (bioactive poses as
   opposed to small-molecule crystals).
 - **Collars in the Macromolecule Viewer. Done 2026-12-12.** View ▸ Torsions grades every ligand

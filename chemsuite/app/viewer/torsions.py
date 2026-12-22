@@ -29,8 +29,10 @@ from zero (``C7``), so the names agree with what the table tools write.
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import partial
 
 import numpy as np
+import shiboken6
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
@@ -46,6 +48,7 @@ from rdkit import Chem
 from chemsuite.molview.collars import collars
 from chemsuite.molview.pick import segment_hit
 from chemsuite.torsions.bonds import torsions
+from chemsuite.torsions.energy import Profile, for_torsion
 from chemsuite.torsions.fix import fix
 from chemsuite.torsions.graded import (
     BASIS,
@@ -82,6 +85,7 @@ class TorsionBar:
         changed: Callable[..., None],
         redraw: Callable[[], None],
         library: Callable[[], Library] = shipped,
+        run: Callable | None = None,
     ) -> None:
         self.action = add(
             "torsion",
@@ -94,6 +98,7 @@ class TorsionBar:
         )
         self._library = library
         self._redraw = redraw
+        self._run = run
         self.bond = QLabel()
         self.bond.setTextFormat(Qt.TextFormat.RichText)
         self.bond.setMinimumWidth(1)  # clipped, rather than widening a narrow panel
@@ -156,6 +161,9 @@ class TorsionBar:
         self._fixed: int | None = None  # the conformer Fix Bad Torsions is shown on
         self._fix_next = False  # apply a saved fix to the next conformer drawn
         self._fix_made: tuple[int, Chem.Mol, Chem.Mol] | None = None  # conformer, from, fixed
+        #: each bond's strain profile, for the conformer shown: scanned once, when it is picked
+        self._profiles: dict[tuple[int, int], Profile] = {}
+        self._scanning: set[tuple[int, int]] = set()  # the bonds being scanned right now
 
     # -- the panel's surface ----------------------------------------------------------------
     def beside(self, view: QWidget) -> QWidget:
@@ -185,6 +193,7 @@ class TorsionBar:
         if self._row is not None and row != self._row:
             self._picked_bond = None
             self._turn = None
+            self._profiles.clear()
             self._clear_fix()
         self._row = row
         if not self.on:
@@ -192,6 +201,8 @@ class TorsionBar:
 
         def decorate(mol: Chem.Mol, conf_id: int):
             self.graded = grade_conformer(mol, conf_id, self._library())
+            if conf_id != self._conf_id:  # another conformer is another geometry to scan
+                self._profiles.clear()
             self._mol, self._conf_id = mol, conf_id
             if not self.graded:
                 return None
@@ -334,7 +345,44 @@ class TorsionBar:
         ticks, share = self._ensemble(graded)
         self.bond.setText(self._describe(graded) + (f"&nbsp;&nbsp;&nbsp;{share}" if share else ""))
         s = graded.score
-        self.plot.show_bond(graded.hist, s.angle, s.grade, ticks)
+        self.plot.show_bond(graded.hist, s.angle, s.grade, ticks, self._profile_of(graded))
+
+    # -- the strain profile -----------------------------------------------------------------
+    def _profile_of(self, graded: Graded) -> Profile | None:
+        """The picked bond's strain profile: the one already scanned, or None while the scan
+        runs. A bond is scanned once per conformer shown, the first time it is picked, since
+        the scan takes a second or two (docs/torsions/q6-review.md)."""
+        bond = graded.torsion.bond
+        if bond in self._profiles:
+            return self._profiles[bond]
+        self._scan(graded)
+        return None
+
+    def _scan(self, graded: Graded) -> None:
+        """Start the picked bond's scan, off the window's thread where there is a runner."""
+        mol, bond = self._mol, graded.torsion.bond
+        if mol is None or bond in self._scanning:
+            return
+        torsion, library, conf_id = graded.torsion, self._library(), self._conf_id
+        work = partial(for_torsion, Chem.Mol(mol), torsion, library, conf_id)
+        self._scanning.add(bond)
+        if self._run is None:  # no runner (a test, or a panel built on its own): here and now
+            self._scanned(bond, conf_id, work())
+            return
+        alive = shiboken6.isValid  # the viewer can close while the scan runs
+        self._run(
+            "Scan torsion",
+            lambda _job: work(),
+            lambda profile: alive(self.plot) and self._scanned(bond, conf_id, profile),
+        )
+
+    def _scanned(self, bond: tuple[int, int], conf_id: int, profile: Profile | None) -> None:
+        """A finished scan: kept and shown, unless another conformer is drawn by now."""
+        self._scanning.discard(bond)
+        if profile is None or conf_id != self._conf_id:
+            return
+        self._profiles[bond] = profile
+        self.fill()
 
     def _describe(self, graded: Graded) -> str:
         """The picked bond's line: name, angle, grade (in its color), strain, basis."""

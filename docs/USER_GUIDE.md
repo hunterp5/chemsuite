@@ -2374,6 +2374,16 @@ away until one is drawn again.
   each angle, with a band along the bottom giving the grade each angle would get and a line at
   the bond's own angle. A bond with no statistics has no histogram. The bond stays picked
   while you step through the row's conformers; browsing to another row drops it.
+- **The strain profile.** A second line is drawn over the histogram once the picked bond has
+  been worked out: what turning *this* molecule's bond to each angle costs the molecule itself,
+  with the rest of it relaxed around each angle. The crystal histogram knows only what kind of
+  bond it is, so it cannot see that in your molecule the common angle runs a substituent into
+  something; where the histogram is high and the profile low, that is what has happened. The
+  two curves share the plot's height: the profile is at the top at the angle the molecule is
+  happiest at and falls away as turning there costs it more, so reading them together is the
+  point. The scan takes a second or two and starts when you pick the bond, so the line appears
+  a moment after the histogram; it is worked out once per conformer and the table is never
+  changed.
 - **What if:** drag across the histogram to turn the picked bond to the angle under the
   pointer. The structure turns as you drag, moving the smaller side of the bond, and its
   collar, grade and strain follow. The turned structure is a copy drawn in place of the row's;
@@ -2418,6 +2428,17 @@ DataWarrior's own statistics are not used.
   common and not a fault.
 - About one bond in five is graded on its neighbors' elements only, and one in twenty on the
   bond atoms alone, where crystal structures of closer matches are too few.
+- **The strain profile is a force field's answer, not a measurement.** It is MMFF94 (UFF where
+  MMFF has no parameters for the molecule), the molecule on its own: gas phase, no solvent, and
+  for a ligand drawn in a protein, no protein. It reproduces the shapes well (butane's gauche
+  step, an amide's preference for the plane, biphenyl's twist) but its barriers are its own:
+  conjugation in particular is approximated, so it reads an amide barrier lower and biphenyl's
+  planar barrier higher than experiment. Read which angles cost, not how much.
+- The profile is a relaxed scan, so for a flexible molecule the rest of it settles differently
+  at different angles. Most bonds come out the same whichever angle the scan sets off from; for
+  about one in ten of the more flexible ones the curve depends on where it began, and those are
+  the ones to treat as indicative. A bond with no crystal statistics has no plot at all, so it
+  gets no profile either.
 - In PDB ligands, which oxygen of a carboxylic acid carries the hydrogen is often a guess, so
   an acid's torsion can read red when the pose is fine.
 - The grades are statistics from small-molecule crystals, not energies. A red bond is worth a

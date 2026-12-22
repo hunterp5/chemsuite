@@ -24,6 +24,7 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from chemsuite.torsions import histogram
+from chemsuite.torsions.energy import Profile, weights
 from chemsuite.torsions.graded import COLORS, signed
 from chemsuite.torsions.score import AMBER, GREEN, NO_DATA, RED, Thresholds
 
@@ -47,10 +48,13 @@ class TorsionPlot(QWidget):
         self.grade = NO_DATA
         self.thresholds = Thresholds()
         self.ticks = np.empty(0)  # every conformer's angle, when the row has several
+        self.profile: Profile | None = None  # the strain profile, once it has been scanned
         said = (
             "How often crystal structures show this kind of bond at each angle, highest point "
             "at the top; the band along the bottom is the grade each angle would get, and the "
-            "line is the bond's own angle."
+            "line is the bond's own angle. The second line, where it has been worked out, is "
+            "what turning this molecule's own bond to each angle costs it: a common angle it "
+            "runs low at is one the molecule cannot reach."
         )
         if draggable:  # the Browser's: a row's conformers, and the what-if
             said += (
@@ -59,10 +63,17 @@ class TorsionPlot(QWidget):
             )
         self.setToolTip(said)
 
-    def show_bond(self, hist: np.ndarray | None, angle: float | None, grade: str,
-                  ticks: np.ndarray | None = None) -> None:  # fmt: skip
+    def show_bond(
+        self,
+        hist: np.ndarray | None,
+        angle: float | None,
+        grade: str,
+        ticks: np.ndarray | None = None,
+        profile: Profile | None = None,
+    ) -> None:
         self.hist, self.angle, self.grade = hist, angle, grade
         self.ticks = np.empty(0) if ticks is None else ticks
+        self.profile = profile if profile else None
         self.setCursor(
             Qt.CursorShape.SizeHorCursor
             if hist is not None and self.draggable
@@ -95,6 +106,20 @@ class TorsionPlot(QWidget):
         if self.draggable and self.hist is not None and event.buttons() & Qt.MouseButton.LeftButton:
             self.dragged.emit(self.angle_at(event.position().x()))
         super().mouseMoveEvent(event)
+
+    def _draw_profile(self, p: QPainter, plot: QRectF, text: QColor) -> None:
+        """The strain profile over the histogram, as a line: the molecule's own energy at each
+        angle, read as a Boltzmann weight so the two curves share the plot's axis."""
+        values = np.roll(weights(self.profile.energies), -histogram.BINS // 2)
+        xs = plot.left() + (np.arange(histogram.BINS) + 0.5) / histogram.BINS * plot.width()
+        ys = plot.bottom() - values * plot.height()
+        line = QPainterPath(QPointF(plot.left(), float(ys[0] + ys[-1]) / 2))
+        for x, y in zip(xs.tolist(), ys.tolist(), strict=True):
+            line.lineTo(QPointF(x, y))
+        line.lineTo(QPointF(plot.right(), float(ys[0] + ys[-1]) / 2))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(text, 1.6))
+        p.drawPath(line)
 
     def _x(self, plot: QRectF, angle: float) -> float:
         return plot.left() + (signed(angle) + 180.0) / 360.0 * plot.width()
@@ -135,6 +160,10 @@ class TorsionPlot(QWidget):
         p.setPen(QPen(self.palette().highlight().color(), 1.2))
         p.setBrush(fill)
         p.drawPath(path)
+        if self.profile is not None:
+            # The profile is drawn as Boltzmann weights, so it shares the histogram's axis: 1 at
+            # the angle the molecule is happiest at, falling away as turning there costs it more.
+            self._draw_profile(p, plot, text)
         step = plot.width() / histogram.BINS
         p.setPen(Qt.PenStyle.NoPen)
         for i, value in enumerate(values.tolist()):

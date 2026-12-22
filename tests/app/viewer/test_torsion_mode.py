@@ -391,3 +391,35 @@ def test_a_fix_is_saved_with_the_document(poses, qtbot) -> None:
     assert _grades(panel) == ["Green"] and panel.torsions.fixed()
     panel.torsions.set_fixed("junk")  # anything but True is no fix
     assert not panel.torsions.fixed()
+
+
+def _scanned(panel, qtbot):
+    """Wait for the picked bond's scan, which runs off the window's thread."""
+    qtbot.waitUntil(lambda: panel.torsions.plot.profile is not None, timeout=60_000)
+    return panel.torsions.plot.profile
+
+
+def test_picking_a_bond_scans_its_strain_profile(poses, qtbot) -> None:
+    """Butane's bond picked: the plot is given the molecule's own energy at each angle, anti
+    lowest and eclipsed well above it."""
+    panel = _open(poses, qtbot, 1)
+    panel.torsions.action.setChecked(True)
+    assert panel.torsions.plot.profile is None
+    _pick(panel)
+    profile = _scanned(panel, qtbot)
+    assert profile.force_field == "MMFF94"
+    assert profile.at(180.0) < profile.at(0.0)
+
+
+def test_a_scanned_profile_is_kept_until_the_row_changes(poses, qtbot) -> None:
+    """The scan costs a second or two, so picking the same bond again must not run it again."""
+    panel = _open(poses, qtbot, 1)
+    panel.torsions.action.setChecked(True)
+    _pick(panel)
+    first = _scanned(panel, qtbot)
+    panel.torsions.fill()
+    assert panel.torsions.plot.profile is first
+    panel.torsions._profiles.clear()  # as another row does
+    panel.torsions.fill()
+    assert panel.torsions.plot.profile is None  # scanned again, and not shown until it lands
+    assert _scanned(panel, qtbot) is not first

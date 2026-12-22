@@ -29,6 +29,9 @@ Three sets, all local and never committed:
 
     python scripts/review/torsion_bench.py holdout <library.npz> <holdout.npz>
     python scripts/review/torsion_bench.py wang <library.npz> [--half A|B] [--limit N]
+    python scripts/review/torsion_bench.py energy <library.npz> [--half A|B] [--limit N] [--per K]
+
+The energy step measures the relaxed scan (docs/TORSION_PLAN.md Q6) on the same ligands.
 """
 
 from __future__ import annotations
@@ -48,7 +51,7 @@ from rdkit.Chem import rdMolTransforms
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
-from chemsuite.torsions import histogram  # noqa: E402
+from chemsuite.torsions import energy, histogram  # noqa: E402
 from chemsuite.torsions.bonds import Torsion, torsions  # noqa: E402
 from chemsuite.torsions.keys import LEVELS  # noqa: E402
 from chemsuite.torsions.library import Library  # noqa: E402
@@ -212,6 +215,102 @@ def run_wang(library: Path, limit: int | None, half: str | None) -> None:
     print(json.dumps(out, indent=1))
 
 
+def spread(values: list[float]) -> dict[str, float]:
+    """A set of measurements as its median, its 90th percentile and its worst."""
+    if not values:
+        return {"n": 0}
+    a = np.array(values, np.float64)
+    return {
+        "n": len(a),
+        "median": round(float(np.median(a)), 3),
+        "p90": round(float(np.percentile(a, 90)), 3),
+        "max": round(float(a.max()), 3),
+    }
+
+
+def apart(one: np.ndarray, two: np.ndarray) -> float:
+    """How far two profiles sit apart, in kcal/mol, each read above its own lowest point."""
+    return float(np.abs((one - one.min()) - (two - two.min())).max())
+
+
+def run_energy(library: Path, limit: int | None, half: str | None, per: int) -> None:
+    """The relaxed scan measured on Wang's ligands: its speed, how far the walk around the
+    circle drifts from scanning each angle afresh, how much is lost by scanning 36 angles
+    instead of 72, and where the energy and the crystal statistics disagree."""
+    lib = Library.load(library)
+    paths = [
+        p for p in sorted((WANG / "ligands").glob("*.sdf")) if half is None or half_of(p) == half
+    ]
+    rng = random.Random(0)
+    seconds: list[float] = []
+    one_way: list[float] = []
+    walked: list[float] = []
+    coarse: list[float] = []
+    heavy: list[int] = []
+    pairs: list[tuple[float, float]] = []
+    fields: dict[str, int] = {}
+    for path in paths[:limit]:
+        mol = crystal(path)
+        if mol is None:
+            continue
+        found = torsions(mol)
+        if not found:
+            continue
+        scores = {s.bond: s for s in score(mol, lib, thresholds=Thresholds())}
+        for t in rng.sample(found, min(per, len(found))):
+            start = time.perf_counter()
+            profile = energy.for_torsion(mol, t, lib)
+            seconds.append(time.perf_counter() - start)
+            fields[profile.force_field or "none"] = fields.get(profile.force_field or "none", 0) + 1
+            if not profile:
+                continue
+            heavy.append(mol.GetNumAtoms())
+            angle = scores[t.bond].angle
+            pairs.append((scores[t.bond].relative, profile.at(angle)))
+            one_way.append(
+                apart(
+                    profile.energies,
+                    energy.for_torsion(mol, t, lib, both_ways=False).energies,
+                )
+            )
+            walked.append(
+                apart(
+                    profile.energies,
+                    energy.for_torsion(
+                        mol, t, lib, starts=tuple(angle + 45.0 + s for s in energy.STARTS)
+                    ).energies,
+                )
+            )
+            coarse.append(
+                apart(profile.energies, energy.for_torsion(mol, t, lib, points=36).energies)
+            )
+    rel = np.array([p[0] for p in pairs])
+    kcal = np.array([p[1] for p in pairs])
+    known = ~np.isnan(rel)
+    green, red = known & (rel >= 0.2), known & (rel < 0.02)
+    out = {
+        "half": half or "all",
+        "bonds": len(seconds),
+        "bonds_per_ligand": per,
+        "force_fields": fields,
+        "heavy_atoms": spread([float(h) for h in heavy]),
+        "seconds_per_bond": spread(seconds),
+        "kcal_apart_from_shifted_starts": spread(walked),
+        "kcal_apart_from_one_way": spread(one_way),
+        "kcal_apart_from_36_points": spread(coarse),
+        "pose_kcal": spread([float(k) for k in kcal]),
+        "crystal_green_above_3_kcal": round(float((kcal[green] > 3.0).mean()), 4)
+        if green.any()
+        else None,
+        "crystal_red_under_1_kcal": round(float((kcal[red] < 1.0).mean()), 4)
+        if red.any()
+        else None,
+        "green_bonds": int(green.sum()),
+        "red_bonds": int(red.sum()),
+    }
+    print(json.dumps(out, indent=1))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = parser.add_subparsers(dest="step", required=True)
@@ -222,9 +321,16 @@ def main() -> None:
     w.add_argument("library", type=Path)
     w.add_argument("--limit", type=int)
     w.add_argument("--half", choices=("A", "B"), help="A chooses settings; B measures the gates")
+    e = sub.add_parser("energy")
+    e.add_argument("library", type=Path)
+    e.add_argument("--limit", type=int, help="ligands read, not bonds scanned")
+    e.add_argument("--half", choices=("A", "B"), help="A chooses settings; B measures the gates")
+    e.add_argument("--per", type=int, default=1, help="bonds scanned per ligand")
     args = parser.parse_args()
     if args.step == "holdout":
         run_holdout(args.library, args.holdout)
+    elif args.step == "energy":
+        run_energy(args.library, args.limit, args.half, args.per)
     else:
         run_wang(args.library, args.limit, args.half)
 

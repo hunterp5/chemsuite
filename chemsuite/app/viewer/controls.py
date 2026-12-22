@@ -176,7 +176,9 @@ def build_toolbar(panel: StructureViewer) -> None:
         panel.set_measuring,
         checkable=True,
     )
-    panel.torsions = TorsionBar(add, panel._torsions_changed, panel._torsion_picked)
+    panel.torsions = TorsionBar(
+        add, panel._torsions_changed, panel._torsion_picked, run=panel._run
+    )
     panel.reset_action = add(
         "fit", "Reset View", "turn the molecule square on and fit it to the view", panel._reset
     )
