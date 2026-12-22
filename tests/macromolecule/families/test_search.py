@@ -17,10 +17,12 @@
 
 from __future__ import annotations
 
+import numpy as np
 import pytest
 
-from chemsuite.macromolecule.families import data, search
+from chemsuite.macromolecule.families import data, generic, search
 from chemsuite.macromolecule.families.model import ChainHit, DomainHit
+from chemsuite.macromolecule.structure import sequence
 
 
 def chain(hits: list[ChainHit], label: str) -> ChainHit:
@@ -97,8 +99,6 @@ def test_a_chain_with_two_domains_has_both_found() -> None:
 
 
 def test_a_random_sequence_has_no_hit() -> None:
-    import numpy as np
-
     rng = np.random.default_rng(0)
     letters = "".join(rng.choice(list("ACDEFGHIKLMNPQRSTVWY"), size=400))
     assert search.scan(letters, data.load("kinase")) == []
@@ -111,3 +111,65 @@ def test_search_stops_when_cancelled(kinase) -> None:
 def test_search_runs_only_the_families_asked_for(kinase) -> None:
     hits = search.search(kinase, which=["no-such-family"])
     assert all(not hit.domains for hit in hits)
+
+
+# -- class A GPCRs (F4) --------------------------------------------------------------------------
+def test_a_gpcr_has_its_helices_and_microswitches(gpcr) -> None:
+    (domain,) = chain(search.search(gpcr), "A").domains
+    assert domain.family == "gpcr_a" and domain.evalue < 1e-30 and domain.flags == ()
+    assert residues(gpcr, domain, "d250") == ["ASP79"]
+    assert residues(gpcr, domain, "dry") == ["ASP130", "ARG131", "TYR132"]
+    assert residues(gpcr, domain, "cwxp") == ["CYS285", "TRP286", "LEU287", "PRO288"]
+    assert residues(gpcr, domain, "npxxy") == ["ASN322", "PRO323", "LEU324", "ILE325", "TYR326"]
+    assert residues(gpcr, domain, "pif") == ["ILE121", "PRO211", "PHE282"]
+    labels = {r.key: r.labels for r in domain.regions}
+    assert labels["dry"] == ("3.49", "3.50", "3.51")
+    assert set(labels["pif"]) == {"3.40", "5.50", "6.44"}
+    assert labels["tm6"][-1] == "6.61" and not any(labels["ecl2"])
+
+
+def test_a_fused_protein_is_in_no_region(gpcr) -> None:
+    (domain,) = chain(search.search(gpcr), "A").domains
+    colored = [i for r in domain.regions for i in r.residues]
+    assert gpcr.res_seq[colored].max() < 1000  # T4 lysozyme is numbered 1002-1161
+    assert note(domain, "icl3") == "a fused protein left out: 160"
+    assert residues(gpcr, domain, "tm5")[-1].endswith("230")
+
+
+def test_a_chain_numbered_through_has_nothing_fused(kinase, gpcr) -> None:
+    for structure, count in ((kinase, 0), (gpcr, 160)):
+        first = sequence.chain_sequences(structure)[0]
+        assert search.fused_in(structure, first.residue_at).sum() == count
+
+
+def test_helices_that_would_meet_share_what_lies_between() -> None:
+    family = data.load("gpcr_a")
+    x50 = [family.generic[name][0] for name in ("6", "7")]
+    numbering = np.full(60, -1, np.int64)
+    numbering[[10, 30]] = x50  # nineteen residues between, where their reaches want 33
+    spans = generic.segments(numbering, family)
+    assert spans["6"][2] + 1 == spans["7"][1]
+    assert 10 < spans["6"][2] < 30
+    cut = generic.segments(numbering, family, cuts=[14])
+    assert cut["6"][2] == 13 and cut["7"][1] >= 14
+
+
+# -- several families in one chain ---------------------------------------------------------------
+def _hit(first: int, last: int, evalue: float) -> search.Hit:
+    return search.Hit(data.load("kinase").profiles[0], 0.0, evalue, first, last)
+
+
+def test_the_better_of_two_families_over_one_stretch_is_kept() -> None:
+    kinase, gpcr = data.load("kinase"), data.load("gpcr_a")
+    none = np.zeros(0, np.int64)
+    worse, better = (kinase, none, _hit(0, 100, 1e-6)), (gpcr, none, _hit(20, 120, 1e-9))
+    beside = (kinase, none, _hit(115, 300, 1e-20))
+    kept = search.apart([worse, better, beside])
+    assert better in kept and beside in kept and worse not in kept
+
+
+def test_a_chain_with_domains_of_two_families_has_both() -> None:
+    kinase, gpcr = data.load("kinase"), data.load("gpcr_a")
+    letters = gpcr.reference + kinase.reference
+    found = [(f, *one) for f in (kinase, gpcr) for one in search.scan(letters, f)]
+    assert {f.key for f, _, _ in search.apart(found)} == {"kinase", "gpcr_a"}

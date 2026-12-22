@@ -160,11 +160,11 @@ def test_a_result_for_a_protein_changed_meanwhile_is_not_kept(kinase, qtbot) -> 
     session = tool.macromolecule_workspace(ctx).session()
     shown = session.display("1ATP")
     given = {"1ATP": shown.structure}
-    from chemsuite.macromolecule.families import search
+    from chemsuite.macromolecule.families import data, search
     from chemsuite.macromolecule.workspace.regions import records_from
 
     found = {"1ATP": records_from(shown.structure, "1ATP", search.search(shown.structure),
-                                  {"kinase": ("Protein kinase", "PKA", "1")})}  # fmt: skip
+                                  {"kinase": data.load("kinase")})}  # fmt: skip
     waters = shown.structure.res_name[shown.structure.residue_of] == "HOH"
     session.edit("Delete waters", {"1ATP": edit.delete(shown.structure, waters)})
     assert regions.keep(ctx, given, found) == "No protein family found"
@@ -192,3 +192,46 @@ def test_a_residue_group_stays_over_what_a_new_search_colors(kinase, qtbot) -> N
     assert rows.rows()  # the regions were searched again, the group was not lost
     residue_groups.hide(session, made.key)
     assert np.array_equal(shown.ribbon, before)
+
+
+@pytest.fixture
+def receptor(window, qtbot, monkeypatch):
+    """The β2-adrenergic receptor (2RH1) opened in the viewer."""
+    from chemsuite.app.shell import graphics
+
+    monkeypatch.setattr(graphics, "_problem", None)
+    job = tool.open_protein(ToolContext(window), [str(DATA / "2rh1.cif.gz")])
+    qtbot.waitUntil(lambda: not job.running, timeout=30_000)
+    return window
+
+
+def test_regions_that_cross_others_show_and_give_the_ribbon_back(receptor, qtbot) -> None:
+    session = tool.macromolecule_workspace(ToolContext(receptor)).session()
+    shown = session.display("2RH1")
+    before = shown.ribbon.copy()
+    rows = _searched(receptor, qtbot)
+    assert ToolContext(receptor).find_panel("protein").status.text() == (
+        "1 GPCR class A domain found")  # fmt: skip
+    # the PIF triad lies over three helices, and inside none of them
+    assert all(i.data(0, SHOWS) == ALL for i in [*rows.rows(), *_regions(rows)])
+    pif = place_of(_item(rows, "pif")).region
+    helices = [place_of(_item(rows, key)).region.rgb for key in ("tm3", "tm5", "tm6")]
+    over = [painting.residues_of(shown.structure, pif)[k] for k in range(3)]
+    rows.press(_item(rows, "pif"))
+    for residue, rgb in zip(over, helices, strict=True):  # each back to its own helix
+        assert painting.showing(shown, np.array([residue]), rgb)
+    rows.press(_item(rows, "tm3"))
+    rows.press(_item(rows, "pif"))
+    rows.press(_item(rows, "pif"))
+    assert shown.ribbon[over[0]] == -1 and shown.ribbon[over[1]] != -1
+    rows.press(rows.rows()[0])  # all on, then all off
+    rows.press(rows.rows()[0])
+    assert np.array_equal(shown.ribbon, before)
+
+
+def test_a_receptors_row_names_its_reference_and_numbering(receptor, qtbot) -> None:
+    rows = _searched(receptor, qtbot)
+    head = rows.rows()[0]
+    assert head.text(0).startswith("GPCR class A")
+    assert "identical to human β2AR; the regions follow Ballesteros–Weinstein" in head.toolTip(0)
+    assert _item(rows, "dry").data(0, RESIDUES).endswith("3.49–3.51")

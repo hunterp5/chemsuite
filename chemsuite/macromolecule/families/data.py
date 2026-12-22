@@ -16,8 +16,8 @@
 """The shipped family data (``data/<key>.json``, written by ``scripts/build_families.py``).
 
 Each file holds a family's profiles, built from Pfam seed alignments (CC0), its reference
-sequence from UniProtKB (CC BY 4.0, credited in ``data/NOTICE.txt``), its region definitions
-and, for GPCRs, its helices' x.50 residues and extents from GPCRdb (CC BY 4.0, credited
+sequence from UniProtKB (CC BY 4.0, credited in ``data/NOTICE.txt``) and its region
+definitions. The GPCRs' profile and helices come from GPCRdb's alignment (CC BY 4.0, credited
 there too). :data:`SHA256` pins every file and a test checks it.
 """
 
@@ -37,7 +37,7 @@ FORMAT = 1
 #: the families, in the order they are searched and listed, with each file's SHA-256
 SHA256 = {
     "kinase": "28f81e4c1e7ab3a89acf3b80274c0fee2c03856a8bf85fe38fc4db638e3369fc",
-    "gpcr_a": "28ab95c7a2ff9133b63b23e8ffb074e4e08adfe7f50314709501c6a4fb3d8aa0",
+    "gpcr_a": "07156f6b6510f3adf3f4dde9cd774ece2cd9f12216153622254d70f64dd9f4e7",
 }
 
 
@@ -63,8 +63,8 @@ def load(key: str) -> Family:
         regions.append(RegionDef(r["key"], r["title"], r["kind"], int(r["first"]), int(r["last"]),
                                  tuple(r["rgb"]), r.get("motif", ""), members,
                                  str(r.get("segment", "")), between))  # fmt: skip
-    generic = {str(name): (int(x50), int(first), int(last))
-               for name, (x50, first, last) in document.get("generic", {}).items()}  # fmt: skip
+    generic = {str(name): (int(x50), int(before), int(after))
+               for name, (x50, before, after) in document.get("generic", {}).items()}  # fmt: skip
     return Family(
         key=document["key"],
         title=document["title"],
@@ -78,6 +78,7 @@ def load(key: str) -> Family:
         gap_extend=float(document["gap_extend"]),
         offset=int(document.get("offset", 0)),
         generic=generic,
+        reference_name=str(document.get("reference_name", "")),
     )
 
 
@@ -88,6 +89,8 @@ def _profile(p: dict) -> Profile:
         "delete_occ": np.asarray(p["delete_occ"], np.float64),
         "ref_number": np.asarray(p["ref_number"], np.int64),
     }
+    if "insert_extend" in p:
+        arrays["insert_extend"] = np.asarray(p["insert_extend"], np.float64)
     width = len(arrays["ref_number"])
     if arrays["scores"].shape[0] != width or len(arrays["insert_open"]) != width + 1:
         raise ValueError(f"profile {p['name']}: its arrays disagree on its width")

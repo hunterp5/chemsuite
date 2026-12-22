@@ -28,9 +28,10 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-#: region kinds: a stretch of residues, one residue, or a short conserved motif
-SEGMENT, RESIDUE, MOTIF = "segment", "residue", "motif"
-KINDS = (SEGMENT, RESIDUE, MOTIF)
+#: region kinds: a stretch of residues, one residue, a short conserved motif, or residues apart
+#: from each other (a pocket's lining, a subsite), given by ``RegionDef.members``
+SEGMENT, RESIDUE, MOTIF, SITE = "segment", "residue", "motif", "site"
+KINDS = (SEGMENT, RESIDUE, MOTIF, SITE)
 
 
 @dataclass(frozen=True)
@@ -42,7 +43,7 @@ class RegionDef:
     last: int
     rgb: tuple[int, int, int]
     motif: str = ""  # the expected letters of ``numbers``, ``x`` for any ("" for none)
-    #: residues apart from each other (the PIF triad), in place of ``first``…``last``
+    #: residues apart from each other (the PIF triad, a site), in place of ``first``…``last``
     members: tuple[int, ...] = ()
     #: a helix of the generic numbering: the region is that helix as counted on the chain
     segment: str = ""
@@ -65,6 +66,9 @@ class Profile:
     ref_number: np.ndarray  # (L,) int64: the reference number of each column, -1 for none
     lam: float  # Gumbel lambda of the local score
     k: float  # Gumbel K: E = K * L * n * exp(-lam * S) for a chain of n residues
+    #: (L + 1,): lengthening an insertion at each column boundary, where the family's loops say
+    #: (None: the family's ``gap_extend`` everywhere)
+    insert_extend: np.ndarray | None = None
 
     @property
     def width(self) -> int:
@@ -87,8 +91,12 @@ class Family:
     gap_open: float
     gap_extend: float
     offset: int = 0  # the reference number of the sequence's first letter (1 for UniProt's)
-    #: the generic numbering's segments: name -> (reference number of x.50, first, last)
+    #: the generic numbering's segments: name -> (reference number of x.50, how many residues
+    #: the helix reaches before it, and after it)
     generic: dict[str, tuple[int, int, int]] = field(default_factory=dict)
+    #: what the reference protein is called (``human β2AR``); "" when the numbering names it
+    #: (PKA)
+    reference_name: str = ""
 
 
 @dataclass(frozen=True)

@@ -37,7 +37,13 @@ Gates 2–3 were revised with the user before that score.
   coordinates (`families/conformation.py`).
 - Every gate passes on the test half (`docs/families/f3-review.md`).
 
-F4 (GPCRs) is next.
+**F4 (2026-12-21): class A GPCRs, done but for two gates just missed**
+([families/f4-review.md](families/f4-review.md)). H8 is left out, by the plan's rule. With it:
+- a chain keeps domains of several families, each with its own numbering;
+- where regions overlap, the smaller one's color shows;
+- a region can be residues apart from each other (kind `site`).
+
+F5 (nuclear receptors) is next.
 
 ## Context
 

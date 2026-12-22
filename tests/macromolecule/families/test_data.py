@@ -86,3 +86,35 @@ def test_a_file_of_another_format_is_refused(tmp_path, monkeypatch) -> None:
             data.load("kinase")
     finally:
         data.load.cache_clear()
+
+
+def test_gpcr_anchors_are_the_receptors_most_conserved_residues() -> None:
+    family = data.load("gpcr_a")
+    letters = "".join(family.reference[x50 - family.offset]
+                      for x50, _, _ in family.generic.values())  # fmt: skip
+    assert letters == "NDRWPPP"  # N1.50, D2.50, R3.50, W4.50, P5.50, P6.50, P7.50
+    (profile,) = family.profiles
+    assert {x50 for x50, _, _ in family.generic.values()} <= set(profile.ref_number.tolist())
+    # a long ICL3 costs little to cross, a residue slipped into a helix the full price
+    assert profile.insert_extend.min() < 0.1 and profile.insert_extend.max() == family.gap_extend
+
+
+def test_a_class_b_receptor_would_not_pass_as_class_a() -> None:
+    # GLP1R scores 4e-6 and VIPR2 8e-7 against the class A profile (f4-review)
+    assert data.load("gpcr_a").threshold < 1e-8 < data.load("kinase").threshold
+
+
+def test_the_notice_credits_gpcrdb() -> None:
+    notice = (data.DATA / "NOTICE.txt").read_text(encoding="utf-8")
+    assert "GPCRdb" in notice and "P07550" in notice
+    assert "Creative Commons Attribution 4.0 International licence" in notice
+
+
+@pytest.mark.parametrize("key", list(data.SHA256))
+def test_no_region_lies_wholly_under_smaller_ones(key) -> None:
+    """Its color would never be seen."""
+    regions = [r for r in data.load(key).regions if not r.segment and not r.between]
+    for region in regions:
+        mine = set(region.numbers)
+        above = [set(r.numbers) for r in regions if len(r.numbers) < len(mine)]
+        assert mine - set().union(*above), region.key

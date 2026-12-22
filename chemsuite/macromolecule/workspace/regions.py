@@ -17,10 +17,10 @@
 
 A search's result is stored, never worked out again on load: the shipped family data may change
 between versions, and an old document must still open as it was saved. Each :class:`Record` is
-one chain of one protein, with the letters it was searched with; a record whose chain no longer
-has them is stale (:func:`stale`), shown with a warning and never painted. Regions name their
-residues by the uid of each residue's CA atom (its first atom where it has none), so an edit
-elsewhere in the protein leaves them on the same residues.
+one family found in one chain of one protein, with the letters it was searched with; a record
+whose chain no longer has them is stale (:func:`stale`), shown with a warning and never painted.
+Regions name their residues by the uid of each residue's CA atom (its first atom where it has
+none), so an edit elsewhere in the protein leaves them on the same residues.
 
 They are saved under ``family_regions`` of the protein workspace's state, a list of records;
 their colors are saved with the protein's look (``Display.ribbon``). Records of
@@ -33,13 +33,16 @@ from __future__ import annotations
 import logging
 from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
 from ..structure.model import Structure
 from ..structure.sequence import chain_sequences
 from .events import Event
+
+if TYPE_CHECKING:
+    from ..families.model import Family
 
 log = logging.getLogger(__name__)
 
@@ -144,7 +147,7 @@ class KeptDomain:
 
 @dataclass(frozen=True)
 class Record:
-    """What a search found in one chain of one protein."""
+    """What a search found of one family in one chain of one protein."""
 
     protein: str
     chain: str  # the chain's label (``Structure.chain_label``)
@@ -154,12 +157,17 @@ class Record:
     numbering: str  # ``PKA``
     version: str  # the family data's version
     domains: tuple[KeptDomain, ...]
+    #: the reference protein's name (``human β2AR``); "" when the numbering names it (PKA)
+    reference: str = ""
 
     def to_json(self) -> dict[str, Any]:
-        return {"protein": self.protein, "chain": self.chain, "letters": self.letters,
-                "family": self.family, "title": self.title, "numbering": self.numbering,
-                "version": self.version,
-                "domains": [d.to_json() for d in self.domains]}  # fmt: skip
+        out = {"protein": self.protein, "chain": self.chain, "letters": self.letters,
+               "family": self.family, "title": self.title, "numbering": self.numbering,
+               "version": self.version,
+               "domains": [d.to_json() for d in self.domains]}  # fmt: skip
+        if self.reference:
+            out["reference"] = self.reference
+        return out
 
     @classmethod
     def from_json(cls, saved: Any) -> Record:
@@ -173,7 +181,10 @@ class Record:
         domains = saved.get("domains")
         if not isinstance(domains, list) or not domains:
             raise ValueError("a family record lists its domains")
-        return cls(*texts, tuple(KeptDomain.from_json(d) for d in domains))
+        reference = saved.get("reference", "")
+        if not isinstance(reference, str):
+            raise ValueError("a family record's reference is text")
+        return cls(*texts, tuple(KeptDomain.from_json(d) for d in domains), reference)
 
 
 def _byte(value: Any) -> bool:
@@ -190,10 +201,11 @@ def ident(protein: str, chain: str, domain: int, region: str) -> str:
 
 
 class FamilyRegions:
-    """A document's family regions: one record per chain of each protein searched."""
+    """A document's family regions: one record per family found in each chain
+    of each protein searched."""
 
     def __init__(self) -> None:
-        self._kept: dict[tuple[str, str], Record] = {}
+        self._kept: dict[tuple[str, str, str], Record] = {}
         #: from documents saved before regions colored the ribbon alone, what each region's
         #: paint covered on its carbons (region ident -> {atom uid: 0xRRGGBB}), until
         #: :func:`.painting.lift` gives it back
@@ -213,8 +225,10 @@ class FamilyRegions:
     def of(self, protein: str) -> tuple[Record, ...]:
         return tuple(r for r in self._kept.values() if r.protein == protein)
 
-    def get(self, protein: str, chain: str) -> Record | None:
-        return self._kept.get((protein, chain))
+    def in_chain(self, protein: str, chain: str) -> tuple[Record, ...]:
+        """The records of one chain, one per family, in the order their domains start."""
+        found = (r for r in self._kept.values() if (r.protein, r.chain) == (protein, chain))
+        return tuple(sorted(found, key=lambda r: r.domains[0].first))
 
     # -- changing -------------------------------------------------------------------------------
     def put(self, protein: str, records: Sequence[Record]) -> None:
@@ -222,7 +236,7 @@ class FamilyRegions:
         for key in [k for k in self._kept if k[0] == protein]:
             del self._kept[key]
         for record in records:
-            self._kept[(record.protein, record.chain)] = record
+            self._kept[(record.protein, record.chain, record.family)] = record
         self.changed.emit(protein)
 
     def remove(self, protein: str) -> bool:
@@ -250,7 +264,7 @@ class FamilyRegions:
             except ValueError as err:
                 log.warning("left out a damaged family record: %s", err)
                 continue
-            self._kept.setdefault((record.protein, record.chain), record)
+            self._kept.setdefault((record.protein, record.chain, record.family), record)
             painted = entry.get("painted")
             if isinstance(painted, dict):
                 for name, covered in painted.items():
@@ -305,9 +319,9 @@ def anchor_uids(structure: Structure, residues: Sequence[int]) -> tuple[int, ...
 
 
 def records_from(structure: Structure, protein: str, hits: Sequence[Any],
-                 titles: Mapping[str, tuple[str, str, str]]) -> list[Record]:  # fmt: skip
-    """*hits* (``families.model.ChainHit``) as records: each chain with a domain, its regions'
-    residues named by uid. *titles* gives each family key its (title, numbering, version)."""
+                 families: Mapping[str, Family]) -> list[Record]:  # fmt: skip
+    """*hits* (``families.model.ChainHit``) as records: one for each family found in each
+    chain, its regions' residues named by uid. *families* are those searched, by key."""
     from ..families.conformation import anchors as conformation_anchors
 
     out = []
@@ -315,7 +329,7 @@ def records_from(structure: Structure, protein: str, hits: Sequence[Any],
     for hit in hits:
         if not hit.domains:
             continue
-        domains = []
+        by_family: dict[str, list[KeptDomain]] = {}
         residue_at = chains[hit.chain].residue_at
         for d in hit.domains:
             # the conformation is a kinase's (F3): another family has no DFG to read
@@ -325,13 +339,15 @@ def records_from(structure: Structure, protein: str, hits: Sequence[Any],
                                        anchor_uids(structure, r.residues), tuple(r.numbers),
                                        r.missing, r.found_motif, r.note, tuple(r.labels))
                             for r in d.regions)  # fmt: skip
-            domains.append(KeptDomain(d.profile, d.first, d.last, float(d.score),
-                                      float(d.evalue), float(d.identity), tuple(d.flags),
-                                      regions, dict(zip(found, uids, strict=True))))  # fmt: skip
-        family = hit.domains[0].family
-        title, numbering, version = titles.get(family, (family, "", ""))
-        out.append(Record(protein, structure.chain_label(hit.chain), hit.letters, family, title,
-                          numbering, version, tuple(domains)))  # fmt: skip
+            kept = KeptDomain(d.profile, d.first, d.last, float(d.score), float(d.evalue),
+                              float(d.identity), tuple(d.flags), regions,
+                              dict(zip(found, uids, strict=True)))  # fmt: skip
+            by_family.setdefault(d.family, []).append(kept)
+        for key, domains in by_family.items():
+            family = families[key]
+            out.append(Record(protein, structure.chain_label(hit.chain), hit.letters, key,
+                              family.title, family.numbering, family.version, tuple(domains),
+                              family.reference_name))  # fmt: skip
     return out
 
 

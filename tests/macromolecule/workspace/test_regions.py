@@ -37,13 +37,13 @@ from chemsuite.macromolecule.workspace.regions import (
 
 from .test_session import structure
 
-TITLES = {f.key: (f.title, f.numbering, f.version) for f in data.families()}
+FAMILIES = {f.key: f for f in data.families()}
 
 
 @cache
 def pka() -> tuple:
     s = structure("1atp.cif.gz")
-    return s, tuple(records_from(s, "1ATP", search.search(s), TITLES))
+    return s, tuple(records_from(s, "1ATP", search.search(s), FAMILIES))
 
 
 def region(record: Record, key: str):
@@ -189,3 +189,31 @@ def test_taking_a_session_file_replaces_or_adds_records() -> None:
     stood_in.family_regions.put("OTHER", other)
     stood_in.take(saved, replace=True)
     assert [r.protein for r in stood_in.family_regions] == ["1ATP"]
+
+
+@cache
+def adrb2() -> tuple:
+    s = structure("2rh1.cif.gz")
+    return s, tuple(records_from(s, "2RH1", search.search(s), FAMILIES))
+
+
+def test_a_receptors_generic_labels_and_reference_are_saved() -> None:
+    _, (record,) = adrb2()
+    assert (record.title, record.numbering) == ("GPCR class A", "Ballesteros–Weinstein")
+    assert record.reference == "human β2AR"
+    assert region(record, "dry").labels == ("3.49", "3.50", "3.51")
+    assert record.domains[0].anchors == {}  # no kinase conformation
+    assert Record.from_json(json.loads(json.dumps(record.to_json()))) == record
+
+
+def test_two_families_in_one_chain_are_two_records() -> None:
+    (kinase,), (receptor,) = pka()[1], adrb2()[1]
+    second = replace(receptor, protein="1ATP", chain="E", domains=tuple(
+        replace(d, first=400, last=500) for d in receptor.domains))  # fmt: skip
+    kept = FamilyRegions()
+    kept.put("1ATP", [second, kinase])
+    assert kept.in_chain("1ATP", "E") == (kinase, second)  # in the chain's order
+    again = FamilyRegions()
+    again.load(json.loads(json.dumps(kept.to_json({"1ATP"}))))
+    assert again.in_chain("1ATP", "E") == (kinase, second)
+    assert again.remove("1ATP") and not again

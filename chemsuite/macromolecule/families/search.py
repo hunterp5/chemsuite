@@ -20,7 +20,8 @@ score whose E-value decides membership. The best passing hit is then aligned aga
 chain ends but charged profile ends, in a window around the local hit, so a weakly conserved
 end of the domain (a kinase's N-lobe) is still placed rather than trimmed away. That second
 alignment gives each position its reference number. The hit is masked and the chain searched
-again, so a chain with two domains (JAK's JH2 and JH1) gets both.
+again, so a chain with two domains (JAK's JH2 and JH1) gets both. Where hits of two families lie
+over each other, the one with the better E-value is kept.
 """
 
 from __future__ import annotations
@@ -45,6 +46,11 @@ WINDOW = 80
 MASKED = -20.0
 #: at most this many domains per chain
 MAX_DOMAINS = 4
+#: hits of two families that share more than this of the shorter one are the same domain
+OVERLAP = 0.5
+#: a stretch numbered apart from the rest of its chain is a fused protein from this many
+#: residues; the numbers either side of it may skip up to as many (a loop cut out for it)
+FUSED = 60
 #: a chain shorter than this is not searched
 MIN_LENGTH = 30
 
@@ -70,11 +76,18 @@ def search(
         if not len(modeled) or not (structure.res_kind[modeled] == AMINO).all():
             continue
         letters = chain.letters
-        domains: list[DomainHit] = []
+        found: list[tuple[Family, np.ndarray, Hit]] = []
+        fused = fused_in(structure, chain.residue_at)
         if len(letters) >= MIN_LENGTH:
             for family in chosen:
-                for numbering, hit in scan(letters, family):
-                    domains.append(_domain(family, hit, numbering, letters, chain.residue_at))
+                # helices are counted along the chain, so a protein fused into it is cut out
+                at = np.flatnonzero(~fused) if family.generic else np.arange(len(letters))
+                own = "".join(letters[k] for k in at)
+                for numbering, hit in scan(own, family):
+                    hit.first, hit.last = int(at[hit.first]), int(at[hit.last])
+                    found.append((family, numbering, hit))
+        domains = [_domain(family, hit, numbering, letters, chain.residue_at, fused)
+                   for family, numbering, hit in apart(found)]  # fmt: skip
         domains.sort(key=lambda d: d.first)
         out.append(ChainHit(chain.chain, str(structure.chain_name[chain.chain]), letters,
                             tuple(domains)))  # fmt: skip
@@ -91,6 +104,50 @@ class Hit:
     evalue: float
     first: int
     last: int
+
+
+def fused_in(structure: Structure, residue_at: np.ndarray) -> np.ndarray:
+    """Which of a chain's positions belong to a protein fused into it, as the file numbers it:
+    a stretch of :data:`FUSED` residues or more whose numbers all lie outside those of the
+    residues on either side (T4 lysozyme as 1002–1161 between 230 and 263 of 2RH1). A fusion
+    numbered along with the rest cannot be told from it."""
+    out = np.zeros(len(residue_at), bool)
+    modeled = np.flatnonzero(residue_at >= 0)
+    numbers = structure.res_seq[residue_at[modeled]].astype(np.int64)
+    # each stretch starts where the numbers jump, and ends where they come back
+    k = 0
+    while k + 1 < len(numbers):
+        here = numbers[k]
+        if here < numbers[k + 1] <= here + FUSED:
+            k += 1
+            continue
+        back = np.flatnonzero((numbers[k + 1 :] > here) & (numbers[k + 1 :] <= here + FUSED))
+        if len(back) and back[0] >= FUSED:
+            end = k + 1 + int(back[0])
+            inside = numbers[k + 1 : end]
+            if ((inside < here) | (inside > numbers[end])).all():
+                out[modeled[k + 1] : modeled[end - 1] + 1] = True
+                k = end
+                continue
+        k += 1
+    return out
+
+
+def apart(found: list[tuple[Family, np.ndarray, Hit]]) -> list[tuple[Family, np.ndarray, Hit]]:
+    """*found* without the hits that lie over a better one of another family, by E-value: over
+    half of the shorter of the two shared. Neighbors that only touch are both kept."""
+    kept: list[tuple[Family, np.ndarray, Hit]] = []
+    for one in sorted(found, key=lambda f: f[2].evalue):
+        hit = one[2]
+        length = hit.last - hit.first + 1
+        for family, _, other in kept:
+            shared = min(hit.last, other.last) - max(hit.first, other.first) + 1
+            shorter = min(length, other.last - other.first + 1)
+            if family is not one[0] and shared > OVERLAP * shorter:
+                break
+        else:
+            kept.append(one)
+    return kept
 
 
 def scan(letters: str, family: Family) -> list[tuple[np.ndarray, Hit]]:
@@ -168,7 +225,10 @@ def align(
     width, n = profile.width, len(codes)
     gap_open, gap_extend = family.gap_open, family.gap_extend
     row_open = profile.insert_open.astype(np.float64).copy()  # inserting residues
-    row_extend = np.full(width + 1, gap_extend)
+    if profile.insert_extend is None:
+        row_extend = np.full(width + 1, gap_extend)
+    else:
+        row_extend = profile.insert_extend.astype(np.float64).copy()
     col_open = np.full(n + 1, gap_open)  # deleting profile columns
     col_extend = np.full(n + 1, gap_extend)
     # the chain may run on past either end of the domain for nothing
@@ -185,15 +245,26 @@ def align(
 
 
 def _domain(family: Family, hit: Hit, numbering: np.ndarray, letters: str,
-            residue_at: np.ndarray) -> DomainHit:  # fmt: skip
+            residue_at: np.ndarray, fused: np.ndarray) -> DomainHit:  # fmt: skip
+    """*hit* with its regions. A generic family's *numbering* is over the chain without the
+    residues *fused* into it; the domain's is over the whole chain."""
+    whole = letters
+    at = np.arange(len(letters))
+    if family.generic:
+        at = np.flatnonzero(~fused)
+        letters = "".join(letters[k] for k in at)
+        residue_at = residue_at[at]
     aligned = numbering >= 0
     reference, offset = family.reference, family.offset
     same = sum(letters[k] == reference[numbering[k] - offset] for k in np.flatnonzero(aligned))
-    tags = generic.labels(numbering, family) if family.generic else None
-    helices = generic.segments(numbering, family) if family.generic else {}
-    regions = tuple(_region(r, numbering, letters, residue_at, tags, helices)
+    cuts = (np.flatnonzero(np.diff(at) > 1) + 1).tolist()
+    tags = generic.labels(numbering, family, cuts) if family.generic else None
+    helices = generic.segments(numbering, family, cuts) if family.generic else {}
+    regions = tuple(_region(r, numbering, letters, residue_at, at, tags, helices)
                     for r in family.regions)  # fmt: skip
     flags = tuple(f"{r.title}: not found" for r in regions if not r.found)
+    everywhere = np.full(len(whole), -1, np.int64)
+    everywhere[at] = numbering
     if family.generic:
         flags += tuple(f"no residue at {x50}" for x50 in generic.missing(numbering, family))
     return DomainHit(
@@ -204,7 +275,7 @@ def _domain(family: Family, hit: Hit, numbering: np.ndarray, letters: str,
         score=hit.score,
         evalue=hit.evalue,
         identity=same / int(aligned.sum()) if aligned.any() else 0.0,
-        numbering=numbering,
+        numbering=everywhere,
         regions=regions,
         flags=flags,
     )
@@ -226,9 +297,16 @@ def _positions(definition: RegionDef, numbering: np.ndarray,
 
 
 def _region(definition: RegionDef, numbering: np.ndarray, letters: str,
-            residue_at: np.ndarray, tags: list[str] | None = None,
+            residue_at: np.ndarray, at: np.ndarray, tags: list[str] | None = None,
             helices: dict[str, tuple[int, int, int]] | None = None) -> Region:  # fmt: skip
+    """One region: *at* gives each position's place in the whole chain, whose jumps are the
+    fused proteins cut out."""
     positions = _positions(definition, numbering, helices or {})
+    foreign = 0
+    ends = [(helices or {}).get(name) for name in definition.between or ()]
+    if len(ends) == 2 and ends[0] is not None and ends[1] is not None:
+        before, after = ends[0][2], ends[1][1]
+        foreign = int(at[after] - at[before]) - (after - before)
     modeled = positions[residue_at[positions] >= 0]
     missing = len(positions) - len(modeled)
     found_motif = ""
@@ -238,8 +316,11 @@ def _region(definition: RegionDef, numbering: np.ndarray, letters: str,
         found_motif = "".join(at.get(n, "-") for n in definition.numbers[: len(definition.motif)])
         if len(positions) and not _matches(found_motif, definition.motif):
             notes.append(f"{found_motif} for {definition.motif}")
+    if foreign:
+        notes.append(f"a fused protein left out: {foreign}")
     if not len(positions):
-        notes.append("not found")
+        if not foreign:
+            notes.append("not found")
     elif missing:
         notes.append(f"not modeled: {missing}")
     return Region(

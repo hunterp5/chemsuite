@@ -70,7 +70,7 @@ RCSB_SEARCH = "https://search.rcsb.org/rcsbsearch/v2/query"
 SEED_CHAINS = 15
 #: positions a chain must have numbered and modeled between PKA 40 and 300 to be kept
 SEED_COVER = 200
-AGENT = "chemsuite-bench/0 (+https://github.com/hunterp5/chemsuite)"
+AGENT = "families-bench/0"
 PAUSE_S = 0.5  # between KLIFS calls: no rate limit is stated, so be polite
 
 #: the kinase domain families whose seeds F1 builds its profile from
@@ -268,19 +268,27 @@ def rcsb_chains(accession: str) -> list[str]:
 
 
 def clan_families() -> list[str]:
+    return clan_of(CLAN)
+
+
+def clan_of(clan: str) -> list[str]:
+    """The Pfam families of a clan."""
     data = cached(ROOT / "pfam" / "Pfam-A.clans.tsv.gz", CLANS)
     rows = (line.split("\t") for line in gzip.decompress(data).decode().splitlines())
-    return [r[0] for r in rows if len(r) > 1 and r[1] == CLAN]
+    return [r[0] for r in rows if len(r) > 1 and r[1] == clan]
 
 
 def seed_accessions() -> set[str]:
     """UniProt accessions (no version) of every seed member: kept apart in the scores."""
+    return set().union(*(seed_members(pf) for pf in SEEDS))
+
+
+def seed_members(pf: str) -> set[str]:
     out = set()
-    for pf in SEEDS:
-        for line in (ROOT / "seeds" / f"{pf}.sto").read_text().splitlines():
-            parts = line.split()
-            if len(parts) == 4 and parts[0] == "#=GS" and parts[2] == "AC":
-                out.add(parts[3].split(".")[0])
+    for line in (ROOT / "seeds" / f"{pf}.sto").read_text(encoding="utf-8").splitlines():
+        parts = line.split()
+        if len(parts) == 4 and parts[0] == "#=GS" and parts[2] == "AC":
+            out.add(parts[3].split(".")[0])
     return out
 
 

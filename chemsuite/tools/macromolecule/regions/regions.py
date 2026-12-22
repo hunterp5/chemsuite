@@ -70,13 +70,13 @@ def run_search(ctx: ToolContext, then: Callable[[], None] = lambda: None):
     def work(job) -> dict[str, list[Record]]:
         from chemsuite.macromolecule.families import data, search
 
-        titles = {f.key: (f.title, f.numbering, f.version) for f in data.families()}
+        families = {f.key: f for f in data.families()}
         out = {}
         for protein, structure in given.items():
             if job.cancel_token.cancelled:
                 break
             hits = search.search(structure, cancel=lambda: job.cancel_token.cancelled)
-            out[protein] = records_from(structure, protein, hits, titles)
+            out[protein] = records_from(structure, protein, hits, families)
         return out
 
     def done(found: dict[str, list[Record]]) -> None:
@@ -104,8 +104,13 @@ def keep(ctx: ToolContext, given: dict[str, Structure], found: dict[str, list[Re
         domains += sum(len(r.domains) for r in records)
     if not domains:
         return "No protein family found"
-    titles = sorted({r.title.lower() for records in found.values() for r in records})
+    titles = sorted({_in_a_sentence(r.title) for records in found.values() for r in records})
     return f"{plural(domains, ' and '.join(titles) + ' domain')} found"
+
+
+def _in_a_sentence(title: str) -> str:
+    """``Protein kinase`` as ``protein kinase``; ``GPCR class A`` as it is."""
+    return title if title[1:2].isupper() else title[:1].lower() + title[1:]
 
 
 # -- what the rows ask --------------------------------------------------------------------------
@@ -125,7 +130,7 @@ def places_of(record: Record) -> list[Place]:
 
 def paint_all(ctx: ToolContext, records: list[Record], on: bool) -> None:
     """Color (*on*) or give back every region of *records* that can be, outer ones first when
-    coloring so nested ones show over them."""
+    coloring so smaller ones show over them."""
     usable = [r for r in records if not (on and is_stale(ctx, r))]  # colors go back from any
     places = [p for r in usable for p in places_of(r) if p.region.uids]
     for place in outer_first(places, on):
@@ -133,52 +138,40 @@ def paint_all(ctx: ToolContext, records: list[Record], on: bool) -> None:
             toggle(ctx, place, on)
 
 
-def _shown_beside(ctx: ToolContext, place: Place, *, inside: bool) -> list[Place]:
-    """The regions nested in *place* (*inside*), or those it is nested in, that show their
-    color; the smallest first."""
-    mine = set(place.region.uids)
-    found = []
-    for other in place.record.domains[place.domain].regions:
-        theirs = set(other.uids)
-        nested = theirs < mine if inside else mine < theirs
-        beside = Place(place.record, place.domain, other)
-        if theirs and nested and showing(ctx, beside):
-            found.append(beside)
-    return outer_first(found, on=False)
+def _layers(ctx: ToolContext, place: Place) -> tuple[Display, list[painting.Layer]] | None:
+    """The regions of *place*'s domain as its protein's ribbon has them now."""
+    shown = macromolecule_workspace(ctx).session().display(place.record.protein)
+    if shown is None:
+        return None
+    return shown, painting.read(shown, place.record.domains[place.domain].regions)
 
 
-def _less_nested(ctx: ToolContext, place: Place, shown: Display, residues: np.ndarray):
-    """*residues* of *place* but for those of a region nested in it that shows its own color."""
-    for inner in _shown_beside(ctx, place, inside=True):
-        residues = np.setdiff1d(residues, residues_of(shown.structure, inner.region))
-    return residues
+def _layer(layers: list[painting.Layer], place: Place) -> painting.Layer:
+    return next(layer for layer in layers if layer.region.key == place.region.key)
 
 
 def toggle(ctx: ToolContext, place: Place, on: bool) -> None:
-    """Color *place*'s ribbon (a nested region that shows stays over it), or take the color
-    away."""
+    """Color *place*'s ribbon (a smaller region that shows stays over it), or take the color
+    away, each residue going back to the region under it."""
     session = macromolecule_workspace(ctx).session()
-    found = _residues(ctx, place)
+    found = _layers(ctx, place)
     if found is None:
         return
-    shown, residues = found
+    shown, layers = found
+    layer = _layer(layers, place)
     protein, rgb = place.record.protein, place.region.rgb
     if on:
-        painting.show(session, protein, _less_nested(ctx, place, shown, residues), rgb)
+        painting.show(session, protein, layer.clear, rgb)
     else:
-        around = _shown_beside(ctx, place, inside=False)
-        under = around[0].region.rgb if around else None
-        painting.hide(session, protein, residues, rgb, under)
+        under = painting.under(shown, layers, place.region.key)
+        painting.hide(session, protein, layer.residues, rgb, under)
 
 
 def showing(ctx: ToolContext, place: Place) -> bool:
     """Whether *place*'s color shows on its protein's ribbon: on every residue of it, apart from
-    those of a region nested in it (the APE in the activation loop) that shows its own."""
-    found = _residues(ctx, place)
-    if found is None:
-        return False
-    shown, residues = found
-    return painting.showing(shown, _less_nested(ctx, place, shown, residues), place.region.rgb)
+    those of a smaller region (the APE in the activation loop) that shows its own."""
+    found = _layers(ctx, place)
+    return found is not None and _layer(found[1], place).on
 
 
 def atoms_of(ctx: ToolContext, place: Place) -> np.ndarray:

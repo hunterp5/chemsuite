@@ -162,7 +162,8 @@ other machine can pick it up. Update it at the end of a session that leaves work
   in `theme.py` `_set_style`, called while `test_quitting.py` read the settings, in a run of the
   190 selected files on 8 workers. The file passes alone, and so do `tests/app` and
   `tests/app/shell`.
-- **Annotate (Family Regions until 2026-12-21; 2026-12-10, Windows): F3 done, F4 next.**
+- **Annotate (Family Regions until 2026-12-21; 2026-12-10, Windows): F4 done but for two
+  gates just missed, F5 next.**
   - Structure ▸ Annotate searches and colors the kinase landmarks (the ribbon only). They are
     listed under their chain in the Structures list, with a swatch to switch each color
     (`ui/regions.py`, in one list since 2026-12-21).
@@ -170,7 +171,13 @@ other machine can pick it up. Update it at the end of a session that leaves work
     Every F3 gate passes on the test half (`docs/families/f3-review.md`).
   - `scripts/review/conformation_bench.py` measures against the paper's Dataset S1 (in
     `samples/families/zenodo/si/`, not committed).
-  - Next is F4, GPCRs, as set out in `docs/FAMILY_PLAN.md`.
+  - F4, class A GPCRs (2026-12-21): the profile is built from GPCRdb's tables, the test half held
+    out. All TM1–7 residues 94.7% (gate 95%) and the PIF triad 96.4% (gate 97%): the user is to
+    say whether that stands (`docs/families/f4-review.md`). H8 left out.
+  - A chain keeps one record per family found (`FamilyRegions.in_chain`), and overlapping regions
+    are read top down (`painting.read`).
+  - Next is F5, nuclear receptors: Pfam's PF00104 seed ends at ERα 531, before H12, so its
+    profile must be extended. Then F6, proteases, whose seeds hold every catalytic residue.
 
 - **Sites of metabolism in the Browser (2026-12-08, Windows).** The overlay the user asked for
   as "a SoM browser" went into the existing Browser rather than a panel of its own. The first

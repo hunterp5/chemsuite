@@ -3788,16 +3788,16 @@ it kept, and the alignment each fit used is kept with the document.
 
 ### Annotate
 
-**Structure ▸ Annotate** recognizes protein kinase domains in the chains of every protein in
-the viewer, colors their landmarks on the ribbon and lists them in the **Structures** list, under
-the chain they are in. It
-works offline on any structure, including a crystal structure, an AlphaFold model, a mutant or
-a fragment of the domain. Each chain is aligned to profiles built from Pfam's kinase seed
-alignments (Pkinase and PK_Tyr_Ser-Thr), which ship with chemsuite.
+**Structure ▸ Annotate** recognizes protein kinase domains and class A GPCRs in the chains of
+every protein in the viewer, colors their landmarks on the ribbon and lists them in the
+**Structures** list, under the chain they are in. It works offline on any structure, including a
+crystal structure, an AlphaFold model, a mutant or a fragment of the domain. Each chain is aligned
+to profiles that ship with chemsuite. A chain can hold several domains, of one family (JAK's JH2
+and JH1) or of different ones; where two families fit the same stretch, the better match is kept.
 
-**What it finds and how.**
-- **Membership.** A chain is a member when its alignment's E-value is 1e-5 or lower. A chain
-  with two kinase domains (JAK's JH2 and JH1) has both found.
+**Protein kinases.**
+- **Membership.** A chain is a member when its E-value against Pfam's kinase seed alignments
+  (Pkinase and PK_Tyr_Ser-Thr) is 1e-5 or lower.
 - **Numbering.** Residues are numbered in PKA's literature numbering.
 - **The landmarks:**
   - glycine-rich loop (GxGxxG);
@@ -3815,6 +3815,24 @@ alignments (Pkinase and PK_Tyr_Ser-Thr), which ship with chemsuite.
   get the same PKA number KLIFS gives them. The gatekeeper, hinge and DFG residues are right
   98–99% of the time, the β3 Lys and αC Glu about 98%. The weakest stretches are αD, αE and the
   linker after the hinge, where a divergent kinase can be off by a residue.
+
+**Class A GPCRs.**
+- **Membership.** A chain is a member when its E-value is 1e-10 or lower against a profile of 159
+  human receptors aligned by GPCRdb. Class B, C and F receptors are not found. Olfactory receptors
+  are found as class A, and so may a few taste and vomeronasal receptors be.
+- **Numbering.** Ballesteros–Weinstein: in each helix the most conserved residue is x.50 and the
+  others are counted from it along the chain. A region's row shows the numbers after its residues
+  (`D130–Y132 · 3.49–3.51`). These are the sequence-based numbers, not GPCRdb's
+  structure-corrected ones, which differ after a bulge.
+- **The landmarks:** TM1–TM7, the loops between them (ICL1–3, ECL1–3), D2.50, W4.50, DRY, CWxP,
+  NPxxY and the PIF triad (P5.50, I3.40, F6.44). Helix 8 is not marked.
+- **Fused proteins.** A protein fused into a loop, such as T4 lysozyme in ICL3, is left out when
+  the file numbers it apart from the receptor, and the loop's note says how many residues were.
+  One numbered along with the receptor is counted in the loop.
+- **Accuracy.** On a held-out half of the human class A receptors, 94.7% of helix residues get
+  GPCRdb's number. The x.50 residues are right 97.7% of the time, DRY, CWxP and NPxxY 99.2%, and
+  the PIF triad 96.4%. TM5 is the weakest helix (about 85%): in receptors with no P5.50, such as
+  the prostanoid receptors, it can be off by a residue or two.
 
 **Conformation.** Each kinase domain's row ends with its conformation as the atoms stand now,
 in Modi & Dunbrack's terms (PNAS 2019), for example `DFGin · BLAminus · αC-in`. It is worked out
@@ -3850,7 +3868,7 @@ saved.
 
 **The rows.** Each domain found is a row under its chain, named by its family and conformation; a
 chain with two domains has two. Point at it for its residues, profile, E-value and identity to
-PKA. It opens to its regions:
+the family's reference protein (PKA, or the human β2-adrenergic receptor). It opens to its regions:
 - **Each region row** has a swatch in the region's color, its name and, at the right, its residues
   as runs (`G50–G55`).
 - **A ⚠** marks a region with a note, which its tooltip gives:
@@ -3870,7 +3888,8 @@ PKA. It opens to its regions:
   - A color you give a residue afterwards shows on its ribbon too, in place of the region's.
   - A region inside another (the αC Glu in the αC helix, the APE in the activation loop)
     shows over it; both swatches stay filled, and taking the inner color off gives back the
-    outer one's.
+    outer one's. Where two regions only share some residues (the PIF triad and three helices),
+    the smaller one shows there.
 - **The domain's swatch** colors all of its regions, or takes them all away; it is half filled
   when only some are colored. Outer regions are colored first, so nested ones show over them.
 - **The swatches follow the colors.** Coloring by a scheme over a region empties its swatch.

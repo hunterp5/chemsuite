@@ -81,9 +81,9 @@ class Place:
         return self.record.domains[self.domain]
 
     @property
-    def key(self) -> tuple[str, str, int, str]:
+    def key(self) -> tuple[str, str, str, int, str]:
         """What names this row from one filling of the list to the next."""
-        return (self.record.protein, self.record.chain, self.domain,
+        return (self.record.protein, self.record.chain, self.record.family, self.domain,
                 self.region.key if self.region is not None else "")  # fmt: skip
 
     def regions(self) -> list[Place]:
@@ -149,6 +149,13 @@ def _family(title: str) -> str:
     return short[:1].upper() + short[1:]
 
 
+def _numbered(record: Record, domain: KeptDomain) -> str:
+    alike = f"{domain.identity:.0%} identical to {record.reference or record.numbering}"
+    if not record.reference:  # the numbering is named after the protein: PKA
+        return f"{alike}, whose numbering the regions follow"
+    return f"{alike}; the regions follow {record.numbering} numbering"
+
+
 def _evalue(value: float) -> str:
     return f"E {value:.0e}".replace("e-0", "e-").replace("e+0", "e+")
 
@@ -172,11 +179,10 @@ class Annotations:
     # -- rows ---------------------------------------------------------------------------------
     def fill(self, chain: QTreeWidgetItem, protein: str, label: str) -> None:
         """Put the domains found in *protein*'s chain *label* under its row, *chain*."""
-        record = self.regions.get(protein, label)
-        if record is None:
-            return
-        stale = self.calls.stale(record)
-        for number, domain in enumerate(record.domains):
+        found = [(record, number, domain) for record in self.regions.in_chain(protein, label)
+                 for number, domain in enumerate(record.domains)]  # fmt: skip
+        for record, number, domain in sorted(found, key=lambda one: one[2].first):
+            stale = self.calls.stale(record)
             head = QTreeWidgetItem()
             place = Place(record, number)
             head.setData(0, PLACE, place)
@@ -206,10 +212,11 @@ class Annotations:
         place = head.data(0, PLACE)
         record, domain = place.record, place.kept
         name = _family(record.title)
-        tip = [f"{record.title} {head.data(0, RESIDUES)}".rstrip(),
-               f"{domain.profile}, {_evalue(domain.evalue)}, score {domain.score:.0f}",
-               f"{domain.identity:.0%} identical to {record.numbering}, whose numbering the "
-               "regions follow"]  # fmt: skip
+        tip = [
+            f"{record.title} {head.data(0, RESIDUES)}".rstrip(),
+            f"{domain.profile}, {_evalue(domain.evalue)}, score {domain.score:.0f}",
+            _numbered(record, domain),
+        ]
         if stale:
             head.setText(0, f"{name} · sequence changed{WARNING}")
             tip.append("The chain's sequence is not the one searched: search again")

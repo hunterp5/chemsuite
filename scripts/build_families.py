@@ -42,12 +42,13 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts" / "review")]
 
 from chemsuite.macromolecule.align import matrices  # noqa: E402
 from chemsuite.macromolecule.families import data, search  # noqa: E402
@@ -104,10 +105,11 @@ KINASE = {
 }
 
 #: class A GPCR regions in the human β2-adrenergic receptor's UniProt numbering (P07550, the
-#: first letter is 1). The segments are GPCRdb's for β2AR (services/residues/adrb2_human,
-#: read 2026-12-10; CC BY 4.0, credited in the notice); the motifs are the class A
-#: microswitches in Ballesteros–Weinstein numbers (DRY 3.49–3.51, CWxP 6.47–6.50, NPxxY
-#: 7.49–7.53, the PIF triad 3.40, 5.50 and 6.44; Zhou et al., eLife 2019, 8, e50279)
+#: first letter is 1). The helices are counted on each chain (``families.generic``), so their
+#: ``first``–``last`` are only β2AR's own (GPCRdb, services/residues/adrb2_human; CC BY 4.0,
+#: credited in the notice). The motifs are the class A microswitches in Ballesteros–Weinstein
+#: numbers (DRY 3.49–3.51, CWxP 6.47–6.50, NPxxY 7.49–7.53, the PIF triad 3.40, 5.50 and 6.44;
+#: Zhou et al., eLife 2019, 8, e50279)
 TM = ((230, 60, 60), (240, 140, 40), (230, 200, 40), (90, 190, 70), (40, 170, 200),
       (70, 100, 220), (150, 90, 210))  # fmt: skip
 LOOP = (175, 175, 185)
@@ -130,25 +132,23 @@ GPCR_REGIONS = (
     RegionDef("ecl3", "ECL3", SEGMENT, 300, 303, LOOP, between=("6", "7")),
     RegionDef("tm7", "TM7", SEGMENT, 304, 328, TM[6], segment="7"),
     RegionDef("npxxy", "NPxxY", MOTIF, 322, 326, (0, 210, 190), "NPxxY"),
-    RegionDef("pif", "PIF triad", MOTIF, 121, 282, (255, 110, 0), "IPF", (121, 211, 282)),
+    RegionDef("pif", "PIF triad", MOTIF, 121, 282, (255, 110, 0), "PIF", (211, 121, 282)),
 )
-#: Ballesteros–Weinstein: each helix's x.50 and its extent (β2AR's GPCRdb segments). H8 is left
-#: out: its F8.50 lies past the end of Pfam's 7tm_1, so no chain residue is aligned to it
-GPCR_GENERIC = {
-    "1": (51, 26, 61), "2": (79, 66, 97), "3": (131, 102, 137), "4": (158, 146, 172),
-    "5": (211, 196, 237), "6": (288, 262, 299), "7": (323, 304, 328),
-}  # fmt: skip
 GPCR_A = {
     "key": "gpcr_a",
     "title": "GPCR class A",
     "version": "1",
-    "numbering": "BW",
+    "numbering": "Ballesteros–Weinstein",
+    "reference_name": "human β2AR",
     "reference": ("uniprot", "P07550.fasta"),
     "offset": 1,
-    "seeds": ("PF00001",),
+    "seeds": (),
+    "gpcrdb": "adrb2_human",
     "regions": GPCR_REGIONS,
-    "generic": GPCR_GENERIC,
     "credit": "gpcrdb",
+    # classes B, C and F reach 7e-7 and must not be numbered as class A; the training receptors
+    # all pass 1e-14 (f4-review)
+    "threshold": 1e-10,
 }
 
 NOTICE = """\
@@ -180,9 +180,9 @@ scripts/build_families.py in chemsuite; region extents are cited there.
 #: credits for data a family was built with beyond Pfam and UniProt
 CREDITS = {
     "gpcrdb": """\
-The class A GPCR segments (gpcr_a.json: the human beta-2 adrenergic receptor's helices and the
-residue at each helix's x.50) are from GPCRdb, whose data is licensed under the Creative
-Commons Attribution 4.0 International licence (CC BY 4.0).
+The class A GPCR profile and helices (gpcr_a.json) are computed from GPCRdb's residue tables of
+{receptors} human receptors (their sequences are UniProtKB's), whose data is licensed under the
+Creative Commons Attribution 4.0 International licence (CC BY 4.0).
   Pandy-Szekeres G. et al. GPCRdb in 2023: state-specific structure models using AlphaFold2
   and new ligand resources. Nucleic Acids Res. 2023, 51, D395-D402.
 
@@ -235,10 +235,13 @@ def encode_rows(rows: list[str]) -> np.ndarray:
     return out
 
 
-def build_profile(name: str, rows: list[str], ref_number: np.ndarray | None) -> Profile:
+def build_profile(name: str, rows: list[str], ref_number: np.ndarray | None,
+                  match: np.ndarray | None = None) -> Profile:  # fmt: skip
+    """A profile over the *match* columns of *rows* (those most rows have a letter in)."""
     codes = encode_rows(rows)
     letters_present = np.array([[ch != "-" for ch in r] for r in rows])
-    match = letters_present.mean(axis=0) > 0.5
+    if match is None:
+        match = letters_present.mean(axis=0) > 0.5
     weights = henikoff(codes[:, match])
     m = codes[:, match]
     width = m.shape[1]
@@ -283,8 +286,9 @@ def build_profile(name: str, rows: list[str], ref_number: np.ndarray | None) -> 
 
 def family_of(spec: dict, reference: str, profiles: tuple[Profile, ...]) -> Family:
     return Family(spec["key"], spec["title"], spec["version"], spec["numbering"], reference,
-                  profiles, spec["regions"], THRESHOLD, GAP_OPEN, GAP_EXTEND,
-                  spec["offset"], dict(spec.get("generic", {})))  # fmt: skip
+                  profiles, spec["regions"], spec.get("threshold", THRESHOLD), GAP_OPEN, GAP_EXTEND,
+                  spec["offset"], dict(spec.get("generic", {})),
+                  spec.get("reference_name", ""))  # fmt: skip
 
 
 def place_reference(profile: Profile, reference: str, spec: dict) -> tuple[np.ndarray, str]:
@@ -309,15 +313,99 @@ def with_reference(rows: list[str], ref_row: str) -> list[str]:
     return out
 
 
+# --- GPCRdb's alignment --------------------------------------------------------------------
+
+
+def gpcrdb_rows(spec: dict) -> dict[str, list[dict]]:
+    """GPCRdb's residue tables of the receptors the profile is built from: the benchmark's tune
+    half and the members of Pfam's 7tm_1 seed. The test half is never read here."""
+    from gpcr_bench import training  # scripts/review
+
+    return {name: json.loads((SAMPLES / "gpcr" / "residues" / f"{name}.json")
+                             .read_text(encoding="utf-8")) for name in training()}  # fmt: skip
+
+
+def gpcrdb_profile(spec: dict, reference: str) -> tuple[Profile, dict, np.ndarray]:
+    """The profile over GPCRdb's structure-corrected columns (``3.50x50``: a bulge, ``x461``,
+    is an insertion), the generic segments, and the receptors' composition."""
+    tables = gpcrdb_rows(spec)
+    counts: dict[tuple[str, int], int] = {}
+    reach: dict[str, list[tuple[int, int]]] = {}
+    placed: dict[str, list[tuple[str, tuple[str, int] | None]]] = {}
+    for name, table in tables.items():
+        row = []
+        spans: dict[str, list[int]] = {}
+        for residue in table:
+            number = residue["display_generic_number"] or ""
+            helix, _, column = number.replace(".", "x", 1).replace("x", " ", 1).partition(" ")
+            sequence, _, column = column.partition("x")
+            key = (helix, int(column)) if number and len(column) == 2 else None
+            row.append((residue["amino_acid"], key))
+            if key is not None:
+                counts[key] = counts.get(key, 0) + 1
+            if len(helix) == 1:
+                spans.setdefault(helix, []).append(int(sequence) - 50)
+        for helix, places in spans.items():
+            reach.setdefault(helix, []).append((-min(places), max(places)))
+        placed[name] = row
+    order = {h: k for k, h in enumerate(["1", "12", "2", "23", "3", "34", "4", "45", "5", "6",
+                                         "7", "8"])}  # fmt: skip
+    columns = sorted((c for c, n in counts.items() if n > len(tables) / 2),
+                     key=lambda c: (order[c[0]], c[1]))  # fmt: skip
+    where = {c: k for k, c in enumerate(columns)}
+    # an alignment column for each profile column, and one between each two for what is inserted
+    rows, lengths = [], np.zeros((len(tables), len(columns) + 1))
+    for k, row in enumerate(placed.values()):
+        letters = ["-"] * (2 * len(columns) + 1)
+        last = -1
+        for letter, key in row:
+            if key in where:
+                last = where[key]
+                letters[2 * last + 1] = letter
+            else:
+                letters[2 * last + 2] = letter
+                lengths[k, last + 1] += 1
+        rows.append("".join(letters))
+    match = np.arange(2 * len(columns) + 1) % 2 == 1
+    ref_number = np.full(len(columns), -1, np.int64)
+    mine = placed[spec["gpcrdb"]]
+    assert "".join(letter for letter, _ in mine) == reference
+    for n, (_, key) in enumerate(mine):
+        if key in where:
+            ref_number[where[key]] = n + spec["offset"]
+    profile = build_profile("GPCRdb class A", rows, ref_number, match)
+    # a loop of mean length m goes on with probability m / (m + 1) at each residue
+    extend = np.full(len(columns) + 1, GAP_EXTEND)
+    for k in range(1, len(columns)):
+        seen = lengths[:, k][lengths[:, k] > 0]
+        if len(seen) > len(tables) / 2:
+            extend[k] = min(2.0 * np.log2((seen.mean() + 1) / seen.mean()), GAP_EXTEND)
+    profile = replace(profile, insert_extend=np.round(extend, 3))
+    generic = {}
+    for helix in "1234567":  # H8 is placed too rarely to be shown (f4-review)
+        x50 = int(ref_number[where[(helix, 50)]])
+        before, after = (int(np.median(side)) for side in zip(*reach[helix], strict=True))
+        generic[helix] = (x50, before, after)
+    codes = matrices.matrix().encode("".join(a for row in placed.values() for a, _ in row))
+    composition = np.bincount(codes[codes < 20], minlength=20).astype(np.float64)
+    print(f"  {len(tables)} receptors, {len(columns)} columns, segments {generic}")
+    return profile, generic, composition
+
+
 # --- the null model ----------------------------------------------------------------------
 
 
-def calibrate(profile: Profile, family: Family) -> tuple[float, float]:
-    """Gumbel lambda and K of the local score on random sequences, at several lengths."""
+def calibrate(
+    profile: Profile, family: Family, composition: np.ndarray | None = None
+) -> tuple[float, float]:
+    """Gumbel lambda and K of the local score on random sequences, at several lengths: of
+    BLOSUM62's background, or of the family's own *composition*, for membrane proteins, whose
+    hydrophobic stretches score against any other membrane protein's."""
     from scipy import stats
 
     rng = np.random.default_rng(NULL_SEED)
-    p = np.asarray(matrices.background(), np.float64)
+    p = composition if composition is not None else matrices.background()
+    p = np.asarray(p, np.float64)
     p = p / p.sum()
     scores = {}
     for length in NULL_LENGTHS:
@@ -354,16 +442,23 @@ def build(spec: dict) -> dict:
         lam, k = calibrate(profile, family)
         profiles.append((profile, lam, k))
         check_anchors(profile, reference, spec)
+    if "gpcrdb" in spec:
+        profile, generic, composition = gpcrdb_profile(spec, reference)
+        spec["generic"] = generic
+        family = family_of(spec, reference, (profile,))
+        profiles.append((profile, *calibrate(profile, family, composition)))
+        check_anchors(profile, reference, spec)
     return {
         "format": data.FORMAT,
         "key": spec["key"],
         "title": spec["title"],
         "version": spec["version"],
         "numbering": spec["numbering"],
+        **({"reference_name": spec["reference_name"]} if "reference_name" in spec else {}),
         "reference": reference,
         "offset": spec["offset"],
         "generic": {k: list(v) for k, v in spec.get("generic", {}).items()},
-        "threshold": THRESHOLD,
+        "threshold": spec.get("threshold", THRESHOLD),
         "gap_open": GAP_OPEN,
         "gap_extend": GAP_EXTEND,
         "letters": matrices.matrix().letters,
@@ -389,6 +484,7 @@ def build(spec: dict) -> dict:
                 "k": float(f"{k:.6g}"),
                 "scores": p.scores.tolist(),
                 "insert_open": p.insert_open.tolist(),
+                **({} if p.insert_extend is None else {"insert_extend": p.insert_extend.tolist()}),
                 "delete_occ": p.delete_occ.tolist(),
                 "ref_number": p.ref_number.tolist(),
             }
@@ -424,10 +520,11 @@ def main() -> None:
         path.write_text(text, encoding="utf-8", newline="\n")
         sha = hashlib.sha256(path.read_bytes()).hexdigest()
         print(f"{path.name}: {path.stat().st_size} bytes, SHA-256 {sha}")
-        seeds += [p["name"] for p in document["profiles"]]
+        if spec["seeds"]:
+            seeds += [p["name"] for p in document["profiles"]]
         references.append(spec["reference"][1].split(".")[0])
         if "credit" in spec:
-            credits.append(CREDITS[spec["credit"]])
+            credits.append(CREDITS[spec["credit"]].format(receptors=len(gpcrdb_rows(spec))))
     notice = NOTICE.format(seeds=", ".join(seeds), references=", ".join(references),
                            credits="".join(credits))  # fmt: skip
     (OUT / "NOTICE.txt").write_text(notice, encoding="utf-8", newline="\n")
