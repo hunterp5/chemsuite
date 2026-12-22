@@ -63,7 +63,7 @@ def add_new_actions(window: MainWindow, menu, action: Callable) -> None:
 
 def rows_to_new_document(window: MainWindow, rows: str) -> MainWindow | None:
     """A new, unsaved window holding a copy of the ``"shown"`` rows (in view order) or the
-    ``"selected"`` ones (in sort order, hidden ones included), with the proteins they name."""
+    ``"selected"`` ones (in sort order, hidden ones included), linked to the same viewer session."""
     table = window.workspace.table
     if rows == "shown":
         slots = table.view()
@@ -75,7 +75,7 @@ def rows_to_new_document(window: MainWindow, rows: str) -> MainWindow | None:
         window.show_message(f"No rows are {rows}")
         return None
     message = f"{len(slots):,} of {len(table):,} rows from {window.document_name}"
-    return window.open_table(table.rows_copy(slots), message)
+    return window.open_table(table.rows_copy(slots), message, window.workspace.links())
 
 
 def add_actions(window: MainWindow, menu, action: Callable) -> None:

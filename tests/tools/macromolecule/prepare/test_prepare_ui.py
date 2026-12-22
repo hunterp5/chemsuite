@@ -48,7 +48,7 @@ def opened(window, qtbot, monkeypatch):
 
 
 def hydrogens(window, protein: str = "1CRN") -> int:
-    structure = store.as_structure(window.workspace.table.assets[protein].payload)
+    structure = store.as_structure(viewer_context(window).store.assets[protein].payload)
     return int((structure.element == HYDROGEN).sum())
 
 
@@ -155,7 +155,7 @@ def test_the_report_says_which_settings_were_changed(opened, qtbot) -> None:
 
 
 def test_preparing_adds_hydrogens_in_one_undoable_step(opened, qtbot) -> None:
-    table = opened.workspace.table
+    table = viewer_context(opened).store
     assert hydrogens(opened) == 0
     panel = prepared(opened, qtbot)
     assert hydrogens(opened) > 300  # 46 residues' worth

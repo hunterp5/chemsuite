@@ -18,9 +18,9 @@ does is here (and in the right-click menus), not in toolbar buttons.
 
 The menus go by what is being worked on:
 
-- File: open and fetch structures, sessions and maps; import a pharmacophore; save the shown
-  structures or the session; Export (the selection, an image, a pharmacophore); clear the session.
-- Edit: undo and redo the document's steps; copy the selection; the Editor pane (elements,
+- File: a new session; open and fetch structures, sessions and maps; import a pharmacophore; save
+  the session; Export (the structures, the selection, an image, a pharmacophore); clear the session.
+- Edit: undo and redo the viewer's own steps; copy the selection; the Editor pane (elements,
   charges, groups, bond orders); delete the selection, rename or renumber its residues or chain.
 - Select: everything, kinds, chains, around the selection, saved selections.
 - Display: everything drawn. Show, Hide, Color, Label (on the selection); Hydrogens, Surfaces,
@@ -84,7 +84,9 @@ PROFILE = "profile"  # each ligand row's interactions, as columns
 REMOVE = "remove"  # delete a structure: (structure id)
 RENAME = "rename"  # rename a structure: (structure id)
 DUPLICATE = "duplicate"  # copy a structure, look and all: (structure id)
-SAVE_SESSION = "save_session"  # every structure and how it looks, as a session file
+NEW = "new"  # an empty session
+SAVE_SESSION = "save_session"  # every structure and how it looks, to the session's file
+SAVE_AS = "save_as"  # the same, to a file asked for
 CLEAR = "clear"  # every structure removed: an empty workspace
 PREPARE = "prepare"  # hydrogens, flips and protonation states (Structure ▸ Prepare…)
 INSPECT = "inspect"  # every issue and choice, to tick and overrule (Structure ▸ Inspect…)
@@ -208,7 +210,7 @@ def _command(menu: QMenu, title: str, commands: Commands, key: str, *args):
 
 def _file(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     shown = panel.session.displays
-    visible = any(d.visible for d in shown)
+    _command(menu, "New", commands, NEW).setShortcut(QKeySequence.StandardKey.New)
     _command(menu, "Open…", commands, OPEN).setShortcut(QKeySequence.StandardKey.Open)
     _command(menu, "Fetch Structure…", commands, FETCH).setShortcut(QKeySequence("Ctrl+Shift+O"))
     open_map = _command(menu, "Open Map…", commands, OPEN_MAP)
@@ -225,15 +227,11 @@ def _file(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     opening.setToolTip("A MOE .ph4 or LigandScout .pml, kept with the protein in hand")
     opening.setEnabled(not why and panel.pharmacophores is not None)
     menu.addSeparator()
-    save = menu.addAction("Save…", lambda: save_structures(panel))
+    save = _command(menu, "Save", commands, SAVE_SESSION)
     save.setShortcut(QKeySequence.StandardKey.Save)
-    save.setToolTip("Every shown structure in one PDB or mmCIF file")
-    save.setEnabled(visible)
-    session = _command(menu, "Save Session…", commands, SAVE_SESSION)
-    session.setShortcut(QKeySequence("Ctrl+Shift+S"))
-    session.setToolTip("Every structure, how it looks, selections, focus, labels, measurements, "
-                       "reports and poses, in one file to open again")  # fmt: skip
-    session.setEnabled(SAVE_SESSION in commands and bool(shown))
+    save.setToolTip("Every structure, how it looks, selections, focus, labels, measurements, "
+                    "reports and poses, in one session file")  # fmt: skip
+    _command(menu, "Save As…", commands, SAVE_AS).setShortcut(QKeySequence("Ctrl+Shift+S"))
     _export(menu.addMenu("Export"), panel)
     menu.addSeparator()
     clear = _command(menu, "Clear Session…", commands, CLEAR)
@@ -242,9 +240,12 @@ def _file(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
 
 
 def _export(menu: QMenu, panel: MacromoleculePanel) -> None:
-    """File ▸ Export: the selection, an image, or a pharmacophore the document keeps (one entry
-    each; the Pharmacophores panel need not be open)."""
+    """File ▸ Export: the structures, the selection, an image, or a pharmacophore the document
+    keeps (one entry each; the Pharmacophores panel need not be open)."""
     menu.setToolTipsVisible(True)
+    structures = menu.addAction("Structures…", lambda: save_structures(panel))
+    structures.setToolTip("Every shown structure in one PDB or mmCIF file")
+    structures.setEnabled(any(d.visible for d in panel.session.displays))
     selection = menu.addAction("Selection…", lambda: save_selection(panel))
     selection.setToolTip("The selected atoms as a PDB or mmCIF file")
     selection.setEnabled(panel.session.selected_count() > 0)
@@ -556,7 +557,7 @@ def save_structures(panel: MacromoleculePanel, path: str | None = None) -> str:
     if path is None:
         name = shown[0].name if len(shown) == 1 else "structures"
         path, _ = QFileDialog.getSaveFileName(
-            panel, "Save", f"{name}.cif", "mmCIF (*.cif);;PDB (*.pdb)"
+            panel, "Export Structures", f"{name}.cif", "mmCIF (*.cif);;PDB (*.pdb)"
         )
     if not path:
         return ""

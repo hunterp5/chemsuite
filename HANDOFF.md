@@ -22,6 +22,10 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **Splitting the table and the viewer (ROADMAP §7.0l): S1 and S2 done 2026-12-22, S3 dropped, S4
+  (messages over a local socket) next.** Owed by hand: open the real app, save a session and its
+  table, and reopen them.
+
 - **Permeability and ADMET dropped, and Similarity Search split into one dialog per method
   (2026-12-21, Windows).** Decided with the user; nothing here is left half-done, but two
   things are owed by hand.

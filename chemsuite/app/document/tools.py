@@ -65,6 +65,8 @@ from ..table.highlights import set_source
 from ..widgets.panel import OptionsPopup as OptionsPopup  # a panel's gear-button popup
 from ..widgets.panel import ToolPanel as ToolPanel  # what a tool's panel is built on
 from .panel_window import PanelWindow
+from .workspace import LINK_PREFIX as LINK_PREFIX
+from .workspace import LinkedDocument as LinkedDocument  # a part naming its own document
 
 if TYPE_CHECKING:
     from ..plots.pair_scatter import PairScatter
@@ -527,6 +529,11 @@ class ToolContext:
         document whether or not the tool's window is open."""
         return self._window.workspace.part(key, make)
 
+    def document_folder(self) -> Path | None:
+        """The folder the document is saved in (None before it is)."""
+        path = self._window.workspace.path
+        return path.parent if path is not None else None
+
     def cache_folder(self, name: str) -> Path:
         """A folder (not yet created) for downloads kept between sessions, such as ``ccd``."""
         from ..shell.settings_hub import cache_folder
@@ -578,6 +585,8 @@ class ToolContext:
         on_close: Callable[[], None] | None = None,
         docks: bool = False,
         status: QStatusBar | None = None,
+        name: Callable[[], str] | None = None,
+        modified: Callable[[], bool] | None = None,
     ) -> QMainWindow:
         """Show *widget* in a window of its own (not dockable), with *menu_bar* as its menus.
 
@@ -590,9 +599,12 @@ class ToolContext:
 
         *status* is the widget's own status strip. The window wears it at its foot, so it
         reaches the full width below the panes docked beside the widget.
+
+        *name* and *modified* are given by a widget whose document is not this one (a
+        :class:`LinkedDocument`), for its title.
         """
         return self._window.tool_panels.add_window(widget, title, menu_bar, on_close, docks,
-                                                   status)  # fmt: skip
+                                                   status, name, modified)  # fmt: skip
 
     def tool_options(self, key: str) -> dict:
         """The values the dialog *key* (its tool id) was last run with, for this user."""

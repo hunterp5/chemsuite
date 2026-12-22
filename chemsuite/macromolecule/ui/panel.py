@@ -107,10 +107,12 @@ ALIGN, SUPERPOSE = menubar.ALIGN, menubar.SUPERPOSE
 REGIONS, SURFACES = menubar.REGIONS, menubar.SURFACES
 EDITOR = menubar.EDITOR
 OPEN_MAP, FETCH_MAP = menubar.OPEN_MAP, menubar.FETCH_MAP
-RENAME, DUPLICATE, SAVE_SESSION, CLEAR = (
+RENAME, DUPLICATE, NEW, SAVE_SESSION, SAVE_AS, CLEAR = (
     menubar.RENAME,
     menubar.DUPLICATE,
+    menubar.NEW,
     menubar.SAVE_SESSION,
+    menubar.SAVE_AS,
     menubar.CLEAR,
 )
 THEME, BACKGROUNDS = menubar.THEME, menubar.BACKGROUNDS
@@ -641,7 +643,7 @@ class MacromoleculePanel(ToolPanel):
         return True
 
     def undo(self) -> str | None:
-        """Undo the document's last step (an edit here, or in the table)."""
+        """Undo the viewer's last step (the table has its own)."""
         label = self.session.store.undo()
         self.status.setText(f"Undid {label}" if label else "")
         return label

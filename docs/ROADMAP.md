@@ -903,9 +903,8 @@ bridge that only passes information back and forth.
   button right of Sequence. A further application needs its own runner origin and a front.
   Each runner has its own worker processes, so both at full load share the processor cores.
 - **Still tying them together:**
-  - the viewer's proteins, workspace and undo steps are stored in the table's document
-    (`ToolContext.document_part`, `PutAsset`), its windows belong to the document window, and
-    closing the document ends its jobs;
+  - the viewer's document is opened, asked about and closed by the table's (`LinkedSession`), its
+    windows belong to the document window, and closing the document ends its jobs;
   - the viewer's menu entries and its host (`tools/macromolecule/entries.py`, `table_host.py`)
     are still the table's tools;
   - the viewer uses `chemsuite.app` (`shell`, `widgets`, `render3d`) and `chemsuite.core`,
@@ -924,11 +923,12 @@ bridge that only passes information back and forth.
   - **S1, done 2026-12-22: the viewer's own host.** Its commands work through a `ViewerContext`
     and know the table only as a `Bridge` of plain values (ARCHITECTURE, Rules). Nothing changed
     for the user.
-  - **S2: the viewer's own document.** Proteins and the workspace move to an `AssetStore` with
-    its own undo, New, Open, Save, title and save prompt; still one process. `ViewerContext.edit`'s
-    `rows` and `Bridge.relabel` are the two places where one undo step still spans both.
-  - **S3: old files.** A `.csd` with proteins offers to save them as a `.cspx` beside it; the
-    original is untouched until saved.
+  - **S2, done 2026-12-22: the viewer's own document** (`ViewerDocument`): proteins and the
+    workspace in a `.cspx` with its own undo, New, Open, Save, title and save prompt; still one
+    process. A `.csd` saves only the path. Where the panels sit is still saved with the table's
+    document, so a `.cspx` opened by itself does not bring its panels back: for S5.
+  - **S3: dropped 2026-12-22.** No reading of proteins in old `.csd` files: chemsuite has no users
+    yet, so old session formats need no support (the user's decision).
   - **S4: messages.** The `Bridge` over a local, current-user-only socket (`QLocalSocket`):
     versioned, no pickles, sizes and fields checked on arrival.
   - **S5: two programs.** `chemsuite-viewer`, with its own start-up, Settings pages and log

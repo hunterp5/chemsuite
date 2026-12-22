@@ -19,6 +19,7 @@ structure's Rename and Duplicate. Each change to the structures is one undo step
 
 from __future__ import annotations
 
+from chemsuite.app.widgets.dialogs import ask
 from chemsuite.macromolecule.workspace import file as session_file
 from chemsuite.macromolecule.workspace.prepared import PreparedRecord
 from chemsuite.tools.macromolecule import session_files, tool
@@ -35,7 +36,7 @@ def panel_of(window):
 
 def saved(window, qtbot, tmp_path) -> str:
     path = str(tmp_path / "kinase.cspx")
-    wait(qtbot, session_files.save_session(viewer_context(window), path))
+    assert session_files.save_session(viewer_context(window), path)
     return path
 
 
@@ -48,12 +49,12 @@ def test_a_saved_session_opens_again_in_place_of_what_is_there(opened, qtbot, tm
     looks = session.display("1ATP").state()
     path = saved(opened, qtbot, tmp_path)
     assert session_file.read(path).assets[0].id == "1ATP"
-    session_files.clear_session(ctx, tool.KEEP_ROWS)
+    assert session_files.new_session(ctx)
     assert not session_files.structures(ctx) and not session.named
     wait(qtbot, session_files.open_session(ctx, path))  # nothing open: no question
-    table = opened.workspace.table
     assert list(session_files.structures(ctx)) == ["1ATP"]
-    assert table.history.undo_label == "Open kinase.cspx"
+    assert ctx.document.name == "kinase.cspx" and not ctx.document.is_modified
+    assert not ctx.store.history.can_undo  # opening a file is not a step
     assert session.named.keys() == {"site"}
     assert session.display("1ATP").state() == looks
     assert [(r.protein, r.name) for r in session.surfaces] == [("1ATP", "Selection")]
@@ -71,8 +72,7 @@ def test_a_session_added_beside_the_same_structure_gets_new_ids(opened, qtbot, t
     assert session.named.keys() == {"site", "site_2"}
     assert session.named["site_2"].keys() == {"1ATP-2"}
     assert (("1ATP-2", 1), ("1ATP-2", 2)) in session.measurements
-    table = opened.workspace.table
-    table.undo()  # the added structures go in one step
+    ctx.store.undo()  # the added structures go in one step
     assert list(session_files.structures(ctx)) == ["1ATP"]
 
 
@@ -85,11 +85,11 @@ def test_replace_asks_first_when_structures_are_open(opened, qtbot, tmp_path, mo
     workspace = tool.macromolecule_workspace(ctx)
     workspace.set_prepared(PreparedRecord("1ATP", "made after the session was saved"))
     monkeypatch.setattr(session_files, "_ask_how", lambda ctx, name: session_files.REPLACE)
+    monkeypatch.setattr(session_files.ask, "save_changes", lambda _p, _n: ask.DISCARD)
     wait(qtbot, session_files.open_session(ctx, path))
     assert list(session_files.structures(ctx)) == ["1ATP"]
     assert workspace.prepared("1ATP") is None  # the session's 1ATP, not the one replaced
-    table = opened.workspace.table
-    assert table.history.undo_label == "Open kinase.cspx"
+    assert ctx.document.name == "kinase.cspx" and not ctx.document.is_modified
 
 
 def test_a_file_that_is_not_a_session_says_so(opened, qtbot, tmp_path) -> None:
@@ -102,13 +102,17 @@ def test_a_file_that_is_not_a_session_says_so(opened, qtbot, tmp_path) -> None:
 
 def test_open_sends_sessions_and_structure_files_their_ways(opened, monkeypatch) -> None:
     calls = []
-    monkeypatch.setattr(session_files, "open_session", lambda ctx, p: calls.append(("s", p)))
+    monkeypatch.setattr(
+        session_files, "open_session", lambda ctx, p, then: (calls.append(("s", p)), then())
+    )
     monkeypatch.setattr(session_files, "open_protein", lambda ctx, ps: calls.append(("f", ps)))
     session_files.open_files(viewer_context(opened), ["a.cspx", "b.cif", "C.CSPX"])
     assert calls == [("s", "a.cspx"), ("s", "C.CSPX"), ("f", ["b.cif"])]
 
 
-def test_clear_session_asks_once_about_rows_and_undoes_in_one_step(with_rows, monkeypatch) -> None:
+def test_clear_session_asks_once_about_rows_and_each_side_undoes_its_own(
+    with_rows, monkeypatch
+) -> None:
     ctx = viewer_context(with_rows)
     table = with_rows.workspace.table
     rows = len(table.oids)
@@ -124,8 +128,7 @@ def test_clear_session_asks_once_about_rows_and_undoes_in_one_step(with_rows, mo
     assert session_files.clear_session(ctx)
     assert asked == [(1, 1)] and not session_files.structures(ctx)
     assert len(table.oids) == rows - 1 and not session.labels and not session.displays
-    assert table.history.undo_label == "Clear session"
-    table.undo()
+    assert ctx.store.undo() == "Clear session" == table.undo()
     assert list(session_files.structures(ctx)) == ["1ATP"] and len(table.oids) == rows
     assert session.display("1ATP").state() == looks  # back as it looked
     assert len(session.surfaces.of("1ATP")) == 1
@@ -134,12 +137,12 @@ def test_clear_session_asks_once_about_rows_and_undoes_in_one_step(with_rows, mo
 def test_rename_keeps_the_id_and_undoes(opened) -> None:
     ctx = viewer_context(opened)
     assert session_files.rename_structure(ctx, "1ATP", "  kinase ")
-    assert opened.workspace.table.assets["1ATP"].name == "kinase"
+    assert viewer_context(opened).store.assets["1ATP"].name == "kinase"
     tree = panel_of(opened).tree
     assert tree.topLevelItem(0).text(0) == "kinase"
     assert not session_files.rename_structure(ctx, "1ATP", " ")  # a name is needed
-    opened.workspace.table.undo()
-    assert opened.workspace.table.assets["1ATP"].name == "1ATP"
+    ctx.store.undo()
+    assert viewer_context(opened).store.assets["1ATP"].name == "1ATP"
 
 
 def test_duplicate_copies_the_look_and_the_record(opened) -> None:
@@ -158,7 +161,7 @@ def test_duplicate_copies_the_look_and_the_record(opened) -> None:
     assert its.atoms == mine.atoms and its.key != mine.key
     copied = workspace.prepared(new)
     assert copied is not None and copied.protein == new and copied.ph == 7.0
-    assert opened.workspace.table.history.undo_label == "Duplicate 1ATP"
+    assert ctx.store.history.undo_label == "Duplicate 1ATP"
 
 
 def test_the_lists_menu_offers_rename_duplicate_and_delete(opened, monkeypatch) -> None:

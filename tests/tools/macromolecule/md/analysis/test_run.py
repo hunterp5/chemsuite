@@ -156,7 +156,7 @@ def test_analyze_opens_the_pane_with_the_overview_and_it_gives_d4s_results(
         assert column in table, column
     assert window.plots == [("line", {"x": fa.TIME, "y": fa.RMSD_LIGAND})]
     assert not np.allclose(shown.colours, before)  # colored by RMSF
-    rows = ctx.store
+    rows = kinase.workspace.table
     assert RUN_COLUMN in rows and FRAME_COLUMN in rows and LIGAND_COLUMN in rows
     linked = [o for o in rows.oids if rows.cell(RUN_COLUMN, int(o)) == record.key]
     assert len(linked) == 2  # one row per cluster, the larger first

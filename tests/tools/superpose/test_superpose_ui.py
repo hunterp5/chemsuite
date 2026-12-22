@@ -22,7 +22,7 @@ import pytest
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
-from tests.gui import gui
+from tests.gui import gui, viewer_context
 
 pytestmark = gui
 
@@ -167,7 +167,7 @@ def test_offers_the_ligands_of_the_document_s_proteins(window) -> None:
     chem = _install(window)
     structure = io.read(DATA / "1atp.cif.gz")
     asset = Asset("1atp", "protein", "1ATP", structure)
-    chem.workspace.table.edit("Add protein", [PutAsset("1atp", None, asset)])
+    viewer_context(chem).store.edit("Add protein", [PutAsset("1atp", None, asset)])
     dialog = chem.open_tool("superpose")
     titles = [dialog.reference.itemText(i) for i in range(dialog.reference.count())]
     assert "1ATP ▸ E/ATP 355" in titles

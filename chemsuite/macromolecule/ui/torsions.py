@@ -243,11 +243,17 @@ class LigandTorsions:
         key = collar.key
         self._scanning = (key, grades)
         alive = shiboken6.isValid  # the pane outlives this class; the window can close mid-scan
-        self._run(
+        job = self._run(
             "Scan torsion",
             lambda _job: work(),
             lambda profile: alive(self.pane) and self._scanned(key, grades, profile),
         )
+        if job is not None:  # canceled or failed, it lets the next pick start one
+            job.done.connect(lambda: alive(self.pane) and self._scan_over(grades))
+
+    def _scan_over(self, grades: LigandGrades) -> None:
+        if self._scanning is not None and self._scanning[1] is grades:
+            self._scanning = None
 
     def _scanned(self, key: tuple[str, int, int], grades: LigandGrades, p: Profile | None) -> None:
         """A finished scan: kept and shown, unless its ligand has been regraded since."""

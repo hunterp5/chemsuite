@@ -43,7 +43,7 @@ from chemsuite.pharmacophore.model import (
 )
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.pharmacophore import pharmacophore
-from tests.gui import gui, viewer_context
+from tests.gui import gui, save_and_reopen, viewer_context
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[3] / "data" / "protein"
@@ -193,12 +193,8 @@ def test_the_pharmacophores_and_their_panel_come_back_with_the_document(
     kept = tuple(tool.macromolecule_workspace(viewer_context(opened)).pharmacophores)
     store = tool.macromolecule_workspace(viewer_context(opened)).pharmacophores
     store.set_feature_visible(kept[0].id, 2, False)
-    path = tmp_path / "pharmacophore.csd"
-    assert opened._save_to(path)
     assert panel.tool_id in [entry.get("tool") for entry in opened.panel_states()]
-    opened.open_path(path)
-    qtbot.waitUntil(lambda: opened.workspace.path == path, timeout=10_000)
-    qtbot.wait(20)
+    save_and_reopen(opened, qtbot, tmp_path)
     ctx = viewer_context(opened)
     (back,) = tuple(tool.macromolecule_workspace(ctx).pharmacophores)
     assert back.protein == "1CRN" and back.hypothesis == HYPOTHESIS
@@ -214,13 +210,12 @@ def test_a_session_file_carries_the_pharmacophores(opened, qtbot, tmp_path) -> N
 
     ctx = viewer_context(opened)
     path = str(tmp_path / "crambin.cspx")
-    job = session_files.save_session(ctx, path)
-    qtbot.waitUntil(lambda: not job.running, timeout=30_000)
+    assert session_files.save_session(ctx, path)
     written = session_file.read(path).state["pharmacophores"]
     assert [one["protein"] for one in written] == ["1CRN"]
-    session_files.clear_session(ctx, tool.KEEP_ROWS)
+    assert session_files.new_session(ctx)
     store = tool.macromolecule_workspace(ctx).pharmacophores
-    assert len(store) == 1  # kept by protein id, so an undo brings it back with its protein
+    assert len(store) == 0
     job = session_files.open_session(ctx, path)
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     kept = [one for one in store if one.protein == "1CRN"]
@@ -236,7 +231,7 @@ def test_a_pharmacophore_whose_protein_was_removed_is_not_listed(opened, qtbot) 
     assert panel.rows.topLevelItemCount() == 1
     tool.remove_protein(ctx, "1CRN")
     assert len(store) == 1 and panel.rows.topLevelItemCount() == 0
-    opened.workspace.table.undo()
+    ctx.store.undo()
     assert panel.rows.topLevelItemCount() == 1
 
 

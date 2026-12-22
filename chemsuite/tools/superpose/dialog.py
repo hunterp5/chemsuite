@@ -105,7 +105,7 @@ class SuperposeDialog(ToolDialog):
             "Reference",
             self.reference,
             help="The table's current row (click another row to change it), or a ligand of a "
-            "protein in the document, in its bound pose.",
+            "protein in the viewer, in its bound pose.",
         )
         self.reference_column = QComboBox()
         self.reference_column.addItems(names)

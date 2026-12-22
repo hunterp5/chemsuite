@@ -55,7 +55,7 @@ def two(window, qtbot, monkeypatch):
     ctx = viewer_context(window)
     job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
-    crambin = store.as_structure(window.workspace.table.assets["1CRN"].payload)
+    crambin = store.as_structure(viewer_context(window).store.assets["1CRN"].payload)
     copy = tool.add_protein(ctx, transformed(crambin, _turn()), "COPY", "test")
     mol = Chem.AddHs(Chem.MolFromSmiles("CCO"))
     AllChem.EmbedMolecule(mol, randomSeed=1)
@@ -68,7 +68,7 @@ def two(window, qtbot, monkeypatch):
 
 
 def _ligand(ctx: ViewerContext) -> np.ndarray:
-    row = ctx.bridge.row(int(ctx.store.oids[-1]))
+    row = ctx.bridge.row(int(ctx.bridge.ids("all")[-1]))
     return mol_of(row.ligand).GetConformer().GetPositions()
 
 
@@ -77,7 +77,7 @@ def _run(ctx: ViewerContext, copy: str) -> np.ndarray:
     return Chem.MolFromMolBlock(block, removeHs=False).GetConformer().GetPositions()
 
 
-def test_superposing_moves_protein_rows_and_runs_and_one_undo_restores_them(two) -> None:
+def test_superposing_moves_protein_rows_and_runs_and_each_side_undoes_its_own(two, window) -> None:
     ctx, crambin, copy = two
     table = ctx.store
     was = (store.as_structure(table.assets[copy].payload).xyz(), _ligand(ctx), _run(ctx, copy))
@@ -96,8 +96,10 @@ def test_superposing_moves_protein_rows_and_runs_and_one_undo_restores_them(two)
     alignments = list(tool.macromolecule_workspace(ctx).alignments)
     assert [a.title for a in alignments] == ["COPY onto 1CRN"]
 
-    table.undo()  # one step takes it all back
+    assert table.undo() == "Superpose COPY onto 1CRN"  # the protein and its runs
     assert np.allclose(store.as_structure(table.assets[copy].payload).xyz(), was[0])
+    assert not np.allclose(_ligand(ctx), was[1])
+    assert window.workspace.table.undo() == "Superpose COPY onto 1CRN"  # the rows' ligands
     assert np.allclose(_ligand(ctx), was[1])
     assert np.allclose(_run(ctx, copy), was[2])
     table.redo()

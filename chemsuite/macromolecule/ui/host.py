@@ -22,7 +22,7 @@ workbench runs on its own, with no table and so no :class:`LinkedRow`.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping
 from typing import TYPE_CHECKING, Protocol
 
 import numpy as np
@@ -52,10 +52,9 @@ class LinkedRow(Protocol):
         in the sketcher: the viewer follows its row again); returns a function that stops."""
         ...
 
-    def relabel(self, protein: str, labels: Mapping[str, str]) -> Sequence[object]:
-        """The document ops that rename, in the rows linked to *protein*, each ligand label
-        (``A/80U 1001``) in *labels* to its new one: they run in the same undo step as the
-        edit that renamed or renumbered those residues."""
+    def relabel(self, protein: str, labels: Mapping[str, str], step: str) -> None:
+        """Rename, in the rows linked to *protein*, each ligand label (``A/80U 1001``) in
+        *labels* to its new one, as the host's own undo step called *step*."""
         ...
 
     def naming(self, protein: str, labels: Collection[str]) -> int:

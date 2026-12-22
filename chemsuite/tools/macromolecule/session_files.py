@@ -15,20 +15,24 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """The viewer's workspace as a whole, and each structure in it, on the document's side:
 
-- File ▸ Open… (structure files and session files), Save Session…, Clear Session…;
+- File ▸ New, Open… (structure files and session files), Save, Save As…, Clear Session…;
 - a structure's Rename…, Duplicate and Delete… (the list's right-click menu).
 
-Each change to the document's structures is one undo step. Session files themselves are
+Each change to the structures is one undo step. Session files themselves are
 :mod:`chemsuite.macromolecule.workspace.file`.
 """
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
+from chemsuite.app.widgets.dialogs import ask
 from chemsuite.core.assets import PutAsset
+from chemsuite.core.wording import plural
 from chemsuite.macromolecule.workspace import file as session_file
+from chemsuite.macromolecule.workspace.document import open_elsewhere
 from chemsuite.macromolecule.workspace.session import DERIVED_FROM
 
 from .bridge import RemoveLinked
@@ -68,19 +72,29 @@ def open_files(ctx: ViewerContext, paths: list[str] | None = None):
         )
     sessions = [p for p in paths if session_file.is_session(p)]
     others = [p for p in paths if not session_file.is_session(p)]
-    for path in sessions:
-        open_session(ctx, path)
-    return open_protein(ctx, others) if others else None
+
+    def next_one() -> None:  # one at a time: each may take the place of the session before
+        if sessions:
+            open_session(ctx, sessions.pop(0), then=next_one)
+        elif others:
+            open_protein(ctx, others)
+
+    next_one()
 
 
 def _patterns(dialog_filter: str) -> str:
     return dialog_filter[dialog_filter.index("(") + 1 : dialog_filter.rindex(")")]
 
 
-def open_session(ctx: ViewerContext, path: str, how: str | None = None):
-    """Read the session file at *path* in the background, then add its structures and how
-    they looked: in place of the structures open (*how* REPLACE), beside them (ADD), or as
-    asked when there are some (None)."""
+def open_session(
+    ctx: ViewerContext,
+    path: str,
+    how: str | None = None,
+    then: Callable[[], None] = lambda: None,
+):
+    """Read the session file at *path* in the background, then open it: in place of the session
+    here (*how* REPLACE), its structures beside these (ADD), or as asked when there are some
+    (None). *then* runs once it is open, or was not opened."""
 
     def work(job) -> session_file.Session | str:
         try:
@@ -89,30 +103,90 @@ def open_session(ctx: ViewerContext, path: str, how: str | None = None):
             return str(error)  # a file that is not one: said, not a crash box
 
     def done(found: session_file.Session | str) -> None:
+        if place(found):
+            then()
+
+    def place(found: session_file.Session | str) -> bool:
         name = Path(path).name
         if isinstance(found, str):
             say(ctx, f"Could not open {name}: {found}")
-            return
+            return True
         chosen = how
         if chosen is None:
             chosen = _ask_how(ctx, name) if structures(ctx) else REPLACE
-        if chosen is None:
-            return
-        take_session(ctx, found, chosen, name)
+        if chosen == ADD:
+            add_session(ctx, found, name)
+        elif chosen == REPLACE:
+            written = _written(path)
+            if not may_leave(ctx):
+                return True
+            if open_elsewhere(Path(path), ctx.document):
+                say(ctx, f"{name} is open in another window")
+                return True
+            if _written(path) != written:  # it was this session's own file, saved just now
+                open_session(ctx, path, REPLACE, then)
+                return False
+            replace_session(ctx, found, Path(path))
+            say(ctx, f"Opened {name}: {plural(len(found.assets), 'structure')}")
+        return True
 
     return ctx.run(f"Opening {Path(path).name}…", work, done)
 
 
-def take_session(ctx: ViewerContext, found: session_file.Session, how: str, name: str) -> None:
-    """Add a session's structures (one undo step) and its state to the workspace."""
-    workspace = macromolecule_workspace(ctx)
-    ops = []
-    if how == REPLACE:
-        ops = [PutAsset(id, asset, None) for id, asset in structures(ctx).items()]
-        workspace.clear()
-        taken = {id for id in ctx.store.assets if id not in structures(ctx)}
-    else:
-        taken = set(ctx.store.assets)
+def _written(path: str) -> int:
+    """When the file at *path* was last written (0: it is gone)."""
+    try:
+        return Path(path).stat().st_mtime_ns
+    except OSError:
+        return 0
+
+
+def new_session(ctx: ViewerContext) -> bool:
+    """File ▸ New: an empty session (the table's rows stay). False when cancelled."""
+    if not may_leave(ctx):
+        return False
+    replace_session(ctx, session_file.Session((), None), None)
+    say(ctx, "")
+    return True
+
+
+def replace_session(ctx: ViewerContext, found: session_file.Session, path: Path | None) -> None:
+    """Show *found* in place of the session here, whose jobs end (not what the viewer makes ahead
+    to draw, which it drops itself)."""
+    for job in ctx.jobs.runner.jobs_of(ctx.home_window):
+        if not job.background:
+            job.cancel()
+    ctx.document.open(found, path)
+    panel = open_viewer(ctx)
+    if ctx.workspace.view:
+        panel.set_view_state(ctx.workspace.view)
+    else:  # none was saved: it takes the window's
+        ctx.workspace.view = panel.view_state()
+
+
+def may_leave(ctx: ViewerContext, *, jobs: bool = True) -> bool:
+    """Ask whether to stop the viewer's jobs (unless they were asked about: *jobs* False), then
+    whether to save: False when cancelled."""
+    running = ctx.jobs.runner.jobs_of(ctx.home_window) if jobs else []
+    working = [job for job in running if not job.background]
+    if working and not ask.confirm(
+        dialog_parent(ctx),
+        "Stop Jobs",
+        f"Stop {plural(len(working), 'job')} of this session?",
+        "Stop",
+    ):
+        return False
+    document = ctx.document
+    if not document.is_modified:
+        return True
+    name = f"“{document.name}”" if document.path is not None else "this session"
+    answer = ask.save_changes(dialog_parent(ctx), name)
+    return answer == ask.DISCARD or (answer == ask.SAVE and save_session(ctx))
+
+
+def add_session(ctx: ViewerContext, found: session_file.Session, name: str) -> None:
+    """Add a session's structures (one undo step) and its state beside those here."""
+    taken = set(ctx.store.assets)
 
     def unique(wanted: str) -> str:
         found_id, n = wanted, 2
@@ -123,15 +197,11 @@ def take_session(ctx: ViewerContext, found: session_file.Session, how: str, name
     incoming = [a for a in found.assets if a.kind == KIND]
     ids = session_file.new_ids([a.id for a in incoming], unique)
     assets = session_file.remap_assets(incoming, ids)
-    ops += [PutAsset(a.id, None, a) for a in assets]
-    ctx.edit(f"Open {name}", ops)
+    ctx.edit(f"Add {name}", [PutAsset(a.id, None, a) for a in assets])
     if found.state is not None:
-        workspace.take(session_file.remap(found.state, ids), replace=how == REPLACE)
-    panel = open_viewer(ctx)
-    if how == REPLACE and workspace.view:
-        panel.set_view_state(workspace.view)
-    count = len(assets)
-    say(ctx, f"Opened {name}: {count} structure{'s' if count != 1 else ''}")
+        ctx.workspace.take(session_file.remap(found.state, ids), replace=False)
+    open_viewer(ctx)
+    say(ctx, f"Added {name}: {plural(len(assets), 'structure')}")
 
 
 def _ask_how(ctx: ViewerContext, name: str) -> str | None:
@@ -153,32 +223,44 @@ def _ask_how(ctx: ViewerContext, name: str) -> str | None:
     return REPLACE if clicked is replacing else ADD if clicked is adding else None
 
 
-# -- File ▸ Save Session… ------------------------------------------------------------------------
-def save_session(ctx: ViewerContext, path: str | None = None):
-    """Write every structure and the workspace's state to a session file, in the background.
-    Returns the job, or None when there is nothing to save or the dialog was cancelled."""
-    assets = list(structures(ctx).values())
-    if not assets:
-        return None
-    if path is None:
-        from PySide6.QtWidgets import QFileDialog
+# -- File ▸ Save and Save As… --------------------------------------------------------------------
+def save_session(ctx: ViewerContext, path: str | Path | None = None) -> bool:
+    """File ▸ Save: write the session to *path*, else to its own file, else to one asked for.
+    Waits for it; False when cancelled or it could not be written."""
+    path = path or ctx.document.path
+    return write_session(ctx, Path(path)) if path else save_session_as(ctx)
 
-        path, _ = QFileDialog.getSaveFileName(dialog_parent(ctx), "Save Session",
-                                              "session.cspx", SESSION_FILTER)  # fmt: skip
-    if not path:
-        return None
+
+def save_session_as(ctx: ViewerContext) -> bool:
+    """File ▸ Save As…: ask for the file, then write the session to it."""
+    from PySide6.QtWidgets import QFileDialog
+
+    start = ctx.document.path or "session.cspx"
+    path, _ = QFileDialog.getSaveFileName(dialog_parent(ctx), "Save As", str(start),
+                                          SESSION_FILTER)  # fmt: skip
+    return write_session(ctx, Path(path)) if path else False
+
+
+def write_session(ctx: ViewerContext, path: Path) -> bool:
     if not session_file.is_session(path):
-        path += session_file.SUFFIX
-    state = macromolecule_workspace(ctx).capture()
+        path = path.with_name(path.name + session_file.SUFFIX)
+    document = ctx.document
+    if open_elsewhere(path, document):
+        say(ctx, f"{path.name} is open in another window: save under another name")
+        return False
+    now = document.snapshot()
+    saved: list[bool] = []
 
-    def work(job):
-        session_file.save(path, assets, state, job.cancel_token)
-        return path
+    def work(job) -> None:
+        session_file.save(path, now.assets, now.state, job.cancel_token)
 
-    def done(saved: str) -> None:
-        say(ctx, f"Saved session {Path(saved).name}")
+    def done(_result: None) -> None:
+        document.mark_saved(now, path)
+        say(ctx, f"Saved {path.name}")
+        saved.append(True)
 
-    return ctx.run(f"Saving {Path(path).name}…", work, done)
+    ctx.jobs.run(f"Saving {path.name}…", work, done, wait=True)
+    return bool(saved)
 
 
 # -- File ▸ Clear Session… -----------------------------------------------------------------------

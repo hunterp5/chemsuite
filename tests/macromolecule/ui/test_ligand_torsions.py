@@ -18,6 +18,8 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 from PySide6.QtCore import QEvent, QPointF, Qt
@@ -25,6 +27,7 @@ from PySide6.QtGui import QMouseEvent
 
 from chemsuite.core.table import Table
 from chemsuite.macromolecule.ui.torsions import TORSIONS
+from chemsuite.macromolecule.workspace.events import Event
 
 from .test_protein_ui import action_in, add_protein, menu_of
 
@@ -52,7 +55,8 @@ class _Lane:
 
     def run(self, _label, work, done):
         self.waiting.append((work, done))
-        return None
+        self.last = SimpleNamespace(done=Event())
+        return self.last
 
     def finish(self) -> int:
         """Run every job waiting and deliver its result, as the window's thread would."""
@@ -217,6 +221,15 @@ def test_a_regraded_ligand_drops_its_curve_and_a_late_scan_is_thrown_away(scanni
     assert panel.torsions.profile_of(panel.torsions.picked_collar()) is None
     assert panel.torsions._profiles == {}  # and nothing is kept against the old grades
     assert collar.grades is not panel.torsions.picked_collar().grades
+
+
+def test_a_canceled_scan_lets_the_next_pick_scan(scanning, scans) -> None:
+    panel, lane = scanning
+    panel.torsions.clicked(0)
+    lane.waiting.clear()
+    lane.last.done.emit()  # canceled from the Log: it ends with no result
+    panel.torsions.scan_picked()
+    assert len(lane.waiting) == 1
 
 
 def test_a_redraw_never_starts_a_scan(scanning, scans) -> None:

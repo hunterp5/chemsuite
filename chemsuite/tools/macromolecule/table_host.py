@@ -18,10 +18,14 @@
 :class:`TableHost` is the viewer's :class:`~.context.ViewerContext` and :class:`TableBridge` its
 :class:`~.bridge.Bridge`, each over the ``ToolContext`` of the document the viewer was opened
 from. Neither keeps the table, which is replaced when another document opens in the window.
+
+The table's document holds none of the viewer's. It keeps a :class:`LinkedSession`: which session
+file its rows' proteins are in, and, while the window is open, that file as the viewer's document.
 """
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Collection, Mapping, Sequence
 from concurrent.futures import Executor
 from pathlib import Path
@@ -29,13 +33,15 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from chemsuite.app.document.tools import ToolContext
+from chemsuite.app.document.tools import LINK_PREFIX, LinkedDocument, ToolContext
 from chemsuite.app.shell.jobs import QUEUE, Job
 from chemsuite.core.assets import AssetHost
 from chemsuite.core.history import Op
 from chemsuite.core.table import Changed, Table
 from chemsuite.core.table.columns import STRUCTURE, StructureColumn
 from chemsuite.core.table.events import CellsChanged
+from chemsuite.macromolecule.workspace import file as session_file
+from chemsuite.macromolecule.workspace.document import ViewerDocument, open_elsewhere
 from chemsuite.macromolecule.workspace.workspace import MacromoleculeWorkspace
 from chemsuite.plotting.data import shown_oids
 
@@ -53,11 +59,13 @@ from .rows import (
 )
 
 if TYPE_CHECKING:
-    from PySide6.QtWidgets import QDialog, QMainWindow, QMenuBar, QStatusBar, QWidget
+    from PySide6.QtWidgets import QDialog, QMenuBar, QStatusBar, QWidget
 
 
-#: the document part holding the protein workspace
-WORKSPACE_KEY = "protein_workspace"  # a saved name: kept, so every document opens
+log = logging.getLogger(__name__)
+
+#: the document part naming the session file the rows' proteins are in
+SESSION_KEY = LINK_PREFIX + "viewer"
 #: the columns a row's name is read from, the first there is
 NAME_COLUMNS = ("Name", "ID", "Compound")
 
@@ -71,6 +79,67 @@ def hosted(command: Callable[..., Any]) -> Callable[..., Any]:
     return call
 
 
+class LinkedSession(LinkedDocument):
+    """The viewer's document beside a table's: the table saves only its file's path."""
+
+    def __init__(self, tools: ToolContext, saved: Any) -> None:
+        self._tools = tools
+        self._link = str(saved.get("path") or "") if isinstance(saved, dict) else ""
+        self.revision = 0
+        rows = TableRow(TableBridge(tools))
+        found, path = self._read()
+        self.document = ViewerDocument(
+            relabel=rows.relabel, count_named=rows.naming, found=found, path=path
+        )
+        self.document.changed.connect(self._followed)
+
+    def _read(self) -> tuple[session_file.Session | None, Path | None]:
+        """What the linked file holds. One that is open already opens as an untitled copy, and
+        one that cannot be read leaves the viewer empty; the link itself is kept."""
+        if not self._link:
+            return None, None
+        path = Path(self._link)
+        beside = self._tools.document_folder()
+        if not path.is_file() and beside is not None:  # both files moved, or another computer
+            path = beside / self._link.replace("\\", "/").rsplit("/", 1)[-1]
+        try:
+            found = session_file.read(path)
+        except (session_file.SessionFileError, OSError) as error:
+            log.warning("could not open the linked session %s: %s", path, error)
+            self._tools.show_message(f"Could not open {path.name}: {error}")
+            return None, None
+        if open_elsewhere(path):
+            self._tools.show_message(f"{path.name} is open in another window: this is a copy")
+            return found, None
+        return found, path
+
+    def _followed(self) -> None:
+        link = str(self.document.path) if self.document.path is not None else ""
+        if link != self._link:
+            self._link = link
+            self.revision += 1
+
+    def capture(self) -> Any:
+        return {"path": self._link} if self._link else None
+
+    @property
+    def is_empty(self) -> bool:
+        return self.document.is_empty
+
+    def may_close(self) -> bool:
+        from .session_files import may_leave
+
+        return may_leave(TableHost(self._tools), jobs=False)
+
+    def close(self) -> None:
+        self.document.close()
+
+
+def viewer_document(tools: ToolContext) -> ViewerDocument:
+    """The viewer's document beside *tools*' (opened when first asked for)."""
+    return tools.document_part(SESSION_KEY, lambda saved: LinkedSession(tools, saved)).document
+
+
 class TableHost(ViewerContext):
     """The viewer's context in a table's document."""
 
@@ -80,47 +149,25 @@ class TableHost(ViewerContext):
 
     # -- the document -------------------------------------------------------------------------
     @property
+    def document(self) -> ViewerDocument:
+        return viewer_document(self._tools)
+
+    @property
     def store(self) -> AssetHost:
-        return self._tools.table
+        return self.document.store
 
     @property
     def workspace(self) -> MacromoleculeWorkspace:
-        rows = TableRow(self._bridge)
-
-        def make(saved: Any) -> MacromoleculeWorkspace:
-            return MacromoleculeWorkspace(
-                self.store, saved, relabel=rows.relabel, count_named=rows.naming
-            )
-
-        return self._tools.document_part(WORKSPACE_KEY, make)
+        return self.document.workspace
 
     @property
     def bridge(self) -> Bridge:
         return self._bridge
 
     def edit(self, label: str, ops: Sequence[Op], *, rows: RowChange | None = None) -> None:
-        if rows is None:
-            self._tools.edit(label, ops)
-        elif isinstance(rows, MoveLinked):
-            self._move(label, ops, rows)
-        else:
-            linked = self._bridge.linked(rows.proteins)
-            self._tools.remove_rows(linked, label, extra_ops=ops)
-
-    def _move(self, label: str, ops: Sequence[Op], rows: MoveLinked) -> None:
-        ids: list[int] = []
-        blobs: list[bytes] = []
-        for protein, transform in rows.moved:
-            moved, made = self._bridge.moved(protein, transform)
-            ids += moved
-            blobs += made
-        if ops and ids:
-            values = StructureColumn.from_parsed(blobs, self._tools.texts(LIGAND_COLUMN, ids))
-            self._tools.apply_results({LIGAND_COLUMN: (np.array(ids, np.int64), values)},
-                                      label=label, overwrite={LIGAND_COLUMN},
-                                      extra_ops=ops)  # fmt: skip
-        elif ops:
-            self._tools.edit(label, ops)
+        self.store.edit(label, ops)
+        if rows is not None:
+            self._bridge.change(label, rows)
 
     def same_document(self, other: ViewerContext) -> bool:
         return self.home_window is other.home_window
@@ -141,10 +188,20 @@ class TableHost(ViewerContext):
         background: bool = False,
         counted: bool | None = None,
     ) -> Job:
+        document = self.document
+        begun = document.generation
+        # (what the viewer makes ahead to draw checks for itself that it is still wanted)
+
+        def finish(result: Any) -> None:
+            if background or document.generation == begun:
+                on_done(result)
+            else:
+                self.show_message(f"{label.rstrip('…')}: not applied, its session was closed")
+
         return self._tools.run(
             label,
             work,
-            on_done,
+            finish,
             lane=lane,
             keep_partial=keep_partial,
             background=background,
@@ -193,9 +250,12 @@ class TableHost(ViewerContext):
         on_close: Callable[[], None] | None = None,
         docks: bool = False,
         status: QStatusBar | None = None,
-    ) -> QMainWindow:
+        name: Callable[[], str] | None = None,
+        modified: Callable[[], bool] | None = None,
+    ) -> Any:
         return self._tools.add_window(widget, title, menu_bar=menu_bar, on_close=on_close,
-                                      docks=docks, status=status)  # fmt: skip
+                                      docks=docks, status=status, name=name,
+                                      modified=modified)  # fmt: skip
 
 
 class TableBridge(Bridge):
@@ -296,10 +356,31 @@ class TableBridge(Bridge):
     def naming(self, protein: str, labels: Collection[str]) -> int:
         return len(self._labeled(protein, labels)[0])
 
-    def relabel(self, protein: str, labels: Mapping[str, str]) -> Sequence[object]:
+    def relabel(self, protein: str, labels: Mapping[str, str], step: str) -> None:
         ids, names = self._labeled(protein, labels)
-        new = [labels[name] for name in names]
-        return self._tools.cell_ops(LIGAND_ID_COLUMN, ids, new) if len(ids) else []
+        if len(ids):
+            new = [labels[name] for name in names]
+            self._tools.edit(step, self._tools.cell_ops(LIGAND_ID_COLUMN, ids, new))
+
+    def change(self, step: str, rows: RowChange) -> None:
+        if isinstance(rows, MoveLinked):
+            self._move(step, rows)
+            return
+        linked = self.linked(rows.proteins)
+        if len(linked):
+            self._tools.remove_rows(linked, step)
+
+    def _move(self, step: str, rows: MoveLinked) -> None:
+        ids: list[int] = []
+        blobs: list[bytes] = []
+        for protein, transform in rows.moved:
+            moved, made = self.moved(protein, transform)
+            ids += moved
+            blobs += made
+        if ids:
+            values = StructureColumn.from_parsed(blobs, self._tools.texts(LIGAND_COLUMN, ids))
+            self._tools.apply_results({LIGAND_COLUMN: (np.array(ids, np.int64), values)},
+                                      label=step, overwrite={LIGAND_COLUMN})  # fmt: skip
 
     def _labeled(self, protein: str, labels: Collection[str]) -> tuple[np.ndarray, list[str]]:
         """The rows linked to *protein* whose Ligand ID is one of *labels*, and those IDs."""

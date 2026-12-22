@@ -20,9 +20,6 @@ its commands know the table only as a :class:`Bridge`. Nothing live crosses one:
 column, no window, only ids, text, numbers, molecules as stored bytes or text, and the small
 frozen classes here. That is what lets a bridge become messages between two programs.
 
-One exception is left until the viewer has a document of its own: :meth:`Bridge.relabel` hands
-back ops of the document both still share, so that a renamed ligand and its rows are one undo
-step. :meth:`~.context.ViewerContext.edit` takes a :data:`RowChange` for the same reason.
 """
 
 from __future__ import annotations
@@ -133,8 +130,13 @@ class Bridge(Protocol):
         """How many rows linked to *protein* name one of these ligand labels."""
         ...
 
-    def relabel(self, protein: str, labels: Mapping[str, str]) -> Sequence[object]:
-        """The ops renaming *protein*'s ligand labels in its rows (see the module docstring)."""
+    def relabel(self, protein: str, labels: Mapping[str, str], step: str) -> None:
+        """Rename *protein*'s ligand labels in its rows, as one step of the table's called
+        *step*."""
+        ...
+
+    def change(self, step: str, rows: RowChange) -> None:
+        """Make *rows* happen, as one step of the table's called *step*."""
         ...
 
     # -- structures to work on ----------------------------------------------------------------

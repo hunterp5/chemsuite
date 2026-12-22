@@ -34,16 +34,22 @@ from chemsuite.core.history import Op
 from .bridge import Bridge, RowChange
 
 if TYPE_CHECKING:
-    from PySide6.QtWidgets import QDialog, QMainWindow, QMenuBar, QStatusBar, QWidget
+    from PySide6.QtWidgets import QDialog, QMenuBar, QStatusBar, QWidget
 
+    from chemsuite.macromolecule.workspace.document import ViewerDocument
     from chemsuite.macromolecule.workspace.workspace import MacromoleculeWorkspace
 
 
 class ViewerContext(Protocol):
     # -- the document -------------------------------------------------------------------------
     @property
+    def document(self) -> ViewerDocument:
+        """The viewer's own document: its structures, workspace and session file."""
+        ...
+
+    @property
     def store(self) -> AssetHost:
-        """The document's structures. Ask each time: the document may have been replaced."""
+        """The document's structures, and its undo steps."""
         ...
 
     @property
@@ -57,8 +63,8 @@ class ViewerContext(Protocol):
         ...
 
     def edit(self, label: str, ops: Sequence[Op], *, rows: RowChange | None = None) -> None:
-        """Change the document as one undo step, and with it the *rows* linked to what
-        changed."""
+        """Change the document as one undo step. The *rows* linked to what changed follow, as
+        a step of the table's: each side undoes its own."""
         ...
 
     def same_document(self, other: ViewerContext) -> bool:
@@ -82,7 +88,8 @@ class ViewerContext(Protocol):
         background: bool = False,
         counted: bool | None = None,
     ) -> Job:
-        """Run *work* in the viewer's own queue; *on_done* runs on the GUI thread. With
+        """Run *work* in the viewer's own queue; *on_done* runs on the GUI thread, unless the
+        document has been replaced by another meanwhile. With
         *keep_partial* a cancelled job hands over what it finished; *background* work never
         holds up closing. *counted* says the progress counts molecules or rows (by default, as
         *keep_partial*)."""
@@ -129,4 +136,6 @@ class ViewerContext(Protocol):
         on_close: Callable[[], None] | None = None,
         docks: bool = False,
         status: QStatusBar | None = None,
-    ) -> QMainWindow: ...
+        name: Callable[[], str] | None = None,
+        modified: Callable[[], bool] | None = None,
+    ) -> Any: ...

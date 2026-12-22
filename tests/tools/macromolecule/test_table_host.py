@@ -108,12 +108,13 @@ def test_moving_proteins_moves_each_ones_3d_ligands_in_one_step(window) -> None:
     was = places()
     ctx.edit("Move", [PutAsset("x", None, Asset("x", "note", "x", b""))],
              rows=MoveLinked((("P", up), ("Q", along))))  # fmt: skip
-    assert "x" in table.assets
+    assert "x" in ctx.store.assets
     now = places()
     assert np.allclose(now[0] - was[0], [0, 0, 5], atol=1e-3)
     assert now[1] is None  # a flat ligand has no pose to move
     assert np.allclose(now[2] - was[2], [2, 0, 0], atol=1e-3)
-    assert table.undo() == "Move" and "x" not in table.assets
+    assert ctx.store.undo() == "Move" and np.allclose(places()[0], now[0])
+    assert table.undo() == "Move"
     assert np.allclose(places()[0], was[0], atol=1e-3)
 
 

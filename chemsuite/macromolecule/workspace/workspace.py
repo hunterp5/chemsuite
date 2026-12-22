@@ -44,7 +44,7 @@ it was and saved back unchanged rather than half read.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Any
 
@@ -82,7 +82,7 @@ class MacromoleculeWorkspace:
         saved: Any = None,
         *,
         deferred: bool = True,
-        relabel: Callable[[str, Mapping[str, str]], Sequence[object]] | None = None,
+        relabel: Callable[[str, Mapping[str, str], str], None] | None = None,
         count_named: Callable[[str, Any], int] | None = None,
     ) -> None:
         self.store = store
@@ -131,8 +131,6 @@ class MacromoleculeWorkspace:
         self.view_source: Callable[[], dict] | None = None
         self._newer: Any = None  # a state from a newer chemsuite, kept as it was
         self._changes = 0  # changes not counted by the session (the view, an adopted state)
-        #: nothing was saved for it (an older document may hand over its viewer's state)
-        self.fresh = saved is None
         self._load(saved)
 
     def _load(self, saved: Any) -> None:
@@ -199,21 +197,6 @@ class MacromoleculeWorkspace:
             self._session = session
             self._pending = {}
         return self._session
-
-    def adopt(self, viewer_state: Mapping) -> bool:
-        """Take the state an older document saved with its viewer window (its ``session``,
-        background, depth cue and camera); only when the document saved no workspace."""
-        if not self.fresh:
-            return False
-        session = viewer_state.get("session")
-        if isinstance(session, dict):
-            if self._session is not None:
-                self._session.set_state(session)
-            else:
-                self._pending = dict(session)
-        self.view = {k: viewer_state[k] for k in VIEW_KEYS if k in viewer_state}
-        self.fresh = False
-        return True
 
     # -- preparation reports ------------------------------------------------------------------
     def report(self, protein: str) -> PrepareReport | None:
@@ -327,6 +310,7 @@ class MacromoleculeWorkspace:
         incoming = MacromoleculeWorkspace(self.store, saved)
         state = incoming._pending
         if replace:  # what the structures had before is not the session's
+            self._newer = incoming._newer
             for kept in (self.reports, self.poses, self.reviews, self.records):
                 kept.clear()
             self.alignments.clear()
@@ -381,12 +365,17 @@ class MacromoleculeWorkspace:
     @property
     def revision(self) -> int:
         """Changes since the document opened that are worth saving."""
-        session = self._session.revision if self._session is not None else 0
-        live = self._live_view()
+        live = self.live_view()
         moved = any(live.get(k) != self.view.get(k) for k in SAVED_VIEW_KEYS)
-        return self._changes + session + (1 if moved else 0)
+        return self.changes + (1 if moved else 0)
 
-    def _live_view(self) -> dict:
+    @property
+    def changes(self) -> int:
+        """:attr:`revision` without what the open viewer's view differs by from :attr:`view`."""
+        return self._changes + (self._session.revision if self._session is not None else 0)
+
+    def live_view(self) -> dict:
+        """The open viewer's view settings now, else the last ones known."""
         if self.view_source is None:
             return self.view
         return {k: v for k, v in self.view_source().items() if k in VIEW_KEYS}
@@ -396,7 +385,7 @@ class MacromoleculeWorkspace:
         if self._newer is not None:
             return self._newer
         session = self._session.state() if self._session is not None else self._pending
-        view = self._live_view()
+        view = self.live_view()
         here = self.store.assets
         kept = {id: report for id, report in self.reports.items() if id in here}
         docked = {id: run for id, run in self.poses.items() if id in here}

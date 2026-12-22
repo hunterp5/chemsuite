@@ -52,8 +52,8 @@ the focused ligand are kept as atom uids, so they survive edits of the structure
 Edits (delete, element, charge, rename, renumber: :mod:`chemsuite.macromolecule.structure.edit`)
 replace the protein's asset, each one step of the host's history; the display of the edited
 structure takes the old one's look atom by atom (:meth:`Display.carry`). Renaming a ligand
-that table rows name renames it there too, in the same step, through ``relabel`` (the host's
-:meth:`~chemsuite.macromolecule.ui.host.LinkedRow.relabel`).
+that table rows name renames it there too, as a step of the table's own, through ``relabel``
+(the host's :meth:`~chemsuite.macromolecule.ui.host.LinkedRow.relabel`).
 
 A pose (a row's own 3D ligand that is not one of the protein's residues: docked, or moved in
 the sketcher) is drawn by a display of its own, ``pose``, holding the protein and the pose
@@ -121,7 +121,7 @@ class WorkbenchSession:
         store: AssetHost,
         *,
         deferred: bool = False,
-        relabel: Callable[[str, Mapping[str, str]], Sequence[object]] | None = None,
+        relabel: Callable[[str, Mapping[str, str], str], None] | None = None,
         count_named: Callable[[str, Collection[str]], int] | None = None,
     ) -> None:
         self.store = store
@@ -383,11 +383,9 @@ class WorkbenchSession:
         return out
 
     # editing: each edit is one step of the document's history
-    def edit(
-        self, label: str, structures: Mapping[str, Structure], extra_ops: Sequence = ()
-    ) -> None:
-        """Replace proteins' structures (by protein id) in one undoable step, with
-        *extra_ops* (rows renamed with a ligand)."""
+    def edit(self, label: str, structures: Mapping[str, Structure]) -> bool:
+        """Replace proteins' structures (by protein id) in one undoable step.
+        False when nothing changed."""
         ops = []
         for protein, structure in structures.items():
             asset = self.store.assets.get(protein)
@@ -395,7 +393,8 @@ class WorkbenchSession:
             if asset is not None and shown is not None and structure is not shown.structure:
                 ops.append(PutAsset(protein, asset, replace(asset, payload=structure)))
         if ops:
-            self.store.edit(label, [*ops, *extra_ops])
+            self.store.edit(label, ops)
+        return bool(ops)
 
     def _chosen(self) -> list[displays.Display]:
         return [d for d in self.displays if d.visible and d.selected.any()]
@@ -533,12 +532,13 @@ class WorkbenchSession:
         return shown
 
     def _relabelled(self, shown, made: Structure, residues, label: str) -> None:
-        """Apply *made*, with the linked rows' ligand labels following the residues."""
+        """Apply *made*, with the linked rows' ligand labels following the residues (a step
+        of the table's own)."""
         before = shown.structure
         labels = {before.residue_label(int(r)): made.residue_label(int(r)) for r in residues}
         labels = {old: new for old, new in labels.items() if old != new}
-        extra = self.relabel_rows(shown.id, labels) if self.relabel_rows and labels else ()
-        self.edit(label, {shown.id: made}, extra)
+        if self.edit(label, {shown.id: made}) and self.relabel_rows is not None and labels:
+            self.relabel_rows(shown.id, labels, label)
 
     # changing how the selection is shown
     def _each_selected(self):

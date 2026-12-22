@@ -42,6 +42,9 @@ the file instead.
 - **State that lives with the document, not a window,** is a document part
   (`ToolContext.document_part`, `app/document/workspace.py`): saved under its own key whether or
   not the tool's window is open, with a `revision` for "needs saving".
+- **The viewer's document is its own** (`ViewerDocument`, a `.cspx`): the table saves only a link to
+  it, and a command that changes both sides is an undo step in each. Old session and document
+  formats need no support while chemsuite has no users (decided 2026-12-22).
 - **Move modules with `scripts/move_modules.py`** (a moves file of `old new` lines): it runs
   `git mv` and rewrites imports, dotted names and paths everywhere. Then `ruff check --fix`,
   `ruff format`, the quick broad check, and CI (see Testing).

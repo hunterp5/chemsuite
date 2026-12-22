@@ -18,19 +18,16 @@ for macromolecules, in a window of its own. The table is only the way in: what t
 (prepare, minimize, dock, rescore) is in the viewer's own menus.
 
 Structures are opened and fetched from the viewer's File menu (this module hands it those
-commands). A structure is stored in the document as an asset (kind ``protein``, a saved name;
-see :mod:`chemsuite.macromolecule`). Loading one does not touch the table: its ligands become
+commands). A structure is stored in the viewer's document as an asset (kind ``protein``, a saved
+name; see :mod:`chemsuite.macromolecule`). Loading one does not touch the table: its ligands become
 rows, linked to it by the ``Protein`` column, only when asked (Ligands to Table, Add Ligand to
 Table, Interactions to Table); the viewer then shows a row's ligand in its pocket when that row
 is current. Reading, fetching and working out ligands' bond orders run in the background.
 
-How the structures look, named selections, focus, labels, measurements and the view live in
-the document's workspace
-(:class:`~chemsuite.macromolecule.workspace.workspace.MacromoleculeWorkspace`, a document part
-saved under ``protein_workspace``), not in the window: they are saved with the document whether
-or not the viewer is open, and the window attaches to the workspace's session when it opens.
-Documents saved before kept them with the window; they move into the workspace when the window
-is restored.
+The structures, how they look, named selections, focus, labels, measurements and the view are the
+viewer's own document (:class:`~chemsuite.macromolecule.workspace.document.ViewerDocument`), with
+its own undo and its own session file. The table's document only names that file
+(:mod:`.table_host`). Closing the viewer's window keeps the document until the table's closes.
 """
 
 from __future__ import annotations
@@ -98,6 +95,7 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
         INSPECT,
         LIGAND,
         MINIMISE,
+        NEW,
         OPEN,
         OPEN_MAP,
         PHARMACOPHORE,
@@ -109,6 +107,7 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
         RENAME,
         RESCORE,
         RESTRAINTS,
+        SAVE_AS,
         SAVE_SESSION,
         SHOW_TABLE,
         SIMULATE,
@@ -128,8 +127,6 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
         if panel is not None:
             return panel
     workbench = macromolecule_workspace(ctx)
-    if state is not None and "session" in state:  # saved before the workspace kept it
-        workbench.adopt(state)
     commands = {
         OPEN: lambda: session_files.open_files(ctx),
         FETCH: lambda: fetch_from_pdb(ctx),
@@ -141,7 +138,9 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
         REMOVE: lambda protein: remove_protein(ctx, protein),
         RENAME: lambda protein: session_files.rename_structure(ctx, protein),
         DUPLICATE: lambda protein: session_files.duplicate_structure(ctx, protein),
+        NEW: lambda: session_files.new_session(ctx),
         SAVE_SESSION: lambda: session_files.save_session(ctx),
+        SAVE_AS: lambda: session_files.save_session_as(ctx),
         CLEAR: lambda: session_files.clear_session(ctx),
         PREPARE: lambda: open_prepare(ctx),
         INSPECT: lambda: open_inspect(ctx),
@@ -208,7 +207,8 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
     # docks: what the viewer works out (a preparation report, docked poses) shows beside it,
     # and the workbench's status strip becomes the window's, so it reaches below those panes
     window = ctx.add_window(panel, panel.title(), menu_bar=panel.menu_bar, on_close=closed,
-                            docks=True, status=panel.status)  # fmt: skip
+                            docks=True, status=panel.status, name=lambda: ctx.document.name,
+                            modified=lambda: ctx.document.is_modified)  # fmt: skip
     if state is None:
         centre_over(window, ctx.home_window)
     panel.setFocus()

@@ -1444,11 +1444,11 @@ class MainWindow(QMainWindow):
     def _may_close(self, *, last: bool) -> bool:
         """Ask about running jobs, then whether to save: False when the user cancels."""
         question = quitting.jobs_question(self._runner, self, last=last)
-        if question and not quitting.confirm(self, question):
+        stop = not question or quitting.confirm(self, question)
+        if not (stop and self.workspace.links_may_close()):
             return False
-        if self.workspace.is_modified and not self.workspace.is_empty:
-            path = self.workspace.path
-            answer = ask.save_changes(self, f"“{path.name}”" if path else "this document")
+        if self.workspace.is_modified and self.workspace.has_content:
+            answer = ask.save_changes(self, self.workspace.spoken_name)
             if answer == ask.CANCEL or (answer == ask.SAVE and not self.save()):
                 return False
         return True

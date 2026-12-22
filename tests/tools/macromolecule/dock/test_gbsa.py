@@ -67,7 +67,7 @@ def prepared(window, qtbot, monkeypatch):
     ctx = viewer_context(window)
     job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
-    asset = window.workspace.table.assets["1CRN"]
+    asset = viewer_context(window).store.assets["1CRN"]
     options = pipeline.Options()
     done = pipeline.prepare(store.as_structure(asset.payload), options)
     workspace = tool.macromolecule_workspace(ctx)
@@ -78,7 +78,7 @@ def prepared(window, qtbot, monkeypatch):
 
 # -- the pose in the protein ---------------------------------------------------------------------
 def test_a_pose_goes_into_the_prepared_protein_as_its_own_last_residue(prepared) -> None:
-    s = store.as_structure(prepared.workspace.table.assets["1CRN"].payload)
+    s = store.as_structure(viewer_context(prepared).store.assets["1CRN"].payload)
     pose = posed("CCO")
     made = gbsa.complex_of(s, pose)
     assert made.residue == made.structure.n_residues - 1 == s.n_residues
@@ -95,7 +95,7 @@ def test_a_pose_goes_into_the_prepared_protein_as_its_own_last_residue(prepared)
 def test_the_complex_is_one_the_force_field_can_be_built_over(prepared) -> None:
     """The point of the whole exercise: a pose that does not read as a molecule cannot be
     scored, and bond orders guessed from the geometry are refused by the builder."""
-    s = store.as_structure(prepared.workspace.table.assets["1CRN"].payload)
+    s = store.as_structure(viewer_context(prepared).store.assets["1CRN"].payload)
     record = tool.macromolecule_workspace(viewer_context(prepared)).prepared("1CRN")
     made = gbsa.complex_of(s, posed("c1ccccc1O", "phenol"))
     system = build.system_spec(
@@ -109,7 +109,7 @@ def test_the_complex_is_one_the_force_field_can_be_built_over(prepared) -> None:
 
 
 def test_a_charged_pose_is_scored_as_the_protomer_that_was_docked(prepared) -> None:
-    s = store.as_structure(prepared.workspace.table.assets["1CRN"].payload)
+    s = store.as_structure(viewer_context(prepared).store.assets["1CRN"].payload)
     made = gbsa.complex_of(s, posed("CC(=O)[O-]", "acetate"))
     charges = made.structure.charge[s.n_atoms :]
     assert charges.sum() == -1 and made.smiles == "CC(=O)[O-]"
@@ -121,7 +121,7 @@ def test_a_charged_pose_is_scored_as_the_protomer_that_was_docked(prepared) -> N
 
 
 def test_a_pose_that_cannot_be_read_is_refused_and_not_guessed_at(prepared) -> None:
-    s = store.as_structure(prepared.workspace.table.assets["1CRN"].payload)
+    s = store.as_structure(viewer_context(prepared).store.assets["1CRN"].payload)
     with pytest.raises(gbsa.PoseError):
         gbsa.complex_of(s, Pose("junk", 1, -1.0, 0.0, 0.0, "not a molblock"))
     empty = Pose(

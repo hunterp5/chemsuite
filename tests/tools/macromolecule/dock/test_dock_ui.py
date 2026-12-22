@@ -38,7 +38,7 @@ from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.dock import dock, dock_dialog
 from chemsuite.tools.macromolecule.rows import LIGAND_COLUMN, PROTEIN_COLUMN
 from chemsuite.tools.macromolecule.table_host import TableHost
-from tests.gui import gui, viewer_context
+from tests.gui import gui, save_and_reopen, viewer_context
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[3] / "data" / "protein"
@@ -53,7 +53,7 @@ def opened(window, qtbot, monkeypatch):
     ctx = viewer_context(window)
     job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
-    asset = window.workspace.table.assets["1CRN"]
+    asset = viewer_context(window).store.assets["1CRN"]
     prepared = pipeline.prepare(store.as_structure(asset.payload), pipeline.Options())
     tool.macromolecule_workspace(ctx).session().edit("Prepare", {"1CRN": prepared.structure})
     ctx.bridge.add_rows({"Name": ["ethanol"], "Ligand": ["CCO"]}, "Add", structures=("Ligand",))
@@ -102,7 +102,7 @@ def test_the_box_comes_from_the_atoms_it_is_asked_for(opened) -> None:
     dialog._update()
     whole = dialog.box()
     assert whole is not None and whole.volume > 0
-    structure = store.as_structure(opened.workspace.table.assets["1CRN"].payload)
+    structure = store.as_structure(viewer_context(opened).store.assets["1CRN"].payload)
     assert whole.holds(structure.xyz())
     assert [field.value() for field in dialog.centre] == pytest.approx(
         [round(v, 2) for v in whole.centre], abs=0.01
@@ -517,12 +517,8 @@ def test_the_poses_come_back_with_the_document(opened, qtbot, no_vina, tmp_path)
 
     panel = _dock(opened, qtbot)
     kept = panel.run
-    path = tmp_path / "docked.csd"
-    assert opened._save_to(path)
     assert PosesPanel.tool_id in [entry.get("tool") for entry in opened.panel_states()]
-    opened.open_path(path)
-    qtbot.waitUntil(lambda: opened.workspace.path == path, timeout=10_000)
-    qtbot.wait(20)
+    save_and_reopen(opened, qtbot, tmp_path)
     ctx = viewer_context(opened)
     assert tool.macromolecule_workspace(ctx).docked("1CRN") == kept
     again = ctx.find_panel(PosesPanel.tool_id)

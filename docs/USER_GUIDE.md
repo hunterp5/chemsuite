@@ -420,8 +420,8 @@ From Data ▸ Table ▸ Operations:
     them scroll again. Frozen rows are saved with the document.
 - **Data ▸ Search ▸ Show All Rows** clears every filter, search and "show only" at once.
 - **File ▸ New from Shown Rows** puts exactly the rows you can see, in their shown
-  order, into a new untitled document. Column types are kept, and the proteins the rows name
-  in their **Protein** column come with them.
+  order, into a new untitled document. Column types are kept, and the new document opens the same
+  viewer session, as a copy (if the session has been saved).
 - **File ▸ New from Selected Rows** does the same with the selected rows, in their sort
   order (selected rows a filter hides come too).
 
@@ -1926,7 +1926,7 @@ them in the [Browser](#browser).
     writing to **Source**.
   - **Superpose:** **Onto a reference**, or **Each row's conformers onto its first**.
   - **Reference:** **Current row** (the table's current row: click another row while the
-    dialog is open to change it), or a ligand of a protein in the document, in its bound pose
+    dialog is open to change it), or a ligand of a protein in the viewer, in its bound pose
     ("1ATP ▸ E/ATP 355"). For a row, **Reference from** is the column its 3D structure is read
     from; its first conformer is used.
 - **Method:**
@@ -2289,40 +2289,51 @@ DataWarrior's own statistics are not used.
 
 The **Protein** button, beside Log at the right end of the menu bar (Ctrl+Shift+R; on macOS,
 **Protein ▸ Protein Viewer**) opens a workspace for macromolecules — proteins, nucleic acids,
-glycans and their complexes: a window of its own, titled after the document, with its own menu bar
+glycans and their complexes: a window of its own, titled after its session, with its own menu bar
 (on macOS the menu bar at the top of the screen switches to the viewer's menus while it is in
-front). It is not docked beside the table; it closes with its document and reopens with it, in the
+front). It is not docked beside the table; it closes with the table's document and reopens with it, in the
 same size and place, and the panels docked in it (the preparation report, Inspect, Pharmacophores,
 docking poses) arranged as you left them: beside, stacked, tabbed or floating. Their headers have
 the same **Arrange** menu as the panels beside the table, with the window's four edges. The table is
 only the way in: everything the viewer does (preparing, minimizing, docking, rescoring) is in its
 own menus and the right-click menus:
 
-- **File:** **Open…** (Ctrl+O; PDB or mmCIF files, gzipped or not, and session files,
+**The session** is the viewer's own document, kept in a session file (`.cspx`): the structures, how
+they look and everything worked out about them. It has its own Save and its own Undo, apart from
+the table's. A table document (`.csd`) holds no structures: it remembers which session file goes
+with it, and opens that session with it. Keep the two files in one folder and they still find each
+other when the folder is moved or copied. If the session file cannot be found, the viewer opens
+empty and says so; if it is already open in another window, a copy opens, to be saved under another
+name.
+
+- **File:** **New** (Ctrl+N; an empty session), **Open…** (Ctrl+O; PDB or mmCIF files, gzipped or not, and session files,
   `.cspx`), **Fetch Structure…** (Ctrl+Shift+O; download by ID, below), **Open Map…** and
   **Fetch Map…** (density maps, under [Density Maps](#density-maps)),
-  **Save…** (Ctrl+S), **Save Session…** (Ctrl+Shift+S), **Export ▸** (**Selection…** as PDB
-  or mmCIF, **Image…**, Ctrl+E, below, and **Pharmacophore ▸**),
+  **Save** (Ctrl+S), **Save As…** (Ctrl+Shift+S), **Export ▸** (**Structures…** and
+  **Selection…** as PDB or mmCIF, **Image…**, Ctrl+E, below, and **Pharmacophore ▸**),
   **Import Pharmacophore…** (MOE `.ph4` or LigandScout `.pml`, under Pharmacophores below) and
   **Clear Session…**. Ctrl+W closes the window.
-  - **Save…** writes every shown structure to one PDB or mmCIF file. One structure is written
+  - **Save** writes the whole session to its file, and asks for one the first time: every
+    structure, how each looks, groups, residue groups, saved selections, the focus, labels,
+    measurements, the view (background and depth cue), and the preparation reports, poses, records,
+    alignments, pharmacophores and density maps. A `*` in the title means there are changes to
+    save. Closing the table's document, **New** and opening another session ask first. When a
+    session gets its first file, or a new one with **Save As…**, save the table too, so that it
+    remembers it.
+  - **Open…** on a session file brings it all back. With structures already open it asks:
+    **Replace** opens it in place of the session here (the ligand rows in the table are kept, and
+    jobs of the session it replaces are stopped); **Add** puts its structures beside these, as one
+    step Undo takes back (a structure whose ID is taken gets a new one, such as 1ATP-2, everywhere
+    the session names it, and a saved selection or group whose name is taken gets `_2`). A session
+    holds no table rows: **Ligand ▸ Ligands to Table** makes them.
+  - **Export ▸ Structures…** writes every shown structure to one PDB or mmCIF file. One structure is written
     whole (every model and alternate location); several are written as one model, and a
     chain whose ID another structure took first is renamed (the status line says how). A
     selection across several structures is written the same way.
-  - **Save Session…** writes the whole workspace to a session file: every structure, how each
-    looks, groups, residue groups, saved selections, the focus, labels, measurements, the view (background
-    and depth cue), and the preparation reports, poses, records, alignments,
-    pharmacophores and density maps. **Open…** on a session
-    file brings it all back. With structures already open it asks: **Replace** them (their
-    ligand rows in the table are kept; Undo takes the session's structures out and brings
-    back those it replaced) or **Add** the session's beside them (a structure whose ID is taken
-    gets a new one, such as 1ATP-2, everywhere the session names it, and a saved selection
-    or group whose name is taken gets `_2`). A session holds no table rows: **Ligand ▸ Ligands to
-    Table** makes them.
   - **Clear Session…** removes every structure, with the focus, saved selections, groups,
     residue groups, labels and measurements: an empty workspace. When ligand rows in the table name the structures you
-    choose **Delete Rows** or **Keep Rows**, once for all of them. One Undo brings the
-    structures (and any rows deleted) back, looking as they did (without the residue
+    choose **Delete Rows** or **Keep Rows**, once for all of them. Undo in the viewer
+    brings the structures back (Undo in the table brings its rows back), looking as they did (without the residue
     groups' colors); the focus, saved selections, groups, residue groups, labels and measurements are not brought back.
   - Saving writes a temporary file first, so a save that fails leaves the old file as it was.
 - **Showing and including are two different things.** Every row of the structures list — a
@@ -2332,7 +2343,7 @@ own menus and the right-click menus:
   see the pocket therefore never changes what a calculation reads, and leaving the waters out
   of docking does not take them off the screen. Click an eye to show or hide; an eye half open
   means only some of that part is drawn, and clicking it draws the rest. **Show** and **Hide**
-  in the row's right-click menu do the same. What is hidden is saved with the document, as
+  in the row's right-click menu do the same. What is hidden is saved with the session, as
   colors and styles are, and is not an undo step; leaving a part out is an undoable edit.
   Hidden atoms are not clicked on in the view, the **Select** menu's picks pass over them, and
   they draw no interactions or labels. A file's waters are not drawn when it opens, so their
@@ -2340,10 +2351,9 @@ own menus and the right-click menus:
 - **The structures list:** right-click a structure for **Rename…** (the name shown; the ID the
   table's rows link to stays), **Duplicate** (a copy, `name-copy`, looking the same and keeping
   its preparation record) and **Delete…** (or press Delete). When ligand rows in the table name
-  it you choose **Delete Rows** or **Keep Rows**; either way one Undo brings it all back. A
-  kept row whose structure is gone shows its **Protein** cell in red in the table (its tooltip
-  names the missing structure), and says so on the viewer's status line when you make it
-  current.
+  it you choose **Delete Rows** or **Keep Rows**; Undo in the viewer brings the structure
+  back, and Undo in the table its rows. Making a kept row whose structure is gone current says so
+  on the viewer's status line.
 - **Groups:** a structure's right-click menu has **Group ▸**. **New Group…** asks for a name
   and gathers the structure, with every other shown structure that has atoms selected, into a
   folder in the list (Shift- or Ctrl-click structures first to pick several). The group's
@@ -2355,7 +2365,7 @@ own menus and the right-click menus:
   selects them all, and double-clicking also frames them. Right-click a group for
   **Rename…** and **Ungroup**, which leaves its
   structures in the list. A duplicate, or a copy made by Prepare or Minimize, joins its
-  source's group. Groups are saved with the document and in session files; they are not
+  source's group. Groups are saved with the session; they are not
   undo steps, as showing and hiding are not.
 - **Parts of a structure:** right-click a chain, a ligand or a group (Ions, Waters, Additives,
   Glycans) under a structure to act on that part alone, each one undoable step:
@@ -2395,9 +2405,11 @@ own menus and the right-click menus:
   exactly as it was, with no hydrogens added and not moved, and still left out; their report
   ends with a **Left out** line naming it. Include it later and it needs preparing. Dock
   leaves it out of the receptor. Leaving a part out or in is one undoable step and is saved
-  with the document; it does not count as an edit, so a prepared protein stays prepared.
-- **Edit:** **Undo** and **Redo** (Ctrl+Z, Ctrl+Y: the document's last step, named in
-  the menu, whether made here or in the table), **Copy** (Ctrl+C: the selected atoms as PDB
+  with the session; it does not count as an edit, so a prepared protein stays prepared.
+- **Edit:** **Undo** and **Redo** (Ctrl+Z, Ctrl+Y: the viewer's own last step,
+  named in the menu; the table has its own. Where one command changes both, as deleting a protein
+  with its rows, superposing, or renaming a ligand that rows name, each window undoes its own part:
+  until both are undone, the rows and the structures differ), **Copy** (Ctrl+C: the selected atoms as PDB
   text), **Copy Selection As ▸ PDB / mmCIF**, **Copy Image** (Ctrl+Shift+C: the view at twice
   its size, labels included), **Editor** (the pane below), and the edits below: **Delete**
   (Delete or Backspace), **Rename Residue…**, **Rename Chain…** and **Renumber
@@ -2420,9 +2432,9 @@ own menus and the right-click menus:
 - **View:** **Frame Selection** (F), **Center Selection** (no zoom), **Reset View**, **Background ▸** (black at first, or the
   theme's, white or grey; labels turn light on a dark background), **Orthographic** (parallel
   projection: no perspective, so sizes compare across depth), **Depth Cue** (fade what lies
-  further back; off draws everything fully), **Panels ▸**, **Show Table** (brings the document's
+  further back; off draws everything fully), **Panels ▸**, **Show Table** (brings the
   table forward) and **Full Screen**. Background, projection and depth cue are saved with the
-  document.
+  session.
   - **Orthographic**, **Depth Cue** and the items of **Panels ▸**, **Ligand ▸ Interactions ▸**
     and **Sequence ▸ Rows ▸**, and **Show** in **Display ▸ Density ▸**, leave the menu open, so
     several can be ticked in one visit; click elsewhere or press Esc to close it. On macOS the
@@ -2449,12 +2461,9 @@ little less smoothing. The lines of a mesh surface or density are always one pix
 they look finer the larger the picture. For a paper, a white background with Depth Cue off and
 Orthographic on is a common choice.
 
-Proteins are saved inside the document, with how they look (colours given by hand
-included), saved selections, the focus, labels, measurements and the view. These
-belong to the document, not the window: closing the viewer keeps them, it opens again as you
-left it, and they are saved even while the viewer is closed. Changing how proteins look marks
-the document as changed; selecting atoms or turning the camera does not. Closing a document
-that holds only proteins still asks to save it. Opening or
+The session belongs to the table's document, not to the viewer's window: closing the viewer keeps it, and it
+opens again as you left it. Changing how proteins look marks the session as changed; selecting atoms
+or turning the camera does not. Opening or
 fetching one adds only the protein: the table is not touched. Its ligands' bond orders are worked out as it loads (asking the PDB's
 chemical component dictionary when needed), and a ligand whose bond orders had to be guessed is
 marked ⚠ in the structures list. Ligands become table rows only when you ask:
@@ -2489,7 +2498,7 @@ beside the 3D view, the gap
 between them dragged to resize as every gap in the window is. Clicking the **Structures** header
 hides the list and gives its width to the 3D view; a click anywhere on the thin strip left at the
 window's edge brings it back, as **View ▸ Panels ▸ Structures List** does. Whether it is hidden is
-saved with the document. What [Annotate](#annotate) finds is listed under its chain, and your own
+saved with the table's document. What [Annotate](#annotate) finds is listed under its chain, and your own
 [residue groups](#residue-groups) after a protein's chains.
 
 **The viewer's status bar** runs along its own foot: at the left the job that is running
@@ -2504,7 +2513,7 @@ the viewer run in a queue of its own, apart from the table's (see
 [background jobs](#8-background-jobs)). **Log**, at the far right of the
 viewer's menu bar (**Window ▸ Log** on macOS), lists those jobs and their messages, with a red dot
 when one has failed and you have not looked yet. Closing the viewer does not stop its jobs: they
-belong to the document. The last message is shown when the viewer next opens, and a failure
+belong to the session. The last message is shown when the viewer next opens, and a failure
 opens its report over the table window.
 
 The sequence has a window of its own (**Sequence ▸ Sequence
@@ -2513,11 +2522,11 @@ from the model show faint), and under the chains one row each for the ligands, g
 additives, ions and waters, every residue in a cell of its own named by its residue name
 (`HOH`, `NO3`), numbered above. So one water among hundreds can be found, selected and
 deleted. Point at a cell to light the residue up in 3D and read its name and number in the
-window's status line. The window closes with the viewer and is saved with the document, open
+window's status line. The window closes with the viewer and is saved with the table's document, open
 or not, with the rows you chose and the alignment it shows.
 
 **Alignments in the Sequence window.** **Sequence ▸ Alignment ▸** lists the alignments kept
-with the document (from **Sequence ▸ Align Sequences…**, which shows its result here at once, and
+with the session (from **Sequence ▸ Align Sequences…**, which shows its result here at once, and
 from **Structure ▸ Superpose Proteins…**); choosing one shows its chains column for column, a gap
 as `-`, and **None** goes back to the chains. Selecting, pointing and the keys work on the
 aligned rows as on a chain's own. Under the rows, **Show Conservation** draws a bar per column,
@@ -2550,7 +2559,7 @@ aligned.
   residue kind or a color you choose. **Color ▸ By Conservation** (while the Sequence window
   shows an alignment) colors every aligned residue of the shown proteins by its column's
   conservation, in ConSurf's nine grades from teal (variable) through white to maroon
-  (conserved); the rest keep their colors, and the colors are saved with the document.
+  (conserved); the rest keep their colors, and the colors are saved with the session.
 - **Bond orders** show in sticks and ball and stick: a double bond is two thinner sticks side
   by side, a triple bond three, and aromatic rings are drawn with alternating single and double
   bonds (a Kekulé form; a pyrrole-type NH, O or S takes no double bond). Wire stays one line
@@ -2562,7 +2571,7 @@ aligned.
   atom it is bonded to is shown, so showing
   a residue as sticks shows its hydrogens too.
 - **Surfaces** (Display ▸ Surfaces, or View ▸ Panels) opens a pane beside the viewer that makes
-  and lists surfaces, as many per protein as you like. They are saved with the document.
+  and lists surfaces, as many per protein as you like. They are saved with the session.
   - **New ▸ Whole Protein**, **Chain ▸** or **Selection** wraps those atoms on their own.
     **Ligand Pocket ▸** a ligand (or the shown pose), and **Near Selection**, show the part of
     the whole protein's surface near it, so a pocket has its real wall, open where the pocket
@@ -2657,7 +2666,7 @@ aligned.
   geometry (marked in the Structures list) is graded all the same, and its bond's line ends
   with **Bond orders guessed**, since a wrong bond order can change a grade — and the profile
   below is read from those same bond orders, so treat its curve with the same caution. The mode
-  and the bond picked are saved with the document.
+  and the bond picked are saved with the session.
 - **The strain profile** is drawn over the picked bond's histogram, as it is in the Browser
   ([Torsions in the Browser](#torsions-in-the-browser)): what turning *this* ligand's bond to
   each angle costs the ligand itself. It is scanned when you pick the bond, so the line appears
@@ -2703,8 +2712,8 @@ aligned.
 - **Measure ▸ Distance / Angle / Dihedral**, then click two, three or four atoms. Esc stops
   measuring.
 - **Editing** (the Edit menu, or **Edit Selection ▸** in the right-click menu) changes the
-  protein itself; each edit is one step that Undo takes back, here or in the table, and is
-  saved with the document. Everything else about the atoms that stay (how they are shown,
+  protein itself; each edit is one step that the viewer's Undo takes back, and is
+  saved with the session. Everything else about the atoms that stay (how they are shown,
   coloured, selected, labelled or measured) stays as it was.
   - **Delete** (Delete or Backspace, here and in the Sequence window) removes the selected
     atoms; an atom goes with its alternate locations. To delete some waters and keep the rest,
@@ -2723,7 +2732,7 @@ aligned.
   with the arrows or `[` and `]`, type a model's number, drag the slider, or press Play to loop
   through them. The selection, colours and measurements stay as the atoms move. When several
   shown proteins have models, the list at its left picks which one the bar steps. The model
-  shown is saved with the document. The same bar plays an MD run's frames (see
+  shown is saved with the session. The same bar plays an MD run's frames (see
   [Simulate](#simulate)).
 - Right-click an atom to select its residue, chain or surroundings, focus on it, switch an
   alternate location (where a file models two residues at one place, such as PRO and SER at
@@ -2737,7 +2746,7 @@ Surfaces, interactions and the cartoons of very large proteins are built in the 
 so the viewer never stops answering: each appears as soon as it is ready, and until then the
 previous one stays on screen.
 
-Everything shown, selected, focused and measured is saved with the document.
+Everything shown, selected, focused and measured is saved with the session.
 
 **Fetch Structure…** downloads by ID from one of three sources (the dialog remembers the last):
 
@@ -2825,7 +2834,7 @@ whether a ligand, a side chain or a water is really supported by the data.
 - A map moves with its structure in [Superpose Proteins](#superpose-proteins), and Undo moves it
   back. It is hidden while a simulation plays over its structure (the frames are fitted, not in
   the crystal's frame) and while its structure is hidden.
-- Maps are kept with the document and in session files by where their file is, not the map
+- Maps are kept with the session by where their file is, not the map
   itself: on another computer, or after the cache is cleared, the status line says the file is
   missing and the map is not drawn. Too large an area to draw at once (a large cryo-EM map
   around a whole protein) asks you to carve it around the selection.
@@ -2936,7 +2945,7 @@ protein can be prepared, or the same one prepared again with a setting changed, 
 reopening Prepare…. The choice is remembered until chemsuite closes.
 
 The work runs in the background and can be cancelled. What comes back replaces the protein in
-**one** step: Undo (Ctrl+Z, in the table or the viewer) puts the structure back as it was.
+**one** step: Undo (Ctrl+Z, in the viewer) puts the structure back as it was.
 Everything else about the protein — how it is shown, coloured, selected and labelled — stays.
 
 The **report** opens beside the structure in the viewer's own window — with the viewer closed
@@ -2956,7 +2965,7 @@ minimization's shift. A protein prepared in place has nothing left to compare wi
 shows no ghost. Hydroxyl and amine hydrogens with nothing to bind to
 are free to spin, so they are counted in one line rather than listed. The panel's title gives
 the pH and the structure's net charge; right-click (or Ctrl+C) copies the report as text. The
-report is saved with the document and comes back with it.
+report is saved with the session and comes back with it.
 
 Accuracy, against 262 neutron structures: Asn flips 86%, Gln flips 80%, His orientation 90%,
 His tautomer 64% (Reduce: 85/79/88/62).
@@ -2999,11 +3008,11 @@ in the **Inspect** panel beside the structure, for you to go through first.
   residues around it should do, and this shows you before anything is applied.
 - **Apply** prepares the structure as reviewed, in **one** undoable step, and the review
   becomes the protein's preparation report, led by what you decided by hand ("Left as in the
-  file, by hand", "Chosen by hand: … (proposed: …)") so the document records how its structure
+  file, by hand", "Chosen by hand: … (proposed: …)") so the session records how its structure
   was made. **Reset** puts every line back as the survey proposed.
 
-What you have decided so far is saved with the document until you apply it. Reopening the
-document surveys the structure again and puts your decisions back, so the costs shown are
+What you have decided so far is saved with the session until you apply it. Reopening the
+session surveys the structure again and puts your decisions back, so the costs shown are
 always worked out from the structure as it is. Decisions name their residues by chain, name
 and number, so an edit elsewhere in the structure in the meantime does not move them.
 
@@ -3066,7 +3075,7 @@ atoms moved (RMSD overall, in the pocket — the deposited atoms within 5 Å of 
 the five residues that moved most (click one to zoom to it), the force fields and ligand
 charges used, the platform, the time and the OpenMM version. A run that ends beyond the RMSD
 Limit, or with two atoms closer than 2.2 Å, is marked ⚠. The report, and how the protein was
-prepared and minimized, are saved with the document.
+prepared and minimized, are saved with the session.
 
 ### Build System
 
@@ -3171,7 +3180,7 @@ run](#resuming-and-extending-a-run)). Below the list are the chosen run's settin
 it was held by, its last checkpoint, anything to check (⚠: a temperature that was not held, no
 frame written, a held metal site), and its folder.
 
-A run's files stay in chemsuite's cache folder (`md/runs/` within it), not in the document: the
+A run's files stay in chemsuite's cache folder (`md/runs/` within it), not in the session: the
 frames are far too large. Each run's folder holds:
 
 - `trajectory.dcd`, the frames;
@@ -3181,9 +3190,9 @@ frames are far too large. Each run's folder holds:
 - `request.json`, what the dynamics were asked to do, and `checkpoint.xml` with
   `checkpoint.json`, the state production last saved, which a resume goes on from.
 
-The document keeps each run's record and where its files are. On another computer, or after
+The session keeps each run's record and where its files are. On another computer, or after
 the cache is cleared, the run says **(missing)**. **Show Folder** opens the folder. **Forget**
-takes a run off the list and leaves its files. A run still going when the document was saved
+takes a run off the list and leaves its files. A run still going when the session was saved
 reopens as stopped, and can be resumed from its last checkpoint.
 
 **Play** shows the chosen run's frames on its protein in the viewer, and the models bar
@@ -3210,7 +3219,7 @@ structure itself, never a frame.
   as many as fit.
 - **Stop Playing** (in the pane, or ✕ on the bar) shows the structure again. Editing the
   protein also stops it.
-- The run playing and its frame are saved with the document, and play again when it reopens.
+- The run playing and its frame are saved with the session, and play again when it reopens.
   If the frames are missing (another computer, or a cleared cache), the structure is shown.
 - A protein edited or prepared again since its run is not played: its atoms are no longer the
   run's.
@@ -3242,8 +3251,8 @@ stopped, failed, or cut off by chemsuite or the computer closing can go on from 
 #### Systems
 
 **Systems** (Simulation ▸ Systems) is a pane beside the viewer. It lists the solvated systems built
-in the document, newest first, each with its box and how much water went in. The systems are
-saved with the document, and their files stay in chemsuite's cache folder. Below the list are
+in the session, newest first, each with its box and how much water went in. The systems are
+saved with the session, and their files stay in chemsuite's cache folder. Below the list are
 the chosen system's box, ions, force fields, what was added, its **Nearest Image** (how close
 the complex came to its own periodic copy as built) and where its files are.
 
@@ -3264,7 +3273,7 @@ hides them too.
 #### Restraints
 
 **Restraints** (Simulation ▸ Restraints) is a pane beside the viewer. It lists the restraints every
-run of a protein is held by, kept with the document. Each restraint belongs to one protein and
+run of a protein is held by, kept with the session. Each restraint belongs to one protein and
 holds the same atoms through edits elsewhere in it.
 
 - **Hold Selection** holds the selected heavy atoms where they start, 10 kcal/mol/Å² unless you
@@ -3293,7 +3302,7 @@ restraints it was held by.
 
 **Analyze…** in the Simulations pane opens the **Trajectory Analysis** pane on the chosen run.
 The pane lists what is measured in the runs of that run's protein. Each protein keeps its own
-list with the document, and every run of the protein can be measured with it. A protein with
+list with the session, and every run of the protein can be measured with it. A protein with
 nothing on its list yet starts with the **Overview** (below), so one click on **Analyze** still
 gives the ligand's RMSD, interactions and pose clusters.
 
@@ -3453,7 +3462,7 @@ matched within 0.00001 Å. Counting the waters took under a second per 1,000 fra
   moves, not only the measured ones: each atom's motion along the component is the
   least-squares fit of its fitted positions to the component's scores, so side chains and a
   ligand follow the backbone. A mode replaces a run playing over the protein, is not saved
-  with the document, and is offered until the protein is analyzed again; after the protein is
+  with the session, and is offered until the protein is analyzed again; after the protein is
   edited, Play Mode asks for a new analysis first.
 
 On the 1,000-frame 4UJ1 run (337 α-carbons), the first ten eigenvalues matched cpptraj's within
@@ -3518,7 +3527,7 @@ filtered and summarized like any table's.
   has **Equilibrated At (ns)**, **Effective Samples**, **SE** and **Drift (/ns)** (above).
 - **Colors**: an Overview with **Color by RMSF**, and an RMSF with **Color Protein**, color each
   residue by its RMSF: dark blue under 0.75 Å, light blue to 1.25 Å, white to 2 Å, salmon to
-  3 Å, red beyond. These are colors set by hand, so they are saved with the document, and a
+  3 Å, red beyond. These are colors set by hand, so they are saved with the session, and a
   scheme from the **Color** menu replaces them. The status bar names the Overview's three most
   mobile residues. A Contacts measure with **Color Protein** colors each residue in its
   interactions (both sides) by the highest occupancy among them: pale yellow under 25%, orange
@@ -3569,7 +3578,7 @@ Runs of different proteins are not measured together.
 
 ### Dock
 
-**Simulation ▸ Dock…** docks the document's ligands into a pocket with
+**Simulation ▸ Dock…** docks the table's ligands into a pocket with
 [AutoDock Vina](https://github.com/ccsb-scripps/AutoDock-Vina) 1.2.7, which ships with
 chemsuite (Apache-2.0; no download and nothing to install). The poses are kept with the
 protein and listed in the **Poses** panel beside the pocket they were docked into, since that
@@ -3730,8 +3739,8 @@ planned rather than present, so chemsuite does not pretend to offer one.
 
 ### Align Sequences
 
-**Sequence ▸ Align Sequences…** aligns chains of the document's proteins, from any of them, and
-keeps the alignment with the document.
+**Sequence ▸ Align Sequences…** aligns chains of the session's proteins, from any of them, and
+keeps the alignment with the session.
 
 - **Chains** lists every protein chain of every protein, the first of each ticked to begin
   with.
@@ -3768,10 +3777,11 @@ onto the reference's paired ones.
   the fit made again, for up to **Cycles** rounds, as PyMOL's `align` does.
 
 Each moved protein takes its docked poses, its pharmacophores, its density maps and the 3D ligands of the rows
-linked to it along, so they stay in their pocket; everything moves in one step, and one **Undo** puts it all back.
+linked to it along, so they stay in their pocket. **Undo** in the viewer puts the protein, poses, pharmacophores and maps
+back, and Undo in the table the rows' ligands: undo both, or the ligands stay where they were moved to.
 A protein whose preparation is still under review in **Inspect** cannot be moved until the
 review is applied or discarded. The status line gives each fit's RMSD and how many Cα pairs
-it kept, and the alignment each fit used is kept with the document.
+it kept, and the alignment each fit used is kept with the session.
 
 ### Annotate
 
@@ -3938,7 +3948,7 @@ shows its own.
 **Searching.** **Structure ▸ Annotate**, or **Search Again** in a domain's right-click menu,
 searches every protein and opens the list on what was found. Each protein's new results replace its old ones: the last search's colors are taken
 off first, then every region found is colored. A result is dropped if its protein was edited
-while the search ran. The status line says what was found. Results are kept with the document
+while the search ran. The status line says what was found. Results are kept with the session
 and never worked out again on opening, so an old document shows what was found when it was
 saved.
 
@@ -3974,7 +3984,7 @@ Smoothened, ERα, chymotrypsin, papain or pepsin). It opens to its regions:
   **double-click** to frame them. Its row is highlighted while all of them are selected. The
   right-click menu has **Select**, **Frame**, **Show Color** or **Hide Color**, and **New Residue
   Group…**, which copies the region into a group of your own that you can edit.
-- **Saved with the document.** The colors and the regions are saved with the document. A document
+- **Saved with the session.** The colors and the regions are saved with the session. A session
   from before regions colored the ribbon alone opens with its regions' colors moved from the
   carbons to the ribbon.
 
@@ -4005,7 +4015,7 @@ name and its residues as runs (`G50–G55, K72`; with the chain's name where it 
 - **Its row.** Click selects the residues (Shift adds, Ctrl or Cmd toggles) and double-click
   frames them. The right-click menu also has **Rename…** and **Delete**. Deleting a group, there or
   with the Delete key, never deletes its atoms.
-- **Kept with the document** and in session files. Groups stay on their residues when the protein is
+- **Kept with the session.** Groups stay on their residues when the protein is
   edited, and a duplicate, a prepared or a minimized copy has them too. Making and changing groups
   are not undo steps.
 
@@ -4018,7 +4028,7 @@ A pharmacophore is what a pocket asks of a ligand: where an acceptor, a donor, a
 charge or an aromatic ring has to sit, how far each may stray (its tolerance), which way a
 hydrogen bond or a ring has to point, and where the receptor itself leaves no room (exclusion
 volumes). chemsuite keeps a pharmacophore in the frame of the protein it was worked out in, so
-it belongs to that pocket and is saved with the document.
+it belongs to that pocket and is saved with the session.
 
 **Ligand ▸ Pharmacophores** opens the Pharmacophores panel, docked beside the pocket, and puts
 **annotation points** on every ligand the viewer is drawing — each shown protein's ligands, and
@@ -4046,7 +4056,7 @@ ligand's protein and chosen, so the next click adds to it. Clicking a point the 
 already has does nothing. The points of the chosen pharmacophore's features are drawn lit. A
 click with **Shift**, **Ctrl** or **Alt** held selects the atom under a point as usual, which is
 how you pick atoms for **Add Feature** or **Build… ▸ Selection** while the points are shown.
-**Show Points** in the panel turns the points on and off, and is kept with the document.
+**Show Points** in the panel turns the points on and off, and is kept with the session.
 
 **Build…** in the panel builds a whole pharmacophore at once from the ligand the pocket is
 showing — the focused ligand, or the 3D ligand of the table's current row while its pose is
@@ -4089,7 +4099,7 @@ MOE's abbreviations, with the full name in the tooltip:
 
 - A row's **check box in the first column** shows or hides it in the pocket — the whole
   pharmacophore, or one feature of it. Hiding a feature only stops it being drawn; it still
-  counts when a ligand is matched. What is shown and hidden is saved with the document.
+  counts when a ligand is matched. What is shown and hidden is saved with the session.
 - **Selecting** rows lights those features up in 3D.
 - **Double-click** a name, a type, a tolerance or a weight to change it; tick or clear
   **Optional** and **Direction**. Clearing Direction leaves the feature's sphere and drops its
@@ -4111,7 +4121,7 @@ ring green, metal gold, halogen bond cyan), with a cone along its direction wher
 for, and a projected feature has a thin line back to its atom; an exclusion volume is a small
 gray sphere. A pharmacophore is drawn only while its protein is shown.
 
-**File ▸ Export ▸ Pharmacophore ▸** lists everything the document keeps, by name; choosing one asks
+**File ▸ Export ▸ Pharmacophore ▸** lists everything the session keeps, by name; choosing one asks
 where to put it and whether to write a **MOE `.ph4`** or a **LigandScout `.pml`**. **File ▸
 Import Pharmacophore…** reads either back and keeps it with the protein the viewer has in hand
 — the focused ligand's, or the only one shown — using the coordinates the file carries, so a

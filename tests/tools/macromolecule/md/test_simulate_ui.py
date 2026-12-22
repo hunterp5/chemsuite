@@ -260,7 +260,7 @@ def test_a_reopened_documents_run_plays(opened, qtbot, tmp_path) -> None:  # noq
     shown = workspace.session().display("1CRN")
     # a document read from a file keeps its proteins as bytes: each unpacking a new object
     asset = ctx.store.assets.get("1CRN")
-    ctx.store._asset_store.store("1CRN", replace(asset, payload=store.pack(shown.structure)))
+    ctx.store.store("1CRN", replace(asset, payload=store.pack(shown.structure)))
     record = run_folder(tmp_path, shown.structure, tumbled(shown.structure, 4))
     workspace.md_runs.add(record)
     assert played.start(ctx, record.key)

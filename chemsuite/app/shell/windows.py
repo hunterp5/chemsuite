@@ -20,9 +20,12 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QMainWindow, QMenuBar, QStatusBar, QWidget
+
+#: how often a window whose document is its own looks whether it needs saving
+TITLE_MS = 500
 
 
 class ToolWindow(QMainWindow):
@@ -34,6 +37,9 @@ class ToolWindow(QMainWindow):
     *status* is the widget's own status strip, if it has one. It belongs to the window rather
     than to the widget so that it reaches across the foot of the window, below any panes
     docked beside the widget, exactly as the table's status bar does.
+
+    *modified* is given by a widget with a document of its own (*name* is then that document's):
+    whether it has unsaved changes, for the title.
     """
 
     def __init__(
@@ -45,6 +51,7 @@ class ToolWindow(QMainWindow):
         menu_bar: QMenuBar | None = None,
         on_close: Callable[[], None] | None = None,
         status: QStatusBar | None = None,
+        modified: Callable[[], bool] | None = None,
     ) -> None:
         super().__init__(None)  # its own window: not kept above the table, its own taskbar entry
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -52,6 +59,7 @@ class ToolWindow(QMainWindow):
         self._title = title
         self._name = name
         self._on_close = on_close
+        self._modified = modified
         self.setCentralWidget(widget)
         if menu_bar is not None:
             self.setMenuBar(menu_bar)
@@ -65,10 +73,16 @@ class ToolWindow(QMainWindow):
                 layout.removeWidget(status)
             self.setStatusBar(status)
         self.retitle()
+        if modified is not None:  # its document counts its changes and tells nobody
+            timer = QTimer(self)
+            timer.timeout.connect(self.retitle)
+            timer.start(TITLE_MS)
 
     def retitle(self) -> None:
         name = self._name()
-        self.setWindowTitle(f"{self._title} — {name}" if name else self._title)
+        mark = "[*]" if self._modified is not None else ""
+        self.setWindowTitle(f"{self._title} — {name}{mark}" if name else self._title)
+        self.setWindowModified(self._modified is not None and self._modified())
 
     def bring_forward(self) -> None:
         if self.isMinimized():

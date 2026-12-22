@@ -29,8 +29,8 @@ from chemsuite.app.document.tools import ToolContext
 from chemsuite.app.shell.jobs import VIEWER
 from chemsuite.core.settings import POLICY_ENV
 from chemsuite.macromolecule.workspace.focus import in_view, on_atoms
-from chemsuite.tools.macromolecule import entries, table_host, to_table, tool
-from tests.gui import gui, viewer_context
+from chemsuite.tools.macromolecule import entries, to_table, tool
+from tests.gui import gui, save_and_reopen, viewer_context
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[2] / "data" / "protein"
@@ -153,7 +153,7 @@ def test_the_viewer_opens_as_its_own_window(window, qtbot, monkeypatch) -> None:
         d.widget() is panel for d in window.tool_panels.docks
     )  # not a dock: not dockable
     assert viewer.menuBar() is panel.menu_bar and viewer.width() >= window.width() * 0.8
-    assert viewer.windowTitle() == f"Protein Viewer — {window.document_name}"
+    assert viewer.windowTitle() == "Protein Viewer — Untitled[*]"
     assert panel.views.currentWidget() is panel.empty  # no structures yet
     assert not panel.empty.findChildren(QPushButton)  # an empty workspace: File ▸ Open…
     # brought forward, not a second one
@@ -214,8 +214,8 @@ def test_the_viewer_menus_open_and_fetch(window, monkeypatch) -> None:
     panel = tool.open_viewer(viewer_context(window))
     file_menu = menu_of(panel, "File")
     titles = [a.text() for a in file_menu.actions() if a.text()]
-    assert titles == ["Open…", "Fetch Structure…", "Open Map…", "Fetch Map…",
-                      "Import Pharmacophore…", "Save…", "Save Session…", "Export",
+    assert titles == ["New", "Open…", "Fetch Structure…", "Open Map…", "Fetch Map…",
+                      "Import Pharmacophore…", "Save", "Save As…", "Export",
                       "Clear Session…"]  # fmt: skip
     for action in file_menu.actions():
         if action.text() in ("Open…", "Fetch Structure…"):
@@ -226,8 +226,13 @@ def test_the_viewer_menus_open_and_fetch(window, monkeypatch) -> None:
 
 
 def test_opening_adds_the_protein_but_not_its_ligands(opened, qtbot) -> None:
-    table = opened.workspace.table
-    assert list(table.assets) == ["1ATP"] and len(table.oids) == 3 and "Ligand" not in table
+    table, store = opened.workspace.table, viewer_context(opened).store
+    assert (
+        list(store.assets) == ["1ATP"]
+        and not table.assets
+        and len(table.oids) == 3
+        and "Ligand" not in table
+    )
     panel = viewer_context(opened).find_panel("protein")
     assert panel is not None and [d.id for d in panel.session.displays] == ["1ATP"]
     action = next(a for a in menu_of(panel, "Ligand").actions() if a.text() == "Ligands to Table")
@@ -238,9 +243,9 @@ def test_opening_adds_the_protein_but_not_its_ligands(opened, qtbot) -> None:
     assert table.kind("Ligand") == "structure" and table.cell("Ligand", oid).startswith("Nc1")
     assert table.cell("Bond Orders", oid) == "File"  # the file's own chemical component tables
     table.undo()
-    assert "Ligand" not in table and list(table.assets) == ["1ATP"]
-    table.undo()
-    assert not table.assets
+    assert "Ligand" not in table and list(store.assets) == ["1ATP"]
+    assert table.undo() is None  # opening it is a step of the viewer's
+    assert store.undo() == "Add 1ATP" and not store.assets
 
 
 def test_a_ligand_the_file_does_not_define_comes_from_the_ccd_once(window, qtbot, network):
@@ -254,7 +259,7 @@ def test_a_ligand_the_file_does_not_define_comes_from_the_ccd_once(window, qtbot
     assert table.cell("Ligand ID", oid) == "H/0G6 1"
     assert table.cell("Bond Orders", oid) == "CCD (downloaded)"
     assert network == ["https://files.rcsb.org/ligands/download/0G6.cif"]  # then the cache
-    assert "guessed" not in table.assets["1PPB"].meta
+    assert "guessed" not in ctx.store.assets["1PPB"].meta
 
 
 def test_a_guessed_ligand_is_marked_in_the_tree(window, qtbot, tmp_path, monkeypatch) -> None:
@@ -268,7 +273,7 @@ def test_a_guessed_ligand_is_marked_in_the_tree(window, qtbot, tmp_path, monkeyp
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     table = window.workspace.table
     assert "Ligand" not in table  # loading leaves the table alone
-    assert table.assets["1PPB"].meta["guessed"] == "H/0G6 1"
+    assert viewer_context(window).store.assets["1PPB"].meta["guessed"] == "H/0G6 1"
     tree = viewer_context(window).find_panel("protein").tree
     top = tree.topLevelItem(0)
     item = next(top.child(i) for i in range(top.childCount())
@@ -279,7 +284,7 @@ def test_a_guessed_ligand_is_marked_in_the_tree(window, qtbot, tmp_path, monkeyp
 def test_a_second_copy_gets_its_own_id(opened, qtbot) -> None:
     job = tool.open_protein(viewer_context(opened), [str(DATA / "1atp.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
-    assert list(opened.workspace.table.assets) == ["1ATP", "1ATP-2"]
+    assert list(viewer_context(opened).store.assets) == ["1ATP", "1ATP-2"]
 
 
 def test_an_unreadable_file_says_why(window, qtbot, tmp_path) -> None:
@@ -290,7 +295,7 @@ def test_an_unreadable_file_says_why(window, qtbot, tmp_path) -> None:
     assert "Could not read broken.pdb" not in window.statusBar().currentMessage()
     viewer = tool.open_viewer(viewer_context(window))  # the viewer's news waited for it
     assert "Could not read broken.pdb" in viewer.status.text()
-    assert not window.workspace.table.assets
+    assert not viewer_context(window).store.assets
 
 
 def test_the_current_row_focuses_its_ligand(with_rows) -> None:
@@ -384,7 +389,7 @@ def test_fetch_downloads_by_id(window, qtbot, monkeypatch) -> None:
     dialog.accept()
     qtbot.waitUntil(lambda: not dialog.job.running, timeout=30_000)
     assert asked == ["https://files.rcsb.org/download/1CRN.cif.gz"]
-    assert list(window.workspace.table.assets) == ["1CRN"]
+    assert list(viewer_context(window).store.assets) == ["1CRN"]
 
 
 def test_fetch_from_alphafold_db(window, qtbot, monkeypatch) -> None:
@@ -418,7 +423,7 @@ def test_fetch_from_alphafold_db(window, qtbot, monkeypatch) -> None:
     dialog.accept()
     qtbot.waitUntil(lambda: not dialog.job.running, timeout=30_000)
     assert asked == list(files)
-    asset = window.workspace.table.assets["1CRN"]
+    asset = viewer_context(window).store.assets["1CRN"]
     assert asset.meta["source"] == "AlphaFold DB 1CRN v6" and "CC-BY-4.0" in asset.meta["credit"]
     panel = viewer_context(window).find_panel("protein")
     assert panel.session.display("1CRN").scheme == "confidence"
@@ -641,7 +646,7 @@ def test_the_export_menu_holds_the_selection_image_and_pharmacophores(opened) ->
     panel.session.select_text("ligand")
     export = next(a for a in menu_of(panel, "File").actions() if a.text() == "Export").menu()
     actions = {a.text(): a for a in export.actions()}
-    assert list(actions) == ["Selection…", "Image…", "Pharmacophore"]
+    assert list(actions) == ["Structures…", "Selection…", "Image…", "Pharmacophore"]
     assert actions["Selection…"].isEnabled()
     assert actions["Image…"].shortcut().toString() == "Ctrl+E"
 
@@ -684,32 +689,41 @@ def test_removing_a_protein_asks_about_its_rows(with_rows, qtbot, monkeypatch) -
     atp = int(table.oids[-1])
     ToolContext(opened).set_current_oid(atp)
     assert not tool.remove_protein(ctx, "1ATP")  # cancelled
-    assert asked == [("1ATP", 1)] and "1ATP" in table.assets
+    assert asked == [("1ATP", 1)] and "1ATP" in ctx.store.assets
     answer[0] = tool.DELETE_ROWS
     panel.tree.removeRequested.emit("1ATP")  # the list's Delete…
-    assert not table.assets and atp not in table.oids and not panel.session.displays
+    assert not ctx.store.assets and atp not in table.oids and not panel.session.displays
     assert panel.session.focused is None
-    assert table.undo() == "Delete 1ATP"
-    assert "1ATP" in table.assets and atp in table.oids
+    assert ctx.store.undo() == "Delete 1ATP"  # each side undoes its own
+    assert "1ATP" in ctx.store.assets and atp not in table.oids
+    assert table.undo() == "Delete 1ATP" and atp in table.oids
     # keeping the rows: the viewer says the row's protein is gone
     answer[0] = tool.KEEP_ROWS
     panel.tree.setCurrentItem(panel.tree.topLevelItem(0))
     qtbot.keyClick(panel.tree, Qt.Key.Key_Delete)
-    assert not table.assets and atp in table.oids
+    assert not ctx.store.assets and atp in table.oids
     ToolContext(opened).set_current_oid(atp)
     assert panel.status.text() == "Structure 1ATP is not in this document"
-    table.undo()
+    ctx.store.undo()
     assert tool.remove_protein(ctx, "1ATP", tool.KEEP_ROWS) and len(asked) == 3
     assert not tool.remove_protein(ctx, "1ATP")  # not there any more
 
 
-def test_copied_rows_bring_their_protein(with_rows) -> None:
+def test_copied_rows_are_linked_to_the_same_session(with_rows, tmp_path) -> None:
+    """The new document opens the session too, as a copy: one file is never open twice."""
+    from chemsuite.tools.macromolecule import session_files
+
     opened = with_rows
+    ctx = viewer_context(opened)
+    assert session_files.save_session(ctx, tmp_path / "kinase.cspx")
     new = opened.copy_shown_rows_to_new_document()
     try:
         table = new.workspace.table
-        assert list(table.assets) == ["1ATP"] and len(table) == 4
-        assert table.assets["1ATP"] is opened.workspace.table.assets["1ATP"]
+        assert len(table) == 4 and not table.assets
+        document = viewer_context(new).document
+        assert list(document.store.assets) == ["1ATP"] and document.path is None
+        assert not document.is_modified
+        assert new.workspace.links() == opened.workspace.links()
     finally:
         new.workspace.mark_saved(table.history.checkpoint(), new.workspace.lists.revision)
         new.close()
@@ -737,7 +751,7 @@ def test_save_writes_every_atom_of_the_shown_structure(opened, tmp_path) -> None
     back = io.read(path)
     assert back.n_atoms == panel.session.display("1ATP").structure.n_atoms
     assert not list(tmp_path.glob("*.part"))
-    assert action_of(menu_of(panel, "File"), "Save…").isEnabled()
+    assert action_of(menu_of(panel, "File"), "Export").isEnabled()
 
 
 def test_save_writes_the_shown_structures_as_one(opened, qtbot, tmp_path) -> None:
@@ -759,7 +773,7 @@ def action_of(menu, text: str):
     return next(a for a in menu.actions() if a.text() == text)
 
 
-def test_renaming_a_ligand_renames_its_row_in_the_same_step(with_rows) -> None:
+def test_renaming_a_ligand_renames_its_row_as_a_step_of_the_tables(with_rows) -> None:
     ctx = viewer_context(with_rows)
     table = with_rows.workspace.table
     panel = ctx.find_panel("protein")
@@ -772,36 +786,25 @@ def test_renaming_a_ligand_renames_its_row_in_the_same_step(with_rows) -> None:
     assert session.display("1ATP").structure.residue_label(atp) == "E/ANP 355"
     ToolContext(with_rows).set_current_oid(oid)  # the row still finds its ligand
     assert session.focused_residue() == ("1ATP", atp)
-    table.undo()  # one step: the residue and the row together
-    assert table.cell("Ligand ID", oid) == "E/ATP 355"
+    assert ctx.store.undo().startswith("Rename")  # each side undoes its own
+    assert table.cell("Ligand ID", oid) == "E/ANP 355"
+    assert table.undo().startswith("Rename") and table.cell("Ligand ID", oid) == "E/ATP 355"
     assert session.display("1ATP").structure.residue_label(atp) == "E/ATP 355"
     atoms = session.display("1ATP").structure.residue_of == atp
     assert session.rows_naming("1ATP", atoms) == 1
 
 
-# -- the document's protein workspace -------------------------------------------------------------
+# -- the viewer's session beside the table ---------------------------------------------------
 
 
-def _reopen(window, qtbot, path: Path) -> None:
-    from chemsuite.app.document.main_window import Workspace
-    from chemsuite.core.table import Table
-
-    window._install(Workspace(Table()))
-    window.open_path(path)
-    qtbot.waitUntil(lambda: window.workspace.path == path, timeout=10_000)
-    qtbot.wait(20)
-
-
-def test_the_workspace_is_saved_with_the_viewer_closed(opened, qtbot, tmp_path) -> None:
+def test_the_session_comes_back_with_the_viewer_closed(opened, qtbot, tmp_path) -> None:
     panel = viewer_context(opened).find_panel("protein")
     panel.session.select_text("resn ATP")
     panel.session.save_selection("atp")
     panel.set_background("black")
     panel.window().close()
     qtbot.waitUntil(lambda: viewer_context(opened).find_panel("protein") is None)
-    path = tmp_path / "closed.csd"
-    assert opened._save_to(path)
-    _reopen(opened, qtbot, path)
+    save_and_reopen(opened, qtbot, tmp_path)
     assert viewer_context(opened).find_panel("protein") is None
     again = tool.open_viewer(viewer_context(opened))
     assert set(again.session.named) == {"atp"} and again.background == "black"
@@ -815,82 +818,33 @@ def test_a_closed_viewers_menus_stop_listening_to_the_session(opened, qtbot) -> 
     panel.window().close()
     qtbot.waitUntil(lambda: ctx.find_panel("protein") is None, timeout=5_000)
     assert tool.remove_protein(ctx, "1ATP", tool.KEEP_ROWS)  # fires proteinsChanged
-    assert "1ATP" not in opened.workspace.table.assets
+    assert "1ATP" not in viewer_context(opened).store.assets
 
 
-def test_a_document_saves_its_workspace_back_unopened(opened, qtbot, tmp_path) -> None:
-    from chemsuite.core.document import load_document
-
-    panel = viewer_context(opened).find_panel("protein")
-    panel.session.select_text("resn ATP")
-    panel.session.save_selection("atp")
-    first, second = tmp_path / "first.csd", tmp_path / "second.csd"
-    assert opened._save_to(first)
-    panel.window().close()
-    _reopen(opened, qtbot, first)
-    for widget in list(opened.tool_panels.windows):
-        widget.close()
-    assert opened._save_to(second)
-    states = [load_document(p)[1][table_host.WORKSPACE_KEY] for p in (first, second)]
-    saved = [state["session"]["named"] for state in states]
-    assert saved[0] == saved[1] and "atp" in saved[0]
-
-
-def test_a_look_change_marks_the_document_modified_but_a_selection_does_not(
+def test_a_look_change_marks_the_session_modified_but_a_selection_does_not(
     opened, tmp_path
 ) -> None:
-    panel = viewer_context(opened).find_panel("protein")
-    assert opened._save_to(tmp_path / "saved.csd")
-    assert not opened.workspace.is_modified
+    from chemsuite.tools.macromolecule import session_files
+
+    ctx = viewer_context(opened)
+    panel = ctx.find_panel("protein")
+    assert session_files.save_session(ctx, tmp_path / "saved.cspx")
+    assert not ctx.document.is_modified
     panel.session.select_text("resn ATP")
-    assert not opened.workspace.is_modified
+    assert not ctx.document.is_modified
     panel.session.colour((1.0, 0.0, 0.0))
-    assert opened.workspace.is_modified
+    assert ctx.document.is_modified
 
 
 def test_the_torsion_mode_and_its_bond_reopen_with_the_document(opened, qtbot, tmp_path) -> None:
-    path = tmp_path / "saved.csd"
-    assert opened._save_to(path)
-    _reopen(opened, qtbot, path)  # the view as saved is what a change is measured from
-    panel = viewer_context(opened).find_panel("protein")
-    assert not opened.workspace.is_modified
+    save_and_reopen(opened, qtbot, tmp_path)  # the view as saved is what a change is measured from
+    ctx = viewer_context(opened)
+    panel = ctx.find_panel("protein")
+    assert not ctx.document.is_modified and not opened.workspace.is_modified
     panel.torsions.set_on(True)
-    assert opened.workspace.is_modified  # turning the mode on is a change to save
+    assert ctx.document.is_modified  # turning the mode on is a change to save
     bond = ["1ATP", 101, 102]  # (offscreen there is no 3D view to click a collar on)
     panel.torsions.set_state({"torsions": True, "torsion_bond": bond})
-    assert opened._save_to(path)
-    _reopen(opened, qtbot, path)
+    save_and_reopen(opened, qtbot, tmp_path)
     again = viewer_context(opened).find_panel("protein")
     assert again.torsions.on and again.torsions.picked == tuple(bond)
-
-
-def test_an_older_document_moves_its_viewer_state_into_the_workspace(
-    opened, qtbot, tmp_path
-) -> None:
-    from chemsuite.core.document import load_document, save_document
-
-    panel = viewer_context(opened).find_panel("protein")
-    panel.session.select_text("resn ATP")
-    panel.session.save_selection("atp")
-    old_state = {  # what the viewer window saved before the workspace kept it
-        "session": panel.session.state(),
-        "columns": [150, 750],
-        "sequence": {},
-        "background": "grey",
-        "depth_cue": False,
-    }
-    path, older = tmp_path / "now.csd", tmp_path / "older.csd"
-    assert opened._save_to(path)
-    table, extras = load_document(path)
-    extras.pop(table_host.WORKSPACE_KEY)
-    extras["panels"] = [{"tool": "protein", "state": old_state}]
-    save_document(table, older, extras=extras)
-    panel.window().close()
-    _reopen(opened, qtbot, older)
-    again = viewer_context(opened).find_panel("protein")
-    assert set(again.session.named) == {"atp"}
-    assert again.background == "grey"  # (the depth cue lives on the 3D view: none offscreen)
-    entry = next(e for e in opened.panel_states() if e["tool"] == "protein")
-    assert "session" not in entry["state"]
-    saved = opened.workspace.extras()[table_host.WORKSPACE_KEY]
-    assert saved["session"]["named"] == old_state["session"]["named"]

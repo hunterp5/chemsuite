@@ -50,9 +50,10 @@ class PanelWindow(ToolWindow):
         menu_bar: QMenuBar | None = None,
         on_close: Callable[[], None] | None = None,
         status: QStatusBar | None = None,
+        modified: Callable[[], bool] | None = None,
     ) -> None:
         super().__init__(widget, title, name=name, menu_bar=menu_bar, on_close=on_close,
-                         status=status)  # fmt: skip
+                         status=status, modified=modified)  # fmt: skip
         # the tabs are in the panes' own headers, and a pane meets its neighbour at the same
         # hairline as beside the table
         self.setStyleSheet(SEPARATOR_STYLE + HIDE_DOCK_TABS)

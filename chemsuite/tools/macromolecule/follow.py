@@ -24,7 +24,7 @@ plays the run: there the ligand residue is the pose.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -88,8 +88,8 @@ class TableRow:
             return ""
         return row.protein if session.display(row.protein) is None else ""
 
-    def relabel(self, protein: str, labels: Mapping[str, str]) -> Sequence[object]:
-        return self._bridge.relabel(protein, labels)
+    def relabel(self, protein: str, labels: Mapping[str, str], step: str) -> None:
+        self._bridge.relabel(protein, labels, step)
 
     def naming(self, protein: str, labels: Collection[str]) -> int:
         return self._bridge.naming(protein, labels)

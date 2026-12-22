@@ -39,12 +39,8 @@ def test_a_newer_state_is_saved_back_as_it_was() -> None:
     assert workspace.capture() == newer
 
 
-def test_nothing_saved_makes_nothing_to_save_and_may_adopt_an_older_viewer() -> None:
-    workspace = MacromoleculeWorkspace(AssetStore())
-    assert workspace.capture() is None and workspace.fresh
-    assert workspace.adopt({"session": {"named": {}}, "background": "black"})
-    assert workspace.view == {"background": "black"} and not workspace.fresh
-    assert not workspace.adopt({"background": "white"})  # only once, and only when fresh
+def test_nothing_saved_makes_nothing_to_save() -> None:
+    assert MacromoleculeWorkspace(AssetStore()).capture() is None
 
 
 def test_the_views_background_counts_but_the_camera_does_not() -> None:

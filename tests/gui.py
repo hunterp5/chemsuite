@@ -160,6 +160,7 @@ def window(qtbot):
         each.cancel_all(owner=w)
     qtbot.waitUntil(lambda: not any(r.jobs_of(w) for r in runner.runners()), timeout=10_000)
     w.workspace.mark_saved(w.workspace.table.history.checkpoint(), w.workspace.lists.revision)
+    w.workspace.links_may_close = lambda: True  # nor for the viewer's session
     w.close()
     # left open, a window stays in main_window._windows for the next test on this process
     for other in [x for x in main_window._windows if x is not w]:
@@ -206,3 +207,19 @@ def viewer_context(window):
     from chemsuite.tools.macromolecule.table_host import TableHost
 
     return TableHost(ToolContext(window, VIEWER))
+
+
+def save_and_reopen(window, qtbot, folder) -> None:
+    """Save the viewer's session and the table to files in *folder*, then open the table again in
+    *window*, which finds its session."""
+    from chemsuite.app.document.main_window import Workspace
+    from chemsuite.core.table import Table
+    from chemsuite.tools.macromolecule import session_files
+
+    assert session_files.save_session(viewer_context(window), folder / "session.cspx")
+    path = folder / "table.csd"
+    assert window._save_to(path)
+    window._install(Workspace(Table()))
+    window.open_path(path)
+    qtbot.waitUntil(lambda: window.workspace.path == path, timeout=10_000)
+    qtbot.wait(20)

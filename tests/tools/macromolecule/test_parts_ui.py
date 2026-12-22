@@ -50,7 +50,7 @@ def lysozyme(window, qtbot, monkeypatch):
     monkeypatch.setattr(graphics, "_problem", None)
     ctx = viewer_context(window)
     wait(qtbot, tool.open_protein(ctx, [str(DATA / "3htb.cif.gz")]))
-    asset = window.workspace.table.assets["3HTB"]
+    asset = viewer_context(window).store.assets["3HTB"]
     s = store.as_structure(asset.payload)
     meta = parts.with_excluded(asset.meta, s, _left_out(s))
     ctx.edit("Exclude", [PutAsset("3HTB", asset, replace(asset, meta=meta))])
@@ -72,7 +72,7 @@ def _hydrogens_on(s: Structure, atoms: np.ndarray) -> int:
 
 def test_prepare_and_minimise_carry_the_parts_left_out_untouched(lysozyme, qtbot, fake) -> None:
     ctx = viewer_context(lysozyme)
-    table = lysozyme.workspace.table
+    table = ctx.store
     s = store.as_structure(table.assets["3HTB"].payload)
     left_out = _left_out(s)
     assert prepare_dialog.included_of(ctx, "3HTB").n_atoms == s.n_atoms - left_out.sum()
@@ -102,7 +102,7 @@ def test_prepare_and_minimise_carry_the_parts_left_out_untouched(lysozyme, qtbot
 
 def test_preparing_in_place_puts_the_parts_back_where_they_were(lysozyme, qtbot) -> None:
     ctx = viewer_context(lysozyme)
-    table = lysozyme.workspace.table
+    table = ctx.store
     s = store.as_structure(table.assets["3HTB"].payload)
     wait(qtbot, prepare_dialog.prepare_protein(ctx, "3HTB", pipeline.Options()))
     out = store.as_structure(table.assets["3HTB"].payload)

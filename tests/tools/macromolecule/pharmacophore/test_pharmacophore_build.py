@@ -184,7 +184,7 @@ def test_the_row_showing_its_own_3d_ligand_is_the_ligand_in_hand(pocket, qtbot) 
     pocket.bridge.add_rows({"Name": ["propylphenol"], PROTEIN_COLUMN: ["3HTB"],
                             LIGAND_COLUMN: [Chem.MolToMolBlock(mol)]}, "Add",
                            structures=(LIGAND_COLUMN,))  # fmt: skip
-    oid = int(pocket.store.oids[-1])
+    oid = int(pocket.bridge.ids("all")[-1])
     assert session.show_pose("3HTB", mol, oid)
     held = pharmacophore.pocket(pocket)
     assert not isinstance(held, str)

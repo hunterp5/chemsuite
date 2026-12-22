@@ -30,7 +30,7 @@ from chemsuite.macromolecule.ui.inspector import InspectorPanel
 from chemsuite.macromolecule.ui.report import PrepareReportPanel
 from chemsuite.tools.macromolecule import tool
 from chemsuite.tools.macromolecule.prepare import inspect_dialog
-from tests.gui import gui, viewer_context
+from tests.gui import gui, save_and_reopen, viewer_context
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[3] / "data" / "protein"
@@ -46,7 +46,7 @@ def opened(window, qtbot, monkeypatch):
     ctx = viewer_context(window)
     job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
-    s = store.as_structure(window.workspace.table.assets["1CRN"].payload)
+    s = store.as_structure(viewer_context(window).store.assets["1CRN"].payload)
     r = next(i for i in range(s.n_residues) if s.residue_label(i) == "A/ARG 10")
     span = s.atoms_of(r)
     gone = np.zeros(s.n_atoms, dtype=bool)
@@ -66,7 +66,7 @@ def surveyed(window, qtbot, options: pipeline.Options | None = None) -> Inspecto
 
 
 def structure(window):
-    return store.as_structure(window.workspace.table.assets["1CRN"].payload)
+    return store.as_structure(viewer_context(window).store.assets["1CRN"].payload)
 
 
 def test_inspect_is_in_the_viewers_structure_menu(opened) -> None:
@@ -83,7 +83,7 @@ def test_inspect_is_in_the_viewers_structure_menu(opened) -> None:
 
 
 def test_surveying_commits_nothing_and_docks_in_the_viewer(opened, qtbot) -> None:
-    table = opened.workspace.table
+    table = viewer_context(opened).store
     before = structure(opened)
     undo = table.history.undo_label
     panel = surveyed(opened, qtbot)
@@ -116,7 +116,7 @@ def test_a_line_selects_its_residue_though_the_survey_put_in_a_cap(opened, qtbot
 
 
 def test_an_unticked_repair_and_an_overruled_flip_are_applied_as_one_step(opened, qtbot) -> None:
-    table = opened.workspace.table
+    table = viewer_context(opened).store
     panel = surveyed(opened, qtbot)
     missing = next(i for i in panel.survey.issues if i.kind == inspection.MISSING)
     assert panel.set_fixed(missing.id, False)
@@ -186,11 +186,8 @@ def test_a_half_finished_review_comes_back_with_the_document(opened, qtbot, tmp_
     panel = surveyed(opened, qtbot)
     missing = next(i for i in panel.survey.issues if i.kind == inspection.MISSING)
     panel.set_fixed(missing.id, False)
-    path = tmp_path / "reviewing.csd"
-    assert opened._save_to(path)
     assert INSPECT_ID in [entry.get("tool") for entry in opened.panel_states()]
-    opened.open_path(path)
-    qtbot.waitUntil(lambda: opened.workspace.path == path, timeout=10_000)
+    save_and_reopen(opened, qtbot, tmp_path)
     ctx = viewer_context(opened)
 
     def back() -> bool:

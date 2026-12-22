@@ -29,6 +29,7 @@ from chemsuite.macromolecule.chem import ligands
 from chemsuite.macromolecule.structure import store
 from chemsuite.macromolecule.structure.components import CcdCache
 
+from .table_host import viewer_document
 from .tool import KIND
 
 
@@ -44,13 +45,14 @@ class LigandRef:
 
 
 def ligand_refs(ctx: ToolContext) -> list[LigandRef]:
-    """Every ligand of every protein in the document, in document order."""
-    return refs_in(ctx.table.assets)
+    """Every ligand of every protein in the viewer, in order."""
+    return refs_in(viewer_document(ctx).store.assets)
 
 
 def ligand_mol(ctx: ToolContext, ref: LigandRef) -> Chem.Mol | None:
     """The ligand's heavy atoms in their pose; None if the protein or the ligand has gone."""
-    return mol_in(ctx.table.assets, ref, CcdCache(ctx.cache_folder("ccd"), offline=True))
+    ccd = CcdCache(ctx.cache_folder("ccd"), offline=True)
+    return mol_in(viewer_document(ctx).store.assets, ref, ccd)
 
 
 def refs_in(assets: Mapping[str, Asset]) -> list[LigandRef]:

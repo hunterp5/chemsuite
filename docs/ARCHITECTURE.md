@@ -107,22 +107,23 @@ is usually better than an exemption.
   optional `assets` table, saved atomically, opened only when its version is not newer than
   the reader's. The `.csd` adds its column chunks (`core/document.py`).
 - **No QtWebEngine**: PySide6-Essentials only, to keep the install small. (PLAN.md §1)
-- **Assets beside the rows.** A document holds immutable assets (`core/assets.py`), such
-  as proteins, in an `AssetStore`, changed only by `PutAsset` ops. Inside a table document the
-  `Table` holds the store and runs its ops, so they share the table's `History`
-  (`core/history.py`) and one undo stack; alone (the protein workspace without a table) the
-  store keeps its own history. Readers see either through the `AssetHost` protocol. Rows name an asset in
-  a link column (`LINK_COLUMNS`: protein → `Protein`); copying rows to a new document takes the
-  assets they name. Adding or removing a protein and its ligand rows is one undo step
-  (`add_rows`/`remove_rows` with `extra_ops`).
+- **Assets beside the rows.** Immutable assets (`core/assets.py`) live in an `AssetStore`, changed
+  only by `PutAsset` ops and read through the `AssetHost` protocol. The table's document holds
+  its own (GTM maps, QSAR models, superpose references) in the `Table`, on the table's undo stack.
+- **The viewer's document is its own** (`ViewerDocument`, `macromolecule/workspace/document.py`):
+  the proteins in a standalone `AssetStore` with its own `History`, the `MacromoleculeWorkspace`,
+  and its `.cspx` file. The table never holds a protein. It keeps a `LinkedSession`
+  (`tools/macromolecule/table_host.py`), a `LinkedDocument` part that saves only the session file's
+  path and asks about unsaved changes when the table closes; rows name a protein in their
+  `Protein` column. A change to both sides is a step in each.
 - **The Protein Workbench is a subproject** (`chemsuite/macromolecule`), so it can grow on its own and
   later open without a table: Qt-free `structure` (the arrays, files, bonds, selections),
   `chem` (ligands, poses, interactions) and `look` (displays, scenes, meshes), and the Qt
   `ui`. `tools/macromolecule` holds its commands: the ligand-row columns and `ligand_rows`
   (`rows.py`), following the current row (`follow.py`, the workbench's `LinkedRow`), and Ligands
   and Interactions to Table (`to_table.py`), which reach the table through the `Bridge` alone.
-  An edit that also changes the linked rows is one `ViewerContext.edit` with a `RowChange`, one
-  undo step while the two share a document.
+  An edit that also changes the linked rows is one `ViewerContext.edit` with a `RowChange`: a step
+  of the viewer's and one of the table's.
 - **Proteins are Qt-free arrays** (`chemsuite/macromolecule/structure`): an immutable struct-of-arrays
   `Structure` keyed by atom uids (selections, labels, measurements and focus survive edits),
   a `Display` per protein holding how it looks, and a composed `Scene` the view uploads as a
@@ -134,10 +135,8 @@ is usually better than an exemption.
 - **Document parts** (`app/document/workspace.py`, `ToolContext.document_part`): state a tool
   keeps with the document rather than a window, saved under its own key whether or not the
   window is open, with a `revision` the document compares on save. What a file holds under a
-  key no part has claimed yet is saved back as it was. The protein workspace
-  (`macromolecule/workspace/workspace.py`) is one: it keeps the saved state untouched until the
-  viewer first opens, then holds the session; documents that saved the viewer's state with
-  its window move it in when the window is restored.
+  key no part has claimed yet is saved back as it was. The link to the
+  viewer's session is one.
 - **One `RhiView` base for 3D views** (`app/render3d/rhi_view.py`): camera, picking, slab and
   fog. Meshes fall back to 16-bit index chunks where the GPU lacks 32-bit indices.
 - **A workspace of its own is a window, not a dock.** `ToolContext.add_window` hosts a tool's

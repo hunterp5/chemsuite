@@ -160,22 +160,13 @@ class Table:
         """A new, independent table of the rows at *slots*, in that order, with new oids.
 
         Columns keep their order and kinds; history, filters, sort and listeners are not
-        copied. The assets the rows link to (:data:`~.assets.LINK_COLUMNS`) come too. Used for
+        copied, nor are the document's assets. Used for
         "Copy Shown Rows to New Document".
         """
-        from .assets import LINK_COLUMNS
-
         slots = np.asarray(slots, dtype=np.int64)
         copy = Table.from_columns(
             {name: column.styled_take(slots) for name, column in self._columns.items()}
         )
-        named = {
-            (kind, str(text))
-            for kind, column in LINK_COLUMNS.items()
-            if column in self._columns
-            for text in self._columns[column].displays(slots)
-        }
-        copy._asset_store = self._asset_store.copy(lambda a: (a.kind, a.id) in named)
         return copy
 
     @property
@@ -753,21 +744,6 @@ class Table:
     def assets(self) -> Mapping[str, Asset]:
         """The document's assets by id, in the order they were added (read only)."""
         return self._asset_store.assets
-
-    def missing_link(self, name: str, slot: int) -> str | None:
-        """The id a cell of a link column (:data:`~.assets.LINK_COLUMNS`) names when the document
-        has no asset of that kind with it, as for rows kept after their protein was removed;
-        None for a present asset, an empty cell or any other column."""
-        from .assets import LINK_COLUMNS
-
-        kind = next((k for k, column in LINK_COLUMNS.items() if column == name), None)
-        if kind is None or name not in self._columns:
-            return None
-        text = self._columns[name].display(slot)
-        if not text:
-            return None
-        asset = self._asset_store.assets.get(str(text))
-        return None if asset is not None and asset.kind == kind else str(text)
 
     def set_assets(self, assets: Sequence[Asset]) -> None:
         """Install assets read from a file. Not undoable, like :meth:`from_columns`."""

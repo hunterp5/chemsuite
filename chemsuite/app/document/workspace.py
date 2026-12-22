@@ -25,6 +25,7 @@ under a key no part has claimed yet is saved back as it was.
 
 from __future__ import annotations
 
+from abc import ABC, abstractmethod
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol, TypeVar, cast
@@ -55,6 +56,31 @@ class DocumentPart(Protocol):
     def close(self) -> None:
         """The document is closing."""
         ...
+
+
+#: a part whose key starts so names another document: rows copied to a new one take it along
+LINK_PREFIX = "link:"
+
+
+class LinkedDocument(ABC):
+    """A :class:`DocumentPart` naming a document of its own (the viewer's session), which is open
+    as long as this one: it is saved apart, and closing asks about both."""
+
+    revision: int
+
+    @abstractmethod
+    def capture(self) -> Any: ...
+
+    @property
+    @abstractmethod
+    def is_empty(self) -> bool: ...
+
+    @abstractmethod
+    def may_close(self) -> bool:
+        """Ask about its unsaved changes: False when the user cancels."""
+
+    @abstractmethod
+    def close(self) -> None: ...
 
 
 class Workspace:
@@ -94,8 +120,29 @@ class Workspace:
         self._saved_parts: dict[str, int] = {}
 
     @property
+    def spoken_name(self) -> str:
+        """The document as a question names it."""
+        return f"“{self.path.name}”" if self.path is not None else "this document"
+
+    @property
+    def has_content(self) -> bool:
+        """Whether the table holds anything (a linked document aside)."""
+        return bool(len(self.table) or self.table.column_names or self.table.assets)
+
+    @property
     def is_empty(self) -> bool:
-        return not (len(self.table) or self.table.column_names or self.table.assets)
+        return not self.has_content and all(part.is_empty for part in self._linked())
+
+    def _linked(self) -> list[LinkedDocument]:
+        return [part for part in self._parts.values() if isinstance(part, LinkedDocument)]
+
+    def links_may_close(self) -> bool:
+        """Ask about the linked documents' unsaved changes: False when the user cancels."""
+        return all(part.may_close() for part in self._linked())
+
+    def links(self) -> dict[str, Any]:
+        """The parts naming other documents, as saved."""
+        return {k: v for k, v in self.extras().items() if k.startswith(LINK_PREFIX)}
 
     @property
     def is_modified(self) -> bool:

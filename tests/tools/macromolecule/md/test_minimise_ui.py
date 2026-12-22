@@ -143,7 +143,7 @@ def test_only_a_prepared_protein_is_minimised(opened, fake) -> None:
 
 
 def test_prepare_and_minimise_adds_two_proteins_in_one_step(opened, qtbot, fake) -> None:
-    table = opened.workspace.table
+    table = viewer_context(opened).store
     before = store.as_structure(table.assets["1CRN"].payload)
     prepare(opened, qtbot, MinimiseSettings())
     assert list(table.assets) == ["1CRN", "1CRN-prep", "1CRN-min"]
@@ -190,7 +190,7 @@ def test_a_minimisation_that_cannot_run_still_adds_the_prepared_protein(
 
     monkeypatch.setattr(minimise, "relax", broken)
     prepare(opened, qtbot, MinimiseSettings())
-    assert list(opened.workspace.table.assets) == ["1CRN", "1CRN-prep"]
+    assert list(viewer_context(opened).store.assets) == ["1CRN", "1CRN-prep"]
     report = tool.macromolecule_workspace(viewer_context(opened)).report("1CRN-prep")
     assert report is not None
     first = report.rows[0]
@@ -202,7 +202,7 @@ def test_minimise_adds_the_minimised_protein_beside_the_prepared_one(opened, qtb
     prepare(opened, qtbot)
     assert minimise.problem(ctx, "1CRN", MinimiseSettings()) == ""
     wait(qtbot, minimise.minimise_protein(ctx, "1CRN", MinimiseSettings()))
-    table = opened.workspace.table
+    table = viewer_context(opened).store
     assert list(table.assets) == ["1CRN", "1CRN-min"]
     assert table.history.undo_label == "Minimize 1CRN"
     s = store.as_structure(table.assets["1CRN-min"].payload)

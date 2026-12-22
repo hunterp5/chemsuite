@@ -94,14 +94,16 @@ class DocumentPanels(DockHost):
         on_close: Callable[[], None] | None,
         docks: bool = False,
         status: QStatusBar | None = None,
+        name: Callable[[], str] | None = None,
+        modified: Callable[[], bool] | None = None,
     ) -> ToolWindow:
         """Show *widget* in a new tool window of the document; with *docks*, one that can
         hold panels of its own (:class:`PanelWindow`). *status* is the widget's status strip,
         which the window wears at its foot."""
         window = self.window
         make = PanelWindow if docks else ToolWindow
-        shown = make(widget, title, name=lambda: window.document_name, menu_bar=menu_bar,
-                     on_close=on_close, status=status)  # fmt: skip
+        shown = make(widget, title, name=name or (lambda: window.document_name), menu_bar=menu_bar,
+                     on_close=on_close, status=status, modified=modified)  # fmt: skip
         window.windowTitleChanged.connect(shown.retitle)
         self.windows.append(shown)
         shown.destroyed.connect(lambda _o=None, w=shown: self._forget_window(w))
