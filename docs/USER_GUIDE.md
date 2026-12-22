@@ -2306,6 +2306,14 @@ other when the folder is moved or copied. If the session file cannot be found, t
 empty and says so; if it is already open in another window, a copy opens, to be saved under another
 name.
 
+**On its own:** the command `chemsuite-viewer` runs the viewer as a program without a table;
+`chemsuite-viewer kinase.cspx 1atp.cif` opens those files in it. It has the same menus, with
+**Settings** (General, Appearance and External Tools, shared with the table) and **Help** at their
+end. A session it saves brings back its panels as they were. What needs a table, such as copying
+ligands or poses to it, says at the foot of the window that none is open. Closing the window asks
+about unsaved changes and ends the program. A session open in it cannot be opened by the table's
+viewer at the same time.
+
 - **File:** **New** (Ctrl+N; an empty session), **Open…** (Ctrl+O; PDB or mmCIF files, gzipped or not, and session files,
   `.cspx`), **Fetch Structure…** (Ctrl+Shift+O; download by ID, below), **Open Map…** and
   **Fetch Map…** (density maps, under [Density Maps](#density-maps)),
@@ -5517,7 +5525,8 @@ padlock.
   (Show Messages on the Jobs tab) show with the job's name above the list; click it to show
   every message again. Double-click a message from a job to find the job on the Jobs tab.
 - **Edit ▸ Settings ▸ Log Folder** opens the folder of log files to attach to a bug report. If
-  chemsuite ever closes by itself, `crash.log` there says where it was at that moment.
+  chemsuite ever closes by itself, `crash.log` there says where it was at that moment. The viewer
+  run by itself has its own files, `chemsuite-viewer.log` and `crash-viewer.log`.
 - **Edit ▸ Settings ▸ User Guide** opens this guide; **About** (in the chemsuite menu on macOS)
   shows the version and license.
 - If chemsuite hits an unexpected error, it shows a report you can copy. The details are also

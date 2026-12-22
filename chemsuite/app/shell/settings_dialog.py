@@ -22,6 +22,7 @@ IT policy fixes are shown disabled with a padlock.
 from __future__ import annotations
 
 import os
+from collections.abc import Collection
 from pathlib import Path
 
 import shiboken6
@@ -101,7 +102,12 @@ class SettingsDialog(QDialog):
     """The Settings window, opened at *page* (Settings ▸ Theme…, Hotkeys…, …)."""
 
     def __init__(
-        self, parent: QWidget | None = None, jobs: JobHost | None = None, page: str = "appearance"
+        self,
+        parent: QWidget | None = None,
+        jobs: JobHost | None = None,
+        page: str = "appearance",
+        *,
+        without: Collection[str] = (),
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Settings")
@@ -122,8 +128,9 @@ class SettingsDialog(QDialog):
         }
         self.pages = PageList()
         self.stack = QStackedWidget()
-        for key, title in PAGES.items():
-            self.pages.addItem(title)
+        self._keys = [key for key in PAGES if key not in without]
+        for key in self._keys:
+            self.pages.addItem(PAGES[key])
             self.stack.addWidget(self._widgets[key])
         self.pages.currentRowChanged.connect(self.stack.setCurrentIndex)
         buttons = QDialogButtonBox(
@@ -159,7 +166,7 @@ class SettingsDialog(QDialog):
         return self.stack.currentWidget()
 
     def show_page(self, page: str) -> None:
-        self.pages.setCurrentRow(list(PAGES).index(page))
+        self.pages.setCurrentRow(self._keys.index(page))
 
     # -- helpers for the pages -------------------------------------------------------------------
     def lock(self, widget: QWidget, key: str) -> bool:

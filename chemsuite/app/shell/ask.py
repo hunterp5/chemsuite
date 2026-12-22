@@ -243,6 +243,20 @@ def tell(parent: QWidget | None, title: str, message: str, *, detail: str = "") 
     tell_prompt(parent, title, message, detail=detail).exec()
 
 
+def about(parent: QWidget | None) -> None:
+    """Which chemsuite this is."""
+    import chemsuite
+
+    tell(
+        parent,
+        "About chemsuite",
+        f"chemsuite {chemsuite.__version__}",
+        detail="Compound tables, chemistry and SAR tools.\n\n"
+        "Free software under the GNU General Public License, version 3 or later.\n"
+        "Built on RDKit, Qt (PySide6), NumPy and pyqtgraph.",
+    )
+
+
 def tell_prompt(
     parent: QWidget | None, title: str, message: str, *, detail: str = ""
 ) -> MessagePrompt:

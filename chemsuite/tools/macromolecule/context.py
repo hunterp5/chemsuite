@@ -67,6 +67,10 @@ class ViewerContext(Protocol):
         a step of the table's: each side undoes its own."""
         ...
 
+    def restore_window(self) -> None:
+        """Another session took this one's place: show the panes it was saved with."""
+        ...
+
     def same_document(self, other: ViewerContext) -> bool:
         """Whether *other* works on the same document's window."""
         ...

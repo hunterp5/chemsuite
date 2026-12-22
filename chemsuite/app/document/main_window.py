@@ -726,16 +726,7 @@ class MainWindow(QMainWindow):
             self.show_message("The user guide is not installed with this copy of chemsuite")
 
     def show_about(self) -> None:
-        import chemsuite
-
-        ask.tell(
-            self,
-            "About chemsuite",
-            f"chemsuite {chemsuite.__version__}",
-            detail="Compound tables, chemistry and SAR tools.\n\n"
-            "Free software under the GNU General Public License, version 3 or later.\n"
-            "Built on RDKit, Qt (PySide6), NumPy and pyqtgraph.",
-        )
+        ask.about(self)
 
     def _add_tool(self, tool: Tool, menus: dict[tuple[str, ...], Any]) -> None:
         """Put *tool* in its menu, creating the menu path as needed."""

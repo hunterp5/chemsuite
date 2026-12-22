@@ -129,6 +129,10 @@ class MacromoleculeWorkspace:
         self.runsChanged = Event()
         #: while the viewer is open: its view settings now
         self.view_source: Callable[[], dict] | None = None
+        #: the viewer's window and panes, as saved; not a change worth saving by itself
+        self.layout: list = []
+        #: while the viewer is a program of its own: its window and panes now
+        self.layout_source: Callable[[], list] | None = None
         self._newer: Any = None  # a state from a newer chemsuite, kept as it was
         self._changes = 0  # changes not counted by the session (the view, an adopted state)
         self._load(saved)
@@ -147,6 +151,8 @@ class MacromoleculeWorkspace:
         self._pending = dict(session) if isinstance(session, dict) else {}
         view = saved.get("view")
         self.view = {k: view[k] for k in VIEW_KEYS if isinstance(view, dict) and k in view}
+        layout = saved.get("window")
+        self.layout = list(layout) if isinstance(layout, list) else []
         for protein, report in dict(saved.get("reports") or {}).items():
             made = PrepareReport.from_json(report)
             if made is not None and isinstance(protein, str):
@@ -311,6 +317,7 @@ class MacromoleculeWorkspace:
         state = incoming._pending
         if replace:  # what the structures had before is not the session's
             self._newer = incoming._newer
+            self.layout = incoming.layout
             for kept in (self.reports, self.poses, self.reviews, self.records):
                 kept.clear()
             self.alignments.clear()
@@ -414,24 +421,22 @@ class MacromoleculeWorkspace:
             saved["prepared"] = {id: record.to_json() for id, record in records.items()}
         if aligned:
             saved["alignments"] = aligned
-        if pharmacophores:
-            saved["pharmacophores"] = pharmacophores
-        if simulated:
-            saved["md_runs"] = simulated
-        if systems:
-            saved["md_systems"] = systems
-        if restrained:
-            saved["md_restraints"] = restrained
-        if measured:
-            saved["md_measures"] = measured
-        if regions:
-            saved["family_regions"] = regions
-        if shown_maps:
-            saved["maps"] = shown_maps
+        rest = {
+            "window": self.layout_source() if self.layout_source is not None else self.layout,
+            "pharmacophores": pharmacophores,
+            "md_runs": simulated,
+            "md_systems": systems,
+            "md_restraints": restrained,
+            "md_measures": measured,
+            "family_regions": regions,
+            "maps": shown_maps,
+        }
+        saved.update({key: value for key, value in rest.items() if value})
         return saved
 
     def close(self) -> None:
         """The document is closing."""
         self.view_source = None
+        self.layout_source = None
         if self._session is not None:
             self._session.close()

@@ -77,13 +77,14 @@ def show_log(runner: JobRunner, tab: int | None = None) -> LogWindow:
     return window
 
 
-def entry_scope(entry: Entry, origin_of: Callable[[int], str | None]) -> str:
-    """Whose work *entry* tells of: its job's origin, else the viewer's for a viewer module."""
+def entry_scope(entry: Entry, origin_of: Callable[[int], str | None], other: str = TABLE) -> str:
+    """Whose work *entry* tells of: its job's origin, else the viewer's for a viewer module, else
+    *other* (the program's own, such as its start-up)."""
     origin = origin_of(entry.job) if entry.job is not None else None
     if origin is not None:
         return origin
     viewer = any(entry.source == n or entry.source.startswith(n + ".") for n in VIEWER_LOGGERS)
-    return VIEWER if viewer else TABLE
+    return VIEWER if viewer else other
 
 
 class LogWindow(QWidget):
@@ -103,7 +104,10 @@ class LogWindow(QWidget):
         self.tabs = QTabWidget()
         self.tabs.addTab(self.jobs, "Jobs")
         self.tabs.addTab(self.messages, "Messages")
-        self.messages.model.scope = lambda e: entry_scope(e, runner.origin_of) == runner.origin
+        program = runner.runners()[0].origin
+        self.messages.model.scope = lambda e: (
+            entry_scope(e, runner.origin_of, program) == runner.origin
+        )
         self.messages.refilter()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)

@@ -162,6 +162,7 @@ def replace_session(ctx: ViewerContext, found: session_file.Session, path: Path 
         panel.set_view_state(ctx.workspace.view)
     else:  # none was saved: it takes the window's
         ctx.workspace.view = panel.view_state()
+    ctx.restore_window()
 
 
 def may_leave(ctx: ViewerContext, *, jobs: bool = True) -> bool:

@@ -96,3 +96,28 @@ def _in_hand(ctx: ViewerContext, having: Container[str]) -> str:
         key=lambda d: (d.id != focused, not d.selected.any(), not d.visible),
     )
     return next((d.id for d in ranked if d.id in having), "")
+
+
+#: what reopens each pane from its saved state
+RESTORE: dict[str, Callable[[ViewerContext, dict], object]] = {
+    tool.PREPARE_ID: tool.restore_report,
+    tool.INSPECT_ID: tool.restore_inspect,
+    tool.PHARMACOPHORES_ID: tool.restore_pharmacophores,
+    tool.SURFACES_ID: tool.restore_surfaces,
+    tool.EDITOR_ID: tool.restore_editor,
+    tool.POSES_ID: tool.restore_poses,
+    tool.SIMULATIONS_ID: tool.restore_simulations,
+    tool.SYSTEMS_ID: tool.restore_systems,
+    tool.RESTRAINTS_ID: tool.restore_restraints,
+    tool.TRAJECTORY_ID: tool.restore_analysis,
+}
+
+
+def restore(ctx: ViewerContext, tool_id: str, state: dict) -> None:
+    """Show the pane *tool_id* again, or the viewer's own window, as *state* saved it."""
+    if tool_id in RESTORE:
+        RESTORE[tool_id](ctx, state)
+    elif tool_id == tool.TOOL_ID:
+        panel = ctx.find_panel(tool.TOOL_ID, front=False)
+        if panel is not None:
+            panel.set_state({k: v for k, v in state.items() if k in tool.WINDOW_STATE})

@@ -175,6 +175,9 @@ class TableHost(ViewerContext):
         if rows is not None:
             self._bridge.change(label, rows)
 
+    def restore_window(self) -> None:
+        """The table's document keeps the panes: they stay."""
+
     def same_document(self, other: ViewerContext) -> bool:
         return self.home_window is other.home_window
 

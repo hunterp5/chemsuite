@@ -50,11 +50,12 @@ from chemsuite.macromolecule.dock.box import PADDING, Box
 from chemsuite.macromolecule.structure.model import Structure
 from chemsuite.macromolecule.workspace.poses import MMGBSA
 
+from ..bridge import LigandRef
 from ..context import ViewerContext
-from ..ligand_refs import LigandRef, mol_in, refs_in
 from ..prepare.prepare_dialog import included_of, proteins, shown_protein, structure_of
 from ..row_scope import LinkedRowsChoice
 from ..tool import ccd, dialog_parent, macromolecule_workspace
+from ..viewer_ligands import mol_in, refs_in
 from . import dock, flexres, gbsa
 
 #: where the search box comes from

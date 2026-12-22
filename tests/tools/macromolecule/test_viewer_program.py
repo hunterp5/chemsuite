@@ -1,0 +1,201 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+
+"""The viewer as a program of its own, with a table beside it and without."""
+
+import subprocess
+import sys
+
+import pytest
+
+from chemsuite.app.widgets.dialogs import ask
+from chemsuite.tools.macromolecule import panes, session_files, tool
+from tests.gui import gui, viewer_context
+from tests.macromolecule.conftest import DATA as FILES
+
+pytestmark = gui
+
+
+@pytest.fixture
+def host(qtbot, tmp_path):
+    from chemsuite.app.shell.jobs import VIEWER, JobRunner
+    from chemsuite.tools.macromolecule.viewer_host import ViewerHost
+
+    runner = JobRunner(origin=VIEWER)
+    host = ViewerHost(runner)
+    window = host.open()
+    qtbot.waitExposed(window)
+    yield host
+    if host.program.front() is host.program.window:  # still open
+        host.program.window.may_close = lambda: True
+        host.program.window.close()
+    host.document.close()
+    runner.shutdown()
+
+
+def opened(host, qtbot, name="1atp.cif.gz") -> None:
+    before = len(host.store.assets)
+    session_files.open_files(host, [str(FILES / name)])
+    qtbot.waitUntil(lambda: len(host.store.assets) > before, timeout=20_000)
+
+
+def settled(host, qtbot) -> None:
+    qtbot.waitUntil(lambda: not host.jobs.runner.active_jobs, timeout=30_000)
+
+
+def test_it_works_with_no_table(host, qtbot) -> None:
+    opened(host, qtbot)
+    assert list(host.store.assets) == ["1ATP"] and host.document.is_modified
+    assert host.bridge.current() is None and not host.bridge.counts().all
+    assert session_files.rename_structure(host, "1ATP", "kinase")
+    assert tool.remove_protein(host, "1ATP") is not False
+    host.store.undo()
+    assert host.store.assets["1ATP"].name == "kinase"
+    for pane in panes.panes(host):
+        if pane.available:
+            pane.toggle()
+    settled(host, qtbot)
+
+
+def test_a_command_that_needs_the_table_says_so(host, monkeypatch, qtbot) -> None:
+    from chemsuite.tools.macromolecule.link import BridgeClosed
+    from chemsuite.tools.macromolecule.program import say_what_the_bridge_cannot
+
+    seen = []
+    monkeypatch.setattr(sys, "excepthook", lambda *args: seen.append(args[0]))
+    say_what_the_bridge_cannot(host)
+    with pytest.raises(BridgeClosed) as caught:
+        host.bridge.add_rows({"Name": ["x"]}, "Add")
+    sys.excepthook(caught.type, caught.value, caught.tb)
+    panel = host.find_panel(tool.TOOL_ID)
+    assert panel.status.text() == "No table is open beside the viewer" and not seen
+    sys.excepthook(KeyError, KeyError("x"), None)
+    assert seen == [KeyError]
+
+
+def test_closing_asks_first_and_may_be_refused(host, qtbot, monkeypatch) -> None:
+    opened(host, qtbot)
+    tool.show_surfaces(host)
+    window, ended = host.program.window, []
+    window.closed = lambda: ended.append(True)
+    answers = [ask.CANCEL, ask.DISCARD]
+    monkeypatch.setattr(ask, "save_changes", lambda *_a: answers.pop(0))
+    assert not window.close()
+    assert window.isVisible() and window.docks and list(host.store.assets) and not ended
+    assert window.close()
+    assert ended == [True] and not answers
+
+
+def test_a_session_brings_back_its_panes(host, qtbot, tmp_path) -> None:
+    opened(host, qtbot)
+    tool.show_surfaces(host)
+    tool.show_restraints(host)
+    assert session_files.save_session(host, tmp_path / "a.cspx")
+    before = [e["tool"] for e in host.program.panel_states()]
+    assert {tool.TOOL_ID, tool.SURFACES_ID, tool.RESTRAINTS_ID} <= set(before)
+    assert session_files.new_session(host)
+    assert not host.program.window.docks
+    session_files.open_files(host, [str(tmp_path / "a.cspx")])
+    qtbot.waitUntil(lambda: bool(host.store.assets), timeout=20_000)
+    qtbot.waitUntil(lambda: len(host.program.window.docks) == 2, timeout=5_000)
+    assert sorted(e["tool"] for e in host.program.panel_states()) == sorted(before)
+    settled(host, qtbot)
+    assert not host.document.is_modified
+
+
+def test_moving_a_pane_is_not_a_change_to_save(host, qtbot, tmp_path) -> None:
+    opened(host, qtbot)
+    settled(host, qtbot)
+    assert session_files.save_session(host, tmp_path / "a.cspx")
+    tool.show_surfaces(host)
+    host.program.window.resize(700, 500)
+    assert not host.document.is_modified
+
+
+def test_a_table_comes_and_goes(host, window, qtbot) -> None:
+    from chemsuite.app.document.tools import ToolContext
+    from chemsuite.tools.macromolecule.link import BridgeClosed
+    from chemsuite.tools.macromolecule.remote import near_table
+    from chemsuite.tools.macromolecule.table_host import TableBridge
+
+    rows, counted = [], []
+    host.bridge.watch_current(rows.append)
+    stop = host.bridge.watch_counts(lambda: counted.append(host.bridge.counts().all))
+    for _ in range(2):  # what is watched stays watched from one table to the next
+        rows.clear()
+        host.bridge.attach(near_table(TableBridge(ToolContext(window))))
+        there = len(window.workspace.table)
+        assert host.bridge.counts().all == there and counted[-1] == there
+        window.view.setCurrentIndex(window.view.model().index(1, 0))
+        assert rows and rows[-1] == host.bridge.current() is not None
+        host.bridge.detach()
+        assert rows[-1] is None and counted[-1] == 0
+        with pytest.raises(BridgeClosed):
+            host.bridge.show()
+    stop()
+    counted.clear()
+    host.bridge.attach(near_table(TableBridge(ToolContext(window))))
+    assert not counted
+
+
+def test_two_viewers_cannot_open_one_session(host, window, qtbot, tmp_path) -> None:
+    opened(host, qtbot)
+    assert session_files.save_session(host, tmp_path / "a.cspx")
+    other = viewer_context(window)
+    assert not session_files.save_session(other, tmp_path / "a.cspx")
+    assert other.document.path is None
+
+
+PROGRAM = """
+import sys
+from pathlib import Path
+from PySide6.QtCore import QTimer
+from chemsuite.macromolecule.ui import program as ui
+from chemsuite.tools.macromolecule import program
+
+def start(runner, files):
+    window = program.start(runner, files)
+    ticks = []
+    def look():
+        ticks.append(1)
+        done = bool(window.panel.session.displays)
+        if done or len(ticks) > 150:
+            bad = [m for m in sys.modules if m.startswith(("chemsuite.app.document",
+                   "chemsuite.app.table"))]
+            print("opened" if done else "timed out", runner.origin, bad, flush=True)
+            window.may_close = lambda: True
+            timer.stop()
+            window.close()
+    timer = QTimer(window)
+    timer.timeout.connect(look)
+    timer.start(100)
+    return window
+
+if __name__ == "__main__":
+    sys.exit(ui.run(sys.argv, start))
+"""
+
+
+def test_the_program_opens_a_file_and_ends_with_its_window(tmp_path, monkeypatch) -> None:
+    script = tmp_path / "viewer.py"
+    script.write_text(PROGRAM, encoding="utf-8")
+    monkeypatch.setenv("CHEMSUITE_LOG_DIR", str(tmp_path / "logs"))
+    found = subprocess.run([sys.executable, str(script), str(FILES / "1atp.cif.gz")],
+                           capture_output=True, text=True, timeout=90)  # fmt: skip
+    assert found.stdout.strip() == "opened viewer []", found.stdout + found.stderr
+    assert found.returncode == 0, found.stderr
+    assert (tmp_path / "logs" / "chemsuite-viewer.log").is_file()
+    assert not (tmp_path / "logs" / "chemsuite.log").exists()
