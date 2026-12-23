@@ -4319,6 +4319,8 @@ uses it.
 3. In the Protein Viewer's **Settings ▸ External**, set **OpenMM Python** to that environment's `python`
    and press **Test**. It reports the OpenMM, openmmforcefields and OpenFF versions and each
    platform a calculation can run on: **CUDA** on an NVIDIA graphics card, **OpenCL**, **CPU**.
+   OpenCL needs a graphics card with double precision, which Apple silicon lacks, so
+   calculations there run on the CPU.
 
 On an NVIDIA card, the environment's `cuda-version` must not be newer than the driver supports
 (`nvidia-smi` shows it); a mismatch leaves CUDA out of the Test result. On Windows, an

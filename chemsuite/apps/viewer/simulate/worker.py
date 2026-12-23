@@ -171,6 +171,12 @@ MOST_DEVICES = 8
 GPU_PLATFORMS = ("CUDA", "OpenCL")
 
 
+def _precision(name):
+    """The precision every context on platform *name* is made with. The probes ask for it too: a
+    GPU without double precision (Apple's) makes a default context but not a mixed one."""
+    return {"Precision": "mixed"} if name in GPU_PLATFORMS else {}
+
+
 def _device_name(platform, context):
     """The device *context* runs on, or "" for a platform that does not say."""
     for key in ("DeviceName", "OpenCLDeviceName", "CudaDeviceName"):
@@ -191,7 +197,7 @@ def _devices(platform):
         system.addParticle(1.0)
         try:
             context = openmm.Context(system, openmm.VerletIntegrator(0.001), platform,
-                                     {"DeviceIndex": str(index)})
+                                     {**_precision(platform.getName()), "DeviceIndex": str(index)})
         except openmm.OpenMMException:
             break
         found.append(_device_name(platform, context) or f"device {index}")
@@ -214,7 +220,8 @@ def platforms():
         system = openmm.System()
         system.addParticle(1.0)
         try:
-            context = openmm.Context(system, openmm.VerletIntegrator(0.001), platform)
+            context = openmm.Context(system, openmm.VerletIntegrator(0.001), platform,
+                                     _precision(name))
         except openmm.OpenMMException as err:
             found.append([name, False, str(err).splitlines()[0][:200], []])
             continue
@@ -509,7 +516,7 @@ def _platform(name, device=-1):
     else:
         chosen = next(p for p in PREFERRED if p in working)
     platform = openmm.Platform.getPlatformByName(chosen)
-    properties = {"Precision": "mixed"} if chosen in GPU_PLATFORMS else {}
+    properties = _precision(chosen)
     if chosen in GPU_PLATFORMS and int(device) >= 0:
         properties["DeviceIndex"] = str(int(device))
     return platform, properties
