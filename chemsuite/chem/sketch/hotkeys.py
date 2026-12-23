@@ -38,7 +38,7 @@ from dataclasses import dataclass, replace
 
 from chemsuite.chem.sketch import abbrev, edits, geometry, templates
 from chemsuite.chem.sketch.edits import Change
-from chemsuite.chem.sketch.model import MAX_RGROUP, Order, Sketch, Stereo, next_rgroup
+from chemsuite.chem.sketch.model import MAX_RGROUP, Look, Order, Sketch, Stereo, next_rgroup
 from chemsuite.chem.sketch.templates import Template
 
 Point = tuple[float, float]
@@ -377,6 +377,15 @@ def _stereo(stereo: Stereo) -> Callable[[Change, int], int]:
     return action
 
 
+def _look(look: Look, order: Order = Order.SINGLE) -> Callable[[Change, int], int]:
+    def action(change: Change, bid: int) -> int:
+        bond = change.sketch.bonds[bid]
+        change.set_bond(bid, replace(bond, order=order, stereo=Stereo.NONE, look=look))
+        return bid
+
+    return action
+
+
 def _fuse(template: Template) -> Callable[[Change, int], int]:
     def action(change: Change, bid: int) -> int:
         templates.on_bond(change, template, bid)
@@ -427,6 +436,10 @@ BONDS = (
     Key("w", "Wedged; again to turn it round", _stereo(Stereo.WEDGE)),
     Key("h", "Hashed; again to turn it round", _stereo(Stereo.HASH)),
     Key("y", "Wavy", _stereo(Stereo.EITHER)),
+    Key("b", "Bold", _look(Look.BOLD)),
+    Key("B", "Bold double", _look(Look.BOLD, Order.DOUBLE)),
+    Key("d", "Dashed", _look(Look.DASHED)),
+    Key("H", "Hashed, not a wedge", _look(Look.HASHED)),
     Key("a", "Fuse benzene", _fuse(templates.BENZENE)),
     Key("z", "Fuse cyclopentadiene", cyclopentadiene),
     Key("v", "Fuse cyclopropane", _fuse(templates.ring(3))),
@@ -448,8 +461,7 @@ BOND_KEYS = {k: key for key in BONDS for k in key.keys}
 #: change the tool as a key with no meaning over an atom or bond does.
 NOT_HERE_ATOM = {"j": "a cyclopentadienyl ligand", "J": "an arene ligand", "`": "an atom number"}
 NOT_HERE_BOND = {
-    "d": "a dashed bond", "D": "a dashed double bond", "b": "a bold bond",
-    "B": "a bold double bond", "H": "a hashed bond without a wedge",
+    "D": "a dashed double bond",
     "l": "the side of a double bond", "c": "the side of a double bond",
     "r": "the side of a double bond", "f": "which bond is in front",
 }  # fmt: skip

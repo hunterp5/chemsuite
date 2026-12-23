@@ -350,7 +350,7 @@ class SketchCanvas(QWidget):
 
     def stereo_label_positions(self) -> list[tuple[str, QPointF]]:
         """(text, screen position) of each R/S and E/Z label shown."""
-        return painting.stereo_label_positions(self)
+        return [(text, self.to_screen(at)) for text, at in painting.stereo_labels(self)]
 
     # -- input -------------------------------------------------------------------------------
 

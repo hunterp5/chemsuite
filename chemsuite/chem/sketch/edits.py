@@ -37,6 +37,7 @@ from chemsuite.chem.sketch.model import (
     Atom,
     Bond,
     Group,
+    Look,
     Order,
     Plus,
     SGroup,
@@ -200,7 +201,8 @@ class Change:
         """A bond from ``a`` to ``b``; an existing bond between them is changed instead."""
         existing = self.sketch.bond_between(a, b)
         if existing is not None:
-            self._step("bond", existing, Bond(a, b, order, stereo))
+            color = self.sketch.bonds[existing].color
+            self._step("bond", existing, Bond(a, b, order, stereo, color=color))
             return existing
         bid = self.sketch.new_id()
         self._step("bond", bid, Bond(a, b, order, stereo))
@@ -408,12 +410,13 @@ def click_bond(change: Change, bid: int, order: Order, stereo: Stereo = Stereo.N
         return
     if order is Order.SINGLE and stereo is Stereo.NONE and bond.is_plain:
         order = PLAIN_CYCLE[(PLAIN_CYCLE.index(bond.order) + 1) % len(PLAIN_CYCLE)]
-    change.set_bond(bid, replace(bond, order=order, stereo=stereo))
+    change.set_bond(bid, replace(bond, order=order, stereo=stereo, look=Look.PLAIN))
 
 
 def set_bond_order(change: Change, bid: int, order: Order) -> None:
     """A hover key over a bond: that order, without a wedge."""
-    change.set_bond(bid, replace(change.sketch.bonds[bid], order=order, stereo=Stereo.NONE))
+    bond = change.sketch.bonds[bid]
+    change.set_bond(bid, replace(bond, order=order, stereo=Stereo.NONE, look=Look.PLAIN))
 
 
 #: Labels that are an element with an isotope.
@@ -501,8 +504,7 @@ def insert(change: Change, other: Sketch) -> list[int]:
     for old, bond in other.bonds.items():
         bid = change.add_bond(mapping[bond.begin], mapping[bond.end], bond.order, bond.stereo)
         bonds[old] = bid
-        if bond.topology:
-            change.set_bond(bid, replace(change.sketch.bonds[bid], topology=bond.topology))
+        change.set_bond(bid, replace(bond, begin=mapping[bond.begin], end=mapping[bond.end]))
     for arrow in other.arrows.values():
         change.add_arrow(arrow)
     for plus in other.pluses.values():
@@ -712,7 +714,7 @@ def set_bond_query(change: Change, bid: int, order: Order | None = None, topolog
     """Make a bond a query: a CTfile query order (any, single or double …) and/or a ring or
     chain restriction. Wedges go, since a query bond has no fixed order."""
     bond = change.sketch.bonds[bid]
-    new = replace(bond, order=order or bond.order, stereo=Stereo.NONE)
+    new = replace(bond, order=order or bond.order, stereo=Stereo.NONE, look=Look.PLAIN)
     if topology is not None:
         new = replace(new, topology=topology)
     change.set_bond(bid, new)
@@ -724,3 +726,66 @@ def set_attach(change: Change, atoms: Iterable[int], value: int) -> None:
         atom = change.sketch.atoms.get(aid)
         if atom is not None:
             change.set_atom(aid, replace(atom, attach=value))
+
+
+# -- lining up ----------------------------------------------------------------------------------
+
+Box = tuple[float, float, float, float]
+
+
+def pieces(
+    sketch: Sketch, atoms: Iterable[int], objects: Iterable[int] = ()
+) -> list[tuple[set[int], set[int], Box]]:
+    """What Align and Distribute move: each molecule with an atom among *atoms*, whole, and each
+    arrow and plus sign, as (atoms, objects, box)."""
+    out: list[tuple[set[int], set[int], Box]] = []
+    left = set(atoms)
+    while left:
+        part = sketch.fragment(min(left))
+        left -= part
+        out.append((part, set(), subset(sketch, part).bounds()))
+    out += [(set(), {oid}, subset(sketch, (), [oid]).bounds()) for oid in sorted(objects)]
+    return out
+
+
+#: Align: title -> (axis, which part of a box is lined up: 0 low, 0.5 middle, 1 high)
+ALIGN = {
+    "Left Edges": (0, 0.0), "Centers, Side to Side": (0, 0.5), "Right Edges": (0, 1.0),
+    "Top Edges": (1, 1.0), "Middles, Up and Down": (1, 0.5), "Bottom Edges": (1, 0.0),
+}  # fmt: skip
+
+
+def align(
+    change: Change, atoms: Iterable[int], objects: Iterable[int], axis: int, part: float
+) -> None:
+    """Line molecules, arrows and plus signs up: the edges with the outermost of them, middles
+    with the middle of them all."""
+    found = pieces(change.sketch, atoms, objects)
+    if len(found) < 2:
+        return
+    low = min(box[axis] for *_, box in found)
+    high = max(box[axis + 2] for *_, box in found)
+    target = low + (high - low) * part
+    for held, others, box in found:
+        _shift(change, held, others, axis, target - box[axis] - (box[axis + 2] - box[axis]) * part)
+
+
+def distribute(change: Change, atoms: Iterable[int], objects: Iterable[int], axis: int) -> None:
+    """Make the gaps between them equal; the outermost two stay where they are."""
+    found = sorted(pieces(change.sketch, atoms, objects), key=lambda f: f[2][axis] + f[2][axis + 2])
+    if len(found) < 3:
+        return
+    sizes = [box[axis + 2] - box[axis] for *_, box in found]
+    first, last = found[0][2], found[-1][2]
+    gap = (last[axis + 2] - first[axis] - sum(sizes)) / (len(found) - 1)
+    at = first[axis]
+    for (held, others, box), size in zip(found, sizes, strict=True):
+        _shift(change, held, others, axis, at - box[axis])
+        at += size + gap
+
+
+def _shift(change: Change, atoms: set[int], objects: set[int], axis: int, by: float) -> None:
+    if abs(by) > 1e-9:
+        dx, dy = (by, 0.0) if axis == 0 else (0.0, by)
+        move(change, atoms, dx, dy, merge=False)
+        move_objects(change, objects, dx, dy)

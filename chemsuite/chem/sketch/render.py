@@ -26,11 +26,16 @@ side, and otherwise the two lines are centred.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 from chemsuite.chem.sketch import geometry, sgroups
-from chemsuite.chem.sketch.model import Arrow, ArrowKind, Group, Order, Sketch, Stereo
+from chemsuite.chem.sketch.model import Arrow, ArrowKind, Group, Look, Order, Sketch, Stereo
 from chemsuite.chem.sketch.valence import Report
+
+if TYPE_CHECKING:
+    from chemsuite.chem.sketch.style import Style
 
 Point = tuple[float, float]
 
@@ -43,6 +48,30 @@ HASH_STEP = 0.11
 DATIVE_HEAD = 0.24  # length of a dative bond's arrowhead
 #: Radius around a labelled atom that bonds stop short of.
 LABEL_GAP = 0.24
+BOLD_WIDTH = 0.14
+
+
+@dataclass(frozen=True)
+class Proportions:
+    """Sizes in bond lengths. The defaults are the canvas's own, made for reading on a screen;
+    :meth:`of` gives a printed style's."""
+
+    double: float = DOUBLE_OFFSET
+    triple: float = TRIPLE_OFFSET
+    wedge: float = WEDGE_WIDTH
+    hash: float = HASH_STEP
+    bold: float = BOLD_WIDTH
+    margin: float = 0.0  # between a measured label and the bonds that stop at it
+
+    @classmethod
+    def of(cls, style: Style) -> Proportions:
+        apart = style.spacing / 100
+        return cls(apart, apart, style.wedge / style.bond, style.hash / style.bond,
+                   style.bold / style.bond, style.margin / style.bond)  # fmt: skip
+
+
+SCREEN = Proportions()
+Rect = tuple[float, float, float, float]
 
 
 @dataclass(frozen=True)
@@ -51,6 +80,7 @@ class Line:
     b: Point
     bond: int
     dashed: bool = False
+    bold: bool = False
 
 
 @dataclass(frozen=True)
@@ -82,6 +112,7 @@ class Label:
     centre: int
     symbol: str
     problem: str = ""
+    color: str = ""
 
 
 @dataclass
@@ -101,10 +132,13 @@ class Scene:
     maps: list[tuple[int, Point, str]] = field(default_factory=list)
     #: polymer brackets as plain strokes
     brackets: list[tuple[Point, Point]] = field(default_factory=list)
+    #: bonds the user gave a color: bond -> "#rrggbb"
+    colors: dict[int, str] = field(default_factory=dict)
 
 
 #: Tags on query bonds (Ketcher and ChemDraw label these bonds in the same spirit).
 QUERY_TAGS = {
+    Order.ANY: "Any",  # a dashed line alone may be only a style
     Order.SINGLE_OR_DOUBLE: "S/D",
     Order.SINGLE_OR_AROMATIC: "S/A",
     Order.DOUBLE_OR_AROMATIC: "D/A",
@@ -189,8 +223,17 @@ def group_runs(sketch: Sketch, group: Group) -> tuple[list[tuple[str, str]], int
     return [r for r in runs if r[0]], 0
 
 
-def build(sketch: Sketch, report: Report) -> Scene:  # noqa: C901 - one branch per drawn element
+def build(  # noqa: C901 - one branch per drawn element
+    sketch: Sketch,
+    report: Report,
+    sizes: Proportions = SCREEN,
+    measure: Callable[[Label], list[Rect]] | None = None,
+) -> Scene:
+    """What to draw. With *measure*, which gives the boxes (left, bottom, right, top) a label's
+    letters fill, bonds stop ``sizes.margin`` short of the letters themselves; without it, at a
+    fixed distance from the atom."""
     scene = Scene(problems=dict(report.problems))
+    scene.colors = {bid: b.color for bid, b in sketch.bonds.items() if b.color}
     hidden = sketch.hidden_atoms()
     labelled = {aid for aid in sketch.atoms if shows_label(sketch, aid)}
     labelled |= set(report.problems)
@@ -199,7 +242,8 @@ def build(sketch: Sketch, report: Report) -> Scene:  # noqa: C901 - one branch p
     for aid, group in contracted.items():
         problem = next((report.problems[a] for a in group.atoms if a in report.problems), "")
         runs, centre = group_runs(sketch, group)
-        scene.labels[aid] = Label(aid, sketch.atoms[aid].pos, tuple(runs), centre, "C", problem)
+        here = sketch.atoms[aid]
+        scene.labels[aid] = Label(aid, here.pos, tuple(runs), centre, "C", problem, here.color)
         labelled.add(aid)
     for aid in labelled - set(contracted):
         runs, centre = label_runs(sketch, aid, report.hydrogens.get(aid, 0))
@@ -210,7 +254,9 @@ def build(sketch: Sketch, report: Report) -> Scene:  # noqa: C901 - one branch p
             centre,
             sketch.atoms[aid].symbol,
             report.problems.get(aid, ""),
+            sketch.atoms[aid].color,
         )
+    boxes = _boxes(scene, measure, sizes.margin) if measure is not None else None
     rings = geometry.ring_centres(sketch)
     for bid, bond in sketch.bonds.items():
         if bond.begin in hidden or bond.end in hidden:
@@ -218,7 +264,15 @@ def build(sketch: Sketch, report: Report) -> Scene:  # noqa: C901 - one branch p
         a, b = sketch.atoms[bond.begin].pos, sketch.atoms[bond.end].pos
         if math.dist(a, b) < 1e-6:
             continue
-        p, q = _trim(a, b, bond.begin in labelled, bond.end in labelled)
+        ends = (bond.begin, bond.end)
+
+        def beside(d: float, a=a, b=b, ends=ends) -> tuple[Point, Point]:
+            """The bond's line moved *d* to its left, stopping short of the labels."""
+            if boxes is None:
+                return _offset(*_trim(a, b, ends[0] in labelled, ends[1] in labelled), d)
+            return _clear(*_offset(a, b, d), boxes.get(ends[0], ()), boxes.get(ends[1], ()))
+
+        p, q = beside(0.0)
         tag = " ".join(t for t in (QUERY_TAGS.get(bond.order, ""),
                                    TOPOLOGY_TAGS.get(bond.topology, "")) if t)  # fmt: skip
         if tag:
@@ -234,31 +288,36 @@ def build(sketch: Sketch, report: Report) -> Scene:  # noqa: C901 - one branch p
             scene.lines.append(Line(p, mid, bid))
             scene.wedges.append(head)
         elif bond.stereo is Stereo.WEDGE and bond.order is Order.SINGLE:
-            scene.wedges.append(_wedge(p, q, bid))
+            scene.wedges.append(_wedge(p, q, bid, sizes.wedge))
         elif bond.stereo is Stereo.HASH and bond.order is Order.SINGLE:
-            scene.lines.extend(_hashes(p, q, bid))
+            scene.lines.extend(_hashes(p, q, bid, sizes.wedge, sizes.hash))
         elif bond.stereo is Stereo.EITHER and bond.order is Order.SINGLE:
             scene.wavy.append(Wavy(_wave(p, q), bid))
+        elif bond.order is Order.SINGLE and bond.look is Look.HASHED:
+            scene.lines.extend(_hashes(p, q, bid, sizes.bold, sizes.hash, even=True))
         elif bond.order is Order.SINGLE:
-            scene.lines.append(Line(p, q, bid))
+            dashed, bold = bond.look is Look.DASHED, bond.look is Look.BOLD
+            scene.lines.append(Line(p, q, bid, dashed=dashed, bold=bold))
         elif bond.order is Order.TRIPLE:
             scene.lines.append(Line(p, q, bid))
             for side in (1, -1):
-                scene.lines.append(Line(*_offset(p, q, side * TRIPLE_OFFSET), bid))
+                scene.lines.append(Line(*beside(side * sizes.triple), bid))
         elif bond.order is Order.DOUBLE and bond.stereo is Stereo.EITHER:
             # unknown E/Z: the two lines cross (CTfile bond stereo 3, as ChemDraw draws it)
-            a1, b1 = _offset(p, q, DOUBLE_OFFSET / 2)
-            a2, b2 = _offset(p, q, -DOUBLE_OFFSET / 2)
+            a1, b1 = beside(sizes.double / 2)
+            a2, b2 = beside(-sizes.double / 2)
             scene.lines.extend((Line(a1, b2, bid), Line(a2, b1, bid)))
         else:
             side = _double_side(sketch, bid, rings)
             dashed = bond.order is Order.AROMATIC
+            bold = bond.look is Look.BOLD and not dashed
             if side == 0:
                 for s in (1, -1):
-                    scene.lines.append(Line(*_offset(p, q, s * DOUBLE_OFFSET / 2), bid))
+                    line = beside(s * sizes.double / 2)
+                    scene.lines.append(Line(*line, bid, bold=bold and s > 0))
             else:
-                scene.lines.append(Line(p, q, bid))
-                inner = _offset(p, q, side * DOUBLE_OFFSET)
+                scene.lines.append(Line(p, q, bid, bold=bold))
+                inner = beside(side * sizes.double)
                 trim_a = 0.0 if bond.begin in labelled else INNER_TRIM
                 trim_b = 0.0 if bond.end in labelled else INNER_TRIM
                 scene.lines.append(Line(*_shorten(*inner, trim_a, trim_b), bid, dashed=dashed))
@@ -404,6 +463,45 @@ def _trim(a: Point, b: Point, cut_a: bool, cut_b: bool) -> tuple[Point, Point]:
     return _shorten(a, b, ca, cb)
 
 
+def _boxes(scene: Scene, measure, margin: float) -> dict[int, list[Rect]]:
+    """Atom -> its label's letter boxes, *margin* wider all round."""
+    return {
+        aid: [(x0 - margin, y0 - margin, x1 + margin, y1 + margin)
+              for x0, y0, x1, y1 in measure(label)]
+        for aid, label in scene.labels.items()
+    }  # fmt: skip
+
+
+def _clear(a: Point, b: Point, at_a, at_b) -> tuple[Point, Point]:
+    """The part of a-b outside the boxes at each end. Between two labels too close for that, a
+    quarter of the bond is still drawn, in the middle of what the labels leave."""
+    length = math.dist(a, b)
+    start = max((_leaves(a, b, box) for box in at_a), default=0.0)
+    stop = max((_leaves(b, a, box) for box in at_b), default=0.0)
+    if start + stop > 0.75:
+        start, stop = (0.75 * part / (start + stop) for part in (start, stop))
+    return _shorten(a, b, start * length, stop * length)
+
+
+def _leaves(a: Point, b: Point, box: Rect) -> float:
+    """How far along a-b (0 to 1) the line leaves *box*; 0 when it never enters it."""
+    enters, leaves = 0.0, 1.0
+    for k in (0, 1):
+        way = b[k] - a[k]
+        if abs(way) < 1e-9:
+            if not box[k] < a[k] < box[k + 2]:
+                return 0.0
+            continue
+        near, far = sorted(((box[k] - a[k]) / way, (box[k + 2] - a[k]) / way))
+        enters, leaves = max(enters, near), min(leaves, far)
+    return leaves if leaves > enters else 0.0
+
+
+def crosses(a: Point, b: Point, box: Rect) -> bool:
+    """Whether the line a-b goes through *box*."""
+    return _leaves(a, b, box) > 0
+
+
 def _shorten(a: Point, b: Point, from_a: float, from_b: float) -> tuple[Point, Point]:
     length = math.dist(a, b)
     ux, uy = (b[0] - a[0]) / length, (b[1] - a[1]) / length
@@ -448,19 +546,22 @@ def _dative_head(tail: Point, head: Point, bid: int) -> Wedge:
     return Wedge(head, ((x - uy * half, y + ux * half), (x + uy * half, y - ux * half)), bid)
 
 
-def _wedge(tip: Point, end: Point, bid: int) -> Wedge:
-    base = _offset(tip, end, WEDGE_WIDTH / 2)[1], _offset(tip, end, -WEDGE_WIDTH / 2)[1]
+def _wedge(tip: Point, end: Point, bid: int, width: float) -> Wedge:
+    base = _offset(tip, end, width / 2)[1], _offset(tip, end, -width / 2)[1]
     return Wedge(tip, base, bid)
 
 
-def _hashes(tip: Point, end: Point, bid: int) -> list[Line]:
+def _hashes(
+    tip: Point, end: Point, bid: int, width: float, step: float, even: bool = False
+) -> list[Line]:
+    """Hashes across a bond, widening from *tip* unless *even*."""
     length = math.dist(tip, end)
-    count = max(3, int(length / HASH_STEP))
+    count = max(3, int(length / step))
     lines = []
     for i in range(1, count + 1):
         t = i / count
         centre = (tip[0] + (end[0] - tip[0]) * t, tip[1] + (end[1] - tip[1]) * t)
-        half = WEDGE_WIDTH / 2 * t
+        half = width / 2 * (1 if even else t)
         a, b = _offset(tip, end, half), _offset(tip, end, -half)
         da = (a[0][0] - tip[0], a[0][1] - tip[1])
         db = (b[0][0] - tip[0], b[0][1] - tip[1])

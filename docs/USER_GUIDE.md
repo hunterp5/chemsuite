@@ -662,13 +662,14 @@ Opened by double-clicking a structure cell, F2, **Add Compound…**,
 **Draw…** in the structure fields of Structure Search and Similarity Search, or
 blank with **Chemistry ▸ Sketcher…**.
 
-Every sketcher window has three menus instead of buttons:
+Every sketcher window has four menus instead of buttons:
 
 - **File:** **Open…** (Ctrl/⌘+O) replaces the drawing with the one in a file: ChemDraw (.cdx
   or .cdxml), molfile, SD file, RXN file or SMILES. Of a file with several structures it takes
   the first and says so; Undo brings the old drawing back. **Save…** (Ctrl/⌘+S) writes the
   drawing to a file: an MDL Molfile (.mol), SD file (.sdf) or SMILES (.smi), or for a reaction
   an RXN file (.rxn) or reaction SMILES, and either as ChemDraw (.cdx or .cdxml).
+  **Export Image…** saves a picture for a paper or a slide (see below).
   Then the window's own action (Ctrl/⌘+Enter): **Done** gives the drawing back to the cell or
   field it came from and closes the window; **Add** (Add Compound) adds it as a new row; and
   in the Sketcher opened from Chemistry, **Add to Table** adds it as a new, selected row and
@@ -677,7 +678,10 @@ Every sketcher window has three menus instead of buttons:
 - **Edit:** the main window's Edit items for the drawing: Undo, Redo, Cut, Copy, Paste,
   Select All, Invert Selection (Ctrl/⌘+I), Clear Selection and Delete Selection. **Copy as
   Image** copies the selection, or the whole drawing, as a picture on white for slides and
-  documents.
+  documents, at 300 dpi and in the style last used in Export Image.
+- **Object:** how what is selected is drawn: **Bond Style** (plain, bold, dashed or hashed),
+  **Color** (of everything when nothing is selected), **Align** and **Distribute**. The last two
+  move whole molecules, arrows and plus signs: Align needs two of them, Distribute three.
 - **Help:** **Shortcuts and Hotkeys** lists every key.
 
 Drawing tools are along the top, elements down the left and rings along the bottom. Done,
@@ -725,11 +729,12 @@ pointer) lists them all, with a field to find one, and stays open beside the dra
 |---|---|
 | `1` `2` `3` | Set the order |
 | `w` `h` `y` | Wedged, hashed, wavy; `w` or `h` again turns it round |
+| `b` / Shift+`b` / `d` / Shift+`h` | Bold, bold double, dashed, hashed without a wedge |
 | `a` / `z` | Fuse a benzene / a cyclopentadiene |
 | `v`, `4` to `8` | Fuse a ring of 3, or of 4 to 8 |
 | `9` / `0` | Fuse a cyclohexane chair, either way round |
 
-Delete or Backspace erases the atom or bond. ChemDraw's keys for bold and dashed bonds, the side
+Delete or Backspace erases the atom or bond. ChemDraw's keys for a dashed double bond, the side
 of a double bond, which bond is in front, ring ligands and atom numbers only say that the
 sketcher cannot draw them.
 
@@ -751,6 +756,31 @@ and Alt with the up and down arrows turns it by 15°, with left and right by 1°
 With nothing marked, keys choose a tool: `x` or `1` a single bond, `2` `3` the others, Shift+`x`
 the chain, an element's letter that element, `j` benzene, and `t` steps through the rings.
 Space or Esc returns to Select.
+
+**Colors and bond styles.** Color and Bond Style are on the right-click menu of an atom or bond as
+well as in the Object menu. They say nothing about the chemistry: a dashed bond is still a single
+bond (an any-bond query is tagged *Any*), and Bond Style leaves wedges and wavy bonds alone. Pictures, ChemDraw files and copies within the
+sketcher keep them. The table, molfiles and SMILES do not, and the line under the drawing says
+so.
+
+**Export Image.** File ▸ **Export Image…** saves the selection, or the whole drawing, at its
+printed size as SVG, PDF or PNG (300, 600 or 1200 dpi, on white or transparent). The preview shows
+the result, and **Printed Size** how large it is on paper: place it in a document at 100%.
+
+| Style | Bond | Line | Bold | Margin | Hash spacing | Bond spacing | Labels |
+|---|---|---|---|---|---|---|---|
+| ACS 1996 | 14.4 pt | 0.6 pt | 2 pt | 1.6 pt | 2.5 pt | 18% | 10 pt |
+| RSC | 0.43 cm | 0.016 cm | 0.056 cm | 0.044 cm | 0.062 cm | 20% | 9 pt |
+| Science of Synthesis | 17 pt | 0.8 pt | 2 pt | 2.25 pt | 2.5 pt | 18% | 10 pt |
+| Slide | 30 pt | 1.6 pt | 4 pt | 2 pt | 2.7 pt | 15% | 12 pt |
+
+These are the sizes of ChemDraw 21's style sheets; check a journal's current instructions. Change
+any of them under **Sizes** for a style of your own (Custom), which is remembered until you export in another. The wide end of
+a wedge is 1.5 times the bold width. **Atom Labels** are black, or in their elements' colors;
+colors you gave yourself are kept either way. Letters are Arial (or Helvetica) as outlines, so the
+picture looks the same everywhere, but its text cannot be edited. R/S and E/Z labels are in the
+picture when they are shown in the drawing. The drawing on the screen keeps its own sizes, made
+for reading.
 
 **Template library.** Shift+T, or the last button of the ring bar, opens 64 ring systems a
 medicinal chemist draws daily: aromatic and saturated heterocycles (pyridine to tetrazole,

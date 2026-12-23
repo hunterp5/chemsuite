@@ -13,9 +13,9 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Every sketcher window's menu bar: File (Open…, Save…, the window's own action such as
-Done or Add to Table, and Close), Edit, the main window's Edit items for the drawing, and Help,
-the shortcut sheet.
+"""Every sketcher window's menu bar: File (Open…, Save…, Export Image…, the window's own action such
+as Done or Add to Table, and Close), Edit, the main window's Edit items for the drawing, Object
+(bond styles, color, lining up) and Help, the shortcut sheet.
 
 The canvas already handles the Edit keys itself (Delete erases what the pointer is over), so
 those shortcuts are shown in the menu but act only while the menu is open."""
@@ -29,7 +29,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import QFileDialog, QMenu, QMenuBar, QWidget
 
-from chemsuite.apps.table.sketcher import clipboard
+from chemsuite.apps.table.sketcher import clipboard, object_menu
 from chemsuite.apps.table.sketcher.canvas import SketchCanvas
 from chemsuite.chem.sketch import convert, files, reaction
 from chemsuite.ui.shell import ask
@@ -105,6 +105,19 @@ def open_drawing(parent: QWidget, canvas: SketchCanvas, path: str = "") -> bool:
     return True
 
 
+def export_image(parent: QWidget, canvas: SketchCanvas):
+    """The Export Image dialog, for the selection or the whole drawing."""
+    from chemsuite.apps.table.sketcher.image_dialog import ImageDialog
+
+    if canvas.sketch.is_empty():
+        return None
+    canvas.cancel_preview()
+    dialog = ImageDialog(parent, canvas)
+    dialog.finished.connect(lambda _r: dialog.deleteLater())
+    dialog.open()
+    return dialog
+
+
 def build(
     parent: QWidget,
     canvas: SketchCanvas,
@@ -133,6 +146,8 @@ def build(
     file_menu = bar.addMenu("&File")
     action(file_menu, "&Open…", lambda: open_drawing(parent, canvas), key.Open)
     save = action(file_menu, "&Save…", lambda: save_drawing(parent, canvas), key.Save)
+    picture = action(file_menu, "Export &Image…", lambda: export_image(parent, canvas))
+    file_menu.aboutToShow.connect(lambda: picture.setEnabled(not canvas.sketch.is_empty()))
     finished = action(file_menu, done_text, done, "Ctrl+Return")
     file_menu.addSeparator()
     action(file_menu, "&Close", close, key.Close)
@@ -151,6 +166,10 @@ def build(
     action(edit, "Invert Selection", lambda: invert_selection(canvas), "Ctrl+I")
     action(edit, "Clear Selection", canvas.clear_selection, "Ctrl+Shift+A", shown_only=True)
     action(edit, "&Delete Selection", canvas.erase_selection, key.Delete, shown_only=True)
+
+    objects = bar.addMenu("&Object")
+    objects.aboutToShow.connect(lambda: object_menu.fill(canvas, objects))
+    object_menu.fill(canvas, objects)
 
     help_menu = bar.addMenu("&Help")
     action(help_menu, "&Shortcuts and Hotkeys", shortcuts, key.HelpContents)

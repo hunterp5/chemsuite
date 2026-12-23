@@ -36,7 +36,7 @@ from chemsuite.apps.table.sketcher import menus as sketch_menus
 from chemsuite.apps.table.sketcher.canvas import SketchCanvas
 from chemsuite.apps.table.sketcher.shortcuts import ShortcutSheet
 from chemsuite.apps.table.sketcher.toolbar import SketchToolBar
-from chemsuite.chem.sketch import convert, losses, reaction
+from chemsuite.chem.sketch import convert, losses, reaction, style
 from chemsuite.chem.sketch.edits import History
 from chemsuite.chem.sketch.model import Sketch
 from chemsuite.ui.shell.warning_label import WarningLabel
@@ -174,6 +174,12 @@ class SketcherDialog(QDialog):
             warnings.append(
                 "The sketcher cannot hold everything in this structure. Any change you make here "
                 f"also removes: {', '.join(self.lost)}."
+            )
+        unkept = style.lost(self.canvas.sketch)
+        if report.valid and unkept:
+            kinds = " or ".join(unkept)
+            warnings.append(
+                f"The table does not keep {kinds}: export an image or save a ChemDraw file."
             )
         if warnings:
             self._show_message("\n".join(warnings))

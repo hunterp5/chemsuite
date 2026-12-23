@@ -988,7 +988,7 @@ def test_copy_as_image_is_dark_ink_on_white_and_holds_the_whole_drawing(dialog):
     edge += [image.pixelColor(x, y).lightness() for y in range(h) for x in (0, w - 1)]
     assert min(edge) == 255  # nothing is cut off
     near = [image.pixelColor(x, y).lightness() for y in range(h) for x in range(w // 20)]
-    assert min(near) < 200  # and no wide empty margin is left (a line tip may be half a pixel)
+    assert min(near) < 128  # and no wide empty margin is left
     ink = [image.pixelColor(x, y).lightness() for x in range(0, w, 2) for y in range(0, h, 2)]
     assert min(ink) < 60
 
@@ -1221,8 +1221,8 @@ def test_a_key_for_what_cannot_be_drawn_says_so_and_keeps_the_tool(dialog):
     a, b = (atom.pos for atom in canvas.sketch.atoms.values())
     hover(canvas, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
     tool = canvas.tool
-    key(canvas, "b")
-    assert canvas.tool is tool and "bold bond" in dialog.info.text()
+    key(canvas, "f")
+    assert canvas.tool is tool and "which bond is in front" in dialog.info.text()
 
 
 def test_equals_lists_the_abbreviations_and_typing_goes_on_after_one(dialog, qapp):

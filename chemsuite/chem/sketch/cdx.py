@@ -79,6 +79,7 @@ _PROPERTIES: dict[int, tuple[str, str, int, dict[int, str]]] = {
     0x0204: ("BoundingBox", "rect", 16, {}),
     0x0207: ("Head3D", "point3", 12, {}),
     0x0208: ("Tail3D", "point3", 12, {}),
+    0x0301: ("color", "id", 4, {}),
     0x0400: ("NodeType", "int", 2, _names(*NODE_TYPES)),
     0x0402: ("Element", "int", 2, {}),
     0x0403: ("ElementList", "elements", 0, {}),
@@ -170,6 +171,7 @@ _PROPERTIES: dict[int, tuple[str, str, int, dict[int, str]]] = {
 _NUMBERS = {row[0]: tag for tag, row in _PROPERTIES.items()}
 _SUPERSEDED = 0x0012
 _FONT_TABLE = 0x0100
+_COLOR_TABLE = 0x0300  # a count, then red, green and blue of each, 0 to 65535
 _LABEL_STYLE, _CAPTION_STYLE = 0x080A, 0x080B
 _TEXT, _UTF8 = 0x0700, 0x0709
 
@@ -237,6 +239,13 @@ def _read_property(element: ET.Element, tag: int, raw: bytes) -> None:
         return
     if tag == _SUPERSEDED and len(raw) == 4:
         element.set("SupersededBy", str(int.from_bytes(raw, "little")))
+        return
+    if tag == _COLOR_TABLE:
+        table = ET.SubElement(element, "colortable")
+        for at in range(2, len(raw) - 5, 6):
+            rgb = struct.unpack_from("<3H", raw, at)
+            parts = {c: f"{v / 65535:.4f}" for c, v in zip("rgb", rgb, strict=True)}
+            ET.SubElement(table, "color", parts)
         return
     row = _PROPERTIES.get(tag)
     if row is None:
@@ -345,6 +354,13 @@ def _write_object(out: bytearray, element: ET.Element) -> None:
         body = struct.pack("<HH", 1, len(rows))  # 1: numbered as on Windows
         body += b"".join(struct.pack("<HHH", i, 1252, len(name)) + name for i, name in rows)
         _property(out, _FONT_TABLE, body)
+    colors = element.find("colortable")
+    if colors is not None:
+        body = struct.pack("<H", len(colors))
+        for entry in colors:
+            rgb = (round(float(entry.get(c, "0")) * 65535) for c in "rgb")
+            body += struct.pack("<3H", *rgb)
+        _property(out, _COLOR_TABLE, body)
     for tag, prefix in ((_LABEL_STYLE, "Label"), (_CAPTION_STYLE, "Caption")):
         if element.get(f"{prefix}Font"):
             font, face = (int(element.get(prefix + k, "0")) for k in ("Font", "Face"))

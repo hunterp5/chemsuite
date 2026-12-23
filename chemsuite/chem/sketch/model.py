@@ -79,6 +79,15 @@ class Stereo(Enum):
     EITHER = 4  # wavy single bond, or crossed double bond: unknown configuration
 
 
+class Look(Enum):
+    """How a bond that is not a wedge is drawn. It says nothing about the chemistry."""
+
+    PLAIN = "plain"
+    BOLD = "bold"
+    DASHED = "dashed"
+    HASHED = "hashed"  # hashes of one width; a wedge that narrows is ``Stereo.HASH``
+
+
 #: CTfile query atoms (BIOVIA CTfile formats, atom block "atom symbol"), as RDKit reads them.
 QUERY_ATOMS: dict[str, str] = {
     "A": "Any atom except hydrogen",
@@ -195,6 +204,7 @@ class Atom:
     enhanced: str = ""  # enhanced stereo group: "abs", "and1", "or2" … ("" = absolute)
     attach: int = 0  # R-group member attachment point: 1 first, 2 second, 3 both (M  APO)
     mapping: int = 0  # reaction atom-atom map number (CTfile aamap); 0 = unmapped
+    color: str = ""  # "#rrggbb" when the user gave the atom a color
 
     @property
     def pos(self) -> tuple[float, float]:
@@ -225,6 +235,15 @@ class Bond:
     order: Order = Order.SINGLE
     stereo: Stereo = Stereo.NONE
     topology: int = 0  # query: 0 ring or chain, 1 ring only, 2 chain only (CTfile)
+    look: Look = Look.PLAIN
+    color: str = ""  # "#rrggbb" when the user gave the bond a color
+
+    def __post_init__(self) -> None:
+        """Only a single bond without a wedge has a look of its own, and a double can be bold."""
+        single = self.order is Order.SINGLE
+        bold = self.order is Order.DOUBLE and self.look is Look.BOLD
+        if self.look is not Look.PLAIN and (self.stereo is not Stereo.NONE or not (single or bold)):
+            object.__setattr__(self, "look", Look.PLAIN)
 
     def other(self, atom: int) -> int:
         return self.end if atom == self.begin else self.begin
@@ -234,9 +253,9 @@ class Bond:
 
     @property
     def is_plain(self) -> bool:
-        """A single, double or triple bond without a wedge."""
+        """A single, double or triple bond without a wedge or a style of its own."""
         return self.order in (Order.SINGLE, Order.DOUBLE, Order.TRIPLE) and (
-            self.stereo is Stereo.NONE and not self.topology
+            self.stereo is Stereo.NONE and not self.topology and self.look is Look.PLAIN
         )
 
     @property

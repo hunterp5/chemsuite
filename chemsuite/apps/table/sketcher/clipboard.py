@@ -18,17 +18,18 @@
 
 from __future__ import annotations
 
+import math
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QMimeData, QPointF, QSize, Qt
-from PySide6.QtGui import QBitmap, QColor, QGuiApplication, QImage, QPalette, QRegion
+from PySide6.QtCore import QMimeData, QPointF
+from PySide6.QtGui import QGuiApplication, QImage
 
 from chemsuite.apps.table.widgets.structure_clipboard import (
     CHEMDRAW_FORMAT,
     chemdraw_from_mime,
     structure_text_from_mime,
 )
-from chemsuite.chem.sketch import chemdraw, convert, edits, losses, reaction
+from chemsuite.chem.sketch import chemdraw, convert, edits, losses, reaction, style
 from chemsuite.chem.sketch.model import Sketch
 
 if TYPE_CHECKING:
@@ -38,12 +39,10 @@ if TYPE_CHECKING:
 #: through the ChemDraw copy, which has no attached data or repeated groups. An RXN file holds
 #: less than ChemDraw's (no arrow kinds, no labels), so a reaction is not marked.
 OWN_FORMAT = "application/x-chemsuite-drawing"
-IMAGE_BOND = 48  # pixels per bond length of a copied image: 0.2 in at 240 dpi
-IMAGE_ROOM = 3  # bond lengths drawn round the atoms, for long labels; the empty part is cut
-IMAGE_LIMIT = 8000  # pixels along the longer side
+IMAGE_DPI = 300
 
 
-def _chosen(canvas: SketchCanvas) -> Sketch:
+def chosen(canvas: SketchCanvas) -> Sketch:
     """The selection, or the whole drawing when nothing is selected."""
     if canvas.selected_atoms or canvas.selected_objects:
         return edits.subset(canvas.sketch, canvas.selected_atoms, canvas.selected_objects)
@@ -53,7 +52,7 @@ def _chosen(canvas: SketchCanvas) -> Sketch:
 def copy(canvas: SketchCanvas) -> bool:
     """Copy the selection (or the whole drawing): for ChemDraw as CDX, and as a molfile and
     SMILES, or for a reaction an RXN file and reaction SMILES."""
-    part = _chosen(canvas)
+    part = chosen(canvas)
     if part.is_empty():
         return False
     mime = QMimeData()
@@ -75,7 +74,7 @@ def copy(canvas: SketchCanvas) -> bool:
     block = convert.to_molblock(part)
     mime.setData("chemical/x-mdl-molfile", block.encode())
     if not part.arrows and not part.pluses:
-        mime.setData(OWN_FORMAT, b"1")
+        mime.setData(OWN_FORMAT, style.pack(part))
     try:
         mime.setText(convert.to_smiles(part))
     except convert.SketchError:
@@ -92,7 +91,7 @@ def cut(canvas: SketchCanvas) -> None:
 def copy_image(canvas: SketchCanvas) -> bool:
     """Copy the selection (or the whole drawing) as a picture on white, for slides and
     documents."""
-    part = _chosen(canvas)
+    part = chosen(canvas)
     if part.is_empty():
         return False
     QGuiApplication.clipboard().setImage(image_of(canvas, part))
@@ -100,40 +99,13 @@ def copy_image(canvas: SketchCanvas) -> bool:
 
 
 def image_of(canvas: SketchCanvas, part: Sketch) -> QImage:
-    """*part* drawn as the canvas draws it, in the light theme's colors, at print size."""
-    from chemsuite.apps.table.sketcher.canvas import BOND_PX, SketchCanvas
-    from chemsuite.chem.sketch.edits import History
+    """*part* on white at its printed size, in the style Export Image was last used with."""
+    from chemsuite.apps.table.sketcher import export
 
-    x0, y0, x1, y1 = part.bounds()
-    wide, high = x1 - x0 + 2 * IMAGE_ROOM, y1 - y0 + 2 * IMAGE_ROOM
-    scale = min(IMAGE_BOND, IMAGE_LIMIT / max(wide, high))
-    size = QSize(round(wide * scale), round(high * scale))
-    view = SketchCanvas(History(part))
-    try:
-        light = QPalette(QColor("white"))
-        light.setColor(QPalette.ColorRole.Base, Qt.GlobalColor.white)
-        light.setColor(QPalette.ColorRole.Text, Qt.GlobalColor.black)
-        view.setPalette(light)
-        view.show_stereo = canvas.show_stereo
-        view.hidden_stereo = set(canvas.hidden_stereo)
-        view.recompute()
-        view.wedge_problems = {}
-        view.setMinimumSize(1, 1)
-        view.resize(size)
-        view.zoom = scale / BOND_PX
-        view.origin = QPointF((IMAGE_ROOM - x0) * scale, (IMAGE_ROOM + y1) * scale)
-        image = QImage(size, QImage.Format.Format_RGB32)
-        image.fill(Qt.GlobalColor.white)
-        view.render(image)
-    finally:
-        view.deleteLater()
-    paper = image.createMaskFromColor(QColor("white").rgb(), Qt.MaskMode.MaskInColor)
-    ink = QRegion(QBitmap.fromImage(paper)).boundingRect()
-    edge = round(scale / 4)
-    image = image.copy(ink.adjusted(-edge, -edge, edge, edge) & image.rect())
-    image.setDotsPerMeterX(round(240 / 0.0254))
-    image.setDotsPerMeterY(round(240 / 0.0254))
-    return image
+    options = export.Options.load()
+    picture = export.lay_out(canvas, part, options)
+    largest = math.sqrt(export.MAX_PIXELS / (picture.width * picture.height)) * 72
+    return export.image(picture, min(IMAGE_DPI, int(largest)))
 
 
 def _incoming() -> tuple[Sketch | None, list[str]]:
@@ -147,7 +119,10 @@ def _incoming() -> tuple[Sketch | None, list[str]]:
             return found.sketch, found.lost
     text = structure_text_from_mime(mime)
     drawn = reaction.from_text(text) if reaction.looks_like_reaction(text) else None
-    return drawn or convert.from_text(text), losses.of_text(text)
+    found = drawn or convert.from_text(text)
+    if found is not None and mime.hasFormat(OWN_FORMAT):
+        style.unpack(found, mime.data(OWN_FORMAT).data())
+    return found, losses.of_text(text)
 
 
 def paste(canvas: SketchCanvas) -> bool:

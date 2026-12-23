@@ -40,13 +40,13 @@ added to an ``rdChemReactions.ChemicalReaction``, and written by RDKit's RXN and
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from rdkit import Chem, rdBase
 from rdkit.Chem import rdChemReactions
 
 from chemsuite.chem.sketch import convert, edits
-from chemsuite.chem.sketch.model import Arrow, ArrowKind, Atom, Bond, Group, Plus, Sketch
+from chemsuite.chem.sketch.model import Arrow, ArrowKind, Atom, Group, Plus, Sketch
 from chemsuite.core.reactions import kekule_reaction as _kekule
 from chemsuite.core.reactions import looks_like_reaction, needs_v3000
 from chemsuite.core.reactions import read_reaction as reaction_from_text
@@ -229,9 +229,7 @@ def _add(target: Sketch, part: Sketch, dx: float, dy: float) -> None:
     bonds: dict[int, int] = {}
     for old, bond in part.bonds.items():
         bonds[old] = target.new_id()
-        target.bonds[bonds[old]] = Bond(
-            ids[bond.begin], ids[bond.end], bond.order, bond.stereo, bond.topology
-        )
+        target.bonds[bonds[old]] = replace(bond, begin=ids[bond.begin], end=ids[bond.end])
     for group in part.groups.values():
         target.groups[target.new_id()] = Group(
             group.label, frozenset(ids[a] for a in group.atoms), ids[group.attach],

@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from chemsuite.chem.sketch import chemdraw, convert, losses, reaction
+from chemsuite.chem.sketch import chemdraw, convert, losses, reaction, style
 from chemsuite.chem.sketch.model import Sketch
 
 #: file types offered, by suffix (the first is the default)
@@ -45,11 +45,11 @@ def file_types(sketch: Sketch) -> dict[str, str]:
 
 
 def file_data(sketch: Sketch, suffix: str) -> tuple[bytes, list[str]]:
-    """The drawing as a *suffix* file, and what that ChemDraw file cannot hold. Raises as
+    """The drawing as a *suffix* file, and what that file cannot hold. Raises as
     :func:`file_text` does."""
     suffix = suffix.lower()
     if suffix not in CHEMDRAW_FILES:
-        return file_text(sketch, suffix).encode("utf-8"), []
+        return file_text(sketch, suffix).encode("utf-8"), style.lost(sketch)
     written = chemdraw.write(sketch)
     data = written.cdx() if suffix == ".cdx" else written.cdxml().encode("utf-8")
     return data, written.lost

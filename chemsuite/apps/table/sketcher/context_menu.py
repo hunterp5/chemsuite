@@ -23,6 +23,7 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtGui import QKeySequence
 
+from chemsuite.apps.table.sketcher import object_menu
 from chemsuite.chem.sketch import edits, sgroups, stereo
 from chemsuite.chem.sketch.model import (
     ARROW_TITLES,
@@ -64,9 +65,16 @@ def build(canvas: SketchCanvas, hit: Hit):
             _attach_menu(canvas, menu, hit.id)
             _hydrogen_actions(canvas, menu, hit.id)
             _centre_menu(canvas, menu, hit.id)
+        chosen = hit.id in canvas.selected_atoms
+        atoms = canvas.targets(hit.id)
+        object_menu.color(canvas, menu, atoms, canvas.selected_bonds if chosen else ())
     if hit.kind == "bond":
         _double_bond_menu(canvas, menu, hit.id)
         _bond_query_menu(canvas, menu, hit.id)
+        chosen = hit.id in canvas.selected_bonds
+        bonds = canvas.selected_bonds if chosen else {hit.id}
+        object_menu.bond_style(canvas, menu, bonds)
+        object_menu.color(canvas, menu, canvas.selected_atoms if chosen else (), bonds)
     if hit.kind == "arrow":
         _arrow_menu(canvas, menu, hit.id)
     if hit.kind == "atom" and canvas.sketch.atoms[hit.id].mapping:

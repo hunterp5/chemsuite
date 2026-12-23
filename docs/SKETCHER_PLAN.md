@@ -219,7 +219,7 @@ speed, publication output and annotation. The phases, in order:
 | K1 ✅ | Lose nothing: dative bonds (CTfile type 9), S-groups carried whole (`chem/sketch/sgroups.py`), and a line naming whatever cannot be held (`chem/sketch/losses.py`). | Done 2026-12-22; `tests/chem/sketch/test_lossless.py`. |
 | K2 | ChemDraw exchange: paste, open, save and copy CDX and CDXML; copy as image. | Built 2026-12-22, not signed off: nothing chemsuite writes has been opened in ChemDraw yet (see below). |
 | K3 ✅ | Keyboard speed: ChemDraw's atom and bond keys, arrow-key movement, a shortcut sheet. | Done 2026-12-22: `chem/sketch/hotkeys.py`, `sketcher/hotspot.py` and `shortcuts.py`. Ten drugs are typed on one clicked bond in the tests, without the toolbar or the mouse. |
-| K4 | Publication output: ACS 1996 and custom styles, true-size SVG, PDF and PNG, color, align. | — |
+| K4 ✅ | Publication output: ACS 1996 and custom styles, true-size SVG, PDF and PNG, color, bold and dashed bonds, align. | Done 2026-12-22 (see below). |
 | K5 | Structure checker, formula and mass, periodic table, user templates, reaction clean-up. | — |
 | K6 | Text, conditions, curved arrows, brackets, shapes, multi-step schemes. | Where annotations are saved is for the user to decide. |
 
@@ -239,6 +239,21 @@ unknown labels into carbon and mirrors the stereo of drawings with 3D coordinate
   (`QUtiMimeConverter` is not in it), so ChemDraw's clipboard is not read there.
 - *To sign off, in a real ChemDraw:* open a saved .cdx and .cdxml, copy and paste both ways, with
   abbreviations, a reaction, a polymer and a query.
+
+**K4 in detail.** `chem/sketch/style.py` holds the printed sizes, colors and bond looks;
+`sketcher/drawing.py` draws a scene for the canvas and for pictures alike, and
+`sketcher/export.py` lays it out in points.
+
+- *Checked:* bond length, line and bold width, wedge end and double-bond spacing are read back
+  from the SVG and PDF files, and the PNG's from its pixels and resolution, within 0.2%.
+- *Styles:* the numbers are the ChemDraw 21 user guide's (pp. 50–54). The guide's pages show no
+  label font for most, so all use Arial.
+- *Color numbers in ChemDraw files* start at 2: the format's page does not say so, but in the
+  colored CDXML files of RDKit's test data the highest number used is one more than the table's
+  length (ten files of eleven) and never higher.
+- *Where colors live:* in the drawing, ChemDraw files and pictures. A table cell keeps the
+  chemistry only; whether the Sketcher gets a file of its own is K6's question.
+- *Left out:* filled rings, and the chosen style in ChemDraw files, which stay ACS 1996.
 
 Not planned: structure to name, NMR prediction, OLE embedding. Later: HELM, R-group logic,
 name to structure (OPSIN needs Java).

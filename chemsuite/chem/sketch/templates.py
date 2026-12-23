@@ -40,13 +40,13 @@ whichever bond was clicked.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from rdkit import Chem, rdBase
 
 from chemsuite.chem.sketch import convert, geometry
 from chemsuite.chem.sketch.edits import Change
-from chemsuite.chem.sketch.model import Atom, Bond, Order, Sketch
+from chemsuite.chem.sketch.model import Atom, Order, Sketch
 
 Point = tuple[float, float]
 MERGE = geometry.MERGE_DISTANCE
@@ -144,7 +144,7 @@ def _place(change: Change, template: Template, positions: list[Point], fixed: di
         else:
             old = sketch.bonds[bid]
             if order.value > old.order.value and old.order is not Order.AROMATIC:
-                change.set_bond(bid, Bond(old.begin, old.end, order, old.stereo))
+                change.set_bond(bid, replace(old, order=order, topology=0))
             touched.append(bid)
     return mapping, touched
 
@@ -256,7 +256,7 @@ def _kekulize_around(change: Change, new_bonds: list[int], aromatic_before: set[
     trial.bonds = dict(sketch.bonds)
     for bid in system:
         old = trial.bonds[bid]
-        trial.bonds[bid] = Bond(old.begin, old.end, Order.AROMATIC, old.stereo)
+        trial.bonds[bid] = replace(old, order=Order.AROMATIC, topology=0)
     # A nitrogen drawn with two single bonds is N–H (pyrrole-type). Once its bonds are marked
     # aromatic RDKit can no longer tell, and cannot Kekulé-assign pyrrole, indole or
     # isoindole, so it is told the hydrogen.
@@ -284,7 +284,7 @@ def _kekulize_around(change: Change, new_bonds: list[int], aromatic_before: set[
         rd = mol.GetBondBetweenAtoms(index[old.begin], index[old.end])
         order = Order.DOUBLE if rd.GetBondType() == Chem.BondType.DOUBLE else Order.SINGLE
         if order is not old.order:
-            change.set_bond(bid, Bond(old.begin, old.end, order, old.stereo))
+            change.set_bond(bid, replace(old, order=order, topology=0))
 
 
 def _aromatic_bonds(sketch: Sketch) -> set[int]:

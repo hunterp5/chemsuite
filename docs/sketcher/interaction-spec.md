@@ -29,9 +29,9 @@ repeated here. What changed from the first version:
   atoms other than carbon get a bond first; a label on an atom with several bonds, or a
   multiple one, goes on a new bond; the "longer" bond is 1.5 bonds; a group turns aside from an atom in its way
   where there is room.
-- **Different from ChemDraw:** Delete erases the atom, not only its label. Dashed, bold and plain
-  hashed bonds, the side of a double bond, bring to front, pi ligands and atom numbers are not in
-  the model: their keys say so.
+- **Different from ChemDraw:** Delete erases the atom, not only its label. Dashed double
+  bonds, the side of a double bond, bring to front, pi ligands and atom numbers are not in the
+  model: their keys say so.
 - **With nothing under the pointer** the keys pick tools as in Ketcher (`t` rings, Shift+T
   library), plus ChemDraw's `x`, Shift+`x`, `j` and Space. The decision did not cover ChemDraw's
   `t` (text) and Shift+T (brackets): both wait for K6, which adds those tools.

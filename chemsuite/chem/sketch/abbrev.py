@@ -285,7 +285,7 @@ def place(change: Change, atom: int, entry: Abbreviation) -> int:
         value = Atom(*pos, symbol=rd.GetSymbol(), charge=rd.GetFormalCharge())
         if i == attach_rd:
             old = sketch.atoms[atom]
-            change.set_atom(atom, replace(value, x=old.x, y=old.y))
+            change.set_atom(atom, replace(value, x=old.x, y=old.y, color=old.color))
             ids[i] = atom
         else:
             ids[i] = change.add_atom(value)

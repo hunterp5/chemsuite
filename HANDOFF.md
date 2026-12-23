@@ -53,7 +53,12 @@ other machine can pick it up. Update it at the end of a session that leaves work
 - **Sketcher, second plan (`docs/SKETCHER_PLAN.md` §9): K0 and K1 done, K2 (ChemDraw exchange)
   built 2026-12-22 but not signed off: what it writes has not been opened in a real ChemDraw.**
   Owed by the user: that check, and where text and colors are saved (K6). K3 (ChemDraw's keys,
-  arrow keys, shortcut sheet) done 2026-12-22; next is K4, publication output.
+  arrow keys, shortcut sheet) and K4 (journal styles, Export Image, colors, align) done
+  2026-12-22; next is K5, the chemist's aids. Small K4 leftovers: hashes in pictures are spaced
+  only about as the style says (`render._hashes` rounds to whole gaps; ACS gives 2.9 pt, not 2.5)
+  and have round ends; exporting in a journal's style forgets the Custom sizes. The files for the
+  ChemDraw check are in `samples/chemdraw-check` (git-ignored, on the PC; 9 has the colors, whose
+  numbering is inferred), and sample pictures in `samples/image-check`.
 
 - **Splitting the table and the viewer (ROADMAP §7.0l): S1, S2 and S4 to S7 done 2026-12-22,
   S3 dropped.** **On the other
