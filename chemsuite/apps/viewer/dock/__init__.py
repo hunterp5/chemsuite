@@ -19,6 +19,8 @@
 - :mod:`.pdbqt`: the Meeko boundary — the receptor and each ligand as PDBQT, and poses read
   back as molecules with their bond orders.
 - :mod:`.vina`: the bundled AutoDock Vina binary (``bin/``, Apache-2.0), one ligand at a time.
+- :mod:`.gnina`: gnina, the same search with a network scoring the poses — an optional external
+  program the chemist installs, never bundled and never imported (``docs/dock/g0-review.md``).
 - :mod:`.run`: many ligands, with progress and cancel, keeping what finished.
 - :mod:`.control`: the redocking control, how far a pose landed from the pose it came from.
 

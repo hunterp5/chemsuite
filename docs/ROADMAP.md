@@ -1080,7 +1080,18 @@ pip extra.
      **Covalent docking is not Vina's to give:** 1.2.x has no covalent mode and its FAQ lists
      it as planned, so it waits for Gnina (1.3 has `--covalent_*`), agreed with the user
      2026-12-06.
-     Next: Gnina, ensembles, covalent docking, pocket detection, PLIF across poses.
+     **Gnina, G0 and G1 done 2026-12-22** ([dock/g0-review.md](dock/g0-review.md)): the gates
+     frozen against the real `gnina v1.3.3` (never bundled — one Linux-only CUDA file of
+     1.9 GiB — so it is an optional external program, run through WSL on Windows, natively on
+     Linux and not at all on macOS, and it needs its CUDA libraries named as well as its path).
+     It redocks 80U into 5GNK at **0.66 Å against the bundled Vina's 1.11 Å**, for the same
+     time on a GPU and 1.34× without one, and its network reorders the poses by `CNNscore`
+     rather than energy. G1 is the Qt-free engine `apps/viewer/dock/gnina.py` (`Program`,
+     `Options`, `dock_one`, `score_only`), poses read back as SDF so Meeko is out of that path,
+     and `vina.Pose` grew `cnn_score` and `cnn_affinity` for both engines to share. Gnina has
+     **no `--energy_range`**: `Options.min_rmsd` replaces it.
+     Next: G2 (the two settings entries), G3 (one worker on a GPU), G4 (the Engine row and the
+     CNN columns), G5 (covalent docking), then ensembles, pocket detection, PLIF across poses.
 3. **Native preparation** (base install, high priority; plan approved 2026-11-11 in
    `docs/PREPARE_PLAN.md`).
    - **Progress:** P0 (benchmark) and P1 (repair, hydrogens, flips, His states, rotors;

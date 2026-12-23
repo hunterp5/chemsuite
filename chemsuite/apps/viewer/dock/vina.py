@@ -90,7 +90,11 @@ class Options:
 
 @dataclass(frozen=True)
 class Pose:
-    """One docked pose: the molecule where Vina put it, and what Vina thought of it."""
+    """One docked pose: the molecule where the engine put it, and what it thought of it.
+
+    Shared with :mod:`.gnina`, which fills in the two network numbers Vina has nothing to say
+    about, so a run of either engine reaches the Poses panel as the same kind of thing.
+    """
 
     mol: Chem.Mol
     rank: int  # 1 is the best
@@ -100,6 +104,11 @@ class Pose:
     #: where this pose put the flexible side chains, as their own PDBQT
     #: (:func:`.pdbqt.side_chain_blocks`); empty when the receptor was rigid
     sidechains: str = ""
+    #: what gnina's network made of the pose, 0 to 1, higher better (:mod:`.gnina`); None for
+    #: a pose Vina scored, which has no network behind it
+    cnn_score: float | None = None
+    #: gnina's predicted affinity, higher better (pK units, not kcal/mol); None as above
+    cnn_affinity: float | None = None
 
 
 @dataclass(frozen=True)

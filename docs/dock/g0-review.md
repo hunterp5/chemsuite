@@ -1,0 +1,140 @@
+# Gnina G0: the gates
+
+Measured 2026-12-22 on win32 (Windows 10, Python 3.12) against gnina running inside WSL
+(Ubuntu 26.04.1), with an NVIDIA GeForce RTX 4070 visible to it. Everything here comes from
+`scripts/review/gnina_bench.py`; the receptor is the docking tests' own fixture, the EGFR
+pocket of 5GNK with its inhibitor 80U, prepared exactly as
+`tests/apps/viewer/dock/conftest.py` prepares it, so these numbers and the Vina tests' numbers
+mean the same thing.
+
+## The build, and what it takes to start it
+
+```
+gnina v1.3.3 master:6fe1ce2   Built Jun 30 2026.
+```
+
+`/usr/local/bin/gnina`, a single file of 2,056,131,000 bytes (1.9 GiB). **Gnina is never
+bundled and never a dependency**: the releases are one Linux-only CUDA asset of this size, so
+it stays an optional external program, as OpenMM and REINVENT are. Only
+`scripts/review/gnina_bench.py` and the app's own `dock.gnina` ever run it.
+
+**A path to the binary is not enough to configure it.** Run plain — including through
+`wsl.exe -e bash -lc`, which loads the login profile — this build dies with
+
+```
+gnina: error while loading shared libraries: libcudnn.so.9: cannot open shared object file
+```
+
+It starts once `LD_LIBRARY_PATH` holds `/home/hp/miniconda3/envs/gnina-cuda/lib`, the conda env
+that carries cuDNN 9.14. That is why G2 configures **two** things, the binary and a folder of
+libraries, rather than a path alone. Graded: **certain**, reproduced on every run here.
+
+## The options we rely on
+
+All five were read from this build's own `--help` (79 options in all, kept as
+`samples/dock/gnina-help.txt`), not from the wiki:
+
+| Option | Default | What we use it for |
+|---|---|---|
+| `--cnn_scoring` | `rescore` | none / rescore / refinement / all |
+| `--pose_sort_order` | `CNNscore` | CNNscore, CNNaffinity or Energy |
+| `--covalent_rec_atom` | — | G5: `chain:resnum:atom_name` or `x,y,z` |
+| `--no_gpu` | off | the CPU fallback, and its warning |
+| `--device` | `0` | which GPU, when there is more than one |
+
+Most of Vina's box and search flags carry over unchanged (`--center_*`, `--size_*`, `--seed`,
+`--cpu`, `--exhaustiveness`, `--num_modes`), so `box.Box.arguments()` is already gnina's
+spelling as well. `--flexdist` and `--flexdist_ligand` are both present, which is where
+`commands/dock/flexres.py` took its 3 Å rule from in the first place.
+
+**One of Vina's flags is missing, and it is not an optional one.** Gnina has **no
+`--energy_range`**; passing it is a `Command line parse error: unrecognised option`, and gnina
+then prints its usage and exits without docking anything. Found by giving the real binary the
+command `dock.gnina` builds — the mocked tests could never have caught it. Gnina thins
+redundant poses with `--min_rmsd_filter` (Å, default 1) instead, so `Options.min_rmsd` takes
+`energy_range`'s place and a test holds that the flag is never sent.
+
+## Gate 1 — redocking 80U into 5GNK
+
+The usual 2 Å line (Trott & Olson, 2010), heavy-atom symmetry-corrected RMSD where the two
+stand, `control.pose_rmsd`'s measure:
+
+| Engine | `--cnn_scoring` | GPU | Seconds | Top pose | CNNscore | CNNaffinity | minimizedAffinity |
+|---|---|---|---|---|---|---|---|
+| gnina 1.3.3 | rescore | yes | 70.2 | **0.66 Å** | 0.976 | 9.30 | −11.17 |
+| gnina 1.3.3 | none | yes | 60.8 | **0.66 Å** | — | — | −11.17 |
+| gnina 1.3.3 | rescore | no | 92.2 | **0.66 Å** | 0.976 | 9.30 | −11.17 |
+| Vina 1.2.7 (bundled) | — | — | 68.9 | 1.11 Å | — | — | −11.61 |
+
+Gnina lands the pose at **0.66 Å against Vina's 1.11 Å** on the same prepared receptor, the
+same box and the same seed. The three gnina rows agree to the second decimal because the search
+is the same in all of them — `--cnn_scoring` only scores and sorts what the search found, and
+here the best Vina pose is also the best CNN pose. A ligand whose ranking the CNN actually
+changes is gate 2's business, not this one.
+
+## Gate 2 — the CNN tells a pose from a wrong one
+
+`--score_only` on the crystal pose, and on the same molecule pushed 30 Å out of the pocket
+(the check `test_a_pose_can_be_scored_where_it_stands` already makes of Vina):
+
+| Pose | Seconds | CNNscore | CNNaffinity | minimizedAffinity |
+|---|---|---|---|---|
+| crystal | 1.5 | 0.872 | 9.22 | −7.90 |
+| pushed 30 Å | 1.5 | 0.180 | 4.86 | −1.23 |
+
+All three numbers separate the two, and CNNscore does it most sharply (0.87 against 0.18).
+
+**The network really does reorder the poses.** Docking the same ligand through `dock.gnina`
+returned nine poses whose ranks follow CNNscore and not energy: rank 2 scores 0.655 at
+−8.37 kcal/mol while rank 3 scores 0.489 at −9.30, so the better Vina energy is ranked below
+the better network score. That is `--pose_sort_order=CNNscore` doing its work, and it is the
+whole reason to offer the engine.
+**Scoring is cheap — 1.5 s a pose — while docking costs a minute**, so rescoring a library of
+existing poses with the CNN is an affordable thing to offer and docking one is not.
+
+## Gate 3 — what it costs
+
+**Gnina on the GPU costs what Vina costs**: 70.2 s against 68.9 s for the same ligand, so
+choosing gnina over Vina is not a speed decision on this machine. Without a GPU it is
+**92.2 s, 1.34× the GPU run** — far less than feared, because the Vina-style search dominates
+and only the rescoring step touches the CNN. `--cnn_scoring refinement` and `all` put the CNN
+inside the search and would change this picture; neither is measured here, and the dialog
+should not offer them until they are.
+
+This is what G4's warning is set against: a CPU-only gnina is about a third slower, not an
+order of magnitude, so the warning says so plainly and never blocks the run.
+
+## The gates, frozen
+
+1. **Redocking.** Gnina's top pose for 80U in the 5GNK fixture is within 2 Å of the crystal
+   pose, and no worse than the bundled Vina's on the same receptor and box. Measured: 0.66 Å
+   against 1.11 Å.
+2. **Discrimination.** On `--score_only`, the crystal pose scores above the same molecule
+   pushed 30 Å clear of the pocket, on CNNscore and on CNNaffinity both. Measured: 0.872
+   against 0.180, and 9.22 against 4.86.
+3. **Cost.** One ligand on the GPU is no more than 1.5× the bundled Vina's time for the same
+   ligand, and a CPU-only run no more than 2× the GPU run. Measured: 1.02× and 1.34×.
+4. **It is never linked in.** Gnina is reached only as a program, through a configured path; no
+   gnina file ships, and nothing imports it. A test holds that the app has no gnina binary.
+
+## G1, built 2026-12-22
+
+`chemsuite/apps/viewer/dock/gnina.py`: `Program` (where gnina is and how to launch it — through
+`wsl.exe` on Windows, directly elsewhere, with `LD_LIBRARY_PATH` either exported into the shell
+line or set in the child's environment), `Options`, `dock_one`, `score_only` and `version`.
+Driven against the real 1.3.3 install it reproduces this document's numbers exactly: `score_only`
+gives −7.89898 / 0.8716166019 / 9.2194347382, and a dock gives nine poses in 63.8 s with the top
+one 0.66 Å from the crystal. `tests/apps/viewer/dock/test_gnina.py` (17) never runs gnina:
+the program is a path and the command is caught instead.
+
+## Notes for G1
+
+- **The ligand goes in as SDF and comes back as SDF.** Gnina writes the scores as the SD tags
+  `CNNscore`, `CNNaffinity` and `minimizedAffinity`, and the pose with its own bond orders, so
+  no Meeko read-back is needed to get a molecule. The receptor stays Meeko's PDBQT, the same
+  file Vina is handed, which is what makes the two engines comparable at all.
+- **Gnina's SDF says 2D.** RDKit warns `molecule is tagged as 2D, but at least one Z coordinate
+  is not zero` on every pose read back and then marks it 3D itself. Harmless, but `dock.gnina`
+  should set the dimensionality rather than leave a warning per pose in the Log.
+- `minimizedAffinity` is lower-is-better (it is a Vina score); CNNscore and CNNaffinity are
+  higher-is-better. The Poses panel has to say which way each column runs.

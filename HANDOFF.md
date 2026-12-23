@@ -30,6 +30,40 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **Gnina docking (ROADMAP §7a 2): G0 and G1 done 2026-12-22 (Windows), G2–G5 to come.**
+  Gates frozen in `docs/dock/g0-review.md`, measured against the real binary.
+  - **Gnina is installed on this PC, inside WSL**: `gnina v1.3.3 master:6fe1ce2` at
+    `/usr/local/bin/gnina` (1.9 GiB), with the RTX 4070 visible to WSL. It is **never bundled
+    and never a dependency** — the releases are one Linux-only CUDA file of that size.
+  - **It does not start from a path alone**: this build dies on a missing `libcudnn.so.9`
+    until `/home/hp/miniconda3/envs/gnina-cuda/lib` is on `LD_LIBRARY_PATH` (the `gnina-cuda`
+    conda env carries cuDNN 9.14). That is why `Program` has a `libraries` field and why G2
+    will configure two things, not one. The login profile does not set it, so
+    `wsl -e bash -lc` alone is not enough either.
+  - **Measured**: gnina puts the top 80U pose **0.66 Å** from the crystal against the bundled
+    Vina's **1.11 Å** on the same prepared receptor, box and seed, and costs the same time on
+    the GPU (70.2 s against 68.9 s); CPU-only is 92.2 s, 1.34×. `--score_only` is 1.5 s a
+    pose, so CNN *rescoring* a library is cheap and CNN *docking* one is not.
+  - **Gnina has no `--energy_range`.** Vina does; gnina parse-errors on it and prints its
+    usage instead of docking. Found only by giving the real binary the command the engine
+    builds — the mocked tests passed throughout. `Options.min_rmsd` (`--min_rmsd_filter`, Å)
+    takes its place and a test holds the flag is never sent. **Check any other flag taken from
+    Vina against the real binary before trusting it.**
+  - **G1 is `chemsuite/apps/viewer/dock/gnina.py`**: `Program` (through `wsl.exe` on Windows,
+    directly on Linux, nothing on macOS — there is no build), `Options`, `dock_one`,
+    `score_only`, `version`. Poses come back as **SDF**, not PDBQT, so gnina's own bond orders
+    are kept and Meeko is not in the read path; gnina tags its SDF 2D, which the engine
+    corrects. `vina.Pose` grew `cnn_score` and `cnn_affinity` (`None` for a Vina pose) so both
+    engines reach the Poses panel as one kind of thing.
+  - **Next is G2**, the two `external_tools.py` entries (the binary and the libraries folder),
+    then G3 (one worker when gnina has the GPU), G4 (the Engine row, the CNN columns, the
+    non-blocking warning for a CPU-only library) and G5 (covalent docking) last.
+  - **Owed by hand:** nothing yet — no UI exists, so there is nothing to click. The engine has
+    not been run on Linux natively.
+  - Tests: `tests/apps/viewer/dock/test_gnina.py` (17, none of which runs gnina). Green with
+    `tests/apps/viewer/dock`, `tests/apps/viewer/workspace/test_poses.py`,
+    `tests/test_architecture.py` and `tests/test_import_boundaries.py` (95 + 16 passed).
+
 - **Finer, truer protein surfaces (`docs/SURFACE_DETAIL_PLAN.md`): phase 1 of 6 done 2026-12-22,
   the app's surfaces not changed yet.** `scripts/review/surface_bench.py` scores a surface against
   the exact SES (`check`, `shapes`, `pockets [1atp …]`, `proteins [1atp …]`; all pockets take over

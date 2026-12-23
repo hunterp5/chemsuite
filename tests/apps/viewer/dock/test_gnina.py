@@ -1,0 +1,236 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+"""Gnina, the optional external docking engine.
+
+Gnina is never bundled, so none of these tests runs it: the program is a :class:`Program`
+pointed at a path, and what would have been launched is caught instead. The one check that
+needs the real thing is the bench script (``scripts/review/gnina_bench.py``), whose numbers are
+in ``docs/dock/g0-review.md``.
+"""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+
+import pytest
+from rdkit import Chem
+from rdkit.Chem import AllChem
+
+from chemsuite.apps.viewer.dock import gnina
+
+
+def _mol() -> Chem.Mol:
+    mol = Chem.AddHs(Chem.MolFromSmiles("CCO"))
+    AllChem.EmbedMolecule(mol, randomSeed=3)
+    return mol
+
+
+def _sdf(path: Path, scores: list[tuple[float, float, float]]) -> None:
+    """An output SDF as gnina writes one: a pose a line, with its three tags."""
+    with Chem.SDWriter(str(path)) as writer:
+        for affinity, cnn_score, cnn_affinity in scores:
+            mol = _mol()
+            mol.SetProp(gnina.AFFINITY_TAG, str(affinity))
+            mol.SetProp(gnina.CNN_SCORE_TAG, str(cnn_score))
+            mol.SetProp(gnina.CNN_AFFINITY_TAG, str(cnn_affinity))
+            writer.write(mol)
+
+
+def test_nothing_of_gnina_ships_in_the_app() -> None:
+    """The releases are one Linux-only file of about 2 GB: it is never bundled."""
+    package = Path(gnina.__file__).resolve().parent
+    assert not list(package.rglob("gnina"))
+    assert not list(package.rglob("gnina.exe"))
+
+
+# -- how a machine launches it ------------------------------------------------------------------
+def test_a_native_program_is_run_directly() -> None:
+    program = gnina.Program("/usr/local/bin/gnina")
+    assert program.command(["--version"], Path("/tmp/work")) == [
+        "/usr/local/bin/gnina",
+        "--version",
+    ]
+
+
+def test_a_wsl_program_runs_through_bash_with_its_libraries_named() -> None:
+    program = gnina.Program("/usr/local/bin/gnina", "/home/hp/envs/gnina/lib", through_wsl=True)
+    command = program.command(["--score_only"], Path("C:/Users/me/work"))
+    assert command[:4] == ["wsl.exe", "-e", "bash", "-lc"]
+    shell = command[4]
+    assert "export LD_LIBRARY_PATH=/home/hp/envs/gnina/lib:$LD_LIBRARY_PATH;" in shell
+    assert "cd '/mnt/c/Users/me/work'" in shell  # chemsuite's own folder, as WSL opens it
+    assert "'--score_only'" in shell
+
+
+def test_a_wsl_program_without_libraries_exports_nothing() -> None:
+    program = gnina.Program("/usr/local/bin/gnina", through_wsl=True)
+    assert "LD_LIBRARY_PATH" not in program.command(["--version"], Path("C:/work"))[4]
+
+
+def test_a_native_program_puts_its_libraries_in_the_environment() -> None:
+    program = gnina.Program("/usr/local/bin/gnina", "/opt/cuda/lib")
+    environment = program.environment()
+    assert environment is not None
+    assert environment["LD_LIBRARY_PATH"].startswith("/opt/cuda/lib")
+    assert gnina.Program("/usr/local/bin/gnina").environment() is None
+
+
+def test_a_wsl_program_turns_chemsuites_own_files_into_linux_paths() -> None:
+    program = gnina.Program("/usr/local/bin/gnina", through_wsl=True)
+    assert program.file(Path("C:/Users/me/out.sdf")) == "/mnt/c/Users/me/out.sdf"
+    # a native run hands the path over as it stands, in this machine's own spelling
+    native = Path("/tmp/out.sdf")
+    assert gnina.Program("/usr/local/bin/gnina").file(native) == str(native)
+
+
+def test_a_quote_in_a_path_cannot_break_out_of_the_shell_line() -> None:
+    program = gnina.Program("/usr/local/bin/gnina", through_wsl=True)
+    shell = program.command(["--ligand=/tmp/it's.sdf"], Path("C:/work"))[4]
+    assert "'--ligand=/tmp/it'\\''s.sdf'" in shell
+
+
+# -- the options --------------------------------------------------------------------------------
+def test_an_unmeasured_cnn_mode_is_refused() -> None:
+    """``refinement`` and ``all`` put the network inside the search and are not measured."""
+    mol = _mol()
+    with pytest.raises(gnina.GninaError, match="CNN scoring"):
+        gnina.dock_one(None, mol, None, gnina.Options(cnn_scoring="all"))
+    with pytest.raises(gnina.GninaError, match="pose order"):
+        gnina.dock_one(None, mol, None, gnina.Options(pose_sort_order="Affinity"))
+
+
+def test_docking_without_a_configured_program_says_so() -> None:
+    with pytest.raises(gnina.GninaError, match="No gnina program is configured"):
+        gnina.dock_one(None, _mol(), None)
+
+
+# -- what it is asked, and what comes back --------------------------------------------------------
+def _watched(monkeypatch, out: list[tuple[float, float, float]] | None = None):
+    """Catch the command instead of running it; optionally write *out* as gnina's poses."""
+    seen: list[list[str]] = []
+
+    def watch(program, arguments, cancel, cwd):
+        seen.append(arguments)
+        if out is not None:
+            _sdf(cwd / "out.sdf", out)
+        return subprocess.CompletedProcess(arguments, 0, "", "")
+
+    monkeypatch.setattr(gnina, "_run", watch)
+    return seen
+
+
+def test_a_gpu_run_names_the_device_and_a_cpu_run_turns_the_gpu_off(monkeypatch, pocket) -> None:
+    seen = _watched(monkeypatch, [(-9.1, 0.9, 7.2)])
+    program = gnina.Program("/usr/local/bin/gnina")
+    gnina.dock_one(pocket.receptor, pocket.mol, pocket.box, gnina.Options(), program=program)
+    assert "--device=0" in seen[0]
+    assert "--no_gpu" not in seen[0]
+    gnina.dock_one(
+        pocket.receptor, pocket.mol, pocket.box, gnina.Options(gpu=False), program=program
+    )
+    assert "--no_gpu" in seen[1]
+    assert not any(argument.startswith("--device") for argument in seen[1])
+
+
+def test_the_poses_come_back_with_gninas_three_numbers(monkeypatch, pocket) -> None:
+    seen = _watched(monkeypatch, [(-11.17, 0.976, 9.30), (-9.4, 0.51, 6.1)])
+    poses = gnina.dock_one(
+        pocket.receptor,
+        pocket.mol,
+        pocket.box,
+        program=gnina.Program("/usr/local/bin/gnina"),
+    )
+    assert [pose.rank for pose in poses] == [1, 2]
+    assert poses[0].affinity == pytest.approx(-11.17)  # minimizedAffinity: lower is better
+    assert poses[0].cnn_score == pytest.approx(0.976)  # higher is better
+    assert poses[0].cnn_affinity == pytest.approx(9.30)
+    assert poses[0].mol.GetConformer().Is3D()  # gnina tags its SDF 2D; the engine fixes that
+    assert f"--cnn_scoring={gnina.RESCORE}" in seen[0]
+    assert f"--pose_sort_order={gnina.BY_CNN_SCORE}" in seen[0]
+
+
+def test_gnina_is_never_asked_for_vinas_energy_range(monkeypatch, pocket) -> None:
+    """Gnina has no ``--energy_range``: asking for it is a command line parse error, and the
+    run dies with gnina's usage instead of a pose. It thins its poses by RMSD instead."""
+    seen = _watched(monkeypatch, [(-9.1, 0.9, 7.2)])
+    gnina.dock_one(
+        pocket.receptor,
+        pocket.mol,
+        pocket.box,
+        program=gnina.Program("/usr/local/bin/gnina"),
+    )
+    assert not any(argument.startswith("--energy_range") for argument in seen[0])
+    assert "--min_rmsd_filter=1.0" in seen[0]
+
+
+def test_scoring_a_pose_where_it_stands_needs_no_box(monkeypatch, pocket) -> None:
+    seen = _watched(monkeypatch, [(-7.9, 0.872, 9.22)])
+    pose = gnina.score_only(
+        pocket.receptor, pocket.mol, program=gnina.Program("/usr/local/bin/gnina")
+    )
+    assert pose.cnn_score == pytest.approx(0.872)
+    assert "--score_only" in seen[0]
+    assert not any(argument.startswith("--center_x") for argument in seen[0])
+
+
+def test_a_run_that_wrote_nothing_is_an_error(monkeypatch, pocket) -> None:
+    _watched(monkeypatch)  # the command succeeds but no out.sdf appears
+    with pytest.raises(gnina.GninaError, match="no poses"):
+        gnina.dock_one(
+            pocket.receptor,
+            pocket.mol,
+            pocket.box,
+            program=gnina.Program("/usr/local/bin/gnina"),
+        )
+
+
+def test_a_ligand_with_no_conformer_is_refused(monkeypatch, pocket) -> None:
+    _watched(monkeypatch, [(-9.1, 0.9, 7.2)])
+    flat = Chem.MolFromSmiles("CCO")
+    with pytest.raises(gnina.GninaError, match="no 3D conformer"):
+        gnina.dock_one(
+            pocket.receptor, flat, pocket.box, program=gnina.Program("/usr/local/bin/gnina")
+        )
+
+
+def test_the_receptor_a_run_already_wrote_is_the_one_docked_against(monkeypatch, pocket) -> None:
+    from chemsuite.apps.viewer.dock.vina import written
+
+    seen = _watched(monkeypatch, [(-9.1, 0.9, 7.2)])
+    with written(pocket.receptor) as files:
+        gnina.dock_one(
+            pocket.receptor,
+            pocket.mol,
+            pocket.box,
+            program=gnina.Program("/usr/local/bin/gnina"),
+            files=files,
+        )
+        assert f"--receptor={files.receptor}" in seen[0]
+
+
+def test_what_gnina_printed_is_what_the_error_says(monkeypatch, pocket) -> None:
+    def watch(program, arguments, cancel, cwd):
+        return subprocess.CompletedProcess(arguments, 1, "", "Error: could not read receptor")
+
+    monkeypatch.setattr(gnina, "_run", watch)
+    with pytest.raises(gnina.GninaError, match="could not read receptor"):
+        gnina.dock_one(
+            pocket.receptor,
+            pocket.mol,
+            pocket.box,
+            program=gnina.Program("/usr/local/bin/gnina"),
+        )
