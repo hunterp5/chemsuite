@@ -139,9 +139,9 @@ class ShortcutSheet(QDialog):
         layout.addLayout(line)
         layout.addWidget(self.tree, 1)
         self.resize(460, 620)
-        self.search.textChanged.connect(self.find)
+        self.search.textChanged.connect(self.show_matches)
 
-    def find(self, text: str) -> None:
+    def show_matches(self, text: str) -> None:
         words = text.strip().lower()
         for i in range(self.tree.topLevelItemCount()):
             top = self.tree.topLevelItem(i)
