@@ -148,15 +148,27 @@ check, and three things were then measured about it:
    ours.
 3. **CDPKit does check direction** — reversing every directed feature of the query drops it from
    131 hits to 56, with 28 shared — so it is not that one engine checks and the other does not.
+4. **Nor is it the tolerance spheres.** Widening ours (cones left as the file says) goes the same
+   way as widening the cones: ×1.5, ×2 and ×3 give 172, 208 and 298 hits, agreement creeping from
+   22% to 27%, 31% and 36%, and the active rate falling to 8.1%, 8.2% and 6.7% — below the
+   library's own 9.1%.
 
-What the three together say: given the same pool of position-compatible compounds, CDPKit keeps a
-much better subset (22.9% actives) than our direction filter does (13.0%), and no setting of our
-cone widths reproduces that. The difference is in **what the alignment is chosen to satisfy**:
-ours fits on positions and tests directions afterwards, exactly as `match.py`'s own note says
-("directions after the alignment, never during it"), while CDPKit's `seekBestAlignments` searches
-the mapping space with its geometry constraints in play. **Making direction part of what the
-alignment search optimizes, not a filter applied to its answer, is the next piece of engine work**,
-and it is `match.py`'s to do.
+**Our strictest setting is our best one**, and every relaxation along either axis dilutes toward
+the base rate while barely closing on CDPKit's set. Whatever CDPKit does better is not a width we
+can tune.
+
+What the four together say: given the same pool of position-compatible compounds, CDPKit keeps a
+much better subset (22.9% actives) than our direction filter does (13.0%), and no width we can set
+reproduces it. Ruled out by measurement: cone width, tolerance width, seed count (20 → 2,000
+rescues 2 of 40), direction convention, exclusion spheres and the required count.
+
+What is left is **how the alignment is chosen**. Ours fits each seed on positions and tests
+directions afterwards, exactly as `match.py`'s own note says ("directions after the alignment,
+never during it"), and keeps the best of at most `GUESSES` seeds; CDPKit's `seekBestAlignments`
+searches the mapping space for the alignment that maximizes its own fit score, with its geometry
+constraints in play throughout. **Closing the gap means replacing capped seed sampling with a
+real search over feature mappings** — which is what G3PS describes and what we approximated. That
+is a substantial change to `match.py` and its own piece of work, not part of H9.
 
 **A false lead, recorded so it is not chased again.** Our acceptor directions sit 180° from
 CDPKit's in-memory `getOrientation`, on every acceptor measured. That is **not** a bug: CDPKit's
