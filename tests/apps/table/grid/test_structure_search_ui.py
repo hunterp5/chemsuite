@@ -157,8 +157,8 @@ def test_structure_card(chem, qtbot) -> None:
 def test_highlighted_drawing(chem) -> None:
     from PySide6.QtCore import QSize
 
-    from chemsuite.apps.table.analysis.structure_search import StructureQuery
     from chemsuite.apps.table.grid.structure_search import highlight_for
+    from chemsuite.apps.table.structures.structure_search import StructureQuery
 
     table = chem.workspace.table
     column = table.column("SMILES")

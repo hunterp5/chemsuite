@@ -23,7 +23,7 @@ from collections.abc import Callable, Sequence
 import numpy as np
 from rdkit import Chem, rdBase
 
-from chemsuite.apps.table.analysis.fingerprints import (
+from chemsuite.apps.table.descriptors.fingerprints import (
     KINDS,
     Fingerprints,
     fingerprint_chunk,

@@ -24,11 +24,11 @@ from pathlib import Path
 
 import numpy as np
 
-from chemsuite.apps.table.analysis.reactions import Library, TemplateError
 from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.macros.files import MARK
 from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.model.table.columns import StructureColumn
+from chemsuite.apps.table.reactions.apply import Library, TemplateError
 from chemsuite.chem.io.formats import read_filter
 from chemsuite.core.mols import parse_structure
 from chemsuite.core.wording import plural

@@ -158,7 +158,7 @@ def _numbers(table, name):
 
 
 def test_curve_fit_per_group_with_its_plot_and_columns(data) -> None:
-    from chemsuite.apps.table.analysis.statistics import fit_curve
+    from chemsuite.apps.table.statistics.columns import fit_curve
 
     table = data.workspace.table
     table.add_column("cLogP", [f"{(i * 37 % 50) / 10:.1f}" for i in range(len(SERIES))])

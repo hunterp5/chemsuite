@@ -106,7 +106,7 @@ class ReactionText(QWidget):
         """Turn a drawing into text with *convert* instead of as a substructure query.
 
         A query means an R-group to match any atom; a core means a numbered attachment point
-        (:func:`chemsuite.apps.table.analysis.rgroup_library.core_from_drawing`), so the field that
+        (:func:`chemsuite.apps.table.reactions.rgroup_library.core_from_drawing`), so the field that
         takes a core says so.
         """
         self._drawn_text = convert
@@ -130,9 +130,9 @@ class ReactionText(QWidget):
         return None
 
     def _draw_structure(self) -> None:
-        from chemsuite.apps.table.analysis.structure_search import drawn_query_text
         from chemsuite.apps.table.model.structure_input import read_structure
         from chemsuite.apps.table.sketcher import SketcherDialog
+        from chemsuite.apps.table.structures.structure_search import drawn_query_text
 
         title = "Query Structure" if self._drawn_text is None else "Structure"
         dialog = SketcherDialog(self.text(), title, self)

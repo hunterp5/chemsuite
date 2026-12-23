@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from rdkit import Chem
 
-from chemsuite.apps.table.analysis.fingerprints import (
+from chemsuite.apps.table.descriptors.fingerprints import (
     ASYMMETRIC_METRICS,
     DEFAULT_KIND,
     KINDS,

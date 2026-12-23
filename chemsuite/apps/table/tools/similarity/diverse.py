@@ -20,7 +20,7 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtWidgets import QCheckBox, QLineEdit, QSpinBox
 
-from chemsuite.apps.table.analysis.diversity import Picks, maxmin_fingerprints, maxmin_numeric
+from chemsuite.apps.table.chemspace.diversity import Picks, maxmin_fingerprints, maxmin_numeric
 from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.core.jobs import Canceled
@@ -178,7 +178,7 @@ def _mask(n: int, rows: np.ndarray) -> np.ndarray:
 
 def _only_pool(fps, in_pool: np.ndarray, seed_rows: np.ndarray):
     """Rows outside the pool (seeds only) can anchor distances but never be picked."""
-    from chemsuite.apps.table.analysis.fingerprints import Fingerprints
+    from chemsuite.apps.table.descriptors.fingerprints import Fingerprints
 
     pickable = fps.valid & (in_pool | _mask(len(fps), seed_rows))
     return Fingerprints(fps.kind, fps.packed, pickable)

@@ -40,7 +40,7 @@ def _train(chem, qtbot, side: int = 5):  # noqa: F811
 
 
 def test_training_writes_columns_and_the_map_and_opens_the_plot(chem, qtbot) -> None:  # noqa: F811
-    from chemsuite.apps.table.analysis.gtm import ASSET_KIND
+    from chemsuite.apps.table.chemspace.gtm import ASSET_KIND
     from chemsuite.apps.table.plots.gtm import gtm_maps
 
     table = chem.workspace.table
@@ -130,7 +130,7 @@ def test_the_map_and_plot_come_back_when_the_document_reopens(chem, qtbot, tmp_p
 
 
 def test_automatic_nodes_follow_the_rows(chem) -> None:  # noqa: F811
-    from chemsuite.apps.table.analysis.gtm import default_basis, default_side
+    from chemsuite.apps.table.chemspace.gtm import default_basis, default_side
 
     dialog = chem.open_tool("gtm_map")
     assert dialog.auto.isChecked() and not dialog.side.isEnabled()

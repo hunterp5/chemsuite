@@ -17,7 +17,7 @@
 """TMAP and Chemical Space Network plots: compounds as points joined by edges.
 
 :class:`GraphFinder` builds the tree or network in the background
-(``chemsuite.apps.table.analysis.graphs`` does the work); :class:`GraphRenderer` draws it. A point
+(``chemsuite.apps.table.chemspace.graphs`` does the work); :class:`GraphRenderer` draws it. A point
 is a row, so coloring, sizing, selecting, hovering and point cards work as on a scatter plot.
 """
 
@@ -29,21 +29,21 @@ from dataclasses import dataclass
 import numpy as np
 import pyqtgraph as pg
 
-from chemsuite.apps.table.analysis.fingerprints import (
-    DEFAULT_KIND,
-    KINDS,
-    TooManyPairs,
-    fingerprint_task,
-)
-from chemsuite.apps.table.analysis.graphs.csn import (
+from chemsuite.apps.table.chemspace.graphs.csn import (
     Network,
     nearest_edges,
     neighbor_strength,
     network,
     similarity_edges,
 )
-from chemsuite.apps.table.analysis.graphs.mhfp import MinHashes, compute_mhfp
-from chemsuite.apps.table.analysis.graphs.tmap import Tree, tmap
+from chemsuite.apps.table.chemspace.graphs.mhfp import MinHashes, compute_mhfp
+from chemsuite.apps.table.chemspace.graphs.tmap import Tree, tmap
+from chemsuite.apps.table.descriptors.fingerprints import (
+    DEFAULT_KIND,
+    KINDS,
+    TooManyPairs,
+    fingerprint_task,
+)
 from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.model.table.columns import NUMBER, contents_hash, flat_inputs
 from chemsuite.apps.table.plotdata.data import numbers

@@ -34,7 +34,7 @@ asked for.
 
 So each endpoint's **desirability is computed in chemsuite** and sent as its own payload property,
 and REINVENT's scoring block carries only the weights and the mean. The curve is
-`chemsuite.apps.table.analysis.mpo.Desirability`, used unchanged, so the number that drives the run is the
+`chemsuite.apps.table.column_math.mpo.Desirability`, used unchanged, so the number that drives the run is the
 number the table's MPO column shows. A test holds that (`test_the_desirabilities_are_the_tables_own`).
 
 chemsuite has since grown its own `sigmoid`, `reversesigmoid` and `doublesigmoid` shapes

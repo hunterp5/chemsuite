@@ -29,7 +29,7 @@ from concurrent.futures import Executor
 import numpy as np
 from rdkit import Chem, rdBase
 
-from chemsuite.apps.table.analysis.fingerprints import Cell
+from chemsuite.apps.table.descriptors.fingerprints import Cell
 from chemsuite.apps.table.superpose import model as sp
 from chemsuite.apps.table.superpose.run import (
     mol_of_cell,

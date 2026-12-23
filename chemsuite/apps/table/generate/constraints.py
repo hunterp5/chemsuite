@@ -34,7 +34,7 @@ fields of the Optimize dialog, and both live here so the config that renders the
 bond the generator made and ask whether a listed reaction could have formed it, so each pattern
 is a *retro* reaction — the product on the left and the fragments on the right
 (``reinvent/chemistry/library_design/reaction_definitions/data/reaction_definitions.csv``).
-chemsuite's own :mod:`chemsuite.apps.table.analysis.reaction_templates` are forward Hartenfeller
+chemsuite's own :mod:`chemsuite.apps.table.reactions.templates` are forward Hartenfeller
 reactions and are **not** interchangeable with them, which is why nothing here converts between the
 two.
 """
@@ -107,7 +107,7 @@ class Constraints:
         """
         from rdkit import Chem, rdBase
 
-        from chemsuite.apps.table.analysis.reactions import TemplateError, parse_template
+        from chemsuite.apps.table.reactions.apply import TemplateError, parse_template
 
         pattern = self.must_contain.strip()
         with rdBase.BlockLogs():

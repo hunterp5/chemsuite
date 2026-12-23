@@ -20,7 +20,7 @@ Both rules cut bonds a chemist could make again:
 
 * **BRICS** (Degen et al., *ChemMedChem* 2008, 3, 1503) cuts 16 kinds of bond and labels each
   open end with the environment it came from (``[4*]``, ``[16*]``), so the pieces can only be
-  put back together where the rules allow. :mod:`chemsuite.apps.table.analysis.recombine` needs
+  put back together where the rules allow. :mod:`chemsuite.apps.table.reactions.recombine` needs
   those labels.
 * **RECAP** (Lewell et al., *J. Chem. Inf. Comput. Sci.* 1998, 38, 511) cuts 11 retrosynthetic
   bonds and writes every open end as a plain ``*``. Its result is a tree; the leaves are the

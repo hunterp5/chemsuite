@@ -41,7 +41,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
 )
 
-from chemsuite.apps.table.analysis.fingerprints import cache_for
+from chemsuite.apps.table.descriptors.fingerprints import cache_for
 from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn, StructureColumn
 from chemsuite.apps.table.similarity import model as sm

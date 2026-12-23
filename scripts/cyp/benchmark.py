@@ -107,7 +107,7 @@ def pool_for(data: Data) -> tuple[np.ndarray, tuple[str, ...]]:
     out: it costs seconds per molecule against microseconds for the rest, and
     ``apps/table/qsar/recipe.py`` excludes it from its default pool for that reason.
     """
-    from chemsuite.apps.table.analysis import fingerprints as fp
+    from chemsuite.apps.table.descriptors import fingerprints as fp
     from chemsuite.apps.table.descriptors.compute import compute_descriptors
     from chemsuite.apps.table.qsar.recipe import default_descriptors
 

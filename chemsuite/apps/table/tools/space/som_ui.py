@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from chemsuite.apps.table.analysis.som import (
+from chemsuite.apps.table.chemspace.som import (
     END_RADIUS,
     INITS,
     MAX_SIDE,

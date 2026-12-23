@@ -32,8 +32,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.analysis.clustering import SCALINGS
-from chemsuite.apps.table.analysis.fingerprints import (
+from chemsuite.apps.table.chemspace.clustering import SCALINGS
+from chemsuite.apps.table.descriptors.fingerprints import (
     DEFAULT_KIND,
     KINDS,
     METRICS,
@@ -44,7 +44,9 @@ from chemsuite.apps.table.analysis.fingerprints import (
     Fingerprints,
     variant,
 )
-from chemsuite.apps.table.analysis.fingerprints import fingerprint_task as cached_fingerprint_task
+from chemsuite.apps.table.descriptors.fingerprints import (
+    fingerprint_task as cached_fingerprint_task,
+)
 from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.plotdata.data import number_columns, numbers
 from chemsuite.ui.widgets.dialogs import Field, column_field, columns_field

@@ -30,7 +30,7 @@ from pathlib import Path
 
 import numpy as np
 
-from chemsuite.apps.table.analysis.fingerprints import compute_fingerprints
+from chemsuite.apps.table.descriptors.fingerprints import compute_fingerprints
 from chemsuite.apps.table.model.load import TableBuilder
 from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.model.table.columns import Column

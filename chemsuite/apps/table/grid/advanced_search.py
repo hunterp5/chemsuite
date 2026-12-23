@@ -44,7 +44,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.analysis.structure_search import QueryError, StructureQuery
 from chemsuite.apps.table.model.lists import ListError, RowLists
 from chemsuite.apps.table.model.selection import Selection
 from chemsuite.apps.table.model.table import Changed, Table
@@ -58,6 +57,7 @@ from chemsuite.apps.table.model.table.criteria import (
     CriterionError,
     ops_for,
 )
+from chemsuite.apps.table.structures.structure_search import QueryError, StructureQuery
 from chemsuite.core.wording import plural
 from chemsuite.ui.shell.warning_label import WarningLabel
 from chemsuite.ui.widgets.flow_layout import FlowRow, compact
@@ -508,7 +508,7 @@ class AdvancedSearchPanel(QWidget):
                 criterion = row.criterion()
                 criterion.check(self.table)
                 if criterion.needs_structure_search:
-                    from chemsuite.apps.table.analysis.structure_search import parse_query
+                    from chemsuite.apps.table.structures.structure_search import parse_query
 
                     parse_query(StructureQuery(criterion.value, criterion.op))
             except (CriterionError, QueryError) as err:

@@ -35,11 +35,11 @@ from typing import TYPE_CHECKING
 import numpy as np
 from rdkit import Chem
 
-from chemsuite.apps.table.analysis.structure_search import match_atoms
 from chemsuite.apps.table.model.atom_names import JUDGED, atoms_named, names_atoms
 from chemsuite.apps.table.model.depict import depiction_mol, drawn_highlight
 from chemsuite.apps.table.model.table import TEXT, Table
 from chemsuite.apps.table.model.table.columns import Column, ParsedColumn
+from chemsuite.apps.table.structures.structure_search import match_atoms
 
 if TYPE_CHECKING:
     from .table_view import TableView

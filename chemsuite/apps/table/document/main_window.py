@@ -43,7 +43,6 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.analysis.structure_search import StructureQuery
 from chemsuite.apps.table.model.csd import SUFFIX as DOCUMENT_SUFFIX
 from chemsuite.apps.table.model.csd import load_document, save_document
 from chemsuite.apps.table.model.load import (
@@ -56,6 +55,7 @@ from chemsuite.apps.table.model.structure_input import molblock_of, read_structu
 from chemsuite.apps.table.model.table import Changed, Table
 from chemsuite.apps.table.model.table import events as ev
 from chemsuite.apps.table.model.table.columns import REACTION, STRUCTURE
+from chemsuite.apps.table.structures.structure_search import StructureQuery
 from chemsuite.chem.io.formats import read_filter, readable
 from chemsuite.core.logbook import audit
 from chemsuite.core.mols import smiles_of

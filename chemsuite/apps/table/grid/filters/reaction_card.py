@@ -18,7 +18,7 @@
 
 The query is a reaction (each drawn reactant, agent and product must be a substructure of one
 of the reaction's own) or a structure in one role (a reactant, product, agent or any
-component); see :mod:`chemsuite.apps.table.analysis.reactions`. As with structure cards, the search
+component); see :mod:`chemsuite.apps.table.reactions.apply`. As with structure cards, the search
 runs in the background after a pause in typing, and the card keeps filtering by the previous matches
 until a new search finishes.
 """
@@ -29,14 +29,14 @@ import numpy as np
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QComboBox, QLabel, QWidget
 
-from chemsuite.apps.table.analysis.reactions import (
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.filters import Filter, OidFilter
+from chemsuite.apps.table.reactions.apply import (
     ROLES,
     QueryError,
     ReactionQuery,
     parse_reaction_query,
 )
-from chemsuite.apps.table.model.table import Table
-from chemsuite.apps.table.model.table.filters import Filter, OidFilter
 from chemsuite.ui.shell.jobs import Job
 
 from ..structure_search import StructureSearcher

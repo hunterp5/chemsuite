@@ -40,7 +40,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from chemsuite.apps.table.analysis.fingerprints import Cell, Fingerprints, compute_fingerprints
+from chemsuite.apps.table.descriptors.fingerprints import Cell, Fingerprints, compute_fingerprints
 from chemsuite.core.jobs import Canceled, CancelToken
 
 from . import fingerprint, shape3d, substructure

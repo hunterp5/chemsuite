@@ -21,8 +21,8 @@ its own beside it, and the penalty and the filter after them.
 
 **Where the desirability is computed differs, and the curve does not.** chemsuite's endpoints
 arrive already transformed, because its scorer applies
-:class:`chemsuite.apps.table.analysis.mpo.Desirability` itself; REINVENT's components answer with a
-raw number that REINVENT transforms, so the same curve has to be written into the config. Its
+:class:`chemsuite.apps.table.column_math.mpo.Desirability` itself; REINVENT's components answer with
+a raw number that REINVENT transforms, so the same curve has to be written into the config. Its
 registry has no linear ramp, so not every shape survives the journey — but the ones that do are
 not approximations, they are the same function:
 
@@ -59,7 +59,7 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 
-from chemsuite.apps.table.analysis.mpo import Desirability
+from chemsuite.apps.table.column_math.mpo import Desirability
 
 from .components import NO_PARAM, STEP_ONLY, Component, by_key, param_value
 from .config import toml_bool, toml_string
@@ -70,7 +70,7 @@ from .objective import Objective
 K_FACTOR = 2.0 * math.log(99.0) / (10.0 * math.log(10.0))
 #: the scale ``coef_si`` and ``coef_se`` are written against, REINVENT's own default
 COEF_DIV = 100.0
-#: how :data:`chemsuite.apps.table.analysis.mpo.COMBINE` is spelled in REINVENT's scoring block
+#: how :data:`chemsuite.apps.table.column_math.mpo.COMBINE` is spelled in REINVENT's scoring block
 AGGREGATORS = {"geometric": "geometric_mean", "arithmetic": "arithmetic_mean"}
 
 

@@ -52,7 +52,7 @@ chemsuite/apps/table/similarity/
 
 ### Reuse, not rewrite
 
-- **2D:** `apps/table/analysis/fingerprints.py` already has `KINDS`, `compute_fingerprints`,
+- **2D:** `apps/table/descriptors/fingerprints.py` already has `KINDS`, `compute_fingerprints`,
   `FingerprintCache`/`cache_for` (table rows), `similarity`, `max_similarity`/`_best`
   (nearest of many references) and `from_counts`/`at_least`.
   - Add **Tversky (α, β)** to `from_counts` and `at_least`.
@@ -187,10 +187,10 @@ Possible options later:
 
 ## Verification
 
-- Per phase: `pytest tests/apps/table/similarity tests/apps/table/superpose tests/apps/table/analysis/test_fingerprints*.py
+- Per phase: `pytest tests/apps/table/similarity tests/apps/table/superpose tests/apps/table/descriptors/test_fingerprints*.py
   tests/apps/table/tools/similarity tests/test_architecture.py tests/test_import_boundaries.py`, plus
   `ruff check` / `ruff format` on the touched paths.
-- At the end: the full suite once, since `apps/table/analysis/fingerprints.py` and `apps/table/superpose/run.py` are
+- At the end: the full suite once, since `apps/table/descriptors/fingerprints.py` and `apps/table/superpose/run.py` are
   shared, and say so.
 - In the app (run skill):
   - Search a sample table by ECFP4 + 3D Shape against two references: Consensus and Nearest

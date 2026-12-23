@@ -96,10 +96,10 @@ def report(n: int, sample: int) -> None:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     from chemspace_bench import draw
 
-    from chemsuite.apps.table.analysis.graphs.knn import knn
-    from chemsuite.apps.table.analysis.graphs.mhfp import MinHashes
-    from chemsuite.apps.table.analysis.graphs.tmap import tmap
-    from chemsuite.apps.table.analysis.graphs.trees import components
+    from chemsuite.apps.table.chemspace.graphs.knn import knn
+    from chemsuite.apps.table.chemspace.graphs.mhfp import MinHashes
+    from chemsuite.apps.table.chemspace.graphs.tmap import tmap
+    from chemsuite.apps.table.chemspace.graphs.trees import components
 
     hashes, valid = values(n)
     hashes = hashes[valid]

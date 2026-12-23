@@ -25,7 +25,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.apps.table.analysis import fingerprints as fp
+from chemsuite.apps.table.descriptors import fingerprints as fp
 from chemsuite.apps.table.descriptors.compute import compute_descriptors
 from chemsuite.apps.table.qsar import features
 from chemsuite.apps.table.qsar.recipe import Recipe

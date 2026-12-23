@@ -22,7 +22,7 @@ import numpy as np
 import pytest
 from rdkit import Chem
 
-from chemsuite.apps.table.analysis.fingerprints import compute_fingerprints
+from chemsuite.apps.table.descriptors.fingerprints import compute_fingerprints
 from chemsuite.apps.table.sar.free_wilson import SKIP_RARE, free_wilson
 from chemsuite.apps.table.sar.hansch import HanschSettings, hansch, load_constants, table_key
 from chemsuite.apps.table.sar.matrix import build_matrix

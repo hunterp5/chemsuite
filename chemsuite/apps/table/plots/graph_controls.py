@@ -21,7 +21,7 @@ from dataclasses import dataclass
 
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QSpinBox, QWidget
 
-from chemsuite.apps.table.analysis.fingerprints import KINDS as FINGERPRINT_KINDS
+from chemsuite.apps.table.descriptors.fingerprints import KINDS as FINGERPRINT_KINDS
 from chemsuite.ui.widgets.flow_layout import compact
 
 from .graph import EDGE_COLORS, EDGES, FINGERPRINTS, SIMILARITY_EDGES

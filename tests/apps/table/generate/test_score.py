@@ -33,7 +33,7 @@ from pathlib import Path
 
 import pytest
 
-from chemsuite.apps.table.analysis.mpo import Desirability
+from chemsuite.apps.table.column_math.mpo import Desirability
 from chemsuite.apps.table.generate.objective import ALERTS, DESCRIPTOR, Endpoint, Objective
 from chemsuite.apps.table.generate.score import (
     VALUE_SUFFIX,

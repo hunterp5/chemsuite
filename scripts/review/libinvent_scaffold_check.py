@@ -30,7 +30,7 @@ than reasoned about::
 (:func:`chemsuite.apps.table.generate.config.render_seeds`), so whatever a chemist types reaches the
 model unchanged. Four spellings of one two-point scaffold are sampled: phase 0's zero-based maps,
 the one-based maps the sketcher writes
-(:func:`chemsuite.apps.table.analysis.rgroup_library.core_from_drawing` turns a drawn R1 into
+(:func:`chemsuite.apps.table.reactions.rgroup_library.core_from_drawing` turns a drawn R1 into
 ``[*:1]``), bracketed bare dummies, and bare ``*``. If the one-based spelling fails, a
 single-structure input that opens the sketcher has to renumber before it writes the seed.
 

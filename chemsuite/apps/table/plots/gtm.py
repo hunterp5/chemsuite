@@ -13,11 +13,11 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The GTM Landscape plot: a trained Generative Topographic Map (``analysis.gtm``) as a
+"""The GTM Landscape plot: a trained Generative Topographic Map (``chemspace.gtm``) as a
 smooth image of a column over the map's nodes, with each compound a point at its mean
 position (colored, sized, selected and hovered as on a scatter plot).
 
-The map lives in the document as an asset (kind ``analysis.gtm.ASSET_KIND``), so the plot
+The map lives in the document as an asset (kind ``chemspace.gtm.ASSET_KIND``), so the plot
 needs only the table: the Generative Topographic Map tool trains it and opens this plot on it.
 """
 
@@ -26,7 +26,7 @@ from __future__ import annotations
 import numpy as np
 import pyqtgraph as pg
 
-from chemsuite.apps.table.analysis.gtm import (
+from chemsuite.apps.table.chemspace.gtm import (
     ASSET_KIND,
     GtmError,
     GtmMap,

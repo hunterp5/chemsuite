@@ -33,7 +33,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from chemsuite.apps.table.analysis.units import MOLAR, parse_unit
+from chemsuite.apps.table.column_math.units import MOLAR, parse_unit
 
 LEFT_OUT = "×"
 _HEADER_RE = re.compile(r"([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*([a-zA-Zµμ/]+)")

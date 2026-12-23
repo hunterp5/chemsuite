@@ -20,7 +20,10 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QSpinBox
 
-from chemsuite.apps.table.analysis.recombine import (
+from chemsuite.apps.table.document.tool_api import ToolContext
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import StructureColumn
+from chemsuite.apps.table.reactions.recombine import (
     DEFAULT_MAX_DEPTH,
     DEFAULT_MAX_PRODUCTS,
     PRESETS,
@@ -30,9 +33,6 @@ from chemsuite.apps.table.analysis.recombine import (
     recombine,
     usable_fragments,
 )
-from chemsuite.apps.table.document.tool_api import ToolContext
-from chemsuite.apps.table.model.table import Table
-from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.core.mols import mol_from_text, parse_structure
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog, inline

@@ -29,7 +29,7 @@ import math
 
 import numpy as np
 
-from chemsuite.apps.table.analysis.regression import regression_scores
+from chemsuite.apps.table.statistics.regression import regression_scores
 
 #: Reported for a classification.
 CLASSIFICATION_METRICS = ("roc_auc", "pr_auc", "mcc", "balanced_accuracy", "calibration")

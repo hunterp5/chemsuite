@@ -36,9 +36,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.analysis.agreement import default_columns
-from chemsuite.apps.table.analysis.medchem_space import GUIDES
-from chemsuite.apps.table.analysis.statistics import CURVE_MODELS
+from chemsuite.apps.table.chemspace.medchem_space import GUIDES
 from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.model.table.columns import NUMBER, STRUCTURE, TEXT
 from chemsuite.apps.table.plotdata.data import colorable_columns, number_columns
@@ -46,6 +44,8 @@ from chemsuite.apps.table.plotdata.heatmap import CLUSTERS, LINKAGES, SCALINGS
 from chemsuite.apps.table.plotdata.stats import AGGREGATES, CURVES
 from chemsuite.apps.table.plotdata.style import COLOR_MAPS, DEFAULT_MAP, parse_range
 from chemsuite.apps.table.sar.constellation import MAPS, SUMMARIES
+from chemsuite.apps.table.statistics.agreement import default_columns
+from chemsuite.apps.table.statistics.columns import CURVE_MODELS
 from chemsuite.ui.widgets.flow_layout import compact
 
 from .columns_picker import ColumnsPicker

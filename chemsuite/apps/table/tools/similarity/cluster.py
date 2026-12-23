@@ -22,9 +22,9 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QLineEdit, QSpinBox
 
-from chemsuite.apps.table.analysis import cluster_methods as cm
-from chemsuite.apps.table.analysis import clustering as cl
-from chemsuite.apps.table.analysis.scaffold_clusters import (
+from chemsuite.apps.table.chemspace import cluster_methods as cm
+from chemsuite.apps.table.chemspace import clustering as cl
+from chemsuite.apps.table.chemspace.scaffold_clusters import (
     POOL_MIN_ROWS,
     find_scaffolds,
     scaffold_clusters,

@@ -20,7 +20,7 @@ whole difference between scoring a table and scoring a generated molecule: the f
 pick a **column**, because a molecule REINVENT has just invented is in no table. It picks what to
 *compute* — a descriptor, a saved model, an alert set — and the curves,
 weights and the mean that follow are the same code the table's MPO column uses
-(:class:`chemsuite.apps.table.analysis.mpo.Desirability`).
+(:class:`chemsuite.apps.table.column_math.mpo.Desirability`).
 
 Only endpoints that can be computed from a bare SMILES in milliseconds are offered
 (:func:`chemsuite.apps.table.generate.objective.choices_for`), so the dialog's ⚠ is a last resort
@@ -48,7 +48,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.analysis.mpo import SHAPES, SIGMOIDS, STEEPNESS, Desirability
+from chemsuite.apps.table.column_math.mpo import SHAPES, SIGMOIDS, STEEPNESS, Desirability
 from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.generate.components import RENDERABLE, STEP_ONLY
 from chemsuite.apps.table.generate.objective import REINVENT, Endpoint, Objective, ObjectiveError

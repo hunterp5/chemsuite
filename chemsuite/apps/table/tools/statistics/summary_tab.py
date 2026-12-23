@@ -30,8 +30,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.analysis.group_tests import summarize_groups
-from chemsuite.apps.table.analysis.statistics import SUMMARY_FIELDS, Summary, summarize
+from chemsuite.apps.table.statistics.columns import SUMMARY_FIELDS, Summary, summarize
+from chemsuite.apps.table.statistics.group_tests import summarize_groups
 
 from .common import Rows, copy_table, number_text, read_only
 

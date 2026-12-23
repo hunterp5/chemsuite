@@ -26,7 +26,7 @@ sources corrected two things this plan was approved with; both are folded in bel
 
 Chemists leave chemsuite for Prism, Genedata or an Excel add-in to turn concentration–response
 data into IC50s. Nothing in the tree fits a sigmoid:
-- `apps/table/analysis/statistics.fit_curve` offers only polynomial, exponential, log and power fits;
+- `apps/table/statistics/columns.fit_curve` offers only polynomial, exponential, log and power fits;
 - log axes landed on 2026-12-10, so a log-concentration plot is now possible.
 
 The goal: pick a table of dose-response points, get a new compound table with one row per
@@ -78,7 +78,7 @@ refits, with undo.
   - An IC50 above the highest tested concentration, or a response that never reaches
     half-way, becomes **"> highest concentration"**; one below the lowest becomes **"< lowest"**.
   - The limit goes in the number column and the qualifier in its own text column, read the way
-    `apps/table/analysis/units.parse_value` reads `>`/`<`.
+    `apps/table/column_math/units.parse_value` reads `>`/`<`.
   - **Inactive** (the largest effect is below a threshold, 30% to start, set under More
     Options) is reported as "> highest" with no fit drawn.
 - **Flags** (a text column, several joined with "; "): `extrapolated`, `incomplete`
@@ -115,7 +115,7 @@ refits, with undo.
 
 ## What is reused
 
-- `apps/table/analysis/units.py`: `MOLAR` and `parse_unit` for the concentration unit and for reading
+- `apps/table/column_math/units.py`: `MOLAR` and `parse_unit` for the concentration unit and for reading
   wide headers such as "% inh 10 µM"; `parse_value` for the qualifier convention.
 - `ui/widgets/dialogs/kit.py`: `ToolDialog`, Input / Method / Output `Section`s, the folded
   "More Options" section, and `problem()`.

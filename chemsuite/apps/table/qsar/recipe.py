@@ -25,7 +25,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from chemsuite.apps.table.analysis import fingerprints
+from chemsuite.apps.table.descriptors import fingerprints
 from chemsuite.apps.table.descriptors.catalog import CATALOG, PKA_KEYS, SHAPE_GROUP
 
 #: What a model predicts. The task is detected from the target column, not asked for.
@@ -106,7 +106,7 @@ class Recipe:
     structures: str = ""
     #: catalog keys (:data:`chemsuite.apps.table.descriptors.catalog.CATALOG`)
     descriptors: tuple[str, ...] = ()
-    #: fingerprint variant keys (:func:`chemsuite.apps.table.analysis.fingerprints.variant`)
+    #: fingerprint variant keys (:func:`chemsuite.apps.table.descriptors.fingerprints.variant`)
     fingerprints: tuple[str, ...] = ()
     #: numeric columns the table already has
     columns: tuple[str, ...] = ()

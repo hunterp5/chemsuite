@@ -51,7 +51,7 @@ class PlotSpec:
     size: str | None = None
     bins: int | None = None  # None: automatic
     fit: bool = False  # scatter: least-squares curve(s)
-    fit_model: str = "polynomial"  # scatter fit: a key of analysis.statistics.CURVE_MODELS
+    fit_model: str = "polynomial"  # scatter fit: a key of statistics.columns.CURVE_MODELS
     fit_degree: int = 1  # scatter fit, polynomial: 1 is a straight line
     curve: str | None = None  # histogram: "normal" or "lognormal" density overlay
     aggregate: str = "mean"  # bar: a key of AGGREGATES

@@ -36,12 +36,8 @@ for IT, and a release smoke test on each OS. Two programs ship now, not one: `ch
 ## 2. Suite structure
 
 Reviewed 2026-12-23. It spans both applications and the code they share, so it sits here rather
-than on either list. The import cycle, the viewer's layer test and the renames are done
-(2026-12-23). Next:
-
-- **`table/analysis` split** into `statistics`, `chemspace`, `reactions`, `structures` and
-  `column_math`, with `fingerprints.py` to `descriptors`. Move modules with
-  `scripts/move_modules.py`.
+than on either list. The import cycle, the viewer's layer test, the renames and the split of the
+table's `analysis` are done (2026-12-23).
 
 Later: group the 46 files of `viewer/ui`.
 

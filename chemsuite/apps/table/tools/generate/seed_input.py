@@ -35,9 +35,9 @@ from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import QComboBox
 from rdkit import Chem
 
-from chemsuite.apps.table.analysis.rgroup_library import core_from_drawing
 from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.generate.config import ATTACHMENT, WARHEAD_SEPARATOR, Generator
+from chemsuite.apps.table.reactions.rgroup_library import core_from_drawing
 from chemsuite.apps.table.sketcher.reaction_text import ReactionText
 from chemsuite.core.mols import smiles_of
 from chemsuite.ui.widgets.dialogs import RowsChoice, Section, Segmented

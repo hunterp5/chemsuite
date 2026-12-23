@@ -58,7 +58,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
-from chemsuite.apps.table.analysis.mpo import Desirability
+from chemsuite.apps.table.column_math.mpo import Desirability
 from chemsuite.apps.table.generate import Interpreter, SampleOptions, missing, seed_problem
 from chemsuite.apps.table.generate.config import generator_for, inception_problem, wsl_file
 from chemsuite.apps.table.generate.constraints import Constraints

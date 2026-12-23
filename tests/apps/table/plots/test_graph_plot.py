@@ -183,7 +183,7 @@ def test_edges_stay_within_a_group_and_the_fingerprint_is_chosen(network, qtbot)
 
 def test_too_many_edges_says_so(network, qtbot, monkeypatch) -> None:
     import chemsuite.apps.table.plots.graph as module
-    from chemsuite.apps.table.analysis.fingerprints import TooManyPairs
+    from chemsuite.apps.table.descriptors.fingerprints import TooManyPairs
 
     def crowded(*_args, **_kwargs):
         raise TooManyPairs(60_000)
@@ -279,7 +279,7 @@ def test_tmap_keeps_its_mhfp6_values(window, qtbot, monkeypatch) -> None:
 
 
 def test_tmap_keeps_its_fingerprints(window, qtbot, monkeypatch) -> None:
-    import chemsuite.apps.table.analysis.fingerprints as fingerprints
+    import chemsuite.apps.table.descriptors.fingerprints as fingerprints
 
     panel = open_plot(window, qtbot, "tmap")
     calls = []

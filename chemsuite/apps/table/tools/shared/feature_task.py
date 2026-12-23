@@ -21,8 +21,8 @@ from collections.abc import Callable
 
 import numpy as np
 
-from chemsuite.apps.table.analysis.embedding import Features
-from chemsuite.apps.table.analysis.fingerprints import counts_task, parse, variant
+from chemsuite.apps.table.chemspace.embedding import Features
+from chemsuite.apps.table.descriptors.fingerprints import counts_task, parse, variant
 from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.tools.shared.features import FeatureChooser, fingerprint_task
 

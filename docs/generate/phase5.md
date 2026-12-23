@@ -111,7 +111,7 @@ exercised: 58 molecules kept, `Linker size` in the summary CSV.
 
 The **reaction filter** has a data model (`Constraints.reaction_filter`, `reactions`) and no UI.
 REINVENT's ReactionFilter wants **retro** reaction SMARTS — `product >> frag1.frag2` — while
-chemsuite's named Hartenfeller templates in `apps/table/analysis/reaction_templates.py` run forwards. They
+chemsuite's named Hartenfeller templates in `apps/table/reactions/templates.py` run forwards. They
 are not interchangeable and no conversion was invented, so the field is not offered. Either a
 plain text box for retro SMARTS, or a second template set written for the purpose, is a question
 for the user.

@@ -21,7 +21,7 @@ import json
 
 import pytest
 
-from chemsuite.apps.table.analysis.formula import bracket_names, bracketed, rename_columns
+from chemsuite.apps.table.column_math.formula import bracket_names, bracketed, rename_columns
 from chemsuite.apps.table.macros.columns import follow, misplaced, needed, renamed_outputs
 from chemsuite.apps.table.macros.model import Macro, MacroError, Step
 

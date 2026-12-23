@@ -27,7 +27,7 @@ from rdkit import Chem, rdBase
 from rdkit.Chem import rdFMCS
 from rdkit.Chem.Scaffolds.MurckoScaffold import MakeScaffoldGeneric
 
-from chemsuite.apps.table.analysis.fingerprints import Cell, cell_mol
+from chemsuite.apps.table.descriptors.fingerprints import Cell, cell_mol
 from chemsuite.apps.table.descriptors.scaffold import murcko
 from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map

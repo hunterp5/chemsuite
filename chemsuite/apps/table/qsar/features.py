@@ -17,7 +17,7 @@
 
 Nothing here is new chemistry. The descriptors come from
 :mod:`chemsuite.apps.table.descriptors.compute` and the fingerprints from
-:mod:`chemsuite.apps.table.analysis.fingerprints`, exactly as the Calculate Descriptors and
+:mod:`chemsuite.apps.table.descriptors.fingerprints`, exactly as the Calculate Descriptors and
 similarity tools get them, so a feature in a model means the same number as the column in the table.
 
 The pool is deliberately wide — Morgan counts at 2048 bits beside every numeric descriptor is
@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from chemsuite.apps.table.analysis import fingerprints as fp
+from chemsuite.apps.table.descriptors import fingerprints as fp
 from chemsuite.apps.table.descriptors.compute import Cell, compute_descriptors
 from chemsuite.core.jobs import CancelToken, check
 

@@ -21,7 +21,7 @@ from __future__ import annotations
 from PySide6.QtGui import QIntValidator
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QLineEdit, QSpinBox
 
-from chemsuite.apps.table.analysis.random_values import (
+from chemsuite.apps.table.column_math.random_values import (
     DISTRIBUTIONS,
     INTEGER,
     LOGNORMAL,

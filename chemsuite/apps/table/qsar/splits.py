@@ -68,7 +68,7 @@ def scaffold_groups(mols: Sequence[Chem.Mol | None]) -> np.ndarray:
 
 
 def cluster_groups(groups: np.ndarray) -> np.ndarray:
-    """Butina labels (``analysis.clustering.butina``) as split groups: a row that clustered
+    """Butina labels (``chemspace.clustering.butina``) as split groups: a row that clustered
     keeps its label, and an unclustered one (-1) is ungrouped rather than all one group."""
     labels = np.asarray(groups, dtype=np.int64)
     return np.where(labels < 0, UNGROUPED, labels)

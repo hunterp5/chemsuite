@@ -26,7 +26,7 @@ from __future__ import annotations
 from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QSpinBox
 
-from chemsuite.apps.table.analysis.fingerprints import (
+from chemsuite.apps.table.descriptors.fingerprints import (
     ASYMMETRIC_METRICS,
     DEFAULT_KIND,
     KINDS,

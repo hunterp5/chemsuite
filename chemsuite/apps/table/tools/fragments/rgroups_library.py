@@ -27,8 +27,9 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
 )
 
-from chemsuite.apps.table.analysis.reactions import Library, TemplateError, combinations_count
-from chemsuite.apps.table.analysis.rgroup_library import (
+from chemsuite.apps.table.document.tool_api import ToolContext
+from chemsuite.apps.table.reactions.apply import Library, TemplateError, combinations_count
+from chemsuite.apps.table.reactions.rgroup_library import (
     POOL_MIN_COMBINATIONS,
     CoreError,
     core_from_drawing,
@@ -37,7 +38,6 @@ from chemsuite.apps.table.analysis.rgroup_library import (
     is_hydrogen,
     parse_group,
 )
-from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.sketcher.reaction_text import ReactionText
 from chemsuite.apps.table.tools.shared.library import (
     FILE,

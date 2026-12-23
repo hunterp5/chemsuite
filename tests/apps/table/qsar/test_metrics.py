@@ -22,8 +22,8 @@ import math
 import numpy as np
 import pytest
 
-from chemsuite.apps.table.analysis import regression
 from chemsuite.apps.table.qsar import metrics
+from chemsuite.apps.table.statistics import regression
 
 
 def test_regression_metrics_agree_with_scikit_learn():

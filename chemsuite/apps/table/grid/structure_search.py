@@ -37,9 +37,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.analysis.fingerprints import fingerprint_task
-from chemsuite.apps.table.analysis.structure_search import POOL_MIN_ROWS as SEARCH_POOL_MIN_ROWS
-from chemsuite.apps.table.analysis.structure_search import (
+from chemsuite.apps.table.descriptors.fingerprints import fingerprint_task
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import STRUCTURE, flat_inputs
+from chemsuite.apps.table.structures.structure_search import POOL_MIN_ROWS as SEARCH_POOL_MIN_ROWS
+from chemsuite.apps.table.structures.structure_search import (
     QueryError,
     SearchResult,
     StructureQuery,
@@ -47,8 +49,6 @@ from chemsuite.apps.table.analysis.structure_search import (
     parse_query,
     search,
 )
-from chemsuite.apps.table.model.table import Table
-from chemsuite.apps.table.model.table.columns import STRUCTURE, flat_inputs
 from chemsuite.ui.shell.jobs import QUICK, Job
 
 from .highlights import Highlight
@@ -149,9 +149,9 @@ class StructureSearcher:
         on_done: Callable[[np.ndarray, np.ndarray], None],
     ) -> Job:
         """Search reaction column *column* for a
-        :class:`~chemsuite.apps.table.analysis.reactions.ReactionQuery`; *on_done* gets ``(oids,
+        :class:`~chemsuite.apps.table.reactions.apply.ReactionQuery`; *on_done* gets ``(oids,
         hits)``. Raises :class:`QueryError` before starting."""
-        from chemsuite.apps.table.analysis.reactions import (
+        from chemsuite.apps.table.reactions.apply import (
             POOL_MIN_ROWS,
             parse_reaction_query,
             search_reactions,

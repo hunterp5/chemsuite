@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import pytest
 
-from chemsuite.apps.table.analysis.mpo import Desirability, MpoProfile
+from chemsuite.apps.table.column_math.mpo import Desirability, MpoProfile
 from chemsuite.apps.table.document.macros.runner import DONE, ERROR, STOPPED, MacroRunner
 from chemsuite.apps.table.document.macros.step_settings import edit_step
 from chemsuite.apps.table.macros.model import Macro, Step

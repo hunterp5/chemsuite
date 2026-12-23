@@ -37,7 +37,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.analysis.mpo import (
+from chemsuite.apps.table.column_math.mpo import (
     COMBINE,
     SHAPES,
     SIGMOIDS,

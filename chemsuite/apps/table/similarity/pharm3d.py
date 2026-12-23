@@ -39,7 +39,7 @@ from dataclasses import dataclass
 import numpy as np
 from rdkit import Chem, rdBase
 
-from chemsuite.apps.table.analysis.fingerprints import Cell
+from chemsuite.apps.table.descriptors.fingerprints import Cell
 from chemsuite.apps.table.superpose import model as sp
 from chemsuite.apps.table.superpose.run import mol_of_cell, probe_of
 from chemsuite.chem.conformers.energies import delta_of

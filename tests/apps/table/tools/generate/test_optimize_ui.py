@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pytest
 
-from chemsuite.apps.table.analysis.mpo import SHAPES, Desirability
+from chemsuite.apps.table.column_math.mpo import SHAPES, Desirability
 from chemsuite.apps.table.generate.components import RENDERABLE
 from chemsuite.apps.table.generate.learn import LearnResult
 from chemsuite.apps.table.generate.objective import (
@@ -310,7 +310,7 @@ class TestTheCurvePanel:
         assert shown.shape == "doublesigmoid" and shown.low == 260 and shown.high == 480
 
     def test_a_drag_writes_back_into_the_row(self, window, qtbot) -> None:
-        from chemsuite.apps.table.analysis.mpo import dragged, steepened
+        from chemsuite.apps.table.column_math.mpo import dragged, steepened
         from chemsuite.apps.table.tools.generate.objective_grid import LOW, STEEP
 
         grid = self.grid_on(window, qtbot, Desirability("MW", "sigmoid", 260, 480))

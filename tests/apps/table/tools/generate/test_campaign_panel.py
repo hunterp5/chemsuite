@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from chemsuite.apps.table.analysis.mpo import Desirability
+from chemsuite.apps.table.column_math.mpo import Desirability
 from chemsuite.apps.table.generate.learn import StepLine
 from chemsuite.apps.table.generate.objective import ALERTS, DESCRIPTOR, Endpoint, Objective
 from chemsuite.apps.table.generate.stage import CHECKPOINT, LearnOptions

@@ -22,7 +22,7 @@ import math
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import QCheckBox, QLabel, QPushButton, QVBoxLayout, QWidget
 
-from chemsuite.apps.table.analysis.statistics import (
+from chemsuite.apps.table.statistics.columns import (
     CORRELATION_METHODS,
     Correlation,
     correlation_matrix,

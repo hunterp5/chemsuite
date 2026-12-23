@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
 )
 
-from chemsuite.apps.table.analysis.units import MOLAR
+from chemsuite.apps.table.column_math.units import MOLAR
 from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.doseresponse.batch import Settings, fit_set
 from chemsuite.apps.table.doseresponse.points import (

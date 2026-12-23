@@ -67,7 +67,7 @@ Builds the design matrix from a `Recipe`, reusing what exists:
 - descriptors through `chemsuite/apps/table/descriptors/catalog.py` (`CATALOG`, `GROUPS`, `COMMON`,
   `in_group`) and `compute_descriptors` (`apps/table/descriptors/compute.py`);
 - fingerprints through `compute_fingerprints` and `compute_counts`
-  (`apps/table/analysis/fingerprints.py`), with `variant()` for radius and size — Morgan bits and counts,
+  (`apps/table/descriptors/fingerprints.py`), with `variant()` for radius and size — Morgan bits and counts,
   FCFP, RDKit, atom pairs, torsions, MACCS;
 - any numeric column the user already has in the table.
 
@@ -82,7 +82,7 @@ what makes that safe.
 ### `splits.py` — how the data is divided
 
 Random, **scaffold** (`apps/table/descriptors/scaffold.murcko`), **cluster** (Butina through
-`apps/table/analysis/clustering.butina`), and **by column** (a date or series column, for a
+`apps/table/chemspace/clustering.butina`), and **by column** (a date or series column, for a
 train-on-the-past split). Stratified variants for classification. It generates nested outer and
 inner folds, and never puts the same scaffold or cluster on both sides.
 

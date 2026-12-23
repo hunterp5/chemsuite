@@ -51,12 +51,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.analysis.structure_search import QueryError, StructureQuery
 from chemsuite.apps.table.model.table import Changed, Table
 from chemsuite.apps.table.model.table import events as ev
 from chemsuite.apps.table.model.table.columns import REACTION, STRUCTURE
 from chemsuite.apps.table.model.table.filters import OidFilter, SearchFilter
 from chemsuite.apps.table.model.table.search import Query, parse_terms, rename_columns
+from chemsuite.apps.table.structures.structure_search import QueryError, StructureQuery
 from chemsuite.ui.shell.look import invalid_edge
 
 FILTER_KEY = "search"

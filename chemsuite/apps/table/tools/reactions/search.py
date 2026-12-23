@@ -21,7 +21,8 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtWidgets import QComboBox
 
-from chemsuite.apps.table.analysis.reactions import (
+from chemsuite.apps.table.document.tool_api import ToolContext
+from chemsuite.apps.table.reactions.apply import (
     POOL_MIN_ROWS,
     ROLES,
     QueryError,
@@ -29,7 +30,6 @@ from chemsuite.apps.table.analysis.reactions import (
     parse_reaction_query,
     search_reactions,
 )
-from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import (
     Field,

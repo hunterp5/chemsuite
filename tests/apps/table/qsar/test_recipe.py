@@ -107,7 +107,7 @@ def test_default_pool_leaves_out_conformers_and_pka():
 
 
 def test_default_fingerprints_count_features():
-    from chemsuite.apps.table.analysis.fingerprints import parse
+    from chemsuite.apps.table.descriptors.fingerprints import parse
 
     variants = [parse(key) for key in default_fingerprints()]
     assert variants and all(v.counts for v in variants)

@@ -22,7 +22,7 @@ of a structural-alert set — or one of **REINVENT's own scoring components**
 it is named in the run's config and answered in REINVENT's interpreter, so :attr:`Objective.local`
 is what the scorer is asked for and :attr:`Objective.external` is what the config carries. Each
 endpoint keeps a
-:class:`chemsuite.apps.table.analysis.mpo.Desirability` **unchanged**, so the number this module
+:class:`chemsuite.apps.table.column_math.mpo.Desirability` **unchanged**, so the number this module
 produces is the number the table's MPO column produces for the same molecule, and a profile's rows
 convert one for one.
 
@@ -54,7 +54,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from chemsuite.apps.table.analysis.mpo import COMBINE, Desirability, MpoProfile
+from chemsuite.apps.table.column_math.mpo import COMBINE, Desirability, MpoProfile
 
 if TYPE_CHECKING:  # the scorer pays for every import, so the model is only a name here
     from chemsuite.apps.table.qsar.model import Model
@@ -154,7 +154,7 @@ class Objective:
 
     endpoints: tuple[Endpoint, ...]
     #: how REINVENT's scoring block aggregates them
-    #: (:data:`chemsuite.apps.table.analysis.mpo.COMBINE`)
+    #: (:data:`chemsuite.apps.table.column_math.mpo.COMBINE`)
     method: str = "geometric"
 
     def __post_init__(self) -> None:

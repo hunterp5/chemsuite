@@ -28,7 +28,7 @@ from collections.abc import Mapping
 from dataclasses import asdict, dataclass
 from typing import Any
 
-from chemsuite.apps.table.analysis.units import MOLAR
+from chemsuite.apps.table.column_math.units import MOLAR
 
 from .batch import Curve, Settings
 from .model import FIXABLE

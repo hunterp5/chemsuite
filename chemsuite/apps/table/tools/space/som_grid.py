@@ -16,7 +16,7 @@
 """The self-organizing map's cells, drawn as squares or hexagons.
 
 Hexagons are pointy-topped, odd rows shifted half a cell right and rows √3/2 of a cell apart,
-the layout ``analysis.som`` trains on, so neighbors on screen are neighbors on the map.
+the layout ``chemspace.som`` trains on, so neighbors on screen are neighbors on the map.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ from PySide6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QPolygonF
 from PySide6.QtWidgets import QSizePolicy, QToolTip, QWidget
 
-from chemsuite.apps.table.analysis.som import HEX_PITCH
+from chemsuite.apps.table.chemspace.som import HEX_PITCH
 
 EMPTY = QColor(235, 235, 235)
 MARGIN = 4.0

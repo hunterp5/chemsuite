@@ -306,7 +306,7 @@ four spellings, all 20 of 20:
 | `*Cc2ccc1cncc(C*)c1c2` | `[*]Cc1cc2c(C[*])cncc2cc1` |
 
 Two consequences. A core drawn in the sketcher
-(`chemsuite.apps.table.analysis.rgroup_library.core_from_drawing` numbers from 1) needs **no renumbering**
+(`chemsuite.apps.table.reactions.rgroup_library.core_from_drawing` numbers from 1) needs **no renumbering**
 before it is written as a seed. And a chemist **cannot** steer which substituent lands at which
 position by numbering the points: the numbers are decoration, so the user guide must not imply
 otherwise. The `[*:0]` in `generate_check.py`'s `SEEDS` is therefore arbitrary, not required.

@@ -51,7 +51,7 @@ from pathlib import Path
 
 from rdkit import Chem, rdBase
 
-from chemsuite.apps.table.analysis.standardize import Options, standardize
+from chemsuite.apps.table.structures.standardize import Options, standardize
 
 REPO = Path(__file__).resolve().parents[2]
 SNAPSHOT = REPO / "samples" / "cyp" / "snapshot"

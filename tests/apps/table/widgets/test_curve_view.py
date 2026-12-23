@@ -23,7 +23,7 @@ import pytest
 from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QKeyEvent
 
-from chemsuite.apps.table.analysis.mpo import SHAPES, Desirability, handles
+from chemsuite.apps.table.column_math.mpo import SHAPES, Desirability, handles
 from chemsuite.apps.table.widgets.curve_view import CurveView
 from tests.gui import gui
 

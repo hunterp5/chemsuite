@@ -244,7 +244,7 @@ def test_every_inchi_key_of_a_3d_cell_is_the_same(tmp_path) -> None:
     center undefined, its first conformer one isomer) one InChIKey."""
     from rdkit.Chem import AllChem
 
-    from chemsuite.apps.table.analysis.formula import MOL, Value, parse
+    from chemsuite.apps.table.column_math.formula import MOL, Value, parse
     from chemsuite.apps.table.grid.structure_copy import structure_text
     from chemsuite.apps.table.model.save import write_molecules
     from chemsuite.apps.table.model.table import Table

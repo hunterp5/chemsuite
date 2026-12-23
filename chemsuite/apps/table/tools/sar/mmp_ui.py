@@ -20,7 +20,7 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtWidgets import QComboBox, QSpinBox
 
-from chemsuite.apps.table.analysis.selectivity import looks_like_assay
+from chemsuite.apps.table.column_math.selectivity import looks_like_assay
 from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.plotdata.data import number_columns, numbers
 from chemsuite.apps.table.sar.mmp import Pair, Transform, find_pairs, transforms

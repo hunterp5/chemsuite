@@ -39,7 +39,7 @@ from itertools import chain
 import numpy as np
 from rdkit import Chem, rdBase
 
-from chemsuite.apps.table.analysis.fingerprints import Cell, cell_mol
+from chemsuite.apps.table.descriptors.fingerprints import Cell, cell_mol
 from chemsuite.apps.table.descriptors.scaffold import murcko
 from chemsuite.core.jobs import CancelToken
 from chemsuite.core.jobs.parallel import ordered_map

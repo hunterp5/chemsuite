@@ -23,8 +23,9 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtWidgets import QComboBox, QFileDialog, QPushButton
 
-from chemsuite.apps.table.analysis.reaction_templates import any_fits
-from chemsuite.apps.table.analysis.reactions import (
+from chemsuite.apps.table.document.tool_api import ToolContext
+from chemsuite.apps.table.model.table.columns import StructureColumn
+from chemsuite.apps.table.reactions.apply import (
     POOL_MIN_ROWS,
     Library,
     TemplateError,
@@ -33,8 +34,7 @@ from chemsuite.apps.table.analysis.reactions import (
     enumerate_rows,
     parse_template,
 )
-from chemsuite.apps.table.document.tool_api import ToolContext
-from chemsuite.apps.table.model.table.columns import StructureColumn
+from chemsuite.apps.table.reactions.templates import any_fits
 from chemsuite.apps.table.tools.shared.library import (
     FILE,
     FILE_FILTER,

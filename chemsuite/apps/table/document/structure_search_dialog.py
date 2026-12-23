@@ -28,15 +28,15 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
 )
 
-from chemsuite.apps.table.analysis.fingerprints import DEFAULT_KIND, KINDS
-from chemsuite.apps.table.analysis.structure_search import (
+from chemsuite.apps.table.descriptors.fingerprints import DEFAULT_KIND, KINDS
+from chemsuite.apps.table.model.lists import ListError
+from chemsuite.apps.table.structures.structure_search import (
     MODES,
     QueryError,
     SearchResult,
     StructureQuery,
     parse_query,
 )
-from chemsuite.apps.table.model.lists import ListError
 from chemsuite.ui.widgets.dialogs import FIELD_WIDTH, RowsChoice, Segmented, ToolDialog
 
 from ..grid.structure_search import QueryInput, describe_query, highlight_for, structure_columns

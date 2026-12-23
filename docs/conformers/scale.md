@@ -71,7 +71,7 @@ substructure, exact and similarity search in the table; the Constellation plot; 
 Descriptors (unless a 3D shape descriptor is chosen) and the MedChem plots. Similarity search,
 Superpose and every tool that writes structures back still read the blob.
 
-`tests/apps/table/analysis/test_flat_inputs.py` pins that each gives the same answer from the text as from
+`tests/apps/table/descriptors/test_flat_inputs.py` pins that each gives the same answer from the text as from
 the blob, on 3D cells with charges, deuterium, carbon-13, defined and undefined stereocenters,
 E/Z and an imine whose geometry is set by its hydrogen: every fingerprint, MHFP6, 28 searches
 (H, isotope, charge and stereo queries, exact with and without stereo), every 2D descriptor

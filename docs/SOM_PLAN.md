@@ -1082,7 +1082,7 @@ a plain bug on a path that never runs, the port documents it and does not copy i
 - **BLAS threads:** pin workers to one BLAS thread. numpy's multithreaded BLAS loses on matrices
   this small, and a broadcast zero-stride array makes numpy skip BLAS entirely — both recorded in
   the pKa port.
-- **`som` is taken.** `chemsuite/apps/table/analysis/som.py` is self-organizing maps with a `Som` class.
+- **`som` is taken.** `chemsuite/apps/table/chemspace/som.py` is self-organizing maps with a `Som` class.
   This package is `chemsuite/apps/table/metabolism/`, and the result type is `MetaboliteSite`.
 - **It is a screening estimate**, not a measured value. Say so in the tooltips and the user guide,
   in the wording `apps/table/descriptors/catalog.py`'s `PKA_NOTE` already uses — and ship the

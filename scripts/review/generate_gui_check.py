@@ -348,7 +348,7 @@ def generate_each(out: Path, per_input: int) -> int:
 
 def an_objective():
     """What a chemist builds in the grid: drug-likeness up, no PAINS alert."""
-    from chemsuite.apps.table.analysis.mpo import Desirability
+    from chemsuite.apps.table.column_math.mpo import Desirability
     from chemsuite.apps.table.generate.objective import ALERTS, DESCRIPTOR, Endpoint, Objective
 
     return Objective(

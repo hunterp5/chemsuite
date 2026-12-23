@@ -30,7 +30,7 @@ from PySide6.QtCore import QPointF
 from PySide6.QtGui import QColor, QPolygonF
 from PySide6.QtWidgets import QGraphicsPolygonItem
 
-from chemsuite.apps.table.analysis.medchem_space import GUIDES, Guide
+from chemsuite.apps.table.chemspace.medchem_space import GUIDES, Guide
 from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.model.table.columns import NUMBER
 from chemsuite.apps.table.plotdata.data import (

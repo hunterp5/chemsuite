@@ -297,8 +297,8 @@ def place(
 ) -> np.ndarray:
     """k × 2 positions of the cores: a map of their Morgan (r=2) fingerprints. Under five cores
     the map is PCA; one or two cores sit in fixed places."""
-    from chemsuite.apps.table.analysis.embedding import Features, embed
-    from chemsuite.apps.table.analysis.fingerprints import compute_fingerprints
+    from chemsuite.apps.table.chemspace.embedding import Features, embed
+    from chemsuite.apps.table.descriptors.fingerprints import compute_fingerprints
 
     if method not in MAPS:
         raise ValueError(f"unknown map {method!r}")

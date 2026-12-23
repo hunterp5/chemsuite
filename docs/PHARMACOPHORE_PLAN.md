@@ -41,7 +41,7 @@ of which is written or fetched. **H5 (matching in the pocket) is next.**
 ## Context
 
 Nothing 3D exists today. The only pharmacophore code in the app is the Gobbi **2D** fingerprint
-(`apps/table/analysis/fingerprints.py`, a Similarity Search method) and RDKit's unexposed "color" features
+(`apps/table/descriptors/fingerprints.py`, a Similarity Search method) and RDKit's unexposed "color" features
 inside `apps/table/superpose/shape.py`. The chemist cannot write down what a pocket wants.
 
 What this project gives them: work a pharmacophore out **in the pocket** — features from a bound

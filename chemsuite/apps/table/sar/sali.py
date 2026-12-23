@@ -29,7 +29,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from chemsuite.apps.table.analysis.fingerprints import Fingerprints, from_counts, neighbors
+from chemsuite.apps.table.descriptors.fingerprints import Fingerprints, from_counts, neighbors
 from chemsuite.core.jobs import CancelToken
 
 #: Similarity at or above 1 − EPSILON counts as identical (finite SALI, still ranked top).

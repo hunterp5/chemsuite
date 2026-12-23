@@ -20,7 +20,7 @@ import numpy as np
 import pytest
 from rdkit import Chem
 
-from chemsuite.apps.table.analysis.fingerprints import (
+from chemsuite.apps.table.descriptors.fingerprints import (
     compute_fingerprints,
     query_fingerprint,
     similarity,
@@ -111,7 +111,7 @@ def test_unfused_labels_tell_references_apart() -> None:
 
 
 def test_an_unfused_cancel_keeps_the_finished_references(monkeypatch) -> None:
-    from chemsuite.apps.table.analysis import fingerprints as module
+    from chemsuite.apps.table.descriptors import fingerprints as module
 
     monkeypatch.setattr(module, "TILE_ROWS", 3)
     token = CancelToken()
@@ -172,7 +172,7 @@ def test_fusion_pieces() -> None:
 
 
 def test_cancel_keeps_the_finished_rows(monkeypatch) -> None:
-    from chemsuite.apps.table.analysis import fingerprints as module
+    from chemsuite.apps.table.descriptors import fingerprints as module
 
     monkeypatch.setattr(module, "TILE_ROWS", 3)
     token = CancelToken()
@@ -239,7 +239,7 @@ def test_a_canceled_expensive_method_keeps_every_row_without_a_prefilter(monkeyp
 
 
 def test_a_canceled_cheap_method_keeps_its_first_rows(monkeypatch) -> None:
-    from chemsuite.apps.table.analysis import fingerprints as module
+    from chemsuite.apps.table.descriptors import fingerprints as module
 
     monkeypatch.setattr(module, "TILE_ROWS", 3)
     token = CancelToken()

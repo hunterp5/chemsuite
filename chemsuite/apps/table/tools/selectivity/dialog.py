@@ -21,7 +21,7 @@ import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QListWidget, QListWidgetItem
 
-from chemsuite.apps.table.analysis.selectivity import (
+from chemsuite.apps.table.column_math.selectivity import (
     MIN_NAME,
     WINDOW_NAME,
     looks_like_assay,

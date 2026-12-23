@@ -32,8 +32,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.analysis.group_tests import GROUP_TESTS, compare_groups
-from chemsuite.apps.table.analysis.statistics import TESTS, TestResult, run_test
+from chemsuite.apps.table.statistics.columns import TESTS, TestResult, run_test
+from chemsuite.apps.table.statistics.group_tests import GROUP_TESTS, compare_groups
 from chemsuite.ui.widgets.flow_layout import compact
 
 from .common import (

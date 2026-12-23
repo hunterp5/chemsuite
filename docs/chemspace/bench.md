@@ -81,7 +81,7 @@ same; the drawing was not.
 level halves the tree, down to 32 nodes on the 49k tree), so the coarse layouts had few nodes
 but could not push branches apart beyond that reach.
 
-**Fix** (`chemsuite/apps/table/analysis/graphs/layout.py`):
+**Fix** (`chemsuite/apps/table/chemspace/graphs/layout.py`):
 - repulsion reaches 16 edge lengths on the coarse levels, where the branches are arranged and
   the nodes are few, and 8 on the finest;
 - each finer level starts every node on its group's place moved halfway toward the groups its

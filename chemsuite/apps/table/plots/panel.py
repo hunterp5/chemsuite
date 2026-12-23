@@ -47,7 +47,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.analysis.medchem_space import GUIDES
+from chemsuite.apps.table.chemspace.medchem_space import GUIDES
 from chemsuite.apps.table.model.selection import Selection
 from chemsuite.apps.table.model.table import Changed, Table
 from chemsuite.apps.table.model.table.columns import STRUCTURE, TEXT

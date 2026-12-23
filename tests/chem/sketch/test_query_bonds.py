@@ -28,7 +28,7 @@ from dataclasses import replace
 import pytest
 from rdkit import Chem
 
-from chemsuite.apps.table.analysis.structure_search import (
+from chemsuite.apps.table.structures.structure_search import (
     StructureQuery,
     drawn_query_text,
     has_query_features,

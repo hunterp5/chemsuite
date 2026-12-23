@@ -540,7 +540,7 @@ def test_histogram_curve_and_series_fits(data) -> None:
 def test_scatter_fits_a_chosen_curve_model(data) -> None:
     import numpy as np
 
-    from chemsuite.apps.table.analysis.statistics import fit_curve
+    from chemsuite.apps.table.statistics.columns import fit_curve
 
     scatter = data.open_tool("scatter")
     controls = scatter.controls

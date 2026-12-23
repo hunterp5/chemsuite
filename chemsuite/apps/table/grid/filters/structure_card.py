@@ -34,15 +34,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.analysis.structure_search import (
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.filters import Filter, OidFilter
+from chemsuite.apps.table.structures.structure_search import (
     MODES,
     QueryError,
     SearchResult,
     StructureQuery,
     parse_query,
 )
-from chemsuite.apps.table.model.table import Table
-from chemsuite.apps.table.model.table.filters import Filter, OidFilter
 from chemsuite.ui.shell.jobs import Job
 
 from ..structure_search import QueryInput, StructureSearcher, highlight_for

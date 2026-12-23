@@ -16,7 +16,7 @@
 
 """Chemistry ▸ Enumerate ▸ Prepare Reagents: reagents as substituents for a core.
 
-The engine is :mod:`chemsuite.apps.table.analysis.reagents`. A new window holds one row per
+The engine is :mod:`chemsuite.apps.table.reactions.reagents`. A new window holds one row per
 fragment, so it can be saved and handed back to R-Groups on a Core, which takes a file per
 attachment point; columns hold one fragment per row, beside the reagent they came from.
 """
@@ -27,7 +27,10 @@ import numpy as np
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QCheckBox, QComboBox, QWidget
 
-from chemsuite.apps.table.analysis.reagents import (
+from chemsuite.apps.table.document.tool_api import ToolContext
+from chemsuite.apps.table.model.table import Table
+from chemsuite.apps.table.model.table.columns import StructureColumn
+from chemsuite.apps.table.reactions.reagents import (
     FIT_SAMPLE,
     GROUPS,
     POOL_MIN_ROWS,
@@ -38,9 +41,6 @@ from chemsuite.apps.table.analysis.reagents import (
     in_group,
     prepare_cells,
 )
-from chemsuite.apps.table.document.tool_api import ToolContext
-from chemsuite.apps.table.model.table import Table
-from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.core.mols import mol_from_text, parse_structure
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import (

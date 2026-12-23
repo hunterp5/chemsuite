@@ -22,7 +22,7 @@ from dataclasses import dataclass
 import numpy as np
 from PySide6.QtWidgets import QCheckBox, QComboBox
 
-from chemsuite.apps.table.analysis import medchem_space as ms
+from chemsuite.apps.table.chemspace import medchem_space as ms
 from chemsuite.apps.table.descriptors.catalog import CATALOG, PKA_KEYS
 from chemsuite.apps.table.descriptors.compute import compute_descriptors, pool_min_rows
 from chemsuite.apps.table.document.tool_api import ToolContext

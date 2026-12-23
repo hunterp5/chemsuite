@@ -32,7 +32,7 @@ from collections.abc import Callable
 import numpy as np
 import pytest
 
-from chemsuite.apps.table.analysis.mpo import Desirability
+from chemsuite.apps.table.column_math.mpo import Desirability
 from chemsuite.apps.table.generate.components import by_key
 from chemsuite.apps.table.generate.constraints import Constraints
 from chemsuite.apps.table.generate.objective import DESCRIPTOR, REINVENT, Endpoint, Objective

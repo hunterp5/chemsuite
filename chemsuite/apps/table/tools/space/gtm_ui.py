@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Plot ▸ Dimensionality Reduction ▸ Generative Topographic Map…: train a map
-(``analysis.gtm``), write each compound's place and log-likelihood, keep the map in the
+(``chemspace.gtm``), write each compound's place and log-likelihood, keep the map in the
 document as an asset, and open the GTM Landscape plot on it."""
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtWidgets import QCheckBox, QDoubleSpinBox, QLabel, QSpinBox
 
-from chemsuite.apps.table.analysis.gtm import (
+from chemsuite.apps.table.chemspace.gtm import (
     ASSET_KIND,
     ITERATIONS,
     MAX_SIDE,
@@ -33,7 +33,7 @@ from chemsuite.apps.table.analysis.gtm import (
     default_side,
     gtm,
 )
-from chemsuite.apps.table.analysis.selectivity import looks_like_assay
+from chemsuite.apps.table.column_math.selectivity import looks_like_assay
 from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.apps.table.plotdata.data import number_columns

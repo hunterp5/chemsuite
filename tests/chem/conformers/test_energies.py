@@ -127,7 +127,7 @@ def test_energies_reopen_with_the_document(tmp_path) -> None:
 
 
 def test_a_structure_changed_by_standardize_drops_its_energies() -> None:
-    from chemsuite.apps.table.analysis.standardize import Options, standardize_chunk
+    from chemsuite.apps.table.structures.standardize import Options, standardize_chunk
 
     cells = [
         mol_to_blob(generate(Chem.MolFromSmiles(s), ConformerSettings(count=3)).mol)

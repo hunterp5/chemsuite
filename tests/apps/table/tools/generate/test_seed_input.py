@@ -164,7 +164,7 @@ class TestTheDrawnConverter:
     def test_a_drawing_is_not_turned_into_a_query(self, window) -> None:
         """The field's own default writes SMARTS for a drawing with query features, which a
         seed must never be: an R-group there matches any atom instead of marking a position."""
-        from chemsuite.apps.table.analysis.structure_search import drawn_query_text
+        from chemsuite.apps.table.structures.structure_search import drawn_query_text
 
         held = seed_input_on(filled(window))
         for key in ("analogs", "rgroups", "linker"):

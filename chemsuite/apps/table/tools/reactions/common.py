@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.analysis.reaction_templates import GROUPS, Template, by_id, in_group
+from chemsuite.apps.table.reactions.templates import GROUPS, Template, by_id, in_group
 from chemsuite.apps.table.sketcher.reaction_text import ReactionText as ReactionText
 from chemsuite.ui.widgets.dialogs import ToolDialog
 

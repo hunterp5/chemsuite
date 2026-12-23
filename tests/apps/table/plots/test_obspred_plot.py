@@ -73,7 +73,7 @@ def test_it_finds_the_models_columns_and_draws_y_equals_x_with_bands(data) -> No
 
 
 def test_the_agreement_is_in_the_corner_and_the_summary(data) -> None:
-    from chemsuite.apps.table.analysis.regression import regression_scores
+    from chemsuite.apps.table.statistics.regression import regression_scores
 
     panel = data.open_tool("obspred")
     expected = regression_scores(np.array(OBSERVED), np.array(PREDICTED))

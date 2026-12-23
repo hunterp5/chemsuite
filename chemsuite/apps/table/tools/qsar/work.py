@@ -124,8 +124,8 @@ def groups_for(recipe: Recipe, pool: features.Pool, cells: Sequence) -> np.ndarr
     if recipe.split == "scaffold":
         return as_groups(scaffold_groups(features.mols_for(cells)))
     if recipe.split == "cluster":
-        from chemsuite.apps.table.analysis.clustering import butina
-        from chemsuite.apps.table.analysis.fingerprints import compute_fingerprints
+        from chemsuite.apps.table.chemspace.clustering import butina
+        from chemsuite.apps.table.descriptors.fingerprints import compute_fingerprints
 
         fps = compute_fingerprints(cells, CLUSTER_FINGERPRINT)
         return cluster_groups(butina(fps, cutoff=recipe.cluster_similarity).labels)

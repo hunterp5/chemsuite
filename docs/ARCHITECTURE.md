@@ -33,7 +33,8 @@ is beside it, and there only because two of them use it.
 - `chemsuite/apps/table`: the table. `main.py` starts it.
   - Without Qt: `model` (the table itself in `model/table`, the `.csd` document in
     `csd.py`, loading and saving files, lists, selection, drawing cells) and one package per
-    subject (`analysis`, `descriptors`, `plotdata`, `sar`, `qsar`, `generate`, `retro`, …).
+    subject (`descriptors`, `structures`, `reactions`, `chemspace`, `statistics`, `column_math`,
+    `plotdata`, `sar`, `qsar`, `generate`, `retro`, …).
   - `macros` (without Qt): a macro and its steps as JSON, which columns it needs, the user's
     library, and the table edits it can hold (`edits.py`, read from the operations an undo step
     keeps); which of its settings are files is worked out in `files.py`, never read from the macro.

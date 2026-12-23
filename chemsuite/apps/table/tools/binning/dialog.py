@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.analysis.binning import (
+from chemsuite.apps.table.column_math.binning import (
     METHODS,
     Binned,
     BinSpec,

@@ -213,9 +213,9 @@ def test_and_h_adds_the_unsubstituted_position(chem) -> None:
 def test_the_core_field_turns_a_drawing_into_numbered_attachment_points(chem) -> None:
     """The sketcher is modal, so this checks the converter the field was given: without it the
     field writes a substructure query, whose R-groups match any atom and carry no number."""
-    from chemsuite.apps.table.analysis.rgroup_library import core_from_drawing
     from chemsuite.apps.table.model.structure_input import read_structure
-    from tests.apps.table.analysis.test_rgroup_library import DRAWN
+    from chemsuite.apps.table.reactions.rgroup_library import core_from_drawing
+    from tests.apps.table.reactions.test_rgroup_library import DRAWN
 
     dialog = chem.open_tool("rgroup-library")
     assert dialog.core._drawn_text is core_from_drawing

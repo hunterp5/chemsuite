@@ -41,11 +41,11 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from chemsuite.apps.table.analysis.agreement import IN_DOMAIN, PREDICTED
 from chemsuite.apps.table.document.tool_api import ToolContext, ToolPanel
 from chemsuite.apps.table.qsar.features import title_of
 from chemsuite.apps.table.qsar.metrics import TITLES
 from chemsuite.apps.table.qsar.model import SUFFIX, Model
+from chemsuite.apps.table.statistics.agreement import IN_DOMAIN, PREDICTED
 from chemsuite.ui.widgets.dialogs import ask
 
 from .part import PART_KEY, QsarModels

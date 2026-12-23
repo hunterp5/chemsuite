@@ -21,11 +21,11 @@ numbers make, and says nothing at all about how many of their own compounds it w
 draws both: the curve, the values it scores, and what it scores them — so a shape is chosen by
 seeing it rather than by running a campaign and reading the result.
 
-Every handle is a value of the :class:`~chemsuite.apps.table.analysis.mpo.Desirability` at the point
-of the curve it controls (:func:`~chemsuite.apps.table.analysis.mpo.handles`), so the arithmetic
-lives in the Qt-free ``analysis.mpo`` and this file only turns pixels into values and back. The MPO
-dialog and the campaign's objective grid both use it, which is why it is here and not beside either
-of them.
+Every handle is a value of the :class:`~chemsuite.apps.table.column_math.mpo.Desirability` at the
+point of the curve it controls (:func:`~chemsuite.apps.table.column_math.mpo.handles`), so the
+arithmetic lives in the Qt-free ``column_math.mpo`` and this file only turns pixels into values and
+back. The MPO dialog and the campaign's objective grid both use it, which is why it is
+here and not beside either of them.
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
-from chemsuite.apps.table.analysis.mpo import Desirability, dragged, handles, span, steepened
+from chemsuite.apps.table.column_math.mpo import Desirability, dragged, handles, span, steepened
 from chemsuite.apps.table.model.table.numbers import format_general
 
 #: room for the axis numbers, and nothing more

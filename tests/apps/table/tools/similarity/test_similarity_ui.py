@@ -119,7 +119,7 @@ def test_similarity_to_the_selected_rows(chem, qtbot) -> None:
     assert nearest[0] == "C3"  # a selected row is not its own nearest neighbor
     assert _cells(table, "ECFP4 Tanimoto")[0] != "1.000"
     # the fingerprints are cached for the next search
-    from chemsuite.apps.table.analysis.fingerprints import cache_for
+    from chemsuite.apps.table.descriptors.fingerprints import cache_for
 
     assert cache_for(table).get("SMILES", "morgan2", table.oids) is not None
     chem.workspace.selection.set([], "test")
@@ -402,7 +402,7 @@ def test_cluster_by_scaffold(chem, qtbot) -> None:
 
 
 def test_hierarchical_limit(chem, monkeypatch) -> None:
-    from chemsuite.apps.table.analysis import clustering
+    from chemsuite.apps.table.chemspace import clustering
 
     monkeypatch.setattr(clustering, "MAX_HIERARCHICAL", 3)
     dialog = chem.open_tool("cluster")

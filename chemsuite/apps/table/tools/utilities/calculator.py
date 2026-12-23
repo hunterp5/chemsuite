@@ -16,8 +16,8 @@
 
 """Data ▸ Calculator…: a new column from a formula over other columns.
 
-The formula language is :mod:`chemsuite.apps.table.analysis.formula`. The dialog checks the formula
-as it is typed and previews the result on the first rows; Insert menus add column names and
+The formula language is :mod:`chemsuite.apps.table.column_math.formula`. The dialog checks the
+formula as it is typed and previews the result on the first rows; Insert menus add column names and
 functions at the cursor. The whole column is computed in the background in chunks, so a
 canceled run keeps the rows it finished (formulas with statistics such as ``mean`` need
 every row at once and are computed in one go).
@@ -38,7 +38,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.analysis import formula as fx
+from chemsuite.apps.table.column_math import formula as fx
 from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table import NUMBER
 from chemsuite.apps.table.model.table.columns import STRUCTURE
