@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Gnina's G0 measurements, for the gates in ``docs/dock/g0-review.md`` (ROADMAP §7a 2).
+"""Gnina's G0 measurements, for the gates in ``docs/dock/g0-review.md`` (docs/HISTORY.md §7a 2).
 
     python scripts/review/gnina_bench.py probe   OUT
     python scripts/review/gnina_bench.py redock  OUT [--modes rescore,none] [--no-gpu]

@@ -1,4 +1,4 @@
-# Hundreds of conformers per molecule: what they cost (ROADMAP §7.0f)
+# Hundreds of conformers per molecule: what they cost (docs/HISTORY.md §7.0f)
 
 Measured 2026-11-17 on the Windows PC (Windows 10, Python 3.12, RDKit 2026.09.2, 8+ cores),
 before and after the fixes below. Reproduce with:

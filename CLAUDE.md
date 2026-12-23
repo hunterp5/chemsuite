@@ -25,8 +25,11 @@ Each has its own jobs, status bar and Log; never report one's work in another's 
 replaces MolManager, whose 60-mixin window, `getattr` fallbacks and blind excepts are the
 anti-pattern.
 
-Docs: `docs/ARCHITECTURE.md` (the layout, the rules and what enforces them), `docs/ROADMAP.md`
-(what's next), `docs/USER_GUIDE.md` (the chemists' reference), `docs/PLAN.md` (the first design).
+Docs: `docs/ARCHITECTURE.md` (the layout, the rules and what enforces them), `docs/USER_GUIDE.md`
+(the chemists' reference), `docs/PLAN.md` (the first design). What is left to build is one open list
+per application — `docs/ROADMAP_TABLE.md` and `docs/ROADMAP_VIEWER.md` — with what belongs to
+neither in `docs/ROADMAP.md` (packaging above all); an item leaves its list when it ships, and the
+record of finished work, with the old roadmap as its appendix, is `docs/HISTORY.md`.
 
 ## Architecture
 

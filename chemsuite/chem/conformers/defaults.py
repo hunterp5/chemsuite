@@ -15,7 +15,8 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """The conformer settings every part of the app starts from, in one place.
 
-The numbers come from the crystal-pose benchmark (``docs/conformers/bench.md``, ROADMAP §7.0b):
+The numbers come from the crystal-pose benchmark (``docs/conformers/bench.md``,
+``docs/HISTORY.md`` §7.0b):
 CONFORGE reproduces bioactive poses best, an energy window throws away conformers close to the
 crystal pose, and for CONFORGE fifty conformers cost no more time than ten. Generate Conformers,
 shape alignment and docking all read their defaults from here, so the policy cannot drift apart

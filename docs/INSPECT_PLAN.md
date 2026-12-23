@@ -124,7 +124,7 @@ Each Fix is `session.edit(label, {protein: s}, extra_ops=[PutRepairs(...)])`.
 ### Docs
 
 - `docs/INSPECT_PLAN.md`: this plan.
-- `docs/ROADMAP.md`: §7a entry.
+- [ROADMAP_VIEWER.md](ROADMAP_VIEWER.md): the Preparation entry.
 - `docs/USER_GUIDE.md` §Inspect, §Prepare (Leave is honored) and the Superpose note, each in the commit that changes the behavior.
 
 ## Phases (one commit each, targeted tests each time)

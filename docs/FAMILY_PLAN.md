@@ -246,7 +246,7 @@ track, and online lookups.
 - Files stay under 1,000 lines: `session.py` is at about 922, and `display.py` (938) is not
   touched.
 - American spelling.
-- USER_GUIDE, ROADMAP and HANDOFF are updated in the same commits.
+- USER_GUIDE, `ROADMAP_VIEWER.md` and HANDOFF are updated in the same commits.
 
 ## Verification
 

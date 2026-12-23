@@ -198,4 +198,5 @@ A site whose second state is within ~1 kcal/mol is marked **⚠ ambiguous**.
 - `pytest -m bench tests/apps/viewer/test_bench_prepare.py`: report vs the acceptance thresholds.
 - By hand: prepare 5GNK and a DHFR–MTX complex in the workbench. Check the report, H-bond
   partners drawn, undo as one step, save, reopen.
-- `docs/USER_GUIDE.md` updated with each phase, and ROADMAP §7a phase 3 rewritten to this plan.
+- `docs/USER_GUIDE.md` updated with each phase, and the Preparation entry of
+  [ROADMAP_VIEWER.md](ROADMAP_VIEWER.md) kept to this plan.

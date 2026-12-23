@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""What hundreds of conformers per molecule cost, outside the UI (ROADMAP §7.0f).
+"""What hundreds of conformers per molecule cost, outside the UI (docs/HISTORY.md §7.0f).
 
 The set is 1,000 drug-like molecules from the BindingDB SMILES that ``chemspace_bench.py``
 caches (``samples/chemspace/all.smi``, local data, not committed), each given CONFORGE

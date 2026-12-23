@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""chemsuite's TMAP beside the reference implementation, ``tmap-silicon`` (ROADMAP §7.0d).
+"""chemsuite's TMAP beside the reference implementation, ``tmap-silicon`` (docs/HISTORY.md §7.0d).
 
 Both read the same MHFP6 values (``samples/chemspace/mhfp6_256_<n>.npz``, made by
 ``chemspace_bench.py knn --fingerprint mhfp6 --n <n>``), so only the neighbor search, the

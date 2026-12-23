@@ -58,8 +58,8 @@ EDGES = {CUBE: 1, DODECAHEDRON: 1, OCTAHEDRON: 1, RECTANGULAR: 3, HEXAGONAL: 2}
 
 #: the ions offered, as OpenMM names them. Monovalent only: ``Modeller.addSolvent`` takes no
 #: other kind ("only monovalent ions are currently supported"), and a divalent counter-ion would
-#: need a bonded model of its own in any case (ROADMAP §7a 5, D6). No I⁻: none of Amber's water
-#: files has a template for it, so a box with iodide could never be built.
+#: need a bonded model of its own in any case (docs/HISTORY.md §7a 5, D6). No I⁻: none of
+#: Amber's water files has a template for it, so a box with iodide could never be built.
 POSITIVE = ("Na+", "K+", "Li+", "Rb+", "Cs+")
 NEGATIVE = ("Cl-", "Br-", "F-")
 

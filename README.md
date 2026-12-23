@@ -3,8 +3,10 @@
 A desktop medicinal chemistry workbench for working with compound tables: plotting, descriptors,
 conformers and SAR analysis. Built with Python, PySide6 and RDKit. Licensed under GPLv3.
 
-How to use it: [docs/USER_GUIDE.md](docs/USER_GUIDE.md). The design and roadmap are in
-[docs/PLAN.md](docs/PLAN.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+How to use it: [docs/USER_GUIDE.md](docs/USER_GUIDE.md). The design is in
+[docs/PLAN.md](docs/PLAN.md); what is left to build is in [docs/ROADMAP.md](docs/ROADMAP.md) for
+the suite, [docs/ROADMAP_TABLE.md](docs/ROADMAP_TABLE.md) for the table and
+[docs/ROADMAP_VIEWER.md](docs/ROADMAP_VIEWER.md) for the Protein Viewer.
 
 When you add a tool or change how something works, update the user guide in the same change.
 Build tool dialogs from `chemsuite.ui.widgets.dialogs` (header, Input / Method / Output sections, footer),

@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Structure search at 200k rows (docs/ROADMAP.md §4.1). Run with ``pytest -m bench -s``.
+"""Structure search at 200k rows (docs/HISTORY.md §4.1). Run with ``pytest -m bench -s``.
 
 The target is a substructure search under 2 s once the column's screening fingerprints are
 cached (the first search computes them, like any fingerprint tool). On CI's shared runners

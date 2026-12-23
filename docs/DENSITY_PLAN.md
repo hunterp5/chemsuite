@@ -1,6 +1,6 @@
 # Density maps: electron density and cryo-EM maps in the Protein Workbench
 
-Plan approved 2026-12-09. ROADMAP §7a; the gap is written up in [GAPS.md](GAPS.md) §6. The
+Plan approved 2026-12-09. What is left of it is in [ROADMAP_VIEWER.md](ROADMAP_VIEWER.md). The
 phases are V0–V5 ("V" for volumes), kept apart from Alignment's A, Pharmacophores' H, Prepare's
 P, Loops' L, MD's D, Minimize's M, Families' F and Uni-pKa's U.
 

@@ -145,7 +145,7 @@ Colour menu is renamed Color on the way.
    - a ligand gets Gasteiger charges;
    - the potential follows the 4r dielectric;
    - a selection change keeps the Coulombic colors.
-5. **Docs:** `docs/USER_GUIDE.md` (the viewer's surface section), ROADMAP §7.0c, HANDOFF.
+5. **Docs:** `docs/USER_GUIDE.md` (the viewer's surface section), `ROADMAP_VIEWER.md`, HANDOFF.
 
 ## Verification
 

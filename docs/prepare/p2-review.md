@@ -120,7 +120,7 @@ RMSE in pH units (share within 1 unit):
 His suffers most: with titration on it loses P1's fitted priors and hard clash. Hence the
 default.
 
-## 4. Open (the next round, ROADMAP §7a 3)
+## 4. Open (the next round, docs/HISTORY.md §7a 3)
 
 - PROPKA-style determinants per residue type:
   - side-chain and backbone H-bonds to a carboxylate, a thiolate or an imidazolium;

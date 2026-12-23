@@ -111,8 +111,8 @@ is usually better than an exemption.
 
 - **chemsuite is a suite of applications** (decided 2026-12-22): the *table*, the *viewer*
   and later *litextractor*. They have no dependency on each other and are joined only by a bridge
-  that passes information between them (`chemsuite/bridge`). How they were split is in ROADMAP
-  §7.0l; what a new application needs is in `CLAUDE.md`.
+  that passes information between them (`chemsuite/bridge`). How they were split is in
+  `docs/HISTORY.md` §7.0l; what a new application needs is in `CLAUDE.md`.
 - **Structures are a column kind** (`StructureColumn`), not a separate store: one undo, copy and
   save path for every column. (PLAN.md §2.2)
 - **3D draws through QRhi** (Qt's GPU layer): the Structure Viewer and the 3D plots, in the

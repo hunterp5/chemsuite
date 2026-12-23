@@ -9,7 +9,7 @@ Q2, Q3 and Q4 done 2026-12-11. Q5 is next.
 A tool in the spirit of DataWarrior's Torsion Explorer. It takes a 3D structure and, bond by
 bond, compares each torsion with what crystal structures show for that kind of bond. Each bond
 gets a colored marker: green (common), amber (rare) or red (almost never seen).
-[GAPS.md](GAPS.md) names torsion strain as "a cheap, high-value screen that catches physically
+The 2026-12-02 survey of what chemsuite lacked named torsion strain as "a cheap, high-value screen that catches physically
 implausible docked poses". Nothing in the tree reports per-bond results: CONFORGE uses its own
 torsion library inside conformer generation, but only there.
 
@@ -230,8 +230,7 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
 - American English everywhere.
 - 3D is drawn with QRhi only, through existing cylinder rows. No new shader unless the collars
   need transparency (if so, it's rebuilt with `scripts/build_shaders.py`).
-- `docs/USER_GUIDE.md` is updated in each phase's commit. ROADMAP and GAPS mark the torsion-strain
-  gap as planned.
+- `docs/USER_GUIDE.md` is updated in each phase's commit. All planned phases are built (Q0–Q6, 2026-12-22); what is optional and left is in [ROADMAP_VIEWER.md](ROADMAP_VIEWER.md).
 
 ## Verification
 - Unit tests mirrored under `tests/chem/torsions/`. They cover:

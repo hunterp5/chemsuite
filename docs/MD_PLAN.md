@@ -601,5 +601,5 @@ drawn"**: the user's decision of 2026-12-10. Phases, each one commit:
 - `ruff check` / `ruff format` on the touched paths.
 - By hand on 5GNK: solvate, run 100 ps, read the DCD back with `trajectory.frames` and check the
   frame count, the box, and that the first frame is the minimized coordinates.
-- Docs in the same commits: this file, `SIMULATE_PLAN.md` M5b, ROADMAP §7a 5 and §7.0g, and
+- Docs in the same commits: this file, `SIMULATE_PLAN.md` M5b, `ROADMAP_VIEWER.md`, and
   `docs/USER_GUIDE.md` only if something a chemist sees changes — in D0 nothing does.

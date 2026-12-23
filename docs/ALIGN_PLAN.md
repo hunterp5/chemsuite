@@ -210,7 +210,8 @@ This file is the approved plan, linked from ROADMAP §7a 1 and HANDOFF. Phases a
   AlphaFold DB is CC-BY-4.0; PDB-REDO's files are free of copyright for any use, with credit
   to PDB-REDO and the original authors (pdb-redo.eu/license). Neither is shipped.
 
-Each phase updates `docs/USER_GUIDE.md` (A5 and A6), and ROADMAP and HANDOFF, in the same commit.
+Each phase updates `docs/USER_GUIDE.md` (A5 and A6), and `ROADMAP_VIEWER.md` and HANDOFF, in the
+same commit.
 
 ## Files
 - **New:**

@@ -2,7 +2,7 @@
 
 ## Context
 
-ROADMAP §6 and GAPS §1 list macros as not started. A chemist who prepares every new data file the same way (standardize, descriptors, pKa, MPO, filter, export) repeats each dialog by hand, and a colleague cannot repeat it at all. A macro records those steps with their settings, can be edited, replays on another table, and can be sent as a file.
+The roadmap listed macros as not started until M0–M5 shipped on 2026-12-23; what was left out is in [ROADMAP_TABLE.md](ROADMAP_TABLE.md). A chemist who prepares every new data file the same way (standardize, descriptors, pKa, MPO, filter, export) repeats each dialog by hand, and a colleague cannot repeat it at all. A macro records those steps with their settings, can be edited, replays on another table, and can be sent as a file.
 
 Decided with the user (2026-12-23):
 
@@ -96,7 +96,7 @@ Each ends with its tests passing, the user guide updated, and a commit on `dev`.
 
 ## Documents
 
-First commit: this plan as `docs/MACRO_PLAN.md`. Then ROADMAP §6 and GAPS §1 as phases land, `docs/ARCHITECTURE.md` for the new packages and the recordable rule, and a Macros section in `docs/USER_GUIDE.md`.
+First commit: this plan as `docs/MACRO_PLAN.md`. Then [ROADMAP_TABLE.md](ROADMAP_TABLE.md) as phases land, `docs/ARCHITECTURE.md` for the new packages and the recordable rule, and a Macros section in `docs/USER_GUIDE.md`.
 
 ## Later
 

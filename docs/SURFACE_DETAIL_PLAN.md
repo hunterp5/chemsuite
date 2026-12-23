@@ -33,7 +33,7 @@ On all five pockets, at Very Fine (0.25 Å):
 3. **Finer grids (was phase 2).** Build in overlapping blocks, only near the surface, so memory stays bounded and the chosen spacing is the real one. Add **Very Fine** (0.25 Å) and **Ultra** (0.15 Å). Cancel stops between blocks. New pocket surfaces start at Very Fine; whole proteins stay at Normal.
 4. **Hydrogens.** An **Include Hydrogens** option under More Options, off by default and saved with the session. It uses the hydrogens the structure has, and is unavailable when there are none. Hydrogens then shape the surface with their own radius and take their residue's or atom's color.
 5. **Sharper look.** Keep real creases crisp in the shading, and check drawing speed and memory with 0.5–1 million vertices per surface.
-6. **Docs.** User guide, ROADMAP and HANDOFF, updated with each phase.
+6. **Docs.** User guide, `ROADMAP_VIEWER.md` and HANDOFF, updated with each phase.
 
 ## Checks
 - Every mesh stays closed, faces outward and has no visible seams between blocks. SES volume stays between van der Waals and SAS.

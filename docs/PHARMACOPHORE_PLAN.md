@@ -544,8 +544,8 @@ the sphere then comes out solid donor blue), and one drives the real panel end t
 - No new dependency: numpy, scipy, numba and RDKit are already in.
 - American spelling in everything the user sees; dialogs on the kit with no helper text, extra
   settings in a folded "More Options", explanations in tooltips.
-- `docs/USER_GUIDE.md` updated in the same commit as any phase that changes behavior; ROADMAP
-  §7a 2 and §6 Tier 2 and `HANDOFF.md` updated as phases land.
+- `docs/USER_GUIDE.md` updated in the same commit as any phase that changes behavior; both
+  roadmaps and `HANDOFF.md` updated as phases land.
 
 ## Verification
 

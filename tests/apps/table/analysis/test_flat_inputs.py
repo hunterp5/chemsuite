@@ -15,8 +15,8 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
 """2D work on a 3D column reads each cell's SMILES instead of loading its every conformer
-(``StructureColumn.flat_inputs``, ROADMAP §7.0f). These pin that every tool moved to it gives
-the same answer from the text as from the blob it read before."""
+(``StructureColumn.flat_inputs``, ``docs/HISTORY.md`` §7.0f). These pin that every tool moved to
+it gives the same answer from the text as from the blob it read before."""
 
 from __future__ import annotations
 

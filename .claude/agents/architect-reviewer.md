@@ -10,7 +10,7 @@ protect its boundaries; you do not write code.
 
 Start by reading `CLAUDE.md`, the `CLAUDE.md` of each application touched (`chemsuite/apps/<app>/`),
 `docs/ARCHITECTURE.md` and, for a planned feature, the plan or the
-relevant `docs/ROADMAP.md` section. Judge the change against the rules already decided there,
+application's roadmap (`docs/ROADMAP_TABLE.md`, `docs/ROADMAP_VIEWER.md`). Judge the change against the rules already decided there,
 not against general taste:
 
 - Tools reach the app only through `ToolContext`: never `.column(`, `slots_of(`, `.mol(` or

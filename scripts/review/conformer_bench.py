@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""How well conformer generators reproduce crystal (bioactive) ligand poses (ROADMAP §7.0b).
+"""How well conformer generators reproduce crystal (bioactive) ligand poses (HISTORY §7.0b).
 
 The set is Wang et al.'s Dataset I (J. Chem. Inf. Model. 2023, 63, 6525–6536,
 doi:10.1021/acs.jcim.3c01519): 3,354 drug-like ligands from the PDB with good electron density.

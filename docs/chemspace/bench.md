@@ -1,4 +1,4 @@
-# TMAP: above 49k, MHFP6, and beside tmap-silicon (ROADMAP §7.0d)
+# TMAP: above 49k, MHFP6, and beside tmap-silicon (docs/HISTORY.md §7.0d)
 
 Measured 2026-11-19 on the Windows PC (Windows 10, Python 3.12, RDKit 2026.09.2, 8 workers).
 Reproduce with `scripts/review/chemspace_bench.py` and `scripts/review/tmap_compare.py` (their

@@ -6,7 +6,7 @@ not start until the user has approved and frozen them, as every phase of this si
 every gate but one carries a number; **gate 7 (speed) is a target rather than a measurement**,
 because the engine does not exist yet and G0 ran on OpenMM's Reference platform.
 
-ROADMAP §7a item 6 is binding free energy, which [GAPS.md](GAPS.md) §6 calls the largest single
+Binding free energy ([ROADMAP_VIEWER.md](ROADMAP_VIEWER.md), "Simulation") is the largest single
 piece of distance left to the commercial suites. It has two halves: **end-point rescoring**
 (MM-GBSA/PBSA), which is this plan, and **alchemical relative binding free energy** (openfe),
 which is not. End-point first because it is cheap enough to run on every pose a chemist has,

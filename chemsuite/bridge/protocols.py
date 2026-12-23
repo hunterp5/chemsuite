@@ -15,7 +15,7 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """What passes between the viewer and the table: the whole of it, as plain values.
 
-The viewer is on the way to being an application of its own (``docs/ROADMAP.md`` §7.0l), so
+The viewer is on the way to being an application of its own (``docs/HISTORY.md`` §7.0l), so
 its commands know the table only as a :class:`Bridge`. Nothing live crosses one: no table, no
 column, no window, only ids, text, numbers, molecules as stored bytes or text, and the small
 frozen classes here. It crosses as messages (:mod:`.messages`, :mod:`.remote`), within one program

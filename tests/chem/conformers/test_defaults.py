@@ -40,7 +40,7 @@ def test_a_count_can_be_asked_for() -> None:
 
 def test_shape_alignment_starts_from_the_shared_defaults(monkeypatch) -> None:
     """Shape alignment reads its settings from here, so it cannot drift apart from Generate
-    Conformers again (ROADMAP §7.0b, closed 2026-12-01). The dialog's end is checked in
+    Conformers again (docs/HISTORY.md §7.0b, closed 2026-12-01). The dialog's end is checked in
     tests/apps/table/tools/conformers/test_conformers_ui.py."""
     from chemsuite.apps.table.superpose.run import conformer_settings
 

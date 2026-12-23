@@ -109,7 +109,7 @@ so we talk DB-API 2.0 directly. CLAUDE.md requires plan mode for a big feature.
   - the menu table row;
   - the read-only guarantee and its limits (SQL Server's routing caveat);
   - the extras and the network policy.
-- ROADMAP §5: mark the SQL row as done.
+- [ROADMAP_TABLE.md](ROADMAP_TABLE.md): take Import from Database off the list.
 
 ## Files
 

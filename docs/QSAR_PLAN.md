@@ -356,7 +356,7 @@ Then, from steps 5 and 6 — the tool:
 4. **Archive and apply** — `trees.py` (its own, general), then `export.py`, `apply.py`,
    `model.py`, the 1e-9 verification and the round trip.
 5. ✅ **The tool** — the package above, the document part and the panel, with
-   `docs/USER_GUIDE.md` and the `ROADMAP.md` entry in the same commit.
+   `docs/USER_GUIDE.md` and the `ROADMAP_TABLE.md` entry in the same commit.
 6. ✅ **Refinement** — `refine.py`, the lineage, the Refine dialog.
 
 CoMSIA (ROADMAP §6) builds on this later. chemprop as an external engine stays deferred.

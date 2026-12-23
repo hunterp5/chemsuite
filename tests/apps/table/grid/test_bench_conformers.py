@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""What large conformer ensembles cost in the app (ROADMAP §7.0f; ``pytest -m bench -s``).
+"""What large conformer ensembles cost in the app (docs/HISTORY.md §7.0f; ``pytest -m bench -s``).
 
 Uses the documents ``scripts/review/conformer_scale.py data`` makes (1,000 molecules with
 CONFORGE conformers, local under ``samples/``); skipped without them. The targets are in

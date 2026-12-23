@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Speed and recall of the chemical-space graphs (ROADMAP §7.0d: TMAP and Chemical Space
+"""Speed and recall of the chemical-space graphs (docs/HISTORY.md §7.0d: TMAP and Chemical Space
 Networks).
 
 The sets are local data under ``samples/`` (not committed): BindingDB's 49,189 distinct
