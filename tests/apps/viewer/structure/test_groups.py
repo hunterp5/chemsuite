@@ -20,7 +20,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.structure import groups
+from chemsuite.apps.viewer.structure import edit, groups
 from chemsuite.apps.viewer.structure.edit import EditError
 from chemsuite.apps.viewer.structure.model import AROMATIC, Structure
 
@@ -47,7 +47,12 @@ def test_every_group_in_the_catalogue_builds() -> None:
         assert group.n_atoms >= 1
         assert len(group.bonds) == len(group.order)
         assert np.allclose(group.xyz[0], 0)  # the atom that bonds is at the origin
-        assert (group.element > 1).all()  # heavy atoms only
+        assert 1 <= group.n_heavy <= group.n_atoms
+        assert (group.element[: group.n_heavy] > 1).all()  # the heavy atoms come first
+        assert (group.element[group.n_heavy :] == 1).all()  # then the hydrogens
+        heavy = group.heavy_atoms()
+        assert heavy.n_atoms == group.n_heavy and (heavy.element > 1).all()
+        assert (heavy.bonds < group.n_heavy).all()
 
 
 def test_a_carboxyl_takes_the_place_of_a_terminal_atom(lysozyme) -> None:
@@ -104,6 +109,33 @@ def test_the_new_atoms_are_named_freely_in_their_residue(lysozyme) -> None:
     names = [str(n) for n in made.name[made.atoms_of(residue)]]
     assert len(names) == len(set(names))  # no name twice in the residue
     assert all(str(made.name[i]).startswith("C") for i in new)
+
+
+def test_a_group_takes_its_hydrogens_only_where_the_residue_has_its_own(lysozyme) -> None:
+    """A prepared ligand's group arrives ready to minimise; a deposit's takes heavy atoms
+    alone, since a part-protonated residue would be read wrongly by the force field."""
+    atom, _anchor = terminal_atom(lysozyme, "JZ4")
+    bare = groups.place(lysozyme, atom, "Methyl")
+    assert (bare.element[placed(lysozyme, bare)] > 1).all()  # no hydrogens in the deposit
+
+    with_h = lysozyme.with_coords(lysozyme.coords)  # the ligand carrying one hydrogen
+    residue = int(lysozyme.residue_of[atom])
+    with_h = edit.add_atoms(
+        with_h,
+        residues=np.array([residue]),
+        names=np.array(["HX"]),
+        elements=np.array([1], np.uint8),
+        xyz=lysozyme.xyz()[atom : atom + 1].astype(np.float32) + 1.0,
+        bonds=np.array([[_anchor, lysozyme.n_atoms]]),
+        order=np.array([1], np.int8),
+    )
+    atom = int(with_h.index_of_uid[int(lysozyme.uid[atom])])
+    made = groups.place(with_h, atom, "Methyl")
+    new = placed(with_h, made)
+    assert sorted(made.element[new].tolist()) == [1, 1, 1, 6]
+    carbon = new[made.element[new] > 1][0]
+    lengths = np.linalg.norm(made.xyz()[new[made.element[new] == 1]] - made.xyz()[carbon], axis=1)
+    assert ((lengths > 0.9) & (lengths < 1.2)).all(), lengths  # C-H, not a stretched guess
 
 
 def test_a_group_needs_an_atom_with_one_bond(lysozyme) -> None:

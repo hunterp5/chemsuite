@@ -19,15 +19,23 @@ made from.
 
 - Structure ▸ Prepare… with Minimise ticked leaves the protein as it was and adds two:
   ``X-prep`` (prepared) and ``X-min`` (prepared, then minimised), in one undoable step.
-- Structure ▸ Minimise… adds ``X-min`` for a protein already prepared.
+- Structure ▸ Minimise… relaxes a prepared protein **in place**, as one undoable step, and may
+  be run again whenever the structure changes: it is the tool a chemist settles an edit with
+  (waters deleted, a ligand grown, a side chain edited), not a step of the preparation.
 
 Each copy names the protein it was made from (``derived_from`` in its meta), and the
 workbench shows the copy in its place (:meth:`WorkbenchSession._swap_sources`). Each copy
 keeps its own :class:`~chemsuite.apps.viewer.workspace.prepared.PreparedRecord` and report.
 
-A minimisation always starts from the *prepared* model. Its restraints and its RMSD are
-measured from the coordinates passed in, so minimising a minimised model again would drift
-away from the deposit. That is why a minimised protein cannot be prepared or minimised again.
+A minimisation holds the heavy atoms near the coordinates passed in and measures its RMSD from
+them, so each run reports its own movement alone. Over several runs the structure can drift
+from the deposit, a run at a time: :func:`drift_from` measures how far, against the protein it
+was first minimised from, whenever that one is still in the document.
+
+The atoms an edit has added since the preparation are free, as the atoms Prepare built are
+(:meth:`~chemsuite.apps.viewer.workspace.prepared.PreparedRecord.new_in`): nothing deposited
+says where a newly drawn atom belongs. A residue the edit left carrying hydrogens that disagree
+with its recorded form is read from its hydrogens instead (:func:`spec_of`).
 """
 
 from __future__ import annotations
@@ -40,7 +48,7 @@ import numpy as np
 from chemsuite.apps.viewer.simulate import build, config, runner
 from chemsuite.apps.viewer.simulate.minimise import Done, minimise
 from chemsuite.apps.viewer.simulate.result import Contact
-from chemsuite.apps.viewer.simulate.spec import STAGES, MinimiseSettings, SpecError
+from chemsuite.apps.viewer.simulate.spec import STAGES, MinimiseSettings, SpecError, SystemSpec
 from chemsuite.apps.viewer.structure import parts, store
 from chemsuite.apps.viewer.structure.components import CcdCache
 from chemsuite.apps.viewer.structure.model import WATER, Structure
@@ -136,17 +144,6 @@ def copy_op(new: str, source: str, s: Structure, stage: str, meta: Mapping[str, 
     return PutAsset(new, None, Asset(new, KIND, new, s, meta))
 
 
-def minimised_already(ctx: ViewerContext, protein: str) -> str:
-    """The ⚠ for a protein that is minimised already ("" when it is not)."""
-    record = macromolecule_workspace(ctx).prepared(protein)
-    if stage_of(ctx, protein) != MINIMISED and (record is None or record.minimised is None):
-        return ""
-    asset = ctx.store.assets.get(protein)
-    source = str(asset.meta.get(DERIVED_FROM, "")) if asset is not None else ""
-    instead = f": minimize {source} instead" if source in ctx.store.assets else ""
-    return f"{protein} is minimized already{instead}"
-
-
 #: the report line naming the parts a calculation left out
 LEFT_OUT = "Left out"
 
@@ -159,8 +156,6 @@ def problem(ctx: ViewerContext, protein: str, settings: MinimiseSettings) -> str
     """Why Structure ▸ Minimise… cannot run on *protein*, or ``""``."""
     if why := ready():
         return why
-    if why := minimised_already(ctx, protein):
-        return why
     asset = ctx.store.assets.get(protein)
     if asset is None or asset.kind != KIND:
         return "There is no such protein"
@@ -168,8 +163,6 @@ def problem(ctx: ViewerContext, protein: str, settings: MinimiseSettings) -> str
     if record is None:
         return f"Prepare {protein} first"
     s = store.as_structure(asset.payload)
-    if not record.matches(s):
-        return f"{protein} was edited after it was prepared: prepare it again"
     return settings.problem(has_waters(parts.included(s, parts.excluded(asset.meta, s))))
 
 
@@ -182,6 +175,8 @@ class Relaxed:
     done: Done
     settings: MinimiseSettings
     left_out: str = ""  # the parts left out, in words (:func:`.parts.describe`)
+    #: residues whose recorded form the hydrogens no longer bear out (:func:`spec_of`)
+    reread: tuple[str, ...] = ()
 
 
 def relax(
@@ -201,7 +196,7 @@ def relax(
     whole = s
     if left_out is not None and left_out.any():
         s = parts.included(s, left_out)
-    system = build.system_spec(s, record.states_on(s), ccd=ccd, cancel=cancel)
+    system, reread = spec_of(s, record, ccd, cancel)
     names = [stage.name for stage in STAGES]
 
     def progress(stage: str, _iteration: int, _energy: float) -> None:
@@ -209,19 +204,45 @@ def relax(
             report(names.index(stage), len(names))
 
     done = minimise(worker, s, system, settings.forcefield(), settings.protocol(),
-                    built=record.built_in(s), model=model, platform=settings.platform,
-                    progress=progress, cancel=cancel)  # fmt: skip
+                    built=record.built_in(s) | record.new_in(s), model=model,
+                    platform=settings.platform, progress=progress, cancel=cancel)  # fmt: skip
     out = whole.with_coords(done.result.coordinates(whole, model))
     said = parts.describe(whole, left_out) if left_out is not None else ""
-    return Relaxed(out, done, settings, said)
+    return Relaxed(out, done, settings, said, reread)
+
+
+def spec_of(
+    s: Structure,
+    record: PreparedRecord,
+    ccd: CcdCache | None = None,
+    cancel: CancelToken | None = None,
+) -> tuple[SystemSpec, tuple[str, ...]]:
+    """*s* as a system, with the forms Prepare recorded, and the residues whose form was left
+    out of it.
+
+    A residue edited since the preparation can carry hydrogens that disagree with its recorded
+    form, which :func:`~.build.system_spec` reports as a mismatch. After a hand edit the
+    hydrogens are the truth, so that residue's form is dropped and read from them instead."""
+    states = record.states_on(s)
+    try:
+        return build.system_spec(s, states, ccd=ccd, cancel=cancel), ()
+    except build.StateMismatch as disagreed:
+        disputed = {problem.label for problem in disagreed.problems}
+    kept = {r: form for r, form in states.items() if s.residue_label(r) not in disputed}
+    return build.system_spec(s, kept, ccd=ccd, cancel=cancel), tuple(sorted(disputed))
 
 
 def record_of(new: str, source: str, record: PreparedRecord, relaxed: Relaxed) -> PreparedRecord:
-    """The minimised protein's record: the preparation's (the same atoms), and how it was
-    minimised. The coordinates are the protein's own, so the result keeps the numbers only."""
+    """The minimised protein's record: the preparation's (as its atoms now stand), and how it
+    was minimised. The coordinates are the protein's own, so the result keeps the numbers only.
+
+    A protein minimised again keeps the protein it was *first* minimised from, which is the one
+    its geometry can still be measured against (:func:`drift_from`)."""
     result = relaxed.done.result.to_json()
     for heavy in ("uid", "xyz"):
         result.pop(heavy, None)
+    if record.minimised is not None:
+        source = record.minimised.source
     minimised = Minimisation(source, relaxed.settings.forcefield().to_json(),
                              relaxed.done.system.to_json(), result)  # fmt: skip
     return replace(record, protein=new, atoms=atoms_digest(relaxed.structure),
@@ -235,21 +256,52 @@ def _contacts(before: Contact | None, after: Contact | None) -> str:
     return f"{text}, {after.a} – {after.b}" if after is not None else text
 
 
-def report_of(new: str, relaxed: Relaxed, ph: float) -> PrepareReport:
+def drift_from(
+    ctx: ViewerContext, protein: str, record: PreparedRecord, s: Structure
+) -> Row | None:
+    """How far *s*'s held heavy atoms have come from the protein it was first minimised from,
+    as a report row; None when that protein is no longer in the document, or is this one.
+
+    A minimisation holds the heavy atoms near where they start, so each run measures its own
+    movement alone. This is the distance that has built up over all of them."""
+    made_from = record.minimised.source if record.minimised is not None else ""
+    asset = ctx.store.assets.get(made_from)
+    if not made_from or made_from == protein or asset is None or asset.kind != KIND:
+        return None
+    before = store.as_structure(asset.payload)
+    free = record.built_in(s) | record.new_in(s)
+    held = (s.element != 1) & ~np.isin(s.uid, np.fromiter(free, dtype=np.int64, count=len(free)))
+    found = before.indices(s.uid[held])
+    shared = found >= 0
+    if not shared.any():
+        return None
+    moved = np.linalg.norm(s.xyz()[held][shared] - before.xyz()[found[shared]], axis=1)
+    return Row(f"Moved from {made_from}", f"{np.sqrt((moved**2).mean()):.2f} Å")
+
+
+def report_of(
+    new: str, relaxed: Relaxed, ph: float, *, again: bool = False, drift: Row | None = None
+) -> PrepareReport:
     """What the minimisation did, for the report panel: the energies, how far the deposited
     atoms moved, contacts, the force left, the residues that moved most (each a line that
-    zooms to it), and what it was run with."""
+    zooms to it), and what it was run with. With *again*, the protein was minimised before, so
+    the movement is this run's alone and *drift* (when there is one) is the distance from the
+    protein it was first minimised from."""
     s, result, settings = relaxed.structure, relaxed.done.result, relaxed.settings
     where = {s.residue_label(r): r for r in range(s.n_residues)}
     rows = [Row("Energy", f"{result.energy_before:,.0f} → "
                 f"{result.energy_after:,.0f} kJ/mol")]  # fmt: skip
     rows += [Row("Minimized", text, True) for text in result.warnings(settings.rmsd_limit)]
+    if relaxed.reread:
+        rows.append(Row("Read from the hydrogens", ", ".join(relaxed.reread)))
     moved = f"{result.rmsd:.2f} Å"
     if result.rmsd_pocket is not None:
         moved += f", pocket {result.rmsd_pocket:.2f} Å"
     if result.rmsd_ligand is not None:
         moved += f", ligand {result.rmsd_ligand:.2f} Å"
-    rows.append(Row("RMSD", moved))
+    rows.append(Row("Moved this run" if again else "RMSD", moved))
+    if drift is not None:
+        rows.append(drift)
     rows.append(Row("Closest contact",
                     _contacts(result.contact_before, result.contact_after)))  # fmt: skip
     if result.max_force_atom:
@@ -313,16 +365,18 @@ def minimise_protein(ctx: ViewerContext, protein: str, settings: MinimiseSetting
         if protein not in ctx.store.assets:
             say(ctx, f"{protein} is no longer in this document")
             return
-        new = copy_id(ctx, protein, MINIMISED)
-        meta = ctx.store.assets[protein].meta
-        ctx.edit(f"Minimize {protein}", [copy_op(new, protein, relaxed.structure, MINIMISED, meta)])
-        workspace.set_prepared(record_of(new, protein, record, relaxed))
-        report = report_of(new, relaxed, record.ph)
+        again = record.minimised is not None
+        if not workspace.session().edit(f"Minimize {protein}", {protein: relaxed.structure}):
+            say(ctx, f"{protein} did not take the minimized coordinates")
+            return  # nothing was written, so the record must not say it was
+        kept = record_of(protein, protein, record, relaxed)
+        workspace.set_prepared(kept)
+        report = report_of(protein, relaxed, record.ph, again=again,
+                           drift=drift_from(ctx, protein, kept, relaxed.structure))  # fmt: skip
         workspace.set_report(report)
         show_report(ctx, report)
         result = relaxed.done.result
         warned = f", {report.warnings} to check" if report.warnings else ""
-        say(ctx, f"Minimized {protein} as {new}: heavy atoms moved {result.rmsd:.2f} Å"
-                         f"{warned}")  # fmt: skip
+        say(ctx, f"Minimized {protein}: heavy atoms moved {result.rmsd:.2f} Å{warned}")
 
     return ctx.run(f"Minimizing {protein}…", work, done)

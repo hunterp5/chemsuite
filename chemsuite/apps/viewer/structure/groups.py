@@ -22,8 +22,10 @@ where it has parameters) and kept, so placing the same group again costs only th
 :func:`place` replaces a terminal atom — a hydrogen, or any atom with one bond — with the
 group: the group's first atom takes the direction the replaced atom had from its neighbor, at
 the covalent bond length of the two elements, and the group is turned about that bond to the
-angle that keeps it furthest from the rest of the structure. Only heavy atoms are placed; a
-structure with hydrogens gets the group's with Structure ▸ Prepare.
+angle that keeps it furthest from the rest of the structure. A residue that carries hydrogens
+of its own — a prepared ligand — takes the group's hydrogens with it, so the result is ready to
+minimise; one with none takes the heavy atoms alone, and Structure ▸ Prepare adds the
+hydrogens.
 
 The placed atoms are named by element and a number free in their residue (``C1``, ``O2``), and
 take uids above every existing one, so selections and measurements follow the atoms.
@@ -32,7 +34,7 @@ take uids above every existing one, so selections and measurements follow the at
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 from importlib import resources
 
@@ -58,9 +60,13 @@ _ORDERS = {
 
 @dataclass(frozen=True)
 class Group:
-    """A group's heavy atoms as built: the elements, the positions (the first atom at the
-    origin, pointing along +x from the structure), the bonds between them and their orders,
-    and each atom's formal charge."""
+    """A group as built: the elements, the positions (the first atom at the origin, pointing
+    along +x from the structure), the bonds between them and their orders, and each atom's
+    formal charge.
+
+    The heavy atoms come first, the first of them the one that bonds to the structure, and the
+    group's hydrogens follow: :attr:`n_heavy` divides them, and :meth:`heavy_atoms` is the group
+    without them, for a structure that carries none."""
 
     name: str
     element: np.ndarray  # uint8
@@ -68,10 +74,25 @@ class Group:
     bonds: np.ndarray  # int64 (k, 2)
     order: np.ndarray  # int8 (k,)
     charge: np.ndarray  # int8 (m,)
+    n_heavy: int = 0
 
     @property
     def n_atoms(self) -> int:
         return len(self.element)
+
+    def heavy_atoms(self) -> Group:
+        """The group's heavy atoms alone, its hydrogens and their bonds left out."""
+        if self.n_heavy >= self.n_atoms:
+            return self
+        kept = (self.bonds < self.n_heavy).all(axis=1)
+        return replace(
+            self,
+            element=self.element[: self.n_heavy],
+            xyz=self.xyz[: self.n_heavy],
+            bonds=self.bonds[kept],
+            order=self.order[kept],
+            charge=self.charge[: self.n_heavy],
+        )
 
 
 @cache
@@ -122,8 +143,10 @@ def _embedded(name: str, mol: Chem.Mol) -> Group:
     first = joined[0]
     heavy = [a.GetIdx() for a in with_h.GetAtoms() if a.GetAtomicNum() > 1]
     heavy = [first, *(i for i in heavy if i != first)]  # the atom that bonds comes first
-    where = {old: new for new, old in enumerate(heavy)}
-    points = _aligned(xyz, first, stand_in)[heavy]
+    hydrogens = [a.GetIdx() for a in with_h.GetAtoms() if a.GetAtomicNum() == 1]
+    kept = [*heavy, *hydrogens]  # the hydrogens follow, for a structure that has its own
+    where = {old: new for new, old in enumerate(kept)}
+    points = _aligned(xyz, first, stand_in)[kept]
     pairs, orders = [], []
     for bond in with_h.GetBonds():
         i, j = bond.GetBeginAtomIdx(), bond.GetEndAtomIdx()
@@ -132,11 +155,12 @@ def _embedded(name: str, mol: Chem.Mol) -> Group:
             orders.append(_ORDERS.get(bond.GetBondType(), 1))
     return Group(
         name=name,
-        element=np.array([with_h.GetAtomWithIdx(i).GetAtomicNum() for i in heavy], np.uint8),
+        element=np.array([with_h.GetAtomWithIdx(i).GetAtomicNum() for i in kept], np.uint8),
         xyz=points,
         bonds=np.array(pairs, np.int64).reshape(-1, 2),
         order=np.array(orders, np.int8),
-        charge=np.array([with_h.GetAtomWithIdx(i).GetFormalCharge() for i in heavy], np.int8),
+        charge=np.array([with_h.GetAtomWithIdx(i).GetFormalCharge() for i in kept], np.int8),
+        n_heavy=len(heavy),
     )
 
 
@@ -194,8 +218,10 @@ def place(s: Structure, atom: int, name: str, model: int = 0) -> Structure:
             "with one"
         )
     anchor = int(joined[0, 0] if joined[0, 1] == atom else joined[0, 1])
-    group = built(name)
     residue = int(s.residue_of[atom])
+    group = built(name)
+    if not (s.element[s.atoms_of(residue)] == 1).any():
+        group = group.heavy_atoms()  # a residue with no hydrogens of its own takes none
     xyz = np.asarray(s.coords[model], float)
     direction = _unit(xyz[atom] - xyz[anchor])
     start = xyz[anchor] + direction * bond_length(int(s.element[anchor]), int(group.element[0]))
@@ -227,16 +253,19 @@ def _roomiest(
     start: np.ndarray,
 ) -> np.ndarray:
     """The group's positions, turned about the new bond to the angle that holds it furthest
-    from the rest of the structure (the first angle with :data:`ROOM` to spare)."""
+    from the rest of the structure (the first angle with :data:`ROOM` to spare). The room is
+    measured on the heavy atoms, which is what :data:`ROOM` is set for; the group's hydrogens
+    follow them."""
     onto = _rotation(np.array([1.0, 0.0, 0.0]), direction)
     others = np.setdiff1d(np.arange(s.n_atoms), np.array([anchor, atom]))
     rest = xyz[others]
+    heavy = group.n_heavy or group.n_atoms
     best, furthest = None, -1.0
     for step in range(TURNS):
         turned = group.xyz @ (_turn(direction, 2 * np.pi * step / TURNS) @ onto).T + start
         if best is None and not len(rest):
             return turned
-        room = float(np.linalg.norm(turned[:, None, :] - rest[None, :, :], axis=2).min())
+        room = float(np.linalg.norm(turned[:heavy, None, :] - rest[None, :, :], axis=2).min())
         if room > furthest:
             best, furthest = turned, room
         if room >= ROOM:

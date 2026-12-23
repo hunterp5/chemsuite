@@ -19,6 +19,7 @@ as a new protein, run here on the fake OpenMM worker."""
 from __future__ import annotations
 
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -33,14 +34,23 @@ from chemsuite.apps.viewer.prepare import pipeline
 from chemsuite.apps.viewer.simulate import runner
 from chemsuite.apps.viewer.simulate.config import Interpreter
 from chemsuite.apps.viewer.simulate.spec import FF19SB, VACUUM, MinimiseSettings
-from chemsuite.apps.viewer.structure import edit, store
+from chemsuite.apps.viewer.structure import edit, groups, store
 from chemsuite.apps.viewer.ui.report import TOOL_ID as REPORT_ID
 from chemsuite.apps.viewer.ui.report import PrepareReportPanel
+from chemsuite.apps.viewer.workspace.prepared import PreparedRecord
 from tests.apps.viewer.simulate.test_runner import FAKE
 from tests.gui import gui, viewer_context
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[4] / "data" / "protein"
+
+
+@pytest.fixture
+def prepared_lysozyme():
+    """T4 lysozyme prepared, as :mod:`tests.apps.viewer.simulate.conftest` prepares it."""
+    from tests.apps.viewer.simulate.conftest import _prepared
+
+    return _prepared("3htb.cif.gz", pipeline.NONE, keep_additives=True)
 
 
 @pytest.fixture
@@ -199,34 +209,64 @@ def test_a_minimisation_that_cannot_run_still_adds_the_prepared_protein(
     assert first.warn and first.text == "Not minimized: ff14SB has no template for A/TYR 29"
 
 
-def test_minimise_adds_the_minimised_protein_beside_the_prepared_one(opened, qtbot, fake) -> None:
+def test_minimise_relaxes_the_protein_in_place(opened, qtbot, fake) -> None:
     ctx = viewer_context(opened)
     prepare(opened, qtbot)
     assert minimise.problem(ctx, "1CRN", MinimiseSettings()) == ""
+    before = store.as_structure(ctx.store.assets["1CRN"].payload).xyz()
     wait(qtbot, minimise.minimise_protein(ctx, "1CRN", MinimiseSettings()))
     table = viewer_context(opened).store
-    assert list(table.assets) == ["1CRN", "1CRN-min"]
+    assert list(table.assets) == ["1CRN"]  # the protein itself, relaxed
     assert table.history.undo_label == "Minimize 1CRN"
-    s = store.as_structure(table.assets["1CRN-min"].payload)
+    s = store.as_structure(table.assets["1CRN"].payload)
+    assert not np.array_equal(s.xyz(), before)
     workspace = tool.macromolecule_workspace(ctx)
-    record = workspace.prepared("1CRN-min")
+    record = workspace.prepared("1CRN")
     assert record is not None and record.matches(s) and record.minimised is not None
-    report = workspace.report("1CRN-min")
+    report = workspace.report("1CRN")
     assert report is not None and report.rows[0].label == "Energy"
-    # never minimised twice: the restraints would hold it to the first result, not the deposit
-    assert minimise.problem(ctx, "1CRN-min", MinimiseSettings()) == (
-        "1CRN-min is minimized already: minimize 1CRN instead"
-    )
+    assert "RMSD" in [row.label for row in report.rows]  # the first run: its own movement
+    assert table.undo() == "Minimize 1CRN"
+    assert np.array_equal(store.as_structure(table.assets["1CRN"].payload).xyz(), before)
+
+
+def test_a_minimised_protein_is_minimised_again_and_says_what_moved(opened, qtbot, fake) -> None:
+    """The chemist's loop: relax, change the pocket, relax again."""
+    ctx = viewer_context(opened)
+    prepare(opened, qtbot)
+    wait(qtbot, minimise.minimise_protein(ctx, "1CRN", MinimiseSettings()))
+    assert minimise.problem(ctx, "1CRN", MinimiseSettings()) == ""  # no longer refused
+    wait(qtbot, minimise.minimise_protein(ctx, "1CRN", MinimiseSettings()))
+    assert list(ctx.store.assets) == ["1CRN"]
+    workspace = tool.macromolecule_workspace(ctx)
+    report = workspace.report("1CRN")
+    assert report is not None
+    labels = [row.label for row in report.rows]
+    assert "Moved this run" in labels and "RMSD" not in labels
+    # prepared and minimised as two copies: the second run measures the drift from X-prep too
+    prepare(opened, qtbot, MinimiseSettings())
+    wait(qtbot, minimise.minimise_protein(ctx, "1CRN-min", MinimiseSettings()))
+    again = workspace.report("1CRN-min")
+    assert again is not None
+    assert "Moved from 1CRN-prep" in [row.label for row in again.rows]
+    record = workspace.prepared("1CRN-min")
+    assert record is not None and record.minimised is not None
+    assert record.minimised.source == "1CRN-prep"  # not overwritten by the second run
+
+
+def test_a_minimised_protein_can_be_prepared_again(opened, qtbot, fake) -> None:
+    ctx = viewer_context(opened)
+    prepare(opened, qtbot, MinimiseSettings())
     dialog = prepare_dialog.PrepareDialog(ctx)
     dialog.protein.setCurrentIndex(dialog.protein.findData("1CRN-min"))
-    assert dialog.problem() == "1CRN-min is minimized already: prepare 1CRN instead"
+    assert dialog.problem() == ""
     dialog.close()
-    # a second minimisation of the prepared protein is a new copy
-    wait(qtbot, minimise.minimise_protein(ctx, "1CRN", MinimiseSettings()))
-    assert list(table.assets) == ["1CRN", "1CRN-min", "1CRN-min-2"]
 
 
-def test_an_edit_after_preparing_asks_for_a_new_preparation(opened, qtbot, fake) -> None:
+def test_an_edit_after_preparing_is_minimised_with_its_new_atoms_free(opened, qtbot, fake) -> None:
+    """Minimise is the tool an edit is settled with, so an edited structure is no longer
+    refused out of hand; what stops a run now is the force field's own reason for that edit.
+    The atoms the edit added are free, since nothing deposited says where they belong."""
     ctx = viewer_context(opened)
     prepare(opened, qtbot)
     s = prepare_dialog.structure_of(ctx, "1CRN")
@@ -234,6 +274,49 @@ def test_an_edit_after_preparing_asks_for_a_new_preparation(opened, qtbot, fake)
     tool.macromolecule_workspace(ctx).session().edit(
         "Cut", {"1CRN": edit.delete(s, s.name == "OXT")}
     )
-    assert minimise.problem(ctx, "1CRN", MinimiseSettings()) == (
-        "1CRN was edited after it was prepared: prepare it again"
+    assert minimise.problem(ctx, "1CRN", MinimiseSettings()) == ""  # no blanket refusal
+    record = tool.macromolecule_workspace(ctx).prepared("1CRN")
+    assert record is not None and not record.matches(prepare_dialog.structure_of(ctx, "1CRN"))
+    # what stops this particular edit is the force field's own reason, residue by residue:
+    # a chain end without its OXT has no template, and nothing in the document changes
+    before = store.as_structure(ctx.store.assets["1CRN"].payload).xyz()
+    wait(qtbot, minimise.minimise_protein(ctx, "1CRN", MinimiseSettings()))
+    assert list(ctx.store.assets) == ["1CRN"]
+    assert np.array_equal(store.as_structure(ctx.store.assets["1CRN"].payload).xyz(), before)
+
+    # a group grown on a residue is new since the preparation, so a minimisation leaves it free
+    grown = prepare_dialog.structure_of(ctx, "1CRN")
+    assert grown is not None and not record.new_in(grown)
+    terminal = int(np.flatnonzero(grown.name == "HG1")[0])
+    tool.macromolecule_workspace(ctx).session().edit(
+        "Group", {"1CRN": groups.place(grown, terminal, "Methyl")}
     )
+    after = prepare_dialog.structure_of(ctx, "1CRN")
+    assert after is not None
+    assert len(record.new_in(after)) == 4  # the carbon and its three hydrogens
+
+
+def test_a_form_the_hydrogens_no_longer_bear_out_is_read_from_them(prepared_lysozyme) -> None:
+    """A residue edited since the preparation can carry hydrogens that disagree with the form
+    Prepare recorded. The hydrogens are the truth then, so the form is dropped, the system is
+    built from them, and the residue is named for the report."""
+    s = prepared_lysozyme.structure
+    kept = ~np.isin(s.res_name[s.residue_of], ("PO4", "BME"))  # bond orders only guessed
+    s = s.subset(kept)
+    states = {s.residue_label(r): form
+              for r, form in prepared_lysozyme.states.items()
+              if prepared_lysozyme.structure.residue_label(r) in
+              {s.residue_label(k) for k in range(s.n_residues)}}  # fmt: skip
+    record = PreparedRecord("3HTB", "", states=states)
+    his = next(r for r in range(s.n_residues) if s.res_name[r] == "HIS")
+    agreed, reread = minimise.spec_of(s, record)
+    assert not reread  # the forms as recorded, which the hydrogens bear out
+    form = agreed.residues[[r.label for r in agreed.residues].index(s.residue_label(his))].name
+
+    wrong = replace(
+        record, states={**states, s.residue_label(his): "HIP" if form != "HIP" else "HID"}
+    )
+    built, reread = minimise.spec_of(s, wrong)
+    assert reread == (s.residue_label(his),)
+    again = built.residues[[r.label for r in built.residues].index(s.residue_label(his))].name
+    assert again == form  # read from the hydrogens, not from what the record claimed

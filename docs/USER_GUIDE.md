@@ -2941,9 +2941,11 @@ made with what is selected is grayed.
   nitro, nitrile), thiol, and rings (phenyl, pyridin-2-yl and -4-yl, imidazol-1-yl,
   piperidin-1-yl, morpholin-4-yl, piperazin-1-yl).
 
-    Only the group's heavy atoms are placed, with the geometry of a clean small-molecule
-    structure, not one fitted to its surroundings: it is a sketch in 3D, so check it, and run
-    **Structure ▸ Prepare** or **Minimize** to add hydrogens and settle the geometry.
+    The group is placed with the geometry of a clean small-molecule structure, not one fitted
+    to its surroundings: it is a sketch in 3D, so check it, and run **Structure ▸ Minimize** to
+    settle it against its neighbors. On a residue that carries hydrogens of its own — a prepared
+    ligand — the group arrives with its own hydrogens, so it is ready to minimize; on one with
+    none, only its heavy atoms are placed, and **Prepare** adds the hydrogens.
 
 The view draws one set of collars at a time, so the Editor's bonds and **Ligand ▸ Torsions**
 take turns: turning one on turns the other off.
@@ -3173,12 +3175,13 @@ near where the file put them. OpenMM must be set up first (see
   field has no template for half a residue. **Minimize** is ticked by default once OpenMM is
   set up, and Prepare remembers the choice for the session. If the minimization cannot run,
   X-prep is still added, and its report's first line (⚠) says why.
-- **Structure ▸ Minimize…** adds **X-min** for a protein
-  already prepared. A protein edited after it was prepared must be prepared again first. A
-  minimized protein is never minimized or prepared again: its restraints would hold it to the
-  first result instead of the deposit, so start again from the one it came from. Each new
-  minimization of the same protein is another copy (**X-min-2**…). With several models (NMR),
-  the model shown is minimized.
+- **Structure ▸ Minimize…** relaxes a prepared protein **in place**, as one step that Undo
+  takes back, and can be run **again whenever the structure changes** — a water deleted, a
+  ligand grown, a side chain edited. It is the tool to settle an edit with, not a step of the
+  preparation. Each run holds every heavy atom near where it is at the time, so the atoms the
+  edit added are the only ones free to find a place; a run that cannot name a force field for
+  the structure says so and changes nothing. With several models (NMR), the model shown is
+  minimized.
 
 Besides the 20 amino acids and the ACE, NME and NH2 caps, the force fields take
 phosphoserine, phosphothreonine and phosphotyrosine (SEP, TPO, PTR, as dianions or with one
@@ -3193,8 +3196,8 @@ takes no iron) or a peroxide (Sage has no O–O bond). So do two heavy atoms of 
 residues on top of each other. A run that diverges, ending with no energy or a force above
 10⁵ kJ/mol/nm, stops and names the residue where it did: two atoms there started too close.
 
-Each new protein is shown in place of the one it was made from, which is hidden; Undo removes
-the new ones and shows the original again. The minimization runs in three stages: hydrogens
+A protein Prepare copied is shown in place of the one it was made from, which is hidden; Undo
+removes the copies and shows the original again. The minimization runs in three stages: hydrogens
 only; then side chains and waters, with the backbone, ligands and ions held; then the whole
 complex, each heavy atom held near its deposited position. Atoms Prepare built are never held.
 A transition metal (Zn, Cu, Ni, Co, Fe, Mn, Cd…) keeps its site as Prepare left it: each N, O
@@ -3221,6 +3224,13 @@ residues that moved most (click one to zoom to it), the force fields and ligand
 charges used, the platform, the time and the OpenMM version. A run that ends beyond the RMSD
 Limit, or with two atoms closer than 2.2 Å, is marked ⚠. The report, and how the protein was
 prepared and minimized, are saved with the session.
+
+A protein minimized more than once is measured twice over. **Moved this run** is what that run
+alone moved, since each run holds the atoms near where it found them; **Moved from X-prep** is
+how far they have come altogether from the protein it was first minimized from, while that one
+is still in the document. A residue whose hydrogens no longer bear out the form Prepare
+recorded — one you edited since — is read from its hydrogens instead, and the report lists it
+under **Read from the hydrogens**.
 
 ### Build System
 
@@ -3262,8 +3272,8 @@ the [Systems](#systems) pane. The settings are remembered until chemsuite closes
 
 **Simulation ▸ Simulate…** runs molecular dynamics of a prepared
 protein and its ligands in [OpenMM](https://openmm.org), which must be set up first (see
-[Setting up OpenMM](#setting-up-openmm)). A protein edited after it was prepared must be
-prepared again first.
+[Setting up OpenMM](#setting-up-openmm)). A protein edited after it was prepared is not
+simulated until the edit has been settled: **Minimize** it, or prepare it again.
 
 **System** chooses what is run: one of the protein's systems from **Build System…**, run exactly
 as it was built, or **Build with Defaults**. Build with Defaults minimizes the complex in GBn2
