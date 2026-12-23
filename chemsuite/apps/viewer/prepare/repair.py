@@ -67,41 +67,22 @@ SAME_SITE = 0.5  # Å: two residues with heavy atoms closer than this share a si
 SITED = (ION, WATER, LIGAND, ADDITIVE)  # what a deposit may put two of on one site
 
 
-def one_location(
-    s: Structure, altlocs: dict[int, str] | None = None, only: np.ndarray | None = None
-) -> Structure:
-    """*s* with only the atoms shown, none of them marked as an alternate location.
-
-    With *only* (a mask of atoms: one residue's alternate-location group), the choice is made
-    there alone: the other atoms keep all their locations, and only the atoms there that had a
-    letter take occupancy 1 (the rest keep theirs, so an atom the file gives none stays so)."""
+def one_location(s: Structure, altlocs: dict[int, str] | None = None) -> Structure:
+    """*s* with only the atoms shown, none of them marked as an alternate location."""
     if (s.altloc == "").all():
         return s
-    if only is None:
-        kept = s.subset(s.active(altlocs))
-        return replace(kept, altloc=np.full(kept.n_atoms, "", dtype=kept.altloc.dtype),
-                       occupancy=np.ones(kept.n_atoms, dtype=kept.occupancy.dtype))  # fmt: skip
-    only = np.asarray(only, dtype=bool)
-    kept_mask = np.where(only, s.active(altlocs), True)
-    kept = s.subset(kept_mask)
-    chosen = (only & (s.altloc != ""))[kept_mask]
-    altloc = kept.altloc.copy()
-    altloc[chosen] = ""
-    occupancy = kept.occupancy.copy()
-    occupancy[chosen] = 1.0
-    return replace(kept, altloc=altloc, occupancy=occupancy)
+    kept = s.subset(s.active(altlocs))
+    return replace(kept, altloc=np.full(kept.n_atoms, "", dtype=kept.altloc.dtype),
+                   occupancy=np.ones(kept.n_atoms, dtype=kept.occupancy.dtype))  # fmt: skip
 
 
-def shared_sites(
-    s: Structure, only: Collection[str] | None = None
-) -> tuple[Structure, list[tuple[str, str]]]:
+def shared_sites(s: Structure) -> tuple[Structure, list[tuple[str, str]]]:
     """*s* with one occupant on each site that a deposit fills with two, partly each and not
     as alternate locations: 6H1M's Mg and Mn (0.38 and 0.12 on one point), 6L46's Cl⁻ and a
     water (0.29 and 0.68), 9KVL's MPD and MRD (0.70 and 0.30). Of two ions, waters, ligands
     or additives with heavy atoms within :data:`SAME_SITE` of each other whose occupancies
     (each its heavy atoms' mean) add up to no more than one, the less occupied (or, at equal
-    occupancy, the later) is removed. With *only*, just the occupants of those labels are
-    removed. Returns (removed, kept) labels."""
+    occupancy, the later) is removed. Returns (removed, kept) labels."""
     heavy = np.flatnonzero(np.isin(s.atom_kind, list(SITED)) & (s.element != HYDROGEN)
                            & (s.altloc == ""))  # fmt: skip
     if len(heavy) < 2:
@@ -127,8 +108,6 @@ def shared_sites(
                     or occupancy[kept] + occupancy[other] > 1 + 1e-3):  # fmt: skip
                 continue
             removed[other] = kept
-    if only is not None:
-        removed = {r: k for r, k in removed.items() if s.residue_label(r) in only}
     if not removed:
         return s, []
     gone = np.isin(residue, list(removed))
@@ -136,13 +115,12 @@ def shared_sites(
     return edit.delete(s, gone), labels
 
 
-def remove_stubs(s: Structure, only: Collection[str] | None = None) -> tuple[Structure, list[str]]:
+def remove_stubs(s: Structure) -> tuple[Structure, list[str]]:
     """*s* without the amino acids too incomplete to build on or cap: those missing CA or C,
     and, at the C-side end of a stretch (which takes an OXT or an NME, placed from it), O.
     Inside a chain only a residue of the deposited sequence is removed, since its gap is then
     marked by the sequence and filled or capped; without one, only chain ends are. Repeats
-    until the new ends are whole. With *only*, just the residues of those labels are removed.
-    Returns the labels of the residues removed."""
+    until the new ends are whole. Returns the labels of the residues removed."""
     removed: list[str] = []
     while True:
         found = ends(s)
@@ -159,8 +137,6 @@ def remove_stubs(s: Structure, only: Collection[str] | None = None) -> tuple[Str
             names = {str(s.name[i]) for i in range(span.start, span.stop)
                      if s.element[i] != HYDROGEN}  # fmt: skip
             needed = ("CA", "C", "O") if r in tails else ("CA", "C")
-            if only is not None and s.residue_label(r) not in only:
-                continue
             if any(name not in names for name in needed):
                 gone[span] = True
                 now.append(s.residue_label(r))

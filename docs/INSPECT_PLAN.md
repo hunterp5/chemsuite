@@ -1,5 +1,8 @@
 # Inspect: fix structural issues one by one, by group, or all at once (plan, 2026-12-01)
 
+**Not being built (decided 2026-12-23).** Only phase I1's engine, `prepare/fixes.py`, was
+written; nothing used it, and it was removed. It is in git at `d1b8c1c`.
+
 ## Context
 
 **What Inspect does now:** Tools ▸ Inspect… runs the whole of Prepare as a dry run. It lists Issues and Choices. The only Issues you can act on are missing side chains and buildable gaps (a checkbox each), plus alternate locations and waters (a chooser). Apply then re-prepares the whole structure from the original in one step.

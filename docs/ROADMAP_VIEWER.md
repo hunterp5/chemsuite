@@ -104,8 +104,6 @@ RMS error 0.17–0.19 Å at Normal and still 0.05–0.06 Å at 0.15 Å.
   against PROPKA's 1.33. Refitting with `pkad_review.py fit` is the likely fix.
 - **Length-1 gaps are not benchmarked**, and Minimize fails on 1I1J's partial N-terminal Met.
   L3 — the measured run before longer loops go on by default — is owed by hand in the app.
-- **`apps/viewer/prepare/fixes.py` is imported by nothing in the app**: it is the engine of
-  [INSPECT_PLAN.md](INSPECT_PLAN.md), to be finished or removed. **The user's call.**
 
 ## Editing
 
