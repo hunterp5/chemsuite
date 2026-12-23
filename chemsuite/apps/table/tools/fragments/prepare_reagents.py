@@ -43,7 +43,12 @@ from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.core.mols import mol_from_text, parse_structure
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import RowsChoice, Segmented, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    RowsChoice,
+    Segmented,
+    ToolDialog,
+    column_field,
+)
 
 #: the columns a prepared set is written to; Fragment comes first so a file of them is read
 #: back as the substituents, not as the reagents
@@ -125,6 +130,13 @@ class PrepareReagentsDialog(ToolDialog):
         )
         self.clean.setChecked(True)
 
+        self.recordable(
+            reagents=column_field(self.source),
+            rows=self.rows,
+            reagent=self.choice,
+            result=self.output,
+            clean_up=self.clean,
+        )
         self.source.currentIndexChanged.connect(lambda _index: self.refresh())
         self.choice.currentIndexChanged.connect(lambda _index: self.refresh())
         self.rows.changed.connect(lambda *_: self.refresh())

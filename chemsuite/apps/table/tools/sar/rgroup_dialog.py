@@ -22,7 +22,11 @@ import numpy as np
 from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.apps.table.sar.rgroups import Decomposition
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    RowsChoice,
+    ToolDialog,
+    column_field,
+)
 
 from .common import CoreChooser
 
@@ -36,6 +40,12 @@ class RGroupDialog(ToolDialog):
         inputs = self.section("Input")
         self.core = CoreChooser(ctx, inputs)
         self.rows = inputs.row("Rows", RowsChoice(ctx, "shown"))
+        self.recordable(
+            structure=column_field(self.core.structure),
+            core=self.core.core,
+            exhaustive=self.core.exhaustive,
+            rows=self.rows,
+        )
         self.core.core.textChanged.connect(lambda *_: self.refresh())
         self.core.structure.currentIndexChanged.connect(lambda *_: self.refresh())
         self.rows.changed.connect(lambda *_: self.refresh())

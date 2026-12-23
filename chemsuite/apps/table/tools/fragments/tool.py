@@ -19,7 +19,7 @@ Recombine Fragments)."""
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
 
 MENU = ("Chemistry", "Decompose")
 BUILD = ("Chemistry", "Enumerate")
@@ -28,7 +28,7 @@ BUILD = ("Chemistry", "Enumerate")
 def _fragments(ctx: ToolContext):
     from .decompose import FragmentsDialog  # imported on first use: keeps startup fast
 
-    return ctx.show_dialog(FragmentsDialog(ctx))
+    return FragmentsDialog(ctx)
 
 
 def _restore_fragments(ctx: ToolContext, state: dict):
@@ -40,25 +40,25 @@ def _restore_fragments(ctx: ToolContext, state: dict):
 def _central_ring(ctx: ToolContext):
     from .central_ring import CentralRingDialog
 
-    return ctx.show_dialog(CentralRingDialog(ctx))
+    return CentralRingDialog(ctx)
 
 
 def _prepare_reagents(ctx: ToolContext):
     from .prepare_reagents import PrepareReagentsDialog
 
-    return ctx.show_dialog(PrepareReagentsDialog(ctx))
+    return PrepareReagentsDialog(ctx)
 
 
 def _rgroup_library(ctx: ToolContext):
     from .rgroups_library import RGroupLibraryDialog
 
-    return ctx.show_dialog(RGroupLibraryDialog(ctx))
+    return RGroupLibraryDialog(ctx)
 
 
 def _recombine(ctx: ToolContext):
     from .recombine import RecombineDialog
 
-    return ctx.show_dialog(RecombineDialog(ctx))
+    return RecombineDialog(ctx)
 
 
 TOOLS = (
@@ -66,7 +66,8 @@ TOOLS = (
         id="fragments",
         title="Fragments…",
         menu=MENU,
-        open=_fragments,
+        open=shown(_fragments),
+        dialog=_fragments,
         restore=_restore_fragments,
         requires=("rdkit",),
         needs_structures=True,
@@ -77,7 +78,8 @@ TOOLS = (
         id="central-ring",
         title="Central Ring…",
         menu=MENU,
-        open=_central_ring,
+        open=shown(_central_ring),
+        dialog=_central_ring,
         requires=("rdkit",),
         needs_structures=True,
         tip="R-groups around each compound's own most central ring system, with no core to enter.",
@@ -86,7 +88,8 @@ TOOLS = (
         id="prepare-reagents",
         title="Prepare Reagents…",
         menu=BUILD,
-        open=_prepare_reagents,
+        open=shown(_prepare_reagents),
+        dialog=_prepare_reagents,
         requires=("rdkit",),
         needs_structures=True,
         tip="Turn reagents into substituents: the leaving group goes and an attachment point "
@@ -96,7 +99,8 @@ TOOLS = (
         id="rgroup-library",
         title="R-Groups on a Core…",
         menu=BUILD,
-        open=_rgroup_library,
+        open=shown(_rgroup_library),
+        dialog=_rgroup_library,
         requires=("rdkit",),
         tip="Every combination of the substituents you choose on a numbered core, as a "
         "virtual library.",
@@ -105,7 +109,8 @@ TOOLS = (
         id="recombine",
         title="Fragments…",
         menu=BUILD,
-        open=_recombine,
+        open=shown(_recombine),
+        dialog=_recombine,
         requires=("rdkit",),
         needs_structures=True,
         tip="New molecules joined from the BRICS fragments in the table, only where the "

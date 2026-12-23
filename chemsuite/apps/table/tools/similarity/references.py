@@ -41,7 +41,12 @@ from chemsuite.apps.table.superpose.run import mol_of_cell
 from chemsuite.apps.table.tools.protein import ligand_refs
 from chemsuite.core.mols import smiles_of
 from chemsuite.ui.shell.glyphs import glyph
-from chemsuite.ui.widgets.dialogs import Segmented, follow_rows, inline
+from chemsuite.ui.widgets.dialogs import (
+    Field,
+    Segmented,
+    follow_rows,
+    inline,
+)
 
 from ..shared.features import labels
 
@@ -143,6 +148,35 @@ class References(QObject):
         if ctx.current_oid() is not None:
             self.add_current_row()
         self._update()
+
+    # -- what a macro keeps -------------------------------------------------------------------
+    def recorded(self) -> dict:
+        """Its settings, for a macro: the listed references travel as SMILES, so a step runs
+        on a table that never held them."""
+        return {
+            "compare_with": self.source,
+            "references": Field(
+                self._listed, self._set_listed, used=lambda: not self.from_selection()
+            ),
+            "fuse": Field(self.chosen_fusion, self._set_chosen_fusion),
+        }
+
+    def _listed(self) -> list[dict[str, str]]:
+        return [{"name": e.name, "smiles": smiles_of(e.mol)} for e in self._entries]
+
+    def _set_listed(self, listed) -> None:
+        self._entries = []
+        self.list.clear()
+        for found in listed or []:
+            mol = read_structure(found["smiles"]).mol
+            if mol is not None:
+                smiles = smiles_of(mol)
+                meta = {"source": "structure", "smiles": smiles}
+                self.add(Entry(mol, found["name"], None, meta))
+
+    def _set_chosen_fusion(self, key) -> None:
+        if key:
+            self.set_fusion(key)
 
     def _fill_ligands(self) -> None:
         """The viewer's ligands; with the viewer closed, what opens it."""

@@ -34,7 +34,12 @@ from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.apps.table.tools.shared.written import structure_results
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import OutputChoice, RowsChoice, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    OutputChoice,
+    RowsChoice,
+    ToolDialog,
+    column_field,
+)
 
 POOL_MIN_ROWS = 200
 PKA_POOL_MIN_ROWS = 1  # protonating takes seconds per molecule: always in worker processes
@@ -151,6 +156,17 @@ class StandardizeDialog(ToolDialog):
             "way, Undo restores the table. " + NOTES_HELP,
         )
 
+        self.recordable(
+            structure=column_field(self.structure),
+            rows=self.rows,
+            **self.steps,
+            protonate=self.protonate,
+            ph=self.ph,
+            form_salt=self.form_salt,
+            counterion=self.counterion,
+            salt_count=self.salt_count,
+            **self.destination.recorded(),
+        )
         self.structure.currentTextChanged.connect(lambda *_: self.destination.update())
         self.structure.currentTextChanged.connect(lambda *_: self.refresh())
         for signal in (

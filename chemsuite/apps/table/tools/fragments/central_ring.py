@@ -25,7 +25,11 @@ from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.apps.table.sar.central_ring import POOL_MIN_ROWS, CentralRings, central_ring_rows
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    RowsChoice,
+    ToolDialog,
+    column_field,
+)
 
 CORE_COLUMN = "Core"
 
@@ -49,6 +53,7 @@ class CentralRingDialog(ToolDialog):
         )
         self.rows = inputs.row("Rows", RowsChoice(ctx))
 
+        self.recordable(structure=column_field(self.structure), rows=self.rows)
         self.structure.currentTextChanged.connect(lambda *_: self.refresh())
         self.rows.changed.connect(lambda *_: self.refresh())
         self.refresh()

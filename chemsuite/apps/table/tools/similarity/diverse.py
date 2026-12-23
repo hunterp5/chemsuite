@@ -66,6 +66,14 @@ class DiverseSubsetDialog(ToolDialog):
         self.select.setChecked(True)
         output.row("Select", self.select)
 
+        self.recordable(
+            **self.features.recorded(),
+            rows=self.rows,
+            count=self.count,
+            add_to_selected=self.seeded,
+            output=self.output,
+            select=self.select,
+        )
         for signal in (self.features.changed, self.rows.changed, self.count.valueChanged):
             signal.connect(lambda *_: self.refresh())
         self.refresh()

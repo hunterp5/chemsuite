@@ -161,10 +161,16 @@ A macro repeats a series of tool runs, with their settings, on another table. It
    If a step is still running, the recording ends when it does. Canceling the name goes on
    recording.
 
-- **What is recorded:** Descriptors, pKa, Calculator, Cluster and MPO Score.
-- **What is not:** everything else, such as other tools, typed cells, and changes to columns. The
-  tooltip and the message at the end name table changes and tool runs that were left out. Filters,
-  sorting and selections are not recorded, and are not named.
+- **What is recorded:** most of the tools under Chemistry and Analyze — Standardize, Descriptors,
+  pKa, Structural Alerts, Sites of Metabolism, Generate Conformers, Torsion Strain, Fix Bad
+  Torsions, Superpose, the Similarity searches and the 3D Pharmacophore Screen, Diverse Subset,
+  Cluster, the Reaction tools, Fragments, Central Ring, Prepare Reagents, R-Groups on a Core,
+  Recombine Fragments, R-Group Decomposition, Retrosynthesis, Calculator and MPO Score.
+- **What is not:** typed cells and changes to columns; tools that work on what one document holds
+  (Apply Model, Refine Model, the maps and the plots); and anything whose result cannot repeat
+  (Random Numbers, Random Rows). The tooltip and the message at the end name table changes and
+  tool runs that were left out. Filters, sorting and selections are not recorded, and are not
+  named.
 - **Undo** takes a step out of the recording, and Redo puts it back.
 - **Discard Recording** ends it without saving. If the window closes first, the recording is saved
   as "Unfinished Recording".

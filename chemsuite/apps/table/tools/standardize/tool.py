@@ -18,22 +18,21 @@
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
 
 
-def _open(ctx: ToolContext):
+def _dialog(ctx: ToolContext):
     from .dialog import StandardizeDialog  # imported on first use: keeps startup fast
 
-    dialog = StandardizeDialog(ctx)
-    ctx.show_dialog(dialog)
-    return dialog
+    return StandardizeDialog(ctx)
 
 
 TOOL = Tool(
     id="standardize",
     title="Standardize…",
     menu=("Chemistry",),
-    open=_open,
+    open=shown(_dialog),
+    dialog=_dialog,
     requires=("rdkit",),
     needs_structures=True,
     tip="Prepare structures for docking: clean up, strip salts, neutralize, and optionally "

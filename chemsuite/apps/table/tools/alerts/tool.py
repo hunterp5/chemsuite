@@ -17,22 +17,21 @@
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
 
 
-def _open(ctx: ToolContext):
+def _dialog(ctx: ToolContext):
     from .dialog import AlertsDialog  # imported on first use: keeps startup fast
 
-    dialog = AlertsDialog(ctx)
-    ctx.show_dialog(dialog)
-    return dialog
+    return AlertsDialog(ctx)
 
 
 TOOL = Tool(
     id="structural_alerts",
     title="Structural Alerts…",
     menu=("Chemistry", "Calculate"),
-    open=_open,
+    open=shown(_dialog),
+    dialog=_dialog,
     requires=("rdkit",),
     needs_structures=True,
     tip="Flag substructures known to interfere with assays or make a poor lead: PAINS, "

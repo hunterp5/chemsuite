@@ -79,6 +79,7 @@ is beside it, and there only because two of them use it.
 | External programs (Vina, the AiZynthFinder worker, …) start through `core/jobs/children.start`; the process pools are stopped with `parallel.stop_pool`. | Quitting ends everything: each program and whatever it started (a process group on macOS and Linux, a kill-on-close Job Object on Windows), and busy pool workers. | `test_external_programs_start_through_the_registry` (`POPEN_MODULES`), `tests/ui/shell/test_exit.py` |
 | No blind `except Exception` except at a top-level handler, with a reason. | Errors surface instead of hiding. | ruff `BLE001`, `S110` and the ratchet below |
 | No function above complexity 15 without a stated reason. | Branchy code is where bugs hide. | ruff `C90` (exemptions are `# noqa: C901 - reason`; `RUF100` removes stale ones) |
+| Every tool dialog of the table is recordable or listed in `NOT_RECORDABLE` with its reason. | A new tool reaches macros, or says why it cannot. | `tests/test_architecture.py` |
 | A macro's step runs through its tool's own dialog (`Tool.dialog` builds it unshown), never a second path to the calculation. A dialog names every setting its run depends on (`ToolDialog.recordable`); settings go back exactly or the step is refused. What a dialog opens with next is kept in `keep_settings`, which a macro never calls. | A replay does what the user did, and nothing else. | `tests/apps/table/document/test_macros.py` |
 | Dialogs show no helper text; explanations go in tooltips. | A clean, native look. | `CLAUDE.md`, review |
 

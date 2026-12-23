@@ -94,6 +94,10 @@ class MethodPanel(QObject):
         """How many rows the fingerprint ranking passes on to an expensive method (0: all)."""
         return 0
 
+    def recorded(self) -> dict:
+        """The panel's settings, for a macro (see ``ToolDialog.recordable``)."""
+        return {}
+
     # -- the search ---------------------------------------------------------------------------
     def search(self, fuse: str) -> sm.Search:
         """The search the dialog will run. One method, so there is no consensus to combine."""
@@ -164,6 +168,9 @@ class MetricPanel(MethodPanel):
         """Which fingerprint the rows are compared by."""
         raise NotImplementedError
 
+    def recorded(self) -> dict:
+        return {"similarity": self.metric, "tversky_alpha": self.alpha, "tversky_beta": self.beta}
+
     def method(self) -> sm.Method:
         return sm.Method(
             kind=sm.FINGERPRINT,
@@ -209,6 +216,9 @@ class FingerprintPanel(MetricPanel):
     def fingerprint(self) -> str:
         return str(self.kind.currentData())
 
+    def recorded(self) -> dict:
+        return {"fingerprint": self.kind, **super().recorded()}
+
     def _restore(self, method: sm.Method) -> None:
         super()._restore(method)
         self.kind.setCurrentIndex(max(0, self.kind.findData(method.fingerprint)))
@@ -251,6 +261,13 @@ class SubstructurePanel(MethodPanel):
 
     def method(self) -> sm.Method:
         return sm.Method(kind=self.substructure.currentData(), mcs_timeout=self.timeout.value())
+
+    def recorded(self) -> dict:
+        return {
+            "compare_by": self.substructure,
+            "time_limit": self.timeout,
+            "prefilter": self.prefilter_rows,
+        }
 
     def _restore(self, method: sm.Method) -> None:
         self.substructure.setCurrentIndex(max(0, self.substructure.findData(method.kind)))
@@ -324,6 +341,15 @@ class ShapePanel(MethodPanel):
 
     def has_3d(self) -> bool:
         return True
+
+    def recorded(self) -> dict:
+        return {
+            "fit": self.shape,
+            "conformers": self.conformers,
+            "feature_weight": self.color_weight,
+            "field_weight": self.field_weight,
+            "prefilter": self.prefilter_rows,
+        }
 
     def prefilter(self) -> int:
         return self.prefilter_rows.value()

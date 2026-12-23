@@ -17,30 +17,27 @@
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
 
 
-def _open(ctx: ToolContext):
+def _strain(ctx: ToolContext):
     from .dialog import TorsionStrainDialog  # imported on first use: keeps startup fast
 
-    dialog = TorsionStrainDialog(ctx)
-    ctx.show_dialog(dialog)
-    return dialog
+    return TorsionStrainDialog(ctx)
 
 
-def _open_fix(ctx: ToolContext):
+def _fix(ctx: ToolContext):
     from .fix_dialog import FixTorsionsDialog
 
-    dialog = FixTorsionsDialog(ctx)
-    ctx.show_dialog(dialog)
-    return dialog
+    return FixTorsionsDialog(ctx)
 
 
 STRAIN = Tool(
     id="torsion_strain",
     title="Torsion Strain…",
     menu=("Chemistry", "3D"),
-    open=_open,
+    open=shown(_strain),
+    dialog=_strain,
     requires=("rdkit",),
     needs_structures=True,
     tip="Grade each 3D structure's rotatable bonds against crystal structures: statistical "
@@ -51,7 +48,8 @@ FIX = Tool(
     id="fix_torsions",
     title="Fix Bad Torsions…",
     menu=("Chemistry", "3D"),
-    open=_open_fix,
+    open=shown(_fix),
+    dialog=_fix,
     requires=("rdkit",),
     needs_structures=True,
     tip="Turn each 3D structure's red bonds to the nearest angle crystal structures show and "

@@ -56,7 +56,14 @@ from chemsuite.apps.table.tools.shared.poses import (
 )
 from chemsuite.chem.io.formats import UnsupportedFormat, read_filter, split_suffix
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import OutputChoice, RowsChoice, Segmented, ToolDialog, inline
+from chemsuite.ui.widgets.dialogs import (
+    OutputChoice,
+    RowsChoice,
+    Segmented,
+    ToolDialog,
+    column_field,
+    inline,
+)
 
 from .methods import (
     FingerprintPanel,
@@ -182,6 +189,21 @@ class SearchDialog(ToolDialog):
             help="Keep only compounds whose fingerprint similarity reaches this.",
         )
 
+        self.recordable(
+            search_in=self.where,
+            structure=column_field(self.structure, lambda: not self.in_file()),
+            rows=self.rows,
+            file=self.path,
+            **self.refs.recorded(),
+            **self.methods.recorded(),
+            sort=self.sort,
+            select=self.select,
+            threshold=self.threshold,
+            poses=self.poses,
+            pose_column=self.pose_column.name_field,
+            keep=self.top,
+            at_least=self.minimum,
+        )
         remembered = _last.get(self.label)
         if remembered is not None:
             self._restore(remembered)
@@ -276,16 +298,18 @@ class SearchDialog(ToolDialog):
         return f"Compare {len(self.rows.oids()):,} Rows"
 
     # -- running ------------------------------------------------------------------------------
-    def run(self):
-        search = self.search()
+    def keep_settings(self) -> None:
         _last[self.label] = {
-            "search": search,
+            "search": self.search(),
             "fuse": self.refs.chosen_fusion(),
             "sort": self.sort.isChecked(),
             "poses": self.poses.isChecked(),
             "top": self.top.value(),
             "minimum": self.minimum.value(),
         }
+
+    def run(self):
+        search = self.search()
         return self.screen_library(search) if self.in_file() else self.calculate(search)
 
     def calculate(self, search: sm.Search):

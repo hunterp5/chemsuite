@@ -40,7 +40,12 @@ from chemsuite.apps.table.retro import (
 from chemsuite.apps.table.retro.runner import SearchReply, search, unique_targets
 from chemsuite.core.wording import plural
 from chemsuite.ui.shell.settings_hub import settings_hub
-from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    Field,
+    RowsChoice,
+    ToolDialog,
+    column_field,
+)
 
 from .tool import ROUTES_TOOL_ID
 
@@ -81,14 +86,14 @@ class RetrosynthesisDialog(ToolDialog):
         self.rows = inputs.row("Rows", RowsChoice(ctx, start))
 
         search_section = self.section("Search")
-        self.policies = _checklist(self.catalogue.policies, saved.policies)
+        self.policies = Checklist(self.catalogue.policies, saved.policies)
         search_section.row(
             "Policies",
             self.policies,
             help="The expansion policies in your config.yml. Every one is used unless you "
             "clear some. Ringbreaker is trained on ring-forming reactions.",
         )
-        self.stocks = _checklist(self.catalogue.stocks, saved.stocks)
+        self.stocks = Checklist(self.catalogue.stocks, saved.stocks)
         search_section.row(
             "Stocks",
             self.stocks,
@@ -127,7 +132,7 @@ class RetrosynthesisDialog(ToolDialog):
         self.exploration.setSingleStep(0.1)
         self.exploration.setValue(saved.exploration)
         more.row("Exploration (C)", self.exploration, help=EXPLORATION_HELP)
-        self.filters = _checklist(self.catalogue.filters, saved.filters)
+        self.filters = Checklist(self.catalogue.filters, saved.filters)
         more.row(
             "Filters",
             self.filters,
@@ -165,6 +170,23 @@ class RetrosynthesisDialog(ToolDialog):
             "turn this off, to search them again.",
         )
 
+        self.recordable(
+            structure=column_field(self.structure),
+            rows=self.rows,
+            policies=self.policies.field(),
+            stocks=self.stocks.field(),
+            filters=self.filters.field(),
+            time_limit=self.time_limit,
+            iterations=self.iterations,
+            max_routes=self.max_routes,
+            algorithm=self.algorithm,
+            exploration=self.exploration,
+            max_transforms=self.max_transforms,
+            return_first=self.return_first,
+            exclude_target=self.exclude_target,
+            cluster=self.cluster,
+            skip_done=self.skip_done,
+        )
         self.structure.currentTextChanged.connect(lambda *_: self.refresh())
         self.rows.changed.connect(lambda *_: self.refresh())
         for box in (self.skip_done, self.return_first):
@@ -174,9 +196,9 @@ class RetrosynthesisDialog(ToolDialog):
     # -- what will happen ---------------------------------------------------------------------
     def options(self) -> SearchOptions:
         return SearchOptions(
-            policies=_chosen(self.policies),
-            filters=_chosen(self.filters),
-            stocks=_chosen(self.stocks),
+            policies=self.policies.chosen(),
+            filters=self.filters.chosen(),
+            stocks=self.stocks.chosen(),
             algorithm=str(self.algorithm.currentData() or "mcts"),
             exploration=self.exploration.value(),
             max_transforms=self.max_transforms.value(),
@@ -234,11 +256,13 @@ class RetrosynthesisDialog(ToolDialog):
         return f"Search {targets:,} Structures"
 
     # -- running ------------------------------------------------------------------------------
-    def run(self):
+    def keep_settings(self) -> None:
         global _last
+        _last = self.options()
+
+    def run(self):
         ctx = self.ctx
         options = self.options()
-        _last = options
         targets = self.targets()
         oids = self.oids()
         slots = ctx.table.slots_of(oids)
@@ -347,24 +371,30 @@ def _spin(low: int, high: int, value: int, *, suffix: str = "") -> QSpinBox:
     return spin
 
 
-def _checklist(names: tuple[str, ...], chosen: tuple[str, ...]) -> QWidget:
-    """A checkbox per name; nothing checked means "everything in the config"."""
-    holder = QWidget()
-    layout = QVBoxLayout(holder)
-    layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(4)
-    boxes: dict[str, QCheckBox] = {}
-    for name in names:
-        box = QCheckBox(name)
-        box.setChecked(name in chosen if chosen else True)
-        layout.addWidget(box)
-        boxes[name] = box
-    holder.boxes = boxes  # type: ignore[attr-defined]
-    return holder
+class Checklist(QWidget):
+    """A check box per name; nothing ticked means "everything in the config"."""
 
+    def __init__(self, names: tuple[str, ...], chosen: tuple[str, ...]) -> None:
+        super().__init__()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(4)
+        self.boxes: dict[str, QCheckBox] = {}
+        for name in names:
+            box = QCheckBox(name)
+            box.setChecked(name in chosen if chosen else True)
+            layout.addWidget(box)
+            self.boxes[name] = box
 
-def _chosen(holder: QWidget) -> tuple[str, ...]:
-    """The ticked names, or ``()`` when every one is ticked (the config's own choice)."""
-    boxes: dict[str, QCheckBox] = getattr(holder, "boxes", {})
-    picked = tuple(name for name, box in boxes.items() if box.isChecked())
-    return () if len(picked) == len(boxes) else picked
+    def chosen(self) -> tuple[str, ...]:
+        """The ticked names, or ``()`` when every one is ticked (the config's own choice)."""
+        picked = tuple(name for name, box in self.boxes.items() if box.isChecked())
+        return () if len(picked) == len(self.boxes) else picked
+
+    def set_chosen(self, chosen) -> None:
+        for name, box in self.boxes.items():
+            box.setChecked(not chosen or name in chosen)
+
+    def field(self) -> Field:
+        """Its names, for a macro: by name, so a newer config still fits."""
+        return Field(lambda: list(self.chosen()), self.set_chosen)

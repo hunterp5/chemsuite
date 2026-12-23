@@ -25,7 +25,12 @@ from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.apps.table.tools.shared.written import structure_results
 from chemsuite.chem.torsions.batch import FixResults, fix_cells
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import OutputChoice, RowsChoice, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    OutputChoice,
+    RowsChoice,
+    ToolDialog,
+    column_field,
+)
 
 from .dialog import default_3d_column
 
@@ -71,6 +76,12 @@ class FixTorsionsDialog(ToolDialog):
         self.turned.setChecked(True)
         output.row("Also write", self.turned, help="A column counting the bonds turned.")
 
+        self.recordable(
+            structure=column_field(self.structure),
+            rows=self.rows,
+            **self.destination.recorded(),
+            bonds_fixed=self.turned,
+        )
         self.structure.currentIndexChanged.connect(lambda *_: self.refresh())
         self.destination.changed.connect(self.refresh)
         self.rows.changed.connect(lambda *_: self.refresh())

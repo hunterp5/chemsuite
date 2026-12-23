@@ -474,6 +474,11 @@ class OutputChoice(QObject):
         if self.write_to is not None:
             self.write_to.set_value(SOURCE if on else NEW_COLUMN)
 
+    def recorded(self) -> dict[str, QWidget | Field]:
+        """Its settings, for a macro (see :meth:`ToolDialog.recordable`)."""
+        fields: dict[str, QWidget | Field] = {"column_name": self.name_field}
+        return fields if self.write_to is None else {"write_to": self.write_to, **fields}
+
     def default(self) -> str:
         return self._default() if callable(self._default) else self._default
 

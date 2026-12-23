@@ -34,7 +34,14 @@ from chemsuite.chem.conformers import conforge, defaults
 from chemsuite.chem.conformers.etkdg import ConformerSettings, generate_conformers
 from chemsuite.chem.io.sdf import ADD_H, AS_STORED, REMOVE_H
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import OutputChoice, RowsChoice, Segmented, ToolDialog, inline
+from chemsuite.ui.widgets.dialogs import (
+    OutputChoice,
+    RowsChoice,
+    Segmented,
+    ToolDialog,
+    column_field,
+    inline,
+)
 
 #: Below this many rows the work runs on the job's thread: starting worker processes costs more.
 POOL_MIN_ROWS = 50
@@ -154,6 +161,18 @@ class ConformerDialog(ToolDialog):
             "does).",
         )
 
+        self.recordable(
+            structure=column_field(self.structure),
+            rows=self.rows,
+            generator=self.method,
+            conformers=self.count,
+            distinct_above=self.prune,
+            optimize_with=self.force_field,
+            use_energy_window=self.use_window,
+            energy_window=self.window,
+            seed=self.seed,
+            **self.destination.recorded(),
+        )
         self.set_settings(_last or default_settings())
         for signal in (
             self.structure.currentIndexChanged,
@@ -213,10 +232,12 @@ class ConformerDialog(ToolDialog):
 
     # -- running ------------------------------------------------------------------------------
     def run(self):
+        return self.generate(self.settings())
+
+    def keep_settings(self) -> None:
         global _last, _last_output
         _last = self.settings()
         _last_output = self.output_column()
-        return self.generate(_last)
 
     def output_column(self) -> str:
         """The new column's name: what was typed, or the default when it is blank.

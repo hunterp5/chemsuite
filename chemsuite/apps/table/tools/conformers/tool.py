@@ -17,15 +17,13 @@
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
 
 
-def _open_generate(ctx: ToolContext):
+def _generate(ctx: ToolContext):
     from .dialog import ConformerDialog  # imported on first use: keeps startup fast
 
-    dialog = ConformerDialog(ctx)
-    ctx.show_dialog(dialog)
-    return dialog
+    return ConformerDialog(ctx)
 
 
 def _open_export(ctx: ToolContext):
@@ -41,7 +39,8 @@ TOOLS = (
         id="conformers",
         title="Generate Conformers…",
         menu=("Chemistry", "3D"),
-        open=_open_generate,
+        open=shown(_generate),
+        dialog=_generate,
         requires=("rdkit",),
         needs_structures=True,
         tip="3D conformers with CONFORGE or ETKDG, stored lowest energy first in a new column.",

@@ -32,7 +32,13 @@ from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.apps.table.plotdata.data import number_columns, numbers
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import RowsChoice, Segmented, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    RowsChoice,
+    Segmented,
+    ToolDialog,
+    column_field,
+    columns_field,
+)
 
 
 class SelectivityDialog(ToolDialog):
@@ -81,6 +87,15 @@ class SelectivityDialog(ToolDialog):
         )
         self._narrow = narrow
 
+        self.recordable(
+            assay=column_field(self.assay),
+            off_targets=columns_field(self.chosen_off_targets, self.set_off_targets),
+            values_are=self.units,
+            rows=self.rows,
+            flag=self.flag,
+            potent_at=self.cutoff,
+            window=self.window,
+        )
         self.assay.currentIndexChanged.connect(lambda _i: self._fill_off_targets())
         self.off_targets.itemChanged.connect(lambda _item: self._update())
         self.units.changed.connect(self._units_changed)
