@@ -32,7 +32,8 @@ from chemsuite.apps.viewer.commands.context import ViewerContext
 from chemsuite.apps.viewer.structure import store
 from chemsuite.apps.viewer.workspace.poses import DockedPoses, Pose
 from chemsuite.bridge.columns import LIGAND_COLUMN, PROTEIN_COLUMN, mol_of
-from tests.gui import gui, viewer_context
+from tests.both_apps import viewer_context
+from tests.gui import gui
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[4] / "data" / "protein"

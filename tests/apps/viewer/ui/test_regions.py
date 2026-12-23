@@ -27,7 +27,6 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QStyle, QStyleOptionViewItem
 
-from chemsuite.apps.table.model.table import Asset, PutAsset, Table
 from chemsuite.apps.viewer.structure import io
 from chemsuite.apps.viewer.ui.regions import (
     ALL,
@@ -43,6 +42,7 @@ from chemsuite.apps.viewer.ui.session import SessionSignals
 from chemsuite.apps.viewer.ui.tree import StructureTree
 from chemsuite.apps.viewer.workspace.regions import FamilyRegions
 from chemsuite.apps.viewer.workspace.session import WorkbenchSession
+from chemsuite.core.assets import Asset, AssetStore, PutAsset
 from tests.apps.viewer.workspace.test_regions import pka
 from tests.gui import gui
 
@@ -56,7 +56,7 @@ class Viewer:
     the bridge and remembers what it was asked."""
 
     def __init__(self, copies: int = 1) -> None:
-        self.table = Table()
+        self.table = AssetStore()
         structure = io.read(DATA / "1atp.cif.gz")
         for name in ("1ATP", "2ATP")[:copies]:
             self.table.edit("Open", [PutAsset(name, None, Asset(name, "protein", name, structure,

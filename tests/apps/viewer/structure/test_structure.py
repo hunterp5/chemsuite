@@ -110,17 +110,6 @@ def test_segments_tell_chains_apart(tmp_path) -> None:
     assert renamed == {}  # the blank chains differ by segment; crambin's A is free
 
 
-def test_structures_stored_before_segments_open(kinase: Structure) -> None:
-    import io as bytes_io
-
-    with np.load(bytes_io.BytesIO(kinase.to_bytes())) as npz:
-        arrays = {key: npz[key] for key in npz.files if key != "chain_segment"}
-    old = bytes_io.BytesIO()
-    np.savez(old, **arrays)
-    back = store.unpack(old.getvalue())
-    assert list(back.chain_segment) == ["", ""] and list(back.chain_name) == ["E", "I"]
-
-
 def test_metadata_is_read(lysozyme: Structure) -> None:
     assert lysozyme.meta["id"] == "3HTB"
     assert lysozyme.meta["method"] == "X-RAY DIFFRACTION"

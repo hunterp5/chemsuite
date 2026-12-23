@@ -26,7 +26,8 @@ from chemsuite.apps.viewer.commands import panes, session_files, tool, viewer_ho
 from chemsuite.ui.shell.settings_hub import settings_hub
 from chemsuite.ui.widgets.dialogs import ask
 from tests.apps.viewer.conftest import DATA as FILES
-from tests.gui import gui, viewer_context
+from tests.both_apps import viewer_context
+from tests.gui import gui
 
 pytestmark = gui
 

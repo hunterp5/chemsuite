@@ -195,7 +195,7 @@ class WorkbenchSession:
             )  # assets are immutable: the same payload (renamed, parts left out) needs no new one
             if current is not None and same:
                 current.name = asset.name
-                _leave_out(current, parts.excluded(asset.meta, current.structure))
+                current.set_excluded(parts.excluded(asset.meta, current.structure))
                 new.append(current)
                 continue
             structure = structure_of(asset.payload)
@@ -203,13 +203,12 @@ class WorkbenchSession:
             state = self._pending.pop(asset.id, None)
             if state is not None:
                 shown.set_state(state)
-                surfaces.adopt(self.surfaces, shown, state)
             elif current is not None:
                 shown.carry(current)  # replaced (an edit, or its undo): atoms keep their look
                 replaced = True
             elif old:  # a new protein: the interaction types drawn are the menu's, for all
                 shown.hidden_kinds = next(iter(old.values())).hidden_kinds
-            _leave_out(shown, parts.excluded(asset.meta, structure))
+            shown.set_excluded(parts.excluded(asset.meta, structure))
             new.append(shown)
         self._swap_sources(old, new, assets)
         here = {asset.id for asset in assets}
@@ -894,7 +893,6 @@ class WorkbenchSession:
             place = self.focused_residue()
             if place is not None:
                 self.focus(*place, restyle=False)
-                surfaces.adopt_pocket(self, state)
         self.focus_area = {}
         focusing.on_atoms(self, focusing.saved_area(self, state.get("focus_area")), restyle=False)
         self._scene = None
@@ -905,9 +903,7 @@ class WorkbenchSession:
         """Give each protein here its *saved* look, taken out of it."""
         for shown in self.displays:
             if shown.id in saved:
-                look = saved.pop(shown.id)
-                shown.set_state(look)
-                surfaces.adopt(self.surfaces, shown, look)
+                shown.set_state(saved.pop(shown.id))
 
     # a session file opened beside what is here, or the workspace emptied
     def merge_state(self, state: Mapping) -> None:
@@ -954,16 +950,6 @@ class WorkbenchSession:
             self._pending[copy] = shown.state()
             self.surfaces.follow(source, copy)
             self.residue_groups.follow(source, copy)
-
-
-def _leave_out(shown: displays.Display, excluded: np.ndarray) -> None:
-    """Leave *excluded* out of calculations. A display from a document or session file written
-    before parts had their own eyes is also hidden there, so it opens as it was saved: leaving
-    a part out hid it then."""
-    shown.set_excluded(excluded)
-    if not shown.hidden_saved:
-        shown.hidden_saved = True
-        shown.set_hidden(excluded)
 
 
 def _labels(data) -> list[tuple[str, int, str]]:

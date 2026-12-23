@@ -120,14 +120,12 @@ class SolvationSpec:
             "ionic_strength": self.ionic_strength,
             "neutralize": self.neutralize,
             "align": self.align,
-            # a box of edges is the shape's own (S6); before, it was always rectangular
-            "box_of_shape": True,
         }
 
     @classmethod
     def from_json(cls, saved: Any) -> SolvationSpec:
         """The solvation *saved* holds. Raises :class:`~.spec.SpecError` when it is not one;
-        anything absent takes its default, so a document written by an older chemsuite opens."""
+        anything absent takes its default."""
         if not isinstance(saved, dict):
             raise SpecError("Solvation is a JSON object")
         d = cls()
@@ -141,8 +139,6 @@ class SolvationSpec:
         neutralize = saved.get("neutralize", d.neutralize)
         align = saved.get("align", d.align)
         shape = _text(saved.get("shape"), SHAPES, d.shape)
-        if box is not None and saved.get("box_of_shape") is not True:
-            shape = RECTANGULAR  # an older chemsuite built any box of edges as a rectangle
         return cls(
             float(padding) if _is(padding, float) else d.padding,
             box,

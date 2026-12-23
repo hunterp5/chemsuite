@@ -24,16 +24,16 @@ import pytest
 from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QMouseEvent
 
-from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.viewer.structure import parts as structure_parts
 from chemsuite.apps.viewer.ui import eyes
+from chemsuite.core.assets import AssetStore
 
 from .test_protein_ui import add_protein
 
 
 @pytest.fixture
-def table() -> Table:
-    t = Table()
+def table() -> AssetStore:
+    t = AssetStore()
     add_protein(t, "1ATP", "1atp.cif.gz")
     return t
 
@@ -141,30 +141,3 @@ def test_what_is_hidden_is_saved_with_the_document(panel, table, qtbot) -> None:
     shown = again.session.display("1ATP")
     assert not shown.active[ligand].any()
     assert shown.included[ligand].all()
-
-
-def test_an_older_document_opens_with_its_left_out_parts_hidden(panel, table, qtbot) -> None:
-    """Leaving a part out used to hide it. A document saved then names no hidden atoms, so
-    what it left out is hidden, and it opens looking as it was saved."""
-    from chemsuite.apps.viewer.ui.panel import MacromoleculePanel
-    from chemsuite.apps.viewer.workspace import parts
-
-    ligand = _atoms(panel, "resn ATP")
-    parts.set_included(panel.session, "1ATP", ligand, False, "ATP E355")
-    state = panel.session.state()
-    for look in state["proteins"].values():
-        del look["hidden"]  # as a document written before the eyes holds it
-
-    widget = MacromoleculePanel(table)
-    qtbot.addWidget(widget)
-    widget.session.set_state(state)
-    widget.session.reload()
-    shown = widget.session.display("1ATP")
-    assert not shown.active[ligand].any()  # hidden, as that document drew it
-    assert not shown.included[ligand].any()  # and still left out
-    row = _row(widget, "ATP E355")
-    assert eyes.state_of(row) == eyes.NONE
-    assert row.checkState(0) == Qt.CheckState.Unchecked
-    widget.tree.press_eye(row)  # and the two come apart from here on
-    assert widget.session.display("1ATP").active[ligand].all()
-    assert not widget.session.display("1ATP").included[ligand].any()

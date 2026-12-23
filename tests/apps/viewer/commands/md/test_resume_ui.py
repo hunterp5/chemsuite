@@ -34,7 +34,8 @@ from chemsuite.apps.viewer.simulate.config import Interpreter
 from chemsuite.apps.viewer.simulate.trajectory import count_frames, write_dcd
 from chemsuite.apps.viewer.ui.md_runs import details
 from chemsuite.apps.viewer.workspace.md_runs import DONE, STOPPED
-from tests.gui import gui, viewer_context
+from tests.both_apps import viewer_context
+from tests.gui import gui
 
 from .test_minimize_ui import fake, opened, prepare, wait  # noqa: F401 - fixtures
 from .test_simulate_ui import SHORT, dedicated  # noqa: F401 - fixtures

@@ -19,7 +19,6 @@ table's do, and a saved layout names panes by uid."""
 
 from __future__ import annotations
 
-import base64
 import json
 
 from PySide6.QtCore import Qt
@@ -147,32 +146,6 @@ def test_a_missing_panes_place_goes_to_its_neighbors(window, qtbot) -> None:
     qtbot.wait(50)
     assert not window.tabifiedDockWidgets(first)
     assert pos(second).x() > pos(first).x()
-
-
-def test_a_document_saved_with_qt_state_still_opens_as_saved(window, qtbot) -> None:
-    """Documents saved before the layout tree hold Qt's saveState, with panels named
-    Panel0… by their place in the saved list."""
-    from chemsuite.apps.table.document import dock_layout
-
-    window.show()
-    qtbot.waitExposed(window)
-    first, second = plots(window, 2)
-    for i, dock in enumerate((first, second)):
-        dock.setObjectName(f"Panel{i}")
-    window.tool_panels.split(first, second, V)
-    qtbot.wait(50)
-    blob = base64.b64encode(bytes(window.saveState(dock_layout.LAYOUT_VERSION).data()))
-    entries = [{k: v for k, v in e.items() if k != "uid"} for e in window.panel_states()]
-    window.tool_panels.close_docks()
-    qtbot.wait(50)
-
-    window.restore_panels(entries)
-    dock_layout.restore_docks(window, {"docks": blob.decode("ascii")})
-    qtbot.wait(50)
-    first, second = window.tool_panels.docks
-    assert [d.objectName() for d in (first, second)] == ["Panel0", "Panel1"]
-    assert not window.tabifiedDockWidgets(first)
-    assert pos(second).y() > pos(first).y()
 
 
 def test_a_closed_fixed_pane_stays_closed_and_an_open_one_opens(window, qtbot) -> None:

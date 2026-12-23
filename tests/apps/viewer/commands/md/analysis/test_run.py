@@ -55,7 +55,8 @@ from chemsuite.apps.viewer.workspace.md_measures import (
     Measure,
 )
 from chemsuite.bridge.columns import FRAME_COLUMN, LIGAND_COLUMN, RUN_COLUMN
-from tests.gui import gui, viewer_context
+from tests.both_apps import viewer_context
+from tests.gui import gui
 
 from ..test_minimize_ui import DATA
 from ..test_played import SOLVENT, run_folder, whole_run

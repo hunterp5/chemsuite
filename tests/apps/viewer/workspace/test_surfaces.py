@@ -24,14 +24,13 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.apps.table.model.table import Asset, PutAsset, Table
 from chemsuite.apps.viewer.look import colors, skin, surface
-from chemsuite.apps.viewer.look.display import runs
 from chemsuite.apps.viewer.structure import io
 from chemsuite.apps.viewer.structure.select import select
 from chemsuite.apps.viewer.workspace import superpose, surfaces
 from chemsuite.apps.viewer.workspace.session import WorkbenchSession
 from chemsuite.apps.viewer.workspace.surfaces import SurfaceRecord
+from chemsuite.core.assets import Asset, AssetStore, PutAsset
 
 DATA = Path(__file__).resolve().parents[3] / "data" / "protein"
 
@@ -42,8 +41,8 @@ def kinase():
 
 
 @pytest.fixture
-def table(kinase) -> Table:
-    t = Table()
+def table(kinase) -> AssetStore:
+    t = AssetStore()
     t.edit("Open", [PutAsset("1ATP", None, Asset("1ATP", "protein", "1ATP", kinase, {}))])
     return t
 
@@ -186,44 +185,6 @@ def test_a_session_files_surfaces_follow_a_renamed_structure() -> None:
 
 
 # -- documents from before ------------------------------------------------------------------------
-def test_an_older_documents_surface_and_pocket_skin_become_surfaces(session, table, kinase) -> None:
-    session.focus("1ATP", _atp(session))
-    state = session.state()
-    del state["surfaces"]
-    mask = select(kinase, "chain I and polymer") & (kinase.element != 1)
-    look = state["proteins"]["1ATP"]
-    look.update(surface=runs(mask.astype(np.uint8)), surface_scheme="chain", transparency=0.2,
-                surface_style="mesh", pocket_style="dots", pocket_transparency=0.6)  # fmt: skip
-    state["pocket_surface"] = True
-    again = WorkbenchSession(table, deferred=False)
-    told = []
-    again.surfaces.changed.connect(told.append)
-    again.set_state(state)
-    assert not told and again.revision == 0  # opening a document does not change it
-    old, pocket = again.surfaces
-    shown = again.display("1ATP")
-    assert np.array_equal(old.mask(shown), mask & shown.active)
-    assert (old.scheme, old.transparency, old.style) == ("chain", 0.2, "mesh")
-    assert old.options == surface.BLOB_OPTIONS  # none saved: from before they had kinds
-    assert (pocket.name, pocket.style, pocket.transparency) == ("ATP Pocket", "dots", 0.6)
-    assert not pocket.near and 20 < pocket.mask(shown).sum() < 400
-    # saved again in the new form only, and read back the same
-    assert "surface" not in again.state()["proteins"]["1ATP"]
-    third = WorkbenchSession(table, deferred=False)
-    third.set_state(again.state())
-    assert list(third.surfaces) == list(again.surfaces)
-
-
-def test_an_older_surface_of_every_chain_is_the_proteins(session, table, kinase) -> None:
-    state = session.state()
-    mask = select(kinase, "polymer") & (kinase.element != 1)
-    state["proteins"]["1ATP"]["surface"] = runs(mask.astype(np.uint8))
-    again = WorkbenchSession(table, deferred=False)
-    again.set_state(state)
-    (whole,) = again.surfaces
-    assert (whole.source, whole.name, whole.atoms) == (surfaces.PROTEIN, "Protein", ())
-
-
 # -- following their proteins ---------------------------------------------------------------------
 def test_moving_a_pocket_and_back(session) -> None:
     pocket = surfaces.of_pocket(session, surfaces.site_of(session, "1ATP", _atp(session)))

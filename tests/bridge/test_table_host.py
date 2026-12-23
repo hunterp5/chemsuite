@@ -31,7 +31,7 @@ from chemsuite.bridge.columns import (
 )
 from chemsuite.bridge.protocols import MoveLinked, RowCounts
 from chemsuite.ui.widgets.dialogs import ToolDialog
-from tests.gui import viewer_context
+from tests.both_apps import viewer_context
 
 
 def _block(smiles: str) -> str:

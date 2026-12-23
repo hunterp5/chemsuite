@@ -39,7 +39,8 @@ from chemsuite.apps.viewer.simulate import gbsa as engine
 from chemsuite.apps.viewer.simulate.spec import MOLECULE
 from chemsuite.apps.viewer.structure import store
 from chemsuite.apps.viewer.workspace.poses import MMGBSA, MMGBSA_SCORE, RESCORED, Pose
-from tests.gui import gui, viewer_context
+from tests.both_apps import viewer_context
+from tests.gui import gui
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[4] / "data" / "protein"

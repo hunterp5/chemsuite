@@ -155,14 +155,6 @@ def test_statistics_panel_reopens_with_every_tab_as_left(data, qtbot) -> None:
     assert "400" in again.tests.report.toPlainText()
 
 
-def test_statistics_panel_opens_old_documents(data) -> None:
-    """Before 2026-11-30 a document kept only the correlation method, as a string."""
-    panel = data.open_tool("statistics")
-    panel.set_state({"scope": "all", "tab": 1, "correlation": "spearman"})
-    assert panel.correlation.method.currentData() == "spearman"
-    assert panel.tabs.currentIndex() == 1
-
-
 def test_big_correlations_wait_for_the_button(data, qtbot, monkeypatch) -> None:
     from chemsuite.apps.table.tools.statistics import correlation_tab as module
 

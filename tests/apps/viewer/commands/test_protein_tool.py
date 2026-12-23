@@ -30,7 +30,8 @@ from chemsuite.apps.table.tools.protein import tool as entries
 from chemsuite.apps.viewer.commands import panes, to_table, tool
 from chemsuite.apps.viewer.workspace.focus import in_view, on_atoms
 from chemsuite.core.settings import POLICY_ENV
-from tests.gui import gui, save_and_reopen, viewer_context
+from tests.both_apps import save_and_reopen, viewer_context
+from tests.gui import gui
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[3] / "data" / "protein"

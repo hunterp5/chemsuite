@@ -32,7 +32,8 @@ from chemsuite.apps.viewer.commands.pharmacophore.pharmacophore_dialog import (
     PharmacophoreDialog,
 )
 from chemsuite.chem.pharmacophore import model as m
-from tests.gui import gui, viewer_context
+from tests.both_apps import viewer_context
+from tests.gui import gui
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[4] / "data" / "protein"

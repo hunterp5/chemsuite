@@ -29,7 +29,8 @@ from chemsuite.apps.viewer.simulate import pipeline
 from chemsuite.apps.viewer.simulate.spec import SPCE
 from chemsuite.apps.viewer.workspace.md_runs import DONE
 from chemsuite.apps.viewer.workspace.md_systems import READY
-from tests.gui import gui, viewer_context
+from tests.both_apps import viewer_context
+from tests.gui import gui
 
 from .test_minimize_ui import fake, opened, prepare, wait  # noqa: F401 - fixtures
 from .test_simulate_ui import SHORT, dedicated  # noqa: F401 - the fixture

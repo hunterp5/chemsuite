@@ -103,14 +103,6 @@ def test_a_shape_with_no_span_is_a_step() -> None:
     assert Desirability("a", "doublesigmoid", 5, 5).score(x) == pytest.approx([0, 1, 0])
 
 
-def test_a_desirability_saved_before_steepness_still_loads() -> None:
-    """Profiles and objectives written before the S-curves have no steepness field."""
-    old = {"column": "MW", "shape": "maximize", "low": 350.0, "high": 500.0, "weight": 1.0}
-    fields = Desirability.__dataclass_fields__
-    loaded = Desirability(**{k: v for k, v in old.items() if k in fields})
-    assert loaded == Desirability("MW", "maximize", 350.0, 500.0) and loaded.steepness == 1.0
-
-
 # -- dragging a curve by its own points ---------------------------------------------------------
 def test_every_handle_sits_on_the_curve() -> None:
     """A handle drawn off the line would make a drag look broken, whatever it did."""

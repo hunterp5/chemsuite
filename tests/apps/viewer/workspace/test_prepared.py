@@ -124,7 +124,7 @@ def test_the_workspace_keeps_records_with_the_document() -> None:
     assert again.drop_prepared("1CRN") and not again.drop_prepared("1CRN")
 
 
-def test_an_older_document_without_records_loads_and_a_gone_protein_is_not_saved() -> None:
+def test_a_document_without_records_saves_none_nor_one_of_a_gone_protein() -> None:
     store = AssetStore()
     _add(store)
     saved = {"version": VERSION, "session": {"named": {}}, "view": {}}

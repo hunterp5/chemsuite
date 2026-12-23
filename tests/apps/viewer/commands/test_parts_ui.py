@@ -32,7 +32,8 @@ from chemsuite.apps.viewer.simulate.spec import MinimizeSettings
 from chemsuite.apps.viewer.structure import parts, store
 from chemsuite.apps.viewer.structure.model import WATER, Structure
 from chemsuite.core.assets import PutAsset
-from tests.gui import gui, viewer_context
+from tests.both_apps import viewer_context
+from tests.gui import gui
 
 from .md.test_minimize_ui import DATA, wait
 from .md.test_minimize_ui import fake as fake  # a fixture

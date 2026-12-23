@@ -21,16 +21,16 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QMenu
 
-from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.viewer.ui import eyes
 from chemsuite.apps.viewer.workspace import groups
+from chemsuite.core.assets import AssetStore
 
 from .test_protein_ui import add_protein
 
 
 @pytest.fixture
-def table() -> Table:
-    t = Table()
+def table() -> AssetStore:
+    t = AssetStore()
     add_protein(t, "1ATP", "1atp.cif.gz")
     add_protein(t, "1CRN", "1crn.cif.gz")
     add_protein(t, "2CRN", "1crn.cif.gz")

@@ -30,7 +30,8 @@ from chemsuite.apps.viewer.structure import edit, store
 from chemsuite.apps.viewer.ui.panel import MacromoleculePanel
 from chemsuite.apps.viewer.ui.report import PANE_WIDTH, PrepareReportPanel
 from chemsuite.apps.viewer.ui.report import TOOL_ID as REPORT_ID
-from tests.gui import gui, viewer_context
+from tests.both_apps import viewer_context
+from tests.gui import gui
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[4] / "data" / "protein"

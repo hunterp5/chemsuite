@@ -103,12 +103,3 @@ def test_medchem_kind_without_its_columns(chem) -> None:
     plot.set_spec(kind="golden_triangle")
     assert plot.spec().x == "cLogP" and plot.spec().y == "MW"
     assert plot.summary.text() == "No cLogP and MW column: use Plot ▸ MedChem ▸ Golden Triangle…"
-
-
-def test_old_scatter_with_a_guide_reopens_as_the_medchem_kind(chem) -> None:
-    """Documents saved while the MedChem plots were scatter plots with a Guide setting."""
-    plot = chem.open_tool("scatter")
-    plot.set_state({"kind": "scatter", "guide": "lipe", "x": "pIC50", "y": "pIC50"})
-    assert plot.spec().kind == "lipe" and plot.spec().y == "pIC50"
-    plot.set_state({"kind": "scatter", "guide": None, "x": "pIC50", "y": "pIC50"})
-    assert plot.spec().kind == "scatter"

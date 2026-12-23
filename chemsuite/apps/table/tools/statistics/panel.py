@@ -234,8 +234,6 @@ class StatisticsPanel(ToolPanel):
         self.tests.fill_tests(grouped=self.group_column() is not None)
         for key, tab in self._parts().items():
             saved = state.get(key)
-            if isinstance(saved, str):  # before 2026-11-30: the correlation method alone
-                saved = {"method": saved}
             if isinstance(saved, dict):
                 tab.set_state(saved)
         tab = state.get("tab")

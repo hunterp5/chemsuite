@@ -287,9 +287,6 @@ class PlotPanel(ToolPanel):
         if "cards" in state:
             self.set_card_options(CardOptions.from_state(state["cards"]))
         values = {key: state[key] for key in (*STATE_KEYS, "camera") if key in state}
-        guide = state.get("guide")  # saved before the MedChem plots were kinds of their own
-        if values.get("kind") == "scatter" and isinstance(guide, str) and guide in GUIDES:
-            values["kind"] = guide
         if values.get("kind") not in KINDS:
             values.pop("kind", None)
         self.set_spec(**values)

@@ -107,6 +107,9 @@ None is investigated again unless the user asks. Details are in `docs/HISTORY.md
 - **Windows, `pytest -n`:** workers sometimes die with an access violation in shared GUI teardown
   (`tests/gui.py`), in `theme.py` `_set_style`, or in the viewer's `commands/md` and `commands/dock`
   tests, and the run may hang at 99%. Rerun the files that matter with `-n 0`.
+- **macOS, intermittent:** a test process dies with a segmentation fault in shiboken's
+  `mainThreadDeletionHandler`, in a main window's event (seen twice on 2026-12-23, one of them in
+  `commands/md/test_minimize_ui.py`). PySide deletes there what another thread let go of.
 - **macOS CI:** `test_sites.py::test_the_shipped_model_reproduces_the_golden_scores` differed by 0.0066
   on arm64. It passes on this Mac (2026-12-23).
 

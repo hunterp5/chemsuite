@@ -21,17 +21,17 @@ import numpy as np
 import pytest
 from PySide6.QtCore import QPoint, Qt
 
-from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.viewer.look import scene
 from chemsuite.apps.viewer.structure.model import WATER
 from chemsuite.apps.viewer.ui.sequence_view import POLYMER
+from chemsuite.core.assets import AssetStore
 
 from .test_protein_ui import action_in, add_protein, menu_of
 
 
 @pytest.fixture
-def table() -> Table:
-    t = Table()
+def table() -> AssetStore:
+    t = AssetStore()
     add_protein(t, "5GNK", "5gnk_pocket.cif.gz")
     return t
 

@@ -39,7 +39,8 @@ from chemsuite.apps.viewer.ui.report import TOOL_ID as REPORT_ID
 from chemsuite.apps.viewer.ui.report import PrepareReportPanel
 from chemsuite.apps.viewer.workspace.prepared import PreparedRecord
 from tests.apps.viewer.simulate.test_runner import FAKE
-from tests.gui import gui, viewer_context
+from tests.both_apps import viewer_context
+from tests.gui import gui
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[4] / "data" / "protein"

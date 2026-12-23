@@ -14,11 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The Qt test setup (:mod:`tests.gui`) for the GUI tests in this folder. Prepare and Inspect
-run without a ligand pKa model here (ligands as drawn), so the protein tests stay quick;
-:mod:`tests.apps.viewer.prepare.test_ligand_pka` covers the model."""
-
-import pytest
+"""The Qt test setup (:mod:`tests.gui`) for the GUI tests in this folder."""
 
 from tests.gui import (  # noqa: F401 (fixtures pytest finds here)
     clear_clipboard,
@@ -29,12 +25,5 @@ from tests.gui import (  # noqa: F401 (fixtures pytest finds here)
     no_programs,
     private_settings,
     qapp_cls,
-    window,
 )
-
-
-@pytest.fixture(autouse=True)
-def no_ligand_pka(monkeypatch):
-    from chemsuite.apps.viewer.commands.prepare import ligand_pka as pka_model
-
-    monkeypatch.setattr(pka_model, "ligand_pka", lambda _options: None)
+from tests.table_window import window  # noqa: F401

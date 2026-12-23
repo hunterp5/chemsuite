@@ -29,7 +29,6 @@ from chemsuite.apps.viewer.structure import edit as edits
 from chemsuite.apps.viewer.workspace.regions import (
     FamilyRegions,
     Record,
-    ident,
     records_from,
     residues_of,
     stale,
@@ -74,15 +73,6 @@ def test_a_domain_keeps_the_ca_of_each_residue_its_conformation_is_read_from() -
     assert set(s.name[index]) == {"CA"}
 
 
-def test_a_record_saved_before_conformations_still_opens() -> None:
-    _, (record,) = pka()
-    saved = record.to_json()
-    for domain in saved["domains"]:
-        del domain["anchors"]
-    (opened,) = [Record.from_json(saved)]
-    assert opened.domains[0].anchors == {}
-
-
 def test_regions_stay_on_their_residues_after_an_edit_elsewhere() -> None:
     s, (record,) = pka()
     waters = s.res_name[s.residue_of] == "HOH"
@@ -99,16 +89,14 @@ def test_a_chain_with_other_letters_or_gone_is_stale() -> None:
     assert stale(replace(record, chain="Q"), s)
 
 
-def test_records_and_their_paint_come_back_from_the_saved_document() -> None:
+def test_records_come_back_from_the_saved_document() -> None:
     _, records = pka()
     kept = FamilyRegions()
     kept.put("1ATP", records)
-    kept.painted[ident("1ATP", "E", 0, "dfg")] = {101: 0xFF6E00, 102: 0x123456}
     saved = json.loads(json.dumps(kept.to_json({"1ATP"})))
     again = FamilyRegions()
     again.load(saved)
     assert list(again) == list(kept)
-    assert again.painted == kept.painted
     assert kept.to_json({"OTHER"}) == []  # a protein that is gone is left out on saving
 
 

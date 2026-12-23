@@ -26,7 +26,8 @@ from chemsuite.apps.viewer.commands.md.system import BuildSettings
 from chemsuite.apps.viewer.simulate.solvate import HEXAGONAL, OCTAHEDRON, RECTANGULAR
 from chemsuite.apps.viewer.simulate.spec import FF19SB, SPCE
 from chemsuite.apps.viewer.ui.md_systems import SystemsPanel
-from tests.gui import gui, viewer_context
+from tests.both_apps import viewer_context
+from tests.gui import gui
 
 from .test_minimize_ui import fake, opened, prepare, wait  # noqa: F401 - fixtures
 from .test_simulate_ui import SHORT, dedicated  # noqa: F401 - the fixture

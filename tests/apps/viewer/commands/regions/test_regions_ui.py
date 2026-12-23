@@ -29,7 +29,8 @@ from chemsuite.apps.viewer.commands.regions import regions
 from chemsuite.apps.viewer.structure import edit, sequence
 from chemsuite.apps.viewer.ui.regions import ALL, NONE, RESIDUES, SHOWS, Annotations, place_of
 from chemsuite.apps.viewer.workspace import painting, residue_groups
-from tests.gui import gui, viewer_context
+from tests.both_apps import viewer_context
+from tests.gui import gui
 
 pytestmark = gui
 

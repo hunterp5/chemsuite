@@ -89,18 +89,6 @@ def test_steepness_is_offered_only_to_the_s_curves(window, qtbot) -> None:
         assert step.isEnabled() is hard, key
 
 
-def test_a_profile_saved_before_steepness_still_loads(window, qtbot) -> None:
-    """Old documents and shared profiles have no steepness; it takes its default."""
-    dialog = a_dialog(window, qtbot)
-    old = (
-        '{"format": "chemsuite-mpo", "version": 1, "method": "geometric", "skip_missing": false,'
-        ' "properties": [{"column": "pIC50", "shape": "maximize", "low": 5.0, "high": 8.0,'
-        ' "target": null, "width": 1.0, "weight": 1.0, "hard": false}]}'
-    )
-    dialog.set_profile(MpoProfile.from_json(old))
-    assert dialog.profile().properties[0] == Desirability("pIC50", "maximize", 5.0, 8.0)
-
-
 def test_scoring_with_an_s_curve_writes_the_column(window, qtbot) -> None:
     dialog = a_dialog(window, qtbot, Desirability("pIC50", "sigmoid", 5.0, 7.0))
     assert dialog.problem() == ""

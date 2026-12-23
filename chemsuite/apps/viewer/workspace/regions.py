@@ -206,10 +206,6 @@ class FamilyRegions:
 
     def __init__(self) -> None:
         self._kept: dict[tuple[str, str, str], Record] = {}
-        #: from documents saved before regions colored the ribbon alone, what each region's
-        #: paint covered on its carbons (region ident -> {atom uid: 0xRRGGBB}), until
-        #: :func:`.painting.lift` gives it back
-        self.painted: dict[str, dict[int, int]] = {}
         #: emitted with a protein id when its records change ("" for many)
         self.changed = Event()
 
@@ -248,9 +244,8 @@ class FamilyRegions:
         return bool(keys)
 
     def clear(self) -> None:
-        if self._kept or self.painted:
+        if self._kept:
             self._kept.clear()
-            self.painted.clear()
             self.changed.emit("")
 
     # -- saving ---------------------------------------------------------------------------------
@@ -265,46 +260,10 @@ class FamilyRegions:
                 log.warning("left out a damaged family record: %s", err)
                 continue
             self._kept.setdefault((record.protein, record.chain, record.family), record)
-            painted = entry.get("painted")
-            if isinstance(painted, dict):
-                for name, covered in painted.items():
-                    kept = _covered(covered)
-                    if isinstance(name, str) and kept is not None:
-                        self.painted[ident(record.protein, record.chain, *_tail(name))] = kept
 
     def to_json(self, here: Collection[str]) -> list[dict]:
-        """The records of the proteins *here*, as the document saves them, each with the
-        paint its regions covered (keyed ``domain\\x1fregion``)."""
-        out = []
-        for record in self._kept.values():
-            if record.protein not in here:
-                continue
-            saved = record.to_json()
-            prefix = f"{record.protein}\x1f{record.chain}\x1f"
-            painted = {name[len(prefix):]: {str(u): c for u, c in covered.items()}
-                       for name, covered in self.painted.items()
-                       if name.startswith(prefix) and covered}  # fmt: skip
-            if painted:
-                saved["painted"] = painted
-            out.append(saved)
-        return out
-
-
-def _tail(name: str) -> tuple[int, str]:
-    """``domain\\x1fregion`` as saved, back to its parts (domain 0 when it is damaged)."""
-    domain, _, region = name.partition("\x1f")
-    return (int(domain) if domain.isdigit() else 0), region
-
-
-def _covered(saved: Any) -> dict[int, int] | None:
-    if not isinstance(saved, dict):
-        return None
-    out = {}
-    for uid, rgb in saved.items():
-        if not (isinstance(uid, str) and uid.lstrip("-").isdigit() and type(rgb) is int):
-            return None
-        out[int(uid)] = rgb
-    return out
+        """The records of the proteins *here*, as the document saves them."""
+        return [record.to_json() for record in self._kept.values() if record.protein in here]
 
 
 # -- from a search ----------------------------------------------------------------------------

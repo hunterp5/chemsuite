@@ -50,7 +50,6 @@ from typing import Any
 
 from chemsuite.core.assets import AssetHost
 
-from . import painting
 from .alignments import Alignments
 from .events import Event
 from .maps import Maps
@@ -198,7 +197,6 @@ class MacromoleculeWorkspace:
             )
             if self._pending:
                 session.set_state(self._pending)
-            painting.lift(session, self.family_regions)
             session.revision = 0
             self._session = session
             self._pending = {}
@@ -355,8 +353,6 @@ class MacromoleculeWorkspace:
             self.md_measures.add(Measure("", m.protein, m.kind, m.name, m.atoms, m.params))
         for protein in {r.protein for r in incoming.family_regions}:
             self.family_regions.put(protein, incoming.family_regions.of(protein))
-        self.family_regions.painted.update(incoming.family_regions.painted)
-        painting.lift(self.session(), self.family_regions)
         for record in incoming.maps:  # under keys free here
             self.maps.add(record.keyed(self.maps.free_key()))
         self._changes += 1

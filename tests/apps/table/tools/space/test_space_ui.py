@@ -380,13 +380,6 @@ def test_som_hexagons_and_options(chem, qtbot) -> None:
     assert again.cells.value() == "hexagonal" and again.wrap.isChecked()
 
 
-def test_som_panels_of_older_documents_are_square(chem) -> None:
-    chem.restore_panels([{"tool": "som", "state": {"value": "Count"}}])  # no "hexagonal"
-    panel = chem.tool_panels.docks[-1].widget()
-    assert panel.tool_id == "som" and not panel.grid.hexagonal
-    assert panel.state()["hexagonal"] is False and panel.state()["wrap"] is False
-
-
 @pytest.mark.slow
 def test_pca_writes_up_to_the_plotted_components_in_3d_with_size(chem, qtbot) -> None:
     table = chem.workspace.table

@@ -150,7 +150,7 @@ def test_layout_widths_and_search_are_saved_with_the_document(data, qtbot, tmp_p
 def test_damaged_layout_is_ignored(data):
     from chemsuite.apps.table.document import dock_layout
 
-    dock_layout.restore(data, {"docks": "%%%", "widths": {"MW": "x"}, "search": 3})
+    dock_layout.restore(data, {"widths": {"MW": "x"}, "search": 3})
     dock_layout.restore(data, {"tree": {"version": 2, "areas": {"right": {"panes": 5}}}})
     dock_layout.restore(data, "junk")
 

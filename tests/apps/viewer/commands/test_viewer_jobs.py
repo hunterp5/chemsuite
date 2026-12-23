@@ -29,7 +29,8 @@ from chemsuite.core.jobs import check
 from chemsuite.ui.shell import quitting
 from chemsuite.ui.shell.jobs import FAILED, QUEUE, RUNNING
 from chemsuite.ui.shell.log_window import JOBS, log_window
-from tests.gui import gui, viewer_context
+from tests.both_apps import viewer_context
+from tests.gui import gui
 
 pytestmark = gui
 

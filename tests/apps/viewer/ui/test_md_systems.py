@@ -22,7 +22,7 @@ from pathlib import Path
 
 from chemsuite.apps.viewer.simulate import solvent as solvents
 from chemsuite.apps.viewer.simulate.pipeline import BUILD, BuiltSystem
-from chemsuite.apps.viewer.simulate.solvate import OCTAHEDRON, Solvated, SolvationSpec
+from chemsuite.apps.viewer.simulate.solvate import OCTAHEDRON, RECTANGULAR, Solvated, SolvationSpec
 from chemsuite.apps.viewer.simulate.spec import SPCE, ForceFieldSpec
 from chemsuite.apps.viewer.ui.md_systems import SystemsPanel, box_words, details
 from chemsuite.apps.viewer.workspace import solvent
@@ -93,7 +93,9 @@ def test_a_system_s_details_say_what_was_built(tmp_path) -> None:
     assert said["Complex"] == "4,000 atoms, net charge +6"
     assert "SPC/E" in said["Force Fields"]
     assert box_words(
-        MdSystemRecord("z", "P", "f", READY, {"solvation": {"box": [50, 60, 70]}})
+        MdSystemRecord(
+            "z", "P", "f", READY, {"solvation": {"box": [50, 60, 70], "shape": RECTANGULAR}}
+        )
     ).endswith("50 × 60 × 70 Å")
 
 

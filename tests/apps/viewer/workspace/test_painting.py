@@ -13,8 +13,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""A region's color goes on the ribbon alone and comes off again, a color given since wins, it is
-saved, and an older document's carbon paint moves to the ribbon."""
+"""A region's color goes on the ribbon alone and comes off again, a color given since wins, and
+it is saved."""
 
 from __future__ import annotations
 
@@ -25,12 +25,9 @@ from chemsuite.apps.viewer.look import colors
 from chemsuite.apps.viewer.look.display import Display
 from chemsuite.apps.viewer.structure import edit
 from chemsuite.apps.viewer.workspace import painting
-from chemsuite.apps.viewer.workspace.regions import ident
 from chemsuite.apps.viewer.workspace.session import WorkbenchSession
-from chemsuite.apps.viewer.workspace.workspace import MacromoleculeWorkspace
 from chemsuite.core.assets import AssetStore
 
-from .test_regions import pka
 from .test_session import _add
 
 HELIX, GLU = (230, 60, 60), (255, 0, 255)
@@ -123,41 +120,3 @@ def test_the_ribbon_is_saved_and_kept_through_an_edit() -> None:
     now = session.display("1ATP")
     assert now.structure is not s
     assert painting.showing(now, helix - 1, HELIX)
-
-
-def test_an_older_documents_paint_moves_to_the_ribbon() -> None:
-    """Its regions colored the carbons: nested ones remembered the outer one's color."""
-    store = AssetStore()
-    _add(store)
-    workspace = MacromoleculeWorkspace(store, deferred=False)
-    session = workspace.session()
-    shown = session.display("1ATP")
-    before = shown.colors.copy()
-    s = shown.structure
-    _, (record,) = pka()
-    workspace.family_regions.put("1ATP", [record])
-    regions = {r.key: r for r in record.domains[0].regions}
-    mine = {}
-    for key in ("ac_helix", "ac_glu"):  # as the old code painted them
-        region = regions[key]
-        residues = s.residue_of[s.indices(np.array(region.uids))]
-        atoms = painting.region_atoms(shown, residues)
-        atoms = atoms[s.element[atoms] == 6]
-        rgb = np.round(shown.colors[atoms, :3] * 255).astype(int)
-        workspace.family_regions.painted[ident("1ATP", "E", 0, key)] = {
-            int(u): int(r << 16 | g << 8 | b)
-            for u, (r, g, b) in zip(s.uid[atoms], rgb, strict=True)
-        }
-        shown.colors[atoms, :3] = np.array(region.rgb) / 255
-        mine[key] = residues
-    saved = workspace.capture()
-    del saved["session"]["proteins"]["1ATP"]["ribbon"]
-
-    again = MacromoleculeWorkspace(store, saved, deferred=False)
-    now = again.session().display("1ATP")
-    assert again.revision == 0
-    assert np.allclose(now.colors, before, atol=1 / 255)
-    glu, helix = mine["ac_glu"], np.setdiff1d(mine["ac_helix"], mine["ac_glu"])
-    assert painting.showing(now, glu, regions["ac_glu"].rgb)
-    assert painting.showing(now, helix, regions["ac_helix"].rgb)
-    assert "painted" not in again.capture()["family_regions"][0]

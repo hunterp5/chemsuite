@@ -27,9 +27,8 @@ from chemsuite.apps.viewer.commands import session_files, tool
 from chemsuite.apps.viewer.workspace import file as session_file
 from chemsuite.bridge.link import Link
 from chemsuite.ui.widgets.dialogs import ask
-from tests.gui import save_and_reopen, viewer_context
-
-from .test_protein_tool import opened, wait  # noqa: F401 (a fixture)
+from tests.apps.viewer.commands.test_protein_tool import opened, wait  # noqa: F401 (a fixture)
+from tests.both_apps import save_and_reopen, viewer_context
 
 
 @pytest.fixture
@@ -96,8 +95,7 @@ def test_new_asks_and_leaves_the_table_alone(opened, answers) -> None:  # noqa: 
 
 def test_sessions_opened_together_all_arrive(window, qtbot, tmp_path, monkeypatch) -> None:
     from chemsuite.apps.viewer.structure import io
-
-    from .test_protein_tool import DATA
+    from tests.apps.viewer.commands.test_protein_tool import DATA
 
     ctx = viewer_context(window)
     paths = []

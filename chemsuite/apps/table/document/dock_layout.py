@@ -27,17 +27,15 @@ the table; and with the table or the panes given more of the window (:class:`Arr
 The last choice is kept with the document.
 
 The arrangement is saved in the document with the column widths and the search bar, as a
-:class:`~chemsuite.core.layout.WindowLayout` naming each pane by its dock's uid. Documents
-saved before that hold Qt's own ``saveState`` under ``docks``, which still opens.
+:class:`~chemsuite.core.layout.WindowLayout` naming each pane by its dock's uid.
 """
 
 from __future__ import annotations
 
-import base64
 from dataclasses import asdict, dataclass, replace
 from typing import TYPE_CHECKING, Any
 
-from PySide6.QtCore import QByteArray, QLineF, QRectF, Qt
+from PySide6.QtCore import QLineF, QRectF, Qt
 from PySide6.QtGui import QIcon, QPainter, QPalette, QPen, QPixmap
 from PySide6.QtWidgets import QMenu, QWidget
 
@@ -58,7 +56,6 @@ SEARCH_SIZE = (780, 560)
 FILTERS = PanePolicy(pinned=dock_host.RIGHT, width=FILTER_WIDTH)
 ADVANCED_SEARCH = PanePolicy(float_only=True, size=SEARCH_SIZE)
 LAYOUT_KEY = "layout"
-LAYOUT_VERSION = 1  # QMainWindow.saveState version tag of documents saved before the tree
 ARRANGEMENTS = (
     (TABS, "As Tabs"),
     (SIDE, "Side by Side"),
@@ -284,12 +281,3 @@ def restore_docks(window: MainWindow, saved: dict[str, Any]) -> None:
     tree = layout.from_json(saved.get("tree"))
     if tree is not None:
         window.tool_panels.apply(tree)
-        return
-    docks = saved.get("docks")  # a document saved before the tree: Qt's own state
-    if isinstance(docks, str):
-        try:
-            data = base64.b64decode(docks.encode("ascii"), validate=True)
-        except (ValueError, UnicodeError):
-            return
-        window.restoreState(QByteArray(data), LAYOUT_VERSION)
-        window.tool_panels.settle()  # it may have moved Filters or docked Advanced Search

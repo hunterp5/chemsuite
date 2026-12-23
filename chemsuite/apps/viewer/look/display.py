@@ -117,11 +117,6 @@ class Display:
     played_saved: bool = field(default=True, init=False)
     #: a saved document's run to play once its frames are read: (run key, frame), or None
     wanted: tuple[str, int] | None = field(default=None, init=False)
-    #: whether the state this display took named the hidden atoms. False only for a document
-    #: or session file written before the eyes, where leaving a part out hid it: the session
-    #: then hides what that document left out, so it opens looking as it was saved
-    #: (:func:`..workspace.session._leave_out`), and nothing else reads this
-    hidden_saved: bool = field(default=True, init=False)
     styles: np.ndarray = field(init=False)
     cartoon: np.ndarray = field(init=False)  # bool per residue
     #: int64 per residue: its ribbon's own color as 0xRRGGBB, or -1 to follow its atoms'
@@ -492,7 +487,6 @@ class Display:
         whose element changed takes its scheme's color."""
         s, o = self.structure, old.structure
         self.visible, self.scheme, self.hydrogens = old.visible, old.scheme, old.hydrogens
-        self.hidden_saved = old.hidden_saved
         self.hidden_kinds, self.show_strength = old.hidden_kinds, old.show_strength
         self.model = old.model if old.model < self.n_models else 0
         source = o.indices(s.uid)  # each atom's index in the old structure, or -1
@@ -566,7 +560,6 @@ class Display:
         if styles is not None:
             self.styles = styles.astype(np.uint8)
         hidden = unruns(state.get("hidden"), n)
-        self.hidden_saved = hidden is not None
         self.hidden = np.zeros(n, bool) if hidden is None else hidden.astype(bool)
         cartoon = unruns(state.get("cartoon"), r)
         if cartoon is not None:

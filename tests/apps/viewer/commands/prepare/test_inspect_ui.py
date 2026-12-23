@@ -30,7 +30,8 @@ from chemsuite.apps.viewer.structure import edit, store
 from chemsuite.apps.viewer.ui.inspector import TOOL_ID as INSPECT_ID
 from chemsuite.apps.viewer.ui.inspector import InspectorPanel
 from chemsuite.apps.viewer.ui.report import PrepareReportPanel
-from tests.gui import gui, save_and_reopen, viewer_context
+from tests.both_apps import save_and_reopen, viewer_context
+from tests.gui import gui
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[4] / "data" / "protein"

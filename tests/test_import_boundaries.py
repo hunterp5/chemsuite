@@ -299,3 +299,30 @@ def test_the_generative_side_never_loads_reinvent_or_torch() -> None:
     forbidden = ("reinvent", "torch", f"{TABLE}.model.table")
     offenders = _offenders(_files(f"{TABLE}.generate"), forbidden)
     assert not offenders, "generate imports:\n" + "\n".join(offenders)
+
+
+def _application_imports(path: Path) -> set[str]:
+    """The applications a test file imports, at any depth in it."""
+    names: set[str] = set()
+    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"), str(path))):
+        if isinstance(node, ast.Import):
+            names.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and not node.level:
+            names.update(f"{node.module}.{alias.name}" for alias in node.names)
+    return {n.split(".")[2] for n in names if n.startswith("chemsuite.apps.") and n.count(".") > 1}
+
+
+def test_an_applications_tests_leave_the_other_alone() -> None:
+    """A test that needs both applications goes in ``tests/bridge``: in either one's folder it
+    would run, and could fail, for every change to the other. The viewer's commands are the
+    exception: their tests join a viewer to a table's window (``tests/both_apps.py``)."""
+    tests = Path(__file__).parent
+    assert not _application_imports(tests / "gui.py"), "every GUI test imports tests/gui.py"
+    commands = tests / "apps" / "viewer" / "commands"
+    crossed = [
+        path.relative_to(tests).as_posix()
+        for own, other in (("table", "viewer"), ("viewer", "table"))
+        for path in sorted((tests / "apps" / own).rglob("*.py"))
+        if commands not in path.parents and other in _application_imports(path)
+    ]
+    assert not crossed, "move these to tests/bridge: " + ", ".join(crossed)

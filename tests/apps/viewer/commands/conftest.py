@@ -29,8 +29,8 @@ from tests.gui import (  # noqa: F401 (fixtures pytest finds here)
     no_programs,
     private_settings,
     qapp_cls,
-    window,
 )
+from tests.table_window import window  # noqa: F401
 
 
 @pytest.fixture(autouse=True)

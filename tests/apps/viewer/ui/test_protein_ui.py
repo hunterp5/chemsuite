@@ -24,13 +24,13 @@ import numpy as np
 import pytest
 from PySide6.QtCore import QObject, QPoint, Qt, Signal
 
-from chemsuite.apps.table.model.table import Asset, PutAsset, Table
 from chemsuite.apps.viewer.chem import interactions as contacts
 from chemsuite.apps.viewer.look import scene
 from chemsuite.apps.viewer.structure import io, store
 from chemsuite.apps.viewer.structure.model import Structure
 from chemsuite.apps.viewer.structure.select import SelectionError, select
 from chemsuite.apps.viewer.ui.sequence_view import POLYMER
+from chemsuite.core.assets import Asset, AssetStore, PutAsset
 
 DATA = Path(__file__).resolve().parents[3] / "data" / "protein"
 
@@ -40,15 +40,15 @@ def structure(name: str) -> Structure:
     return io.read(DATA / name)
 
 
-def add_protein(table: Table, name: str, file: str, packed: bool = False) -> None:
+def add_protein(table: AssetStore, name: str, file: str, packed: bool = False) -> None:
     s = structure(file)
     payload = s.to_bytes() if packed else s
     table.edit(f"Open {name}", [PutAsset(name, None, Asset(name, "protein", name, payload, {}))])
 
 
 @pytest.fixture
-def table() -> Table:
-    t = Table()
+def table() -> AssetStore:
+    t = AssetStore()
     add_protein(t, "1ATP", "1atp.cif.gz")
     return t
 
@@ -100,7 +100,7 @@ def test_a_reopened_protein_keeps_its_display_when_another_arrives(qtbot) -> Non
     decode it again and lose its selection and focus."""
     from chemsuite.apps.viewer.ui.panel import MacromoleculePanel
 
-    table = Table()
+    table = AssetStore()
     add_protein(table, "1ATP", "1atp.cif.gz", packed=True)
     widget = MacromoleculePanel(table)
     qtbot.addWidget(widget)
@@ -283,7 +283,7 @@ def test_hydrogens_follow_their_atom_and_the_choice(qtbot, monkeypatch) -> None:
     from chemsuite.ui.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    table = Table()
+    table = AssetStore()
     add_protein(table, "1D3Z", "1d3z_2models.cif.gz")  # NMR: it has hydrogens
     panel = MacromoleculePanel(table)
     qtbot.addWidget(panel)
@@ -565,7 +565,7 @@ def test_alternate_locations_can_be_switched(qtbot, monkeypatch) -> None:
     from chemsuite.ui.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    t = Table()
+    t = AssetStore()
     add_protein(t, "3HTB", "3htb.cif.gz")
     panel = MacromoleculePanel(t)
     qtbot.addWidget(panel)
@@ -583,7 +583,7 @@ def test_switching_the_residue_at_a_shared_place_shows_the_other_one(qtbot, monk
     from chemsuite.ui.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    t = Table()
+    t = AssetStore()
     add_protein(t, "1EJG", "1ejg_microhet.cif.gz")
     panel = MacromoleculePanel(t)
     qtbot.addWidget(panel)
@@ -779,7 +779,7 @@ def test_state_for_a_protein_not_loaded_yet_waits_for_it(qtbot, monkeypatch) -> 
     from chemsuite.ui.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    t = Table()
+    t = AssetStore()
     panel = MacromoleculePanel(t)
     qtbot.addWidget(panel)
     n = structure("1crn.cif.gz").n_atoms
@@ -819,15 +819,15 @@ def test_a_view_that_fails_when_drawn_is_replaced(panel, monkeypatch) -> None:
     assert panel.views.currentWidget().text().startswith("⚠")
 
 
-def test_stored_proteins_round_trip_through_a_document(tmp_path) -> None:
-    from chemsuite.apps.table.model.csd import load_document, save_document
+def test_stored_proteins_round_trip_through_a_session_file(tmp_path) -> None:
+    from chemsuite.apps.viewer.workspace import file
 
-    t = Table()
+    t = AssetStore()
     add_protein(t, "1ATP", "1atp.cif.gz")  # held as a Structure, written as bytes
-    path = tmp_path / "protein.csd"
-    save_document(t, path)
-    back, _extras = load_document(path)
-    restored = store.unpack(back.assets["1ATP"].data())
+    path = tmp_path / "protein.cspx"
+    file.save(path, t.assets.values(), None)
+    (back,) = file.read(path).assets
+    restored = store.unpack(back.data())
     assert np.array_equal(restored.uid, structure("1atp.cif.gz").uid)
 
 
@@ -1162,7 +1162,7 @@ def test_closing_the_viewer_window_lets_go_of_the_document(qtbot, table, monkeyp
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
     assert stopped == [True]
     heard = []
-    table.subscribe(heard.append)
+    table.subscribe_assets(heard.append)
     add_protein(table, "2ATP", "1atp.cif.gz")
     assert heard
 

@@ -72,6 +72,10 @@ to ask. Never run the whole suite locally unless the user asks.
 - **Test in proportion to the change.** A small edit runs only the mirrored test file(s), narrowed
   with `-k` where that is enough: `chemsuite/<path>/x.py` → `tests/<path>/test_x*.py` (GUI folders
   share `tests/gui.py` through their conftest). Docs-only changes run nothing.
+- **A test that needs both applications goes in `tests/bridge`.** The table's window is
+  `tests/table_window.py`; the viewer beside it is `tests/both_apps.py` (the viewer's `commands` tests
+  use it too). `tests/gui.py` imports no application, so a change to one does not select the
+  other's tests.
 - **Wider runs only for broad or risky changes** (shared code, the table in `apps/table/model/table`,
   jobs, document save/load, the renderer, cross-cutting refactors): the selected set, once, at the
   end of the work, through the `test-runner` agent:

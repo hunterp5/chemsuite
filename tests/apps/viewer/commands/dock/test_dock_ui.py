@@ -38,7 +38,8 @@ from chemsuite.apps.viewer.prepare import pipeline
 from chemsuite.apps.viewer.structure import store
 from chemsuite.bridge.columns import LIGAND_COLUMN, PROTEIN_COLUMN
 from chemsuite.chem.conformers import conforge, defaults
-from tests.gui import gui, save_and_reopen, viewer_context
+from tests.both_apps import save_and_reopen, viewer_context
+from tests.gui import gui
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[4] / "data" / "protein"

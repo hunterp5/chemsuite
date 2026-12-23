@@ -21,18 +21,18 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.viewer.align.model import MSA, AlignedRow, Alignment
 from chemsuite.apps.viewer.structure.sequence import chain_sequences
 from chemsuite.apps.viewer.ui.sequence_view import CONSERVATION, POLYMER
 from chemsuite.apps.viewer.workspace.alignments import Alignments
+from chemsuite.core.assets import AssetStore
 
 from .test_protein_ui import action_in, add_protein, menu_of
 
 
 @pytest.fixture
-def table() -> Table:
-    t = Table()
+def table() -> AssetStore:
+    t = AssetStore()
     add_protein(t, "ONE", "1crn.cif.gz")
     add_protein(t, "TWO", "1crn.cif.gz")
     return t

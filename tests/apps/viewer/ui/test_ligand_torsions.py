@@ -25,9 +25,9 @@ import pytest
 from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QMouseEvent
 
-from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.viewer.ui.torsions import TORSIONS
 from chemsuite.apps.viewer.workspace.events import Event
+from chemsuite.core.assets import AssetStore
 
 from .test_protein_ui import action_in, add_protein, menu_of
 
@@ -38,7 +38,7 @@ def panel(qtbot, monkeypatch):
     from chemsuite.ui.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    table = Table()
+    table = AssetStore()
     add_protein(table, "3BE2", "3be2.cif.gz")  # VEGFR2 with a type II inhibitor
     widget = MacromoleculePanel(table)
     qtbot.addWidget(widget)
@@ -91,7 +91,7 @@ def scanning(qtbot, monkeypatch, scans):
     from chemsuite.ui.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    table = Table()
+    table = AssetStore()
     add_protein(table, "3BE2", "3be2.cif.gz")
     lane = _Lane()
     widget = MacromoleculePanel(table, run=lane.run)

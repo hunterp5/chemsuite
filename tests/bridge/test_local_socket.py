@@ -231,7 +231,7 @@ def test_a_link_never_reaches_the_next_document(window) -> None:
     from chemsuite.apps.table.document.main_window import Workspace
     from chemsuite.apps.table.model.table import Table
     from chemsuite.bridge.link import BridgeError
-    from tests.gui import viewer_context
+    from tests.both_apps import viewer_context
 
     bridge = viewer_context(window).bridge
     assert bridge.counts().all == 3

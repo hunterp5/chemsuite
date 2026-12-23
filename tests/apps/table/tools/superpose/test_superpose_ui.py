@@ -16,17 +16,14 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import pytest
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
-from tests.gui import gui, viewer_context
+from tests.gui import gui
 
 pytestmark = gui
 
-DATA = Path(__file__).resolve().parents[4] / "data" / "protein"
 SMILES = ["Cc1ccc(cc1)S(=O)(=O)Nc1ncccn1", "Cc1ccc(cc1)S(=O)(=O)Nc1ccccn1", "CCO"]
 
 
@@ -158,24 +155,6 @@ def test_problems_block_running(window) -> None:
     assert dialog.problem() == "“Align on” needs at least 3 atoms."
     dialog.anchor.setText("c1ccccc1")
     assert dialog.problem() == "" and dialog.settings().anchored
-
-
-def test_offers_the_ligands_of_the_document_s_proteins(window) -> None:
-    from chemsuite.apps.viewer.structure import io
-    from chemsuite.core.assets import Asset, PutAsset
-
-    chem = _install(window)
-    structure = io.read(DATA / "1atp.cif.gz")
-    asset = Asset("1atp", "protein", "1ATP", structure)
-    viewer_context(chem).store.edit("Add protein", [PutAsset("1atp", None, asset)])
-    dialog = chem.open_tool("superpose")
-    titles = [dialog.reference.itemText(i) for i in range(dialog.reference.count())]
-    assert "1ATP ▸ E/ATP 355" in titles
-    dialog.reference.setCurrentText("1ATP ▸ E/ATP 355")
-    assert not dialog.inputs.is_row_visible(dialog.reference_column)
-    assert dialog.problem() == ""
-    mol = dialog.reference_mol()
-    assert mol.GetNumAtoms() == 31 and mol.GetConformer().Is3D()
 
 
 def test_each_row_s_conformers_onto_its_first(window, qtbot) -> None:

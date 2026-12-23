@@ -25,15 +25,12 @@ Atoms are named by uid, so a surface stays on them through edits, and ``near`` m
 protein on a superpose. The session keeps the surfaces and saves them with the rest of its state,
 under ``surfaces``. A record keeps naming its protein while the protein is gone, so undoing a
 removal brings its surfaces back; those of proteins that are gone are left out when saving.
-
-Documents saved before 2026-12-21 had one surface and one pocket skin per protein, among each
-protein's look; :func:`adopt` and :func:`adopt_pocket` make them surfaces here.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Collection, Mapping
+from collections.abc import Collection
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING, Any
 
@@ -41,12 +38,10 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from ..look import colors, skin
-from ..look.display import Display, unruns
+from ..look.display import Display
 from ..look.legend import RGB
 from ..look.surface import DEFAULT_OPTIONS, SurfaceOptions
 from ..structure.model import AMINO, NUCLEIC
-from ..structure.select import select
-from .focus import FOCUS_SITE
 from .md_runs import Records
 
 if TYPE_CHECKING:
@@ -225,11 +220,6 @@ class Surfaces(Records[SurfaceRecord]):
         for record in [r for r in self if r.protein in proteins]:
             self.forget(record.key)
 
-    def adopt(self, record: SurfaceRecord) -> None:
-        """Keep *record*, read from an older document, telling no one: opening a document is
-        not a change to it, and whoever opens it says that its proteins arrived."""
-        self._records[record.key] = record
-
     def take(self, saved: Any, proteins: Collection[str]) -> None:
         """Add the surfaces *saved* lists beside these, under keys free here. *proteins*, the
         structures that came with them, are new: what is kept for them is left from an undone
@@ -344,68 +334,6 @@ def near_selection(session: WorkbenchSession) -> list[SurfaceRecord]:
         if d.visible and SurfaceRecord("", d.id, "", POCKET, near=near).covers(d).any():
             out.append(session.surfaces.make(d.id, "Near Selection", POCKET, near=near))
     return out
-
-
-# -- documents from before there were several ------------------------------------------------------
-def adopt(surfaces: Surfaces, shown: Display, state: Mapping) -> None:
-    """Keep the surface an older document's *state* of *shown* has, if any."""
-    n = shown.structure.n_atoms
-    of = unruns(state.get("surface"), n)
-    if of is None or not of.any():
-        return
-    mask = of.astype(bool) & (shown.structure.element != 1)
-    whole = SurfaceRecord("", shown.id, "", PROTEIN).mask(shown)
-    near = _points([p for p in state.get("carve") or [] if _numbers(p)]) or ()
-    scheme, style = state.get("surface_scheme"), state.get("surface_style")
-    all_of_it = np.array_equal(mask & shown.active, whole)
-    surfaces.adopt(
-        SurfaceRecord(
-            surfaces.free_key(),
-            shown.id,
-            surfaces.free_name(shown.id, "Protein" if all_of_it else "Selection"),
-            PROTEIN if all_of_it else SELECTION,
-            () if all_of_it else _uids(shown, mask),
-            near,
-            _reach(state.get("carve_distance")),
-            SurfaceOptions.from_state(state.get("surface_options")),
-            scheme if skin.valid_scheme(scheme) else colors.HYDROPHOBICITY,
-            _rgb(state.get("surface_rgb")),
-            style if style in skin.STYLES else skin.SOLID,
-            _fraction(state.get("transparency"), skin.TRANSPARENCY),
-        )
-    )
-
-
-def adopt_pocket(session: WorkbenchSession, state: Mapping) -> None:
-    """Keep the skin an older document drew over the focused ligand's pocket (its session
-    *state* says whether it did): the pocket's residues wrapped on their own, as they were."""
-    focused = session.focused_residue()
-    if state.get("pocket_surface") is not True or focused is None:
-        return
-    shown = session.display(focused[0])
-    s = shown.structure
-    ligand = (s.residue_of == focused[1]) & shown.active
-    site = select(s, FOCUS_SITE, named={"focus": ligand}, model=shown.model) & shown.active
-    if not site.any():
-        return
-    proteins = state.get("proteins")
-    look = proteins.get(shown.id) if isinstance(proteins, Mapping) else None
-    look = look if isinstance(look, Mapping) else {}
-    style = look.get("pocket_style")
-    transparency = _fraction(look.get("transparency"), skin.TRANSPARENCY)
-    kept = session.surfaces
-    kept.adopt(
-        SurfaceRecord(
-            kept.free_key(),
-            shown.id,
-            kept.free_name(shown.id, f"{s.res_name[focused[1]]} Pocket"),
-            SELECTION,
-            _uids(shown, site & (s.element != 1)),
-            options=SurfaceOptions.from_state(look.get("surface_options")),
-            style=style if style in skin.STYLES else skin.SOLID,
-            transparency=_fraction(look.get("pocket_transparency"), transparency),
-        )
-    )
 
 
 # -- reading and writing values --------------------------------------------------------------------

@@ -24,7 +24,8 @@ from chemsuite.apps.viewer.commands import maps as bridge
 from chemsuite.apps.viewer.commands import tool
 from chemsuite.apps.viewer.density import fetch as archive
 from tests.apps.viewer.density.maps import gaussian, write
-from tests.gui import gui, viewer_context
+from tests.both_apps import viewer_context
+from tests.gui import gui
 
 from . import test_protein_tool
 

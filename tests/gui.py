@@ -14,8 +14,12 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Qt test setup, shared by the GUI test folders (``tests/ui``, ``tests/apps/table/tools`` and
-``tests/apps/viewer/ui``): each folder's ``conftest.py`` imports these fixtures.
+"""Qt test setup, shared by the GUI test folders: each folder's ``conftest.py`` imports these
+fixtures.
+
+This module imports no application: every GUI test reaches it, so what it imported would tie each
+application's tests to the other's code (``scripts/select_tests.py``). The table's main window is
+:mod:`tests.table_window`, and the viewer beside it :mod:`tests.both_apps`.
 
 Set ``CHEMSUITE_NO_GUI=1`` to run the model-level tests under a ``QCoreApplication`` where no Qt
 platform plugin can load (some sandboxes); tests marked ``gui`` are then skipped. CI and
@@ -138,39 +142,6 @@ def graphics_state():
     graphics.set_problem(before)
 
 
-@pytest.fixture
-def window(qtbot):
-    """A main window on a small table (ID, pIC50), closed without a save prompt, with every
-    window the test opened from it (a new document, rows copied to one)."""
-    from chemsuite.apps.table.document import main_window
-    from chemsuite.apps.table.document.main_window import MainWindow, Workspace
-    from chemsuite.apps.table.grid.cells import StructureImages
-    from chemsuite.ui.shell.jobs import JobRunner
-
-    runner = JobRunner()
-    from chemsuite.apps.table.model.table import Table
-
-    table = Table()
-    table.add_rows({"ID": ["A", "B", "C"], "pIC50": ["5", "6", "7"]}, undoable=False)
-    w = MainWindow(runner, StructureImages(), Workspace(table))
-    # Not qtbot.addWidget: pytest-qt would close it before this fixture can mark it clean.
-    yield w
-    # a job still running (reading structures after an open, on a slow machine) would make
-    # the close ask whether to cancel it
-    runner.cancel_all(owner=w)
-    qtbot.waitUntil(lambda: not runner.jobs_of(w), timeout=10_000)
-    for viewer in list(_viewers):
-        _end_viewer(viewer, qtbot)
-    w.workspace.mark_saved(w.workspace.table.history.checkpoint(), w.workspace.lists.revision)
-    w.close()
-    # left open, a window stays in main_window._windows for the next test on this process
-    for other in [x for x in main_window._windows if x is not w]:
-        main_window._windows.remove(other)
-        destroy_now(other)
-    runner.shutdown()
-    destroy_now(w)
-
-
 def destroy_now(widget) -> None:
     """Delete *widget* (and its docks, popups, panels) while the test's QApplication runs.
 
@@ -201,59 +172,6 @@ def delete_leftover_windows():
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
-#: the viewers tests have opened: (the table's document, the viewer)
-_viewers: list = []
-
-
-def viewer_context(window):
-    """The Protein Viewer beside the document in *window*: hosted as in its own program, and
-    joined to the table by the messages the two programs send, all in this one."""
-    from chemsuite.apps.table.document.tools import ToolContext
-    from chemsuite.apps.table.tools.protein.table_host import linked_session
-    from chemsuite.apps.viewer.commands.door import HostLigands
-    from chemsuite.apps.viewer.commands.viewer_host import ViewerHost
-    from chemsuite.bridge import link, remote
-    from chemsuite.ui.shell.jobs import VIEWER, JobRunner
-
-    for document, host in _viewers:
-        if document is window.workspace:
-            return host
-    host = ViewerHost(JobRunner(origin=VIEWER))
-    session = linked_session(ToolContext(window))
-    served = remote.serve_table(session.bridge)
-    end = link.loopback(served, remote.viewer_calls(HostLigands(host)))
-    session.companion.join(served, "")
-    host.bridge.attach(remote.RemoteTable(end))
-
-    def renamed() -> None:
-        end.tell(remote.SESSION, str(host.document.path or ""))
-
-    host.document.changed.connect(renamed)
-    _viewers.append((window.workspace, host))
-    return host
-
-
-def _end_viewer(viewer, qtbot) -> None:
-    """End a viewer's program: its window, its work and its document."""
-    import shiboken6
-
-    _viewers.remove(viewer)
-    host = viewer[1]
-    host.bridge.detach()
-    host.jobs.runner.cancel_all()
-    qtbot.waitUntil(lambda: not host.jobs.runner.active_jobs, timeout=10_000)
-    host.program.close_dialogs()
-    window = host.program.window
-    if window is not None and shiboken6.isValid(window):
-        window.may_close = lambda: True
-        window.close()
-        if shiboken6.isValid(window):
-            destroy_now(window)
-    host.document.close()
-    host.jobs.runner.shutdown()
-    destroy_now(host.program.anchor)
-
-
 @pytest.fixture(autouse=True)
 def no_programs(monkeypatch):
     """A test that starts another of the suite's programs says so (``test_meeting.py``)."""
@@ -263,25 +181,3 @@ def no_programs(monkeypatch):
         raise OSError(f"a test tried to start {module}")
 
     monkeypatch.setattr(children, "start_sibling", refused)
-
-
-def save_and_reopen(window, qtbot, folder) -> None:
-    """Save the viewer's session and the table to files in *folder*, end the viewer, then open
-    the table again in *window* and the session in a new viewer beside it."""
-    from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.apps.table.model.table import Table
-    from chemsuite.apps.viewer.commands import session_files
-
-    host, session = viewer_context(window), folder / "session.cspx"
-    assert session_files.save_session(host, session)
-    path = folder / "table.csd"
-    assert window._save_to(path)
-    _end_viewer((window.workspace, host), qtbot)
-    window._install(Workspace(Table()))
-    window.open_path(path)
-    qtbot.waitUntil(lambda: window.workspace.path == path, timeout=10_000)
-    again = viewer_context(window)
-    again.open()
-    session_files.open_session(again, str(session), session_files.REPLACE)
-    qtbot.waitUntil(lambda: again.document.path == session, timeout=20_000)
-    qtbot.wait(20)

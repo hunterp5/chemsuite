@@ -38,7 +38,8 @@ from chemsuite.apps.viewer.ui.md_runs import TOOL_ID, Live, SimulationsPanel, de
 from chemsuite.apps.viewer.workspace.md_runs import DONE, RUNNING, STOPPED, MdRunRecord, MdRuns
 from chemsuite.ui.shell.jobs import LONG
 from tests.apps.viewer.simulate.test_runner import FAKE
-from tests.gui import gui, viewer_context
+from tests.both_apps import viewer_context
+from tests.gui import gui
 
 from .test_minimize_ui import fake, opened, prepare, wait  # noqa: F401 - fixtures
 

@@ -23,7 +23,8 @@ from chemsuite.apps.viewer.commands import session_files, tool
 from chemsuite.apps.viewer.workspace import file as session_file
 from chemsuite.apps.viewer.workspace.prepared import PreparedRecord
 from chemsuite.ui.widgets.dialogs import ask
-from tests.gui import gui, viewer_context
+from tests.both_apps import viewer_context
+from tests.gui import gui
 
 from .test_protein_tool import DATA, network, opened, wait, with_rows  # noqa: F401  (fixtures)
 

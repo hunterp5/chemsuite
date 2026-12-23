@@ -89,7 +89,7 @@ class DocumentPanels(DockHost):
         by_id = {}
         for tool in tools:
             by_id.update(dict.fromkeys((*tool.aliases, tool.id), tool))
-        for i, entry in enumerate(saved):
+        for entry in saved:
             tool = by_id.get(entry.get("tool")) if isinstance(entry, dict) else None
             if tool is None or tool.restore is None or tool.missing():
                 log.warning("cannot restore saved panel %r", entry)
@@ -103,5 +103,5 @@ class DocumentPanels(DockHost):
             added = [d for d in self.docks if d not in docks]
             if added:
                 uid = entry.get(UID)
-                # documents saved before uids named their docks Panel0… by position
-                added[-1].setObjectName(uid if isinstance(uid, str) and uid else f"Panel{i}")
+                if isinstance(uid, str) and uid:
+                    added[-1].setObjectName(uid)

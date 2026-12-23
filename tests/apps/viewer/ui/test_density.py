@@ -37,12 +37,12 @@ def map_file(tmp_path):
 
 
 def _panel(qtbot, monkeypatch, run=None):
-    from chemsuite.apps.table.model.table import Table
     from chemsuite.apps.viewer.ui.panel import MacromoleculePanel
+    from chemsuite.core.assets import AssetStore
     from chemsuite.ui.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    table = Table()
+    table = AssetStore()
     add_protein(table, "1ATP", "1atp.cif.gz")
     maps = Maps()
     widget = MacromoleculePanel(table, maps=maps, run=run)

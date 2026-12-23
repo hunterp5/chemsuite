@@ -26,7 +26,8 @@ from chemsuite.apps.viewer.commands import tool
 from chemsuite.apps.viewer.commands.pharmacophore import annotations, pharmacophore
 from chemsuite.apps.viewer.ui.pharmacophores import PharmacophorePanel
 from chemsuite.chem.pharmacophore.model import ACCEPTOR, DONOR, FROM_MANUAL, Hypothesis
-from tests.gui import gui, viewer_context
+from tests.both_apps import viewer_context
+from tests.gui import gui
 
 pytestmark = gui
 DATA = Path(__file__).resolve().parents[4] / "data" / "protein"

@@ -16,12 +16,10 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import numpy as np
 import pytest
 from rdkit import Chem
-from rdkit.Chem import AllChem, rdMolAlign
+from rdkit.Chem import AllChem
 from scipy.spatial.transform import Rotation
 
 from chemsuite.apps.table.model.table.columns import StructureColumn
@@ -56,8 +54,6 @@ from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.mols import mol_from_blob, mol_to_blob
 
 SULFONAMIDE = "Cc1ccc(cc1)S(=O)(=O)Nc1ncccn1"
-ATP = "Nc1ncnc2c1ncn2[C@@H]1O[C@H](COP(=O)(O)OP(=O)(O)OP(=O)(O)O)[C@@H](O)[C@H]1O"
-PROTEINS = Path(__file__).resolve().parents[3] / "data" / "protein"
 
 
 def embedded(smiles: str, seed: int = 7, count: int = 1) -> Chem.Mol:
@@ -179,20 +175,6 @@ def test_the_field_overlap_approximates_one_over_r() -> None:
     r = np.linspace(1.0, 8.0, 200)
     approx = (field.POTENTIAL_A[:, None] * np.exp(-field.POTENTIAL_B[:, None] * r**2)).sum(0)
     assert np.abs(approx * r - 1.0).max() < 0.035
-
-
-def test_superposes_onto_a_protein_s_ligand() -> None:
-    from chemsuite.apps.viewer.chem import ligands
-    from chemsuite.apps.viewer.structure import io
-
-    structure = io.read(PROTEINS / "1atp.cif.gz")
-    residue = next(int(r) for r in ligands.ligand_residues(structure)
-                   if str(structure.res_name[r]) == "ATP")  # fmt: skip
-    crystal = ligands.to_mol(structure, residue, smiles=ATP).mol
-    out, fit = superpose_one(Chem.MolFromSmiles(ATP), prepare_reference(crystal),
-                             Settings(method=COLOR, conformers=30))  # fmt: skip
-    assert fit.scores[COMBO] > 0.9  # ATP is very flexible: 1.07 measured with 30 conformers
-    assert rdMolAlign.CalcRMS(Chem.RemoveHs(out), crystal) < 2.0  # in place, not refitted
 
 
 def test_rows_name_their_reference_and_survive_the_structure_column() -> None:

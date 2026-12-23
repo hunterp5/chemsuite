@@ -212,7 +212,7 @@ def test_poses_without_their_protein_are_not_saved() -> None:
     assert workspace.drop_docked("1ATP") and not workspace.drop_docked("1ATP")
 
 
-def test_an_older_document_without_poses_still_loads() -> None:
+def test_a_document_without_poses_saves_nothing_of_them() -> None:
     store = AssetStore()
     _add(store)
     saved = {"version": VERSION, "session": {"named": {}}, "view": {}}

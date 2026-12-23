@@ -68,7 +68,7 @@ def test_a_report_without_its_protein_is_not_saved() -> None:
     assert workspace.drop_report("1ATP") and not workspace.drop_report("1ATP")
 
 
-def test_an_older_document_without_reports_still_loads() -> None:
+def test_a_document_without_reports_saves_nothing_of_them() -> None:
     store = AssetStore()
     _add(store)
     saved = {"version": VERSION, "session": {"named": {}}, "view": {}}

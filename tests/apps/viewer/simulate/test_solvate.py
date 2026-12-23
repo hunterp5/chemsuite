@@ -105,10 +105,5 @@ def test_what_was_added_survives_a_malformed_reply() -> None:
     assert (added.waters, added.ions, added.box) == (3, 2, (10.0, 11.0, 12.0))
 
 
-def test_an_older_box_of_edges_reads_as_the_rectangle_it_was_built_as() -> None:
-    # before S6, Edges built a rectangular box whatever the shape said
-    old = {"box": [40.0, 45.0, 50.0], "shape": "dodecahedron", "padding": 10.0}
-    assert SolvationSpec.from_json(old) == SolvationSpec(box=(40.0, 45.0, 50.0),
-                                                         shape=RECTANGULAR)  # fmt: skip
-    # Align to Box only for the shapes whose edges differ along the axes
+def test_only_a_shape_whose_edges_differ_is_aligned_to_its_box() -> None:
     assert not SolvationSpec.from_json({"shape": CUBE, "align": True}).align
