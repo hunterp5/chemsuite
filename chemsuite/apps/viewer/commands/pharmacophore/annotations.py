@@ -43,7 +43,7 @@ from PySide6.QtWidgets import QMenu
 from rdkit import Chem
 
 from chemsuite.apps.viewer.ligands import molecules
-from chemsuite.apps.viewer.ligands.interactions import METALS
+from chemsuite.apps.viewer.ligands.features import METALS
 from chemsuite.apps.viewer.look import pharmacophore as looks
 from chemsuite.apps.viewer.pharmacophore.annotate import (
     SAME_PLACE,

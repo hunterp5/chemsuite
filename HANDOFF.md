@@ -72,8 +72,6 @@ None is investigated again unless the user asks. Details are in `docs/HISTORY.md
 
 ## Found, not fixed
 
-- The user guide describes **clashes** as an interaction type of the viewer (red lines, the overlap in
-  Å), but `apps/viewer/ligands/interactions.py` has no such kind and nothing draws one.
 - `scripts/screenshot.py` stops at `window.edit_current_structure()`, which no longer exists.
 - Edit ▸ Select All after clicking a column header stays in column mode: Delete Selection does nothing.
 - The Layout and Log buttons keep white text after switching to the light theme while running.

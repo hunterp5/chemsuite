@@ -745,13 +745,14 @@ def interaction_lines(found, atom_offsets, strengths=()) -> tuple[meshes.Mesh, n
     found = [f for f in found]
     if not any(len(f) for f in found):
         return meshes.Mesh.empty(), np.zeros((0, meshes.LOOK_FLOATS), np.float32)
+
     starts = np.concatenate([f.start for f in found])
     ends = np.concatenate([f.end for f in found])
     owners = np.concatenate([f.a + o for f, o in zip(found, atom_offsets, strict=False)])
     kinds = np.concatenate([f.kind for f in found])
     on = list(strengths) or [False] * len(found)
     worn = np.concatenate([np.full(len(f), bool(w)) for f, w in zip(found, on, strict=True)])
-    lines = meshes.dashes(starts, ends)
+    lines = _dashes(starts, ends, kinds)
     line = lines.owner  # each vertex's interaction
     if worn.any():
         strength = np.concatenate([f.strength for f in found])
@@ -766,6 +767,24 @@ def interaction_lines(found, atom_offsets, strengths=()) -> tuple[meshes.Mesh, n
     look = np.zeros((len(lines), meshes.LOOK_FLOATS), np.float32)
     look[:, :4] = palette[kinds[line]]
     return meshes.Mesh(lines.vertices, lines.triangles, owners[line]), look
+
+
+#: a clash's dashes are wider than the rest: it is a warning, not a contact
+CLASH_DASH_RADIUS = 0.09
+
+
+def _dashes(starts: np.ndarray, ends: np.ndarray, kinds: np.ndarray) -> meshes.Mesh:
+    """The interactions' dashes, a clash's wider than the rest; a vertex's owner is its
+    interaction."""
+    clash = kinds == contacts.CLASH
+    parts = []
+    for picked, radius in ((~clash, meshes.DASH_RADIUS), (clash, CLASH_DASH_RADIUS)):
+        rows = np.flatnonzero(picked)
+        if not len(rows):
+            continue
+        made = meshes.dashes(starts[rows], ends[rows], radius)
+        parts.append(meshes.Mesh(made.vertices, made.triangles, rows[made.owner]))
+    return meshes.join(parts)
 
 
 def relook(scene: Scene) -> Scene:

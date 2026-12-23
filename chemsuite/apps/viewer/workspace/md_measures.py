@@ -90,7 +90,8 @@ ATOMS, RESIDUES, WATERS = "atoms", "residues", "waters"
 #: (joined by commas; ``all`` for every one), and their titles
 CONTACT_KINDS = {"hbond": "Hydrogen Bonds", "salt": "Salt Bridges", "pi": "π-Stacking",
                  "cation_pi": "Cation–π", "hydrophobic": "Hydrophobic", "halogen": "Halogen Bonds",
-                 "metal": "Metal", "water": "Water Bridges"}  # fmt: skip
+                 "metal": "Metal", "water": "Water Bridges",
+                 "clash": "Clashes"}  # fmt: skip
 ALL_KINDS = "all"
 
 #: the settings each kind takes, and their defaults

@@ -50,6 +50,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.spatial import cKDTree
 
+from chemsuite.apps.viewer.ligands import features as perceived
 from chemsuite.apps.viewer.ligands import interactions, molecules
 from chemsuite.apps.viewer.structure.model import AMINO, WATER, Structure
 from chemsuite.chem.pharmacophore import perceive
@@ -113,7 +114,7 @@ def from_complex(
     """The hypothesis the bound *ligand* (a residue index, or its three-letter code) satisfies.
 
     *active*, *model* and *smiles* are passed straight through to
-    :func:`~.interactions.features` and :func:`~.interactions.find`, so an altloc choice, an NMR
+    :func:`~.features.features` and :func:`~.interactions.find`, so an altloc choice, an NMR
     model and a ligand's known bond orders all carry over. *exclusion_radius* is how wide each
     exclusion sphere is and *exclusion_near* how far from the ligand they are taken.
     """
@@ -126,8 +127,8 @@ def from_complex(
         raise ValueError(f"{s.residue_label(residue)} has no atoms to work from")
     near = interactions.nearby(s, query, active, model)
     found = interactions.find(s, query, active, model, smiles)
-    mine = interactions.features(s, query, active, model, smiles)
-    theirs = interactions.features(s, near, active, model, smiles)
+    mine = perceived.features(s, query, active, model, smiles)
+    theirs = perceived.features(s, near, active, model, smiles)
     xyz = s.xyz(model).astype(np.float64)
     neighbors = _neighbors(s)
     own = _own_features(s, residue, active, model, smiles)
@@ -231,8 +232,8 @@ def _asked(
     s: Structure,
     found: interactions.Interactions,
     k: int,
-    mine: interactions.Features,
-    theirs: interactions.Features,
+    mine: perceived.Features,
+    theirs: perceived.Features,
     xyz: np.ndarray,
     neighbors: dict[int, list[int]],
     water_bridges: bool,
@@ -263,8 +264,8 @@ def _polar_side(
     k: int,
     a: int,
     b: int,
-    mine: interactions.Features,
-    theirs: interactions.Features,
+    mine: perceived.Features,
+    theirs: perceived.Features,
     xyz: np.ndarray,
 ) -> str:
     """Whether the ligand donates (D) or accepts (A). Where a hydrogen was seen, the line starts
@@ -281,7 +282,7 @@ def _polar_side(
 
 def _pi(
     a: int,
-    mine: interactions.Features,
+    mine: perceived.Features,
     xyz: np.ndarray,
     partner: np.ndarray,
     origin: str,

@@ -24,6 +24,7 @@ from chemsuite.apps.viewer.ligands import interactions as it
 from chemsuite.apps.viewer.structure import io
 from chemsuite.apps.viewer.structure.model import AMINO, WATER, Structure
 from chemsuite.apps.viewer.structure.select import select
+from chemsuite.chem.molview.elements import vdw_radii
 
 
 def _ligand(s: Structure, name: str) -> int:
@@ -87,7 +88,7 @@ def test_a_water_bridge_makes_an_angle_a_water_can(kinase) -> None:
     query = it.ligand_query(kinase, _ligand(kinase, "ATP"))
     found = it.find(kinase, query)
     xyz = kinase.xyz(0).astype(np.float64)
-    neighbors = it._heavy_neighbors(kinase)
+    neighbors = it.heavy_neighbors(kinase)
     bridges = np.flatnonzero(found.kind == it.WATER_BRIDGE)
     assert len(bridges)
     water = kinase.res_kind[kinase.residue_of] == WATER
@@ -237,6 +238,8 @@ def test_a_hydrogen_bonds_energy_is_said_where_it_is_known(kinase) -> None:
 
 def test_strength_runs_from_the_typical_distance_to_the_cut_off() -> None:
     for kind in it.TYPICAL:
+        if kind == it.CLASH:
+            continue  # judged on its overlap, the other way about: its own test below
         typical, cutoff = it.TYPICAL[kind], it.CUTOFF[kind]
         assert it.strength(kind, typical - 0.3) == it.strength(kind, typical) == 1.0
         assert it.strength(kind, cutoff) == 0.0
@@ -350,7 +353,7 @@ def test_a_hydrogen_bond_uses_the_hydrogen_where_the_structure_has_one(nmr) -> N
 def test_a_protonated_residue_donates_only_where_it_has_a_hydrogen(nmr) -> None:
     """A His (or any residue) carrying hydrogens is not a donor on a nitrogen that has none:
     its tautomer decides, instead of the heavy-atom guess accepting both."""
-    hydrogens = it._Hydrogens(nmr, nmr.active())
+    hydrogens = it.Hydrogens(nmr, nmr.active())
     nitrogen = np.flatnonzero((nmr.element == 7) & (nmr.atom_chain == 0))
     bare = [i for i in nitrogen.tolist() if not hydrogens.on(i)]
     assert bare, "ubiquitin has a polar nitrogen with no hydrogen on it"
@@ -369,7 +372,7 @@ def test_a_hydroxyl_whose_hydrogen_points_elsewhere_still_donates(nmr) -> None:
     """A hydroxyl's hydrogen spins about its C–O bond and was placed, not seen: Thr 7's points
     away from Lys 11's carbonyl, yet the heavy atoms say the bond is there, and it is kept,
     drawn from the oxygen."""
-    hydrogens = it._Hydrogens(nmr, nmr.active())
+    hydrogens = it.Hydrogens(nmr, nmr.active())
     og1 = next(i for i in range(nmr.n_atoms) if nmr.atom_label(i) == "A/THR 7/OG1")
     o = next(i for i in range(nmr.n_atoms) if nmr.atom_label(i) == "A/LYS 11/O")
     assert hydrogens.on(og1) and it._donor_hydrogen(nmr.xyz(0), hydrogens, og1, o) is None
@@ -377,7 +380,7 @@ def test_a_hydroxyl_whose_hydrogen_points_elsewhere_still_donates(nmr) -> None:
     k = next(k for k in np.flatnonzero(found.kind == it.HBOND).tolist() if found.b[k] == o)
     assert np.allclose(found.start[k], nmr.xyz(0)[og1])
     # a backbone N–H is not free to turn: with no hydrogen pointing, it does not donate
-    neighbors = it._heavy_neighbors(nmr)
+    neighbors = it.heavy_neighbors(nmr)
     n = next(i for i in range(nmr.n_atoms) if nmr.atom_label(i) == "A/LYS 11/N")
     assert not it._free_rotor(nmr, neighbors, hydrogens, n)
     assert it._free_rotor(nmr, neighbors, hydrogens, og1)
@@ -451,3 +454,90 @@ def test_only_backbone_to_backbone_hydrogen_bonds_count_as_the_backbone_s(kinase
 
 def test_nothing_but_protein_has_interactions_within_it(kinase) -> None:
     assert not len(it.find_in_protein(kinase, it.ligand_query(kinase, _ligand(kinase, "ATP"))))
+
+
+# -- clashes --------------------------------------------------------------------------------------
+
+
+def _pushed(s: Structure, residue: int, by: float) -> tuple[Structure, np.ndarray]:
+    """The structure with one residue moved *by* Å along x, and that residue's atoms."""
+    query = it.ligand_query(s, residue)
+    xyz = s.xyz(0).copy()
+    xyz[query] += np.array([by, 0.0, 0.0], np.float32)
+    return s.with_coords(xyz), query
+
+
+def test_a_refined_pocket_holds_no_clash(kinase, egfr, thrombin) -> None:
+    for s, name in ((kinase, "ATP"), (egfr, "80U"), (thrombin, "0G6")):
+        found = _found(s, name)
+        assert len(found) and it.CLASH not in found.kind.tolist()
+
+
+def test_a_pose_pushed_into_the_protein_clashes(kinase) -> None:
+    moved, query = _pushed(kinase, _ligand(kinase, "ATP"), 1.2)
+    found = it.find(moved, query)
+    clashes = found.subset(found.kind == it.CLASH)
+    assert len(clashes) >= 3
+    xyz = moved.xyz(0)
+    for k in range(len(clashes)):
+        a, b = int(clashes.a[k]), int(clashes.b[k])
+        assert query[a] and not query[b]  # the query's own overlaps are not clashes
+        radii = vdw_radii(moved.element[[a, b]])
+        deep = float(radii.sum() - np.linalg.norm(xyz[a] - xyz[b]))
+        assert deep >= it.CLASH_OVERLAP
+        assert it.overlap(moved, clashes, k) == pytest.approx(deep, abs=1e-4)
+        assert clashes.strength[k] == pytest.approx(it.strength(it.CLASH, deep), abs=1e-6)
+    # one line per pair of residues: the worst of them
+    residues = [tuple(moved.residue_of[[int(clashes.a[k]), int(clashes.b[k])]].tolist())
+                for k in range(len(clashes))]  # fmt: skip
+    assert len(set(residues)) == len(residues)
+    assert "overlap" in it.describe(moved, clashes, 0) and "strength" not in it.describe(
+        moved, clashes, 0
+    )
+
+
+def test_the_deeper_the_overlap_the_stronger_the_clash() -> None:
+    assert it.strength(it.CLASH, it.CLASH_OVERLAP) == 0.0
+    assert it.strength(it.CLASH, it.CLASH_FULL) == 1.0
+    assert it.strength(it.CLASH, 2.0) == 1.0
+    middle = (it.CLASH_OVERLAP + it.CLASH_FULL) / 2
+    assert it.strength(it.CLASH, middle) == pytest.approx(0.5)
+
+
+def test_what_is_never_a_clash(kinase) -> None:
+    """A pair already drawn as a bond, a pair at a metal, and atoms close in the bond graph."""
+    moved, query = _pushed(kinase, _ligand(kinase, "ATP"), 1.2)
+    found = it.find(moved, query)
+    clashes = found.subset(found.kind == it.CLASH)
+    bonds = {(int(found.a[k]), int(found.b[k])) for k in range(len(found))
+             if int(found.kind[k]) in (it.HBOND, it.SALT_BRIDGE, it.HALOGEN, it.METAL)}  # fmt: skip
+    metal = np.isin(moved.element, list(it.METALS))
+    for k in range(len(clashes)):
+        a, b = int(clashes.a[k]), int(clashes.b[k])
+        assert (a, b) not in bonds and not (metal[a] or metal[b])
+        assert moved.residue_of[a] != moved.residue_of[b]
+    close = it._within_bonds(moved, np.flatnonzero(query), it.CLASH_BONDS)
+    assert all(int(clashes.b[k]) not in close[int(clashes.a[k])] for k in range(len(clashes)))
+
+
+def test_a_polar_pair_is_allowed_to_come_closer(kinase) -> None:
+    """A donor and an acceptor come nearer than their shells, so they are allowed
+    :data:`CLASH_POLAR_ALLOWANCE` more overlap before it counts."""
+    moved, query = _pushed(kinase, _ligand(kinase, "ATP"), 1.2)
+    found = it.find(moved, query)
+    clashes = found.subset(found.kind == it.CLASH)
+    polar = np.isin(moved.element, (7, 8, 16))
+    xyz = moved.xyz(0)
+    for k in range(len(clashes)):
+        a, b = int(clashes.a[k]), int(clashes.b[k])
+        if polar[a] and polar[b]:
+            radii = vdw_radii(moved.element[[a, b]])
+            deep = float(radii.sum() - np.linalg.norm(xyz[a] - xyz[b]))
+            assert deep >= it.CLASH_OVERLAP + it.CLASH_POLAR_ALLOWANCE
+
+
+def test_hydrogens_clash_where_the_structure_places_them(nmr) -> None:
+    found = it.find_in_protein(nmr, np.ones(nmr.n_atoms, bool))
+    clashes = found.subset(found.kind == it.CLASH)
+    assert len(clashes)
+    assert (nmr.element[clashes.a] == 1).any() or (nmr.element[clashes.b] == 1).any()

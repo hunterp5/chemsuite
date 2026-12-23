@@ -2872,17 +2872,18 @@ aligned.
   amino acid is selected, those of the whole protein. Contacts between chains count too. It is a
   switch of its own, so the ligand's interactions and the protein's can be shown together or
   apart, with the same rules, colors, types and strengths; a contact both would draw is drawn
-  once. It finds hydrogen bonds, salt bridges, π-stacking, cation–π, hydrophobic contacts and
-  water bridges. Metal and halogen contacts are **Show Interactions**' alone, and contacts inside
-  one residue, or hydrophobic ones between two residues bonded to each other, are left out.
+  once. It finds hydrogen bonds, salt bridges, π-stacking, cation–π, hydrophobic contacts,
+  water bridges and clashes. Metal and halogen contacts are **Show Interactions**' alone, and
+  contacts inside one residue, or hydrophobic ones between two residues bonded to each other,
+  are left out.
   **Backbone Hydrogen Bonds** (off at first) adds the hydrogen bonds between two backbones, which
   hold helices and sheets and outnumber the rest; it changes the protein's interactions only.
   While something is focused, only contacts between residues that are not faded are drawn. The
   choices are saved with the session. Interactions to Table does not count them.
 - **A clash** is two atoms whose van der Waals shells overlap by 0.6 Å or more, the radii the
   ones the atoms are drawn with, so a clash is where the spheres on screen run into each other.
-  The cut-off and the allowance below are ChimeraX's, read with van der Waals radii as these
-  are (after Word et al. 1999). Hydrogens count as any other atom where the structure places
+  The cut-off and the allowance below are ChimeraX's defaults (after Word et al. 1999), read
+  with the radii the view draws. Hydrogens count as any other atom where the structure places
   them, so a prepared pocket is judged all-atom and an unprepared one on its heavy atoms. Atoms
   four bonds apart or fewer are no clash (a peptide bond holds the two ends of its torsion
   2.7 Å apart), nor are two atoms of one residue, a pair already drawn as a hydrogen bond, salt

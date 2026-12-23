@@ -384,3 +384,21 @@ def test_the_protein_s_own_interactions_are_saved_and_kept_through_an_edit(kinas
     for other in (again, edited):
         assert other.backbone_hbonds and np.array_equal(other.protein_query, shown.protein_query)
         assert len(other.interactions()) == len(shown.interactions())
+
+
+def test_a_clash_is_drawn_on_wider_dashes(kinase) -> None:
+    from chemsuite.apps.viewer.ligands import interactions as it
+    from chemsuite.apps.viewer.look.display import CLASH_DASH_RADIUS, _dashes
+
+    ends = (np.zeros((1, 3)), np.array([[3.0, 0.0, 0.0]]))
+    plain = _dashes(*ends, np.array([it.HBOND]))
+    clash = _dashes(*ends, np.array([it.CLASH]))
+
+    def width(mesh) -> float:
+        return float(np.abs(mesh.vertices[:, 1:3]).max())
+
+    assert width(clash) == pytest.approx(CLASH_DASH_RADIUS, abs=1e-5)
+    assert width(plain) < width(clash)
+    both = _dashes(np.zeros((2, 3)), np.array([[3.0, 0, 0], [0, 3.0, 0]]),
+                   np.array([it.HBOND, it.CLASH]))  # fmt: skip
+    assert set(np.unique(both.owner).tolist()) == {0, 1}  # each vertex still owns its line

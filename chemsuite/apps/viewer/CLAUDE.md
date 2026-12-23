@@ -6,8 +6,8 @@ the whole suite are in the root `CLAUDE.md`; the layers and what enforces them i
 
 ## Structure
 
-- **The engine is Qt-free:** `structure`, `ligands` (as molecules, poses, interactions), `look`, `prepare`,
-  `align`, `dock`, `density`, `simulate`, `families`, `pharmacophore`, and `workspace` (the session,
+- **The engine is Qt-free:** `structure`, `ligands` (as molecules, poses, features,
+  interactions), `look`, `prepare`, `align`, `dock`, `density`, `simulate`, `families`, `pharmacophore`, and `workspace` (the session,
   with plain events, and the document). `ui` holds the windows and panes; `commands`, above it, one
   folder per feature. The engine never imports `ui`, nor `ui` the `commands`. The engine's
   own order is `VIEWER_LAYERS` in `tests/test_import_boundaries.py`.

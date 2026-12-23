@@ -112,6 +112,8 @@ KIND_HELP = {
     "water": "Two hydrogen bonds through one water, keyed by the two ends whichever water it "
     "is. A run that kept its solvent bridges through its own waters too; otherwise only the "
     "structure's own waters count.",
+    "clash": "Two atoms whose van der Waals shells overlap by 0.6 Å or more (0.4 Å more for a "
+    "polar pair), more than four bonds apart and in different residues.",
 }
 SELECTION_HELP = (
     "Atoms in the selection language (resi 50-60 and name CA, chain A and backbone, "

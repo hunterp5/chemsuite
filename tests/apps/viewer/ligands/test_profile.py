@@ -78,3 +78,13 @@ def test_canceling_keeps_the_rows_finished(kinase, egfr) -> None:
         profile.for_rows(rows, progress, cancel)
     assert len(stopped.value.partial) == 2 and stopped.value.partial[1] is None
     assert seen == [(1, 3), (2, 3)]
+
+
+def test_a_pose_pushed_into_the_protein_counts_its_clashes(kinase) -> None:
+    """A pose where the structure has it clashes with nothing; moved into the protein it does,
+    and the Contacts column says CL."""
+    row = row_of(kinase)
+    assert count(profile.profile(row), interactions.CLASH) == 0
+    found = profile.profile(profile.Row(kinase, row.label, moved(row.mol, 1.2)))
+    assert count(found, interactions.CLASH) >= 1
+    assert "CL" in found.contacts.split()

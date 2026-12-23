@@ -46,6 +46,7 @@ COUNT_COLUMNS = {
     contacts.HALOGEN: "Halogen Bonds",
     contacts.METAL: "Metal Contacts",
     contacts.WATER_BRIDGE: "Water Bridges",
+    contacts.CLASH: "Clashes",
 }
 CONTACTS_COLUMN = "Contacts"
 #: how the Contacts column names each kind
@@ -58,6 +59,7 @@ CODES = {
     contacts.HALOGEN: "X",
     contacts.METAL: "M",
     contacts.WATER_BRIDGE: "W",
+    contacts.CLASH: "CL",
 }
 
 

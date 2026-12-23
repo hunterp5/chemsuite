@@ -57,6 +57,7 @@ KIND_KEYS = {
     "halogen": found_in.HALOGEN,
     "metal": found_in.METAL,
     "water": found_in.WATER_BRIDGE,
+    "clash": found_in.CLASH,
 }
 #: the chain the pool's waters are in
 POOL_CHAIN = "~"
