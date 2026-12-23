@@ -19,7 +19,7 @@ against crystal statistics where the ligand sits (:mod:`..chem.torsions`).
 Every ligand drawn, a docked or row pose included, gets a collar on each rotatable bond in its
 grade's color (gray: no statistics), as the Browser's torsion mode draws them. A ligand faded
 behind a pose gets none. Hovering a collar names the bond in the status strip; clicking it
-picks it, and the pane under the view gives the ligand's totals, the bond's line and its
+picks it, and the pane under the view gives the ligand's total strain and the bond's
 crystal histogram, which only shows (no bond is turned here). Over that histogram goes the
 bond's strain profile, what turning this ligand's own bond to each angle costs it
 (:mod:`chemsuite.chem.torsions.energy`, docs/TORSION_PLAN.md Q6c): scanned off the window's thread
@@ -39,7 +39,6 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import shiboken6
-from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 from rdkit import Chem
 
@@ -49,7 +48,7 @@ from chemsuite.apps.viewer.structure.model import LIGAND, Structure
 from chemsuite.chem.torsions.energy import Profile, for_torsion
 from chemsuite.chem.torsions.graded import COLORS
 from chemsuite.chem.torsions.library import Library, shipped
-from chemsuite.chem.torsions.score import AMBER, NO_DATA, RED
+from chemsuite.chem.torsions.score import NO_DATA
 from chemsuite.ui.widgets.torsion_plot import TorsionPlot
 
 if TYPE_CHECKING:
@@ -106,8 +105,7 @@ class LigandTorsions:
         layout.setContentsMargins(12, 8, 12, 8)
         layout.setSpacing(4)
         self.summary = QLabel()
-        self.bond = QLabel()
-        self.bond.setTextFormat(Qt.TextFormat.RichText)
+        self.bond = QLabel()  # a bond without statistics, which has no plot to be named on
         self.plot = TorsionPlot(draggable=False)
         for widget in (self.summary, self.bond, self.plot):
             layout.addWidget(widget)
@@ -275,18 +273,22 @@ class LigandTorsions:
             self.plot.show_bond(None, None, NO_DATA)
             return
         g = c.grades
-        self.summary.setText(
-            f"Total strain {g.strain:.1f}   {g.count(RED)} red   {g.count(AMBER)} amber   "
-            f"{len(g.graded)} bonds"
-        )
         score = g.graded[c.k].score
-        parts = describe(c.structure, g, c.k)
-        r, gr, bl = (round(255 * v) for v in COLORS[score.grade])
-        parts[1] = f"<b>{parts[1]}</b>"
-        parts[3] = f"<span style='color: rgb({r},{gr},{bl})'><b>{parts[3]}</b></span>"
-        self.bond.setText("&nbsp;&nbsp;&nbsp;".join(parts))
-        self.plot.show_bond(g.graded[c.k].hist, score.angle, score.grade,
-                            profile=self.profile_of(c))  # fmt: skip
+        ligand, bond, angle, grade, strain, *rest = describe(c.structure, g, c.k)
+        guessed = "   Bond orders guessed" if g.guessed else ""
+        self.summary.setText(f"{ligand}   Total strain {g.strain:.1f}{guessed}")
+        hist = g.graded[c.k].hist
+        self.bond.setText(f"{bond}  {angle}   {grade}")
+        self.bond.setVisible(hist is None)
+        self.plot.setVisible(hist is not None)
+        self.plot.show_bond(
+            hist,
+            score.angle,
+            score.grade,
+            profile=self.profile_of(c),
+            label=(f"{bond}  {angle}", strain),
+            details="\n".join([grade, *rest]),
+        )
 
     # saving
     def state(self) -> dict:

@@ -33,13 +33,13 @@ from functools import partial
 
 import numpy as np
 import shiboken6
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
+    QApplication,
     QHBoxLayout,
     QLabel,
-    QPushButton,
     QSizePolicy,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -60,7 +60,7 @@ from chemsuite.chem.torsions.graded import (
 )
 from chemsuite.chem.torsions.library import Library, shipped
 from chemsuite.chem.torsions.rotate import ensemble, turned
-from chemsuite.chem.torsions.score import AMBER, NO_DATA, RED, Thresholds
+from chemsuite.chem.torsions.score import NO_DATA, RED, Thresholds
 from chemsuite.ui.widgets.torsion_plot import TorsionPlot
 
 PICK_RADIUS = 0.35  # Å around a rotatable bond that a click picks it within
@@ -68,6 +68,16 @@ PICK_RADIUS = 0.35  # Å around a rotatable bond that a click picks it within
 
 def atom_name(mol: Chem.Mol, atom: int) -> str:
     return f"{mol.GetAtomWithIdx(atom).GetSymbol()}{atom}"
+
+
+def _offer(text: str) -> QToolButton:
+    """A flat button of the pane's top line, shown only while it has something to do."""
+    button = QToolButton()
+    button.setText(text)
+    button.setAutoRaise(True)
+    button.setFont(QApplication.font())  # macOS gives tool buttons a smaller one
+    button.hide()
+    return button
 
 
 class TorsionBar:
@@ -98,47 +108,36 @@ class TorsionBar:
         self._library = library
         self._redraw = redraw
         self._run = run
-        self.bond = QLabel()
-        self.bond.setTextFormat(Qt.TextFormat.RichText)
+        self.bond = QLabel()  # a bond without statistics, which has no plot to be named on
         self.bond.setMinimumWidth(1)  # clipped, rather than widening a narrow panel
         self.bond.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self.bond.setToolTip(
-            "The bond picked: its atoms (element and index from zero), angle, grade and "
-            "statistical strain. Basis: how much of the bond's surroundings its statistics "
-            "match (two shells of neighbors, one shell, the neighbors' elements only, the bond "
-            "atoms only, or their hybridization), and how many crystal structures they come from. "
-            "For a row with several conformers: how many of them have this bond green"
-        )
         self.summary = QLabel()
         self.summary.setToolTip(
             "The conformer's statistical strain (-RT ln of each bond's frequency relative to "
-            "its histogram's highest point, summed) and its red and amber bonds. It ranks how "
-            "unusual the torsions are; it is not an energy"
+            "its histogram's highest point, summed). It ranks how unusual the torsions "
+            "are; it is not an energy"
         )
-        self.fix = QPushButton("Fix Bad Torsions")
+        self.fix = _offer("Fix Bad Torsions")
         self.fix.setToolTip(
             "Turn every red bond to the nearest angle crystal structures show and relax the "
             "molecule around it, on a copy drawn in place of the row's conformer. The table is "
             "not changed; Chemistry ▸ 3D ▸ Fix Bad Torsions… writes fixed structures to a column"
         )
-        self.fix.setAutoDefault(False)
         self.fix.clicked.connect(self._fix)
-        self.fix.setEnabled(False)
-        self.reset = QPushButton("Reset Angle")
+        self.reset = _offer("Reset Angle")
         self.reset.setToolTip(
             "Put the bond turned by dragging, or the bonds Fix Bad Torsions turned, back to "
             "their angles in the structure"
         )
-        self.reset.setAutoDefault(False)
         self.reset.clicked.connect(self._reset)
-        self.reset.setEnabled(False)
         self.plot = TorsionPlot()
         self.plot.dragged.connect(self._dragged)
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
-        top.setSpacing(12)
-        top.addWidget(self.bond, 1)
+        top.setSpacing(4)
         top.addWidget(self.summary)
+        top.addStretch(1)
+        top.addStrut(self.fix.sizeHint().height())  # as tall with no button offered
         top.addWidget(self.fix)
         top.addWidget(self.reset)
         self.pane = QWidget()
@@ -146,8 +145,10 @@ class TorsionBar:
         layout.setContentsMargins(8, 4, 8, 4)
         layout.setSpacing(4)
         layout.addLayout(top)
+        layout.addWidget(self.bond)
         layout.addWidget(self.plot)
-        self.plot.hide()  # until a bond is picked
+        self.bond.hide()  # until a bond is picked
+        self.plot.hide()
         self.pane.hide()
         self.graded: list[Graded] = []
         self._mol: Chem.Mol | None = None
@@ -170,8 +171,8 @@ class TorsionBar:
 
     # -- the panel's surface ----------------------------------------------------------------
     def beside(self, view: QWidget) -> QWidget:
-        """*view* with the pane under it: one line of totals, and the picked bond's details and
-        histogram once a bond is picked."""
+        """*view* with the pane under it: the total strain and the buttons on one line, and the
+        picked bond's details and histogram under it once a bond is picked."""
         holder = QWidget()
         layout = QVBoxLayout(holder)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -331,24 +332,31 @@ class TorsionBar:
             return
         grades = [g.score.grade for g in self.graded]
         total = sum(g.score.strain for g in self.graded)
-        self.summary.setText(
-            f"Total strain {total:.1f}   {grades.count(RED)} red   {grades.count(AMBER)} amber   "
-            f"{len(grades)} bonds"
-            if self._mol is not None
-            else ""
-        )
-        self.reset.setEnabled(self._turn is not None or self._fixed is not None)
-        self.fix.setEnabled(grades.count(RED) > 0 and self._fixed is None)
+        self.summary.setText(f"Total strain <b>{total:.1f}</b>" if self._mol is not None else "")
+        self.reset.setVisible(self._turn is not None or self._fixed is not None)
+        self.fix.setVisible(RED in grades and self._fixed is None)
         graded = self.picked()
-        self.plot.setVisible(graded is not None and graded.hist is not None)
+        has_plot = graded is not None and graded.hist is not None
+        self.bond.setVisible(graded is not None and not has_plot)
+        self.plot.setVisible(has_plot)
         if graded is None:
             self.bond.setText("")
             self.plot.show_bond(None, None, NO_DATA)
             return
         ticks, share = self._ensemble(graded)
-        self.bond.setText(self._describe(graded) + (f"&nbsp;&nbsp;&nbsp;{share}" if share else ""))
         s = graded.score
-        self.plot.show_bond(graded.hist, s.angle, s.grade, ticks, self._profile_of(graded))
+        name = self._name(graded)
+        self.bond.setText(f"{name}   {GRADE_NAMES[s.grade]}")
+        basis = f"{BASIS[s.level]}, {round(s.count):,} seen" if s.level >= 0 else ""
+        self.plot.show_bond(
+            graded.hist,
+            s.angle,
+            s.grade,
+            ticks,
+            self._profile_of(graded),
+            label=(name, f"Strain {s.strain:.2f}"),
+            details="\n".join(part for part in (GRADE_NAMES[s.grade], basis, share) if part),
+        )
 
     # -- the strain profile -----------------------------------------------------------------
     def _profile_of(self, graded: Graded) -> Profile | None:
@@ -387,20 +395,10 @@ class TorsionBar:
         self._profiles[bond] = profile
         self.fill()
 
-    def _describe(self, graded: Graded) -> str:
-        """The picked bond's line: name, angle, grade (in its color), strain, basis."""
-        mol, s = self._mol, graded.score
-        b, c = graded.torsion.bond
-        r, g, bl = (round(255 * v) for v in COLORS[s.grade])
-        parts = [
-            f"<b>{atom_name(mol, b)}–{atom_name(mol, c)}</b>",
-            f"{round(signed(s.angle))}°",
-            f"<span style='color: rgb({r},{g},{bl})'><b>{GRADE_NAMES[s.grade]}</b></span>",
-            f"Strain {s.strain:.2f}",
-        ]
-        if s.level >= 0:
-            parts.append(f"{BASIS[s.level]}, {round(s.count):,} seen")
-        return "&nbsp;&nbsp;&nbsp;".join(parts)
+    def _name(self, graded: Graded) -> str:
+        """The picked bond and its angle: ``C4–N5  -90°``."""
+        b, c = (atom_name(self._mol, atom) for atom in graded.torsion.bond)
+        return f"{b}–{c}  {round(signed(graded.score.angle))}°"
 
     def _ensemble(self, graded: Graded) -> tuple[np.ndarray | None, str]:
         """The picked bond's angle in each of the row's conformers, and how many are green."""

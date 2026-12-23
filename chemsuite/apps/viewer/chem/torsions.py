@@ -55,9 +55,6 @@ class LigandGrades:
     def strain(self) -> float:
         return float(sum(g.score.strain for g in self.graded))
 
-    def count(self, grade: str) -> int:
-        return sum(g.score.grade == grade for g in self.graded)
-
 
 def grade_ligand(
     structure: Structure,

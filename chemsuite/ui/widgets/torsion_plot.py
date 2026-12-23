@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import numpy as np
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
 
 from chemsuite.chem.torsions import histogram
@@ -31,7 +31,8 @@ from chemsuite.chem.torsions.score import AMBER, GREEN, NO_DATA, RED, Thresholds
 
 class TorsionPlot(QWidget):
     """The picked bond's crystal histogram on (-180°, 180°], each angle shaded by its grade
-    along the bottom, and a marker at the bond's angle. The row's conformers are ticks above
+    along the bottom, and a marker at the bond's angle, labeled with the bond and its strain
+    (what else is known of it is in the tooltip). The row's conformers are ticks above
     the band. Dragging across it emits the angle under the pointer (what-if), unless it was made
     with *draggable* False (the Macromolecule Viewer's, which only shows)."""
 
@@ -61,6 +62,8 @@ class TorsionPlot(QWidget):
                 " Ticks under the band: each of the row's conformers. Drag across the plot to "
                 "turn the bond and see how its grade changes"
             )
+        self._said = said
+        self.label: tuple[str, str] | None = None  # the marker's: the bond, and its strain
         self.setToolTip(said)
 
     def show_bond(
@@ -70,7 +73,13 @@ class TorsionPlot(QWidget):
         grade: str,
         ticks: np.ndarray | None = None,
         profile: Profile | None = None,
+        label: tuple[str, str] | None = None,
+        details: str = "",
     ) -> None:
+        """Draw a bond's histogram (None: nothing). *label* is written at the marker, its first
+        line bold; *details* opens the tooltip."""
+        self.label = label
+        self.setToolTip(f"{details}\n\n{self._said}" if details else self._said)
         self.hist, self.angle, self.grade = hist, angle, grade
         self.ticks = np.empty(0) if ticks is None else ticks
         self.profile = profile if profile else None
@@ -180,3 +189,28 @@ class TorsionPlot(QWidget):
             x = self._x(plot, self.angle)
             p.setPen(QPen(QColor.fromRgbF(*COLORS[self.grade]), 2.5))
             p.drawLine(QPointF(x, plot.top()), QPointF(x, plot.bottom() + band + 2))
+            if self.label is not None:
+                self._draw_label(p, plot, x, text)
+
+    def _draw_label(self, p: QPainter, plot: QRectF, x: float, text: QColor) -> None:
+        """The marker's label at the top of the plot, on the side of the marker with more room,
+        over a wash of the background so a curve behind it does not cross the words."""
+        name, strain = self.label
+        bold = QFont(self.font())
+        bold.setBold(True)
+        above, below = QFontMetricsF(bold), QFontMetricsF(self.font())
+        pad = 5.0
+        width = max(above.horizontalAdvance(name), below.horizontalAdvance(strain)) + 2 * pad
+        height = above.height() + below.height() + 4
+        left = x + 5 if x < plot.center().x() else x - 5 - width
+        box = QRectF(left, plot.top(), width, height)
+        wash = QColor(self.palette().window().color())
+        wash.setAlphaF(0.8)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(wash)
+        p.drawRoundedRect(box, 4, 4)
+        p.setPen(text)
+        p.setFont(bold)
+        p.drawText(QPointF(left + pad, box.top() + 2 + above.ascent()), name)
+        p.setFont(self.font())
+        p.drawText(QPointF(left + pad, box.top() + 2 + above.height() + below.ascent()), strain)

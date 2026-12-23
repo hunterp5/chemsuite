@@ -128,7 +128,14 @@ def test_picking_a_bond_widens_its_collar_and_shows_its_histogram(poses, qtbot) 
     panel.torsions.action.setChecked(True)
     plain = float(_collars(panel)[0, 3])
     assert panel.torsions.plot.hist is None
+    assert not panel.torsions.plot.isVisible()  # the total alone until a bond is picked
+    strain = panel.torsions.graded[0].score.strain
+    assert panel.torsions.summary.text() == f"Total strain <b>{strain:.1f}</b>"
     _pick(panel)
+    assert panel.torsions.plot.isVisible() and not panel.torsions.bond.isVisible()
+    assert panel.torsions.plot.label[1] == f"Strain {strain:.2f}"
+    assert panel.torsions.plot.toolTip().startswith("Red\n")  # the rest is in the tooltip
+    assert " seen\n" in panel.torsions.plot.toolTip()
     assert panel.torsions.picked_bond() == panel.torsions.graded[0].torsion.bond
     assert float(_collars(panel)[0, 3]) > plain
     assert panel.torsions.plot.hist is not None
@@ -168,7 +175,7 @@ def test_the_tooltip_names_atoms_as_the_pane_does(poses, qtbot) -> None:
     first = next(i for i in range(len(scene.atom_index)) if int(scene.atom_index[i]) == 1)
     assert panel.describe_atom(first) == "C1"  # atom 1 of the amide, counted from zero
     _pick(panel)
-    assert "<b>C1–N3</b>" in panel.torsions.bond.text()
+    assert panel.torsions.plot.label[0].startswith("C1–N3  ")
 
 
 def test_clicking_an_atom_picks_the_bond_through_it(poses, qtbot) -> None:
@@ -222,15 +229,15 @@ def test_dragging_the_plot_turns_the_bond_on_a_copy(poses, qtbot) -> None:
     panel = _open(poses, qtbot, 2)
     panel.torsions.action.setChecked(True)
     _pick(panel)
-    assert _grades(panel) == ["Red"] and not panel.torsions.reset.isEnabled()
+    assert _grades(panel) == ["Red"] and not panel.torsions.reset.isVisible()
     panel.torsions.plot.dragged.emit(180.0)  # eclipsed turned anti
     assert _grades(panel) == ["Green"] and _angle(panel) == 180
     assert np.allclose(_collars(panel)[0, 8:11], COLORS["green"])
-    assert panel.torsions.reset.isEnabled()
+    assert panel.torsions.reset.isVisible()
     assert panel.torsions.plot.angle == pytest.approx(180.0)
     assert table.cell("Pose", 2) == stored  # the table is untouched
     panel.torsions.reset.click()
-    assert _grades(panel) == ["Red"] and not panel.torsions.reset.isEnabled()
+    assert _grades(panel) == ["Red"] and not panel.torsions.reset.isVisible()
 
 
 def test_the_plot_maps_its_width_to_angles(poses, qtbot) -> None:
@@ -264,11 +271,16 @@ def test_the_row_s_conformers_are_ticks_on_the_plot(poses, qtbot) -> None:
     _pick(panel)
     plot = panel.torsions.plot
     assert sorted(round(float(a)) % 360 for a in plot.ticks) == [0, 60, 180]
-    assert "1 / 3 conformers green" in panel.torsions.bond.text()  # gauche is amber, eclipsed red
+    assert (
+        "1 / 3 conformers green" in panel.torsions.plot.toolTip()
+    )  # gauche is amber, eclipsed red
     panel2 = _open(poses, qtbot, 1)  # one conformer: no ticks
     panel2.torsions.action.setChecked(True)
     _pick(panel2)
-    assert len(panel2.torsions.plot.ticks) == 0 and "conformers" not in panel2.torsions.bond.text()
+    assert (
+        len(panel2.torsions.plot.ticks) == 0
+        and "conformers green" not in panel2.torsions.plot.toolTip()
+    )
 
 
 def test_a_turn_is_saved_with_the_document(poses, qtbot) -> None:
@@ -310,7 +322,7 @@ def test_clicking_a_bond_picks_it(poses, qtbot) -> None:
     assert not panel.torsions.claim(*_ray_at(panel, bond, away=1.0), np.inf)  # a miss
     assert panel.torsions.claim(origin, direction, np.inf)
     assert panel.torsions.picked_bond() == bond
-    assert "Red" in panel.torsions.bond.text() and panel.torsions.plot.hist is not None
+    assert panel.torsions.plot.toolTip().startswith("Red") and panel.torsions.plot.hist is not None
     panel.measure_action.setChecked(True)  # measuring keeps its clicks
     assert not panel.renderer.click_claimer(origin, direction, np.inf)
 
@@ -325,19 +337,19 @@ def test_fix_turns_the_red_bonds_on_a_copy_and_reset_puts_them_back(poses, qtbot
     panel.torsions.action.setChecked(True)
     _pick(panel)
     assert _grades(panel) == ["Red"]
-    assert panel.torsions.fix.isEnabled() and not panel.torsions.reset.isEnabled()
+    assert panel.torsions.fix.isVisible() and not panel.torsions.reset.isVisible()
 
     panel.torsions.fix.click()
     assert _grades(panel) == ["Green"]
     assert abs(_angle(panel)) > 100  # eclipsed turned to anti
     assert np.allclose(_collars(panel)[0, 8:11], COLORS["green"])
     assert table.cell("Pose", 2) == stored  # the table is untouched
-    assert not panel.torsions.fix.isEnabled()  # nothing left to fix
-    assert panel.torsions.reset.isEnabled()
+    assert not panel.torsions.fix.isVisible()  # nothing left to fix
+    assert panel.torsions.reset.isVisible()
 
     panel.torsions.reset.click()
-    assert _grades(panel) == ["Red"] and panel.torsions.fix.isEnabled()
-    assert not panel.torsions.reset.isEnabled()
+    assert _grades(panel) == ["Red"] and panel.torsions.fix.isVisible()
+    assert not panel.torsions.reset.isVisible()
 
 
 def test_fix_is_offered_only_where_a_bond_is_red(poses, qtbot) -> None:
@@ -345,7 +357,7 @@ def test_fix_is_offered_only_where_a_bond_is_red(poses, qtbot) -> None:
     panel.torsions.action.setChecked(True)
     _pick(panel)
     assert _grades(panel) == ["Green"]
-    assert not panel.torsions.fix.isEnabled()
+    assert not panel.torsions.fix.isVisible()
 
 
 def test_a_fix_is_dropped_on_another_conformer_or_row(poses, qtbot) -> None:

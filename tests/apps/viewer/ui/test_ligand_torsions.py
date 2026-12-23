@@ -135,7 +135,7 @@ def test_a_click_on_a_collar_shows_the_bond_and_its_histogram(panel) -> None:
     assert panel.torsions.picked == collar.key
     assert panel.torsions.pane.isVisibleTo(panel)
     b, c = (str(collar.structure.name[a]) for a in collar.grades.bonds[collar.k])
-    assert f"{b}–{c}" in panel.torsions.bond.text()
+    assert f"{b}–{c}" in panel.torsions.plot.label[0]
     assert "Total strain" in panel.torsions.summary.text()
     panel._escape()  # Escape puts the pick down before it clears a selection
     assert panel.torsions.picked is None and not panel.torsions.pane.isVisibleTo(panel)

@@ -2297,22 +2297,26 @@ away until one is drawn again.
   linear (as next to a triple bond), each with another heavy neighbor. Amide C–N bonds count,
   so a twisted amide is caught. CF3 and tBu-like groups, which look the same however they turn, are left out.
 - **Under the view,** a line gives the conformer's **Total strain** (the strain of its bonds,
-  below, summed) and how many bonds are red and amber. It ranks how unusual a pose's torsions
-  are; it is not an energy.
+  below, summed). It ranks how unusual a pose's torsions are; it is not an energy.
 - **Click a bond** to pick it (or click one of its atoms; clicking again steps through the
-  bonds at that atom). Its collar widens, and the line under the view gives its details:
+  bonds at that atom). Its collar widens, and its histogram opens under the
+  total strain: how often crystal structures show that kind of bond at each angle, with a band
+  along the bottom giving the grade each angle would get. A line in the grade's color stands at
+  the bond's own angle, labeled with:
   - its atoms, named as Sites of Metabolism names atoms, element and index counting from zero
     (`C14–C20`), as the tooltip names them when pointing at an atom;
   - its angle in degrees, −180 to 180, measured from the neighbors the statistics use;
-  - its grade, in its color;
-  - its **Strain**, −RT ln of its frequency relative to its histogram's highest point;
+  - its **Strain**, −RT ln of its frequency relative to its histogram's highest point.
+
+  Point at the histogram for the rest:
+  - its grade;
   - how much of its surroundings the statistics match: two shells of neighbors, one shell,
     the neighbors' elements only (**Elements**), the bond atoms only, or their
-    hybridization, and how many crystal structures they come from (**seen**).
+    hybridization, and how many crystal structures they come from (**seen**);
+  - for a row with several conformers, how many of them have this bond green.
 
-  Its histogram opens under that line: how often crystal structures show that kind of bond at
-  each angle, with a band along the bottom giving the grade each angle would get and a line at
-  the bond's own angle. A bond with no statistics has no histogram. The bond stays picked
+  A bond with no statistics has no histogram: its name and angle are given in a line instead.
+  The bond stays picked
   while you step through the row's conformers; browsing to another row drops it.
 - **The strain profile.** A second line is drawn over the histogram once the picked bond has
   been worked out: what turning *this* molecule's bond to each angle costs the molecule itself,
@@ -2329,20 +2333,20 @@ away until one is drawn again.
 - **What if:** drag across the histogram to turn the picked bond to the angle under the
   pointer. The structure turns as you drag, moving the smaller side of the bond, and its
   collar, grade and strain follow. The turned structure is a copy drawn in place of the row's;
-  the table is not changed. **Reset Angle**, at the end of the line, puts the bond back, as do
-  picking another bond, stepping to another conformer and browsing to another row. One bond is
-  turned at a time.
-- **Fix Bad Torsions**, beside Reset Angle, turns every red bond of the conformer shown to
+  the table is not changed. **Reset Angle**, on the total strain's line while a bond is turned,
+  puts the bond back, as do picking another bond, stepping to another conformer and browsing to
+  another row. One bond is turned at a time.
+- **Fix Bad Torsions**, on the same line, turns every red bond of the conformer shown to
   the nearest angle crystal structures show and relaxes the molecule around each turn, on a
   copy drawn in place of the row's; the table is not changed. The line under the view updates,
-  so the strain and the red count show what the fix was worth. It is offered only while a bond
+  so the total strain and the collars show what the fix was worth. It is offered only while a bond
   is red, and goes away once there is nothing left to fix. **Reset Angle** puts the structure
   back, as do dragging the histogram, stepping to another conformer and browsing to another
   row. To write fixed structures to a column instead, use
   [Fix Bad Torsions](#fix-bad-torsions).
 - **Conformers:** for a row with several conformers, each conformer's angle for the picked
-  bond is a tick under the histogram's band, colored by its grade, and the bond's line says
-  how many of them are green (for example "1 / 3 conformers green").
+  bond is a tick under the histogram's band, colored by its grade, and the histogram's
+  tooltip says how many of them are green (for example "1 / 3 conformers green").
 - **Grades:**
   - Green means at least 0.2 of the histogram's highest point.
   - Red means below 0.02.
@@ -2792,11 +2796,11 @@ aligned.
   behind a pose does not. Point at a collar to read the bond at the right of the status line:
   the ligand, its two atoms by the structure's own atom names (`C12–N3`), its angle, grade,
   strain and what the statistics matched. **Click a collar** to pick it: it widens, and a pane
-  under the view gives the ligand's total strain, how many of its bonds are red and amber, the
-  bond's line and its histogram. Click it again or press Escape to put it down. Nothing is
+  under the view gives the ligand and its total strain over the
+  bond's histogram, labeled as the Browser's is. Click it again or press Escape to put it down. Nothing is
   turned here: the histogram only shows. A ligand whose bond orders had to be guessed from its
-  geometry (marked in the Structures list) is graded all the same, and its bond's line ends
-  with **Bond orders guessed**, since a wrong bond order can change a grade — and the profile
+  geometry (marked in the Structures list) is graded all the same, and the pane's top line
+  ends with **Bond orders guessed**, since a wrong bond order can change a grade — and the profile
   below is read from those same bond orders, so treat its curve with the same caution. The mode
   and the bond picked are saved with the session.
 - **The strain profile** is drawn over the picked bond's histogram, as it is in the Browser
