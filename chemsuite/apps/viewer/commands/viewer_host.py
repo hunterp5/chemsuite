@@ -187,6 +187,9 @@ class ViewerHost(ViewerContext):
     def network_allowed(self) -> bool:
         return network_allowed()
 
+    def remember_files(self, paths: Sequence[str | Path]) -> None:
+        self.program.remember_files(paths)
+
     def tool_options(self, key: str) -> dict:
         return self.program.options(key)
 

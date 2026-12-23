@@ -18,8 +18,9 @@ does is here (and in the right-click menus), not in toolbar buttons.
 
 The menus go by what is being worked on:
 
-- File: a new session; open and fetch structures, sessions and maps; import a pharmacophore; save
-  the session; Export (the structures, the selection, an image, a pharmacophore); clear the session.
+- File: a new session; open (recent files too) and fetch structures, sessions and maps;
+  import a pharmacophore; save the session; Export (the structures, the selection, an image, a
+  pharmacophore); clear the session.
 - Edit: undo and redo the viewer's own steps; copy the selection; the Editor pane (elements,
   charges, groups, bond orders); delete the selection, rename or renumber its residues or chain.
 - Select: everything, kinds, chains, around the selection, saved selections.
@@ -51,6 +52,8 @@ from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QMenu, QMenuBar, QToolBu
 from chemsuite.apps.viewer.chem import interactions as contacts
 from chemsuite.apps.viewer.structure import io as protein_io
 from chemsuite.apps.viewer.structure.sequence import KIND_ROWS
+from chemsuite.core.settings import VIEWER_RECENT
+from chemsuite.ui.shell import recent
 from chemsuite.ui.shell.log_button import LogButton, as_menu_title
 from chemsuite.ui.shell.log_window import show_log
 
@@ -75,6 +78,7 @@ DEFAULT_BACKGROUND = "black"
 
 #: the commands a tool hands the panel (each opens its own dialog or job)
 OPEN = "open"
+OPEN_RECENT = "open_recent"  # a file opened or saved before (File ▸ Open Recent): (path)
 FETCH = "fetch"
 OPEN_MAP = "open_map"  # a density map file over a protein (File ▸ Open Map…)
 FETCH_MAP = "fetch_map"  # a protein's deposited density map (File ▸ Fetch Map…)
@@ -212,6 +216,10 @@ def _file(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     shown = panel.session.displays
     _command(menu, "New", commands, NEW).setShortcut(QKeySequence.StandardKey.New)
     _command(menu, "Open…", commands, OPEN).setShortcut(QKeySequence.StandardKey.Open)
+    before = menu.addMenu("Open Recent")
+    before.setEnabled(OPEN_RECENT in commands)
+    # filled as it opens, not with this menu, which is filled at every change of the selection
+    before.aboutToShow.connect(lambda: recent.fill(before, VIEWER_RECENT, commands[OPEN_RECENT]))
     _command(menu, "Fetch Structure…", commands, FETCH).setShortcut(QKeySequence("Ctrl+Shift+O"))
     open_map = _command(menu, "Open Map…", commands, OPEN_MAP)
     open_map.setToolTip("A CCP4 or MRC density map, drawn over one of the structures")

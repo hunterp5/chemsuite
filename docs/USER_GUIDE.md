@@ -2389,7 +2389,8 @@ opened window its size and place. What needs a table, such as copying
 ligands or poses to it or a trajectory analysis's results, offers to start one.
 
 - **File:** **New** (Ctrl+N; an empty session), **Open…** (Ctrl+O; PDB or mmCIF files, gzipped or not, and session files,
-  `.cspx`), **Fetch Structure…** (Ctrl+Shift+O; download by ID, below), **Open Map…** and
+  `.cspx`), **Open Recent ▸** (the structure and session files last opened or saved here; the table
+  has its own list), **Fetch Structure…** (Ctrl+Shift+O; download by ID, below), **Open Map…** and
   **Fetch Map…** (density maps, under [Density Maps](#density-maps)),
   **Save** (Ctrl+S), **Save As…** (Ctrl+Shift+S), **Export ▸** (**Structures…** and
   **Selection…** as PDB or mmCIF, **Image…**, Ctrl+E, below, and **Pharmacophore ▸**),

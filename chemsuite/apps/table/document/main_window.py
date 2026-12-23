@@ -59,10 +59,10 @@ from chemsuite.apps.table.model.table.columns import REACTION, STRUCTURE
 from chemsuite.chem.io.formats import read_filter, readable
 from chemsuite.core.logbook import audit
 from chemsuite.core.mols import smiles_of
-from chemsuite.core.settings import Settings, add_recent
+from chemsuite.core.settings import TABLE_RECENT, Settings, add_recent
 from chemsuite.core.suite import TABLE
 from chemsuite.core.wording import plural
-from chemsuite.ui.shell import ask, quitting
+from chemsuite.ui.shell import ask, quitting, recent
 from chemsuite.ui.shell.commands import apply_shortcuts, register
 from chemsuite.ui.shell.error_report import show_log_folder
 from chemsuite.ui.shell.job_host import JobHost
@@ -811,27 +811,7 @@ class MainWindow(QMainWindow):
         return folder if folder and Path(folder).is_dir() else ""
 
     def _fill_recent_menu(self) -> None:
-        menu = self._recent_menu
-        menu.clear()
-        recent = settings_hub().settings.files.recent
-        for text in recent:
-            path = Path(text)
-            action = menu.addAction(path.name)
-            action.setToolTip(text)
-            action.setStatusTip(text)
-            if path.exists():
-                action.triggered.connect(lambda _c=False, p=path: self.open_path(p))
-            else:
-                action.setEnabled(False)
-                action.setText(f"{path.name} (missing)")
-        if not recent:
-            menu.addAction("No Recent Files").setEnabled(False)
-        menu.addSeparator()
-        clear = menu.addAction("Clear Recent")
-        clear.setEnabled(bool(recent))
-        clear.triggered.connect(
-            lambda: settings_hub().update(lambda s: setattr(s.files, "recent", []))
-        )
+        recent.fill(self._recent_menu, TABLE_RECENT, self.open_path)
 
     def tool_action(self, tool_id: str) -> QAction:
         return self._tool_actions[tool_id]

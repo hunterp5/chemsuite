@@ -25,6 +25,7 @@ from chemsuite.core import external_tools as et
 from chemsuite.core.settings import (
     DARK,
     GROOVY,
+    VIEWER_RECENT,
     Policy,
     Settings,
     SettingsStore,
@@ -130,6 +131,10 @@ def test_dotted_access_and_recent() -> None:
     for name in ("a", "b", "c", "a"):
         add_recent(settings, name)
     assert settings.files.recent == ["a", "c", "b"]
+    add_recent(settings, "s.cspx", VIEWER_RECENT)
+    assert settings.files.viewer_recent == ["s.cspx"]
+    assert settings.files.recent == ["a", "c", "b"]
+    assert from_dict(settings.to_dict()) == (settings, [])
 
 
 def test_external_tools(tmp_path) -> None:

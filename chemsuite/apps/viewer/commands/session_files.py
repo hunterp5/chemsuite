@@ -15,7 +15,8 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """The viewer's workspace as a whole, and each structure in it, on the document's side:
 
-- File ▸ New, Open… (structure files and session files), Save, Save As…, Clear Session…;
+- File ▸ New, Open… and Open Recent (structure files and session files),
+  Save, Save As…, Clear Session…;
 - a structure's Rename…, Duplicate and Delete… (the list's right-click menu).
 
 Each change to the structures is one undo step. Session files themselves are
@@ -115,6 +116,7 @@ def open_session(
             chosen = _ask_how(ctx, name) if structures(ctx) else REPLACE
         if chosen == ADD:
             add_session(ctx, found, name)
+            ctx.remember_files([path])
         elif chosen == REPLACE:
             written = _written(path)
             if not may_leave(ctx):
@@ -128,6 +130,7 @@ def open_session(
                 return False
             replace_session(ctx, found, Path(path))
             say(ctx, f"Opened {name}: {plural(len(found.assets), 'structure')}")
+            ctx.remember_files([path])
         return True
 
     return ctx.run(f"Opening {Path(path).name}…", work, done)
@@ -259,6 +262,7 @@ def write_session(ctx: ViewerContext, path: Path) -> bool:
         document.mark_saved(now, path)
         say(ctx, f"Saved {path.name}")
         saved.append(True)
+        ctx.remember_files([path])
 
     ctx.jobs.run(f"Saving {path.name}…", work, done, wait=True)
     if not saved:

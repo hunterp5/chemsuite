@@ -64,6 +64,8 @@ MIN_FONT_PT, MAX_FONT_PT = 6, 32
 MIN_ROW_HEIGHT, MAX_ROW_HEIGHT = 40, 800
 DEFAULT_ROW_HEIGHT = 110
 RECENT_LIMIT = 10
+#: each program's list of recent files
+TABLE_RECENT, VIEWER_RECENT = "files.recent", "files.viewer_recent"
 GRAPHICS_AUTO, GRAPHICS_SOFTWARE, GRAPHICS_OFF = "auto", "software", "off"
 GRAPHICS_MODES = (GRAPHICS_AUTO, GRAPHICS_SOFTWARE, GRAPHICS_OFF)
 
@@ -90,7 +92,8 @@ class Appearance:
 
 @dataclass
 class Files:
-    recent: list[str] = field(default_factory=list)
+    recent: list[str] = field(default_factory=list)  # the table's
+    viewer_recent: list[str] = field(default_factory=list)
     recent_limit: int = RECENT_LIMIT
     last_directory: str = ""
 
@@ -213,7 +216,8 @@ CHECKS = {
     "tool_paths": lambda v: (
         isinstance(v, dict) and all(isinstance(k, str) and isinstance(p, str) for k, p in v.items())
     ),
-    "files.recent": _str_list,
+    TABLE_RECENT: _str_list,
+    VIEWER_RECENT: _str_list,
     "files.recent_limit": _int_between(0, 50),
     "files.last_directory": lambda v: isinstance(v, str),
     "performance.max_workers": _int_between(0, 1024),
@@ -267,7 +271,7 @@ def from_dict(raw: Any) -> tuple[Settings, list[str]]:
     _fill(settings, raw, "", problems)
     if raw.get("version") == 1 and settings.appearance.theme == SYSTEM:
         settings.appearance.theme = AUTO  # version 1's default, written whether or not chosen
-    settings.files.recent = settings.files.recent[: max(settings.files.recent_limit, 0)]
+    trim_recent(settings)
     return settings, problems
 
 
@@ -465,7 +469,13 @@ class SettingsStore:
         return self.policy.locked(key)
 
 
-def add_recent(settings: Settings, path: str) -> None:
-    """Put *path* first in the recent-files list (once), trimmed to the limit."""
-    recent = [p for p in settings.files.recent if os.path.normcase(p) != os.path.normcase(path)]
-    settings.files.recent = [path, *recent][: settings.files.recent_limit]
+def add_recent(settings: Settings, path: str, key: str = TABLE_RECENT) -> None:
+    """Put *path* first in a program's recent-files list (once), trimmed to the limit."""
+    recent = [p for p in settings.get(key) if os.path.normcase(p) != os.path.normcase(path)]
+    settings.set(key, [path, *recent][: settings.files.recent_limit])
+
+
+def trim_recent(settings: Settings) -> None:
+    """Keep each program's recent files to the limit."""
+    for key in (TABLE_RECENT, VIEWER_RECENT):
+        settings.set(key, settings.get(key)[: max(settings.files.recent_limit, 0)])

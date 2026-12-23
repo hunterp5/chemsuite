@@ -99,6 +99,7 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
         NEW,
         OPEN,
         OPEN_MAP,
+        OPEN_RECENT,
         PHARMACOPHORE,
         PHARMACOPHORES,
         PREPARE,
@@ -130,6 +131,7 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
     workbench = macromolecule_workspace(ctx)
     commands = {
         OPEN: lambda: session_files.open_files(ctx),
+        OPEN_RECENT: lambda path: session_files.open_files(ctx, [str(path)]),
         FETCH: lambda: fetch_from_pdb(ctx),
         OPEN_MAP: lambda: open_map_dialog(ctx),
         FETCH_MAP: lambda: fetch_map_dialog(ctx),
@@ -344,6 +346,7 @@ def open_protein(ctx: ViewerContext, paths: list[str] | None = None):
                 add_protein(ctx, structure, name, Path(path).name, rows)
         if problems:
             say(ctx, "Could not read " + "; ".join(problems))
+        ctx.remember_files([path for path, found, *_ in read if found is not None])
 
     return ctx.run("Reading structures…", work, done)
 

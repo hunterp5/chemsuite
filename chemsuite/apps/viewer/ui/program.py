@@ -20,7 +20,7 @@ dialogs, panes, settings). What it shows is handed to it: this module knows no c
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -30,7 +30,8 @@ from PySide6.QtGui import QCloseEvent, QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QDialog, QMenuBar, QStatusBar, QWidget
 
 from chemsuite.core import layout, suite
-from chemsuite.ui.shell import ask, quitting
+from chemsuite.core.settings import VIEWER_RECENT
+from chemsuite.ui.shell import ask, quitting, recent
 from chemsuite.ui.shell.job_host import JobHost
 from chemsuite.ui.shell.jobs import QUEUE, VIEWER, Job, JobRunner
 from chemsuite.ui.shell.settings_hub import PAGES, cache_folder, settings_hub
@@ -241,6 +242,10 @@ class Program:
     @staticmethod
     def set_options(key: str, values: dict) -> None:
         settings_hub().update_quietly(lambda s: s.tool_options.update({key: dict(values)}))
+
+    @staticmethod
+    def remember_files(paths: Sequence[str | Path]) -> None:
+        recent.remember(VIEWER_RECENT, paths)
 
     @staticmethod
     def cache_folder(name: str) -> Path:

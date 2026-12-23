@@ -22,6 +22,7 @@ import sys
 import pytest
 
 from chemsuite.apps.viewer.commands import panes, session_files, tool, viewer_host
+from chemsuite.ui.shell.settings_hub import settings_hub
 from chemsuite.ui.widgets.dialogs import ask
 from tests.apps.viewer.conftest import DATA as FILES
 from tests.gui import gui, viewer_context
@@ -68,6 +69,48 @@ def test_it_works_with_no_table(host, qtbot) -> None:
         if pane.available:
             pane.toggle()
     settled(host, qtbot)
+
+
+def test_open_recent_lists_what_was_opened_and_saved(host, qtbot, tmp_path, monkeypatch) -> None:
+    def shown() -> list:
+        file_menu = host.find_panel(tool.TOOL_ID).menu_bar.menus()["File"]
+        menu = next(a.menu() for a in file_menu.actions() if a.text() == "Open Recent")
+        menu.aboutToShow.emit()
+        return menu.actions()
+
+    assert [a.text() for a in shown()] == ["No Recent Files", "", "Clear Recent"]
+    monkeypatch.chdir(FILES)
+    session_files.open_files(host, ["1atp.cif.gz"])
+    qtbot.waitUntil(lambda: bool(host.store.assets), timeout=20_000)
+    junk = tmp_path / "junk.cspx"
+    junk.write_bytes(b"junk" * 100)
+    session_files.open_files(host, [str(junk)])  # could not be opened: not listed
+    settled(host, qtbot)
+    assert session_files.save_session(host, tmp_path / "a & b")
+    files = settings_hub().settings.files
+    assert files.viewer_recent == [str(tmp_path / "a & b.cspx"), str(FILES / "1atp.cif.gz")]
+    assert not files.recent  # the table's own
+    assert [a.text() for a in shown()][:2] == ["a && b.cspx", "1atp.cif.gz"]
+
+    assert session_files.new_session(host)
+    shown()[1].trigger()
+    qtbot.waitUntil(lambda: bool(host.store.assets), timeout=20_000)
+    monkeypatch.setattr(ask, "save_changes", lambda *_a: ask.DISCARD)
+    monkeypatch.setattr(session_files, "_ask_how", lambda *_a: None)
+    shown()[1].trigger()  # the session, then cancelled: the list stays as it was
+    settled(host, qtbot)
+    assert [a.text() for a in shown()][:2] == ["1atp.cif.gz", "a && b.cspx"]
+    monkeypatch.setattr(session_files, "_ask_how", lambda *_a: session_files.REPLACE)
+    shown()[1].trigger()
+    qtbot.waitUntil(lambda: host.document.name == "a & b.cspx", timeout=20_000)
+    settled(host, qtbot)
+    assert [a.text() for a in shown()][:2] == ["a && b.cspx", "1atp.cif.gz"]
+
+    (tmp_path / "a & b.cspx").unlink()
+    gone = shown()[0]
+    assert gone.text() == "a && b.cspx (missing)" and not gone.isEnabled()
+    shown()[-1].trigger()  # Clear Recent
+    assert not settings_hub().settings.files.viewer_recent
 
 
 def test_a_command_that_needs_the_table_says_so(host, monkeypatch, qtbot) -> None:
