@@ -254,7 +254,7 @@ def test_fallbacks_and_blind_excepts_do_not_grow() -> None:
 #: of the window) rather than raise its budget.
 MAX_LINES = 1000
 LONG_FILES = {
-    "chemsuite/apps/table/document/main_window.py": 1451,
+    "chemsuite/apps/table/document/main_window.py": 1425,
     "chemsuite/apps/table/grid/table_view.py": 975,
 }
 
@@ -358,17 +358,15 @@ NOT_RECORDABLE = {
     "ExportConformersDialog": "writes a file (M4)",
     "TextExportDialog": "writes a file (M4)",
     "MergeDialog": "reads a file into this document (M4)",
-    "StructureSearchDialog": "a search, not a tool run (M3)",
-    "NumberFormatDialog": "a column edit (M3)",
-    "ColumnColourDialog": "a column edit (M3)",
-    "AlignDrawingsDialog": "a column edit (M3)",
+    "StructureSearchDialog": "recorded as the filter it sets",
+    "NumberFormatDialog": "recorded as the column edit it makes",
+    "ColumnColourDialog": "recorded as the column edit it makes",
+    "AlignDrawingsDialog": "changes how this window draws, not the table",
     "RunMacroDialog": "the macro runner's own dialog",
     "StructureDialog": "asks for one structure inside another dialog",
     "GroupsDialog": "asks for substituents inside another dialog",
     "ToolDialog": "the kit's own base class",
-    "_Base": "the split and join dialogs' base class (M3)",
-    "SplitColumnDialog": "a column edit (M3)",
-    "JoinColumnsDialog": "a column edit (M3)",
+    "_Base": "the split and join dialogs' base class",
     "ImageDialog": "pastes a drawing into one cell",
 }
 

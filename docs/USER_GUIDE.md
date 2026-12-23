@@ -149,14 +149,14 @@ way, top to bottom:
 
 ### Macros
 
-A macro repeats a series of tool runs, with their settings, on another table. It is in
+A macro repeats a series of steps, with their settings, on another table. It is in
 **Data ▸ Macros**.
 
 **Recording**
 
 1. Choose **Start Recording**. The status bar shows **Recording** with the number of steps; its
    tooltip lists them.
-2. Work as usual. Each tool you run becomes a step.
+2. Work as usual. Each tool you run and each column you change becomes a step.
 3. Choose **Stop Recording**, or click **Recording** in the status bar, and give the macro a name.
    If a step is still running, the recording ends when it does. Canceling the name goes on
    recording.
@@ -166,11 +166,19 @@ A macro repeats a series of tool runs, with their settings, on another table. It
   Torsions, Superpose, the Similarity searches and the 3D Pharmacophore Screen, Diverse Subset,
   Cluster, the Reaction tools, Fragments, Central Ring, Prepare Reagents, R-Groups on a Core,
   Recombine Fragments, R-Group Decomposition, Retrosynthesis, Calculator and MPO Score.
-- **What is not:** typed cells and changes to columns; tools that work on what one document holds
+- **Columns:** Rename, Duplicate, Delete, Column Type, Logarithmic, Precision, Color, Show as SMILES,
+  Split Column and Join Columns, from any menu or shortcut.
+- **Filters and sorting:** the filter cards, the search bar and Advanced Search's Show Only are
+  recorded together as one step, **Set Filters**, as they stand when the next step runs or the
+  recording stops; the sort order is recorded the same way. Filters and sorting that were on before the
+  recording started are not a step.
+- **Delete Shown Rows:** deleting rows is a step when the rows deleted are exactly the ones a filter
+  shows. On another table it deletes the rows shown there; with no filter on, it stops instead.
+- **What is not:** typed cells, moved or added columns, and other changes to chosen rows; Show Only of
+  a named list, which belongs to one document; tools that work on what one document holds
   (Apply Model, Refine Model, the maps and the plots); and anything whose result cannot repeat
   (Random Numbers, Random Rows). The tooltip and the message at the end name table changes and
-  tool runs that were left out. Filters, sorting and selections are not recorded, and are not
-  named.
+  tool runs that were left out. Selections are not recorded, and are not named.
 - **Undo** takes a step out of the recording, and Redo puts it back.
 - **Discard Recording** ends it without saving. If the window closes first, the recording is saved
   as "Unfinished Recording".
@@ -182,9 +190,16 @@ Choose the macro in **Data ▸ Macros**.
 - **Columns.** A macro uses the columns it was recorded with. If the table lacks one, or has it as
   another kind, a dialog asks which column to use before anything runs. A column made by an earlier
   step is found by itself, even when its name was taken and it is written as "pKa (2)".
+- **Names.** A column a step renames, duplicates or adds is numbered if its name is taken, and later
+  steps use it under that name.
+- **Filters.** Set Filters replaces the filters that are on, a named list's included.
+- **Values that do not fit.** A column recorded as converting to numbers without loss stops the macro
+  if this table's values are not all numbers. If you agreed to clear values when recording, it clears
+  them here too.
 - **Rows.** A step recorded on Shown or Selected rows runs on the rows shown or selected when it
   starts.
-- **Progress.** The status bar shows the step, with **Cancel**. Each step is an undo step of its own.
+- **Progress.** The status bar shows the step, with **Cancel**. Each step is an undo step of its own,
+  except filters and sorting, which Undo leaves alone.
 - **If it stops.** Finished steps are kept, and a message names the step that could not run and why.
   **Continue** in the same menu goes on from that step.
 
@@ -1099,7 +1114,7 @@ rows that match, and the count of matching rows appears beside the box.
   **Regular Expression** (.*), for text searches only. Whole Cell and Regular Expression turn
   each other off.
 - If the chosen column is removed, the bar goes back to All Columns. A renamed column stays
-  chosen. The column is saved with the document, with the search text and options.
+  chosen, and a search that names it (`pIC50>7`) is rewritten with the new name. The column is saved with the document, with the search text and options.
 - Escape clears the search. A second Escape, or the ✕ button, hides the bar.
 - Hiding the bar always clears its search, so you never have rows hidden by a search you cannot
   see.

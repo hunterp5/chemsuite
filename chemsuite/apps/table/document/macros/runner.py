@@ -13,7 +13,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Running a macro: each step through its tool's own dialog, built but never shown.
+"""Running a macro: a tool's step through its own dialog, built but never shown, a table edit and
+the filters directly.
 
 A step ends when no job it started is running any more, those started by another job's result
 included; work made ahead in the background does not count. Whatever ends a run early (a cancel,
@@ -29,12 +30,14 @@ from typing import TYPE_CHECKING
 import shiboken6
 from PySide6.QtCore import QObject, QTimer, Signal
 
+from chemsuite.apps.table.macros import edits
 from chemsuite.apps.table.macros.columns import follow
-from chemsuite.apps.table.macros.model import Macro, Step
+from chemsuite.apps.table.macros.model import Macro, MacroError, Step
 from chemsuite.ui.shell.jobs import CANCELLED, FAILED, Job
 from chemsuite.ui.widgets.dialogs import ToolDialog, Unfit
 
 from ..tools import Tool, ToolContext
+from . import filters
 
 if TYPE_CHECKING:
     from ..main_window import MainWindow
@@ -83,6 +86,7 @@ class MacroRunner(QObject):
         self._at = first
         self._lost = set(lost)  # recorded columns that this run's steps did not write
         self._before: set[str] = set()
+        self._made: dict[str, str] | None = None  # what an edit's columns are called here
         self._jobs: list[Job] = []
         self._dialog: ToolDialog | None = None
         self._unwatch: Callable[[], None] | None = None
@@ -134,13 +138,14 @@ class MacroRunner(QObject):
             return
         self.stepStarted.emit(self._at)
         self._before = set(self._workspace.table.column_names)
+        self._made = None
         self._jobs = []
         self._unwatch = self.window.jobs.watch(self._started)
         problem = "The step could not be run; the Log has the details."
         try:
             self._run(steps[self._at])
             problem = ""
-        except Unfit as err:
+        except (Unfit, MacroError) as err:
             problem = str(err)
         finally:  # an unexpected error is reported by the window, and still ends the run
             if problem:
@@ -148,9 +153,6 @@ class MacroRunner(QObject):
         self._later(self._check)
 
     def _run(self, step: Step) -> None:
-        tool = self._find_tool(step.tool_id)
-        if tool is None or tool.dialog is None:
-            raise Unfit("This version of chemsuite has no such step.")
         table = self._workspace.table
         for name in step.inputs:
             if name in self._lost:
@@ -158,6 +160,15 @@ class MacroRunner(QObject):
             here = self.names.get(name, name)
             if here not in table:
                 raise Unfit(f"There is no column named “{here}”.")
+        if step.kind == filters.FILTERS:
+            filters.apply(self.window, step, self.names)
+            return
+        if not step.tool_id:
+            self._made = edits.apply(table, step, self.names)
+            return
+        tool = self._find_tool(step.tool_id)
+        if tool is None or tool.dialog is None:
+            raise Unfit("This version of chemsuite has no such step.")
         unavailable = tool.unavailable(table)
         if unavailable:
             raise Unfit(f"{unavailable}.")
@@ -187,8 +198,13 @@ class MacroRunner(QObject):
             self._end(STOPPED)
             return
         step = self.macro.steps[self._at]
-        written = [n for n in self._workspace.table.column_names if n not in self._before]
-        names, lost = follow(step.outputs, written)
+        if step.kind == filters.FILTERS:
+            filters.settle(self.window)
+        if self._made is not None:
+            names, lost = self._made, set[str]()
+        else:
+            written = [n for n in self._workspace.table.column_names if n not in self._before]
+            names, lost = follow(step.outputs, written)
         self.names.update(names)
         self._lost = (self._lost - set(names)) | lost
         self._finish_step()

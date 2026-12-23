@@ -38,6 +38,7 @@ from chemsuite.ui.shell.look import error_color
 from chemsuite.ui.shell.settings_hub import config_folder, settings_hub
 from chemsuite.ui.widgets.dialogs import ToolDialog
 
+from ..column_dialogs import COLUMN_TOOLS
 from ..tools import Tool
 from .recorder import Recorder
 from .run_dialog import RunMacroDialog, missing
@@ -337,7 +338,8 @@ class Macros(QObject):
     def _tool(tool_id: str) -> Tool | None:
         from ..main_window import registered_tools
 
-        return next((tool for tool in registered_tools() if tool.id == tool_id), None)
+        tools = (*registered_tools(), *COLUMN_TOOLS)
+        return next((tool for tool in tools if tool.id == tool_id), None)
 
     def _go(self, runner: MacroRunner) -> None:
         if self.runner is not None or self.recorder.active:

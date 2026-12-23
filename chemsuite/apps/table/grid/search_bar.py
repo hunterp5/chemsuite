@@ -33,7 +33,10 @@ clock button lists the last searches (saved with the document).
 
 from __future__ import annotations
 
+import contextlib
 import re
+from collections.abc import Mapping
+from typing import Any
 
 import numpy as np
 from PySide6.QtCore import QEvent, Qt, QTimer, Signal
@@ -53,7 +56,7 @@ from chemsuite.apps.table.model.table import Changed, Table
 from chemsuite.apps.table.model.table import events as ev
 from chemsuite.apps.table.model.table.columns import REACTION, STRUCTURE
 from chemsuite.apps.table.model.table.filters import OidFilter, SearchFilter
-from chemsuite.apps.table.model.table.search import Query, parse_terms
+from chemsuite.apps.table.model.table.search import Query, parse_terms, rename_columns
 from chemsuite.ui.shell.look import invalid_edge
 
 FILTER_KEY = "search"
@@ -269,6 +272,33 @@ class SearchBar(QWidget):
             return None
         return SearchFilter(query, column=self.column_name(), terms=terms)
 
+    def applied(self) -> dict[str, Any] | None:
+        """The search the table is filtered by, as plain JSON (None without one)."""
+        if FILTER_KEY not in self.table.filters:
+            return None
+        query = self.query()
+        return {
+            "column": self.column_name(),
+            "text": query.text,
+            "mode": query.mode,
+            "case": query.case_sensitive,
+        }
+
+    def set_applied(self, search: Mapping[str, Any] | None) -> None:
+        """Search as :meth:`applied` gave it, at once, with the bar open (None: no search)."""
+        if search is None:
+            if FILTER_KEY in self.table.filters or self.edit.text():
+                self.dismiss()
+            return
+        self.edit.clear()  # each change below searches at once: for nothing, until the text is in
+        self.case.setChecked(bool(search.get("case", False)))
+        self.whole.setChecked(search["mode"] == "whole")
+        self.regex.setChecked(search["mode"] == "regex")
+        self.set_column(search["column"])
+        self.edit.setText(search["text"])
+        self.open()
+        self.apply_now()
+
     def structure_query(self) -> StructureQuery:
         return StructureQuery(self.edit.text().strip(), "substructure")
 
@@ -397,6 +427,20 @@ class SearchBar(QWidget):
             if current in renamed:
                 self.column.setItemData(self.column.currentIndex(), renamed[current])
             self.fill_columns()
+            if renamed:
+                self._rename_in_text(renamed)
+
+    def _rename_in_text(self, renamed: Mapping[str, str]) -> None:
+        """The filter followed the renamed columns its text names: so does the text."""
+        flt = self.table.filters.get(FILTER_KEY)
+        if not isinstance(flt, SearchFilter) or flt.terms is None:
+            return
+        with contextlib.suppress(ValueError):  # a name with a quote cannot be typed here
+            text = rename_columns(self.edit.text(), renamed)
+            if text != self.edit.text():
+                self.edit.blockSignals(True)
+                self.edit.setText(text)
+                self.edit.blockSignals(False)
 
     # -- opening and closing ----------------------------------------------------------------
     @property

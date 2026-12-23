@@ -87,7 +87,7 @@ from ..grid.structure_copy import REACTION_FORMATS, copy_reactions, copy_structu
 from ..grid.structure_search import StructureSearcher
 from ..grid.table_view import TableView
 from ..widgets.structure_clipboard import copy_structure
-from . import dock_layout, file_actions, menu_corner, session
+from . import column_dialogs, dock_layout, file_actions, menu_corner, session
 from .dock_layout import LAYOUT_KEY
 from .macros.menu import Macros
 from .panels import DocumentPanels
@@ -919,36 +919,10 @@ class MainWindow(QMainWindow):
         return self.workspace.model.column_name(current.column()) if current.isValid() else None
 
     def split_column(self, name: str | None = None) -> SplitColumnDialog | None:
-        workspace = self.workspace
-        if not workspace.table.column_names:
-            self.statusBar().showMessage("The table has no columns", 4000)
-            return None
-        dialog = SplitColumnDialog(
-            workspace.table, workspace.selection, name or self._current_column(), self
-        )
-        dialog.accepted.connect(
-            lambda: self.statusBar().showMessage(
-                f"Added {plural(len(dialog.result_names), 'column')}", 4000
-            )
-        )
-        dialog.finished.connect(lambda _r: dialog.deleteLater())
-        dialog.open()
-        return dialog
+        return column_dialogs.split_column(self, name)
 
     def join_columns(self, names: list[str] | None = None) -> JoinColumnsDialog | None:
-        workspace = self.workspace
-        if len(workspace.table.column_names) < 2:
-            self.statusBar().showMessage("Joining needs at least two columns", 4000)
-            return None
-        if not names or len(names) < 2:
-            names = self.view.selected_column_names() or names
-        dialog = JoinColumnsDialog(workspace.table, workspace.selection, list(names or []), self)
-        dialog.accepted.connect(
-            lambda: self.statusBar().showMessage(f"Added column {dialog.result_name}", 4000)
-        )
-        dialog.finished.connect(lambda _r: dialog.deleteLater())
-        dialog.open()
-        return dialog
+        return column_dialogs.join_columns(self, names)
 
     # -- structures --------------------------------------------------------------------------
     def _structure_cell(self) -> tuple[int, str] | None:

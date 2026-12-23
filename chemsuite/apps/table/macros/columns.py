@@ -21,7 +21,7 @@ import re
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 
-from .model import Step
+from .model import ANY, Step
 
 _NUMBER = re.compile(r" \(\d+\)$")
 
@@ -33,15 +33,16 @@ def base(name: str) -> str:
 
 def needed(steps: Iterable[Step]) -> dict[str, str]:
     """``{column: kind}`` the table must have before the steps run: what they use that no
-    earlier step writes. Steps turned off neither need nor write anything."""
+    earlier step writes. Steps turned off neither need nor write anything. A column one step
+    takes as any kind and a later one as a number must be a number."""
     wanted: dict[str, str] = {}
     written: set[str] = set()
     for step in steps:
         if not step.enabled:
             continue
         for name, kind in step.inputs.items():
-            if name not in written:
-                wanted.setdefault(name, kind)
+            if name not in written and wanted.get(name, ANY) == ANY:
+                wanted[name] = kind
         written.update(step.outputs)
     return wanted
 

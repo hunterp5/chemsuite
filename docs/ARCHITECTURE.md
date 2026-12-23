@@ -34,7 +34,8 @@ is beside it, and there only because two of them use it.
     `csd.py`, loading and saving files, lists, selection, drawing cells) and one package per
     subject (`analysis`, `descriptors`, `plotdata`, `sar`, `qsar`, `generate`, `retro`, …).
   - `macros` (without Qt): a macro and its steps as JSON, which columns it needs, the user's
-    library. `document/macros` records and runs them.
+    library, and the table edits it can hold (`edits.py`, read from the operations an undo step
+    keeps). `document/macros` records and runs them.
   - With Qt, lowest first (`TABLE_LAYERS`): `widgets`; `sketcher`, `plots` and `browser` (the
     Structure Viewer panel); `grid` (the table view and model, column actions, search and
     filters); `document` (the table window: main window, session, `ToolContext`, panels and docks,

@@ -22,7 +22,7 @@ from collections.abc import Callable, Mapping
 from PySide6.QtWidgets import QComboBox, QWidget
 
 from chemsuite.apps.table.macros.columns import needed
-from chemsuite.apps.table.macros.model import Macro
+from chemsuite.apps.table.macros.model import ANY, Macro
 from chemsuite.apps.table.model.table import Table
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import ToolDialog
@@ -33,8 +33,13 @@ def missing(macro: Macro, table: Table) -> dict[str, str]:
     return {
         name: kind
         for name, kind in needed(macro.steps).items()
-        if name not in table or table.kind(name) != kind
+        if name not in table or kind not in (ANY, table.kind(name))
     }
+
+
+def _kind(kind: str) -> str:
+    """*kind* before the word "column"."""
+    return "" if kind == ANY else f"{kind} "
 
 
 class RunMacroDialog(ToolDialog):
@@ -57,17 +62,18 @@ class RunMacroDialog(ToolDialog):
         for name, kind in self.wanted.items():
             box = QComboBox()
             box.setPlaceholderText("Choose a column")
-            box.addItems([n for n in table.column_names if table.kind(n) == kind])
+            box.addItems([n for n in table.column_names if kind in (ANY, table.kind(n))])
             box.setCurrentIndex(-1)  # never a guess: the wrong column would run without a word
             box.currentIndexChanged.connect(lambda _i: self.refresh())
-            section.row(name, box, help=f"The {kind} column to use for “{name}”.")
+            section.row(name, box, help=f"The {_kind(kind)}column to use for “{name}”.")
             self.boxes[name] = box
         self.refresh()
 
     def problem(self) -> str:
         for name, box in self.boxes.items():
             if not box.count():
-                return f"“{name}” needs a {self.wanted[name]} column, and this table has none."
+                kind = _kind(self.wanted[name])
+                return f"“{name}” needs a {kind}column, and this table has none."
         if any(box.currentIndex() < 0 for box in self.boxes.values()):
             return "Choose a column for each."
         return ""

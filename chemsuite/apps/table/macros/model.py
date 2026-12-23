@@ -34,6 +34,8 @@ VERSION = 1
 MAX_BYTES = 5 * 1024 * 1024
 #: what a tool's step kind starts with, before the tool's id
 TOOL = "tool."
+#: an input's kind when a column of any kind will do (deleting it, sorting by it)
+ANY = "any"
 
 
 class MacroError(ValueError):

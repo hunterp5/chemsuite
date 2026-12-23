@@ -192,6 +192,11 @@ class FilterPanel(QWidget):
     def card_states(self) -> list[dict]:
         return [card.state() for card in self._cards]
 
+    def active_states(self) -> list[dict]:
+        """The states of the cards the table is filtered by just now."""
+        filters = self.table.filters
+        return [card.state() for card, key in self._cards.items() if key in filters]
+
     def load_cards(self, states: list[Any]) -> int:
         """Replace the cards with saved ones; returns how many could not be restored."""
         skipped = 0

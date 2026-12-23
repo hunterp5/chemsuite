@@ -13,12 +13,16 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Recording a macro: the tool dialogs the user runs, in order, with what each one wrote.
+"""Recording a macro: the tool dialogs the user runs, the columns they change and the filters and
+sorting they set, in order, with what each step wrote.
 
 A dialog's settings are taken as OK is pressed; the columns it wrote are known when its jobs end,
 each edit being traced to the job whose result makes it (``JobHost.applying``). A step that is
 undone, fails, or is cancelled before it writes anything is left out. An edit that cannot be
 replayed is kept by name, so the user is told and not left to find out.
+
+Filters and sorting are not edits: what counts is how they stand when the next step runs. So a
+run of changes becomes one step, taken just before the next one or at the end.
 """
 
 from __future__ import annotations
@@ -28,8 +32,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING
 
+import numpy as np
 from PySide6.QtCore import QObject, QTimer, Signal
 
+from chemsuite.apps.table.macros import edits
 from chemsuite.apps.table.macros.model import TOOL, Step
 from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.model.table import events as ev
@@ -38,6 +44,7 @@ from chemsuite.ui.shell.jobs import CANCELLED, FAILED, Job
 from chemsuite.ui.widgets.dialogs import ToolDialog
 
 from ..tools import Tool
+from . import filters
 
 if TYPE_CHECKING:
     from ..main_window import MainWindow
@@ -70,6 +77,31 @@ class Entry:
         return None if self.step is None else replace(self.step, outputs=tuple(self.outputs))
 
 
+@dataclass(frozen=True)
+class Shown:
+    """Which rows are shown and in what order: the steps that would set it."""
+
+    filters: Step
+    sort: Step
+    #: a filter on that no other table can have, named ("" with none)
+    unrepeatable: str
+
+
+def _without_repeats(steps: list[Step]) -> list[Step]:
+    """*steps* without the filters and sorts that are replaced before anything uses them."""
+    kept: list[Step] = []
+    replaced: set[str] = set()
+    for step in reversed(steps):
+        if step.kind not in (filters.FILTERS, edits.SORT):
+            replaced.clear()
+        elif step.kind in replaced:
+            continue
+        else:
+            replaced.add(step.kind)
+        kept.append(step)
+    return kept[::-1]
+
+
 class Recorder(QObject):
     changed = Signal()
     #: stopped, and every step's results are in
@@ -85,18 +117,30 @@ class Recorder(QObject):
         self._table: Table | None = None
         self._seen: weakref.WeakSet[Command] = weakref.WeakSet()
         self._stop: list[Callable[[], None]] = []
+        #: how the rows were shown as of the last step; None until a document just opened is ready
+        self._shown: Shown | None = None
+        # as the table was before the change being made
+        self._shown_before: Shown | None = None
+        self._rows_before: np.ndarray | None = None
 
     # -- what was recorded -----------------------------------------------------------------------
     def steps(self) -> list[Step]:
-        steps = (entry.finished_step() for entry in self._entries if entry.counts)
-        return [step for step in steps if step is not None]
+        steps = (entry.finished_step() for entry in self._all() if entry.counts)
+        return _without_repeats([step for step in steps if step is not None])
 
     def not_recorded(self) -> list[str]:
-        return [entry.title for entry in self._entries if entry.counts and entry.step is None]
+        return [entry.title for entry in self._all() if entry.counts and entry.step is None]
+
+    def _all(self) -> list[Entry]:
+        """The entries, with the filters and sorting set since the last one."""
+        if not self.active or self.stopping:
+            return self._entries
+        return [*self._entries, *self._newly_shown(self._look())]
 
     # -- start and stop --------------------------------------------------------------------------
     def start(self) -> None:
         self._entries = []
+        self._shown = self._look()
         self.resume()
 
     def resume(self) -> None:
@@ -107,6 +151,7 @@ class Recorder(QObject):
 
     def stop(self) -> None:
         """Take no more steps; ``finished`` follows once the running ones have ended."""
+        self._take_shown(self._look())
         self.stopping = True
         self.changed.emit()
         self._settle()
@@ -121,7 +166,14 @@ class Recorder(QObject):
         """The window shows *table* now (a file opened in it): go on recording there."""
         self._table = table
         if self.active:
+            self._shown = None
             self._listen()
+            QTimer.singleShot(0, self, self._document_ready)
+
+    def _document_ready(self) -> None:
+        """The filters saved with the document are on: they are not the user's steps."""
+        if self.active and self._shown is None:
+            self._shown = self._look()
 
     def _listen(self) -> None:
         self._deafen()
@@ -136,6 +188,46 @@ class Recorder(QObject):
         while self._stop:
             self._stop.pop()()
 
+    # -- which rows are shown --------------------------------------------------------------------
+    def _look(self) -> Shown:
+        table = self.window.workspace.table
+        return Shown(
+            filters.read(self.window), edits.sort_step(table), filters.unrepeatable(self.window)
+        )
+
+    def _newly_shown(self, now: Shown) -> list[Entry]:
+        """What was done to get from the last step's rows to *now*."""
+        last = self._shown
+        if last is None:
+            return []
+        found = []
+        new = now.unrepeatable != last.unrepeatable
+        if now.filters.settings != last.filters.settings or (new and not now.unrepeatable):
+            found.append(Entry(now.filters.title, now.filters))
+        if new and now.unrepeatable:
+            found.append(Entry(now.unrepeatable))
+        if now.sort.settings != last.sort.settings:
+            found.append(Entry(now.sort.title, now.sort))
+        return found
+
+    def _take_shown(self, now: Shown) -> None:
+        self._entries += self._newly_shown(now)
+        if self._shown is not None:
+            self._shown = now
+
+    def _follow_shown(self, before: Shown, after: Shown) -> None:
+        """A step or its undoing changed how the rows are shown (a search that sorts by its
+        score, a renamed column): running it again does so too, so it is no step of its own."""
+        last = self._shown
+        if last is None:
+            return
+        same = last.filters.settings == before.filters.settings
+        self._shown = Shown(
+            after.filters if same else last.filters,
+            after.sort if last.sort.settings == before.sort.settings else last.sort,
+            after.unrepeatable if last.unrepeatable == before.unrepeatable else last.unrepeatable,
+        )
+
     # -- what happens ----------------------------------------------------------------------------
     def watch(self, tool: Tool, dialog: ToolDialog) -> None:
         """Record *dialog*'s runs, if it is still open when recording starts."""
@@ -145,6 +237,7 @@ class Recorder(QObject):
     def _about_to_run(self, tool: Tool, dialog: ToolDialog) -> None:
         if not self.active or self.stopping:
             return
+        self._take_shown(self._look())
         entry = Entry(tool.title.rstrip("…"))
         if tool.dialog is not None and dialog.recorded:
             found = dialog.capture()
@@ -189,29 +282,54 @@ class Recorder(QObject):
             self.finished.emit()
 
     def _on_table(self, event: ev.TableEvent) -> None:
-        if not isinstance(event, ev.Changed) or self._table is None:
+        table = self._table
+        if table is None or self.window.workspace.table is not table:
             return
-        history = self._table.history
+        if isinstance(event, ev.AboutToChange):
+            self._shown_before = self._look()
+            self._rows_before = table.visible_oids() if table.filters else None
+            return
+        before = self._shown_before
+        history = table.history
         for entry in self._entries:
             first = entry.commands[0]() if entry.commands else None
             applied = history.applied(first) if first is not None else None
             if applied is not None:  # None: dropped from the history, so it stays as it was
                 entry.undone = not applied
         fresh = [command for command in history.commands() if command not in self._seen]
+        owner = self._owner()
         if fresh:
             self._seen.update(fresh)
-            self._edited(fresh, event)
+            if owner is None and before is not None and not self.stopping:
+                self._take_shown(before)
+            self._edited(owner, fresh, event)
+        edited = any(not isinstance(change, ev.ViewChanged) for change in event.changes)
+        if before is not None and (edited or owner is not None):
+            self._follow_shown(before, self._look())
         self.changed.emit()
 
-    def _edited(self, commands: list[Command], event: ev.Changed) -> None:
-        owner = self._owner()
+    def _edited(self, owner: Entry | None, commands: list[Command], event: ev.Changed) -> None:
         if owner is None:
-            if self.stopping:
-                return
-            owner = Entry(commands[-1].label)
-            self._entries.append(owner)
+            if not self.stopping:
+                self._entries += [self._by_hand(command) for command in commands]
+            return
         owner.commands += [weakref.ref(command) for command in commands]
         owner.outputs += [c.name for c in event.changes if isinstance(c, ev.ColumnInserted)]
+
+    def _by_hand(self, command: Command) -> Entry:
+        """An edit made in the table itself; a job's of no recorded step is only named."""
+        assert self._table is not None
+        step = None
+        if self.window.jobs.applying is None:
+            step = edits.step_of(command, self._table, self._rows_before)
+        if step is not None and step.kind == edits.DELETE_SHOWN:
+            shown = self._shown_before
+            if shown is None or shown.unrepeatable:
+                step = None  # another table would show, and lose, other rows
+        entry = Entry(command.label if step is None else step.title, step)
+        entry.commands = [weakref.ref(command)]
+        entry.outputs = [] if step is None else list(step.outputs)
+        return entry
 
 
 __all__ = ["Entry", "Recorder"]
