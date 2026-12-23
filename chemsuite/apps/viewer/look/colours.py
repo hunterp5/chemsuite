@@ -134,7 +134,8 @@ def conservation_grade(scores: np.ndarray) -> np.ndarray:
 #: the schemes that run along three colors: a low value's, the middle's and a high value's
 RAMPS = {
     B_FACTOR: np.array([rgb(0x3B6FD4), (1, 1, 1), rgb(0xD6453D)], np.float32),
-    HYDROPHOBICITY: np.array([rgb(0x2A9D8F), (1, 1, 1), rgb(0xE07A2E)], np.float32),
+    # polar purple, hydrophobic green
+    HYDROPHOBICITY: np.array([rgb(0xAA55FF), (1, 1, 1), rgb(0x00FF00)], np.float32),
 }
 
 

@@ -2675,7 +2675,8 @@ aligned.
     above, **Electrostatics** (below), or **Single Color…**. **Style:** **Solid**, **Mesh**
     (its wire frame) or **Dots**. **Transparency:** opaque to 80%.
   - **The legend** under **Color** says what the first chosen surface's colors mean: a gradient
-    with the values at its ends and middle (hydrophobicity on Kyte and Doolittle's scale,
+    with the values at its ends and middle (hydrophobicity on Kyte and Doolittle's scale, from purple for polar through white to
+    green for hydrophobic,
     B-factor, electrostatics), or a swatch for each chain, element, residue kind, secondary
     structure or confidence band the surface has. Click a color to change it; the chosen
     surfaces colored the same way all take it, and the atoms and cartoon keep theirs.
