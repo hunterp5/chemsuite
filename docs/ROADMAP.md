@@ -35,17 +35,15 @@ for IT, and a release smoke test on each OS. Two programs ship now, not one: `ch
 
 ## 2. Suite structure
 
-Reviewed 2026-12-23, agreed as the order of work. It spans both applications and the code they
-share, so it sits here rather than on either list.
+Reviewed 2026-12-23. It spans both applications and the code they share, so it sits here rather
+than on either list. The import cycle, the viewer's layer test and the renames are done
+(2026-12-23). Next:
 
-1. **Renames**: `table/document/tools.py` → `tool_api.py`, `table/document/workspace.py` →
-   `open_document.py`, `viewer/chem` → `viewer/ligands`, and `viewer/commands/tool.py` split into
-   `window.py`, `open_panes.py` and `structures.py`. Move modules with `scripts/move_modules.py`.
-2. **`table/analysis` split** into `statistics`, `chemspace`, `reactions`, `structures` and
-   `column_math`, with `fingerprints.py` to `descriptors`.
+- **`table/analysis` split** into `statistics`, `chemspace`, `reactions`, `structures` and
+  `column_math`, with `fingerprints.py` to `descriptors`. Move modules with
+  `scripts/move_modules.py`.
 
-Later: group the 46 files of `viewer/ui`. The viewer's `density` ↔ `look` import cycle was the
-first step and is done (2026-12-23), with a layer test for the viewer's engine beside it.
+Later: group the 46 files of `viewer/ui`.
 
 ## 3. External validation
 
