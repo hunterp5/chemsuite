@@ -66,7 +66,7 @@ RMSD is **0.000 Å** on all five, and "moved" — the furthest any atom travels 
 the matcher returns — is 0.000 Å as well, so the answer is the identity and not a lucky
 realignment. Every required feature is met; the shortfall in the score is exactly the optional
 features above, which no perception of that ligand could meet. The same run over the nine
-committed test complexes (`tests/apps/viewer/pharmacophore/test_match.py`, which holds gate 1 as a test)
+committed test complexes (`tests/chem/pharmacophore/test_match.py`, which holds gate 1 as a test)
 gives RMSD 0.000 Å on all nine, with scores 0.600 to 1.000.
 
 Two more things that run measured, which the tests now hold:

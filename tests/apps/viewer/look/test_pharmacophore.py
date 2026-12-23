@@ -30,7 +30,7 @@ from chemsuite.apps.viewer.look.pharmacophore import (
     drawn,
 )
 from chemsuite.apps.viewer.look.scene import SELECTED
-from chemsuite.apps.viewer.pharmacophore.model import (
+from chemsuite.chem.pharmacophore.model import (
     ACCEPTOR,
     COLORS,
     HYDROPHOBE,
@@ -119,7 +119,7 @@ def test_a_pharmacophore_is_drawn_as_spheres_and_a_cone_owned_by_no_atom() -> No
 def test_a_feature_whose_direction_is_switched_off_keeps_its_sphere_and_loses_its_cone() -> None:
     from dataclasses import replace
 
-    from chemsuite.apps.viewer.pharmacophore.model import ANY_DIRECTION
+    from chemsuite.chem.pharmacophore.model import ANY_DIRECTION
 
     with_cone, _ = drawn([Shown("h1", HYPOTHESIS)])
     off = replace(HYPOTHESIS, features=(

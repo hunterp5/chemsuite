@@ -15,12 +15,12 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """The pharmacophores a document keeps, each in one protein's frame.
 
-A hypothesis (:mod:`chemsuite.apps.viewer.pharmacophore.model`) is worked out in a pocket, so it
+A hypothesis (:mod:`chemsuite.chem.pharmacophore.model`) is worked out in a pocket, so it
 belongs to the protein whose coordinates it was built in: :class:`Kept` is one hypothesis, its
 protein, the id it is known by (``h1``, ``h2``, … as the alignments use ``a1``) and what is drawn of
 it — the whole hypothesis shown or hidden, and single features hidden within it. Hiding is kept with
 the document, so the pocket looks on reopening as it was left, and it is not
-:attr:`~chemsuite.apps.viewer.pharmacophore.model.Feature.disabled`, which takes a feature out of
+:attr:`~chemsuite.chem.pharmacophore.model.Feature.disabled`, which takes a feature out of
 *matching* as well.
 
 They are saved under ``pharmacophores`` of the protein workspace's state, a list in the order
@@ -39,7 +39,7 @@ from typing import Any
 
 import numpy as np
 
-from chemsuite.apps.viewer.pharmacophore.model import VERSION, Feature, Hypothesis
+from chemsuite.chem.pharmacophore.model import VERSION, Feature, Hypothesis
 
 from .events import Event
 

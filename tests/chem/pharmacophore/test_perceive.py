@@ -22,10 +22,9 @@ import pytest
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
-from chemsuite.apps.viewer.pharmacophore import model as m
-from chemsuite.apps.viewer.pharmacophore import perceive
-
-from .conftest import embedded
+from chemsuite.chem.pharmacophore import model as m
+from chemsuite.chem.pharmacophore import perceive
+from tests.apps.viewer.pharmacophore.conftest import embedded
 
 
 def _kinds(mol: Chem.Mol) -> dict[str, int]:
@@ -148,3 +147,71 @@ def test_part_of_a_ligand_gives_the_features_wholly_inside_it() -> None:
     short = perceive.within(mol, set(ring) - {ring[0]})  # a ring short of one atom is no ring
     assert all(f.kind != m.RING for f in short.features)
     assert perceive.within(mol, ()).features == ()
+
+
+def test_counts_need_no_conformer_and_agree_with_what_a_probe_offers() -> None:
+    """The cheap count a library screen filters by is the matching perception with the
+    coordinates left out: exactly what :func:`probe` goes on to place, so the screen can never
+    drop a molecule the matcher would hit."""
+    for smiles in ("c1ccccc1O", "CC(=O)Oc1ccccc1C(=O)O", "NCCc1ccc(O)c(O)c1", "Clc1ccc(Br)cc1",
+                   "c1ccncc1", "CN1C=NC2=C1C(=O)N(C)C(=O)N2C",
+                   "NS(=O)(=O)c1ccc(Nc2nccc(-c3cnc4ccccn34)n2)cc1"):  # fmt: skip
+        flat = Chem.MolFromSmiles(smiles)
+        assert not flat.GetNumConformers()
+        assert perceive.counts(flat) == _counts_of(perceive.probe(embedded(smiles))), smiles
+
+
+def _counts_of(features) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for feature in features:
+        out[feature.kind] = out.get(feature.kind, 0) + 1
+    return out
+
+
+def test_a_probe_puts_a_hydrophobe_on_an_aromatic_ring_that_has_none() -> None:
+    """The SMARTS call only an all-carbon ring hydrophobic; other programs sum their atoms'
+    hydrophobicity and call a heteroaromatic ring hydrophobic too, so a hypothesis of theirs puts
+    a hydrophobe there. A molecule being matched offers one (the user's call, 2026-12-23)."""
+    pyridine = embedded("c1ccncc1")
+    assert _kinds(pyridine).get(m.HYDROPHOBE, 0) == 0  # none perceived for a hypothesis
+    probed = _counts_of(perceive.probe(pyridine))
+    assert probed[m.HYDROPHOBE] == 1 and probed[m.RING] == 1
+    added = [f for f in perceive.probe(pyridine) if f.origin == perceive.AROMATIC_RING]
+    ring = _of(pyridine, m.RING)[0]
+    assert len(added) == 1
+    assert added[0].center == pytest.approx(ring.center, abs=1e-9)  # at the ring's own center
+    assert added[0].direction is None  # a hydrophobe points nowhere
+
+
+def test_a_ring_that_is_already_hydrophobic_gains_nothing() -> None:
+    """Benzene's ring is a hydrophobe by the SMARTS, so a probe does not count it twice."""
+    benzene = embedded("c1ccccc1")
+    assert _counts_of(perceive.probe(benzene)) == {m.RING: 1, m.HYDROPHOBE: 1}
+    assert all(f.origin != perceive.AROMATIC_RING for f in perceive.probe(benzene))
+
+
+def test_what_a_hypothesis_is_built_from_is_not_what_a_probe_offers() -> None:
+    """H1's hypotheses are unchanged: the extra hydrophobe is only ever on the matched side."""
+    caffeine = embedded("CN1C=NC2=C1C(=O)N(C)C(=O)N2C")
+    assert perceive.hypothesis(caffeine).features == perceive.perceive(caffeine)
+    assert len(perceive.probe(caffeine)) > len(perceive.perceive(caffeine))
+
+
+def test_counting_a_molecule_without_a_conformer_is_cheap_and_whole() -> None:
+    flat = Chem.MolFromSmiles("c1ccccc1")
+    assert perceive.counts(flat) == {m.RING: 1, m.HYDROPHOBE: 1}
+    assert perceive.counts(Chem.MolFromSmiles("CCO")) == {m.DONOR: 1, m.ACCEPTOR: 1, m.METAL: 1}
+    assert perceive.counts(Chem.MolFromSmiles("CC(=O)[O-]")) == {
+        m.ACCEPTOR: 2,
+        m.NEGATIVE: 1,
+        m.METAL: 2,
+    }
+
+
+def test_hydrogens_do_not_change_what_is_counted() -> None:
+    """Perception matches on the hydrogen-suppressed copy, so a molecule counts the same spelled
+    either way — which is what lets a library file be counted as it is read."""
+    smiles = "CC(=O)Nc1ccc(O)cc1"
+    assert perceive.counts(Chem.MolFromSmiles(smiles)) == perceive.counts(
+        Chem.AddHs(Chem.MolFromSmiles(smiles))
+    )

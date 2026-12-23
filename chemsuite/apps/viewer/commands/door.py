@@ -30,7 +30,7 @@ from chemsuite.bridge.front import let_come_forward
 from chemsuite.bridge.link import BridgeClosed, Link
 from chemsuite.bridge.local_socket import Listener
 from chemsuite.bridge.meeting import Starting
-from chemsuite.bridge.protocols import LigandRef, ViewerBridge
+from chemsuite.bridge.protocols import LigandRef, PharmRef, ViewerBridge
 from chemsuite.bridge.remote import FORWARD, OPEN, SESSION, RemoteTable, viewer_calls
 from chemsuite.core import suite
 from chemsuite.core.jobs import children
@@ -43,7 +43,8 @@ log = logging.getLogger(__name__)
 
 
 class HostLigands(ViewerBridge):
-    """The ligands of a viewer that is a program of its own."""
+    """What a viewer that is a program of its own lets a table read: its ligands, and the
+    pharmacophores its document keeps (which the table screens its rows by, H9)."""
 
     def __init__(self, host: ViewerHost) -> None:
         self._host = host
@@ -62,6 +63,16 @@ class HostLigands(ViewerBridge):
         ccd = CcdCache(self._host.cache_folder("ccd"), offline=True)
         found = mol_in(self._host.store.assets, LigandRef(protein, "", label), ccd)
         return mol_to_blob(found) if found is not None else None
+
+    def pharmacophore_refs(self) -> list[PharmRef]:
+        from .viewer_pharmacophores import refs_in
+
+        return refs_in(self._host.workspace.pharmacophores, self._host.store.assets)
+
+    def pharmacophore(self, protein: str, id: str) -> str | None:
+        from .viewer_pharmacophores import json_in
+
+        return json_in(self._host.workspace.pharmacophores, protein, id)
 
 
 class Door:

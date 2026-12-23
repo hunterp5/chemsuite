@@ -3,6 +3,9 @@
 Plan approved 2026-12-01. ROADMAP §7a 2 ("protein pharmacophores") and §6 Tier 2 ("3D
 pharmacophore screen"), which `docs/SIMILARITY_PLAN.md` deferred. Phases are named H0 to H6
 (H for hypothesis), which keeps them apart from Prepare's P phases and Alignment's A phases.
+**The table and library screen, left out of H0–H6 as "the next project", was planned on
+2026-12-23 and continues the same lettering as H7 to H11** ("The screen: a pharmacophore applied
+to a table" below).
 
 **Status (2026-12-08):** H0, H1 ([pharmacophore/h1-review.md](pharmacophore/h1-review.md)),
 H2, H3 and **H4 done**: the Qt-free engine is in with 52 tests, a pharmacophore is kept with the
@@ -203,7 +206,10 @@ the speed of RDKit's Pharm3D; apo-pocket methods; Pharmit's exclusion-sphere JSO
   4. **speed:** conformers matched per second per core, against G3PS's published ratios.
 - The licence decisions go in CLAUDE.md "Decided".
 
-### H1: the Qt-free engine, `chemsuite/apps/viewer/pharmacophore/`
+### H1: the Qt-free engine, `chemsuite/chem/pharmacophore/`
+(`chemsuite/apps/viewer/pharmacophore/` when it was built; it became shared chemistry in H7,
+2026-12-23, when the table came to screen by it, and `receptor.py` and `annotate.py` — the parts
+that read a protein structure — stayed behind.)
 - `model.py`: `Feature` (type, centre, tolerance, optional direction and angle, weight,
   optional, disabled, provenance), `Exclusion` (centre, radius), `Hypothesis` (name, features,
   exclusions, how it was made, what it came from), versioned `to_json`/`from_json`.
@@ -221,7 +227,7 @@ the speed of RDKit's Pharm3D; apo-pocket methods; Pharmit's exclusion-sphere JSO
   alignment, and partial matching (match *n* of *m*, features marked optional). Returns the
   transform, the feature pairing and the fit score.
 - `score.py`: the fit score (ours, documented where defined) and the enrichment metrics.
-- Tests mirror the code in `tests/apps/viewer/pharmacophore/`; the package joins the Qt-free list in
+- Tests mirror the code (`tests/chem/pharmacophore/` since H7); the package joins the Qt-free list in
   `tests/test_import_boundaries.py`.
 
 ### H2: kept with the document, listed and drawn
@@ -304,7 +310,7 @@ The plan's own table above was incomplete in ways that mattered, and that file s
 
 Where it differs from the bullets above:
 
-- **`chemsuite/apps/viewer/pharmacophore/formats/`** is a subpackage, not two loose modules: `ph4.py`,
+- **`chemsuite/chem/pharmacophore/formats/`** is a subpackage, not two loose modules: `ph4.py`,
   `pml.py` and an `__init__.py` that dispatches on the suffix, holds the file-dialog filters and
   writes LF-only through `chemsuite.chem.io.formats.atomic_write` (the viewer's own
   `protein_io.write_text` has no `newline=`, so it writes CRLF on Windows).
@@ -385,9 +391,104 @@ proteins' ligands, or rows aligned by Superpose), PharmaGist-style: pivot alignm
 common-feature consensus. It ships only if it clears H0's gates; otherwise the numbers are
 reported and it is deferred.
 
-**Not in this plan:** the table and library screen (the next project), apo-pocket hot spots
-(their own research first), Phase `.phypo` and Catalyst `.chm` writers, Pharmit JSON, dragging
-features in 3D.
+**Not in H0–H6:** the table and library screen (H7–H11 below, planned 2026-12-23), apo-pocket
+hot spots (their own research first), Phase `.phypo` and Catalyst `.chm` writers, Pharmit JSON,
+dragging features in 3D.
+
+## The screen: a pharmacophore applied to a table (H7–H11, planned 2026-12-23)
+
+H0–H6 give a chemist a hypothesis in the pocket and nothing to do with it to a table of
+compounds. The screen is that: **Chemistry ▸ Similarity ▸ Pharmacophore ▸ 3D Screen…**, the place
+ROADMAP §6 Tier 2 has been holding for it beside Gobbi 2D. It also closes H0's **gates 2 and 3**,
+which stayed open because both need exactly this screen (CDPKit's matcher on the same library, and
+the ten DUD-E targets).
+
+Decided with the user, 2026-12-23:
+
+1. **The engine is shared, not bridged** (H7, done): the Qt-free matcher moves to
+   `chemsuite/chem/pharmacophore`, which is what ROADMAP §7 S6 said to do "when the other app comes
+   to use it". The table's workers match in their own processes; no viewer need be running.
+2. **The hypothesis comes from a file or the open viewer**, and the one used is kept with the table
+   document as an asset, so a saved document still says what it was screened against.
+3. **Gates first, then the rows, then the file**, as H0, P0, Q0 and V0 did.
+4. **The Browser drawing it beside a pose is its own phase** (H11), after the sphere and cone
+   geometry is shared.
+
+### H7: the engine becomes shared chemistry (done 2026-12-23)
+`model.py`, `perceive.py`, `match.py`, `score.py`, `formats/` and `data/` move to
+`chemsuite/chem/pharmacophore` with `scripts/move_modules.py`; `receptor.py` and `annotate.py`
+stay in `apps/viewer/pharmacophore` because they read a `Structure`. Tests move with them to
+`tests/chem/pharmacophore`, taking the complex fixtures from the viewer's own conftest rather than
+copying them. No behavior changes.
+
+### H8: the gates, measured and frozen
+A `screen` step in `scripts/review/pharm_bench.py` and `pharmacophore/h7-review.md`:
+
+- **gate 2 (H0's, open):** hit-set agreement with CDPKit, ≥ 90% of its hits on the same hypothesis
+  and library, every difference listed by molecule;
+- **gate 3 (H0's, open):** ROC-AUC, EF1% and BEDROC on the ten DUD-E targets, above the shape-only
+  baseline on at least 7 of 10 and mean EF1% within 20% of CDPKit's;
+- **gate 5 (new):** throughput — molecules a second on one core and on the pool, so the dialog can
+  be honest about what a 10,000-row table costs;
+- **gate 6 (new):** the library prefilter loses nothing. It is a per-type feature count from SMARTS
+  alone, no coordinates (`perceive.counts`): a molecule is dropped only when it has fewer features
+  of a required type than the hypothesis asks for, which is *necessary* for any match, so recall is
+  1.0 by construction. The gate measures that on DUD-E and reports how much of a library it drops.
+
+**What H8 changed, measured on CDK2** ([pharmacophore/h7-review.md](pharmacophore/h7-review.md)):
+with the same query and the same conformers, ours hit nothing where CDPKit hit one, and the
+matcher was not at fault. Our SMARTS call a ring hydrophobic only when every atom in it is carbon
+or a halogen (RDKit's fdef); CDPKit and LigandScout sum atom hydrophobicity, so a pyrimidine
+counts for them. CDPKit's CDK2 query has five hydrophobes of nine features, which ours could never
+meet — and an imported vendor pharmacophore would have failed in the app the same way. **A
+molecule being matched now offers a hydrophobe at the center of every aromatic ring that has none**
+(`perceive.probe`, used by `match.match_molecule`; the user's call, 2026-12-23). A hypothesis
+chemsuite builds is unchanged, so H1's gate 1 still holds; `perceive.counts` counts what `probe`
+offers so the prefilter cannot drop what the matcher hits.
+
+**What H8 measured, once the harness was right** (same review doc). Gates 5 and 6 are met: 49.7
+compounds a second a core, and the prefilter dropped no hit on either target. **Gates 2 and 3 are
+not met and stay open with a measured gap**: on a four-feature query (3 required) over 50
+conformers, ours hit 100 compounds to CDPKit's 131 on CDK2 (22% shared) and 177 to 223 on THRB
+(42% shared), and CDPKit enriches about twice as hard (ROC-AUC 0.597 and 0.679 against our 0.524
+and 0.547). Ours is not returning noise — 13% of our hits are actives against a 9.1% base rate,
+CDPKit's 22% — but it both misses matches and admits compounds CDPKit turns away. **That is the
+next piece of engine work and it is not H9's**; the review names where to look.
+
+Two faults in the benchmark had to be fixed before any of it meant anything, and one of them is
+also a bug in the app: **a query carrying coincident same-type features cannot be matched by ours
+at all** (CDPKit's interaction generator puts several directed donors on one atom), where CDPKit
+matches it by ignoring the duplicates. Merging duplicates when a pharmacophore is read is open
+work.
+
+### H9: screening the table's rows (done 2026-12-23)
+`apps/table/similarity/pharm3d.py` beside `shape3d.py` (a picklable chunk worker, `ordered_map`,
+`Cancelled(partial)`), but with a hypothesis in place of references: a pharmacophore is not a
+reference molecule and fusing over references means nothing for it, so `similarity/model.py` does
+not change. Per row: `probe_of` (stored 3D conformers, or new ones from
+`default_settings()`) → `match.best_conformer` → fit score, how many features matched, RMSD, and
+the aligned pose when it is asked for, written as the superposed columns are
+(`tools/shared/poses.py`). The hypothesis is kept as an asset of its own kind.
+The viewer's kept pharmacophores reach the dialog through two new read-only `ViewerBridge` calls
+beside `ligand_refs` (`pharmacophore_refs` and `pharmacophore`, the hypothesis as its own JSON),
+answered by `apps/viewer/commands/viewer_pharmacophores.py` and read on the table's side by
+`apps/table/tools/protein/pharmacophore_refs.py`, which `tests/test_architecture.py`'s
+`SHARED_TOOL_MODULES` names beside `ligand_refs` because the viewer session is the protein tool's
+document part (the user's call, 2026-12-23).
+
+The dialog is `apps/table/tools/similarity/pharm3d.py`, **Chemistry ▸ Similarity ▸ Pharmacophore ▸
+3D Screen…**: Input, a Pharmacophore section with `From the Viewer · A File`, Output (sort, select
+at least, keep aligned poses) and a folded More Options (conformers, alignments tried). It is a
+`ToolDialog` of its own and not a `SearchDialog`, which is built around references.
+
+### H10: screening a library file
+`apps/table/similarity/pharmscreen.py` on `similarity/screen.py`'s streaming shape, with H8's
+counts prefilter in place of the ranking fingerprint: survivors alone are matched, and a heap keeps
+the best.
+
+### H11: the Browser draws it
+The pose column already names the asset; drawing spheres and cones in
+`apps/table/browser/scene3d.py` needs `apps/viewer/look/pharmacophore.py`'s geometry shared first.
 
 ## Constraints to respect
 

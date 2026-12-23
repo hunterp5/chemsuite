@@ -27,9 +27,10 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.pharmacophore import formats, receptor
-from chemsuite.apps.viewer.pharmacophore.formats import ph4, pml
-from chemsuite.apps.viewer.pharmacophore.model import (
+from chemsuite.apps.viewer.pharmacophore import receptor
+from chemsuite.chem.pharmacophore import formats
+from chemsuite.chem.pharmacophore.formats import ph4, pml
+from chemsuite.chem.pharmacophore.model import (
     ACCEPTOR,
     ANY_DIRECTION,
     DONOR,

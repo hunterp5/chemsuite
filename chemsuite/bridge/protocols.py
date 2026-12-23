@@ -110,6 +110,27 @@ class LigandRef:
         return f"{self.protein_name} ▸ {self.label}"
 
 
+@value
+@dataclass(frozen=True)
+class PharmRef:
+    """A pharmacophore the viewer keeps, for a table that wants to screen by it.
+
+    *summary* is what it holds, already worded by the viewer (``9 features, 20 exclusions``), so
+    the table need not know the feature types to show a chemist which one to pick.
+    """
+
+    protein: str  # the protein's id, whose frame the hypothesis is in
+    protein_name: str
+    id: str  # the hypothesis's id in the viewer's store (``h1``, ``h2``, …)
+    name: str
+    features: int = 0
+    summary: str = ""
+
+    @property
+    def title(self) -> str:
+        return f"{self.protein_name} ▸ {self.name}"
+
+
 class ViewerBridge(Protocol):
     """The viewer, as far as the table knows it. Everything here only reads: the table may ask
     while the viewer waits for it."""
@@ -125,6 +146,17 @@ class ViewerBridge(Protocol):
     def ligand(self, protein: str, label: str) -> bytes | None:
         """The ligand *label* of *protein*, its heavy atoms in their pose, as a stored molecule;
         None if either has gone."""
+        ...
+
+    def pharmacophore_refs(self) -> list[PharmRef]:
+        """Every pharmacophore the viewer keeps, of every protein, in order."""
+        ...
+
+    def pharmacophore(self, protein: str, id: str) -> str | None:
+        """The hypothesis *id* of *protein* as its own JSON
+        (:meth:`~chemsuite.chem.pharmacophore.model.Hypothesis.to_json`), in that protein's frame;
+        None if either has gone. The table reads it with the shared engine's own model, so the
+        viewer's store never crosses."""
         ...
 
 

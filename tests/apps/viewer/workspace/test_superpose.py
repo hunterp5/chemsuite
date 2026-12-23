@@ -85,7 +85,7 @@ def test_a_protein_not_in_the_document_gives_no_ops() -> None:
 
 
 def test_a_pharmacophore_moves_with_its_protein_and_comes_back_on_undo() -> None:
-    from chemsuite.apps.viewer.pharmacophore.model import ACCEPTOR, Feature, Hypothesis
+    from chemsuite.chem.pharmacophore.model import ACCEPTOR, Feature, Hypothesis
 
     store = AssetStore()
     _add(store)

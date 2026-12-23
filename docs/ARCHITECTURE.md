@@ -20,7 +20,9 @@ is beside it, and there only because two of them use it.
   pages, the external programs it sets up, what it offers and asks over the bridge).
 - `chemsuite/chem`: the chemistry they share, without Qt: `io` (reading compound
   files as plain cells; the table makes its `Table` in `apps/table/model/load.py` and writes files
-  in `save.py`), `sketch`, `ionisation`, `conformers`, `torsions`, `molview`, `kabsch.py`.
+  in `save.py`), `sketch`, `ionisation`, `conformers`, `torsions`, `pharmacophore` (the
+  hypothesis, perception, matching and the `.ph4`/`.pml` formats; what needs a protein
+  structure stays in `apps/viewer/pharmacophore`), `molview`, `kabsch.py`.
 - `chemsuite/ui`: the Qt they share, layered (`UI_LAYERS`): `shell` (what every window uses: jobs
   and `JobHost`, errors, notifications, settings, themes, commands, glyphs, `ToolWindow`) and
   `render3d` (the `RhiView` base and the shared shaders), then `widgets` (the dialog kit,
@@ -41,7 +43,8 @@ is beside it, and there only because two of them use it.
   - Without Qt, the engine: `structure`, `chem`, `look`, `prepare`, `align`, `dock`, `density`,
     `simulate` (molecular dynamics, run by a worker in OpenMM's own interpreter), `families`
     (Annotate: chains recognized by profiles from shipped seed data, their landmarks read off the
-    alignment), `pharmacophore` and `workspace` (the session and the document).
+    alignment), `pharmacophore` (only what reads a structure: `receptor`, `annotate`) and
+    `workspace` (the session and the document).
   - With Qt: `ui`, its windows and panes, and above it `commands`, one folder per feature, with the
     `ViewerContext` they work through and the viewer's end of the bridge.
 - `tests` mirrors the code. The folders of GUI tests share the Qt setup in `tests/gui.py`

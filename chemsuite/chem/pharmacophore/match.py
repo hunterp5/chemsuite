@@ -44,7 +44,7 @@ not sampled, so the same conformer and hypothesis always give the same answer.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from itertools import combinations
 
@@ -147,14 +147,42 @@ def match(
     return best
 
 
+def possible(hypothesis: Hypothesis, counts: Mapping[str, int]) -> bool:
+    """Whether a molecule whose features are *counts* (:func:`~.perceive.counts`) could match
+    *hypothesis* at all — the cheap screen a library is filtered by before any conformer is made.
+
+    A match pairs each target feature with a probe feature of the same type, so at most
+    ``min(targets, probes)`` of a type can ever be paired; when the best case over all types
+    falls short of :attr:`~.model.Hypothesis.needed`, no conformer of that molecule can match and
+    the expensive work is skipped. The counts are coordinate-free, so a projected target is
+    counted as satisfiable (its probe is placed, not perceived): the answer is only ever "no when
+    it is certain", and a molecule that would match is never dropped.
+    """
+    needed = max(1, hypothesis.needed)
+    plain: dict[str, int] = {}
+    projected = 0
+    for target in hypothesis.enabled:
+        if target.projected:
+            projected += 1
+        else:
+            plain[target.kind] = plain.get(target.kind, 0) + 1
+    reachable = projected + sum(min(n, counts.get(kind, 0)) for kind, n in plain.items())
+    return reachable >= needed
+
+
 def match_molecule(
     hypothesis: Hypothesis,
     mol: Chem.Mol,
     conformer: int = -1,
     guesses: int = GUESSES,
 ) -> Match | None:
-    """:func:`match` for one conformer of a molecule, its features perceived here."""
-    features = perceive.perceive(mol, conformer)
+    """:func:`match` for one conformer of a molecule, its features perceived here.
+
+    The features are :func:`~.perceive.probe`'s, not :func:`~.perceive.perceive`'s: a molecule
+    being matched offers a hydrophobe on every aromatic ring, so that a hypothesis from a program
+    that calls a heteroaromatic ring hydrophobic can be met at all.
+    """
+    features = perceive.probe(mol, conformer)
     if any(target.projected for target in hypothesis.enabled):
         features += tuple(feature for feature, _atoms in perceive.projected(mol, conformer))
     xyz = np.array(mol.GetConformer(conformer).GetPositions(), float)

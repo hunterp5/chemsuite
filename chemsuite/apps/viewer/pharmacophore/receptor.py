@@ -52,9 +52,8 @@ from scipy.spatial import cKDTree
 
 from chemsuite.apps.viewer.chem import interactions, ligands
 from chemsuite.apps.viewer.structure.model import AMINO, WATER, Structure
-
-from . import perceive
-from .model import (
+from chemsuite.chem.pharmacophore import perceive
+from chemsuite.chem.pharmacophore.model import (
     ACCEPTOR,
     DONOR,
     FROM_RECEPTOR,

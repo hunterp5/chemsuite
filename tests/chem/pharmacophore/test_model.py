@@ -22,7 +22,7 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.pharmacophore import model as m
+from chemsuite.chem.pharmacophore import model as m
 
 
 def test_make_takes_the_types_defaults() -> None:

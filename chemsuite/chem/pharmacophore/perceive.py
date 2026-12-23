@@ -63,6 +63,7 @@ from .model import (
     FROM_LIGAND,
     FROM_SELECTION,
     HALOGEN,
+    HYDROPHOBE,
     NAMES,
     PROJECTABLE,
     REACH,
@@ -75,6 +76,9 @@ from .model import (
 EACH = "each"
 CENTER = "center"
 RING_PLACE = "ring"
+
+#: what a hydrophobe that :func:`probe` puts on an aromatic ring says it came from
+AROMATIC_RING = "AromaticRing"
 
 #: a lone pair or a hydrogen is taken to point away from an atom's heavy neighbors unless they
 #: leave it nothing (a planar atom with three of them), as ``interactions._points_at`` has it
@@ -95,7 +99,7 @@ class Definition:
 @cache
 def definitions() -> tuple[Definition, ...]:
     """``data/features.json``, compiled once."""
-    data = resources.files("chemsuite.apps.viewer.pharmacophore").joinpath("data/features.json")
+    data = resources.files("chemsuite.chem.pharmacophore").joinpath("data/features.json")
     out = []
     for entry in json.loads(data.read_text(encoding="utf-8"))["definitions"]:
         pattern = Chem.MolFromSmarts(entry["smarts"])
@@ -118,8 +122,47 @@ def definitions() -> tuple[Definition, ...]:
 
 
 def perceive(mol: Chem.Mol, conformer: int = -1) -> tuple[Feature, ...]:
-    """Every feature of *mol*'s conformer, in the order the definitions are listed."""
+    """Every feature of *mol*'s conformer, in the order the definitions are listed.
+
+    This is what a **hypothesis** is built from. A molecule being matched *against* one offers
+    :func:`probe` instead, which is this and a little more.
+    """
     return tuple(feature for feature, _atoms in located(mol, conformer))
+
+
+def probe(mol: Chem.Mol, conformer: int = -1) -> tuple[Feature, ...]:
+    """The features a conformer offers a hypothesis it is matched against: :func:`perceive`, plus
+    a hydrophobe at the center of every aromatic ring that has none.
+
+    The SMARTS call a ring hydrophobic only when every atom in it is carbon or halogen (RDKit's
+    fdef), so a pyrimidine or an imidazopyridine is aromatic and nothing else. Other programs
+    decide it by summing their atoms' hydrophobicity and so call a heteroaromatic ring hydrophobic
+    too: measured on DUD-E's CDK2 actives, CDPKit perceives four hydrophobes where we perceive one
+    (``docs/pharmacophore/h7-review.md``). A hypothesis from such a program places hydrophobes over
+    those rings, and without this nothing we perceive could ever meet them — an imported ``.ph4``
+    or ``.pml`` would simply find no hits (the user's call, 2026-12-23).
+
+    Only what is matched gains the extra feature. A hypothesis chemsuite builds is unchanged: one
+    hydrophobe a ring system, as H1 measured it.
+    """
+    found = located(mol, conformer)
+    features = [feature for feature, _atoms in found]
+    hydrophobes = [set(atoms) for feature, atoms in found if feature.kind == HYDROPHOBE]
+    for feature, atoms in found:
+        if feature.kind != RING:
+            continue
+        ring = set(atoms)
+        if any(ring <= taken for taken in hydrophobes):
+            continue
+        features.append(
+            Feature.make(
+                HYDROPHOBE,
+                feature.center,
+                label=NAMES[HYDROPHOBE],
+                origin=AROMATIC_RING,
+            )
+        )
+    return tuple(features)
 
 
 def located(mol: Chem.Mol, conformer: int = -1) -> tuple[tuple[Feature, tuple[int, ...]], ...]:
@@ -130,26 +173,62 @@ def located(mol: Chem.Mol, conformer: int = -1) -> tuple[tuple[Feature, tuple[in
     xyz = np.array(mol.GetConformer(conformer).GetPositions(), float)
     neighbors = _neighbors(mol)
     hydrogens = _hydrogens(mol)
+    out = []
+    for (kind, atoms), definition in groups(mol).items():
+        center, direction = _place(definition, atoms, xyz)
+        if direction is None and kind in DIRECTED:
+            direction = _direction(kind, atoms, mol, xyz, neighbors, hydrogens)
+        out.append(
+            (
+                Feature.make(
+                    kind,
+                    center,
+                    direction,
+                    angle=cone(kind, atoms[0], neighbors),
+                    label=NAMES[kind],
+                    origin=definition.name,
+                ),
+                atoms,
+            )
+        )
+    return tuple(out)
+
+
+def groups(mol: Chem.Mol) -> dict[tuple[str, tuple[int, ...]], Definition]:
+    """Each feature *mol* has — its type and the atoms it sits on — and the definition that found
+    it, **without coordinates**: a feature's place needs a conformer, its existence does not.
+
+    :func:`located` puts these in space; :func:`counts` only counts them. Both go through here so
+    that what the cheap count says a molecule has is exactly what the full perception finds.
+    """
     heavy, index = _heavy(mol)
-    found: dict[tuple[str, tuple[int, ...]], Feature] = {}
+    found: dict[tuple[str, tuple[int, ...]], Definition] = {}
     for definition in definitions():
         for hit in heavy.GetSubstructMatches(definition.pattern, uniquify=True):
             match = tuple(index[i] for i in hit)
-            for atoms, center, direction in _places(definition, match, xyz):
-                key = (definition.kind, atoms)
-                if key in found:
-                    continue
-                if direction is None and definition.kind in DIRECTED:
-                    direction = _direction(definition.kind, atoms, mol, xyz, neighbors, hydrogens)
-                found[key] = Feature.make(
-                    definition.kind,
-                    center,
-                    direction,
-                    angle=cone(definition.kind, atoms[0], neighbors),
-                    label=NAMES[definition.kind],
-                    origin=definition.name,
-                )
-    return tuple((feature, key[1]) for key, feature in _without_lumped_members(found).items())
+            for atoms in _atoms_of(definition, match):
+                found.setdefault((definition.kind, atoms), definition)
+    return _without_lumped_members(found)
+
+
+def counts(mol: Chem.Mol) -> dict[str, int]:
+    """How many features of each type *mol* offers a hypothesis, from the SMARTS alone: no
+    conformer needed, and about as cheap as a fingerprint.
+
+    A conformer can place no more features than this, whatever its shape, so these counts bound
+    what any conformer could match — which is what lets a library screen drop a molecule before
+    generating a single conformer (:func:`~.match.possible`). It counts what :func:`probe` offers,
+    the hydrophobe on a bare aromatic ring included, or the screen would drop molecules the
+    matcher goes on to hit.
+    """
+    out: dict[str, int] = {}
+    found = groups(mol)
+    hydrophobes = [set(atoms) for kind, atoms in found if kind == HYDROPHOBE]
+    for kind, atoms in found:
+        out[kind] = out.get(kind, 0) + 1
+        if kind == RING and not any(set(atoms) <= taken for taken in hydrophobes):
+            out[HYDROPHOBE] = out.get(HYDROPHOBE, 0) + 1
+    return out
 
 
 def hypothesis(
@@ -294,21 +373,31 @@ def _heavy(mol: Chem.Mol) -> tuple[Chem.Mol, list[int]]:
 # -- placing a match ----------------------------------------------------------------------------
 
 
-def _places(definition: Definition, match: tuple[int, ...], xyz: np.ndarray):
-    """``(atoms, center, direction)`` for each feature this match makes."""
+def _atoms_of(definition: Definition, match: tuple[int, ...]) -> list[tuple[int, ...]]:
+    """The atoms of each feature this match makes: one feature an atom, or one on the group."""
     atoms = tuple(match[i] for i in definition.atoms)
     if definition.place == EACH:
-        for atom in atoms:
-            yield (atom,), xyz[atom], None
-    elif definition.place == CENTER:
-        yield tuple(sorted(atoms)), xyz[list(atoms)].mean(axis=0), None
-    else:
-        points = xyz[list(atoms)]
-        center = points.mean(axis=0)
-        yield tuple(sorted(atoms)), center, np.linalg.svd(points - center)[2][2]
+        return [(atom,) for atom in atoms]
+    return [tuple(sorted(atoms))]
 
 
-def _without_lumped_members(found: dict) -> dict:
+def _place(
+    definition: Definition, atoms: tuple[int, ...], xyz: np.ndarray
+) -> tuple[np.ndarray, np.ndarray | None]:
+    """Where a feature on *atoms* sits, and the direction its placement gives it (a ring's
+    normal; ``None`` where the direction is worked out from the bonds instead)."""
+    if definition.place == EACH:
+        return xyz[atoms[0]], None
+    points = xyz[list(atoms)]
+    center = points.mean(axis=0)
+    if definition.place == CENTER:
+        return center, None
+    return center, np.linalg.svd(points - center)[2][2]
+
+
+def _without_lumped_members(
+    found: dict[tuple[str, tuple[int, ...]], Definition],
+) -> dict[tuple[str, tuple[int, ...]], Definition]:
     """A one-atom feature that sits inside a group feature of its own type is dropped: a phenyl
     is one hydrophobe and not six, and a carboxylate one negative and not the group and its
     oxygen both. Two types on the same atom are two features, which is right — a hydroxyl both
@@ -318,8 +407,8 @@ def _without_lumped_members(found: dict) -> dict:
         if len(atoms) > 1:
             lumped.setdefault(kind, set()).update(atoms)
     return {
-        key: feature
-        for key, feature in found.items()
+        key: definition
+        for key, definition in found.items()
         if not (len(key[1]) == 1 and key[1][0] in lumped.get(key[0], ()))
     }
 

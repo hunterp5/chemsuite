@@ -33,6 +33,7 @@ Steps, each skipping work already done::
     python scripts/review/pharm_bench.py selfmatch          # gate 1
     python scripts/review/pharm_bench.py speed              # gate 4, our own half
     python scripts/review/pharm_bench.py formats            # H4, read back by CDPKit
+    python scripts/review/pharm_bench.py screen             # gates 2, 3, 5 and 6 (H8)
     python scripts/review/pharm_bench.py score   # tables to paste into the review
 
 ``docs/pharmacophore/h0-review.md`` (the hypotheses) and ``h1-review.md`` (the gates) hold the
@@ -49,14 +50,23 @@ hand-waving:
    and come within a stated margin of CDPKit;
 4. *speed*: conformers matched per second per core, against G3PS's published ratios.
 
+The table screen (H8, ``docs/pharmacophore/h7-review.md``) adds two of its own, which ``screen``
+measures beside gates 2 and 3:
+
+5. *throughput*: compounds screened a second, on one core and on a pool of workers;
+6. *the prefilter loses nothing*: the cheap count-based filter a library is screened through
+   (``perceive.counts`` and ``match.possible``) never drops a compound the matcher would hit.
+
 CDPKit is the comparator and never the engine: ``CDPL.Pharm`` is imported here and nowhere in
 the app (``tests/test_architecture.py`` holds that). It ships a wheel on Windows 3.10/3.12/3.14,
 macOS 26+ arm64 and Linux x86-64, which is enough to measure on; the app runs everywhere.
 
-``selfmatch`` (gate 1) and ``speed`` (gate 4's own half) came with H1's matcher. **Gates 2 and
-3 still need CDPKit's matcher** (``Pharm.PharmacophoreAlignment``) fed the same hypothesis as
-ours, and gate 3 the ten DUD-E targets ``fetch`` downloads: neither is written yet, and
-``docs/pharmacophore/h1-review.md`` says so rather than leaving a number out.
+``selfmatch`` (gate 1) and ``speed`` (gate 4's own half) came with H1's matcher. ``screen`` (H8)
+is what closes **gates 2 and 3**: it gives both matchers the same query — CDPKit's interaction
+pharmacophore of the target's own complex, written as a ``.pml`` and read back by each side's own
+reader — over the same conformers, generated once by RDKit into one SDF. A *hit* means the same
+thing to both (every query feature matched, exclusion clashes checked: ours a match,
+CDPKit's a ``ScreeningProcessor`` hit with no feature omitted), so no score threshold is invented.
 """
 
 from __future__ import annotations
@@ -67,6 +77,7 @@ import sys
 import tarfile
 import time
 import urllib.request
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -137,9 +148,9 @@ def formats(only: list[str]) -> None:
     writer is (docs/pharmacophore/h4-formats.md).
     """
     _app()
-    from chemsuite.apps.viewer.pharmacophore import formats as writers
     from chemsuite.apps.viewer.pharmacophore import receptor
     from chemsuite.apps.viewer.structure import io as structures
+    from chemsuite.chem.pharmacophore import formats as writers
 
     folder = OUT / "formats"
     folder.mkdir(parents=True, exist_ok=True)
@@ -199,9 +210,9 @@ def selfmatch(only: list[str]) -> None:
     answer must be the identity: every required feature met, RMSD 0, the ligand not moved."""
     _app()
     from chemsuite.apps.viewer.chem import ligands
-    from chemsuite.apps.viewer.pharmacophore import match as matching
     from chemsuite.apps.viewer.pharmacophore import receptor
     from chemsuite.apps.viewer.structure import io as structures
+    from chemsuite.chem.pharmacophore import match as matching
 
     out = {}
     for name, code in COMPLEXES:
@@ -243,9 +254,10 @@ def speed(conformers: int) -> None:
     from rdkit.Chem import AllChem
 
     from chemsuite.apps.viewer.chem import ligands
-    from chemsuite.apps.viewer.pharmacophore import match as matching
-    from chemsuite.apps.viewer.pharmacophore import perceive, receptor
+    from chemsuite.apps.viewer.pharmacophore import receptor
     from chemsuite.apps.viewer.structure import io as structures
+    from chemsuite.chem.pharmacophore import match as matching
+    from chemsuite.chem.pharmacophore import perceive
 
     out = {}
     for name, code in COMPLEXES:
@@ -281,6 +293,439 @@ def speed(conformers: int) -> None:
               f"perception {out[name]['perceive_ms']:.1f} ms each", flush=True)  # fmt: skip
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "speed.json").write_text(json.dumps(out, indent=1, sort_keys=True))
+
+
+def screen(
+    targets: list[str], actives: int, decoys: int, conformers: int, jobs: int, seed: int,
+    omit: int, features: int,
+) -> None:  # fmt: skip
+    """Gates 2, 3, 5 and 6 on the DUD-E targets: one query, one set of conformers, two matchers.
+
+    Both engines are given **the same query and the same conformers**, so what is measured is the
+    matcher and neither the hypothesis generator nor the conformer generator:
+
+    - the query is CDPKit's interaction pharmacophore of the target's own complex, written as a
+      ``.pml`` by CDPKit and read back by each side's own reader (H4 showed the file carries every
+      feature);
+    - the conformers are RDKit's, generated once from the sampled SMILES into one SDF, which our
+      matcher reads with RDKit and CDPKit's screening database is built from.
+
+    A **hit** means the same thing to both: every feature of the query matched but the *omit* a
+    screen is allowed to leave out, with exclusion clashes checked — ours a hypothesis whose
+    ``required`` is lowered by that much, CDPKit's ``setMaxNumOmittedFeatures``. No score threshold
+    is invented anywhere. G3PS measured both all-required and two-omitted, so *omit* is the knob
+    its published ratios are read against.
+
+    *features* trims the query to a screening-grade one (:func:`_trimmed`), because the first run
+    showed the untrimmed interaction pharmacophore asks for 6 to 8 features at once and **both**
+    engines then find about one hit in 1,100 compounds: a chemist prunes a pose's pharmacophore to
+    three to five features before screening with it, and so must the benchmark
+    (`docs/pharmacophore/h7-review.md`, gates 2 and 3). 0 leaves it whole.
+    """
+    _app()
+    folder_out = OUT / "screen"
+    folder_out.mkdir(parents=True, exist_ok=True)
+    for target in targets:
+        dude = ROOT / "dude" / target
+        if not (dude / "receptor.pdb").exists():
+            print(f"{target}: not fetched, skipped (pharm_bench.py fetch --target {target})")
+            continue
+        here = folder_out / target
+        here.mkdir(parents=True, exist_ok=True)
+        pml = here / (f"query-{features}.pml" if features else "query.pml")
+        query = _dude_query(dude, pml, features)
+        needed = max(1, query["features"] - omit)
+        library = _dude_sample(dude, actives, decoys, seed)
+        sdf = here / "conformers.sdf"
+        made = _write_conformers(library, conformers, sdf, seed)
+        ours = _our_screen(pml, sdf, jobs, needed)
+        theirs = _cdpkit_screen(pml, sdf, here / f"library-{conformers}.psd", omit)
+        out = {
+            "query": {**query, "needed": needed, "omitted": omit},
+            "library": {
+                "actives": sum(1 for _n, _s, label in library if label),
+                "decoys": sum(1 for _n, _s, label in library if not label),
+                "embedded": made["embedded"],
+                "conformers": made["conformers"],
+                "asked": conformers,
+                "seed": seed,
+            },  # fmt: skip
+            "chemsuite": ours,
+            "cdpkit": theirs,
+            "agreement": _agreement(ours, theirs),
+            "prefilter": _prefilter_gate(ours),
+            "labels": {name: int(label) for name, _smiles, label in library},
+        }
+        out["enrichment"] = {
+            "chemsuite": _enrichment(library, ours["scores"]),
+            "cdpkit": _enrichment(library, theirs["scores"]),
+        }
+        (folder_out / f"{target}.json").write_text(json.dumps(out, indent=1, sort_keys=True))
+        _say_screen(target, out)
+
+
+def _dude_query(dude: Path, path: Path, features: int = 0) -> dict:
+    """CDPKit's interaction pharmacophore of the target's complex, written as a ``.pml`` for both
+    matchers to read, and what is in it. With *features*, trimmed to that many first
+    (:func:`_trimmed`)."""
+    import CDPL.Biomol as Biomol
+    import CDPL.Chem as CDPLChem
+    import CDPL.Pharm as Pharm
+
+    receptor = CDPLChem.BasicMolecule()
+    Biomol.FilePDBMoleculeReader(str(dude / "receptor.pdb")).read(receptor)
+    Pharm.prepareForPharmacophoreGeneration(receptor, True, False)
+    ligand = CDPLChem.BasicMolecule()
+    CDPLChem.FileMOL2MoleculeReader(str(dude / "crystal_ligand.mol2")).read(ligand)
+    Pharm.prepareForPharmacophoreGeneration(ligand, True, False)
+    found = Pharm.BasicPharmacophore()
+    generator = Pharm.InteractionPharmacophoreGenerator()
+    generator.addExclusionVolumes(True)
+    generator.generate(ligand, receptor, found, True)
+    if features:
+        found = _trimmed(found, features)
+    if not path.exists():
+        Pharm.FilePMLFeatureContainerWriter(str(path)).write(found)
+    kinds = {getattr(Pharm.FeatureType, n): n for n in dir(Pharm.FeatureType)
+             if not n.startswith("_")}  # fmt: skip
+    counts: dict[str, int] = {}
+    exclusions = 0
+    for feature in found:
+        kind = kinds.get(Pharm.getType(feature), "UNKNOWN")
+        if kind in ("EXCLUSION_VOLUME", "MAX_TYPE"):
+            exclusions += 1
+            continue
+        counts[kind] = counts.get(kind, 0) + 1
+    features = sum(counts.values())
+    return {"features": features, "by_type": counts, "exclusions": exclusions,
+            "needed": features, "file": str(path.relative_to(REPO))}  # fmt: skip
+
+
+#: which feature types a chemist keeps first when pruning a pose's pharmacophore: the ones that
+#: say something about chemistry, before the hydrophobes that most molecules can satisfy somewhere
+TRIM_ORDER = (
+    "POS_IONIZABLE", "NEG_IONIZABLE", "H_BOND_DONOR", "H_BOND_ACCEPTOR", "AROMATIC",
+    "HALOGEN_BOND_DONOR", "HYDROPHOBIC",
+)  # fmt: skip
+
+
+#: two features of a pose's pharmacophore this close are the same place (CDPKit's interaction
+#: generator puts several donor features on one atom, one a direction): keeping both would make a
+#: query no geometry can be fitted to, and THRB's first trimmed query was three donors in one spot
+SAME_PLACE = 0.5
+
+
+def _trimmed(found, keep: int):
+    """*found* cut down to *keep* features, exclusion volumes all kept.
+
+    What a chemist does by hand: keep the features that say the most and that are spread out over
+    the pocket. Here, in order — the type order of :data:`TRIM_ORDER`, and within the chosen set a
+    greedy farthest-point walk, so the kept features are not three hydrophobes on one ring. The
+    rule is the benchmark's own and is not anybody's published pruning: it exists so that both
+    engines get *the same* plausible query, which is all gate 2 needs.
+    """
+    import CDPL.Chem as CDPLChem
+    import CDPL.Pharm as Pharm
+
+    kinds = {getattr(Pharm.FeatureType, n): n for n in dir(Pharm.FeatureType)
+             if not n.startswith("_")}  # fmt: skip
+    keepable, volumes = [], []
+    for feature in found:
+        name = kinds.get(Pharm.getType(feature), "UNKNOWN")
+        if name in ("EXCLUSION_VOLUME", "MAX_TYPE"):
+            volumes.append(feature)
+        else:
+            rank = TRIM_ORDER.index(name) if name in TRIM_ORDER else len(TRIM_ORDER)
+            point = np.array(CDPLChem.get3DCoordinates(feature).toArray())
+            keepable.append((rank, point, feature))
+    if len(keepable) <= keep:
+        return found
+    best_rank = sorted({rank for rank, _p, _f in keepable})
+    chosen: list[tuple] = []
+    for rank in best_rank:  # fill by type priority, spreading out within each priority
+        pool = [item for item in keepable if item[0] == rank]
+        while pool and len(chosen) < keep:
+            if not chosen:
+                pick = pool[0]
+            else:
+                taken = np.array([p for _r, p, _f in chosen])
+                apart = [min(np.linalg.norm(taken - p, axis=1)) for _r, p, _f in pool]
+                if max(apart) < SAME_PLACE:  # only duplicates of what is already kept are left
+                    break
+                pick = pool[int(np.argmax(apart))]
+            chosen.append(pick)
+            pool.remove(pick)
+        if len(chosen) >= keep:
+            break
+    out = Pharm.BasicPharmacophore()
+    for _rank, _point, feature in chosen:
+        out.addFeature().assign(feature)
+    for feature in volumes:
+        out.addFeature().assign(feature)
+    return out
+
+
+def _dude_sample(dude: Path, actives: int, decoys: int, seed: int) -> list[tuple[str, str, int]]:
+    """``(name, SMILES, 1 for an active)``: a sample of the target's actives and decoys, the same
+    every run. DUD-E's ``.ism`` files are ``SMILES id`` a line."""
+    rng = np.random.default_rng(seed)
+    out: list[tuple[str, str, int]] = []
+    for name, label, wanted in (("actives", 1, actives), ("decoys", 0, decoys)):
+        lines = [line.split() for line in (dude / f"{name}_final.ism").read_text().splitlines()
+                 if line.strip()]  # fmt: skip
+        rows = [(parts[-1], parts[0]) for parts in lines if len(parts) >= 2]
+        if 0 < wanted < len(rows):
+            rows = [rows[i] for i in sorted(rng.choice(len(rows), wanted, replace=False))]
+        out.extend((f"{name[:-1]}_{ident}", smiles, label) for ident, smiles in rows)
+    return out
+
+
+def _write_conformers(
+    library: list[tuple[str, str, int]], conformers: int, path: Path, seed: int
+) -> dict:
+    """The sampled library's conformers, once, as one SDF both engines read: a record a conformer,
+    a molecule's records together, which is how CDPKit's reader groups them again."""
+    from rdkit import Chem, rdBase
+    from rdkit.Chem import AllChem
+
+    if path.exists():
+        made = {"embedded": 0, "conformers": 0, "cached": True}
+        with rdBase.BlockLogs():
+            names = {mol.GetProp("_Name") for mol in Chem.SDMolSupplier(str(path)) if mol}
+        made["embedded"] = len(names)
+        return made
+    embedded, total = 0, 0
+    with rdBase.BlockLogs(), Chem.SDWriter(str(path)) as writer:
+        for name, smiles, _label in library:
+            mol = Chem.MolFromSmiles(smiles)
+            if mol is None:
+                continue
+            mol = Chem.AddHs(mol)
+            mol.SetProp("_Name", name)
+            if not len(AllChem.EmbedMultipleConfs(mol, numConfs=conformers, randomSeed=seed)):
+                continue
+            embedded += 1
+            for conformer in mol.GetConformers():
+                writer.write(mol, confId=conformer.GetId())
+                total += 1
+    print(f"  conformers: {total:,} for {embedded:,} of {len(library):,} compounds", flush=True)
+    return {"embedded": embedded, "conformers": total, "cached": False}
+
+
+def _our_screen(query: Path, sdf: Path, jobs: int, needed: int) -> dict:
+    """Our matcher over the SDF: the best fit score a molecule's conformers reach, whether the
+    cheap prefilter would have let it through, and what it cost."""
+    from concurrent.futures import ProcessPoolExecutor
+
+    work = [(str(query), needed, name, blocks) for name, blocks in _molecule_blocks(sdf)]
+    start = time.perf_counter()
+    if jobs > 1:
+        with ProcessPoolExecutor(max_workers=jobs) as pool:
+            found = list(pool.map(_match_one, work, chunksize=8))
+    else:
+        found = [_match_one(item) for item in work]
+    wall = time.perf_counter() - start
+    scores = {name: row["score"] for name, row in found if row is not None}
+    return {
+        "hits": sorted(name for name, row in found if row is not None and row["hit"]),
+        "scores": scores,
+        "possible": sorted(name for name, row in found if row is not None and row["possible"]),
+        "molecules": len(work),
+        "seconds": round(wall, 1),
+        "ms_each": round(wall / max(1, len(work)) * 1000, 2),
+        "jobs": jobs,
+    }
+
+
+def _match_one(item: tuple[str, int, str, list[str]]) -> tuple[str, dict | None]:
+    """One molecule, its conformers already made: the cheap prefilter's verdict and the full
+    match, both, so gate 6 can see whether the prefilter ever drops a hit."""
+    from rdkit import Chem, rdBase
+
+    from chemsuite.chem.pharmacophore import match as matching
+    from chemsuite.chem.pharmacophore import perceive
+
+    query_path, needed, name, blocks = item
+    hypothesis = _query_of(query_path, needed)
+    with rdBase.BlockLogs():
+        mol = Chem.MolFromMolBlock(blocks[0], removeHs=False)
+        if mol is None:
+            return name, None
+        for extra in blocks[1:]:
+            other = Chem.MolFromMolBlock(extra, removeHs=False)
+            if other is not None:
+                mol.AddConformer(other.GetConformer(), assignId=True)
+        allowed = matching.possible(hypothesis, perceive.counts(mol))
+        best = matching.best_conformer(hypothesis, mol)
+    score = 0.0 if best is None else float(best[1].score)
+    return name, {"hit": best is not None, "score": score, "possible": allowed}
+
+
+def _cdpkit_screen(query: Path, sdf: Path, psd: Path, omit: int) -> dict:
+    """CDPKit's own screening pipeline over the same conformers: a hit is every query feature
+    matched bar *omit* of them, exclusion clashes checked, which is what ours means by one too."""
+    import CDPL.Chem as CDPLChem
+    import CDPL.Pharm as Pharm
+
+    built = 0.0
+    if not psd.exists():
+        start = time.perf_counter()
+        creator = Pharm.PSDScreeningDBCreator(str(psd), Pharm.PSDScreeningDBCreator.CREATE, True)
+        reader = CDPLChem.FileSDFMoleculeReader(str(sdf))
+        mol = CDPLChem.BasicMolecule()
+        while reader.read(mol):
+            _cdpkit_prepare(mol)
+            creator.process(mol)
+            mol = CDPLChem.BasicMolecule()
+        creator.close()
+        built = time.perf_counter() - start
+    accessor = Pharm.PSDScreeningDBAccessor(str(psd))
+    query_pharm = Pharm.BasicPharmacophore()
+    Pharm.FilePMLPharmacophoreReader(str(query)).read(query_pharm)
+    processor = Pharm.ScreeningProcessor(accessor)
+    processor.setHitReportMode(Pharm.ScreeningProcessor.BEST_MATCHING_CONF)
+    processor.setMaxNumOmittedFeatures(omit)
+    processor.checkXVolumeClashes(True)
+    processor.seekBestAlignments(True)
+    processor.setScoringFunction(Pharm.PharmacophoreFitScreeningScore())
+    names: dict[int, str] = {}
+    for index in range(accessor.getNumMolecules()):
+        mol = CDPLChem.BasicMolecule()
+        accessor.getMolecule(index, mol)
+        names[index] = CDPLChem.getName(mol)
+    found: dict[str, float] = {}
+
+    def keep(hit, value) -> bool:
+        found[names[hit.getHitMoleculeIndex()]] = float(value)
+        return True  # go on searching: False ends the whole run at the first hit
+
+    processor.setHitCallback(keep)
+    start = time.perf_counter()
+    reported = processor.searchDB(query_pharm)
+    wall = time.perf_counter() - start
+    return {
+        "hits": sorted(found),
+        "scores": {name: found.get(name, 0.0) for name in names.values()},
+        "molecules": len(names),
+        "reported": int(reported),
+        "omitted": omit,
+        "seconds": round(wall, 1),
+        "ms_each": round(wall / max(1, len(names)) * 1000, 2),
+        # the database holds each conformer's features, so CDPKit perceives while it is built:
+        # the screen alone is not what a compound costs it (0.0 when the database was cached)
+        "build_seconds": round(built, 1),
+        "build_ms_each": round(built / max(1, len(names)) * 1000, 2),
+    }
+
+
+def _cdpkit_prepare(mol) -> None:
+    """What CDPKit's own ``psd-create`` does to a molecule before it goes into a database."""
+    import CDPL.Chem as CDPLChem
+    import CDPL.Pharm as Pharm
+
+    CDPLChem.calcBasicProperties(mol, False)
+    CDPLChem.calcAtomCIPConfigurations(mol, False)
+    CDPLChem.calcBondCIPConfigurations(mol, False)
+    Pharm.prepareForPharmacophoreGeneration(mol, True, False)
+
+
+def _agreement(ours: dict, theirs: dict) -> dict:
+    """Gate 2: how much of CDPKit's hit set is ours, with every difference named."""
+    mine, yours = set(ours["hits"]), set(theirs["hits"])
+    shared = mine & yours
+    return {
+        "cdpkit_hits": len(yours),
+        "chemsuite_hits": len(mine),
+        "shared": len(shared),
+        "of_cdpkit": round(len(shared) / len(yours), 3) if yours else None,
+        "missed": sorted(yours - mine),
+        "extra": sorted(mine - yours),
+    }
+
+
+def _prefilter_gate(ours: dict) -> dict:
+    """Gate 6: what the cheap count-based prefilter drops, and whether it ever drops a hit."""
+    allowed, hits = set(ours["possible"]), set(ours["hits"])
+    molecules = ours["molecules"]
+    return {
+        "kept": len(allowed),
+        "dropped": molecules - len(allowed),
+        "dropped_share": round(1 - len(allowed) / molecules, 3) if molecules else None,
+        "hits_dropped": sorted(hits - allowed),
+    }
+
+
+def _enrichment(library: list[tuple[str, str, int]], scores: dict) -> dict:
+    """Gate 3's numbers from a molecule's best score: ROC-AUC, EF1% and BEDROC (α = 20)."""
+    from chemsuite.chem.pharmacophore import score as scoring
+
+    labels, values = [], []
+    for name, _smiles, label in library:
+        if name in scores:
+            labels.append(label)
+            values.append(scores[name])
+    if not labels or not any(labels):
+        return {"molecules": len(labels), "actives": int(sum(labels))}
+    return {
+        "molecules": len(labels),
+        "actives": int(sum(labels)),
+        "roc_auc": round(float(scoring.roc_auc(labels, values)), 3),
+        "ef1": round(float(scoring.enrichment_factor(labels, values, 0.01)), 2),
+        "bedroc": round(float(scoring.bedroc(labels, values, 20.0)), 3),
+    }
+
+
+def _say_screen(target: str, out: dict) -> None:
+    agree, pre = out["agreement"], out["prefilter"]
+    ours, theirs = out["enrichment"]["chemsuite"], out["enrichment"]["cdpkit"]
+    shared = _percent(agree["of_cdpkit"])
+    dropped = _percent(pre["dropped_share"])
+    print(f"{target}: query {out['query']['features']} features "
+          f"({out['query']['needed']} of them asked for), "
+          f"{out['query']['exclusions']} exclusions; "
+          f"{out['library']['actives']} actives, {out['library']['decoys']} decoys")  # fmt: skip
+    print(f"  hits: ours {agree['chemsuite_hits']}, CDPKit's {agree['cdpkit_hits']}, "
+          f"shared {agree['shared']} ({shared} of theirs)")  # fmt: skip
+    print(f"  enrichment: ours ROC-AUC {ours.get('roc_auc', 'n/a')}, "
+          f"EF1% {ours.get('ef1', 'n/a')}; CDPKit ROC-AUC {theirs.get('roc_auc', 'n/a')}, "
+          f"EF1% {theirs.get('ef1', 'n/a')}")  # fmt: skip
+    print(f"  prefilter: kept {pre['kept']}, dropped {pre['dropped']} ({dropped}), "
+          f"hits dropped {len(pre['hits_dropped'])}")  # fmt: skip
+    print(f"  cost: ours {out['chemsuite']['ms_each']} ms a compound on {out['chemsuite']['jobs']}"
+          f" worker(s), CDPKit {out['cdpkit']['ms_each']} ms to screen plus "
+          f"{out['cdpkit']['build_ms_each']} ms to perceive into its database",
+          flush=True)  # fmt: skip
+
+
+def _percent(share: float | None) -> str:
+    return "n/a" if share is None else f"{share:.0%}"
+
+
+@lru_cache(maxsize=4)
+def _query_of(path: str, needed: int):
+    """The query read by our own reader, kept once a worker process, asking for *needed* of its
+    features (the rest are the ones a screen is allowed to leave out)."""
+    from dataclasses import replace
+
+    from chemsuite.chem.pharmacophore.formats import read
+
+    return replace(read(path), required=needed)
+
+
+def _molecule_blocks(sdf: Path) -> list[tuple[str, list[str]]]:
+    """Per molecule, its name and one mol block a conformer: the SDF of
+    :func:`_write_conformers`, whose records of one molecule sit together."""
+    out: list[tuple[str, list[str]]] = []
+    for record in sdf.read_text().split("$$$$"):
+        if not record.strip():
+            continue
+        block = record.lstrip("\n")
+        name = block.splitlines()[0].strip()
+        if out and out[-1][0] == name:
+            out[-1][1].append(block)
+        else:
+            out.append((name, [block]))
+    return out
 
 
 def _app() -> None:
@@ -399,7 +844,7 @@ def _cdpkit_hypothesis(path: Path, code: str) -> tuple[list[dict], int]:
 
 
 def _chemsuite_hypothesis(path: Path, code: str) -> tuple[list[dict], int]:
-    """Ours (chemsuite/apps/viewer/pharmacophore/receptor.py)."""
+    """Ours (chemsuite/apps/viewer/pharmacophore/receptor.py, on chemsuite/chem/pharmacophore)."""
     _app()
     from importlib.util import find_spec
 
@@ -448,6 +893,17 @@ def main() -> None:
     p_speed.add_argument("--conformers", type=int, default=50)
     p_formats = steps.add_parser("formats")
     p_formats.add_argument("--only", default="", help="complex files, comma separated")
+    p_screen = steps.add_parser("screen")
+    p_screen.add_argument("--target", action="append", default=[], choices=TARGETS)
+    p_screen.add_argument("--actives", type=int, default=100, help="0: every one")
+    p_screen.add_argument("--decoys", type=int, default=1000, help="0: every one")
+    p_screen.add_argument("--conformers", type=int, default=10)
+    p_screen.add_argument("--jobs", type=int, default=1, help="worker processes for ours")
+    p_screen.add_argument("--seed", type=int, default=0xF00D)
+    p_screen.add_argument("--omit", type=int, default=2,
+                          help="features a hit may leave out, both engines")  # fmt: skip
+    p_screen.add_argument("--features", type=int, default=0,
+                          help="trim the query to this many (0: whole)")  # fmt: skip
     steps.add_parser("score")
     args = parser.parse_args()
     if args.step == "fetch":
@@ -460,6 +916,9 @@ def main() -> None:
         speed(args.conformers)
     elif args.step == "formats":
         formats([n for n in args.only.split(",") if n])
+    elif args.step == "screen":
+        screen(args.target or list(TARGETS), args.actives, args.decoys, args.conformers,
+               args.jobs, args.seed, args.omit, args.features)  # fmt: skip
     else:
         score()
 

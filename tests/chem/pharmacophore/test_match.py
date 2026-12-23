@@ -28,11 +28,11 @@ import pytest
 from rdkit.Chem import AllChem
 
 from chemsuite.apps.viewer.chem import ligands
-from chemsuite.apps.viewer.pharmacophore import match as mt
-from chemsuite.apps.viewer.pharmacophore import model as m
-from chemsuite.apps.viewer.pharmacophore import perceive, receptor
-
-from .conftest import embedded
+from chemsuite.apps.viewer.pharmacophore import receptor
+from chemsuite.chem.pharmacophore import match as mt
+from chemsuite.chem.pharmacophore import model as m
+from chemsuite.chem.pharmacophore import perceive
+from tests.apps.viewer.pharmacophore.conftest import embedded
 
 
 def _rotation(seed: int) -> np.ndarray:
@@ -250,3 +250,101 @@ def test_a_molecule_meets_the_projected_features_taken_from_it() -> None:
     assert found is not None
     assert len(found.pairs) == len(hypothesis.features)
     assert found.rmsd == pytest.approx(0.0, abs=1e-6)
+
+
+# -- the cheap screen a library is filtered by --------------------------------------------------
+
+
+def test_possible_never_drops_a_molecule_that_matches() -> None:
+    """The library prefilter's one promise: whatever it says no to could not have matched. Here
+    it is held over a hypothesis built from one ligand and a small set of others."""
+    target = embedded("CC(=O)Nc1ccc(O)cc1")  # paracetamol
+    hypothesis = perceive.hypothesis(target)
+    library = [
+        "CC(=O)Nc1ccc(O)cc1",  # itself
+        "CC(=O)Oc1ccccc1C(=O)O",  # aspirin
+        "c1ccccc1",  # benzene
+        "CCCCCC",  # hexane
+        "O",  # water
+        "NCCc1ccc(O)c(O)c1",  # dopamine
+        "CN1C=NC2=C1C(=O)N(C)C(=O)N2C",  # caffeine
+    ]
+    for smiles in library:
+        mol = embedded(smiles)
+        matched = mt.match_molecule(hypothesis, mol) is not None
+        if matched:
+            assert mt.possible(hypothesis, perceive.counts(mol)), smiles
+
+
+def test_possible_says_no_when_a_type_is_missing_altogether() -> None:
+    hypothesis = m.Hypothesis(
+        features=(
+            m.Feature.make(m.DONOR, (0.0, 0.0, 0.0)),
+            m.Feature.make(m.ACCEPTOR, (4.0, 0.0, 0.0)),
+            m.Feature.make(m.RING, (0.0, 4.0, 0.0)),
+        )
+    )
+    assert mt.possible(hypothesis, {m.DONOR: 1, m.ACCEPTOR: 2, m.RING: 1})
+    assert not mt.possible(hypothesis, {m.DONOR: 1, m.ACCEPTOR: 2})  # no ring at all
+    assert not mt.possible(hypothesis, {m.DONOR: 1, m.ACCEPTOR: 2, m.HYDROPHOBE: 9})
+    assert not mt.possible(hypothesis, {})
+
+
+def test_possible_counts_only_as_many_of_a_type_as_the_hypothesis_asks_for() -> None:
+    """Two donors wanted and one to hand is one pair short, however many rings are spare."""
+    hypothesis = m.Hypothesis(
+        features=(
+            m.Feature.make(m.DONOR, (0.0, 0.0, 0.0)),
+            m.Feature.make(m.DONOR, (4.0, 0.0, 0.0)),
+            m.Feature.make(m.RING, (0.0, 4.0, 0.0)),
+        )
+    )
+    assert not mt.possible(hypothesis, {m.DONOR: 1, m.RING: 5})
+    assert mt.possible(hypothesis, {m.DONOR: 2, m.RING: 1})
+
+
+def test_an_optional_feature_and_a_required_count_loosen_the_screen() -> None:
+    features = (
+        m.Feature.make(m.DONOR, (0.0, 0.0, 0.0)),
+        m.Feature.make(m.ACCEPTOR, (4.0, 0.0, 0.0)),
+        m.Feature.make(m.RING, (0.0, 4.0, 0.0)),
+    )
+    strict = m.Hypothesis(features=features)
+    assert not mt.possible(strict, {m.DONOR: 1, m.ACCEPTOR: 1})
+    assert mt.possible(m.Hypothesis(features=features, required=2), {m.DONOR: 1, m.ACCEPTOR: 1})
+    loose = m.Hypothesis(features=(*features[:2], replace(features[2], optional=True)))
+    assert mt.possible(loose, {m.DONOR: 1, m.ACCEPTOR: 1})
+
+
+def test_a_disabled_feature_is_not_asked_for_by_the_screen_either() -> None:
+    features = (
+        m.Feature.make(m.DONOR, (0.0, 0.0, 0.0)),
+        m.Feature.make(m.ACCEPTOR, (4.0, 0.0, 0.0)),
+        replace(m.Feature.make(m.RING, (0.0, 4.0, 0.0)), disabled=True),
+    )
+    assert mt.possible(m.Hypothesis(features=features), {m.DONOR: 1, m.ACCEPTOR: 1})
+
+
+def test_a_projected_feature_is_counted_as_within_reach() -> None:
+    """A projected point is placed from a partner's geometry, not perceived, so a count cannot
+    rule it out and the screen must not pretend otherwise."""
+    hypothesis = m.Hypothesis(
+        features=(
+            m.Feature.make(m.ACCEPTOR, (0.0, 0.0, 0.0), (1.0, 0.0, 0.0)).projecting(True),
+            m.Feature.make(m.RING, (0.0, 4.0, 0.0)),
+        )
+    )
+    assert mt.possible(hypothesis, {m.RING: 1})
+    assert not mt.possible(hypothesis, {m.HYDROPHOBE: 1})
+
+
+def test_a_hypothesis_that_wants_a_hydrophobe_on_a_heteroaromatic_ring_is_met() -> None:
+    """What H8 found on DUD-E's CDK2: a hypothesis from another program puts a hydrophobe over a
+    pyrimidine, which our own perception calls aromatic and nothing else. The matched side offers
+    a hydrophobe there, so the feature can be met; a hypothesis of ours is unchanged."""
+    mol = embedded("Cc1ccncc1")
+    ring = next(f for f in perceive.perceive(mol) if f.kind == m.RING)
+    foreign = m.Hypothesis(features=(m.Feature.make(m.HYDROPHOBE, ring.center),))
+    assert mt.possible(foreign, perceive.counts(mol))
+    found = mt.match_molecule(foreign, mol, conformer=0)
+    assert found is not None and len(found.pairs) == 1

@@ -30,6 +30,55 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **The 3D pharmacophore screen (the table side), planned 2026-12-23 as H7–H11**
+  (`docs/PHARMACOPHORE_PLAN.md`, "The screen: a pharmacophore applied to a table"). On the Mac.
+  **H7 and H9 are done and their tests pass; H8's gates 2 and 3 are measured and open.**
+  - **H7 done: the engine is shared chemistry.** `model`, `perceive`, `match`, `score`, `formats`
+    and `data` are now `chemsuite/chem/pharmacophore` (`scripts/move_modules.py`); `receptor.py`
+    and `annotate.py` stayed in `apps/viewer/pharmacophore` because they read a `Structure`. Tests
+    moved to `tests/chem/pharmacophore` and take the complex fixtures from the viewer's conftest.
+  - **H9 done: the table screens by a pharmacophore.** **Chemistry ▸ Similarity ▸ Pharmacophore ▸
+    3D Screen…** (`apps/table/tools/similarity/pharm3d.py`, engine
+    `apps/table/similarity/pharm3d.py`): the hypothesis comes from the open viewer over two new
+    read-only bridge calls (`pharmacophore_refs`, `pharmacophore`, answered by
+    `apps/viewer/commands/viewer_pharmacophores.py`) or from a `.ph4`/`.pml`, and is kept with the
+    document as a `pharmacophore` asset the poses name. Columns: Pharmacophore Fit, Features
+    Matched, Pharmacophore RMSD (Å), optional poses and Pose ΔE. Cancel keeps finished rows.
+    `tests/test_architecture.py`'s `SHARED_TOOL_MODULES` gained
+    `tools.protein.pharmacophore_refs` beside `ligand_refs` (**the user's call, 2026-12-23**: the
+    viewer session is the protein tool's document part, so a tool that screens by a pharmacophore
+    must reach it there).
+  - **Perception, settled 2026-12-23 (the user's call):** a molecule being matched offers a
+    hydrophobe on every aromatic ring that has none (`perceive.probe` against
+    `perceive.perceive`), because the RDKit fdef calls only an all-carbon ring hydrophobic while
+    CDPKit and LigandScout put hydrophobes over heteroaromatics. Without it an imported `.ph4` or
+    `.pml` found nothing. `perceive.counts` counts what `probe` offers.
+  - **H8: gates 5 and 6 met, gates 2 and 3 open with a measured gap**
+    (`docs/pharmacophore/h7-review.md`, all numbers in it). 100 actives, 1,000 decoys, 50
+    conformers, CDPKit's interaction pharmacophore trimmed to 4 features, 3 required:
+    **CDK2 ours 100 hits against CDPKit's 131, 22% shared; THRB ours 177 against 223, 42%
+    shared.** Both enrich over the 9.1% base rate (ours ~13% actives among hits, CDPKit's ~22%),
+    so ours is not returning noise, but **CDPKit enriches about twice as hard** (ROC-AUC 0.524 and
+    0.547 against 0.597 and 0.679). **This is the next piece of engine work**; the review names
+    where to look first (the fit score's weighting against `PharmacophoreFitScreeningScore`, 20
+    guesses on a small query, direction handling on donors).
+  - **Two harness faults were fixed to get there, and both had hidden the result.**
+    `_cdpkit_screen`'s hit callback returned `False`, which CDPKit reads as *stop searching*, so
+    every earlier CDPKit number (1 hit a target, ROC-AUC 0.505) was that bug. And `_trimmed` first
+    picked THRB's query as four donors, three at the same point — CDPKit's generator puts several
+    directed donors on one atom — which our matcher cannot fit at all; it now keeps only places
+    0.5 Å apart. **The second is also an app bug, not only a benchmark one:** an imported `.pml`
+    or `.ph4` with coincident same-type features makes our matcher return no hits where another
+    program returns many. Merging such duplicates on read is **open work, not done**.
+  - **DUD-E on this Mac:** `pharm_bench.py fetch` fails with `CERTIFICATE_VERIFY_FAILED` (this
+    framework Python has no root certificates and certifi is not installed); `curl` into
+    `samples/pharmacophore/download/<target>.tar.gz` first, then `fetch` unpacks it. CDK2 and THRB
+    are fetched. CDPKit 1.2.3 imports here.
+  - **Owed, by hand:** open `samples/5GNK.cif` in the viewer, build the 80U hypothesis, screen a
+    few table rows by it with poses kept, and check the Browser shows the pose.
+  - **Not started: H10** (a library file, with the counts prefilter) and **H11** (the Browser draws
+    the pharmacophore beside the pose).
+
 - **Gnina docking (ROADMAP §7a 2): G0 and G1 done 2026-12-22 (Windows), G2–G5 to come.**
   Gates frozen in `docs/dock/g0-review.md`, measured against the real binary.
   - **Gnina is installed on this PC, inside WSL**: `gnina v1.3.3 master:6fe1ce2` at
@@ -769,10 +818,10 @@ other machine can pick it up. Update it at the end of a session that leaves work
   four places: `.ph4`'s scheme line has no `#` and is `tag type value` triples, its records
   carry `color`, `ebits`, `gbits` and (since 2014) `m` as well, **records wrap mid-line** in real
   MOE output, and `.pml`'s real root is `ElementContainer`, not `pharmacophore`.
-  - **The engine** is `chemsuite/apps/viewer/pharmacophore/formats/` (`ph4.py`, `pml.py`, and an
+  - **The engine** is `chemsuite/chem/pharmacophore/formats/` (`ph4.py`, `pml.py`, and an
     `__init__.py` that dispatches on the suffix, holds the dialog filters and writes LF-only
     through `io.formats.atomic_write` — the viewer's own `protein_io.write_text` has no
-    `newline=` and writes CRLF on Windows). 34 tests in `tests/apps/viewer/pharmacophore/test_formats.py`.
+    `newline=` and writes CRLF on Windows). 34 tests in `tests/chem/pharmacophore/test_formats.py`.
   - **The UI is viewer-local**: `apps/viewer/ui/pharmacophore_files.py` and two entries in
     `menubar.py`'s `_file()`. **No bridge function and no new command key** — the viewer already
     holds the store and may import the Qt-free engine, so `apps/viewer/commands` is untouched and
@@ -795,7 +844,7 @@ other machine can pick it up. Update it at the end of a session that leaves work
     `FileIOStream` overload needs a format argument and fails with a C++ signature dump.
   - **Still owed:** the by-hand pass in the app on 5GNK (build from the pocket, export both,
     read both back through the File menu).
-  - Tests: `tests/apps/viewer/pharmacophore/test_formats.py` (34) and 6 more in
+  - Tests: `tests/chem/pharmacophore/test_formats.py` (34) and 6 more in
     `tests/apps/viewer/commands/pharmacophore/test_pharmacophore_ui.py`; `test_protein_tool.py`'s File-menu
     list grew the two entries. `tests/apps/viewer`, `tests/apps/viewer/commands`,
     `tests/apps/viewer/pharmacophore`, the architecture and import ratchets: green (927 passed, `-n 0`).

@@ -22,7 +22,10 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.pharmacophore.model import (
+from chemsuite.apps.viewer.workspace.file import remap
+from chemsuite.apps.viewer.workspace.pharmacophores import Kept, Pharmacophores
+from chemsuite.apps.viewer.workspace.workspace import VERSION, MacromoleculeWorkspace
+from chemsuite.chem.pharmacophore.model import (
     ACCEPTOR,
     DONOR,
     FROM_RECEPTOR,
@@ -31,9 +34,6 @@ from chemsuite.apps.viewer.pharmacophore.model import (
     Feature,
     Hypothesis,
 )
-from chemsuite.apps.viewer.workspace.file import remap
-from chemsuite.apps.viewer.workspace.pharmacophores import Kept, Pharmacophores
-from chemsuite.apps.viewer.workspace.workspace import VERSION, MacromoleculeWorkspace
 from chemsuite.core.assets import AssetStore
 
 from .test_session import _add

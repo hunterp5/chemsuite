@@ -37,9 +37,8 @@ import numpy as np
 from rdkit import Chem
 
 from chemsuite.apps.viewer.chem.interactions import METAL_MAX
-
-from . import perceive
-from .model import METAL, Feature
+from chemsuite.chem.pharmacophore import perceive
+from chemsuite.chem.pharmacophore.model import METAL, Feature
 
 #: two places closer than this, Å, are one point
 SAME_PLACE = 0.05

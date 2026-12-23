@@ -21,10 +21,10 @@ import numpy as np
 import pytest
 
 from chemsuite.apps.viewer.chem import interactions as it
-from chemsuite.apps.viewer.pharmacophore import model as m
 from chemsuite.apps.viewer.pharmacophore import receptor
 from chemsuite.apps.viewer.structure import io
 from chemsuite.apps.viewer.structure.model import Structure
+from chemsuite.chem.pharmacophore import model as m
 
 
 def _by_kind(found: m.Hypothesis) -> dict[str, list[m.Feature]]:

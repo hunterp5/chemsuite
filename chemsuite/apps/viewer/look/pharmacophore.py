@@ -16,7 +16,7 @@
 """A pharmacophore drawn in the pocket: one translucent mesh.
 
 A feature is a sphere as wide as its tolerance, in its type's color
-(:data:`chemsuite.apps.viewer.pharmacophore.model.COLORS`); a directed feature has a cone from its
+(:data:`chemsuite.chem.pharmacophore.model.COLORS`); a directed feature has a cone from its
 sphere along its direction; an exclusion volume is a small gray sphere. :func:`drawn` builds them
 all as one :class:`~.mesh.Mesh` with the look (``r g b a flags``) of every vertex, which the viewer
 hands to ``set_mesh`` as its own layer.
@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 import numpy as np
 
 from chemsuite.apps.viewer.pharmacophore.annotate import Annotation
-from chemsuite.apps.viewer.pharmacophore.model import COLORS, REACH, Hypothesis
+from chemsuite.chem.pharmacophore.model import COLORS, REACH, Hypothesis
 
 from . import mesh as meshes
 from .scene import SELECTED

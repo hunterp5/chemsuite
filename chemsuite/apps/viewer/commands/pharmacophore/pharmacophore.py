@@ -39,9 +39,10 @@ import numpy as np
 from rdkit import Chem
 
 from chemsuite.apps.viewer.chem import ligands
-from chemsuite.apps.viewer.pharmacophore import perceive, receptor
-from chemsuite.apps.viewer.pharmacophore.model import Feature, Hypothesis
+from chemsuite.apps.viewer.pharmacophore import receptor
 from chemsuite.apps.viewer.structure.model import Structure
+from chemsuite.chem.pharmacophore import perceive
+from chemsuite.chem.pharmacophore.model import Feature, Hypothesis
 
 from ..context import ViewerContext
 

@@ -51,8 +51,8 @@ from chemsuite.apps.viewer.pharmacophore.annotate import (
     annotate,
     near_metals,
 )
-from chemsuite.apps.viewer.pharmacophore.model import FROM_MANUAL, Feature, Hypothesis
 from chemsuite.apps.viewer.structure.model import Structure
+from chemsuite.chem.pharmacophore.model import FROM_MANUAL, Feature, Hypothesis
 
 from ..context import ViewerContext
 

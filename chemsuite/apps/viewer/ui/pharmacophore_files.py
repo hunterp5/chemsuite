@@ -18,7 +18,7 @@
 The viewer holds the document's pharmacophores already
 (:class:`~chemsuite.apps.viewer.workspace.pharmacophores.Pharmacophores`, handed to the panel)
 and the formats are the Qt-free engine's
-(:mod:`chemsuite.apps.viewer.pharmacophore.formats`), so this needs nothing of the table and nothing
+(:mod:`chemsuite.chem.pharmacophore.formats`), so this needs nothing of the table and nothing
 of a tool: it sits beside ``save_structures`` and ``save_selection`` in
 :mod:`~chemsuite.apps.viewer.ui.menubar`, reports through the viewer's status line as they do,
 and takes an explicit *path* so a test can skip the dialog.
@@ -36,7 +36,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QFileDialog
 
-from chemsuite.apps.viewer.pharmacophore import formats
+from chemsuite.chem.pharmacophore import formats
 from chemsuite.core.wording import plural
 
 from ..workspace.pharmacophores import Kept

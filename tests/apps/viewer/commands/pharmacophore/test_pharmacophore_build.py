@@ -31,7 +31,7 @@ from chemsuite.apps.viewer.commands.pharmacophore.pharmacophore_dialog import (
     SELECTION,
     PharmacophoreDialog,
 )
-from chemsuite.apps.viewer.pharmacophore import model as m
+from chemsuite.chem.pharmacophore import model as m
 from tests.gui import gui, viewer_context
 
 pytestmark = gui

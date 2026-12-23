@@ -35,6 +35,7 @@ from .protocols import (
     Ids,
     LigandRef,
     LinkedLigand,
+    PharmRef,
     Plot,
     RowChange,
     RowCounts,
@@ -255,6 +256,8 @@ def viewer_calls(viewer: ViewerBridge) -> dict:
         (ViewerBridge.is_empty, viewer.is_empty),
         (ViewerBridge.ligand_refs, viewer.ligand_refs),
         (ViewerBridge.ligand, viewer.ligand),
+        (ViewerBridge.pharmacophore_refs, viewer.pharmacophore_refs),
+        (ViewerBridge.pharmacophore, viewer.pharmacophore),
         reads=True,
     )
 
@@ -281,6 +284,12 @@ class RemoteViewer(ViewerBridge):
 
     def ligand(self, protein: str, label: str) -> bytes | None:
         return self.link.call(ViewerBridge.ligand, protein, label)
+
+    def pharmacophore_refs(self) -> list[PharmRef]:
+        return self.link.call(ViewerBridge.pharmacophore_refs)
+
+    def pharmacophore(self, protein: str, id: str) -> str | None:
+        return self.link.call(ViewerBridge.pharmacophore, protein, id)
 
 
 # -- both in one program -------------------------------------------------------------------------

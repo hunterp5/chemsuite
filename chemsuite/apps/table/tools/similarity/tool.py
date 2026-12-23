@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Chemistry ▸ Similarity ▸ Fingerprint…, Pharmacophore ▸ Gobbi 2D…, Substructure…,
+"""Chemistry ▸ Similarity ▸ Fingerprint…, Pharmacophore ▸ Gobbi 2D… and 3D Screen…, Substructure…,
 3D Shape…, Diverse Subset…; Analyze ▸ Cluster…
 
 One dialog per search method since 2026-12-21, in place of the single Search… dialog that
@@ -31,11 +31,12 @@ PHARMACOPHORE = (*SIMILARITY, "Pharmacophore")
 
 def _dialog(name: str):
     def open_dialog(ctx: ToolContext):
-        from . import cluster, diverse, search
+        from . import cluster, diverse, pharm3d, search
 
         cls = {
             "fingerprint": search.FingerprintSearchDialog,
             "pharm2d": search.PharmacophoreSearchDialog,
+            "pharm3d": pharm3d.PharmacophoreScreenDialog,
             "substructure": search.SubstructureSearchDialog,
             "shape": search.ShapeSearchDialog,
             "diverse": diverse.DiverseSubsetDialog,
@@ -74,6 +75,14 @@ TOOLS = (
         "Score rows, or screen a library file, by Gobbi's 2D pharmacophore fingerprint: pairs "
         "and triplets of donors, acceptors, charges, rings and hydrophobes, and the bonds "
         "between them.",
+        menu=PHARMACOPHORE,
+    ),
+    _search(
+        "similarity_pharm3d",
+        "3D Screen…",
+        "Screen the rows against a 3D pharmacophore — one the Protein Viewer keeps, or a MOE "
+        ".ph4 or LigandScout .pml file — by aligning each row's conformers onto it; the "
+        "aligned poses can be kept.",
         menu=PHARMACOPHORE,
     ),
     _search(

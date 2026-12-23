@@ -20,8 +20,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.pharmacophore import model as m
-from chemsuite.apps.viewer.pharmacophore import score
+from chemsuite.chem.pharmacophore import model as m
+from chemsuite.chem.pharmacophore import score
 
 
 def _hypothesis(*features: m.Feature) -> m.Hypothesis:

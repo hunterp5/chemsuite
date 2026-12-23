@@ -24,8 +24,8 @@ from PySide6.QtCore import QPoint
 
 from chemsuite.apps.viewer.commands import tool
 from chemsuite.apps.viewer.commands.pharmacophore import annotations, pharmacophore
-from chemsuite.apps.viewer.pharmacophore.model import ACCEPTOR, DONOR, FROM_MANUAL, Hypothesis
 from chemsuite.apps.viewer.ui.pharmacophores import PharmacophorePanel
+from chemsuite.chem.pharmacophore.model import ACCEPTOR, DONOR, FROM_MANUAL, Hypothesis
 from tests.gui import gui, viewer_context
 
 pytestmark = gui

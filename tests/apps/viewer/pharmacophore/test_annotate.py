@@ -22,10 +22,11 @@ import pytest
 from rdkit import Chem
 
 from chemsuite.apps.viewer.chem import interactions, ligands
-from chemsuite.apps.viewer.pharmacophore import model as m
-from chemsuite.apps.viewer.pharmacophore import perceive, receptor
+from chemsuite.apps.viewer.pharmacophore import receptor
 from chemsuite.apps.viewer.pharmacophore.annotate import annotate
 from chemsuite.apps.viewer.structure.model import AMINO
+from chemsuite.chem.pharmacophore import model as m
+from chemsuite.chem.pharmacophore import perceive
 
 from .conftest import embedded
 

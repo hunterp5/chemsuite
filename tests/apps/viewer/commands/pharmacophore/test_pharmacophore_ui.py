@@ -31,7 +31,8 @@ from PySide6.QtWidgets import QComboBox, QDoubleSpinBox, QLineEdit
 
 from chemsuite.apps.viewer.commands import tool
 from chemsuite.apps.viewer.commands.pharmacophore import pharmacophore
-from chemsuite.apps.viewer.pharmacophore.model import (
+from chemsuite.apps.viewer.ui.pharmacophores import EXCLUSIONS, WHOLE, PharmacophorePanel
+from chemsuite.chem.pharmacophore.model import (
     ACCEPTOR,
     ANY_DIRECTION,
     DONOR,
@@ -42,7 +43,6 @@ from chemsuite.apps.viewer.pharmacophore.model import (
     Feature,
     Hypothesis,
 )
-from chemsuite.apps.viewer.ui.pharmacophores import EXCLUSIONS, WHOLE, PharmacophorePanel
 from tests.gui import gui, save_and_reopen, viewer_context
 
 pytestmark = gui

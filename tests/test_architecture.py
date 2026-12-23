@@ -133,6 +133,9 @@ def test_tools_use_the_app_only_through_its_tool_api() -> None:
 SHARED_TOOL_MODULES = (
     "chemsuite.apps.table.tools.shared",
     "chemsuite.apps.table.tools.protein.ligand_refs",  # the table's ligand rows, read by the bridge
+    # the viewer's pharmacophores, read by the bridge (the viewer session is the protein tool's
+    # document part, so a tool that screens by one reaches it here; H9, 2026-12-23)
+    "chemsuite.apps.table.tools.protein.pharmacophore_refs",
 )
 #: Imports of another tool's internals still to move to chemsuite.apps.table.tools.shared: a
 #: ratchet. Empty since Permeability and ADMET were dropped (2026-12-21); nothing goes back in.

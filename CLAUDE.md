@@ -193,7 +193,9 @@ user asks.
   Data computed from AlphaFold models may ship with credit in a NOTICE, as Annotate's nuclear
   receptor LBD and trypsin-like profiles do (2026-12-21); the models themselves never do.
 - 3D pharmacophores (H0, 2026-12-01, `docs/PHARMACOPHORE_PLAN.md`): chemsuite's own Qt-free
-  engine (`chemsuite/apps/viewer/pharmacophore/`) on numpy, scipy and numba, with RDKit for perception
+  engine (`chemsuite/chem/pharmacophore/`: shared chemistry since H7, 2026-12-23, because the table
+  screens by one too; what needs a protein structure — `receptor.py`, `annotate.py` — stays in
+  `apps/viewer/pharmacophore/`) on numpy, scipy and numba, with RDKit for perception
   only. **CDPKit is a benchmark comparator, never the engine** (no wheel on Windows 3.11/3.13, macOS
   Intel or Linux arm): `CDPL.Pharm` is imported by `scripts/review/pharm_bench.py` only, never by
   the app, and a test holds that. The feature scheme is Phase's
@@ -204,7 +206,13 @@ user asks.
   hydrophobe); LigandScout has the feature, MOE does not, so `.ph4` drops it and the user guide
   says so. Perception SMARTS are adapted from RDKit's
   `BaseFeatures.fdef` and ship as `pharmacophore/data/features.json` with RDKit's BSD notice
-  beside it (as `amber_charges.json` does with PDB2PQR's). The `.ph4` and `.pml` readers and
+  beside it (as `amber_charges.json` does with PDB2PQR's). **A molecule being matched offers more
+  than a hypothesis is built from** (`perceive.probe` against `perceive.perceive`, the user's call
+  2026-12-23): a hydrophobe on every aromatic ring that has none, because the fdef calls only an
+  all-carbon ring hydrophobic while CDPKit and LigandScout sum atom hydrophobicity and so put
+  hydrophobes over heteroaromatic rings — without it an imported `.ph4` or `.pml` finds no hits
+  (measured in `docs/pharmacophore/h7-review.md`). `perceive.counts`, which the library screen's
+  prefilter decides on, counts what `probe` offers, never less. The `.ph4` and `.pml` readers and
   writers are **clean-room** from third-party parsers' behavior (Schrödinger's
   `phase_convert_MOE` is All Rights Reserved: its behavior is read, no code copied; Pharmit's own
   licence is unsettled, so it is a design reference only and its files are not used as fixtures

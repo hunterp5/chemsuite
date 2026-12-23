@@ -54,7 +54,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.viewer.pharmacophore.model import (
+from chemsuite.apps.viewer.workspace.pharmacophores import Kept
+from chemsuite.chem.pharmacophore.model import (
     ANGLE,
     ANY_DIRECTION,
     DIRECTED,
@@ -65,7 +66,6 @@ from chemsuite.apps.viewer.pharmacophore.model import (
     TYPES,
     Feature,
 )
-from chemsuite.apps.viewer.workspace.pharmacophores import Kept
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.panel import ToolPanel
 
