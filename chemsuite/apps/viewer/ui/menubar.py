@@ -81,7 +81,6 @@ FETCH = "fetch"
 OPEN_MAP = "open_map"  # a density map file over a protein (File ▸ Open Map…)
 FETCH_MAP = "fetch_map"  # a protein's deposited density map (File ▸ Fetch Map…)
 EXTRACT = "extract"
-LIGAND = "ligand"  # add one ligand's row: (protein id, residue)
 PROFILE = "profile"  # each ligand row's interactions, as columns
 REMOVE = "remove"  # delete a structure: (structure id)
 RENAME = "rename"  # rename a structure: (structure id)
@@ -286,10 +285,7 @@ def _edit(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     copy.setShortcut(QKeySequence.StandardKey.Copy)
     copy.setToolTip("Copy the selected atoms as PDB text")
     copy.setEnabled(selected)
-    copying = menu.addMenu("Copy Selection As")
-    copying.addAction("PDB", lambda: panel.copy_selection(protein_io.PDB))
-    copying.addAction("mmCIF", lambda: panel.copy_selection(protein_io.MMCIF))
-    copying.setEnabled(selected)
+    menus.fill_copy(menu.addMenu("Copy Selection As"), panel.session, panel.copy_selection)
     image = menu.addAction("Copy Image", panel.copy_image)
     image.setShortcut(QKeySequence("Ctrl+Shift+C"))
     image.setEnabled(panel.view is not None and bool(panel.session.displays))

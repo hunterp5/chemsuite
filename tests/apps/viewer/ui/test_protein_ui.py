@@ -406,7 +406,8 @@ def _right_click(panel, atom: int):
     from chemsuite.apps.viewer.ui.menus import context_menu
 
     return context_menu(panel.session, atom, panel, frame=panel.frame_selection,
-                        center=panel.center_selection, panel=panel)  # fmt: skip
+                        center=panel.center_selection, copy_as=panel.copy_selection,
+                        panel=panel)  # fmt: skip
 
 
 def _titles(menu) -> list[str]:
@@ -506,31 +507,34 @@ def test_center_moves_the_view_without_turning_or_zooming(panel) -> None:
     assert depth.max() < far and (near < depth.min() or near == pytest.approx(distance * 0.02))
 
 
-def test_the_context_menu_labels_measures_and_adds_a_ligand(panel) -> None:
-    from chemsuite.apps.viewer.ui.menus import context_menu
-
+def test_the_context_menu_labels_the_ligand_or_the_atom(panel) -> None:
     s = structure("1atp.cif.gz")
     atom = int(np.flatnonzero(s.atom_kind == 2)[0])
-    added = []
-    menu = context_menu(panel.session, atom, panel, frame=panel.frame_selection,
-                        center=panel.center_selection,
-                        add_ligand=lambda p, r: added.append((p, r)))  # fmt: skip
-    actions = {a.text(): a for a in menu.actions()}
-    actions["Add Ligand to Table"].trigger()
-    assert added == [("1ATP", int(s.residue_of[atom]))]
-    labels = {a.text(): a for a in actions["Label"].menu().actions()}
-    labels["Ligand"].trigger()
+    menu = _right_click(panel, atom)
+    labels = action_in(menu, "Label").menu()
+    action_in(labels, "Ligand").trigger()
     assert panel.session.labelled()[1] == ["ATP 355"]
-    labels["Atom"].trigger()
+    action_in(labels, "Atom").trigger()
     assert panel.session.labelled()[1] == ["ATP 355", str(s.name[atom])]
-    measuring = {a.text(): a for a in actions["Measure From Here"].menu().actions()}
-    measuring["Angle"].trigger()
-    assert panel.session.measuring == 3 and panel.session.picked == [("1ATP", int(s.uid[atom]))]
-    protein_atom = int(np.flatnonzero(s.atom_kind == 0)[0])
-    plain = context_menu(panel.session, protein_atom, panel, frame=panel.frame_selection,
-                        center=panel.center_selection,
-                         add_ligand=lambda p, r: None)  # fmt: skip
-    assert "Add Ligand to Table" not in [a.text() for a in plain.actions()]
+    gone = {"Measure From Here", "Add Ligand to Table", "Copy Ligand SMILES"}
+    assert not gone & set(_titles(menu))
+
+
+def test_copy_selection_as_offers_smiles_for_ligands_alone(panel) -> None:
+    from PySide6.QtGui import QGuiApplication
+
+    atom = _atp_atom("PG")
+    assert not action_in(_right_click(panel, atom), "Copy Selection As").isEnabled()
+    panel.session.select_text("chain E and resi 100")
+    copying = action_in(_right_click(panel, atom), "Copy Selection As").menu()
+    assert _titles(copying) == ["PDB", "mmCIF", "SMILES"]
+    assert action_in(copying, "PDB").isEnabled()
+    assert not action_in(copying, "SMILES").isEnabled()
+    panel.session.select_text("resn ATP")
+    for menu in (_right_click(panel, atom), menu_of(panel, "Edit")):
+        QGuiApplication.clipboard().clear()
+        action_in(action_in(menu, "Copy Selection As").menu(), "SMILES").trigger()
+        assert QGuiApplication.clipboard().text().startswith("Nc1")
 
 
 def test_around_adds_what_lies_near_the_selection(panel) -> None:

@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Ligands and their interactions as table rows: Ligands to Table, Add Ligand to Table and
+"""Ligands and their interactions as table rows: Ligands to Table and
 Interactions to Table, from the Protein Viewer's Ligand menu."""
 
 from __future__ import annotations
@@ -65,25 +65,6 @@ def extract_ligands(ctx: ViewerContext, then: Callable[[], object] | None = None
             then()
 
     return ctx.run("Reading ligands…", work, done)
-
-
-def add_ligand(ctx: ViewerContext, protein: str, residue: int) -> int:
-    """Add a row for one ligand (a cofactor, say), unless the table has it already."""
-    asset = ctx.store.assets.get(protein)
-    if asset is None or asset.kind != KIND:
-        return 0
-    structure = store.as_structure(asset.payload)
-    label = structure.residue_label(residue)
-    if ctx.bridge.has_ligand(protein, label):
-        say(ctx, f"{label} of {protein} is in the table already")
-        return 0
-    rows = ligand_rows(structure, protein, [residue], ccd=ccd(ctx, offline=True))
-    if not rows[PROTEIN_COLUMN]:
-        say(ctx, f"{label} could not be read as a molecule")
-        return 0
-    ctx.bridge.add_rows(rows, f"Add ligand {label}", structures=(LIGAND_COLUMN,))
-    say_rows(ctx, f"Added {label} of {protein}")
-    return 1
 
 
 def interactions_to_table(ctx: ViewerContext):

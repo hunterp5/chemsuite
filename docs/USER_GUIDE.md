@@ -2508,18 +2508,18 @@ ligands or poses to it or a trajectory analysis's results, offers to start one.
     selection (no **Residue Group ▸** while only ligands are selected). **Interactions ▸** is the
     Ligand menu's: **Show Interactions** turns them on and off, and the rest choose which types
     are drawn, in every protein.
-  - **Label ▸**, **Measure From Here ▸** and, where there are any, **Alternate Location ▸**,
-    for the atom clicked.
-  - **Copy Selection As ▸** and **Edit Selection ▸**, then **Delete Atom** and **Delete
-    Residue**, which delete what was clicked. They are left out while only ligands are
+  - **Label ▸** and, where there are any, **Alternate Location ▸**, for the atom clicked.
+  - **Copy Selection As ▸** (PDB, mmCIF or SMILES) and **Edit Selection ▸**, then
+    **Delete Atom** and **Delete Residue**, which delete what was clicked. They are left out while only ligands are
     selected. A ligand, water, ion or additive has one entry instead, such as **Delete
     Ligand**, which deletes all of it; to delete one of its atoms, select the atom and press
     Delete.
 
-  On empty space the entries for a clicked atom are left out, and **Select ▸** has **All**. A
-  ligand's atom also offers **Add Ligand to Table** and **Copy Ligand SMILES**, which
-  copies the ligand as SMILES in the form the structure holds it: once the protein has been
-  prepared that is the protomer Prepare chose, charges and all (ATP's phosphates copy as
+  On empty space the entries for a clicked atom are left out, and **Select ▸** has **All**.
+
+  **Copy Selection As ▸ SMILES** is for a selection of ligands alone. It copies each, one a
+  line, in the form the structure holds it: once the protein has been prepared that is the
+  protomer Prepare chose, charges and all (ATP's phosphates copy as
   `[O-]`, not `O`). A ligand with no such form to read — one bonded to the protein, or an
   unprepared one — copies as its heavy-atom structure instead.
 - **Including and leaving out parts:** each chain, ligand and group has a box. Untick it to
@@ -2537,7 +2537,7 @@ ligands or poses to it or a trajectory analysis's results, offers to start one.
   named in the menu; the table has its own. Where one command changes both, as deleting a protein
   with its rows, superposing, or renaming a ligand that rows name, each window undoes its own part:
   until both are undone, the rows and the structures differ), **Copy** (Ctrl+C: the selected atoms as PDB
-  text), **Copy Selection As ▸ PDB / mmCIF**, **Copy Image** (Ctrl+Shift+C: the view at twice
+  text), **Copy Selection As ▸ PDB / mmCIF / SMILES**, **Copy Image** (Ctrl+Shift+C: the view at twice
   its size, labels included), **Editor** (the pane below), and the edits below: **Delete**
   (Delete or Backspace), **Rename Residue…**, **Rename Chain…** and **Renumber
   Residues…**.
@@ -2596,7 +2596,7 @@ marked ⚠ in the structures list. Ligands become table rows only when you ask:
 
 - **Ligand ▸ Ligands to Table** adds a row for each ligand of every protein that has none in
   the table yet. Cofactors (ATP, NAD, FAD, haem, SAM…) get a row only when they are the
-  protein's only ligand; **Add Ligand to Table** in the right-click menu adds one.
+  protein's only ligand.
 - **Ligand ▸ Interactions to Table**: for each ligand row (the selected rows, or all), how many
   hydrogen bonds, salt bridges, π-stacking, cation–π, hydrophobic, halogen-bond, metal and
   water-bridge contacts its ligand makes, and how many clashes, one number column each, and a
@@ -2878,11 +2878,9 @@ aligned.
   [Simulate](#simulate)).
 - Right-click an atom to select its residue, chain or surroundings, focus on it, switch an
   alternate location (where a file models two residues at one place, such as PRO and SER at
-  22 in 1EJG, the letter picks which residue is shown, one at a time), copy a ligand's SMILES, **Add Ligand to Table** (a cofactor, say, or a
-  ligand whose row you deleted), **Label ▸** its residue or the atom, start a **Measure From
-  Here ▸** distance, angle or dihedral with it as the first atom, **Delete Atom** or
+  22 in 1EJG, the letter picks which residue is shown, one at a time), **Label ▸** its residue or the atom, **Delete Atom** or
   **Delete Residue** (what was clicked; **Delete Ligand** on a ligand), **Edit Selection ▸** (delete, rename and renumber, as
-  in the Edit menu), or **Copy Selection As ▸ PDB / mmCIF**.
+  in the Edit menu), or **Copy Selection As ▸ PDB / mmCIF / SMILES**.
 
 Surfaces, interactions and the cartoons of very large proteins are built in the background,
 so the viewer never stops answering: each appears as soon as it is ready, and until then the
