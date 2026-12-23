@@ -62,7 +62,7 @@ from .pane_layout import fill_pane
 #: the tool that reopens this panel with the document
 TOOL_ID = "protein-inspect"
 WARN = "⚠"
-HEADERS = ("", "Residue", "Found or decided", "Next best")
+HEADERS = ("", "Item", "Found or decided", "Next best")
 #: column of the state chooser, and the roles a line keeps its data under
 STATE_COLUMN = 2
 LINE = Qt.ItemDataRole.UserRole  # an Issue or a Choice
@@ -207,6 +207,8 @@ class InspectorPanel(ToolPanel):
         self.overrides = {id: v for id, v in (overrides or {}).items() if id in choice_ids}
         self.rows.blockSignals(True)
         self.rows.clear()
+        self.ph_line = QTreeWidgetItem(["", "pH", f"{found.options.ph:g}", ""])
+        self.rows.addTopLevelItem(self.ph_line)
         issues = self._group("Issues", None)
         for kind, title in ISSUE_GROUPS.items():
             mine = [issue for issue in found.issues if issue.kind == kind]
@@ -300,7 +302,7 @@ class InspectorPanel(ToolPanel):
         found = self.survey
         changed = len(self.skipped) + len(self.overrides)
         tail = f" · {changed} by hand" if changed else ""
-        return f"Inspect: {found.protein} · pH {found.options.ph:g}{tail}"
+        return f"Inspect: {found.protein}{tail}"
 
     # -- lines --------------------------------------------------------------------------------
     def lines(self) -> list[QTreeWidgetItem]:
@@ -382,6 +384,7 @@ class InspectorPanel(ToolPanel):
 
     def _filter(self) -> None:
         only = self.only_warnings.isChecked()
+        self.ph_line.setHidden(only)
         for t in range(self.rows.topLevelItemCount()):
             top = self.rows.topLevelItem(t)
             for g in range(top.childCount()):

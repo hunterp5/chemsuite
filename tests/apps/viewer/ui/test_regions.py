@@ -141,7 +141,7 @@ def test_a_chain_has_its_domain_and_the_domain_its_regions(viewer) -> None:
 def test_clicking_a_swatch_switches_its_color_and_selects_nothing(viewer, qtbot) -> None:
     viewer.tree.resize(300, 600)
     viewer.tree.show()
-    viewer.tree.open_annotations()
+    viewer.tree.expandAll()
     dfg = viewer.row("dfg")
     at = viewer.swatch(dfg)
     QTest.mouseClick(viewer.tree.viewport(), Qt.MouseButton.LeftButton, pos=at)
@@ -231,8 +231,8 @@ def test_the_selection_is_marked_with_a_chain_changed_since(viewer) -> None:
 
 
 def test_rows_stay_open_or_closed_when_the_list_is_filled_again(viewer) -> None:
-    assert viewer.domain.parent().isExpanded() and not viewer.domain.isExpanded()
-    viewer.tree.open_annotations()
+    assert not viewer.domain.parent().isExpanded() and not viewer.domain.isExpanded()
+    viewer.tree.expandAll()
     viewer.tree.reload()
     assert viewer.domain.isExpanded()
     viewer.domain.parent().setExpanded(False)
@@ -252,7 +252,7 @@ def test_two_domains_in_one_chain_and_a_grouped_protein(qtbot) -> None:
     viewer.tree.reload()
     first, other = viewer.tree.annotations.rows()
     assert first.parent() is other.parent() and place_of(other).domain == 1
-    viewer.tree.open_annotations()
+    viewer.tree.expandAll()
     row = first
     while row is not None:  # down from the group
         assert row.isExpanded()

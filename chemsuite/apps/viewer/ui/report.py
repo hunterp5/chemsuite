@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem,
 )
 
-from chemsuite.apps.viewer.workspace.reports import PrepareReport
+from chemsuite.apps.viewer.workspace.reports import PrepareReport, Row
 from chemsuite.ui.shell.look import warning_color
 from chemsuite.ui.widgets.panel import ToolPanel
 
@@ -45,7 +45,7 @@ from .pane_layout import fill_pane
 #: the tool that reopens this panel with the document
 TOOL_ID = "protein-prepare"
 WARN = "⚠"
-HEADERS = ("", "Residue", "Result")
+HEADERS = ("", "Item", "Result")
 #: px: the longest common lines fit; a longer one is cut short, whole in its tooltip
 PANE_WIDTH = 320
 
@@ -94,7 +94,7 @@ class PrepareReportPanel(ToolPanel):
         """Show *report* (the protein was prepared again)."""
         self.report = report
         self.rows.clear()
-        for row in report.rows:
+        for row in self.lines():
             item = QTreeWidgetItem([WARN if row.warn else "", row.label, row.text])
             item.setData(0, Qt.ItemDataRole.UserRole, row.residue)
             item.setToolTip(2, row.text)
@@ -104,16 +104,23 @@ class PrepareReportPanel(ToolPanel):
             self.rows.addTopLevelItem(item)
         self.titleChanged.emit(self.title())
 
-    def title(self) -> str:
+    def lines(self) -> tuple[Row, ...]:
+        """Every line shown: the pH and net charge, then the report's own."""
         report = self.report
-        return f"Prepare: {report.protein} · pH {report.ph:g} · charge {report.net_charge:+d}"
+        return (
+            Row("pH", f"{report.ph:g}"),
+            Row("Net charge", f"{report.net_charge:+d}" if report.net_charge else "0"),
+            *report.rows,
+        )
+
+    def title(self) -> str:
+        return f"Prepare: {self.report.protein}"
 
     def copy_text(self) -> str:
         """The report as lines of text, on the clipboard."""
         lines = ["\t".join(HEADERS[1:])]
         lines += [
-            f"{row.label}\t{row.text}" + (f"\t{WARN}" if row.warn else "")
-            for row in self.report.rows
+            f"{row.label}\t{row.text}" + (f"\t{WARN}" if row.warn else "") for row in self.lines()
         ]
         text = "\n".join(lines)
         QGuiApplication.clipboard().setText(text)

@@ -71,11 +71,12 @@ def _residues(shown, first: int, last: int) -> np.ndarray:
     return np.flatnonzero(chain_e & (s.res_seq >= first) & (s.res_seq <= last))
 
 
-def test_annotate_is_in_the_viewers_structure_menu_and_opens_the_rows(kinase, qtbot) -> None:
+def test_annotate_is_in_the_viewers_structure_menu_and_opens_no_rows(kinase, qtbot) -> None:
     viewer = viewer_context(kinase).find_panel("protein")
     rows = viewer.tree.annotations
     assert rows.rows() == []  # nothing found yet
     viewer.structures.fold(True)
+    viewer.tree.entry("1ATP").setExpanded(False)
     menu = next(a.menu() for a in viewer.menu_bar.actions() if a.text() == "Structure")
     menu.aboutToShow.emit()
     texts = [a.text() for a in menu.actions()]
@@ -83,7 +84,10 @@ def test_annotate_is_in_the_viewers_structure_menu_and_opens_the_rows(kinase, qt
     next(a for a in menu.actions() if a.text() == "Annotate").trigger()
     qtbot.waitUntil(lambda: not viewer.structures.is_folded(), timeout=60_000)
     (domain,) = rows.rows()
-    assert domain.isExpanded() and domain.parent().isExpanded()
+    row = domain
+    while row is not None:  # the domain, its chain and the protein
+        assert not row.isExpanded()
+        row = row.parent()
     assert domain.parent().text(0).startswith("Chain E")
     assert domain.text(0).endswith("· DFGin · BLAminus · αC-in")  # PKA's, as the atoms stand
     assert "the active conformation" in domain.toolTip(0)

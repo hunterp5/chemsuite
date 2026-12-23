@@ -271,12 +271,12 @@ def _viewer(ctx: ViewerContext) -> MacromoleculePanel | None:
 
 
 def family_regions(ctx: ViewerContext):
-    """Structure ▸ Annotate: search, then open the list on what was found."""
+    """Structure ▸ Annotate: search, then show the list if it was hidden. Its rows stay open or
+    closed as they were."""
 
     def found() -> None:
         viewer = _viewer(ctx)
         if viewer is not None and _regions(ctx):
             viewer.structures.fold(False)
-            viewer.tree.open_annotations()
 
     return run_search(ctx, found)

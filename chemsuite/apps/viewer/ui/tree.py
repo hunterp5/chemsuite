@@ -159,6 +159,7 @@ class StructureTree(QTreeWidget):
         if self._ticking:
             # Qt is still inside the ticked item's setData: clearing would delete it under Qt
             return
+        listed = {item.data(0, _PROTEIN) for item in self._entries()}
         expanded = {item.data(0, _PROTEIN) for item in self._entries() if item.isExpanded()}
         collapsed = {
             str(item.data(0, _FOLDER_NAME)) for item in self._folders() if not item.isExpanded()
@@ -173,7 +174,8 @@ class StructureTree(QTreeWidget):
             if name is None:
                 top = self._entry(shown)
                 self.addTopLevelItem(top)
-                top.setExpanded(shown.id in expanded or alone)
+                # one alone opens when it is first listed, and then stays as the user leaves it
+                top.setExpanded(shown.id in expanded or (alone and shown.id not in listed))
                 continue
             if name in placed:
                 continue
@@ -191,8 +193,8 @@ class StructureTree(QTreeWidget):
             self._folder_eye(folder)
             folder.setExpanded(name not in collapsed)
         for item in self.rows():
-            if key := _fold_key(item):  # a chain opens on its domains, a domain when asked
-                item.setExpanded(self._open.get(key, _kind(item) == CHAIN))
+            if key := _fold_key(item):  # closed until the user opens it
+                item.setExpanded(self._open.get(key, False))
         self.residue_groups.reveal()
         self._filling = False
         self._masks = {}
@@ -214,16 +216,6 @@ class StructureTree(QTreeWidget):
         self.annotations = Annotations(self, regions, calls)
         self.reload()
         return self.annotations.close
-
-    def open_annotations(self) -> None:
-        """Open every domain found, down to its regions."""
-        if self.annotations is None:
-            return
-        for head in self.annotations.rows():
-            row = head
-            while row is not None:
-                row.setExpanded(True)
-                row = row.parent()
 
     def _entry(self, shown) -> QTreeWidgetItem:
         """A protein's item, with its parts."""

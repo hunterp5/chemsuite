@@ -3083,8 +3083,8 @@ without it, and each has its explanation in its tooltip:
 
 The repair settings apply only with **Repair** on. His, Flips, the threshold, Titrate,
 Orient Waters and Ligand Forms apply only with **Optimise** on. When a setting is changed from
-its default, the report's first line (**Settings**) names it, so the report says how the
-structure was made.
+its default, the report's **Settings** line, under the pH and net charge, names it, so the
+report says how the structure was made.
 
 **Keep Open** leaves the dialog open when it runs, with its settings as they were, so the next
 protein can be prepared, or the same one prepared again with a setting changed, without
@@ -3109,7 +3109,7 @@ were in the protein it was made from, when they moved: a flipped amide or His, o
 minimization's shift. A protein prepared in place has nothing left to compare with, so it
 shows no ghost. Hydroxyl and amine hydrogens with nothing to bind to
 are free to spin, so they are counted in one line rather than listed. The panel opens narrow;
-hover over a line cut short to read it whole. Its title gives
+hover over a line cut short to read it whole. Its first two lines give
 the pH and the structure's net charge; right-click (or Ctrl+C) copies the report as text. The
 report is saved with the session and comes back with it.
 
@@ -3120,7 +3120,8 @@ His tautomer 64% (Reduce: 85/79/88/62).
 
 **Structure ▸ Inspect…** runs the same preparation as Prepare…,
 with the same settings, but applies nothing: it lays out everything it found and would decide
-in the **Inspect** panel beside the structure, for you to go through first.
+in the **Inspect** panel beside the structure, for you to go through first. The panel's first
+line gives the pH.
 
 - **Issues** are what the file is missing or carries twice, grouped by kind: alternate
   locations, missing atoms, chain breaks, gaps in the sequence, chain ends not modelled,
@@ -3174,7 +3175,7 @@ near where the file put them. OpenMM must be set up first (see
   minimized. Minimize needs **Repair** with **Side Chains** and **Cap Ends** on, since a force
   field has no template for half a residue. **Minimize** is ticked by default once OpenMM is
   set up, and Prepare remembers the choice for the session. If the minimization cannot run,
-  X-prep is still added, and its report's first line (⚠) says why.
+  X-prep is still added, and a ⚠ line at the top of its report says why.
 - **Structure ▸ Minimize…** relaxes a prepared protein **in place**, as one step that Undo
   takes back, and can be run **again whenever the structure changes** — a water deleted, a
   ligand grown, a side chain edited. It is the tool to settle an edit with, not a step of the
@@ -4101,7 +4102,8 @@ shows its own.
   - αC agrees for 99.2%.
 
 **Searching.** **Structure ▸ Annotate**, or **Search Again** in a domain's right-click menu,
-searches every protein and opens the list on what was found. Each protein's new results replace its old ones: the last search's colors are taken
+searches every protein and shows the **Structures** list if it was hidden. Its rows stay open or
+closed as they were; open a chain to see the domains found in it. Each protein's new results replace its old ones: the last search's colors are taken
 off first, then every region found is colored. A result is dropped if its protein was edited
 while the search ran. The status line says what was found. Results are kept with the session
 and never worked out again on opening, so an old document shows what was found when it was

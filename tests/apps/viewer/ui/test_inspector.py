@@ -72,6 +72,19 @@ def test_the_new_lines_stay_out_of_warnings_only(panel) -> None:
             assert line.isHidden()
 
 
+def test_the_ph_is_the_first_line_not_in_the_title(panel) -> None:
+    assert panel.title() == "Inspect: LYZ"
+    first = panel.rows.topLevelItem(0)
+    assert (first.text(1), first.text(STATE_COLUMN)) == ("pH", "7")
+    assert first not in panel.lines()  # a condition, not something found or decided
+    panel.only_warnings.setChecked(True)
+    assert first.isHidden()
+    panel.only_warnings.setChecked(False)
+    assert not first.isHidden()
+    panel.reset()
+    assert panel.rows.topLevelItem(0).text(1) == "pH"
+
+
 def test_a_gap_box_says_it_is_capped_when_unticked(lysozyme, qtbot) -> None:
     from PySide6.QtCore import Qt
 

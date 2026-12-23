@@ -17,6 +17,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -201,11 +202,11 @@ def test_the_report_lines_select_their_residue_in_the_workbench(opened, qtbot) -
     panel = prepared(opened, qtbot)
     session = tool.macromolecule_workspace(viewer_context(opened)).session()
     rows = [i for i in range(panel.rows.topLevelItemCount())
-            if panel.report.rows[i].residue >= 0]  # fmt: skip
+            if panel.lines()[i].residue >= 0]  # fmt: skip
     assert rows, "a report of nothing in particular"
     item = panel.rows.topLevelItem(rows[0])
     panel.rows.setCurrentItem(item)
-    chosen = panel.report.rows[rows[0]].residue
+    chosen = panel.lines()[rows[0]].residue
     shown = session.display("1CRN")
     assert session.selected_count() == int((shown.structure.residue_of == chosen).sum())
     # a line about two residues (a disulfide, a chain break) names both and selects the first
@@ -219,9 +220,9 @@ def test_a_report_line_shows_its_residue_as_sticks_until_the_report_closes(opene
     session = tool.macromolecule_workspace(viewer_context(opened)).session()
     shown = session.display("1CRN")
     styles = shown.styles.copy()
-    rows = [i for i, row in enumerate(panel.report.rows) if row.residue >= 0]
+    rows = [i for i, row in enumerate(panel.lines()) if row.residue >= 0]
     panel.rows.setCurrentItem(panel.rows.topLevelItem(rows[0]))
-    first = shown.structure.residue_of == panel.report.rows[rows[0]].residue
+    first = shown.structure.residue_of == panel.lines()[rows[0]].residue
     assert (shown.styles[first & shown.active] == scenes.STICK).all()
     assert len(session.all_displays()) == 1  # prepared in place: nothing to compare with
     panel.close_panel()
@@ -240,10 +241,10 @@ def framed(opened, monkeypatch) -> list[np.ndarray]:
 def test_a_report_line_zooms_to_its_residue(opened, qtbot, framed) -> None:
     panel = prepared(opened, qtbot)
     session = tool.macromolecule_workspace(viewer_context(opened)).session()
-    rows = [i for i, row in enumerate(panel.report.rows) if row.residue >= 0]
+    rows = [i for i, row in enumerate(panel.lines()) if row.residue >= 0]
     panel.rows.setCurrentItem(panel.rows.topLevelItem(rows[-1]))
     shown = session.display("1CRN")
-    atoms = shown.xyz[shown.structure.residue_of == panel.report.rows[rows[-1]].residue]
+    atoms = shown.xyz[shown.structure.residue_of == panel.lines()[rows[-1]].residue]
     assert len(framed) == 1 and np.array_equal(framed[0], atoms)
 
 
@@ -272,14 +273,22 @@ def test_a_hidden_protein_is_selected_but_not_framed(opened, framed) -> None:
 
 def test_the_warned_lines_are_marked_and_counted(opened, qtbot) -> None:
     panel = prepared(opened, qtbot)
-    warned = [i for i, row in enumerate(panel.report.rows) if row.warn]
+    warned = [i for i, row in enumerate(panel.lines()) if row.warn]
     for i in warned:
         assert panel.rows.topLevelItem(i).text(0) == "⚠"
-    assert f"charge {panel.report.net_charge:+d}" in panel.title()
-    assert f"pH {panel.report.ph:g}" in panel.title()
-    assert panel.copy_text().startswith("Residue\tResult")
-    for i, row in enumerate(panel.report.rows):  # a line cut short is whole in its tooltip
+    assert panel.copy_text().startswith("Item\tResult\npH\t7\nNet charge\t")
+    for i, row in enumerate(panel.lines()):  # a line cut short is whole in its tooltip
         assert panel.rows.topLevelItem(i).toolTip(2) == row.text
+
+
+def test_the_ph_and_net_charge_are_the_first_lines_not_the_title(opened, qtbot) -> None:
+    panel = prepared(opened, qtbot)
+    assert panel.title() == "Prepare: 1CRN"
+    for charge, text in ((-3, "-3"), (0, "0"), (2, "+2")):
+        panel.fill(replace(panel.report, ph=6.5, net_charge=charge))
+        first, second = panel.rows.topLevelItem(0), panel.rows.topLevelItem(1)
+        assert (first.text(1), first.text(2)) == ("pH", "6.5")
+        assert (second.text(1), second.text(2)) == ("Net charge", text)
 
 
 def test_the_report_opens_narrow(opened, qtbot) -> None:
