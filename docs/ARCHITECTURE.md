@@ -7,7 +7,8 @@ its shape with **rules that fail a check** and **ratchets that only go down**. A
 here and nowhere else would drift too, so every rule below names the test or lint that holds
 it.
 
-The full design is in [PLAN.md](PLAN.md); this page is the short list to keep in mind while
+The first design is in [PLAN.md](PLAN.md), decisions on methods, data and licenses in
+[DECISIONS.md](DECISIONS.md); this page is the short list to keep in mind while
 changing code.
 
 ## Layout
@@ -108,9 +109,9 @@ is usually better than an exemption.
 ## Decisions
 
 - **chemsuite is a suite of applications** (decided 2026-12-22): the *table*, the *viewer*
-  and later *litextractor*. They are to end up with no dependency on each other, joined only by a
-  bridge that passes information between them (`chemsuite/bridge`). What is
-  done and what still ties them is in ROADMAP §7.0l.
+  and later *litextractor*. They have no dependency on each other and are joined only by a bridge
+  that passes information between them (`chemsuite/bridge`). How they were split is in ROADMAP
+  §7.0l; what a new application needs is in `CLAUDE.md`.
 - **Structures are a column kind** (`StructureColumn`), not a separate store: one undo, copy and
   save path for every column. (PLAN.md §2.2)
 - **3D draws through QRhi** (Qt's GPU layer): the Structure Viewer and the 3D plots, in the
@@ -178,7 +179,7 @@ is usually better than an exemption.
 - **One `RhiView` base for 3D views** (`ui/render3d/rhi_view.py`): camera, picking, slab and
   fog. Meshes fall back to 16-bit index chunks where the GPU lacks 32-bit indices.
 - **A workspace of its own is a program, not a dock.** Docks (`ToolContext.add_panel`) are for
-  panels that sit beside the table. The Macromolecule Viewer is a program with one `PanelWindow`
+  panels that sit beside the table. The Protein Viewer is a program with one `PanelWindow`
   (`ui/widgets/panel_window.py`, on `ToolWindow`), which has its own menu bar and holds panels of
   its own through the same `DockHost`; their arrangement is saved with the viewer's session.
 - **Slow protein parts build in the background, never stale.** Interactions and

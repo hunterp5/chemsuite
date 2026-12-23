@@ -54,6 +54,7 @@ from chemsuite.apps.viewer.chem import ligands
 from chemsuite.apps.viewer.look import scene as scenes
 from chemsuite.apps.viewer.structure import io as protein_io
 from chemsuite.apps.viewer.structure.edit import EditError
+from chemsuite.apps.viewer.structure.model import LIGAND
 from chemsuite.apps.viewer.ui.status_strip import StatusStrip
 from chemsuite.apps.viewer.workspace import conservation
 from chemsuite.apps.viewer.workspace.alignments import Alignments
@@ -94,7 +95,7 @@ CELL = "cell"  # a simulation's periodic box
 #: Å of surroundings kept in view when a residue is framed (:meth:`MacromoleculePanel.frame_atoms`)
 AROUND = 8.0
 #: the commands a tool gives the viewer (see :mod:`.menubar`)
-OPEN, FETCH, EXTRACT, LIGAND = menubar.OPEN, menubar.FETCH, menubar.EXTRACT, menubar.LIGAND
+OPEN, FETCH, EXTRACT = menubar.OPEN, menubar.FETCH, menubar.EXTRACT
 PROFILE, REMOVE, SHOW_TABLE = menubar.PROFILE, menubar.REMOVE, menubar.SHOW_TABLE
 PREPARE, DOCK, RESCORE = menubar.PREPARE, menubar.DOCK, menubar.RESCORE
 PHARMACOPHORE = menubar.PHARMACOPHORE
@@ -763,9 +764,7 @@ class MacromoleculePanel(ToolPanel):
             self,
             frame=self.frame_selection,
             center=self.center_selection,
-            copy_smiles=self.copy_smiles,
             copy_as=self.copy_selection,
-            add_ligand=self.commands.get(LIGAND),
             panel=self,
         )
         menu.exec(where)
@@ -792,8 +791,9 @@ class MacromoleculePanel(ToolPanel):
 
     # copying
     def copy_selection(self, fmt: str) -> str:
-        """Copy the selected atoms as PDB or mmCIF text (each protein with a selection)."""
-        text = self.selection_text(fmt)
+        """Copy the selected atoms as PDB or mmCIF text (each protein with a selection), or the
+        selected ligands as SMILES."""
+        text = self.selected_smiles() if fmt == menus.SMILES else self.selection_text(fmt)
         if text:
             QGuiApplication.clipboard().setText(text)
         return text
@@ -811,12 +811,18 @@ class MacromoleculePanel(ToolPanel):
             self.status.setText(f"Chains renamed: {said}")
         return text
 
-    def copy_smiles(self, shown, residue: int) -> str:
-        """Copy the ligand as SMILES, protonated as the structure holds it: once the protein
-        has been prepared that is the protomer Prepare chose, charges and all."""
-        smiles = ligands.smiles_of(shown.structure, residue)
-        QGuiApplication.clipboard().setText(smiles)
-        return smiles
+    def selected_smiles(self) -> str:
+        """The ligands with a selected atom as SMILES, one a line, protonated as the structure
+        holds them: once the protein has been prepared that is the protomer Prepare chose,
+        charges and all."""
+        lines = []
+        for shown in self.session.displays:
+            if shown.visible and shown.selected.any():
+                s = shown.structure
+                chosen = np.unique(s.residue_of[shown.selected])
+                chosen = chosen[s.res_kind[chosen] == LIGAND]
+                lines += [ligands.smiles_of(s, int(residue)) for residue in chosen]
+        return "\n".join(line for line in lines if line)
 
     # hover: the view and the sequence light up the residue; the strip's right zone names the
     # atom, so what the pointer is over never overwrites what just happened

@@ -204,7 +204,7 @@ the speed of RDKit's Pharm3D; apo-pocket methods; Pharmit's exclusion-sphere JSO
   3. **enrichment:** ROC-AUC and EF1% on the ten targets beat the shape-only baseline
      (`apps/table/superpose/shape.py`) and come within a stated margin of CDPKit;
   4. **speed:** conformers matched per second per core, against G3PS's published ratios.
-- The licence decisions go in CLAUDE.md "Decided".
+- The licence decisions go in DECISIONS.md.
 
 ### H1: the Qt-free engine, `chemsuite/chem/pharmacophore/`
 (`chemsuite/apps/viewer/pharmacophore/` when it was built; it became shared chemistry in H7,
@@ -500,9 +500,40 @@ counts let through and how many of those met the pharmacophore. The heap carries
 columns as text beside the file's own and they are made numbers again when the table is built,
 which is what lets a losing row be dropped with its data.
 
-### H11: the Browser draws it
-The pose column already names the asset; drawing spheres and cones in
-`apps/table/browser/scene3d.py` needs `apps/viewer/look/pharmacophore.py`'s geometry shared first.
+### H11: the Browser draws it (done 2026-12-23)
+The pose column already names the asset, so the Browser needed only to read it and draw it.
+
+**The plan's assumption was wrong, in a useful way: no module move was needed.** It said
+`apps/viewer/look/pharmacophore.py`'s geometry had to be shared first, but the Browser does not
+use the viewer's triangle meshes at all — it builds scenes from `chem/molview/geometry.py`
+(spheres and cylinders), which is already shared and Qt-free. So the drawing is made again, in
+`apps/table/browser/pharmacophore.py` (~60 lines), from the shared chemistry and the shared
+`model.COLORS`; the colors are what make the two applications read as the same pharmacophore.
+
+What it took:
+
+- `chem/molview/geometry.py`: `sphere_part(centers, radii, rgb, alpha)` and `join_parts`, beside
+  the `cylinder_part` that was already there for marks with no atoms. `Scene` gained a
+  `translucent` count (and a `solid` property): **how many spheres at the end are see-through**.
+  Only a run at the end counts — a view draws them in one blended pass after the solid ones, and
+  reordering them would break picking's atom indices.
+- `apps/table/browser/pharmacophore.py`: a feature is a see-through sphere as wide as its
+  tolerance in its type's color, a directed one gets a thin stick along its direction, and an
+  exclusion sphere is a small gray one. The part owns **no atom**, so measuring, Ctrl-click and
+  the atom names under the pointer still see only the molecule.
+- `apps/table/browser/renderer.py`: a second sphere pipeline with blending
+  (`SrcAlpha`/`OneMinusSrcAlpha`, depth test on, depth **write** off), following
+  `apps/viewer/ui/view.py`'s mesh blend mode. The scene's spheres are drawn as two slices of one
+  instance buffer, bound at a byte offset, so no copy is made. The shared
+  `RhiView.pipeline` writes alpha but never blended it, which is why the pass is needed at all.
+- `tools/browser/tool.py`: `pharmacophore_finder`, beside `reference_finder` — the same shape,
+  with the asset's kind deciding which of them answers.
+- **One switch for both**: Show Reference now means "draw what the row was fitted to", the
+  reference of a superposed row or the pharmacophore of a screened one. No new control.
+
+12 tests, two of them on the GPU in a subprocess: one proves a feature sphere is **blended** over
+the carbon behind it (checked against the predicted mix, and it fails with the blend turned off —
+the sphere then comes out solid donor blue), and one drives the real panel end to end.
 
 ## Constraints to respect
 

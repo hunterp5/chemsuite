@@ -25,7 +25,9 @@ also holds its :class:`Minimisation`.
 A record knows the structure it describes by a digest of its atoms (:func:`atoms_digest`). An
 edit after the preparation (an atom deleted, a residue added) leaves it describing another
 structure: :meth:`PreparedRecord.matches` says so. It is checked when used, so nothing has to
-listen for edits.
+listen for edits. Minimise runs on an edited structure all the same, since it is the tool that
+settles an edit; the atoms the edit added are the ones :meth:`PreparedRecord.new_in` names, and
+it leaves them free.
 
 Residues are named by their labels (``A/HIS 57``), not their indices, as a review's decisions
 are. Built atoms are named by uid, which an edit never reuses.
@@ -92,6 +94,9 @@ class PreparedRecord:
     population: Mapping[str, float] = field(default_factory=dict)  # label → protonated share
     built: frozenset[int] = frozenset()  # uids of the heavy atoms Prepare built
     minimised: Minimisation | None = None
+    #: the structure's ``next_uid`` when it was prepared: every uid from here up was added by
+    #: an edit since (:meth:`new_in`). 0 for a record made before this was kept.
+    next_uid: int = 0
 
     @classmethod
     def of(
@@ -112,7 +117,8 @@ class PreparedRecord:
             return {s.residue_label(int(r)): v for r, v in (values or {}).items()}
 
         return cls(protein, atoms_digest(s), float(ph), dict(settings or {}), named(states),
-                   named(pka), named(population), frozenset(int(u) for u in built))  # fmt: skip
+                   named(pka), named(population), frozenset(int(u) for u in built),
+                   next_uid=int(s.next_uid))  # fmt: skip
 
     def matches(self, s: Structure) -> bool:
         """Whether this record still describes *s* (it has not been edited since)."""
@@ -127,6 +133,14 @@ class PreparedRecord:
         """The built atoms *s* still has."""
         return self.built & frozenset(s.uid.tolist())
 
+    def new_in(self, s: Structure) -> frozenset[int]:
+        """The uids of *s*'s atoms added by an edit since it was prepared. Nothing deposited
+        says where they belong, so a minimisation leaves them free, as it does the atoms
+        Prepare built. Empty for a record that kept no ``next_uid``."""
+        if self.next_uid <= 0:
+            return frozenset()
+        return frozenset(s.uid[s.uid >= self.next_uid].tolist())
+
     def to_json(self) -> dict[str, Any]:
         saved: dict[str, Any] = {
             "protein": self.protein,
@@ -137,6 +151,7 @@ class PreparedRecord:
             "pka": dict(self.pka),
             "population": dict(self.population),
             "built": sorted(self.built),
+            "next_uid": self.next_uid,
         }
         if self.minimised is not None:
             saved["minimised"] = self.minimised.to_json()
@@ -157,9 +172,12 @@ class PreparedRecord:
         pka = _strings(saved.get("pka", {}), float)
         population = _strings(saved.get("population", {}), float)
         built = saved.get("built", [])
+        next_uid = saved.get("next_uid", 0)
         if not isinstance(settings, dict) or states is None or pka is None or population is None:
             return None
         if not isinstance(built, list) or not all(_is_int(u) for u in built):
+            return None
+        if not _is_int(next_uid) or next_uid < 0:
             return None
         minimised = None
         if "minimised" in saved:
@@ -167,7 +185,7 @@ class PreparedRecord:
             if minimised is None:
                 return None
         return cls(protein, atoms, float(ph), settings, states, pka, population,
-                   frozenset(built), minimised)  # fmt: skip
+                   frozenset(built), minimised, int(next_uid))  # fmt: skip
 
 
 def _is_int(value: Any) -> bool:

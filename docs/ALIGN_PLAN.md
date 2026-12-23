@@ -1,7 +1,7 @@
 # Protein alignment: sequences, MSA, superposition and predicted models
 
 Plan approved 2026-11-26. ROADMAP §7a 1 (Alignment and correspondence). A0's licence
-decisions taken with the user the same day (in CLAUDE.md "Decided": matrices shipped with
+decisions taken with the user the same day (in DECISIONS.md: matrices shipped with
 citations; benchmark sets local only; comparators in the WSL env `cs-align-bench`).
 
 **Status (2026-12-01):** A0–A6 done. A3: sequence consistency from pair-HMM posteriors
@@ -70,7 +70,7 @@ This file is the approved plan, linked from ROADMAP §7a 1 and HANDOFF. Phases a
 ## Phases (each one a commit on `dev`, usable on its own)
 
 ### A0: licences, the benchmark and the kernel micro-benchmark, first (as P0 was for Prepare)
-- **Licence decisions** go in CLAUDE.md "Decided":
+- **Licence decisions** go in DECISIONS.md:
   - **Matrices:** the numbers are shipped as JSON with their citations (Henikoff 1992, Dayhoff
     1978) and the NCBI source file named. Each file is pinned by SHA-256, and a test checks it.
   - **Benchmark sets:** fetched by a script into `samples/align/`, never committed or shipped,
@@ -227,7 +227,7 @@ Each phase updates `docs/USER_GUIDE.md` (A5 and A6), and ROADMAP and HANDOFF, in
   - `apps/viewer/commands/{tool,follow,dialogs}.py`;
   - `structure/fetch.py`, `look/colours.py`;
   - `pyproject.toml`;
-  - `docs/{USER_GUIDE,ROADMAP}.md`, `HANDOFF.md`, `CLAUDE.md` ("Decided");
+  - `docs/{USER_GUIDE,ROADMAP}.md`, `HANDOFF.md`, `docs/DECISIONS.md`;
   - `tests/test_import_boundaries.py`, adding `align` as a Qt-free package.
 - **Reused:**
   - `superpose/kabsch.py`, `apps/table/superpose/model.apply_transform`;

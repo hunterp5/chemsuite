@@ -306,24 +306,6 @@ def test_extract_ligands_fills_in_proteins_without_rows(with_rows, qtbot) -> Non
     assert len(table.oids) == rows
 
 
-def test_a_ligand_can_be_added_once_from_the_viewer(with_rows) -> None:
-    opened = with_rows
-    ctx = viewer_context(opened)
-    table = opened.workspace.table
-    panel = ctx.find_panel("protein")
-    shown = panel.session.display("1ATP")
-    atp = int(shown.structure.res_seq.tolist().index(355))
-    assert to_table.add_ligand(ctx, "1ATP", atp) == 0  # it has its row already
-    viewer = tool.open_viewer(viewer_context(opened))
-    assert "in the table already" in viewer.status.text()
-    table.remove_rows([int(table.oids[-1])])
-    rows = len(table.oids)
-    panel.commands["ligand"]("1ATP", atp)
-    assert len(table.oids) == rows + 1
-    assert table.cell("Ligand ID", int(table.oids[-1])) == "E/ATP 355"
-    assert to_table.add_ligand(ctx, "NONE", 0) == 0
-
-
 def test_fetch_downloads_by_id(window, qtbot, monkeypatch) -> None:
     from chemsuite.apps.viewer.commands.dialogs import FetchDialog
     from chemsuite.apps.viewer.structure import fetch as pdb
@@ -409,7 +391,7 @@ def test_copy_selection_as_pdb(opened) -> None:
     panel.session.select_text("ligand")
     text = panel.copy_selection("pdb")
     assert text.count("HETATM") == 31 and QGuiApplication.clipboard().text() == text
-    assert panel.copy_smiles(panel.session.display("1ATP"), 338).startswith("Nc1")
+    assert panel.copy_selection("smiles").startswith("Nc1")
 
 
 def test_the_viewer_reopens_from_its_saved_state(opened, qtbot) -> None:

@@ -49,7 +49,6 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QActionGroup, QColor, QKeySequence
 from PySide6.QtWidgets import QFileDialog, QHBoxLayout, QMenu, QMenuBar, QToolButton, QWidget
 
-from chemsuite.apps.viewer.chem import interactions as contacts
 from chemsuite.apps.viewer.structure import io as protein_io
 from chemsuite.apps.viewer.structure.sequence import KIND_ROWS
 from chemsuite.core.settings import VIEWER_RECENT
@@ -61,8 +60,6 @@ from . import density_menu, menus, panes, pharmacophore_files, select_menu
 from .toggle_menu import ToggleMenu
 
 if TYPE_CHECKING:
-    from chemsuite.apps.viewer.workspace.session import WorkbenchSession
-
     from .panel import MacromoleculePanel
 
 #: View ▸ Background: the theme's (light or dark), or a fixed colour for figures
@@ -84,7 +81,6 @@ FETCH = "fetch"
 OPEN_MAP = "open_map"  # a density map file over a protein (File ▸ Open Map…)
 FETCH_MAP = "fetch_map"  # a protein's deposited density map (File ▸ Fetch Map…)
 EXTRACT = "extract"
-LIGAND = "ligand"  # add one ligand's row: (protein id, residue)
 PROFILE = "profile"  # each ligand row's interactions, as columns
 REMOVE = "remove"  # delete a structure: (structure id)
 RENAME = "rename"  # rename a structure: (structure id)
@@ -289,10 +285,7 @@ def _edit(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     copy.setShortcut(QKeySequence.StandardKey.Copy)
     copy.setToolTip("Copy the selected atoms as PDB text")
     copy.setEnabled(selected)
-    copying = menu.addMenu("Copy Selection As")
-    copying.addAction("PDB", lambda: panel.copy_selection(protein_io.PDB))
-    copying.addAction("mmCIF", lambda: panel.copy_selection(protein_io.MMCIF))
-    copying.setEnabled(selected)
+    menus.fill_copy(menu.addMenu("Copy Selection As"), panel.session, panel.copy_selection)
     image = menu.addAction("Copy Image", panel.copy_image)
     image.setShortcut(QKeySequence("Ctrl+Shift+C"))
     image.setEnabled(panel.view is not None and bool(panel.session.displays))
@@ -336,38 +329,6 @@ def _display(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None
     density_menu.fill_density(density, panel)
     menu.addSeparator()
     menus.fill_measure(menu.addMenu("Measure"), session)
-
-
-def _interactions(menu: ToggleMenu, session: WorkbenchSession) -> None:
-    """Ligand ▸ Interactions: whether they are drawn, and which types."""
-    menu.setToolTipsVisible(True)
-    shown = menu.toggle(
-        "Show Interactions",
-        lambda: session.show_interactions(not session.interactions_shown),
-        session.interactions_shown,
-        lambda: session.interactions_shown,
-    )
-    shown.setToolTip(
-        "Show the interactions of the selection, or of every ligand when nothing is selected"
-    )
-    strength = menu.toggle(
-        "Show Strength",
-        lambda: session.show_interaction_strength(not session.interaction_strength_shown),
-        session.interaction_strength_shown,
-        lambda: session.interaction_strength_shown,
-    )
-    strength.setToolTip(
-        "A collar on each interaction line, longer the nearer it is to its type's ideal "
-        "distance and angle (0 to 1; compares interactions of one type, not an energy)"
-    )
-    menu.addSeparator()
-    for kind, title in contacts.NAMES.items():
-        menu.toggle(
-            title,
-            lambda k=kind: session.show_interaction_kind(k, not session.interaction_kind_shown(k)),
-            session.interaction_kind_shown(kind),
-            lambda k=kind: session.interaction_kind_shown(k),
-        )
 
 
 def _view(menu: ToggleMenu, panel: MacromoleculePanel, commands: Commands) -> None:
@@ -442,7 +403,7 @@ def _ligand(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None:
     menu.addSeparator()
     interactions = ToggleMenu("Interactions", menu)
     menu.addMenu(interactions)
-    _interactions(interactions, session)
+    menus.fill_interactions(interactions, session)
     torsions = menu.addAction("Torsions", lambda: panel.show_torsions(not panel.torsions.on))
     torsions.setCheckable(True)
     torsions.setChecked(panel.torsions.on)

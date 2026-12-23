@@ -115,7 +115,7 @@ Colour menu is renamed Color on the way.
    - The generator parses the file directly and never imports OpenMM or pdb2pqr. It is data
      only, so "pdb2pqr is dropped" still holds.
    - **Checkpoint:** report the source, its licence and the citation to the user, and commit
-     the JSON only after their OK. The decision then goes in CLAUDE.md's Decided section.
+     the JSON only after their OK. The decision then goes in DECISIONS.md.
 1. **Geometry:** kinds, quality, smoothing, carve, edges, dots in `look/`. `surface.build`
    always names its kind. Tests in `tests/apps/viewer/look/`:
    - every kind's mesh is closed (`open_edges == 0`);

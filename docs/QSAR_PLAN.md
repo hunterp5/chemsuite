@@ -347,7 +347,7 @@ Then, from steps 5 and 6 — the tool:
 
 ## Steps
 
-1. **This document**, and the decisions in CLAUDE.md's **Decided** section in short form (no
+1. **This document**, and the decisions in DECISIONS.md in short form (no
    chemprop or torch in the app; our own search; a model archive is never unpickled), since the
    project moves between two machines and memory does not travel.
 2. **Engine core** — `recipe.py`, `features.py`, `splits.py`, `select.py`, `zoo.py`,

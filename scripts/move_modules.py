@@ -51,6 +51,8 @@ CODE_ROOTS = ("chemsuite", "tests", "scripts")
 TEXT_FILES = (
     "pyproject.toml",
     "CLAUDE.md",
+    "chemsuite/apps/table/CLAUDE.md",
+    "chemsuite/apps/viewer/CLAUDE.md",
     "HANDOFF.md",
     "README.md",
     ".gitattributes",

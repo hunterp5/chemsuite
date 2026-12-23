@@ -34,6 +34,7 @@ import numpy as np
 from PySide6.QtGui import QActionGroup, QColor, QKeySequence
 from PySide6.QtWidgets import QColorDialog, QMenu, QWidget
 
+from chemsuite.apps.viewer.chem import interactions as contacts
 from chemsuite.apps.viewer.look import colours, scene
 from chemsuite.apps.viewer.structure.io import MMCIF, PDB
 from chemsuite.apps.viewer.structure.model import LIGAND, Structure
@@ -50,6 +51,7 @@ from chemsuite.apps.viewer.workspace.session import (
 from chemsuite.chem.molview.geometry import HYDROGENS
 
 from . import residue_groups
+from .toggle_menu import ToggleMenu
 from .tree import residue_expression, residue_word
 
 if TYPE_CHECKING:
@@ -59,6 +61,7 @@ if TYPE_CHECKING:
 
     Clicked = tuple[Display, int]  # an atom: its display, and its index there
 
+SMILES = "smiles"  # Copy Selection As ▸, beside the PDB and MMCIF of a structure file
 MEASURES = (("Distance", 2), ("Angle", 3), ("Dihedral", 4))
 SHOW_STYLES = (
     ("Wire", scene.WIRE),
@@ -164,10 +167,36 @@ def _label_here(menu: QMenu, session: WorkbenchSession, protein: str, structure,
         menu.addAction(title, lambda k=kind: session.label(k, {protein: mask}))
 
 
-def _measure_from(session: WorkbenchSession, atoms: int, atom: int) -> None:
-    """Start a measurement of ``atoms`` atoms with this one picked."""
-    session.measure(atoms)
-    session.pick(atom)
+def fill_interactions(menu: ToggleMenu, session: WorkbenchSession) -> None:
+    """Interactions ▸ (Ligand and right-click menus): whether they are drawn, and which types."""
+    menu.setToolTipsVisible(True)
+    shown = menu.toggle(
+        "Show Interactions",
+        lambda: session.show_interactions(not session.interactions_shown),
+        session.interactions_shown,
+        lambda: session.interactions_shown,
+    )
+    shown.setToolTip(
+        "Show the interactions of the selection, or of every ligand when nothing is selected"
+    )
+    strength = menu.toggle(
+        "Show Strength",
+        lambda: session.show_interaction_strength(not session.interaction_strength_shown),
+        session.interaction_strength_shown,
+        lambda: session.interaction_strength_shown,
+    )
+    strength.setToolTip(
+        "A collar on each interaction line, longer the nearer it is to its type's ideal "
+        "distance and angle (0 to 1; compares interactions of one type, not an energy)"
+    )
+    menu.addSeparator()
+    for kind, title in contacts.NAMES.items():
+        menu.toggle(
+            title,
+            lambda k=kind: session.show_interaction_kind(k, not session.interaction_kind_shown(k)),
+            session.interaction_kind_shown(kind),
+            lambda k=kind: session.interaction_kind_shown(k),
+        )
 
 
 def _pick_colour(session: WorkbenchSession, parent: QWidget) -> None:
@@ -189,9 +218,7 @@ def context_menu(
     *,
     frame: Callable[[], None],
     center: Callable[[], None],
-    copy_smiles=None,
     copy_as=None,
-    add_ligand=None,
     panel: MacromoleculePanel | None = None,
 ) -> QMenu:
     """The right-click menu for scene atom ``atom`` (-1: empty space): what to select and look
@@ -215,30 +242,37 @@ def context_menu(
     framed.setEnabled(selected)
     menu.setToolTipsVisible(True)
     menu.addSeparator()
-    fill_show(menu.addMenu("Show"), session)
+    fill_show(menu.addMenu("Render Style"), session)
     fill_hide(menu.addMenu("Hide"), session)
     aligned = panel is not None and panel.sequence_alignment()
     conservation = panel.color_by_conservation if aligned else None
     fill_colour(menu.addMenu("Color"), session, parent, conservation)
-    if session.interactions_shown:
-        menu.addAction("Hide Interactions", lambda: session.show_interactions(False))
-    else:
-        menu.addAction("Show Interactions", session.show_interactions)
+    interactions = ToggleMenu("Interactions", menu)
+    menu.addMenu(interactions)
+    fill_interactions(interactions, session)
     if not _only_ligands(session):
         residue_groups.fill(menu.addMenu("Residue Group"), session, parent)
     menu.addSeparator()
     if found is not None:
-        _atom_here(menu, session, atom, found, copy_smiles, add_ligand)
+        _atom_here(menu, session, found)
         menu.addSeparator()
     if copy_as is not None:
-        copying = menu.addMenu("Copy Selection As")
-        copying.addAction("PDB", lambda: copy_as(PDB))
-        copying.addAction("mmCIF", lambda: copy_as(MMCIF))
-        copying.setEnabled(selected)
+        fill_copy(menu.addMenu("Copy Selection As"), session, copy_as)
     if panel is not None and found is not None:
         fill_edit(menu.addMenu("Edit Selection"), panel, shortcuts=False)
         _delete_entries(menu, panel, found)
     return menu
+
+
+def fill_copy(menu: QMenu, session: WorkbenchSession, copy_as: Callable[[str], object]) -> None:
+    """Copy Selection As ▸ (Edit and right-click menus); SMILES is for ligands alone."""
+    menu.setToolTipsVisible(True)
+    menu.addAction("PDB", lambda: copy_as(PDB))
+    menu.addAction("mmCIF", lambda: copy_as(MMCIF))
+    smiles = menu.addAction("SMILES", lambda: copy_as(SMILES))
+    smiles.setToolTip("Copy the selected ligands as SMILES, one a line")
+    smiles.setEnabled(_only_ligands(session))
+    menu.setEnabled(session.selected_count() > 0)
 
 
 def _only_ligands(session: WorkbenchSession) -> bool:
@@ -313,17 +347,12 @@ def _focus_here(menu: QMenu, session: WorkbenchSession, found: Clicked | None) -
     clear.setEnabled(session.has_focus)
 
 
-def _atom_here(
-    menu: QMenu, session: WorkbenchSession, atom: int, found: Clicked, copy_smiles, add_ligand
-) -> None:
-    """What the clicked atom offers: labels, measuring, its alternate locations, its ligand."""
+def _atom_here(menu: QMenu, session: WorkbenchSession, found: Clicked) -> None:
+    """What the clicked atom offers: labels and its alternate locations."""
     shown, index = found
     structure = shown.structure
     residue = int(structure.residue_of[index])
     _label_here(menu.addMenu("Label"), session, shown.id, structure, index)
-    measuring = menu.addMenu("Measure From Here")
-    for name, atoms in MEASURES:
-        measuring.addAction(name, lambda n=atoms: _measure_from(session, n, atom))
     alternates = sorted(set(structure.altloc[structure.altloc_span(residue)].tolist()) - {""})
     if alternates:
         alt = menu.addMenu("Alternate Location")
@@ -335,11 +364,6 @@ def _atom_here(
             )
             action.setCheckable(True)
             action.setChecked(letter == current)
-    if structure.res_kind[residue] == LIGAND:
-        if copy_smiles is not None:
-            menu.addAction("Copy Ligand SMILES", lambda: copy_smiles(shown, residue))
-        if add_ligand is not None:
-            menu.addAction("Add Ligand to Table", lambda: add_ligand(shown.id, residue))
 
 
 def fill_edit(menu: QMenu, panel: MacromoleculePanel, *, shortcuts: bool = True) -> None:

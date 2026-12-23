@@ -100,6 +100,14 @@ class Scene:
     atom_molecule: np.ndarray  # (n,) which molecule of the scene an atom belongs to
     atom_index: np.ndarray  # (n,) the atom's index in its molecule
     atom_number: np.ndarray  # (n,) atomic number
+    #: how many spheres at the end of :attr:`spheres` are see-through, so a view can draw them
+    #: after the solid ones and blended. Marks are added last, so they are last here too.
+    translucent: int = 0
+
+    @property
+    def solid(self) -> int:
+        """How many spheres are drawn solid: all but the see-through ones at the end."""
+        return len(self.spheres) - self.translucent
 
     @property
     def positions(self) -> np.ndarray:
@@ -230,13 +238,27 @@ def combine(parts: Sequence[_Part]) -> Scene:
             np.zeros(0, np.int64),
             np.zeros(0, np.int64),
         )
+    spheres = np.concatenate([p.spheres for p in parts])
     return Scene(
-        np.concatenate([p.spheres for p in parts]),
+        spheres,
         np.concatenate([p.cylinders for p in parts]),
         np.concatenate([np.full(len(p.atom_index), i, np.int64) for i, p in enumerate(parts)]),
         np.concatenate([p.atom_index for p in parts]),
         np.concatenate([p.atom_number for p in parts]),
+        _trailing_translucent(spheres),
     )
+
+
+def _trailing_translucent(spheres: np.ndarray) -> int:
+    """How many spheres at the end are see-through. Only a run at the end counts: a view draws
+    them in one pass after the solid ones, and anything see-through earlier would be drawn solid
+    rather than silently reordered (which would break picking's indices)."""
+    if not len(spheres):
+        return 0
+    clear = spheres[:, 7] < 1.0
+    if not clear.any():
+        return 0
+    return int(len(clear) - np.flatnonzero(~clear).max() - 1) if (~clear).any() else len(clear)
 
 
 def _kept(mol: Chem.Mol, numbers: np.ndarray, hydrogens: str) -> np.ndarray:
@@ -337,6 +359,34 @@ def _side(shared: Topology, xyz: np.ndarray, i: int, j: int) -> np.ndarray:
     guess = np.array([1.0, 0.0, 0.0]) if abs(axis[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
     v = np.cross(axis, guess)
     return v / np.linalg.norm(v)
+
+
+def sphere_part(centers: np.ndarray, radii, rgb: np.ndarray, alpha: float = 1.0) -> _Part:
+    """Spheres with no atoms, one color each and one transparency for all: marks drawn over a
+    molecule, such as a pharmacophore's features (picking and labels still see only its atoms).
+
+    With *alpha* below 1 they are see-through, and a part of them belongs last in the scene
+    (:attr:`Scene.translucent`).
+    """
+    centers = np.asarray(centers, np.float32).reshape(-1, 3)
+    spheres = np.zeros((len(centers), SPHERE_FLOATS), np.float32)
+    spheres[:, :3] = centers
+    spheres[:, 3] = np.asarray(radii, np.float32).reshape(-1)
+    spheres[:, 4:7] = np.asarray(rgb, np.float32).reshape(-1, 3)
+    spheres[:, 7] = alpha
+    none = np.zeros(0, np.int64)
+    return _Part(spheres, _no_cylinders(), none, none)
+
+
+def join_parts(parts: Sequence[_Part]) -> _Part:
+    """Several marks as one part, so they are added to a scene together."""
+    return _Part(
+        np.concatenate([p.spheres for p in parts]) if parts
+        else np.zeros((0, SPHERE_FLOATS), np.float32),
+        np.concatenate([p.cylinders for p in parts]) if parts else _no_cylinders(),
+        np.zeros(0, np.int64),
+        np.zeros(0, np.int64),
+    )  # fmt: skip
 
 
 def cylinder_part(starts: np.ndarray, ends: np.ndarray, radii, rgb: np.ndarray) -> _Part:

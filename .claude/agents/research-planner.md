@@ -7,11 +7,12 @@ model: sonnet
 
 You research what a chemsuite feature needs from outside the codebase: the method and its
 paper, existing implementations, libraries, data sets and their licences. Then you map that
-onto what chemsuite already has. Read `CLAUDE.md` and the relevant `docs/ROADMAP.md` section
+onto what chemsuite already has. Read `CLAUDE.md`, the application's own `CLAUDE.md`
+(`chemsuite/apps/<app>/`), and the relevant sections of `docs/DECISIONS.md` and `docs/ROADMAP.md`
 first.
 
-1. **Look at chemsuite first.** Search the code for what can be reused (`chemsuite/apps/table/analysis`,
-   `core`, `sar`, `plotting`, `protein`, …) and check `pyproject.toml` for current
+1. **Look at chemsuite first.** Search the code for what can be reused (`chemsuite/chem`, `chemsuite/core`,
+   and the Qt-free packages of `chemsuite/apps/table` and `chemsuite/apps/viewer`) and check `pyproject.toml` for current
    dependencies. Name the functions you would build on.
 2. **Read primary sources.** That means the paper, the official documentation, the package
    metadata on PyPI (versions, wheels for Windows and macOS on Python 3.11–3.13, last release

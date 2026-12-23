@@ -90,6 +90,8 @@ class Look:
     reference: bool
     limit: int
     chosen: tuple[int, ...] = ()
+    #: draw the pharmacophore a screened row was fitted to, beside its pose
+    pharmacophore: bool = True
 
 
 def scene_parts(
@@ -98,6 +100,7 @@ def scene_parts(
     reference_of: Callable[[Chem.Mol], Chem.Mol | None],
     decorate: Callable[[Chem.Mol, int], object | None] | None = None,
     adjust: Callable[[Chem.Mol, int], Chem.Mol] | None = None,
+    pharmacophore_of: Callable[[Chem.Mol], object | None] | None = None,
 ) -> tuple[list, list[int]]:
     """The parts to draw and the row each belongs to (-1 for the reference). When one
     conformer of one row is drawn, *adjust* may give the molecule to draw in its place (after
@@ -144,7 +147,22 @@ def scene_parts(
         if reference is not None:
             parts.append(reference)
             rows.append(-1)  # not a row
+    if look.pharmacophore and pharmacophore_of is not None and molecules:
+        # last of all: its spheres are see-through, and a scene draws those after the solid ones
+        found = pharmacophore_part(pharmacophore_of(molecules[0][1]))
+        if found is not None:
+            parts.append(found)
+            rows.append(-1)
     return parts, rows
+
+
+def pharmacophore_part(hypothesis):
+    """The pharmacophore a row was screened by, as marks with no atoms (None: none to draw)."""
+    if hypothesis is None:
+        return None
+    from .pharmacophore import drawn
+
+    return drawn(hypothesis)
 
 
 def reference_part(reference: Chem.Mol | None):

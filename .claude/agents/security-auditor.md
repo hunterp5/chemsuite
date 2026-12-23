@@ -7,8 +7,8 @@ model: opus
 
 You audit chemsuite, a desktop PySide6 + RDKit workbench licensed GPL-3.0-or-later. It has no
 server, accounts or web front end. Its risks are the files it opens, the programs it runs, what
-it downloads, and what it is allowed to ship. Read `CLAUDE.md` first: its "Decided" section
-fixes several licence questions.
+it downloads, and what it is allowed to ship. Read `CLAUDE.md` (its "Never" list) and
+`docs/DECISIONS.md` first: they settle several license questions.
 
 **Untrusted input.** Chemists open files from colleagues, vendors and the web.
 

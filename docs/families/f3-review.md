@@ -18,7 +18,7 @@ code read.
 **The truth.** It is Dataset S1 from the paper's supplementary files: 4,834 human kinase chains,
 each with its spatial group, cluster, dihedrals and αC Cβ distance.
 - It comes with a CC BY-NC-ND 4.0 article, so it is used for measurement only. It is kept in
-  `samples/families/zenodo/si/` and never committed (CLAUDE.md, Decided).
+  `samples/families/zenodo/si/` and never committed (DECISIONS.md).
 - Zenodo 2580462 holds the preprint's older six-state labels and is not used.
 
 **The sample.**

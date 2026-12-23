@@ -2312,9 +2312,13 @@ the group instead (*and1*, *or1*); undefined centers have no label.
   [Superpose](#superpose) it shows the poses a series takes on the reference; **Color ▸
   Carbons by Conformer or Row** gives each its own carbon color. Rows with only a 2D structure
   are left out, except the one browsed to. Stepping through rows keeps the view.
-- **Show Reference** (on by default, in the options menu): a row written by
-  [Superpose](#superpose) is drawn with the reference it was fitted to, as thin sticks with
-  blue carbons.
+- **Show Reference** (on by default, in the options menu): the row is drawn with whatever it was
+  fitted to. A row written by [Superpose](#superpose) shows the reference, as thin sticks with
+  blue carbons. A row written by the [3D Pharmacophore Screen](#3d-pharmacophore-screen) shows
+  the pharmacophore it was fitted to: each feature a see-through sphere as wide as its tolerance,
+  in the colors the Protein Viewer draws it in, with a thin stick along the direction of a
+  directed one, and the exclusion spheres in gray. The spheres own no atom, so measuring,
+  Ctrl-click and the atom names under the pointer still see only the molecule.
 - **Mouse:** drag to turn, right-drag, middle-drag or Shift-drag to move, wheel to zoom. Pointing
   at an atom names it (for example "N4"), by its element and its index counting from zero, as
   the Top Site, Worst Bond and other columns name atoms. Ctrl-click (⌘-click on macOS) an atom to add or remove
@@ -2594,20 +2598,23 @@ ligands or poses to it or a trajectory analysis's results, offers to start one.
     **Selection** (below), and **Clear Focus**.
   - **Center** brings the selection to the middle of the view without zooming, turning or
     fading anything; **Frame Selection** also zooms to fit it.
-  - **Show**, **Hide**, **Color**, **Show/Hide Interactions** and **Residue Group ▸**, for the
-    selection (no **Residue Group ▸** while only ligands are selected).
-  - **Label ▸**, **Measure From Here ▸** and, where there are any, **Alternate Location ▸**,
-    for the atom clicked.
-  - **Copy Selection As ▸** and **Edit Selection ▸**, then **Delete Atom** and **Delete
-    Residue**, which delete what was clicked. They are left out while only ligands are
+  - **Render Style ▸** (what **Display ▸ Show** offers), **Hide ▸**, **Color ▸**,
+    **Interactions ▸** and **Residue Group ▸**, for the
+    selection (no **Residue Group ▸** while only ligands are selected). **Interactions ▸** is the
+    Ligand menu's: **Show Interactions** turns them on and off, and the rest choose which types
+    are drawn, in every protein.
+  - **Label ▸** and, where there are any, **Alternate Location ▸**, for the atom clicked.
+  - **Copy Selection As ▸** (PDB, mmCIF or SMILES) and **Edit Selection ▸**, then
+    **Delete Atom** and **Delete Residue**, which delete what was clicked. They are left out while only ligands are
     selected. A ligand, water, ion or additive has one entry instead, such as **Delete
     Ligand**, which deletes all of it; to delete one of its atoms, select the atom and press
     Delete.
 
-  On empty space the entries for a clicked atom are left out, and **Select ▸** has **All**. A
-  ligand's atom also offers **Add Ligand to Table** and **Copy Ligand SMILES**, which
-  copies the ligand as SMILES in the form the structure holds it: once the protein has been
-  prepared that is the protomer Prepare chose, charges and all (ATP's phosphates copy as
+  On empty space the entries for a clicked atom are left out, and **Select ▸** has **All**.
+
+  **Copy Selection As ▸ SMILES** is for a selection of ligands alone. It copies each, one a
+  line, in the form the structure holds it: once the protein has been prepared that is the
+  protomer Prepare chose, charges and all (ATP's phosphates copy as
   `[O-]`, not `O`). A ligand with no such form to read — one bonded to the protein, or an
   unprepared one — copies as its heavy-atom structure instead.
 - **Including and leaving out parts:** each chain, ligand and group has a box. Untick it to
@@ -2625,7 +2632,7 @@ ligands or poses to it or a trajectory analysis's results, offers to start one.
   named in the menu; the table has its own. Where one command changes both, as deleting a protein
   with its rows, superposing, or renaming a ligand that rows name, each window undoes its own part:
   until both are undone, the rows and the structures differ), **Copy** (Ctrl+C: the selected atoms as PDB
-  text), **Copy Selection As ▸ PDB / mmCIF**, **Copy Image** (Ctrl+Shift+C: the view at twice
+  text), **Copy Selection As ▸ PDB / mmCIF / SMILES**, **Copy Image** (Ctrl+Shift+C: the view at twice
   its size, labels included), **Editor** (the pane below), and the edits below: **Delete**
   (Delete or Backspace), **Rename Residue…**, **Rename Chain…** and **Renumber
   Residues…**.
@@ -2684,7 +2691,7 @@ marked ⚠ in the structures list. Ligands become table rows only when you ask:
 
 - **Ligand ▸ Ligands to Table** adds a row for each ligand of every protein that has none in
   the table yet. Cofactors (ATP, NAD, FAD, haem, SAM…) get a row only when they are the
-  protein's only ligand; **Add Ligand to Table** in the right-click menu adds one.
+  protein's only ligand.
 - **Ligand ▸ Interactions to Table**: for each ligand row (the selected rows, or all), how many
   hydrogen bonds, salt bridges, π-stacking, cation–π, hydrophobic, halogen-bond, metal and
   water-bridge contacts its ligand makes, and how many clashes, one number column each, and a
@@ -2966,11 +2973,9 @@ aligned.
   [Simulate](#simulate)).
 - Right-click an atom to select its residue, chain or surroundings, focus on it, switch an
   alternate location (where a file models two residues at one place, such as PRO and SER at
-  22 in 1EJG, the letter picks which residue is shown, one at a time), copy a ligand's SMILES, **Add Ligand to Table** (a cofactor, say, or a
-  ligand whose row you deleted), **Label ▸** its residue or the atom, start a **Measure From
-  Here ▸** distance, angle or dihedral with it as the first atom, **Delete Atom** or
+  22 in 1EJG, the letter picks which residue is shown, one at a time), **Label ▸** its residue or the atom, **Delete Atom** or
   **Delete Residue** (what was clicked; **Delete Ligand** on a ligand), **Edit Selection ▸** (delete, rename and renumber, as
-  in the Edit menu), or **Copy Selection As ▸ PDB / mmCIF**.
+  in the Edit menu), or **Copy Selection As ▸ PDB / mmCIF / SMILES**.
 
 Surfaces, interactions and the cartoons of very large proteins are built in the background,
 so the viewer never stops answering: each appears as soon as it is ready, and until then the
@@ -3027,9 +3032,11 @@ made with what is selected is grayed.
   nitro, nitrile), thiol, and rings (phenyl, pyridin-2-yl and -4-yl, imidazol-1-yl,
   piperidin-1-yl, morpholin-4-yl, piperazin-1-yl).
 
-    Only the group's heavy atoms are placed, with the geometry of a clean small-molecule
-    structure, not one fitted to its surroundings: it is a sketch in 3D, so check it, and run
-    **Structure ▸ Prepare** or **Minimize** to add hydrogens and settle the geometry.
+    The group is placed with the geometry of a clean small-molecule structure, not one fitted
+    to its surroundings: it is a sketch in 3D, so check it, and run **Structure ▸ Minimize** to
+    settle it against its neighbors. On a residue that carries hydrogens of its own — a prepared
+    ligand — the group arrives with its own hydrogens, so it is ready to minimize; on one with
+    none, only its heavy atoms are placed, and **Prepare** adds the hydrogens.
 
 The view draws one set of collars at a time, so the Editor's bonds and **Ligand ▸ Torsions**
 take turns: turning one on turns the other off.
@@ -3259,12 +3266,13 @@ near where the file put them. OpenMM must be set up first (see
   field has no template for half a residue. **Minimize** is ticked by default once OpenMM is
   set up, and Prepare remembers the choice for the session. If the minimization cannot run,
   X-prep is still added, and its report's first line (⚠) says why.
-- **Structure ▸ Minimize…** adds **X-min** for a protein
-  already prepared. A protein edited after it was prepared must be prepared again first. A
-  minimized protein is never minimized or prepared again: its restraints would hold it to the
-  first result instead of the deposit, so start again from the one it came from. Each new
-  minimization of the same protein is another copy (**X-min-2**…). With several models (NMR),
-  the model shown is minimized.
+- **Structure ▸ Minimize…** relaxes a prepared protein **in place**, as one step that Undo
+  takes back, and can be run **again whenever the structure changes** — a water deleted, a
+  ligand grown, a side chain edited. It is the tool to settle an edit with, not a step of the
+  preparation. Each run holds every heavy atom near where it is at the time, so the atoms the
+  edit added are the only ones free to find a place; a run that cannot name a force field for
+  the structure says so and changes nothing. With several models (NMR), the model shown is
+  minimized.
 
 Besides the 20 amino acids and the ACE, NME and NH2 caps, the force fields take
 phosphoserine, phosphothreonine and phosphotyrosine (SEP, TPO, PTR, as dianions or with one
@@ -3279,8 +3287,8 @@ takes no iron) or a peroxide (Sage has no O–O bond). So do two heavy atoms of 
 residues on top of each other. A run that diverges, ending with no energy or a force above
 10⁵ kJ/mol/nm, stops and names the residue where it did: two atoms there started too close.
 
-Each new protein is shown in place of the one it was made from, which is hidden; Undo removes
-the new ones and shows the original again. The minimization runs in three stages: hydrogens
+A protein Prepare copied is shown in place of the one it was made from, which is hidden; Undo
+removes the copies and shows the original again. The minimization runs in three stages: hydrogens
 only; then side chains and waters, with the backbone, ligands and ions held; then the whole
 complex, each heavy atom held near its deposited position. Atoms Prepare built are never held.
 A transition metal (Zn, Cu, Ni, Co, Fe, Mn, Cd…) keeps its site as Prepare left it: each N, O
@@ -3307,6 +3315,13 @@ residues that moved most (click one to zoom to it), the force fields and ligand
 charges used, the platform, the time and the OpenMM version. A run that ends beyond the RMSD
 Limit, or with two atoms closer than 2.2 Å, is marked ⚠. The report, and how the protein was
 prepared and minimized, are saved with the session.
+
+A protein minimized more than once is measured twice over. **Moved this run** is what that run
+alone moved, since each run holds the atoms near where it found them; **Moved from X-prep** is
+how far they have come altogether from the protein it was first minimized from, while that one
+is still in the document. A residue whose hydrogens no longer bear out the form Prepare
+recorded — one you edited since — is read from its hydrogens instead, and the report lists it
+under **Read from the hydrogens**.
 
 ### Build System
 
@@ -3348,8 +3363,8 @@ the [Systems](#systems) pane. The settings are remembered until chemsuite closes
 
 **Simulation ▸ Simulate…** runs molecular dynamics of a prepared
 protein and its ligands in [OpenMM](https://openmm.org), which must be set up first (see
-[Setting up OpenMM](#setting-up-openmm)). A protein edited after it was prepared must be
-prepared again first.
+[Setting up OpenMM](#setting-up-openmm)). A protein edited after it was prepared is not
+simulated until the edit has been settled: **Minimize** it, or prepare it again.
 
 **System** chooses what is run: one of the protein's systems from **Build System…**, run exactly
 as it was built, or **Build with Defaults**. Build with Defaults minimizes the complex in GBn2
@@ -5254,7 +5269,9 @@ therefore counts places, and can be lower than the number of features an importe
   match is never selected.
 - **Keep aligned poses** writes each hit's matching conformer, moved onto the pharmacophore, in a
   new structure column, with **Pose ΔE (kcal/mol)** where the conformers carry energies. The pose
-  names the pharmacophore it was fitted to, as a superposed row names its reference.
+  names the pharmacophore it was fitted to, as a superposed row names its reference, so browsing
+  that column in 3D draws the pose inside the pharmacophore (see
+  the [Browser](#browser)'s **Show Reference**).
 
 Cancelling keeps the rows already screened; cancelling a file screen stops reading the file and
 opens the hits found so far, which are never lost and never found twice.

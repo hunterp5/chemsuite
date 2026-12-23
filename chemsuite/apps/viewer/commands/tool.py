@@ -94,7 +94,6 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
         FETCH,
         FETCH_MAP,
         INSPECT,
-        LIGAND,
         MINIMISE,
         NEW,
         OPEN,
@@ -123,7 +122,7 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
 
     from . import panes, session_files
     from .maps import fetch_map_dialog, open_map_dialog
-    from .to_table import add_ligand, extract_ligands, interactions_to_table
+    from .to_table import extract_ligands, interactions_to_table
 
     if state is None:
         panel = ctx.find_panel(TOOL_ID)
@@ -138,7 +137,6 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
         OPEN_MAP: lambda: open_map_dialog(ctx),
         FETCH_MAP: lambda: fetch_map_dialog(ctx),
         EXTRACT: lambda: ctx.with_table(lambda: extract_ligands(ctx)),
-        LIGAND: lambda protein, residue: ctx.with_table(lambda: add_ligand(ctx, protein, residue)),
         PROFILE: lambda: ctx.with_table(lambda: interactions_to_table(ctx)),
         REMOVE: lambda protein: remove_protein(ctx, protein),
         RENAME: lambda protein: session_files.rename_structure(ctx, protein),

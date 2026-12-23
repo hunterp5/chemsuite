@@ -133,10 +133,12 @@ class StructureViewer(ToolPanel):
         watch_current: Callable[[Callable[[int | None], None]], Callable[[], None]] | None = None,
         mode: str = TWO_D,
         reference_of: Callable[[Chem.Mol], Chem.Mol | None] = lambda _mol: None,
+        pharmacophore_of: Callable[[Chem.Mol], object | None] = lambda _mol: None,
     ) -> None:
         """*current* gives the table's current row, *move_to* moves it and *watch_current*
         calls back when it moves (returning the function that stops that). *reference_of*
-        gives the reference a superposed molecule was fitted to, drawn with it in 3D."""
+        gives the reference a superposed molecule was fitted to, and *pharmacophore_of* the
+        pharmacophore a screened one was fitted to; both are drawn with it in 3D."""
         super().__init__()
         self.table = table
         self.selection = selection
@@ -145,6 +147,7 @@ class StructureViewer(ToolPanel):
         self._run = run
         self._move_to = move_to
         self._reference_of = reference_of
+        self._pharmacophore_of = pharmacophore_of
         self.mode = mode if mode in MODES else TWO_D  # (set_mode below makes it so)
         self._oids = np.empty(0, dtype=np.int64)  # the browsed rows, in the table's order
         self._index = -1
@@ -511,13 +514,21 @@ class StructureViewer(ToolPanel):
             rows=self.rows_action.isChecked(),
             conformer=self.conformer,
             reference=self.show_reference.isChecked(),
+            pharmacophore=self.show_reference.isChecked(),
             limit=MAX_PARTS,
             chosen=self.conformers.chosen,
         )
         one = not (look.overlay or look.rows or len(look.chosen) > 1)  # collars: one conformer
         decorate = self.torsions.decorator(look.style, (self.column_name(), self.oid))
         adjust = self.torsions.adjust if one else None
-        return scene_parts(molecules, look, self._reference_of, decorate if one else None, adjust)
+        return scene_parts(
+            molecules,
+            look,
+            self._reference_of,
+            decorate if one else None,
+            adjust,
+            self._pharmacophore_of,
+        )
 
     # -- drawing --------------------------------------------------------------------------------
     def refresh(self) -> None:

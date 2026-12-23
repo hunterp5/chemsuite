@@ -123,9 +123,6 @@ class PrepareDialog(ToolDialog):
     def problem(self) -> str:
         if self.protein.count() == 0:
             return "There are no proteins in this document"
-        protein = self.protein.currentData()
-        if isinstance(protein, str) and (why := minimise.minimised_already(self.ctx, protein)):
-            return why.replace(": minimize", ": prepare", 1)
         return ""
 
     def minimise_settings(self) -> MinimiseSettings | None:

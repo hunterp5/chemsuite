@@ -59,6 +59,7 @@ def test_damaged_records_are_ignored() -> None:
     assert PreparedRecord.from_json({**good, "atoms": 3}) is None
     assert PreparedRecord.from_json({**good, "states": {"A/CYS 3": 4}}) is None
     assert PreparedRecord.from_json({**good, "built": [1, "x"]}) is None
+    assert PreparedRecord.from_json({**good, "next_uid": -1}) is None
     assert PreparedRecord.from_json({**good, "minimised": {"source": 1}}) is None
     bare = PreparedRecord.from_json({"protein": "1CRN", "atoms": "abc"})
     assert bare is not None and bare.states == {} and bare.built == frozenset()
@@ -74,6 +75,28 @@ def test_an_edit_leaves_the_record_describing_another_structure() -> None:
     gone[10] = True
     assert not record.matches(edit.delete(s, gone))
     assert atoms_digest(s) == record.atoms
+
+
+def test_the_atoms_an_edit_added_are_named_apart_from_the_prepared_ones() -> None:
+    """A minimisation leaves them free: nothing deposited says where a newly drawn atom
+    belongs."""
+    s = structure("1crn.cif.gz")
+    record = _record(s)
+    assert record.next_uid == s.next_uid
+    assert record.new_in(s) == frozenset()
+    grown = edit.add_atoms(
+        s,
+        residues=np.array([0, 0]),
+        names=np.array(["C9", "C8"]),
+        elements=np.array([6, 6], np.uint8),
+        xyz=s.xyz()[:2].astype(np.float32) + 2.0,
+        bonds=np.array([[0, s.n_atoms]]),
+    )
+    assert record.new_in(grown) == {s.next_uid, s.next_uid + 1}
+    assert record.built_in(grown) == {int(s.uid[5]), int(s.uid[6])}  # unchanged by the edit
+    assert (
+        PreparedRecord.from_json({"protein": "1CRN", "atoms": "abc"}).new_in(grown) == frozenset()
+    )
 
 
 def test_built_atoms_are_carried_over_a_second_preparation() -> None:

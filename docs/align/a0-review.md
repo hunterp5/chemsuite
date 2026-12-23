@@ -5,7 +5,7 @@ gate 2026-11-30; the gates were approved by the user on 2026-11-30.
 
 ## Licences (decided with the user, 2026-11-26)
 
-Recorded in CLAUDE.md "Decided": the BLOSUM/PAM matrices ship as data with citations and
+Recorded in DECISIONS.md: the BLOSUM/PAM matrices ship as data with citations and
 SHA-256 pins; BAliBASE, PREFAB, SABmark, HOMSTRAD and qscore are used for local measurement
 only (`samples/align/`, never committed); MAFFT, FAMSA and MUSCLE 5 run only in the WSL conda
 env `cs-align-bench`.
