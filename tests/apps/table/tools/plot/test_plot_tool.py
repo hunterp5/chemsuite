@@ -55,11 +55,13 @@ def test_a_canceled_network_is_never_docked(window, qtbot, monkeypatch) -> None:
 
     from chemsuite.apps.table.plots.graph import GraphFinder
 
-    release = threading.Event()
+    started, release = threading.Event(), threading.Event()
 
     def stuck(self, spec, oids):
-        def job(_handle):
-            release.wait(30)
+        def job(handle):  # stops when canceled, as the real work does
+            started.set()
+            while not release.wait(0.01):
+                handle.cancel_token.raise_if_canceled()
             return None, "", None
 
         return job
@@ -70,6 +72,7 @@ def test_a_canceled_network_is_never_docked(window, qtbot, monkeypatch) -> None:
     jobs = window.jobs.runner.active_jobs
     assert jobs
     try:
+        assert started.wait(30)  # canceled in the middle of its work
         for job in jobs:
             job.cancel()
         qtbot.waitUntil(lambda: not shiboken6.isValid(panel), timeout=30_000)
