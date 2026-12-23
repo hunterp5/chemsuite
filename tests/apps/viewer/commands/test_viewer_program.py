@@ -18,6 +18,7 @@
 
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 from PySide6.QtWidgets import QApplication, QWidget
@@ -111,7 +112,8 @@ def test_files_dropped_on_the_view_open(host, qtbot, monkeypatch) -> None:
     calls = []
     monkeypatch.setattr(session_files, "open_files", lambda _ctx, paths: calls.append(paths))
     assert drop(file("a.cspx"))
-    assert calls == [[str(FILES / "a.cspx")]]
+    (paths,) = calls  # Qt writes them with / on Windows too
+    assert [Path(path) for path in paths] == [FILES / "a.cspx"]
 
 
 def test_open_recent_lists_what_was_opened_and_saved(host, qtbot, tmp_path, monkeypatch) -> None:

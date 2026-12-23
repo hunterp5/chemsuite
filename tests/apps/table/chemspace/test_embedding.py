@@ -190,6 +190,17 @@ def test_pacmap_on_fingerprints_and_settings() -> None:
 
 
 @pytest.mark.slow
+@pytest.mark.parametrize("n", [6, 8, 13, 20, 30, 36])
+def test_pacmap_maps_a_few_compounds_by_their_bits(n) -> None:
+    """With the settings its dialog opens on: PaCMAP lowers its neighbors for so few rows."""
+    features = Features.from_fingerprints(
+        compute_fingerprints(["C" * i + "O" for i in range(1, n + 1)])
+    )
+    result = embed(features, "pacmap", seed=3)
+    assert result.coords.shape == (n, 2) and np.isfinite(result.coords).all()
+
+
+@pytest.mark.slow
 @pytest.mark.parametrize("method", ["tsne", "pacmap"])
 def test_bit_distances_without_pca_keep_the_series_apart(method) -> None:
     chains = ["C" * i + "O" for i in range(2, 12)]
@@ -198,7 +209,7 @@ def test_bit_distances_without_pca_keep_the_series_apart(method) -> None:
     labels = np.array([0] * 10 + [1] * 10)
     distances = [None, "hamming"] if method == "pacmap" else [None]
     for distance in distances:  # None: Jaccard on the bits
-        options = {"neighbours": 5} if method == "pacmap" else {"perplexity": 5}
+        options = {"neighbors": 5} if method == "pacmap" else {"perplexity": 5}
         if distance:
             options["distance"] = distance
         result = embed(features, method, seed=3, **options)

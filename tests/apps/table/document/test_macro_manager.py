@@ -175,7 +175,8 @@ def test_running_waits_for_a_recording(window, two) -> None:
 def test_a_steps_file_is_changed_or_asked_for(window, tmp_path, monkeypatch) -> None:
     show(window, a_table())
     text = {"file": str(tmp_path / "a.txt"), "rows": "all", "delimiter": "\t", "header": True}
-    merge = {"file": "/gone/b.csv", "column": "ID", "other_column": "ID", "replace": True,
+    gone = str(tmp_path / "gone" / "b.csv")  # a whole path on every system
+    merge = {"file": gone, "column": "ID", "other_column": "ID", "replace": True,
              "add_unmatched": True}  # fmt: skip
     steps = (
         Step(EXPORT, "Export TXT", text, {}),

@@ -656,6 +656,18 @@ def tsne_map(
     return _scatter(features, coords, "tsne", dims)
 
 
+def _pairs_that_fit(n: int, neighbors: int, mn_ratio: float, fp_ratio: float) -> int:
+    """The most neighbors, up to *neighbors*, whose pairs PaCMAP takes for *n* rows.
+
+    With more it lowers the number itself (``decide_num_pairs``) and then refuses the neighbor
+    pairs it was given, since they are no longer as many as it expects."""
+    while neighbors > 1 and (
+        neighbors + round(neighbors * mn_ratio) + round(neighbors * fp_ratio) >= n
+    ):
+        neighbors -= 1
+    return neighbors
+
+
 def pacmap_map(
     features: Features,
     *,
@@ -724,6 +736,7 @@ def pacmap_map(
     n_neighbors = max(2, min(neighbors, len(basis) - 2))
     pairs = None
     if distance in BIT_METRICS:
+        n_neighbors = _pairs_that_fit(n, n_neighbors, mn_ratio, fp_ratio)
         near = bit_neighbors(features.fps, n_neighbors, distance, cancel=cancel)
         pairs = np.column_stack([np.repeat(np.arange(n), n_neighbors), near.ravel()])
         pairs = np.ascontiguousarray(pairs, dtype=np.int32)

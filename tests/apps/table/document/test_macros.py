@@ -239,6 +239,7 @@ def test_a_cancel_keeps_the_finished_steps(window, qtbot) -> None:
     runner.start()
     qtbot.waitUntil(lambda: not runner.running, timeout=30_000)
     assert (runner.outcome.state, runner.outcome.step) == (STOPPED, 1)
+    assert not runner._jobs  # the step it was canceled at never began
     assert "Double" in window.workspace.table and "More" not in window.workspace.table
 
 

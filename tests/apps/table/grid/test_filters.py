@@ -215,10 +215,15 @@ def test_add_by_type_then_choose_the_column(panel) -> None:
 
 
 def test_every_card_fits_the_pane_beside_a_scroll_bar(panel) -> None:
+    from PySide6.QtGui import QFontMetrics
+
     from chemsuite.apps.table.document.dock_layout import FILTER_WIDTH
     from chemsuite.apps.table.grid.filters.reaction_card import ReactionCard
     from chemsuite.apps.table.grid.filters.structure_card import StructureCard
     from chemsuite.ui.shell.look import SCROLL_BAR
+
+    if QFontMetrics(panel.font()).horizontalAdvance("Match case") > 85:  # some 65 in a UI font
+        pytest.skip("no system font here: the stand-in is far wider")
 
     cards = [panel.add_filter("pIC50"), panel.add_filter("Series"), panel.add_filter("ID", "text")]
     cards += [kind(panel.table, "ID", None) for kind in (StructureCard, ReactionCard)]

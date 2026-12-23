@@ -149,10 +149,12 @@ class MacroRunner(QObject):
         if self._at >= len(steps):
             self._end(DONE)
             return
+        self._jobs = []
         self.stepStarted.emit(self._at)
+        if not self.running:  # canceled by who was told
+            return
         self._before = set(self._workspace.table.column_names)
         self._made = None
-        self._jobs = []
         self._unwatch = self.window.jobs.watch(self._started)
         problem = "The step could not be run; the Log has the details."
         try:
