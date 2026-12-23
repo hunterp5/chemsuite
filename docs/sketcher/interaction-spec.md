@@ -6,28 +6,35 @@
 - Ketcher's keys for everything else.
 
 Ketcher's keys below come from its source at `2b031cc2`
-(`ketcher-react/src/script/ui/action/{atoms,tools,index,templates}.ts`). ChemDraw's come only
-from public descriptions of its hotkeys, because the official cheat sheet is not publicly
-fetchable; **open item 1** checks them against the team's installed ChemDraw.
+(`ketcher-react/src/script/ui/action/{atoms,tools,index,templates}.ts`); ChemDraw's from its
+version 21 user guide.
 
 ## 1. Hover keys: act on the atom or bond under the pointer
 
-This is how ChemDraw and Ketcher both work: point at an atom or bond, then press a key.
+**Decision (user, 2026-12-22): every hover key is ChemDraw 21's**, from its user guide
+(PerkinElmer 2022, "Hotkeys" p. viii and pp. 57–70). The keys live in one place,
+`chem/sketch/hotkeys.py`, which the keyboard and the shortcut sheet both read; they are not
+repeated here. What changed from the first version:
 
-| Key | Over an atom | Over a bond | Source |
-|---|---|---|---|
-| `c` `n` `o` `s` `p` `f` `h` `i` | Set the element (C, N, O, S, P, F, H, I) | — | ChemDraw convention; Ketcher `atomCuts` |
-| `l` / `b` | Cl / Br | — | Ketcher `atomCuts` (ChemDraw: open item 1) |
-| `Shift+s` / `Shift+n` / `Shift+b` | Si / Na / B | — | Ketcher |
-| `a` `q` `x` `m` `r` | Generic atoms A, Q, X (halogen), M (metal); R-group | — | Ketcher |
-| `d` | Deuterium | — | Ketcher |
-| `1` `2` `3` | Add a single, double or triple bond in the best direction (§3) | Set the bond order | Bonds: ChemDraw ("type 3 on a bond: triple") and Ketcher `bondCuts` |
-| `4` | — | Aromatic bond | Ketcher (ChemDraw uses 4 for quadruple; we follow Ketcher, since quadruple bonds do not occur in med-chem) |
-| `0` | — | Any-bond query | Ketcher |
-| `=` / `-` | Charge +1 / −1 | — | Ketcher |
-| `Delete`, `Backspace` | Erase | Erase | Ketcher |
+| Key | Was (Ketcher) | Now (ChemDraw) |
+|---|---|---|
+| `1` `2` `3` over an atom | Single, double, triple bond | Single bond, carbonyl, phenyl |
+| `=` over an atom | Charge +1 | Choose an abbreviation (`+` is the charge) |
+| Shift+`n` over an atom | Na | NO2 (type `Na` as a label) |
+| `4` over a bond | Aromatic | Fuse a 4-membered ring (aromatic: right-click menu) |
+| `0` over a bond | Any bond | Fuse a chair (any bond: right-click menu) |
 
-Without hovering, the same keys pick the matching tool, as in Ketcher.
+- The guide's table lists `k` twice, as K and as a sulfonyl; its list of changes says sulfonyl.
+- **Our choices, where the guide is silent:** the hotspot moves to the far end of what was added;
+  atoms other than carbon get a bond first; a label on an atom with several bonds, or a
+  multiple one, goes on a new bond; the "longer" bond is 1.5 bonds; a group turns aside from an atom in its way
+  where there is room.
+- **Different from ChemDraw:** Delete erases the atom, not only its label. Dashed, bold and plain
+  hashed bonds, the side of a double bond, bring to front, pi ligands and atom numbers are not in
+  the model: their keys say so.
+- **With nothing under the pointer** the keys pick tools as in Ketcher (`t` rings, Shift+T
+  library), plus ChemDraw's `x`, Shift+`x`, `j` and Space. The decision did not cover ChemDraw's
+  `t` (text) and Shift+T (brackets): both wait for K6, which adds those tools.
 
 ## 2. Commands
 
@@ -87,10 +94,7 @@ test of its own.
 
 ## 4. Open items
 
-1. **ChemDraw keys.** Check the hover letters (`l`, `b`, and any letters ChemDraw uses for
-   abbreviations such as Me, Et and Ph) against the Hotkeys Cheat Sheet of the team's ChemDraw
-   version, and settle clashes in favour of ChemDraw.
+1. ~~**ChemDraw keys.**~~ Settled 2026-12-22 from the ChemDraw 21 user guide (§1).
 2. ~~**Angle-snap step.**~~ Settled in P1: 15° (`FRAC = Math.PI / 12` in
    `ketcher-core/src/application/editor/shared/utils.ts`).
-3. **Which ChemDraw abbreviation hotkeys to add** (for example Shift+F for CF₃ in recent
-   versions). This depends on item 1.
+3. ~~**Which ChemDraw abbreviation hotkeys to add.**~~ All thirteen (§1).

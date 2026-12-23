@@ -465,7 +465,7 @@ def test_the_sketcher_window_has_file_and_edit_menus(window, tmp_path) -> None:
     dialog = window.open_tool("sketcher")
     assert isinstance(dialog, SketcherDialog) and dialog.canvas.sketch.is_empty()
     menus = {a.text(): a.menu() for a in dialog.menu_bar.actions()}
-    assert list(menus) == ["&File", "&Edit"]
+    assert list(menus) == ["&File", "&Edit", "&Help"]
     files = [a.text() for a in menus["&File"].actions()]
     assert files == ["&Open…", "&Save…", "Add to Table", "", "&Close"]
     edit = [a.text() for a in menus["&Edit"].actions() if not a.isSeparator()]

@@ -24,14 +24,15 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QGuiApplication, QKeyEvent, QKeySequence
 
-from chemsuite.chem.sketch import convert, edits
+from chemsuite.apps.table.sketcher import hotspot
+from chemsuite.chem.sketch import convert, edits, hotkeys
 from chemsuite.chem.sketch.model import Order
 
 if TYPE_CHECKING:
     from chemsuite.apps.table.sketcher.canvas import SketchCanvas
 
-#: Hover keys that set an element (interaction-spec §1). Shifted letters are upper case.
-ELEMENT_KEYS = {
+#: Keys that pick an atom tool when nothing is under the pointer (Ketcher).
+ATOM_TOOLS = {
     "c": "C",
     "n": "N",
     "o": "O",
@@ -44,21 +45,19 @@ ELEMENT_KEYS = {
     "b": "Br",
     "d": "D",
     "S": "Si",
-    "N": "Na",
     "B": "B",
 }
-BOND_KEYS = {
-    "1": Order.SINGLE,
-    "2": Order.DOUBLE,
-    "3": Order.TRIPLE,
-    "4": Order.AROMATIC,
-    "0": Order.ANY,  # Ketcher: any-bond query
-}
+BOND_TOOLS = {"1": Order.SINGLE, "2": Order.DOUBLE, "3": Order.TRIPLE, "x": Order.SINGLE}
 
 
 def handle(canvas: SketchCanvas, event: QKeyEvent) -> bool:
     """Act on a key press; False when the sketcher has no use for it."""
-    return _command(canvas, event) or _hover_key(canvas, event) or _tool_key(canvas, event)
+    return (
+        _command(canvas, event)
+        or hotspot.arrow_key(canvas, event)
+        or _hover_key(canvas, event)
+        or _tool_key(canvas, event)
+    )
 
 
 def _next_ring(tool):
@@ -107,6 +106,7 @@ def _command(canvas: SketchCanvas, event: QKeyEvent) -> bool:
         from chemsuite.apps.table.sketcher.tools import SelectTool
 
         canvas.cancel_preview()
+        hotspot.release(canvas)
         canvas.set_tool(SelectTool())
     elif key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace) and not canvas.hover:
         canvas.erase_selection()
@@ -116,45 +116,59 @@ def _command(canvas: SketchCanvas, event: QKeyEvent) -> bool:
 
 
 def _hover_key(canvas: SketchCanvas, event: QKeyEvent) -> bool:
-    """Keys over the atom or bond under the pointer (interaction-spec §1)."""
-    if not canvas.hover or canvas.previewing:
-        return False
+    """Keys over the atom or bond under the pointer, or where the last key left the hotspot
+    (``chem/sketch/hotkeys.py``)."""
     mods = event.modifiers() & ~Qt.KeyboardModifier.ShiftModifier
-    if mods & ~Qt.KeyboardModifier.KeypadModifier:
+    if canvas.previewing or mods & ~Qt.KeyboardModifier.KeypadModifier:
         return False
     text, key, hit = event.text(), event.key(), canvas.hover
-    if key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace) and hit.kind in ("arrow", "plus"):
-        canvas.edit("Erase", lambda ch: edits.erase(ch, objects=[hit.id]))
-    elif key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
-        if hit.kind == "atom":
-            atoms = canvas.with_groups([hit.id])
-            canvas.edit("Erase", lambda ch: edits.erase(ch, atoms=atoms))
-        else:
-            canvas.edit("Erase", lambda ch: edits.erase(ch, bonds=[hit.id]))
-    elif hit.kind == "atom" and key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-        canvas.edit_label(hit.id)
-    elif hit.kind == "atom" and text in ELEMENT_KEYS:
-        label = ELEMENT_KEYS[text]
-
-        def apply(ch):
-            canvas.drop_group(ch, hit.id)
-            edits.set_element(ch, hit.id, label)
-
-        canvas.edit(f"Set {label}", apply)
-    elif hit.kind == "atom" and text in ("1", "2", "3"):
-        order = BOND_KEYS[text]
-        canvas.edit("Add bond", lambda ch: edits.bond_from_atom(ch, hit.id, order))
-    elif hit.kind == "bond" and text in BOND_KEYS:
-        order = BOND_KEYS[text]
-        canvas.edit("Bond order", lambda ch: edits.set_bond_order(ch, hit.id, order))
-    elif hit.kind == "atom" and text in ("=", "+", "-", "−"):
-        delta = 1 if text in ("=", "+") else -1
-        canvas.edit("Charge", lambda ch: edits.add_charge(ch, hit.id, delta))
+    enter = key in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+    if not hit:
+        return enter and hotspot.restore(canvas)
+    if key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+        _erase(canvas, hit)
+    elif hit.kind == "atom" and (enter or text == "="):
+        canvas.edit_label(hit.id, "" if text == "=" else None)
+    elif hit.kind == "atom" and text in hotkeys.ATOM_KEYS:
+        _atom_key(canvas, hit.id, hotkeys.ATOM_KEYS[text])
+    elif hit.kind == "bond" and text in hotkeys.BOND_KEYS:
+        action = hotkeys.BOND_KEYS[text]
+        canvas.edit(action.title, lambda ch: action.action(ch, hit.id))
+        hotspot.pin(canvas, "bond", hit.id)
     else:
-        return False
-    if canvas.mouse is not None:
-        canvas.hover = canvas.hit_at(canvas.to_model(canvas.mouse))
+        missing = {"atom": hotkeys.NOT_HERE_ATOM, "bond": hotkeys.NOT_HERE_BOND}.get(hit.kind, {})
+        if text not in missing:
+            return False
+        canvas.notify(f"The sketcher cannot draw {missing[text]}.")
     return True
+
+
+def _erase(canvas: SketchCanvas, hit) -> None:
+    if hit.kind in ("arrow", "plus"):
+        canvas.edit("Erase", lambda ch: edits.erase(ch, objects=[hit.id]))
+    elif hit.kind == "atom":
+        atoms = canvas.with_groups([hit.id])
+        canvas.edit("Erase", lambda ch: edits.erase(ch, atoms=atoms))
+    else:
+        canvas.edit("Erase", lambda ch: edits.erase(ch, bonds=[hit.id]))
+    if not canvas.pinned and canvas.mouse is not None:
+        canvas.hover = canvas.hit_at(canvas.to_model(canvas.mouse))
+
+
+def _atom_key(canvas: SketchCanvas, atom: int, key: hotkeys.Key) -> None:
+    label = canvas.contracted_group(atom)
+    if label is not None and key.grows:
+        canvas.notify(f"Expand {label[1].label} first: a bond cannot start from its label.")
+        return
+    ends: list[int] = []
+
+    def apply(ch) -> None:
+        if label is not None and key not in hotkeys.MARKS:
+            canvas.drop_group(ch, atom)
+        ends.append(key.action(ch, atom))
+
+    canvas.edit(key.title, apply)
+    hotspot.pin(canvas, "atom", ends[0])
 
 
 def _tool_key(canvas: SketchCanvas, event: QKeyEvent) -> bool:
@@ -166,10 +180,18 @@ def _tool_key(canvas: SketchCanvas, event: QKeyEvent) -> bool:
     ):
         return False
     text = event.text()
-    if text in ELEMENT_KEYS:
-        canvas.set_tool(tools.AtomTool(ELEMENT_KEYS[text]))
-    elif text in ("1", "2", "3"):
-        canvas.set_tool(tools.BondTool(BOND_KEYS[text]))
+    if text in ATOM_TOOLS:
+        canvas.set_tool(tools.AtomTool(ATOM_TOOLS[text]))
+    elif text in BOND_TOOLS:
+        canvas.set_tool(tools.BondTool(BOND_TOOLS[text]))
+    elif text == "X":
+        canvas.set_tool(tools.ChainTool())
+    elif text == " ":
+        canvas.set_tool(tools.SelectTool())
+    elif text == "j":
+        canvas.set_tool(tools.TemplateTool())
+    elif text == "?":
+        canvas.shortcuts_requested.emit()
     elif text in ("=", "+"):
         canvas.set_tool(tools.ChargeTool(+1))
     elif text in ("-", "−"):

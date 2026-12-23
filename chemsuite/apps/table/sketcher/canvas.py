@@ -29,9 +29,9 @@ from dataclasses import dataclass
 
 from PySide6.QtCore import QEvent, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QKeyEvent, QMouseEvent
-from PySide6.QtWidgets import QToolTip, QWidget
+from PySide6.QtWidgets import QLineEdit, QToolTip, QWidget
 
-from chemsuite.apps.table.sketcher import clipboard, context_menu, keys, painting
+from chemsuite.apps.table.sketcher import clipboard, context_menu, hotspot, keys, painting
 from chemsuite.chem.sketch import edits, render, stereo, valence
 from chemsuite.chem.sketch.edits import Change, History
 from chemsuite.chem.sketch.model import Sketch
@@ -64,6 +64,18 @@ NOTHING = Hit("")
 STEREO_ATOM_LIMIT = 250
 
 
+class _LabelEditor(QLineEdit):
+    """The field a label is typed in; Escape closes it without changing the atom."""
+
+    cancelled = Signal()
+
+    def keyPressEvent(self, event) -> None:
+        if event.key() == Qt.Key.Key_Escape:
+            self.cancelled.emit()
+        else:
+            super().keyPressEvent(event)
+
+
 class SketchCanvas(QWidget):
     """Draws a ``History``'s sketch and edits it through the current tool."""
 
@@ -76,6 +88,8 @@ class SketchCanvas(QWidget):
     tool_changed = Signal(str)
     #: Shift+T: open the template library (the sketcher window owns it)
     library_requested = Signal()
+    #: ?: open the shortcut sheet (the sketcher window owns it)
+    shortcuts_requested = Signal()
     #: A short message for the user (why a label could not be used).
     message = Signal(str)
 
@@ -88,6 +102,10 @@ class SketchCanvas(QWidget):
         self.zoom = 1.0
         self.origin = QPointF(0.0, 0.0)  # screen position of model (0, 0)
         self.hover: Hit = NOTHING
+        #: the keyboard put the hotspot (``hover``) where it is (``hotspot.py``)
+        self.pinned = False
+        self.pinned_at: QPointF | None = None  # where the pointer was then
+        self.trail: list[int] = []  # atoms the keyboard's hotspot has been on, latest last
         self.mouse: QPointF | None = None
         self.selected_atoms: set[int] = set()
         self.selected_bonds: set[int] = set()
@@ -178,10 +196,11 @@ class SketchCanvas(QWidget):
         self.stereo = stereo.labels(self.sketch) if show else stereo.StereoLabels()
         checks = not big and self.report.valid
         self.wedge_problems = stereo.wedge_problems(self.sketch) if checks else {}
-        if self.hover.kind == "atom" and self.hover.id not in self.sketch.atoms:
+        there = {"atom": self.sketch.atoms, "bond": self.sketch.bonds}.get(self.hover.kind)
+        if there is not None and self.hover.id not in there:
             self.hover = NOTHING
-        if self.hover.kind == "bond" and self.hover.id not in self.sketch.bonds:
-            self.hover = NOTHING
+            if self.pinned:
+                hotspot.fall_back(self)
         self.changed.emit()
         self.update()
 
@@ -265,6 +284,7 @@ class SketchCanvas(QWidget):
 
     def select_objects(self, objects, add: bool = True) -> None:
         """Select reaction arrows and plus signs (added to the selection by default)."""
+        hotspot.release(self)
         if not add:
             self.clear_selection()
         self.selected_objects |= set(objects)
@@ -280,6 +300,7 @@ class SketchCanvas(QWidget):
         return found
 
     def select_atoms(self, atoms, add: bool = False) -> None:
+        hotspot.release(self)
         if not add:
             self.selected_atoms.clear()
             self.selected_bonds.clear()
@@ -340,6 +361,7 @@ class SketchCanvas(QWidget):
         if event.button() != Qt.MouseButton.LeftButton:
             return
         self.setFocus()
+        self.pinned = False
         pos = self.to_model(event.position())
         self.tool.press(self, pos, self.hit_at(pos), event)
 
@@ -354,7 +376,7 @@ class SketchCanvas(QWidget):
         pos = self.to_model(event.position())
         if event.buttons() & Qt.MouseButton.LeftButton:
             self.tool.drag(self, pos, event)
-        else:
+        elif not hotspot.held(self, event.position()):
             hit = self.hit_at(pos)
             if hit != self.hover:
                 self.hover = hit
@@ -373,7 +395,7 @@ class SketchCanvas(QWidget):
 
     def leaveEvent(self, _event) -> None:
         self.mouse = None
-        if self.hover:
+        if self.hover and not self.pinned:
             self.hover = NOTHING
             self.update()
 
@@ -428,7 +450,7 @@ class SketchCanvas(QWidget):
 
     def edit_label(self, atom: int, text: str | None = None) -> None:
         """Type an atom's label: an element (N, Cl, 13C, NH2, O-) or an abbreviation (CO2Me)."""
-        from PySide6.QtWidgets import QCompleter, QLineEdit
+        from PySide6.QtWidgets import QCompleter
 
         from chemsuite.chem.sketch.abbrev import TABLE
 
@@ -437,7 +459,8 @@ class SketchCanvas(QWidget):
             self._label_editor.deleteLater()
         found = self.contracted_group(atom)
         current = found[1].label if found else self.sketch.atoms[atom].label
-        editor = QLineEdit(current if text is None else text, self)
+        editor = _LabelEditor(current if text is None else text, self)
+        editor.cancelled.connect(self._cancel_label)
         editor.setObjectName("sketch-label-editor")
         names = sorted({e.label for e in TABLE} | {a for e in TABLE for a in e.aliases})
         completer = QCompleter(names, editor)
@@ -452,10 +475,15 @@ class SketchCanvas(QWidget):
         self._label_editor = editor
         editor.show()
         editor.setFocus()
+        if text == "":  # to choose one: every abbreviation is listed at once
+            completer.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+            completer.setCompletionPrefix("")
+            completer.complete()
 
     def _apply_label(self, atom: int, text: str) -> None:
         self._close_label_editor()
         if atom not in self.sketch.atoms or not text.strip():
+            self.setFocus()
             return
         from chemsuite.chem.sketch.abbrev import set_label
 
@@ -471,8 +499,14 @@ class SketchCanvas(QWidget):
         if problem:
             self.history.discard(change)
             self.message.emit(problem)
-        elif self.history.commit(change) is None:
-            self.recompute()
+        else:
+            if self.history.commit(change) is None:
+                self.recompute()
+            hotspot.pin(self, "atom", atom)
+        self.setFocus()
+
+    def _cancel_label(self) -> None:
+        self._close_label_editor()
         self.setFocus()
 
     def _close_label_editor(self) -> None:
@@ -499,9 +533,9 @@ class SketchCanvas(QWidget):
         added: list[int] = []
         self.edit(f"Add {entry.name}", lambda ch: added.extend(salts.place(ch, entry)))
         self.select_atoms(added)
-        self._ensure_visible()
+        self.keep_in_view()
 
-    def _ensure_visible(self) -> None:
+    def keep_in_view(self) -> None:
         """Refit when the drawing has grown past the window's edges."""
         if self.sketch.is_empty():
             return

@@ -32,8 +32,8 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 - **Sketcher, second plan (`docs/SKETCHER_PLAN.md` §9): K0 and K1 done, K2 (ChemDraw exchange)
   built 2026-12-22 but not signed off: what it writes has not been opened in a real ChemDraw.**
-  Owed by the user: that check, whether ChemDraw's meanings replace today's `1` `2` `3` `=` and
-  Shift+N over an atom and `4` `0` over a bond (K3), and where text and colors are saved (K6).
+  Owed by the user: that check, and where text and colors are saved (K6). K3 (ChemDraw's keys,
+  arrow keys, shortcut sheet) done 2026-12-22; next is K4, publication output.
 
 - **Splitting the table and the viewer (ROADMAP §7.0l): S1, S2 and S4 to S7 done 2026-12-22,
   S3 dropped.** **On the other

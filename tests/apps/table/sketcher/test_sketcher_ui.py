@@ -166,7 +166,7 @@ def test_hover_keys_edit_what_is_under_the_pointer(dialog):
     key(canvas, "o")
     assert to_smiles(canvas.sketch) == "CCO"
     o = _atom(canvas, "O")
-    key(canvas, "=", Qt.Key.Key_Equal)
+    key(canvas, "+", Qt.Key.Key_Plus)
     assert canvas.sketch.atoms[o].charge == 1
     key(canvas, "-", Qt.Key.Key_Minus)
     key(canvas, "-", Qt.Key.Key_Minus)
@@ -653,7 +653,7 @@ def test_enhanced_stereo_menu_labels_and_round_trip(dialog):
     assert "MDLV30/STERAC1" in dialog.molblock and "MDLV30/STEREL1" in dialog.molblock
 
 
-def test_bond_query_menu_and_zero_key(dialog):
+def test_bond_query_menu(dialog):
     from chemsuite.chem.sketch.model import BOND_QUERIES, TOPOLOGY
 
     canvas = dialog.canvas
@@ -667,10 +667,7 @@ def test_bond_query_menu_and_zero_key(dialog):
     assert [t for _, t in canvas.scene.tags] == ["S/D Rng"]
     _action(_menu(canvas, "bond", first), "Bond Query", "Back to Single").trigger()
     assert canvas.sketch.bonds[first].order is Order.SINGLE
-    bond = canvas.sketch.bonds[second]
-    a, b = canvas.sketch.atoms[bond.begin].pos, canvas.sketch.atoms[bond.end].pos
-    hover(canvas, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
-    key(canvas, "0", Qt.Key.Key_0)
+    _action(_menu(canvas, "bond", second), "Bond Query", BOND_QUERIES[Order.ANY]).trigger()
     assert canvas.sketch.bonds[second].order is Order.ANY
     assert dialog.done_action.isEnabled()
 
@@ -991,7 +988,7 @@ def test_copy_as_image_is_dark_ink_on_white_and_holds_the_whole_drawing(dialog):
     edge += [image.pixelColor(x, y).lightness() for y in range(h) for x in (0, w - 1)]
     assert min(edge) == 255  # nothing is cut off
     near = [image.pixelColor(x, y).lightness() for y in range(h) for x in range(w // 20)]
-    assert min(near) < 128  # and no wide empty margin is left
+    assert min(near) < 200  # and no wide empty margin is left (a line tip may be half a pixel)
     ink = [image.pixelColor(x, y).lightness() for x in range(0, w, 2) for y in range(0, h, 2)]
     assert min(ink) < 60
 
@@ -1076,3 +1073,224 @@ def test_the_warning_about_the_cells_structure_goes_when_another_is_opened(qapp)
     dlg.canvas.history.undo()
     assert "link nodes" in dlg.info.text()
     dlg.deleteLater()
+
+
+# -- the keyboard ---------------------------------------------------------------------------------
+
+ARROWS = {"←": Qt.Key.Key_Left, "→": Qt.Key.Key_Right, "↑": Qt.Key.Key_Up, "↓": Qt.Key.Key_Down}
+SHIFT = Qt.KeyboardModifier.ShiftModifier
+
+#: Drugs typed on one clicked bond, whose first atom the pointer is over: ⇧ is Shift with an arrow.
+TYPED_DRUGS = {
+    "aspirin": ("2o13⇧→⇧↓2o", "CC(=O)Oc1ccccc1C(=O)O"),
+    "celecoxib": (
+        "317⇧→n⇧←n⇧↓F⇧→←2⇧→→↑2↑⇧←13kn",
+        "Cc1ccc(cc1)-c1cc(nn1-c1ccc(cc1)S(N)(=O)=O)C(F)(F)F",
+    ),
+    "fluoxetine": ("n1111o13F⇧→⇧→⇧→⇧↓⇧→⇧→3", "CNCCC(Oc1ccc(cc1)C(F)(F)F)c1ccccc1"),
+    "ibuprofen": ("9⇧→1311⇧↑12o", "CC(C)Cc1ccc(C(C)C(=O)O)cc1"),
+    "levodopa": ("2o⇧→⇧→5n⇧←1131o⇧←⇧↓1o", "N[C@@H](Cc1ccc(O)c(O)c1)C(=O)O"),
+    "lidocaine": ("1n11⇧→⇧→112n13⇧↓⇧←1⇧↑⇧←⇧↑1", "CCN(CC)CC(=O)Nc1c(C)cccc1C"),
+    "metoprolol": ("o11131o1111n19⇧↓⇧→⇧↓1o", "COCCc1ccc(OCC(O)CNC(C)C)cc1"),
+    "naproxen": ("o13→a⇧←←⇧↑15⇧↓12o", "COc1ccc2cc(ccc2c1)[C@@H](C)C(=O)O"),
+    "paracetamol": ("2n131o", "CC(=O)Nc1ccc(O)cc1"),
+    "procaine": ("1n11⇧→⇧→111o1231n", "CCN(CC)CCOC(=O)c1ccc(N)cc1"),
+}
+
+
+def type_keys(canvas, keys: str) -> None:
+    shift = False
+    for char in keys:
+        if char == "⇧":
+            shift = True
+            continue
+        if char in ARROWS:
+            key(canvas, "", ARROWS[char], SHIFT if shift else NO_MODS)
+        else:
+            key(canvas, char, mods=SHIFT if char.isupper() else NO_MODS)
+        shift = False
+
+
+@pytest.mark.parametrize("name", TYPED_DRUGS)
+def test_a_drug_is_typed_without_the_toolbar_or_moving_the_mouse(dialog, name):
+    from chemsuite.chem.sketch import layout
+
+    keys, smiles = TYPED_DRUGS[name]
+    canvas = dialog.canvas
+    key(canvas, "x")  # over nothing: the bond tool
+    click(canvas, (0.0, 0.0))
+    type_keys(canvas, keys)
+    sketch = canvas.sketch
+    assert to_smiles(sketch) == Chem.CanonSmiles(smiles)
+    ids = sorted(sketch.atoms)
+    bonds = [(ids.index(b.begin), ids.index(b.end)) for b in sketch.bonds.values()]
+    found = layout.score([sketch.atoms[a].pos for a in ids], bonds)
+    assert found["overlaps"] == found["crossings"] == 0
+
+
+def test_the_hotspot_stays_where_a_key_left_it_until_the_mouse_moves(dialog):
+    canvas = dialog.canvas
+    canvas.set_sketch(from_text("CC"))
+    first = canvas.sketch.atoms[min(canvas.sketch.atoms)].pos
+    hover(canvas, first)
+    key(canvas, "1")
+    new = max(canvas.sketch.atoms)
+    assert canvas.hover.id == new and canvas.hover.kind == "atom"
+    hover(canvas, (first[0] + 1.5 / canvas.scale, first[1]))  # the hand shakes
+    assert canvas.hover.id == new
+    QGuiApplication.sendEvent(canvas, QEvent(QEvent.Type.Leave))
+    assert canvas.hover.id == new
+    hover(canvas, (first[0] + 0.2, first[1]))
+    hover(canvas, first)
+    assert canvas.hover.id == min(canvas.sketch.atoms)
+
+
+def test_undo_takes_the_hotspot_back_and_each_key_is_one_step(dialog):
+    canvas = dialog.canvas
+    canvas.set_sketch(from_text("CC"))
+    hover(canvas, canvas.sketch.atoms[min(canvas.sketch.atoms)].pos)
+    type_keys(canvas, "12")
+    canvas.undo()
+    assert to_smiles(canvas.sketch) == "CCC"
+    assert canvas.hover.kind == "atom" and canvas.sketch.degree(canvas.hover.id) == 1
+    key(canvas, "o")
+    assert to_smiles(canvas.sketch) == "CCO"
+
+
+def test_select_all_and_delete_after_typing_erases_everything(dialog):
+    canvas = dialog.canvas
+    canvas.set_sketch(from_text("CC"))
+    hover(canvas, canvas.sketch.atoms[min(canvas.sketch.atoms)].pos)
+    key(canvas, "1")
+    key(canvas, "a", Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+    key(canvas, "", Qt.Key.Key_Delete)
+    assert canvas.sketch.is_empty()
+
+
+def test_enter_brings_the_hotspot_back(dialog):
+    canvas = dialog.canvas
+    canvas.set_sketch(from_text("CCCO"))
+    hover(canvas, (50.0, 50.0))
+    key(canvas, "\r", Qt.Key.Key_Return)
+    assert canvas.sketch.atoms[canvas.hover.id].symbol == "O"
+    key(canvas, "", Qt.Key.Key_Escape)
+    assert not canvas.hover
+    key(canvas, "", Qt.Key.Key_Left, Qt.KeyboardModifier.KeypadModifier)  # macOS sends this
+    assert canvas.sketch.atoms[canvas.hover.id].symbol == "O"
+
+
+def test_arrow_keys_move_and_turn_a_selection(dialog):
+    canvas = dialog.canvas
+    canvas.set_sketch(from_text("CCO"))
+    canvas.select_atoms(canvas.sketch.atoms)
+    x = {a: atom.x for a, atom in canvas.sketch.atoms.items()}
+    key(canvas, "", Qt.Key.Key_Right)
+    assert all(canvas.sketch.atoms[a].x == pytest.approx(x[a] + 1 / 14.4) for a in x)
+    key(canvas, "", Qt.Key.Key_Left, SHIFT)
+    assert all(canvas.sketch.atoms[a].x == pytest.approx(x[a] - 9 / 14.4) for a in x)
+    first, last = min(x), max(x)
+
+    def angle():
+        a, b = canvas.sketch.atoms[first].pos, canvas.sketch.atoms[last].pos
+        return math.degrees(math.atan2(b[1] - a[1], b[0] - a[0]))
+
+    before = angle()
+    key(canvas, "", Qt.Key.Key_Up, Qt.KeyboardModifier.AltModifier)
+    assert (angle() - before) % 360 == pytest.approx(15)
+    assert canvas.selected_atoms == set(canvas.sketch.atoms)
+
+
+def test_a_bond_cannot_start_from_a_label_but_a_key_can_replace_it(dialog, qapp):
+    canvas = dialog.canvas
+    canvas.set_sketch(from_text("c1ccccc1C"))
+    methyl = next(a for a in canvas.sketch.atoms if canvas.sketch.degree(a) == 1)
+    hover(canvas, canvas.sketch.atoms[methyl].pos)
+    key(canvas, "O", mods=SHIFT)
+    assert [g.label for g in canvas.sketch.groups.values()] == ["OMe"]
+    before = to_smiles(canvas.sketch)
+    key(canvas, "1")
+    assert to_smiles(canvas.sketch) == before and "Expand OMe" in dialog.info.text()
+    key(canvas, "F", mods=SHIFT)
+    assert [g.label for g in canvas.sketch.groups.values()] == ["CF3"]
+    assert to_smiles(canvas.sketch) == Chem.CanonSmiles("FC(F)(F)c1ccccc1")
+
+
+def test_a_key_for_what_cannot_be_drawn_says_so_and_keeps_the_tool(dialog):
+    canvas = dialog.canvas
+    canvas.set_sketch(from_text("CC"))
+    a, b = (atom.pos for atom in canvas.sketch.atoms.values())
+    hover(canvas, ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2))
+    tool = canvas.tool
+    key(canvas, "b")
+    assert canvas.tool is tool and "bold bond" in dialog.info.text()
+
+
+def test_equals_lists_the_abbreviations_and_typing_goes_on_after_one(dialog, qapp):
+    canvas = dialog.canvas
+    canvas.set_sketch(from_text("CC"))
+    hover(canvas, canvas.sketch.atoms[min(canvas.sketch.atoms)].pos)
+    key(canvas, "=", Qt.Key.Key_Equal)
+    editor = _label_editor(canvas)
+    assert editor.text() == "" and editor.completer().completionCount() > 60
+    editor.setText("NH2")
+    editor.returnPressed.emit()
+    key(canvas, "1")
+    assert to_smiles(canvas.sketch) == "CNC"
+
+
+def test_the_shortcut_sheet_lists_every_key_and_finds_one(dialog):
+    from chemsuite.apps.table.sketcher import shortcuts
+    from chemsuite.chem.sketch import hotkeys
+
+    canvas = dialog.canvas
+    hover(canvas, (50.0, 50.0))
+    key(canvas, "?", Qt.Key.Key_Question, SHIFT)
+    sheet = dialog.open_shortcuts()
+    assert sheet.isVisible() and not sheet.isModal()
+    listed = {row for rows in shortcuts.sheet().values() for row in rows}
+    titles = {does for _keys, does in listed}
+    assert {k.title for k in hotkeys.ATOM_KEYS.values()} <= titles
+    assert {k.title for k in hotkeys.BOND_KEYS.values()} <= titles
+    assert ("Shift+F", "CF3") in listed
+    sheet.find("cf3")
+    shown = [
+        top.child(j).text(0)
+        for top in (sheet.tree.topLevelItem(i) for i in range(sheet.tree.topLevelItemCount()))
+        for j in range(top.childCount())
+        if not top.child(j).isHidden()
+    ]
+    assert shown == ["Shift+F"]
+
+
+@pytest.mark.parametrize("labelled", [False, True])
+@pytest.mark.parametrize("cancel", [False, True])
+def test_an_empty_label_changes_nothing_and_keys_go_on(dialog, qapp, labelled, cancel):
+    canvas = dialog.canvas
+    canvas.set_sketch(from_text("c1ccccc1C"))
+    methyl = next(a for a in canvas.sketch.atoms if canvas.sketch.degree(a) == 1)
+    hover(canvas, canvas.sketch.atoms[methyl].pos)
+    if labelled:
+        key(canvas, "O", mods=SHIFT)
+    before = to_smiles(canvas.sketch), canvas.history.undo_name, len(canvas.sketch.groups)
+    key(canvas, "=", Qt.Key.Key_Equal)
+    editor = _label_editor(canvas)
+    if cancel:
+        key(editor, "", Qt.Key.Key_Escape)
+    else:
+        editor.returnPressed.emit()
+    assert canvas._label_editor is None and dialog.focusWidget() is canvas
+    after = to_smiles(canvas.sketch), canvas.history.undo_name, len(canvas.sketch.groups)
+    assert after == before
+    key(canvas, "f")
+    assert to_smiles(canvas.sketch) == Chem.CanonSmiles("Fc1ccccc1")
+
+
+def test_a_new_drawing_forgets_the_hotspot(dialog):
+    canvas = dialog.canvas
+    canvas.set_sketch(from_text("CC"))
+    hover(canvas, canvas.sketch.atoms[min(canvas.sketch.atoms)].pos)
+    type_keys(canvas, "11")
+    canvas.set_sketch(from_text("CCCCCCO"))
+    assert not canvas.hover and not canvas.pinned
+    key(canvas, "\r", Qt.Key.Key_Return)
+    assert canvas.sketch.atoms[canvas.hover.id].symbol == "O"

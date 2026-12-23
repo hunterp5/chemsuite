@@ -193,7 +193,7 @@ Ketcher's NOTICE lists further licences for its dependencies. We take only `ketc
 
 | Phase | Work | Done when |
 |---|---|---|
-| P0 ✅ | Licence check, MolManager review, valence review, interaction spec: `docs/sketcher/`. | Done 2026-11-05. Still open: ChemDraw hotkeys checked against the team's ChemDraw (interaction-spec, open item 1). |
+| P0 ✅ | Licence check, MolManager review, valence review, interaction spec: `docs/sketcher/`. | Done 2026-11-05. ChemDraw's hotkeys were checked against its version 21 user guide in K3. |
 | P1 ✅ | Model, edits with undo, valence, geometry, convert; canvas with select, bond, chain, atom, charge and eraser tools; molfile and SMILES copy and paste. | Done 2026-11-05: `chemsuite/chem/sketch/` (plus `render.py` for drawing conventions and `ctfile.py` for export valences) and `chemsuite/apps/table/sketcher/`, opened by **Draw…** in the structure editor. Moved to P2: lasso selection, the rotate handle, and double-click label editing (abbreviations need P2's `fg.sdf`). Ketcher's `0` (any bond) and generic-atom keys wait for P4. |
 | P2 ✅ | Rings and templates (`library.sdf`), fusing, abbreviations (`fg.sdf`), salts and solvents, clean-up. | Done 2026-11-06: rings, fusing, abbreviations (own table), label editing; lasso selection and the rotate handle; Clean Structure (Mod+Shift+K, `chem/sketch/layout.py`: best of CoordGen and RDKit, fitted onto the drawing, stereo kept; `docs/sketcher/layout-review.md`); 135 salts and solvents written afresh and checked against PubChem, two Ketcher records corrected (`chem/sketch/salts.py`, `docs/sketcher/salts-review.md`). Template library (Shift+T, `chem/sketch/library.py`): 64 ring systems written afresh as SMILES and laid out by Clean, each checked by InChIKey and formula. |
 | P3 ✅ | Stereo: wedges, CIP display, enhanced stereo; layout comparison. | Done 2026-11-06: R/S and E/Z labels (`rdCIPLabeler`) with set R/S and switch E/Z; explicit hydrogens; wedge warnings judged by RDKit's reading (no-effect, backwards, contradictory, ambiguous under a 10° nudge) instead of Ketcher's `stereoValidator`; "either" double bonds (crossed, CTfile stereo 3); enhanced stereo ABS/AND/OR (V3000, CXSMILES in); CIP Validation Suite (Hanson et al. 2018): the sketcher matches RDKit on all 266 tetrahedral/E-Z records, 233 agree with the suite, the rest are labeller limits (`docs/sketcher/stereo-review.md`); layout comparison in P2. |
@@ -204,9 +204,8 @@ Ketcher's NOTICE lists further licences for its dependencies. We take only `ketc
 
 ## 8. Open questions
 
-- **Interaction model.** Should it follow ChemDraw's hotkeys exactly where the team knows
-  them, or Ketcher's? The proposal is ChemDraw's for the keys chemists use daily, and Ketcher's
-  for everything else.
+- **Interaction model.** Answered 2026-12-22: ChemDraw 21's keys over an atom or bond, Ketcher's
+  for picking tools (`docs/sketcher/interaction-spec.md` §1).
 - **CDXML.** Answered by K2 (§9).
 
 ## 9. Second plan: industry standard (approved 2026-12-22)
@@ -219,7 +218,7 @@ speed, publication output and annotation. The phases, in order:
 | K0 ✅ | Split `canvas.py` into `painting`, `keys`, `context_menu` and `clipboard`: functions of the canvas, no mixins. | Done 2026-12-22. |
 | K1 ✅ | Lose nothing: dative bonds (CTfile type 9), S-groups carried whole (`chem/sketch/sgroups.py`), and a line naming whatever cannot be held (`chem/sketch/losses.py`). | Done 2026-12-22; `tests/chem/sketch/test_lossless.py`. |
 | K2 | ChemDraw exchange: paste, open, save and copy CDX and CDXML; copy as image. | Built 2026-12-22, not signed off: nothing chemsuite writes has been opened in ChemDraw yet (see below). |
-| K3 | Keyboard speed: ChemDraw's atom and bond keys, arrow-key movement, a shortcut sheet. | Which existing keys change is for the user to decide. |
+| K3 ✅ | Keyboard speed: ChemDraw's atom and bond keys, arrow-key movement, a shortcut sheet. | Done 2026-12-22: `chem/sketch/hotkeys.py`, `sketcher/hotspot.py` and `shortcuts.py`. Ten drugs are typed on one clicked bond in the tests, without the toolbar or the mouse. |
 | K4 | Publication output: ACS 1996 and custom styles, true-size SVG, PDF and PNG, color, align. | — |
 | K5 | Structure checker, formula and mass, periodic table, user templates, reaction clean-up. | — |
 | K6 | Text, conditions, curved arrows, brackets, shapes, multi-step schemes. | Where annotations are saved is for the user to decide. |

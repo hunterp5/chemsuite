@@ -116,6 +116,7 @@ TABLE: tuple[Abbreviation, ...] = (
     A("SEM", "*COCC[Si](C)(C)C", "C6H15OSi", "[2-(trimethylsilyl)ethoxy]methyl"),
     # nitrogen
     A("NO2", "*[N+](=O)[O-]", "NO2", "nitro", left="O2N"),
+    A("N3", "*N=[N+]=[N-]", "N3", "azido"),
     A("NHAc", "*NC(C)=O", "C2H4NO", "acetamido", left="AcHN"),
     A("NHBoc", "*NC(=O)OC(C)(C)C", "C5H10NO2", "(tert-butoxycarbonyl)amino", left="BocHN"),
     A("NMe2", "*N(C)C", "C2H6N", "dimethylamino", left="Me2N"),
@@ -137,6 +138,7 @@ TABLE: tuple[Abbreviation, ...] = (
     A("TIPS", "*[Si](C(C)C)(C(C)C)C(C)C", "C9H21Si", "tri(propan-2-yl)silyl"),
     A("TBDPS", "*[Si](c1ccccc1)(c1ccccc1)C(C)(C)C", "C16H19Si", "tert-butyldiphenylsilyl"),
     A("Bpin", "*B1OC(C)(C)C(C)(C)O1", "C6H12BO2", "4,4,5,5-tetramethyl-1,3,2-dioxaborolan-2-yl"),
+    A("MgBr", "*[Mg]Br", "BrMg", "bromomagnesio", left="BrMg"),
     A("PO3H2", "*P(=O)(O)O", "H2O3P", "phosphono", left="H2O3P"),
 )  # fmt: skip
 del A
@@ -307,6 +309,9 @@ def set_label(change: Change, atom: int, text: str) -> str:
             change.set_atom(atom, new)
         return ""
     if parsed[0] == "abbrev":
+        orders = [bond.order for _bid, bond in change.sketch.bonds_of(atom)]
+        if orders in ([Order.DOUBLE], [Order.TRIPLE]):
+            return f"{parsed[1].label} attaches by a single bond."
         try:
             place(change, atom, parsed[1])
         except ValueError as err:

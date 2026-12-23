@@ -14,7 +14,8 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Every sketcher window's menu bar: File (Open…, Save…, the window's own action such as
-Done or Add to Table, and Close) and Edit, the main window's Edit items for the drawing.
+Done or Add to Table, and Close), Edit, the main window's Edit items for the drawing, and Help,
+the shortcut sheet.
 
 The canvas already handles the Edit keys itself (Delete erases what the pointer is over), so
 those shortcuts are shown in the menu but act only while the menu is open."""
@@ -110,6 +111,7 @@ def build(
     done_text: str,
     done: Callable[[], None],
     close: Callable[[], object],
+    shortcuts: Callable[[], object],
 ) -> tuple[QMenuBar, QAction, QAction]:
     """The menu bar, with the File actions that depend on the drawing: Save and *done*."""
     bar = QMenuBar(parent)
@@ -149,4 +151,7 @@ def build(
     action(edit, "Invert Selection", lambda: invert_selection(canvas), "Ctrl+I")
     action(edit, "Clear Selection", canvas.clear_selection, "Ctrl+Shift+A", shown_only=True)
     action(edit, "&Delete Selection", canvas.erase_selection, key.Delete, shown_only=True)
+
+    help_menu = bar.addMenu("&Help")
+    action(help_menu, "&Shortcuts and Hotkeys", shortcuts, key.HelpContents)
     return bar, save, finished

@@ -662,7 +662,7 @@ Opened by double-clicking a structure cell, F2, **Add Compound…**,
 **Draw…** in the structure fields of Structure Search and Similarity Search, or
 blank with **Chemistry ▸ Sketcher…**.
 
-Every sketcher window has two menus instead of buttons:
+Every sketcher window has three menus instead of buttons:
 
 - **File:** **Open…** (Ctrl/⌘+O) replaces the drawing with the one in a file: ChemDraw (.cdx
   or .cdxml), molfile, SD file, RXN file or SMILES. Of a file with several structures it takes
@@ -678,6 +678,7 @@ Every sketcher window has two menus instead of buttons:
   Select All, Invert Selection (Ctrl/⌘+I), Clear Selection and Delete Selection. **Copy as
   Image** copies the selection, or the whole drawing, as a picture on white for slides and
   documents.
+- **Help:** **Shortcuts and Hotkeys** lists every key.
 
 Drawing tools are along the top, elements down the left and rings along the bottom. Done,
 Add and Save are available only when every atom has a valid valence; a line under the drawing
@@ -702,22 +703,54 @@ C, V, A) and on the drawing's right-click menu.
 | Reaction plus | Place a plus sign between two components | — |
 | Atom map | On a mapped atom: clear its map number | From an atom to the same atom on the other side of the arrow: both get the next free map number |
 
-**Keys over an atom or bond.** Point at an atom or bond and press a key:
+**Keys over an atom or bond.** Point at an atom or bond and press a key. The keys are ChemDraw's
+(version 21). **Help ▸ Shortcuts and Hotkeys** (F1 on Windows, or `?` with nothing under the
+pointer) lists them all, with a field to find one, and stays open beside the drawing.
 
-| Key | Over an atom | Over a bond |
-|---|---|---|
-| `c` `n` `o` `s` `p` `f` `h` `i` | That element | — |
-| `l` / `b` / `d` | Cl / Br / deuterium | — |
-| Shift+`s` / Shift+`n` / Shift+`b` | Si / Na / B | — |
-| `1` `2` `3` | Add a single, double or triple bond | Set the order |
-| `4` | — | Aromatic bond |
-| `0` | — | Any-bond query |
-| `=` / `-` | Charge +1 / −1 | — |
-| Delete, Backspace | Erase | Erase |
-| Enter | Type a label (see below) | — |
+| Key over an atom | Does |
+|---|---|
+| `c`, `n` or `w`, `o` or `q`, `s` `p` `f` `h` `i`, `l` or Shift+`c`, `b`, `d` | That element (`l`: Cl, `b`: Br, `d`: deuterium) |
+| Shift+`b` / Shift+`s` / Shift+`l` | B / Si / Li |
+| `x` / `r` | Any halogen / the next R-group |
+| `m` `e`; Shift+`p` `a` `f` `o` `e` `n` `z` `m` `y` `h` `q` | Me, Et; Ph, Ac, CF3, OMe, CO2Me, NO2, N3, MgBr, Boc, Cbz, Fmoc |
+| `1` / `0` | A single bond that zig-zags / one that keeps turning the same way, so five on a bond close a six-membered ring. On an atom with several bonds `0` draws a longer bond. |
+| `4` / `5` | A wedged / hashed bond |
+| `2` / `k` | Carbonyl / sulfonyl: on a chain end, an acetyl or methylsulfonyl; in a chain, on the atom itself |
+| `8` / `z` / `9` / Shift+`k` | =CH₂ / alkyne / two methyls / tert-butyl drawn out |
+| `3` or `a`, `6`, `7`, `u`, `v` | Phenyl, cyclohexane, cyclopentane, cyclobutane, cyclopropane |
+| `+` / `-` / `.` | Charge +1 / −1 / attachment point on or off |
+| `=` / Enter | Choose an abbreviation from the list / type a label (see below) |
 
-With nothing under the pointer, the same keys choose the matching tool, and `t` steps through
-the rings. Esc returns to Select.
+| Key over a bond | Does |
+|---|---|
+| `1` `2` `3` | Set the order |
+| `w` `h` `y` | Wedged, hashed, wavy; `w` or `h` again turns it round |
+| `a` / `z` | Fuse a benzene / a cyclopentadiene |
+| `v`, `4` to `8` | Fuse a ring of 3, or of 4 to 8 |
+| `9` / `0` | Fuse a cyclohexane chair, either way round |
+
+Delete or Backspace erases the atom or bond. ChemDraw's keys for bold and dashed bonds, the side
+of a double bond, which bond is in front, ring ligands and atom numbers only say that the
+sketcher cannot draw them.
+
+**Typing a molecule.** After a key the marked atom moves to the end of what was added, and stays
+there until you move the mouse, so keys follow one another: with the pointer on one end of a
+new bond, `2` `n` `1` `3` `1` `o` types paracetamol. A new group turns aside from atoms in its
+way where there is room. Undo steps back one key at a time. Without the mouse:
+
+| Key | Does |
+|---|---|
+| Arrow keys | Move the mark from atom to bond to atom |
+| Shift+arrow keys | From atom to atom, or bond to bond |
+| Alt+Shift+arrow keys | To the nearest other molecule that way |
+| Enter, with nothing marked | Back to the last atom, or else to the rightmost atom that is not carbon |
+
+With a selection, the arrow keys move it by 1 point (Shift: 10 points; a bond is 14.4 points),
+and Alt with the up and down arrows turns it by 15°, with left and right by 1°.
+
+With nothing marked, keys choose a tool: `x` or `1` a single bond, `2` `3` the others, Shift+`x`
+the chain, an element's letter that element, `j` benzene, and `t` steps through the rings.
+Space or Esc returns to Select.
 
 **Template library.** Shift+T, or the last button of the ring bar, opens 64 ring systems a
 medicinal chemist draws daily: aromatic and saturated heterocycles (pyridine to tetrazole,
@@ -750,10 +783,10 @@ drawn to the right of the drawing and selected, so you can move it straight away
 - an element, with an isotope, hydrogens (before or after it) or a charge if you like: `N`,
   `Cl`, `13C`, `NH2`, `H2N`, `O-`, `Fe2+`, `D`;
 - or an abbreviation, which replaces the atom with that group and shows it as a label:
-  Me, Et, Pr, iPr, cPr, Bu, iBu, sBu, tBu, Cy, Ph, Bn, Tol, Mes, Tr, PMB, Ac, Bz, Piv, Boc, Cbz, Fmoc, CHO, CO2H, CO2Me, CO2Et, CO2tBu, CONH2, CN, CF3, CCl3, OMe, OEt, OAc, OBn, OCF3, OTf, OTs, OMs, MOM, THP, SEM, NO2, NHAc, NHBoc, NMe2, NCO, NCS, SMe, SCN, Ms, Ts, Tf, SO2NH2, SO2Cl, SO3H, TMS, TES, TBS, TIPS, TBDPS, Bpin, PO3H2. Common spellings work too (COOH, TBDMS, Z, nBu …), and `Ac`, `Pr` and `Ts` mean
+  Me, Et, Pr, iPr, cPr, Bu, iBu, sBu, tBu, Cy, Ph, Bn, Tol, Mes, Tr, PMB, Ac, Bz, Piv, Boc, Cbz, Fmoc, CHO, CO2H, CO2Me, CO2Et, CO2tBu, CONH2, CN, CF3, CCl3, OMe, OEt, OAc, OBn, OCF3, OTf, OTs, OMs, MOM, THP, SEM, NO2, NHAc, NHBoc, NMe2, NCO, NCS, SMe, SCN, Ms, Ts, Tf, SO2NH2, SO2Cl, SO3H, TMS, TES, TBS, TIPS, TBDPS, Bpin, N3, MgBr, PO3H2. Common spellings work too (COOH, TBDMS, Z, nBu …), and `Ac`, `Pr` and `Ts` mean
   acetyl, propyl and tosyl, not the elements.
 
-An abbreviation goes on an atom with at most one bond. Its label is written outwards from the
+An abbreviation goes on an atom with at most one bond, a single one. Its label is written outwards from the
 bond, so CO₂Me on a bond from the right reads MeO₂C. The label moves, selects and erases as
 one piece. Pressing an element key over it replaces the group with that atom. Right-click it
 to **Expand** (show its atoms), **Contract** again, or **remove the label** and keep the atoms.
@@ -817,7 +850,7 @@ The exchange was checked on files written by ChemDraw 6 to 25 and with RDKit's r
 files chemsuite writes have not yet been opened in ChemDraw itself.
 
 **Bond queries.** For substructure searches a bond can match more than one kind of bond.
-Right-click it for **Bond Query**, or point at it and press `0` for **Any bond**:
+Right-click it for **Bond Query**:
 
 | Choice | Matches | Drawn |
 |---|---|---|

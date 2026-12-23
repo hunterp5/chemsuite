@@ -34,6 +34,7 @@ from rdkit import Chem
 
 from chemsuite.apps.table.sketcher import menus as sketch_menus
 from chemsuite.apps.table.sketcher.canvas import SketchCanvas
+from chemsuite.apps.table.sketcher.shortcuts import ShortcutSheet
 from chemsuite.apps.table.sketcher.toolbar import SketchToolBar
 from chemsuite.chem.sketch import convert, losses, reaction
 from chemsuite.chem.sketch.edits import History
@@ -99,7 +100,9 @@ class SketcherDialog(QDialog):
             ok_text or "&Done",
             self.submit if keep_open else self.accept,
             self.reject,
+            self.canvas.shortcuts_requested.emit,
         )
+        self._shortcuts: ShortcutSheet | None = None
         layout.setMenuBar(self.menu_bar)
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(6)
@@ -118,6 +121,7 @@ class SketcherDialog(QDialog):
         self.toolbar.picked.connect(self.canvas.set_tool)
         self.toolbar.library_requested.connect(self.open_library)
         self.canvas.library_requested.connect(self.open_library)
+        self.canvas.shortcuts_requested.connect(self.open_shortcuts)
         self.canvas.tool_changed.connect(lambda _n: self.toolbar.show_tool(self.canvas.tool))
         self.canvas.changed.connect(self._update)
         self.canvas.message.connect(self._show_message)
@@ -145,6 +149,14 @@ class SketcherDialog(QDialog):
         window.finished.connect(lambda _r: window.deleteLater())
         window.open()
         return window
+
+    def open_shortcuts(self) -> ShortcutSheet:
+        """The shortcut sheet, which stays open beside the drawing."""
+        if self._shortcuts is None:
+            self._shortcuts = ShortcutSheet(self)
+        self._shortcuts.show()
+        self._shortcuts.raise_()
+        return self._shortcuts
 
     def _update(self) -> None:
         report = self.canvas.report
