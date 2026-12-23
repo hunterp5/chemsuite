@@ -18,11 +18,11 @@
 
 from __future__ import annotations
 
-from chemsuite.apps.viewer.commands import tool
 from chemsuite.apps.viewer.commands.md import simulate, system
 from chemsuite.apps.viewer.commands.md.build_dialog import BY_EDGES, PADDED, BuildDialog
 from chemsuite.apps.viewer.commands.md.simulate_dialog import DEFAULTS, SimulateDialog
 from chemsuite.apps.viewer.commands.md.system import BuildSettings
+from chemsuite.apps.viewer.commands.window import macromolecule_workspace
 from chemsuite.apps.viewer.simulate.solvate import HEXAGONAL, OCTAHEDRON, RECTANGULAR
 from chemsuite.apps.viewer.simulate.spec import FF19SB, SPCE
 from chemsuite.apps.viewer.ui.md_systems import SystemsPanel
@@ -94,7 +94,7 @@ def test_a_system_built_is_shown_then_simulated_from_its_pane(
     assert [simulating.system.itemData(i) for i in range(simulating.system.count())] == [DEFAULTS]
     builder.accept()
     wait(qtbot, builder.job)
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     (record,) = workspace.md_systems
     assert record.ready and system.shown_system(ctx, record.key) == (True, True)
     pane = ctx.find_panel(SystemsPanel.tool_id)

@@ -19,7 +19,7 @@ docs/RETRO_PLAN.md)."""
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
+from chemsuite.apps.table.document.tool_api import Tool, ToolContext, shown
 
 ROUTES_TOOL_ID = "retro_routes"
 

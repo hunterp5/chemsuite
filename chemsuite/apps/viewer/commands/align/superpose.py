@@ -102,7 +102,7 @@ def fit_all(
 def apply(ctx: ViewerContext, reference_name: str, outcomes: list[Outcome]) -> str:
     """Move every fitted protein, its runs and its rows as one edit; keep the alignments.
     Returns the message to show."""
-    from ..tool import macromolecule_workspace
+    from ..window import macromolecule_workspace
 
     workspace = macromolecule_workspace(ctx)
     done: list[tuple[Mobile, fitting.Fit, Alignment]] = [

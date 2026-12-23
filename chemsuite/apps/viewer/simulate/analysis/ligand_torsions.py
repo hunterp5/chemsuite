@@ -16,7 +16,7 @@
 
 """A ligand's rotatable bonds, as dihedrals to follow over a run (MD_ANALYSIS_PLAN, T3).
 
-The ligand is read with its bond orders by :func:`chemsuite.apps.viewer.chem.ligands.to_mol`
+The ligand is read with its bond orders by :func:`chemsuite.apps.viewer.ligands.molecules.to_mol`
 (heavy atoms). A bond is rotatable when RDKit's ``RotatableBondSmarts`` matches it (single,
 not in a ring, neither end terminal nor in a triple bond), except:
 
@@ -36,7 +36,7 @@ import numpy as np
 from rdkit import Chem
 from rdkit.Chem.Lipinski import RotatableBondSmarts
 
-from chemsuite.apps.viewer.chem import ligands
+from chemsuite.apps.viewer.ligands import molecules
 from chemsuite.apps.viewer.structure.model import Structure
 
 _AMIDE = Chem.MolFromSmarts("[CX3](=[OX1])-[#7]")
@@ -54,7 +54,7 @@ def rotatable(
 ) -> list[tuple[str, tuple[int, int, int, int]]]:
     """The rotatable bonds of ligand *residue* of *s*: each torsion's name and its four atoms
     (indices into *s*)."""
-    mol = ligands.to_mol(s, residue, active=active, ccd=ccd).mol
+    mol = molecules.to_mol(s, residue, active=active, ccd=ccd).mol
     index = s.indices(np.array([atom.GetIntProp("uid") for atom in mol.GetAtoms()], np.int64))
     amides = {frozenset(m[:1] + m[2:]) for m in mol.GetSubstructMatches(_AMIDE)}
     out = []

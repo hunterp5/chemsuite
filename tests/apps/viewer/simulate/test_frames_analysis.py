@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.chem import ligands
+from chemsuite.apps.viewer.ligands import molecules
 from chemsuite.apps.viewer.simulate import frames_analysis as fa
 from chemsuite.apps.viewer.structure import io
 from chemsuite.apps.viewer.structure.model import Structure
@@ -35,7 +35,7 @@ DATA = Path(__file__).resolve().parents[3] / "data" / "protein"
 @cache
 def kinase() -> tuple[Structure, int]:
     s = io.read(DATA / "1atp.cif.gz")
-    (atp,) = [r for r in ligands.ligand_residues(s).tolist() if s.res_name[r] == "ATP"]
+    (atp,) = [r for r in molecules.ligand_residues(s).tolist() if s.res_name[r] == "ATP"]
     return s, int(atp)
 
 

@@ -37,7 +37,7 @@ from chemsuite.ui.widgets.dialogs.kit import inline
 
 from .context import ViewerContext
 from .prepare.prepare_dialog import proteins, shown_protein
-from .tool import dialog_parent, macromolecule_workspace, say
+from .window import dialog_parent, macromolecule_workspace, say
 
 MAP_FILES = "Density maps (*.ccp4 *.mrc *.map *.ccp4.gz *.mrc.gz *.map.gz);;All files (*)"
 FOLDER = "density"  # the cache folder fetched maps are kept in

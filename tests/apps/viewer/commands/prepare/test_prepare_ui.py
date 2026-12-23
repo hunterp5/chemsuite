@@ -23,8 +23,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.commands import panes, tool
+from chemsuite.apps.viewer.commands import open_panes, panes, structures
 from chemsuite.apps.viewer.commands.prepare import prepare_dialog, prepare_options
+from chemsuite.apps.viewer.commands.window import TOOL_ID, macromolecule_workspace
 from chemsuite.apps.viewer.prepare import pipeline, sites
 from chemsuite.apps.viewer.structure import edit, store
 from chemsuite.apps.viewer.ui.panel import MacromoleculePanel
@@ -44,7 +45,7 @@ def opened(window, qtbot, monkeypatch):
     from chemsuite.ui.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    job = tool.open_protein(viewer_context(window), [str(DATA / "1crn.cif.gz")])
+    job = structures.open_protein(viewer_context(window), [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     return window
 
@@ -65,7 +66,7 @@ def prepared(window, qtbot, options: pipeline.Options | None = None) -> PrepareR
 
 
 def test_prepare_is_in_the_viewers_structure_menu(opened) -> None:
-    assert PrepareReportPanel.tool_id == tool.PREPARE_ID  # the tool reopens the report panel
+    assert PrepareReportPanel.tool_id == open_panes.PREPARE_ID  # the tool reopens the report panel
     panel = viewer_context(opened).find_panel("protein")
     menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Structure")
     menu.aboutToShow.emit()
@@ -171,7 +172,7 @@ def test_preparing_keeps_its_record_and_a_second_run_keeps_what_the_first_built(
     opened, qtbot
 ) -> None:
     ctx = viewer_context(opened)
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     s = prepare_dialog.structure_of(ctx, "1CRN")
     tip = (s.name == "CZ") & (s.res_name[s.residue_of] == "ARG")  # Arg 10's, to be rebuilt
     workspace.session().edit("Cut", {"1CRN": edit.delete(s, tip)})
@@ -189,7 +190,7 @@ def test_the_report_docks_in_the_viewers_window(opened, qtbot) -> None:
     """A result worked out in the viewer shows there, not beside the table in another window."""
     from chemsuite.ui.widgets.panel_window import PanelWindow
 
-    viewer = viewer_context(opened).find_panel(tool.TOOL_ID)
+    viewer = viewer_context(opened).find_panel(TOOL_ID)
     assert isinstance(viewer.window(), PanelWindow)
     panel = prepared(opened, qtbot)
     assert panel.window() is viewer.window()
@@ -201,7 +202,7 @@ def test_the_report_docks_in_the_viewers_window(opened, qtbot) -> None:
 
 def test_the_report_lines_select_their_residue_in_the_workbench(opened, qtbot) -> None:
     panel = prepared(opened, qtbot)
-    session = tool.macromolecule_workspace(viewer_context(opened)).session()
+    session = macromolecule_workspace(viewer_context(opened)).session()
     rows = [i for i in range(panel.rows.topLevelItemCount())
             if panel.lines()[i].residue >= 0]  # fmt: skip
     assert rows, "a report of nothing in particular"
@@ -218,7 +219,7 @@ def test_a_report_line_shows_its_residue_as_sticks_until_the_report_closes(opene
     from chemsuite.apps.viewer.look import scene as scenes
 
     panel = prepared(opened, qtbot)
-    session = tool.macromolecule_workspace(viewer_context(opened)).session()
+    session = macromolecule_workspace(viewer_context(opened)).session()
     shown = session.display("1CRN")
     styles = shown.styles.copy()
     rows = [i for i, row in enumerate(panel.lines()) if row.residue >= 0]
@@ -241,7 +242,7 @@ def framed(opened, monkeypatch) -> list[np.ndarray]:
 
 def test_a_report_line_zooms_to_its_residue(opened, qtbot, framed) -> None:
     panel = prepared(opened, qtbot)
-    session = tool.macromolecule_workspace(viewer_context(opened)).session()
+    session = macromolecule_workspace(viewer_context(opened)).session()
     rows = [i for i, row in enumerate(panel.lines()) if row.residue >= 0]
     panel.rows.setCurrentItem(panel.rows.topLevelItem(rows[-1]))
     shown = session.display("1CRN")
@@ -251,7 +252,7 @@ def test_a_report_line_zooms_to_its_residue(opened, qtbot, framed) -> None:
 
 def test_a_line_naming_two_residues_frames_both(opened, framed) -> None:
     ctx = viewer_context(opened)
-    session = tool.macromolecule_workspace(ctx).session()
+    session = macromolecule_workspace(ctx).session()
     s = session.display("1CRN").structure
     first, last = 0, s.n_residues - 1
     while s.res_kind[last] != s.res_kind[first]:
@@ -265,7 +266,7 @@ def test_a_line_naming_two_residues_frames_both(opened, framed) -> None:
 
 def test_a_hidden_protein_is_selected_but_not_framed(opened, framed) -> None:
     ctx = viewer_context(opened)
-    session = tool.macromolecule_workspace(ctx).session()
+    session = macromolecule_workspace(ctx).session()
     session.set_visible("1CRN", False)
     prepare_dialog.select(ctx, "1CRN", 3)
     assert framed == []
@@ -301,10 +302,10 @@ def test_the_report_opens_narrow(opened, qtbot) -> None:
 def test_the_report_comes_back_with_the_document(opened, qtbot) -> None:
     panel = prepared(opened, qtbot)
     rows = list(panel.report.rows)
-    workspace = tool.macromolecule_workspace(viewer_context(opened))
+    workspace = macromolecule_workspace(viewer_context(opened))
     assert workspace.capture()["reports"]["1CRN"] == panel.report.to_json()
     ctx = viewer_context(opened)
-    entry = next(e for e in ctx.program.panel_states() if e["tool"] == tool.PREPARE_ID)
+    entry = next(e for e in ctx.program.panel_states() if e["tool"] == open_panes.PREPARE_ID)
     assert entry["state"] == {"protein": "1CRN"}
     ctx.program.window.panels.close_docks()
     assert viewer_context(opened).find_panel(REPORT_ID) is None
@@ -318,7 +319,7 @@ def test_preparing_again_fills_the_open_panel(opened, qtbot) -> None:
     again = prepared(opened, qtbot, pipeline.Options(waters=pipeline.NONE))
     assert again is panel  # one report panel, not two
     states = viewer_context(opened).program.panel_states()
-    assert len([e for e in states if e["tool"] == tool.PREPARE_ID]) == 1
+    assert len([e for e in states if e["tool"] == open_panes.PREPARE_ID]) == 1
 
 
 def test_the_longest_loop_is_off_at_one_follows_repair_and_is_kept_in_range(opened) -> None:

@@ -55,7 +55,8 @@ from chemsuite.apps.viewer.workspace.md_systems import BUILDING, FAILED, READY, 
 from chemsuite.ui.shell.jobs import Job
 
 from ..context import ViewerContext
-from ..tool import ccd, macromolecule_workspace, say
+from ..structures import ccd
+from ..window import macromolecule_workspace, say
 from . import minimize
 
 
@@ -306,7 +307,7 @@ def show_systems(ctx: ViewerContext, key: str | None = None):
     viewer's window, beside the structures."""
     from chemsuite.apps.viewer.ui.md_systems import SystemsPanel
 
-    from ..tool import TOOL_ID
+    from ..window import TOOL_ID
 
     panel = _panel(ctx, front=True)
     if panel is None:

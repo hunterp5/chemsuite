@@ -39,7 +39,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from chemsuite.apps.viewer.chem import ligands
+from chemsuite.apps.viewer.ligands import molecules
 from chemsuite.apps.viewer.simulate import frames_analysis as fa
 from chemsuite.apps.viewer.simulate import trajectory
 from chemsuite.apps.viewer.simulate.analysis import engine
@@ -54,7 +54,8 @@ from chemsuite.ui.shell.jobs import Job
 
 from ...context import ViewerContext
 from ...rows import ligand_rows
-from ...tool import ccd, macromolecule_workspace, say
+from ...structures import ccd
+from ...window import macromolecule_workspace, say
 from .. import played
 from ..played import PlayError
 from . import outputs, outputs_runs
@@ -69,7 +70,7 @@ LIGAND_ATOMS = engine.LIGAND_ATOMS
 def ligand_choices(s: Structure) -> list[tuple[int, str]]:
     """The ligands a run's analysis can follow: residue and label."""
     out = []
-    for residue in ligands.row_residues(s):
+    for residue in molecules.row_residues(s):
         heavy = int(((s.residue_of == residue) & (s.element != 1)).sum())
         if heavy >= LIGAND_ATOMS:
             out.append((int(residue), s.residue_label(int(residue))))

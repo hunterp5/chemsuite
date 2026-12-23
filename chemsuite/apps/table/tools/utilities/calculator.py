@@ -39,7 +39,7 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.apps.table.analysis import formula as fx
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table import NUMBER
 from chemsuite.apps.table.model.table.columns import STRUCTURE
 from chemsuite.apps.table.model.table.filters import number_values

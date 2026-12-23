@@ -33,7 +33,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.chem import poses
+from chemsuite.apps.viewer.ligands import poses
 from chemsuite.apps.viewer.look import cartoon, electrostatics, surface
 from chemsuite.apps.viewer.look import display as displays
 from chemsuite.apps.viewer.structure import io

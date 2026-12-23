@@ -17,7 +17,7 @@
 """Interactions between two sets of atoms, frame by frame (MD_ANALYSIS_PLAN, T2).
 
 Each frame's interactions of set A are found by
-:func:`chemsuite.apps.viewer.chem.interactions.find` (PLIP's criteria, as for a pose), and
+:func:`chemsuite.apps.viewer.ligands.interactions.find` (PLIP's criteria, as for a pose), and
 those whose partner is in set B are kept, keyed by their kind and the two residues (or atoms)
 they join. The share of frames a key holds in is its **occupancy**.
 
@@ -40,7 +40,7 @@ from dataclasses import dataclass, replace
 import numpy as np
 from scipy.spatial import cKDTree
 
-from chemsuite.apps.viewer.chem import interactions as found_in
+from chemsuite.apps.viewer.ligands import interactions as found_in
 from chemsuite.apps.viewer.structure.model import COIL, WATER, Structure
 from chemsuite.apps.viewer.workspace.md_measures import ALL_KINDS
 from chemsuite.core.jobs import CancelToken, check

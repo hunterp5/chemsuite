@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.chem import interactions as contacts
+from chemsuite.apps.viewer.ligands import interactions as contacts
 from chemsuite.apps.viewer.look import scene as scenes
 from chemsuite.apps.viewer.structure import io
 from chemsuite.apps.viewer.workspace import focus

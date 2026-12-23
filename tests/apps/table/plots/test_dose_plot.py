@@ -85,7 +85,7 @@ def test_the_selected_compounds_are_drawn_with_curves_where_fitted(results) -> N
 
 
 def test_with_nothing_selected_the_current_row_is_drawn(results) -> None:
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     panel = results.open_tool("dose")
     a, b = oid_of(results, "A"), oid_of(results, "B")
@@ -109,7 +109,7 @@ def test_a_box_selects_the_compounds_under_it(results) -> None:
 
 
 def test_a_table_without_points_says_so(window) -> None:
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.plot.tool import TOOLS
 
     dose = next(t for t in TOOLS if t.id == "dose")

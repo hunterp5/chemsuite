@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from rdkit import Chem
 
-from chemsuite.apps.viewer.chem import ligands
+from chemsuite.apps.viewer.ligands import molecules
 from chemsuite.apps.viewer.structure.components import CcdCache
 from chemsuite.apps.viewer.structure.model import Structure
 from chemsuite.bridge.columns import (
@@ -37,11 +37,11 @@ from chemsuite.bridge.columns import (
 from chemsuite.core.jobs import CancelToken
 
 SOURCE_TITLES = {
-    ligands.SMILES: "SMILES",
-    ligands.FILE: "File",
-    ligands.CCD: "CCD (downloaded)",
-    ligands.TEMPLATE: "CCD template",
-    ligands.GEOMETRY: "Guessed from geometry",
+    molecules.SMILES: "SMILES",
+    molecules.FILE: "File",
+    molecules.CCD: "CCD (downloaded)",
+    molecules.TEMPLATE: "CCD template",
+    molecules.GEOMETRY: "Guessed from geometry",
 }
 
 
@@ -58,10 +58,10 @@ def ligand_rows(
     rows: dict[str, list[str]] = {PROTEIN_COLUMN: [], LIGAND_ID_COLUMN: [], LIGAND_COLUMN: [],
                                   BOND_ORDERS_COLUMN: []}  # fmt: skip
     if residues is None:
-        residues = ligands.row_residues(structure)
+        residues = molecules.row_residues(structure)
     for residue in residues:
         try:
-            ligand = ligands.to_mol(structure, residue, ccd=ccd, cancel=cancel)
+            ligand = molecules.to_mol(structure, residue, ccd=ccd, cancel=cancel)
             block = Chem.MolToMolBlock(ligand.mol)
         except (ValueError, RuntimeError):
             continue
@@ -75,4 +75,4 @@ def ligand_rows(
 def guessed(rows: dict[str, list[str]]) -> list[str]:
     """The ligand IDs of ``rows`` whose bond orders are a guess."""
     pairs = zip(rows[LIGAND_ID_COLUMN], rows[BOND_ORDERS_COLUMN], strict=True)
-    return [label for label, source in pairs if source == SOURCE_TITLES[ligands.GEOMETRY]]
+    return [label for label, source in pairs if source == SOURCE_TITLES[molecules.GEOMETRY]]

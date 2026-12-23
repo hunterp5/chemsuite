@@ -39,7 +39,7 @@ from chemsuite.apps.table.analysis.som import (
     default_size,
     som,
 )
-from chemsuite.apps.table.document.tools import ToolContext, ToolPanel
+from chemsuite.apps.table.document.tool_api import ToolContext, ToolPanel
 from chemsuite.apps.table.model.table import Changed
 from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.apps.table.model.table.scopes import shown_oids

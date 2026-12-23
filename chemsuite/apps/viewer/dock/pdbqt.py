@@ -37,7 +37,7 @@ from typing import Any
 import numpy as np
 from rdkit import Chem
 
-from ..chem import poses as pose_tools
+from ..ligands import poses as pose_tools
 from ..structure import io
 from ..structure.model import AMINO, GLYCAN, ION, NUCLEIC, WATER, Structure
 

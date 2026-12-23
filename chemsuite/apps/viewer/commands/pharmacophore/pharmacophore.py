@@ -38,7 +38,7 @@ from dataclasses import dataclass
 import numpy as np
 from rdkit import Chem
 
-from chemsuite.apps.viewer.chem import ligands
+from chemsuite.apps.viewer.ligands import molecules
 from chemsuite.apps.viewer.pharmacophore import receptor
 from chemsuite.apps.viewer.structure.model import Structure
 from chemsuite.chem.pharmacophore import perceive
@@ -49,7 +49,7 @@ from ..context import ViewerContext
 #: how wide the exclusion volumes may be set, Å
 RADIUS_RANGE = (0.4, 2.5)
 #: and how far from the ligand they may be taken: beyond
-#: :data:`~chemsuite.apps.viewer.chem.interactions.NEAR` no partner was looked for, and inside
+#: :data:`~chemsuite.apps.viewer.ligands.interactions.NEAR` no partner was looked for, and inside
 #: :data:`~chemsuite.apps.viewer.pharmacophore.receptor.EXCLUSION_CLEAR` every atom is a clash, not
 #: a wall
 REACH_RANGE = (receptor.EXCLUSION_CLEAR + 0.4, 7.0)
@@ -76,7 +76,7 @@ class Pocket:
         """The ligand as RDKit sees it, the way :func:`~.receptor.from_complex` reads it, so a
         pruned hypothesis is a subset of the pocket's."""
         try:
-            return ligands.to_mol(
+            return molecules.to_mol(
                 self.structure,
                 self.residue,
                 smiles=self.smiles or None,
@@ -96,7 +96,7 @@ class Pocket:
 def pocket(ctx: ViewerContext) -> Pocket | str:
     """The ligand the viewer has in hand, or why there is none: the focused ligand, or the pose
     of the table's current row, whichever the pocket is showing."""
-    from ..tool import macromolecule_workspace
+    from ..window import macromolecule_workspace
 
     workspace = macromolecule_workspace(ctx)
     if not workspace.started:
@@ -152,7 +152,7 @@ def _picked_ligand(session):
         if not chosen.any():
             continue
         picked = set(np.unique(s.residue_of[chosen]).tolist())
-        for residue in sorted(picked & set(ligands.ligand_residues(s).tolist())):
+        for residue in sorted(picked & set(molecules.ligand_residues(s).tolist())):
             found.append((shown, int(residue)))
     if not found:
         return None
@@ -216,7 +216,7 @@ def keep(ctx: ViewerContext, protein: str, hypothesis: Hypothesis) -> str:
     """Keep *hypothesis* with the document and show it: the message for the status bar."""
     from chemsuite.core.wording import plural
 
-    from ..tool import macromolecule_workspace
+    from ..window import macromolecule_workspace
 
     kept = macromolecule_workspace(ctx).pharmacophores.add(protein, hypothesis)
     open_pharmacophores(ctx)
@@ -226,7 +226,7 @@ def keep(ctx: ViewerContext, protein: str, hypothesis: Hypothesis) -> str:
 def add_feature(ctx: ViewerContext, id: str, kind: str) -> bool:
     """Put one feature of *kind* where the viewer's selection is, in the frame of the
     pharmacophore's own protein (the panel's Add Feature)."""
-    from ..tool import macromolecule_workspace
+    from ..window import macromolecule_workspace
 
     workspace = macromolecule_workspace(ctx)
     if not workspace.started:
@@ -255,7 +255,7 @@ def open_pharmacophores(ctx: ViewerContext, state: dict | None = None):
     (Ligand ▸ Pharmacophores)."""
     from chemsuite.apps.viewer.ui.pharmacophores import PharmacophorePanel
 
-    from ..tool import TOOL_ID, macromolecule_workspace
+    from ..window import TOOL_ID, macromolecule_workspace
     from .annotations import Annotator, attach
 
     workspace = macromolecule_workspace(ctx)
@@ -349,7 +349,7 @@ def viewer_panel(ctx: ViewerContext):
     throw the viewer over whatever is in front."""
     from chemsuite.apps.viewer.ui.panel import MacromoleculePanel
 
-    from ..tool import TOOL_ID
+    from ..window import TOOL_ID
 
     panel = ctx.find_panel(TOOL_ID, front=False)
     return panel if isinstance(panel, MacromoleculePanel) else None

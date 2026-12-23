@@ -34,7 +34,7 @@ from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.model.table.columns import blank_column
 from chemsuite.ui.widgets.dialogs import Captured, ToolDialog, Unfit
 
-from ..tools import Tool, ToolContext
+from ..tool_api import Tool, ToolContext
 
 if TYPE_CHECKING:
     from ..main_window import MainWindow

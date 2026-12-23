@@ -28,7 +28,7 @@ structure's frame.
   a ligand that has left.
 * **RMSF** of each residue's α-carbon about its mean position.
 * **Interactions** of the ligand with everything near it, per frame
-  (:func:`chemsuite.apps.viewer.chem.interactions.find`), keyed by their kind and partner
+  (:func:`chemsuite.apps.viewer.ligands.interactions.find`), keyed by their kind and partner
   residue; the share of frames each holds is its occupancy. The waters the run added are not in
   the frames, so only contacts with the structure's own waters count.
 * **Clusters** of the ligand's poses by the GROMOS algorithm (Daura et al., *Angew. Chem. Int.
@@ -47,7 +47,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from scipy.spatial import cKDTree
 
-from chemsuite.apps.viewer.chem import interactions as contacts
+from chemsuite.apps.viewer.ligands import interactions as contacts
 from chemsuite.apps.viewer.structure.model import AMINO, NUCLEIC, Structure
 from chemsuite.core.jobs import CancelToken, check
 

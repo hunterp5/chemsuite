@@ -34,7 +34,7 @@ from chemsuite.ui.widgets.dialogs import Segmented, ToolDialog, inline
 
 from ..context import ViewerContext
 from ..prepare.prepare_dialog import proteins, shown_protein
-from ..tool import dialog_parent
+from ..window import dialog_parent
 from . import system
 from .simulate_fields import PLATFORM_HELP, chosen_platform, platform_box, spin
 from .system import BuildSettings

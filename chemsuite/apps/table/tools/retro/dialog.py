@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.retro import (
     OUTPUT_COLUMNS,
     SearchOptions,

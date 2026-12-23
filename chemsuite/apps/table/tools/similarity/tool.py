@@ -23,7 +23,7 @@ anything, and each dialog remembers its own last run.
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
+from chemsuite.apps.table.document.tool_api import Tool, ToolContext, shown
 
 SIMILARITY = ("Chemistry", "Similarity")
 PHARMACOPHORE = (*SIMILARITY, "Pharmacophore")

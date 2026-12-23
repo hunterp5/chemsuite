@@ -21,7 +21,7 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox
 
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table.columns import NUMBER, TEXT, NumberColumn
 from chemsuite.apps.table.plotdata.data import numbers
 from chemsuite.apps.table.sar.sali import Cliffs, sali_pairs

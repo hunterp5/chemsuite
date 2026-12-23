@@ -21,7 +21,7 @@ import numpy as np
 from PySide6.QtWidgets import QCheckBox, QLineEdit, QSpinBox
 
 from chemsuite.apps.table.analysis.diversity import Picks, maxmin_fingerprints, maxmin_numeric
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.core.jobs import Canceled
 from chemsuite.core.wording import plural

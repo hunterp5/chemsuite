@@ -53,7 +53,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.viewer.chem.ligands import GUESSED
+from chemsuite.apps.viewer.ligands.molecules import GUESSED
 from chemsuite.apps.viewer.structure.model import (
     ADDITIVE,
     AMINO,

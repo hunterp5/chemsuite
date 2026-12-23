@@ -22,7 +22,8 @@ import sys
 import pytest
 from PySide6.QtWidgets import QApplication, QWidget
 
-from chemsuite.apps.viewer.commands import panes, session_files, tool, viewer_host
+from chemsuite.apps.viewer.commands import open_panes, panes, session_files, structures, viewer_host
+from chemsuite.apps.viewer.commands.window import TOOL_ID, show_table
 from chemsuite.ui.shell.settings_hub import settings_hub
 from chemsuite.ui.widgets.dialogs import ask
 from tests.apps.viewer.conftest import DATA as FILES
@@ -64,7 +65,7 @@ def test_it_works_with_no_table(host, qtbot) -> None:
     assert list(host.store.assets) == ["1ATP"] and host.document.is_modified
     assert host.bridge.current() is None and not host.bridge.counts().all
     assert session_files.rename_structure(host, "1ATP", "kinase")
-    assert tool.remove_protein(host, "1ATP") is not False
+    assert structures.remove_protein(host, "1ATP") is not False
     host.store.undo()
     assert host.store.assets["1ATP"].name == "kinase"
     for pane in panes.panes(host):
@@ -77,7 +78,7 @@ def test_files_dropped_on_the_view_open(host, qtbot, monkeypatch) -> None:
     from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QUrl
     from PySide6.QtGui import QDragEnterEvent, QDropEvent
 
-    views = host.find_panel(tool.TOOL_ID).views
+    views = host.find_panel(TOOL_ID).views
 
     def drop(*urls: QUrl) -> bool:
         """Drag *urls* in and, when they are taken, drop them; whether they were taken."""
@@ -115,7 +116,7 @@ def test_files_dropped_on_the_view_open(host, qtbot, monkeypatch) -> None:
 
 def test_open_recent_lists_what_was_opened_and_saved(host, qtbot, tmp_path, monkeypatch) -> None:
     def shown() -> list:
-        file_menu = host.find_panel(tool.TOOL_ID).menu_bar.menus()["File"]
+        file_menu = host.find_panel(TOOL_ID).menu_bar.menus()["File"]
         menu = next(a.menu() for a in file_menu.actions() if a.text() == "Open Recent")
         menu.aboutToShow.emit()
         return menu.actions()
@@ -165,7 +166,7 @@ def test_a_command_that_needs_the_table_says_so(host, monkeypatch, qtbot) -> Non
     with pytest.raises(BridgeClosed) as caught:
         host.bridge.add_rows({"Name": ["x"]}, "Add")
     sys.excepthook(caught.type, caught.value, caught.tb)
-    panel = host.find_panel(tool.TOOL_ID)
+    panel = host.find_panel(TOOL_ID)
     assert panel.status.text() == "No table is open beside the viewer" and not seen
     sys.excepthook(KeyError, KeyError("x"), None)
     assert seen == [KeyError]
@@ -173,7 +174,7 @@ def test_a_command_that_needs_the_table_says_so(host, monkeypatch, qtbot) -> Non
 
 def test_closing_asks_first_and_may_be_refused(host, qtbot, monkeypatch) -> None:
     opened(host, qtbot)
-    tool.show_surfaces(host)
+    open_panes.show_surfaces(host)
     window, ended = host.program.window, []
     window.closed = lambda: ended.append(True)
     answers = [ask.CANCEL, ask.DISCARD]
@@ -186,11 +187,11 @@ def test_closing_asks_first_and_may_be_refused(host, qtbot, monkeypatch) -> None
 
 def test_a_session_brings_back_its_panes(host, qtbot, tmp_path) -> None:
     opened(host, qtbot)
-    tool.show_surfaces(host)
-    tool.show_restraints(host)
+    open_panes.show_surfaces(host)
+    open_panes.show_restraints(host)
     assert session_files.save_session(host, tmp_path / "a.cspx")
     before = [e["tool"] for e in host.program.panel_states()]
-    assert {tool.TOOL_ID, tool.SURFACES_ID, tool.RESTRAINTS_ID} <= set(before)
+    assert {TOOL_ID, open_panes.SURFACES_ID, open_panes.RESTRAINTS_ID} <= set(before)
     assert session_files.new_session(host)
     assert not host.program.window.docks
     session_files.open_files(host, [str(tmp_path / "a.cspx")])
@@ -207,8 +208,8 @@ def test_a_session_brings_back_its_panes_as_arranged(host, qtbot, tmp_path) -> N
 
     opened(host, qtbot)
     host.program.window.resize(1100, 800)
-    tool.show_surfaces(host)
-    tool.show_restraints(host)
+    open_panes.show_surfaces(host)
+    open_panes.show_restraints(host)
     window = host.program.window
     first, second = window.docks
     window.panels.split(first, second, Qt.Orientation.Vertical)
@@ -221,7 +222,7 @@ def test_a_session_brings_back_its_panes_as_arranged(host, qtbot, tmp_path) -> N
     settled(host, qtbot)
     window = host.program.window
     again = {dock.widget().tool_id: dock for dock in window.docks}
-    top, below = again[tool.SURFACES_ID], again[tool.RESTRAINTS_ID]
+    top, below = again[open_panes.SURFACES_ID], again[open_panes.RESTRAINTS_ID]
     assert not window.tabifiedDockWidgets(top)
     assert below.y() > top.y() and abs(below.x() - top.x()) < 5
 
@@ -230,13 +231,13 @@ def test_moving_a_pane_is_not_a_change_to_save(host, qtbot, tmp_path) -> None:
     opened(host, qtbot)
     settled(host, qtbot)
     assert session_files.save_session(host, tmp_path / "a.cspx")
-    tool.show_surfaces(host)
+    open_panes.show_surfaces(host)
     host.program.window.resize(700, 500)
     assert not host.document.is_modified
 
 
 def test_a_table_comes_and_goes(host, window, qtbot) -> None:
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.protein.table_host import TableBridge
     from chemsuite.bridge.link import BridgeClosed
     from chemsuite.bridge.remote import near_table
@@ -319,13 +320,13 @@ def test_every_way_to_the_table_ends_with_a_line_at_the_foot(host, monkeypatch, 
     opened(host, qtbot)
     monkeypatch.setattr(sys, "excepthook", sys.excepthook)  # put back after the test
     say_what_the_bridge_cannot(host)
-    status = host.find_panel(tool.TOOL_ID).status
+    status = host.find_panel(TOOL_ID).status
     for command in (to_table.extract_ligands, to_table.interactions_to_table):
         host.show_message("")
         command(host)  # a job, whose result is written to the table
         qtbot.waitUntil(lambda: "No table" in status.text(), timeout=30_000)
     with pytest.raises(BridgeClosed):
-        tool.show_table(host)
+        show_table(host)
     settled(host, qtbot)
     assert host.jobs.failure_box is None
 
@@ -364,13 +365,13 @@ def test_a_new_window_goes_where_its_session_was(host, qtbot, tmp_path) -> None:
 def test_a_command_that_needs_the_table_offers_to_start_it(
     host, window, qtbot, monkeypatch
 ) -> None:
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.protein.table_host import TableBridge
     from chemsuite.apps.viewer.ui.panel import EXTRACT
     from chemsuite.bridge.remote import near_table
 
     opened(host, qtbot)
-    panel = host.find_panel(tool.TOOL_ID)
+    panel = host.find_panel(TOOL_ID)
     answers, asked, started = [False, True, True], [], []
     monkeypatch.setattr(ask, "confirm", lambda *a, **k: asked.append(a) or answers.pop(0))
     host.start_table = started.append

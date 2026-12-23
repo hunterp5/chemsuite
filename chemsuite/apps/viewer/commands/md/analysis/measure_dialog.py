@@ -86,7 +86,7 @@ from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import ToolDialog
 
 from ...context import ViewerContext
-from ...tool import dialog_parent, macromolecule_workspace
+from ...window import dialog_parent, macromolecule_workspace
 from . import run
 
 #: what a new measure's atom sets start as

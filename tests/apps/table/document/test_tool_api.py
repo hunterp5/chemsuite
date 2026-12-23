@@ -169,14 +169,14 @@ def test_tool_enabled_once_there_are_structures(chem) -> None:
 
 
 def test_missing_requirement_disables_tool() -> None:
-    from chemsuite.apps.table.document.tools import Tool
+    from chemsuite.apps.table.document.tool_api import Tool
 
     tool = Tool("x", "X", ("Chemistry",), open=lambda ctx: None, requires=("no_such_module_q",))
     assert tool.missing() == ["no_such_module_q"]
 
 
 def test_context_skips_rows_deleted_while_running(chem) -> None:
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     ctx = ToolContext(chem)
     table = ctx.table
@@ -294,7 +294,7 @@ def test_work_that_holds_the_gil_runs_in_a_worker_process(window) -> None:
     import time
     from types import SimpleNamespace
 
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.core.jobs import Canceled, CancelToken
 
     ctx = ToolContext(window)
@@ -310,7 +310,7 @@ def test_work_that_holds_the_gil_runs_in_a_worker_process(window) -> None:
 def test_texts_gives_a_label_column_row_for_row(window) -> None:
     """``ToolContext.texts`` is how a tool reads labels, the counterpart of
     ``plotdata.data.numbers`` for floats: tools may not reach into a column themselves."""
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     table = window.workspace.table
     table.add_column("Series", ["acid", "", "base"])
@@ -323,7 +323,7 @@ def test_texts_gives_a_label_column_row_for_row(window) -> None:
 
 
 def test_row_labels_fall_back_to_the_shown_row_number(window) -> None:
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     table = window.workspace.table
     table.add_column("Series", ["acid", "", "base"])
@@ -342,7 +342,7 @@ def test_in_display_order_follows_the_window_not_storage(chem) -> None:
     """Per-row work that keeps what it finished on a cancel runs in the order the window
     shows, so the finished rows are the ones at the top of it. The row scopes count rows in
     storage order, which a sort does not change."""
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     table = chem.workspace.table
     ctx = ToolContext(chem)
@@ -366,7 +366,7 @@ def test_in_display_order_follows_the_window_not_storage(chem) -> None:
 
 
 def test_a_tool_says_why_it_cannot_run_on_a_table() -> None:
-    from chemsuite.apps.table.document.tools import Tool
+    from chemsuite.apps.table.document.tool_api import Tool
     from chemsuite.apps.table.model.table import Table
 
     table = Table.from_values({"ID": ["A"]})

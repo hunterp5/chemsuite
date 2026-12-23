@@ -64,7 +64,7 @@ from PySide6.QtWidgets import (
 )
 from rdkit import Chem, rdBase
 
-from chemsuite.apps.table.document.tools import ToolContext, ToolPanel
+from chemsuite.apps.table.document.tool_api import ToolContext, ToolPanel
 from chemsuite.apps.table.grid.structure_copy import FORMATS, copy_structures
 from chemsuite.apps.table.model.depict import render_png
 from chemsuite.apps.table.retro.routes import leaf_stock_counts, route_tree, sort_routes

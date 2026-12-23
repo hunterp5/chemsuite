@@ -32,7 +32,7 @@ from PySide6.QtWidgets import (
 )
 from rdkit import Chem
 
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.apps.table.superpose import model as sp
 from chemsuite.apps.table.superpose.run import align_conformers_rows, mol_of_cell, superpose_rows

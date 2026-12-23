@@ -90,11 +90,11 @@ from ..widgets.structure_clipboard import copy_structure
 from . import column_dialogs, dock_layout, file_actions, menu_corner, session
 from .dock_layout import LAYOUT_KEY
 from .macros.menu import Macros
+from .open_document import Workspace
 from .panels import DocumentPanels
 from .status_bar import StatusBar
 from .structure_search_dialog import StructureSearchDialog, open_structure_search
-from .tools import BROWSER_TOOL, Tool, ToolContext, load_tools
-from .workspace import Workspace
+from .tool_api import BROWSER_TOOL, Tool, ToolContext, load_tools
 
 log = logging.getLogger(__name__)
 

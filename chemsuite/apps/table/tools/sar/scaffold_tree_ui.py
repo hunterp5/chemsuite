@@ -41,7 +41,7 @@ from PySide6.QtWidgets import (
 from rdkit import Chem
 
 from chemsuite.apps.table.analysis.selectivity import looks_like_assay
-from chemsuite.apps.table.document.tools import ToolContext, ToolPanel
+from chemsuite.apps.table.document.tool_api import ToolContext, ToolPanel
 from chemsuite.apps.table.model.depict import render_png
 from chemsuite.apps.table.plotdata.data import number_columns, numbers
 from chemsuite.apps.table.sar.matrix import AGGREGATES

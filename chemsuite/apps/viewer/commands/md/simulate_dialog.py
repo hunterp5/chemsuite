@@ -25,7 +25,7 @@ from chemsuite.ui.widgets.dialogs import ToolDialog
 
 from ..context import ViewerContext
 from ..prepare.prepare_dialog import proteins, shown_protein
-from ..tool import dialog_parent, macromolecule_workspace
+from ..window import dialog_parent, macromolecule_workspace
 from . import simulate
 from .simulate_fields import SimulateFields
 

@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
     QTableWidget,
 )
 
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table import Table
 from chemsuite.ui.widgets.flow_layout import compact
 

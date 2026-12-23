@@ -31,7 +31,7 @@ from typing import Any
 
 import numpy as np
 
-from chemsuite.apps.table.document.tools import LINK_PREFIX, LinkedDocument, ToolContext
+from chemsuite.apps.table.document.tool_api import LINK_PREFIX, LinkedDocument, ToolContext
 from chemsuite.apps.table.model.table import Changed, Table
 from chemsuite.apps.table.model.table.columns import STRUCTURE, StructureColumn
 from chemsuite.apps.table.model.table.events import CellsChanged

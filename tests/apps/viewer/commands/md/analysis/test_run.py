@@ -24,12 +24,13 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.commands import tool
+from chemsuite.apps.viewer.commands import open_panes, structures
 from chemsuite.apps.viewer.commands.follow import TableRow
 from chemsuite.apps.viewer.commands.md import played
 from chemsuite.apps.viewer.commands.md.analysis import modes, outputs, outputs_runs, pane, run
 from chemsuite.apps.viewer.commands.md.analysis import outputs_ensemble as t4
 from chemsuite.apps.viewer.commands.md.analysis.measure_dialog import MeasureDialog
+from chemsuite.apps.viewer.commands.window import macromolecule_workspace
 from chemsuite.apps.viewer.simulate import frames_analysis as fa
 from chemsuite.apps.viewer.simulate.analysis import contacts, engine
 from chemsuite.apps.viewer.simulate.analysis.structure_measures import Colors
@@ -71,7 +72,7 @@ def kinase(window, qtbot):
     from chemsuite.ui.shell import graphics
 
     graphics._problem = None
-    job = tool.open_protein(viewer_context(window), [str(DATA / "1atp.cif.gz")])
+    job = structures.open_protein(viewer_context(window), [str(DATA / "1atp.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     return window
 
@@ -101,7 +102,7 @@ def opening(window) -> list[Opened]:
 
 
 def a_run(ctx, tmp_path):
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     shown = workspace.session().display("1ATP")
     s = shown.structure
     (atp,) = [r for r, label in run.ligand_choices(s) if "ATP" in label]
@@ -124,7 +125,7 @@ def a_second_run(ctx, tmp_path, s, key="second"):
     record = run_folder(tmp_path / key, s, np.concatenate([xyz, solvent], axis=1))
     record = type(record)(key, "1ATP", record.folder, record.status, spec=record.spec,
                           started="2026-12-12T09:30:00")  # fmt: skip
-    tool.macromolecule_workspace(ctx).md_runs.add(record)
+    macromolecule_workspace(ctx).md_runs.add(record)
     return record
 
 
@@ -141,11 +142,11 @@ def test_analyze_opens_the_pane_with_the_overview_and_it_gives_d4s_results(
     record, shown = a_run(ctx, tmp_path)
     opened = opening(kinase)
     before = shown.colors.copy()
-    simulations = tool.show_simulations(ctx)
+    simulations = open_panes.show_simulations(ctx)
     assert simulations.analyze.isEnabled()
     panel = pane.show_analysis(ctx, record.key)
     assert isinstance(panel, AnalysisPanel) and panel.run_key == record.key
-    (overview,) = tool.macromolecule_workspace(ctx).md_measures.of("1ATP")
+    (overview,) = macromolecule_workspace(ctx).md_measures.of("1ATP")
     assert overview.kind == OVERVIEW and "ATP" in overview.get("ligand")
     assert panel.table.rowCount() == 1 and panel.analyze_button.isEnabled()
     assert panel.state() == {"run": record.key, "runs": [record.key]}
@@ -167,17 +168,17 @@ def test_analyze_opens_the_pane_with_the_overview_and_it_gives_d4s_results(
     # while the run plays, a cluster row shows its frame
     played.start(ctx, record.key)
     qtbot.waitUntil(lambda: shown.playing, timeout=30_000)
-    assert TableRow(ctx.bridge).follow(tool.macromolecule_workspace(ctx).session(), second)
+    assert TableRow(ctx.bridge).follow(macromolecule_workspace(ctx).session(), second)
     assert shown.frame == int(float(rows.cell(FRAME_COLUMN, second))) - 1
     # reopened with the document, it adds nothing
     again = pane.restore_analysis(ctx, panel.state())
-    assert again is panel and len(tool.macromolecule_workspace(ctx).md_measures) == 1
+    assert again is panel and len(macromolecule_workspace(ctx).md_measures) == 1
 
 
 def test_measures_of_ones_own_give_series_profiles_and_a_summary(kinase, qtbot, tmp_path) -> None:
     ctx = viewer_context(kinase)
     record, shown = a_run(ctx, tmp_path)
-    kept = tool.macromolecule_workspace(ctx).md_measures
+    kept = macromolecule_workspace(ctx).md_measures
     s = shown.structure
     ca = tuple(int(u) for u in s.uid[(s.name == "CA")][:1])
     kept.add(Measure("", "1ATP", DISTANCE, "ATP to Cα", (AtomSet("resn ATP"), AtomSet(uids=ca)),
@@ -207,7 +208,7 @@ def test_what_stops_an_analysis(kinase, tmp_path) -> None:
     record, _shown = a_run(ctx, tmp_path)
     assert run.problem(ctx, "gone") == "Choose a run"
     assert run.problem(ctx, record.key) == "Add something to measure"
-    kept = tool.macromolecule_workspace(ctx).md_measures
+    kept = macromolecule_workspace(ctx).md_measures
     bad = kept.add(Measure("", "1ATP", DISTANCE, "d", (AtomSet("resi 1"), AtomSet("resi 9999"))))
     assert "no atom" in run.problem(ctx, record.key)
     kept.remove(bad.key)
@@ -226,7 +227,7 @@ def test_what_stops_an_analysis(kinase, tmp_path) -> None:
 def test_the_viewers_measurements_and_selection_become_measures(kinase, tmp_path) -> None:
     ctx = viewer_context(kinase)
     _record, shown = a_run(ctx, tmp_path)
-    session = tool.macromolecule_workspace(ctx).session()
+    session = macromolecule_workspace(ctx).session()
     s = shown.structure
     uids = [int(u) for u in s.uid[:4]]
     session.measurements = [(("1ATP", uids[0]), ("1ATP", uids[1])),
@@ -246,20 +247,20 @@ def test_the_viewers_measurements_and_selection_become_measures(kinase, tmp_path
     assert dialog.problem() == ""
     dialog.cutoff.setValue(4.0)
     dialog.accept()
-    added = tool.macromolecule_workspace(ctx).md_measures.of("1ATP")[-1]
+    added = macromolecule_workspace(ctx).md_measures.of("1ATP")[-1]
     assert added.atoms[1].uids and added.get("cutoff") == 4.0
     assert pane.settings(added) == "Frames ≤ 4 Å"
     edit = MeasureDialog(ctx, "1ATP", DISTANCE, added)
     edit.name.setText("Renamed")
     edit.accept()
-    assert tool.macromolecule_workspace(ctx).md_measures.get(added.key).name == "Renamed"
-    assert tool.macromolecule_workspace(ctx).md_measures.get(added.key).atoms == added.atoms
+    assert macromolecule_workspace(ctx).md_measures.get(added.key).name == "Renamed"
+    assert macromolecule_workspace(ctx).md_measures.get(added.key).atoms == added.atoms
 
 
 def test_ligand_interactions_count_the_atps_contacts(kinase, qtbot, tmp_path) -> None:
     ctx = viewer_context(kinase)
     record, shown = a_run(ctx, tmp_path)
-    kept = tool.macromolecule_workspace(ctx).md_measures
+    kept = macromolecule_workspace(ctx).md_measures
     (contacts,) = pane.add_preset(ctx, "1ATP", LIGAND_INTERACTIONS)
     assert contacts.kind == CONTACTS and contacts.get("color")
     assert pane.settings(contacts) == "All kinds, per residue, colors"
@@ -309,7 +310,7 @@ def test_the_contacts_dialog_keeps_the_kinds_checked(kinase, tmp_path) -> None:
     assert dialog.problem() == "Choose a kind of interaction"
     dialog.kinds["salt"].setChecked(True)
     dialog.accept()
-    added = tool.macromolecule_workspace(ctx).md_measures.of("1ATP")[-1]
+    added = macromolecule_workspace(ctx).md_measures.of("1ATP")[-1]
     assert added.get("kinds") == "salt" and pane.settings(added) == "Salt Bridges, per atom"
     again = MeasureDialog(ctx, "1ATP", CONTACTS, added)
     assert [k for k, box in again.kinds.items() if box.isChecked()] == ["salt"]
@@ -321,9 +322,9 @@ def whole_box_contacts(window, qtbot, tmp_path):
 
     graphics._problem = None
     ctx = viewer_context(window)
-    job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
+    job = structures.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     s = workspace.session().display("1CRN").structure
     record, _xyz, _boxes = whole_run(tmp_path, s, 3)
     workspace.md_runs.add(record)
@@ -368,7 +369,7 @@ def test_water_that_would_cost_frames_is_left_out(window, qtbot, tmp_path, monke
 def test_the_stability_preset_gives_t3s_tables_summary_and_colors(kinase, qtbot, tmp_path) -> None:
     ctx = viewer_context(kinase)
     record, shown = a_run(ctx, tmp_path)
-    kept = tool.macromolecule_workspace(ctx).md_measures
+    kept = macromolecule_workspace(ctx).md_measures
     made = pane.add_preset(ctx, "1ATP", STABILITY)
     kept.put(replace(next(m for m in made if m.kind == SECONDARY), params={"color": True}))
     kept.add(Measure("", "1ATP", TORSIONS, "Backbone", (AtomSet("polymer and resi 40-60"),)))
@@ -440,7 +441,7 @@ def test_a_pca_and_a_cross_correlation_open_their_tables_and_a_mode_plays(
 ) -> None:
     ctx = viewer_context(kinase)
     record, shown = a_run(ctx, tmp_path)
-    kept = tool.macromolecule_workspace(ctx).md_measures
+    kept = macromolecule_workspace(ctx).md_measures
     atp = AtomSet("resn ATP and not hydrogen")
     ca = AtomSet("polymer and name CA")
     kept.add(Measure("", "1ATP", PCA, "PCA", (atp, ca), {"components": 2, "color": True}))
@@ -527,7 +528,7 @@ def test_two_runs_are_measured_together_with_a_run_column_and_one_pca(
     record, shown = a_run(ctx, tmp_path)
     (tmp_path / "second").mkdir()
     second = a_second_run(ctx, tmp_path, shown.structure)
-    kept = tool.macromolecule_workspace(ctx).md_measures
+    kept = macromolecule_workspace(ctx).md_measures
     atp = AtomSet("resn ATP and not hydrogen")
     ca = AtomSet("polymer and name CA")
     kept.add(Measure("", "1ATP", RMSD, "RMSD", (atp, ca)))
@@ -578,7 +579,7 @@ def test_one_run_alone_and_runs_of_two_proteins(kinase, tmp_path) -> None:
     ctx = viewer_context(kinase)
     record, _shown = a_run(ctx, tmp_path)
     other = type(record)("other", "2X", record.folder, record.status, spec=record.spec)
-    tool.macromolecule_workspace(ctx).md_runs.add(other)
+    macromolecule_workspace(ctx).md_runs.add(other)
     assert (
         run.problem_runs(ctx, [record.key, "other"]) == "The runs ticked are of different proteins"
     )
@@ -638,7 +639,7 @@ def test_a_count_read_on_every_frame_finds_the_runs_own_waters(
     from chemsuite.apps.viewer.workspace.md_measures import COUNT, WATERS
 
     ctx, s, record = whole_box_contacts(window, qtbot, tmp_path)
-    kept = tool.macromolecule_workspace(ctx).md_measures
+    kept = macromolecule_workspace(ctx).md_measures
     for measure in kept.of("1CRN"):
         kept.remove(measure.key)
     kept.add(Measure("", "1CRN", COUNT, "Waters", (AtomSet("water", dynamic=True),),
@@ -699,7 +700,7 @@ def test_with_no_table_wanted_the_viewers_part_is_kept(
         (tmp_path / "second").mkdir()
         keys.append(a_second_run(ctx, tmp_path, shown.structure).key)
     atoms = (AtomSet("resn ATP and not hydrogen"), AtomSet("polymer and name CA"))
-    tool.macromolecule_workspace(ctx).md_measures.add(
+    macromolecule_workspace(ctx).md_measures.add(
         Measure("", "1ATP", PCA, "PCA", atoms, {"components": 2, "color": True})
     )
     ctx.bridge.detach()

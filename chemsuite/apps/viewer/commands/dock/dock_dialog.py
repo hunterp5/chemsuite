@@ -49,8 +49,9 @@ from chemsuite.ui.widgets.dialogs import FIELD_WIDTH, Segmented, ToolDialog, inl
 from ..context import ViewerContext
 from ..prepare.prepare_dialog import included_of, proteins, shown_protein, structure_of
 from ..row_scope import LinkedRowsChoice
-from ..tool import ccd, dialog_parent, macromolecule_workspace
+from ..structures import ccd
 from ..viewer_ligands import mol_in, refs_in
+from ..window import dialog_parent, macromolecule_workspace
 from . import dock, flexres, gbsa
 
 #: where the search box comes from

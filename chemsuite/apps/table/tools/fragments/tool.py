@@ -19,7 +19,7 @@ Recombine Fragments)."""
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
+from chemsuite.apps.table.document.tool_api import Tool, ToolContext, shown
 
 MENU = ("Chemistry", "Decompose")
 BUILD = ("Chemistry", "Enumerate")

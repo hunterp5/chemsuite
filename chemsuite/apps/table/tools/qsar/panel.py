@@ -42,7 +42,7 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.apps.table.analysis.agreement import IN_DOMAIN, PREDICTED
-from chemsuite.apps.table.document.tools import ToolContext, ToolPanel
+from chemsuite.apps.table.document.tool_api import ToolContext, ToolPanel
 from chemsuite.apps.table.qsar.features import title_of
 from chemsuite.apps.table.qsar.metrics import TITLES
 from chemsuite.apps.table.qsar.model import SUFFIX, Model

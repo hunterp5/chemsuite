@@ -26,9 +26,10 @@ from rdkit import Chem
 from rdkit.Chem import AllChem
 
 from chemsuite.apps.viewer.align.superpose import transformed
-from chemsuite.apps.viewer.commands import tool
+from chemsuite.apps.viewer.commands import structures
 from chemsuite.apps.viewer.commands.align import superpose
 from chemsuite.apps.viewer.commands.context import ViewerContext
+from chemsuite.apps.viewer.commands.window import TOOL_ID, macromolecule_workspace
 from chemsuite.apps.viewer.structure import store
 from chemsuite.apps.viewer.workspace.poses import DockedPoses, Pose
 from chemsuite.bridge.columns import LIGAND_COLUMN, PROTEIN_COLUMN, mol_of
@@ -54,17 +55,17 @@ def two(window, qtbot, monkeypatch):
 
     monkeypatch.setattr(graphics, "_problem", None)
     ctx = viewer_context(window)
-    job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
+    job = structures.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     crambin = store.as_structure(viewer_context(window).store.assets["1CRN"].payload)
-    copy = tool.add_protein(ctx, transformed(crambin, _turn()), "COPY", "test")
+    copy = structures.add_protein(ctx, transformed(crambin, _turn()), "COPY", "test")
     mol = Chem.AddHs(Chem.MolFromSmiles("CCO"))
     AllChem.EmbedMolecule(mol, randomSeed=1)
     ctx.bridge.add_rows({"Name": ["ethanol"], PROTEIN_COLUMN: [copy],
                   LIGAND_COLUMN: [Chem.MolToMolBlock(mol)]}, "Add",
                  structures=(LIGAND_COLUMN,))  # fmt: skip
     pose = Pose("ethanol", 1, -6.0, 0.0, 0.0, Chem.MolToMolBlock(mol))
-    tool.macromolecule_workspace(ctx).add_docked(DockedPoses(copy, (pose,)))
+    macromolecule_workspace(ctx).add_docked(DockedPoses(copy, (pose,)))
     return ctx, crambin, copy
 
 
@@ -74,7 +75,7 @@ def _ligand(ctx: ViewerContext) -> np.ndarray:
 
 
 def _run(ctx: ViewerContext, copy: str) -> np.ndarray:
-    block = tool.macromolecule_workspace(ctx).runs(copy)[0].poses[0].molblock
+    block = macromolecule_workspace(ctx).runs(copy)[0].poses[0].molblock
     return Chem.MolFromMolBlock(block, removeHs=False).GetConformer().GetPositions()
 
 
@@ -94,7 +95,7 @@ def test_superposing_moves_protein_rows_and_runs_and_each_side_undoes_its_own(tw
     assert np.allclose(moved, crambin.xyz(), atol=1e-2)
     assert np.allclose(_ligand(ctx), was[1] @ back[:3, :3].T + back[:3, 3], atol=1e-2)
     assert np.allclose(_run(ctx, copy), was[2] @ back[:3, :3].T + back[:3, 3], atol=1e-2)
-    alignments = list(tool.macromolecule_workspace(ctx).alignments)
+    alignments = list(macromolecule_workspace(ctx).alignments)
     assert [a.title for a in alignments] == ["COPY onto 1CRN"]
 
     assert table.undo() == "Superpose COPY onto 1CRN"  # the protein and its runs
@@ -143,7 +144,7 @@ def test_a_protein_under_review_is_not_moved(two) -> None:
     from chemsuite.apps.viewer.workspace.reviews import Review
 
     ctx, _, copy = two
-    tool.macromolecule_workspace(ctx).set_review(Review(copy))
+    macromolecule_workspace(ctx).set_review(Review(copy))
     dialog = SuperposeDialog(ctx)
     dialog.reference.setCurrentIndex(dialog.reference.findData("1CRN"))
     assert "under review" in dialog.problem()
@@ -159,11 +160,11 @@ def test_the_align_dialog_keeps_the_alignment(two, qtbot) -> None:
     assert dialog.problem() == "" and dialog.verb() == "Align 2 Chains"
     job = dialog.run()
     qtbot.waitUntil(lambda: not job.running, timeout=60_000)
-    (kept,) = tool.macromolecule_workspace(ctx).alignments
+    (kept,) = macromolecule_workspace(ctx).alignments
     assert kept.kind == MSA and [r.protein for r in kept.rows] == ["1CRN", copy]
     assert (kept.rows[0].positions == kept.rows[1].positions).all()  # the same sequence
     assert kept.parameters["structures"] == 2
-    assert ctx.find_panel(tool.TOOL_ID).sequence_alignment() == kept.id  # shown at once
+    assert ctx.find_panel(TOOL_ID).sequence_alignment() == kept.id  # shown at once
     dialog.method.setCurrentIndex(dialog.method.findData("global"))
     assert dialog.problem() == ""
     dialog.chains.item(0).setCheckState(dialog.chains.item(0).checkState().Unchecked)

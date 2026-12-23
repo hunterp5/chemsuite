@@ -30,7 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.document.tools import ToolContext, ToolPanel
+from chemsuite.apps.table.document.tool_api import ToolContext, ToolPanel
 from chemsuite.apps.table.model.table.columns import NumberColumn, StructureColumn
 from chemsuite.apps.table.plotdata.data import numbers
 from chemsuite.apps.table.sar.free_wilson import FreeWilson, free_wilson

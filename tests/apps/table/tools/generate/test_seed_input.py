@@ -37,7 +37,7 @@ SCAFFOLD = "[*:1]c1ccc(C(=O)N)cc1"
 
 def seed_input_on(window, verb: str = "generate from"):
     """A ``SeedInput`` in a section of its own, as a dialog builds one."""
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.ui.widgets.dialogs import Section
 
     section = Section("Input")

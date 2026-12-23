@@ -40,7 +40,7 @@ Vina ships bundled and docks; gnina's gates are frozen and its Qt-free engine is
 - **Receptor ensembles and consensus scoring**: ligand ensembles already dock (one conformer each by
   default, capped); several receptor conformations and a consensus across scoring functions are not
   built.
-- **PLIF across poses**: per-structure interactions exist (`apps/viewer/chem/interactions.py`) and
+- **PLIF across poses**: per-structure interactions exist (`apps/viewer/ligands/interactions.py`) and
   Interactions to Table writes the column set; the comparison matrix across a docking run or a
   compound series does not.
 

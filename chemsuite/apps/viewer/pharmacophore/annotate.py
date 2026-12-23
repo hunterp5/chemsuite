@@ -25,7 +25,7 @@ gives the same feature an automatic build would.
 A metal-binding feature is perceived on nearly every oxygen and nitrogen, which would make
 almost every point two or three types and every click a question. Given the *metals* nearby,
 :func:`annotate` keeps a Met type only on an atom within
-:data:`~chemsuite.apps.viewer.chem.interactions.METAL_MAX` of one: the contact distance a
+:data:`~chemsuite.apps.viewer.ligands.interactions.METAL_MAX` of one: the contact distance a
 receptor-based hypothesis takes a metal interaction from.
 """
 
@@ -36,7 +36,7 @@ from dataclasses import dataclass
 import numpy as np
 from rdkit import Chem
 
-from chemsuite.apps.viewer.chem.interactions import METAL_MAX
+from chemsuite.apps.viewer.ligands.interactions import METAL_MAX
 from chemsuite.chem.pharmacophore import perceive
 from chemsuite.chem.pharmacophore.model import METAL, Feature
 
@@ -96,7 +96,7 @@ def annotate(
 
 def near_metals(points: tuple[Annotation, ...], metals: np.ndarray) -> tuple[Annotation, ...]:
     """*points* with a metal-binding type kept only within
-    :data:`~chemsuite.apps.viewer.chem.interactions.METAL_MAX` of one of *metals* (n, 3); a
+    :data:`~chemsuite.apps.viewer.ligands.interactions.METAL_MAX` of one of *metals* (n, 3); a
     point left with no type at all goes."""
     out = []
     for point in points:

@@ -215,7 +215,7 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
 - Later, optional: PDB-bound ligand histograms as a second set of statistics (bioactive poses as
   opposed to small-molecule crystals).
 - **Collars in the Macromolecule Viewer. Done 2026-12-12.** View ▸ Torsions grades every ligand
-  drawn, poses included, where it sits: `apps/viewer/chem/torsions.py` (Qt-free, read through
+  drawn, poses included, where it sits: `apps/viewer/ligands/torsions.py` (Qt-free, read through
   `ligands.to_mol`, a pose with its own SMILES), capped collars in `apps/viewer/look/collars.py`,
   and `apps/viewer/ui/torsions.py` for hover, click and the pane, with a read-only
   `TorsionPlot`. Changed from the plan: no bridge was needed, since the viewer reads the

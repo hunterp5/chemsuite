@@ -20,7 +20,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.chem import interactions as it
+from chemsuite.apps.viewer.ligands import interactions as it
 from chemsuite.apps.viewer.structure import io
 from chemsuite.apps.viewer.structure.model import WATER, Structure
 

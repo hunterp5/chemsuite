@@ -17,7 +17,7 @@
 
 Tools are listed here explicitly rather than discovered at run time, so a frozen build
 (PyInstaller) sees every import. Each module defines ``TOOL`` (see
-:mod:`chemsuite.apps.table.document.tools`).
+:mod:`chemsuite.apps.table.document.tool_api`).
 Keep these modules light: heavy imports belong inside the function that opens the tool.
 """
 

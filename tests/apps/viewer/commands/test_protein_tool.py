@@ -25,9 +25,10 @@ import numpy as np
 import pytest
 from PySide6.QtWidgets import QPushButton
 
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.tools.protein import tool as entries
-from chemsuite.apps.viewer.commands import panes, to_table, tool
+from chemsuite.apps.viewer.commands import open_panes, panes, structures, to_table
+from chemsuite.apps.viewer.commands.window import TOOL_ID, macromolecule_workspace, open_viewer
 from chemsuite.apps.viewer.workspace.focus import in_view, on_atoms
 from chemsuite.core.settings import POLICY_ENV
 from tests.both_apps import save_and_reopen, viewer_context
@@ -66,7 +67,7 @@ def opened(window, qtbot, monkeypatch):
     from chemsuite.ui.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    job = tool.open_protein(viewer_context(window), [str(DATA / "1atp.cif.gz")])
+    job = structures.open_protein(viewer_context(window), [str(DATA / "1atp.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     return window
 
@@ -93,7 +94,7 @@ def test_the_table_only_opens_the_viewer(window) -> None:
     assert window.tool_action("protein").isEnabled()
     # the table is the way in: what the viewer does is in its own menus
     assert [t.id for t in entries.TOOLS] == ["protein"] and not entries.TOOLS[0].menu
-    assert tool.TOOL_ID == entries.TOOL_ID
+    assert TOOL_ID == entries.TOOL_ID
 
 
 def test_the_viewer_is_a_button_on_the_menu_bar(window, monkeypatch) -> None:
@@ -119,7 +120,7 @@ def test_the_viewer_opens_as_its_own_window(window, qtbot, monkeypatch) -> None:
     window.resize(1400, 900)
     window.show()
     qtbot.waitExposed(window)
-    panel = tool.open_viewer(viewer_context(window))
+    panel = open_viewer(viewer_context(window))
     viewer = panel.window()
     assert isinstance(viewer, ToolWindow) and viewer is not window and viewer.parent() is None
     assert not any(
@@ -130,7 +131,7 @@ def test_the_viewer_opens_as_its_own_window(window, qtbot, monkeypatch) -> None:
     assert panel.views.currentWidget() is panel.empty  # no structures yet
     assert not panel.empty.findChildren(QPushButton)  # an empty workspace: File ▸ Open…
     # brought forward, not a second one
-    assert tool.open_viewer(viewer_context(window)) is panel
+    assert open_viewer(viewer_context(window)) is panel
 
 
 def test_the_status_strip_reaches_across_the_viewers_foot(window, qtbot, monkeypatch) -> None:
@@ -146,7 +147,7 @@ def test_the_status_strip_reaches_across_the_viewers_foot(window, qtbot, monkeyp
     window.show()
     qtbot.waitExposed(window)
     ctx = viewer_context(window)
-    panel = tool.open_viewer(ctx)
+    panel = open_viewer(ctx)
     viewer = panel.window()
     assert viewer.statusBar() is panel.status
     report = QLabel("Prepared")
@@ -169,8 +170,8 @@ def test_the_viewer_menus_open_and_fetch(window, monkeypatch) -> None:
     from chemsuite.apps.viewer.commands import session_files
 
     monkeypatch.setattr(session_files, "open_files", lambda ctx: calls.append("open"))
-    monkeypatch.setattr(tool, "fetch_from_pdb", lambda ctx: calls.append("fetch"))
-    panel = tool.open_viewer(viewer_context(window))
+    monkeypatch.setattr(structures, "fetch_from_pdb", lambda ctx: calls.append("fetch"))
+    panel = open_viewer(viewer_context(window))
     file_menu = menu_of(panel, "File")
     titles = [a.text() for a in file_menu.actions() if a.text()]
     assert titles == ["New", "Open…", "Open Recent", "Fetch Structure…", "Open Map…", "Fetch Map…",
@@ -210,7 +211,7 @@ def test_opening_adds_the_protein_but_not_its_ligands(opened, qtbot) -> None:
 def test_a_ligand_the_file_does_not_define_comes_from_the_ccd_once(window, qtbot, network):
     ctx = viewer_context(window)
     for _ in range(2):
-        job = tool.open_protein(ctx, [str(DATA / "1ppb.cif.gz")])
+        job = structures.open_protein(ctx, [str(DATA / "1ppb.cif.gz")])
         qtbot.waitUntil(lambda job=job: not job.running, timeout=30_000)
     wait(qtbot, to_table.extract_ligands(ctx))
     table = window.workspace.table
@@ -228,7 +229,7 @@ def test_a_guessed_ligand_is_marked_in_the_tree(window, qtbot, tmp_path, monkeyp
     policy = tmp_path / "policy.json"
     policy.write_text(json.dumps({"network_allowed": False}))
     monkeypatch.setenv(POLICY_ENV, str(policy))
-    job = tool.open_protein(viewer_context(window), [str(DATA / "1ppb.cif.gz")])
+    job = structures.open_protein(viewer_context(window), [str(DATA / "1ppb.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     table = window.workspace.table
     assert "Ligand" not in table  # loading leaves the table alone
@@ -241,7 +242,7 @@ def test_a_guessed_ligand_is_marked_in_the_tree(window, qtbot, tmp_path, monkeyp
 
 
 def test_a_second_copy_gets_its_own_id(opened, qtbot) -> None:
-    job = tool.open_protein(viewer_context(opened), [str(DATA / "1atp.cif.gz")])
+    job = structures.open_protein(viewer_context(opened), [str(DATA / "1atp.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     assert list(viewer_context(opened).store.assets) == ["1ATP", "1ATP-2"]
 
@@ -249,10 +250,10 @@ def test_a_second_copy_gets_its_own_id(opened, qtbot) -> None:
 def test_an_unreadable_file_says_why(window, qtbot, tmp_path) -> None:
     bad = tmp_path / "broken.pdb"
     bad.write_text("not a protein\n")
-    job = tool.open_protein(viewer_context(window), [str(bad)])
+    job = structures.open_protein(viewer_context(window), [str(bad)])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     assert "Could not read broken.pdb" not in window.statusBar().currentMessage()
-    viewer = tool.open_viewer(viewer_context(window))  # the viewer's news waited for it
+    viewer = open_viewer(viewer_context(window))  # the viewer's news waited for it
     assert "Could not read broken.pdb" in viewer.status.text()
     assert not viewer_context(window).store.assets
 
@@ -270,7 +271,7 @@ def test_the_current_row_focuses_its_ligand(with_rows) -> None:
 def test_the_editor_opens_at_its_narrowest_beside_the_viewer(opened, qtbot) -> None:
     from chemsuite.apps.viewer.ui.editor import PANE_WIDTH
 
-    editor = tool.show_editor(viewer_context(opened))
+    editor = open_panes.show_editor(viewer_context(opened))
     window = editor.window()
     window.resize(1500, 900)
     qtbot.wait(50)
@@ -296,7 +297,7 @@ def test_an_edit_leaves_a_focused_residue_in_focus(with_rows) -> None:
 def test_extract_ligands_fills_in_proteins_without_rows(with_rows, qtbot) -> None:
     ctx = viewer_context(with_rows)
     assert to_table.extract_ligands(ctx) is None  # 1ATP has its row already
-    viewer = tool.open_viewer(viewer_context(with_rows))
+    viewer = open_viewer(viewer_context(with_rows))
     assert viewer.status.text() == "No new ligands to add"
     # the rows added before are the table's news too
     assert with_rows.statusBar().currentMessage() == "Added 1 ligand row"
@@ -399,7 +400,7 @@ def test_the_viewer_reopens_from_its_saved_state(opened, qtbot) -> None:
     panel = viewer_context(opened).find_panel("protein")
     panel.session.select_text("chain I")
     panel.session.save_selection("peptide")
-    again = tool.open_viewer(viewer_context(opened), panel.state())
+    again = open_viewer(viewer_context(opened), panel.state())
     assert again is not panel and again.session.named == panel.session.named
 
 
@@ -413,7 +414,7 @@ def _with_opener(fetch_bytes, opener):
 
 def test_a_second_protein_adds_to_the_ligand_column(with_rows, qtbot) -> None:
     opened = with_rows
-    job = tool.open_protein(viewer_context(opened), [str(DATA / "3htb.cif.gz")])
+    job = structures.open_protein(viewer_context(opened), [str(DATA / "3htb.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     wait(qtbot, to_table.extract_ligands(viewer_context(opened)))
     table = opened.workspace.table
@@ -469,7 +470,7 @@ def test_a_row_whose_ligand_moved_shows_as_a_pose(with_rows, qtbot) -> None:
     ToolContext(opened).set_current_oid(atp)
     assert session.pose is not None
     # not saved: the current row brings it back when the viewer reopens
-    again = tool.open_viewer(viewer_context(with_rows), panel.state())
+    again = open_viewer(viewer_context(with_rows), panel.state())
     assert "pose" not in str(panel.state()) and again.session.pose is not None
     # back where the file has it: the residue itself is focused again
     table.undo()
@@ -488,10 +489,10 @@ def test_the_panels_menu_opens_and_closes_the_viewers_panes(opened, qtbot) -> No
     assert not pane("Restraints").isChecked()
     pane("Restraints").trigger()
     assert pane("Restraints").isChecked()
-    assert viewer_context(opened).find_panel(tool.RESTRAINTS_ID) is not None
+    assert viewer_context(opened).find_panel(open_panes.RESTRAINTS_ID) is not None
     pane("Restraints").trigger()
     qtbot.waitUntil(lambda: not pane("Restraints").isChecked())  # its dock is deleted later
-    assert viewer_context(opened).find_panel(tool.RESTRAINTS_ID) is None
+    assert viewer_context(opened).find_panel(open_panes.RESTRAINTS_ID) is None
 
 
 def test_opening_panes_leaves_the_panels_menu_open(opened, qtbot) -> None:
@@ -500,12 +501,15 @@ def test_opening_panes_leaves_the_panels_menu_open(opened, qtbot) -> None:
     ctx = viewer_context(opened)
     opened.show()
     menu = menus.opened(ctx.find_panel("protein"), "View", "Panels")
-    for title, tool_id in (("Restraints", tool.RESTRAINTS_ID), ("Surfaces", tool.SURFACES_ID)):
+    for title, tool_id in (
+        ("Restraints", open_panes.RESTRAINTS_ID),
+        ("Surfaces", open_panes.SURFACES_ID),
+    ):
         menus.click(qtbot, menu, title)
         qtbot.wait(50)  # the dock is laid out and takes the focus
         assert menu.isVisible() and ctx.find_panel(tool_id, front=False) is not None
     menus.click(qtbot, menu, "Restraints")
-    qtbot.waitUntil(lambda: ctx.find_panel(tool.RESTRAINTS_ID, front=False) is None)
+    qtbot.waitUntil(lambda: ctx.find_panel(open_panes.RESTRAINTS_ID, front=False) is None)
     assert menu.isVisible()
     menu.close()
 
@@ -516,26 +520,26 @@ def test_the_surfaces_pane_opens_docked_and_reopens_with_the_document(opened, qt
     ctx = viewer_context(opened)
     panel = ctx.find_panel("protein")
     next(a for a in menu_of(panel, "Display").actions() if a.text() == "Surfaces").trigger()
-    pane = ctx.find_panel(tool.SURFACES_ID)
-    assert tool.show_surfaces(ctx) is pane  # one pane, brought forward
+    pane = ctx.find_panel(open_panes.SURFACES_ID)
+    assert open_panes.show_surfaces(ctx) is pane  # one pane, brought forward
     kept = surfaces.of_chain(panel.session, "1ATP", 1)
     assert pane.rows.topLevelItemCount() == 1
     pane.choose([kept.key])
     pane.frame()
-    panes.restore(ctx, tool.SURFACES_ID, pane.state())
-    assert ctx.find_panel(tool.SURFACES_ID) is pane
+    panes.restore(ctx, open_panes.SURFACES_ID, pane.state())
+    assert ctx.find_panel(open_panes.SURFACES_ID) is pane
 
 
 def test_a_docked_pane_starts_and_ends_where_the_view_does(opened, qtbot) -> None:
     from PySide6.QtCore import QPoint
 
     ctx = viewer_context(opened)
-    viewer = ctx.find_panel(tool.TOOL_ID)
+    viewer = ctx.find_panel(TOOL_ID)
     window = viewer.window()
     window.resize(1200, 800)
     window.show()
-    tool.show_restraints(ctx)
-    pane = ctx.find_panel(tool.RESTRAINTS_ID)
+    open_panes.show_restraints(ctx)
+    pane = ctx.find_panel(open_panes.RESTRAINTS_ID)
 
     def rows(widget) -> tuple[int, int]:
         top = widget.mapTo(window, QPoint(0, 0)).y()
@@ -557,7 +561,7 @@ def test_closed_panes_open_again_from_the_panels_menu(opened, qtbot) -> None:
     from chemsuite.apps.viewer.workspace.reports import PrepareReport
 
     ctx = viewer_context(opened)
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     workspace.add_docked(DockedPoses("1ATP", (Pose("a", 1, -7.0, 0.0, 0.0, ""),)))
     workspace.set_report(PrepareReport("1ATP", ()))
     workspace.md_runs.add(MdRunRecord("run-1", "1ATP", "", status=DONE))
@@ -565,8 +569,11 @@ def test_closed_panes_open_again_from_the_panels_menu(opened, qtbot) -> None:
     def pane(title: str):
         return next(p for p in panes.panes(ctx) if p.title == title)
 
-    for title, tool_id in (("Poses", tool.POSES_ID), ("Preparation Report", tool.PREPARE_ID),
-                           ("Trajectory Analysis", tool.TRAJECTORY_ID)):  # fmt: skip
+    for title, tool_id in (
+        ("Poses", open_panes.POSES_ID),
+        ("Preparation Report", open_panes.PREPARE_ID),
+        ("Trajectory Analysis", open_panes.TRAJECTORY_ID),
+    ):
         for _ in range(2):  # opened, closed, and opened once more
             assert pane(title).available and not pane(title).open
             pane(title).toggle()
@@ -574,7 +581,7 @@ def test_closed_panes_open_again_from_the_panels_menu(opened, qtbot) -> None:
             pane(title).toggle()
             qtbot.waitUntil(lambda t=title: not pane(t).open)
         pane(title).toggle()
-    assert ctx.find_panel(tool.POSES_ID).run.protein == "1ATP"
+    assert ctx.find_panel(open_panes.POSES_ID).run.protein == "1ATP"
     ctx.find_panel("protein").window().close()
     qtbot.waitUntil(lambda: ctx.find_panel("protein") is None)
     workspace.session().select_text("ligand")  # no menu of the closed window is filled
@@ -624,12 +631,12 @@ def test_removing_a_protein_asks_about_its_rows(with_rows, qtbot, monkeypatch) -
         asked.append((name, count))
         return answer[0]
 
-    monkeypatch.setattr(tool, "_ask_rows", ask)
+    monkeypatch.setattr(structures, "_ask_rows", ask)
     atp = int(table.oids[-1])
     ToolContext(opened).set_current_oid(atp)
-    assert not tool.remove_protein(ctx, "1ATP")  # canceled
+    assert not structures.remove_protein(ctx, "1ATP")  # canceled
     assert asked == [("1ATP", 1)] and "1ATP" in ctx.store.assets
-    answer[0] = tool.DELETE_ROWS
+    answer[0] = structures.DELETE_ROWS
     panel.tree.removeRequested.emit("1ATP")  # the list's Delete…
     assert not ctx.store.assets and atp not in table.oids and not panel.session.displays
     assert panel.session.focused is None
@@ -637,15 +644,15 @@ def test_removing_a_protein_asks_about_its_rows(with_rows, qtbot, monkeypatch) -
     assert "1ATP" in ctx.store.assets and atp not in table.oids
     assert table.undo() == "Delete 1ATP" and atp in table.oids
     # keeping the rows: the viewer says the row's protein is gone
-    answer[0] = tool.KEEP_ROWS
+    answer[0] = structures.KEEP_ROWS
     panel.tree.setCurrentItem(panel.tree.topLevelItem(0))
     qtbot.keyClick(panel.tree, Qt.Key.Key_Delete)
     assert not ctx.store.assets and atp in table.oids
     ToolContext(opened).set_current_oid(atp)
     assert panel.status.text() == "Structure 1ATP is not in this document"
     ctx.store.undo()
-    assert tool.remove_protein(ctx, "1ATP", tool.KEEP_ROWS) and len(asked) == 3
-    assert not tool.remove_protein(ctx, "1ATP")  # not there any more
+    assert structures.remove_protein(ctx, "1ATP", structures.KEEP_ROWS) and len(asked) == 3
+    assert not structures.remove_protein(ctx, "1ATP")  # not there any more
 
 
 def test_copied_rows_are_linked_to_the_same_session(with_rows, tmp_path) -> None:
@@ -669,7 +676,7 @@ def test_copied_rows_are_linked_to_the_same_session(with_rows, tmp_path) -> None
 def test_copying_two_proteins_makes_one_file(opened, qtbot) -> None:
     from chemsuite.apps.viewer.structure import io
 
-    job = tool.open_protein(viewer_context(opened), [str(DATA / "1atp.cif.gz")])
+    job = structures.open_protein(viewer_context(opened), [str(DATA / "1atp.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     panel = viewer_context(opened).find_panel("protein")
     panel.session.select_text("polymer")
@@ -695,7 +702,7 @@ def test_save_writes_the_shown_structures_as_one(opened, qtbot, tmp_path) -> Non
     from chemsuite.apps.viewer.structure import io
     from chemsuite.apps.viewer.ui.menubar import save_structures
 
-    job = tool.open_protein(viewer_context(opened), [str(DATA / "1atp.cif.gz")])
+    job = structures.open_protein(viewer_context(opened), [str(DATA / "1atp.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     panel = viewer_context(opened).find_panel("protein")
     one = panel.session.display("1ATP").structure.n_atoms
@@ -741,7 +748,7 @@ def test_a_closed_viewers_menus_stop_listening_to_the_session(opened, qtbot) -> 
     panel = ctx.find_panel("protein")
     panel.window().close()
     qtbot.waitUntil(lambda: ctx.find_panel("protein") is None, timeout=5_000)
-    assert tool.remove_protein(ctx, "1ATP", tool.KEEP_ROWS)  # fires proteinsChanged
+    assert structures.remove_protein(ctx, "1ATP", structures.KEEP_ROWS)  # fires proteinsChanged
     assert "1ATP" not in viewer_context(opened).store.assets
 
 

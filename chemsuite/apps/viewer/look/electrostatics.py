@@ -213,17 +213,17 @@ def _from_table(structure: Structure, atoms: list[int], variant: str, out: np.nd
 
 
 def _gasteiger(structure: Structure, residue: int, active: np.ndarray, out: np.ndarray) -> None:
-    from ..chem import ligands
+    from ..ligands import molecules
 
     span = structure.atoms_of(residue)
     prepared = bool((structure.element[span] == 1).any())
     try:
         try:  # a prepared ligand in the protomer Prepare chose, its hydrogens explicit
             if not prepared:
-                raise ligands.FormError("no hydrogens")
-            mol = ligands.prepared_form(structure, residue).mol
-        except ligands.FormError:
-            mol = ligands.to_mol(structure, residue, active=active).mol
+                raise molecules.FormError("no hydrogens")
+            mol = molecules.prepared_form(structure, residue).mol
+        except molecules.FormError:
+            mol = molecules.to_mol(structure, residue, active=active).mol
         with rdBase.BlockLogs():
             AllChem.ComputeGasteigerCharges(mol)
     except (ValueError, RuntimeError, Chem.MolSanitizeException):

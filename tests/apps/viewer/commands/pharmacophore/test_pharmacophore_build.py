@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.commands import tool
+from chemsuite.apps.viewer.commands import structures
 from chemsuite.apps.viewer.commands.context import ViewerContext
 from chemsuite.apps.viewer.commands.pharmacophore import pharmacophore
 from chemsuite.apps.viewer.commands.pharmacophore.pharmacophore_dialog import (
@@ -31,6 +31,7 @@ from chemsuite.apps.viewer.commands.pharmacophore.pharmacophore_dialog import (
     SELECTION,
     PharmacophoreDialog,
 )
+from chemsuite.apps.viewer.commands.window import macromolecule_workspace
 from chemsuite.chem.pharmacophore import model as m
 from tests.both_apps import viewer_context
 from tests.gui import gui
@@ -46,9 +47,9 @@ def pocket(window, qtbot, monkeypatch):
 
     monkeypatch.setattr(graphics, "_problem", None)
     ctx = viewer_context(window)
-    job = tool.open_protein(ctx, [str(DATA / "3htb.cif.gz")])
+    job = structures.open_protein(ctx, [str(DATA / "3htb.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
-    session = tool.macromolecule_workspace(ctx).session()
+    session = macromolecule_workspace(ctx).session()
     shown = session.display("3HTB")
     s = shown.structure
     (residue,) = np.flatnonzero(s.res_name == "JZ4")[:1]  # res_name is per residue
@@ -82,7 +83,7 @@ def test_the_pocket_builds_the_interactions_with_their_exclusion_volumes(pocket,
     dialog = _dialog(pocket, POCKET)
     dialog.radius.setValue(0.8)
     _ran(dialog, qtbot)
-    store = tool.macromolecule_workspace(pocket).pharmacophores
+    store = macromolecule_workspace(pocket).pharmacophores
     (kept,) = tuple(store)
     assert kept.protein == "3HTB"
     assert kept.hypothesis.made == m.FROM_RECEPTOR
@@ -96,7 +97,7 @@ def test_the_pocket_can_be_built_without_exclusion_volumes(pocket, qtbot) -> Non
     dialog = _dialog(pocket, POCKET)
     dialog.exclusions.setChecked(False)
     _ran(dialog, qtbot)
-    (kept,) = tuple(tool.macromolecule_workspace(pocket).pharmacophores)
+    (kept,) = tuple(macromolecule_workspace(pocket).pharmacophores)
     assert kept.hypothesis.exclusions == ()
 
 
@@ -105,13 +106,13 @@ def test_the_ligand_alone_builds_everything_it_could_do_and_no_walls(pocket, qtb
     assert dialog.problem() == ""
     assert dialog.name.text().endswith(" ligand")
     _ran(dialog, qtbot)
-    (kept,) = tuple(tool.macromolecule_workspace(pocket).pharmacophores)
+    (kept,) = tuple(macromolecule_workspace(pocket).pharmacophores)
     assert kept.hypothesis.made == m.FROM_LIGAND
     assert kept.hypothesis.features and kept.hypothesis.exclusions == ()
 
 
 def test_the_selection_builds_only_the_part_that_is_picked(pocket, qtbot) -> None:
-    session = tool.macromolecule_workspace(pocket).session()
+    session = macromolecule_workspace(pocket).session()
     dialog = _dialog(pocket, SELECTION)
     assert dialog.problem() == "Select the atoms the features sit on"
     shown = session.display("3HTB")
@@ -121,7 +122,7 @@ def test_the_selection_builds_only_the_part_that_is_picked(pocket, qtbot) -> Non
     session.select({"3HTB": ring})
     assert dialog.problem() == ""  # the dialog follows the viewer while it is open
     _ran(dialog, qtbot)
-    (kept,) = tuple(tool.macromolecule_workspace(pocket).pharmacophores)
+    (kept,) = tuple(macromolecule_workspace(pocket).pharmacophores)
     assert kept.hypothesis.made == m.FROM_SELECTION
     kinds = {one.kind for one in kept.hypothesis.features}
     # what the one oxygen carries, and nothing of the ring or the propyl it was not picked with
@@ -142,7 +143,7 @@ def test_the_dialog_says_what_is_missing_rather_than_building_nothing(window, mo
 
 
 def test_an_unfocused_pocket_has_no_ligand_in_hand(pocket) -> None:
-    session = tool.macromolecule_workspace(pocket).session()
+    session = macromolecule_workspace(pocket).session()
     session.clear_focus()
     held = pharmacophore.pocket(pocket)
     assert isinstance(held, str) and "Focus a ligand" in held
@@ -167,7 +168,7 @@ def test_closing_the_dialog_unhooks_it_from_the_session(pocket) -> None:
     assert dialog._stops
     dialog.done(0)
     assert dialog._stops == []
-    tool.macromolecule_workspace(pocket).session().selectionChanged.emit()  # nothing listening
+    macromolecule_workspace(pocket).session().selectionChanged.emit()  # nothing listening
 
 
 def test_the_row_showing_its_own_3d_ligand_is_the_ligand_in_hand(pocket, qtbot) -> None:
@@ -175,13 +176,13 @@ def test_the_row_showing_its_own_3d_ligand_is_the_ligand_in_hand(pocket, qtbot) 
     kept with the protein it is drawn in."""
     from rdkit import Chem
 
-    from chemsuite.apps.viewer.chem import ligands
+    from chemsuite.apps.viewer.ligands import molecules
     from chemsuite.bridge.columns import LIGAND_COLUMN, PROTEIN_COLUMN
 
-    session = tool.macromolecule_workspace(pocket).session()
+    session = macromolecule_workspace(pocket).session()
     s = session.display("3HTB").structure
     (residue,) = np.flatnonzero(s.res_name == "JZ4")[:1]
-    mol = ligands.to_mol(s, int(residue)).mol  # the crystal ligand, as a row's own pose
+    mol = molecules.to_mol(s, int(residue)).mol  # the crystal ligand, as a row's own pose
     pocket.bridge.add_rows({"Name": ["propylphenol"], PROTEIN_COLUMN: ["3HTB"],
                             LIGAND_COLUMN: [Chem.MolToMolBlock(mol)]}, "Add",
                            structures=(LIGAND_COLUMN,))  # fmt: skip
@@ -194,7 +195,7 @@ def test_the_row_showing_its_own_3d_ligand_is_the_ligand_in_hand(pocket, qtbot) 
     dialog = _dialog(pocket, POCKET)
     assert dialog.problem() == ""
     _ran(dialog, qtbot)
-    (kept,) = tuple(tool.macromolecule_workspace(pocket).pharmacophores)
+    (kept,) = tuple(macromolecule_workspace(pocket).pharmacophores)
     assert kept.protein == "3HTB" and kept.hypothesis.features
     drawn = np.array([one.center for one in kept.hypothesis.features])
     posed = np.array(mol.GetConformer().GetPositions())
@@ -218,7 +219,7 @@ def test_the_options_are_the_pockets_so_a_ligand_build_hides_them(pocket) -> Non
 
 def test_picking_a_ligands_atoms_is_enough_without_focusing_it(pocket, qtbot) -> None:
     """Choosing what the features sit on is itself a way of saying which ligand is meant."""
-    session = tool.macromolecule_workspace(pocket).session()
+    session = macromolecule_workspace(pocket).session()
     s = session.display("3HTB").structure
     session.clear_focus()
     assert isinstance(pharmacophore.pocket(pocket), str)
@@ -230,7 +231,7 @@ def test_picking_a_ligands_atoms_is_enough_without_focusing_it(pocket, qtbot) ->
     dialog = _dialog(pocket, SELECTION)
     assert dialog.problem() == ""
     _ran(dialog, qtbot)
-    (kept,) = tuple(tool.macromolecule_workspace(pocket).pharmacophores)
+    (kept,) = tuple(macromolecule_workspace(pocket).pharmacophores)
     assert kept.hypothesis.made == m.FROM_SELECTION and kept.hypothesis.features
 
 
@@ -240,7 +241,7 @@ def test_a_pharmacophore_with_an_edited_feature_survives_being_saved(pocket, qtb
     from chemsuite.apps.viewer.workspace.pharmacophores import Kept
 
     _ran(_dialog(pocket, POCKET), qtbot)
-    store = tool.macromolecule_workspace(pocket).pharmacophores
+    store = macromolecule_workspace(pocket).pharmacophores
     (kept,) = tuple(store)
     (directed,) = [
         index for index, one in enumerate(kept.hypothesis.features) if one.direction is not None

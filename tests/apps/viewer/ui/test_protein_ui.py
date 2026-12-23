@@ -24,7 +24,7 @@ import numpy as np
 import pytest
 from PySide6.QtCore import QObject, QPoint, Qt, Signal
 
-from chemsuite.apps.viewer.chem import interactions as contacts
+from chemsuite.apps.viewer.ligands import interactions as contacts
 from chemsuite.apps.viewer.look import scene
 from chemsuite.apps.viewer.structure import io, store
 from chemsuite.apps.viewer.structure.model import Structure
@@ -891,7 +891,7 @@ def test_show_strength_puts_collars_on_the_interaction_lines(panel) -> None:
 
 
 def test_view_interaction_types_hides_a_kind(panel) -> None:
-    from chemsuite.apps.viewer.chem import interactions as it
+    from chemsuite.apps.viewer.ligands import interactions as it
 
     session = panel.session
     session.show_interactions()

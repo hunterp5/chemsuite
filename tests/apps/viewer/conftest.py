@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pytest
 
-from chemsuite.apps.viewer.chem import ligands
+from chemsuite.apps.viewer.ligands import molecules
 from chemsuite.apps.viewer.structure import components, io
 from chemsuite.apps.viewer.structure.model import Structure
 
@@ -31,7 +31,7 @@ DATA = Path(__file__).resolve().parents[2] / "data" / "protein"
 
 
 def only_ligand(s: Structure) -> int:
-    (residue,) = ligands.ligand_residues(s)
+    (residue,) = molecules.ligand_residues(s)
     return int(residue)
 
 

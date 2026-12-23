@@ -20,7 +20,7 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtWidgets import QCheckBox, QComboBox, QVBoxLayout, QWidget
 
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.chem.torsions.batch import FIRST, LEAST, StrainResults, grade_cells
 from chemsuite.core.wording import plural

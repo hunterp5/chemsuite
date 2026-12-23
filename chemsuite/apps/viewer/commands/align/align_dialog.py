@@ -39,7 +39,7 @@ from chemsuite.ui.widgets.dialogs import ToolDialog
 
 from ..context import ViewerContext
 from ..prepare.prepare_dialog import proteins, structure_of
-from ..tool import dialog_parent, macromolecule_workspace, say
+from ..window import dialog_parent, macromolecule_workspace, say
 from .superpose import chain_named, protein_chains
 
 _ROLE = Qt.ItemDataRole.UserRole
@@ -210,7 +210,7 @@ def show_alignment(ctx: ViewerContext, id: str) -> None:
     """Show kept alignment *id* in the viewer's Sequence window, when the viewer is open."""
     from chemsuite.apps.viewer.ui.panel import MacromoleculePanel
 
-    from ..tool import TOOL_ID
+    from ..window import TOOL_ID
 
     panel = ctx.find_panel(TOOL_ID)
     if isinstance(panel, MacromoleculePanel):

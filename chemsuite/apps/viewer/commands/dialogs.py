@@ -42,7 +42,7 @@ FIELDS = {
 
 class FetchDialog(ToolDialog):
     def __init__(self, ctx: ViewerContext) -> None:
-        from .tool import dialog_parent
+        from .window import dialog_parent
 
         super().__init__(dialog_parent(ctx), "Fetch Structure", guide="macromolecules")
         self.ctx = ctx
@@ -84,7 +84,8 @@ class FetchDialog(ToolDialog):
 def fetch(ctx: ViewerContext, code: str, source: str = pdb.RCSB):
     """Download *code* from *source* in the background and add it (a message says what went
     wrong)."""
-    from .tool import add_protein, ligand_work, say
+    from .structures import add_protein, ligand_work
+    from .window import say
 
     rows_of = ligand_work(ctx)
 

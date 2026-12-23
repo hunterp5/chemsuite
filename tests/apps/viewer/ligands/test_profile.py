@@ -20,7 +20,7 @@ from __future__ import annotations
 import pytest
 from rdkit import Chem
 
-from chemsuite.apps.viewer.chem import interactions, ligands, profile
+from chemsuite.apps.viewer.ligands import interactions, molecules, profile
 from chemsuite.core.jobs import Canceled, CancelToken
 
 from .test_poses import moved
@@ -28,8 +28,8 @@ from .test_poses import moved
 
 def row_of(structure, smiles: str = "") -> profile.Row:
     """A ligand row as Ligands to Table writes it: the ligand read back from its molfile."""
-    residue = ligands.row_residues(structure)[0]
-    mol = Chem.MolFromMolBlock(Chem.MolToMolBlock(ligands.to_mol(structure, residue).mol))
+    residue = molecules.row_residues(structure)[0]
+    mol = Chem.MolFromMolBlock(Chem.MolToMolBlock(molecules.to_mol(structure, residue).mol))
     return profile.Row(structure, structure.residue_label(residue), mol, smiles)
 
 

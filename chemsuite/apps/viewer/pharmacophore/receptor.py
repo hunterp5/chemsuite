@@ -20,7 +20,7 @@ This is **interaction-only**, which is the difference from CDPKit's
 where the complex shows an interaction, not for every acceptor the ligand happens to carry. It is
 what a chemist draws in a pocket, and what LigandScout's structure-based mode produces.
 
-Every interaction ``apps/viewer/chem/interactions.find`` reports becomes a feature on the
+Every interaction ``apps/viewer/ligands/interactions.find`` reports becomes a feature on the
 **ligand** side, placed on the ligand's atom (a ring's center for the π interactions) and directed
 at the partner:
 
@@ -50,7 +50,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.spatial import cKDTree
 
-from chemsuite.apps.viewer.chem import interactions, ligands
+from chemsuite.apps.viewer.ligands import interactions, molecules
 from chemsuite.apps.viewer.structure.model import AMINO, WATER, Structure
 from chemsuite.chem.pharmacophore import perceive
 from chemsuite.chem.pharmacophore.model import (
@@ -166,7 +166,7 @@ def _own_features(
     lumped center, not that carbon, which is where perception would look for it.
     """
     try:
-        mol = ligands.to_mol(
+        mol = molecules.to_mol(
             s, residue, smiles=(smiles or {}).get(residue), active=active, model=model
         ).mol
     except (ValueError, RuntimeError):

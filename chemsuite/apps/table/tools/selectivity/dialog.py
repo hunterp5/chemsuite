@@ -28,7 +28,7 @@ from chemsuite.apps.table.analysis.selectivity import (
     selectivity,
     selectivity_name,
 )
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.apps.table.plotdata.data import number_columns, numbers
 from chemsuite.core.wording import plural

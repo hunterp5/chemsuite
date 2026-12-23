@@ -189,7 +189,7 @@ refits, with undo.
   - Points (unit), Fixed.
 - `ToolContext.open_table` gains `parts=` (to seed the new `Workspace`'s extras, so the
   settings arrive as a `document_part`) and `tools=` (tool ids to open in the new window).
-  These are small changes in `apps/table/document/tools.py` and `main_window.open_table`.
+  These are small changes in `apps/table/document/tool_api.py` and `main_window.open_table`.
 - `docs/USER_GUIDE.md`: a Dose-Response section, in the same commit.
 
 ### E3: the review panel, Analyze ▸ Dose-Response ▸ Review Curves

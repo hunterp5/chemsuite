@@ -22,7 +22,7 @@ import pytest
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
-from chemsuite.apps.viewer.chem import poses
+from chemsuite.apps.viewer.ligands import poses
 from chemsuite.apps.viewer.look import colors, scene
 from chemsuite.apps.viewer.look.pick import ScreenPicker
 from chemsuite.apps.viewer.structure.model import ION, LIGAND, WATER, Structure

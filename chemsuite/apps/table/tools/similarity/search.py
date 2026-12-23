@@ -42,7 +42,7 @@ from PySide6.QtWidgets import (
 )
 
 from chemsuite.apps.table.analysis.fingerprints import cache_for
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn, StructureColumn
 from chemsuite.apps.table.similarity import model as sm
 from chemsuite.apps.table.similarity.fusion import ranking

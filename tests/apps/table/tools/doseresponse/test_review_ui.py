@@ -55,14 +55,14 @@ def results(window):
     window._install(Workspace(table, extras={PART_KEY: dict(SAVED)}))
     window.resize(1000, 700)
     window.show()
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     ToolContext(window).set_current_oid(int(table.oids[0]))
     return window
 
 
 def a_pane(window):
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.doseresponse.review import open_review
 
     pane = open_review(ToolContext(window))
@@ -156,7 +156,7 @@ def test_the_pane_reopens_with_the_document(results, qtbot, tmp_path) -> None:
 
 
 def test_a_table_without_points_says_so(window) -> None:
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.doseresponse.review import open_review
 
     assert open_review(ToolContext(window)) is None
@@ -164,7 +164,7 @@ def test_a_table_without_points_says_so(window) -> None:
 
 
 def test_fit_curves_opens_the_pane_on_the_first_curve(window, qtbot) -> None:
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.doseresponse.results import PART_KEY, result_table
 
     points = [compound(v, i) for i, v in enumerate(TRUTH.values())]
@@ -181,7 +181,7 @@ def test_fit_curves_opens_the_pane_on_the_first_curve(window, qtbot) -> None:
 
 
 def test_a_refit_keeps_the_pane_on_its_compound_in_a_sorted_table(results, qtbot) -> None:
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     ctx = ToolContext(results)
     results.workspace.table.set_sort([("IC50 (µM)", True)])  # D (0.91 µM) before B (1.97 µM)

@@ -55,7 +55,7 @@ from rdkit.Chem.MolStandardize import rdMolStandardize
 from chemsuite.chem.ionization.unipka import ranges
 from chemsuite.core.jobs import CancelToken, check
 
-from ..chem import ligands
+from ..ligands import molecules
 from ..structure.components import CcdCache
 from ..structure.model import LIGAND, Structure
 from . import acids, sites
@@ -106,7 +106,7 @@ def find(
         if r in skip:
             continue
         try:
-            ligand = ligands.to_mol(s, r, ccd=ccd, cancel=cancel)
+            ligand = molecules.to_mol(s, r, ccd=ccd, cancel=cancel)
         except (ValueError, RuntimeError):
             continue  # hydrogens.py has said why
         if ligand.guessed:

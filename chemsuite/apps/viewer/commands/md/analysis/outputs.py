@@ -168,7 +168,7 @@ def _color(session_, protein: str, results: engine.Results) -> list[str]:
 
 
 def _session(ctx: ViewerContext):
-    from ...tool import macromolecule_workspace
+    from ...window import macromolecule_workspace
 
     return macromolecule_workspace(ctx).session()
 

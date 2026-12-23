@@ -29,7 +29,7 @@ from chemsuite.ui.shell.jobs import QUICK
 from chemsuite.ui.widgets.dialogs import Segmented, ToolDialog
 
 from ..context import ViewerContext
-from ..tool import dialog_parent, macromolecule_workspace, say
+from ..window import dialog_parent, macromolecule_workspace, say
 from . import pharmacophore
 
 #: what the hypothesis is built from

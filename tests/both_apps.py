@@ -29,7 +29,7 @@ _viewers: list = []
 def viewer_context(window):
     """The Protein Viewer beside the document in *window*: hosted as in its own program, and
     joined to the table by the messages the two programs send, all in this one."""
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.protein.table_host import linked_session
     from chemsuite.apps.viewer.commands.door import HostLigands
     from chemsuite.apps.viewer.commands.viewer_host import ViewerHost

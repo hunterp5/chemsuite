@@ -29,7 +29,7 @@ Polymer residues are built from their templates (:mod:`.templates`):
   thiolate); a His on a metal keeps its hydrogen on the other ring N.
 
 Ligands, additives and glycans get hydrogens from RDKit (``AddHs(addCoords=True)``) on the
-molecule :func:`~chemsuite.apps.viewer.chem.ligands.to_mol` builds, so their state is the
+molecule :func:`~chemsuite.apps.viewer.ligands.molecules.to_mol` builds, so their state is the
 one their component defines, except that every phosphorus OH and every sulfonyl OH lose
 their proton (:mod:`.acids`): a component draws ADP at net charge 0. Waters and ions get
 none. A residue that already has hydrogens is left as it is. Flips, rotor angles and other
@@ -50,7 +50,7 @@ from scipy.spatial import cKDTree
 
 from chemsuite.core.jobs import CancelToken, check
 
-from ..chem import ligands
+from ..ligands import molecules
 from ..structure import edit
 from ..structure.components import CcdCache
 from ..structure.model import AMINO, ION, NUCLEIC, WATER, Structure
@@ -316,14 +316,14 @@ class _Plan:
     def from_rdkit(self, r: int) -> None:
         s = self.s
         try:
-            first = ligands.to_mol(s, r, active=self.active, ccd=self.ccd, cancel=self.cancel)
+            first = molecules.to_mol(s, r, active=self.active, ccd=self.ccd, cancel=self.cancel)
         except (ValueError, RuntimeError) as error:
             self.notes.append(Note(r, f"No hydrogens: {error}"))
             return
         if first.guessed:
             self.notes.append(Note(r, "Bond orders guessed from the geometry"))
         mols = [first.mol] + [
-            ligands.to_mol(s, r, active=self.active, model=k, ccd=self.ccd).mol
+            molecules.to_mol(s, r, active=self.active, model=k, ccd=self.ccd).mol
             for k in range(1, s.n_models)
         ]
         lookup = s.index_of_uid

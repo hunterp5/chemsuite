@@ -32,7 +32,7 @@ pytestmark = gui
 
 def a_dialog(window, qtbot, curve: Desirability | None = None):
     """The dialog on the window fixture's table (ID, pIC50), with one row ready."""
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.mpo.dialog import MpoDialog
 
     dialog = MpoDialog(ToolContext(window))

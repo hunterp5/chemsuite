@@ -153,7 +153,7 @@ class TextExportDialog(ToolDialog):
     the structure column and the column of names."""
 
     def __init__(self, window: MainWindow, path: Path, rows: str) -> None:
-        from .tools import ToolContext
+        from .tool_api import ToolContext
 
         super().__init__(window, f"Export {path.name}", guide="saving")
         self.window_, self.path, self.rows = window, path, rows

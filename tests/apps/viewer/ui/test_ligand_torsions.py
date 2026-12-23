@@ -171,11 +171,11 @@ def test_the_mode_and_the_bond_picked_are_kept_with_the_view(panel, qtbot) -> No
 def test_a_pose_gets_collars_and_the_ligand_faded_behind_it_none(panel) -> None:
     from rdkit import Chem
 
-    from chemsuite.apps.viewer.chem import ligands
+    from chemsuite.apps.viewer.ligands import molecules
 
     s = panel.session.display("3BE2").structure
-    (residue,) = ligands.ligand_residues(s)
-    mol = Chem.AddHs(ligands.to_mol(s, int(residue)).mol, addCoords=True)
+    (residue,) = molecules.ligand_residues(s)
+    mol = Chem.AddHs(molecules.to_mol(s, int(residue)).mol, addCoords=True)
     panel.torsions.set_on(True)
     crystal = len(panel.torsions.drawn)
     assert panel.session.show_pose("3BE2", mol)

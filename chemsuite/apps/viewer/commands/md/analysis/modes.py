@@ -33,7 +33,7 @@ from chemsuite.apps.viewer.structure.model import Structure
 from chemsuite.apps.viewer.workspace import played as playing
 
 from ...context import ViewerContext
-from ...tool import macromolecule_workspace, say
+from ...window import macromolecule_workspace, say
 from .. import played
 
 #: a mode's key, as the protein's display holds what plays: ``mode:<protein>:<n>``

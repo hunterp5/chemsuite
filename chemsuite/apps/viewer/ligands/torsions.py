@@ -16,7 +16,7 @@
 """A ligand's rotatable bonds graded against crystal statistics where it sits in its protein
 (:mod:`chemsuite.chem.torsions`, docs/TORSION_PLAN.md): the Macromolecule Viewer's torsion mode.
 
-The ligand is read with its bond orders by :func:`.ligands.to_mol` (heavy atoms; a SMILES hint
+The ligand is read with its bond orders by :func:`.molecules.to_mol` (heavy atoms; a SMILES hint
 first, as a docked pose gives one), and each graded bond is given back by the structure's own
 atoms, so it can be drawn on the structure and named by its atom names. A ligand whose bond
 orders had to be guessed from its geometry is graded all the same and marked ``guessed``.
@@ -35,7 +35,7 @@ from chemsuite.apps.viewer.structure.model import Structure
 from chemsuite.chem.torsions.graded import BASIS, GRADE_NAMES, Graded, grade_conformer, signed
 from chemsuite.chem.torsions.library import Library
 
-from . import ligands
+from . import molecules
 
 
 @dataclass(frozen=True)
@@ -67,7 +67,7 @@ def grade_ligand(
     """Ligand residue *residue* graded in model *model* (None: no rotatable bond, or RDKit
     could not read it)."""
     try:
-        ligand = ligands.to_mol(structure, residue, smiles=smiles, active=active, model=model)
+        ligand = molecules.to_mol(structure, residue, smiles=smiles, active=active, model=model)
         graded = grade_conformer(ligand.mol, -1, library)
     except (ValueError, RuntimeError):
         return None

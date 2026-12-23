@@ -51,7 +51,7 @@ def a_campaign(folder: Path, key: str = "now") -> Campaign:
 
 
 def context(window):
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     return ToolContext(window)
 

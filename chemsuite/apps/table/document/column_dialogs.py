@@ -24,7 +24,7 @@ from typing import TYPE_CHECKING, TypeVar
 from chemsuite.core.wording import plural
 
 from ..grid.split_join import JoinColumnsDialog, SplitColumnDialog
-from .tools import Tool, ToolContext, shown
+from .tool_api import Tool, ToolContext, shown
 
 if TYPE_CHECKING:
     from .main_window import MainWindow

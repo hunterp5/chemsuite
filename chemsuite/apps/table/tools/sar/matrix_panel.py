@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
 )
 
-from chemsuite.apps.table.document.tools import ToolContext, ToolPanel
+from chemsuite.apps.table.document.tool_api import ToolContext, ToolPanel
 from chemsuite.apps.table.model.table import Changed
 from chemsuite.apps.table.model.table.scopes import shown_oids
 from chemsuite.apps.table.plotdata.data import number_columns, numbers

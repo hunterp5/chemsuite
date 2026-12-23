@@ -21,7 +21,7 @@ from __future__ import annotations
 import pytest
 
 from chemsuite.apps.viewer.commands import maps as bridge
-from chemsuite.apps.viewer.commands import tool
+from chemsuite.apps.viewer.commands.window import TOOL_ID, macromolecule_workspace
 from chemsuite.apps.viewer.density import fetch as archive
 from tests.apps.viewer.density.maps import gaussian, write
 from tests.both_apps import viewer_context
@@ -53,9 +53,9 @@ def test_open_map_keeps_and_draws_it(opened, qtbot, map_file):
     dialog.file.setText(str(map_file))
     assert dialog.problem() == "" and dialog.protein.currentData() == "1ATP"
     wait(qtbot, dialog.run())
-    (record,) = tool.macromolecule_workspace(ctx).maps
+    (record,) = macromolecule_workspace(ctx).maps
     assert (record.protein, record.name, record.xray) == ("1ATP", "1atp.ccp4", True)
-    panel = ctx.find_panel(tool.TOOL_ID)
+    panel = ctx.find_panel(TOOL_ID)
     # offscreen the window has no 3D view to draw in (tests/apps/viewer/ui draw it)
     assert panel.density is not None and panel.density.why_not(record) is None
 
@@ -65,8 +65,8 @@ def test_a_map_of_another_cell_is_refused(opened, qtbot, tmp_path):
     truth, _center = gaussian((40.0, 36.0, 32.0, 90.0, 114.6, 90.0))
     other = write(tmp_path / "other.ccp4", truth, (40.0, 36.0, 32.0, 90.0, 114.6, 90.0))
     wait(qtbot, bridge.open_map(ctx, other, "1ATP"))
-    assert not tool.macromolecule_workspace(ctx).maps
-    panel = ctx.find_panel(tool.TOOL_ID)
+    assert not macromolecule_workspace(ctx).maps
+    panel = ctx.find_panel(TOOL_ID)
     assert "is not the structure's" in panel.status.text()
 
 
@@ -87,9 +87,9 @@ def test_fetch_map_offers_the_entry_and_keeps_both_maps(opened, qtbot, monkeypat
     monkeypatch.setattr(archive, "fetch", fetched)
     wait(qtbot, dialog.run())
     assert asked == [("pdbe", "1atp", "map"), ("pdbe", "1atp", "difference")]
-    (record,) = tool.macromolecule_workspace(ctx).maps
+    (record,) = macromolecule_workspace(ctx).maps
     assert record.name == "1ATP 2Fo-Fc" and record.source == "PDBe" and "CC0" in record.credit
-    assert "has no difference map" in ctx.find_panel(tool.TOOL_ID).status.text()
+    assert "has no difference map" in ctx.find_panel(TOOL_ID).status.text()
 
 
 def test_fetch_map_checks_its_id(opened, qtbot):

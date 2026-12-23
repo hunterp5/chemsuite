@@ -27,7 +27,8 @@ from typing import TYPE_CHECKING
 
 from chemsuite.apps.viewer.ui.panes import Pane
 
-from . import tool
+from . import open_panes
+from .window import TOOL_ID, WINDOW_STATE, macromolecule_workspace
 
 if TYPE_CHECKING:
     from .context import ViewerContext
@@ -35,7 +36,7 @@ if TYPE_CHECKING:
 
 def panes(ctx: ViewerContext) -> list[Pane]:
     """Every pane of the viewer, in the menu's order."""
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
 
     def about(
         title: str,
@@ -48,18 +49,35 @@ def panes(ctx: ViewerContext) -> list[Pane]:
         return _pane(ctx, title, tool_id, lambda: reopen(ctx, {"protein": protein}), bool(protein))
 
     return [
-        about("Preparation Report", tool.PREPARE_ID, workspace.reports, tool.restore_report),
-        about("Inspect", tool.INSPECT_ID, workspace.reviews, tool.restore_inspect),
-        about("Poses", tool.POSES_ID, workspace.poses, tool.restore_poses),
-        _pane(ctx, "Editor", tool.EDITOR_ID, lambda: tool.show_editor(ctx)),
-        _pane(ctx, "Surfaces", tool.SURFACES_ID, lambda: tool.show_surfaces(ctx)),
-        _pane(ctx, "Pharmacophores", tool.PHARMACOPHORES_ID, lambda: tool.show_pharmacophores(ctx)),
-        _pane(ctx, "Restraints", tool.RESTRAINTS_ID, lambda: tool.show_restraints(ctx)),
-        _pane(ctx, "Systems", tool.SYSTEMS_ID, lambda: tool.show_systems(ctx)),
-        _pane(ctx, "Simulations", tool.SIMULATIONS_ID, lambda: tool.show_simulations(ctx)),
-        _pane(ctx, "Trajectory Analysis", tool.TRAJECTORY_ID, lambda: tool.show_analysis(ctx),
-              bool(workspace.md_runs)),
-    ]  # fmt: skip
+        about(
+            "Preparation Report",
+            open_panes.PREPARE_ID,
+            workspace.reports,
+            open_panes.restore_report,
+        ),
+        about("Inspect", open_panes.INSPECT_ID, workspace.reviews, open_panes.restore_inspect),
+        about("Poses", open_panes.POSES_ID, workspace.poses, open_panes.restore_poses),
+        _pane(ctx, "Editor", open_panes.EDITOR_ID, lambda: open_panes.show_editor(ctx)),
+        _pane(ctx, "Surfaces", open_panes.SURFACES_ID, lambda: open_panes.show_surfaces(ctx)),
+        _pane(
+            ctx,
+            "Pharmacophores",
+            open_panes.PHARMACOPHORES_ID,
+            lambda: open_panes.show_pharmacophores(ctx),
+        ),
+        _pane(ctx, "Restraints", open_panes.RESTRAINTS_ID, lambda: open_panes.show_restraints(ctx)),
+        _pane(ctx, "Systems", open_panes.SYSTEMS_ID, lambda: open_panes.show_systems(ctx)),
+        _pane(
+            ctx, "Simulations", open_panes.SIMULATIONS_ID, lambda: open_panes.show_simulations(ctx)
+        ),
+        _pane(
+            ctx,
+            "Trajectory Analysis",
+            open_panes.TRAJECTORY_ID,
+            lambda: open_panes.show_analysis(ctx),
+            bool(workspace.md_runs),
+        ),
+    ]
 
 
 def _pane(
@@ -89,7 +107,7 @@ def _close(ctx: ViewerContext, tool_id: str) -> bool:
 
 def _in_hand(ctx: ViewerContext, having: Container[str]) -> str:
     """The protein a pane opens on, of the document's proteins in *having*; "" for none."""
-    session = tool.macromolecule_workspace(ctx).session()
+    session = macromolecule_workspace(ctx).session()
     focused = session.focused_protein()
     ranked = sorted(
         session.displays,
@@ -100,16 +118,16 @@ def _in_hand(ctx: ViewerContext, having: Container[str]) -> str:
 
 #: what reopens each pane from its saved state
 RESTORE: dict[str, Callable[[ViewerContext, dict], object]] = {
-    tool.PREPARE_ID: tool.restore_report,
-    tool.INSPECT_ID: tool.restore_inspect,
-    tool.PHARMACOPHORES_ID: tool.restore_pharmacophores,
-    tool.SURFACES_ID: tool.restore_surfaces,
-    tool.EDITOR_ID: tool.restore_editor,
-    tool.POSES_ID: tool.restore_poses,
-    tool.SIMULATIONS_ID: tool.restore_simulations,
-    tool.SYSTEMS_ID: tool.restore_systems,
-    tool.RESTRAINTS_ID: tool.restore_restraints,
-    tool.TRAJECTORY_ID: tool.restore_analysis,
+    open_panes.PREPARE_ID: open_panes.restore_report,
+    open_panes.INSPECT_ID: open_panes.restore_inspect,
+    open_panes.PHARMACOPHORES_ID: open_panes.restore_pharmacophores,
+    open_panes.SURFACES_ID: open_panes.restore_surfaces,
+    open_panes.EDITOR_ID: open_panes.restore_editor,
+    open_panes.POSES_ID: open_panes.restore_poses,
+    open_panes.SIMULATIONS_ID: open_panes.restore_simulations,
+    open_panes.SYSTEMS_ID: open_panes.restore_systems,
+    open_panes.RESTRAINTS_ID: open_panes.restore_restraints,
+    open_panes.TRAJECTORY_ID: open_panes.restore_analysis,
 }
 
 
@@ -117,7 +135,7 @@ def restore(ctx: ViewerContext, tool_id: str, state: dict) -> None:
     """Show the pane *tool_id* again, or the viewer's own window, as *state* saved it."""
     if tool_id in RESTORE:
         RESTORE[tool_id](ctx, state)
-    elif tool_id == tool.TOOL_ID:
-        panel = ctx.find_panel(tool.TOOL_ID, front=False)
+    elif tool_id == TOOL_ID:
+        panel = ctx.find_panel(TOOL_ID, front=False)
         if panel is not None:
-            panel.set_state({k: v for k, v in state.items() if k in tool.WINDOW_STATE})
+            panel.set_state({k: v for k, v in state.items() if k in WINDOW_STATE})

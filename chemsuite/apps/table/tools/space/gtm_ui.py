@@ -34,7 +34,7 @@ from chemsuite.apps.table.analysis.gtm import (
     gtm,
 )
 from chemsuite.apps.table.analysis.selectivity import looks_like_assay
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.apps.table.plotdata.data import number_columns
 from chemsuite.apps.table.tools.shared.features import FeatureChooser

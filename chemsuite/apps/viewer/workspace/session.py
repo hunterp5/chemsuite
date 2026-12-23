@@ -57,7 +57,7 @@ that table rows name renames it there too, as a step of the table's own, through
 
 A pose (a row's own 3D ligand that is not one of the protein's residues: docked, or moved in
 the sketcher) is drawn by a display of its own, ``pose``, holding the protein and the pose
-merged (:func:`chemsuite.apps.viewer.chem.poses.merged`) with only the pose drawn, so its
+merged (:func:`chemsuite.apps.viewer.ligands.poses.merged`) with only the pose drawn, so its
 interactions with the protein are found as for any ligand. It is not an asset and is not
 saved: the table's current row brings it back.
 """
@@ -665,7 +665,7 @@ class WorkbenchSession:
 
     def interactions_of(self, protein: str, atom: int) -> list[str]:
         """The shown interactions this atom takes part in, in words."""
-        from chemsuite.apps.viewer.chem.interactions import describe as say
+        from chemsuite.apps.viewer.ligands.interactions import describe as say
 
         shown = self.shown(protein)
         if shown is None or shown not in self.scene.displays:

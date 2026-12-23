@@ -19,7 +19,7 @@ the drawing as a new row and leaves the window open."""
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tool_api import Tool, ToolContext
 
 
 def _open(ctx: ToolContext):

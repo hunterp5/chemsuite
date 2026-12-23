@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from . import tool
+from .window import TOOL_ID, macromolecule_workspace
 
 if TYPE_CHECKING:
     from .context import ViewerContext
@@ -37,10 +37,10 @@ def open_surfaces(ctx: ViewerContext):
         return found
 
     def frame(points: np.ndarray) -> None:
-        viewer = ctx.find_panel(tool.TOOL_ID, front=False)
+        viewer = ctx.find_panel(TOOL_ID, front=False)
         if isinstance(viewer, MacromoleculePanel):
             viewer.frame_atoms(points)
 
-    panel = SurfacesPanel(tool.macromolecule_workspace(ctx).session(), frame)
-    ctx.add_panel(panel, panel.title(), beside=ctx.find_panel(tool.TOOL_ID))
+    panel = SurfacesPanel(macromolecule_workspace(ctx).session(), frame)
+    ctx.add_panel(panel, panel.title(), beside=ctx.find_panel(TOOL_ID))
     return panel

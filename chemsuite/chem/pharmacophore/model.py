@@ -95,7 +95,7 @@ SHORT_PROJECTED = {ACCEPTOR: "Acc2", DONOR: "Don2", RING: "PiN", HALOGEN: "XB2"}
 #: numbers, as :data:`TOLERANCE` is
 REACH = {ACCEPTOR: 2.9, DONOR: 2.9, HALOGEN: 3.0, RING: 3.5}
 
-#: drawn in the pocket; the interaction colors of ``apps/viewer/chem/interactions.py`` where a
+#: drawn in the pocket; the interaction colors of ``apps/viewer/ligands/interactions.py`` where a
 #: type comes from one, so a feature and the interaction that made it read as the same thing
 COLORS = {
     ACCEPTOR: (0.95, 0.35, 0.35),

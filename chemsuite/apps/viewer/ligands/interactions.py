@@ -19,7 +19,7 @@ bonds, metal contacts and water bridges.
 
 Structures from the PDB rarely carry hydrogens, so everything is judged from heavy atoms where
 there are none. Amino acids get their features from atom names; ligands and other small
-molecules from their RDKit molecule with bond orders (:func:`.ligands.to_mol`); waters are
+molecules from their RDKit molecule with bond orders (:func:`.molecules.to_mol`); waters are
 donors and acceptors.
 
 A hydrogen bond needs the donor–acceptor distance and, at both ends, the partner where a
@@ -73,7 +73,7 @@ from rdkit import Chem
 from scipy.spatial import cKDTree
 
 from ..structure.model import ADDITIVE, AMINO, ION, WATER, Structure
-from . import ligands
+from . import molecules
 
 # Kinds
 HBOND = 0
@@ -347,7 +347,7 @@ def _amino(s: Structure, residue: int, mine: np.ndarray, out: Features) -> None:
 
 def _small_molecule(s, residue, mine, active, model, smiles, out: Features) -> None:
     try:
-        mol = ligands.to_mol(s, residue, smiles=smiles, active=active, model=model).mol
+        mol = molecules.to_mol(s, residue, smiles=smiles, active=active, model=model).mol
     except (ValueError, RuntimeError):
         return
     index = [s.index_of_uid[a.GetIntProp("uid")] for a in mol.GetAtoms()]

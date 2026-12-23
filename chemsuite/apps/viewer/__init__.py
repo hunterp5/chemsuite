@@ -22,7 +22,7 @@ Everything outside :mod:`.ui` is Qt-free:
   bonded from residue templates (:mod:`.structure.bonds`), sorted into polymer, ligand, water
   and the rest (:mod:`.structure.classify`), stored in a document as packed arrays
   (:mod:`.structure.store`), and queried with a PyMOL-like language (:mod:`.structure.select`).
-- :mod:`.chem`: ligands as RDKit molecules, poses, contacts and interaction profiles.
+- :mod:`.ligands`: ligands as RDKit molecules, poses, contacts and interaction profiles.
 - :mod:`.look`: how each protein is shown, and the scene, cartoon and surfaces drawn for it.
 - :mod:`.ui`: the Qt workbench (window, view, menus, panels). It never reaches the table: the
   bridge to the table is :mod:`chemsuite.apps.viewer.commands`.

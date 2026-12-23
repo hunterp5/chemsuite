@@ -50,7 +50,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.viewer.chem import ligands
+from chemsuite.apps.viewer.ligands import molecules
 from chemsuite.apps.viewer.look import scene as scenes
 from chemsuite.apps.viewer.structure import io as protein_io
 from chemsuite.apps.viewer.structure.edit import EditError
@@ -821,7 +821,7 @@ class MacromoleculePanel(ToolPanel):
                 s = shown.structure
                 chosen = np.unique(s.residue_of[shown.selected])
                 chosen = chosen[s.res_kind[chosen] == LIGAND]
-                lines += [ligands.smiles_of(s, int(residue)) for residue in chosen]
+                lines += [molecules.smiles_of(s, int(residue)) for residue in chosen]
         return "\n".join(line for line in lines if line)
 
     # hover: the view and the sequence light up the residue; the strip's right zone names the

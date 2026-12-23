@@ -57,7 +57,7 @@ from PySide6.QtWidgets import (
 )
 from rdkit import Chem
 
-from chemsuite.apps.table.document.tools import OptionsPopup, ToolContext, ToolPanel
+from chemsuite.apps.table.document.tool_api import OptionsPopup, ToolContext, ToolPanel
 from chemsuite.apps.table.model.depict import render_png
 from chemsuite.apps.table.model.table.columns import STRUCTURE
 from chemsuite.apps.table.plotdata.style import COLOR_MAPS, DEFAULT_MAP

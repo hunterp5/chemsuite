@@ -17,7 +17,7 @@
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tool_api import Tool, ToolContext
 from chemsuite.apps.table.doseresponse.columns import NEEDS_POINTS, points_column
 from chemsuite.apps.table.model.table import Table
 

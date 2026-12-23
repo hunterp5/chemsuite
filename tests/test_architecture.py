@@ -63,10 +63,11 @@ def _over(found: dict[str, int], budget: dict[str, int], default: int = 0) -> li
 
 # -- rules ----------------------------------------------------------------------------------------
 
-#: The app modules a tool may import. ToolContext (chemsuite.apps.table.document.tools) is the API;
-#: the rest are shared widgets. Adding one here is an architecture decision: say why in the commit.
+#: The app modules a tool may import. ToolContext (chemsuite.apps.table.document.tool_api) is the
+#: API; the rest are shared widgets. Adding one here is an architecture decision: say why in the
+#: commit.
 TOOL_APP_IMPORTS = {
-    "chemsuite.apps.table.document.tools",  # Tool, ToolContext: the tool API
+    "chemsuite.apps.table.document.tool_api",  # Tool, ToolContext: the tool API
     "chemsuite.ui.shell.jobs",  # lane names
     "chemsuite.ui.widgets.dialogs",  # the dialog kit every tool dialog is built on
     "chemsuite.ui.widgets.dialogs.kit",
@@ -320,7 +321,7 @@ PLAIN_PROMPTS = {
     "chemsuite/apps/viewer/ui/select_menu.py",
     "chemsuite/apps/viewer/ui/tree.py",
     "chemsuite/apps/viewer/commands/session_files.py",
-    "chemsuite/apps/viewer/commands/tool.py",
+    "chemsuite/apps/viewer/commands/structures.py",
 }
 
 

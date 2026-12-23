@@ -27,7 +27,7 @@ import numpy as np
 import pytest
 from rdkit import Chem
 
-from chemsuite.apps.viewer.chem import ligands
+from chemsuite.apps.viewer.ligands import molecules
 from chemsuite.apps.viewer.structure import components, store
 from chemsuite.apps.viewer.structure.components import CcdCache
 from chemsuite.core.settings import POLICY_ENV
@@ -99,8 +99,8 @@ def test_the_files_bonds_and_orders_draw_the_ligand(egfr) -> None:
 
 
 def test_a_covalent_ligand_takes_the_files_bond_orders_by_atom_name(egfr) -> None:
-    ligand = ligands.to_mol(egfr, only_ligand(egfr))
-    assert ligand.source == ligands.FILE and not ligand.guessed
+    ligand = molecules.to_mol(egfr, only_ligand(egfr))
+    assert ligand.source == molecules.FILE and not ligand.guessed
     # the dictionary's form: the acrylamide before it reacted with Cys797, its stereo from the pose
     assert Chem.MolToSmiles(ligand.mol) == Chem.CanonSmiles(ACRYLAMIDE)
 
@@ -108,21 +108,21 @@ def test_a_covalent_ligand_takes_the_files_bond_orders_by_atom_name(egfr) -> Non
 def test_the_components_are_saved_with_the_protein(egfr) -> None:
     back = store.unpack(store.pack(egfr))
     assert back.meta[components.META_KEY] == egfr.meta[components.META_KEY]
-    assert ligands.to_mol(back, only_ligand(back)).source == ligands.FILE
+    assert molecules.to_mol(back, only_ligand(back)).source == molecules.FILE
 
 
 def test_the_ccd_is_asked_once_and_kept(thrombin, tmp_path) -> None:
     server = Server()
     cache = CcdCache(tmp_path / "ccd", opener=server)
     bare = without_file_components(thrombin)
-    ligand = ligands.to_mol(bare, only_ligand(bare), ccd=cache)
+    ligand = molecules.to_mol(bare, only_ligand(bare), ccd=cache)
     # PPACK's chlorine left when it bonded to His57: the CCD flags it as a leaving atom
-    assert ligand.source == ligands.CCD
+    assert ligand.source == molecules.CCD
     assert Chem.MolToSmiles(ligand.mol) == Chem.CanonSmiles(
         "C[C@@H](O)[C@H](CCCNC(N)=[NH2+])NC(=O)[C@@H]1CCCN1C(=O)[C@H](N)Cc1ccccc1"
     )
     assert (tmp_path / "ccd" / "0G6.cif").is_file()
-    assert ligands.to_mol(bare, only_ligand(bare), ccd=cache).source == ligands.CCD
+    assert molecules.to_mol(bare, only_ligand(bare), ccd=cache).source == molecules.CCD
     assert server.asked == ["https://files.rcsb.org/ligands/download/0G6.cif"]
 
 
@@ -142,7 +142,7 @@ def test_no_download_when_offline_or_turned_off(thrombin, tmp_path, monkeypatch)
     monkeypatch.setenv(POLICY_ENV, str(policy))
     cache = CcdCache(tmp_path, opener=server)
     bare = without_file_components(thrombin)
-    ligand = ligands.to_mol(bare, only_ligand(bare), ccd=cache)
+    ligand = molecules.to_mol(bare, only_ligand(bare), ccd=cache)
     assert ligand.guessed and not server.asked
     assert not list(tmp_path.glob("*.missing"))  # blocked is not the same as missing
 
@@ -150,9 +150,9 @@ def test_no_download_when_offline_or_turned_off(thrombin, tmp_path, monkeypatch)
 def test_cofactors_become_rows_only_when_there_is_nothing_else(kinase) -> None:
     from dataclasses import replace
 
-    (atp,) = ligands.row_residues(kinase)
+    (atp,) = molecules.row_residues(kinase)
     assert str(kinase.res_name[atp]) == "ATP"
     kinds = kinase.res_kind.copy()
     manganese = int(np.flatnonzero(kinase.res_name == "MN")[0])
-    kinds[manganese] = ligands.LIGAND
-    assert ligands.row_residues(replace(kinase, res_kind=kinds)) == [manganese]
+    kinds[manganese] = molecules.LIGAND
+    assert molecules.row_residues(replace(kinase, res_kind=kinds)) == [manganese]

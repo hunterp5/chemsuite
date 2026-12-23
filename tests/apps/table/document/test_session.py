@@ -103,7 +103,7 @@ def test_damaged_session_parts_are_skipped(chem) -> None:
 def _panel_classes() -> dict[str, str]:
     """Panel classes in chemsuite.apps.table.tools with a tool id of their own: tool_id -> class
     name (a panel that stands in for others, such as RerunPanel, takes theirs)."""
-    from chemsuite.apps.table.document.tools import ToolPanel
+    from chemsuite.apps.table.document.tool_api import ToolPanel
 
     found = {}
     for info in pkgutil.walk_packages([str(TOOLS)], "chemsuite.apps.table.tools."):

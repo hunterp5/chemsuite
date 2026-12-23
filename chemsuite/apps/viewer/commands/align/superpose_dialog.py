@@ -27,7 +27,7 @@ from chemsuite.ui.widgets.dialogs import Segmented, ToolDialog
 
 from ..context import ViewerContext
 from ..prepare.prepare_dialog import proteins, shown_protein, structure_of
-from ..tool import dialog_parent, macromolecule_workspace, say
+from ..window import dialog_parent, macromolecule_workspace, say
 from . import superpose
 
 _ROLE = Qt.ItemDataRole.UserRole

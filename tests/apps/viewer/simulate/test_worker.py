@@ -34,7 +34,7 @@ import pytest
 from rdkit import Chem
 from rdkit.Geometry import Point3D
 
-from chemsuite.apps.viewer.chem.poses import from_mol
+from chemsuite.apps.viewer.ligands.poses import from_mol
 from chemsuite.apps.viewer.simulate import build, spec
 from chemsuite.apps.viewer.simulate.analyze import motion
 from chemsuite.apps.viewer.simulate.build import BuildError

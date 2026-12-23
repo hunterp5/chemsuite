@@ -22,13 +22,13 @@ from collections.abc import Mapping
 
 from rdkit import Chem
 
-from chemsuite.apps.viewer.chem import ligands
+from chemsuite.apps.viewer.ligands import molecules
 from chemsuite.apps.viewer.structure import store
 from chemsuite.apps.viewer.structure.components import CcdCache
 from chemsuite.bridge.protocols import LigandRef
 from chemsuite.core.assets import Asset
 
-from .tool import KIND
+from .structures import KIND
 
 
 def refs_in(assets: Mapping[str, Asset]) -> list[LigandRef]:
@@ -38,7 +38,7 @@ def refs_in(assets: Mapping[str, Asset]) -> list[LigandRef]:
         if asset.kind != KIND:
             continue
         structure = store.as_structure(asset.payload)
-        for residue in ligands.ligand_residues(structure).tolist():
+        for residue in molecules.ligand_residues(structure).tolist():
             found.append(LigandRef(asset.id, asset.name, structure.residue_label(residue)))
     return found
 
@@ -50,7 +50,7 @@ def mol_in(assets: Mapping[str, Asset], ref: LigandRef, ccd: CcdCache) -> Chem.M
     if asset is None or asset.kind != KIND:
         return None
     structure = store.as_structure(asset.payload)
-    residue = ligands.residue_named(structure, ref.label)
+    residue = molecules.residue_named(structure, ref.label)
     if residue < 0:
         return None
-    return ligands.to_mol(structure, residue, ccd=ccd).mol
+    return molecules.to_mol(structure, residue, ccd=ccd).mol

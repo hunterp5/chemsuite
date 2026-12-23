@@ -21,7 +21,7 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtWidgets import QCheckBox, QComboBox, QSpinBox
 
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.apps.table.sar.fragments import (
     MIN_SIZE,

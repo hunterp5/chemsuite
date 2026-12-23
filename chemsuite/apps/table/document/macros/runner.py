@@ -38,7 +38,7 @@ from chemsuite.apps.table.macros.model import Macro, MacroError, Step
 from chemsuite.ui.shell.jobs import CANCELED, FAILED, Job
 from chemsuite.ui.widgets.dialogs import ToolDialog, Unfit
 
-from ..tools import Tool, ToolContext
+from ..tool_api import Tool, ToolContext
 from . import file_steps, filters
 
 if TYPE_CHECKING:

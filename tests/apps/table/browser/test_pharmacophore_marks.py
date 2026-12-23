@@ -330,7 +330,7 @@ def test_a_screened_row_shows_the_pharmacophore_it_was_fitted_to(
     """A row the 3D Pharmacophore Screen wrote names its hypothesis; 3D draws it too, under the
     same Show Reference switch, since both are what the row was fitted to."""
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.model.table import Table
     from chemsuite.apps.table.model.table.columns import StructureColumn
     from chemsuite.apps.table.similarity.pharm3d import PHARMACOPHORE_KIND

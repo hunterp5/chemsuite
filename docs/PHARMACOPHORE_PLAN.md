@@ -54,7 +54,7 @@ it, and take it to MOE or Schrödinger.
   matching. The table- and library-wide screen (§6 Tier 2, a `pharm3d` method in Similarity
   Search beside shape and field) is the next project and is not built here.
 - **chemsuite's own engine, CDPKit as the bar.** A Qt-free `chemsuite/apps/viewer/pharmacophore/` on numpy,
-  scipy and numba, reusing `apps/viewer/chem/interactions.Features` and RDKit for perception
+  scipy and numba, reusing `apps/viewer/ligands/interactions.Features` and RDKit for perception
   only. CDPKit (LGPL-2.1) is already a per-platform dependency for CONFORGE, but it has **no
   wheel on Windows 3.11 or 3.13, macOS Intel, or Linux arm**, so it is a benchmark comparator,
   never the engine. This is how the MSA aligner, the pKa model and the QSAR engine were decided.
@@ -118,7 +118,7 @@ the file carries no licence header, but the RDKit repository is BSD-3 — it shi
 with PDB2PQR's). Charged groups are decided with chemsuite's own ionisation and pKa code rather
 than static SMARTS where that applies.
 
-A **receptor-based** hypothesis needs no new perception: `apps/viewer/chem/interactions.py`
+A **receptor-based** hypothesis needs no new perception: `apps/viewer/ligands/interactions.py`
 already finds hydrogen bonds, salt bridges, π-stacking, cation–π, hydrophobic contacts, halogen
 bonds, metal contacts and water bridges on PLIP's geometry, with ring normals and donor/acceptor
 directions in hand. A hypothesis is a map from each interaction kind to a feature type, placed on
@@ -173,7 +173,7 @@ the speed of RDKit's Pharm3D; apo-pocket methods; Pharmit's exclusion-sphere JSO
 
 | Need | Reuse |
 |---|---|
-| Donor/acceptor/charge/aromatic/hydrophobe/halogen/metal perception, protein **and** ligand | `apps/viewer/chem/interactions.py`: `Features`, `features()`, `_points_at` (the lone-pair/H direction a projected point needs), `_ring_geometry` (centre and normal), `_heavy_neighbours`, `_Hydrogens` |
+| Donor/acceptor/charge/aromatic/hydrophobe/halogen/metal perception, protein **and** ligand | `apps/viewer/ligands/interactions.py`: `Features`, `features()`, `_points_at` (the lone-pair/H direction a projected point needs), `_ring_geometry` (centre and normal), `_heavy_neighbours`, `_Hydrogens` |
 | The interactions a receptor-based hypothesis is built from | `interactions.find()`, `ligand_query()`, `NAMES`, `COLOURS`, the PLIP cut-offs |
 | A ligand as an RDKit molecule with bond orders and `uid` back-mapping | `chem/ligands.to_mol()` |
 | Rigid fit and RMSD | `superpose/kabsch.py` (`fit`, `best_fit`, `rmsd`); the numba kernel style of `apps/viewer/align/kernels.py` |

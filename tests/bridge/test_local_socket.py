@@ -64,7 +64,7 @@ def until(ready):
 @pytest.fixture
 def viewer(window, qtbot, tmp_path):
     """``viewer(lines)`` starts the second program and returns it, and this end's link to it."""
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     started, links = [], []
 
@@ -117,7 +117,7 @@ print(table.naming("1ATP", ["A/EOH 2"]), table.counts().all - before)
 
 
 def test_the_viewer_hears_of_the_current_row(window, viewer, qtbot) -> None:
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     process, _link = viewer("""
 heard = []
@@ -135,7 +135,7 @@ print(heard)
 
 def test_the_viewer_asks_about_each_row_as_it_hears_of_it(window, viewer, qtbot) -> None:
     """As the workbench does: it waits for an answer inside the news that made it ask."""
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     process, _link = viewer("""
 heard = []
@@ -201,7 +201,7 @@ def test_a_viewer_that_dies_closes_the_link(window, viewer, qtbot) -> None:
 def test_a_wrong_password_is_not_let_in_and_the_right_one_still_is(window, qtbot) -> None:
     from PySide6.QtNetwork import QLocalSocket
 
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.bridge.messages import pack
 
     met, made = [], []

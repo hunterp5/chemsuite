@@ -27,7 +27,7 @@ import numpy as np
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QComboBox, QLabel, QTabWidget, QVBoxLayout, QWidget
 
-from chemsuite.apps.table.document.tools import ToolContext, ToolPanel
+from chemsuite.apps.table.document.tool_api import ToolContext, ToolPanel
 from chemsuite.apps.table.model.table import Changed
 from chemsuite.apps.table.model.table.columns import NUMBER, TEXT, natural_key
 from chemsuite.apps.table.model.table.scopes import shown_oids

@@ -24,7 +24,7 @@ from chemsuite.ui.widgets.dialogs import ToolDialog
 
 from ..context import ViewerContext
 from ..prepare.prepare_dialog import included_of, proteins, shown_protein
-from ..tool import dialog_parent
+from ..window import dialog_parent
 from . import minimize
 from .minimize_options import MinimizeFields
 

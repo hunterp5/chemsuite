@@ -44,7 +44,7 @@ from chemsuite.core.history import Command
 from chemsuite.ui.shell.jobs import CANCELED, FAILED, Job
 from chemsuite.ui.widgets.dialogs import ToolDialog
 
-from ..tools import Tool
+from ..tool_api import Tool
 from . import filters
 
 if TYPE_CHECKING:

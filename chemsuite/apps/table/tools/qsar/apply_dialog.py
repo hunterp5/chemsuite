@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog, QPushButton
 
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.qsar.apply import ModelError
 from chemsuite.apps.table.qsar.model import SUFFIX, Model, load
 from chemsuite.ui.widgets.dialogs.kit import RowsChoice, ToolDialog, inline

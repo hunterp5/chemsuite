@@ -39,7 +39,7 @@ from chemsuite.ui.widgets.panel_states import (
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
-    from .tools import Tool
+    from .tool_api import Tool
 
 log = logging.getLogger(__name__)
 
@@ -84,7 +84,7 @@ class DocumentPanels(DockHost):
         return states + self.window.workspace.link_panels()
 
     def restore(self, saved: list, tools: Iterable[Tool]) -> None:
-        from .tools import ToolContext
+        from .tool_api import ToolContext
 
         by_id = {}
         for tool in tools:

@@ -23,7 +23,7 @@ from collections.abc import Callable
 
 from rdkit import Chem
 
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.bridge.link import BridgeError
 from chemsuite.bridge.protocols import LigandRef
 from chemsuite.core.mols import mol_from_blob

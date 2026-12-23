@@ -24,7 +24,7 @@ from PySide6.QtWidgets import QDoubleSpinBox
 from chemsuite.ui.widgets.dialogs import ToolDialog
 
 from ..context import ViewerContext
-from ..tool import dialog_parent, macromolecule_workspace
+from ..window import dialog_parent, macromolecule_workspace
 from . import simulate
 from .simulate_fields import PLATFORM_HELP, chosen_platform, platform_box
 

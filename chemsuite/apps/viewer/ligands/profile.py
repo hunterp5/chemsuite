@@ -34,7 +34,7 @@ from chemsuite.core.jobs import Canceled, CancelToken
 from ..structure.model import WATER, Structure
 from . import interactions as contacts
 from . import poses
-from .ligands import residue_named
+from .molecules import residue_named
 
 #: one count column per kind of interaction, then the residues touched
 COUNT_COLUMNS = {

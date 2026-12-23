@@ -22,10 +22,10 @@ from dataclasses import dataclass
 import pytest
 from rdkit import Chem
 
-from chemsuite.apps.viewer.chem import ligands
 from chemsuite.apps.viewer.dock import box as box_tools
 from chemsuite.apps.viewer.dock import pdbqt
 from chemsuite.apps.viewer.dock.box import Box
+from chemsuite.apps.viewer.ligands import molecules
 from chemsuite.apps.viewer.prepare import pipeline
 from chemsuite.apps.viewer.structure.model import Structure
 from tests.apps.viewer.conftest import load
@@ -49,12 +49,12 @@ def pocket() -> Pocket:
     excerpt = pipeline.Options(loop_max=1)
     prepared = pipeline.prepare(load("5gnk_pocket.cif.gz"), excerpt).structure
     residue = next(
-        int(r) for r in ligands.ligand_residues(prepared) if str(prepared.res_name[r]) == "80U"
+        int(r) for r in molecules.ligand_residues(prepared) if str(prepared.res_name[r]) == "80U"
     )
     return Pocket(
         prepared,
         pdbqt.receptor(prepared),
-        ligands.to_mol(prepared, residue).mol,
+        molecules.to_mol(prepared, residue).mol,
         residue,
         box_tools.from_residue(prepared, residue),
     )

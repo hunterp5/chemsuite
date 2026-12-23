@@ -41,7 +41,7 @@ from chemsuite.ui.shell.settings_hub import config_folder, settings_hub
 from chemsuite.ui.widgets.dialogs import ToolDialog
 
 from ..column_dialogs import COLUMN_TOOLS
-from ..tools import Tool
+from ..tool_api import Tool
 from .manager import FILE_FILTER, ManageMacrosDialog
 from .recorder import Recorder
 from .run_dialog import RunMacroDialog, missing

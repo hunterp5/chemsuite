@@ -22,8 +22,9 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import QPoint
 
-from chemsuite.apps.viewer.commands import tool
+from chemsuite.apps.viewer.commands import open_panes, structures
 from chemsuite.apps.viewer.commands.pharmacophore import annotations, pharmacophore
+from chemsuite.apps.viewer.commands.window import macromolecule_workspace
 from chemsuite.apps.viewer.ui.pharmacophores import PharmacophorePanel
 from chemsuite.chem.pharmacophore.model import ACCEPTOR, DONOR, FROM_MANUAL, Hypothesis
 from tests.both_apps import viewer_context
@@ -42,7 +43,7 @@ def two(window, qtbot, monkeypatch):
     monkeypatch.setattr(graphics, "_problem", None)
     ctx = viewer_context(window)
     for name in ("5gnk_pocket.cif.gz", "3htb.cif.gz"):
-        job = tool.open_protein(ctx, [str(DATA / name)])
+        job = structures.open_protein(ctx, [str(DATA / name)])
         qtbot.waitUntil(lambda job=job: not job.running, timeout=30_000)
     return window
 
@@ -58,7 +59,7 @@ def _opened(window):
 
 
 def _store(ctx):
-    return tool.macromolecule_workspace(ctx).pharmacophores
+    return macromolecule_workspace(ctx).pharmacophores
 
 
 def _point(annotator, kinds, projected=False) -> int:
@@ -82,7 +83,7 @@ def test_opening_the_tool_shows_the_panel_and_every_visible_ligands_points(two) 
     assert len({p.ligand for p in annotator.points}) == 2
     assert any(p.projected for p in shown)
     # the menu's one entry opens the panel, not the build dialog
-    assert tool.show_pharmacophores(ctx) is panel
+    assert open_panes.show_pharmacophores(ctx) is panel
 
 
 def test_a_click_starts_a_pharmacophore_on_the_ligands_protein(two) -> None:

@@ -42,7 +42,7 @@ import shiboken6
 from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
 from rdkit import Chem
 
-from chemsuite.apps.viewer.chem.torsions import LigandGrades, describe, grade_ligand
+from chemsuite.apps.viewer.ligands.torsions import LigandGrades, describe, grade_ligand
 from chemsuite.apps.viewer.look import collars as collaring
 from chemsuite.apps.viewer.structure.model import LIGAND, Structure
 from chemsuite.chem.torsions.energy import Profile, for_torsion

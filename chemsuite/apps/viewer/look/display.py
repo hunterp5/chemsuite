@@ -54,7 +54,7 @@ import numpy as np
 
 from chemsuite.chem.molview.geometry import HYDROGENS, POLAR_H
 
-from ..chem import interactions as contacts
+from ..ligands import interactions as contacts
 from ..structure.fetch import holds_plddt
 from ..structure.model import AMINO, NUCLEIC, Structure
 from . import cartoon as cartoons

@@ -40,7 +40,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.document.tools import ToolContext, ToolPanel
+from chemsuite.apps.table.document.tool_api import ToolContext, ToolPanel
 from chemsuite.apps.table.doseresponse.batch import Curve, fit_curve
 from chemsuite.apps.table.doseresponse.columns import NEEDS_POINTS, points_column, points_unit
 from chemsuite.apps.table.doseresponse.model import HILL_BOUND, profile_ci

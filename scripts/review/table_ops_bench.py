@@ -47,7 +47,7 @@ def main() -> None:
     from PySide6.QtWidgets import QApplication
 
     from chemsuite.apps.table.document.main_window import MainWindow
-    from chemsuite.apps.table.document.workspace import Workspace
+    from chemsuite.apps.table.document.open_document import Workspace
     from chemsuite.apps.table.grid.cells import StructureImages
     from chemsuite.apps.table.model.csd import load_document
     from chemsuite.ui.shell.jobs import JobRunner

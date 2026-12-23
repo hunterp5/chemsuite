@@ -67,7 +67,7 @@ def ready(tmp_path: Path) -> Path:
 
 
 def context(window):
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     return ToolContext(window)
 

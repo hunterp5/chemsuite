@@ -22,9 +22,9 @@ from __future__ import annotations
 from dataclasses import replace
 from pathlib import Path
 
-from chemsuite.apps.viewer.commands import tool
 from chemsuite.apps.viewer.commands.md import simulate, system
 from chemsuite.apps.viewer.commands.md.system import BuildSettings
+from chemsuite.apps.viewer.commands.window import macromolecule_workspace
 from chemsuite.apps.viewer.simulate import pipeline
 from chemsuite.apps.viewer.simulate.spec import SPCE
 from chemsuite.apps.viewer.workspace.md_runs import DONE
@@ -51,7 +51,7 @@ def test_only_a_prepared_protein_is_built(opened, fake) -> None:  # noqa: F811
     ctx = viewer_context(opened)
     assert system.problem(ctx, "1CRN", BuildSettings()) == "Prepare 1CRN first"
     assert system.build_system(ctx, "1CRN", BuildSettings()) is None
-    assert not tool.macromolecule_workspace(ctx).md_systems
+    assert not macromolecule_workspace(ctx).md_systems
 
 
 def test_a_built_system_is_kept_with_the_document_and_simulated(
@@ -67,7 +67,7 @@ def test_a_built_system_is_kept_with_the_document_and_simulated(
     monkeypatch.setenv("CHEMSUITE_CACHE_DIR", str(tmp_path))
     assert system.problem(ctx, "1CRN", CHOSEN) == ""
     job = system.build_system(ctx, "1CRN", CHOSEN)
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     (record,) = workspace.md_systems
     assert record.status == "building" and record.source
     wait(qtbot, job)
@@ -110,7 +110,7 @@ def test_a_system_built_from_another_version_of_its_protein_is_not_run(
     prepare(opened, qtbot)
     monkeypatch.setenv("CHEMSUITE_CACHE_DIR", str(tmp_path))
     wait(qtbot, system.build_system(ctx, "1CRN", BuildSettings()))
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     (record,) = workspace.md_systems
     workspace.md_systems.put(replace(record, source="another"))
     assert system.stale(ctx, workspace.md_systems.get(record.key))
@@ -139,7 +139,7 @@ def test_a_built_system_s_box_and_solvent_are_drawn_from_the_systems_pane(
     prepare(opened, qtbot)
     monkeypatch.setenv("CHEMSUITE_CACHE_DIR", str(tmp_path))
     wait(qtbot, system.build_system(ctx, "1CRN", BuildSettings()))
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     (record,) = workspace.md_systems
     session = workspace.session()
 

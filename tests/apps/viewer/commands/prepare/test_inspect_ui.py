@@ -22,8 +22,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.commands import tool
+from chemsuite.apps.viewer.commands import open_panes, structures
 from chemsuite.apps.viewer.commands.prepare import inspect_dialog
+from chemsuite.apps.viewer.commands.window import TOOL_ID, macromolecule_workspace, open_viewer
 from chemsuite.apps.viewer.prepare import inspect as inspection
 from chemsuite.apps.viewer.prepare import pipeline, sites
 from chemsuite.apps.viewer.structure import edit, store
@@ -45,15 +46,15 @@ def opened(window, qtbot, monkeypatch):
 
     monkeypatch.setattr(graphics, "_problem", None)
     ctx = viewer_context(window)
-    job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
+    job = structures.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     s = store.as_structure(viewer_context(window).store.assets["1CRN"].payload)
     r = next(i for i in range(s.n_residues) if s.residue_label(i) == "A/ARG 10")
     span = s.atoms_of(r)
     gone = np.zeros(s.n_atoms, dtype=bool)
     gone[[i for i in range(span.start, span.stop) if s.name[i] in {"CZ", "NH1", "NH2"}]] = True
-    tool.macromolecule_workspace(ctx).session().edit("Cut", {"1CRN": edit.delete(s, gone)})
-    tool.open_viewer(ctx)
+    macromolecule_workspace(ctx).session().edit("Cut", {"1CRN": edit.delete(s, gone)})
+    open_viewer(ctx)
     return window
 
 
@@ -71,8 +72,8 @@ def structure(window):
 
 
 def test_inspect_is_in_the_viewers_structure_menu(opened) -> None:
-    assert InspectorPanel.tool_id == tool.INSPECT_ID
-    panel = viewer_context(opened).find_panel(tool.TOOL_ID)
+    assert InspectorPanel.tool_id == open_panes.INSPECT_ID
+    panel = viewer_context(opened).find_panel(TOOL_ID)
     menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Structure")
     menu.aboutToShow.emit()
     action = next(a for a in menu.actions() if a.text() == "Inspect…")
@@ -88,7 +89,7 @@ def test_surveying_commits_nothing_and_docks_in_the_viewer(opened, qtbot) -> Non
     before = structure(opened)
     undo = table.history.undo_label
     panel = surveyed(opened, qtbot)
-    viewer = viewer_context(opened).find_panel(tool.TOOL_ID)
+    viewer = viewer_context(opened).find_panel(TOOL_ID)
     assert panel.window() is viewer.window()
     after = structure(opened)
     assert after.n_atoms == before.n_atoms and table.history.undo_label == undo
@@ -102,7 +103,7 @@ def test_a_line_selects_its_residue_though_the_survey_put_in_a_cap(opened, qtbot
     ctx = viewer_context(opened)
     s = structure(opened)
     gone = np.asarray(s.residue_of == 0, dtype=bool)
-    tool.macromolecule_workspace(ctx).session().edit("Cut", {"1CRN": edit.delete(s, gone)})
+    macromolecule_workspace(ctx).session().edit("Cut", {"1CRN": edit.delete(s, gone)})
     panel = surveyed(opened, qtbot)
     prepared = panel.survey.prepared.structure
     assert prepared.res_name[0] == "ACE"
@@ -112,7 +113,7 @@ def test_a_line_selects_its_residue_though_the_survey_put_in_a_cap(opened, qtbot
     shown = structure(opened)
     (r,) = [i for i in range(shown.n_residues) if shown.residue_label(i) == amide.label]
     assert r != amide.residue  # the indices differ: a selection by index would miss
-    session = tool.macromolecule_workspace(ctx).session()
+    session = macromolecule_workspace(ctx).session()
     assert session.selected_count() == int((shown.residue_of == r).sum())
 
 
@@ -127,7 +128,7 @@ def test_an_unticked_repair_and_an_overruled_flip_are_applied_as_one_step(opened
     assert panel.decisions() == ((missing.id,), {amide.id: other})
     assert "2 by hand" in panel.title()
     # what was decided is kept with the document before it is applied
-    saved = tool.macromolecule_workspace(viewer_context(opened)).review("1CRN")
+    saved = macromolecule_workspace(viewer_context(opened)).review("1CRN")
     assert saved is not None and saved.skipped == (missing.id,)
     assert saved.overrides == {amide.id: other}
 
@@ -146,7 +147,7 @@ def test_an_unticked_repair_and_an_overruled_flip_are_applied_as_one_step(opened
     texts = [row.text for row in report.report.rows]
     assert texts[0].startswith("Left as in the file, by hand")
     assert any(t.startswith(f"Chosen by hand: Amide flip {other}") for t in texts)
-    assert tool.macromolecule_workspace(ctx).review("1CRN") is None
+    assert macromolecule_workspace(ctx).review("1CRN") is None
     qtbot.waitUntil(lambda: ctx.find_panel(INSPECT_ID) is None, timeout=5_000)  # its work done
     table.undo()  # one step takes it all back
     assert not (structure(opened).element == HYDROGEN).any()

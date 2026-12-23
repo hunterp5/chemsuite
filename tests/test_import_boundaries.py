@@ -258,7 +258,7 @@ TABLE_LAYERS = (
 #: The viewer's packages, lowest first: the engine, then its windows, then its commands.
 VIEWER_LAYERS = (
     ("structure", "density"),  # what is read: a protein, a map
-    ("chem", "align"),
+    ("ligands", "align"),
     ("dock", "families", "pharmacophore", "prepare"),
     ("look",),  # what is drawn of it all, still without Qt
     ("workspace",),  # the session and the document

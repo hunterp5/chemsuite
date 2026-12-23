@@ -60,7 +60,8 @@ from chemsuite.core.jobs import CancelToken
 from chemsuite.ui.shell.settings_hub import settings_hub
 
 from ..context import ViewerContext
-from ..tool import KIND, ccd, macromolecule_workspace, say
+from ..structures import KIND, ccd
+from ..window import macromolecule_workspace, say
 
 #: an asset's meta key saying what made it, and its values
 STAGE = "stage"

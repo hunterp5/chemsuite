@@ -55,7 +55,7 @@ from chemsuite.core.wording import plural
 
 from ..context import ViewerContext
 from ..md.minimize import ready, simulator
-from ..tool import macromolecule_workspace, say
+from ..window import macromolecule_workspace, say
 from . import dock
 
 log = logging.getLogger(__name__)

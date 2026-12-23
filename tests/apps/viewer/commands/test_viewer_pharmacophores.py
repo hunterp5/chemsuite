@@ -41,7 +41,7 @@ def hypothesis(name: str = "Pocket") -> m.Hypothesis:
 
 def protein(asset_id: str, name: str) -> Asset:
     """A protein asset of the kind the store keeps: only its id, kind and name are read here."""
-    from chemsuite.apps.viewer.commands.tool import KIND
+    from chemsuite.apps.viewer.commands.structures import KIND
 
     return Asset(asset_id, KIND, name, b"", {})
 

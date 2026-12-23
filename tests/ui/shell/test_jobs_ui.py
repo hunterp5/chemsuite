@@ -22,7 +22,7 @@ import threading
 import pytest
 from PySide6.QtGui import QGuiApplication
 
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.core.jobs import check
 from chemsuite.ui.shell import ask
 from chemsuite.ui.shell.jobs import FAILED, QUEUE, RUNNING

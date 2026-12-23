@@ -510,7 +510,7 @@ import numpy as np
 from PySide6.QtWidgets import QApplication
 app = QApplication([])
 from chemsuite.apps.viewer.ui.view import MacromoleculeView
-from chemsuite.apps.viewer.chem import poses
+from chemsuite.apps.viewer.ligands import poses
 from chemsuite.apps.viewer.look import display
 from chemsuite.apps.viewer.structure import io
 base = io.read(sys.argv[1])

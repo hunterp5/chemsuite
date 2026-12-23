@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
 )
 from rdkit import Chem
 
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.structure_input import read_structure
 from chemsuite.apps.table.similarity.model import FUSIONS, MAX_UNFUSED, NONE, Reference
 from chemsuite.apps.table.superpose.run import mol_of_cell

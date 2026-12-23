@@ -24,9 +24,10 @@ from dataclasses import replace
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.commands import tool
+from chemsuite.apps.viewer.commands import structures
 from chemsuite.apps.viewer.commands.md import minimize
 from chemsuite.apps.viewer.commands.prepare import prepare_dialog
+from chemsuite.apps.viewer.commands.window import macromolecule_workspace
 from chemsuite.apps.viewer.prepare import pipeline
 from chemsuite.apps.viewer.simulate.spec import MinimizeSettings
 from chemsuite.apps.viewer.structure import parts, store
@@ -50,7 +51,7 @@ def lysozyme(window, qtbot, monkeypatch):
 
     monkeypatch.setattr(graphics, "_problem", None)
     ctx = viewer_context(window)
-    wait(qtbot, tool.open_protein(ctx, [str(DATA / "3htb.cif.gz")]))
+    wait(qtbot, structures.open_protein(ctx, [str(DATA / "3htb.cif.gz")]))
     asset = viewer_context(window).store.assets["3HTB"]
     s = store.as_structure(asset.payload)
     meta = parts.with_excluded(asset.meta, s, _left_out(s))
@@ -80,7 +81,7 @@ def test_prepare_and_minimize_carry_the_parts_left_out_untouched(lysozyme, qtbot
     job = prepare_dialog.prepare_protein(ctx, "3HTB", pipeline.Options(), MinimizeSettings())
     wait(qtbot, job)
     assert list(table.assets) == ["3HTB", "3HTB-prep", "3HTB-min"]
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     for protein in ("3HTB-prep", "3HTB-min"):
         out = store.as_structure(table.assets[protein].payload)
         found = out.indices(s.uid[left_out])
@@ -110,6 +111,6 @@ def test_preparing_in_place_puts_the_parts_back_where_they_were(lysozyme, qtbot)
     order = [out.residue_label(r) for r in range(out.n_residues)]
     kept = [label for label in (s.residue_label(r) for r in range(s.n_residues)) if label in order]
     assert [label for label in order if label in set(kept)] == kept  # the same order
-    record = tool.macromolecule_workspace(ctx).prepared("3HTB")
+    record = macromolecule_workspace(ctx).prepared("3HTB")
     assert record is not None and record.matches(out)
     assert "edited after it was prepared" not in minimize.problem(ctx, "3HTB", MinimizeSettings())

@@ -200,7 +200,7 @@ def test_generating_follows_the_window_order(window, qtbot, monkeypatch) -> None
     """A sorted table generates top to bottom as it is shown, not in storage order: a run that
     is canceled keeps the rows it finished, and those should be the rows at the top of the
     window rather than a scatter down it."""
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     chem = _chem(window)
     table = chem.workspace.table

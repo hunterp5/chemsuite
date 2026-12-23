@@ -29,7 +29,7 @@ from chemsuite.apps.table.analysis.reactions import (
     parse_reaction_query,
     search_reactions,
 )
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import (
     Field,

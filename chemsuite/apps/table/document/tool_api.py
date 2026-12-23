@@ -61,8 +61,8 @@ from chemsuite.ui.widgets.panel import OptionsPopup as OptionsPopup  # a panel's
 from chemsuite.ui.widgets.panel import ToolPanel as ToolPanel  # what a tool's panel is built on
 
 from ..grid.highlights import set_source
-from .workspace import LINK_PREFIX as LINK_PREFIX
-from .workspace import LinkedDocument as LinkedDocument  # a part naming its own document
+from .open_document import LINK_PREFIX as LINK_PREFIX
+from .open_document import LinkedDocument as LinkedDocument  # a part naming its own document
 
 if TYPE_CHECKING:
     from chemsuite.ui.widgets.dialogs import ToolDialog

@@ -104,7 +104,7 @@ def test_sorting_another_column(scaled) -> None:
 
 
 def test_applying_a_new_3d_column_and_undoing_it(scaled) -> None:
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     count, window = scaled
     table = window.workspace.table
@@ -123,7 +123,7 @@ def test_applying_a_new_3d_column_and_undoing_it(scaled) -> None:
 
 def test_the_browser_steps_and_moves(scaled, monkeypatch) -> None:
     from chemsuite.apps.table.browser.panel import StructureViewer
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.browser.tool import open_viewer
 
     monkeypatch.setattr(StructureViewer, "_failed", lambda self, *_: None)  # offscreen: no GPU

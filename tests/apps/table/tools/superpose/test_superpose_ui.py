@@ -59,7 +59,7 @@ def _install(window, three_d: bool = True):
 
 
 def _ctx(window):
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     return ToolContext(window)
 
@@ -293,7 +293,7 @@ def test_writing_to_source_with_no_row_superposed_leaves_it_alone(window, qtbot)
 def test_with_the_viewer_closed_its_ligands_are_offered_by_opening_it(
     window, monkeypatch, tmp_path
 ) -> None:
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.protein.table_host import linked_session
     from chemsuite.apps.table.tools.superpose.dialog import SuperposeDialog
 

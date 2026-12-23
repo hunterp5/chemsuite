@@ -40,7 +40,8 @@ from chemsuite.apps.viewer.workspace.reviews import Review
 from chemsuite.core.wording import plural
 
 from ..context import ViewerContext
-from ..tool import TOOL_ID, ccd, macromolecule_workspace, say
+from ..structures import ccd
+from ..window import TOOL_ID, macromolecule_workspace, say
 from . import ligand_pka as pka_model
 from .prepare_dialog import (
     PrepareDialog,

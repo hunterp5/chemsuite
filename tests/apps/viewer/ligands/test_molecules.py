@@ -20,7 +20,7 @@ from __future__ import annotations
 import numpy as np
 from rdkit import Chem
 
-from chemsuite.apps.viewer.chem import ligands
+from chemsuite.apps.viewer.ligands import molecules
 from chemsuite.apps.viewer.structure import bond_orders
 from chemsuite.apps.viewer.structure.bonds import template_smiles
 
@@ -44,9 +44,9 @@ def carbon_centers(mol: Chem.Mol) -> list[str]:
 
 def test_a_cofactor_takes_its_bond_orders_and_stereo_from_the_dictionary(kinase) -> None:
     template = Chem.MolFromSmiles(template_smiles("ATP"))
-    for structure, source in ((kinase, ligands.FILE),
-                              (without_file_components(kinase), ligands.TEMPLATE)):  # fmt: skip
-        ligand = ligands.to_mol(structure, only_ligand(structure))
+    for structure, source in ((kinase, molecules.FILE),
+                              (without_file_components(kinase), molecules.TEMPLATE)):  # fmt: skip
+        ligand = molecules.to_mol(structure, only_ligand(structure))
         assert ligand.source == source and not ligand.guessed
         assert flat(ligand.mol) == flat(template)
         # the ribose's stereocenters come from the pose (a phosphate's are only resonance)
@@ -55,25 +55,25 @@ def test_a_cofactor_takes_its_bond_orders_and_stereo_from_the_dictionary(kinase)
 
 def test_a_given_smiles_comes_first(lysozyme) -> None:
     smiles = "CCCc1ccccc1O"
-    ligand = ligands.to_mol(lysozyme, only_ligand(lysozyme), smiles=smiles)
-    assert ligand.source == ligands.SMILES
+    ligand = molecules.to_mol(lysozyme, only_ligand(lysozyme), smiles=smiles)
+    assert ligand.source == molecules.SMILES
     assert Chem.MolToSmiles(ligand.mol) == canonical(smiles)
 
 
 def test_a_smiles_that_does_not_fit_is_passed_over(lysozyme) -> None:
-    ligand = ligands.to_mol(lysozyme, only_ligand(lysozyme), smiles="c1ccccc1")
-    assert ligand.source == ligands.FILE
+    ligand = molecules.to_mol(lysozyme, only_ligand(lysozyme), smiles="c1ccccc1")
+    assert ligand.source == molecules.FILE
     bare = without_file_components(lysozyme)
-    ligand = ligands.to_mol(bare, only_ligand(bare), smiles="c1ccccc1")
-    assert ligand.source == ligands.GEOMETRY and ligand.guessed
+    ligand = molecules.to_mol(bare, only_ligand(bare), smiles="c1ccccc1")
+    assert ligand.source == molecules.GEOMETRY and ligand.guessed
 
 
 def test_without_a_template_the_geometry_gives_the_bond_orders(lysozyme, thrombin) -> None:
     lysozyme = without_file_components(lysozyme)
-    jz4 = ligands.to_mol(lysozyme, only_ligand(lysozyme))
+    jz4 = molecules.to_mol(lysozyme, only_ligand(lysozyme))
     assert jz4.guessed
     assert Chem.MolToSmiles(jz4.mol) == canonical("CCCc1ccccc1O")  # 2-propylphenol
-    ppack = ligands.to_mol(thrombin, only_ligand(thrombin))
+    ppack = molecules.to_mol(thrombin, only_ligand(thrombin))
     # the file's own 0G6 has the chlorine that left on binding His57, and does not flag it
     assert ppack.guessed
     assert flat(ppack.mol) == canonical("CC(O)C(CCCN=C(N)N)NC(=O)C1CCCN1C(=O)C(N)Cc1ccccc1")
@@ -81,7 +81,7 @@ def test_without_a_template_the_geometry_gives_the_bond_orders(lysozyme, thrombi
 
 def test_the_geometry_alone_recovers_atp(kinase) -> None:
     residue = only_ligand(kinase)
-    bare = Chem.RemoveHs(ligands.to_mol(kinase, residue).mol)
+    bare = Chem.RemoveHs(molecules.to_mol(kinase, residue).mol)
     single = Chem.RWMol(bare)
     for bond in single.GetBonds():
         bond.SetBondType(Chem.BondType.SINGLE)
@@ -95,7 +95,7 @@ def test_the_geometry_alone_recovers_atp(kinase) -> None:
 
 def test_the_pose_atoms_and_uids_are_kept(kinase) -> None:
     residue = only_ligand(kinase)
-    mol = ligands.to_mol(kinase, residue).mol
+    mol = molecules.to_mol(kinase, residue).mol
     span = kinase.atoms_of(residue)
     heavy = [i for i in range(span.start, span.stop) if kinase.element[i] != 1]
     assert mol.GetNumAtoms() == len(heavy)
@@ -136,7 +136,7 @@ def test_the_prepared_form_has_the_structures_own_hydrogens_and_charges(kinase) 
     options = pipeline.Options(waters=pipeline.NONE)
     s = pipeline.prepare(kinase, options, ligand_model=_Phosphates()).structure
     residue = only_ligand(s)
-    mol = ligands.prepared_form(s, residue).mol
+    mol = molecules.prepared_form(s, residue).mol
     span = s.atoms_of(residue)
     atoms = list(range(span.start, span.stop))
     assert mol.GetNumAtoms() == len(atoms)  # every hydrogen is an atom, none added
@@ -155,9 +155,9 @@ def test_the_prepared_form_has_the_structures_own_hydrogens_and_charges(kinase) 
 def test_a_ligand_bonded_to_the_protein_has_no_form_of_its_own(egfr) -> None:
     import pytest
 
-    residue = [r for r in ligands.ligand_residues(egfr).tolist() if egfr.res_name[r] == "80U"][0]
-    with pytest.raises(ligands.FormError, match="CYS 797"):
-        ligands.prepared_form(egfr, residue)
+    residue = [r for r in molecules.ligand_residues(egfr).tolist() if egfr.res_name[r] == "80U"][0]
+    with pytest.raises(molecules.FormError, match="CYS 797"):
+        molecules.prepared_form(egfr, residue)
 
 
 def test_a_hydrogen_short_is_an_error_not_a_radical(kinase) -> None:
@@ -172,8 +172,8 @@ def test_a_hydrogen_short_is_an_error_not_a_radical(kinase) -> None:
     one_h = [i for i in range(span.start, span.stop) if s.element[i] == 1][0]
     gone = np.zeros(s.n_atoms, dtype=bool)
     gone[one_h] = True
-    with pytest.raises(ligands.FormError, match="missing a hydrogen"):
-        ligands.prepared_form(edit.delete(s, gone), residue)
+    with pytest.raises(molecules.FormError, match="missing a hydrogen"):
+        molecules.prepared_form(edit.delete(s, gone), residue)
 
 
 def test_an_aromatic_sulfur_is_not_a_radical() -> None:
@@ -194,7 +194,7 @@ def test_an_aromatic_sulfur_is_not_a_radical() -> None:
         info.SetIsHeteroAtom(True)
         atom.SetMonomerInfo(info)
     s = io.parse(Chem.MolToPDBBlock(mol), "pdb")
-    form = ligands.prepared_form(s, only_ligand(s)).mol
+    form = molecules.prepared_form(s, only_ligand(s)).mol
     assert Chem.MolToSmiles(Chem.RemoveHs(form)) == canonical("Cc1cccs1")
 
 
@@ -208,20 +208,20 @@ def test_a_prepared_ligands_smiles_carries_its_protonation(kinase) -> None:
     span = s.atoms_of(residue)
     charge = int(s.charge[span.start : span.stop].sum())
     assert charge < 0  # ATP's phosphates
-    smiles = ligands.smiles_of(s, residue)
+    smiles = molecules.smiles_of(s, residue)
     assert "[H]" not in smiles  # hydrogens as counts, which is what makes the charges legible
     mol = Chem.MolFromSmiles(smiles)
     assert mol is not None and Chem.GetFormalCharge(mol) == charge
     assert "[O-]" in smiles
     # and it is the same molecule the heavy-atom form draws, protonation aside
-    neutral = ligands.to_mol(s, residue).mol
+    neutral = molecules.to_mol(s, residue).mol
     assert mol.GetNumAtoms() == neutral.GetNumAtoms()
 
 
 def test_a_ligand_with_no_prepared_form_still_has_a_smiles(egfr) -> None:
     """A covalent ligand is no molecule on its own, so there is no protomer to read: the
     heavy-atom form is written instead, since copying must always give a SMILES."""
-    residue = [r for r in ligands.ligand_residues(egfr).tolist() if egfr.res_name[r] == "80U"][0]
-    smiles = ligands.smiles_of(egfr, residue)
+    residue = [r for r in molecules.ligand_residues(egfr).tolist() if egfr.res_name[r] == "80U"][0]
+    smiles = molecules.smiles_of(egfr, residue)
     assert Chem.MolFromSmiles(smiles) is not None
-    assert smiles == Chem.MolToSmiles(ligands.to_mol(egfr, residue).mol)
+    assert smiles == Chem.MolToSmiles(molecules.to_mol(egfr, residue).mol)

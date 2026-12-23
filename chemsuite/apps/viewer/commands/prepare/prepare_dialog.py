@@ -45,7 +45,8 @@ from chemsuite.ui.widgets.dialogs import ToolDialog
 from ..context import ViewerContext
 from ..md import minimize
 from ..md.minimize_options import MinimizeFields
-from ..tool import KIND, TOOL_ID, ccd, dialog_parent, macromolecule_workspace, say
+from ..structures import KIND, ccd
+from ..window import TOOL_ID, dialog_parent, macromolecule_workspace, say
 from . import ligand_pka as pka_model
 from .prepare_options import OptionsFields, describe, settings_of
 

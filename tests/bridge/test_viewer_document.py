@@ -23,7 +23,7 @@ from chemsuite.apps.table.model.csd import load_document
 from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.tools.protein import companion
 from chemsuite.apps.table.tools.protein.table_host import SESSION_KEY
-from chemsuite.apps.viewer.commands import session_files, tool
+from chemsuite.apps.viewer.commands import session_files, structures
 from chemsuite.apps.viewer.workspace import file as session_file
 from chemsuite.bridge.link import Link
 from chemsuite.ui.widgets.dialogs import ask
@@ -101,7 +101,7 @@ def test_sessions_opened_together_all_arrive(window, qtbot, tmp_path, monkeypatc
     paths = []
     for name in ("one", "two"):
         assert session_files.new_session(ctx)
-        tool.add_protein(ctx, io.read(DATA / "1crn.cif.gz"), name, "test")
+        structures.add_protein(ctx, io.read(DATA / "1crn.cif.gz"), name, "test")
         paths.append(str(tmp_path / f"{name}.cspx"))
         assert session_files.save_session(ctx, paths[-1])
     assert session_files.new_session(ctx)
@@ -227,7 +227,7 @@ class Program:
 @pytest.fixture
 def linked(window, monkeypatch):
     """The table's side with no viewer, and the ids of those it starts."""
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.protein.table_host import linked_session
 
     started = []
@@ -293,7 +293,7 @@ def test_files_moved_together_find_each_other_and_a_lost_one_is_said(
 
 
 def test_the_table_follows_the_viewers_session(opened, tmp_path) -> None:  # noqa: F811
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.protein.table_host import linked_session
 
     ctx, session = viewer_context(opened), linked_session(ToolContext(opened))

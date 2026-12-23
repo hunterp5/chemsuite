@@ -47,7 +47,7 @@ from chemsuite.core.wording import plural
 from chemsuite.ui.shell.jobs import QUICK
 
 from ..context import ViewerContext
-from ..tool import TOOL_ID, macromolecule_workspace, say
+from ..window import TOOL_ID, macromolecule_workspace, say
 
 if TYPE_CHECKING:
     from chemsuite.apps.viewer.ui.panel import MacromoleculePanel

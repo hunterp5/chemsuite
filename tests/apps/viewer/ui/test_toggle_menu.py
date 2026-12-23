@@ -20,7 +20,7 @@ from __future__ import annotations
 import pytest
 from PySide6.QtCore import QPoint, Qt
 
-from chemsuite.apps.viewer.chem import interactions as contacts
+from chemsuite.apps.viewer.ligands import interactions as contacts
 from chemsuite.apps.viewer.structure.model import WATER
 
 from .test_protein_ui import action_in, panel, table  # noqa: F401 (fixtures)

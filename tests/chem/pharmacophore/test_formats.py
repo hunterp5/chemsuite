@@ -338,9 +338,9 @@ def _cannot(fmt: str) -> tuple[str, ...]:
 
 
 def _ligand(structure) -> int:
-    from chemsuite.apps.viewer.chem import ligands
+    from chemsuite.apps.viewer.ligands import molecules
 
-    residues = ligands.ligand_residues(structure)
+    residues = molecules.ligand_residues(structure)
     assert len(residues)
     return int(residues[0])
 

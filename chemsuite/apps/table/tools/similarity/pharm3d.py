@@ -45,7 +45,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
 )
 
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn, StructureColumn
 from chemsuite.apps.table.similarity import pharm3d as engine
 from chemsuite.apps.table.similarity import pharmscreen

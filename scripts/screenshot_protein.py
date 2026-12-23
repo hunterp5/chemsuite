@@ -42,7 +42,7 @@ def main(argv: list[str]) -> int:
 
     app = QApplication([argv[0]])
     from chemsuite.apps.table.model.table import Asset, PutAsset, Table
-    from chemsuite.apps.viewer.chem import ligands
+    from chemsuite.apps.viewer.ligands import molecules
     from chemsuite.apps.viewer.structure import io
     from chemsuite.apps.viewer.ui.panel import MacromoleculePanel
     from chemsuite.core.settings import DARK, LIGHT, Appearance
@@ -65,7 +65,7 @@ def main(argv: list[str]) -> int:
         for _ in range(40):
             app.processEvents()
 
-    found = ligands.row_residues(structure)
+    found = molecules.row_residues(structure)
     for look in (LIGHT, DARK):
         theme.apply_appearance(app, Appearance(theme=look))  # Fusion, as the app's own themes
         panel.session.clear_focus()

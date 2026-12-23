@@ -37,18 +37,8 @@ from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import ask
 
 from .context import ViewerContext
-from .tool import (
-    DELETE_ROWS,
-    FILE_FILTER,
-    KEEP_ROWS,
-    KIND,
-    TOOL_ID,
-    dialog_parent,
-    macromolecule_workspace,
-    open_protein,
-    open_viewer,
-    say,
-)
+from .structures import DELETE_ROWS, FILE_FILTER, KEEP_ROWS, KIND, open_protein
+from .window import TOOL_ID, dialog_parent, macromolecule_workspace, open_viewer, say
 
 SESSION_FILTER = "Sessions (*.cspx)"
 #: how a session file joins structures already open

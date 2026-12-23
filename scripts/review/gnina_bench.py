@@ -47,9 +47,9 @@ from pathlib import Path
 from rdkit import Chem
 from rdkit.Chem import rdMolAlign
 
-from chemsuite.apps.viewer.chem import ligands
 from chemsuite.apps.viewer.dock import box as box_tools
 from chemsuite.apps.viewer.dock import pdbqt
+from chemsuite.apps.viewer.ligands import molecules
 from chemsuite.apps.viewer.prepare import pipeline
 from chemsuite.apps.viewer.structure import io
 
@@ -92,9 +92,9 @@ def pocket(out: Path) -> tuple[Path, Path, list[str], Chem.Mol]:
     out.mkdir(parents=True, exist_ok=True)
     prepared = pipeline.prepare(io.read(FIXTURE), pipeline.Options(loop_max=1)).structure
     residue = next(
-        int(r) for r in ligands.ligand_residues(prepared) if str(prepared.res_name[r]) == LIGAND
+        int(r) for r in molecules.ligand_residues(prepared) if str(prepared.res_name[r]) == LIGAND
     )
-    mol = ligands.to_mol(prepared, residue).mol
+    mol = molecules.to_mol(prepared, residue).mol
     receptor = out / "receptor.pdbqt"
     receptor.write_text(pdbqt.receptor(prepared).pdbqt, encoding="utf-8")
     ligand = out / "ligand.sdf"

@@ -21,7 +21,7 @@ import numpy as np
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
-from chemsuite.apps.viewer.chem import interactions, ligands, poses
+from chemsuite.apps.viewer.ligands import interactions, molecules, poses
 from chemsuite.apps.viewer.structure.model import AROMATIC, LIGAND
 
 from ..conftest import only_ligand
@@ -37,7 +37,7 @@ def moved(mol: Chem.Mol, by: float) -> Chem.Mol:
 
 
 def test_a_molecule_becomes_one_ligand_residue(kinase) -> None:
-    mol = ligands.to_mol(kinase, only_ligand(kinase)).mol
+    mol = molecules.to_mol(kinase, only_ligand(kinase)).mol
     pose = poses.from_mol(mol)
     assert pose.n_atoms == mol.GetNumAtoms() and pose.n_residues == 1 == pose.n_chains
     assert pose.res_kind[0] == LIGAND and pose.residue_label(0) == "pose/LIG 1"
@@ -56,7 +56,7 @@ def test_only_3d_molecules_are_poses() -> None:
 
 
 def test_a_merged_pose_is_the_last_chain_in_every_model(nmr, kinase) -> None:
-    mol = ligands.to_mol(kinase, only_ligand(kinase)).mol
+    mol = molecules.to_mol(kinase, only_ligand(kinase)).mol
     pose = poses.from_mol(mol)
     both = poses.merged(nmr, pose)
     assert both.n_atoms == nmr.n_atoms + pose.n_atoms and both.n_models == nmr.n_models == 2
@@ -70,7 +70,7 @@ def test_a_merged_pose_is_the_last_chain_in_every_model(nmr, kinase) -> None:
 
 def test_a_row_read_from_the_protein_is_the_same_pose(kinase) -> None:
     residue = only_ligand(kinase)
-    mol = Chem.MolFromMolBlock(Chem.MolToMolBlock(ligands.to_mol(kinase, residue).mol))
+    mol = Chem.MolFromMolBlock(Chem.MolToMolBlock(molecules.to_mol(kinase, residue).mol))
     assert poses.same_pose(kinase, residue, mol)
     assert not poses.same_pose(kinase, residue, moved(mol, 0.5))
     assert not poses.same_pose(kinase, residue - 1, mol)  # another residue
@@ -78,7 +78,7 @@ def test_a_row_read_from_the_protein_is_the_same_pose(kinase) -> None:
 
 def test_a_pose_stands_in_for_the_ligand_it_overlaps(kinase) -> None:
     residue = only_ligand(kinase)
-    mol = moved(ligands.to_mol(kinase, residue).mol, 0.8)
+    mol = moved(molecules.to_mol(kinase, residue).mol, 0.8)
     replaced = poses.overlapping(kinase, mol.GetConformer().GetPositions())
     assert np.array_equal(np.flatnonzero(replaced), np.flatnonzero(kinase.residue_of == residue))
     far = moved(mol, 40.0)
@@ -87,7 +87,7 @@ def test_a_pose_stands_in_for_the_ligand_it_overlaps(kinase) -> None:
 
 def test_a_merged_pose_finds_its_interactions(kinase) -> None:
     residue = only_ligand(kinase)
-    mol = ligands.to_mol(kinase, residue).mol
+    mol = molecules.to_mol(kinase, residue).mol
     keep = ~poses.overlapping(kinase, mol.GetConformer().GetPositions())
     both = poses.merged(kinase.subset(keep), poses.from_mol(mol))
     mine = np.zeros(both.n_atoms, bool)

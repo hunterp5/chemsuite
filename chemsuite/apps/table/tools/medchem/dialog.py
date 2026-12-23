@@ -25,7 +25,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox
 from chemsuite.apps.table.analysis import medchem_space as ms
 from chemsuite.apps.table.descriptors.catalog import CATALOG, PKA_KEYS
 from chemsuite.apps.table.descriptors.compute import compute_descriptors, pool_min_rows
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.apps.table.plotdata.data import numbers
 from chemsuite.apps.table.tools.shared.rows import activity_combo

@@ -18,7 +18,7 @@ Tree; and Plot ▸ Activity Cliffs."""
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tool_api import Tool, ToolContext
 
 MENU = ("Analyze", "SAR")
 

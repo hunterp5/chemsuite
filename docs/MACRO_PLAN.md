@@ -40,7 +40,7 @@ Behavior that follows:
 | `chemsuite/apps/table/macros/` (new, Qt-free) | `model.py`: `Macro`, `Step`, checked JSON with a version. `columns.py`: which columns a macro needs, mapping, following renamed outputs. `library.py`: one file per macro under `config_folder()/macros`, saved atomically |
 | `chemsuite/apps/table/document/macros/` (new, Qt) | `recorder.py`, `runner.py`, `filters.py`, `menu.py`, `run_dialog.py`, `manager.py`, `step_settings.py`, `file_settings.py` |
 | `ui/widgets/dialogs/kit.py`, `memory.py` | `ToolDialog.recordable(fields, columns, rows)`, `capture()`, `apply_capture()`, `replay()` (runs without `Memory.save()`) |
-| `document/tools.py` | `Tool.dialog`: a factory that builds the dialog unshown. `ToolContext.run` tells the recorder which job's results are being written, beside today's `_finishing` |
+| `document/tool_api.py` | `Tool.dialog`: a factory that builds the dialog unshown. `ToolContext.run` tells the recorder which job's results are being written, beside today's `_finishing` |
 | `macros/edits.py` (Qt-free) | Built in M3 instead of a recorder callable in `column_actions.py`: a column edit is read from the operations its undo step holds, so every menu, shortcut and dialog is covered |
 | `document/macros/filters.py`, `document/column_dialogs.py` | The filters as one step; Split and Join Columns as tools a macro can find |
 | `macros/files.py` (Qt-free), `document/macros/file_steps.py` | Which settings are files, what to ask about them, and the shared copy without folders; Append, Merge and Export run again. `document/file_actions.py` tells the window's recorder of each |

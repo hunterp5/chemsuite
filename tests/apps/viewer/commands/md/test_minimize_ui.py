@@ -25,11 +25,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.commands import tool
+from chemsuite.apps.viewer.commands import structures
 from chemsuite.apps.viewer.commands.md import minimize
 from chemsuite.apps.viewer.commands.md.minimize_dialog import MinimizeDialog
 from chemsuite.apps.viewer.commands.md.minimize_options import MinimizeFields
 from chemsuite.apps.viewer.commands.prepare import prepare_dialog
+from chemsuite.apps.viewer.commands.window import macromolecule_workspace
 from chemsuite.apps.viewer.prepare import pipeline
 from chemsuite.apps.viewer.simulate import runner
 from chemsuite.apps.viewer.simulate.config import Interpreter
@@ -72,7 +73,7 @@ def opened(window, qtbot, monkeypatch):
     from chemsuite.ui.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    job = tool.open_protein(viewer_context(window), [str(DATA / "1crn.cif.gz")])
+    job = structures.open_protein(viewer_context(window), [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     return window
 
@@ -88,7 +89,7 @@ def prepare(window, qtbot, minimizing: MinimizeSettings | None = None) -> None:
 
 
 def shown(window, protein: str) -> bool:
-    display = tool.macromolecule_workspace(viewer_context(window)).session().display(protein)
+    display = macromolecule_workspace(viewer_context(window)).session().display(protein)
     assert display is not None
     return display.visible
 
@@ -164,7 +165,7 @@ def test_prepare_and_minimize_adds_two_proteins_in_one_step(opened, qtbot, fake)
     # the newest copy is shown in place of the protein it came from
     assert not shown(opened, "1CRN") and not shown(opened, "1CRN-prep")
     assert shown(opened, "1CRN-min")
-    workspace = tool.macromolecule_workspace(viewer_context(opened))
+    workspace = macromolecule_workspace(viewer_context(opened))
     record = workspace.prepared("1CRN-min")
     assert record is not None and record.minimized is not None
     assert record.minimized.source == "1CRN-prep"
@@ -184,7 +185,7 @@ def test_a_report_line_of_a_minimized_copy_shows_where_its_residue_was(opened, q
 
     ctx = viewer_context(opened)
     prepare(opened, qtbot, MinimizeSettings())
-    session = tool.macromolecule_workspace(ctx).session()
+    session = macromolecule_workspace(ctx).session()
     prep, made = session.display("1CRN-prep"), session.display("1CRN-min")
     s = made.structure
     moved = np.linalg.norm(made.xyz - prep.xyz[prep.structure.indices(s.uid)], axis=1) > 0.1
@@ -204,7 +205,7 @@ def test_a_minimization_that_cannot_run_still_adds_the_prepared_protein(
     monkeypatch.setattr(minimize, "relax", broken)
     prepare(opened, qtbot, MinimizeSettings())
     assert list(viewer_context(opened).store.assets) == ["1CRN", "1CRN-prep"]
-    report = tool.macromolecule_workspace(viewer_context(opened)).report("1CRN-prep")
+    report = macromolecule_workspace(viewer_context(opened)).report("1CRN-prep")
     assert report is not None
     first = report.rows[0]
     assert first.warn and first.text == "Not minimized: ff14SB has no template for A/TYR 29"
@@ -221,7 +222,7 @@ def test_minimize_relaxes_the_protein_in_place(opened, qtbot, fake) -> None:
     assert table.history.undo_label == "Minimize 1CRN"
     s = store.as_structure(table.assets["1CRN"].payload)
     assert not np.array_equal(s.xyz(), before)
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     record = workspace.prepared("1CRN")
     assert record is not None and record.matches(s) and record.minimized is not None
     report = workspace.report("1CRN")
@@ -239,7 +240,7 @@ def test_a_minimized_protein_is_minimized_again_and_says_what_moved(opened, qtbo
     assert minimize.problem(ctx, "1CRN", MinimizeSettings()) == ""  # no longer refused
     wait(qtbot, minimize.minimize_protein(ctx, "1CRN", MinimizeSettings()))
     assert list(ctx.store.assets) == ["1CRN"]
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     report = workspace.report("1CRN")
     assert report is not None
     labels = [row.label for row in report.rows]
@@ -272,11 +273,9 @@ def test_an_edit_after_preparing_is_minimized_with_its_new_atoms_free(opened, qt
     prepare(opened, qtbot)
     s = prepare_dialog.structure_of(ctx, "1CRN")
     assert s is not None
-    tool.macromolecule_workspace(ctx).session().edit(
-        "Cut", {"1CRN": edit.delete(s, s.name == "OXT")}
-    )
+    macromolecule_workspace(ctx).session().edit("Cut", {"1CRN": edit.delete(s, s.name == "OXT")})
     assert minimize.problem(ctx, "1CRN", MinimizeSettings()) == ""  # no blanket refusal
-    record = tool.macromolecule_workspace(ctx).prepared("1CRN")
+    record = macromolecule_workspace(ctx).prepared("1CRN")
     assert record is not None and not record.matches(prepare_dialog.structure_of(ctx, "1CRN"))
     # what stops this particular edit is the force field's own reason, residue by residue:
     # a chain end without its OXT has no template, and nothing in the document changes
@@ -289,7 +288,7 @@ def test_an_edit_after_preparing_is_minimized_with_its_new_atoms_free(opened, qt
     grown = prepare_dialog.structure_of(ctx, "1CRN")
     assert grown is not None and not record.new_in(grown)
     terminal = int(np.flatnonzero(grown.name == "HG1")[0])
-    tool.macromolecule_workspace(ctx).session().edit(
+    macromolecule_workspace(ctx).session().edit(
         "Group", {"1CRN": groups.place(grown, terminal, "Methyl")}
     )
     after = prepare_dialog.structure_of(ctx, "1CRN")

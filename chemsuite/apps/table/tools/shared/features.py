@@ -45,7 +45,7 @@ from chemsuite.apps.table.analysis.fingerprints import (
     variant,
 )
 from chemsuite.apps.table.analysis.fingerprints import fingerprint_task as cached_fingerprint_task
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.plotdata.data import number_columns, numbers
 from chemsuite.ui.widgets.dialogs import Field, column_field, columns_field
 

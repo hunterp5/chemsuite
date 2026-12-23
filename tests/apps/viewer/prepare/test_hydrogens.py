@@ -132,12 +132,12 @@ def test_metals_take_the_place_of_a_proton(kinase) -> None:
 def test_ligands_take_their_components_hydrogens(kinase) -> None:
     from rdkit import Chem
 
-    from chemsuite.apps.viewer.chem import ligands
+    from chemsuite.apps.viewer.ligands import molecules
 
     out = hydrogens.add_hydrogens(kinase)
     s = out.structure
     (atp,) = np.flatnonzero(s.res_name == "ATP")
-    mol = ligands.to_mol(kinase, int(atp)).mol
+    mol = molecules.to_mol(kinase, int(atp)).mol
     # the component's, less its four phosphate OH (one on each inner phosphorus, two on the
     # terminal one)
     expected = Chem.AddHs(mol).GetNumAtoms() - mol.GetNumAtoms() - 4

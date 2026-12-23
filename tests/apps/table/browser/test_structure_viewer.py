@@ -94,7 +94,7 @@ def _current(chem, oid: int) -> None:
 def _open(chem, qtbot, oid: int = 1):
     """The Browser opened in 3D (as a saved 3D view reopens), with *oid* the table's current
     row."""
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.browser.tool import open_viewer
 
     _current(chem, oid)
@@ -356,7 +356,7 @@ def test_each_row_browsed_to_is_centered_and_fitted(chem, qtbot) -> None:
 
 def test_state_round_trip(chem, qtbot) -> None:
     from chemsuite.apps.table.browser.scene3d import BY_ROW
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.browser.tool import open_viewer
     from chemsuite.chem.molview.geometry import SPACEFILL
 
@@ -831,7 +831,7 @@ def test_a_superposed_row_shows_its_reference(window, qtbot) -> None:
     """A row Superpose wrote names its reference; 3D draws it too, as thin sticks without the
     hydrogens on carbon, until Show Reference is turned off."""
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.model.table import Table
     from chemsuite.apps.table.model.table.columns import StructureColumn
     from chemsuite.apps.table.superpose.model import (

@@ -31,7 +31,7 @@ import time
 
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QLineEdit, QSpinBox
 
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.generate.config import generator_for, interpreter, ready_problem
 from chemsuite.apps.table.generate.priors import priors_folder
 from chemsuite.apps.table.generate.runner import TuneResult, missing_prior_for, tune

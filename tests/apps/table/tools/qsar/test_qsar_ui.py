@@ -459,7 +459,7 @@ def test_a_model_and_its_panel_come_back_when_the_document_reopens(chem, qtbot, 
 
 
 def _ctx(window):
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     return ToolContext(window)
 

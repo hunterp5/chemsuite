@@ -56,7 +56,7 @@ def tools() -> dict:
 
 
 def built(window, tool_id: str):
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     return tools()[tool_id].dialog(ToolContext(window))
 

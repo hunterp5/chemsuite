@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from . import tool
+from .window import TOOL_ID, macromolecule_workspace
 
 if TYPE_CHECKING:
     from .context import ViewerContext
@@ -35,7 +35,7 @@ def open_editor(ctx: ViewerContext, state: dict | None = None):
         return found
 
     def viewer() -> MacromoleculePanel | None:
-        panel = ctx.find_panel(tool.TOOL_ID, front=False)
+        panel = ctx.find_panel(TOOL_ID, front=False)
         return panel if isinstance(panel, MacromoleculePanel) else None
 
     def say(text: str) -> None:
@@ -49,8 +49,8 @@ def open_editor(ctx: ViewerContext, state: dict | None = None):
         if panel is not None:
             panel.edit_bonds(on)
 
-    panel = EditorPanel(tool.macromolecule_workspace(ctx).session(), say, collars)
+    panel = EditorPanel(macromolecule_workspace(ctx).session(), say, collars)
     if state:
         panel.set_state(state)
-    ctx.add_panel(panel, panel.title(), beside=ctx.find_panel(tool.TOOL_ID))
+    ctx.add_panel(panel, panel.title(), beside=ctx.find_panel(TOOL_ID))
     return panel

@@ -43,7 +43,7 @@ from PySide6.QtWidgets import (
 )
 from rdkit import Chem
 
-from chemsuite.apps.table.document.tools import OptionsPopup, ToolContext, ToolPanel
+from chemsuite.apps.table.document.tool_api import OptionsPopup, ToolContext, ToolPanel
 from chemsuite.apps.table.model.depict import render_png
 from chemsuite.apps.table.sar.mmp import Pair, Transform, pair_depiction, readable
 from chemsuite.apps.table.sar.mmp_layout import group_layout

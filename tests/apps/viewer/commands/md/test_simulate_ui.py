@@ -25,11 +25,12 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.commands import panes, tool
+from chemsuite.apps.viewer.commands import open_panes, panes
 from chemsuite.apps.viewer.commands.md import minimize, played, simulate
 from chemsuite.apps.viewer.commands.md.simulate import NVT, SimulateSettings
 from chemsuite.apps.viewer.commands.md.simulate_dialog import SimulateDialog
 from chemsuite.apps.viewer.commands.md.simulate_fields import SimulateFields
+from chemsuite.apps.viewer.commands.window import macromolecule_workspace, say
 from chemsuite.apps.viewer.simulate import frames_analysis, runner
 from chemsuite.apps.viewer.simulate.config import Interpreter
 from chemsuite.apps.viewer.simulate.dynamics import MdSpec
@@ -137,7 +138,7 @@ def test_a_runs_reports_leave_a_minimized_viewer_minimized(opened) -> None:  # n
     window.showMinimized()
     assert window.isMinimized()
     simulate._live(ctx, "run-1", Live("produce", 10.0, 100.0))
-    tool.say(ctx, "Simulated 1CRN")
+    say(ctx, "Simulated 1CRN")
     assert window.isMinimized() and panel.live("run-1") is not None
     simulate.show_simulations(ctx)  # asked for: brought back
     assert not window.isMinimized()
@@ -160,7 +161,7 @@ def test_a_run_is_kept_with_the_document_and_listed(opened, qtbot, dedicated) ->
     assert simulate.problem(ctx, "1CRN", SHORT) == ""
     job = simulate.simulate_protein(ctx, "1CRN", SHORT)
     assert job is not None and job.lane == LONG
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     (record,) = workspace.md_runs
     assert record.status == RUNNING and record.protocol["produce_ps"] == 100.0
     panel = ctx.find_panel(TOOL_ID)
@@ -186,16 +187,16 @@ def test_a_run_stopped_at_once_is_recorded_as_stopped(opened, qtbot, dedicated) 
     ctx = viewer_context(opened)
     prepare(opened, qtbot)
     job = simulate.simulate_protein(ctx, "1CRN", SHORT)
-    (record,) = tool.macromolecule_workspace(ctx).md_runs
+    (record,) = macromolecule_workspace(ctx).md_runs
     assert simulate.stop_run(record.key)
     wait(qtbot, job)
-    (record,) = tool.macromolecule_workspace(ctx).md_runs
+    (record,) = macromolecule_workspace(ctx).md_runs
     assert record.status == STOPPED and not simulate.stop_run(record.key)
 
 
 def test_the_pane_reopens_on_the_run_it_showed(opened, tmp_path) -> None:  # noqa: F811
     ctx = viewer_context(opened)
-    runs = tool.macromolecule_workspace(ctx).md_runs
+    runs = macromolecule_workspace(ctx).md_runs
     for key in ("a", "b"):
         runs.add(MdRunRecord(key, "1CRN", str(tmp_path / key), DONE,
                              spec={"protocol": {"produce_ps": 1000.0}}))  # fmt: skip
@@ -205,7 +206,7 @@ def test_the_pane_reopens_on_the_run_it_showed(opened, tmp_path) -> None:  # noq
     assert not panel.stop.isEnabled() and panel.remove.isEnabled()
     panel.set_live("a", Live("produce", 600.0, 1150.0, temperature=300.0, ns_per_day=480.0))
     assert not panel.stop.isEnabled()  # a run that is not running has nothing to stop
-    assert tool.SIMULATIONS_ID == TOOL_ID and TOOL_ID in panes.RESTORE
+    assert open_panes.SIMULATIONS_ID == TOOL_ID and TOOL_ID in panes.RESTORE
 
 
 def test_a_run_plays_over_its_protein_and_the_models_bar_steps_it(opened, qtbot, tmp_path) -> None:  # noqa: F811
@@ -215,7 +216,7 @@ def test_a_run_plays_over_its_protein_and_the_models_bar_steps_it(opened, qtbot,
     from .test_played import run_folder, tumbled
 
     ctx = viewer_context(opened)
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     session = workspace.session()
     shown = session.display("1CRN")
     record = run_folder(tmp_path, shown.structure, tumbled(shown.structure, 4))
@@ -257,7 +258,7 @@ def test_a_reopened_documents_run_plays(opened, qtbot, tmp_path) -> None:  # noq
     from .test_played import run_folder, tumbled
 
     ctx = viewer_context(opened)
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     shown = workspace.session().display("1CRN")
     # a document read from a file keeps its proteins as bytes: each unpacking a new object
     asset = ctx.store.assets.get("1CRN")
@@ -274,7 +275,7 @@ def test_a_playing_run_shows_its_box_and_then_its_solvent(opened, qtbot, tmp_pat
     from .test_played import whole_run
 
     ctx = viewer_context(opened)
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     session = workspace.session()
     shown = session.display("1CRN")
     record, _xyz, boxes = whole_run(tmp_path, shown.structure, 3)
@@ -316,14 +317,14 @@ def test_a_real_run_from_the_app_keeps_its_frames(opened, qtbot, monkeypatch, tm
         ctx, "1CRN", SimulateSettings(produce_ns=0.004, equilibrate_ps=4.0, frame_ps=2.0)
     )
     qtbot.waitUntil(lambda: not job.running, timeout=600_000)
-    (record,) = tool.macromolecule_workspace(ctx).md_runs
+    (record,) = macromolecule_workspace(ctx).md_runs
     assert record.status == DONE and not record.missing, record.error
     assert record.trajectory.is_relative_to(tmp_path)
     assert "No frame was written" not in record.warnings
     lines = dict(details(record))  # the record, its uids left in the folder, reads back
     assert lines["Frames"] == "2, the whole box"
     # and its frames play over the structure the run was made from
-    s = tool.macromolecule_workspace(ctx).session().display("1CRN").structure
+    s = macromolecule_workspace(ctx).session().display("1CRN").structure
     made = played.reader(record, s)
     assert made.frame_ps == pytest.approx(2.0, rel=1e-3)
     frames = made.more()

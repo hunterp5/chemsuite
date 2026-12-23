@@ -226,7 +226,7 @@ def main(argv: list[str]) -> int:  # noqa: C901 - a linear script
         dialog.reject()
     import threading
 
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.core.jobs import check
     from chemsuite.ui.shell.log_window import MESSAGES
 

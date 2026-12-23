@@ -32,7 +32,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.plotdata.data import number_columns, numbers
 from chemsuite.apps.table.qsar import features
 from chemsuite.apps.table.qsar.fit import Fitted, as_groups, cluster_groups, fit, scaffold_groups

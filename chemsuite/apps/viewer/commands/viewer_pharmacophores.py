@@ -34,7 +34,7 @@ from chemsuite.chem.pharmacophore.model import NAMES, Hypothesis
 from chemsuite.core.assets import Asset
 from chemsuite.core.wording import plural
 
-from .tool import KIND
+from .structures import KIND
 
 
 def refs_in(store: Pharmacophores, assets: Mapping[str, Asset]) -> list[PharmRef]:

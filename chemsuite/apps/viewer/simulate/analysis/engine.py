@@ -422,12 +422,12 @@ def _dynamic(s: Structure, measure: Measure, active, named, model: int) -> Resol
 
 
 def _ligand_torsions(s: Structure, measure: Measure, active: np.ndarray) -> Resolved:
-    from chemsuite.apps.viewer.chem import ligands
+    from chemsuite.apps.viewer.ligands import molecules
 
     label = str(measure.get("ligand"))
-    residue = ligands.residue_named(s, label) if label else -1
+    residue = molecules.residue_named(s, label) if label else -1
     if residue < 0:
-        heavy = [r for r in ligands.row_residues(s)
+        heavy = [r for r in molecules.row_residues(s)
                  if ((s.residue_of == r) & (s.element != 1)).sum() >= LIGAND_ATOMS]  # fmt: skip
         if label or not heavy:
             raise MeasureError(f"{measure.name}: {label or 'the structure'} has no ligand to "

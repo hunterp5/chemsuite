@@ -81,7 +81,7 @@ def wide_table() -> Table:
 
 def a_dialog(window, qtbot, table: Table):
     from chemsuite.apps.table.document.main_window import Workspace
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.doseresponse.dialog import FitCurvesDialog
 
     window._install(Workspace(table))
@@ -142,7 +142,7 @@ def test_long_and_wide_data_give_the_same_table(window, qtbot) -> None:
 
 
 def test_the_layout_follows_the_table_not_the_last_run(window, qtbot) -> None:
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     ToolContext(window).set_tool_options("doseresponse", {"layout": "long", "unit": "nM"})
     dialog = a_dialog(window, qtbot, wide_table())

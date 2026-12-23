@@ -40,10 +40,10 @@ from pathlib import Path
 import numpy as np
 from rdkit import Chem
 
-from chemsuite.apps.viewer.chem import poses as pose_tools
 from chemsuite.apps.viewer.dock import control as control_tools
 from chemsuite.apps.viewer.dock import export, pdbqt, run, vina
 from chemsuite.apps.viewer.dock.box import Box
+from chemsuite.apps.viewer.ligands import poses as pose_tools
 from chemsuite.apps.viewer.structure.model import Structure
 from chemsuite.apps.viewer.workspace.poses import (
     AFFINITY_SCORE,
@@ -330,7 +330,7 @@ def poses_to_table(
     ctx: ViewerContext, protein: str, poses: Sequence[Pose], score: str = AFFINITY_SCORE
 ) -> int:
     """Copy *poses* into the table, one row each. Returns how many were copied."""
-    from ..tool import say_rows
+    from ..window import say_rows
 
     if not poses:
         return 0
@@ -445,7 +445,7 @@ def save_input(
         return saved, skipped, dropped
 
     def done(result) -> None:
-        from ..tool import say
+        from ..window import say
 
         if result is None:
             return
@@ -616,7 +616,7 @@ def _dock_job(
         return receptor, merged, skipped, names, control_rmsd(merged, names, control)
 
     def done(result) -> None:
-        from ..tool import say
+        from ..window import say
 
         if result is None:
             return
@@ -715,7 +715,7 @@ def canceled_partial(err: Canceled) -> list[run.Docked]:
 def show_poses(ctx: ViewerContext, run_poses: DockedPoses):
     """Keep *run_poses* with the document, beside its protein's earlier runs, and show it in
     the Poses panel."""
-    from ..tool import macromolecule_workspace
+    from ..window import macromolecule_workspace
 
     kept = macromolecule_workspace(ctx).add_docked(run_poses)
     return show_runs(ctx, kept.protein, kept.number)
@@ -727,7 +727,7 @@ def show_runs(ctx: ViewerContext, protein: str, number: int | None = None):
     protein has no runs."""
     from chemsuite.apps.viewer.ui.poses import PosesPanel
 
-    from ..tool import TOOL_ID, macromolecule_workspace
+    from ..window import TOOL_ID, macromolecule_workspace
 
     runs = macromolecule_workspace(ctx).runs(protein)
     if not runs:
@@ -766,7 +766,7 @@ def show_runs(ctx: ViewerContext, protein: str, number: int | None = None):
 def remove_run(ctx: ViewerContext, panel, run: DockedPoses) -> bool:
     """Forget *run* (Remove Run): the panel shows the protein's next newest, or closes when
     none are left."""
-    from ..tool import macromolecule_workspace, say
+    from ..window import macromolecule_workspace, say
 
     if not macromolecule_workspace(ctx).drop_docked(run.protein, run.number):
         return False
@@ -791,7 +791,7 @@ def open_poses(ctx: ViewerContext, state: dict):
 
 def show_pose(ctx: ViewerContext, protein: str, pose: Pose) -> bool:
     """Draw *pose* in *protein*'s pocket (a pose was chosen in the panel)."""
-    from ..tool import macromolecule_workspace
+    from ..window import macromolecule_workspace
 
     mol = mol_from_text(pose.molblock)
     if mol is None:

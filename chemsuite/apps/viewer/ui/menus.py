@@ -34,7 +34,7 @@ import numpy as np
 from PySide6.QtGui import QActionGroup, QColor, QKeySequence
 from PySide6.QtWidgets import QColorDialog, QMenu, QWidget
 
-from chemsuite.apps.viewer.chem import interactions as contacts
+from chemsuite.apps.viewer.ligands import interactions as contacts
 from chemsuite.apps.viewer.look import colors, scene
 from chemsuite.apps.viewer.structure.io import MMCIF, PDB
 from chemsuite.apps.viewer.structure.model import LIGAND, Structure

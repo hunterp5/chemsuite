@@ -66,7 +66,7 @@ class ViewerHost(ViewerContext):
 
     def open(self) -> ProgramWindow:
         """The viewer's window, opened if it is not."""
-        from .tool import open_viewer
+        from .window import open_viewer
 
         open_viewer(self)
         window = self.program.window

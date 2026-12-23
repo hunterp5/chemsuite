@@ -26,7 +26,7 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.bridge.link import BridgeError
 from chemsuite.bridge.protocols import PharmRef
 from chemsuite.chem.pharmacophore.model import Hypothesis

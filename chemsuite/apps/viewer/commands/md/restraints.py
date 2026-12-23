@@ -48,7 +48,7 @@ from chemsuite.apps.viewer.workspace.md_restraints import (
 from chemsuite.core.wording import plural
 
 from ..context import ViewerContext
-from ..tool import macromolecule_workspace, say
+from ..window import macromolecule_workspace, say
 
 
 def _restraints(ctx: ViewerContext) -> MdRestraints:
@@ -184,7 +184,7 @@ def show_restraints(ctx: ViewerContext):
     """Open the Restraints pane (or bring the open one forward), beside the viewer."""
     from chemsuite.apps.viewer.ui.restraints import RestraintsPanel
 
-    from ..tool import TOOL_ID
+    from ..window import TOOL_ID
 
     panel = _panel(ctx)
     if panel is None:

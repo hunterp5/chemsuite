@@ -76,7 +76,7 @@ def poses(window):
 
 
 def _open(host, qtbot, oid: int = 1):
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.browser.tool import open_viewer
 
     panel = open_viewer(ToolContext(host), "3d", at=oid, column="Pose")
@@ -198,7 +198,7 @@ def test_2d_hides_the_pane(poses, qtbot) -> None:
 
 
 def test_state_round_trip(poses, qtbot) -> None:
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.browser.tool import open_viewer
 
     panel = _open(poses, qtbot, 3)

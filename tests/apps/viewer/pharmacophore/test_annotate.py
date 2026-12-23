@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 from rdkit import Chem
 
-from chemsuite.apps.viewer.chem import interactions, ligands
+from chemsuite.apps.viewer.ligands import interactions, molecules
 from chemsuite.apps.viewer.pharmacophore import receptor
 from chemsuite.apps.viewer.pharmacophore.annotate import annotate
 from chemsuite.apps.viewer.structure.model import AMINO
@@ -87,7 +87,7 @@ def test_projected_points_point_at_the_partners_a_real_pocket_has(egfr) -> None:
     bisector, so the partner is not *on* the point; a crystallization additive is no partner.)"""
     s = egfr
     residue = receptor.residue_of_code(s, "80U")
-    mol = ligands.to_mol(s, residue).mol
+    mol = molecules.to_mol(s, residue).mol
     uid_of = {atom.GetIdx(): int(atom.GetIntProp("uid")) for atom in mol.GetAtoms()}
     index_of = {int(u): k for k, u in enumerate(s.uid)}
     active = s.active()
@@ -125,7 +125,7 @@ def test_projected_points_point_at_the_partners_a_real_pocket_has(egfr) -> None:
 def test_a_metal_type_is_offered_only_near_a_metal() -> None:
     """Perception puts a metal-binding type on nearly every O and N; given where the metals
     are, it is kept only within contact distance of one."""
-    from chemsuite.apps.viewer.chem.interactions import METAL_MAX
+    from chemsuite.apps.viewer.ligands.interactions import METAL_MAX
     from chemsuite.apps.viewer.pharmacophore.annotate import near_metals
 
     mol = Chem.RemoveHs(embedded("CC(=O)O"))

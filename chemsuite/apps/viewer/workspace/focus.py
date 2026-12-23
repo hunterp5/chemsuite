@@ -36,8 +36,8 @@ from collections.abc import Mapping
 
 import numpy as np
 
-from chemsuite.apps.viewer.chem import poses, torsions
 from chemsuite.apps.viewer.dock import pdbqt
+from chemsuite.apps.viewer.ligands import poses, torsions
 from chemsuite.apps.viewer.look import display as displays
 from chemsuite.apps.viewer.look import scene as scenes
 from chemsuite.apps.viewer.structure.model import AMINO, ION, LIGAND, NUCLEIC, WATER

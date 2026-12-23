@@ -23,14 +23,15 @@ from collections.abc import Callable, Sequence
 
 import numpy as np
 
-from chemsuite.apps.viewer.chem import profile
+from chemsuite.apps.viewer.ligands import profile
 from chemsuite.apps.viewer.structure import store
 from chemsuite.bridge.columns import LIGAND_COLUMN, PROTEIN_COLUMN, mol_of
 from chemsuite.core.wording import plural
 
 from .context import ViewerContext
 from .rows import ligand_rows
-from .tool import KIND, ccd, say, say_rows
+from .structures import KIND, ccd
+from .window import say, say_rows
 
 
 def extract_ligands(ctx: ViewerContext, then: Callable[[], object] | None = None):

@@ -24,8 +24,9 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.commands import tool
+from chemsuite.apps.viewer.commands import structures
 from chemsuite.apps.viewer.commands.regions import regions
+from chemsuite.apps.viewer.commands.window import macromolecule_workspace
 from chemsuite.apps.viewer.structure import edit, sequence
 from chemsuite.apps.viewer.ui.regions import ALL, NONE, RESIDUES, SHOWS, Annotations, place_of
 from chemsuite.apps.viewer.workspace import painting, residue_groups
@@ -45,7 +46,7 @@ def kinase(window, qtbot, monkeypatch):
     from chemsuite.ui.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    job = tool.open_protein(viewer_context(window), [str(DATA / "1atp.cif.gz")])
+    job = structures.open_protein(viewer_context(window), [str(DATA / "1atp.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     return window
 
@@ -97,7 +98,7 @@ def test_annotate_is_in_the_viewers_structure_menu_and_opens_no_rows(kinase, qtb
 
 
 def test_a_search_colors_every_region_on_the_ribbon_alone(kinase, qtbot) -> None:
-    session = tool.macromolecule_workspace(viewer_context(kinase)).session()
+    session = macromolecule_workspace(viewer_context(kinase)).session()
     shown = session.display("1ATP")
     atoms, ribbon = shown.colors.copy(), shown.residue_look()[0]
     rows = _searched(kinase, qtbot)
@@ -116,7 +117,7 @@ def test_a_search_colors_every_region_on_the_ribbon_alone(kinase, qtbot) -> None
 
 def test_nested_regions_stay_ticked_whichever_is_ticked_last(kinase, qtbot) -> None:
     rows = _searched(kinase, qtbot)
-    session = tool.macromolecule_workspace(viewer_context(kinase)).session()
+    session = macromolecule_workspace(viewer_context(kinase)).session()
     shown = session.display("1ATP")
     loop, ape = _item(rows, "activation_loop"), _item(rows, "ape")
     region = place_of(ape).region
@@ -135,7 +136,7 @@ def test_nested_regions_stay_ticked_whichever_is_ticked_last(kinase, qtbot) -> N
 
 def test_a_region_is_selected_and_given_back(kinase, qtbot) -> None:
     rows = _searched(kinase, qtbot)
-    session = tool.macromolecule_workspace(viewer_context(kinase)).session()
+    session = macromolecule_workspace(viewer_context(kinase)).session()
     shown = session.display("1ATP")
     assert _item(rows, "gly_loop").data(0, RESIDUES) == "G50–G55"
     assert _item(rows, "activation_loop").data(0, RESIDUES) == "F187–E208"
@@ -152,7 +153,7 @@ def test_a_region_is_selected_and_given_back(kinase, qtbot) -> None:
 
 def test_the_colors_and_the_regions_are_saved_with_the_document(kinase, qtbot) -> None:
     _searched(kinase, qtbot)
-    workspace = tool.macromolecule_workspace(viewer_context(kinase))
+    workspace = macromolecule_workspace(viewer_context(kinase))
     saved = workspace.capture()
     (record,) = saved["family_regions"]
     assert record["chain"] == "E" and "painted" not in record
@@ -161,7 +162,7 @@ def test_the_colors_and_the_regions_are_saved_with_the_document(kinase, qtbot) -
 
 def test_a_result_for_a_protein_changed_meanwhile_is_not_kept(kinase, qtbot) -> None:
     ctx = viewer_context(kinase)
-    session = tool.macromolecule_workspace(ctx).session()
+    session = macromolecule_workspace(ctx).session()
     shown = session.display("1ATP")
     given = {"1ATP": shown.structure}
     from chemsuite.apps.viewer.families import data, search
@@ -172,11 +173,11 @@ def test_a_result_for_a_protein_changed_meanwhile_is_not_kept(kinase, qtbot) -> 
     waters = shown.structure.res_name[shown.structure.residue_of] == "HOH"
     session.edit("Delete waters", {"1ATP": edit.delete(shown.structure, waters)})
     assert regions.keep(ctx, given, found) == "No protein family found"
-    assert not tool.macromolecule_workspace(ctx).family_regions
+    assert not macromolecule_workspace(ctx).family_regions
 
 
 def test_runs_name_consecutive_residues_once(kinase) -> None:
-    shown = tool.macromolecule_workspace(viewer_context(kinase)).session().display("1ATP")
+    shown = macromolecule_workspace(viewer_context(kinase)).session().display("1ATP")
     s = shown.structure
     chain_e = s.chain_name[s.chain_of] == "E"
     residues = np.flatnonzero(chain_e & np.isin(s.res_seq, [50, 51, 52, 72]))
@@ -185,7 +186,7 @@ def test_runs_name_consecutive_residues_once(kinase) -> None:
 
 def test_a_residue_group_stays_over_what_a_new_search_colors(kinase, qtbot) -> None:
     rows = _searched(kinase, qtbot)
-    session = tool.macromolecule_workspace(viewer_context(kinase)).session()
+    session = macromolecule_workspace(viewer_context(kinase)).session()
     shown = session.display("1ATP")
     before = shown.ribbon.copy()
     (made,) = residue_groups.make(session, "Mine", {"1ATP": _residues(shown, 183, 190)})
@@ -204,13 +205,13 @@ def receptor(window, qtbot, monkeypatch):
     from chemsuite.ui.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    job = tool.open_protein(viewer_context(window), [str(DATA / "2rh1.cif.gz")])
+    job = structures.open_protein(viewer_context(window), [str(DATA / "2rh1.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     return window
 
 
 def test_regions_that_cross_others_show_and_give_the_ribbon_back(receptor, qtbot) -> None:
-    session = tool.macromolecule_workspace(viewer_context(receptor)).session()
+    session = macromolecule_workspace(viewer_context(receptor)).session()
     shown = session.display("2RH1")
     before = shown.ribbon.copy()
     rows = _searched(receptor, qtbot)
@@ -257,7 +258,7 @@ def test_receptors_of_other_classes_are_listed_in_their_own_numbering(
     from chemsuite.ui.shell import graphics
 
     monkeypatch.setattr(graphics, "_problem", None)
-    job = tool.open_protein(viewer_context(window), [str(DATA / file)])
+    job = structures.open_protein(viewer_context(window), [str(DATA / file)])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     rows = _searched(window, qtbot)
     head = rows.rows()[0]

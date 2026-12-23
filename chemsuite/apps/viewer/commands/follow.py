@@ -29,7 +29,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from chemsuite.apps.viewer.chem import ligands, poses
+from chemsuite.apps.viewer.ligands import molecules, poses
 from chemsuite.apps.viewer.workspace import played
 from chemsuite.bridge.columns import ROW_COLUMNS, mol_of
 
@@ -60,7 +60,7 @@ class TableRow:
         if shown is None:
             _leave_pose(session)
             return False
-        residue = ligands.residue_named(shown.structure, row.label) if row.label else -1
+        residue = molecules.residue_named(shown.structure, row.label) if row.label else -1
         frame = _frame(session, row)
         if frame is not None and residue >= 0:
             played.set_frame(session, protein, frame)

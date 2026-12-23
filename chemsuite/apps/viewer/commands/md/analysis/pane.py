@@ -59,7 +59,7 @@ from chemsuite.apps.viewer.workspace.md_measures import (
 from chemsuite.core.wording import plural
 
 from ...context import ViewerContext
-from ...tool import macromolecule_workspace, say
+from ...window import macromolecule_workspace, say
 from . import modes, run
 from .measure_dialog import describe_uids, open_measure
 
@@ -259,7 +259,8 @@ def show_analysis(ctx: ViewerContext, key: str | list[str] | None = None, *, see
     Standard preset."""
     from chemsuite.apps.viewer.ui.md_analysis import STANDARD, AnalysisPanel, Calls
 
-    from ...tool import SIMULATIONS_ID, TOOL_ID
+    from ...open_panes import SIMULATIONS_ID
+    from ...window import TOOL_ID
 
     workspace = macromolecule_workspace(ctx)
     first = key[0] if isinstance(key, list) and key else key

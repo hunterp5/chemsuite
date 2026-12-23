@@ -238,7 +238,7 @@ reopening through its `restore`, following `chemsuite/apps/table/tools/space/too
   pyqtgraph, feature importance, the lineage, and the actions Apply to Table, Refine with New
   Data…, Save Model…, Export for Python….
 - `part.py` — the document part under key `qsar_models` (`ToolContext.document_part`,
-  `apps/table/document/workspace.py`): each fitted model's archive bytes and the panel state, with a
+  `apps/table/document/open_document.py`): each fitted model's archive bytes and the panel state, with a
   `revision` so the document knows it needs saving. A model survives closing the panel.
 - `apply_dialog.py`, `refine_dialog.py` — choose a model (a `.csqm` file, or one already in the
   document), the rows, and the columns.

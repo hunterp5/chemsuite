@@ -43,7 +43,7 @@ import numpy as np
 from rdkit import Chem
 from scipy.spatial import cKDTree
 
-from chemsuite.apps.viewer.chem import ligands
+from chemsuite.apps.viewer.ligands import molecules
 from chemsuite.apps.viewer.structure.components import CcdCache
 from chemsuite.apps.viewer.structure.model import (
     ADDITIVE,
@@ -406,9 +406,9 @@ class _Builder:
 
     def molecule(self, r: int, label: str) -> None:
         try:
-            found = ligands.prepared_form(self.s, r, self.smiles.get(r), ccd=self.ccd,
+            found = molecules.prepared_form(self.s, r, self.smiles.get(r), ccd=self.ccd,
                                           cancel=self.cancel)  # fmt: skip
-        except ligands.FormError as error:
+        except molecules.FormError as error:
             self.problems.append(Problem(label, str(error)))
             return
         mol = found.mol

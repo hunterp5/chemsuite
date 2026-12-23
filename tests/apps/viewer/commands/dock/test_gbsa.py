@@ -30,9 +30,10 @@ import pytest
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
-from chemsuite.apps.viewer.commands import tool
+from chemsuite.apps.viewer.commands import structures
 from chemsuite.apps.viewer.commands.dock import dock_dialog, gbsa
 from chemsuite.apps.viewer.commands.prepare import prepare_dialog
+from chemsuite.apps.viewer.commands.window import macromolecule_workspace
 from chemsuite.apps.viewer.prepare import pipeline
 from chemsuite.apps.viewer.simulate import build
 from chemsuite.apps.viewer.simulate import gbsa as engine
@@ -66,12 +67,12 @@ def prepared(window, qtbot, monkeypatch):
 
     monkeypatch.setattr(graphics, "_problem", None)
     ctx = viewer_context(window)
-    job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
+    job = structures.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     asset = viewer_context(window).store.assets["1CRN"]
     options = pipeline.Options()
     done = pipeline.prepare(store.as_structure(asset.payload), options)
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     workspace.session().edit("Prepare", {"1CRN": done.structure})
     workspace.set_prepared(prepare_dialog.record_of("1CRN", done, options))
     return window
@@ -97,7 +98,7 @@ def test_the_complex_is_one_the_force_field_can_be_built_over(prepared) -> None:
     """The point of the whole exercise: a pose that does not read as a molecule cannot be
     scored, and bond orders guessed from the geometry are refused by the builder."""
     s = store.as_structure(viewer_context(prepared).store.assets["1CRN"].payload)
-    record = tool.macromolecule_workspace(viewer_context(prepared)).prepared("1CRN")
+    record = macromolecule_workspace(viewer_context(prepared)).prepared("1CRN")
     made = gbsa.complex_of(s, posed("c1ccccc1O", "phenol"))
     system = build.system_spec(
         made.structure, record.states_on(made.structure), {made.residue: made.smiles}
@@ -114,7 +115,7 @@ def test_a_charged_pose_is_scored_as_the_protomer_that_was_docked(prepared) -> N
     made = gbsa.complex_of(s, posed("CC(=O)[O-]", "acetate"))
     charges = made.structure.charge[s.n_atoms :]
     assert charges.sum() == -1 and made.smiles == "CC(=O)[O-]"
-    record = tool.macromolecule_workspace(viewer_context(prepared)).prepared("1CRN")
+    record = macromolecule_workspace(viewer_context(prepared)).prepared("1CRN")
     system = build.system_spec(
         made.structure, record.states_on(made.structure), {made.residue: made.smiles}
     )
@@ -171,7 +172,7 @@ def test_rescoring_keeps_the_run_with_the_protein_and_says_what_it_scored(
     poses = [posed("CCO", "ethanol"), posed("CCO", "ethanol", rank=2, affinity=-7.1)]
     job = gbsa.rescore_kept(ctx, "1CRN", poses)
     qtbot.waitUntil(lambda: not job.running, timeout=60_000)
-    runs = tool.macromolecule_workspace(ctx).runs("1CRN")
+    runs = macromolecule_workspace(ctx).runs("1CRN")
     assert len(runs) == 1 and runs[-1].scoring == MMGBSA and runs[-1].number == 1
     assert [pose.affinity for pose in runs[-1].poses] == [-9.0, -4.0]
 
@@ -197,7 +198,7 @@ def test_an_unprepared_protein_is_told_to_prepare_rather_than_half_scored(
     monkeypatch.setattr(graphics, "_problem", None)
     monkeypatch.setattr(gbsa, "ready", lambda: "")
     ctx = viewer_context(window)
-    job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
+    job = structures.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     assert gbsa.problem(ctx, "1CRN").startswith("Prepare 1CRN first")
 

@@ -22,8 +22,8 @@ import numpy as np
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
-from chemsuite.apps.viewer.chem import ligands, poses
-from chemsuite.apps.viewer.chem.torsions import describe, grade_ligand, pose_smiles
+from chemsuite.apps.viewer.ligands import molecules, poses
+from chemsuite.apps.viewer.ligands.torsions import describe, grade_ligand, pose_smiles
 from chemsuite.chem.torsions import histogram
 from chemsuite.chem.torsions.library import shipped
 from chemsuite.chem.torsions.rotate import turned
@@ -53,7 +53,7 @@ def test_a_bond_turned_to_its_rarest_angle_in_the_structure_reads_red() -> None:
              g.hist is not None)  # fmt: skip
     g = before.graded[k]
     rarest = (np.argmin(g.hist) + 0.5) * 360.0 / histogram.BINS
-    mol = ligands.to_mol(s, residue).mol
+    mol = molecules.to_mol(s, residue).mol
     quad = g.torsion.quads[g.position][0]
     moved = turned(mol, -1, quad, rarest)
     xyz = s.xyz(0).copy()

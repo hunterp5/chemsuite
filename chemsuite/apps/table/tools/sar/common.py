@@ -28,7 +28,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.sar.rgroups import POOL_MIN_ROWS as RGROUP_POOL_MIN_ROWS
 from chemsuite.apps.table.sar.rgroups import Decomposition, decompose, parse_core, suggest_core
 from chemsuite.core.mols import mol_from_blob, mol_from_text

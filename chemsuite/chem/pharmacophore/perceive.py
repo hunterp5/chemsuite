@@ -25,7 +25,7 @@ here; a state chosen at a pH (Chemistry ▸ Ionization) is the caller's business
 
 Directions are geometry, not SMARTS: a donor's is where its hydrogen points, or, with no
 hydrogen placed and for a hydroxyl or thiol whose hydrogen turns freely, the bisector away from
-its heavy neighbors — the same proxy ``apps/viewer/chem/interactions.py`` uses; an acceptor's
+its heavy neighbors — the same proxy ``apps/viewer/ligands/interactions.py`` uses; an acceptor's
 is its lone pair by the same rule; a halogen-bond donor's runs along C–X, where the σ-hole is
 (Auffinger et al., *PNAS* 2004, 101, 16789); an aromatic ring's is its normal.
 

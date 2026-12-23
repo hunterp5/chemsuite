@@ -21,7 +21,7 @@ import numpy as np
 from PySide6.QtWidgets import QComboBox
 
 from chemsuite.apps.table.analysis.selectivity import looks_like_assay
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.plotdata.data import number_columns
 
 

@@ -24,7 +24,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 
-from chemsuite.apps.viewer.commands import tool
+from chemsuite.apps.viewer.commands.window import say
 from chemsuite.core.jobs import check
 from chemsuite.ui.shell import quitting
 from chemsuite.ui.shell.jobs import FAILED, QUEUE, RUNNING
@@ -50,7 +50,7 @@ def test_the_viewers_work_reports_only_in_the_viewer(window, viewer, qtbot) -> N
     assert viewer.jobs is ctx.jobs  # what the app's own way of opening it handed the panel
     release = threading.Event()
     job = ctx.run("Docking 3 ligands…", lambda job: release.wait(10),
-                  lambda result: tool.say(ctx, "Docked 3 ligands"))  # fmt: skip
+                  lambda result: say(ctx, "Docked 3 ligands"))  # fmt: skip
     table_job = window.jobs.run("Descriptors…", lambda job: release.wait(10),
                                 lambda result: None, lane=QUEUE)  # fmt: skip
     qtbot.waitUntil(lambda: job.state == table_job.state == RUNNING, timeout=5000)

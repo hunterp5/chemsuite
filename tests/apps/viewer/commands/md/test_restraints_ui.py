@@ -22,8 +22,9 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.commands import panes, tool
+from chemsuite.apps.viewer.commands import open_panes, panes
 from chemsuite.apps.viewer.commands.md import restraints, simulate
+from chemsuite.apps.viewer.commands.window import macromolecule_workspace
 from chemsuite.apps.viewer.simulate.restraints import FREEZE_K, HOLD_K
 from chemsuite.apps.viewer.ui.md_runs import details
 from chemsuite.apps.viewer.ui.restraints import K_COLUMN, TOOL_ID, RestraintsPanel
@@ -52,13 +53,13 @@ def test_restraints_is_in_the_viewers_simulation_menu_and_opens_its_pane(opened)
     next(a for a in menu.actions() if a.text() == "Restraints").trigger()
     pane = viewer_context(opened).find_panel(TOOL_ID)
     assert isinstance(pane, RestraintsPanel) and pane.title() == "Restraints"
-    assert tool.RESTRAINTS_ID == TOOL_ID
+    assert open_panes.RESTRAINTS_ID == TOOL_ID
     assert TOOL_ID in panes.RESTORE
 
 
 def test_holds_freezes_and_distances_come_from_the_viewer(opened) -> None:  # noqa: F811
     ctx = viewer_context(opened)
-    session = tool.macromolecule_workspace(ctx).session()
+    session = macromolecule_workspace(ctx).session()
     shown = session.display("1CRN")
     s = shown.structure
     pane = restraints.show_restraints(ctx)
@@ -97,7 +98,7 @@ def test_holds_freezes_and_distances_come_from_the_viewer(opened) -> None:  # no
 
 def test_a_constant_changed_in_the_pane_is_kept_and_the_marks_follow(opened) -> None:  # noqa: F811
     ctx = viewer_context(opened)
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     s = workspace.session().display("1CRN").structure
     ca = np.flatnonzero(s.name == "CA")
     kept = workspace.md_restraints
@@ -124,7 +125,7 @@ def test_simulate_refuses_atoms_the_run_lacks_and_records_what_held_it(
 ) -> None:
     ctx = viewer_context(opened)
     prepare(opened, qtbot)
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     s = workspace.session().display("1CRN").structure
     kept = workspace.md_restraints
     gone = kept.add(Restraint("", "1CRN", HOLD, (int(s.uid[0]), 10_000_000), HOLD_K))

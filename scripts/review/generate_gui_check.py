@@ -184,7 +184,7 @@ def new_window(rows: list[str] | None = None):
 
 
 def context(window):
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
 
     return ToolContext(window)
 

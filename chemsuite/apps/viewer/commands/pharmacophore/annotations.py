@@ -42,8 +42,8 @@ from PySide6.QtCore import QPoint
 from PySide6.QtWidgets import QMenu
 from rdkit import Chem
 
-from chemsuite.apps.viewer.chem import ligands
-from chemsuite.apps.viewer.chem.interactions import METALS
+from chemsuite.apps.viewer.ligands import molecules
+from chemsuite.apps.viewer.ligands.interactions import METALS
 from chemsuite.apps.viewer.look import pharmacophore as looks
 from chemsuite.apps.viewer.pharmacophore.annotate import (
     SAME_PLACE,
@@ -100,7 +100,7 @@ class Annotator:
 
     # -- following the viewer -----------------------------------------------------------------
     def start(self) -> None:
-        from ..tool import macromolecule_workspace
+        from ..window import macromolecule_workspace
 
         workspace = macromolecule_workspace(self.ctx)
         if workspace.started:
@@ -173,7 +173,7 @@ class Annotator:
             viewer.annotationClicked.connect(self.clicked)
 
     def _lit(self) -> list[int]:
-        from ..tool import macromolecule_workspace
+        from ..window import macromolecule_workspace
 
         store = macromolecule_workspace(self.ctx).pharmacophores
         features = []
@@ -192,7 +192,7 @@ class Annotator:
         ]
 
     def _annotated(self) -> tuple[list[Placed], np.ndarray]:
-        from ..tool import macromolecule_workspace
+        from ..window import macromolecule_workspace
         from .pharmacophore import row_smiles
 
         session = macromolecule_workspace(self.ctx).session()
@@ -219,7 +219,7 @@ class Annotator:
                 residues = [int(s.residue_of[atoms[0]])]
                 smiles, protein = row_smiles(self.ctx, session), shown.name
             else:
-                residues = ligands.ligand_residues(s).tolist()
+                residues = molecules.ligand_residues(s).tolist()
                 smiles, protein = "", shown.id
             if protein not in self.ctx.store.assets:
                 continue
@@ -270,7 +270,7 @@ class Annotator:
         if kept is not None and kept[0] is s:
             return kept[1]
         try:
-            mol = ligands.to_mol(s, residue, smiles=smiles or None, active=active,
+            mol = molecules.to_mol(s, residue, smiles=smiles or None, active=active,
                                  model=model).mol  # fmt: skip
         except (ValueError, RuntimeError):
             mol = None
@@ -293,7 +293,7 @@ class Annotator:
     def place(self, index: int, kind: str) -> str | None:
         """Add the feature of *kind* on point *index* to the chosen pharmacophore, or to a new
         one on the point's protein; nothing where it is already there."""
-        from ..tool import macromolecule_workspace, say
+        from ..window import macromolecule_workspace, say
 
         placed = self.points[index]
         feature = placed.point.feature(kind)

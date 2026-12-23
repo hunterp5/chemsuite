@@ -62,7 +62,8 @@ from chemsuite.ui.shell.jobs import LONG, Job
 from chemsuite.ui.shell.settings_hub import settings_hub
 
 from ..context import ViewerContext
-from ..tool import KIND, ccd, macromolecule_workspace, say
+from ..structures import KIND, ccd
+from ..window import macromolecule_workspace, say
 from . import minimize, played, restraints
 from .system import BuildSettings
 
@@ -546,7 +547,7 @@ def show_simulations(ctx: ViewerContext, key: str | None = None):
     the viewer's window, beside the structures."""
     from chemsuite.apps.viewer.ui.md_runs import SimulationsPanel
 
-    from ..tool import TOOL_ID
+    from ..window import TOOL_ID
 
     panel = _panel(ctx, front=True)
     if panel is None:

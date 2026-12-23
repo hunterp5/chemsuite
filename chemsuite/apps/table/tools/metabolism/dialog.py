@@ -21,7 +21,7 @@ from __future__ import annotations
 import numpy as np
 from PySide6.QtWidgets import QCheckBox, QComboBox, QGridLayout, QVBoxLayout, QWidget
 
-from chemsuite.apps.table.document.tools import ToolContext
+from chemsuite.apps.table.document.tool_api import ToolContext
 from chemsuite.apps.table.metabolism import COMMON_ISOFORMS, ISOFORMS
 from chemsuite.apps.table.metabolism.predict import SiteResults, predict_metabolism
 from chemsuite.apps.table.model.table.columns import NumberColumn

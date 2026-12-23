@@ -19,7 +19,8 @@ structure's Rename and Duplicate. Each change to the structures is one undo step
 
 from __future__ import annotations
 
-from chemsuite.apps.viewer.commands import session_files, tool
+from chemsuite.apps.viewer.commands import session_files, structures
+from chemsuite.apps.viewer.commands.window import TOOL_ID, macromolecule_workspace
 from chemsuite.apps.viewer.workspace import file as session_file
 from chemsuite.apps.viewer.workspace.prepared import PreparedRecord
 from chemsuite.ui.widgets.dialogs import ask
@@ -32,7 +33,7 @@ pytestmark = gui
 
 
 def panel_of(window):
-    return viewer_context(window).find_panel(tool.TOOL_ID)
+    return viewer_context(window).find_panel(TOOL_ID)
 
 
 def saved(window, qtbot, tmp_path) -> str:
@@ -83,7 +84,7 @@ def test_replace_asks_first_when_structures_are_open(opened, qtbot, tmp_path, mo
     monkeypatch.setattr(session_files, "_ask_how", lambda ctx, name: None)
     wait(qtbot, session_files.open_session(ctx, path))
     assert list(session_files.structures(ctx)) == ["1ATP"]  # canceled: as it was
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     workspace.set_prepared(PreparedRecord("1ATP", "made after the session was saved"))
     monkeypatch.setattr(session_files, "_ask_how", lambda ctx, name: session_files.REPLACE)
     monkeypatch.setattr(session_files.ask, "save_changes", lambda _p, _n: ask.DISCARD)
@@ -119,7 +120,7 @@ def test_clear_session_asks_once_about_rows_and_each_side_undoes_its_own(
     rows = len(table.oids)
     asked = []
     monkeypatch.setattr(
-        session_files, "_ask_rows", lambda ctx, n, r: asked.append((n, r)) or tool.DELETE_ROWS
+        session_files, "_ask_rows", lambda ctx, n, r: asked.append((n, r)) or structures.DELETE_ROWS
     )
     session = panel_of(with_rows).session
     session.labels[("1ATP", 1, "atom")] = None
@@ -148,7 +149,7 @@ def test_rename_keeps_the_id_and_undoes(opened) -> None:
 
 def test_duplicate_copies_the_look_and_the_record(opened) -> None:
     ctx = viewer_context(opened)
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     session = workspace.session()
     session.select_text("chain E")
     session.show_surface(True)

@@ -28,9 +28,10 @@ import pytest
 from rdkit import Chem
 from rdkit.Chem import AllChem
 
-from chemsuite.apps.viewer.commands import tool
+from chemsuite.apps.viewer.commands import structures
 from chemsuite.apps.viewer.commands.dock import dock, dock_dialog
 from chemsuite.apps.viewer.commands.viewer_host import ViewerHost
+from chemsuite.apps.viewer.commands.window import TOOL_ID, macromolecule_workspace, open_viewer, say
 from chemsuite.apps.viewer.dock import export
 from chemsuite.apps.viewer.dock import run as dock_run
 from chemsuite.apps.viewer.dock.vina import Pose
@@ -52,11 +53,11 @@ def opened(window, qtbot, monkeypatch):
 
     monkeypatch.setattr(graphics, "_problem", None)
     ctx = viewer_context(window)
-    job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
+    job = structures.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     asset = viewer_context(window).store.assets["1CRN"]
     prepared = pipeline.prepare(store.as_structure(asset.payload), pipeline.Options())
-    tool.macromolecule_workspace(ctx).session().edit("Prepare", {"1CRN": prepared.structure})
+    macromolecule_workspace(ctx).session().edit("Prepare", {"1CRN": prepared.structure})
     ctx.bridge.add_rows({"Name": ["ethanol"], "Ligand": ["CCO"]}, "Add", structures=("Ligand",))
     return window
 
@@ -89,7 +90,7 @@ def test_an_unprepared_protein_is_sent_to_prepare_first(window, qtbot, monkeypat
 
     monkeypatch.setattr(graphics, "_problem", None)
     ctx = viewer_context(window)
-    job = tool.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
+    job = structures.open_protein(ctx, [str(DATA / "1crn.cif.gz")])
     qtbot.waitUntil(lambda: not job.running, timeout=30_000)
     ctx.bridge.add_rows({"Ligand": ["CCO"]}, "Add", structures=("Ligand",))
     dialog = dock_dialog.DockDialog(ctx)
@@ -494,7 +495,7 @@ def _dock(window, qtbot):
 def test_the_poses_panel_docks_in_the_viewers_window(opened, qtbot, no_vina) -> None:
     from chemsuite.ui.widgets.panel_window import PanelWindow
 
-    viewer = tool.open_viewer(viewer_context(opened))
+    viewer = open_viewer(viewer_context(opened))
     panel = _dock(opened, qtbot)
     assert isinstance(viewer.window(), PanelWindow)
     assert panel.window() is viewer.window()  # beside the pocket, not beside the table
@@ -502,9 +503,9 @@ def test_the_poses_panel_docks_in_the_viewers_window(opened, qtbot, no_vina) -> 
 
 
 def test_choosing_a_pose_shows_it_in_the_pocket(opened, qtbot, no_vina) -> None:
-    tool.open_viewer(viewer_context(opened))
+    open_viewer(viewer_context(opened))
     panel = _dock(opened, qtbot)
-    session = tool.macromolecule_workspace(viewer_context(opened)).session()
+    session = macromolecule_workspace(viewer_context(opened)).session()
     assert session.pose is None
     top = panel.rows.topLevelItem(0)
     panel.rows.setCurrentItem(top.child(0))
@@ -523,7 +524,7 @@ def test_the_poses_come_back_with_the_document(opened, qtbot, no_vina, tmp_path)
     ]
     save_and_reopen(opened, qtbot, tmp_path)
     ctx = viewer_context(opened)
-    assert tool.macromolecule_workspace(ctx).docked("1CRN") == kept
+    assert macromolecule_workspace(ctx).docked("1CRN") == kept
     again = ctx.find_panel(PosesPanel.tool_id)
     assert isinstance(again, PosesPanel) and again.run == kept and kept.number == 1
 
@@ -547,7 +548,7 @@ def test_rescore_offers_the_docked_poses_first(opened, qtbot, no_vina) -> None:
     assert {pose.affinity for pose in panel.run.poses} == {-6.75}
     assert panel.run.kind == "rescored" and panel.run.scoring == "vina"
     assert panel.run.label == "Run 2 · Rescored (vina)"
-    runs = tool.macromolecule_workspace(ctx).runs("1CRN")
+    runs = macromolecule_workspace(ctx).runs("1CRN")
     assert [run.kind for run in runs] == ["docked", "rescored"]
     assert [pose.affinity for pose in runs[0].poses] == [-8.5, -7.25]  # the dock kept as it was
     assert panel.choice.count() == 2 and dock.AFFINITY_COLUMN not in opened.workspace.table
@@ -571,7 +572,7 @@ def test_a_run_can_be_removed_and_the_last_one_closes_the_panel(opened, qtbot, n
     ctx = viewer_context(opened)
     panel = _dock(opened, qtbot)
     _dock(opened, qtbot)
-    workspace = tool.macromolecule_workspace(ctx)
+    workspace = macromolecule_workspace(ctx)
     assert [run.number for run in workspace.runs("1CRN")] == [1, 2]
     assert panel.run.number == 2 and "2 runs" in panel.title()
     assert panel.remove_run().number == 2
@@ -648,7 +649,7 @@ def test_saving_everything_writes_the_ligands_and_the_manifest(
         dock_dialog.QFileDialog, "getExistingDirectory", lambda *a, **k: str(tmp_path)
     )
     # a protein's news is said at the workbench's own foot, not in the window's status bar
-    panel = ctx.find_panel(tool.TOOL_ID)
+    panel = ctx.find_panel(TOOL_ID)
     panel.status.setText("")
     dialog._save()
     # the job's done() says what was saved once every file is written (the run scripts are
@@ -835,10 +836,10 @@ def test_a_file_of_ligands_is_docked_through_the_job(opened, qtbot, no_vina, tmp
 def test_the_viewers_news_stays_in_the_viewer_and_new_rows_are_told_in_both(opened) -> None:
     """News about a protein is the viewer's alone; rows it wrote are the table's news too."""
     ctx = viewer_context(opened)
-    panel = ctx.find_panel(tool.TOOL_ID)
+    panel = ctx.find_panel(TOOL_ID)
     before = opened.statusBar().currentMessage()
 
-    tool.say(ctx, "Prepared 1CRN")
+    say(ctx, "Prepared 1CRN")
     assert panel.status.text() == "Prepared 1CRN"
     assert opened.statusBar().currentMessage() == before
 
@@ -853,7 +854,7 @@ def test_the_viewers_news_stays_in_the_viewer_and_new_rows_are_told_in_both(open
 
 def test_the_viewers_news_waits_for_it_while_it_is_closed(window) -> None:
     ctx = viewer_context(window)
-    assert ctx.find_panel(tool.TOOL_ID) is None
-    tool.say(ctx, "Removed 1CRN")
+    assert ctx.find_panel(TOOL_ID) is None
+    say(ctx, "Removed 1CRN")
     assert window.statusBar().currentMessage() == ""
-    assert tool.open_viewer(ctx).status.text() == "Removed 1CRN"
+    assert open_viewer(ctx).status.text() == "Removed 1CRN"

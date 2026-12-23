@@ -17,7 +17,7 @@
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tool_api import Tool, ToolContext
 
 MAP_MENU = ("Plot", "Dimensionality Reduction")
 #: the methods in the submenu, in order: title (``embedding.METHODS``), the packages each

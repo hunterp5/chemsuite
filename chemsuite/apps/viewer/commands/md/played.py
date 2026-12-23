@@ -54,7 +54,7 @@ from chemsuite.apps.viewer.workspace.md_runs import RUNNING, MdRunRecord
 from chemsuite.chem import kabsch
 
 from ..context import ViewerContext
-from ..tool import macromolecule_workspace, say
+from ..window import macromolecule_workspace, say
 
 #: the most memory a played trajectory may hold (bytes); past it, every s-th frame is kept
 MEMORY = 512 * 1024 * 1024

@@ -47,7 +47,7 @@ def drugs(window):
 
 
 def _browser(host, oid: int = 1):
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.browser.tool import open_viewer
 
     panel = open_viewer(ToolContext(host), "2d", at=oid)
@@ -162,7 +162,7 @@ def test_the_overlay_is_saved_with_the_document_and_comes_back(drugs) -> None:
     state = json.loads(json.dumps(panel.state()))
     assert state["sites"] is True and state["isoform"] == "2C9"
 
-    from chemsuite.apps.table.document.tools import ToolContext
+    from chemsuite.apps.table.document.tool_api import ToolContext
     from chemsuite.apps.table.tools.browser.tool import open_viewer
 
     again = open_viewer(ToolContext(drugs), "2d", state)  # a second viewer, as on reopening

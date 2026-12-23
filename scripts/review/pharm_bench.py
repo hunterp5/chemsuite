@@ -209,7 +209,7 @@ def selfmatch(only: list[str]) -> None:
     """Gate 1: a native ligand's own conformer against its own receptor-derived hypothesis. The
     answer must be the identity: every required feature met, RMSD 0, the ligand not moved."""
     _app()
-    from chemsuite.apps.viewer.chem import ligands
+    from chemsuite.apps.viewer.ligands import molecules
     from chemsuite.apps.viewer.pharmacophore import receptor
     from chemsuite.apps.viewer.structure import io as structures
     from chemsuite.chem.pharmacophore import match as matching
@@ -223,7 +223,7 @@ def selfmatch(only: list[str]) -> None:
         structure = structures.read(str(path))
         residue = receptor.residue_of_code(structure, code)
         hypothesis = receptor.from_complex(structure, residue)
-        mol = ligands.to_mol(structure, residue).mol
+        mol = molecules.to_mol(structure, residue).mol
         xyz = np.array(mol.GetConformer().GetPositions())
         start = time.perf_counter()
         found = matching.match_molecule(hypothesis, mol)
@@ -253,7 +253,7 @@ def speed(conformers: int) -> None:
     from rdkit import Chem
     from rdkit.Chem import AllChem
 
-    from chemsuite.apps.viewer.chem import ligands
+    from chemsuite.apps.viewer.ligands import molecules
     from chemsuite.apps.viewer.pharmacophore import receptor
     from chemsuite.apps.viewer.structure import io as structures
     from chemsuite.chem.pharmacophore import match as matching
@@ -268,7 +268,7 @@ def speed(conformers: int) -> None:
         structure = structures.read(str(path))
         residue = receptor.residue_of_code(structure, code)
         hypothesis = receptor.from_complex(structure, residue)
-        native = ligands.to_mol(structure, residue).mol
+        native = molecules.to_mol(structure, residue).mol
         probe = Chem.AddHs(Chem.MolFromSmiles(Chem.MolToSmiles(Chem.RemoveHs(native))))
         if not len(AllChem.EmbedMultipleConfs(probe, numConfs=conformers, randomSeed=7)):
             print(f"{name} {code}: would not embed")

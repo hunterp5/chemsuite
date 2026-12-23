@@ -24,11 +24,11 @@ from pathlib import Path
 
 import numpy as np
 
-from chemsuite.apps.viewer.commands import tool
 from chemsuite.apps.viewer.commands.md import simulate
 from chemsuite.apps.viewer.commands.md.extend_dialog import ExtendDialog
 from chemsuite.apps.viewer.commands.md.simulate_dialog import SimulateDialog
 from chemsuite.apps.viewer.commands.md.simulate_fields import platform_key
+from chemsuite.apps.viewer.commands.window import macromolecule_workspace
 from chemsuite.apps.viewer.simulate import pipeline, runner
 from chemsuite.apps.viewer.simulate.config import Interpreter
 from chemsuite.apps.viewer.simulate.trajectory import count_frames, write_dcd
@@ -59,7 +59,7 @@ def test_a_stopped_run_resumes_and_a_finished_one_extends(opened, qtbot, dedicat
     ctx = viewer_context(opened)
     prepare(opened, qtbot)
     wait(qtbot, simulate.simulate_protein(ctx, "1CRN", SHORT))
-    runs = tool.macromolecule_workspace(ctx).md_runs
+    runs = macromolecule_workspace(ctx).md_runs
     (record,) = runs
     assert (Path(record.folder) / pipeline.REQUEST).is_file()  # what a resume needs is kept
     assert not simulate.can_resume(ctx, record.key)  # the fake left no checkpoint

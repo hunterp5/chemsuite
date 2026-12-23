@@ -49,7 +49,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.document.tools import ToolPanel
+from chemsuite.apps.table.document.tool_api import ToolPanel
 from chemsuite.ui.widgets.dialogs import ask
 
 from .notes import Notes

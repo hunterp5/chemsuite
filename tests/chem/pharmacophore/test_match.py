@@ -27,7 +27,7 @@ import numpy as np
 import pytest
 from rdkit.Chem import AllChem
 
-from chemsuite.apps.viewer.chem import ligands
+from chemsuite.apps.viewer.ligands import molecules
 from chemsuite.apps.viewer.pharmacophore import receptor
 from chemsuite.chem.pharmacophore import match as mt
 from chemsuite.chem.pharmacophore import model as m
@@ -61,7 +61,7 @@ def _moved(mol, transform: np.ndarray):
 
 def _native(structure, code: str):
     residue = receptor.residue_of_code(structure, code)
-    return receptor.from_complex(structure, residue), ligands.to_mol(structure, residue).mol
+    return receptor.from_complex(structure, residue), molecules.to_mol(structure, residue).mol
 
 
 @pytest.mark.parametrize("code", ["80U"])

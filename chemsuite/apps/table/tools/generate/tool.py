@@ -19,7 +19,7 @@ and 4)."""
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tool_api import Tool, ToolContext
 
 CAMPAIGN_TOOL_ID = "generate_campaign"
 MODELS_TOOL_ID = "generate_models"
