@@ -98,6 +98,7 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
         MINIMISE,
         NEW,
         OPEN,
+        OPEN_FILES,
         OPEN_MAP,
         OPEN_RECENT,
         PHARMACOPHORE,
@@ -131,6 +132,7 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
     workbench = macromolecule_workspace(ctx)
     commands = {
         OPEN: lambda: session_files.open_files(ctx),
+        OPEN_FILES: lambda paths: session_files.open_files(ctx, paths),
         OPEN_RECENT: lambda path: session_files.open_files(ctx, [str(path)]),
         FETCH: lambda: fetch_from_pdb(ctx),
         OPEN_MAP: lambda: open_map_dialog(ctx),

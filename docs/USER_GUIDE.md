@@ -2430,6 +2430,8 @@ ligands or poses to it or a trajectory analysis's results, offers to start one.
   **Selection…** as PDB or mmCIF, **Image…**, Ctrl+E, below, and **Pharmacophore ▸**),
   **Import Pharmacophore…** (MOE `.ph4` or LigandScout `.pml`, under Pharmacophores below) and
   **Clear Session…**. Ctrl+W closes the window.
+  - **Dropping files:** drag structure and session files from your file manager onto the 3D view,
+    empty or not, to open them as **Open…** does. Files of other kinds are ignored.
   - **Save** writes the whole session to its file, and asks for one the first time: every
     structure, how each looks, groups, residue groups, saved selections, the focus, labels,
     measurements, the view (background and depth cue), and the preparation reports, poses, records,

@@ -78,6 +78,7 @@ DEFAULT_BACKGROUND = "black"
 
 #: the commands a tool hands the panel (each opens its own dialog or job)
 OPEN = "open"
+OPEN_FILES = "open_files"  # files dropped on the view: (paths)
 OPEN_RECENT = "open_recent"  # a file opened or saved before (File ▸ Open Recent): (path)
 FETCH = "fetch"
 OPEN_MAP = "open_map"  # a density map file over a protein (File ▸ Open Map…)

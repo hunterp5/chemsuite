@@ -20,6 +20,7 @@ import subprocess
 import sys
 
 import pytest
+from PySide6.QtWidgets import QApplication, QWidget
 
 from chemsuite.apps.viewer.commands import panes, session_files, tool, viewer_host
 from chemsuite.ui.shell.settings_hub import settings_hub
@@ -69,6 +70,46 @@ def test_it_works_with_no_table(host, qtbot) -> None:
         if pane.available:
             pane.toggle()
     settled(host, qtbot)
+
+
+def test_files_dropped_on_the_view_open(host, qtbot, monkeypatch) -> None:
+    from PySide6.QtCore import QMimeData, QPoint, QPointF, Qt, QUrl
+    from PySide6.QtGui import QDragEnterEvent, QDropEvent
+
+    views = host.find_panel(tool.TOOL_ID).views
+
+    def drop(*urls: QUrl) -> bool:
+        """Drag *urls* in and, when they are taken, drop them; whether they were taken."""
+        mime = QMimeData()
+        mime.setUrls(list(urls))
+        rest = (mime, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+        moving = Qt.DropAction.MoveAction | Qt.DropAction.CopyAction
+        enter = QDragEnterEvent(QPoint(10, 10), moving, *rest)
+        QApplication.sendEvent(views, enter)
+        if not enter.isAccepted():
+            return False
+        event = QDropEvent(QPointF(10, 10), moving, *rest)
+        QApplication.sendEvent(views, event)
+        assert event.dropAction() == Qt.DropAction.CopyAction  # the file stays where it is
+        return event.isAccepted()
+
+    def file(name: str) -> QUrl:
+        return QUrl.fromLocalFile(str(FILES / name))
+
+    assert views.acceptDrops()
+    assert not drop(file("notes.txt")) and not drop(QUrl("https://example.org/1atp.cif"))
+    assert drop(file("1atp.cif.gz"), file("notes.txt"))  # onto the empty page
+    qtbot.waitUntil(lambda: list(host.store.assets) == ["1ATP"], timeout=20_000)
+    settled(host, qtbot)
+    assert not any(page.acceptDrops() for page in views.findChildren(QWidget))
+    assert drop(file("1crn.cif.gz"))  # onto the view, beside what is there
+    qtbot.waitUntil(lambda: len(host.store.assets) == 2, timeout=20_000)
+    settled(host, qtbot)
+
+    calls = []
+    monkeypatch.setattr(session_files, "open_files", lambda _ctx, paths: calls.append(paths))
+    assert drop(file("a.cspx"))
+    assert calls == [[str(FILES / "a.cspx")]]
 
 
 def test_open_recent_lists_what_was_opened_and_saved(host, qtbot, tmp_path, monkeypatch) -> None:

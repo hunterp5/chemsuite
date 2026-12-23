@@ -46,7 +46,6 @@ from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
-    QStackedWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -84,6 +83,7 @@ from .session import SessionSignals
 from .surface_layers import SurfaceLayers
 from .torsions import LigandTorsions
 from .tree import StructureTree
+from .view_stack import ViewStack
 
 TOOL_ID = "protein"
 CARTOON = "cartoon"
@@ -107,7 +107,7 @@ ALIGN, SUPERPOSE = menubar.ALIGN, menubar.SUPERPOSE
 REGIONS, SURFACES = menubar.REGIONS, menubar.SURFACES
 EDITOR = menubar.EDITOR
 OPEN_MAP, FETCH_MAP = menubar.OPEN_MAP, menubar.FETCH_MAP
-OPEN_RECENT = menubar.OPEN_RECENT
+OPEN_FILES, OPEN_RECENT = menubar.OPEN_FILES, menubar.OPEN_RECENT
 RENAME, DUPLICATE, NEW, SAVE_SESSION, SAVE_AS, CLEAR = (
     menubar.RENAME,
     menubar.DUPLICATE,
@@ -202,7 +202,10 @@ class MacromoleculePanel(ToolPanel):
         self.tree.partRequested.connect(self.part_command)
         self._sequence_window: SequenceWindow | None = None
         self._sequence_state: dict = {}  # saved, for the window when it is first made
-        self.views = QStackedWidget()
+        self.views = ViewStack()
+        if OPEN_FILES in commands:
+            self.views.setAcceptDrops(True)
+            self.views.filesDropped.connect(commands[OPEN_FILES])
         self.empty = QWidget()  # an empty workspace: File ▸ Open… or Fetch Structure…
         self.views.addWidget(self.empty)
         self.models_bar = ModelsBar(self.signals)
