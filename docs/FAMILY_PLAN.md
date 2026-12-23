@@ -9,7 +9,7 @@ kept apart from Alignment's A, Pharmacophores' H, Prepare's P, Loops' L, MD's D 
 - the PKA-only baseline is scored: 84.0% of pocket residues right on the test half, 98.4%
   membership recall.
 
-The licence decisions and the gates there were approved on 2026-12-09 (CLAUDE.md "Decided").
+The licence decisions and the gates there were approved on 2026-12-09 (DECISIONS.md).
 
 **F1 (2026-12-09): done.** The engine passes every gate on the test half
 ([families/f1-review.md](families/f1-review.md)):
@@ -139,7 +139,7 @@ the anchor letters.
 | Region definitions | published literature (Knighton 1991, Kornev & Taylor, Modi & Dunbrack 2019, Ballesteros & Weinstein 1995) | Cited, implemented from the papers |
 
 Nothing from KLIFS, KinCore or GPCRdb ships unless F0 finds that its licence allows it. The
-decisions go in CLAUDE.md "Decided".
+decisions go in DECISIONS.md.
 
 ## What is reused
 

@@ -5,8 +5,9 @@ tools: Read, Grep, Glob, Bash
 model: sonnet
 ---
 
-You review changes to chemsuite, a PySide6 + RDKit desktop workbench. Read `CLAUDE.md` first;
-its rules override general style advice.
+You review changes to chemsuite, a PySide6 + RDKit desktop workbench. Read `CLAUDE.md` and
+the `CLAUDE.md` of each application touched (`chemsuite/apps/<app>/`) first; their rules override
+general style advice.
 
 1. Find the change: `git status`, `git diff` (and `git diff --cached`, or `git log -p -1` for a
    commit). Other sessions may have uncommitted work in the same tree: review only the files

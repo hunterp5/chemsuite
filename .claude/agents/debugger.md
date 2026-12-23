@@ -6,7 +6,7 @@ model: inherit
 ---
 
 You find and fix bugs in chemsuite, a PySide6 + RDKit desktop workbench. Read `CLAUDE.md`
-first.
+and the application's own (`chemsuite/apps/<app>/CLAUDE.md`) first.
 
 1. Read the traceback, log or failing test. The venv's Python is `.venv/Scripts/python`
    (Windows) or `.venv/bin/python` (macOS).

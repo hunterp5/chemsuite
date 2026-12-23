@@ -204,7 +204,7 @@ the speed of RDKit's Pharm3D; apo-pocket methods; Pharmit's exclusion-sphere JSO
   3. **enrichment:** ROC-AUC and EF1% on the ten targets beat the shape-only baseline
      (`apps/table/superpose/shape.py`) and come within a stated margin of CDPKit;
   4. **speed:** conformers matched per second per core, against G3PS's published ratios.
-- The licence decisions go in CLAUDE.md "Decided".
+- The licence decisions go in DECISIONS.md.
 
 ### H1: the Qt-free engine, `chemsuite/chem/pharmacophore/`
 (`chemsuite/apps/viewer/pharmacophore/` when it was built; it became shared chemistry in H7,

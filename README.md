@@ -37,5 +37,5 @@ pytest -m bench -s                       # performance targets at 200k rows
 | `chemsuite/bridge/` | What the two programs tell each other. |
 | `chemsuite/ui/` | The Qt they share: dialogs, docks, settings, 3D base. |
 | `chemsuite/chem/` | The chemistry they share. Must never import Qt (enforced by tests). |
-| `chemsuite/core/` | Jobs, settings, files, the table's data. Must never import Qt. |
+| `chemsuite/core/` | Jobs, settings, files, locks, downloads. Must never import Qt. |
 | `tests/` | pytest suite; `tests/apps/table/model/table/test_bench.py` holds the performance gates. |
