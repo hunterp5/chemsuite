@@ -47,6 +47,7 @@ from chemsuite.apps.table.analysis.fingerprints import (
 from chemsuite.apps.table.analysis.fingerprints import fingerprint_task as cached_fingerprint_task
 from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.apps.table.plotdata.data import number_columns, numbers
+from chemsuite.ui.widgets.dialogs import Field, column_field, columns_field
 
 LABEL_COLUMNS = ("ID", "Name", "Title", "Compound", "Compound ID")
 
@@ -370,6 +371,27 @@ class FeatureChooser(QWidget):
             fields |= {"size": self.size, "radius": self.radius, "counts": self.count,
                        "weight": self.weight, "scaling": self.scaling}  # fmt: skip
         return fields
+
+    def recorded(self) -> dict[str, QWidget | Field]:
+        """Every setting, for a macro (see ``ToolDialog.recordable``): unlike
+        :meth:`remembered`, the columns too, but only those the choice uses."""
+
+        def structures() -> bool:
+            return self.uses_fingerprints() or self.extra_chosen()
+
+        settings: dict[str, QWidget | Field] = {}
+        if self.compare is not None:
+            settings["compare_by"] = self.compare
+        settings["structure"] = column_field(self.structure, structures)
+        settings |= self.remembered()
+        settings["similarity"] = self.metric
+        settings["columns"] = columns_field(
+            self.number_columns,
+            self.set_number_columns,
+            # chosen freely, the ticks themselves decide whether columns are used
+            lambda: self._free or self.uses_columns(),
+        )
+        return settings
 
     def number_values(self, oids: np.ndarray) -> list[np.ndarray]:
         return [numbers(self.ctx.table, n, oids) for n in self.number_columns()]

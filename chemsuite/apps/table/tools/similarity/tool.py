@@ -23,14 +23,14 @@ anything, and each dialog remembers its own last run.
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
 
 SIMILARITY = ("Chemistry", "Similarity")
 PHARMACOPHORE = (*SIMILARITY, "Pharmacophore")
 
 
 def _dialog(name: str):
-    def open_dialog(ctx: ToolContext):
+    def make(ctx: ToolContext):
         from . import cluster, diverse, pharm3d, search
 
         cls = {
@@ -42,11 +42,9 @@ def _dialog(name: str):
             "diverse": diverse.DiverseSubsetDialog,
             "cluster": cluster.ClusterDialog,
         }[name]
-        dialog = cls(ctx)
-        ctx.show_dialog(dialog)
-        return dialog
+        return cls(ctx)
 
-    return open_dialog
+    return make
 
 
 def _search(tool_id: str, title: str, tip: str, menu: tuple[str, ...] = SIMILARITY) -> Tool:
@@ -56,7 +54,7 @@ def _search(tool_id: str, title: str, tip: str, menu: tuple[str, ...] = SIMILARI
         id=tool_id,
         title=title,
         menu=menu,
-        open=_dialog(tool_id.removeprefix("similarity_")),
+        open=shown(_dialog(tool_id.removeprefix("similarity_"))),
         requires=("rdkit",),
         tip=tip,
     )
@@ -101,7 +99,7 @@ TOOLS = (
         id="diverse_subset",
         title="Diverse Subset…",
         menu=SIMILARITY,
-        open=_dialog("diverse"),
+        open=shown(_dialog("diverse")),
         requires=("rdkit",),
         tip="Pick compounds that cover the chemistry (MaxMin), optionally adding to a selection.",
     ),
@@ -109,7 +107,8 @@ TOOLS = (
         id="cluster",
         title="Cluster…",
         menu=("Analyze",),
-        open=_dialog("cluster"),
+        open=shown(_dialog("cluster")),
+        dialog=_dialog("cluster"),
         requires=("rdkit", "sklearn", "scipy"),
         tip="Group compounds by fingerprints, number columns or scaffold.",
     ),

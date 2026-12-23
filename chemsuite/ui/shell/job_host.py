@@ -77,6 +77,7 @@ class JobHost:
         self._waiting: tuple[str, object] | None = None
         #: the last failure's box (kept so it is not deleted while shown)
         self.failure_box: QWidget | None = None
+        self._watchers: list[Callable[[Job], None]] = []
 
     # -- the window that reports ---------------------------------------------------------------
     def attach(self, front: QWidget, message: Callable[[str, int], None]) -> None:
@@ -160,9 +161,18 @@ class JobHost:
                 self.message(f"Cancelled: {name}", 3000)
 
         job.cancelled.connect(cancelled)
+        for watcher in tuple(self._watchers):
+            watcher(job)
         if wait:
             self.wait_for(job)
         return job
+
+    def watch(self, watcher: Callable[[Job], None]) -> Callable[[], None]:
+        """Call *watcher* with every job started from now on (a macro waits for its step's);
+        returns the function that stops it. The job's own outcome is dealt with before
+        anything the watcher connects to it."""
+        self._watchers.append(watcher)
+        return lambda: self._watchers.remove(watcher)
 
     def alive(self) -> bool:
         """Whether the window is still there: a job's outcome can arrive after it closed (the

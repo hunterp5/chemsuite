@@ -16,22 +16,21 @@
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
 
 
-def _open(ctx: ToolContext):
+def _dialog(ctx: ToolContext):
     from .dialog import PkaDialog  # imported on first use: keeps startup fast
 
-    dialog = PkaDialog(ctx)
-    ctx.show_dialog(dialog)
-    return dialog
+    return PkaDialog(ctx)
 
 
 TOOL = Tool(
     id="predict_pka",
     title="pKa…",
     menu=("Chemistry", "Calculate"),
-    open=_open,
+    open=shown(_dialog),
+    dialog=_dialog,
     requires=("rdkit",),
     needs_structures=True,
     tip="Predict pKa values with chemsuite pKa, and the charge, cLogD and major species at a pH.",

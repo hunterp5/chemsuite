@@ -18,16 +18,16 @@
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
 
 MENU = ("Data",)
 RANDOM = (*MENU, "Random")
 
 
 def _calculator(ctx: ToolContext):
-    from .calculator import open_calculator
+    from .calculator import CalculatorDialog
 
-    return open_calculator(ctx)
+    return CalculatorDialog(ctx)
 
 
 def _standardize(ctx: ToolContext):
@@ -54,7 +54,8 @@ TOOLS = (
         id="calculator",
         title="Calculator…",
         menu=MENU,
-        open=_calculator,
+        open=shown(_calculator),
+        dialog=_calculator,
         shortcut="Ctrl+Shift+=",
         tip="A new column from a formula: math, text, statistics and chemistry functions "
         "over other columns, e.g. 9 - log10([IC50 (nM)]) or MW([Structure]).",

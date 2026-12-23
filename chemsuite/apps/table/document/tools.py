@@ -65,6 +65,8 @@ from .workspace import LINK_PREFIX as LINK_PREFIX
 from .workspace import LinkedDocument as LinkedDocument  # a part naming its own document
 
 if TYPE_CHECKING:
+    from chemsuite.ui.widgets.dialogs import ToolDialog
+
     from ..plots.pair_scatter import PairScatter
     from .main_window import MainWindow
 
@@ -115,6 +117,8 @@ class Tool:
     #: opens the tool at a row, and at the column whose cell was used where it is given
     open_at: Callable[[ToolContext, int | None, str | None], Any] | None = None
     bar_button: str = ""
+    #: builds the dialog without showing it, for a macro to run (see :func:`shown`)
+    dialog: Callable[[ToolContext], ToolDialog] | None = None
 
     def missing(self) -> list[str]:
         """Required modules that cannot be imported."""
@@ -660,6 +664,15 @@ class ToolContext:
         self.jobs.message(text, ms)
         if self._finishing is not None:
             self._finishing.set_summary(text)
+
+
+def shown(dialog: Callable[[ToolContext], ToolDialog]) -> Callable[[ToolContext], QDialog]:
+    """The ``open`` of a tool that is one dialog: build it with *dialog* and show it."""
+
+    def open_dialog(ctx: ToolContext) -> QDialog:
+        return ctx.show_dialog(dialog(ctx))
+
+    return open_dialog
 
 
 def load_tools(modules: Sequence[str]) -> list[Tool]:

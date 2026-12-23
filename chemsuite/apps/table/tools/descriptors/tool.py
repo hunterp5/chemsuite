@@ -17,22 +17,21 @@
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
 
 
-def _open(ctx: ToolContext):
+def _dialog(ctx: ToolContext):
     from .dialog import DescriptorDialog  # imported on first use: keeps startup fast
 
-    dialog = DescriptorDialog(ctx)
-    ctx.show_dialog(dialog)
-    return dialog
+    return DescriptorDialog(ctx)
 
 
 TOOL = Tool(
     id="descriptors",
     title="Descriptors…",
     menu=("Chemistry", "Calculate"),
-    open=_open,
+    open=shown(_dialog),
+    dialog=_dialog,
     requires=("rdkit",),
     needs_structures=True,
     shortcut="Ctrl+Shift+D",

@@ -153,6 +153,21 @@ class ClusterDialog(ToolDialog):
         output.row("Column name", self.output)
         self._output_section = output
 
+        self.recordable(
+            **self.features.recorded(),
+            rows=self.rows,
+            method=self.method,
+            scaffold=self.scaffold,
+            cutoff=self.cutoff,
+            distance=self.radius,
+            min_neighbors=self.min_neighbors,
+            neighbors=self.neighbors,
+            shared_neighbors=self.shared,
+            min_cluster_size=self.min_size,
+            clusters=self.k,
+            linkage=self.linkage,
+            output=self.output,
+        )
         for signal in (
             self.method.currentIndexChanged,
             self.scaffold.currentIndexChanged,

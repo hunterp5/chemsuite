@@ -17,6 +17,8 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Mapping
 from pathlib import Path
 
 import numpy as np
@@ -48,7 +50,7 @@ from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.apps.table.plotdata.data import number_columns, numbers
 from chemsuite.apps.table.widgets.curve_view import CurveView
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog, ask
+from chemsuite.ui.widgets.dialogs import Field, RowsChoice, ToolDialog, ask
 
 HEADERS = ("Column", "Shape", "Low", "High", "Target", "Width", "Steepness", "Weight", "Step")
 COLUMN, SHAPE, LOW, HIGH, TARGET, WIDTH, STEEP, WEIGHT, HARD = range(len(HEADERS))
@@ -66,6 +68,18 @@ def _spin(value: float = 0.0, *, minimum: float = -1e9, maximum: float = 1e9) ->
     spin.setValue(value)
     spin.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
     return spin
+
+
+def profile_columns(values: dict) -> list[str]:
+    return [spec["column"] for spec in values["properties"]]
+
+
+def rename_profile(values: dict, names: Mapping[str, str]) -> dict:
+    properties = [
+        {**spec, "column": names.get(spec["column"], spec["column"])}
+        for spec in values["properties"]
+    ]
+    return {**values, "properties": properties}
 
 
 class MpoDialog(ToolDialog):
@@ -166,6 +180,12 @@ class MpoDialog(ToolDialog):
             help="Also add each property's desirability (0 to 1) as its own column.",
         )
 
+        self.recordable(
+            rows=self.rows,
+            profile=Field(self._profile_values, self._set_values, profile_columns, rename_profile),
+            output=self.output,
+            per_property=self.per_property,
+        )
         add.clicked.connect(lambda: self.add_property())
         remove.clicked.connect(self.remove_selected)
         load.clicked.connect(self.load_dialog)
@@ -286,7 +306,7 @@ class MpoDialog(ToolDialog):
             shape.setCurrentIndex(max(0, shape.findData(spec.shape)))
             self._widget(row, LOW).setValue(spec.low)
             self._widget(row, HIGH).setValue(spec.high)
-            target.setText("" if spec.target is None else f"{spec.target:g}")
+            target.setText("" if spec.target is None else f"{spec.target:.12g}")
             self._widget(row, WIDTH).setValue(spec.width)
             self._widget(row, STEEP).setValue(spec.steepness)
             self._widget(row, HARD).setChecked(spec.hard)
@@ -375,6 +395,13 @@ class MpoDialog(ToolDialog):
         self.skip_missing.setChecked(profile.skip_missing)
         self._update()
 
+    def _profile_values(self) -> dict:
+        """The profile as a macro keeps it."""
+        return json.loads(self.profile().to_json())
+
+    def _set_values(self, values: dict) -> None:
+        self.set_profile(MpoProfile.from_json(json.dumps(values)))
+
     def _update(self) -> None:
         for row in range(self.grid.rowCount()):
             shape = self._widget(row, SHAPE).currentData()
@@ -422,10 +449,14 @@ class MpoDialog(ToolDialog):
     # -- scoring ------------------------------------------------------------------------------
     def run(self):
         profile = self.profile()
-        name = self.output.text().strip() or DEFAULT_OUTPUT
+        self.score(profile, self._name())
+
+    def _name(self) -> str:
+        return self.output.text().strip() or DEFAULT_OUTPUT
+
+    def keep_settings(self) -> None:
         global _last, _last_output
-        _last, _last_output = profile, name
-        self.score(profile, name)
+        _last, _last_output = self.profile(), self._name()
 
     def score(self, profile: MpoProfile, name: str = DEFAULT_OUTPUT) -> dict[str, str]:
         ctx = self.ctx

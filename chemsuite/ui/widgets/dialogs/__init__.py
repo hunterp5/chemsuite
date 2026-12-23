@@ -20,6 +20,7 @@ See :mod:`chemsuite.ui.widgets.dialogs.kit` for the layout rules.
 
 from ...shell import ask
 from ...shell.look import success_color, warning_color
+from .capture import Captured, Field, Unfit, column_field, columns_field
 from .kit import (
     FIELD_WIDTH,
     FORM_WIDTH,
@@ -38,6 +39,11 @@ from .kit import (
 from .memory import FitChoice, Memory
 
 __all__ = [
+    "Captured",
+    "Field",
+    "Unfit",
+    "column_field",
+    "columns_field",
     "FIELD_WIDTH",
     "FORM_WIDTH",
     "LABEL_WIDTH",

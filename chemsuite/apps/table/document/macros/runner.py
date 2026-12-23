@@ -1,0 +1,205 @@
+# This file is part of chemsuite.
+# Copyright (C) 2026 Hunter Picard
+#
+# chemsuite is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# chemsuite is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
+"""Running a macro: each step through its tool's own dialog, built but never shown.
+
+A step ends when no job it started is running any more, those started by another job's result
+included; work made ahead in the background does not count. Whatever ends a run early (a cancel,
+a failed job, a step that does not fit) leaves the steps before it done, each its own undo step.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+import shiboken6
+from PySide6.QtCore import QObject, QTimer, Signal
+
+from chemsuite.apps.table.macros.columns import follow
+from chemsuite.apps.table.macros.model import Macro, Step
+from chemsuite.ui.shell.jobs import CANCELLED, FAILED, Job
+from chemsuite.ui.widgets.dialogs import ToolDialog, Unfit
+
+from ..tools import Tool, ToolContext
+
+if TYPE_CHECKING:
+    from ..main_window import MainWindow
+
+DONE, STOPPED, ERROR = "done", "stopped", "error"
+
+
+@dataclass(frozen=True)
+class Outcome:
+    """How a run ended: ``step`` is the one it ended at and ``problem`` why ("" when done)."""
+
+    state: str
+    step: int
+    problem: str = ""
+
+
+class MacroRunner(QObject):
+    """One run of *macro* on the document in *window*, from step *first*.
+
+    *names* gives this table's columns for the ones the macro was recorded with, where they
+    differ. A run is over once ``ended`` is emitted.
+    """
+
+    stepStarted = Signal(int)
+    ended = Signal(object)  # the Outcome
+
+    def __init__(
+        self,
+        window: MainWindow,
+        macro: Macro,
+        find_tool: Callable[[str], Tool | None],
+        *,
+        names: Mapping[str, str] | None = None,
+        first: int = 0,
+    ) -> None:
+        super().__init__(window)
+        self.window = window
+        self.macro = macro
+        self.names = dict(names or {})
+        self.outcome: Outcome | None = None
+        self._find_tool = find_tool
+        self._workspace = window.workspace
+        self._at = first
+        self._lost: set[str] = set()  # recorded columns that this run's steps did not write
+        self._before: set[str] = set()
+        self._jobs: list[Job] = []
+        self._dialog: ToolDialog | None = None
+        self._unwatch: Callable[[], None] | None = None
+
+    @property
+    def running(self) -> bool:
+        return self.outcome is None
+
+    def start(self) -> None:
+        self._later(self._next)
+
+    def cancel(self) -> None:
+        """Stop, keeping what is finished; a running per-row step writes its finished rows."""
+        if not self.running:
+            return
+        live = [job for job in self._jobs if job.running]
+        for job in live:
+            job.cancel()
+        if not live:
+            self._end(STOPPED)
+
+    # -- steps ---------------------------------------------------------------------------------
+    def _later(self, then: Callable[[], None]) -> None:
+        """*then* from the event loop, so that the window keeps up and steps never nest."""
+        QTimer.singleShot(0, self, then)
+
+    def _here(self) -> bool:
+        """Whether the window still shows the document the run began on."""
+        return shiboken6.isValid(self.window) and self.window._workspace is self._workspace
+
+    def _next(self) -> None:
+        if not self.running:
+            return
+        if not self._here():
+            self._end(STOPPED, "The document was closed.")
+            return
+        steps = self.macro.steps
+        while self._at < len(steps) and not steps[self._at].enabled:
+            self._at += 1
+        if self._at >= len(steps):
+            self._end(DONE)
+            return
+        self.stepStarted.emit(self._at)
+        self._before = set(self._workspace.table.column_names)
+        self._jobs = []
+        self._unwatch = self.window.jobs.watch(self._started)
+        problem = "The step could not be run; the Log has the details."
+        try:
+            self._run(steps[self._at])
+            problem = ""
+        except Unfit as err:
+            problem = str(err)
+        finally:  # an unexpected error is reported by the window, and still ends the run
+            if problem:
+                self._end(ERROR, problem)
+        self._later(self._check)
+
+    def _run(self, step: Step) -> None:
+        tool = self._find_tool(step.tool_id)
+        if tool is None or tool.dialog is None:
+            raise Unfit("This version of chemsuite has no such step.")
+        table = self._workspace.table
+        for name in step.inputs:
+            if name in self._lost:
+                raise Unfit(f"No earlier step wrote the column “{name}”.")
+            here = self.names.get(name, name)
+            if here not in table:
+                raise Unfit(f"There is no column named “{here}”.")
+        unavailable = tool.unavailable(table)
+        if unavailable:
+            raise Unfit(f"{unavailable}.")
+        self._dialog = tool.dialog(ToolContext(self.window))
+        self._dialog.apply_capture(step.settings, self.names)
+        self._dialog.replay()
+
+    def _started(self, job: Job) -> None:
+        self._jobs.append(job)
+        job.done.connect(self._check)
+
+    def _check(self) -> None:
+        """Go on once every job of the step has ended."""
+        if not self.running or self._unwatch is None:
+            return
+        jobs = [job for job in self._jobs if not job.background]
+        if any(job.running for job in jobs):
+            return
+        if not self._here():
+            self._end(STOPPED, "The document was closed.")
+            return
+        failed = next((job for job in jobs if job.state == FAILED), None)
+        if failed is not None:
+            self._end(ERROR, f"{failed.name} failed.")
+            return
+        if any(job.state == CANCELLED for job in jobs):
+            self._end(STOPPED)
+            return
+        step = self.macro.steps[self._at]
+        written = [n for n in self._workspace.table.column_names if n not in self._before]
+        names, lost = follow(step.outputs, written)
+        self.names.update(names)
+        self._lost = (self._lost - set(names)) | lost
+        self._finish_step()
+        self._at += 1
+        self._later(self._next)
+
+    def _finish_step(self) -> None:
+        if self._unwatch is not None:
+            self._unwatch()
+            self._unwatch = None
+        dialog, self._dialog = self._dialog, None
+        if dialog is not None and shiboken6.isValid(dialog):
+            dialog.done(0)  # lets go of the table and the selection
+            dialog.deleteLater()
+
+    def _end(self, state: str, problem: str = "") -> None:
+        if not self.running:
+            return
+        self._finish_step()
+        self.outcome = Outcome(state, self._at, problem)
+        self.ended.emit(self.outcome)
+
+
+__all__ = ["DONE", "ERROR", "STOPPED", "MacroRunner", "Outcome"]

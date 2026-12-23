@@ -43,8 +43,9 @@ changes, and overrides :meth:`~ToolDialog.problem`, :meth:`~ToolDialog.verb` and
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import shiboken6
@@ -75,6 +76,7 @@ from PySide6.QtWidgets import (
 
 from ...shell.glyphs import glyph
 from ...shell.look import RADIUS, control_height, mark_primary, warning_color
+from .capture import Captured, Field, Unfit, widget_field
 
 #: every field (menu, number box, text box) has this width, so the right edges line up
 FIELD_WIDTH = 300
@@ -548,6 +550,8 @@ class ToolDialog(QDialog):
         self._folded = 0  # folded sections, kept below the others
         self._tail = 0  # what else ends the column of sections (a workbench's stretch)
         self.memory = None  # see remember()
+        self.recorded: dict[str, Field] = {}  # see recordable()
+        self._save_step: Callable[[Captured], object] | None = None  # see edit_step()
 
         content = QWidget()
         self.sections = QVBoxLayout(content)
@@ -725,6 +729,67 @@ class ToolDialog(QDialog):
             self.memory.reset()
             self.refresh()
 
+    # -- macros -----------------------------------------------------------------------------
+    def recordable(self, **settings: QWidget | Field) -> None:
+        """Name every setting a run depends on, so a macro can record this dialog and run it
+        again (see :mod:`.capture`); those that decide what others offer come first."""
+        self.recorded = {
+            name: setting if isinstance(setting, Field) else widget_field(setting)
+            for name, setting in settings.items()
+        }
+
+    def capture(self) -> Captured:
+        """The settings as they stand."""
+        settings: dict[str, Any] = {}
+        columns: dict[str, None] = {}
+        for name, field in self.recorded.items():
+            if field.used():
+                settings[name] = field.read()
+                columns.update(dict.fromkeys(field.columns(settings[name])))
+        return Captured(settings, tuple(columns))
+
+    def apply_capture(
+        self, settings: Mapping[str, Any], names: Mapping[str, str] | None = None
+    ) -> None:
+        """Put captured *settings* back, *names* giving the columns called otherwise here.
+        Raises :class:`Unfit` when they do not fit exactly."""
+        wanted = {
+            name: self.recorded[name].rename(value, names or {}) if name in self.recorded else value
+            for name, value in settings.items()
+        }
+        for _round in range(2):  # a setting can bring another's choices, or reset it
+            for name, field in self.recorded.items():
+                if name in wanted:
+                    field.write(wanted[name])
+        try:
+            found = self.capture().settings
+        except ValueError as err:  # half-entered settings (a profile's missing column)
+            raise Unfit(str(err)) from None
+        wrong = [n for n in {**wanted, **found} if n not in found or found[n] != wanted.get(n)]
+        if wrong:
+            title = wrong[0].replace("_", " ").capitalize()
+            raise Unfit(f"“{title}” cannot be set as it was recorded.")
+
+    def replay(self) -> None:
+        """Run as a macro's step: what OK does, without the dialog being shown and without
+        its settings becoming the ones it opens with. Raises :class:`Unfit` when it cannot."""
+        self.refresh()
+        problem = self._problem()
+        if problem:
+            raise Unfit(problem)
+        self.job = self.run()
+        if self.job is None and self.status.text():  # said on running (see report)
+            raise Unfit(self.status.text())
+
+    def edit_step(self, save: Callable[[Captured], object]) -> None:
+        """Change a macro's step: OK hands the settings to *save* instead of running."""
+        self._save_step = save
+        self.refresh()
+
+    def keep_settings(self) -> None:
+        """The user ran the dialog: keep what it should open with next time (a dialog whose
+        settings :meth:`remember` cannot hold). A macro's run never gets here."""
+
     # -- what subclasses say ----------------------------------------------------------------
     def problem(self) -> str:
         """What must be fixed before running ("" when it can run)."""
@@ -751,7 +816,7 @@ class ToolDialog(QDialog):
         problem = self._problem()
         self.status.setText(problem)
         self.footer.setVisible(bool(problem))
-        self.primary.setText(self.verb())
+        self.primary.setText(self.verb() if self._save_step is None else "Save Step")
         self.primary.setEnabled(not problem)
 
     def report(self, problem: str) -> None:
@@ -764,7 +829,12 @@ class ToolDialog(QDialog):
         if self._problem():
             self.refresh()
             return
+        if self._save_step is not None:
+            self._save_step(self.capture())
+            super().accept()
+            return
         self.job = self.run()
+        self.keep_settings()
         if self.memory is not None:
             self.memory.save()
         super().accept()

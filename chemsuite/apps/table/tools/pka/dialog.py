@@ -25,7 +25,7 @@ from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn, StructureColumn
 from chemsuite.chem.ionisation.predict import PkaResults, predict_pka
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog
+from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog, column_field
 
 POOL_MIN_ROWS = 1  # seconds per molecule: always in worker processes, never the job's thread
 
@@ -103,6 +103,9 @@ class PkaDialog(ToolDialog):
             "the run gets the same suffix: (2), (3)…",
         )
 
+        self.recordable(
+            structure=column_field(self.structure), rows=self.rows, ph=self.ph, **self.outputs
+        )
         for signal in (self.ph.valueChanged, self.rows.changed):
             signal.connect(lambda *_: self.refresh())
         for box in self.outputs.values():

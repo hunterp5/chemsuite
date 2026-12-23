@@ -44,7 +44,13 @@ from chemsuite.apps.table.model.table import NUMBER
 from chemsuite.apps.table.model.table.columns import STRUCTURE
 from chemsuite.apps.table.model.table.filters import number_values
 from chemsuite.core.jobs import Cancelled
-from chemsuite.ui.widgets.dialogs import FIELD_WIDTH, LABEL_WIDTH, RowsChoice, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    FIELD_WIDTH,
+    LABEL_WIDTH,
+    Field,
+    RowsChoice,
+    ToolDialog,
+)
 
 PREVIEW_ROWS = 5
 CHUNK = 2000
@@ -168,6 +174,16 @@ class CalculatorDialog(ToolDialog):
         self.name = QLineEdit("Result")
         output.row("Column", self.name, "The new column's name.")
 
+        self.recordable(
+            formula=Field(
+                lambda: fx.bracketed(self.edit.toPlainText(), self.ctx.table.column_names),
+                self.edit.setPlainText,
+                fx.bracket_names,
+                fx.rename_columns,
+            ),
+            rows=self.rows,
+            column=self.name,
+        )
         self.edit.textChanged.connect(self._changed)
         self.rows.changed.connect(lambda *_: self.refresh())
         self.name.textChanged.connect(lambda *_: self.refresh())
@@ -275,9 +291,3 @@ class CalculatorDialog(ToolDialog):
             ctx.show_message(f"Calculated {names.get(name, name)}{partial}: {formula.text}")
 
         return ctx.run(f"Calculating {name}…", work, done, keep_partial=True)
-
-
-def open_calculator(ctx: ToolContext) -> CalculatorDialog:
-    dialog = CalculatorDialog(ctx)
-    ctx.show_dialog(dialog)
-    return dialog

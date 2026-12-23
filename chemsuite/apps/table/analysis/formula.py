@@ -533,6 +533,58 @@ def parse(text: str, columns: Sequence[str]) -> Formula:  # noqa: C901 - a hand-
     return Formula(text, tree, order, names, aggregate)
 
 
+_QUOTED = re.compile(r"(\"[^\"]*\"|'[^']*')")
+
+
+def bracketed(text: str, columns: Sequence[str]) -> str:
+    """*text* with every column of *columns* it names written ``[Name]``, exactly as the table
+    spells it, so the names can be read and changed without the table."""
+    known = set(columns)
+    by_lower: dict[str, list[str]] = {}
+    for name in columns:
+        by_lower.setdefault(name.lower(), []).append(name)
+
+    def exact(match: re.Match) -> str:
+        name = match.group(1)
+        if name in known:
+            return match.group(0)
+        name = name.strip()
+        same = [name] if name in known else by_lower.get(name.lower(), [])
+        return f"[{same[0]}]" if len(same) == 1 else match.group(0)
+
+    def names(piece: str) -> str:
+        parts = re.split(r"(\[[^\[\]]+\])", piece)
+        for i, part in enumerate(parts):
+            parts[i] = (
+                _BRACKET.sub(exact, part)
+                if i % 2
+                else _bare_columns(part, known, by_lower, lambda name: f"[{name}]")
+            )
+        return "".join(parts)
+
+    return _outside_quotes(text, names)
+
+
+def bracket_names(text: str) -> list[str]:
+    """The names in brackets in *text*, each once, in order."""
+    pieces = _QUOTED.split(text)[::2]
+    return list(dict.fromkeys(name for piece in pieces for name in _BRACKET.findall(piece)))
+
+
+def rename_columns(text: str, names: Mapping[str, str]) -> str:
+    """*text* (as :func:`bracketed` gives it) with the columns in *names* called otherwise."""
+
+    def swap(match: re.Match) -> str:
+        return f"[{names.get(match.group(1), match.group(1))}]"
+
+    return _outside_quotes(text, lambda piece: _BRACKET.sub(swap, piece))
+
+
+def _outside_quotes(text: str, change: Callable[[str], str]) -> str:
+    pieces = _QUOTED.split(text)
+    return "".join(p if i % 2 else change(p) for i, p in enumerate(pieces))
+
+
 def _arg_count(fewest: int, most: int) -> str:
     if most < 0:
         return f"at least {fewest} argument{'s' * (fewest != 1)}"

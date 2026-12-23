@@ -41,7 +41,13 @@ from chemsuite.apps.table.descriptors.compute import compute_descriptors, pool_m
 from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.core.jobs import Cancelled
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import FIELD_WIDTH, RowsChoice, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    FIELD_WIDTH,
+    Field,
+    RowsChoice,
+    ToolDialog,
+    column_field,
+)
 
 KEY_ROLE = Qt.ItemDataRole.UserRole
 #: the one group shown open; the others start folded
@@ -107,6 +113,11 @@ class DescriptorDialog(ToolDialog):
         self.selected.itemDoubleClicked.connect(self._untick)
         self.rows.changed.connect(self.refresh)
         self.structure.currentIndexChanged.connect(lambda _i: self.refresh())
+        self.recordable(
+            structure=column_field(self.structure),
+            rows=self.rows,
+            descriptors=Field(self.chosen_keys, self.set_checked),
+        )
         self.set_checked(_last_keys)
 
     # -- the list -----------------------------------------------------------------------------
@@ -198,10 +209,11 @@ class DescriptorDialog(ToolDialog):
 
     # -- running ------------------------------------------------------------------------------
     def run(self):
-        keys = self.chosen_keys()
+        return self.calculate(self.chosen_keys())
+
+    def keep_settings(self) -> None:
         global _last_keys
-        _last_keys = tuple(keys)
-        return self.calculate(keys)
+        _last_keys = tuple(self.chosen_keys())
 
     def calculate(self, keys: list[str]):
         ctx = self.ctx

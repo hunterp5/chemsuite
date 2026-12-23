@@ -17,21 +17,20 @@
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
 
 
-def _open(ctx: ToolContext):
+def _dialog(ctx: ToolContext):
     from .dialog import MpoDialog
 
-    dialog = MpoDialog(ctx)
-    ctx.show_dialog(dialog)
-    return dialog
+    return MpoDialog(ctx)
 
 
 TOOL = Tool(
     id="mpo",
     title="MPO Score…",
     menu=("Analyze", "Scoring"),
-    open=_open,
+    open=shown(_dialog),
+    dialog=_dialog,
     tip="Score compounds on several properties at once (multi-parameter optimization).",
 )
