@@ -7,8 +7,7 @@ older than December were carried over from there and not all rechecked.
 
 ## Next, by area
 
-- **Suite structure** (reviewed 2026-12-23). Agreed as the order of work, after the rules, docs and
-  American spelling:
+- **Suite structure** (reviewed 2026-12-23). Agreed as the order of work:
   1. the viewer's `density` ↔ `look` import cycle (move `density/contour.py` into `look`), and a layer
      test for the viewer's engine like `TABLE_LAYERS`;
   2. renames: `table/document/tools.py` → `tool_api.py`, `table/document/workspace.py` →
