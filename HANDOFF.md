@@ -30,6 +30,26 @@ other machine can pick it up. Update it at the end of a session that leaves work
 
 ## In progress
 
+- **Finer, truer protein surfaces (`docs/SURFACE_DETAIL_PLAN.md`): phase 1 of 6 done 2026-12-22,
+  the app's surfaces not changed yet.** `scripts/review/surface_bench.py` scores a surface against
+  the exact SES (`check`, `shapes`, `pockets [1atp …]`, `proteins [1atp …]`; all pockets take over
+  two minutes, one about 40 s; every pocket but 1ATP's needs its file in `samples/`, git-ignored).
+  - **Waiting on the user:** the targets proposed in the plan, and the go-ahead for phase 2.
+  - **Next, phase 2, the exact surface.** First a defect in today's code:
+    `look/surface.py::_signed_distance` takes each grid point's nearest atom from centers rounded
+    to the grid, so some buried points count as solvent and false bubbles appear inside the
+    protein. Then each vertex moves to its nearest point of the SAS less the probe radius; the
+    method is `Exact` and `Truth.on_it` in the benchmark. A throwaway trial on two pockets took
+    the RMS error at 0.25 Å from 0.08-0.09 to 0.002-0.004 Å. Not checked in it: triangles folding
+    over at creases.
+  - Decided with the user: pockets first; new pocket surfaces start at Very Fine (0.25 Å), whole
+    proteins stay at Normal; an Include Hydrogens option, off by default; hydrophobicity by atom
+    left out for now.
+- **Viewer, 2026-12-22: File ▸ Open Recent, and hydrophobicity from purple (polar) to green.** Done,
+  not yet tried by hand. The viewer has a list of its own (`files.viewer_recent`; the menu is
+  `ui/shell/recent.py`, the table's too). The colors are the scheme's, so atoms and cartoons
+  change as well as surfaces, though the user asked about surfaces: told, not yet answered.
+
 - **Sketcher, second plan (`docs/SKETCHER_PLAN.md` §9): K0 and K1 done, K2 (ChemDraw exchange)
   built 2026-12-22 but not signed off: what it writes has not been opened in a real ChemDraw.**
   Owed by the user: that check, and where text and colors are saved (K6). K3 (ChemDraw's keys,

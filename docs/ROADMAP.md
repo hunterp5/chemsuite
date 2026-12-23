@@ -560,6 +560,9 @@ the same polish as the table and the dockable plots and tools.
   pane docked beside the viewer, as pharmacophores are (Display ▸ Surfaces); it replaces the
   Surface submenu, carving and the pocket skin. A pocket's surface is cut from the whole
   protein's, and Focus adds none by itself.
+- **Finer, truer surfaces, in progress** ([SURFACE_DETAIL_PLAN.md](SURFACE_DETAIL_PLAN.md)): the
+  exact molecular surface, finer grids, and hydrogens as an option. The benchmark is done
+  (2026-12-22); the surfaces themselves have not changed yet.
 - **Polished 2026-11-19:** faded structure between the eye and a focused ligand is cut away
   (a ghost-only near plane at the ligand's front, following the camera), so ribbons no longer
   cross it; a kept row whose protein was removed shows its Protein cell in red with a tooltip.
