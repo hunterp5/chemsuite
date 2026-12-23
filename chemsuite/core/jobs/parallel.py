@@ -38,7 +38,7 @@ CANCEL_POLL_S = 0.05
 
 
 #: a worker process's own memory at its busiest (MB): pKa's measured 70–120 MB with its
-#: network shared (chem/ionisation/unipka/mapped.py), with room for larger molecules
+#: network shared (chem/ionization/unipka/mapped.py), with room for larger molecules
 WORKER_MB = 250
 #: the most of the machine's memory the workers may take together, and of what is free when
 #: they start
@@ -221,9 +221,9 @@ def ordered_map(
     At most *window* items are in flight, so a large input (a 1 GB SDF split into blocks) is
     never all in memory at once. Without an executor, runs inline.
 
-    With *cancel*, raises :class:`~chemsuite.core.jobs.Cancelled` soon after it is set: before
+    With *cancel*, raises :class:`~chemsuite.core.jobs.Canceled` soon after it is set: before
     each inline item, and every few milliseconds while waiting for a worker, rather than only
-    when a slow chunk comes back. Work not started is cancelled; a worker already busy with a
+    when a slow chunk comes back. Work not started is canceled; a worker already busy with a
     chunk finishes that chunk on its own (a process cannot be interrupted safely).
     """
     if executor is None:

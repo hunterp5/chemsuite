@@ -118,7 +118,7 @@ class SaliPanel(ToolPanel):
         title = self.recipe.get("title")
         #: a title the user typed (None: "Activity Cliffs: pIC50")
         self.custom_title: str | None = title.strip() or None if isinstance(title, str) else None
-        #: the rerun of a reopened document's analysis, cancelled if the pane closes first
+        #: the rerun of a reopened document's analysis, canceled if the pane closes first
         self.job = None
         self.oids = np.empty(0, dtype=np.int64)
         self.activity = np.empty(0)

@@ -97,7 +97,7 @@ person who remembers the clicks.
 
 ## 2. ADMET coverage
 
-What ships today: pKa (`ionisation/`, chemsuite's own Uni-pKa), sites of metabolism
+What ships today: pKa (`ionization/`, chemsuite's own Uni-pKa), sites of metabolism
 (`metabolism/`), ESOL intrinsic solubility and SAscore as descriptors
 (`apps/table/descriptors/medchem.py`), cLogD 7.4 from the pKa model, and eleven structural-alert catalogs
 (`apps/table/descriptors/alerts.py`). **No fitted ADMET endpoint ships at all since 2026-12-21**, when

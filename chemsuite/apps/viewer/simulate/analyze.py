@@ -45,7 +45,7 @@ from chemsuite.chem import kabsch
 
 from .spec import PROTEIN, SystemSpec
 
-#: Å: heavy atoms this near a small molecule's are its pocket. :mod:`~.minimise` measures
+#: Å: heavy atoms this near a small molecule's are its pocket. :mod:`~.minimize` measures
 #: against the same shell, so the two reports mean the same thing by "pocket".
 POCKET = 5.0
 

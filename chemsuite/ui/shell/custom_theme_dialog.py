@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Create, edit and delete named custom colour themes, with a live preview."""
+"""Create, edit and delete named custom color themes, with a live preview."""
 
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ STARTS = {
 
 
 class CustomThemeDialog(QDialog):
-    """Edits a copy of *themes* (name → colours).
+    """Edits a copy of *themes* (name → colors).
 
     After Accept, ``themes`` holds the edited set and ``chosen`` the theme to switch to (None:
     keep the current theme, unless it was deleted).
@@ -63,9 +63,9 @@ class CustomThemeDialog(QDialog):
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Custom Themes")
-        self.themes = {name: dict(colours) for name, colours in themes.items()}
+        self.themes = {name: dict(colors) for name, colors in themes.items()}
         self.chosen: str | None = None
-        self.colours = theme.default_custom_colours()
+        self.colors = theme.default_custom_colors()
         self.swatches: dict[str, QPushButton] = {}
 
         self.combo = QComboBox()
@@ -153,9 +153,9 @@ class CustomThemeDialog(QDialog):
 
     def _load_selected(self, *_args) -> None:
         name = self.combo.currentData() or ""
-        self.colours = theme.default_custom_colours()  # fills any colour a saved theme lacks
+        self.colors = theme.default_custom_colors()  # fills any color a saved theme lacks
         if name:
-            self.colours.update(theme.palette_colours(theme.custom_palette(self.themes[name])))
+            self.colors.update(theme.palette_colors(theme.custom_palette(self.themes[name])))
         self.name.setText(name)
         self.delete_button.setEnabled(bool(name))
         self._refresh()
@@ -164,30 +164,30 @@ class CustomThemeDialog(QDialog):
         make = STARTS.get(combo.itemText(index))
         combo.setCurrentIndex(0)
         if make is not None:
-            self.colours = theme.palette_colours(make())
+            self.colors = theme.palette_colors(make())
             self._refresh()
 
-    # -- colours -----------------------------------------------------------------------------------
+    # -- colors -----------------------------------------------------------------------------------
     def pick(self, key: str) -> None:
-        chosen = QColorDialog.getColor(QColor(self.colours[key]), self, "Choose Color")
+        chosen = QColorDialog.getColor(QColor(self.colors[key]), self, "Choose Color")
         if chosen.isValid():
-            self.set_colour(key, chosen.name())
+            self.set_color(key, chosen.name())
 
-    def set_colour(self, key: str, colour: str) -> None:
-        self.colours[key] = QColor(colour).name()
+    def set_color(self, key: str, color: str) -> None:
+        self.colors[key] = QColor(color).name()
         self._refresh()
 
     def _refresh(self) -> None:
         for key, swatch in self.swatches.items():
-            colour = QColor(self.colours[key])
-            text = theme.contrasting_text(colour).name()
-            edge = blend(colour, theme.contrasting_text(colour), 0.35).name()
-            swatch.setText(colour.name())
+            color = QColor(self.colors[key])
+            text = theme.contrasting_text(color).name()
+            edge = blend(color, theme.contrasting_text(color), 0.35).name()
+            swatch.setText(color.name())
             swatch.setStyleSheet(
-                f"background-color: {colour.name()}; color: {text};"
+                f"background-color: {color.name()}; color: {text};"
                 f" border: 1px solid {edge}; border-radius: {RADIUS}px;"
             )
-        self.preview.show_palette(theme.custom_palette(self.colours))
+        self.preview.show_palette(theme.custom_palette(self.colors))
         self._update_buttons()
 
     def _update_buttons(self, *_args) -> None:
@@ -201,7 +201,7 @@ class CustomThemeDialog(QDialog):
         old = self.combo.currentData() or ""
         if old and old != name:  # renamed
             self.themes.pop(old, None)
-        self.themes[name] = dict(self.colours)
+        self.themes[name] = dict(self.colors)
         self.chosen = name
         self.accept()
 

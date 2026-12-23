@@ -54,7 +54,7 @@ from chemsuite.apps.table.model.table.columns import (
 )
 from chemsuite.apps.table.model.table.scopes import scope_oids
 from chemsuite.core.history import Op
-from chemsuite.core.jobs import Cancelled
+from chemsuite.core.jobs import Canceled
 from chemsuite.ui.shell.job_host import JobHost
 from chemsuite.ui.shell.jobs import QUEUE, Job
 from chemsuite.ui.widgets.panel import OptionsPopup as OptionsPopup  # a panel's gear-button popup
@@ -281,12 +281,12 @@ class ToolContext:
         of hours (molecular dynamics), which waits only for another of its kind. The window stays
         usable throughout. A message shown from *on_done* becomes the job's result line.
 
-        With *keep_partial*, a cancelled job whose work raised ``Cancelled(partial=…)`` still
+        With *keep_partial*, a canceled job whose work raised ``Canceled(partial=…)`` still
         calls *on_done* with that partial result, so finished rows are written, not thrown away.
         *on_done* must then accept a result covering only the first rows.
 
         Every tool that writes per-row results (or picks rows one at a time) keeps partial
-        results this way: its core function raises ``Cancelled(partial)`` with what it
+        results this way: its core function raises ``Canceled(partial)`` with what it
         finished (see ``compute_descriptors``, ``generate_conformers``, ``max_similarity``,
         ``decompose``, ``_maxmin``), and its dialog passes ``keep_partial=True``. Only work
         whose result means nothing until complete (a model fit, an embedding, clustering, a
@@ -339,7 +339,7 @@ class ToolContext:
         long C calls): in the job's own thread it would freeze the window, since the GUI
         thread needs the GIL too. The process may use every core but one, as the job's thread
         could. *fn* and its arguments must pickle. A cancel stops the wait at once (raising
-        ``Cancelled``); a call already running finishes in its process and its answer is
+        ``Canceled``); a call already running finishes in its process and its answer is
         dropped.
         """
         future = self.jobs.runner.wide_process().submit(fn, *args, **kwargs)
@@ -347,9 +347,9 @@ class ToolContext:
             try:
                 return future.result(timeout=WAIT_STEP)
             except TimeoutError:
-                if job.cancel_token.cancelled:
+                if job.cancel_token.canceled:
                     future.cancel()
-                    raise Cancelled() from None
+                    raise Canceled() from None
 
     def cell_has_3d(self, column: str, oid: int) -> bool:
         """Whether *column*'s cell at *oid* holds 3D coordinates — the Conformers tool's work,
@@ -373,9 +373,9 @@ class ToolContext:
         """*oids* in the order the table shows them: the rows on screen first, top to bottom,
         then any the filters hide, in the order they were given.
 
-        For per-row work that keeps what it finished when cancelled. The row scopes count
+        For per-row work that keeps what it finished when canceled. The row scopes count
         every row in storage order (``model.table.scopes.scope_oids``), which is not the order a
-        sorted table shows, so a cancelled run left its finished rows scattered down the
+        sorted table shows, so a canceled run left its finished rows scattered down the
         window. Run in this order and they are the rows at the top of it instead.
         """
         wanted = np.asarray(oids, dtype=np.int64)

@@ -33,7 +33,7 @@ guard there is against a leak, so it is not optional.
 
 **The 750-compound test file is a sanity check, not a blind one.** It was unblinded on
 2026-11-04, so anyone may have trained on it. It is reported because an external set still
-catches gross mistakes, and it is labelled as what it is wherever it is quoted.
+catches gross mistakes, and it is labeled as what it is wherever it is quoted.
 
 The baseline is a plain ``HistGradientBoostingRegressor``, which is what the engine's own zoo
 would reach for and which needs nothing that is still being written. ``--engine`` additionally

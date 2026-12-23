@@ -86,7 +86,7 @@ def test_a_water_bridge_makes_an_angle_a_water_can(kinase) -> None:
     query = it.ligand_query(kinase, _ligand(kinase, "ATP"))
     found = it.find(kinase, query)
     xyz = kinase.xyz(0).astype(np.float64)
-    neighbours = it._heavy_neighbours(kinase)
+    neighbors = it._heavy_neighbors(kinase)
     bridges = np.flatnonzero(found.kind == it.WATER_BRIDGE)
     assert len(bridges)
     water = kinase.res_kind[kinase.residue_of] == WATER
@@ -94,7 +94,7 @@ def test_a_water_bridge_makes_an_angle_a_water_can(kinase) -> None:
     for k in bridges.tolist():
         a, b = int(found.a[k]), int(found.b[k])
         w, other = (b, a) if water[b] else (a, b)
-        assert it._points_at(xyz, neighbours, other, w)  # 1ATP has no hydrogens
+        assert it._points_at(xyz, neighbors, other, w)  # 1ATP has no hydrogens
         legs.setdefault(w, (set(), set()))[0 if query[other] else 1].add(other)
     for w, (mine, theirs) in legs.items():
         assert mine and theirs
@@ -279,7 +279,7 @@ def test_a_display_shows_and_saves_its_interactions(kinase) -> None:
     found = scene.interactions[0]
     assert len(found) > 20 and shown.interactions() is found  # cached
     assert set(np.unique(scene.lines.owner)) == set(found.a.tolist())
-    hbond = np.array(it.COLOURS[it.HBOND], np.float32)
+    hbond = np.array(it.COLORS[it.HBOND], np.float32)
     assert np.isclose(scene.lines_look[:, :3], hbond).all(axis=1).any()
     # strength collars join the lines, owned by the same query atoms, and are saved
     dashes = len(scene.lines)
@@ -376,7 +376,7 @@ def test_a_hydroxyl_whose_hydrogen_points_elsewhere_still_donates(nmr) -> None:
     k = next(k for k in np.flatnonzero(found.kind == it.HBOND).tolist() if found.b[k] == o)
     assert np.allclose(found.start[k], nmr.xyz(0)[og1])
     # a backbone N–H is not free to turn: with no hydrogen pointing, it does not donate
-    neighbours = it._heavy_neighbours(nmr)
+    neighbors = it._heavy_neighbors(nmr)
     n = next(i for i in range(nmr.n_atoms) if nmr.atom_label(i) == "A/LYS 11/N")
-    assert not it._free_rotor(nmr, neighbours, hydrogens, n)
-    assert it._free_rotor(nmr, neighbours, hydrogens, og1)
+    assert not it._free_rotor(nmr, neighbors, hydrogens, n)
+    assert it._free_rotor(nmr, neighbors, hydrogens, og1)

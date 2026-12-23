@@ -96,7 +96,7 @@ def test_the_revision_counts_what_is_worth_saving_only(store) -> None:
     session.select_text("resn ATP")  # selecting is not saved
     session.hovered.emit("", -1)
     assert session.revision == start
-    session.colour((1.0, 0.0, 0.0))
+    session.color((1.0, 0.0, 0.0))
     session.label(RESIDUE_LABEL)
     session.save_selection("atp")
     assert session.revision == start + 3
@@ -133,10 +133,10 @@ def test_a_copy_made_from_a_protein_shows_in_its_place_and_undo_shows_the_source
     session = WorkbenchSession(store, deferred=False)
     original = store.assets["1CRN"]
     prep = Asset("1CRN-prep", "protein", "1CRN-prep", original.payload, {DERIVED_FROM: "1CRN"})
-    minimised = Asset("1CRN-min", "protein", "1CRN-min", original.payload,
+    minimized = Asset("1CRN-min", "protein", "1CRN-min", original.payload,
                       {DERIVED_FROM: "1CRN-prep"})  # fmt: skip
-    store.edit("Prepare and minimise", [PutAsset("1CRN-prep", None, prep),
-                                        PutAsset("1CRN-min", None, minimised)])  # fmt: skip
+    store.edit("Prepare and minimize", [PutAsset("1CRN-prep", None, prep),
+                                        PutAsset("1CRN-min", None, minimized)])  # fmt: skip
     shown = {d.id: d.visible for d in session.displays}
     assert shown == {"1CRN": False, "1CRN-prep": False, "1CRN-min": True}
     store.undo()

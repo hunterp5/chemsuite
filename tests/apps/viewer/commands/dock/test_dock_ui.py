@@ -104,8 +104,8 @@ def test_the_box_comes_from_the_atoms_it_is_asked_for(opened) -> None:
     assert whole is not None and whole.volume > 0
     structure = store.as_structure(viewer_context(opened).store.assets["1CRN"].payload)
     assert whole.holds(structure.xyz())
-    assert [field.value() for field in dialog.centre] == pytest.approx(
-        [round(v, 2) for v in whole.centre], abs=0.01
+    assert [field.value() for field in dialog.center] == pytest.approx(
+        [round(v, 2) for v in whole.center], abs=0.01
     )
     # nothing is focused and nothing selected, so those sources have no box to give
     dialog.source.set_value(dock_dialog.FOCUSED)
@@ -115,13 +115,13 @@ def test_the_box_comes_from_the_atoms_it_is_asked_for(opened) -> None:
     # typed numbers are taken as they stand
     dialog.source.set_value(dock_dialog.TYPED)
     dialog._update()
-    for field, value in zip(dialog.centre, (1.0, 2.0, 3.0), strict=True):
+    for field, value in zip(dialog.center, (1.0, 2.0, 3.0), strict=True):
         field.setValue(value)
     for field in dialog.size:
         field.setValue(15.0)
     typed = dialog.box()
     assert typed is not None
-    assert typed.centre == pytest.approx((1.0, 2.0, 3.0))
+    assert typed.center == pytest.approx((1.0, 2.0, 3.0))
     assert typed.size == pytest.approx((15.0, 15.0, 15.0))
     dialog.close()
 
@@ -209,7 +209,7 @@ def test_a_ligand_with_no_3d_gets_conformers_from_our_own_generator() -> None:
 
 
 def test_a_ligand_that_already_holds_3d_is_docked_as_it_stands() -> None:
-    """3D input is recognised and kept — an SD record, a pose, or the Conformers tool's work —
+    """3D input is recognized and kept — an SD record, a pose, or the Conformers tool's work —
     each conformer docked on its own, and nothing is generated for it. A cap sends the first
     that many of an ensemble: each conformer costs a whole Vina search."""
     from chemsuite.chem.conformers.etkdg import generate
@@ -278,11 +278,11 @@ def test_a_cancel_while_building_conformers_docks_nothing() -> None:
     """The conformers are built before any ligand is docked, so a cancel there has nothing
     worth keeping: it stops at once and carries no partial result. Before this the loop never
     looked at the token, and Cancel did nothing for the whole of a long run."""
-    from chemsuite.core.jobs import Cancelled, CancelToken
+    from chemsuite.core.jobs import Canceled, CancelToken
 
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         dock.dockable_many([Chem.MolFromSmiles("CCCCO")], dock.conformer_settings(4), cancel=token)
     assert stopped.value.partial is None
 

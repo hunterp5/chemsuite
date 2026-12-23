@@ -16,7 +16,7 @@
 import pytest
 
 from chemsuite.apps.table.analysis.scaffold_clusters import find_scaffolds, scaffold_clusters
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 CELLS = [
     "Cc1ccccc1",  # 0 benzene
@@ -46,8 +46,8 @@ def test_murcko_groups_by_scaffold() -> None:
     assert labels[4] == labels[5] >= 0  # acyclics: one shared cluster
     assert labels[6] == labels[7] == -1
     assert labels[8] != labels[9]  # the C=O is part of the Murcko scaffold
-    assert clusters.centres[1] and not clusters.centres[0]  # fewest heavy atoms
-    assert clusters.centres.sum() == clusters.count
+    assert clusters.centers[1] and not clusters.centers[0]  # fewest heavy atoms
+    assert clusters.centers.sum() == clusters.count
     assert labels[0] == 0  # the largest cluster is numbered first
 
 
@@ -65,5 +65,5 @@ def test_unknown_kind_and_cancel() -> None:
         find_scaffolds(CELLS, "bogus")
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         find_scaffolds(CELLS, cancel=token)

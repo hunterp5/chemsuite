@@ -31,7 +31,7 @@ from PySide6.QtWidgets import QTabWidget, QVBoxLayout, QWidget
 from chemsuite.core.logbook import Logbook
 
 from .jobs import FAILED, QUEUED, RUNNING, TABLE, VIEWER, Job, JobRunner
-from .jobs_ui import FAILED_COLOUR, JobsPanel
+from .jobs_ui import FAILED_COLOR, JobsPanel
 from .log_ui import LogPanel
 
 JOBS, MESSAGES = 0, 1
@@ -115,5 +115,5 @@ class LogWindow(QWidget):
         self.tabs.setTabText(JOBS, f"Jobs ({active})" if active else "Jobs")
         bar = self.tabs.tabBar()
         bar.setTabTextColor(
-            JOBS, FAILED_COLOUR if failed and not active else self.palette().text().color()
+            JOBS, FAILED_COLOR if failed and not active else self.palette().text().color()
         )

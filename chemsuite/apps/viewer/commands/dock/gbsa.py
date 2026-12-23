@@ -54,7 +54,7 @@ from chemsuite.core.jobs import CancelToken
 from chemsuite.core.wording import plural
 
 from ..context import ViewerContext
-from ..md.minimise import ready, simulator
+from ..md.minimize import ready, simulator
 from ..tool import macromolecule_workspace, say
 from . import dock
 
@@ -99,7 +99,7 @@ def ligand_of(pose: Pose) -> Chem.Mol:
     """*pose*'s molecule, with the hydrogens docking gave it.
 
     Read with its hydrogens kept (docking puts them back, ``dock.pdbqt``), because a force
-    field needs every one of them, and kekulised, because a structure stores whole bond
+    field needs every one of them, and kekulized, because a structure stores whole bond
     orders and has nowhere to put an aromatic one.
     """
     mol = Chem.MolFromMolBlock(pose.molblock, removeHs=False)

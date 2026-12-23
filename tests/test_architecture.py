@@ -301,7 +301,7 @@ def test_the_app_never_uses_cdpkits_pharmacophores() -> None:
 def test_every_resizable_gap_is_the_same_width() -> None:
     """Qt gives a ``QSplitter``'s handle and a ``QMainWindow``'s dock separator different widths
     (4 and 6 px under Fusion), so a panel split inside a pane did not look like one split from
-    its neighbour. Every splitter is made by ``ui/shell/metrics.splitter``, which sets the one
+    its neighbor. Every splitter is made by ``ui/shell/metrics.splitter``, which sets the one
     width both use; constructing ``QSplitter`` directly would drift from it again."""
     offenders = [
         path.relative_to(PACKAGE.parent).as_posix()
@@ -358,7 +358,7 @@ NOT_RECORDABLE = {
     "TextExportDialog": "recorded as the export it makes",
     "StructureSearchDialog": "recorded as the filter it sets",
     "NumberFormatDialog": "recorded as the column edit it makes",
-    "ColumnColourDialog": "recorded as the column edit it makes",
+    "ColumnColorDialog": "recorded as the column edit it makes",
     "AlignDrawingsDialog": "changes how this window draws, not the table",
     "RunMacroDialog": "the macro runner's own dialog",
     "ManageMacrosDialog": "the macro editor",

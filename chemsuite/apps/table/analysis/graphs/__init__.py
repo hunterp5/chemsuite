@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Graphs over compounds for the chemical-space plots: neighbours, spanning trees, layouts.
+"""Graphs over compounds for the chemical-space plots: neighbors, spanning trees, layouts.
 
 Qt-free. The TMAP and Chemical Space Network plots build on :mod:`.knn`, :mod:`.trees` and
 :mod:`.layout`.

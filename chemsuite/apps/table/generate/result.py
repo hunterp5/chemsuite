@@ -16,7 +16,7 @@
 """Turning a run's CSV into rows.
 
 The columns a run writes depend on which generator ran, and REINVENT documents none of them, so
-**the header is read and never assumed** — a column this module does not recognise is kept under
+**the header is read and never assumed** — a column this module does not recognize is kept under
 its own name rather than dropped, the way retrosynthesis keeps statistics it was not expecting.
 Phase 0 §4 recorded the headers of all four generators; §4a recorded the two rows that have to go:
 
@@ -89,7 +89,7 @@ def read_csv(path: Path, generator: Generator, *, drop_input: bool = True) -> Ge
     """The rows in *path*, named for the table and filtered as phase 0 §4a requires.
 
     A missing file, an empty one or one with only a header gives an empty result rather than an
-    error: a run that was cancelled before it wrote anything is a normal outcome.
+    error: a run that was canceled before it wrote anything is a normal outcome.
     """
     rows, header = rows_of(path)
     if not header:

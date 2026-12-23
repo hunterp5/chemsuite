@@ -20,7 +20,7 @@ Four classes, as Lovell et al. (Proteins 2003, 50, 437) split them: general, Gly
 pre-Pro (the residue before a Pro, Gly and Pro aside). The residues counted are those of the
 training half's entries (``loop_bench.training``) in ``samples/loops/pdb/`` (CC0 PDB data,
 X-ray at 1.8 Å or better, one per 30% sequence cluster): every standard amino acid of the
-first model with its whole backbone in one location, peptide-bonded to both neighbours, and
+first model with its whole backbone in one location, peptide-bonded to both neighbors, and
 every backbone atom of the three at a B-factor under :data:`B_MAX` (Lovell's filter).
 
 Each grid holds :data:`STEP`° bins, smoothed with a Gaussian of one bin (wrapping round) plus

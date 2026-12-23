@@ -100,7 +100,7 @@ def _at_ph(single: list[np.ndarray], protons: list[np.ndarray], grid: np.ndarray
 
 
 def _links(n: int, pairs: dict) -> list[list[tuple[int, np.ndarray]]]:
-    """Each site's neighbours with the pair energies seen from it: (S_i, S_j)."""
+    """Each site's neighbors with the pair energies seen from it: (S_i, S_j)."""
     links: list[list[tuple[int, np.ndarray]]] = [[] for _ in range(n)]
     for (i, j), m in pairs.items():
         links[i].append((j, m))
@@ -125,7 +125,7 @@ def mean_field(
     tolerance: float = 1e-4,
 ) -> list[np.ndarray]:
     """Populations (P, S) per site in the mean field of the others, at every pH of *grid*.
-    Each round updates only the sites that moved, or whose neighbours moved, in the last."""
+    Each round updates only the sites that moved, or whose neighbors moved, in the last."""
     own = _at_ph(single, protons, grid)
     links = _links(len(single), pairs)
     pop = [_boltzmann(e) for e in own]

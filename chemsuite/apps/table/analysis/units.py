@@ -29,7 +29,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from chemsuite.core.jobs import Cancelled, CancelToken, check
+from chemsuite.core.jobs import Canceled, CancelToken, check
 
 #: molar units, in mol/L
 MOLAR = {"M": 1.0, "mM": 1e-3, "µM": 1e-6, "nM": 1e-9, "pM": 1e-12, "fM": 1e-15}
@@ -178,7 +178,7 @@ def convert_rows(
     cancel: CancelToken | None = None,
 ) -> Converted:
     """:func:`convert` with molecular weights from structure *cells* (None: no row needs
-    one), a chunk at a time. If *cancel* is set, raises :class:`Cancelled` whose ``partial``
+    one), a chunk at a time. If *cancel* is set, raises :class:`Canceled` whose ``partial``
     holds the first rows done (None if none were)."""
     total = len(values)
     parts: list[Converted] = []
@@ -194,8 +194,8 @@ def convert_rows(
     for start in range(0, total, CHUNK_ROWS):
         try:
             check(cancel)
-        except Cancelled:
-            raise Cancelled(joined() if parts else None) from None
+        except Canceled:
+            raise Canceled(joined() if parts else None) from None
         stop = min(total, start + CHUNK_ROWS)
         weights = molecular_weights(cells[start:stop]) if cells is not None else None
         parts.append(convert(values[start:stop], units[start:stop], target, weights))

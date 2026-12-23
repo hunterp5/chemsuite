@@ -30,8 +30,8 @@ from collections.abc import Callable
 Progress = Callable[[int, int], None]
 
 
-class Cancelled(Exception):
-    """Raised inside a job when its :class:`CancelToken` has been cancelled.
+class Canceled(Exception):
+    """Raised inside a job when its :class:`CancelToken` has been canceled.
 
     A row-by-row computation may carry what it finished before stopping as *partial* (results
     for the first rows, in order), so the app can keep that work instead of discarding it.
@@ -52,15 +52,15 @@ class CancelToken:
         self._event.set()
 
     @property
-    def cancelled(self) -> bool:
+    def canceled(self) -> bool:
         return self._event.is_set()
 
-    def raise_if_cancelled(self) -> None:
+    def raise_if_canceled(self) -> None:
         if self._event.is_set():
-            raise Cancelled
+            raise Canceled
 
 
 def check(cancel: CancelToken | None) -> None:
-    """Raise :class:`Cancelled` if *cancel* is set (a no-op for None)."""
+    """Raise :class:`Canceled` if *cancel* is set (a no-op for None)."""
     if cancel is not None:
-        cancel.raise_if_cancelled()
+        cancel.raise_if_canceled()

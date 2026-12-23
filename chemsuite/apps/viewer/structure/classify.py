@@ -17,7 +17,7 @@
 
 The file's entities decide first (polymer, water, branched sugars); a residue outside any
 entity (a PDB file without SEQRES) is judged by its name. Among the rest, a lone metal or
-halide atom is an ion, a buffer or crystallisation additive (gemmi's list plus the common ones
+halide atom is an ion, a buffer or crystallization additive (gemmi's list plus the common ones
 below) is an additive, and everything else is a ligand: the residues a medicinal chemist cares
 about.
 """

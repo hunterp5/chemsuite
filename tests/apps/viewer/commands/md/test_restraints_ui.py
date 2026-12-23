@@ -31,7 +31,7 @@ from chemsuite.apps.viewer.workspace.md_restraints import DISTANCE, FREEZE, HOLD
 from chemsuite.apps.viewer.workspace.session import SET
 from tests.gui import gui, viewer_context
 
-from .test_minimise_ui import fake, opened, prepare, wait  # noqa: F401 - fixtures
+from .test_minimize_ui import fake, opened, prepare, wait  # noqa: F401 - fixtures
 from .test_simulate_ui import SHORT, dedicated  # noqa: F401 - fixtures
 
 pytestmark = gui

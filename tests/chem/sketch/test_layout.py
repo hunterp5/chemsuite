@@ -34,7 +34,7 @@ from chemsuite.chem.sketch.model import Stereo
 
 from .helpers import drawn
 
-#: Drug-like structures with stereocentres, E/Z bonds, fused and bridged rings and a salt.
+#: Drug-like structures with stereocenters, E/Z bonds, fused and bridged rings and a salt.
 CASES = [
     "C[C@H](N)C(=O)O",  # L-alanine
     "C/C=C/C(=O)O",  # crotonic acid (E)
@@ -92,10 +92,10 @@ def test_clean_keeps_the_drawing_where_it_was_and_does_not_mirror_it():
     sketch = convert.from_text("CC(=O)Nc1ccc(O)cc1")  # paracetamol
     turned = sketch.copy()
     x0, y0, x1, y1 = sketch.bounds()
-    centre = ((x0 + x1) / 2, (y0 + y1) / 2)
+    center = ((x0 + x1) / 2, (y0 + y1) / 2)
     c, s = math.cos(1.0), math.sin(1.0)
     for aid, a in sketch.atoms.items():
-        dx, dy = a.x - centre[0], a.y - centre[1]
+        dx, dy = a.x - center[0], a.y - center[1]
         turned.atoms[aid] = a.moved(10 + dx * c - dy * s, 5 + dx * s + dy * c)
     cleaned, _ = _clean(turned)
     for aid in turned.atoms:  # already clean: every atom stays within a small fraction
@@ -146,7 +146,7 @@ def test_fit_turns_but_never_mirrors():
 
 
 @pytest.mark.parametrize("smiles", ["C[C@H](N)C(=O)O", "C[C@@H](N)C(=O)O", CASES[5]])
-def test_rewedge_restores_each_centre_from_rdkits_stereo(smiles):
+def test_rewedge_restores_each_center_from_rdkits_stereo(smiles):
     from dataclasses import replace
 
     sketch = convert.from_text(smiles)

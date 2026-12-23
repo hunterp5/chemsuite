@@ -17,7 +17,7 @@
 
 One least-squares fit, reported two ways. Fujita-Ban gives each substituent's effect against a
 reference at its position (hydrogen when present there, else the most common group).
-Free-Wilson recentres each position so the occurrence-weighted contributions sum to zero, plus
+Free-Wilson recenters each position so the occurrence-weighted contributions sum to zero, plus
 an overall mean. Predictions are identical. Unmade combinations of seen substituents are
 ranked best-first, so even a vast combination space is never enumerated in full.
 """
@@ -48,7 +48,7 @@ class Term:
     reference: bool
     fujita_ban: float  # effect vs the reference at this position (0 for the reference)
     error: float
-    free_wilson: float  # recentred contribution
+    free_wilson: float  # recentered contribution
 
     @property
     def estimable(self) -> bool:

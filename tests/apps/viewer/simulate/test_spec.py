@@ -23,8 +23,8 @@ import numpy as np
 import pytest
 
 from chemsuite.apps.viewer.simulate import build, spec
-from chemsuite.apps.viewer.simulate.result import CLASH, Contact, MinimiseResult
-from chemsuite.apps.viewer.simulate.spec import ForceFieldSpec, MinimiseSpec, SpecError, SystemSpec
+from chemsuite.apps.viewer.simulate.result import CLASH, Contact, MinimizeResult
+from chemsuite.apps.viewer.simulate.spec import ForceFieldSpec, MinimizeSpec, SpecError, SystemSpec
 
 from .test_build import _without
 
@@ -116,38 +116,38 @@ def test_force_fields_and_protocol_round_trip_and_refuse_nonsense() -> None:
         ForceFieldSpec(protein="charmm36")
     with pytest.raises(SpecError):
         ForceFieldSpec.from_json({"protein": "ff14SB"})
-    protocol = MinimiseSpec()
+    protocol = MinimizeSpec()
     assert [s.moving for s in protocol.stages] == [spec.HYDROGENS, spec.HEAVY, spec.HEAVY]
     assert protocol.stages[0].restraints() == (0.0,) * len(spec.RESTRAINED)
     side, whole = protocol.stages[1], protocol.stages[2]
     assert side.backbone > side.side_chains > 0 and whole.ligands < whole.backbone
-    assert MinimiseSpec.from_json(json.loads(json.dumps(protocol.to_json()))) == protocol
+    assert MinimizeSpec.from_json(json.loads(json.dumps(protocol.to_json()))) == protocol
     # a metal's contacts held in every stage that moves heavy atoms, harder than any atom
     assert protocol.stages[0].contacts == 0
     assert all(s.contacts > max(s.restraints()) for s in (side, whole))
     older = protocol.to_json()
     for stage in older["stages"]:
         del stage["contacts"]  # a protocol saved before metal contacts were held
-    assert all(s.contacts == 0 for s in MinimiseSpec.from_json(older).stages)
-    halved = spec.MinimiseSettings(restraints=0.5).protocol()
+    assert all(s.contacts == 0 for s in MinimizeSpec.from_json(older).stages)
+    halved = spec.MinimizeSettings(restraints=0.5).protocol()
     assert halved.stages[2].contacts == whole.contacts / 2
     with pytest.raises(SpecError):
         spec.Stage("x", spec.HEAVY, ions=-1.0)
     with pytest.raises(SpecError):
         spec.Stage("x", spec.HEAVY, contacts=-1.0)
     with pytest.raises(SpecError):
-        MinimiseSpec(tighten=-1)
+        MinimizeSpec(tighten=-1)
     with pytest.raises(SpecError):
-        MinimiseSpec(stages=())
+        MinimizeSpec(stages=())
     with pytest.raises(SpecError):
         spec.Stage("x", "everything")
     with pytest.raises(SpecError):
-        MinimiseSpec.from_json({"stages": [{"name": "x"}]})
+        MinimizeSpec.from_json({"stages": [{"name": "x"}]})
 
 
-def _result(system: SystemSpec, s, shift: float = 0.1) -> MinimiseResult:
+def _result(system: SystemSpec, s, shift: float = 0.1) -> MinimizeResult:
     xyz = build.positions(s, system) + shift
-    return MinimiseResult(
+    return MinimizeResult(
         digest=system.digest(), uid=system.uid, xyz=tuple(map(tuple, xyz.tolist())),
         energy_before=-1000.0, energy_after=-5000.0, rmsd=0.12, rmsd_pocket=0.1,
         rmsd_ligand=0.2, contact_before=Contact("A/LEU 99/CD1", "A/JZ4 167/C1", 1.9),
@@ -161,19 +161,19 @@ def _result(system: SystemSpec, s, shift: float = 0.1) -> MinimiseResult:
 def test_a_result_lands_on_its_atoms_by_uid(system, lysozyme) -> None:
     s, _states = _without(lysozyme, ("PO4", "BME"))
     result = _result(system, s)
-    again = MinimiseResult.from_json(json.loads(json.dumps(result.to_json())))
+    again = MinimizeResult.from_json(json.loads(json.dumps(result.to_json())))
     assert again.uid == result.uid and again.digest == result.digest
     assert np.allclose(again.xyz, result.xyz, atol=1e-4)
     assert again.contact_after == result.contact_after and again.charges == result.charges
     xyz = again.coordinates(s)
     assert np.allclose(xyz, s.xyz() + 0.1, atol=1e-3)  # every atom is in the system here
-    # an atom the minimisation did not hold keeps its place
-    part = MinimiseResult(result.digest, result.uid[:10], result.xyz[:10], 0.0, 0.0, 0.0)
+    # an atom the minimization did not hold keeps its place
+    part = MinimizeResult(result.digest, result.uid[:10], result.xyz[:10], 0.0, 0.0, 0.0)
     moved = part.coordinates(s)
     rest = np.ones(s.n_atoms, dtype=bool)
     rest[s.indices(np.array(result.uid[:10]))] = False
     assert np.allclose(moved[rest], s.xyz()[rest])
-    gone = MinimiseResult(result.digest, (10**9,), ((0.0, 0.0, 0.0),), 0.0, 0.0, 0.0)
+    gone = MinimizeResult(result.digest, (10**9,), ((0.0, 0.0, 0.0),), 0.0, 0.0, 0.0)
     with pytest.raises(SpecError):
         gone.coordinates(s)
 
@@ -183,27 +183,27 @@ def test_a_result_says_what_deserves_a_warning(system, lysozyme) -> None:
     result = _result(system, s)
     assert result.warnings(0.3) == []
     assert "moved 0.12" in result.warnings(0.1)[0]
-    clash = MinimiseResult(result.digest, (), (), 0.0, 0.0, 0.5,
+    clash = MinimizeResult(result.digest, (), (), 0.0, 0.0, 0.5,
                            contact_after=Contact("a", "b", CLASH - 0.5))  # fmt: skip
     assert [w.split(":")[0] for w in clash.warnings(1.0)] == ["A clash is left"]
 
 
 def test_a_damaged_result_is_refused() -> None:
     with pytest.raises(SpecError):
-        MinimiseResult.from_json({"uid": [1], "xyz": [0.0, 0.0]})
+        MinimizeResult.from_json({"uid": [1], "xyz": [0.0, 0.0]})
     with pytest.raises(SpecError):
-        MinimiseResult.from_json({"digest": "x", "uid": [1], "xyz": [0, 0, 0]})  # no energies
+        MinimizeResult.from_json({"digest": "x", "uid": [1], "xyz": [0, 0, 0]})  # no energies
     with pytest.raises(SpecError):
-        MinimiseResult.from_json("result")
+        MinimizeResult.from_json("result")
 
 
-def test_minimise_settings_make_the_force_field_and_the_protocol() -> None:
-    from chemsuite.apps.viewer.simulate.spec import STAGES, MinimiseSettings
+def test_minimize_settings_make_the_force_field_and_the_protocol() -> None:
+    from chemsuite.apps.viewer.simulate.spec import STAGES, MinimizeSettings
 
-    plain = MinimiseSettings()
+    plain = MinimizeSettings()
     assert plain.forcefield() == spec.ForceFieldSpec()
-    assert plain.protocol() == spec.MinimiseSpec()  # the defaults are M3's protocol
-    firm = MinimiseSettings(protein=spec.FF19SB, solvent=spec.VACUUM, restraints=2.0,
+    assert plain.protocol() == spec.MinimizeSpec()  # the defaults are M3's protocol
+    firm = MinimizeSettings(protein=spec.FF19SB, solvent=spec.VACUUM, restraints=2.0,
                             rmsd_limit=0.5)  # fmt: skip
     assert firm.forcefield() == spec.ForceFieldSpec(spec.FF19SB, water=spec.OPC,
                                                     solvent=spec.VACUUM)  # fmt: skip
@@ -214,14 +214,14 @@ def test_minimise_settings_make_the_force_field_and_the_protocol() -> None:
     assert firm.problem(has_waters=True) and not firm.problem(has_waters=False)
     assert not plain.problem(has_waters=True)
     with pytest.raises(spec.SpecError):
-        MinimiseSettings(solvent=spec.EXPLICIT)
+        MinimizeSettings(solvent=spec.EXPLICIT)
 
 
-def test_minimise_settings_survive_their_saved_form() -> None:
-    from chemsuite.apps.viewer.simulate.spec import MinimiseSettings
+def test_minimize_settings_survive_their_saved_form() -> None:
+    from chemsuite.apps.viewer.simulate.spec import MinimizeSettings
 
-    settings = MinimiseSettings(spec.FF19SB, spec.VACUUM, 0.5, 0.4, "CUDA")
-    assert MinimiseSettings.from_json(settings.to_json()) == settings
-    assert MinimiseSettings.from_json(None) == MinimiseSettings()
+    settings = MinimizeSettings(spec.FF19SB, spec.VACUUM, 0.5, 0.4, "CUDA")
+    assert MinimizeSettings.from_json(settings.to_json()) == settings
+    assert MinimizeSettings.from_json(None) == MinimizeSettings()
     junk = {"protein": "ff99", "solvent": 3, "restraints": -1, "rmsd_limit": True}
-    assert MinimiseSettings.from_json(junk) == MinimiseSettings()
+    assert MinimizeSettings.from_json(junk) == MinimizeSettings()

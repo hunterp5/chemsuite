@@ -483,7 +483,7 @@ class TableView(QTableView):
 
     # -- selection: view <-> store ------------------------------------------------------------
     def selected_rows(self) -> np.ndarray:
-        """Display rows touched by the selection, ascending (vectorised over ranges)."""
+        """Display rows touched by the selection, ascending (vectorized over ranges)."""
         ranges = self.selectionModel().selection()
         parts = [np.arange(r.top(), r.bottom() + 1, dtype=np.int64) for r in ranges]
         return np.unique(np.concatenate(parts)) if parts else np.empty(0, dtype=np.int64)

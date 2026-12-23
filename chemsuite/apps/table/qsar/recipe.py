@@ -201,7 +201,7 @@ def detect_task(numeric: bool, distinct: int) -> str:
 
     Text is always classes. A number column is classes only when few values repeat over the
     whole column — a 0/1 flag, or a graded score — and a regression target otherwise. The
-    dialog shows what this decided, so a graded score can be modelled either way.
+    dialog shows what this decided, so a graded score can be modeled either way.
     """
     if not numeric:
         return "classification"

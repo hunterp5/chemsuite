@@ -98,7 +98,7 @@ class ViewerContext(Protocol):
     ) -> Job:
         """Run *work* in the viewer's own queue; *on_done* runs on the GUI thread, unless the
         document has been replaced by another meanwhile. With
-        *keep_partial* a cancelled job hands over what it finished; *background* work never
+        *keep_partial* a canceled job hands over what it finished; *background* work never
         holds up closing. *counted* says the progress counts molecules or rows (by default, as
         *keep_partial*)."""
         ...

@@ -337,7 +337,7 @@ def _hold_metals(system, spec, contacts, start, box):
     *start* (a flat list in angstroms), and every other N, O or S, waters' included, kept out
     of each metal's first shell. Both forces are in group 1 with the other restraints, out of
     the energies reported; the wall takes the nonbonded cutoff and exclusions, as OpenMM needs
-    of forces that share a neighbour list."""
+    of forces that share a neighbor list."""
     import openmm
 
     def at(i):
@@ -384,16 +384,16 @@ def _hold_metals(system, spec, contacts, start, box):
 
 def _polarizabilities(spec):
     """Each atom's polarizability (Å³) for the 12-6-4 term: :data:`POLARIZABILITY` by element,
-    a carbon's and an oxygen's by how many neighbours it has, a water's on its oxygen."""
+    a carbon's and an oxygen's by how many neighbors it has, a water's on its oxygen."""
     element = spec["atoms"]["element"]
     formal = spec["atoms"]["formal"]
     rows = spec["residues"]
     n = len(element)
-    neighbours = [[] for _ in range(n)]
+    neighbors = [[] for _ in range(n)]
     triple = set()
     for i, j, order in spec["bonds"]:
-        neighbours[i].append(j)
-        neighbours[j].append(i)
+        neighbors[i].append(j)
+        neighbors[j].append(i)
         if order == 3:
             triple.update((i, j))
     water = set()
@@ -409,18 +409,18 @@ def _polarizabilities(spec):
         if i in water:
             out.append(WATER_POLARIZABILITY if z == 8 else 0.0)
             continue
-        if not neighbours[i] and (z, formal[i]) in ions:
+        if not neighbors[i] and (z, formal[i]) in ions:
             out.append(POLARIZABILITY[ions[(z, formal[i])]])
             continue
         name = symbols.get(z)
         if name == "H":
-            on_oxygen = any(element[j] == 8 for j in neighbours[i])
+            on_oxygen = any(element[j] == 8 for j in neighbors[i])
             out.append(0.0 if on_oxygen else POLARIZABILITY["H"])
         elif name == "C":
-            kind = "C_sp" if i in triple else ("C_sp3" if len(neighbours[i]) == 4 else "C_sp2")
+            kind = "C_sp" if i in triple else ("C_sp3" if len(neighbors[i]) == 4 else "C_sp2")
             out.append(POLARIZABILITY[kind])
         elif name == "O":
-            out.append(POLARIZABILITY["O_sp3" if len(neighbours[i]) >= 2 else "O_sp2"])
+            out.append(POLARIZABILITY["O_sp3" if len(neighbors[i]) >= 2 else "O_sp2"])
         elif name is not None:
             out.append(POLARIZABILITY[name])
         else:

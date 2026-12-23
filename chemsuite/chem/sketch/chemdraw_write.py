@@ -202,7 +202,7 @@ class _Writer:
             if render.shows_label(self.sketch, aid):
                 hydrogens = self.report.hydrogens.get(aid, 0)
                 node.set("NumHydrogens", str(hydrogens))
-                runs, _centre = render.label_runs(self.sketch, aid, hydrogens)
+                runs, _center = render.label_runs(self.sketch, aid, hydrogens)
                 # charge, isotope and radical are properties: ChemDraw writes them itself
                 text = "".join(run for run, kind in runs if kind != "sup")
         if atom.charge:
@@ -254,15 +254,15 @@ class _Writer:
         for bid, bond in sorted(self.sketch.bonds.items()):
             if bond.begin in group.atoms and bond.end in group.atoms:
                 self._bond(inner, bid, inside[bond.begin], inside[bond.end])
-        outside = [n for n in self.sketch.neighbours(group.attach) if n not in group.atoms]
+        outside = [n for n in self.sketch.neighbors(group.attach) if n not in group.atoms]
         if outside:
             point = self.new()
             ET.SubElement(inner, "n", id=point, p=self.at(*self.sketch.atoms[outside[0]].pos),
                           NodeType="ExternalConnectionPoint")  # fmt: skip
             ET.SubElement(inner, "b", id=self.new(), B=point, E=inside[group.attach])
-        runs, centre = render.group_runs(self.sketch, group)
+        runs, center = render.group_runs(self.sketch, group)
         text = "".join(run for run, _kind in runs)
-        self._words(node, anchor, text, right=centre > 0)
+        self._words(node, anchor, text, right=center > 0)
 
     def _bond(self, parent: ET.Element, bid: int, begin: str, end: str) -> None:
         bond = self.sketch.bonds[bid]

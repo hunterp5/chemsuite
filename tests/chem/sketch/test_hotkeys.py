@@ -195,7 +195,7 @@ def test_arrow_steps():
     first = hotkeys.step(sketch, "atom", left, 1, 0)
     assert first == ("bond", sketch.bond_between(left, middle))
     assert hotkeys.step(sketch, *first, 1, 0) == ("atom", middle)
-    assert hotkeys.neighbour(sketch, "atom", middle, 1, 0) == ("atom", right)
+    assert hotkeys.neighbor(sketch, "atom", middle, 1, 0) == ("atom", right)
     assert hotkeys.step(sketch, "atom", left, -1, 0) is None
     pair = convert.from_text("CC.O")
     water = next(a for a, atom in pair.atoms.items() if atom.symbol == "O")

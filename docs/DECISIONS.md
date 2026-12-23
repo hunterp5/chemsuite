@@ -11,16 +11,16 @@ if it forbids something, it also gets a line in the right `CLAUDE.md`.
 ### pKa
 
 pKa: chemsuite's own model of Uni-pKa's design, trained on pKaHub's data in WSL and run in numpy
-(`chemsuite/chem/ionisation/unipka/`, `docs/UNIPKA_PLAN.md`); it replaced MolGpKa everywhere
+(`chemsuite/chem/ionization/unipka/`, `docs/UNIPKA_PLAN.md`); it replaced MolGpKa everywhere
 (U5, 2026-11-18). Every pKa used to train or test it is measured in water (no cosolvent,
 non-aqueous or extrapolated values). pKaHub is an aqueous compilation (Sipos-Szabó et al.,
 JCIM 2026: cosolvent over 5% excluded), so its shipped sources qualify; any new source must
 be checked. The app's weights are released as GPL-3.0-or-later (GitHub release
 `pka-weights-N`, with Uni-Mol's MIT license, since they are fine-tuned from its backbone, and
-a NOTICE), shipped in `chem/ionisation/unipka/data/` (84 MB) and pinned by size and SHA-256 in
-`chem/ionisation/unipka/weights.py`, which a test checks.
+a NOTICE), shipped in `chem/ionization/unipka/data/` (84 MB) and pinned by size and SHA-256 in
+`chem/ionization/unipka/weights.py`, which a test checks.
 Never add torch to the app. Uni-pKa's published weights, and the iBonD, DataWarrior
-and IUPAC pKa data, never ship (licences).
+and IUPAC pKa data, never ship (licenses).
 
 ### Torsion Explorer
 
@@ -58,10 +58,10 @@ hydrophobes over heteroaromatic rings — without it an imported `.ph4` or `.pml
 prefilter decides on, counts what `probe` offers, never less. The `.ph4` and `.pml` readers and
 writers are **clean-room** from third-party parsers' behavior (Schrödinger's
 `phase_convert_MOE` is All Rights Reserved: its behavior is read, no code copied; Pharmit's own
-licence is unsettled, so it is a design reference only and its files are not used as fixtures
+license is unsettled, so it is a design reference only and its files are not used as fixtures
 until that is settled; pmapper is BSD-3). No vendor round trip is verified, and the user guide
 says so. Phase's survival-score weights could not be verified and are not copied. DUD-E and
-LIT-PCBA state no licence: fetched into `samples/pharmacophore/` for local measurement only,
+LIT-PCBA state no license: fetched into `samples/pharmacophore/` for local measurement only,
 never committed or shipped.
 
 ### Atom names
@@ -101,7 +101,7 @@ and meeko are light pip dependencies; OpenMM and openfe never share the app's in
 
 Surface electrostatics use Amber's RESP charges (Cornell et al. 1995, kept by ff14SB) from
 PDB2PQR's `AMBER.DAT` (BSD-3), shipped as `apps/viewer/look/data/amber_charges.json` with
-PDB2PQR's licence beside it (`scripts/build_amber_charges.py`); only the numbers, never
+PDB2PQR's license beside it (`scripts/build_amber_charges.py`); only the numbers, never
 pdb2pqr itself.
 
 ### Protein alignment
@@ -111,7 +111,7 @@ progressive aligner, gated against MAFFT L-INS-i on accuracy and speed; MAFFT is
 (its extensions bundle carries Vienna RNA's non-commercial terms, never used) and T-Coffee is
 out (non-commercial). BLOSUM/PAM matrices ship as data from NCBI's `blast/matrices` files,
 cited (Henikoff 1992, Dayhoff 1978) and pinned by SHA-256. BAliBASE, PREFAB, SABmark,
-HOMSTRAD and qscore state no licence: they are fetched into `samples/align/` for local
+HOMSTRAD and qscore state no license: they are fetched into `samples/align/` for local
 measurement only, never committed or shipped. The comparators (MAFFT, FAMSA, MUSCLE 5) live
 in a WSL conda env, `cs-align-bench`, never in the app. The DP kernels are numba (a direct
 dependency since 2026-11-26): numpy took 8–11 s for the 1,225 pairs of 50 × 400 aa, numba 0.7 s
@@ -131,7 +131,7 @@ Annotate (called Family Regions until 2026-12-21; F0, approved 2026-12-09,
 `docs/families/f0-review.md`): Pfam's seed
 alignments (CC0) and UniProtKB sequences (CC BY 4.0, with UniProt's copyright statement in a
 NOTICE) ship as the families' data, built by `scripts/build_families.py`. KLIFS and KinCore
-state no licence: they are fetched into `samples/families/` for measurement only, never
+state no license: they are fetched into `samples/families/` for measurement only, never
 shipped, and no KinCore code is read for copying. Modi & Dunbrack's criteria are implemented
 from the paper and cited. GPCRdb (CC BY 4.0 data, Apache-2.0 code) may ship with credit in F4,
 each file's source checked then. The F1 gates in the review are frozen. Kinase conformation

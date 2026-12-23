@@ -626,7 +626,7 @@ def test_removing_a_protein_asks_about_its_rows(with_rows, qtbot, monkeypatch) -
     monkeypatch.setattr(tool, "_ask_rows", ask)
     atp = int(table.oids[-1])
     ToolContext(opened).set_current_oid(atp)
-    assert not tool.remove_protein(ctx, "1ATP")  # cancelled
+    assert not tool.remove_protein(ctx, "1ATP")  # canceled
     assert asked == [("1ATP", 1)] and "1ATP" in ctx.store.assets
     answer[0] = tool.DELETE_ROWS
     panel.tree.removeRequested.emit("1ATP")  # the list's Delete…
@@ -755,7 +755,7 @@ def test_a_look_change_marks_the_session_modified_but_a_selection_does_not(
     assert not ctx.document.is_modified
     panel.session.select_text("resn ATP")
     assert not ctx.document.is_modified
-    panel.session.colour((1.0, 0.0, 0.0))
+    panel.session.color((1.0, 0.0, 0.0))
     assert ctx.document.is_modified
 
 

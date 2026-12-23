@@ -114,13 +114,13 @@ def test_the_alignment_shown_is_saved_with_the_window(panel, table, kept, qtbot)
 
 
 def test_color_by_conservation_follows_the_alignment_shown(panel) -> None:
-    colour = action_in(menu_of(panel, "Display"), "Color").menu()
-    assert not action_in(colour, "By Conservation").isEnabled()
+    color = action_in(menu_of(panel, "Display"), "Color").menu()
+    assert not action_in(color, "By Conservation").isEnabled()
     panel.show_alignment("a1")
-    colour = action_in(menu_of(panel, "Display"), "Color").menu()
-    before = panel.session.display("ONE").colours.copy()
-    action_in(colour, "By Conservation").trigger()
-    assert not np.allclose(panel.session.display("ONE").colours, before)
+    color = action_in(menu_of(panel, "Display"), "Color").menu()
+    before = panel.session.display("ONE").colors.copy()
+    action_in(color, "By Conservation").trigger()
+    assert not np.allclose(panel.session.display("ONE").colors, before)
     assert panel.status.text().startswith("Colored 92 residues by conservation")
 
 

@@ -30,7 +30,7 @@ import pytest
 from chemsuite.apps.table.generate.config import Interpreter
 from chemsuite.apps.table.generate.runner import GenerateError, tune
 from chemsuite.apps.table.generate.tune import TuneOptions, checkpoints_in, model_file
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from tests.apps.table.generate.fake import fake_interpreter, tuning_environment
 
 MOLECULES = [f"CCOC(=O)N{'C' * (index % 5 + 1)}c1ccccc1" for index in range(40)]
@@ -150,7 +150,7 @@ class TestWhenItGoesWrong:
         assert "asked to fail" in str(raised.value)
 
 
-class TestCancelling:
+class TestCanceling:
     def test_a_stopped_fine_tune_keeps_the_model_it_had_reached(
         self, fake: Interpreter, priors: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -168,7 +168,7 @@ class TestCancelling:
             cancel.cancel()
 
         threading.Thread(target=cancel_once_going, daemon=True).start()
-        with pytest.raises(Cancelled) as raised:
+        with pytest.raises(Canceled) as raised:
             tune(
                 fake,
                 folder,

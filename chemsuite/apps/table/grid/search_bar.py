@@ -118,7 +118,7 @@ class SearchBar(QWidget):
         self.history_menu.aboutToShow.connect(self._fill_history)
         self.history_button.setMenu(self.history_menu)
         self.count = QLabel()
-        self.count.setEnabled(False)  # the muted colour of a hint
+        self.count.setEnabled(False)  # the muted color of a hint
         self.count.hide()
         self.case = QAction("Match Case", self, checkable=True)
         self.whole = QAction("Whole Cell", self, checkable=True)
@@ -179,7 +179,7 @@ class SearchBar(QWidget):
         self._unsubscribe = table.subscribe(self._on_table_event)
 
     def _paint_glyphs(self) -> None:
-        """Glyphs and the flat toolbar look, in the palette's colours (again on theme changes)."""
+        """Glyphs and the flat toolbar look, in the palette's colors (again on theme changes)."""
         from chemsuite.ui.shell.glyphs import flat_buttons, glyph
 
         palette = self.palette()

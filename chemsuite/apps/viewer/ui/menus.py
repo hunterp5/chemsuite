@@ -35,7 +35,7 @@ from PySide6.QtGui import QActionGroup, QColor, QKeySequence
 from PySide6.QtWidgets import QColorDialog, QMenu, QWidget
 
 from chemsuite.apps.viewer.chem import interactions as contacts
-from chemsuite.apps.viewer.look import colours, scene
+from chemsuite.apps.viewer.look import colors, scene
 from chemsuite.apps.viewer.structure.io import MMCIF, PDB
 from chemsuite.apps.viewer.structure.model import LIGAND, Structure
 from chemsuite.apps.viewer.structure.select import SelectionError, chain_word
@@ -89,7 +89,7 @@ def fill_hide(menu: QMenu, session: WorkbenchSession) -> None:
     _need_selection(menu, session)
 
 
-def fill_colour(
+def fill_color(
     menu: QMenu,
     session: WorkbenchSession,
     parent: QWidget,
@@ -100,15 +100,15 @@ def fill_colour(
     menu.clear()
     menu.setToolTipsVisible(True)
     selected = session.selected_count() > 0
-    for key, title in colours.SCHEMES.items():
-        menu.addAction(f"By {title}", lambda k=key: session.colour_by(k, everything=not selected))
+    for key, title in colors.SCHEMES.items():
+        menu.addAction(f"By {title}", lambda k=key: session.color_by(k, everything=not selected))
     by = menu.addAction("By Conservation", conservation or (lambda: None))
     by.setEnabled(conservation is not None)
     by.setToolTip("Color the aligned residues by how conserved their column is, in nine "
                   "grades from teal (variable) to maroon (conserved), for the alignment the "
                   "Sequence window shows")  # fmt: skip
     menu.addSeparator()
-    pick = menu.addAction("Color…", lambda: _pick_colour(session, parent))
+    pick = menu.addAction("Color…", lambda: _pick_color(session, parent))
     pick.setEnabled(selected)
 
 
@@ -199,10 +199,10 @@ def fill_interactions(menu: ToggleMenu, session: WorkbenchSession) -> None:
         )
 
 
-def _pick_colour(session: WorkbenchSession, parent: QWidget) -> None:
-    colour = QColorDialog.getColor(QColor(46, 200, 74), parent, "Color")
-    if colour.isValid():
-        session.colour((colour.redF(), colour.greenF(), colour.blueF()))
+def _pick_color(session: WorkbenchSession, parent: QWidget) -> None:
+    color = QColorDialog.getColor(QColor(46, 200, 74), parent, "Color")
+    if color.isValid():
+        session.color((color.redF(), color.greenF(), color.blueF()))
 
 
 def _need_selection(menu: QMenu, session: WorkbenchSession) -> None:
@@ -246,7 +246,7 @@ def context_menu(
     fill_hide(menu.addMenu("Hide"), session)
     aligned = panel is not None and panel.sequence_alignment()
     conservation = panel.color_by_conservation if aligned else None
-    fill_colour(menu.addMenu("Color"), session, parent, conservation)
+    fill_color(menu.addMenu("Color"), session, parent, conservation)
     interactions = ToggleMenu("Interactions", menu)
     menu.addMenu(interactions)
     fill_interactions(interactions, session)

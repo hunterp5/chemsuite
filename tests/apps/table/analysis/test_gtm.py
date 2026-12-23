@@ -23,7 +23,7 @@ import pytest
 from chemsuite.apps.table.analysis import gtm as g
 from chemsuite.apps.table.analysis.embedding import Features
 from chemsuite.apps.table.analysis.fingerprints import compute_fingerprints
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 
 def _blobs(per: int = 40, seed: int = 0) -> tuple[np.ndarray, np.ndarray]:
@@ -163,5 +163,5 @@ def test_cancel_stops_training() -> None:
     x, _ = _blobs()
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         g.train(x, 6, 3, cancel=token)

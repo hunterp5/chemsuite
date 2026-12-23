@@ -32,7 +32,7 @@ from chemsuite.apps.table.sar.fragments import (
     fragment_stats,
 )
 from chemsuite.apps.table.tools.shared.rows import activity_combo
-from chemsuite.core.jobs import Cancelled
+from chemsuite.core.jobs import Canceled
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import (
     RowsChoice,
@@ -271,10 +271,10 @@ def fragments_work(
                 progress=job.report,
                 cancel=job.cancel_token,
             )
-        except Cancelled as stopped:
+        except Canceled as stopped:
             if stopped.partial is None:
                 raise
-            raise Cancelled((stopped.partial, table_of(stopped.partial))) from None
+            raise Canceled((stopped.partial, table_of(stopped.partial))) from None
         return found, table_of(found)
 
     return work

@@ -54,7 +54,7 @@ from chemsuite.apps.viewer.simulate.dynamics import (
 from chemsuite.apps.viewer.simulate.nonbonded import NonbondedSpec
 from chemsuite.apps.viewer.simulate.pipeline import MdRun
 from chemsuite.apps.viewer.simulate.restraints import records
-from chemsuite.apps.viewer.simulate.spec import KCAL_PER_A2, MinimiseSettings, SpecError
+from chemsuite.apps.viewer.simulate.spec import KCAL_PER_A2, MinimizeSettings, SpecError
 from chemsuite.apps.viewer.structure import parts, store
 from chemsuite.apps.viewer.workspace.md_runs import DONE, FAILED, RUNNING, STOPPED, MdRunRecord
 from chemsuite.core.jobs import CancelToken
@@ -63,7 +63,7 @@ from chemsuite.ui.shell.settings_hub import settings_hub
 
 from ..context import ViewerContext
 from ..tool import KIND, ccd, macromolecule_workspace, say
-from . import minimise, played, restraints
+from . import minimize, played, restraints
 from .system import BuildSettings
 
 #: the jobs running in this session, by run key, so a pane opened later can still stop them
@@ -177,7 +177,7 @@ def _platform_spec(platform: str, device: int) -> dict:
 
 def problem(ctx: ViewerContext, protein: str, settings: SimulateSettings) -> str:
     """Why Simulation ▸ Simulate… cannot run on *protein*, or ``""``."""
-    if why := minimise.ready():
+    if why := minimize.ready():
         return why
     asset = ctx.store.assets.get(protein)
     if asset is None or asset.kind != KIND:
@@ -260,7 +260,7 @@ def simulate_protein(ctx: ViewerContext, protein: str, settings: SimulateSetting
         try:
             return pipeline.run_complex(
                 worker, s, system, protocol, folder, built=prepared.built_in(s), model=model,
-                protein=protein, settings=MinimiseSettings(platform=settings.platform),
+                protein=protein, settings=MinimizeSettings(platform=settings.platform),
                 solvation=solvation, forcefield=forcefield, restraints=held,
                 device=settings.device,
                 progress=_progress(job), cancel=token,
@@ -390,7 +390,7 @@ def _launch(
         workspace.md_runs.put(replace(record, status=FAILED, error=text, ended=_now()))
         _ended(ctx, key)
 
-    def cancelled() -> None:
+    def canceled() -> None:
         if job.partial_result is None:  # stopped while waiting for another run to end
             workspace.md_runs.put(before or replace(record, status=STOPPED, ended=_now()))
             _ended(ctx, key)
@@ -399,7 +399,7 @@ def _launch(
                   counted=False)  # fmt: skip
     _JOBS[key] = job
     job.failed.connect(failed)
-    job.cancelled.connect(cancelled)
+    job.canceled.connect(canceled)
     job.partial.connect(lambda live: _live(ctx, key, live))
     job.done.connect(lambda: _JOBS.pop(key, None))
     _live(ctx, key, Live("waiting", 0.0, total_ps))  # until it starts reporting
@@ -416,7 +416,7 @@ def checkpoint(record: MdRunRecord) -> pipeline.Checkpoint | None:
 def resume_problem(ctx: ViewerContext, key: str, extra_ns: float = 0.0) -> str:
     """Why the run *key* cannot go on (to the production it asked for, or *extra_ns* past its
     checkpoint), or ""."""
-    if why := minimise.ready():
+    if why := minimize.ready():
         return why
     record = macromolecule_workspace(ctx).md_runs.get(key)
     if record is None:

@@ -16,7 +16,7 @@
 
 """Chemical-space maps: PCA, UMAP, t-SNE and PaCMAP of fingerprints or number columns, in two
 or three dimensions, and the reduction to a few dozen dimensions that t-SNE, PaCMAP and
-self-organising maps start from.
+self-organizing maps start from.
 
 Fingerprints are streamed in tiles, so 200k compounds never need a dense float matrix.
 """
@@ -299,7 +299,7 @@ def pca_axes(
     return scores, values / variance, vectors
 
 
-def bit_neighbours(
+def bit_neighbors(
     fps: Fingerprints,
     k: int,
     metric: str = "jaccard",
@@ -335,7 +335,7 @@ def bit_neighbours(
                 sim = common - union
             sim = sim.astype(np.float32)
             if a0 == b0:
-                np.fill_diagonal(sim, -np.inf)  # never its own neighbour
+                np.fill_diagonal(sim, -np.inf)  # never its own neighbor
             sims = np.concatenate([top_sim, sim], axis=1)
             idx = np.concatenate([top_idx, np.broadcast_to(np.arange(b0, b1), sim.shape)], axis=1)
             keep = np.argpartition(-sims, k - 1, axis=1)[:, :k] if sims.shape[1] > k else None
@@ -464,7 +464,7 @@ def guide_labels(values: Sequence, groups: int = GUIDE_GROUPS) -> np.ndarray:
 def umap_map(
     features: Features,
     *,
-    neighbours: int = 15,
+    neighbors: int = 15,
     min_dist: float = 0.1,
     spread: float = 1.0,
     metric: str | None = None,
@@ -506,7 +506,7 @@ def umap_map(
     import umap  # slow to import (numba): only when a map is made
 
     n = len(features)
-    neighbours = max(2, min(neighbours, n - 1))
+    neighbors = max(2, min(neighbors, n - 1))
     metric = metric or ("jaccard" if features.fps is not None else "euclidean")
     if metric in BIT_METRICS and features.fps is None:
         raise ValueError(f"{UMAP_METRICS[metric]} distance needs fingerprint bits")
@@ -529,7 +529,7 @@ def umap_map(
     dims = _dims(dims)
     model = umap.UMAP(
         n_components=dims,
-        n_neighbors=neighbours,
+        n_neighbors=neighbors,
         min_dist=min_dist,
         spread=spread,
         metric=metric,
@@ -617,12 +617,12 @@ def tsne_map(
     check(cancel)
     perplexity = min(perplexity, (n - 1) / 3)
     if jaccard and not exact:
-        # The neighbours t-SNE needs (3 × perplexity), found exactly on the bits, as a sparse
+        # The neighbors t-SNE needs (3 × perplexity), found exactly on the bits, as a sparse
         # distance graph: much faster than scikit-learn's brute-force Jaccard.
         from scipy.sparse import csr_matrix
 
         k = min(n - 1, int(3.0 * perplexity + 1))
-        near, sims = bit_neighbours(features.fps, k, scores=True, cancel=cancel)
+        near, sims = bit_neighbors(features.fps, k, scores=True, cancel=cancel)
         distances = np.clip(1.0 - sims.astype(np.float64), 1e-9, None)  # 0 would be dropped
         # Each row also lists itself (scikit-learn asks for it, then leaves it out).
         index = np.column_stack([np.arange(n), near])
@@ -659,7 +659,7 @@ def tsne_map(
 def pacmap_map(
     features: Features,
     *,
-    neighbours: int = 10,
+    neighbors: int = 10,
     mn_ratio: float = 0.5,
     fp_ratio: float = 2.0,
     distance: str | None = None,
@@ -675,18 +675,18 @@ def pacmap_map(
     progress: Progress | None = None,
     cancel: CancelToken | None = None,
 ) -> Embedding:
-    """PaCMAP (Wang et al. 2021, JMLR 22:201): neighbour, mid-near and further pairs, so the
+    """PaCMAP (Wang et al. 2021, JMLR 22:201): neighbor, mid-near and further pairs, so the
     map keeps both local groups and the overall layout.
 
     With *reduce_to* it runs on that many PCA dimensions (fingerprints are reduced by the
     streamed PCA, so no dense bit matrix is built); without, on the features themselves.
-    *mn_ratio* and *fp_ratio* are the mid-near and further pairs per neighbour pair; *distance*
+    *mn_ratio* and *fp_ratio* are the mid-near and further pairs per neighbor pair; *distance*
     is a key of ``PACMAP_METRICS`` (None: Jaccard on fingerprint bits, else Euclidean).
-    Jaccard and Hamming find the neighbour pairs exactly on the bits (see :func:`bit_neighbours`);
+    Jaccard and Hamming find the neighbor pairs exactly on the bits (see :func:`bit_neighbors`);
     the mid-near and further pairs are sampled by Hamming distance.
 
     *variant* "localmap" is LocalMAP (Wang et al. 2025), which sharpens local groups by
-    dropping neighbour pairs farther apart than *local_threshold* late in the run.
+    dropping neighbor pairs farther apart than *local_threshold* late in the run.
     *iterations* are the three phases' lengths; *init* is "pca" or "random". With *fit*
     (input rows) the map is fitted on those and the rest placed onto it, which bit distances
     cannot do.
@@ -721,10 +721,10 @@ def pacmap_map(
     check(cancel)
     n = len(features)
     basis = x if fit is None else x[fit]
-    n_neighbors = max(2, min(neighbours, len(basis) - 2))
+    n_neighbors = max(2, min(neighbors, len(basis) - 2))
     pairs = None
     if distance in BIT_METRICS:
-        near = bit_neighbours(features.fps, n_neighbors, distance, cancel=cancel)
+        near = bit_neighbors(features.fps, n_neighbors, distance, cancel=cancel)
         pairs = np.column_stack([np.repeat(np.arange(n), n_neighbors), near.ravel()])
         pairs = np.ascontiguousarray(pairs, dtype=np.int32)
         check(cancel)
@@ -769,7 +769,7 @@ def pacmap_map(
 OPTIONS = {
     "pca": ("components", "dims", "write", "fit", "progress", "cancel"),
     "umap": (
-        "neighbours",
+        "neighbors",
         "min_dist",
         "spread",
         "metric",
@@ -806,7 +806,7 @@ OPTIONS = {
         "cancel",
     ),
     "pacmap": (
-        "neighbours",
+        "neighbors",
         "mn_ratio",
         "fp_ratio",
         "distance",

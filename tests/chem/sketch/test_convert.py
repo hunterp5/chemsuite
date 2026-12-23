@@ -16,7 +16,7 @@
 
 """Round trips: SMILES or molfile → sketch → molfile → RDKit gives the same molecule.
 
-The drug set covers stereocentres, E/Z double bonds, charges, isotopes, radicals, salts and
+The drug set covers stereocenters, E/Z double bonds, charges, isotopes, radicals, salts and
 heteroaromatics.
 """
 
@@ -95,14 +95,14 @@ def test_imported_structures_have_unit_bonds_and_kekule_rings(smiles):
 def test_drawn_wedge_survives_export_as_drawn():
     """A hash drawn on C-F is written on C-F, not moved by RDKit's own wedging."""
     sketch = from_text("C[C@@H](F)Cl")
-    centre = next(a for a, atom in sketch.atoms.items() if sketch.degree(a) == 3)
+    center = next(a for a, atom in sketch.atoms.items() if sketch.degree(a) == 3)
     f = next(a for a, atom in sketch.atoms.items() if atom.symbol == "F")
     history = History(sketch)
     change = history.change("hash")
     for bid, bond in list(sketch.bonds.items()):
         sketch.bonds[bid] = bond.__class__(bond.begin, bond.end, bond.order, Stereo.NONE)
-    bid = sketch.bond_between(centre, f)
-    if sketch.bonds[bid].begin != centre:
+    bid = sketch.bond_between(center, f)
+    if sketch.bonds[bid].begin != center:
         sketch.bonds[bid] = sketch.bonds[bid].flipped()
     edits.click_bond(change, bid, Order.SINGLE, Stereo.HASH)
     block = to_molblock(sketch)
@@ -140,9 +140,9 @@ def test_drawn_double_bond_geometry_sets_e_or_z():
 
 def test_invalid_drawing_raises_but_still_copies_as_drawn():
     sketch = from_text("CC(C)(C)C")
-    centre = next(a for a in sketch.atoms if sketch.degree(a) == 4)
+    center = next(a for a in sketch.atoms if sketch.degree(a) == 4)
     change = History(sketch).change("x")
-    edits.bond_from_atom(change, centre)
+    edits.bond_from_atom(change, center)
     with pytest.raises(SketchError):
         to_mol(sketch)
     assert to_molblock(sketch) == drawn_molblock(sketch)

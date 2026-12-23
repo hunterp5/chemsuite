@@ -246,13 +246,13 @@ openly-licensed set, at a measured cost in accuracy. Record the decision here ei
     is dead code we deliberately never reach, and the golden file must be generated through the
     batched path so the port is checked against the right numbers. No retraining is needed.
 - **M2:** the Qt-free `chemsuite/apps/table/metabolism/` package — `features.py` (33 atom features, 13 bond
-  features, every upstream quirk documented as `ionisation/molgpka.py` documents its own; the
+  features, every upstream quirk documented as `ionization/molgpka.py` documents its own; the
   quirks found while reading the source on 2026-11-17 are listed under **Upstream quirks** below),
   `graphnet.py` (the numpy forward pass), `sites.py` (`ISOFORMS`, `MetaboliteSite`,
   `predict_sites`, `predict_on` remapping atom indices through `_smilesAtomOutputOrder`),
-  and `predict.py` (the chunked, cancellable batch driver, copied from `chem/ionisation/predict.py`).
+  and `predict.py` (the chunked, cancellable batch driver, copied from `chem/ionization/predict.py`).
   `data/som_weights.npz` is loaded by `sites.py` through `importlib.resources` and
-  `functools.cache`, as `ionisation/molgpka.py` loads its own archives — **there is no
+  `functools.cache`, as `ionization/molgpka.py` loads its own archives — **there is no
   `weights.py`**, since nothing is fetched. Added to `QT_FREE` in
   `tests/test_import_boundaries.py`.
 - **M3:** the weights. A trained fold is **34.15 MB** (8.5M float32 parameters, measured
@@ -261,7 +261,7 @@ openly-licensed set, at a measured cost in accuracy. Record the decision here ei
     weights are (88 MB), with a GitHub release `som-weights-1`, a SHA-256 pin, and the
     once-per-session consent of `tools/macromolecule/pka_model.py`;
   - **one fold at float16 is about 17 MB, which could be vendored in-tree** beside
-    `ionisation/data/molgpka_*.npz` (5.5 MB each). That removes the download, the consent
+    `ionization/data/molgpka_*.npz` (5.5 MB each). That removes the download, the consent
     prompt, the cache folder and the network-policy path altogether — the model would just
     work, offline, first time.
 
@@ -307,7 +307,7 @@ openly-licensed set, at a measured cost in accuracy. Record the decision here ei
 
   **Decided with the user, 2026-11-18: one fold, vendored in-tree.** About 17 MB at float16,
   committed to `chemsuite/apps/table/metabolism/data/` beside the `LICENSE-ATTNSOM.txt` notice, loaded with
-  `importlib.resources` and `functools.cache` exactly as `ionisation/molgpka.py` loads its own
+  `importlib.resources` and `functools.cache` exactly as `ionization/molgpka.py` loads its own
   5.5 MB archives. The tool then works offline, first time, for everyone.
 
   **So most of M3 disappears**: no GitHub release, no `SHA256`/`SIZE` pin, no `cached`/`fetch`
@@ -834,7 +834,7 @@ A Qt-free `chemsuite/apps/table/metabolism/`, added to `QT_FREE` in `tests/test_
 | `features.py` | The 43 columns above, ported from `som-benchmark`'s `features.py` (MIT) with attribution. Keep its `_safe()` guard: Gasteiger charges can come back NaN or infinite. |
 | `trees.py` | Numpy inference over the exported ensemble: walk `feature`, `threshold`, `left`, `right`, `is_leaf`, `value` per tree, sum the leaf values onto `baseline_prediction`, then a logistic. ~40 lines, and the only "port" left. |
 | `sites.py` | `ISOFORMS`, `MetaboliteSite(atom, isoform, score, domain)`, `predict_sites(mol, isoforms)`, `predict_on(mol)`. Loads `data/som_gbm.npz` with `importlib.resources` + `functools.cache`. **Ties broken by lowest atom index** — symmetry-equivalent atoms score identically. |
-| `predict.py` | The chunked, cancellable batch driver copied from `chem/ionisation/predict.py`, unchanged by the pivot. |
+| `predict.py` | The chunked, cancellable batch driver copied from `chem/ionization/predict.py`, unchanged by the pivot. |
 | `data/som_gbm.npz` | The trees, order of 100 KB rather than 17 MB. |
 | `data/LICENSE-SOMBENCH.txt` | `som-benchmark`'s MIT text, beside the other vendored licences. |
 
@@ -844,7 +844,7 @@ probabilities for a handful of molecules, a few kilobytes of JSON.
 
 **Deliberately not pickle.** A pickled `HistGradientBoostingClassifier` would be opaque, tied to
 one scikit-learn version, and a load-time hazard; exporting the tree arrays to `.npz` and
-evaluating them in numpy keeps the house pattern (`ionisation/molgpka.py`) and survives sklearn
+evaluating them in numpy keeps the house pattern (`ionization/molgpka.py`) and survives sklearn
 upgrades.
 
 **Training moves out of WSL entirely.** scikit-learn is already a base dependency, so
@@ -1031,7 +1031,7 @@ a plain bug on a path that never runs, the port documents it and does not copy i
 - **Heavy atoms only, no hydrogens.** `dataset.py` reads the SDFs with `Chem.SDMolSupplier(path)`
   and inference uses `Chem.MolFromSmiles` — both default to `removeHs=True`, and neither ever calls
   `AddHs`. So every atom index is a **heavy-atom** index and `ATOM_LIST`'s hydrogen entry is dead
-  weight the weights never see. (This is unlike `ionisation/molgpka.py`, which features `mol_h`.)
+  weight the weights never see. (This is unlike `ionization/molgpka.py`, which features `mol_h`.)
   It also means `predict_on` has an easier job than the pKa port's: no hydrogen bookkeeping.
 - **No fluorine in the heteroatom count.** `hetero_neighbor_count` uses `{7, 8, 16, 17, 35, 53}`
   — N, O, S, Cl, Br, I. Fluorine (9) is **absent**, though it is in `ATOM_LIST`. Almost certainly
@@ -1078,7 +1078,7 @@ a plain bug on a path that never runs, the port documents it and does not copy i
 ## Notes
 
 - **No torch in the app, ever.** Training happens in WSL; the app runs the exported `.npz` in
-  numpy, as `chem/ionisation/unipka` does.
+  numpy, as `chem/ionization/unipka` does.
 - **BLAS threads:** pin workers to one BLAS thread. numpy's multithreaded BLAS loses on matrices
   this small, and a broadcast zero-stride array makes numpy skip BLAS entirely — both recorded in
   the pKa port.

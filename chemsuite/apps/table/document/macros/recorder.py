@@ -18,7 +18,7 @@ sorting they set, in order, with what each step wrote.
 
 A dialog's settings are taken as OK is pressed; the columns it wrote are known when its jobs end,
 each edit being traced to the job whose result makes it (``JobHost.applying``). A step that is
-undone, fails, or is cancelled before it writes anything is left out. An edit that cannot be
+undone, fails, or is canceled before it writes anything is left out. An edit that cannot be
 replayed is kept by name, so the user is told and not left to find out.
 
 Filters and sorting are not edits: what counts is how they stand when the next step runs. So a
@@ -41,7 +41,7 @@ from chemsuite.apps.table.macros.model import TOOL, Step
 from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.model.table import events as ev
 from chemsuite.core.history import Command
-from chemsuite.ui.shell.jobs import CANCELLED, FAILED, Job
+from chemsuite.ui.shell.jobs import CANCELED, FAILED, Job
 from chemsuite.ui.widgets.dialogs import ToolDialog
 
 from ..tools import Tool
@@ -72,7 +72,7 @@ class Entry:
         if self.undone:
             return False
         ended = {job.state for job in self.jobs}
-        return bool(self.commands) or not ended & {FAILED, CANCELLED}
+        return bool(self.commands) or not ended & {FAILED, CANCELED}
 
     def finished_step(self) -> Step | None:
         return None if self.step is None else replace(self.step, outputs=tuple(self.outputs))

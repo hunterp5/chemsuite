@@ -33,7 +33,7 @@ from chemsuite.apps.table.generate.learn import StepLine
 from chemsuite.apps.table.generate.objective import ALERTS, DESCRIPTOR, Endpoint, Objective
 from chemsuite.apps.table.generate.runner import GenerateError, learn
 from chemsuite.apps.table.generate.stage import CHECKPOINT, LearnOptions, spec_file
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from tests.apps.table.generate.fake import RECORDED_ANALOGS, fake_interpreter, learning_environment
 
 SEED = "O=S(=O)(c1cccc2cnccc12)N1CCCNCC1"
@@ -172,7 +172,7 @@ class TestWhenItGoesWrong:
         assert "asked to fail" in str(raised.value)
 
 
-class TestCancelling:
+class TestCanceling:
     def test_a_stopped_campaign_keeps_its_molecules_and_its_checkpoint(
         self, fake: Interpreter, priors: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
@@ -190,7 +190,7 @@ class TestCancelling:
             cancel.cancel()
 
         threading.Thread(target=cancel_once_going, daemon=True).start()
-        with pytest.raises(Cancelled) as raised:
+        with pytest.raises(Canceled) as raised:
             learn(
                 fake,
                 folder,
@@ -204,6 +204,6 @@ class TestCancelling:
             )
         kept = raised.value.partial
         assert kept is not None
-        assert kept.count  # unlike sampling, a cancelled campaign keeps what it made
+        assert kept.count  # unlike sampling, a canceled campaign keeps what it made
         assert kept.steps >= 3
         assert (folder / CHECKPOINT).is_file()

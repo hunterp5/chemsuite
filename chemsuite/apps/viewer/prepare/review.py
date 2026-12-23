@@ -28,7 +28,7 @@ Each line carries a stable ``id``, so a panel can remember what was ticked and w
 overruled across a re-survey, and turn the answers into
 :class:`~chemsuite.apps.viewer.prepare.pipeline.Decisions` (:func:`decisions_from`). Applying them
 re-runs the preparation rather than editing the proposal: a pinned site changes what its
-neighbours should do, and only a fresh solve keeps the network honest.
+neighbors should do, and only a fresh solve keeps the network honest.
 """
 
 from __future__ import annotations
@@ -196,7 +196,7 @@ def _altloc_choices(
 ) -> list[Choice]:
     """A line for each residue with alternate locations: its letters with their occupancies,
     the one kept chosen (by the *rule*, unless the chemist picked another). Two residues
-    modelled at one place (:attr:`Structure.altloc_group`) make one line, under the first,
+    modeled at one place (:attr:`Structure.altloc_group`) make one line, under the first,
     each letter naming the residue it keeps."""
     out = []
     has = s.altloc != ""

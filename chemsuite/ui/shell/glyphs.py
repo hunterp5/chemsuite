@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Small line icons (plot toolbar, panel headers), drawn as vectors in the theme's text colour.
+"""Small line icons (plot toolbar, panel headers), drawn as vectors in the theme's text color.
 
 Drawn rather than taken from a font, so they look the same on every OS and follow light and
 dark themes (the panel redraws them when the palette changes).
@@ -34,7 +34,7 @@ Draw = Callable[[QPainter], None]
 
 
 def _pan(p: QPainter) -> None:
-    """Four arrows from the centre: pan and zoom."""
+    """Four arrows from the center: pan and zoom."""
     path = QPainterPath()
     c = GRID / 2
     for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
@@ -260,7 +260,7 @@ def _warning(p: QPainter) -> None:
 
 
 def _letters(p: QPainter, text: str, y: float = 12.0, size: float = 9.5) -> None:
-    """*text* filled in the glyph's colour, centred across the grid."""
+    """*text* filled in the glyph's color, centered across the grid."""
     font = QFont()
     font.setPixelSize(round(size))
     font.setWeight(QFont.Weight.DemiBold)
@@ -297,11 +297,11 @@ def _regex(p: QPainter) -> None:
     p.setBrush(p.pen().color())
     p.drawEllipse(QPointF(4.0, 12.0), 1.1, 1.1)
     p.restore()
-    centre = QPointF(10.5, 6.0)
+    center = QPointF(10.5, 6.0)
     path = QPainterPath()
     for dx, dy in ((0, 3.4), (2.95, 1.7), (2.95, -1.7)):
-        path.moveTo(centre - QPointF(dx, dy))
-        path.lineTo(centre + QPointF(dx, dy))
+        path.moveTo(center - QPointF(dx, dy))
+        path.lineTo(center + QPointF(dx, dy))
     p.drawPath(path)
 
 
@@ -505,19 +505,19 @@ GLYPHS: dict[str, Draw] = {
 }
 
 
-def glyph(name: str, colour: QColor) -> QIcon:
-    """The icon *name* drawn in *colour*, with a fainter disabled state."""
+def glyph(name: str, color: QColor) -> QIcon:
+    """The icon *name* drawn in *color*, with a fainter disabled state."""
     icon = QIcon()
-    faint = QColor(colour)
+    faint = QColor(color)
     faint.setAlphaF(0.35)
-    for mode, ink in ((QIcon.Mode.Normal, colour), (QIcon.Mode.Disabled, faint)):
+    for mode, ink in ((QIcon.Mode.Normal, color), (QIcon.Mode.Disabled, faint)):
         icon.addPixmap(_pixmap(GLYPHS[name], ink), mode)
     return icon
 
 
 def flat_buttons(palette: QPalette, selector: str = "QToolButton") -> str:
     """Style sheet for glyph buttons as the plot toolbars draw them: no frame, a faint wash
-    on hover and a tint of the highlight colour when checked."""
+    on hover and a tint of the highlight color when checked."""
     ink = palette.text().color()
     hover = QColor(ink)
     hover.setAlphaF(0.08)
@@ -535,14 +535,14 @@ def flat_buttons(palette: QPalette, selector: str = "QToolButton") -> str:
     )
 
 
-def _pixmap(draw: Draw, colour: QColor) -> QPixmap:
+def _pixmap(draw: Draw, color: QColor) -> QPixmap:
     size = int(GRID * SCALE)
     pixmap = QPixmap(size, size)
     pixmap.setDevicePixelRatio(SCALE)
     pixmap.fill(Qt.GlobalColor.transparent)
     p = QPainter(pixmap)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    pen = QPen(colour, 1.3)
+    pen = QPen(color, 1.3)
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
     p.setPen(pen)

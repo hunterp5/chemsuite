@@ -28,7 +28,7 @@ from chemsuite.core.mols import mol_from_blob
 needs_cdpkit = pytest.mark.skipif(not conforge.available(), reason="cdpkit is not installed")
 
 IBUPROFEN = "CC(C)Cc1ccc(cc1)[C@@H](C)C(=O)O"
-# stereocentres and an E double bond, to check they survive the trip through CDPKit
+# stereocenters and an E double bond, to check they survive the trip through CDPKit
 STEREO = r"C[C@H](N)[C@@H](O)/C=C/c1ccccc1"
 MACROCYCLE = "C1CCCCCCCCCCC(=O)NCCCCCC1"
 
@@ -60,7 +60,7 @@ def test_conformers_keep_atom_order_and_stereo() -> None:
 
 
 @needs_cdpkit
-def test_energies_sorted_and_settings_honoured() -> None:
+def test_energies_sorted_and_settings_honored() -> None:
     result = generate(Chem.MolFromSmiles(IBUPROFEN), _settings(count=8, energy_window=4.0))
     assert 1 < result.count <= 8
     assert result.energies == sorted(result.energies)

@@ -110,7 +110,7 @@ def test_a_random_sequence_has_no_hit() -> None:
     assert search.scan(letters, data.load("kinase")) == []
 
 
-def test_search_stops_when_cancelled(kinase) -> None:
+def test_search_stops_when_canceled(kinase) -> None:
     assert search.search(kinase, cancel=lambda: True) == []
 
 

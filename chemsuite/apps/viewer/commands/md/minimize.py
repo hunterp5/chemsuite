@@ -13,13 +13,13 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Minimisation in the workbench: a prepared protein relaxed in OpenMM's own interpreter
+"""Minimization in the workbench: a prepared protein relaxed in OpenMM's own interpreter
 (:mod:`chemsuite.apps.viewer.simulate`), kept as a **new protein** beside the one it was
 made from.
 
-- Structure ▸ Prepare… with Minimise ticked leaves the protein as it was and adds two:
-  ``X-prep`` (prepared) and ``X-min`` (prepared, then minimised), in one undoable step.
-- Structure ▸ Minimise… relaxes a prepared protein **in place**, as one undoable step, and may
+- Structure ▸ Prepare… with Minimize ticked leaves the protein as it was and adds two:
+  ``X-prep`` (prepared) and ``X-min`` (prepared, then minimized), in one undoable step.
+- Structure ▸ Minimize… relaxes a prepared protein **in place**, as one undoable step, and may
   be run again whenever the structure changes: it is the tool a chemist settles an edit with
   (waters deleted, a ligand grown, a side chain edited), not a step of the preparation.
 
@@ -27,10 +27,10 @@ Each copy names the protein it was made from (``derived_from`` in its meta), and
 workbench shows the copy in its place (:meth:`WorkbenchSession._swap_sources`). Each copy
 keeps its own :class:`~chemsuite.apps.viewer.workspace.prepared.PreparedRecord` and report.
 
-A minimisation holds the heavy atoms near the coordinates passed in and measures its RMSD from
+A minimization holds the heavy atoms near the coordinates passed in and measures its RMSD from
 them, so each run reports its own movement alone. Over several runs the structure can drift
 from the deposit, a run at a time: :func:`drift_from` measures how far, against the protein it
-was first minimised from, whenever that one is still in the document.
+was first minimized from, whenever that one is still in the document.
 
 The atoms an edit has added since the preparation are free, as the atoms Prepare built are
 (:meth:`~chemsuite.apps.viewer.workspace.prepared.PreparedRecord.new_in`): nothing deposited
@@ -46,13 +46,13 @@ from dataclasses import dataclass, replace
 import numpy as np
 
 from chemsuite.apps.viewer.simulate import build, config, runner
-from chemsuite.apps.viewer.simulate.minimise import Done, minimise
+from chemsuite.apps.viewer.simulate.minimize import Done, minimize
 from chemsuite.apps.viewer.simulate.result import Contact
-from chemsuite.apps.viewer.simulate.spec import STAGES, MinimiseSettings, SpecError, SystemSpec
+from chemsuite.apps.viewer.simulate.spec import STAGES, MinimizeSettings, SpecError, SystemSpec
 from chemsuite.apps.viewer.structure import parts, store
 from chemsuite.apps.viewer.structure.components import CcdCache
 from chemsuite.apps.viewer.structure.model import WATER, Structure
-from chemsuite.apps.viewer.workspace.prepared import Minimisation, PreparedRecord, atoms_digest
+from chemsuite.apps.viewer.workspace.prepared import Minimization, PreparedRecord, atoms_digest
 from chemsuite.apps.viewer.workspace.reports import PrepareReport, Row
 from chemsuite.apps.viewer.workspace.session import DERIVED_FROM
 from chemsuite.core.assets import Asset, PutAsset
@@ -64,19 +64,19 @@ from ..tool import KIND, ccd, macromolecule_workspace, say
 
 #: an asset's meta key saying what made it, and its values
 STAGE = "stage"
-PREPARED, MINIMISED = "prepared", "minimised"
-SUFFIX = {PREPARED: "-prep", MINIMISED: "-min"}
-#: what stops a minimisation without it being a bug (said in the report, not a crash box)
+PREPARED, MINIMIZED = "prepared", "minimised"
+SUFFIX = {PREPARED: "-prep", MINIMIZED: "-min"}
+#: what stops a minimization without it being a bug (said in the report, not a crash box)
 FAILURES = (build.BuildError, runner.SimulateError, SpecError)
 
-_last = MinimiseSettings()  # remembered for the session
+_last = MinimizeSettings()  # remembered for the session
 
 
-def last_settings() -> MinimiseSettings:
+def last_settings() -> MinimizeSettings:
     return _last
 
 
-def remember(settings: MinimiseSettings) -> None:
+def remember(settings: MinimizeSettings) -> None:
     global _last
     _last = settings
 
@@ -103,7 +103,7 @@ def platforms() -> tuple[str, ...]:
 
 # -- the proteins --------------------------------------------------------------------------------
 def stage_of(ctx: ViewerContext, protein: str) -> str:
-    """What made *protein*: PREPARED, MINIMISED, or "" for one opened or fetched."""
+    """What made *protein*: PREPARED, MINIMIZED, or "" for one opened or fetched."""
     asset = ctx.store.assets.get(protein)
     return str(asset.meta.get(STAGE, "")) if asset is not None else ""
 
@@ -152,8 +152,8 @@ def has_waters(s: Structure) -> bool:
     return bool((s.atom_kind == WATER).any())
 
 
-def problem(ctx: ViewerContext, protein: str, settings: MinimiseSettings) -> str:
-    """Why Structure ▸ Minimise… cannot run on *protein*, or ``""``."""
+def problem(ctx: ViewerContext, protein: str, settings: MinimizeSettings) -> str:
+    """Why Structure ▸ Minimize… cannot run on *protein*, or ``""``."""
     if why := ready():
         return why
     asset = ctx.store.assets.get(protein)
@@ -169,11 +169,11 @@ def problem(ctx: ViewerContext, protein: str, settings: MinimiseSettings) -> str
 # -- the work ------------------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Relaxed:
-    """A minimisation done: the structure it gave (one model), and what it was."""
+    """A minimization done: the structure it gave (one model), and what it was."""
 
     structure: Structure
     done: Done
-    settings: MinimiseSettings
+    settings: MinimizeSettings
     left_out: str = ""  # the parts left out, in words (:func:`.parts.describe`)
     #: residues whose recorded form the hydrogens no longer bear out (:func:`spec_of`)
     reread: tuple[str, ...] = ()
@@ -183,14 +183,14 @@ def relax(
     worker: runner.Simulator,
     s: Structure,
     record: PreparedRecord,
-    settings: MinimiseSettings,
+    settings: MinimizeSettings,
     ccd: CcdCache | None = None,
     model: int = 0,
     report: Callable[[int, int], None] | None = None,
     cancel: CancelToken | None = None,
     left_out: np.ndarray | None = None,
 ) -> Relaxed:
-    """*s*'s *model* minimised as *record* says it was prepared (on a worker thread), less the
+    """*s*'s *model* minimized as *record* says it was prepared (on a worker thread), less the
     atoms *left_out*, which keep their places. Raises one of :data:`FAILURES` with what
     stopped it."""
     whole = s
@@ -203,7 +203,7 @@ def relax(
         if report is not None and stage in names:
             report(names.index(stage), len(names))
 
-    done = minimise(worker, s, system, settings.forcefield(), settings.protocol(),
+    done = minimize(worker, s, system, settings.forcefield(), settings.protocol(),
                     built=record.built_in(s) | record.new_in(s), model=model,
                     platform=settings.platform, progress=progress, cancel=cancel)  # fmt: skip
     out = whole.with_coords(done.result.coordinates(whole, model))
@@ -233,20 +233,20 @@ def spec_of(
 
 
 def record_of(new: str, source: str, record: PreparedRecord, relaxed: Relaxed) -> PreparedRecord:
-    """The minimised protein's record: the preparation's (as its atoms now stand), and how it
-    was minimised. The coordinates are the protein's own, so the result keeps the numbers only.
+    """The minimized protein's record: the preparation's (as its atoms now stand), and how it
+    was minimized. The coordinates are the protein's own, so the result keeps the numbers only.
 
-    A protein minimised again keeps the protein it was *first* minimised from, which is the one
+    A protein minimized again keeps the protein it was *first* minimized from, which is the one
     its geometry can still be measured against (:func:`drift_from`)."""
     result = relaxed.done.result.to_json()
     for heavy in ("uid", "xyz"):
         result.pop(heavy, None)
-    if record.minimised is not None:
-        source = record.minimised.source
-    minimised = Minimisation(source, relaxed.settings.forcefield().to_json(),
+    if record.minimized is not None:
+        source = record.minimized.source
+    minimized = Minimization(source, relaxed.settings.forcefield().to_json(),
                              relaxed.done.system.to_json(), result)  # fmt: skip
     return replace(record, protein=new, atoms=atoms_digest(relaxed.structure),
-                   minimised=minimised)  # fmt: skip
+                   minimized=minimized)  # fmt: skip
 
 
 def _contacts(before: Contact | None, after: Contact | None) -> str:
@@ -259,12 +259,12 @@ def _contacts(before: Contact | None, after: Contact | None) -> str:
 def drift_from(
     ctx: ViewerContext, protein: str, record: PreparedRecord, s: Structure
 ) -> Row | None:
-    """How far *s*'s held heavy atoms have come from the protein it was first minimised from,
+    """How far *s*'s held heavy atoms have come from the protein it was first minimized from,
     as a report row; None when that protein is no longer in the document, or is this one.
 
-    A minimisation holds the heavy atoms near where they start, so each run measures its own
+    A minimization holds the heavy atoms near where they start, so each run measures its own
     movement alone. This is the distance that has built up over all of them."""
-    made_from = record.minimised.source if record.minimised is not None else ""
+    made_from = record.minimized.source if record.minimized is not None else ""
     asset = ctx.store.assets.get(made_from)
     if not made_from or made_from == protein or asset is None or asset.kind != KIND:
         return None
@@ -282,11 +282,11 @@ def drift_from(
 def report_of(
     new: str, relaxed: Relaxed, ph: float, *, again: bool = False, drift: Row | None = None
 ) -> PrepareReport:
-    """What the minimisation did, for the report panel: the energies, how far the deposited
+    """What the minimization did, for the report panel: the energies, how far the deposited
     atoms moved, contacts, the force left, the residues that moved most (each a line that
-    zooms to it), and what it was run with. With *again*, the protein was minimised before, so
+    zooms to it), and what it was run with. With *again*, the protein was minimized before, so
     the movement is this run's alone and *drift* (when there is one) is the distance from the
-    protein it was first minimised from."""
+    protein it was first minimized from."""
     s, result, settings = relaxed.structure, relaxed.done.result, relaxed.settings
     where = {s.residue_label(r): r for r in range(s.n_residues)}
     rows = [Row("Energy", f"{result.energy_before:,.0f} → "
@@ -330,14 +330,14 @@ def report_of(
 
 
 def failed_row(error: BaseException) -> Row:
-    """The ⚠ line a preparation's report gets when its minimisation could not be run."""
+    """The ⚠ line a preparation's report gets when its minimization could not be run."""
     text = str(error).splitlines()[0] if str(error) else type(error).__name__
     return Row("Minimized", f"Not minimized: {text}", True)
 
 
-# -- Structure ▸ Minimise… -------------------------------------------------------------------------
-def minimise_protein(ctx: ViewerContext, protein: str, settings: MinimiseSettings):
-    """Minimise *protein* (prepared) in the background and add the result as a new protein,
+# -- Structure ▸ Minimize… -------------------------------------------------------------------------
+def minimize_protein(ctx: ViewerContext, protein: str, settings: MinimizeSettings):
+    """Minimize *protein* (prepared) in the background and add the result as a new protein,
     with its report. Returns the job, or None when it cannot run (:func:`problem`)."""
     from ..prepare.prepare_dialog import show_report
 
@@ -365,7 +365,7 @@ def minimise_protein(ctx: ViewerContext, protein: str, settings: MinimiseSetting
         if protein not in ctx.store.assets:
             say(ctx, f"{protein} is no longer in this document")
             return
-        again = record.minimised is not None
+        again = record.minimized is not None
         if not workspace.session().edit(f"Minimize {protein}", {protein: relaxed.structure}):
             say(ctx, f"{protein} did not take the minimized coordinates")
             return  # nothing was written, so the record must not say it was

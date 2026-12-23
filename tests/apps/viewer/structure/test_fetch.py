@@ -27,7 +27,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.look import colours
+from chemsuite.apps.viewer.look import colors
 from chemsuite.apps.viewer.structure import fetch
 from chemsuite.core.download import DownloadError
 from chemsuite.core.settings import POLICY_ENV
@@ -70,15 +70,15 @@ def alphafold(records: object, files: dict | None = None) -> Server:
 
 
 def test_ids_follow_the_source() -> None:
-    assert fetch.normalise(" 1atp ") == "1ATP"
-    assert fetch.normalise("pdb_00001atp") == "pdb_00001atp"
-    assert fetch.normalise("pdb_00001atp", fetch.PDB_REDO) == "1ATP"
-    assert fetch.normalise("pdb_12341atp", fetch.PDB_REDO) is None
-    assert fetch.normalise("p17612", fetch.ALPHAFOLD) == "P17612"
-    assert fetch.normalise("P17612-2", fetch.ALPHAFOLD) == "P17612-2"
-    assert fetch.normalise("A0A022YWF9", fetch.ALPHAFOLD) == "A0A022YWF9"
-    assert fetch.normalise("1ATP", fetch.ALPHAFOLD) is None
-    assert fetch.normalise("P17612", fetch.RCSB) is None
+    assert fetch.normalize(" 1atp ") == "1ATP"
+    assert fetch.normalize("pdb_00001atp") == "pdb_00001atp"
+    assert fetch.normalize("pdb_00001atp", fetch.PDB_REDO) == "1ATP"
+    assert fetch.normalize("pdb_12341atp", fetch.PDB_REDO) is None
+    assert fetch.normalize("p17612", fetch.ALPHAFOLD) == "P17612"
+    assert fetch.normalize("P17612-2", fetch.ALPHAFOLD) == "P17612-2"
+    assert fetch.normalize("A0A022YWF9", fetch.ALPHAFOLD) == "A0A022YWF9"
+    assert fetch.normalize("1ATP", fetch.ALPHAFOLD) is None
+    assert fetch.normalize("P17612", fetch.RCSB) is None
     assert "UniProt accession" in (fetch.problem("1ATP", fetch.ALPHAFOLD) or "")
     assert fetch.problem("", fetch.ALPHAFOLD) == "Enter a UniProt accession"
 
@@ -143,18 +143,18 @@ def test_confidence_colors_in_alphafold_bands() -> None:
     b[first[3]] = 0.0  # an added hydrogen has no pLDDT: its residue's colors it
     from dataclasses import replace
 
-    rgba = colours.colour(replace(structure, b=b), colours.CONFIDENCE)
-    want = colours.PLDDT_COLORS[[0, 1, 2, 3, 0, 2]]
+    rgba = colors.color(replace(structure, b=b), colors.CONFIDENCE)
+    want = colors.PLDDT_COLORS[[0, 1, 2, 3, 0, 2]]
     assert np.allclose(rgba[first[:6], :3], want)
-    assert np.allclose(rgba[first[6], :3], colours.NO_CONFIDENCE)
+    assert np.allclose(rgba[first[6], :3], colors.NO_CONFIDENCE)
     crambin = fetch.io.parse(CRAMBIN.decode(), fetch.io.MMCIF)
-    assert np.allclose(colours.colour(crambin, colours.CONFIDENCE)[:, :3], colours.NO_CONFIDENCE)
+    assert np.allclose(colors.color(crambin, colors.CONFIDENCE)[:, :3], colors.NO_CONFIDENCE)
 
 
 def test_a_predicted_model_opens_colored_by_confidence() -> None:
     from chemsuite.apps.viewer.look.display import Display
 
     predicted = fetch.fetch("P17612", fetch.ALPHAFOLD, opener=alphafold([record()]))
-    assert Display("af", "AF", predicted).scheme == colours.CONFIDENCE
+    assert Display("af", "AF", predicted).scheme == colors.CONFIDENCE
     crambin = fetch.io.parse(CRAMBIN.decode(), fetch.io.MMCIF)
-    assert Display("x", "X", crambin).scheme == colours.ELEMENT
+    assert Display("x", "X", crambin).scheme == colors.ELEMENT

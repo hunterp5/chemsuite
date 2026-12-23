@@ -16,7 +16,7 @@
 
 """The *k* most similar compounds of every compound, by Tanimoto on packed fingerprints.
 
-Up to :data:`EXACT_MAX` rows the neighbours are exact (``embedding.bit_neighbours``, whose time
+Up to :data:`EXACT_MAX` rows the neighbors are exact (``embedding.bit_neighbors``, whose time
 grows with the square of the rows). Larger sets use MinHash and a forest of sorted prefixes,
 after the LSH Forest of TMAP (Probst, D. and Reymond, J.-L. (2020). "Visualization of very
 large high-dimensional data sets as minimum spanning trees." *J. Cheminf.* 12, 12; Bawa, M.,
@@ -43,7 +43,7 @@ from collections.abc import Callable
 
 import numpy as np
 
-from chemsuite.apps.table.analysis.embedding import bit_neighbours
+from chemsuite.apps.table.analysis.embedding import bit_neighbors
 from chemsuite.apps.table.analysis.fingerprints import Fingerprints, from_counts
 from chemsuite.core.jobs import CancelToken, check
 
@@ -51,7 +51,7 @@ from .mhfp import MinHashes, agreement
 
 Progress = Callable[[int, int], None]
 
-#: more valid rows than this: approximate neighbours (exact ones take ~7 s at 10,000 rows)
+#: more valid rows than this: approximate neighbors (exact ones take ~7 s at 10,000 rows)
 EXACT_MAX = 10_000
 PERMS = 128
 TREES = 16
@@ -72,7 +72,7 @@ def knn(
     cancel: CancelToken | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """``(index, similarity)``, each ``n × k``: every row's *k* most similar rows, most similar
-    first. Invalid rows, and the places a row has no neighbour for, hold -1 and NaN. MHFP
+    first. Invalid rows, and the places a row has no neighbor for, hold -1 and NaN. MHFP
     rows always go through the forest (all their pairs would take far longer than bits')."""
     n = len(fps)
     index = np.full((n, k), -1, dtype=np.int64)
@@ -83,11 +83,11 @@ def knn(
     sub = fps.take(ok)
     kk = min(k, len(ok) - 1)
     if isinstance(sub, Fingerprints) and len(ok) <= exact_max:
-        found, scores = bit_neighbours(
+        found, scores = bit_neighbors(
             sub, kk, "jaccard", scores=True, progress=progress, cancel=cancel
         )
     else:
-        found, scores = lsh_neighbours(sub, kk, seed=seed, progress=progress, cancel=cancel)
+        found, scores = lsh_neighbors(sub, kk, seed=seed, progress=progress, cancel=cancel)
     has = found >= 0
     index[ok, :kk] = np.where(has, ok[np.maximum(found, 0)], -1)
     sim[ok, :kk] = np.where(has, scores, np.nan)
@@ -95,7 +95,7 @@ def knn(
 
 
 def knn_edges(index: np.ndarray, sim: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """The neighbour lists as undirected edges ``(a, b, similarity)`` with ``a < b``, each
+    """The neighbor lists as undirected edges ``(a, b, similarity)`` with ``a < b``, each
     pair once."""
     n, k = index.shape
     rows = np.repeat(np.arange(n), k)
@@ -211,7 +211,7 @@ def _rerank(
     return index, sim
 
 
-def lsh_neighbours(
+def lsh_neighbors(
     fps: Fingerprints | MinHashes,
     k: int,
     *,
@@ -226,8 +226,8 @@ def lsh_neighbours(
     """Approximate :func:`knn` for valid fingerprints: ``(index, similarity)``, ``n × k``,
     most similar first, -1 and NaN where fewer than *k* candidates were found.
 
-    After the forest, *refine* rounds look among the neighbours of each row's neighbours (a
-    neighbour of a neighbour is often a neighbour: Dong, W., Moses, C. and Li, K. (2011).
+    After the forest, *refine* rounds look among the neighbors of each row's neighbors (a
+    neighbor of a neighbor is often a neighbor: Dong, W., Moses, C. and Li, K. (2011).
     "Efficient k-nearest neighbor graph construction for generic similarity measures."
     *WWW '11*, 577–586)."""
     hashes = fps.hashes if isinstance(fps, MinHashes) else minhash(fps, perms, seed=seed,

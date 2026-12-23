@@ -16,7 +16,7 @@
 
 """Turning reagents into substituents: the leaving group goes, an attachment point stays.
 
-A reagent as a catalogue lists it is not a substituent. An acyl chloride carries a chloride
+A reagent as a catalog lists it is not a substituent. An acyl chloride carries a chloride
 that leaves when it acylates, so what joins a core is the acyl fragment. This module names
 each kind of reagent and the bond it makes, and writes the fragment with one attachment point
 (``*``), which :mod:`chemsuite.apps.table.analysis.rgroup_library` then numbers and joins to a core:
@@ -52,7 +52,7 @@ from chemsuite.apps.table.analysis.reaction_templates import (
 )
 from chemsuite.apps.table.analysis.reactions import TemplateError, apply_template, parse_template
 from chemsuite.apps.table.analysis.standardize import Options, standardize
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import mol_from_blob, mol_from_text, smiles_of
 
@@ -66,7 +66,7 @@ POOL_MIN_ROWS = 1000
 FIT_SAMPLE = 100
 
 #: salts and charges are cleaned up first, so a hydrochloride still matches its free base
-CLEAN = Options(cleanup=True, strip_salts=True, neutralise=True)
+CLEAN = Options(cleanup=True, strip_salts=True, neutralize=True)
 #: the order groups are offered in
 GROUPS = ("Acylation", "Arylation and Alkylation", "Nucleophile")
 
@@ -264,7 +264,7 @@ def sites(reagent_id: str, mol: Chem.Mol) -> tuple[int, int]:
 
 
 def _cleaned(mol: Chem.Mol, clean: bool) -> Chem.Mol:
-    """*mol* cleaned up, its salts stripped and its charges neutralised, or *mol* itself."""
+    """*mol* cleaned up, its salts stripped and its charges neutralized, or *mol* itself."""
     if not clean:
         return mol
     try:
@@ -334,7 +334,7 @@ def _mol(cell: Cell) -> Chem.Mol | None:
 def prepare(reagent_id: str, mol: Chem.Mol, *, clean: bool = True) -> Prepared:
     """*mol* as substituent fragments, one per site. *mol* is never changed.
 
-    With *clean*, the reagent is cleaned up, its salts stripped and its charges neutralised
+    With *clean*, the reagent is cleaned up, its salts stripped and its charges neutralized
     first, so a hydrochloride is prepared like its free base.
     """
     text = smiles_of(mol)
@@ -374,7 +374,7 @@ def prepare_cells(
 ) -> PreparedRows:
     """Prepare every cell.
 
-    If *cancel* is set, raises :class:`~chemsuite.core.jobs.Cancelled` whose ``partial`` holds
+    If *cancel* is set, raises :class:`~chemsuite.core.jobs.Canceled` whose ``partial`` holds
     the rows finished so far (the first rows, in order), or None if none were.
     """
     if reagent_id not in _BY_ID:
@@ -388,8 +388,8 @@ def prepare_cells(
             out.extend(part)
             if progress is not None:
                 progress(len(out), total)
-    except Cancelled:
-        raise Cancelled(out if len(out) else None) from None
+    except Canceled:
+        raise Canceled(out if len(out) else None) from None
     return out
 
 

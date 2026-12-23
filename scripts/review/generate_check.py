@@ -39,7 +39,7 @@ What a pass looks like (REINVENT 4.9.34, WSL + CUDA, 2026-12-01):
     probe: ok=True 'REINVENT 4.9.34 … using PyTorch 2.13.0+cu126.' (8.9 s)
     analogs: 14 molecules in 7.0 s   rgroups: 20 in 4.5 s
     linker:  18 molecules in 4.5 s   denovo:  17 in 4.3 s
-    cancel: Cancelled after 12.2 s, kept 0 (the CSV is written only when a run ends)
+    cancel: Canceled after 12.2 s, kept 0 (the CSV is written only when a run ends)
 
 Fewer molecules than asked for is normal: REINVENT dedupes after sampling.
 """
@@ -89,7 +89,7 @@ from chemsuite.apps.table.generate.stage import (
 )
 from chemsuite.apps.table.generate.stage import render_toml as render_learning
 from chemsuite.apps.table.generate.tune import TuneOptions
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 #: the seeds phase 0 sampled from, in REINVENT's own markup
 SEEDS: dict[str, list[str]] = {
@@ -206,7 +206,7 @@ def check(found: Interpreter, priors: Path, root: Path, args: argparse.Namespace
             say(f"    FAILED: nothing generated. The log ended: {lines[-5:]}")
             failed += 1
 
-    failed += cancelled_run(found, priors, root / "cancel")
+    failed += canceled_run(found, priors, root / "cancel")
     if args.tune:
         failed += tuning_run(found, priors, root / "tune", args.epochs)
     if args.rl:
@@ -293,7 +293,7 @@ def sampled_from_model(
     return 0 if made.count else 1
 
 
-def cancelled_run(found: Interpreter, priors: Path, folder: Path) -> int:
+def canceled_run(found: Interpreter, priors: Path, folder: Path) -> int:
     """A cancel ends the run cleanly. It keeps nothing, and that is the documented behavior:
     REINVENT opens its output file once sampling has finished."""
     options = SampleOptions(generator="denovo", per_input=CANCEL_WANTED)
@@ -302,9 +302,9 @@ def cancelled_run(found: Interpreter, priors: Path, folder: Path) -> int:
     start = time.monotonic()
     try:
         made = sample(found, folder, options, [], priors, cancel=cancel)
-    except Cancelled as stopped:
+    except Canceled as stopped:
         kept = getattr(stopped.partial, "count", None)
-        say(f"cancel: Cancelled after {time.monotonic() - start:.1f} s, kept {kept}")
+        say(f"cancel: Canceled after {time.monotonic() - start:.1f} s, kept {kept}")
         return 0
     say(
         f"cancel: FAILED — the run finished before the cancel landed ({made.count} molecules). "

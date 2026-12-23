@@ -14,10 +14,10 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""A prepared structure minimised by the OpenMM worker, and what came of it.
+"""A prepared structure minimized by the OpenMM worker, and what came of it.
 
-:func:`minimise` charges the small molecules (once: a spec that has its charges keeps them),
-runs the staged protocol of :class:`~.spec.MinimiseSpec` and measures the result
+:func:`minimize` charges the small molecules (once: a spec that has its charges keeps them),
+runs the staged protocol of :class:`~.spec.MinimizeSpec` and measures the result
 (:func:`measure`): how far the deposited heavy atoms moved (overall, in the pocket, the
 ligand), the closest contact before and after, the residues that moved most and where the
 largest force is left. Heavy atoms Prepare built (``Prepared.built``) are free to move and are
@@ -34,13 +34,13 @@ from scipy.spatial import cKDTree
 
 from chemsuite.apps.viewer.prepare.hydrogens import METAL_CONTACT, SOFT_METALS
 from chemsuite.apps.viewer.structure.model import Structure
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 from . import build, spec
-from .analyse import POCKET
-from .result import Contact, MinimiseResult
-from .runner import Minimised, Progress, Simulator
-from .spec import DIVERGED, ForceFieldSpec, MinimiseSpec, SystemSpec
+from .analyze import POCKET
+from .result import Contact, MinimizeResult
+from .runner import Minimized, Progress, Simulator
+from .spec import DIVERGED, ForceFieldSpec, MinimizeSpec, SystemSpec
 
 CONTACT_SEARCH = 4.0  # Å: contacts are looked for this far out
 MOVED_MOST = 5  # residues listed as moving most
@@ -51,15 +51,15 @@ METAL_SHELL = 6.0
 @dataclass(frozen=True)
 class Done:
     system: SystemSpec  # with its charges, to be kept with the document and reused
-    result: MinimiseResult
+    result: MinimizeResult
 
 
-def minimise(
+def minimize(
     worker: Simulator,
     s: Structure,
     system: SystemSpec,
     forcefield: ForceFieldSpec | None = None,
-    protocol: MinimiseSpec | None = None,
+    protocol: MinimizeSpec | None = None,
     *,
     built: Iterable[int] = (),
     model: int = 0,
@@ -67,31 +67,31 @@ def minimise(
     progress: Progress | None = None,
     cancel: CancelToken | None = None,
 ) -> Done:
-    """*s*'s *model* minimised as *system* (from :func:`.build.system_spec`). *built* are the
-    uids Prepare built, free to move. Cancelling stops the worker between iterations and
-    raises :class:`Cancelled` carrying the :class:`Done` it got to, or None before it began."""
+    """*s*'s *model* minimized as *system* (from :func:`.build.system_spec`). *built* are the
+    uids Prepare built, free to move. Canceling stops the worker between iterations and
+    raises :class:`Canceled` carrying the :class:`Done` it got to, or None before it began."""
     forcefield = forcefield or ForceFieldSpec()
-    protocol = protocol or MinimiseSpec()
+    protocol = protocol or MinimizeSpec()
     versions = tuple(sorted(worker.hello(cancel=cancel).versions.items()))
     charged = worker.charges(system, forcefield, cancel=cancel)
     start = build.positions(s, charged, model)
     free = free_atoms(charged, built)
     try:
-        done = worker.minimise(charged, forcefield, start, protocol, platform=platform,
+        done = worker.minimize(charged, forcefield, start, protocol, platform=platform,
                                free=free.nonzero()[0].tolist(),
                                contacts=metal_contacts(charged, start, free),
                                kept_out=metal_shell(charged, start, free),
                                progress=progress, cancel=cancel)  # fmt: skip
-    except Cancelled as stopped:
+    except Canceled as stopped:
         partial = stopped.partial
-        if not isinstance(partial, Minimised):
+        if not isinstance(partial, Minimized):
             raise
-        raise Cancelled(Done(charged, measure(charged, start, partial, free, versions))) from None
+        raise Canceled(Done(charged, measure(charged, start, partial, free, versions))) from None
     diverged(charged, done)
     return Done(charged, measure(charged, start, done, free, versions))
 
 
-def diverged(system: SystemSpec, done: Minimised) -> None:
+def diverged(system: SystemSpec, done: Minimized) -> None:
     """Raise :class:`~.build.BuildError` naming the residue where *done* diverged: an energy
     that is not a number, or a force left above :data:`DIVERGED`. A polar hydrogen (no
     van der Waals radius in Amber) between two oxygens that start under about 1.8 Å apart falls
@@ -153,11 +153,11 @@ def metal_shell(system: SystemSpec, xyz: np.ndarray, free: np.ndarray) -> list[t
 def measure(
     system: SystemSpec,
     start: np.ndarray,
-    done: Minimised,
+    done: Minimized,
     free: np.ndarray,
     versions: tuple[tuple[str, str], ...] = (),
-) -> MinimiseResult:
-    """The result of a minimisation of *system* from *start* (Å, the spec's order), with the
+) -> MinimizeResult:
+    """The result of a minimization of *system* from *start* (Å, the spec's order), with the
     *free* atoms (a mask) left out of the RMSDs."""
     end = done.xyz
     residue_of = np.array(system.residue_of())
@@ -174,7 +174,7 @@ def measure(
     np.maximum.at(worst, residue_of[held], moved[held])
     order = np.argsort(-worst, kind="stable")[:MOVED_MOST]
     labels = [r.label for r in system.residues]
-    return MinimiseResult(
+    return MinimizeResult(
         digest=system.digest(),
         uid=system.uid,
         xyz=tuple((float(x), float(y), float(z)) for x, y, z in end),
@@ -207,22 +207,22 @@ def atom_label(system: SystemSpec, i: int) -> str:
 
 def closest_contact(system: SystemSpec, xyz: np.ndarray) -> Contact | None:
     """The closest two heavy atoms of different residues, neither an ion, that are not bonded
-    and share no bonded neighbour (an amide O and the next N sit 2.25 Å apart); None when no
+    and share no bonded neighbor (an amide O and the next N sit 2.25 Å apart); None when no
     two come within :data:`CONTACT_SEARCH`."""
     residue_of = np.array(system.residue_of())
     kinds = np.array([r.kind for r in system.residues])
     atoms = np.flatnonzero((np.array(system.element) != 1) & (kinds[residue_of] != spec.ION))
     if len(atoms) < 2:
         return None
-    neighbours: list[set[int]] = [set() for _ in range(system.n_atoms)]
+    neighbors: list[set[int]] = [set() for _ in range(system.n_atoms)]
     for i, j, _order in system.bonds:
-        neighbours[i].add(j)
-        neighbours[j].add(i)
+        neighbors[i].add(j)
+        neighbors[j].add(i)
     pairs = atoms[cKDTree(xyz[atoms]).query_pairs(CONTACT_SEARCH, output_type="ndarray")]
     pairs = pairs[residue_of[pairs[:, 0]] != residue_of[pairs[:, 1]]]
     distance = np.linalg.norm(xyz[pairs[:, 0]] - xyz[pairs[:, 1]], axis=1)
     for k in np.argsort(distance, kind="stable").tolist():
         i, j = int(pairs[k, 0]), int(pairs[k, 1])
-        if j not in neighbours[i] and not neighbours[i] & neighbours[j]:
+        if j not in neighbors[i] and not neighbors[i] & neighbors[j]:
             return Contact(atom_label(system, i), atom_label(system, j), float(distance[k]))
     return None

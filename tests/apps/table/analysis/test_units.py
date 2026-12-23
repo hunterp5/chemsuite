@@ -83,7 +83,7 @@ def test_molecular_weights_of_structure_cells() -> None:
 
 def test_cancel_keeps_the_rows_already_converted(monkeypatch) -> None:
     from chemsuite.apps.table.analysis import units
-    from chemsuite.core.jobs import Cancelled, CancelToken
+    from chemsuite.core.jobs import Canceled, CancelToken
 
     monkeypatch.setattr(units, "CHUNK_ROWS", 2)
     token = CancelToken()
@@ -92,7 +92,7 @@ def test_cancel_keeps_the_rows_already_converted(monkeypatch) -> None:
         if done == 2:
             token.cancel()
 
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         units.convert_rows([1, 2, 3, 4, 5], ["µM"] * 5, "nM", progress=progress, cancel=token)
     np.testing.assert_allclose(stopped.value.partial.values, [1000.0, 2000.0])
     done = units.convert_rows([1, ">2"], ["nM", "mg/mL"], "nM", ["", "CCO"])

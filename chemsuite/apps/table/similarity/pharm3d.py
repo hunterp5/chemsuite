@@ -46,7 +46,7 @@ from chemsuite.chem.conformers.energies import delta_of
 from chemsuite.chem.pharmacophore import match as matching
 from chemsuite.chem.pharmacophore import perceive
 from chemsuite.chem.pharmacophore.model import Hypothesis
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import smiles_of
 
@@ -197,7 +197,7 @@ def score(
     """Every cell screened against *hypothesis*, in order.
 
     With *asset_id* each hit keeps its aligned pose, naming that asset. On cancel, raises
-    ``Cancelled`` whose partial is the hits of the cells finished so far (the rows a chemist
+    ``Canceled`` whose partial is the hits of the cells finished so far (the rows a chemist
     already paid for), or None if none were.
     """
     check_hypothesis(hypothesis)
@@ -213,8 +213,8 @@ def score(
     try:
         for part in ordered_map(score_chunk, chunks, executor, cancel=cancel, finished=finished):
             hits.extend(part)
-    except Cancelled:
-        raise Cancelled(hits or None) from None
+    except Canceled:
+        raise Canceled(hits or None) from None
     return hits
 
 

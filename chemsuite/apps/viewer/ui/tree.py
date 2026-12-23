@@ -292,8 +292,8 @@ class StructureTree(QTreeWidget):
         item.setFont(0, font)
         item.setBackground(0, QBrush(fill) if every else QBrush())
         left_out = _is_part(item) and item.checkState(0) == Qt.CheckState.Unchecked
-        grey = self.palette().color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text)
-        item.setForeground(0, QBrush(ink) if every else QBrush(grey) if left_out else QBrush())
+        gray = self.palette().color(QPalette.ColorGroup.Disabled, QPalette.ColorRole.Text)
+        item.setForeground(0, QBrush(ink) if every else QBrush(gray) if left_out else QBrush())
 
     def _chosen(self, item: QTreeWidgetItem) -> np.ndarray:
         """Of the atoms a protein or part stands for, which are selected."""
@@ -324,7 +324,7 @@ class StructureTree(QTreeWidget):
 
     def _fill(self, top: QTreeWidgetItem, protein: str, structure: Structure) -> None:
         kinds = structure.res_kind
-        # residues modelled at one place (microheterogeneity) count once
+        # residues modeled at one place (microheterogeneity) count once
         first = structure.altloc_group == np.arange(structure.n_residues)
         for c in range(structure.n_chains):
             span = structure.residues_of(c)
@@ -538,7 +538,7 @@ class StructureTree(QTreeWidget):
                 if d.id == protein or (d.visible and d.selected.any())]  # fmt: skip
 
     def ask_name(self, title: str, text: str) -> str | None:
-        """A name typed in a prompt; None when cancelled."""
+        """A name typed in a prompt; None when canceled."""
         name, ok = QInputDialog.getText(self, title, "Name:", text=text)
         return name.strip() if ok and name.strip() else None
 
@@ -731,7 +731,7 @@ class StructureTree(QTreeWidget):
     def changeEvent(self, event) -> None:
         super().changeEvent(event)
         if event.type() == QEvent.Type.PaletteChange:
-            self.show_selection()  # the highlight's colours, light or dark
+            self.show_selection()  # the highlight's colors, light or dark
             if self.annotations is not None:
                 self.annotations.refresh()  # a domain's swatch is in the text's color
 

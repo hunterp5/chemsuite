@@ -53,8 +53,8 @@ from pathlib import Path  # noqa: E402
 import numpy as np  # noqa: E402
 from rdkit import Chem, RDLogger  # noqa: E402
 
-from chemsuite.chem.ionisation.profile import prepare  # noqa: E402
-from chemsuite.chem.ionisation.unipka import conformers, microstates, model, ranges, thermo  # noqa: E402
+from chemsuite.chem.ionization.profile import prepare  # noqa: E402
+from chemsuite.chem.ionization.unipka import conformers, microstates, model, ranges, thermo  # noqa: E402
 
 SETS = ("novartis_acid", "novartis_base", "sampl6", "sampl7", "sampl8")
 N_CONFORMERS = conformers.N_3D + 1  # the 2D layout last

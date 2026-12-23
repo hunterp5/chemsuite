@@ -83,11 +83,11 @@ def test_the_first_alternate_location_can_be_kept(lysozyme) -> None:
     highest = pipeline.default_altlocs(lysozyme)
     assert set(first) == set(highest) and set(first.values()) == {"A"}
     assert highest[r] == "B"
-    kept = pipeline.prepare(lysozyme, _replace(altloc=pipeline.FIRST, optimise=False)).structure
+    kept = pipeline.prepare(lysozyme, _replace(altloc=pipeline.FIRST, optimize=False)).structure
     chosen = lysozyme.uid[(lysozyme.residue_of == r) & (lysozyme.altloc == "A")]
     assert set(chosen.tolist()) <= set(kept.uid.tolist())
     # and Inspect lists the first as the one kept
-    found = review.survey("T4L", lysozyme, _replace(altloc=pipeline.FIRST, optimise=False))
+    found = review.survey("T4L", lysozyme, _replace(altloc=pipeline.FIRST, optimize=False))
     line = next(c for c in found.choices if c.kind == review.ALTLOC and c.residue == r)
     assert line.states[line.chosen].label == "A"
 

@@ -32,7 +32,7 @@ from chemsuite.apps.viewer.prepare import (
     solve,
     templates,
 )
-from chemsuite.chem.ionisation.unipka import microstates
+from chemsuite.chem.ionization.unipka import microstates
 from tests.apps.viewer.conftest import load
 from tests.apps.viewer.prepare.test_hydrogens import _on
 

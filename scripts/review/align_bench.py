@@ -16,7 +16,7 @@
 """Alignment A0: MSA accuracy and speed against MAFFT, FAMSA and MUSCLE (docs/ALIGN_PLAN.md).
 
 Everything lives under ``samples/align/`` (local data, never committed: the sets state no
-licence, so they are used for measuring only):
+license, so they are used for measuring only):
 
 - ``download/bench.tar.gz`` and ``bench/bench1.0/<set>/{in,ref,info,qscore}``: drive5's
   collection (BAliBASE 3, its structural subset BALIS, PREFAB 4, SABRE, OXBENCH), FASTA with

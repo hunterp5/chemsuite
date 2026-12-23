@@ -18,7 +18,7 @@
 The method follows the papers:
 
 - Naveja, J. J., Vogt, M., Stumpfe, D., Medina-Franco, J. L. and Bajorath, J. (2019).
-  "Systematic extraction of analogue series from large compound collections using a new
+  "Systematic extraction of analog series from large compound collections using a new
   computational compound–core relationship method." *ACS Omega* 4, 1027–1032 (the
   compound–core relationship, CCR); and Naveja, J. J. et al. (2019). "A general approach for
   retrosynthetic molecular core analysis." *J. Cheminf.* 11, 61.
@@ -270,7 +270,7 @@ def constellation(
     return Constellation(cores, members, heavy, series, series_size, edges, compounds)
 
 
-def summarise(con: Constellation, values: np.ndarray, how: str = "mean") -> np.ndarray:
+def summarize(con: Constellation, values: np.ndarray, how: str = "mean") -> np.ndarray:
     """One number per core from its compounds' *values* (NaN: none of them has one)."""
     if how not in SUMMARIES:
         raise ValueError(f"unknown summary {how!r}")

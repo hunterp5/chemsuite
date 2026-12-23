@@ -36,16 +36,16 @@ from rdkit.Geometry import Point3D
 
 from chemsuite.apps.viewer.chem.poses import from_mol
 from chemsuite.apps.viewer.simulate import build, spec
-from chemsuite.apps.viewer.simulate.analyse import motion
+from chemsuite.apps.viewer.simulate.analyze import motion
 from chemsuite.apps.viewer.simulate.build import BuildError
 from chemsuite.apps.viewer.simulate.config import Interpreter
 from chemsuite.apps.viewer.simulate.dynamics import C1264, MODEL, PLAIN, REFUSE, RESTRAIN, MdSpec
-from chemsuite.apps.viewer.simulate.minimise import free_atoms, measure
+from chemsuite.apps.viewer.simulate.minimize import free_atoms, measure
 from chemsuite.apps.viewer.simulate.runner import Simulator
 from chemsuite.apps.viewer.simulate.solvate import SolvationSpec
-from chemsuite.apps.viewer.simulate.spec import ForceFieldSpec, MinimiseSpec, Stage, edges
+from chemsuite.apps.viewer.simulate.spec import ForceFieldSpec, MinimizeSpec, Stage, edges
 from chemsuite.apps.viewer.simulate.trajectory import frames, read_header
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 from .test_build import _without
 
@@ -55,7 +55,7 @@ pytestmark = [
     pytest.mark.skipif(not PYTHON, reason="CHEMSUITE_OPENMM_PYTHON names no OpenMM interpreter"),
 ]
 #: a short protocol, so the tests are quick: the stages of the real one, few iterations each
-QUICK = MinimiseSpec(max_iterations=200)
+QUICK = MinimizeSpec(max_iterations=200)
 
 
 @pytest.fixture(scope="module")
@@ -113,15 +113,15 @@ def test_a_charge_the_force_field_disagrees_with_blocks_the_build(worker, comple
 @pytest.mark.parametrize("solvent", [spec.GBN2, spec.VACUUM])
 @pytest.mark.parametrize("waters", ["all", "none"])
 def test_the_force_fields_the_dialogs_offer_build(worker, protein, solvent, waters) -> None:
-    """The choices of Prepare's and Minimise…'s settings: each protein force field with its
+    """The choices of Prepare's and Minimize…'s settings: each protein force field with its
     water model, in implicit solvent or none, with the crystal waters kept or not. OPC's
     fourth site is not placed yet, so ff19SB is offered only without waters
-    (``MinimiseSettings.problem``)."""
+    (``MinimizeSettings.problem``)."""
     from .conftest import _prepared
 
     s, states = _without(_prepared("3htb.cif.gz", waters), ("PO4", "BME"))
     assert (s.res_name == "HOH").any() == (waters == "all")
-    settings = spec.MinimiseSettings(protein=protein, solvent=solvent)
+    settings = spec.MinimizeSettings(protein=protein, solvent=solvent)
     forcefield = settings.forcefield()
     charged = worker.charges(build.system_spec(s, states), forcefield)
     problem = settings.problem(has_waters=waters == "all")
@@ -147,7 +147,7 @@ def _alone(smiles: str, name: str) -> spec.SystemSpec:
 def test_a_molecule_openff_cannot_take_is_a_problem_named_by_its_residue(worker) -> None:
     """5VG1's peroxide (Sage has no O-O bond) and a heme's iron (NAGL charges no metal) were
     tracebacks from OpenFF; each is the molecule's problem."""
-    forcefield = spec.MinimiseSettings().forcefield()
+    forcefield = spec.MinimizeSettings().forcefield()
     peroxide = worker.charges(_alone("[O-][O-]", "PER"), forcefield)
     with pytest.raises(build.BuildError, match="PER 1: .* has no parameters for it"):
         worker.build(peroxide, forcefield)
@@ -160,16 +160,16 @@ def test_phosphorylated_residues_build_with_amber_phosaa(worker, kinase, protein
     """PKA's TPO 197 and SEP 338, dianions, with each protein force field's phosaa."""
     system = build.system_spec(*_without(kinase, ("ATP",)))
     assert {"TPO", "SEP"} <= {r.name for r in system.residues}
-    forcefield = spec.MinimiseSettings(protein=protein).forcefield()
+    forcefield = spec.MinimizeSettings(protein=protein).forcefield()
     assert worker.build(system, forcefield) == system.n_atoms
 
 
-def test_minimising_moves_hydrogens_first_and_holds_heavy_atoms_near(worker, complex_) -> None:
+def test_minimizing_moves_hydrogens_first_and_holds_heavy_atoms_near(worker, complex_) -> None:
     s, system = complex_
     charged = worker.charges(system, ForceFieldSpec())
     xyz = build.positions(s, charged)
     events = []
-    done = worker.minimise(charged, ForceFieldSpec(), xyz, QUICK, platform="CPU",
+    done = worker.minimize(charged, ForceFieldSpec(), xyz, QUICK, platform="CPU",
                            progress=lambda *e: events.append(e))  # fmt: skip
     assert [r.name for r in done.stages] == [s.name for s in QUICK.stages] and not done.stopped
     assert done.energy_after < done.energy_before
@@ -186,17 +186,17 @@ def test_a_hydrogens_only_stage_leaves_every_heavy_atom_where_it_was(worker, com
     s, system = complex_
     charged = worker.charges(system, ForceFieldSpec())
     xyz = build.positions(s, charged)
-    only = MinimiseSpec(stages=(Stage("Hydrogens", spec.HYDROGENS),), max_iterations=100)
-    done = worker.minimise(charged, ForceFieldSpec(), xyz, only, platform="CPU")
+    only = MinimizeSpec(stages=(Stage("Hydrogens", spec.HYDROGENS),), max_iterations=100)
+    done = worker.minimize(charged, ForceFieldSpec(), xyz, only, platform="CPU")
     heavy = np.array(charged.element) != 1
     assert np.abs(done.xyz[heavy] - xyz[heavy]).max() < 1e-4
 
 
-def test_a_cancelled_minimisation_stops_and_says_where_it_got(worker, complex_) -> None:
+def test_a_canceled_minimization_stops_and_says_where_it_got(worker, complex_) -> None:
     s, system = complex_
     charged = worker.charges(system, ForceFieldSpec())
     cancel = CancelToken()
-    long = MinimiseSpec(tolerance=0.001, max_iterations=0)  # would run a long while
+    long = MinimizeSpec(tolerance=0.001, max_iterations=0)  # would run a long while
     seen = threading.Event()
 
     def progress(stage: str, iteration: int, energy: float) -> None:
@@ -204,8 +204,8 @@ def test_a_cancelled_minimisation_stops_and_says_where_it_got(worker, complex_) 
             seen.set()
             cancel.cancel()
 
-    with pytest.raises(Cancelled) as raised:
-        worker.minimise(charged, ForceFieldSpec(), build.positions(s, charged), long,
+    with pytest.raises(Canceled) as raised:
+        worker.minimize(charged, ForceFieldSpec(), build.positions(s, charged), long,
                         platform="CPU", progress=progress, cancel=cancel)  # fmt: skip
     assert seen.is_set() and worker.alive  # stopped, not killed: the worker stays warm
     partial = raised.value.partial
@@ -218,7 +218,7 @@ def test_built_atoms_go_free_and_the_worker_measures_as_the_app_does(worker, lys
     charged = worker.charges(build.system_spec(s, states), ForceFieldSpec())
     xyz = build.positions(s, charged)
     free = free_atoms(charged, lysozyme.built)
-    done = worker.minimise(charged, ForceFieldSpec(), xyz, QUICK, platform="CPU",
+    done = worker.minimize(charged, ForceFieldSpec(), xyz, QUICK, platform="CPU",
                            free=np.flatnonzero(free).tolist())  # fmt: skip
     found = measure(charged, xyz, done, free)
     assert done.rmsd == pytest.approx(found.rmsd, abs=1e-3) and found.rmsd < 0.3
@@ -229,9 +229,9 @@ def test_the_last_stage_is_tightened_while_the_heavy_atoms_end_too_far(worker, c
     s, system = complex_
     charged = worker.charges(system, ForceFieldSpec())
     xyz = build.positions(s, charged)
-    once = worker.minimise(charged, ForceFieldSpec(), xyz,
+    once = worker.minimize(charged, ForceFieldSpec(), xyz,
                            replace(QUICK, rmsd_limit=0.01, tighten=0), platform="CPU")  # fmt: skip
-    tight = worker.minimise(charged, ForceFieldSpec(), xyz,
+    tight = worker.minimize(charged, ForceFieldSpec(), xyz,
                             replace(QUICK, rmsd_limit=0.01, tighten=2), platform="CPU")  # fmt: skip
     assert [r.name for r in tight.stages][-2:] == ["Complex, restraints x2",
                                                    "Complex, restraints x4"]  # fmt: skip
@@ -366,7 +366,7 @@ def test_the_chemists_restraints_hold_across_the_box_and_within_their_tolerance(
     assert found["short"] == pytest.approx(0.5 * k * 0.1**2, rel=1e-6)
 
 
-def test_solvation_boxes_the_complex_and_neutralises_it(worker, lysozyme) -> None:
+def test_solvation_boxes_the_complex_and_neutralizes_it(worker, lysozyme) -> None:
     s, states = _without(lysozyme, ("PO4", "BME"))
     ff = ForceFieldSpec(protein=spec.FF14SB, water="tip3p", solvent=spec.EXPLICIT)
     charged = worker.charges(build.system_spec(s, states), ff)

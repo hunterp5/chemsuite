@@ -100,7 +100,7 @@ modules with small hooks in `panel.py`, `controls.py` and `scene3d.py`.
 - Measuring dihedrals: `chem/molview/measure.py`.
 - The MMFF/UFF fallback pattern: `chem/conformers/etkdg.py`.
 - The dialog kit: `ui/widgets/dialogs/kit.py`. The tool pattern follows `apps/table/tools/conformers/`.
-- Pinning shipped data: `chem/ionisation/unipka/weights.py`.
+- Pinning shipped data: `chem/ionization/unipka/weights.py`.
 
 ## Phases
 

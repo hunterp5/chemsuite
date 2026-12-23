@@ -74,7 +74,7 @@ class _Row:
     label: str
     sequence: ChainSequence | KindRow
     letters: Sequence[str]  # what each position shows: a letter, or a residue name
-    numbers: np.ndarray  # author residue number at each modelled position
+    numbers: np.ndarray  # author residue number at each modeled position
     kind: int = POLYMER
     span: int = field(default=1)  # letters' room per position
     scores: np.ndarray | None = None  # the conservation row's: each column's, 0 to 1
@@ -173,7 +173,7 @@ class SequenceStrip(QWidget):
             for sequence in chains:
                 chain = structure.chain_label(sequence.chain)
                 numbers = np.where(
-                    sequence.modelled, structure.res_seq[np.maximum(sequence.residue_at, 0)], 0
+                    sequence.modeled, structure.res_seq[np.maximum(sequence.residue_at, 0)], 0
                 )
                 rows.append(_Row(shown.id, f"{shown.name} {chain}", sequence,
                                  sequence.letters, numbers))  # fmt: skip

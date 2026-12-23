@@ -112,7 +112,7 @@ def pruned(mol: Chem.Mol) -> Chem.Mol:
     for i in sorted((i for i, k in enumerate(keep) if not k), reverse=True):
         edited.RemoveAtom(i)
     out = edited.GetMol()
-    # as GetScaffoldForMol finishes: no sanitising, so aromatic flags stay as they were
+    # as GetScaffoldForMol finishes: no sanitizing, so aromatic flags stay as they were
     out.ClearComputedProps()
     out.UpdatePropertyCache(strict=False)
     Chem.GetSymmSSSR(out)
@@ -121,7 +121,7 @@ def pruned(mol: Chem.Mol) -> Chem.Mol:
 
 def _rings_and_linkers(mol: Chem.Mol) -> list[bool]:
     """Per atom, whether it is in a ring or on a path between rings: side chains are
-    stripped from their ends, an atom outside the rings left with one neighbour at a time."""
+    stripped from their ends, an atom outside the rings left with one neighbor at a time."""
     ring = mol.GetRingInfo()
     keep = [True] * mol.GetNumAtoms()
     degree = [atom.GetDegree() for atom in mol.GetAtoms()]
@@ -133,8 +133,8 @@ def _rings_and_linkers(mol: Chem.Mol) -> list[bool]:
             if keep[i] and degree[i] <= 1 and not ring.NumAtomRings(i):
                 keep[i] = False
                 changed = True
-                for neighbour in atom.GetNeighbors():
-                    degree[neighbour.GetIdx()] -= 1
+                for neighbor in atom.GetNeighbors():
+                    degree[neighbor.GetIdx()] -= 1
     return keep
 
 

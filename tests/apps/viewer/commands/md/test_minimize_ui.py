@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Minimising in the workbench: Prepare's Minimise and Structure ▸ Minimise…, each result kept
+"""Minimizing in the workbench: Prepare's Minimize and Structure ▸ Minimize…, each result kept
 as a new protein, run here on the fake OpenMM worker."""
 
 from __future__ import annotations
@@ -26,14 +26,14 @@ import numpy as np
 import pytest
 
 from chemsuite.apps.viewer.commands import tool
-from chemsuite.apps.viewer.commands.md import minimise
-from chemsuite.apps.viewer.commands.md.minimise_dialog import MinimiseDialog
-from chemsuite.apps.viewer.commands.md.minimise_options import MinimiseFields
+from chemsuite.apps.viewer.commands.md import minimize
+from chemsuite.apps.viewer.commands.md.minimize_dialog import MinimizeDialog
+from chemsuite.apps.viewer.commands.md.minimize_options import MinimizeFields
 from chemsuite.apps.viewer.commands.prepare import prepare_dialog
 from chemsuite.apps.viewer.prepare import pipeline
 from chemsuite.apps.viewer.simulate import runner
 from chemsuite.apps.viewer.simulate.config import Interpreter
-from chemsuite.apps.viewer.simulate.spec import FF19SB, VACUUM, MinimiseSettings
+from chemsuite.apps.viewer.simulate.spec import FF19SB, VACUUM, MinimizeSettings
 from chemsuite.apps.viewer.structure import edit, groups, store
 from chemsuite.apps.viewer.ui.report import TOOL_ID as REPORT_ID
 from chemsuite.apps.viewer.ui.report import PrepareReportPanel
@@ -59,8 +59,8 @@ def fake(monkeypatch):
     worker = runner.Simulator(Interpreter(sys.executable))
     worker.command = [sys.executable, "-I", "-c", FAKE]
     worker.env = None
-    monkeypatch.setattr(minimise, "ready", lambda: "")
-    monkeypatch.setattr(minimise, "simulator", lambda: worker)
+    monkeypatch.setattr(minimize, "ready", lambda: "")
+    monkeypatch.setattr(minimize, "simulator", lambda: worker)
     yield worker
     worker.close()
 
@@ -81,9 +81,9 @@ def wait(qtbot, job) -> None:
     qtbot.waitUntil(lambda: not job.running, timeout=120_000)
 
 
-def prepare(window, qtbot, minimising: MinimiseSettings | None = None) -> None:
+def prepare(window, qtbot, minimizing: MinimizeSettings | None = None) -> None:
     ctx = viewer_context(window)
-    wait(qtbot, prepare_dialog.prepare_protein(ctx, "1CRN", pipeline.Options(), minimising))
+    wait(qtbot, prepare_dialog.prepare_protein(ctx, "1CRN", pipeline.Options(), minimizing))
 
 
 def shown(window, protein: str) -> bool:
@@ -92,43 +92,43 @@ def shown(window, protein: str) -> bool:
     return display.visible
 
 
-def test_minimise_is_in_the_viewers_structure_menu(opened) -> None:
+def test_minimize_is_in_the_viewers_structure_menu(opened) -> None:
     panel = viewer_context(opened).find_panel("protein")
     menu = next(a.menu() for a in panel.menu_bar.actions() if a.text() == "Structure")
     menu.aboutToShow.emit()
     action = next(a for a in menu.actions() if a.text() == "Minimize…")
     assert action.isEnabled()
     action.trigger()
-    dialog = next(d for d in panel.window().findChildren(MinimiseDialog))
+    dialog = next(d for d in panel.window().findChildren(MinimizeDialog))
     assert dialog.protein.currentData() == "1CRN"
     dialog.close()
 
 
-def test_without_openmm_minimise_cannot_be_ticked_or_run(opened, monkeypatch) -> None:
-    monkeypatch.setattr(minimise, "ready", lambda: "OpenMM is not set up")
+def test_without_openmm_minimize_cannot_be_ticked_or_run(opened, monkeypatch) -> None:
+    monkeypatch.setattr(minimize, "ready", lambda: "OpenMM is not set up")
     ctx = viewer_context(opened)
     dialog = prepare_dialog.PrepareDialog(ctx)
-    assert not dialog.minimise.isEnabled() and not dialog.minimise.isChecked()
-    assert dialog.minimise_settings() is None
-    assert minimise.problem(ctx, "1CRN", MinimiseSettings()) == "OpenMM is not set up"
+    assert not dialog.minimize.isEnabled() and not dialog.minimize.isChecked()
+    assert dialog.minimize_settings() is None
+    assert minimize.problem(ctx, "1CRN", MinimizeSettings()) == "OpenMM is not set up"
     dialog.close()
 
 
-def test_minimise_is_ticked_by_default_when_openmm_is_set_up(opened, fake) -> None:
+def test_minimize_is_ticked_by_default_when_openmm_is_set_up(opened, fake) -> None:
     dialog = prepare_dialog.PrepareDialog(viewer_context(opened))
-    assert dialog.minimise.isEnabled() and dialog.minimise.isChecked()
-    assert dialog.minimise_settings() == minimise.last_settings()
+    assert dialog.minimize.isEnabled() and dialog.minimize.isChecked()
+    assert dialog.minimize_settings() == minimize.last_settings()
     dialog.close()
 
 
-def test_minimise_needs_a_full_repair(opened, fake) -> None:
+def test_minimize_needs_a_full_repair(opened, fake) -> None:
     dialog = prepare_dialog.PrepareDialog(viewer_context(opened))
-    assert dialog.minimise.isEnabled()
-    dialog.minimise.setChecked(True)
-    assert dialog.minimise_settings() == minimise.last_settings()
+    assert dialog.minimize.isEnabled()
+    dialog.minimize.setChecked(True)
+    assert dialog.minimize_settings() == minimize.last_settings()
     dialog.fields.caps.setChecked(False)
-    assert not dialog.minimise.isEnabled() and dialog.minimise_settings() is None
-    assert "Cap Ends" in dialog.minimise.toolTip()
+    assert not dialog.minimize.isEnabled() and dialog.minimize_settings() is None
+    assert "Cap Ends" in dialog.minimize.toolTip()
     dialog.close()
 
 
@@ -137,36 +137,36 @@ def test_the_fields_give_the_settings_they_were_given(qtbot) -> None:
 
     dialog = ToolDialog(None, "Test")
     qtbot.addWidget(dialog)
-    settings = MinimiseSettings(FF19SB, VACUUM, 2.0, 0.45)
-    fields = MinimiseFields(dialog.section("Method"), settings)
+    settings = MinimizeSettings(FF19SB, VACUUM, 2.0, 0.45)
+    fields = MinimizeFields(dialog.section("Method"), settings)
     assert fields.settings() == settings
-    assert MinimiseFields(dialog.section("Other")).settings() == MinimiseSettings()
+    assert MinimizeFields(dialog.section("Other")).settings() == MinimizeSettings()
 
 
-def test_only_a_prepared_protein_is_minimised(opened, fake) -> None:
+def test_only_a_prepared_protein_is_minimized(opened, fake) -> None:
     ctx = viewer_context(opened)
-    assert minimise.problem(ctx, "1CRN", MinimiseSettings()) == "Prepare 1CRN first"
-    dialog = MinimiseDialog(ctx)
+    assert minimize.problem(ctx, "1CRN", MinimizeSettings()) == "Prepare 1CRN first"
+    dialog = MinimizeDialog(ctx)
     assert dialog.problem() == "Prepare 1CRN first"
-    assert minimise.minimise_protein(ctx, "1CRN", MinimiseSettings()) is None
+    assert minimize.minimize_protein(ctx, "1CRN", MinimizeSettings()) is None
     dialog.close()
 
 
-def test_prepare_and_minimise_adds_two_proteins_in_one_step(opened, qtbot, fake) -> None:
+def test_prepare_and_minimize_adds_two_proteins_in_one_step(opened, qtbot, fake) -> None:
     table = viewer_context(opened).store
     before = store.as_structure(table.assets["1CRN"].payload)
-    prepare(opened, qtbot, MinimiseSettings())
+    prepare(opened, qtbot, MinimizeSettings())
     assert list(table.assets) == ["1CRN", "1CRN-prep", "1CRN-min"]
     assert store.as_structure(table.assets["1CRN"].payload).n_atoms == before.n_atoms
-    assert minimise.stage_of(viewer_context(opened), "1CRN-min") == minimise.MINIMISED
-    assert table.assets["1CRN-min"].meta[minimise.DERIVED_FROM] == "1CRN-prep"
+    assert minimize.stage_of(viewer_context(opened), "1CRN-min") == minimize.MINIMIZED
+    assert table.assets["1CRN-min"].meta[minimize.DERIVED_FROM] == "1CRN-prep"
     # the newest copy is shown in place of the protein it came from
     assert not shown(opened, "1CRN") and not shown(opened, "1CRN-prep")
     assert shown(opened, "1CRN-min")
     workspace = tool.macromolecule_workspace(viewer_context(opened))
     record = workspace.prepared("1CRN-min")
-    assert record is not None and record.minimised is not None
-    assert record.minimised.source == "1CRN-prep"
+    assert record is not None and record.minimized is not None
+    assert record.minimized.source == "1CRN-prep"
     assert workspace.prepared("1CRN-prep") is not None
     panel = viewer_context(opened).find_panel(REPORT_ID)
     assert isinstance(panel, PrepareReportPanel) and panel.report.protein == "1CRN-min"
@@ -178,11 +178,11 @@ def test_prepare_and_minimise_adds_two_proteins_in_one_step(opened, qtbot, fake)
     assert list(table.assets) == ["1CRN"] and shown(opened, "1CRN")
 
 
-def test_a_report_line_of_a_minimised_copy_shows_where_its_residue_was(opened, qtbot, fake) -> None:
+def test_a_report_line_of_a_minimized_copy_shows_where_its_residue_was(opened, qtbot, fake) -> None:
     from chemsuite.apps.viewer.workspace.inspected import BEFORE
 
     ctx = viewer_context(opened)
-    prepare(opened, qtbot, MinimiseSettings())
+    prepare(opened, qtbot, MinimizeSettings())
     session = tool.macromolecule_workspace(ctx).session()
     prep, made = session.display("1CRN-prep"), session.display("1CRN-min")
     s = made.structure
@@ -194,14 +194,14 @@ def test_a_report_line_of_a_minimised_copy_shows_where_its_residue_was(opened, q
     assert np.allclose(ghost.xyz, prep.xyz[prep.structure.indices(ghost.structure.uid)])
 
 
-def test_a_minimisation_that_cannot_run_still_adds_the_prepared_protein(
+def test_a_minimization_that_cannot_run_still_adds_the_prepared_protein(
     opened, qtbot, fake, monkeypatch
 ) -> None:
     def broken(*_a, **_k):
         raise runner.SimulateError("ff14SB has no template for A/TYR 29\nmore")
 
-    monkeypatch.setattr(minimise, "relax", broken)
-    prepare(opened, qtbot, MinimiseSettings())
+    monkeypatch.setattr(minimize, "relax", broken)
+    prepare(opened, qtbot, MinimizeSettings())
     assert list(viewer_context(opened).store.assets) == ["1CRN", "1CRN-prep"]
     report = tool.macromolecule_workspace(viewer_context(opened)).report("1CRN-prep")
     assert report is not None
@@ -209,12 +209,12 @@ def test_a_minimisation_that_cannot_run_still_adds_the_prepared_protein(
     assert first.warn and first.text == "Not minimized: ff14SB has no template for A/TYR 29"
 
 
-def test_minimise_relaxes_the_protein_in_place(opened, qtbot, fake) -> None:
+def test_minimize_relaxes_the_protein_in_place(opened, qtbot, fake) -> None:
     ctx = viewer_context(opened)
     prepare(opened, qtbot)
-    assert minimise.problem(ctx, "1CRN", MinimiseSettings()) == ""
+    assert minimize.problem(ctx, "1CRN", MinimizeSettings()) == ""
     before = store.as_structure(ctx.store.assets["1CRN"].payload).xyz()
-    wait(qtbot, minimise.minimise_protein(ctx, "1CRN", MinimiseSettings()))
+    wait(qtbot, minimize.minimize_protein(ctx, "1CRN", MinimizeSettings()))
     table = viewer_context(opened).store
     assert list(table.assets) == ["1CRN"]  # the protein itself, relaxed
     assert table.history.undo_label == "Minimize 1CRN"
@@ -222,7 +222,7 @@ def test_minimise_relaxes_the_protein_in_place(opened, qtbot, fake) -> None:
     assert not np.array_equal(s.xyz(), before)
     workspace = tool.macromolecule_workspace(ctx)
     record = workspace.prepared("1CRN")
-    assert record is not None and record.matches(s) and record.minimised is not None
+    assert record is not None and record.matches(s) and record.minimized is not None
     report = workspace.report("1CRN")
     assert report is not None and report.rows[0].label == "Energy"
     assert "RMSD" in [row.label for row in report.rows]  # the first run: its own movement
@@ -230,41 +230,41 @@ def test_minimise_relaxes_the_protein_in_place(opened, qtbot, fake) -> None:
     assert np.array_equal(store.as_structure(table.assets["1CRN"].payload).xyz(), before)
 
 
-def test_a_minimised_protein_is_minimised_again_and_says_what_moved(opened, qtbot, fake) -> None:
+def test_a_minimized_protein_is_minimized_again_and_says_what_moved(opened, qtbot, fake) -> None:
     """The chemist's loop: relax, change the pocket, relax again."""
     ctx = viewer_context(opened)
     prepare(opened, qtbot)
-    wait(qtbot, minimise.minimise_protein(ctx, "1CRN", MinimiseSettings()))
-    assert minimise.problem(ctx, "1CRN", MinimiseSettings()) == ""  # no longer refused
-    wait(qtbot, minimise.minimise_protein(ctx, "1CRN", MinimiseSettings()))
+    wait(qtbot, minimize.minimize_protein(ctx, "1CRN", MinimizeSettings()))
+    assert minimize.problem(ctx, "1CRN", MinimizeSettings()) == ""  # no longer refused
+    wait(qtbot, minimize.minimize_protein(ctx, "1CRN", MinimizeSettings()))
     assert list(ctx.store.assets) == ["1CRN"]
     workspace = tool.macromolecule_workspace(ctx)
     report = workspace.report("1CRN")
     assert report is not None
     labels = [row.label for row in report.rows]
     assert "Moved this run" in labels and "RMSD" not in labels
-    # prepared and minimised as two copies: the second run measures the drift from X-prep too
-    prepare(opened, qtbot, MinimiseSettings())
-    wait(qtbot, minimise.minimise_protein(ctx, "1CRN-min", MinimiseSettings()))
+    # prepared and minimized as two copies: the second run measures the drift from X-prep too
+    prepare(opened, qtbot, MinimizeSettings())
+    wait(qtbot, minimize.minimize_protein(ctx, "1CRN-min", MinimizeSettings()))
     again = workspace.report("1CRN-min")
     assert again is not None
     assert "Moved from 1CRN-prep" in [row.label for row in again.rows]
     record = workspace.prepared("1CRN-min")
-    assert record is not None and record.minimised is not None
-    assert record.minimised.source == "1CRN-prep"  # not overwritten by the second run
+    assert record is not None and record.minimized is not None
+    assert record.minimized.source == "1CRN-prep"  # not overwritten by the second run
 
 
-def test_a_minimised_protein_can_be_prepared_again(opened, qtbot, fake) -> None:
+def test_a_minimized_protein_can_be_prepared_again(opened, qtbot, fake) -> None:
     ctx = viewer_context(opened)
-    prepare(opened, qtbot, MinimiseSettings())
+    prepare(opened, qtbot, MinimizeSettings())
     dialog = prepare_dialog.PrepareDialog(ctx)
     dialog.protein.setCurrentIndex(dialog.protein.findData("1CRN-min"))
     assert dialog.problem() == ""
     dialog.close()
 
 
-def test_an_edit_after_preparing_is_minimised_with_its_new_atoms_free(opened, qtbot, fake) -> None:
-    """Minimise is the tool an edit is settled with, so an edited structure is no longer
+def test_an_edit_after_preparing_is_minimized_with_its_new_atoms_free(opened, qtbot, fake) -> None:
+    """Minimize is the tool an edit is settled with, so an edited structure is no longer
     refused out of hand; what stops a run now is the force field's own reason for that edit.
     The atoms the edit added are free, since nothing deposited says where they belong."""
     ctx = viewer_context(opened)
@@ -274,17 +274,17 @@ def test_an_edit_after_preparing_is_minimised_with_its_new_atoms_free(opened, qt
     tool.macromolecule_workspace(ctx).session().edit(
         "Cut", {"1CRN": edit.delete(s, s.name == "OXT")}
     )
-    assert minimise.problem(ctx, "1CRN", MinimiseSettings()) == ""  # no blanket refusal
+    assert minimize.problem(ctx, "1CRN", MinimizeSettings()) == ""  # no blanket refusal
     record = tool.macromolecule_workspace(ctx).prepared("1CRN")
     assert record is not None and not record.matches(prepare_dialog.structure_of(ctx, "1CRN"))
     # what stops this particular edit is the force field's own reason, residue by residue:
     # a chain end without its OXT has no template, and nothing in the document changes
     before = store.as_structure(ctx.store.assets["1CRN"].payload).xyz()
-    wait(qtbot, minimise.minimise_protein(ctx, "1CRN", MinimiseSettings()))
+    wait(qtbot, minimize.minimize_protein(ctx, "1CRN", MinimizeSettings()))
     assert list(ctx.store.assets) == ["1CRN"]
     assert np.array_equal(store.as_structure(ctx.store.assets["1CRN"].payload).xyz(), before)
 
-    # a group grown on a residue is new since the preparation, so a minimisation leaves it free
+    # a group grown on a residue is new since the preparation, so a minimization leaves it free
     grown = prepare_dialog.structure_of(ctx, "1CRN")
     assert grown is not None and not record.new_in(grown)
     terminal = int(np.flatnonzero(grown.name == "HG1")[0])
@@ -309,14 +309,14 @@ def test_a_form_the_hydrogens_no_longer_bear_out_is_read_from_them(prepared_lyso
               {s.residue_label(k) for k in range(s.n_residues)}}  # fmt: skip
     record = PreparedRecord("3HTB", "", states=states)
     his = next(r for r in range(s.n_residues) if s.res_name[r] == "HIS")
-    agreed, reread = minimise.spec_of(s, record)
+    agreed, reread = minimize.spec_of(s, record)
     assert not reread  # the forms as recorded, which the hydrogens bear out
     form = agreed.residues[[r.label for r in agreed.residues].index(s.residue_label(his))].name
 
     wrong = replace(
         record, states={**states, s.residue_label(his): "HIP" if form != "HIP" else "HID"}
     )
-    built, reread = minimise.spec_of(s, wrong)
+    built, reread = minimize.spec_of(s, wrong)
     assert reread == (s.residue_label(his),)
     again = built.residues[[r.label for r in built.residues].index(s.residue_label(his))].name
     assert again == form  # read from the hydrogens, not from what the record claimed

@@ -21,7 +21,7 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QToolButton, QWidget
 
-from .jobs_ui import FAILED_COLOUR, JobsIndicator
+from .jobs_ui import FAILED_COLOR, JobsIndicator
 
 #: menu-bar buttons look like the menu titles next to them
 BUTTON_STYLE = (
@@ -61,13 +61,13 @@ class LogButton(QToolButton):
         if state == self._shown:  # the indicator refreshes often while jobs run
             return
         self._shown = state
-        self.setIcon(dot(FAILED_COLOUR, self) if state else QIcon())
+        self.setIcon(dot(FAILED_COLOR, self) if state else QIcon())
         self.setToolTip(
             "A job failed. Show the jobs and messages." if state else "Show the jobs and messages"
         )
 
 
-def dot(colour: QColor, widget: QWidget) -> QIcon:
+def dot(color: QColor, widget: QWidget) -> QIcon:
     size, ratio = 8, widget.devicePixelRatioF()
     pixmap = QPixmap(round(size * ratio), round(size * ratio))
     pixmap.setDevicePixelRatio(ratio)
@@ -75,7 +75,7 @@ def dot(colour: QColor, widget: QWidget) -> QIcon:
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing)
     painter.setPen(Qt.PenStyle.NoPen)
-    painter.setBrush(colour)
+    painter.setBrush(color)
     painter.drawEllipse(QRectF(0.5, 0.5, size - 1, size - 1))
     painter.end()
     return QIcon(pixmap)

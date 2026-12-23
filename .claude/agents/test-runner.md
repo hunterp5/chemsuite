@@ -1,6 +1,6 @@
 ---
 name: test-runner
-description: Runs the chemsuite tests that cover a change (targeted, never the full suite unless asked) and summarises failures with their likely cause.
+description: Runs the chemsuite tests that cover a change (targeted, never the full suite unless asked) and summarizes failures with their likely cause.
 tools: Read, Grep, Glob, Bash
 model: haiku
 ---

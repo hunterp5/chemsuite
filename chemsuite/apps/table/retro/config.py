@@ -137,7 +137,7 @@ class SearchOptions:
 
 
 @dataclass(frozen=True)
-class Catalogue:
+class Catalog:
     """The names a ``config.yml`` offers, in file order."""
 
     policies: tuple[str, ...] = ()
@@ -224,16 +224,16 @@ def ready_problem(settings: Settings, python_text: str = "", config_text: str = 
 
 
 # -- reading the config -------------------------------------------------------------------------
-def catalogue(config: Path | None) -> Catalogue:
+def catalog(config: Path | None) -> Catalog:
     """The policy, filter and stock names in *config*, and why it cannot be used."""
     if config is None:
-        return Catalogue(problem="Choose the AiZynthFinder config.yml.")
+        return Catalog(problem="Choose the AiZynthFinder config.yml.")
     try:
         body = config.read_text(encoding="utf-8")
     except OSError as err:
-        return Catalogue(problem=f"Could not read {config.name}: {err}")
+        return Catalog(problem=f"Could not read {config.name}: {err}")
     sections = config_sections(body)
-    return Catalogue(
+    return Catalog(
         policies=sections["expansion"],
         filters=sections["filter"],
         stocks=sections["stock"],

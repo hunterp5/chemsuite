@@ -27,7 +27,7 @@ buffers and pipelines. A subclass says what it draws:
 
 The uniform block every shader sees starts with ``view, proj, light, params, background``
 (the 3D Viewer's shaders read only these) and goes on with ``slab`` (near and far view depth
-kept, ghost fade) and ``highlight`` (the selection colour), which the protein shaders read.
+kept, ghost fade) and ``highlight`` (the selection color), which the protein shaders read.
 """
 
 from __future__ import annotations
@@ -146,7 +146,7 @@ class RhiView(QRhiWidget):
         self.setMinimumSize(120, 120)
         self.camera = Camera()
         self.background = QColor(255, 255, 255)
-        self.highlight = QColor(255, 196, 0)  # the selection colour
+        self.highlight = QColor(255, 196, 0)  # the selection color
         self.slab = NO_SLAB
         self.fog: tuple[float, float] | None = None  # view depths; None: the scene's back half
         self.depth_cue = True  # fade with depth at all (fog)
@@ -257,8 +257,8 @@ class RhiView(QRhiWidget):
         self.update()
         self.cameraMoved.emit()
 
-    def set_background(self, colour: QColor) -> None:
-        self.background = QColor(colour)
+    def set_background(self, color: QColor) -> None:
+        self.background = QColor(color)
         self.update()
 
     def set_slab(self, near: float, far: float) -> None:
@@ -462,7 +462,7 @@ class RhiView(QRhiWidget):
         frame[16:32] = _columns(projection)
         frame[32:36] = _LIGHT
         frame[36] = 1.0 if rhi.isClipDepthZeroToOne() else 0.0
-        frame[37] = camera.distance  # fog from the centre of the scene back
+        frame[37] = camera.distance  # fog from the center of the scene back
         frame[38] = camera.distance + camera.radius * 1.2
         if self.fog is not None:
             frame[37:39] = self.fog

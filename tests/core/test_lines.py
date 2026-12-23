@@ -25,7 +25,7 @@ import time
 
 import pytest
 
-from chemsuite.core.jobs import Cancelled, CancelToken, lines
+from chemsuite.core.jobs import Canceled, CancelToken, lines
 from chemsuite.core.jobs.lines import LineWorker, WarmWorkers, WorkerError
 
 #: a worker speaking the protocol: ``echo``, ``events`` (n events, *gap* s apart), ``slow``
@@ -127,7 +127,7 @@ def test_a_stoppable_request_is_stopped_and_the_worker_stays_warm(worker) -> Non
     assert worker.request("echo", {"body": 0}, timeout=30)["body"] == 0
     cancel = CancelToken()
     threading.Timer(0.3, cancel.cancel).start()
-    with pytest.raises(Cancelled) as raised:
+    with pytest.raises(Canceled) as raised:
         worker.request("slow", timeout=10, cancel=cancel, stoppable=True)
     assert raised.value.partial["steps"] > 0  # the reply to the stopped request
     assert worker.alive
@@ -138,7 +138,7 @@ def test_a_request_that_cannot_stop_is_killed_at_once(worker) -> None:
     cancel = CancelToken()
     threading.Timer(0.3, cancel.cancel).start()
     began = time.monotonic()
-    with pytest.raises(Cancelled) as raised:
+    with pytest.raises(Canceled) as raised:
         worker.request("deaf", timeout=10, cancel=cancel)
     assert time.monotonic() - began < 3 and raised.value.partial is None
     assert not worker.alive
@@ -151,7 +151,7 @@ def test_a_worker_deaf_to_a_stop_is_killed_after_the_grace(worker, monkeypatch) 
     monkeypatch.setattr(lines, "STOP_GRACE_S", 0.5)
     cancel = CancelToken()
     threading.Timer(0.2, cancel.cancel).start()
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         worker.request("deaf", timeout=10, cancel=cancel, stoppable=True)
     assert not worker.alive
 

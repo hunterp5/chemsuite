@@ -40,7 +40,7 @@ def placed(before: Structure, after: Structure) -> np.ndarray:
     return np.array([i for i in range(after.n_atoms) if int(after.uid[i]) >= before.next_uid])
 
 
-def test_every_group_in_the_catalogue_builds() -> None:
+def test_every_group_in_the_catalog_builds() -> None:
     assert len(groups.names()) == len(set(groups.names())) >= 20
     for name in groups.names():
         group = groups.built(name)
@@ -86,9 +86,9 @@ def test_a_phenyl_is_flat_and_aromatic_and_clear_of_the_protein(lysozyme) -> Non
     inside = np.isin(made.bonds, new).all(axis=1)
     assert made.order[inside].tolist() == [AROMATIC] * 6
     ring = made.coords[0][new]
-    centre = ring.mean(axis=0)
-    normal = np.linalg.svd(ring - centre)[2][-1]
-    assert np.abs((ring - centre) @ normal).max() < 0.05  # flat
+    center = ring.mean(axis=0)
+    normal = np.linalg.svd(ring - center)[2][-1]
+    assert np.abs((ring - center) @ normal).max() < 0.05  # flat
     rest = np.setdiff1d(np.arange(made.n_atoms), new)
     far = np.linalg.norm(ring[:, None, :] - made.coords[0][rest][None, :, :], axis=2).min()
     assert far > 1.3  # the turn about the new bond found room
@@ -112,7 +112,7 @@ def test_the_new_atoms_are_named_freely_in_their_residue(lysozyme) -> None:
 
 
 def test_a_group_takes_its_hydrogens_only_where_the_residue_has_its_own(lysozyme) -> None:
-    """A prepared ligand's group arrives ready to minimise; a deposit's takes heavy atoms
+    """A prepared ligand's group arrives ready to minimize; a deposit's takes heavy atoms
     alone, since a part-protonated residue would be read wrongly by the force field."""
     atom, _anchor = terminal_atom(lysozyme, "JZ4")
     bare = groups.place(lysozyme, atom, "Methyl")

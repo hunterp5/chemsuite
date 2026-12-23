@@ -105,9 +105,9 @@ def config_text(
         if flex:
             lines.append(f"flex = {flex}")
         lines.append("")
-    centre = ("center_x", "center_y", "center_z")
+    center = ("center_x", "center_y", "center_z")
     size = ("size_x", "size_y", "size_z")
-    lines += [f"{key} = {value:.3f}" for key, value in zip(centre, box.centre, strict=True)]
+    lines += [f"{key} = {value:.3f}" for key, value in zip(center, box.center, strict=True)]
     lines += [f"{key} = {value:.3f}" for key, value in zip(size, box.size, strict=True)]
     lines += [
         "",

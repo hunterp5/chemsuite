@@ -255,7 +255,7 @@ def _pieces(sketch: Sketch, atoms: set[int]) -> list[tuple[set[int], set[int]]]:
         while todo:
             aid = todo.pop()
             piece.add(aid)
-            for n in sketch.neighbours(aid):
+            for n in sketch.neighbors(aid):
                 if n in left:
                     left.discard(n)
                     todo.append(n)
@@ -288,7 +288,7 @@ class History:
         return change.edit
 
     def discard(self, change: Change) -> None:
-        """Roll back a change that was being previewed (for example, a cancelled drag)."""
+        """Roll back a change that was being previewed (for example, a canceled drag)."""
         change.edit.undo(self.sketch)
 
     def undo(self) -> bool:
@@ -477,7 +477,7 @@ def erase(
     """Delete atoms (with their bonds), bonds, and reaction arrows and plus signs (*objects*).
 
     Deleting a bond also deletes an end atom left with no bonds (Ketcher ``fromBondDeletion``);
-    deleting an atom leaves its neighbours in place.
+    deleting an atom leaves its neighbors in place.
     """
     for oid in list(objects):
         if oid in change.sketch.arrows:
@@ -605,13 +605,13 @@ def move_objects(change: Change, objects: Iterable[int], dx: float, dy: float) -
 
 
 def rotate(
-    change: Change, atoms: Iterable[int], centre: Point, angle: float, objects: Iterable[int] = ()
+    change: Change, atoms: Iterable[int], center: Point, angle: float, objects: Iterable[int] = ()
 ) -> None:
     c, s = math.cos(angle), math.sin(angle)
 
     def turn(x: float, y: float) -> Point:
-        x, y = x - centre[0], y - centre[1]
-        return centre[0] + x * c - y * s, centre[1] + x * s + y * c
+        x, y = x - center[0], y - center[1]
+        return center[0] + x * c - y * s, center[1] + x * s + y * c
 
     for aid in atoms:
         atom = change.sketch.atoms[aid]
@@ -626,7 +626,7 @@ def rotate(
 
 
 def flip(change: Change, atoms: Iterable[int], horizontal: bool) -> None:
-    """Mirror atoms about the centre of their box (Ketcher Alt+H, Alt+V)."""
+    """Mirror atoms about the center of their box (Ketcher Alt+H, Alt+V)."""
     ids = list(atoms)
     if not ids:
         return
@@ -659,7 +659,7 @@ def show_hydrogens(change: Change, atoms: Iterable[int], counts: dict[int, int])
 
 def drawn_hydrogens(sketch: Sketch, aid: int) -> tuple[list[int], list[int]]:
     """Plain H atoms drawn on *aid*: ``(removable, kept)``. A hydrogen on a wedge (it defines
-    a stereocentre), with an isotope, charge or other bonds is kept."""
+    a stereocenter), with an isotope, charge or other bonds is kept."""
     removable, kept = [], []
     for _bid, bond in sketch.bonds_of(aid):
         other = bond.other(aid)
@@ -682,7 +682,7 @@ def drawn_hydrogens(sketch: Sketch, aid: int) -> tuple[list[int], list[int]]:
 def hide_hydrogens(change: Change, atoms: Iterable[int]) -> tuple[int, int]:
     """Remove the plain drawn hydrogens on *atoms*; they become implicit again.
 
-    Returns ``(removed, kept)``: hydrogens on wedges stay, as they define stereocentres.
+    Returns ``(removed, kept)``: hydrogens on wedges stay, as they define stereocenters.
     """
     removed: list[int] = []
     kept = 0

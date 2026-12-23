@@ -50,7 +50,7 @@ ACID = "[C:{n}](=[O:{o}])[OH]"
 ARYL_LEAVING = "[$(Cl),$(Br),$(I),$(OS(=O)(=O)C(F)(F)F)]"
 #: An alkyl leaving group for N- and O-alkylation.
 ALKYL_LEAVING = "[$(Cl),$(Br),$(I),$(OS(=O)(=O)c1ccccc1),$(OS(=O)(=O)C)]"
-#: A saturated carbon that can be alkylated from (no neighbouring heteroatom or double bond).
+#: A saturated carbon that can be alkylated from (no neighboring heteroatom or double bond).
 ALKYL = "[C;X4;!$(C[O,N,S]);!$(C=*):{n}]"
 #: An aromatic carbon activated for SNAr: ortho or para to a ring nitrogen or a nitro group.
 ACTIVATED_ARYL = "[c;$(c:n),$(c:c:c:n),$(c:c[N+](=O)[O-]),$(c:c:c:c[N+](=O)[O-]):{n}]"
@@ -218,7 +218,7 @@ TEMPLATES: tuple[Template, ...] = (
         roles=("Organic azide", "Terminal alkyne"),
         smarts=("[#6:1][N:2]=[N+:3]=[N-:4].[CH1:5]#[C:6]>>[#6:1][n:2]1[n+0:3][n+0:4][c:6][cH:5]1"),
         source="Rostovtsev et al., Angew. Chem. Int. Ed. 2002, 41, 2596",
-        note="Copper-catalysed, so the 1,4-triazole only",
+        note="Copper-catalyzed, so the 1,4-triazole only",
     ),
     # -- ring formations --------------------------------------------------------------------
     Template(

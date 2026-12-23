@@ -21,7 +21,7 @@ from __future__ import annotations
 import numpy as np
 
 from chemsuite.apps.viewer.align.model import MSA, AlignedRow, Alignment
-from chemsuite.apps.viewer.look import colours
+from chemsuite.apps.viewer.look import colors
 from chemsuite.apps.viewer.structure.sequence import chain_sequences
 from chemsuite.apps.viewer.workspace import conservation
 from chemsuite.apps.viewer.workspace.session import WorkbenchSession
@@ -50,21 +50,21 @@ def test_aligned_residues_take_their_columns_grade_and_the_rest_keep_theirs() ->
     session, alignment = _session()
     one = session.display("ONE")
     left_out = one.structure.residue_of == one.structure.n_residues - 1
-    before = one.colours.copy()
+    before = one.colors.copy()
     session.select({"ONE": np.arange(one.structure.n_atoms) < 5})
     was = session.selection()
     count = conservation.color_by_conservation(session, alignment)
     assert count == 45 + 46
     assert all((was[k] == v).all() for k, v in session.selection().items())  # kept
     rows = conservation.shown_rows(alignment, session)
-    grades = colours.conservation_grade(conservation.scores(rows, alignment.width))
+    grades = colors.conservation_grade(conservation.scores(rows, alignment.width))
     first = one.structure.residue_of == 0  # ONE's residue 0 sits in gapped column 0
-    expected = colours.CONSERVATION_GRADES[grades[0]]
-    assert np.allclose(one.colours[first, :3], expected)
+    expected = colors.CONSERVATION_GRADES[grades[0]]
+    assert np.allclose(one.colors[first, :3], expected)
     assert grades[0] < grades[10]
     assert left_out.any()
-    assert np.allclose(one.colours[left_out, :3], before[left_out, :3])
-    assert not np.allclose(one.colours[~left_out, :3], before[~left_out, :3])
+    assert np.allclose(one.colors[left_out, :3], before[left_out, :3])
+    assert not np.allclose(one.colors[~left_out, :3], before[~left_out, :3])
 
 
 def test_a_hidden_protein_leaves_too_few_rows() -> None:

@@ -25,8 +25,8 @@ import urllib.error
 import pytest
 
 from chemsuite.apps.table.retro import download
-from chemsuite.apps.table.retro.config import catalogue, config_problem
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.apps.table.retro.config import catalog, config_problem
+from chemsuite.core.jobs import Canceled, CancelToken
 
 
 class _Response(io.BytesIO):
@@ -39,9 +39,9 @@ class _Response(io.BytesIO):
 class Opener:
     """Serves each file's name as its body, and records every request."""
 
-    def __init__(self, *, honour_range: bool = True, fail: str = "", short: str = "") -> None:
+    def __init__(self, *, honor_range: bool = True, fail: str = "", short: str = "") -> None:
         self.requests: list = []
-        self.honour_range = honour_range
+        self.honor_range = honor_range
         self.fail = fail
         self.short = short
 
@@ -59,7 +59,7 @@ class Opener:
         if self.short and self.short in url:
             return _Response(body[:10], length=len(body))
         wanted = request.get_header("Range")
-        if wanted and self.honour_range:
+        if wanted and self.honor_range:
             start = int(wanted.split("=")[1].rstrip("-"))
             return _Response(body[start:], status=206)
         return _Response(body)
@@ -80,7 +80,7 @@ def test_every_file_is_fetched_and_the_config_written(tmp_path) -> None:
     assert seen  # progress was reported
     body = path.read_text(encoding="utf-8")
     assert config_problem(body) == ""
-    found = catalogue(path)
+    found = catalog(path)
     assert found.policies == ("uspto", "ringbreaker")
     assert found.filters == ("uspto",)
     assert found.stocks == ("zinc",)
@@ -109,7 +109,7 @@ def test_a_partial_file_resumes_with_a_range_request(tmp_path) -> None:
 
 def test_a_server_that_ignores_the_range_restarts_the_file(tmp_path) -> None:
     item = download.FILES[0]
-    opener = Opener(honour_range=False)
+    opener = Opener(honor_range=False)
     full = opener.body(item.url)
     (tmp_path / (item.name + ".part")).write_bytes(b"stale bytes")
     download.download_public_data(tmp_path, opener=opener)
@@ -122,7 +122,7 @@ def test_cancel_keeps_the_part_file(tmp_path) -> None:
     def progress(_done, _total) -> None:
         token.cancel()  # after the first chunk of the first file
 
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         download.download_public_data(tmp_path, opener=Opener(), cancel=token, progress=progress)
     first = download.FILES[0].name
     assert (tmp_path / (first + ".part")).is_file()

@@ -37,9 +37,9 @@ def flat(mol: Chem.Mol) -> str:
     return Chem.MolToSmiles(copy)
 
 
-def carbon_centres(mol: Chem.Mol) -> list[str]:
-    centres = Chem.FindMolChiralCenters(mol, useLegacyImplementation=False)
-    return sorted(label for i, label in centres if mol.GetAtomWithIdx(i).GetSymbol() == "C")
+def carbon_centers(mol: Chem.Mol) -> list[str]:
+    centers = Chem.FindMolChiralCenters(mol, useLegacyImplementation=False)
+    return sorted(label for i, label in centers if mol.GetAtomWithIdx(i).GetSymbol() == "C")
 
 
 def test_a_cofactor_takes_its_bond_orders_and_stereo_from_the_dictionary(kinase) -> None:
@@ -49,8 +49,8 @@ def test_a_cofactor_takes_its_bond_orders_and_stereo_from_the_dictionary(kinase)
         ligand = ligands.to_mol(structure, only_ligand(structure))
         assert ligand.source == source and not ligand.guessed
         assert flat(ligand.mol) == flat(template)
-        # the ribose's stereocentres come from the pose (a phosphate's are only resonance)
-        assert carbon_centres(ligand.mol) == carbon_centres(template)
+        # the ribose's stereocenters come from the pose (a phosphate's are only resonance)
+        assert carbon_centers(ligand.mol) == carbon_centers(template)
 
 
 def test_a_given_smiles_comes_first(lysozyme) -> None:
@@ -113,7 +113,7 @@ class _Phosphates:
     name, mean = "phosphates", 6.0
 
     def microstates(self, mol: Chem.Mol, lower: int, upper: int):
-        from chemsuite.chem.ionisation.unipka.microstates import Microstate
+        from chemsuite.chem.ionization.unipka.microstates import Microstate
 
         h = [a.GetTotalNumHs() for a in mol.GetAtoms()]
         q = [a.GetFormalCharge() for a in mol.GetAtoms()]

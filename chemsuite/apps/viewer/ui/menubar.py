@@ -62,12 +62,12 @@ from .toggle_menu import ToggleMenu
 if TYPE_CHECKING:
     from .panel import MacromoleculePanel
 
-#: View ▸ Background: the theme's (light or dark), or a fixed colour for figures
+#: View ▸ Background: the theme's (light or dark), or a fixed color for figures
 THEME = "theme"
 BACKGROUNDS = {
     THEME: ("Theme", None),
     "white": ("White", QColor(255, 255, 255)),
-    "grey": ("Grey", QColor(128, 128, 128)),
+    "grey": ("Gray", QColor(128, 128, 128)),
     "black": ("Black", QColor(0, 0, 0)),
 }
 #: a new viewer's background
@@ -91,7 +91,7 @@ SAVE_AS = "save_as"  # the same, to a file asked for
 CLEAR = "clear"  # every structure removed: an empty workspace
 PREPARE = "prepare"  # hydrogens, flips and protonation states (Structure ▸ Prepare…)
 INSPECT = "inspect"  # every issue and choice, to tick and overrule (Structure ▸ Inspect…)
-MINIMISE = "minimise"  # a prepared protein minimised, as a new one (Structure ▸ Minimise…)
+MINIMIZE = "minimise"  # a prepared protein minimized, as a new one (Structure ▸ Minimize…)
 SIMULATE = "simulate"  # molecular dynamics of a prepared protein (Simulation ▸ Simulate…)
 SIMULATIONS = "simulations"  # the document's MD runs, listed (Simulation ▸ Simulations)
 SYSTEMS = "systems"  # the document's built MD systems, listed (Simulation ▸ Systems)
@@ -317,7 +317,7 @@ def _display(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> None
     menus.fill_show(menu.addMenu("Show"), session)
     menus.fill_hide(menu.addMenu("Hide"), session)
     conservation = panel.color_by_conservation if panel.sequence_alignment() else None
-    menus.fill_colour(menu.addMenu("Color"), session, panel, conservation)
+    menus.fill_color(menu.addMenu("Color"), session, panel, conservation)
     menus.fill_label(menu.addMenu("Label"), session)
     menu.addSeparator()
     menus.fill_hydrogens(menu.addMenu("Hydrogens"), session)
@@ -342,7 +342,7 @@ def _view(menu: ToggleMenu, panel: MacromoleculePanel, commands: Commands) -> No
     menu.addSeparator()
     background = menu.addMenu("Background")
     group = QActionGroup(background)
-    for key, (title, _colour) in BACKGROUNDS.items():
+    for key, (title, _color) in BACKGROUNDS.items():
         action = background.addAction(title, lambda k=key: panel.set_background(k))
         action.setCheckable(True)
         action.setChecked(panel.background == key)
@@ -380,8 +380,8 @@ def _structure(menu: QMenu, panel: MacromoleculePanel, commands: Commands) -> No
     inspect.setEnabled(INSPECT in commands and bool(panel.session.displays))
     inspect.setToolTip("Everything a preparation would find and decide, to tick and overrule "
                        "before it is applied")  # fmt: skip
-    relax = _command(menu, "Minimize…", commands, MINIMISE)
-    relax.setEnabled(MINIMISE in commands and bool(panel.session.displays))
+    relax = _command(menu, "Minimize…", commands, MINIMIZE)
+    relax.setEnabled(MINIMIZE in commands and bool(panel.session.displays))
     relax.setToolTip("Relax a prepared protein in OpenMM, added as a new protein")
     menu.addSeparator()
     several = len(panel.session.displays) >= 2

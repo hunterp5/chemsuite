@@ -38,7 +38,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from chemsuite.apps.table.analysis.fingerprints import Fingerprints, from_counts, neighbours
+from chemsuite.apps.table.analysis.fingerprints import Fingerprints, from_counts, neighbors
 from chemsuite.core.jobs import CancelToken
 
 from .knn import SEED, knn, knn_edges
@@ -85,7 +85,7 @@ def similarity_edges(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """``(a, b, similarity)``: every pair at least *threshold* alike, ``a < b``. Raises
     :class:`~chemsuite.apps.table.analysis.fingerprints.TooManyPairs` past *max_edges*."""
-    indptr, indices = neighbours(
+    indptr, indices = neighbors(
         fps, threshold, max_pairs=max_edges, progress=progress, cancel=cancel
     )
     rows = np.repeat(np.arange(len(fps)), np.diff(indptr))

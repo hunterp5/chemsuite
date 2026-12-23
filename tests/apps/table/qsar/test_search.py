@@ -32,7 +32,7 @@ import pytest
 from chemsuite.apps.table.qsar import search, zoo
 from chemsuite.apps.table.qsar.recipe import Recipe
 from chemsuite.apps.table.qsar.splits import as_groups
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 SIGNAL = (0, 1, 2)
 
@@ -239,7 +239,7 @@ def test_progress_counts_up_and_cancel_stops_the_search(searched):
         if done >= 3:
             token.cancel()
 
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         search.run(x, y, np.arange(len(y)), a_recipe(), progress=stop, cancel=token)
 
 

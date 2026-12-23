@@ -14,12 +14,12 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Sites of metabolism for many structures: chunked, cancellable, in the job's own thread.
+"""Sites of metabolism for many structures: chunked, cancelable, in the job's own thread.
 
-The pKa driver (``chem/ionisation/predict.py``) farms its rows out to worker processes because
+The pKa driver (``chem/ionization/predict.py``) farms its rows out to worker processes because
 one molecule takes seconds; this model takes about a millisecond, so a thousand rows are
 a second of work and the processes would cost more than they save. The shape is otherwise
-the same: chunks, progress after each, and a :class:`Cancelled` carrying the rows already
+the same: chunks, progress after each, and a :class:`Canceled` carrying the rows already
 finished.
 """
 
@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 
 from rdkit import Chem, rdBase
 
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.mols import mol_from_blob, mol_from_text
 
 from . import ISOFORMS
@@ -153,15 +153,15 @@ def predict_metabolism(
 ) -> SiteResults:
     """The ranked sites of metabolism for each cell, for each of *isoforms*.
 
-    If *cancel* is set, raises :class:`Cancelled` whose ``partial`` holds the results for
+    If *cancel* is set, raises :class:`Canceled` whose ``partial`` holds the results for
     the rows finished so far (the first rows, in order), or None if none were.
     """
     isoforms = tuple(isoforms)
     results = SiteResults.empty(isoforms)
     total = len(cells)
     for start in range(0, total, CHUNK_ROWS):
-        if cancel is not None and cancel.cancelled:
-            raise Cancelled(results if len(results) else None)
+        if cancel is not None and cancel.canceled:
+            raise Canceled(results if len(results) else None)
         results.extend(predict_chunk(cells[start : start + CHUNK_ROWS], isoforms))
         if progress is not None:
             progress(len(results), total)

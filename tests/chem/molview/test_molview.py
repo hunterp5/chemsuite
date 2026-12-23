@@ -102,7 +102,7 @@ def test_aromatic_rings_alternate() -> None:
     assert len(part.cylinders) == 3 + 3 * 2
 
 
-def test_bonds_take_each_atoms_colour_and_carbon_can_be_recoloured() -> None:
+def test_bonds_take_each_atoms_color_and_carbon_can_be_recolored() -> None:
     part = molecule_part(embedded("CO"), hydrogens=NO_H, carbon=(0.0, 0.5, 1.0))
     (bond,) = part.cylinders
     assert tuple(bond[8:11]) == pytest.approx((0.0, 0.5, 1.0))
@@ -137,18 +137,18 @@ def test_camera_fit_sees_every_atom() -> None:
 
 
 def drawn_box(camera: Camera, scene, width: int, height: int):
-    """The atoms' outline on screen: (offset of its centre from the view's centre, the share
+    """The atoms' outline on screen: (offset of its center from the view's center, the share
     of the view it fills in its tighter direction)."""
     xy, depth = camera.project(scene.positions, width, height)
     size = scene.radii * np.array([camera.pixels_per_unit(d, height) for d in depth])
     lo, hi = (xy - size[:, None]).min(axis=0), (xy + size[:, None]).max(axis=0)
-    centre = (lo + hi) / 2 - [width / 2, height / 2]
-    return centre, max((hi[0] - lo[0]) / width, (hi[1] - lo[1]) / height)
+    center = (lo + hi) / 2 - [width / 2, height / 2]
+    return center, max((hi[0] - lo[0]) / width, (hi[1] - lo[1]) / height)
 
 
 @pytest.mark.parametrize("size", [(520, 480), (900, 300), (300, 800)])
 @pytest.mark.parametrize("smiles", ["CC(C)Cc1ccc(cc1)C(C)C(=O)O", "CCCCCCCCCCCCCCCCCC(=O)O"])
-def test_camera_fit_centres_and_fills_the_view(smiles, size) -> None:
+def test_camera_fit_centers_and_fills_the_view(smiles, size) -> None:
     from chemsuite.chem.molview.camera import MARGIN
 
     scene = combine([molecule_part(embedded(smiles), style=BALL_AND_STICK)])
@@ -157,8 +157,8 @@ def test_camera_fit_centres_and_fills_the_view(smiles, size) -> None:
         q, _r = np.linalg.qr(rng.normal(size=(3, 3)))
         camera = Camera(rotation=q * np.sign(np.linalg.det(q)))
         camera.fit(scene.positions, scene.radii, aspect=size[0] / size[1])
-        centre, fill = drawn_box(camera, scene, *size)
-        assert np.all(np.abs(centre) < 3), centre  # pixels
+        center, fill = drawn_box(camera, scene, *size)
+        assert np.all(np.abs(center) < 3), center  # pixels
         assert fill == pytest.approx(1 / MARGIN, abs=0.01)
 
 
@@ -189,12 +189,12 @@ def test_an_orthographic_camera_keeps_the_framing_and_its_rays_agree() -> None:
     camera = Camera()
     camera.turn(40, -25)
     camera.fit(np.array([[0.0, 0, 0], [6, 2, -3], [-2, 5, 1]]))
-    centre_xy, _ = camera.project(camera.centre[None], 400, 300)
-    near = camera.centre + camera.rotation.T @ np.array([2.0, 1.0, 0.0])  # on the centre plane
+    center_xy, _ = camera.project(camera.center[None], 400, 300)
+    near = camera.center + camera.rotation.T @ np.array([2.0, 1.0, 0.0])  # on the center plane
     before, _ = camera.project(near[None], 400, 300)
     camera.orthographic = True
     after, _ = camera.project(near[None], 400, 300)
-    assert after[0] == pytest.approx(before[0])  # the centre's plane keeps its scale
+    assert after[0] == pytest.approx(before[0])  # the center's plane keeps its scale
     deeper = near + camera.rotation.T @ np.array([0.0, 0.0, -4.0])  # further from the eye
     assert camera.project(deeper[None], 400, 300)[0][0] == pytest.approx(after[0])  # parallel
     origin, direction = camera.ray(150, 260, 400, 300)
@@ -204,7 +204,7 @@ def test_an_orthographic_camera_keeps_the_framing_and_its_rays_agree() -> None:
     assert xy[0] == pytest.approx([150, 260], abs=1e-6) and depth[0] == pytest.approx(7.5)
     clip = camera.projection(400 / 300) @ np.append(camera.view()[:3] @ np.append(near, 1), 1)
     assert (clip[:2] / clip[3]) == pytest.approx((after[0] / [200, 150] - 1) * [1, -1])
-    assert centre_xy[0] == pytest.approx([200, 150], abs=1e-6)
+    assert center_xy[0] == pytest.approx([200, 150], abs=1e-6)
     assert Camera.from_state(camera.state()).orthographic
 
 
@@ -219,13 +219,13 @@ def test_camera_state_round_trips() -> None:
 
 
 def test_pick_finds_the_nearest_sphere_on_the_ray() -> None:
-    centres = np.array([[0.0, 0, 0], [0, 0, -5], [3, 0, 0]])
+    centers = np.array([[0.0, 0, 0], [0, 0, -5], [3, 0, 0]])
     radii = np.array([1.0, 1.0, 1.0])
     origin, down = np.array([0.0, 0, 10]), np.array([0.0, 0, -1])
-    assert pick_sphere(origin, down, centres, radii) == 0
-    assert pick_sphere(origin, down, centres[1:], radii[1:]) == 0  # the one behind
-    assert pick_sphere(origin, np.array([0.0, 1, 0]), centres, radii) is None
-    assert sphere_hit(origin, down, centres, radii) == (0, pytest.approx(9.0))
+    assert pick_sphere(origin, down, centers, radii) == 0
+    assert pick_sphere(origin, down, centers[1:], radii[1:]) == 0  # the one behind
+    assert pick_sphere(origin, np.array([0.0, 1, 0]), centers, radii) is None
+    assert sphere_hit(origin, down, centers, radii) == (0, pytest.approx(9.0))
 
 
 def test_a_segment_is_hit_within_its_radius_nearest_first() -> None:

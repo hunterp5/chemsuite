@@ -43,10 +43,10 @@ from chemsuite.chem.sketch.ctfile import default_hydrogens as ketcher_hydrogens
 def rdkit_hydrogens(label: str, charge: int, conn: int, rad: int) -> int | None:
     """RDKit's implicit H count for the same atom (bonded to *conn* dummy atoms)."""
     mol = Chem.RWMol()
-    centre = Chem.Atom(label)
-    centre.SetFormalCharge(charge)
-    centre.SetNumRadicalElectrons(rad)
-    index = mol.AddAtom(centre)
+    center = Chem.Atom(label)
+    center.SetFormalCharge(charge)
+    center.SetNumRadicalElectrons(rad)
+    index = mol.AddAtom(center)
     for _ in range(conn):
         mol.AddBond(index, mol.AddAtom(Chem.Atom(0)), Chem.BondType.SINGLE)
     try:
@@ -141,7 +141,7 @@ def reference_table() -> tuple[str, int, int]:
     """Markdown rows scoring both models on REFERENCE, and how many each gets right.
 
     RDKit is asked the way chemsuite would ask it: the sketch is written as a V2000 molfile
-    without hydrogen counts and read back with sanitisation, which normalises hypervalent
+    without hydrogen counts and read back with sanitization, which normalizes hypervalent
     drawings such as nitro and perchlorate.
     """
     rows = []

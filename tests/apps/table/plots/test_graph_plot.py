@@ -73,7 +73,7 @@ def test_a_network_joins_alike_compounds(network) -> None:
     assert "edges" in panel.summary.text() and "singletons" in panel.summary.text()
     assert panel.title() == "Network: SMILES"
     form, controls = panel.options.form, panel.controls
-    assert form.isRowVisible(controls.threshold) and not form.isRowVisible(controls.neighbours)
+    assert form.isRowVisible(controls.threshold) and not form.isRowVisible(controls.neighbors)
     assert not form.isRowVisible(controls.fingerprint)
 
 
@@ -85,7 +85,7 @@ def test_clicking_a_node_selects_its_row_and_hover_shows_it(network) -> None:
     panel._select(renderer.hit_point(x, y, 1e-3, 1e-3), Qt.KeyboardModifier.NoModifier)
     assert window.workspace.selection.oids == {int(renderer.oids[i])}
     hover = renderer.hover(window.workspace.table, x, y, 1e-3, 1e-3)
-    assert hover.oid == int(renderer.oids[i]) and hover.lines[-1].startswith("Neighbours: ")
+    assert hover.oid == int(renderer.oids[i]) and hover.lines[-1].startswith("Neighbors: ")
 
 
 def test_box_and_lasso_select_rows(network) -> None:
@@ -99,7 +99,7 @@ def test_box_and_lasso_select_rows(network) -> None:
     assert ids(window, renderer.hit_lasso(square)) == every
 
 
-def test_hiding_singletons_and_colouring_edges(network, qtbot) -> None:
+def test_hiding_singletons_and_coloring_edges(network, qtbot) -> None:
     _window, panel = network
     panel.set_spec(singletons=False, color="pIC50", edge_color="difference")
     qtbot.waitUntil(lambda: panel.renderer.data is not None, timeout=60_000)
@@ -109,7 +109,7 @@ def test_hiding_singletons_and_colouring_edges(network, qtbot) -> None:
     assert panel.title() == "Network: pIC50"
 
 
-def test_edges_coloured_by_sali(network, qtbot) -> None:
+def test_edges_colored_by_sali(network, qtbot) -> None:
     from chemsuite.apps.table.plotdata.data import numbers
     from chemsuite.apps.table.plots.graph import edge_sali
 
@@ -201,7 +201,7 @@ def test_tmap_draws_a_tree(window, qtbot) -> None:
     trees = graph.component.max() + 1
     assert len(graph.a) == 8 - trees
     assert panel.summary.text().startswith("8 compounds · ")
-    assert panel.options.form.isRowVisible(panel.controls.neighbours)
+    assert panel.options.form.isRowVisible(panel.controls.neighbors)
     assert panel.options.form.isRowVisible(panel.controls.fingerprint)
     assert not panel.options.form.isRowVisible(panel.controls.threshold)
 
@@ -263,17 +263,17 @@ def test_tmap_keeps_its_mhfp6_values(window, qtbot, monkeypatch) -> None:
     )
     finder = panel.finders[graph.GraphFinder]
 
-    def built(neighbours: int) -> bool:  # the tree for these settings is drawn
+    def built(neighbors: int) -> bool:  # the tree for these settings is drawn
         key = finder._key
-        return key is not None and key[2:4] == (neighbours, "mhfp6") and not panel.waiting()
+        return key is not None and key[2:4] == (neighbors, "mhfp6") and not panel.waiting()
 
     panel.set_spec(fingerprint="mhfp6")
-    qtbot.waitUntil(lambda: built(panel.spec().neighbours), timeout=60_000)
+    qtbot.waitUntil(lambda: built(panel.spec().neighbors), timeout=60_000)
     table = window.workspace.table
     structures = table.column(panel.spec().structure)
     for slot in table.slots_of(table.oids):
         structures.obj(int(slot))  # the table draws them: each parsed, its blob kept
-    panel.set_spec(neighbours=4)
+    panel.set_spec(neighbours=4)  # the saved key
     qtbot.waitUntil(lambda: built(4), timeout=60_000)
     assert calls == [8]  # encoded once: drawing the cells did not make them look new
 
@@ -289,6 +289,6 @@ def test_tmap_keeps_its_fingerprints(window, qtbot, monkeypatch) -> None:
         "compute_fingerprints",
         lambda cells, *a, **kw: calls.append(len(cells)) or real(cells, *a, **kw),
     )
-    panel.set_spec(neighbours=4)
+    panel.set_spec(neighbours=4)  # the saved key
     qtbot.waitUntil(lambda: panel.renderer.data is not None, timeout=60_000)
     assert calls == []  # the first build stored them

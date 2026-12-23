@@ -17,7 +17,7 @@
 
 BLOSUM45/62/80 (Henikoff & Henikoff, Proc. Natl. Acad. Sci. USA 1992, 89, 10915) and
 PAM30/70/250 (Dayhoff, Schwartz & Orcutt, Atlas of Protein Sequence and Structure 1978, 5,
-suppl. 3, 345), as NCBI BLAST distributes them. The files carry no licence text; shipping them
+suppl. 3, 345), as NCBI BLAST distributes them. The files carry no license text; shipping them
 as data, cited and pinned, was decided with the user (CLAUDE.md "Decided", 2026-11-26). Only the
 numbers are kept, with each source file's SHA-256.
 

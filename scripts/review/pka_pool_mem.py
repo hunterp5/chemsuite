@@ -29,7 +29,7 @@ from memlib import Sampler, counters
 def main():
     from rdkit import Chem, rdBase
 
-    from chemsuite.chem.ionisation.predict import predict_pka
+    from chemsuite.chem.ionization.predict import predict_pka
     from chemsuite.core.jobs.parallel import default_workers, process_pool, stop_pool
     from chemsuite.core.mols import mol_to_blob
 

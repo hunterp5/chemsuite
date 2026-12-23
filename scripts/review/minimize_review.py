@@ -13,17 +13,17 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Simulation M5a: Prepare + Minimise on the P0 neutron set, measured (docs/SIMULATE_PLAN.md).
+"""Simulation M5a: Prepare + Minimize on the P0 neutron set, measured (docs/SIMULATE_PLAN.md).
 
 Each entry of ``prepare_review``'s set is prepared as the ``chemsuite`` variant (its crystal pH,
-the shipped weights and ligand model) and minimised with the app's default settings
-(:class:`MinimiseSettings`) on the OpenMM worker that ``CHEMSUITE_OPENMM_PYTHON`` names. One run
+the shipped weights and ligand model) and minimized with the app's default settings
+(:class:`MinimizeSettings`) on the OpenMM worker that ``CHEMSUITE_OPENMM_PYTHON`` names. One run
 writes both ``out/chemsuite-prep/<ID>.pdb`` and ``out/chemsuite-min/<ID>.pdb`` (so before and
-after come from the same preparation) and ``out/minimise/<ID>.json``: the result's numbers, the
+after come from the same preparation) and ``out/minimize/<ID>.json``: the result's numbers, the
 clash score before and after, and why an entry failed. Then::
 
-    python scripts/review/minimise_review.py run [--redo] [--only ID,ID]  # about 1.5 h
-    python scripts/review/minimise_review.py score > samples/prepare/m5a-scores.md
+    python scripts/review/minimize_review.py run [--redo] [--only ID,ID]  # about 1.5 h
+    python scripts/review/minimize_review.py score > samples/prepare/m5a-scores.md
 
 ``score`` adds what needs the deposits: the neutron marks of both outputs (``prepare_truth``)
 and how far each polar hydrogen is from the deposit's on the same atom.
@@ -51,7 +51,7 @@ from scipy.spatial import cKDTree
 
 OUT = pr.DATA / "out"
 _SET = f"-{pr.SET}" if pr.SET else ""
-PREP, MIN, NUMBERS = f"chemsuite-prep{_SET}", f"chemsuite-min{_SET}", OUT / f"minimise{_SET}"
+PREP, MIN, NUMBERS = f"chemsuite-prep{_SET}", f"chemsuite-min{_SET}", OUT / f"minimize{_SET}"
 
 OVERLAP = 0.4  # Å of overlap of van der Waals spheres that makes a clash
 HBOND_HEAVY = 2.5  # Å: N/O pairs closer than this clash even if they could H-bond
@@ -140,8 +140,8 @@ def read_input(pdb_id: str):
 def _one(worker, pdb_id: str, ccd, ligand_model) -> dict:
     from chemsuite.apps.viewer.prepare.pipeline import Options, prepare
     from chemsuite.apps.viewer.simulate import build
-    from chemsuite.apps.viewer.simulate.minimise import minimise
-    from chemsuite.apps.viewer.simulate.spec import MinimiseSettings
+    from chemsuite.apps.viewer.simulate.minimize import minimize
+    from chemsuite.apps.viewer.simulate.spec import MinimizeSettings
     from chemsuite.apps.viewer.structure import io
 
     numbers: dict = {"id": pdb_id}
@@ -159,10 +159,10 @@ def _one(worker, pdb_id: str, ccd, ligand_model) -> dict:
         system = build.system_spec(s, done.states, ccd=ccd)
     except build.BuildError as error:
         return {**numbers, "failed": "build", "reason": str(error)}
-    settings = MinimiseSettings()
+    settings = MinimizeSettings()
     began = time.perf_counter()
     try:
-        relaxed = minimise(worker, s, system, settings.forcefield(), settings.protocol(),
+        relaxed = minimize(worker, s, system, settings.forcefield(), settings.protocol(),
                            built=done.built, platform=settings.platform)  # fmt: skip
     except (build.BuildError, worker.error) as error:
         return {**numbers, "failed": "minimise", "reason": str(error)}
@@ -244,19 +244,19 @@ UNSUPPORTED = (
     ("Tyrosinate (TYM)", "metal-bound tyrosinate"),
     ("has no MN3 template", "Mn(III) ion"),
 )
-#: defects: chemsuite should have prepared and minimised these
+#: defects: chemsuite should have prepared and minimized these
 DEFECTS = (
     ("missing a hydrogen", "ligand hydrogen missing"),
     ("without an OXT or a cap", "chain end not capped"),
     ("do not match the", "residue does not match its template"),
-    ("Particle coordinate is NaN", "NaN in minimisation"),
+    ("Particle coordinate is NaN", "NaN in minimization"),
     ("minimization diverged", "minimization diverged"),
 )
 
 
 def failure(row: dict) -> tuple[str, str]:
     """("unsupported" or "defect", why) for a failed entry: a defect when any of its
-    problems is one, unsupported when one is that, and a defect when none is recognised
+    problems is one, unsupported when one is that, and a defect when none is recognized
     (the reason can be a traceback, so lines that match neither are passed over)."""
     problems = [p for p in row["reason"].replace("; ", "\n").splitlines() if p.strip()]
     for problem in problems:
@@ -267,7 +267,7 @@ def failure(row: dict) -> tuple[str, str]:
         unsupported = next((why for text, why in UNSUPPORTED if text in problem), None)
         if unsupported is not None:
             return "unsupported", unsupported
-    return "defect", "unrecognised: " + (problems[-1][:80] if problems else "no reason")
+    return "defect", "unrecognized: " + (problems[-1][:80] if problems else "no reason")
 
 
 #: residues whose polar hydrogens are the protein's (any other but water is a ligand)
@@ -356,8 +356,8 @@ def score() -> None:
     rows = load()
     done = [r for r in rows if "result" in r]
     failed = [r for r in rows if "failed" in r]
-    print(f"# M5a: Prepare + Minimise on {len(rows)} neutron entries\n")
-    print(f"Minimised {len(done)}; failed {len(failed)}:\n")
+    print(f"# M5a: Prepare + Minimize on {len(rows)} neutron entries\n")
+    print(f"Minimized {len(done)}; failed {len(failed)}:\n")
     for kind in ("defect", "unsupported"):
         found: dict[str, list[str]] = {}
         for r in failed:
@@ -384,7 +384,7 @@ def score() -> None:
     print(f"- worse after: {sum(a > b for a, b in zip(after, before, strict=True))}")
     print("\n## Time (s)\n")
     print("- prepare:", _line(r.get("prepare_s") for r in done))
-    print("- minimise:", _line(r.get("minimise_s") for r in done))
+    print("- minimize:", _line(r.get("minimise_s") for r in done))
     print("\n## Ligands that moved most\n")
     moved = sorted((r for r in done if r["result"].get("rmsd_ligand") is not None),
                    key=lambda r: -r["result"]["rmsd_ligand"])  # fmt: skip

@@ -22,7 +22,7 @@ import pytest
 from rdkit import Chem
 
 from chemsuite.apps.table.sar import scaffold_tree as st
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 
 @pytest.fixture(params=["murcko", "pruned"], autouse=True)
@@ -169,7 +169,7 @@ def test_the_tree_is_the_same_with_the_scaffold_fallback(monkeypatch) -> None:
 def test_cancel() -> None:
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         st.build(["c1ccccc1"] * 10, cancel=token)
 
 

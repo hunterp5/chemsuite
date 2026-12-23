@@ -24,7 +24,7 @@ Polymer residues are built from their templates (:mod:`.templates`):
 - the N-terminus NH₃⁺ and the C-terminus a carboxylate;
 - an atom bonded to another residue (a peptide or phosphodiester link, a disulfide, a glycan,
   a covalent ligand) carries one hydrogen fewer for each such bond, and the hydrogens it keeps
-  are placed from the real neighbours on both sides (a backbone NH lies in the peptide plane);
+  are placed from the real neighbors on both sides (a backbone NH lies in the peptide plane);
 - an N, O or S within :data:`METAL_CONTACT` of a transition metal gives up one hydrogen (a Zn
   thiolate); a His on a metal keeps its hydrogen on the other ring N.
 
@@ -139,7 +139,7 @@ class _Plan:
     notes: list[Note] = field(default_factory=list)
     active: np.ndarray = field(init=False)
     coords: np.ndarray = field(init=False)
-    neighbours: list[list[int]] = field(init=False)
+    neighbors: list[list[int]] = field(init=False)
     metals: np.ndarray = field(init=False)
     metal_tree: cKDTree | None = field(init=False)
 
@@ -148,11 +148,11 @@ class _Plan:
         self.active = s.active()
         self.coords = s.coords.astype(np.float64)
         heavy = self.active & (s.element != HYDROGEN)
-        self.neighbours: list[list[int]] = [[] for _ in range(s.n_atoms)]
+        self.neighbors: list[list[int]] = [[] for _ in range(s.n_atoms)]
         for a, b in s.bonds.tolist():
             if heavy[a] and heavy[b]:
-                self.neighbours[a].append(b)
-                self.neighbours[b].append(a)
+                self.neighbors[a].append(b)
+                self.neighbors[b].append(a)
         metals = np.flatnonzero(self.active & np.isin(s.element, list(SOFT_METALS))
                                 & (s.atom_kind == ION))  # fmt: skip
         self.metals = metals
@@ -194,7 +194,7 @@ class _Plan:
 
     def external(self, i: int) -> list[int]:
         r = self.s.residue_of[i]
-        return [j for j in self.neighbours[i] if self.s.residue_of[j] != r]
+        return [j for j in self.neighbors[i] if self.s.residue_of[j] != r]
 
     def metals_near(self, i: int) -> list[int]:
         if self.metal_tree is None or int(self.s.element[i]) not in POLAR:
@@ -230,7 +230,7 @@ class _Plan:
             gone, ring = self.histidine(r, here)
             removed |= gone & set(t.atoms)
         for h in removed:
-            parent = t.atoms[t.neighbours[t.index[h]][0]]
+            parent = t.atoms[t.neighbors[t.index[h]][0]]
             delta[parent] = delta.get(parent, 0) - 1
         t = t.without(removed)
         for name, i in here.items():
@@ -295,9 +295,9 @@ class _Plan:
             for h, at, axis in _nearest_dropped(spots, avoid, len(hs) - keep):
                 self.new.append(_New(r, h, i, at, axis))
             return
-        # placed from the real neighbours, those in other residues too
+        # placed from the real neighbors, those in other residues too
         names = sorted(hs, key=lambda h: h in t.leaving)[:keep]
-        heavy = [j for j in self.neighbours[i] if j != i]
+        heavy = [j for j in self.neighbors[i] if j != i]
         planar = _planar(t, name) or (int(s.element[i]) == 7
                                       and any(str(s.name[j]) == "C" for j in partners))  # fmt: skip
         positions = _geometric(self, i, heavy, keep, planar)
@@ -331,7 +331,7 @@ class _Plan:
             bonded = {a.GetIdx() for a in first.mol.GetAtoms()
                       if self.external(lookup[a.GetIntProp("uid")])}  # fmt: skip
             strong = acids.strong_acids(first.mol, bonded)
-            mols = [acids.ionised(m, strong) for m in mols]
+            mols = [acids.ionized(m, strong) for m in mols]
         full = [Chem.AddHs(m, addCoords=True) for m in mols]
         template = self.library.get(str(s.res_name[r]), self.cancel)
         taken = {str(n) for n in s.name[s.atoms_of(r)]}
@@ -405,11 +405,11 @@ def _planar(t: Template, name: str) -> bool:
 
     if multiple(i):
         return True
-    return t.elements[i] == 7 and any(multiple(k) for k in t.heavy_neighbours(i))
+    return t.elements[i] == 7 and any(multiple(k) for k in t.heavy_neighbors(i))
 
 
 def _geometric(plan: _Plan, i: int, heavy: list[int], count: int, planar: bool) -> list | None:
-    """*count* hydrogens on atom *i* from its heavy neighbours, in each model (VSEPR)."""
+    """*count* hydrogens on atom *i* from its heavy neighbors, in each model (VSEPR)."""
     x = plan.coords
     length = templates.x_h_length(int(plan.s.element[i]))
     p = x[:, i]
@@ -424,7 +424,7 @@ def _geometric(plan: _Plan, i: int, heavy: list[int], count: int, planar: bool) 
                 for sign in (1, -1)][:count]  # fmt: skip
     if len(heavy) == 1:
         a = heavy[0]
-        beyond = [j for j in plan.neighbours[a] if j != i]
+        beyond = [j for j in plan.neighbors[a] if j != i]
         ref = x[:, beyond[0]] if beyond else x[:, a] + _perpendicular(units[0])
         if planar:
             spots = [templates.place(ref, x[:, a], p, length, _TRIGONAL, d) for d in (np.pi, 0.0)]

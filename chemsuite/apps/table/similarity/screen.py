@@ -36,7 +36,7 @@ from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.model.table.columns import Column
 from chemsuite.chem.io.formats import Batch, ParsedCells
 from chemsuite.chem.io.load import read_batches
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 from . import fingerprint
 from .fusion import ranking
@@ -64,7 +64,7 @@ class Hits:
     table: Table
     scanned: int = 0
     readable: int = 0
-    cancelled: bool = False  # the scan was stopped, so the file was not read to its end
+    canceled: bool = False  # the scan was stopped, so the file was not read to its end
 
     def __len__(self) -> int:
         return len(self.table)
@@ -135,7 +135,7 @@ def _scan(
 ) -> tuple[_Best, int, int, bool]:
     """Stage one: every row of the file ranked by the cheap fingerprint, the best ones kept.
 
-    Returns ``(the keeper, rows scanned, rows that could be read, whether it was cancelled)``.
+    Returns ``(the keeper, rows scanned, rows that could be read, whether it was canceled)``.
     A cancel stops the scan and keeps what it has (the file is not read again).
     """
     method = next((m for m in search.methods if m.kind == FINGERPRINT), RANKING)
@@ -153,10 +153,10 @@ def _scan(
             readable += int(fps.valid.sum())
             scores, _nearest = fingerprint.score(fps, references, method, fuse)
             keeper.offer(batch, scores, threshold)
-            if cancel is not None and cancel.cancelled:
+            if cancel is not None and cancel.canceled:
                 stopped = True
                 break
-    except Cancelled:  # the reader stops on its own; the rows already kept are still good
+    except Canceled:  # the reader stops on its own; the rows already kept are still good
         stopped = True
     return keeper, scanned, readable, stopped
 
@@ -186,8 +186,8 @@ def screen_file(
     method then scores those rows, so the score columns, the consensus and the nearest
     reference are filled as they are for a table search.
 
-    Cancelling stops the scan and scores what was kept by then, so the hits so far come back
-    rather than being lost (``Hits.cancelled`` says so); the file is never read twice.
+    Canceling stops the scan and scores what was kept by then, so the hits so far come back
+    rather than being lost (``Hits.canceled`` says so); the file is never read twice.
     """
     check_references(references, search)
     keeper, scanned, readable, stopped = _scan(path, references, search, top_k, threshold,

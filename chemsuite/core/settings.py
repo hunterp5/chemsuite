@@ -25,7 +25,7 @@ The **policy file** is JSON that IT places on the machine (or points ``CHEMSUITE
     {"settings": {"appearance.theme": "light", "tool_paths.wsl": "C:/Tools/wsl.exe"},
      "network_allowed": false}
 
-Every key under ``settings`` replaces the user's value and is *locked* (shown greyed with a
+Every key under ``settings`` replaces the user's value and is *locked* (shown grayed with a
 padlock in the Settings window). A key naming a whole group (``"tool_paths"``) locks the group.
 """
 
@@ -160,7 +160,7 @@ def _theme(v: Any) -> bool:
     )
 
 
-def _colour(v: Any) -> bool:
+def _color(v: Any) -> bool:
     return (
         isinstance(v, str)
         and len(v) == 7
@@ -200,7 +200,7 @@ CHECKS = {
             isinstance(k, str)
             and k
             and isinstance(c, dict)
-            and all(isinstance(r, str) and _colour(x) for r, x in c.items())
+            and all(isinstance(r, str) and _color(x) for r, x in c.items())
             for k, c in v.items()
         )
     ),

@@ -163,7 +163,7 @@ def test_a_review_warns_exactly_where_the_report_does(kinase) -> None:
 
 def test_decisions_still_mean_their_residues_after_an_edit_elsewhere(cut) -> None:
     """Decisions are kept with the document and applied later: deleting a residue before the
-    ones they name must not move them onto its neighbours."""
+    ones they name must not move them onto its neighbors."""
     found = review.survey("CRN", cut, NO_WATERS)
     missing = next(i for i in found.issues if i.label == "A/ARG 10")
     amide = next(c for c in found.choices if c.kind == sites.AMIDE)

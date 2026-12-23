@@ -70,7 +70,7 @@ AGREEMENT = 1.0
 
 #: The preparation: no tautomer step and no protonation, so the structure stays the one a
 #: chemist typed and a feature means what the table's own descriptor columns mean.
-PREPARATION = Options(cleanup=True, strip_salts=True, neutralise=True)
+PREPARATION = Options(cleanup=True, strip_salts=True, neutralize=True)
 
 
 @dataclass

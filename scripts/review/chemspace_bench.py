@@ -188,8 +188,8 @@ def _timed(label: str, fn):
 
 def run_knn(n: int, k: int, sample: int, trees: int, window: int, perms: int, refine: int,
             fingerprint: str = "ecfp4") -> None:  # fmt: skip
-    from chemsuite.apps.table.analysis.embedding import bit_neighbours
-    from chemsuite.apps.table.analysis.graphs.knn import lsh_neighbours
+    from chemsuite.apps.table.analysis.embedding import bit_neighbors
+    from chemsuite.apps.table.analysis.graphs.knn import lsh_neighbors
 
     if fingerprint == "mhfp6":
         run_knn_mhfp(n, k, sample, trees, window, perms, refine)
@@ -198,7 +198,7 @@ def run_knn(n: int, k: int, sample: int, trees: int, window: int, perms: int, re
     print(f"{len(fps):,} valid fingerprints, k = {k}")
     found, sims = _timed(
         f"LSH (perms {perms}, trees {trees}, window {window}, refine {refine})",
-        lambda: lsh_neighbours(fps, k, perms=perms, trees=trees, window=window, refine=refine),
+        lambda: lsh_neighbors(fps, k, perms=perms, trees=trees, window=window, refine=refine),
     )
     rows = np.random.default_rng(0).choice(len(fps), min(sample, len(fps)), replace=False)
     rows.sort()
@@ -214,23 +214,23 @@ def run_knn(n: int, k: int, sample: int, trees: int, window: int, perms: int, re
     recall = np.mean(got >= exact_sims[:, -1:] - 1e-9)
     print(f"recall@{k} on {len(rows):,} rows: {recall:.3f}")
     print(
-        f"mean similarity of the k-th neighbour: exact {exact_sims[:, -1].mean():.3f}, "
+        f"mean similarity of the k-th neighbor: exact {exact_sims[:, -1].mean():.3f}, "
         f"LSH {np.nanmean(sims[rows, -1]):.3f}"
     )
     if n <= 20_000:
-        _timed("exact (bit_neighbours)", lambda: bit_neighbours(fps, k, "jaccard"))
+        _timed("exact (bit_neighbors)", lambda: bit_neighbors(fps, k, "jaccard"))
 
 
 def run_knn_mhfp(n: int, k: int, sample: int, trees: int, window: int, perms: int,
                  refine: int) -> None:  # fmt: skip
     """Recall of the MHFP6 forest against every pair's agreement, for sampled rows."""
-    from chemsuite.apps.table.analysis.graphs.knn import lsh_neighbours
+    from chemsuite.apps.table.analysis.graphs.knn import lsh_neighbors
 
     values = vectors(n, "mhfp6", perms)
     print(f"{len(values):,} valid MHFP6 ({perms} values), k = {k}")
     found, sims = _timed(
         f"LSH (trees {trees}, window {window}, refine {refine})",
-        lambda: lsh_neighbours(values, k, trees=trees, window=window, refine=refine),
+        lambda: lsh_neighbors(values, k, trees=trees, window=window, refine=refine),
     )
     rows = np.sort(np.random.default_rng(0).choice(len(values), min(sample, len(values)),
                                                    replace=False))  # fmt: skip
@@ -242,12 +242,12 @@ def run_knn_mhfp(n: int, k: int, sample: int, trees: int, window: int, perms: in
         exact[i] = np.sort(sim)[::-1][:k]
     got = np.nan_to_num(sims[rows], nan=-1.0)
     print(f"recall@{k} on {len(rows):,} rows: {np.mean(got >= exact[:, -1:] - 1e-9):.3f}")
-    print(f"mean agreement of the k-th neighbour: exact {exact[:, -1].mean():.3f}, "
+    print(f"mean agreement of the k-th neighbor: exact {exact[:, -1].mean():.3f}, "
           f"LSH {np.nanmean(sims[rows, -1]):.3f}")  # fmt: skip
 
 
 def draw(path: Path, coords: np.ndarray, a: np.ndarray, b: np.ndarray, size: int = 2000) -> None:
-    """The layout as a PNG: grey edges, dark points."""
+    """The layout as a PNG: gray edges, dark points."""
     from PySide6.QtCore import QLineF, QPointF
     from PySide6.QtGui import QColor, QGuiApplication, QImage, QPainter, QPen
 

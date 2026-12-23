@@ -19,7 +19,7 @@
 The formula language is :mod:`chemsuite.apps.table.analysis.formula`. The dialog checks the formula
 as it is typed and previews the result on the first rows; Insert menus add column names and
 functions at the cursor. The whole column is computed in the background in chunks, so a
-cancelled run keeps the rows it finished (formulas with statistics such as ``mean`` need
+canceled run keeps the rows it finished (formulas with statistics such as ``mean`` need
 every row at once and are computed in one go).
 """
 
@@ -43,7 +43,7 @@ from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.apps.table.model.table import NUMBER
 from chemsuite.apps.table.model.table.columns import STRUCTURE
 from chemsuite.apps.table.model.table.filters import number_values
-from chemsuite.core.jobs import Cancelled
+from chemsuite.core.jobs import Canceled
 from chemsuite.ui.widgets.dialogs import (
     FIELD_WIDTH,
     LABEL_WIDTH,
@@ -60,7 +60,7 @@ def column_values(table, name: str, oids: np.ndarray, *, blobs: bool = False) ->
     """A column's cells for *oids* as a formula value (read on the GUI thread).
 
     With *blobs*, structures are their stored bytes, turned into molecules by
-    :func:`materialise` in the background job.
+    :func:`materialize` in the background job.
     """
     column = table.column(name)
     slots = table.slots_of(oids)
@@ -79,7 +79,7 @@ def column_values(table, name: str, oids: np.ndarray, *, blobs: bool = False) ->
 BLOBS = "blobs"
 
 
-def materialise(data: dict[str, fx.Value]) -> dict[str, fx.Value]:
+def materialize(data: dict[str, fx.Value]) -> dict[str, fx.Value]:
     """Structure bytes to molecules (in the worker thread)."""
     from chemsuite.core.mols import mol_from_blob
 
@@ -100,14 +100,14 @@ def _slice(value: fx.Value, start: int, stop: int) -> fx.Value:
 def evaluate(
     formula: fx.Formula, data: dict[str, fx.Value], n: int, job=None
 ) -> tuple[str, list[object]]:
-    """Evaluate for *n* rows, in chunks when possible so a cancelled job keeps what it did."""
+    """Evaluate for *n* rows, in chunks when possible so a canceled job keeps what it did."""
     if formula.aggregate or n <= CHUNK:
         return fx.result_values(formula.evaluate(data, n), n)
     kinds: set[str] = set()
     cells: list[object] = []
     for start in range(0, n, CHUNK):
-        if job is not None and job.cancel_token.cancelled:
-            raise Cancelled(partial=(_kind(kinds), cells))
+        if job is not None and job.cancel_token.canceled:
+            raise Canceled(partial=(_kind(kinds), cells))
         stop = min(n, start + CHUNK)
         chunk = {name: _slice(v, start, stop) for name, v in data.items()}
         kind, part = fx.result_values(formula.evaluate(chunk, stop - start), stop - start)
@@ -281,7 +281,7 @@ class CalculatorDialog(ToolDialog):
         n = len(oids)
 
         def work(job):
-            return evaluate(formula, materialise(data), n, job)
+            return evaluate(formula, materialize(data), n, job)
 
         def done(result) -> None:
             _kind, cells = result

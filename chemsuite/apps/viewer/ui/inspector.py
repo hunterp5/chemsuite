@@ -27,7 +27,7 @@ The panel shows a :class:`~chemsuite.apps.viewer.prepare.review.Survey` as a tre
   alternate location with its occupancy). A choice made by hand is in bold.
 
 **Re-survey** solves again with the hand-made choices held, so their effect on the
-neighbouring sites shows before anything is applied. **Apply** prepares the structure as
+neighboring sites shows before anything is applied. **Apply** prepares the structure as
 reviewed, in one undoable step. **Reset** puts every line back as the survey proposed.
 
 The panel is told who to ask (*select*, *resurvey*, *apply*), so it knows nothing about the
@@ -73,7 +73,7 @@ ISSUE_GROUPS = {
     inspection.MISSING: "Missing atoms",
     inspection.BREAK: "Chain breaks",
     inspection.GAP: "Gaps in the sequence",
-    inspection.TRUNCATED: "Chain ends not modelled",
+    inspection.TRUNCATED: "Chain ends not modeled",
     inspection.FILLED: "Residues built",
     inspection.REMOVED: "Residues removed",
     inspection.CAP: "Caps",

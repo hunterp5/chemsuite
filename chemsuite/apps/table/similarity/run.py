@@ -21,7 +21,7 @@ fingerprint ranks best, as many as ``Search.prefilter`` (0: every row), best fir
 its column stays blank. The ranking comes from the search's own first fingerprint method, or,
 when it has none, from a plain ECFP4 Tanimoto computed for the purpose.
 
-Cancelling keeps what is finished, on the rows it belongs to: a cheap method that finished part
+Canceling keeps what is finished, on the rows it belongs to: a cheap method that finished part
 way gives its first rows, and an expensive one gives the prefiltered rows it reached, each
 score left where its row is.
 
@@ -41,7 +41,7 @@ from dataclasses import replace
 import numpy as np
 
 from chemsuite.apps.table.analysis.fingerprints import Cell, Fingerprints, compute_fingerprints
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 from . import fingerprint, shape3d, substructure
 from .fusion import consensus
@@ -97,7 +97,7 @@ def score_cells(
     With *pose_ids* (one per reference: the id each pose names its reference by), the first 3D
     method's aligned poses come back in ``Scores.poses``.
 
-    If *cancel* is set, raises :class:`Cancelled` whose ``partial`` is the :class:`Scores` so
+    If *cancel* is set, raises :class:`Canceled` whose ``partial`` is the :class:`Scores` so
     far, or None if there are none: every row when only an expensive method was cut short (its
     column blank where it did not reach), else the rows the cheap methods all finished.
     """
@@ -122,12 +122,12 @@ def score_cells(
         try:
             values, which, found = _score(method, cells, references, search, known, ids,
                                           executor, report, cancel)  # fmt: skip
-        except Cancelled as stop:
+        except Canceled as stop:
             if stop.partial is not None:
                 columns[method.column], nearest[method.column], found = stop.partial
                 if found is not None:
                     poses.append(found)
-            raise Cancelled(_finish(search, columns, nearest, known, poses)
+            raise Canceled(_finish(search, columns, nearest, known, poses)
                             if columns else None) from None  # fmt: skip
         columns[method.column] = values
         nearest[method.column] = which
@@ -158,11 +158,11 @@ def _unfused(
                                  executor=executor,
                                  progress=_stage(progress, index, len(references)),
                                  cancel=cancel)  # fmt: skip
-        except Cancelled as stop:
+        except Canceled as stop:
             if stop.partial is not None:
                 found.append(stop.partial)
                 known.update(stop.partial.fingerprints)
-            raise Cancelled(_side_by_side(search, references, found, known)
+            raise Canceled(_side_by_side(search, references, found, known)
                             if found else None) from None  # fmt: skip
         found.append(scores)
         known.update(scores.fingerprints)
@@ -287,14 +287,14 @@ def _score(
     cancel: CancelToken | None,
 ) -> tuple[np.ndarray, np.ndarray, list | None]:
     """``(score, nearest, poses)`` per cell by *method*: poses only from a 3D method given
-    *pose_ids*, else None. A ``Cancelled`` carries the same triple for what was finished."""
+    *pose_ids*, else None. A ``Canceled`` carries the same triple for what was finished."""
     if method.kind in SUBSTRUCTURE or method.kind in THREE_D:
         rows = None
         if method.expensive:
             try:
                 rows = _prefilter(cells, references, search, known, executor, cancel)
-            except Cancelled:
-                raise Cancelled from None  # nothing of this method's own was scored
+            except Canceled:
+                raise Canceled from None  # nothing of this method's own was scored
         chosen = cells if rows is None else [cells[i] for i in rows.tolist()]
         own = fingerprint.self_rows(references, len(cells))
         mine = own if rows is None else own[rows]
@@ -307,15 +307,15 @@ def _score(
                 found = (*substructure.score(chosen, references, method, search.fuse, mine,
                                              executor=executor, progress=progress,
                                              cancel=cancel), None)  # fmt: skip
-        except Cancelled as stop:
+        except Canceled as stop:
             partial = stop.partial
             if partial is not None and len(partial) == 2:
                 partial = (*partial, None)
             if partial is None or not method.expensive:
-                raise Cancelled(partial) from None  # a cheap method's: its first rows
+                raise Canceled(partial) from None  # a cheap method's: its first rows
             # an expensive method's column is blank where it did not reach, whole rows kept
             where = rows if rows is not None else np.arange(len(cells))
-            raise Cancelled(_spread(partial, where, len(cells))) from None
+            raise Canceled(_spread(partial, where, len(cells))) from None
         return found if rows is None else _spread(found, rows, len(cells))
     if method.kind != FINGERPRINT:
         raise ValueError(f"{method.column} is not available yet")
@@ -326,6 +326,6 @@ def _score(
     try:
         values, which = fingerprint.score(fps, references, method, search.fuse,
                                           progress=progress, cancel=cancel)  # fmt: skip
-    except Cancelled as stop:
-        raise Cancelled(None if stop.partial is None else (*stop.partial, None)) from None
+    except Canceled as stop:
+        raise Canceled(None if stop.partial is None else (*stop.partial, None)) from None
     return values, which, None

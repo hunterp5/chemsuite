@@ -18,7 +18,7 @@
 A scheme's legend is its entries: a ramp's low, middle and high ends, or the classes among the
 atoms covered (chains, elements, kinds of residue). Each has a key that lasts through edits and
 saving, and a color chosen for it is kept under that key. A class's color is read from the
-scheme's own coloring (:func:`.colours.colour`), so the legend cannot disagree with it.
+scheme's own coloring (:func:`.colors.color`), so the legend cannot disagree with it.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ from ..structure.model import (
     WATER,
     Structure,
 )
-from . import colours as schemes
+from . import colors as schemes
 from . import electrostatics
 
 RGB = tuple[float, float, float]
@@ -91,11 +91,11 @@ def with_own(ramp: np.ndarray, own: Mapping[str, RGB]) -> np.ndarray:
     )
 
 
-def colour(structure: Structure, scheme: str, own: Mapping[str, RGB]) -> np.ndarray:
-    """RGBA for every atom by one of :data:`.colours.SCHEMES`, with the colors of *own*."""
+def color(structure: Structure, scheme: str, own: Mapping[str, RGB]) -> np.ndarray:
+    """RGBA for every atom by one of :data:`.colors.SCHEMES`, with the colors of *own*."""
     if scheme in schemes.RAMPS:
-        return schemes.colour(structure, scheme, with_own(schemes.RAMPS[scheme], own))
-    out = schemes.colour(structure, scheme)
+        return schemes.color(structure, scheme, with_own(schemes.RAMPS[scheme], own))
+    out = schemes.color(structure, scheme)
     if own:
         codes, names = _classes(structure, scheme)
         for code, (key, _title) in names.items():
@@ -105,7 +105,7 @@ def colour(structure: Structure, scheme: str, own: Mapping[str, RGB]) -> np.ndar
 
 
 def of(structure: Structure, atoms: np.ndarray, scheme: str, own: Mapping[str, RGB]) -> Legend:
-    """The legend of *scheme* (one of :data:`.colours.SCHEMES` or electrostatics) over
+    """The legend of *scheme* (one of :data:`.colors.SCHEMES` or electrostatics) over
     *atoms* (a mask), with the colors of *own*."""
     if scheme == schemes.HYDROPHOBICITY:
         titles = ("Polar (−4.5)", "0", "Hydrophobic (4.5)")
@@ -121,7 +121,7 @@ def of(structure: Structure, atoms: np.ndarray, scheme: str, own: Mapping[str, R
         titles = (f"Negative (−{end})", "0", f"Positive (+{end})")
         return _ramp(electrostatics.RAMP, own, titles, "Potential, kcal/(mol·e)")
     codes, names = _classes(structure, scheme)
-    drawn = colour(structure, scheme, own)
+    drawn = color(structure, scheme, own)
     index = np.flatnonzero(atoms)
     present, first = np.unique(codes[index], return_index=True)
     where = dict(zip(present.tolist(), index[first].tolist(), strict=True))

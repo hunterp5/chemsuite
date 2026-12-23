@@ -43,7 +43,7 @@ NUCLEIC = 1  # nucleotide in a polymer
 LIGAND = 2
 WATER = 3
 ION = 4  # a single metal or halide atom
-ADDITIVE = 5  # buffer, cryoprotectant, crystallisation additive
+ADDITIVE = 5  # buffer, cryoprotectant, crystallization additive
 GLYCAN = 6  # sugar attached to the protein
 KIND_NAMES = {
     AMINO: "Protein",

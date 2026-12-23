@@ -69,7 +69,7 @@ def test_cores_are_found_in_the_background_and_drawn(plotted) -> None:
     assert not panel.options.form.isRowVisible(panel.controls.core_summary)
 
 
-def test_colour_summarises_each_cores_compounds(plotted) -> None:
+def test_color_summarizes_each_cores_compounds(plotted) -> None:
     _window, panel = plotted
     panel.set_spec(color="pIC50", summary="median")
     renderer = panel.renderer

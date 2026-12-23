@@ -39,7 +39,7 @@ def number_columns(table: Table) -> list[str]:
 
 
 def colorable_columns(table: Table) -> list[str]:
-    """Columns that can colour points: numbers (a scale) and text (categories)."""
+    """Columns that can color points: numbers (a scale) and text (categories)."""
     return [n for n in table.column_names if table.kind(n) in (NUMBER, TEXT)]
 
 

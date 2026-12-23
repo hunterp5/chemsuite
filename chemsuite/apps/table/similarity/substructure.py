@@ -29,7 +29,7 @@ from rdkit.Chem.Scaffolds.MurckoScaffold import MakeScaffoldGeneric
 
 from chemsuite.apps.table.analysis.fingerprints import Cell, cell_mol
 from chemsuite.apps.table.descriptors.scaffold import murcko
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 
 from .fusion import fuse
@@ -134,7 +134,7 @@ def score(
     """``(score, nearest reference)`` per cell by *method* (a substructure method).
 
     *own* gives, per cell, the reference that is that cell (-1: none), so it is not compared
-    with itself. On cancel, raises ``Cancelled`` whose partial is that pair for the cells
+    with itself. On cancel, raises ``Canceled`` whose partial is that pair for the cells
     finished so far, or None if none were.
     """
     from .fingerprint import reference_smiles
@@ -158,6 +158,6 @@ def score(
     try:
         for part in ordered_map(score_chunk, chunks, executor, cancel=cancel, finished=finished):
             rows.extend(part)
-    except Cancelled:
-        raise Cancelled(fused(rows) if rows else None) from None
+    except Canceled:
+        raise Canceled(fused(rows) if rows else None) from None
     return fused(rows)

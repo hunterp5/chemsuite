@@ -57,7 +57,7 @@ def test_dbu_is_the_amidine_not_ketchers_hydrazine():
     assert mol.HasSubstructMatch(Chem.MolFromSmarts("[CX3](=[NX2])[NX3]"))  # amidine
 
 
-def test_guanidinium_carries_the_charge_on_the_cn3_centre():
+def test_guanidinium_carries_the_charge_on_the_cn3_center():
     mol = Chem.MolFromSmiles(BY_NAME["guanidine hydrochloride"].smiles)
     assert mol.HasSubstructMatch(Chem.MolFromSmarts("[NX3][CX3](=[NX3+])[NX3]"))
     assert not mol.HasSubstructMatch(Chem.MolFromSmarts("[NX4+]"))

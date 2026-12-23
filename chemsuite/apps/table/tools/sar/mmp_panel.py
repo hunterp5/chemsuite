@@ -215,7 +215,7 @@ class MmpPanel(ToolPanel):
         self.by_row: dict[int, list[int]] | None = None  # input row → its transformations
         self.shown: list[int] = []  # the transformations listed (indices into found)
         self.rows: list[list] = []
-        #: the rerun of a reopened document's analysis, cancelled if the pane closes first
+        #: the rerun of a reopened document's analysis, canceled if the pane closes first
         self.job = None
         self._built = False  # a palette change can arrive while the pane is being built
         title = self.recipe.get("title")

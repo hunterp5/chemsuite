@@ -26,7 +26,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import THREAD_VARS, ordered_map, process_pool, stop_pool
 from tests.processes import alive, gone, kill
 
@@ -53,7 +53,7 @@ def test_cancel_stops_without_waiting_for_running_work(pooled) -> None:
     seen: list[int] = []
     start = time.monotonic()
     try:
-        with pytest.raises(Cancelled):
+        with pytest.raises(Canceled):
             for value in ordered_map(slow_square, range(40), executor, cancel=token):
                 seen.append(value)
                 token.cancel()  # after the first (instant) result

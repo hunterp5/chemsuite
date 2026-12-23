@@ -1,6 +1,6 @@
 ---
 name: docs-writer
-description: Updates docs/USER_GUIDE.md (and ROADMAP/HANDOFF when asked) to match a chemsuite tool or behaviour change, every claim checked against the code.
+description: Updates docs/USER_GUIDE.md (and ROADMAP/HANDOFF when asked) to match a chemsuite tool or behavior change, every claim checked against the code.
 tools: Read, Edit, Write, Grep, Glob
 model: sonnet
 ---
@@ -22,6 +22,6 @@ Match the guide's style:
 - Menus as **Data ▸ Plot ▸ TMAP**; control names in bold as they appear on screen.
 - A settings table (`| Setting | What it does |`) for a tool's options.
 - Methods cite their paper (authors, journal, year, volume, page).
-- Explain behaviour the user sees, not the implementation.
+- Explain behavior the user sees, not the implementation.
 
 Text files are LF. Do not touch application code.

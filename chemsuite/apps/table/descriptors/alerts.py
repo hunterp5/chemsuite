@@ -34,7 +34,7 @@ from rdkit import Chem, rdBase
 from rdkit.Chem.FilterCatalog import FilterCatalog, FilterCatalogParams
 
 from chemsuite.apps.table.model.table.columns import NumberColumn, TextColumn
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import as_drawn, mol_from_blob, mol_from_text, without_hydrogens
 
@@ -158,7 +158,7 @@ def compute_alerts(
 ) -> dict[str, object]:
     """``{column name: Column}``: a count and a names column per set, cell for cell.
 
-    Unknown keys raise ``KeyError``. If *cancel* is set, raises :class:`Cancelled` whose
+    Unknown keys raise ``KeyError``. If *cancel* is set, raises :class:`Canceled` whose
     ``partial`` holds the columns for the rows finished so far, or None if none were.
     """
     keys = tuple(keys)
@@ -176,8 +176,8 @@ def compute_alerts(
             done = min(total, done + size)
             if progress is not None:
                 progress(done, total)
-    except Cancelled:
-        raise Cancelled(_columns(keys, collected) if done else None) from None
+    except Canceled:
+        raise Canceled(_columns(keys, collected) if done else None) from None
     return _columns(keys, collected)
 
 

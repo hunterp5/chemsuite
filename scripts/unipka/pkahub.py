@@ -21,7 +21,7 @@ pKaHub (Sipos-Szabó, Bajusz, Balogh and Keserű, J. Chem. Inf. Model. 2026,
 doi:10.1021/acs.jcim.6c00107; https://github.com/keserulab/pkahub, MIT) compiles published
 pKa values and assigns each to a macrostate transition with Epik, listing the microstates on
 both sides. Only the sources in :data:`SHIPPED` are used (decided 2026-11-12): not the IUPAC
-digitised set (CC BY-NC), DataWarrior (unknown provenance) or the AttenGpKa set (which may
+digitized set (CC BY-NC), DataWarrior (unknown provenance) or the AttenGpKa set (which may
 repeat them), and never the test sets.
 
     python scripts/unipka/pkahub.py <pka_all_datasets.tsv> <out.tsv> --tests <folder>

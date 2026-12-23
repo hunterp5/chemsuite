@@ -26,7 +26,7 @@ import pytest
 from chemsuite.apps.table.retro import routes as routes_module
 from chemsuite.apps.table.retro.config import (
     SearchOptions,
-    catalogue,
+    catalog,
     config_problem,
     config_sections,
     ready_problem,
@@ -42,7 +42,7 @@ from chemsuite.apps.table.retro.routes import (
     tree_from_steps,
 )
 from chemsuite.apps.table.retro.runner import RetroError, Worker, search, unique_targets
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.settings import Settings
 
 from . import recorded
@@ -114,8 +114,8 @@ def test_something_that_is_not_a_config_is_refused() -> None:
     assert "not an AiZynthFinder config" in config_problem("hello: world\n")
 
 
-def test_catalogue_reads_the_file(tmp_path) -> None:
-    found = catalogue(write_config(tmp_path))
+def test_catalog_reads_the_file(tmp_path) -> None:
+    found = catalog(write_config(tmp_path))
     assert (found.policies, found.filters, found.stocks) == (
         ("uspto", "ringbreaker"),
         ("uspto",),
@@ -124,8 +124,8 @@ def test_catalogue_reads_the_file(tmp_path) -> None:
     assert found.problem == ""
 
 
-def test_catalogue_without_a_file() -> None:
-    assert catalogue(None).problem
+def test_catalog_without_a_file() -> None:
+    assert catalog(None).problem
 
 
 def test_the_paths_come_from_settings(tmp_path) -> None:
@@ -422,7 +422,7 @@ def test_a_warm_worker_searches_several_targets_in_order(tmp_path, monkeypatch) 
 
 
 @posix_only
-def test_cancelling_keeps_the_targets_already_searched(tmp_path, monkeypatch) -> None:
+def test_canceling_keeps_the_targets_already_searched(tmp_path, monkeypatch) -> None:
     recorded_environment(monkeypatch, recorded.TREES, recorded.STATISTICS, recorded.STOCK_INFO)
     python, config = fake_interpreter(tmp_path), write_config(tmp_path)
     cancel = CancelToken()
@@ -437,7 +437,7 @@ def test_cancelling_keeps_the_targets_already_searched(tmp_path, monkeypatch) ->
         cancel.cancel()
 
     threading.Thread(target=cancel_once_started, daemon=True).start()
-    with pytest.raises(Cancelled) as raised:
+    with pytest.raises(Canceled) as raised:
         search(
             str(python),
             config,

@@ -21,19 +21,19 @@ import numpy as np
 
 
 def pick_sphere(
-    origin: np.ndarray, direction: np.ndarray, centres: np.ndarray, radii: np.ndarray
+    origin: np.ndarray, direction: np.ndarray, centers: np.ndarray, radii: np.ndarray
 ) -> int | None:
     """The index of the nearest sphere the ray enters, or None."""
-    return sphere_hit(origin, direction, centres, radii)[0]
+    return sphere_hit(origin, direction, centers, radii)[0]
 
 
 def sphere_hit(
-    origin: np.ndarray, direction: np.ndarray, centres: np.ndarray, radii: np.ndarray
+    origin: np.ndarray, direction: np.ndarray, centers: np.ndarray, radii: np.ndarray
 ) -> tuple[int | None, float]:
     """The nearest sphere the ray enters and how far along the ray (inf: none)."""
-    if not len(centres):
+    if not len(centers):
         return None, np.inf
-    oc = centres - origin
+    oc = centers - origin
     b = oc @ direction
     h = b * b - np.einsum("ij,ij->i", oc, oc) + radii * radii
     hit = h >= 0

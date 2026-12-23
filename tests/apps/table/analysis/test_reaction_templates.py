@@ -136,9 +136,9 @@ def test_snar_needs_an_activated_ring() -> None:
     assert products("snar", "Clc1ccccc1", "NCC") == []
 
 
-def test_stereocentres_away_from_the_reaction_survive() -> None:
+def test_stereocenters_away_from_the_reaction_survive() -> None:
     made = products("amide", "C[C@H](N(C)C)C(=O)O", "NCC")
-    # the same arrangement around the centre as the acid, written from the amide end
+    # the same arrangement around the center as the acid, written from the amide end
     assert made == [canonical("C[C@H](N(C)C)C(=O)NCC")]
 
 

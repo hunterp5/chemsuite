@@ -33,17 +33,17 @@ from tests.chem.sketch.helpers import degrees
 
 
 def _star(*angles_deg: float) -> tuple[Sketch, int]:
-    """A centre atom with one bond at each given angle."""
+    """A center atom with one bond at each given angle."""
     sketch = Sketch()
-    centre = sketch.new_id()
-    sketch.atoms[centre] = Atom(0.0, 0.0)
+    center = sketch.new_id()
+    sketch.atoms[center] = Atom(0.0, 0.0)
     history = History(sketch)
     change = history.change("star")
     for a in angles_deg:
         end = change.add_atom(Atom(math.cos(math.radians(a)), math.sin(math.radians(a))))
-        change.add_bond(centre, end)
+        change.add_bond(center, end)
     history.commit(change)
-    return sketch, centre
+    return sketch, center
 
 
 def _min_separation(sketch: Sketch) -> float:
@@ -80,9 +80,9 @@ def test_lone_atom_grows_horizontally():
     assert degrees(geometry.new_bond_angle(sketch, aid)) == pytest.approx(0)
 
 
-def test_one_neighbour_gives_120_degrees():
-    sketch, centre = _star(180)
-    angle = degrees(geometry.new_bond_angle(sketch, centre))
+def test_one_neighbor_gives_120_degrees():
+    sketch, center = _star(180)
+    angle = degrees(geometry.new_bond_angle(sketch, center))
     assert angle == pytest.approx(300, abs=0.1) or angle == pytest.approx(60, abs=0.1)
 
 
@@ -97,8 +97,8 @@ def test_one_neighbour_gives_120_degrees():
     ],
 )
 def test_largest_gap_is_bisected(existing, expected):
-    sketch, centre = _star(*existing)
-    assert degrees(geometry.new_bond_angle(sketch, centre)) == pytest.approx(expected, abs=0.1)
+    sketch, center = _star(*existing)
+    assert degrees(geometry.new_bond_angle(sketch, center)) == pytest.approx(expected, abs=0.1)
 
 
 def test_chain_built_by_clicking_zig_zags():
@@ -159,36 +159,36 @@ def test_double_after_single_is_not_straight():
 
 def test_new_bond_joins_an_atom_already_there():
     """Ketcher reuses an atom within 0.1 bond lengths of the new position."""
-    sketch, centre = _star(180)
-    angle = geometry.new_bond_angle(sketch, centre)
+    sketch, center = _star(180)
+    angle = geometry.new_bond_angle(sketch, center)
     target = geometry.along((0, 0), angle)
     other = sketch.new_id()
     sketch.atoms[other] = Atom(target[0] + 0.05, target[1])
-    _, existing = geometry.new_bond_target(sketch, centre)
+    _, existing = geometry.new_bond_target(sketch, center)
     assert existing == other
     history = History(sketch)
     change = history.change("bond")
-    bid = bond_from_atom(change, centre)
+    bid = bond_from_atom(change, center)
     assert other in (sketch.bonds[bid].begin, sketch.bonds[bid].end)
     assert len(sketch.atoms) == 3
 
 
 def test_atom_beyond_merge_distance_is_not_reused():
-    sketch, centre = _star(180)
-    target = geometry.along((0, 0), geometry.new_bond_angle(sketch, centre))
+    sketch, center = _star(180)
+    target = geometry.along((0, 0), geometry.new_bond_angle(sketch, center))
     other = sketch.new_id()
     sketch.atoms[other] = Atom(target[0] + 0.15, target[1])
-    assert geometry.new_bond_target(sketch, centre)[1] is None
+    assert geometry.new_bond_target(sketch, center)[1] is None
 
 
 def test_filling_a_carbon_gives_a_tetrahedral_style_cross():
-    sketch, centre = _star(180)
+    sketch, center = _star(180)
     history = History(sketch)
     change = history.change("fill")
     for _ in range(3):
-        bond_from_atom(change, centre)
+        bond_from_atom(change, center)
     angles = sorted(
-        degrees(geometry.angle_of((0, 0), sketch.atoms[n].pos)) for n in sketch.neighbours(centre)
+        degrees(geometry.angle_of((0, 0), sketch.atoms[n].pos)) for n in sketch.neighbors(center)
     )
     gaps = [(b - a) % 360 for a, b in itertools.pairwise([*angles, angles[0] + 360])]
     assert min(gaps) >= 60 - 0.1  # no two bonds closer than 60 degrees

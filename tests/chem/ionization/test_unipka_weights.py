@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import hashlib
 
-from chemsuite.chem.ionisation.unipka import weights
+from chemsuite.chem.ionization.unipka import weights
 
 
 def test_the_shipped_weights_are_the_released_ones() -> None:
@@ -46,7 +46,7 @@ def test_each_distinct_conformer_is_scored_once(monkeypatch) -> None:
     """Seeds 0 and 1 give one conformer: scored once, counted twice in the average."""
     import numpy as np
 
-    from chemsuite.chem.ionisation.unipka import Predictor, model
+    from chemsuite.chem.ionization.unipka import Predictor, model
 
     shapes = []
 

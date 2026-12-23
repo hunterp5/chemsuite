@@ -21,7 +21,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.look import colours
+from chemsuite.apps.viewer.look import colors
 from chemsuite.apps.viewer.look.display import Display
 from chemsuite.apps.viewer.structure import edit
 from chemsuite.apps.viewer.workspace import painting
@@ -50,14 +50,14 @@ def _session() -> tuple[WorkbenchSession, np.ndarray, np.ndarray]:
 def test_a_region_colors_the_ribbon_and_no_atom() -> None:
     session, helix, _ = _session()
     shown = session.display("1ATP")
-    atoms, ribbon = shown.colours.copy(), shown.residue_look()[0]
+    atoms, ribbon = shown.colors.copy(), shown.residue_look()[0]
     heard = []
     session.lookChanged.connect(lambda *a: heard.append(a))
     session.sceneChanged.connect(lambda *a: heard.append(a))  # before a scene is built
     painting.show(session, "1ATP", helix, HELIX)
     assert painting.showing(shown, helix, HELIX)
     assert len(heard) == 1  # one change for the whole region
-    assert np.array_equal(shown.colours, atoms)
+    assert np.array_equal(shown.colors, atoms)
     now = shown.residue_look()[0]
     assert np.allclose(now[helix, :3], np.array(HELIX) / 255)
     others = np.setdiff1d(np.arange(len(now)), helix)
@@ -87,11 +87,11 @@ def test_a_color_given_since_shows_on_the_ribbon(how: str) -> None:
     atoms = painting.region_atoms(shown, helix[:3])
     mask = np.isin(np.arange(shown.structure.n_atoms), atoms)
     if how == "scheme":
-        session.colour_by(colours.ELEMENT, everything=True)
+        session.color_by(colors.ELEMENT, everything=True)
     elif how == "scheme on atoms":
-        shown.colour_by(colours.ELEMENT, mask)
+        shown.color_by(colors.ELEMENT, mask)
     elif how == "picked":
-        shown.colour(mask, (0.0, 1.0, 0.0))
+        shown.color(mask, (0.0, 1.0, 0.0))
     else:
         session.paint("1ATP", atoms, np.tile([0.0, 1.0, 0.0], (len(atoms), 1)))
     assert not painting.showing(shown, helix, HELIX)
@@ -106,7 +106,7 @@ def test_coloring_a_side_chain_leaves_the_ribbon() -> None:
     shown = session.display("1ATP")
     painting.show(session, "1ATP", glu, GLU)
     s = shown.structure
-    shown.colour(np.isin(s.residue_of, glu) & (s.name == "CD"), (0.0, 1.0, 0.0))
+    shown.color(np.isin(s.residue_of, glu) & (s.name == "CD"), (0.0, 1.0, 0.0))
     assert painting.showing(shown, glu, GLU)
 
 
@@ -132,7 +132,7 @@ def test_an_older_documents_paint_moves_to_the_ribbon() -> None:
     workspace = MacromoleculeWorkspace(store, deferred=False)
     session = workspace.session()
     shown = session.display("1ATP")
-    before = shown.colours.copy()
+    before = shown.colors.copy()
     s = shown.structure
     _, (record,) = pka()
     workspace.family_regions.put("1ATP", [record])
@@ -143,12 +143,12 @@ def test_an_older_documents_paint_moves_to_the_ribbon() -> None:
         residues = s.residue_of[s.indices(np.array(region.uids))]
         atoms = painting.region_atoms(shown, residues)
         atoms = atoms[s.element[atoms] == 6]
-        rgb = np.round(shown.colours[atoms, :3] * 255).astype(int)
+        rgb = np.round(shown.colors[atoms, :3] * 255).astype(int)
         workspace.family_regions.painted[ident("1ATP", "E", 0, key)] = {
             int(u): int(r << 16 | g << 8 | b)
             for u, (r, g, b) in zip(s.uid[atoms], rgb, strict=True)
         }
-        shown.colours[atoms, :3] = np.array(region.rgb) / 255
+        shown.colors[atoms, :3] = np.array(region.rgb) / 255
         mine[key] = residues
     saved = workspace.capture()
     del saved["session"]["proteins"]["1ATP"]["ribbon"]
@@ -156,7 +156,7 @@ def test_an_older_documents_paint_moves_to_the_ribbon() -> None:
     again = MacromoleculeWorkspace(store, saved, deferred=False)
     now = again.session().display("1ATP")
     assert again.revision == 0
-    assert np.allclose(now.colours, before, atol=1 / 255)
+    assert np.allclose(now.colors, before, atol=1 / 255)
     glu, helix = mine["ac_glu"], np.setdiff1d(mine["ac_helix"], mine["ac_glu"])
     assert painting.showing(now, glu, regions["ac_glu"].rgb)
     assert painting.showing(now, helix, regions["ac_helix"].rgb)

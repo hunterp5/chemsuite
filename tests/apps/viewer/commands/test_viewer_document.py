@@ -117,7 +117,7 @@ def test_work_begun_on_another_session_is_not_applied(opened, qtbot, answers) ->
     given, _asked = answers
     ctx = viewer_context(opened)
     applied = []
-    job = ctx.run("Docking…", lambda job: job.cancel_token.cancelled, applied.append)
+    job = ctx.run("Docking…", lambda job: job.cancel_token.canceled, applied.append)
     ctx.document.open(session_file.Session((), None), None)
     wait(qtbot, job)
     qtbot.wait(20)

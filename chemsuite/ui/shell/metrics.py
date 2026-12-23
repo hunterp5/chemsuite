@@ -16,7 +16,7 @@
 """The chrome's measurements, in one place: the gap you drag to resize, and the status strip.
 
 Qt gives a ``QSplitter``'s handle and a ``QMainWindow``'s dock separator different widths (4 and
-6 px under Fusion), so a panel split inside a pane and one split from its neighbouring pane did
+6 px under Fusion), so a panel split inside a pane and one split from its neighboring pane did
 not look alike. :data:`GAP` is the one width both use, and :func:`splitter` is how a splitter is
 made so a new one cannot drift from it (``tests/test_architecture.py`` holds that).
 

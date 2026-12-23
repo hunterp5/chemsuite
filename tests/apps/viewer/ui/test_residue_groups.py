@@ -99,7 +99,7 @@ def test_the_swatch_and_the_keys(viewer, qtbot) -> None:
     qtbot.mouseClick(viewer.tree.viewport(), Qt.MouseButton.LeftButton, pos=viewer.swatch(row))
     assert row.data(0, SHOWS) == ALL and not viewer.session.selected_count()
     _select(viewer, "chain E and resi 50-51")
-    viewer.session.colour((1.0, 0.0, 0.0))  # a color given since shows instead
+    viewer.session.color((1.0, 0.0, 0.0))  # a color given since shows instead
     assert row.data(0, SHOWS) == SOME
     viewer.tree.setCurrentItem(row)
     QTest.keyClick(viewer.tree, Qt.Key.Key_Space)

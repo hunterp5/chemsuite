@@ -21,7 +21,7 @@ has never heard of any of them. This module turns rows into arrays, hands them o
 answer back to the dialog.
 
 A fit is whole-dataset work — half a search is not half a model — so it is **not** a
-``keep_partial`` job: cancelling it throws the work away, as ``ToolContext.run`` describes for
+``keep_partial`` job: canceling it throws the work away, as ``ToolContext.run`` describes for
 an embedding or a clustering.
 """
 

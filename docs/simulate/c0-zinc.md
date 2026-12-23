@@ -12,7 +12,7 @@ donors and no water. The deposits are fetched from RCSB into `samples/prepare/zi
 committed. The inputs are written with no side chain flipped:
 
     python scripts/review/prepare_review.py inputs --set zinc
-    python scripts/review/minimise_review.py run --set zinc
+    python scripts/review/minimize_review.py run --set zinc
     python scripts/review/md_review.py run --set zinc --metals plain --out md-zinc-plain
     python scripts/review/md_review.py run --set zinc --metals polarized --out md-zinc-polarized
 

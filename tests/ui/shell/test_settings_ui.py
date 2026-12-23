@@ -98,7 +98,7 @@ def test_custom_theme_editor(qtbot, monkeypatch) -> None:
     editor = CustomThemeDialog({}, None)
     qtbot.addWidget(editor)
     assert not editor.save_button.isEnabled()  # no name yet
-    editor.set_colour("base", "#123456")
+    editor.set_color("base", "#123456")
     assert editor.preview.palette().color(QPalette.ColorRole.Base).name() == "#123456"
     editor.name.setText("  Night   Shift ")
     editor.save()
@@ -108,7 +108,7 @@ def test_custom_theme_editor(qtbot, monkeypatch) -> None:
     editor = CustomThemeDialog({"A": {"base": "#000000"}, "B": {}}, "A", None)
     qtbot.addWidget(editor)
     assert editor.name.text() == "A"
-    assert editor.colours["base"] == "#000000"
+    assert editor.colors["base"] == "#000000"
     monkeypatch.setattr(editor, "confirm_delete", lambda name: True)
     editor.delete_current()
     assert set(editor.themes) == {"B"}

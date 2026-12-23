@@ -27,7 +27,7 @@ is chemsuite's, computed when the files were first fetched and checked (``docs/g
 Three of the seven files are recorded here but never fetched: ``pepinvent.prior`` is for peptides,
 and the two ``*_transformer_pubchem`` priors write atom-map numbers into their SMILES
 (``[CH3:0][CH2:0]c1…``), which would have to be stripped. They are pinned so that a folder filled
-in by hand can still be recognised, and so a later phase has the numbers already.
+in by hand can still be recognized, and so a later phase has the numbers already.
 """
 
 from __future__ import annotations
@@ -51,7 +51,7 @@ class PriorFile:
     size: int
     md5: str
     sha256: str
-    #: fetched for the generators phase 1 offers; the rest are recognised but never downloaded
+    #: fetched for the generators phase 1 offers; the rest are recognized but never downloaded
     used: bool = True
 
     @property

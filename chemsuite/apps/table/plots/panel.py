@@ -523,7 +523,7 @@ class PlotPanel(ToolPanel):
             self._rebuild_timer.start()  # the plot and its cards follow the theme
 
     def _style_toolbar(self) -> None:
-        """Toolbar and frame colours from the palette (called again when the theme changes)."""
+        """Toolbar and frame colors from the palette (called again when the theme changes)."""
         palette = self.palette()
         ink = palette.text().color()
         for action, name in self._glyphs.items():

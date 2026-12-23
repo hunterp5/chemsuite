@@ -18,7 +18,7 @@
 
 Each operation asks for what it needs (a name, a confirmation) and then makes one undoable change
 to the table. The dialogs are calls through :mod:`~chemsuite.ui.shell.ask` so tests can answer
-them by monkeypatching (Color… has its own dialog, :mod:`.column_colour`).
+them by monkeypatching (Color… has its own dialog, :mod:`.column_color`).
 """
 
 from __future__ import annotations
@@ -184,10 +184,10 @@ class ColumnActions:
         dialog.open()
         return dialog
 
-    def colour(self, name: str):
-        from .column_colour import ColumnColourDialog
+    def color(self, name: str):
+        from .column_color import ColumnColorDialog
 
-        dialog = ColumnColourDialog(self._parent, self._table, name)
+        dialog = ColumnColorDialog(self._parent, self._table, name)
         dialog.finished.connect(lambda _r: dialog.deleteLater())
         dialog.open()
         return dialog
@@ -287,7 +287,7 @@ class ColumnActions:
         if self._add_filter is not None:
             add_filter = self._add_filter
             add("Filter", lambda: add_filter(name))
-        color = add("Color…", lambda: self.colour(name), not drawn)
+        color = add("Color…", lambda: self.color(name), not drawn)
         color.setToolTip(
             "Color the cells by value (gradient) or by category."
             if not drawn

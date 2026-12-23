@@ -32,7 +32,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox
 
 from chemsuite.apps.viewer.prepare import pipeline
 from chemsuite.apps.viewer.prepare.inspect import SPAN
-from chemsuite.apps.viewer.simulate.spec import MinimiseSettings
+from chemsuite.apps.viewer.simulate.spec import MinimizeSettings
 from chemsuite.apps.viewer.structure import parts, store
 from chemsuite.apps.viewer.structure.model import Structure
 from chemsuite.apps.viewer.workspace import inspected
@@ -43,8 +43,8 @@ from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import ToolDialog
 
 from ..context import ViewerContext
-from ..md import minimise
-from ..md.minimise_options import MinimiseFields
+from ..md import minimize
+from ..md.minimize_options import MinimizeFields
 from ..tool import KIND, TOOL_ID, ccd, dialog_parent, macromolecule_workspace, say
 from . import ligand_pka as pka_model
 from .prepare_options import OptionsFields, describe, settings_of
@@ -52,7 +52,7 @@ from .prepare_options import OptionsFields, describe, settings_of
 HYDROGEN = 1
 #: the report line naming the settings changed from the defaults
 SETTINGS = "Settings"
-_minimise_on = True  # Minimise, remembered for the session (on since the MD gate passed)
+_minimize_on = True  # Minimize, remembered for the session (on since the MD gate passed)
 _keep_open = False  # Keep Open, remembered for the session
 
 
@@ -72,8 +72,8 @@ class PrepareDialog(ToolDialog):
 
         self.method = method = self.section("Method")
         self.fields = OptionsFields(method, self.section("More Options", collapsed=True))
-        self.minimise = method.row("Minimize", QCheckBox())
-        self.minimise.setChecked(_minimise_on)
+        self.minimize = method.row("Minimize", QCheckBox())
+        self.minimize.setChecked(_minimize_on)
         self.keep_open = method.row("Keep Open", QCheckBox())
         self.keep_open.setChecked(_keep_open)
         method.set_help(
@@ -81,10 +81,10 @@ class PrepareDialog(ToolDialog):
             "Leave this dialog open when it runs, with its settings, so another protein can be "
             "prepared or these settings changed and run again",
         )
-        self.minimising = MinimiseFields(
-            self.section("Minimization", collapsed=True), minimise.last_settings()
+        self.minimizing = MinimizeFields(
+            self.section("Minimization", collapsed=True), minimize.last_settings()
         )
-        self._minimise_help = (
+        self._minimize_help = (
             "Relax the prepared structure in OpenMM, held near the deposited coordinates. The "
             "protein is left as it was; the prepared and the minimized structures are added "
             "as new proteins (-prep and -min)."
@@ -92,28 +92,28 @@ class PrepareDialog(ToolDialog):
         for box in (self.fields.repair, self.fields.side_chains, self.fields.caps):
             box.toggled.connect(lambda *_: self.refresh())
         self.fields.waters.changed.connect(lambda *_: self.refresh())
-        self.minimise.toggled.connect(lambda *_: self.refresh())
-        self.minimising.forcefield.changed.connect(lambda *_: self.refresh())
+        self.minimize.toggled.connect(lambda *_: self.refresh())
+        self.minimizing.forcefield.changed.connect(lambda *_: self.refresh())
         self.protein.currentIndexChanged.connect(lambda *_: self.refresh())
         self.refresh()
 
     def refresh(self) -> None:
-        why = self.minimise_blocked()
-        self.minimise.setEnabled(not why)
+        why = self.minimize_blocked()
+        self.minimize.setEnabled(not why)
         if why:
-            self.minimise.setChecked(False)
-        self.minimise.setToolTip(why or self._minimise_help)
-        self.minimising.set_enabled(self.minimise.isChecked())
+            self.minimize.setChecked(False)
+        self.minimize.setToolTip(why or self._minimize_help)
+        self.minimizing.set_enabled(self.minimize.isChecked())
         protein = self.protein.currentData()
         s = included_of(self.ctx, protein) if isinstance(protein, str) else None
         kept = self.fields.waters.value() != pipeline.NONE
-        self.minimising.allow_waters(kept and s is not None and minimise.has_waters(s))
+        self.minimizing.allow_waters(kept and s is not None and minimize.has_waters(s))
         super().refresh()
 
-    def minimise_blocked(self) -> str:
-        """Why Minimise cannot be ticked, or ``""``: OpenMM set up, and a preparation that
+    def minimize_blocked(self) -> str:
+        """Why Minimize cannot be ticked, or ``""``: OpenMM set up, and a preparation that
         leaves nothing missing (a force field has no template for half a residue)."""
-        if why := minimise.ready():
+        if why := minimize.ready():
             return why
         options = self.fields.options()
         if not (options.repair and options.side_chains and options.caps):
@@ -125,9 +125,9 @@ class PrepareDialog(ToolDialog):
             return "There are no proteins in this document"
         return ""
 
-    def minimise_settings(self) -> MinimiseSettings | None:
-        """The minimisation to run after the preparation, or None."""
-        return self.minimising.settings() if self.minimise.isChecked() else None
+    def minimize_settings(self) -> MinimizeSettings | None:
+        """The minimization to run after the preparation, or None."""
+        return self.minimizing.settings() if self.minimize.isChecked() else None
 
     def verb(self) -> str:
         name = self.protein.currentText()
@@ -147,15 +147,15 @@ class PrepareDialog(ToolDialog):
         self.refresh()
 
     def run(self):
-        global _minimise_on
+        global _minimize_on
         protein = self.protein.currentData()
         if not isinstance(protein, str):
             return None
-        if self.minimise.isEnabled():
-            _minimise_on = self.minimise.isChecked()
-        settings = self.minimise_settings()
+        if self.minimize.isEnabled():
+            _minimize_on = self.minimize.isChecked()
+        settings = self.minimize_settings()
         if settings is not None:
-            minimise.remember(settings)
+            minimize.remember(settings)
         return prepare_protein(self.ctx, protein, self.options(), settings)
 
 
@@ -202,22 +202,22 @@ def prepare_protein(
     ctx: ViewerContext,
     protein: str,
     options: pipeline.Options,
-    minimising: MinimiseSettings | None = None,
+    minimizing: MinimizeSettings | None = None,
 ):
     """Prepare *protein* in the background and show the report. Returns the job, or None when
     there is no such protein.
 
-    Without *minimising*, the prepared structure replaces the protein in one undoable edit.
-    With it, the protein is left as it was: the prepared structure and the minimised one are
-    added as new proteins (``X-prep``, ``X-min``) in one undoable step. A minimisation that
-    cannot run still adds ``X-prep``, its report saying why it was not minimised."""
+    Without *minimizing*, the prepared structure replaces the protein in one undoable edit.
+    With it, the protein is left as it was: the prepared structure and the minimized one are
+    added as new proteins (``X-prep``, ``X-min``) in one undoable step. A minimization that
+    cannot run still adds ``X-prep``, its report saying why it was not minimized."""
     s = structure_of(ctx, protein)
     if s is None:
         return None
     cache = ccd(ctx)
     before = int((s.element == HYDROGEN).sum())
     earlier = macromolecule_workspace(ctx).prepared(protein)
-    worker = minimise.simulator() if minimising is not None else None
+    worker = minimize.simulator() if minimizing is not None else None
     meta = ctx.store.assets[protein].meta
     left_out = parts.excluded(meta, s)
     said = parts.describe(s, left_out)
@@ -231,14 +231,14 @@ def prepare_protein(
             ligand_model=pka_model.ligand_pka(options),
         )
         prepared = pipeline.with_parts_back(prepared, s, left_out)
-        if worker is None or minimising is None:
+        if worker is None or minimizing is None:
             return Outcome(prepared)
         record = record_of(protein, prepared, options, earlier)
         try:
-            relaxed = minimise.relax(worker, prepared.structure, record, minimising, cache,
+            relaxed = minimize.relax(worker, prepared.structure, record, minimizing, cache,
                                      report=job.report, cancel=job.cancel_token,
                                      left_out=parts.excluded(meta, prepared.structure))  # fmt: skip
-        except minimise.FAILURES as error:
+        except minimize.FAILURES as error:
             return Outcome(prepared, failure=error)
         return Outcome(prepared, relaxed)
 
@@ -247,7 +247,7 @@ def prepare_protein(
             say(ctx, f"{protein} is no longer in this document")
             return
         prepared = outcome.prepared
-        if minimising is None:
+        if minimizing is None:
             workspace = macromolecule_workspace(ctx)
             workspace.session().edit(f"Prepare {protein}", {protein: prepared.structure})
             report = summary(protein, prepared, options, said)
@@ -269,10 +269,10 @@ def prepare_protein(
 
 @dataclass(frozen=True)
 class Outcome:
-    """A preparation, and the minimisation after it (or why there was none)."""
+    """A preparation, and the minimization after it (or why there was none)."""
 
     prepared: pipeline.Prepared
-    relaxed: minimise.Relaxed | None = None
+    relaxed: minimize.Relaxed | None = None
     failure: BaseException | None = None
 
 
@@ -284,28 +284,28 @@ def _add_copies(
     earlier: PreparedRecord | None,
     left_out: str = "",
 ) -> PrepareReport:
-    """Add the prepared protein, and the minimised one when there is one, in one step; keep
+    """Add the prepared protein, and the minimized one when there is one, in one step; keep
     their records and reports, and show the last. Returns the report shown."""
     workspace = macromolecule_workspace(ctx)
     meta = ctx.store.assets[protein].meta
     prepared, relaxed = outcome.prepared, outcome.relaxed
-    prep = minimise.copy_id(ctx, protein, minimise.PREPARED)
-    ops = [minimise.copy_op(prep, protein, prepared.structure, minimise.PREPARED, meta)]
+    prep = minimize.copy_id(ctx, protein, minimize.PREPARED)
+    ops = [minimize.copy_op(prep, protein, prepared.structure, minimize.PREPARED, meta)]
     made = None
     if relaxed is not None:
-        made = minimise.copy_id(ctx, protein, minimise.MINIMISED, {prep})
-        ops.append(minimise.copy_op(made, prep, relaxed.structure, minimise.MINIMISED, meta))
+        made = minimize.copy_id(ctx, protein, minimize.MINIMIZED, {prep})
+        ops.append(minimize.copy_op(made, prep, relaxed.structure, minimize.MINIMIZED, meta))
     label = f"Prepare and minimize {protein}" if made else f"Prepare {protein} as {prep}"
     ctx.edit(label, ops)
     record = record_of(prep, prepared, options, earlier)
     workspace.set_prepared(record)
     report = summary(prep, prepared, options, left_out)
     if outcome.failure is not None:
-        report = replace(report, rows=(minimise.failed_row(outcome.failure), *report.rows))
+        report = replace(report, rows=(minimize.failed_row(outcome.failure), *report.rows))
     workspace.set_report(report)
     if made is not None and relaxed is not None:
-        workspace.set_prepared(minimise.record_of(made, prep, record, relaxed))
-        report = minimise.report_of(made, relaxed, options.ph)
+        workspace.set_prepared(minimize.record_of(made, prep, record, relaxed))
+        report = minimize.report_of(made, relaxed, options.ph)
         workspace.set_report(report)
     show_report(ctx, report)
     return report
@@ -323,7 +323,7 @@ def summary(
     if changed := describe(options):
         rows = (Row(SETTINGS, changed), *rows)
     if left_out:
-        rows = (*rows, Row(minimise.LEFT_OUT, left_out))
+        rows = (*rows, Row(minimize.LEFT_OUT, left_out))
     return PrepareReport(protein, rows, ph=options.ph, net_charge=prepared.net_charge)
 
 

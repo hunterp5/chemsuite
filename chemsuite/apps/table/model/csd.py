@@ -18,7 +18,7 @@
 
 Everything round-trips losslessly: oids (and the next oid, so oids are never reused), column
 order and kinds, each number's display format, blank vs. invalid vs. unparsed structures, the
-sort order and each column's style (precision, log10 marker, colours). Columns are stored in
+sort order and each column's style (precision, log10 marker, colors). Columns are stored in
 compressed chunks of 64k rows, so saving and opening stream instead of building one huge blob,
 and a later version can read single columns lazily.
 

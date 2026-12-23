@@ -269,7 +269,7 @@ def test_a_covalent_warhead_is_bonded_to_its_cysteine(egfr: Structure) -> None:
     }
 
 
-def test_peptide_bonds_join_neighbours_only(crambin: Structure) -> None:
+def test_peptide_bonds_join_neighbors_only(crambin: Structure) -> None:
     peptide = [(a, b) for a, b in crambin.bonds
                if crambin.name[a] == "C" and crambin.name[b] == "N"]  # fmt: skip
     assert len(peptide) == crambin.n_residues - 1
@@ -319,10 +319,10 @@ def test_sequences_follow_seqres_with_gaps_for_missing_residues(kinase: Structur
     enzyme = chains[0]
     assert len(enzyme.names) == 350
     assert enzyme.letters.startswith("GNAAAAKKGSEQESVKEFLAKAKEDFLKKWE")
-    assert (~enzyme.modelled).sum() == 350 - 336  # the unmodelled N-terminus
-    modelled = enzyme.residue_at[enzyme.modelled]
-    assert (np.diff(modelled) > 0).all()
-    assert kinase.res_name[modelled[0]] == enzyme.names[enzyme.modelled][0]
+    assert (~enzyme.modeled).sum() == 350 - 336  # the unmodeled N-terminus
+    modeled = enzyme.residue_at[enzyme.modeled]
+    assert (np.diff(modeled) > 0).all()
+    assert kinase.res_name[modeled[0]] == enzyme.names[enzyme.modeled][0]
 
 
 def test_modified_residues_have_their_parents_letter() -> None:

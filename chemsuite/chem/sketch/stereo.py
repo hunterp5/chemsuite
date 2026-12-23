@@ -16,19 +16,19 @@
 
 """CIP stereo labels (R/S, E/Z) for the drawing, and edits that set them.
 
-Labels come from RDKit's new CIP labeller (``rdCIPLabeler``, the Hanson et al. 2018 rules) run
-on the drawing exactly as RDKit reads it: wedges define tetrahedral centres and 2D geometry
+Labels come from RDKit's new CIP labeler (``rdCIPLabeler``, the Hanson et al. 2018 rules) run
+on the drawing exactly as RDKit reads it: wedges define tetrahedral centers and 2D geometry
 defines double bonds, as in any molfile (SKETCHER_PLAN §4.4). ``r`` / ``s`` are
-pseudo-asymmetric centres. Centres and double bonds that could carry stereo but are not drawn
+pseudo-asymmetric centers. Centers and double bonds that could carry stereo but are not drawn
 with it are reported as *undefined*.
 
 Setting a label edits the drawing, never a stored flag:
 
-* **R ↔ S** at a centre with wedges swaps each wedge and hash that starts at it; at an
-  undefined centre a wedge is added on its most suitable bond and turned to a hash if that
+* **R ↔ S** at a center with wedges swaps each wedge and hash that starts at it; at an
+  undefined center a wedge is added on its most suitable bond and turned to a hash if that
   gives the other label. The result is checked with RDKit before it is kept.
 * **E ↔ Z** reflects the smaller side of the double bond across the bond's axis (only possible
-  when the bond is not in a ring); wedges in that side swap so its centres keep their labels.
+  when the bond is not in a ring); wedges in that side swap so its centers keep their labels.
 """
 
 from __future__ import annotations
@@ -75,7 +75,7 @@ def labels(sketch: Sketch) -> StereoLabels:
     with rdBase.BlockLogs():
         try:
             rdCIPLabeler.AssignCIPLabels(mol)
-        except (RuntimeError, ValueError):  # e.g. too complex for the labeller
+        except (RuntimeError, ValueError):  # e.g. too complex for the labeler
             return StereoLabels()
         potential = Chem.FindPotentialStereo(mol)
     atom_labels = {
@@ -110,17 +110,17 @@ def labels(sketch: Sketch) -> StereoLabels:
 
 
 # -- R / S ------------------------------------------------------------------------------------
-#: How far (degrees) one bond at a centre is turned to test whether its reading is robust.
+#: How far (degrees) one bond at a center is turned to test whether its reading is robust.
 NUDGE = 10.0
 
-NO_CENTRE = "This wedge defines nothing: the atom at its narrow end is not a stereocentre."
+NO_CENTER = "This wedge defines nothing: the atom at its narrow end is not a stereocenter."
 WRONG_END = (
-    "This wedge points the wrong way: its narrow end must be at the stereocentre, which is "
+    "This wedge points the wrong way: its narrow end must be at the stereocenter, which is "
     "the atom at its wide end."
 )
 CONTRADICTORY = "The wedges at this atom contradict each other, so its configuration is unknown."
 AMBIGUOUS = (
-    "Ambiguous: turning one bond at this centre slightly would change its configuration. "
+    "Ambiguous: turning one bond at this center slightly would change its configuration. "
     "Spread its bonds more evenly."
 )
 
@@ -130,11 +130,11 @@ def wedge_problems(sketch: Sketch) -> dict[int, str]:
 
     Judged by RDKit reading the drawing as a molfile (SKETCHER_PLAN §4.4):
 
-    - a wedge whose narrow end RDKit does not read as a stereocentre (or atropisomer axis)
-      defines nothing; when its wide end is a possible stereocentre it is drawn backwards;
-    - wedges at a possible stereocentre that RDKit cannot read a configuration from contradict
+    - a wedge whose narrow end RDKit does not read as a stereocenter (or atropisomer axis)
+      defines nothing; when its wide end is a possible stereocenter it is drawn backwards;
+    - wedges at a possible stereocenter that RDKit cannot read a configuration from contradict
       each other (for example a wedge and a hash on opposite bonds);
-    - a centre whose configuration changes when any one of its bonds is turned by 10 degrees
+    - a center whose configuration changes when any one of its bonds is turned by 10 degrees
       is drawn ambiguously (three bonds in a half plane, two bonds on top of each other).
 
     Wavy bonds ("either") are never a problem.
@@ -166,30 +166,30 @@ def wedge_problems(sketch: Sketch) -> dict[int, str]:
     }
     unspecified = Chem.ChiralType.CHI_UNSPECIFIED
     out: dict[int, str] = {}
-    centres: set[int] = set()
+    centers: set[int] = set()
     for bid, bond in wedged.items():
         i = index[bond.begin]
         if i in atrop:
             continue
         tag = mol.GetAtomWithIdx(i).GetChiralTag()
         if i not in potential and tag == unspecified:
-            out[bid] = WRONG_END if index[bond.end] in potential else NO_CENTRE
+            out[bid] = WRONG_END if index[bond.end] in potential else NO_CENTER
         elif tag == unspecified:
             out[bid] = CONTRADICTORY
         else:
-            centres.add(bond.begin)
-    for centre in sorted(centres):
-        if _ambiguous(sketch, centre, mol.GetAtomWithIdx(index[centre]).GetChiralTag(), index):
+            centers.add(bond.begin)
+    for center in sorted(centers):
+        if _ambiguous(sketch, center, mol.GetAtomWithIdx(index[center]).GetChiralTag(), index):
             for bid, bond in wedged.items():
-                if bond.begin == centre:
+                if bond.begin == center:
                     out[bid] = AMBIGUOUS
     return out
 
 
-def _ambiguous(sketch: Sketch, centre: int, tag, index: dict[int, int]) -> bool:
-    """Does RDKit read *centre* differently when one of its bonds is turned by NUDGE?"""
-    cx, cy = sketch.atoms[centre].pos
-    for n in sketch.neighbours(centre):
+def _ambiguous(sketch: Sketch, center: int, tag, index: dict[int, int]) -> bool:
+    """Does RDKit read *center* differently when one of its bonds is turned by NUDGE?"""
+    cx, cy = sketch.atoms[center].pos
+    for n in sketch.neighbors(center):
         for turn in (NUDGE, -NUDGE):
             trial = sketch.copy()
             atom = trial.atoms[n]
@@ -198,7 +198,7 @@ def _ambiguous(sketch: Sketch, centre: int, tag, index: dict[int, int]) -> bool:
             c, s = math.cos(t), math.sin(t)
             trial.atoms[n] = atom.moved(cx + dx * c - dy * s, cy + dx * s + dy * c)
             try:
-                read = to_rdkit(trial).GetAtomWithIdx(index[centre]).GetChiralTag()
+                read = to_rdkit(trial).GetAtomWithIdx(index[center]).GetChiralTag()
             except SketchError:
                 return True
             if read != tag:
@@ -206,15 +206,15 @@ def _ambiguous(sketch: Sketch, centre: int, tag, index: dict[int, int]) -> bool:
     return False
 
 
-def set_centre(change: Change, aid: int, want: str) -> str:
-    """Make atom *aid* R or S (r/s for pseudo-asymmetric centres). Returns "" or why not."""
+def set_center(change: Change, aid: int, want: str) -> str:
+    """Make atom *aid* R or S (r/s for pseudo-asymmetric centers). Returns "" or why not."""
     sketch = change.sketch
     now = labels(sketch)
     current = now.atoms.get(aid)
     if current is not None and current.upper() == want.upper():
         return ""
     if current is None and aid not in now.undefined_atoms:
-        return "This atom is not a stereocentre."
+        return "This atom is not a stereocenter."
     if current is not None:
         own = [
             bid
@@ -225,7 +225,7 @@ def set_centre(change: Change, aid: int, want: str) -> str:
             bond = sketch.bonds[bid]
             change.set_bond(bid, replace(bond, stereo=_SWAP[bond.stereo]))
         if not own:
-            return "Its stereo comes from wedges drawn at a neighbour; edit those bonds instead."
+            return "Its stereo comes from wedges drawn at a neighbor; edit those bonds instead."
     else:
         bid = _wedge_candidate(sketch, aid, now)
         if bid is None:
@@ -238,14 +238,14 @@ def set_centre(change: Change, aid: int, want: str) -> str:
             change.set_bond(bid, replace(bond, stereo=Stereo.HASH))
     got = labels(change.sketch).atoms.get(aid, "")
     if got.upper() != want.upper():
-        return f"RDKit does not read this centre as {want} after the change."
+        return f"RDKit does not read this center as {want} after the change."
     return ""
 
 
 def _wedge_candidate(sketch: Sketch, aid: int, now: StereoLabels) -> int | None:
     """The bond at *aid* best suited to a new wedge: single, not starting a wedge elsewhere,
-    preferably to a hydrogen or a chain end, out of rings, and not to another stereocentre."""
-    centres = set(now.atoms) | set(now.undefined_atoms)
+    preferably to a hydrogen or a chain end, out of rings, and not to another stereocenter."""
+    centers = set(now.atoms) | set(now.undefined_atoms)
     scored = []
     for bid, bond in sketch.bonds_of(aid):
         if bond.order is not Order.SINGLE or bond.stereo is not Stereo.NONE:
@@ -254,7 +254,7 @@ def _wedge_candidate(sketch: Sketch, aid: int, now: StereoLabels) -> int | None:
         in_ring = _in_ring(sketch, bid)
         score = (
             sketch.atoms[other].symbol != "H",
-            other in centres,
+            other in centers,
             in_ring,
             sketch.degree(other) > 1,
             bid,
@@ -345,29 +345,29 @@ def opposite(label: str) -> str:
 
 
 # -- hydrogens without losing stereo ------------------------------------------------------------
-def keep_centres(change: Change, before: StereoLabels) -> list[int]:
+def keep_centers(change: Change, before: StereoLabels) -> list[int]:
     """Put back R/S labels that an edit changed (drawing or removing a hydrogen next to a
-    wedge changes how the wedge reads). Returns the centres that could not be restored."""
+    wedge changes how the wedge reads). Returns the centers that could not be restored."""
     after = labels(change.sketch)
     lost = []
     for aid, code in before.atoms.items():
         changed = aid in change.sketch.atoms and after.atoms.get(aid) != code
-        if changed and set_centre(change, aid, code):
+        if changed and set_center(change, aid, code):
             lost.append(aid)
     return lost
 
 
 def show_hydrogens(change: Change, atoms, counts: dict[int, int]) -> int:
-    """``edits.show_hydrogens`` that keeps every stereocentre's R/S."""
+    """``edits.show_hydrogens`` that keeps every stereocenter's R/S."""
     before = labels(change.sketch)
     added = edits.show_hydrogens(change, atoms, counts)
-    keep_centres(change, before)
+    keep_centers(change, before)
     return added
 
 
 def hide_hydrogens(change: Change, atoms) -> tuple[int, int]:
-    """``edits.hide_hydrogens`` that keeps every stereocentre's R/S."""
+    """``edits.hide_hydrogens`` that keeps every stereocenter's R/S."""
     before = labels(change.sketch)
     result = edits.hide_hydrogens(change, atoms)
-    keep_centres(change, before)
+    keep_centers(change, before)
     return result

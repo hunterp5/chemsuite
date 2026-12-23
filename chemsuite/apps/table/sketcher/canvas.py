@@ -60,18 +60,18 @@ class Hit:
 NOTHING = Hit("")
 
 
-#: CIP labelling is skipped on drawings larger than this (it can take seconds on huge ones)
+#: CIP labeling is skipped on drawings larger than this (it can take seconds on huge ones)
 STEREO_ATOM_LIMIT = 250
 
 
 class _LabelEditor(QLineEdit):
     """The field a label is typed in; Escape closes it without changing the atom."""
 
-    cancelled = Signal()
+    canceled = Signal()
 
     def keyPressEvent(self, event) -> None:
         if event.key() == Qt.Key.Key_Escape:
-            self.cancelled.emit()
+            self.canceled.emit()
         else:
             super().keyPressEvent(event)
 
@@ -253,7 +253,7 @@ class SketchCanvas(QWidget):
         return None
 
     def fit(self) -> None:
-        """Centre the drawing; shrink it if it does not fit (never enlarge past zoom 1)."""
+        """Center the drawing; shrink it if it does not fit (never enlarge past zoom 1)."""
         w, h = max(self.width(), 1), max(self.height(), 1)
         if self.sketch.is_empty():
             self.zoom = 1.0
@@ -460,7 +460,7 @@ class SketchCanvas(QWidget):
         found = self.contracted_group(atom)
         current = found[1].label if found else self.sketch.atoms[atom].label
         editor = _LabelEditor(current if text is None else text, self)
-        editor.cancelled.connect(self._cancel_label)
+        editor.canceled.connect(self._cancel_label)
         editor.setObjectName("sketch-label-editor")
         names = sorted({e.label for e in TABLE} | {a for e in TABLE for a in e.aliases})
         completer = QCompleter(names, editor)
@@ -579,7 +579,7 @@ class SketchCanvas(QWidget):
         if kept and kept[0]:
             self.notify(
                 f"{kept[0]} hydrogen{'s' * (kept[0] != 1)} on wedges kept: they define "
-                "stereocentres."
+                "stereocenters."
             )
 
     def set_stereo(self, name: str, apply) -> None:
@@ -594,8 +594,8 @@ class SketchCanvas(QWidget):
         if self.history.commit(change) is None:
             self.recompute()
 
-    def centres(self, atoms) -> list[int]:
-        """The stereocentres among *atoms* (labelled or not yet defined)."""
+    def centers(self, atoms) -> list[int]:
+        """The stereocenters among *atoms* (labeled or not yet defined)."""
         known = set(self.stereo.atoms) | set(self.stereo.undefined_atoms)
         return [a for a in atoms if a in known]
 

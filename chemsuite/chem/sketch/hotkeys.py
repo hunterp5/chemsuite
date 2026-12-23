@@ -74,9 +74,9 @@ def is_middle(sketch: Sketch, atom: int) -> bool:
 
 def _straight(sketch: Sketch, atom: int) -> float:
     """The direction leading on from an atom's one bond, or into its largest gap."""
-    neighbours = sketch.neighbours(atom)
-    if len(neighbours) == 1:
-        return geometry.angle_of(sketch.atoms[neighbours[0]].pos, sketch.atoms[atom].pos)
+    neighbors = sketch.neighbors(atom)
+    if len(neighbors) == 1:
+        return geometry.angle_of(sketch.atoms[neighbors[0]].pos, sketch.atoms[atom].pos)
     return geometry.new_bond_angle(sketch, atom)
 
 
@@ -97,7 +97,7 @@ def _free(sketch: Sketch, atom: int, angle: float) -> float:
     here = sketch.atoms[atom].pos
     if _nearest(sketch, geometry.along(here, angle), atom) >= ROOM:
         return angle
-    taken = [geometry.angle_of(here, sketch.atoms[n].pos) for n in sketch.neighbours(atom)]
+    taken = [geometry.angle_of(here, sketch.atoms[n].pos) for n in sketch.neighbors(atom)]
 
     def room(turn: float) -> float:
         way = angle + turn
@@ -142,15 +142,15 @@ def chain_round(change: Change, atom: int) -> int:
     """A bond that keeps turning the same way, so that five of them on a bond close a ring. In a
     chain, a longer bond."""
     sketch = change.sketch
-    neighbours = sketch.neighbours(atom)
-    if len(neighbours) > 1:
+    neighbors = sketch.neighbors(atom)
+    if len(neighbors) > 1:
         return _reach(change, atom, geometry.new_bond_angle(sketch, atom), 1.5)
-    if not neighbours:
+    if not neighbors:
         return _grow(change, atom)
-    (before,) = neighbours
+    (before,) = neighbors
     forward = _straight(sketch, atom)
     turn = -math.pi / 3
-    for other in sketch.neighbours(before):
+    for other in sketch.neighbors(before):
         if other != atom:
             a, b = sketch.atoms[before].pos, sketch.atoms[atom].pos
             if geometry.side_of(a, b, sketch.atoms[other].pos) > 1e-6:
@@ -193,7 +193,7 @@ def _across(sketch: Sketch, atom: int) -> tuple[float, float]:
     """Two directions for a pair of substituents: square to a straight line of two bonds, or
     30 degrees either side of the middle of the gap outside a bent one."""
     here = sketch.atoms[atom].pos
-    angles = [geometry.angle_of(here, sketch.atoms[n].pos) for n in sketch.neighbours(atom)]
+    angles = [geometry.angle_of(here, sketch.atoms[n].pos) for n in sketch.neighbors(atom)]
     outward = geometry.new_bond_angle(sketch, atom)
     if len(angles) == 2 and abs(math.cos(angles[0] - angles[1]) + 1) < 0.05:
         return angles[0] + math.pi / 2, angles[0] - math.pi / 2
@@ -498,7 +498,7 @@ def step(sketch: Sketch, kind: str, id_: int, ux: float, uy: float) -> tuple[str
     return found
 
 
-def neighbour(sketch: Sketch, kind: str, id_: int, ux: float, uy: float) -> tuple[str, int] | None:
+def neighbor(sketch: Sketch, kind: str, id_: int, ux: float, uy: float) -> tuple[str, int] | None:
     """Shift with an arrow key: from atom to atom, or from bond to bond."""
     first = step(sketch, kind, id_, ux, uy)
     if first is None:

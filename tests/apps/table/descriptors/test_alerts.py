@@ -29,7 +29,7 @@ from chemsuite.apps.table.descriptors.alerts import (
     count_column,
     names_column,
 )
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 CATECHOL = "Oc1ccccc1O"
 RHODANINE = "S=C1SC(=Cc2ccccc2)C(=O)N1"
@@ -97,7 +97,7 @@ def test_a_cancel_keeps_the_rows_already_matched() -> None:
     def progress(done: int, _total: int) -> None:
         token.cancel()
 
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         compute_alerts(cells, ["PAINS"], progress=progress, cancel=token, chunk_rows=2)
     partial = stopped.value.partial
     assert len(partial[count_column("PAINS")]) == 2

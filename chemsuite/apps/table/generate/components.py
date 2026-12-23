@@ -31,7 +31,7 @@ Three rules shape it.
   allowed (:data:`RENDERABLE`). The two linear ramps and the bell curve are refused rather than
   approximated.
 - **Only what needs nothing but REINVENT itself.** Anything wanting a second install, a database
-  file chemsuite does not build, or a licence the project will not take is left out, each with
+  file chemsuite does not build, or a license the project will not take is left out, each with
   its reason in :data:`NOT_OFFERED` — a list, not a silence, so the next person can see what was
   weighed.
 
@@ -252,7 +252,7 @@ COMPONENTS: tuple[Component, ...] = (
 #: be rediscovered: several are a decision, not an oversight.
 NOT_OFFERED: dict[str, str] = {
     "ROCSSimilarity": "needs the OpenEye toolkit, which is proprietary",
-    "Qptuna": "QPTUNA's licence is not one this project takes",
+    "Qptuna": "QPTUNA's license is not one this project takes",
     "ChemProp": "chemprop needs torch, which stays out of every interpreter chemsuite drives",
     "ChemProp2": "chemprop needs torch, which stays out of every interpreter chemsuite drives",
     "DockStream": "an external install and configuration of its own",

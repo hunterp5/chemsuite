@@ -103,7 +103,7 @@ def test_a_surface_is_built_in_the_background_and_a_stale_one_dropped(deferring)
     layers.redraw()  # drawn again: nothing more is started
     assert len(runner.jobs) == 1
     session.surfaces.change(key, options=COARSE)  # changed before the first arrived
-    assert len(runner.jobs) == 2 and runner.jobs[0][3].cancelled
+    assert len(runner.jobs) == 2 and runner.jobs[0][3].canceled
     runner.finish(1)
     newest = layers.drawn(key)
     assert len(newest.mesh.triangles) and not layers.busy()
@@ -139,7 +139,7 @@ def test_moving_atoms_let_the_running_build_finish(deferring) -> None:  # noqa: 
     shape = layers._running[key][0]
     moved = replace(shape, place=("run", 7))
     layers._build(key, moved, None, False)
-    assert len(runner.jobs) == count and not runner.jobs[-1][3].cancelled
+    assert len(runner.jobs) == count and not runner.jobs[-1][3].canceled
     real = surface_layers.shape_of
     try:
         surface_layers.shape_of = lambda record, shown: moved
@@ -321,7 +321,7 @@ def test_clicking_a_color_of_the_legend_changes_it(pane, panel, monkeypatch) -> 
     three = session.surfaces.duplicate(one).key
     session.surfaces.change(three, scheme="hydrophobicity")
     session.surfaces.change(two, palette=(("chain", "E", (0.0, 0.0, 1.0)),))
-    atoms = session.display("1ATP").colours.copy()
+    atoms = session.display("1ATP").colors.copy()
     pane.choose([one, two, three])
     assert list(pane.legend.buttons) == ["I"] and pane.reset_button.isEnabled()  # two's
     drawn, button = layers.drawn(one), pane.legend.buttons["I"]
@@ -336,7 +336,7 @@ def test_clicking_a_color_of_the_legend_changes_it(pane, panel, monkeypatch) -> 
     assert layers.drawn(one) is drawn and np.allclose(drawn.look[:, :3], (1, 0, 0))
     assert session.surfaces.get(two).own_colors() == {"E": (0.0, 0.0, 1.0), "I": (1.0, 0.0, 0.0)}
     assert not session.surfaces.get(three).own_colors()  # colored another way
-    assert np.array_equal(session.display("1ATP").colours, atoms)
+    assert np.array_equal(session.display("1ATP").colors, atoms)
     pane.choose([one])
     pane.reset_button.click()
     assert not session.surfaces.get(one).palette and not pane.reset_button.isEnabled()

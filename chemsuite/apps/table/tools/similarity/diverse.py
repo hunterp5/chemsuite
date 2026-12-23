@@ -23,7 +23,7 @@ from PySide6.QtWidgets import QCheckBox, QLineEdit, QSpinBox
 from chemsuite.apps.table.analysis.diversity import Picks, maxmin_fingerprints, maxmin_numeric
 from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn
-from chemsuite.core.jobs import Cancelled
+from chemsuite.core.jobs import Canceled
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog, selected_only
 
@@ -122,8 +122,8 @@ class DiverseSubsetDialog(ToolDialog):
                         progress=job.report,
                         cancel=job.cancel_token,
                     )
-                except Cancelled as stopped:  # keep the picks made so far
-                    raise Cancelled(stopped.partial and (fps, stopped.partial)) from None
+                except Canceled as stopped:  # keep the picks made so far
+                    raise Canceled(stopped.partial and (fps, stopped.partial)) from None
         else:
             values = self.features.number_values(everything)
             remember = None
@@ -136,8 +136,8 @@ class DiverseSubsetDialog(ToolDialog):
                     return None, maxmin_numeric(
                         masked, count, seeds=seed_rows, progress=job.report, cancel=job.cancel_token
                     )
-                except Cancelled as stopped:
-                    raise Cancelled(stopped.partial and (None, stopped.partial)) from None
+                except Canceled as stopped:
+                    raise Canceled(stopped.partial and (None, stopped.partial)) from None
 
         def done(result) -> None:
             fps, picks = result
@@ -159,15 +159,15 @@ class DiverseSubsetDialog(ToolDialog):
         if self.select.isChecked():
             ctx.selection.set(picked.tolist(), "diverse")
         message = f"Picked {plural(len(picks), 'compound')} in “{names[name]}”"
-        if len(picks) < self.count.value() and not self.job_cancelled():
+        if len(picks) < self.count.value() and not self.job_canceled():
             message += " (the rest duplicate earlier picks)"
         if seeds:
             message += f", adding to {seeds:,} selected"
         ctx.show_message(message)
 
-    def job_cancelled(self) -> bool:
-        """Whether these picks are what a cancelled job had made so far."""
-        return self.job is not None and self.job.cancel_token.cancelled
+    def job_canceled(self) -> bool:
+        """Whether these picks are what a canceled job had made so far."""
+        return self.job is not None and self.job.cancel_token.canceled
 
 
 def _mask(n: int, rows: np.ndarray) -> np.ndarray:

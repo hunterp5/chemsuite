@@ -122,8 +122,8 @@ def test_a_click_on_a_collar_shows_the_bond_and_its_histogram(panel) -> None:
     panel.torsions.set_on(True)
     view = panel.view
     view.reset_view()
-    centres = view._collars[0]
-    xy, depth = view.camera.project(centres, view.width(), view.height())
+    centers = view._collars[0]
+    xy, depth = view.camera.project(centers, view.width(), view.height())
     front = int(np.argmin(depth))
     assert view.collar_at(*xy[front]) == front
     picked = []

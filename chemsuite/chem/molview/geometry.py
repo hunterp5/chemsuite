@@ -14,12 +14,12 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Atoms and bonds as GPU-ready rows: one sphere per atom, one cylinder per bond (or two or
-three for a double or triple bond, side by side in the plane of a neighbouring atom, as
+three for a double or triple bond, side by side in the plane of a neighboring atom, as
 3Dmol.js draws them). Those of a double or triple bond have rounded ends, and but for ball and
 stick an atom at the end of one (a carbonyl's O) is those ends alone: its sphere has no radius.
 
 Sphere rows are ``x y z radius r g b a`` and cylinder rows ``x0 y0 z0 radius x1 y1 z1 round``
-followed by the colour of each half (``r g b a`` twice), all float32: the layouts the
+followed by the color of each half (``r g b a`` twice), all float32: the layouts the
 renderer's shaders read.
 """
 
@@ -31,7 +31,7 @@ from dataclasses import dataclass
 import numpy as np
 from rdkit import Chem
 
-from .elements import colours, vdw_radii
+from .elements import colors, vdw_radii
 
 SPHERE_FLOATS = 8
 CYLINDER_FLOATS = 16
@@ -143,8 +143,8 @@ class Topology:
     numbers: np.ndarray  # (n,) atomic numbers
     keep: np.ndarray  # (n,) atoms drawn
     bonds: np.ndarray  # (m, 3) begin, end and drawn order (1-3) of the bonds drawn
-    neighbours: tuple[tuple[int, ...], ...]
-    #: for each double or triple bond (in order), the first neighbouring atom drawn whose
+    neighbors: tuple[tuple[int, ...], ...]
+    #: for each double or triple bond (in order), the first neighboring atom drawn whose
     #: plane its cylinders lie in, and the bond atom it is bonded to (-1, -1: none)
     planes: np.ndarray  # (p, 2)
     bare: np.ndarray  # (n,) atoms whose only bond drawn is a double or triple one
@@ -168,13 +168,13 @@ def topology(mol: Chem.Mol, hydrogens: str = ALL_H) -> Topology:
         if keep[b.GetBeginAtomIdx()] and keep[b.GetEndAtomIdx()]
     ]
     bonds = np.array(rows, np.int64).reshape(-1, 3)
-    neighbours = tuple(tuple(n.GetIdx() for n in a.GetNeighbors()) for a in mol.GetAtoms())
+    neighbors = tuple(tuple(n.GetIdx() for n in a.GetNeighbors()) for a in mol.GetAtoms())
     planes = [
         next(
             (
                 (here, k)
                 for here, other in ((i, j), (j, i))
-                for k in neighbours[here]
+                for k in neighbors[here]
                 if k != other and keep[k]
             ),
             (-1, -1),
@@ -185,7 +185,7 @@ def topology(mol: Chem.Mol, hydrogens: str = ALL_H) -> Topology:
     multiple = np.bincount(bonds[bonds[:, 2] > 1, :2].ravel(), minlength=len(numbers))
     bare = (count == 1) & (multiple == 1)
     planes = np.array(planes, np.int64).reshape(-1, 2)
-    return Topology(numbers, keep, bonds, neighbours, planes, bare)
+    return Topology(numbers, keep, bonds, neighbors, planes, bare)
 
 
 def molecule_part(
@@ -197,7 +197,7 @@ def molecule_part(
     carbon: tuple[float, float, float] | None = None,
     shared: Topology | None = None,
 ) -> _Part:
-    """One conformer of *mol* drawn in *style*; *carbon* recolours carbon atoms. With
+    """One conformer of *mol* drawn in *style*; *carbon* recolors carbon atoms. With
     *shared* (*mol*'s :func:`topology` for *hydrogens*), *mol* must be :func:`drawable`
     already: the graph is not looked at again."""
     look = LOOKS[style]
@@ -207,7 +207,7 @@ def molecule_part(
     conf = mol.GetConformer(conf_id)
     xyz = np.array(conf.GetPositions(), np.float32).reshape(-1, 3)
     numbers, keep = shared.numbers, shared.keep
-    rgb = colours(numbers)
+    rgb = colors(numbers)
     if carbon is not None:
         rgb = rgb.copy()
         rgb[numbers == 6] = carbon
@@ -317,7 +317,7 @@ def _bonds(shared: Topology, xyz: np.ndarray, rgb: np.ndarray, look: Look) -> np
 
 def _sides(shared: Topology, xyz: np.ndarray, multiple: np.ndarray) -> np.ndarray:
     """:func:`_side` for every double and triple bond at once; the rare bond whose first
-    neighbour lies on its axis (or that has none) is worked out on its own."""
+    neighbor lies on its axis (or that has none) is worked out on its own."""
     i, j = multiple[:, 0], multiple[:, 1]
     axis = xyz[j] - xyz[i]
     axis = axis / np.maximum(np.linalg.norm(axis, axis=1), 1e-6)[:, None]
@@ -345,11 +345,11 @@ def _cylinders(a, b, radius, ca, cb) -> np.ndarray:
 
 
 def _side(shared: Topology, xyz: np.ndarray, i: int, j: int) -> np.ndarray:
-    """A unit vector across bond i-j, in the plane of a neighbouring atom when there is one."""
+    """A unit vector across bond i-j, in the plane of a neighboring atom when there is one."""
     axis = xyz[j] - xyz[i]
     axis = axis / max(float(np.linalg.norm(axis)), 1e-6)
     for here, other in ((i, j), (j, i)):
-        for k in shared.neighbours[here]:
+        for k in shared.neighbors[here]:
             if k != other and shared.keep[k]:
                 v = xyz[k] - xyz[here]
                 v = v - axis * float(v @ axis)

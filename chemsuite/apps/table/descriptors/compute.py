@@ -29,7 +29,7 @@ from chemsuite.apps.table.model.table.columns import (
     StructureColumn,
     TextColumn,
 )
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import as_drawn, has_3d, mol_from_blob, mol_from_text, with_hydrogens
 
@@ -116,7 +116,7 @@ def compute_descriptors(
     descriptors (:data:`.catalog.PKA_KEYS`) take seconds per molecule, so they go in small
     chunks.
 
-    If *cancel* is set, raises :class:`Cancelled` whose ``partial`` holds the columns for the
+    If *cancel* is set, raises :class:`Canceled` whose ``partial`` holds the columns for the
     rows finished so far (the first rows, in order), or None if none were.
     """
     keys = tuple(keys)
@@ -140,8 +140,8 @@ def compute_descriptors(
             done = min(total, done + size)
             if progress is not None:
                 progress(done, total)
-    except Cancelled:
-        raise Cancelled(_columns(keys, collected) if done else None) from None
+    except Canceled:
+        raise Canceled(_columns(keys, collected) if done else None) from None
     return _columns(keys, collected)
 
 

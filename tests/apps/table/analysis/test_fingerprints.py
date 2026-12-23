@@ -30,13 +30,13 @@ from chemsuite.apps.table.analysis.fingerprints import (
     compute_fingerprints,
     max_similarity,
     mean_similarity,
-    neighbours,
+    neighbors,
     query_fingerprint,
     similarity,
 )
 from chemsuite.apps.table.model.table import Table
 from chemsuite.apps.table.model.table.columns import StructureColumn
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.mols import mol_to_blob
 
 SMILES = [
@@ -98,7 +98,7 @@ def test_query_and_parallel(fps) -> None:
     assert (parallel.packed == fps.packed).all()
 
 
-def test_max_similarity_and_neighbours(fps) -> None:
+def test_max_similarity_and_neighbors(fps) -> None:
     refs = np.array([0, 4])
     best, which = max_similarity(
         fps, fps.take(refs), exclude_self=np.array([0, -1, -1, -1, 1] + [-1] * 17)
@@ -107,7 +107,7 @@ def test_max_similarity_and_neighbours(fps) -> None:
     singles[0, 0] = singles[4, 1] = -1  # each ref ignores itself
     assert np.allclose(best[:20], singles[:20].max(axis=1))
     assert which[1] == 0 and which[5] == 1 and which[20] == -1
-    indptr, indices = neighbours(fps, 0.3)
+    indptr, indices = neighbors(fps, 0.3)
     full = np.column_stack([similarity(fps, fps.take(np.array([i]))) for i in range(20)])
     for i in range(20):
         expected = sorted(j for j in range(20) if j != i and full[i, j] >= 0.3)
@@ -147,14 +147,14 @@ def test_pharmacophore_2d() -> None:
 def test_tiles_give_the_same_answer(fps, monkeypatch) -> None:
     from chemsuite.apps.table.analysis import fingerprints as module
 
-    whole = neighbours(fps, 0.2)
+    whole = neighbors(fps, 0.2)
     monkeypatch.setattr(module, "TILE_ROWS", 3)
-    tiled = neighbours(fps, 0.2)
+    tiled = neighbors(fps, 0.2)
     assert all((a == b).all() for a, b in zip(whole, tiled, strict=True))
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled):
-        neighbours(fps, 0.2, cancel=token)
+    with pytest.raises(Canceled):
+        neighbors(fps, 0.2, cancel=token)
 
 
 def test_butina_matches_rdkit(fps) -> None:
@@ -166,16 +166,16 @@ def test_butina_matches_rdkit(fps) -> None:
     expected = Butina.ClusterData(distances, 20, 0.6, isDistData=True)
     assert clusters.count == len(expected)
     assert sorted(np.bincount(clusters.labels[:20]).tolist()) == sorted(len(c) for c in expected)
-    assert clusters.labels[20] == -1 and clusters.centres.sum() == clusters.count
+    assert clusters.labels[20] == -1 and clusters.centers.sum() == clusters.count
     sizes = np.bincount(clusters.labels[clusters.labels >= 0])
     assert (np.diff(sizes) <= 0).all()  # numbered largest first
 
 
 def test_kmeans_and_hierarchical(fps) -> None:
     km = cl.kmeans_fingerprints(fps, 4, seed=1)
-    assert km.count == 4 and km.centres.sum() == 4 and (km.labels[20:] == -1).all()
+    assert km.count == 4 and km.centers.sum() == 4 and (km.labels[20:] == -1).all()
     hier = cl.hierarchical_fingerprints(fps, 3, "complete")
-    assert hier.count == 3 and hier.centres.sum() == 3
+    assert hier.count == 3 and hier.centers.sum() == 3
     with pytest.raises(ValueError, match="Ward"):
         cl.hierarchical_fingerprints(fps, 3, "ward")
     with pytest.raises(ValueError):
@@ -210,7 +210,7 @@ def test_matrix_clustering() -> None:
     ):
         assert clusters.labels[[10, 17]].tolist() == [-1, -1]
         assert set(clusters.labels[:10]) == {0} and set(clusters.labels[11:17]) == {1}
-        assert clusters.centres.sum() == 2
+        assert clusters.centers.sum() == 2
     with pytest.raises(ValueError, match="at least 3"):
         cl.kmeans_matrix(x[:2], rows[:2], 18, 3)
 
@@ -266,7 +266,7 @@ def test_cancel_keeps_finished_similarities_and_picks(fps, monkeypatch) -> None:
     monkeypatch.setattr(module, "TILE_ROWS", 5)
     whole_best, whole_which = max_similarity(fps, fps.take(np.array([4, 5])))
     token, progress = _cancel_after(2)
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         max_similarity(fps, fps.take(np.array([4, 5])), progress=progress, cancel=token)
     best, which = stopped.value.partial
     assert len(best) == len(which) == 10  # two tiles of five rows
@@ -275,15 +275,15 @@ def test_cancel_keeps_finished_similarities_and_picks(fps, monkeypatch) -> None:
 
     whole = maxmin_fingerprints(fps, 6)
     token, progress = _cancel_after(3)
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         maxmin_fingerprints(fps, 6, progress=progress, cancel=token)
     assert stopped.value.partial.rows.tolist() == whole.rows[:3].tolist()
 
 
-def test_similarity_to_centres_and_noise(fps) -> None:
+def test_similarity_to_centers_and_noise(fps) -> None:
     clusters = cl.butina(fps, 0.4)
-    sim = cl.similarity_to_centres(fps, clusters, "tanimoto")
-    assert (sim[clusters.centres] == 1.0).all() and np.isnan(sim[20:]).all()
+    sim = cl.similarity_to_centers(fps, clusters, "tanimoto")
+    assert (sim[clusters.centers] == 1.0).all() and np.isnan(sim[20:]).all()
     assert (sim[:20] >= 0.4 - 1e-6).all()  # a Butina member is within the cutoff
     labels = cl.singletons_for_noise(np.array([0, -1, 1, -1, -1]), np.array([1, 1, 1, 1, 0], bool))
     assert labels.tolist() == [0, 2, 1, 3, -1]

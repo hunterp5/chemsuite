@@ -50,7 +50,7 @@ SEED_HELP = {
     "rgroups": "The scaffolds to grow R-groups on, each marked with one or more [*] atoms.",
     "linker": "The warhead pairs to link, the two parts separated by a pipe.",
 }
-#: the grey text in the single field, which says what markup that generator wants
+#: the gray text in the single field, which says what markup that generator wants
 PLACEHOLDERS = {
     "analogs": "SMILES",
     "rgroups": "SMILES with [*] attachment points",

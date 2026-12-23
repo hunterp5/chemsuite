@@ -82,8 +82,8 @@ def test_the_view_menus_toggles_stay_and_its_commands_close(panel, qtbot) -> Non
     assert not menu.isVisible()
 
 
-@pytest.mark.parametrize("title", ["White", "Grey"])
-def test_a_choice_closes_the_menu(panel, qtbot, title) -> None:  # noqa: F811
+@pytest.mark.parametrize("title, key", [("White", "white"), ("Gray", "grey")])
+def test_a_choice_closes_the_menu(panel, qtbot, title, key) -> None:  # noqa: F811
     menu = opened(panel, "View", "Background")
     click(qtbot, menu, title)
-    assert not menu.isVisible() and panel.background == title.lower()
+    assert not menu.isVisible() and panel.background == key

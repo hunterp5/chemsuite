@@ -18,7 +18,7 @@
 
 :class:`GraphFinder` builds the tree or network in the background
 (``chemsuite.apps.table.analysis.graphs`` does the work); :class:`GraphRenderer` draws it. A point
-is a row, so colouring, sizing, selecting, hovering and point cards work as on a scatter plot.
+is a row, so coloring, sizing, selecting, hovering and point cards work as on a scatter plot.
 """
 
 from __future__ import annotations
@@ -64,7 +64,7 @@ FINGERPRINTS = {"ecfp4": "ECFP4", "mhfp6": "MHFP6"}
 EDGES = {"similarity": "Similarity", "nearest": "Nearest Neighbors", "mmp": "Matched Pairs"}
 #: edges found by fingerprint similarity (a threshold and a fingerprint apply)
 SIMILARITY_EDGES = ("similarity", "nearest")
-#: how edges are coloured (:attr:`PlotSpec.edge_color`)
+#: how edges are colored (:attr:`PlotSpec.edge_color`)
 EDGE_COLORS = {
     "plain": "Plain",
     "similarity": "Similarity",
@@ -92,7 +92,7 @@ class GraphFinder(Finder):
         super().__init__(*args, **kwargs)
         self._cells: list = []
         self._cells_hash = 0
-        #: the last MHFP6 values and the cells' hash they were made from: a Neighbours change
+        #: the last MHFP6 values and the cells' hash they were made from: a Neighbors change
         #: reuses them (encoding is most of an MHFP6 TMAP's time)
         self._mhfp: tuple[int, MinHashes] | None = None
 
@@ -111,7 +111,7 @@ class GraphFinder(Finder):
         structures, slots = table.column(column), table.slots_of(oids)
         self._cells = flat_inputs(structures, slots)
         if spec.kind == TMAP:
-            settings: tuple = (spec.neighbours, spec.fingerprint)
+            settings: tuple = (spec.neighbors, spec.fingerprint)
         else:
             settings = (
                 spec.edges,
@@ -160,7 +160,7 @@ class GraphFinder(Finder):
                 else:
                     values = compute_mhfp(cells, executor=executor, cancel=job.get("cancel"))
                     self._mhfp = (cells_hash, values)
-                return Drawn(oids, tmap(values, spec.neighbours, **job)), "", None
+                return Drawn(oids, tmap(values, spec.neighbors, **job)), "", None
 
             return hashed
         key = network_fingerprint(spec) if spec.kind == NETWORK else DEFAULT_KIND
@@ -171,7 +171,7 @@ class GraphFinder(Finder):
         def job(handle=None) -> Outcome:
             fps = compute(handle)
             if spec.kind == TMAP:
-                tree = tmap(fps, spec.neighbours, **_job_args(handle))
+                tree = tmap(fps, spec.neighbors, **_job_args(handle))
                 return Drawn(oids, tree), "", lambda: remember(fps)
             strength = None
             if spec.edges == "nearest":
@@ -343,6 +343,6 @@ class GraphRenderer(ScatterRenderer):
             for extra in (spec.color, spec.size)
             if extra and extra in table
         ]
-        word = "Neighbours" if spec.kind == NETWORK else "Branches"
+        word = "Neighbors" if spec.kind == NETWORK else "Branches"
         lines.append(f"{word}: {int(self.degree[i])}")
         return Hover(oid, "", tuple(lines))

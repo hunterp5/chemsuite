@@ -334,14 +334,14 @@ def test_a_multiple_group_goes_when_a_repeat_changes_but_not_when_it_moves():
 
 # -- reactions ----------------------------------------------------------------------------------
 
-CATALYSED = "Brc1ccccc1.OB(O)c1ccccc1>N->[Pd](Cl)(Cl)<-N>c1ccc(-c2ccccc2)cc1"
+CATALYZED = "Brc1ccccc1.OB(O)c1ccccc1>N->[Pd](Cl)(Cl)<-N>c1ccc(-c2ccccc2)cc1"
 
 
 def test_a_reaction_with_a_dative_agent_comes_back():
     from chemsuite.chem.io.rdf import rxn_blocks
     from chemsuite.core.reactions import parse_reaction
 
-    sketch = reaction.from_text(CATALYSED)
+    sketch = reaction.from_text(CATALYZED)
     assert sketch is not None
     want = reaction.to_smiles(sketch)
     assert "->[Pd]" in want

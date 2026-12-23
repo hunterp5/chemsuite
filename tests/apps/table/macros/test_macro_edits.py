@@ -22,7 +22,7 @@ import pytest
 from chemsuite.apps.table.macros import edits
 from chemsuite.apps.table.macros.columns import needed
 from chemsuite.apps.table.macros.model import ANY, Macro, MacroError, Step
-from chemsuite.apps.table.model.table import ColourRule, Table
+from chemsuite.apps.table.model.table import ColorRule, Table
 from chemsuite.apps.table.model.table.filters import RangeFilter
 from chemsuite.apps.table.model.table.search import parse_terms, rename_columns
 
@@ -50,8 +50,8 @@ EDITS = {
     "to-number": lambda t: t.convert_column("Series", "number", force=True),
     "log10": lambda t: t.set_log10("IC50", True),
     "precision": lambda t: restyle(t, "IC50", precision=1, number_format="scientific"),
-    "color": lambda t: restyle(t, "IC50", colour=ColourRule(minimum=1.5)),
-    "categories": lambda t: restyle(t, "Series", colour=ColourRule(mode="categories")),
+    "color": lambda t: restyle(t, "IC50", color=ColorRule(minimum=1.5)),
+    "categories": lambda t: restyle(t, "Series", color=ColorRule(mode="categories")),
 }
 
 

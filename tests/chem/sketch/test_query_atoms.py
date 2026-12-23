@@ -124,7 +124,7 @@ def test_rgroups_follow_rdkit_smiles_convention():
     assert [a.label for a in convert.from_text("*CO").atoms.values()][0] == "*"
 
 
-def test_queries_are_valid_and_labelled_without_hydrogens():
+def test_queries_are_valid_and_labeled_without_hydrogens():
     sketch = chain(Atom(0, 0, symbol=RGROUP, rgroup=1), Atom(0, 0), Atom(0, 0, symbol="A"))
     report = valence.check(sketch)
     assert report.valid

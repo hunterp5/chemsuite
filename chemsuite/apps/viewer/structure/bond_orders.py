@@ -18,9 +18,9 @@
 Crystal structures rarely have hydrogens, and RDKit's ``DetermineBondOrders`` needs them, so
 this follows the classic geometric recipe (as in Baber & Hodgkin, 1992, and Open Babel):
 
-1. each atom's hybridisation from its bond angles, or for a terminal atom its bond length;
+1. each atom's hybridization from its bond angles, or for a terminal atom its bond length;
 2. short terminal C=O, C=N and C=S bonds become double;
-3. flat five- and six-membered rings of sp2 atoms become aromatic, and RDKit's kekulisation
+3. flat five- and six-membered rings of sp2 atoms become aromatic, and RDKit's kekulization
    places their double bonds (an aromatic nitrogen is given an H when that is what it takes);
 4. the remaining sp2 pairs take double bonds, shortest first;
 5. phosphorus and sulfur get their P=O and S=O.
@@ -49,14 +49,14 @@ def guess(mol: Chem.Mol) -> Chem.Mol:
     no consistent assignment is found."""
     work = Chem.RWMol(mol)
     xyz = work.GetConformer().GetPositions()
-    hybrid = _hybridisation(work, xyz)
+    hybrid = _hybridization(work, xyz)
     free = {a.GetIdx(): _VALENCE.get(a.GetAtomicNum(), 0) - a.GetDegree() for a in work.GetAtoms()}
     _triples(work, xyz, free)
     _terminal_doubles(work, xyz, hybrid, free)
     aromatic = _aromatic_rings(work, xyz)
     _chain_doubles(work, xyz, hybrid, free, aromatic)
     _oxo(work, xyz)
-    result = _sanitised(work, aromatic)
+    result = _sanitized(work, aromatic)
     return result if result is not None else mol
 
 
@@ -69,15 +69,15 @@ def _pair(bond: Chem.Bond) -> tuple[int, int]:
     return (a, b) if a <= b else (b, a)
 
 
-def _hybridisation(mol: Chem.RWMol, xyz: np.ndarray) -> dict[int, int]:
+def _hybridization(mol: Chem.RWMol, xyz: np.ndarray) -> dict[int, int]:
     out = {}
     for atom in mol.GetAtoms():
         i = atom.GetIdx()
-        neighbours = [n.GetIdx() for n in atom.GetNeighbors()]
-        if len(neighbours) < 2:
+        neighbors = [n.GetIdx() for n in atom.GetNeighbors()]
+        if len(neighbors) < 2:
             out[i] = _SP3  # decided by its bond length below
             continue
-        vectors = xyz[neighbours] - xyz[i]
+        vectors = xyz[neighbors] - xyz[i]
         vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
         angles = [np.degrees(np.arccos(np.clip(vectors[a] @ vectors[b], -1, 1)))
                   for a in range(len(vectors)) for b in range(a + 1, len(vectors))]  # fmt: skip
@@ -109,9 +109,9 @@ def _terminal_doubles(
         a, b = bond.GetBeginAtom(), bond.GetEndAtom()
         if min(a.GetDegree(), b.GetDegree()) != 1 or bond.GetBondType() != Chem.BondType.SINGLE:
             continue
-        centre = a if a.GetDegree() > 1 else b
+        center = a if a.GetDegree() > 1 else b
         limit = _TERMINAL_DOUBLE.get(_pair(bond))
-        if limit and _length(xyz, bond) < limit and hybrid[centre.GetIdx()] != _SP3:
+        if limit and _length(xyz, bond) < limit and hybrid[center.GetIdx()] != _SP3:
             candidates.append((_length(xyz, bond), bond.GetIdx()))
     for _, index in sorted(candidates):
         bond = mol.GetBondWithIdx(index)
@@ -126,13 +126,13 @@ def _aromatic_rings(mol: Chem.RWMol, xyz: np.ndarray) -> set[int]:
         if len(ring) not in (5, 6):
             continue
         points = xyz[list(ring)]
-        centre = points.mean(axis=0)
-        normal = np.linalg.svd(points - centre)[2][-1]
-        if np.abs((points - centre) @ normal).max() >= _FLAT:
+        center = points.mean(axis=0)
+        normal = np.linalg.svd(points - center)[2][-1]
+        if np.abs((points - center) @ normal).max() >= _FLAT:
             continue
         # a flat ring is aromatic when its atoms are sp2, which shows as their substituents
         # lying in its plane (crystal angles are too noisy, and near 108 in a 5-ring)
-        if not _substituents_flat(mol, xyz, ring, centre, normal):
+        if not _substituents_flat(mol, xyz, ring, center, normal):
             continue
         atoms.update(ring)
     for bond in mol.GetBonds():
@@ -146,7 +146,7 @@ def _aromatic_rings(mol: Chem.RWMol, xyz: np.ndarray) -> set[int]:
 
 
 def _substituents_flat(
-    mol: Chem.RWMol, xyz: np.ndarray, ring: tuple[int, ...], centre: np.ndarray, normal: np.ndarray
+    mol: Chem.RWMol, xyz: np.ndarray, ring: tuple[int, ...], center: np.ndarray, normal: np.ndarray
 ) -> bool:
     for i in ring:
         atom = mol.GetAtomWithIdx(i)
@@ -154,7 +154,7 @@ def _substituents_flat(
             return False
         for n in atom.GetNeighbors():
             j = n.GetIdx()
-            if j not in ring and abs(float((xyz[j] - centre) @ normal)) > 4 * _FLAT:
+            if j not in ring and abs(float((xyz[j] - center) @ normal)) > 4 * _FLAT:
                 return False
     return True
 
@@ -193,7 +193,7 @@ def _oxo(mol: Chem.RWMol, xyz: np.ndarray) -> None:
             bond.SetBondType(Chem.BondType.DOUBLE)
 
 
-def _sanitised(mol: Chem.RWMol, aromatic: set[int]) -> Chem.Mol | None:
+def _sanitized(mol: Chem.RWMol, aromatic: set[int]) -> Chem.Mol | None:
     nitrogens = [i for i in aromatic if mol.GetAtomWithIdx(i).GetAtomicNum() == 7
                  and mol.GetAtomWithIdx(i).GetDegree() == 2]  # fmt: skip
     for extra in [None, *nitrogens]:

@@ -54,7 +54,7 @@ def test_standardize_writes_a_new_column_and_notes(chem, qtbot) -> None:
         box.setChecked(False)
     assert "Choose at least one step" in dialog.status.text() and not dialog.primary.isEnabled()
     dialog.steps["strip_salts"].setChecked(True)
-    dialog.steps["neutralise"].setChecked(True)
+    dialog.steps["neutralize"].setChecked(True)
     dialog.protonate.setChecked(True)
     assert dialog.ph.isEnabled() and dialog.primary.isEnabled()
     dialog.run()
@@ -66,7 +66,7 @@ def test_standardize_writes_a_new_column_and_notes(chem, qtbot) -> None:
     assert table.cell(out, acetate) == "CC(=O)[O-]"
     assert table.cell(out, alanine) == "CC([NH3+])C(=O)[O-]"
     assert table.cell(out, bad) == "" and table.cell(out, blank) == ""
-    assert "undefined stereocentre" in table.cell("Standardization Notes", alanine)
+    assert "undefined stereocenter" in table.cell("Standardization Notes", alanine)
     assert table.cell("Standardization Notes", bad) == "not a valid structure"
     table.undo()
     assert out not in table.column_names
@@ -126,7 +126,7 @@ def test_form_salt_adds_a_counterion(chem, qtbot) -> None:
     for box in dialog.steps.values():
         box.setChecked(False)
     dialog.steps["strip_salts"].setChecked(True)
-    dialog.steps["neutralise"].setChecked(True)
+    dialog.steps["neutralize"].setChecked(True)
     assert not dialog.counterion.isEnabled()
     dialog.form_salt.setChecked(True)
     assert dialog.counterion.isEnabled() and dialog.salt_count.isEnabled()

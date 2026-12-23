@@ -16,7 +16,7 @@
 """The session log: every log record in memory, a rotating log file, and an optional audit log.
 
 - :class:`Logbook` keeps the last 10,000 records (thread-safe) for the Log window. Readers ask
-  for entries after a sequence number, so polling is cheap and nothing is signalled per record.
+  for entries after a sequence number, so polling is cheap and nothing is signaled per record.
 - :func:`setup_logging` wires the root logger to the logbook, to stderr and to a rotating file
   (5 × 2 MB) in :func:`log_folder`. IT can set the level through the policy file
   (``"log_level": "DEBUG"``).

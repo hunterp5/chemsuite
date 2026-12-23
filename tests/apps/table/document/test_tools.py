@@ -295,14 +295,14 @@ def test_work_that_holds_the_gil_runs_in_a_worker_process(window) -> None:
     from types import SimpleNamespace
 
     from chemsuite.apps.table.document.tools import ToolContext
-    from chemsuite.core.jobs import Cancelled, CancelToken
+    from chemsuite.core.jobs import Canceled, CancelToken
 
     ctx = ToolContext(window)
     job = SimpleNamespace(cancel_token=CancelToken())
     assert ctx.in_process(job, pow, 2, 10) == 1024
     job.cancel_token.cancel()  # a cancel stops the wait at once, the call left to finish
     started = time.monotonic()
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         ctx.in_process(job, time.sleep, 5)
     assert time.monotonic() - started < 2
 

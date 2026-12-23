@@ -90,7 +90,7 @@ def test_library_templates_attach_and_fuse_like_rings() -> None:
         Chem.MolFromSmiles("c1ccc(-c2ccncc2)cc1")
     )
     # pyrrole fuses through its C3–C4 bond (the first ring bond at its first atom): isoindole,
-    # re-aromatised across the fusion (indole has its own template)
+    # re-aromatized across the fusion (indole has its own template)
     history, atoms = _placed(lambda ch: templates.on_canvas(ch, BENZENE, (0.0, 0.0)))
     bond = next(iter(history.sketch.bonds))
     change = history.change("fuse")

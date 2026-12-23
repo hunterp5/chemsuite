@@ -22,13 +22,13 @@ The measurements land in ``samples/cyp/``, which is local test data and is not c
 same arrangement as ``samples/som/``. Nothing downloaded here ever ships.
 
 **Pinned, because the set was amended during the challenge.** The organizers refreshed the
-training and test data with the finalised assay results on 2026-08-06 and unblinded the test
+training and test data with the finalized assay results on 2026-08-06 and unblinded the test
 set on 2026-11-04, so "the current version" names different numbers depending on the day. This
 script pins one commit and the SHA-256 of each file it reads, and refuses a file whose digest
 does not match rather than quietly measuring something else.
 
-**The licence is not settled.** The dataset declares ``apache-2.0`` in its Hugging Face metadata
-and nowhere else: the card carries no licence text, no copyright holder, and no statement about
+**The license is not settled.** The dataset declares ``apache-2.0`` in its Hugging Face metadata
+and nowhere else: the card carries no license text, no copyright holder, and no statement about
 the measurements themselves. Training on it locally is fine. Shipping anything fitted from it is
 a question to answer first — the standard CLAUDE.md already sets for pKa sources.
 """
@@ -45,7 +45,7 @@ REPO = Path(__file__).resolve().parents[2]
 DESTINATION = REPO / "samples" / "cyp" / "snapshot"
 
 #: The dataset, and the commit every digest below was taken at (2026-11-05, after the
-#: 2026-08-06 "finalised assay results" refresh).
+#: 2026-08-06 "finalized assay results" refresh).
 DATASET = "openadmet/cyp-challenge-train-test"
 COMMIT = "5ab9dd9daee4dd98840ad585455a2b5aa386f5d0"
 

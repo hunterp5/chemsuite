@@ -25,9 +25,9 @@ import numpy as np
 import pytest
 from rdkit import Chem
 
-from chemsuite.chem.ionisation.unipka import Ensemble, conformers, microstates, model, thermo
+from chemsuite.chem.ionization.unipka import Ensemble, conformers, microstates, model, thermo
 
-DATA = Path(__file__).resolve().parents[2] / "data" / "ionisation"
+DATA = Path(__file__).resolve().parents[2] / "data" / "ionization"
 
 
 def _canon(smiles: str) -> str:

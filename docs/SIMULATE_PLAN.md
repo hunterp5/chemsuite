@@ -191,7 +191,7 @@ It imports `protein.structure`, `protein.chem` and `core.jobs`; never Qt, `core.
   last stage runs again from where it began with its restraints doubled (×2, ×4, ×8), each run
   named in the stages. The worker measures the RMSD and returns it.
 - `tolerance` is OpenMM's: an RMS force, not the largest one. The largest left is reported.
-- `simulate/minimise.py`: `minimise(worker, structure, system, …, built=)` charges, runs and
+- `simulate/minimize.py`: `minimise(worker, structure, system, …, built=)` charges, runs and
   measures (`measure`): RMSD overall / pocket (deposited heavy atoms within 5 Å of a small
   molecule at the start) / ligand, the closest contact before and after (heavy atoms of
   different residues, no ion, not bonded and sharing no bonded neighbour: an amide O and the
@@ -230,10 +230,10 @@ shown in its place (`WorkbenchSession._swap_sources`, undone both ways). Each ke
 result's numbers) and report. Invalidation is the record's atom digest: a protein edited after
 preparation must be prepared again, and a minimised one is never prepared or minimised again.
 `MinimiseSettings` (force field, GBn2/vacuum, restraint scale, RMSD limit, platform) is shared
-by both dialogs (`apps/viewer/commands/md/minimise_options.py`); ff19SB is refused while crystal waters
+by both dialogs (`apps/viewer/commands/md/minimize_options.py`); ff19SB is refused while crystal waters
 are kept (OPC's virtual site is not placed). Prepare's Minimise is off by default until M5.
-Code: `apps/viewer/commands/md/minimise.py`, `minimise_dialog.py`; tests
-`tests/apps/viewer/commands/md/test_minimise_ui.py` (the fake worker).
+Code: `apps/viewer/commands/md/minimize.py`, `minimize_dialog.py`; tests
+`tests/apps/viewer/commands/md/test_minimize_ui.py` (the fake worker).
 
 - `apps/viewer/commands/prepare/prepare_dialog.py`: a **Minimise** checkbox in Method (on when the worker is
   configured; its ⚠ problem text when not), and the force-field choice under More Options
@@ -270,11 +270,11 @@ if the clash score improves, the RMSD limit holds, the neutron marks do not regr
 runs clean.
 
 **M5a done 2026-11-24, rerun 2026-12-01** (the minimization metrics; M5b, the MD gate, is planned with §7a 5).
-`scripts/review/minimise_review.py run` prepares each of the 262 P0 neutron entries as the
+`scripts/review/minimize_review.py run` prepares each of the 262 P0 neutron entries as the
 `chemsuite` variant and minimizes it with `MinimiseSettings()` (ff14SB + Sage + TIP3P, GBn2,
 CUDA), writing both models from the same run (`out/chemsuite-prep`, `out/chemsuite-min`) and
 the numbers (`out/minimise/<ID>.json`); `score` reports them.
-`tests/simulate/test_bench_minimise.py` (`-m bench`) reads that run and gates on it. About
+`tests/simulate/test_bench_minimize.py` (`-m bench`) reads that run and gates on it. About
 1.5 h on the Windows PC. The slow part is Prepare's ligand pKa (up to 10 min on some ligands,
 about 13 s per protonation form), not OpenMM (median 7 s).
 
@@ -337,7 +337,7 @@ Prepare's Minimize stays off by default: M5b is still owed.
 
 **M5b: the engine is built, the gate is not yet run (2026-12-03).** Explicit solvent, counter-ions,
 a thermostat, a barostat and a production loop now exist — `simulate/solvate.py`,
-`dynamics.py`, `trajectory.py`, `analyse.py` and the worker's `solvate` and `md` ops, with
+`dynamics.py`, `trajectory.py`, `analyze.py` and the worker's `solvate` and `md` ops, with
 `scripts/review/md_review.py` and `tests/simulate/test_bench_md.py` (`-m bench`) to measure and
 gate on them; see [MD_PLAN.md](MD_PLAN.md) D0 for what it settles and what it changed.
 A run on T4 lysozyme is in that file. **Until `md_review.py run` has gone over the P0 set and
@@ -368,7 +368,7 @@ The `SystemSpec` + worker pair is the single entry point for all of it:
 
 - `pytest tests/simulate tests/apps/viewer/prepare tests/apps/viewer/commands tests/test_architecture.py
   tests/test_import_boundaries.py`; the full suite once before the release merge.
-- `pytest -m bench tests/simulate/test_bench_minimise.py` against the M5 thresholds.
+- `pytest -m bench tests/simulate/test_bench_minimize.py` against the M5 thresholds.
 - `ruff check` / `ruff format` on the touched paths.
 - By hand: prepare and minimise 5GNK and a DHFR–MTX complex in the workbench — check the report,
   the model in the models bar, undo as one step, save, reopen; then with the worker unconfigured,

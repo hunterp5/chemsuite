@@ -14,4 +14,4 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""How a protein looks: display settings, colours, and the scene, cartoon and surface drawn."""
+"""How a protein looks: display settings, colors, and the scene, cartoon and surface drawn."""

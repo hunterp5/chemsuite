@@ -33,7 +33,7 @@ from chemsuite.apps.viewer.simulate.runner import SimulateError, Simulator
 from chemsuite.apps.viewer.simulate.solvate import SolvationSpec
 from chemsuite.apps.viewer.simulate.spec import ForceFieldSpec, Molecule, Residue, SystemSpec
 from chemsuite.apps.viewer.simulate.trajectory import ADDED
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.settings import Settings
 
 #: answers as the OpenMM worker does, with made-up values
@@ -272,17 +272,17 @@ def test_what_the_force_field_cannot_cover_comes_back_as_problems(fake) -> None:
         fake._ok(fake.request("nonsense", timeout=10))
 
 
-def test_a_minimisation_reports_its_stages_and_comes_back_in_angstroms(fake) -> None:
+def test_a_minimization_reports_its_stages_and_comes_back_in_angstroms(fake) -> None:
     xyz = np.arange(15, dtype=float).reshape(5, 3)
     seen = []
-    done = fake.minimise(_system(), ForceFieldSpec(), xyz, progress=lambda *e: seen.append(e))
+    done = fake.minimize(_system(), ForceFieldSpec(), xyz, progress=lambda *e: seen.append(e))
     assert np.allclose(done.xyz, xyz + 0.1) and not done.stopped
     assert [s.name for s in done.stages] == ["Hydrogens", "Side chains and waters", "Complex"]
     assert seen[0] == ("Hydrogens", 0, 0.0) and len(seen) == 12
     assert done.max_force_atom == 4 and done.platform == "Reference"
 
 
-def test_a_cancelled_minimisation_brings_back_what_it_did(fake) -> None:
+def test_a_canceled_minimization_brings_back_what_it_did(fake) -> None:
     cancel = CancelToken()
     xyz = np.zeros((5, 3))
 
@@ -290,10 +290,10 @@ def test_a_cancelled_minimisation_brings_back_what_it_did(fake) -> None:
         if iteration == 25:
             cancel.cancel()
 
-    with pytest.raises(Cancelled) as raised:
-        fake.minimise(_system(), ForceFieldSpec(), xyz, progress=progress, cancel=cancel)
+    with pytest.raises(Canceled) as raised:
+        fake.minimize(_system(), ForceFieldSpec(), xyz, progress=progress, cancel=cancel)
     partial = raised.value.partial
-    assert isinstance(partial, runner.Minimised) and partial.stopped
+    assert isinstance(partial, runner.Minimized) and partial.stopped
     assert len(partial.stages) == 1 and fake.alive
 
 
@@ -464,7 +464,7 @@ def test_a_run_stopped_partway_keeps_what_it_had_written(fake, tmp_path) -> None
         if stage == "heat":
             cancel.cancel()
 
-    with pytest.raises(Cancelled) as raised:
+    with pytest.raises(Canceled) as raised:
         fake.md(_system(), ForceFieldSpec(), np.zeros((5, 3)), protocol, tmp_path / "run.dcd",
                 progress=progress, cancel=cancel)  # fmt: skip
     partial = raised.value.partial

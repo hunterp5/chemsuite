@@ -20,9 +20,9 @@ orientations scored with everything around it.
 A water whose O is within :data:`REACH` of a ligand's heavy atom becomes a site. Its
 orientations (at most :data:`MAX_STATES`) are, in order:
 
-- both hydrogens towards two polar neighbours within :data:`NEIGHBOURS` (each pair);
-- one hydrogen towards one polar neighbour, the other turned about it in thirds;
-- :data:`SPREAD` fixed orientations, so a water with few neighbours still has a choice.
+- both hydrogens towards two polar neighbors within :data:`NEIGHBORS` (each pair);
+- one hydrogen towards one polar neighbor, the other turned about it in thirds;
+- :data:`SPREAD` fixed orientations, so a water with few neighbors still has a choice.
 
 Orientations closer than :data:`SAME` (degrees, both hydrogens) to one already listed are left
 out. The geometry is TIP3P's (O–H 0.9572 Å, H–O–H 104.52°). Other waters have no hydrogens
@@ -42,7 +42,7 @@ from .hydrogens import HYDROGEN, Protonated
 from .sites import POLAR, Site, State
 
 REACH = 5.0  # Å from a ligand heavy atom
-NEIGHBOURS = 3.5  # Å: polar atoms a hydrogen may point at
+NEIGHBORS = 3.5  # Å: polar atoms a hydrogen may point at
 MAX_STATES = 30
 SPREAD = 12
 SAME = 20.0  # degrees
@@ -116,7 +116,7 @@ def find(p: Protonated) -> list[Site]:
         o = oxygen[0]
         if not near_ligand.query_ball_point(x[0, o], REACH):
             continue
-        partners = [int(polar[k]) for k in polar_tree.query_ball_point(x[0, o], NEIGHBOURS)
+        partners = [int(polar[k]) for k in polar_tree.query_ball_point(x[0, o], NEIGHBORS)
                     if polar[k] != o]  # fmt: skip
         directions = _orientations([_unit(x[0, j] - x[0, o]) for j in partners])
         states = tuple(_state(x[:, o], h1, h2, k) for k, (h1, h2) in enumerate(directions))
@@ -147,14 +147,14 @@ def complete(s: Structure) -> Structure:
     placed: dict[tuple[int, int, int], list[np.ndarray]] = {}  # hydrogens added so far, by cell
     hydrogens = []  # (water O, h1 direction, h2 direction)
     for o in bare:
-        centre = x[0, o]
-        partners = [int(polar[k]) for k in polar_tree.query_ball_point(centre, NEIGHBOURS)
+        center = x[0, o]
+        partners = [int(polar[k]) for k in polar_tree.query_ball_point(center, NEIGHBORS)
                     if polar[k] != o]  # fmt: skip
         best, h1, h2 = -np.inf, None, None
-        for a, b in _orientations([_unit(x[0, j] - centre) for j in partners]):
+        for a, b in _orientations([_unit(x[0, j] - center) for j in partners]):
             score = 0.0
             for d in (a, b):
-                h = centre + OH * d
+                h = center + OH * d
                 near = [int(others[k]) for k in tree.query_ball_point(h, BOND) if others[k] != o]
                 score += sum(1 for j in near if s.element[j] in POLAR)
                 closest = min((float(np.linalg.norm(x[0, j] - h)) for j in near), default=BOND)
@@ -165,7 +165,7 @@ def complete(s: Structure) -> Structure:
         if h1 is None or h2 is None:
             continue
         for d in (h1, h2):
-            h = centre + OH * d
+            h = center + OH * d
             placed.setdefault(_cell(h), []).append(h)
         hydrogens.append((o, h1, h2))
     n = s.n_atoms

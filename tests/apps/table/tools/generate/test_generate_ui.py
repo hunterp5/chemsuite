@@ -278,11 +278,11 @@ class TestWhenARunFinishes:
         assert said and "no new molecules" in said[0]
 
 
-class TestCancelling:
-    def test_a_cancelled_run_does_not_claim_to_keep_molecules(
+class TestCanceling:
+    def test_a_canceled_run_does_not_claim_to_keep_molecules(
         self, window, ready: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        # REINVENT writes its CSV in one go when sampling ends, so a cancelled run has nothing
+        # REINVENT writes its CSV in one go when sampling ends, so a canceled run has nothing
         # to keep: keep_partial would show "partial results kept" over an empty table.
         asked: list[dict] = []
         dialog = dialog_on(filled(window), ready)

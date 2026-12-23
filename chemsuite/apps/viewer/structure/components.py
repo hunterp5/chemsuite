@@ -77,7 +77,7 @@ class Component:
         return [(a, b, AROMATIC if aromatic else order) for a, b, order, aromatic in self.bonds]
 
     def to_mol(self) -> Chem.Mol | None:
-        """The component as a sanitised RDKit molecule (heavy atoms, hydrogens implicit), or
+        """The component as a sanitized RDKit molecule (heavy atoms, hydrogens implicit), or
         None when RDKit cannot make sense of it."""
         mol = Chem.RWMol()
         index = {}

@@ -18,7 +18,7 @@
 
 A formula is parsed with Python's ``ast`` and only a fixed set of node types and functions is
 evaluated, so nothing can import, call methods, read files or run code. Evaluation is
-vectorised with numpy over all rows at once.
+vectorized with numpy over all rows at once.
 
 Syntax (spreadsheet habits work too):
 

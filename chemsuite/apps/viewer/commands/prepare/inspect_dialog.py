@@ -62,12 +62,12 @@ class InspectDialog(PrepareDialog):
     def __init__(self, ctx: ViewerContext) -> None:
         super().__init__(ctx)
         self.setWindowTitle("Inspect Protein")
-        # a review is applied in place; minimise it afterwards (Structure ▸ Minimise…)
-        self.minimise.setChecked(False)
-        self.method.set_row_visible(self.minimise, False)
-        self.minimising.section.setVisible(False)
+        # a review is applied in place; minimize it afterwards (Structure ▸ Minimize…)
+        self.minimize.setChecked(False)
+        self.method.set_row_visible(self.minimize, False)
+        self.minimizing.section.setVisible(False)
 
-    def minimise_blocked(self) -> str:
+    def minimize_blocked(self) -> str:
         return "Inspect applies its review in place"
 
     def verb(self) -> str:

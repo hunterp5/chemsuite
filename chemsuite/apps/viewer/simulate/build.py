@@ -19,7 +19,7 @@
 Each amino acid's form is read from the hydrogens it has, not from its name, since Prepare never
 renames a residue: His with HD1 and HE2 is HIP, Asp with a proton on an oxygen ASH, Cys bonded
 to another Cys CYX, and so on; a chain's first and last residues take the N- and C-terminal
-forms unless a cap or a neighbour is bonded on. Where Prepare recorded the state it chose
+forms unless a cap or a neighbor is bonded on. Where Prepare recorded the state it chose
 (``Prepared.states``), the two must agree, and a disagreement is an error in chemsuite
 (:class:`StateMismatch`), never something to work around.
 
@@ -192,11 +192,11 @@ class _Builder:
         self.order: list[int] = []  # structure atom indices, in the spec's order
         self.residues: list[Residue] = []
         self.molecules: list[Molecule] = []
-        self.neighbours: list[list[int]] = [[] for _ in range(s.n_atoms)]
+        self.neighbors: list[list[int]] = [[] for _ in range(s.n_atoms)]
         for a, b in s.bonds.tolist():
             if self.active[a] and self.active[b]:
-                self.neighbours[a].append(b)
-                self.neighbours[b].append(a)
+                self.neighbors[a].append(b)
+                self.neighbors[b].append(a)
 
     # -- the residues ------------------------------------------------------------------------
     def run(self) -> None:
@@ -254,7 +254,7 @@ class _Builder:
         self.order += atoms
 
     def hydrogens(self, i: int) -> int:
-        return sum(1 for j in self.neighbours[i] if self.s.element[j] == 1)
+        return sum(1 for j in self.neighbors[i] if self.s.element[j] == 1)
 
     def named(self, atoms: list[int]) -> dict[str, int]:
         return {str(self.s.name[i]): i for i in atoms}
@@ -354,7 +354,7 @@ class _Builder:
             return "ARG"
         if name == "CYS" and "SG" in at:
             sg = at["SG"]
-            partner = [j for j in self.neighbours[sg] if self.s.name[j] == "SG"
+            partner = [j for j in self.neighbors[sg] if self.s.name[j] == "SG"
                        and self.s.residue_of[j] != self.s.residue_of[sg]]  # fmt: skip
             if partner:
                 return "CYX"
@@ -367,7 +367,7 @@ class _Builder:
         s = self.s
         found = []
         for i in atoms:
-            for j in self.neighbours[i]:
+            for j in self.neighbors[i]:
                 if s.residue_of[j] == r or s.res_kind[s.residue_of[j]] != AMINO:
                     continue
                 pair = {str(s.name[i]), str(s.name[j])}
@@ -383,7 +383,7 @@ class _Builder:
         def bonded_on(name: str) -> bool:
             i = at.get(name)
             return i is not None and any(s.residue_of[j] != r and s.atom_kind[j] != ION
-                                         for j in self.neighbours[i])  # fmt: skip
+                                         for j in self.neighbors[i])  # fmt: skip
 
         return not bonded_on("N"), not bonded_on("C")
 

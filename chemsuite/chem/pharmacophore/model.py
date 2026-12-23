@@ -135,7 +135,7 @@ PROJECTED_SCALE = 1.5
 ANGLE = {ACCEPTOR: 50.0, DONOR: 50.0, RING: 30.0, HALOGEN: 30.0}
 #: and the cone it sweeps with only one: a hydroxyl's hydrogen turns about its single bond and a
 #: carbonyl's lone pairs stand out either side of it, so anything up to square to that bond is
-#: fair (``interactions.HBOND_NEIGHBOUR_ANGLE``)
+#: fair (``interactions.HBOND_NEIGHBOR_ANGLE``)
 WIDE_ANGLE = 90.0
 #: a direction is switched off by **adding** this to its angle: a cone 180° or wider holds every
 #: direction, so the matcher asks nothing of it, while the vector and the cone it had both stay,

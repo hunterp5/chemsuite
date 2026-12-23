@@ -43,7 +43,7 @@ from chemsuite.apps.viewer.simulate.runner import _trajectory_of
 from chemsuite.apps.viewer.simulate.solvate import Solvated, SolvationSpec
 from chemsuite.apps.viewer.simulate.spec import Residue, SpecError
 from chemsuite.apps.viewer.simulate.trajectory import ADDED, frames, write_dcd
-from chemsuite.core.jobs import Cancelled
+from chemsuite.core.jobs import Canceled
 
 from .test_runner import _system
 
@@ -61,7 +61,7 @@ class _Worker:
         self.asked.append(f"solvate {forcefield.water} {solvation.padding:g}")
         self.vectors, self.placed = vectors, np.array(xyz)
         if self.stop_in == SOLVATE:
-            raise Cancelled(None)
+            raise Canceled(None)
         bigger = replace(
             system,
             uid=system.uid + (ADDED,) * 3,
@@ -108,7 +108,7 @@ class _Worker:
             stopped=self.stop_in == PRODUCE,
         )
         if self.stop_in == PRODUCE:
-            raise Cancelled(result)
+            raise Canceled(result)
         progress(PRODUCE, 30, -1000.0, 300.0)
         return replace(result, trajectory=replace(result.trajectory, n_frames=3))
 
@@ -135,11 +135,11 @@ def minimized(monkeypatch):
     system = _system()
     asked: list[dict] = []
 
-    def minimise(worker, s, spec, forcefield, protocol, **options):
+    def minimize(worker, s, spec, forcefield, protocol, **options):
         asked.append(options)
         return SimpleNamespace(system=spec, result=SimpleNamespace(xyz=np.ones((spec.n_atoms, 3))))
 
-    monkeypatch.setattr(pipeline, "minimise", minimise)
+    monkeypatch.setattr(pipeline, "relax", minimize)
     return system, asked
 
 
@@ -180,19 +180,19 @@ def test_the_runs_own_force_fields_minimize_solvate_and_run_it(tmp_path, minimiz
 
     system, _asked = minimized
     seen: list = []
-    real = pipeline.minimise
+    real = pipeline.relax
 
-    def minimise(worker, s, spec, forcefield, protocol, **options):
+    def minimize(worker, s, spec, forcefield, protocol, **options):
         seen.append(forcefield)
         return real(worker, s, spec, forcefield, protocol, **options)
 
-    pipeline.minimise = minimise
+    pipeline.relax = minimize
     try:
         worker = _Worker()
         chosen = ForceFieldSpec(protein=FF19SB, water=SPCE)
         pipeline.run_complex(worker, None, system, PROTOCOL, tmp_path, forcefield=chosen)
     finally:
-        pipeline.minimise = real
+        pipeline.relax = real
     assert seen == [ForceFieldSpec(protein=FF19SB, water=SPCE, solvent=GBN2)]
     assert worker.asked[0] == "solvate spce 10"
     saved = json.loads((tmp_path / pipeline.REQUEST).read_text())["forcefield"]
@@ -239,7 +239,7 @@ def test_a_system_is_aligned_to_its_box_and_built_in_the_vectors_chemsuite_sizes
     # a rod of five atoms along a slanted line
     rod = np.outer(np.arange(system.n_atoms, dtype=float) * 4.0, [1.0, 2.0, 2.0]) / 3.0
     rod += np.array([0.3, -0.2, 0.1]) * np.arange(system.n_atoms)[:, None] ** 2
-    monkeypatch.setattr(pipeline, "minimise", lambda *a, **k: SimpleNamespace(
+    monkeypatch.setattr(pipeline, "relax", lambda *a, **k: SimpleNamespace(
         system=system, result=SimpleNamespace(xyz=rod)))  # fmt: skip
     worker = _Worker()
     box = SolvationSpec(padding=10.0, shape=RECTANGULAR, align=True)
@@ -271,7 +271,7 @@ def test_a_built_system_whose_files_are_gone_or_damaged_reads_as_none(tmp_path, 
 
 def test_a_stop_in_production_keeps_what_was_written(tmp_path, minimized) -> None:
     system, _asked = minimized
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         pipeline.run_complex(_Worker(PRODUCE), None, system, PROTOCOL, tmp_path, protein="X")
     run = stopped.value.partial
     assert isinstance(run, MdRun) and run.stopped and run.produced_ps == 10.0
@@ -281,7 +281,7 @@ def test_a_stop_in_production_keeps_what_was_written(tmp_path, minimized) -> Non
 
 def test_a_stop_before_the_dynamics_has_no_result(tmp_path, minimized) -> None:
     system, _asked = minimized
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         pipeline.run_complex(_Worker(SOLVATE), None, system, PROTOCOL, tmp_path)
     run = stopped.value.partial
     assert run.result is None and run.stopped and run.complex_atoms == 5
@@ -303,7 +303,7 @@ def test_a_run_keeps_what_a_resume_needs_and_its_checkpoint(tmp_path, minimized)
 
 def test_a_stopped_run_resumes_from_its_checkpoint(tmp_path, minimized) -> None:
     system, _asked = minimized
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         pipeline.run_complex(_Worker(PRODUCE), None, system, PROTOCOL, tmp_path, protein="X")
     # a frame written after the last checkpoint, and half of another: both are cut off
     with open(tmp_path / "trajectory.dcd", "ab") as f:
@@ -328,7 +328,7 @@ def test_a_stopped_run_resumes_from_its_checkpoint(tmp_path, minimized) -> None:
 
 def test_a_run_whose_record_was_never_written_resumes_from_its_request(tmp_path, minimized) -> None:
     system, _asked = minimized
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         pipeline.run_complex(_Worker(PRODUCE), None, system, PROTOCOL, tmp_path)
     (tmp_path / RUN).unlink()  # killed: run.json never written
     run = pipeline.resume_run(_Worker(), tmp_path, protein="1CRN")
@@ -431,7 +431,7 @@ def test_a_real_run_stopped_resumes_and_extends_without_a_jump(crambin, tmp_path
         for platform in hello.platforms:
             if platform.works and platform.name in ("CUDA", "OpenCL"):
                 assert platform.devices  # a GPU platform that works has a device 0 at least
-        with pytest.raises(Cancelled):
+        with pytest.raises(Canceled):
             pipeline.run_complex(worker, crambin.structure, system, short, tmp_path,
                                  built=crambin.built, protein="1CRN", progress=progress,
                                  cancel=token)  # fmt: skip

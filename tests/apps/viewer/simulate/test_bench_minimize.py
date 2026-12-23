@@ -13,9 +13,9 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Simulation M5a: Prepare + Minimise on the P0 neutron set (docs/SIMULATE_PLAN.md, M5).
+"""Simulation M5a: Prepare + Minimize on the P0 neutron set (docs/SIMULATE_PLAN.md, M5).
 
-Reads what ``scripts/review/minimise_review.py run`` wrote under ``samples/prepare/out``
+Reads what ``scripts/review/minimize_review.py run`` wrote under ``samples/prepare/out``
 (about an hour on the OpenMM worker); skipped without it. Run with ``pytest -m bench -s``.
 """
 
@@ -34,22 +34,22 @@ NUMBERS = ROOT / "samples" / "prepare" / "out" / "minimise"
 
 pytestmark = [
     pytest.mark.bench,
-    pytest.mark.skipif(not NUMBERS.is_dir(), reason="no minimise_review.py run to read"),
+    pytest.mark.skipif(not NUMBERS.is_dir(), reason="no minimize_review.py run to read"),
 ]
 
-RMSD_LIMIT = 0.3  # Å, MinimiseSettings' default
-#: entries that fail for a defect (``minimise_review.DEFECTS``; the rest of the failures are
+RMSD_LIMIT = 0.3  # Å, MinimizeSettings' default
+#: entries that fail for a defect (``minimize_review.DEFECTS``; the rest of the failures are
 #: what chemsuite does not simulate by design). A ratchet: lower it as defects are fixed
 DEFECTS = 1
-#: the share of minimised entries whose held heavy atoms end within the limit
+#: the share of minimized entries whose held heavy atoms end within the limit
 WITHIN_LIMIT = 0.95
-#: how far a neutron mark may fall from the prepared model's (minimisation keeps the states;
+#: how far a neutron mark may fall from the prepared model's (minimization keeps the states;
 #: an Asn/Gln/His may still swing past the half-way point)
 MARK_SLACK = 0.01
 #: the share of OH/SH hydrogens turned away from the deposit's may not grow by more than this
 TURN_SLACK = 0.01
 #: surface lysines swing in implicit solvent: 0.9% of NH3 hydrogens turned after Prepare,
-#: 8.9% after Minimise (2026-11-24); a ceiling, so it does not quietly get worse
+#: 8.9% after Minimize (2026-11-24); a ceiling, so it does not quietly get worse
 LYS_TURNED = 0.10
 #: Å a transition metal's contact may change by (held since 2026-11-24; a bare ion pulled them
 #: in by up to 2.75 Å, median 0.34)
@@ -61,7 +61,7 @@ def review():
     sys.path.insert(0, str(REVIEW))
     try:
         spec = importlib.util.spec_from_file_location(
-            "minimise_review", REVIEW / "minimise_review.py"
+            "minimize_review", REVIEW / "minimize_review.py"
         )
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
@@ -83,7 +83,7 @@ def test_no_more_entries_fail_for_a_defect(review, rows) -> None:
     failed = [r for r in rows if "failed" in r]
     defects = [(r["id"], why) for r in failed for kind, why in [review.failure(r)]
                if kind == "defect"]  # fmt: skip
-    print(f"{len(_done(rows))} of {len(rows)} minimised; {len(defects)} defects: {defects}")
+    print(f"{len(_done(rows))} of {len(rows)} minimized; {len(defects)} defects: {defects}")
     assert len(defects) <= DEFECTS
 
 
@@ -93,7 +93,7 @@ def test_the_held_heavy_atoms_stay_within_the_limit(rows) -> None:
     assert np.mean(rmsd <= RMSD_LIMIT) >= WITHIN_LIMIT
 
 
-def test_minimisation_lowers_the_clash_score(rows) -> None:
+def test_minimization_lowers_the_clash_score(rows) -> None:
     done = _done(rows)
     before = np.array([r["clashes_before"] / r["atoms"] for r in done])
     after = np.array([r["clashes_after"] / r["atoms"] for r in done])
@@ -105,19 +105,19 @@ def test_minimisation_lowers_the_clash_score(rows) -> None:
 def test_the_neutron_marks_hold(review, rows) -> None:
     ids = [r["id"] for r in _done(rows)]
     prepared = review.marks(review.PREP, ids)
-    minimised = review.marks(review.MIN, ids)
+    minimized = review.marks(review.MIN, ids)
     for label, tally in prepared.items():
         if not tally.total:
             continue
         before = tally.right / tally.total
-        after_tally = minimised.get(label)
+        after_tally = minimized.get(label)
         assert after_tally is not None and after_tally.total, label
         after = after_tally.right / after_tally.total
         print(f"{label}: {before:.1%} -> {after:.1%}")
         assert after >= before - MARK_SLACK, label
 
 
-def test_minimisation_does_not_turn_the_polar_hydrogens_away(review, rows) -> None:
+def test_minimization_does_not_turn_the_polar_hydrogens_away(review, rows) -> None:
     turned = {}
     for group, method, _distances, angles in review.h_table(_done(rows)):
         turned[group, method] = float(np.mean(angles > review.TURNED))

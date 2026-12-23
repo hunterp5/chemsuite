@@ -18,7 +18,7 @@ with their red torsions fixed (:func:`fix_cells`).
 
 Each cell is graded on its first conformer (:data:`FIRST`) or on whichever of its conformers
 has the least statistical strain (:data:`LEAST`). About a millisecond a conformer, so it runs
-in one thread; a cancelled run keeps the rows finished.
+in one thread; a canceled run keeps the rows finished.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from rdkit import Chem, rdBase
 
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.mols import has_3d, mol_from_blob, mol_from_text, mol_to_blob, smiles_of
 
 from .bonds import torsions
@@ -105,7 +105,7 @@ def grade_cells(
     progress: Callable[[int, int], None] | None = None,
     cancel: CancelToken | None = None,
 ) -> StrainResults:
-    """Grade every cell, in order. If *cancel* is set, raises :class:`Cancelled` whose
+    """Grade every cell, in order. If *cancel* is set, raises :class:`Canceled` whose
     ``partial`` holds the first rows finished, or None if none were."""
     library = library or shipped()
     results = StrainResults()
@@ -113,8 +113,8 @@ def grade_cells(
     nan = math.nan
     with rdBase.BlockLogs():
         for start in range(0, total, CHUNK_ROWS):
-            if cancel is not None and cancel.cancelled:
-                raise Cancelled(results if len(results) else None)
+            if cancel is not None and cancel.canceled:
+                raise Canceled(results if len(results) else None)
             for cell in cells[start : start + CHUNK_ROWS]:
                 mol = _mol(cell)
                 if mol is None or not has_3d(mol):
@@ -177,14 +177,14 @@ def fix_cells(
     progress: Callable[[int, int], None] | None = None,
     cancel: CancelToken | None = None,
 ) -> FixResults:
-    """Fix every cell, in order. If *cancel* is set, raises :class:`Cancelled` whose ``partial``
+    """Fix every cell, in order. If *cancel* is set, raises :class:`Canceled` whose ``partial``
     holds the first rows finished, or None if none were."""
     results = FixResults()
     total = len(cells)
     with rdBase.BlockLogs():
         for start in range(0, total, CHUNK_ROWS):
-            if cancel is not None and cancel.cancelled:
-                raise Cancelled(results if len(results) else None)
+            if cancel is not None and cancel.canceled:
+                raise Canceled(results if len(results) else None)
             for cell in cells[start : start + CHUNK_ROWS]:
                 mol = _mol(cell)
                 if mol is None or not has_3d(mol):

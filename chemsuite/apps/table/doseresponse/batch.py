@@ -80,7 +80,7 @@ def fit_set(
     executor: Executor | None = None,
 ) -> list[Curve]:
     """Every compound's curve, in order; on *executor* (a process pool) in chunks of
-    :data:`CHUNK`. A whole-set result: cancelling raises ``Cancelled`` with nothing kept."""
+    :data:`CHUNK`. A whole-set result: canceling raises ``Canceled`` with nothing kept."""
     fixed = list(fixed) if fixed is not None else [{} for _ in points]
     total = len(points)
     curves: list[Curve] = []

@@ -38,7 +38,7 @@ def _labels(smiles: str) -> list[str]:
     return sorted(_text(label) for label in _scene(smiles)[1].labels.values())
 
 
-def test_carbon_is_unlabelled_unless_alone_or_decorated():
+def test_carbon_is_unlabeled_unless_alone_or_decorated():
     assert _labels("CCC") == []
     assert _labels("C") == ["CH4"]
     assert _labels("[13CH3]C")[0] in ("13CH3", "H313C")  # isotope stays on its element
@@ -63,7 +63,7 @@ def test_hydrogens_go_left_when_every_bond_points_right():
     scene = render.build(sketch, valence.check(sketch))
     label = scene.labels[o]
     assert _text(label) == "HO"
-    assert label.runs[label.centre] == ("O", "normal")
+    assert label.runs[label.center] == ("O", "normal")
 
 
 def test_charges_and_deuterium():
@@ -81,7 +81,7 @@ def test_ring_double_bonds_are_drawn_inside_the_ring():
     sketch, scene = _scene("c1ccccc1")
     xs = [a.x for a in sketch.atoms.values()]
     ys = [a.y for a in sketch.atoms.values()]
-    centre = (sum(xs) / len(xs), sum(ys) / len(ys))
+    center = (sum(xs) / len(xs), sum(ys) / len(ys))
     doubles = [bid for bid, b in sketch.bonds.items() if b.order is Order.DOUBLE]
     assert len(doubles) == 3
     for bid in doubles:
@@ -89,7 +89,7 @@ def test_ring_double_bonds_are_drawn_inside_the_ring():
         outer, inner = sorted(
             _second_line(scene, bid),
             key=lambda line: (
-                -math.dist(((line.a[0] + line.b[0]) / 2, (line.a[1] + line.b[1]) / 2), centre)
+                -math.dist(((line.a[0] + line.b[0]) / 2, (line.a[1] + line.b[1]) / 2), center)
             ),
         )
         assert math.dist(inner.a, inner.b) < math.dist(outer.a, outer.b)  # pulled in at the ends
@@ -97,7 +97,7 @@ def test_ring_double_bonds_are_drawn_inside_the_ring():
         assert math.dist(outer.a, a) < 1e-9 and math.dist(outer.b, b) < 1e-9
 
 
-def test_symmetric_double_bonds_are_centred():
+def test_symmetric_double_bonds_are_centered():
     """Acetone's C=O and ethylene: two equal lines either side of the bond axis."""
     for smiles in ("CC(C)=O", "C=C"):
         sketch, scene = _scene(smiles)
@@ -152,11 +152,11 @@ def test_bonds_stop_short_of_labels():
     assert min(math.dist(line.a, o.pos), math.dist(line.b, o.pos)) >= render.LABEL_GAP - 1e-9
 
 
-def test_problem_atoms_are_labelled_with_the_reason():
+def test_problem_atoms_are_labeled_with_the_reason():
     sketch, scene = _scene("CC(C)(C)C")
-    centre = next(a for a in sketch.atoms if sketch.degree(a) == 4)
+    center = next(a for a in sketch.atoms if sketch.degree(a) == 4)
     from chemsuite.chem.sketch import edits
 
-    edits.bond_from_atom(edits.Change(sketch, "x"), centre)
+    edits.bond_from_atom(edits.Change(sketch, "x"), center)
     scene = render.build(sketch, valence.check(sketch))
-    assert scene.labels[centre].problem.startswith("Too many bonds")
+    assert scene.labels[center].problem.startswith("Too many bonds")

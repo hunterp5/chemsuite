@@ -28,9 +28,9 @@ from tests.gui import gui
 pytestmark = gui
 
 
-def test_a_closed_tab_leaves_its_neighbours_header_at_once(qtbot) -> None:
+def test_a_closed_tab_leaves_its_neighbors_header_at_once(qtbot) -> None:
     """The headers learn of a close on a zero-delay timer; the closed dock can be deleted, and
-    a neighbour's header resized, before that timer fires (seen on macOS). Its tabs must not
+    a neighbor's header resized, before that timer fires (seen on macOS). Its tabs must not
     still hold the deleted dock then."""
     window = PanelWindow(QWidget(), "Viewer", name=lambda: "Viewer")
     qtbot.addWidget(window)

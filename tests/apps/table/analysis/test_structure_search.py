@@ -31,7 +31,7 @@ from chemsuite.apps.table.analysis.structure_search import (
     parse_query,
     search,
 )
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.mols import mol_to_blob
 
 SMILES = [
@@ -122,7 +122,7 @@ def test_pool_and_chunks_give_the_same_hits() -> None:
 def test_cancel() -> None:
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         run(StructureQuery("c1ccccc1"), cancel=token)
 
 

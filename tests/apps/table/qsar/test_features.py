@@ -29,7 +29,7 @@ from chemsuite.apps.table.analysis import fingerprints as fp
 from chemsuite.apps.table.descriptors.compute import compute_descriptors
 from chemsuite.apps.table.qsar import features
 from chemsuite.apps.table.qsar.recipe import Recipe
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 SMILES = ["CCO", "c1ccccc1", "CC(=O)O", "CCN(CC)CC", "C1CCCCC1O"]
 COUNTS = fp.variant("morgan2", counts=True)
@@ -141,7 +141,7 @@ def test_progress_counts_up_to_the_end():
 def test_cancel_stops_the_pool():
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         features.build(SMILES, a_recipe(), cancel=token)
 
 

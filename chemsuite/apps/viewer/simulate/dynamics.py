@@ -323,7 +323,7 @@ def _release(saved: Any, fallback: tuple[tuple[float, float, float], ...]):
 
 
 def _stage(saved: dict) -> Stage:
-    """A :class:`~.spec.Stage` from its JSON, as :meth:`~.spec.MinimiseSpec.from_json` reads
+    """A :class:`~.spec.Stage` from its JSON, as :meth:`~.spec.MinimizeSpec.from_json` reads
     one."""
     name, moving = saved.get("name"), saved.get("moving")
     if not isinstance(name, str) or not isinstance(moving, str):

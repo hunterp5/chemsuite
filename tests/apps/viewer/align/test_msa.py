@@ -21,7 +21,7 @@ import numpy as np
 import pytest
 
 from chemsuite.apps.viewer.align import msa, tree
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 AMINO = "ARNDCQEGHILKMFPSTWYV"
 
@@ -112,7 +112,7 @@ def test_empty_and_single_inputs() -> None:
 def test_cancel_stops_the_alignment() -> None:
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         msa.align(_random_family(np.random.default_rng(1), 4), cancel=token)
 
 

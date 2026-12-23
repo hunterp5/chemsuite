@@ -29,7 +29,7 @@ import numpy as np
 
 from ..align import conservation
 from ..align.model import AlignedRow, Alignment
-from ..look import colours
+from ..look import colors
 from ..look.display import Display
 from ..structure.sequence import ChainSequence
 from .alignments import resolve
@@ -74,13 +74,13 @@ def scores(rows: list[ShownRow], width: int) -> np.ndarray:
 
 def color_by_conservation(session: WorkbenchSession, alignment: Alignment) -> int:
     """Color each aligned residue of the shown proteins by its column's conservation grade
-    (:data:`~chemsuite.apps.viewer.look.colours.CONSERVATION_GRADES`); other atoms keep
+    (:data:`~chemsuite.apps.viewer.look.colors.CONSERVATION_GRADES`); other atoms keep
     their colors, and so does the selection. Returns how many residues were colored."""
     rows = shown_rows(alignment, session)
     if len(rows) < 2:
         return 0
-    grade = colours.conservation_grade(scores(rows, alignment.width))
-    masks: list[dict[str, np.ndarray]] = [{} for _ in colours.CONSERVATION_GRADES]
+    grade = colors.conservation_grade(scores(rows, alignment.width))
+    masks: list[dict[str, np.ndarray]] = [{} for _ in colors.CONSERVATION_GRADES]
     count = 0
     for r in rows:
         residues = r.residues
@@ -95,6 +95,6 @@ def color_by_conservation(session: WorkbenchSession, alignment: Alignment) -> in
     for g, chosen in enumerate(masks):
         if chosen:
             session.select(chosen, SET)
-            session.colour(tuple(float(c) for c in colours.CONSERVATION_GRADES[g]))
+            session.color(tuple(float(c) for c in colors.CONSERVATION_GRADES[g]))
     session.select(was, SET)
     return count

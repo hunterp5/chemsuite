@@ -36,7 +36,7 @@ from chemsuite.apps.table.model.table.history import (
     ReplaceColumn,
     SetStyle,
 )
-from chemsuite.apps.table.model.table.style import ColourRule
+from chemsuite.apps.table.model.table.style import ColorRule
 from chemsuite.core.history import Command, Op
 
 from .model import ANY, MacroError, Step
@@ -109,10 +109,10 @@ def _styled(op: SetStyle, kind: str) -> Step | None:
     if new == old.with_(precision=new.precision, number_format=new.number_format):
         settings = {"column": name, "precision": new.precision, "format": new.number_format}
         return Step(PRECISION, f"Precision of {name}", settings, {name: kind})
-    if new == old.with_(colour=new.colour):
-        color = None if new.colour is None else new.colour.to_json()
+    if new == old.with_(color=new.color):
+        color = None if new.color is None else new.color.to_json()
         # a color for each value suits any column; a gradient needs its numbers
-        needs = kind if new.colour is not None and new.colour.numeric else ANY
+        needs = kind if new.color is not None and new.color.numeric else ANY
         return Step(COLOR, f"Color {name}", {"column": name, "color": color}, {name: needs})
     if new == old.with_(as_text=new.as_text):
         title = f"Show {name} as {'SMILES' if new.as_text else 'Drawings'}"
@@ -216,10 +216,10 @@ def _color(table: Table, settings: Mapping[str, Any], names: Mapping[str, str]) 
     if color is not None and not isinstance(color, dict):
         raise TypeError("color")
     try:
-        rule = None if color is None else ColourRule.from_json(color)
+        rule = None if color is None else ColorRule.from_json(color)
     except ValueError:
         raise MacroError(f"The colors for “{here}” are not readable.") from None
-    table.set_style(here, table.column(here).style.with_(colour=rule), label=f"Color {here}")
+    table.set_style(here, table.column(here).style.with_(color=rule), label=f"Color {here}")
     return {}
 
 

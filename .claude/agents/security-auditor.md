@@ -1,6 +1,6 @@
 ---
 name: security-auditor
-description: Audits chemsuite (a desktop app) for unsafe handling of untrusted files, subprocesses, downloads and pickled data, and for dependency, binary and data licences that conflict with GPL-3.0 or the project's decisions. Read-only.
+description: Audits chemsuite (a desktop app) for unsafe handling of untrusted files, subprocesses, downloads and pickled data, and for dependency, binary and data licenses that conflict with GPL-3.0 or the project's decisions. Read-only.
 tools: Read, Grep, Glob, Bash
 model: opus
 ---
@@ -27,10 +27,10 @@ locations. Check that bundled binaries are verified against their pinned hashes.
 cache that cannot be written outside its folder. Also check that the user's email or other
 private details are never sent.
 
-**Licences.**
+**Licenses.**
 - Every dependency in `pyproject.toml` and every bundled binary or data file must be
   compatible with GPL-3.0-or-later.
-- The NOTICE and licence files must ship with what they cover.
+- The NOTICE and license files must ship with what they cover.
 - These must never ship: Uni-pKa's published weights, and the iBonD, DataWarrior and IUPAC pKa
   data.
 - Torch must never be added to the app.

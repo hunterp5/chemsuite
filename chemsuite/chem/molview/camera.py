@@ -15,8 +15,8 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """The 3D Viewer's camera: turn, pan, zoom and fit, and the matrices the renderer uses.
 
-The camera circles a centre point at a distance; ``rotation`` takes world directions to view
-directions (view space looks down -z, y up), so the eye sits at ``centre + rotation.T @ (0, 0,
+The camera circles a center point at a distance; ``rotation`` takes world directions to view
+directions (view space looks down -z, y up), so the eye sits at ``center + rotation.T @ (0, 0,
 distance)``. The mouse does what it does in 3Dmol.js: drag turns, right- or middle-drag pans,
 the wheel zooms.
 """
@@ -50,11 +50,11 @@ def _rot(axis: np.ndarray, angle: float) -> np.ndarray:
 @dataclass
 class Camera:
     rotation: np.ndarray = field(default_factory=lambda: np.eye(3))
-    centre: np.ndarray = field(default_factory=lambda: np.zeros(3))
+    center: np.ndarray = field(default_factory=lambda: np.zeros(3))
     distance: float = 20.0
     radius: float = MIN_RADIUS  # of the scene, for the near and far planes
     fov: float = FOV
-    #: parallel projection: everything at the scale the centre's depth has in perspective, so
+    #: parallel projection: everything at the scale the center's depth has in perspective, so
     #: switching keeps the framing (zooming still moves the eye, which changes that scale)
     orthographic: bool = False
 
@@ -64,9 +64,9 @@ class Camera:
         if not len(positions):
             return
         lo, hi = positions.min(axis=0), positions.max(axis=0)
-        self.centre = ((lo + hi) / 2).astype(float)
+        self.center = ((lo + hi) / 2).astype(float)
         pad = np.zeros(len(positions)) if radii is None else np.asarray(radii, float)
-        offset = (positions - self.centre) @ self.rotation.T  # view directions, centred
+        offset = (positions - self.center) @ self.rotation.T  # view directions, centered
         self.radius = max(float((np.linalg.norm(offset, axis=1) + pad).max()), MIN_RADIUS)
         tan_y = math.tan(math.radians(self.fov) / 2)
         tan_x = tan_y * max(aspect, 1e-6)
@@ -77,7 +77,7 @@ class Camera:
         self._refine_fit(positions, pad, aspect)
 
     def _refine_fit(self, positions: np.ndarray, pad: np.ndarray, aspect: float) -> None:
-        """Centre the atoms' drawn outline on the screen and make it fill the view (less the
+        """Center the atoms' drawn outline on the screen and make it fill the view (less the
         margin) in its tighter direction, as drawn in perspective; a few passes converge."""
         tan_y = math.tan(math.radians(self.fov) / 2)
         for _ in range(FIT_PASSES):
@@ -86,23 +86,23 @@ class Camera:
             lo = (xy - size[:, None]).min(axis=0)
             hi = (xy + size[:, None]).max(axis=0)
             shift = (lo + hi) / 2 - np.array([aspect / 2, 0.5])
-            per_height = 2 * self.distance * tan_y  # Å per view height at the centre's depth
-            self.centre = self.centre + self.rotation.T @ np.array(
+            per_height = 2 * self.distance * tan_y  # Å per view height at the center's depth
+            self.center = self.center + self.rotation.T @ np.array(
                 [shift[0] * per_height, -shift[1] * per_height, 0.0]
             )
             fill = max((hi[0] - lo[0]) / aspect, hi[1] - lo[1])
             self.distance *= max(fill * MARGIN, 1e-3)
-            nearest = float(((positions - self.centre) @ self.rotation.T)[:, 2].max() + pad.max())
+            nearest = float(((positions - self.center) @ self.rotation.T)[:, 2].max() + pad.max())
             self.distance = max(self.distance, nearest * 1.05 + 0.5)  # the eye stays outside
-        offset = positions - self.centre
+        offset = positions - self.center
         self.radius = max(float((np.linalg.norm(offset, axis=1) + pad).max()), MIN_RADIUS)
 
     def look_at(self, point: np.ndarray, reach: float) -> None:
         """Move *point* to the middle of the view, from the same direction and distance.
         *reach* is how far the scene goes from it: the near and far planes keep all they
         showed, but never spread past the scene."""
-        moved = float(np.linalg.norm(point - self.centre))
-        self.centre = np.asarray(point, float)
+        moved = float(np.linalg.norm(point - self.center))
+        self.center = np.asarray(point, float)
         self.radius = max(min(self.radius + moved, reach), MIN_RADIUS)
 
     def orient(self, positions: np.ndarray, aspect: float = 1.0) -> None:
@@ -110,8 +110,8 @@ class Camera:
         thinnest pointing at the eye (as PyMOL's ``orient``)."""
         if len(positions) < 2:
             return
-        centred = np.asarray(positions, float) - np.mean(positions, axis=0)
-        _values, vectors = np.linalg.eigh(centred.T @ centred)  # ascending
+        centered = np.asarray(positions, float) - np.mean(positions, axis=0)
+        _values, vectors = np.linalg.eigh(centered.T @ centered)  # ascending
         longest, middle, thinnest = vectors[:, 2], vectors[:, 1], vectors[:, 0]
         across, up = (longest, middle) if aspect >= 1.0 else (middle, longest)
         rotation = np.stack([across, up, thinnest])
@@ -128,7 +128,7 @@ class Camera:
     def pan(self, dx: float, dy: float, height: float) -> None:
         """Move the scene with the mouse: (dx, dy) pixels in a view *height* pixels high."""
         per_pixel = 2 * self.distance * math.tan(math.radians(self.fov) / 2) / max(height, 1.0)
-        self.centre = self.centre - self.rotation.T @ np.array([dx * per_pixel, -dy * per_pixel, 0])
+        self.center = self.center - self.rotation.T @ np.array([dx * per_pixel, -dy * per_pixel, 0])
 
     def zoom(self, factor: float) -> None:
         """Move closer (factor < 1) or further away."""
@@ -138,7 +138,7 @@ class Camera:
     def view(self) -> np.ndarray:
         m = np.eye(4)
         m[:3, :3] = self.rotation
-        m[:3, 3] = -self.rotation @ self.centre - np.array([0.0, 0.0, self.distance])
+        m[:3, 3] = -self.rotation @ self.center - np.array([0.0, 0.0, self.distance])
         return m
 
     def clip_range(self) -> tuple[float, float]:
@@ -147,7 +147,7 @@ class Camera:
         return near, far
 
     def half_height(self) -> float:
-        """Half the view's height in Å at the centre's depth (the whole view, when orthographic)."""
+        """Half the view's height in Å at the center's depth (the whole view, when orthographic)."""
         return self.distance * math.tan(math.radians(self.fov) / 2)
 
     def projection(self, aspect: float) -> np.ndarray:
@@ -172,7 +172,7 @@ class Camera:
         return m
 
     def eye(self) -> np.ndarray:
-        return self.centre + self.rotation.T @ np.array([0.0, 0.0, self.distance])
+        return self.center + self.rotation.T @ np.array([0.0, 0.0, self.distance])
 
     # -- screen <-> world -------------------------------------------------------------------
     def ray(self, x: float, y: float, width: float, height: float):
@@ -190,7 +190,7 @@ class Camera:
 
     def project(self, points: np.ndarray, width: float, height: float):
         """Pixel positions (n, 2) and distances in front of the eye (n,) of world *points*."""
-        v = (np.asarray(points, float) - self.centre) @ self.rotation.T
+        v = (np.asarray(points, float) - self.center) @ self.rotation.T
         v[:, 2] -= self.distance
         depth = -v[:, 2]
         t = math.tan(math.radians(self.fov) / 2)
@@ -212,7 +212,7 @@ class Camera:
     def state(self) -> dict:
         return {
             "rotation": [float(v) for v in self.rotation.ravel()],
-            "centre": [float(v) for v in self.centre],
+            "centre": [float(v) for v in self.center],
             "distance": float(self.distance),
             "radius": float(self.radius),
             "orthographic": self.orthographic,
@@ -223,7 +223,7 @@ class Camera:
         camera = cls()
         try:
             camera.rotation = np.array(state["rotation"], float).reshape(3, 3)
-            camera.centre = np.array(state["centre"], float).reshape(3)
+            camera.center = np.array(state["centre"], float).reshape(3)
             camera.distance = float(state["distance"])
             camera.radius = float(state.get("radius", MIN_RADIUS))
             camera.orthographic = state.get("orthographic") is True

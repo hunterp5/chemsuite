@@ -46,7 +46,7 @@ from chemsuite.apps.table.tools.shared.library import (
     finish_library,
     load_blocks,
 )
-from chemsuite.core.jobs import Cancelled
+from chemsuite.core.jobs import Canceled
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import (
     FORM_WIDTH,
@@ -377,8 +377,8 @@ class RGroupLibraryDialog(ToolDialog):
                     progress=job.report,
                     cancel=job.cancel_token,
                 )
-            except Cancelled as stopped:  # keep the products already made
-                raise Cancelled((groups, stopped.partial) if stopped.partial else None) from None
+            except Canceled as stopped:  # keep the products already made
+                raise Canceled((groups, stopped.partial) if stopped.partial else None) from None
 
         def done(result: tuple[list[list[str]], Library]) -> None:
             groups, library = result

@@ -29,7 +29,7 @@ from dataclasses import dataclass
 import numpy as np
 from rdkit import Chem
 
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 from ..structure.model import WATER, Structure
 from . import interactions as contacts
@@ -128,12 +128,12 @@ def for_rows(
     progress: Callable[[int, int], None] | None = None,
     cancel: CancelToken | None = None,
 ) -> list[Profile | None]:
-    """The profile of each row (None for a row naming no ligand). Cancelling raises
-    ``Cancelled`` carrying the profiles of the rows finished, in order."""
+    """The profile of each row (None for a row naming no ligand). Canceling raises
+    ``Canceled`` carrying the profiles of the rows finished, in order."""
     out: list[Profile | None] = []
     for row in rows:
-        if cancel is not None and cancel.cancelled:
-            raise Cancelled(out)
+        if cancel is not None and cancel.canceled:
+            raise Canceled(out)
         out.append(profile(row) if row is not None else None)
         if progress is not None:
             progress(len(out), len(rows))

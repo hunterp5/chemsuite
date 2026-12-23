@@ -19,7 +19,7 @@ Each ligand is one :class:`Docked` — its poses, or why it has none — in the 
 given. Vina itself runs single-threaded (``--cpu 1``); the ligands run beside each other in a
 pool, one per hardware thread but one
 (:func:`~chemsuite.core.jobs.parallel.child_workers`), so a cancel stops the rest and raises
-:class:`~chemsuite.core.jobs.Cancelled` carrying what was finished. The receptor is written
+:class:`~chemsuite.core.jobs.Canceled` carrying what was finished. The receptor is written
 once for the whole run (:func:`~chemsuite.apps.viewer.dock.vina.written`).
 """
 
@@ -34,7 +34,7 @@ from pathlib import Path
 
 from rdkit import Chem
 
-from chemsuite.core.jobs import Cancelled, CancelToken, Progress
+from chemsuite.core.jobs import Canceled, CancelToken, Progress
 from chemsuite.core.jobs.parallel import child_workers, ordered_map
 
 from .box import Box
@@ -98,7 +98,7 @@ def dock_many(
 ) -> list[Docked]:
     """Dock every molecule of *mols* into *receptor* inside *box*, in order.
 
-    Raises :class:`~chemsuite.core.jobs.Cancelled` with the ligands already finished as its
+    Raises :class:`~chemsuite.core.jobs.Canceled` with the ligands already finished as its
     ``partial``, so the caller can keep those rows.
     """
     return _many(receptor, mols, box, options, progress, cancel, cache, workers, False)
@@ -156,6 +156,6 @@ def _many(
             try:
                 for result in results:
                     done.append(result)
-            except Cancelled as stop:
-                raise Cancelled(done) from stop
+            except Canceled as stop:
+                raise Canceled(done) from stop
     return done

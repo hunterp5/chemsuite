@@ -86,13 +86,13 @@ def test_the_side_chains_near_the_box_come_nearest_first() -> None:
     near = flexres.near_box(s, box)
     assert near, "the EGFR pocket should have side chains reaching into its own box"
     assert all(flexres.can_turn(s, r) for r in near)
-    # nearest the box's centre first, measured over the side-chain atoms that are inside it
-    centre = np.asarray(box.centre, float)
+    # nearest the box's center first, measured over the side-chain atoms that are inside it
+    center = np.asarray(box.center, float)
     half = np.asarray(box.size, float) / 2.0 + flexres.NEAR
     xyz = s.xyz(0)
-    inside = select(s, "sidechain") & np.all(np.abs(xyz - centre) <= half, axis=1)
+    inside = select(s, "sidechain") & np.all(np.abs(xyz - center) <= half, axis=1)
     away = [
-        float(np.min(np.linalg.norm(xyz[inside & (s.residue_of == r)] - centre, axis=1)))
+        float(np.min(np.linalg.norm(xyz[inside & (s.residue_of == r)] - center, axis=1)))
         for r in near
     ]
     assert away == sorted(away)

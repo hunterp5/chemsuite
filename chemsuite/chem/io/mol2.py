@@ -130,10 +130,10 @@ def co2_oxygens(mol: Chem.Mol) -> set[int]:
     """The oxygens of carboxylates and phosphates (SYBYL O.co2): the terminal oxygens of a
     C or P that carries two or more of them, at least one charged."""
     found: set[int] = set()
-    for centre in mol.GetAtoms():
-        if centre.GetSymbol() not in ("C", "P"):
+    for center in mol.GetAtoms():
+        if center.GetSymbol() not in ("C", "P"):
             continue
-        terminal = [n for n in centre.GetNeighbors() if n.GetSymbol() == "O" and n.GetDegree() == 1]
+        terminal = [n for n in center.GetNeighbors() if n.GetSymbol() == "O" and n.GetDegree() == 1]
         if len(terminal) >= 2 and any(n.GetFormalCharge() < 0 for n in terminal):
             found.update(n.GetIdx() for n in terminal)
     return found
@@ -178,7 +178,7 @@ def _nitrogen(atom: Chem.Atom) -> str:
         return "N.1"
     if atom.GetFormalCharge() > 0 and atom.GetDegree() == 4 and not doubles:
         return "N.4"
-    if doubles:  # a nitro N or an iminium is planar with three neighbours
+    if doubles:  # a nitro N or an iminium is planar with three neighbors
         return "N.pl3" if atom.GetDegree() == 3 else "N.2"
     return "N.pl3" if _next_to_pi(atom) else "N.3"
 
@@ -207,10 +207,10 @@ def _sulfur(atom: Chem.Atom) -> str:
 
 def _next_to_pi(atom: Chem.Atom) -> bool:
     """Bonded to an aromatic or multiply bonded atom (an aniline N, an enamine, a phenoxide)."""
-    for neighbour in atom.GetNeighbors():
-        if neighbour.GetIsAromatic():
+    for neighbor in atom.GetNeighbors():
+        if neighbor.GetIsAromatic():
             return True
-        for bond in neighbour.GetBonds():
+        for bond in neighbor.GetBonds():
             if bond.GetBondType() in (Chem.BondType.DOUBLE, Chem.BondType.TRIPLE):
                 return True
     return False
@@ -219,7 +219,7 @@ def _next_to_pi(atom: Chem.Atom) -> bool:
 def _bond_type(bond: Chem.Bond, kekule: Chem.BondType, amide: set[frozenset], co2: set[int]) -> str:
     """Aromatic rings are written in a Kekulé form (RDKit's reader cannot place the hydrogen
     of a pyrrole-type N from "ar" bonds); the bonds to O.co2 oxygens are "ar", as the format
-    marks a delocalised carboxylate or phosphate."""
+    marks a delocalized carboxylate or phosphate."""
     ends = (bond.GetBeginAtomIdx(), bond.GetEndAtomIdx())
     if co2.intersection(ends):
         return "ar"

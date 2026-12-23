@@ -26,7 +26,7 @@ import pytest
 
 import chemsuite
 from chemsuite.core import download
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.settings import POLICY_ENV
 
 
@@ -90,7 +90,7 @@ def test_errors_and_limits_are_said_plainly(monkeypatch, tmp_path) -> None:
                              opener=Opener(b"x" * (3 << 20)), max_bytes=2 << 20)  # fmt: skip
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         download.fetch_bytes("https://example.org/a", purpose="test", opener=Opener(),
                              cancel=token)  # fmt: skip
 

@@ -25,7 +25,7 @@ or prepared again since) is refused with a sentence.
 
 The frames are written unwrapped, so a complex drifts and tumbles through the box; each is fitted
 on its α-carbons onto the structure as shown (a Kabsch fit, as
-:func:`chemsuite.apps.viewer.simulate.analyse.fitted` makes), which also lays the trajectory over
+:func:`chemsuite.apps.viewer.simulate.analyze.fitted` makes), which also lays the trajectory over
 the crystal. A trajectory larger than :data:`MEMORY` keeps every s-th frame. A run still being
 written grows as it goes (:func:`grow`).
 
@@ -327,7 +327,7 @@ def start(ctx: ViewerContext, key: str, frame: int = 0, *, solvent: bool = False
     _LOADING.add(key)
     job = ctx.run(f"Reading the frames of {record.protein}…", work, done)
     job.failed.connect(given_up)
-    job.cancelled.connect(given_up)
+    job.canceled.connect(given_up)
     return True
 
 

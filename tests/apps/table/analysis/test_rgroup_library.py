@@ -29,7 +29,7 @@ from chemsuite.apps.table.analysis.rgroup_library import (
     parse_core,
     parse_group,
 )
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 CORE = "c1cc([*:2])ccc1[*:1]"
 ONE = "c1ccc([*:1])cc1"
@@ -165,7 +165,7 @@ def test_progress_is_reported() -> None:
     assert seen and seen[-1] == (40, 40)
 
 
-def test_cancelling_keeps_the_products_already_made() -> None:
+def test_canceling_keeps_the_products_already_made() -> None:
     token = CancelToken()
 
     def progress(done: int, _total: int) -> None:
@@ -173,7 +173,7 @@ def test_cancelling_keeps_the_products_already_made() -> None:
             token.cancel()
 
     groups = [[f"*C{'C' * i}" for i in range(40)], [f"*OC{'C' * i}" for i in range(40)]]
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         enumerate_rgroups(CORE, groups, progress=progress, cancel=token)
     partial = stopped.value.partial
     assert partial is not None and 0 < partial.combinations < 1600

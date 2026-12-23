@@ -28,7 +28,7 @@ from chemsuite.apps.table.analysis.recombine import (
     recombine,
     usable_fragments,
 )
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 #: paracetamol and benzene cut by BRICS, linkers kept
 POOL = ["[16*]c1ccc(O)cc1", "[1*]C(C)=O", "[5*]N[5*]", "[16*]c1ccccc1"]
@@ -64,13 +64,13 @@ def test_a_pool_of_fewer_than_two_fragments_is_refused() -> None:
         recombine(["[16*]c1ccccc1", "[16*]c1ccccc1"])  # the same one twice
 
 
-def test_usable_fragments_keeps_the_labelled_distinct_ones() -> None:
+def test_usable_fragments_keeps_the_labeled_distinct_ones() -> None:
     assert usable_fragments(["[16*]c1ccccc1", "*Cl", "", None, "[16*]c1ccccc1"]) == [
         "[16*]c1ccccc1"
     ]
 
 
-def test_the_product_cap_is_honoured() -> None:
+def test_the_product_cap_is_honored() -> None:
     made = recombine(POOL, max_products=3)
     assert len(made.products) == 3
 
@@ -117,14 +117,14 @@ def test_progress_is_reported_per_product() -> None:
     assert seen[-1] == (3, 3)
 
 
-def test_cancelling_keeps_the_products_already_made() -> None:
+def test_canceling_keeps_the_products_already_made() -> None:
     token = CancelToken()
 
     def progress(done: int, _total: int) -> None:
         if done >= 2:
             token.cancel()
 
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         recombine(POOL, max_products=50, progress=progress, cancel=token)
     partial = stopped.value.partial
     assert partial is not None and partial.products

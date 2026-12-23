@@ -116,7 +116,7 @@ def test_free_wilson_recovers_effects() -> None:
     assert model.reference == {"R1": "H", "R2": "H"}
     assert model.term("R1", "*Cl").fujita_ban == pytest.approx(1.0)
     assert model.term("R2", "*N").fujita_ban == pytest.approx(-0.4)
-    for p in model.positions:  # Free-Wilson contributions are centred
+    for p in model.positions:  # Free-Wilson contributions are centered
         terms = [t for t in model.terms if t.position == p]
         assert sum(t.count * t.free_wilson for t in terms) == pytest.approx(0, abs=1e-9)
     best = model.best_unmade(5)
@@ -356,7 +356,7 @@ def test_hansch(tmp_path) -> None:
 
 def test_cancel_keeps_the_rows_decomposed(monkeypatch) -> None:
     from chemsuite.apps.table.sar import rgroups
-    from chemsuite.core.jobs import Cancelled, CancelToken
+    from chemsuite.core.jobs import Canceled, CancelToken
 
     monkeypatch.setattr(rgroups, "CHUNK", 4)
     smiles, _ = _series()
@@ -367,7 +367,7 @@ def test_cancel_keeps_the_rows_decomposed(monkeypatch) -> None:
         if done >= 8:
             token.cancel()
 
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         decompose(mols, parse_core(CORE), progress=progress, cancel=token)
     d = stopped.value.partial
     assert len(d) == 8 and d.matched.all() and d.positions == ("R1", "R2")

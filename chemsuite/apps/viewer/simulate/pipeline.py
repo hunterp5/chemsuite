@@ -45,11 +45,12 @@ from typing import Any
 import numpy as np
 
 from chemsuite.apps.viewer.structure.model import Structure
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 from . import build, periodic
 from .dynamics import EQUILIBRATE, HEAT, MINIMIZE, PRODUCE, MdResult, MdSpec
-from .minimise import free_atoms, metal_contacts, minimise
+from .minimize import free_atoms, metal_contacts
+from .minimize import minimize as relax
 from .restraints import RestraintSpec, RunRestraint, for_run
 from .runner import Checkpointing, Resumed, Simulator
 from .solvate import ALIGNABLE, Solvated, SolvationSpec
@@ -58,7 +59,7 @@ from .spec import (
     TIP3P,
     TRANSITION_METALS,
     ForceFieldSpec,
-    MinimiseSettings,
+    MinimizeSettings,
     SpecError,
     SystemSpec,
 )
@@ -288,7 +289,7 @@ def build_system(
     *,
     built: Iterable[int] = (),
     model: int = 0,
-    settings: MinimiseSettings | None = None,
+    settings: MinimizeSettings | None = None,
     solvation: SolvationSpec | None = None,
     forcefield: ForceFieldSpec | None = None,
     minimize: bool = True,
@@ -305,10 +306,10 @@ def build_system(
     is told each step as it starts (:data:`~.dynamics.MINIMIZE`, :data:`SOLVATE`).
 
     Raises :class:`~.build.BuildError` or :class:`~.runner.SimulateError` with what stopped it.
-    Cancelling raises :class:`~chemsuite.core.jobs.Cancelled` carrying ``(complex_atoms,
+    Canceling raises :class:`~chemsuite.core.jobs.Canceled` carrying ``(complex_atoms,
     net_charge)`` once the complex is charged, or None before.
     """
-    settings = settings or MinimiseSettings()
+    settings = settings or MinimizeSettings()
     solvation = solvation or SolvationSpec()
     implicit = settings.forcefield()
     water = replace(forcefield or ForceFieldSpec(protein=implicit.protein, water=WATER),
@@ -320,7 +321,7 @@ def build_system(
     if progress is not None:
         progress(MINIMIZE)
     if minimize:
-        relaxed = minimise(worker, s, system, implicit, settings.protocol(), built=built,
+        relaxed = relax(worker, s, system, implicit, settings.protocol(), built=built,
                            model=model, platform=settings.platform, cancel=cancel)  # fmt: skip
         charged, start = relaxed.system, np.array(relaxed.result.xyz)
     else:
@@ -336,8 +337,8 @@ def build_system(
     try:
         solvated, xyz, added = worker.solvate(charged, water, start, solvation, vectors=vectors,
                                               cancel=cancel)  # fmt: skip
-    except Cancelled:
-        raise Cancelled(made) from None
+    except Canceled:
+        raise Canceled(made) from None
     # each transition metal held by the contacts it has after minimization (D6, stage 1)
     held = metal_contacts(charged, start, free_atoms(charged, built), TRANSITION_METALS)
     out = BuiltSystem(folder, water, solvation, added, charged.n_atoms,
@@ -403,10 +404,10 @@ def run_built(
                            metal_contacts=system.metal_contacts, restraints=held_by_user,
                            checkpoint=checkpointing(folder), progress=report,
                            cancel=cancel)  # fmt: skip
-    except Cancelled as cancelled:
-        made = replace(run, result=_named(cancelled.partial, protein))
+    except Canceled as canceled:
+        made = replace(run, result=_named(canceled.partial, protein))
         _write(made)
-        raise Cancelled(made) from None
+        raise Canceled(made) from None
     run = replace(run, result=_named(result, protein))
     _write(run)
     return run
@@ -422,7 +423,7 @@ def run_complex(
     built: Iterable[int] = (),
     model: int = 0,
     protein: str = "",
-    settings: MinimiseSettings | None = None,
+    settings: MinimizeSettings | None = None,
     solvation: SolvationSpec | None = None,
     forcefield: ForceFieldSpec | None = None,
     restraints: Sequence[RestraintSpec] = (),
@@ -440,10 +441,10 @@ def run_complex(
     (:func:`resume_run`).
 
     Raises :class:`~.build.BuildError` or :class:`~.runner.SimulateError` with what stopped
-    it. Cancelling raises :class:`~chemsuite.core.jobs.Cancelled` carrying the :class:`MdRun`
+    it. Canceling raises :class:`~chemsuite.core.jobs.Canceled` carrying the :class:`MdRun`
     of what had been written (its ``result`` None before the dynamics began).
     """
-    settings = settings or MinimiseSettings()
+    settings = settings or MinimizeSettings()
     solvation = solvation or SolvationSpec()
     water = forcefield or ForceFieldSpec(protein=settings.forcefield().protein, water=WATER)
     if why := protocol.water_problem(water.water):
@@ -460,11 +461,11 @@ def run_complex(
         made = build_system(worker, s, system, folder, built=built, model=model,
                             settings=settings, solvation=solvation, forcefield=forcefield,
                             progress=say, cancel=cancel)  # fmt: skip
-    except Cancelled as stopped:
+    except Canceled as stopped:
         atoms, charge = stopped.partial if isinstance(stopped.partial, tuple) else (0, 0.0)
         run = MdRun(folder, protocol, solvation, complex_atoms=atoms, net_charge=charge)
         _write(run)
-        raise Cancelled(run) from None
+        raise Canceled(run) from None
     return run_built(worker, made, protocol, folder, protein=protein, platform=settings.platform,
                      restraints=restraints, device=device, progress=progress,
                      cancel=cancel)  # fmt: skip
@@ -487,7 +488,7 @@ def resume_run(
     production step is added to the run's phases.
 
     Raises :exc:`~.spec.SpecError` when there is no checkpoint to go on from, and as
-    :func:`run_complex` otherwise; cancelling raises :class:`~chemsuite.core.jobs.Cancelled`
+    :func:`run_complex` otherwise; canceling raises :class:`~chemsuite.core.jobs.Canceled`
     carrying the :class:`MdRun` as far as it got.
     """
     folder = Path(folder)
@@ -522,11 +523,11 @@ def resume_run(
                            metal_contacts=contacts, restraints=held,
                            checkpoint=checkpointing(folder), resume=Resumed(at.frames, at.step),
                            progress=report, cancel=cancel)  # fmt: skip
-    except Cancelled as cancelled:
-        partial = _joined(old, cancelled.partial, name)
+    except Canceled as canceled:
+        partial = _joined(old, canceled.partial, name)
         made = replace(before, result=partial if partial is not None else old)
         _write(made)
-        raise Cancelled(made) from None
+        raise Canceled(made) from None
     made = replace(before, result=_joined(old, result, name))
     _write(made)
     return made

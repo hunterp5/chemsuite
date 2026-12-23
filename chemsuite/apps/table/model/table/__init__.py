@@ -22,7 +22,7 @@ from chemsuite.core.history import History
 from .columns import NUMBER, TEXT, Column, NumberColumn, TextColumn
 from .events import AboutToChange, AssetsChanged, Changed
 from .filters import CategoryFilter, Filter, OidFilter, RangeFilter, TextFilter
-from .style import ColourRule, ColumnStyle
+from .style import ColorRule, ColumnStyle
 from .table import SortKey, Table
 
 __all__ = [
@@ -34,7 +34,7 @@ __all__ = [
     "AssetsChanged",
     "CategoryFilter",
     "Changed",
-    "ColourRule",
+    "ColorRule",
     "Column",
     "ColumnStyle",
     "Filter",

@@ -29,7 +29,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from chemsuite.apps.table.analysis.fingerprints import Fingerprints, from_counts, neighbours
+from chemsuite.apps.table.analysis.fingerprints import Fingerprints, from_counts, neighbors
 from chemsuite.core.jobs import CancelToken
 
 #: Similarity at or above 1 − EPSILON counts as identical (finite SALI, still ranked top).
@@ -84,7 +84,7 @@ def sali_pairs(
     *groups*, both rows are in the same group), highest SALI first."""
     activity = np.asarray(activity, dtype=np.float64)
     usable = Fingerprints(fps.kind, fps.packed, fps.valid & np.isfinite(activity))
-    indptr, indices = neighbours(usable, min_similarity, metric, progress=progress, cancel=cancel)
+    indptr, indices = neighbors(usable, min_similarity, metric, progress=progress, cancel=cancel)
     rows = np.repeat(np.arange(len(fps)), np.diff(indptr))
     keep = rows < indices
     a, b = rows[keep], indices[keep]

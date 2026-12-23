@@ -16,7 +16,7 @@
 """A fake REINVENT environment, so the worker can be tested where REINVENT cannot be installed.
 
 :func:`fake_interpreter` writes an executable that chemsuite starts exactly as it would start the
-real thing. It honours ``-c``: the script chemsuite passes is the real
+real thing. It honors ``-c``: the script chemsuite passes is the real
 :data:`chemsuite.apps.table.generate.worker.SCRIPT`, run against a stub ``reinvent`` package. So the
 protocol, the event stream, the log file, the exit codes and the cancel-by-SIGTERM path are all
 exercised, with a recorded CSV in place of a sampling run.
@@ -29,7 +29,7 @@ and the cancel path is the one most worth testing there.
 The seed structures are the knobs, as retro's targets are:
 
 ====================  ==========================================================
-first seed            behaviour
+first seed            behavior
 ====================  ==========================================================
 ``FAIL``              REINVENT exits 1 after logging, writing no CSV
 ``CRASH``             the child dies at once, before any log line
@@ -88,7 +88,7 @@ def _learn(config, parameters):
     """A staged_learning run: a log line and a batch of rows a step, and a checkpoint.
 
     The checkpoint is written each step rather than only at the end, which is where this differs
-    from REINVENT: a real run writes it when it is signalled, and Windows cannot deliver a signal
+    from REINVENT: a real run writes it when it is signaled, and Windows cannot deliver a signal
     to a handler, so a cancel test would have nothing to look at.
     """
     mode = os.environ.get("FAKE_REINVENT_LEARN", "")

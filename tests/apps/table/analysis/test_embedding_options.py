@@ -159,16 +159,16 @@ def test_pca_writes_more_components_and_loadings() -> None:
 def test_umap_fitted_on_some_rows_and_guided() -> None:
     columns, labels = _blobs()
     features = Features.from_columns(columns)
-    result = embed(features, "umap", fit=np.arange(0, 60, 2), neighbours=5, seed=1)
+    result = embed(features, "umap", fit=np.arange(0, 60, 2), neighbors=5, seed=1)
     assert result.placed == 60 and "fitted on 30 of 60" in result.notes[0]
     assert _apart(result.coords, labels) > 2.0
     guide = guide_labels(np.where(labels == 1, 9.0, 1.0))
-    guided = embed(features, "umap", guide=guide, guide_weight=0.9, neighbours=5, seed=1)
+    guided = embed(features, "umap", guide=guide, guide_weight=0.9, neighbors=5, seed=1)
     assert _apart(guided.coords, labels) > 2.0
     other = embed(features, "umap", init="random", repulsion=2.0, negative_samples=3,
-                  local_connectivity=2.0, learning_rate=0.5, neighbours=5, seed=1)  # fmt: skip
+                  local_connectivity=2.0, learning_rate=0.5, neighbors=5, seed=1)  # fmt: skip
     assert other.placed == 60
-    dense = embed(features, "umap", densmap=True, density_weight=1.0, neighbours=5, seed=1)
+    dense = embed(features, "umap", densmap=True, density_weight=1.0, neighbors=5, seed=1)
     assert dense.placed == 60
     with pytest.raises(ValueError, match="densMAP"):
         embed(features, "umap", densmap=True, fit=np.arange(30))
@@ -205,12 +205,12 @@ def test_tsne_options() -> None:
 def test_pacmap_options_and_fit() -> None:
     columns, labels = _blobs()
     features = Features.from_columns(columns)
-    result = embed(features, "pacmap", fit=np.arange(0, 60, 2), neighbours=5)
+    result = embed(features, "pacmap", fit=np.arange(0, 60, 2), neighbors=5)
     assert result.placed == 60 and "fitted on 30 of 60" in result.notes[0]
     assert _apart(result.coords, labels) > 2.0
     settings = {"learning_rate": 0.5, "iterations": (50, 50, 100), "init": "random"}
     local = embed(
-        features, "pacmap", variant="localmap", local_threshold=5.0, neighbours=5, **settings
+        features, "pacmap", variant="localmap", local_threshold=5.0, neighbors=5, **settings
     )
     assert _apart(local.coords, labels) > 2.0
     bits = Features.from_fingerprints(fp.compute_fingerprints(SMILES))

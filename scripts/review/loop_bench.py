@@ -42,7 +42,7 @@ Steps, each skipping work already done::
 Scored per loop: backbone RMSD (N, CA, C, O) to the deposit with no superposition (the anchors
 are fixed: how far the rest of the chain moved is reported too), closure (the peptide bonds and
 angles at and inside the loop), heavy-atom clashes between the loop and everything but itself
-and its neighbours in the chain, Ramachandran outliers (with ``prepare/data/ramachandran.json``
+and its neighbors in the chain, Ramachandran outliers (with ``prepare/data/ramachandran.json``
 once it exists) and time.
 """
 
@@ -219,7 +219,7 @@ def reference(entry: str) -> gemmi.Structure:
 
 def usable_chain(st: gemmi.Structure, entry: str, entity: str) -> tuple[str | None, str]:
     """The first chain of *entity* whose residues are all standard amino acids with a whole
-    backbone, one per position of the sequence from the first modelled to the last, joined by
+    backbone, one per position of the sequence from the first modeled to the last, joined by
     peptide bonds (no gaps), not every residue with its backbone in two locations; or why there
     is none."""
     raw = gemmi.read_structure(str(PDB / f"{entry}.cif"))
@@ -369,7 +369,7 @@ def run_caps() -> None:
     from chemsuite.apps.viewer.prepare.pipeline import NONE, Options, prepare
     from chemsuite.apps.viewer.structure import io
 
-    _run_ours("caps", lambda s: prepare(s, Options(waters=NONE, optimise=False)), io)
+    _run_ours("caps", lambda s: prepare(s, Options(waters=NONE, optimize=False)), io)
 
 
 def run_loops() -> None:
@@ -384,7 +384,7 @@ def run_loops() -> None:
 
     def make(s):
         built, _labels = loops.fill_gaps(repair.one_location(s), library)
-        return prepare(built, Options(waters=NONE, optimise=False))
+        return prepare(built, Options(waters=NONE, optimize=False))
 
     _run_ours("loops", make, io)
 
@@ -429,9 +429,9 @@ def run_minimize() -> None:
     from chemsuite.apps.viewer.prepare.pipeline import NONE, Options, prepare
     from chemsuite.apps.viewer.simulate import build
     from chemsuite.apps.viewer.simulate.config import Interpreter
-    from chemsuite.apps.viewer.simulate.minimise import minimise
+    from chemsuite.apps.viewer.simulate.minimize import minimize
     from chemsuite.apps.viewer.simulate.runner import Simulator
-    from chemsuite.apps.viewer.simulate.spec import MinimiseSettings
+    from chemsuite.apps.viewer.simulate.spec import MinimizeSettings
     from chemsuite.apps.viewer.structure import io
 
     method = _option("method")
@@ -441,7 +441,7 @@ def run_minimize() -> None:
     if not python:
         sys.exit("Set CHEMSUITE_OPENMM_PYTHON to the OpenMM env's python")
     worker = Simulator(Interpreter(python))
-    settings = MinimiseSettings()
+    settings = MinimizeSettings()
     folder = OUT / f"{method}-min"
     folder.mkdir(parents=True, exist_ok=True)
     todo = [c for c in cuts(_half()) if not (folder / f"{c.name}.json").exists()
@@ -453,11 +453,11 @@ def run_minimize() -> None:
             try:
                 source = io.read(OUT / method / f"{c.name}.cif")
                 heavy = source.subset(source.element != 1)
-                done = prepare(heavy, Options(waters=NONE, optimise=False))
+                done = prepare(heavy, Options(waters=NONE, optimize=False))
                 s = done.structure
                 free = set(done.built) | _loop_uids(s, c)
                 system = build.system_spec(s, done.states)
-                relaxed = minimise(worker, s, system, settings.forcefield(), settings.protocol(),
+                relaxed = minimize(worker, s, system, settings.forcefield(), settings.protocol(),
                                    built=free, platform=settings.platform)  # fmt: skip
                 io.write(s.with_coords(relaxed.result.coordinates(s)), folder / f"{c.name}.cif")
                 numbers["seconds"] = time.perf_counter() - began
@@ -594,7 +594,7 @@ def _clashes(path: Path, chain: str, a: int, b: int) -> tuple[int, int]:
             if ch.name == chain and r.name in AMINO_ACIDS:
                 k += 1
                 at = k
-            else:  # caps, other chains: never a neighbour of the loop
+            else:  # caps, other chains: never a neighbor of the loop
                 at = 10**6 + offset
                 offset += 2
             for atom in r:

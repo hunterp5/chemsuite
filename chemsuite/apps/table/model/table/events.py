@@ -82,7 +82,7 @@ class ColumnKindChanged:
 
 @dataclass(frozen=True)
 class ColumnStyleChanged:
-    """Precision, the log10 marker or colours changed (cells may read differently)."""
+    """Precision, the log10 marker or colors changed (cells may read differently)."""
 
     name: str
 

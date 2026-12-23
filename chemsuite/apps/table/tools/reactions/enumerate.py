@@ -43,7 +43,7 @@ from chemsuite.apps.table.tools.shared.library import (
     finish_library,
     load_blocks,
 )
-from chemsuite.core.jobs import Cancelled
+from chemsuite.core.jobs import Canceled
 from chemsuite.core.mols import mol_from_text, parse_structure
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import (
@@ -421,8 +421,8 @@ class EnumerateDialog(ToolDialog):
                     progress=job.report,
                     cancel=job.cancel_token,
                 )
-            except Cancelled as stopped:  # keep the products of the combinations finished
-                raise Cancelled((blocks, stopped.partial) if stopped.partial else None) from None
+            except Canceled as stopped:  # keep the products of the combinations finished
+                raise Canceled((blocks, stopped.partial) if stopped.partial else None) from None
             return blocks, library
 
         def done(result: tuple[list[list], Library]) -> None:

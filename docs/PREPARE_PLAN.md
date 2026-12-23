@@ -41,7 +41,7 @@ The total free energy of one assignment is
 `G = Σ_i G_intrinsic(i, s_i, pH) + Σ_i<j W(i, s_i, j, s_j) + Σ_i E_self(i, s_i)`:
 - **Intrinsic (solution) term.** For protein sites: `1.364·(pH − pKa_model)` per proton, from
   model pKa values. For ligand sites: MolGpKa's per-site pKa values
-  (`chemsuite/chem/ionisation/molgpka.py`, `predict_sites`) plus a tautomer penalty. This is the
+  (`chemsuite/chem/ionization/molgpka.py`, `predict_sites`) plus a tautomer penalty. This is the
   piece every open tool lacks: ligand states start from a real solution-pKa model.
 - **Environment (microenvironment) term.** A PROPKA-style empirical desolvation term from
   burial (atom counts in shells) applies to **every** site, protein and ligand alike, so a

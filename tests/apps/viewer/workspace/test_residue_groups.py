@@ -122,7 +122,7 @@ def test_a_scheme_empties_it_and_a_new_color_turns_it_on(session) -> None:
     key = _make(session, 50, 52)
     kept.recolor(session, key, (9, 9, 9))
     assert _shows(session, key) == ALL
-    session.colour_by("chain", everything=True)
+    session.color_by("chain", everything=True)
     assert _shows(session, key) == NONE
     kept.show(session, key)
     kept.delete(session, key)

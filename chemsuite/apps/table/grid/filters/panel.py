@@ -385,7 +385,7 @@ class FilterPanel(QWidget):
         self._stripe()
 
     def _stripe(self) -> None:
-        """Alternate the cards' backgrounds, like table rows, so neighbours stand apart."""
+        """Alternate the cards' backgrounds, like table rows, so neighbors stand apart."""
         for i, card in enumerate(self._cards):
             card.set_alternate(i % 2 == 1)
 

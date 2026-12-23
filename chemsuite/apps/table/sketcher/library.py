@@ -55,7 +55,7 @@ def _drawing(smiles: str, dark: bool, ratio: float) -> QPixmap:
     from chemsuite.apps.table.model.depict import fitted_size, render_png
 
     # a little larger than the table's bond length, so small rings stay small but readable;
-    # the list centres each drawing in its tile
+    # the list centers each drawing in its tile
     mol = Chem.MolFromSmiles(smiles)
     width, height = fitted_size(mol, round(TILE.width() / ZOOM), round(TILE.height() / ZOOM))
     width, height = round(width * ZOOM), round(height * ZOOM)

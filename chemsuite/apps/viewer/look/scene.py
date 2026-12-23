@@ -22,8 +22,8 @@
   (:func:`drawn_orders`). In stick and wire an atom at the end of a double or triple bond (a
   carbonyl's O) is those rounded ends alone: its sphere has no radius. Rebuilt when atoms move
   or the styles change.
-- The *look*: per sphere ``r g b a flags`` and per cylinder each end's colour and flags
-  (:func:`sphere_look`, :func:`cylinder_look`). Rebuilt on a colour or selection change, which
+- The *look*: per sphere ``r g b a flags`` and per cylinder each end's color and flags
+  (:func:`sphere_look`, :func:`cylinder_look`). Rebuilt on a color or selection change, which
   then uploads only these rows; hovering rewrites one atom's flags.
 
 Each atom has a style (:data:`STYLES`); hidden atoms are simply left out. ``flags`` add up
@@ -279,9 +279,9 @@ def _bare_ends(
 
 def _sides(structure: Structure, xyz: np.ndarray, bonds: np.ndarray) -> np.ndarray:
     """A unit vector across each of *bonds* (structure bond indices), in the plane of a
-    neighbouring heavy atom when there is one, else any perpendicular."""
+    neighboring heavy atom when there is one, else any perpendicular."""
     s = structure
-    # every atom's heavy neighbours, in the order of the bonds: near[first[x]:first[x + 1]]
+    # every atom's heavy neighbors, in the order of the bonds: near[first[x]:first[x + 1]]
     source, near = np.concatenate([s.bonds, s.bonds[:, ::-1]]).astype(np.int64).T
     heavy = np.flatnonzero(s.element[near] != 1)
     row = heavy % len(s.bonds)
@@ -302,7 +302,7 @@ def _sides(structure: Structure, xyz: np.ndarray, bonds: np.ndarray) -> np.ndarr
             rows, atom = rows[atom != other[rows]], atom[atom != other[rows]]
             v = (xyz[atom] - xyz[here[rows]]).astype(np.float64)
             v -= axis[rows] * (v * axis[rows]).sum(axis=1)[:, None]
-            bent = np.linalg.norm(v, axis=1) > 1e-3  # a neighbour in line gives no plane
+            bent = np.linalg.norm(v, axis=1) > 1e-3  # a neighbor in line gives no plane
             out[rows[bent]] = v[bent]
             todo[rows[bent]] = False
     return out / np.linalg.norm(out, axis=1)[:, None]
@@ -312,14 +312,14 @@ def drawn_orders(structure: Structure) -> np.ndarray:
     """Each bond's order as drawn (int8: 1, 2 or 3), aromatic bonds in a Kekulé form. The
     double bonds go on the ring atoms that can take one: not an O, S or Se, an atom already
     double-bonded outside the ring (a pyridone's C=O), or an N with a hydrogen or a third
-    neighbour (as in pyrrole), unless it is charged. Where an odd system leaves an atom
+    neighbor (as in pyrrole), unless it is charged. Where an odd system leaves an atom
     without one, it is an N if it can be. A system over :data:`_KEKULE_MAX` atoms stays single."""
     s = structure
     order = np.where(np.isin(s.order, (2, 3)), s.order, 1).astype(np.int8)
     aromatic = np.flatnonzero(s.order == AROMATIC)
     if not len(aromatic):
         return order
-    ring: dict[int, list[tuple[int, int]]] = {}  # atom: (neighbour, aromatic bond)
+    ring: dict[int, list[tuple[int, int]]] = {}  # atom: (neighbor, aromatic bond)
     for k, (a, b) in zip(aromatic.tolist(), s.bonds[aromatic].tolist(), strict=True):
         ring.setdefault(a, []).append((b, k))
         ring.setdefault(b, []).append((a, k))
@@ -399,18 +399,18 @@ def _kekule(atoms: list[int], ring, element: np.ndarray) -> list[int]:
     return best[2]
 
 
-def sphere_look(geometry: Geometry, colours: np.ndarray, flags: np.ndarray) -> np.ndarray:
+def sphere_look(geometry: Geometry, colors: np.ndarray, flags: np.ndarray) -> np.ndarray:
     look = np.empty((len(geometry.atoms), SPHERE_LOOK_FLOATS), np.float32)
-    look[:, :4] = colours[geometry.atoms]
+    look[:, :4] = colors[geometry.atoms]
     look[:, 4] = flags[geometry.atoms]
     return look
 
 
-def cylinder_look(geometry: Geometry, colours: np.ndarray, flags: np.ndarray) -> np.ndarray:
+def cylinder_look(geometry: Geometry, colors: np.ndarray, flags: np.ndarray) -> np.ndarray:
     ends = geometry.ends
     look = np.empty((len(ends), CYLINDER_LOOK_FLOATS), np.float32)
-    look[:, 0:4] = colours[ends[:, 0]]
-    look[:, 4:8] = colours[ends[:, 1]]
+    look[:, 0:4] = colors[ends[:, 0]]
+    look[:, 4:8] = colors[ends[:, 1]]
     look[:, 8] = flags[ends[:, 0]]
     look[:, 9] = flags[ends[:, 1]]
     return look

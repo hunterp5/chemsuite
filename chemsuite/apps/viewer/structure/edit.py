@@ -241,7 +241,7 @@ def insert_residue(
     heavy = tuple(gemmi.Element(int(z)).name.upper() for z in elements if z not in (0, 1))
     entity_type = gemmi.EntityType.Polymer if polymer else gemmi.EntityType.NonPolymer
     kind = residue_kind(name, entity_type, heavy)
-    neighbour = at if at < last else at - 1  # a residue of the chain, for its subchain
+    neighbor = at if at < last else at - 1  # a residue of the chain, for its subchain
     res_start = np.concatenate([s.res_start[: at + 1], s.res_start[at:] + m]).astype(np.int32)
     chain_start = s.chain_start.copy()
     chain_start[chain + 1 :] += 1
@@ -269,7 +269,7 @@ def insert_residue(
         res_kind=put(s.res_kind, kind),
         ss=put(s.ss, 0),
         seqres=put(s.seqres, seqres),
-        label_asym=put(s.label_asym, s.label_asym[neighbour] if s.n_residues else ""),
+        label_asym=put(s.label_asym, s.label_asym[neighbor] if s.n_residues else ""),
         entity=put(s.entity, entity),
         chain_start=chain_start,
         bonds=all_bonds.reshape(-1, 2),

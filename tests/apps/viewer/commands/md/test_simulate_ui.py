@@ -26,7 +26,7 @@ import numpy as np
 import pytest
 
 from chemsuite.apps.viewer.commands import panes, tool
-from chemsuite.apps.viewer.commands.md import minimise, played, simulate
+from chemsuite.apps.viewer.commands.md import minimize, played, simulate
 from chemsuite.apps.viewer.commands.md.simulate import NVT, SimulateSettings
 from chemsuite.apps.viewer.commands.md.simulate_dialog import SimulateDialog
 from chemsuite.apps.viewer.commands.md.simulate_fields import SimulateFields
@@ -40,7 +40,7 @@ from chemsuite.ui.shell.jobs import LONG
 from tests.apps.viewer.simulate.test_runner import FAKE
 from tests.gui import gui, viewer_context
 
-from .test_minimise_ui import fake, opened, prepare, wait  # noqa: F401 - fixtures
+from .test_minimize_ui import fake, opened, prepare, wait  # noqa: F401 - fixtures
 
 pytestmark = gui
 SHORT = SimulateSettings(produce_ns=0.1, equilibrate_ps=100.0)
@@ -149,7 +149,7 @@ def test_only_a_prepared_protein_is_simulated(opened, fake, monkeypatch) -> None
     assert dialog.problem() == "Prepare 1CRN first" and not dialog.primary.isEnabled()
     dialog.close()
     assert simulate.simulate_protein(ctx, "1CRN", SimulateSettings()) is None
-    monkeypatch.setattr(minimise, "ready", lambda: "OpenMM is not set up")
+    monkeypatch.setattr(minimize, "ready", lambda: "OpenMM is not set up")
     assert simulate.problem(ctx, "1CRN", SimulateSettings()) == "OpenMM is not set up"
 
 
@@ -306,7 +306,7 @@ PYTHON = os.environ.get("CHEMSUITE_OPENMM_PYTHON", "")
 @pytest.mark.openmm
 @pytest.mark.skipif(not PYTHON, reason="CHEMSUITE_OPENMM_PYTHON names no OpenMM interpreter")
 def test_a_real_run_from_the_app_keeps_its_frames(opened, qtbot, monkeypatch, tmp_path) -> None:  # noqa: F811
-    monkeypatch.setattr(minimise, "ready", lambda: "")
+    monkeypatch.setattr(minimize, "ready", lambda: "")
     monkeypatch.setattr(simulate.config, "interpreter", lambda settings: Interpreter(PYTHON))
     monkeypatch.setenv("CHEMSUITE_CACHE_DIR", str(tmp_path))
     ctx = viewer_context(opened)
@@ -329,7 +329,7 @@ def test_a_real_run_from_the_app_keeps_its_frames(opened, qtbot, monkeypatch, tm
     assert frames.shape == (2, s.n_atoms, 3)
     ca = s.name == "CA"
     assert np.sqrt(((frames[0][ca] - s.xyz(0)[ca]) ** 2).sum(axis=1).mean()) < 2.0
-    measured = frames_analysis.analyse_frames(s, frames, made.frame_ps)  # and are measured
+    measured = frames_analysis.analyze_frames(s, frames, made.frame_ps)  # and are measured
     assert measured.n_frames == 2 and measured.rmsd_protein[0] < 1e-4
     assert 0.0 < max(measured.rmsf) < 5.0
 

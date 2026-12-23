@@ -207,7 +207,7 @@ REPEAT_CPU, REPEAT_REFERENCE = 1e-2, 1e-6
 
 @pytest.mark.openmm
 @pytest.mark.skipif(not PYTHON, reason="CHEMSUITE_OPENMM_PYTHON names no OpenMM interpreter")
-def test_a_real_complex_scores_with_its_bonded_terms_cancelling() -> None:
+def test_a_real_complex_scores_with_its_bonded_terms_canceling() -> None:
     """Gate 3 on a real system: every bonded term cancels in the three-system difference, and
     the terms have the signs and the rough sizes MM/GBSA always has.
 

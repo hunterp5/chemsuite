@@ -27,7 +27,7 @@ from chemsuite.apps.viewer.prepare import energy, ligand_sites, pipeline, popula
 from chemsuite.apps.viewer.prepare.energy import Tables, Weights
 from chemsuite.apps.viewer.prepare.ligand_pka import ModelStates
 from chemsuite.apps.viewer.prepare.sites import KT, RT_LN10
-from chemsuite.chem.ionisation.unipka import ranges
+from chemsuite.chem.ionization.unipka import ranges
 from tests.apps.viewer.conftest import load
 from tests.apps.viewer.prepare.test_hydrogens import _on
 from tests.apps.viewer.prepare.test_ligand_sites import (
@@ -142,7 +142,7 @@ def test_the_report_names_the_model_or_says_the_ligands_are_as_drawn() -> None:
 
 @pytest.fixture(scope="module")
 def model() -> ModelStates:
-    from chemsuite.chem.ionisation.unipka import weights
+    from chemsuite.chem.ionization.unipka import weights
 
     return ModelStates(weights.predictor())
 

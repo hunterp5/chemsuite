@@ -22,7 +22,7 @@ import importlib
 
 from chemsuite.apps.viewer.prepare.ligand_pka import ModelStates
 from chemsuite.apps.viewer.prepare.pipeline import Options
-from chemsuite.chem.ionisation.unipka import weights
+from chemsuite.chem.ionization.unipka import weights
 
 
 def test_ligand_forms_take_the_shipped_model() -> None:

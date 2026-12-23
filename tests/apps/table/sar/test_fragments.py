@@ -30,7 +30,7 @@ from chemsuite.apps.table.sar.fragments import (
     fragment_stats,
     plain_dummies,
 )
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 PARACETAMOL = "CC(=O)Nc1ccc(O)cc1"
 ACETANILIDE = "CC(=O)Nc1ccccc1"
@@ -98,14 +98,14 @@ def test_fragment_rows_reports_progress() -> None:
     assert seen and seen[-1] == (25, 25)
 
 
-def test_cancelling_keeps_the_rows_already_done() -> None:
+def test_canceling_keeps_the_rows_already_done() -> None:
     token = CancelToken()
 
     def progress(done: int, _total: int) -> None:
         if done >= 20:
             token.cancel()
 
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         fragment_rows([PARACETAMOL] * 100, progress=progress, cancel=token)
     partial = stopped.value.partial
     assert partial is not None and 0 < len(partial) < 100

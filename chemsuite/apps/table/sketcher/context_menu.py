@@ -64,7 +64,7 @@ def build(canvas: SketchCanvas, hit: Hit):
             _query_menus(canvas, menu, hit.id)
             _attach_menu(canvas, menu, hit.id)
             _hydrogen_actions(canvas, menu, hit.id)
-            _centre_menu(canvas, menu, hit.id)
+            _center_menu(canvas, menu, hit.id)
         chosen = hit.id in canvas.selected_atoms
         atoms = canvas.targets(hit.id)
         object_menu.color(canvas, menu, atoms, canvas.selected_bonds if chosen else ())
@@ -197,7 +197,7 @@ def _hydrogen_actions(canvas: SketchCanvas, menu, atom: int) -> None:
     hide.setEnabled(drawn > 0)
 
 
-def _centre_menu(canvas: SketchCanvas, menu, atom: int) -> None:
+def _center_menu(canvas: SketchCanvas, menu, atom: int) -> None:
     code = canvas.stereo.atoms.get(atom)
     if code is None and atom not in canvas.stereo.undefined_atoms:
         return
@@ -206,7 +206,7 @@ def _centre_menu(canvas: SketchCanvas, menu, atom: int) -> None:
         action = sub.addAction(
             want,
             lambda w=want: canvas.set_stereo(
-                f"Make {w}", lambda ch: stereo.set_centre(ch, atom, w)
+                f"Make {w}", lambda ch: stereo.set_center(ch, atom, w)
             ),
         )
         action.setCheckable(True)
@@ -216,17 +216,17 @@ def _centre_menu(canvas: SketchCanvas, menu, atom: int) -> None:
     shown.setCheckable(True)
     shown.setChecked(code is not None and ("atom", atom) not in canvas.hidden_stereo)
     shown.setEnabled(code is not None)
-    enhanced_menu(canvas, menu.addMenu("Enhanced Stereo"), canvas.centres(canvas.targets(atom)))
+    enhanced_menu(canvas, menu.addMenu("Enhanced Stereo"), canvas.centers(canvas.targets(atom)))
 
 
 def popup_enhanced(canvas: SketchCanvas):
-    """Alt+E (Ketcher): the Enhanced Stereo menu for the selected stereocentres, or all."""
+    """Alt+E (Ketcher): the Enhanced Stereo menu for the selected stereocenters, or all."""
     from PySide6.QtGui import QCursor
     from PySide6.QtWidgets import QMenu
 
-    atoms = canvas.centres(sorted(canvas.selected_atoms) or sorted(canvas.sketch.atoms))
+    atoms = canvas.centers(sorted(canvas.selected_atoms) or sorted(canvas.sketch.atoms))
     if not atoms:
-        canvas.notify("Select one or more stereocentres for enhanced stereo.")
+        canvas.notify("Select one or more stereocenters for enhanced stereo.")
         return None
     menu = QMenu(canvas)
     enhanced_menu(canvas, menu, atoms)

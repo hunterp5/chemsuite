@@ -149,7 +149,7 @@ class RecombineDialog(ToolDialog):
         return usable_fragments(found)
 
     def existing(self) -> list[str]:
-        """The structures already in the table, as written (canonicalised in the worker)."""
+        """The structures already in the table, as written (canonicalized in the worker)."""
         if not self.novel.isChecked():
             return []
         column = self.ctx.default_structure_column()

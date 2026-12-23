@@ -110,14 +110,14 @@ def test_the_dialog_offers_the_shown_protein_and_its_defaults(opened) -> None:
     assert dialog.verb() == "Prepare 1CRN"
     options = dialog.options()
     assert options.ph == 7.0 and options.waters == pipeline.ALL
-    assert options.repair and options.optimise
+    assert options.repair and options.optimize
     assert options.titrate == sites.OFF  # off by default: less accurate on average (P2)
     assert options == pipeline.Options()  # every finer setting at the preparation's default
 
 
 def test_every_setting_goes_through_the_dialog_and_the_document(opened) -> None:
     changed = pipeline.Options(
-        ph=6.5, waters=pipeline.NEAR_LIGANDS, repair=False, optimise=False,
+        ph=6.5, waters=pipeline.NEAR_LIGANDS, repair=False, optimize=False,
         titrate=sites.POCKET, ligand_states=False,
         orient_waters=False, side_chains=False, fill_gaps=False, loop_max=4, caps=False,
         altloc=pipeline.FIRST, water_reach=7.5, water_b_max=40.0, keep_additives=True,
@@ -142,7 +142,7 @@ def test_settings_under_another_follow_it(opened) -> None:
     assert fields.water_reach.isEnabled()
     fields.repair.setChecked(False)
     assert not fields.caps.isEnabled() and not fields.side_chains.isEnabled()
-    fields.optimise.setChecked(False)
+    fields.optimize.setChecked(False)
     assert not fields.his.isEnabled() and not fields.flips.isEnabled()
 
 

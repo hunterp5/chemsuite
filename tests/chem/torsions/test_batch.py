@@ -23,7 +23,7 @@ from rdkit import Chem
 from rdkit.Chem import AllChem, rdMolTransforms
 
 from chemsuite.chem.torsions.batch import CHUNK_ROWS, FIRST, LEAST, grade_cells
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.mols import mol_to_blob
 
 
@@ -55,17 +55,17 @@ def test_rows_without_3d_are_left_blank_and_counted() -> None:
     assert results.not_3d == 1  # the SMILES; the blanks are not structures
 
 
-def test_a_cancelled_run_keeps_the_rows_finished() -> None:
+def test_a_canceled_run_keeps_the_rows_finished() -> None:
     token = CancelToken()
     cells = [butane(180.0)] * (CHUNK_ROWS + 5)
-    with pytest.raises(Cancelled) as raised:  # cancelled once the first chunk is done
+    with pytest.raises(Canceled) as raised:  # canceled once the first chunk is done
         grade_cells(cells, cancel=token, progress=lambda done, total: token.cancel())
     assert len(raised.value.partial) == CHUNK_ROWS
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled) as raised:
+    with pytest.raises(Canceled) as raised:
         grade_cells(cells, cancel=token)
-    assert raised.value.partial is None  # cancelled before any row
+    assert raised.value.partial is None  # canceled before any row
 
 
 def test_conformer_strains_match_one_conformer_at_a_time() -> None:
@@ -115,11 +115,11 @@ def test_fixing_leaves_rows_without_3d_blank_and_counts_them() -> None:
     assert results.not_3d == 1
 
 
-def test_a_cancelled_fix_keeps_the_rows_finished() -> None:
+def test_a_canceled_fix_keeps_the_rows_finished() -> None:
     from chemsuite.chem.torsions.batch import fix_cells
 
     token = CancelToken()
     cells = [butane(0.0)] * (CHUNK_ROWS + 5)
-    with pytest.raises(Cancelled) as raised:
+    with pytest.raises(Canceled) as raised:
         fix_cells(cells, progress=lambda *_: token.cancel(), cancel=token)
     assert len(raised.value.partial) == CHUNK_ROWS

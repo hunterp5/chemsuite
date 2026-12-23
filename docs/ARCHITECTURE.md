@@ -21,7 +21,7 @@ is beside it, and there only because two of them use it.
   pages, the external programs it sets up, what it offers and asks over the bridge).
 - `chemsuite/chem`: the chemistry they share, without Qt: `io` (reading compound
   files as plain cells; the table makes its `Table` in `apps/table/model/load.py` and writes files
-  in `save.py`), `sketch`, `ionisation`, `conformers`, `torsions`, `pharmacophore` (the
+  in `save.py`), `sketch`, `ionization`, `conformers`, `torsions`, `pharmacophore` (the
   hypothesis, perception, matching and the `.ph4`/`.pml` formats; what needs a protein
   structure stays in `apps/viewer/pharmacophore`), `molview`, `kabsch.py`.
 - `chemsuite/ui`: the Qt they share, layered (`UI_LAYERS`): `shell` (what every window uses: jobs
@@ -121,7 +121,7 @@ is usually better than an exemption.
   own in a `shaders` folder with its own manifest (`ui/render3d`, `apps/viewer/ui`); a view names
   its package in `RhiView.shaders`.
 - **3D is checked once at start-up** (`chemsuite/ui/shell/graphics.py`): anything that draws 3D
-  reads `graphics.problem()` to grey itself out with the reason instead of failing when
+  reads `graphics.problem()` to gray itself out with the reason instead of failing when
   opened, and a view that fails when drawing sets it.
 - **One container for every file** (`core/container.py`): SQLite with a `meta` table and an
   optional `assets` table, saved atomically, opened only when its version is not newer than
@@ -166,7 +166,7 @@ is usually better than an exemption.
 - **Proteins are Qt-free arrays** (`chemsuite/apps/viewer/structure`): an immutable struct-of-arrays
   `Structure` keyed by atom uids (selections, labels, measurements and focus survive edits),
   a `Display` per protein holding how it looks, and a composed `Scene` the view uploads as a
-  geometry buffer and a separate look buffer, so a selection change re-uploads colours only.
+  geometry buffer and a separate look buffer, so a selection change re-uploads colors only.
   The session (`apps/viewer/workspace/session.py`, Qt-free, with plain events) is what the tree,
   sequence, Select menu and view read and change, never each other; each viewer window
   relays its events as Qt signals (`apps/viewer/ui/session.py`, `SessionSignals`), so a closing

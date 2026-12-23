@@ -115,7 +115,7 @@ def test_truth_reads_hd_pairs_by_summed_occupancy(tmp_path) -> None:
     assert {key[1] for key, _ in found.flips} == {1, 3}  # the amide N carries two D
 
 
-def test_unmodelled_hydrogens_are_not_read_as_absent(tmp_path) -> None:
+def test_unmodeled_hydrogens_are_not_read_as_absent(tmp_path) -> None:
     # two D on NZ and no third site at all: a spinning NH3, not a neutral Lys
     path = write(tmp_path / "x.cif", {
         (4, "NZ"): [("DZ1", "D", 1.0, "\0"), ("DZ2", "D", 1.0, "\0")],

@@ -34,9 +34,9 @@ in their own, kept warm between jobs. This is the client both use.
   what it has done is whole; it still replies. A worker that cannot stop ignores it.
 - ``{"id": -1, "op": "quit"}`` ends the worker, as does closing its stdin.
 
-A cancelled request is stopped this way when the caller says it can be
+A canceled request is stopped this way when the caller says it can be
 (``request(..., stoppable=True)``), and the worker is killed if it does not reply within
-:data:`STOP_GRACE_S`; otherwise cancelling kills the worker at once.
+:data:`STOP_GRACE_S`; otherwise canceling kills the worker at once.
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any, Generic, TypeVar
 
-from . import Cancelled, CancelToken, children
+from . import Canceled, CancelToken, children
 
 log = logging.getLogger(__name__)
 
@@ -72,7 +72,7 @@ class WorkerError(RuntimeError):
 
 
 class LineWorker:
-    """One worker process. Requests are taken one at a time (a lock serialises them)."""
+    """One worker process. Requests are taken one at a time (a lock serializes them)."""
 
     #: raised for a worker that is gone or silent; a subclass names its own
     error: type[WorkerError] = WorkerError
@@ -141,7 +141,7 @@ class LineWorker:
             raise self.error(self._died_message())
 
     def kill(self) -> None:
-        """End the worker at once (a cancelled request it cannot stop: it is not listening)."""
+        """End the worker at once (a canceled request it cannot stop: it is not listening)."""
         process = self._process
         self._process = None
         if process is not None:
@@ -178,7 +178,7 @@ class LineWorker:
         report). *timeout* is how long the worker may stay silent: every event restarts it.
         *events* is called with each event's body, on this thread.
 
-        Cancelling raises :class:`Cancelled`. A *stoppable* request is asked to stop first and
+        Canceling raises :class:`Canceled`. A *stoppable* request is asked to stop first and
         its reply is the exception's ``partial``; otherwise, or if it does not reply in
         :data:`STOP_GRACE_S`, the worker is killed and ``partial`` is None.
         """
@@ -217,15 +217,15 @@ class LineWorker:
         last = time.monotonic()
         stopped_at: float | None = None
         while True:
-            if cancel is not None and cancel.cancelled and stopped_at is None:
+            if cancel is not None and cancel.canceled and stopped_at is None:
                 if not stoppable:
                     self.kill()
-                    raise Cancelled
+                    raise Canceled
                 self._send({"id": ident, "op": "stop"})
                 stopped_at = time.monotonic()
             if stopped_at is not None and time.monotonic() - stopped_at > STOP_GRACE_S:
                 self.kill()
-                raise Cancelled
+                raise Canceled
             try:
                 line = self._lines.get(timeout=POLL_S)
             except queue.Empty:
@@ -235,7 +235,7 @@ class LineWorker:
                 continue
             if line is None:
                 if stopped_at is not None:
-                    raise Cancelled
+                    raise Canceled
                 raise self.error(self._died_message())
             if line.get("id") != ident:
                 log.debug("ignored a stale line %r", line.get("id"))
@@ -247,7 +247,7 @@ class LineWorker:
                     events(event)
                 continue
             if stopped_at is not None:
-                raise Cancelled(line)
+                raise Canceled(line)
             return line
 
     def _died_message(self) -> str:

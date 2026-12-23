@@ -24,7 +24,7 @@ Meeko types a receptor residue by residue from templates it bundles, and **downl
 component from the wwPDB for any residue name it does not know**. chemsuite never lets it:
 :func:`receptor` keeps only the residues :func:`known_residues` lists, and names the rest in
 :attr:`Receptor.dropped`, so the caller can say what was left out. Ligands, additives and
-anything unrecognised are no part of a receptor anyway — a ligand is what is being docked.
+anything unrecognized are no part of a receptor anyway — a ligand is what is being docked.
 """
 
 from __future__ import annotations

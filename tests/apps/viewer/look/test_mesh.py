@@ -63,7 +63,7 @@ def test_cartoons_are_closed_face_out_and_belong_to_residues(name: str) -> None:
 
 def test_a_chain_break_splits_the_cartoon(kinase: Structure) -> None:
     whole = cartoon.build(kinase)
-    # two chains (E and I), each closed with a cap at both ends: one centre vertex per cap
+    # two chains (E and I), each closed with a cap at both ends: one center vertex per cap
     caps = len(whole) % cartoon.POINTS
     assert caps == 2 * 2
     residues, atoms = cartoon.trace(kinase)
@@ -104,7 +104,7 @@ def test_strands_run_straight_without_the_pleat(kinase: Structure) -> None:
     for segment in cartoon._segments(kinase, residues, xyz[atoms]):
         ss = kinase.ss[residues[segment]]
         points = cartoon._unpleated(xyz[atoms[segment]], ss, int(kinase.res_kind[residues[0]]))
-        _centre, tangent, u = cartoon._spline(points)
+        _center, tangent, u = cartoon._spline(points)
         strand = ss == STRAND
         inner = strand & np.roll(strand, 1) & np.roll(strand, -1)
         inside = inner[:-1] & inner[1:]  # spans from one inner strand residue to the next
@@ -122,7 +122,7 @@ def test_surfaces_are_closed_face_out_and_belong_to_atoms(kinase: Structure) -> 
     assert (counts == 2).mean() > 0.99
     assert volume(m) > 0 and normals_agree(m) > 0.99
     assert np.isin(m.owner, atoms).all()
-    # the skin lies a little beyond the padded van der Waals radii (neighbours add up)
+    # the skin lies a little beyond the padded van der Waals radii (neighbors add up)
     from scipy.spatial import cKDTree
 
     distance, _ = cKDTree(kinase.coords[0][atoms]).query(m.positions)
@@ -139,13 +139,13 @@ def test_a_lone_atom_has_a_sphere_at_its_padded_radius(kinase: Structure) -> Non
     assert np.allclose(distance, expected, atol=0.12)
 
 
-def test_mesh_look_gathers_owner_colours_and_flags(crambin: Structure) -> None:
+def test_mesh_look_gathers_owner_colors_and_flags(crambin: Structure) -> None:
     m = cartoon.build(crambin)
-    colours = np.random.default_rng(1).random((crambin.n_residues, 4)).astype(np.float32)
+    colors = np.random.default_rng(1).random((crambin.n_residues, 4)).astype(np.float32)
     flags = np.zeros(crambin.n_residues, np.float32)
     flags[5] = 1.0
-    look = mesh.look(m, colours, flags)
-    assert np.allclose(look[:, :4], colours[m.owner])
+    look = mesh.look(m, colors, flags)
+    assert np.allclose(look[:, :4], colors[m.owner])
     assert np.array_equal(look[:, 4] == 1.0, m.owner == 5)
 
 
@@ -158,7 +158,7 @@ def test_joined_meshes_keep_their_triangles(crambin: Structure) -> None:
     assert np.array_equal(both.triangles[len(a.triangles) :], b.triangles + len(a))
 
 
-def test_dashes_are_centred_and_owned_by_their_line() -> None:
+def test_dashes_are_centered_and_owned_by_their_line() -> None:
     starts = np.zeros((2, 3))
     ends = np.array([[3.0, 0.0, 0.0], [0.0, 0.0, 0.1]])
     lines = mesh.dashes(starts, ends)

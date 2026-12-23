@@ -26,7 +26,7 @@ from chemsuite.apps.table.sar.central_ring import (
     decompose_central_ring,
     most_central_ring_atoms,
 )
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 PARACETAMOL = "CC(=O)Nc1ccc(O)cc1"
 
@@ -50,7 +50,7 @@ def test_a_ring_with_two_substituents_is_cut_at_both() -> None:
     assert set(found.groups) == {"*NC(C)=O", "*O"}
 
 
-def test_substituents_are_labelled_as_r_group_decomposition_labels_them() -> None:
+def test_substituents_are_labeled_as_r_group_decomposition_labels_them() -> None:
     found = split("Cc1ccc(C(=O)Nc2ccc(Cl)cc2)cc1")
     assert found is not None
     assert "*C" in found.groups  # a methyl, not [*:1]C
@@ -133,14 +133,14 @@ def test_rows_report_progress() -> None:
     assert seen and seen[-1] == (25, 25)
 
 
-def test_cancelling_keeps_the_rows_already_done() -> None:
+def test_canceling_keeps_the_rows_already_done() -> None:
     token = CancelToken()
 
     def progress(done: int, _total: int) -> None:
         if done >= 20:
             token.cancel()
 
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         central_ring_rows([PARACETAMOL] * 100, progress=progress, cancel=token)
     partial = stopped.value.partial
     assert partial is not None and 0 < len(partial) < 100

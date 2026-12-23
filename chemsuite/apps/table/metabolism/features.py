@@ -18,7 +18,7 @@
 
 Ported from ``som-benchmark``'s ``features.py`` (Will de Snoo, MIT; ``basic_atom_block``
 and ``charge_block``, read 2026-11-18), which is the benchmark that chose this feature
-set over a graph network and over Hückel descriptors — see docs/SOM_PLAN.md. The licence
+set over a graph network and over Hückel descriptors — see docs/SOM_PLAN.md. The license
 is in ``data/LICENSE-SOMBENCH.txt``.
 
 Three things here are load-bearing, and all three are "whatever training did":

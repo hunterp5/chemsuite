@@ -28,9 +28,9 @@ from chemsuite.apps.table.sar.constellation import (
     find_cores,
     place,
     putative_cores,
-    summarise,
+    summarize,
 )
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 #: a benzimidazole aryl ketone; the amides vary at the amide nitrogen
 BENZIMIDAZOLE = "Cn1c(-c2ccc(C(={})cc2)nc2ccccc21"
@@ -103,12 +103,12 @@ def test_summaries_leave_cores_without_values_blank() -> None:
     con = constellation([("CCCCO",), ("CCCCO",), ("CCCCO",), ("CCCCN",), ("CCCCN",)])
     values = np.array([5.0, 7.0, 9.0, np.nan, np.nan])
     order = {core: i for i, core in enumerate(con.cores)}
-    mean = summarise(con, values, "mean")
+    mean = summarize(con, values, "mean")
     assert mean[order["CCCCO"]] == 7.0 and np.isnan(mean[order["CCCCN"]])
-    assert summarise(con, values, "count")[order["CCCCN"]] == 0
-    assert summarise(con, values, "max")[order["CCCCO"]] == 9.0
+    assert summarize(con, values, "count")[order["CCCCN"]] == 0
+    assert summarize(con, values, "max")[order["CCCCO"]] == 9.0
     with pytest.raises(ValueError):
-        summarise(con, values, "mode")
+        summarize(con, values, "mode")
 
 
 @pytest.mark.slow
@@ -123,8 +123,8 @@ def test_cores_are_placed_on_a_map() -> None:
     assert place(constellation([(s,) for s in smiles[:3] for _ in range(2)])).shape == (3, 2)
 
 
-def test_finding_cores_can_be_cancelled() -> None:
+def test_finding_cores_can_be_canceled() -> None:
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         find_cores(AMIDES * 100, cancel=token)

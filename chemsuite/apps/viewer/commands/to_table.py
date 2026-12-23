@@ -69,7 +69,7 @@ def extract_ligands(ctx: ViewerContext, then: Callable[[], object] | None = None
 
 def interactions_to_table(ctx: ViewerContext):
     """Count each ligand row's interactions with its protein, by kind, and name the residues
-    (the selected rows, or every row): a queued job that keeps the rows finished if cancelled."""
+    (the selected rows, or every row): a queued job that keeps the rows finished if canceled."""
     if not ctx.bridge.has_links():  # no ligand rows yet: asking for this adds them
         return extract_ligands(ctx, then=lambda: interactions_to_table(ctx))
     proteins = {id for id, asset in ctx.store.assets.items() if asset.kind == KIND}

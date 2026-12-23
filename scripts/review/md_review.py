@@ -17,9 +17,9 @@
 
 The gate M5a was accepted under: "a short explicit-solvent MD on each benchmark complex runs
 without instability and keeps the ligand in the pocket". This runs it. It runs the entries M5a
-minimized (:func:`minimised` reads them from that review's own numbers; the other 82 of the P0
-set are refused by design and dynamics cannot change that). Each is prepared and minimised
-exactly as ``minimise_review`` does it — the same inputs, variant and settings, so the two
+minimized (:func:`minimized` reads them from that review's own numbers; the other 82 of the P0
+set are refused by design and dynamics cannot change that). Each is prepared and minimized
+exactly as ``minimize_review`` does it — the same inputs, variant and settings, so the two
 reviews measure the same preparations — then solvated, heated, equilibrated and run for
 :data:`PRODUCE_PS`; ``out/md/<ID>.json`` holds what happened::
 
@@ -28,11 +28,11 @@ reviews measure the same preparations — then solvated, heated, equilibrated an
 
 Trajectories are written to ``out/md/<ID>.dcd`` stripped to the complex: the water is what makes
 a frame large, and nothing measured here needs it. What is measured is the complex, with its
-rigid drift taken out (:mod:`chemsuite.apps.viewer.simulate.analyse`) — an unrestrained
+rigid drift taken out (:mod:`chemsuite.apps.viewer.simulate.analyze`) — an unrestrained
 complex translates and tumbles, so an unfitted RMSD measures Brownian motion rather than structure.
 
 An entry chemsuite refuses by design (a metal site, a covalent ligand, a glycan) is recorded as
-refused, not as a failure: the refusal is the behaviour M5a settled.
+refused, not as a failure: the refusal is the behavior M5a settled.
 """
 
 from __future__ import annotations
@@ -42,7 +42,7 @@ import sys
 import time
 import traceback
 
-import minimise_review as mr
+import minimize_review as mr
 import numpy as np
 import prepare_review as pr
 
@@ -114,18 +114,18 @@ def protocol(produce_ps: float):
 
 
 def _one(worker, pdb_id: str, ccd, ligand_model, produce_ps: float) -> dict:
-    """Prepare, minimise, solvate and run one entry; its numbers."""
+    """Prepare, minimize, solvate and run one entry; its numbers."""
     from chemsuite.apps.viewer.prepare.pipeline import Options, prepare
     from chemsuite.apps.viewer.simulate import build
-    from chemsuite.apps.viewer.simulate.analyse import motion
+    from chemsuite.apps.viewer.simulate.analyze import motion
     from chemsuite.apps.viewer.simulate.dynamics import RESTRAIN
-    from chemsuite.apps.viewer.simulate.minimise import free_atoms, metal_contacts, minimise
+    from chemsuite.apps.viewer.simulate.minimize import free_atoms, metal_contacts, minimize
     from chemsuite.apps.viewer.simulate.solvate import SolvationSpec
     from chemsuite.apps.viewer.simulate.spec import (
         EXPLICIT,
         TRANSITION_METALS,
         ForceFieldSpec,
-        MinimiseSettings,
+        MinimizeSettings,
     )
     from chemsuite.apps.viewer.simulate.trajectory import frames
     from chemsuite.apps.viewer.structure.model import LIGAND
@@ -148,11 +148,11 @@ def _one(worker, pdb_id: str, ccd, ligand_model, produce_ps: float) -> dict:
     except build.BuildError as error:
         return {**numbers, "failed": "build", "reason": str(error)}
 
-    # minimise first, in implicit solvent, exactly as the app does before any dynamics
-    settings = MinimiseSettings()
+    # minimize first, in implicit solvent, exactly as the app does before any dynamics
+    settings = MinimizeSettings()
     began = time.perf_counter()
     try:
-        relaxed = minimise(worker, s, system, settings.forcefield(), settings.protocol(),
+        relaxed = minimize(worker, s, system, settings.forcefield(), settings.protocol(),
                            built=done.built, platform=settings.platform)  # fmt: skip
     except (build.BuildError, worker.error) as error:
         return {**numbers, "failed": "minimise", "reason": str(error)}
@@ -338,12 +338,12 @@ def free_ligands(rows: list[dict]) -> list[dict]:
     return [row for row in rows if row.get("worst", {}).get("ligand") is not None]
 
 
-def minimised() -> list[str]:
+def minimized() -> list[str]:
     """The entries M5a minimized, which are the ones there is any point running.
 
     The other 82 of the P0 set are refused by design — hemes, glycans, covalent ligands,
-    nonstandard residues (``minimise_review.UNSUPPORTED``) — and that refusal is M5a's settled
-    behaviour, not something dynamics can change. Running them again would spend ten minutes of
+    nonstandard residues (``minimize_review.UNSUPPORTED``) — and that refusal is M5a's settled
+    behavior, not something dynamics can change. Running them again would spend ten minutes of
     ligand pKa each to reach the same refusal, and would land in this review's numbers as
     failures.
 
@@ -353,7 +353,7 @@ def minimised() -> list[str]:
     """
     rows = mr.load()
     if not rows:
-        sys.exit(f"Run minimise_review.py first: no numbers in {mr.NUMBERS}")
+        sys.exit(f"Run minimize_review.py first: no numbers in {mr.NUMBERS}")
     return [row["id"] for row in rows if "result" in row]
 
 
@@ -364,7 +364,7 @@ def run() -> None:
     produce_ps = float(_option("--ps", str(PRODUCE_PS)))
     only = set(filter(None, _option("--only").split(",")))
     redo = "--redo" in sys.argv
-    wanted = minimised()
+    wanted = minimized()
     todo = [i for i in wanted if (not only or i in only)
             and (redo or not (NUMBERS / f"{i}.json").exists())]  # fmt: skip
     ccd = CcdCache(pr.DATA / "ccd", offline=True)
@@ -612,7 +612,7 @@ def _why(row: dict) -> str:
 
 
 if __name__ == "__main__":
-    # ångströms and Cα: `score`'s table is UTF-8, as minimise_review's is. The run's own lines
+    # ångströms and Cα: `score`'s table is UTF-8, as minimize_review's is. The run's own lines
     # stay ASCII (:func:`_line_of`), since those go to a cp1252 console rather than a file.
     sys.stdout.reconfigure(encoding="utf-8")
     if "score" in sys.argv:

@@ -18,7 +18,7 @@
 :class:`CoreFinder` finds the cores and their map in the background (``chemsuite.apps.table.sar
 .constellation`` does the chemistry) and keeps each structure's cores, so a filter change only
 regroups and maps them again. :class:`ConstellationRenderer` draws what it found: a circle per
-core sized by its compounds and coloured by a summary of a number column, lines between cores
+core sized by its compounds and colored by a summary of a number column, lines between cores
 that share compounds, and a label per analog series.
 """
 
@@ -42,7 +42,7 @@ from chemsuite.apps.table.plotdata.geometry import box_mask, lasso_mask
 from chemsuite.apps.table.plotdata.ink import ink
 from chemsuite.apps.table.plotdata.style import (
     DEFAULT_COLOR,
-    GREY,
+    GRAY,
     marker_sizes,
     scale_bins,
     scale_colors,
@@ -54,7 +54,7 @@ from chemsuite.apps.table.sar.constellation import (
     constellation,
     find_cores,
     place,
-    summarise,
+    summarize,
 )
 
 from .finder import Finder, Outcome, Runner
@@ -266,13 +266,13 @@ class ConstellationRenderer:
         if not spec.color or spec.color not in table or table.kind(spec.color) != NUMBER:
             self.values = np.full(k, np.nan)
             return [DEFAULT_COLOR] * k
-        self.values = summarise(data.con, numbers(table, spec.color, data.oids), spec.summary)
+        self.values = summarize(data.con, numbers(table, spec.color, data.oids), spec.summary)
         bins, lo, hi = scale_bins(self.values, SCALE_STEPS, *spec.color_range)
         steps = scale_colors(SCALE_STEPS, spec.cmap, spec.reverse)
         title = f"{SUMMARIES[spec.summary]} {spec.color}"
         blank = bool(np.isnan(self.values).any())
         sections.append(ColorScale(title, tuple(steps), lo, hi, blank=blank))
-        return [steps[b] if b >= 0 else GREY for b in bins]
+        return [steps[b] if b >= 0 else GRAY for b in bins]
 
     def _draw_labels(self, con: Constellation) -> None:
         """Each analog series named once, beside its largest core."""

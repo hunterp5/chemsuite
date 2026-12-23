@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Multi-parameter optimisation (MPO): desirability scores combined into one score.
+"""Multi-parameter optimization (MPO): desirability scores combined into one score.
 
 Each property maps to a desirability between 0 (unwanted) and 1 (ideal); the overall score is
 their weighted geometric mean (Derringer-Suich: one unacceptable property sinks the compound)

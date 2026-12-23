@@ -33,7 +33,7 @@ from chemsuite.apps.table.analysis.reactions import (
     search_reactions,
     split_cells,
 )
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 AMIDE = "[C:1](=[O:2])[OH].[N;H2,H1;!$(NC=O):3]>>[C:1](=[O:2])[N:3]"
 SUZUKI = "[c:1][Br,I].[c:2][B]([OH])[OH]>>[c:1]-[c:2]"
@@ -110,7 +110,7 @@ def test_enumerate_every_combination() -> None:
     assert library.blocks == [[0, 0, 1, 1], [0, 1, 0, 1]]
 
 
-def test_cancelled_enumeration_keeps_finished_combinations() -> None:
+def test_canceled_enumeration_keeps_finished_combinations() -> None:
     token = CancelToken()
     seen = []
 
@@ -119,7 +119,7 @@ def test_cancelled_enumeration_keeps_finished_combinations() -> None:
         token.cancel()
 
     blocks = [["CC(=O)O"] * 150, ["NC", "NCC"]]
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         enumerate_library(AMIDE, blocks, progress=progress, cancel=token)
     partial = stopped.value.partial
     assert partial is not None and 0 < partial.combinations < 300

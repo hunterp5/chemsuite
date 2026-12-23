@@ -22,7 +22,7 @@ prefer the larger ring, then the ring holding the lowest canonical rank. Rings t
 atom with the winner — fused, bridged or spiro — join it, so an indole stays whole; a ring
 joined only by a bond, such as biphenyl's second ring, does not.
 
-The bonds leaving that system are cut and both ends labelled ``[*:1]``, ``[*:2]``… in the
+The bonds leaving that system are cut and both ends labeled ``[*:1]``, ``[*:2]``… in the
 core's canonical rank order, so the same scaffold numbers its positions the same way. The
 substituent labels are those of :mod:`chemsuite.apps.table.sar.rgroups` (``*Cl``, ``*OC``), so the
 columns read the same as R-Group Decomposition's.
@@ -40,7 +40,7 @@ from dataclasses import dataclass, field
 from rdkit import Chem, rdBase
 
 from chemsuite.apps.table.sar.rgroups import substituent_label
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import mol_from_blob, mol_from_text
 
@@ -204,7 +204,7 @@ def _cut_bonds(mol: Chem.Mol, core: set[int]) -> list[int]:
 
 
 def _links(mol: Chem.Mol) -> dict[int, tuple[int, int]]:
-    """Each dummy atom → (its neighbour, its isotope).
+    """Each dummy atom → (its neighbor, its isotope).
 
     ``FragmentOnBonds`` labels a dummy with the atom index on the far side of the cut, so the
     two dummies of one bond point at each other.
@@ -213,16 +213,16 @@ def _links(mol: Chem.Mol) -> dict[int, tuple[int, int]]:
     for atom in mol.GetAtoms():
         if atom.GetAtomicNum() != 0:
             continue
-        neighbours = atom.GetNeighbors()
-        if len(neighbours) == 1:
-            links[atom.GetIdx()] = (neighbours[0].GetIdx(), int(atom.GetIsotope()))
+        neighbors = atom.GetNeighbors()
+        if len(neighbors) == 1:
+            links[atom.GetIdx()] = (neighbors[0].GetIdx(), int(atom.GetIsotope()))
     return links
 
 
 def _partner(links: dict[int, tuple[int, int]], index: int) -> int | None:
-    neighbour, far = links[index]
-    for other, (its_neighbour, its_far) in links.items():
-        if other != index and its_neighbour == far and its_far == neighbour:
+    neighbor, far = links[index]
+    for other, (its_neighbor, its_far) in links.items():
+        if other != index and its_neighbor == far and its_far == neighbor:
             return other
     return None
 
@@ -257,7 +257,7 @@ def _rankable(mol: Chem.Mol) -> None:
 
 def _label_cuts(mol: Chem.Mol, core: set[int], links: dict[int, tuple[int, int]]) -> bool:
     """Number both ends of each cut ``[*:1]``, ``[*:2]``… in the core's rank order."""
-    core_dummies = [i for i, (neighbour, _far) in links.items() if neighbour in core]
+    core_dummies = [i for i, (neighbor, _far) in links.items() if neighbor in core]
     if not links or len(core_dummies) != len(links) // 2:
         return False
     ranked, old_to_new = _subset(mol, sorted(core) + sorted(core_dummies))
@@ -335,7 +335,7 @@ class Split:
 def decompose_central_ring(mol: Chem.Mol | None) -> Split | None:
     """*mol* split into its most central ring system and the substituents on it, or None.
 
-    The core keeps its numbered attachment points; each substituent is labelled as R-Group
+    The core keeps its numbered attachment points; each substituent is labeled as R-Group
     Decomposition labels it (``*Cl``, ``*OC``).
     """
     if mol is None or not mol.GetNumAtoms():
@@ -415,7 +415,7 @@ def central_ring_rows(
     progress: Progress | None = None,
     cancel: CancelToken | None = None,
 ) -> CentralRings:
-    """Decompose every cell. Cancelled: ``partial`` holds the rows already finished."""
+    """Decompose every cell. Canceled: ``partial`` holds the rows already finished."""
     cells = list(cells)
     total = len(cells)
     chunks = (cells[s] for s in _chunked(total, executor))
@@ -425,8 +425,8 @@ def central_ring_rows(
             out.extend(part)
             if progress is not None:
                 progress(len(out), total)
-    except Cancelled:
-        raise Cancelled(out if len(out) else None) from None
+    except Canceled:
+        raise Canceled(out if len(out) else None) from None
     return out
 
 

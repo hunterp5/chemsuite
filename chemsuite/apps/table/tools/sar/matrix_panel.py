@@ -261,7 +261,7 @@ class SarMatrixPanel(ToolPanel):
         cells = len(m.row_labels) * len(m.column_labels)
         text = f"{made:,} of {cells:,} cell(s) made"
         if estimated:
-            text += f"; {estimated:,} grey estimate(s)"
+            text += f"; {estimated:,} gray estimate(s)"
         if m.model is not None:
             text += f"; additive model R² {m.model.fit.r2:.2f}"
         if m.dropped:

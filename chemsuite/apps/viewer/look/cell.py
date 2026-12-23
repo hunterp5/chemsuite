@@ -55,9 +55,9 @@ def edges(vectors: np.ndarray) -> np.ndarray:
         return np.zeros((0, 2, 3))
     shifts = np.array(list(itertools.product((-2, -1, 0, 1, 2), repeat=3)), np.float64)
     points = shifts @ box
-    centre = int(np.flatnonzero(~shifts.any(axis=1))[0])
+    center = int(np.flatnonzero(~shifts.any(axis=1))[0])
     found = Voronoi(points)
-    region = found.regions[found.point_region[centre]]
+    region = found.regions[found.point_region[center]]
     corners = found.vertices[region]
     hull = ConvexHull(corners)
     planes = hull.equations  # (f, 4): each triangle's outward normal and offset

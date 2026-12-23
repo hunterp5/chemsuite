@@ -155,7 +155,7 @@ def test_the_notice_credits_gpcrdb() -> None:
     ):
         assert reference in notice
     assert "AlphaFold" in notice  # the LBD's and trypsin's alignments are from its models
-    assert "Creative Commons Attribution 4.0 International licence" in notice
+    assert "Creative Commons Attribution 4.0 International license" in notice
 
 
 @pytest.mark.parametrize("key", list(data.SHA256))

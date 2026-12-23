@@ -16,7 +16,7 @@
 """Pharmacophore H0: the gates a 3D pharmacophore engine must pass (docs/PHARMACOPHORE_PLAN.md).
 
 Everything lives under ``samples/pharmacophore/`` (local data, never committed or shipped:
-DUD-E and LIT-PCBA state no licence, so they are fetched for measuring only):
+DUD-E and LIT-PCBA state no license, so they are fetched for measuring only):
 
 - ``dude/<target>/`` each target's ``receptor.pdb``, ``crystal_ligand.mol2``,
   ``actives_final.ism`` and ``decoys_final.ism``, from dude.docking.org;
@@ -836,8 +836,8 @@ def _cdpkit_hypothesis(path: Path, code: str) -> tuple[list[dict], int]:
         if kind in ("EXCLUSION_VOLUME", "MAX_TYPE"):  # CDPKit numbers exclusions past the types
             exclusions += 1
             continue
-        centre = [round(float(v), 3) for v in Chem.get3DCoordinates(feature)]
-        features.append({"kind": kind, "centre": centre,
+        center = [round(float(v), 3) for v in Chem.get3DCoordinates(feature)]
+        features.append({"kind": kind, "centre": center,
                          "tolerance": round(float(Pharm.getTolerance(feature)), 3),
                          "directed": bool(Pharm.hasOrientation(feature))})  # fmt: skip
     return features, exclusions

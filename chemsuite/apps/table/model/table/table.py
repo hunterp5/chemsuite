@@ -627,7 +627,7 @@ class Table:
 
     # -- how columns are shown ----------------------------------------------------------------
     def set_style(self, name: str, style: ColumnStyle, *, label: str | None = None) -> None:
-        """Change column *name*'s precision or colours as one undoable step."""
+        """Change column *name*'s precision or colors as one undoable step."""
         old = self.column(name).style
         if style != old:
             self._execute(Command(label or f"Format {name}", [SetStyle(name, old, style)]))

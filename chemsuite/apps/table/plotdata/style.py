@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Colours for numeric scales (colour maps) and categories, and marker sizes."""
+"""Colors for numeric scales (color maps) and categories, and marker sizes."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ import numpy as np
 
 from .ink import ink
 
-#: Colour maps for number scales: key -> (title, anchor colours, low to high), interpolated
+#: Color maps for number scales: key -> (title, anchor colors, low to high), interpolated
 #: linearly. Viridis, Plasma, Inferno, Magma and Cividis are matplotlib's (CC0); Turbo is
 #: Google's (Mikhailov 2019, Apache-2.0); Rainbow (R1) and Blue–Red (D1) are Peter Kovesi's
 #: CET maps (CC-BY 4.0, colorcet.com). All are sampled at 17 points from the data pyqtgraph
@@ -224,11 +224,11 @@ COLOR_MAPS: dict[str, tuple[str, list[tuple[int, int, int]]]] = {
             (192, 2, 6),
         ],
     ),
-    "greys": ("Greys", [(250, 250, 250), (20, 20, 20)]),
+    "greys": ("Grays", [(250, 250, 250), (20, 20, 20)]),
 }
 DEFAULT_MAP = "viridis"
 
-#: Okabe-Ito palette, distinguishable with colour blindness; grey reserved for Other/blank.
+#: Okabe-Ito palette, distinguishable with color blindness; gray reserved for Other/blank.
 CATEGORY_COLORS = [
     (0, 114, 178),
     (230, 159, 0),
@@ -243,14 +243,14 @@ CATEGORY_COLORS = [
     (166, 118, 29),
     (231, 41, 138),
 ]
-GREY = (160, 160, 160)
+GRAY = (160, 160, 160)
 DEFAULT_COLOR = (31, 119, 180)
 
 
 def scale_colors(
     steps: int, cmap: str = DEFAULT_MAP, reverse: bool = False
 ) -> list[tuple[int, int, int]]:
-    """*steps* colours evenly spaced along colour map *cmap* (high to low when *reverse*)."""
+    """*steps* colors evenly spaced along color map *cmap* (high to low when *reverse*)."""
     anchors = np.array(COLOR_MAPS.get(cmap, COLOR_MAPS[DEFAULT_MAP])[1], dtype=np.float64)
     if reverse:
         anchors = anchors[::-1]
@@ -277,7 +277,7 @@ def scale_bins(values: np.ndarray, steps: int, lo: float | None = None, hi: floa
 
 def category_color(index: int, label: str, *, special: tuple[str, ...]) -> tuple[int, int, int]:
     if label in special:
-        return GREY
+        return GRAY
     rgb = CATEGORY_COLORS[index % len(CATEGORY_COLORS)]
     return ink().black if rgb == (0, 0, 0) else rgb
 

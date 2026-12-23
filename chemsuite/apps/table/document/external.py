@@ -147,7 +147,7 @@ class TableTools(ToolsPage):
         """Fetch the priors in the background; the folder is set once they are all there."""
         global _priors_download
         from chemsuite.apps.table.generate.download import download_priors
-        from chemsuite.ui.shell.jobs import CANCELLED, FAILED, QUEUE
+        from chemsuite.ui.shell.jobs import CANCELED, FAILED, QUEUE
 
         jobs = self.dialog.jobs
         result = self.results[GENERATE_PRIORS_TOOL]
@@ -180,8 +180,8 @@ class TableTools(ToolsPage):
             if job.state == FAILED:
                 last = (job.error_text or "").strip().splitlines()[-1:] or ["Download failed."]
                 result.setText("✗ " + (last[0].partition(": ")[2] or last[0]))
-            elif job.state == CANCELLED:
-                result.setText("✗ Cancelled; Download again resumes where it stopped.")
+            elif job.state == CANCELED:
+                result.setText("✗ Canceled; Download again resumes where it stopped.")
 
         job = jobs.run("Downloading REINVENT priors…", work, done, lane=QUEUE)
         _priors_download = job
@@ -231,7 +231,7 @@ class TableTools(ToolsPage):
         """Fetch the data in the background; the config path is set when it is written."""
         global _retro_download
         from chemsuite.apps.table.retro.download import download_public_data
-        from chemsuite.ui.shell.jobs import CANCELLED, FAILED, QUEUE
+        from chemsuite.ui.shell.jobs import CANCELED, FAILED, QUEUE
 
         jobs = self.dialog.jobs
         result = self.results[RETRO_CONFIG_TOOL]
@@ -264,8 +264,8 @@ class TableTools(ToolsPage):
             if job.state == FAILED:
                 last = (job.error_text or "").strip().splitlines()[-1:] or ["Download failed."]
                 result.setText("✗ " + (last[0].partition(": ")[2] or last[0]))
-            elif job.state == CANCELLED:
-                result.setText("✗ Cancelled; Download again resumes where it stopped.")
+            elif job.state == CANCELED:
+                result.setText("✗ Canceled; Download again resumes where it stopped.")
 
         job = jobs.run("Downloading AiZynthFinder data…", work, done, lane=QUEUE)
         _retro_download = job

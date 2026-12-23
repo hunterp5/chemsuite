@@ -309,7 +309,7 @@ class ClusterDialog(ToolDialog):
         def work(job):
             fps = compute(job)
             clusters = _by_fingerprints(fps, method, metric, settings, job)
-            return fps, clusters, cl.similarity_to_centres(fps, clusters, metric)
+            return fps, clusters, cl.similarity_to_centers(fps, clusters, metric)
 
         def done(result) -> None:
             fps, clusters, similarity = result
@@ -354,12 +354,12 @@ class ClusterDialog(ToolDialog):
         member = clusters.labels >= 0
         number = np.where(member, clusters.labels + 1, np.nan)
         size = np.where(member, clusters.sizes(), np.nan)
-        centre = ["yes" if c else "" for c in clusters.centres.tolist()]
+        center = ["yes" if c else "" for c in clusters.centers.tolist()]
         tag = _free_tag(name, set(ctx.table.column_names))
         results = {
             f"{name}{tag}": (oids, NumberColumn.from_floats(number, 0)),
             f"{name} Size{tag}": (oids, NumberColumn.from_floats(size, 0)),
-            f"{name} Center{tag}": (oids, centre),
+            f"{name} Center{tag}": (oids, center),
         }
         for suffix, values in (extra or {}).items():
             results[f"{name} {suffix}{tag}"] = (oids, values)

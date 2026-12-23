@@ -226,7 +226,7 @@ def test_erasing_the_only_bond_removes_both_atoms():
     assert history.sketch.is_empty()
 
 
-def test_erasing_an_atom_keeps_its_neighbours():
+def test_erasing_an_atom_keeps_its_neighbors():
     history = _history("CC(C)O")
     o = next(a for a, atom in history.sketch.atoms.items() if atom.symbol == "O")
     change = history.change("erase")

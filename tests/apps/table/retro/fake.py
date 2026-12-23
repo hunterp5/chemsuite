@@ -17,7 +17,7 @@
 """A stand-in for an AiZynthFinder interpreter, so the worker protocol can be tested.
 
 :func:`fake_interpreter` writes an executable that chemsuite starts exactly as it would start
-the real thing. It honours ``-c``: the script chemsuite passes is the real
+the real thing. It honors ``-c``: the script chemsuite passes is the real
 :data:`chemsuite.apps.table.retro.worker.SCRIPT`, executed against a stub ``aizynthfinder`` package.
 So the protocol, the reply stream, the per-target error handling and the settings the worker
 applies are all exercised, with recorded output in place of a search.
@@ -25,7 +25,7 @@ applies are all exercised, with recorded output in place of a search.
 What a target asks the stub to do:
 
 ====================  ==========================================================
-target                behaviour
+target                behavior
 ====================  ==========================================================
 ``FAIL``              ``prepare_tree`` raises ``ValueError`` (one target fails)
 ``CRASH``             the process exits at once (the worker dies mid-job)

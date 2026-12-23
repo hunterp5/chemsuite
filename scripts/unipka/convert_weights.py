@@ -22,7 +22,7 @@ Runs in the training env (torch, and Uni-pKa's source in ~/bench/unipka/src), ne
     python convert_weights.py <save dir with fold_*/checkpoint_best.pt> <train.lmdb> <out.npz>
         [--nfolds 5] [--cv-seed 42]
 
-Uni-pKa centres pKa on the mean of each fold's training split, which upstream's own split code
+Uni-pKa centers pKa on the mean of each fold's training split, which upstream's own split code
 recomputes here from *train.lmdb* (the same nfolds and seed as ``train.sh``). The archive keeps
 them as ``fold_means`` and their average as ``mean``; the predictor moves every fold onto
 ``mean`` (``thermo.common_mean``). Each fold's inference parameters are stored as fp16 under

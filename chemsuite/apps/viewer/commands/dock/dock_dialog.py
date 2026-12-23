@@ -166,7 +166,7 @@ class DockDialog(ToolDialog):
             "Around",
             self.source,
             help="The ligand the viewer has active, whatever is selected there, the whole "
-            "protein, or a centre and size of your own.",
+            "protein, or a center and size of your own.",
         )
         self.padding = QDoubleSpinBox()
         self.padding.setRange(0.0, 20.0)
@@ -174,8 +174,8 @@ class DockDialog(ToolDialog):
         self.padding.setSuffix(" Å")
         self.padding.setValue(PADDING)
         where.row("Padding", self.padding, help="Room left around those atoms on every side.")
-        self.centre = [_number(-999.0, 999.0) for _ in range(3)]
-        where.row("Centre", inline(*self.centre))
+        self.center = [_number(-999.0, 999.0) for _ in range(3)]
+        where.row("Center", inline(*self.center))
         self.size = [_number(1.0, 100.0, 20.0) for _ in range(3)]
         where.row("Size", inline(*self.size))
 
@@ -326,7 +326,7 @@ class DockDialog(ToolDialog):
     def box(self) -> Box | None:
         """The search box as the dialog stands, or None when it cannot be worked out yet."""
         if self.source.value() == TYPED:
-            cx, cy, cz = (float(field.value()) for field in self.centre)
+            cx, cy, cz = (float(field.value()) for field in self.center)
             sx, sy, sz = (float(field.value()) for field in self.size)
             return Box((cx, cy, cz), (sx, sy, sz))
         s, atoms = self._atoms()
@@ -380,11 +380,11 @@ class DockDialog(ToolDialog):
         typed = self.source.value() == TYPED
         box = self.box()
         if box is not None and not typed:  # show what the chosen atoms give
-            for field, value in zip(self.centre, box.centre, strict=True):
+            for field, value in zip(self.center, box.center, strict=True):
                 field.setValue(value)
             for field, value in zip(self.size, box.size, strict=True):
                 field.setValue(value)
-        for field in (*self.centre, *self.size):
+        for field in (*self.center, *self.size):
             field.setReadOnly(not typed)
             field.setEnabled(typed)
         self.padding.setEnabled(not typed)

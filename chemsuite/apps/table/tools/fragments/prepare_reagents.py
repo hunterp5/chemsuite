@@ -98,7 +98,7 @@ class PrepareReagentsDialog(ToolDialog):
         self.source = inputs.row(
             "Reagents",
             QComboBox(),
-            help="The structures to prepare: a catalogue of acyl chlorides, amines, boronic "
+            help="The structures to prepare: a catalog of acyl chlorides, amines, boronic "
             "acids and the like. Open a supplier's file with File ▸ Open first.",
         )
         for name in ctx.structure_columns():

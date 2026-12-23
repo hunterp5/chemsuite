@@ -13,10 +13,10 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Chain sequences against the full (SEQRES) sequence, so unmodelled loops show as gaps.
+"""Chain sequences against the full (SEQRES) sequence, so unmodeled loops show as gaps.
 
 Each polymer chain gives a :class:`ChainSequence`: one letter per position of its entity's
-full sequence and, for each position, the residue modelled there (or -1). A chain whose file
+full sequence and, for each position, the residue modeled there (or -1). A chain whose file
 had no SEQRES gets the residues it has, in order.
 
 Everything outside the polymers comes as :class:`KindRow` s, one per kind (ligands, glycans,
@@ -70,14 +70,14 @@ def runs(structure: Structure, residues: np.ndarray) -> str:
 class ChainSequence:
     chain: int  # chain index in the structure
     names: np.ndarray  # <U5 residue name at each position
-    residue_at: np.ndarray  # int32: residue index modelled at each position, -1 if missing
+    residue_at: np.ndarray  # int32: residue index modeled at each position, -1 if missing
 
     @property
     def letters(self) -> str:
         return "".join(one_letter(str(n)) for n in self.names)
 
     @property
-    def modelled(self) -> np.ndarray:
+    def modeled(self) -> np.ndarray:
         return self.residue_at >= 0
 
 
@@ -119,14 +119,14 @@ class KindRow:
 
     kind: int
     names: np.ndarray  # <U5 residue name at each position
-    residue_at: np.ndarray  # int32: the residue at each position (every one is modelled)
+    residue_at: np.ndarray  # int32: the residue at each position (every one is modeled)
 
     @property
     def title(self) -> str:
         return KIND_ROWS[self.kind]
 
     @property
-    def modelled(self) -> np.ndarray:
+    def modeled(self) -> np.ndarray:
         return np.ones(len(self.residue_at), bool)
 
 

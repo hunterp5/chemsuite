@@ -139,14 +139,15 @@ def _pairwise_pearson(data: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     rows take well under a second.
     """
     present = np.isfinite(data)
-    # Centre each column on its own mean first: keeps the sums small and accurate.
+    # Center each column on its own mean first: keeps the sums small and accurate.
     with np.errstate(invalid="ignore"):
-        centred = np.where(present, data - np.nanmean(np.where(present, data, np.nan), axis=0), 0.0)
+        means = np.nanmean(np.where(present, data, np.nan), axis=0)
+        centered = np.where(present, data - means, 0.0)
     m = present.astype(np.float64)
     n = m.T @ m
-    sums = centred.T @ m  # [i, j]: sum of column i over the rows j also has
-    squares = (centred**2).T @ m
-    products = centred.T @ centred
+    sums = centered.T @ m  # [i, j]: sum of column i over the rows j also has
+    squares = (centered**2).T @ m
+    products = centered.T @ centered
     with np.errstate(invalid="ignore", divide="ignore"):
         cov = products - sums * sums.T / n
         var = squares - sums**2 / n

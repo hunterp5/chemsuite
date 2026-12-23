@@ -84,7 +84,7 @@ def deposit(pdb_id: str) -> Path:
 
 
 def crystal_ph(pdb_id: str) -> float:
-    """The crystallisation pH, from its own item or the details text; 7.0 when neither says."""
+    """The crystallization pH, from its own item or the details text; 7.0 when neither says."""
     block = gemmi.cif.read(str(deposit(pdb_id))).sole_block()
     value = pt.crystal_ph(block)
     if value is None:
@@ -350,7 +350,7 @@ LIGAND_CASES = DATA / "ligand_cases_pka.pkl"
 def _ligand_model():
     """chemsuite pKa, the weights shipped with the app (one predictor per process)."""
     from chemsuite.apps.viewer.prepare.ligand_pka import ModelStates
-    from chemsuite.chem.ionisation.unipka import weights
+    from chemsuite.chem.ionization.unipka import weights
 
     return ModelStates(weights.predictor())
 
@@ -696,7 +696,7 @@ def score() -> None:
 
 
 def moe_list() -> None:
-    """``moe/entries.csv`` for the user's MOE run: each input with its crystallisation pH.
+    """``moe/entries.csv`` for the user's MOE run: each input with its crystallization pH.
     Protonate3D's outputs go in ``out/moe/<ID>.pdb`` and are scored like the others."""
     folder = DATA / "moe"
     folder.mkdir(parents=True, exist_ok=True)

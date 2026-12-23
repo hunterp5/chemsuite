@@ -5,12 +5,12 @@
 On 2026-11-05 the plan changed to **two models**:
 
 1. **MolGpKa, in the base install. Done.**
-   - **Code:** the network was ported to numpy (`chemsuite/chem/ionisation/`).
+   - **Code:** the network was ported to numpy (`chemsuite/chem/ionization/`).
    - **Weights:** converted from the original `.pth` files without torch, by
      `scripts/convert_molgpka_weights.py`. Together with the site templates and the MIT licence
-     notice, they sit in `chemsuite/chem/ionisation/data/`, about 11 MB.
+     notice, they sit in `chemsuite/chem/ionization/data/`, about 11 MB.
    - **Verification:** the port matches upstream MolGpKa to within 5×10⁻⁵ pKa units on 42
-     molecules (`tests/chem/ionisation/molgpka_golden.json`). The golden values were produced by
+     molecules (`tests/chem/ionization/molgpka_golden.json`). The golden values were produced by
      upstream's own featuriser and the original weights, run under PyTorch Geometric.
    - **Speed:** about 2 ms per molecule on CPU.
    - **What uses it:**
@@ -81,10 +81,10 @@ is worth porting. Its wiring (mixins, GPU hints, its own result cache) is not.
 
 ## 4. How it fits the architecture
 
-- **New Qt-free package `chemsuite/chem/ionisation/`.** Add it to `QT_FREE` in
+- **New Qt-free package `chemsuite/chem/ionization/`.** Add it to `QT_FREE` in
   `tests/test_import_boundaries.py`. It contains:
   - `enumerate.py`: a port of MolManager's `unipka_enumerator.py`, with the MolGpKa templates
-    vendored under `chemsuite/chem/ionisation/data/` along with their licence notices. Plain RDKit.
+    vendored under `chemsuite/chem/ionization/data/` along with their licence notices. Plain RDKit.
   - `thermo.py`: pure numpy, ported from `unipka_ensembles.py`. Free energies become macro pKa
     values, populations at a pH, mean charge and pI. It also computes logD as
     `logP + log10(fraction neutral)`.
@@ -127,7 +127,7 @@ is worth porting. Its wiring (mixins, GPU hints, its own result cache) is not.
 | Phase | Work | Done when |
 |---|---|---|
 | P0 spike (1–2 days) | Install `unipkainfer` and CPU torch in a fresh venv on macOS and Windows. Measure the unpacked size, the model load time and the time per molecule. Run 50 reference compounds through MolManager and record its outputs as golden values. | The numbers are written into this plan; the licence answer is in hand. |
-| P1 core | `chemsuite.chem.ionisation`: enumerator port, thermodynamics, `FakeModel`, `predict_pka` with partial results. | Unit tests pass without torch; the golden values match MolManager to 0.01 when the real model is installed (`-m pka` marker). |
+| P1 core | `chemsuite.chem.ionization`: enumerator port, thermodynamics, `FakeModel`, `predict_pka` with partial results. | Unit tests pass without torch; the golden values match MolManager to 0.01 when the real model is installed (`-m pka` marker). |
 | P2 model host | The single model process, cancellation between batches, the free-energy cache, the idle shutdown. | Cancelling stops within one batch; a second run on the same set uses the cache. |
 | P3 tool | Dialog, output columns, a status line ("Predicting pKa… (x/y)"), the user guide section. | It works end to end on 1,000 rows; the guide is updated. |
 | P4 protomers | `Major Species` structure column, populations, and a "Protomers at pH" tool that expands one row into its states (MolManager's `protomer.py`). | — |

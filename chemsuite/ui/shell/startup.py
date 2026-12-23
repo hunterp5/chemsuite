@@ -85,7 +85,7 @@ def bootstrap(argv: list[str], origin: str = "table") -> tuple[QApplication, Job
 
 
 def finish(runner: JobRunner, code: int) -> int:
-    """Stop everything on the way out: jobs are cancelled, worker processes and external
+    """Stop everything on the way out: jobs are canceled, worker processes and external
     programs (Vina, the AiZynthFinder worker) are ended whatever they are doing.
 
     If a job's thread is stuck in a call that never looks at its cancel token, the process ends

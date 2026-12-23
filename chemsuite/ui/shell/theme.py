@@ -18,7 +18,7 @@ random palette) and named custom themes.
 
 System keeps the platform's own controls and follows the OS light/dark switch. The others use
 chemsuite's own look (:mod:`.look`) with an explicit palette, so they are the same on every OS.
-Widgets that draw their own colours read them from the palette, and repaint on
+Widgets that draw their own colors read them from the palette, and repaint on
 ``ApplicationPaletteChange``.
 """
 
@@ -45,7 +45,7 @@ from .look import LookStyle, PolishStyle, blend, is_dark
 
 Role = QPalette.ColorRole
 
-# Colours a custom theme can set (key, label, role).
+# Colors a custom theme can set (key, label, role).
 CUSTOM_ROLES: tuple[tuple[str, str, QPalette.ColorRole], ...] = (
     ("window", "Window", Role.Window),
     ("window_text", "Window text", Role.WindowText),
@@ -74,11 +74,11 @@ def _remember(app: QApplication) -> None:
         _original["font"] = QFont(app.font())
 
 
-def _palette(colours: dict[QPalette.ColorRole, str], disabled: str, field: str) -> QPalette:
-    """*colours* by role, with the greyed-out text and the fill of a field that is off."""
+def _palette(colors: dict[QPalette.ColorRole, str], disabled: str, field: str) -> QPalette:
+    """*colors* by role, with the grayed-out text and the fill of a field that is off."""
     p = QPalette()
-    for role, colour in colours.items():
-        p.setColor(role, QColor(colour))
+    for role, color in colors.items():
+        p.setColor(role, QColor(color))
     for role in (Role.Text, Role.ButtonText, Role.WindowText):
         p.setColor(QPalette.ColorGroup.Disabled, role, QColor(disabled))
     p.setColor(QPalette.ColorGroup.Disabled, Role.Base, QColor(field))
@@ -86,10 +86,10 @@ def _palette(colours: dict[QPalette.ColorRole, str], disabled: str, field: str) 
 
 
 def light_palette() -> QPalette:
-    """chemsuite's light theme: cool grey chrome, white tables, one steel-blue accent.
+    """chemsuite's light theme: cool gray chrome, white tables, one steel-blue accent.
 
-    Fixed colours, not Fusion's ``standardPalette()``: since Qt 6.5 that follows the OS colour
-    scheme, so with macOS or Windows in dark mode "Light" came out as a grey dark theme.
+    Fixed colors, not Fusion's ``standardPalette()``: since Qt 6.5 that follows the OS color
+    scheme, so with macOS or Windows in dark mode "Light" came out as a gray dark theme.
     """
     return _palette(
         {
@@ -189,7 +189,7 @@ def groovy_palette(rng: random.Random | None = None) -> QPalette:
     dark = shift(0.02, (0.40, 0.80), (0.12, 0.30))
     tip = shift(0.40, (0.50, 0.90), (0.35, 0.70))
     p = QPalette()
-    for role, colour in (
+    for role, color in (
         (Role.Window, window),
         (Role.WindowText, contrasting_text(window)),
         (Role.Base, base),
@@ -208,23 +208,23 @@ def groovy_palette(rng: random.Random | None = None) -> QPalette:
         (Role.Light, light),
         (Role.Shadow, QColor(10, 5, 20)),
     ):
-        p.setColor(role, colour)
+        p.setColor(role, color)
     _set_disabled(p)
     return p
 
 
-def palette_colours(palette: QPalette) -> dict[str, str]:
-    """The custom-theme colours of *palette* (to start a custom theme from it)."""
+def palette_colors(palette: QPalette) -> dict[str, str]:
+    """The custom-theme colors of *palette* (to start a custom theme from it)."""
     return {key: palette.color(role).name() for key, _label, role in CUSTOM_ROLES}
 
 
-def default_custom_colours() -> dict[str, str]:
-    return palette_colours(light_palette())
+def default_custom_colors() -> dict[str, str]:
+    return palette_colors(light_palette())
 
 
-def custom_palette(colours: dict[str, str]) -> QPalette:
-    merged = default_custom_colours()
-    merged.update({k: v for k, v in colours.items() if k in merged and QColor(v).isValid()})
+def custom_palette(colors: dict[str, str]) -> QPalette:
+    merged = default_custom_colors()
+    merged.update({k: v for k, v in colors.items() if k in merged and QColor(v).isValid()})
     p = QPalette()
     for key, _label, role in CUSTOM_ROLES:
         p.setColor(role, QColor(merged[key]))
@@ -247,8 +247,8 @@ def palette_for(appearance: Appearance, rng: random.Random | None = None) -> QPa
         return groovy_palette(rng)
     name = custom_theme_name(theme)
     if name is not None:
-        colours = appearance.custom_themes.get(name)
-        return custom_palette(colours) if colours is not None else None
+        colors = appearance.custom_themes.get(name)
+        return custom_palette(colors) if colors is not None else None
     return None
 
 
@@ -306,15 +306,15 @@ def apply_appearance(app: QApplication, appearance: Appearance, *, reroll: bool 
     """Style, palette and font for the whole application.
 
     Groovy draws a new palette only when first chosen or when *reroll* is set, so changing an
-    unrelated setting does not repaint everything in new colours.
+    unrelated setting does not repaint everything in new colors.
     """
     global _applied
     _remember(app)
     _follow_os(app, appearance)
-    colours = appearance.custom_themes.get(custom_theme_name(appearance.theme) or "")
+    colors = appearance.custom_themes.get(custom_theme_name(appearance.theme) or "")
     key = (
         appearance.theme,
-        repr(sorted(colours.items())) if colours else None,
+        repr(sorted(colors.items())) if colors else None,
         appearance.theme == AUTO and _os_is_dark(),
     )
     if reroll or _applied is None or _applied[0] != key:
@@ -326,7 +326,7 @@ def apply_appearance(app: QApplication, appearance: Appearance, *, reroll: bool 
             _set_style(app, None)
             app.setPalette(palette)
         # Automatic leaves the scheme to the OS, which it follows
-        _set_colour_scheme(app, None if appearance.theme == AUTO else palette)
+        _set_color_scheme(app, None if appearance.theme == AUTO else palette)
         if _applied is not None:
             _repolish(app)
     font = QFont(_original["font"])
@@ -350,7 +350,7 @@ def _repolish(app: QApplication) -> None:
             widget.setStyleSheet(sheet)
 
 
-def _set_colour_scheme(app: QApplication, palette: QPalette | None) -> None:
+def _set_color_scheme(app: QApplication, palette: QPalette | None) -> None:
     """Tell the platform whether the theme is light or dark, so what Qt does not paint itself
     (macOS menus and title bars, native dialogs) matches. None: follow the OS again."""
     hints = app.styleHints()
@@ -371,5 +371,5 @@ def reset() -> None:
         _set_style(app, str(_original["style"]))
         app.setPalette(QPalette(_original["palette"]))
         app.setFont(QFont(_original["font"]))
-        _set_colour_scheme(app, None)
+        _set_color_scheme(app, None)
     _applied = None

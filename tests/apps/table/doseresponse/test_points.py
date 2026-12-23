@@ -32,7 +32,7 @@ from chemsuite.apps.table.doseresponse.points import (
     group_long,
     header_concentration,
 )
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 
 def test_points_round_trip_and_left_out_marks() -> None:
@@ -111,7 +111,7 @@ def test_a_set_fits_in_order_on_a_pool_and_cancels() -> None:
     assert seen[-1] == len(points)
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         fit_set(points[:3], Settings(), cancel=token)
 
 

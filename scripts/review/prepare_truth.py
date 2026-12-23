@@ -20,7 +20,7 @@ it settles what preparation has to guess: His tautomers, which Asp/Glu/Lys/Cys/T
 proton, which way round Asn/Gln/His side chains sit, and how many hydrogens each polar atom of
 a ligand carries. See docs/prepare/p0-review.md.
 
-- ``truth(path)`` reads the deposited structure. Exchangeable sites are often modelled as an
+- ``truth(path)`` reads the deposited structure. Exchangeable sites are often modeled as an
   H/D pair whose occupancies add up to the site's; a polar atom's hydrogen count is the summed
   occupancy of the H and D atoms bonded to it, rounded (a proton counts when it is there at
   least half the time).
@@ -114,7 +114,7 @@ def _h_count(atom: gemmi.Atom, hydrogens: list[gemmi.Atom]) -> int:
     return int(occupancy + 1 - PRESENT)  # rounds at PRESENT, not at 0.5 of a whole
 
 
-def _modelled(atom: gemmi.Atom, hydrogens: list[gemmi.Atom]) -> int:
+def _modeled(atom: gemmi.Atom, hydrogens: list[gemmi.Atom]) -> int:
     """How many H/D sites the depositors placed on *atom*, whatever their occupancy (an H/D
     pair at one site counts once)."""
     sites: list[gemmi.Position] = []
@@ -124,9 +124,9 @@ def _modelled(atom: gemmi.Atom, hydrogens: list[gemmi.Atom]) -> int:
     return len(sites)
 
 
-#: hydrogens that must all be modelled before a missing proton is believed; otherwise an
-#: unmodelled hydrogen (a spinning NH3 or OH) would read as absent
-NEEDS_MODELLED = {"LYS": {"NZ": 3}, "TYR": {"OH": 1}, "CYS": {"SG": 1}}
+#: hydrogens that must all be modeled before a missing proton is believed; otherwise an
+#: unmodeled hydrogen (a spinning NH3 or OH) would read as absent
+NEEDS_MODELED = {"LYS": {"NZ": 3}, "TYR": {"OH": 1}, "CYS": {"SG": 1}}
 
 
 def _hydrogens(residue: gemmi.Residue) -> list[gemmi.Atom]:
@@ -174,7 +174,7 @@ def crystal_ph(block: gemmi.cif.Block) -> float | None:
 
 def truth(path: Path, ideal: Mapping[str, Mapping[str, int]] | None = None) -> Truth:
     """*ideal* maps a ligand's name to the hydrogens each of its atoms carries in the CCD.
-    A ligand atom that should carry hydrogens but has none modelled is left out (the
+    A ligand atom that should carry hydrogens but has none modeled is left out (the
     depositors did not place it, which is not the same as seeing it absent); a ligand the
     CCD does not cover is left out entirely."""
     ideal = ideal or {}
@@ -195,8 +195,8 @@ def truth(path: Path, ideal: Mapping[str, Mapping[str, int]] | None = None) -> T
                 atoms = TITRATABLE[name]
                 if all(a in heavy for a in atoms) and not _disordered(residue, atoms):
                     counts = {a: _h_count(heavy[a], hydrogens) for a in atoms}
-                    needs = NEEDS_MODELLED.get(name, {})
-                    skip = any(_modelled(heavy[a], hydrogens) < n for a, n in needs.items())
+                    needs = NEEDS_MODELED.get(name, {})
+                    skip = any(_modeled(heavy[a], hydrogens) < n for a, n in needs.items())
                     skip = skip or (name == "CYS" and _bonded_away(structure, heavy["SG"], key))
                     state = None if skip else state_name(name, counts)
                     if state is not None:
@@ -213,12 +213,12 @@ def truth(path: Path, ideal: Mapping[str, Mapping[str, int]] | None = None) -> T
                         }
             if not polymer and residue.het_flag == "H" and name.upper() not in METALS:
                 expected = ideal.get(name)
-                if not hydrogens or expected is None:  # nothing modelled, or no CCD entry
+                if not hydrogens or expected is None:  # nothing modeled, or no CCD entry
                     continue
                 for atom_name, atom in heavy.items():
                     if atom.element.name not in POLAR or atom_name not in expected:
                         continue
-                    if expected[atom_name] > 0 and not _modelled(atom, hydrogens):
+                    if expected[atom_name] > 0 and not _modeled(atom, hydrogens):
                         continue
                     found.ligand_h[(key, name, atom_name)] = _h_count(atom, hydrogens)
                     found.ligand_ideal[(key, name, atom_name)] = expected[atom_name]
@@ -290,7 +290,7 @@ def observe(path: Path, expected: Truth) -> Observed:
         if not all(a in heavy for a in atoms):
             seen.states[(key, name)] = None
             continue
-        counts = {a: _modelled(heavy[a], hydrogens) for a in atoms}
+        counts = {a: _modeled(heavy[a], hydrogens) for a in atoms}
         seen.states[(key, name)] = state_name(name, counts)
     for (key, name), positions in expected.flips.items():
         residue = residues.get((key, name)) or _renamed(residues, key, name)
@@ -314,7 +314,7 @@ def observe(path: Path, expected: Truth) -> Observed:
         heavy = _first(residue)
         atom = heavy.get(atom_name)
         seen.ligand_h[(key, name, atom_name)] = (
-            None if atom is None else _modelled(atom, _hydrogens(residue))
+            None if atom is None else _modeled(atom, _hydrogens(residue))
         )
     return seen
 

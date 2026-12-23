@@ -17,7 +17,7 @@
 """The microstate model behind a ligand's forms (:mod:`.ligand_sites`): chemsuite pKa.
 
 :class:`LigandPka` is what :func:`.ligand_sites.find` needs: a molecule's protonation
-microstates and each one's free energy in water (kT, as :mod:`chemsuite.chem.ionisation.unipka`
+microstates and each one's free energy in water (kT, as :mod:`chemsuite.chem.ionization.unipka`
 gives it), with the model's mean pKa μ, so a form's free energy at a pH is
 ``G + ln10 · n · (pH − μ)`` kT. :class:`ModelStates` is chemsuite pKa; tests use a stub.
 Without one, :mod:`.ligand_sites` keeps every ligand as drawn.
@@ -29,8 +29,8 @@ from typing import Protocol
 
 from rdkit import Chem
 
-from chemsuite.chem.ionisation.unipka import Predictor, microstates, ranges
-from chemsuite.chem.ionisation.unipka.microstates import Microstate
+from chemsuite.chem.ionization.unipka import Predictor, microstates, ranges
+from chemsuite.chem.ionization.unipka.microstates import Microstate
 
 MODEL_NAME = "chemsuite pKa"
 NO_MODEL = "no pKa model"  # the report's reason without one (only a caller that passes none)
@@ -42,7 +42,7 @@ class LigandPka(Protocol):
 
     def microstates(self, mol: Chem.Mol, lower: int, upper: int) -> dict[int, list[Microstate]]:
         """The microstates of *mol* by total charge (``lower`` and ``upper`` as
-        :func:`chemsuite.chem.ionisation.unipka.microstates.ensemble` takes them)."""
+        :func:`chemsuite.chem.ionization.unipka.microstates.ensemble` takes them)."""
         ...
 
     def free_energy(self, mol: Chem.Mol) -> float:
@@ -51,7 +51,7 @@ class LigandPka(Protocol):
 
 
 class ModelStates:
-    """chemsuite pKa through a :class:`~chemsuite.chem.ionisation.unipka.Predictor`."""
+    """chemsuite pKa through a :class:`~chemsuite.chem.ionization.unipka.Predictor`."""
 
     name = MODEL_NAME
 
@@ -61,7 +61,7 @@ class ModelStates:
 
     def microstates(self, mol: Chem.Mol, lower: int, upper: int) -> dict[int, list[Microstate]]:
         """The model's microstates, less those that protonate an O or S (see
-        :func:`chemsuite.chem.ionisation.unipka.ranges.plausible`)."""
+        :func:`chemsuite.chem.ionization.unipka.ranges.plausible`)."""
         return ranges.plausible(microstates.ensemble(mol, lower, upper), mol)
 
     def free_energy(self, mol: Chem.Mol) -> float:

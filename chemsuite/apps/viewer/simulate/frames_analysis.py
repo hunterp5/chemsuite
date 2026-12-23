@@ -22,7 +22,7 @@ onto it, as the player reads them (``apps/viewer/commands/md/played.py``). So th
 by the structure's own residues, and a cluster's representative frame is a pose in the
 structure's frame.
 
-* **RMSD** against the first frame analyzed, the way :mod:`.analyse` measures the gate: the
+* **RMSD** against the first frame analyzed, the way :mod:`.analyze` measures the gate: the
   protein's α-carbons fitted on themselves, the pocket's heavy atoms fitted on the α-carbons,
   and the ligand's heavy atoms fitted on the **pocket** — never on the ligand, which would hide
   a ligand that has left.
@@ -51,7 +51,7 @@ from chemsuite.apps.viewer.chem import interactions as contacts
 from chemsuite.apps.viewer.structure.model import AMINO, NUCLEIC, Structure
 from chemsuite.core.jobs import CancelToken, check
 
-from .analyse import ALPHA, POCKET, displacement, fitted
+from .analyze import ALPHA, POCKET, displacement, fitted
 
 #: Å: two ligand poses this close (heavy-atom RMSD, fitted on the pocket) are one cluster
 CUTOFF = 2.0
@@ -149,7 +149,7 @@ def alpha_carbons(s: Structure, active: np.ndarray) -> np.ndarray:
 def pocket_atoms(
     s: Structure, xyz: np.ndarray, ligand: np.ndarray, active: np.ndarray
 ) -> np.ndarray:
-    """The polymer heavy atoms within :data:`~.analyse.POCKET` of the ligand's in *xyz*."""
+    """The polymer heavy atoms within :data:`~.analyze.POCKET` of the ligand's in *xyz*."""
     polymer = np.isin(s.res_kind[s.residue_of], (AMINO, NUCLEIC)) & (s.element != 1) & active
     heavy = np.flatnonzero(polymer)
     if not len(ligand) or not len(heavy):
@@ -158,7 +158,7 @@ def pocket_atoms(
     return heavy[near <= POCKET]
 
 
-def analyse_frames(
+def analyze_frames(
     s: Structure,
     frames: np.ndarray,
     frame_ps: float,

@@ -49,7 +49,7 @@ def read(path: Path) -> dict[str, dict[str, float]]:
     return out
 
 
-def main(dat: str, licence: str) -> None:
+def main(dat: str, license: str) -> None:
     table = read(Path(dat))
     OUT.mkdir(parents=True, exist_ok=True)
     document = {
@@ -63,7 +63,7 @@ def main(dat: str, licence: str) -> None:
     }
     text = json.dumps(document, indent=1, sort_keys=False) + "\n"
     (OUT / "amber_charges.json").write_text(text, encoding="utf-8", newline="\n")
-    shutil.copyfile(licence, OUT / "LICENSE-pdb2pqr.md")
+    shutil.copyfile(license, OUT / "LICENSE-pdb2pqr.md")
     print(f"{len(table)} residues written to {OUT / 'amber_charges.json'}")
 
 

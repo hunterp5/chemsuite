@@ -258,19 +258,19 @@ _ORDERS = {Chem.BondType.DOUBLE: Order.DOUBLE, Chem.BondType.TRIPLE: Order.TRIPL
 
 def place(change: Change, atom: int, entry: Abbreviation) -> int:
     """Turn ``atom`` into the abbreviation: it becomes the group's attachment atom and the rest
-    of the group is laid out away from its neighbour. Returns the group id.
+    of the group is laid out away from its neighbor. Returns the group id.
 
     Raises ValueError if the atom has more than one bond (an abbreviation has one attachment).
     """
     sketch = change.sketch
-    neighbours = sketch.neighbours(atom)
-    if len(neighbours) > 1:
-        raise ValueError(f"{entry.label} attaches by one bond; this atom has {len(neighbours)}.")
+    neighbors = sketch.neighbors(atom)
+    if len(neighbors) > 1:
+        raise ValueError(f"{entry.label} attaches by one bond; this atom has {len(neighbors)}.")
     mol, points = _layout(entry)
     star = mol.GetAtomWithIdx(0)
     (attach_rd,) = [n.GetIdx() for n in star.GetNeighbors()]
     here = sketch.atoms[atom].pos
-    want = geometry.angle_of(sketch.atoms[neighbours[0]].pos, here) if neighbours else 0.0
+    want = geometry.angle_of(sketch.atoms[neighbors[0]].pos, here) if neighbors else 0.0
     have = geometry.angle_of(points[0], points[attach_rd])
     turn = want - have
     c, s = math.cos(turn), math.sin(turn)

@@ -17,7 +17,7 @@
 
 Work runs in the background (``JobRunner``); its progress shows in the status bar and the Jobs
 window. A failure says so without blocking (details are one click away); long work that ends
-while the window is not in front alerts it and posts a notification; cancelled per-row work
+while the window is not in front alerts it and posts a notification; canceled per-row work
 can keep what it finished. A *guarded* job's result is dropped when the window has moved on to
 another document meanwhile.
 """
@@ -119,7 +119,7 @@ class JobHost:
         *wait* blocks (with a progress dialog) until the job ends, for callers that need the
         outcome now, such as Save from the close prompt. With *guard*, the result is dropped
         if the window has moved on to another document meanwhile. With *keep_partial*, a
-        cancelled job's ``Cancelled(partial)`` still reaches *on_done*. With *counted*, the
+        canceled job's ``Canceled(partial)`` still reaches *on_done*. With *counted*, the
         status bar shows the job's progress as a count (see :attr:`Job.counted`).
         """
         current = self._current()
@@ -154,22 +154,22 @@ class JobHost:
         else:
             job.failed.connect(lambda err: self.alive() and self.show_error(label, err))
 
-        def cancelled() -> None:
-            if not self.alive():  # cancelled because its window closed
+        def canceled() -> None:
+            if not self.alive():  # canceled because its window closed
                 return
             name = label.rstrip("…")
             if keep_partial and job.partial_result is not None:
                 if guard and self._current() is not current:
-                    job.set_summary("Cancelled; partial results not applied: document closed")
+                    job.set_summary("Canceled; partial results not applied: document closed")
                     return
                 use(job.partial_result)  # writes what was finished before the cancel
                 kept = job.summary or "kept the finished rows"
-                job.set_summary(f"Cancelled, partial results kept: {kept}")
-                self.message(f"Cancelled: {name}; partial results kept", 6000)
+                job.set_summary(f"Canceled, partial results kept: {kept}")
+                self.message(f"Canceled: {name}; partial results kept", 6000)
             else:
-                self.message(f"Cancelled: {name}", 3000)
+                self.message(f"Canceled: {name}", 3000)
 
-        job.cancelled.connect(cancelled)
+        job.canceled.connect(canceled)
         for watcher in tuple(self._watchers):
             watcher(job)
         if wait:

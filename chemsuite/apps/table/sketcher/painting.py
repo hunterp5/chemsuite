@@ -82,7 +82,7 @@ def paint(canvas: SketchCanvas) -> None:
         map=0.28 * s,
         ink=ink,
         accent=pal.link().color(),
-        element=lambda symbol: _atom_colour(canvas, symbol, dark),
+        element=lambda symbol: _atom_color(canvas, symbol, dark),
         problem=problem,
         paper=pal.base().color(),
         bare=frozenset(canvas.selected_atoms)
@@ -92,10 +92,10 @@ def paint(canvas: SketchCanvas) -> None:
     drawing.draw(p, page)
     for aid in canvas.scene.problems:
         if aid in canvas.sketch.atoms:
-            centre = canvas.to_screen(canvas.sketch.atoms[aid].pos)
+            center = canvas.to_screen(canvas.sketch.atoms[aid].pos)
             p.setPen(QPen(problem, max(1.0, 0.03 * s), Qt.PenStyle.DotLine))
             p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawEllipse(centre, 0.36 * s, 0.36 * s)
+            p.drawEllipse(center, 0.36 * s, 0.36 * s)
     warn = warning_color(pal)
     for bid in canvas.wedge_problems:
         bond = canvas.sketch.bonds.get(bid)
@@ -115,9 +115,9 @@ def element_color(symbol: str, dark: bool = False) -> QColor:
     return QColor.fromRgbF(*_element_rgb(symbol, dark))
 
 
-def _atom_colour(canvas: SketchCanvas, symbol: str, dark: bool) -> QColor:
-    """RDKit's element colour (its dark-mode palette on dark themes); C and H use the text
-    colour so they read on any background, R-groups and query atoms the link colour."""
+def _atom_color(canvas: SketchCanvas, symbol: str, dark: bool) -> QColor:
+    """RDKit's element color (its dark-mode palette on dark themes); C and H use the text
+    color so they read on any background, R-groups and query atoms the link color."""
     if symbol in ("C", "H"):
         return canvas.palette().text().color()
     if symbol in QUERY_ATOMS or symbol in (RGROUP, ATOM_LIST):
@@ -140,7 +140,7 @@ def _paint_highlights(canvas: SketchCanvas, p: QPainter, highlight: QColor) -> N
     hovered = QColor(highlight)
     hovered.setAlpha(70)
     hover_object = {canvas.hover.id} if canvas.hover.kind in ("arrow", "plus") else set()
-    for colour, atoms, bonds, objects in (
+    for color, atoms, bonds, objects in (
         (selected, canvas.selected_atoms, canvas.selected_bonds, canvas.selected_objects),
         (
             hovered,
@@ -149,7 +149,7 @@ def _paint_highlights(canvas: SketchCanvas, p: QPainter, highlight: QColor) -> N
             hover_object,
         ),
     ):
-        pen = QPen(colour, 0.3 * s)
+        pen = QPen(color, 0.3 * s)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         p.setPen(pen)
         for bid in bonds:
@@ -163,7 +163,7 @@ def _paint_highlights(canvas: SketchCanvas, p: QPainter, highlight: QColor) -> N
             if _oid in objects:
                 p.drawLine(canvas.to_screen(a), canvas.to_screen(b))
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(colour)
+        p.setBrush(color)
         for aid in atoms:
             atom = canvas.sketch.atoms.get(aid)
             if atom is not None:

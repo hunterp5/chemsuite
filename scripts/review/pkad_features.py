@@ -63,7 +63,7 @@ def ramp(d: np.ndarray, near: float = 2.9, far: float = 3.5) -> np.ndarray:
 
 
 def charges(s) -> list[tuple[np.ndarray, float, int]]:
-    """(centre, charge, residue) of each charged group, His left neutral."""
+    """(center, charge, residue) of each charged group, His left neutral."""
     from chemsuite.apps.viewer.structure.model import AMINO
 
     x = s.xyz()
@@ -139,10 +139,10 @@ def features(s, r: int, groups, helix: np.ndarray) -> dict[str, float] | None:
                 sc += w
             elif key in ANION_O:
                 ion += w
-    centre = g.mean(axis=0)
+    center = g.mean(axis=0)
     from chemsuite.apps.viewer.structure.model import WATER
 
-    near = np.linalg.norm(x - centre, axis=1) < 15.5
+    near = np.linalg.norm(x - center, axis=1) < 15.5
     count = int((near & (s.element > 1) & (s.atom_kind != WATER)).sum())
     buried = float(np.clip((count - 280) / 280, 0, 1))
     sign = -1.0 if anion else 1.0
@@ -150,7 +150,7 @@ def features(s, r: int, groups, helix: np.ndarray) -> dict[str, float] | None:
     for c, q, owner in groups:
         if owner == r:
             continue
-        dist = float(np.linalg.norm(c - centre))
+        dist = float(np.linalg.norm(c - center))
         if dist < 12.0:
             coulomb += sign * q * 83.0 / max(dist, 2.5) ** 2
     hx = 0.0
@@ -193,7 +193,7 @@ def build() -> None:
 
 
 def ridge(x: np.ndarray, y: np.ndarray, lam: float) -> np.ndarray:
-    """Coefficients (offset first, not penalised)."""
+    """Coefficients (offset first, not penalized)."""
     a = np.hstack([np.ones((len(x), 1)), x])
     pen = lam * np.eye(a.shape[1])
     pen[0, 0] = 0

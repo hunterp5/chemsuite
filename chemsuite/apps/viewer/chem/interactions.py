@@ -57,7 +57,7 @@ estimate of Kabsch & Sander's secondary-structure dictionary (Biopolymers 1983, 
 Coulomb energy of the four charges of an amide hydrogen bond, −0.42 e on the acceptor and
 +0.20 e on the hydrogen with their opposites on the two atoms behind them. It needs all four
 atoms, so it is known only where the donor's hydrogen is placed and the acceptor has a heavy
-neighbour; elsewhere it is ``nan``. The charges are an amide's, so on a hydroxyl, an amine or a
+neighbor; elsewhere it is ``nan``. The charges are an amide's, so on a hydroxyl, an amine or a
 ligand's polar atom it is an estimate of that geometry's worth, not that group's energy, and no
 other kind of interaction has one. The equation and its charges were read from the dictionary's
 usual descriptions (Wikipedia's DSSP article, ChimeraX's ``dssp`` documentation), not from the
@@ -94,7 +94,7 @@ NAMES = {
     METAL: "Metal",
     WATER_BRIDGE: "Water Bridge",
 }
-COLOURS = {
+COLORS = {
     HBOND: (0.20, 0.50, 1.00),
     SALT_BRIDGE: (0.90, 0.30, 0.80),
     PI_STACK: (0.20, 0.75, 0.35),
@@ -107,7 +107,7 @@ COLOURS = {
 
 # Cut-offs, Å and degrees
 HBOND_MIN, HBOND_MAX = 2.5, 3.5
-HBOND_NEIGHBOUR_ANGLE = 90.0
+HBOND_NEIGHBOR_ANGLE = 90.0
 HBOND_BISECTOR_ANGLE = 50.0
 #: with the donor's hydrogen present: H···A at most this (Baker & Hubbard 1984), and D–H···A
 #: at least this (PLIP's donor angle, Salentin et al. 2015)
@@ -206,7 +206,7 @@ class Interactions:
     kind: np.ndarray  # int8 (m,)
     a: np.ndarray  # int64 (m,)
     b: np.ndarray  # int64 (m,)
-    #: float32 (m, 3): where the line is drawn from — the query's atom, a ring's centre, or
+    #: float32 (m, 3): where the line is drawn from — the query's atom, a ring's center, or
     #: the hydrogen of a hydrogen bond the query donates
     start: np.ndarray
     end: np.ndarray  # float32 (m, 3)
@@ -304,7 +304,7 @@ def features(
         active = s.active()
     atoms = atoms & active & (s.element != 1)
     out = Features()
-    neighbours = _heavy_neighbours(s)
+    neighbors = _heavy_neighbors(s)
     for residue in np.unique(s.residue_of[atoms]).tolist():
         span = s.atoms_of(residue)
         mine = span.start + np.flatnonzero(atoms[span])
@@ -319,7 +319,7 @@ def features(
             _small_molecule(s, residue, mine, active, model, (smiles or {}).get(residue), out)
     for i in np.flatnonzero(atoms).tolist():
         element = int(s.element[i])
-        near = neighbours.get(i, ())
+        near = neighbors.get(i, ())
         if element == 6 and all(s.element[j] in (1, 6) for j in near):
             out.hydrophobic.add(i)
         elif element in _HALOGENS:
@@ -363,7 +363,7 @@ def _small_molecule(s, residue, mine, active, model, smiles, out: Features) -> N
 
 def _polar(mol: Chem.Mol, index: list[int], keep: set[int], out: Features) -> None:
     """Donors: N and O with a hydrogen. Acceptors: O, and N with a free lone pair (no
-    hydrogen, fewer than three neighbours), neither positively charged."""
+    hydrogen, fewer than three neighbors), neither positively charged."""
     for atom in mol.GetAtoms():
         i = index[atom.GetIdx()]
         element, hydrogens = atom.GetAtomicNum(), atom.GetTotalNumHs()
@@ -390,7 +390,7 @@ def _charged_groups(mol, index, keep, residue: int, out: Features) -> None:
                         charged.setdefault(index[m], -(residue * 64 + group) - 1)
 
 
-def _heavy_neighbours(s: Structure) -> dict[int, list[int]]:
+def _heavy_neighbors(s: Structure) -> dict[int, list[int]]:
     out: dict[int, list[int]] = {}
     heavy = s.element != 1
     for a, b in s.bonds.tolist():
@@ -449,20 +449,20 @@ def find(
     q = features(s, query, active, model, smiles)
     p = features(s, near, active, model, smiles)
     bonded = {tuple(sorted(pair)) for pair in s.bonds.tolist()}
-    neighbours = _heavy_neighbours(s)
+    neighbors = _heavy_neighbors(s)
     hydrogens = _Hydrogens(s, active)
     found = _Found(s, xyz)
-    _hbonds(found, q, p, neighbours, bonded, hydrogens)
+    _hbonds(found, q, p, neighbors, bonded, hydrogens)
     _charged(found, q.positive, p.negative, SALT_BRIDGE)
     _charged(found, q.negative, p.positive, SALT_BRIDGE)
     _stacking(found, q.rings, p.rings)
     _cation_pi(found, q.positive, p.rings, query_is_cation=True)
     _cation_pi(found, p.positive, q.rings, query_is_cation=False)
     _hydrophobic(found, q.hydrophobic, p.hydrophobic, bonded)
-    _halogens(found, q.halogens, p.acceptors | p.waters, neighbours, query_is_donor=True)
-    _halogens(found, p.halogens, q.acceptors | q.waters, neighbours, query_is_donor=False)
+    _halogens(found, q.halogens, p.acceptors | p.waters, neighbors, query_is_donor=True)
+    _halogens(found, p.halogens, q.acceptors | q.waters, neighbors, query_is_donor=False)
     _metals(found, q, p)
-    _water_bridges(found, q, p, query, neighbours, hydrogens)
+    _water_bridges(found, q, p, query, neighbors, hydrogens)
     return found.result()
 
 
@@ -475,7 +475,7 @@ class _Found:
     def add(self, kind: int, a: int, b: int, start=None, end=None, distance=None,
             angle: float | None = None, typical: float | None = None,
             energy: float = float("nan")) -> None:  # fmt: skip
-        """*start* and *end* move where the line is drawn (a ring's centre, a hydrogen bond's
+        """*start* and *end* move where the line is drawn (a ring's center, a hydrogen bond's
         hydrogen); *distance* is what it measures, the length of the line by default; *angle*
         and *typical* go to its :func:`strength`; *energy* is a hydrogen bond's, kcal/mol."""
         start = self.xyz[a] if start is None else start
@@ -515,19 +515,19 @@ def _angle(a, b, c) -> float:
     return float(np.degrees(np.arccos(np.clip(cos, -1.0, 1.0))))
 
 
-def _points_at(xyz, neighbours, atom: int, partner: int) -> bool:
+def _points_at(xyz, neighbors, atom: int, partner: int) -> bool:
     """Whether ``atom``'s hydrogen or lone pair can point at ``partner``: with one heavy
-    neighbour, the partner is more than 90° from it; with more, the partner is within 50° of
+    neighbor, the partner is more than 90° from it; with more, the partner is within 50° of
     the direction away from them all (the bisector, where an sp2 N–H or lone pair points)."""
-    near = neighbours.get(atom, ())
+    near = neighbors.get(atom, ())
     if len(near) == 1:
-        return _angle(xyz[near[0]], xyz[atom], xyz[partner]) > HBOND_NEIGHBOUR_ANGLE
+        return _angle(xyz[near[0]], xyz[atom], xyz[partner]) > HBOND_NEIGHBOR_ANGLE
     if not near:
         return True
     away = xyz[atom] - xyz[list(near)]
     away /= np.maximum(np.linalg.norm(away, axis=1, keepdims=True), 1e-9)
     direction = away.sum(axis=0)
-    if np.linalg.norm(direction) < 0.2:  # planar with three neighbours: nothing to give
+    if np.linalg.norm(direction) < 0.2:  # planar with three neighbors: nothing to give
         return False
     return _angle(xyz[atom] + direction, xyz[atom], xyz[partner]) <= HBOND_BISECTOR_ANGLE
 
@@ -545,27 +545,27 @@ def _donor_hydrogen(xyz, hydrogens: _Hydrogens, donor: int, acceptor: int) -> in
     return best
 
 
-def _free_rotor(s: Structure, neighbours, hydrogens: _Hydrogens, donor: int) -> bool:
+def _free_rotor(s: Structure, neighbors, hydrogens: _Hydrogens, donor: int) -> bool:
     """Whether *donor*'s hydrogens turn freely about its one bond: a hydroxyl or thiol (O or
-    S with one heavy neighbour), or an ammonium (N with one heavy neighbour and three H). Their
+    S with one heavy neighbor), or an ammonium (N with one heavy neighbor and three H). Their
     hydrogens are placed by a guess or a docking program, not seen, so they decide nothing."""
-    if len(neighbours[donor]) != 1:
+    if len(neighbors[donor]) != 1:
         return False
     element = int(s.element[donor])
     return element in (8, 16) or (element == 7 and len(hydrogens.on(donor)) >= 3)
 
 
-def _ks_energy(xyz, neighbours, acceptor: int, hydrogen: int, donor: int) -> float:
-    """:func:`hbond_energy` for this bond, or ``nan`` when the acceptor has no heavy neighbour
+def _ks_energy(xyz, neighbors, acceptor: int, hydrogen: int, donor: int) -> float:
+    """:func:`hbond_energy` for this bond, or ``nan`` when the acceptor has no heavy neighbor
     to stand behind it (a lone water oxygen, an ion)."""
-    behind = neighbours.get(acceptor, ())
+    behind = neighbors.get(acceptor, ())
     if not len(behind):
         return float("nan")
     nearest = min(behind, key=lambda c: float(np.linalg.norm(xyz[c] - xyz[hydrogen])))
     return hbond_energy(xyz[acceptor], xyz[nearest], xyz[hydrogen], xyz[donor])
 
 
-def _hbonds(found: _Found, q: Features, p: Features, neighbours, bonded, hydrogens) -> None:
+def _hbonds(found: _Found, q: Features, p: Features, neighbors, bonded, hydrogens) -> None:
     xyz = found.xyz
     seen: set[tuple[int, int]] = set()
     for donors, acceptors in ((q.donors, p.acceptors), (q.acceptors, p.donors)):
@@ -575,7 +575,7 @@ def _hbonds(found: _Found, q: Features, p: Features, neighbours, bonded, hydroge
                     or found.s.res_kind[found.s.residue_of[j]] == WATER):  # fmt: skip
                 continue
             donor, acceptor = (i, j) if query_donates else (j, i)
-            if not _points_at(xyz, neighbours, acceptor, donor):
+            if not _points_at(xyz, neighbors, acceptor, donor):
                 continue  # no lone pair to offer
             if hydrogens.on(donor):
                 h = _donor_hydrogen(xyz, hydrogens, donor, acceptor)
@@ -585,15 +585,15 @@ def _hbonds(found: _Found, q: Features, p: Features, neighbours, bonded, hydroge
                     seen.add((i, j))
                     angle = _angle(xyz[donor], xyz[h], xyz[acceptor])
                     found.add(HBOND, i, j, start, end, distance=d, angle=angle,
-                              energy=_ks_energy(xyz, neighbours, acceptor, h, donor))  # fmt: skip
+                              energy=_ks_energy(xyz, neighbors, acceptor, h, donor))  # fmt: skip
                     continue
-                if not _free_rotor(found.s, neighbours, hydrogens, donor):
+                if not _free_rotor(found.s, neighbors, hydrogens, donor):
                     continue
                 # a hydroxyl or an ammonium spins: where its hydrogen happens to sit is no
                 # reason against the bond, so the heavy atoms decide, as with no hydrogens
             elif hydrogens.protonated(donor):
                 continue  # its residue has hydrogens and this atom none: not a donor here
-            if _points_at(xyz, neighbours, donor, acceptor):
+            if _points_at(xyz, neighbors, donor, acceptor):
                 seen.add((i, j))
                 found.add(HBOND, i, j)
 
@@ -618,14 +618,14 @@ def _charged(found: _Found, mine: dict[int, int], theirs: dict[int, int], kind: 
 
 def _ring_geometry(xyz, ring: tuple[int, ...]) -> tuple[np.ndarray, np.ndarray]:
     points = xyz[list(ring)]
-    centre = points.mean(axis=0)
-    normal = np.linalg.svd(points - centre)[2][2]
-    return centre, normal
+    center = points.mean(axis=0)
+    normal = np.linalg.svd(points - center)[2][2]
+    return center, normal
 
 
-def _offset(point, centre, normal) -> float:
+def _offset(point, center, normal) -> float:
     """How far ``point`` is from the ring's axis."""
-    v = point - centre
+    v = point - center
     return float(np.linalg.norm(v - (v @ normal) * normal))
 
 
@@ -649,19 +649,19 @@ def _cation_pi(found: _Found, cations: dict[int, int], rings, query_is_cation: b
     xyz = found.xyz
     best: dict[tuple[int, tuple], tuple[float, int]] = {}
     for ring in rings:
-        centre, normal = _ring_geometry(xyz, ring)
+        center, normal = _ring_geometry(xyz, ring)
         for atom, group in cations.items():
-            d = float(np.linalg.norm(xyz[atom] - centre))
-            if d <= CATION_PI_MAX and _offset(xyz[atom], centre, normal) <= PI_OFFSET_MAX:
+            d = float(np.linalg.norm(xyz[atom] - center))
+            if d <= CATION_PI_MAX and _offset(xyz[atom], center, normal) <= PI_OFFSET_MAX:
                 key = (group, ring)
                 if key not in best or d < best[key][0]:
                     best[key] = (d, atom)
     for (_group, ring), (_d, atom) in best.items():
-        centre = _ring_geometry(xyz, ring)[0]
+        center = _ring_geometry(xyz, ring)[0]
         if query_is_cation:
-            found.add(CATION_PI, atom, ring[0], None, centre)
+            found.add(CATION_PI, atom, ring[0], None, center)
         else:
-            found.add(CATION_PI, ring[0], atom, centre, None)
+            found.add(CATION_PI, ring[0], atom, center, None)
 
 
 def _hydrophobic(found: _Found, mine, theirs, bonded) -> None:
@@ -683,10 +683,10 @@ def _hydrophobic(found: _Found, mine, theirs, bonded) -> None:
         found.add(HYDROPHOBIC, i, j)
 
 
-def _halogens(found: _Found, halogens, acceptors, neighbours, query_is_donor: bool) -> None:
+def _halogens(found: _Found, halogens, acceptors, neighbors, query_is_donor: bool) -> None:
     xyz = found.xyz
     for x, a, _d in _pairs(xyz, halogens, acceptors, HALOGEN_MAX):
-        carbons = [n for n in neighbours.get(x, ()) if found.s.element[n] == 6]
+        carbons = [n for n in neighbors.get(x, ()) if found.s.element[n] == 6]
         angle = _angle(xyz[carbons[0]], xyz[x], xyz[a]) if carbons else 0.0
         if angle >= HALOGEN_ANGLE:
             found.add(HALOGEN, *((x, a) if query_is_donor else (a, x)), angle=angle)
@@ -704,7 +704,7 @@ def _metals(found: _Found, q: Features, p: Features) -> None:
 
 
 def _water_bridges(
-    found: _Found, q: Features, p: Features, query: np.ndarray, neighbours, hydrogens: _Hydrogens
+    found: _Found, q: Features, p: Features, query: np.ndarray, neighbors, hydrogens: _Hydrogens
 ) -> None:
     """A water hydrogen-bonded to both the query and a non-water partner. Each leg is a
     hydrogen bond in reach (:data:`HBOND_MIN` to :data:`WATER_MAX`) whose polar end can point
@@ -724,7 +724,7 @@ def _water_bridges(
         for i, w, d in _pairs(xyz, polar, p.waters, WATER_MAX):
             if d < HBOND_MIN or query[w]:
                 continue
-            end = _leg_end(found, neighbours, hydrogens, i, w, i in donors, i in acceptors)
+            end = _leg_end(found, neighbors, hydrogens, i, w, i in donors, i in acceptors)
             if end is not None:
                 out.setdefault(w, []).append((i, end))
         return out
@@ -748,7 +748,7 @@ def _water_bridges(
 
 def _leg_end(
     found: _Found,
-    neighbours,
+    neighbors,
     hydrogens: _Hydrogens,
     atom: int,
     water: int,
@@ -769,12 +769,12 @@ def _leg_end(
             return xyz[best]
         if hydrogens.on(atom):
             # its hydrogens point elsewhere: no bond, unless they spin (a hydroxyl)
-            heavy = _free_rotor(found.s, neighbours, hydrogens, atom)
+            heavy = _free_rotor(found.s, neighbors, hydrogens, atom)
         else:
             heavy = not hydrogens.protonated(atom)  # no hydrogens placed on its residue
-        if heavy and _points_at(xyz, neighbours, atom, water):
+        if heavy and _points_at(xyz, neighbors, atom, water):
             return xyz[atom]
-    if acceptor and _points_at(xyz, neighbours, atom, water):
+    if acceptor and _points_at(xyz, neighbors, atom, water):
         return xyz[atom]
     return None
 

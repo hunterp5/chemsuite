@@ -81,7 +81,7 @@ def test_replace_asks_first_when_structures_are_open(opened, qtbot, tmp_path, mo
     path = saved(opened, qtbot, tmp_path)
     monkeypatch.setattr(session_files, "_ask_how", lambda ctx, name: None)
     wait(qtbot, session_files.open_session(ctx, path))
-    assert list(session_files.structures(ctx)) == ["1ATP"]  # cancelled: as it was
+    assert list(session_files.structures(ctx)) == ["1ATP"]  # canceled: as it was
     workspace = tool.macromolecule_workspace(ctx)
     workspace.set_prepared(PreparedRecord("1ATP", "made after the session was saved"))
     monkeypatch.setattr(session_files, "_ask_how", lambda ctx, name: session_files.REPLACE)

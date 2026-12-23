@@ -54,7 +54,7 @@ LEVEL_CHOICES = (
     ("Warnings and errors", logging.WARNING),
     ("Errors only", logging.ERROR),
 )
-COLOURS = {
+COLORS = {
     logging.DEBUG: QColor(130, 130, 130),
     logging.WARNING: QColor(205, 120, 0),
     logging.ERROR: QColor(210, 40, 40),
@@ -63,13 +63,13 @@ COLOURS = {
 Index = QModelIndex | QPersistentModelIndex
 
 
-def _level_colour(level: int) -> QColor | None:
+def _level_color(level: int) -> QColor | None:
     if level >= logging.ERROR:
-        return COLOURS[logging.ERROR]
+        return COLORS[logging.ERROR]
     if level >= logging.WARNING:
-        return COLOURS[logging.WARNING]
+        return COLORS[logging.WARNING]
     if level < logging.INFO:
-        return COLOURS[logging.DEBUG]
+        return COLORS[logging.DEBUG]
     return None
 
 
@@ -166,7 +166,7 @@ class LogModel(QAbstractTableModel):
             first = entry.message.splitlines()[0] if entry.message else ""
             return first + (" …" if entry.details else "")
         if role == Qt.ItemDataRole.ForegroundRole:
-            return _level_colour(entry.level)
+            return _level_color(entry.level)
         if role == Qt.ItemDataRole.ToolTipRole and column == 0:
             return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(entry.time))
         return None

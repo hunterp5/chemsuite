@@ -54,7 +54,7 @@ class PanelWindow(ToolWindow):
     ) -> None:
         super().__init__(widget, title, name=name, menu_bar=menu_bar, on_close=on_close,
                          status=status, modified=modified)  # fmt: skip
-        # the tabs are in the panes' own headers, and a pane meets its neighbour at the same
+        # the tabs are in the panes' own headers, and a pane meets its neighbor at the same
         # hairline as beside the table
         self.setStyleSheet(SEPARATOR_STYLE + HIDE_DOCK_TABS)
         self.panels = DockHost(self)

@@ -31,7 +31,7 @@ def test_the_receptor_is_the_polymer_and_what_meeko_can_type(pocket) -> None:
     lines = [line for line in receptor.pdbqt.splitlines() if line.startswith("ATOM")]
     assert len(lines) > 500
     assert all(line.split()[-1] for line in lines)  # every atom carries an AutoDock type
-    # the ligand and the crystallisation additives are not part of a receptor
+    # the ligand and the crystallization additives are not part of a receptor
     assert "80U" in receptor.dropped
     assert not any(line[17:20].strip() == "80U" for line in lines)
     assert all(name == name.strip().upper() for name in receptor.dropped)

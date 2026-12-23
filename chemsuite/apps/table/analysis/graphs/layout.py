@@ -24,7 +24,7 @@ k-d tree), so a step costs about n log n rather than n².
 
 **Multilevel.** Walshaw, C. (2003). "A multilevel algorithm for force-directed graph-drawing."
 *J. Graph Algorithms Appl.* 7, 253–285. The graph is coarsened by merging matched pairs of
-neighbours (and free leaves into their neighbour) until it is small, laid out there, and each
+neighbors (and free leaves into their neighbor) until it is small, laid out there, and each
 level is then placed from the one above and refined with local forces. A node's weight (how
 many nodes it stands for) scales the push it gives. This lays out trees of hundreds of
 thousands of nodes, as TMAP's layouts (OGDF's FM³: Hachul, S. and Jünger, M. (2004),
@@ -152,8 +152,8 @@ def force(
 def _coarsen(
     n: int, a: np.ndarray, b: np.ndarray, rng: np.random.Generator
 ) -> tuple[np.ndarray, int]:
-    """``(group per node, groups)``: matched neighbours share a group, and every free leaf
-    joins its neighbour's."""
+    """``(group per node, groups)``: matched neighbors share a group, and every free leaf
+    joins its neighbor's."""
     partner = np.full(n, -1, dtype=np.int64)
     for _ in range(3):  # each free node bids for its free edge of lowest random key
         free = (partner[a] < 0) & (partner[b] < 0)
@@ -342,9 +342,9 @@ def _small_components(
     _, cell = np.unique(labels[rows], return_inverse=True)
     side = math.ceil(math.sqrt(int(cell.max()) + 1))
     spacing = 4 * math.sqrt(COARSEST) + CUTOFF * 4
-    centre = np.column_stack([cell % side, cell // side]) * spacing
+    center = np.column_stack([cell % side, cell // side]) * spacing
     rng = np.random.default_rng(seed)
-    pos = centre + rng.normal(scale=1.0, size=(len(rows), 2))
+    pos = center + rng.normal(scale=1.0, size=(len(rows), 2))
     return force(
         pos,
         ea,

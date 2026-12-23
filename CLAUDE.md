@@ -52,7 +52,7 @@ allowlist to make a change pass without asking the user: add a helper or split t
 - **3D is QRhi only**: a new 3D view is a `QRhiWidget`, never a `QOpenGLWidget`. Shaders are LF-only
   and hashed, in a `shaders` folder per package; compiled `.qsb` files are checked in and rebuilt
   only with `scripts/build_shaders.py`.
-- **Per-row work keeps finished rows on cancel**: the core raises `Cancelled(partial)` and the dialog
+- **Per-row work keeps finished rows on cancel**: the core raises `Canceled(partial)` and the dialog
   passes `keep_partial=True` to `ctx.run`. Not for whole-dataset results (clustering, embeddings,
   model fits).
 - **Documents reopen exactly as saved.** Old document formats need no support while chemsuite has no

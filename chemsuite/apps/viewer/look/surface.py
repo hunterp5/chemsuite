@@ -22,7 +22,7 @@
 - **SAS** (solvent accessible): the atoms' radii grown by the probe's, where its center can go.
 - **vdW**: the union of the atoms' van der Waals spheres.
 - **Blob** (Gaussian): each atom adds a Gaussian whose level set at :data:`LEVEL` lies at its
-  van der Waals radius plus :data:`PADDING`, so neighbours blend into a smooth skin, as in
+  van der Waals radius plus :data:`PADDING`, so neighbors blend into a smooth skin, as in
   VMD's QuickSurf. Atoms are splatted onto a grid and blurred with one Gaussian per radius.
 
 The vdW and SAS kinds are signed distance fields, ``min(|x - c| - r)`` over the atoms: per
@@ -141,10 +141,10 @@ def build(
     atoms = np.asarray(atoms, np.int64)
     if not len(atoms):
         return Mesh.empty()
-    centres = structure.xyz(model)[atoms].astype(np.float64)
+    centers = structure.xyz(model)[atoms].astype(np.float64)
     vdw = vdw_radii(structure.element[atoms]).astype(np.float64)
     if options.kind == BLOB:
-        density, origin, step = _density(centres, vdw + PADDING, options.spacing)
+        density, origin, step = _density(centers, vdw + PADDING, options.spacing)
         vertices, quads = surface_nets(density, LEVEL)
         if not len(vertices):
             return Mesh.empty()
@@ -156,14 +156,14 @@ def build(
         positions = origin + vertices * step
         triangles = _triangles(quads)
     else:
-        field, level, origin, step = _field(centres, vdw, options)
+        field, level, origin, step = _field(centers, vdw, options)
         vertices, quads = surface_nets(field, level)
         if not len(vertices):
             return Mesh.empty()
         triangles = _triangles(quads)
         positions = smooth(origin + vertices * step, triangles, SMOOTHING[options.smoothing])
         normals = vertex_normals(positions, triangles)
-    _, nearest = cKDTree(centres).query(positions)
+    _, nearest = cKDTree(centers).query(positions)
     out = np.empty((len(positions), VERTEX_FLOATS), np.float32)
     out[:, :3] = positions
     out[:, 3:] = normals
@@ -175,27 +175,27 @@ def _triangles(quads: np.ndarray) -> np.ndarray:
 
 
 def _grid(
-    centres: np.ndarray, reach: float, spacing: float, limit: int
+    centers: np.ndarray, reach: float, spacing: float, limit: int
 ) -> tuple[np.ndarray, float, np.ndarray]:
-    """``(origin, step, shape)`` of a grid over *centres* with *reach* to spare, at *spacing*
+    """``(origin, step, shape)`` of a grid over *centers* with *reach* to spare, at *spacing*
     unless that would pass *limit* voxels."""
-    low = centres.min(axis=0) - reach
-    size = centres.max(axis=0) + reach - low
+    low = centers.min(axis=0) - reach
+    size = centers.max(axis=0) + reach - low
     step = max(spacing, float(np.cbrt(np.prod(size) / limit)))
     shape = np.ceil(size / step).astype(int) + 1
     return low, step, shape
 
 
 def _field(
-    centres: np.ndarray, vdw: np.ndarray, options: SurfaceOptions
+    centers: np.ndarray, vdw: np.ndarray, options: SurfaceOptions
 ) -> tuple[np.ndarray, float, np.ndarray, float]:
     """``(field, level, origin, step)``: a grid whose values are above *level* inside the
     surface (the negated signed distance for vdW and SAS; for SES, the distance to the
     solvent)."""
     grown = vdw + (0.0 if options.kind == VDW else options.probe)
     reach = float(grown.max()) + 3 * options.spacing
-    origin, step, shape = _grid(centres, reach, options.spacing, MAX_FIELD_VOXELS)
-    signed = _signed_distance(centres, grown, origin, step, shape)
+    origin, step, shape = _grid(centers, reach, options.spacing, MAX_FIELD_VOXELS)
+    signed = _signed_distance(centers, grown, origin, step, shape)
     if options.kind != SES:
         return -signed, 0.0, origin, step
     inside = signed < 0
@@ -211,7 +211,7 @@ def _field(
 
 
 def _signed_distance(
-    centres: np.ndarray, radii: np.ndarray, origin: np.ndarray, step: float, shape: np.ndarray
+    centers: np.ndarray, radii: np.ndarray, origin: np.ndarray, step: float, shape: np.ndarray
 ) -> np.ndarray:
     """``min(|x - c| - r)`` over the atoms at every grid point (negative inside a sphere).
 
@@ -221,7 +221,7 @@ def _signed_distance(
     """
     size = np.array([int(n) for n in shape])
     out = np.full(tuple(size), np.inf, np.float32)
-    voxel = np.clip(np.round((centres - origin) / step).astype(np.int64), 0, size - 1)
+    voxel = np.clip(np.round((centers - origin) / step).astype(np.int64), 0, size - 1)
     rounded = np.round(radii / 0.05) * 0.05
     for radius in np.unique(rounded):
         members = np.flatnonzero(rounded == radius)
@@ -242,7 +242,7 @@ def _signed_distance(
             shape_k = [1, 1, 1]
             shape_k[k] = -1
             grid = (origin[k] + step * np.arange(low[k], high[k])).astype(np.float32)
-            squared += (grid.reshape(shape_k) - centres[nearest, k].astype(np.float32)) ** 2
+            squared += (grid.reshape(shape_k) - centers[nearest, k].astype(np.float32)) ** 2
         region = tuple(slice(int(lo), int(h)) for lo, h in zip(low, high, strict=True))
         np.minimum(out[region], np.sqrt(squared) - np.float32(radius), out=out[region])
     return out
@@ -283,12 +283,12 @@ def vertex_normals(positions: np.ndarray, triangles: np.ndarray) -> np.ndarray:
 
 
 def _density(
-    centres: np.ndarray, radii: np.ndarray, spacing: float
+    centers: np.ndarray, radii: np.ndarray, spacing: float
 ) -> tuple[np.ndarray, np.ndarray, float]:
     reach = radii.max() * 2.0 + 2 * spacing
-    low, step, shape = _grid(centres, reach, spacing, MAX_VOXELS)
+    low, step, shape = _grid(centers, reach, spacing, MAX_VOXELS)
     density = np.zeros(shape)
-    position = (centres - low) / step
+    position = (centers - low) / step
     # one blur per radius, to 0.2 Å (carbon, nitrogen and oxygen: two or three blurs)
     rounded = np.round(radii / 0.2) * 0.2
     for radius in np.unique(rounded):

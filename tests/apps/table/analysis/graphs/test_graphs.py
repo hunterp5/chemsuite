@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Neighbours, spanning forests, layouts and TMAP."""
+"""Neighbors, spanning forests, layouts and TMAP."""
 
 from __future__ import annotations
 
@@ -35,22 +35,22 @@ from chemsuite.apps.table.analysis.graphs.csn import (
     network,
     similarity_edges,
 )
-from chemsuite.apps.table.analysis.graphs.knn import knn, knn_edges, lsh_neighbours, minhash
+from chemsuite.apps.table.analysis.graphs.knn import knn, knn_edges, lsh_neighbors, minhash
 from chemsuite.apps.table.analysis.graphs.layout import force, layout, multilevel
 from chemsuite.apps.table.analysis.graphs.layout import pack as pack_layout
 from chemsuite.apps.table.analysis.graphs.tmap import tmap
 from chemsuite.apps.table.analysis.graphs.trees import components, spanning_forest
 from chemsuite.apps.table.sar.mmp import mmp_edges
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 KIND = KINDS["morgan2"]
 
 
 def clustered(n: int, seed: int = 0, clusters: int = 20) -> Fingerprints:
-    """Fingerprints in *clusters* families: each a random centre with a few bits flipped."""
+    """Fingerprints in *clusters* families: each a random center with a few bits flipped."""
     rng = np.random.default_rng(seed)
-    centres = rng.random((clusters, KIND.bits)) < 0.03
-    bits = centres[rng.integers(0, clusters, n)].copy()
+    centers = rng.random((clusters, KIND.bits)) < 0.03
+    bits = centers[rng.integers(0, clusters, n)].copy()
     flips = rng.random(bits.shape) < 0.01
     bits ^= flips
     return Fingerprints(KIND, pack(bits, KIND), np.ones(n, bool))
@@ -65,8 +65,8 @@ def brute(fps: Fingerprints) -> np.ndarray:
     return sim
 
 
-# -- neighbours -----------------------------------------------------------------------------------
-def test_exact_neighbours_match_brute_force() -> None:
+# -- neighbors -----------------------------------------------------------------------------------
+def test_exact_neighbors_match_brute_force() -> None:
     fps = clustered(300)
     index, sim = knn(fps, 5)
     expected = np.sort(brute(fps), axis=1)[:, ::-1][:, :5]
@@ -74,7 +74,7 @@ def test_exact_neighbours_match_brute_force() -> None:
     assert np.allclose(brute(fps)[np.arange(300)[:, None], index], sim)
 
 
-def test_invalid_rows_have_no_neighbours_and_are_never_one() -> None:
+def test_invalid_rows_have_no_neighbors_and_are_never_one() -> None:
     fps = clustered(50)
     valid = fps.valid.copy()
     valid[[3, 7]] = False
@@ -84,9 +84,9 @@ def test_invalid_rows_have_no_neighbours_and_are_never_one() -> None:
     assert not np.isin(index, [3, 7]).any()
 
 
-def test_approximate_neighbours_find_most_of_the_exact_ones() -> None:
+def test_approximate_neighbors_find_most_of_the_exact_ones() -> None:
     fps = clustered(3000, clusters=60)
-    _, approx = lsh_neighbours(fps, 10)
+    _, approx = lsh_neighbors(fps, 10)
     exact = np.sort(brute(fps), axis=1)[:, ::-1][:, :10]
     recall = np.mean(np.nan_to_num(approx, nan=-1) >= exact[:, -1:] - 1e-9)
     assert recall >= 0.85
@@ -118,11 +118,11 @@ def test_knn_edges_are_each_pair_once() -> None:
     ]
 
 
-def test_cancelling_the_search_stops_it() -> None:
+def test_canceling_the_search_stops_it() -> None:
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled):
-        lsh_neighbours(clustered(100), 5, cancel=token)
+    with pytest.raises(Canceled):
+        lsh_neighbors(clustered(100), 5, cancel=token)
 
 
 # -- trees ----------------------------------------------------------------------------------------
@@ -201,7 +201,7 @@ def test_force_keeps_a_pair_at_its_edge_length() -> None:
 
 
 def test_a_stronger_edge_is_drawn_shorter() -> None:
-    # a star: the centre's edge to node 1 pulls three times as hard as the others
+    # a star: the center's edge to node 1 pulls three times as hard as the others
     a, b = np.zeros(5, dtype=np.int64), np.arange(1, 6)
     start = np.random.default_rng(0).normal(size=(6, 2)) * 3
     strength = np.array([3.0, 1.0, 1.0, 1.0, 1.0])

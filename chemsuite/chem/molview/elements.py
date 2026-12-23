@@ -13,9 +13,9 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Element colours and radii.
+"""Element colors and radii.
 
-Colours are the Jmol scheme, the one 3Dmol.js uses by default (``elementColors.Jmol``;
+Colors are the Jmol scheme, the one 3Dmol.js uses by default (``elementColors.Jmol``;
 3Dmol.js is BSD-3-Clause, Copyright (c) 2014, University of Pittsburgh and contributors).
 Van der Waals radii come from RDKit's periodic table.
 """
@@ -50,7 +50,7 @@ def rgb(value: int) -> tuple[float, float, float]:
 
 
 @cache
-def _colour_table() -> np.ndarray:
+def _color_table() -> np.ndarray:
     table = np.tile(np.array(rgb(UNKNOWN), np.float32), (119, 1))
     for z, value in JMOL.items():
         table[z] = rgb(value)
@@ -63,9 +63,9 @@ def _radius_table() -> np.ndarray:
     return np.array([pt.GetRvdw(z) if z else 1.5 for z in range(119)], np.float32)
 
 
-def colours(atomic_numbers: np.ndarray) -> np.ndarray:
+def colors(atomic_numbers: np.ndarray) -> np.ndarray:
     """RGB in 0..1 for each atom, shape (n, 3)."""
-    return _colour_table()[np.clip(atomic_numbers, 0, 118)]
+    return _color_table()[np.clip(atomic_numbers, 0, 118)]
 
 
 def vdw_radii(atomic_numbers: np.ndarray) -> np.ndarray:

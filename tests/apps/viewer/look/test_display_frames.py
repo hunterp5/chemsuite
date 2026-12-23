@@ -48,10 +48,10 @@ def test_frames_move_what_is_drawn_but_not_the_structure(crambin) -> None:
 
 def test_the_built_parts_are_of_the_frame_shown(crambin) -> None:
     shown = Display("1CRN", "1CRN", crambin)
-    centre = shown.cartoon_mesh().vertices[:, :3].mean(axis=0)
+    center = shown.cartoon_mesh().vertices[:, :3].mean(axis=0)
     shown.play(frames_of(crambin, 6), 10.0, "run", frame=5)
     moved = shown.cartoon_mesh().vertices[:, :3].mean(axis=0)
-    np.testing.assert_allclose(moved - centre, [5.0, 0.0, 0.0], atol=1e-3)
+    np.testing.assert_allclose(moved - center, [5.0, 0.0, 0.0], atol=1e-3)
 
 
 def test_frames_grow_and_must_fit_the_structure(crambin) -> None:

@@ -39,7 +39,7 @@ from chemsuite.apps.table.descriptors.catalog import (
 )
 from chemsuite.apps.table.descriptors.compute import compute_descriptors, pool_min_rows
 from chemsuite.apps.table.document.tools import ToolContext
-from chemsuite.core.jobs import Cancelled
+from chemsuite.core.jobs import Canceled
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import (
     FIELD_WIDTH,
@@ -233,12 +233,12 @@ class DescriptorDialog(ToolDialog):
                 columns = compute_descriptors(
                     cells, keys, executor=executor, progress=job.report, cancel=job.cancel_token
                 )
-            except Cancelled as stopped:  # keep the descriptors of the first rows
+            except Canceled as stopped:  # keep the descriptors of the first rows
                 if stopped.partial is None:
                     raise
                 columns = stopped.partial
                 first = len(next(iter(columns.values())))
-                raise Cancelled((first, {CATALOG[k].title: columns[k] for k in keys})) from None
+                raise Canceled((first, {CATALOG[k].title: columns[k] for k in keys})) from None
             return len(cells), {CATALOG[key].title: columns[key] for key in keys}
 
         def done(result) -> None:

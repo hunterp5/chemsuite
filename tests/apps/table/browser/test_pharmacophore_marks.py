@@ -236,10 +236,10 @@ mol = Chem.AddHs(Chem.MolFromSmiles("O=C=O"))
 AllChem.EmbedMolecule(mol, randomSeed=1)
 xyz = mol.GetConformer().GetPositions()
 # a donor sphere in front of the carbon: in front so the depth test lets it draw at all, and
-# blue so that a blend with the gray carbon behind it cannot be mistaken for either colour
-centre = xyz[1].copy()
-centre[2] += 3.0
-pharmacophore = m.Hypothesis(features=(m.Feature.make(m.DONOR, tuple(centre), tolerance=2.2),))
+# blue so that a blend with the gray carbon behind it cannot be mistaken for either color
+center = xyz[1].copy()
+center[2] += 3.0
+pharmacophore = m.Hypothesis(features=(m.Feature.make(m.DONOR, tuple(center), tolerance=2.2),))
 
 window = QWidget()
 layout = QHBoxLayout(window)
@@ -265,8 +265,8 @@ def pixel_over_the_carbon(parts):
         print("NO-RHI")
         sys.exit(0)
     at, _ = view.camera.project(np.array([xyz[1]]), image.width(), image.height())
-    colour = image.pixelColor(int(at[0][0]), int(at[0][1]))
-    return (colour.red(), colour.green(), colour.blue())
+    color = image.pixelColor(int(at[0][0]), int(at[0][1]))
+    return (color.red(), color.green(), color.blue())
 
 
 bare = pixel_over_the_carbon([molecule])

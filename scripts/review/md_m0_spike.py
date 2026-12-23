@@ -175,24 +175,24 @@ def peptide(variants: dict[int, str] | None = None, forcefield: str = "amber14/p
     block = Chem.MolToPDBBlock(heavy, flavor=2)  # no CONECT
     pdb = app.PDBFile(io.StringIO(block))
     ff = app.ForceField(forcefield)
-    modeller = app.Modeller(pdb.topology, pdb.positions)
-    wanted = [None] * modeller.topology.getNumResidues()
+    modeler = app.Modeller(pdb.topology, pdb.positions)
+    wanted = [None] * modeler.topology.getNumResidues()
     for i, v in (variants or {}).items():
         wanted[i] = v
-    modeller.addHydrogens(ff, variants=wanted)
-    return modeller.topology, modeller.positions, ff
+    modeler.addHydrogens(ff, variants=wanted)
+    return modeler.topology, modeler.positions, ff
 
 
 def without_atoms(topology, positions, drop: set[tuple[int, str]]):
     """A copy lacking the (residue index, atom name) atoms."""
     from openmm import app
 
-    modeller = app.Modeller(topology, positions)
-    gone = [a for a in modeller.topology.atoms() if (a.residue.index, a.name) in drop]
+    modeler = app.Modeller(topology, positions)
+    gone = [a for a in modeler.topology.atoms() if (a.residue.index, a.name) in drop]
     if len(gone) != len(drop):
         raise RuntimeError(f"wanted to drop {sorted(drop)}, found {[a.name for a in gone]}")
-    modeller.delete(gone)
-    return modeller.topology, modeller.positions
+    modeler.delete(gone)
+    return modeler.topology, modeler.positions
 
 
 def gate_templates() -> dict:
@@ -257,10 +257,10 @@ def complex_system(solvent_xml: str | None, charged: bool = True):
     mol = ligand(LIGANDS["ibuprofen anion"])
     if charged:
         nagl_charges(mol, nagl_model())
-    modeller = app.Modeller(top, pos)
+    modeler = app.Modeller(top, pos)
     shift = Vec3(2.5, 0, 0) * unit.nanometer
     lig_pos = [p + shift for p in mol.conformers[0].to_openmm()]
-    modeller.add(mol.to_topology().to_openmm(), lig_pos)
+    modeler.add(mol.to_topology().to_openmm(), lig_pos)
     forcefields = ["amber/ff14SB.xml"] + ([solvent_xml] if solvent_xml else [])
     generator = SystemGenerator(
         forcefields=forcefields,
@@ -269,8 +269,8 @@ def complex_system(solvent_xml: str | None, charged: bool = True):
         forcefield_kwargs={"constraints": None, "rigidWater": False},
         nonperiodic_forcefield_kwargs={"nonbondedMethod": app.NoCutoff},
     )
-    system = generator.create_system(modeller.topology)
-    return system, modeller.topology, modeller.positions, mol
+    system = generator.create_system(modeler.topology)
+    return system, modeler.topology, modeler.positions, mol
 
 
 def gate_gb() -> dict:

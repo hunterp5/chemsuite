@@ -66,7 +66,7 @@ def layout(
 
 
 def boxes(xy: np.ndarray, texts: list[str], font: QFont) -> np.ndarray:
-    """Each label's box: its text centred a little above its point."""
+    """Each label's box: its text centered a little above its point."""
     metrics = QFontMetricsF(font)
     out = np.zeros((len(texts), 4))
     for i, text in enumerate(texts):

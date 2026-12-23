@@ -31,7 +31,7 @@ machines, VDI and locked-down or missing drivers are where that can fail:
   depend on it.
 - :func:`check` (after the QApplication) asks Qt whether the system's graphics API can be
   started (Metal or OpenGL; PySide6 cannot start Direct3D from Python). When it cannot,
-  :func:`problem` says why, and 3D views and plots are greyed out with that reason instead of
+  :func:`problem` says why, and 3D views and plots are grayed out with that reason instead of
   failing when opened. A failure only found when drawing (Windows) is reported by the view
   itself, through :func:`set_problem`.
 """

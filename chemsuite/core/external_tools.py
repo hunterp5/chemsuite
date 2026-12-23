@@ -18,7 +18,7 @@
 
 A path set in Settings (or forced by the IT policy) wins; otherwise the program is looked up on
 ``PATH`` under its usual name. Only programs a feature runs are listed: AiZynthFinder
-(retrosynthesis), OpenMM (minimisation and simulation), REINVENT (generative design) and, on
+(retrosynthesis), OpenMM (minimization and simulation), REINVENT (generative design) and, on
 Windows, WSL for an OpenMM or a REINVENT inside it.
 """
 

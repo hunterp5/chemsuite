@@ -135,7 +135,7 @@ def remap(state: Mapping[str, Any], ids: Mapping[str, str]) -> dict[str, Any]:
     """A saved workspace *state* with every structure id renamed by *ids*: displays, named
     selections, groups, residue groups, focus, labels, measurements, surfaces;
     reports, poses, reviews and preparation records (their keys, the structure each names, and
-    the one a minimised structure came from); the proteins of the alignments' rows; the protein
+    the one a minimized structure came from); the proteins of the alignments' rows; the protein
     each pharmacophore was built in; and the protein of each family record."""
     if not ids:
         return dict(state)
@@ -186,9 +186,9 @@ def _record(saved: Any, ids: Mapping[str, str]) -> Any:
     out = dict(saved)
     if "protein" in out:
         out["protein"] = _to(out["protein"], ids)
-    minimised = out.get("minimised")
-    if isinstance(minimised, dict) and "source" in minimised:
-        out["minimised"] = {**minimised, "source": _to(minimised["source"], ids)}
+    minimized = out.get("minimised")
+    if isinstance(minimized, dict) and "source" in minimized:
+        out["minimised"] = {**minimized, "source": _to(minimized["source"], ids)}
     return out
 
 

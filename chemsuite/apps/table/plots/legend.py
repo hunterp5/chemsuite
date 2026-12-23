@@ -34,7 +34,7 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPen
 
 from chemsuite.apps.table.plotdata.ink import ink
-from chemsuite.apps.table.plotdata.style import GREY
+from chemsuite.apps.table.plotdata.style import GRAY
 
 RGB = tuple[int, int, int]
 PAD = 8.0  # inside the frame
@@ -54,7 +54,7 @@ class ColorScale:
     colors: tuple[RGB, ...]
     lo: float
     hi: float
-    blank: bool = False  # some points have no value (drawn grey)
+    blank: bool = False  # some points have no value (drawn gray)
 
 
 @dataclass(frozen=True)
@@ -186,7 +186,7 @@ class PlotLegend(pg.GraphicsWidgetAnchor, pg.GraphicsWidget):
                 painter.setPen(QPen(QColor(*self._ink.faint), 0.8))
         height = bar_h + metrics.height()
         if scale.blank:
-            w, h = self._swatches(painter, ((GREY, NO_VALUE),), metrics, start + height + 4)
+            w, h = self._swatches(painter, ((GRAY, NO_VALUE),), metrics, start + height + 4)
             width, height = max(width, w), height + 4 + h
         return width, height
 

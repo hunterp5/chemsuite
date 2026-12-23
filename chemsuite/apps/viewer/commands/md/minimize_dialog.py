@@ -13,8 +13,8 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Structure ▸ Minimise…: a prepared protein minimised, kept as a new protein
-(:mod:`.minimise`)."""
+"""Structure ▸ Minimize…: a prepared protein minimized, kept as a new protein
+(:mod:`.minimize`)."""
 
 from __future__ import annotations
 
@@ -25,11 +25,11 @@ from chemsuite.ui.widgets.dialogs import ToolDialog
 from ..context import ViewerContext
 from ..prepare.prepare_dialog import included_of, proteins, shown_protein
 from ..tool import dialog_parent
-from . import minimise
-from .minimise_options import MinimiseFields
+from . import minimize
+from .minimize_options import MinimizeFields
 
 
-class MinimiseDialog(ToolDialog):
+class MinimizeDialog(ToolDialog):
     def __init__(self, ctx: ViewerContext) -> None:
         super().__init__(dialog_parent(ctx), "Minimize Protein", guide="minimize")
         self.ctx = ctx
@@ -41,7 +41,7 @@ class MinimiseDialog(ToolDialog):
         if chosen is not None and self.protein.findData(chosen) >= 0:
             self.protein.setCurrentIndex(self.protein.findData(chosen))
         inputs.row("Protein", self.protein)
-        self.fields = MinimiseFields(self.section("Method"), minimise.last_settings())
+        self.fields = MinimizeFields(self.section("Method"), minimize.last_settings())
         self.protein.currentIndexChanged.connect(lambda *_: self.refresh())
         self.fields.forcefield.changed.connect(lambda *_: self.refresh())
         self.refresh()
@@ -50,14 +50,14 @@ class MinimiseDialog(ToolDialog):
         protein = self.protein.currentData()
         s = included_of(self.ctx, protein) if isinstance(protein, str) else None
         if s is not None:
-            self.fields.allow_waters(minimise.has_waters(s))
+            self.fields.allow_waters(minimize.has_waters(s))
         super().refresh()
 
     def problem(self) -> str:
         protein = self.protein.currentData()
         if not isinstance(protein, str):
             return "There are no proteins in this document"
-        return minimise.problem(self.ctx, protein, self.fields.settings())
+        return minimize.problem(self.ctx, protein, self.fields.settings())
 
     def verb(self) -> str:
         name = self.protein.currentText()
@@ -67,8 +67,8 @@ class MinimiseDialog(ToolDialog):
         protein = self.protein.currentData()
         if not isinstance(protein, str):
             return None
-        return minimise.minimise_protein(self.ctx, protein, self.fields.settings())
+        return minimize.minimize_protein(self.ctx, protein, self.fields.settings())
 
 
-def open_minimise(ctx: ViewerContext):
-    return ctx.show_dialog(MinimiseDialog(ctx))
+def open_minimize(ctx: ViewerContext):
+    return ctx.show_dialog(MinimizeDialog(ctx))

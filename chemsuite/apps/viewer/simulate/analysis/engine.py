@@ -18,7 +18,7 @@
 
 :func:`resolve` reads each measure's atom sets on the structure: a selection's text through
 :func:`chemsuite.apps.viewer.structure.select.select` (with the session's named selections),
-atoms named by uid through the structure's uids. :func:`analyse` then measures every frame:
+atoms named by uid through the structure's uids. :func:`analyze` then measures every frame:
 
 * a **series** per RMSD, distance, angle or dihedral (a value per frame, with its summary: mean,
   SD, min, max and, with a cutoff, the share of frames on its side);
@@ -447,7 +447,7 @@ def _set_title(kind: str, k: int) -> str:
 
 
 # -- measuring -----------------------------------------------------------------------------------
-def analyse(
+def analyze(
     s: Structure,
     frames: np.ndarray,
     frame_ps: float,

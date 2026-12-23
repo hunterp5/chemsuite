@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The camera of the 3D plots: it orbits a centre, z up, as pyqtgraph's GLViewWidget did.
+"""The camera of the 3D plots: it orbits a center, z up, as pyqtgraph's GLViewWidget did.
 
 The maths matches pyqtgraph's (horizontal field of view, distance, elevation and azimuth in
 degrees), so the cameras saved with documents before the plots moved to QRhi look the same.
@@ -110,7 +110,7 @@ class OrbitCamera:
         self.elevation = min(max(self.elevation + dy, -90.0), 90.0)
 
     def pan(self, dx: float, dy: float, width: float) -> None:
-        """Slide the centre so the scene follows a drag of (dx, dy) pixels; up stays up."""
+        """Slide the center so the scene follows a drag of (dx, dy) pixels; up stays up."""
         scale = 2 * self.distance * math.tan(math.radians(FOV) / 2) / max(width, 1.0)
         a = math.radians(self.azimuth)
         right = np.array([-math.sin(a), math.cos(a), 0.0])

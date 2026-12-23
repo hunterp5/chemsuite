@@ -111,7 +111,7 @@ class FreeWilsonDialog(ToolDialog):
         return f"Analyze {len(self.rows.oids()):,} Rows"
 
     def run(self):
-        return self.analyse()
+        return self.analyze()
 
     def recipe(self) -> dict:
         """Everything the analysis needs, saved with its panel to rerun it on reopening."""
@@ -123,7 +123,7 @@ class FreeWilsonDialog(ToolDialog):
             "higher_is_better": self.higher_is_better.isChecked(),
         }
 
-    def analyse(self):
+    def analyze(self):
         recipe = self.recipe()
         name = self.output.text().strip() or PREDICTED_COLUMN
         return _compute(

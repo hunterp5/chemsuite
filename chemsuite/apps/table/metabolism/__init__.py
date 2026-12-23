@@ -19,7 +19,7 @@
 An atom-level gradient boosting machine over cheap RDKit descriptors
 (:mod:`.features`), evaluated in numpy over exported tree arrays (:mod:`.trees`), with
 :mod:`.sites` as the per-molecule interface and :mod:`.predict` the batch driver.
-docs/SOM_PLAN.md holds the design, the licence chain and the measured accuracy.
+docs/SOM_PLAN.md holds the design, the license chain and the measured accuracy.
 """
 
 from __future__ import annotations

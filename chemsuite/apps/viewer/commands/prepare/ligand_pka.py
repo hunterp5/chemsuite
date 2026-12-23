@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from chemsuite.apps.viewer.prepare.ligand_pka import LigandPka, ModelStates
 from chemsuite.apps.viewer.prepare.pipeline import Options
-from chemsuite.chem.ionisation.unipka import weights
+from chemsuite.chem.ionization.unipka import weights
 
 
 def ligand_pka(options: Options) -> LigandPka | None:

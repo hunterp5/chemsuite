@@ -195,8 +195,8 @@ def test_contracted_group_draws_as_its_label():
     )
     label = scene.labels[group.attach]
     text = "".join(t for t, _ in label.runs)
-    neighbour = next(n for n in sketch.neighbours(group.attach) if n not in group.atoms)
-    from_right = sketch.atoms[neighbour].x > sketch.atoms[group.attach].x + 0.1
+    neighbor = next(n for n in sketch.neighbors(group.attach) if n not in group.atoms)
+    from_right = sketch.atoms[neighbor].x > sketch.atoms[group.attach].x + 0.1
     assert text == ("MeO2C" if from_right else "CO2Me")
     assert ("2", "sub") in label.runs
 
@@ -210,8 +210,8 @@ def test_label_mirrors_when_the_bond_comes_from_the_right():
     scene = render.build(sketch, valence.check(sketch))
     texts = {"".join(t for t, _ in scene.labels[group.attach].runs)}
     assert texts <= {"CO2Me", "MeO2C"} and anchor is not None
-    neighbour = next(n for n in sketch.neighbours(group.attach) if n not in group.atoms)
-    from_right = sketch.atoms[neighbour].x > sketch.atoms[group.attach].x
+    neighbor = next(n for n in sketch.neighbors(group.attach) if n not in group.atoms)
+    from_right = sketch.atoms[neighbor].x > sketch.atoms[group.attach].x
     assert texts == {"MeO2C" if from_right else "CO2Me"}
 
 

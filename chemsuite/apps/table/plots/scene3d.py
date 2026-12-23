@@ -15,7 +15,7 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """The 3D plots of a plot panel: a cube you turn, drawn by :class:`~.view3d.View3D`.
 
-* **3D Scatter**: three number columns, coloured and sized by others, with optional drop
+* **3D Scatter**: three number columns, colored and sized by others, with optional drop
   lines to the floor so heights read at a glance.
 * **3D Landscape**: an activity landscape, a smooth surface of one column (pIC50) over two
   others (usually a chemical-space map), with the compounds standing on it.
@@ -39,7 +39,7 @@ from chemsuite.apps.table.plotdata.ink import ink, readable
 from chemsuite.apps.table.plotdata.stats import landscape
 from chemsuite.apps.table.plotdata.style import (
     DEFAULT_COLOR,
-    GREY,
+    GRAY,
     category_color,
     marker_sizes,
     scale_bins,
@@ -55,7 +55,7 @@ SCALE_STEPS = 24
 LABEL_OFFSET = 0.14  # how far labels sit outside the cube
 FLOOR_LINES = 4  # grid lines across the floor, each way
 DROP_MAX = 20_000  # more points than this: drop lines only for the selected ones
-SPECIAL = (OTHER_LABEL, BLANK_LABEL)  # categories drawn grey
+SPECIAL = (OTHER_LABEL, BLANK_LABEL)  # categories drawn gray
 #: the cube's corners are at ±1 on every axis
 CORNERS = np.array(
     [
@@ -138,12 +138,12 @@ class Scene3D:
             f" · {missing:,} rows without all three values" if missing else ""
         )
         if spec.kind == "landscape":
-            self.colors = self._height_colours(self.pos[:, 2], spec)
+            self.colors = self._height_colors(self.pos[:, 2], spec)
             self.sizes = POINT_SIZE - 2
             cells = self._draw_surface(values, ok, spec)
             status += f" · surface on a {cells}×{cells} grid" if cells else ""
         else:
-            self.colors = self._colours(table, spec)
+            self.colors = self._colors(table, spec)
             self.sizes = self._sizes(table, spec)
         self._draw()
         return status
@@ -155,7 +155,7 @@ class Scene3D:
         self.ranges = []
         self._draw()
 
-    def _colours(self, table: Table, spec) -> np.ndarray:
+    def _colors(self, table: Table, spec) -> np.ndarray:
         column = spec.color
         n = len(self.oids)
         rgb = np.tile(np.array(DEFAULT_COLOR, dtype=float), (n, 1))
@@ -164,7 +164,7 @@ class Scene3D:
                 values = numbers(table, column, self.oids)
                 bins, _lo, _hi = scale_bins(values, SCALE_STEPS, *spec.color_range)
                 steps = np.array(scale_colors(SCALE_STEPS, spec.cmap, spec.reverse), dtype=float)
-                rgb = np.where((bins >= 0)[:, None], steps[np.clip(bins, 0, None)], GREY)
+                rgb = np.where((bins >= 0)[:, None], steps[np.clip(bins, 0, None)], GRAY)
             else:
                 cats = categories(table, column, self.oids)
                 palette = np.array(
@@ -177,10 +177,10 @@ class Scene3D:
                 rgb = palette[cats.codes]
         return np.column_stack([readable(rgb) / 255.0, np.full(n, 0.85)])
 
-    def _height_colours(self, heights: np.ndarray, spec) -> np.ndarray:
+    def _height_colors(self, heights: np.ndarray, spec) -> np.ndarray:
         bins, _lo, _hi = scale_bins(heights, SCALE_STEPS, -1.0, 1.0)
         steps = np.array(scale_colors(SCALE_STEPS, spec.cmap, spec.reverse), dtype=float) / 255.0
-        rgb = np.where((bins >= 0)[:, None], steps[np.clip(bins, 0, None)], np.array(GREY) / 255)
+        rgb = np.where((bins >= 0)[:, None], steps[np.clip(bins, 0, None)], np.array(GRAY) / 255)
         return np.column_stack([rgb * 0.75, np.full(len(heights), 0.95)])  # darker than the sheet
 
     def _sizes(self, table: Table, spec) -> np.ndarray | float:
@@ -212,8 +212,8 @@ class Scene3D:
         faces = np.concatenate([np.column_stack([a, b, c])[quad], np.column_stack([a, c, d])[quad]])
         bins_, _lo, _hi = scale_bins(vertices[:, 2], SCALE_STEPS, -1.0, 1.0)
         steps = np.array(scale_colors(SCALE_STEPS, spec.cmap, spec.reverse), dtype=float) / 255.0
-        colours = np.column_stack([steps[np.clip(bins_, 0, None)], np.ones(len(vertices))])
-        self.view.set_surface(vertices, colours, faces)
+        colors = np.column_stack([steps[np.clip(bins_, 0, None)], np.ones(len(vertices))])
+        self.view.set_surface(vertices, colors, faces)
         self.has_surface = len(faces) > 0
         return nx
 

@@ -63,7 +63,7 @@ CATEGORY_LIMIT = 200
 #: A category list shows at most this many values (the most frequent).
 CATEGORY_LIST_LIMIT = 1000
 HISTOGRAM_BINS = 40
-#: how far a striped card's background moves from the base colour toward the text colour
+#: how far a striped card's background moves from the base color toward the text color
 STRIPE = 0.055
 #: a category list grows to this many rows before it scrolls
 LIST_ROWS = 8
@@ -138,7 +138,7 @@ class FilterCard(QFrame):
 
     # -- look ---------------------------------------------------------------------------------
     def glyph_button(self, name: str, tip: str) -> QToolButton:
-        """A flat glyph button, drawn in the palette's colours."""
+        """A flat glyph button, drawn in the palette's colors."""
         button = QToolButton()
         button.setAutoRaise(True)
         button.setIconSize(QSize(14, 14))

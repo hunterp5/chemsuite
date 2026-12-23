@@ -30,7 +30,7 @@
   with ``.``, and a building block that matches at several sites gives several results.
 
 Every per-row function works in chunks (in worker processes with an executor) and, when
-cancelled, raises :class:`Cancelled` carrying the results for the rows it finished.
+canceled, raises :class:`Canceled` carrying the results for the rows it finished.
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ from rdkit import Chem, rdBase
 from rdkit.Chem import rdChemReactions
 
 from chemsuite.apps.table.analysis.structure_search import QueryError, StructureQuery, parse_query
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import mol_from_text
 from chemsuite.core.reactions import looks_like_reaction, reaction_from_blob, reaction_from_text
@@ -204,7 +204,7 @@ def search_reactions(
     progress: Progress | None = None,
     cancel: CancelToken | None = None,
 ) -> np.ndarray:
-    """``bool`` per cell: whether it matches *query*. Cancelled: ``partial`` holds the matches
+    """``bool`` per cell: whether it matches *query*. Canceled: ``partial`` holds the matches
     for the first rows."""
     parse_reaction_query(query)  # fail before starting
     total = len(cells)
@@ -217,8 +217,8 @@ def search_reactions(
             done += len(part)
             if progress is not None:
                 progress(done, total)
-    except Cancelled:
-        raise Cancelled(np.concatenate(parts) if parts else None) from None
+    except Canceled:
+        raise Canceled(np.concatenate(parts) if parts else None) from None
     return np.concatenate(parts) if parts else np.zeros(0, dtype=bool)
 
 
@@ -286,8 +286,8 @@ def split_cells(
             out.extend(part)
             if progress is not None:
                 progress(len(out), total)
-    except Cancelled:
-        raise Cancelled(out or None) from None
+    except Canceled:
+        raise Canceled(out or None) from None
     return out
 
 
@@ -392,8 +392,8 @@ def enumerate_rows(
             out.extend(part)
             if progress is not None:
                 progress(len(out), total)
-    except Cancelled:
-        raise Cancelled(out or None) from None
+    except Canceled:
+        raise Canceled(out or None) from None
     return out
 
 
@@ -451,7 +451,7 @@ def enumerate_library(
     cancel: CancelToken | None = None,
 ) -> Library:
     """Every combination of one building block from each list (``blocks[i]`` for reactant
-    *i*). Cancelled: ``partial`` holds the products of the combinations finished."""
+    *i*). Canceled: ``partial`` holds the products of the combinations finished."""
     rxn = parse_template(template)
     if len(blocks) != rxn.GetNumReactantTemplates():
         raise TemplateError(
@@ -467,8 +467,8 @@ def enumerate_library(
             out.extend(part)
             if progress is not None:
                 progress(out.combinations, total)
-    except Cancelled:
-        raise Cancelled(out if out.combinations else None) from None
+    except Canceled:
+        raise Canceled(out if out.combinations else None) from None
     return out
 
 

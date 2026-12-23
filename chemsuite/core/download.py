@@ -45,7 +45,7 @@ from pathlib import Path
 from typing import Any
 
 from chemsuite import __version__
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.logbook import audit
 
 log = logging.getLogger(__name__)
@@ -124,8 +124,8 @@ def fetch_bytes(
     with contextlib.closing(response):
         try:
             while chunk := response.read(CHUNK):
-                if cancel is not None and cancel.cancelled:
-                    raise Cancelled
+                if cancel is not None and cancel.canceled:
+                    raise Canceled
                 got += len(chunk)
                 if got > max_bytes:
                     raise DownloadError(f"{url} is larger than {max_bytes >> 20} MB.")
@@ -166,8 +166,8 @@ def download_file(
             with open(part, "ab" if have else "wb") as out:
                 got = have
                 while True:
-                    if cancel is not None and cancel.cancelled:
-                        raise Cancelled
+                    if cancel is not None and cancel.canceled:
+                        raise Canceled
                     chunk = response.read(CHUNK)
                     if not chunk:
                         break

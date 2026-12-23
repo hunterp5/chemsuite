@@ -237,7 +237,7 @@ def _remembered(
     """:func:`_fill`, its chosen backbone remembered for the last :data:`REMEMBERED` gaps. The
     key is everything the choice depends on: the atoms built around (:func:`fingerprint`) and
     the gap, which also seeds the draws. On a hit the backbone is put into *s* as it is now
-    (:func:`_insert`, with its side chains), so only the closing is skipped. A cancelled build
+    (:func:`_insert`, with its side chains), so only the closing is skipped. A canceled build
     raises before it is remembered."""
     key = (fingerprint(s), seed)
     with _memo_lock:
@@ -319,7 +319,7 @@ def _close(s: Structure, gap: Gap, k: int, rng: np.random.Generator) -> list[tup
     after_b = _next_name(s, gap.after)
     classes = [rama_class(n, f) for n, f in zip(names, [*names[1:], after_b], strict=True)]
     g = grids()
-    # the fixed halves of the anchors' φ/ψ (None where a neighbour is missing)
+    # the fixed halves of the anchors' φ/ψ (None where a neighbor is missing)
     phi_a = _phi(s, x, gap.before)
     psi_b = _psi(s, x, gap.after)
 

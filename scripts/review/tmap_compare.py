@@ -16,7 +16,7 @@
 """chemsuite's TMAP beside the reference implementation, ``tmap-silicon`` (ROADMAP §7.0d).
 
 Both read the same MHFP6 values (``samples/chemspace/mhfp6_256_<n>.npz``, made by
-``chemspace_bench.py knn --fingerprint mhfp6 --n <n>``), so only the neighbour search, the
+``chemspace_bench.py knn --fingerprint mhfp6 --n <n>``), so only the neighbor search, the
 tree and the layout differ. ``tmap-silicon`` is never a chemsuite dependency: it runs in a
 virtual environment of its own (``pip install tmap-silicon numpy``)::
 
@@ -25,7 +25,7 @@ virtual environment of its own (``pip install tmap-silicon numpy``)::
 
 ``report`` scores both against every pair's MinHash agreement for sampled rows (recall of the
 ten nearest), compares the trees' total weight (the sum of 1 − agreement over their edges: the
-lower, the closer the neighbours each tree joins) and writes both pictures under
+lower, the closer the neighbors each tree joins) and writes both pictures under
 ``samples/chemspace/``.
 """
 
@@ -112,7 +112,7 @@ def report(n: int, sample: int) -> None:
     index, _sim = knn(mine, K)
     knn_time = time.perf_counter() - start
     start = time.perf_counter()
-    tree = tmap(mine, K)  # the neighbours again, then the tree and the layout
+    tree = tmap(mine, K)  # the neighbors again, then the tree and the layout
     total = time.perf_counter() - start
 
     their_lists: list[list[int]] = [[] for _ in range(m)]
@@ -133,7 +133,7 @@ def report(n: int, sample: int) -> None:
     print(f"| separate trees | {my_trees:,} | {their_trees:,} |")
     print(f"| tree weight (sum of 1 - agreement) | {_weight(hashes, tree.a, tree.b):,.1f} | "
           f"{_weight(hashes, s, t):,.1f} |")  # fmt: skip
-    print(f"| neighbours (s) | {knn_time:.1f} | {float(theirs['knn_time']):.1f} |")
+    print(f"| neighbors (s) | {knn_time:.1f} | {float(theirs['knn_time']):.1f} |")
     print(f"| whole TMAP (s) | {total:.1f} | {float(theirs['total_time']):.1f} |")
     draw(DATA / f"compare_chemsuite_{m}.png", tree.coords, tree.a, tree.b)
     xy = np.c_[theirs["x"], theirs["y"]].astype(float)

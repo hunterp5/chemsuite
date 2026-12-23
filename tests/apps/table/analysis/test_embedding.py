@@ -27,17 +27,17 @@ from chemsuite.apps.table.analysis.som import default_size, som
 def _blobs(per: int = 40, seed: int = 0):
     """Three well-separated groups in 8 dimensions, plus one row with a blank."""
     rng = np.random.default_rng(seed)
-    centres = np.array([[0.0] * 8, [8.0] * 8, [0.0, 8.0] * 4])
-    x = np.vstack([c + rng.normal(0, 0.5, (per, 8)) for c in centres])
+    centers = np.array([[0.0] * 8, [8.0] * 8, [0.0, 8.0] * 4])
+    x = np.vstack([c + rng.normal(0, 0.5, (per, 8)) for c in centers])
     labels = np.repeat([0, 1, 2], per)
     columns = [np.append(x[:, j], np.nan if j == 0 else 1.0) for j in range(8)]
     return columns, labels
 
 
 def _separated(coords: np.ndarray, labels: np.ndarray) -> bool:
-    """Every point is nearer its own group's centre than any other group's."""
-    centres = np.array([coords[labels == g].mean(axis=0) for g in range(labels.max() + 1)])
-    d = ((coords[:, None, :] - centres[None]) ** 2).sum(axis=2)
+    """Every point is nearer its own group's center than any other group's."""
+    centers = np.array([coords[labels == g].mean(axis=0) for g in range(labels.max() + 1)])
+    d = ((coords[:, None, :] - centers[None]) ** 2).sum(axis=2)
     return bool((d.argmin(axis=1) == labels).all())
 
 
@@ -46,7 +46,7 @@ def _separated(coords: np.ndarray, labels: np.ndarray) -> bool:
 def test_maps_separate_groups(method) -> None:
     columns, labels = _blobs()
     features = Features.from_columns(columns)
-    result = embed(features, method, neighbours=10, perplexity=15)
+    result = embed(features, method, neighbors=10, perplexity=15)
     coords = result.coords
     assert coords.shape == (len(labels) + 1, 2)
     assert np.isnan(coords[-1]).all() and result.placed == len(labels)  # the blank row
@@ -71,17 +71,17 @@ def test_umap_on_fingerprints_with_sampled_fit() -> None:
 
     smiles = [f"{'C' * k}O" for k in range(1, 13)] + [f"c1ccccc1{'C' * k}" for k in range(12)]
     features = Features.from_fingerprints(compute_fingerprints(smiles))
-    result = umap_map(features, neighbours=5, fit_max=16)
+    result = umap_map(features, neighbors=5, fit_max=16)
     assert result.placed == len(smiles) and result.notes
     labels = np.repeat([0, 1], 12)
-    centres = np.array([result.coords[labels == g].mean(axis=0) for g in (0, 1)])
+    centers = np.array([result.coords[labels == g].mean(axis=0) for g in (0, 1)])
     spread = max(
-        np.linalg.norm(result.coords[labels == g] - centres[g], axis=1).mean() for g in (0, 1)
+        np.linalg.norm(result.coords[labels == g] - centers[g], axis=1).mean() for g in (0, 1)
     )
-    assert np.linalg.norm(centres[0] - centres[1]) > spread  # alcohols apart from aromatics
+    assert np.linalg.norm(centers[0] - centers[1]) > spread  # alcohols apart from aromatics
 
 
-def test_self_organising_map() -> None:
+def test_self_organizing_map() -> None:
     columns, labels = _blobs()
     result = som(Features.from_columns(columns), 6, 6, epochs=15)
     assert result.unit[-1] == -1 and result.counts().sum() == len(labels)
@@ -133,7 +133,7 @@ def test_umap_and_tsne_settings() -> None:
     columns, labels = _blobs()
     features = Features.from_columns(columns)
     result = embed(
-        features, "umap", neighbours=10, metric="manhattan", spread=2.0, min_dist=0.5, epochs=100
+        features, "umap", neighbors=10, metric="manhattan", spread=2.0, min_dist=0.5, epochs=100
     )
     assert _separated(result.coords[:-1], labels)
     with pytest.raises(ValueError, match="needs fingerprint bits"):
@@ -157,12 +157,12 @@ def test_umap_and_tsne_settings() -> None:
 @pytest.mark.parametrize("method", ["pca", "umap", "tsne", "pacmap"])
 def test_three_dimensional_maps(method) -> None:
     columns, labels = _blobs()
-    result = embed(Features.from_columns(columns), method, dims=3, neighbours=10, perplexity=15)
+    result = embed(Features.from_columns(columns), method, dims=3, neighbors=10, perplexity=15)
     assert result.coords.shape == (len(labels) + 1, 3)
     assert np.isnan(result.coords[-1]).all()
     coords = result.coords[:-1]
     assert np.isfinite(coords).all()
-    # t-SNE in 3D draws groups as shells rather than blobs: judge by nearest neighbours there
+    # t-SNE in 3D draws groups as shells rather than blobs: judge by nearest neighbors there
     d = ((coords[:, None, :] - coords[None]) ** 2).sum(axis=2)
     np.fill_diagonal(d, np.inf)
     agreement = (labels[d.argmin(axis=1)] == labels).mean()
@@ -177,9 +177,9 @@ def test_three_dimensional_maps(method) -> None:
 def test_pacmap_on_fingerprints_and_settings() -> None:
     smiles = ["CCO", "CCCO", "CCCCO", "c1ccccc1", "Cc1ccccc1", "CCc1ccccc1", "", "CCCCCO"] * 3
     features = Features.from_fingerprints(compute_fingerprints(smiles))
-    result = embed(features, "pacmap", neighbours=4, distance="angular", reduce_to=8, seed=1)
+    result = embed(features, "pacmap", neighbors=4, distance="angular", reduce_to=8, seed=1)
     assert result.method == "pacmap" and result.placed == 21
-    again = embed(features, "pacmap", neighbours=4, distance="angular", reduce_to=8, seed=1)
+    again = embed(features, "pacmap", neighbors=4, distance="angular", reduce_to=8, seed=1)
     assert np.allclose(result.coords, again.coords, equal_nan=True)  # the seed repeats it
     with pytest.raises(ValueError, match="without PCA"):
         embed(features, "pacmap", distance="jaccard", reduce_to=8)
@@ -205,20 +205,20 @@ def test_bit_distances_without_pca_keep_the_series_apart(method) -> None:
         assert result.placed == 20 and _separated(result.coords, labels)
 
 
-def test_bit_neighbours_are_the_nearest_rows(monkeypatch) -> None:
+def test_bit_neighbors_are_the_nearest_rows(monkeypatch) -> None:
     from chemsuite.apps.table.analysis import embedding
     from chemsuite.apps.table.analysis.fingerprints import similarity
 
     smiles = [f"{'C' * i}c1ccccc1{'O' * (i % 3)}" for i in range(1, 30)]
     fps = compute_fingerprints(smiles)
     monkeypatch.setattr(embedding, "TILE_ROWS", 7)  # several tiles
-    near = embedding.bit_neighbours(fps, 4)
+    near = embedding.bit_neighbors(fps, 4)
     assert near.shape == (len(smiles), 4)
     for row in (0, 13, 28):
         sims = similarity(fps, fps.take(np.array([row])))
         sims[row] = -1
         assert np.allclose(np.sort(sims[near[row]])[::-1], np.sort(sims)[::-1][:4])
-    near = embedding.bit_neighbours(fps, 3, "hamming")
+    near = embedding.bit_neighbors(fps, 3, "hamming")
     bits = np.unpackbits(fps.packed, axis=1, count=fps.kind.bits).astype(int)
     for row in (2, 20):
         differ = np.abs(bits - bits[row]).sum(axis=1)

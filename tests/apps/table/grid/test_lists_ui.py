@@ -97,7 +97,7 @@ def test_manage_dialog_renames_and_deletes(window, monkeypatch) -> None:
     assert dialog.view.item(1, 1).text() == "2"
     checks = []
     monkeypatch.setattr(ask, "text", lambda *a, problem, **k: checks.append(problem))
-    dialog.rename_current()  # cancelled: unchanged
+    dialog.rename_current()  # canceled: unchanged
     assert lists.names == ["a", "b"]
     assert "already" in checks[0]("a") and not checks[0]("b") and not checks[0]("best")
     answer_text(monkeypatch, "best")

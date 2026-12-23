@@ -31,7 +31,7 @@ from chemsuite.apps.viewer.workspace.md_runs import DONE
 from chemsuite.apps.viewer.workspace.md_systems import READY
 from tests.gui import gui, viewer_context
 
-from .test_minimise_ui import fake, opened, prepare, wait  # noqa: F401 - fixtures
+from .test_minimize_ui import fake, opened, prepare, wait  # noqa: F401 - fixtures
 from .test_simulate_ui import SHORT, dedicated  # noqa: F401 - the fixture
 
 pytestmark = gui

@@ -73,9 +73,9 @@ def run_search(ctx: ViewerContext, then: Callable[[], None] = lambda: None):
         families = {f.key: f for f in data.families()}
         out = {}
         for protein, structure in given.items():
-            if job.cancel_token.cancelled:
+            if job.cancel_token.canceled:
                 break
-            hits = search.search(structure, cancel=lambda: job.cancel_token.cancelled)
+            hits = search.search(structure, cancel=lambda: job.cancel_token.canceled)
             out[protein] = records_from(structure, protein, hits, families)
         return out
 

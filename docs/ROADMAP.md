@@ -374,7 +374,7 @@ How each candidate step ended:
   population columns report.
 - **Correct protonation and tautomer states** — not pursued here. Standardize's Protonate and
   chemsuite pKa already set the state before conformers are generated, so this belongs to the
-  pKa and standardizing work (`chemsuite/chem/ionisation`), not to the generator.
+  pKa and standardizing work (`chemsuite/chem/ionization`), not to the generator.
 - **Solvent-aware or implicit-solvent minimization** — not pursued. It was a fix for gas-phase
   MMFF collapsing polar ligands, and the benchmark removed the reason by dropping the
   minimization step.

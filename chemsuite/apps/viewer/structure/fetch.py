@@ -80,7 +80,7 @@ _UNIPROT = re.compile(
 )
 
 
-def normalise(text: str, source: str = RCSB) -> str | None:
+def normalize(text: str, source: str = RCSB) -> str | None:
     """The ID as the source writes it (``1ATP``, ``pdb_00001atp``, ``P17612``), or None if it
     is not one."""
     text = text.strip()
@@ -101,7 +101,7 @@ def problem(text: str, source: str = RCSB) -> str | None:
     accession = source == ALPHAFOLD
     if not text.strip():
         return "Enter a UniProt accession" if accession else "Enter a PDB ID"
-    if normalise(text, source) is not None:
+    if normalize(text, source) is not None:
         return None
     if accession:
         return f"“{text.strip()}” is not a UniProt accession (such as P17612)"
@@ -117,7 +117,7 @@ def fetch(
 ) -> Structure:
     """Download and read ``code`` from ``source``. Raises DownloadError (a ProteinFileError
     when the file cannot be read)."""
-    found = normalise(code, source)
+    found = normalize(code, source)
     if found is None:
         raise DownloadError(problem(code, source) or "not an ID")
     if source == ALPHAFOLD:

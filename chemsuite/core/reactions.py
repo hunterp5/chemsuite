@@ -55,7 +55,7 @@ def read_reaction(text: str) -> rdChemReactions.ChemicalReaction | None:
                 try:
                     return rdChemReactions.ReactionFromRxnBlock(text, sanitize=True)
                 except (ValueError, RuntimeError):  # e.g. aromatic bonds RDKit cannot kekulize:
-                    # read as drawn; each component is sanitised as far as it can be
+                    # read as drawn; each component is sanitized as far as it can be
                     return rdChemReactions.ReactionFromRxnBlock(text, sanitize=False)
             line = text.split()[0]
             try:

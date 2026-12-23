@@ -17,7 +17,7 @@
 """What a structure needs before its hydrogens can be placed, as report rows (:class:`Finding`).
 
 - alternate locations (the one shown is kept);
-- chain breaks: neighbouring residues of a chain with no peptide bond, and residues missing
+- chain breaks: neighboring residues of a chain with no peptide bond, and residues missing
   from the deposited sequence, inside a chain or at its ends (a gap Prepare does not build,
   :mod:`.loops`, leaves ends that take neutral ACE and NME caps, :func:`ends`);
 - missing heavy atoms of polymer residues, against their templates;
@@ -100,7 +100,7 @@ def _breaks(s: Structure) -> list[Finding]:
             label = f"{s.residue_label(r)}{SPAN}{s.residue_label(nxt)}"
             missing = _missing_between(s, r, nxt)
             if missing > 0:
-                found.append(Finding(GAP, label, f"{missing} residues not modelled", warn=True,
+                found.append(Finding(GAP, label, f"{missing} residues not modeled", warn=True,
                                      residue=r))  # fmt: skip
             elif (r, nxt) not in linked:
                 found.append(Finding(BREAK, label, "No bond between these residues", warn=True,
@@ -120,7 +120,7 @@ def _truncated(s: Structure) -> list[Finding]:
         head, tail = amino[0], amino[-1]
         if s.seqres[head] > 0 and str(s.res_name[head]) not in CAPS:
             found.append(Finding(TRUNCATED, s.residue_label(head),
-                                 f"{int(s.seqres[head])} N-terminal residues not modelled",
+                                 f"{int(s.seqres[head])} N-terminal residues not modeled",
                                  residue=head))  # fmt: skip
         if _more_after(s, tail) and str(s.res_name[tail]) not in CAPS:
             more = len(s.sequence_of(int(s.entity[tail]))) - 1 - int(s.seqres[tail])
@@ -128,7 +128,7 @@ def _truncated(s: Structure) -> list[Finding]:
                 Finding(
                     TRUNCATED,
                     s.residue_label(tail),
-                    f"{more} C-terminal residues not modelled",
+                    f"{more} C-terminal residues not modeled",
                     residue=tail,
                 )
             )
@@ -150,7 +150,7 @@ def _peptide_links(s: Structure) -> set[tuple[int, int]]:
 
 @dataclass(frozen=True)
 class Ends:
-    """Where a protein's chains end: the true termini, and the ends of what was modelled."""
+    """Where a protein's chains end: the true termini, and the ends of what was modeled."""
 
     n_termini: frozenset[int]  # residues that start their sequence
     c_termini: frozenset[int]  # residues that end it (they take an OXT)

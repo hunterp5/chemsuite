@@ -57,7 +57,7 @@ from chemsuite.apps.viewer.workspace.md_measures import (
 from chemsuite.bridge.columns import FRAME_COLUMN, LIGAND_COLUMN, RUN_COLUMN
 from tests.gui import gui, viewer_context
 
-from ..test_minimise_ui import DATA
+from ..test_minimize_ui import DATA
 from ..test_played import SOLVENT, run_folder, whole_run
 
 pytestmark = gui
@@ -127,8 +127,8 @@ def a_second_run(ctx, tmp_path, s, key="second"):
     return record
 
 
-def analysed(ctx, qtbot, key, skip=0.0, stride=1):
-    job = run.analyse_run(ctx, key, skip, stride)
+def analyzed(ctx, qtbot, key, skip=0.0, stride=1):
+    job = run.analyze_run(ctx, key, skip, stride)
     assert job is not None
     qtbot.waitUntil(lambda: not job.running, timeout=60_000)
 
@@ -139,7 +139,7 @@ def test_analyze_opens_the_pane_with_the_overview_and_it_gives_d4s_results(
     ctx = viewer_context(kinase)
     record, shown = a_run(ctx, tmp_path)
     opened = opening(kinase)
-    before = shown.colours.copy()
+    before = shown.colors.copy()
     simulations = tool.show_simulations(ctx)
     assert simulations.analyze.isEnabled()
     panel = pane.show_analysis(ctx, record.key)
@@ -148,14 +148,14 @@ def test_analyze_opens_the_pane_with_the_overview_and_it_gives_d4s_results(
     assert overview.kind == OVERVIEW and "ATP" in overview.get("ligand")
     assert panel.table.rowCount() == 1 and panel.analyze_button.isEnabled()
     assert panel.state() == {"run": record.key, "runs": [record.key]}
-    analysed(ctx, qtbot, record.key)
+    analyzed(ctx, qtbot, record.key)
     (window,) = opened
     table = window.table
     assert len(table.oids) == len(SHIFTS)
     for column in (fa.FRAME, fa.TIME, fa.RMSD_PROTEIN, fa.RMSD_POCKET, fa.RMSD_LIGAND, fa.CLUSTER):
         assert column in table, column
     assert window.plots == [("line", {"x": fa.TIME, "y": fa.RMSD_LIGAND})]
-    assert not np.allclose(shown.colours, before)  # colored by RMSF
+    assert not np.allclose(shown.colors, before)  # colored by RMSF
     rows = kinase.workspace.table
     assert RUN_COLUMN in rows and FRAME_COLUMN in rows and LIGAND_COLUMN in rows
     linked = [o for o in rows.oids if rows.cell(RUN_COLUMN, int(o)) == record.key]
@@ -186,8 +186,8 @@ def test_measures_of_ones_own_give_series_profiles_and_a_summary(kinase, qtbot, 
     loop = (AtomSet("resi 50-60 and name CA"), AtomSet("polymer and name CA"))
     kept.add(Measure("", "1ATP", RMSF, "Loop", loop, {"color": True}))
     opened = opening(kinase)
-    before = shown.colours.copy()
-    analysed(ctx, qtbot, record.key, 0.0, 2)
+    before = shown.colors.copy()
+    analyzed(ctx, qtbot, record.key, 0.0, 2)
     frames, profile, summary = opened
     assert float(frames.table.cell(engine.FRAME, int(frames.table.oids[1]))) == 3  # stride 2
     assert len(frames.table.oids) == len(SHIFTS) // 2
@@ -198,7 +198,7 @@ def test_measures_of_ones_own_give_series_profiles_and_a_summary(kinase, qtbot, 
     assert profile.plots == [("bar", {"x": "Residue", "y": "RMSF (Å)"})]
     assert len(profile.table.oids) == 11
     assert float(summary.table.cell("Frames Within Cutoff (%)", int(summary.table.oids[0]))) == 100
-    assert not np.allclose(shown.colours, before)
+    assert not np.allclose(shown.colors, before)
 
 
 def test_what_stops_an_analysis(kinase, tmp_path) -> None:
@@ -265,8 +265,8 @@ def test_ligand_interactions_count_the_atps_contacts(kinase, qtbot, tmp_path) ->
     assert "ATP" in pane.describe(ctx, contacts) and run.problem(ctx, record.key) == ""
     assert contacts.atoms[1].text == f"not ({contacts.atoms[0].text})"
     opened = opening(kinase)
-    before = shown.colours.copy()
-    analysed(ctx, qtbot, record.key)
+    before = shown.colors.copy()
+    analyzed(ctx, qtbot, record.key)
     frames, table, summary = opened
     assert [kind for kind, _spec in frames.plots] == ["line"]  # the count, not each contact
     count = f"{contacts.name} (count)"
@@ -280,7 +280,7 @@ def test_ligand_interactions_count_the_atps_contacts(kinase, qtbot, tmp_path) ->
     assert held[0] in frames.table  # a 0/1 column for each held often enough
     kinds = {table.table.cell("Kind", int(o)) for o in table.table.oids}
     assert "Metal" in kinds  # the ATP's manganese ions count, as in the Overview
-    assert not np.allclose(shown.colours, before)  # colored by occupancy
+    assert not np.allclose(shown.colors, before)  # colored by occupancy
     assert summary.table.cell("Measure", int(summary.table.oids[0])) == contacts.name
     kept.remove(contacts.key)
     assert pane.preset_measures(ctx, "nothing", LIGAND_INTERACTIONS) == []
@@ -344,7 +344,7 @@ def test_a_whole_box_run_is_measured_with_its_own_waters(window, qtbot, tmp_path
     expected = contacts.held(s, chunk.positions[::2], *halves, s.active(),
                              contacts.kinds_of("water"), water=water)  # fmt: skip
     opened = opening(window)
-    analysed(ctx, qtbot, record.key, 0.0, 2)
+    analyzed(ctx, qtbot, record.key, 0.0, 2)
     frames = opened[0].table
     assert len(frames.oids) == 2
     counts = [float(frames.cell("Halves (count)", int(o))) for o in frames.oids]
@@ -359,7 +359,7 @@ def test_water_that_would_cost_frames_is_left_out(window, qtbot, tmp_path, monke
     said: list[str] = []
     monkeypatch.setattr(run, "say", lambda _ctx, text: said.append(text))
     opened = opening(window)
-    analysed(ctx, qtbot, record.key)
+    analyzed(ctx, qtbot, record.key)
     assert len(opened[0].table.oids) == 3  # every frame, as the player reads them
     assert "structure's own waters only" in said[-1]
 
@@ -372,8 +372,8 @@ def test_the_stability_preset_gives_t3s_tables_summary_and_colors(kinase, qtbot,
     kept.put(replace(next(m for m in made if m.kind == SECONDARY), params={"color": True}))
     kept.add(Measure("", "1ATP", TORSIONS, "Backbone", (AtomSet("polymer and resi 40-60"),)))
     opened = opening(kinase)
-    before = shown.colours.copy()
-    analysed(ctx, qtbot, record.key)
+    before = shown.colors.copy()
+    analyzed(ctx, qtbot, record.key)
     frames = opened[0].table
     assert "Radius of Gyration (Å)" in frames and "SASA Protein (Å²)" in frames
     assert "Secondary Structure Helix (residues)" in frames
@@ -403,7 +403,7 @@ def test_the_stability_preset_gives_t3s_tables_summary_and_colors(kinase, qtbot,
     settled = [summary.cell(engine.SETTLED, int(o)) for o in summary.oids]
     assert any(v not in ("", None) for v in settled)
     assert len(tables["torsions"].table.oids) == 21
-    assert not np.allclose(shown.colours, before)
+    assert not np.allclose(shown.colors, before)
 
 
 def test_t3_settings_in_words_and_dialogs(kinase, tmp_path) -> None:
@@ -447,8 +447,8 @@ def test_a_pca_and_a_cross_correlation_open_their_tables_and_a_mode_plays(
     panel = pane.show_analysis(ctx, record.key, seed=False)
     assert not panel.mode_button.isEnabled()
     opened = opening(kinase)
-    before = shown.colours.copy()
-    analysed(ctx, qtbot, record.key)
+    before = shown.colors.copy()
+    analyzed(ctx, qtbot, record.key)
     by_title = {}
     for window in opened:
         names = set(window.table.column_names)
@@ -481,7 +481,7 @@ def test_a_pca_and_a_cross_correlation_open_their_tables_and_a_mode_plays(
     matrix = by_title["dccm"].table
     first = heat[1]["columns"][0]
     assert all(float(matrix.cell(first, int(o))) == pytest.approx(1.0) for o in matrix.oids)
-    assert not np.allclose(shown.colours, before)
+    assert not np.allclose(shown.colors, before)
     # Play Mode steps the first component in the models bar, and the document does not keep it
     assert modes.titles("1ATP") == ["PC1 (100.0%)", "PC2 (0.0%)"]
     assert panel.mode_button.isEnabled()
@@ -538,7 +538,7 @@ def test_two_runs_are_measured_together_with_a_run_column_and_one_pca(
     again = pane.restore_analysis(ctx, panel.state())
     assert again is panel and sorted(panel.run_keys) == sorted(keys)
     opened = opening(kinase)
-    job = run.analyse_runs(ctx, keys)
+    job = run.analyze_runs(ctx, keys)
     assert job is not None
     qtbot.waitUntil(lambda: not job.running, timeout=60_000)
     by_title = {}
@@ -648,7 +648,7 @@ def test_a_count_read_on_every_frame_finds_the_runs_own_waters(
     said: list[str] = []
     monkeypatch.setattr(run, "say", lambda _ctx, text: said.append(text))
     opened = opening(window)
-    analysed(ctx, qtbot, record.key)
+    analyzed(ctx, qtbot, record.key)
     frames = opened[0].table
     counts = [float(frames.cell("Waters (waters)", int(o))) for o in frames.oids]
     assert counts == [3.0] * len(counts) and len(counts) == 2  # every second frame
@@ -705,8 +705,8 @@ def test_with_no_table_wanted_the_viewers_part_is_kept(
     ctx.start_table = lambda _failed: None
     asked = []
     monkeypatch.setattr(viewer_host.ask, "confirm", lambda *_a, **_k: asked.append(True) and False)
-    before = shown.colours.copy()
-    job = run.analyse_runs(ctx, keys)
+    before = shown.colors.copy()
+    job = run.analyze_runs(ctx, keys)
     qtbot.waitUntil(lambda: not job.running and bool(asked), timeout=60_000)
-    assert not np.allclose(shown.colours, before) and modes.titles("1ATP")
+    assert not np.allclose(shown.colors, before) and modes.titles("1ATP")
     assert job.summary.startswith("Analyzed")

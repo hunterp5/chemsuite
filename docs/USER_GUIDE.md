@@ -110,7 +110,7 @@ Each document has its own window. From top to bottom:
   - At the left: what the current background job is doing, such as "Generating conformers…
     (120/500)" or "Calculating UMAP…", followed by "· 2 queued" or "· 1 failed" when that
     applies. Click it to see the jobs in the Log window.
-  - Next to it: the latest message, such as "Opened compounds.sdf" or "Cancelled:
+  - Next to it: the latest message, such as "Opened compounds.sdf" or "Canceled:
     Generating conformers; partial results kept". When a tool finishes, its message says what
     it did, past tense first, with the counts and the column it wrote ("Generated 1,234
     conformers for 100 rows in “Conformers”"); anything that went wrong follows a
@@ -251,7 +251,7 @@ window of its own; a window that already holds a table does not take dropped fil
 | Format | Extensions | Notes |
 |---|---|---|
 | SD file or molfile | `.sdf`, `.sd`, `.mol` | A molfile (V2000 or V3000) opens as a one-row table. Data fields become columns. A record whose structure does not parse is **kept**: its other fields still load, and the structure cell is marked invalid. Nothing in your file disappears silently. |
-| Mol2 file | `.mol2` | Tripos mol2, as docking and modelling programs write it: each molecule becomes a row with its 3D coordinates, and its name goes in a **Title** column. As with SD files, a record that does not parse is kept and marked invalid. A mol2 file without hydrogens may read with the wrong charges, since the format leaves them to be worked out from the hydrogens. |
+| Mol2 file | `.mol2` | Tripos mol2, as docking and modeling programs write it: each molecule becomes a row with its 3D coordinates, and its name goes in a **Title** column. As with SD files, a record that does not parse is kept and marked invalid. A mol2 file without hydrogens may read with the wrong charges, since the format leaves them to be worked out from the hydrogens. |
 | CSV / TSV | `.csv`, `.tsv`, `.tab`, `.txt` | A column headed SMILES, Structure, Mol, Molecule, Canonical_SMILES or Isomeric_SMILES becomes a structure column. A column whose first 20 filled cells are all reaction SMILES (such as USPTO's `rxn_smiles`) becomes a [reaction column](#reactions-in-the-table), even if its name ends in "smiles". |
 | SMILES list | `.smi`, `.smiles` | One SMILES per line, with an optional name. |
 | InChI list | `.inchi` | One InChI per line, with an optional name after a space or tab (it goes in a **Title** column). A line that does not parse is kept and marked invalid. |
@@ -394,7 +394,7 @@ one step that Undo takes back. The table's own columns, filters and panels stay 
 
 Each column has a type:
 
-| Type | Holds | Behaviour |
+| Type | Holds | Behavior |
 |---|---|---|
 | Text | Anything | Sorts alphabetically. |
 | Number | Plain numbers | Sorts numerically and can be plotted. The number of decimals shown is kept per column. |
@@ -615,7 +615,7 @@ Chemistry ▸ Reaction ▸ Perform Reaction… applies a reaction template to bu
 - **Reaction**: a named reaction, or **Custom** to write your own. The named ones are grouped:
   - **Coupling**: amide (from an acid or an acyl chloride), sulfonamide, urea, carbamate,
     ester, Suzuki-Miyaura, Buchwald-Hartwig, Sonogashira, Chan-Lam, SNAr, reductive amination,
-    N-alkylation, Williamson ether and the copper-catalysed azide-alkyne cycloaddition.
+    N-alkylation, Williamson ether and the copper-catalyzed azide-alkyne cycloaddition.
   - **Ring Formation**: Hantzsch thiazole, Paal-Knorr pyrrole, pyrazole, benzimidazole,
     1,2,4-oxadiazole, Pictet-Spengler and tetrazole from a nitrile.
   - **Multicomponent**: Ugi (four components), Passerini, Biginelli,
@@ -644,16 +644,16 @@ Chemistry ▸ Reaction ▸ Perform Reaction… applies a reaction template to bu
   opens the virtual library in a new window, one product per row with its building blocks.
   The building-block columns take the names of a named reaction's components. Up to 2,000,000
   combinations.
-- Cancelling keeps the products already made.
+- Canceling keeps the products already made.
 - A component whose building blocks cannot fill its role is reported before the run, for
   example "Nothing in Amines is a carboxylic acid".
-- Every named reaction is checked against hand-worked products, including that stereocentres
+- Every named reaction is checked against hand-worked products, including that stereocenters
   away from the reaction are kept.
 
 ### Prepare Reagents
 
 Chemistry ▸ Enumerate ▸ Prepare Reagents… turns reagents into substituents. A reagent as a
-catalogue lists it is not a substituent: an acyl chloride carries a chloride that leaves when
+catalog lists it is not a substituent: an acyl chloride carries a chloride that leaves when
 it acylates, so what joins a core is the acyl fragment. This writes that fragment with an
 attachment point, ready for [R-Groups on a Core](#r-groups-on-a-core): acetyl chloride
 `CC(=O)Cl` becomes `*C(C)=O`, which on the core `C1CCN([*:1])CC1` gives the amide
@@ -674,7 +674,7 @@ attachment point, ready for [R-Groups on a Core](#r-groups-on-a-core): acetyl ch
     `Sites Found` — to save as a reagent file and hand back to R-Groups on a Core.
   - **Columns** writes the first fragment of each row into the table, beside the reagent it
     came from.
-- **More Options ▸ Clean up** (on) strips salts and neutralises first, so a hydrochloride is
+- **More Options ▸ Clean up** (on) strips salts and neutralizes first, so a hydrochloride is
   prepared like its free base.
 - **Every matching site is prepared**, and identical fragments collapse: a symmetric diacid
   gives one fragment, an unsymmetric diol gives two. `Sites Found` counts them, which matters
@@ -682,7 +682,7 @@ attachment point, ready for [R-Groups on a Core](#r-groups-on-a-core): acetyl ch
   preparing terephthaloyl dichloride gives `*C(=O)c1ccc(C(=O)Cl)cc1`, with the second acyl
   chloride intact. Sort or filter on `Sites Found` to check those before building a library.
 - Reagents of another kind are counted in the message rather than quietly skipped, and
-  **cancelling** keeps the rows already prepared.
+  **canceling** keeps the rows already prepared.
 - When no reaction template fits the bond you want, this is the way to build the library;
   when one does, [Perform Reaction](#perform-reaction) needs no preparation step at all.
 
@@ -707,7 +707,7 @@ choose on one numbered core — the other direction from
     [Prepare Reagents](#prepare-reagents) saves — so a curated set of acyl chlorides or amines
     can be pointed at one position and reused across cores. Any file chemsuite opens will do
     (SDF, SMILES, CSV, TSV, Excel). The column holding the attachment points is the one used,
-    so a saved set's `Reagent` column is passed over in favour of its `Fragment` column,
+    so a saved set's `Reagent` column is passed over in favor of its `Fragment` column,
     whichever order they are in. The file is read when you press Enumerate, so until then the
     button says just **Enumerate** and the number of combinations is unknown.
   - **and H** also leaves the position unsubstituted, without adding `H` to the list by hand.
@@ -716,7 +716,7 @@ choose on one numbered core — the other direction from
   column holding the substituent it came from. Up to 2,000,000 combinations.
 - A substituent that cannot be read, or cannot be attached, is counted in the message rather
   than quietly skipped.
-- **Cancelling** keeps the products already made.
+- **Canceling** keeps the products already made.
 
 ### Recombine Fragments
 
@@ -742,7 +742,7 @@ so an acyl goes onto an amine or linker, never straight onto an aromatic carbon.
 - **Output** is a new window, one product per row. The message says how many candidates the
   limits and the novelty check removed. A run with tight limits gives up after examining
   50 candidates per product asked for (at least 5,000), and says so.
-- **Cancelling** keeps the products already made.
+- **Canceling** keeps the products already made.
 
 **Add Filter** on a reaction column gives a reaction card: the same query and **Find** choices
 as Reaction Search, applied as a filter together with the other cards.
@@ -784,7 +784,7 @@ C, V, A) and on the drawing's right-click menu.
 
 | Tool | Click | Drag |
 |---|---|---|
-| Select | Select an atom or bond (Shift adds; an abbreviation is selected whole). Double-click an atom to type its label; double-click a bond to select its whole fragment. | From empty canvas: box-select. From a selection: move it. Atoms dropped on other atoms merge with them, so dragging a chain end onto its start closes a ring. With two or more atoms selected, a round handle appears above them: drag it to rotate the selection about its centre (15° steps; hold Ctrl (⌘) for any angle). |
+| Select | Select an atom or bond (Shift adds; an abbreviation is selected whole). Double-click an atom to type its label; double-click a bond to select its whole fragment. | From empty canvas: box-select. From a selection: move it. Atoms dropped on other atoms merge with them, so dragging a chain end onto its start closes a ring. With two or more atoms selected, a round handle appears above them: drag it to rotate the selection about its center (15° steps; hold Ctrl (⌘) for any angle). |
 | Lasso | As Select | From empty canvas: draw a loop round the atoms to select (Shift adds). Moving and rotating work as in Select. |
 | Erase | Delete the atom or bond | Delete everything you pass over (one undo step) |
 | Single, double, triple bond | On an atom: add a bond in the free direction (chains zig-zag; alkynes and allenes stay straight). On a bond: set that order; the single-bond tool steps single → double → triple. On empty canvas: a new bond. | From an atom or empty canvas: draw a bond. It snaps to 15° steps; hold Ctrl (⌘) for any angle. Release on an atom to bond to it. |
@@ -932,7 +932,7 @@ The **R** button under the elements places R-groups, numbering each new one with
 number (R1, R2, …); clicking an existing R-group keeps its number. The **A** button places
 "any atom". Right-click an atom for the **R-Group** and **Query Atom** menus (with **Atom
 List…** and **Back to Carbon**), or type any label above in the label editor. Query atoms are
-drawn in the accent colour and carry no hydrogens of their own.
+drawn in the accent color and carry no hydrogens of their own.
 
 Molfiles write them the standard CTfile way (`R#` with `M  RGP`, `A`/`Q`/`X`/`M`, `L` with
 `M  ALS`), so ChemDraw, Marvin and Ketcher read them; SMILES writes an R-group as `[1*]` and
@@ -988,17 +988,17 @@ since their bond order is open. Molfiles write these as standard CTfile query bo
 wavy stub with its number. Molfiles write them as `M  APO` (V3000: `ATTCHPT=`).
 
 **Stereo labels.** Stereocenters show their CIP label, *(R)* or *(S)* (*(r)* / *(s)* for
-pseudo-asymmetric centres), and double bonds show *(E)* or *(Z)*. The labels come from
-RDKit's CIP labeller reading the drawing as any molfile reader would: wedges set
-stereocentres and the drawn geometry sets double bonds. Right-click the background and untick
+pseudo-asymmetric centers), and double bonds show *(E)* or *(Z)*. The labels come from
+RDKit's CIP labeler reading the drawing as any molfile reader would: wedges set
+stereocenters and the drawn geometry sets double bonds. Right-click the background and untick
 **Show Stereo Labels** to hide them all.
 
 - Right-click a stereocenter for **Stereocenter (R/S)**: choose **R** or **S** to set it, or
   untick **Show Label** to hide just that label. Switching swaps the wedges and hashes that
-  start at the atom; an undefined centre gets a new wedge, placed on a hydrogen or chain end
+  start at the atom; an undefined center gets a new wedge, placed on a hydrogen or chain end
   where possible.
 - Right-click a double bond for **Double Bond (E/Z)**: **E** or **Z** mirrors the smaller side
-  of the bond, and wedges on that side swap so its stereocentres keep their labels. Double
+  of the bond, and wedges on that side swap so its stereocenters keep their labels. Double
   bonds in rings cannot be switched this way. **Unknown (crossed bond)** marks the geometry as
   not known: the bond is drawn crossed, has no E/Z label, and molfiles mark it "either".
 
@@ -1006,22 +1006,22 @@ stereocentres and the drawn geometry sets double bonds. Right-click the backgrou
 with the reason when you point at it and a note under the drawing. It is a warning only; OK
 still works.
 
-- **Defines nothing**: the atom at its narrow end is not a stereocentre.
-- **Points the wrong way**: the stereocentre is at its wide end; the narrow end belongs there.
+- **Defines nothing**: the atom at its narrow end is not a stereocenter.
+- **Points the wrong way**: the stereocenter is at its wide end; the narrow end belongs there.
 - **Contradict each other**: the wedges at an atom (for example a wedge and a hash on opposite
   bonds) give no configuration.
 - **Ambiguous**: turning one bond slightly would change the configuration, as when the wedge
   sits between two bonds drawn in a straight line. Spread the bonds out.
 
 **Enhanced stereo.** For mixtures and unknown absolute configuration, right-click a
-stereocentre (or several selected ones) for **Enhanced Stereo**, or press Alt+E for the
-selected centres:
+stereocenter (or several selected ones) for **Enhanced Stereo**, or press Alt+E for the
+selected centers:
 
-- **Absolute (as drawn)**, the default, or **Absolute, labelled abs**;
+- **Absolute (as drawn)**, the default, or **Absolute, labeled abs**;
 - **AND Group**: a racemic mixture, this drawing and its mirror image, shown `&1`, `&2` …;
 - **OR Group**: one of this drawing or its mirror image, not known which, shown `or1` …
 
-Centres in the same group change together. The group shows after the R/S label, e.g.
+Centers in the same group change together. The group shows after the R/S label, e.g.
 *(R) &1*. A drawing with groups is saved as a V3000 molfile, which ChemDraw, Marvin and
 Ketcher read; CXSMILES such as `C[C@H](N)O |&1:1|` pastes in with its groups.
 
@@ -1029,7 +1029,7 @@ Ketcher read; CXSMILES such as `C[C@H](N)O |&1:1|` pastes in with its groups.
 Explicit Hydrogens**, which draws its hydrogens as H atoms, or **Hide Explicit Hydrogens**,
 which makes plain drawn hydrogens implicit again. The background menu has **Show All
 Hydrogens** and **Hide All Hydrogens**. Stereocenters keep their R/S either way, and a
-hydrogen on a wedge stays, since it defines its stereocentre. The molecule itself does not
+hydrogen on a wedge stays, since it defines its stereocenter. The molecule itself does not
 change.
 
 **Reactions.** Draw the reactants, an arrow and the products, with plus signs between the
@@ -1037,7 +1037,7 @@ molecules on each side. The sketcher sorts the drawing as Ketcher does:
 
 - molecules between two plus signs (or a plus sign and the arrow) are one component, so a salt
   drawn without a plus stays together;
-- a component left of the arrow's centre is a reactant, one to the right a product;
+- a component left of the arrow's center is a reactant, one to the right a product;
 - a component above or below the arrow, within its length, is an agent (solvent, catalyst or
   reagent).
 
@@ -1295,14 +1295,14 @@ descriptors, conformers, clustering, maps and searches.
   From there you can:
   - cancel a job;
   - remove a queued job, or move it up or down;
-  - **Remove** finished, failed or cancelled jobs from the list (select one or several, or
+  - **Remove** finished, failed or canceled jobs from the list (select one or several, or
     press Delete); **Clear Finished** removes them all;
   - copy an error;
   - **Show Messages**: the job's log messages, on the Messages tab (or double-click the job).
 
   Right-click a job for the same commands.
-- **Cancelling.** A job stops within about a tenth of a second. While it stops, the status bar
-  says "Cancelling …".
+- **Canceling.** A job stops within about a tenth of a second. While it stops, the status bar
+  says "Canceling …".
 - **Partial results.** Tools that work row by row keep what they finished when you cancel:
   - the finished rows are written to the table;
   - the message says "partial results kept";
@@ -1352,20 +1352,20 @@ drawn on white with dark axes, whatever the theme.
 
 | Plot | Shows |
 |---|---|
-| **Scatter** (Ctrl+Shift+P) | One number column against another, coloured and sized by others. |
+| **Scatter** (Ctrl+Shift+P) | One number column against another, colored and sized by others. |
 | **Line** | Points joined in X order, one line per category. Rows sharing an X value (replicates, a time point) are joined through their mean. |
 | **Histogram** | Rows per value range (numbers) or per value (text). |
 | **Bar Chart** | The mean, median, sum, minimum or maximum of a number column per group, or the row count, with optional ± SD error bars. |
 | **Box Plot** | The spread of a number column per group. |
 | **Density** | Where crowded points sit: a 2D histogram of X and Y, shaded by count. Box, lasso and click still select the rows beneath. |
-| **Radar** | Three or more number columns as spokes, each scaled to its own range (centre: lowest, rim: highest). Shows the mean of the plotted rows in grey, and each selected row (up to 12) in its own colour. |
+| **Radar** | Three or more number columns as spokes, each scaled to its own range (center: lowest, rim: highest). Shows the mean of the plotted rows in gray, and each selected row (up to 12) in its own color. |
 | **Dose-Response** | Each compound's concentration–response points and fitted curve on a log concentration axis, from a document Fit Curves wrote (its **Points (…)** column). It draws the selected compounds, up to 12 in their own colors with a legend; with none selected, the table's current row (the first 12 plotted when there is none). Points left out of a fit are hollow; an inactive compound shows its points only. Box, lasso and click select the compounds under them. Grayed out in a document without a **Points (…)** column. |
 | **Heatmap** | The plotted rows × the chosen number columns (**Columns**; Plot ▸ Heatmap starts with the first 12) as colored cells: an assay panel or a selectivity profile at a glance. Blank cells are light gray, and rows with no value in any chosen column are left out. **Cluster** orders the rows, the columns or both by hierarchical clustering (Euclidean distance; **Linkage** Average, Complete or Ward) and draws the trees beside them; blank cells take their column's mean for clustering only, and more than 5,000 rows keep the table's order. **Scaling** puts each column on its own scale before it is colored (None, the default, for columns in the same units; Z-score, Min-max or Robust otherwise). **Row labels** names the rows (up to 60 rows), and the color bar beside the plot gives the scale. Click, box and lasso select rows, which are marked at the left edge; hovering a cell shows its value. Grayed out with fewer than two number columns. |
 | **Observed vs Predicted** | A model's predictions (Y) against the measured values (X), on one range so the y = x line runs at 45°. Opened from Plot ▸ Observed vs Predicted, it picks the first **… Predicted** column, its target and its **… In Domain** column; the QSAR Models panel's **Plot** opens it on the current model. **Bands** shades ±0.5 and ±1 about y = x (log units, for a pActivity). The plot's corner gives n, R², RMSE and MAE. With an **In Domain** column as Color, the points are blue inside the applicability domain and orange outside it. Click, box and lasso select rows as on a Scatter. Grayed out without a **… Predicted** column. |
-| **3D Scatter** | Three number columns in a cube you can turn, coloured and sized by others (see below). |
-| **Constellation Plot** | The cores that analog series share, placed in chemical space: each circle is a core, sized by its compounds and coloured by their activity (see below). |
+| **3D Scatter** | Three number columns in a cube you can turn, colored and sized by others (see below). |
+| **Constellation Plot** | The cores that analog series share, placed in chemical space: each circle is a core, sized by its compounds and colored by their activity (see below). |
 | **Chemical Space Network** | Compounds joined to those they resemble, or form a matched pair with; each cluster laid out by force (see below). For hundreds to a few thousand compounds. |
-| **TMAP** | A tree of nearest neighbours: each compound sits on a branch beside its closest relatives (see below). For sets of up to hundreds of thousands. |
+| **TMAP** | A tree of nearest neighbors: each compound sits on a branch beside its closest relatives (see below). For sets of up to hundreds of thousands. |
 | **GTM Landscape** | A trained Generative Topographic Map: a column's landscape over the map, with each compound at its place (see [Generative Topographic Map](#generative-topographic-map)). |
 | **3D Landscape** | An activity landscape: a smooth surface of one column (the height, e.g. pIC50) over two others, usually a chemical-space map, with the compounds standing on it (see below). |
 | **Activity Cliffs** | Similar pairs of compounds with very different activity: a SAS map of similarity against activity difference, colored by SALI, that switches to a table of the pairs drawn side by side (see below). |
@@ -1402,7 +1402,7 @@ takes Color, Density also takes Bins).
 | Plot | Switch to any 2D kind | | |
 | X | Number column | Number or text column | **Group by** (an optional text column) |
 | Y | Number column | — | **Values** (a number column) |
-| Color | Number (gradient) or text (one colour per category) | — | — |
+| Color | Number (gradient) or text (one color per category) | — | — |
 | Size | Number column | — | — |
 | Bins | — | Number of bins, or Auto | — |
 | Curve | — | Overlay a Normal or Log-normal fit | — |
@@ -1432,18 +1432,18 @@ are fixed.
 - Switching a log axis on or off fits the view to the data again. The choice is saved with the
   plot.
 
-**Colours and sizes.** These rows appear only where they apply:
+**Colors and sizes.** These rows appear only where they apply:
 
 | Setting | Shown | What it does |
 |---|---|---|
-| Colors | Color is a number column; always on Density and 3D Landscape | The colour map the values run through: Viridis (the default), Plasma, Inferno, Magma, Cividis, Turbo, Rainbow, Jet, Red–Yellow, Blue–Red or Greys. **Reverse** runs it from high to low. |
-| Color range | Color is a number column | The values at the two ends of the colour map. Values beyond an end take that end's colour. A box left empty (**Auto**) follows the data. |
+| Colors | Color is a number column; always on Density and 3D Landscape | The color map the values run through: Viridis (the default), Plasma, Inferno, Magma, Cividis, Turbo, Rainbow, Jet, Red–Yellow, Blue–Red or Grays. **Reverse** runs it from high to low. |
+| Color range | Color is a number column | The values at the two ends of the color map. Values beyond an end take that end's color. A box left empty (**Auto**) follows the data. |
 | Size range | Size is a number column | The values given the smallest and the largest point. Values beyond an end take that end's size. A box left empty (**Auto**) follows the data. |
 | Point size | Size is a number column | The smallest and largest point, in pixels (1–60; 4 and 18 to start). |
 
 Each setting applies to Scatter, Line, 3D Scatter, Chemical Space Network and TMAP points
 (Line takes no Size), and to the cores of a
-Constellation Plot (where **Compounds** takes the place of Size range). The colour map also
+Constellation Plot (where **Compounds** takes the place of Size range). The color map also
 applies to the Density counts and the 3D Landscape heights. A range end that is not a number goes back to
 Auto. These settings are saved with the plot.
 
@@ -1472,7 +1472,7 @@ popup:
 | Setting | Choices |
 |---|---|
 | Point cards | **On Hover** (the default): a card follows the mouse. **On Hover and Selected**: as well, each selected point keeps a card beside it. **Selected Points Only**: only the kept cards. **Off**. |
-| Show | **Structure** (the drawing), **Label** (the row's first text column, such as its ID) and **Values** (the plotted columns: X, Y, colour and size). |
+| Show | **Structure** (the drawing), **Label** (the row's first text column, such as its ID) and **Values** (the plotted columns: X, Y, color and size). |
 | More columns | Tick any other columns to show on the cards. |
 | Drawing size | The largest drawing: Small, Medium or Large. A smaller molecule gets a smaller card, drawn at the normal bond length so it stays sharp. |
 
@@ -1519,7 +1519,7 @@ points, only for the selected ones).
 **Plot ▸ 3D Landscape** is an activity landscape (Peltason and Bajorath, 2007). Set **X** and
 **Y** to the plane, usually the two columns of a Dimensionality Reduction map, and **Height** to the
 activity. The surface at each point of a grid is the weighted mean of the compounds near it,
-coloured by height; where no compound is near, the surface is left open rather than made up.
+colored by height; where no compound is near, the surface is left open rather than made up.
 Smooth plateaus are regions where structure changes alter activity little; sharp peaks
 beside valleys are activity cliffs. **Grid** sets the cells along each side (Auto picks from
 the number of compounds). The compounds stand on the surface and select as on any plot.
@@ -1552,10 +1552,10 @@ The 3D plots use the same toolbar as the 2D ones:
 - **The plot.** Each circle is a core shared by at least **Min compounds** compounds. Of cores
   that hold exactly the same compounds, only the largest is shown. Circles are placed by the
   cores' Morgan fingerprints (radius 2) on a t-SNE map, so similar cores sit together. A
-  circle's size is its number of compounds. Grey lines join cores that share a compound.
+  circle's size is its number of compounds. Gray lines join cores that share a compound.
 - **Color.** Choose a number column and a **Summary** (Mean, Median, Minimum, Maximum or
-  Count) to colour each core by its compounds' values. A core whose compounds have no value
-  is grey. The Mean of a column of 0 and 1 is the share of actives.
+  Count) to color each core by its compounds' values. A core whose compounds have no value
+  is gray. The Mean of a column of 0 and 1 is the share of actives.
 
 | Setting | What it does |
 |---|---|
@@ -1566,7 +1566,7 @@ The 3D plots use the same toolbar as the 2D ones:
 | Series labels | Writes each series' number beside its largest core (up to 400 cores). |
 
 - Cores are found in the background for the rows the table shows. A new plot opens once they
-  are ready, with the job in the status bar meanwhile (cancelling it opens no plot); afterwards
+  are ready, with the job in the status bar meanwhile (canceling it opens no plot); afterwards
   the plot says "Finding cores…" while they are found again. Each structure's cores are
   remembered, so changing a filter or Min compounds only regroups and maps them again.
 - Click a core, or box or lasso several, to select their compounds' rows. A core holding a
@@ -1616,13 +1616,13 @@ that are alike (Maggiora and Bajorath, *J. Comput.-Aided Mol. Des.* 2014, 28, 79
 ### TMAP
 
 **Plot ▸ Chemical Space ▸ TMAP** lays a large set out as a tree (Probst and Reymond, *J. Cheminf.*
-2020, 12, 12). Each compound is joined to its most similar compounds (**Neighbours**, by the
+2020, 12, 12). Each compound is joined to its most similar compounds (**Neighbors**, by the
 **Fingerprint**); the tree keeps the shortest of those links that join every compound once, and is
 laid out so that each compound sits on a branch beside its closest relatives. Series show as
 branches; distances between far branches mean little.
 
 - **ECFP4** (the default) compares Morgan fingerprints, radius 2, by Tanimoto, as the
-  similarity tools do. Up to 10,000 compounds the neighbours are exact. Larger sets find them
+  similarity tools do. Up to 10,000 compounds the neighbors are exact. Larger sets find them
   with MinHash and a forest of sorted prefixes, as TMAP does, then check them with the exact
   similarity: about nine in ten of the true ten nearest are found. 50,000 compounds take about
   12 seconds, 250,000 about a minute (and about 1.2 GB of memory).
@@ -1632,20 +1632,20 @@ branches; distances between far branches mean little.
   on, an estimate of the overlap of their substructures. Its values go straight into the
   forest at every size. Working out MHFP6 is much slower than ECFP4: about a minute for 50,000
   compounds and four for 250,000.
-- If some compounds share no neighbour with the rest, there are several trees, placed side by
+- If some compounds share no neighbor with the rest, there are several trees, placed side by
   side.
 
 | Setting | What it does |
 |---|---|
 | Structure | The structure column. |
-| Neighbours | How many most similar compounds each is first joined to (10 to start). |
+| Neighbors | How many most similar compounds each is first joined to (10 to start). |
 | Fingerprint | **ECFP4** or **MHFP6**: what makes compounds neighbors. |
 
 Both plots:
 
 - are built in the background for the rows the table shows, and are built again when a filter
   changes. A new plot opens once it is built, with the job in the status bar meanwhile
-  (cancelling it opens no plot); afterwards the plot says "Finding neighbors…" while it is
+  (canceling it opens no plot); afterwards the plot says "Finding neighbors…" while it is
   built again;
 - select rows as a scatter plot does (click, box, lasso), and the table scrolls to them; hover
   shows the row's card and how many edges it has;
@@ -1793,7 +1793,7 @@ existing column is never replaced: calculating MW again adds "MW (2)".
   basic pKa were 2.
 - **SAScore** is the synthetic accessibility score of Ertl and Schuffenhauer (2009): 1 (easy
   to make) to 10 (very hard), from how common the molecule's fragments are in known compounds
-  and a penalty for size, stereocentres, macrocycles and unusual ring fusions. Most drug-like
+  and a penalty for size, stereocenters, macrocycles and unusual ring fusions. Most drug-like
   compounds score 2-4.
 - **3D shape descriptors** use a 3D structure when the cell has conformers, with all its
   hydrogens: they carry mass, and without them PMI and PBF can be a tenth to over half too
@@ -1818,7 +1818,7 @@ existing column is never replaced: calculating MW again adds "MW (2)".
   **Strict Generic Scaffold** (the cyclic skeleton) makes that carbon-only with single bonds:
   unlike the Generic Scaffold, which turns a ring C=O into a methyl branch, it groups
   cyclohexanone with cyclohexane. A compound with no ring has a blank scaffold.
-- **Cancelling** keeps the rows already calculated.
+- **Canceling** keeps the rows already calculated.
 
 ### Structural Alerts
 
@@ -1852,7 +1852,7 @@ a text column naming them, separated by "; ".
 - **Matching** is on the structure as drawn, without explicit hydrogens, so a structure read
   from a file or made 3D gives what the same compound's flat cell gives. Blanks and structures
   that cannot be read are left blank, not zero.
-- **Cancelling** keeps the rows already matched.
+- **Canceling** keeps the rows already matched.
 
 ### Predict pKa
 
@@ -1902,7 +1902,7 @@ bases) its error is RMSE 0.81 pKa units.
   - Because only the neutral form is assumed to partition, cLogD of zwitterions and of
     strong acids and bases comes out far lower than measured.
   - Treat the values as screening estimates, not measurements.
-- **Cancelling** keeps the rows already predicted.
+- **Canceling** keeps the rows already predicted.
 
 ### Sites of Metabolism
 
@@ -1968,7 +1968,7 @@ scores a molecule in about a millisecond.
 - **One molecule at a time, every atom:** the Browser's
   [Sites of Metabolism overlay](#sites-of-metabolism-in-the-browser) scores the row you are
   looking at and lists all of its atoms for any isoform, without a run and without columns.
-- **Cancelling** keeps the rows already found.
+- **Canceling** keeps the rows already found.
 
 ### Standardize
 
@@ -1986,9 +1986,9 @@ order of the ChEMBL structure pipeline and RDKit's MolStandardize:
 | Protonate at pH | Off | The most populated protonation state at the pH (default 7.4), from chemsuite pKa (see [Predict pKa](#predict-pka) and its limits). It is never a carbanion. Kept counter-ions stay as they are. Without the model, Standardize cannot run with this step on. |
 | Form salt | Off | Adds the counter-ion you pick and balances the charge. Runs last, so leaving **Strip salts** on switches one salt for another. |
 
-- **Stereo** is never invented or lost. Each step keeps drawn stereocentres and double-bond
+- **Stereo** is never invented or lost. Each step keeps drawn stereocenters and double-bond
   geometry. Over the 3,024 FDA-approved structures, with every step on, no drawn stereo was
-  lost. Undefined stereocentres and double bonds are listed in the notes, so you can
+  lost. Undefined stereocenters and double bonds are listed in the notes, so you can
   enumerate or fix them before docking.
 - **Output.**
   - **Write to.** **New Column** (the default) writes a new structure column named in
@@ -1997,8 +1997,8 @@ order of the ChEMBL structure pipeline and RDKit's MolStandardize:
     **Source** overwrites the structures in the source column; a row that cannot be
     standardized keeps its structure.
   - A **Standardization Notes** column is always written (replaced on a rerun). It says what
-    changed in each row, for example "salts stripped; neutralised; protonated at pH 7.4; net
-    charge +1; 1 undefined stereocentre".
+    changed in each row, for example "salts stripped; neutralized; protonated at pH 7.4; net
+    charge +1; 1 undefined stereocenter".
   - A **Salts** column is written whenever **Strip salts** removed something, holding the
     fragments it took (`Cl`, `[Na+]`), so a counter-ion is recorded rather than lost. Rows
     that had nothing stripped are blank, and the column is left out when no row had a salt.
@@ -2021,7 +2021,7 @@ order of the ChEMBL structure pipeline and RDKit's MolStandardize:
     hydrochloride salt".
 - **Next steps.** For docking, follow with [Generate Conformers](#generate-conformers) for 3D
   coordinates. Standardized structures carry no explicit hydrogens; docking programs add them.
-- **Cancelling** keeps the rows already standardized.
+- **Canceling** keeps the rows already standardized.
 
 ### Generate Conformers
 
@@ -2078,7 +2078,7 @@ order of the ChEMBL structure pipeline and RDKit's MolStandardize:
     earlier version of chemsuite, or read from a file, have none either; generate them again
     to get them. Standardize and Predict pKa drop the energies of a structure they change.
   - Running again writes a new column ("Conformers (2)"); earlier conformers are kept.
-- **Cancelling** keeps the molecules already done.
+- **Canceling** keeps the molecules already done.
 - A structure ETKDG cannot embed, or not within a minute (it tries twice: from its own
   geometry, then from random coordinates), gets no conformers; the message at the end says
   how many structures could not be embedded.
@@ -2177,7 +2177,7 @@ them in the [Browser](#browser).
   is fitted on the heavy atoms (or every atom). A structure superposed onto a reference before
   keeps its link to it. **Write to** works as above: a row with no 3D structure is left blank
   in a new column, and as it was in Source.
-- **Cancelling** keeps the rows already done.
+- **Canceling** keeps the rows already done.
 
 ### Torsion Strain
 
@@ -2207,7 +2207,7 @@ conformers with torsions crystal structures almost never show.
 - The grades, the statistics and their limits are those of the Browser's torsion mode: see
   [Torsions in the Browser](#torsions-in-the-browser).
 - It grades about a thousand molecules a second.
-- **Cancelling** keeps the rows already done.
+- **Canceling** keeps the rows already done.
 
 ### Fix Bad Torsions
 
@@ -2237,7 +2237,7 @@ no atom is added or removed, so a fixed structure keeps the row's atom numbering
   small-molecule crystals, so a fix is a structure worth looking at, not a better answer than
   a conformer generator's or a docking program's. Nothing checks that a fixed pose still fits
   its protein.
-- **Cancelling** keeps the rows already done.
+- **Canceling** keeps the rows already done.
 
 ### Browser
 
@@ -2292,7 +2292,7 @@ the group instead (*and1*, *or1*); undefined centers have no label.
 - **Style:** Ball and Stick, Stick, Spacefill or Wire. In Stick and Wire an atom at the end of a
   double or triple bond (a carbonyl O, a nitrile N) is the bond's rounded ends, with no ball
   between them. **Hydrogens:** All, Polar (on atoms
-  other than carbon) or None. **Color:** by element, or each conformer's carbons in a colour of
+  other than carbon) or None. **Color:** by element, or each conformer's carbons in a color of
   its own (with Overlay Rows, each row's). These options show in the options menu in 3D.
 - **Conformers:** for a row with several, ‹ and › in the panel's header (or ↑ and ↓) step
   through them; the counter shows which one, and its ΔE above the lowest when the conformers
@@ -2329,7 +2329,7 @@ the group instead (*and1*, *or1*); undefined centers have no label.
   conformer shown against crystal structures and colors it on the structure. See
   [Torsions in the Browser](#torsions-in-the-browser) below.
 - **Each row browsed to** is turned square on (its longest direction along the panel's longer
-  side), centred and fitted to the panel, and it stays fitted as the panel is resized until you
+  side), centered and fitted to the panel, and it stays fitted as the panel is resized until you
   turn, move or zoom it. Stepping through conformers keeps the view, so they can be compared.
 - **Reset View** turns the molecule square on and fits it again.
 
@@ -2652,7 +2652,7 @@ ligands or poses to it or a trajectory analysis's results, offers to start one.
 - **Simulation:** **Dock…** and **Rescore Poses…** (below), **Build System…**, **Restraints** and **Simulate…**, then the **Systems** and
   **Simulations** made (below).
 - **View:** **Frame Selection** (F), **Center Selection** (no zoom), **Reset View**, **Background ▸** (black at first, or the
-  theme's, white or grey; labels turn light on a dark background), **Orthographic** (parallel
+  theme's, white or gray; labels turn light on a dark background), **Orthographic** (parallel
   projection: no perspective, so sizes compare across depth), **Depth Cue** (fade what lies
   further back; off draws everything fully), **Panels ▸**, **Show Table** (brings the
   table forward) and **Full Screen**. Background, projection and depth cue are saved with the
@@ -2677,7 +2677,7 @@ ligands or poses to it or a trajectory analysis's results, offers to start one.
 than enlarging the screen: give the width in pixels, centimeters or inches with a resolution
 (300 dpi to start; it is also written into the file), and the height follows, as the picture
 keeps the view's shape so labels and measurements land where they are on screen. **See-through
-background** leaves the background out (PNG and TIFF) for a coloured slide. PNG, TIFF and JPEG;
+background** leaves the background out (PNG and TIFF) for a colored slide. PNG, TIFF and JPEG;
 at most 12,000 pixels a side. Edges are smoothed at every size; the largest pictures get a
 little less smoothing. The lines of a mesh surface or density are always one pixel wide, so
 they look finer the larger the picture. For a paper, a white background with Depth Cue off and
@@ -2690,13 +2690,13 @@ chemical component dictionary when needed), and a ligand whose bond orders had t
 marked ⚠ in the structures list. Ligands become table rows only when you ask:
 
 - **Ligand ▸ Ligands to Table** adds a row for each ligand of every protein that has none in
-  the table yet. Cofactors (ATP, NAD, FAD, haem, SAM…) get a row only when they are the
+  the table yet. Cofactors (ATP, NAD, FAD, heme, SAM…) get a row only when they are the
   protein's only ligand.
 - **Ligand ▸ Interactions to Table**: for each ligand row (the selected rows, or all), how many
   hydrogen bonds, salt bridges, π-stacking, cation–π, hydrophobic, halogen-bond, metal and
   water-bridge contacts its ligand makes, and how many clashes, one number column each, and a
   **Contacts** column naming the residues and how (`MET793 HB; LEU788 X`, a clash `CL`). With no ligand rows yet, it adds them
-  first. A row's own pose is used when it has one. It runs in the job queue; cancelling it
+  first. A row's own pose is used when it has one. It runs in the job queue; canceling it
   keeps the rows finished, and running it again updates the same columns.
 
 | Column | What it holds |
@@ -2842,7 +2842,7 @@ aligned.
     pocket skin opens with each as a row of the list, looking as it did.
 - **Interactions** draws dashed lines from the ligands (or the selection) to what they touch:
   hydrogen bonds (blue), salt bridges (magenta), π-stacking (green), cation–π (orange),
-  hydrophobic contacts (grey), halogen bonds (cyan), metal contacts (light gold), water bridges
+  hydrophobic contacts (gray), halogen bonds (cyan), metal contacts (light gold), water bridges
   (light blue) and clashes (red, on wider dashes: the one kind that is a warning). π-stacking and cation–π lines run to the ring's center; a hydrophobic contact
   runs between the two closest carbons, one line per pair of residues, and none for two
   residues already π-stacked (the stack is their contact, drawn once). **A charged pair that is
@@ -2950,7 +2950,7 @@ aligned.
 - **Editing** (the Edit menu, or **Edit Selection ▸** in the right-click menu) changes the
   protein itself; each edit is one step that the viewer's Undo takes back, and is
   saved with the session. Everything else about the atoms that stay (how they are shown,
-  coloured, selected, labelled or measured) stays as it was.
+  colored, selected, labeled or measured) stays as it was.
   - **Delete** (Delete or Backspace, here and in the Sequence window) removes the selected
     atoms; an atom goes with its alternate locations. To delete some waters and keep the rest,
     pick them out in the Waters row of the Sequence window (Ctrl/⌘-click adds one at a time)
@@ -2967,7 +2967,7 @@ aligned.
     renumbered, those rows follow in the same step.
 - **Models.** A file with several models (an NMR ensemble) gets a bar under the view: step
   with the arrows or `[` and `]`, type a model's number, drag the slider, or press Play to loop
-  through them. The selection, colours and measurements stay as the atoms move. When several
+  through them. The selection, colors and measurements stay as the atoms move. When several
   shown proteins have models, the list at its left picks which one the bar steps. The model
   shown is saved with the session. The same bar plays an MD run's frames (see
   [Simulate](#simulate)).
@@ -3086,11 +3086,11 @@ X-ray maps cannot tell an Asn's oxygen from its nitrogen, so these are worked ou
 - **pH** decides which form each acid, base and ligand takes.
 - **Waters:** keep them all, only those near a ligand (within 5 Å, or **More Options ▸ Water
   Distance**), or none. Every water kept gets
-  its two hydrogens: with Optimise on, those within 5 Å of a ligand are oriented together with
+  its two hydrogens: with Optimize on, those within 5 Å of a ligand are oriented together with
   the other choices; the rest are turned one at a time towards the N and O around them.
 - **Repair** builds side-chain atoms and terminal oxygens the file is missing, from the
   component templates, turning each rebuilt side chain (in 30° steps about its first two
-  bonds) to where it crowds its neighbours least. Where the file stops short of the deposited
+  bonds) to where it crowds its neighbors least. Where the file stops short of the deposited
   sequence, the ends are capped rather than left as charged termini: an **ACE** cap before the
   residue that resumes, an **NME** cap after the one that stops, as a force field needs. This
   holds at a gap inside a chain and at a chain end the sequence goes on beyond (an OXT is built
@@ -3098,7 +3098,7 @@ X-ray maps cannot tell an Asn's oxygen from its nitrogen, so these are worked ou
   with the ligand and the distance: the residues missing there are often the loop that closes
   over the ligand, and a pocket left open moves in a simulation. A residue missing on its own
   is **built** instead (its
-  backbone from its neighbours, its side chain from its template), since two caps would meet
+  backbone from its neighbors, its side chain from its template), since two caps would meet
   where it is. A **missing loop** of 2 to 8 residues (More Options ▸ Longest Loop) is built
   too: its backbone is closed onto both ends with allowed angles and kept clear of the rest of
   the protein, and its side chains come from their templates. The report has one ⚠ line per
@@ -3131,7 +3131,7 @@ X-ray maps cannot tell an Asn's oxygen from its nitrogen, so these are worked ou
   phosphate (charge −2), their form at neutral pH. A protein prepared before chemsuite did
   this has a neutral phosphate, which Minimize cannot take, and preparing it again keeps it
   (Prepare keeps the hydrogens a residue already has): prepare the original structure again.
-- **Optimise** chooses each Asn/Gln flip, each His tautomer (HID, HIE or HIP) and each
+- **Optimize** chooses each Asn/Gln flip, each His tautomer (HID, HIE or HIP) and each
   hydroxyl, thiol and amine orientation by the hydrogen bonds they make, the choices solved
   together rather than one at a time.
 - **Ligand forms** (on by default, More Options ▸ Ligand Forms) let each ligand take another
@@ -3162,18 +3162,18 @@ without it, and each has its explanation in its tooltip:
 | **Lone Residues** | on | Builds a residue missing on its own. Off: the ends either side are capped instead. |
 | **Longest Loop** | 8 residues | Builds each gap in the sequence up to this long (up to 12). Off: every gap longer than one residue is capped. |
 | **Cap Ends** | on | Puts ACE/NME caps on the cut ends. Off: the ends are left as the file has them. |
-| **Alternate Locations** | Most Occupied | Which location an atom modelled more than once keeps: the most occupied, or the first letter. |
+| **Alternate Locations** | Most Occupied | Which location an atom modeled more than once keeps: the most occupied, or the first letter. |
 | **Water Distance** | 5 Å | How near a ligand a water must be, with Waters ▸ Near Ligands. |
 | **Water B-factor Limit** | Off | Drops waters whose B-factor is above it. A water kept by hand in Inspect stays. |
 | **Keep Additives** | off | Keeps the crystallization additives. Off: each is removed and named in the report. |
 | **Orient Waters** | on | Turns the waters near ligands with the rest of the hydrogen-bond network. |
-| **Ligand Forms** | on | Lets a ligand take another protomer or tautomer when its pocket favours it. Off: as drawn. |
+| **Ligand Forms** | on | Lets a ligand take another protomer or tautomer when its pocket favors it. Off: as drawn. |
 | **His** | Auto | Gives every His one tautomer (HID, HIE or HIP) instead of choosing each. A His bound to a metal keeps its own. |
 | **Flips** | on | Lets Asn, Gln and His flip. Off: they keep the file's orientation. |
 | **⚠ Threshold** | 1 kcal/mol | A choice whose next best is closer than this is marked ⚠, in the report and in Inspect alike. |
 
 The repair settings apply only with **Repair** on. His, Flips, the threshold, Titrate,
-Orient Waters and Ligand Forms apply only with **Optimise** on. When a setting is changed from
+Orient Waters and Ligand Forms apply only with **Optimize** on. When a setting is changed from
 its default, the report's **Settings** line, under the pH and net charge, names it, so the
 report says how the structure was made.
 
@@ -3181,12 +3181,12 @@ report says how the structure was made.
 protein can be prepared, or the same one prepared again with a setting changed, without
 reopening Prepare…. The choice is remembered until chemsuite closes.
 
-The work runs in the background and can be cancelled. What comes back replaces the protein in
+The work runs in the background and can be canceled. What comes back replaces the protein in
 **one** step: Undo (Ctrl+Z, in the viewer) puts the structure back as it was.
-Everything else about the protein — how it is shown, coloured, selected and labelled — stays.
+Everything else about the protein — how it is shown, colored, selected and labeled — stays.
 
 The **report** opens beside the structure in the viewer's window: one line per thing found or decided: alternate
-locations, chain breaks, gaps and chain ends not modelled, residues built, caps, missing atoms,
+locations, chain breaks, gaps and chain ends not modeled, residues built, caps, missing atoms,
 covalent links, disulfides and metal sites, each flip, His state and uncommon protonation
 state. A line marked ⚠ is worth your eye: a chain break or gap, a residue built from nothing,
 a residue with no template, an ion of unknown charge, or a choice whose next best was nearly as
@@ -3215,10 +3215,10 @@ in the **Inspect** panel beside the structure, for you to go through first. The 
 line gives the pH.
 
 - **Issues** are what the file is missing or carries twice, grouped by kind: alternate
-  locations, missing atoms, chain breaks, gaps in the sequence, chain ends not modelled,
+  locations, missing atoms, chain breaks, gaps in the sequence, chain ends not modeled,
   residues built, caps, residues with no template, covalent links, disulfides and metal
   sites. A missing side chain has a box: untick it and it
-  is left as the file has it, a gap rather than a modelled guess. A gap that Prepare builds (a
+  is left as the file has it, a gap rather than a modeled guess. A gap that Prepare builds (a
   lone residue or a loop) has one too: untick it and the gap is capped instead. It keeps its
   box, so you can tick it again. The others are there to be seen.
 - **Choices** are every decision, grouped by kind: alternate locations, amide flips, His
@@ -3231,7 +3231,7 @@ line gives the pH.
   **Pocket** or **All** to choose them.
 - **Alternate locations** has a line for each residue the file models more than once, with
   the location kept (the highest occupancy, as Prepare… keeps); choose another letter to keep
-  that one instead. Each letter is listed with its mean occupancy. Two residues modelled at
+  that one instead. Each letter is listed with its mean occupancy. Two residues modeled at
   one place make one line, under the first, each letter naming the residue it keeps, so the
   prepared protein has one residue there. With **Repair** off the
   file's locations are left as they are, so there are no such lines.
@@ -3242,7 +3242,7 @@ line gives the pH.
   and a hydroxyl with nothing to bind to are never flagged (any answer is as good).
 - Click a line to select its residue and zoom onto it, as in the report.
 - **Re-survey** solves again with your choices held. Choices are not independent — the
-  hydrogen-bond network couples neighbouring sites — so holding one flip can change what the
+  hydrogen-bond network couples neighboring sites — so holding one flip can change what the
   residues around it should do, and this shows you before anything is applied.
 - **Apply** prepares the structure as reviewed, in **one** undoable step, and the review
   becomes the protein's preparation report, led by what you decided by hand ("Left as in the
@@ -3257,7 +3257,7 @@ and number, so an edit elsewhere in the structure in the meantime does not move 
 ### Minimize
 
 A prepared structure can be relaxed in [OpenMM](https://openmm.org), so that hydrogens, rebuilt
-side chains and flipped groups settle against their neighbours while the deposited atoms stay
+side chains and flipped groups settle against their neighbors while the deposited atoms stay
 near where the file put them. OpenMM must be set up first (see
 [Setting up OpenMM](#setting-up-openmm)); until it is, Minimize is grayed out and says why.
 
@@ -3854,7 +3854,7 @@ is turned away with a line pointing at **Structure ▸ Prepare…**.
   pose reaches the table. A ligand with no structure at all is skipped, and the run says how
   many rows, lines or records that was.
 
-  **3D coordinates are recognised wherever they come from** — an SD record, a mol2 or XYZ file,
+  **3D coordinates are recognized wherever they come from** — an SD record, a mol2 or XYZ file,
   a pose, a cell the [Conformers](#generate-conformers) tool filled — and that ligand is docked
   as it stands. A ligand that carries none (a SMILES, a flat drawing, a 2D file) is built in 3D
   by chemsuite first, never handed to Vina flat: Vina searches the rotatable bonds but it does
@@ -3872,7 +3872,7 @@ is turned away with a line pointing at **Structure ▸ Prepare…**.
   such as a saturated ring's pucker: a run costs its ligands times this number.
 - **Box ▸ Around** is where the search box comes from: the **Active Ligand** in the viewer,
   the **Selection** there, the **Whole Protein**, or **Typed** numbers of your own.
-  **Padding** is the room left around those atoms. The centre and size are shown either way,
+  **Padding** is the room left around those atoms. The center and size are shown either way,
   in ångströms.
 - **Flexible Side Chains** are the side chains Vina may turn while it docks, by residue
   (`A/MET 790`), which you can type or fill in. **Selection** takes the side chains of what is
@@ -3919,7 +3919,7 @@ is turned away with a line pointing at **Structure ▸ Prepare…**.
   Where a ligand was docked as several conformers, its **RMSD l.b.** and **RMSD u.b.** are
   each within the run of the conformer that pose came from, since that is what Vina reports.
 
-The run is a background job with progress, and cancelling keeps the ligands that already
+The run is a background job with progress, and canceling keeps the ligands that already
 finished. Its ligands are docked beside each other, one per hardware thread but one, each in a
 single-threaded Vina of its own — fewer on a machine short of memory, since Vina's search grid
 over a pocket takes about half a gigabyte.
@@ -3940,7 +3940,7 @@ source **Ligands from** chose, and builds its ligands exactly as a run inside ch
 3D as it stands, one file a conformer and at most **Method ▸ Conformers** of them a ligand,
 that many built for a ligand that holds none, and the **Control** ligand if one is chosen. With this folder the docking can be done entirely outside chemsuite.
 
-Every run is kept, numbered in the order it was made and labelled with how it was scored
+Every run is kept, numbered in the order it was made and labeled with how it was scored
 ("Run 2 · Rescored (vinardo)", "Run 3 · Docked (vina, flexible)"), so a new run never
 overwrites an earlier one. The **Poses**
 panel shows one protein's runs, one at a time: the list at its top chooses which, newest
@@ -3970,7 +3970,7 @@ too to score a pose moved by hand in the sketcher.
 evaluates a force field (Amber's GBn2 implicit solvent) over the whole complex, in the same
 OpenMM environment minimization and dynamics use, so **Prepare** the protein first — until it
 is prepared, and until OpenMM is set up under the viewer's **Settings ▸ External**, the choice is
-greyed out with the reason as its tooltip. It scores poses kept with the protein, not a table
+grayed out with the reason as its tooltip. It scores poses kept with the protein, not a table
 column, and it costs seconds a pose rather than milliseconds. What it reports is an
 **MM/GBSA ΔE** — the column, the clipboard and the table column are all named that, never
 "Affinity" and never ΔG: there is **no entropy term** in it, so it ranks poses and does not
@@ -4460,13 +4460,13 @@ environment:
    fetches AiZynthFinder's public USPTO policies, ring-breaker policy, filter and the ZINC stock
    (about 1.5 GB, from Zenodo and figshare) in the background (follow it in the Log window's Jobs tab), writes
    a `config.yml` beside them, and sets the config path when it is done. Files already in the
-   folder are not fetched again, and a cancelled or interrupted download resumes where it
+   folder are not fetched again, and a canceled or interrupted download resumes where it
    stopped. A `config.yml` of your own in that folder is left alone; the new one is then
    `chemsuite_config.yml`. If you already have the data, choose your own `config.yml` with
    **Browse…** instead. Press **Test** on the config row to check it.
 
 Downloading is the only time this feature uses the network, and only to fetch these public
-files. When IT turns network use off (policy `network_allowed: false`), Download… is greyed
+files. When IT turns network use off (policy `network_allowed: false`), Download… is grayed
 out and the data has to be put in place by hand.
 
 Until both are set, Retrosynthesis says what is missing and will not run.
@@ -4499,7 +4499,7 @@ Until both are set, Retrosynthesis says what is missing and will not run.
 
   Anything else your config reports (an extra scorer, a post-processing job) gets its own
   `AiZynth …` column too.
-- **Cancelling** keeps the structures already searched.
+- **Canceling** keeps the structures already searched.
 - **The routes** go to the **Routes** pane (below), which opens with the first result.
 
 #### The Routes pane
@@ -4557,12 +4557,12 @@ always lives in a separate environment.
 3. Press **Download…** on the **REINVENT priors** row and choose a folder. chemsuite fetches
    REINVENT's published prior models (about 294 MB, from Zenodo) in the background — follow it
    in the Log window's Jobs tab — checks each file against its published checksum, and sets the
-   folder when it is done. Files already there are not fetched again, and a cancelled or
+   folder when it is done. Files already there are not fetched again, and a canceled or
    interrupted download resumes where it stopped. If you already have the priors, choose the
    folder with **Browse…** instead.
 
 Downloading is the only time this feature uses the network. When IT turns network use off
-(policy `network_allowed: false`), Download… is greyed out and the priors have to be put in
+(policy `network_allowed: false`), Download… is grayed out and the priors have to be put in
 place by hand.
 
 Until the interpreter and the prior for the chosen generator are both there, Generate says what
@@ -4610,7 +4610,7 @@ is missing and will not run.
   **Input Structure** each molecule came from and its **Tanimoto** similarity to it; R-groups
   add the **Scaffold** and the **R-groups** fitted to it; Linker adds the **Warheads** and the
   **Linker** it invented. Anything else a model reports gets its own column too.
-- **Cancelling** stops the run and keeps nothing: REINVENT writes its molecules out in one go
+- **Canceling** stops the run and keeps nothing: REINVENT writes its molecules out in one go
   when sampling finishes, so a run stopped part way leaves none. Sampling takes seconds, so
   there is little to lose.
 - Each run leaves its configuration and log in a folder of its own under chemsuite's cache, so a
@@ -4667,7 +4667,7 @@ REINVENT's interpreter and the priors under Edit ▸ Settings ▸ External — a
   such a row's curve, because chemsuite cannot compute the property to draw one. Everything
   REINVENT offers that chemsuite does not is listed with its reason in
   `chemsuite/apps/table/generate/components.py`: the external engines (DockStream, Icolos, Maize, a REST
-  server, SynthSense/CAZP), the ones whose licence the project will not take (OpenEye ROCS,
+  server, SynthSense/CAZP), the ones whose license the project will not take (OpenEye ROCS,
   QPTUNA), ChemProp, and the two that need a precedence database.
 - **Generator** is De novo by default, which optimizes from scratch; Analogs, R-groups and Linker
   each optimize around the input structures, marked up exactly as Generate wants them. A seeded
@@ -4719,7 +4719,7 @@ REINVENT's interpreter and the priors under Edit ▸ Settings ▸ External — a
   **Target NLL**) and the **Step** the molecule was generated at. Plotting Score against Step
   afterwards shows the whole run.
 - **Stopping** a campaign keeps everything up to the last finished step — the molecules and
-  REINVENT's checkpoint — unlike a cancelled Generate run.
+  REINVENT's checkpoint — unlike a canceled Generate run.
 
 ### The Campaign pane
 
@@ -5035,7 +5035,7 @@ and `substructure([Structure], "[NX3;H2]c")` counts primary anilines.
 
 Choose the rows (All, Shown or Selected; other rows stay blank), the new column's name, and
 whether to replace a column of that name. Comparisons give True / False text columns. The
-column is one undoable step. Large tables are calculated in the background; cancelling keeps
+column is one undoable step. Large tables are calculated in the background; canceling keeps
 the rows already done, except for formulas with statistics, which need every row at once.
 Formulas cannot run code, open files or reach outside the table.
 
@@ -5059,7 +5059,7 @@ Standardize is a different tool: it cleans up structures.)
   with a value (`>`, `<`, `>=`, `<=`, `~`) goes in a column of its own, "<values> (<unit>)
   Qualifier", next to the number. Rows with no number, a unit that is not read, or no
   structure to weigh are left blank; the message says how many.
-- **Cancelling** keeps the rows already done.
+- **Canceling** keeps the rows already done.
 
 ### Random Numbers
 
@@ -5199,8 +5199,8 @@ each run adds its own column and leaves the earlier ones alone.
 - The new document has the file's own columns, the score column and Nearest Reference (with
   Fuse None: each reference's columns, sorted by the first reference's).
 
-Fingerprints of the table's rows are cached, so a second search is faster. Cancelling keeps
-the rows already scored. Cancelling a file screen stops reading the file and opens the hits
+Fingerprints of the table's rows are cached, so a second search is faster. Canceling keeps
+the rows already scored. Canceling a file screen stops reading the file and opens the hits
 found so far.
 
 
@@ -5275,7 +5275,7 @@ therefore counts places, and can be lower than the number of features an importe
   that column in 3D draws the pose inside the pharmacophore (see
   the [Browser](#browser)'s **Show Reference**).
 
-Cancelling keeps the rows already screened; cancelling a file screen stops reading the file and
+Canceling keeps the rows already screened; canceling a file screen stops reading the file and
 opens the hits found so far, which are never lost and never found twice.
 
 
@@ -5288,7 +5288,7 @@ each pick is the compound farthest from all the earlier picks.
 - **Start from: Add to the selected rows** starts from the current selection, so the new picks
   complement compounds you have already chosen.
 - The picks get a rank column, and **Select: The picked rows** selects them.
-- Cancelling keeps the picks made so far. Each of them is as diverse as a full run would make
+- Canceling keeps the picks made so far. Each of them is as diverse as a full run would make
   it.
 
 ### Cluster
@@ -5384,7 +5384,7 @@ again.
     when an **Activity** column is chosen, the mean and standard deviation of those
     compounds. **Select Compounds** selects the rows holding the fragments you pick, so you
     can see what a common piece does to activity. **Copy Fragments** copies the table.
-- **Cancelling** keeps the compounds already fragmented.
+- **Canceling** keeps the compounds already fragmented.
 
 ### Central Ring
 
@@ -5397,7 +5397,7 @@ system, so there is no core to enter.
   or spiro — join it, so an indole stays whole; a ring joined only by a bond, such as
   biphenyl's second ring, becomes a substituent instead.
 - **Output.** A **Core** column with the numbered attachment points (`c1cc([*:2])ccc1[*:1]`),
-  then **R1**, **R2**… labelled as [R-Group Decomposition](#r-group-decomposition) labels
+  then **R1**, **R2**… labeled as [R-Group Decomposition](#r-group-decomposition) labels
   them (`*Cl`, `*OC`). Positions are numbered in the core's canonical rank order, so the same
   scaffold numbers them the same way every time.
 - **Each compound is decomposed on its own**, so two rows share an R number only when they
@@ -5405,7 +5405,7 @@ system, so there is no core to enter.
   series on one scaffold, use [R-Group Decomposition](#r-group-decomposition) instead.
 - A compound with no ring, or a ring system of fewer than three atoms, gets an empty core and
   no R-groups.
-- **Cancelling** keeps the compounds already decomposed.
+- **Canceling** keeps the compounds already decomposed.
 
 ### R-Group Decomposition
 
@@ -5415,12 +5415,12 @@ Chemistry ▸ Decompose ▸ R-Group Decomposition… splits a series onto a comm
   - Label attachment points `[*:1]`, `[*:2]`… to fix which position is R1, R2.
   - Without labels, RDKit numbers every open position it finds.
 - **Output.** A column per position (R1, R2…) and a match column.
-  - Substituents are labelled by SMILES with `*` at the attachment (`*Cl`, `*OC`).
+  - Substituents are labeled by SMILES with `*` at the attachment (`*Cl`, `*OC`).
   - **H** means unsubstituted.
 - **Suggest** fills in the core the selected compounds share (with fewer than two selected,
   the first rows shown).
 - **Matching: Exhaustive** is slower; use it for symmetric cores.
-- **Cancelling** keeps the rows decomposed so far, but only with a numbered core. An unnumbered
+- **Canceling** keeps the rows decomposed so far, but only with a numbered core. An unnumbered
   core must see every compound at once.
 
 ### SAR Matrix
@@ -5440,7 +5440,7 @@ Analyze ▸ SAR ▸ Free-Wilson… fits activity as a sum of one contribution pe
   substituent seen once is fitted exactly). **Higher is better** sets which way the Best
   Unmade tab ranks.
 - **Contributions** tab: each substituent's effect, both as Fujita-Ban (against a reference
-  group) and as Free-Wilson (centred).
+  group) and as Free-Wilson (centered).
 - **Best Unmade** tab: the highest-scoring combinations not yet made. Set whether higher activity
   is better, and the minimum number of occurrences a substituent needs.
 - Substituents that always occur together cannot be separated by the data. They are reported,

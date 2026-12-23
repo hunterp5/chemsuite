@@ -27,7 +27,7 @@ the whole interface and keeps ``torch`` on the far side of two process boundarie
 **Why the child is launched and not imported.** The worker's one real job is the cancel.
 ``docs/generate/phase0.md`` §5b measured that terminating ``wsl.exe`` from Windows kills the Linux
 process outright: the molecules survive but the checkpoint is lost, because the process is never
-signalled. The worker runs *inside* WSL, so it knows its child's native pid and can send it a
+signaled. The worker runs *inside* WSL, so it knows its child's native pid and can send it a
 plain SIGTERM, which §5 measured does write the checkpoint. That is why a thin wrapper exists
 instead of chemsuite running ``reinvent`` itself.
 """

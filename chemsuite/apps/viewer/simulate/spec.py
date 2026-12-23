@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""What is simulated, with which force field, and how it is minimised.
+"""What is simulated, with which force field, and how it is minimized.
 
 A :class:`SystemSpec` is the topology of a prepared complex: every atom (hydrogens included)
 with its uid, element, name and formal charge; every residue with the name of the form it is
@@ -35,7 +35,7 @@ The JSON form (:meth:`SystemSpec.to_json`) is columns of plain values, versioned
                     "charge_model": "..."}, ...]}
 
 Atom and residue references are indices into these columns. :meth:`SystemSpec.digest` names
-the topology alone (charges left out), so stored charges and minimised models can be checked
+the topology alone (charges left out), so stored charges and minimized models can be checked
 against the structure they were made for.
 """
 
@@ -57,7 +57,7 @@ PROTEIN = "protein"  # an amino acid, in an Amber form (HID, ASH, CYX…; N- or 
 CAP = "cap"  # ACE, NME
 WATER = "water"
 ION = "ion"
-MOLECULE = "molecule"  # a ligand or an additive, parameterised as a small molecule
+MOLECULE = "molecule"  # a ligand or an additive, parameterized as a small molecule
 KINDS = (PROTEIN, CAP, WATER, ION, MOLECULE)
 
 # force fields
@@ -75,7 +75,7 @@ GBN2, EXPLICIT, VACUUM = "gbn2", "explicit", "vacuum"
 #: each protein force field with the water model it was fitted with
 WATERS = {FF14SB: TIP3P, FF19SB: OPC}
 
-# what a minimisation stage lets move
+# what a minimization stage lets move
 HYDROGENS = "hydrogens"  # heavy atoms massless, so held exactly where they are
 HEAVY = "heavy atoms"  # everything, the heavy atoms held by restraints (none on those built)
 MOVING = (HYDROGENS, HEAVY)
@@ -86,7 +86,7 @@ HELD = (*RESTRAINED, "contacts")
 KCAL_PER_A2 = 418.4  # kJ/mol/nm² in one kcal/mol/Å²
 #: transition metals by atomic number (Sc–Zn, Y–Cd, Hf–Hg): dynamics holds each by its contacts,
 #: models it, or refuses it (``worker_metals``), and the contacts it holds are looked for around
-#: every one of these (``minimise.metal_contacts``)
+#: every one of these (``minimize.metal_contacts``)
 TRANSITION_METALS = frozenset([*range(21, 31), *range(39, 49), *range(72, 81)])
 #: the elements each metal model is validated for (``dynamics.METAL_MODELS``): a site of one of
 #: these, with no ligand among its contacts, is simulated when a run models metals, and every
@@ -96,7 +96,7 @@ VALIDATED_METALS: dict[str, frozenset[int]] = {}
 
 #: kJ/mol/nm: a force left above this is a run that diverged, whether it minimized or ran
 #: dynamics (a minimized system's largest force is a few thousand; see
-#: :func:`~.minimise.diverged` and :meth:`~.dynamics.MdResult.warnings`)
+#: :func:`~.minimize.diverged` and :meth:`~.dynamics.MdResult.warnings`)
 DIVERGED = 1e5
 
 
@@ -118,7 +118,7 @@ class Residue:
 
 @dataclass(frozen=True)
 class Molecule:
-    """A ligand or additive, to be parameterised as a small molecule."""
+    """A ligand or additive, to be parameterized as a small molecule."""
 
     residue: int
     molblock: str  # explicit hydrogens, the atoms in the residue's order
@@ -448,11 +448,11 @@ class ForceFieldSpec:
 
 @dataclass(frozen=True)
 class Stage:
-    """One minimisation stage: what moves, and how hard each class of deposited heavy atom is
+    """One minimization stage: what moves, and how hard each class of deposited heavy atom is
     held where it started (kJ/mol/nm², harmonic; 0 leaves it free). Heavy atoms Prepare built
     are never held: no deposited position says where they belong. *contacts* holds each
     transition metal's contacts at the distance Prepare left them (kJ/mol/nm²): a bare
-    nonbonded metal ion pulls an anion in and its neighbours with it."""
+    nonbonded metal ion pulls an anion in and its neighbors with it."""
 
     name: str
     moving: str  # one of MOVING
@@ -489,7 +489,7 @@ CONTACTS = 1000.0
 #: settle round them with the backbone, ligands and ions held firmly and side chains lightly
 #: (free side chains at a charged surface swing into each other a whole ångström). Last, the
 #: whole complex held to where it started, the ligand more loosely so it can settle in its pocket;
-#: tightened (MinimiseSpec.tighten) while the heavy atoms end further than the limit.
+#: tightened (MinimizeSpec.tighten) while the heavy atoms end further than the limit.
 STAGES = (
     Stage("Hydrogens", HYDROGENS),
     Stage("Side chains and waters", HEAVY, backbone=_kcal(10), side_chains=_kcal(1),
@@ -500,7 +500,7 @@ STAGES = (
 
 
 @dataclass(frozen=True)
-class MinimiseSpec:
+class MinimizeSpec:
     stages: tuple[Stage, ...] = field(default=STAGES)
     tolerance: float = 10.0  # kJ/mol/nm: a stage ends once the RMS force is below this
     max_iterations: int = 5000  # per stage (0: until the tolerance is met)
@@ -525,7 +525,7 @@ class MinimiseSpec:
         }  # fmt: skip
 
     @classmethod
-    def from_json(cls, saved: Any) -> MinimiseSpec:
+    def from_json(cls, saved: Any) -> MinimizeSpec:
         if not isinstance(saved, dict):
             raise SpecError("A minimization is a JSON object")
         stages = []
@@ -548,14 +548,14 @@ class MinimiseSpec:
 
 #: the restraint strengths offered, as factors on :data:`STAGES`' constants
 RESTRAINT_SCALES = (0.5, 1.0, 2.0)
-#: the solvents a minimisation is offered in (explicit solvent is for MD)
-MINIMISE_SOLVENTS = (GBN2, VACUUM)
+#: the solvents a minimization is offered in (explicit solvent is for MD)
+MINIMIZE_SOLVENTS = (GBN2, VACUUM)
 
 
 @dataclass(frozen=True)
-class MinimiseSettings:
-    """What the chemist chooses for a minimisation (Prepare's Minimise and Structure ▸
-    Minimise…): the protein force field (its water model goes with it), the solvent, how hard
+class MinimizeSettings:
+    """What the chemist chooses for a minimization (Prepare's Minimize and Structure ▸
+    Minimize…): the protein force field (its water model goes with it), the solvent, how hard
     the deposited atoms are held, the RMSD limit and the platform ("" for the fastest that
     works)."""
 
@@ -568,7 +568,7 @@ class MinimiseSettings:
     def __post_init__(self) -> None:
         if self.protein not in WATERS:
             raise SpecError(f"No protein force field '{self.protein}'")
-        if self.solvent not in MINIMISE_SOLVENTS:
+        if self.solvent not in MINIMIZE_SOLVENTS:
             raise SpecError(f"A minimization is not run in '{self.solvent}'")
         if self.restraints <= 0 or self.rmsd_limit <= 0:
             raise SpecError("Restraints and the RMSD limit are positive")
@@ -576,17 +576,17 @@ class MinimiseSettings:
     def forcefield(self) -> ForceFieldSpec:
         return replace(ForceFieldSpec.paired(self.protein), solvent=self.solvent)
 
-    def protocol(self) -> MinimiseSpec:
+    def protocol(self) -> MinimizeSpec:
         stages = tuple(
             replace(stage, contacts=stage.contacts * self.restraints,
                     **{k: v * self.restraints
                        for k, v in zip(RESTRAINED, stage.restraints(), strict=True)})
             for stage in STAGES
         )  # fmt: skip
-        return MinimiseSpec(stages=stages, rmsd_limit=self.rmsd_limit)
+        return MinimizeSpec(stages=stages, rmsd_limit=self.rmsd_limit)
 
     def problem(self, has_waters: bool) -> str:
-        """Why these settings cannot minimise a structure (with crystal waters, or not), or
+        """Why these settings cannot minimize a structure (with crystal waters, or not), or
         ``""``. OPC has a fourth site with no atom of its own, which is not placed yet."""
         if has_waters and WATERS[self.protein] == OPC:
             return f"{self.protein} uses OPC water, which chemsuite does not place yet: " \
@@ -598,7 +598,7 @@ class MinimiseSettings:
                 "rmsd_limit": self.rmsd_limit, "platform": self.platform}  # fmt: skip
 
     @classmethod
-    def from_json(cls, saved: Any) -> MinimiseSettings:
+    def from_json(cls, saved: Any) -> MinimizeSettings:
         """The settings *saved* holds; anything missing or not understood takes its default
         (settings remembered by an older chemsuite)."""
         d = cls()
@@ -611,7 +611,7 @@ class MinimiseSettings:
         platform = saved.get("platform")
         return cls(
             protein if protein in WATERS else d.protein,
-            solvent if solvent in MINIMISE_SOLVENTS else d.solvent,
+            solvent if solvent in MINIMIZE_SOLVENTS else d.solvent,
             float(restraints) if _is(restraints, float) and restraints > 0 else d.restraints,
             float(limit) if _is(limit, float) and limit > 0 else d.rmsd_limit,
             platform if isinstance(platform, str) else d.platform,

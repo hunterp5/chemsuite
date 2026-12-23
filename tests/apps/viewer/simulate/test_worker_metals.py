@@ -122,7 +122,7 @@ def test_an_ion_the_12_6_4_model_lacks_is_held(script) -> None:
 
 def test_each_atom_gets_its_polarizability(script) -> None:
     """A water's on its oxygen, none on a hydrogen on oxygen, a carbon's and an oxygen's by
-    their neighbours, an ion's by its charge, and none on a metal."""
+    their neighbors, an ion's by its charge, and none on a metal."""
     # water (0-2), methanol C (3) O (4) H on O (5) H on C (6-8), Na+ (9), Zn (10), a C=O (11, 12)
     spec = {
         "atoms": {"element": [8, 1, 1, 6, 8, 1, 1, 1, 1, 11, 30, 6, 8],

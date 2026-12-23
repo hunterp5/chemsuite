@@ -55,7 +55,7 @@ def redo(canvas: SketchCanvas) -> None:
 
 
 def ask_path(parent: QWidget, canvas: SketchCanvas) -> str:
-    """Where to save the drawing ("" if cancelled), with the suffix of the type chosen."""
+    """Where to save the drawing ("" if canceled), with the suffix of the type chosen."""
     kinds = files.file_types(canvas.sketch)
     filters = ";;".join(f"{title} (*{suffix})" for suffix, title in kinds.items())
     name = "reaction" if files.is_reaction(canvas.sketch) else "structure"

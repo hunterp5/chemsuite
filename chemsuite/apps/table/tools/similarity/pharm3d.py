@@ -525,7 +525,7 @@ class PharmacophoreScreenDialog(ToolDialog):
 
         def done(hits) -> None:
             read = f"{hits.scanned:,} compounds of {path.name}"
-            if hits.cancelled:
+            if hits.canceled:
                 read = f"the first {read} (stopped)"
             if not len(hits):
                 ctx.show_message(f"Nothing in {read} meets {name}")

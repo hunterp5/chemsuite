@@ -35,7 +35,7 @@ import numpy as np
 from rdkit import Chem, DataStructs, rdBase
 from rdkit.Chem import MACCSkeys, rdFingerprintGenerator
 
-from chemsuite.core.jobs import Cancelled, CancelToken, check
+from chemsuite.core.jobs import Canceled, CancelToken, check
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import mol_from_blob, mol_from_text
 
@@ -523,10 +523,10 @@ def max_similarity(
     """``(best similarity, index of the best ref)`` per row of *fps* against *refs*.
 
     *exclude_self* gives, per row of *fps*, the ref index to ignore (the row itself when the
-    rows are also refs; -1 for none), so a selected compound is not its own nearest neighbour.
+    rows are also refs; -1 for none), so a selected compound is not its own nearest neighbor.
     Invalid rows get NaN and -1.
 
-    If *cancel* is set, raises :class:`Cancelled` whose ``partial`` is ``(best, which)`` for
+    If *cancel* is set, raises :class:`Canceled` whose ``partial`` is ``(best, which)`` for
     the first rows (those finished), or None if none were.
     """
     return _scan(fps, refs, metric, exclude_self, alpha, beta, False, progress, cancel)
@@ -580,10 +580,10 @@ def _scan(
     tiles = _tiles(n)
     finished = 0  # rows done
     for done, (start, stop) in enumerate(tiles):
-        if cancel is not None and cancel.cancelled:
+        if cancel is not None and cancel.canceled:
             if not finished:
-                raise Cancelled
-            raise Cancelled(result(finished))
+                raise Canceled
+            raise Canceled(result(finished))
         block = fps.unpacked(start, stop)
         for r_start, r_stop in _tiles(len(refs)):
             common = block @ refs.unpacked(r_start, r_stop).T
@@ -618,14 +618,14 @@ def _best(fps: Fingerprints, best: np.ndarray, which: np.ndarray) -> tuple[np.nd
 
 
 class TooManyPairs(ValueError):
-    """More neighbour pairs than asked for (at least :attr:`count`)."""
+    """More neighbor pairs than asked for (at least :attr:`count`)."""
 
     def __init__(self, count: int) -> None:
         super().__init__(f"at least {count:,} pairs")
         self.count = count
 
 
-def neighbours(
+def neighbors(
     fps: Fingerprints,
     threshold: float,
     metric: str = "tanimoto",
@@ -636,8 +636,8 @@ def neighbours(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Every pair with similarity ≥ *threshold* as CSR ``(indptr, indices)``, self excluded.
 
-    Invalid rows have no neighbours. Time grows with the square of the rows (about 6 s for
-    50k Morgan fingerprints on a laptop); memory with the number of neighbour pairs, so past
+    Invalid rows have no neighbors. Time grows with the square of the rows (about 6 s for
+    50k Morgan fingerprints on a laptop); memory with the number of neighbor pairs, so past
     *max_pairs* pairs it stops with :class:`TooManyPairs`.
     """
     n = len(fps)

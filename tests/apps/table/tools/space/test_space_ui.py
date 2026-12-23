@@ -106,18 +106,18 @@ def test_pca_map_of_number_columns(chem, qtbot) -> None:
 def test_umap_map_of_fingerprints(chem, qtbot) -> None:
     table = chem.workspace.table
     dialog = chem.open_tool("space_map_umap")
-    dialog.settings.neighbours.setValue(5)
+    dialog.settings.neighbors.setValue(5)
     _run(qtbot, dialog)
     x, y = _numbers(table, "UMAP 1"), _numbers(table, "UMAP 2")
     assert np.isnan(x[-1]) and np.isfinite(x[:-1]).all()  # the blank structure is left out
     points = np.column_stack([x[:-1], y[:-1]])
-    centres = [points[:10].mean(axis=0), points[10:].mean(axis=0)]
-    spread = max(np.linalg.norm(points[:10] - centres[0], axis=1).mean(),
-                 np.linalg.norm(points[10:] - centres[1], axis=1).mean())  # fmt: skip
-    assert np.linalg.norm(centres[0] - centres[1]) > spread
+    centers = [points[:10].mean(axis=0), points[10:].mean(axis=0)]
+    spread = max(np.linalg.norm(points[:10] - centers[0], axis=1).mean(),
+                 np.linalg.norm(points[10:] - centers[1], axis=1).mean())  # fmt: skip
+    assert np.linalg.norm(centers[0] - centers[1]) > spread
 
 
-def test_self_organising_map(chem, qtbot) -> None:
+def test_self_organizing_map(chem, qtbot) -> None:
     table = chem.workspace.table
     dialog = chem.open_tool("som")
     dialog.features.use_numbers.setChecked(True)
@@ -204,20 +204,20 @@ def test_pacmap_map_in_3d(chem, qtbot) -> None:
     table = chem.workspace.table
     dialog = chem.open_tool("space_map_pacmap")
     settings = dialog.settings
-    assert settings.neighbours.value() == 10  # PaCMAP's own default
+    assert settings.neighbors.value() == 10  # PaCMAP's own default
     assert dialog._more_section.is_row_visible(settings.mn_ratio)
     assert not dialog._more_section.is_row_visible(settings.local_threshold)
     settings.variant.setCurrentIndex(settings.variant.findData("localmap"))
     assert dialog._more_section.is_row_visible(settings.local_threshold)
     dialog.dims.set_value("3")
-    settings.neighbours.setValue(5)
+    settings.neighbors.setValue(5)
     assert dialog.options()["dims"] == 3 and dialog.options()["variant"] == "localmap"
     _run(qtbot, dialog)
     x = _numbers(table, "PaCMAP 3")
     assert np.isnan(x[-1]) and np.isfinite(x[:-1]).all()
     spec = dialog.plot.spec()
     assert (spec.kind, spec.x, spec.y, spec.z) == ("scatter3d", "PaCMAP 1", "PaCMAP 2", "PaCMAP 3")
-    assert chem.open_tool("space_map_umap").settings.neighbours.value() == 15  # UMAP's own
+    assert chem.open_tool("space_map_umap").settings.neighbors.value() == 15  # UMAP's own
     dialog2 = chem.open_tool("space_map_pca")
     dialog2.dims.set_value("3")
     assert not dialog2._method_section.is_row_visible(dialog2.settings.components)  # PC1-3
@@ -304,7 +304,7 @@ def test_umap_fit_guide_and_counts(chem, qtbot) -> None:
     dialog = chem.open_tool("space_map_umap")
     settings = dialog.settings
     dialog.fit.setCurrentIndex(dialog.fit.findData("list:Reference"))
-    settings.neighbours.setValue(4)
+    settings.neighbors.setValue(4)
     settings.densmap.setChecked(True)
     assert "densMAP" in dialog.problem()  # densMAP cannot place rows
     settings.densmap.setChecked(False)
@@ -400,7 +400,7 @@ def test_pca_writes_up_to_the_plotted_components_in_3d_with_size(chem, qtbot) ->
     assert (dialog.plot.spec().x, dialog.plot.spec().y) == ("PC3", "PC4")
     dialog = chem.open_tool("space_map_umap")
     dialog.dims.set_value("3")
-    dialog.settings.neighbours.setValue(5)
+    dialog.settings.neighbors.setValue(5)
     dialog.size.setCurrentText("A")
     _run(qtbot, dialog)
     spec = dialog.plot.spec()

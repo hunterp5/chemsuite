@@ -30,7 +30,7 @@ from chemsuite.apps.table.similarity import pharm3d
 from chemsuite.apps.table.superpose.model import reference_id_of
 from chemsuite.chem.pharmacophore import model as m
 from chemsuite.chem.pharmacophore import perceive
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.mols import mol_from_blob, mol_to_blob
 
 #: what a row holds: the molecule in 3D, so the screen uses the conformers it is given
@@ -153,7 +153,7 @@ def test_the_columns_a_screen_writes(ligand, hypothesis) -> None:
         assert np.isfinite(values[0]) and np.isnan(values[1])
 
 
-def test_cancelling_keeps_the_rows_that_finished(ligand, hypothesis) -> None:
+def test_canceling_keeps_the_rows_that_finished(ligand, hypothesis) -> None:
     """The per-row rule: what a chemist has already paid for is kept."""
     cells = [cell(ligand)] * 12
     token = CancelToken()
@@ -164,7 +164,7 @@ def test_cancelling_keeps_the_rows_that_finished(ligand, hypothesis) -> None:
         if done >= pharm3d.CHUNK_ROWS:
             token.cancel()
 
-    with pytest.raises(Cancelled) as raised:
+    with pytest.raises(Canceled) as raised:
         pharm3d.score(cells, hypothesis, progress=progress, cancel=token)
     partial = raised.value.partial
     assert partial is not None

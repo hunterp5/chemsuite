@@ -15,7 +15,7 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Bundle the AutoDock Vina binaries chemsuite ships (``chemsuite/apps/viewer/dock/bin``).
 
-Vina is Apache-2.0, which a GPL-3-or-later project may ship as long as its licence and notice
+Vina is Apache-2.0, which a GPL-3-or-later project may ship as long as its license and notice
 travel with it, so ``LICENSE-AutoDock-Vina.txt`` and ``NOTICE`` sit beside the binaries.
 
 The binaries are checked in; this script only puts them there, so bundling is reproducible and
@@ -44,7 +44,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BIN = ROOT / "chemsuite" / "apps" / "viewer" / "dock" / "bin"
 PINS = BIN / "checksums.json"
 RELEASE = "https://github.com/ccsb-scripps/AutoDock-Vina/releases/download/v{version}/{asset}"
-LICENCE = "https://raw.githubusercontent.com/ccsb-scripps/AutoDock-Vina/v{version}/LICENSE"
+LICENSE = "https://raw.githubusercontent.com/ccsb-scripps/AutoDock-Vina/v{version}/LICENSE"
 DEFAULT_VERSION = "1.2.7"
 #: where each platform's binary goes, and the release asset it comes from
 PLATFORMS = {
@@ -130,9 +130,9 @@ def main(argv: list[str]) -> int:
         return 1
     if args.check:
         return 0
-    licence = BIN / "LICENSE-AutoDock-Vina.txt"
-    if not licence.exists() or args.refresh:
-        download(LICENCE.format(version=version), licence)
+    license = BIN / "LICENSE-AutoDock-Vina.txt"
+    if not license.exists() or args.refresh:
+        download(LICENSE.format(version=version), license)
     (BIN / "NOTICE").write_text(NOTICE.format(version=version), encoding="utf-8")
     PINS.write_text(json.dumps({"version": version, "files": files}, indent=2) + "\n",
                     encoding="utf-8")  # fmt: skip

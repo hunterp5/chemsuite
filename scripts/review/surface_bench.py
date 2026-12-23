@@ -72,9 +72,9 @@ SCORED = 60_000
 
 # -- the exact reference --------------------------------------------------------------------------
 @numba.njit(cache=True)
-def _buried(q, centres, radii, near):
+def _buried(q, centers, radii, near):
     for a in near:
-        dx, dy, dz = q[0] - centres[a, 0], q[1] - centres[a, 1], q[2] - centres[a, 2]
+        dx, dy, dz = q[0] - centers[a, 0], q[1] - centers[a, 1], q[2] - centers[a, 2]
         r = radii[a] - EPS
         if dx * dx + dy * dy + dz * dz < r * r:
             return True
@@ -82,15 +82,15 @@ def _buried(q, centres, radii, near):
 
 
 @numba.njit(cache=True)
-def _corners(centres, radii, starts, neighbors):
+def _corners(centers, radii, starts, neighbors):
     """Where three spheres meet, in no other: (k, 3)."""
     out = []
-    for i in range(len(centres)):
+    for i in range(len(centers)):
         near = neighbors[starts[i] : starts[i + 1]]
         for j in near:
             if j <= i:
                 continue
-            ex = centres[j] - centres[i]
+            ex = centers[j] - centers[i]
             d = np.sqrt((ex * ex).sum())
             if d >= radii[i] + radii[j] or d < 1e-6:
                 continue
@@ -98,7 +98,7 @@ def _corners(centres, radii, starts, neighbors):
             for k in near:
                 if k <= j:
                     continue
-                w = centres[k] - centres[i]
+                w = centers[k] - centers[i]
                 m = (ex * w).sum()
                 ey = w - m * ex
                 n = np.sqrt((ey * ey).sum())
@@ -112,38 +112,38 @@ def _corners(centres, radii, starts, neighbors):
                     continue
                 ez = np.cross(ex, ey)
                 for sign in (-1.0, 1.0):
-                    q = centres[i] + x * ex + y * ey + sign * np.sqrt(h) * ez
-                    if not _buried(q, centres, radii, near):
+                    q = centers[i] + x * ex + y * ey + sign * np.sqrt(h) * ez
+                    if not _buried(q, centers, radii, near):
                         out.append((q[0], q[1], q[2]))
     return out
 
 
 @numba.njit(cache=True, parallel=True)
-def _nearest(points, best, foot, centres, radii, starts, neighbors):
+def _nearest(points, best, foot, centers, radii, starts, neighbors):
     """Improves *best*, each point's distance to the surface so far, and its *foot* there, by
     the spheres and the circles of its neighbors."""
     for p in numba.prange(len(points)):
         x = points[p]
         near = neighbors[starts[p] : starts[p + 1]]
         for i in near:
-            v = x - centres[i]
+            v = x - centers[i]
             d = np.sqrt((v * v).sum())
             if d > 1e-9 and abs(radii[i] - d) < best[p]:
-                q = centres[i] + v * (radii[i] / d)
-                if not _buried(q, centres, radii, near):
+                q = centers[i] + v * (radii[i] / d)
+                if not _buried(q, centers, radii, near):
                     best[p], foot[p] = abs(radii[i] - d), q
         for i in near:
             for j in near:
                 if j <= i:
                     continue
-                axis = centres[j] - centres[i]
+                axis = centers[j] - centers[i]
                 d = np.sqrt((axis * axis).sum())
                 if d >= radii[i] + radii[j] or d <= abs(radii[i] - radii[j]) or d < 1e-6:
                     continue
                 axis = axis / d
                 t = (radii[i] ** 2 - radii[j] ** 2 + d * d) / (2 * d)
                 ring = np.sqrt(max(radii[i] ** 2 - t * t, 0.0))
-                middle = centres[i] + t * axis
+                middle = centers[i] + t * axis
                 v = x - middle
                 along = (v * axis).sum()
                 if abs(along) >= best[p]:
@@ -165,7 +165,7 @@ def _nearest(points, best, foot, centres, radii, starts, neighbors):
                     continue
                 for way, sign in tries:
                     q = middle + sign * ring * way
-                    if not _buried(q, centres, radii, near):
+                    if not _buried(q, centers, radii, near):
                         best[p], foot[p] = far, q
                         break
 
@@ -178,13 +178,13 @@ def _lists(tree: cKDTree, points: np.ndarray, reach: float) -> tuple[np.ndarray,
 
 
 class Exact:
-    """The union of spheres *centres*, *radii*: how far points are from its boundary."""
+    """The union of spheres *centers*, *radii*: how far points are from its boundary."""
 
-    def __init__(self, centres: np.ndarray, radii: np.ndarray) -> None:
-        self.centres, self.radii = centres.astype(np.float64), radii.astype(np.float64)
-        self.tree, self.most = cKDTree(self.centres), float(radii.max())
-        lists = _lists(self.tree, self.centres, 2 * self.most)
-        corners = _corners(self.centres, self.radii, *lists)
+    def __init__(self, centers: np.ndarray, radii: np.ndarray) -> None:
+        self.centers, self.radii = centers.astype(np.float64), radii.astype(np.float64)
+        self.tree, self.most = cKDTree(self.centers), float(radii.max())
+        lists = _lists(self.tree, self.centers, 2 * self.most)
+        corners = _corners(self.centers, self.radii, *lists)
         self.corners = cKDTree(np.array(corners)) if corners else None
 
     def distance(self, points: np.ndarray, bound: float = 3.0) -> tuple[np.ndarray, np.ndarray]:
@@ -199,10 +199,10 @@ class Exact:
             best[hit], foot[hit] = far[hit], self.corners.data[which[hit]]
         # a foot within *bound* of the point can be buried only by spheres this near
         starts, near = _lists(self.tree, points, self.most + bound)
-        _nearest(points, best, foot, self.centres, self.radii, starts, near)
+        _nearest(points, best, foot, self.centers, self.radii, starts, near)
         best[np.isnan(foot[:, 0])] = np.inf
         rows = np.repeat(np.arange(len(points)), np.diff(starts))
-        apart = np.linalg.norm(points[rows] - self.centres[near], axis=1) - self.radii[near]
+        apart = np.linalg.norm(points[rows] - self.centers[near], axis=1) - self.radii[near]
         inside = np.zeros(len(points), bool)
         inside[rows[apart < 0]] = True
         return np.where(inside, best, -best), foot
@@ -211,9 +211,9 @@ class Exact:
 class Truth:
     """The true surface of *kind* over some atoms."""
 
-    def __init__(self, centres: np.ndarray, vdw: np.ndarray, kind: str = surface.SES) -> None:
+    def __init__(self, centers: np.ndarray, vdw: np.ndarray, kind: str = surface.SES) -> None:
         self.kind = kind
-        self.exact = Exact(centres, vdw + (0.0 if kind == surface.VDW else PROBE))
+        self.exact = Exact(centers, vdw + (0.0 if kind == surface.VDW else PROBE))
         self.depth = PROBE if kind == surface.SES else 0.0
 
     def error(self, points: np.ndarray) -> np.ndarray:
@@ -337,11 +337,11 @@ def measure(path: Path, ligand: str, settings: tuple) -> None:
         return
     s = io.read(path)
     atoms = heavy(s)
-    centres, vdw = s.xyz(0)[atoms].astype(np.float64), vdw_radii(s.element[atoms])
+    centers, vdw = s.xyz(0)[atoms].astype(np.float64), vdw_radii(s.element[atoms])
     if ligand:
-        close = cKDTree(site(s, ligand)).query(centres)[0] < skin.REACH + 12
-        centres, vdw = centres[close], vdw[close]
-    truth = Truth(centres, vdw)
+        close = cKDTree(site(s, ligand)).query(centers)[0] < skin.REACH + 12
+        centers, vdw = centers[close], vdw[close]
+    truth = Truth(centers, vdw)
     print(f"\n{path.name.split('.')[0].upper()} {ligand or 'whole'} ({len(atoms):,} atoms)")
     meshes = [(setting, *built(path, ligand, setting)) for setting in settings]
     finest = meshes[-1][0]
@@ -423,31 +423,31 @@ def check() -> None:
           f"{np.abs(depth - known)[inside].max():.2e} Å over {inside.sum():,} points")  # fmt: skip
     s = io.read(ATP)
     atoms = heavy(s)
-    centres = s.xyz(0)[atoms].astype(np.float64)
+    centers = s.xyz(0)[atoms].astype(np.float64)
     radii = vdw_radii(s.element[atoms]).astype(np.float64) + PROBE
-    exact = Exact(centres, radii)
+    exact = Exact(centers, radii)
     middle = site(s, "ATP").mean(axis=0)
     points = middle + rng.uniform(-9, 9, (20_000, 3))
     depth, foot = exact.distance(points)
     inside = np.isfinite(depth) & (depth > 0)
-    close = np.flatnonzero(np.linalg.norm(centres - middle, axis=1) < 9 * 3**0.5 + 8)
+    close = np.flatnonzero(np.linalg.norm(centers - middle, axis=1) < 9 * 3**0.5 + 8)
     n = 20_000  # points on each sphere, evenly (a Fibonacci spiral)
     up = 1 - 2 * (np.arange(n) + 0.5) / n
     turn = np.pi * (1 + 5**0.5) * np.arange(n)
     ball = np.stack([np.sqrt(1 - up**2) * np.cos(turn), np.sqrt(1 - up**2) * np.sin(turn), up], 1)
     free = []
     for a in close:
-        shell = centres[a] + radii[a] * ball
-        near = np.array([b for b in exact.tree.query_ball_point(centres[a], 2 * radii.max())
+        shell = centers[a] + radii[a] * ball
+        near = np.array([b for b in exact.tree.query_ball_point(centers[a], 2 * radii.max())
                          if b != a])  # fmt: skip
-        for b in near[np.argsort(np.linalg.norm(centres[near] - centres[a], axis=1))]:
-            shell = shell[((shell - centres[b]) ** 2).sum(axis=1) >= radii[b] ** 2]
+        for b in near[np.argsort(np.linalg.norm(centers[near] - centers[a], axis=1))]:
+            shell = shell[((shell - centers[b]) ** 2).sum(axis=1) >= radii[b] ** 2]
         free.append(shell)
     sampled = cKDTree(np.concatenate(free)).query(points[inside], workers=-1)[0]
     over = sampled - depth[inside]
     print(f"1ATP, SAS sampled: sampled less exact {over.min():.4f} to {over.max():.4f} Å, "
           f"mean {over.mean():.4f}, over {inside.sum():,} points")  # fmt: skip
-    on = np.linalg.norm(foot[inside][:, None] - centres[None, close], axis=2) - radii[close]
+    on = np.linalg.norm(foot[inside][:, None] - centers[None, close], axis=2) - radii[close]
     print(f"1ATP, nearest points on the SAS: within {np.abs(on.min(axis=1)).max():.1e} Å")
 
 

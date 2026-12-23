@@ -210,7 +210,7 @@ def test_tree_entries_of_a_segment_select_it(tmp_path) -> None:
 def test_clicking_letters_selects_residues(panel, qtbot) -> None:
     strip = panel.sequence.strip
     row = strip.rows[0]
-    first = int(np.flatnonzero(row.sequence.modelled)[0])
+    first = int(np.flatnonzero(row.sequence.modeled)[0])
 
     def point(position: int) -> QPoint:
         return QPoint(strip.label_width + position * strip.cell + 2, strip.line + 2)
@@ -223,8 +223,8 @@ def test_clicking_letters_selects_residues(panel, qtbot) -> None:
     qtbot.mouseClick(strip, Qt.MouseButton.LeftButton, Qt.KeyboardModifier.ShiftModifier,
                      pos=point(first + 4))  # fmt: skip
     assert len(np.unique(s.residue_of[shown.selected])) == 5
-    # a missing residue (the unmodelled start) selects nothing new
-    missing = int(np.flatnonzero(~row.sequence.modelled)[0])
+    # a missing residue (the unmodeled start) selects nothing new
+    missing = int(np.flatnonzero(~row.sequence.modeled)[0])
     qtbot.mouseClick(strip, Qt.MouseButton.LeftButton, pos=point(missing))
     assert not shown.selected.any()
 
@@ -255,7 +255,7 @@ def test_clicks_in_the_view_select_atoms_residues_and_chains(panel) -> None:
 # showing
 
 
-def test_show_hide_and_colour_act_on_the_selection(panel, qtbot) -> None:
+def test_show_hide_and_color_act_on_the_selection(panel, qtbot) -> None:
     session = panel.session
     session.select_text("chain I")
     with qtbot.waitSignal(panel.signals.sceneChanged):
@@ -271,8 +271,8 @@ def test_show_hide_and_colour_act_on_the_selection(panel, qtbot) -> None:
     drawn = panel.surface_layers.drawn(kept.key)
     assert set(np.unique(drawn.mesh.owner)) <= set(np.flatnonzero(
         shown.structure.atom_kind == 2).tolist())  # fmt: skip
-    session.colour((1.0, 0.0, 1.0))
-    assert np.allclose(shown.colours[shown.structure.atom_kind == 2, :3], (1, 0, 1))
+    session.color((1.0, 0.0, 1.0))
+    assert np.allclose(shown.colors[shown.structure.atom_kind == 2, :3], (1, 0, 1))
 
 
 def test_hydrogens_follow_their_atom_and_the_choice(qtbot, monkeypatch) -> None:
@@ -321,7 +321,7 @@ def test_label_layout_goes_front_to_back_and_skips_overlaps() -> None:
     assert len(labels.layout(many, np.arange(400.0))) == labels.MAX_LABELS
 
 
-def test_residues_and_atoms_are_labelled_and_kept_by_uid(panel, table, qtbot) -> None:
+def test_residues_and_atoms_are_labeled_and_kept_by_uid(panel, table, qtbot) -> None:
     from chemsuite.apps.viewer.workspace.session import ATOM_LABEL, RESIDUE_LABEL
 
     session = panel.session
@@ -329,29 +329,29 @@ def test_residues_and_atoms_are_labelled_and_kept_by_uid(panel, table, qtbot) ->
     session.select_text("chain E and resi 72")
     with qtbot.waitSignal(panel.signals.labelsChanged):
         session.label(RESIDUE_LABEL)
-    positions, texts = session.labelled()
+    positions, texts = session.labeled()
     ca = np.flatnonzero(select(s, "chain E and resi 72 and name CA"))[0]
     assert texts == ["LYS 72"] and np.allclose(positions[0], s.xyz(0)[ca])
     session.select_text("resn ATP and name N6")
     session.label(ATOM_LABEL)
     session.select_text("resn ATP")
     session.label(RESIDUE_LABEL)  # a ligand's label sits in its middle
-    positions, texts = session.labelled()
+    positions, texts = session.labeled()
     assert texts == ["LYS 72", "N6", "ATP 355"]
     atp = select(s, "resn ATP") & s.active()
     assert np.allclose(positions[2], s.xyz(0)[atp].mean(axis=0), atol=1e-4)
     session.focus("1ATP", int(s.residue_of[np.flatnonzero(atp)[0]]))
-    assert "LYS 72" in session.labelled()[1]  # in the pocket: not faded
+    assert "LYS 72" in session.labeled()[1]  # in the pocket: not faded
     session.select_text("chain E and resi 200")
     session.label(RESIDUE_LABEL)
-    assert "GLU 200" not in session.labelled()[1]  # faded by the focus
+    assert "GLU 200" not in session.labeled()[1]  # faded by the focus
     state = panel.state()
     again = type(panel)(table)
     qtbot.addWidget(again)
     again.set_state(state)
     assert again.session.labels == session.labels
     session.clear_labels()
-    assert session.labelled()[1] == []
+    assert session.labeled()[1] == []
     again.set_state({"session": {"labels": [["1ATP", "x", "atom"], ["1ATP", 3, "bond"], 7]}})
     assert again.session.labels == {}
 
@@ -499,7 +499,7 @@ def test_center_moves_the_view_without_turning_or_zooming(panel) -> None:
     camera = panel.view.camera
     shown = panel.session.display("1ATP")
     atoms = shown.xyz[shown.selected]
-    assert np.allclose(camera.centre, (atoms.min(axis=0) + atoms.max(axis=0)) / 2)
+    assert np.allclose(camera.center, (atoms.min(axis=0) + atoms.max(axis=0)) / 2)
     assert np.array_equal(camera.rotation, turned) and camera.distance == distance
     assert not panel.view.auto_fitting and not panel.session.has_focus
     near, far = camera.clip_range()  # and nothing drawn is cut away
@@ -513,9 +513,9 @@ def test_the_context_menu_labels_the_ligand_or_the_atom(panel) -> None:
     menu = _right_click(panel, atom)
     labels = action_in(menu, "Label").menu()
     action_in(labels, "Ligand").trigger()
-    assert panel.session.labelled()[1] == ["ATP 355"]
+    assert panel.session.labeled()[1] == ["ATP 355"]
     action_in(labels, "Atom").trigger()
-    assert panel.session.labelled()[1] == ["ATP 355", str(s.name[atom])]
+    assert panel.session.labeled()[1] == ["ATP 355", str(s.name[atom])]
     gone = {"Measure From Here", "Add Ligand to Table", "Copy Ligand SMILES"}
     assert not gone & set(_titles(menu))
 
@@ -607,7 +607,7 @@ def test_switching_the_residue_at_a_shared_place_shows_the_other_one(qtbot, monk
 # saving and the GPU fallback
 
 
-def test_framing_a_residue_centres_it_with_its_surroundings(panel) -> None:
+def test_framing_a_residue_centers_it_with_its_surroundings(panel) -> None:
     from chemsuite.apps.viewer.ui.panel import AROUND
 
     shown = panel.session.display("1ATP")
@@ -615,7 +615,7 @@ def test_framing_a_residue_centres_it_with_its_surroundings(panel) -> None:
     atoms = shown.xyz[shown.structure.residue_of == 40]
     panel.frame_atoms(atoms)
     camera = panel.view.camera
-    assert np.linalg.norm(camera.centre - atoms.mean(axis=0)) < 1.0
+    assert np.linalg.norm(camera.center - atoms.mean(axis=0)) < 1.0
     assert AROUND - 1.5 <= camera.radius < whole
 
 
@@ -626,7 +626,7 @@ def test_the_panel_reopens_as_it_was(panel, table, qtbot, monkeypatch) -> None:
     session = panel.session
     session.select_text("chain I")
     session.show_as(scene.STICK)
-    session.colour_by("chain", everything=True)
+    session.color_by("chain", everything=True)
     session.save_selection("peptide")
     panel.view.camera.zoom(0.5)
     state = panel.state()
@@ -667,7 +667,7 @@ def test_stepping_models_moves_the_atoms_and_keeps_the_selection(panel, table, q
     start, stop = drawn.atom_offsets[d], drawn.atom_offsets[d + 1]
     own = (drawn.pick_atoms >= start) & (drawn.pick_atoms < stop)
     local = drawn.pick_atoms[own] - start
-    assert own.any() and np.allclose(drawn.pick_centres[own], nmr.structure.xyz(1)[local])
+    assert own.any() and np.allclose(drawn.pick_centers[own], nmr.structure.xyz(1)[local])
     assert session.selected_count() == selected
     assert bar.previous.isEnabled() and not bar.next.isEnabled()
     bar.position.setValue(1)  # typed: back to the first
@@ -710,10 +710,10 @@ class _Job(QObject):
 
     def __init__(self) -> None:
         super().__init__()
-        self.cancelled = False
+        self.canceled = False
 
     def cancel(self) -> None:
-        self.cancelled = True
+        self.canceled = True
 
 
 class _Runner:
@@ -770,7 +770,7 @@ def test_closing_the_viewer_cancels_its_work(deferring) -> None:
     panel.session.show_surface(True)
     assert len(runner.jobs) == 1
     panel.close()
-    assert runner.jobs[0][3].cancelled
+    assert runner.jobs[0][3].canceled
 
 
 def test_state_for_a_protein_not_loaded_yet_waits_for_it(qtbot, monkeypatch) -> None:
@@ -1095,8 +1095,8 @@ def test_the_sequence_strip_by_keyboard(panel, qtbot) -> None:
     strip = panel.sequence.strip
     shown = panel.session.display("1ATP")
     s = shown.structure
-    modelled = np.flatnonzero(strip.rows[0].sequence.residue_at >= 0)
-    at = int(modelled[0]) + 3  # the first residues of the sequence are not in the model
+    modeled = np.flatnonzero(strip.rows[0].sequence.residue_at >= 0)
+    at = int(modeled[0]) + 3  # the first residues of the sequence are not in the model
     strip.setFocus()
     for _ in range(at):
         qtbot.keyClick(strip, Qt.Key.Key_Right)

@@ -21,7 +21,7 @@
 * **ESOL intrinsic log S**: Delaney, J. Chem. Inf. Comput. Sci. 2004 (doi:10.1021/ci034243x).
 
 cLogD 7.4 and the scores that need a basic pKa (CNS MPO, BBB Score, AB-MPS) use chemsuite
-pKa's predictions (``chemsuite.chem.ionisation.profile``). A molecule without a basic site is
+pKa's predictions (``chemsuite.chem.ionization.profile``). A molecule without a basic site is
 scored as if its most basic pKa were 2, as MolManager did.
 """
 
@@ -32,7 +32,7 @@ import math
 from rdkit import Chem
 from rdkit.Chem import Crippen, Descriptors, Lipinski, rdMolDescriptors
 
-from chemsuite.chem.ionisation.profile import clogd, profile
+from chemsuite.chem.ionization.profile import clogd, profile
 
 _AROMATIC_ATOM = Chem.MolFromSmarts("a")
 
@@ -102,7 +102,7 @@ def esol_logs(mol: Chem.Mol) -> float:
 
 
 def ab_mps(mol: Chem.Mol) -> float:
-    """AbbVie MPS: |cLogD7.4 − 3| + aromatic rings + rotatable bonds (≤ 14 favourable)."""
+    """AbbVie MPS: |cLogD7.4 − 3| + aromatic rings + rotatable bonds (≤ 14 favorable)."""
     return (
         abs(clogd74(mol) - 3.0)
         + float(rdMolDescriptors.CalcNumAromaticRings(mol))
@@ -124,7 +124,7 @@ def cns_mpo(mol: Chem.Mol) -> float:
     )
 
 
-# Gupta 2019 Table 1: the aromatic-ring term is stepwise; the rest are polynomials normalised by
+# Gupta 2019 Table 1: the aromatic-ring term is stepwise; the rest are polynomials normalized by
 # their local maximum on (low, high].
 _BBB_AROMATIC = {0: 0.336376, 1: 0.816016, 2: 1.0, 3: 0.691115, 4: 0.199399}
 

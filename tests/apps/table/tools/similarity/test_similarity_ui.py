@@ -413,7 +413,7 @@ def test_hierarchical_limit(chem, monkeypatch) -> None:
 
 
 def test_cluster_dialog_uses_the_dialog_kit(chem, qtbot) -> None:
-    """The kit's shared behaviour, through the first dialog built on it."""
+    """The kit's shared behavior, through the first dialog built on it."""
     table = chem.workspace.table
     dialog = chem.open_tool("cluster")
     # One label column: the feature rows live in the dialog's Input section.

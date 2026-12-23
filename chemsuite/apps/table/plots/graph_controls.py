@@ -31,7 +31,7 @@ THRESHOLD = 0.65  # the Tanimoto similarity a network edge needs, by default
 
 @dataclass(frozen=True)
 class GraphControls:
-    neighbours: QSpinBox  # TMAP
+    neighbors: QSpinBox  # TMAP
     fingerprint: QComboBox  # TMAP
     edges: QComboBox
     threshold: QDoubleSpinBox
@@ -56,10 +56,10 @@ class GraphControls:
 
 
 def make_graph_controls() -> GraphControls:
-    neighbours = QSpinBox()
-    neighbours.setRange(2, 50)
-    neighbours.setValue(10)
-    neighbours.setToolTip(
+    neighbors = QSpinBox()
+    neighbors.setRange(2, 50)
+    neighbors.setValue(10)
+    neighbors.setToolTip(
         "Each compound is first joined to this many of its most similar compounds; the tree "
         "keeps the closest links (more: fewer separate trees, slower)"
     )
@@ -114,7 +114,7 @@ def make_graph_controls() -> GraphControls:
     )
     compact(edges, edge_color, fingerprint, network_fingerprint, edge_groups, chars=16)
     return GraphControls(
-        neighbours,
+        neighbors,
         fingerprint,
         edges,
         threshold,

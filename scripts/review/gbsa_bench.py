@@ -272,7 +272,7 @@ TERMS = {"VDWAALS": "vdw", "EEL": "elec", "EGB": "egb", "ESURF": "esurf"}
 def read_mmpbsa(csv_path: Path) -> dict:
     """The complex, receptor and ligand energies of frame 1, from ``MMPBSA.py -eo``.
 
-    The file is written as three labelled blocks (``Complex Energy Terms``,
+    The file is written as three labeled blocks (``Complex Energy Terms``,
     ``Receptor…``, ``Ligand…``), each a header row then one row per frame.
     """
     found: dict[str, dict[str, float]] = {}

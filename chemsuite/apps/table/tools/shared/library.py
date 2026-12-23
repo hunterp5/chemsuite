@@ -45,7 +45,7 @@ def load_blocks(path: Path, wanted: Callable[[list[str]], bool] | None = None) -
     With *wanted*, a column whose values it refuses is passed over: a saved set of prepared
     reagents holds the reagents beside their fragments, and only the fragments can be used as
     substituents. Structure columns are tried first and then, since a delimited file's
-    structure column is recognised by its header (``SMILES``, ``Structure``…) and a saved
+    structure column is recognized by its header (``SMILES``, ``Structure``…) and a saved
     ``Fragment`` column is not, every other column.
     """
     from chemsuite.apps.table.model.load import load_table

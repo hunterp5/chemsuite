@@ -99,7 +99,7 @@ class MacromoleculeWorkspace:
         self.poses: dict[str, list[DockedPoses]] = {}
         #: each preparation being reviewed and not yet applied, by protein id
         self.reviews: dict[str, Review] = {}
-        #: what each protein's preparation (and minimisation) left beside it, by protein id
+        #: what each protein's preparation (and minimization) left beside it, by protein id
         self.records: dict[str, PreparedRecord] = {}
         #: the alignments made, in order
         self.alignments = Alignments()
@@ -223,7 +223,7 @@ class MacromoleculeWorkspace:
 
     # -- what a preparation left besides the structure ----------------------------------------
     def prepared(self, protein: str) -> PreparedRecord | None:
-        """The record of *protein*'s last preparation (or minimisation), if it has one. Check
+        """The record of *protein*'s last preparation (or minimization), if it has one. Check
         :meth:`PreparedRecord.matches` before using it: the protein may have been edited."""
         return self.records.get(protein)
 

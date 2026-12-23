@@ -263,12 +263,12 @@ def test_valence_problem_disables_ok_and_explains(dialog):
     canvas.set_sketch(from_text("CC(C)(C)C"))
     ok = dialog.done_action
     assert ok.isEnabled()
-    centre = next(a for a in canvas.sketch.atoms if canvas.sketch.degree(a) == 4)
-    hover(canvas, canvas.sketch.atoms[centre].pos)
+    center = next(a for a in canvas.sketch.atoms if canvas.sketch.degree(a) == 4)
+    hover(canvas, canvas.sketch.atoms[center].pos)
     key(canvas, "1")
     assert not ok.isEnabled()
     assert "valence problem" in dialog.info.text()
-    assert "Too many bonds" in canvas.report.problems[centre]
+    assert "Too many bonds" in canvas.report.problems[center]
     key(canvas, "z", Qt.Key.Key_Z, Qt.KeyboardModifier.ControlModifier)
     assert ok.isEnabled()
 
@@ -405,10 +405,10 @@ def test_element_key_on_a_label_replaces_the_abbreviation(dialog, qapp):
 def test_bad_label_explains_and_changes_nothing(dialog, qapp):
     canvas = dialog.canvas
     canvas.set_sketch(from_text("CC(C)C"))
-    centre = next(a for a in canvas.sketch.atoms if canvas.sketch.degree(a) == 3)
-    _type_label(qapp, canvas, centre, "Ph")
+    center = next(a for a in canvas.sketch.atoms if canvas.sketch.degree(a) == 3)
+    _type_label(qapp, canvas, center, "Ph")
     assert "one bond" in dialog.info.text()
-    _type_label(qapp, canvas, centre, "Qq")
+    _type_label(qapp, canvas, center, "Qq")
     assert "not an element" in dialog.info.text()
     assert to_smiles(canvas.sketch) == "CC(C)C"
     assert canvas.history.undo_name == "Replace drawing"  # the failed labels left no edit
@@ -487,16 +487,16 @@ def test_stereo_labels_and_menus(qapp):
     dialog.show()
     qapp.processEvents()
     canvas = dialog.canvas
-    centre, code = next(iter(canvas.stereo.atoms.items()))
+    center, code = next(iter(canvas.stereo.atoms.items()))
     bond = next(iter(canvas.stereo.bonds))
     texts = sorted(t for t, _ in canvas.stereo_label_positions())
     assert texts == sorted([f"({code})", "(E)"])
     flip = stereo.opposite(code)
-    _action(_menu(canvas, "atom", centre), "Stereocenter (R/S)", flip).trigger()
-    assert canvas.stereo.atoms[centre] == flip
+    _action(_menu(canvas, "atom", center), "Stereocenter (R/S)", flip).trigger()
+    assert canvas.stereo.atoms[center] == flip
     assert canvas.history.undo_name == f"Make {flip}"
     _action(_menu(canvas, "bond", bond), "Double Bond (E/Z)", "Z").trigger()
-    assert canvas.stereo.bonds[bond] == "Z" and canvas.stereo.atoms[centre] == flip
+    assert canvas.stereo.bonds[bond] == "Z" and canvas.stereo.atoms[center] == flip
     _action(_menu(canvas, "bond", bond), "Double Bond (E/Z)", "Show Label").trigger()
     assert "(Z)" not in [t for t, _ in canvas.stereo_label_positions()]
     _action(_menu(canvas, "", 0), "Show Stereo Labels (R/S, E/Z)").trigger()
@@ -552,12 +552,12 @@ def test_rotate_handle_turns_the_selection_in_15_degree_steps(dialog):
     canvas.set_tool(sk_tools.SelectTool())
     canvas.select_atoms(carbons)
     before = _angle(canvas, next(iter(canvas.sketch.bonds)))
-    at, centre = sk_tools.SelectTool.handle(canvas)
+    at, center = sk_tools.SelectTool.handle(canvas)
     start = canvas.to_model(at)
-    radius = math.dist(start, centre)
+    radius = math.dist(start, center)
     turn = math.radians(50)  # snaps to 45
-    base = math.atan2(start[1] - centre[1], start[0] - centre[0])
-    end = (centre[0] + radius * math.cos(base + turn), centre[1] + radius * math.sin(base + turn))
+    base = math.atan2(start[1] - center[1], start[0] - center[0])
+    end = (center[0] + radius * math.cos(base + turn), center[1] + radius * math.sin(base + turn))
     drag(canvas, start, end)
     after = _angle(canvas, next(iter(canvas.sketch.bonds)))
     assert (after - before) % 180 == pytest.approx(45, abs=0.01)
@@ -628,7 +628,7 @@ def test_bad_wedge_is_marked_and_explained_without_blocking_ok(dialog):
     first = min(sketch.bonds)
     sketch.bonds[first] = replace(sketch.bonds[first], stereo=Stereo.WEDGE)
     canvas.set_sketch(sketch)
-    assert canvas.wedge_problems == {first: stereo.NO_CENTRE}
+    assert canvas.wedge_problems == {first: stereo.NO_CENTER}
     assert dialog.info.isVisible() and "wedge" in dialog.info.text()
     assert dialog.done_action.isEnabled()
 
@@ -1262,14 +1262,14 @@ def test_the_shortcut_sheet_lists_every_key_and_finds_one(dialog):
     assert shown == ["Shift+F"]
 
 
-@pytest.mark.parametrize("labelled", [False, True])
+@pytest.mark.parametrize("labeled", [False, True])
 @pytest.mark.parametrize("cancel", [False, True])
-def test_an_empty_label_changes_nothing_and_keys_go_on(dialog, qapp, labelled, cancel):
+def test_an_empty_label_changes_nothing_and_keys_go_on(dialog, qapp, labeled, cancel):
     canvas = dialog.canvas
     canvas.set_sketch(from_text("c1ccccc1C"))
     methyl = next(a for a in canvas.sketch.atoms if canvas.sketch.degree(a) == 1)
     hover(canvas, canvas.sketch.atoms[methyl].pos)
-    if labelled:
+    if labeled:
         key(canvas, "O", mods=SHIFT)
     before = to_smiles(canvas.sketch), canvas.history.undo_name, len(canvas.sketch.groups)
     key(canvas, "=", Qt.Key.Key_Equal)

@@ -52,7 +52,7 @@ from chemsuite.apps.table.superpose.run import (
     superpose_rows,
 )
 from chemsuite.chem import kabsch
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.mols import mol_from_blob, mol_to_blob
 
 SULFONAMIDE = "Cc1ccc(cc1)S(=O)(=O)Nc1ncccn1"
@@ -236,7 +236,7 @@ def test_cancel_keeps_the_rows_already_superposed() -> None:
             token.cancel()
 
     cells = [mol_to_blob(moved(reference, seed=s)) for s in range(4)]
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         superpose_rows(cells, reference, "r", Settings(method=SHAPE), progress=progress,
                        cancel=token, chunk_rows=1)  # fmt: skip
     batch = stopped.value.partial

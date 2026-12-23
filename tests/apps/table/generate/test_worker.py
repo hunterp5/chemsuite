@@ -25,7 +25,7 @@ import pytest
 from chemsuite.apps.table.generate.config import Interpreter, SampleOptions
 from chemsuite.apps.table.generate.runner import GenerateError, Worker, probe, sample
 from chemsuite.apps.table.generate.worker import ARGS, BOOT, SCRIPT
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from tests.apps.table.generate.fake import (
     RECORDED_ANALOGS,
     VERSION,
@@ -233,8 +233,8 @@ class TestWhenItGoesWrong:
         assert made.count == 3
 
 
-class TestCancelling:
-    def test_a_cancelled_run_keeps_the_molecules_it_had_written(
+class TestCanceling:
+    def test_a_canceled_run_keeps_the_molecules_it_had_written(
         self, fake: Interpreter, priors: Path, tmp_path: Path
     ) -> None:
         cancel = CancelToken()
@@ -249,7 +249,7 @@ class TestCancelling:
             cancel.cancel()
 
         threading.Thread(target=cancel_once_started, daemon=True).start()
-        with pytest.raises(Cancelled) as raised:
+        with pytest.raises(Canceled) as raised:
             sample(
                 fake,
                 tmp_path / "run",
@@ -270,7 +270,7 @@ class TestCancelling:
     ) -> None:
         cancel = CancelToken()
         cancel.cancel()
-        with pytest.raises(Cancelled) as raised:
+        with pytest.raises(Canceled) as raised:
             sample(
                 fake,
                 tmp_path / "run",

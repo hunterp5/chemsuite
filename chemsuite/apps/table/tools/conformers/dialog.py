@@ -248,7 +248,7 @@ class ConformerDialog(ToolDialog):
         ctx = self.ctx
         name = self.structure.currentText()
         # Top to bottom as the window shows them, not in storage order: generating keeps the
-        # rows it finished when cancelled, and those should be the rows at the top of the
+        # rows it finished when canceled, and those should be the rows at the top of the
         # table rather than a scatter down a sorted one.
         oids = ctx.in_display_order(self.rows.oids())
         cells = ctx.structure_inputs(name, oids)  # workers parse unparsed cells

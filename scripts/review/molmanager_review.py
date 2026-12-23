@@ -24,7 +24,7 @@ KETCHER_FG_SDF is Ketcher's ``packages/ketcher-react/src/templates/fg.sdf``. The
 loaded read-only for testing; nothing is copied into chemsuite. Results print as Markdown and
 are discussed in docs/sketcher/molmanager-review.md.
 
-1. ``alkene_stereo.infer_alkene_ez_for_sketch_mol`` against RDKit's CIP labeller
+1. ``alkene_stereo.infer_alkene_ez_for_sketch_mol`` against RDKit's CIP labeler
    (``rdCIPLabeler``, Hanson et al., J. Chem. Inf. Model. 2018) on alkenes of known
    configuration.
 2. ``contracted_labels`` against Ketcher's functional-group definitions and against the
@@ -72,7 +72,7 @@ def module(name: str) -> types.ModuleType:
 
 # -- 1. alkene E/Z ---------------------------------------------------------------------------
 
-#: Alkenes with stereo in the SMILES; RDKit's CIP labeller supplies the reference label.
+#: Alkenes with stereo in the SMILES; RDKit's CIP labeler supplies the reference label.
 ALKENES = [
     "F/C=C/Cl",
     "F/C=C\\Cl",

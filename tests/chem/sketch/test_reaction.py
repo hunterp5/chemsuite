@@ -65,7 +65,7 @@ def test_atom_maps_are_kept():
 
 
 def _drawn(*parts, arrow=(4.0, 0.0, 7.0, 0.0), kind=ArrowKind.PLAIN, pluses=()):
-    """Molecules (SMILES, centre x, centre y) placed around one arrow."""
+    """Molecules (SMILES, center x, center y) placed around one arrow."""
     sketch = Sketch()
     for smiles, x, y in parts:
         part = convert.placed(convert.from_text(smiles), (x, y))
@@ -110,7 +110,7 @@ def test_not_one_reaction():
         reaction.components(two)
 
 
-def test_reaction_text_is_recognised():
+def test_reaction_text_is_recognized():
     assert reaction.looks_like_reaction(ESTER)
     assert reaction.looks_like_reaction("[C:1]>>[C:1]O")
     assert not reaction.looks_like_reaction("CCO")

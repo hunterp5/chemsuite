@@ -68,7 +68,7 @@ def score(
     cancel: CancelToken | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """``(score, nearest reference)`` per row of *fps* (NaN and -1 for an invalid row). On
-    cancel, raises ``Cancelled`` whose partial is that pair for the first rows, or None."""
+    cancel, raises ``Canceled`` whose partial is that pair for the first rows, or None."""
     if fuse not in ("max", "mean"):
         raise ValueError(f"unknown fusion: {fuse!r}")  # "none" is split up before this
     refs = reference_fingerprints(references, method.fingerprint)

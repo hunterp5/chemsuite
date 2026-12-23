@@ -195,7 +195,7 @@ def test_apply_writes_each_form(lysozyme_h, titrating) -> None:
 
 def test_the_ph_moves_the_answer(lysozyme_h) -> None:
     def forms(ph: float) -> set[str]:
-        _, picked = solve.optimise(lysozyme_h, ph, titrate=sites.ALL)
+        _, picked = solve.optimize(lysozyme_h, ph, titrate=sites.ALL)
         return {c.site.states[c.state].form for c in picked if c.site.titrates}
 
     assert {"ASH", "GLH"} <= forms(1.0)

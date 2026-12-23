@@ -55,13 +55,13 @@ class Outcome:
 
 
 def protein_chains(structure: Structure) -> list[tuple[str, ChainSequence]]:
-    """The amino-acid chains with at least three modelled residues, by label."""
+    """The amino-acid chains with at least three modeled residues, by label."""
     out = []
     for chain in chain_sequences(structure):
-        modelled = chain.residue_at[chain.residue_at >= 0]
-        if len(modelled) < fitting.MIN_PAIRS:
+        modeled = chain.residue_at[chain.residue_at >= 0]
+        if len(modeled) < fitting.MIN_PAIRS:
             continue
-        if not (structure.res_kind[modelled] == AMINO).any():
+        if not (structure.res_kind[modeled] == AMINO).any():
             continue
         out.append((structure.chain_label(chain.chain), chain))
     return out

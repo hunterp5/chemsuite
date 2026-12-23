@@ -17,7 +17,7 @@
 
 A core is SMILES or SMARTS; label attachment points ``[*:1]``, ``[*:2]``… to fix which
 position is R1, R2… (otherwise RDKit numbers every open position it finds). A substituent is
-labelled by its canonical SMILES with ``*`` at the attachment (``*Cl``, ``*OC``), and ``H``
+labeled by its canonical SMILES with ``*`` at the attachment (``*Cl``, ``*OC``), and ``H``
 for hydrogen, so the same group always gets the same label.
 """
 
@@ -35,7 +35,7 @@ from rdkit.Chem import rdFMCS
 from rdkit.Chem import rdRGroupDecomposition as rgd
 
 from chemsuite.apps.table.analysis.fingerprints import Cell, cell_mol
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 
 HYDROGEN = "H"
@@ -61,7 +61,7 @@ def parse_core(text: str) -> Chem.Mol:
     return mol
 
 
-def has_labelled_positions(core: Chem.Mol) -> bool:
+def has_labeled_positions(core: Chem.Mol) -> bool:
     return any(a.GetAtomicNum() == 0 and a.GetAtomMapNum() > 0 for a in core.GetAtoms())
 
 
@@ -129,7 +129,7 @@ class Decomposition:
 def _params(core: Chem.Mol, exhaustive: bool) -> rgd.RGroupDecompositionParameters:
     params = rgd.RGroupDecompositionParameters()
     params.removeHydrogensPostMatch = True
-    params.onlyMatchAtRGroups = has_labelled_positions(core)
+    params.onlyMatchAtRGroups = has_labeled_positions(core)
     params.matchingStrategy = (
         rgd.RGroupMatching.Exhaustive if exhaustive else rgd.RGroupMatching.GreedyChunks
     )
@@ -160,16 +160,16 @@ def decompose(
     With numbered attachment points the work runs in chunks (each position keeps its number);
     without, RDKit must see every molecule at once to number positions consistently.
 
-    If *cancel* is set, raises :class:`Cancelled` whose ``partial`` is the decomposition of the
+    If *cancel* is set, raises :class:`Canceled` whose ``partial`` is the decomposition of the
     first rows (the chunks finished), or None if none were.
     """
     n = len(mols)
-    size = CHUNK if has_labelled_positions(core) else max(n, 1)
+    size = CHUNK if has_labeled_positions(core) else max(n, 1)
     rows: list[dict | None] = [None] * n
     cores: Counter[str] = Counter()
     starts = range(0, n, size)
-    if cancel is not None and cancel.cancelled:
-        raise Cancelled(None)
+    if cancel is not None and cancel.canceled:
+        raise Canceled(None)
     jobs = ((core, list(mols[start : start + size]), exhaustive) for start in starts)
     results = ordered_map(_decompose_chunk, jobs, executor)
     try:
@@ -182,8 +182,8 @@ def decompose(
             end = min(n, start + size)
             if progress is not None:
                 progress(end, n)
-            if end < n and cancel is not None and cancel.cancelled:
-                raise Cancelled(_decomposition(rows[:end], cores))
+            if end < n and cancel is not None and cancel.canceled:
+                raise Canceled(_decomposition(rows[:end], cores))
     finally:
         results.close()  # drops chunks not started after a cancel
     return _decomposition(rows, cores)

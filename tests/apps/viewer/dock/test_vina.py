@@ -36,9 +36,9 @@ def _output(affinity: float = -9.191) -> str:
     return "\n".join(["MODEL 1", result, *pdbqt.ligand(mol).splitlines(), "ENDMDL"]) + "\n"
 
 
-def test_the_binary_ships_with_its_licence_and_its_hashes() -> None:
-    licence = vina.BIN / "LICENSE-AutoDock-Vina.txt"
-    assert "Apache License" in licence.read_text(encoding="utf-8")
+def test_the_binary_ships_with_its_license_and_its_hashes() -> None:
+    license = vina.BIN / "LICENSE-AutoDock-Vina.txt"
+    assert "Apache License" in license.read_text(encoding="utf-8")
     assert "AutoDock Vina" in (vina.BIN / "NOTICE").read_text(encoding="utf-8")
     pinned = json.loads((vina.BIN / "checksums.json").read_text(encoding="utf-8"))
     assert set(pinned["files"]) == set(vina.BINARIES.values())
@@ -54,12 +54,12 @@ def test_an_unknown_scoring_function_is_refused(pocket) -> None:
         vina.dock_one(pdbqt.Receptor(""), pocket.mol, pocket.box, vina.Options(scoring="glide"))
 
 
-def test_a_cancelled_run_stops_the_binary(pocket) -> None:
-    from chemsuite.core.jobs import Cancelled
+def test_a_canceled_run_stops_the_binary(pocket) -> None:
+    from chemsuite.core.jobs import Canceled
 
     cancel = CancelToken()
     cancel.cancel()
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         vina.dock_one(
             pocket.receptor, pocket.mol, pocket.box, vina.Options(exhaustiveness=32), cancel
         )

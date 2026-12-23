@@ -35,9 +35,9 @@ Requests
         ``text``). Every protein residue and cap is given its template by name (never matched by
         graph alone), and every residue's charge in the system must be the spec's formal charge.
         Built systems are kept, by the whole request, charges included.
-    ``minimise`` ``{"system", "forcefield", "positions", "protocol", "platform", "free",
+    ``minimize`` ``{"system", "forcefield", "positions", "protocol", "platform", "free",
     "contacts", "kept_out"}``
-        the staged minimisation of :class:`~.spec.MinimiseSpec`, each class of heavy atom held to
+        the staged minimization of :class:`~.spec.MinimizeSpec`, each class of heavy atom held to
         where it started but those in ``free`` (atoms Prepare built), and each metal contact (an
         atom pair in ``contacts``) at its starting distance, the pairs in ``kept_out`` no
         closer than they start; the last stage run again
@@ -75,7 +75,7 @@ os.dup2(2, 1)
 sys.stdout = sys.stderr
 _writing = threading.Lock()
 
-NM = 10.0  # angstroms in a nanometre
+NM = 10.0  # angstroms in a nanometer
 #: each protein force field with Amber's phosphorylated amino acids (phosaa14SB, phosaa19SB;
 #: Raguette et al., JCTC 2024), from openmmforcefields. phosaa14SB names ff14SB's atom types as
 #: AmberTools does, so it goes with openmmforcefields' ff14SB, whose energies are
@@ -93,7 +93,7 @@ BACKBONE = frozenset(["N", "CA", "C", "O", "OXT"])
 #: the restraint classes, in the order of spec.RESTRAINED, by residue kind (protein: side chain)
 RESTRAINED = ("backbone", "side_chains", "ligands", "waters", "ions")
 CLASS_OF_KIND = {"protein": 1, "cap": 1, "molecule": 2, "water": 3, "ion": 4}
-EVENT_EVERY = 25  # minimiser iterations between energy events
+EVENT_EVERY = 25  # minimizer iterations between energy events
 KEEP = 2  # built systems kept
 
 
@@ -313,7 +313,7 @@ _BUILT = {}
 
 def build(request):
     # the dynamics flag belongs in the key: it chooses PME and constrained hydrogens, so a
-    # system built for a minimisation must not be handed to a run
+    # system built for a minimization must not be handed to a run
     dynamics = bool(request.get("dynamics"))
     # so does the hydrogen mass: repartitioned masses are part of the System
     protocol = request.get("protocol") or {}
@@ -437,7 +437,7 @@ def _build(spec, ff, dynamics=False, hydrogen_mass=0.0, nonbonded=None):
     """*spec* as an OpenMM System. For *dynamics* it is built for a run: PME in a periodic box,
     hydrogen bond lengths constrained and water rigid, which is what a 2 fs timestep needs, and
     with *hydrogen_mass* (amu) each hydrogen made that heavy from its heavy atom's mass, which is
-    what 4 fs needs (water is left alone: it is rigid). A minimisation gets the opposite — no
+    what 4 fs needs (water is left alone: it is rigid). A minimization gets the opposite — no
     cutoff and nothing constrained — so that crystal waters and new hydrogens can settle."""
     from openmm import NonbondedForce, app, unit
 
@@ -502,7 +502,7 @@ def _build(spec, ff, dynamics=False, hydrogen_mass=0.0, nonbonded=None):
     return Built(system, topology, labels, residue_of, heavy, classes)
 
 
-# -- minimise -----------------------------------------------------------------------------------
+# -- minimize -----------------------------------------------------------------------------------
 def _platform(name, device=-1):
     """The platform *name* ("" the fastest that works) and its properties, on GPU *device*
     (its ``DeviceIndex``; -1 the platform's own choice)."""
@@ -522,7 +522,7 @@ def _platform(name, device=-1):
     return platform, properties
 
 
-def minimise(request, inbox, ident):
+def minimize(request, inbox, ident):
     import numpy
     import openmm
     from openmm import unit
@@ -577,8 +577,8 @@ def minimise(request, inbox, ident):
 
 
 class Run:
-    """The stages of one minimisation. :attr:`done` is where the latest stage left the atoms
-    (one stopped part-way counts: the minimiser leaves them no worse than it found them);
+    """The stages of one minimization. :attr:`done` is where the latest stage left the atoms
+    (one stopped part-way counts: the minimizer leaves them no worse than it found them);
     :attr:`began_last` where it began."""
 
     def __init__(self, made, protocol, platform, properties, start, held, inbox, ident,
@@ -689,7 +689,7 @@ OPS = {
     "charges": lambda request, inbox, ident: charges(request),
     "build": lambda request, inbox, ident: {
         "particles": build(request).system.getNumParticles()},  # takes "dynamics" too
-    "minimise": lambda request, inbox, ident: minimise(request, inbox, ident),
+    "minimise": lambda request, inbox, ident: minimize(request, inbox, ident),
 }
 
 
@@ -727,7 +727,7 @@ def main():
 '''
 
 #: The whole script is far too long for ``-c`` (Windows caps a command line at 32,767
-#: characters, and the minimisation half alone is 23,000), so ``-c`` carries this bootstrap and
+#: characters, and the minimization half alone is 23,000), so ``-c`` carries this bootstrap and
 #: the source arrives as the worker's first stdin line, base64 so that it is one line whatever
 #: it holds. :func:`source` is that line's content; :data:`chemsuite.core.jobs.lines` writes it.
 BOOTSTRAP = "import base64,sys;exec(base64.b64decode(sys.stdin.readline()))"

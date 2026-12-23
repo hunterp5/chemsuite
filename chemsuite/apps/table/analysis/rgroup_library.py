@@ -39,7 +39,7 @@ import numpy as np
 from rdkit import Chem, rdBase
 
 from chemsuite.apps.table.analysis.reactions import Library, combinations_count
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 
 Progress = Callable[[int, int], None]
@@ -222,7 +222,7 @@ def enumerate_rgroups(
     """Every combination of one substituent per position.
 
     ``groups[i]`` holds the substituents for the *i*-th attachment point of *core*, in the
-    order :func:`core_positions` gives. Cancelled: ``partial`` holds the products already made.
+    order :func:`core_positions` gives. Canceled: ``partial`` holds the products already made.
     """
     positions = core_positions(core)
     parse_core(core)
@@ -242,8 +242,8 @@ def enumerate_rgroups(
             out.extend(part)
             if progress is not None:
                 progress(out.combinations, total)
-    except Cancelled:
-        raise Cancelled(out if out.combinations else None) from None
+    except Canceled:
+        raise Canceled(out if out.combinations else None) from None
     return out
 
 

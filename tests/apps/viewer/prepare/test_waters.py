@@ -43,7 +43,7 @@ def test_each_orientation_is_a_water() -> None:
             assert np.degrees(np.arccos(cos)) == pytest.approx(104.52, abs=0.01)
 
 
-def test_a_water_points_a_hydrogen_at_each_pair_of_neighbours() -> None:
+def test_a_water_points_a_hydrogen_at_each_pair_of_neighbors() -> None:
     a, b = np.array([1.0, 0.0, 0.0]), np.array([0.0, 1.0, 0.0])
     h1, h2 = waters._orientations([a, b])[0]
     bisector = (a + b) / np.linalg.norm(a + b)
@@ -76,7 +76,7 @@ def test_waters_near_ligands_are_sites_and_every_water_gets_hydrogens() -> None:
     assert (o.element[o.atom_kind == WATER] == 1).sum() == 2 * (o.res_kind == WATER).sum()
 
 
-def test_far_waters_take_tip3p_geometry_and_point_at_their_neighbours() -> None:
+def test_far_waters_take_tip3p_geometry_and_point_at_their_neighbors() -> None:
     s = load("5mo0_pocket.cif.gz")
     s = s.subset((s.element != 1) & (s.atom_kind != LIGAND))  # no ligand: every water is far
     out = waters.complete(s)

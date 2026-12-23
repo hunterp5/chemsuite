@@ -118,7 +118,7 @@ def test_nothing_failed_for_a_defect(review, rows, done) -> None:
     """A failure that is chemsuite's own, as against one of M5a's refusals by design.
 
     The review only runs what M5a minimized, so a by-design refusal should not appear at all;
-    one that does is classified the way ``test_bench_minimise`` classifies it, so that a
+    one that does is classified the way ``test_bench_minimize`` classifies it, so that a
     regression in Prepare is not counted here as an MD failure.
     """
     failed = [r for r in rows if r.get("failed")]
@@ -197,7 +197,7 @@ def test_the_proteins_do_not_unfold(done) -> None:
     assert np.mean(moved <= PROTEIN_LIMIT) >= PROTEIN_WITHIN
 
 
-def test_solvation_neutralises_every_entry(done) -> None:
+def test_solvation_neutralizes_every_entry(done) -> None:
     charges = [(r["id"], r["solvated_charge"]) for r in done if r.get("solvated_charge")]
     print(f"{len(done)} solvated, {len(charges)} left with a net charge: {charges[:10]}")
     assert not charges, charges

@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""How a column is shown: number precision, the log10 marker and cell colouring.
+"""How a column is shown: number precision, the log10 marker and cell coloring.
 
 A :class:`ColumnStyle` belongs to its column object, so it moves with renames, comes back with
 an undone delete and is saved in the document. Changing it is an undoable table edit
@@ -27,7 +27,7 @@ an undone delete and is saved in the document. Changing it is an undoable table 
   stored values keep their full precision, so sorting, filtering and tools are unaffected.
 * ``log10``: the values were converted with "Logarithmic" (``log10(x)``) and converting back
   gives ``10**x``; the header says so.
-* ``colour``: a :class:`ColourRule` for cell backgrounds.
+* ``color``: a :class:`ColorRule` for cell backgrounds.
 """
 
 from __future__ import annotations
@@ -39,8 +39,8 @@ from typing import Any
 
 GRADIENT = "gradient"  # low -> high
 GRADIENT3 = "gradient3"  # low -> mid -> high
-CATEGORIES = "categories"  # one colour per distinct value
-COLOUR_MODES = (GRADIENT, GRADIENT3, CATEGORIES)
+CATEGORIES = "categories"  # one color per distinct value
+COLOR_MODES = (GRADIENT, GRADIENT3, CATEGORIES)
 
 FIXED, THOUSANDS, SCIENTIFIC, SIGNIFICANT, PERCENT = (
     "fixed",
@@ -58,8 +58,8 @@ LOW, MID, HIGH = 0x3077F2, 0xF5D154, 0xEC4949
 
 
 @dataclass(frozen=True)
-class ColourRule:
-    """Cell background colours. Bounds left at ``None`` follow the column's data."""
+class ColorRule:
+    """Cell background colors. Bounds left at ``None`` follow the column's data."""
 
     mode: str = GRADIENT
     low: int = LOW  # 0xRRGGBB
@@ -71,8 +71,8 @@ class ColourRule:
     opacity: int = 96  # 0-255
 
     def __post_init__(self) -> None:
-        if self.mode not in COLOUR_MODES:
-            raise ValueError(f"unknown colour mode {self.mode!r}")
+        if self.mode not in COLOR_MODES:
+            raise ValueError(f"unknown color mode {self.mode!r}")
 
     @property
     def numeric(self) -> bool:
@@ -87,8 +87,8 @@ class ColourRule:
         mid = self.middle if self.middle is not None else (lo + hi) / 2
         return lo, min(max(mid, lo), hi), hi
 
-    def number_colour(self, value: float, bounds: tuple[float, float, float]) -> int:
-        """0xAARRGGBB for *value*; values outside the bounds take the end colour."""
+    def number_color(self, value: float, bounds: tuple[float, float, float]) -> int:
+        """0xAARRGGBB for *value*; values outside the bounds take the end color."""
         lo, mid, hi = bounds
         if self.mode == GRADIENT3:
             if value <= mid:
@@ -99,8 +99,8 @@ class ColourRule:
             rgb = _mix(self.low, self.high, _fraction(value, lo, hi))
         return (self.opacity << 24) | rgb
 
-    def text_colour(self, text: str) -> int:
-        """0xAARRGGBB for a category: the same text always gets the same colour."""
+    def text_color(self, text: str) -> int:
+        """0xAARRGGBB for a category: the same text always gets the same color."""
         hue = zlib.crc32(text.encode("utf-8")) % 360
         return (self.opacity << 24) | _hsl(hue, 0.55, 0.62)
 
@@ -108,7 +108,7 @@ class ColourRule:
         return asdict(self)
 
     @classmethod
-    def from_json(cls, data: dict[str, Any]) -> ColourRule:
+    def from_json(cls, data: dict[str, Any]) -> ColorRule:
         fields = cls.__dataclass_fields__
         return cls(**{k: v for k, v in data.items() if k in fields})
 
@@ -117,7 +117,7 @@ class ColourRule:
 class ColumnStyle:
     precision: int | None = None
     log10: bool = False
-    colour: ColourRule | None = None
+    color: ColorRule | None = None
     number_format: str = FIXED
     as_text: bool = False  # a structure column shows its SMILES in place of the drawings
 
@@ -155,8 +155,8 @@ class ColumnStyle:
             return self.with_(as_text=False)
         if kind == "structure":
             return ColumnStyle(as_text=self.as_text)
-        colour = self.colour if self.colour and not self.colour.numeric else None
-        return ColumnStyle(colour=colour) if kind == "text" else DEFAULT_STYLE
+        color = self.color if self.color and not self.color.numeric else None
+        return ColumnStyle(color=color) if kind == "text" else DEFAULT_STYLE
 
     def with_(self, **changes: Any) -> ColumnStyle:
         return replace(self, **changes)
@@ -167,8 +167,8 @@ class ColumnStyle:
             out["precision"] = self.precision
         if self.log10:
             out["log10"] = True
-        if self.colour is not None:
-            out["colour"] = self.colour.to_json()
+        if self.color is not None:
+            out["colour"] = self.color.to_json()
         if self.number_format != FIXED:
             out["number_format"] = self.number_format
         if self.as_text:
@@ -177,11 +177,11 @@ class ColumnStyle:
 
     @classmethod
     def from_json(cls, data: dict[str, Any]) -> ColumnStyle:
-        colour = data.get("colour")
+        color = data.get("colour")
         return cls(
             precision=data.get("precision"),
             log10=bool(data.get("log10", False)),
-            colour=ColourRule.from_json(colour) if isinstance(colour, dict) else None,
+            color=ColorRule.from_json(color) if isinstance(color, dict) else None,
             number_format=(
                 data["number_format"] if data.get("number_format") in NUMBER_FORMATS else FIXED
             ),

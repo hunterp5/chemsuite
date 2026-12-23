@@ -40,7 +40,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 from scipy.spatial import cKDTree
 
-from ..look import colours, skin
+from ..look import colors, skin
 from ..look.display import Display, unruns
 from ..look.legend import RGB
 from ..look.surface import DEFAULT_OPTIONS, SurfaceOptions
@@ -71,7 +71,7 @@ class SurfaceRecord:
     near: Points = ()  # only the part within *reach* Å of these points is drawn
     reach: float = skin.REACH
     options: SurfaceOptions = DEFAULT_OPTIONS
-    scheme: str = colours.HYDROPHOBICITY
+    scheme: str = colors.HYDROPHOBICITY
     rgb: tuple[float, float, float] = skin.FLAT_RGB
     style: str = skin.SOLID
     transparency: float = skin.TRANSPARENCY
@@ -151,7 +151,7 @@ class SurfaceRecord:
             near,
             _reach(saved.get("reach")),
             SurfaceOptions.from_state(saved.get("options")),
-            scheme if skin.valid_scheme(scheme) else colours.HYDROPHOBICITY,
+            scheme if skin.valid_scheme(scheme) else colors.HYDROPHOBICITY,
             _rgb(saved.get("rgb")),
             style if style in skin.STYLES else skin.SOLID,
             _fraction(saved.get("transparency"), skin.TRANSPARENCY),
@@ -368,7 +368,7 @@ def adopt(surfaces: Surfaces, shown: Display, state: Mapping) -> None:
             near,
             _reach(state.get("carve_distance")),
             SurfaceOptions.from_state(state.get("surface_options")),
-            scheme if skin.valid_scheme(scheme) else colours.HYDROPHOBICITY,
+            scheme if skin.valid_scheme(scheme) else colors.HYDROPHOBICITY,
             _rgb(state.get("surface_rgb")),
             style if style in skin.STYLES else skin.SOLID,
             _fraction(state.get("transparency"), skin.TRANSPARENCY),

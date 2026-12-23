@@ -153,9 +153,9 @@ def main() -> None:
     nearest = measure(DISTANCE, (f"resn {LIGAND}", f"resi {seq} and polymer"),
                       {"between": NEAREST}, dynamic=False)  # fmt: skip
     start = time.perf_counter()
-    counted = engine.analyse(s, frames, 10.0, [near_water], active=ran, water=water)
+    counted = engine.analyze(s, frames, 10.0, [near_water], active=ran, water=water)
     seconds = time.perf_counter() - start
-    got = engine.analyse(s, frames, 10.0, [near_protein, nearest], active=ran, water=water)
+    got = engine.analyze(s, frames, 10.0, [near_protein, nearest], active=ran, water=water)
     w = wsl_path(args.out)
     (args.out / "dynamic.py").write_text(SCRIPT, encoding="utf-8")
     run_w = wsl_path(args.run)

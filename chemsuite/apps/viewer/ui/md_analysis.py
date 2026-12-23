@@ -226,8 +226,8 @@ class AnalysisPanel(ToolPanel):
         form.addRow("Protein", self.protein_box)
         form.addRow("Runs", self.run_list)
         footer = QHBoxLayout()
-        footer.addWidget(self._labelled("Skip First", self.skip))
-        footer.addWidget(self._labelled("Stride", self.stride))
+        footer.addWidget(self._labeled("Skip First", self.skip))
+        footer.addWidget(self._labeled("Stride", self.stride))
         footer.addStretch(1)
         footer.addWidget(self.mode_button)
         footer.addWidget(self.analyze_button)
@@ -236,7 +236,7 @@ class AnalysisPanel(ToolPanel):
         self.fill_runs(run)
 
     @staticmethod
-    def _labelled(text: str, field: QWidget) -> QWidget:
+    def _labeled(text: str, field: QWidget) -> QWidget:
         box = QWidget()
         row = QHBoxLayout(box)
         row.setContentsMargins(0, 0, 0, 0)

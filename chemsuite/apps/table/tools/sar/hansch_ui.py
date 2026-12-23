@@ -246,7 +246,7 @@ class HanschDialog(ToolDialog):
             return
         global _last_path
         _last_path = self.constants.text().strip()
-        self.job = self.analyse(constants)
+        self.job = self.analyze(constants)
         QDialog.accept(self)
 
     def recipe(self, constants: dict) -> dict:
@@ -260,7 +260,7 @@ class HanschDialog(ToolDialog):
             "settings": asdict(self.settings()),
         }
 
-    def analyse(self, constants: dict):
+    def analyze(self, constants: dict):
         recipe = self.recipe(constants)
         output = self.output.text().strip() or PREDICTED_COLUMN
         return _compute(

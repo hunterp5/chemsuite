@@ -166,7 +166,7 @@ def _sgroup_lines(sketch: Sketch, atom_index: dict[int, int], bond_index: dict[i
 def to_rdkit(sketch: Sketch, *, sanitize: bool = True) -> Chem.Mol:
     """The sketch read by RDKit, drawn hydrogens kept, atoms in ``atom_order``.
 
-    Raises SketchError when RDKit rejects it (sanitisation failed).
+    Raises SketchError when RDKit rejects it (sanitization failed).
     """
     with rdBase.BlockLogs():
         mol = Chem.MolFromMolBlock(drawn_molblock(sketch), sanitize=sanitize, removeHs=False)
@@ -189,7 +189,7 @@ _GROUP_KINDS = {v: k for k, v in _GROUP_TYPES.items()}
 
 def _with_stereo_groups(sketch: Sketch, mol: Chem.Mol) -> Chem.Mol:
     """*mol* with the drawing's enhanced stereo groups (V3000 ``MDLV30/STEABS``, ``STERAC``,
-    ``STEREL``). Only atoms RDKit reads as stereocentres can belong to a group."""
+    ``STEREL``). Only atoms RDKit reads as stereocenters can belong to a group."""
     members: dict[tuple[str, int], list[int]] = {}
     for i, aid in enumerate(atom_order(sketch)):
         parsed = parse_enhanced(sketch.atoms[aid].enhanced)
@@ -225,7 +225,7 @@ def enhanced_of(mol: Chem.Mol) -> dict[int, str]:
 
 
 def to_mol(sketch: Sketch) -> Chem.Mol:
-    """The molecule as the table would store it: sanitised, drawn hydrogens removed."""
+    """The molecule as the table would store it: sanitized, drawn hydrogens removed."""
     mol = to_rdkit(sketch)
     with rdBase.BlockLogs():
         return Chem.RemoveHs(mol, updateExplicitCount=True)
@@ -364,7 +364,7 @@ def from_mol(mol: Chem.Mol) -> Sketch:
         sketch = _sketch_of(laid, unknown)
         first = first or sketch
         # RDKit places wedges for the layout it is given; on a few bridged layouts they read
-        # back as contradictory and the centre is lost, or are lost as soon as an atom is
+        # back as contradictory and the center is lost, or are lost as soon as an atom is
         # nudged. Then the other layout is tried, and the sturdier drawing kept.
         if not _same_stereo(mol, sketch):
             continue
@@ -537,7 +537,7 @@ def _sketch_of(mol: Chem.Mol, unknown: set[int]) -> Sketch:
 
 def _undefined_double_bonds(mol: Chem.Mol) -> set[int]:
     """Double bonds RDKit finds could be E or Z but are given as neither. A double bond at a
-    cumulated centre (allene, azide) is linear there and is left out."""
+    cumulated center (allene, azide) is linear there and is left out."""
     out = set()
     probe = Chem.Mol(mol)
     for atom in probe.GetAtoms():  # atom maps make otherwise equal groups distinct (reactions)
@@ -625,7 +625,7 @@ def from_text(text: str) -> Sketch | None:
 
 
 def placed(sketch: Sketch, at: tuple[float, float]) -> Sketch:
-    """A copy of the sketch moved so the centre of its box is at ``at``."""
+    """A copy of the sketch moved so the center of its box is at ``at``."""
     x0, y0, x1, y1 = sketch.bounds()
     dx, dy = at[0] - (x0 + x1) / 2, at[1] - (y0 + y1) / 2
     out = sketch.copy()

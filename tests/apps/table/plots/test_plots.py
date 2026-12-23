@@ -160,7 +160,7 @@ def test_color_by_category_and_number(data) -> None:
     names = [layer.name() for layer in panel.renderer._layers]
     assert names == ["x (2)", "y (1)", "z (1)"]  # E has no MW, so x counts 2 plotted points
     panel.set_spec(color="pIC50", size="pIC50", fit=True)
-    assert len(panel.renderer._layers) == 4  # four distinct colour steps
+    assert len(panel.renderer._layers) == 4  # four distinct color steps
     assert "R² = 1.000" in panel.summary.text()
 
 
@@ -260,7 +260,7 @@ def test_axis_titles_replace_the_column_names(data) -> None:
     assert "Height" in [text for _pos, text in panel.view3d.overlay.labels]
 
 
-def test_colour_maps_ranges_and_point_sizes(data) -> None:
+def test_color_maps_ranges_and_point_sizes(data) -> None:
     from chemsuite.apps.table.plotdata.style import scale_colors
 
     panel = data.open_tool("scatter")
@@ -281,7 +281,7 @@ def test_colour_maps_ranges_and_point_sizes(data) -> None:
     spec = panel.spec()
     assert (spec.cmap, spec.reverse, spec.color_range) == ("turbo", True, (6.0, 8.0))
     assert spec.size_range == (None, 7.0) and spec.point_sizes == (2.0, 30.0)
-    # A (pIC50 5) lies below the range: with B (6) it takes the first colour of reversed Turbo
+    # A (pIC50 5) lies below the range: with B (6) it takes the first color of reversed Turbo
     first = scale_colors(24, "turbo", reverse=True)[0]
     layer = next(layer for layer in panel.renderer._layers if len(layer.data) == 2)
     assert layer.opts["brush"].color().getRgb()[:3] == first
@@ -308,7 +308,7 @@ def test_typed_ranges_that_are_not_numbers_go_back_to_auto(data, qtbot) -> None:
     assert edit.high.text() == "" and panel.spec().color_range == (6.0, None)
 
 
-def test_density_and_landscape_take_a_colour_map(data) -> None:
+def test_density_and_landscape_take_a_color_map(data) -> None:
     panel = data.open_tool("scatter")
     panel.set_spec(kind="density", cmap="greys")
     assert panel.options.form.isRowVisible(panel.controls.colors)

@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The start-up graphics check: software drawing on request, 3D greyed out with a reason."""
+"""The start-up graphics check: software drawing on request, 3D grayed out with a reason."""
 
 from __future__ import annotations
 
@@ -66,7 +66,7 @@ def test_turned_off_in_settings() -> None:
     assert valid("performance.graphics", "software") and not valid("performance.graphics", "gpu")
 
 
-def test_graphics_that_do_not_start_grey_3d_out(monkeypatch) -> None:
+def test_graphics_that_do_not_start_gray_3d_out(monkeypatch) -> None:
     monkeypatch.setattr(graphics, "_starts", lambda: False)
     assert graphics.check() == graphics.NO_GPU == graphics.problem()
 

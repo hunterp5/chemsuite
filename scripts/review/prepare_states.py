@@ -462,7 +462,7 @@ def table_of(results: dict[str, dict[str, Counts]]) -> str:
 
 
 def objective(found: dict[str, Counts]) -> float:
-    """What the fit maximises: the mean share right over each type's states, His charge, His
+    """What the fit maximizes: the mean share right over each type's states, His charge, His
     tautomer and His orientation. Every wrong switch costs as much as a find gains."""
     keys = [f"{t} state" for t in TYPES] + ["His charge", "His tautomer", "His orientation"]
     return float(np.mean([found[k].share for k in keys if k in found and found[k].total]))

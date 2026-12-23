@@ -100,7 +100,7 @@ PROFILE, REMOVE, SHOW_TABLE = menubar.PROFILE, menubar.REMOVE, menubar.SHOW_TABL
 PREPARE, DOCK, RESCORE = menubar.PREPARE, menubar.DOCK, menubar.RESCORE
 PHARMACOPHORE = menubar.PHARMACOPHORE
 PHARMACOPHORES = menubar.PHARMACOPHORES
-INSPECT, MINIMISE = menubar.INSPECT, menubar.MINIMISE
+INSPECT, MINIMIZE = menubar.INSPECT, menubar.MINIMIZE
 SIMULATE, SIMULATIONS = menubar.SIMULATE, menubar.SIMULATIONS
 SYSTEMS, BUILD_SYSTEM = menubar.SYSTEMS, menubar.BUILD_SYSTEM
 RESTRAINTS = menubar.RESTRAINTS
@@ -305,8 +305,8 @@ class MacromoleculePanel(ToolPanel):
 
     def _apply_background(self) -> None:
         if self.view is not None:
-            colour = BACKGROUNDS[self.background][1]
-            self.view.set_background(colour or self.palette().base().color())
+            color = BACKGROUNDS[self.background][1]
+            self.view.set_background(color or self.palette().base().color())
         if self.overlay is not None:
             self.overlay.update()  # labels take the background's colors
 
@@ -416,7 +416,7 @@ class MacromoleculePanel(ToolPanel):
         scene = self.session.scene
         view = self.view
         view.set_pick_points(
-            scene.pick_atoms, scene.pick_centres, np.full(len(scene.pick_atoms), 1.2)
+            scene.pick_atoms, scene.pick_centers, np.full(len(scene.pick_atoms), 1.2)
         )
         view.set_mesh(CARTOON, scene.cartoon, scene.cartoon_look)
         view.set_mesh(LINES, scene.lines, scene.lines_look, owner=ATOM)
@@ -506,8 +506,8 @@ class MacromoleculePanel(ToolPanel):
         points, radii, lit = self._annotations
         mesh, look = looks.annotations_drawn(points, radii, lit)
         self.view.set_mesh(ANNOTATIONS, mesh, look, transparent=True)
-        centres = np.array([p.center for p in points], float).reshape(-1, 3)
-        self.view.set_annotation_points(centres, radii)
+        centers = np.array([p.center for p in points], float).reshape(-1, 3)
+        self.view.set_annotation_points(centers, radii)
 
     def _relook(self) -> None:
         if self.view is None:
@@ -546,8 +546,8 @@ class MacromoleculePanel(ToolPanel):
         its residue, never to a side chain filling the screen."""
         if self.view is None or not len(positions):
             return
-        centre = positions.mean(axis=0)
-        reach = np.linalg.norm(positions - centre, axis=1)
+        center = positions.mean(axis=0)
+        reach = np.linalg.norm(positions - center, axis=1)
         self.view.frame(positions, np.maximum(1.5, AROUND - reach))
 
     def reset_view(self) -> None:

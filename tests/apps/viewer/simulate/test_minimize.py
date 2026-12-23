@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""A minimisation measured: RMSDs with built atoms left out, contacts, what moved most."""
+"""A minimization measured: RMSDs with built atoms left out, contacts, what moved most."""
 
 from __future__ import annotations
 
@@ -25,7 +25,7 @@ import pytest
 
 from chemsuite.apps.viewer.simulate import build
 from chemsuite.apps.viewer.simulate.config import Interpreter
-from chemsuite.apps.viewer.simulate.minimise import (
+from chemsuite.apps.viewer.simulate.minimize import (
     Done,
     closest_contact,
     diverged,
@@ -33,11 +33,11 @@ from chemsuite.apps.viewer.simulate.minimise import (
     measure,
     metal_contacts,
     metal_shell,
-    minimise,
+    minimize,
 )
-from chemsuite.apps.viewer.simulate.runner import Minimised, Simulator
+from chemsuite.apps.viewer.simulate.runner import Minimized, Simulator
 from chemsuite.apps.viewer.simulate.spec import Residue, SystemSpec
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 from .test_build import _without
 from .test_runner import FAKE
@@ -49,8 +49,8 @@ def _index(system: SystemSpec, label: str) -> int:
                 if f"{system.residues[residue_of[i]].label}/{system.name[i]}" == label)  # fmt: skip
 
 
-def _done(xyz: np.ndarray, worst: int = 0) -> Minimised:
-    return Minimised(xyz, (), -100.0, -200.0, 9.0, worst, "CPU", False)
+def _done(xyz: np.ndarray, worst: int = 0) -> Minimized:
+    return Minimized(xyz, (), -100.0, -200.0, 9.0, worst, "CPU", False)
 
 
 def test_a_run_that_diverged_is_a_problem_of_the_residue_it_diverged_in(crambin) -> None:
@@ -61,7 +61,7 @@ def test_a_run_that_diverged_is_a_problem_of_the_residue_it_diverged_in(crambin)
     xyz = np.zeros((system.n_atoms, 3))
     diverged(system, _done(xyz, worst))  # a force of 9: converged
     for energy, force in ((-3.6e7, 3.0e9), (float("nan"), 50.0)):
-        done = Minimised(xyz, (), -100.0, energy, force, worst, "CPU", False)
+        done = Minimized(xyz, (), -100.0, energy, force, worst, "CPU", False)
         with pytest.raises(build.BuildError, match=r"A/THR 2: The minimization diverged here"):
             diverged(system, done)
 
@@ -97,7 +97,7 @@ def test_no_ligand_no_pocket(crambin) -> None:
     assert found.moved_most == ()
 
 
-def test_the_closest_contact_skips_bonded_neighbours(crambin) -> None:
+def test_the_closest_contact_skips_bonded_neighbors(crambin) -> None:
     system = build.system_spec(crambin.structure, crambin.states)
     xyz = build.positions(crambin.structure, system)
     found = closest_contact(system, xyz)
@@ -157,10 +157,10 @@ def fake():
     found.close()
 
 
-def test_minimise_runs_the_worker_and_measures_what_it_gives_back(fake, crambin) -> None:
+def test_minimize_runs_the_worker_and_measures_what_it_gives_back(fake, crambin) -> None:
     s = crambin.structure
     system = build.system_spec(s, crambin.states)
-    done = minimise(fake, s, system, built=crambin.built)
+    done = minimize(fake, s, system, built=crambin.built)
     assert isinstance(done, Done) and done.system == system  # no small molecule to charge
     result = done.result
     assert result.rmsd == pytest.approx(np.sqrt(3 * 0.1**2), abs=1e-6)  # the fake moves all
@@ -170,11 +170,11 @@ def test_minimise_runs_the_worker_and_measures_what_it_gives_back(fake, crambin)
     assert np.allclose(result.coordinates(s), s.xyz() + 0.1, atol=1e-3)
 
 
-def test_a_cancelled_minimisation_is_measured_as_far_as_it_got(fake, crambin) -> None:
+def test_a_canceled_minimization_is_measured_as_far_as_it_got(fake, crambin) -> None:
     s = crambin.structure
     system = build.system_spec(s, crambin.states)
     cancel = CancelToken()
-    with pytest.raises(Cancelled) as raised:
-        minimise(fake, s, system, progress=lambda *_e: cancel.cancel(), cancel=cancel)
+    with pytest.raises(Canceled) as raised:
+        minimize(fake, s, system, progress=lambda *_e: cancel.cancel(), cancel=cancel)
     partial = raised.value.partial
     assert isinstance(partial, Done) and len(partial.result.seconds) == 1

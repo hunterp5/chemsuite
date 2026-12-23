@@ -24,7 +24,7 @@ import numpy as np
 
 from chemsuite.apps.viewer.structure import edit
 from chemsuite.apps.viewer.workspace.prepared import (
-    Minimisation,
+    Minimization,
     PreparedRecord,
     atoms_digest,
     carried_built,
@@ -48,8 +48,8 @@ def test_a_record_names_residues_by_label_and_survives_its_saved_form() -> None:
     assert record.states == {s.residue_label(0): "N-neutral", s.residue_label(2): "CYM"}
     assert record.states_on(s) == {0: "N-neutral", 2: "CYM"}
     assert PreparedRecord.from_json(record.to_json()) == record
-    minimised = Minimisation("1CRN-prep", {"protein": "amber14"}, {"uid": [1]}, {"rmsd": 0.2})
-    full = replace(record, minimised=minimised)
+    minimized = Minimization("1CRN-prep", {"protein": "amber14"}, {"uid": [1]}, {"rmsd": 0.2})
+    full = replace(record, minimized=minimized)
     assert PreparedRecord.from_json(full.to_json()) == full
 
 
@@ -70,7 +70,7 @@ def test_an_edit_leaves_the_record_describing_another_structure() -> None:
     record = _record(s)
     assert record.matches(s)
     moved = s.with_coords(s.coords + 1.0)
-    assert record.matches(moved)  # moving atoms (minimising them) is not an edit
+    assert record.matches(moved)  # moving atoms (minimizing them) is not an edit
     gone = np.zeros(s.n_atoms, dtype=bool)
     gone[10] = True
     assert not record.matches(edit.delete(s, gone))
@@ -78,7 +78,7 @@ def test_an_edit_leaves_the_record_describing_another_structure() -> None:
 
 
 def test_the_atoms_an_edit_added_are_named_apart_from_the_prepared_ones() -> None:
-    """A minimisation leaves them free: nothing deposited says where a newly drawn atom
+    """A minimization leaves them free: nothing deposited says where a newly drawn atom
     belongs."""
     s = structure("1crn.cif.gz")
     record = _record(s)

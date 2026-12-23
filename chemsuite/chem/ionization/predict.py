@@ -28,7 +28,7 @@ from rdkit import Chem, rdBase
 from rdkit.Chem import Crippen
 
 from chemsuite.chem.conformers import energies
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import mol_from_blob, mol_from_text, mol_to_blob, smiles_of
 
@@ -144,7 +144,7 @@ def predict_pka(
 ) -> PkaResults:
     """chemsuite pKa's values for each cell, and what they mean at pH *ph*.
 
-    If *cancel* is set, raises :class:`Cancelled` whose ``partial`` holds the results for the
+    If *cancel* is set, raises :class:`Canceled` whose ``partial`` holds the results for the
     rows finished so far (the first rows, in order), or None if none were.
     """
     total = len(cells)
@@ -156,6 +156,6 @@ def predict_pka(
             results.extend(part)
             if progress is not None:
                 progress(len(results), total)
-    except Cancelled:
-        raise Cancelled(results if len(results) else None) from None
+    except Canceled:
+        raise Canceled(results if len(results) else None) from None
     return results

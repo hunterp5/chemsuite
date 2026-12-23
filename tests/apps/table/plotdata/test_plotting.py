@@ -148,7 +148,7 @@ def test_scales_and_sizes() -> None:
     assert sizes.tolist() == [4, 16, 4]
 
 
-def test_colour_maps_run_their_anchors_either_way() -> None:
+def test_color_maps_run_their_anchors_either_way() -> None:
     for key, (title, anchors) in COLOR_MAPS.items():
         assert title and len(anchors) >= 2, key
         assert all(len(c) == 3 and all(0 <= v <= 255 for v in c) for c in anchors), key
@@ -158,7 +158,7 @@ def test_colour_maps_run_their_anchors_either_way() -> None:
     assert scale_colors(3, "no such map") == scale_colors(3, DEFAULT_MAP)
 
 
-def test_a_custom_range_clamps_colours_and_sizes() -> None:
+def test_a_custom_range_clamps_colors_and_sizes() -> None:
     values = np.array([0.0, 5.0, 10.0, 20.0, np.nan])
     bins, lo, hi = scale_bins(values, 4, 5.0, 10.0)
     assert bins.tolist() == [0, 0, 3, 3, -1] and (lo, hi) == (5.0, 10.0)
@@ -269,7 +269,7 @@ def test_project_to_the_screen() -> None:
     view[2, 3] = -2.0
     points = np.array([[0.0, 0, 0], [1.0, 1.0, 0], [0, 0, 5.0]])
     xy, in_front = project(points, perspective @ view, 200, 100)
-    assert xy[0].tolist() == [100.0, 50.0]  # the centre
+    assert xy[0].tolist() == [100.0, 50.0]  # the center
     assert xy[1].tolist() == pytest.approx([150.0, 25.0])  # right and up
     assert in_front.tolist() == [True, True, False]  # the last is behind the camera
 

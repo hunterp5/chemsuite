@@ -18,7 +18,7 @@
 
 RDKit's ``BRICS.BRICSBuild`` joins fragments only where the BRICS rules allow, using the
 numbered attachment labels :mod:`chemsuite.apps.table.sar.fragments` keeps (``[4*]``, ``[16*]``). A
-fragment whose attachment points are plain ``*`` carries no rule and is refused: relabelling
+fragment whose attachment points are plain ``*`` carries no rule and is refused: relabeling
 it would invent bond types the rules never sanctioned, which is the mistake this replaces.
 
 The build is a stream, not a fixed set of combinations: it yields candidates until the
@@ -36,7 +36,7 @@ from dataclasses import dataclass, field
 from rdkit import Chem, rdBase
 from rdkit.Chem import BRICS, Crippen, Descriptors, Lipinski, rdMolDescriptors
 
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 Progress = Callable[[int, int], None]
 
@@ -45,7 +45,7 @@ DEFAULT_MAX_DEPTH = 3
 #: candidates examined per accepted product before a filtered run gives up
 CANDIDATE_MULTIPLIER = 50
 MIN_CANDIDATES = 5000
-_LABELLED_DUMMY = re.compile(r"\[\d+\*\]")
+_LABELED_DUMMY = re.compile(r"\[\d+\*\]")
 _FAILURES = (ValueError, RuntimeError)
 
 
@@ -126,7 +126,7 @@ def usable_fragments(fragments: Iterable[str]) -> list[str]:
     seen: dict[str, None] = {}
     for text in fragments:
         stripped = (text or "").strip()
-        if stripped and _LABELLED_DUMMY.search(stripped):
+        if stripped and _LABELED_DUMMY.search(stripped):
             seen.setdefault(stripped, None)
     return list(seen)
 
@@ -145,7 +145,7 @@ def recombine(
 
     *max_depth* is the most fragments one product may be built from. *limits* keeps only
     products inside its property ranges; *known* is canonical SMILES that already exist,
-    which are dropped and counted. Cancelled: ``partial`` holds what was made.
+    which are dropped and counted. Canceled: ``partial`` holds what was made.
     """
     pool = usable_fragments(fragments)
     if len(pool) < 2:
@@ -177,8 +177,8 @@ def recombine(
             onlyCompleteMols=True,
         )
         for candidate in builder:
-            if cancel is not None and cancel.cancelled:
-                raise Cancelled(out if out.products else None)
+            if cancel is not None and cancel.canceled:
+                raise Canceled(out if out.products else None)
             out.examined += 1
             if budget is not None and out.examined > budget:
                 out.stopped = True

@@ -18,7 +18,7 @@
 A renderer draws into a pyqtgraph ``PlotItem`` from table data and answers hit tests in data
 coordinates with row oids; the panel owns the controls and the shared selection.
 
-Scatter points are drawn as a few *layers* (one per colour step or category) rather than one
+Scatter points are drawn as a few *layers* (one per color step or category) rather than one
 brush per point: pyqtgraph then draws 200k points quickly.
 """
 
@@ -58,7 +58,7 @@ from chemsuite.apps.table.plotdata.style import (
     COLOR_MAPS,
     DEFAULT_COLOR,
     DEFAULT_MAP,
-    GREY,
+    GRAY,
     category_color,
     marker_sizes,
     scale_bins,
@@ -75,11 +75,11 @@ POINT_SIZE = 7.0
 HIGHLIGHT = (230, 70, 20)
 DIMMED = 0.3  # opacity of unselected points while something is selected
 HOVER_RADIUS = 10.0
-SPECIAL = (OTHER_LABEL, BLANK_LABEL)  # categories drawn grey
+SPECIAL = (OTHER_LABEL, BLANK_LABEL)  # categories drawn gray
 
 
 def color_map(key: str, reverse: bool = False) -> pg.ColorMap:
-    """A colour map of :data:`COLOR_MAPS` for pyqtgraph images."""
+    """A color map of :data:`COLOR_MAPS` for pyqtgraph images."""
     anchors = COLOR_MAPS.get(key, COLOR_MAPS[DEFAULT_MAP])[1]
     colors = anchors[::-1] if reverse else anchors
     return pg.ColorMap(np.linspace(0.0, 1.0, len(colors)), [(*c, 255) for c in colors])
@@ -163,7 +163,7 @@ class ScatterRenderer:
         return " · ".join(parts)
 
     def _draw_points(self, table: Table, spec: PlotSpec) -> None:
-        """The points at :attr:`x`, :attr:`y` (of :attr:`oids`), coloured and sized by *spec*,
+        """The points at :attr:`x`, :attr:`y` (of :attr:`oids`), colored and sized by *spec*,
         then the selection overlay."""
         n = len(self.oids)
         self.sizes = (
@@ -235,7 +235,7 @@ class ScatterRenderer:
             self._guide_items.append(text)
 
     def _draw_fits(self, spec: PlotSpec) -> list[str]:
-        """One curve overall, or one per category when colouring by a text column."""
+        """One curve overall, or one per category when coloring by a text column."""
         if self._color_labels is None or self._color_codes is None:
             groups = [(np.ones(len(self.x), dtype=np.bool_), NEUTRAL, None)]
         else:
@@ -259,7 +259,7 @@ class ScatterRenderer:
             blank = bins == -1
             scale = ColorScale(spec.color, tuple(colors), lo, hi, blank=bool(blank.any()))
             self._legend_sections.append(scale)
-            return [(blank, GREY, BLANK_LABEL)] + [
+            return [(blank, GRAY, BLANK_LABEL)] + [
                 (bins == step, colors[step], None) for step in range(SCALE_STEPS)
             ]
         cats = categories(table, spec.color, self.oids)
@@ -681,7 +681,7 @@ class BarRenderer(HistogramRenderer):
 
 
 class LineRenderer(ScatterRenderer):
-    """Points joined in X order: one line, or one per category when coloured by text. Rows
+    """Points joined in X order: one line, or one per category when colored by text. Rows
     sharing an X value (replicates, a time point) are joined through their mean."""
 
     def __init__(self, plot: pg.PlotItem) -> None:
@@ -810,7 +810,7 @@ class DensityRenderer:
 
 
 class RadarRenderer:
-    """Several number columns as spokes, each scaled to its own range (centre: lowest value,
+    """Several number columns as spokes, each scaled to its own range (center: lowest value,
     rim: highest). Shows the mean of the plotted rows, and each selected row (up to
     ``MAX_ROWS``) as its own outline."""
 

@@ -34,16 +34,16 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .jobs import CANCELLED, FAILED, FINISHED, QUEUE, QUEUED, RUNNING, Job, JobRunner
+from .jobs import CANCELED, FAILED, FINISHED, QUEUE, QUEUED, RUNNING, Job, JobRunner
 
 STATE_TEXT = {
     QUEUED: "Queued",
     RUNNING: "Running",
     FINISHED: "Done",
     FAILED: "Failed",
-    CANCELLED: "Cancelled",
+    CANCELED: "Canceled",
 }
-FAILED_COLOUR = QColor(200, 40, 40)
+FAILED_COLOR = QColor(200, 40, 40)
 TICK_MS = 250
 
 
@@ -71,8 +71,8 @@ def progress_text(job: Job) -> str:
     """What a job is doing: ``Generating conformers… (120/500)`` when it counts molecules or
     rows (:attr:`Job.counted`), else just ``Calculating UMAP…``."""
     name = job.name
-    if job.cancelling:
-        return f"Cancelling {name[:1].lower() + name[1:]}…"
+    if job.canceling:
+        return f"Canceling {name[:1].lower() + name[1:]}…"
     done, total = job.progress
     text = f"{name}…"
     return f"{text} ({min(done, total):,}/{total:,})" if total and job.counted else text
@@ -137,9 +137,9 @@ class JobsIndicator(QWidget):
             if current is not None
             else "Show the jobs"
         )
-        colour = FAILED_COLOUR.name() if failed and current is None else ""
+        color = FAILED_COLOR.name() if failed and current is None else ""
         self.button.setStyleSheet(
-            BUTTON_STYLE + (f" QToolButton {{ color: {colour}; }}" if colour else "")
+            BUTTON_STYLE + (f" QToolButton {{ color: {color}; }}" if color else "")
         )
         self.setVisible(bool(parts))
         if running or queued:
@@ -259,7 +259,7 @@ class JobsPanel(QWidget):
                     self.table.setItem(row, col, item)
                 item.setText(value)
                 item.setData(Qt.ItemDataRole.UserRole, job.id)
-                item.setForeground(FAILED_COLOUR if job.state == FAILED else self.palette().text())
+                item.setForeground(FAILED_COLOR if job.state == FAILED else self.palette().text())
                 item.setToolTip(job.error_text if job.state == FAILED else value)
         selection = self.table.selectionModel()
         flags = QItemSelectionModel.SelectionFlag

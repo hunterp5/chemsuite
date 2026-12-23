@@ -34,7 +34,7 @@ from chemsuite.chem import kabsch
 from chemsuite.chem.conformers import defaults
 from chemsuite.chem.conformers.energies import delta_of
 from chemsuite.chem.conformers.etkdg import Cell, ConformerSettings, generate
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import mol_from_blob, mol_from_text, mol_to_blob, smiles_of
 
@@ -283,8 +283,8 @@ def _run(
     try:
         for part in ordered_map(fn, chunks, executor, cancel=cancel, finished=finished):
             rows.extend(part)
-    except Cancelled:
-        raise Cancelled(rows or None) from None
+    except Canceled:
+        raise Canceled(rows or None) from None
     return rows
 
 
@@ -303,7 +303,7 @@ def superpose_rows(
     conformer is used). Each result names *reference_id* (see
     :func:`~.model.reference_id_of`).
 
-    If *cancel* is set, raises :class:`Cancelled` whose ``partial`` is the batch for the
+    If *cancel* is set, raises :class:`Canceled` whose ``partial`` is the batch for the
     cells finished so far (the first ``len(batch.blobs)``), or None if none were.
     """
     prepared = mol_to_blob(prepare_reference(reference))
@@ -311,9 +311,9 @@ def superpose_rows(
               for i in range(0, len(cells), chunk_rows))  # fmt: skip
     try:
         rows = _run(superpose_chunk, chunks, len(cells), executor, progress, cancel)
-    except Cancelled as stop:
+    except Canceled as stop:
         partial = stop.partial
-        raise Cancelled(_batch(partial, settings.scores) if partial else None) from None
+        raise Canceled(_batch(partial, settings.scores) if partial else None) from None
     return _batch(rows, settings.scores)
 
 
@@ -377,7 +377,7 @@ def align_conformers_rows(
               for i in range(0, len(cells), chunk_rows))  # fmt: skip
     try:
         rows = _run(conformers_chunk, chunks, len(cells), executor, progress, cancel)
-    except Cancelled as stop:
+    except Canceled as stop:
         partial = stop.partial
-        raise Cancelled(_batch(partial, names) if partial else None) from None
+        raise Canceled(_batch(partial, names) if partial else None) from None
     return _batch(rows, names)

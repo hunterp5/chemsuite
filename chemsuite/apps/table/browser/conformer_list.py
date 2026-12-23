@@ -148,7 +148,7 @@ class ConformerList(QTableWidget):
                 item.setToolTip(tip)
 
     def set_current(self, position: int, chosen: tuple[int, ...] = ()) -> None:
-        """Highlight the conformer at *position* (or the *chosen* ones) without signalling."""
+        """Highlight the conformer at *position* (or the *chosen* ones) without signaling."""
         self._filling = True
         model = self.selectionModel()
         model.clearSelection()

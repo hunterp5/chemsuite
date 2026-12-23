@@ -152,14 +152,14 @@ def test_the_poses_can_be_kept_and_name_their_asset(library, hypothesis) -> None
     assert all(mol.GetNumConformers() == 1 for mol in kept)
 
 
-def test_a_cancelled_scan_says_so_and_keeps_what_it_had(library, hypothesis) -> None:
+def test_a_canceled_scan_says_so_and_keeps_what_it_had(library, hypothesis) -> None:
     """The file is never read twice: a stopped scan returns what it has rather than nothing."""
     token = CancelToken()
     token.cancel()
     hits = pharmscreen.screen_file(
         library, hypothesis, pharm3d.Settings(conformers=5), cancel=token
     )
-    assert hits.cancelled
+    assert hits.canceled
     assert not len(hits)  # it was stopped before reading anything
 
 
@@ -174,7 +174,7 @@ def test_the_scan_reports_its_way_through_the_file(library, hypothesis) -> None:
         progress=lambda done, total: seen.append((done, total)),
     )
     assert seen, "the reader reported its way through"
-    assert not hits.cancelled
+    assert not hits.canceled
     assert len(hits) >= 1
 
 

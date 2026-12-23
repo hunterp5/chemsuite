@@ -23,7 +23,7 @@ Atoms are built from a template by internal coordinates (:class:`Placement`): an
 a bond length from its *parent*, at an angle to a second atom and a dihedral to a third, all
 measured on the ideal geometry. The second and third atoms are heavy atoms bonded to the
 parent where it has two, so a CH₂ hydrogen or an aromatic hydrogen follows the real heavy
-atoms rather than the ideal side-chain angles. A hydrogen on a parent with one heavy neighbour
+atoms rather than the ideal side-chain angles. A hydrogen on a parent with one heavy neighbor
 is a *rotor* when it can turn (OH, SH, NH₃⁺, CH₃) and fixed when its parent is planar (an amide
 or guanidinium NH₂); the dihedral of a rotor is then a free choice.
 
@@ -74,7 +74,7 @@ class Template:
         return {name: i for i, name in enumerate(self.atoms)}
 
     @cached_property
-    def neighbours(self) -> tuple[tuple[int, ...], ...]:
+    def neighbors(self) -> tuple[tuple[int, ...], ...]:
         found: list[list[int]] = [[] for _ in self.atoms]
         for i, j, _ in self.bonds:
             found[i].append(j)
@@ -84,12 +84,12 @@ class Template:
     def is_hydrogen(self, i: int) -> bool:
         return self.elements[i] == HYDROGEN
 
-    def heavy_neighbours(self, i: int) -> tuple[int, ...]:
-        return tuple(j for j in self.neighbours[i] if not self.is_hydrogen(j))
+    def heavy_neighbors(self, i: int) -> tuple[int, ...]:
+        return tuple(j for j in self.neighbors[i] if not self.is_hydrogen(j))
 
     def hydrogens_on(self, name: str) -> tuple[str, ...]:
         i = self.index[name]
-        return tuple(self.atoms[j] for j in self.neighbours[i] if self.is_hydrogen(j))
+        return tuple(self.atoms[j] for j in self.neighbors[i] if self.is_hydrogen(j))
 
     @property
     def heavy(self) -> tuple[str, ...]:
@@ -100,7 +100,7 @@ class Template:
         """One more hydrogen on *parent*, where a tetrahedral (sp³) atom has room for it: the
         CCD draws Lys and the N-terminus neutral, NH₂ not NH₃⁺."""
         p = self.index[parent]
-        around = self.xyz[list(self.neighbours[p])] - self.xyz[p]
+        around = self.xyz[list(self.neighbors[p])] - self.xyz[p]
         direction = -(around / np.linalg.norm(around, axis=1)[:, None]).sum(axis=0)
         length = x_h_length(self.elements[p])
         if np.linalg.norm(direction) < 1e-3:
@@ -137,9 +137,9 @@ class Template:
         lone atom such as a water oxygen, are left out)."""
         found = []
         for h in range(len(self.atoms)):
-            if not self.is_hydrogen(h) or not self.neighbours[h]:
+            if not self.is_hydrogen(h) or not self.neighbors[h]:
                 continue
-            placement = self._placement(h, self.neighbours[h][0])
+            placement = self._placement(h, self.neighbors[h][0])
             if placement is not None:
                 found.append(placement)
         return tuple(found)
@@ -153,18 +153,18 @@ class Template:
                          rotor=False)  # fmt: skip
 
     def _placement(self, h: int, p: int) -> Placement | None:
-        heavy = self.heavy_neighbours(p)
+        heavy = self.heavy_neighbors(p)
         if len(heavy) >= 2:
             a, d = heavy[0], heavy[1]
             rotor = False
         elif len(heavy) == 1:
             a = heavy[0]
-            beyond = [n for n in self.heavy_neighbours(a) if n != p]
+            beyond = [n for n in self.heavy_neighbors(a) if n != p]
             if not beyond:
                 return None
             d = beyond[0]
             symbol = self.elements[p]
-            rotor = symbol in (8, 16, 34) or len(self.neighbours[p]) == 4
+            rotor = symbol in (8, 16, 34) or len(self.neighbors[p]) == 4
         else:
             return None
         placed = self.placement(self.atoms[h], self.atoms[p], self.atoms[a], self.atoms[d])

@@ -29,7 +29,7 @@ import numpy as np
 from scipy.spatial import cKDTree
 
 from ..structure.model import Structure
-from . import colours as schemes
+from . import colors as schemes
 from . import electrostatics, legend
 from . import mesh as meshes
 from .surface import SurfaceOptions
@@ -106,15 +106,15 @@ def look(
     scheme's, by their keys in its legend (:mod:`.legend`)."""
     own = own or {}
     if scheme in schemes.SCHEMES:
-        colours = legend.colour(structure, scheme, own)
+        colors = legend.color(structure, scheme, own)
     else:
-        colours = np.ones((structure.n_atoms, 4), np.float32)
+        colors = np.ones((structure.n_atoms, 4), np.float32)
         if scheme == FLAT:
-            colours[:, :3] = rgb
+            colors[:, :3] = rgb
         elif legend.MID in own:
-            colours[:, :3] = own[legend.MID]  # until the potential arrives
-    colours[:, 3] = 1.0 - transparency
-    out = meshes.look(mesh, colours, flags)
+            colors[:, :3] = own[legend.MID]  # until the potential arrives
+    colors[:, 3] = 1.0 - transparency
+    out = meshes.look(mesh, colors, flags)
     if scheme == ELECTROSTATICS and values is not None:
-        out[:, :3] = electrostatics.colour(values, legend.with_own(electrostatics.RAMP, own))
+        out[:, :3] = electrostatics.color(values, legend.with_own(electrostatics.RAMP, own))
     return out

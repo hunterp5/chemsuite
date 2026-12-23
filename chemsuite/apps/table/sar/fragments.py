@@ -31,7 +31,7 @@ methods, so the same piece counts once however it was cut; the labels are kept b
 because recombination needs them.
 
 Rows are fragmented in chunks, in worker processes when given an executor, and a cancel
-raises :class:`Cancelled` carrying the rows already done.
+raises :class:`Canceled` carrying the rows already done.
 """
 
 from __future__ import annotations
@@ -45,7 +45,7 @@ import numpy as np
 from rdkit import Chem, rdBase
 from rdkit.Chem import BRICS, Recap
 
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import mol_from_blob, mol_from_text
 
@@ -60,13 +60,13 @@ POOL_MIN_ROWS = 500
 METHODS = ("brics", "recap")
 #: fragments smaller than this are not worth keeping (heavy atoms, the dummy not counted)
 MIN_SIZE = 3
-_LABELLED_DUMMY = re.compile(r"\[\d+\*\]")
+_LABELED_DUMMY = re.compile(r"\[\d+\*\]")
 _FAILURES = (ValueError, RuntimeError)
 
 
 def plain_dummies(smiles: str) -> str:
-    """*smiles* with every labelled attachment point written as a plain ``*``."""
-    return _LABELLED_DUMMY.sub("[*]", smiles)
+    """*smiles* with every labeled attachment point written as a plain ``*``."""
+    return _LABELED_DUMMY.sub("[*]", smiles)
 
 
 def _heavy(smiles: str) -> int:
@@ -176,7 +176,7 @@ def fragment_rows(
     progress: Progress | None = None,
     cancel: CancelToken | None = None,
 ) -> FragmentRows:
-    """Fragment every cell. Cancelled: ``partial`` holds the rows already finished."""
+    """Fragment every cell. Canceled: ``partial`` holds the rows already finished."""
     cells = list(cells)
     total = len(cells)
     chunks = ((method, min_size, plain, cells[s]) for s in _chunked(total, executor))
@@ -186,8 +186,8 @@ def fragment_rows(
             out.extend(part)
             if progress is not None:
                 progress(len(out), total)
-    except Cancelled:
-        raise Cancelled(out if len(out) else None) from None
+    except Canceled:
+        raise Canceled(out if len(out) else None) from None
     return out
 
 

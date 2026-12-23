@@ -38,7 +38,7 @@ NAMES = {
     "ph": "pH",
     "waters": "Waters",
     "repair": "Repair",
-    "optimise": "Optimise",
+    "optimize": "Optimize",
     "titrate": "Titrate",
     "side_chains": "Side Chains",
     "fill_gaps": "Lone Residues",
@@ -92,7 +92,7 @@ class OptionsFields:
                                  "location per atom, missing side chains, a residue missing "
                                  "on its own, missing loops, caps on cut ends (each under "
                                  "More Options).")  # fmt: skip
-        self.optimise = method.row("Optimise", _check(d.optimise),
+        self.optimize = method.row("Optimize", _check(d.optimize),
                                    help="Choose each Asn/Gln/His flip, each His tautomer and "
                                    "each hydroxyl and amine rotor by the hydrogen bonds they "
                                    "make.")  # fmt: skip
@@ -103,10 +103,10 @@ class OptionsFields:
                                 "on average than the textbook forms.")  # fmt: skip
         self.side_chains = more.row("Side Chains", _check(d.side_chains),
                                     help="Build missing side-chain atoms from the component "
-                                    "templates, turned clear of their neighbours.")  # fmt: skip
+                                    "templates, turned clear of their neighbors.")  # fmt: skip
         self.fill_gaps = more.row("Lone Residues", _check(d.fill_gaps),
                                   help="Build a residue the file is missing on its own, from "
-                                  "its neighbours. Off: the ends either side are "
+                                  "its neighbors. Off: the ends either side are "
                                   "capped.")  # fmt: skip
         self.loop_max = QSpinBox()
         self.loop_max.setRange(LOOP_OFF, LOOP_MOST)
@@ -145,7 +145,7 @@ class OptionsFields:
                                       "they make, with the rest of the network.")  # fmt: skip
         self.ligand_states = more.row("Ligand Forms", _check(d.ligand_states),
                                       help="Let each ligand take another protomer or tautomer "
-                                      "when the pocket favours it. Off: as drawn.")  # fmt: skip
+                                      "when the pocket favors it. Off: as drawn.")  # fmt: skip
         self.his = more.row("His", Segmented(HIS, d.his),
                             help="Auto chooses each His tautomer by its hydrogen bonds; or "
                             "give every His the same one. A His bound to a metal keeps its "
@@ -156,19 +156,19 @@ class OptionsFields:
         self.ambiguous = more.row("⚠ Threshold", _spin(0.0, 5.0, 0.1, d.ambiguous, " kcal/mol"),
                                   help="A choice whose next best is closer than this is marked "
                                   "⚠ in the report and in Inspect.")  # fmt: skip
-        for box in (self.repair, self.optimise):
+        for box in (self.repair, self.optimize):
             box.toggled.connect(lambda *_: self.follow())
         self.waters.changed.connect(lambda *_: self.follow())
         self.follow()
 
     def follow(self) -> None:
         """Settings that only mean something under another follow it."""
-        repair, optimise = self.repair.isChecked(), self.optimise.isChecked()
+        repair, optimize = self.repair.isChecked(), self.optimize.isChecked()
         for field in (self.side_chains, self.fill_gaps, self.loop_max, self.caps, self.altloc):
             field.setEnabled(repair)
         for field in (self.titrate, self.orient_waters, self.ligand_states, self.his,
                       self.flips, self.ambiguous):  # fmt: skip
-            field.setEnabled(optimise)
+            field.setEnabled(optimize)
         self.water_reach.setEnabled(self.waters.value() == pipeline.NEAR_LIGANDS)
 
     def options(self) -> pipeline.Options:
@@ -177,7 +177,7 @@ class OptionsFields:
             ph=float(self.ph.value()),
             waters=self.waters.value(),
             repair=self.repair.isChecked(),
-            optimise=self.optimise.isChecked(),
+            optimize=self.optimize.isChecked(),
             titrate=self.titrate.value(),
             ligand_states=self.ligand_states.isChecked(),
             orient_waters=self.orient_waters.isChecked(),
@@ -198,7 +198,7 @@ class OptionsFields:
         self.ph.setValue(options.ph)
         self.waters.set_value(options.waters)
         self.repair.setChecked(options.repair)
-        self.optimise.setChecked(options.optimise)
+        self.optimize.setChecked(options.optimize)
         self.titrate.set_value(options.titrate)
         self.ligand_states.setChecked(options.ligand_states)
         self.orient_waters.setChecked(options.orient_waters)
@@ -223,7 +223,7 @@ def settings_of(options: pipeline.Options) -> dict[str, object]:
         "ph": options.ph,
         "waters": options.waters,
         "repair": options.repair,
-        "optimise": options.optimise,
+        "optimise": options.optimize,
         "titrate": options.titrate,
         "ligand_states": options.ligand_states,
         "orient_waters": options.orient_waters,
@@ -264,7 +264,7 @@ def options_from(settings: Mapping) -> pipeline.Options:
         ph=number("ph", d.ph, 0.0, 14.0),
         waters=choice("waters", d.waters),
         repair=flag("repair", d.repair),
-        optimise=flag("optimise", d.optimise),
+        optimize=flag("optimise", d.optimize),
         titrate=choice("titrate", d.titrate),
         ligand_states=flag("ligand_states", d.ligand_states),
         orient_waters=flag("orient_waters", d.orient_waters),

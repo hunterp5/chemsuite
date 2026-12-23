@@ -49,7 +49,7 @@ def frames_with_ligand_moved(shifts: list[float]) -> np.ndarray:
 
 def test_still_frames_measure_nothing_and_a_moved_ligand_its_move() -> None:
     s, atp = kinase()
-    got = fa.analyse_frames(s, frames_with_ligand_moved([0.0, 0.0, 3.0]), 10.0, ligand=atp)
+    got = fa.analyze_frames(s, frames_with_ligand_moved([0.0, 0.0, 3.0]), 10.0, ligand=atp)
     assert got.n_frames == 3 and max(got.rmsd_protein) < 1e-3
     np.testing.assert_allclose(got.rmsd_ligand, [0.0, 0.0, 3.0], atol=1e-3)
     assert max(got.rmsd_pocket) < 1e-3  # the pocket did not move
@@ -62,7 +62,7 @@ def test_a_residue_that_moves_back_and_forth_has_the_highest_rmsf() -> None:
     carbons = fa.alpha_carbons(s, s.active())
     wobbly = int(carbons[40])
     frames[:, wobbly, 0] += np.array([1.0, -1.0, 1.0, -1.0], np.float32)
-    got = fa.analyse_frames(s, frames, 10.0)
+    got = fa.analyze_frames(s, frames, 10.0)
     assert got.most_mobile(1) == [int(s.residue_of[wobbly])]
     assert max(got.rmsf) == pytest.approx(1.0, abs=0.05)
     assert got.rmsd_ligand == () and got.clusters == () and got.contacts == {}
@@ -70,7 +70,7 @@ def test_a_residue_that_moves_back_and_forth_has_the_highest_rmsf() -> None:
 
 def test_contacts_held_in_half_the_frames_are_half_occupied() -> None:
     s, atp = kinase()
-    got = fa.analyse_frames(s, frames_with_ligand_moved([0.0, 30.0, 0.0, 30.0]), 10.0, ligand=atp)
+    got = fa.analyze_frames(s, frames_with_ligand_moved([0.0, 30.0, 0.0, 30.0]), 10.0, ligand=atp)
     assert got.contacts and all(got.occupancy(c) == 0.5 for c in got.contacts)
     columns = got.to_columns()
     assert columns[fa.FRAME] == [1, 2, 3, 4]
@@ -83,7 +83,7 @@ def test_contacts_held_in_half_the_frames_are_half_occupied() -> None:
 def test_two_families_of_poses_make_two_clusters_largest_first() -> None:
     s, atp = kinase()
     shifts = [0.0] * 4 + [6.0, 6.1, 6.0, 5.9, 6.0, 6.2]
-    got = fa.analyse_frames(s, frames_with_ligand_moved(shifts), 10.0, ligand=atp, first=5)
+    got = fa.analyze_frames(s, frames_with_ligand_moved(shifts), 10.0, ligand=atp, first=5)
     assert [(c.number, c.size) for c in got.clusters] == [(1, 6), (2, 4)]
     assert got.clusters[0].center >= 4 and got.clusters[1].center < 4
     assert got.cluster == (2, 2, 2, 2, 1, 1, 1, 1, 1, 1)
@@ -102,18 +102,18 @@ def test_past_the_cap_a_subset_is_clustered_and_the_rest_join_it() -> None:
 def test_frames_must_fit_the_structure() -> None:
     s, _atp = kinase()
     with pytest.raises(ValueError):
-        fa.analyse_frames(s, np.zeros((1, 3, 3)), 10.0)
+        fa.analyze_frames(s, np.zeros((1, 3, 3)), 10.0)
 
 
 def test_progress_is_heard_and_a_stop_is_honored() -> None:
-    from chemsuite.core.jobs import Cancelled, CancelToken
+    from chemsuite.core.jobs import Canceled, CancelToken
 
     s, atp = kinase()
     frames = frames_with_ligand_moved([0.0, 0.0, 0.0])
     heard = []
-    fa.analyse_frames(s, frames, 10.0, ligand=atp, progress=lambda k, n: heard.append((k, n)))
+    fa.analyze_frames(s, frames, 10.0, ligand=atp, progress=lambda k, n: heard.append((k, n)))
     assert heard == [(0, 3), (1, 3), (2, 3)]
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled):
-        fa.analyse_frames(s, frames, 10.0, ligand=atp, cancel=token)
+    with pytest.raises(Canceled):
+        fa.analyze_frames(s, frames, 10.0, ligand=atp, cancel=token)

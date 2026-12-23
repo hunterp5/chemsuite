@@ -34,7 +34,7 @@ from chemsuite.ui.widgets.dialogs import Section, inline
 #: the PCA axes offered: (first, second) component, 1-based
 COMPONENT_PAIRS = ((1, 2), (1, 3), (2, 3), (3, 4))
 #: default neighbors per method
-NEIGHBOURS = {"umap": 15, "pacmap": 10}
+NEIGHBORS = {"umap": 15, "pacmap": 10}
 NONE = "(none)"
 
 
@@ -171,8 +171,8 @@ class UmapOptions(MethodOptions):
 
     def __init__(self, ctx, method, more) -> None:
         super().__init__(ctx, method, more)
-        self.neighbours = spin(2, 200, NEIGHBOURS["umap"])
-        method.row("Neighbors", self.neighbours,
+        self.neighbors = spin(2, 200, NEIGHBORS["umap"])
+        method.row("Neighbors", self.neighbors,
                    help="Fewer keeps local detail; more shows the overall layout.")  # fmt: skip
         self.min_dist = number(0.0, 0.99, 0.1, 0.05)
         method.row("Min. distance", self.min_dist, help="How tightly points may pack together.")
@@ -255,7 +255,7 @@ class UmapOptions(MethodOptions):
                 self.densmap.toggled, self.fit_max.valueChanged]  # fmt: skip
 
     def fields(self):
-        return {"neighbours": self.neighbours, "min_dist": self.min_dist,
+        return {"neighbours": self.neighbors, "min_dist": self.min_dist,
                 "groups": self.groups, "guide_weight": self.guide_weight,
                 "distance": self.distance, "spread": self.spread, "epochs": self.epochs,
                 "fit_max": self.fit_max, "init": self.init, "densmap": self.densmap,
@@ -299,7 +299,7 @@ class UmapOptions(MethodOptions):
 
     def options(self, oids):
         return {
-            "neighbours": self.neighbours.value(),
+            "neighbors": self.neighbors.value(),
             "min_dist": self.min_dist.value(),
             "spread": self.spread.value(),
             "metric": self.distance.currentData(),
@@ -406,8 +406,8 @@ class PacmapOptions(MethodOptions):
 
     def __init__(self, ctx, method, more) -> None:
         super().__init__(ctx, method, more)
-        self.neighbours = spin(2, 200, NEIGHBOURS["pacmap"])
-        method.row("Neighbors", self.neighbours,
+        self.neighbors = spin(2, 200, NEIGHBORS["pacmap"])
+        method.row("Neighbors", self.neighbors,
                    help="Fewer keeps local detail; more shows the overall layout.")  # fmt: skip
         self.variant = choice(em.PACMAP_VARIANTS, "pacmap")
         method.row("Variant", self.variant,
@@ -447,7 +447,7 @@ class PacmapOptions(MethodOptions):
                 self.variant.currentIndexChanged]  # fmt: skip
 
     def fields(self):
-        return {"neighbours": self.neighbours, "variant": self.variant,
+        return {"neighbours": self.neighbors, "variant": self.variant,
                 "mn_ratio": self.mn_ratio, "fp_ratio": self.fp_ratio,
                 "distance": self.distance, "reduce_to": self.reduce_to,
                 "local_threshold": self.local_threshold, "learning_rate": self.learning_rate,
@@ -474,7 +474,7 @@ class PacmapOptions(MethodOptions):
 
     def options(self, oids):
         return {
-            "neighbours": self.neighbours.value(),
+            "neighbors": self.neighbors.value(),
             "mn_ratio": self.mn_ratio.value(),
             "fp_ratio": self.fp_ratio.value(),
             "distance": self.distance.currentData(),

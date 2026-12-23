@@ -64,13 +64,13 @@ def test_wedge_between_two_collinear_plain_bonds_is_ambiguous():
     assert list(problems.values()) == [stereo.AMBIGUOUS]
 
 
-def test_wedge_at_a_non_centre_and_a_backwards_wedge():
+def test_wedge_at_a_non_center_and_a_backwards_wedge():
     propane = _drawing([("C", 0, 0), ("C", 1, 0), ("C", 2, 0)], [(1, 2, W), (2, 3, N)])
-    assert list(stereo.wedge_problems(propane).values()) == [stereo.NO_CENTRE]
+    assert list(stereo.wedge_problems(propane).values()) == [stereo.NO_CENTER]
     backwards = _drawing(
         [("C", -1, 0), ("C", 0, 0), ("N", 0, 1), ("O", 0.87, -0.5)],
         [(1, 2, W), (2, 3, N), (2, 4, N)],
-    )  # narrow end on the methyl, wide end on the stereocentre
+    )  # narrow end on the methyl, wide end on the stereocenter
     assert list(stereo.wedge_problems(backwards).values()) == [stereo.WRONG_END]
 
 
@@ -127,11 +127,11 @@ def test_wavy_bond_beside_a_double_bond_is_not_doubled_on_import():
 
 def test_enhanced_stereo_groups_round_trip_through_v3000():
     sketch = convert.from_text("C[C@H](N)C[C@@H](O)C")
-    centres = sorted(stereo.labels(sketch).atoms)
+    centers = sorted(stereo.labels(sketch).atoms)
     history = History(sketch)
     change = history.change("Groups")
-    set_enhanced(change, [centres[0]], "and1")
-    set_enhanced(change, [centres[1]], "or1")
+    set_enhanced(change, [centers[0]], "and1")
+    set_enhanced(change, [centers[1]], "or1")
     history.commit(change)
     mol = convert.to_rdkit(history.sketch)
     kinds = sorted(str(g.GetGroupType()) for g in mol.GetStereoGroups())
@@ -149,7 +149,7 @@ def test_cxsmiles_enhanced_stereo_reads_in():
     assert sorted(a.enhanced for a in sketch.atoms.values() if a.enhanced) == ["and1", "or2"]
 
 
-def test_enhanced_group_on_a_non_centre_is_dropped_from_the_molecule():
+def test_enhanced_group_on_a_non_center_is_dropped_from_the_molecule():
     sketch = convert.from_text("CCO")
     history = History(sketch)
     change = history.change("Group")
@@ -161,10 +161,10 @@ def test_enhanced_group_on_a_non_centre_is_dropped_from_the_molecule():
 
 def test_v3000_export_keeps_explicit_valences():
     sketch = convert.from_text("F[P-](F)(F)(F)(F)F.C[C@H](N)C(=O)O")
-    centre = next(iter(stereo.labels(sketch).atoms))
+    center = next(iter(stereo.labels(sketch).atoms))
     history = History(sketch)
     change = history.change("Group")
-    set_enhanced(change, [centre], "and1")
+    set_enhanced(change, [center], "and1")
     history.commit(change)
     block = convert.to_molblock(history.sketch)
     assert "V3000" in block

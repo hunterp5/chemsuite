@@ -29,7 +29,7 @@ from rdkit import Chem
 from rdkit.Chem import QED, Crippen, Descriptors, Lipinski, MolSurf, inchi, rdMolDescriptors
 from rdkit.Chem.EState import EState_VSA
 
-from chemsuite.chem.ionisation.profile import Profile, profile
+from chemsuite.chem.ionization.profile import Profile, profile
 from chemsuite.core.mols import has_3d, with_hydrogens
 
 from . import medchem
@@ -272,7 +272,7 @@ _ITEMS: tuple[Descriptor, ...] = (
         2,
         "Fraction of carbons that are sp3.",
     ),
-    # -- ionisation --
+    # -- ionization --
     Descriptor(
         "PKA_ACIDIC",
         "pKa (most acidic)",
@@ -346,7 +346,7 @@ _ITEMS: tuple[Descriptor, ...] = (
         "Drug-likeness",
         medchem.cns_mpo,
         2,
-        "Wager 2010 CNS MPO score, 0-6 (≥ 4 favourable)." + PKA_NOTE,
+        "Wager 2010 CNS MPO score, 0-6 (≥ 4 favorable)." + PKA_NOTE,
     ),
     Descriptor(
         "BBB_SCORE",
@@ -362,7 +362,7 @@ _ITEMS: tuple[Descriptor, ...] = (
         "Drug-likeness",
         medchem.ab_mps,
         2,
-        "AbbVie multiparameter score for beyond-rule-of-5 space (≤ 14 favourable)." + PKA_NOTE,
+        "AbbVie multiparameter score for beyond-rule-of-5 space (≤ 14 favorable)." + PKA_NOTE,
     ),
     # -- counts --
     Descriptor("NumHDonors", "HBD", "Counts", Lipinski.NumHDonors, 0, "Lipinski H-bond donors."),

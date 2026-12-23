@@ -17,7 +17,7 @@
 """The sketcher's tool bar: one checkable button per tool, icons drawn to follow the theme.
 
 Every icon shares one style: a 20-unit grid with the drawing kept inside 3..17, a 1.6-unit
-round-capped stroke in the button text colour, and one font (the system UI font, semi-bold,
+round-capped stroke in the button text color, and one font (the system UI font, semi-bold,
 12 px) for every element label, so C and Cl sit at the same size and weight. Buttons are all
 the same square size with the same rounded hover and checked backgrounds.
 """
@@ -185,17 +185,17 @@ def _charge(sign: int) -> Callable[[QPainter], None]:
     return draw
 
 
-def icon(draw: Callable[[QPainter], None], colour: QColor) -> QIcon:
-    return QIcon(_pixmap(draw, colour))
+def icon(draw: Callable[[QPainter], None], color: QColor) -> QIcon:
+    return QIcon(_pixmap(draw, color))
 
 
-def _pixmap(draw: Callable[[QPainter], None], colour: QColor) -> QPixmap:
+def _pixmap(draw: Callable[[QPainter], None], color: QColor) -> QPixmap:
     pixmap = QPixmap(int(GRID * 2), int(GRID * 2))
     pixmap.setDevicePixelRatio(2)
     pixmap.fill(Qt.GlobalColor.transparent)
     p = QPainter(pixmap)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    pen = QPen(colour, STROKE)
+    pen = QPen(color, STROKE)
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
     p.setPen(pen)

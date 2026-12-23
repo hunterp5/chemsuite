@@ -16,11 +16,11 @@
 """How each protein in a view is shown, and all of them as one scene.
 
 A :class:`Display` holds one structure's representation: a style per atom, which residues
-show as cartoon, colours, the selection and the ghosted
+show as cartoon, colors, the selection and the ghosted
 atoms, the alternate locations chosen and which model is shown (an NMR model). It builds its
 geometry and
 meshes only when what they depend on changed (each part has its own version), so a selection
-or a colour change rebuilds nothing but the look, and a model change nothing but what depends
+or a color change rebuilds nothing but the look, and a model change nothing but what depends
 on positions.
 
 **A run's frames play over the structure, never inside it** (MD_PLAN, D2). :meth:`Display.play`
@@ -59,7 +59,7 @@ from ..structure.fetch import holds_plddt
 from ..structure.model import AMINO, NUCLEIC, Structure
 from . import cartoon as cartoons
 from . import collars as collaring
-from . import colours as schemes
+from . import colors as schemes
 from . import mesh as meshes
 from . import scene as scenes
 
@@ -126,7 +126,7 @@ class Display:
     cartoon: np.ndarray = field(init=False)  # bool per residue
     #: int64 per residue: its ribbon's own color as 0xRRGGBB, or -1 to follow its atoms'
     ribbon: np.ndarray = field(init=False)
-    colours: np.ndarray = field(init=False)  # rgba per atom
+    colors: np.ndarray = field(init=False)  # rgba per atom
     selected: np.ndarray = field(init=False)  # bool per atom
     ghost: np.ndarray = field(init=False)  # bool per atom
     query: np.ndarray = field(init=False)  # bool per atom: whose interactions are shown
@@ -151,7 +151,7 @@ class Display:
         self.styles = scenes.default_styles(s, self.located, cartoon=bool(polymer.any()))
         if self.scheme == schemes.ELEMENT and holds_plddt(s):
             self.scheme = schemes.CONFIDENCE  # a predicted model opens showing its confidence
-        self.colours = schemes.colour(s, self.scheme)
+        self.colors = schemes.color(s, self.scheme)
         self.selected = np.zeros(s.n_atoms, bool)
         self.ghost = np.zeros(s.n_atoms, bool)
         self.query = np.zeros(s.n_atoms, bool)
@@ -260,7 +260,7 @@ class Display:
 
     def set_model(self, model: int) -> bool:
         """Show another model; False when it is already shown or out of range. Only what
-        depends on positions is rebuilt: colours, styles and the selection stay."""
+        depends on positions is rebuilt: colors, styles and the selection stay."""
         if not 0 <= model < self.n_models or model == self.model:
             return False
         self.model = model
@@ -333,27 +333,27 @@ class Display:
             self.hydrogens = which
             self.touch("geometry")
 
-    def colour_by(self, scheme: str, atoms: np.ndarray | None = None) -> None:
-        coloured = schemes.colour(self.structure, scheme)
+    def color_by(self, scheme: str, atoms: np.ndarray | None = None) -> None:
+        colored = schemes.color(self.structure, scheme)
         if atoms is None:
             self.scheme = scheme
-            self.colours = coloured
+            self.colors = colored
             self.ribbon[:] = -1
         else:
-            self.colours[atoms] = coloured[atoms]
+            self.colors[atoms] = colored[atoms]
             self._follow_atoms(atoms)
 
-    def colour(self, atoms: np.ndarray, rgb: tuple[float, float, float] | np.ndarray) -> None:
+    def color(self, atoms: np.ndarray, rgb: tuple[float, float, float] | np.ndarray) -> None:
         """Color these atoms (a mask or indices) in *rgb*, one for all or a row each."""
-        self.colours[atoms, :3] = rgb
+        self.colors[atoms, :3] = rgb
         self._follow_atoms(atoms)
 
     def _follow_atoms(self, atoms: np.ndarray) -> None:
         """A residue whose ribbon atom was just colored drops its ribbon's own color, so the
         color given shows on both."""
-        coloured = np.zeros(self.structure.n_atoms, bool)
-        coloured[atoms] = True
-        self.ribbon[coloured[self._ribbon_atoms()]] = -1
+        colored = np.zeros(self.structure.n_atoms, bool)
+        colored[atoms] = True
+        self.ribbon[colored[self._ribbon_atoms()]] = -1
 
     def _ribbon_atoms(self) -> np.ndarray:
         """Per residue, the atom its ribbon takes its color from: its trace atom, or else its
@@ -471,25 +471,25 @@ class Display:
         return scenes.flags(self.structure.n_atoms, selected=self.selected, ghost=self.ghost)
 
     def residue_look(self) -> tuple[np.ndarray, np.ndarray]:
-        """Colour and flags per residue, for the cartoon: its ribbon's own colour, or else its
+        """Color and flags per residue, for the cartoon: its ribbon's own color, or else its
         trace atom's (or first atom's); selected when any of its atoms is."""
         s = self.structure
-        colour = self.colours[s.res_start[:-1]].copy()
+        color = self.colors[s.res_start[:-1]].copy()
         residues, atoms = self.trace()
-        colour[residues] = self.colours[atoms]
+        color[residues] = self.colors[atoms]
         own = self.ribbon >= 0
-        colour[own, :3] = _unpacked(self.ribbon[own])
+        color[own, :3] = _unpacked(self.ribbon[own])
         flags = np.zeros(s.n_residues, np.float32)
         flags[np.unique(s.residue_of[self.selected])] += scenes.SELECTED
         flags[np.unique(s.residue_of[self.ghost])] += scenes.GHOST
-        return colour, flags
+        return color, flags
 
     # an edited structure
     def carry(self, old: Display) -> None:
         """Take *old*'s look for this display of an edited structure, atom by atom through
         their uids (the run lists of :meth:`state` are by position, which an edit shifts).
         Atoms new to this structure (brought back by an undo) keep the default look; an atom
-        whose element changed takes its scheme's colour."""
+        whose element changed takes its scheme's color."""
         s, o = self.structure, old.structure
         self.visible, self.scheme, self.hydrogens = old.visible, old.scheme, old.hydrogens
         self.hidden_saved = old.hidden_saved
@@ -510,10 +510,10 @@ class Display:
         self.hidden[kept] = old.hidden[was]
         self.query[kept] = old.query[was]
         self.selected[kept] = old.selected[was]
-        self.colours = schemes.colour(s, self.scheme)
+        self.colors = schemes.color(s, self.scheme)
         same = kept.copy()
         same[kept] = s.element[kept] == o.element[was]
-        self.colours[same] = old.colours[source[same]]
+        self.colors[same] = old.colors[source[same]]
         self.styles[~self.located] = scenes.HIDDEN
         self.touch("geometry", "cartoon", "trace", "interactions")
 
@@ -533,7 +533,7 @@ class Display:
             "interactions": runs(self.query.astype(np.uint8)),
             "hidden_interactions": sorted(self.hidden_kinds),
             "interaction_strength": self.show_strength,
-            "custom_colours": runs(self._custom_colours()),
+            "custom_colours": runs(self._custom_colors()),
         }
 
     def _played_state(self) -> dict:
@@ -544,12 +544,12 @@ class Display:
             return {"played": {"run": self.wanted[0], "frame": self.wanted[1]}}
         return {}
 
-    def _custom_colours(self) -> np.ndarray:
-        """Per atom, the colour given by hand as 0xRRGGBB, or -1 where the scheme's shows."""
+    def _custom_colors(self) -> np.ndarray:
+        """Per atom, the color given by hand as 0xRRGGBB, or -1 where the scheme's shows."""
         own = np.full(self.structure.n_atoms, -1, np.int64)
-        scheme = schemes.colour(self.structure, self.scheme)
-        changed = np.any(np.abs(self.colours[:, :3] - scheme[:, :3]) > 1e-6, axis=1)
-        rgb = np.clip(np.round(self.colours[changed, :3] * 255), 0, 255).astype(np.int64)
+        scheme = schemes.color(self.structure, self.scheme)
+        changed = np.any(np.abs(self.colors[:, :3] - scheme[:, :3]) > 1e-6, axis=1)
+        rgb = np.clip(np.round(self.colors[changed, :3] * 255), 0, 255).astype(np.int64)
         own[changed] = rgb[:, 0] << 16 | rgb[:, 1] << 8 | rgb[:, 2]
         return own
 
@@ -584,11 +584,11 @@ class Display:
         self.show_strength = state.get("interaction_strength", True) is True
         scheme = str(state.get("scheme", self.scheme))
         self.scheme = scheme if scheme in schemes.SCHEMES else schemes.ELEMENT
-        self.colours = schemes.colour(self.structure, self.scheme)
+        self.colors = schemes.color(self.structure, self.scheme)
         own = unruns(state.get("custom_colours"), n)
         if own is not None:
             given = own >= 0
-            self.colours[given, :3] = _unpacked(own[given] & 0xFFFFFF)
+            self.colors[given, :3] = _unpacked(own[given] & 0xFFFFFF)
         self.touch("geometry", "cartoon", "interactions")
 
 
@@ -641,7 +641,7 @@ class Scene:
     cartoon: meshes.Mesh  # owners: global residues
     cartoon_look: np.ndarray
     pick_atoms: np.ndarray  # global atoms of the cartoon trace
-    pick_centres: np.ndarray
+    pick_centers: np.ndarray
     interactions: tuple[contacts.Interactions, ...] = ()  # per display
     lines: meshes.Mesh = field(default_factory=meshes.Mesh.empty)  # owners: global atoms
     lines_look: np.ndarray = field(default_factory=lambda: np.zeros((0, meshes.LOOK_FLOATS)))
@@ -674,16 +674,16 @@ def compose(displays: list[Display] | tuple[Display, ...]) -> Scene:
         ends=_cat([p.ends + o for p, o in zip(parts, atom_offsets, strict=False)], np.int64, 2),
         cylinders=_cat([p.cylinders for p in parts], np.float32, scenes.CYLINDER_FLOATS),
     )
-    colours = _cat([d.colours for d in shown], np.float32, 4)
+    colors = _cat([d.colors for d in shown], np.float32, 4)
     flags = _cat([d.flags() for d in shown], np.float32)
     cartoon = meshes.join([_shifted(d.cartoon_mesh(), o) for d, o in
                            zip(shown, residue_offsets, strict=False)])  # fmt: skip
     looks = [d.residue_look() for d in shown]
-    residue_colours = _cat([c for c, _ in looks], np.float32, 4)
+    residue_colors = _cat([c for c, _ in looks], np.float32, 4)
     residue_flags = _cat([f for _, f in looks], np.float32)
     traces = [d.trace()[1] for d in shown]
     pick_atoms = _cat([t + o for t, o in zip(traces, atom_offsets, strict=False)], np.int64)
-    pick_centres = _cat([d.xyz[t] for d, t in zip(shown, traces, strict=True)], np.float32, 3)
+    pick_centers = _cat([d.xyz[t] for d, t in zip(shown, traces, strict=True)], np.float32, 3)
     found = tuple(d.interactions() for d in shown)
     lines, lines_look = interaction_lines(found, atom_offsets, [d.show_strength for d in shown])
     return Scene(
@@ -691,12 +691,12 @@ def compose(displays: list[Display] | tuple[Display, ...]) -> Scene:
         atom_offsets=atom_offsets,
         residue_offsets=residue_offsets,
         geometry=geometry,
-        sphere_look=scenes.sphere_look(geometry, colours, flags),
-        cylinder_look=scenes.cylinder_look(geometry, colours, flags),
+        sphere_look=scenes.sphere_look(geometry, colors, flags),
+        cylinder_look=scenes.cylinder_look(geometry, colors, flags),
         cartoon=cartoon,
-        cartoon_look=meshes.look(cartoon, residue_colours, residue_flags),
+        cartoon_look=meshes.look(cartoon, residue_colors, residue_flags),
         pick_atoms=pick_atoms,
-        pick_centres=pick_centres,
+        pick_centers=pick_centers,
         interactions=found,
         lines=lines,
         lines_look=lines_look,
@@ -704,7 +704,7 @@ def compose(displays: list[Display] | tuple[Display, ...]) -> Scene:
 
 
 def interaction_lines(found, atom_offsets, strengths=()) -> tuple[meshes.Mesh, np.ndarray]:
-    """Dashed lines for the interactions, coloured by kind, and where a display's
+    """Dashed lines for the interactions, colored by kind, and where a display's
     *strengths* is on, a collar on each line as long as its strength (:func:`collars.
     strength_collars`); each line and collar is owned by its query atom, so hovering that atom
     lights them."""
@@ -727,7 +727,7 @@ def interaction_lines(found, atom_offsets, strengths=()) -> tuple[meshes.Mesh, n
         lines = meshes.join([lines, meshes.Mesh(rings.vertices, rings.triangles,
                                                 picked[rings.owner])])  # fmt: skip
         line = lines.owner
-    palette = np.array([(*contacts.COLOURS[k], 1.0) for k in sorted(contacts.COLOURS)],
+    palette = np.array([(*contacts.COLORS[k], 1.0) for k in sorted(contacts.COLORS)],
                        np.float32)  # fmt: skip
     look = np.zeros((len(lines), meshes.LOOK_FLOATS), np.float32)
     look[:, :4] = palette[kinds[line]]
@@ -735,16 +735,16 @@ def interaction_lines(found, atom_offsets, strengths=()) -> tuple[meshes.Mesh, n
 
 
 def relook(scene: Scene) -> Scene:
-    """The same scene with the displays' current colours and flags (nothing rebuilt)."""
+    """The same scene with the displays' current colors and flags (nothing rebuilt)."""
     from dataclasses import replace
 
-    colours = _cat([d.colours for d in scene.displays], np.float32, 4)
+    colors = _cat([d.colors for d in scene.displays], np.float32, 4)
     flags = _cat([d.flags() for d in scene.displays], np.float32)
     looks = [d.residue_look() for d in scene.displays]
     return replace(
         scene,
-        sphere_look=scenes.sphere_look(scene.geometry, colours, flags),
-        cylinder_look=scenes.cylinder_look(scene.geometry, colours, flags),
+        sphere_look=scenes.sphere_look(scene.geometry, colors, flags),
+        cylinder_look=scenes.cylinder_look(scene.geometry, colors, flags),
         cartoon_look=meshes.look(
             scene.cartoon,
             _cat([c for c, _ in looks], np.float32, 4),

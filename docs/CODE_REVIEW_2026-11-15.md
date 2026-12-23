@@ -30,7 +30,7 @@ The full suite passes (2,639 passed). Everything else is open.
 | Depth | Areas |
 |---|---|
 | Read in full | `core/` (container, document, download, settings, mols, history, jobs), `core/table/table.py`, `io/` (load, delimited, sdf, formats, xlsx), `ui/shell/jobs.py`, `job_host.py`, `main.py`, `apps/table/document/tools.py`, `session.py`, open/save/close in `main_window.py`, `table_model.py`, the image cache in `table_view.py`, `apps/viewer/dock/vina.py`, `apps/viewer/structure/{components,fetch,store}.py`, `retro/{runner,download}.py`, `tests/test_architecture.py`, CI |
-| Skimmed or searched only | `core/table/columns.py`, `analysis/`, `sar/`, `descriptors/`, `conformers/`, `ionisation/`, the tool dialogs, `apps/table/plots`, `apps/table/browser`, `apps/viewer/ui`, `apps/viewer/workspace` |
+| Skimmed or searched only | `core/table/columns.py`, `analysis/`, `sar/`, `descriptors/`, `conformers/`, `ionization/`, the tool dialogs, `apps/table/plots`, `apps/table/browser`, `apps/viewer/ui`, `apps/viewer/workspace` |
 | Not reviewed | `sketch/` and `apps/table/sketcher` (about 6,000 lines), `apps/viewer/prepare` (hydrogens, energy, sites), `apps/viewer/look`, `molview`, the shaders and the QRhi drawing code, the scientific correctness of any model or descriptor, the test suite's quality |
 
 Each finding says how it was established:
@@ -256,7 +256,7 @@ parsed there. See "Performance" for the proposed change.
 The project rule "per-row tools keep finished rows on cancel" is implemented by repeating the
 same loop: make chunks, `ordered_map`, extend the collected lists, report progress, catch
 `Cancelled` and re-raise with the partial. It appears in `apps/table/descriptors/compute.py`,
-`chem/ionisation/predict.py`, `analysis/{fingerprints,reactions (×4),reagents,standardize,
+`chem/ionization/predict.py`, `analysis/{fingerprints,reactions (×4),reagents,standardize,
 structure_search,rgroup_library}.py`, `chem/conformers/etkdg.py` and
 `sar/{central_ring,constellation,fragments,mmp}.py`. `_chunked(total, executor)` exists
 three times and `_chunks(...)` five times.
@@ -340,7 +340,7 @@ mtime and size at open and compare before saving.
 
 | What | Copies | Where | Suggested home |
 |---|---|---|---|
-| `_mol(cell)`: bytes → `mol_from_blob`, str → `mol_from_text` | 10 identical, plus `mol_of` | `analysis/{fingerprints,reagents,standardize}.py`, `chem/conformers/etkdg.py`, `apps/table/descriptors/compute.py`, `chem/ionisation/predict.py`, `sar/{central_ring,constellation,fragments,mmp}.py`, `apps/viewer/commands/rows.py:81` | `core.mols.mol_from_cell` |
+| `_mol(cell)`: bytes → `mol_from_blob`, str → `mol_from_text` | 10 identical, plus `mol_of` | `analysis/{fingerprints,reagents,standardize}.py`, `chem/conformers/etkdg.py`, `apps/table/descriptors/compute.py`, `chem/ionization/predict.py`, `sar/{central_ring,constellation,fragments,mmp}.py`, `apps/viewer/commands/rows.py:81` | `core.mols.mol_from_cell` |
 | Chunk → `ordered_map` → collect → `Cancelled(partial)` driver | about 13 | see M9 | one helper in `core/jobs` |
 | Atomic write (temp file + replace) | 5 | see m2 | `core` |
 | Block reader: `iter_blocks` / `parse_block` / read loop | 3 | `chem/io/sdf.py`, `chem/io/mol2.py`, `chem/io/rdf.py` | a shared record splitter parameterised by terminator (not diffed line by line; same shape) |
@@ -362,7 +362,7 @@ set_all_enabled`, `apps/table/grid/advanced_search.py:492 remove_row`,
 `core/table/columns.py:394 unique_values` and `:435 unused_entries`,
 `apps/table/plotting/data.py:134 is_plottable_axis`, `apps/table/plotting/orbit.py:106 eye_direction`,
 `apps/viewer/structure/select.py:126 _per_atom`, `apps/viewer/ui/sequence_view.py:369 scroll_to`,
-`chem/sketch/edits.py:238 last_edit`, `chem/ionisation/unipka/__init__.py:65 Predictor` (probably
+`chem/sketch/edits.py:238 last_edit`, `chem/ionization/unipka/__init__.py:65 Predictor` (probably
 work in progress for the Uni-pKa model, per HANDOFF).
 
 Used only by tests (production code never calls them), a sample:

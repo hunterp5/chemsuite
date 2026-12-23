@@ -231,7 +231,7 @@ def _runs(letters: Lettering, label: render.Label, size: float, small: float):
     sizes = [size if kind == "normal" else small for _text, kind in label.runs]
     widths = [letters.width(t, z) for (t, _kind), z in zip(label.runs, sizes, strict=True)]
     cap = letters.cap(size)
-    x = -widths[label.centre] / 2 - sum(widths[: label.centre])
+    x = -widths[label.center] / 2 - sum(widths[: label.center])
     for (text, kind), at, width in zip(label.runs, sizes, widths, strict=True):
         shift = {"sup": -0.55, "sub": 0.35}.get(kind, 0.0) * cap
         yield text, at, x, cap / 2 + shift, width
@@ -308,7 +308,7 @@ def stereo_spots(
     for aid, text in sorted(shown.items()):
         if ("atom", aid) in hidden or aid not in sketch.atoms:
             continue
-        spots = [sketch.atoms[n].pos for n in sketch.neighbours(aid)]
+        spots = [sketch.atoms[n].pos for n in sketch.neighbors(aid)]
         here = sketch.atoms[aid].pos
         out.append((text, _away(here, spots, 0.62 * reach), here))
     for bid, code in sorted(labels.bonds.items()):
@@ -323,7 +323,7 @@ def stereo_spots(
         others = [
             sketch.atoms[n].pos
             for end in (bond.begin, bond.end)
-            for n in sketch.neighbours(end)
+            for n in sketch.neighbors(end)
             if n not in (bond.begin, bond.end)
         ]
         side = sum((o[0] - mid[0]) * normal[0] + (o[1] - mid[1]) * normal[1] for o in others)

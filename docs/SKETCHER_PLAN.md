@@ -71,7 +71,7 @@ chemsuite/apps/table/sketcher/      Qt
 
 Ketcher's NOTICE lists further licences for its dependencies. We take only `ketcher-core` and
 `ketcher-react` sources and their data files, so only Apache-2.0 applies.
-- P0 confirmed this at commit `2b031cc2` (`docs/sketcher/licence-review.md`).
+- P0 confirmed this at commit `2b031cc2` (`docs/sketcher/license-review.md`).
 - **Ketcher's data is checked like any other source.** Its "Mes" record is 3-methylbenzyl,
   not mesityl, so every record is checked against an independent definition before it ships.
 

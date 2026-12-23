@@ -22,7 +22,7 @@ from chemsuite.apps.table.analysis import cluster_methods as cm
 from chemsuite.apps.table.analysis import clustering as cl
 from chemsuite.apps.table.analysis import fingerprints as fpmod
 from chemsuite.apps.table.analysis.fingerprints import KINDS, Fingerprints, from_counts
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 
 def _synthetic(groups=6, per=25, noise=10, invalid=(5, 77), seed=0) -> Fingerprints:
@@ -76,22 +76,22 @@ def test_sphere_exclusion_picks_rdkits_leaders(fps, monkeypatch) -> None:
     cutoff = 0.37  # off the small-integer ratios, where float32 and double could disagree
     leaders = rdSimDivPickers.LeaderPicker().LazyBitVectorPick(_rdkit(valid), len(rows), 1 - cutoff)
     clusters = cm.sphere_exclusion(valid, cutoff)
-    assert sorted(np.flatnonzero(clusters.centres).tolist()) == sorted(leaders)
+    assert sorted(np.flatnonzero(clusters.centers).tolist()) == sorted(leaders)
     monkeypatch.setattr(fpmod, "TILE_ROWS", 7)  # blocks of candidates give the same leaders
     tiled = cm.sphere_exclusion(valid, cutoff)
-    assert (tiled.labels == clusters.labels).all() and (tiled.centres == clusters.centres).all()
+    assert (tiled.labels == clusters.labels).all() and (tiled.centers == clusters.centers).all()
 
 
 def test_sphere_exclusion_assigns_the_nearest_center(fps) -> None:
     clusters = cm.sphere_exclusion(fps, 0.45)
     sim = _dense(fps)
-    centres = np.flatnonzero(clusters.centres)
-    assert (sim[np.ix_(centres, centres)] - np.eye(len(centres)) < 0.45).all()
+    centers = np.flatnonzero(clusters.centers)
+    assert (sim[np.ix_(centers, centers)] - np.eye(len(centers)) < 0.45).all()
     assert (clusters.labels[~fps.valid] == -1).all()
     for row in np.flatnonzero(fps.valid):
-        mine = centres[clusters.labels[centres] == clusters.labels[row]][0]
+        mine = centers[clusters.labels[centers] == clusters.labels[row]][0]
         assert sim[row, mine] >= 0.45 or row == mine
-        assert sim[row, mine] == sim[row, centres].max()
+        assert sim[row, mine] == sim[row, centers].max()
 
 
 # -- Jarvis-Patrick ----------------------------------------------------------------------------
@@ -137,7 +137,7 @@ def test_jarvis_patrick_matches_brute_force(fps) -> None:
         expected = _brute_jp(fps, k, shared)
         assert _same_partition(clusters.labels, expected)
         assert (clusters.labels[~fps.valid] == -1).all()
-        assert clusters.centres.sum() == clusters.count
+        assert clusters.centers.sum() == clusters.count
 
 
 # -- DBSCAN ------------------------------------------------------------------------------------
@@ -157,7 +157,7 @@ def test_dbscan_fingerprints_matches_sklearn(fps) -> None:
     noise = ref.labels_ == -1
     assert (clusters.sizes()[rows][noise] == 1).all()  # noise: clusters of one
     border = ~core & ~noise
-    for i in np.flatnonzero(border):  # with some core neighbour's cluster
+    for i in np.flatnonzero(border):  # with some core neighbor's cluster
         near = np.flatnonzero(core & (sim[i] >= cutoff))
         assert labels[i] in set(labels[near].tolist())
     assert (clusters.labels[~fps.valid] == -1).all()
@@ -171,7 +171,7 @@ def test_dbscan_and_hdbscan_on_columns() -> None:
         assert clusters.labels[[10, 37]].tolist() == [-1, -1]
         assert set(clusters.labels[rows[:20]]) == {0} and set(clusters.labels[rows[20:35]]) == {1}
         assert clusters.sizes()[36] == 1  # the outlier: a cluster of its own
-        assert clusters.count == 3 and clusters.centres.sum() == 3
+        assert clusters.count == 3 and clusters.centers.sum() == 3
 
 
 def test_hdbscan_fingerprints_finds_the_families(fps, monkeypatch) -> None:
@@ -187,9 +187,9 @@ def test_hdbscan_fingerprints_finds_the_families(fps, monkeypatch) -> None:
         cm.hdbscan_fingerprints(fps, 5)
 
 
-def test_methods_can_be_cancelled(fps) -> None:
+def test_methods_can_be_canceled(fps) -> None:
     token = CancelToken()
     token.cancel()
     for run in (cm.sphere_exclusion, cm.jarvis_patrick, cm.dbscan_fingerprints):
-        with pytest.raises(Cancelled):
+        with pytest.raises(Canceled):
             run(fps, cancel=token)

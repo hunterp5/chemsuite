@@ -34,7 +34,7 @@ from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
 from PySide6.QtWidgets import QWidget
 
 from chemsuite.apps.table.generate.learn import StepLine
-from chemsuite.apps.table.plotdata.style import DEFAULT_COLOR, GREY
+from chemsuite.apps.table.plotdata.style import DEFAULT_COLOR, GRAY
 
 #: the plot's margins: room for the axis numbers, and nothing more
 LEFT, RIGHT, TOP, BOTTOM = 38, 10, 10, 22
@@ -65,7 +65,7 @@ class ScoreCurve(QWidget):
         height = self.height() - TOP - BOTTOM
         if width <= 0 or height <= 0:
             return
-        grid = QColor(*GREY)
+        grid = QColor(*GRAY)
         grid.setAlpha(90)
         painter.setPen(QPen(grid, 1))
         painter.setFont(self.font())
@@ -104,7 +104,7 @@ class ScoreCurve(QWidget):
                 best.moveTo(place)
             else:
                 best.lineTo(place)
-        faded = QColor(*GREY)
+        faded = QColor(*GRAY)
         painter.setPen(QPen(faded, 1.5, Qt.PenStyle.DashLine))
         painter.drawPath(best)
 

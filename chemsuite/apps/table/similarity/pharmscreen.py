@@ -48,7 +48,7 @@ from chemsuite.chem.io.load import read_batches
 from chemsuite.chem.pharmacophore import match as matching
 from chemsuite.chem.pharmacophore import perceive
 from chemsuite.chem.pharmacophore.model import Hypothesis
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 from . import pharm3d
 from .pharm3d import DEFAULTS, MATCHED_COLUMN, RMSD_COLUMN, SCORE_COLUMN, Settings
@@ -91,7 +91,7 @@ def screen_file(
     hit's aligned pose is kept in a structure column named *pose_column*, naming that asset as a
     row screened in the table does.
 
-    Cancelling stops the scan and keeps the hits found by then (``cancelled`` says so); the file
+    Canceling stops the scan and keeps the hits found by then (``canceled`` says so); the file
     is never read twice.
     """
     pharm3d.check_hypothesis(hypothesis)
@@ -124,10 +124,10 @@ def screen_file(
                     scores,
                     threshold,
                 )
-            if cancel is not None and cancel.cancelled:
+            if cancel is not None and cancel.canceled:
                 stopped = True
                 break
-    except Cancelled:  # the reader or the matcher stopped; what is kept is still good
+    except Canceled:  # the reader or the matcher stopped; what is kept is still good
         stopped = True
     table = _kept(keeper.batches())
     return PharmHits(table, scanned, readable, stopped, considered, matched)

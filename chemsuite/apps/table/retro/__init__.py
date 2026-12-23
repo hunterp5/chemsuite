@@ -27,7 +27,7 @@ Nothing of AiZynthFinder's own code is vendored; the worker calls its public API
 
 from .config import (
     SearchOptions,
-    catalogue,
+    catalog,
     config_problem,
     ready_problem,
     resolve_config,
@@ -49,7 +49,7 @@ __all__ = [
     "SearchOptions",
     "SearchReply",
     "Worker",
-    "catalogue",
+    "catalog",
     "compact_routes",
     "config_problem",
     "leaf_stock_counts",

@@ -46,7 +46,7 @@ class StatusBar(QStatusBar):
         # A long message must not widen the window: it is cut off instead.
         self.message.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         # Not added with addWidget: QStatusBar's own layout puts 3 px above its items, which
-        # pushes the text off centre in a slim bar. The row fills the bar instead (resizeEvent).
+        # pushes the text off center in a slim bar. The row fills the bar instead (resizeEvent).
         holder = self.holder = QWidget(self)
         row = QHBoxLayout(holder)
         row.setContentsMargins(STATUS_MARGIN, 0, STATUS_MARGIN, 0)

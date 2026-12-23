@@ -42,7 +42,7 @@ ADP = "Nc1ncnc2c1ncn2[C@@H]1O[C@H](COP(=O)(O)OP(=O)(O)O)[C@@H](O)[C@H]1O"
 )
 def test_every_phosphorus_and_sulfonyl_oh_goes(smiles, charge, left) -> None:
     mol = Chem.MolFromSmiles(smiles)
-    done = acids.ionised(mol, acids.strong_acids(mol))
+    done = acids.ionized(mol, acids.strong_acids(mol))
     assert Chem.GetFormalCharge(done) == charge
     oh = Chem.MolFromSmarts("[OX2H1]")
     ribose = 2 if smiles == ADP else 0  # the ribose's two OH are not acids

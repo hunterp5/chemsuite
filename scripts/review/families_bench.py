@@ -16,7 +16,7 @@
 """Annotate F0: the kinase benchmark (docs/FAMILY_PLAN.md, docs/families/f0-review.md).
 
 Everything lives under ``samples/families/`` (local data, never committed: KLIFS and KinCore
-state no licence, so they are used for measuring only):
+state no license, so they are used for measuring only):
 
 - ``seeds/<PF>.sto``: Pfam seed alignments from InterPro (CC0), the data F1 will ship;
 - ``uniprot/{positives,borderline,negatives}.fasta``: reviewed human sequences (CC BY 4.0)
@@ -315,7 +315,7 @@ def read_fasta(path: Path) -> dict[str, str]:
 
 
 def pocket_map(sid: str) -> dict[int, int]:
-    """KLIFS position (1–85) -> author residue number, where the residue is modelled."""
+    """KLIFS position (1–85) -> author residue number, where the residue is modeled."""
     rows = json.loads((ROOT / "klifs" / "residues" / f"{sid}.json").read_text())
     out = {}
     for row in rows:

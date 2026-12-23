@@ -31,7 +31,7 @@ import numpy as np
 
 from chemsuite.core.jobs import CancelToken, check
 
-from .fingerprints import Fingerprints, from_counts, neighbours
+from .fingerprints import Fingerprints, from_counts, neighbors
 
 METHODS = {
     "butina": "Butina (similarity cutoff)",
@@ -50,7 +50,7 @@ Progress = Callable[[int, int], None]
 @dataclass(frozen=True)
 class Clusters:
     labels: np.ndarray  # 0 = largest cluster, -1 = not clustered
-    centres: np.ndarray  # bool: the representative of its cluster
+    centers: np.ndarray  # bool: the representative of its cluster
 
     @property
     def count(self) -> int:
@@ -75,22 +75,22 @@ def singletons_for_noise(labels: np.ndarray, valid: np.ndarray) -> np.ndarray:
     return labels
 
 
-def similarity_to_centres(fps: Fingerprints, clusters: Clusters, metric: str) -> np.ndarray:
+def similarity_to_centers(fps: Fingerprints, clusters: Clusters, metric: str) -> np.ndarray:
     """Each row's similarity to its cluster's center (NaN without a cluster)."""
     member = clusters.labels >= 0
-    centre_of = np.full(clusters.count, -1, dtype=np.int64)
-    flagged = np.flatnonzero(clusters.centres)
-    centre_of[clusters.labels[flagged]] = flagged
+    center_of = np.full(clusters.count, -1, dtype=np.int64)
+    flagged = np.flatnonzero(clusters.centers)
+    center_of[clusters.labels[flagged]] = flagged
     rows = np.flatnonzero(member)
-    partner = centre_of[clusters.labels[rows]]
+    partner = center_of[clusters.labels[rows]]
     common = np.bitwise_count(fps.words[rows] & fps.words[partner]).sum(axis=1, dtype=np.int32)
     out = np.full(len(fps), np.nan)
     out[rows] = from_counts(common, fps.counts[rows], fps.counts[partner], metric)
     return out
 
 
-def finish(labels: np.ndarray, centres: Sequence[int]) -> Clusters:
-    """Renumber clusters largest first (ties: first row first) and flag the centres."""
+def finish(labels: np.ndarray, centers: Sequence[int]) -> Clusters:
+    """Renumber clusters largest first (ties: first row first) and flag the centers."""
     labels = np.asarray(labels, dtype=np.int64)
     out = np.full(len(labels), -1, dtype=np.int64)
     member = labels >= 0
@@ -101,7 +101,7 @@ def finish(labels: np.ndarray, centres: Sequence[int]) -> Clusters:
         rank[order] = np.arange(len(ids))
         out[member] = rank[np.searchsorted(ids, labels[member])]
     flags = np.zeros(len(labels), dtype=np.bool_)
-    flags[np.asarray(list(centres), dtype=np.int64)] = True
+    flags[np.asarray(list(centers), dtype=np.int64)] = True
     return Clusters(out, flags & member)
 
 
@@ -114,24 +114,24 @@ def butina(
     progress: Progress | None = None,
     cancel: CancelToken | None = None,
 ) -> Clusters:
-    """Taylor-Butina: the compound with the most neighbours (similarity ≥ *cutoff*) founds a
-    cluster with its unclustered neighbours; repeat. Remaining compounds are singletons."""
-    indptr, indices = neighbours(fps, cutoff, metric, progress=progress, cancel=cancel)
+    """Taylor-Butina: the compound with the most neighbors (similarity ≥ *cutoff*) founds a
+    cluster with its unclustered neighbors; repeat. Remaining compounds are singletons."""
+    indptr, indices = neighbors(fps, cutoff, metric, progress=progress, cancel=cancel)
     n = len(fps)
     counts = np.diff(indptr)
     labels = np.full(n, -1, dtype=np.int64)
-    centres: list[int] = []
-    order = np.lexsort((np.arange(n), -counts))  # most neighbours first, then row order
+    centers: list[int] = []
+    order = np.lexsort((np.arange(n), -counts))  # most neighbors first, then row order
     for i in order[fps.valid[order]].tolist():
         if labels[i] >= 0:
             continue
-        cluster = len(centres)
+        cluster = len(centers)
         labels[i] = cluster
         members = indices[indptr[i] : indptr[i + 1]]
         free = members[labels[members] < 0]
         labels[free] = cluster
-        centres.append(i)
-    return finish(labels, centres)
+        centers.append(i)
+    return finish(labels, centers)
 
 
 def _tiles(n: int, size: int = 4096):
@@ -176,15 +176,15 @@ def kmeans_fingerprints(
         check(cancel)
         block = valid.unpacked(start, stop)
         labels[start:stop] = model.predict(block)
-        centre = model.cluster_centers_[labels[start:stop]]
-        distance[start:stop] = ((block - centre) ** 2).sum(axis=1)
+        center = model.cluster_centers_[labels[start:stop]]
+        distance[start:stop] = ((block - center) ** 2).sum(axis=1)
         step += 1
         if progress is not None:
             progress(step, steps)
-    return with_nearest_centres(rows, labels, distance, len(fps))
+    return with_nearest_centers(rows, labels, distance, len(fps))
 
 
-def with_nearest_centres(rows: np.ndarray, labels: np.ndarray, distance: np.ndarray, n: int):
+def with_nearest_centers(rows: np.ndarray, labels: np.ndarray, distance: np.ndarray, n: int):
     order = np.lexsort((distance, labels))
     first = order[np.r_[True, labels[order][1:] != labels[order][:-1]]]
     full = np.full(n, -1, dtype=np.int64)
@@ -216,12 +216,12 @@ def dense_similarity(fps: Fingerprints, metric: str) -> np.ndarray:
 def medoids(sim: np.ndarray, labels: np.ndarray, rows: np.ndarray) -> list[int]:
     """Per cluster in *labels* (indices into *sim*), the member most similar to the rest, as a
     row of *rows*."""
-    centres = []
+    centers = []
     for cluster in np.unique(labels[labels >= 0]):
         members = np.flatnonzero(labels == cluster)
         within = sim[np.ix_(members, members)].sum(axis=1)
-        centres.append(int(rows[members[within.argmax()]]))
-    return centres
+        centers.append(int(rows[members[within.argmax()]]))
+    return centers
 
 
 def hierarchical_fingerprints(
@@ -331,7 +331,7 @@ def kmeans_matrix(x: np.ndarray, rows: np.ndarray, n: int, k: int, *, seed: int 
     check_matrix(x, rows, k)
     model = KMeans(n_clusters=k, random_state=seed, n_init="auto").fit(x)
     distance = ((x - model.cluster_centers_[model.labels_]) ** 2).sum(axis=1)
-    return with_nearest_centres(rows, model.labels_.astype(np.int64), distance, n)
+    return with_nearest_centers(rows, model.labels_.astype(np.int64), distance, n)
 
 
 def hierarchical_matrix(
@@ -352,9 +352,9 @@ def hierarchical_matrix(
 def nearest_means(x: np.ndarray, labels: np.ndarray, rows: np.ndarray) -> list[int]:
     """Per cluster in *labels* (indices into *x*), the member nearest the cluster's mean, as a
     row of *rows*."""
-    centres = []
+    centers = []
     for cluster in np.unique(labels[labels >= 0]):
         members = np.flatnonzero(labels == cluster)
-        centre = x[members].mean(axis=0)
-        centres.append(int(rows[members[((x[members] - centre) ** 2).sum(axis=1).argmin()]]))
-    return centres
+        center = x[members].mean(axis=0)
+        centers.append(int(rows[members[((x[members] - center) ** 2).sum(axis=1).argmin()]]))
+    return centers

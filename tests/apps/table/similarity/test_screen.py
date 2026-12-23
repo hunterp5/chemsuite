@@ -70,7 +70,7 @@ def test_the_hits_come_back_best_first_with_their_scores(library) -> None:
     search = sm.Search((sm.Method(),))
     hits = screen_file(library, [_reference()], search, top_k=3)
     assert hits.scanned == 7 and hits.readable == 6  # the junk line is counted but unreadable
-    assert len(hits) == 3 and not hits.cancelled
+    assert len(hits) == 3 and not hits.canceled
     assert _column(hits.table, "Name")[:2] == ["paracetamol", "phenacetin"]
     scores = [float(s) for s in _column(hits.table, "ECFP4 Tanimoto")]
     assert scores[0] == pytest.approx(1.0)
@@ -136,7 +136,7 @@ def test_unfused_references_each_get_their_own_columns(library) -> None:
     assert first == sorted(first, reverse=True)  # by the first reference's score
 
 
-def test_cancelling_keeps_the_hits_found_so_far(library, monkeypatch) -> None:
+def test_canceling_keeps_the_hits_found_so_far(library, monkeypatch) -> None:
     from chemsuite.apps.table.similarity import screen as module
 
     # the readers' batches hold 20,000 rows, so cut the file into batches of two to cancel
@@ -158,23 +158,23 @@ def test_cancelling_keeps_the_hits_found_so_far(library, monkeypatch) -> None:
 
     hits = screen_file(library, [_reference()], sm.Search((sm.Method(),)), top_k=0,
                        progress=progress, cancel=token)  # fmt: skip
-    assert not hits.cancelled and hits.scanned == 7  # nothing cancelled: the whole file
+    assert not hits.canceled and hits.scanned == 7  # nothing canceled: the whole file
     token.cancel()
     stopped = screen_file(library, [_reference()], sm.Search((sm.Method(),)), top_k=0,
                           cancel=token)  # fmt: skip
-    assert stopped.cancelled and stopped.scanned == 2  # it stopped after the first batch
+    assert stopped.canceled and stopped.scanned == 2  # it stopped after the first batch
     assert len(stopped) == stopped.readable == 2  # and those rows are scored hits
     assert "ECFP4 Tanimoto" in stopped.table.column_names
     assert _column(stopped.table, "Name") == ["paracetamol", "ethanol"]  # best of the two
 
 
-def test_a_token_cancelled_before_the_start_stops_at_the_first_batch(library) -> None:
-    # a batch is scored whole, so an already-cancelled screen still returns that first batch's
+def test_a_token_canceled_before_the_start_stops_at_the_first_batch(library) -> None:
+    # a batch is scored whole, so an already-canceled screen still returns that first batch's
     # hits (this small file is one batch) rather than nothing
     token = CancelToken()
     token.cancel()
     hits = screen_file(library, [_reference()], sm.Search((sm.Method(),)), cancel=token)
-    assert hits.cancelled and len(hits) == hits.readable
+    assert hits.canceled and len(hits) == hits.readable
     assert _column(hits.table, "Name")[0] == "paracetamol"
 
 

@@ -20,7 +20,7 @@
   orders. Residues without a template (most ligands) and atoms a template does not name (a
   hydrogen named by other software) are bonded by distance: closer than the sum of the
   covalent radii plus 0.45 Å.
-- **Between residues**: the peptide bond C–N and the nucleic-acid link O3'–P of neighbours in
+- **Between residues**: the peptide bond C–N and the nucleic-acid link O3'–P of neighbors in
   a chain, disulfides SG–SG, and the covalent links the file declares (``struct_conn``), which
   is how a covalent inhibitor stays attached.
 

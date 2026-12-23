@@ -278,7 +278,7 @@ def text(
     problem: Check | None = None,
     help: str = "",
 ) -> str | None:
-    """A name or other short text, without the spaces around it; None when cancelled. It is
+    """A name or other short text, without the spaces around it; None when canceled. It is
     never empty, and never one that *problem* has something against."""
     field = QLineEdit(value)
     field.selectAll()
@@ -296,7 +296,7 @@ def number(
     *,
     action: str = "OK",
 ) -> int | None:
-    """A whole number from *low* to *high*; None when cancelled."""
+    """A whole number from *low* to *high*; None when canceled."""
     field = QSpinBox()
     field.setRange(low, high)
     field.setGroupSeparatorShown(True)
@@ -316,7 +316,7 @@ def choose(
     new: bool = False,
     help: str = "",
 ) -> str | None:
-    """One of *names*, or with *new* a name typed instead; None when cancelled."""
+    """One of *names*, or with *new* a name typed instead; None when canceled."""
     field = QComboBox()
     field.setEditable(new)
     field.addItems(list(names))

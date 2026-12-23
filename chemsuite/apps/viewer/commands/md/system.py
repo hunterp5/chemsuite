@@ -18,7 +18,7 @@
 kept with the document to look at and then simulate (MD_PLAN, System Builder).
 
 The build is :func:`chemsuite.apps.viewer.simulate.pipeline.build_system` on the warm OpenMM
-worker (``minimise.simulator``), as a minimization is. Its record is kept from the moment it starts
+worker (``minimize.simulator``), as a minimization is. Its record is kept from the moment it starts
 (``MacromoleculeWorkspace.md_systems``), its files in the cache folder beside the runs'.
 """
 
@@ -46,7 +46,7 @@ from chemsuite.apps.viewer.simulate.spec import (
     SAGE,
     TIP3P,
     ForceFieldSpec,
-    MinimiseSettings,
+    MinimizeSettings,
     SpecError,
 )
 from chemsuite.apps.viewer.structure import parts, store
@@ -56,7 +56,7 @@ from chemsuite.ui.shell.jobs import Job
 
 from ..context import ViewerContext
 from ..tool import ccd, macromolecule_workspace, say
-from . import minimise
+from . import minimize
 
 
 @dataclass(frozen=True)
@@ -203,13 +203,13 @@ def build_system(ctx: ViewerContext, protein: str, settings: BuildSettings) -> J
         key, protein, str(folder), BUILDING, spec=settings.to_json(), source=fingerprint(s),
         made=datetime.now().isoformat(timespec="seconds"),
     ))  # fmt: skip
-    minimizing = MinimiseSettings(protein=settings.protein_ff, solvent=GBN2,
+    minimizing = MinimizeSettings(protein=settings.protein_ff, solvent=GBN2,
                                   platform=settings.platform)  # fmt: skip
 
     def work(job: Job) -> BuiltSystem:
         system = build.system_spec(s, prepared.states_on(s), ccd=cache, cancel=job.cancel_token)
         return pipeline.build_system(
-            minimise.simulator(), s, system, folder, built=prepared.built_in(s),
+            minimize.simulator(), s, system, folder, built=prepared.built_in(s),
             model=model, settings=minimizing, solvation=settings.solvation(),
             forcefield=settings.forcefield(), minimize=settings.minimize,
             cancel=job.cancel_token,
@@ -225,12 +225,12 @@ def build_system(ctx: ViewerContext, protein: str, settings: BuildSettings) -> J
         text = str(error).splitlines()[0] if str(error) else type(error).__name__
         workspace.md_systems.put(record.ended_as(FAILED, error=text))
 
-    def cancelled() -> None:
+    def canceled() -> None:
         workspace.md_systems.put(record.ended_as(FAILED, error="Stopped"))
 
     job = ctx.run(f"Building {protein}'s system…", work, done)
     job.failed.connect(failed)
-    job.cancelled.connect(cancelled)
+    job.canceled.connect(canceled)
     return job
 
 
@@ -347,4 +347,4 @@ def show_folder(ctx: ViewerContext, key: str) -> bool:
 
 def ready() -> str:
     """Why no system can be built now, or ``""`` (OpenMM not set up)."""
-    return minimise.ready()
+    return minimize.ready()

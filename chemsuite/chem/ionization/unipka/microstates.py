@@ -133,7 +133,7 @@ def _sites(mol: Chem.Mol, kind: str) -> list[int]:
 
 def _protonated(mol: Chem.Mol, idx: int, kind: str) -> str | None:
     """*mol* (hydrogens implicit) with a proton taken from (ACID) or given to (BASE) atom *idx*,
-    as canonical SMILES; None when RDKit cannot sanitise it. The templates name heavy atoms,
+    as canonical SMILES; None when RDKit cannot sanitize it. The templates name heavy atoms,
     whose indices are the same with hydrogens added."""
     rw = Chem.RWMol(mol)
     atom = rw.GetAtomWithIdx(idx)
@@ -181,7 +181,7 @@ def _stereo_count(smiles: str) -> int:
 
 def _filtered(pool: list[str]) -> list[str]:
     """Upstream's filters: reasonable structures, and of those equal but for stereo, the one
-    that keeps the most stereocentres (the first of equals)."""
+    that keeps the most stereocenters (the first of equals)."""
     best: dict[str, tuple[str, int]] = {}
     for smiles in (s for s in pool if _reasonable(s)):
         flat = _canon(smiles, chiral=False)

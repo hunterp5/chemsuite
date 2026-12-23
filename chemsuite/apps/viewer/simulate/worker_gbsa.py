@@ -33,7 +33,7 @@ Requests
         own surface (:func:`.gbsa.nonpolar`).
 
 Why the GB force is built by hand, rather than by naming ``implicit/gbn2.xml`` as a
-minimisation does: that file's script hard-codes ``SA='ACE'`` and offers no argument to turn it
+minimization does: that file's script hard-codes ``SA='ACE'`` and offers no argument to turn it
 off, so a system built from it carries OpenMM's analytic nonpolar term — 0.0054 kcal/mol/Å² on
 an approximate surface, which G0 measured 2.16 kcal/mol away from the comparator's. Asking
 ``GBSAGBn2Force`` for the same force with ``SA=None`` is the only way to get the polar term

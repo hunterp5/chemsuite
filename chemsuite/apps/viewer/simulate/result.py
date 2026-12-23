@@ -14,13 +14,13 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""What a minimisation gives back, as the worker reports it.
+"""What a minimization gives back, as the worker reports it.
 
 The new coordinates come by uid, so they land on the right atoms of the structure whatever
-order it holds them in (:meth:`MinimiseResult.coordinates`). Alongside: the energies, how far
+order it holds them in (:meth:`MinimizeResult.coordinates`). Alongside: the energies, how far
 the heavy atoms moved (overall, in the pocket, the ligand), the worst contact before and after,
 the largest force left, the residues that moved most, the charges and force-field versions
-used, the platform, and how long each stage took. :meth:`MinimiseResult.warnings` says what
+used, the platform, and how long each stage took. :meth:`MinimizeResult.warnings` says what
 deserves a ⚠: heavy atoms further than the limit from where they started, or a clash left.
 """
 
@@ -49,7 +49,7 @@ class Contact:
 
 
 @dataclass(frozen=True)
-class MinimiseResult:
+class MinimizeResult:
     digest: str  # the SystemSpec's, which these coordinates belong to
     uid: tuple[int, ...]
     xyz: tuple[tuple[float, float, float], ...]  # Å, by uid
@@ -73,8 +73,8 @@ class MinimiseResult:
             raise SpecError("One position per atom")
 
     def coordinates(self, s: Structure, model: int = 0) -> np.ndarray:
-        """*s*'s *model* (n, 3) with the minimised positions put in, by uid; atoms the
-        minimisation did not hold keep theirs. Raises :class:`~.spec.SpecError` when an atom
+        """*s*'s *model* (n, 3) with the minimized positions put in, by uid; atoms the
+        minimization did not hold keep theirs. Raises :class:`~.spec.SpecError` when an atom
         it moved is no longer in *s*."""
         found = s.indices(np.array(self.uid, dtype=np.int64))
         if (found < 0).any():
@@ -115,7 +115,7 @@ class MinimiseResult:
         }
 
     @classmethod
-    def from_json(cls, saved: Any) -> MinimiseResult:
+    def from_json(cls, saved: Any) -> MinimizeResult:
         """The result *saved* holds (from the worker or the document); :class:`SpecError`
         when it is not one."""
         if not isinstance(saved, dict):

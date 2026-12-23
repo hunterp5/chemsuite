@@ -26,9 +26,9 @@ What this builds on, all of it already in the tree:
   cooperative stop). `_build` refuses explicit solvent today, in as many words.
 - `core/jobs/lines.py`: `LineWorker`, with events interleaved before a reply and a cooperative
   stop — what a run of hours needs.
-- `simulate/minimise.py`: `diverged`, `metal_contacts`/`metal_shell`, and `measure` (RMSD
+- `simulate/minimize.py`: `diverged`, `metal_contacts`/`metal_shell`, and `measure` (RMSD
   overall / pocket / ligand, closest contact, residues that moved most).
-- `scripts/review/minimise_review.py` with `tests/simulate/test_bench_minimise.py` (`-m bench`,
+- `scripts/review/minimize_review.py` with `tests/simulate/test_bench_minimize.py` (`-m bench`,
   reading the run's JSON): the shape every gate in this plan copies.
 - `envs/openmm-*.yml`: OpenMM 8.4.0, openmmforcefields, OpenFF. Solvation needs **no new
   package** — `app.Modeller.addSolvent` places the waters and ions.
@@ -145,7 +145,7 @@ building changed or added beyond the plan:
   what a document saves. It is written into the JSON **only when there is one**, so the
   `digest()` of every system saved before it existed is unchanged and a document's minimization
   does not look stale.
-- **`simulate/analyse.py` is new**, and D4 will build on it. The gate's RMSDs have to superpose
+- **`simulate/analyze.py` is new**, and D4 will build on it. The gate's RMSDs have to superpose
   first: production is unrestrained and frames are unwrapped, so a complex translates and
   tumbles freely, and an unfitted RMSD measures Brownian motion. Each frame is fitted with
   `superpose.kabsch` — the protein on its α-carbons, the pocket on those, and **the ligand on
@@ -213,7 +213,7 @@ building changed or added beyond the plan:
   and a barostat the potential energy is not conserved, and a box still settling (331 → 315 nm³
   in the first test run) shows a drift that means nothing.
 - **`DIVERGED` moved to `spec.py`**, so minimization and dynamics judge divergence by one
-  number; `POCKET` moved to `analyse.py` for the same reason, so both reports mean the same
+  number; `POCKET` moved to `analyze.py` for the same reason, so both reports mean the same
   thing by "pocket".
 - The run records **which OpenMM produced it** (`MdResult.versions`), since a trajectory in a
   document should say what made it.
@@ -319,7 +319,7 @@ back as 4 frames 1 ps apart, and the complex's heavy-atom RMSD to the solvated s
   - `simulate/frames_analysis.py` (Qt-free) measures the frames as the player reads them — in
     the structure's atom order, fitted on Cα (`played.Reader`), so nothing is read twice and
     every measure is named by the structure's own residues. RMSD against the first frame kept,
-    as `analyse.py` measures the gate (protein Cα on Cα; pocket on Cα; ligand on the pocket);
+    as `analyze.py` measures the gate (protein Cα on Cα; pocket on Cα; ligand on the pocket);
     Cα RMSF; the ligand's interactions per frame through `chem.interactions.find`, keyed by
     kind and partner residue, so occupancy is a column's mean; GROMOS clusters (Daura 1999) of
     the ligand's heavy-atom poses fitted on the pocket, an even subset of 2,000 past that and

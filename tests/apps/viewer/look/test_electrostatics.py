@@ -91,16 +91,16 @@ def test_a_ligand_gets_gasteiger_charges_that_add_up(kinase) -> None:
 
 
 def test_the_potential_follows_coulomb_with_a_4r_dielectric() -> None:
-    centres = np.zeros((1, 3))
+    centers = np.zeros((1, 3))
     points = np.array([[5.0, 0, 0], [0, 10.0, 0], [0, 0, 20.0], [0.5, 0, 0]])
-    values = es.potential(points, centres, np.array([1.0]))
+    values = es.potential(points, centers, np.array([1.0]))
     expected = es.COULOMB / (4 * np.array([5.0, 10.0]) ** 2)
     assert values[:2] == pytest.approx(expected, rel=1e-5)
     assert values[2] == 0  # beyond the 15 Å cutoff
     assert values[3] == pytest.approx(es.COULOMB / 4)  # r held at 1 Å
     pair = es.potential(points[:1], np.array([[0, 0, 0], [10.0, 0, 0]]), np.array([1.0, -1.0]))
     assert pair[0] == pytest.approx(0.0, abs=1e-5)  # halfway between opposite charges
-    rgb = es.colour(np.array([-20.0, 0.0, 5.0, 20.0]))
+    rgb = es.color(np.array([-20.0, 0.0, 5.0, 20.0]))
     assert rgb[0] == pytest.approx(es.RED) and rgb[1] == pytest.approx(es.WHITE)
     assert rgb[3] == pytest.approx(es.BLUE) and rgb[2, 2] > rgb[2, 0]  # halfway to blue
 

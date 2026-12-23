@@ -55,7 +55,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def metrics_for(trues: list[np.ndarray], probs: list[np.ndarray]) -> dict[str, float]:
-    """Top-k over ranked atoms, plus MCC at 0.5. Molecules with no labelled site are skipped."""
+    """Top-k over ranked atoms, plus MCC at 0.5. Molecules with no labeled site are skipped."""
     out: dict[str, float] = {}
     for k in (1, 2, 3):
         hits = 0

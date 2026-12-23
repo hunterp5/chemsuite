@@ -18,7 +18,7 @@
 A reduced DSSP (Kabsch & Sander, 1983) in numpy: backbone hydrogen bonds from the
 electrostatic energy of C=O against N-H (the H placed opposite the previous residue's C=O),
 helices from two consecutive i -> i+4 turns, strands from bridges (parallel or antiparallel)
-with a bridged neighbour. 3-10 and pi helices, bends and turns are left as coil: the cartoon
+with a bridged neighbor. 3-10 and pi helices, bends and turns are left as coil: the cartoon
 only draws helices and strands.
 """
 
@@ -35,7 +35,7 @@ _Q = 27.888
 _CUTOFF = -0.5
 #: CA–CA distance beyond which two residues cannot share a backbone hydrogen bond
 _REACH = 9.0
-#: longest C(i-1)–N(i) for residues to count as neighbours in the chain
+#: longest C(i-1)–N(i) for residues to count as neighbors in the chain
 _PEPTIDE = 2.5
 
 
@@ -111,11 +111,11 @@ def _states(
         hit = parallel | anti
         bridged[i[hit]] = True
         bridged[j[hit]] = True
-    # a strand is a bridged residue with a bridged neighbour (a ladder, not a lone bridge)
-    neighbour = np.zeros(count, dtype=bool)
-    neighbour[1:] |= bridged[:-1] & follows[1:]
-    neighbour[:-1] |= bridged[1:] & follows[1:]
-    return helix, bridged & neighbour & ~helix
+    # a strand is a bridged residue with a bridged neighbor (a ladder, not a lone bridge)
+    neighbor = np.zeros(count, dtype=bool)
+    neighbor[1:] |= bridged[:-1] & follows[1:]
+    neighbor[:-1] |= bridged[1:] & follows[1:]
+    return helix, bridged & neighbor & ~helix
 
 
 def backbone_atoms(structure: Structure) -> tuple[np.ndarray, np.ndarray] | None:

@@ -78,11 +78,11 @@ def test_rmsd_is_measured_on_its_atoms_fitted_on_others() -> None:
     frames[1, tail] += [1.0, 0.0, 0.0]  # the tail moves 1 Å; the rest stays
     frames[2, tail] += [0.0, 2.0, 0.0]
     m = measure(RMSD, "resi 40-46", "resi 1-30 and name CA")
-    got = engine.analyse(s, frames, 10.0, resolved(s, m)).series[0]
+    got = engine.analyze(s, frames, 10.0, resolved(s, m)).series[0]
     np.testing.assert_allclose(got.values, [0.0, 1.0, 2.0], atol=1e-6)
     # fitted on the tail itself it has not moved at all
     on_itself = measure(RMSD, "resi 40-46", "resi 40-46")
-    got = engine.analyse(s, frames, 10.0, resolved(s, on_itself)).series[0]
+    got = engine.analyze(s, frames, 10.0, resolved(s, on_itself)).series[0]
     np.testing.assert_allclose(got.values, 0.0, atol=1e-6)
 
 
@@ -96,7 +96,7 @@ def test_the_reference_is_the_first_frame_the_structure_or_the_average() -> None
     first, structure, mean = (
         measure(RMSD, "resi 10", calphas, reference=r) for r in ("first", STRUCTURE, AVERAGE)
     )
-    got = engine.analyse(s, frames, 10.0, resolved(s, first, structure, mean)).series
+    got = engine.analyze(s, frames, 10.0, resolved(s, first, structure, mean)).series
     np.testing.assert_allclose(got[0].values, [0, 2, 0, 2], atol=1e-6)
     np.testing.assert_allclose(got[1].values, [1, 3, 1, 3], atol=1e-6)
     np.testing.assert_allclose(got[2].values, [1, 1, 1, 1], atol=1e-6)  # the mean is at +2 Å
@@ -109,7 +109,7 @@ def test_rmsf_by_residue_and_by_atom() -> None:
     frames[:, moving] += np.array([[1.0], [-1.0], [1.0], [-1.0]])[:, :, None] * [0, 0, 1]
     by_residue = measure(RMSF, "name CA", "name CA")
     by_atom = measure(RMSF, "resi 20", "name CA", per=BY_ATOM)
-    profiles = engine.analyse(s, frames, 10.0, resolved(s, by_residue, by_atom)).profiles
+    profiles = engine.analyze(s, frames, 10.0, resolved(s, by_residue, by_atom)).profiles
     values = dict(zip(profiles[0].labels, profiles[0].values, strict=True))
     assert len(values) == 46
     top = max(values, key=values.get)
@@ -147,7 +147,7 @@ def test_a_distance_between_centroids_with_a_cutoff() -> None:
         frames[k, tail] += apart / start * k
     m = measure(DISTANCE, "resi 1", "resi 46")
     cut = measure(DISTANCE, "resi 1", "resi 46", cutoff=start + 1.5, side=ABOVE)
-    series = engine.analyse(s, frames, 10.0, resolved(s, m, cut)).series
+    series = engine.analyze(s, frames, 10.0, resolved(s, m, cut)).series
     np.testing.assert_allclose(series[0].values, start + np.arange(4), atol=1e-6)
     assert np.isnan(series[0].share())
     assert series[1].share() == pytest.approx(0.5)  # frames 3 and 4 are past it
@@ -159,7 +159,7 @@ def test_the_tables_number_frames_as_the_player_does() -> None:
     ms = [measure(DISTANCE, "resi 1", "resi 2"), measure(DISTANCE, "resi 1", "resi 2"),
           measure(DIHEDRAL, "resi 1", "resi 2", "resi 3", "resi 4"),
           measure(RMSF, "name CA", "name CA"), measure(OVERVIEW)]  # fmt: skip
-    got = engine.analyse(s, frames, 20.0, resolved(s, *ms), first=4, stride=2)
+    got = engine.analyze(s, frames, 20.0, resolved(s, *ms), first=4, stride=2)
     columns = got.frame_columns()
     assert columns[engine.FRAME] == [5, 7, 9]
     assert columns[engine.TIME] == [0.1, 0.14, 0.18]

@@ -32,7 +32,7 @@ from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.apps.table.retro import (
     OUTPUT_COLUMNS,
     SearchOptions,
-    catalogue,
+    catalog,
     ready_problem,
     resolve_config,
     resolve_python,
@@ -59,7 +59,7 @@ ALGORITHM_HELP = (
 )
 EXPLORATION_HELP = (
     "How widely Monte Carlo tries less likely reactions (the C constant). Higher explores "
-    "more broadly, lower follows the policy's favourite first."
+    "more broadly, lower follows the policy's favorite first."
 )
 
 
@@ -70,7 +70,7 @@ class RetrosynthesisDialog(ToolDialog):
         settings = settings_hub().settings
         self.python = resolve_python(settings)
         self.config = resolve_config(settings)
-        self.catalogue = catalogue(self.config)
+        self.catalog = catalog(self.config)
         saved = _last or SearchOptions()
 
         inputs = self.section("Input")
@@ -86,14 +86,14 @@ class RetrosynthesisDialog(ToolDialog):
         self.rows = inputs.row("Rows", RowsChoice(ctx, start))
 
         search_section = self.section("Search")
-        self.policies = Checklist(self.catalogue.policies, saved.policies)
+        self.policies = Checklist(self.catalog.policies, saved.policies)
         search_section.row(
             "Policies",
             self.policies,
             help="The expansion policies in your config.yml. Every one is used unless you "
             "clear some. Ringbreaker is trained on ring-forming reactions.",
         )
-        self.stocks = Checklist(self.catalogue.stocks, saved.stocks)
+        self.stocks = Checklist(self.catalog.stocks, saved.stocks)
         search_section.row(
             "Stocks",
             self.stocks,
@@ -132,7 +132,7 @@ class RetrosynthesisDialog(ToolDialog):
         self.exploration.setSingleStep(0.1)
         self.exploration.setValue(saved.exploration)
         more.row("Exploration (C)", self.exploration, help=EXPLORATION_HELP)
-        self.filters = Checklist(self.catalogue.filters, saved.filters)
+        self.filters = Checklist(self.catalog.filters, saved.filters)
         more.row(
             "Filters",
             self.filters,
@@ -239,8 +239,8 @@ class RetrosynthesisDialog(ToolDialog):
         ready = ready_problem(settings_hub().settings)
         if ready:
             return ready
-        if self.catalogue.problem:
-            return self.catalogue.problem
+        if self.catalog.problem:
+            return self.catalog.problem
         if not len(self.rows.oids()):
             return "There are no rows to search."
         if not self.targets():

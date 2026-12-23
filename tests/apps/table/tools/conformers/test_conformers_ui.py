@@ -116,7 +116,7 @@ def test_writing_to_source_regenerates_the_column_in_place(window, qtbot) -> Non
     )
 
 
-def test_window_needs_optimisation(window) -> None:
+def test_window_needs_optimization(window) -> None:
     chem = _chem(window)
     dialog = chem.open_tool("conformers")
     dialog.method.setCurrentIndex(dialog.method.findData("etkdg"))
@@ -198,7 +198,7 @@ def test_export_conformers(window, qtbot, tmp_path) -> None:
 
 def test_generating_follows_the_window_order(window, qtbot, monkeypatch) -> None:
     """A sorted table generates top to bottom as it is shown, not in storage order: a run that
-    is cancelled keeps the rows it finished, and those should be the rows at the top of the
+    is canceled keeps the rows it finished, and those should be the rows at the top of the
     window rather than a scatter down it."""
     from chemsuite.apps.table.document.tools import ToolContext
 

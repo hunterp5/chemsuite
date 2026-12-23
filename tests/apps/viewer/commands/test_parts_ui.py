@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Parts left out of calculations (the proteins list's boxes): Prepare, Minimise and Dock run
+"""Parts left out of calculations (the proteins list's boxes): Prepare, Minimize and Dock run
 without them, and the prepared and minimized copies carry them along untouched."""
 
 from __future__ import annotations
@@ -25,17 +25,17 @@ import numpy as np
 import pytest
 
 from chemsuite.apps.viewer.commands import tool
-from chemsuite.apps.viewer.commands.md import minimise
+from chemsuite.apps.viewer.commands.md import minimize
 from chemsuite.apps.viewer.commands.prepare import prepare_dialog
 from chemsuite.apps.viewer.prepare import pipeline
-from chemsuite.apps.viewer.simulate.spec import MinimiseSettings
+from chemsuite.apps.viewer.simulate.spec import MinimizeSettings
 from chemsuite.apps.viewer.structure import parts, store
 from chemsuite.apps.viewer.structure.model import WATER, Structure
 from chemsuite.core.assets import PutAsset
 from tests.gui import gui, viewer_context
 
-from .md.test_minimise_ui import DATA, wait
-from .md.test_minimise_ui import fake as fake  # a fixture
+from .md.test_minimize_ui import DATA, wait
+from .md.test_minimize_ui import fake as fake  # a fixture
 
 pytestmark = gui
 
@@ -70,13 +70,13 @@ def _hydrogens_on(s: Structure, atoms: np.ndarray) -> int:
                 | (inside[pairs[:, 1]] & hydrogen[pairs[:, 0]])).sum())  # fmt: skip
 
 
-def test_prepare_and_minimise_carry_the_parts_left_out_untouched(lysozyme, qtbot, fake) -> None:
+def test_prepare_and_minimize_carry_the_parts_left_out_untouched(lysozyme, qtbot, fake) -> None:
     ctx = viewer_context(lysozyme)
     table = ctx.store
     s = store.as_structure(table.assets["3HTB"].payload)
     left_out = _left_out(s)
     assert prepare_dialog.included_of(ctx, "3HTB").n_atoms == s.n_atoms - left_out.sum()
-    job = prepare_dialog.prepare_protein(ctx, "3HTB", pipeline.Options(), MinimiseSettings())
+    job = prepare_dialog.prepare_protein(ctx, "3HTB", pipeline.Options(), MinimizeSettings())
     wait(qtbot, job)
     assert list(table.assets) == ["3HTB", "3HTB-prep", "3HTB-min"]
     workspace = tool.macromolecule_workspace(ctx)
@@ -93,11 +93,11 @@ def test_prepare_and_minimise_carry_the_parts_left_out_untouched(lysozyme, qtbot
         assert (out.element[~excluded] == 1).any()  # the rest was prepared
     report = workspace.report("3HTB-min")
     assert report is not None and not any(r.text.startswith("Not minimized") for r in report.rows)
-    (row,) = [r for r in report.rows if r.label == minimise.LEFT_OUT]
+    (row,) = [r for r in report.rows if r.label == minimize.LEFT_OUT]
     assert "A/JZ4 167" in row.text and "waters" in row.text
     prep_report = workspace.report("3HTB-prep")
     assert prep_report is not None
-    assert any(r.label == minimise.LEFT_OUT for r in prep_report.rows)
+    assert any(r.label == minimize.LEFT_OUT for r in prep_report.rows)
 
 
 def test_preparing_in_place_puts_the_parts_back_where_they_were(lysozyme, qtbot) -> None:
@@ -111,4 +111,4 @@ def test_preparing_in_place_puts_the_parts_back_where_they_were(lysozyme, qtbot)
     assert [label for label in order if label in set(kept)] == kept  # the same order
     record = tool.macromolecule_workspace(ctx).prepared("3HTB")
     assert record is not None and record.matches(out)
-    assert "edited after it was prepared" not in minimise.problem(ctx, "3HTB", MinimiseSettings())
+    assert "edited after it was prepared" not in minimize.problem(ctx, "3HTB", MinimizeSettings())

@@ -25,7 +25,7 @@ import numpy as np
 import pytest
 
 from chemsuite.apps.table.model.table import Asset, PutAsset, Table
-from chemsuite.apps.viewer.look import colours, skin, surface
+from chemsuite.apps.viewer.look import colors, skin, surface
 from chemsuite.apps.viewer.look.display import runs
 from chemsuite.apps.viewer.structure import io
 from chemsuite.apps.viewer.structure.select import select
@@ -78,10 +78,10 @@ def test_each_kind_covers_its_atoms_without_hydrogens(session, kinase) -> None:
 
 def test_names_are_told_apart_and_new_ones_look_as_the_last(session) -> None:
     first = surfaces.of_protein(session, "1ATP")
-    assert (first.name, first.scheme) == ("Protein", colours.HYDROPHOBICITY)
-    session.surfaces.change(first.key, scheme=colours.CHAIN, transparency=0.8, visible=False)
+    assert (first.name, first.scheme) == ("Protein", colors.HYDROPHOBICITY)
+    session.surfaces.change(first.key, scheme=colors.CHAIN, transparency=0.8, visible=False)
     second = surfaces.of_protein(session, "1ATP")
-    assert (second.name, second.scheme, second.transparency) == ("Protein 2", colours.CHAIN, 0.8)
+    assert (second.name, second.scheme, second.transparency) == ("Protein 2", colors.CHAIN, 0.8)
     assert second.visible
     copy = session.surfaces.duplicate(first.key)
     assert copy.name == "Protein 3" and not copy.visible
@@ -106,7 +106,7 @@ def test_focusing_adds_no_surface_and_a_pockets_stays_where_it_was_made(session)
     session.focus("1ATP", _atp(session))
     assert not list(session.surfaces)
     pocket = surfaces.of_pocket(session, surfaces.site_of(session, "1ATP", _atp(session)))
-    assert pocket.source == surfaces.POCKET and pocket.scheme == colours.HYDROPHOBICITY
+    assert pocket.source == surfaces.POCKET and pocket.scheme == colors.HYDROPHOBICITY
     session.clear_focus()
     assert session.surfaces.get(pocket.key).visible
 
@@ -146,7 +146,7 @@ def test_damaged_surfaces_are_left_out_and_damaged_looks_are_defaults() -> None:
     ])  # fmt: skip
     assert [r.key for r in kept] == ["s1", "f"]
     odd = kept.get("f")
-    assert odd.scheme == colours.HYDROPHOBICITY and odd.rgb == skin.FLAT_RGB
+    assert odd.scheme == colors.HYDROPHOBICITY and odd.rgb == skin.FLAT_RGB
     assert (odd.style, odd.transparency, odd.reach) == (skin.SOLID, 0.4, 5.0)
 
 
@@ -266,9 +266,9 @@ def test_chosen_colors_are_saved_and_damaged_ones_left_out() -> None:
     record = SurfaceRecord("s1", "P", "x", surfaces.PROTEIN)
     assert "palette" not in record.to_json()
     red, blue = (1.0, 0.0, 0.0), (0.0, 0.0, 1.0)
-    record = replace(record, palette=record.recolored(colours.CHAIN, "A", red))
-    record = replace(record, palette=record.recolored(colours.HYDROPHOBICITY, "low", red))
-    record = replace(record, palette=record.recolored(colours.HYDROPHOBICITY, "low", blue))
+    record = replace(record, palette=record.recolored(colors.CHAIN, "A", red))
+    record = replace(record, palette=record.recolored(colors.HYDROPHOBICITY, "low", red))
+    record = replace(record, palette=record.recolored(colors.HYDROPHOBICITY, "low", blue))
     assert record.own_colors() == {"low": blue} and len(record.palette) == 2
     saved = json.loads(json.dumps(record.to_json()))
     assert SurfaceRecord.from_json(saved) == record

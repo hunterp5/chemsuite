@@ -118,7 +118,7 @@ def test_a_contacts_measure_gives_a_count_columns_and_a_table() -> None:
                 {"kinds": "hbond,salt", "per": BY_ATOM})  # fmt: skip
     frames = np.repeat(s.xyz(0)[None], 2, axis=0)
     heard: list[tuple[int, int]] = []
-    got = engine.analyse(s, frames, 10.0, [engine.resolve(s, m, s.active())],
+    got = engine.analyze(s, frames, 10.0, [engine.resolve(s, m, s.active())],
                          progress=lambda done, total: heard.append((done, total)))  # fmt: skip
     assert heard == [(0, 2), (0, 2), (1, 2)]  # the measure, then frame by frame
     (found,) = got.contacts

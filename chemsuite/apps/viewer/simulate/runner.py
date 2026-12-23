@@ -17,8 +17,8 @@
 """Driving the OpenMM worker (:mod:`.worker`) from the app.
 
 One warm worker per interpreter (:func:`worker_for`), so OpenMM, OpenFF and the force fields
-load once per session and a system built for one request is reused by the next. A cancelled
-minimisation is asked to stop between iterations and comes back with where it got to.
+load once per session and a system built for one request is reused by the next. A canceled
+minimization is asked to stop between iterations and comes back with where it got to.
 """
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from typing import Any
 
 import numpy as np
 
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.lines import LineWorker, WarmWorkers, WorkerError, child_environment
 from chemsuite.core.wsl import windows_to_wsl
 
@@ -40,7 +40,7 @@ from .dynamics import MdResult, MdSpec, Phase, metal_sites
 from .gbsa import Energy, GbsaResult, GbsaSpec, assemble, nonpolar, split
 from .restraints import RunRestraint
 from .solvate import Solvated, SolvationSpec
-from .spec import VALIDATED_METALS, ForceFieldSpec, MinimiseSpec, SystemSpec
+from .spec import VALIDATED_METALS, ForceFieldSpec, MinimizeSpec, SystemSpec
 from .trajectory import ADDED, Trajectory, count_frames
 
 #: seconds the worker may stay silent: starting (OpenMM and its plugins load), answering hello
@@ -55,7 +55,7 @@ START_TIMEOUT_S = 180.0
 HELLO_TIMEOUT_S = 300.0
 WORK_TIMEOUT_S = 1800.0
 
-#: what minimisation reports as it goes: (stage, iteration, energy in kJ/mol)
+#: what minimization reports as it goes: (stage, iteration, energy in kJ/mol)
 Progress = Callable[[str, int, float], None]
 #: what a run reports as it goes: (step, picoseconds done, energy in kJ/mol, temperature in K)
 Running = Callable[[str, float, float, float], None]
@@ -98,7 +98,7 @@ class Hello:
 
     @property
     def missing(self) -> list[str]:
-        """The packages a minimisation needs that the environment lacks."""
+        """The packages a minimization needs that the environment lacks."""
         need = ("openmmforcefields", "openff-toolkit", "openff-nagl", "openff-nagl-models", "rdkit")
         return [name for name in need if not self.versions.get(name)]
 
@@ -113,7 +113,7 @@ class StageRun:
 
 
 @dataclass(frozen=True)
-class Minimised:
+class Minimized:
     xyz: np.ndarray  # (n, 3) Å, in the spec's atom order
     stages: tuple[StageRun, ...]
     energy_before: float
@@ -218,12 +218,12 @@ class Simulator(LineWorker):
         surface = nonpolar(xyz, parts, protocol.surface_tension)
         return assemble(mm, surface, parts[2].spec)
 
-    def minimise(
+    def minimize(
         self,
         system: SystemSpec,
         forcefield: ForceFieldSpec,
         xyz: np.ndarray,
-        protocol: MinimiseSpec | None = None,
+        protocol: MinimizeSpec | None = None,
         *,
         platform: str = "",
         free: Sequence[int] = (),
@@ -231,17 +231,17 @@ class Simulator(LineWorker):
         kept_out: Sequence[tuple[int, int]] = (),
         progress: Progress | None = None,
         cancel: CancelToken | None = None,
-    ) -> Minimised:
-        """Minimise *system* from *xyz* (Å, the spec's order), stage by stage, every heavy atom
+    ) -> Minimized:
+        """Minimize *system* from *xyz* (Å, the spec's order), stage by stage, every heavy atom
         held to where it started but the *free* ones (indices: the atoms Prepare built), and
         each metal's *contacts* (index pairs) held at their starting distance and the pairs in
-        *kept_out* no closer than they start. Cancelling stops it between iterations:
-        :class:`Cancelled` carries what it got to (or None)."""
+        *kept_out* no closer than they start. Canceling stops it between iterations:
+        :class:`Canceled` carries what it got to (or None)."""
         body = {
             "system": system.to_json(),
             "forcefield": forcefield.to_json(),
             "positions": np.asarray(xyz, dtype=np.float64).reshape(-1).tolist(),
-            "protocol": (protocol or MinimiseSpec()).to_json(),
+            "protocol": (protocol or MinimizeSpec()).to_json(),
             "platform": platform,
             "free": sorted(int(i) for i in free),
             "contacts": sorted([int(i), int(j)] for i, j in contacts),
@@ -255,12 +255,12 @@ class Simulator(LineWorker):
         try:
             reply = self.request("minimise", body, timeout=WORK_TIMEOUT_S, cancel=cancel,
                                  events=event, stoppable=True)  # fmt: skip
-        except Cancelled as stopped:
+        except Canceled as stopped:
             partial = stopped.partial
-            raise Cancelled(
-                _minimised(partial) if isinstance(partial, dict) and partial.get("ok") else None
+            raise Canceled(
+                _minimized(partial) if isinstance(partial, dict) and partial.get("ok") else None
             ) from None
-        return _minimised(self._ok(reply))
+        return _minimized(self._ok(reply))
 
     def solvate(
         self,
@@ -319,15 +319,15 @@ class Simulator(LineWorker):
         *free* are atoms left out of the equilibration restraints (those Prepare built), and
         *complex_atoms* how many atoms the system had before solvation, which is what
         ``protocol.strip`` keeps. *metal_contacts* are the (metal, atom) pairs that hold each
-        transition metal (:func:`.minimise.metal_contacts` with
+        transition metal (:func:`.minimize.metal_contacts` with
         :data:`.spec.TRANSITION_METALS`, on the complex: its atoms keep their indices when
         solvated). *restraints* are the chemist's own (:func:`.restraints.for_run`), on for
         the whole run. *device* is the GPU's index on *platform* (-1 the platform's choice).
         *checkpoint* names the files production saves its state to as it goes; *resume* goes
         on from those, skipping straight to production with *xyz* still the positions the
-        dynamics first began from (the restraints' references). Cancelling stops the run at
+        dynamics first began from (the restraints' references). Canceling stops the run at
         its next report:
-        :class:`~chemsuite.core.jobs.Cancelled` carries the :class:`~.dynamics.MdResult` of
+        :class:`~chemsuite.core.jobs.Canceled` carries the :class:`~.dynamics.MdResult` of
         what had been written.
         """
         protocol_json = protocol.to_json()
@@ -363,10 +363,10 @@ class Simulator(LineWorker):
         try:
             reply = self.request("md", body, timeout=WORK_TIMEOUT_S, cancel=cancel,
                                  events=event, stoppable=True)  # fmt: skip
-        except Cancelled as stopped:
+        except Canceled as stopped:
             partial = stopped.partial
             whole = isinstance(partial, dict) and partial.get("ok")
-            raise Cancelled(_md_result(partial, made) if whole else None) from None
+            raise Canceled(_md_result(partial, made) if whole else None) from None
         return _md_result(self._ok(reply), made)
 
     def _path(self, path: Path | str) -> str:
@@ -384,13 +384,13 @@ class Simulator(LineWorker):
         raise SimulateError(str(reply.get("error") or "The OpenMM worker gave no reason."))
 
 
-def _minimised(reply: dict) -> Minimised:
+def _minimized(reply: dict) -> Minimized:
     stages = tuple(
         StageRun(str(s["name"]), float(s["energy_before"]), float(s["energy_after"]),
                  int(s["iterations"]), float(s["seconds"]))
         for s in reply["stages"]
     )  # fmt: skip
-    return Minimised(
+    return Minimized(
         xyz=np.asarray(reply["positions"], dtype=np.float64).reshape(-1, 3),
         stages=stages,
         energy_before=float(reply["energy_before"]),

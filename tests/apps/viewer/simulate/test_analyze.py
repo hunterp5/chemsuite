@@ -26,7 +26,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.simulate.analyse import (
+from chemsuite.apps.viewer.simulate.analyze import (
     POCKET,
     Motion,
     alpha_carbons,
@@ -146,7 +146,7 @@ def test_the_pocket_is_the_protein_near_the_ligand_at_the_start() -> None:
     pocket = pocket_heavy(system, start)
     assert set(pocket) <= {0, 1, 2, 3}  # the near glycine only, never the ligand or the water
     assert len(pocket) == 4
-    # the far glycine is outside the shell, and the shell is the one minimisation uses
+    # the far glycine is outside the shell, and the shell is the one minimization uses
     assert 4 not in pocket and POCKET == 5.0
 
 

@@ -17,7 +17,7 @@
 
 The benchmark sets hold sequences only. Their names give the PDB entry and chain (BALIS
 ``1j46_A``, SABRE's SCOP domains ``d1gtea1``), so each entry is fetched from RCSB (CC0; an
-obsolete one from wwPDB's obsolete archive) and only each chain's modelled amino acids and
+obsolete one from wwPDB's obsolete archive) and only each chain's modeled amino acids and
 their Cα are kept, in ``samples/align/structures/<id>.json`` (local, never committed). A
 benchmark sequence is matched to the best chain by a local alignment; it counts as having a
 structure when at least :data:`COVERAGE` of its residues map onto a residue with the same
@@ -52,7 +52,7 @@ SOURCES = (
     "https://files.rcsb.org/download/{id}.cif.gz",
     "https://files.wwpdb.org/pub/pdb/data/structures/obsolete/mmCIF/{mid}/{id}.cif.gz",
 )
-#: the share of a sequence's residues that must map onto a same-letter modelled residue
+#: the share of a sequence's residues that must map onto a same-letter modeled residue
 COVERAGE = 0.95
 HEADERS = {"User-Agent": "chemsuite-align-bench/1.0"}
 
@@ -103,7 +103,7 @@ def _download(entry: str) -> bytes | None:
 
 
 def _chains(text: bytes) -> dict[str, list]:
-    """Each chain's modelled amino acids (one letter each) and their Cα, first model."""
+    """Each chain's modeled amino acids (one letter each) and their Cα, first model."""
     import gemmi
 
     st = gemmi.read_structure_string(text.decode("utf-8", "replace"), format=gemmi.CoorFormat.Mmcif)

@@ -145,7 +145,7 @@ class Options:
     ph: float = 7.0
     waters: str = ALL
     repair: bool = True
-    optimise: bool = True
+    optimize: bool = True
     weights: Weights | None = None
     titrate: str = sites.OFF  # OFF, POCKET or ALL (see :func:`.sites.find_sites`)
     ligand_states: bool = True  # each ligand's protomers and tautomers (:mod:`.ligand_sites`)
@@ -186,7 +186,7 @@ class Prepared:
     #: each choice's :func:`site_key`, in the order of :attr:`choices`
     keys: tuple[str, ...] = ()
     #: uids of the heavy atoms Prepare built (missing side chains and residues, caps, OXT): no
-    #: deposited position holds them, so a minimisation lets them move and measures the rest
+    #: deposited position holds them, so a minimization lets them move and measures the rest
     built: frozenset[int] = frozenset()
     #: the gaps built (lone residues and loops), by their labels, as :attr:`Decisions.capped`
     gaps_built: frozenset[str] = frozenset()
@@ -283,7 +283,7 @@ def prepare(
     keys: tuple[str, ...] = ()
     pka: dict[int, float] = {}
     share: dict[int, float] = {}
-    if options.optimise:
+    if options.optimize:
         weights = options.weights or Weights()
         found = _sites(protonated, options, ccd, kept, report, cancel, ligand_model)
         if ligand_model is None:

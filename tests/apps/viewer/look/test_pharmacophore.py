@@ -69,7 +69,7 @@ def test_an_icosphere_is_watertight_round_and_faces_outward() -> None:
     assert 4 / 3 * np.pi * 8 * 0.95 < _volume(ball) < 4 / 3 * np.pi * 8
 
 
-def test_spheres_are_made_one_per_centre_and_own_it() -> None:
+def test_spheres_are_made_one_per_center_and_own_it() -> None:
     two = meshes.spheres([[0.0, 0.0, 0.0], [10.0, 0.0, 0.0]], [1.0, 3.0], divisions=0)
     assert len(two) == 24 and sorted(np.unique(two.owner)) == [0, 1]
     first = two.positions[two.owner == 0]

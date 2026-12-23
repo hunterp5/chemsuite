@@ -244,16 +244,16 @@ def _gasteiger(structure: Structure, residue: int, active: np.ndarray, out: np.n
 
 
 def potential(
-    points: np.ndarray, centres: np.ndarray, charge: np.ndarray, cutoff: float = CUTOFF
+    points: np.ndarray, centers: np.ndarray, charge: np.ndarray, cutoff: float = CUTOFF
 ) -> np.ndarray:
-    """The potential (kcal/(mol e)) at *points* from *charge* at *centres*: 332 q / (4 r^2)
+    """The potential (kcal/(mol e)) at *points* from *charge* at *centers*: 332 q / (4 r^2)
     over the charges within *cutoff* (r at least 1 Å), in blocks so memory stays small."""
     points = np.asarray(points, np.float64).reshape(-1, 3)
     out = np.zeros(len(points), np.float32)
     charged = np.flatnonzero(charge != 0)
     if not len(points) or not len(charged):
         return out
-    atoms = cKDTree(np.asarray(centres, np.float64)[charged])
+    atoms = cKDTree(np.asarray(centers, np.float64)[charged])
     q = np.asarray(charge, np.float64)[charged]
     block = 4096
     for start in range(0, len(points), block):
@@ -281,7 +281,7 @@ def surface_potential(
 RAMP = np.stack([RED, WHITE, BLUE])
 
 
-def colour(values: np.ndarray, ramp: np.ndarray = RAMP) -> np.ndarray:
+def color(values: np.ndarray, ramp: np.ndarray = RAMP) -> np.ndarray:
     """RGB (float32 (n, 3)) for potentials: *ramp*'s colors at -SCALE, 0 and +SCALE."""
     low, mid, high = np.asarray(ramp, np.float32)
     t = np.clip(np.asarray(values, np.float32) / SCALE, -1.0, 1.0)[:, None]

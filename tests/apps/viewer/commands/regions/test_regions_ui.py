@@ -98,10 +98,10 @@ def test_annotate_is_in_the_viewers_structure_menu_and_opens_no_rows(kinase, qtb
 def test_a_search_colors_every_region_on_the_ribbon_alone(kinase, qtbot) -> None:
     session = tool.macromolecule_workspace(viewer_context(kinase)).session()
     shown = session.display("1ATP")
-    atoms, ribbon = shown.colours.copy(), shown.residue_look()[0]
+    atoms, ribbon = shown.colors.copy(), shown.residue_look()[0]
     rows = _searched(kinase, qtbot)
     assert all(i.data(0, SHOWS) == ALL for i in [*rows.rows(), *_regions(rows)])
-    assert np.array_equal(shown.colours, atoms)  # no side chain is colored
+    assert np.array_equal(shown.colors, atoms)  # no side chain is colored
     now = shown.residue_look()[0]
     assert np.allclose(now[_residues(shown, 184, 186), :3], DFG_RGB)
     assert np.allclose(now[_residues(shown, 187, 205), :3], LOOP_RGB)  # DFG and loop both on

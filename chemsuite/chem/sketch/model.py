@@ -164,7 +164,7 @@ def parse_enhanced(text: str) -> tuple[str, int] | None:
 
 
 def enhanced_text(value: str) -> str:
-    """How a group is shown beside its centre: abs, &1, or1."""
+    """How a group is shown beside its center: abs, &1, or1."""
     parsed = parse_enhanced(value)
     if parsed is None:
         return ""
@@ -341,7 +341,7 @@ class Arrow:
         return (self.x1, self.y1)
 
     @property
-    def centre(self) -> tuple[float, float]:
+    def center(self) -> tuple[float, float]:
         return ((self.x0 + self.x1) / 2, (self.y0 + self.y1) / 2)
 
     def moved(self, dx: float, dy: float) -> Arrow:
@@ -405,7 +405,7 @@ class Sketch:
             if atom in (bond.begin, bond.end):
                 yield bid, bond
 
-    def neighbours(self, atom: int) -> list[int]:
+    def neighbors(self, atom: int) -> list[int]:
         return [bond.other(atom) for _, bond in self.bonds_of(atom)]
 
     def degree(self, atom: int) -> int:
@@ -444,7 +444,7 @@ class Sketch:
         """Every atom connected to ``atom``, including itself."""
         seen, todo = {atom}, [atom]
         while todo:
-            for n in self.neighbours(todo.pop()):
+            for n in self.neighbors(todo.pop()):
                 if n not in seen:
                     seen.add(n)
                     todo.append(n)

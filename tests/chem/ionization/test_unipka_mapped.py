@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.chem.ionisation.unipka import mapped
+from chemsuite.chem.ionization.unipka import mapped
 
 
 def _archive(path: Path, scale: float = 1.0) -> dict[str, np.ndarray]:
@@ -102,7 +102,7 @@ def test_an_incomplete_cache_is_rewritten(tmp_path) -> None:
 
 
 def test_the_predictor_maps_the_shipped_weights(tmp_path, monkeypatch) -> None:
-    from chemsuite.chem.ionisation.unipka import Predictor, weights
+    from chemsuite.chem.ionization.unipka import Predictor, weights
 
     monkeypatch.setenv("CHEMSUITE_CACHE_DIR", str(tmp_path))
     shared = Predictor(weights.PATH, n_3d=1)

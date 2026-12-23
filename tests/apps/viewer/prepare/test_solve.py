@@ -126,14 +126,14 @@ def _flip_amide(s: Structure, residue: int) -> Structure:
 
 def test_a_wrongly_flipped_amide_is_put_back() -> None:
     kinase = load("1atp.cif.gz")
-    _done, first = solve.optimise(hydrogens.add_hydrogens(kinase))
+    _done, first = solve.optimize(hydrogens.add_hydrogens(kinase))
     clear = [c.site.residue for c in first
              if c.site.kind == sites.AMIDE and c.label == "as built" and c.gap > 3.0]  # fmt: skip
     assert len(clear) >= 3
     flipped = kinase
     for r in clear:
         flipped = _flip_amide(flipped, r)
-    _done, again = solve.optimise(hydrogens.add_hydrogens(flipped))
+    _done, again = solve.optimize(hydrogens.add_hydrogens(flipped))
     chosen = {c.site.residue: c.label for c in again if c.site.kind == sites.AMIDE}
     assert all(chosen[r] == "flipped" for r in clear)
 
@@ -149,7 +149,7 @@ def test_a_his_on_a_metal_turns_its_bare_n_to_it() -> None:
     flipped = [span.start + names.index(a) for a in sites.FLIPPED_RING]
     coords[:, ring] = zinc.coords[:, flipped]  # the input has the ring the wrong way round
     p = hydrogens.add_hydrogens(replace(zinc, coords=coords))
-    done, picked = solve.optimise(p)
+    done, picked = solve.optimize(p)
     s = done.structure
     (choice,) = [c for c in picked if c.site.residue == his]
     assert choice.site.states[choice.state].flipped
@@ -161,7 +161,7 @@ def test_a_his_on_a_metal_turns_its_bare_n_to_it() -> None:
 
 
 def test_the_answer_is_written_back(kinase_h) -> None:
-    done, picked = solve.optimise(kinase_h)
+    done, picked = solve.optimize(kinase_h)
     s, before = done.structure, kinase_h.structure
     kept = np.isin(before.uid, s.uid)
     assert kept[before.element != 1].all()  # no heavy atom is lost or renumbered

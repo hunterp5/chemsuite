@@ -23,7 +23,7 @@ import numpy as np
 import pytest
 from scipy.spatial import cKDTree
 
-from chemsuite.apps.viewer.look import colours, legend, skin, surface
+from chemsuite.apps.viewer.look import colors, legend, skin, surface
 from chemsuite.apps.viewer.look import electrostatics as es
 from chemsuite.apps.viewer.look import mesh as meshes
 from chemsuite.apps.viewer.look.surface import SurfaceOptions
@@ -64,16 +64,16 @@ def test_the_look_is_by_scheme_flat_or_by_potential(kinase) -> None:
     atoms = _heavy(kinase, "chain I")
     mesh = skin.build(kinase, atoms, 0, COARSE)
     flags = np.zeros(kinase.n_atoms, np.float32)
-    by_chain = skin.look(kinase, mesh, flags, colours.CHAIN, skin.FLAT_RGB, 0.2)
+    by_chain = skin.look(kinase, mesh, flags, colors.CHAIN, skin.FLAT_RGB, 0.2)
     assert by_chain[:, 3] == pytest.approx(0.8)
-    assert by_chain[:, :3] == pytest.approx(colours.colour(kinase, colours.CHAIN)[mesh.owner, :3])
+    assert by_chain[:, :3] == pytest.approx(colors.color(kinase, colors.CHAIN)[mesh.owner, :3])
     flat = skin.look(kinase, mesh, flags, skin.FLAT, (0.0, 0.5, 1.0), 0.0)
     assert flat[:, :3] == pytest.approx(np.tile([0.0, 0.5, 1.0], (len(mesh), 1)))
     waiting = skin.look(kinase, mesh, flags, skin.ELECTROSTATICS, skin.FLAT_RGB, 0.0)
     assert (waiting[:, :3] == 1).all()
     values = skin.potential(kinase, mesh, 0, np.ones(kinase.n_atoms, bool))
     colored = skin.look(kinase, mesh, flags, skin.ELECTROSTATICS, skin.FLAT_RGB, 0.0, values)
-    assert colored[:, :3] == pytest.approx(es.colour(values))
+    assert colored[:, :3] == pytest.approx(es.color(values))
 
 
 def test_dots_know_the_vertices_they_stand_for(kinase) -> None:
@@ -83,7 +83,7 @@ def test_dots_know_the_vertices_they_stand_for(kinase) -> None:
     assert len(source) == len(dots) and (mesh.owner[source] == dots.owner).all()
 
 
-@pytest.mark.parametrize("scheme", [*colours.SCHEMES, skin.ELECTROSTATICS])
+@pytest.mark.parametrize("scheme", [*colors.SCHEMES, skin.ELECTROSTATICS])
 def test_a_legend_says_the_colors_drawn_and_its_own_are_drawn(kinase, scheme) -> None:
     everything = np.ones(kinase.n_atoms, bool)
     mesh = skin.build(kinase, _heavy(kinase, "chain I"), 0, COARSE)
@@ -95,11 +95,11 @@ def test_a_legend_says_the_colors_drawn_and_its_own_are_drawn(kinase, scheme) ->
         return skin.look(kinase, mesh, flags, scheme, skin.FLAT_RGB, 0.0, values, own)[:, :3]
 
     said = legend.of(kinase, everything, scheme, {})
-    assert said.ramp == (scheme in colours.RAMPS or scheme == skin.ELECTROSTATICS)
-    if scheme in colours.SCHEMES:
-        assert np.array_equal(legend.colour(kinase, scheme, {}), colours.colour(kinase, scheme))
+    assert said.ramp == (scheme in colors.RAMPS or scheme == skin.ELECTROSTATICS)
+    if scheme in colors.SCHEMES:
+        assert np.array_equal(legend.color(kinase, scheme, {}), colors.color(kinase, scheme))
     if not said.ramp:  # every atom's color is one the legend has
-        atoms = np.unique(colours.colour(kinase, scheme)[:, :3], axis=0)
+        atoms = np.unique(colors.color(kinase, scheme)[:, :3], axis=0)
         assert {tuple(c) for c in atoms.tolist()} == {e.rgb for e in said.entries}
     own = {e.key: (0.0, 1.0, 0.0) for e in said.entries}
     before = draw({})
@@ -112,18 +112,18 @@ def test_a_legend_says_the_colors_drawn_and_its_own_are_drawn(kinase, scheme) ->
 def test_a_legend_lists_only_what_is_covered(kinase) -> None:
     peptide = np.zeros(kinase.n_atoms, bool)
     peptide[_heavy(kinase, "chain I and polymer")] = True
-    assert [e.title for e in legend.of(kinase, peptide, colours.CHAIN, {}).entries] == ["Chain I"]
-    elements = [e.title for e in legend.of(kinase, peptide, colours.ELEMENT, {}).entries]
+    assert [e.title for e in legend.of(kinase, peptide, colors.CHAIN, {}).entries] == ["Chain I"]
+    elements = [e.title for e in legend.of(kinase, peptide, colors.ELEMENT, {}).entries]
     assert elements[0] == "C (Chain I)" and {"N", "O"} <= set(elements)
 
 
 def test_small_b_factors_are_not_rounded_away(kinase) -> None:
     scores = replace(kinase, b=np.linspace(0, 1, kinase.n_atoms, dtype=np.float32))
-    said = legend.of(scores, np.ones(kinase.n_atoms, bool), colours.B_FACTOR, {})
+    said = legend.of(scores, np.ones(kinase.n_atoms, bool), colors.B_FACTOR, {})
     assert [e.title for e in said.entries] == ["Low (0.05)", "0.5", "High (0.95)"]
 
 
 def test_chains_of_one_label_are_one_entry(kinase) -> None:
     twins = replace(kinase, chain_name=np.full_like(kinase.chain_name, "A"))
-    said = legend.of(twins, np.ones(kinase.n_atoms, bool), colours.CHAIN, {})
+    said = legend.of(twins, np.ones(kinase.n_atoms, bool), colors.CHAIN, {})
     assert [e.title for e in said.entries] == ["Chain A"]

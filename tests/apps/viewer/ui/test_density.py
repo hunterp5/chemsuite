@@ -169,7 +169,7 @@ def test_the_newest_drawing_wins(qtbot, monkeypatch, map_file):
     maps.add(_record(map_file))
     maps.change("m1", level=2.0)
     drawing = [k for k, (label, *_rest) in enumerate(runner.jobs) if label == "Drawing Test Map"]
-    assert len(drawing) == 2 and runner.jobs[drawing[0]][3].cancelled
+    assert len(drawing) == 2 and runner.jobs[drawing[0]][3].canceled
     runner.finish(drawing[0])
     assert not panel.density.drawn()  # an older request's result is dropped
     runner.finish(drawing[1])

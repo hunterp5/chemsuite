@@ -18,13 +18,13 @@
 A job function receives its :class:`Job` and uses ``job.report(done, total)``,
 ``job.cancel_token`` and ``job.emit_partial(value)``. It runs on a worker thread (and may fan
 out to the shared process pool); its result, partial results and errors are delivered back on
-the GUI thread as Qt signals. Progress is polled rather than signalled, so a busy job can never
+the GUI thread as Qt signals. Progress is polled rather than signaled, so a busy job can never
 flood the event loop.
 
 Lanes:
 
 - ``QUEUE``: heavy work (descriptors, conformers, MMP, maps…) runs one job at a time, in the
-  order queued. Queued jobs can be cancelled or moved before they start, and the computer is
+  order queued. Queued jobs can be canceled or moved before they start, and the computer is
   kept awake while any is waiting or running.
 - ``LONG``: a run of hours (molecular dynamics) runs one at a time in a queue of its own,
   beside ``QUEUE``, so the rest of the app's heavy work does not wait for it to end. It keeps
@@ -49,7 +49,7 @@ from typing import Any
 
 from PySide6.QtCore import QObject, QRunnable, QThread, QThreadPool, QTimer, Signal, Slot
 
-from chemsuite.core.jobs import Cancelled, CancelToken, children
+from chemsuite.core.jobs import Canceled, CancelToken, children
 from chemsuite.core.jobs.awake import KeepAwake
 from chemsuite.core.jobs.parallel import default_workers, process_pool, stop_pool
 from chemsuite.core.logbook import in_job
@@ -61,14 +61,14 @@ QUEUE, QUICK, LONG = "queue", "quick", "long"
 QUEUED_LANES = (QUEUE, LONG)
 #: the suite's applications, each with a runner of its own (the owner stays the document)
 TABLE, VIEWER = "table", "viewer"
-QUEUED, RUNNING, FINISHED, FAILED, CANCELLED = (
+QUEUED, RUNNING, FINISHED, FAILED, CANCELED = (
     "queued",
     "running",
     "finished",
     "failed",
-    "cancelled",
+    "canceled",
 )
-ENDED = (FINISHED, FAILED, CANCELLED)
+ENDED = (FINISHED, FAILED, CANCELED)
 HISTORY_LIMIT = 200  # ended jobs kept for the Log window's Jobs tab
 #: seconds with no job running or queued before the shared worker processes end, giving
 #: their memory back (the next job starts them again in a second or two)
@@ -92,9 +92,9 @@ class Job(QObject):
 
     finished = Signal(object)
     failed = Signal(object)  # the exception
-    cancelled = Signal()
+    canceled = Signal()
     partial = Signal(object)
-    done = Signal()  # after any of finished / failed / cancelled
+    done = Signal()  # after any of finished / failed / canceled
     changed = Signal()  # state, summary or position changed
 
     _worker_started = Signal()
@@ -128,7 +128,7 @@ class Job(QObject):
         self.counted = False
         self.summary = ""  # one line about the result ("Added 3 columns")
         self.error_text = ""  # the traceback of a failure
-        #: what a cancelled job finished before stopping (see ``Cancelled.partial``), or None
+        #: what a canceled job finished before stopping (see ``Canceled.partial``), or None
         self.partial_result: Any = None
         self.cancel_token = CancelToken()
         #: set on the worker thread when the work function returns (the state follows later,
@@ -185,12 +185,12 @@ class Job(QObject):
         else:
             self.partial_result = value
             log.info(
-                "cancelled%s: %s",
+                "canceled%s: %s",
                 " with partial results" if value is not None else "",
                 self.name,
                 extra={"job": self.id},
             )
-            self.cancelled.emit()
+            self.canceled.emit()
         self.done.emit()
         self.changed.emit()
 
@@ -206,9 +206,9 @@ class Job(QObject):
         return self.state not in ENDED
 
     @property
-    def cancelling(self) -> bool:
+    def canceling(self) -> bool:
         """Cancel was asked for but the work has not stopped yet."""
-        return self.state == RUNNING and self.cancel_token.cancelled
+        return self.state == RUNNING and self.cancel_token.canceled
 
     @property
     def progress(self) -> tuple[int, int]:
@@ -232,7 +232,7 @@ class Job(QObject):
         if self.state == QUEUED and isinstance(runner, JobRunner):
             runner._drop_queued(self)
         else:
-            self.changed.emit()  # show "Cancelling…" at once
+            self.changed.emit()  # show "Canceling…" at once
 
 
 class _Runnable(QRunnable):
@@ -249,14 +249,14 @@ class _Runnable(QRunnable):
         job = self._job
         carried = [self._fn]
         self._fn = None
-        outcome, value = CANCELLED, None
-        if not job.cancel_token.cancelled:
+        outcome, value = CANCELED, None
+        if not job.cancel_token.canceled:
             job._worker_started.emit()
             try:
                 with in_job(job.id):  # what the work logs is the job's (the Log window)
                     value = carried[0](job)
                 outcome = FINISHED
-            except Cancelled as stopped:
+            except Canceled as stopped:
                 value = stopped.partial  # what was finished before the cancel, if anything
             except BaseException as err:  # noqa: BLE001 - top-level job handler; logged on end
                 job.error_text = "".join(traceback.format_exception(err))
@@ -423,7 +423,7 @@ class JobRunner(QObject):
         entry = next((e for e in self._waiting if e[0] is job), None)
         if entry is not None:
             self._waiting.remove(entry)
-            job._on_end(CANCELLED, None, None)
+            job._on_end(CANCELED, None, None)
 
     def _update_awake(self) -> None:
         if self._awake is not None:
@@ -504,7 +504,7 @@ class JobRunner(QObject):
         return stopped
 
     def _stop(self, deadline: float) -> bool:
-        """Wait for this runner's cancelled threads until *deadline*, then end its workers."""
+        """Wait for this runner's canceled threads until *deadline*, then end its workers."""
         stopped = True
         for threads in (self._threads, *self._lanes.values()):
             left = max(0, int((deadline - time.monotonic()) * 1000))

@@ -33,7 +33,7 @@ from chemsuite.chem.conformers.etkdg import (
     generate_chunk,
     generate_conformers,
 )
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.mols import mol_from_blob, mol_to_blob
 
 FLEXIBLE = "CCCCCCCCO"
@@ -58,7 +58,7 @@ def test_generate_is_reproducible_and_leaves_input_alone() -> None:
     assert mol.GetNumConformers() == 0 and mol.GetNumAtoms() == 9
 
 
-def test_without_optimisation_keeps_embedding_order() -> None:
+def test_without_optimization_keeps_embedding_order() -> None:
     result = generate(Chem.MolFromSmiles(FLEXIBLE), ConformerSettings(count=3, optimize=None))
     assert result.force_field == "" and np.isnan(result.energies).all()
 
@@ -105,7 +105,7 @@ def test_batch_progress_and_cancel() -> None:
     assert seen == [1, 2, 3] and batch.failed == 0 and (batch.counts >= 1).all()
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         generate_conformers(["CCO"], cancel=token)
 
 
@@ -116,7 +116,7 @@ def test_cancel_keeps_the_conformers_already_made() -> None:
         if done == 2:
             token.cancel()
 
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         generate_conformers(["CCO", "CCN", "CCC", "CCCl"], ConformerSettings(count=2),
                             progress=progress, cancel=token)  # fmt: skip
     batch = stopped.value.partial

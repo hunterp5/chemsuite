@@ -61,7 +61,7 @@ class ContainerError(ValueError):
 
 def atomic_save(path: str | Path, write: Callable[[sqlite3.Connection], None]) -> None:
     """Make a new container at *path*: *write* fills a fresh database, which then replaces
-    the file in one step (nothing is left behind if *write* fails or is cancelled)."""
+    the file in one step (nothing is left behind if *write* fails or is canceled)."""
     path = Path(path)
     fd, tmp_name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.", suffix=".tmp")
     os.close(fd)

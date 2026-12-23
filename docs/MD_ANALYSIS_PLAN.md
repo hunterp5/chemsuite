@@ -38,7 +38,7 @@ The user's calls (2026-12-10):
 ## What is reused
 
 - `structure/select.py`: the selection language, `$name` saved selections, `SelectionError`.
-- `simulate/analyse.py`: `fitted` and `displacement`, which take separate fit and measured atoms.
+- `simulate/analyze.py`: `fitted` and `displacement`, which take separate fit and measured atoms.
 - `simulate/frames_analysis.py`: `alpha_carbons`, `pocket_atoms`, `held_contacts`, `gromos`.
 - `chem/interactions.py`: `find`, which covers every kind including water bridges.
 - `structure/secondary.py`: `assign`, the cartoon's secondary structure, run per frame.

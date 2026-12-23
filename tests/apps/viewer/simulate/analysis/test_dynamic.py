@@ -144,7 +144,7 @@ def test_the_engine_measures_dynamic_sets_and_refuses_them_where_atoms_must_be_f
     rg = Measure("", "1CRN", RG, "Rg", (AtomSet("polymer and within 6 of resi 1", dynamic=True),))
     measures = [engine.resolve(s, m, s.active()) for m in (count, centroid, closest, rg)]
     assert measures[0].sets[0].size == 0  # the structure has no water near: still measured
-    got = engine.analyse(s, frames, 10.0, measures, water=water)
+    got = engine.analyze(s, frames, 10.0, measures, water=water)
     by_name = {series.name: series for series in got.series}
     assert list(by_name["Near"].values) == [1, 0, 2, 0] and by_name["Near"].unit == WATERS
     assert np.isnan(by_name["To water"].values[[1, 3]]).all()

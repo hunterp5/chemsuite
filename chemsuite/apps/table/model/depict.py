@@ -263,7 +263,7 @@ def render_png(
     attachments: bool = False,
     stereo_labels: bool = False,
 ) -> bytes:
-    """PNG bytes of *mol* centred in a transparent ``width x height`` pixel box.
+    """PNG bytes of *mol* centered in a transparent ``width x height`` pixel box.
 
     *scale* is the device pixel ratio (2 on Retina/HiDPI screens), so lines and labels stay the
     same physical size on every display. Highlight indices refer to :func:`depiction_mol`'s

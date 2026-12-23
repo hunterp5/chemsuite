@@ -26,7 +26,7 @@ The input is one microstate, hydrogens explicit, in one or more conformers:
 
 * tokens: each atom's element in :data:`ATOMS` (``[UNK]`` for others), and its formal charge
   in :data:`CHARGES`, framed by ``[CLS]`` and ``[SEP]``;
-* coordinates centred on the atoms' mean, ``[CLS]`` and ``[SEP]`` at the origin;
+* coordinates centered on the atoms' mean, ``[CLS]`` and ``[SEP]`` at the origin;
 * the pair bias: each distance through a Gaussian basis whose scale and shift depend on the
   pair's two element tokens, projected to one bias per attention head.
 

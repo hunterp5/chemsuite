@@ -151,21 +151,21 @@ def _sweep(
     points: np.ndarray, guides: np.ndarray, residues: np.ndarray, ss: np.ndarray, kind: int
 ) -> Mesh:
     m = len(points)
-    centre, tangent, u = _spline(points)
+    center, tangent, u = _spline(points)
     owner_index = np.minimum(np.floor(u + 0.5).astype(np.int64), m - 1)
     side = _frames(guides, tangent)
     binormal = np.cross(tangent, side)
     width, thickness, square = _profiles(ss[residues], kind, u)
-    ring = _rings(centre, side, binormal, width, thickness, square)
-    n = len(centre)
+    ring = _rings(center, side, binormal, width, thickness, square)
+    n = len(center)
     triangles = _tube_triangles(n)
-    # caps: a centre vertex at each end, fanned to its ring
+    # caps: a center vertex at each end, fanned to its ring
     first, last = n * POINTS, n * POINTS + 1
     k = np.arange(POINTS)
     start_cap = np.stack([np.full(POINTS, first), (k + 1) % POINTS, k], axis=1)
     end_cap = np.stack([np.full(POINTS, last), (n - 1) * POINTS + k,
                         (n - 1) * POINTS + (k + 1) % POINTS], axis=1)  # fmt: skip
-    caps = np.array([[*centre[0], *(-tangent[0])], [*centre[-1], *tangent[-1]]], dtype=np.float32)
+    caps = np.array([[*center[0], *(-tangent[0])], [*center[-1], *tangent[-1]]], dtype=np.float32)
     vertices = np.concatenate([ring, caps])
     owner = np.concatenate([np.repeat(residues[owner_index], POINTS), residues[[0, -1]]])
     return Mesh(
@@ -216,7 +216,7 @@ def _frames(guides: np.ndarray, tangent: np.ndarray) -> np.ndarray:
     known = np.linalg.norm(guides, axis=1) > 1e-6
     if known.sum() < 2:
         return _transported(tangent)
-    # carry missing guides over from neighbours, then keep successive guides on one side
+    # carry missing guides over from neighbors, then keep successive guides on one side
     index = np.where(known, np.arange(len(guides)), -1)
     index = np.maximum.accumulate(index)
     first = int(np.argmax(known))
@@ -279,7 +279,7 @@ def _profiles(
 
 
 def _rings(
-    centre: np.ndarray,
+    center: np.ndarray,
     side: np.ndarray,
     binormal: np.ndarray,
     width: np.ndarray,
@@ -287,9 +287,9 @@ def _rings(
     square: np.ndarray,
 ) -> np.ndarray:
     angle = 2 * np.pi * np.arange(POINTS) / POINTS
-    out = np.empty((len(centre), POINTS, VERTEX_FLOATS), dtype=np.float32)
+    out = np.empty((len(center), POINTS, VERTEX_FLOATS), dtype=np.float32)
     _ring_kernel(
-        np.ascontiguousarray(centre, dtype=np.float64),
+        np.ascontiguousarray(center, dtype=np.float64),
         np.ascontiguousarray(side, dtype=np.float64),
         np.ascontiguousarray(binormal, dtype=np.float64),
         np.ascontiguousarray(width, dtype=np.float64),
@@ -303,11 +303,11 @@ def _rings(
 
 
 @numba.njit(cache=True, nogil=True)
-def _ring_kernel(centre, side, binormal, width, thickness, square, cos, sin, out) -> None:
+def _ring_kernel(center, side, binormal, width, thickness, square, cos, sin, out) -> None:
     """Each sample's ring of profile points: position and normal into ``out`` (n, POINTS, 6).
     The profile is the superellipse (w sgn(c) |c|^e, t sgn(s) |s|^e) with e = 2 / squareness;
     its normal is (sgn(c) |c|^(2-e) / w, sgn(s) |s|^(2-e) / t)."""
-    for i in range(centre.shape[0]):
+    for i in range(center.shape[0]):
         e = 2.0 / square[i]
         for k in range(cos.shape[0]):
             c, s = cos[k], sin[k]
@@ -324,7 +324,7 @@ def _ring_kernel(centre, side, binormal, width, thickness, square, cos, sin, out
             g = nx * side[i, 2] + ny * binormal[i, 2]
             length = max(np.sqrt(a * a + b * b + g * g), 1e-9)
             for d in range(3):
-                out[i, k, d] = centre[i, d] + x * side[i, d] + y * binormal[i, d]
+                out[i, k, d] = center[i, d] + x * side[i, d] + y * binormal[i, d]
             out[i, k, 3] = a / length
             out[i, k, 4] = b / length
             out[i, k, 5] = g / length

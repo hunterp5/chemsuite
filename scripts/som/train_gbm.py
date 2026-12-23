@@ -352,7 +352,7 @@ def main() -> None:
     table = build_table(instances)
     print(
         f"{table.x.shape[0]} atoms, {table.x.shape[1]} columns, "
-        f"{int(table.y.sum())} labelled sites "
+        f"{int(table.y.sum())} labeled sites "
         f"({table.y.mean():.4f} of atoms)\n"
     )
 

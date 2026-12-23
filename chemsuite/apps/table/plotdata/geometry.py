@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Which points a selection gesture covers (vectorised; 200k points in milliseconds)."""
+"""Which points a selection gesture covers (vectorized; 200k points in milliseconds)."""
 
 from __future__ import annotations
 

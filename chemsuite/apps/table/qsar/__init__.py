@@ -26,6 +26,6 @@ The design (``docs/QSAR_PLAN.md``):
 - conformal prediction intervals and an applicability-domain distance for every prediction;
 - **fitted with scikit-learn, applied in numpy.** A fitted estimator is exported to flat
   arrays, and the archive the app reads carries no pickle (``allow_pickle=False``), the
-  pattern :mod:`chemsuite.apps.table.qsar.trees` and ``chemsuite/chem/ionisation/unipka`` already
+  pattern :mod:`chemsuite.apps.table.qsar.trees` and ``chemsuite/chem/ionization/unipka`` already
   follow.
 """

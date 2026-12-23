@@ -15,8 +15,8 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Triangle meshes the protein view draws (cartoons, surfaces, pharmacophores), and their look.
 
-Every vertex belongs to an *owner*: a residue for a cartoon, an atom for a surface. Colours
-and flags are given per owner and gathered per vertex (:func:`look`), so a selection or colour
+Every vertex belongs to an *owner*: a residue for a cartoon, an atom for a surface. Colors
+and flags are given per owner and gathered per vertex (:func:`look`), so a selection or color
 change rebuilds no mesh.
 
 Besides the meshes built from a structure there are the shapes drawn in a pocket:
@@ -129,17 +129,17 @@ def _chunk(triangles: np.ndarray) -> Chunk:
     return Chunk(vertices, numbered.reshape(triangles.shape).astype(np.uint16))
 
 
-def look(mesh: Mesh, colours: np.ndarray, flags: np.ndarray) -> np.ndarray:
-    """Per vertex ``r g b a flags`` from per-owner colours (k, 4) and flags (k,)."""
-    if len(colours) != len(flags):  # (an empty mesh may come with no colors)
+def look(mesh: Mesh, colors: np.ndarray, flags: np.ndarray) -> np.ndarray:
+    """Per vertex ``r g b a flags`` from per-owner colors (k, 4) and flags (k,)."""
+    if len(colors) != len(flags):  # (an empty mesh may come with no colors)
         out = np.empty((len(mesh), LOOK_FLOATS), np.float32)
-        out[:, :4] = colours[mesh.owner]
+        out[:, :4] = colors[mesh.owner]
         out[:, 4] = flags[mesh.owner]
         return out
     # one gather of each owner's whole row: four times faster than gathering colors and flags
     # apart, which counts on every selection change for a cartoon of a million vertices
-    table = np.empty((len(colours), LOOK_FLOATS), np.float32)
-    table[:, :4] = colours
+    table = np.empty((len(colors), LOOK_FLOATS), np.float32)
+    table[:, :4] = colors
     table[:, 4] = flags
     return np.take(table, mesh.owner, axis=0)
 
@@ -192,9 +192,9 @@ def dotted(
     cells = np.floor(mesh.positions / spacing).astype(np.int64)
     _, chosen = np.unique(cells, axis=0, return_index=True)
     chosen.sort()
-    centres = mesh.positions[chosen]
+    centers = mesh.positions[chosen]
     k = len(chosen)
-    positions = centres[:, None, :] + radius * _OCTAHEDRON[None]
+    positions = centers[:, None, :] + radius * _OCTAHEDRON[None]
     normals = np.broadcast_to(_OCTAHEDRON[None], (k, 6, 3))
     vertices = np.concatenate([positions, normals], axis=2).reshape(-1, VERTEX_FLOATS)
     triangles = (_OCTAHEDRON_FACES[None] + 6 * np.arange(k)[:, None, None]).reshape(-1, 3)
@@ -235,7 +235,7 @@ _DASH_SIDES = 6
 
 def dashes(starts: np.ndarray, ends: np.ndarray, radius: float = DASH_RADIUS) -> Mesh:
     """Dashed lines from ``starts`` to ``ends`` (k, 3) as thin open tubes; a vertex's owner is
-    its line's index. The dashes are centred, so a line looks the same from either end."""
+    its line's index. The dashes are centered, so a line looks the same from either end."""
     starts = np.asarray(starts, np.float64).reshape(-1, 3)
     ends = np.asarray(ends, np.float64).reshape(-1, 3)
     if not len(starts):

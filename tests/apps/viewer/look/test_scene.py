@@ -13,7 +13,7 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""What the protein view draws: styles, geometry, look, colours and picking."""
+"""What the protein view draws: styles, geometry, look, colors and picking."""
 
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from rdkit import Chem
 from rdkit.Chem import AllChem
 
 from chemsuite.apps.viewer.chem import poses
-from chemsuite.apps.viewer.look import colours, scene
+from chemsuite.apps.viewer.look import colors, scene
 from chemsuite.apps.viewer.look.pick import ScreenPicker
 from chemsuite.apps.viewer.structure.model import ION, LIGAND, WATER, Structure
 from chemsuite.apps.viewer.structure.select import select
@@ -162,7 +162,7 @@ def test_spacefill_atoms_have_no_bonds_and_hidden_atoms_nothing(crambin) -> None
 
 def test_look_rows_follow_the_geometry(kinase: Structure) -> None:
     geometry = scene.geometry(kinase, scene.default_styles(kinase))
-    rgba = colours.colour(kinase)
+    rgba = colors.color(kinase)
     selected = select(kinase, "ligand")
     flags = scene.flags(kinase.n_atoms, selected=selected, ghost=select(kinase, "chain I"))
     spheres = scene.sphere_look(geometry, rgba, flags)
@@ -174,18 +174,18 @@ def test_look_rows_follow_the_geometry(kinase: Structure) -> None:
     assert np.allclose(cylinders[:, 9], flags[geometry.ends[:, 1]])
 
 
-@pytest.mark.parametrize("scheme", list(colours.SCHEMES))
-def test_every_scheme_colours_every_atom(kinase: Structure, scheme: str) -> None:
-    rgba = colours.colour(kinase, scheme)
+@pytest.mark.parametrize("scheme", list(colors.SCHEMES))
+def test_every_scheme_colors_every_atom(kinase: Structure, scheme: str) -> None:
+    rgba = colors.color(kinase, scheme)
     assert rgba.shape == (kinase.n_atoms, 4) and rgba.dtype == np.float32
     assert (rgba >= 0).all() and (rgba <= 1).all()
 
 
 def test_ligand_carbons_stand_out_from_the_protein(kinase: Structure) -> None:
-    rgba = colours.colour(kinase)
+    rgba = colors.color(kinase)
     ligand_carbon = rgba[select(kinase, "ligand and elem C")]
     protein_carbon = rgba[select(kinase, "protein and elem C")]
-    assert np.allclose(ligand_carbon[:, :3], colours.LIGAND_CARBON)
+    assert np.allclose(ligand_carbon[:, :3], colors.LIGAND_CARBON)
 
     def saturation(rgba: np.ndarray) -> np.ndarray:
         return rgba[:, :3].max(axis=1) - rgba[:, :3].min(axis=1)
@@ -197,17 +197,17 @@ def test_ligand_carbons_stand_out_from_the_protein(kinase: Structure) -> None:
 
 def test_the_screen_picker_agrees_with_ray_testing_every_sphere(kinase: Structure) -> None:
     geometry = scene.geometry(kinase, scene.default_styles(kinase))
-    centres, radii = geometry.spheres[:, :3].astype(float), geometry.pick_radii.astype(float)
+    centers, radii = geometry.spheres[:, :3].astype(float), geometry.pick_radii.astype(float)
     camera = Camera()
-    camera.orient(centres, 1.25)
-    camera.fit(centres, radii, 1.25)
+    camera.orient(centers, 1.25)
+    camera.fit(centers, radii, 1.25)
     width, height = 500, 400
-    picker = ScreenPicker(camera, centres, radii, width, height)
+    picker = ScreenPicker(camera, centers, radii, width, height)
     rng = np.random.default_rng(3)
     hits = 0
     for x, y in rng.uniform((0, 0), (width, height), size=(300, 2)):
         origin, direction = camera.ray(x, y, width, height)
-        expected = pick_sphere(origin, direction, centres, radii)
+        expected = pick_sphere(origin, direction, centers, radii)
         assert picker.pick(x, y) == (-1 if expected is None else expected)
         hits += expected is not None
     assert hits > 50
@@ -215,13 +215,13 @@ def test_the_screen_picker_agrees_with_ray_testing_every_sphere(kinase: Structur
 
 def test_the_picker_ignores_what_the_slab_cuts_away(crambin: Structure) -> None:
     geometry = scene.geometry(crambin, np.full(crambin.n_atoms, scene.SPACEFILL, np.uint8))
-    centres, radii = geometry.spheres[:, :3].astype(float), geometry.pick_radii.astype(float)
+    centers, radii = geometry.spheres[:, :3].astype(float), geometry.pick_radii.astype(float)
     camera = Camera()
-    camera.fit(centres, radii, 1.0)
-    whole = ScreenPicker(camera, centres, radii, 300, 300)
+    camera.fit(centers, radii, 1.0)
+    whole = ScreenPicker(camera, centers, radii, 300, 300)
     front = whole.pick(150, 150)
-    _, depth = camera.project(centres[front : front + 1], 300, 300)
-    cut = ScreenPicker(camera, centres, radii, 300, 300, slab=(float(depth[0]) + 1.0, 1e9))
+    _, depth = camera.project(centers[front : front + 1], 300, 300)
+    cut = ScreenPicker(camera, centers, radii, 300, 300, slab=(float(depth[0]) + 1.0, 1e9))
     assert cut.pick(150, 150) not in (front, -1)
 
 
@@ -239,27 +239,27 @@ def test_another_model_moves_the_drawing_and_keeps_the_look(nmr: Structure) -> N
     assert np.allclose(after.geometry.spheres[:, :3], nmr.xyz(1)[atoms])
     assert not np.allclose(before.geometry.spheres[:, :3], after.geometry.spheres[:, :3])
     assert not np.allclose(before.cartoon.vertices, after.cartoon.vertices)
-    assert np.array_equal(before.sphere_look, after.sphere_look)  # colours and selection stay
-    assert np.allclose(after.pick_centres, nmr.xyz(1)[after.pick_atoms])
+    assert np.array_equal(before.sphere_look, after.sphere_look)  # colors and selection stay
+    assert np.allclose(after.pick_centers, nmr.xyz(1)[after.pick_atoms])
     assert not shown.set_model(1) and not shown.set_model(2) and not shown.set_model(-1)
 
 
-def test_colours_given_by_hand_are_saved(kinase: Structure) -> None:
+def test_colors_given_by_hand_are_saved(kinase: Structure) -> None:
     from chemsuite.apps.viewer.look.display import Display
 
     shown = Display("1ATP", "1ATP", kinase)
     ligand = select(kinase, "ligand")
     chain = select(kinase, "chain E and resi 50-60")
-    shown.colour(ligand, (1.0, 0.0, 0.5))
-    shown.colour_by(colours.CHAIN, chain)
+    shown.color(ligand, (1.0, 0.0, 0.5))
+    shown.color_by(colors.CHAIN, chain)
     again = Display("1ATP", "1ATP", kinase)
     again.set_state(shown.state())
-    assert np.allclose(again.colours[:, :3], shown.colours[:, :3], atol=0.5 / 255)
-    assert np.array_equal(again.colours[:, 3], shown.colours[:, 3])
+    assert np.allclose(again.colors[:, :3], shown.colors[:, :3], atol=0.5 / 255)
+    assert np.array_equal(again.colors[:, 3], shown.colors[:, 3])
     plain = Display("1ATP", "1ATP", kinase)
     assert set(plain.state()["custom_colours"][::2]) == {-1}  # nothing given: one short run
     again.set_state({**shown.state(), "custom_colours": [5, 3]})  # does not fit: ignored
-    assert np.allclose(again.colours, plain.colours)
+    assert np.allclose(again.colors, plain.colors)
 
 
 def test_the_model_shown_is_saved_and_a_bad_one_is_ignored(nmr: Structure) -> None:

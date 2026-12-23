@@ -198,7 +198,7 @@ def test_a_wedge_added_by_set_r_or_s_takes_the_place_of_a_look():
     change = history.change("x")
     style.set_look(change, history.sketch.bonds, Look.BOLD)
     center = next(a for a in history.sketch.atoms if history.sketch.degree(a) == 3)
-    stereo.set_centre(change, center, "R")
+    stereo.set_center(change, center, "R")
     wedged = [b for b in history.sketch.bonds.values() if b.stereo is not Stereo.NONE]
     assert wedged and all(b.look is Look.PLAIN for b in wedged)
 

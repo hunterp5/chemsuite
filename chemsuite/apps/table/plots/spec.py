@@ -64,9 +64,9 @@ class PlotSpec:
     bands: bool = True  # observed vs predicted: shade ±0.5 and ±1 about y = x
     z: str | None = None  # 3D: the third axis (the landscape's height)
     drop: bool = False  # 3D scatter: lines from each point down to the floor
-    cmap: str = DEFAULT_MAP  # number colours: a key of COLOR_MAPS
-    reverse: bool = False  # the colour map runs high to low
-    color_range: Range = (None, None)  # number colours span this (None: the data's own end)
+    cmap: str = DEFAULT_MAP  # number colors: a key of COLOR_MAPS
+    reverse: bool = False  # the color map runs high to low
+    color_range: Range = (None, None)  # number colors span this (None: the data's own end)
     size_range: Range = (None, None)  # sizes span these values (None: the data's own end)
     point_sizes: tuple[float, float] = (4.0, 18.0)  # smallest and largest marker, in pixels
     legend: bool = True  # 2D: what the colors and sizes mean, in the plot's corner
@@ -76,7 +76,7 @@ class PlotSpec:
     min_compounds: int = 2  # constellation: cores shared by fewer are left out
     core_percent: int = 67  # constellation: a core keeps at least this % of the heavy atoms
     labels: bool = True  # constellation: name each analog series
-    neighbours: int = 10  # TMAP: the nearest neighbours each compound is joined to
+    neighbors: int = 10  # TMAP: the nearest neighbors each compound is joined to
     fingerprint: str = "ecfp4"  # TMAP: a key of graph.FINGERPRINTS
     edges: str = "similarity"  # network: a key of graph.EDGES
     threshold: float = 0.65  # network: the Tanimoto similarity an edge needs

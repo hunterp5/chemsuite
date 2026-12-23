@@ -54,7 +54,7 @@ STEPS = {
         "groups one way (nitro, N-oxides, azides…) and put charges on the strongest acid.",
     ),
     "strip_salts": ("Strip salts", "Keep the largest organic fragment."),
-    "neutralise": (
+    "neutralize": (
         "Neutralize",
         "Add or remove hydrogens so charges cancel. Quaternary nitrogens stay charged.",
     ),
@@ -62,7 +62,7 @@ STEPS = {
     "tautomer": (
         "Canonical tautomer",
         "One consistent tautomer per molecule (RDKit), so duplicates collapse. It is not "
-        "necessarily the most stable or the bioactive form. Drawn stereocentres are kept.",
+        "necessarily the most stable or the bioactive form. Drawn stereocenters are kept.",
     ),
 }
 FORM_SALT = (

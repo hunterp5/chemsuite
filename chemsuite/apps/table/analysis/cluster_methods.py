@@ -36,7 +36,7 @@ from .clustering import (
     nearest_means,
     singletons_for_noise,
 )
-from .fingerprints import Fingerprints, _tiles, at_least, from_counts, neighbours
+from .fingerprints import Fingerprints, _tiles, at_least, from_counts, neighbors
 
 LEVELS = 1 << 30  # similarity steps in a top-k key: finer than any two fingerprint ratios
 
@@ -59,13 +59,13 @@ def sphere_exclusion(
     order, a compound not yet excluded becomes a center and excludes every compound at least
     *cutoff* similar to it. Each compound then joins its most similar center.
 
-    No list of all neighbour pairs is kept, so memory stays flat however many rows there are.
+    No list of all neighbor pairs is kept, so memory stays flat however many rows there are.
     """
     n = len(fps)
     tiles = _tiles(n)
     counts = fps.counts.astype(np.float32)
     excluded = ~fps.valid.copy()
-    centres: list[int] = []
+    centers: list[int] = []
     steps = len(tiles) * (len(tiles) + 1) // 2 + len(tiles)
     step = 0
     for i, (a0, a1) in enumerate(tiles):
@@ -82,14 +82,14 @@ def sphere_exclusion(
                 if not gone[j]:
                     new.append(int(candidates[j]))
                     gone |= hits[j]
-        centres.extend(new)
+        centers.extend(new)
         if new:
-            centre_bits = _rows_unpacked(fps, new)
+            center_bits = _rows_unpacked(fps, new)
             for b0, b1 in tiles[i:]:
                 check(cancel)
                 block = fps.unpacked(b0, b1)
                 hit = at_least(
-                    centre_bits @ block.T, counts[new, None], counts[None, b0:b1], metric, cutoff
+                    center_bits @ block.T, counts[new, None], counts[None, b0:b1], metric, cutoff
                 )
                 excluded[b0:b1] |= hit.any(axis=0)
                 step += 1
@@ -97,9 +97,9 @@ def sphere_exclusion(
         else:
             step += len(tiles) - i
             _report(progress, step, steps)
-    labels = _nearest_centre(fps, np.asarray(centres, dtype=np.int64), metric, cancel)
+    labels = _nearest_center(fps, np.asarray(centers, dtype=np.int64), metric, cancel)
     _report(progress, steps, steps)
-    return finish(labels, centres)
+    return finish(labels, centers)
 
 
 def _rows_unpacked(fps: Fingerprints, rows) -> np.ndarray:
@@ -107,22 +107,22 @@ def _rows_unpacked(fps: Fingerprints, rows) -> np.ndarray:
     return bits.astype(np.float32)
 
 
-def _nearest_centre(
-    fps: Fingerprints, centres: np.ndarray, metric: str, cancel: CancelToken | None
+def _nearest_center(
+    fps: Fingerprints, centers: np.ndarray, metric: str, cancel: CancelToken | None
 ) -> np.ndarray:
-    """Per valid row, the index (into *centres*) of its most similar center; ties go to the
+    """Per valid row, the index (into *centers*) of its most similar center; ties go to the
     earlier center, and a center is its own."""
     n = len(fps)
     labels = np.full(n, -1, dtype=np.int64)
-    if not len(centres):
+    if not len(centers):
         return labels
     best = np.full(n, -1.0)
-    centre_tiles = _tiles(len(centres))
+    center_tiles = _tiles(len(centers))
     for a0, a1 in _tiles(n):
         block = fps.unpacked(a0, a1)
-        for c0, c1 in centre_tiles:
+        for c0, c1 in center_tiles:
             check(cancel)
-            chosen = centres[c0:c1]
+            chosen = centers[c0:c1]
             sim = from_counts(
                 block @ _rows_unpacked(fps, chosen).T,
                 fps.counts[a0:a1, None],
@@ -134,7 +134,7 @@ def _nearest_centre(
             better = value > best[a0:a1]
             best[a0:a1][better] = value[better]
             labels[a0:a1][better] = c0 + top[better]
-    labels[centres] = np.arange(len(centres))
+    labels[centers] = np.arange(len(centers))
     labels[~fps.valid] = -1
     return labels
 
@@ -148,8 +148,8 @@ def nearest_lists(
     progress: Progress | None = None,
     cancel: CancelToken | None = None,
 ) -> np.ndarray:
-    """Each row's *k* nearest neighbours, itself first, as a rows × k array (-1 pads a row
-    with fewer valid neighbours, and fills an invalid row). Ties go to the earlier row."""
+    """Each row's *k* nearest neighbors, itself first, as a rows × k array (-1 pads a row
+    with fewer valid neighbors, and fills an invalid row). Ties go to the earlier row."""
     n = len(fps)
     k = max(1, min(k, n))
     tiles = _tiles(n)
@@ -246,8 +246,8 @@ def jarvis_patrick(
     cancel: CancelToken | None = None,
 ) -> Clusters:
     """Jarvis-Patrick (Jarvis and Patrick 1973): two compounds join when each is among the
-    other's *k* nearest neighbours and their lists share at least *shared* compounds. A
-    compound is its own first neighbour, and the shared count includes the two compounds
+    other's *k* nearest neighbors and their lists share at least *shared* compounds. A
+    compound is its own first neighbor, and the shared count includes the two compounds
     themselves; the defaults (16 and 10) are Daylight jarpat's. Clusters are the connected
     groups; the center is the member with the most links."""
     from scipy.sparse import coo_matrix
@@ -294,15 +294,15 @@ def dbscan_fingerprints(
     progress: Progress | None = None,
     cancel: CancelToken | None = None,
 ) -> Clusters:
-    """DBSCAN (Ester et al. 1996) with similarity ≥ *cutoff* as the neighbourhood: a compound
-    with at least *min_samples* compounds in its neighbourhood (itself included) is a core
+    """DBSCAN (Ester et al. 1996) with similarity ≥ *cutoff* as the neighborhood: a compound
+    with at least *min_samples* compounds in its neighborhood (itself included) is a core
     point; core points within reach of each other form a cluster, and a compound that is not
-    core joins the cluster of its first core neighbour. The center is the core member with the
-    most neighbours."""
+    core joins the cluster of its first core neighbor. The center is the core member with the
+    most neighbors."""
     from scipy.sparse import csr_matrix
     from scipy.sparse.csgraph import connected_components
 
-    indptr, indices = neighbours(fps, cutoff, metric, progress=progress, cancel=cancel)
+    indptr, indices = neighbors(fps, cutoff, metric, progress=progress, cancel=cancel)
     n = len(fps)
     degree = np.diff(indptr)
     core = fps.valid & (degree + 1 >= min_samples)

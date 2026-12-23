@@ -93,7 +93,7 @@ _FIXED_WIDTH_FIELDS = (QComboBox, QLineEdit, QAbstractSpinBox, QListWidget)
 
 
 def muted(label: QLabel) -> None:
-    """Grey text that stays readable in every theme: the palette's placeholder colour."""
+    """Gray text that stays readable in every theme: the palette's placeholder color."""
     label.setForegroundRole(QPalette.ColorRole.PlaceholderText)
 
 
@@ -812,7 +812,7 @@ class ToolDialog(QDialog):
         """Start the work; return the job (or None)."""
         return None
 
-    # -- behaviour --------------------------------------------------------------------------
+    # -- behavior --------------------------------------------------------------------------
     def _problem(self) -> str:
         """The kit's own checks (rows to work on), then the tool's."""
         for choice in self.findChildren(RowsChoice):

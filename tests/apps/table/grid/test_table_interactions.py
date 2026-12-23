@@ -15,7 +15,7 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
 """Table interactions: header selection, column delete, structure double-click and menus,
-and the column menu's Duplicate, Logarithmic, Precision and Colour."""
+and the column menu's Duplicate, Logarithmic, Precision and Color."""
 
 from __future__ import annotations
 
@@ -414,20 +414,20 @@ def test_number_format_is_display_only_and_undoable(window) -> None:
     assert shown() == ["1,234.6", "6.0", "7.0"]
 
 
-def test_colour_dialog_gradient(window) -> None:
-    from chemsuite.apps.table.grid.column_colour import ColumnColourDialog
+def test_color_dialog_gradient(window) -> None:
+    from chemsuite.apps.table.grid.column_color import ColumnColorDialog
 
     table = window.workspace.table
     model = window.workspace.model
-    dialog = window.columns.colour("pIC50")
-    assert isinstance(dialog, ColumnColourDialog)
+    dialog = window.columns.color("pIC50")
+    assert isinstance(dialog, ColumnColorDialog)
     assert dialog.chosen_mode() == GRADIENT3  # a column without colors starts on three
     assert not dialog.status.text().strip()
     dialog.minimum.setText("9")
     assert "below high" in dialog.status.text() and not dialog.primary.isEnabled()
     dialog.minimum.setText("")
     dialog.accept()
-    rule = table.column("pIC50").style.colour
+    rule = table.column("pIC50").style.color
     assert rule.mode == GRADIENT3 and rule.minimum is None
     low = model.data(model.index(0, 1), Qt.ItemDataRole.BackgroundRole)
     high = model.data(model.index(2, 1), Qt.ItemDataRole.BackgroundRole)
@@ -437,22 +437,22 @@ def test_colour_dialog_gradient(window) -> None:
     assert model.data(model.index(0, 1), Qt.ItemDataRole.BackgroundRole) is None
 
 
-def test_colour_dialog_categories_for_text(window) -> None:
+def test_color_dialog_categories_for_text(window) -> None:
     table = window.workspace.table
     model = window.workspace.model
-    dialog = window.columns.colour("ID")
+    dialog = window.columns.color("ID")
     modes = [dialog.mode.itemData(i) for i in range(dialog.mode.count())]
     assert modes == ["off", CATEGORIES]  # no gradients for text
     dialog.mode.setCurrentIndex(1)
     dialog.accept()
-    assert table.column("ID").style.colour.mode == CATEGORIES
-    colours = {
+    assert table.column("ID").style.color.mode == CATEGORIES
+    colors = {
         model.data(model.index(r, 0), Qt.ItemDataRole.BackgroundRole).rgba() for r in range(3)
     }
-    assert len(colours) == 3
+    assert len(colors) == 3
 
 
-def test_colour_is_not_offered_for_structures(structures) -> None:
+def test_color_is_not_offered_for_structures(structures) -> None:
     model = structures.workspace.model
     col = model.column_index("SMILES")
     menu = structures.columns.build_menu("SMILES", [], col)

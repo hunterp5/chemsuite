@@ -98,7 +98,7 @@ class TableModel(QAbstractTableModel):
         self._row_of_slot: np.ndarray | None = None
         self._text_align = _LEFT
         self._number_align = _RIGHT
-        #: column name -> (min, max) of its numbers, for gradient colours; cleared on any change
+        #: column name -> (min, max) of its numbers, for gradient colors; cleared on any change
         self._ranges: dict[str, tuple[float, float] | None] = {}
         self._unsubscribe = table.subscribe(self._on_table_event)
         #: the Browser's row, marked in the views without being selected (see ``row_mark``)
@@ -149,7 +149,7 @@ class TableModel(QAbstractTableModel):
         return self._columns.index(name)
 
     def rows_of_oids(self, oids: np.ndarray | list[int]) -> np.ndarray:
-        """Display rows of *oids* (-1 where the row is hidden or gone), vectorised."""
+        """Display rows of *oids* (-1 where the row is hidden or gone), vectorized."""
         oids = np.asarray(oids, dtype=np.int64)
         if not len(oids):
             return np.empty(0, dtype=np.int64)
@@ -202,7 +202,7 @@ class TableModel(QAbstractTableModel):
         if role == DRAWN_ROLE:
             return is_drawn(column)
         if role == Qt.ItemDataRole.BackgroundRole:
-            return self._background(name, column, slot) if column.style.colour else None
+            return self._background(name, column, slot) if column.style.color else None
         if isinstance(column, ParsedColumn):
             if role == STRUCTURE_ROLE:
                 return column, slot
@@ -283,7 +283,7 @@ class TableModel(QAbstractTableModel):
             self._table.set_sort([(name, order == Qt.SortOrder.AscendingOrder)])
 
     def _background(self, name: str, column, slot: int) -> QColor | None:
-        rule = column.style.colour
+        rule = column.style.color
         if rule.numeric:
             if not isinstance(column, NumberColumn):
                 return None
@@ -295,9 +295,9 @@ class TableModel(QAbstractTableModel):
             bounds = rule.bounds(self._ranges[name])
             if bounds is None:
                 return None
-            return QColor.fromRgba(rule.number_colour(value, bounds))
+            return QColor.fromRgba(rule.number_color(value, bounds))
         text = column.display(slot)
-        return QColor.fromRgba(rule.text_colour(text)) if text else None
+        return QColor.fromRgba(rule.text_color(text)) if text else None
 
     # -- following the table --------------------------------------------------------------------
     def _on_table_event(self, event: ev.TableEvent) -> None:
@@ -312,9 +312,9 @@ class TableModel(QAbstractTableModel):
                 rows = self.rows_of_oids(change.oids)
                 rows = rows[rows >= 0]
                 col = self._columns.index(change.column)
-                rule = self._table.column(change.column).style.colour
+                rule = self._table.column(change.column).style.color
                 if rule is not None and rule.numeric and self._slots.size:
-                    # A gradient that follows the data recolours the whole column.
+                    # A gradient that follows the data recolors the whole column.
                     rows = np.array([0, len(self._slots) - 1])
                 if len(rows):
                     self.dataChanged.emit(

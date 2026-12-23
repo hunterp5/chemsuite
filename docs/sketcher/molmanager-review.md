@@ -53,7 +53,7 @@ the attachment point.
 **Results:**
 - **34 agree** with Ketcher, 70 are not in Ketcher, and **1 differs**: *Mes*. Here MolManager
   is right (2,4,6-trimethylphenyl) and **Ketcher's record is wrong** (3-methylbenzyl, 8 carbons);
-  see `licence-review.md`.
+  see `license-review.md`.
 - **Naph is wrong.** Its alias says "1-NAPH", but the SMILES `c1ccc2ccccc2c1` attaches at C2,
   so it is 2-naphthyl.
 - **Pr and nPr are defined twice.** Both register the alias "NPR", so whichever is registered

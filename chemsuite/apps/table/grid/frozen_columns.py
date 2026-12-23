@@ -56,7 +56,7 @@ def quiet_column_header(view: QTableView) -> None:
     """Keep *view*'s column header from asking the selection about every row.
 
     Whenever the header paints with rows selected, Qt checks each shown column (and its
-    neighbours) with ``isColumnSelected``, which asks the model about every row: seconds per
+    neighbors) with ``isColumnSelected``, which asks the model about every row: seconds per
     paint on a large table, even for a hover. The header gets a selection model of its own
     instead, which holds the whole selected columns only while a Ctrl+press on the header
     needs them (``TableView.header_press``); the columns the selection touches are

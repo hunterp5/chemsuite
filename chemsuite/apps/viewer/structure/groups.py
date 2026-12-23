@@ -24,7 +24,7 @@ group: the group's first atom takes the direction the replaced atom had from its
 the covalent bond length of the two elements, and the group is turned about that bond to the
 angle that keeps it furthest from the rest of the structure. A residue that carries hydrogens
 of its own — a prepared ligand — takes the group's hydrogens with it, so the result is ready to
-minimise; one with none takes the heavy atoms alone, and Structure ▸ Prepare adds the
+minimize; one with none takes the heavy atoms alone, and Structure ▸ Prepare adds the
 hydrogens.
 
 The placed atoms are named by element and a number free in their residue (``C1``, ``O2``), and
@@ -96,7 +96,7 @@ class Group:
 
 
 @cache
-def catalogue() -> dict[str, str]:
+def catalog() -> dict[str, str]:
     """Every group the pane offers: its name -> its SMILES, in the order it is shown."""
     text = (
         resources.files("chemsuite.apps.viewer.structure").joinpath("data/groups.json").read_text()
@@ -106,14 +106,14 @@ def catalogue() -> dict[str, str]:
 
 def names() -> tuple[str, ...]:
     """The groups' names, in the order the pane shows them."""
-    return tuple(catalogue())
+    return tuple(catalog())
 
 
 @cache
 def built(name: str) -> Group:
     """Group *name* as heavy atoms with a geometry. Raises :class:`~.edit.EditError` when the
     name is not one of :func:`names` or its geometry cannot be built."""
-    smiles = catalogue().get(name)
+    smiles = catalog().get(name)
     if smiles is None:
         raise edit.EditError(f"There is no group called {name}")
     mol = Chem.MolFromSmiles(smiles)

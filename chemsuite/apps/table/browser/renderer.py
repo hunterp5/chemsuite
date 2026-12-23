@@ -55,7 +55,7 @@ class MolRenderer(RhiView):
 
     # -- what to draw ---------------------------------------------------------------------------
     def set_scene(self, scene: Scene, *, fit: bool = False, orient: bool = False) -> None:
-        """Show *scene*; *fit* centres it and fills the view, *orient* first turns it to its
+        """Show *scene*; *fit* centers it and fills the view, *orient* first turns it to its
         principal axes (a new molecule)."""
         self.scene = scene
         if orient:

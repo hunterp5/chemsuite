@@ -26,7 +26,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 from .clustering import standardize
 from .fingerprints import Fingerprints, max_similarity, similarity
@@ -53,14 +53,14 @@ def _maxmin(
 ) -> Picks:
     """*nearest*: each row's distance to the seeds (inf without seeds, -inf if not pickable).
 
-    If *cancel* is set, raises :class:`Cancelled` whose ``partial`` holds the picks made so far
+    If *cancel* is set, raises :class:`Canceled` whose ``partial`` holds the picks made so far
     (each as far from the earlier ones as a full run would make it), or None if there are none.
     """
     rows: list[int] = []
     distances: list[float] = []
     while len(rows) < count:
-        if cancel is not None and cancel.cancelled:
-            raise Cancelled(_picks(rows, distances) if rows else None)
+        if cancel is not None and cancel.canceled:
+            raise Canceled(_picks(rows, distances) if rows else None)
         if first is not None and not rows:
             pick = first
         else:
@@ -97,8 +97,8 @@ def maxmin_fingerprints(
     if len(seeds):
         try:
             best, _ = max_similarity(fps, fps.take(seeds), metric, cancel=cancel)
-        except Cancelled:
-            raise Cancelled from None  # no picks yet; its partial is not a Picks
+        except Canceled:
+            raise Canceled from None  # no picks yet; its partial is not a Picks
         nearest = np.where(fps.valid, 1.0 - np.nan_to_num(best, nan=0.0), -np.inf)
         nearest[seeds] = -np.inf
     else:

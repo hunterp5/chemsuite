@@ -19,7 +19,7 @@ Each molecule is cut at every single acyclic bond (RDKit MMPA), and each hydroge
 treated as a cut point (so H → Cl pairs are found). The larger piece is the constant part;
 the smaller (at most *max_variable* heavy atoms) is the change. Compounds sharing a constant
 part pair up; pairs found through several cuts keep the smallest change. Transforms
-(A → B) are then summarised over every pair that shows them.
+(A → B) are then summarized over every pair that shows them.
 """
 
 from __future__ import annotations

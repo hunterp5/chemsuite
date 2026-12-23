@@ -15,9 +15,9 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """Residue correspondences from structure, for the consistency library (ALIGN_PLAN A3).
 
-Two chains with coordinates (one anchor atom per sequence position, NaN where unmodelled) are
+Two chains with coordinates (one anchor atom per sequence position, NaN where unmodeled) are
 superposed on the pairs their sequence posteriors are sure of, then realigned on distance: a
-dynamic programme over a TM-score-like closeness ``1 / (1 + (d / d0)^2)`` (Zhang & Skolnick,
+dynamic program over a TM-score-like closeness ``1 / (1 + (d / d0)^2)`` (Zhang & Skolnick,
 Proteins 2004, 57, 702, for d0), refitted on the close pairs, a few rounds. The pairs closer
 than :data:`CLOSE` after the last round are the correspondences.
 """

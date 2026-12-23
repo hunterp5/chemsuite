@@ -438,7 +438,7 @@ NOTICE = """\
 chemsuite's family data (the *.json files beside this notice)
 
 Profiles are built from Pfam seed alignments, which Pfam makes available under the Creative
-Commons Zero licence (CC0 1.0): {seeds}.
+Commons Zero license (CC0 1.0): {seeds}.
   Mistry J. et al. Pfam: The protein families database in 2021. Nucleic Acids Res. 2021, 49,
   D412-D419.
   Paysan-Lafosse T. et al. The Pfam protein families database: embracing AI/ML. Nucleic Acids
@@ -466,7 +466,7 @@ CREDITS = {
 The nuclear receptor LBD, trypsin-like protease, class C GPCR flytrap and Ras-like small GTPase
 profiles (nr_lbd.json, trypsin.json, vft.json, ras.json) are computed from superposed
 AlphaFold DB models of human members, (c) DeepMind Technologies Limited, licensed under the
-Creative Commons Attribution 4.0 International licence (CC BY 4.0). None of the models is
+Creative Commons Attribution 4.0 International license (CC BY 4.0). None of the models is
 included.
   Varadi M. et al. AlphaFold Protein Structure Database in 2024. Nucleic Acids Res. 2024, 52,
   D368-D375.
@@ -478,7 +478,7 @@ included.
 The GPCR profiles and helices (gpcr_a.json, gpcr_b1.json, gpcr_b2.json, gpcr_c.json,
 gpcr_f.json) are computed from GPCRdb's residue tables of {receptors} human receptors (their
 sequences are UniProtKB's), whose data is licensed under the Creative Commons Attribution 4.0
-International licence (CC BY 4.0).
+International license (CC BY 4.0).
   Pandy-Szekeres G. et al. GPCRdb in 2023: state-specific structure models using AlphaFold2
   and new ligand resources. Nucleic Acids Res. 2023, 51, D395-D402.
 

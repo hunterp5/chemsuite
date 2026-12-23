@@ -57,14 +57,14 @@ def _host(runner: JobRunner):
     return window, host, shown
 
 
-def test_a_cancelled_job_says_so(qtbot, runner: JobRunner) -> None:
+def test_a_canceled_job_says_so(qtbot, runner: JobRunner) -> None:
     window, host, shown = _host(runner)
     started = threading.Event()
     job = host.run("Spin…", _spin(started), lambda result: None)
     started.wait(5)
     with qtbot.waitSignal(job.done, timeout=5000):
         job.cancel()
-    assert shown == ["Cancelled: Spin"]
+    assert shown == ["Canceled: Spin"]
     destroy_now(window)
 
 
@@ -72,13 +72,13 @@ def test_a_job_that_ends_after_its_window_closed_reports_nothing(qtbot, runner) 
     window, host, shown = _host(runner)
     started = threading.Event()
     applied: list[object] = []
-    cancelled = host.run("Spin…", _spin(started), applied.append)
+    canceled = host.run("Spin…", _spin(started), applied.append)
     started.wait(5)
     finished = host.run("Quick…", lambda job: 1, applied.append)
     failed = host.run("Bad…", lambda job: 1 / 0, applied.append)
     destroy_now(window)  # before any outcome is delivered
-    cancelled.cancel()
-    for job in (cancelled, finished, failed):
+    canceled.cancel()
+    for job in (canceled, finished, failed):
         if job.running:
             qtbot.waitSignal(job.done, timeout=5000).wait()
     qtbot.wait(50)

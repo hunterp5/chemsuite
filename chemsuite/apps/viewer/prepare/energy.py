@@ -400,9 +400,9 @@ class Tables:
         return single, {k: t @ w for k, t in self.pairs.items()}
 
 
-def buried(env: Environment, centre: np.ndarray) -> float:
+def buried(env: Environment, center: np.ndarray) -> float:
     """PROPKA's buried fraction: the heavy atoms (not water) within :data:`BURIED_REACH`."""
-    near = env.tree.query_ball_point(centre, BURIED_REACH)
+    near = env.tree.query_ball_point(center, BURIED_REACH)
     heavy = sum(1 for j in near if not env.batch.hydrogen[0, j] and not env.batch.water[0, j])
     return float(np.clip((heavy - NMIN) / (NMAX - NMIN), 0.0, 1.0))
 
@@ -413,21 +413,21 @@ def _charged(site: Site, batch: Batch, env: Environment) -> np.ndarray:
     out = np.zeros((len(site.states), len(TERMS)))
     if not batch.charge.any():
         return out
-    centre = batch.xyz[batch.valid].mean(axis=0)
-    near = [j for j in env.tree.query_ball_point(centre, COULOMB_REACH)
+    center = batch.xyz[batch.valid].mean(axis=0)
+    near = [j for j in env.tree.query_ball_point(center, COULOMB_REACH)
             if int(env.atoms[j]) not in site.excluded]  # fmt: skip
     charged = np.array([j for j in near if env.batch.charge[0, j] != 0], dtype=np.int64)
     energy = coulomb(batch, env.batch.take(charged))[:, 0] if len(charged) else 0.0
     q = batch.charge.sum(axis=1)
     if site.titrating:
-        fraction = buried(env, centre)
+        fraction = buried(env, center)
         out[:, LIGAND_COULOMB if site.kind == LIGAND else SCREENED] = energy
         out[:, DEEP] = energy * fraction
         out[:, DESOLV_ACID] = np.where(q < 0, -q, 0.0) * fraction
         out[:, DESOLV_BASE] = np.where(q > 0, q, 0.0) * fraction
         return out
     out[:, COULOMB] = energy
-    heavy = sum(1 for j in env.tree.query_ball_point(centre, BURIAL_REACH)
+    heavy = sum(1 for j in env.tree.query_ball_point(center, BURIAL_REACH)
                 if not env.batch.hydrogen[0, j])  # fmt: skip
     out[:, BURIAL] = (q > 0) * heavy / 100.0
     return out
@@ -486,17 +486,17 @@ def tables(s: Structure, sites: list[Site], ph: float = 7.0) -> Tables:
         single.append(_softened(own, soft[i]) if site.titrating else own)
     pairs = {}
     if sites:
-        centres = np.array([b.xyz[b.valid].mean(axis=0) for b in batches])
+        centers = np.array([b.xyz[b.valid].mean(axis=0) for b in batches])
         radius = np.array([np.linalg.norm(b.xyz[b.valid] - c, axis=-1).max()
-                           for b, c in zip(batches, centres, strict=True)])  # fmt: skip
-        tree = cKDTree(centres)
+                           for b, c in zip(batches, centers, strict=True)])  # fmt: skip
+        tree = cKDTree(centers)
         charged = [b.charge.any() for b in batches]
         depth = [buried(env, c) if site.titrating else 0.0
-                 for site, c in zip(sites, centres, strict=True)]  # fmt: skip
+                 for site, c in zip(sites, centers, strict=True)]  # fmt: skip
         for i, j in sorted(tree.query_pairs(2 * radius.max() + COULOMB_REACH)):
             if sites[i].excluded.intersection(sites[j].moving.tolist()):
                 continue  # too close in the bond graph
-            apart = np.linalg.norm(centres[i] - centres[j])
+            apart = np.linalg.norm(centers[i] - centers[j])
             touching = apart <= radius[i] + radius[j] + REACH
             both = charged[i] and charged[j] and apart <= COULOMB_REACH
             if not touching and not both:

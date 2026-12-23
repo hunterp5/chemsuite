@@ -66,7 +66,7 @@ def _bond_where(sketch, predicate):
 
 
 def _ring_bonds_not_fused(sketch):
-    """Bonds whose two atoms each have exactly two neighbours (peripheral ring bonds)."""
+    """Bonds whose two atoms each have exactly two neighbors (peripheral ring bonds)."""
     return [
         bid
         for bid, b in sketch.bonds.items()
@@ -152,7 +152,7 @@ def test_indole_by_fusing_then_setting_nitrogen():
     s = history.sketch
     fusion = [a for a in five if a in benzene]
     new = [a for a in five if a not in benzene]
-    n, c3 = [a for a in new if set(s.neighbours(a)) & set(fusion)]
+    n, c3 = [a for a in new if set(s.neighbors(a)) & set(fusion)]
     (c2,) = [a for a in new if a not in (n, c3)]
     _apply(history, lambda ch: edits.set_element(ch, n, "N"))
     _apply(history, lambda ch: edits.set_bond_order(ch, s.bond_between(c2, c3), edits.Order.DOUBLE))
@@ -173,7 +173,7 @@ def test_steroid_core_from_four_fusions():
             ends = (b.begin, b.end)
             if any(sketch.degree(e) != 2 for e in ends):
                 continue
-            if any(set(sketch.neighbours(e)) & fusion for e in ends):
+            if any(set(sketch.neighbors(e)) & fusion for e in ends):
                 yield bid
 
     smiles = set()
@@ -219,9 +219,9 @@ def test_ring_on_atom_points_into_the_free_direction():
     before = set(history.sketch.atoms)
     _apply(history, lambda ch: templates.on_atom(ch, BENZENE, atom, extra_bond=True))
     new = set(history.sketch.atoms) - before
-    centre_new = [sum(history.sketch.atoms[a].pos[k] for a in new) / len(new) for k in (0, 1)]
-    centre_old = [sum(history.sketch.atoms[a].pos[k] for a in before) / len(before) for k in (0, 1)]
-    assert math.dist(centre_new, centre_old) == pytest.approx(3.0)  # ring radius, bond, radius
+    center_new = [sum(history.sketch.atoms[a].pos[k] for a in new) / len(new) for k in (0, 1)]
+    center_old = [sum(history.sketch.atoms[a].pos[k] for a in before) / len(before) for k in (0, 1)]
+    assert math.dist(center_new, center_old) == pytest.approx(3.0)  # ring radius, bond, radius
 
 
 def test_fusing_is_one_undo_step():

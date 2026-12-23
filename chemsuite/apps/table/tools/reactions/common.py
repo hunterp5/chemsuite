@@ -97,7 +97,7 @@ class StructureDialog(ToolDialog):
 
 
 def ask_structure(parent: QWidget | None, role: str, text: str = "") -> str:
-    """A single building block from the user, or "" when cancelled."""
+    """A single building block from the user, or "" when canceled."""
     dialog = StructureDialog(parent, role, text)
     return dialog.text() if dialog.exec() else ""
 

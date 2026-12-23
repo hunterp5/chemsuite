@@ -27,7 +27,7 @@ from chemsuite.apps.viewer.dock.box import LARGEST, PADDING, SMALLEST, Box
 def test_a_box_pads_the_atoms_it_is_built_from() -> None:
     points = np.array([[0.0, 0.0, 0.0], [20.0, 4.0, 0.0]])
     box = box_tools.from_points(points, padding=4.0)
-    assert box.centre == pytest.approx((10.0, 2.0, 0.0))
+    assert box.center == pytest.approx((10.0, 2.0, 0.0))
     # 20 Å, 4 Å and 0 Å wide, each padded by 4 Å on both sides; the flat side clamped
     assert box.size == pytest.approx((28.0, 12.0, SMALLEST))
     assert box.holds(points) and not box.holds(np.array([[30.0, 0.0, 0.0]]))
@@ -52,11 +52,11 @@ def test_the_box_of_a_bound_ligand_holds_it(pocket) -> None:
     indices = np.arange(span.start, span.stop)
     # a mask and a list of indices mean the same thing
     assert box_tools.from_atoms(pocket.structure, mask).size == pytest.approx(box.size)
-    assert box_tools.from_atoms(pocket.structure, indices).centre == pytest.approx(box.centre)
+    assert box_tools.from_atoms(pocket.structure, indices).center == pytest.approx(box.center)
     assert box_tools.from_atoms(pocket.structure, mask, padding=0.0).volume < box.volume
 
 
-def test_vinas_command_line_takes_the_centre_and_the_size() -> None:
+def test_vinas_command_line_takes_the_center_and_the_size() -> None:
     arguments = Box((1.0, 2.0, 3.0), (10.0, 11.0, 12.0)).arguments()
     assert arguments == [
         "--center_x=1.000",

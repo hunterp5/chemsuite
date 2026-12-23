@@ -85,7 +85,7 @@ class CardOptions:
     when: str = "hover"
     structure: bool = True
     label: bool = True
-    values: bool = True  # the plotted columns (x, y, colour, size)
+    values: bool = True  # the plotted columns (x, y, color, size)
     columns: tuple[str, ...] = ()  # more columns to show
     size: str = "medium"
 
@@ -269,7 +269,7 @@ class PinnedCards:
         anchors = [point for _card, point in shown]
         taken: list[QRect] = []
         lines: list[QLineF] = []
-        # top to bottom, left to right: neighbours end up in a tidy order
+        # top to bottom, left to right: neighbors end up in a tidy order
         for card, point in sorted(shown, key=lambda c: (c[1].y(), c[1].x())):
             others = [p for p in anchors if p != point]
             rect = _free_spot(point, card.size(), bounds, taken, others)

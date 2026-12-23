@@ -17,9 +17,9 @@
 """Driving the AiZynthFinder worker: start it, keep it warm, search target by target.
 
 One worker per (interpreter, config) is kept alive in this process (:func:`worker_for`), so
-the ~10–20 s model load is paid once per session instead of once per job. A cancelled search
+the ~10–20 s model load is paid once per session instead of once per job. A canceled search
 is the one case where the worker is killed: a tree search cannot be interrupted from outside,
-so the process goes and the targets already finished are kept (``Cancelled(partial=…)``).
+so the process goes and the targets already finished are kept (``Canceled(partial=…)``).
 """
 
 from __future__ import annotations
@@ -29,7 +29,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from chemsuite.core.jobs import Cancelled, CancelToken, Progress
+from chemsuite.core.jobs import Canceled, CancelToken, Progress
 from chemsuite.core.jobs.lines import LineWorker, WarmWorkers, WorkerError, child_environment
 
 from . import worker as worker_script
@@ -132,7 +132,7 @@ def search(
 ) -> list[SearchReply]:
     """Search each of *targets* in turn, one reply per target, in order.
 
-    Cancelling raises ``Cancelled`` carrying the replies already collected, so the rows that
+    Canceling raises ``Canceled`` carrying the replies already collected, so the rows that
     finished are written (the project rule for every per-row tool). The worker is killed on
     the way out, since a running tree search cannot be stopped any other way.
     """
@@ -144,9 +144,9 @@ def search(
         for index, target in enumerate(targets, start=1):
             done.append(worker.search_one(target, options, cancel))
             _report(progress, index, total)
-    except Cancelled:
+    except Canceled:
         worker.close()
-        raise Cancelled(done) from None
+        raise Canceled(done) from None
     except RetroError:
         worker.close()
         if not done:

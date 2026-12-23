@@ -144,7 +144,7 @@ class Options:
 
 def version(program: Program, cancel: CancelToken | None = None) -> str:
     """What the configured gnina says it is (``1.3.3 master:6fe1ce2``), or "" if it says
-    nothing recognisable."""
+    nothing recognizable."""
     with tempfile.TemporaryDirectory(prefix="chemsuite-gnina-") as folder:
         printed = _run(program, ["--version"], cancel, Path(folder)).stdout
     found = _VERSION.search(printed or "")
@@ -265,7 +265,7 @@ def _write_ligand(mol: Chem.Mol, path: Path) -> None:
 def _run(
     program: Program, arguments: list[str], cancel: CancelToken | None, cwd: Path
 ) -> subprocess.CompletedProcess[str]:
-    from chemsuite.core.jobs import Cancelled, children
+    from chemsuite.core.jobs import Canceled, children
 
     command = program.command(arguments, cwd)
     try:
@@ -286,8 +286,8 @@ def _run(
                 stdout, stderr = process.communicate(timeout=0.2)
                 break
             except subprocess.TimeoutExpired:
-                if cancel is not None and cancel.cancelled:
-                    raise Cancelled from None
+                if cancel is not None and cancel.canceled:
+                    raise Canceled from None
                 if time.monotonic() - start > TIMEOUT_S:
                     raise GninaError(
                         f"Gnina took longer than {TIMEOUT_S // 60} minutes on one ligand."

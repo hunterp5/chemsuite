@@ -103,7 +103,7 @@ older than December were carried over from there and not all rechecked.
 None is investigated again unless the user asks. Details are in `docs/HISTORY.md`.
 
 - **Intermittent, all systems:** `test_jobs.py::test_idle_worker_processes_end_and_come_back` and
-  `test_plot_tool.py::test_a_cancelled_network_is_never_docked`.
+  `test_plot_tool.py::test_a_canceled_network_is_never_docked`.
 - **Windows, `pytest -n`:** workers sometimes die with an access violation in shared GUI teardown
   (`tests/gui.py`), in `theme.py` `_set_style`, or in the viewer's `commands/md` and `commands/dock`
   tests, and the run may hang at 99%. Rerun the files that matter with `-n 0`.

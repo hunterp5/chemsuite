@@ -25,7 +25,7 @@ from rdkit import Chem
 
 from chemsuite.apps.table.metabolism import predict
 from chemsuite.apps.table.metabolism.predict import predict_metabolism
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.mols import mol_to_blob
 
 SMILES = ("CCO", "CC(=O)Nc1ccc(O)cc1", "Cc1ccccc1")
@@ -98,7 +98,7 @@ def test_a_cancel_keeps_the_rows_already_finished():
         if done >= predict.CHUNK_ROWS:
             cancel.cancel()
 
-    with pytest.raises(Cancelled) as raised:
+    with pytest.raises(Canceled) as raised:
         predict_metabolism(rows, ("3A4",), progress=stop, cancel=cancel)
     partial = raised.value.partial
     assert partial is not None
@@ -108,6 +108,6 @@ def test_a_cancel_keeps_the_rows_already_finished():
 def test_a_cancel_before_the_first_chunk_keeps_nothing():
     cancel = CancelToken()
     cancel.cancel()
-    with pytest.raises(Cancelled) as raised:
+    with pytest.raises(Canceled) as raised:
         predict_metabolism(blobs("CCO"), ("3A4",), cancel=cancel)
     assert raised.value.partial is None

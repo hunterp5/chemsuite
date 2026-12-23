@@ -24,21 +24,21 @@ suites:
 1. **Clean up** (``rdMolStandardize.Cleanup``):
    - remove explicit hydrogens;
    - disconnect metals bonded to N, O or F (salts drawn as bonds);
-   - normalise functional groups to one drawing (nitro, N-oxides, sulfoxides, azides…);
-   - reionise, so that the strongest acid carries the charge.
+   - normalize functional groups to one drawing (nitro, N-oxides, sulfoxides, azides…);
+   - reionize, so that the strongest acid carries the charge.
 2. **Strip salts and solvents:** keep the largest organic fragment.
-3. **Neutralise:** add or remove hydrogens so that charges cancel where they can.
+3. **Neutralize:** add or remove hydrogens so that charges cancel where they can.
    Quaternary nitrogens stay charged.
 4. **Remove isotope labels** (optional).
 5. **Canonical tautomer** (optional): RDKit's canonical tautomer. It is one consistent form for
    each molecule, so duplicates collapse; it is not necessarily the most stable or the
    bioactive form. A tautomer that would lose drawn stereo is not used.
 6. **Protonate at pH** (optional): the most populated protonation microstate at the pH, from
-   chemsuite pKa (``chemsuite.chem.ionisation.profile``). Each fragment is protonated on its own,
+   chemsuite pKa (``chemsuite.chem.ionization.profile``). Each fragment is protonated on its own,
    so counter-ions that are kept stay as they are. A carbanion is never chosen: it is never
    the form to dock.
 
-Stereo is never invented: undefined stereocentres and double bonds are counted in the notes,
+Stereo is never invented: undefined stereocenters and double bonds are counted in the notes,
 so they can be enumerated or fixed before docking. 3D coordinates are a separate step
 (Generate Conformers).
 """
@@ -54,7 +54,7 @@ from rdkit.Chem.MolStandardize import rdMolStandardize
 
 from chemsuite.apps.table.analysis.salts import by_id, form_salt, removed_fragments
 from chemsuite.chem.conformers import energies
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import mol_from_blob, mol_from_text, mol_to_blob, smiles_of
 
@@ -74,7 +74,7 @@ class Options:
 
     cleanup: bool = True
     strip_salts: bool = True
-    neutralise: bool = True
+    neutralize: bool = True
     remove_isotopes: bool = False
     tautomer: bool = False
     protonate: bool = False
@@ -90,7 +90,7 @@ class Options:
         chosen = [
             (self.cleanup, "clean up"),
             (self.strip_salts, "strip salts"),
-            (self.neutralise, "neutralise"),
+            (self.neutralize, "neutralize"),
             (self.remove_isotopes, "remove isotopes"),
             (self.tautomer, "canonical tautomer"),
             (self.protonate, f"protonate at pH {self.ph:g}"),
@@ -146,10 +146,10 @@ def _step(mol: Chem.Mol, note: str, notes: list[str], fn: Callable[[Chem.Mol], C
 
 
 def _canonical_tautomer(mol: Chem.Mol) -> Chem.Mol:
-    """RDKit's canonical tautomer, keeping drawn stereocentres.
+    """RDKit's canonical tautomer, keeping drawn stereocenters.
 
     By default RDKit clears the stereo of any sp3 atom that tautomerism touches (an
-    alpha-carbon can enolise). That would turn a single enantiomer into an undefined one,
+    alpha-carbon can enolize). That would turn a single enantiomer into an undefined one,
     which docking must not do. So stereo is kept, and when the canonical tautomer would
     still lose any drawn stereo (a double bond that moves), the drawn tautomer is kept.
     Over the 3,024 FDA-approved structures this keeps every drawn stereo element.
@@ -171,23 +171,23 @@ def _defined_stereo(mol: Chem.Mol) -> int:
 
 
 def undefined_stereo(mol: Chem.Mol) -> tuple[int, int]:
-    """(stereocentres, double bonds) that could carry stereo but have none given.
+    """(stereocenters, double bonds) that could carry stereo but have none given.
 
-    A double bond to a cumulated centre (an azide's N=N+=N-, an allene's C=C=C) is linear
+    A double bond to a cumulated center (an azide's N=N+=N-, an allene's C=C=C) is linear
     there and has no E/Z, though RDKit lists it as potential stereo.
     """
-    centres = bonds = 0
+    centers = bonds = 0
     for info in Chem.FindPotentialStereo(mol):
         if info.specified != Chem.StereoSpecified.Unspecified:
             continue
         if info.type == Chem.StereoType.Atom_Tetrahedral:
-            centres += 1
+            centers += 1
         elif info.type == Chem.StereoType.Bond_Double:
             bond = mol.GetBondWithIdx(info.centeredOn)
             ends = (bond.GetBeginAtom(), bond.GetEndAtom())
             if not any(_double_bonds(atom) > 1 for atom in ends):
                 bonds += 1
-    return centres, bonds
+    return centers, bonds
 
 
 def _double_bonds(atom: Chem.Atom) -> int:
@@ -197,7 +197,7 @@ def _double_bonds(atom: Chem.Atom) -> int:
 def protonate(mol: Chem.Mol, ph: float) -> Chem.Mol:
     """*mol* with each fragment in its most populated microstate at *ph* (chemsuite pKa). A
     fragment the model cannot prepare is kept as it is."""
-    from chemsuite.chem.ionisation.profile import profile
+    from chemsuite.chem.ionization.profile import profile
 
     out = None
     for fragment in Chem.GetMolFrags(mol, asMols=True, sanitizeFrags=True):
@@ -219,27 +219,27 @@ def standardize(mol: Chem.Mol, options: Options = DOCKING) -> Outcome:
         before = Chem.Mol(work)
         work = _step(work, "salts stripped", notes, chooser.choose)
         salts = removed_fragments(before, work)
-    if options.neutralise:
+    if options.neutralize:
         uncharger = rdMolStandardize.Uncharger(canonicalOrder=True)
-        work = _step(work, "neutralised", notes, uncharger.uncharge)
+        work = _step(work, "neutralized", notes, uncharger.uncharge)
     if options.remove_isotopes:
         work = _step(work, "isotopes removed", notes,
                      lambda m: Chem.RemoveHs(rdMolStandardize.IsotopeParent(m)))  # fmt: skip
     if options.tautomer:
         work = _step(work, "tautomer changed", notes, _canonical_tautomer)
-    centres, bonds = undefined_stereo(work)  # before protonation adds N-H centres
+    centers, bonds = undefined_stereo(work)  # before protonation adds N-H centers
     if options.protonate:
         work = _step(work, f"protonated at pH {options.ph:g}", notes,
                      lambda m: protonate(m, options.ph))  # fmt: skip
         charge = Chem.GetFormalCharge(work)
         if charge:
             notes.append(f"net charge {charge:+d}")
-    if centres:
-        notes.append(f"{centres} undefined stereocentre{'s' if centres > 1 else ''}")
+    if centers:
+        notes.append(f"{centers} undefined stereocenter{'s' if centers > 1 else ''}")
     if bonds:
         notes.append(f"{bonds} undefined double bond{'s' if bonds > 1 else ''}")
     ion = by_id(options.salt) if options.salt else None
-    if ion is not None:  # last, so the counter-ion is not stripped or neutralised again
+    if ion is not None:  # last, so the counter-ion is not stripped or neutralized again
         made = form_salt(work, ion, options.salt_count)
         if made is None:
             notes.append(f"no site for a {ion.name.lower()} salt")
@@ -298,7 +298,7 @@ def standardize_cells(
 ) -> StandardizeResults:
     """Standardize each cell.
 
-    If *cancel* is set, raises :class:`Cancelled` whose ``partial`` holds the results for the
+    If *cancel* is set, raises :class:`Canceled` whose ``partial`` holds the results for the
     rows finished so far (the first rows, in order), or None if none were.
     """
     total = len(cells)
@@ -313,6 +313,6 @@ def standardize_cells(
             results.extend(part)
             if progress is not None:
                 progress(len(results), total)
-    except Cancelled:
-        raise Cancelled(results if len(results) else None) from None
+    except Canceled:
+        raise Canceled(results if len(results) else None) from None
     return results

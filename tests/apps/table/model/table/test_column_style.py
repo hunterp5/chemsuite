@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Column styles: precision, Logarithmic, colours, duplicates; all undoable and saved."""
+"""Column styles: precision, Logarithmic, colors, duplicates; all undoable and saved."""
 
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ import numpy as np
 import pytest
 
 from chemsuite.apps.table.model.csd import load_document, save_document
-from chemsuite.apps.table.model.table import NUMBER, TEXT, ColourRule, ColumnStyle, Table
+from chemsuite.apps.table.model.table import NUMBER, TEXT, ColorRule, ColumnStyle, Table
 from chemsuite.apps.table.model.table.style import CATEGORIES, GRADIENT, GRADIENT3, format_fixed
 
 
@@ -99,7 +99,7 @@ def test_logarithmic_refuses_zero_and_negative():
 
 def test_duplicate_column_copies_cells_and_style_to_the_right():
     table = _table()
-    table.set_style("IC50", ColumnStyle(precision=1, colour=ColourRule()))
+    table.set_style("IC50", ColumnStyle(precision=1, color=ColorRule()))
     name = table.duplicate_column("IC50")
     assert name == "IC50 copy"
     assert table.column_names == ["IC50", "IC50 copy", "Series"]
@@ -124,12 +124,12 @@ def test_style_follows_rename_and_delete_undo():
 
 def test_convert_keeps_only_what_still_applies():
     table = _table()
-    table.set_style("IC50", ColumnStyle(precision=2, colour=ColourRule(mode=GRADIENT)))
+    table.set_style("IC50", ColumnStyle(precision=2, color=ColorRule(mode=GRADIENT)))
     table.convert_column("IC50", TEXT)
     assert table.column("IC50").style == ColumnStyle()
-    table.set_style("Series", ColumnStyle(colour=ColourRule(mode=CATEGORIES)))
+    table.set_style("Series", ColumnStyle(color=ColorRule(mode=CATEGORIES)))
     table.convert_column("Series", NUMBER, force=True)
-    assert table.column("Series").style.colour.mode == CATEGORIES
+    assert table.column("Series").style.color.mode == CATEGORIES
 
 
 def test_snapshot_keeps_styles():
@@ -140,10 +140,10 @@ def test_snapshot_keeps_styles():
 
 def test_document_round_trips_styles(tmp_path):
     table = _table()
-    rule = ColourRule(mode=GRADIENT3, minimum=1.0, maximum=None, low=0x112233, opacity=80)
-    table.set_style("IC50", ColumnStyle(precision=1, colour=rule))
+    rule = ColorRule(mode=GRADIENT3, minimum=1.0, maximum=None, low=0x112233, opacity=80)
+    table.set_style("IC50", ColumnStyle(precision=1, color=rule))
     table.set_log10("IC50", True)
-    table.set_style("Series", ColumnStyle(colour=ColourRule(mode=CATEGORIES)))
+    table.set_style("Series", ColumnStyle(color=ColorRule(mode=CATEGORIES)))
     path = tmp_path / "styled.csd"
     save_document(table, path)
     back, _extras = load_document(path)
@@ -152,44 +152,44 @@ def test_document_round_trips_styles(tmp_path):
     assert _shown(back, "IC50") == _shown(table, "IC50")
 
 
-# -- colours ------------------------------------------------------------------------------
+# -- colors ------------------------------------------------------------------------------
 
 
 def test_gradient_ends_and_middle():
-    rule = ColourRule(mode=GRADIENT, low=0x000000, high=0xFFFFFF, opacity=255)
+    rule = ColorRule(mode=GRADIENT, low=0x000000, high=0xFFFFFF, opacity=255)
     bounds = rule.bounds((0.0, 10.0))
     assert bounds == (0.0, 5.0, 10.0)
-    assert rule.number_colour(0.0, bounds) == 0xFF000000
-    assert rule.number_colour(10.0, bounds) == 0xFFFFFFFF
-    assert rule.number_colour(5.0, bounds) == 0xFF808080  # round(127.5) == 128
-    assert rule.number_colour(-3.0, bounds) == 0xFF000000  # clamped
-    assert rule.number_colour(99.0, bounds) == 0xFFFFFFFF
+    assert rule.number_color(0.0, bounds) == 0xFF000000
+    assert rule.number_color(10.0, bounds) == 0xFFFFFFFF
+    assert rule.number_color(5.0, bounds) == 0xFF808080  # round(127.5) == 128
+    assert rule.number_color(-3.0, bounds) == 0xFF000000  # clamped
+    assert rule.number_color(99.0, bounds) == 0xFFFFFFFF
 
 
-def test_three_colour_gradient_passes_through_the_middle_colour():
-    rule = ColourRule(mode=GRADIENT3, low=0xFF0000, mid=0x00FF00, high=0x0000FF, opacity=10)
+def test_three_color_gradient_passes_through_the_middle_color():
+    rule = ColorRule(mode=GRADIENT3, low=0xFF0000, mid=0x00FF00, high=0x0000FF, opacity=10)
     bounds = rule.bounds((0.0, 100.0))
-    assert rule.number_colour(50.0, bounds) == (10 << 24) | 0x00FF00
-    assert rule.number_colour(0.0, bounds) == (10 << 24) | 0xFF0000
-    assert rule.number_colour(100.0, bounds) == (10 << 24) | 0x0000FF
+    assert rule.number_color(50.0, bounds) == (10 << 24) | 0x00FF00
+    assert rule.number_color(0.0, bounds) == (10 << 24) | 0xFF0000
+    assert rule.number_color(100.0, bounds) == (10 << 24) | 0x0000FF
 
 
 def test_fixed_bounds_override_the_data():
-    rule = ColourRule(minimum=2.0, maximum=4.0, middle=3.5)
+    rule = ColorRule(minimum=2.0, maximum=4.0, middle=3.5)
     assert rule.bounds((0.0, 100.0)) == (2.0, 3.5, 4.0)
-    assert ColourRule().bounds(None) is None
+    assert ColorRule().bounds(None) is None
 
 
 def test_categories_are_stable_and_distinct():
-    rule = ColourRule(mode=CATEGORIES)
-    assert rule.text_colour("A") == rule.text_colour("A")
-    assert len({rule.text_colour(t) for t in ("A", "B", "C", "D")}) == 4
-    assert rule.text_colour("A") >> 24 == rule.opacity
+    rule = ColorRule(mode=CATEGORIES)
+    assert rule.text_color("A") == rule.text_color("A")
+    assert len({rule.text_color(t) for t in ("A", "B", "C", "D")}) == 4
+    assert rule.text_color("A") >> 24 == rule.opacity
 
 
 def test_bad_values_are_rejected():
     with pytest.raises(ValueError):
-        ColourRule(mode="rainbow")
+        ColorRule(mode="rainbow")
     with pytest.raises(ValueError):
         ColumnStyle(precision=13)
 

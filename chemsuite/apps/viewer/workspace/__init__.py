@@ -13,6 +13,6 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The workbench without Qt: the session (what is shown, selected, focused, labelled and
+"""The workbench without Qt: the session (what is shown, selected, focused, labeled and
 measured), its saved state and its events. It reads proteins from an
 :class:`~chemsuite.core.assets.AssetHost`: a table document, or an asset store of its own."""

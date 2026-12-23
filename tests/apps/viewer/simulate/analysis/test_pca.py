@@ -199,7 +199,7 @@ def test_the_engine_gives_a_pca_and_a_cross_correlation() -> None:
         _measure(PCA, "name CA", "name CA", components=2),
         _measure(DCCM, "name CA", "name CA"),
     )]  # fmt: skip
-    found = engine.analyse(s, frames, 10.0, measures)
+    found = engine.analyze(s, frames, 10.0, measures)
     (components,) = found.components
     assert components.score_names() == ("pca PC1", "pca PC2")
     assert [series.name for series in found.series] == ["pca PC1", "pca PC2"]

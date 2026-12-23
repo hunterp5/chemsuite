@@ -29,7 +29,7 @@ events (:class:`~.events.Event`):
 - ``proteinsChanged``: proteins came or went, or one was shown or hidden;
 - ``sceneChanged``: what is drawn changed (styles, cartoon, the model shown):
   geometry is rebuilt;
-- ``lookChanged``: only colours or the selection changed: only the look is uploaded;
+- ``lookChanged``: only colors or the selection changed: only the look is uploaded;
 - ``selectionChanged``: the atom selection changed;
 - ``hovered``: the atom under the pointer (the protein's id and atom index, or "" and -1);
 - ``focusChanged``: a ligand or other atoms were focused, or the focus cleared (moves the camera);
@@ -83,7 +83,7 @@ from .events import Event
 from .groups import Groups
 
 KIND = "protein"
-#: an asset's meta key naming the protein it was made from (a prepared or minimised copy)
+#: an asset's meta key naming the protein it was made from (a prepared or minimized copy)
 DERIVED_FROM = "derived_from"
 SET = "set"
 ADD = "add"
@@ -161,7 +161,7 @@ class WorkbenchSession:
         self.surfaces.changed.connect(lambda _key: self.touched())
         self.residue_groups = residue_groups.ResidueGroups()  # the user's, of any protein
         self.residue_groups.changed.connect(lambda _key: self.touched())
-        #: what is labelled, in order: (protein, atom uid, ATOM_LABEL or RESIDUE_LABEL); a
+        #: what is labeled, in order: (protein, atom uid, ATOM_LABEL or RESIDUE_LABEL); a
         #: residue's label is kept on its first atom
         self.labels: dict[tuple[str, int, str], None] = {}
         self.picked: list[Point] = []
@@ -237,7 +237,7 @@ class WorkbenchSession:
         new: Sequence[displays.Display],
         assets: Sequence[Asset],
     ) -> None:
-        """A protein made from another (a prepared or minimised copy) shows in its place: the
+        """A protein made from another (a prepared or minimized copy) shows in its place: the
         source is hidden when the copy appears, and shown again when the copy goes (undone).
         Visibility is not part of the document's undo, so it follows here, both ways."""
         now = {d.id: d for d in new}
@@ -497,7 +497,7 @@ class WorkbenchSession:
             what = shown.structure.residue_label(int(residues[0]))
         else:
             what = f"{len(residues)} residues"
-        self._relabelled(shown, made, residues, f"Rename {what} to {name.strip().upper()}")
+        self._relabeled(shown, made, residues, f"Rename {what} to {name.strip().upper()}")
 
     def rename_chain(self, protein: str, chain: int, name: str) -> None:
         """Raises EditError."""
@@ -506,14 +506,14 @@ class WorkbenchSession:
         span = shown.structure.residues_of(chain)
         residues = np.arange(span.start, span.stop)
         old = shown.structure.chain_name[chain]
-        self._relabelled(shown, made, residues, f"Rename chain {old} to {name.strip()}")
+        self._relabeled(shown, made, residues, f"Rename chain {old} to {name.strip()}")
 
     def renumber(self, protein: str, residues: np.ndarray, first: int) -> None:
         """Raises EditError."""
         shown = self._shown_or_raise(protein)
         made = edits.renumber(shown.structure, residues, first)
         label = f"Renumber {len(residues)} residue(s) from {first}"
-        self._relabelled(shown, made, residues, label)
+        self._relabeled(shown, made, residues, label)
 
     def rows_naming(self, protein: str, atoms: np.ndarray) -> int:
         """How many table rows name a residue these atoms of *protein* belong to (0 without a
@@ -531,7 +531,7 @@ class WorkbenchSession:
             raise edits.EditError(f"There is no protein {protein}")
         return shown
 
-    def _relabelled(self, shown, made: Structure, residues, label: str) -> None:
+    def _relabeled(self, shown, made: Structure, residues, label: str) -> None:
         """Apply *made*, with the linked rows' ligand labels following the residues (a step
         of the table's own)."""
         before = shown.structure
@@ -565,18 +565,18 @@ class WorkbenchSession:
         else:
             surfaces.hide_selected(self)
 
-    def colour_by(self, scheme: str, everything: bool = False) -> None:
+    def color_by(self, scheme: str, everything: bool = False) -> None:
         for shown in self.displays:
             if everything:
-                shown.colour_by(scheme)
+                shown.color_by(scheme)
             elif shown.visible and shown.selected.any():
-                shown.colour_by(scheme, shown.selected)
+                shown.color_by(scheme, shown.selected)
         self.touched()
         self._changed(rebuilt=False)
 
-    def colour(self, rgb: tuple[float, float, float]) -> None:
+    def color(self, rgb: tuple[float, float, float]) -> None:
         for shown, mask in self._each_selected():
-            shown.colour(mask, rgb)
+            shown.color(mask, rgb)
         self.touched()
         self._changed(rebuilt=False)
 
@@ -584,7 +584,7 @@ class WorkbenchSession:
         """Color *protein*'s *atoms* (indices) each its own row of *rgb* (k, 3, 0–1), in one
         change; the selection is left as it is."""
         shown = self._shown_or_raise(protein)
-        shown.colour(np.asarray(atoms, np.int64), np.asarray(rgb, np.float32))
+        shown.color(np.asarray(atoms, np.int64), np.asarray(rgb, np.float32))
         self.touched()
         self._changed(rebuilt=False)
 
@@ -759,7 +759,7 @@ class WorkbenchSession:
         self.touched()
         self.labelsChanged.emit()
 
-    def labelled(self) -> tuple[np.ndarray, list[str]]:
+    def labeled(self) -> tuple[np.ndarray, list[str]]:
         """Where each label goes that can be drawn, and its text: on a residue's CA (or the
         middle of its atoms) and an atom itself; none on a protein hidden, an atom faded by
         Focus or a residue not drawn at all."""

@@ -19,7 +19,7 @@
 
 A component is drawn with every phosphate and sulfate OH protonated (ADP at net charge 0),
 and chemsuite pKa cannot always correct it: a phosphate cofactor has more microstates than the
-model is given (:data:`~chemsuite.chem.ionisation.unipka.ranges.MAX_MICROSTATES`), or the charge
+model is given (:data:`~chemsuite.chem.ionization.unipka.ranges.MAX_MICROSTATES`), or the charge
 range stops widening before it reaches −3 or −4. Left neutral, such an OH hydrogen (which Sage
 gives almost no Lennard-Jones radius) collapses onto the oxygen beside it in dynamics.
 
@@ -57,7 +57,7 @@ def strong_acids(mol: Chem.Mol, skip: Collection[int] = ()) -> list[int]:
     return sorted(found - set(skip))
 
 
-def ionised(mol: Chem.Mol, oxygens: Collection[int]) -> Chem.Mol:
+def ionized(mol: Chem.Mol, oxygens: Collection[int]) -> Chem.Mol:
     """*mol* with each of *oxygens* an O⁻ carrying no hydrogen."""
     if not oxygens:
         return mol

@@ -16,12 +16,12 @@
 """The features of a molecule in 3D: what a conformer could do, before any receptor is involved.
 
 Perception is SMARTS, adapted from RDKit's ``BaseFeatures.fdef`` and shipped as
-``data/features.json`` with RDKit's BSD-3 licence beside it. Each definition says which of its
+``data/features.json`` with RDKit's BSD-3 license beside it. Each definition says which of its
 matched atoms carry the feature and where it sits: ``each`` one feature an atom, ``center`` one
 at the centroid of a group, ``ring`` the same with the ring's normal as its direction. Because
 the positive and negative patterns match a group's neutral form as well as its ionized one, a
 molecule's protonation state does not change the feature set and the pKa model is not needed
-here; a state chosen at a pH (Chemistry ▸ Ionisation) is the caller's business.
+here; a state chosen at a pH (Chemistry ▸ Ionization) is the caller's business.
 
 Directions are geometry, not SMARTS: a donor's is where its hydrogen points, or, with no
 hydrogen placed and for a hydroxyl or thiol whose hydrogen turns freely, the bisector away from

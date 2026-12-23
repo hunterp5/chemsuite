@@ -74,7 +74,7 @@ def test_failure_and_cancel(qtbot, runner: JobRunner) -> None:
 
     job = runner.submit("spin", spin)
     started.wait(5)
-    with qtbot.waitSignal(job.cancelled, timeout=5000):
+    with qtbot.waitSignal(job.canceled, timeout=5000):
         job.cancel()
 
 
@@ -111,16 +111,16 @@ def test_queue_runs_one_at_a_time_in_order(qtbot, runner: JobRunner) -> None:
 
 
 def test_cancel_queued_job_ends_it_without_running(qtbot, runner: JobRunner) -> None:
-    from chemsuite.ui.shell.jobs import CANCELLED, QUEUE, RUNNING
+    from chemsuite.ui.shell.jobs import CANCELED, QUEUE, RUNNING
 
     ran: list[bool] = []
     work, release = _gate()
     first = runner.submit("first", work, lane=QUEUE)
     second = runner.submit("second", lambda job: ran.append(True), lane=QUEUE)
     qtbot.waitUntil(lambda: first.state == RUNNING, timeout=5000)
-    with qtbot.waitSignal(second.cancelled, timeout=1000):
+    with qtbot.waitSignal(second.canceled, timeout=1000):
         second.cancel()
-    assert second.state == CANCELLED and runner.queued_jobs == []
+    assert second.state == CANCELED and runner.queued_jobs == []
     release.set()
     qtbot.waitUntil(lambda: not first.running, timeout=5000)
     assert ran == []
@@ -194,7 +194,7 @@ def test_failure_keeps_traceback_and_cancel_all_by_owner(qtbot, runner: JobRunne
     assert runner.jobs_of(a) == [mine]
     runner.cancel_all(owner=a)
     qtbot.waitUntil(lambda: not other.running, timeout=5000)
-    assert mine.state == "cancelled" and other.state == "finished"
+    assert mine.state == "canceled" and other.state == "finished"
     runner.clear_finished()
     assert runner.jobs == []
 

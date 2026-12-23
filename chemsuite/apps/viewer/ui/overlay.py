@@ -29,7 +29,7 @@ from PySide6.QtWidgets import QWidget
 
 from chemsuite.apps.viewer.workspace.md_restraints import DISTANCE, FREEZE, Mark
 
-from . import labels as labelling
+from . import labels as labeling
 from .session import SessionSignals
 
 MEASURE = QColor(230, 70, 20)
@@ -50,29 +50,29 @@ class MacromoleculeOverlay(QWidget):
         signals.measurementsChanged.connect(self.update)
         signals.sceneChanged.connect(self._labels_moved)
         signals.labelsChanged.connect(self._labels_moved)
-        self._labelled: tuple[np.ndarray, list[str]] | None = None
+        self._labeled: tuple[np.ndarray, list[str]] | None = None
         #: the restraints to draw now (None: none are kept)
         self.marks: Callable[[], list[Mark]] | None = None
 
     def _labels_moved(self) -> None:
-        self._labelled = None
+        self._labeled = None
         self.update()
 
     def placed_labels(self) -> tuple[np.ndarray, list[str]]:
         """The labels drawn now: their boxes (n, 4) and texts (for tests and painting)."""
-        if self._labelled is None:
-            self._labelled = self.session.labelled()
-        positions, texts = self._labelled
+        if self._labeled is None:
+            self._labeled = self.session.labeled()
+        positions, texts = self._labeled
         if not texts:
             return np.zeros((0, 4)), []
         xy, depth = self.view.camera.project(positions, self.width(), self.height())
-        font = labelling.label_font(self.font())
-        boxes = labelling.boxes(xy, texts, font)
+        font = labeling.label_font(self.font())
+        boxes = labeling.boxes(xy, texts, font)
         on_screen = (boxes[:, 0] + boxes[:, 2] > 0) & (boxes[:, 0] < self.width()) & (
             boxes[:, 1] + boxes[:, 3] > 0) & (boxes[:, 1] < self.height())  # fmt: skip
         depth = np.where(on_screen, depth, -1.0)
         near, far = self.view.slab
-        chosen = labelling.layout(boxes, depth, near, far)
+        chosen = labeling.layout(boxes, depth, near, far)
         return boxes[chosen], [texts[i] for i in chosen.tolist()]
 
     def inks(self) -> QPalette:
@@ -108,8 +108,8 @@ class MacromoleculeOverlay(QWidget):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         if texts:
-            painter.setFont(labelling.label_font(self.font()))
-            labelling.paint(painter, boxes, texts, self.inks())
+            painter.setFont(labeling.label_font(self.font()))
+            labeling.paint(painter, boxes, texts, self.inks())
         for mark in marks:
             self._mark(painter, mark)
         for points, text in measured:

@@ -57,7 +57,7 @@ def test_too_few_seeds_give_no_pairs() -> None:
     assert len(a) == 0
 
 
-def test_unmodelled_residues_are_never_paired() -> None:
+def test_unmodeled_residues_are_never_paired() -> None:
     rng = np.random.default_rng(3)
     xa = _walk(rng, 40)
     xb = xa.copy()

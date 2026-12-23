@@ -69,9 +69,9 @@ class PocketCamera(QObject):
                 self._release(view)
             return
         positions, target = found
-        centre = positions.mean(axis=0)
-        radius = float(np.linalg.norm(positions - centre, axis=1).max()) + SLAB_PAD
-        _xy, depth = view.camera.project(centre[None], view.width(), view.height())
+        center = positions.mean(axis=0)
+        radius = float(np.linalg.norm(positions - center, axis=1).max()) + SLAB_PAD
+        _xy, depth = view.camera.project(center[None], view.width(), view.height())
         middle = float(depth[0])
         near = max(middle - radius, 0.0)
         view.set_slab(near, middle + radius)

@@ -127,9 +127,9 @@ class Written:
 def written(receptor: Receptor) -> Iterator[Written]:
     """Write *receptor* to a temporary folder for the length of a run.
 
-    The folder goes when the run does. Cleanup errors are ignored: a cancelled run kills its
+    The folder goes when the run does. Cleanup errors are ignored: a canceled run kills its
     Vina processes, and on Windows a file one of them still holds open cannot be deleted —
-    losing a temporary folder is not worth failing a run that was cancelled anyway.
+    losing a temporary folder is not worth failing a run that was canceled anyway.
     """
     with tempfile.TemporaryDirectory(
         prefix="chemsuite-receptor-", ignore_cleanup_errors=True
@@ -297,7 +297,7 @@ def _vina(
 def _run(
     command: list[str], cancel: CancelToken | None, cwd: Path | None = None
 ) -> subprocess.CompletedProcess[str]:
-    from chemsuite.core.jobs import Cancelled
+    from chemsuite.core.jobs import Canceled
 
     try:
         process = children.start(
@@ -316,8 +316,8 @@ def _run(
                 stdout, stderr = process.communicate(timeout=0.2)
                 break
             except subprocess.TimeoutExpired:
-                if cancel is not None and cancel.cancelled:
-                    raise Cancelled from None
+                if cancel is not None and cancel.canceled:
+                    raise Canceled from None
                 if time.monotonic() - start > TIMEOUT_S:
                     raise VinaError(
                         f"AutoDock Vina took longer than {TIMEOUT_S // 60} minutes on one ligand."

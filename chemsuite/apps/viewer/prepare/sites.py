@@ -22,7 +22,7 @@
   whose ring N is bonded to another residue keeps what :mod:`.hydrogens` gave it; one on a
   metal is a site like the others, which the energy's metal term orients.
 - **Rotors**: the polar hydrogens that turn (OH, SH, NH₃⁺, on the protein and the ligands),
-  in 15° steps; a phenol or acid OH stays in the plane of its neighbour.
+  in 15° steps; a phenol or acid OH stays in the plane of its neighbor.
 - **Titration** (``titrate=ALL``, or ``POCKET`` for the groups a *pocket* mask holds): Asp
   and Glu also neutral, with H on either O (syn or anti); Lys and the N-terminus also neutral
   NH₂ (its lone pair in 15° steps); free Cys also S⁻; Tyr also O⁻. With ``ALL`` the His
@@ -291,7 +291,7 @@ def _rotor(
     dihedral = [templates.dihedral_of(first[ref], first[axis], first[parent], first[h]) for h in hs]
     offsets = [d - dihedral[0] for d in dihedral]
     if len(hs) == 1 and _planar(s, axis):
-        starts = [0.0, np.pi]  # a phenol or acid OH lies in the plane of its neighbours
+        starts = [0.0, np.pi]  # a phenol or acid OH lies in the plane of its neighbors
     else:
         period = 2 * np.pi / 3 if len(hs) == 3 else 2 * np.pi
         starts = list(np.arange(0.0, period - 1e-6, STEP))

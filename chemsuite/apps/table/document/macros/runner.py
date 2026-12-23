@@ -35,7 +35,7 @@ from chemsuite.apps.table.macros import edits
 from chemsuite.apps.table.macros.columns import follow
 from chemsuite.apps.table.macros.files import FILE_KINDS, file_name, files_of, written_by
 from chemsuite.apps.table.macros.model import Macro, MacroError, Step
-from chemsuite.ui.shell.jobs import CANCELLED, FAILED, Job
+from chemsuite.ui.shell.jobs import CANCELED, FAILED, Job
 from chemsuite.ui.widgets.dialogs import ToolDialog, Unfit
 
 from ..tools import Tool, ToolContext
@@ -227,7 +227,7 @@ class MacroRunner(QObject):
         if failed is not None:
             self._end(ERROR, f"{failed.name} failed.", told=True)
             return
-        if any(job.state == CANCELLED for job in jobs):
+        if any(job.state == CANCELED for job in jobs):
             self._end(STOPPED)
             return
         step = self.macro.steps[self._at]

@@ -39,7 +39,7 @@ from chemsuite.apps.table.superpose.run import (
     probe_of,
 )
 from chemsuite.chem.conformers.energies import delta_of
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import mol_from_blob, smiles_of
 
@@ -156,7 +156,7 @@ def score(
     *own* gives, per cell, the reference that is that cell (-1: none), so it is not compared
     with itself. With *pose_ids* (one per reference, see :func:`score_chunk`) each cell's
     aligned pose comes back too; without them, *poses* is None. On cancel, raises
-    ``Cancelled`` whose partial is that triple for the cells finished so far, or None if none
+    ``Canceled`` whose partial is that triple for the cells finished so far, or None if none
     were.
     """
     settings = settings_for(method.kind, method.conformers, method.color_weight,
@@ -179,6 +179,6 @@ def score(
     try:
         for part in ordered_map(score_chunk, chunks, executor, cancel=cancel, finished=finished):
             rows.extend(part)
-    except Cancelled:
-        raise Cancelled(fused(rows) if rows else None) from None
+    except Canceled:
+        raise Canceled(fused(rows) if rows else None) from None
     return fused(rows)

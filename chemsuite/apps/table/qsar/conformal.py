@@ -26,7 +26,7 @@ Three things live here.
 
 - **Regression intervals**, normalized: the nonconformity of a calibration row is its error
   divided by a local difficulty — the mean error the model made on that row's nearest
-  training neighbors. So the interval is wide in a sparse, badly modelled corner and narrow
+  training neighbors. So the interval is wide in a sparse, badly modeled corner and narrow
   where the model has company, instead of one width everywhere.
 - **Class sets**, Mondrian: a quantile per class rather than one overall, so a rare class is
   not swallowed by a common one. A row's set can hold one class, several (the model cannot

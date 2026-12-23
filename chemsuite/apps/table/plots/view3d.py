@@ -16,7 +16,7 @@
 """The 3D plots' view: points, lines and a surface drawn through Qt's RHI.
 
 It draws with whatever graphics API the system uses (Direct3D 11 on Windows, falling back to
-the WARP software rasteriser by itself; Metal on macOS; OpenGL on Linux), like the Structure
+the WARP software rasterizer by itself; Metal on macOS; OpenGL on Linux), like the Structure
 Viewer. Points are instanced squares the shader rounds; lines and the surface are plain
 vertex lists. Axis labels and the box or lasso being drawn are painted over it
 (:class:`_Overlay`), and also onto an exported picture.

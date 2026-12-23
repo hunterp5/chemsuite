@@ -128,10 +128,10 @@ def test_edges_dots_and_carving(kinase: Structure) -> None:
     dotted = mesh.dots(m)
     assert 0 < len(dotted) // 6 < len(m) and len(dotted.triangles) == 8 * (len(dotted) // 6)
     assert np.isin(dotted.owner, m.owner).all()
-    centre = m.positions.mean(axis=0)
-    carved = mesh.carve(m, centre[None], 6.0)
+    center = m.positions.mean(axis=0)
+    carved = mesh.carve(m, center[None], 6.0)
     assert 0 < len(carved.triangles) < len(m.triangles)
-    assert (np.linalg.norm(carved.positions - centre, axis=1) <= 6.0).all()
+    assert (np.linalg.norm(carved.positions - center, axis=1) <= 6.0).all()
     assert int(carved.triangles.max()) < len(carved)
     assert len(mesh.carve(m, np.zeros((0, 3)), 6.0)) == 0
 

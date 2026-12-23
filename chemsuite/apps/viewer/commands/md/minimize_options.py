@@ -13,18 +13,18 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""The minimisation's settings as dialog fields: Structure ▸ Minimise… and Prepare's
-Minimisation section share them."""
+"""The minimization's settings as dialog fields: Structure ▸ Minimize… and Prepare's
+Minimization section share them."""
 
 from __future__ import annotations
 
 from PySide6.QtWidgets import QComboBox, QDoubleSpinBox
 
 from chemsuite.apps.viewer.simulate import spec
-from chemsuite.apps.viewer.simulate.spec import MinimiseSettings
+from chemsuite.apps.viewer.simulate.spec import MinimizeSettings
 from chemsuite.ui.widgets.dialogs import Section, Segmented
 
-from . import minimise
+from . import minimize
 
 FORCE_FIELDS = ((spec.FF14SB, "ff14SB"), (spec.FF19SB, "ff19SB"))
 SOLVENTS = ((spec.GBN2, "GBn2"), (spec.VACUUM, "Vacuum"))
@@ -35,11 +35,11 @@ RESTRAINTS = tuple(
 AUTO = ""  # the platform: the fastest that works
 
 
-class MinimiseFields:
-    """The minimisation's settings in one section of a dialog."""
+class MinimizeFields:
+    """The minimization's settings in one section of a dialog."""
 
-    def __init__(self, section: Section, settings: MinimiseSettings | None = None) -> None:
-        settings = settings or MinimiseSettings()
+    def __init__(self, section: Section, settings: MinimizeSettings | None = None) -> None:
+        settings = settings or MinimizeSettings()
         self.section = section
         self.forcefield = section.row(
             "Force Field", Segmented(FORCE_FIELDS, settings.protein),
@@ -68,7 +68,7 @@ class MinimiseFields:
                     "⚠.")  # fmt: skip
         self.platform = QComboBox()
         self.platform.addItem("Auto", AUTO)
-        for name in minimise.platforms():
+        for name in minimize.platforms():
             self.platform.addItem(name, name)
         found = self.platform.findData(settings.platform)
         self.platform.setCurrentIndex(max(found, 0))
@@ -77,8 +77,8 @@ class MinimiseFields:
                     "are listed once OpenMM has run (or Settings ▸ External ▸ "
                     "Test).")  # fmt: skip
 
-    def settings(self) -> MinimiseSettings:
-        return MinimiseSettings(
+    def settings(self) -> MinimizeSettings:
+        return MinimizeSettings(
             protein=self.forcefield.value(),
             solvent=self.solvent.value(),
             restraints=float(self.restraints.value()),
@@ -88,7 +88,7 @@ class MinimiseFields:
 
     def allow_waters(self, waters: bool) -> None:
         """Offer only the force fields that can take crystal waters, when there are some."""
-        why = MinimiseSettings(protein=spec.FF19SB).problem(has_waters=True)
+        why = MinimizeSettings(protein=spec.FF19SB).problem(has_waters=True)
         self.forcefield.set_enabled(spec.FF19SB, not waters, why if waters else "")
 
     def set_enabled(self, on: bool) -> None:

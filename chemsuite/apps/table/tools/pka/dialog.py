@@ -23,7 +23,7 @@ from PySide6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QVBoxLayout,
 
 from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn, StructureColumn
-from chemsuite.chem.ionisation.predict import PkaResults, predict_pka
+from chemsuite.chem.ionization.predict import PkaResults, predict_pka
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog, column_field
 

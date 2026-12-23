@@ -82,13 +82,13 @@ MEDCHEM = tuple(GUIDES)
 #: kinds plotting one number column against another
 XY_KINDS = ("scatter", "line", "density", OBSPRED, *KINDS_3D)
 CONSTELLATION = "constellation"
-#: kinds colouring their points by a column
+#: kinds coloring their points by a column
 COLORED = ("scatter", *MEDCHEM, "line", "scatter3d", *GRAPH_KINDS, GTM, OBSPRED)
 #: kinds sizing their points by a column
 SIZED = ("scatter", *MEDCHEM, "scatter3d", *GRAPH_KINDS, GTM, OBSPRED)
 #: kinds drawn from a structure column
 STRUCTURED = (CONSTELLATION, *GRAPH_KINDS)
-#: kinds always coloured along a colour map (counts, heights)
+#: kinds always colored along a color map (counts, heights)
 MAPPED = ("density", "landscape", GTM, HEATMAP)
 #: the most columns a new heatmap starts with
 HEATMAP_COLUMNS = 12
@@ -150,7 +150,7 @@ STATE_KEYS = (
 
 
 def gradient_icon(key: str, width: int = 48, height: int = 12) -> QIcon:
-    """A swatch of colour map *key*, for its entry in the Colors list."""
+    """A swatch of color map *key*, for its entry in the Colors list."""
     pixmap = QPixmap(width, height)
     gradient = QLinearGradient(0, 0, width, 0)
     anchors = COLOR_MAPS[key][1]
@@ -292,7 +292,7 @@ class PlotControls(QObject):
             ("Map", self.layout),
             ("Min compounds", self.min_compounds),
             ("Core size", self.core_percent),
-            ("Neighbours", self.neighbours),
+            ("Neighbors", self.neighbors),
             ("Fingerprint", self.fingerprint),
             ("Edges", self.edges),
             ("Neighbors", self.network_neighbors),
@@ -335,7 +335,7 @@ class PlotControls(QObject):
         ):  # fmt: skip
             combo.currentIndexChanged.connect(self.changed)
         self.edges.currentIndexChanged.connect(self._column_changed)  # Threshold shows or hides
-        for spin in (self.neighbours, self.threshold, self.network_neighbors):
+        for spin in (self.neighbors, self.threshold, self.network_neighbors):
             spin.valueChanged.connect(self.changed)
         self.singletons.toggled.connect(self.changed)
         for combo in (self.gtm_map, self.gtm_value, self.heat_linkage, self.heat_scaling):
@@ -480,7 +480,7 @@ class PlotControls(QObject):
 
     def _make_graph_controls(self) -> None:
         graph = self.graph = make_graph_controls()
-        self.neighbours, self.fingerprint = graph.neighbours, graph.fingerprint
+        self.neighbors, self.fingerprint = graph.neighbors, graph.fingerprint
         self.edges = graph.edges
         self.threshold, self.edge_color = graph.threshold, graph.edge_color
         self.singletons, self.edge_groups = graph.singletons, graph.edge_groups
@@ -521,7 +521,7 @@ class PlotControls(QObject):
             self.min_compounds,
             self.core_percent,
             self.series_labels,
-            self.neighbours,
+            self.neighbors,
             self.fingerprint,
             self.edges,
             self.threshold,
@@ -590,7 +590,7 @@ class PlotControls(QObject):
             min_compounds=self.min_compounds.value(),
             core_percent=self.core_percent.value(),
             labels=self.series_labels.isChecked(),
-            neighbours=self.neighbours.value(),
+            neighbors=self.neighbors.value(),
             fingerprint=self.fingerprint.currentData(),
             edges=self.edges.currentData(),
             threshold=round(self.threshold.value(), 2),
@@ -659,7 +659,7 @@ class PlotControls(QObject):
             "min_compounds": spec.min_compounds,
             "core_percent": spec.core_percent,
             "labels": spec.labels,
-            "neighbours": spec.neighbours,
+            "neighbours": spec.neighbors,
             "fingerprint": spec.fingerprint,
             "edges": spec.edges,
             "threshold": spec.threshold,
@@ -702,7 +702,7 @@ class PlotControls(QObject):
             checks["singletons"], checks["legend"] = self.singletons, self.legend
             checks["bands"] = self.bands
             spins = {"min_compounds": self.min_compounds, "core_percent": self.core_percent}
-            spins["neighbours"], spins["fit_degree"] = self.neighbours, self.fit_degree
+            spins["neighbours"], spins["fit_degree"] = self.neighbors, self.fit_degree
             spins["network_neighbors"] = self.network_neighbors
             setters = {
                 "bins": lambda v: self.bins.setValue(v if isinstance(v, int) else 0),
@@ -845,7 +845,7 @@ class PlotControls(QObject):
                 self.size_range,
                 self.point_sizes,
             ),
-            TMAP: (self.structure, self.neighbours, self.fingerprint, self.color, self.size),
+            TMAP: (self.structure, self.neighbors, self.fingerprint, self.color, self.size),
             NETWORK: self.graph.network_rows(self.structure, self.color, self.size),
             GTM: (self.gtm_map, self.gtm_value, self.color, self.size),
             **{key: self._medchem_rows(key) for key in MEDCHEM},

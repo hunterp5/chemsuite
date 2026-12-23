@@ -176,7 +176,7 @@ This file is the approved plan, linked from ROADMAP §7a 1 and HANDOFF. Phases a
   - hover, selection and `show_residue` work through each row's per-column `residue_at`;
   - the Sequence menu gets Alignment ▸ (None or a saved alignment) and Show Conservation;
   - the alignment choice is saved in the window's `state`.
-- **3D color:** a Conservation scheme from per-residue values (`look/colours.py`, or
+- **3D color:** a Conservation scheme from per-residue values (`look/colors.py`, or
   `Display.colour` per residue).
 - **Dialogs**, both built with the ToolDialog kit, with tooltips and no helper text. They are
   added to the viewer's Tools menu through four steps: a `menubar.py` constant, a `panel.py`
@@ -225,7 +225,7 @@ Each phase updates `docs/USER_GUIDE.md` (A5 and A6), and ROADMAP and HANDOFF, in
   - `ui/{sequence_view,menubar,panel,host}.py`;
   - `workspace/workspace.py`;
   - `apps/viewer/commands/{tool,follow,dialogs}.py`;
-  - `structure/fetch.py`, `look/colours.py`;
+  - `structure/fetch.py`, `look/colors.py`;
   - `pyproject.toml`;
   - `docs/{USER_GUIDE,ROADMAP}.md`, `HANDOFF.md`, `docs/DECISIONS.md`;
   - `tests/test_import_boundaries.py`, adding `align` as a Qt-free package.

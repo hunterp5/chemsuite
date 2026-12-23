@@ -149,9 +149,9 @@ def train(
     if init == "random":
         weights = x[rng.choice(len(x), units, replace=len(x) < units)].copy()
     else:
-        centred = x - mean
+        centered = x - mean
         if len(x) > 2 and x.shape[1] > 1:
-            sample = centred[rng.permutation(len(x))[:20_000]]
+            sample = centered[rng.permutation(len(x))[:20_000]]
             _u, s, vt = np.linalg.svd(sample, full_matrices=False)
             scale = s[:2] / math.sqrt(max(1, len(sample) - 1))
             two = len(scale) == 2

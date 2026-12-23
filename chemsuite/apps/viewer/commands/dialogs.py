@@ -73,12 +73,12 @@ class FetchDialog(ToolDialog):
         return pdb.problem(self.code.text(), self.chosen()) or ""
 
     def verb(self) -> str:
-        code = pdb.normalise(self.code.text(), self.chosen())
+        code = pdb.normalize(self.code.text(), self.chosen())
         return f"Fetch {code}" if code else "Fetch"
 
     def run(self):
         source = self.chosen()
-        return fetch(self.ctx, pdb.normalise(self.code.text(), source) or "", source)
+        return fetch(self.ctx, pdb.normalize(self.code.text(), source) or "", source)
 
 
 def fetch(ctx: ViewerContext, code: str, source: str = pdb.RCSB):

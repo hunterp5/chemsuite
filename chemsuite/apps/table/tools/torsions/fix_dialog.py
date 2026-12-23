@@ -105,7 +105,7 @@ class FixTorsionsDialog(ToolDialog):
     def run(self):
         ctx = self.ctx
         name = self.structure.currentText()
-        # Top to bottom as the window shows them: a cancelled run keeps the rows it finished,
+        # Top to bottom as the window shows them: a canceled run keeps the rows it finished,
         # and those should be the rows at the top of the table rather than a scatter down it.
         oids = ctx.in_display_order(self.rows.oids())
         cells = ctx.structure_inputs(name, oids)

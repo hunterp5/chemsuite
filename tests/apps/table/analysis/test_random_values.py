@@ -44,7 +44,7 @@ def test_integers_include_both_ends():
     assert set(np.unique(values)) == {1.0, 2.0, 3.0}
 
 
-def test_normal_and_lognormal_have_the_asked_centre():
+def test_normal_and_lognormal_have_the_asked_center():
     normal = random_numbers(RandomSpec(NORMAL, mean=5, sd=2, decimals=None, seed=2), 20_000)
     assert normal.mean() == pytest.approx(5, abs=0.05)
     assert normal.std() == pytest.approx(2, abs=0.05)

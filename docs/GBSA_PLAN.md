@@ -121,7 +121,7 @@ used**: their terms could not be established from their own pages, so nothing wa
 
 - **`chemsuite/apps/viewer/simulate/gbsa.py`**: the spec (what to score, which GB model, the
   surface tension, whether to minimize first), the result (per-pose or per-frame terms with
-  their sum), and the measuring — the counterpart of `minimise.py` for the `minimise` request.
+  their sum), and the measuring — the counterpart of `minimize.py` for the `minimise` request.
 - **`worker_gbsa.py`**, a new part of the worker script: `worker.py`'s `source()` already joins
   `SCRIPT` and `worker_md.MD_SCRIPT` (which itself carries `worker_metals.METALS_SCRIPT`), and
   G1 adds `GBSA_SCRIPT` to that join, with its request in `OPS`. The worker script is at its

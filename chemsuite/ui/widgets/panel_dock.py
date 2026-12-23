@@ -94,7 +94,7 @@ class TitleEdit(QLineEdit):
     Enter keeps the new title, Escape or clicking away with nothing typed puts it back.
     """
 
-    #: editing ended, kept or cancelled
+    #: editing ended, kept or canceled
     stopped = Signal()
 
     def __init__(self, on_rename: Callable[[str], None] | None = None) -> None:
@@ -317,10 +317,10 @@ class HeaderTabs(QWidget):
                 painter.drawRoundedRect(box, 5, 5)
             font = self._font(current)
             painter.setFont(font)
-            colour = QColor(ink)
+            color = QColor(ink)
             if not current:
-                colour.setAlphaF(0.85 if i == self._hover else 0.6)
-            painter.setPen(colour)
+                color.setAlphaF(0.85 if i == self._hover else 0.6)
+            painter.setPen(color)
             text_rect = rect.adjusted(self.PAD, 0, -self.PAD, 0)
             text = _metrics(font).elidedText(
                 dock.windowTitle(), Qt.TextElideMode.ElideRight, int(text_rect.width())

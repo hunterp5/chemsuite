@@ -158,9 +158,9 @@ def _chunks(
             yield r, start, fits.apply(chunk, rotations[done], translations[done])
 
 
-def _decompose(runs, turns, of, centre, weight, cancel):
+def _decompose(runs, turns, of, center, weight, cancel):
     """The covariance's largest eigenvalues (at most :data:`KEPT`) and their vectors, its trace,
-    the mean deviation from *centre*, and each chunk's weighted deviations from *centre* when
+    the mean deviation from *center*, and each chunk's weighted deviations from *center* when
     they fit in memory (else none): (run, first frame, (k, 3n))."""
     width = 3 * len(of)
     total_frames = sum(len(r) for r in runs)
@@ -168,7 +168,7 @@ def _decompose(runs, turns, of, centre, weight, cancel):
     pieces: list[tuple[int, int, np.ndarray]] = []
     if width > WIDEST_COVARIANCE and width > total_frames:  # decompose the frames themselves
         for r, start, chunk in _chunks(runs, turns, of):
-            pieces.append((r, start, (chunk.reshape(len(chunk), width) - centre) * weight))
+            pieces.append((r, start, (chunk.reshape(len(chunk), width) - center) * weight))
         x = np.concatenate([piece for _r, _s, piece in pieces])
         shift = x.mean(axis=0)
         x -= shift
@@ -178,7 +178,7 @@ def _decompose(runs, turns, of, centre, weight, cancel):
     summed, covariance = np.zeros(width), np.zeros((width, width))
     for r, start, chunk in _chunks(runs, turns, of):
         check(cancel)
-        x = (chunk.reshape(len(chunk), width) - centre) * weight
+        x = (chunk.reshape(len(chunk), width) - center) * weight
         summed += x.sum(axis=0)
         covariance += np.ascontiguousarray(x.T) @ x  # a transposed view is 5× slower
         if keep:
@@ -215,11 +215,11 @@ def principal(
     # the frames as the average's last round fitted them: they average to *reference*, which
     # moved under rmsd.SETTLED from what they were fitted onto
     reference, turns = average(runs, on, of, cancel)
-    centre = reference[of].ravel()  # deviations from the average are summed: no cancellation
+    center = reference[of].ravel()  # deviations from the average are summed: no cancellation
     if progress is not None:
         progress(1, 4)
-    values, vectors, trace, shift, pieces = _decompose(runs, turns, of, centre, weight, cancel)
-    mean = centre * weight + shift  # the weighted coordinates' mean
+    values, vectors, trace, shift, pieces = _decompose(runs, turns, of, center, weight, cancel)
+    mean = center * weight + shift  # the weighted coordinates' mean
     if progress is not None:
         progress(2, 4)
     kept = vectors[:, :c].copy()
@@ -286,14 +286,14 @@ def correlation(
     of, on = np.asarray(of), np.asarray(on)
     check_size(len(of), sum(len(r) for r in runs), correlated=True)
     reference, turns = average(runs, on, of, cancel)
-    centre = reference[of]
+    center = reference[of]
     pooled = np.zeros((len(of), len(of)))
     for r, run in enumerate(runs):
         dots = np.zeros((len(of), len(of)))
         summed = np.zeros((len(of), 3))
         for _r, _start, chunk in _chunks([run], [turns[r]], of):
             check(cancel)
-            d = chunk - centre  # deviations from the average, summed without cancellation
+            d = chunk - center  # deviations from the average, summed without cancellation
             flat = d.transpose(1, 0, 2).reshape(len(of), -1)  # (n, k·3)
             dots += flat @ flat.T
             summed += d.sum(axis=0)

@@ -56,7 +56,7 @@ def test_the_strip_keeps_its_two_zones_apart(qtbot) -> None:
 
 def test_every_resizable_gap_is_the_same_width(qtbot) -> None:
     """A splitter's handle is 4 px under Fusion and a dock separator 6, which is why a panel
-    split inside a pane and one split from its neighbour did not match. Both are `GAP` now:
+    split inside a pane and one split from its neighbor did not match. Both are `GAP` now:
     `metrics.splitter` sets the handle, `SEPARATOR_STYLE` the separator."""
     from PySide6.QtCore import Qt
 

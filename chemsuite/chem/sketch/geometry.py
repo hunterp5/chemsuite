@@ -72,33 +72,33 @@ def _wants_straight(previous: Order, new: Order) -> bool:
 def new_bond_angle(sketch: Sketch, atom: int, order: Order = Order.SINGLE) -> float:
     """The direction for a new bond from ``atom`` (Ketcher ``atomForNewBond``).
 
-    - No neighbours: horizontal.
-    - One neighbour: 120 degrees from it, on the side away from that neighbour's own other
+    - No neighbors: horizontal.
+    - One neighbor: 120 degrees from it, on the side away from that neighbor's own other
       bonds, so chains zig-zag; or straight on (180 degrees) for an alkyne or an allene.
     - Two or more: bisect the largest gap between the existing bonds.
     """
     here = sketch.atoms[atom].pos
-    neighbours = [n for n in sketch.neighbours(atom) if _dist(sketch.atoms[n].pos, here) >= 0.1]
-    if not neighbours:
+    neighbors = [n for n in sketch.neighbors(atom) if _dist(sketch.atoms[n].pos, here) >= 0.1]
+    if not neighbors:
         return 0.0
-    if len(neighbours) == 1:
-        (n,) = neighbours
-        back = angle_of(here, sketch.atoms[n].pos)  # towards the neighbour
+    if len(neighbors) == 1:
+        (n,) = neighbors
+        back = angle_of(here, sketch.atoms[n].pos)  # towards the neighbor
         previous = sketch.bonds[sketch.bond_between(atom, n)].order
         if _wants_straight(previous, order):
             return _norm(back + math.pi)
-        forward = _norm(back + math.pi)  # neighbour -> atom
-        # Ketcher's zig-zag check: if every other bond of the neighbour lies on one side of the
-        # line neighbour -> atom, the new bond goes to the other side (a trans, zig-zag chain).
+        forward = _norm(back + math.pi)  # neighbor -> atom
+        # Ketcher's zig-zag check: if every other bond of the neighbor lies on one side of the
+        # line neighbor -> atom, the new bond goes to the other side (a trans, zig-zag chain).
         sides = [
             _norm(angle_of(sketch.atoms[n].pos, sketch.atoms[m].pos) - forward)
-            for m in sketch.neighbours(n)
+            for m in sketch.neighbors(n)
             if m != atom and _dist(sketch.atoms[m].pos, sketch.atoms[n].pos) >= 0.1
         ]
         if sides and all(s >= 0.99 * math.pi for s in sides):
-            return _norm(forward + math.pi / 3)  # others are clockwise, so turn anticlockwise
+            return _norm(forward + math.pi / 3)  # others are clockwise, so turn counterclockwise
         return _norm(forward - math.pi / 3)
-    angles = sorted(angle_of(here, sketch.atoms[n].pos) for n in neighbours)
+    angles = sorted(angle_of(here, sketch.atoms[n].pos) for n in neighbors)
     best_gap, best_start = -1.0, angles[0]
     for i, start in enumerate(angles):
         gap = _norm(angles[(i + 1) % len(angles)] - start) or 2 * math.pi
@@ -141,8 +141,8 @@ def side_of(a: Point, b: Point, p: Point) -> float:
     return (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
 
 
-def ring_centres(sketch: Sketch) -> dict[int, Point]:
-    """For each ring bond, the centre of the smallest ring through it (up to 8 atoms)."""
+def ring_centers(sketch: Sketch) -> dict[int, Point]:
+    """For each ring bond, the center of the smallest ring through it (up to 8 atoms)."""
     out: dict[int, Point] = {}
     for bid, bond in sketch.bonds.items():
         path = shortest_path(sketch, bond.begin, bond.end, skip=bid, limit=7)

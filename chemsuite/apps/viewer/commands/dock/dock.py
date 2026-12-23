@@ -26,7 +26,7 @@ Poses reach the table when the chemist asks (:func:`poses_to_table`, the panel's
 Table): each becomes a row linked to its protein, so it follows into its pocket like any
 ligand row and plots, filters and SAR work on it as on anything else.
 
-Cancelling keeps the ligands that finished: the engine raises ``Cancelled(partial)`` and the
+Canceling keeps the ligands that finished: the engine raises ``Canceled(partial)`` and the
 dialogs pass ``keep_partial=True`` (docking is per-row work).
 """
 
@@ -57,7 +57,7 @@ from chemsuite.bridge.protocols import Cell
 from chemsuite.chem.conformers import defaults
 from chemsuite.chem.conformers.etkdg import ConformerSettings, generate, generate_conformers
 from chemsuite.chem.io.load import read_named_structures
-from chemsuite.core.jobs import Cancelled, CancelToken, check
+from chemsuite.core.jobs import Canceled, CancelToken, check
 from chemsuite.core.mols import mol_from_blob, mol_from_text, mol_to_blob, named_structures
 from chemsuite.core.wording import plural
 
@@ -230,7 +230,7 @@ def dockable_many(
     the job's own thread froze the window (see
     :meth:`~..context.ViewerContext.workers_for`).
 
-    Raises :class:`~chemsuite.core.jobs.Cancelled` with no partial result: a cancel here comes
+    Raises :class:`~chemsuite.core.jobs.Canceled` with no partial result: a cancel here comes
     before anything has been docked, so there is nothing yet worth keeping.
     """
     out: list[list[Chem.Mol]] = [[] for _ in mols]
@@ -251,8 +251,8 @@ def dockable_many(
     try:
         batch = generate_conformers(cells, settings, executor=executor, progress=progress,
                                     cancel=cancel)  # fmt: skip
-    except Cancelled:
-        raise Cancelled() from None
+    except Canceled:
+        raise Canceled() from None
     for k, blob in enumerate(batch.blobs):
         if blob:
             out[needed[k]] = single_conformers(mol_from_blob(blob))
@@ -608,10 +608,10 @@ def _dock_job(
         try:
             results = many(receptor, [mol for _i, mol in usable], box, options,
                            progress=job.report, cancel=job.cancel_token, cache=cache)  # fmt: skip
-        except Cancelled as stop:  # the ligands that finished are still worth their rows
-            kept = _merged(cancelled_partial(stop), usable, options.poses)
+        except Canceled as stop:  # the ligands that finished are still worth their rows
+            kept = _merged(canceled_partial(stop), usable, options.poses)
             measured = control_rmsd(kept, names, control)
-            raise Cancelled((receptor, kept, skipped, names, measured)) from stop
+            raise Canceled((receptor, kept, skipped, names, measured)) from stop
         merged = _merged(results, usable, options.poses)
         return receptor, merged, skipped, names, control_rmsd(merged, names, control)
 
@@ -705,8 +705,8 @@ def docking_problem(structure: Structure | None) -> str:
     return ""
 
 
-def cancelled_partial(err: Cancelled) -> list[run.Docked]:
-    """The ligands a cancelled run finished."""
+def canceled_partial(err: Canceled) -> list[run.Docked]:
+    """The ligands a canceled run finished."""
     partial = err.partial
     return list(partial) if isinstance(partial, list) else []
 

@@ -17,7 +17,7 @@
 """Typed, columnar cell storage.
 
 Every column stores one value per *slot* (a row's physical position in the table) and supports
-the same small set of vectorised operations, so the table, its undo history and the filters never
+the same small set of vectorized operations, so the table, its undo history and the filters never
 need to know which kind of column they are handling.
 
 * :class:`NumberColumn`: ``float64`` values, a validity mask, and an ``int8`` display code per
@@ -58,7 +58,7 @@ KINDS = (NUMBER, TEXT, STRUCTURE, REACTION)
 
 
 def as_slots(slots: Sequence[int] | np.ndarray) -> np.ndarray:
-    """Normalise a slot list to an ``int64`` array."""
+    """Normalize a slot list to an ``int64`` array."""
     return np.asarray(slots, dtype=np.int64)
 
 
@@ -68,7 +68,7 @@ class Column(ABC):
     kind: ClassVar[str]
     #: Whether :meth:`sort_key` is meaningful (the table refuses to sort otherwise).
     sortable: ClassVar[bool] = True
-    #: How the column is shown (precision, log10 marker, colours). Change it only through
+    #: How the column is shown (precision, log10 marker, colors). Change it only through
     #: ``Table.set_style`` so the change is undoable; copies made with :meth:`styled_take`
     #: keep it.
     style: ColumnStyle = DEFAULT_STYLE

@@ -28,7 +28,7 @@ from chemsuite.apps.table.generate import priors
 from chemsuite.apps.table.generate.download import download_priors
 from chemsuite.apps.table.generate.priors import PriorFile
 from chemsuite.core.download import DownloadError
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 #: two small files in place of the real 294 MB, pinned exactly as the real ones are
 BODIES = {"one.prior": b"first model" * 4, "two.prior": b"second model" * 4}
@@ -63,8 +63,8 @@ class _Response(io.BytesIO):
 class Opener:
     """Serves each prior's recorded body, and records every request."""
 
-    def __init__(self, *, honour_range: bool = True, fail: str = "", corrupt: str = "") -> None:
-        self.honour_range = honour_range
+    def __init__(self, *, honor_range: bool = True, fail: str = "", corrupt: str = "") -> None:
+        self.honor_range = honor_range
         self.fail = fail
         self.corrupt = corrupt
         self.urls: list[str] = []
@@ -84,7 +84,7 @@ class Opener:
             raise urllib.error.HTTPError(url, 503, "busy", {}, None)
         body = self.body(url)
         wanted = request.get_header("Range")
-        if wanted and self.honour_range:
+        if wanted and self.honor_range:
             self.ranges.append(wanted)
             start = int(wanted.split("=")[1].split("-")[0])
             return _Response(body[start:], status=206)
@@ -142,7 +142,7 @@ class TestResuming:
     def test_a_server_that_ignores_the_range_starts_the_file_again(self, tmp_path: Path) -> None:
         first = SMALL[0]
         (tmp_path / (first.name + ".part")).write_bytes(BODIES[first.name][:5])
-        download_priors(tmp_path, opener=Opener(honour_range=False))
+        download_priors(tmp_path, opener=Opener(honor_range=False))
         assert (tmp_path / first.name).read_bytes() == BODIES[first.name]
 
 
@@ -173,14 +173,14 @@ class TestWhenAFileIsNotWhatItClaims:
             download_priors(tmp_path, opener=Opener(fail="one.prior"))
 
 
-class TestCancelling:
+class TestCanceling:
     def test_a_cancel_keeps_the_part_file_for_next_time(self, tmp_path: Path) -> None:
         token = CancelToken()
 
         def progress(_done: int, _total: int) -> None:
             token.cancel()  # after the first chunk of the first file
 
-        with pytest.raises(Cancelled):
+        with pytest.raises(Canceled):
             download_priors(tmp_path, opener=Opener(), cancel=token, progress=progress)
         assert not (tmp_path / SMALL[0].name).exists()
         assert (tmp_path / (SMALL[0].name + ".part")).is_file()
@@ -189,6 +189,6 @@ class TestCancelling:
         token = CancelToken()
         token.cancel()
         opener = Opener()
-        with pytest.raises(Cancelled):
+        with pytest.raises(Canceled):
             download_priors(tmp_path, opener=opener, cancel=token)
         assert opener.urls == []

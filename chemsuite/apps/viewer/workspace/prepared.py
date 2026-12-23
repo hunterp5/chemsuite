@@ -15,17 +15,17 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """What a preparation leaves behind beyond the structure, kept with the document.
 
-A minimisation, and later MD and MM-GBSA, need more than the prepared structure. They need
+A minimization, and later MD and MM-GBSA, need more than the prepared structure. They need
 the form Prepare gave each titratable residue (``HID``, ``CYM``…), and which heavy atoms
 Prepare built rather than read from the file. Those atoms are never restrained to where they
 were built, since nothing deposited says where they belong. :class:`PreparedRecord` keeps
-both, with the pKa values and populations of a titrated run. A minimised protein's record
-also holds its :class:`Minimisation`.
+both, with the pKa values and populations of a titrated run. A minimized protein's record
+also holds its :class:`Minimization`.
 
 A record knows the structure it describes by a digest of its atoms (:func:`atoms_digest`). An
 edit after the preparation (an atom deleted, a residue added) leaves it describing another
 structure: :meth:`PreparedRecord.matches` says so. It is checked when used, so nothing has to
-listen for edits. Minimise runs on an edited structure all the same, since it is the tool that
+listen for edits. Minimize runs on an edited structure all the same, since it is the tool that
 settles an edit; the atoms the edit added are the ones :meth:`PreparedRecord.new_in` names, and
 it leaves them free.
 
@@ -34,7 +34,7 @@ are. Built atoms are named by uid, which an edit never reuses.
 
 Saved as plain JSON under ``prepared`` of the protein workspace's state. The workspace never
 imports :mod:`chemsuite.apps.viewer.simulate`, which is built on the structure and Prepare
-packages, so the minimised system and its result are kept as the JSON they arrive as.
+packages, so the minimized system and its result are kept as the JSON they arrive as.
 """
 
 from __future__ import annotations
@@ -59,8 +59,8 @@ def atoms_digest(s: Structure) -> str:
 
 
 @dataclass(frozen=True)
-class Minimisation:
-    """How a minimised protein was made: from which prepared protein, with what, and how it
+class Minimization:
+    """How a minimized protein was made: from which prepared protein, with what, and how it
     came out. *system* is the :class:`~chemsuite.apps.viewer.simulate.spec.SystemSpec`,
     ligand charges included, as its JSON; *result* the measurements, as the report's numbers."""
 
@@ -74,7 +74,7 @@ class Minimisation:
                 "result": self.result}  # fmt: skip
 
     @classmethod
-    def from_json(cls, saved: Any) -> Minimisation | None:
+    def from_json(cls, saved: Any) -> Minimization | None:
         if not isinstance(saved, dict) or not isinstance(saved.get("source"), str):
             return None
         parts = [saved.get(k) for k in ("forcefield", "system", "result")]
@@ -93,7 +93,7 @@ class PreparedRecord:
     pka: Mapping[str, float] = field(default_factory=dict)  # residue label → pKa
     population: Mapping[str, float] = field(default_factory=dict)  # label → protonated share
     built: frozenset[int] = frozenset()  # uids of the heavy atoms Prepare built
-    minimised: Minimisation | None = None
+    minimized: Minimization | None = None
     #: the structure's ``next_uid`` when it was prepared: every uid from here up was added by
     #: an edit since (:meth:`new_in`). 0 for a record made before this was kept.
     next_uid: int = 0
@@ -135,7 +135,7 @@ class PreparedRecord:
 
     def new_in(self, s: Structure) -> frozenset[int]:
         """The uids of *s*'s atoms added by an edit since it was prepared. Nothing deposited
-        says where they belong, so a minimisation leaves them free, as it does the atoms
+        says where they belong, so a minimization leaves them free, as it does the atoms
         Prepare built. Empty for a record that kept no ``next_uid``."""
         if self.next_uid <= 0:
             return frozenset()
@@ -153,8 +153,8 @@ class PreparedRecord:
             "built": sorted(self.built),
             "next_uid": self.next_uid,
         }
-        if self.minimised is not None:
-            saved["minimised"] = self.minimised.to_json()
+        if self.minimized is not None:
+            saved["minimised"] = self.minimized.to_json()
         return saved
 
     @classmethod
@@ -179,13 +179,13 @@ class PreparedRecord:
             return None
         if not _is_int(next_uid) or next_uid < 0:
             return None
-        minimised = None
+        minimized = None
         if "minimised" in saved:
-            minimised = Minimisation.from_json(saved["minimised"])
-            if minimised is None:
+            minimized = Minimization.from_json(saved["minimised"])
+            if minimized is None:
                 return None
         return cls(protein, atoms, float(ph), settings, states, pka, population,
-                   frozenset(built), minimised, int(next_uid))  # fmt: skip
+                   frozenset(built), minimized, int(next_uid))  # fmt: skip
 
 
 def _is_int(value: Any) -> bool:
@@ -216,7 +216,7 @@ def carried_built(
     preparation of the same protein built (*before*) that *s* still has.
 
     A second preparation finds the first one's caps and side chains already there, so it
-    would not call them built on its own, and minimisation would restrain them where they
+    would not call them built on its own, and minimization would restrain them where they
     were guessed."""
     old = before.built_in(s) if before is not None else frozenset()
     return frozenset(int(u) for u in new) | old

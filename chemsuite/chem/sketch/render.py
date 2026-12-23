@@ -17,10 +17,10 @@
 """What to draw for a sketch, in model units, so the canvas only paints.
 
 Conventions follow common structure-drawing practice (ACS style, as RDKit's
-``SetACS1996Mode`` also draws): carbon is unlabelled unless it is alone or carries a charge,
+``SetACS1996Mode`` also draws): carbon is unlabeled unless it is alone or carries a charge,
 isotope or radical; a heteroatom shows its hydrogens; a ring double bond has its second line
 inside the ring; a chain double bond with substituents on one side has its second line on that
-side, and otherwise the two lines are centred.
+side, and otherwise the two lines are centered.
 """
 
 from __future__ import annotations
@@ -46,7 +46,7 @@ TRIPLE_OFFSET = 0.15
 WEDGE_WIDTH = 0.2
 HASH_STEP = 0.11
 DATIVE_HEAD = 0.24  # length of a dative bond's arrowhead
-#: Radius around a labelled atom that bonds stop short of.
+#: Radius around a labeled atom that bonds stop short of.
 LABEL_GAP = 0.24
 BOLD_WIDTH = 0.14
 
@@ -85,7 +85,7 @@ class Line:
 
 @dataclass(frozen=True)
 class Wedge:
-    """A filled triangle: ``tip`` at the stereocentre, ``base`` the two far corners."""
+    """A filled triangle: ``tip`` at the stereocenter, ``base`` the two far corners."""
 
     tip: Point
     base: tuple[Point, Point]
@@ -102,14 +102,14 @@ class Wavy:
 class Label:
     """An atom label as runs of (text, "normal" | "sub" | "sup").
 
-    ``centre`` is the index of the run that sits on the atom (the element symbol); other runs
+    ``center`` is the index of the run that sits on the atom (the element symbol); other runs
     extend to its left or right as they come.
     """
 
     atom: int
     pos: Point
     runs: tuple[tuple[str, str], ...]
-    centre: int
+    center: int
     symbol: str
     problem: str = ""
     color: str = ""
@@ -171,7 +171,7 @@ def label_runs(sketch: Sketch, aid: int, hydrogens: int) -> tuple[list[tuple[str
         symbol = "D" if atom.isotope == 2 else "T"
     elif atom.isotope:
         runs.append((str(atom.isotope), "sup"))
-    centre = len(runs)
+    center = len(runs)
     runs.append((symbol, "normal"))
     h_runs: list[tuple[str, str]] = []
     if hydrogens:
@@ -185,17 +185,17 @@ def label_runs(sketch: Sketch, aid: int, hydrogens: int) -> tuple[list[tuple[str
         tail.append((_charge_text(atom.charge), "sup"))
     if h_runs and _hydrogens_left(sketch, aid):
         runs = h_runs + runs
-        centre += len(h_runs)
+        center += len(h_runs)
         runs += tail
     else:
         runs += h_runs + tail
-    return runs, centre
+    return runs, center
 
 
 def _hydrogens_left(sketch: Sketch, aid: int) -> bool:
     """Hydrogens go on the side away from the bonds: left when every bond points right."""
     here = sketch.atoms[aid]
-    xs = [sketch.atoms[n].x - here.x for n in sketch.neighbours(aid)]
+    xs = [sketch.atoms[n].x - here.x for n in sketch.neighbors(aid)]
     return bool(xs) and all(x > 0.1 for x in xs)
 
 
@@ -209,7 +209,7 @@ def group_runs(sketch: Sketch, group: Group) -> tuple[list[tuple[str, str]], int
 
     entry = find(group.label)
     here = sketch.atoms[group.attach]
-    outside = [n for n in sketch.neighbours(group.attach) if n not in group.atoms]
+    outside = [n for n in sketch.neighbors(group.attach) if n not in group.atoms]
     from_right = bool(outside) and all(sketch.atoms[n].x > here.x + 0.1 for n in outside)
     text = entry.left_label if (entry and from_right) else group.label
     runs = display(text)
@@ -235,29 +235,29 @@ def build(  # noqa: C901 - one branch per drawn element
     scene = Scene(problems=dict(report.problems))
     scene.colors = {bid: b.color for bid, b in sketch.bonds.items() if b.color}
     hidden = sketch.hidden_atoms()
-    labelled = {aid for aid in sketch.atoms if shows_label(sketch, aid)}
-    labelled |= set(report.problems)
-    labelled -= hidden
+    labeled = {aid for aid in sketch.atoms if shows_label(sketch, aid)}
+    labeled |= set(report.problems)
+    labeled -= hidden
     contracted = {g.attach: g for g in sketch.groups.values() if not g.expanded}
     for aid, group in contracted.items():
         problem = next((report.problems[a] for a in group.atoms if a in report.problems), "")
-        runs, centre = group_runs(sketch, group)
+        runs, center = group_runs(sketch, group)
         here = sketch.atoms[aid]
-        scene.labels[aid] = Label(aid, here.pos, tuple(runs), centre, "C", problem, here.color)
-        labelled.add(aid)
-    for aid in labelled - set(contracted):
-        runs, centre = label_runs(sketch, aid, report.hydrogens.get(aid, 0))
+        scene.labels[aid] = Label(aid, here.pos, tuple(runs), center, "C", problem, here.color)
+        labeled.add(aid)
+    for aid in labeled - set(contracted):
+        runs, center = label_runs(sketch, aid, report.hydrogens.get(aid, 0))
         scene.labels[aid] = Label(
             aid,
             sketch.atoms[aid].pos,
             tuple(runs),
-            centre,
+            center,
             sketch.atoms[aid].symbol,
             report.problems.get(aid, ""),
             sketch.atoms[aid].color,
         )
     boxes = _boxes(scene, measure, sizes.margin) if measure is not None else None
-    rings = geometry.ring_centres(sketch)
+    rings = geometry.ring_centers(sketch)
     for bid, bond in sketch.bonds.items():
         if bond.begin in hidden or bond.end in hidden:
             continue
@@ -269,7 +269,7 @@ def build(  # noqa: C901 - one branch per drawn element
         def beside(d: float, a=a, b=b, ends=ends) -> tuple[Point, Point]:
             """The bond's line moved *d* to its left, stopping short of the labels."""
             if boxes is None:
-                return _offset(*_trim(a, b, ends[0] in labelled, ends[1] in labelled), d)
+                return _offset(*_trim(a, b, ends[0] in labeled, ends[1] in labeled), d)
             return _clear(*_offset(a, b, d), boxes.get(ends[0], ()), boxes.get(ends[1], ()))
 
         p, q = beside(0.0)
@@ -318,14 +318,14 @@ def build(  # noqa: C901 - one branch per drawn element
             else:
                 scene.lines.append(Line(p, q, bid, bold=bold))
                 inner = beside(side * sizes.double)
-                trim_a = 0.0 if bond.begin in labelled else INNER_TRIM
-                trim_b = 0.0 if bond.end in labelled else INNER_TRIM
+                trim_a = 0.0 if bond.begin in labeled else INNER_TRIM
+                trim_b = 0.0 if bond.end in labeled else INNER_TRIM
                 scene.lines.append(Line(*_shorten(*inner, trim_a, trim_b), bid, dashed=dashed))
     for aid, atom in sketch.atoms.items():
         if atom.attach and aid not in hidden:
             _attachment(sketch, aid, scene)
         if atom.mapping and aid not in hidden:
-            spots = [sketch.atoms[n].pos for n in sketch.neighbours(aid)]
+            spots = [sketch.atoms[n].pos for n in sketch.neighbors(aid)]
             spots += _label_spots(scene.labels.get(aid))
             scene.maps.append((aid, _beside(atom.pos, spots, MAP_OFFSET), str(atom.mapping)))
     for group in sketch.sgroups.values():
@@ -407,7 +407,7 @@ def _label_spots(label: Label | None) -> list[Point]:
         return []
     x, y = label.pos
     out: list[Point] = []
-    for side, present in ((1, label.centre < len(label.runs) - 1), (-1, label.centre > 0)):
+    for side, present in ((1, label.center < len(label.runs) - 1), (-1, label.center > 0)):
         if present:
             out += [(x + side, y), (x + side * math.cos(0.4), y - math.sin(0.4))]
     return out
@@ -430,7 +430,7 @@ def _beside(here: Point, spots: list[Point], distance: float) -> Point:
 def _attachment(sketch: Sketch, aid: int, scene: Scene) -> None:
     """A wavy stub (and its number) for each attachment point of an R-group member."""
     here = sketch.atoms[aid].pos
-    taken = [geometry.angle_of(here, sketch.atoms[n].pos) for n in sketch.neighbours(aid)]
+    taken = [geometry.angle_of(here, sketch.atoms[n].pos) for n in sketch.neighbors(aid)]
     for number in (1, 2):
         if not sketch.atoms[aid].attach & number:
             continue
@@ -516,14 +516,14 @@ def _offset(a: Point, b: Point, d: float) -> tuple[Point, Point]:
 
 
 def _double_side(sketch: Sketch, bid: int, rings: dict[int, Point]) -> int:
-    """+1 to draw the second line on the left of begin→end, -1 on the right, 0 centred."""
+    """+1 to draw the second line on the left of begin→end, -1 on the right, 0 centered."""
     bond = sketch.bonds[bid]
     a, b = sketch.atoms[bond.begin].pos, sketch.atoms[bond.end].pos
     if bid in rings:
         return 1 if geometry.side_of(a, b, rings[bid]) > 0 else -1
     left = right = 0
     for end in (bond.begin, bond.end):
-        for n in sketch.neighbours(end):
+        for n in sketch.neighbors(end):
             if n in (bond.begin, bond.end):
                 continue
             s = geometry.side_of(a, b, sketch.atoms[n].pos)
@@ -560,14 +560,14 @@ def _hashes(
     lines = []
     for i in range(1, count + 1):
         t = i / count
-        centre = (tip[0] + (end[0] - tip[0]) * t, tip[1] + (end[1] - tip[1]) * t)
+        center = (tip[0] + (end[0] - tip[0]) * t, tip[1] + (end[1] - tip[1]) * t)
         half = width / 2 * (1 if even else t)
         a, b = _offset(tip, end, half), _offset(tip, end, -half)
         da = (a[0][0] - tip[0], a[0][1] - tip[1])
         db = (b[0][0] - tip[0], b[0][1] - tip[1])
         lines.append(
             Line(
-                (centre[0] + da[0], centre[1] + da[1]), (centre[0] + db[0], centre[1] + db[1]), bid
+                (center[0] + da[0], center[1] + da[1]), (center[0] + db[0], center[1] + db[1]), bid
             )
         )
     return lines

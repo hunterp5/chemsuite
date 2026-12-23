@@ -145,7 +145,7 @@ def _lift(
     session: WorkbenchSession, shown: Display, old: list[tuple[KeptRegion, dict[int, int]]]
 ) -> None:
     s = shown.structure
-    rgb = np.clip(np.round(shown.colours[:, :3] * 255), 0, 255).astype(np.int64)
+    rgb = np.clip(np.round(shown.colors[:, :3] * 255), 0, 255).astype(np.int64)
     worn = rgb[:, 0] << 16 | rgb[:, 1] << 8 | rgb[:, 2]
     ribbon = np.full(s.n_residues, -1, np.int64)
     for region, _ in old:

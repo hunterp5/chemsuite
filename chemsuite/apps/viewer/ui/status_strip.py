@@ -51,7 +51,7 @@ class StatusStrip(QStatusBar):
         for label in (self.message, self.detail):
             label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         # Not added with addWidget: QStatusBar's own layout puts 3 px above its items, which
-        # pushes the text off centre in a slim bar. The row fills the bar instead (resizeEvent),
+        # pushes the text off center in a slim bar. The row fills the bar instead (resizeEvent),
         # as the window's own status bar does.
         holder = self.holder = QWidget(self)
         self.jobs: QWidget | None = None

@@ -25,7 +25,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.look import colours, scene
+from chemsuite.apps.viewer.look import colors, scene
 from chemsuite.apps.viewer.structure import io
 from chemsuite.apps.viewer.structure.select import select
 
@@ -35,7 +35,7 @@ KINASE = ROOT / "tests" / "data" / "protein" / "1atp.cif.gz"
 
 def _scene(structure, selected=None):
     geometry = scene.geometry(structure, scene.default_styles(structure))
-    rgba = colours.colour(structure)
+    rgba = colors.color(structure)
     flags = scene.flags(structure.n_atoms, selected=selected)
     return (
         geometry,
@@ -140,13 +140,13 @@ import numpy as np
 from PySide6.QtWidgets import QApplication
 app = QApplication([])
 from chemsuite.apps.viewer.ui.view import MacromoleculeView
-from chemsuite.apps.viewer.look import colours, scene
+from chemsuite.apps.viewer.look import colors, scene
 from chemsuite.apps.viewer.structure import io
 from chemsuite.apps.viewer.structure.select import select
 s = io.read(sys.argv[1])
 styles = np.where(select(s, "ligand or within 6 of ligand"), scene.default_styles(s), 0)
 geometry = scene.geometry(s, styles.astype(np.uint8))
-rgba = colours.colour(s)
+rgba = colors.color(s)
 def look(selected):
     flags = scene.flags(s.n_atoms, selected=selected)
     return scene.sphere_look(geometry, rgba, flags), scene.cylinder_look(geometry, rgba, flags)
@@ -223,7 +223,7 @@ for name, image in (("BEFORE", before), ("AFTER", after)):
 def test_proteins_are_drawn_picked_and_selected() -> None:
     """Draws a binding site with the GPU in a subprocess (the offscreen platform the other
     tests use cannot draw): the ligand's carbons are purple, a click picks the atom in front,
-    selecting the ligand tints it with the selection colour, and a cartoon draws."""
+    selecting the ligand tints it with the selection color, and a cartoon draws."""
     env = {k: v for k, v in os.environ.items() if k != "QT_QPA_PLATFORM"}
     out = subprocess.run(
         [sys.executable, "-c", RENDER, str(KINASE)], capture_output=True, text=True, env=env,
@@ -256,13 +256,13 @@ import numpy as np
 from PySide6.QtWidgets import QApplication
 app = QApplication([])
 from chemsuite.apps.viewer.ui.view import MacromoleculeView
-from chemsuite.apps.viewer.look import colours, scene
+from chemsuite.apps.viewer.look import colors, scene
 from chemsuite.apps.viewer.structure import io
 from chemsuite.apps.viewer.structure.select import select
 s = io.read(sys.argv[1])
 styles = np.where(select(s, "ligand or within 6 of ligand"), scene.default_styles(s), 0)
 geometry = scene.geometry(s, styles.astype(np.uint8))
-rgba = colours.colour(s)
+rgba = colors.color(s)
 flags = scene.flags(s.n_atoms)
 view = MacromoleculeView()
 view.resize(400, 300)
@@ -334,7 +334,7 @@ from rdkit import Chem
 from rdkit.Chem import AllChem
 from chemsuite.ui.render3d import rhi_view
 from chemsuite.apps.table.browser.renderer import MolRenderer
-from chemsuite.apps.viewer.look import colours, scene
+from chemsuite.apps.viewer.look import colors, scene
 from chemsuite.apps.viewer.structure import io
 from chemsuite.apps.viewer.structure.select import select
 from chemsuite.apps.viewer.ui.view import MacromoleculeView
@@ -354,7 +354,7 @@ small.set_scene(combine([molecule_part(mol, mol.GetConformer().GetId())]), fit=T
 s = io.read(sys.argv[1])
 styles = np.where(select(s, "ligand or within 6 of ligand"), scene.default_styles(s), 0)
 geometry = scene.geometry(s, styles.astype(np.uint8))
-rgba, flags = colours.colour(s), scene.flags(s.n_atoms)
+rgba, flags = colors.color(s), scene.flags(s.n_atoms)
 protein = MacromoleculeView()
 protein.set_scene(geometry, scene.sphere_look(geometry, rgba, flags),
                   scene.cylinder_look(geometry, rgba, flags), fit=True)
@@ -620,8 +620,8 @@ view = views.MacromoleculeView()
 view.resize(400, 400)
 nothing = scene.geometry(s, np.zeros(s.n_atoms, np.uint8))
 view.set_scene(nothing, np.zeros((0, 5)), np.zeros((0, 10)))
-centres = s.coords[0][ligand]
-view.set_pick_points(ligand, centres, np.full(len(ligand), 3.0))
+centers = s.coords[0][ligand]
+view.set_pick_points(ligand, centers, np.full(len(ligand), 3.0))
 view.reset_view()
 try:
     view.show()

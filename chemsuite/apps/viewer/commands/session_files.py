@@ -145,7 +145,7 @@ def _written(path: str) -> int:
 
 
 def new_session(ctx: ViewerContext) -> bool:
-    """File ▸ New: an empty session (the table's rows stay). False when cancelled."""
+    """File ▸ New: an empty session (the table's rows stay). False when canceled."""
     if not may_leave(ctx):
         return False
     replace_session(ctx, session_file.Session((), None), None)
@@ -170,7 +170,7 @@ def replace_session(ctx: ViewerContext, found: session_file.Session, path: Path 
 
 def may_leave(ctx: ViewerContext, *, jobs: bool = True) -> bool:
     """Ask whether to stop the viewer's jobs (unless they were asked about: *jobs* False), then
-    whether to save: False when cancelled."""
+    whether to save: False when canceled."""
     running = ctx.jobs.runner.jobs_of(ctx.home_window) if jobs else []
     working = [job for job in running if not job.background]
     if working and not ask.confirm(
@@ -230,7 +230,7 @@ def _ask_how(ctx: ViewerContext, name: str) -> str | None:
 # -- File ▸ Save and Save As… --------------------------------------------------------------------
 def save_session(ctx: ViewerContext, path: str | Path | None = None) -> bool:
     """File ▸ Save: write the session to *path*, else to its own file, else to one asked for.
-    Waits for it; False when cancelled or it could not be written."""
+    Waits for it; False when canceled or it could not be written."""
     path = path or ctx.document.path
     return write_session(ctx, Path(path)) if path else save_session_as(ctx)
 
@@ -274,7 +274,7 @@ def write_session(ctx: ViewerContext, path: Path) -> bool:
 def clear_session(ctx: ViewerContext, rows: str | None = None) -> bool:
     """Remove every structure, and their ligand rows unless *rows* is KEEP_ROWS (asked once
     when None and there are some), in one undo step; the focus, named selections, labels and
-    measurements go too. False when cancelled or there is nothing to clear."""
+    measurements go too. False when canceled or there is nothing to clear."""
     here = structures(ctx)
     if not here:
         return False

@@ -569,11 +569,11 @@ class AdvancedSearchPanel(QWidget):
             self._search_structures(search, rest, hits, then)
 
         self.job = self.searcher.start(criterion.column, query, done)
-        self.job.cancelled.connect(self._cancelled)
-        self.job.failed.connect(lambda _e: self._cancelled())
+        self.job.canceled.connect(self._canceled)
+        self.job.failed.connect(lambda _e: self._canceled())
         self._update()
 
-    def _cancelled(self) -> None:
+    def _canceled(self) -> None:
         self.job = None
         self.status.setText("Search stopped.")
         self._update()

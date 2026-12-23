@@ -48,7 +48,7 @@ def test_a_plot_drawn_at_once_is_docked_at_once(window) -> None:
     assert not panel.waiting() and panel in window.panels
 
 
-def test_a_cancelled_network_is_never_docked(window, qtbot, monkeypatch) -> None:
+def test_a_canceled_network_is_never_docked(window, qtbot, monkeypatch) -> None:
     import threading
 
     import shiboken6

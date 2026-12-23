@@ -42,7 +42,7 @@ def test_inspection_finds_what_needs_attention(lysozyme, egfr, thrombin, kinase)
     assert "10 residues" in found[inspect.ALTLOCS][0].text
     assert inspect.MISSING not in found  # Asn 163 is not the end of the sequence: no OXT
     (cut,) = found[inspect.TRUNCATED]
-    assert (cut.label, cut.text) == ("A/ASN 163", "1 C-terminal residues not modelled")
+    assert (cut.label, cut.text) == ("A/ASN 163", "1 C-terminal residues not modeled")
     pocket = _kinds(inspect.inspect(egfr, library))
     assert len(pocket[inspect.GAP]) > 5 and all(f.warn for f in pocket[inspect.GAP])
     assert pocket[inspect.LINK][0].label == "A/CYS 797 – A/80U 1001"
@@ -58,7 +58,7 @@ def _angle(a: np.ndarray, b: np.ndarray, c: np.ndarray) -> float:
     return float(np.degrees(np.arccos(np.dot(u, w) / np.linalg.norm(u) / np.linalg.norm(w))))
 
 
-def test_a_residue_missing_alone_is_built_from_its_neighbours(egfr) -> None:
+def test_a_residue_missing_alone_is_built_from_its_neighbors(egfr) -> None:
     egfr = repair.one_location(egfr)
     filled, built = repair.fill_single_gaps(egfr)
     assert built == ["A/ILE 706", "A/ILE 715", "A/ASN 826", "A/ARG 832", "A/LYS 860"]
@@ -163,7 +163,7 @@ def test_a_chain_end_too_incomplete_to_cap_is_removed_and_the_one_before_capped(
                                   "OD2", "OE1", "OE2", "ND1", "ND2", "NE", "NE1", "NE2", "NH1",
                                   "NH2", "OH", "SD", "CE3", "CZ2", "CZ3", "CH2"})  # fmt: skip
     assert stub.name[stub.atoms_of(_residue(stub, label))].tolist() == ["N"]
-    done = pipeline.prepare(stub, pipeline.Options(waters=pipeline.NONE, optimise=False))
+    done = pipeline.prepare(stub, pipeline.Options(waters=pipeline.NONE, optimize=False))
     s = done.structure
     assert label not in {s.residue_label(r) for r in range(s.n_residues)}
     removed = [
@@ -235,7 +235,7 @@ def _without(s: Structure, label: str, names: set[str]) -> Structure:
 
 
 def test_a_metal_does_not_push_a_rebuilt_side_chain_away() -> None:
-    """The turning that keeps rebuilt side chains clear of their neighbours leaves ions out: a
+    """The turning that keeps rebuilt side chains clear of their neighbors leaves ions out: a
     Cys or His that binds a metal is meant to sit close to it. A zinc finger's Cys, cut back to
     CB with its zinc moved onto where SG belongs, is rebuilt as it would be with no zinc."""
     from tests.apps.viewer.conftest import load
@@ -372,7 +372,7 @@ def _looped(lysozyme) -> Structure:
 
 
 GAP_LABEL = "A/CYS 54 – A/THR 59"
-LOOPED = pipeline.Options(waters=pipeline.NONE, optimise=False)
+LOOPED = pipeline.Options(waters=pipeline.NONE, optimize=False)
 
 
 def test_a_missing_loop_is_built_and_reported_as_its_gap(lysozyme) -> None:
@@ -404,8 +404,8 @@ def test_a_loop_is_left_capped_when_asked(lysozyme) -> None:
         assert {"A/CYS 54", "A/THR 59"} <= caps
 
 
-def test_a_lone_residue_gap_is_named_by_its_neighbours_and_can_be_left_capped(egfr) -> None:
-    lone = pipeline.Options(waters=pipeline.NONE, optimise=False, loop_max=1)
+def test_a_lone_residue_gap_is_named_by_its_neighbors_and_can_be_left_capped(egfr) -> None:
+    lone = pipeline.Options(waters=pipeline.NONE, optimize=False, loop_max=1)
     done = pipeline.prepare(egfr, lone)
     s = done.structure
     r = _residue(s, "A/ILE 706")
@@ -422,7 +422,7 @@ def test_a_lone_residue_gap_is_named_by_its_neighbours_and_can_be_left_capped(eg
 def test_crystallization_additives_are_removed_and_named_unless_kept(lysozyme) -> None:
     """T4 lysozyme's two phosphates and β-mercaptoethanol come from the crystal: removed by
     default, each named in the report; kept when asked."""
-    fast = pipeline.Options(optimise=False)
+    fast = pipeline.Options(optimize=False)
     done = pipeline.prepare(lysozyme, fast)
     names = set(done.structure.res_name.tolist())
     assert not {"PO4", "BME"} & names and "JZ4" in names  # the ligand stays

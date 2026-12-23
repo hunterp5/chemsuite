@@ -16,7 +16,7 @@
 """Draw proteins with the GPU: atoms and bonds as impostors, in two buffers each.
 
 The geometry (:class:`~chemsuite.apps.viewer.look.scene.Geometry`) is uploaded when atoms move or
-styles change; the look (colour and flags per sphere and per bond end) when colours or the
+styles change; the look (color and flags per sphere and per bond end) when colors or the
 selection change, and a hover rewrites only the rows of the atoms it touches. Nothing is
 rebuilt on a pick: picking is a screen-space search
 (:mod:`chemsuite.apps.viewer.look.pick`) made again only after the camera has moved.
@@ -72,14 +72,14 @@ class _Layer:
     chunks: list | None = None  # without 32-bit indices: the mesh's chunks, made when drawn
     parts: list = field(default_factory=list)  # and each chunk's buffers
 
-    centre: np.ndarray = field(init=False)
+    center: np.ndarray = field(init=False)
     radius: float = field(init=False)
 
     def __post_init__(self) -> None:
         self.indices = meshes.edges(self.mesh) if self.lines else self.mesh.triangles
         low, high = self.mesh.positions.min(axis=0), self.mesh.positions.max(axis=0)
-        self.centre = (low + high) / 2.0
-        self.radius = float(np.linalg.norm(self.mesh.positions - self.centre, axis=1).max())
+        self.center = (low + high) / 2.0
+        self.radius = float(np.linalg.norm(self.mesh.positions - self.center, axis=1).max())
 
     @property
     def uploaded(self) -> bool:
@@ -136,7 +136,7 @@ class MacromoleculeView(RhiView):
             self.fit()
 
     def set_look(self, sphere_look: np.ndarray, cylinder_look: np.ndarray) -> None:
-        """New colours or flags for the same geometry: only the look is uploaded."""
+        """New colors or flags for the same geometry: only the look is uploaded."""
         self._sphere_look = np.array(sphere_look, np.float32)
         self._cylinder_look = np.array(cylinder_look, np.float32)
         hovered, self._hovered = self._hovered, np.zeros(0, np.int64)
@@ -212,45 +212,45 @@ class MacromoleculeView(RhiView):
         layer.buffers.clear()
         layer.parts.clear()
 
-    def set_pick_points(self, atoms: np.ndarray, centres: np.ndarray, radii: np.ndarray) -> None:
+    def set_pick_points(self, atoms: np.ndarray, centers: np.ndarray, radii: np.ndarray) -> None:
         """Points that pick an atom besides its sphere: a cartoon's trace atoms."""
-        self._picks = (np.asarray(atoms, np.int64), np.asarray(centres, np.float32),
+        self._picks = (np.asarray(atoms, np.int64), np.asarray(centers, np.float32),
                        np.asarray(radii, np.float64))  # fmt: skip
         self._picker = None
 
-    def set_annotation_points(self, centres: np.ndarray, radii: np.ndarray) -> None:
+    def set_annotation_points(self, centers: np.ndarray, radii: np.ndarray) -> None:
         """Points a click picks before any atom (a pharmacophore's annotation points): a left
         click on one is :attr:`annotationClicked`, with its index here, and picks no atom."""
-        self._annotations = (np.asarray(centres, float).reshape(-1, 3),
+        self._annotations = (np.asarray(centers, float).reshape(-1, 3),
                              np.asarray(radii, float))  # fmt: skip
         self._annotation_picker = None
 
     def annotation_at(self, x: float, y: float) -> int:
         """The annotation point under (x, y), or -1."""
-        centres, radii = self._annotations
-        if self.dragging or not len(centres):
+        centers, radii = self._annotations
+        if self.dragging or not len(centers):
             return -1
         if self._annotation_picker is None:
             self._annotation_picker = ScreenPicker(
-                self.camera, centres, radii, self.width(), self.height(), self.slab
+                self.camera, centers, radii, self.width(), self.height(), self.slab
             )
         return self._annotation_picker.pick(x, y)
 
-    def set_collar_points(self, centres: np.ndarray, radii: np.ndarray) -> None:
+    def set_collar_points(self, centers: np.ndarray, radii: np.ndarray) -> None:
         """The torsion collars' middles and how far around each a click or the pointer finds
         it: a left click on one is :attr:`collarClicked` and picks no atom."""
-        self._collars = (np.asarray(centres, float).reshape(-1, 3), np.asarray(radii, float))
+        self._collars = (np.asarray(centers, float).reshape(-1, 3), np.asarray(radii, float))
         self._collar_picker = None
         self._hover_collar(-1)
 
     def collar_at(self, x: float, y: float) -> int:
         """The torsion collar under (x, y), or -1."""
-        centres, radii = self._collars
-        if self.dragging or not len(centres):
+        centers, radii = self._collars
+        if self.dragging or not len(centers):
             return -1
         if self._collar_picker is None:
             self._collar_picker = ScreenPicker(
-                self.camera, centres, radii, self.width(), self.height(), self.slab
+                self.camera, centers, radii, self.width(), self.height(), self.slab
             )
         return self._collar_picker.pick(x, y)
 
@@ -305,8 +305,8 @@ class MacromoleculeView(RhiView):
     # -- RhiView ----------------------------------------------------------------------------
     def extent(self):
         spheres = self.geometry_.spheres
-        _, centres, radii = self._picks
-        return (np.concatenate([spheres[:, :3], centres]),
+        _, centers, radii = self._picks
+        return (np.concatenate([spheres[:, :3], centers]),
                 np.concatenate([spheres[:, 3], radii]))  # fmt: skip
 
     def camera_changed(self) -> None:
@@ -321,11 +321,11 @@ class MacromoleculeView(RhiView):
         if self.dragging:
             return -1
         geometry = self.geometry_
-        atoms, centres, radii = self._picks
+        atoms, centers, radii = self._picks
         if self._picker is None:
             self._picker = ScreenPicker(
                 self.camera,
-                np.concatenate([geometry.spheres[:, :3], centres]),
+                np.concatenate([geometry.spheres[:, :3], centers]),
                 np.concatenate([geometry.pick_radii, radii]),
                 self.width(),
                 self.height(),
@@ -369,7 +369,7 @@ class MacromoleculeView(RhiView):
 
     def _mesh_pipeline(self, mode: str, lines: bool):
         """``opaque``; or for a transparent layer ``depth`` (its nearest depth only, no
-        colour) then ``blend`` (only its nearest layer, blended), so it never speckles. With
+        color) then ``blend`` (only its nearest layer, blended), so it never speckles. With
         ``lines``, of a lines layer."""
         topology = QRhiGraphicsPipeline.Topology
         pipe = self.pipeline(
@@ -510,7 +510,7 @@ class MacromoleculeView(RhiView):
         and lies behind it, so the one whose nearest point is farthest goes first. A surface
         inside another (a pocket in its protein) then shows through it from every side."""
         toward = self.camera.rotation[2]  # the world's direction to the eye
-        return sorted(layers, key=lambda layer: float(layer.centre @ toward) + layer.radius)
+        return sorted(layers, key=lambda layer: float(layer.center @ toward) + layer.radius)
 
     def _draw_mesh(self, cb, viewport, layer: _Layer, mode: str) -> None:
         cb.setGraphicsPipeline(self._mesh_pipes[mode, layer.lines])

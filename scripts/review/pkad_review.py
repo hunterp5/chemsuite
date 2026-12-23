@@ -16,7 +16,7 @@
 """Protein preparation P2: experimental pKa values (PKAD-R) against chemsuite and PROPKA.
 
 PKAD-R: Chen et al., *J. Comput. Biophys. Chem.* (2025), doi:10.1142/S2737416525500164,
-the curated successor of PKAD-2 (https://compbio.clemson.edu/pkad-r/). It states no licence,
+the curated successor of PKAD-2 (https://compbio.clemson.edu/pkad-r/). It states no license,
 so it is used for benchmarking only and never committed: the CSV, saved by hand, lives at
 ``samples/prepare/pkad/pkadr.csv``, with the structures (public PDB entries) beside it.
 

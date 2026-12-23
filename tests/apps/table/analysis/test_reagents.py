@@ -39,7 +39,7 @@ from chemsuite.apps.table.analysis.rgroup_library import (
     parse_core,
     parse_group,
 )
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 
 def canonical(smiles: str) -> str:
@@ -170,7 +170,7 @@ def test_prepare_cells_keeps_finished_rows_on_cancel() -> None:
         seen.append(done)
         token.cancel()
 
-    with pytest.raises(Cancelled) as caught:
+    with pytest.raises(Canceled) as caught:
         prepare_cells("acyl-chloride", cells, progress=progress, cancel=token)
     partial = caught.value.partial
     assert partial is not None and 0 < len(partial) < len(cells)

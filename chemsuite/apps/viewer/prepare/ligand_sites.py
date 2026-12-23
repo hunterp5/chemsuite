@@ -21,7 +21,7 @@ A ligand starts as its component draws it (:mod:`.hydrogens`). With chemsuite pK
 one's tautomers (RDKit's enumerator, moving hydrogens only between N, O and S), each with the
 model's free energy, which holds what the charges do to each other (:func:`_model_forms`).
 Without a model (``pka`` None) every ligand stays as drawn, as does one with more than
-:data:`~chemsuite.chem.ionisation.unipka.ranges.MAX_MICROSTATES` microstates.
+:data:`~chemsuite.chem.ionization.unipka.ranges.MAX_MICROSTATES` microstates.
 
 The drawn form is always one of them, and every form carries how many polar atoms it protonates
 unlike the drawing (:attr:`.sites.State.unlike`): the drawing is right most of the time, so
@@ -52,7 +52,7 @@ import numpy as np
 from rdkit import Chem
 from rdkit.Chem.MolStandardize import rdMolStandardize
 
-from chemsuite.chem.ionisation.unipka import ranges
+from chemsuite.chem.ionization.unipka import ranges
 from chemsuite.core.jobs import CancelToken, check
 
 from ..chem import ligands
@@ -69,7 +69,7 @@ MAX_TAUTOMERS = 4
 TAUTOMER_GAP = 10  # RDKit tautomer score units below the best form's: further ones dropped
 MAX_STATES = 400  # per ligand, rotor variants included
 STEPS = (30.0, 60.0, 120.0, 180.0)  # degrees, the finest that fits first
-#: elements the model is used for; a ligand with any other (a haem's iron) stays as drawn
+#: elements the model is used for; a ligand with any other (a heme's iron) stays as drawn
 ORGANIC = frozenset([1, 5, 6, 7, 8, 9, 14, 15, 16, 17, 34, 35, 53])
 AS_DRAWN = "as drawn"
 
@@ -78,7 +78,7 @@ AS_DRAWN = "as drawn"
 class Form:
     """One protomer or tautomer: hydrogens and formal charge on each atom of the ligand mol."""
 
-    mol: Chem.Mol  # heavy atoms, explicit hydrogen counts, sanitised
+    mol: Chem.Mol  # heavy atoms, explicit hydrogen counts, sanitized
     hydrogens: tuple[int, ...]
     charges: tuple[int, ...]
     protons: int
@@ -226,9 +226,9 @@ def _model_forms(
     the molecule do to each other, so ``within``, ``attract`` and ``tautomer_cost`` are 0.
 
     The charge range widens while the best microstate holds the lowest or highest charge
-    found (:mod:`chemsuite.chem.ionisation.unipka.ranges`). Microstates that change a *frozen*
+    found (:mod:`chemsuite.chem.ionization.unipka.ranges`). Microstates that change a *frozen*
     atom, or put a proton on one of :func:`ring_amines`, are left out. Raises
-    :class:`~chemsuite.chem.ionisation.unipka.ranges.TooManyMicrostates`.
+    :class:`~chemsuite.chem.ionization.unipka.ranges.TooManyMicrostates`.
     """
     h0, q0 = _counts(neutral)
     scored: dict[tuple[tuple[int, ...], tuple[int, ...]], Form] = {}
@@ -271,7 +271,7 @@ def _microstates(
 ) -> list[Form]:
     """The microstates of *neutral* that leave the *frozen* atoms alone and put no proton on
     an *unbasic* one, as forms; the charge range widens
-    (:func:`chemsuite.chem.ionisation.unipka.ranges.widen`, moved by *offset*) while the best (by
+    (:func:`chemsuite.chem.ionization.unipka.ranges.widen`, moved by *offset*) while the best (by
     *at_ph*) holds the lowest or highest charge found. Microstates left out are dropped
     before they are counted against the model's limit."""
     h0, q0 = _counts(neutral)
@@ -342,7 +342,7 @@ def _site(
     Chem.SanitizeMol(neutral)
     # the phosphate and sulfate O- that hydrogens.py made by rule stay so in every form
     strong = [k for k in acids.held(drawn) if k not in frozen]
-    neutral = acids.ionised(neutral, strong)
+    neutral = acids.ionized(neutral, strong)
     frozen = frozen | set(strong)
     forms = _unique(_model_forms(neutral, frozen, ph, drawn, pka, cancel, -len(strong)))
     if not forms:
@@ -509,15 +509,15 @@ def _turns(
     return []
 
 
-def _turned(h: np.ndarray, axis: np.ndarray, centre: np.ndarray, degrees: float) -> np.ndarray:
-    """Hydrogens *h* (k, n, 3) turned by *degrees* about the bond *axis* → *centre* (k, 3)."""
-    u = centre - axis
+def _turned(h: np.ndarray, axis: np.ndarray, center: np.ndarray, degrees: float) -> np.ndarray:
+    """Hydrogens *h* (k, n, 3) turned by *degrees* about the bond *axis* → *center* (k, 3)."""
+    u = center - axis
     u = u / np.linalg.norm(u, axis=-1, keepdims=True)
     theta = np.radians(degrees)
-    v = h - centre[:, None]
+    v = h - center[:, None]
     u = u[:, None]
     cross = np.cross(u, v)
     dot = (u * v).sum(-1, keepdims=True)
     return (
-        centre[:, None] + v * np.cos(theta) + cross * np.sin(theta) + u * dot * (1 - np.cos(theta))
+        center[:, None] + v * np.cos(theta) + cross * np.sin(theta) + u * dot * (1 - np.cos(theta))
     )

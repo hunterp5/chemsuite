@@ -193,7 +193,7 @@ def test_what_the_pane_remembers(editor, panel) -> None:
     assert editor.state()["element"] == "Br"
     editor.set_state({"element": "I", "group": "Phenyl"})
     assert editor.state() == {"element": "I", "group": "Phenyl"}
-    editor.set_state({"group": "Nonesuch"})  # a group that has gone from the catalogue
+    editor.set_state({"group": "Nonesuch"})  # a group that has gone from the catalog
     assert editor.state()["group"] == "Phenyl"
 
 

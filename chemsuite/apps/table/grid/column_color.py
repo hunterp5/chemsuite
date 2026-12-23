@@ -16,9 +16,9 @@
 
 """Color…: cell backgrounds from a column's values (header menu).
 
-Numbers can run along a two- or three-colour gradient; any column can give each distinct value
-its own colour. Range boxes left empty follow the data, so the colours stay right as values
-change. OK applies the colours as one undoable step.
+Numbers can run along a two- or three-color gradient; any column can give each distinct value
+its own color. Range boxes left empty follow the data, so the colors stay right as values
+change. OK applies the colors as one undoable step.
 """
 
 from __future__ import annotations
@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.table.model.table import NUMBER, ColourRule, Table
+from chemsuite.apps.table.model.table import NUMBER, ColorRule, Table
 from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.apps.table.model.table.style import CATEGORIES, GRADIENT, GRADIENT3, HIGH, LOW, MID
 from chemsuite.ui.widgets.dialogs import ToolDialog
@@ -48,7 +48,7 @@ MODES = (
 )
 
 
-class ColourButton(QPushButton):
+class ColorButton(QPushButton):
     """A button showing a color; clicking it opens the color picker."""
 
     def __init__(self, title: str, rgb: int) -> None:
@@ -60,10 +60,10 @@ class ColourButton(QPushButton):
 
     def set_rgb(self, rgb: int) -> None:
         self.rgb = rgb
-        colour = QColor.fromRgb(rgb)
-        text = "black" if colour.lightness() > 140 else "white"
+        color = QColor.fromRgb(rgb)
+        text = "black" if color.lightness() > 140 else "white"
         self.setStyleSheet(
-            f"QPushButton {{ background: {colour.name()}; color: {text};"
+            f"QPushButton {{ background: {color.name()}; color: {text};"
             " border: 1px solid palette(mid); border-radius: 4px; padding: 3px 10px; }"
         )
 
@@ -73,7 +73,7 @@ class ColourButton(QPushButton):
             self.set_rgb(chosen.rgb() & 0xFFFFFF)
 
 
-class ColumnColourDialog(ToolDialog):
+class ColumnColorDialog(ToolDialog):
     def __init__(self, parent: QWidget | None, table: Table, name: str) -> None:
         super().__init__(parent, f"Color Column — {name}", guide="columns")
         self.table = table
@@ -81,37 +81,37 @@ class ColumnColourDialog(ToolDialog):
         column = table.column(name)
         self.is_number = column.kind == NUMBER
         self.data_range = column.finite_range() if isinstance(column, NumberColumn) else None
-        rule = column.style.colour or ColourRule(mode=GRADIENT3 if self.is_number else CATEGORIES)
-        current = rule.mode  # a column without colours starts on the suggested mode
+        rule = column.style.color or ColorRule(mode=GRADIENT3 if self.is_number else CATEGORIES)
+        current = rule.mode  # a column without colors starts on the suggested mode
 
-        self.colours = colours = self.section("Colors")
+        self.colors = colors = self.section("Colors")
         self.mode = QComboBox()
         for key, title in MODES:
             if key in (GRADIENT, GRADIENT3) and not self.is_number:
                 continue
             self.mode.addItem(title, key)
         self.mode.setCurrentIndex(max(0, self.mode.findData(current)))
-        colours.row(
+        colors.row(
             "Color by",
             self.mode,
             "Gradients follow numbers (Number columns only); one color per value works for any "
             "column, and the same value always gets the same color.",
         )
-        self.low = ColourButton("Low", rule.low if rule.numeric else LOW)
-        self.mid = ColourButton("Middle", rule.mid if rule.numeric else MID)
-        self.high = ColourButton("High", rule.high if rule.numeric else HIGH)
+        self.low = ColorButton("Low", rule.low if rule.numeric else LOW)
+        self.mid = ColorButton("Middle", rule.mid if rule.numeric else MID)
+        self.high = ColorButton("High", rule.high if rule.numeric else HIGH)
         swatches = QWidget()
         row = QHBoxLayout(swatches)
         row.setContentsMargins(0, 0, 0, 0)
         for button in (self.low, self.mid, self.high):
             row.addWidget(button)
         row.addStretch(1)
-        self.swatches = colours.row("Colors", swatches, "Click a color to change it.")
+        self.swatches = colors.row("Colors", swatches, "Click a color to change it.")
         self.opacity = QSpinBox()
         self.opacity.setRange(10, 100)
         self.opacity.setSuffix(" %")
         self.opacity.setValue(round(rule.opacity * 100 / 255))
-        colours.row("Strength", self.opacity, "How strongly the color covers the cell.")
+        colors.row("Strength", self.opacity, "How strongly the color covers the cell.")
 
         self.range = self.section("Range")
         self.minimum = self._bound(rule.minimum, 0)
@@ -150,14 +150,14 @@ class ColumnColourDialog(ToolDialog):
         except ValueError:
             return float("nan")
 
-    def rule(self) -> ColourRule | None:
+    def rule(self) -> ColorRule | None:
         mode = self.chosen_mode()
         if mode == OFF:
             return None
         opacity = round(self.opacity.value() * 255 / 100)
         if mode == CATEGORIES:
-            return ColourRule(mode=CATEGORIES, opacity=opacity)
-        return ColourRule(
+            return ColorRule(mode=CATEGORIES, opacity=opacity)
+        return ColorRule(
             mode=mode,
             low=self.low.rgb,
             mid=self.mid.rgb,
@@ -174,8 +174,8 @@ class ColumnColourDialog(ToolDialog):
         numeric = mode in (GRADIENT, GRADIENT3)
         self.range.setVisible(numeric)
         self.range.set_row_visible(self.middle, mode == GRADIENT3)
-        self.colours.set_row_visible(self.swatches, numeric)
-        self.colours.set_row_visible(self.opacity, mode != OFF)
+        self.colors.set_row_visible(self.swatches, numeric)
+        self.colors.set_row_visible(self.opacity, mode != OFF)
         self.mid.setVisible(mode == GRADIENT3)
         super().refresh()
 
@@ -202,6 +202,6 @@ class ColumnColourDialog(ToolDialog):
 
     def run(self):
         column = self.table.column(self.name)
-        style = column.style.with_(colour=self.rule())
+        style = column.style.with_(color=self.rule())
         self.table.set_style(self.name, style, label=f"Color {self.name}")
         return None

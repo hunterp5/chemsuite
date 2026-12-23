@@ -22,7 +22,7 @@
 COMPOUNDS_2D_SDF is ``compounds_2d.sdf`` from github.com/CIPValidationSuite/ValidationSuite
 (Hanson, Mayfield, Vainio, Yerin, Musacchio and Redkin, J. Chem. Inf. Model. 2018, 58, 1755:
 300 structures with the labels the authors agreed). Each record is opened in the sketcher as a
-user would paste it (``convert.from_mol``: drawn coordinates and wedges kept), labelled by
+user would paste it (``convert.from_mol``: drawn coordinates and wedges kept), labeled by
 ``stereo.labels`` and compared with the suite's tetrahedral (R/S/r/s) and double-bond (E/Z)
 labels. Records whose stereo units include axial, helical or extended (allene) units, which
 the sketcher does not label, are counted separately. Results print as Markdown for
@@ -63,7 +63,7 @@ def ours(mol: Chem.Mol) -> dict[int, str]:
 
 
 def direct(mol: Chem.Mol) -> dict[int, str]:
-    """RDKit's new labeller on the suite's own molfile, without the sketcher."""
+    """RDKit's new labeler on the suite's own molfile, without the sketcher."""
     work = Chem.Mol(mol)
     rdCIPLabeler.AssignCIPLabels(work)
     out = {a.GetIdx(): a.GetProp("_CIPCode") for a in work.GetAtoms() if a.HasProp("_CIPCode")}
@@ -111,7 +111,7 @@ def main() -> None:
     print(f"{tested} records with only tetrahedral and E/Z units: {len(agree)} agree, "
           f"{len(differ)} differ. {len(skipped)} skipped, {unreadable} unreadable.\n")  # fmt: skip
     same_as_rdkit = sum(got == rdkit for *_, got, rdkit in differ)
-    print(f"Of the {len(differ)} that differ, {same_as_rdkit} give exactly what RDKit's labeller "
+    print(f"Of the {len(differ)} that differ, {same_as_rdkit} give exactly what RDKit's labeler "
           "gives on the suite's own molfile.\n")  # fmt: skip
     if differ:
         print("| Record | Suite (atom + label) | Sketcher | RDKit on the suite molfile |")

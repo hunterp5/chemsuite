@@ -26,7 +26,7 @@ from rdkit.Chem import Crippen
 from chemsuite.apps.table.descriptors import medchem
 from chemsuite.apps.table.descriptors.catalog import CATALOG, GROUPS, PKA_KEYS, in_group
 from chemsuite.apps.table.descriptors.compute import compute_chunk, compute_descriptors
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.mols import parse_structure
 
 ASPIRIN = "CC(=O)Oc1ccccc1C(=O)O"
@@ -61,8 +61,8 @@ def test_moe_type_vsa_descriptors_match_rdkit_by_name() -> None:
 @pytest.fixture
 def pka():
     """chemsuite pKa's place taken by a stub with textbook sites."""
-    from chemsuite.chem.ionisation import profile
-    from tests.chem.ionisation.test_profile import SmilesStub
+    from chemsuite.chem.ionization import profile
+    from tests.chem.ionization.test_profile import SmilesStub
 
     profile.use(SmilesStub())
     yield
@@ -199,7 +199,7 @@ def test_chunks_progress_and_cancel() -> None:
     assert seen == [(10, 25), (20, 25), (25, 25)]
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         compute_descriptors(cells, ["MolWt"], chunk_rows=10, cancel=token)
 
 
@@ -210,14 +210,14 @@ def test_cancel_keeps_the_rows_already_done() -> None:
         if done >= 20:
             token.cancel()
 
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         compute_descriptors(["CCO"] * 50, ["MolWt", "SMILES"], chunk_rows=10,
                             progress=progress, cancel=token)  # fmt: skip
     partial = stopped.value.partial
     assert len(partial["MolWt"]) == len(partial["SMILES"]) == 20
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         compute_descriptors(["CCO"] * 5, ["MolWt"], cancel=token)
     assert stopped.value.partial is None  # nothing finished
 

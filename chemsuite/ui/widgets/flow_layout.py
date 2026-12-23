@@ -108,7 +108,7 @@ class FlowRow(QWidget):
         line: list[tuple[QWidget, QSize]] = []
 
         def place_line() -> None:
-            # Centre each widget vertically on its line, so labels and fields line up.
+            # Center each widget vertically on its line, so labels and fields line up.
             if apply:
                 left = 0
                 for widget, size in line:

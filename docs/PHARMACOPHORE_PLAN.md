@@ -178,7 +178,7 @@ the speed of RDKit's Pharm3D; apo-pocket methods; Pharmit's exclusion-sphere JSO
 | A ligand as an RDKit molecule with bond orders and `uid` back-mapping | `chem/ligands.to_mol()` |
 | Rigid fit and RMSD | `superpose/kabsch.py` (`fit`, `best_fit`, `rmsd`); the numba kernel style of `apps/viewer/align/kernels.py` |
 | Conformers | `chem/conformers/defaults.default_settings()` — never invent settings |
-| Charged state at a pH | `chemsuite/chem/ionisation` |
+| Charged state at a pH | `chemsuite/chem/ionization` |
 | State kept with the document | `apps/viewer/workspace/poses.py` beside `workspace.py`'s optional `capture()` keys, and `workspace/file.py::remap` |
 | Drawing | `ui/view.py::set_mesh(..., transparent=True)` (the `blend` pass exists; no new shader), `look/mesh.py` (`join`, `look`, `dashes`), `ui/overlay.py` with `chem/molview/camera.Camera.project` for labels |
 | Panel, menu, dialog | `ui/poses.py` (`ToolPanel`), `ui/menubar.py` command keys, `apps/viewer/commands/dock/dock_dialog.py` on `ui/widgets/dialogs/kit.py` |
@@ -214,7 +214,7 @@ that read a protein structure — stayed behind.)
   optional, disabled, provenance), `Exclusion` (centre, radius), `Hypothesis` (name, features,
   exclusions, how it was made, what it came from), versioned `to_json`/`from_json`.
 - `data/features.json` and `perceive.py`: SMARTS perception for a ligand or a conformer, with
-  charged groups from `chemsuite/chem/ionisation` where a pH decides them.
+  charged groups from `chemsuite/chem/ionization` where a pH decides them.
 - `receptor.py`: a hypothesis from a complex. Each interaction `find()` reports becomes a feature
   on the **ligand** side — hydrogen bond → D or A with its direction, salt bridge → P or N,
   π-stacking and cation–π → R with the ring normal, hydrophobic contact → H, halogen bond → XB

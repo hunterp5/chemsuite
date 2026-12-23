@@ -42,7 +42,7 @@ DIRECTIONS = {
     Qt.Key.Key_Up: (0.0, 1.0),
     Qt.Key.Key_Down: (0.0, -1.0),
 }
-#: Alt with an arrow key turns the selection by this many degrees, anticlockwise first.
+#: Alt with an arrow key turns the selection by this many degrees, counterclockwise first.
 TURNS = {
     Qt.Key.Key_Up: 15.0,
     Qt.Key.Key_Down: -15.0,
@@ -139,7 +139,7 @@ def _travel(canvas: SketchCanvas, way: tuple[float, float], shift: bool, alt: bo
         other = hotkeys.next_fragment(sketch, atom, *way) if shift else None
         found = None if other is None else ("atom", other)
     else:
-        move = hotkeys.neighbour if shift else hotkeys.step
+        move = hotkeys.neighbor if shift else hotkeys.step
         found = move(sketch, hover.kind, hover.id, *way)
     if found is not None:
         pin(canvas, *found)

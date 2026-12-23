@@ -163,7 +163,7 @@ def test_stopping_waits_for_the_running_step(window, qtbot, monkeypatch) -> None
     assert len(step.outputs) == 4
 
 
-def test_cancelling_the_name_goes_on_recording(window, qtbot, monkeypatch) -> None:
+def test_canceling_the_name_goes_on_recording(window, qtbot, monkeypatch) -> None:
     show(window, a_table())
     window.macros.toggle_recording()
     formula(window, qtbot, "pIC50 * 2", "Double")

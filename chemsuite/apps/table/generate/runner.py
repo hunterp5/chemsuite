@@ -25,8 +25,8 @@ Two things here are not the retrosynthesis worker's shape, and both were measure
 - **A cancel is a stop, not a kill.** The request is sent ``stoppable=True``, so
   :mod:`chemsuite.core.jobs.lines` asks the worker to stop and the worker SIGTERMs REINVENT, which
   writes its checkpoint (phase 0 §5). Whatever rows reached the CSV are read and carried on the
-  :class:`~chemsuite.core.jobs.Cancelled`, but for a *sampling* run that is nothing: REINVENT
-  opens its output file only once the run has finished (``run_sampling.py``), as a cancelled real
+  :class:`~chemsuite.core.jobs.Canceled`, but for a *sampling* run that is nothing: REINVENT
+  opens its output file only once the run has finished (``run_sampling.py``), as a canceled real
   run confirmed on 2026-12-01. The read stays because the staged-learning runs of phase 3 do
   grow their CSV as they go, and so the dialog does not promise what it cannot keep.
 - **Success is the exit code and a readable CSV**, never the absence of ``ERROR`` in the log:
@@ -40,7 +40,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from chemsuite.core.jobs import Cancelled, CancelToken, Progress
+from chemsuite.core.jobs import Canceled, CancelToken, Progress
 from chemsuite.core.jobs.lines import LineWorker, WarmWorkers, WorkerError, child_environment
 
 from . import worker as worker_script
@@ -200,8 +200,8 @@ def sample(
 ) -> Generated:
     """Generate molecules into *folder*, and read them back.
 
-    Raises :class:`~chemsuite.core.jobs.Cancelled` carrying whatever rows reached the CSV, so a
-    cancelled run still opens what it sampled.
+    Raises :class:`~chemsuite.core.jobs.Canceled` carrying whatever rows reached the CSV, so a
+    canceled run still opens what it sampled.
     """
     generator = generator_for(options.generator)
     folder.mkdir(parents=True, exist_ok=True)
@@ -226,9 +226,9 @@ def sample(
             cancel,
             messages,
         )
-    except Cancelled:
+    except Canceled:
         worker.close()
-        raise Cancelled(read_csv(output, generator, drop_input=options.drop_input)) from None
+        raise Canceled(read_csv(output, generator, drop_input=options.drop_input)) from None
     finally:
         if not reuse:
             worker.close()
@@ -263,7 +263,7 @@ def learn(
     (:mod:`chemsuite.apps.table.generate.constraints`); *inception* is the molecules the agent is
     seeded with, written only when ``options.inception`` asks for a memory to hold them. *steps* is
     called with each step REINVENT reports, which is what draws the pane's curve. A
-    cancel raises :class:`~chemsuite.core.jobs.Cancelled` carrying the molecules of every step
+    cancel raises :class:`~chemsuite.core.jobs.Canceled` carrying the molecules of every step
     that finished — unlike sampling, a stopped campaign keeps both those and its checkpoint
     (``docs/generate/phase0.md`` §5), so the dialog runs this with ``keep_partial=True``.
     """
@@ -311,9 +311,9 @@ def learn(
             cancel,
             line,
         )
-    except Cancelled:
+    except Canceled:
         worker.close()
-        raise Cancelled(read_learned(output, limit=options.limit)) from None
+        raise Canceled(read_learned(output, limit=options.limit)) from None
     finally:
         if not reuse:
             worker.close()
@@ -366,7 +366,7 @@ def tune(
     kept, not the last one: the last epoch of a fine-tune is usually the most overfitted. Every
     other checkpoint is deleted, because each is the size of the prior.
 
-    A cancel raises :class:`~chemsuite.core.jobs.Cancelled` carrying whatever checkpoint had been
+    A cancel raises :class:`~chemsuite.core.jobs.Canceled` carrying whatever checkpoint had been
     written, since a half-trained model is still a model.
     """
     folder.mkdir(parents=True, exist_ok=True)
@@ -402,9 +402,9 @@ def tune(
             cancel,
             line,
         )
-    except Cancelled:
+    except Canceled:
         worker.close()
-        raise Cancelled(_tuned(folder, seen, len(training), len(held))) from None
+        raise Canceled(_tuned(folder, seen, len(training), len(held))) from None
     finally:
         if not reuse:
             worker.close()

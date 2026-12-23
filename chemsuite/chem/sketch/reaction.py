@@ -21,7 +21,7 @@
 
 1. Fragments are grouped between the plus signs and the arrow. So fragments with no plus
    between them form one component, such as a salt.
-2. A component is a reactant when its centre is on the arrow's starting side, otherwise a
+2. A component is a reactant when its center is on the arrow's starting side, otherwise a
    product.
 
 Ketcher measures along x and assumes a left-to-right arrow. Here positions are measured along
@@ -30,7 +30,7 @@ drawn the other way or vertically. A **retrosynthetic** arrow points from the ta
 precursors, so its head side holds the reactants.
 
 **Extension: agents.** Ketcher saves anything drawn over the arrow as a product. Here a
-fragment whose centre lies along the arrow's span and off its line (above or below it) is an
+fragment whose center lies along the arrow's span and off its line (above or below it) is an
 **agent**, written between the ``>`` of reaction SMILES and as RXN agents.
 
 RDKit is the oracle for files: components are read by ``convert.to_mol`` from the drawing,
@@ -51,7 +51,7 @@ from chemsuite.core.reactions import kekule_reaction as _kekule
 from chemsuite.core.reactions import looks_like_reaction, needs_v3000
 from chemsuite.core.reactions import read_reaction as reaction_from_text
 
-#: How far off the arrow's line (in bond lengths) a fragment's centre must be to be an agent.
+#: How far off the arrow's line (in bond lengths) a fragment's center must be to be an agent.
 AGENT_OFFSET = 0.5
 #: Layout of a reaction that is read in, in bond lengths.
 GAP = 0.8  # between a component and a plus sign or the arrow
@@ -84,7 +84,7 @@ def _fragments(sketch: Sketch) -> list[list[int]]:
     return out
 
 
-def _centre(sketch: Sketch, atoms: list[int]) -> tuple[float, float]:
+def _center(sketch: Sketch, atoms: list[int]) -> tuple[float, float]:
     xs = [sketch.atoms[a].x for a in atoms]
     ys = [sketch.atoms[a].y for a in atoms]
     return ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
@@ -102,7 +102,7 @@ def components(sketch: Sketch) -> Components:
     """Reactant, agent and product components of a drawing with one arrow (see the module
     notes). Raises ReactionError without exactly one arrow."""
     arrow = the_arrow(sketch)
-    cx, cy = arrow.centre
+    cx, cy = arrow.center
     length = math.hypot(arrow.x1 - arrow.x0, arrow.y1 - arrow.y0)
     if length < 1e-6:
         raise ReactionError("The reaction arrow has no length.")
@@ -119,11 +119,11 @@ def components(sketch: Sketch) -> Components:
     out = Components()
     placed: list[tuple[float, list[int]]] = []
     for part in _fragments(sketch):
-        centre = _centre(sketch, part)
-        if abs(along(centre)) <= length / 2 and abs(across(centre)) > AGENT_OFFSET:
+        center = _center(sketch, part)
+        if abs(along(center)) <= length / 2 and abs(across(center)) > AGENT_OFFSET:
             out.agents.append(part)
         else:
-            placed.append((along(centre), part))
+            placed.append((along(center), part))
     barriers = sorted([along(p.pos) for p in sketch.pluses.values()] + [0.0])
     grouped: dict[int, list[int]] = {}
     for t, part in placed:
@@ -131,9 +131,9 @@ def components(sketch: Sketch) -> Components:
         grouped.setdefault(slot, []).extend(part)
     for slot in sorted(grouped):
         part = sorted(grouped[slot])
-        side = out.reactants if along(_centre(sketch, part)) < 0 else out.products
+        side = out.reactants if along(_center(sketch, part)) < 0 else out.products
         side.append(part)
-    out.agents.sort(key=lambda part: along(_centre(sketch, part)))
+    out.agents.sort(key=lambda part: along(_center(sketch, part)))
     return out
 
 
@@ -190,12 +190,12 @@ def _template_sketch(mol: Chem.Mol) -> Sketch:
             Chem.FastFindRings(mol)
         else:
             # Reaction templates are read without stereo perception. Read the template again
-            # as any molecule is read, so E/Z and centres are perceived the same way (RDKit's
-            # legacy AssignStereochemistry drops some bridged-ring centres, e.g. quinuclidine).
+            # as any molecule is read, so E/Z and centers are perceived the same way (RDKit's
+            # legacy AssignStereochemistry drops some bridged-ring centers, e.g. quinuclidine).
             again = Chem.MolFromSmiles(Chem.MolToSmiles(mol))
             if again is not None and again.GetNumAtoms() == mol.GetNumAtoms():
                 return convert.from_mol(again)
-        # not a molecule RDKit can sanitise: perceive what stereo it can from the template
+        # not a molecule RDKit can sanitize: perceive what stereo it can from the template
         Chem.AssignStereochemistry(mol, cleanIt=True, force=True)
     return convert.from_mol(mol)
 

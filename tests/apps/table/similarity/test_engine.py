@@ -28,7 +28,7 @@ from chemsuite.apps.table.analysis.fingerprints import (
 from chemsuite.apps.table.similarity import model as sm
 from chemsuite.apps.table.similarity.fusion import consensus, percentile_ranks, unit
 from chemsuite.apps.table.similarity.run import score_cells
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 CELLS = [
     "CC(=O)Nc1ccc(O)cc1", "CC(=O)Nc1ccc(OC)cc1", "CC(=O)Oc1ccccc1C(=O)O", "O=C(O)c1ccccc1O",
@@ -122,7 +122,7 @@ def test_an_unfused_cancel_keeps_the_finished_references(monkeypatch) -> None:
         if done > 500:  # in the second reference's half
             token.cancel()
 
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         score_cells(CELLS, [PARACETAMOL, ASPIRIN], sm.Search((sm.Method(),), fuse=sm.NONE),
                     progress=progress, cancel=token)  # fmt: skip
     partial = stopped.value.partial
@@ -183,7 +183,7 @@ def test_cancel_keeps_the_finished_rows(monkeypatch) -> None:
         if len(seen) == 1:
             token.cancel()
 
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         score_cells(CELLS, [PARACETAMOL], sm.Search((sm.Method(),)), progress=progress,
                     cancel=token)  # fmt: skip
     partial = stopped.value.partial
@@ -191,7 +191,7 @@ def test_cancel_keeps_the_finished_rows(monkeypatch) -> None:
 
 
 def _cancel_in_the_mcs(cells, references, search, monkeypatch, after: int = 2):
-    """Run *search* and cancel part way through its MCS stage; the Cancelled it raises."""
+    """Run *search* and cancel part way through its MCS stage; the Canceled it raises."""
     from chemsuite.apps.table.similarity import substructure
 
     monkeypatch.setitem(substructure.CHUNK_ROWS, sm.MCS, 1)
@@ -203,12 +203,12 @@ def _cancel_in_the_mcs(cells, references, search, monkeypatch, after: int = 2):
         if len(calls) == after:
             token.cancel()
 
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         score_cells(cells, references, search, progress=progress, cancel=token)
     return stopped.value
 
 
-def test_a_cancelled_expensive_method_keeps_its_scores_on_their_own_rows(monkeypatch) -> None:
+def test_a_canceled_expensive_method_keeps_its_scores_on_their_own_rows(monkeypatch) -> None:
     # the two rows the fingerprint ranks best are the last two, not the first
     cells = ["c1ccccc1", "CCO", "CCCCN", "CC(=O)Oc1ccccc1C(=O)O", "O=C(O)c1ccccc1O"]
     aspirin = sm.Reference(Chem.MolFromSmiles(cells[3]), "aspirin")
@@ -224,7 +224,7 @@ def test_a_cancelled_expensive_method_keeps_its_scores_on_their_own_rows(monkeyp
     assert mcs[3] == pytest.approx(whole.columns["MCS Tanimoto"][3])
 
 
-def test_a_cancelled_expensive_method_keeps_every_row_without_a_prefilter(monkeypatch) -> None:
+def test_a_canceled_expensive_method_keeps_every_row_without_a_prefilter(monkeypatch) -> None:
     search = sm.Search((sm.Method(), sm.Method(kind=sm.MCS)))  # the default prefilter: 500 > 8
     whole = score_cells(CELLS, [PARACETAMOL], search)
     partial = _cancel_in_the_mcs(CELLS, [PARACETAMOL], search, monkeypatch).partial
@@ -238,7 +238,7 @@ def test_a_cancelled_expensive_method_keeps_every_row_without_a_prefilter(monkey
     assert np.allclose(mcs[scored], whole.columns["MCS Tanimoto"][scored])
 
 
-def test_a_cancelled_cheap_method_keeps_its_first_rows(monkeypatch) -> None:
+def test_a_canceled_cheap_method_keeps_its_first_rows(monkeypatch) -> None:
     from chemsuite.apps.table.analysis import fingerprints as module
 
     monkeypatch.setattr(module, "TILE_ROWS", 3)
@@ -250,7 +250,7 @@ def test_a_cancelled_cheap_method_keeps_its_first_rows(monkeypatch) -> None:
         if len(calls) == 1:
             token.cancel()
 
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         score_cells(CELLS, [PARACETAMOL], sm.Search((sm.Method(), sm.Method(kind=sm.MCS)),),
                     progress=progress, cancel=token)  # fmt: skip
     partial = stopped.value.partial

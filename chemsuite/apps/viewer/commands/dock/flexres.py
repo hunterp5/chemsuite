@@ -77,7 +77,7 @@ def from_mask(s: Structure, mask: np.ndarray) -> list[int]:
 
 
 def near_box(s: Structure, box: Box, within: float = NEAR, model: int = 0) -> list[int]:
-    """The side chains reaching into *box* (grown by *within* Å), nearest its centre first.
+    """The side chains reaching into *box* (grown by *within* Å), nearest its center first.
 
     A residue counts when any of its side-chain atoms is inside, which is what makes a
     gatekeeper flexible without having to name it.
@@ -86,8 +86,8 @@ def near_box(s: Structure, box: Box, within: float = NEAR, model: int = 0) -> li
     if not side.any():
         return []
     xyz = s.xyz(model)
-    centre, half = np.asarray(box.centre, float), np.asarray(box.size, float) / 2.0 + within
-    inside = side & np.all(np.abs(xyz - centre) <= half, axis=1)
+    center, half = np.asarray(box.center, float), np.asarray(box.size, float) / 2.0 + within
+    inside = side & np.all(np.abs(xyz - center) <= half, axis=1)
     if not inside.any():
         return []
     residues = np.unique(s.residue_of[inside])
@@ -96,7 +96,7 @@ def near_box(s: Structure, box: Box, within: float = NEAR, model: int = 0) -> li
         if not can_turn(s, int(residue)):
             continue
         atoms = inside & (s.residue_of == residue)
-        away = float(np.min(np.linalg.norm(xyz[atoms] - centre, axis=1)))
+        away = float(np.min(np.linalg.norm(xyz[atoms] - center, axis=1)))
         far.append((away, int(residue)))
     return [residue for _away, residue in sorted(far)]
 

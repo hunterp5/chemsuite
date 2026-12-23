@@ -23,13 +23,13 @@ general style advice.
      line budget (`tests/test_architecture.py`);
    - dialogs and panels have no helper text: explanations go in tooltips, and the only text
      shown is a ⚠ problem that blocks running;
-   - per-row tools keep finished rows on cancel (`Cancelled(partial)`, `keep_partial=True`);
+   - per-row tools keep finished rows on cancel (`Canceled(partial)`, `keep_partial=True`);
    - new window or panel state is saved with the document (`tool_id`, `state()`, `restore`);
-   - a behaviour change updates `docs/USER_GUIDE.md` in the same commit, and its claims match
+   - a behavior change updates `docs/USER_GUIDE.md` in the same commit, and its claims match
      the code;
    - a fix comes with a test that fails without it.
 4. Check the logic: edge cases (empty tables, blank or invalid structures, NaN values,
-   filtered rows, cancelled jobs), thread safety of job callbacks (results land on the GUI
+   filtered rows, canceled jobs), thread safety of job callbacks (results land on the GUI
    thread), and stale results from an older job.
 5. Run the cheap checks and include the results: `ruff check <touched paths>`, and
    `python -m pytest tests/test_architecture.py tests/test_import_boundaries.py -q` with the

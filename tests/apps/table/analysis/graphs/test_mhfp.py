@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""MHFP6 values and the neighbours TMAP finds with them."""
+"""MHFP6 values and the neighbors TMAP finds with them."""
 
 from __future__ import annotations
 
@@ -32,7 +32,7 @@ from chemsuite.apps.table.analysis.graphs.mhfp import (
     compute_mhfp,
 )
 from chemsuite.apps.table.analysis.graphs.tmap import tmap
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 PAIRS = [
     ("c1ccccc1O", "c1ccccc1N"),
@@ -65,18 +65,18 @@ def test_blank_and_invalid_cells_are_not_valid_and_values_repeat() -> None:
     assert not first.hashes[1:4].any()
 
 
-def test_cancelling_stops_the_encoding() -> None:
+def test_canceling_stops_the_encoding() -> None:
     token = CancelToken()
     token.cancel()
-    with pytest.raises(Cancelled):
+    with pytest.raises(Canceled):
         compute_mhfp(["CCO"] * 10, cancel=token)
 
 
 def clustered(n: int, perms: int = 256, clusters: int = 30, seed: int = 0) -> MinHashes:
-    """MinHash rows in families: each a random centre with some values redrawn."""
+    """MinHash rows in families: each a random center with some values redrawn."""
     rng = np.random.default_rng(seed)
-    centres = rng.integers(0, 2**32, (clusters, perms), dtype=np.uint32)
-    rows = centres[rng.integers(0, clusters, n)]
+    centers = rng.integers(0, 2**32, (clusters, perms), dtype=np.uint32)
+    rows = centers[rng.integers(0, clusters, n)]
     redrawn = rng.random(rows.shape) < rng.uniform(0.1, 0.6, (n, 1))
     rows = np.where(redrawn, rng.integers(0, 2**32, rows.shape, dtype=np.uint32), rows)
     return MinHashes(rows, np.ones(n, bool))
@@ -88,7 +88,7 @@ def brute(values: MinHashes) -> np.ndarray:
     return sim
 
 
-def test_mhfp_neighbours_find_most_of_the_exact_ones() -> None:
+def test_mhfp_neighbors_find_most_of_the_exact_ones() -> None:
     values = clustered(2000)
     index, sim = knn(values, 10)
     exact = np.sort(brute(values), axis=1)[:, ::-1][:, :10]
@@ -98,7 +98,7 @@ def test_mhfp_neighbours_find_most_of_the_exact_ones() -> None:
     assert np.allclose(found, sim)  # the similarities reported are the agreements
 
 
-def test_a_few_mhfp_rows_get_their_exact_neighbours() -> None:
+def test_a_few_mhfp_rows_get_their_exact_neighbors() -> None:
     values = clustered(12, clusters=3)
     values = MinHashes(values.hashes, np.r_[np.ones(11, bool), False])
     index, sim = knn(values, 3)

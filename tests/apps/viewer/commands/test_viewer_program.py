@@ -138,7 +138,7 @@ def test_open_recent_lists_what_was_opened_and_saved(host, qtbot, tmp_path, monk
     qtbot.waitUntil(lambda: bool(host.store.assets), timeout=20_000)
     monkeypatch.setattr(ask, "save_changes", lambda *_a: ask.DISCARD)
     monkeypatch.setattr(session_files, "_ask_how", lambda *_a: None)
-    shown()[1].trigger()  # the session, then cancelled: the list stays as it was
+    shown()[1].trigger()  # the session, then canceled: the list stays as it was
     settled(host, qtbot)
     assert [a.text() for a in shown()][:2] == ["1atp.cif.gz", "a && b.cspx"]
     monkeypatch.setattr(session_files, "_ask_how", lambda *_a: session_files.REPLACE)

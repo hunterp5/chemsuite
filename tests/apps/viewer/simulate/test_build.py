@@ -182,7 +182,7 @@ def test_what_no_template_covers_blocks_the_build(kinase, egfr, crambin) -> None
 
 def test_two_atoms_on_top_of_each_other_block(kinase) -> None:
     """Two ions fully on one site (Prepare keeps one of two only when they share it): the
-    minimiser would meet an infinite force and give NaN coordinates (6H1M)."""
+    minimizer would meet an infinite force and give NaN coordinates (6H1M)."""
     s = kinase.structure
     first, second = (s.atoms_of(_residue(s, label)).start for label in ("E/MN 351", "E/MN 352"))
     coords = s.coords.copy()

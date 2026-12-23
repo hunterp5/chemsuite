@@ -117,11 +117,11 @@ def solvate(request):
     # one Quantity wrapping the list, not a list of Quantities: Modeller converts the whole
     # thing with value_in_unit, and a list of Quantities leaves its radius a Quantity too
     start = [_vec3(flat, i) for i in range(n)] * unit.angstrom
-    modeller = app.Modeller(topology, start)
+    modeler = app.Modeller(topology, start)
     box = wanted.get("box")
     vectors = request.get("vectors")
     if vectors:  # the box chemsuite sized (S6): any shape, padded or by its edges
-        modeller.addSolvent(
+        modeler.addSolvent(
             forcefield, model=water,
             boxVectors=tuple(_vec(vectors[3 * k: 3 * k + 3]) for k in range(3)) * unit.angstrom,
             positiveIon=wanted["positive"], negativeIon=wanted["negative"],
@@ -129,7 +129,7 @@ def solvate(request):
             neutralize=bool(wanted["neutralize"]), residueTemplates=templates,
         )
     elif box:
-        modeller.addSolvent(
+        modeler.addSolvent(
             forcefield, model=water,
             boxSize=_vec(box) * unit.angstrom,
             positiveIon=wanted["positive"], negativeIon=wanted["negative"],
@@ -139,7 +139,7 @@ def solvate(request):
     elif wanted["shape"] not in ("cube", "dodecahedron", "octahedron"):  # OpenMM's own shapes
         raise ValueError(f"a {wanted['shape']} box is solvated only in the vectors sent with it")
     else:
-        modeller.addSolvent(
+        modeler.addSolvent(
             forcefield, model=water,
             padding=float(wanted["padding"]) * unit.angstrom,
             boxShape=wanted["shape"],
@@ -147,7 +147,7 @@ def solvate(request):
             ionicStrength=float(wanted["ionic_strength"]) * unit.molar,
             neutralize=bool(wanted["neutralize"]), residueTemplates=templates,
         )
-    return _solvated(spec, modeller, n)
+    return _solvated(spec, modeler, n)
 
 
 def _vec3(flat, i):
@@ -162,14 +162,14 @@ def _vec(three):
     return Vec3(float(three[0]), float(three[1]), float(three[2]))
 
 
-def _solvated(spec, modeller, before):
+def _solvated(spec, modeler, before):
     """The solvated system as a spec, built from *spec* and what the Modeller now holds.
     ``addSolvent`` rebuilds the topology with the original atoms first, in their own order, so
     everything from *before* on is new."""
     from openmm import unit
 
-    topology = modeller.topology
-    positions = modeller.positions.value_in_unit(unit.angstrom)
+    topology = modeler.topology
+    positions = modeler.positions.value_in_unit(unit.angstrom)
     atoms = list(topology.atoms())
     if len(atoms) < before:
         raise ValueError("solvation lost atoms")
@@ -585,7 +585,7 @@ class _Dynamics:
 
 
 def _largest_force(state):
-    """The largest force on any atom (kJ/mol/nm). A minimised system's is under about 1e4; an
+    """The largest force on any atom (kJ/mol/nm). A minimized system's is under about 1e4; an
     atom held by a restraint inside a clash shows up here before the run turns to NaN."""
     from openmm import unit
 
@@ -605,7 +605,7 @@ def _drift(energies):
 
 
 def _degrees_of_freedom(system):
-    """Three per particle with mass, less the constraints, less three for the centre of mass
+    """Three per particle with mass, less the constraints, less three for the center of mass
     when it is removed — the figure the kinetic energy is turned into a temperature with."""
     import openmm
 

@@ -291,6 +291,6 @@ def color_by(
         chosen = residues[grade == g]
         if len(chosen):
             session.select({protein: np.isin(s.residue_of, chosen) & shown.active}, SET)
-            session.colour(rgb)
+            session.color(rgb)
     session.select(was, SET)
     return len(residues)

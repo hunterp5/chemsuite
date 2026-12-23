@@ -25,7 +25,7 @@ from chemsuite.chem.sketch import convert, stereo, valence
 from chemsuite.chem.sketch.edits import History
 
 
-def labelled(smiles: str):
+def labeled(smiles: str):
     sketch = convert.from_text(smiles)
     found = stereo.labels(sketch)
     mol = convert.to_rdkit(sketch)
@@ -60,7 +60,7 @@ def test_reference_labels(name, smiles, atoms, bonds):
     assert convert.to_smiles(sketch) == Chem.MolToSmiles(Chem.MolFromSmiles(smiles))
 
 
-def test_undefined_centres_and_bonds_are_reported():
+def test_undefined_centers_and_bonds_are_reported():
     found = stereo.labels(convert.from_text("CC(N)C=CC"))
     assert len(found.undefined_atoms) == 1 and not found.atoms
     # SMILES gives no E/Z here, so the layout does not invent one: the bond is "either"
@@ -75,33 +75,33 @@ def apply(sketch, fn):
     return history.sketch, problem
 
 
-def test_invert_a_centre_swaps_its_wedges():
+def test_invert_a_center_swaps_its_wedges():
     sketch = convert.from_text("C[C@@H](C(=O)O)N")  # S
-    centre = next(iter(stereo.labels(sketch).atoms))
-    done, problem = apply(sketch, lambda ch: stereo.set_centre(ch, centre, "R"))
+    center = next(iter(stereo.labels(sketch).atoms))
+    done, problem = apply(sketch, lambda ch: stereo.set_center(ch, center, "R"))
     assert problem == ""
-    assert stereo.labels(done).atoms == {centre: "R"}
+    assert stereo.labels(done).atoms == {center: "R"}
     assert convert.to_smiles(done) == Chem.MolToSmiles(Chem.MolFromSmiles("C[C@H](C(=O)O)N"))
 
 
 @pytest.mark.parametrize("want", ["R", "S"])
-def test_define_an_undefined_centre(want):
+def test_define_an_undefined_center(want):
     sketch = convert.from_text("CC(N)C(=O)O")
-    centre = next(iter(stereo.labels(sketch).undefined_atoms))
-    done, problem = apply(sketch, lambda ch: stereo.set_centre(ch, centre, want))
+    center = next(iter(stereo.labels(sketch).undefined_atoms))
+    done, problem = apply(sketch, lambda ch: stereo.set_center(ch, center, want))
     assert problem == ""
-    assert stereo.labels(done).atoms == {centre: want}
+    assert stereo.labels(done).atoms == {center: want}
     assert sum(1 for b in done.bonds.values() if b.stereo.name in ("WEDGE", "HASH")) == 1
 
 
-def test_not_a_centre():
+def test_not_a_center():
     sketch = convert.from_text("CCO")
     first = convert.atom_order(sketch)[0]
-    _, problem = apply(sketch, lambda ch: stereo.set_centre(ch, first, "R"))
-    assert "not a stereocentre" in problem
+    _, problem = apply(sketch, lambda ch: stereo.set_center(ch, first, "R"))
+    assert "not a stereocenter" in problem
 
 
-def test_switch_e_and_z_keeps_centres():
+def test_switch_e_and_z_keeps_centers():
     smiles = "C/C=C/[C@H](O)CC"
     sketch = convert.from_text(smiles)
     before = stereo.labels(sketch)
@@ -140,13 +140,13 @@ def test_show_and_hide_hydrogens_round_trip():
 
 def test_hydrogen_on_a_wedge_is_kept():
     sketch = convert.from_text("CC(N)C(=O)O")
-    centre = next(iter(stereo.labels(sketch).undefined_atoms))
+    center = next(iter(stereo.labels(sketch).undefined_atoms))
     report = valence.check(sketch)
-    drawn, _ = apply(sketch, lambda ch: stereo.show_hydrogens(ch, [centre], report.hydrogens))
-    wedged, problem = apply(drawn, lambda ch: stereo.set_centre(ch, centre, "S"))
+    drawn, _ = apply(sketch, lambda ch: stereo.show_hydrogens(ch, [center], report.hydrogens))
+    wedged, problem = apply(drawn, lambda ch: stereo.set_center(ch, center, "S"))
     assert problem == ""
     h_bond = next(b for b in wedged.bonds.values() if b.stereo.name != "NONE")
     assert wedged.atoms[h_bond.end].symbol == "H"  # the wedge went on the hydrogen
-    done, (removed, kept) = apply(wedged, lambda ch: stereo.hide_hydrogens(ch, [centre]))
+    done, (removed, kept) = apply(wedged, lambda ch: stereo.hide_hydrogens(ch, [center]))
     assert (removed, kept) == (0, 1)
-    assert stereo.labels(done).atoms == {centre: "S"}
+    assert stereo.labels(done).atoms == {center: "S"}

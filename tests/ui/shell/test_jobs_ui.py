@@ -135,13 +135,13 @@ def test_jobs_window_controls(window, qtbot) -> None:
     assert window._runner.queued_jobs == [third, second]
     jobs.select(second)
     jobs.cancel_button.click()
-    assert second.state == "cancelled"
+    assert second.state == "canceled"
     release.set()
     qtbot.waitUntil(lambda: not third.running, timeout=5000)
     jobs.refresh()
     assert {jobs.table.item(r, 2).text() for r in range(jobs.table.rowCount())} == {
         "Done",
-        "Cancelled",
+        "Canceled",
     }
     window._runner.clear_finished()
     assert jobs.table.rowCount() == 0
@@ -160,12 +160,12 @@ def test_close_asks_about_running_jobs(window, qtbot, monkeypatch) -> None:
     monkeypatch.setattr(ask, "save_changes", lambda *a: ask.DISCARD)
     window.close()
     qtbot.waitUntil(lambda: not job.running, timeout=5000)
-    assert job.state == "cancelled"
+    assert job.state == "canceled"
     release.set()
 
 
 def test_background_work_never_holds_up_closing(window, qtbot, monkeypatch) -> None:
-    """Work a panel makes ahead (the Structure Viewer's 3D) is cancelled without asking."""
+    """Work a panel makes ahead (the Structure Viewer's 3D) is canceled without asking."""
     ctx = ToolContext(window)
     work, release = _gate()
     job = ctx.run("Make 3D structures", work, lambda r: None, background=True)
@@ -179,12 +179,12 @@ def test_background_work_never_holds_up_closing(window, qtbot, monkeypatch) -> N
     )
     assert window.close()
     qtbot.waitUntil(lambda: not job.running, timeout=5000)
-    assert job.state == "cancelled"
+    assert job.state == "canceled"
     release.set()
 
 
-def test_cancel_shows_cancelling_then_keeps_partial_results(window, qtbot) -> None:
-    from chemsuite.core.jobs import Cancelled
+def test_cancel_shows_canceling_then_keeps_partial_results(window, qtbot) -> None:
+    from chemsuite.core.jobs import Canceled
 
     ctx = ToolContext(window)
     started = threading.Event()
@@ -193,8 +193,8 @@ def test_cancel_shows_cancelling_then_keeps_partial_results(window, qtbot) -> No
         started.set()
         rows = []
         for i in range(1000):
-            if job.cancel_token.cancelled:
-                raise Cancelled(partial=rows)
+            if job.cancel_token.canceled:
+                raise Canceled(partial=rows)
             rows.append(i)
             threading.Event().wait(0.01)
         return rows
@@ -209,29 +209,29 @@ def test_cancel_shows_cancelling_then_keeps_partial_results(window, qtbot) -> No
     assert job.counted  # per-row work counts its rows by default
     qtbot.waitUntil(lambda: job.state == RUNNING and started.is_set(), timeout=5000)
     job.cancel()
-    assert window.jobs_indicator.button.text().startswith("Cancelling generating conformers")
+    assert window.jobs_indicator.button.text().startswith("Canceling generating conformers")
     qtbot.waitUntil(lambda: not job.running, timeout=5000)
     assert len(applied) == 1 and 0 < len(applied[0]) < 1000
-    assert job.summary.startswith("Cancelled, partial results kept: Wrote")
+    assert job.summary.startswith("Canceled, partial results kept: Wrote")
     assert "partial results kept" in window.statusBar().currentMessage()
 
 
 def test_cancel_without_keep_partial_discards(window, qtbot) -> None:
-    from chemsuite.core.jobs import Cancelled
+    from chemsuite.core.jobs import Canceled
 
     ctx = ToolContext(window)
 
     def work(job):
-        while not job.cancel_token.cancelled:
+        while not job.cancel_token.canceled:
             threading.Event().wait(0.01)
-        raise Cancelled(partial=[1, 2])
+        raise Canceled(partial=[1, 2])
 
     applied: list = []
     job = ctx.run("Clustering…", work, applied.append)
     qtbot.waitUntil(lambda: job.state == RUNNING, timeout=5000)
     job.cancel()
     qtbot.waitUntil(lambda: not job.running, timeout=5000)
-    assert applied == [] and window.statusBar().currentMessage() == "Cancelled: Clustering"
+    assert applied == [] and window.statusBar().currentMessage() == "Canceled: Clustering"
 
 
 def test_jobs_window_removes_ended_jobs_one_by_one(window, qtbot) -> None:
@@ -249,7 +249,7 @@ def test_jobs_window_removes_ended_jobs_one_by_one(window, qtbot) -> None:
         jobs.remove_button.click()
         assert first not in window._runner.jobs and second in window._runner.jobs
         jobs.select(running)
-        assert not jobs.remove_button.isEnabled()  # a running job is cancelled, not removed
+        assert not jobs.remove_button.isEnabled()  # a running job is canceled, not removed
         assert jobs.remove_selected() == 0 and running in window._runner.jobs
         jobs.table.selectAll()  # several at once: only the ended ones go
         assert jobs.remove_selected() == 1

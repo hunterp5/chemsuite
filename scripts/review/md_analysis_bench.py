@@ -178,10 +178,10 @@ def compare(out: Path) -> dict:
                 measure("rmsf", ca, ca, per="atom")]  # fmt: skip
     resolved = [engine.resolve(s, m, active) for m in measures]
     start = time.perf_counter()
-    got = engine.analyse(s, frames, 10.0, resolved)
+    got = engine.analyze(s, frames, 10.0, resolved)
     every = time.perf_counter() - start
     start = time.perf_counter()
-    engine.analyse(s, frames, 10.0, [resolved[4]] * 10)
+    engine.analyze(s, frames, 10.0, [resolved[4]] * 10)
     distances = time.perf_counter() - start
 
     where = out.resolve().as_posix()
@@ -452,15 +452,15 @@ def several_runs(s, frames, active, median) -> dict:
 
     def alone() -> None:
         for part in runs:
-            engine.analyse(s, part, 10.0, measures)
+            engine.analyze(s, part, 10.0, measures)
 
     def together() -> None:
         for part in runs:
-            engine.analyse(s, part, 10.0, measures, joint=False)
+            engine.analyze(s, part, 10.0, measures, joint=False)
         engine.ensemble(s, runs, measures)
 
     joint, _ = engine.ensemble(s, runs, measures)
-    whole = engine.analyse(s, frames, 10.0, measures).components[0]
+    whole = engine.analyze(s, frames, 10.0, measures).components[0]
     return {
         "seconds_two_halves_alone": median(alone),
         "seconds_two_halves_together": median(together),

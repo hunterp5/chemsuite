@@ -32,7 +32,7 @@ from rdkit import Chem, rdBase
 from rdkit.Chem import AllChem, rdDistGeom, rdMolAlign
 
 from chemsuite.chem.conformers.energies import annotate
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 from chemsuite.core.jobs.parallel import ordered_map
 from chemsuite.core.mols import mol_from_blob, mol_from_text, mol_to_blob, smiles_of
 
@@ -104,7 +104,7 @@ def _embed(mol: Chem.Mol, settings: ConformerSettings, random_coords: bool) -> l
 
 
 def _optimize(mol: Chem.Mol, settings: ConformerSettings) -> tuple[list[float], str]:
-    """Optimise every conformer in place; ``(energies, force field name)``."""
+    """Optimize every conformer in place; ``(energies, force field name)``."""
     if settings.optimize is None:
         return [np.nan] * mol.GetNumConformers(), ""
     if settings.optimize == "mmff" and AllChem.MMFFHasAllMoleculeParams(mol):
@@ -246,7 +246,7 @@ def generate_conformers(
 ) -> ConformerBatch:
     """Conformers for every cell, in order.
 
-    If *cancel* is set, raises :class:`Cancelled` whose ``partial`` is the batch for the cells
+    If *cancel* is set, raises :class:`Canceled` whose ``partial`` is the batch for the cells
     finished so far (the first ``len(batch.blobs)`` cells), or None if none were.
     """
     settings = settings or ConformerSettings()
@@ -265,8 +265,8 @@ def generate_conformers(
         for part in ordered_map(generate_chunk, chunks, executor, cancel=cancel,
                                 finished=finished):  # fmt: skip
             rows.extend(part)
-    except Cancelled:
-        raise Cancelled(_batch(rows) if rows else None) from None
+    except Canceled:
+        raise Canceled(_batch(rows) if rows else None) from None
     return _batch(rows)
 
 

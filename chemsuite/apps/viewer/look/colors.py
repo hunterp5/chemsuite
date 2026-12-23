@@ -13,10 +13,10 @@
 #
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
-"""Colour schemes for protein atoms: RGBA in 0..1, one row per atom.
+"""Color schemes for protein atoms: RGBA in 0..1, one row per atom.
 
 The default (:data:`ELEMENT`) is what medicinal chemists expect: heteroatoms by element (Jmol),
-protein carbons in their chain's soft colour and ligand carbons in a strong purple, so the
+protein carbons in their chain's soft color and ligand carbons in a strong purple, so the
 ligand stands out from the pocket around it.
 """
 
@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from chemsuite.chem.molview.elements import colours as element_colours
+from chemsuite.chem.molview.elements import colors as element_colors
 from chemsuite.chem.molview.elements import rgb
 
 from ..structure.fetch import holds_plddt
@@ -59,7 +59,7 @@ SCHEMES = {
     KIND: "Residue Kind",
 }
 
-#: soft chain colours for carbons and cartoons (Tableau-like, light enough for O and N to show)
+#: soft chain colors for carbons and cartoons (Tableau-like, light enough for O and N to show)
 CHAIN_PALETTE = np.array(
     [
         rgb(c)
@@ -145,19 +145,19 @@ def _rgba(rgb_rows: np.ndarray) -> np.ndarray:
     return out
 
 
-def chain_colours(structure: Structure) -> np.ndarray:
+def chain_colors(structure: Structure) -> np.ndarray:
     """RGB per chain."""
     return CHAIN_PALETTE[np.arange(structure.n_chains) % len(CHAIN_PALETTE)]
 
 
-def colour(
+def color(
     structure: Structure, scheme: str = ELEMENT, ramp: np.ndarray | None = None
 ) -> np.ndarray:
     """RGBA (n, 4) for every atom; *ramp* gives a scheme of :data:`RAMPS` other colors."""
     if scheme in RAMPS and ramp is None:
         ramp = RAMPS[scheme]
     if scheme == CHAIN:
-        return _rgba(chain_colours(structure)[structure.atom_chain])
+        return _rgba(chain_colors(structure)[structure.atom_chain])
     if scheme == SECONDARY:
         table = np.array([_SS[k] for k in (0, HELIX, STRAND)], np.float32)
         return _rgba(table[structure.ss[structure.residue_of]])
@@ -174,10 +174,10 @@ def colour(
     if scheme == HYDROPHOBICITY:
         values = np.array([KYTE_DOOLITTLE.get(one_letter(str(n)), 0.0) for n in structure.res_name])
         return _rgba(_ramp((values[structure.residue_of] + 4.5) / 9.0, ramp))
-    out = _rgba(element_colours(structure.element))
+    out = _rgba(element_colors(structure.element))
     carbon = structure.element == 6
     polymer = np.isin(structure.atom_kind, (AMINO, NUCLEIC))
-    out[carbon & polymer, :3] = chain_colours(structure)[structure.atom_chain[carbon & polymer]]
+    out[carbon & polymer, :3] = chain_colors(structure)[structure.atom_chain[carbon & polymer]]
     out[carbon & (structure.atom_kind == LIGAND), :3] = LIGAND_CARBON
     return out
 

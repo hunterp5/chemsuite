@@ -141,9 +141,9 @@ def test_a_structure_changed_by_standardize_drops_its_energies() -> None:
 
 
 def test_a_charged_major_species_drops_its_energies() -> None:
-    from chemsuite.chem.ionisation import profile
-    from chemsuite.chem.ionisation.predict import predict_chunk
-    from tests.chem.ionisation.test_profile import SmilesStub
+    from chemsuite.chem.ionization import profile
+    from chemsuite.chem.ionization.predict import predict_chunk
+    from tests.chem.ionization.test_profile import SmilesStub
 
     blob = mol_to_blob(generate(Chem.MolFromSmiles("CCCC(=O)O"), ConformerSettings(count=3)).mol)
     profile.use(SmilesStub())  # a model in place of the weights

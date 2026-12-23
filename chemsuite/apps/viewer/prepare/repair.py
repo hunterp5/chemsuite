@@ -28,11 +28,11 @@
   and not marked as alternate locations, are one: the more occupied is kept
   (:func:`shared_sites`).
 - **Stubs**: an amino acid missing CA or C (or, at the C-side end of a stretch, its O) has
-  nothing to build on or cap from, so it is removed (:func:`remove_stubs`). Its neighbours
+  nothing to build on or cap from, so it is removed (:func:`remove_stubs`). Its neighbors
   then end at a gap, which is filled or capped like any other (4AGC's last residue, GLN 1169,
   is deposited as its N alone).
 - **Caps**: a chain end that the deposit cut short (at a gap, or before or after a stretch of
-  the sequence that was not modelled) takes a neutral ACE or NME cap (:func:`cap_ends`), as
+  the sequence that was not modeled) takes a neutral ACE or NME cap (:func:`cap_ends`), as
   a force field needs; true termini stay charged.
 """
 
@@ -178,7 +178,7 @@ def build_missing(
 ) -> Structure:
     """*s* with the missing heavy atoms of its polymer residues built (uids of the old atoms
     kept). With *only*, just those residues are built: the rest are left as the file has
-    them, for a chemist who would rather see a gap than a modelled side chain."""
+    them, for a chemist who would rather see a gap than a modeled side chain."""
     ends = last_in_chain(s)
     x = s.coords.astype(np.float64)
     residues, names, elements, coords, bonds, orders = [], [], [], [], [], []
@@ -278,12 +278,12 @@ def _turned_clear(
 
 
 def _axes(t: Template) -> list[tuple[str, str]]:
-    """CA–CB, and CB to its one heavy neighbour other than CA, where the template has them."""
+    """CA–CB, and CB to its one heavy neighbor other than CA, where the template has them."""
     if "CA" not in t.index or "CB" not in t.index:
         return []
     cb = t.index["CB"]
     out = [("CA", "CB")]
-    beyond = [t.atoms[j] for j in t.heavy_neighbours(cb) if t.atoms[j] != "CA"]
+    beyond = [t.atoms[j] for j in t.heavy_neighbors(cb) if t.atoms[j] != "CA"]
     if len(beyond) == 1:
         out.append(("CB", beyond[0]))
     return out
@@ -295,7 +295,7 @@ def _beyond(t: Template, a: str, b: str) -> list[str]:
     seen, todo = {t.index[b]}, [t.index[b]]
     while todo:
         i = todo.pop()
-        for j in t.heavy_neighbours(i):
+        for j in t.heavy_neighbors(i):
             if t.atoms[j] == a and i != t.index[b]:
                 return []
             if t.atoms[j] != a and j not in seen:
@@ -317,7 +317,7 @@ def _rotate(p: np.ndarray, origin: np.ndarray, axis: np.ndarray, angle: float) -
 
 def fill_single_gaps(s: Structure, skip: Collection[str] = ()) -> tuple[Structure, list[str]]:
     """*s* with the backbone (N, CA, C, O) of each residue that is alone in its gap in the
-    deposited sequence, so its two neighbours need no caps (which would meet where it is);
+    deposited sequence, so its two neighbors need no caps (which would meet where it is);
     :func:`build_missing` then builds its side chain. A gap whose label (``A/LEU 10 –
     A/GLY 12``, its two ends) is in *skip* is left to the caps. Returns the labels of the
     residues built.
@@ -436,7 +436,7 @@ def cap_ends(s: Structure) -> tuple[Structure, list[Cap]]:
     missing N-terminal stretch, and an NME after every one that stops before one
     (:func:`.inspect.ends`), so no chain end the deposit cut short is left a charged terminus.
 
-    A cap sits where the missing neighbour's backbone would: the NME's N and C in the peptide
+    A cap sits where the missing neighbor's backbone would: the NME's N and C in the peptide
     plane of the residue's C=O (trans), the ACE's C, O and CH3 in a trans peptide with the
     residue's N, turned about N–CA to the φ that comes nearest no other atom. A residue that
     lacks the backbone atoms for it, has an OXT, or is bonded onward already is left alone."""
@@ -538,18 +538,18 @@ def _build(t: Template, at: dict[str, np.ndarray], lacking: list[str]) -> dict[s
 
 
 def _references(t: Template, name: str, placed: dict) -> tuple[str, str, str] | None:
-    """A placed parent of *name*, a placed neighbour of the parent, and a third placed atom
+    """A placed parent of *name*, a placed neighbor of the parent, and a third placed atom
     bonded to either (heavy atoms only)."""
     i = t.index[name]
-    for p in t.heavy_neighbours(i):
+    for p in t.heavy_neighbors(i):
         parent = t.atoms[p]
         if parent not in placed:
             continue
-        for a in t.heavy_neighbours(p):
+        for a in t.heavy_neighbors(p):
             angle = t.atoms[a]
             if a == i or angle not in placed:
                 continue
-            thirds = [t.atoms[d] for d in (*t.heavy_neighbours(a), *t.heavy_neighbours(p))
+            thirds = [t.atoms[d] for d in (*t.heavy_neighbors(a), *t.heavy_neighbors(p))
                       if d not in (i, p, a) and t.atoms[d] in placed]  # fmt: skip
             if thirds:
                 return parent, angle, thirds[0]

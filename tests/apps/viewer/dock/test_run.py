@@ -29,7 +29,7 @@ from chemsuite.apps.viewer.dock import run, vina
 from chemsuite.apps.viewer.dock.box import Box
 from chemsuite.apps.viewer.dock.pdbqt import Receptor
 from chemsuite.apps.viewer.dock.vina import Pose
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 BOX = Box((0.0, 0.0, 0.0), (10.0, 10.0, 10.0))
 RECEPTOR = Receptor("receptor")
@@ -125,7 +125,7 @@ def test_a_cancel_keeps_the_ligands_that_finished(monkeypatch) -> None:
 
     monkeypatch.setattr(run, "dock_one", fake)
     mols = [_mol("CCO"), _mol("c1ccccc1"), _mol("CCO"), _mol("CCO")]
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         run.dock_many(RECEPTOR, mols, BOX, cancel=cancel, workers=1)
     kept = stopped.value.partial
     # what finished is kept, in order, and the rest was never started

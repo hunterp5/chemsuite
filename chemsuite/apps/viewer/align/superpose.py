@@ -53,7 +53,7 @@ class Fit:
 
 def anchors(structure: Structure, chain: ChainSequence, model: int = 0) -> np.ndarray:
     """(positions, 3) the anchor atom of each sequence position, NaN where the residue is not
-    modelled or has no anchor (its first location when it has several)."""
+    modeled or has no anchor (its first location when it has several)."""
     out = np.full((len(chain.residue_at), 3), np.nan)
     xyz = structure.xyz(model)
     for position, residue in enumerate(chain.residue_at.tolist()):

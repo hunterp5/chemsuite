@@ -76,14 +76,14 @@ class MolOverlay(QWidget):
             for atom in marked[1:]:
                 path.lineTo(rings[atom][0])
             painter.drawPath(path)
-        for atom, (centre, radius) in rings.items():
+        for atom, (center, radius) in rings.items():
             width_px = 2.0 if atom in self.marked else 1.5
-            colour = QColor(HIGHLIGHT)
+            color = QColor(HIGHLIGHT)
             if atom not in self.marked:
-                colour.setAlphaF(0.7)
-            painter.setPen(QPen(colour, width_px))
+                color.setAlphaF(0.7)
+            painter.setPen(QPen(color, width_px))
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.drawEllipse(centre, radius + RING_PAD, radius + RING_PAD)
+            painter.drawEllipse(center, radius + RING_PAD, radius + RING_PAD)
         text = self.measurement()
         if text and len(marked) == len(self.marked):
             x = float(np.mean([rings[a][0].x() for a in marked]))
@@ -92,7 +92,7 @@ class MolOverlay(QWidget):
         painter.end()
 
     def _label(self, painter: QPainter, text: str, x: float, bottom: float) -> None:
-        """*text* centred on *x*, just above *bottom*: clear of the atoms and lines it names."""
+        """*text* centered on *x*, just above *bottom*: clear of the atoms and lines it names."""
         font = QFont(self.font())
         font.setBold(True)
         painter.setFont(font)

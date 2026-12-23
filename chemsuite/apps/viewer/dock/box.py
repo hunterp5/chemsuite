@@ -15,7 +15,7 @@
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 """The search box: where docking is allowed to put a ligand.
 
-A :class:`Box` is a centre and a size in ångströms, as Vina takes them. It comes from the
+A :class:`Box` is a center and a size in ångströms, as Vina takes them. It comes from the
 atoms of a bound ligand, from a residue, or from whatever is selected, each padded so a ligand
 of about that size has room to move and to grow a little
 (:data:`PADDING`). :meth:`Box.holds` says whether a pose stayed inside it.
@@ -39,7 +39,7 @@ LARGEST = 100.0
 
 @dataclass(frozen=True)
 class Box:
-    centre: tuple[float, float, float]
+    center: tuple[float, float, float]
     size: tuple[float, float, float]
 
     @property
@@ -52,12 +52,12 @@ class Box:
         if not len(points):
             return True
         half = np.asarray(self.size, dtype=float) / 2
-        return bool((np.abs(points - np.asarray(self.centre, dtype=float)) <= half).all())
+        return bool((np.abs(points - np.asarray(self.center, dtype=float)) <= half).all())
 
     def arguments(self) -> list[str]:
         """The box as Vina's command line takes it."""
         keys = ("center_x", "center_y", "center_z", "size_x", "size_y", "size_z")
-        values = (*self.centre, *self.size)
+        values = (*self.center, *self.size)
         return [f"--{k}={v:.3f}" for k, v in zip(keys, values, strict=True)]
 
 
@@ -67,9 +67,9 @@ def from_points(xyz: np.ndarray, padding: float = PADDING) -> Box:
     if not len(points):
         raise ValueError("a box needs at least one atom")
     low, high = points.min(axis=0), points.max(axis=0)
-    centre = (low + high) / 2
+    center = (low + high) / 2
     size = np.clip(high - low + 2 * padding, SMALLEST, LARGEST)
-    cx, cy, cz = (float(v) for v in centre)
+    cx, cy, cz = (float(v) for v in center)
     sx, sy, sz = (float(v) for v in size)
     return Box((cx, cy, cz), (sx, sy, sz))
 

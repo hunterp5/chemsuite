@@ -22,12 +22,12 @@ The placement rules follow Ketcher at 2b031cc2 (Apache-2.0):
 ``ketcher-react/src/script/editor/tool/template.ts``.
 
 - **On an atom** the template's attachment atom *becomes* that atom (a spiro or ring-end
-  attachment) and the template is turned so its centre lies in the direction a new bond would
+  attachment) and the template is turned so its center lies in the direction a new bond would
   take (``atomForNewBond``). Dragging more than one bond length away instead attaches the
   template through a new bond (a substituent).
 - **On a bond** the template's attachment bond is laid onto that bond and the template goes on
   the side away from the rest of the molecule: away from the ring the bond is in, else away
-  from more of its neighbours. A drag picks the side the pointer is on.
+  from more of its neighbors. A drag picks the side the pointer is on.
 - New atoms landing within 0.1 bond lengths of existing atoms merge with them, so fusing onto
   a ring shares the right atoms; a shared bond keeps the higher of the two orders.
 
@@ -65,15 +65,15 @@ class Template:
     aromatic: bool = False
 
     @property
-    def centre(self) -> Point:
+    def center(self) -> Point:
         n = len(self.atoms)
         return (sum(a[0] for a in self.atoms) / n, sum(a[1] for a in self.atoms) / n)
 
     @property
     def angle0(self) -> float:
-        """Direction from the attachment atom to the centre (Ketcher's ``angle0``)."""
+        """Direction from the attachment atom to the center (Ketcher's ``angle0``)."""
         a = self.atoms[self.attach_atom]
-        return geometry.angle_of((a[0], a[1]), self.centre)
+        return geometry.angle_of((a[0], a[1]), self.center)
 
 
 def ring(size: int, aromatic: bool = False, name: str = "") -> Template:
@@ -149,10 +149,10 @@ def _place(change: Change, template: Template, positions: list[Point], fixed: di
     return mapping, touched
 
 
-def on_canvas(change: Change, template: Template, centre: Point, angle: float = 0.0) -> list[int]:
-    """The template centred on ``centre``, turned by ``angle``. Returns its atom ids."""
+def on_canvas(change: Change, template: Template, center: Point, angle: float = 0.0) -> list[int]:
+    """The template centered on ``center``, turned by ``angle``. Returns its atom ids."""
     points = [(a[0], a[1]) for a in template.atoms]
-    positions = _transform(points, template.centre, angle, 1.0, centre)
+    positions = _transform(points, template.center, angle, 1.0, center)
     mapping, _ = _place(change, template, positions, {})
     return [mapping[i] for i in range(len(template.atoms))]
 
@@ -188,12 +188,12 @@ def fuse_side(sketch: Sketch, bond_id: int) -> int:
     """+1 to fuse on the left of begin→end, -1 on the right: away from the molecule."""
     bond = sketch.bonds[bond_id]
     a, b = sketch.atoms[bond.begin].pos, sketch.atoms[bond.end].pos
-    centre = geometry.ring_centres(sketch).get(bond_id)
-    if centre is not None:
-        return -1 if geometry.side_of(a, b, centre) > 0 else 1
+    center = geometry.ring_centers(sketch).get(bond_id)
+    if center is not None:
+        return -1 if geometry.side_of(a, b, center) > 0 else 1
     left = right = 0
     for end in (bond.begin, bond.end):
-        for n in sketch.neighbours(end):
+        for n in sketch.neighbors(end):
             if n in (bond.begin, bond.end):
                 continue
             s = geometry.side_of(a, b, sketch.atoms[n].pos)
@@ -210,18 +210,18 @@ def on_bond(change: Change, template: Template, bond_id: int, side: int | None =
     ti, tj, _ = template.bonds[template.attach_bond]
     points = [(a[0], a[1]) for a in template.atoms]
     a, b = sketch.atoms[bond.begin].pos, sketch.atoms[bond.end].pos
-    # Lay template bond ti->tj onto begin->end; if its centre lands on the wrong side, lay
+    # Lay template bond ti->tj onto begin->end; if its center lands on the wrong side, lay
     # tj->ti instead (Ketcher's shouldFlip).
     for first, second in ((ti, tj), (tj, ti)):
         t_angle = geometry.angle_of(points[first], points[second])
         scale = math.dist(a, b) / math.dist(points[first], points[second])
         delta = geometry.angle_of(a, b) - t_angle
         positions = _transform(points, points[first], delta, scale, a)
-        centre = (
+        center = (
             sum(p[0] for p in positions) / len(positions),
             sum(p[1] for p in positions) / len(positions),
         )
-        if (geometry.side_of(a, b, centre) > 0) == (side > 0):
+        if (geometry.side_of(a, b, center) > 0) == (side > 0):
             break
     fixed = {first: bond.begin, second: bond.end}
     aromatic_before = _aromatic_bonds(sketch) if template.aromatic else set()

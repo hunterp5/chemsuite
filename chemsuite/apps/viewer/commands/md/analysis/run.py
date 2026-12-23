@@ -22,14 +22,14 @@ fitted on its α-carbons; with its own waters when a Contacts measure counts wat
 the run kept its solvent), Skip First and Stride applied, and measured in the background:
 
 - each RMSD, RMSF, distance, angle, dihedral and Contacts by
-  :func:`chemsuite.apps.viewer.simulate.analysis.engine.analyse`;
+  :func:`chemsuite.apps.viewer.simulate.analysis.engine.analyze`;
 - each Overview (D4's analysis of a ligand: its RMSD, interactions and pose clusters, and RMSF
-  colors) by :func:`chemsuite.apps.viewer.simulate.frames_analysis.analyse_frames`.
+  colors) by :func:`chemsuite.apps.viewer.simulate.frames_analysis.analyze_frames`.
 
 What comes out is :mod:`.outputs`'s. Nothing is written into the protein: the frames stay beside
 it, as when a run plays.
 
-Several runs of one protein are measured together by :func:`analyse_runs` (T4b): each run's
+Several runs of one protein are measured together by :func:`analyze_runs` (T4b): each run's
 frames are read with a share of the player's memory, every measure runs on each run apart, and
 each PCA and cross-correlation once over every run's frames (:func:`engine.ensemble`); what
 comes out is :mod:`.outputs_runs`'s.
@@ -215,7 +215,7 @@ def problem_runs(ctx: ViewerContext, keys, skip_ns: float = 0.0, stride: int = 1
 
 
 # -- analyzing -----------------------------------------------------------------------------------
-def analyse_run(ctx: ViewerContext, key: str, skip_ns: float = 0.0, stride: int = 1) -> Job | None:
+def analyze_run(ctx: ViewerContext, key: str, skip_ns: float = 0.0, stride: int = 1) -> Job | None:
     """Measure the run *key* in the background as its protein's measures ask."""
     if problem(ctx, key, skip_ns, stride):
         return None
@@ -268,14 +268,14 @@ def analyse_run(ctx: ViewerContext, key: str, skip_ns: float = 0.0, stride: int 
         water = None
         if made.solvent is not None and chunk.water is not None:
             water = chunk.water[skip::stride][:, oxygens(made.solvent.structure)]
-        results = engine.analyse(
+        results = engine.analyze(
             s, picked, made.frame_ps, measures, reference=reference, active=active,
             water=water, first=skip, stride=stride,
             progress=job.report, cancel=job.cancel_token,
         )  # fmt: skip
         overviewed = []
         for measure, ligand in overviews:
-            found = fa.analyse_frames(
+            found = fa.analyze_frames(
                 s, picked, made.frame_ps, ligand=ligand, active=active, first=skip,
                 stride=stride, cutoff=float(measure.get("cutoff")), progress=job.report,
                 cancel=job.cancel_token,
@@ -348,12 +348,12 @@ def _readers(ctx: ViewerContext, records, s: Structure, model: int, notes: list[
     return out
 
 
-def analyse_runs(ctx: ViewerContext, keys, skip_ns: float = 0.0, stride: int = 1) -> Job | None:
+def analyze_runs(ctx: ViewerContext, keys, skip_ns: float = 0.0, stride: int = 1) -> Job | None:
     """Measure the runs *keys* of one protein together in the background; one run alone is
-    :func:`analyse_run`."""
+    :func:`analyze_run`."""
     keys = list(keys)
     if len(keys) == 1:
-        return analyse_run(ctx, keys[0], skip_ns, stride)
+        return analyze_run(ctx, keys[0], skip_ns, stride)
     if problem_runs(ctx, keys, skip_ns, stride):
         return None
     workspace = macromolecule_workspace(ctx)
@@ -401,14 +401,14 @@ def analyse_runs(ctx: ViewerContext, keys, skip_ns: float = 0.0, stride: int = 1
             def progress(done, total, r=r):
                 job.report(r * total + done, (n + 1) * total)
 
-            results = engine.analyse(
+            results = engine.analyze(
                 s, picked, made.frame_ps, measures, reference=reference, active=active,
                 water=water, first=skip, stride=stride, progress=progress,
                 cancel=job.cancel_token, joint=False,
             )  # fmt: skip
             overviewed = []
             for measure, ligand in overviews:
-                found = fa.analyse_frames(
+                found = fa.analyze_frames(
                     s, picked, made.frame_ps, ligand=ligand, active=active, first=skip,
                     stride=stride, cutoff=float(measure.get("cutoff")),
                     cancel=job.cancel_token,

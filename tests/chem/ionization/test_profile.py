@@ -26,9 +26,9 @@ import numpy as np
 import pytest
 from rdkit import Chem
 
-from chemsuite.chem.ionisation import profile
-from chemsuite.chem.ionisation.profile import ACID, BASE
-from chemsuite.chem.ionisation.unipka import ranges
+from chemsuite.chem.ionization import profile
+from chemsuite.chem.ionization.profile import ACID, BASE
+from chemsuite.chem.ionization.unipka import ranges
 
 LN10 = float(np.log(10.0))
 MEAN = 6.0
@@ -130,7 +130,7 @@ def test_a_salt_gives_its_parents_values(stub) -> None:
 
 
 def test_without_another_model_the_shipped_weights_run() -> None:
-    from chemsuite.chem.ionisation.unipka import weights
+    from chemsuite.chem.ionization.unipka import weights
 
     profile.use(None)
     assert profile._current() is weights.predictor()

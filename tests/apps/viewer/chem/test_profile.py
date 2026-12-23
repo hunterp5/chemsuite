@@ -21,7 +21,7 @@ import pytest
 from rdkit import Chem
 
 from chemsuite.apps.viewer.chem import interactions, ligands, profile
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 from .test_poses import moved
 
@@ -64,7 +64,7 @@ def test_a_moved_pose_is_profiled_where_it_is(kinase) -> None:
     assert profile.profile(profile.Row(kinase)) is None  # names nothing
 
 
-def test_cancelling_keeps_the_rows_finished(kinase, egfr) -> None:
+def test_canceling_keeps_the_rows_finished(kinase, egfr) -> None:
     rows = [row_of(egfr), None, row_of(kinase)]
     cancel = CancelToken()
     seen: list[tuple[int, int]] = []
@@ -74,7 +74,7 @@ def test_cancelling_keeps_the_rows_finished(kinase, egfr) -> None:
         if done == 2:
             cancel.cancel()
 
-    with pytest.raises(Cancelled) as stopped:
+    with pytest.raises(Canceled) as stopped:
         profile.for_rows(rows, progress, cancel)
     assert len(stopped.value.partial) == 2 and stopped.value.partial[1] is None
     assert seen == [(1, 3), (2, 3)]

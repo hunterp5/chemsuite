@@ -57,7 +57,7 @@ class Choice:
         return self.site.states[self.state].label
 
 
-def optimise(
+def optimize(
     p: Protonated,
     ph: float = 7.0,
     weights: Weights | None = None,
@@ -137,7 +137,7 @@ class _Cluster:
 
     def eliminate(self) -> None:
         """Goldstein singles: drop state r of site i when some state t beats it whatever the
-        neighbours do."""
+        neighbors do."""
         changed = True
         while changed:
             changed = False

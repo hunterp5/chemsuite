@@ -76,7 +76,7 @@ RESTRAINTS_ID = "protein-restraints"
 #: the Trajectory Analysis panel (``chemsuite.apps.viewer.ui.md_analysis.TOOL_ID``)
 TRAJECTORY_ID = "protein-trajectory-analysis"
 KIND = "protein"
-#: the viewer's window: this share of the main window, centred over it
+#: the viewer's window: this share of the main window, centered over it
 WINDOW_SHARE = 0.85
 FILE_FILTER = "Structure files (*.pdb *.ent *.cif *.mmcif *.pdb.gz *.ent.gz *.cif.gz)"
 
@@ -94,7 +94,7 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
         FETCH,
         FETCH_MAP,
         INSPECT,
-        MINIMISE,
+        MINIMIZE,
         NEW,
         OPEN,
         OPEN_FILES,
@@ -147,7 +147,7 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
         CLEAR: lambda: session_files.clear_session(ctx),
         PREPARE: lambda: open_prepare(ctx),
         INSPECT: lambda: open_inspect(ctx),
-        MINIMISE: lambda: open_minimise(ctx),
+        MINIMIZE: lambda: open_minimize(ctx),
         SIMULATE: lambda: open_simulate(ctx),
         SIMULATIONS: lambda: show_simulations(ctx),
         SYSTEMS: lambda: show_systems(ctx),
@@ -213,7 +213,7 @@ def open_viewer(ctx: ViewerContext, state: dict | None = None):
                             docks=True, status=panel.status, name=lambda: ctx.document.name,
                             modified=lambda: ctx.document.is_modified)  # fmt: skip
     if state is None:
-        centre_over(window, ctx.home_window)
+        center_over(window, ctx.home_window)
     panel.setFocus()
     from .pharmacophore.annotations import viewer_opened
 
@@ -227,8 +227,8 @@ def macromolecule_workspace(ctx: ViewerContext) -> MacromoleculeWorkspace:
     return ctx.workspace
 
 
-def centre_over(window, parent) -> None:
-    """Size *window* to most of *parent*'s size, centred over it."""
+def center_over(window, parent) -> None:
+    """Size *window* to most of *parent*'s size, centered over it."""
     frame = parent.geometry()
     width, height = int(frame.width() * WINDOW_SHARE), int(frame.height() * WINDOW_SHARE)
     window.setGeometry(frame.x() + (frame.width() - width) // 2,
@@ -370,7 +370,7 @@ DELETE_ROWS = "delete"
 
 def remove_protein(ctx: ViewerContext, protein: str, rows: str | None = None) -> bool:
     """Remove the protein, and its ligand rows unless ``rows`` is KEEP_ROWS (asked when None
-    and it has rows), in one undo step. False when cancelled or there is no such protein."""
+    and it has rows), in one undo step. False when canceled or there is no such protein."""
     asset = ctx.store.assets.get(protein)
     if asset is None or asset.kind != KIND:
         return False
@@ -410,8 +410,8 @@ def open_prepare(ctx: ViewerContext):
     return show(ctx)
 
 
-def open_minimise(ctx: ViewerContext):
-    from .md.minimise_dialog import open_minimise as show
+def open_minimize(ctx: ViewerContext):
+    from .md.minimize_dialog import open_minimize as show
 
     return show(ctx)
 

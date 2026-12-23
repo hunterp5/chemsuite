@@ -16,7 +16,7 @@
 
 """The sketcher's tools: each turns mouse input into edits from ``chemsuite.chem.sketch.edits``.
 
-Mouse behaviour follows docs/sketcher/interaction-spec.md §3, which cites the Ketcher tool
+Mouse behavior follows docs/sketcher/interaction-spec.md §3, which cites the Ketcher tool
 each rule comes from. A drag shows its result as a preview edit, which is committed on
 release (one undo step) or discarded on Escape.
 """
@@ -143,25 +143,25 @@ class SelectTool(Tool):
 
     @staticmethod
     def handle(canvas) -> tuple[QPointF, Point] | None:
-        """The rotate handle (screen point) and the centre it turns about (model point), when
+        """The rotate handle (screen point) and the center it turns about (model point), when
         two or more atoms are selected."""
         atoms = [canvas.sketch.atoms[a] for a in canvas.selected_atoms if a in canvas.sketch.atoms]
         if len(atoms) < 2:
             return None
         xs, ys = [a.x for a in atoms], [a.y for a in atoms]
-        centre = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
-        top = canvas.to_screen((centre[0], max(ys)))
-        return QPointF(top.x(), top.y() - 0.35 * canvas.scale - HANDLE_GAP), centre
+        center = ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2)
+        top = canvas.to_screen((center[0], max(ys)))
+        return QPointF(top.x(), top.y() - 0.35 * canvas.scale - HANDLE_GAP), center
 
     def press(self, canvas, pos, hit, event) -> None:
         super().press(canvas, pos, hit, event)
         self.rotating, self.path, self.angle = None, [], 0.0
         found = self.handle(canvas)
         if found is not None:
-            at, centre = found
+            at, center = found
             gap = event.position() - at
             if math.hypot(gap.x(), gap.y()) <= HANDLE_RADIUS + 4:
-                self.rotating = (set(canvas.selected_atoms), centre)
+                self.rotating = (set(canvas.selected_atoms), center)
                 self.moving, self.moving_objects = set(), set()
                 return
         add = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
@@ -180,19 +180,19 @@ class SelectTool(Tool):
             canvas.clear_selection()
 
     def _rotation(self, pos, event) -> float:
-        _, centre = self.rotating
-        start = geometry.angle_of(centre, self.start)
-        angle = geometry.angle_of(centre, pos) - start
+        _, center = self.rotating
+        start = geometry.angle_of(center, self.start)
+        angle = geometry.angle_of(center, pos) - start
         return angle if _free_angle(event) else geometry.snap_angle(angle)
 
     def dragged(self, canvas, pos, event) -> None:
         if self.rotating is not None:
-            atoms, centre = self.rotating
+            atoms, center = self.rotating
             angle = self.angle = self._rotation(pos, event)
             self.box_end = None
             self.tip = pos
             objects = set(canvas.selected_objects)
-            canvas.preview("Rotate", lambda ch: edits.rotate(ch, atoms, centre, angle, objects))
+            canvas.preview("Rotate", lambda ch: edits.rotate(ch, atoms, center, angle, objects))
         elif self.moving or self.moving_objects:
             dx, dy = pos[0] - self.start[0], pos[1] - self.start[1]
             atoms, objects = set(self.moving), set(self.moving_objects)
@@ -228,11 +228,11 @@ class SelectTool(Tool):
 
     def finish_drag(self, canvas, pos, event) -> None:
         if self.rotating is not None:
-            atoms, centre = self.rotating
+            atoms, center = self.rotating
             angle = self._rotation(pos, event)
             objects = set(canvas.selected_objects)
             canvas.cancel_preview()
-            canvas.edit("Rotate", lambda ch: edits.rotate(ch, atoms, centre, angle, objects))
+            canvas.edit("Rotate", lambda ch: edits.rotate(ch, atoms, center, angle, objects))
             canvas.select_atoms(atoms & set(canvas.sketch.atoms))
             canvas.select_objects(objects)
             self.rotating, self.tip = None, None
@@ -259,23 +259,23 @@ class SelectTool(Tool):
             canvas.select_atoms(canvas.sketch.fragment(canvas.sketch.bonds[hit.id].begin))
 
     def paint(self, canvas, painter) -> None:
-        colour = QColor(canvas.palette().highlight().color())
-        fill = QColor(colour)
+        color = QColor(canvas.palette().highlight().color())
+        fill = QColor(color)
         fill.setAlpha(30)
         if self.box_end is not None and self.start is not None:
-            painter.setPen(QPen(colour, 1, Qt.PenStyle.DashLine))
+            painter.setPen(QPen(color, 1, Qt.PenStyle.DashLine))
             painter.setBrush(fill)
             painter.drawRect(QRectF(canvas.to_screen(self.start), canvas.to_screen(self.box_end)))
         if len(self.path) > 1:
-            painter.setPen(QPen(colour, 1, Qt.PenStyle.DashLine))
+            painter.setPen(QPen(color, 1, Qt.PenStyle.DashLine))
             painter.setBrush(fill)
             painter.drawPolygon(QPolygonF([canvas.to_screen(p) for p in self.path]))
         if self.rotating is not None and self.dragging and self.tip is not None:
-            _, centre = self.rotating  # while turning: a spoke from the centre to the pointer
-            anchor, tip = canvas.to_screen(centre), canvas.to_screen(self.tip)
-            painter.setPen(QPen(colour, 1.4, Qt.PenStyle.DashLine))
+            _, center = self.rotating  # while turning: a spoke from the center to the pointer
+            anchor, tip = canvas.to_screen(center), canvas.to_screen(self.tip)
+            painter.setPen(QPen(color, 1.4, Qt.PenStyle.DashLine))
             painter.drawLine(anchor, tip)
-            painter.setPen(QPen(colour, 1.4))
+            painter.setPen(QPen(color, 1.4))
             painter.setBrush(canvas.palette().base())
             painter.drawEllipse(anchor, 2.5, 2.5)
             painter.drawEllipse(tip, HANDLE_RADIUS, HANDLE_RADIUS)
@@ -285,8 +285,8 @@ class SelectTool(Tool):
         found = self.handle(canvas)
         if found is None or self.dragging:
             return
-        at, _centre = found
-        painter.setPen(QPen(colour, 1.4))
+        at, _center = found
+        painter.setPen(QPen(color, 1.4))
         painter.drawLine(QPointF(at.x(), at.y() + HANDLE_RADIUS), QPointF(at.x(), at.y() + 12))
         painter.setBrush(canvas.palette().base())
         painter.drawEllipse(at, HANDLE_RADIUS, HANDLE_RADIUS)
@@ -526,7 +526,7 @@ DEFAULT_ARROW = 2.5
 
 class ArrowTool(Tool):
     """Drag from tail to head to draw a reaction arrow (15 degree steps; Ctrl (⌘) frees the
-    angle); a click draws a default left-to-right arrow centred there. Its kind is changed from
+    angle); a click draws a default left-to-right arrow centered there. Its kind is changed from
     the arrow's right-click menu."""
 
     name = "arrow"
@@ -596,7 +596,7 @@ class MapTool(Tool):
     def paint(self, canvas, painter) -> None:
         if self.tip is None or self.start_hit is None or self.start_hit.kind != "atom":
             return
-        colour = QColor(canvas.palette().link().color())
-        painter.setPen(QPen(colour, 1.4, Qt.PenStyle.DashLine))
+        color = QColor(canvas.palette().link().color())
+        painter.setPen(QPen(color, 1.4, Qt.PenStyle.DashLine))
         start = canvas.sketch.atoms[self.start_hit.id].pos
         painter.drawLine(canvas.to_screen(start), canvas.to_screen(self.tip))

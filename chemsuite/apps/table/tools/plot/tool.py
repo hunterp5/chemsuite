@@ -35,7 +35,7 @@ CORES_POOL_MIN_ROWS = 500
 
 class _Docking:
     """Docks a plot that is still calculating once its data is found, so it never shows
-    blank first. The plot is dropped if its calculation ends without drawing it: cancelled,
+    blank first. The plot is dropped if its calculation ends without drawing it: canceled,
     failed, or its result dropped because the document was closed meanwhile."""
 
     def __init__(self, ctx: ToolContext) -> None:
@@ -233,7 +233,7 @@ TOOLS = [
         menu=("Plot", "Chemical Space"),
         open=lambda ctx: _open(ctx, "tmap"),
         needs_structures=True,
-        tip="A tree of nearest neighbours: every compound a point on the branches beside its "
+        tip="A tree of nearest neighbors: every compound a point on the branches beside its "
         "closest relatives, for sets of up to hundreds of thousands (Probst and Reymond, 2020).",
     ),
     Tool(

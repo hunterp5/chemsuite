@@ -53,7 +53,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from chemsuite.apps.viewer.look import colours, legend, skin, surface
+from chemsuite.apps.viewer.look import colors, legend, skin, surface
 from chemsuite.apps.viewer.workspace import surfaces as made
 from chemsuite.apps.viewer.workspace.session import SET, WorkbenchSession
 from chemsuite.apps.viewer.workspace.surfaces import SurfaceRecord
@@ -79,7 +79,7 @@ KIND_TIPS = {
 QUALITY_TITLES = {"coarse": "Coarse", "normal": "Normal", "fine": "Fine"}
 SMOOTHING_TITLES = {"off": "Off", "low": "Low", "high": "High"}
 COLOR_TITLES = {
-    **colours.SCHEMES,
+    **colors.SCHEMES,
     skin.ELECTROSTATICS: "Electrostatics",
     skin.FLAT: "Single Color…",
 }

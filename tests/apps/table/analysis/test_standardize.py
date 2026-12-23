@@ -14,7 +14,7 @@
 # You should have received a copy of the GNU General Public License
 # along with chemsuite.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Standardize Structures: each step, the defaults, stereo, failures and cancelling."""
+"""Standardize Structures: each step, the defaults, stereo, failures and canceling."""
 
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ from chemsuite.apps.table.analysis.standardize import (
     standardize,
     standardize_cells,
 )
-from chemsuite.core.jobs import Cancelled, CancelToken
+from chemsuite.core.jobs import Canceled, CancelToken
 
 FULL = Options(remove_isotopes=True, tautomer=True, protonate=True)
 
@@ -41,11 +41,11 @@ def run(smiles: str, options: Options = DOCKING) -> tuple[str, list[str]]:
     "smiles, want, note",
     [
         ("CCN(CC)CC.Cl", "CCN(CC)CC", "salts stripped"),  # hydrochloride
-        ("CC(=O)[O-].[Na+]", "CC(=O)O", "neutralised"),  # sodium salt
+        ("CC(=O)[O-].[Na+]", "CC(=O)O", "neutralized"),  # sodium salt
         ("CC(=O)Oc1ccccc1C(=O)O.O", "CC(=O)Oc1ccccc1C(=O)O", "salts stripped"),  # hydrate
         ("[Na]OC(=O)c1ccccc1", "O=C(O)c1ccccc1", "cleaned up"),  # metal drawn bonded
         ("C[n+]1ccccc1[O-]", "Cn1ccccc1=O", "cleaned up"),  # charge-separated pyridone
-        ("[NH3+]CCC(=O)[O-]", "NCCC(=O)O", "neutralised"),  # zwitterion
+        ("[NH3+]CCC(=O)[O-]", "NCCC(=O)O", "neutralized"),  # zwitterion
     ],
 )
 def test_default_steps(smiles, want, note):
@@ -73,8 +73,8 @@ def test_tautomer_and_isotopes():
 @pytest.fixture
 def pka():
     """chemsuite pKa's place taken by a stub with textbook sites."""
-    from chemsuite.chem.ionisation import profile
-    from tests.chem.ionisation.test_profile import SmilesStub
+    from chemsuite.chem.ionization import profile
+    from tests.chem.ionization.test_profile import SmilesStub
 
     profile.use(SmilesStub())
     yield
@@ -97,7 +97,7 @@ def test_protonation_never_makes_a_carbanion(pka):
 
 
 def test_protonation_keeps_counter_ions_when_salts_are_kept(pka):
-    got, _ = run("CN1CCCC1.Cl", Options(strip_salts=False, neutralise=False, protonate=True))
+    got, _ = run("CN1CCCC1.Cl", Options(strip_salts=False, neutralize=False, protonate=True))
     assert set(got.split(".")) == {"C[NH+]1CCCC1", "Cl"}
 
 
@@ -116,9 +116,9 @@ def test_drawn_stereo_is_kept_by_every_step(pka):
 
 
 def test_undefined_stereo_is_reported():
-    assert run("CC(N)C(=O)O")[1] == ["1 undefined stereocentre"]
+    assert run("CC(N)C(=O)O")[1] == ["1 undefined stereocenter"]
     assert run("CC=CC")[1] == ["1 undefined double bond"]
-    assert run("CC(O)C(N)CC")[1] == ["2 undefined stereocentres"]
+    assert run("CC(O)C(N)CC")[1] == ["2 undefined stereocenters"]
     assert run("CN=[N+]=[N-]")[1] == []  # an azide is linear: no E/Z
 
 
@@ -143,7 +143,7 @@ def test_cancel_keeps_finished_rows():
         done.append(n)
         token.cancel()
 
-    with pytest.raises(Cancelled) as caught:
+    with pytest.raises(Canceled) as caught:
         standardize_cells(["CCO"] * 100, progress=progress, cancel=token)
     partial = caught.value.partial
     assert partial is not None and 0 < len(partial) < 100
