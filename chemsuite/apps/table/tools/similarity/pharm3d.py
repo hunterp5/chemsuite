@@ -57,7 +57,15 @@ from chemsuite.chem.pharmacophore import formats
 from chemsuite.chem.pharmacophore.model import Hypothesis
 from chemsuite.core.assets import Asset
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import OutputChoice, RowsChoice, Segmented, ToolDialog, inline
+from chemsuite.ui.widgets.dialogs import (
+    Field,
+    OutputChoice,
+    RowsChoice,
+    Segmented,
+    ToolDialog,
+    column_field,
+    inline,
+)
 
 VIEWER, FILE = "viewer", "file"
 TABLE, LIBRARY = "table", "library"
@@ -210,6 +218,26 @@ class PharmacophoreScreenDialog(ToolDialog):
             "before it gives up. More finds a few more matches and costs time in proportion.",
         )
 
+        self.recordable(
+            screen_in=self.screen,
+            structure=column_field(self.structure, lambda: not self.in_library()),
+            rows=self.rows,
+            library=Field(self.library.text, self.library.setText, used=self.in_library),
+            take_it_from=self.where,
+            pharmacophore=Field(
+                self._chosen_name, self._set_chosen, used=lambda: not self.in_file()
+            ),
+            file=Field(self.path.text, self.path.setText, used=self.in_file),
+            sort=self.sort,
+            select=self.select,
+            threshold=self.threshold,
+            poses=self.poses,
+            pose_column=self.pose_column.name_field,
+            keep=self.top,
+            at_least=self.minimum,
+            conformers=self.conformers,
+            guesses=self.guesses,
+        )
         self._fill_refs()
         stop = refs.watch_viewer(ctx, self._fill_refs)
         self.destroyed.connect(lambda *_: stop())
@@ -246,6 +274,16 @@ class PharmacophoreScreenDialog(ToolDialog):
         if self._chosen is None and len(self._refs) == 1:
             self._choose(self._refs[0])
         self._update()
+
+    def _chosen_name(self) -> str:
+        """The viewer's pharmacophore as a macro keeps it: by title, not by its id, which is
+        this document's."""
+        return self._chosen.title if self._chosen is not None else ""
+
+    def _set_chosen(self, title: str) -> None:
+        found = next((ref for ref in self._refs if ref.title == title), None)
+        if found is not None:
+            self._choose(found)
 
     def _choose(self, ref: PharmRef) -> None:
         self._chosen = ref
@@ -364,6 +402,18 @@ class PharmacophoreScreenDialog(ToolDialog):
             return f"Screen {name}" if name else "Screen a File"
         return f"Screen {len(self.rows.oids()):,} Rows"
 
+    def keep_settings(self) -> None:
+        _last.update(
+            screen=self.screen.value(),
+            where=self.where.value(),
+            path=self.path.text().strip(),
+            library=self.library.text().strip(),
+            conformers=self.conformers.value(),
+            guesses=self.guesses.value(),
+            sort=self.sort.isChecked(),
+            poses=self.poses.isChecked(),
+        )
+
     # -- running ------------------------------------------------------------------------------
     def run(self):
         ctx = self.ctx
@@ -374,16 +424,6 @@ class PharmacophoreScreenDialog(ToolDialog):
             ctx.show_message("That pharmacophore could not be read")
             return None
         settings = engine.Settings(conformers=self.conformers.value(), guesses=self.guesses.value())
-        _last.update(
-            screen=TABLE,
-            where=self.where.value(),
-            path=self.path.text().strip(),
-            library=self.library.text().strip(),
-            conformers=settings.conformers,
-            guesses=settings.guesses,
-            sort=self.sort.isChecked(),
-            poses=self.poses.isChecked(),
-        )
         column = self.structure.currentText()
         oids = self.rows.oids()
         cells = ctx.structure_inputs(column, oids)
@@ -463,16 +503,6 @@ class PharmacophoreScreenDialog(ToolDialog):
         ctx = self.ctx
         path = Path(self.library.text().strip())
         settings = engine.Settings(conformers=self.conformers.value(), guesses=self.guesses.value())
-        _last.update(
-            screen=LIBRARY,
-            where=self.where.value(),
-            path=self.path.text().strip(),
-            library=str(path),
-            conformers=settings.conformers,
-            guesses=settings.guesses,
-            poses=self.poses.isChecked(),
-            sort=self.sort.isChecked(),
-        )
         top, minimum = self.top.value(), self.minimum.value()
         keep_poses = self.poses.isChecked()
         asset_id = ctx.table.unique_asset_id(f"pharmacophore-{uuid.uuid4().hex[:8]}")

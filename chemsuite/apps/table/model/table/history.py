@@ -107,6 +107,13 @@ class InsertColumn(Op):
 
 
 @dataclass(eq=False)
+class DuplicateColumn(InsertColumn):
+    """A column inserted as the copy of *source*."""
+
+    source: str
+
+
+@dataclass(eq=False)
 class RemoveColumn(Op):
     name: str
     position: int

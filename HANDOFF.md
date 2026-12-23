@@ -55,7 +55,6 @@ older than December were carried over from there and not all rechecked.
 - Torsion profile: a ligand whose bond orders were guessed gets its curve, marked as guessed.
 - 2D-only work on a 3D column: `docs/conformers/scale.md`'s two options.
 - OpenMM 8.4.0 with the PC's present driver, or 8.6 with a newer one.
-- The remote branch `viewer-app`, an earlier attempt that S1–S5 replaced: ask before deleting it.
 
 ## Owed by hand, in the app
 

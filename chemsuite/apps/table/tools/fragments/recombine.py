@@ -103,6 +103,18 @@ class RecombineDialog(ToolDialog):
         self.novel.toggled.connect(lambda *_: self.refresh())
         more.row("Novelty", self.novel)
 
+        self.recordable(
+            rows=self.rows,
+            max_products=self.max_products,
+            max_depth=self.max_depth,
+            drug_likeness=self.preset,
+            **{
+                f"{key}_{edge}": box
+                for key, boxes in self.limits.items()
+                for edge, box in zip(("least", "most"), boxes, strict=True)
+            },
+            novelty=self.novel,
+        )
         self.rows.changed.connect(lambda *_: self.refresh())
         for box in (self.max_products, self.max_depth):
             box.valueChanged.connect(lambda *_: self.refresh())

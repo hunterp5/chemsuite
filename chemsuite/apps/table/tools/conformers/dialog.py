@@ -22,7 +22,6 @@ from pathlib import Path
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QDialog,
     QDoubleSpinBox,
     QFileDialog,
     QSpinBox,
@@ -34,7 +33,15 @@ from chemsuite.chem.conformers import conforge, defaults
 from chemsuite.chem.conformers.etkdg import ConformerSettings, generate_conformers
 from chemsuite.chem.io.sdf import ADD_H, AS_STORED, REMOVE_H
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import OutputChoice, RowsChoice, Segmented, ToolDialog, inline
+from chemsuite.ui.widgets.dialogs import (
+    Field,
+    OutputChoice,
+    RowsChoice,
+    Segmented,
+    ToolDialog,
+    column_field,
+    inline,
+)
 
 #: Below this many rows the work runs on the job's thread: starting worker processes costs more.
 POOL_MIN_ROWS = 50
@@ -154,6 +161,18 @@ class ConformerDialog(ToolDialog):
             "does).",
         )
 
+        self.recordable(
+            structure=column_field(self.structure),
+            rows=self.rows,
+            generator=self.method,
+            conformers=self.count,
+            distinct_above=self.prune,
+            optimize_with=self.force_field,
+            use_energy_window=self.use_window,
+            energy_window=self.window,
+            seed=self.seed,
+            **self.destination.recorded(),
+        )
         self.set_settings(_last or default_settings())
         for signal in (
             self.structure.currentIndexChanged,
@@ -213,10 +232,12 @@ class ConformerDialog(ToolDialog):
 
     # -- running ------------------------------------------------------------------------------
     def run(self):
+        return self.generate(self.settings())
+
+    def keep_settings(self) -> None:
         global _last, _last_output
         _last = self.settings()
         _last_output = self.output_column()
-        return self.generate(_last)
 
     def output_column(self) -> str:
         """The new column's name: what was typed, or the default when it is blank.
@@ -292,8 +313,18 @@ class ExportConformersDialog(ToolDialog):
             "atoms only (deuterium and hydrogens that define stereo stay). The table is not "
             "changed.",
         )
+        self.path: Path | None = None  # chosen on OK
+        self.recordable(
+            structure=column_field(self.structure),
+            rows=self.rows,
+            hydrogens=self.hydrogens,
+            file=Field(lambda: str(self.path or ""), self._set_path),
+        )
         self.rows.changed.connect(lambda *_: self.refresh())
         self.refresh()
+
+    def _set_path(self, path: str) -> None:
+        self.path = Path(path) if path else None
 
     def problem(self) -> str:
         if not self.structure.currentText():
@@ -304,16 +335,16 @@ class ExportConformersDialog(ToolDialog):
         return f"Export {len(self.rows.oids()):,} Rows…"
 
     def accept(self) -> None:
-        if self._problem():
-            self.refresh()
-            return
-        path, _ = QFileDialog.getSaveFileName(self, "Export Conformers", "", "SD files (*.sdf)")
-        if not path:
-            return
-        if not path.lower().endswith(".sdf"):
-            path += ".sdf"
-        self.job = self.export(Path(path))
-        QDialog.accept(self)
+        if self._save_step is None and not self._problem():
+            path, _ = QFileDialog.getSaveFileName(self, "Export Conformers", "", "SD files (*.sdf)")
+            if not path:
+                return
+            self.path = Path(path if path.lower().endswith(".sdf") else f"{path}.sdf")
+        super().accept()
+
+    def run(self):
+        assert self.path is not None  # asked for on OK, or a macro's
+        return self.export(self.path)
 
     def export(self, path: Path):
         from chemsuite.apps.table.model.save import write_sdf

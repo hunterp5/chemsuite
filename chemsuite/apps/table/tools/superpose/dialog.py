@@ -40,7 +40,15 @@ from chemsuite.apps.table.superpose.substructure import MIN_ATOMS, parse_core
 from chemsuite.apps.table.tools.protein import ligand_refs
 from chemsuite.core.assets import Asset
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import OutputChoice, RowsChoice, Segmented, ToolDialog, inline
+from chemsuite.ui.widgets.dialogs import (
+    Field,
+    OutputChoice,
+    RowsChoice,
+    Segmented,
+    ToolDialog,
+    column_field,
+    inline,
+)
 
 from ..shared.poses import DELTA_E, new_reference_id, output_name, put, reference_asset
 from ..shared.written import structure_results
@@ -232,6 +240,28 @@ class SuperposeDialog(ToolDialog):
             self.anchor.textChanged,
         ):
             signal.connect(lambda *_: self._update())
+        self.recordable(
+            structure=column_field(self.structure),
+            rows=self.rows,
+            superpose=self.mode,
+            reference=Field(self._reference_name, self._set_reference, used=self._onto_reference),
+            reference_from=column_field(self.reference_column, self._from_row),
+            method=self.method,
+            core=self.core,
+            align_on=self.anchor,
+            **self.destination.recorded(),
+            keep=self.keep,
+            ring_only=self.ring_only,
+            complete_rings=self.complete_rings,
+            compare_elements=self.elements,
+            time_limit=self.timeout,
+            atom_typing=self.typing,
+            feature_weight=self.color_weight,
+            charges=self.charges,
+            field_weight=self.field_weight,
+            conformers=self.conformers,
+            heavy_only=self.heavy_only,
+        )
         stop = ctx.watch_current(lambda _oid: self._update())
         self.destroyed.connect(lambda *_: stop())
         unwatch = ligand_refs.watch_viewer(ctx, self._fill_ligands)
@@ -264,6 +294,19 @@ class SuperposeDialog(ToolDialog):
             ligand_refs.open_viewer(self.ctx)
 
     # -- settings -----------------------------------------------------------------------------
+    def _from_row(self) -> bool:
+        return self._onto_reference() and self.reference.currentData() == CURRENT_ROW
+
+    def _reference_name(self) -> str:
+        """The reference as a macro keeps it: the current row, or the ligand's title."""
+        chosen = self.reference.currentData()
+        return self._refs[chosen].title if isinstance(chosen, int) else CURRENT_ROW
+
+    def _set_reference(self, name: str) -> None:
+        titles = [CURRENT_ROW, *(ref.title for ref in self._refs)]
+        if name in titles:
+            self.reference.setCurrentIndex(titles.index(name))
+
     def set_settings(self, settings: sp.Settings) -> None:
         self.method.setCurrentIndex(max(0, self.method.findData(settings.method)))
         self.core.setText(settings.core)
@@ -424,12 +467,14 @@ class SuperposeDialog(ToolDialog):
 
     # -- running ------------------------------------------------------------------------------
     def run(self):
-        global _last
         settings = self.settings()
-        _last = (self.mode.currentData(), settings)
         if self._onto_reference():
             return self.superpose(settings)
         return self.align_conformers(settings)
+
+    def keep_settings(self) -> None:
+        global _last
+        _last = (self.mode.currentData(), self.settings())
 
     def _target(self) -> tuple[str, bool]:
         """The column written and whether it is the input (then a failed row keeps its own)."""

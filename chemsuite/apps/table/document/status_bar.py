@@ -60,6 +60,10 @@ class StatusBar(QStatusBar):
         self._clear_timer.setSingleShot(True)
         self._clear_timer.timeout.connect(self.clearMessage)
 
+    def add_left(self, widget: QWidget) -> None:
+        """Put *widget* first, before the running job."""
+        self.holder.layout().insertWidget(0, widget)
+
     def _fit_height(self) -> None:
         height = self.fontMetrics().height()
         self.setFixedHeight(height + 2 * PADDING)

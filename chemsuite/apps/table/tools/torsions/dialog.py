@@ -24,7 +24,11 @@ from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.chem.torsions.batch import FIRST, LEAST, StrainResults, grade_cells
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    RowsChoice,
+    ToolDialog,
+    column_field,
+)
 
 #: output key -> (columns written, tooltip)
 OUTPUTS = {
@@ -114,6 +118,9 @@ class TorsionStrainDialog(ToolDialog):
             "the run gets the same suffix: (2), (3)…",
         )
 
+        self.recordable(
+            structure=column_field(self.structure), rows=self.rows, grade=self.mode, **self.outputs
+        )
         self.rows.changed.connect(lambda *_: self.refresh())
         self.refresh()
 

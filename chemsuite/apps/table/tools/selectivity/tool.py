@@ -17,21 +17,20 @@
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
 
 
 def _open(ctx: ToolContext):
     from .dialog import SelectivityDialog
 
-    dialog = SelectivityDialog(ctx)
-    ctx.show_dialog(dialog)
-    return dialog
+    return SelectivityDialog(ctx)
 
 
 TOOL = Tool(
     id="selectivity",
     title="Selectivity…",
     menu=("Analyze", "Scoring"),
-    open=_open,
+    open=shown(_open),
+    dialog=_open,
     tip="Log selectivity of a primary assay over off-targets, and flag narrow windows.",
 )

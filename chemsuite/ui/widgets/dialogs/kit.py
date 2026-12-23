@@ -474,6 +474,11 @@ class OutputChoice(QObject):
         if self.write_to is not None:
             self.write_to.set_value(SOURCE if on else NEW_COLUMN)
 
+    def recorded(self) -> dict[str, QWidget | Field]:
+        """Its settings, for a macro (see :meth:`ToolDialog.recordable`)."""
+        fields: dict[str, QWidget | Field] = {"column_name": self.name_field}
+        return fields if self.write_to is None else {"write_to": self.write_to, **fields}
+
     def default(self) -> str:
         return self._default() if callable(self._default) else self._default
 
@@ -540,6 +545,10 @@ class _FitScroll(QScrollArea):
 
 class ToolDialog(QDialog):
     """A tool's dialog: sections and footer (see the module notes)."""
+
+    #: around the run OK starts (never a macro's own), for the macro recorder
+    aboutToRun = Signal()
+    ran = Signal()
 
     def __init__(self, parent: QWidget | None, title: str, *, guide: str = "") -> None:
         super().__init__(parent)
@@ -833,7 +842,11 @@ class ToolDialog(QDialog):
             self._save_step(self.capture())
             super().accept()
             return
-        self.job = self.run()
+        self.aboutToRun.emit()
+        try:
+            self.job = self.run()
+        finally:
+            self.ran.emit()
         self.keep_settings()
         if self.memory is not None:
             self.memory.save()

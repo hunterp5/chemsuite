@@ -33,9 +33,7 @@ def _calculator(ctx: ToolContext):
 def _standardize(ctx: ToolContext):
     from .standardize_units import StandardizeUnitsDialog
 
-    dialog = StandardizeUnitsDialog(ctx)
-    ctx.show_dialog(dialog)
-    return dialog
+    return StandardizeUnitsDialog(ctx)
 
 
 def _dialog(name: str):
@@ -64,7 +62,8 @@ TOOLS = (
         id="standardize_values",
         title="Standardize Values…",
         menu=MENU,
-        open=_standardize,
+        open=shown(_standardize),
+        dialog=_standardize,
         tip="Values given with a unit column (nM, µM, mg/mL…) as one new column in the unit "
         "you choose; molar and mass units convert through the molecular weight.",
     ),

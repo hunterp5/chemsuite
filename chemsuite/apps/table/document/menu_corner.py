@@ -26,8 +26,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QAction, QDesktopServices, QKeySequence
 from PySide6.QtWidgets import QHBoxLayout, QMenu, QToolButton, QWidget
 
 from chemsuite.ui.shell.log_button import LogButton, as_menu_title
@@ -64,6 +64,15 @@ def layout_menu(window: MainWindow, action: Callable) -> QMenu:
     menu.aboutToShow.connect(fill)
     fill()
     return menu
+
+
+def open_guide(window: MainWindow) -> None:
+    from chemsuite.ui.widgets.dialogs.kit import GUIDE
+
+    if GUIDE.exists():
+        QDesktopServices.openUrl(QUrl.fromLocalFile(str(GUIDE)))
+    else:
+        window.show_message("The user guide is not installed with this copy of chemsuite")
 
 
 def install(window: MainWindow, buttons: list[tuple[str, QAction]], log: QAction) -> None:

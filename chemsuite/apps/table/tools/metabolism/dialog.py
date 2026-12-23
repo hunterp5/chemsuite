@@ -26,7 +26,11 @@ from chemsuite.apps.table.metabolism import COMMON_ISOFORMS, ISOFORMS
 from chemsuite.apps.table.metabolism.predict import SiteResults, predict_metabolism
 from chemsuite.apps.table.model.table.columns import NumberColumn
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    RowsChoice,
+    ToolDialog,
+    column_field,
+)
 
 #: output key -> (label in the dialog, tooltip)
 OUTPUTS = {
@@ -101,6 +105,12 @@ class MetabolismDialog(ToolDialog):
             "taken, every column of the run gets the same suffix: (2), (3)…",
         )
 
+        self.recordable(
+            structure=column_field(self.structure),
+            rows=self.rows,
+            **{f"cyp_{isoform}": box for isoform, box in self.isoforms.items()},
+            **self.outputs,
+        )
         self.rows.changed.connect(lambda *_: self.refresh())
         self.refresh()
 

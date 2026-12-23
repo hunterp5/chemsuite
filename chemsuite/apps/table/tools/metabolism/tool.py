@@ -16,22 +16,21 @@
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
 
 
-def _open(ctx: ToolContext):
+def _dialog(ctx: ToolContext):
     from .dialog import MetabolismDialog  # imported on first use: keeps startup fast
 
-    dialog = MetabolismDialog(ctx)
-    ctx.show_dialog(dialog)
-    return dialog
+    return MetabolismDialog(ctx)
 
 
 TOOL = Tool(
     id="predict_som",
     title="Sites of Metabolism…",
     menu=("Chemistry", "Calculate"),
-    open=_open,
+    open=shown(_dialog),
+    dialog=_dialog,
     requires=("rdkit",),
     needs_structures=True,
     tip="Rank the atoms each cytochrome P450 isoform is most likely to metabolize.",

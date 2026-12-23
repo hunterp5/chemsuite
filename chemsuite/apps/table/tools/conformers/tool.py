@@ -17,23 +17,19 @@
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
 
 
-def _open_generate(ctx: ToolContext):
+def _generate(ctx: ToolContext):
     from .dialog import ConformerDialog  # imported on first use: keeps startup fast
 
-    dialog = ConformerDialog(ctx)
-    ctx.show_dialog(dialog)
-    return dialog
+    return ConformerDialog(ctx)
 
 
-def _open_export(ctx: ToolContext):
+def _export(ctx: ToolContext):
     from .dialog import ExportConformersDialog
 
-    dialog = ExportConformersDialog(ctx)
-    ctx.show_dialog(dialog)
-    return dialog
+    return ExportConformersDialog(ctx)
 
 
 TOOLS = (
@@ -41,7 +37,8 @@ TOOLS = (
         id="conformers",
         title="Generate Conformers…",
         menu=("Chemistry", "3D"),
-        open=_open_generate,
+        open=shown(_generate),
+        dialog=_generate,
         requires=("rdkit",),
         needs_structures=True,
         tip="3D conformers with CONFORGE or ETKDG, stored lowest energy first in a new column.",
@@ -50,7 +47,8 @@ TOOLS = (
         id="export_conformers",
         title="Conformers (SDF)…",
         menu=("File", "Export"),
-        open=_open_export,
+        open=shown(_export),
+        dialog=_export,
         requires=("rdkit",),
         needs_structures=True,
         tip="Write every conformer as its own SD record, with the row's other columns.",

@@ -221,9 +221,7 @@ def parse_terms(text: str, columns: Sequence[str]) -> tuple[Condition, ...]:
     out: list[Condition] = []
     join = False  # a "|" waits for the next condition
     for token in tokens(text):
-        negate = len(token) > 1 and (
-            token.startswith("-") or (token.startswith("!") and not token.startswith("!="))
-        )
+        negate = _excludes(token)
         parts = _split_bars(token[1:] if negate else token)
         join = join or parts[0] == ""
         condition = _token_condition([p for p in parts if p], by_name, negate)
@@ -235,6 +233,46 @@ def parse_terms(text: str, columns: Sequence[str]) -> tuple[Condition, ...]:
             join = False
         join = join or (len(parts) > 1 and parts[-1] == "")
     return tuple(out)
+
+
+def _excludes(token: str) -> bool:
+    return len(token) > 1 and (
+        token.startswith("-") or (token.startswith("!") and not token.startswith("!="))
+    )
+
+
+def named_columns(terms: Sequence[Condition]) -> list[str]:
+    """The columns *terms* name, each once."""
+    found: dict[str, None] = {}
+    for term in terms:
+        if isinstance(term, Either):
+            found.update(dict.fromkeys(named_columns(term.terms)))
+        elif term.column is not None:
+            found[term.column] = None
+    return list(found)
+
+
+def rename_columns(text: str, names: Mapping[str, str]) -> str:
+    """The quick-search *text* with the columns it names called by their new *names* (old to
+    new). Raises ValueError for a name the search bar cannot hold (one with a double quote)."""
+    by_name = {old.casefold(): new for old, new in names.items() if old != new}
+    if not by_name:
+        return text
+
+    def renamed(part: str) -> str:
+        found = _FIELD.match(part)
+        new = by_name.get(_unquote(found["field"]).casefold()) if found is not None else None
+        if found is None or new is None:
+            return part
+        if '"' in new:
+            raise ValueError(f"a search cannot name the column {new!r}")
+        return f'"{new}"{found["op"]}{found["value"]}'
+
+    out = []
+    for token in tokens(text):
+        lead = token[0] if _excludes(token) else ""
+        out.append(lead + "|".join(renamed(part) for part in _split_bars(token[len(lead) :])))
+    return " ".join(out)
 
 
 def _either(first: Condition, second: Condition) -> Either:

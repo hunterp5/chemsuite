@@ -26,6 +26,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
+from chemsuite.apps.table.macros.columns import renamed_outputs
 from chemsuite.apps.table.macros.model import Step
 from chemsuite.apps.table.model.lists import RowLists
 from chemsuite.apps.table.model.selection import Selection
@@ -69,19 +70,27 @@ class StandInContext(ToolContext):
 
 
 def edit_step(
-    window: MainWindow, tool: Tool, step: Step, save: Callable[[Step], object]
+    window: MainWindow,
+    tool: Tool,
+    step: Step,
+    save: Callable[[Step], object],
+    others: Mapping[str, str] | None = None,
 ) -> ToolDialog:
     """The dialog of *step*'s *tool*, not yet shown, with the step's settings; *save* gets the
-    changed step. Raises :class:`Unfit` when the settings no longer fit the tool."""
+    changed step. *others* are more columns to offer (name to kind), as other steps use them.
+    Raises :class:`Unfit` when the settings no longer fit the tool."""
     if tool.dialog is None:
         raise Unfit("This step has no settings to change.")
     table = window.workspace.table
-    columns = {name: table.kind(name) for name in table.column_names} | dict(step.inputs)
+    here = {name: table.kind(name) for name in table.column_names}
+    columns = here | dict(others or {}) | dict(step.inputs)
     dialog = tool.dialog(StandInContext(window, columns))
 
     def saved(found: Captured) -> None:
         inputs = {name: columns[name] for name in found.columns}
-        save(replace(step, settings=found.settings, inputs=inputs))
+        own = {k: v for k, v in found.settings.items() if not dialog.recorded[k].columns(v)}
+        called = renamed_outputs(step, own)
+        save(replace(step, settings=found.settings, inputs=inputs, called=called))
 
     try:
         dialog.apply_capture(step.settings)

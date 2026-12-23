@@ -38,7 +38,12 @@ from chemsuite.apps.table.descriptors.alerts import (
 )
 from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    Field,
+    RowsChoice,
+    ToolDialog,
+    column_field,
+)
 
 #: Below this many rows the work runs on the job's thread: starting worker processes costs more.
 POOL_MIN_ROWS = 500
@@ -96,6 +101,11 @@ class AlertsDialog(ToolDialog):
         self.sets.itemChanged.connect(lambda *_: self.refresh())
         self.rows.changed.connect(self.refresh)
         self.structure.currentIndexChanged.connect(lambda _i: self.refresh())
+        self.recordable(
+            structure=column_field(self.structure),
+            rows=self.rows,
+            alert_sets=Field(self.chosen_keys, self.set_checked),
+        )
         self.set_checked(_last_keys)
 
     # -- the list -----------------------------------------------------------------------------
@@ -133,10 +143,11 @@ class AlertsDialog(ToolDialog):
 
     # -- running ------------------------------------------------------------------------------
     def run(self):
-        keys = self.chosen_keys()
+        return self.match(self.chosen_keys())
+
+    def keep_settings(self) -> None:
         global _last_keys
-        _last_keys = tuple(keys)
-        return self.match(keys)
+        _last_keys = tuple(self.chosen_keys())
 
     def match(self, keys: Sequence[str]):
         ctx = self.ctx

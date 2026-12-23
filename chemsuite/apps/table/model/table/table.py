@@ -65,6 +65,7 @@ from .columns import (
 from .filters import Filter
 from .history import (
     DeleteRows,
+    DuplicateColumn,
     InsertColumn,
     InsertRows,
     MoveColumn,
@@ -668,7 +669,8 @@ class Table:
             raise ValueError(f"column {new_name!r} already exists")
         position = self.column_names.index(name) + 1
         copy = column.styled_take(np.arange(len(column)))
-        self._execute(Command(f"Duplicate column {name}", [InsertColumn(new_name, position, copy)]))
+        op = DuplicateColumn(new_name, position, copy, name)
+        self._execute(Command(f"Duplicate column {name}", [op]))
         return new_name
 
     def apply_results(

@@ -17,21 +17,20 @@
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
 
 
 def _open(ctx: ToolContext):
     from .dialog import BinningDialog
 
-    dialog = BinningDialog(ctx)
-    ctx.show_dialog(dialog)
-    return dialog
+    return BinningDialog(ctx)
 
 
 TOOL = Tool(
     id="binning",
     title="Bin Values…",
     menu=("Data",),
-    open=_open,
+    open=shown(_open),
+    dialog=_open,
     tip="Group a number column into ranges and named classes (e.g. Low / Medium / High).",
 )

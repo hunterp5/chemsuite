@@ -48,7 +48,13 @@ from chemsuite.apps.table.tools.shared.library import (
 )
 from chemsuite.core.jobs import Cancelled
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import FORM_WIDTH, RowsChoice, ToolDialog, inline
+from chemsuite.ui.widgets.dialogs import (
+    FORM_WIDTH,
+    Field,
+    RowsChoice,
+    ToolDialog,
+    inline,
+)
 
 TYPED = "\x00typed"  # the combo item that asks for a typed list
 MAX_POSITIONS = 6
@@ -119,6 +125,15 @@ def split_groups(text: str) -> list[str]:
     return list(seen)
 
 
+def source_columns(value: str) -> list[str]:
+    """The column a recorded source names (a file or a typed list names none)."""
+    return [] if not value or value.startswith((FILE, TYPED)) else [value]
+
+
+def rename_source(value: str, names) -> str:
+    return value if not value or value.startswith((FILE, TYPED)) else names.get(value, value)
+
+
 class RGroupLibraryDialog(ToolDialog):
     def __init__(self, ctx: ToolContext) -> None:
         super().__init__(ctx.parent, "R-Groups on a Core", guide="r-groups-on-a-core")
@@ -161,9 +176,59 @@ class RGroupLibraryDialog(ToolDialog):
             )
         self.rows = groups.row("Rows", RowsChoice(ctx))
 
+        self.recordable(
+            core=Field(self.core.text, self.core.set_text),
+            **{
+                f"r{i + 1}": Field(
+                    lambda i=i: self.source_value(i),
+                    lambda value, i=i: self.set_source_value(i, value),
+                    source_columns,
+                    rename_source,
+                    lambda i=i: i in self._slots(),
+                )
+                for i in range(MAX_POSITIONS)
+            },
+            **{
+                f"r{i + 1}_and_h": Field(
+                    lambda i=i: self.hydrogens[i].isChecked(),
+                    lambda on, i=i: self.hydrogens[i].setChecked(bool(on)),
+                    used=lambda i=i: i in self._slots(),
+                )
+                for i in range(MAX_POSITIONS)
+            },
+            rows=self.rows,
+        )
         self.core.changed.connect(self.refresh)
         self.rows.changed.connect(lambda *_: self.refresh())
         self.refresh()
+
+    # -- a position's substituents, as a macro keeps them -------------------------------------
+    def source_value(self, slot: int) -> str:
+        """A column's name, or the file or typed list the position holds, marked by its kind."""
+        chosen = self.sources[slot].currentData()
+        if chosen == FILE:
+            path = self.files.get(slot)
+            return f"{FILE}{path}" if path is not None else ""
+        if chosen == TYPED:
+            return f"{TYPED}{self.typed.get(slot, '')}"
+        return str(chosen or "")
+
+    def set_source_value(self, slot: int, value: str) -> None:
+        if not isinstance(value, str):
+            return
+        if value.startswith(FILE):
+            self.set_file(slot, Path(value[len(FILE) :]))
+        elif value.startswith(TYPED):
+            self.files.pop(slot, None)
+            self.typed[slot] = value[len(TYPED) :]
+            self._relabel_source(slot)
+            self.sources[slot].setCurrentIndex(self.sources[slot].findData(TYPED))
+        else:
+            index = self.sources[slot].findData(value)
+            if index >= 0:
+                self.typed.pop(slot, None)
+                self.files.pop(slot, None)
+                self.sources[slot].setCurrentIndex(index)
 
     # -- the core and its positions -------------------------------------------------------------
     def positions(self) -> tuple[int, ...]:

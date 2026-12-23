@@ -147,6 +147,97 @@ way, top to bottom:
   Rows**.
 - **Guide.** The button at the bottom left opens the tool's section of this guide.
 
+### Macros
+
+A macro repeats a series of steps, with their settings, on another table. It is in
+**Data ▸ Macros**.
+
+**Recording**
+
+1. Choose **Start Recording**. The status bar shows **Recording** with the number of steps; its
+   tooltip lists them.
+2. Work as usual. Each tool you run and each column you change becomes a step.
+3. Choose **Stop Recording**, or click **Recording** in the status bar, and give the macro a name.
+   If a step is still running, the recording ends when it does. Canceling the name goes on
+   recording.
+
+- **What is recorded:** most of the tools under Chemistry and Analyze — Standardize, Descriptors,
+  pKa, Structural Alerts, Sites of Metabolism, Generate Conformers, Torsion Strain, Fix Bad
+  Torsions, Superpose, the Similarity searches and the 3D Pharmacophore Screen, Diverse Subset,
+  Cluster, the Reaction tools, Fragments, Central Ring, Prepare Reagents, R-Groups on a Core,
+  Recombine Fragments, R-Group Decomposition, Retrosynthesis, Calculator and MPO Score.
+- **Columns:** Rename, Duplicate, Delete, Column Type, Logarithmic, Precision, Color, Show as SMILES,
+  Split Column and Join Columns, from any menu or shortcut.
+- **Filters and sorting:** the filter cards, the search bar and Advanced Search's Show Only are
+  recorded together as one step, **Set Filters**, as they stand when the next step runs or the
+  recording stops; the sort order is recorded the same way. Filters and sorting that were on before the
+  recording started are not a step.
+- **Delete Shown Rows:** deleting rows is a step when the rows deleted are exactly the ones a filter
+  shows. On another table it deletes the rows shown there; with no filter on, it stops instead.
+- **Files:** Append, Merge, Export (Table, Visible Rows, Selected Rows) and Export ▸ Conformers (SDF),
+  with the file and the settings used.
+- **What is not:** typed cells, moved or added columns, and other changes to chosen rows; Show Only of
+  a named list, which belongs to one document; tools that work on what one document holds
+  (Apply Model, Refine Model, the maps and the plots); and anything whose result cannot repeat
+  (Random Numbers, Random Rows). The tooltip and the message at the end name table changes and
+  tool runs that were left out. Selections are not recorded, and are not named.
+- **Undo** takes a step out of the recording, and Redo puts it back.
+- **Discard Recording** ends it without saving. If the window closes first, the recording is saved
+  as "Unfinished Recording".
+
+**Running**
+
+Choose the macro in **Data ▸ Macros**.
+
+- **Columns.** A macro uses the columns it was recorded with. If the table lacks one, or has it as
+  another kind, a dialog asks which column to use before anything runs. A column made by an earlier
+  step is found by itself, even when its name was taken and it is written as "pKa (2)".
+- **Names.** A column a step renames, duplicates or adds is numbered if its name is taken, and later
+  steps use it under that name.
+- **Filters.** Set Filters replaces the filters that are on, a named list's included.
+- **Values that do not fit.** A column recorded as converting to numbers without loss stops the macro
+  if this table's values are not all numbers. If you agreed to clear values when recording, it clears
+  them here too.
+- **Files.** A macro uses the files it was recorded with. The dialog asks for a file that is missing,
+  and an export never writes over a file that exists unless you tick **Replace files that exist**. A
+  file that is chosen is used for that run only.
+- **Rows.** A step recorded on Shown or Selected rows runs on the rows shown or selected when it
+  starts.
+- **Progress.** The status bar shows the step, with **Cancel**. Each step is an undo step of its own,
+  except filters and sorting, which Undo leaves alone.
+- **If it stops.** Finished steps are kept, and a message names the step that could not run and why.
+  **Continue** in the same menu goes on from that step.
+
+Macros are kept for your user and listed in every window, and a macro can be given a shortcut in
+Settings, like any command.
+
+**Changing a macro**
+
+**Manage Macros…** lists your macros and the steps of the one chosen, with the columns each step adds.
+Every change is saved as you make it.
+
+- **Turn a step off** by clearing its box, and drag steps to reorder them. A step marked ⚠ uses a
+  column that a later step makes, or one that is turned off; its tooltip names it. You can still run
+  the macro: it asks for the column first if the table has none of that name.
+- **Edit Settings…**, or a double-click, opens the step's own dialog, with **Save Step** as its button.
+  The columns do not have to be in the open table. If you rename a column the step adds, later steps
+  use it under the new name. For Append, Merge and Export it has the file and their other choices.
+  Filters, sorting and column changes have no settings to edit: delete the step, or record it again.
+- **Files…** is for tools that read or write a file. In it, and in Edit Settings of a file step,
+  **Ask each time** has the file chosen whenever the macro runs. The tool's own dialog needs a file
+  chosen before it saves.
+- **Delete Step** deletes one step; **Rename…**, **Export…** and **Delete** are for the whole macro.
+- **Run** runs the macro.
+
+**Sharing**
+
+- **Export…**, in Manage Macros, writes one macro to a `.csmacro` file. It holds the steps and their settings, column
+  names included. Of the files the macro uses it keeps the names, not the folders, so each is asked
+  for whenever the macro runs.
+- **Import…**, in Data ▸ Macros, adds the macro in such a file to yours. Nothing in it is run. A file that is damaged,
+  made by a newer version, or has a step this version does not know is refused, and the files its
+  steps use are always asked for.
+
 ---
 
 ## 2. Files and documents
@@ -1055,7 +1146,7 @@ rows that match, and the count of matching rows appears beside the box.
   **Regular Expression** (.*), for text searches only. Whole Cell and Regular Expression turn
   each other off.
 - If the chosen column is removed, the bar goes back to All Columns. A renamed column stays
-  chosen. The column is saved with the document, with the search text and options.
+  chosen, and a search that names it (`pIC50>7`) is rewritten with the new name. The column is saved with the document, with the search text and options.
 - Escape clears the search. A second Escape, or the ✕ button, hides the bar.
 - Hiding the bar always clears its search, so you never have rows hidden by a search you cannot
   see.

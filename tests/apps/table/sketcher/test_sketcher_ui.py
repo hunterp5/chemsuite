@@ -1252,7 +1252,7 @@ def test_the_shortcut_sheet_lists_every_key_and_finds_one(dialog):
     assert {k.title for k in hotkeys.ATOM_KEYS.values()} <= titles
     assert {k.title for k in hotkeys.BOND_KEYS.values()} <= titles
     assert ("Shift+F", "CF3") in listed
-    sheet.find("cf3")
+    sheet.show_matches("cf3")
     shown = [
         top.child(j).text(0)
         for top in (sheet.tree.topLevelItem(i) for i in range(sheet.tree.topLevelItemCount()))

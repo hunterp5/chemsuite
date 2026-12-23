@@ -24,7 +24,11 @@ from chemsuite.apps.table.analysis.units import MASS, MOLAR, convert_rows, needs
 from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.apps.table.model.table.columns import NUMBER, STRUCTURE, TEXT, NumberColumn
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import RowsChoice, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    RowsChoice,
+    ToolDialog,
+    column_field,
+)
 
 #: words in a column name that mark it as the value or the unit column
 VALUE_WORDS = ("ic50", "ec50", "ki", "kd", "potency", "value", "activity", "conc")
@@ -97,6 +101,13 @@ class StandardizeUnitsDialog(ToolDialog):
             "from its structure as drawn (a salt's counterion included).",
         )
 
+        self.recordable(
+            values=column_field(self.values),
+            units=column_field(self.units),
+            rows=self.rows,
+            convert_to=self.target,
+            structure=column_field(self.structure, self._needs_weight),
+        )
         for signal in (
             self.values.currentIndexChanged,
             self.units.currentIndexChanged,
@@ -138,10 +149,13 @@ class StandardizeUnitsDialog(ToolDialog):
     def verb(self) -> str:
         return f"Standardize {len(self.rows.oids()):,} Rows"
 
-    def run(self):
+    def keep_settings(self) -> None:
         global _last
+        _last = self.target.currentData()
+
+    def run(self):
         ctx = self.ctx
-        _last = target = self.target.currentData()
+        target = self.target.currentData()
         values_name, units_name = self.values.currentText(), self.units.currentText()
         oids = self.rows.oids()
         read = ctx.table.read([values_name, units_name], oids)

@@ -254,7 +254,7 @@ def test_fallbacks_and_blind_excepts_do_not_grow() -> None:
 #: of the window) rather than raise its budget.
 MAX_LINES = 1000
 LONG_FILES = {
-    "chemsuite/apps/table/document/main_window.py": 1452,
+    "chemsuite/apps/table/document/main_window.py": 1425,
     "chemsuite/apps/table/grid/table_view.py": 975,
 }
 
@@ -332,3 +332,71 @@ def test_questions_are_asked_in_the_apps_own_prompts() -> None:
     assert not offenders, "ask with chemsuite.ui.shell.ask instead:\n" + "\n".join(offenders)
     done = sorted(PLAIN_PROMPTS - found)
     assert not done, "moved: take these out of PLAIN_PROMPTS:\n" + "\n".join(done)
+
+
+# Every tool dialog of the table can be recorded into a macro (docs/MACRO_PLAN.md), unless it is
+# listed here with the reason. The list only shrinks: see the phases in the plan.
+NOT_RECORDABLE = {
+    "ApplyModelDialog": "names a model stored in this document",
+    "AutoQsarDialog": "fits models into this document's panels",
+    "RefineModelDialog": "changes a model this document holds",
+    "GtmDialog": "its result is a map panel, which a macro does not record",
+    "SomDialog": "its result is a map panel, which a macro does not record",
+    "SpaceMapDialog": "its result is a map panel, which a macro does not record",
+    "MedChemPlotDialog": "its result is a plot, which a macro does not record",
+    "SaliDialog": "its result is a plot, which a macro does not record",
+    "FreeWilsonDialog": "its result is a panel, which a macro does not record",
+    "HanschDialog": "its result is a panel, which a macro does not record",
+    "MmpDialog": "its result is a panel, which a macro does not record",
+    "ScaffoldTreeDialog": "its result is a panel, which a macro does not record",
+    "FitCurvesDialog": "its result is a panel of curves, which a macro does not record",
+    "GenerateDialog": "runs a generative campaign in this document",
+    "OptimizeDialog": "runs a generative campaign in this document",
+    "TuneDialog": "fine-tunes a model outside the table",
+    "RandomNumbersDialog": "writes random numbers, which no replay can repeat",
+    "RandomRowsDialog": "picks random rows, which no replay can repeat",
+    "TextExportDialog": "recorded as the export it makes",
+    "StructureSearchDialog": "recorded as the filter it sets",
+    "NumberFormatDialog": "recorded as the column edit it makes",
+    "ColumnColourDialog": "recorded as the column edit it makes",
+    "AlignDrawingsDialog": "changes how this window draws, not the table",
+    "RunMacroDialog": "the macro runner's own dialog",
+    "ManageMacrosDialog": "the macro editor",
+    "StructureDialog": "asks for one structure inside another dialog",
+    "GroupsDialog": "asks for substituents inside another dialog",
+    "ToolDialog": "the kit's own base class",
+    "_Base": "the split and join dialogs' base class",
+    "ImageDialog": "pastes a drawing into one cell",
+}
+
+
+def test_every_tool_dialog_can_be_recorded_or_says_why() -> None:
+    """A new table dialog is recordable (``ToolDialog.recordable``) or listed with its reason."""
+    bodies: dict[str, tuple[str, str, str]] = {}  # class -> (base, body, where)
+    for path in sorted((ROOT / "chemsuite").rglob("apps/table/**/*.py")):
+        text = path.read_text(encoding="utf-8")
+        for name, base in re.findall(r"^class (\w+)\((\w+)\):", text, re.M):
+            body = text.split(f"class {name}({base}):", 1)[1].split("\nclass ", 1)[0]
+            bodies[name] = (base, body, str(path.relative_to(ROOT)))
+
+    def is_tool_dialog(name: str, seen: frozenset[str] = frozenset()) -> bool:
+        if name == "ToolDialog":
+            return True
+        base = bodies.get(name, ("", "", ""))[0]
+        return bool(base) and name not in seen and is_tool_dialog(base, seen | {name})
+
+    def records(name: str, seen: frozenset[str] = frozenset()) -> bool:
+        """Whether the class, or one it inherits from, names its settings for a macro."""
+        base, body, _where = bodies.get(name, ("", "", ""))
+        return "self.recordable(" in body or (bool(base) and name not in seen
+                                              and records(base, seen | {name}))  # fmt: skip
+
+    missing = [
+        f"{where} {name}"
+        for name, (_base, _body, where) in bodies.items()
+        if is_tool_dialog(name) and not records(name) and name not in NOT_RECORDABLE
+    ]
+    assert not missing, (
+        "a table dialog is neither recordable nor listed in NOT_RECORDABLE with a reason: "
+        + ", ".join(sorted(missing))
+    )

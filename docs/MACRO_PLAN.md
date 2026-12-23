@@ -38,10 +38,12 @@ Behavior that follows:
 | Where | What |
 |---|---|
 | `chemsuite/apps/table/macros/` (new, Qt-free) | `model.py`: `Macro`, `Step`, checked JSON with a version. `columns.py`: which columns a macro needs, mapping, following renamed outputs. `library.py`: one file per macro under `config_folder()/macros`, saved atomically |
-| `chemsuite/apps/table/document/macros/` (new, Qt) | `recorder.py`, `runner.py`, `edits.py` (column, filter and file steps), `menu.py`, `run_dialog.py`, `manager.py` |
+| `chemsuite/apps/table/document/macros/` (new, Qt) | `recorder.py`, `runner.py`, `filters.py`, `menu.py`, `run_dialog.py`, `manager.py`, `step_settings.py`, `file_settings.py` |
 | `ui/widgets/dialogs/kit.py`, `memory.py` | `ToolDialog.recordable(fields, columns, rows)`, `capture()`, `apply_capture()`, `replay()` (runs without `Memory.save()`) |
 | `document/tools.py` | `Tool.dialog`: a factory that builds the dialog unshown. `ToolContext.run` tells the recorder which job's results are being written, beside today's `_finishing` |
-| `grid/column_actions.py`, `document/file_actions.py` | Report each edit to a recorder callable passed in, so `grid` never imports `document` |
+| `macros/edits.py` (Qt-free) | Built in M3 instead of a recorder callable in `column_actions.py`: a column edit is read from the operations its undo step holds, so every menu, shortcut and dialog is covered |
+| `document/macros/filters.py`, `document/column_dialogs.py` | The filters as one step; Split and Join Columns as tools a macro can find |
+| `macros/files.py` (Qt-free), `document/macros/file_steps.py` | Which settings are files, what to ask about them, and the shared copy without folders; Append, Merge and Export run again. `document/file_actions.py` tells the window's recorder of each |
 
 Reuse:
 
@@ -73,9 +75,9 @@ Each ends with its tests passing, the user guide updated, and a commit on `dev`.
   *Gate:* for each, running by hand and capturing, saving to JSON and replaying on a copy give identical columns. Also prove Edit Settings on a small stand-in table holding the step's columns, for steps whose columns are not in the open table. If either fails, stop and come back to the user.
 - **M1: usable end to end.** Recorder, library, menu, status-bar mark, column mapping, run progress, stop and continue, for those five tools.
 - **M2: the other table dialogs**, by group: Chemistry, then Analyze, then maps and generation. A new architecture test requires every table `ToolDialog` to be recordable or listed with a reason. Expected on the list: dialogs tied to one document's contents, such as Refine Model.
-- **M3: column and row edits, filters and searches.** Sort, rename, delete, duplicate, convert, log10, split, join, number format, colors, Delete Shown Rows. A run of filter changes becomes one "Set Filters" step, taken just before the next step. Structure Search's Show is already a filter card.
-- **M4: file steps and sharing.** Append, Merge, Export; `.csmacro` export and import.
-- **M5: the editor.** Manage Macros in full. Until then a macro can be renamed and deleted.
+- **M3 (done 2026-12-23): column and row edits, filters and searches.** Sort, rename, delete, duplicate, convert, log10, split, join, number format, colors, Delete Shown Rows. A run of filter changes becomes one "Set Filters" step, taken just before the next step. Structure Search's Show is already a filter card.
+- **M4 (done 2026-12-23): file steps and sharing.** Append, Merge, Export; `.csmacro` export and import.
+- **M5 (done 2026-12-23): the editor.** Manage Macros in full. A step keeps the names its columns were recorded with, which later steps know them by, and the new name of one renamed in its settings beside it (`Step.called`).
 
 ## Risks
 

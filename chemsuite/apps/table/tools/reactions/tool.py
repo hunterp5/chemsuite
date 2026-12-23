@@ -19,25 +19,25 @@ Perform Reaction and Parse."""
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
 
 
 def _search(ctx: ToolContext):
     from .search import ReactionSearchDialog  # imported on first use: keeps startup fast
 
-    return ctx.show_dialog(ReactionSearchDialog(ctx))
+    return ReactionSearchDialog(ctx)
 
 
 def _split(ctx: ToolContext):
     from .split import SplitReactionDialog
 
-    return ctx.show_dialog(SplitReactionDialog(ctx))
+    return SplitReactionDialog(ctx)
 
 
 def _enumerate(ctx: ToolContext):
     from .enumerate import EnumerateDialog
 
-    return ctx.show_dialog(EnumerateDialog(ctx))
+    return EnumerateDialog(ctx)
 
 
 TOOLS = (
@@ -45,7 +45,8 @@ TOOLS = (
         id="reaction-search",
         title="Reaction Search…",
         menu=("Data", "Search"),
-        open=_search,
+        open=shown(_search),
+        dialog=_search,
         requires=("rdkit",),
         needs_reactions=True,
         tip="Find reactions that contain a drawn reaction, or a structure as a reactant, "
@@ -55,7 +56,8 @@ TOOLS = (
         id="split-reaction",
         title="Parse…",
         menu=("Chemistry", "Reaction"),
-        open=_split,
+        open=shown(_split),
+        dialog=_split,
         requires=("rdkit",),
         needs_reactions=True,
         tip="The reactants, agents and products of each reaction as structure columns.",
@@ -64,7 +66,8 @@ TOOLS = (
         id="enumerate-products",
         title="Perform Reaction…",
         menu=("Chemistry", "Reaction"),
-        open=_enumerate,
+        open=shown(_enumerate),
+        dialog=_enumerate,
         requires=("rdkit",),
         needs_structures=True,
         tip="Apply a reaction template to building blocks: row by row, or every combination "

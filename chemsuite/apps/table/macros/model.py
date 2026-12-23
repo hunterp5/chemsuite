@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 FORMAT = "chemsuite-macro"
@@ -34,6 +34,8 @@ VERSION = 1
 MAX_BYTES = 5 * 1024 * 1024
 #: what a tool's step kind starts with, before the tool's id
 TOOL = "tool."
+#: an input's kind when a column of any kind will do (deleting it, sorting by it)
+ANY = "any"
 
 
 class MacroError(ValueError):
@@ -43,7 +45,9 @@ class MacroError(ValueError):
 @dataclass(frozen=True)
 class Step:
     """One thing a macro does. ``inputs`` gives each column's kind, so a missing one is only
-    offered columns it can be."""
+    offered columns it can be. ``outputs`` are the columns as they were recorded, which is what
+    later steps know them by; ``called`` has the new names of those renamed in the step's
+    settings since."""
 
     kind: str
     title: str
@@ -51,6 +55,7 @@ class Step:
     inputs: Mapping[str, str]
     outputs: tuple[str, ...] = ()
     enabled: bool = True
+    called: Mapping[str, str] = field(default_factory=dict)
 
     @property
     def tool_id(self) -> str:
@@ -65,6 +70,7 @@ class Step:
             "inputs": dict(self.inputs),
             "outputs": list(self.outputs),
             "enabled": self.enabled,
+            "called": dict(self.called),
         }
 
     @classmethod
@@ -84,7 +90,10 @@ class Step:
             raise MacroError(f"“{title}” does not say which columns it writes.")
         if not isinstance(enabled, bool):
             raise MacroError(f"“{title}” is neither on nor off.")
-        return cls(kind, title, settings, inputs, tuple(outputs), enabled)
+        called = raw.get("called", {})
+        if not (isinstance(called, dict) and all(_text(k) and _text(v) for k, v in called.items())):
+            raise MacroError(f"“{title}” does not say what its columns are called.")
+        return cls(kind, title, settings, inputs, tuple(outputs), enabled, called)
 
 
 @dataclass(frozen=True)

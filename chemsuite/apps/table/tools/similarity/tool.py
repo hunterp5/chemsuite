@@ -55,6 +55,7 @@ def _search(tool_id: str, title: str, tip: str, menu: tuple[str, ...] = SIMILARI
         title=title,
         menu=menu,
         open=shown(_dialog(tool_id.removeprefix("similarity_"))),
+        dialog=_dialog(tool_id.removeprefix("similarity_")),
         requires=("rdkit",),
         tip=tip,
     )
@@ -100,6 +101,7 @@ TOOLS = (
         title="Diverse Subset…",
         menu=SIMILARITY,
         open=shown(_dialog("diverse")),
+        dialog=_dialog("diverse"),
         requires=("rdkit",),
         tip="Pick compounds that cover the chemistry (MaxMin), optionally adding to a selection.",
     ),

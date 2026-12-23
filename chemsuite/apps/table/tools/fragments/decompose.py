@@ -34,7 +34,12 @@ from chemsuite.apps.table.sar.fragments import (
 from chemsuite.apps.table.tools.shared.rows import activity_combo
 from chemsuite.core.jobs import Cancelled
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import RowsChoice, Segmented, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    RowsChoice,
+    Segmented,
+    ToolDialog,
+    column_field,
+)
 
 NO_ACTIVITY = "(none)"
 #: the method's name is the prefix of its columns ("BRICS 1", "RECAP 1", …)
@@ -115,6 +120,18 @@ class FragmentsDialog(ToolDialog):
         output.row("Activity", self.activity, help="Averaged over the compounds holding each "
                    "fragment, in the panel.")  # fmt: skip
 
+        self.recordable(
+            structure=column_field(self.structure),
+            rows=self.rows,
+            cut_at=self.method,
+            min_size=self.min_size,
+            plain=self.plain,
+            columns=self.columns,
+            panel=self.panel,
+            activity=column_field(
+                self.activity, lambda: self.activity.currentText() != NO_ACTIVITY
+            ),
+        )
         self.structure.currentTextChanged.connect(lambda *_: self.refresh())
         for signal in (self.rows.changed, self.method.changed, self.min_size.valueChanged):
             signal.connect(lambda *_: self.refresh())

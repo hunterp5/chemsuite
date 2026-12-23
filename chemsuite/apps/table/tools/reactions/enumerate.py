@@ -46,9 +46,21 @@ from chemsuite.apps.table.tools.shared.library import (
 from chemsuite.core.jobs import Cancelled
 from chemsuite.core.mols import mol_from_text, parse_structure
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import RowsChoice, Segmented, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    Field,
+    RowsChoice,
+    Segmented,
+    ToolDialog,
+)
 
-from .common import ReactionText, TemplateChoice, ask_structure, cells, current_reaction
+from .common import (
+    CUSTOM,
+    ReactionText,
+    TemplateChoice,
+    ask_structure,
+    cells,
+    current_reaction,
+)
 
 MAX_REACTANTS = 4
 #: every-combination runs above this are refused: the result would not fit a table
@@ -56,6 +68,15 @@ SINGLE = "\x00single"  # the combo item that asks for one typed or drawn structu
 #: building blocks parsed when checking that a component's source fits its role
 FIT_SAMPLE = 100
 FOUND = "Products Found"
+
+
+def source_columns(value: str) -> list[str]:
+    """The column a recorded source names (a file or a typed structure names none)."""
+    return [] if not value or value.startswith((FILE, SINGLE)) else [value]
+
+
+def rename_source(value: str, names) -> str:
+    return value if not value or value.startswith((FILE, SINGLE)) else names.get(value, value)
 
 
 class EnumerateDialog(ToolDialog):
@@ -116,6 +137,22 @@ class EnumerateDialog(ToolDialog):
             "way round.",
         )
 
+        self.recordable(
+            template=Field(self.template.text, self.template.set_text),
+            reaction=Field(lambda: self.choice.currentData() or CUSTOM, self.choice.set_template),
+            **{
+                f"reactant_{i + 1}": Field(
+                    lambda i=i: self.source_value(i),
+                    lambda value, i=i: self.set_source_value(i, value),
+                    source_columns,
+                    rename_source,
+                    lambda i=i: i in self._slots(),
+                )
+                for i in range(MAX_REACTANTS)
+            },
+            rows=self.rows,
+            combine=self.mode,
+        )
         self.choice.picked.connect(self._template_picked)
         self.template.changed.connect(self._text_edited)
         for signal in (self.rows.changed, self.mode.changed):
@@ -142,6 +179,31 @@ class EnumerateDialog(ToolDialog):
             if template is not None and self.template.text() != template.smarts:
                 self.choice.show_custom()
         self.refresh()
+
+    # -- a component's source, as a macro keeps it ------------------------------------------
+    def source_value(self, slot: int) -> str:
+        """A column's name, or the file or structure the slot holds, marked by its kind."""
+        chosen = self.sources[slot].currentData()
+        if chosen == FILE:
+            path = self.files.get(slot)
+            return f"{FILE}{path}" if path is not None else ""
+        if chosen == SINGLE:
+            return f"{SINGLE}{self.singles.get(slot, '')}"
+        return str(chosen or "")
+
+    def set_source_value(self, slot: int, value: str) -> None:
+        if not isinstance(value, str):
+            return
+        if value.startswith(FILE):
+            self.set_file(slot, Path(value[len(FILE) :]))
+        elif value.startswith(SINGLE):
+            self.set_single(slot, value[len(SINGLE) :])
+        else:
+            index = self.sources[slot].findData(value)
+            if index >= 0:
+                self.files.pop(slot, None)
+                self.singles.pop(slot, None)
+                self.sources[slot].setCurrentIndex(index)
 
     def role(self, slot: int) -> str:
         """What this component is called: the template's role, else "Reactant n"."""

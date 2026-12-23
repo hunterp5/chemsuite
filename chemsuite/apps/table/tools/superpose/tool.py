@@ -17,17 +17,15 @@
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
 
 MENU = ("Chemistry", "3D")
 
 
-def _open(ctx: ToolContext):
+def _dialog(ctx: ToolContext):
     from .dialog import SuperposeDialog  # imported on first use: keeps startup fast
 
-    dialog = SuperposeDialog(ctx)
-    ctx.show_dialog(dialog)
-    return dialog
+    return SuperposeDialog(ctx)
 
 
 TOOLS = (
@@ -35,7 +33,8 @@ TOOLS = (
         id="superpose",
         title="Superpose…",
         menu=MENU,
-        open=_open,
+        open=shown(_dialog),
+        dialog=_dialog,
         requires=("rdkit",),
         needs_structures=True,
         tip="Superpose molecules onto a reference (a row or a protein's ligand) by a common "

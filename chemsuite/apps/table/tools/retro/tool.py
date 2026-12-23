@@ -19,7 +19,7 @@ docs/RETRO_PLAN.md)."""
 
 from __future__ import annotations
 
-from chemsuite.apps.table.document.tools import Tool, ToolContext
+from chemsuite.apps.table.document.tools import Tool, ToolContext, shown
 
 ROUTES_TOOL_ID = "retro_routes"
 
@@ -27,7 +27,7 @@ ROUTES_TOOL_ID = "retro_routes"
 def _search(ctx: ToolContext):
     from .dialog import RetrosynthesisDialog  # imported on first use: keeps startup fast
 
-    return ctx.show_dialog(RetrosynthesisDialog(ctx))
+    return RetrosynthesisDialog(ctx)
 
 
 def _routes(ctx: ToolContext, state: dict | None = None):
@@ -46,7 +46,8 @@ TOOLS = (
         id="retrosynthesis",
         title="Perform…",
         menu=("Chemistry", "Retrosynthesis"),
-        open=_search,
+        open=shown(_search),
+        dialog=_search,
         requires=("rdkit",),
         needs_structures=True,
         tip="Plan synthetic routes to each structure with a local AiZynthFinder install, "

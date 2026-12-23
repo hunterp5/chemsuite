@@ -31,7 +31,13 @@ from chemsuite.apps.table.analysis.reactions import (
 )
 from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import RowsChoice, Segmented, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    Field,
+    RowsChoice,
+    Segmented,
+    ToolDialog,
+    column_field,
+)
 
 from .common import ReactionText, cells, current_reaction
 
@@ -76,6 +82,13 @@ class ReactionSearchDialog(ToolDialog):
             help=f"Select the matching rows, or mark them Yes / No in a “{COLUMN}” column.",
         )
 
+        self.recordable(
+            reactions=column_field(self.column),
+            rows=self.rows,
+            find=self.role,
+            query=Field(self.query.text, self.query.set_text),
+            matches=self.output,
+        )
         self.role.currentIndexChanged.connect(lambda _i: self._role_changed())
         self.query.changed.connect(self.refresh)
         for signal in (self.rows.changed, self.output.changed):

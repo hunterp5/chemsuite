@@ -68,7 +68,7 @@ def test_menu_bar_order(window) -> None:
         ["Table", "Lists"],
         ["Standardize Values…", "Bin Values…", "Random"],
         ["Calculator…", "Notepad"],
-        ["Search", "Filters"],
+        ["Search", "Filters", "Macros"],
         ["Browser"],
     ]
     assert _groups(analyze) == [["Scoring", "Dose-Response", "Cluster…"], ["SAR", "QSAR"]]

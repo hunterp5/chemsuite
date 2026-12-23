@@ -43,7 +43,12 @@ from chemsuite.apps.table.analysis.binning import (
 from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.apps.table.plotdata.data import number_columns, numbers
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import FIELD_WIDTH, RowsChoice, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    FIELD_WIDTH,
+    RowsChoice,
+    ToolDialog,
+    column_field,
+)
 
 
 class BinningDialog(ToolDialog):
@@ -127,6 +132,22 @@ class BinningDialog(ToolDialog):
         self.preview.setAlternatingRowColors(True)
         preview.row("Bins", self.preview)
 
+        self.recordable(
+            column=column_field(self.column),
+            rows=self.rows,
+            method=self.method,
+            bins=self.count,
+            edges=self.edges,
+            open_ends=self.open_ends,
+            class_names=self.names,
+            bin_width=self.width,
+            start=self.minimum,
+            end=self.maximum,
+            write_range=self.write_range,
+            range_column=self.range_name,
+            write_class=self.write_class,
+            class_column=self.class_name,
+        )
         self.column.currentIndexChanged.connect(self._column_changed)
         for signal in (
             self.method.currentIndexChanged,

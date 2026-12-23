@@ -61,13 +61,13 @@ class LogButton(QToolButton):
         if state == self._shown:  # the indicator refreshes often while jobs run
             return
         self._shown = state
-        self.setIcon(_dot(FAILED_COLOUR, self) if state else QIcon())
+        self.setIcon(dot(FAILED_COLOUR, self) if state else QIcon())
         self.setToolTip(
             "A job failed. Show the jobs and messages." if state else "Show the jobs and messages"
         )
 
 
-def _dot(colour: QColor, widget: QWidget) -> QIcon:
+def dot(colour: QColor, widget: QWidget) -> QIcon:
     size, ratio = 8, widget.devicePixelRatioF()
     pixmap = QPixmap(round(size * ratio), round(size * ratio))
     pixmap.setDevicePixelRatio(ratio)

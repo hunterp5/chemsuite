@@ -18,13 +18,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 import numpy as np
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
-    QDialog,
     QHeaderView,
     QLineEdit,
     QListWidget,
@@ -48,7 +49,16 @@ from chemsuite.apps.table.model.table.split_join import (
     split_names,
     unescape,
 )
-from chemsuite.ui.widgets.dialogs import FORM_WIDTH, RowsChoice, ToolDialog, inline
+from chemsuite.ui.widgets.dialogs import (
+    FORM_WIDTH,
+    Captured,
+    Field,
+    RowsChoice,
+    ToolDialog,
+    column_field,
+    columns_field,
+    inline,
+)
 
 PREVIEW_ROWS = 8
 SPLIT_TITLES = {
@@ -152,6 +162,13 @@ class _Base(ToolDialog):
             oids = oids[np.isin(oids, scope)]
         return oids[:PREVIEW_ROWS]
 
+    def _custom_field(self) -> Field:
+        return Field(
+            self.custom.text,
+            self.custom.setText,
+            used=lambda: self.delimiter.currentData() == "custom",
+        )
+
     def _say(self, problem: str) -> None:
         self._problem_text = problem
         self.refresh()
@@ -175,15 +192,19 @@ class _Base(ToolDialog):
         raise NotImplementedError
 
     def accept(self) -> None:
+        self.update_preview()  # says what is wrong with settings typed just now
+        super().accept()
+
+    def replay(self) -> None:
         self.update_preview()
-        if self._problem():
-            return
-        try:
-            self.apply()
-        except ValueError as err:
-            self.report(str(err))
-            return
-        QDialog.accept(self)
+        super().replay()
+
+    def edit_step(self, save: Callable[[Captured], object]) -> None:
+        super().edit_step(save)
+        self.update_preview()
+
+    def run(self):
+        self.apply()
 
     def apply(self) -> None:
         raise NotImplementedError
@@ -228,6 +249,15 @@ class SplitColumnDialog(_Base):
             help="The new columns are named after this: “Name_1”, “Name_2”…",
         )
         self._preview_section()
+        self.recordable(
+            column=column_field(self.column),
+            rows=self.rows,
+            delimiter=self.delimiter,
+            custom=self._custom_field(),
+            keep=self.keep,
+            # in full, so that the new columns are called the same whatever the column is
+            prefix=Field(self.chosen_prefix, self.prefix.setText),
+        )
 
         self.column.currentIndexChanged.connect(self._column_changed)
         self.keep.currentIndexChanged.connect(self.schedule)
@@ -242,6 +272,9 @@ class SplitColumnDialog(_Base):
     def _column_changed(self, *_args) -> None:
         self.prefix.setPlaceholderText(self.column.currentText())
         self.schedule()
+
+    def chosen_prefix(self) -> str:
+        return self.prefix.text().strip() or self.column.currentText()
 
     def chosen_delimiter(self) -> str | None:
         """None for auto; raises ValueError for an empty custom delimiter."""
@@ -275,7 +308,7 @@ class SplitColumnDialog(_Base):
             self._fill([], [])
             self._say(str(err))
             return
-        prefix = self.prefix.text().strip() or name
+        prefix = self.chosen_prefix()
         keep = self.keep.currentData()
         width = full.width
         headers = split_names(prefix, width) if keep == "all" else [f"{prefix}_{keep}"]
@@ -285,7 +318,7 @@ class SplitColumnDialog(_Base):
             for oid, f in zip(sample.oids.tolist(), sample.fields, strict=True)
         ]
         self._fill([name, *headers], rows)
-        if not width:
+        if not width and self._save_step is None:  # a macro's step is changed without its rows
             self._say("Nothing to split: the cells are blank.")
         elif width > MAX_SPLIT_COLUMNS:
             self._say(
@@ -316,18 +349,10 @@ class JoinColumnsDialog(_Base):
     ) -> None:
         super().__init__(table, selection, "Join Columns", "columns", parent)
         self.result_name = ""
-        chosen = list(columns or [])
         inputs = self.section("Input")
         self.columns = QListWidget()
         self.columns.setDragDropMode(QAbstractItemView.DragDropMode.InternalMove)
-        order = [n for n in chosen if n in table] + [
-            n for n in table.column_names if n not in chosen
-        ]
-        for name in order:
-            item = QListWidgetItem(name)
-            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
-            item.setCheckState(Qt.CheckState.Checked if name in chosen else Qt.CheckState.Unchecked)
-            self.columns.addItem(item)
+        self._list_columns(columns or [])
         self.columns.setMaximumHeight(150)
         inputs.row("Columns", self.columns, help="Tick the columns to join; drag to reorder them.")
         inputs.row("Rows", self.rows)
@@ -344,6 +369,14 @@ class JoinColumnsDialog(_Base):
         self.name = QLineEdit()
         output.row("Column name", self.name)
         self._preview_section()
+        self.recordable(
+            columns=columns_field(self.chosen_columns, self.set_columns),
+            rows=self.rows,
+            delimiter=self.delimiter,
+            custom=self._custom_field(),
+            skip_blank=self.skip_blank,
+            name=Field(self.chosen_name, self.name.setText),
+        )
 
         self.columns.itemChanged.connect(self.schedule)
         self.columns.model().rowsMoved.connect(self.schedule)
@@ -358,6 +391,26 @@ class JoinColumnsDialog(_Base):
     def chosen_columns(self) -> list[str]:
         items = (self.columns.item(i) for i in range(self.columns.count()))
         return [i.text() for i in items if i.checkState() == Qt.CheckState.Checked]
+
+    def chosen_name(self) -> str:
+        return self.name.text().strip() or "_".join(self.chosen_columns())
+
+    def _list_columns(self, chosen: list[str]) -> None:
+        table = self.table
+        order = [n for n in chosen if n in table] + [
+            n for n in table.column_names if n not in chosen
+        ]
+        self.columns.clear()
+        for name in order:
+            item = QListWidgetItem(name)
+            item.setFlags(item.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+            item.setCheckState(Qt.CheckState.Checked if name in chosen else Qt.CheckState.Unchecked)
+            self.columns.addItem(item)
+
+    def set_columns(self, names: list[str]) -> None:
+        """Tick *names* alone, listed first and in that order."""
+        self._list_columns(names)
+        self.update_preview()
 
     def set_checked(self, names: list[str]) -> None:
         for i in range(self.columns.count()):
@@ -386,7 +439,7 @@ class JoinColumnsDialog(_Base):
             skip_blank=self.skip_blank.isChecked(),
             oids=self._sample(),
         )
-        result = self.name.text().strip() or "_".join(names)
+        result = self.chosen_name()
         rows = [
             [self.table.cell(n, int(oid)) for n in names] + [text]
             for oid, text in zip(oids.tolist(), joined, strict=True)

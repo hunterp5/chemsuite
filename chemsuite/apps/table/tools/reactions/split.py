@@ -26,7 +26,12 @@ from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.apps.table.model.table.columns import StructureColumn
 from chemsuite.core.mols import parse_structure
 from chemsuite.core.wording import plural
-from chemsuite.ui.widgets.dialogs import RowsChoice, Segmented, ToolDialog
+from chemsuite.ui.widgets.dialogs import (
+    RowsChoice,
+    Segmented,
+    ToolDialog,
+    column_field,
+)
 
 from .common import cells
 
@@ -86,6 +91,12 @@ class SplitReactionDialog(ToolDialog):
             "reactions (structure search, duplicates, descriptors).",
         )
 
+        self.recordable(
+            reactions=column_field(self.column),
+            rows=self.rows,
+            columns=self.layout_choice,
+            keep_maps=self.keep_maps,
+        )
         self.column.currentTextChanged.connect(lambda *_: self.refresh())
         for signal in (self.rows.changed, self.layout_choice.changed):
             signal.connect(lambda *_: self.refresh())
