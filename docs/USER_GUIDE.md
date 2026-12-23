@@ -2221,9 +2221,13 @@ the group instead (*and1*, *or1*); undefined centers have no label.
   [Superpose](#superpose) it shows the poses a series takes on the reference; **Color ▸
   Carbons by Conformer or Row** gives each its own carbon color. Rows with only a 2D structure
   are left out, except the one browsed to. Stepping through rows keeps the view.
-- **Show Reference** (on by default, in the options menu): a row written by
-  [Superpose](#superpose) is drawn with the reference it was fitted to, as thin sticks with
-  blue carbons.
+- **Show Reference** (on by default, in the options menu): the row is drawn with whatever it was
+  fitted to. A row written by [Superpose](#superpose) shows the reference, as thin sticks with
+  blue carbons. A row written by the [3D Pharmacophore Screen](#3d-pharmacophore-screen) shows
+  the pharmacophore it was fitted to: each feature a see-through sphere as wide as its tolerance,
+  in the colors the Protein Viewer draws it in, with a thin stick along the direction of a
+  directed one, and the exclusion spheres in gray. The spheres own no atom, so measuring,
+  Ctrl-click and the atom names under the pointer still see only the molecule.
 - **Mouse:** drag to turn, right-drag, middle-drag or Shift-drag to move, wheel to zoom. Pointing
   at an atom names it (for example "N4"), by its element and its index counting from zero, as
   the Top Site, Worst Bond and other columns name atoms. Ctrl-click (⌘-click on macOS) an atom to add or remove
@@ -5164,7 +5168,9 @@ therefore counts places, and can be lower than the number of features an importe
   match is never selected.
 - **Keep aligned poses** writes each hit's matching conformer, moved onto the pharmacophore, in a
   new structure column, with **Pose ΔE (kcal/mol)** where the conformers carry energies. The pose
-  names the pharmacophore it was fitted to, as a superposed row names its reference.
+  names the pharmacophore it was fitted to, as a superposed row names its reference, so browsing
+  that column in 3D draws the pose inside the pharmacophore (see
+  the [Browser](#browser)'s **Show Reference**).
 
 Cancelling keeps the rows already screened; cancelling a file screen stops reading the file and
 opens the hits found so far, which are never lost and never found twice.

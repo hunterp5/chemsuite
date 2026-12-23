@@ -94,7 +94,10 @@ def build_options(panel: StructureViewer) -> None:
     panel.align.setToolTip("Fit every conformer onto the first, on the heavy atoms")
     panel.show_reference = QCheckBox("Show Reference")
     panel.show_reference.setChecked(True)
-    panel.show_reference.setToolTip("Draw the reference a superposed row was fitted to")
+    panel.show_reference.setToolTip(
+        "Draw what the row was fitted to: the reference of a superposed row, or the "
+        "pharmacophore of a screened one"
+    )
     panel.options = OptionsPopup(panel)
     form = panel.options.form
     form.addRow("", panel.browse_selected)

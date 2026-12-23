@@ -121,7 +121,7 @@ def test_tools_fill_slots_among_menu_commands(window) -> None:
     assert visible(similarity) == [
         "Fingerprint…", "Pharmacophore", "Substructure…", "3D Shape…", "Diverse Subset…",
     ]  # fmt: skip
-    assert visible(submenu(similarity, "Pharmacophore")) == ["Gobbi 2D…"]
+    assert visible(submenu(similarity, "Pharmacophore")) == ["Gobbi 2D…", "3D Screen…"]
     assert visible(submenu(menus["Analyze"], "Scoring")) == ["MPO Score…", "Selectivity…"]
     decompose = submenu(menus["Chemistry"], "Decompose")
     assert visible(decompose) == ["R-Group Decomposition…", "Fragments…", "Central Ring…"]

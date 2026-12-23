@@ -85,9 +85,14 @@ other machine can pick it up. Update it at the end of a session that leaves work
     filtered by feature counts, the survivors are matched, and a heap keeps the best while the
     rest are dropped as they go by. `PharmHits` reports how many the counts let through and how
     many matched. 11 engine tests and 3 dialog tests.
-  - **Not started: H11** (the Browser draws the pharmacophore beside the pose). It needs the
-    sphere and cone geometry in `apps/viewer/look/pharmacophore.py` shared first, which is a move
-    of its own, and 3D is QRhi only.
+  - **H11 done 2026-12-23** (the Browser draws the pharmacophore beside the pose). The plan
+    expected a module move first; it was not needed — the Browser draws through
+    `chem/molview/geometry.py` (spheres and cylinders), not the viewer's meshes, so the drawing
+    is made again in `apps/table/browser/pharmacophore.py`, sharing the chemistry and `COLORS`.
+    `Scene` gained a `translucent` count (see-through spheres, last), the renderer a blended
+    sphere pass, and `tools/browser/tool.py` a `pharmacophore_finder` beside `reference_finder`.
+    **Show Reference governs both** — "draw what the row was fitted to". 12 tests, two on the GPU
+    in a subprocess (one proves the blend really blends; it fails with blending off).
 
 - **Gnina docking (ROADMAP §7a 2): G0 and G1 done 2026-12-22 (Windows), G2–G5 to come.**
   Gates frozen in `docs/dock/g0-review.md`, measured against the real binary.

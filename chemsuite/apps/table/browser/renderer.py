@@ -32,6 +32,7 @@ from collections.abc import Callable
 
 import numpy as np
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QRhiGraphicsPipeline
 from PySide6.QtWidgets import QWidget
 
 from chemsuite.chem.molview.geometry import Scene
@@ -45,7 +46,8 @@ class MolRenderer(RhiView):
         self.scene = Scene.empty()
         self._spheres_buf = None
         self._cylinders_buf = None
-        self._sizes = (0, 0)
+        self._clear_sphere_pipe = None
+        self._sizes = (0, 0, 0)
         self._upload = True
         #: takes a click before the atom under it: called with the ray (origin, unit direction)
         #: and how far along it the nearest atom is (inf: none); True when it took the click
@@ -81,10 +83,13 @@ class MolRenderer(RhiView):
         return -1 if hit is None else hit
 
     # -- GPU ------------------------------------------------------------------------------------
+    #: the sphere pipeline's buffer strides and attributes, used solid and see-through
+    SPHERE_LAYOUT = ((8, 32), [(0, 0, FLOAT2, 0), (1, 1, FLOAT4, 0), (1, 2, FLOAT4, 16)])
+
     def create_pipelines(self) -> bool:
-        self._sphere_pipe = self.pipeline(
-            "sphere", (8, 32), [(0, 0, FLOAT2, 0), (1, 1, FLOAT4, 0), (1, 2, FLOAT4, 16)]
-        )
+        strides, attributes = self.SPHERE_LAYOUT
+        self._sphere_pipe = self.pipeline("sphere", strides, attributes)
+        self._clear_sphere_pipe = self._blended_spheres()
         self._cylinder_pipe = self.pipeline(
             "cylinder",
             (12, 64),
@@ -96,31 +101,62 @@ class MolRenderer(RhiView):
                 (1, 4, FLOAT4, 48),
             ],
         )
-        return self._sphere_pipe is not None and self._cylinder_pipe is not None
+        return (
+            self._sphere_pipe is not None
+            and self._cylinder_pipe is not None
+            and self._clear_sphere_pipe is not None
+        )
+
+    def _blended_spheres(self):
+        """The pipeline for see-through spheres: blended over what is already drawn, and writing
+        no depth, so a stack of them does not hide itself. They are drawn after the solid ones,
+        which is enough for a few marks over one molecule; a scene of many overlapping
+        see-through spheres would want them sorted back to front as well."""
+        strides, attributes = self.SPHERE_LAYOUT
+        pipe = self.pipeline("sphere", strides, attributes, build=False)
+        target = QRhiGraphicsPipeline.TargetBlend()
+        target.enable = True
+        target.srcColor = QRhiGraphicsPipeline.BlendFactor.SrcAlpha
+        target.dstColor = QRhiGraphicsPipeline.BlendFactor.OneMinusSrcAlpha
+        target.srcAlpha = QRhiGraphicsPipeline.BlendFactor.One
+        target.dstAlpha = QRhiGraphicsPipeline.BlendFactor.OneMinusSrcAlpha
+        pipe.setTargetBlends([target])
+        pipe.setDepthOp(QRhiGraphicsPipeline.CompareOp.LessOrEqual)
+        pipe.setDepthWrite(False)
+        return pipe if pipe.create() else None
 
     def release_buffers(self) -> None:
         self._spheres_buf = self._cylinders_buf = None
-        self._sizes = (0, 0)
+        self._clear_sphere_pipe = None
+        self._sizes = (0, 0, 0)
         self._upload = True
 
     def upload(self, batch) -> None:
         if self._upload:
             self._spheres_buf = self.instances(self._spheres_buf, self.scene.spheres, batch)
             self._cylinders_buf = self.instances(self._cylinders_buf, self.scene.cylinders, batch)
-            self._sizes = (len(self.scene.spheres), len(self.scene.cylinders))
+            self._sizes = (self.scene.solid, len(self.scene.cylinders), self.scene.translucent)
             self._upload = False
 
     def draw(self, cb, viewport) -> None:
-        spheres, cylinders = self._sizes
+        solid, cylinders, clear = self._sizes
         if cylinders:
             cb.setGraphicsPipeline(self._cylinder_pipe)
             cb.setViewport(viewport)
             cb.setShaderResources()
             cb.setVertexInput(0, [(self._box, 0), (self._cylinders_buf, 0)])
             cb.draw(len(BOX), cylinders)
-        if spheres:
-            cb.setGraphicsPipeline(self._sphere_pipe)
-            cb.setViewport(viewport)
-            cb.setShaderResources()
-            cb.setVertexInput(0, [(self._quad, 0), (self._spheres_buf, 0)])
-            cb.draw(len(QUAD), spheres)
+        if solid:
+            self._spheres(cb, viewport, self._sphere_pipe, 0, solid)
+        if clear:  # last, so the molecule is already there to be seen through them
+            self._spheres(cb, viewport, self._clear_sphere_pipe, solid, clear)
+
+    def _spheres(self, cb, viewport, pipe, first: int, count: int) -> None:
+        """*count* spheres from *first*, as one draw: the instance buffer is bound at that
+        sphere's own offset, so a slice of the scene is drawn without copying it."""
+        cb.setGraphicsPipeline(pipe)
+        cb.setViewport(viewport)
+        cb.setShaderResources()
+        stride = self.SPHERE_LAYOUT[0][1]
+        cb.setVertexInput(0, [(self._quad, 0), (self._spheres_buf, first * stride)])
+        cb.draw(len(QUAD), count)

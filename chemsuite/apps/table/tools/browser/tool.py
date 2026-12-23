@@ -46,6 +46,37 @@ def reference_finder(ctx: ToolContext):
     return find
 
 
+def pharmacophore_finder(ctx: ToolContext):
+    """For the Browser: the pharmacophore a screened molecule names, read from the document's
+    assets (kept per asset: assets never change in place).
+
+    A pose written by the 3D Pharmacophore Screen names its hypothesis exactly as a superposed
+    row names its reference molecule, so the two finders are the same shape; which of them answers
+    is decided by the asset's kind.
+    """
+    import json
+
+    from chemsuite.apps.table.similarity.pharm3d import PHARMACOPHORE_KIND
+    from chemsuite.apps.table.superpose.model import reference_id_of
+    from chemsuite.chem.pharmacophore.model import Hypothesis
+
+    read: dict[int, object] = {}
+
+    def find(mol):
+        asset = ctx.table.assets.get(reference_id_of(mol) or "")
+        if asset is None or asset.kind != PHARMACOPHORE_KIND:
+            return None
+        if id(asset) not in read:
+            read.clear()  # one pharmacophore at a time is the usual case
+            try:
+                read[id(asset)] = Hypothesis.from_json(json.loads(asset.data().decode("utf-8")))
+            except (ValueError, TypeError, KeyError, UnicodeDecodeError):
+                read[id(asset)] = None  # an asset this chemsuite cannot read draws nothing
+        return read[id(asset)]
+
+    return find
+
+
 def open_viewer(
     ctx: ToolContext,
     mode: str | None,
@@ -98,6 +129,7 @@ def open_viewer(
         watch_current=watch_current,
         mode=mode or "2d",
         reference_of=reference_finder(ctx),
+        pharmacophore_of=pharmacophore_finder(ctx),
     )
     panel.row_shown.connect(ctx.mark_row)  # the row shown is marked in the table at once
     if column:
