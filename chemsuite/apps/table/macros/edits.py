@@ -260,5 +260,6 @@ _MAKE: dict[str, Callable[[Table, Mapping[str, Any], Mapping[str, str]], dict[st
     SORT: _sort,
     DELETE_SHOWN: _delete_shown,
 }
+KINDS = frozenset(_MAKE)
 
-__all__ = ["DELETE_SHOWN", "SORT", "apply", "sort_step", "step_of"]
+__all__ = ["DELETE_SHOWN", "KINDS", "SORT", "apply", "sort_step", "step_of"]

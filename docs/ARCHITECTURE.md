@@ -35,7 +35,8 @@ is beside it, and there only because two of them use it.
     subject (`analysis`, `descriptors`, `plotdata`, `sar`, `qsar`, `generate`, `retro`, …).
   - `macros` (without Qt): a macro and its steps as JSON, which columns it needs, the user's
     library, and the table edits it can hold (`edits.py`, read from the operations an undo step
-    keeps). `document/macros` records and runs them.
+    keeps); which of its settings are files is worked out in `files.py`, never read from the macro.
+    `document/macros` records and runs them.
   - With Qt, lowest first (`TABLE_LAYERS`): `widgets`; `sketcher`, `plots` and `browser` (the
     Structure Viewer panel); `grid` (the table view and model, column actions, search and
     filters); `document` (the table window: main window, session, `ToolContext`, panels and docks,

@@ -24,10 +24,37 @@ import tempfile
 import uuid
 from pathlib import Path
 
+from chemsuite.chem.io.formats import atomic_write
+
+from .files import without_folders
 from .model import MAX_BYTES, Macro, MacroError
 
 log = logging.getLogger(__name__)
 SUFFIX = ".json"
+#: a macro in a file of its own, to give to others
+SHARED = ".csmacro"
+
+
+def _read(path: Path) -> Macro:
+    if path.stat().st_size > MAX_BYTES:
+        raise MacroError("The file is too large to be a macro.")
+    try:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        raise MacroError("The file is not a macro.") from None
+    return Macro.from_json(text)
+
+
+def read_shared(path: Path) -> Macro:
+    """The macro in someone's file, which keeps no path of theirs: a step that reads or writes a
+    file asks which. Raises :class:`MacroError` for anything else."""
+    return without_folders(_read(path))
+
+
+def write_shared(path: Path, macro: Macro) -> None:
+    """*macro* as a file to give to others, without the folders its files are in."""
+    with atomic_write(path, encoding="utf-8", newline="\n") as file:
+        file.write(without_folders(macro).to_json())
 
 
 class Library:
@@ -39,9 +66,7 @@ class Library:
         found: dict[str, Macro] = {}
         for path in sorted(self.folder.glob(f"*{SUFFIX}")):
             try:
-                if path.stat().st_size > MAX_BYTES:
-                    raise MacroError("The file is too large to be a macro.")
-                found[path.stem] = Macro.from_json(path.read_text(encoding="utf-8"))
+                found[path.stem] = _read(path)
             except (OSError, ValueError) as err:
                 log.warning("skipped the macro %s: %s", path.name, err)
         return dict(sorted(found.items(), key=lambda item: item[1].name.casefold()))

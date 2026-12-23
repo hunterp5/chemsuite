@@ -222,12 +222,12 @@ class PharmacophoreScreenDialog(ToolDialog):
             screen_in=self.screen,
             structure=column_field(self.structure, lambda: not self.in_library()),
             rows=self.rows,
-            library=self.library,
+            library=Field(self.library.text, self.library.setText, used=self.in_library),
             take_it_from=self.where,
             pharmacophore=Field(
                 self._chosen_name, self._set_chosen, used=lambda: not self.in_file()
             ),
-            file=self.path,
+            file=Field(self.path.text, self.path.setText, used=self.in_file),
             sort=self.sort,
             select=self.select,
             threshold=self.threshold,

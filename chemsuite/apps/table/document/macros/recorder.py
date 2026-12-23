@@ -28,9 +28,10 @@ run of changes becomes one step, taken just before the next one or at the end.
 from __future__ import annotations
 
 import weakref
-from collections.abc import Callable
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 from PySide6.QtCore import QObject, QTimer, Signal
@@ -231,21 +232,50 @@ class Recorder(QObject):
     # -- what happens ----------------------------------------------------------------------------
     def watch(self, tool: Tool, dialog: ToolDialog) -> None:
         """Record *dialog*'s runs, if it is still open when recording starts."""
-        dialog.aboutToRun.connect(lambda: self._about_to_run(tool, dialog))
+        kind = f"{TOOL}{tool.id}" if tool.dialog is not None else ""
+        self.follow(dialog, kind, tool.title.rstrip("…"))
+
+    def follow(
+        self, dialog: ToolDialog, kind: str, title: str, more: Mapping[str, Any] | None = None
+    ) -> None:
+        """Record *dialog*'s runs as steps of *kind* ("" for one that is only named), with *more*
+        settings than its own."""
+        dialog.aboutToRun.connect(lambda: self._about_to_run(dialog, kind, title, more or {}))
         dialog.ran.connect(lambda: self._ran(dialog))
 
-    def _about_to_run(self, tool: Tool, dialog: ToolDialog) -> None:
+    def _about_to_run(
+        self, dialog: ToolDialog, kind: str, title: str, more: Mapping[str, Any]
+    ) -> None:
         if not self.active or self.stopping:
             return
         self._take_shown(self._look())
-        entry = Entry(tool.title.rstrip("…"))
-        if tool.dialog is not None and dialog.recorded:
+        entry = Entry(title)
+        if kind and dialog.recorded:
             found = dialog.capture()
-            table = self.window.workspace.table
-            inputs = {name: table.kind(name) for name in found.columns}
-            entry.step = Step(f"{TOOL}{tool.id}", entry.title, found.settings, inputs)
+            entry.step = self.step(kind, title, {**more, **found.settings}, *found.columns)
         self._entries.append(entry)
         self._current = entry
+
+    def step(self, kind: str, title: str, settings: Mapping[str, Any], *columns: str) -> Step:
+        """A step that uses *columns* of the table shown."""
+        table = self.window.workspace.table
+        return Step(kind, title, settings, {name: table.kind(name) for name in columns})
+
+    @contextmanager
+    def doing(self, step: Step) -> Iterator[None]:
+        """What is done inside is *step*, with the jobs it starts."""
+        if not self.active or self.stopping:
+            yield
+            return
+        self._take_shown(self._look())
+        entry = Entry(step.title, step)
+        self._entries.append(entry)
+        before, self._current = self._current, entry
+        try:
+            yield
+        finally:
+            self._current = before
+            self.changed.emit()
 
     def _ran(self, dialog: ToolDialog) -> None:
         entry, self._current = self._current, None

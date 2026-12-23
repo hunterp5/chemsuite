@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from PySide6.QtWidgets import QCheckBox, QComboBox, QFileDialog
 
+from chemsuite.apps.table.macros.files import APPEND, EXPORT, MERGE
 from chemsuite.apps.table.model.csd import SUFFIX as DOCUMENT_SUFFIX
 from chemsuite.apps.table.model.csd import load_document
 from chemsuite.apps.table.model.load import load_table
@@ -39,7 +40,7 @@ from chemsuite.core.logbook import audit
 from chemsuite.core.wording import plural
 from chemsuite.ui.shell import ask
 from chemsuite.ui.shell.jobs import Job
-from chemsuite.ui.widgets.dialogs import ToolDialog
+from chemsuite.ui.widgets.dialogs import ToolDialog, column_field
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -94,7 +95,7 @@ def add_export_menu(window: MainWindow, menu, action: Callable):
     return export_menu
 
 
-def _rows(window: MainWindow, rows: str):
+def rows_of(window: MainWindow, rows: str):
     """The oids to export: every row (None), the ``"visible"`` ones or the ``"selected"``."""
     workspace = window.workspace
     picked = {"visible": workspace.table.visible_oids, "selected": workspace.selection.as_array}
@@ -106,7 +107,7 @@ def export(window: MainWindow, rows: str = "all") -> None:
     or SMILES file first asks for its delimiter and header."""
     from .main_window import EXPORT_FILTER
 
-    oids = _rows(window, rows)
+    oids = rows_of(window, rows)
     if oids is not None and not len(oids):
         ask.tell(window, "Export", f"No rows are {rows}.")
         return
@@ -124,7 +125,8 @@ def write(window: MainWindow, path: str | Path, rows: str, **options) -> Job:
     """Write the rows to *path* in the background (*options* go to ``save_table``)."""
     from .main_window import log
 
-    oids = _rows(window, rows)
+    path = Path(path)
+    oids = rows_of(window, rows)
     snapshot = window.workspace.table.snapshot()
     pool = window._runner.process_pool()
 
@@ -134,11 +136,16 @@ def write(window: MainWindow, path: str | Path, rows: str, **options) -> Job:
 
     def done(_result: None) -> None:
         count = len(oids) if oids is not None else len(snapshot)
-        window.show_message(f"Exported {Path(path).name}", 4000)
+        window.show_message(f"Exported {path.name}", 4000)
         log.info("exported %s (%d rows)", path, count)
         audit("export", path=path, rows=count, which=rows)
 
-    return window.jobs.run(f"Exporting {Path(path).name}…", work, done)
+    recorder = window.macros.recorder
+    columns = [options[key] for key in ("structure", "name_column") if options.get(key)]
+    title = f"Export {path.suffix[1:].upper()}"
+    settings = {"file": str(path.absolute()), "rows": rows, **options}
+    with recorder.doing(recorder.step(EXPORT, title, settings, *columns)):
+        return window.jobs.run(f"Exporting {path.name}…", work, done)
 
 
 class TextExportDialog(ToolDialog):
@@ -216,9 +223,15 @@ def choose(window: MainWindow, *, merge: bool) -> None:
 
     title = "Merge" if merge else "Append"
     path, _ = QFileDialog.getOpenFileName(window, title, window._start_folder(), OPEN_FILTER)
-    if path:
-        read(window, Path(path), lambda other: _merge_dialog(window, other, Path(path))
-             if merge else append_file(window, other, Path(path)))  # fmt: skip
+    if not path:
+        return
+    file = Path(path)
+    if merge:
+        read(window, file, lambda other: _merge_dialog(window, other, file))
+        return
+    recorder = window.macros.recorder
+    with recorder.doing(recorder.step(APPEND, "Append File", {"file": str(file.absolute())})):
+        read(window, file, lambda other: append_file(window, other, file))
 
 
 def read(window: MainWindow, path: Path, then: Callable[[Table], None]) -> None:
@@ -241,6 +254,8 @@ def append_file(window: MainWindow, other: Table, path: Path) -> None:
 
 def _merge_dialog(window: MainWindow, other: Table, path: Path) -> MergeDialog:
     dialog = MergeDialog(window, other, path)
+    file = {"file": str(path.absolute())}
+    window.macros.recorder.follow(dialog, MERGE, "Merge File", file)
     dialog.show()
     return dialog
 
@@ -295,6 +310,12 @@ class MergeDialog(ToolDialog):
         self.add_unmatched = QCheckBox("Add them as new rows")
         self.add_unmatched.setChecked(True)
         method.row("Rows with no match", self.add_unmatched)
+        self.recordable(
+            column=column_field(self.key),
+            other_column=self.other_key,  # the file's, so never called otherwise here
+            replace=self.replace,
+            add_unmatched=self.add_unmatched,
+        )
 
         for signal in (self.key.currentIndexChanged, self.other_key.currentIndexChanged):
             signal.connect(lambda *_: self.refresh())

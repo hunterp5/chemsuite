@@ -57,6 +57,7 @@ from chemsuite.apps.table.tools.shared.poses import (
 from chemsuite.chem.io.formats import UnsupportedFormat, read_filter, split_suffix
 from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import (
+    Field,
     OutputChoice,
     RowsChoice,
     Segmented,
@@ -193,7 +194,7 @@ class SearchDialog(ToolDialog):
             search_in=self.where,
             structure=column_field(self.structure, lambda: not self.in_file()),
             rows=self.rows,
-            file=self.path,
+            file=Field(self.path.text, self.path.setText, used=self.in_file),
             **self.refs.recorded(),
             **self.methods.recorded(),
             sort=self.sort,

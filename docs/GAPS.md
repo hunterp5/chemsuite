@@ -87,8 +87,8 @@ first half and explicitly decline the second.
 ### Macros
 
 **Started 2026-12-23** ([MACRO_PLAN.md](MACRO_PLAN.md)): the Chemistry and Analyze tool
-dialogs, column edits, sorting and filters record and replay (Data ▸ Macros); files, sharing and
-the editor are to come.
+dialogs, column edits, sorting, filters and file steps record and replay (Data ▸ Macros), and a macro
+can be shared as a file; the editor is to come.
 Pipeline Pilot and KNIME
 are built entirely around this, and it is what makes a tool usable by a team rather than by one
 person who remembers the clicks.

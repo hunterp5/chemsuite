@@ -174,6 +174,8 @@ A macro repeats a series of steps, with their settings, on another table. It is 
   recording started are not a step.
 - **Delete Shown Rows:** deleting rows is a step when the rows deleted are exactly the ones a filter
   shows. On another table it deletes the rows shown there; with no filter on, it stops instead.
+- **Files:** Append, Merge, Export (Table, Visible Rows, Selected Rows) and Export ▸ Conformers (SDF),
+  with the file and the settings used.
 - **What is not:** typed cells, moved or added columns, and other changes to chosen rows; Show Only of
   a named list, which belongs to one document; tools that work on what one document holds
   (Apply Model, Refine Model, the maps and the plots); and anything whose result cannot repeat
@@ -196,6 +198,9 @@ Choose the macro in **Data ▸ Macros**.
 - **Values that do not fit.** A column recorded as converting to numbers without loss stops the macro
   if this table's values are not all numbers. If you agreed to clear values when recording, it clears
   them here too.
+- **Files.** A macro uses the files it was recorded with. The dialog asks for a file that is missing,
+  and an export never writes over a file that exists unless you tick **Replace files that exist**. A
+  file that is chosen is used for that run only.
 - **Rows.** A step recorded on Shown or Selected rows runs on the rows shown or selected when it
   starts.
 - **Progress.** The status bar shows the step, with **Cancel**. Each step is an undo step of its own,
@@ -205,6 +210,15 @@ Choose the macro in **Data ▸ Macros**.
 
 Macros are kept for your user and listed in every window. **Rename…** and **Delete…** are in the same
 menu, and a macro can be given a shortcut in Settings, like any command.
+
+**Sharing**
+
+- **Export…** writes one macro to a `.csmacro` file. It holds the steps and their settings, column
+  names included. Of the files the macro uses it keeps the names, not the folders, so each is asked
+  for whenever the macro runs.
+- **Import…** adds the macro in such a file to yours. Nothing in it is run. A file that is damaged,
+  made by a newer version, or has a step this version does not know is refused, and the files its
+  steps use are always asked for.
 
 ---
 

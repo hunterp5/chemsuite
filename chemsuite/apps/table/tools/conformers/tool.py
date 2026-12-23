@@ -26,12 +26,10 @@ def _generate(ctx: ToolContext):
     return ConformerDialog(ctx)
 
 
-def _open_export(ctx: ToolContext):
+def _export(ctx: ToolContext):
     from .dialog import ExportConformersDialog
 
-    dialog = ExportConformersDialog(ctx)
-    ctx.show_dialog(dialog)
-    return dialog
+    return ExportConformersDialog(ctx)
 
 
 TOOLS = (
@@ -49,7 +47,8 @@ TOOLS = (
         id="export_conformers",
         title="Conformers (SDF)…",
         menu=("File", "Export"),
-        open=_open_export,
+        open=shown(_export),
+        dialog=_export,
         requires=("rdkit",),
         needs_structures=True,
         tip="Write every conformer as its own SD record, with the row's other columns.",

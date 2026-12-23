@@ -19,17 +19,20 @@ status bar shows of them."""
 from __future__ import annotations
 
 import logging
+import re
 import weakref
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterable, Mapping
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 import shiboken6
 from PySide6.QtCore import QObject, Qt
 from PySide6.QtGui import QAction
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QMenu, QToolButton, QWidget
+from PySide6.QtWidgets import QDialog, QFileDialog, QHBoxLayout, QLabel, QMenu, QToolButton, QWidget
 
-from chemsuite.apps.table.macros.library import Library
-from chemsuite.apps.table.macros.model import Macro
+from chemsuite.apps.table.macros.files import questions
+from chemsuite.apps.table.macros.library import SHARED, Library, read_shared, write_shared
+from chemsuite.apps.table.macros.model import Macro, MacroError
 from chemsuite.apps.table.model.table import Table
 from chemsuite.core.wording import plural
 from chemsuite.ui.shell import ask, commands
@@ -42,7 +45,7 @@ from ..column_dialogs import COLUMN_TOOLS
 from ..tools import Tool
 from .recorder import Recorder
 from .run_dialog import RunMacroDialog, missing
-from .runner import DONE, ERROR, MacroRunner, Outcome
+from .runner import DONE, ERROR, MacroRunner, Outcome, knows
 
 if TYPE_CHECKING:
     from ..main_window import MainWindow
@@ -50,6 +53,7 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 #: what a saved macro's command id starts with
 COMMAND = "macro."
+FILE_FILTER = f"chemsuite macros (*{SHARED})"
 #: the name of a recording its window was closed on
 KEPT = "Unfinished Recording"
 #: how long a macro's result stays in the status bar (ms)
@@ -145,10 +149,14 @@ class Macros(QObject):
         self._continue = action("macros.continue", "&Continue", self.carry_on)
         self._rename = action("macros.rename", "Re&name…", self.rename)
         self._delete = action("macros.delete", "De&lete…", self.delete)
+        self._import = action("macros.import", "&Import…", self.import_file)
+        self._export = action("macros.export", "E&xport…", self.export_file)
         menu.addActions([self._record, self._discard, self._continue])
         menu.addSeparator()
         self._end_of_saved = menu.addSeparator()
         menu.addActions([self._rename, self._delete])
+        menu.addSeparator()
+        menu.addActions([self._import, self._export])
         menu.aboutToShow.connect(self.refresh)
         self.recorder.changed.connect(self._update)
         self.recorder.finished.connect(self._name_recording)
@@ -209,11 +217,12 @@ class Macros(QObject):
             step = stopped.outcome.step + 1
             self._continue.setText(f"&Continue “{stopped.macro.name}” from Step {step}")
         busy = recording or running
-        for action in (self._continue, self._rename, self._delete, *self.saved.values()):
+        of_saved = (self._rename, self._delete, self._export)
+        for action in (self._continue, self._import, *of_saved, *self.saved.values()):
             action.setEnabled(not busy)
         if not self.saved:
-            self._rename.setEnabled(False)
-            self._delete.setEnabled(False)
+            for action in of_saved:
+                action.setEnabled(False)
         if recording:
             self.strip.show_recording(self.recorder)
         elif not running:
@@ -297,6 +306,52 @@ class Macros(QObject):
             library().delete(macro_id)
             refresh_all()
 
+    def export_file(self) -> None:
+        """One macro as a file for others, without the folders its files are in."""
+        macro_id = self._choose("Export Macro", "Export…")
+        macro = library().macros().get(macro_id) if macro_id is not None else None
+        if macro is None:
+            return
+        name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", macro.name)
+        start = str(Path(self.window._start_folder()) / f"{name}{SHARED}")
+        text, _ = QFileDialog.getSaveFileName(self.window, "Export Macro", start, FILE_FILTER)
+        if not text:
+            return
+        path = Path(text)
+        if path.suffix.lower() != SHARED:
+            path = path.with_name(f"{path.name}{SHARED}")
+            replace = f"{path.name} already exists. Replace it?"
+            if path.exists() and not ask.confirm(
+                self.window, "Export Macro", replace, "Replace", risky=True
+            ):
+                return
+        try:
+            write_shared(path, macro)
+        except OSError as err:
+            ask.tell(self.window, "Export Macro", "The macro was not exported.", detail=str(err))
+            return
+        self._say(f"Exported “{macro.name}” to {path.name}")
+
+    def import_file(self) -> None:
+        """Add a macro from a file to the library; nothing in it is run."""
+        path, _ = QFileDialog.getOpenFileName(
+            self.window, "Import Macro", self.window._start_folder(), FILE_FILTER
+        )
+        if not path:
+            return
+        try:
+            macro = read_shared(Path(path))
+            unknown = [step.title for step in macro.steps if not knows(step, self._tool)]
+            if unknown:
+                raise MacroError(f"This version of chemsuite has no step “{unknown[0]}”.")
+        except (OSError, MacroError) as err:
+            title = f"{Path(path).name} was not imported."
+            ask.tell(self.window, "Import Macro", title, detail=str(err))
+            return
+        macro = macro.renamed(self._free_name(macro.name))
+        if self._save(macro):
+            self._say(f"Imported “{macro.name}”: {plural(len(macro.steps), 'step')}")
+
     # -- running ---------------------------------------------------------------------------------
     def run_saved(self, macro_id: str) -> None:
         macro = library().macros().get(macro_id)
@@ -307,22 +362,21 @@ class Macros(QObject):
         self.run(macro)
 
     def run(self, macro: Macro) -> None:
-        """Run *macro* here, asking first which columns to use where it needs others."""
+        """Run *macro* here, asking first for the columns and files it needs."""
         if self.runner is not None or self.recorder.active:
             return
         table = self.window.workspace.table
         wanted = missing(macro, table)
-        if wanted:
+        files = questions(macro)
+        if wanted or files:
             self.window.show_dialog(
-                RunMacroDialog(
-                    self.window, macro, wanted, table, lambda names: self.begin(macro, names)
-                )
+                RunMacroDialog(self.window, macro, wanted, table, files, self.begin)
             )
         else:
             self.begin(macro, {})
 
-    def begin(self, macro: Macro, names: Mapping[str, str]) -> None:
-        self._go(MacroRunner(self.window, macro, self._tool, names=names))
+    def begin(self, macro: Macro, names: Mapping[str, str], replace: Iterable[Path] = ()) -> None:
+        self._go(MacroRunner(self.window, macro, self._tool, names=names, replace=replace))
 
     def carry_on(self) -> None:
         """Go on with the run that stopped, at the step it stopped at."""
