@@ -255,6 +255,17 @@ TABLE_LAYERS = (
     ("document",),  # the table window, which assembles all of the above
     ("tools",),
 )
+#: The viewer's packages, lowest first: the engine, then its windows, then its commands.
+VIEWER_LAYERS = (
+    ("structure", "density"),  # what is read: a protein, a map
+    ("chem", "align"),
+    ("dock", "families", "pharmacophore", "prepare"),
+    ("look",),  # what is drawn of it all, still without Qt
+    ("workspace",),  # the session and the document
+    ("simulate",),  # reads the session's prepared proteins
+    ("ui",),
+    ("commands",),
+)
 
 
 def _points_down(package: str, layers: tuple[tuple[str, ...], ...]) -> None:
@@ -278,10 +289,13 @@ def test_the_qt_layers_point_down() -> None:
 
 
 def test_the_viewers_layers_point_down() -> None:
-    """The viewer's engine never imports its windows, nor these its commands."""
-    offenders = _offenders(_files(f"{VIEWER}.ui"), [f"{VIEWER}.commands", f"{VIEWER}.main"])
-    offenders += _offenders(_files(f"{VIEWER}.commands"), [f"{VIEWER}.main"])
-    assert not offenders, "the viewer's layers:\n" + "\n".join(offenders)
+    """The viewer's engine has an order, its windows are above it and its commands above these."""
+    folders = {p.parent.name for p in (PACKAGE / "apps" / "viewer").glob("*/__init__.py")}
+    names = {name for layer in VIEWER_LAYERS for name in layer}
+    assert folders == names, "add it to VIEWER_LAYERS"
+    _points_down(VIEWER, VIEWER_LAYERS)
+    offenders = _offenders([p for n in names for p in _files(f"{VIEWER}.{n}")], [f"{VIEWER}.main"])
+    assert not offenders, "imports the viewer's main:\n" + "\n".join(offenders)
 
 
 def test_the_simulation_side_never_loads_the_engines() -> None:

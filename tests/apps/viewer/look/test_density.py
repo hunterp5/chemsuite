@@ -19,7 +19,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from chemsuite.apps.viewer.density import contour, read
+from chemsuite.apps.viewer.density import read
+from chemsuite.apps.viewer.look import contour
 from chemsuite.apps.viewer.look import density as looks
 from chemsuite.apps.viewer.look import mesh as meshes
 

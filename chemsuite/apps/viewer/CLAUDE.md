@@ -9,7 +9,8 @@ the whole suite are in the root `CLAUDE.md`; the layers and what enforces them i
 - **The engine is Qt-free:** `structure`, `chem` (ligands, poses, interactions), `look`, `prepare`,
   `align`, `dock`, `density`, `simulate`, `families`, `pharmacophore`, and `workspace` (the session,
   with plain events, and the document). `ui` holds the windows and panes; `commands`, above it, one
-  folder per feature. The engine never imports `ui`, nor `ui` the `commands`.
+  folder per feature. The engine never imports `ui`, nor `ui` the `commands`. The engine's
+  own order is `VIEWER_LAYERS` in `tests/test_import_boundaries.py`.
 - **The viewer never imports the table.** It reads proteins through an `AssetHost`
   (`core/assets.py`) and the table's current row through a `LinkedRow`. Commands take a
   `ViewerContext` and reach the table only through its `Bridge`; one that needs the table uses

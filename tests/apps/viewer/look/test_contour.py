@@ -21,10 +21,11 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.density import contour, read
+from chemsuite.apps.viewer.density import read
+from chemsuite.apps.viewer.look import contour
 
-from ..look.test_mesh import normals_agree, volume
-from .maps import GRID, MONOCLINIC, ORDERS, TRICLINIC, gaussian, write
+from ..density.maps import GRID, MONOCLINIC, ORDERS, TRICLINIC, gaussian, write
+from .test_mesh import normals_agree, volume
 
 CELLS = {"monoclinic": MONOCLINIC, "triclinic": TRICLINIC}
 

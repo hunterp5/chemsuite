@@ -26,7 +26,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.density import contour, read
+from chemsuite.apps.viewer.density import read
+from chemsuite.apps.viewer.look import contour
 
 MAPS = Path(__file__).resolve().parents[4] / "samples" / "density" / "maps"
 NAMES = ["1o08.ccp4", "1o08_diff.ccp4", "3eiy.ccp4", "6lu7.ccp4", "emd_3488.map.gz"]

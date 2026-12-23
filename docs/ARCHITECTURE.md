@@ -45,11 +45,12 @@ is beside it, and there only because two of them use it.
     feature, with `apps/table/tools/shared` for what more than one uses and `apps/table/tools/protein` for the table's
     end of the bridge.
 - `chemsuite/apps/viewer`: the Protein Viewer. `main.py` starts it.
-  - Without Qt, the engine: `structure`, `chem`, `look`, `prepare`, `align`, `dock`, `density`,
-    `simulate` (molecular dynamics, run by a worker in OpenMM's own interpreter), `families`
-    (Annotate: chains recognized by profiles from shipped seed data, their landmarks read off the
-    alignment), `pharmacophore` (only what reads a structure: `receptor`, `annotate`) and
-    `workspace` (the session and the document).
+  - Without Qt, the engine, lowest first (`VIEWER_LAYERS`): `structure` and `density` (what is
+    read); `chem` and `align`; `dock`, `prepare`, `families` (Annotate: chains recognized by
+    profiles from shipped seed data, their landmarks read off the alignment) and `pharmacophore`
+    (only what reads a structure: `receptor`, `annotate`); `look` (what is drawn); `workspace` (the
+    session and the document); `simulate` (molecular dynamics, run by a worker in OpenMM's own
+    interpreter).
   - With Qt: `ui`, its windows and panes, and above it `commands`, one folder per feature, with the
     `ViewerContext` they work through and the viewer's end of the bridge.
 - `tests` mirrors the code. The folders of GUI tests share the Qt setup in `tests/gui.py`
@@ -66,8 +67,8 @@ is beside it, and there only because two of them use it.
 | A package with Qt imports only its own and lower layers: in `ui`, `shell` and `render3d`, then `widgets`; in the table, `widgets`, then `sketcher`, `plots` and `browser`, then `grid`, then `document`, then `tools`; `main.py` above all. A dialog that drives the window lives in `document`, not beside the widget it uses. | No cycles: each layer can be read, tested and changed knowing only what is beneath it. | `test_the_qt_layers_point_down` (`UI_LAYERS`, `TABLE_LAYERS`) |
 | `core` imports nothing above it, `chem` and `bridge` only `core`, `ui` only `core` and `chem`. The table window never imports a tool: it reaches one through its `Tool` declaration (`open_at` for Data ▸ Browser). | Layers only point down; tools plug in. | `test_the_shared_packages_point_down` (`MAY_USE`), `test_the_qt_layers_point_down` |
 | Tools use the app only through `ToolContext` (`chemsuite.apps.table.document.tools`) and a short list of shared widgets. | Tools never depend on the window, so adding one never means editing it. | `test_tools_use_the_app_only_through_its_tool_api` (`TOOL_APP_IMPORTS`) |
-| The viewer never imports the table: it reads proteins through an `AssetHost` and the table's current row through a `LinkedRow` (`apps/viewer/ui/host.py`). Its engine never imports `ui`, nor `ui` the `commands`. | It runs without a table. | `test_an_application_never_loads_another`, `test_the_viewers_layers_point_down`, `test_everything_but_the_named_parts_is_qt_free` |
-| The viewer's commands (`apps/viewer/commands`) work through a `ViewerContext` (`context.py`, supplied by `viewer_host.py`) and know the table only as its `Bridge` (`bridge/protocols.py`), which carries plain values: ids, text, numbers, stored molecules and small frozen classes, never a table, a column or a window. The table's end is `apps/table/tools/protein`: `table_host.py`, `tool.py` (the Protein button) and `ligand_refs.py` (the viewer's ligands, for the table's own tools). | The viewer is a program of its own. | `test_shared_code_never_imports_an_application`, `tests/apps/table/tools/protein/test_table_host.py` |
+| The viewer never imports the table: it reads proteins through an `AssetHost` and the table's current row through a `LinkedRow` (`apps/viewer/ui/host.py`). Its engine's packages are layered (`VIEWER_LAYERS`) and never import `ui`, nor `ui` the `commands`. | It runs without a table, with no cycles. | `test_an_application_never_loads_another`, `test_the_viewers_layers_point_down`, `test_everything_but_the_named_parts_is_qt_free` |
+| The viewer's commands (`apps/viewer/commands`) work through a `ViewerContext` (`context.py`, supplied by `viewer_host.py`) and know the table only as its `Bridge` (`bridge/protocols.py`), which carries plain values: ids, text, numbers, stored molecules and small frozen classes, never a table, a column or a window. The table's end is `apps/table/tools/protein`: `table_host.py`, `tool.py` (the Protein button) and `ligand_refs.py` (the viewer's ligands, for the table's own tools). | The viewer is a program of its own. | `test_shared_code_never_imports_an_application`, `tests/bridge/test_table_host.py` |
 | A tool imports only its own package, `apps/table/tools/shared` and the protein tool's `ligand_refs`, never another tool's internals; code a second tool wants moves to `apps/table/tools/shared` (or, if it has no Qt, to the domain package beside the engine). | Changing one tool never breaks another. | `test_tools_import_no_other_tools_internals` (`SHARED_TOOL_MODULES`; `TOOL_CROSS_IMPORTS` a ratchet) |
 | Tools never reach into the window or the context's private members. | MolManager's 271 `app._x` reaches. | `test_tools_never_reach_into_the_window` |
 | Tools read the table through `ToolContext` (`structure_inputs`, `table.read`) and write results only through `ctx.apply_results`. | One place handles undo, name clashes, deleted rows, and speed at 200k rows. | `test_tools_use_the_table_through_the_context` (ratchet) |

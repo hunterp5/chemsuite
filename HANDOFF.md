@@ -8,12 +8,10 @@ older than December were carried over from there and not all rechecked.
 ## Next, by area
 
 - **Suite structure** (reviewed 2026-12-23). Agreed as the order of work:
-  1. the viewer's `density` ↔ `look` import cycle (move `density/contour.py` into `look`), and a layer
-     test for the viewer's engine like `TABLE_LAYERS`;
-  2. renames: `table/document/tools.py` → `tool_api.py`, `table/document/workspace.py` →
+  1. renames: `table/document/tools.py` → `tool_api.py`, `table/document/workspace.py` →
      `open_document.py`, `viewer/chem` → `viewer/ligands`, and `viewer/commands/tool.py` split into
      `window.py`, `open_panes.py` and `structures.py`;
-  3. `table/analysis` split into `statistics`, `chemspace`, `reactions`, `structures` and `column_math`,
+  2. `table/analysis` split into `statistics`, `chemspace`, `reactions`, `structures` and `column_math`,
      with `fingerprints.py` to `descriptors`.
   Later: group the 46 files of `viewer/ui`. Nothing in the app imports `viewer/prepare/fixes.py`: it is
   the engine of `docs/INSPECT_PLAN.md`, to be finished or removed (the user's call).

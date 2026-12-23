@@ -38,8 +38,9 @@ import numpy as np
 import shiboken6
 from PySide6.QtCore import QObject
 
-from chemsuite.apps.viewer.density import contour, read
+from chemsuite.apps.viewer.density import read
 from chemsuite.apps.viewer.density.grid import Map
+from chemsuite.apps.viewer.look import contour
 from chemsuite.apps.viewer.look import density as looks
 from chemsuite.apps.viewer.look import mesh as meshes
 from chemsuite.apps.viewer.structure.model import LIGAND

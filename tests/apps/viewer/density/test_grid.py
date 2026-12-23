@@ -20,7 +20,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.density import contour, grid, read
+from chemsuite.apps.viewer.density import grid, read
+from chemsuite.apps.viewer.look import contour
 
 from .maps import GRID, MONOCLINIC, TRICLINIC, gaussian, orthogonalization, write
 

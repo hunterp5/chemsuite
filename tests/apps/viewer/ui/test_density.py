@@ -21,7 +21,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from chemsuite.apps.viewer.density import contour
+from chemsuite.apps.viewer.look import contour
 from chemsuite.apps.viewer.look import density as looks
 from chemsuite.apps.viewer.workspace import played
 from chemsuite.apps.viewer.workspace.maps import FOLLOW, PROTEIN, MapRecord, Maps

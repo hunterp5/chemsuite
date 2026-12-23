@@ -31,9 +31,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..look import mesh as meshes
-from ..look.surface import surface_nets, vertex_normals
-from .grid import Map
+from ..density.grid import Map
+from . import mesh as meshes
+from .surface import surface_nets, vertex_normals
 
 #: a vertex's owner: none, so the view's hover cannot light the density
 NO_OWNER = -1

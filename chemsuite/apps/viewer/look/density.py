@@ -17,7 +17,7 @@
 
 A map draws one contour at its level in σ; a difference map draws two, green at +n σ (density
 the model lacks) and red at −n σ (model where there is no density), as Coot and PyMOL draw them.
-The mesh owns no atom (:data:`~chemsuite.apps.viewer.density.contour.NO_OWNER`), so it never
+The mesh owns no atom (:data:`~chemsuite.apps.viewer.look.contour.NO_OWNER`), so it never
 goes through ``Scene``: ``Scene`` shifts owners by an atom offset and ``mesh.look`` takes colors
 by owner, where −1 would silently take the last atom's. Each map is a layer of its own in the
 view, outside :class:`~.display.Display`.
@@ -30,8 +30,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from ..density import contour
 from ..density.grid import Map
+from . import contour
 from . import mesh as meshes
 
 MESH, SOLID, TRANSPARENT = "mesh", "solid", "transparent"
@@ -58,7 +58,7 @@ def drawn(
     """The contour of *found* at *sigmas* σ within *reach* Å of the points *around* (the whole
     map when None), and its ``r g b a flags`` per vertex. A *difference* map adds its negative
     contour, in red, and its positive one is green whatever *color* says.
-    :class:`~chemsuite.apps.viewer.density.contour.TooLarge` when the block is too big."""
+    :class:`~chemsuite.apps.viewer.look.contour.TooLarge` when the block is too big."""
     if difference:
         level = abs(sigmas)
         plus = contour.contour(found, found.level(level), around, reach)

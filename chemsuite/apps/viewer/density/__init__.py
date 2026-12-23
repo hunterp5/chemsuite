@@ -18,6 +18,7 @@
 - :mod:`.read` checks a CCP4/MRC file's header before gemmi reads it, and refuses with a
   sentence what it cannot draw;
 - :mod:`.grid` holds the :class:`~.grid.Map`: the values indexed x, y, z, σ, whether it wraps,
-  and the 4×4 from grid index to Å;
-- :mod:`.contour` contours a map at a level around the selection, as a mesh owning no atom.
+  and the 4×4 from grid index to Å.
+
+A map is contoured in :mod:`~chemsuite.apps.viewer.look.contour`, with the surfaces' own mesher.
 """
