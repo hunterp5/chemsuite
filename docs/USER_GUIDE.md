@@ -2503,8 +2503,11 @@ ligands or poses to it or a trajectory analysis's results, offers to start one.
     **Selection** (below), and **Clear Focus**.
   - **Center** brings the selection to the middle of the view without zooming, turning or
     fading anything; **Frame Selection** also zooms to fit it.
-  - **Show**, **Hide**, **Color**, **Show/Hide Interactions** and **Residue Group ▸**, for the
-    selection (no **Residue Group ▸** while only ligands are selected).
+  - **Render Style ▸** (what **Display ▸ Show** offers), **Hide ▸**, **Color ▸**,
+    **Interactions ▸** and **Residue Group ▸**, for the
+    selection (no **Residue Group ▸** while only ligands are selected). **Interactions ▸** is the
+    Ligand menu's: **Show Interactions** turns them on and off, and the rest choose which types
+    are drawn, in every protein.
   - **Label ▸**, **Measure From Here ▸** and, where there are any, **Alternate Location ▸**,
     for the atom clicked.
   - **Copy Selection As ▸** and **Edit Selection ▸**, then **Delete Atom** and **Delete

@@ -34,6 +34,7 @@ import numpy as np
 from PySide6.QtGui import QActionGroup, QColor, QKeySequence
 from PySide6.QtWidgets import QColorDialog, QMenu, QWidget
 
+from chemsuite.apps.viewer.chem import interactions as contacts
 from chemsuite.apps.viewer.look import colours, scene
 from chemsuite.apps.viewer.structure.io import MMCIF, PDB
 from chemsuite.apps.viewer.structure.model import LIGAND, Structure
@@ -50,6 +51,7 @@ from chemsuite.apps.viewer.workspace.session import (
 from chemsuite.chem.molview.geometry import HYDROGENS
 
 from . import residue_groups
+from .toggle_menu import ToggleMenu
 from .tree import residue_expression, residue_word
 
 if TYPE_CHECKING:
@@ -170,6 +172,38 @@ def _measure_from(session: WorkbenchSession, atoms: int, atom: int) -> None:
     session.pick(atom)
 
 
+def fill_interactions(menu: ToggleMenu, session: WorkbenchSession) -> None:
+    """Interactions ▸ (Ligand and right-click menus): whether they are drawn, and which types."""
+    menu.setToolTipsVisible(True)
+    shown = menu.toggle(
+        "Show Interactions",
+        lambda: session.show_interactions(not session.interactions_shown),
+        session.interactions_shown,
+        lambda: session.interactions_shown,
+    )
+    shown.setToolTip(
+        "Show the interactions of the selection, or of every ligand when nothing is selected"
+    )
+    strength = menu.toggle(
+        "Show Strength",
+        lambda: session.show_interaction_strength(not session.interaction_strength_shown),
+        session.interaction_strength_shown,
+        lambda: session.interaction_strength_shown,
+    )
+    strength.setToolTip(
+        "A collar on each interaction line, longer the nearer it is to its type's ideal "
+        "distance and angle (0 to 1; compares interactions of one type, not an energy)"
+    )
+    menu.addSeparator()
+    for kind, title in contacts.NAMES.items():
+        menu.toggle(
+            title,
+            lambda k=kind: session.show_interaction_kind(k, not session.interaction_kind_shown(k)),
+            session.interaction_kind_shown(kind),
+            lambda k=kind: session.interaction_kind_shown(k),
+        )
+
+
 def _pick_colour(session: WorkbenchSession, parent: QWidget) -> None:
     colour = QColorDialog.getColor(QColor(46, 200, 74), parent, "Color")
     if colour.isValid():
@@ -215,15 +249,14 @@ def context_menu(
     framed.setEnabled(selected)
     menu.setToolTipsVisible(True)
     menu.addSeparator()
-    fill_show(menu.addMenu("Show"), session)
+    fill_show(menu.addMenu("Render Style"), session)
     fill_hide(menu.addMenu("Hide"), session)
     aligned = panel is not None and panel.sequence_alignment()
     conservation = panel.color_by_conservation if aligned else None
     fill_colour(menu.addMenu("Color"), session, parent, conservation)
-    if session.interactions_shown:
-        menu.addAction("Hide Interactions", lambda: session.show_interactions(False))
-    else:
-        menu.addAction("Show Interactions", session.show_interactions)
+    interactions = ToggleMenu("Interactions", menu)
+    menu.addMenu(interactions)
+    fill_interactions(interactions, session)
     if not _only_ligands(session):
         residue_groups.fill(menu.addMenu("Residue Group"), session, parent)
     menu.addSeparator()
