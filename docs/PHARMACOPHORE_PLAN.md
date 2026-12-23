@@ -481,10 +481,24 @@ The dialog is `apps/table/tools/similarity/pharm3d.py`, **Chemistry ▸ Similari
 at least, keep aligned poses) and a folded More Options (conformers, alignments tried). It is a
 `ToolDialog` of its own and not a `SearchDialog`, which is built around references.
 
-### H10: screening a library file
+### H10: screening a library file (done 2026-12-23)
 `apps/table/similarity/pharmscreen.py` on `similarity/screen.py`'s streaming shape, with H8's
 counts prefilter in place of the ranking fingerprint: survivors alone are matched, and a heap keeps
 the best.
+
+**The two screens are differently shaped, and H10 found out why.** A similarity search has a cheap
+way to *rank* a compound — a fingerprint — so it ranks the whole file, keeps the best `top_k`, and
+runs the expensive methods on those alone, in two stages. A pharmacophore has no cheap ranking: the
+fit score is the matcher's own answer and there is nothing below it. What it has is a cheap way to
+*rule a compound out*, its feature counts. So the screen is **one pass**: each batch is filtered by
+counts, the survivors are matched, and the heap keeps the best hits while the rest are dropped as
+they go by. Keeping every survivor to match at the end would hold most of a catalog in memory,
+since a property-matched library passes the counts 90% of the time (H8's gate 6).
+
+`PharmHits` adds `considered` and `matched` to `Hits`, so a screen can say how many compounds the
+counts let through and how many of those met the pharmacophore. The heap carries the screen's
+columns as text beside the file's own and they are made numbers again when the table is built,
+which is what lets a losing row be dropped with its data.
 
 ### H11: the Browser draws it
 The pose column already names the asset; drawing spheres and cones in

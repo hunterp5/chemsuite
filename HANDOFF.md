@@ -78,8 +78,16 @@ other machine can pick it up. Update it at the end of a session that leaves work
     are fetched. CDPKit 1.2.3 imports here.
   - **Owed, by hand:** open `samples/5GNK.cif` in the viewer, build the 80U hypothesis, screen a
     few table rows by it with poses kept, and check the Browser shows the pose.
-  - **Not started: H10** (a library file, with the counts prefilter) and **H11** (the Browser draws
-    the pharmacophore beside the pose).
+  - **H10 done: a library file is screened without opening it.**
+    `apps/table/similarity/pharmscreen.py`, and the dialog's **Screen in: This Table · A File**
+    with **Keep** and **At least**. One pass, not two: a pharmacophore has no cheap way to *rank*
+    a compound (the fit score is the answer), only a cheap way to *rule one out*, so each batch is
+    filtered by feature counts, the survivors are matched, and a heap keeps the best while the
+    rest are dropped as they go by. `PharmHits` reports how many the counts let through and how
+    many matched. 11 engine tests and 3 dialog tests.
+  - **Not started: H11** (the Browser draws the pharmacophore beside the pose). It needs the
+    sphere and cone geometry in `apps/viewer/look/pharmacophore.py` shared first, which is a move
+    of its own, and 3D is QRhi only.
 
 - **Gnina docking (ROADMAP §7a 2): G0 and G1 done 2026-12-22 (Windows), G2–G5 to come.**
   Gates frozen in `docs/dock/g0-review.md`, measured against the real binary.

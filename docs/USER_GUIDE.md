@@ -5021,7 +5021,7 @@ own score column:
 |---|---|---|---|
 | **Fingerprint…** | Any fingerprint above, with Tanimoto, Dice, Cosine or **Tversky** | e.g. ECFP4 Tanimoto | 0–1 |
 | **Pharmacophore ▸ Gobbi 2D…** | The same metrics | Pharmacophore 2D Tanimoto | 0–1 |
-| **Pharmacophore ▸ 3D Screen…** | A 3D pharmacophore in place of references ([below](#3d-pharmacophore-screen)) | Pharmacophore Fit, Features Matched, Pharmacophore RMSD (Å) | 0–1 |
+| **Pharmacophore ▸ 3D Screen…** | A 3D pharmacophore in place of references, and a table or a library file ([below](#3d-pharmacophore-screen)) | Pharmacophore Fit, Features Matched, Pharmacophore RMSD (Å) | 0–1 |
 | **Substructure…** | Common Substructure (MCS), Same Scaffold, Same Generic Scaffold | MCS Tanimoto; Scaffold Match, Generic Scaffold Match | Atoms of the largest common substructure over the heavy atoms of the two molecules, 0–1; or 1 when the Bemis–Murcko scaffolds match, else 0 |
 | **3D Shape…** | Shape, Shape + Features, Field + Shape | Shape Tanimoto, Shape + Features, Field Similarity | As in [Superpose](#superpose): 0–1, 0–2 and up to 1 |
 
@@ -5118,6 +5118,19 @@ compared against, and there is one of it a run.
 Either way the pharmacophore used is kept with the document, so a saved file still says what its
 scores were measured against.
 
+**Screen in:**
+
+- **This Table:** the chosen rows of a structure column, scored as columns.
+- **A File:** a library file (SDF, SMILES, CSV and the other formats File ▸ Open reads) screened
+  without opening it, such as a vendor catalog. The hits open as a new document, best fit first,
+  with the file's own columns beside the screen's. **Keep** takes the best this many (1,000 by
+  default; **Every hit** for all) and **At least** drops hits below a fit. Compounds that cannot
+  carry the pharmacophore's features are ruled out from their feature counts alone, before any
+  conformer is made, which is what makes a catalog screenable: matching a compound costs about
+  seventy times what counting one does, and the count can only ever rule a compound out, never a
+  compound the matcher would hit. Progress runs through the file, since a catalog's length is not
+  known until it has been read.
+
 **Input:** the structure column and which rows. A row with 3D conformers is screened as it stands;
 a row with only 2D gets conformers generated (**Conformers**, 30 by default, under More Options).
 Every conformer is tried and the best-fitting one is kept — a pharmacophore is one rigid
@@ -5152,7 +5165,8 @@ therefore counts places, and can be lower than the number of features an importe
   new structure column, with **Pose ΔE (kcal/mol)** where the conformers carry energies. The pose
   names the pharmacophore it was fitted to, as a superposed row names its reference.
 
-Cancelling keeps the rows already screened.
+Cancelling keeps the rows already screened; cancelling a file screen stops reading the file and
+opens the hits found so far, which are never lost and never found twice.
 
 
 ### Diverse Subset

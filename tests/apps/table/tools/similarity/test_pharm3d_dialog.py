@@ -156,3 +156,73 @@ def test_the_poses_and_the_hypothesis_are_one_undo_step(chem, qtbot, ph4) -> Non
     table.undo()
     assert list(table.column_names) == before
     assert not [a for a in table.assets.values() if a.kind == PHARMACOPHORE_KIND]
+
+
+# -- screening a library file (H10) --------------------------------------------------------------
+
+
+@pytest.fixture
+def catalog(tmp_path):
+    """A small vendor-style file: the molecule the hypothesis is made of, and others."""
+    path = tmp_path / "catalog.sdf"
+    writer = Chem.SDWriter(str(path))
+    for name, smiles in (
+        ("hit", LIGAND),
+        ("near", "CC(=O)Nc1ccccc1"),
+        ("water", "O"),
+        ("hexane", "CCCCCC"),
+    ):
+        mol = embedded(smiles)
+        mol.SetProp("_Name", name)
+        writer.write(mol)
+    writer.close()
+    return path
+
+
+def _library(chem, ph4, catalog):
+    dialog = chem.open_tool("similarity_pharm3d")
+    dialog.where.set_value("file")
+    dialog.path.setText(str(ph4))
+    dialog.screen.set_value("library")
+    dialog.library.setText(str(catalog))
+    dialog.conformers.setValue(5)
+    return dialog
+
+
+def test_the_file_rows_show_only_when_a_file_is_screened(chem, ph4) -> None:
+    dialog = chem.open_tool("similarity_pharm3d")
+    dialog.where.set_value("file")
+    dialog.path.setText(str(ph4))
+    assert dialog.inputs.is_row_visible(dialog.rows)
+    assert not dialog.inputs.is_row_visible(dialog.library_field)
+    assert not dialog.output.is_row_visible(dialog.top)
+    dialog.screen.set_value("library")
+    assert not dialog.inputs.is_row_visible(dialog.rows)
+    assert dialog.inputs.is_row_visible(dialog.library_field)
+    assert dialog.output.is_row_visible(dialog.top)
+    assert not dialog.output.is_row_visible(dialog.sort)  # a file's hits come best first
+
+
+def test_a_library_that_is_not_there_blocks_the_run(chem, ph4, tmp_path) -> None:
+    dialog = chem.open_tool("similarity_pharm3d")
+    dialog.where.set_value("file")
+    dialog.path.setText(str(ph4))
+    dialog.screen.set_value("library")
+    assert dialog.problem() == "Choose a library file to screen."
+    dialog.library.setText(str(tmp_path / "nothing.sdf"))
+    assert dialog.problem() == "That library file was not found."
+
+
+def test_screening_a_library_opens_the_hits_as_a_document(chem, qtbot, ph4, catalog) -> None:
+    opened: list = []
+    dialog = _library(chem, ph4, catalog)
+    assert dialog.problem() == ""
+    assert dialog.primary.text() == "Screen catalog.sdf"
+    dialog.ctx.open_table = lambda table, title: opened.append((table, title))
+    dialog.accept()
+    qtbot.waitUntil(lambda: not dialog.job.running, timeout=60_000)
+    assert opened, "the hits opened as their own document"
+    table, title = opened[0]
+    assert "hit" in title and "catalog.sdf" in title
+    assert "Pharmacophore Fit" in table.column_names
+    assert len(table) >= 1

@@ -48,9 +48,11 @@ from PySide6.QtWidgets import (
 from chemsuite.apps.table.document.tools import ToolContext
 from chemsuite.apps.table.model.table.columns import NumberColumn, StructureColumn
 from chemsuite.apps.table.similarity import pharm3d as engine
+from chemsuite.apps.table.similarity import pharmscreen
 from chemsuite.apps.table.tools.protein import pharmacophore_refs as refs
 from chemsuite.apps.table.tools.shared.poses import DELTA_E, output_name, put
 from chemsuite.bridge.protocols import PharmRef
+from chemsuite.chem.io.formats import read_filter
 from chemsuite.chem.pharmacophore import formats
 from chemsuite.chem.pharmacophore.model import Hypothesis
 from chemsuite.core.assets import Asset
@@ -58,9 +60,12 @@ from chemsuite.core.wording import plural
 from chemsuite.ui.widgets.dialogs import OutputChoice, RowsChoice, Segmented, ToolDialog, inline
 
 VIEWER, FILE = "viewer", "file"
+TABLE, LIBRARY = "table", "library"
 #: below this many rows the work runs on the job's thread: starting worker processes costs more
 POOL_MIN_ROWS = 8
 FILE_FILTER = ";;".join((*formats.FILTERS, "All files (*)"))
+#: the library files a screen reads, as File ▸ Open reads them
+LIBRARY_FILTER = read_filter(reactions=False) + ";;All files (*)"
 #: the settings of the last run, remembered for the session
 _last: dict = {}
 
@@ -78,7 +83,15 @@ class PharmacophoreScreenDialog(ToolDialog):
         self._from_file: Hypothesis | None = None
         self._file_error = ""
 
-        inputs = self.section("Input")
+        inputs = self.inputs = self.section("Input")
+        self.screen = Segmented(((TABLE, "This Table"), (LIBRARY, "A File")))
+        inputs.row(
+            "Screen in",
+            self.screen,
+            help="This Table: screen its rows and write the scores as columns. A File: screen a "
+            "library (SDF, SMILES, CSV\u2026) without opening it; the best hits open as a new "
+            "document.",
+        )
         self.structure = QComboBox()
         self.structure.addItems(ctx.structure_columns())
         default = ctx.default_structure_column()
@@ -91,6 +104,13 @@ class PharmacophoreScreenDialog(ToolDialog):
             "with only 2D gets conformers generated for it.",
         )
         self.rows = inputs.row("Rows", RowsChoice(ctx))
+        self.library = QLineEdit()
+        self.library.setPlaceholderText("Library file")
+        find = QPushButton("Browse\u2026")
+        find.setAutoDefault(False)
+        find.clicked.connect(self.browse_library)
+        self.library_field = inline(self.library, find, stretch=0)
+        inputs.row("File", self.library_field)
 
         source = self.section("Pharmacophore")
         self.where = Segmented(((VIEWER, "From the Viewer"), (FILE, "A File")))
@@ -151,6 +171,25 @@ class PharmacophoreScreenDialog(ToolDialog):
             "rather than overwritten.",
         )
 
+        self.top = QSpinBox()
+        self.top.setRange(0, 1_000_000)
+        self.top.setSpecialValueText("Every hit")
+        self.top.setValue(pharmscreen.TOP_K)
+        output.row(
+            "Keep",
+            self.top,
+            help="The best this many hits of the file, by fit score. A vendor catalog has "
+            "millions of compounds and a chemist looks at a few hundred.",
+        )
+        self.minimum = QDoubleSpinBox()
+        self.minimum.setRange(0.0, 1.0)
+        self.minimum.setSingleStep(0.05)
+        output.row(
+            "At least",
+            self.minimum,
+            help="Keep only compounds whose fit reaches this.",
+        )
+
         more = self.section("More Options", collapsed=True)
         self.conformers = QSpinBox()
         self.conformers.setRange(1, 1000)
@@ -177,6 +216,8 @@ class PharmacophoreScreenDialog(ToolDialog):
         if _last:
             self._restore(_last)
         self.where.changed.connect(lambda _k: self._update())
+        self.screen.changed.connect(lambda _k: self._update())
+        self.library.textChanged.connect(lambda _t: self.refresh())
         self.structure.currentIndexChanged.connect(lambda _i: self._update())
         self.poses.toggled.connect(lambda _on: self._update())
         self.rows.changed.connect(lambda *_a: self.refresh())
@@ -243,6 +284,14 @@ class PharmacophoreScreenDialog(ToolDialog):
         return self._chosen.title if self._chosen is not None else "Pharmacophore"
 
     # -- the dialog ---------------------------------------------------------------------------
+    def in_library(self) -> bool:
+        return self.screen.value() == LIBRARY
+
+    def browse_library(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "Library", self.library.text(), LIBRARY_FILTER)
+        if path:
+            self.library.setText(path)
+
     def browse(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "Pharmacophore", self.path.text(), FILE_FILTER)
         if path:
@@ -253,10 +302,21 @@ class PharmacophoreScreenDialog(ToolDialog):
         self.source.set_row_visible(self.file_field, file)
         self.source.set_row_visible(self.pick, not file)
         self.pick.setText(self._chosen.name if self._chosen is not None else "Choose…")
+        library = self.in_library()
+        self.inputs.set_row_visible(self.rows, not library)
+        self.inputs.set_row_visible(self.library_field, library)
+        self.output.set_row_visible(self.top, library)
+        self.output.set_row_visible(self.minimum, library)
+        self.output.set_row_visible(self.sort, not library)  # a file's hits come best first
+        self.output.set_row_visible(self.select_field, not library)
         self.pose_column.set_visible(self.poses.isChecked())
         self.refresh()
 
     def _restore(self, last: dict) -> None:
+        if last.get("library"):
+            self.library.setText(last["library"])
+        if last.get("screen"):
+            self.screen.set_value(last["screen"])
         self.conformers.setValue(last["conformers"])
         self.guesses.setValue(last["guesses"])
         self.sort.setChecked(last["sort"])
@@ -266,9 +326,15 @@ class PharmacophoreScreenDialog(ToolDialog):
         self.where.set_value(last["where"])
 
     def problem(self) -> str:
-        if not self.structure.currentText():
+        if self.in_library():
+            text = self.library.text().strip()
+            if not text:
+                return "Choose a library file to screen."
+            if not Path(text).is_file():
+                return "That library file was not found."
+        elif not self.structure.currentText():
             return "There is no structure column."
-        if not len(self.rows.oids()):
+        elif not len(self.rows.oids()):
             return "There are no rows to work on."
         if self.in_file():
             if not self.path.text().strip():
@@ -293,19 +359,26 @@ class PharmacophoreScreenDialog(ToolDialog):
         return ""
 
     def verb(self) -> str:
+        if self.in_library():
+            name = Path(self.library.text().strip()).name
+            return f"Screen {name}" if name else "Screen a File"
         return f"Screen {len(self.rows.oids()):,} Rows"
 
     # -- running ------------------------------------------------------------------------------
     def run(self):
         ctx = self.ctx
         hypothesis = self.hypothesis()
+        if hypothesis is not None and self.in_library():
+            return self.screen_library(hypothesis)
         if hypothesis is None:  # problem() blocks this; a viewer could still go between the two
             ctx.show_message("That pharmacophore could not be read")
             return None
         settings = engine.Settings(conformers=self.conformers.value(), guesses=self.guesses.value())
         _last.update(
+            screen=TABLE,
             where=self.where.value(),
             path=self.path.text().strip(),
+            library=self.library.text().strip(),
             conformers=settings.conformers,
             guesses=settings.guesses,
             sort=self.sort.isChecked(),
@@ -383,6 +456,56 @@ class PharmacophoreScreenDialog(ToolDialog):
             ctx.selection.set(chosen.tolist(), "pharmacophore")
             message += f"; selected {len(chosen):,} at ≥ {self.threshold.value():.2f}"
         ctx.show_message(message)
+
+    def screen_library(self, hypothesis: Hypothesis):
+        """Screen a file without opening it: the hits come back as a new document, best fit
+        first, with the file's own columns beside the screen's."""
+        ctx = self.ctx
+        path = Path(self.library.text().strip())
+        settings = engine.Settings(conformers=self.conformers.value(), guesses=self.guesses.value())
+        _last.update(
+            screen=LIBRARY,
+            where=self.where.value(),
+            path=self.path.text().strip(),
+            library=str(path),
+            conformers=settings.conformers,
+            guesses=settings.guesses,
+            poses=self.poses.isChecked(),
+            sort=self.sort.isChecked(),
+        )
+        top, minimum = self.top.value(), self.minimum.value()
+        keep_poses = self.poses.isChecked()
+        asset_id = ctx.table.unique_asset_id(f"pharmacophore-{uuid.uuid4().hex[:8]}")
+        pose_column = self.pose_column.name()
+        name = self.source_name()
+
+        def work(job):
+            return pharmscreen.screen_file(
+                path,
+                hypothesis,
+                settings,
+                top_k=top,
+                threshold=minimum,
+                asset_id=asset_id if keep_poses else None,
+                pose_column=pose_column if keep_poses else "",
+                executor=ctx.process_pool(),
+                progress=job.report,
+                cancel=job.cancel_token,
+            )
+
+        def done(hits) -> None:
+            read = f"{hits.scanned:,} compounds of {path.name}"
+            if hits.cancelled:
+                read = f"the first {read} (stopped)"
+            if not len(hits):
+                ctx.show_message(f"Nothing in {read} meets {name}")
+                return
+            ctx.open_table(hits.table, f"{plural(len(hits), 'hit')} from {read}")
+
+        # progress is through the file, not a count of molecules
+        return ctx.run(
+            f"Screening {path.name} by {name}\u2026", work, done, keep_partial=True, counted=False
+        )
 
 
 def asset(asset_id: str, name: str, hypothesis: Hypothesis) -> Asset:
